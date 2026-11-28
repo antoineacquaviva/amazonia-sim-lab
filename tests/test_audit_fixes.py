@@ -286,11 +286,11 @@ def test_chronology_witness_3_1_reve_cancels_3_2_machine_and_preserves_4_1_m_r()
         assert reve_slot is not None
         if build_reve_in_3_1:
             r_num = int(cfg.lisiere_slots[reve_slot][1:])
-            st.set_tactique_at_rank(5, TILE_R_BASE + r_num)
-            st.place_defender_reve_activation(1, 6, FACE_DEFINITIF)
+            st.set_tactique_at_rank(4, TILE_R_BASE + r_num)
+            st.place_defender_reve_activation(1, 5, FACE_DEFINITIF)
         st.set_lisiere_tile_state(reve_slot, LISIERE_UNCONSTRUCTED, 0)
 
-        st.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 6, 1, 6, 0)
+        st.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 5, 1, 5, 0)
         for s in (1, 2, 3):
             st.set_player_hand(s, 0, 1, 1, 1, 0)
 
@@ -356,12 +356,12 @@ def test_inter_effect_composition_witness_g1_a_then_g2_a_updates_parade() -> Non
             exp_seed=606,
         )
         st = GameState(cfg)
-        st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 3, MACHINE_STATUS_NORMAL)
+        st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL)
         st.set_machine_tokens(0, MACHINE_ABATTEUSE, rouges=2, bleus=0)
-        st.set_parcel_defenseurs(0, 3, 1)
+        st.set_parcel_defenseurs(0, 4, 1)
 
-        # Mode ASSAUT (T4) : p=3 (base 3) + 2 rouges = 5
-        seuil_avant = compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 3, TACTIQUES_SPEC[4])
+        # Mode ASSAUT (T5 Sur place en v6.5) : p=4 (base 3) + 2 rouges = 5
+        seuil_avant = compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 4, TACTIQUES_SPEC[5])
         assert seuil_avant == 5
 
         st.set_gardien_at_case(1, 1, face=1)
@@ -378,7 +378,7 @@ def test_inter_effect_composition_witness_g1_a_then_g2_a_updates_parade() -> Non
         assert pos_after == 2
 
         # Composition : nouvelle position p=2 (base 2) + 1 rouge - 1 bleu = 2
-        seuil_apres = compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, pos_after, TACTIQUES_SPEC[4])
+        seuil_apres = compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, pos_after, TACTIQUES_SPEC[5])
         assert seuil_apres == 2
     finally:
         from engine.core_engine import ensure_builtin_migration_registered
@@ -405,7 +405,7 @@ def test_digest_active_core_rules_chronology_matches_v6_2() -> None:
 # 5. Traçabilité complète (amazonia_data_v6_0.js + livret_v6_0.js + spec_bundle_sha256) & economie_bot
 # ---------------------------------------------------------------------------
 def test_traceability_hashes_and_economie_bot_fixes() -> None:
-    """Vérifie le verrouillage SHA-256 complet et les flux du graphe economie_bot Canon v6.4."""
+    """Vérifie le verrouillage SHA-256 complet et les flux du graphe economie_bot Canon v6.5."""
     lock = json.loads((ROOT / "data" / "studio_lock.json").read_text(encoding="utf-8"))
     js_sha = hashlib.sha256((ROOT / "docs" / "data" / "amazonia_data_v6_0.js").read_bytes()).hexdigest()
     livret_sha = hashlib.sha256((ROOT / "docs" / "data" / "livret_v6_0.js").read_bytes()).hexdigest()
@@ -446,7 +446,7 @@ def test_traceability_hashes_and_economie_bot_fixes() -> None:
 # 6. CRN miroirs et agrégats DuckDB Mode 4 enrichis
 # ---------------------------------------------------------------------------
 def test_manifest_crn_mirror_and_duckdb_mode4(tmp_path: Path, monkeypatch: Any) -> None:
-    """Vérifie l'appariement CRN miroir et les métriques DuckDB Mode 4 sur P4_2233."""
+    """Vérifie l'appariement CRN miroir et les métriques DuckDB Mode 4 sur P5_12233."""
     manifest: dict[str, Any] = {
         "campaign_name": "audit_crn_check",
         "description": "Validation CRN miroir & métriques Mode 4",
@@ -464,7 +464,7 @@ def test_manifest_crn_mirror_and_duckdb_mode4(tmp_path: Path, monkeypatch: Any) 
     assert plan["base_bundle_id"] == "STANDARD_A"
     assert len(plan["base_tile_profiles"]) == 32
     assert len(plan["resolved_32_slots_sha256"]) == 64
-    assert plan["profil_piste"] == "P4_2233"
+    assert plan["profil_piste"] == "P5_12233"
 
     for v_id in ("G7:A", "G7:NEUTRE"):
         v_units = [u for u in plan["units"] if u["variant_id"] == v_id]

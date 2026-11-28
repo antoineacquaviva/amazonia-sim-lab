@@ -122,8 +122,7 @@ def _compute_threat_and_machine_masks(
                 if st != MACHINE_STATUS_RETIRED and pos > 0:
                     spec = cfg.tactique_spec(t_code)
                     r7_rev = (
-                        cfg.atomic_tactics
-                        and cfg.mode >= 4
+                        cfg.mode >= 4
                         and cfg.profile_for_slot("R7") is not None
                         and obs.reve_at_case(t_code) == 7
                     )
@@ -429,60 +428,51 @@ class BotB0:
             for rk in opts:
                 ri = int(rk)
                 t_c, _ = obs.tactique_code_bugs(ri - 1)
-                if not cfg.atomic_tactics:
-                    if is_reve_code(t_c):
-                        sc_rk = 200 if obs.reve_activation_defenders(ri) >= 1 else 120
-                    elif is_tactique_code(t_c):
-                        spec = cfg.tactique_spec(t_c)
-                        sc_rk = -40 * len(spec.cibles) - 20 * spec.mod_seuil
-                    else:
-                        sc_rk = 0
+                if is_reve_code(t_c) and obs.reve_activation_defenders(ri) >= 1:
+                    sc_rk = 240
                 else:
-                    if is_reve_code(t_c) and obs.reve_activation_defenders(ri) >= 1:
-                        sc_rk = 240
-                    else:
-                        spec = cfg.tactique_spec(ri)
-                        r7_rev = (
-                            cfg.mode >= 4
-                            and cfg.profile_for_slot("R7") is not None
-                            and obs.reve_at_case(ri) == 7
-                        )
-                        sc_rk = 120 if is_reve_code(t_c) else 0
-                        if own_h_o.card is not None and 1 <= own_h_o.card <= 2 * obs.n_players:
-                            rm, mt_o = unpack_machine_card(own_h_o.card)
-                            pos_m, st_m = obs.machine_pos_status(rm, mt_o)
-                            if st_m != MACHINE_STATUS_RETIRED and pos_m > 0:
-                                c_kind = spec.cibles[0]
-                                tgt_p: int | None = None
-                                if c_kind == "SUR_PLACE":
-                                    tgt_p = pos_m if not obs.is_route(rm, pos_m) else None
-                                elif c_kind == "DEVANT":
-                                    rng_p = (
-                                        range(pos_m - 1, 0, -1)
-                                        if r7_rev
-                                        else range(pos_m + 1, cfg.p_max + 1)
-                                    )
-                                    for pc in rng_p:
-                                        if not obs.is_route(rm, pc):
-                                            tgt_p = pc
-                                            break
+                    spec = cfg.tactique_spec(ri)
+                    r7_rev = (
+                        cfg.mode >= 4
+                        and cfg.profile_for_slot("R7") is not None
+                        and obs.reve_at_case(ri) == 7
+                    )
+                    sc_rk = 120 if is_reve_code(t_c) else 0
+                    if own_h_o.card is not None and 1 <= own_h_o.card <= 2 * obs.n_players:
+                        rm, mt_o = unpack_machine_card(own_h_o.card)
+                        pos_m, st_m = obs.machine_pos_status(rm, mt_o)
+                        if st_m != MACHINE_STATUS_RETIRED and pos_m > 0:
+                            c_kind = spec.cibles[0]
+                            tgt_p: int | None = None
+                            if c_kind == "SUR_PLACE":
+                                tgt_p = pos_m if not obs.is_route(rm, pos_m) else None
+                            elif c_kind == "DEVANT":
+                                rng_p = (
+                                    range(pos_m - 1, 0, -1)
+                                    if r7_rev
+                                    else range(pos_m + 1, cfg.p_max + 1)
+                                )
+                                for pc in rng_p:
+                                    if not obs.is_route(rm, pc):
+                                        tgt_p = pc
+                                        break
+                            elif c_kind == "DERRIERE":
+                                for pc in range(pos_m - 1, 0, -1):
+                                    if not obs.is_route(rm, pc):
+                                        tgt_p = pc
+                                        break
+                            if tgt_p is None:
+                                sc_rk += 160
+                            else:
+                                if r7_rev and spec.avancee > 0:
+                                    sc_rk += 95
+                                elif spec.avancee > 0:
+                                    sc_rk -= 55
                                 elif c_kind == "DERRIERE":
-                                    for pc in range(pos_m - 1, 0, -1):
-                                        if not obs.is_route(rm, pc):
-                                            tgt_p = pc
-                                            break
-                                if tgt_p is None:
-                                    sc_rk += 160
-                                else:
-                                    if r7_rev and spec.avancee > 0:
-                                        sc_rk += 95
-                                    elif spec.avancee > 0:
-                                        sc_rk -= 55
-                                    elif c_kind == "DERRIERE":
-                                        sc_rk += 20
-                                    if obs.parcel_piege(rm, tgt_p) == PIEGE_ACTIF:
-                                        sc_rk += 45
-                                    sc_rk -= 12 * obs.parcel_arbres(rm, tgt_p)
+                                    sc_rk += 20
+                                if obs.parcel_piege(rm, tgt_p) == PIEGE_ACTIF:
+                                    sc_rk += 45
+                                sc_rk -= 12 * obs.parcel_arbres(rm, tgt_p)
                 if sc_rk > best_sc_rk:
                     best_sc_rk = sc_rk
                     best_rk = rk

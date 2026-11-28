@@ -185,56 +185,56 @@ def test_strict_partition_5_1_piegeage_gt_insecte_gt_parade() -> None:
 
     # Cas A : Frappe arrêtée par un Piège armé -> allume 2. Piégeage UNIQUEMENT (PAS 1. Parade ni 5. Insecte)
     st_a = GameState(cfg)
-    st_a.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
+    st_a.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     st_a.set_gardien_at_case(1, 1, face=1)
     st_a.set_gardien_at_case(2, 2, face=1)
     st_a.set_gardien_at_case(5, 3, face=1)
     st_a.place_defender_gardien_pari(0, 1, FACE_DEFINITIF)
     st_a.place_defender_gardien_pari(1, 2, FACE_DEFINITIF)
     st_a.place_defender_gardien_pari(2, 5, FACE_DEFINITIF)
-    st_a.set_parcel_piege(0, 1, PIEGE_ACTIF)
-    st_a.set_parcel_defenseurs(0, 1, 1)
-    st_a.set_parcel_insectes(0, 1, 2)
+    st_a.set_parcel_piege(0, 2, PIEGE_ACTIF)
+    st_a.set_parcel_defenseurs(0, 2, 1)
+    st_a.set_parcel_insectes(0, 2, 2)
 
-    resolve_single_machine_attack(st_a, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(st_a, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
     assert st_a.count_gardien_pari_consumed_at_case(2) == 1
     assert st_a.count_gardien_pari_consumed_at_case(1) == 0
     assert st_a.count_gardien_pari_consumed_at_case(5) == 0
 
     # Cas B : Parade classique qui défausse >= 1 Insecte -> allume 5. Insecte UNIQUEMENT (PAS 1. Parade ni 2. Piégeage)
     st_b = GameState(cfg)
-    st_b.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
+    st_b.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     st_b.set_gardien_at_case(1, 1, face=1)
     st_b.set_gardien_at_case(2, 2, face=1)
     st_b.set_gardien_at_case(5, 3, face=1)
     st_b.place_defender_gardien_pari(0, 1, FACE_DEFINITIF)
     st_b.place_defender_gardien_pari(1, 2, FACE_DEFINITIF)
     st_b.place_defender_gardien_pari(2, 5, FACE_DEFINITIF)
-    # Seuil sur p=1 (P4_2233, T1) = 2 : 1 Défenseur + 1 Insecte -> défausse 1 Insecte
-    st_b.set_parcel_defenseurs(0, 1, 1)
-    st_b.set_parcel_insectes(0, 1, 1)
+    # Seuil sur p=2 (P5_12233, T2 Sur place) = 2 : 1 Défenseur + 1 Insecte -> défausse 1 Insecte
+    st_b.set_parcel_defenseurs(0, 2, 1)
+    st_b.set_parcel_insectes(0, 2, 1)
 
-    resolve_single_machine_attack(st_b, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
-    assert st_b.get_parcel_insectes(0, 1) == 0
+    resolve_single_machine_attack(st_b, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
+    assert st_b.get_parcel_insectes(0, 2) == 0
     assert st_b.count_gardien_pari_consumed_at_case(5) == 1
     assert st_b.count_gardien_pari_consumed_at_case(1) == 0
     assert st_b.count_gardien_pari_consumed_at_case(2) == 0
 
     # Cas C : Parade classique par les seuls Défenseurs (sans Piège et sans dépense d'Insecte) -> allume 1. Parade UNIQUEMENT
     st_c = GameState(cfg)
-    st_c.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
+    st_c.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     st_c.set_gardien_at_case(1, 1, face=1)
     st_c.set_gardien_at_case(2, 2, face=1)
     st_c.set_gardien_at_case(5, 3, face=1)
     st_c.place_defender_gardien_pari(0, 1, FACE_DEFINITIF)
     st_c.place_defender_gardien_pari(1, 2, FACE_DEFINITIF)
     st_c.place_defender_gardien_pari(2, 5, FACE_DEFINITIF)
-    # Seuil sur p=1 = 2 : 2 Défenseurs (+ 1 Insecte non dépensé !) -> 0 Insecte défaussé -> 1. Parade uniquement
-    st_c.set_parcel_defenseurs(0, 1, 2)
-    st_c.set_parcel_insectes(0, 1, 1)
+    # Seuil sur p=2 = 2 : 2 Défenseurs (+ 1 Insecte non dépensé !) -> 0 Insecte défaussé -> 1. Parade uniquement
+    st_c.set_parcel_defenseurs(0, 2, 2)
+    st_c.set_parcel_insectes(0, 2, 1)
 
-    resolve_single_machine_attack(st_c, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
-    assert st_c.get_parcel_insectes(0, 1) == 1
+    resolve_single_machine_attack(st_c, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
+    assert st_c.get_parcel_insectes(0, 2) == 1
     assert st_c.count_gardien_pari_consumed_at_case(1) == 1
     assert st_c.count_gardien_pari_consumed_at_case(2) == 0
     assert st_c.count_gardien_pari_consumed_at_case(5) == 0
@@ -393,7 +393,7 @@ def test_validation_socle_v6_1_manifest_6840_and_digest_schema() -> None:
     assert plan["mode"] == 2
     assert plan["bots"] == ("B0", "B1", "B2")
     assert list(plan["player_counts"]) == [3, 4, 5, 6]
-    assert plan["profil_piste"] == "P4_2233"
+    assert plan["profil_piste"] == "P5_12233"
     assert plan["total_games"] == 6_840
     assert len(plan["profile_variants"]) == 1
 

@@ -1,0 +1,5 @@
+# Sanctuarisation du socle v6.5.0 & Canon 30 tuiles Option C1 ACTIVE_VERIFIED (grammaire atomique 1 activation = 1 cible = 1 parade)
+# Empreintes SHA-256 vérifiées automatiquement par verify_lot.py (porte [1/10]).
+9bafc32c52e3e7cc51cb42648c320b237f44a53733131c173dd4f614317f4fce  contracts/rules_canon_v6_5.json
+b4b2882db7907d8594f90d4fd95e83482eb4b996c6ccebd7ca9f32035adc61b7  contracts/physical_and_edge_invariants_v6_5.json
+3f87ff6a9389a3d147be978f148ae2d3748c198ad5a20e5e1125170014cd0ba7  contracts/tiles_canon_v6_5.json

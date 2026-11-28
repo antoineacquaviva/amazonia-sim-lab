@@ -180,7 +180,7 @@ def resolve_tactique_targets_obs(
     if pos_m <= 0 or not is_tactique_code(t_code):
         return ()
     spec = cfg.tactique_spec(t_code)
-    rev_dev = cfg.atomic_tactics and is_r7_active_at_rank_obs(obs, cfg, t_code)
+    rev_dev = is_r7_active_at_rank_obs(obs, cfg, t_code)
     out: list[int] = []
     for c_kind in spec.cibles:
         if c_kind == "SUR_PLACE":
@@ -323,21 +323,12 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
             return
         spec = cfg.tactique_spec(t_code)
         chg = is_tactique_charge(t_code, obs.tour)
-        if cfg.atomic_tactics:
-            r7_here = is_r7_active_at_rank_obs(obs, cfg, t_code)
-            gains_red = chg and not (r7_here and spec.cibles == ("SUR_PLACE",))
-            for tp in resolve_tactique_targets_obs(obs, cfg, r, pos_m, t_code):
-                _add_strike(
-                    r, m_type, tp, spec.mod_seuil, prob, is_charge=chg, gains_charge_red=gains_red
-                )
-            return
-        for c_kind in spec.cibles:
-            if c_kind == "SUR_PLACE":
-                _add_strike(r, m_type, pos_m, spec.mod_seuil, prob, is_charge=chg)
-            elif c_kind == "DEVANT":
-                p_dev = _next_non_razed_obs(obs, p_max, r, pos_m)
-                if p_dev is not None:
-                    _add_strike(r, m_type, p_dev, spec.mod_seuil, prob, is_charge=chg)
+        r7_here = is_r7_active_at_rank_obs(obs, cfg, t_code)
+        gains_red = chg and not (r7_here and spec.cibles == ("SUR_PLACE",))
+        for tp in resolve_tactique_targets_obs(obs, cfg, r, pos_m, t_code):
+            _add_strike(
+                r, m_type, tp, spec.mod_seuil, prob, is_charge=chg, gains_charge_red=gains_red
+            )
 
     # 1. Machines en Ratissage : certitude publique (prob = 1.0, ASSAUT permanent : SUR_PLACE, jetons physiques)
     normal_deck_machines: list[tuple[int, int, int]] = []
@@ -440,7 +431,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 p_dev_u = _next_non_razed_obs(obs, p_max, r_u, pos_u) if pos_u > 0 else None
                 if p_dev_u is not None:
                     defs_near += obs.parcel_defenseurs(r_u, p_dev_u)
-                if cfg.atomic_tactics and pos_u > 0:
+                if pos_u > 0:
                     p_back_u = _prev_non_razed_obs(obs, r_u, pos_u)
                     if p_back_u is not None:
                         defs_near += obs.parcel_defenseurs(r_u, p_back_u)
@@ -603,7 +594,6 @@ def compute_private_urgency(
     bel = belief if belief is not None else build_belief_summary(obs, cfg)
     own_seat = obs.observer_seat
     own_hand = obs.hand_of(own_seat)
-    p_max = cfg.p_max
 
     # 1. Émetteur altruiste Sabotage / pénurie : agit prioritairement au Tick 1 !
     if bel.drew_sabotage_or_none:
@@ -647,17 +637,7 @@ def compute_private_urgency(
             eff_t_code = lec if is_reve_code(t_code) else t_code
             if is_tactique_code(eff_t_code):
                 spec = cfg.tactique_spec(eff_t_code)
-                if cfg.atomic_tactics:
-                    cand_ps = list(resolve_tactique_targets_obs(obs, cfg, r_m, pos_m, eff_t_code))
-                else:
-                    cand_ps = []
-                    for c_kind in spec.cibles:
-                        if c_kind == "SUR_PLACE" and not obs.is_route(r_m, pos_m):
-                            cand_ps.append(pos_m)
-                        elif c_kind == "DEVANT":
-                            p_dev = _next_non_razed_obs(obs, p_max, r_m, pos_m)
-                            if p_dev is not None:
-                                cand_ps.append(p_dev)
+                cand_ps = list(resolve_tactique_targets_obs(obs, cfg, r_m, pos_m, eff_t_code))
                 for tp in cand_ps:
                     cur_def = obs.parcel_defenseurs(r_m, tp) + obs.parcel_insectes(r_m, tp)
                     idx = r_m * MAX_P + (tp - 1)
@@ -670,9 +650,7 @@ def compute_private_urgency(
                         danger = 0.62 if own_ray_access else 0.52
                         if arbres <= 1 or mt_m == MACHINE_BULLDOZER:
                             danger += 0.16
-                        if len(spec.cibles) >= 2:
-                            danger += 0.06
-                        elif cfg.atomic_tactics and spec.avancee > 0:
+                        if spec.avancee > 0:
                             danger += 0.05
                         u_val = max(u_val, min(0.86, danger))
 
@@ -904,17 +882,9 @@ def _apply_step2_tick_accessories(
     p_code = cfg.peuples[seat]
     if p_code == "M" and target[0] == "FORET":
         r_m, p_m = int(target[1]), int(target[2])
-        duel_not_held = (
-            obs.duel_state[0] != DUEL_TERRITOIRE_TENU
-            if cfg.atomic_tactics
-            else obs.duel_state != DUEL_TERRITOIRE_TENU
-        )
-        if duel_not_held and not obs.is_route(r_m, p_m):
+        if obs.duel_state[0] != DUEL_TERRITOIRE_TENU and not obs.is_route(r_m, p_m):
             idx_m = r_m * MAX_P + (p_m - 1)
-            duel_in_reserve = (
-                obs.duel_state[0] == 0 if cfg.atomic_tactics else obs.duel_state == 0
-            )
-            chose_duel = belief.parcel_strike_prob[idx_m] >= 0.15 or duel_in_reserve
+            chose_duel = belief.parcel_strike_prob[idx_m] >= 0.15 or obs.duel_state[0] == 0
             if on_decision is not None:
                 on_decision(
                     state,

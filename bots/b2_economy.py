@@ -458,11 +458,10 @@ def _machine_discrete_strike_dist(
     p_dev = _next_non_razed_obs(obs, p_max, ray, pos)
     hits_dev = p_dev == target_p
     hits_back = False
-    if cfg.atomic_tactics:
-        for p_b in range(pos - 1, 0, -1):
-            if not obs.is_route(ray, p_b):
-                hits_back = p_b == target_p
-                break
+    for p_b in range(pos - 1, 0, -1):
+        if not obs.is_route(ray, p_b):
+            hits_back = p_b == target_p
+            break
     if not (hits_sp or hits_dev or hits_back):
         return ()
 
@@ -496,12 +495,7 @@ def _machine_discrete_strike_dist(
         if not (1 <= holder_lec <= TRACK_LEN):
             return ()
         spec = cfg.tactique_spec(holder_lec)
-        if cfg.atomic_tactics:
-            hits_here = target_p in resolve_tactique_targets_obs(obs, cfg, ray, pos, holder_lec)
-        else:
-            hits_here = ("SUR_PLACE" in spec.cibles and hits_sp) or (
-                "DEVANT" in spec.cibles and hits_dev
-            )
+        hits_here = target_p in resolve_tactique_targets_obs(obs, cfg, ray, pos, holder_lec)
         if not hits_here:
             return ()
         t_code, _ = obs.tactique_code_bugs(holder_lec - 1)
@@ -536,9 +530,7 @@ def _machine_discrete_strike_dist(
         is_chg = is_tactique_charge(holder_lec, obs.tour)
         seuil = max(1, base_seuil + (0 if is_chg else eff_red) - bleus + spec.mod_seuil)
         gains_chg_red = is_chg and not (
-            cfg.atomic_tactics
-            and is_r7_active_at_rank_obs(obs, cfg, holder_lec)
-            and spec.cibles == ("SUR_PLACE",)
+            is_r7_active_at_rank_obs(obs, cfg, holder_lec) and spec.cibles == ("SUR_PLACE",)
         )
         return ((seuil, gains_chg_red, p_exec),)
 
@@ -568,12 +560,7 @@ def _machine_discrete_strike_dist(
 
     for rk in range(1, TRACK_LEN + 1):
         spec = cfg.tactique_spec(rk)
-        if cfg.atomic_tactics:
-            hits_here = target_p in resolve_tactique_targets_obs(obs, cfg, ray, pos, rk)
-        else:
-            hits_here = ("SUR_PLACE" in spec.cibles and hits_sp) or (
-                "DEVANT" in spec.cibles and hits_dev
-            )
+        hits_here = target_p in resolve_tactique_targets_obs(obs, cfg, ray, pos, rk)
         if not hits_here:
             continue
         p_rk = p_card * _MIN_2D6_PROBS[rk - 1]
@@ -589,9 +576,7 @@ def _machine_discrete_strike_dist(
         is_chg = is_tactique_charge(rk, obs.tour)
         seuil = max(1, base_seuil + (0 if is_chg else eff_red) - bleus + spec.mod_seuil)
         gains_chg_red = is_chg and not (
-            cfg.atomic_tactics
-            and is_r7_active_at_rank_obs(obs, cfg, rk)
-            and spec.cibles == ("SUR_PLACE",)
+            is_r7_active_at_rank_obs(obs, cfg, rk) and spec.cibles == ("SUR_PLACE",)
         )
         key = (seuil, gains_chg_red)
         by_outcome[key] = by_outcome.get(key, 0.0) + p_rk
@@ -804,7 +789,7 @@ def evaluate_forest_marginal_breakdown(
     own_b = weights.own_ray_trees if (ray == obs.observer_seat and (any_direct_gain_prob > 0.05 or d_coop > 0.1)) else 0.0
     held_b = weights.held_completion_bonus if (is_held and any_direct_gain_prob >= 0.45) else 0.0
     duel_b = 0.0
-    if cfg.atomic_tactics and any_direct_gain_prob > 0.05 and obs.duel_state in ((1, ray, p), (2, ray, p)):
+    if any_direct_gain_prob > 0.05 and obs.duel_state in ((1, ray, p), (2, ray, p)):
         duel_b = 0.35 * min(1.0, any_direct_gain_prob)
 
     total = base_v + d_trees + d_route + d_charge + d_ins + d_souches + d_trig + d_coop + nid_v + own_b + held_b + duel_b
@@ -868,17 +853,7 @@ def is_own_hand_covered(obs: PlayerObservation, cfg: GameConfig) -> bool:
     eff_red = 0 if is_chg else obs.machine_effective_rouges(r_m, mt_m)
     bleus = obs.machines[r_m * 2 + mt_m].bleus
 
-    if cfg.atomic_tactics:
-        target_ps = list(resolve_tactique_targets_obs(obs, cfg, r_m, pos_m, eff_t))
-    else:
-        target_ps = []
-        for c_kind in spec.cibles:
-            if c_kind == "SUR_PLACE" and not obs.is_route(r_m, pos_m):
-                target_ps.append(pos_m)
-            elif c_kind == "DEVANT":
-                p_c = _next_non_razed_obs(obs, cfg.p_max, r_m, pos_m)
-                if p_c is not None:
-                    target_ps.append(p_c)
+    target_ps = list(resolve_tactique_targets_obs(obs, cfg, r_m, pos_m, eff_t))
     for tp in target_ps:
         if obs.parcel_piege(r_m, tp) == PIEGE_ACTIF:
             continue
@@ -1451,19 +1426,8 @@ def score_reve_marginal_trees(
         eff_red = 0 if is_chg else obs.machine_effective_rouges(ray, m_type)
         bleus = obs.machines[ray * 2 + m_type].bleus
 
-        r7_here = False
-        target_ps: list[int] = []
-        if cfg.atomic_tactics:
-            r7_here = is_r7_active_at_rank_obs(obs, cfg, case_c)
-            target_ps = list(resolve_tactique_targets_obs(obs, cfg, ray, pos, case_c))
-        else:
-            for c_kind in spec.cibles:
-                if c_kind == "SUR_PLACE" and not obs.is_route(ray, pos):
-                    target_ps.append(pos)
-                elif c_kind == "DEVANT":
-                    p_dev = _next_non_razed_obs(obs, cfg.p_max, ray, pos)
-                    if p_dev is not None:
-                        target_ps.append(p_dev)
+        r7_here = is_r7_active_at_rank_obs(obs, cfg, case_c)
+        target_ps = list(resolve_tactique_targets_obs(obs, cfg, ray, pos, case_c))
 
         saved_trees = 0.0
         would_gain_charge = False
@@ -1486,22 +1450,18 @@ def score_reve_marginal_trees(
                         weights.route_penalty_trees if arbres <= 1 else 0.0
                     ) + (0.65 if seuil_tp >= 2 else 0.22)
 
-        if cfg.atomic_tactics:
-            if not target_ps:
-                # Frappe dans le vide : aucun dégât, aucun Rouge, aucune avancée
-                trig5_val = weights.reve_trig5_trees if (obs.gardien_present_at_case(TRIG_REVE) and allies == 0) else 0.0
-                return 0.20 + trig5_val
-            if spec.avancee > 0:
-                if r7_here:
-                    # Sous R7, Devant (+ avancée) fait Reculer la machine : l'étouffer renonce à ce Recul
-                    saved_trees -= 0.45 * weights.reve_advance_trees
-                else:
-                    saved_trees += weights.reve_advance_trees
-            if r7_here and spec.cibles == ("SUR_PLACE",):
-                would_gain_charge = False
-        else:
-            if spec.avancee > 0:
+        if not target_ps:
+            # Frappe dans le vide : aucun dégât, aucun Rouge, aucune avancée
+            trig5_val = weights.reve_trig5_trees if (obs.gardien_present_at_case(TRIG_REVE) and allies == 0) else 0.0
+            return 0.20 + trig5_val
+        if spec.avancee > 0:
+            if r7_here:
+                # Sous R7, Devant (+ avancée) fait Reculer la machine : l'étouffer renonce à ce Recul
+                saved_trees -= 0.45 * weights.reve_advance_trees
+            else:
                 saved_trees += weights.reve_advance_trees
+        if r7_here and spec.cibles == ("SUR_PLACE",):
+            would_gain_charge = False
         if is_chg and would_gain_charge:
             saved_trees += weights.charge_penalty_for_tour(obs.tour)
         if obs.gardien_present_at_case(TRIG_REVE) and allies == 0:

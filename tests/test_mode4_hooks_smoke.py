@@ -324,7 +324,7 @@ def test_panier2_reves_nids_pieges_and_sabotage_hooks() -> None:
         # Déclenchement HOOK_5_APRES_PARADE_PIEGE sur parade par Piège autonome en (0, 2)
         st_obs.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
         st_obs.set_parcel_piege(0, 2, PIEGE_ACTIF)
-        resolve_single_machine_attack(st_obs, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
+        resolve_single_machine_attack(st_obs, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
 
         # Déclenchement HOOK_4_1_FURTIVITE (action == "SABOTAGE") sur Rive Sabotage gagnée (m(1) == 0)
         for s in range(4):

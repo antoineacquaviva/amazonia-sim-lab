@@ -219,8 +219,8 @@ def test_telemetry_4_cognitive_sensors_and_4_3_three_ops_rule() -> None:
     state.step = STEP_5_1_TACTIQUES
     state.set_machine_pos_status(1, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
     state.set_parcel_defenseurs(1, 1, 3)  # Pare la frappe sur R -> allume case 1 -> cascade 1 -> 6 !
-    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1], telemetry=trk)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1], telemetry=trk)
+    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2], telemetry=trk)
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2], telemetry=trk)
 
     snap_mid = trk.summary()
     assert snap_mid.cascade_sweeps == 0

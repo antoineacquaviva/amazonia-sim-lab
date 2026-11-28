@@ -177,7 +177,7 @@ def determinize_state_from_obs(
                 p_dev_u = _next_non_razed_obs_r(obs, p_max, r_u, pos_u) if pos_u > 0 else None
                 if p_dev_u is not None:
                     defs_near += obs.parcel_defenseurs(r_u, p_dev_u)
-                if cfg.atomic_tactics and pos_u > 0:
+                if pos_u > 0:
                     for p_b in range(pos_u - 1, 0, -1):
                         if not obs.is_route(r_u, p_b):
                             defs_near += obs.parcel_defenseurs(r_u, p_b)

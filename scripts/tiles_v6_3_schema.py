@@ -24,6 +24,8 @@ V6_3_SCHEMA_PATH = CONTRACTS_DIR / "tiles_canon_v6_3.schema.json"
 V6_3_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v6_3.json"
 V6_4_SCHEMA_PATH = CONTRACTS_DIR / "tiles_canon_v6_4.schema.json"
 V6_4_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v6_4.json"
+V6_5_SCHEMA_PATH = CONTRACTS_DIR / "tiles_canon_v6_5.schema.json"
+V6_5_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v6_5.json"
 
 MURS_PORTEURS_V6_3: tuple[str, ...] = (
     "M1_TEMPS_BATAILLE",
@@ -118,10 +120,10 @@ VALID_CYCLES: frozenset[str] = frozenset(
     {"DOUBLE_FACE_UPGRADE", "SIMPLE_CONTINU", "PASSIF_CONTINU"}
 )
 VALID_ENGINE_SYNC_STATUSES: frozenset[str] = frozenset(
-    {"DRAFT_V6_3", "DESIGNED_V6_3", "REFINED_V6_3", "REFINED_V6_4", "ACTIVE_VERIFIED"}
+    {"DRAFT_V6_3", "DESIGNED_V6_3", "REFINED_V6_3", "REFINED_V6_4", "REFINED_V6_5", "ACTIVE_VERIFIED"}
 )
 VALID_STATUTS_CONCEPTION: frozenset[str] = frozenset(
-    {"A_CONCEVOIR", "PASSE_1_CREATIF", "PASSE_2_AFFINE", "VALIDE_V6_3", "VALIDE_V6_4"}
+    {"A_CONCEVOIR", "PASSE_1_CREATIF", "PASSE_2_AFFINE", "VALIDE_V6_3", "VALIDE_V6_4", "VALIDE_V6_5"}
 )
 
 _FORBIDDEN_GARDIEN_ORGAN_GESTURE_RE = re.compile(
@@ -134,12 +136,15 @@ _TEMOIN_ID_RE = re.compile(r"^(G([1-9]|1[0-5])|R([1-9]|10)|M[1-5])_T[1-3]$")
 _EMOJI_RE = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]")
 _MINI_TUILE_FORBIDDEN_SYNTAX_RE = re.compile(r"[\[\]&‖]")
 _INTERNAL_CODE_RE = re.compile(
-    r"(?:\b(?:G(?:1[0-5]|[1-9])|R(?:10|[1-9])|M[1-5])\b|\b[HEMROI]·[1-4]\b)"
+    r"(?:\b(?:G(?:1[0-5]|[1-9])|R(?:10|[1-9])|M[1-5])\b|\b[HEMROI]·[1-5]\b)"
 )
 _V6_4_ARTICLE_PREFIX_RE = re.compile(r"^(?:Le |La |L’)")
 _V6_4_CALE_RE = re.compile(r"(?i)\bcal(?:e|es|er|ée|ées)\b")
 _V6_4_RETIRED_TERMS_RE = re.compile(
     r"(?:(?i:dé\s+d['’]envol|mini-paravent|plume\s+de\s+vigie|\bmigrations?\b|\bbalayages?\b)|\bPlume\b)"
+)
+_V6_5_RETIRED_TERMS_RE = re.compile(
+    r"(?i:en\s+avançant|double[\s-]frappe|double[\s-]bond|anti-double-bond)"
 )
 
 DEFAULT_REFERENTIEL_PICTOGRAMMES: dict[str, dict[str, str]] = {
@@ -359,6 +364,12 @@ def _norm_apostrophe(text: str) -> str:
     return text.strip().replace("'", "’")
 
 
+def is_v6_5_tiles_contract(doc: Mapping[str, Any]) -> bool:
+    """Retourne True si `doc` suit le schéma bi-composant v6.5."""
+    meta = doc.get("_meta")
+    return isinstance(meta, Mapping) and str(meta.get("schema_version", "")).startswith("6.5.")
+
+
 def is_v6_4_tiles_contract(doc: Mapping[str, Any]) -> bool:
     """Retourne True si `doc` suit le schéma bi-composant v6.4."""
     meta = doc.get("_meta")
@@ -366,9 +377,11 @@ def is_v6_4_tiles_contract(doc: Mapping[str, Any]) -> bool:
 
 
 def is_v6_3_tiles_contract(doc: Mapping[str, Any]) -> bool:
-    """Retourne True si `doc` suit le schéma bi-composant v6.3 ou v6.4."""
+    """Retourne True si `doc` suit le schéma bi-composant v6.3, v6.4 ou v6.5."""
     meta = doc.get("_meta")
-    if isinstance(meta, Mapping) and str(meta.get("schema_version", "")).startswith(("6.3.", "6.4.")):
+    if isinstance(meta, Mapping) and str(meta.get("schema_version", "")).startswith(
+        ("6.3.", "6.4.", "6.5.")
+    ):
         return True
     tuiles = doc.get("tuiles_ciblees")
     if isinstance(tuiles, Mapping) and tuiles:
@@ -383,17 +396,9 @@ def validate_tiles_canon_v6_3(
     *,
     strict: bool = False,
 ) -> list[str]:
-    """Valide un contrat bi-composant `v6.3` (ou délègue à `validate_tiles_canon_v6_4` si `6.4.x`).
-
-    - `strict=False` : valide la structure complète bi-composant, les 30 emplacements,
-      le casting verrouillé des 15 Gardiens, la purge C02 (zéro `mots_par_face`/`C02_textes`),
-      la validité des pictogrammes et l'hygiène Mini-Tuile, tout en autorisant les champs
-      textuels vides pour les tuiles en `statut_conception == "A_CONCEVOIR"`.
-    - `strict=True` : exige en outre que les 30 tuiles soient rédigées (2..4 pictogrammes,
-      mots-clés plateau, titre/entité/brief/pitch/texte_regle/décision, 1..3 témoins,
-      heuristique bot, Face 2 autonome sur les 15 Gardiens). Aucun plafond de mots,
-      de phrases ou de conditions n'est jamais appliqué (`I07`).
-    """
+    """Valide un contrat bi-composant `v6.3` (ou délègue à `v6.4`/`v6.5` selon `schema_version`)."""
+    if is_v6_5_tiles_contract(doc):
+        return validate_tiles_canon_v6_5(doc, strict=strict)
     if is_v6_4_tiles_contract(doc):
         return validate_tiles_canon_v6_4(doc, strict=strict)
     return _validate_bicomponent_tiles(doc, strict=strict, target_version="6.3")
@@ -408,13 +413,23 @@ def validate_tiles_canon_v6_4(
     return _validate_bicomponent_tiles(doc, strict=strict, target_version="6.4")
 
 
+def validate_tiles_canon_v6_5(
+    doc: Mapping[str, Any],
+    *,
+    strict: bool = True,
+) -> list[str]:
+    """Valide un contrat `tiles_canon_v6_5.json` contre les règles du cadrage `v6.5` (Option C1)."""
+    return _validate_bicomponent_tiles(doc, strict=strict, target_version="6.5")
+
+
 def _validate_bicomponent_tiles(
     doc: Mapping[str, Any],
     *,
     strict: bool,
     target_version: str,
 ) -> list[str]:
-    is_v64 = target_version == "6.4"
+    is_v65 = target_version == "6.5"
+    is_v64 = target_version in ("6.4", "6.5")
     errors: list[str] = []
 
     required_root = (
@@ -436,12 +451,16 @@ def _validate_bicomponent_tiles(
             errors.append(
                 f"_meta.schema_version doit commencer par {exp_prefix!r} (obtenu {meta.get('schema_version')!r})"
             )
-        exp_socle = "6.4.0" if is_v64 else "6.2.0"
+        exp_socle = "6.5.0" if is_v65 else ("6.4.0" if is_v64 else "6.2.0")
         if meta.get("socle_verrouille") != exp_socle:
             errors.append(
                 f"_meta.socle_verrouille doit valoir {exp_socle!r} (obtenu {meta.get('socle_verrouille')!r})"
             )
-        exp_cadrage = "docs/cadrage_v6_4.md" if is_v64 else "docs/cadrage_tuiles_v6_3.md"
+        exp_cadrage = (
+            "docs/cadrage_v6_5.md"
+            if is_v65
+            else ("docs/cadrage_v6_4.md" if is_v64 else "docs/cadrage_tuiles_v6_3.md")
+        )
         if meta.get("cadrage_source") != exp_cadrage:
             errors.append(f"_meta.cadrage_source doit référencer {exp_cadrage!r}")
         if meta.get("slots_count") != 30:
@@ -891,6 +910,40 @@ def _validate_bicomponent_tiles(
                     errors.append(f"{lbl}.temoins[{idx_t}].resume vide")
         if is_authored and not str(tile.get("heuristique_bot") or "").strip():
             errors.append(f"{lbl}.heuristique_bot requis")
+
+        if is_v65:
+            texts_v65: list[tuple[str, str]] = []
+            if isinstance(tile.get("double_ouverture"), str):
+                texts_v65.append(("double_ouverture", str(tile["double_ouverture"])))
+            if isinstance(tile.get("heuristique_bot"), str):
+                texts_v65.append(("heuristique_bot", str(tile["heuristique_bot"])))
+            if isinstance(tp, Mapping):
+                if isinstance(tp.get("resume_plateau"), str):
+                    texts_v65.append(("tuile_plateau.resume_plateau", str(tp["resume_plateau"])))
+                mcp_v = tp.get("mots_cles_plateau")
+                if isinstance(mcp_v, Mapping):
+                    for mk in ("face_1", "face_2", "enracine"):
+                        if isinstance(mcp_v.get(mk), str):
+                            texts_v65.append((f"tuile_plateau.mots_cles_plateau.{mk}", str(mcp_v[mk])))
+            if isinstance(cj, Mapping):
+                tr_v = cj.get("texte_regle")
+                if isinstance(tr_v, Mapping):
+                    for tk in ("face_1", "face_2", "enracine"):
+                        if isinstance(tr_v.get(tk), str):
+                            texts_v65.append((f"carte_joueur.texte_regle.{tk}", str(tr_v[tk])))
+                dr_v = cj.get("decision_et_renoncement")
+                if isinstance(dr_v, Mapping):
+                    for dk in ("choix", "renoncement"):
+                        if isinstance(dr_v.get(dk), str):
+                            texts_v65.append((f"carte_joueur.decision_et_renoncement.{dk}", str(dr_v[dk])))
+            if isinstance(temoins, list):
+                for idx_t, t_obj in enumerate(temoins):
+                    if isinstance(t_obj, Mapping) and isinstance(t_obj.get("resume"), str):
+                        texts_v65.append((f"temoins[{idx_t}].resume", str(t_obj["resume"])))
+            for fpath, fval in texts_v65:
+                hits_v65 = _V6_5_RETIRED_TERMS_RE.findall(fval)
+                if hits_v65:
+                    errors.append(f"{lbl}.{fpath}: terme retiré v6.5 détecté ({hits_v65})")
 
     return errors
 

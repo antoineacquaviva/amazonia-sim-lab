@@ -67,41 +67,41 @@ def test_forest_marginal_trees_exact_abatteuse_vs_bulldozer_and_thresholds() -> 
     """Abatteuse coupe tous les arbres (3), Bulldozer 1 seul ; seuil discret sans lissage."""
     st_ab = _make_state(seed=101)
     st_ab.paravents_ouverts = True
-    # Parcelle (0, 3) : dotation/seuil de base = 3, 3 arbres, 2 défenseurs -> gap = 1
-    st_ab.set_parcel_arbres_souches(0, 3, 3, 0)
-    st_ab.set_parcel_defenseurs(0, 3, 2)
-    st_ab.set_parcel_insectes(0, 3, 0)
-    st_ab.set_machine_pos_status(0, MACHINE_ABATTEUSE, 3, MACHINE_STATUS_NORMAL, False)
+    # Parcelle (0, 4) : dotation/seuil de base = 3 en P5_12233, 3 arbres, 2 défenseurs -> gap = 1
+    st_ab.set_parcel_arbres_souches(0, 4, 3, 0)
+    st_ab.set_parcel_defenseurs(0, 4, 2)
+    st_ab.set_parcel_insectes(0, 4, 0)
+    st_ab.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL, False)
     st_ab.set_machine_pos_status(0, MACHINE_BULLDOZER, 1, MACHINE_STATUS_NORMAL, False)
-    # T1 (ASSAUT en Acte 1, SUR_PLACE sur p=3)
-    st_ab.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 2, 1, 1)
+    # T2 (CHARGE en Acte 1, SUR_PLACE sur p=4 en v6.5)
+    st_ab.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 3, 2, 2)
     for s in (1, 2, 3):
         st_ab.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
 
     obs_ab = st_ab.get_observation(0)
     bd_ab = evaluate_forest_marginal_breakdown(
-        obs_ab, st_ab.cfg, build_belief_summary(obs_ab, st_ab.cfg), 0, 3
+        obs_ab, st_ab.cfg, build_belief_summary(obs_ab, st_ab.cfg), 0, 4
     )
     assert bd_ab.immediate_trees_saved == pytest.approx(3.0)
 
     # Même situation avec Bulldozer au lieu d'Abatteuse -> sauve exactement 1 arbre !
     st_bu = st_ab.clone()
     st_bu.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL, False)
-    st_bu.set_machine_pos_status(0, MACHINE_BULLDOZER, 3, MACHINE_STATUS_NORMAL, False)
-    st_bu.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 1, 2, 1, 1)
+    st_bu.set_machine_pos_status(0, MACHINE_BULLDOZER, 4, MACHINE_STATUS_NORMAL, False)
+    st_bu.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 2, 3, 2, 2)
     obs_bu = st_bu.get_observation(0)
     bd_bu = evaluate_forest_marginal_breakdown(
-        obs_bu, st_bu.cfg, build_belief_summary(obs_bu, st_bu.cfg), 0, 3
+        obs_bu, st_bu.cfg, build_belief_summary(obs_bu, st_bu.cfg), 0, 4
     )
     assert bd_bu.immediate_trees_saved == pytest.approx(1.0)
     assert bd_ab.total_trees > bd_bu.total_trees + 1.5
 
     # Déjà paré (defs=3 >= seuil=3, 0 insecte) -> gain marginal d'arbres strictement nul
     st_par = st_ab.clone()
-    st_par.set_parcel_defenseurs(0, 3, 3)
+    st_par.set_parcel_defenseurs(0, 4, 3)
     obs_par = st_par.get_observation(0)
     bd_par = evaluate_forest_marginal_breakdown(
-        obs_par, st_par.cfg, build_belief_summary(obs_par, st_par.cfg), 0, 3
+        obs_par, st_par.cfg, build_belief_summary(obs_par, st_par.cfg), 0, 4
     )
     assert bd_par.immediate_trees_saved == pytest.approx(0.0)
 
@@ -111,12 +111,12 @@ def test_forest_marginal_trees_single_strike_trap_insect_saving_route_and_charge
     # 1. Piège autonome face à 1 seule frappe -> 0 arbre sauvé marginalement
     st_t1 = _make_state(seed=102)
     st_t1.paravents_ouverts = True
-    st_t1.set_parcel_arbres_souches(0, 2, 3, 0)
+    st_t1.set_parcel_arbres_souches(0, 2, 2, 0)
     st_t1.set_parcel_piege(0, 2, PIEGE_ACTIF)
     st_t1.set_parcel_defenseurs(0, 2, 1)  # seuil=2 -> gap=1 sans piège
     st_t1.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL, False)
     st_t1.set_machine_pos_status(0, MACHINE_BULLDOZER, 1, MACHINE_STATUS_NORMAL, False)
-    st_t1.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 2, 1, 1)
+    st_t1.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 3, 2, 2)
     for s in (1, 2, 3):
         st_t1.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
     obs_t1 = st_t1.get_observation(0)
@@ -129,7 +129,7 @@ def test_forest_marginal_trees_single_strike_trap_insect_saving_route_and_charge
     #    +1 Défenseur pare Bulldozer et sauve exactement 1.0 arbre !
     st_t2 = st_t1.clone()
     st_t2.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL, False)
-    st_t2.set_player_hand(1, machine_card_code(0, MACHINE_BULLDOZER), 1, 2, 1, 1)
+    st_t2.set_player_hand(1, machine_card_code(0, MACHINE_BULLDOZER), 2, 3, 2, 2)
     obs_t2 = st_t2.get_observation(0)
     bd_t2 = evaluate_forest_marginal_breakdown(
         obs_t2, st_t2.cfg, build_belief_summary(obs_t2, st_t2.cfg), 0, 2
@@ -143,7 +143,7 @@ def test_forest_marginal_trees_single_strike_trap_insect_saving_route_and_charge
     st_ins.set_parcel_defenseurs(0, 2, 1)
     st_ins.set_parcel_insectes(0, 2, 1)
     st_ins.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL, False)
-    st_ins.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 2, 1, 1)
+    st_ins.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 3, 2, 2)
     for s in (1, 2, 3):
         st_ins.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
     obs_ins = st_ins.get_observation(0)
@@ -153,19 +153,19 @@ def test_forest_marginal_trees_single_strike_trap_insect_saving_route_and_charge
     assert bd_ins.immediate_trees_saved == pytest.approx(0.0)
     assert bd_ins.insect_saved_trees == pytest.approx(DEFAULT_B2_WEIGHTS.insect_saved_trees)
 
-    # 4. Route évitée + Charge denial en Acte 1 (T1 = CHARGE SUR_PLACE en Face A Tours 1..4)
+    # 4. Route évitée + Charge denial en Acte 1 (T2 = CHARGE SUR_PLACE en Face A Tours 1..4)
     st_rc = _make_state(seed=104)
     st_rc.tour = 1
     st_rc.paravents_ouverts = True
-    st_rc.set_parcel_arbres_souches(0, 1, 1, 0)
-    st_rc.set_parcel_defenseurs(0, 1, 1)  # seuil=2 -> gap=1
-    st_rc.set_machine_pos_status(0, MACHINE_BULLDOZER, 1, MACHINE_STATUS_NORMAL, False)
-    st_rc.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 1, 2, 1, 1)
+    st_rc.set_parcel_arbres_souches(0, 2, 1, 0)
+    st_rc.set_parcel_defenseurs(0, 2, 1)  # seuil=2 -> gap=1
+    st_rc.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL, False)
+    st_rc.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 2, 3, 2, 2)
     for s in (1, 2, 3):
         st_rc.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
     obs_rc = st_rc.get_observation(0)
     bd_rc = evaluate_forest_marginal_breakdown(
-        obs_rc, st_rc.cfg, build_belief_summary(obs_rc, st_rc.cfg), 0, 1
+        obs_rc, st_rc.cfg, build_belief_summary(obs_rc, st_rc.cfg), 0, 2
     )
     assert bd_rc.immediate_trees_saved == pytest.approx(1.0)
     assert bd_rc.route_avoided_trees == pytest.approx(DEFAULT_B2_WEIGHTS.route_penalty_trees)

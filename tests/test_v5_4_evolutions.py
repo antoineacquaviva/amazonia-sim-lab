@@ -37,9 +37,9 @@ from engine.state import (
 
 def test_v6_1_canonical_track_p4_2233_and_split_machine_placement() -> None:
     cfg = GameConfig(n_players=4, mode=1, exp_seed=5401)
-    assert cfg.profil_piste == CANONICAL_PROFIL_PISTE == "P4_2233"
-    assert cfg.p_max == CANONICAL_P_MAX == 4
-    assert cfg.dotation_arbres == CANONICAL_DOTATION == (2, 2, 3, 3)
+    assert cfg.profil_piste == CANONICAL_PROFIL_PISTE == "P5_12233"
+    assert cfg.p_max == CANONICAL_P_MAX == 5
+    assert cfg.dotation_arbres == CANONICAL_DOTATION == (1, 2, 2, 3, 3)
 
     state = GameState(cfg)
     total_trees = 0
@@ -107,46 +107,46 @@ def test_v6_1_sommeil_victory_zero_one_two_oniric_peoples() -> None:
 def test_v6_1_ratissage_flip_6_3_printed_red_and_fixed_track() -> None:
     cfg = GameConfig(n_players=4, mode=2, exp_seed=5406)
     state = GameState(cfg)
-    # Abatteuse sur la dernière parcelle (p=4) avec 1 jeton Rouge physique déjà acquis
-    state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL)
+    # Abatteuse sur la dernière parcelle (p=5 en P5_12233) avec 1 jeton Rouge physique déjà acquis
+    state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 5, MACHINE_STATUS_NORMAL)
     state.set_machine_tokens(0, MACHINE_ABATTEUSE, rouges=1, bleus=0)
-    # Bulldozer aussi en p=4, Normal, 0 rouge
-    state.set_machine_pos_status(0, MACHINE_BULLDOZER, 4, MACHINE_STATUS_NORMAL)
+    # Bulldozer aussi en p=5, Normal, 0 rouge
+    state.set_machine_pos_status(0, MACHINE_BULLDOZER, 5, MACHINE_STATUS_NORMAL)
 
     # Bascule en Ratissage permanent exclusivement en 6.3
     state.step = STEP_6_3_END_TURN
     step_until_decision(state)
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE) == (
-        4,
+        5,
         MACHINE_STATUS_RATISSAGE,
         False,
     )
     assert state.get_machine_pos_status(0, MACHINE_BULLDOZER) == (
-        4,
+        5,
         MACHINE_STATUS_RATISSAGE,
         False,
     )
 
-    # Conservation des jetons rouges physiques + ajout du +1 rouge physique au passage en Ratissage (INV-12 v6.2)
+    # Conservation des jetons rouges physiques + ajout du +1 rouge physique au passage en Ratissage (INV-12)
     assert state.get_machine_tokens(0, MACHINE_ABATTEUSE) == (2, 0)
     assert state.get_machine_effective_rouges(0, MACHINE_ABATTEUSE) == 2
     assert state.get_machine_effective_rouges(0, MACHINE_BULLDOZER) == 1
 
-    # Mode individuel v6.2 : Seuil Abatteuse = base(3) + T1(0) + 2 rouges physiques = 5 !
+    # Mode individuel : Seuil Abatteuse = base(3) + 2 rouges physiques = 5 !
     # Avec 4 Défenseurs -> attaque non parée ; avec 5 Défenseurs -> parée.
-    state.set_parcel_defenseurs(0, 4, 4)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1], is_ratissage=True)
-    assert state.get_parcel_arbres(0, 4) == 0  # Coupe tous les Arbres debout de la parcelle
-    assert state.get_machine_tokens(0, MACHINE_ABATTEUSE) == (2, 0)  # T1: gain_rouge=0
+    state.set_parcel_defenseurs(0, 5, 4)
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2], is_ratissage=True)
+    assert state.get_parcel_arbres(0, 5) == 0  # Coupe tous les Arbres debout de la parcelle
+    assert state.get_machine_tokens(0, MACHINE_ABATTEUSE) == (2, 0)  # Ratissage : Assaut permanent (0 gain rouge)
 
-    state.set_parcel_arbres_souches(0, 4, 3, 0)
-    state.set_parcel_defenseurs(0, 4, 5)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1], is_ratissage=True)
-    assert state.get_parcel_arbres(0, 4) == 3
+    state.set_parcel_arbres_souches(0, 5, 3, 0)
+    state.set_parcel_defenseurs(0, 5, 5)
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2], is_ratissage=True)
+    assert state.get_parcel_arbres(0, 5) == 3
 
-    # Piste fixe T1..T6 : le Ratissage applique T1 en 5.2 sans déplacer les Tactiques en Étape 6
+    # Piste fixe T1..T6 : le Ratissage frappe Sur place en 5.2 sans déplacer les Tactiques en Étape 6
     st_fixed = GameState(cfg)
-    st_fixed.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_RATISSAGE)
+    st_fixed.set_machine_pos_status(0, MACHINE_ABATTEUSE, 5, MACHINE_STATUS_RATISSAGE)
     st_fixed.step = STEP_5_2_RATISSAGE
     step_until_decision(st_fixed)
     assert [code_to_tile_id(st_fixed.get_tactique_at_rank(i)) for i in range(6)] == [

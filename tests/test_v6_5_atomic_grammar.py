@@ -1,30 +1,29 @@
-"""Suite de tests unitaires du banc comparatif v6.5 (grammaire atomique « 1 activation = 1 cible = 1 parade »).
+"""Suite de tests unitaires du socle canonique v6.5.0 (Option C1 — grammaire atomique « 1 activation = 1 cible = 1 parade »).
 
 Vérifie :
-1. La reproductibilité bit-à-bit intégrale de la référence scellée v6.4.0 (`B0..B3`).
-2. L'initialisation des 4 candidats (pistes 5 parcelles `1-2-2-3-3`, `S-2-2-3-3`, `1-2-2-2-3`, Seuils gravés,
-   départ décalé Bulldozer p=2 / Abatteuse p=3, Enracinement sur p1 Souche).
-3. La grammaire atomique (mod_seuil=0, 1 cible, Charge unifié, frappes dans le vide sans dégât/Rouge/avancée,
-   saut radial des Routes + drapeau optionnel `bounded_advance_on_new_route`).
+1. Le déterminisme bit-à-bit de la référence v6.5.0 (`B0..B3`) et `mem_debt == 0`.
+2. L'initialisation canonique `P5_12233` (`1-2-2-3-3`, Seuil gravé `1` sur p1, dotation `11 × N`,
+   départ décalé Bulldozer p=2 / Abatteuse p=3).
+3. La grammaire atomique fixe `1/4 Devant (+ avancée) · 2/5 Sur place · 3/6 Derrière` (`mod_seuil=0`,
+   1 cible unique, Charge +1 Rouge unifié si frappe réelle non parée, frappes dans le vide sans dégât/Rouge/avancée,
+   saut radial standard des Routes Forestières y compris nouvellement créée).
 4. Les 4 corollaires mécaniques v6.5 : Duel (`M`, INV-20), `G7` Le Tapir, `R7` Le Curupira, `G12`/bots `B0..B3`.
-5. L'absence de biais placebo (`Mode 4 ALL_NEUTRE == Mode 2`) et `mem_debt == 0` sur tous les candidats.
+5. L'absence de biais placebo (`Mode 4 ALL_NEUTRE == Mode 2`) et `mem_debt == 0` sur B0..B2.
 """
 
 from __future__ import annotations
 
 import hashlib
 
-import pytest
-
 from bots.bot_b0 import play_game_b0
 from bots.bot_b3_rh import play_game_b3
 from bots.heuristic_engine import play_game_b1, play_game_b2
 from engine.core_engine import (
+    _set_active_telemetry,
     compute_parade_seuil,
     resolve_single_machine_attack,
 )
 from engine.effects import load_all_effects
-from engine.primitives import prim_creation_entite
 from engine.state import (
     DUEL_DEFI,
     DUEL_NONE,
@@ -46,58 +45,40 @@ NEUTRE_30: tuple[tuple[str, str], ...] = tuple(
 )
 
 
-def _register_all_v6_4() -> None:
-    load_all_effects()
-
-
 def _make_v65_state(
     *,
-    profil_piste: str = "P5_12233",
-    tactique_profile: str = "V6_5_DEV_SUR_DER",
-    bounded_advance_on_new_route: bool = False,
     peuples: tuple[str, ...] = ("H", "M", "O", "R"),
     mode: int = 4,
     tile_profiles: tuple[tuple[str, str], ...] = (),
 ) -> GameState:
-    _register_all_v6_4()
+    load_all_effects()
     cfg = GameConfig(
         mode=mode,
         n_players=len(peuples),
         peuples=peuples,
         exp_seed=202665,
         rep_id=0,
-        profil_piste=profil_piste,
-        tactique_profile=tactique_profile,
-        bounded_advance_on_new_route=bounded_advance_on_new_route,
         tile_profiles=tile_profiles,
     )
     return GameState(cfg)
 
 
-def test_v6_4_golden_bit_for_bit_reproducibility() -> None:
-    """La référence scellée v6.4.0 reste 100 % reproductible bit-à-bit sur B0, B1, B2 et B3."""
-    expected = {
-        "M2_B0_N3": ("09406bc97fdca07b", 8, "TOUR_8_ATTEINT", 9, 282, 89),
-        "M4_B1_N4": ("2b8f065eb489ca83", 8, "TOUR_8_ATTEINT", 20, 484, 230),
-        "M4_B2_N3": ("96743b000a58128c", 8, "TOUR_8_ATTEINT", 13, 347, 130),
-        "M4_B2_N6": ("c05fb80fcb01ba1a", 7, "REVE_RANG_1", 49, 629, 250),
-        "M4_B3_N3": ("395f98be1676ac71", 8, "TOUR_8_ATTEINT", 20, 324, 122),
-    }
-
+def test_v6_5_determinism_and_zero_mem_debt_across_bots() -> None:
+    """Le moteur v6.5.0 est 100 % déterministe bit-à-bit sur B0, B1, B2 et B3 avec mem_debt == 0."""
     cases = [
         (
             "M2_B0_N3",
-            GameConfig(mode=2, n_players=3, peuples=("H", "M", "I"), exp_seed=202650, rep_id=0),
+            GameConfig(mode=2, n_players=3, peuples=("H", "M", "I"), exp_seed=202665, rep_id=0),
             lambda st, t: play_game_b0(st, telemetry=t),
         ),
         (
             "M4_B1_N4",
-            GameConfig(mode=4, n_players=4, peuples=("H", "M", "O", "R"), exp_seed=202650, rep_id=1),
+            GameConfig(mode=4, n_players=4, peuples=("H", "M", "O", "R"), exp_seed=202665, rep_id=1),
             lambda st, t: play_game_b1(st, telemetry=t),
         ),
         (
             "M4_B2_N3",
-            GameConfig(mode=4, n_players=3, peuples=("H", "M", "I"), exp_seed=202650, rep_id=2),
+            GameConfig(mode=4, n_players=3, peuples=("H", "M", "I"), exp_seed=202665, rep_id=2),
             lambda st, t: play_game_b2(st, telemetry=t),
         ),
         (
@@ -106,14 +87,14 @@ def test_v6_4_golden_bit_for_bit_reproducibility() -> None:
                 mode=4,
                 n_players=6,
                 peuples=("H", "M", "E", "O", "I", "R"),
-                exp_seed=202650,
+                exp_seed=202665,
                 rep_id=3,
             ),
             lambda st, t: play_game_b2(st, telemetry=t),
         ),
         (
             "M4_B3_N3",
-            GameConfig(mode=4, n_players=3, peuples=("H", "M", "I"), exp_seed=202650, rep_id=4),
+            GameConfig(mode=4, n_players=3, peuples=("H", "M", "I"), exp_seed=202665, rep_id=4),
             lambda st, t: play_game_b3(
                 st, n_determinizations=2, max_candidates=3, horizon_turns=1, telemetry=t
             ),
@@ -121,69 +102,62 @@ def test_v6_4_golden_bit_for_bit_reproducibility() -> None:
     ]
 
     for name, cfg, runner in cases:
-        st = GameState(cfg)
-        trk = TelemetryTracker()
-        go = runner(st, trk)
-        h = hashlib.sha256(st.raw_used_bytes()).hexdigest()[:16]
-        s = trk.summary()
-        got = (h, go.tour_fin, go.cause_fin, go.score_arbres, s.total_physical_ops, s.total_player_decisions)
-        assert got == expected[name], f"{name}: attendu {expected[name]}, obtenu {got}"
-        assert s.mem_debt_score == 0
+        st1, st2 = GameState(cfg), GameState(cfg)
+        trk1, trk2 = TelemetryTracker(), TelemetryTracker()
+        go1, go2 = runner(st1, trk1), runner(st2, trk2)
+        h1 = hashlib.sha256(st1.raw_used_bytes()).hexdigest()[:16]
+        h2 = hashlib.sha256(st2.raw_used_bytes()).hexdigest()[:16]
+        s1, s2 = trk1.summary(), trk2.summary()
+        assert (h1, go1, s1.total_physical_ops, s1.total_player_decisions) == (
+            h2,
+            go2,
+            s2.total_physical_ops,
+            s2.total_player_decisions,
+        ), f"Non-déterminisme détecté sur {name}"
+        assert s1.mem_debt_score == 0
 
 
-@pytest.mark.parametrize(
-    ("profil", "exp_arbres", "exp_souches", "exp_seuils", "exp_bu", "exp_ab"),
-    [
-        ("P4_2233", (2, 2, 3, 3), (0, 0, 0, 0), (2, 2, 3, 3), 1, 2),
-        ("P5_12233", (1, 2, 2, 3, 3), (0, 0, 0, 0, 0), (1, 2, 2, 3, 3), 2, 3),
-        ("P5_S2233", (0, 2, 2, 3, 3), (1, 0, 0, 0, 0), (1, 2, 2, 3, 3), 2, 3),
-        ("P5_12223", (1, 2, 2, 2, 3), (0, 0, 0, 0, 0), (1, 2, 2, 2, 3), 2, 3),
-    ],
-)
-def test_v6_5_track_profiles_and_p1_souche_regrowth(
-    profil: str,
-    exp_arbres: tuple[int, ...],
-    exp_souches: tuple[int, ...],
-    exp_seuils: tuple[int, ...],
-    exp_bu: int,
-    exp_ab: int,
-) -> None:
-    """Chaque profil initialise Arbres, Souches, Seuils gravés et positions Machines conformément au cahier."""
-    tact = "V6_4" if profil == "P4_2233" else "V6_5_DEV_SUR_DER"
-    st = _make_v65_state(profil_piste=profil, tactique_profile=tact, mode=2)
-    assert st.cfg.p_max == len(exp_arbres)
-    assert st.cfg.seuil_base_parcelles == exp_seuils
+def test_v6_5_canonical_track_p5_12233_init() -> None:
+    """Le châssis canonique P5_12233 initialise 5 parcelles 1-2-2-3-3, Bulldozer p=2 / Abatteuse p=3."""
+    exp_arbres = (1, 2, 2, 3, 3)
+    exp_souches = (0, 0, 0, 0, 0)
+    exp_seuils = (1, 2, 2, 3, 3)
+    st = _make_v65_state(mode=2)
+    assert st.cfg.profil_piste == "P5_12233"
+    assert st.cfg.p_max == 5
+    assert tuple(st.cfg.seuil_base_parcel(p) for p in range(1, 6)) == exp_seuils
     for r in range(st.cfg.n_players):
-        for p in range(1, st.cfg.p_max + 1):
+        for p in range(1, 6):
             assert st.get_parcel_arbres(r, p) == exp_arbres[p - 1]
             assert st.get_parcel_souches(r, p) == exp_souches[p - 1]
             assert not st.is_route_forestiere(r, p)
             assert st.cfg.seuil_base_parcel(p) == exp_seuils[p - 1]
+            assert st.cfg.parcel_token_cap(p) == exp_arbres[p - 1]
         bu_pos, bu_st, _ = st.get_machine_pos_status(r, MACHINE_BULLDOZER)
         ab_pos, ab_st, _ = st.get_machine_pos_status(r, MACHINE_ABATTEUSE)
-        assert (bu_pos, bu_st) == (exp_bu, MACHINE_STATUS_NORMAL)
-        assert (ab_pos, ab_st) == (exp_ab, MACHINE_STATUS_NORMAL)
-
-    # Sur P5_S2233, la Souche de p=1 peut physiquement repousser en Arbre debout (plafond 1 pion)
-    if profil == "P5_S2233":
-        assert st.cfg.parcel_token_cap(1) == 1
-        prim_creation_entite(st, "ARBRE", ray=0, p=1)
-        assert st.get_parcel_arbres(0, 1) == 1
-        assert st.get_parcel_souches(0, 1) == 0
+        assert (bu_pos, bu_st) == (2, MACHINE_STATUS_NORMAL)
+        assert (ab_pos, ab_st) == (3, MACHINE_STATUS_NORMAL)
 
 
 def test_v6_5_atomic_grammar_specs_seuil_and_charge() -> None:
-    """1 cible unique, mod_seuil=0 sur tous les rangs, Charge +1 Rouge unifié si frappe réelle non parée."""
-    for tact in ("V6_5_DEV_SUR_DER", "V6_5_SUR_DEV_DER"):
-        st = _make_v65_state(profil_piste="P5_12233", tactique_profile=tact, mode=2)
-        for rk in range(1, 7):
-            spec = st.cfg.tactique_spec(rk)
-            assert len(spec.cibles) == 1
-            assert spec.mod_seuil == 0
-            assert spec.avancee == (1 if spec.cibles == ("DEVANT",) else 0)
+    """1 cible unique, réglette fixe 1/4 Devant · 2/5 Sur place · 3/6 Derrière, mod_seuil=0, Charge unifié."""
+    st = _make_v65_state(mode=2)
+    expected_cibles = {
+        1: ("DEVANT",),
+        2: ("SUR_PLACE",),
+        3: ("DERRIERE",),
+        4: ("DEVANT",),
+        5: ("SUR_PLACE",),
+        6: ("DERRIERE",),
+    }
+    for rk in range(1, 7):
+        spec = st.cfg.tactique_spec(rk)
+        assert spec.cibles == expected_cibles[rk]
+        assert len(spec.cibles) == 1
+        assert spec.mod_seuil == 0
+        assert spec.avancee == (1 if spec.cibles == ("DEVANT",) else 0)
 
-    # Seuil de Parade sur p=1 (gravé 1) et p=4 (gravé 3) sans aucun modificateur -1 de rang
-    st = _make_v65_state(profil_piste="P5_12233", tactique_profile="V6_5_DEV_SUR_DER", mode=2)
+    # Seuil de Parade sur p=1 (gravé 1) et p=3 (gravé 2) sans aucun modificateur -1 de rang
     st.tour = 1  # Acte 1 : rangs 1..3 en Charge, rangs 4..6 en Assaut
     spec_dev_chg = st.cfg.tactique_spec(1)
     assert compute_parade_seuil(st, 0, MACHINE_BULLDOZER, 3, spec_dev_chg, cible_type="DEVANT") == 2
@@ -197,7 +171,7 @@ def test_v6_5_atomic_grammar_specs_seuil_and_charge() -> None:
     assert st.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 3
 
     # Frappe Devant parée en Charge -> 0 dégât, 0 Rouge, mais avance quand même si pas de Duel
-    st2 = _make_v65_state(profil_piste="P5_12233", tactique_profile="V6_5_DEV_SUR_DER", mode=2)
+    st2 = _make_v65_state(mode=2)
     st2.tour = 1
     st2.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
     st2.place_defender_foret(0, 0, 0, 3, FACE_DEFINITIF)
@@ -209,15 +183,13 @@ def test_v6_5_atomic_grammar_specs_seuil_and_charge() -> None:
 
 
 def test_v6_5_void_strikes_zero_effect_zero_red_zero_advance() -> None:
-    """Frappe dans le vide (Derrière en p=1 ou Devant en p=5 / face aux Routes) : 0 dégât, 0 Rouge, 0 avancée."""
-    st = _make_v65_state(profil_piste="P5_12233", tactique_profile="V6_5_DEV_SUR_DER", mode=2)
+    """Frappe dans le vide (Derrière en p=1 ou Devant en p=5) : 0 dégât, 0 Rouge, 0 avancée."""
+    st = _make_v65_state(mode=2)
     st.tour = 1
     trk = TelemetryTracker()
 
     # 1. Derrière depuis p=1 -> dans le vide
     st.set_machine_pos_status(0, MACHINE_BULLDOZER, 1, MACHINE_STATUS_NORMAL)
-    from engine.core_engine import _set_active_telemetry
-
     _set_active_telemetry(trk)
     try:
         resolve_single_machine_attack(st, 0, MACHINE_BULLDOZER, st.cfg.tactique_spec(3))
@@ -237,35 +209,15 @@ def test_v6_5_void_strikes_zero_effect_zero_red_zero_advance() -> None:
         _set_active_telemetry(None)
 
 
-def test_v6_5_route_jump_standard_vs_bounded_flag() -> None:
-    """Sur Devant (+ avancée), si la frappe crée une Route sur p+1, la machine saute vers p+2 (sauf flag borné)."""
-    # 1. Comportement standard (bounded=False) : saute la Route nouvellement créée
-    st = _make_v65_state(
-        profil_piste="P5_12233",
-        tactique_profile="V6_5_DEV_SUR_DER",
-        bounded_advance_on_new_route=False,
-        mode=2,
-    )
+def test_v6_5_route_jump_standard_on_newly_created_route() -> None:
+    """Sur Devant (+ avancée), si la frappe crée une Route sur p+1, la machine saute radialement vers p+2."""
+    st = _make_v65_state(mode=2)
     st.tour = 1
     st.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
     st.set_parcel_arbres_souches(0, 3, 1, 0)  # Bulldozer va raser p=3 -> nouvelle Route
     resolve_single_machine_attack(st, 0, MACHINE_BULLDOZER, st.cfg.tactique_spec(1))
     assert st.is_route_forestiere(0, 3)
     assert st.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 4
-
-    # 2. Sensibilité optionnelle (bounded=True) : pas d'avancée au-delà de la Route tout juste créée
-    st_b = _make_v65_state(
-        profil_piste="P5_12233",
-        tactique_profile="V6_5_DEV_SUR_DER",
-        bounded_advance_on_new_route=True,
-        mode=2,
-    )
-    st_b.tour = 1
-    st_b.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
-    st_b.set_parcel_arbres_souches(0, 3, 1, 0)
-    resolve_single_machine_attack(st_b, 0, MACHINE_BULLDOZER, st_b.cfg.tactique_spec(1))
-    assert st_b.is_route_forestiere(0, 3)
-    assert st_b.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 2
 
 
 def test_v6_5_duel_territoire_tenu_blocks_leave_enter_and_flip_stops_advance() -> None:
@@ -371,29 +323,14 @@ def test_v6_5_r7_curupira_devant_derriere_sur_place() -> None:
     assert st4.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 4  # reste immobile !
 
 
-@pytest.mark.parametrize(
-    ("profil", "tact", "bounded"),
-    [
-        ("P5_12233", "V6_5_DEV_SUR_DER", False),
-        ("P5_12233", "V6_5_DEV_SUR_DER", True),
-        ("P5_S2233", "V6_5_DEV_SUR_DER", False),
-        ("P5_12223", "V6_5_DEV_SUR_DER", False),
-        ("P5_12233", "V6_5_SUR_DEV_DER", False),
-    ],
-)
-def test_v6_5_zero_bias_and_mem_debt_free_all_candidates(
-    profil: str, tact: str, bounded: bool
-) -> None:
-    """Mode 4 ALL_NEUTRE == Mode 2 bit-à-bit et mem_debt == 0 sur tous les candidats v6.5."""
+def test_v6_5_zero_bias_and_mem_debt_free() -> None:
+    """Mode 4 ALL_NEUTRE == Mode 2 bit-à-bit et mem_debt == 0 sur le socle v6.5.0."""
     cfg_m2 = GameConfig(
         mode=2,
         n_players=3,
         peuples=("H", "M", "I"),
         exp_seed=202665,
         rep_id=3,
-        profil_piste=profil,
-        tactique_profile=tact,
-        bounded_advance_on_new_route=bounded,
     )
     cfg_m4n = GameConfig(
         mode=4,
@@ -401,9 +338,6 @@ def test_v6_5_zero_bias_and_mem_debt_free_all_candidates(
         peuples=("H", "M", "I"),
         exp_seed=202665,
         rep_id=3,
-        profil_piste=profil,
-        tactique_profile=tact,
-        bounded_advance_on_new_route=bounded,
         tile_profiles=NEUTRE_30,
     )
     st2, st4n = GameState(cfg_m2), GameState(cfg_m4n)
@@ -419,9 +353,6 @@ def test_v6_5_zero_bias_and_mem_debt_free_all_candidates(
             peuples=("H", "M", "O", "R"),
             exp_seed=202665,
             rep_id=rep,
-            profil_piste=profil,
-            tactique_profile=tact,
-            bounded_advance_on_new_route=bounded,
         )
         for runner in (play_game_b0, play_game_b1, play_game_b2):
             st_a = GameState(cfg_a)

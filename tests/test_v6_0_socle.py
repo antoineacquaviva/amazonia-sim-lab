@@ -181,12 +181,12 @@ def test_v6_zero_repousse_finale_and_abatteuse_ratissage_stump_exception() -> No
     assert st_arr.get_parcel_souches(0, 4) == 1
     assert trk_arr.summary().ok_abatteuse_ratissage_0_arbre == 1
 
-    # Sur une parcelle à 3 Arbres, l'Abatteuse coupe les 3 Arbres d'un seul coup !
-    st_arr.set_parcel_arbres_souches(1, 3, 3, 0)
-    st_arr.set_machine_pos_status(1, MACHINE_ABATTEUSE, 3, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(st_arr, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
-    assert st_arr.get_parcel_arbres(1, 3) == 0
-    assert st_arr.get_parcel_souches(1, 3) == 3
+    # Sur une parcelle à 3 Arbres (p=4 en P5_12233), l'Abatteuse coupe les 3 Arbres d'un seul coup !
+    st_arr.set_parcel_arbres_souches(1, 4, 3, 0)
+    st_arr.set_machine_pos_status(1, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL)
+    resolve_single_machine_attack(st_arr, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
+    assert st_arr.get_parcel_arbres(1, 4) == 0
+    assert st_arr.get_parcel_souches(1, 4) == 3
 
 
 def test_v6_reves_block_only_in_socle_step5_execution_and_mode4_power() -> None:
@@ -195,14 +195,14 @@ def test_v6_reves_block_only_in_socle_step5_execution_and_mode4_power() -> None:
     st_blk.tour = 2
     st_blk.set_gardien_at_case(4, 1, face=1)
     st_blk.place_defender_gardien_pari(0, 4, FACE_DEFINITIF)
-    st_blk.set_tactique_at_rank(5, TILE_R_BASE + 3)
-    st_blk.place_defender_reve_activation(1, 6, FACE_DEFINITIF, def_idx=0)  # 1er Défenseur (2.1) sur R3
+    st_blk.set_tactique_at_rank(3, TILE_R_BASE + 3)  # Rang 4 = T4 (Devant + avancée en v6.5)
+    st_blk.place_defender_reve_activation(1, 4, FACE_DEFINITIF, def_idx=0)  # 1er Défenseur (2.1) sur R3
 
     st_blk.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
     st_blk.set_machine_pos_status(1, MACHINE_BULLDOZER, 3, MACHINE_STATUS_NORMAL)
     st_blk.set_machine_tokens(1, MACHINE_BULLDOZER, rouges=2, bleus=0)
-    st_blk.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 6, 6, 6, 0)
-    st_blk.set_player_hand(1, machine_card_code(1, MACHINE_BULLDOZER), 6, 6, 6, 0)
+    st_blk.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 4, 4, 4, 0)
+    st_blk.set_player_hand(1, machine_card_code(1, MACHINE_BULLDOZER), 4, 4, 4, 0)
     st_blk.set_player_hand(2, 0, 0, 0, 0, 0)
     st_blk.set_player_hand(3, 0, 0, 0, 0, 0)
     st_blk.set_parcel_nid(3, 2, 1)  # Ancre 4.2 (I présent)
@@ -218,23 +218,24 @@ def test_v6_reves_block_only_in_socle_step5_execution_and_mode4_power() -> None:
     req_after_blk = step_until_decision(st_blk, telemetry=trk_blk)
     assert isinstance(req_after_blk, DecisionRequest)
 
-    # Blocage v6.2 : propriétaire choisit siège 1 annulée, siège 0 liée à T6, R3 immobile, 4. Rêve allumé
+    # Blocage : propriétaire choisit siège 1 annulée, siège 0 liée à T4, R3 immobile, 4. Rêve allumé
     assert st_blk.get_player_hand(1)[4] == 0
-    assert st_blk.get_player_hand(0)[4] == 6
-    assert st_blk.get_tactique_at_rank(5) == TILE_R_BASE + 3
+    assert st_blk.get_player_hand(0)[4] == 4
+    assert st_blk.get_tactique_at_rank(3) == TILE_R_BASE + 3
     assert st_blk.count_gardien_pari_consumed_at_case(4) == 1
     assert trk_blk.summary().da_reve_annulation == 1
 
     arbres_01_before = st_blk.get_parcel_arbres(0, 1)
     arbres_02_before = st_blk.get_parcel_arbres(0, 2)
-    arbres_13_before = st_blk.get_parcel_arbres(1, 3)
+    arbres_14_before = st_blk.get_parcel_arbres(1, 4)
     st_blk._continuation.clear()
     st_blk.step = STEP_5_1_TACTIQUES
     _ = step_until_decision(st_blk, telemetry=trk_blk)
-    assert st_blk.get_parcel_arbres(0, 1) == arbres_01_before - 2
+    # T4 (Devant + avancée en v6.5) depuis p=1 : p=1 intacte, p=2 rasée, avance en p=2 ; siège 1 annulé
+    assert st_blk.get_parcel_arbres(0, 1) == arbres_01_before
     assert st_blk.get_parcel_arbres(0, 2) == arbres_02_before - 2
     assert st_blk.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 2
-    assert st_blk.get_parcel_arbres(1, 3) == arbres_13_before
+    assert st_blk.get_parcel_arbres(1, 4) == arbres_14_before
 
     # Mode 4 : pouvoir propre de R10:A (altère la machine annulée + pose 1 Insecte) exécuté en 3.2
     cfg_m4 = GameConfig(n_players=4, mode=4, peuples=("M", "R", "E", "I"), exp_seed=6005)
@@ -292,34 +293,35 @@ def test_v6_reglette_face_a_b_charge_assaut_and_ratissage_permanent_assaut() -> 
 
     cfg = GameConfig(n_players=4, mode=2, peuples=("M", "R", "O", "H"), exp_seed=6006)
     st = GameState(cfg)
-    st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
+    # Parcelle p=2 (seuil gravé = 2 en P5_12233) avec 3 jetons Rouges -> Charge=2, Assaut=5
+    st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     st.set_machine_tokens(0, MACHINE_ABATTEUSE, rouges=3, bleus=0)
     st.tour = 4
-    assert is_tactique_charge(1, st.tour) is True
-    assert compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 1, TACTIQUES_SPEC[1]) == 2
-    assert compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 1, TACTIQUES_SPEC[4]) == 5
+    assert is_tactique_charge(2, st.tour) is True
+    assert compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 2, TACTIQUES_SPEC[2]) == 2
+    assert compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 2, TACTIQUES_SPEC[5]) == 5
 
     st.tour = 5
-    assert is_tactique_charge(1, st.tour) is False
-    assert compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 1, TACTIQUES_SPEC[1]) == 5
-    assert compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 1, TACTIQUES_SPEC[4]) == 2
+    assert is_tactique_charge(2, st.tour) is False
+    assert compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 2, TACTIQUES_SPEC[2]) == 5
+    assert compute_parade_seuil(st, 0, MACHINE_ABATTEUSE, 2, TACTIQUES_SPEC[5]) == 2
 
     st_rat = GameState(cfg)
     st_rat.tour = 2
-    st_rat.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_RATISSAGE)
-    # v6.2 (INV-12) : 0 bonus imprimé virtuel ; 3 jetons rouges physiques (dont +1 reçu en 6.3) -> Seuil = 3 + 3 = 6
+    st_rat.set_machine_pos_status(0, MACHINE_ABATTEUSE, 5, MACHINE_STATUS_RATISSAGE)
+    # INV-12 : 0 bonus imprimé virtuel ; 3 jetons rouges physiques sur p=5 (base 3) -> Seuil = 3 + 3 = 6
     st_rat.set_machine_tokens(0, MACHINE_ABATTEUSE, rouges=3, bleus=0)
     assert (
         compute_parade_seuil(
-            st_rat, 0, MACHINE_ABATTEUSE, 4, RATISSAGE_TACTIQUE_SPEC, is_ratissage=True
+            st_rat, 0, MACHINE_ABATTEUSE, 5, RATISSAGE_TACTIQUE_SPEC, is_ratissage=True
         )
         == 6
     )
-    st_rat.set_parcel_defenseurs(0, 4, 5)
+    st_rat.set_parcel_defenseurs(0, 5, 5)
     trk_rat = TelemetryTracker()
     st_rat.step = STEP_5_2_RATISSAGE
     _ = step_until_decision(st_rat, telemetry=trk_rat)
-    assert st_rat.get_parcel_arbres(0, 4) == 0
+    assert st_rat.get_parcel_arbres(0, 5) == 0
     assert st_rat.get_machine_tokens(0, MACHINE_ABATTEUSE) == (3, 0)
     assert trk_rat.summary().charge_gains == 0
 
@@ -338,7 +340,7 @@ def test_v6_1_manifest_plan_and_duckdb_digest_metrics(
     assert plan["mode"] == 2
     assert plan["bots"] == ("B0", "B1", "B2")
     assert list(plan["player_counts"]) == [3, 4, 5, 6]
-    assert plan["profil_piste"] == "P4_2233"
+    assert plan["profil_piste"] == "P5_12233"
     assert plan["total_configurations"] == 12
     assert plan["total_games"] == 6_840
     assert all(u["n_animaux_sauvages"] >= 1 for u in plan["units"])
@@ -380,8 +382,8 @@ def test_v6_1_manifest_plan_and_duckdb_digest_metrics(
         job_wall_sec=0.5,
     )
 
-    assert digest["active_core_rules"]["version"] == "6.4.0"
-    assert digest["active_core_rules"]["chassis_canonique"]["profil_piste"] == "P4_2233"
+    assert digest["active_core_rules"]["version"] == "6.5.0"
+    assert digest["active_core_rules"]["chassis_canonique"]["profil_piste"] == "P5_12233"
     totals = digest["totals"]
     assert totals["count_charge_gains"] > 0
     assert totals["mean_power_tokens_end_game"] > 0.0

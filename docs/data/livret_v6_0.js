@@ -1,13 +1,13 @@
 // =========================================================================
-// data/livret_v6_0.js — Livret de Règles Modulaire & Synthèse Cœur (Amazonia v6.4)
+// data/livret_v6_0.js — Livret de Règles Modulaire & Synthèse Cœur (Amazonia v6.5)
 // Architecture modulaire (Tronc commun + 3 Modules + Asymétrie 3+3 + 6 Verbes + 22 Invariants)
 // =========================================================================
 
-const LIVRET_SCHEMA_VERSION = "6.4.0";
+const LIVRET_SCHEMA_VERSION = "6.5.0";
 
 const REGLES_COEUR_SYNTHESE = {
-  "schema_version": "6.4.0",
-  "but_et_format": "Jeu coopératif asymétrique à communication muette (3 à 6 joueurs parmi Humains, Entités Magiques, Mammifères, Reptiles, Oiseaux, Insectes ; 8 tours maximum répartis en 2 Actes). Objectif commun : maximiser le pourcentage et le nombre d’Arbres debout à la fin de la partie (après application des tuiles enracinées) ou remporter une fin anticipée (Sommeil du Contremaître ou Éveil de la Forêt aux Tours 1 à 7). Matériel fini recto-verso : 10 × N pions uniques Arbre debout / Souche (zéro réserve illimitée) et jetons Puissance réversibles Rouge (+1) / Bleu Surchauffe (−1).",
+  "schema_version": "6.5.0",
+  "but_et_format": "Jeu coopératif asymétrique à communication muette (3 à 6 joueurs parmi Humains, Entités Magiques, Mammifères, Reptiles, Oiseaux, Insectes ; 8 tours maximum répartis en 2 Actes). Objectif commun : maximiser le pourcentage et le nombre d’Arbres debout à la fin de la partie (après application des tuiles enracinées) ou remporter une fin anticipée (Sommeil du Contremaître ou Éveil de la Forêt aux Tours 1 à 7). Matériel fini recto-verso : 11 × N pions uniques Arbre debout / Souche répartis sur 5 parcelles 1-2-2-3-3 (zéro réserve illimitée) et jetons Puissance réversibles Rouge (+1) / Bleu Surchauffe (−1).",
   "six_verbes_du_coeur": {
     "Refroidir": "Retourner 1 jeton Rouge existant d’une machine (mobile ou en Ratissage) sur sa face Bleu Surchauffe (−1 dans tous les modes ; jamais de Bleu posé à sec depuis la réserve).",
     "Altérer": "Poser 1 jeton d’Altération de la réserve Entités sur une machine mobile qui n’en porte pas encore (max 1 par machine ; jamais sur Ratissage).",
@@ -19,11 +19,11 @@ const REGLES_COEUR_SYNTHESE = {
   "principes_transverses": {
     "gouvernance_unitaire": "Chaque Tuile de Synergie (Gardien, Rêve ou Nid) est gouvernée exclusivement par le joueur de son Peuple d’origine ; la pose d’un Piège gagné en Furtivité est décidée par le propriétaire du rayon ; le Bouclier de lisière est facultatif et gouverné par le joueur Insectes. Zéro vote collectif.",
     "communication_muette": "Silence tactique complet tant que les paravents sont fermés. Tous les joueurs lancent leurs 2 dés standards 1–6 sous paravent (même sur Sabotage ou Écaille, jet ignoré) pour éliminer toute fuite sonore.",
-    "quatre_lois_physiques": "1) Une parcelle désigne uniquement une case non devenue Route Forestière ; les Routes sont sautées radialement comme un pont et infranchissables latéralement (rayon 100 % Route = Furtivité fermée). 2) Maximum 1 Piège ordinaire autonome par parcelle (pare 1 frappe puis est défaussé aussitôt ; le Croc Reptile peut cohabiter et pare en premier). 3) Une machine en Ratissage ne se déplace jamais, mais sa parcelle compte comme parcelle ciblée tant qu’elle n’a pas frappé ce tour. 4) Zéro écrasement au contact hors Route et zéro réservation d’avance : seule la création d’une Route Forestière vide la case (Nid en lisière reconstructible, Défenseurs en main, Piège/Croc/Insectes/Duel en réserve) et replie les machines vers la bordure (ou d’1 parcelle vers le cœur si la bordure est rasée, ce qui couvre l’avancée de En avançant).",
+    "quatre_lois_physiques": "1) Une parcelle désigne uniquement une case non devenue Route Forestière ; les Routes sont sautées radialement comme un pont (pour viser Devant ou Derrière, avancer, Reculer ou déployer un Insecte) et infranchissables latéralement (rayon 100 % Route = Furtivité fermée). 2) Maximum 1 Piège ordinaire autonome par parcelle (pare 1 frappe puis est défaussé aussitôt ; le Croc Reptile peut cohabiter et pare en premier). 3) Une machine en Ratissage ne se déplace jamais, mais sa parcelle compte comme parcelle ciblée tant qu’elle n’a pas frappé ce tour. 4) Zéro écrasement au contact hors Route et zéro réservation d’avance : seule la création d’une Route Forestière vide la case (Nid en lisière reconstructible, Défenseurs en main, Piège/Croc/Insectes/Duel en réserve) et replie les machines vers la bordure (ou d’1 parcelle vers le cœur si la bordure est rasée).",
     "piste_directe_gardiens_6_icones": "Terminez intégralement l’action en cours, puis déclenchez directement l’unique icône allumée parmi [Parade, Piégeage, Sabotage, Rêve, Insecte] (seuls les Gardiens posés dessus avec au moins 1 pari s’activent). Si cette vague vide le dessus d’au moins un Gardien (dernier pari glissé en encoche lors d’une vraie activation), l’icône Résonance (6e position) s’allume aussitôt après une seule fois, sans jamais boucler sur elle-même."
   },
   "architecture_modulaire": {
-    "tronc_commun": "Forêt finie 10 × N (4 parcelles gravées 2–2–3–3, départ décalé Bulldozer en parcelle 1 / Abatteuse en parcelle 2), sac opaque de jetons épais (2N Machines + Sabotages + jusqu’à 4 Écailles), Réglette fixe 1–6 à bandelette d’Acte réversible (Face A / Face B retournée seule au début du Tour 5) et fil d’ouverture imprimé (1. Altérations → 2. Sabotages & Écailles → 3. Déviations ±1 → 4. Rêves défendus), 2 Défenseurs recto-verso (Réflexion / Définitif), Furtivité Chaud vs Calme par rayon, Pièges autonomes, Seuil unifié avec bleus actifs en tous modes, Ratissage à +1 jeton rouge physique, Enracinement volontaire sur Rive Sabotage (Effet Sentinelle permanent) et score final.",
+    "tronc_commun": "Forêt finie 11 × N (5 parcelles gravées 1-2-2-3-3, départ décalé Bulldozer sur la parcelle 2 / Abatteuse sur la parcelle 3), sac opaque de jetons épais (2N Machines + Sabotages + jusqu’à 4 Écailles), Réglette atomique fixe 1–6 (1 & 4 Devant + avancée · 2 & 5 Sur place · 3 & 6 Derrière ; 1 activation = 1 cible = 1 parade ; zéro modificateur de rang) à bandelette d’Acte réversible (Face A / Face B retournée seule au début du Tour 5) et fil d’ouverture imprimé (1. Altérations → 2. Sabotages & Écailles → 3. Déviations ±1 → 4. Rêves défendus), 2 Défenseurs recto-verso (Réflexion / Définitif), Furtivité Chaud vs Calme par rayon, Pièges autonomes, Seuil unifié avec bleus actifs en tous modes, Ratissage à +1 jeton rouge physique, Enracinement volontaire sur Rive Sabotage (Effet Sentinelle permanent) et score final.",
     "module_gardiens": "Actif dès qu’au moins un Peuple Animal Sauvage (Mammifères, Reptiles ou Oiseaux) joue : Piste des Gardiens directe à 6 icônes avec Résonance au dernier pari, 2 encoches visibles par Gardien, paris 0/1/2 Défenseurs, passage Face 2 sur pari gagné et Éveil de la Forêt cumulatif (au moins A + 1 Gardiens en piste sur Face 2 et 0 pari perdu à ce tour).",
     "module_reves": "Actif dès qu’au moins un Peuple Onirique (Humains ou Entités Magiques) joue : pose de Rêves à droite de la Réglette sans déplacer les Insectes, défense dès le premier déploiement, annulation (Étouffer) choisie par le propriétaire du Rêve, Défenseurs couchés à plat sur Rêve résolu, Défenseurs solidaires lors des glissements et Sommeil du Contremaître (bloqué si un Rêve est enraciné hors mention contraire).",
     "module_essaim": "Actif uniquement si les Insectes jouent : jetons Insectes laissés dans la boîte sans ce Peuple ; Nids à Déploiement direct à la Production (+1/+2 immédiatement posés sur ce Nid, parcelle adjacente ou pistes centrales depuis la dernière parcelle), Amorçage natif en réserve, déménagement unifié d’un Nid (emporte Insectes, Défenseurs et ponte), Déviation ±1 à l’Ouverture, Parade Insecte, Bouclier de lisière facultatif gouverné par les Insectes et descente sur place au Ménage d’un Insecte passager."
@@ -33,7 +33,7 @@ const REGLES_COEUR_SYNTHESE = {
     "deploiement": "Premier déploiement simultané directement face Définitif (sa forêt, ses 2 lisières non impossibles à placer, toute rive ouverte de Furtivité d’un rayon actif ou tout Rêve en jeu ; jamais sur les Gardiens ; repli sur parcelle alliée si aucun emplacement légal). Deuxième temps face Réflexion partout (Gardiens inclus, 0/1/2 Défenseurs max par Gardien) puis validation irréversible sur Définitif (figeant Duel ou Perchoir de Vigie) ; clôture à N−1 joueurs validés (au plus 1 ultime ajustement pour le dernier joueur).",
     "ouverture_et_constructions": "Constructions obligatoires en lisière à 2 bâtisseurs (couchés en attente ; bonus 3 joueurs libérant 1 bâtisseur sur Gardien, Rêve ou Nid sauf 2 rayons adjacents rasés). Ouverture simultanée des paravents : jetons Machine visibles devant leur rayon jusqu’à la Furtivité (inclinés à 90° et dé retiré de la Réglette dès qu’une mobile est Étouffée). Fil d’ouverture imprimé : 1. Altérations (retrait → Reculer d’1 parcelle sans frapper) → 2. Sabotages & Écailles un par un (Sabotage ordinaire allume Sabotage et Refroidit 1 machine du rayon ou voisin, sinon Recule 1 mobile ; Écaille allume Sabotage + pose le Croc) → 3. Déviations Insecte ±1 une par une → 4. Rêves défendus de gauche à droite (le propriétaire Étouffe les machines choisies, résout le pouvoir du Rêve, couche ses Défenseurs à plat sur le Rêve résolu, puis allume Rêve si ≥ 1 machine Étouffée).",
     "furtivite_et_essaim": "Furtivité par rayon actif selon m(r) = jetons Machine visibles du rayon (droits ou inclinés à 90°) + Ratissages du rayon : Rive Piège gagnée à 2 Défenseurs si m(r) = 2 (propriétaire pose 1 Piège), Rive Sabotage gagnée si m(r) = 0 et ses 2 places sont remplies (chaque tuile enracinée y occupe 1 place en permanence par Effet Sentinelle : +1 Sabotage au sac), puis pions couchés en attente. Si les Insectes jouent : Production des Nids défendus avec Déploiement direct immédiat (+1/+2 sur ce Nid, parcelle adjacente ou pistes centrales depuis la dernière parcelle), puis pouvoir propre du Nid.",
-    "attaques_et_verdict": "Rangs 1 à 6 puis Ratissage (Abatteuse avant Bulldozer). Dès qu’une machine mobile termine son attaque (ou est Étouffée), son dé quitte la Réglette. Parcelles ciblées figées au début de l’activation (cible devenue Route = annulée sans report ; poussée de bordure couvrant l’avancée En avançant). Seuil de Parade = chiffre gravé + rouges (Assaut et Ratissage uniquement ; ignorés en Charge) − bleus Surchauffe (actifs dans tous les modes) − 1 aux rangs 3 et 6, minimum 1. Chaîne à 2 maillons : Croc puis Piège autonome (icône Piégeage) sinon Parade classique (Défenseurs seuls → Parade ; avec Insectes défaussés → Insecte). Toute frappe parée ou piégée sur la parcelle du Duel le retourne sur Territoire tenu. En Charge : +1 jeton rouge max/activation dès qu’au moins 1 frappe sur parcelle réelle n’est ni parée ni piégée. Verdict des paris Gardiens (2 encoches visibles ; Bouclier de lisière facultatif) puis test de fin de partie (priorité Tour 8, puis Sommeil avant Éveil cumulatif A + 1 Face 2 & 0 pari perdu aux Tours 1–7).",
+    "attaques_et_verdict": "Rangs 1 à 6 puis Ratissage (Abatteuse avant Bulldozer). Dès qu’une machine mobile termine son attaque (ou est Étouffée), son dé quitte la Réglette. Grammaire atomique 1 activation = 1 cible = 1 parade : 1 & 4 Devant (+ avancée d’1 parcelle vers le cœur en sautant les Routes Forestières, y compris si la frappe vient de créer une Route), 2 & 5 Sur place, 3 & 6 Derrière. Une frappe dans le vide (Devant depuis la dernière parcelle ou Derrière depuis la première) est sans dégât, sans gain Rouge et sans avancée. Seuil de Parade = chiffre gravé + rouges (Assaut et Ratissage uniquement ; ignorés en Charge) − bleus Surchauffe (actifs dans tous les modes), minimum 1 (zéro modificateur de rang). Chaîne à 2 maillons : Croc puis Piège autonome (icône Piégeage) sinon Parade classique (Défenseurs seuls → Parade ; avec Insectes défaussés → Insecte). Toute frappe parée ou piégée sur la parcelle du Duel le retourne sur Territoire tenu (qui interdit d’entrer sur sa parcelle ou de la quitter pour avancer). En Charge : +1 jeton rouge si l’unique frappe sur parcelle réelle non-Route n’est ni parée ni piégée. Verdict des paris Gardiens (2 encoches visibles ; Bouclier de lisière facultatif) puis test de fin de partie (priorité Tour 8, puis Sommeil avant Éveil cumulatif A + 1 Face 2 & 0 pari perdu aux Tours 1–7).",
     "menage_et_enracinement": "Retour des Défenseurs en main, descente sur place d’un Insecte passager non dépensé, Enracinement volontaire (max 1 tuile construite/joueur/tour sur une place libre de la Rive Sabotage de son rayon — Effet Sentinelle permanent — et 1 Souche F1/unique ou 2 Souches F2 librement choisies sur les parcelles survivantes de son rayon au décompte final ; Rêve enraciné rend le Sommeil impossible hors mention contraire), passage en Ratissage sur dernière parcelle (jeton Machine glissé dessous hors sac, conservation des jetons antérieurs + gain d’1 jeton rouge physique), remise au sac des jetons révélés et du Perchoir, passage du Coordonnateur et tour suivant."
   },
   "accessoires_3_plus_3": {
@@ -346,13 +346,13 @@ function renderDidacticRulebook() {
 
   // Données de la table active pour les éléments dynamiques
   const n = tablePeoples.length;
-  const topoSpec = (typeof TOPOLOGIES_PISTE_SPEC !== 'undefined' && TOPOLOGIES_PISTE_SPEC.P4_2233)
-    ? TOPOLOGIES_PISTE_SPEC.P4_2233
-    : { code: 'P4_2233', p_max: 4, dotation: [2, 2, 3, 3], somme: 10, arbres_par_rayon: 10 };
-  const pMax = topoSpec.p_max || 4;
-  const arbresParRayon = topoSpec.arbres_par_rayon || topoSpec.somme || 10;
+  const topoSpec = (typeof TOPOLOGIES_PISTE_SPEC !== 'undefined' && TOPOLOGIES_PISTE_SPEC.P5_12233)
+    ? TOPOLOGIES_PISTE_SPEC.P5_12233
+    : { code: 'P5_12233', p_max: 5, dotation: [1, 2, 2, 3, 3], somme: 11, arbres_par_rayon: 11 };
+  const pMax = topoSpec.p_max || 5;
+  const arbresParRayon = topoSpec.arbres_par_rayon || topoSpec.somme || 11;
   const totalArbres = n * arbresParRayon;
-  const dotationStr = (topoSpec.dotation || [2, 2, 3, 3]).join(' – ');
+  const dotationStr = (topoSpec.dotation || [1, 2, 2, 3, 3]).join('-');
 
   const tableNbAnimaux = tablePeoples.filter(p => p === 'M' || p === 'R' || p === 'O').length;
   const tableGardiensActif = tableNbAnimaux >= 1;
@@ -409,14 +409,16 @@ function renderDidacticRulebook() {
     `;
   }).join('');
 
-  const v64TilesMap = (typeof CANON_V6_4 !== 'undefined' && CANON_V6_4 && CANON_V6_4.tuiles_ciblees)
-    ? CANON_V6_4.tuiles_ciblees
-    : null;
+  const canonTilesMap = (typeof CANON_V6_5 !== 'undefined' && CANON_V6_5 && CANON_V6_5.tuiles_ciblees)
+    ? CANON_V6_5.tuiles_ciblees
+    : ((typeof CANON_V6_4 !== 'undefined' && CANON_V6_4 && CANON_V6_4.tuiles_ciblees)
+      ? CANON_V6_4.tuiles_ciblees
+      : null);
 
   const lisieresRowsHtml = lisieres.map(l => (l.tuiles || []).map((tId, idx) => {
     let resolved = null;
-    if (v64TilesMap && v64TilesMap[tId]) {
-      resolved = _formatV64TileForLivret(v64TilesMap[tId]);
+    if (canonTilesMap && canonTilesMap[tId]) {
+      resolved = _formatV64TileForLivret(canonTilesMap[tId]);
     } else if (typeof CATALOGUE_TUILES !== 'undefined' && CATALOGUE_TUILES[tId]) {
       const t = CATALOGUE_TUILES[tId];
       const pLetter = (hasStudioState && state.profileOverrides && state.profileOverrides[tId]) || 'A';
@@ -651,7 +653,7 @@ function renderDidacticRulebook() {
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-forest-700 mb-1">
-            Livret de Règles Officiel · Édition Consolidée v6.4
+            Livret de Règles Officiel · Édition Consolidée v6.5
           </div>
           <h1 class="text-3xl sm:text-4xl font-bold text-forest-950 tracking-tight">
             AMAZONIA : DERNIER REMPART
@@ -745,7 +747,7 @@ function renderDidacticRulebook() {
               <h4 class="font-bold text-sm text-forest-900">🌳 Forêt, Puissance &amp; Pioche secrète</h4>
               <ul class="space-y-2 list-disc pl-4">
                 <li data-inv="INV-01">
-                  <strong>Dotation finie de 10 × N pions uniques recto-verso (Arbre debout / Souche) :</strong> il n’existe jamais de réserve illimitée d’arbres ou de souches. Les <span class="dyn-span"><strong>${totalArbres} pions</strong></span> posés au départ constituent l’intégralité de votre forêt : l’Abatteuse retourne tous les <strong>Arbre debout</strong> d’une parcelle sur leur face <strong>Souche</strong> sans toucher aux Souches ; le Bulldozer retourne 1 Arbre en Souche puis retire toutes les Souches ; la repousse finale par Enracinement retourne des Souches survivantes en Arbres debout, plafonnant naturellement chaque parcelle à sa dotation d’origine.
+                  <strong>Dotation finie de 11 × N pions uniques recto-verso (Arbre debout / Souche) sur 5 parcelles 1-2-2-3-3 :</strong> il n’existe jamais de réserve illimitée d’arbres ou de souches. Les <span class="dyn-span"><strong>${totalArbres} pions</strong></span> posés au départ constituent l’intégralité de votre forêt : l’Abatteuse retourne tous les <strong>Arbre debout</strong> d’une parcelle sur leur face <strong>Souche</strong> sans toucher aux Souches ; le Bulldozer retourne 1 Arbre en Souche puis retire toutes les Souches ; la repousse finale par Enracinement retourne des Souches survivantes en Arbres debout, plafonnant naturellement chaque parcelle à sa dotation d’origine.
                 </li>
                 <li data-inv="INV-02">
                   <strong>Jetons Puissance recto-verso Rouge (+1) / Bleu Surchauffe (−1) :</strong> chaque jeton Puissance porte une face <strong>Rouge (+1)</strong> et une face <strong>Bleu Surchauffe (−1)</strong>. <strong>Refroidir</strong> une machine consiste à retourner 1 de ses jetons Rouge existants sur sa face Bleu Surchauffe (jamais de Bleu posé à sec depuis la réserve).
@@ -766,7 +768,7 @@ function renderDidacticRulebook() {
                   <strong>2 pions Défenseurs recto-verso (Réflexion / Définitif) par joueur :</strong> un seul modèle de pion recto-verso pour tous. Votre premier pion se pose directement face <strong>Définitif</strong> (jamais sur les Gardiens) ; votre autre pion se pose face <strong>Réflexion</strong> puis se retourne irréversiblement sur <strong>Définitif</strong> (figeant au même instant votre jeton Duel ou votre <em>Perchoir de Vigie</em>). Chez les Humains, il n’existe que 2 pions Chamanes au total — <strong>1 Tambour</strong> et <strong>1 Chant</strong> recto-verso : poser l’un au premier temps laisse automatiquement l’autre en main pour le temps suivant !
                 </li>
                 <li data-inv="INV-08">
-                  <strong>Réglette des Tactiques fixe 1–6, bandelette d’Acte &amp; fil d’ouverture imprimé :</strong> la <strong>Réglette</strong> reste immobile toute la partie sur ses 6 rangs (cases Rêves au-dessus des actions imprimées : <em>1 &amp; 4 Sur place</em>, <em>2 &amp; 5 Devant</em>, <em>3 &amp; 6 En avançant −1</em>) et porte le <strong>fil d’ouverture</strong> imprimé : <em>1. Altérations → 2. Sabotages &amp; Écailles → 3. Déviations (±1) → 4. Rêves défendus (gauche → droite)</em>. Glissée dessous, une <strong>bandelette</strong> d’Acte réversible se retourne seule au début du <strong>Tour 5</strong> (Face A → Face B), sans déplacer ni les Rêves ni les Insectes. Dès qu’une machine mobile est Étouffée ou a fini son attaque, son dé est retiré de la Réglette.
+                  <strong>Réglette des Tactiques fixe 1–6, bandelette d’Acte &amp; fil d’ouverture imprimé :</strong> la <strong>Réglette</strong> reste immobile toute la partie sur ses 6 rangs atomiques (cases Rêves au-dessus des actions imprimées : <em>1 &amp; 4 Devant (+ avancée)</em>, <em>2 &amp; 5 Sur place</em>, <em>3 &amp; 6 Derrière</em> ; 1 activation = 1 cible = 1 parade ; zéro modificateur de rang) et porte le <strong>fil d’ouverture</strong> imprimé : <em>1. Altérations → 2. Sabotages &amp; Écailles → 3. Déviations (±1) → 4. Rêves défendus (gauche → droite)</em>. Glissée dessous, une <strong>bandelette</strong> d’Acte réversible se retourne seule au début du <strong>Tour 5</strong> (Face A → Face B), sans déplacer ni les Rêves ni les Insectes. Dès qu’une machine mobile est Étouffée ou a fini son attaque, son dé est retiré de la Réglette.
                 </li>
                 <li ${_livretModAttrs('GARDIENS', showGardiens, '')} data-inv="INV-09">
                   <strong>Piste des Gardiens directe à 6 icônes dédiées (sans numéros) :</strong> les 6 icônes fixes sont <strong>Parade</strong>, <strong>Piégeage</strong>, <strong>Sabotage</strong>, <strong>Rêve</strong>, <strong>Insecte</strong> et <strong>Résonance</strong> en 6<sup>e</sup> position. Lorsqu’un événement allume son unique icône, seuls les Gardiens posés dessus avec au moins 1 pari s’activent immédiatement. Si cette activation vide le dessus d’au moins un Gardien (<strong>dernier pari</strong> glissé en encoche lors d’une vraie activation), l’icône <strong>Résonance</strong> s’allume juste après une seule fois, sans jamais boucler sur elle-même.
@@ -787,13 +789,13 @@ function renderDidacticRulebook() {
               <li><strong>Assemblez la roue de la forêt :</strong> chaque joueur choisit un Peuple et s’installe face à son rayon de <strong>${pMax} parcelles</strong> gravées <span class="dyn-span"><strong>${dotationStr}</strong></span>. Garnissez chaque parcelle d’autant de pions <strong>Arbre debout</strong> que son chiffre gravé (<span class="dyn-span"><strong>${arbresParRayon} Arbres par rayon</strong>, soit <strong>${totalArbres} Arbres</strong></span> en tout).</li>
               <li><strong>Installez les supports centraux :</strong> posez la <strong>Réglette des Tactiques</strong> fixe avec la <strong>bandelette d’Acte sur sa Face A (Acte 1)</strong><span ${_livretModAttrs('GARDIENS', showGardiens, '')}> ainsi que la <strong>Piste des Gardiens</strong> à 6 icônes</span>.</li>
               <li><strong>Garnissez les lisières :</strong> entre deux rayons voisins, placez face visible (Face 1) les <span class="dyn-span"><strong>${2 * n} Tuiles de Synergie</strong></span> correspondant aux paires de Peuples autour de votre table (tableau ci-dessous).</li>
-              <li><strong>Départ décalé des Machines &amp; Sac opaque :</strong> sur chaque rayon, placez le <strong>Bulldozer sur la parcelle 1 (bordure)</strong> et l’<strong>Abatteuse sur la parcelle 2</strong>, sans aucun jeton Puissance. Glissez leurs <span class="dyn-span"><strong>${2 * n} jetons Machine</strong></span> dans le <strong>sac opaque</strong> (les Sabotages, les Écailles et les jetons Puissance restent en réserve à portée de main).</li>
+              <li><strong>Départ décalé des Machines &amp; Sac opaque :</strong> sur chaque rayon, placez le <strong>Bulldozer sur la parcelle 2</strong> et l’<strong>Abatteuse sur la parcelle 3</strong>, sans aucun jeton Puissance (la parcelle 1 de bordure reste libre derrière eux). Glissez leurs <span class="dyn-span"><strong>${2 * n} jetons Machine</strong></span> dans le <strong>sac opaque</strong> (les Sabotages, les Écailles et les jetons Puissance restent en réserve à portée de main).</li>
               <li><strong>Accessoires &amp; Premier tour :</strong> chaque joueur prend son paravent, ses <strong>2 dés standards</strong>, ses 2 pions Défenseurs et l’accessoire propre à son Peuple (Section 5). Désignez le premier <strong>Coordonnateur</strong> et posez le marqueur de Tour sur <strong>1</strong>.</li>
             </ol>
           </div>
 
           <div>
-            <h4 class="text-sm font-bold text-forest-900 uppercase tracking-wider mb-2">Vos <span class="dyn-span">${2 * n} Tuiles de Synergie</span> en lisière pour cette table (Canon v6.4)</h4>
+            <h4 class="text-sm font-bold text-forest-900 uppercase tracking-wider mb-2">Vos <span class="dyn-span">${2 * n} Tuiles de Synergie</span> en lisière pour cette table (Canon v6.5)</h4>
             <div class="overflow-x-auto border border-slate-200 rounded-xl">
               <table class="w-full text-xs text-left border-collapse">
                 <thead class="bg-forest-900 text-white">
@@ -823,7 +825,7 @@ function renderDidacticRulebook() {
       </h2>
 
       <p class="text-sm text-slate-700 leading-relaxed">
-        Autour du centre de la table rayonnent <span class="dyn-span"><strong>${n} rayons de forêt</strong></span>, chacun composé de <strong>4 parcelles</strong> numérotées de la <strong>bordure (parcelle 1)</strong> jusqu’au <strong>cœur (parcelle 4)</strong> avec les chiffres gravés <strong>2 – 2 – 3 – 3</strong>. Chaque chiffre gravé indique à la fois les Arbres plantés au départ et le <strong>Seuil de Parade imprimé</strong> de la parcelle. Au départ, chaque rayon démarre en <strong>départ décalé</strong> : le <strong>Bulldozer sur la parcelle 1</strong> et l’<strong>Abatteuse sur la parcelle 2</strong>. Au pied de chaque rayon figure sa zone de <strong>Furtivité</strong> (<em>Rive Piège</em> et <em>Rive Sabotage</em>, qui accueille aussi vos tuiles enracinées), et chaque <strong>lisière partagée</strong> entre deux joueurs voisins porte 2 Tuiles de Synergie.
+        Autour du centre de la table rayonnent <span class="dyn-span"><strong>${n} rayons de forêt</strong></span>, chacun composé de <strong>5 parcelles</strong> numérotées de la <strong>bordure (parcelle 1)</strong> jusqu’au <strong>cœur (parcelle 5)</strong> avec les chiffres gravés <strong>1-2-2-3-3</strong>. Chaque chiffre gravé indique à la fois les Arbres plantés au départ et le <strong>Seuil de Parade imprimé</strong> de la parcelle. Au départ, chaque rayon démarre en <strong>départ décalé</strong> : le <strong>Bulldozer sur la parcelle 2</strong> et l’<strong>Abatteuse sur la parcelle 3</strong>. Au pied de chaque rayon figure sa zone de <strong>Furtivité</strong> (<em>Rive Piège</em> et <em>Rive Sabotage</em>, qui accueille aussi vos tuiles enracinées), et chaque <strong>lisière partagée</strong> entre deux joueurs voisins porte 2 Tuiles de Synergie.
       </p>
 
       <!-- APERÇU DU TOUR EN 6 TEMPS -->
@@ -911,7 +913,7 @@ function renderDidacticRulebook() {
           <div class="livret-law-card space-y-1.5">
             <div class="font-bold text-sm text-forest-950">Loi 1 · Parcelle &amp; Pont routier</div>
             <p>
-              Le mot <strong>parcelle</strong> désigne exclusivement une case de forêt contenant encore au moins 1 Arbre ou 1 Souche : une <strong>Route Forestière</strong> n’est plus une parcelle. Le long d’un rayon, toute Route Forestière est <strong>sautée comme un pont</strong> dans le sens radial (pour viser <em>Devant</em>, avancer, Reculer ou déployer un Insecte), mais reste <strong>infranchissable latéralement</strong>. Dès qu’un rayon est 100 % transformé en Routes Forestières, sa zone de Furtivité est définitivement fermée.
+              Le mot <strong>parcelle</strong> désigne exclusivement une case de forêt contenant encore au moins 1 Arbre ou 1 Souche : une <strong>Route Forestière</strong> n’est plus une parcelle. Le long d’un rayon, toute Route Forestière est <strong>sautée comme un pont</strong> dans le sens radial (pour viser <em>Devant</em> ou <em>Derrière</em>, avancer, Reculer ou déployer un Insecte), mais reste <strong>infranchissable latéralement</strong>. Dès qu’un rayon est 100 % transformé en Routes Forestières, sa zone de Furtivité est définitivement fermée.
             </p>
           </div>
 
@@ -980,7 +982,7 @@ function renderDidacticRulebook() {
           <ul class="list-disc pl-4 space-y-1 mt-1">
             <li><strong>Ouvrir</strong> = toujours les <em>paravents</em> (jamais une tuile).</li>
             <li><strong>S’activer</strong> = toujours un <em>Gardien</em> qui déclenche son effet.</li>
-            <li><strong>Rayon</strong> = la piste de forêt d’un joueur (4 parcelles).</li>
+            <li><strong>Rayon</strong> = la piste de forêt d’un joueur (5 parcelles).</li>
             <li><strong>Rang (1 à 6)</strong> = un emplacement de la <em>Réglette des Tactiques</em>.</li>
             <li><strong>Icône</strong> = un des 6 emplacements dédiés (sans numéros) de la <em>Piste des Gardiens</em>.</li>
             <li><strong>Parcelle</strong> = une case de forêt non devenue <em>Route Forestière</em>.</li>
@@ -1220,13 +1222,13 @@ function renderDidacticRulebook() {
         </div>
 
         <p class="text-sm text-slate-700">
-          Résolvez d’abord les machines mobiles dont le <strong>dé est encore posé sur les rangs 1 à 6</strong> de la Réglette (de gauche à droite), puis toutes les machines en <strong>Ratissage</strong> (<em>Assaut permanent Sur place</em>). Sur un même rayon (au même rang ou en Ratissage), l’<strong>Abatteuse agit toujours avant le Bulldozer</strong> ; entre rayons distincts, les joueurs choisissent l’ordre. Chaque machine est résolue d’un seul tenant (cibles → frappes → avancée éventuelle → gain éventuel en Charge → retrait immédiat de son dé de la Réglette → déclenchement direct d’icône).
+          Résolvez d’abord les machines mobiles dont le <strong>dé est encore posé sur les rangs 1 à 6</strong> de la Réglette (de gauche à droite), puis toutes les machines en <strong>Ratissage</strong> (<em>Assaut permanent Sur place</em>). Sur un même rayon (au même rang ou en Ratissage), l’<strong>Abatteuse agit toujours avant le Bulldozer</strong> ; entre rayons distincts, les joueurs choisissent l’ordre. Chaque machine suit la grammaire atomique <strong>1 activation = 1 cible = 1 parade</strong> (cible unique → frappe → avancée éventuelle → gain éventuel en Charge → retrait immédiat de son dé de la Réglette → déclenchement direct d’icône).
         </p>
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs sm:text-sm text-slate-700" data-inv="INV-13">
-          <div class="font-bold text-forest-900">1. Parcelles ciblées figées &amp; Plafond d’avancée sans double bond</div>
+          <div class="font-bold text-forest-900">1. Cible unique atomique, Frappe dans le vide &amp; Saut radial des Routes</div>
           <p>
-            Dès qu’une machine s’active, les parcelles qu’elle vise sont <strong>figées</strong> (ex. sur <em>En avançant</em> : sa parcelle actuelle puis la parcelle <em>Devant</em>). Si la seconde parcelle ciblée devient entre-temps une <strong>Route</strong>, cette frappe est simplement <strong>annulée sans aucun report</strong> sur la parcelle suivante. De même, sur une action <strong>En avançant</strong> (rangs 3 et 6), si la création d’une Route en bordure pendant ses frappes a déjà poussé la machine d’1 parcelle vers le cœur, cette poussée couvre et remplace l’avancée finale : <strong>jamais de double bond de +2 parcelles</strong> en une activation !
+            Chaque rang vise une <strong>unique parcelle</strong> en sautant les Routes Forestières comme un pont : <strong>Devant (+ avancée)</strong> aux rangs <code>1</code> et <code>4</code> (prochaine parcelle vers le cœur, puis avancée d’1 parcelle vers le cœur en sautant les Routes, y compris si la frappe vient tout juste de créer une Route), <strong>Sur place</strong> aux rangs <code>2</code> et <code>5</code> (parcelle actuelle) et <strong>Derrière</strong> aux rangs <code>3</code> et <code>6</code> (prochaine parcelle vers la bordure). S’il n’existe aucune parcelle dans la direction visée (<em>Devant</em> depuis la dernière parcelle ou <em>Derrière</em> depuis la première parcelle du rayon), la machine frappe <strong>dans le vide</strong> : aucun dégât, aucun gain de jeton rouge et aucune avancée.
           </p>
         </div>
 
@@ -1235,8 +1237,8 @@ function renderDidacticRulebook() {
           <p class="font-medium">
             <strong>Seuil de Parade</strong> = <strong>chiffre gravé de la parcelle</strong> (<span class="dyn-span">${dotationStr}</span>)
             <strong>+ jetons rouges</strong> <em>(en Mode Assaut et Ratissage uniquement ; ignorés en Mode Charge)</em>
-            <strong>− jetons bleus Surchauffe</strong> <em>(actifs dans TOUS les modes : Charge, Assaut et Ratissage)</em>
-            <strong>− 1</strong> aux rangs <code>3</code> et <code>6</code> <em>(En avançant)</em>, avec un <strong>minimum 1</strong>.
+            <strong>− jetons bleus Surchauffe</strong> <em>(actifs dans TOUS les modes : Charge, Assaut et Ratissage)</em>,
+            avec un <strong>minimum 1</strong> et <strong>zéro modificateur de rang</strong>.
           </p>
           <p class="text-xs text-amber-900">
             Chaque machine combat avec sa propre puissance, indépendamment de l’autre machine de son rayon.
@@ -1244,13 +1246,13 @@ function renderDidacticRulebook() {
         </div>
 
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs sm:text-sm text-slate-700">
-          <div class="font-bold text-forest-900">3. Chaîne à 2 maillons des parades (pour chaque frappe)</div>
+          <div class="font-bold text-forest-900">3. Chaîne à 2 maillons des parades (pour l’unique frappe)</div>
           <ol class="list-decimal pl-5 space-y-1.5">
             <li>
               <strong>Maillon 1 — Piège (Croc prioritaire, puis Piège ordinaire) :</strong> si le <strong>Croc</strong> Reptile se trouve sur la parcelle, il pare <strong>en premier</strong> (même s’il cohabite avec un Piège ordinaire), allume l’icône <em>Piégeage</em> et revient dans la réserve Reptile. Sinon, un <strong>Piège autonome</strong> sur la parcelle pare automatiquement cette frappe (même à 0 Défenseur et 0 Insecte, sans dépenser les pions présents), allume l’icône <em>Piégeage</em> et est <strong>défaussé aussitôt</strong>.
             </li>
             <li>
-              <strong>Maillon 2 — Parade classique :</strong> si aucun piège n’a intercepté la frappe et que <code>Défenseurs présents${showEssaim ? ' + Insectes présents' : ''} ≥ Seuil de Parade</code>, la frappe est parée. Si des Défenseurs seuls suffisent à couvrir le Seuil, allumez l’icône <strong>Parade</strong>. <span ${_livretModAttrs('ESSAIM', showEssaim, '')}>Si au moins 1 Insecte est défaussé à la volée pour compléter le Seuil, allumez plutôt l’icône <strong>Insecte</strong>.</span> <em>(Les Défenseurs restent en place ; sur la parcelle du Duel, toute frappe parée ou piégée par n’importe quel moyen retourne aussitôt le Duel sur Territoire tenu.)</em>
+              <strong>Maillon 2 — Parade classique :</strong> si aucun piège n’a intercepté la frappe et que <code>Défenseurs présents${showEssaim ? ' + Insectes présents' : ''} ≥ Seuil de Parade</code>, la frappe est parée. Si des Défenseurs seuls suffisent à couvrir le Seuil, allumez l’icône <strong>Parade</strong>. <span ${_livretModAttrs('ESSAIM', showEssaim, '')}>Si au moins 1 Insecte est défaussé à la volée pour compléter le Seuil, allumez plutôt l’icône <strong>Insecte</strong>.</span> <em>(Les Défenseurs restent en place ; sur la parcelle du Duel, toute frappe parée ou piégée par n’importe quel moyen retourne aussitôt le Duel sur Territoire tenu, ce qui bloque aussi l’avancée de Devant sur cette parcelle.)</em>
             </li>
           </ol>
         </div>
@@ -1266,7 +1268,7 @@ function renderDidacticRulebook() {
           <div class="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1.5">
             <div>
               <span class="font-bold text-amber-900">⚡ Gain en Mode Charge</span> <span class="text-slate-500">(Acte 1 : rangs 1–3 · Acte 2 : rangs 4–6)</span> :
-              dès qu’au moins une frappe ciblant une parcelle réelle non-Route n’est ni parée ni piégée, ajoutez <strong>+1 jeton rouge</strong> sur cette machine (<strong>1 jeton maximum par activation</strong>, même sur <em>En avançant</em> ; une attaque <em>Devant</em> dans le vide depuis la dernière parcelle ne rapporte jamais de jeton).
+              si l’unique frappe vise une parcelle réelle non-Route et n’est ni parée ni piégée, ajoutez <strong>+1 jeton rouge</strong> sur cette machine (une attaque <em>Devant</em> ou <em>Derrière</em> <strong>dans le vide</strong> ne rapporte jamais de jeton).
             </div>
             <div>
               <span class="font-bold text-rose-900">🔥 Mode Assaut &amp; Ratissage</span> <span class="text-slate-500">(Acte 1 : 4–6 · Acte 2 : 1–3 · Ratissage)</span> :
@@ -1291,7 +1293,7 @@ function renderDidacticRulebook() {
         <div class="callout-exemple">
           <div class="callout-title">💡 Exemple concret — Surchauffe bleue en Mode Charge &amp; Duel unifié</div>
           <p>
-            Au Tour 3 (Acte 1, Face A), un Bulldozer portant 2 jetons rouges et 1 jeton bleu <em>Surchauffe</em> révèle le rang <code>1</code> (<strong>Charge · Sur place</strong>) sur une parcelle gravée <code>2</code> : ses 2 rouges sont ignorés, mais son bleu <em>Surchauffe</em> s’applique bel et bien, abaissant le Seuil de Parade à <code>2 − 1 = 1</code> ! Si la parcelle portait le <em>Croc</em> Reptile et le jeton <em>Duel</em> face Défi, le <em>Croc</em> intercepte la frappe en premier, allume <em>Piégeage</em>, retourne en réserve Reptile et bascule aussitôt le <em>Duel</em> sur <strong>Territoire tenu</strong>.
+            Au Tour 3 (Acte 1, Face A), un Bulldozer portant 2 jetons rouges et 1 jeton bleu <em>Surchauffe</em> révèle le rang <code>2</code> (<strong>Charge · Sur place</strong>) sur une parcelle gravée <code>2</code> : ses 2 rouges sont ignorés, mais son bleu <em>Surchauffe</em> s’applique bel et bien, abaissant le Seuil de Parade à <code>2 − 1 = 1</code> ! Si la parcelle portait le <em>Croc</em> Reptile et le jeton <em>Duel</em> face Défi, le <em>Croc</em> intercepte la frappe en premier, allume <em>Piégeage</em>, retourne en réserve Reptile et bascule aussitôt le <em>Duel</em> sur <strong>Territoire tenu</strong>.
           </p>
         </div>
       </div>
@@ -1563,7 +1565,7 @@ function renderDidacticRulebook() {
             <p class="text-slate-600"><strong>Matériel :</strong> 1 jeton <strong>Duel</strong> recto-verso unifié (<em>Défi</em> ↔ <em>Territoire tenu</em>).</p>
             <ul class="list-disc pl-4 space-y-1">
               <li><strong>Pose &amp; ajustement :</strong> posé ou déplacé face <em>Défi</em> avec un Défenseur Mammifère en forêt (ajustable en <em>Réflexion</em>, figé irréversiblement sur <em>Définitif</em>).</li>
-              <li><strong>Duel unifié :</strong> toute frappe sur sa parcelle <strong>parée ou piégée par n’importe quel moyen</strong> (Défenseur de tout Peuple, Insectes, Piège autonome ou Croc) retourne aussitôt le Duel sur <strong>Territoire tenu</strong> (bloque l’avancée aux rangs 3 et 6). Seule une frappe ni parée ni piégée (ou la création d’une Route) le renvoie en réserve.</li>
+              <li><strong>Duel unifié :</strong> toute frappe sur sa parcelle <strong>parée ou piégée par n’importe quel moyen</strong> (Défenseur de tout Peuple, Insectes, Piège autonome ou Croc) retourne aussitôt le Duel sur <strong>Territoire tenu</strong> (interdit à toute machine mobile d’entrer sur cette parcelle ou de la quitter pour avancer aux rangs 1 et 4). Seule une frappe ni parée ni piégée (ou la création d’une Route) le renvoie en réserve.</li>
             </ul>
           </div>
 
@@ -1661,14 +1663,14 @@ function renderDidacticRulebook() {
 
         <!-- RÉGLETTE DES TACTIQUES + BANDELETTE + RATISSAGE -->
         <div>
-          <h4 class="text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">Réglette fixe 1–6, bandelette d’Acte (Face A / Face B) &amp; Ratissage</h4>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">Réglette atomique fixe 1–6, bandelette d’Acte (Face A / Face B) &amp; Ratissage</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-xl">
             <table class="w-full text-xs text-left border-collapse">
               <thead class="bg-forest-900 text-white">
                 <tr>
                   <th class="p-2">Rang</th>
                   <th class="p-2">Action fixe</th>
-                  <th class="p-2">Parcelles ciblées</th>
+                  <th class="p-2">Cible unique</th>
                   <th class="p-2">Modif. Seuil</th>
                   <th class="p-2">Avancée</th>
                   <th class="p-2">Acte 1 (Tours 1–4 · Face A)</th>
@@ -1678,17 +1680,17 @@ function renderDidacticRulebook() {
               <tbody class="divide-y divide-slate-200 text-slate-700">
                 <tr>
                   <td class="p-1.5 font-bold">1</td>
-                  <td class="p-1.5 font-semibold">Sur place</td>
-                  <td class="p-1.5">Parcelle actuelle</td>
+                  <td class="p-1.5 font-semibold">Devant (+ avancée)</td>
+                  <td class="p-1.5">Prochaine parcelle vers le cœur</td>
                   <td class="p-1.5">0</td>
-                  <td class="p-1.5">—</td>
+                  <td class="p-1.5">+1 parcelle (saut des Routes)</td>
                   <td class="p-1.5 font-semibold text-amber-800 bg-amber-50/70">⚡ Charge</td>
                   <td class="p-1.5 font-semibold text-rose-800 bg-rose-50/70">🔥 Assaut</td>
                 </tr>
                 <tr>
                   <td class="p-1.5 font-bold">2</td>
-                  <td class="p-1.5 font-semibold">Devant</td>
-                  <td class="p-1.5">Prochaine parcelle vers le cœur</td>
+                  <td class="p-1.5 font-semibold">Sur place</td>
+                  <td class="p-1.5">Parcelle actuelle</td>
                   <td class="p-1.5">0</td>
                   <td class="p-1.5">—</td>
                   <td class="p-1.5 font-semibold text-amber-800 bg-amber-50/70">⚡ Charge</td>
@@ -1696,15 +1698,24 @@ function renderDidacticRulebook() {
                 </tr>
                 <tr>
                   <td class="p-1.5 font-bold">3</td>
-                  <td class="p-1.5 font-semibold">En avançant</td>
-                  <td class="p-1.5">Sur place, puis Devant</td>
-                  <td class="p-1.5 font-semibold">−1</td>
-                  <td class="p-1.5">+1 parcelle (sauf repli cœur)</td>
+                  <td class="p-1.5 font-semibold">Derrière</td>
+                  <td class="p-1.5">Prochaine parcelle vers la bordure</td>
+                  <td class="p-1.5">0</td>
+                  <td class="p-1.5">—</td>
                   <td class="p-1.5 font-semibold text-amber-800 bg-amber-50/70">⚡ Charge</td>
                   <td class="p-1.5 font-semibold text-rose-800 bg-rose-50/70">🔥 Assaut</td>
                 </tr>
                 <tr>
                   <td class="p-1.5 font-bold">4</td>
+                  <td class="p-1.5 font-semibold">Devant (+ avancée)</td>
+                  <td class="p-1.5">Prochaine parcelle vers le cœur</td>
+                  <td class="p-1.5">0</td>
+                  <td class="p-1.5">+1 parcelle (saut des Routes)</td>
+                  <td class="p-1.5 font-semibold text-rose-800 bg-rose-50/70">🔥 Assaut</td>
+                  <td class="p-1.5 font-semibold text-amber-800 bg-amber-50/70">⚡ Charge</td>
+                </tr>
+                <tr>
+                  <td class="p-1.5 font-bold">5</td>
                   <td class="p-1.5 font-semibold">Sur place</td>
                   <td class="p-1.5">Parcelle actuelle</td>
                   <td class="p-1.5">0</td>
@@ -1713,20 +1724,11 @@ function renderDidacticRulebook() {
                   <td class="p-1.5 font-semibold text-amber-800 bg-amber-50/70">⚡ Charge</td>
                 </tr>
                 <tr>
-                  <td class="p-1.5 font-bold">5</td>
-                  <td class="p-1.5 font-semibold">Devant</td>
-                  <td class="p-1.5">Prochaine parcelle vers le cœur</td>
+                  <td class="p-1.5 font-bold">6</td>
+                  <td class="p-1.5 font-semibold">Derrière</td>
+                  <td class="p-1.5">Prochaine parcelle vers la bordure</td>
                   <td class="p-1.5">0</td>
                   <td class="p-1.5">—</td>
-                  <td class="p-1.5 font-semibold text-rose-800 bg-rose-50/70">🔥 Assaut</td>
-                  <td class="p-1.5 font-semibold text-amber-800 bg-amber-50/70">⚡ Charge</td>
-                </tr>
-                <tr>
-                  <td class="p-1.5 font-bold">6</td>
-                  <td class="p-1.5 font-semibold">En avançant</td>
-                  <td class="p-1.5">Sur place, puis Devant</td>
-                  <td class="p-1.5 font-semibold">−1</td>
-                  <td class="p-1.5">+1 parcelle (sauf repli cœur)</td>
                   <td class="p-1.5 font-semibold text-rose-800 bg-rose-50/70">🔥 Assaut</td>
                   <td class="p-1.5 font-semibold text-amber-800 bg-amber-50/70">⚡ Charge</td>
                 </tr>
@@ -1748,12 +1750,12 @@ function renderDidacticRulebook() {
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5">
             <h4 class="font-bold uppercase tracking-wider text-forest-800">⚔️ Formule du Seuil &amp; Chaîne de frappe</h4>
             <p class="font-semibold text-slate-900">
-              Seuil = Chiffre gravé + Rouges (Assaut/Ratissage seuls) − Bleus Surchauffe (TOUS modes) − 1 aux rangs 3 &amp; 6 (min 1).
+              Seuil = Chiffre gravé + Rouges (Assaut/Ratissage seuls) − Bleus Surchauffe (TOUS modes), min 1 (0 mod. de rang).
             </p>
             <ol class="list-decimal pl-4 space-y-1 text-slate-700">
               <li><strong>Piège :</strong> <em>Croc</em> en premier (retourne en réserve Reptile), sinon <em>Piège autonome</em> (défaussé aussitôt) → icône <em>Piégeage</em>.</li>
-              <li><strong>Parade classique :</strong> Défenseurs seuls → icône <em>Parade</em><span ${_livretModAttrs('ESSAIM', showEssaim, '')}> ; avec défausse d’Insectes → icône <em>Insecte</em></span>. Toute parade ou piégeage sur le Duel le retourne sur Territoire tenu.</li>
-              <li><strong>Non parée :</strong> Abatteuse retourne <strong>tous les Arbres</strong> en Souches (0 Souche retirée) ; Bulldozer = 1 Arbre + toutes Souches (0/0 = Route). En <em>Charge</em> : +1 rouge max/activation.</li>
+              <li><strong>Parade classique :</strong> Défenseurs seuls → icône <em>Parade</em><span ${_livretModAttrs('ESSAIM', showEssaim, '')}> ; avec défausse d’Insectes → icône <em>Insecte</em></span>. Toute parade ou piégeage sur le Duel le retourne sur Territoire tenu (bloque entrée et sortie).</li>
+              <li><strong>Non parée :</strong> Abatteuse retourne <strong>tous les Arbres</strong> en Souches (0 Souche retirée) ; Bulldozer = 1 Arbre + toutes Souches (0/0 = Route). En <em>Charge</em> : +1 rouge si l’unique frappe réelle passe.</li>
             </ol>
           </div>
 
@@ -1801,8 +1803,8 @@ function renderDidacticRulebook() {
                   <td class="p-2">Dé retiré aussitôt de la Réglette ; le jeton Machine reste visible devant son rayon (incliné à <strong>90°</strong>) jusqu’à la Furtivité et compte toujours dans <em>m(r)</em>.</td>
                 </tr>
                 <tr>
-                  <td class="p-2 font-semibold text-slate-900">Cible devenue Route &amp; En avançant</td>
-                  <td class="p-2">Cibles figées au début de l’activation : cible devenue Route = annulée sans report. Si un repli de bordure pousse déjà la machine d’1 parcelle vers le cœur, il couvre l’avancée (0 double bond).</td>
+                  <td class="p-2 font-semibold text-slate-900">Frappe dans le vide &amp; Saut radial sur Devant</td>
+                  <td class="p-2"><em>Devant</em> depuis la dernière parcelle ou <em>Derrière</em> depuis la première frappe <strong>dans le vide</strong> (0 dégât, 0 Rouge, 0 avancée). Sur <em>Devant (+ avancée)</em>, l’avancée saute toute Route Forestière vers le cœur, y compris si la frappe vient tout juste d’en créer une.</td>
                 </tr>
                 <tr>
                   <td class="p-2 font-semibold text-slate-900">Contact machine vs Création de Route</td>

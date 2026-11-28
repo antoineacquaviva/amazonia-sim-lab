@@ -1,20 +1,22 @@
 /* ============================================================================
- * Amazonia Doc Studio — Explorateur & Atelier Bi-Composant (v6.4.0)
- * Ouverture par défaut sur le Canon v6.4 affiné (30 tuiles Passe 2) + Simulateur
- * de Table + Archives lecture seule (v6.3 Passe 1, v6.2) & Duel P1|P2|P3.
+ * Amazonia Doc Studio — Explorateur & Atelier Bi-Composant (v6.5.0)
+ * Ouverture par défaut sur le Canon v6.5 atomique (30 tuiles) + Simulateur
+ * de Table + Archives lecture seule (v6.4, v6.3 Passe 1, v6.2) & Duel P1|P2|P3.
  * 100 % vanilla JS (compatible file://, GitHub Pages & Node vm).
  * ============================================================================ */
 (function (global) {
   'use strict';
 
-  const VERSION = '6.4.0';
-  const STORAGE_KEY = 'amazonia_atelier_v6_4_workspace_v1';
+  const VERSION = '6.5.0';
+  const STORAGE_KEY = 'amazonia_atelier_v6_5_workspace_v1';
   const PEUPLE_ORDER = ['H', 'E', 'M', 'R', 'O', 'I'];
   const ANIMAL_PEUPLES = new Set(['M', 'R', 'O']);
   const NON_ANIMAL_PEUPLES = new Set(['H', 'E', 'I']);
   const ONIRIQUE_PEUPLES = new Set(['H', 'E']);
   const PANEL_IDS = ['panel_1', 'panel_2', 'panel_3'];
   const PANEL_LABELS = {
+    canon_v6_5: 'Canon v6.5 (Atomique)',
+    archive_v6_4: 'Archive v6.4',
     canon_v6_4: 'Canon v6.4 (Affiné)',
     archive_v6_3: 'Archive v6.3 (Passe 1)',
     archive_v6_2: 'Archive v6.2',
@@ -24,6 +26,7 @@
     panel_3: 'Panel 3'
   };
   const PANEL_SHORT = {
+    canon_v6_5: 'v6.5',
     canon_v6_4: 'v6.4',
     panel_1: 'P1',
     panel_2: 'P2',
@@ -331,14 +334,38 @@
     return global.PANELS_V6_3 || {};
   }
 
+  function getCanonV65Data() {
+    if (typeof CANON_V6_5 !== 'undefined' && CANON_V6_5) return CANON_V6_5;
+    return global.CANON_V6_5 || null;
+  }
+
+  function hasCanonV65() {
+    const c = getCanonV65Data();
+    return Boolean(c && c.tuiles_ciblees && Object.keys(c.tuiles_ciblees).length > 0);
+  }
+
   function getCanonV64Data() {
     if (typeof CANON_V6_4 !== 'undefined' && CANON_V6_4) return CANON_V6_4;
-    return global.CANON_V6_4 || null;
+    if (global.CANON_V6_4) return global.CANON_V6_4;
+    if (typeof CANON_V6_4_ARCHIVE !== 'undefined' && CANON_V6_4_ARCHIVE) return CANON_V6_4_ARCHIVE;
+    return global.CANON_V6_4_ARCHIVE || null;
   }
 
   function hasCanonV64() {
     const c = getCanonV64Data();
     return Boolean(c && c.tuiles_ciblees && Object.keys(c.tuiles_ciblees).length > 0);
+  }
+
+  function getArchiveV64Data() {
+    if (typeof CANON_V6_4_ARCHIVE !== 'undefined' && CANON_V6_4_ARCHIVE) return CANON_V6_4_ARCHIVE;
+    if (global.CANON_V6_4_ARCHIVE) return global.CANON_V6_4_ARCHIVE;
+    return getCanonV64Data();
+  }
+
+  function getPrimaryCanonSource() {
+    if (hasCanonV65()) return 'canon_v6_5';
+    if (hasCanonV64()) return 'canon_v6_4';
+    return null;
   }
 
   function getArchiveV63Data() {
@@ -349,6 +376,12 @@
   function getPictosRef(src) {
     const useLegacy = src === 'panel_1' || src === 'panel_2' || src === 'panel_3' || src === 'archive_v6_3' || src === 'canon';
     if (!useLegacy) {
+      if (typeof REFERENTIEL_PICTOGRAMMES_V6_5 !== 'undefined' && REFERENTIEL_PICTOGRAMMES_V6_5) {
+        return REFERENTIEL_PICTOGRAMMES_V6_5;
+      }
+      if (global.REFERENTIEL_PICTOGRAMMES_V6_5) {
+        return global.REFERENTIEL_PICTOGRAMMES_V6_5;
+      }
       if (typeof REFERENTIEL_PICTOGRAMMES_V6_4 !== 'undefined' && REFERENTIEL_PICTOGRAMMES_V6_4) {
         return REFERENTIEL_PICTOGRAMMES_V6_4;
       }
@@ -383,6 +416,12 @@
   }
 
   function getInitialWorkspaceSeed() {
+    if (typeof AUTHOR_WORKSPACE_INITIAL_V6_5 !== 'undefined' && AUTHOR_WORKSPACE_INITIAL_V6_5) {
+      return AUTHOR_WORKSPACE_INITIAL_V6_5;
+    }
+    if (global.AUTHOR_WORKSPACE_INITIAL_V6_5) {
+      return global.AUTHOR_WORKSPACE_INITIAL_V6_5;
+    }
     if (typeof AUTHOR_WORKSPACE_INITIAL_V6_4 !== 'undefined' && AUTHOR_WORKSPACE_INITIAL_V6_4) {
       return AUTHOR_WORKSPACE_INITIAL_V6_4;
     }
@@ -638,7 +677,7 @@
   }
 
   // --------------------------------------------------------------------------
-  // Workspace persistant (localStorage + import/export author_workspace_v6_4.json)
+  // Workspace persistant (localStorage + import/export author_workspace_v6_5.json)
   // --------------------------------------------------------------------------
   function isSlotFlaggedReview(wsSlot) {
     return Boolean(wsSlot && (wsSlot.status === 'HESITATION' || wsSlot.status === 'A_HYBRIDER'));
@@ -655,6 +694,8 @@
         is_modified: false,
         v64_modified: false,
         v64_custom_tile: null,
+        v65_modified: false,
+        v65_custom_tile: null,
         status: '',
         comment: '',
         custom_tile: null,
@@ -662,8 +703,8 @@
       };
     });
     return {
-      schema_version: '6.4.0-workspace',
-      projet: 'Amazonia : Dernier Rempart — Atelier v6.4.0',
+      schema_version: '6.5.0-workspace',
+      projet: 'Amazonia : Dernier Rempart — Atelier v6.5.0',
       updated_at: null,
       slots
     };
@@ -678,14 +719,15 @@
       const src = rawSlots[sid];
       if (!src || typeof src !== 'object') return;
       const dst = base.slots[sid];
-      if (['canon_v6_4', 'panel_1', 'panel_2', 'panel_3', 'custom', null].includes(src.selected_source)) {
+      if (['canon_v6_5', 'canon_v6_4', 'panel_1', 'panel_2', 'panel_3', 'custom', null].includes(src.selected_source)) {
         dst.selected_source = src.selected_source;
       }
-      if (['canon_v6_4', 'panel_1', 'panel_2', 'panel_3'].includes(src.base_source)) {
+      if (['canon_v6_5', 'canon_v6_4', 'panel_1', 'panel_2', 'panel_3'].includes(src.base_source)) {
         dst.base_source = src.base_source;
       }
       dst.is_modified = Boolean(src.is_modified && src.custom_tile);
       dst.v64_modified = Boolean(src.v64_modified && src.v64_custom_tile);
+      dst.v65_modified = Boolean(src.v65_modified && src.v65_custom_tile);
       dst.status = typeof src.status === 'string' ? src.status : '';
       dst.comment = typeof src.comment === 'string' ? src.comment : '';
       dst.updated_at = typeof src.updated_at === 'string' ? src.updated_at : null;
@@ -694,6 +736,9 @@
       }
       if (src.v64_custom_tile && typeof src.v64_custom_tile === 'object') {
         dst.v64_custom_tile = deepClone(src.v64_custom_tile);
+      }
+      if (src.v65_custom_tile && typeof src.v65_custom_tile === 'object') {
+        dst.v65_custom_tile = deepClone(src.v65_custom_tile);
       }
     });
     return base;
@@ -725,18 +770,18 @@
   }
 
   // --------------------------------------------------------------------------
-  // État réactif (ouverture par défaut sur le Canon v6.4 affiné)
+  // État réactif (ouverture par défaut sur le Canon v6.5 atomique)
   // --------------------------------------------------------------------------
   const uiState = {
     initialized: false,
-    mode: 'list', // 'list' (Canon v6.4 par défaut) | 'simulator' | 'arbitrate' (Duel P1|P2|P3)
+    mode: 'list', // 'list' (Canon v6.5 par défaut) | 'simulator' | 'arbitrate' (Duel P1|P2|P3)
     currentSlotId: 'G1',
-    listSource: 'canon_v6_4', // 'canon_v6_4' | 'archive_v6_3' | 'archive_v6_2' | 'canon' | 'panel_1' | 'panel_2' | 'panel_3'
-    simSource: 'canon_v6_4', // 'canon_v6_4' | 'archive_v6_3' | 'canon' | 'panel_1' | 'panel_2' | 'panel_3'
+    listSource: 'canon_v6_5', // 'canon_v6_5' | 'archive_v6_4' | 'archive_v6_3' | 'archive_v6_2' | 'canon' | 'panel_1' | 'panel_2' | 'panel_3'
+    simSource: 'canon_v6_5', // 'canon_v6_5' | 'archive_v6_4' | 'archive_v6_3' | 'canon' | 'panel_1' | 'panel_2' | 'panel_3'
     activeDrawer: null, // null | 'health' | 'index30' | 'browse'
     indexFilter: 'ALL', // 'ALL' | 'UNELECTED' | 'REVIEW' | 'MODIFIED'
     radarDetailKey: null,
-    radarTarget: 'canon_v6_4', // 'canon_v6_4' | 'archive_v6_3' | 'canon' | 'panel_1' | 'panel_2' | 'panel_3'
+    radarTarget: 'canon_v6_5', // 'canon_v6_5' | 'archive_v6_4' | 'archive_v6_3' | 'canon' | 'panel_1' | 'panel_2' | 'panel_3'
     filters: {
       search: '',
       peuple: 'ALL',
@@ -759,11 +804,16 @@
     ensureBorderMaps();
     if (!uiState.initialized) {
       uiState.workspace = loadInitialWorkspace();
-      if (!hasCanonV64()) {
+      const prim = getPrimaryCanonSource();
+      if (!prim) {
         uiState.mode = 'arbitrate';
         uiState.listSource = 'canon';
         uiState.simSource = 'canon';
         uiState.radarTarget = 'canon';
+      } else {
+        uiState.listSource = prim;
+        uiState.simSource = prim;
+        uiState.radarTarget = prim;
       }
       uiState.initialized = true;
       bindGlobalKeys();
@@ -802,6 +852,17 @@
     return p && p.tuiles_ciblees ? p.tuiles_ciblees[slotId] || null : null;
   }
 
+  function getCanonV65SlotResolved(slotId) {
+    ensureInitialized();
+    const w = uiState.workspace.slots[slotId];
+    if (w && w.v65_modified && w.v65_custom_tile) {
+      return { tile: w.v65_custom_tile, sourceKey: 'canon_v6_5', baseSource: 'canon_v6_5', elected: true, modified: true };
+    }
+    const c = getCanonV65Data();
+    const t = c && c.tuiles_ciblees ? c.tuiles_ciblees[slotId] || null : null;
+    return { tile: t, sourceKey: 'canon_v6_5', baseSource: 'canon_v6_5', elected: Boolean(t), modified: false };
+  }
+
   function getCanonV64SlotResolved(slotId) {
     ensureInitialized();
     const w = uiState.workspace.slots[slotId];
@@ -811,6 +872,15 @@
     const c = getCanonV64Data();
     const t = c && c.tuiles_ciblees ? c.tuiles_ciblees[slotId] || null : null;
     return { tile: t, sourceKey: 'canon_v6_4', baseSource: 'canon_v6_4', elected: Boolean(t), modified: false };
+  }
+
+  function getPrimaryCanonSlotResolved(slotId) {
+    return hasCanonV65() ? getCanonV65SlotResolved(slotId) : getCanonV64SlotResolved(slotId);
+  }
+
+  function getArchiveV64Tile(slotId) {
+    const a = getArchiveV64Data();
+    return a && a.tuiles_ciblees ? a.tuiles_ciblees[slotId] || null : null;
   }
 
   function getArchiveV63Tile(slotId) {
@@ -838,6 +908,18 @@
 
   function getTilesMapForSource(src) {
     ensureInitialized();
+    if (src === 'canon_v6_5') {
+      const out = {};
+      getSlotsSpec().forEach(sp => {
+        const res = getCanonV65SlotResolved(sp.id);
+        if (res.tile) out[sp.id] = res.tile;
+      });
+      return out;
+    }
+    if (src === 'archive_v6_4') {
+      const a = getArchiveV64Data();
+      return (a && a.tuiles_ciblees) ? a.tuiles_ciblees : {};
+    }
     if (src === 'canon_v6_4') {
       const out = {};
       getSlotsSpec().forEach(sp => {
@@ -864,6 +946,10 @@
   }
 
   function getEffectiveTile(slotId, src) {
+    if (src === 'canon_v6_5') return getCanonV65SlotResolved(slotId);
+    if (src === 'archive_v6_4') {
+      return { tile: getArchiveV64Tile(slotId), sourceKey: 'archive_v6_4', elected: false, modified: false };
+    }
     if (src === 'canon_v6_4') return getCanonV64SlotResolved(slotId);
     if (src === 'archive_v6_3') {
       return { tile: getArchiveV63Tile(slotId), sourceKey: 'archive_v6_3', elected: false, modified: false };
@@ -905,7 +991,7 @@
   function computeSynergyCoverage64(slotId, stateToken, tilesMap, sourceKey) {
     const tok = String(stateToken || '').toUpperCase();
     const assises = enumerateAll197Assises();
-    const nativeStates = getNativeStatesForSource(sourceKey || 'canon_v6_4');
+    const nativeStates = getNativeStatesForSource(sourceKey || getPrimaryCanonSource() || 'canon_v6_5');
     let covered = 0;
     let total = 0;
     assises.forEach(a => {
@@ -991,7 +1077,7 @@
 
     const nativeProducers = [];
     if (!isIcon && SOCLE_STATES.has(canon)) {
-      nativeProducers.push({ code: 'SOCLE', label: 'Socle commun v6.4', icon: '🌿' });
+      nativeProducers.push({ code: 'SOCLE', label: 'Socle commun v6.5', icon: '🌿' });
     }
     Object.values(ACCESSORIES_3_3).forEach(acc => {
       const hit = isIcon ? acc.icons.includes(key) : acc.states.some(s => matchSet.has(s));
@@ -1058,7 +1144,7 @@
 
   function computeHealthRadar(targetSource) {
     ensureInitialized();
-    const src = targetSource || uiState.radarTarget || (hasCanonV64() ? 'canon_v6_4' : 'canon');
+    const src = targetSource || uiState.radarTarget || (getPrimaryCanonSource() || 'canon');
     const tilesMap = getTilesMapForSource(src);
     const specs = getSlotsSpec();
     const assises = enumerateAll197Assises();
@@ -1337,8 +1423,11 @@
     ensureInitialized();
     const specs = getSlotsSpec();
     const ws = uiState.workspace;
-    const isV64Active = hasCanonV64() && uiState.mode !== 'arbitrate' && uiState.listSource !== 'canon';
-    const activeRadarSrc = isV64Active ? 'canon_v6_4' : 'canon';
+    const primSrc = getPrimaryCanonSource();
+    const isPrimV65 = primSrc === 'canon_v6_5';
+    const primVerTag = isPrimV65 ? 'v6.5' : 'v6.4';
+    const isCanonActive = Boolean(primSrc) && uiState.mode !== 'arbitrate' && uiState.listSource !== 'canon';
+    const activeRadarSrc = isCanonActive ? primSrc : 'canon';
     const radar = computeHealthRadar(activeRadarSrc);
     const lines = [];
     let tileCount = 0;
@@ -1359,7 +1448,7 @@
     }
 
     if (scope === 'to_arbitrate') {
-      lines.push(`# Brief Atelier Amazonia ${isV64Active ? 'v6.4' : 'v6.3'} — Emplacements marqués « À revoir »`);
+      lines.push(`# Brief Atelier Amazonia ${isCanonActive ? primVerTag : 'v6.3'} — Emplacements marqués « À revoir »`);
       lines.push('');
       const targets = specs.filter(sp => isSlotFlaggedReview(ws.slots[sp.id]));
       if (targets.length === 0) {
@@ -1371,10 +1460,10 @@
           lines.push(`## ${sp.id} (${sp.alias_oriente})`);
           if (w.comment) lines.push(`> **Note d’auteur** : ${w.comment}`);
           lines.push('');
-          if (isV64Active) {
-            const res = getCanonV64SlotResolved(sp.id);
+          if (isCanonActive) {
+            const res = getPrimaryCanonSlotResolved(sp.id);
             if (res.tile) {
-              lines.push(formatTileBrief(sp.id, res.tile, res.modified ? 'Canon v6.4 (édité)' : 'Canon v6.4 (Affiné)'));
+              lines.push(formatTileBrief(sp.id, res.tile, res.modified ? `Canon ${primVerTag} (édité)` : PANEL_LABELS[primSrc]));
               lines.push('');
             }
           } else {
@@ -1401,7 +1490,7 @@
         sim.tileEntries.forEach(e => {
           if (!e.tile) return;
           tileCount++;
-          lines.push(formatTileBrief(e.slotId, e.tile, PANEL_LABELS[e.sourceKey] || 'Canon v6.4'));
+          lines.push(formatTileBrief(e.slotId, e.tile, PANEL_LABELS[e.sourceKey] || PANEL_LABELS[primSrc || 'canon_v6_5']));
           lines.push('');
         });
       } else if (uiState.mode === 'arbitrate') {
@@ -1430,27 +1519,27 @@
         });
       }
     } else if (scope === 'notes_and_edits') {
-      lines.push(`# Brief Atelier Amazonia ${isV64Active ? 'v6.4' : 'v6.3'} — Notes d’auteur & Tuiles modifiées`);
+      lines.push(`# Brief Atelier Amazonia ${isCanonActive ? primVerTag : 'v6.3'} — Notes d’auteur & Tuiles modifiées`);
       lines.push('');
       const touched = specs.filter(sp => {
         const w = ws.slots[sp.id];
-        return w && (w.v64_modified || w.is_modified || (w.comment && w.comment.trim()) || isSlotFlaggedReview(w));
+        return w && (w.v65_modified || w.v64_modified || w.is_modified || (w.comment && w.comment.trim()) || isSlotFlaggedReview(w));
       });
       if (touched.length === 0) {
         lines.push('_Aucune note ni modification enregistrée pour le moment._');
       } else {
         touched.forEach(sp => {
           const w = ws.slots[sp.id];
-          const res = isV64Active ? getCanonV64SlotResolved(sp.id) : getCanonSlotResolved(sp.id, w.base_source || 'panel_1');
+          const res = isCanonActive ? getPrimaryCanonSlotResolved(sp.id) : getCanonSlotResolved(sp.id, w.base_source || 'panel_1');
           if (!res.tile) return;
           tileCount++;
-          const tag = res.modified ? 'Éditée' : (isV64Active ? 'Canon v6.4' : (w.selected_source ? PANEL_LABELS[w.selected_source] : 'À trancher'));
+          const tag = res.modified ? 'Éditée' : (isCanonActive ? `Canon ${primVerTag}` : (w.selected_source ? PANEL_LABELS[w.selected_source] : 'À trancher'));
           lines.push(formatTileBrief(sp.id, res.tile, tag));
           lines.push('');
         });
       }
     } else {
-      lines.push(`# Synthèse ${isV64Active ? 'Canon v6.4 (Affiné)' : 'Mon Canon (Duel)'} (${radar.electedCount}/30 emplacements)`);
+      lines.push(`# Synthèse ${isCanonActive ? PANEL_LABELS[primSrc] : 'Mon Canon (Duel)'} (${radar.electedCount}/30 emplacements)`);
       lines.push('');
       lines.push(`- **Twists 2K3** : ${radar.twists.count} (${radar.twists.triangles2K3 ? '2 triangles valides' : 'géométrie en cours'})`);
       lines.push(`- **Lois passives** : ${radar.lois.count}/5 (max ${radar.lois.maxPerAssise}/assise sur 197 assises)`);
@@ -1460,10 +1549,10 @@
       lines.push('| --- | --- | --- | --- | --- | --- |');
       specs.forEach(sp => {
         const w = ws.slots[sp.id];
-        const res = isV64Active ? getCanonV64SlotResolved(sp.id) : getCanonSlotResolved(sp.id, null);
+        const res = isCanonActive ? getPrimaryCanonSlotResolved(sp.id) : getCanonSlotResolved(sp.id, null);
         if (res.tile) tileCount++;
-        const srcTxt = isV64Active
-          ? (res.modified ? 'v6.4*' : 'v6.4')
+        const srcTxt = isCanonActive
+          ? (res.modified ? `${primVerTag}*` : primVerTag)
           : (w.selected_source ? (PANEL_SHORT[w.selected_source] || w.selected_source) : '—');
         const title = res.tile ? ((res.tile.carte_joueur && res.tile.carte_joueur.titre_complet) || res.tile.tuile_plateau.nom_court) : '—';
         const safeCom = (w.comment || '').replace(/\|/g, '/').replace(/\n/g, ' ');
@@ -1484,7 +1573,7 @@
 
   function buildAuthorWorkspaceExport() {
     ensureInitialized();
-    const radar = computeHealthRadar(hasCanonV64() ? 'canon_v6_4' : 'canon');
+    const radar = computeHealthRadar(getPrimaryCanonSource() || 'canon');
     const orderedSlots = {};
     getSlotsSpec().forEach(sp => {
       const w = uiState.workspace.slots[sp.id];
@@ -1495,16 +1584,18 @@
         base_source: w.base_source,
         is_modified: Boolean(w.is_modified && w.custom_tile),
         v64_modified: Boolean(w.v64_modified && w.v64_custom_tile),
+        v65_modified: Boolean(w.v65_modified && w.v65_custom_tile),
         status: w.status || '',
         comment: w.comment || '',
         custom_tile: (w.is_modified && w.custom_tile) ? deepClone(w.custom_tile) : null,
         v64_custom_tile: (w.v64_modified && w.v64_custom_tile) ? deepClone(w.v64_custom_tile) : null,
+        v65_custom_tile: (w.v65_modified && w.v65_custom_tile) ? deepClone(w.v65_custom_tile) : null,
         updated_at: w.updated_at || null
       };
     });
     return {
-      schema_version: '6.4.0-workspace',
-      projet: 'Amazonia : Dernier Rempart — Atelier v6.4.0',
+      schema_version: '6.5.0-workspace',
+      projet: 'Amazonia : Dernier Rempart — Atelier v6.5.0',
       updated_at: uiState.workspace.updated_at || new Date().toISOString(),
       radar_summary: {
         elected_count: radar.electedCount,
@@ -1524,6 +1615,7 @@
   function sanitizeTileForCanonExport(rawTile, spec, targetVersion) {
     const t = deepClone(rawTile);
     const casting = getCastingRef();
+    const isV65 = targetVersion === 'v6.5';
     const isV64 = targetVersion === 'v6.4';
     t.id = spec.id;
     t.alias_oriente = spec.alias_oriente;
@@ -1535,7 +1627,9 @@
     t.cablage = spec.famille === 'GARDIEN' ? [1, 2, 3, 4, 5, 6] : null;
     t.nature = t.nature === 'LOI_PASSIVE' ? 'LOI_PASSIVE' : 'ACTION';
     t.est_twist = Boolean(t.est_twist);
-    if (isV64) {
+    if (isV65) {
+      t.statut = 'REFINED_V6_5';
+    } else if (isV64) {
       t.statut = 'REFINED_V6_4';
     }
 
@@ -1560,7 +1654,7 @@
     if (!Array.isArray(t.tags)) t.tags = [];
 
     if (!t.tuile_plateau) t.tuile_plateau = {};
-    if (isV64 && Array.isArray(t.tuile_plateau.pictogrammes)) {
+    if ((isV65 || isV64) && Array.isArray(t.tuile_plateau.pictogrammes)) {
       t.tuile_plateau.pictogrammes = Array.from(new Set(
         t.tuile_plateau.pictogrammes.map(p => (p === 'PIC_PLUME' ? 'PIC_PERCHOIR' : p))
       )).slice(0, 4);
@@ -1576,6 +1670,71 @@
     delete t._isArchiveV62;
     if (t.carte_joueur) delete t.carte_joueur.mots_par_face;
     return t;
+  }
+
+  function buildCandidateCanonV65() {
+    ensureInitialized();
+    const specs = getSlotsSpec();
+    const tuilesOut = {};
+    const provenance = {};
+
+    specs.forEach(sp => {
+      const res = getCanonV65SlotResolved(sp.id);
+      if (res.tile) {
+        tuilesOut[sp.id] = sanitizeTileForCanonExport(res.tile, sp, 'v6.5');
+        provenance[sp.id] = res.modified ? 'canon_v6_5_edited' : 'canon_v6_5';
+      }
+    });
+
+    const rolesSummary = {
+      catalyseurs_eveil: [], leviers_reve: [], synergies_enracinement: [],
+      lois_passives: [], autonomie_A0: [], twists_2K3: []
+    };
+    specs.forEach(sp => {
+      const t = tuilesOut[sp.id];
+      if (!t) return;
+      const tag = `${sp.id}=${sp.alias_oriente}`;
+      if (t.roles_portes.includes('CATALYSEUR_EVEIL')) rolesSummary.catalyseurs_eveil.push(tag);
+      if (t.roles_portes.includes('LEVIER_REVE')) rolesSummary.leviers_reve.push(tag);
+      if (t.roles_portes.includes('ENRACINEMENT')) rolesSummary.synergies_enracinement.push(tag);
+      if (t.nature === 'LOI_PASSIVE') rolesSummary.lois_passives.push(tag);
+      if (t.roles_portes.includes('AUTONOMIE_A0')) rolesSummary.autonomie_A0.push(tag);
+      if (t.est_twist) rolesSummary.twists_2K3.push(tag);
+    });
+
+    const tris = find2K3Triangles(specs.map(sp => tuilesOut[sp.id]).filter(t => t && t.est_twist));
+    const carteDesRoles = { statut: 'CANON_V6_5_CONSOLIDE', roles: rolesSummary };
+    if (tris) {
+      carteDesRoles.partition_2K3 = {
+        triangle_1: tris[0].arcs.map(a => `${a.alias_oriente} (${a.id})`).join(' → '),
+        triangle_2: tris[1].arcs.map(a => `${a.alias_oriente} (${a.id})`).join(' → ')
+      };
+    }
+
+    return {
+      _meta: {
+        projet: 'Amazonia : Dernier Rempart — Catalogue Canonique v6.5 (Refonte Atomique · Bi-Composant Mini-Tuile + Grande Carte)',
+        schema_version: '6.5.0',
+        socle_verrouille: '6.5.0',
+        cadrage_source: 'docs/cadrage_v6_5.md',
+        etape_active: 'ETAPE_5_CANON_V6_5_CONSOLIDE',
+        statut_global: 'REFINED_V6_5',
+        genere_le: new Date().toISOString().slice(0, 10),
+        slots_count: 30,
+        c02_supprime: true,
+        panel_id: 'canon_v6_5',
+        murs_porteurs_verrouilles: [
+          'M1_TEMPS_BATAILLE', 'M2_CONSERVATION_THERMIQUE',
+          'M3_INTEGRITE_PLATEAU_ET_ICONES', 'M4_AUTONOMIE_PLANCHER_SOLO'
+        ],
+        provenance_par_emplacement: provenance
+      },
+      referentiel_pictogrammes: deepClone(getPictosRef('canon_v6_5')),
+      casting_gardiens_verrouille: deepClone(getCastingRef()),
+      carte_des_roles: carteDesRoles,
+      rapport_audit_197: { verdict_global: 'A_VALIDER_PAR_AUDIT_197', c02_word_count_purged: true, assises_verifiees: 197 },
+      tuiles_ciblees: tuilesOut
+    };
   }
 
   function buildCandidateCanonV64() {
@@ -1848,13 +2007,19 @@
   // 1. Bandeau Supérieur Unique + Tiroirs à la demande
   // --------------------------------------------------------------------------
   function renderTopBar() {
-    const v64Available = hasCanonV64();
-    const isDuelContext = !v64Available || uiState.mode === 'arbitrate' || (uiState.mode === 'list' && uiState.listSource === 'canon');
-    const primarySrc = isDuelContext ? 'canon' : 'canon_v6_4';
+    const primSrc = getPrimaryCanonSource();
+    const primAvailable = Boolean(primSrc);
+    const isPrimV65 = primSrc === 'canon_v6_5';
+    const primVerTag = isPrimV65 ? 'v6.5' : 'v6.4';
+    const isDuelContext = !primAvailable || uiState.mode === 'arbitrate' || (uiState.mode === 'list' && uiState.listSource === 'canon');
+    const primarySrc = isDuelContext ? 'canon' : primSrc;
     const primaryRadar = computeHealthRadar(primarySrc);
     const healthRadar = uiState.radarTarget === primarySrc ? primaryRadar : computeHealthRadar(uiState.radarTarget);
     const reviewCount = getSlotsSpec().filter(sp => isSlotFlaggedReview(uiState.workspace.slots[sp.id])).length;
-    const v64ModCount = getSlotsSpec().filter(sp => Boolean(uiState.workspace.slots[sp.id] && uiState.workspace.slots[sp.id].v64_modified)).length;
+    const primModCount = getSlotsSpec().filter(sp => {
+      const wsSlot = uiState.workspace.slots[sp.id];
+      return Boolean(wsSlot && (isPrimV65 ? wsSlot.v65_modified : wsSlot.v64_modified));
+    }).length;
 
     const healthLabel = primaryRadar.overallStatus === 'ok'
       ? '✅ Équilibre OK'
@@ -1871,18 +2036,18 @@
       drawerHtml = renderBrowseDrawer();
     }
 
-    const isCanonV64Mode = uiState.mode === 'list' && uiState.listSource === 'canon_v6_4';
+    const isPrimaryCanonMode = primAvailable && uiState.mode === 'list' && uiState.listSource === primSrc;
     const progressLabel = isDuelContext
       ? `★ Mon Canon : ${primaryRadar.electedCount}/30`
-      : `★ Canon v6.4 : ${primaryRadar.electedCount}/30${v64ModCount > 0 ? ' · ✏️ ' + v64ModCount : ''}`;
+      : `★ Canon ${primVerTag} : ${primaryRadar.electedCount}/30${primModCount > 0 ? ' · ✏️ ' + primModCount : ''}`;
 
     return (
       `<div class="x3-topbar" data-explorer-version="${VERSION}">` +
       `<div class="x3-topbar-row">` +
       `<div class="x3-mode-group" role="tablist" aria-label="Modes de l’Atelier">` +
-      (v64Available ? `<button type="button" class="x3-mode-btn ${isCanonV64Mode ? 'is-active' : ''}" data-mode-btn="canon_v6_4" onclick="AmazoniaExplorerV63.openListView('canon_v6_4')">📖 Canon v6.4 (30)</button>` : '') +
+      (primAvailable ? `<button type="button" class="x3-mode-btn ${isPrimaryCanonMode ? 'is-active' : ''}" data-mode-btn="${primSrc}" onclick="AmazoniaExplorerV63.openListView('${primSrc}')">📖 Canon ${primVerTag} (30)</button>` : '') +
       `<button type="button" class="x3-mode-btn ${uiState.mode === 'simulator' ? 'is-active' : ''}" data-mode-btn="simulator" onclick="AmazoniaExplorerV63.setMode('simulator')">🎡 Tester une Table</button>` +
-      `<button type="button" class="x3-mode-btn ${uiState.mode === 'arbitrate' ? 'is-active' : ''}" data-mode-btn="arbitrate" onclick="AmazoniaExplorerV63.setMode('arbitrate')">⚔️ ${v64Available ? 'Archives Duel P1·P2·P3' : 'Arbitrer (30)'}</button>` +
+      `<button type="button" class="x3-mode-btn ${uiState.mode === 'arbitrate' ? 'is-active' : ''}" data-mode-btn="arbitrate" onclick="AmazoniaExplorerV63.setMode('arbitrate')">⚔️ ${primAvailable ? 'Archives Duel P1·P2·P3' : 'Arbitrer (30)'}</button>` +
       `</div>` +
       `<div class="x3-status-group">` +
       `<button type="button" class="x3-progress-pill ${uiState.activeDrawer === 'index30' ? 'is-open' : ''}" data-progress-pill="true" onclick="AmazoniaExplorerV63.toggleDrawer('index30')" title="Ouvrir l’index des 30 emplacements">` +
@@ -1944,7 +2109,8 @@
       `<div class="flex items-center gap-2 flex-wrap">` +
       `<span class="x3-section-label">🩺 Radar sur les 197 assises — ${esc(radar.scopeLabel)} (${radar.electedCount}/30)</span>` +
       `<select class="x3-select text-xs" aria-label="Cible du Radar" onchange="AmazoniaExplorerV63.setRadarTarget(this.value)">` +
-      (hasCanonV64() ? `<option value="canon_v6_4" ${uiState.radarTarget === 'canon_v6_4' ? 'selected' : ''}>★ Canon v6.4 (Affiné)</option>` : '') +
+      (hasCanonV65() ? `<option value="canon_v6_5" ${uiState.radarTarget === 'canon_v6_5' ? 'selected' : ''}>★ Canon v6.5 (Atomique)</option>` : '') +
+      (getArchiveV64Data() ? `<option value="archive_v6_4" ${uiState.radarTarget === 'archive_v6_4' ? 'selected' : ''}>📦 Archive v6.4</option>` : '') +
       (getArchiveV63Data() ? `<option value="archive_v6_3" ${uiState.radarTarget === 'archive_v6_3' ? 'selected' : ''}>📦 Archive v6.3 (Passe 1)</option>` : '') +
       `<option value="canon" ${uiState.radarTarget === 'canon' ? 'selected' : ''}>Mon Canon (Duel)</option>` +
       `<option value="panel_1" ${uiState.radarTarget === 'panel_1' ? 'selected' : ''}>Panel 1</option>` +
@@ -1963,17 +2129,19 @@
   function renderIndex30Drawer(radar, reviewCount, isDuelContext) {
     const specs = getSlotsSpec();
     const ws = uiState.workspace;
+    const isPrimV65 = getPrimaryCanonSource() === 'canon_v6_5';
+    const primVerTag = isPrimV65 ? 'v6.5' : 'v6.4';
     const filtered = specs.filter(sp => {
       const w = ws.slots[sp.id];
       if (uiState.indexFilter === 'UNELECTED') return isDuelContext ? !w.selected_source : false;
       if (uiState.indexFilter === 'REVIEW') return isSlotFlaggedReview(w);
-      if (uiState.indexFilter === 'MODIFIED') return Boolean(isDuelContext ? w.is_modified : w.v64_modified);
+      if (uiState.indexFilter === 'MODIFIED') return Boolean(isDuelContext ? w.is_modified : (isPrimV65 ? w.v65_modified : w.v64_modified));
       return true;
     });
 
     const cells = filtered.map(sp => {
       const w = ws.slots[sp.id];
-      const res = isDuelContext ? getCanonSlotResolved(sp.id, null) : getCanonV64SlotResolved(sp.id);
+      const res = isDuelContext ? getCanonSlotResolved(sp.id, null) : getPrimaryCanonSlotResolved(sp.id);
       const nom = res.tile ? ((res.tile.tuile_plateau && res.tile.tuile_plateau.nom_court) || sp.id) : (getCastingRef()[sp.id] ? getCastingRef()[sp.id].nom_animal : sp.alias_oriente);
       const isRev = isSlotFlaggedReview(w);
       const cls = ['x3-index-cell'];
@@ -1985,7 +2153,7 @@
         : (res.modified ? 'is-custom' : 'is-set');
       const srcTxt = isDuelContext
         ? (w.selected_source ? PANEL_SHORT[w.selected_source] : '—')
-        : (res.modified ? 'v6.4*' : 'v6.4');
+        : (res.modified ? `${primVerTag}*` : primVerTag);
 
       return (
         `<button type="button" class="${cls.join(' ')}" data-index-slot="${esc(sp.id)}" onclick="AmazoniaExplorerV63.goToSlot('${esc(sp.id)}')">` +
@@ -2008,7 +2176,7 @@
       (isDuelContext
         ? `<span class="text-xs text-slate-500">Pré-remplir les non tranchés :</span>` +
           PANEL_IDS.map(pid => `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.fillUnelectedFrom('${pid}')">${PANEL_SHORT[pid]}</button>`).join('')
-        : `<span class="text-xs text-slate-500">30/30 tuiles Canon v6.4 consolidées</span>`) +
+        : `<span class="text-xs text-slate-500">30/30 tuiles Canon ${primVerTag} consolidées</span>`) +
       `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.toggleDrawer(null)">✕</button>` +
       `</div>` +
       `</div>` +
@@ -2020,7 +2188,8 @@
   function renderBrowseDrawer() {
     const f = uiState.filters;
     const rawSources = [];
-    if (hasCanonV64()) rawSources.push({ id: 'canon_v6_4', label: '★ Canon v6.4 (Affiné)' });
+    if (hasCanonV65()) rawSources.push({ id: 'canon_v6_5', label: '★ Canon v6.5 (Atomique)' });
+    if (getArchiveV64Data()) rawSources.push({ id: 'archive_v6_4', label: '📦 Archive v6.4' });
     if (getArchiveV63Data()) rawSources.push({ id: 'archive_v6_3', label: '📦 Archive v6.3 (Passe 1)' });
     rawSources.push(
       { id: 'archive_v6_2', label: '📦 Archive v6.2' },
@@ -2242,12 +2411,12 @@
     const isRev = isSlotFlaggedReview(w);
     const isLoi = tile.nature === 'LOI_PASSIVE';
     const isTwist = Boolean(tile.est_twist);
-    const srcKey = (sourceInfo && sourceInfo.sourceKey) || 'canon_v6_4';
-    const isV64Card = srcKey === 'canon_v6_4';
+    const srcKey = (sourceInfo && sourceInfo.sourceKey) || getPrimaryCanonSource() || 'canon_v6_5';
+    const isPrimCanonCard = srcKey === 'canon_v6_5' || srcKey === 'canon_v6_4';
     const cls = ['x3-tile-card'];
     if (isLoi) cls.push('is-loi');
     if (isTwist) cls.push('is-twist');
-    if (sourceInfo && sourceInfo.elected && !isV64Card) cls.push('is-kept');
+    if (sourceInfo && sourceInfo.elected && !isPrimCanonCard) cls.push('is-kept');
 
     const recIcon = tp.icone_conseillee ? GUARDIAN_ICON_BY_ID[String(tp.icone_conseillee).toUpperCase()] : null;
     const pictos = (tp.pictogrammes || []).map(p => renderPictoToken(p, srcKey)).join('');
@@ -2265,9 +2434,9 @@
 
     const keepTarget = PANEL_IDS.includes(srcKey) ? srcKey : (w && w.selected_source) || 'panel_1';
     const isKept = Boolean(w && (srcKey === 'canon' ? w.selected_source : w.selected_source === srcKey));
-    const editSrc = isV64Card ? 'canon_v6_4' : (srcKey === 'canon' ? (w.selected_source || 'panel_1') : srcKey);
+    const editSrc = isPrimCanonCard ? srcKey : (srcKey === 'canon' ? (w.selected_source || 'panel_1') : srcKey);
 
-    const inlineNoteBar = isV64Card && allowEdit
+    const inlineNoteBar = isPrimCanonCard && allowEdit
       ? `<div class="x3-trio-bar" data-trio-bar="${esc(tile.id)}">` +
         `<button type="button" class="x3-btn x3-btn-sm x3-btn-review ${isRev ? 'is-on' : ''}" data-review-btn="true" onclick="AmazoniaExplorerV63.toggleSlotReview('${esc(tile.id)}')">${isRev ? '🤔 Marqué À revoir' : '🤔 À revoir'}</button>` +
         `<input type="text" class="x3-note-input" data-note-slot="${esc(tile.id)}" value="${esc(w.comment || '')}" placeholder="Note d’auteur sur ${esc(tile.id)} (sauvegarde instantanée)…" oninput="AmazoniaExplorerV63.setSlotCommentLive('${esc(tile.id)}', this.value)" />` +
@@ -2284,10 +2453,10 @@
       `${renderRoleBadges(tile, sourceInfo && sourceInfo.modified)}` +
       `</div>` +
       `<div class="flex items-center gap-1.5">` +
-      (allowEdit && !isV64Card ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-keep ${isKept ? 'is-kept' : ''}" onclick="AmazoniaExplorerV63.keepSlot('${esc(tile.id)}', '${esc(keepTarget)}')">${isKept ? '✓ Gardée' : '★ Garder'}</button>` : '') +
-      (allowEdit && !isV64Card ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-review ${isRev ? 'is-on' : ''}" onclick="AmazoniaExplorerV63.toggleSlotReview('${esc(tile.id)}')">🤔</button>` : '') +
-      (allowEdit && isV64Card && sourceInfo && sourceInfo.modified ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-danger" title="Restaurer le Canon v6.4 d’origine" onclick="AmazoniaExplorerV63.restoreOriginalSlot('${esc(tile.id)}', 'canon_v6_4')">↺</button>` : '') +
-      (allowEdit ? `<button type="button" class="x3-btn x3-btn-sm" title="Modifier cette tuile" onclick="AmazoniaExplorerV63.openEditor('${esc(tile.id)}', '${esc(editSrc)}')">✏️${isV64Card ? ' Éditer' : ''}</button>` : '') +
+      (allowEdit && !isPrimCanonCard ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-keep ${isKept ? 'is-kept' : ''}" onclick="AmazoniaExplorerV63.keepSlot('${esc(tile.id)}', '${esc(keepTarget)}')">${isKept ? '✓ Gardée' : '★ Garder'}</button>` : '') +
+      (allowEdit && !isPrimCanonCard ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-review ${isRev ? 'is-on' : ''}" onclick="AmazoniaExplorerV63.toggleSlotReview('${esc(tile.id)}')">🤔</button>` : '') +
+      (allowEdit && isPrimCanonCard && sourceInfo && sourceInfo.modified ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-danger" title="Restaurer le Canon d’origine" onclick="AmazoniaExplorerV63.restoreOriginalSlot('${esc(tile.id)}', '${esc(srcKey)}')">↺</button>` : '') +
+      (allowEdit ? `<button type="button" class="x3-btn x3-btn-sm" title="Modifier cette tuile" onclick="AmazoniaExplorerV63.openEditor('${esc(tile.id)}', '${esc(editSrc)}')">✏️${isPrimCanonCard ? ' Éditer' : ''}</button>` : '') +
       `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.goToSlot('${esc(tile.id)}')">⚔️ Duel</button>` +
       `</div>` +
       `</div>` +
@@ -2316,13 +2485,16 @@
   function renderListView() {
     const visibleIds = getFilteredSlotIds();
     const tilesMap = getTilesMapForSource(uiState.listSource);
-    const isArchive = uiState.listSource === 'archive_v6_2' || uiState.listSource === 'archive_v6_3';
-    const isCanonV64 = uiState.listSource === 'canon_v6_4';
-    const rightBtn = isCanonV64
-      ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v6_3')">📦 Archive v6.3 (Passe 1)</button>` +
+    const primSrc = getPrimaryCanonSource();
+    const primVerTag = primSrc === 'canon_v6_5' ? 'v6.5' : 'v6.4';
+    const isArchive = uiState.listSource === 'archive_v6_2' || uiState.listSource === 'archive_v6_3' || uiState.listSource === 'archive_v6_4';
+    const isPrimCanon = Boolean(primSrc) && uiState.listSource === primSrc;
+    const rightBtn = isPrimCanon
+      ? (getArchiveV64Data() ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v6_4')">📦 Archive v6.4</button>` : '') +
+        `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v6_3')">📦 Archive v6.3</button>` +
         `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.setMode('arbitrate')">⚔️ Duel P1·P2·P3</button>`
-      : (hasCanonV64()
-          ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-primary" onclick="AmazoniaExplorerV63.openListView('canon_v6_4')">↩ Retour au Canon v6.4</button>`
+      : (primSrc
+          ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-primary" onclick="AmazoniaExplorerV63.openListView('${primSrc}')">↩ Retour au Canon ${primVerTag}</button>`
           : `<button type="button" class="x3-btn x3-btn-sm x3-btn-primary" onclick="AmazoniaExplorerV63.setMode('arbitrate')">↩ Retour au Duel P1·P2·P3</button>`);
 
     const headerBanner =
@@ -2418,7 +2590,9 @@
         })
       : sim.tileEntries;
 
-    const isSimArchive = uiState.simSource === 'archive_v6_3' || uiState.simSource === 'archive_v6_2';
+    const isSimArchive = uiState.simSource === 'archive_v6_4' || uiState.simSource === 'archive_v6_3' || uiState.simSource === 'archive_v6_2';
+    const primSrc = getPrimaryCanonSource();
+    const primVerTag = primSrc === 'canon_v6_5' ? 'v6.5' : 'v6.4';
     const cards = visibleEntries.map(e => renderBiComponentCard(e.slotId, e.tile, e, activeMap, !isSimArchive)).join('');
 
     return (
@@ -2428,7 +2602,8 @@
       `<h2 class="font-serif text-xl font-bold text-slate-900">🎡 Tester une Table — ${esc(sim.canonKey)} (${sim.n} joueurs · ${sim.n * 2} tuiles)</h2>` +
       `<div class="flex items-center gap-1.5 text-xs"><span class="font-semibold text-slate-500">Source :</span>` +
       `<select class="x3-select" onchange="AmazoniaExplorerV63.setSimSource(this.value)">` +
-      (hasCanonV64() ? `<option value="canon_v6_4" ${uiState.simSource === 'canon_v6_4' ? 'selected' : ''}>★ Canon v6.4 (Affiné)</option>` : '') +
+      (hasCanonV65() ? `<option value="canon_v6_5" ${uiState.simSource === 'canon_v6_5' ? 'selected' : ''}>★ Canon v6.5 (Atomique)</option>` : '') +
+      (getArchiveV64Data() ? `<option value="archive_v6_4" ${uiState.simSource === 'archive_v6_4' ? 'selected' : ''}>📦 Archive v6.4</option>` : '') +
       (getArchiveV63Data() ? `<option value="archive_v6_3" ${uiState.simSource === 'archive_v6_3' ? 'selected' : ''}>📦 Archive v6.3 (Passe 1)</option>` : '') +
       `<option value="canon" ${uiState.simSource === 'canon' ? 'selected' : ''}>⚔️ Mon Canon (Duel)</option>` +
       `<option value="panel_1" ${uiState.simSource === 'panel_1' ? 'selected' : ''}>Panel 1</option>` +
@@ -2440,7 +2615,7 @@
       (uiState.simSource === 'canon' && sim.metrics.missingCanonCount > 0
         ? `<div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">` +
           `<span>💡 <strong>${sim.metrics.missingCanonCount}</strong> tuile(s) de cette table ne sont pas encore gardées dans <strong>Mon Canon (Duel)</strong>.</span>` +
-          `<span class="flex gap-1.5">${hasCanonV64() ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-primary" onclick="AmazoniaExplorerV63.setSimSource('canon_v6_4')">Tester Canon v6.4</button>` : ''}` +
+          `<span class="flex gap-1.5">${primSrc ? `<button type="button" class="x3-btn x3-btn-sm x3-btn-primary" onclick="AmazoniaExplorerV63.setSimSource('${primSrc}')">Tester Canon ${primVerTag}</button>` : ''}` +
           `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.setSimSource('panel_1')">Panel 1</button>` +
           `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.setSimSource('panel_2')">Panel 2</button>` +
           `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.setSimSource('panel_3')">Panel 3</button></span></div>`
@@ -2467,11 +2642,11 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. Modales : Guide Pictos (31 v6.4), Éditeur/Hybrideur, Exports
+  // 5. Modales : Guide Pictos (31 v6.5), Éditeur/Hybrideur, Exports
   // --------------------------------------------------------------------------
   function renderPictoGuideModal() {
     if (!uiState.pictoGuideOpen) return '';
-    const refSrc = uiState.mode === 'arbitrate' ? 'panel_1' : 'canon_v6_4';
+    const refSrc = uiState.mode === 'arbitrate' ? 'panel_1' : (getPrimaryCanonSource() || 'canon_v6_5');
     const ref = getPictosRef(refSrc);
     const byCat = {};
     Object.values(ref).forEach(it => {
@@ -2542,7 +2717,8 @@
     const tr = cj.texte_regle || {};
     const dr = cj.decision_et_renoncement || {};
     const isGardien = t.famille === 'GARDIEN';
-    const isV64Edit = ed.baseSource === 'canon_v6_4';
+    const isPrimEdit = ed.baseSource === 'canon_v6_5' || ed.baseSource === 'canon_v6_4';
+    const editVerTag = ed.baseSource === 'canon_v6_5' ? 'v6.5' : 'v6.4';
     const w = uiState.workspace.slots[ed.slotId];
     const selPictos = Array.isArray(tp.pictogrammes) ? tp.pictogrammes : [];
     const roles = Array.isArray(t.roles_portes) ? t.roles_portes : [];
@@ -2557,13 +2733,15 @@
       `<button type="button" class="x3-picto-pick-btn ${selPictos.includes(it.code) ? 'is-selected' : ''}" title="${esc(it.libelle)}" onclick="AmazoniaExplorerV63.toggleEditorPicto('${esc(it.code)}')">${esc(it.symbole)}</button>`
     )).join('');
 
-    const canRestore = isV64Edit ? Boolean(w && w.v64_modified) : Boolean(w && w.is_modified);
-    const restoreArg = isV64Edit ? `, 'canon_v6_4'` : '';
+    const canRestore = ed.baseSource === 'canon_v6_5'
+      ? Boolean(w && w.v65_modified)
+      : (ed.baseSource === 'canon_v6_4' ? Boolean(w && w.v64_modified) : Boolean(w && w.is_modified));
+    const restoreArg = isPrimEdit ? `, '${ed.baseSource}'` : '';
 
     return (
       `<div class="x3-modal-backdrop" id="x3-editor-modal" role="dialog" aria-modal="true" onclick="if(event.target===this) AmazoniaExplorerV63.closeEditor()">` +
       `<div class="x3-modal-panel" style="width:min(1180px,100%)">` +
-      `<div class="x3-modal-head"><h3 class="x3-modal-title">✏️ Modifier ${isV64Edit ? '(Canon v6.4)' : '/ Hybrider'} — ${esc(ed.slotId)} (${esc(t.alias_oriente)})</h3><button type="button" class="x3-tool-btn" onclick="AmazoniaExplorerV63.closeEditor()">✕ Fermer</button></div>` +
+      `<div class="x3-modal-head"><h3 class="x3-modal-title">✏️ Modifier ${isPrimEdit ? `(Canon ${editVerTag})` : '/ Hybrider'} — ${esc(ed.slotId)} (${esc(t.alias_oriente)})</h3><button type="button" class="x3-tool-btn" onclick="AmazoniaExplorerV63.closeEditor()">✕ Fermer</button></div>` +
       `<div class="x3-modal-body">` +
       `<div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex flex-wrap items-center gap-3">` +
       `<span class="text-xs font-bold text-amber-900">🧬 Importer depuis un panel d’archive :</span>` +
@@ -2614,8 +2792,11 @@
   function renderExportModal() {
     if (!uiState.exportModal) return '';
     const em = uiState.exportModal;
-    const v64Available = hasCanonV64();
-    const v64Radar = v64Available ? computeHealthRadar('canon_v6_4') : null;
+    const primSrc = getPrimaryCanonSource();
+    const isPrimV65 = primSrc === 'canon_v6_5';
+    const primVerTag = isPrimV65 ? 'v6.5' : 'v6.4';
+    const primFileTag = isPrimV65 ? 'v6_5' : 'v6_4';
+    const primRadar = primSrc ? computeHealthRadar(primSrc) : null;
     const duelRadar = computeHealthRadar('canon');
     const brief = buildGeminiMarkdownBrief(em.geminiScope || 'to_arbitrate');
     const comfortCls = brief.comfort === 'green' ? 'is-ok' : (brief.comfort === 'amber' ? 'is-warn' : 'is-err');
@@ -2624,13 +2805,13 @@
       { id: 'to_arbitrate', label: '🤔 À revoir' },
       { id: 'active_context', label: uiState.mode === 'simulator' ? '🎡 Table active' : (uiState.mode === 'list' ? '📖 Liste active' : '⚔️ Emplacement actif') },
       { id: 'notes_and_edits', label: '✏️ Notes & Modifiées' },
-      { id: 'canon_summary', label: v64Available ? '📋 Synthèse Canon v6.4' : '📋 Synthèse Mon Canon' }
+      { id: 'canon_summary', label: primSrc ? `📋 Synthèse Canon ${primVerTag}` : '📋 Synthèse Mon Canon' }
     ].map(sc => `<button type="button" class="x3-btn x3-btn-sm ${em.geminiScope === sc.id ? 'x3-btn-primary' : ''}" onclick="AmazoniaExplorerV63.setExportGeminiScope('${sc.id}')">${esc(sc.label)}</button>`).join('');
 
     return (
       `<div class="x3-modal-backdrop" id="x3-export-modal" role="dialog" aria-modal="true" onclick="if(event.target===this) AmazoniaExplorerV63.closeExportModal()">` +
       `<div class="x3-modal-panel">` +
-      `<div class="x3-modal-head"><h3 class="x3-modal-title">📤 Passerelles Gemini &amp; Antigravity (v6.4)</h3><button type="button" class="x3-tool-btn" onclick="AmazoniaExplorerV63.closeExportModal()">✕ Fermer</button></div>` +
+      `<div class="x3-modal-head"><h3 class="x3-modal-title">📤 Passerelles Gemini &amp; Antigravity (${primVerTag})</h3><button type="button" class="x3-tool-btn" onclick="AmazoniaExplorerV63.closeExportModal()">✕ Fermer</button></div>` +
       `<div class="x3-modal-body">` +
       `<div class="flex gap-2">` +
       `<button type="button" class="x3-btn x3-btn-sm ${em.tab === 'gemini' ? 'x3-btn-primary' : ''}" onclick="AmazoniaExplorerV63.setExportTab('gemini')">✨ Vers Gemini (Markdown)</button>` +
@@ -2644,17 +2825,17 @@
           `</div>`
         : `<div class="space-y-3">` +
           `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">` +
-          `<div class="x3-section-label">1. Sauvegarde complète (author_workspace_v6_4.json)</div>` +
+          `<div class="x3-section-label">1. Sauvegarde complète (author_workspace_${primFileTag}.json)</div>` +
           `<div class="flex flex-wrap gap-2">` +
-          `<button type="button" class="x3-btn x3-btn-primary" onclick="AmazoniaExplorerV63.downloadWorkspaceJson()">💾 Télécharger author_workspace_v6_4.json</button>` +
+          `<button type="button" class="x3-btn x3-btn-primary" onclick="AmazoniaExplorerV63.downloadWorkspaceJson()">💾 Télécharger author_workspace_${primFileTag}.json</button>` +
           `<input type="file" id="x3-workspace-import-input" accept=".json,application/json" class="hidden" onchange="AmazoniaExplorerV63.handleWorkspaceImport(event)" />` +
           `<button type="button" class="x3-btn" onclick="document.getElementById('x3-workspace-import-input').click()">📂 Importer un workspace JSON</button>` +
           `</div></div>` +
-          (v64Available
+          (primSrc
             ? `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">` +
-              `<div class="x3-section-label">2. Exporter tiles_canon_v6_4.json (${v64Radar.electedCount}/30 · ${v64Radar.overallStatus === 'ok' ? 'Équilibre OK' : 'Vérifier Radar'})</div>` +
-              `<div class="text-xs text-emerald-800 font-semibold">✅ Canon v6.4 consolidé prêt pour Antigravity (Passe 2 + vos éventuelles éditions locales).</div>` +
-              `<button type="button" class="x3-btn x3-btn-primary" onclick="AmazoniaExplorerV63.downloadCandidateCanonV64Json()">🏆 Exporter tiles_canon_v6_4.json</button>` +
+              `<div class="x3-section-label">2. Exporter tiles_canon_${primFileTag}.json (${primRadar.electedCount}/30 · ${primRadar.overallStatus === 'ok' ? 'Équilibre OK' : 'Vérifier Radar'})</div>` +
+              `<div class="text-xs text-emerald-800 font-semibold">✅ Canon ${primVerTag} consolidé prêt pour Antigravity (catalogue actif + vos éventuelles éditions locales).</div>` +
+              `<button type="button" class="x3-btn x3-btn-primary" onclick="AmazoniaExplorerV63.${isPrimV65 ? 'downloadCandidateCanonV65Json' : 'downloadCandidateCanonV64Json'}()">🏆 Exporter tiles_canon_${primFileTag}.json</button>` +
               `</div>`
             : '') +
           `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">` +
@@ -2751,6 +2932,7 @@
     computeTileLinks,
     buildGeminiMarkdownBrief,
     buildAuthorWorkspaceExport,
+    buildCandidateCanonV65,
     buildCandidateCanonV64,
     buildCandidateCanonV63,
     getFilteredSlotIds,
@@ -2762,10 +2944,18 @@
       render();
     },
 
+    openCanonV65View() {
+      ensureInitialized();
+      uiState.mode = 'list';
+      uiState.listSource = getPrimaryCanonSource() || 'canon';
+      uiState.activeDrawer = null;
+      render();
+    },
+
     openCanonV64View() {
       ensureInitialized();
       uiState.mode = 'list';
-      uiState.listSource = hasCanonV64() ? 'canon_v6_4' : 'canon';
+      uiState.listSource = hasCanonV64() ? (hasCanonV65() ? 'archive_v6_4' : 'canon_v6_4') : 'canon';
       uiState.activeDrawer = null;
       render();
     },
@@ -2773,7 +2963,7 @@
     openListView(src) {
       ensureInitialized();
       uiState.mode = 'list';
-      uiState.listSource = src || (hasCanonV64() ? 'canon_v6_4' : 'canon');
+      uiState.listSource = src || (getPrimaryCanonSource() || 'canon');
       render();
     },
 
@@ -2895,7 +3085,7 @@
       uiState.filters[key] = val;
       if (uiState.mode !== 'list') uiState.mode = 'list';
       if (uiState.listSource === 'canon' && computeHealthRadar('canon').electedCount === 0) {
-        uiState.listSource = hasCanonV64() ? 'canon_v6_4' : 'panel_1';
+        uiState.listSource = getPrimaryCanonSource() || 'panel_1';
       }
       render();
       if (key === 'search') {
@@ -2923,7 +3113,7 @@
       uiState.pictoGuideOpen = false;
       uiState.mode = 'list';
       if (uiState.listSource === 'canon' && computeHealthRadar('canon').electedCount === 0) {
-        uiState.listSource = hasCanonV64() ? 'canon_v6_4' : 'panel_1';
+        uiState.listSource = getPrimaryCanonSource() || 'panel_1';
       }
       render();
     },
@@ -2943,7 +3133,7 @@
         uiState.resourceFocusSource = null;
       } else {
         uiState.resourceFocus = tok;
-        uiState.resourceFocusSource = sourceHint || (uiState.mode === 'list' ? uiState.listSource : (hasCanonV64() ? 'canon_v6_4' : 'panel_1'));
+        uiState.resourceFocusSource = sourceHint || (uiState.mode === 'list' ? uiState.listSource : (getPrimaryCanonSource() || 'panel_1'));
       }
       render();
     },
@@ -2991,11 +3181,18 @@
     openPictoGuide() { ensureInitialized(); uiState.pictoGuideOpen = true; render(); },
     closePictoGuide() { ensureInitialized(); uiState.pictoGuideOpen = false; render(); },
 
-    // Éditeur / Hybrideur (Canon v6.4 & Duel P1·P2·P3)
+    // Éditeur / Hybrideur (Canon v6.5, Canon v6.4 & Duel P1·P2·P3)
     openEditor(slotId, sourceHint) {
       ensureInitialized();
       const w = uiState.workspace.slots[slotId];
       if (!w) return;
+      if (sourceHint === 'canon_v6_5') {
+        const res = getCanonV65SlotResolved(slotId);
+        if (!res.tile) return;
+        uiState.editor = { slotId, baseSource: 'canon_v6_5', tile: deepClone(res.tile) };
+        render();
+        return;
+      }
       if (sourceHint === 'canon_v6_4') {
         const res = getCanonV64SlotResolved(slotId);
         if (!res.tile) return;
@@ -3020,7 +3217,7 @@
       const t = uiState.editor.tile;
       if (section === 'all') {
         uiState.editor.tile = deepClone(src);
-        if (uiState.editor.baseSource !== 'canon_v6_4') uiState.editor.baseSource = panelId;
+        if (uiState.editor.baseSource !== 'canon_v6_5' && uiState.editor.baseSource !== 'canon_v6_4') uiState.editor.baseSource = panelId;
       }
       else if (section === 'face_1') { t.carte_joueur.texte_regle.face_1 = src.carte_joueur.texte_regle.face_1; t.tuile_plateau.mots_cles_plateau.face_1 = src.tuile_plateau.mots_cles_plateau.face_1; }
       else if (section === 'face_2') { t.carte_joueur.texte_regle.face_2 = src.carte_joueur.texte_regle.face_2; t.tuile_plateau.mots_cles_plateau.face_2 = src.tuile_plateau.mots_cles_plateau.face_2; }
@@ -3074,7 +3271,10 @@
       if (!uiState.editor) return;
       const { slotId, baseSource, tile } = uiState.editor;
       const w = uiState.workspace.slots[slotId];
-      if (baseSource === 'canon_v6_4') {
+      if (baseSource === 'canon_v6_5') {
+        w.v65_custom_tile = sanitizeTileForCanonExport(tile, getSlotSpecMap()[slotId], 'v6.5');
+        w.v65_modified = true;
+      } else if (baseSource === 'canon_v6_4') {
         w.v64_custom_tile = sanitizeTileForCanonExport(tile, getSlotSpecMap()[slotId], 'v6.4');
         w.v64_modified = true;
       } else {
@@ -3092,7 +3292,10 @@
       ensureInitialized();
       const w = uiState.workspace.slots[slotId];
       if (!w) return;
-      if (scope === 'canon_v6_4') {
+      if (scope === 'canon_v6_5') {
+        w.v65_custom_tile = null;
+        w.v65_modified = false;
+      } else if (scope === 'canon_v6_4') {
         w.v64_custom_tile = null;
         w.v64_modified = false;
       } else {
@@ -3128,7 +3331,8 @@
       }
       return b;
     },
-    downloadWorkspaceJson() { return downloadJsonFile('author_workspace_v6_4.json', buildAuthorWorkspaceExport()); },
+    downloadWorkspaceJson() { return downloadJsonFile(hasCanonV65() ? 'author_workspace_v6_5.json' : 'author_workspace_v6_4.json', buildAuthorWorkspaceExport()); },
+    downloadCandidateCanonV65Json() { return downloadJsonFile('tiles_canon_v6_5.json', buildCandidateCanonV65()); },
     downloadCandidateCanonV64Json() { return downloadJsonFile('tiles_canon_v6_4.json', buildCandidateCanonV64()); },
     downloadCandidateCanonJson() { return downloadJsonFile('tiles_canon_v6_3.json', buildCandidateCanonV63((uiState.exportModal && uiState.exportModal.fallbackPanel) || 'panel_1')); },
     importWorkspaceObject(rawObj) {
@@ -3145,7 +3349,7 @@
       reader.onload = function (e) {
         try {
           api.importWorkspaceObject(JSON.parse(String(e.target.result || '')));
-          if (typeof global.showToast === 'function') global.showToast('Atelier importé', `${file.name} chargé dans l’Atelier v6.4.`);
+          if (typeof global.showToast === 'function') global.showToast('Atelier importé', `${file.name} chargé dans l’Atelier v6.5.`);
         } catch (err) {
           if (typeof global.showToast === 'function') global.showToast('Import invalide', err.message);
         } finally { event.target.value = ''; }
@@ -3172,4 +3376,5 @@
 
   global.AmazoniaExplorerV63 = api;
   global.AmazoniaExplorerV64 = api;
+  global.AmazoniaExplorerV65 = api;
 })(typeof window !== 'undefined' ? window : globalThis);

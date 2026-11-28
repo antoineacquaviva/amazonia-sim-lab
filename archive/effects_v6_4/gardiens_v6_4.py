@@ -56,6 +56,7 @@ from engine.state import (
     PERCHOIR_NONE,
     PIEGE_AUCUN,
     STEP_3_2_REVEAL,
+    TACTIQUES_SPEC,
     TILE_R_BASE,
     TRACK_LEN,
     TRIG_INSECTE,
@@ -1243,7 +1244,7 @@ def _g11_machine_targets_snapshot(
     if st != MACHINE_STATUS_NORMAL or pos == 0:
         return ()
     out: list[tuple[int, int]] = []
-    spec = state.cfg.tactique_spec(rank_1_6)
+    spec = TACTIQUES_SPEC[rank_1_6]
     rev_dev = (
         state.cfg.profile_for_slot("R7") is not None
         and state.get_tactique_at_rank(rank_1_6 - 1) == TILE_R_BASE + 7
@@ -1259,10 +1260,6 @@ def _g11_machine_targets_snapshot(
             )
             if p_dev is not None:
                 out.append((ray, p_dev))
-        elif c_type == "DERRIERE":
-            p_back = state.next_non_razed_towards_border(ray, pos)
-            if p_back is not None:
-                out.append((ray, p_back))
     return tuple(out)
 
 

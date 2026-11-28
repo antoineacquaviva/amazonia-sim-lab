@@ -1,16 +1,18 @@
-"""Compilateur dérivé unique (SSOT v6.4 actif + archive/runtime v6.2 sanctuarisée) pour Amazonia Doc Studio.
+"""Compilateur dérivé unique (SSOT v6.5 actif + archives v6.4 / v6.3 / v6.2 sanctuarisées) pour Amazonia Doc Studio.
 
 Lit exclusivement les contrats SSOT de `contracts/` :
-- Socle actif Studio `v6.4` : `rules_canon_v6_4.json`, `physical_and_edge_invariants_v6_4.json`,
-  `tiles_canon_v6_4.json` (+ archive Passe 1 `tiles_canon_v6_3.json`)
-- Socle archive/runtime PyPy `v6.2` : `rules_canon_v6_2.json`,
-  `physical_and_edge_invariants.json`, `tiles_canon_v6_2.json`
+- Socle actif Studio & PyPy `v6.5` : `rules_canon_v6_5.json`, `physical_and_edge_invariants_v6_5.json`,
+  `tiles_canon_v6_5.json`
+- Archives sanctuarisées : `v6.4` (`rules_canon_v6_4.json`, `physical_and_edge_invariants_v6_4.json`,
+  `tiles_canon_v6_4.json`), `v6.3` (`tiles_canon_v6_3.json`), `v6.2` (`rules_canon_v6_2.json`,
+  `physical_and_edge_invariants.json`, `tiles_canon_v6_2.json`)
 
 Génère sans aucune constante métier codée en dur :
-1. `docs/data/spec_formelle_v6_4.json`, `docs/data/catalog_v6_4.json`, `docs/data/canon_v6_4_data.js`
-2. `docs/data/spec_formelle_v6_0.json`, `docs/data/catalog_v6_0.json`, `docs/data/amazonia_data_v6_0.js`
-3. `docs/data/panels_v6_3_data.js` (archives duel P1/P2/P3)
-4. `data/catalog_v6_0.json`, `data/spec_formelle_v6_0.json`, `data/studio_lock.json`, `data/spec_bundle_v6_0.json`
+1. `docs/data/spec_formelle_v6_5.json`, `docs/data/catalog_v6_5.json`, `docs/data/canon_v6_5_data.js`
+2. `docs/data/spec_formelle_v6_4.json`, `docs/data/catalog_v6_4.json`, `docs/data/canon_v6_4_data.js` (archive)
+3. `docs/data/spec_formelle_v6_0.json`, `docs/data/catalog_v6_0.json`, `docs/data/amazonia_data_v6_0.js`
+4. `docs/data/panels_v6_3_data.js` (archives duel P1/P2/P3)
+5. `data/catalog_v6_0.json`, `data/spec_formelle_v6_0.json`, `data/studio_lock.json`, `data/spec_bundle_v6_0.json`
 """
 
 from __future__ import annotations
@@ -39,9 +41,14 @@ INVARIANTS_V6_4_CONTRACT_PATH = CONTRACTS_DIR / "physical_and_edge_invariants_v6
 TILES_V6_4_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v6_4.json"
 TILES_V6_3_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v6_3.json"
 
+RULES_V6_5_CONTRACT_PATH = CONTRACTS_DIR / "rules_canon_v6_5.json"
+INVARIANTS_V6_5_CONTRACT_PATH = CONTRACTS_DIR / "physical_and_edge_invariants_v6_5.json"
+TILES_V6_5_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v6_5.json"
+
 PANELS_DIR = CONTRACTS_DIR / "panels"
 AUTHOR_WORKSPACE_PATH = PANELS_DIR / "author_workspace_v6_3.json"
 AUTHOR_WORKSPACE_V6_4_PATH = PANELS_DIR / "author_workspace_v6_4.json"
+AUTHOR_WORKSPACE_V6_5_PATH = PANELS_DIR / "author_workspace_v6_5.json"
 PANEL_IDS_V6_3: tuple[str, ...] = ("panel_1", "panel_2", "panel_3")
 
 OUT_DOCS_SPEC = DOCS_DATA_DIR / "spec_formelle_v6_0.json"
@@ -51,6 +58,9 @@ OUT_DOCS_PANELS_V6_3_JS = DOCS_DATA_DIR / "panels_v6_3_data.js"
 OUT_DOCS_SPEC_V6_4 = DOCS_DATA_DIR / "spec_formelle_v6_4.json"
 OUT_DOCS_CATALOG_V6_4 = DOCS_DATA_DIR / "catalog_v6_4.json"
 OUT_DOCS_CANON_V6_4_JS = DOCS_DATA_DIR / "canon_v6_4_data.js"
+OUT_DOCS_SPEC_V6_5 = DOCS_DATA_DIR / "spec_formelle_v6_5.json"
+OUT_DOCS_CATALOG_V6_5 = DOCS_DATA_DIR / "catalog_v6_5.json"
+OUT_DOCS_CANON_V6_5_JS = DOCS_DATA_DIR / "canon_v6_5_data.js"
 DOCS_LIVRET_JS = DOCS_DATA_DIR / "livret_v6_0.js"
 
 OUT_DATA_SPEC = DATA_DIR / "spec_formelle_v6_0.json"
@@ -300,7 +310,11 @@ def _build_spec_formelle(
     meta = rules["meta"]
     chassis = rules["chassis_canonique"]
     topos_studio = rules["topologies_studio"]
-    sf_src = rules.get("spec_formelle_v6_4") or rules["spec_formelle_v6_2"]
+    sf_src = (
+        rules.get("spec_formelle_v6_5")
+        or rules.get("spec_formelle_v6_4")
+        or rules["spec_formelle_v6_2"]
+    )
     tuiles = tiles["tuiles_ciblees"]
 
     total_slots = len(tuiles)
@@ -385,16 +399,26 @@ def _build_amazonia_js(
     existing_changelog: list[dict[str, Any]],
     *,
     extra_top_changelog: dict[str, Any] | None = None,
+    extra_top_changelogs: list[dict[str, Any]] | None = None,
+    active_rules_for_chassis: dict[str, Any] | None = None,
 ) -> str:
     meta = rules["meta"]
+    chassis_rules = active_rules_for_chassis if active_rules_for_chassis is not None else rules
     changelog_v6_2 = copy.deepcopy(rules["changelog_v6_2"])
     v62_ver = str(changelog_v6_2["version"])
     head_blocks: list[dict[str, Any]] = []
     skip_versions: set[str] = {v62_ver}
+    if extra_top_changelogs:
+        for block in extra_top_changelogs:
+            ver = str(block["version"])
+            if ver not in skip_versions:
+                head_blocks.append(copy.deepcopy(block))
+                skip_versions.add(ver)
     if extra_top_changelog is not None:
-        top_block = copy.deepcopy(extra_top_changelog)
-        head_blocks.append(top_block)
-        skip_versions.add(str(top_block["version"]))
+        ver = str(extra_top_changelog["version"])
+        if ver not in skip_versions:
+            head_blocks.append(copy.deepcopy(extra_top_changelog))
+            skip_versions.add(ver)
     head_blocks.append(changelog_v6_2)
     merged_changelog = head_blocks + [
         block for block in existing_changelog if str(block.get("version", "")) not in skip_versions
@@ -402,7 +426,7 @@ def _build_amazonia_js(
 
     catalogue_js = copy.deepcopy(tiles["tuiles_ciblees"])
     essaim_natives = copy.deepcopy(
-        rules["architecture_modulaire"]["modules"]["module_essaim"]["regles_natives"]
+        chassis_rules["architecture_modulaire"]["modules"]["module_essaim"]["regles_natives"]
     )
     invariants_list = copy.deepcopy(invariants["invariants"])
 
@@ -410,18 +434,18 @@ def _build_amazonia_js(
         "// =========================================================================",
         (
             f"// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ "
-            f"(Archive/Runtime v{meta['schema_version']} · {len(catalogue_js)} tuiles Canon 0 · "
-            "Châssis unique verrouillé · Changelog aligné v6.4)"
+            f"(Archive v{meta['schema_version']} · {len(catalogue_js)} tuiles Canon 0 · "
+            f"Châssis actif v{chassis_rules['meta']['schema_version']} · Changelog aligné v6.5)"
         ),
         "// NE PAS ÉDITER À LA MAIN : exécuter `uv run python scripts/build_studio_artifacts.py`.",
         "// =========================================================================",
-        f"const PEUPLES = {json.dumps(rules['peuples'], indent=2, ensure_ascii=False)};",
+        f"const PEUPLES = {json.dumps(chassis_rules['peuples'], indent=2, ensure_ascii=False)};",
         "",
-        f"const MATRICE_PAIRES = {json.dumps(rules['matrice_paires'], indent=2, ensure_ascii=False)};",
+        f"const MATRICE_PAIRES = {json.dumps(chassis_rules['matrice_paires'], indent=2, ensure_ascii=False)};",
         "",
-        f"const TOPOLOGIES_PISTE_SPEC = {json.dumps(rules['topologies_studio'], indent=2, ensure_ascii=False)};",
+        f"const TOPOLOGIES_PISTE_SPEC = {json.dumps(chassis_rules['topologies_studio'], indent=2, ensure_ascii=False)};",
         "",
-        f"const CHASSIS_AXES_SPEC = {json.dumps(rules['chassis_axes_studio'], indent=2, ensure_ascii=False)};",
+        f"const CHASSIS_AXES_SPEC = {json.dumps(chassis_rules['chassis_axes_studio'], indent=2, ensure_ascii=False)};",
         "",
         f"const MODULE_ESSAIM_REGLES_NATIVES = {json.dumps(essaim_natives, indent=2, ensure_ascii=False)};",
         "",
@@ -609,6 +633,96 @@ def compile_canon_v6_4_js(
     }
 
 
+def compile_canon_v6_5_js(
+    rules_v65: dict[str, Any],
+    invariants_v65: dict[str, Any],
+    tiles_v65: dict[str, Any],
+    tiles_v64: dict[str, Any],
+    tiles_v63: dict[str, Any],
+    spec_formelle_v65: dict[str, Any],
+    workspace_v65_path: Path | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Compile `docs/data/canon_v6_5_data.js` (Cœur v6.5 atomique, 22 INV, 6 Verbes, Canon 30 + Archives v6.4/v6.3)."""
+    ws_file = workspace_v65_path if workspace_v65_path is not None else AUTHOR_WORKSPACE_V6_5_PATH
+    initial_ws_v65: dict[str, Any] | None = None
+    ws_used: Path | None = None
+    if ws_file.is_file():
+        loaded_ws = json.loads(ws_file.read_text(encoding="utf-8"))
+        if isinstance(loaded_ws, dict):
+            initial_ws_v65 = loaded_ws
+            ws_used = ws_file
+
+    canon_v65_payload = {
+        "_meta": copy.deepcopy(tiles_v65.get("_meta") or {}),
+        "carte_des_roles": copy.deepcopy(tiles_v65.get("carte_des_roles") or {}),
+        "rapport_audit_197": copy.deepcopy(tiles_v65.get("rapport_audit_197") or {}),
+        "tuiles_ciblees": copy.deepcopy(tiles_v65.get("tuiles_ciblees") or {}),
+    }
+    canon_v64_archive_payload = {
+        "_meta": copy.deepcopy(tiles_v64.get("_meta") or {}),
+        "carte_des_roles": copy.deepcopy(tiles_v64.get("carte_des_roles") or {}),
+        "rapport_audit_197": copy.deepcopy(tiles_v64.get("rapport_audit_197") or {}),
+        "tuiles_ciblees": copy.deepcopy(tiles_v64.get("tuiles_ciblees") or {}),
+    }
+    canon_v63_payload = {
+        "_meta": copy.deepcopy(tiles_v63.get("_meta") or {}),
+        "carte_des_roles": copy.deepcopy(tiles_v63.get("carte_des_roles") or {}),
+        "rapport_audit_197": copy.deepcopy(tiles_v63.get("rapport_audit_197") or {}),
+        "tuiles_ciblees": copy.deepcopy(tiles_v63.get("tuiles_ciblees") or {}),
+    }
+    ref_pictos_v65 = copy.deepcopy(tiles_v65.get("referentiel_pictogrammes") or {})
+    essaim_natives_v65 = copy.deepcopy(
+        rules_v65["architecture_modulaire"]["modules"]["module_essaim"]["regles_natives"]
+    )
+    rules_summary_v65 = {
+        "meta": copy.deepcopy(rules_v65["meta"]),
+        "six_verbes_du_coeur": copy.deepcopy(rules_v65["six_verbes_du_coeur"]),
+        "architecture_modulaire": copy.deepcopy(rules_v65["architecture_modulaire"]),
+        "accessoires_3_plus_3": copy.deepcopy(rules_v65["accessoires_3_plus_3"]),
+        "enracinement_volontaire": copy.deepcopy(rules_v65["enracinement_volontaire"]),
+        "supports_fixes": copy.deepcopy(rules_v65["supports_fixes"]),
+        "changelog_v6_5": copy.deepcopy(rules_v65["changelog_v6_5"]),
+    }
+
+    sections = [
+        "// =========================================================================",
+        (
+            "// data/canon_v6_5_data.js — Généré automatiquement depuis contracts/*_v6_5.json "
+            f"(SSOT v{rules_v65['meta']['schema_version']} · 30 tuiles atomiques · "
+            f"{len(ref_pictos_v65)} pictogrammes · Archives v6.4 & v6.3 incluses)"
+        ),
+        "// NE PAS ÉDITER À LA MAIN : exécuter `uv run python scripts/build_studio_artifacts.py`.",
+        "// =========================================================================",
+        f"const SIX_VERBES_COEUR_V6_5 = {json.dumps(rules_v65['six_verbes_du_coeur'], indent=2, ensure_ascii=False)};",
+        "",
+        f"const RULES_CANON_V6_5 = {json.dumps(rules_summary_v65, indent=2, ensure_ascii=False)};",
+        "",
+        f"const MODULE_ESSAIM_REGLES_NATIVES_V6_5 = {json.dumps(essaim_natives_v65, indent=2, ensure_ascii=False)};",
+        "",
+        f"const PHYSICAL_INVARIANTS_V6_5 = {json.dumps(invariants_v65['invariants'], indent=2, ensure_ascii=False)};",
+        "",
+        f"const SPEC_FORMELLE_V6_5 = {json.dumps(spec_formelle_v65, indent=2, ensure_ascii=False)};",
+        "",
+        f"const REFERENTIEL_PICTOGRAMMES_V6_5 = {json.dumps(ref_pictos_v65, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V6_5 = {json.dumps(canon_v65_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V6_4_ARCHIVE = {json.dumps(canon_v64_archive_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V6_3_PASSE1 = {json.dumps(canon_v63_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const AUTHOR_WORKSPACE_INITIAL_V6_5 = {json.dumps(initial_ws_v65, indent=2, ensure_ascii=False)};",
+        "",
+    ]
+    js_src = "\n".join(sections)
+    _validate_js_syntax(js_src, "docs/data/canon_v6_5_data.js")
+    return js_src, {
+        "pictograms_v6_5": len(ref_pictos_v65),
+        "invariants_v6_5": len(invariants_v65["invariants"]),
+        "workspace_v6_5_file": ws_used,
+    }
+
+
 def compile_studio_payloads(
     rules: dict[str, Any],
     invariants: dict[str, Any],
@@ -616,8 +730,10 @@ def compile_studio_payloads(
     existing_changelog: list[dict[str, Any]],
     *,
     extra_top_changelog: dict[str, Any] | None = None,
+    extra_top_changelogs: list[dict[str, Any]] | None = None,
+    active_rules_for_chassis: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any], str, dict[str, Any]]:
-    """Compile en mémoire `(spec_formelle, catalog_doc, amazonia_js, adapted_tiles)` pour v6.2/v6.3/v6.4."""
+    """Compile en mémoire `(spec_formelle, catalog_doc, amazonia_js, adapted_tiles)`."""
     from scripts.tiles_v6_3_schema import adapt_tiles_contract_for_studio
 
     adapted_tiles = adapt_tiles_contract_for_studio(tiles)
@@ -630,18 +746,21 @@ def compile_studio_payloads(
         spec_formelle,
         existing_changelog,
         extra_top_changelog=extra_top_changelog,
+        extra_top_changelogs=extra_top_changelogs,
+        active_rules_for_chassis=active_rules_for_chassis,
     )
     _validate_js_syntax(amazonia_js, "docs/data/amazonia_data_v6_0.js")
     return spec_formelle, catalog_doc, amazonia_js, adapted_tiles
 
 
 def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, Any]:
-    """Compile l'ensemble des artefacts dérivés Studio v6.4 + archive/runtime PyPy v6.2.
+    """Compile l'ensemble des artefacts dérivés Studio v6.5 actif + archives v6.4 / v6.3 / v6.2.
 
-    - Couche Studio active `v6.4` : `docs/data/spec_formelle_v6_4.json`, `docs/data/catalog_v6_4.json`,
-      `docs/data/canon_v6_4_data.js` (+ `VERSION_CHANGELOG[0] = v6.4` dans `amazonia_data_v6_0.js`).
-    - Couche archive/runtime PyPy `v6.2` (sanctuarisée jusqu'au Jalon 4) : `docs/data/*_v6_0.*`,
-      `data/spec_bundle_v6_0.json`, `docs/data/panels_v6_3_data.js`.
+    - Couche Studio & Runtime PyPy active `v6.5` : `docs/data/spec_formelle_v6_5.json`,
+      `docs/data/catalog_v6_5.json`, `docs/data/canon_v6_5_data.js`, `data/spec_bundle_v6_0.json`,
+      `data/studio_lock.json` (+ `TOPOLOGIES_PISTE_SPEC` / `CHASSIS_AXES_SPEC` / `VERSION_CHANGELOG[0]=v6.5`
+      dans `amazonia_data_v6_0.js`).
+    - Archives sanctuarisées : `docs/data/*_v6_4.*`, `docs/data/*_v6_0.*`, `docs/data/panels_v6_3_data.js`.
     """
     active_tiles_path = tiles_contract_path or TILES_CONTRACT_PATH
     for req in (
@@ -652,6 +771,9 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         INVARIANTS_V6_4_CONTRACT_PATH,
         TILES_V6_4_CONTRACT_PATH,
         TILES_V6_3_CONTRACT_PATH,
+        RULES_V6_5_CONTRACT_PATH,
+        INVARIANTS_V6_5_CONTRACT_PATH,
+        TILES_V6_5_CONTRACT_PATH,
     ):
         if not req.is_file():
             raise FileNotFoundError(f"Contrat SSOT manquant : {req}")
@@ -665,17 +787,28 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
     tiles_v64: dict[str, Any] = json.loads(TILES_V6_4_CONTRACT_PATH.read_text(encoding="utf-8"))
     tiles_v63: dict[str, Any] = json.loads(TILES_V6_3_CONTRACT_PATH.read_text(encoding="utf-8"))
 
+    rules_v65: dict[str, Any] = json.loads(RULES_V6_5_CONTRACT_PATH.read_text(encoding="utf-8"))
+    invariants_v65: dict[str, Any] = json.loads(INVARIANTS_V6_5_CONTRACT_PATH.read_text(encoding="utf-8"))
+    tiles_v65: dict[str, Any] = json.loads(TILES_V6_5_CONTRACT_PATH.read_text(encoding="utf-8"))
+
     existing_changelog = _extract_existing_changelog(OUT_DOCS_JS)
+    top_changelogs: list[dict[str, Any]] = []
+    if isinstance(rules_v65.get("changelog_v6_5"), dict):
+        top_changelogs.append(rules_v65["changelog_v6_5"])
+    if isinstance(rules_v64.get("changelog_v6_4"), dict):
+        top_changelogs.append(rules_v64["changelog_v6_4"])
+
     spec_formelle, catalog_doc, amazonia_js, _tiles = compile_studio_payloads(
         rules,
         invariants,
         raw_tiles,
         existing_changelog,
-        extra_top_changelog=rules_v64.get("changelog_v6_4"),
+        extra_top_changelogs=top_changelogs,
+        active_rules_for_chassis=rules_v65,
     )
     panels_v6_3_js, panels_meta = compile_panels_v6_3_js(PANELS_DIR, AUTHOR_WORKSPACE_PATH)
 
-    # Couche Studio v6.4 (Cœur v6.4 + 30 Tuiles Passe 2 + Archive Passe 1)
+    # Archive Studio v6.4 (Cœur v6.4 + 30 Tuiles Passe 2 + Archive Passe 1)
     spec_formelle_v64 = _build_spec_formelle(rules_v64, invariants_v64, tiles_v64)
     catalog_v64 = _build_catalog_json(rules_v64, spec_formelle_v64, tiles_v64)
     canon_v6_4_js, v64_meta = compile_canon_v6_4_js(
@@ -687,6 +820,19 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         AUTHOR_WORKSPACE_V6_4_PATH,
     )
 
+    # Couche Studio active v6.5 (Cœur v6.5 atomique + 30 Tuiles + Archives v6.4 & v6.3)
+    spec_formelle_v65 = _build_spec_formelle(rules_v65, invariants_v65, tiles_v65)
+    catalog_v65 = _build_catalog_json(rules_v65, spec_formelle_v65, tiles_v65)
+    canon_v6_5_js, v65_meta = compile_canon_v6_5_js(
+        rules_v65,
+        invariants_v65,
+        tiles_v65,
+        tiles_v64,
+        tiles_v63,
+        spec_formelle_v65,
+        AUTHOR_WORKSPACE_V6_5_PATH,
+    )
+
     # 1. Écriture des artefacts Studio (docs/data/)
     _write_json(OUT_DOCS_SPEC, spec_formelle)
     _write_json(OUT_DOCS_CATALOG, catalog_doc)
@@ -695,6 +841,9 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
     _write_json(OUT_DOCS_SPEC_V6_4, spec_formelle_v64)
     _write_json(OUT_DOCS_CATALOG_V6_4, catalog_v64)
     _write_text_lf(OUT_DOCS_CANON_V6_4_JS, canon_v6_4_js)
+    _write_json(OUT_DOCS_SPEC_V6_5, spec_formelle_v65)
+    _write_json(OUT_DOCS_CATALOG_V6_5, catalog_v65)
+    _write_text_lf(OUT_DOCS_CANON_V6_5_JS, canon_v6_5_js)
 
     # 2. Miroirs data/ et verrou SHA-256 data/studio_lock.json
     _write_json(OUT_DATA_SPEC, spec_formelle)
@@ -709,6 +858,9 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         "catalog_v6_4.json": _file_lock_entry(OUT_DOCS_CATALOG_V6_4),
         "spec_formelle_v6_4.json": _file_lock_entry(OUT_DOCS_SPEC_V6_4),
         "canon_v6_4_data.js": _file_lock_entry(OUT_DOCS_CANON_V6_4_JS),
+        "catalog_v6_5.json": _file_lock_entry(OUT_DOCS_CATALOG_V6_5),
+        "spec_formelle_v6_5.json": _file_lock_entry(OUT_DOCS_SPEC_V6_5),
+        "canon_v6_5_data.js": _file_lock_entry(OUT_DOCS_CANON_V6_5_JS),
     }
     contracts_sha256: dict[str, dict[str, object]] = {
         "rules_canon_v6_2.json": _file_lock_entry(RULES_CONTRACT_PATH),
@@ -718,6 +870,9 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         "physical_and_edge_invariants_v6_4.json": _file_lock_entry(INVARIANTS_V6_4_CONTRACT_PATH),
         "tiles_canon_v6_4.json": _file_lock_entry(TILES_V6_4_CONTRACT_PATH),
         "tiles_canon_v6_3.json": _file_lock_entry(TILES_V6_3_CONTRACT_PATH),
+        "rules_canon_v6_5.json": _file_lock_entry(RULES_V6_5_CONTRACT_PATH),
+        "physical_and_edge_invariants_v6_5.json": _file_lock_entry(INVARIANTS_V6_5_CONTRACT_PATH),
+        "tiles_canon_v6_5.json": _file_lock_entry(TILES_V6_5_CONTRACT_PATH),
     }
     for pfile in panels_meta["panel_files"]:
         rel_panel = pfile.relative_to(CONTRACTS_DIR).as_posix()
@@ -728,50 +883,53 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
     if v64_meta["workspace_v6_4_file"] is not None:
         ws64_rel = v64_meta["workspace_v6_4_file"].relative_to(CONTRACTS_DIR).as_posix()
         contracts_sha256[ws64_rel] = _file_lock_entry(v64_meta["workspace_v6_4_file"])
+    if v65_meta["workspace_v6_5_file"] is not None:
+        ws65_rel = v65_meta["workspace_v6_5_file"].relative_to(CONTRACTS_DIR).as_posix()
+        contracts_sha256[ws65_rel] = _file_lock_entry(v65_meta["workspace_v6_5_file"])
 
     lock_payload: dict[str, Any] = {
-        "studio_version": "v6.4",
-        "schema_version": str(rules_v64["meta"]["schema_version"]),
-        "runtime_bundle_version": str(rules_v64["meta"]["schema_version"]),
+        "studio_version": "v6.5",
+        "schema_version": str(rules_v65["meta"]["schema_version"]),
+        "runtime_bundle_version": str(rules_v65["meta"]["schema_version"]),
         "files": studio_sha256,
         "contracts": contracts_sha256,
     }
     _write_json(OUT_STUDIO_LOCK, lock_payload)
 
-    # 3. Construction de data/spec_bundle_v6_0.json (runtime PyPy v6.4 actif & graphe economie_bot 30 tuiles v6.4)
+    # 3. Construction de data/spec_bundle_v6_0.json (runtime PyPy v6.5 actif & graphe economie_bot 30 tuiles v6.5)
     from scripts.tiles_v6_3_schema import adapt_tiles_contract_for_studio
 
-    adapted_v64_tiles = adapt_tiles_contract_for_studio(tiles_v64)
-    trigger_codes = rules_v64["supports_fixes"]["piste_gardiens"]["codes_internes"]
-    catalogue_bundle = copy.deepcopy(adapted_v64_tiles["tuiles_ciblees"])
+    adapted_v65_tiles = adapt_tiles_contract_for_studio(tiles_v65)
+    trigger_codes = rules_v65["supports_fixes"]["piste_gardiens"]["codes_internes"]
+    catalogue_bundle = copy.deepcopy(adapted_v65_tiles["tuiles_ciblees"])
     for slot in catalogue_bundle.values():
         for prof in slot["profils"].values():
             prof["economie_bot"] = derive_economie_bot(slot, prof, trigger_codes=trigger_codes)
 
-    reglette = rules_v64["supports_fixes"]["reglette_tactiques"]
-    ratissage = rules_v64["seuil_ratissage_cibles_et_contacts"]["ratissage"]
-    sac = rules_v64["materiel_fini_reversible"]["sac_opaque_et_jetons"]
-    chassis = rules_v64["chassis_canonique"]
+    reglette = rules_v65["supports_fixes"]["reglette_tactiques"]
+    ratissage = rules_v65["seuil_ratissage_cibles_et_contacts"]["ratissage"]
+    sac = rules_v65["materiel_fini_reversible"]["sac_opaque_et_jetons"]
+    chassis = rules_v65["chassis_canonique"]
 
     bundle: dict[str, Any] = {
         "meta": {
-            "schema_version": str(rules_v64["meta"]["schema_version"]),
-            "source_studio_version": "v6.4",
-            "kernel_runtime_status": str(rules_v64["meta"]["kernel_sync_status"]),
+            "schema_version": str(rules_v65["meta"]["schema_version"]),
+            "source_studio_version": "v6.5",
+            "kernel_runtime_status": str(rules_v65["meta"]["kernel_sync_status"]),
             "studio_sha256": studio_sha256,
             "contracts_sha256": contracts_sha256,
             "total_emplacements": len(catalogue_bundle),
             "total_profils": sum(len(s["profils"]) for s in catalogue_bundle.values()),
         },
-        "peuples": copy.deepcopy(rules_v64["peuples"]),
-        "matrice_paires": copy.deepcopy(rules_v64["matrice_paires"]),
+        "peuples": copy.deepcopy(rules_v65["peuples"]),
+        "matrice_paires": copy.deepcopy(rules_v65["matrice_paires"]),
         "chassis_canonique": copy.deepcopy(chassis),
-        "chassis_axes": copy.deepcopy(rules_v64["chassis_axes_studio"]),
+        "chassis_axes": copy.deepcopy(rules_v65["chassis_axes_studio"]),
         "topologies": {
-            "validees": copy.deepcopy(spec_formelle_v64["architecture_reference"]["topologies_validees"]),
-            "details_seuil_et_dotation": copy.deepcopy(catalog_v64["topologies"]),
-            "reserves_materiel": spec_formelle_v64["architecture_reference"]["reserves_materiel"],
-            "plafond_repousse_parcelle": spec_formelle_v64["architecture_reference"][
+            "validees": copy.deepcopy(spec_formelle_v65["architecture_reference"]["topologies_validees"]),
+            "details_seuil_et_dotation": copy.deepcopy(catalog_v65["topologies"]),
+            "reserves_materiel": spec_formelle_v65["architecture_reference"]["reserves_materiel"],
+            "plafond_repousse_parcelle": spec_formelle_v65["architecture_reference"][
                 "plafond_repousse_parcelle"
             ],
             "repousse_finale_base": int(chassis["repousse_finale_base"]),
@@ -780,12 +938,12 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         "reglette_tactiques_reversible": {
             k: copy.deepcopy(v) for k, v in reglette.items() if k != "tactiques"
         },
-        "piste_gardiens": copy.deepcopy(rules_v64["supports_fixes"]["piste_gardiens"]),
+        "piste_gardiens": copy.deepcopy(rules_v65["supports_fixes"]["piste_gardiens"]),
         "machine_damage_rules": {
             "placement_initial_canonique": str(chassis["placement_initial_machines"]),
             "piege_autonome_portee": str(chassis["piege_autonome_portee"]),
             "seuil_parade": copy.deepcopy(
-                rules_v64["seuil_ratissage_cibles_et_contacts"]["seuil_parade"]
+                rules_v65["seuil_ratissage_cibles_et_contacts"]["seuil_parade"]
             ),
             "ABATTEUSE": {
                 "coupe_tous_les_arbres": True,
@@ -798,7 +956,7 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
             },
             "repousse_finale_base": int(chassis["repousse_finale_base"]),
             "enracinement_volontaire": copy.deepcopy(
-                rules_v64["enracinement_volontaire"]["calibrage"]
+                rules_v65["enracinement_volontaire"]["calibrage"]
             ),
             "ratissage": copy.deepcopy(ratissage),
         },
@@ -811,30 +969,31 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
             "sabotage_ecailles_max": int(sac["sabotage_ecailles_max"]),
             "sabotage_effet_propre": sac["sabotage_effet_propre"],
             "lancer_des_universel": bool(
-                rules_v64["materiel_fini_reversible"]["lancer_de_des_universel"][
+                rules_v65["materiel_fini_reversible"]["lancer_de_des_universel"][
                     "tous_les_joueurs_lancent"
                 ]
             ),
             "remise_sac_etape": "MENAGE",
             "penurie_ordre": str(sac["penurie_ordre"]),
         },
-        "accessoires_3_plus_3": copy.deepcopy(rules_v64["accessoires_3_plus_3"]),
-        "enracinement_volontaire": copy.deepcopy(rules_v64["enracinement_volontaire"]),
-        "step_arbitrages_map": copy.deepcopy(spec_formelle_v64["step_arbitrages_map"]),
-        "spec_formelle_v6_0": spec_formelle_v64,
+        "accessoires_3_plus_3": copy.deepcopy(rules_v65["accessoires_3_plus_3"]),
+        "enracinement_volontaire": copy.deepcopy(rules_v65["enracinement_volontaire"]),
+        "step_arbitrages_map": copy.deepcopy(spec_formelle_v65["step_arbitrages_map"]),
+        "spec_formelle_v6_0": spec_formelle_v65,
         "catalogue_tuiles": catalogue_bundle,
     }
     _write_json(OUT_SPEC_BUNDLE, bundle)
 
     return {
         "schema_version": bundle["meta"]["schema_version"],
-        "studio_schema_version": str(rules_v64["meta"]["schema_version"]),
+        "studio_schema_version": str(rules_v65["meta"]["schema_version"]),
         "slots": bundle["meta"]["total_emplacements"],
         "profiles": bundle["meta"]["total_profils"],
-        "invariants": len(invariants_v64["invariants"]),
+        "invariants": len(invariants_v65["invariants"]),
         "panels_v6_3": panels_meta["panels_count"],
         "pictograms_v6_3": panels_meta["pictograms_count"],
         "pictograms_v6_4": v64_meta["pictograms_v6_4"],
+        "pictograms_v6_5": v65_meta["pictograms_v6_5"],
     }
 
 
@@ -843,7 +1002,7 @@ def main() -> int:
     print(
         f"build_studio_artifacts.py : OK (Studio v{summary['studio_schema_version']} · "
         f"Runtime PyPy v{summary['schema_version']}, {summary['slots']} slots, "
-        f"{summary['invariants']} invariants, {summary['pictograms_v6_4']} pictos v6.4, "
+        f"{summary['invariants']} invariants, {summary['pictograms_v6_5']} pictos v6.5, "
         f"{summary['panels_v6_3']} panels archive)"
     )
     return 0

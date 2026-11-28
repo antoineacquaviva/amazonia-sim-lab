@@ -207,7 +207,7 @@ _CANON_META_CACHE: dict[str, Any] | None = None
 
 
 def load_tile_canon_metadata(canon_path: Path | None = None) -> dict[str, Any]:
-    """Charge `contracts/tiles_canon_v6_4.json` (ou repli embarqué vérifié en conteneur worker)."""
+    """Charge `contracts/tiles_canon_v6_5.json` (ou repli embarqué vérifié en conteneur worker)."""
     global _CANON_META_CACHE
     if canon_path is None and _CANON_META_CACHE is not None:
         return _CANON_META_CACHE
@@ -215,7 +215,7 @@ def load_tile_canon_metadata(canon_path: Path | None = None) -> dict[str, Any]:
     candidate = (
         canon_path
         if canon_path is not None
-        else Path(__file__).resolve().parent.parent / "contracts" / "tiles_canon_v6_4.json"
+        else Path(__file__).resolve().parent.parent / "contracts" / "tiles_canon_v6_5.json"
     )
     if candidate.is_file():
         data = json.loads(candidate.read_text(encoding="utf-8"))

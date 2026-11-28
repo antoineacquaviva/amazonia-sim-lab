@@ -1057,10 +1057,10 @@ def compute_parade_seuil(
 ) -> int:
     """Calcule le Seuil de Parade effectif (plancher 1) pour une frappe sur (ray, target_p).
 
-    Formule unifiée v6.4 (INV-11, P4_2233 = 2-2-3-3) :
+    Formule unifiée v6.5 (INV-11, P5_12233 = 1-2-2-3-3) :
     - Mode CHARGE (hors Ratissage) : seuls les jetons rouges sont ignorés (`rouges = 0`).
     - Jetons bleus Surchauffe (−1) : actifs dans TOUS les modes (Charge, Assaut, Ratissage).
-    - Rangs 3 et 6 (`En avançant`) : −1 (`tactique.mod_seuil`).
+    - Aucun modificateur de rang sur la réglette fixe (`mod_seuil = 0`).
     - Plancher : minimum 1.
     """
     base = state.cfg.seuil_base_parcel(target_p)
@@ -1165,9 +1165,6 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
             p_fwd = state.next_non_razed_towards_heart(ray, razed_p)
             if p_fwd is not None:
                 state.set_machine_pos_status(ray, mt, p_fwd, st, pending_s)
-                # INV-13 (v6.4) : la poussée vers le cœur sur bordure rasée couvre l'avancée finale En avançant
-                if not state.cfg.atomic_tactics:
-                    state.mark_machine_pushed_heart_this_turn(ray, mt)
                 ops += 1
                 if trk is not None:
                     trk.ok_repli_coeur_exception += 1
@@ -1234,20 +1231,17 @@ def _resolve_machine_targets_from(
     soldats_declined_idx: int = -1,
 ) -> None:
     trk = _get_active_telemetry()
-    atomic = state.cfg.atomic_tactics
     aborted_by_jaguar = False
     aborted_by_bourbier = False
-    created_route_on_target = False
 
     for t_idx in range(start_idx, len(targets)):
         c_type, target_p = targets[t_idx]
-        # INV-13 : cibles figées au début de l'activation ; toute cible devenue Route entre-temps est annulée sans report
+        # INV-13 : cible figée au début de l'activation ; toute cible devenue Route entre-temps est annulée sans report
         if state.is_route_forestiere(ray, target_p):
             continue
 
-        # Contrôle Bourbier (G7 Le Tapir) : v6.4 sur DEVANT ; v6.5 sur DEVANT ou DERRIERE (annule frappe + avancée, bonus F2 1 fois)
-        check_bourbier = (c_type in ("DEVANT", "DERRIERE")) if atomic else (c_type == "DEVANT")
-        if check_bourbier and state.cfg.mode >= 3:
+        # Contrôle Bourbier (G7 Le Tapir) : DEVANT ou DERRIERE franchissant une Route (annule frappe + avancée, bonus F2 1 fois)
+        if c_type in ("DEVANT", "DERRIERE") and state.cfg.mode >= 3:
             cur_m_pos, _, _ = state.get_machine_pos_status(ray, m_type)
             if cur_m_pos > 0 and abs(target_p - cur_m_pos) > 1:
                 brb_ctx: dict[str, Any] = {
@@ -1262,10 +1256,8 @@ def _resolve_machine_targets_from(
                 if brb_ctx.get("cancelled"):
                     if trk is not None:
                         trk.bourbier_blocks += 1
-                    if atomic:
-                        aborted_by_bourbier = True
-                        break
-                    continue
+                    aborted_by_bourbier = True
+                    break
 
         executed_strikes += 1
         if trk is not None:
@@ -1484,7 +1476,7 @@ def _resolve_machine_targets_from(
             continue
 
         # Maillon 4 : Parade classique & Soldats à glu (M2)
-        # Partition stricte v6.4 : >= 1 Insecte défaussé -> 5. INSECTE ; sinon -> 1. PARADE.
+        # Partition stricte v6.5 : >= 1 Insecte défaussé -> 5. INSECTE ; sinon -> 1. PARADE.
         seuil = compute_parade_seuil(
             state,
             ray,
@@ -1647,12 +1639,11 @@ def _resolve_machine_targets_from(
             damaged_parcels += 1
 
         if arbres_after == 0 and souches_after == 0:
-            created_route_on_target = True
             _handle_route_creation(state, ray, target_p)
 
     all_parried = executed_strikes > 0 and parried_strikes == executed_strikes
     unparried_real_strikes = max(0, executed_strikes - parried_strikes)
-    if atomic and executed_strikes == 0 and not aborted_by_bourbier and trk is not None:
+    if executed_strikes == 0 and not aborted_by_bourbier and trk is not None:
         trk.void_strikes += 1
     is_charge_atk = (not effective_ratissage) and is_tactique_charge(tactique.code, state.tour)
     fin_ctx: dict[str, Any] = {
@@ -1673,26 +1664,20 @@ def _resolve_machine_targets_from(
     }
     dispatch_hook(state, HOOK_5_FIN_ATTAQUE_MACHINE, fin_ctx)
 
-    # 3. Avancée éventuelle (T3/T6 en v6.4 ; Devant + avancée en v6.5) — ou Recul inversé si R7 Curupira —
-    #    hors Ratissage, frappe dans le vide (v6.5), Bourbier (v6.5), Duel Territoire tenu (INV-20),
-    #    avec contrôle Bourbier G7 si franchissement d'une Route Forestière.
+    # 3. Avancée éventuelle (rangs 1/4 Devant + avancée) — ou Recul inversé si R7 Curupira —
+    #    hors Ratissage, frappe dans le vide, Bourbier (G7), Duel Territoire tenu (INV-20),
+    #    avec saut radial standard des Routes Forestières (y compris Route tout juste créée).
     cur_pos, cur_st, _ = state.get_machine_pos_status(ray, m_type)
     reverse_adv = bool(fin_ctx.get("reverse_advance"))
-    pushed_guard = (not atomic) and state.was_machine_pushed_heart_this_turn(ray, m_type)
-    void_blocks_adv = atomic and executed_strikes == 0
-    bounded_blocks_adv = (
-        state.cfg.bounded_advance_on_new_route and created_route_on_target and not reverse_adv
-    )
+    void_blocks_adv = executed_strikes == 0
     if (
         not aborted_by_jaguar
         and not aborted_by_bourbier
         and not void_blocks_adv
-        and not bounded_blocks_adv
         and bool(fin_ctx["allow_advance"])
         and cur_st == MACHINE_STATUS_NORMAL
         and cur_pos > 0
         and tactique.avancee > 0
-        and (reverse_adv or not pushed_guard)
     ):
         for _ in range(tactique.avancee):
             cur_pos, cur_st, _ = state.get_machine_pos_status(ray, m_type)
@@ -1701,13 +1686,13 @@ def _resolve_machine_targets_from(
             if reverse_adv:
                 p_next = state.next_non_razed_towards_border(ray, cur_pos)
             else:
-                # INV-20 : Duel Territoire tenu bloque sortie (v6.4/v6.5) et entrée (v6.5)
+                # INV-20 : Duel Territoire tenu bloque sortie ET entrée pour avancer
                 if state.is_duel_territoire_tenu_at(ray, cur_pos):
                     if trk is not None:
                         trk.duel_blocks_leave += 1
                     break
                 p_next = state.next_non_razed_towards_heart(ray, cur_pos)
-                if atomic and p_next is not None and state.is_duel_territoire_tenu_at(ray, p_next):
+                if p_next is not None and state.is_duel_territoire_tenu_at(ray, p_next):
                     if trk is not None:
                         trk.duel_blocks_enter += 1
                     break
@@ -1884,9 +1869,9 @@ def _regrow_souches_on_ray(state: GameState, ray: int, count: int) -> int:
 def apply_repousse_finale(state: GameState) -> GameOver:
     """Clôture la partie de manière strictement idempotente, applique l'Enracinement (INV-22) et calcule le score.
 
-    v6.4 (INV-22) : sur les 3 fins (Tour 8, Sommeil, Éveil), chaque tuile enracinée sur la Rive Sabotage
+    v6.5 (INV-22) : sur les 3 fins (Tour 8, Sommeil, Éveil), chaque tuile enracinée sur la Rive Sabotage
     de son rayon y retourne 1 Souche (F1/unique) ou 2 Souches (F2 ou R2 Gué marqué) en Arbres debout,
-    librement choisies parmi les parcelles survivantes de son rayon (plafond physique 10×N, INV-01).
+    librement choisies parmi les parcelles survivantes de son rayon (plafond physique 11×N, INV-01).
     """
     # Priorité absolue à Tour 8 (au Tour 8, la fin est toujours TOUR_8)
     if state.tour >= 8:
