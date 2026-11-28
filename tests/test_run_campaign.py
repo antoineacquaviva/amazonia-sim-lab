@@ -54,8 +54,8 @@ def _create_fake_worker_tree(root: Path) -> None:
 def test_resolve_manifest_plan_cartesian_and_totals() -> None:
     plan = resolve_manifest_plan(_sample_manifest())
     assert plan["campaign_name"] == "test_micro_unit"
-    assert plan["profil_piste"] == "P4_2233"
-    assert plan["total_configurations"] == 2 * 2  # 2 N * 2 profils G7 (châssis unique P4_2233)
+    assert plan["profil_piste"] == "P5_12233"
+    assert plan["total_configurations"] == 2 * 2  # 2 N * 2 profils G7 (châssis unique P5_12233)
     assert plan["total_games"] == 8
     assert plan["tested_tiles"] == (("G7", "A"), ("G7", "NEUTRE"))
 
@@ -339,11 +339,11 @@ def test_local_micro_validation_manifest_end_to_end_without_gcs(
     raw_bytes = digest_path.read_bytes()
     assert not raw_bytes.startswith(b"\xef\xbb\xbf")
     assert b"\r\n" not in raw_bytes
-    assert len(raw_bytes) < db_mod.MAX_DIGEST_BYTES + 20_000
+    assert len(raw_bytes) < db_mod.MAX_DIGEST_BYTES + 25_000
 
     # 1. Règles cœur actives complètes
     core = digest["active_core_rules"]
-    assert core["version"] == "6.4.0"
+    assert core["version"] == "6.5.0"
     assert "defense_attribution" in digest
     assert {
         "parade_classique",
@@ -355,7 +355,7 @@ def test_local_micro_validation_manifest_end_to_end_without_gcs(
         "arbres_repousse_finale",
     } <= set(digest["defense_attribution"].keys())
     assert "studio_sha256" in core and len(core["studio_sha256"]) >= 2
-    assert core["chassis_canonique"]["profil_piste"] == "P4_2233"
+    assert core["chassis_canonique"]["profil_piste"] == "P5_12233"
     assert [t["id"] for t in core["tactiques"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
     assert core["machine_deck_rules"]["sabotage_dilution_permanente"] is True
     sf = core["spec_formelle"]

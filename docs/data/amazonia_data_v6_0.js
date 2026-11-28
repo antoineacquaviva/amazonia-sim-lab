@@ -1,5 +1,5 @@
 // =========================================================================
-// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive/Runtime v6.2.0 · 30 tuiles Canon 0 · Châssis unique verrouillé · Changelog aligné v6.4)
+// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v6.5.0 · Changelog aligné v6.5)
 // NE PAS ÉDITER À LA MAIN : exécuter `uv run python scripts/build_studio_artifacts.py`.
 // =========================================================================
 const PEUPLES = {
@@ -183,18 +183,19 @@ const MATRICE_PAIRES = {
 };
 
 const TOPOLOGIES_PISTE_SPEC = {
-  "P4_2233": {
-    "code": "P4_2233",
-    "p_max": 4,
+  "P5_12233": {
+    "code": "P5_12233",
+    "p_max": 5,
     "dotation": [
+      1,
       2,
       2,
       3,
       3
     ],
-    "somme": 10,
-    "arbres_par_rayon": 10,
-    "label": "P4_2233 : 4 parcelles [2,2,3,3] (10×N Arbres · Standard unique v6.2)"
+    "somme": 11,
+    "arbres_par_rayon": 11,
+    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v6.5)"
   }
 };
 
@@ -203,25 +204,25 @@ const CHASSIS_AXES_SPEC = [
     "key": "Profil_Piste",
     "num": 1,
     "label": "1. Profil de Piste & Dotation Seuil Imprimé",
-    "defaultVal": "P4_2233",
+    "defaultVal": "P5_12233",
     "locked": true,
     "options": [
       {
-        "val": "P4_2233",
-        "text": "P4_2233 : 4 parcelles [2,2,3,3] (10×N Arbres · Standard unique v6.2)"
+        "val": "P5_12233",
+        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v6.5)"
       }
     ]
   },
   {
     "key": "Regle_Ouverture_Reve_Multiple",
     "num": 2,
-    "label": "2. Résolution d'un Rêve défendu à l'ouverture",
+    "label": "2. Résolution d’un Rêve défendu à l’ouverture",
     "defaultVal": "UNIQUE_PAR_TOUR",
     "locked": true,
     "options": [
       {
         "val": "UNIQUE_PAR_TOUR",
-        "text": "1 résolution par Rêve défendu (Verrouillé · Standard unique v6.2)"
+        "text": "1 résolution par Rêve défendu (Verrouillé · Standard unique v6.5)"
       }
     ]
   },
@@ -234,7 +235,7 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": 0,
-        "text": "Offset 0 — Bleus actifs en tous modes (Verrouillé · Standard unique v6.2)"
+        "text": "Offset 0 — Zéro modificateur de rang, Bleus actifs en tous modes (Verrouillé · Standard unique v6.5)"
       }
     ]
   },
@@ -242,25 +243,25 @@ const CHASSIS_AXES_SPEC = [
     "key": "Placement_Initial_Machines",
     "num": 5,
     "label": "5. Placement initial des Machines",
-    "defaultVal": "BULLDOZER_P1_ABATTEUSE_P2",
+    "defaultVal": "BULLDOZER_P2_ABATTEUSE_P3",
     "locked": true,
     "options": [
       {
-        "val": "BULLDOZER_P1_ABATTEUSE_P2",
-        "text": "Départ décalé : Bulldozer en p=1, Abatteuse en p=2 (Standard unique v6.2)"
+        "val": "BULLDOZER_P2_ABATTEUSE_P3",
+        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Standard unique v6.5)"
       }
     ]
   },
   {
     "key": "Role_Abatteuse_Fin_De_Piste",
     "num": 6,
-    "label": "6. Rôle de l'Abatteuse (coupe sans Souches)",
+    "label": "6. Rôle de l’Abatteuse (coupe sans Souches)",
     "defaultVal": "STANDARD_COUPE_ARBRE",
     "locked": true,
     "options": [
       {
         "val": "STANDARD_COUPE_ARBRE",
-        "text": "Coupe tous les Arbres debout en Souches, 0 Souche retirée (Verrouillé · v6.2)"
+        "text": "Coupe tous les Arbres debout en Souches, 0 Souche retirée (Verrouillé · v6.5)"
       }
     ]
   },
@@ -273,24 +274,39 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": "INDIVIDUELLE",
-        "text": "Individuelle propre à chaque machine (Verrouillé · Standard unique v6.2)"
+        "text": "Individuelle propre à chaque machine (Verrouillé · Standard unique v6.5)"
       }
     ]
   }
 ];
 
 const MODULE_ESSAIM_REGLES_NATIVES = {
+  "deploiement_direct_production": {
+    "nom": "Déploiement direct à la Production",
+    "fenetre": "PRODUCTION",
+    "texte": "Chaque Nid défendu produit +1 Insecte (0–1 présent) ou +2 Insectes (≥ 2 présents) sans allumer d’icône ; chaque Insecte ainsi créé est immédiatement posé au choix sur ce Nid, sur une parcelle adjacente de son rayon (en sautant les Routes), ou — si ce Nid occupe la dernière parcelle de son rayon — sur un rang 1–6 de la Réglette ou une icône de la Piste des Gardiens ; puis le pouvoir du Nid s’applique."
+  },
+  "amorcage_natif": {
+    "nom": "Amorçage natif de l’Essaim",
+    "fenetre": "PERMANENT",
+    "texte": "Si un effet de tuile déplace ou prélève un Insecte en jeu alors qu’aucun Insecte n’est sur le plateau, prenez 1 Insecte dans la réserve de l’Essaim."
+  },
+  "demenagement_unifie_nid": {
+    "nom": "Déménagement unifié d’un Nid",
+    "fenetre": "PERMANENT",
+    "texte": "Tout Nid déplacé par une tuile emporte simultanément tous ses Insectes, tous les Défenseurs de sa parcelle et toute éventuelle ponte glissée sous lui."
+  },
   "deviation_reglette": {
     "nom": "Déviation de dé (±1)",
     "fenetre": "OUVERTURE",
-    "texte": "À l'ouverture des paravents, défaussez 1 Insecte posé sur un rang de la Réglette pour décaler le dé d'une machine de −1 ou +1 rang (entre 1 et 6), en allumant l'icône Insecte puis balayage."
+    "texte": "À l’ouverture des paravents, défaussez 1 Insecte posé sur un rang de la Réglette pour décaler le dé d’une machine mobile de −1 ou +1 rang (entre 1 et 6), en allumant l’icône Insecte."
   },
   "bouclier_de_lisiere": {
     "nom": "Bouclier de lisière (facultatif)",
     "fenetre": "FIN_ATTAQUES",
     "gouverneur": "I",
     "facultatif": true,
-    "texte": "En fin d'attaques, si un Gardien perd son pari et porte au moins 1 Insecte sur son icône, le joueur Insectes choisit de défausser ou non 1 Insecte pour maintenir le Gardien en piste sur sa face actuelle (le pari reste perdu)."
+    "texte": "En fin d’attaques, si un Gardien perd son pari et porte au moins 1 Insecte sur son icône, le joueur Insectes choisit de défausser ou non 1 Insecte pour maintenir le Gardien en piste sur sa face actuelle (sa Face 2 est sauvée pour la suite, mais son pari reste perdu à ce tour)."
   }
 };
 
@@ -3980,6 +3996,29 @@ const CATALOGUE_TUILES = {
 };
 
 const VERSION_CHANGELOG = [
+  {
+    "version": "v6.5",
+    "date": "2026-11-28",
+    "titre": "Refonte atomique des tactiques Machines (1 activation = 1 cible = 1 parade) & Piste 5 parcelles P5_12233",
+    "resume": "Suppression des activations à deux cibles et du modificateur −1 au profit d’une grammaire atomique uniforme (1/4 Devant + avancée · 2/5 Sur place · 3/6 Derrière), extension du plateau à 5 parcelles (1-2-2-3-3, 11×N pions, Bulldozer p=2 / Abatteuse p=3), saut radial standard sans exception et alignement des 4 corollaires mécaniques (Duel entrée & sortie, G7 Tapir, R7 Curupira, G12 Ibijau / G5 Iguane).",
+    "deltas": [
+      {
+        "domaine": "Grammaire atomique sur la Réglette 1–6 (INV-08, INV-11, INV-13)",
+        "avant": "Activation à deux cibles simultanées avec modificateur −1 de rang, gel de cibles et clause d’exception sur repli de bordure ; l’avancée était reléguée aux rangs 3 et 6.",
+        "apres": "1 activation = 1 cible = 1 parade : 1/4 Devant (+ avancée), 2/5 Sur place, 3/6 Derrière ; zéro modificateur de rang ; frappe dans le vide sans dégât ni Rouge ni avancée ; saut radial standard des Routes Forestières y compris si une Route vient d’être créée."
+      },
+      {
+        "domaine": "Châssis canonique P5_12233 (INV-01)",
+        "avant": "Piste courte à 2-2-3-3 (dix pions par rayon), Bulldozer en première parcelle et Abatteuse en deuxième parcelle.",
+        "apres": "5 parcelles 1-2-2-3-3 (11×N pions, parcelle 1 = 1 Arbre debout / Seuil 1), Bulldozer en p=2 et Abatteuse en p=3, offrant une proie naturelle aux frappes Derrière tout en préservant les 4 parcelles intérieures 2-2-3-3."
+      },
+      {
+        "domaine": "Corollaires mécaniques & 30 Tuiles alignées (INV-20, G5, G7, G12, R7)",
+        "avant": "Duel bloquait uniquement la sortie ; G7 couvrait Devant ; G5, G12 et R7 référençaient l’ancienne action mixte aux rangs 3 et 6.",
+        "apres": "Duel Territoire tenu bloque l’entrée ET la sortie pour avancer ; G7 Bourbier annule la 1re machine qui franchit la Route (Devant, Derrière ou avancée, ni frappe ni avancée, 0 Rouge) ; R7 inverse Devant (+ avancée) en Derrière + Reculer, laisse Derrière immobile et interdit tout gain Rouge sur Sur place ; G5 et G12 alignés sans aucun vestige lexical."
+      }
+    ]
+  },
   {
     "version": "v6.4",
     "date": "2026-11-27",

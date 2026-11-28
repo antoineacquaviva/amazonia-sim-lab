@@ -11,7 +11,7 @@ zéro `import random`, zéro état global mutable).
 
 *Source : `engine/state.py`*
 
-> État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (v6.4).
+> État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (v6.5).
 
 ### Constantes publiques
 
@@ -26,12 +26,12 @@ zéro `import random`, zéro état global mutable).
 - `NUM_NIDS: int = 5`
 - `TRACK_LEN: int = 6`
 - `DECK_SLOTS_CAPACITY: int = 64`
-- `CANONICAL_PROFIL_PISTE: str = 'P4_2233'`
-- `CANONICAL_P_MAX: int = 4`
-- `CANONICAL_DOTATION: tuple[int, ...] = (2, 2, 3, 3)`
-- `CANONICAL_ARBRES_PAR_RAYON: int = 10`
-- `BULLDOZER_INIT_PARCEL: int = 1`
-- `ABATTEUSE_INIT_PARCEL: int = 2`
+- `CANONICAL_PROFIL_PISTE: str = 'P5_12233'`
+- `CANONICAL_P_MAX: int = 5`
+- `CANONICAL_DOTATION: tuple[int, ...] = (1, 2, 2, 3, 3)`
+- `CANONICAL_ARBRES_PAR_RAYON: int = 11`
+- `BULLDOZER_INIT_PARCEL: int = 2`
+- `ABATTEUSE_INIT_PARCEL: int = 3`
 - `GARDIEN_BET_CAP: int = 2`
 - `TRIG_PARADE: int = 1`
 - `TRIG_PIEGEAGE: int = 2`
@@ -144,7 +144,7 @@ Profil structurel immuable d'une tuile Tactique T1..T6.
 
 ### Classe `GameConfig`
 
-Configuration immuable d'une partie sur le socle canonique v6.4 (`P4_2233`, Mode 1..4).
+Configuration immuable d'une partie (socle canonique unique v6.5 P5_12233, Mode 1..4).
 
 **Champs :**
 - `n_players: int`
@@ -166,11 +166,16 @@ Configuration immuable d'une partie sur le socle canonique v6.4 (`P4_2233`, Mode
 - `nb_peuples_oniriques: int`
 
 **Propriétés :**
+- `common_4_parcels: tuple[int, ...]` — Indices des 4 parcelles communes de comparaison v6.4/v6.5 (`p=2..5`, dotation 2-2-3-3).
+- `common_4_init_trees_per_ray: int` — Nombre d'Arbres debout initiaux par rayon sur les 4 parcelles communes (10).
 - `has_insectes_peuple: bool` — Vrai uniquement si le Peuple Insectes ('I') siège autour de la table (clôture Essaim INV-21).
 - `accessories_enabled: bool` — Vrai si les accessoires 3+3 sont actifs (actifs par défaut en Mode >= 2 sauf symmetric_core_only).
 - `enracinement_enabled: bool` — Vrai si l'Enracinement volontaire au ménage est actif (actif par défaut en Mode >= 2 sauf symmetric_core_only).
 
 **Méthodes :**
+- `tactique_spec(self, code: int) -> TactiqueSpec` — Retourne le `TactiqueSpec` du rang `1..6` de la réglette atomique fixe v6.5.
+- `seuil_base_parcel(self, p: int) -> int` — Retourne le Seuil de Parade gravé de la parcelle `p` (1..5 : 1-2-2-3-3).
+- `parcel_token_cap(self, p: int) -> int` — Retourne le plafond physique Arbres+Souches de la parcelle `p` (1..5 : 1-2-2-3-3).
 - `seat_of_peuple(self, peuple_code: str) -> int | None` — Retourne le siège contrôlant ce Peuple, ou None s'il est absent de la table.
 - `profile_for_slot(self, slot_id: str) -> str | None` — Retourne le profil actif d'un emplacement (v6.2 : Bug=B & Colonie=B ; Mode 3/4 : STANDARD_A ou NEUTRE).
 
@@ -402,7 +407,9 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite pa
 - `last_non_razed_parcel(self, r: int) -> int | None`
 - `total_arbres_rayon(self, r: int) -> int`
 - `total_arbres_plateau(self) -> int`
+- `total_arbres_communs_plateau(self) -> int` — Nombre total d'Arbres debout sur les 4 parcelles communes (p=1..4 en P4, p=2..5 en P5).
 - `total_power_tokens_plateau(self) -> int` — Somme totale des jetons Puissance (rouges physiques) portés par les machines actives.
+- `total_blue_tokens_plateau(self) -> int` — Somme totale des jetons Bleus (Surchauffe) portés par les machines actives.
 - `lisiere_ray_for_rive(self, lisiere: int, rive: int) -> int`
 - `get_furtivite_slot_face(self, lisiere: int, p: int, slot_0_3: int) -> int`
 - `set_furtivite_slot_face(self, lisiere: int, p: int, slot_0_3: int, face: int) -> None`
@@ -565,8 +572,6 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite pa
 - `root_tile_on_sabotage_bank(self, slot_idx: int, ray: int, *, tier_souches: int=1, gue_marque: bool=False) -> None` — Enracine la tuile construite `slot_idx` sur une place libre de la Rive Sabotage de `ray` (INV-14 / INV-22).
 - `list_rooted_tiles(self) -> list[tuple[int, str, int, int, int]]` — Liste toutes les tuiles enracinées : `(slot_idx, tile_id, ray, slot_on_rive, tier_souches)`.
 - `has_any_rooted_reve(self) -> bool` — Vrai si au moins un Rêve bloquant le Sommeil a été enraciné (tous Rêves sauf R1, INV-22).
-- `was_machine_pushed_heart_this_turn(self, ray: int, m_type: int) -> bool` — Vrai si une création de Route en bordure a déjà poussé cette machine vers le cœur (INV-13).
-- `mark_machine_pushed_heart_this_turn(self, ray: int, m_type: int) -> None` — Marque la machine comme déjà poussée d'1 parcelle vers le cœur sur création de Route en bordure.
 - `reset_transient_modifiers(self) -> None` — Remet intégralement à zéro la plage dédiée de modificateurs transitoires en 6.2.
 - `cleanup_end_of_turn_6_2(self) -> None` — Ménage rapide de fin de tour 6.2 par tranches mémoire contiguës + descente Insectes passagers (INV-21).
 - `get_observation(self, seat_id: int) -> PlayerObservation` — Construit une vue immuable strictement isolée sur snapshot 384B assaini en O(1).

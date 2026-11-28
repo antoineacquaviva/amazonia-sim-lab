@@ -25,7 +25,6 @@ from engine.state import (
     PIEGE_AUCUN,
     STEP_3_2_REVEAL,
     SYNERGY_META,
-    TACTIQUES_SPEC,
     TILE_R_BASE,
     TRACK_LEN,
     TRIG_INSECTE,
@@ -569,7 +568,7 @@ def prim_creation_entite(
         assert not state.is_route_forestiere(ray, p)
         arbres = state.get_parcel_arbres(ray, p)
         souches = state.get_parcel_souches(ray, p)
-        cap = state.cfg.dotation_arbres[p - 1]
+        cap = state.cfg.parcel_token_cap(p)
         converted = min(count, souches, max(0, cap - arbres))
         if converted > 0:
             state.set_parcel_arbres_souches(ray, p, arbres + converted, souches - converted)
@@ -1169,7 +1168,7 @@ def list_targeted_parcels(state: GameState) -> tuple[tuple[int, int], ...]:
         if st != MACHINE_STATUS_NORMAL or pos == 0 or attacked:
             continue
         rev_dev = _is_curupira_reverse_rank(state, t_code)
-        spec = TACTIQUES_SPEC[t_code]
+        spec = state.cfg.tactique_spec(t_code)
         for c_type in spec.cibles:
             if c_type == "SUR_PLACE":
                 if not state.is_route_forestiere(r, pos):
@@ -1182,6 +1181,10 @@ def list_targeted_parcels(state: GameState) -> tuple[tuple[int, int], ...]:
                 )
                 if p_dev is not None:
                     targeted.add((r, p_dev))
+            elif c_type == "DERRIERE":
+                p_back = state.next_non_razed_towards_border(r, pos)
+                if p_back is not None:
+                    targeted.add((r, p_back))
 
     # 2. Machines en Ratissage non Étouffées n'ayant pas encore frappé ce tour (INV-12)
     for r in range(n):
@@ -1233,7 +1236,7 @@ def list_machines_targeting_parcel(
         if st != MACHINE_STATUS_NORMAL or pos == 0 or attacked:
             continue
         rev_dev = _is_curupira_reverse_rank(state, t_code)
-        spec = TACTIQUES_SPEC[t_code]
+        spec = state.cfg.tactique_spec(t_code)
         hits = False
         for c_type in spec.cibles:
             if c_type == "SUR_PLACE" and pos == p and not state.is_route_forestiere(r, pos):
@@ -1245,6 +1248,10 @@ def list_machines_targeting_parcel(
                     else state.next_non_razed_towards_heart(r, pos)
                 )
                 if p_dev == p:
+                    hits = True
+            elif c_type == "DERRIERE":
+                p_back = state.next_non_razed_towards_border(r, pos)
+                if p_back == p:
                     hits = True
         if hits and (r, mt) not in seen:
             seen.add((r, mt))

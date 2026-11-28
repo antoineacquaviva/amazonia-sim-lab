@@ -94,24 +94,24 @@ def test_v6_1_autonomous_piege_zero_def_preserves_allies_and_single_strike() -> 
         exp_seed=9101,
     )
     st0 = GameState(cfg_ss)
-    # Vérifier le départ décalé canonique v6.1 (Bulldozer p=1, Abatteuse p=2)
-    assert st0.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 1
-    assert st0.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 2
-    st0.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
+    # Vérifier le départ décalé canonique v6.5 (Bulldozer p=2, Abatteuse p=3)
+    assert st0.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 2
+    assert st0.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 3
+    st0.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     st0.set_gardien_at_case(1, 1, 1)
     st0.set_gardien_at_case(2, 2, 1)
     st0.set_gardien_at_case(5, 3, 1)
     st0.place_defender_gardien_pari(0, 1, FACE_DEFINITIF)
     st0.place_defender_gardien_pari(1, 2, FACE_DEFINITIF)
     st0.place_defender_gardien_pari(2, 5, FACE_DEFINITIF)
-    st0.set_parcel_piege(0, 1, PIEGE_ACTIF)
-    st0.set_parcel_defenseurs(0, 1, 0)
-    st0.set_parcel_insectes(0, 1, 0)
+    st0.set_parcel_piege(0, 2, PIEGE_ACTIF)
+    st0.set_parcel_defenseurs(0, 2, 0)
+    st0.set_parcel_insectes(0, 2, 0)
 
     trk0 = TelemetryTracker()
-    resolve_single_machine_attack(st0, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[4], telemetry=trk0)
-    assert st0.get_parcel_arbres(0, 1) == 2
-    assert st0.get_parcel_piege(0, 1) == PIEGE_AUCUN  # Défaussé aussitôt (SINGLE_STRIKE)
+    resolve_single_machine_attack(st0, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[5], telemetry=trk0)
+    assert st0.get_parcel_arbres(0, 2) == 2
+    assert st0.get_parcel_piege(0, 2) == PIEGE_AUCUN  # Défaussé aussitôt (SINGLE_STRIKE)
     assert st0.count_gardien_pari_consumed_at_case(2) == 1
     assert st0.count_gardien_pari_consumed_at_case(1) == 0
     assert st0.count_gardien_pari_consumed_at_case(5) == 0
@@ -126,35 +126,35 @@ def test_v6_1_autonomous_piege_zero_def_preserves_allies_and_single_strike() -> 
     st_co.place_defender_gardien_pari(0, 1, FACE_DEFINITIF)
     st_co.place_defender_gardien_pari(1, 2, FACE_DEFINITIF)
     st_co.place_defender_gardien_pari(2, 5, FACE_DEFINITIF)
-    st_co.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
+    st_co.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     st_co.set_machine_tokens(0, MACHINE_ABATTEUSE, rouges=3, bleus=0)
-    st_co.set_parcel_piege(0, 1, PIEGE_ACTIF)
-    st_co.set_parcel_defenseurs(0, 1, 1)
-    st_co.set_parcel_insectes(0, 1, 2)
+    st_co.set_parcel_piege(0, 2, PIEGE_ACTIF)
+    st_co.set_parcel_defenseurs(0, 2, 1)
+    st_co.set_parcel_insectes(0, 2, 2)
 
-    resolve_single_machine_attack(st_co, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[4])
-    assert st_co.get_parcel_arbres(0, 1) == 2
-    assert st_co.get_parcel_defenseurs(0, 1) == 1
-    assert st_co.get_parcel_insectes(0, 1) == 2
-    assert st_co.get_parcel_piege(0, 1) == PIEGE_AUCUN
+    resolve_single_machine_attack(st_co, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[5])
+    assert st_co.get_parcel_arbres(0, 2) == 2
+    assert st_co.get_parcel_defenseurs(0, 2) == 1
+    assert st_co.get_parcel_insectes(0, 2) == 2
+    assert st_co.get_parcel_piege(0, 2) == PIEGE_AUCUN
     assert st_co.count_gardien_pari_consumed_at_case(2) == 1
     assert st_co.count_gardien_pari_consumed_at_case(1) == 0
     assert st_co.count_gardien_pari_consumed_at_case(5) == 0
 
-    # C) SINGLE_STRIKE quand Abatteuse ET Bulldozer frappent (0, 4) :
+    # C) SINGLE_STRIKE quand Abatteuse ET Bulldozer frappent (0, 5) :
     #    le Piège pare la 1re frappe (Abatteuse), est défaussé aussitôt, et laisse passer le Bulldozer !
     st_ss = GameState(cfg_ss)
     st_ss.tour = 3
-    st_ss.set_parcel_piege(0, 4, PIEGE_ACTIF)
-    st_ss.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_RATISSAGE)
-    st_ss.set_machine_pos_status(0, MACHINE_BULLDOZER, 4, MACHINE_STATUS_RATISSAGE)
+    st_ss.set_parcel_piege(0, 5, PIEGE_ACTIF)
+    st_ss.set_machine_pos_status(0, MACHINE_ABATTEUSE, 5, MACHINE_STATUS_RATISSAGE)
+    st_ss.set_machine_pos_status(0, MACHINE_BULLDOZER, 5, MACHINE_STATUS_RATISSAGE)
     trk_ss = TelemetryTracker()
     st_ss.step = STEP_5_2_RATISSAGE
     _ = step_until_decision(st_ss, telemetry=trk_ss)
     # Abatteuse parée, puis Bulldozer coupe 1 arbre et arrache la souche -> il reste 2 arbres, 0 souche !
-    assert st_ss.get_parcel_arbres(0, 4) == 2
-    assert st_ss.get_parcel_souches(0, 4) == 0
-    assert st_ss.get_parcel_piege(0, 4) == PIEGE_AUCUN
+    assert st_ss.get_parcel_arbres(0, 5) == 2
+    assert st_ss.get_parcel_souches(0, 5) == 0
+    assert st_ss.get_parcel_piege(0, 5) == PIEGE_AUCUN
     s_ss = trk_ss.summary()
     assert s_ss.ok_pieges_triggered == 1
     assert s_ss.da_piege == 1
@@ -171,8 +171,8 @@ def test_v6_1_piege_no_stacking_persistence_nid_traversal_and_route_clear() -> N
     st.tour = 2
     st.paravents_ouverts = True
 
-    # 1) Non-empilement : si p=1,2,3 portent déjà PIEGE_ACTIF, seule p=4 est éligible -> auto-pose sur p=4 sans prompt !
-    for p in (1, 2, 3):
+    # 1) Non-empilement : si p=1,2,3,4 portent déjà PIEGE_ACTIF, seule p=5 est éligible -> auto-pose sur p=5 sans prompt !
+    for p in (1, 2, 3, 4):
         st.set_parcel_piege(0, p, PIEGE_ACTIF)
     st.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 1, 1, 1)
     st.set_player_hand(1, machine_card_code(0, MACHINE_BULLDOZER), 2, 2, 2, 2)
@@ -184,9 +184,9 @@ def test_v6_1_piege_no_stacking_persistence_nid_traversal_and_route_clear() -> N
     st.place_defender_foret(3, 0, 3, 2, FACE_DEFINITIF)
     st.step = STEP_4_1_FURTIVITE
     req = step_until_decision(st)
-    # Aucune DecisionRequest POSE_PIEGE_FURTIVITE_4_1 : posé directement sur l'unique parcelle libre (0, 4) !
+    # Aucune DecisionRequest POSE_PIEGE_FURTIVITE_4_1 : posé directement sur l'unique parcelle libre (0, 5) !
     assert isinstance(req, DecisionRequest) and req.decision_type != DEC_POSE_PIEGE_FURTIVITE_4_1
-    assert st.get_parcel_piege(0, 4) == PIEGE_ACTIF
+    assert st.get_parcel_piege(0, 5) == PIEGE_ACTIF
 
     # Si TOUTES les parcelles non-Route du rayon portent déjà un Piège, Rive Piège ne s'empile pas
     st_full = st.clone()
@@ -197,7 +197,7 @@ def test_v6_1_piege_no_stacking_persistence_nid_traversal_and_route_clear() -> N
     _ = step_until_decision(st_full, telemetry=trk_full)
     assert trk_full.summary().ok_furt_rive_piege_lost == 1
 
-    # 2) Persistance d'un Piège non déclenché & cohabitation sans écrasement hors Route (INV-16 v6.2) :
+    # 2) Persistance d'un Piège non déclenché & cohabitation sans écrasement hors Route (INV-16) :
     st_nid = GameState(cfg)
     st_nid.tour = 2
     st_nid.set_parcel_piege(0, 2, PIEGE_ACTIF)
@@ -207,8 +207,8 @@ def test_v6_1_piege_no_stacking_persistence_nid_traversal_and_route_clear() -> N
     st_nid.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
     st_nid.set_machine_pos_status(0, MACHINE_BULLDOZER, 3, MACHINE_STATUS_NORMAL)
     st_nid.set_parcel_arbres_souches(0, 3, 1, 0)
-    resolve_single_machine_attack(st_nid, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
-    # (0,3) devient Route -> Bulldozer recule sur (0,2) -> v6.2 INV-16 zéro écrasement hors Route :
+    resolve_single_machine_attack(st_nid, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
+    # (0,3) devient Route -> Bulldozer recule sur (0,2) -> INV-16 zéro écrasement hors Route :
     # Nid, Insectes, Piège et Défenseur sur (0,2) restent tous intacts !
     assert st_nid.is_route_forestiere(0, 3) is True
     assert st_nid.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 2
@@ -235,9 +235,9 @@ def test_v6_1_piege_no_stacking_persistence_nid_traversal_and_route_clear() -> N
     st_rt.set_parcel_piege(0, 1, PIEGE_ACTIF)
     st_rt.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
     st_rt.set_machine_pos_status(0, MACHINE_BULLDOZER, 1, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(st_rt, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(st_rt, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
     assert st_rt.get_parcel_piege(0, 1) == PIEGE_AUCUN
-    resolve_single_machine_attack(st_rt, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(st_rt, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
     assert st_rt.is_route_forestiere(0, 1) is True
     assert st_rt.get_parcel_piege(0, 1) == PIEGE_AUCUN
 
@@ -453,7 +453,7 @@ def test_v6_1_furtivite_ratissage_plus_card_and_independence_from_bug_and_reve()
 
 
 # ---------------------------------------------------------------------------
-# 4. Gain Charge gelé sur FRAPPE_NON_PAREE & cas limites T3/T6 En avançant
+# 4. Gain Charge gelé sur FRAPPE_NON_PAREE & cas limites atomiques v6.5
 # ---------------------------------------------------------------------------
 
 
@@ -465,21 +465,21 @@ def test_v6_1_charge_gain_frozen_frappe_non_paree_and_t3_t6_edge_cases() -> None
         exp_seed=9401,
     )
 
-    # 1) Abatteuse en Charge sur parcelle réelle (0 Arbre, 2 Souches) non parée :
+    # 1) Abatteuse en Charge (T2 Sur place en Acte 1) sur parcelle réelle (0 Arbre, 2 Souches) non parée :
     #    1 frappe réelle non parée -> +1 jeton !
     st = GameState(cfg_fnp)
-    st.tour = 1  # T1 = Charge
-    st.set_parcel_arbres_souches(0, 1, 0, 2)
-    st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(st, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
+    st.tour = 1  # T2 = Charge Sur place
+    st.set_parcel_arbres_souches(0, 2, 0, 2)
+    st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
+    resolve_single_machine_attack(st, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
     assert st.get_machine_tokens(0, MACHINE_ABATTEUSE)[0] == 1
 
-    # 2) Garde-fou strict hors-plateau : Devant (T2 en Acte 1 / T5 en Acte 2) lancé depuis last_p (p=4) ->
-    #    JAMAIS de jeton !
-    for tour_cur, tac_idx in ((2, 2), (6, 5)):
+    # 2) Garde-fou strict dans le vide : Devant (T1 en Acte 1 / T4 en Acte 2) lancé depuis last_p (p=5),
+    #    ou Derrière (T3 en Acte 1 / T6 en Acte 2) lancé depuis p=1 -> JAMAIS de jeton !
+    for tour_cur, tac_idx, pos_init in ((2, 1, 5), (6, 4, 5), (2, 3, 1), (6, 6, 1)):
         st_off = GameState(cfg_fnp)
         st_off.tour = tour_cur
-        st_off.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL)
+        st_off.set_machine_pos_status(0, MACHINE_ABATTEUSE, pos_init, MACHINE_STATUS_NORMAL)
         trk_off = TelemetryTracker()
         resolve_single_machine_attack(
             st_off, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[tac_idx], telemetry=trk_off
@@ -487,50 +487,49 @@ def test_v6_1_charge_gain_frozen_frappe_non_paree_and_t3_t6_edge_cases() -> None
         assert st_off.get_machine_tokens(0, MACHINE_ABATTEUSE)[0] == 0
         assert trk_off.summary().charge_gains == 0
 
-    # 3) T3 / T6 (En avançant en Charge) :
+    # 3) T1 / T4 (Devant + avancée en Charge) :
     #    3a) Depuis p=1 avec Route en p=2 et Nid + Insectes en p=3 :
-    #        frappe SUR_PLACE (0,1), saute le Pont routier (0,2) pour frapper DEVANT (0,3),
-    #        avance sur (0,3) en cohabitant sans écrasement (INV-16), et plafonne le gain à +1 jeton !
+    #        saute le Pont routier (0,2) pour frapper DEVANT (0,3), laisse (0,1) intacte,
+    #        avance sur (0,3) en cohabitant sans écrasement (INV-16), et gagne +1 jeton !
     st_adv = GameState(cfg_fnp)
-    st_adv.tour = 1  # T3 = Charge
+    st_adv.tour = 1  # T1 = Charge Devant (+ avancée)
     st_adv.set_parcel_arbres_souches(0, 2, 0, 0)  # Pont routier en p=2
     st_adv.set_parcel_nid(0, 3, 1, active_ce_tour=False)
-    st_adv.set_parcel_insectes(0, 3, 1)  # Seuil p=3 sous T3 = 3 - 1 = 2 > 1 Insecte -> non paré !
+    st_adv.set_parcel_insectes(0, 3, 1)  # Seuil p=3 (P5_12233) = 2 > 1 Insecte -> non paré !
     st_adv.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
     trk_adv = TelemetryTracker()
     resolve_single_machine_attack(
-        st_adv, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[3], telemetry=trk_adv
+        st_adv, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1], telemetry=trk_adv
     )
-    assert st_adv.get_parcel_arbres(0, 1) == 0  # Frappe SUR_PLACE
+    assert st_adv.get_parcel_arbres(0, 1) == 1  # p=1 non frappée (1 cible atomique DEVANT)
     assert st_adv.get_parcel_arbres(0, 3) == 0  # Frappe DEVANT à travers le Pont routier (coupe tous les Arbres)
     assert st_adv.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 3  # Avancée en p=3
     assert st_adv.get_parcel_nid(0, 3)[0] == 1  # INV-16 : zéro écrasement hors Route !
     assert st_adv.get_parcel_insectes(0, 3) == 1
-    assert st_adv.get_machine_tokens(0, MACHINE_ABATTEUSE)[0] == 1  # Plafonné à +1 !
+    assert st_adv.get_machine_tokens(0, MACHINE_ABATTEUSE)[0] == 1
     assert trk_adv.summary().charge_gains == 1
 
-    #    3b) T6 (Charge en Acte 2, Tour 5) depuis la dernière parcelle p=4 (0 Arbre, 2 Souches) :
-    #        SUR_PLACE cible p=4 (réelle), DEVANT hors-plateau ignorée :
-    #        - si p=4 porte un Piège autonome -> 0 jeton ;
-    #        - si p=4 n'est pas parée -> +1 jeton !
-    st_p4_trap = GameState(cfg_fnp)
-    st_p4_trap.tour = 5  # Acte 2 : T6 = Charge
-    st_p4_trap.set_parcel_arbres_souches(0, 4, 0, 2)
-    st_p4_trap.set_parcel_piege(0, 4, PIEGE_ACTIF)
-    st_p4_trap.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(st_p4_trap, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[6])
-    assert st_p4_trap.get_machine_tokens(0, MACHINE_ABATTEUSE)[0] == 0
+    #    3b) T5 (Sur place en Charge en Acte 2, Tour 5) depuis la dernière parcelle p=5 (0 Arbre, 2 Souches) :
+    #        - si p=5 porte un Piège autonome -> 0 jeton ;
+    #        - si p=5 n'est pas parée -> +1 jeton !
+    st_p5_trap = GameState(cfg_fnp)
+    st_p5_trap.tour = 5  # Acte 2 : T5 = Charge Sur place
+    st_p5_trap.set_parcel_arbres_souches(0, 5, 0, 2)
+    st_p5_trap.set_parcel_piege(0, 5, PIEGE_ACTIF)
+    st_p5_trap.set_machine_pos_status(0, MACHINE_ABATTEUSE, 5, MACHINE_STATUS_NORMAL)
+    resolve_single_machine_attack(st_p5_trap, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[5])
+    assert st_p5_trap.get_machine_tokens(0, MACHINE_ABATTEUSE)[0] == 0
 
-    st_p4_hit = GameState(cfg_fnp)
-    st_p4_hit.tour = 5  # Acte 2 : T6 = Charge
-    st_p4_hit.set_parcel_arbres_souches(0, 4, 0, 2)
-    st_p4_hit.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(st_p4_hit, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[6])
-    assert st_p4_hit.get_machine_tokens(0, MACHINE_ABATTEUSE)[0] == 1
+    st_p5_hit = GameState(cfg_fnp)
+    st_p5_hit.tour = 5  # Acte 2 : T5 = Charge Sur place
+    st_p5_hit.set_parcel_arbres_souches(0, 5, 0, 2)
+    st_p5_hit.set_machine_pos_status(0, MACHINE_ABATTEUSE, 5, MACHINE_STATUS_NORMAL)
+    resolve_single_machine_attack(st_p5_hit, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[5])
+    assert st_p5_hit.get_machine_tokens(0, MACHINE_ABATTEUSE)[0] == 1
 
 
 # ---------------------------------------------------------------------------
-# 5. Campagne Micro de forks causaux v6.1 & déterminisme bit-à-bit B0/B1/B2/B3
+# 5. Campagne Micro de forks causaux & déterminisme bit-à-bit B0/B1/B2/B3
 # ---------------------------------------------------------------------------
 
 
@@ -580,7 +579,7 @@ def test_v6_1_causal_forks_manifest_and_deterministic_replays(
     forks_manifest = json.loads(forks_manifest_path.read_text(encoding="utf-8"))
     full_plan = resolve_manifest_plan(forks_manifest)
     assert full_plan["micro_forks"] is True
-    assert full_plan["profil_piste"] == "P4_2233"
+    assert full_plan["profil_piste"] == "P5_12233"
 
     micro_forks: dict[str, Any] = dict(forks_manifest)
     micro_forks["campaign_name"] = "micro_forks_v6_1_unit"

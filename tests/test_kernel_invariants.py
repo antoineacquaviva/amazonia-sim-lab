@@ -278,10 +278,10 @@ def test_06_route_bridge_radial_jump_and_lateral_blocking() -> None:
     assert state.next_non_razed_towards_heart(0, 1) == 3
     assert state.next_non_razed_towards_border(0, 3) == 1
 
-    # Vérifier la frappe T3 (SUR_PLACE + DEVANT + avancée 1) d'une Abatteuse en p=1
+    # Vérifier la frappe T1 (DEVANT + avancée 1 en v6.5) d'une Abatteuse en p=1
     state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[3])
-    assert state.get_parcel_arbres(0, 3) == 0  # Abatteuse v6.1 coupe tous les Arbres de la parcelle
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
+    assert state.get_parcel_arbres(0, 3) == 0  # Abatteuse coupe tous les Arbres de la parcelle
     pos_after, _, _ = state.get_machine_pos_status(0, MACHINE_ABATTEUSE)
     assert pos_after == 3  # A sauté la Route en p=2 !
 
@@ -310,36 +310,36 @@ def test_07_trap_ambush_vs_inert_and_classic_parade_immediate_discard() -> None:
     cfg = GameConfig(n_players=4, mode=1, exp_seed=77)
     state = GameState(cfg)
 
-    # Cas A (v6.1) : Piège AUTONOME sur (0, 1) avec 0 Défenseur et 0 Insecte -> pare et est défaussé aussitôt !
+    # Cas A : Piège AUTONOME sur (0, 1) avec 0 Défenseur et 0 Insecte -> pare T2 (Sur place) et est défaussé aussitôt !
     state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
     state.set_parcel_piege(0, 1, PIEGE_ACTIF)
     state.set_parcel_defenseurs(0, 1, 0)
     state.set_parcel_insectes(0, 1, 0)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
-    assert state.get_parcel_arbres(0, 1) == 2  # Intact !
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
+    assert state.get_parcel_arbres(0, 1) == 1  # Intact (p1 = 1 Arbre en P5_12233) !
     assert state.get_parcel_souches(0, 1) == 0
     assert state.get_parcel_piege(0, 1) == PIEGE_AUCUN
 
-    # Cas B : Piège autonome sur (1, 3) avec 0 Défenseur et 1 Insecte face à ASSAUT T4 (+3 rouges -> Seuil 6)
+    # Cas B : Piège autonome sur (1, 4) avec 0 Défenseur et 1 Insecte face à ASSAUT T5 (+3 rouges -> Seuil 6)
     # Le Piège pare sans défausser l'Insecte puis est défaussé aussitôt !
-    state.set_machine_pos_status(1, MACHINE_ABATTEUSE, 3, MACHINE_STATUS_NORMAL)
+    state.set_machine_pos_status(1, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL)
     state.set_machine_tokens(1, MACHINE_ABATTEUSE, 3, 0)
-    state.set_parcel_piege(1, 3, PIEGE_ACTIF)
-    state.set_parcel_insectes(1, 3, 1)
-    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[4])
-    assert state.get_parcel_arbres(1, 3) == 3  # Intact !
-    assert state.get_parcel_insectes(1, 3) == 1  # Épargné par le Piège autonome !
-    assert state.get_parcel_piege(1, 3) == PIEGE_AUCUN
+    state.set_parcel_piege(1, 4, PIEGE_ACTIF)
+    state.set_parcel_insectes(1, 4, 1)
+    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[5])
+    assert state.get_parcel_arbres(1, 4) == 3  # Intact !
+    assert state.get_parcel_insectes(1, 4) == 1  # Épargné par le Piège autonome !
+    assert state.get_parcel_piege(1, 4) == PIEGE_AUCUN
 
-    # Cas C : Parade classique sans Piège sur (2, 3) en ASSAUT T4 [Seuil imprimé = 3, +1 Rouge -> Seuil = 4]
+    # Cas C : Parade classique sans Piège sur (2, 4) en ASSAUT T5 [Seuil imprimé = 3, +1 Rouge -> Seuil = 4]
     # 1 Défenseur + 5 Insectes -> pare en défaussant immédiatement (4 - 1) = 3 Insectes !
-    state.set_machine_pos_status(2, MACHINE_BULLDOZER, 3, MACHINE_STATUS_NORMAL)
+    state.set_machine_pos_status(2, MACHINE_BULLDOZER, 4, MACHINE_STATUS_NORMAL)
     state.set_machine_tokens(2, MACHINE_BULLDOZER, 1, 0)
-    state.set_parcel_defenseurs(2, 3, 1)
-    state.set_parcel_insectes(2, 3, 5)
-    resolve_single_machine_attack(state, 2, MACHINE_BULLDOZER, TACTIQUES_SPEC[4])
-    assert state.get_parcel_arbres(2, 3) == 3
-    assert state.get_parcel_insectes(2, 3) == 2  # 5 - 3 = 2 Insectes restants et libres
+    state.set_parcel_defenseurs(2, 4, 1)
+    state.set_parcel_insectes(2, 4, 5)
+    resolve_single_machine_attack(state, 2, MACHINE_BULLDOZER, TACTIQUES_SPEC[5])
+    assert state.get_parcel_arbres(2, 4) == 3
+    assert state.get_parcel_insectes(2, 4) == 2  # 5 - 3 = 2 Insectes restants et libres
 
 
 # ---------------------------------------------------------------------------
@@ -354,30 +354,31 @@ def test_08_route_creation_and_machine_retreat_rules() -> None:
     state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     state.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
 
-    # Le Bulldozer T1 coupe l'Arbre restant puis terrasse les 2 Souches -> 0/0 Route !
+    # Le Bulldozer T2 (Sur place) coupe l'Arbre restant puis terrasse les 2 Souches -> 0/0 Route !
     # Les deux machines doivent reculer vers p=1 (côté bordure par défaut)
-    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
     assert state.is_route_forestiere(0, 2) is True
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 1
     assert state.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 1
 
     # 2) Si p=1 tombe aussi à 0/0 (bordure toute rasée), repli vers p=3 côté cœur !
     state.set_parcel_arbres_souches(0, 1, 1, 0)
-    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
     assert state.is_route_forestiere(0, 1) is True
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 3
     assert state.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 3
 
-    # 3) Si p=3 et p=4 sont rasées à leur tour -> retrait définitif des machines (pos=0, RETIRED)
+    # 3) Si p=3, p=4 et p=5 sont rasées à leur tour -> retrait définitif des machines (pos=0, RETIRED)
     state.set_parcel_arbres_souches(0, 4, 0, 0)
+    state.set_parcel_arbres_souches(0, 5, 0, 0)
     state.set_parcel_arbres_souches(0, 3, 0, 2)
-    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
     assert state.get_machine_pos_status(0, MACHINE_BULLDOZER)[:2] == (0, MACHINE_STATUS_RETIRED)
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE)[:2] == (0, MACHINE_STATUS_RETIRED)
 
 
 # ---------------------------------------------------------------------------
-# Test 9 : v6.2 INV-16 — Zéro écrasement au contact hors Route ; Route vide la case
+# Test 9 : INV-16 — Zéro écrasement au contact hors Route ; Route vide la case
 # ---------------------------------------------------------------------------
 def test_09_machine_nid_contact_returns_nid_reconstructible_and_clears_insects() -> None:
     cfg = GameConfig(n_players=6, mode=2, exp_seed=99)  # Inclut I en siège 5 (M1, M5 présents)
@@ -391,9 +392,9 @@ def test_09_machine_nid_contact_returns_nid_reconstructible_and_clears_insects()
     state.set_parcel_defenseurs(0, 2, 2)
     state.set_parcel_piege(0, 2, PIEGE_ACTIF)
 
-    # Abatteuse en p=1 avance en p=2 sur T3 : zéro écrasement hors Route (Nid & Insectes restent intacts !)
+    # Abatteuse en p=1 avance en p=2 sur T1 (Devant + avancée) : zéro écrasement hors Route (Nid & Insectes intacts !)
     state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[3])
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
 
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 2
     assert state.get_parcel_arbres(0, 2) == 2  # Arbres protégés par le Piège autonome !
@@ -409,7 +410,7 @@ def test_09_machine_nid_contact_returns_nid_reconstructible_and_clears_insects()
     state.set_parcel_insectes(0, 2, 1)
     state.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
     state.set_machine_tokens(0, MACHINE_BULLDOZER, 3, 0)
-    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[4])
+    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[5])
     assert state.is_route_forestiere(0, 2)
     assert state.get_parcel_nid(0, 2) == (0, False)
     assert state.get_parcel_insectes(0, 2) == 0
@@ -686,22 +687,22 @@ def test_17_transient_modifiers_384b_and_6_2_reset() -> None:
     prim_mod_seuil(state, -1, ray=0, p=3)
     state.set_parcel_flag_turn(0, 3, PFLAG_MATAMATA_MARK, True)
     state.set_parcel_arbres_souches(0, 3, 2, 1)
-    assert compute_parade_seuil(state, 0, MACHINE_ABATTEUSE, 3, TACTIQUES_SPEC[1]) == 1
+    assert compute_parade_seuil(state, 0, MACHINE_ABATTEUSE, 3, TACTIQUES_SPEC[2]) == 1
 
     state.set_parcel_arbres_souches(1, 2, 0, 2)
     state.set_parcel_flag_turn(1, 2, PFLAG_SANCTUAIRE_SOUCHE, True)
     state.set_machine_pos_status(1, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(state, 1, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(state, 1, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
     assert state.get_parcel_souches(1, 2) == 1
     assert not state.is_route_forestiere(1, 2)
 
-    state.set_machine_pos_status(2, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    state.set_parcel_defenseurs(2, 1, 2)
-    state.set_parcel_flag_turn(2, 1, PFLAG_AUTO_PARADE_ONCE, True)
+    state.set_machine_pos_status(2, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
+    state.set_parcel_defenseurs(2, 2, 2)
+    state.set_parcel_flag_turn(2, 2, PFLAG_AUTO_PARADE_ONCE, True)
     state.set_machine_tokens(2, MACHINE_ABATTEUSE, 5, 0)
-    resolve_single_machine_attack(state, 2, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
-    assert state.get_parcel_arbres(2, 1) == 2
-    assert not state.has_parcel_flag_turn(2, 1, PFLAG_AUTO_PARADE_ONCE)
+    resolve_single_machine_attack(state, 2, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
+    assert state.get_parcel_arbres(2, 2) == 2
+    assert not state.has_parcel_flag_turn(2, 2, PFLAG_AUTO_PARADE_ONCE)
 
     assert not state.has_slot_used_once_per_turn("G3")
     state.mark_slot_used_once_per_turn("G3")
@@ -768,7 +769,7 @@ def test_19_impasse_total_razed_forest_and_max_steps_guard() -> None:
     st_razed = GameState(cfg_razed)
     st_razed.tour = 7
     for r in range(3):
-        for p in range(1, 5):
+        for p in range(1, cfg_razed.p_max + 1):
             st_razed.set_parcel_arbres_souches(r, p, 0, 0)
     over_razed = play_game_b0(st_razed, max_steps=2000)
     assert over_razed.tour_fin == 8

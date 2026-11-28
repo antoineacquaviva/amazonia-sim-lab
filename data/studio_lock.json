@@ -1,7 +1,7 @@
 {
-  "studio_version": "v6.4",
-  "schema_version": "6.4.0",
-  "runtime_bundle_version": "6.4.0",
+  "studio_version": "v6.5",
+  "schema_version": "6.5.0",
+  "runtime_bundle_version": "6.5.0",
   "files": {
     "catalog_v6_0.json": {
       "sha256": "87d0fe077616576cb916f8fd16fb999522b82a429c31ee2bd8488a0a9751e0a5",
@@ -14,13 +14,13 @@
       "source": "docs/data/spec_formelle_v6_0.json"
     },
     "amazonia_data_v6_0.js": {
-      "sha256": "469d55b2299267cba1149ffc555594a55adf9028c03a7c742d3d857a6058d579",
-      "bytes": 199387,
+      "sha256": "9efbc1af54d6eb115e4a49881895ee397436d84bb7c026e4479a4bb209ecaf38",
+      "bytes": 202931,
       "source": "docs/data/amazonia_data_v6_0.js"
     },
     "livret_v6_0.js": {
-      "sha256": "4dd266c5b78932ee2923a479761fd5863dc21166c225377d86d1b2571c93e419",
-      "bytes": 147799,
+      "sha256": "65c8782b64e1add617bcd3c0b48d31cde41ba53a23376780a5e768b873cece3e",
+      "bytes": 148964,
       "source": "docs/data/livret_v6_0.js"
     },
     "panels_v6_3_data.js": {
@@ -42,6 +42,21 @@
       "sha256": "613525ff9481f22bd821900e71eef254d94b0823aa34458374fd28bfe4c6395c",
       "bytes": 381055,
       "source": "docs/data/canon_v6_4_data.js"
+    },
+    "catalog_v6_5.json": {
+      "sha256": "ac4825cf538d962da8dabd4f7c2e79806722a706b0cb8174c98996e7d134da78",
+      "bytes": 33910,
+      "source": "docs/data/catalog_v6_5.json"
+    },
+    "spec_formelle_v6_5.json": {
+      "sha256": "12039a470d41b8ae6e64c1c4c14a9c8b5f18a0ad0812a5ca138d73c7488e3d77",
+      "bytes": 31004,
+      "source": "docs/data/spec_formelle_v6_5.json"
+    },
+    "canon_v6_5_data.js": {
+      "sha256": "e4aed83321965a731be4f38b0e82787a6b6f07c563f59af62486965bdaf24c56",
+      "bytes": 518649,
+      "source": "docs/data/canon_v6_5_data.js"
     }
   },
   "contracts": {
@@ -79,6 +94,21 @@
       "sha256": "5c01a6e4d7e8682e8418fe73cbcc8c74011bc278870c6ed0f842224202f40138",
       "bytes": 172764,
       "source": "contracts/tiles_canon_v6_3.json"
+    },
+    "rules_canon_v6_5.json": {
+      "sha256": "9bafc32c52e3e7cc51cb42648c320b237f44a53733131c173dd4f614317f4fce",
+      "bytes": 58860,
+      "source": "contracts/rules_canon_v6_5.json"
+    },
+    "physical_and_edge_invariants_v6_5.json": {
+      "sha256": "b4b2882db7907d8594f90d4fd95e83482eb4b996c6ccebd7ca9f32035adc61b7",
+      "bytes": 20496,
+      "source": "contracts/physical_and_edge_invariants_v6_5.json"
+    },
+    "tiles_canon_v6_5.json": {
+      "sha256": "3f87ff6a9389a3d147be978f148ae2d3748c198ad5a20e5e1125170014cd0ba7",
+      "bytes": 143818,
+      "source": "contracts/tiles_canon_v6_5.json"
     },
     "panels/panel_1.json": {
       "sha256": "f8e1d22a928627e988a6c4efc3e8b3a6b24e91dc97b240d2a5f36f48921b84db",

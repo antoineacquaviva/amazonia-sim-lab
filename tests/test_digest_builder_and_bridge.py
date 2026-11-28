@@ -26,14 +26,14 @@ from scripts_cloud.publish_digest import (
 
 def test_canonical_v6_2_active_core_rules() -> None:
     core = build_active_core_rules()
-    assert core["version"] == "6.4.0"
+    assert core["version"] == "6.5.0"
     assert "catalog_v6_0.json" in core["studio_sha256"]
     assert "spec_formelle_v6_0.json" in core["studio_sha256"]
     assert "livret_v6_0.js" in core["studio_sha256"]
     cc = core["chassis_canonique"]
-    assert cc["profil_piste"] == "P4_2233"
-    assert cc["dotation_arbres"] == [2, 2, 3, 3]
-    assert cc["placement_initial_machines"] == "BULLDOZER_P1_ABATTEUSE_P2"
+    assert cc["profil_piste"] == "P5_12233"
+    assert cc["dotation_arbres"] == [1, 2, 2, 3, 3]
+    assert cc["placement_initial_machines"] == "BULLDOZER_P2_ABATTEUSE_P3"
     assert cc["gardien_bet_cap"] == 2
     assert cc["charge_gain"] == "FRAPPE_NON_PAREE"
     assert cc["piege"] == "AUTONOME_SINGLE_STRIKE"
@@ -115,7 +115,7 @@ def test_write_and_publish_digest_in_tmp_dir(tmp_path: Path, monkeypatch) -> Non
     assert "consignes_restitution_auteur" in digest
     assert "continuite_discussion" in digest["consignes_restitution_auteur"]
     assert "structure_bilan_global" in digest["consignes_restitution_auteur"]
-    assert digest["active_core_rules"]["chassis_canonique"]["profil_piste"] == "P4_2233"
+    assert digest["active_core_rules"]["chassis_canonique"]["profil_piste"] == "P5_12233"
     assert [t["slot"] for t in digest["tested_tiles_rules"]] == ["G3", "M1"]
 
     prompt_md = build_prompt_gemini_markdown(digest)
@@ -214,5 +214,5 @@ def test_digest_size_budget_prioritizes_varying_tiles_and_warns_without_crashing
             max_bytes=1_000,
         )
     assert d_big.exists()
-    assert big_digest["active_core_rules"]["version"] == "6.4.0"
+    assert big_digest["active_core_rules"]["version"] == "6.5.0"
     assert len(d_big.read_bytes()) >= 1_000

@@ -23,6 +23,7 @@ from engine.state import (
     STEP_6_2_EVOLUTION,
     STEP_6_3_END_TURN,
     STEP_GAME_OVER,
+    TILE_R_BASE,
     TRACK_LEN,
     TRIG_PARADE,
     TRIG_RESONANCE,
@@ -645,6 +646,19 @@ class TelemetryTracker:
     tile_activations: dict[str, int] = field(default_factory=dict)
     _turn_gardiens_seen_mask: int = 0
     _turn_reves_seen_mask: int = 0
+    # Diagnostics comparatifs v6.5 (lecture seule, sans effet sur TelemetrySummary)
+    blue_tokens_end_act1: int = 0
+    blue_tokens_end_game: int = 0
+    arbres_communs_fin: int = 0
+    ratio_arbres_communs: float = 0.0
+    void_strikes: int = 0
+    duel_blocks_leave: int = 0
+    duel_blocks_enter: int = 0
+    bourbier_blocks: int = 0
+    r7_turns_at_rank1: int = 0
+    r7_rank1_reversals: int = 0
+    r7_other_reversals: int = 0
+    first_ratissage_tour: int = 0
 
     def record_tile_activation(self, slot_id: str, count: int = 1) -> None:
         """Incrémente le compteur d'activations réelles pour l'emplacement `slot_id`."""
@@ -1052,6 +1066,12 @@ class TelemetryTracker:
             return
         if next_step == STEP_5_1_TACTIQUES:
             self._turn_strikes = 0
+            if (
+                state.cfg.mode >= 4
+                and state.cfg.profile_for_slot("R7") is not None
+                and state.get_tactique_at_rank(0) == TILE_R_BASE + 7
+            ):
+                self.r7_turns_at_rank1 += 1
             if self._turn_reveil_active:
                 self._snapshot_pre_step5(state)
         elif (
@@ -1067,10 +1087,16 @@ class TelemetryTracker:
         """Finalise l'anatomie d'Éveil, les jetons Puissance et les reliquats Ockham de fin de partie."""
         self._sync_turn_tile_activations(state)
         tot_pow = state.total_power_tokens_plateau()
+        tot_blue = state.total_blue_tokens_plateau()
         if state.tour >= 4 and self.act1_reached == 0:
             self.power_tokens_end_act1 = tot_pow
+            self.blue_tokens_end_act1 = tot_blue
             self.act1_reached = 1
         self.power_tokens_end_game = tot_pow
+        self.blue_tokens_end_game = tot_blue
+        self.arbres_communs_fin = state.total_arbres_communs_plateau()
+        init_c4 = state.cfg.n_players * state.cfg.common_4_init_trees_per_ray
+        self.ratio_arbres_communs = self.arbres_communs_fin / init_c4 if init_c4 > 0 else 0.0
 
         # Reliquats inutilisés en fin de partie (Pièges, Insectes Forêt/Bug/Colonie, Sabotages)
         n = state.cfg.n_players
@@ -1272,6 +1298,7 @@ class TelemetryTracker:
         self._sync_turn_tile_activations(state)
         if not game_over and state.tour == 4 and self.act1_reached == 0:
             self.power_tokens_end_act1 = state.total_power_tokens_plateau()
+            self.blue_tokens_end_act1 = state.total_blue_tokens_plateau()
             self.act1_reached = 1
         if self._turn_closed and game_over:
             return

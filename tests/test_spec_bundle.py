@@ -19,11 +19,11 @@ def test_spec_bundle_structure_and_counts() -> None:
     assert BUNDLE_PATH.exists(), "data/spec_bundle_v6_0.json manquant"
     bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
 
-    assert bundle["meta"]["schema_version"] == "6.4.0"
-    assert bundle["meta"]["source_studio_version"] == "v6.4"
+    assert bundle["meta"]["schema_version"] == "6.5.0"
+    assert bundle["meta"]["source_studio_version"] == "v6.5"
     assert len(bundle["chassis_axes"]) == 6
     placement_ax = next(ax for ax in bundle["chassis_axes"] if ax["key"] == "Placement_Initial_Machines")
-    assert placement_ax["defaultVal"] == "BULLDOZER_P1_ABATTEUSE_P2"
+    assert placement_ax["defaultVal"] == "BULLDOZER_P2_ABATTEUSE_P3"
     assert all(ax.get("locked") is True for ax in bundle["chassis_axes"])
 
     assert [t["id"] for t in bundle["tactiques"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]

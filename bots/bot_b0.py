@@ -31,7 +31,6 @@ from engine.core_engine import (
 from engine.primitives import DecisionRequest, GameOver
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
-    CANONICAL_DOTATION,
     CARD_ECAILLE,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
@@ -53,7 +52,6 @@ from engine.state import (
     PLUME_CHAUD,
     PLUME_KIND_RAY,
     SYNERGY_META,
-    TACTIQUES_SPEC,
     TRACK_LEN,
     TRIG_INSECTE,
     TRIG_PARADE,
@@ -122,13 +120,24 @@ def _compute_threat_and_machine_masks(
             if is_tactique_code(t_code):
                 pos, st = obs.machine_pos_status(ray, m_type)
                 if st != MACHINE_STATUS_RETIRED and pos > 0:
-                    spec = TACTIQUES_SPEC[t_code]
+                    spec = cfg.tactique_spec(t_code)
+                    r7_rev = (
+                        cfg.mode >= 4
+                        and cfg.profile_for_slot("R7") is not None
+                        and obs.reve_at_case(t_code) == 7
+                    )
                     for c_kind in spec.cibles:
                         if c_kind == "SUR_PLACE":
                             if not obs.is_route(ray, pos):
                                 threat_mask |= 1 << (ray * MAX_P + (pos - 1))
                         elif c_kind == "DEVANT":
-                            for p_cand in range(pos + 1, p_max + 1):
+                            rng_p = range(pos - 1, 0, -1) if r7_rev else range(pos + 1, p_max + 1)
+                            for p_cand in rng_p:
+                                if not obs.is_route(ray, p_cand):
+                                    threat_mask |= 1 << (ray * MAX_P + (p_cand - 1))
+                                    break
+                        elif c_kind == "DERRIERE":
+                            for p_cand in range(pos - 1, 0, -1):
                                 if not obs.is_route(ray, p_cand):
                                     threat_mask |= 1 << (ray * MAX_P + (p_cand - 1))
                                     break
@@ -181,7 +190,7 @@ def _score_defender_target(
         r_i, p_i = int(r), int(p)
         defs = obs.parcel_defenseurs(r_i, p_i)
         cur_def = defs + obs.parcel_insectes(r_i, p_i)
-        seuil_base = CANONICAL_DOTATION[p_i - 1]
+        seuil_base = cfg.seuil_base_parcel(p_i)
         bit = 1 << (r_i * MAX_P + (p_i - 1))
         score = 100
 
@@ -412,19 +421,58 @@ class BotB0:
             return best_c
 
         if dtype == DEC_OISEAU_CHOIX_DE_1_3:
-            # Choisit le dé (D1 ou D2) qui tombe sur un Rêve ou déclenche le moins de frappes
+            # Choisit le dé (D1 ou D2) qui tombe sur un Rêve ou déclenche le moins de menace
             best_rk = opts[0]
             best_sc_rk = -10**9
+            own_h_o = obs.hand_of(obs.observer_seat)
             for rk in opts:
                 ri = int(rk)
                 t_c, _ = obs.tactique_code_bugs(ri - 1)
-                if is_reve_code(t_c):
-                    sc_rk = 200 if obs.reve_activation_defenders(ri) >= 1 else 120
-                elif is_tactique_code(t_c):
-                    spec = TACTIQUES_SPEC[t_c]
-                    sc_rk = -40 * len(spec.cibles) - 20 * spec.mod_seuil
+                if is_reve_code(t_c) and obs.reve_activation_defenders(ri) >= 1:
+                    sc_rk = 240
                 else:
-                    sc_rk = 0
+                    spec = cfg.tactique_spec(ri)
+                    r7_rev = (
+                        cfg.mode >= 4
+                        and cfg.profile_for_slot("R7") is not None
+                        and obs.reve_at_case(ri) == 7
+                    )
+                    sc_rk = 120 if is_reve_code(t_c) else 0
+                    if own_h_o.card is not None and 1 <= own_h_o.card <= 2 * obs.n_players:
+                        rm, mt_o = unpack_machine_card(own_h_o.card)
+                        pos_m, st_m = obs.machine_pos_status(rm, mt_o)
+                        if st_m != MACHINE_STATUS_RETIRED and pos_m > 0:
+                            c_kind = spec.cibles[0]
+                            tgt_p: int | None = None
+                            if c_kind == "SUR_PLACE":
+                                tgt_p = pos_m if not obs.is_route(rm, pos_m) else None
+                            elif c_kind == "DEVANT":
+                                rng_p = (
+                                    range(pos_m - 1, 0, -1)
+                                    if r7_rev
+                                    else range(pos_m + 1, cfg.p_max + 1)
+                                )
+                                for pc in rng_p:
+                                    if not obs.is_route(rm, pc):
+                                        tgt_p = pc
+                                        break
+                            elif c_kind == "DERRIERE":
+                                for pc in range(pos_m - 1, 0, -1):
+                                    if not obs.is_route(rm, pc):
+                                        tgt_p = pc
+                                        break
+                            if tgt_p is None:
+                                sc_rk += 160
+                            else:
+                                if r7_rev and spec.avancee > 0:
+                                    sc_rk += 95
+                                elif spec.avancee > 0:
+                                    sc_rk -= 55
+                                elif c_kind == "DERRIERE":
+                                    sc_rk += 20
+                                if obs.parcel_piege(rm, tgt_p) == PIEGE_ACTIF:
+                                    sc_rk += 45
+                                sc_rk -= 12 * obs.parcel_arbres(rm, tgt_p)
                 if sc_rk > best_sc_rk:
                     best_sc_rk = sc_rk
                     best_rk = rk

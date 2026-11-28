@@ -48,8 +48,10 @@ from scripts.tiles_v6_3_schema import (
     SLOTS_SPEC_30,
     is_v6_3_tiles_contract,
     is_v6_4_tiles_contract,
+    is_v6_5_tiles_contract,
     validate_tiles_canon_v6_3,
     validate_tiles_canon_v6_4,
+    validate_tiles_canon_v6_5,
 )
 
 # États garantis disponibles par le socle v6.2 / v6.4 sur 100 % des 197 assises (même à 0 tuile construite)
@@ -169,6 +171,15 @@ BANNED_V6_4_RETIRED_TILE_TERMS: tuple[str, ...] = (
     "étape de Migration",
     "reprise du balayage",
     "balayage",
+)
+
+BANNED_V6_5_RETIRED_TILE_TERMS: tuple[str, ...] = (
+    "En avançant",
+    "en avançant",
+    "double frappe",
+    "double-frappe",
+    "double bond",
+    "anti-double-bond",
 )
 
 # ---------------------------------------------------------------------------
@@ -405,10 +416,11 @@ def _split_v6_2_html_faces(famille: str, raw_html: str) -> tuple[str, str | None
 
 
 def normalize_catalog_for_audit(doc: Mapping[str, Any]) -> tuple[str, dict[str, AuditTileSpec]]:
-    """Convertit un contrat JSON `v6.2`, `v6.3.x` ou `v6.4.x` en dictionnaire `{slot_id: AuditTileSpec}`."""
+    """Convertit un contrat JSON `v6.2`, `v6.3.x`, `v6.4.x` ou `v6.5.x` en `{slot_id: AuditTileSpec}`."""
+    is_v65 = is_v6_5_tiles_contract(doc)
     is_v64 = is_v6_4_tiles_contract(doc)
     is_v63 = is_v6_3_tiles_contract(doc)
-    version_tag = "v6.4" if is_v64 else ("v6.3" if is_v63 else "v6.2")
+    version_tag = "v6.5" if is_v65 else ("v6.4" if is_v64 else ("v6.3" if is_v63 else "v6.2"))
     raw_tiles = doc.get("tuiles_ciblees")
     if not isinstance(raw_tiles, Mapping):
         raise TypeError("Champ 'tuiles_ciblees' absent ou invalide")
@@ -821,7 +833,9 @@ def audit_tiles_catalog_197(
 ) -> dict[str, Any]:
     """Exécute l'audit structurel complet (M1..M4 + I01..I07 + Q01..Q02) sur les 197 assises."""
     version_tag, specs = normalize_catalog_for_audit(doc)
-    native_states = PEUPLE_NATIVE_STATES_V6_4 if version_tag == "v6.4" else PEUPLE_NATIVE_STATES
+    native_states = (
+        PEUPLE_NATIVE_STATES_V6_4 if version_tag in ("v6.4", "v6.5") else PEUPLE_NATIVE_STATES
+    )
     assises = enumerate_197_canonical_assises()
     errors: list[str] = []
 
@@ -864,11 +878,16 @@ def audit_tiles_catalog_197(
     mem_debt_hits: list[str] = []
     step_code_hits: list[str] = []
     obsolete_term_hits: list[str] = []
-    banned_terms = (
-        (*BANNED_OBSOLETE_TILE_TERMS, *BANNED_V6_4_RETIRED_TILE_TERMS)
-        if version_tag == "v6.4"
-        else BANNED_OBSOLETE_TILE_TERMS
-    )
+    if version_tag == "v6.5":
+        banned_terms: tuple[str, ...] = (
+            *BANNED_OBSOLETE_TILE_TERMS,
+            *BANNED_V6_4_RETIRED_TILE_TERMS,
+            *BANNED_V6_5_RETIRED_TILE_TERMS,
+        )
+    elif version_tag == "v6.4":
+        banned_terms = (*BANNED_OBSOLETE_TILE_TERMS, *BANNED_V6_4_RETIRED_TILE_TERMS)
+    else:
+        banned_terms = BANNED_OBSOLETE_TILE_TERMS
     for sid, sp in sorted(specs.items()):
         for idx_txt, txt in enumerate(sp.rule_texts, start=1):
             low = txt.lower()
@@ -1188,9 +1207,12 @@ def audit_tiles_catalog_197(
             twists_violations.append(f"Q02: lisières portant > 1 Twist : {double_edges}")
     errors.extend(twists_violations)
 
-    # 10. Validation schéma bi-composant & casting animalier pour v6.3 / v6.4
+    # 10. Validation schéma bi-composant & casting animalier pour v6.3 / v6.4 / v6.5
     v63_schema_errors: list[str] = []
-    if version_tag == "v6.4":
+    if version_tag == "v6.5":
+        v63_schema_errors = validate_tiles_canon_v6_5(doc, strict=not allow_draft)
+        errors.extend(v63_schema_errors)
+    elif version_tag == "v6.4":
         v63_schema_errors = validate_tiles_canon_v6_4(doc, strict=not allow_draft)
         errors.extend(v63_schema_errors)
     elif version_tag == "v6.3":
@@ -1297,7 +1319,7 @@ def audit_tiles_catalog_197(
         "V63_schema_et_casting": {
             "verdict": "OK" if not v63_schema_errors else "ECHEC",
             "casting_attendu": (
-                LOCKED_GARDIEN_CASTING_V6_3 if version_tag in ("v6.3", "v6.4") else None
+                LOCKED_GARDIEN_CASTING_V6_3 if version_tag in ("v6.3", "v6.4", "v6.5") else None
             ),
             "errors": v63_schema_errors,
         },

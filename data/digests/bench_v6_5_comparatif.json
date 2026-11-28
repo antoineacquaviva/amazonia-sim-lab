@@ -1,0 +1,3322 @@
+{
+  "meta": {
+    "variants": {
+      "V6_4_REF": {
+        "label": "Réf. v6.4 (P4 2-2-3-3)",
+        "profil_piste": "P4_2233",
+        "tactique_profile": "V6_4",
+        "bounded_advance_on_new_route": false
+      },
+      "C1_1ARBRE": {
+        "label": "C1 Favori 1 Arbre (1-2-2-3-3, Dev/Sur/Der)",
+        "profil_piste": "P5_12233",
+        "tactique_profile": "V6_5_DEV_SUR_DER",
+        "bounded_advance_on_new_route": false
+      },
+      "C2_1SOUCHE": {
+        "label": "C2 Variante 1 Souche (S-2-2-3-3, Dev/Sur/Der)",
+        "profil_piste": "P5_S2233",
+        "tactique_profile": "V6_5_DEV_SUR_DER",
+        "bounded_advance_on_new_route": false
+      },
+      "C3_60PIONS": {
+        "label": "C3 Plafond 60 pions (1-2-2-2-3, Dev/Sur/Der)",
+        "profil_piste": "P5_12223",
+        "tactique_profile": "V6_5_DEV_SUR_DER",
+        "bounded_advance_on_new_route": false
+      },
+      "C4_ORDRE_INIT": {
+        "label": "C4 Témoin ordre initial (1-2-2-3-3, Sur/Dev/Der)",
+        "profil_piste": "P5_12233",
+        "tactique_profile": "V6_5_SUR_DEV_DER",
+        "bounded_advance_on_new_route": false
+      },
+      "C1_BOUNDED": {
+        "label": "C1 Sensibilité avancée bornée sur Route créée",
+        "profil_piste": "P5_12233",
+        "tactique_profile": "V6_5_DEV_SUR_DER",
+        "bounded_advance_on_new_route": true
+      }
+    },
+    "stratified_assises": [
+      "N3-HMI",
+      "N3-HOI",
+      "N3-ROI",
+      "N3-HEI",
+      "N4-HEMI",
+      "N4-HMOR",
+      "N5-HMEOR",
+      "N5-HMORI",
+      "N6-HMEOIR",
+      "N6-HEMOIR"
+    ],
+    "focus_assises": [
+      "N3-HMI",
+      "N3-HOI",
+      "N3-ROI",
+      "N3-HEI",
+      "N6-HMEOIR"
+    ]
+  },
+  "bloc_a_197_b2_active": {
+    "V6_4_REF": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 65.53,
+      "survie_globale_ci95": 0.88,
+      "survie_comm4_pct": 65.53,
+      "survie_comm4_ci95": 0.88,
+      "survie_comm4_base10_pct": 65.53,
+      "arbres_p1_fin_par_rayon": 0.0,
+      "cvar20_globale_pct": 49.56,
+      "cvar20_comm4_pct": 49.56,
+      "gap_6j_3j_pts": 4.76,
+      "gap_6j_3j_comm4_pts": 4.76,
+      "fiddliness_ratio": 2.483,
+      "mean_physical_ops": 530.7,
+      "mean_player_decisions": 222.9,
+      "ops_per_decision_global": 2.381,
+      "ratissage_pct": 20.14,
+      "mean_ratissage_entries": 0.31,
+      "mean_first_ratissage_tour": 4.21,
+      "red_end_act1": 7.38,
+      "red_end_act1_per_player": 1.51,
+      "blue_end_act1": 1.47,
+      "red_end_game": 5.61,
+      "blue_end_game": 3.79,
+      "fin_tour8_pct": 72.76,
+      "fin_sommeil_pct": 24.2,
+      "fin_eveil_pct": 3.05,
+      "mean_tour_fin": 7.45,
+      "mean_void_strikes": 0.0,
+      "mean_duel_blocks_leave": 0.23,
+      "mean_duel_blocks_enter": 0.0,
+      "mean_bourbier_blocks": 0.003,
+      "oiseau_impact": {
+        "with_O_survie_pct": 66.61,
+        "without_O_survie_pct": 60.86,
+        "delta_O_pts": 5.74,
+        "with_O_sommeil_pct": 26.67,
+        "without_O_sommeil_pct": 13.51
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 10.42,
+        "mean_r7_turns_at_rk1": 0.16,
+        "mean_r7_rk1_reversals": 0.0,
+        "mean_r7_other_reversals": 0.15,
+        "mean_r7_activations": 2.3,
+        "survie_when_r7_rk1_pct": 66.53,
+        "survie_when_r7_not_rk1_pct": 66.2
+      },
+      "tile_activations_when_present": {
+        "G2": 0.9,
+        "G9": 1.03,
+        "R7": 2.3
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 62.89,
+          "survie_ci95": 4.35,
+          "survie_comm4_pct": 62.89,
+          "cvar20_pct": 36.94,
+          "sommeil_pct": 1.67,
+          "eveil_pct": 1.67,
+          "ratissage_pct": 20.0,
+          "fiddliness": 2.506
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 62.61,
+          "survie_ci95": 2.1,
+          "survie_comm4_pct": 62.61,
+          "cvar20_pct": 44.35,
+          "sommeil_pct": 8.15,
+          "eveil_pct": 3.7,
+          "ratissage_pct": 28.15,
+          "fiddliness": 2.573
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 66.31,
+          "survie_ci95": 1.15,
+          "survie_comm4_pct": 66.31,
+          "cvar20_pct": 53.82,
+          "sommeil_pct": 25.46,
+          "eveil_pct": 3.7,
+          "ratissage_pct": 18.52,
+          "fiddliness": 2.471
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 67.65,
+          "survie_ci95": 1.25,
+          "survie_comm4_pct": 67.65,
+          "cvar20_pct": 55.19,
+          "sommeil_pct": 42.22,
+          "eveil_pct": 2.22,
+          "ratissage_pct": 16.11,
+          "fiddliness": 2.421
+        }
+      }
+    },
+    "C1_1ARBRE": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 71.25,
+      "survie_globale_ci95": 0.74,
+      "survie_comm4_pct": 69.06,
+      "survie_comm4_ci95": 0.81,
+      "survie_comm4_base10_pct": 69.06,
+      "arbres_p1_fin_par_rayon": 0.932,
+      "cvar20_globale_pct": 57.37,
+      "cvar20_comm4_pct": 53.89,
+      "gap_6j_3j_pts": 5.85,
+      "gap_6j_3j_comm4_pts": 5.86,
+      "fiddliness_ratio": 2.436,
+      "mean_physical_ops": 532.2,
+      "mean_player_decisions": 226.7,
+      "ops_per_decision_global": 2.348,
+      "ratissage_pct": 66.5,
+      "mean_ratissage_entries": 1.024,
+      "mean_first_ratissage_tour": 3.8,
+      "red_end_act1": 8.23,
+      "red_end_act1_per_player": 1.69,
+      "blue_end_act1": 0.87,
+      "red_end_game": 6.89,
+      "blue_end_game": 3.13,
+      "fin_tour8_pct": 69.2,
+      "fin_sommeil_pct": 23.69,
+      "fin_eveil_pct": 7.11,
+      "mean_tour_fin": 7.37,
+      "mean_void_strikes": 0.39,
+      "mean_duel_blocks_leave": 0.13,
+      "mean_duel_blocks_enter": 0.12,
+      "mean_bourbier_blocks": 0.012,
+      "oiseau_impact": {
+        "with_O_survie_pct": 72.65,
+        "without_O_survie_pct": 65.17,
+        "delta_O_pts": 7.49,
+        "with_O_sommeil_pct": 26.25,
+        "without_O_sommeil_pct": 12.61
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 9.38,
+        "mean_r7_turns_at_rk1": 0.18,
+        "mean_r7_rk1_reversals": 0.03,
+        "mean_r7_other_reversals": 0.12,
+        "mean_r7_activations": 1.84,
+        "survie_when_r7_rk1_pct": 79.12,
+        "survie_when_r7_not_rk1_pct": 71.43
+      },
+      "tile_activations_when_present": {
+        "G2": 0.96,
+        "G9": 1.35,
+        "R7": 1.84
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 67.58,
+          "survie_ci95": 3.51,
+          "survie_comm4_pct": 65.39,
+          "cvar20_pct": 44.95,
+          "sommeil_pct": 6.67,
+          "eveil_pct": 6.67,
+          "ratissage_pct": 60.0,
+          "fiddliness": 2.476
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 68.7,
+          "survie_ci95": 1.64,
+          "survie_comm4_pct": 65.94,
+          "cvar20_pct": 54.71,
+          "sommeil_pct": 8.89,
+          "eveil_pct": 5.19,
+          "ratissage_pct": 70.37,
+          "fiddliness": 2.526
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 72.04,
+          "survie_ci95": 1.1,
+          "survie_comm4_pct": 70.19,
+          "cvar20_pct": 59.71,
+          "sommeil_pct": 20.83,
+          "eveil_pct": 7.41,
+          "ratissage_pct": 65.74,
+          "fiddliness": 2.416
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 73.43,
+          "survie_ci95": 1.01,
+          "survie_comm4_pct": 71.25,
+          "cvar20_pct": 63.59,
+          "sommeil_pct": 43.89,
+          "eveil_pct": 8.33,
+          "ratissage_pct": 66.67,
+          "fiddliness": 2.379
+        }
+      }
+    },
+    "C2_1SOUCHE": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 72.6,
+      "survie_globale_ci95": 0.88,
+      "survie_comm4_pct": 67.46,
+      "survie_comm4_ci95": 0.85,
+      "survie_comm4_base10_pct": 67.46,
+      "arbres_p1_fin_par_rayon": 0.514,
+      "cvar20_globale_pct": 56.2,
+      "cvar20_comm4_pct": 51.45,
+      "gap_6j_3j_pts": 6.52,
+      "gap_6j_3j_comm4_pts": 7.52,
+      "fiddliness_ratio": 2.435,
+      "mean_physical_ops": 532.5,
+      "mean_player_decisions": 227.2,
+      "ops_per_decision_global": 2.344,
+      "ratissage_pct": 62.27,
+      "mean_ratissage_entries": 0.953,
+      "mean_first_ratissage_tour": 3.8,
+      "red_end_act1": 8.06,
+      "red_end_act1_per_player": 1.65,
+      "blue_end_act1": 0.89,
+      "red_end_game": 6.68,
+      "blue_end_game": 3.14,
+      "fin_tour8_pct": 68.7,
+      "fin_sommeil_pct": 24.53,
+      "fin_eveil_pct": 6.77,
+      "mean_tour_fin": 7.37,
+      "mean_void_strikes": 0.52,
+      "mean_duel_blocks_leave": 0.14,
+      "mean_duel_blocks_enter": 0.17,
+      "mean_bourbier_blocks": 0.007,
+      "oiseau_impact": {
+        "with_O_survie_pct": 74.38,
+        "without_O_survie_pct": 64.91,
+        "delta_O_pts": 9.47,
+        "with_O_sommeil_pct": 27.29,
+        "without_O_sommeil_pct": 12.61
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 7.81,
+        "mean_r7_turns_at_rk1": 0.11,
+        "mean_r7_rk1_reversals": 0.01,
+        "mean_r7_other_reversals": 0.12,
+        "mean_r7_activations": 1.77,
+        "survie_when_r7_rk1_pct": 77.3,
+        "survie_when_r7_not_rk1_pct": 73.08
+      },
+      "tile_activations_when_present": {
+        "G2": 0.96,
+        "G9": 1.2,
+        "R7": 1.77
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 67.89,
+          "survie_ci95": 4.09,
+          "survie_comm4_pct": 62.17,
+          "cvar20_pct": 43.06,
+          "sommeil_pct": 6.67,
+          "eveil_pct": 3.33,
+          "ratissage_pct": 58.33,
+          "fiddliness": 2.464
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 70.56,
+          "survie_ci95": 1.86,
+          "survie_comm4_pct": 64.76,
+          "cvar20_pct": 54.17,
+          "sommeil_pct": 8.15,
+          "eveil_pct": 4.44,
+          "ratissage_pct": 65.19,
+          "fiddliness": 2.524
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 73.68,
+          "survie_ci95": 1.37,
+          "survie_comm4_pct": 68.76,
+          "cvar20_pct": 57.82,
+          "sommeil_pct": 23.61,
+          "eveil_pct": 9.26,
+          "ratissage_pct": 61.11,
+          "fiddliness": 2.413
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 74.41,
+          "survie_ci95": 1.23,
+          "survie_comm4_pct": 69.69,
+          "cvar20_pct": 62.31,
+          "sommeil_pct": 43.89,
+          "eveil_pct": 6.67,
+          "ratissage_pct": 62.78,
+          "fiddliness": 2.385
+        }
+      }
+    },
+    "C3_60PIONS": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 73.96,
+      "survie_globale_ci95": 0.68,
+      "survie_comm4_pct": 71.79,
+      "survie_comm4_ci95": 0.75,
+      "survie_comm4_base10_pct": 64.61,
+      "arbres_p1_fin_par_rayon": 0.935,
+      "cvar20_globale_pct": 61.35,
+      "cvar20_comm4_pct": 57.81,
+      "gap_6j_3j_pts": 5.17,
+      "gap_6j_3j_comm4_pts": 5.05,
+      "fiddliness_ratio": 2.425,
+      "mean_physical_ops": 527.7,
+      "mean_player_decisions": 225.6,
+      "ops_per_decision_global": 2.339,
+      "ratissage_pct": 60.24,
+      "mean_ratissage_entries": 0.929,
+      "mean_first_ratissage_tour": 3.89,
+      "red_end_act1": 7.7,
+      "red_end_act1_per_player": 1.58,
+      "blue_end_act1": 0.82,
+      "red_end_game": 6.39,
+      "blue_end_game": 3.03,
+      "fin_tour8_pct": 69.04,
+      "fin_sommeil_pct": 24.2,
+      "fin_eveil_pct": 6.77,
+      "mean_tour_fin": 7.41,
+      "mean_void_strikes": 0.38,
+      "mean_duel_blocks_leave": 0.16,
+      "mean_duel_blocks_enter": 0.28,
+      "mean_bourbier_blocks": 0.003,
+      "oiseau_impact": {
+        "with_O_survie_pct": 74.97,
+        "without_O_survie_pct": 69.59,
+        "delta_O_pts": 5.37,
+        "with_O_sommeil_pct": 26.46,
+        "without_O_sommeil_pct": 14.41
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 8.85,
+        "mean_r7_turns_at_rk1": 0.16,
+        "mean_r7_rk1_reversals": 0.05,
+        "mean_r7_other_reversals": 0.11,
+        "mean_r7_activations": 1.78,
+        "survie_when_r7_rk1_pct": 75.81,
+        "survie_when_r7_not_rk1_pct": 74.58
+      },
+      "tile_activations_when_present": {
+        "G2": 0.85,
+        "G9": 1.17,
+        "R7": 1.78
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 70.17,
+          "survie_ci95": 3.39,
+          "survie_comm4_pct": 67.96,
+          "cvar20_pct": 49.72,
+          "sommeil_pct": 5.0,
+          "eveil_pct": 5.0,
+          "ratissage_pct": 53.33,
+          "fiddliness": 2.464
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 71.8,
+          "survie_ci95": 1.5,
+          "survie_comm4_pct": 69.24,
+          "cvar20_pct": 58.8,
+          "sommeil_pct": 8.89,
+          "eveil_pct": 5.93,
+          "ratissage_pct": 68.15,
+          "fiddliness": 2.513
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 75.21,
+          "survie_ci95": 0.93,
+          "survie_comm4_pct": 73.42,
+          "cvar20_pct": 65.5,
+          "sommeil_pct": 23.15,
+          "eveil_pct": 6.48,
+          "ratissage_pct": 61.11,
+          "fiddliness": 2.405
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 75.34,
+          "survie_ci95": 1.0,
+          "survie_comm4_pct": 73.01,
+          "cvar20_pct": 65.37,
+          "sommeil_pct": 43.33,
+          "eveil_pct": 8.33,
+          "ratissage_pct": 55.56,
+          "fiddliness": 2.371
+        }
+      }
+    },
+    "C4_ORDRE_INIT": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 73.53,
+      "survie_globale_ci95": 0.64,
+      "survie_comm4_pct": 71.72,
+      "survie_comm4_ci95": 0.71,
+      "survie_comm4_base10_pct": 71.72,
+      "arbres_p1_fin_par_rayon": 0.916,
+      "cvar20_globale_pct": 61.64,
+      "cvar20_comm4_pct": 58.52,
+      "gap_6j_3j_pts": 4.31,
+      "gap_6j_3j_comm4_pts": 4.86,
+      "fiddliness_ratio": 2.419,
+      "mean_physical_ops": 521.3,
+      "mean_player_decisions": 223.8,
+      "ops_per_decision_global": 2.329,
+      "ratissage_pct": 45.18,
+      "mean_ratissage_entries": 0.626,
+      "mean_first_ratissage_tour": 3.43,
+      "red_end_act1": 7.71,
+      "red_end_act1_per_player": 1.58,
+      "blue_end_act1": 0.94,
+      "red_end_game": 6.06,
+      "blue_end_game": 3.07,
+      "fin_tour8_pct": 68.87,
+      "fin_sommeil_pct": 23.01,
+      "fin_eveil_pct": 8.12,
+      "mean_tour_fin": 7.32,
+      "mean_void_strikes": 0.53,
+      "mean_duel_blocks_leave": 0.06,
+      "mean_duel_blocks_enter": 0.12,
+      "mean_bourbier_blocks": 0.003,
+      "oiseau_impact": {
+        "with_O_survie_pct": 74.28,
+        "without_O_survie_pct": 70.29,
+        "delta_O_pts": 4.0,
+        "with_O_sommeil_pct": 25.0,
+        "without_O_sommeil_pct": 14.41
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 9.38,
+        "mean_r7_turns_at_rk1": 0.16,
+        "mean_r7_rk1_reversals": 0.0,
+        "mean_r7_other_reversals": 0.06,
+        "mean_r7_activations": 1.68,
+        "survie_when_r7_rk1_pct": 75.72,
+        "survie_when_r7_not_rk1_pct": 74.19
+      },
+      "tile_activations_when_present": {
+        "G2": 0.83,
+        "G9": 1.13,
+        "R7": 1.68
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 70.35,
+          "survie_ci95": 3.07,
+          "survie_comm4_pct": 68.06,
+          "cvar20_pct": 52.78,
+          "sommeil_pct": 3.33,
+          "eveil_pct": 3.33,
+          "ratissage_pct": 38.33,
+          "fiddliness": 2.457
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 71.92,
+          "survie_ci95": 1.49,
+          "survie_comm4_pct": 70.04,
+          "cvar20_pct": 59.43,
+          "sommeil_pct": 8.15,
+          "eveil_pct": 2.96,
+          "ratissage_pct": 42.96,
+          "fiddliness": 2.493
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 74.48,
+          "survie_ci95": 0.89,
+          "survie_comm4_pct": 72.81,
+          "cvar20_pct": 64.34,
+          "sommeil_pct": 25.93,
+          "eveil_pct": 11.57,
+          "ratissage_pct": 48.15,
+          "fiddliness": 2.411
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 74.66,
+          "survie_ci95": 0.9,
+          "survie_comm4_pct": 72.92,
+          "cvar20_pct": 65.49,
+          "sommeil_pct": 37.22,
+          "eveil_pct": 9.44,
+          "ratissage_pct": 45.56,
+          "fiddliness": 2.36
+        }
+      }
+    },
+    "C1_BOUNDED": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 71.98,
+      "survie_globale_ci95": 0.71,
+      "survie_comm4_pct": 69.9,
+      "survie_comm4_ci95": 0.78,
+      "survie_comm4_base10_pct": 69.9,
+      "arbres_p1_fin_par_rayon": 0.927,
+      "cvar20_globale_pct": 58.52,
+      "cvar20_comm4_pct": 55.34,
+      "gap_6j_3j_pts": 6.49,
+      "gap_6j_3j_comm4_pts": 6.31,
+      "fiddliness_ratio": 2.429,
+      "mean_physical_ops": 531.6,
+      "mean_player_decisions": 227.2,
+      "ops_per_decision_global": 2.34,
+      "ratissage_pct": 49.24,
+      "mean_ratissage_entries": 0.643,
+      "mean_first_ratissage_tour": 3.98,
+      "red_end_act1": 8.1,
+      "red_end_act1_per_player": 1.66,
+      "blue_end_act1": 0.87,
+      "red_end_game": 6.54,
+      "blue_end_game": 3.09,
+      "fin_tour8_pct": 70.73,
+      "fin_sommeil_pct": 23.35,
+      "fin_eveil_pct": 5.92,
+      "mean_tour_fin": 7.41,
+      "mean_void_strikes": 0.44,
+      "mean_duel_blocks_leave": 0.12,
+      "mean_duel_blocks_enter": 0.11,
+      "mean_bourbier_blocks": 0.007,
+      "oiseau_impact": {
+        "with_O_survie_pct": 73.34,
+        "without_O_survie_pct": 66.07,
+        "delta_O_pts": 7.28,
+        "with_O_sommeil_pct": 25.42,
+        "without_O_sommeil_pct": 14.41
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 11.46,
+        "mean_r7_turns_at_rk1": 0.2,
+        "mean_r7_rk1_reversals": 0.02,
+        "mean_r7_other_reversals": 0.11,
+        "mean_r7_activations": 1.82,
+        "survie_when_r7_rk1_pct": 75.89,
+        "survie_when_r7_not_rk1_pct": 72.28
+      },
+      "tile_activations_when_present": {
+        "G2": 0.97,
+        "G9": 1.3,
+        "R7": 1.82
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 67.63,
+          "survie_ci95": 3.54,
+          "survie_comm4_pct": 65.72,
+          "cvar20_pct": 44.95,
+          "sommeil_pct": 6.67,
+          "eveil_pct": 3.33,
+          "ratissage_pct": 46.67,
+          "fiddliness": 2.464
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 69.92,
+          "survie_ci95": 1.5,
+          "survie_comm4_pct": 67.39,
+          "cvar20_pct": 57.24,
+          "sommeil_pct": 8.15,
+          "eveil_pct": 4.44,
+          "ratissage_pct": 54.81,
+          "fiddliness": 2.515
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 72.69,
+          "survie_ci95": 1.06,
+          "survie_comm4_pct": 70.86,
+          "cvar20_pct": 60.54,
+          "sommeil_pct": 22.22,
+          "eveil_pct": 6.94,
+          "ratissage_pct": 50.93,
+          "fiddliness": 2.414
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 74.12,
+          "survie_ci95": 0.96,
+          "survie_comm4_pct": 72.03,
+          "cvar20_pct": 64.52,
+          "sommeil_pct": 41.67,
+          "eveil_pct": 6.67,
+          "ratissage_pct": 43.89,
+          "fiddliness": 2.369
+        }
+      }
+    }
+  },
+  "bloc_a_paired_deltas_vs_v64": {
+    "C1_1ARBRE": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 5.72,
+      "delta_survie_glob_ci95": 0.95,
+      "delta_survie_comm4_pts": 3.53,
+      "delta_survie_comm4_ci95": 0.99,
+      "delta_fiddliness": -0.046,
+      "delta_fiddliness_ci95": 0.014,
+      "delta_ratissage_pts": 46.36,
+      "delta_sommeil_pts": -0.51,
+      "delta_red_end_act1": 0.86
+    },
+    "C2_1SOUCHE": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 7.07,
+      "delta_survie_glob_ci95": 1.05,
+      "delta_survie_comm4_pts": 1.93,
+      "delta_survie_comm4_ci95": 1.03,
+      "delta_fiddliness": -0.048,
+      "delta_fiddliness_ci95": 0.014,
+      "delta_ratissage_pts": 42.13,
+      "delta_sommeil_pts": 0.34,
+      "delta_red_end_act1": 0.69
+    },
+    "C3_60PIONS": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 8.43,
+      "delta_survie_glob_ci95": 0.94,
+      "delta_survie_comm4_pts": 6.26,
+      "delta_survie_comm4_ci95": 0.99,
+      "delta_fiddliness": -0.057,
+      "delta_fiddliness_ci95": 0.014,
+      "delta_ratissage_pts": 40.1,
+      "delta_sommeil_pts": 0.0,
+      "delta_red_end_act1": 0.32
+    },
+    "C4_ORDRE_INIT": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 8.0,
+      "delta_survie_glob_ci95": 0.86,
+      "delta_survie_comm4_pts": 6.2,
+      "delta_survie_comm4_ci95": 0.88,
+      "delta_fiddliness": -0.064,
+      "delta_fiddliness_ci95": 0.014,
+      "delta_ratissage_pts": 25.04,
+      "delta_sommeil_pts": -1.18,
+      "delta_red_end_act1": 0.34
+    },
+    "C1_BOUNDED": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 6.45,
+      "delta_survie_glob_ci95": 0.93,
+      "delta_survie_comm4_pts": 4.37,
+      "delta_survie_comm4_ci95": 0.97,
+      "delta_fiddliness": -0.054,
+      "delta_fiddliness_ci95": 0.014,
+      "delta_ratissage_pts": 29.1,
+      "delta_sommeil_pts": -0.85,
+      "delta_red_end_act1": 0.72
+    }
+  },
+  "bloc_a_c1_vs_c1_bounded_delta": {
+    "n_pairs": 591,
+    "delta_survie_glob_pts": 0.73,
+    "delta_survie_glob_ci95": 0.31,
+    "delta_survie_comm4_pts": 0.84,
+    "delta_survie_comm4_ci95": 0.33,
+    "delta_fiddliness": -0.008,
+    "delta_fiddliness_ci95": 0.006,
+    "delta_ratissage_pts": -17.26,
+    "delta_sommeil_pts": -0.34,
+    "delta_red_end_act1": -0.14
+  },
+  "bloc_a_ockham_active": {
+    "V6_4_REF": {
+      "sabotage_cible_3_2": {
+        "n": 1059,
+        "refroidir_pct": 97.64,
+        "reculer_pct": 2.36
+      },
+      "oiseau_de_1_3": {
+        "n_decisions": 2380,
+        "dominant_choice": "D1_PREMIER",
+        "dominant_pct": 50.71,
+        "entropy_norm": 0.9999,
+        "is_false_dilemma": false,
+        "distribution": {
+          "D1_PREMIER": 1207,
+          "D2_SECOND": 1173
+        }
+      },
+      "mammifere_duel_2": {
+        "n_decisions": 2982,
+        "dominant_choice": "POSER_DUEL_DEFI",
+        "dominant_pct": 86.59,
+        "entropy_norm": 0.5687,
+        "is_false_dilemma": false,
+        "distribution": {
+          "POSER_DUEL_DEFI": 2582,
+          "PASSER": 400
+        }
+      },
+      "false_dilemmas_internal": [
+        "bouclier_lisiere_5_3",
+        "sabotage_cible_3_2"
+      ],
+      "false_dilemmas_tile_effects": [
+        "G11_HARPIE",
+        "G3_ATELE",
+        "G5_F2_DRINK_BLUE_PIEGE",
+        "G8_BOTO",
+        "M1_EMBARQUER",
+        "M2_PROD_REPTILE",
+        "M3_BIVOUAC_MARCHE",
+        "M3_FRONT_DE_RAID",
+        "M4_MELIPONES_RELEVER",
+        "M5_FILAMENTS_ONIRIQUES",
+        "R10_SPECTRAL_ALTER",
+        "R1_ECHO_TAMBOUR",
+        "R2_FLEUVE_CHOICE",
+        "R3_CHAMANE_JAGUAR_BOND",
+        "R9_MAUDIRE_OU_SIFFLER"
+      ],
+      "internal": {
+        "bouclier_lisiere_5_3": {
+          "n_decisions": 138,
+          "dominant_choice": "UTILISER_BOUCLIER",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": true,
+          "distribution": {
+            "UTILISER_BOUCLIER": 138
+          }
+        },
+        "chaman_2_1": {
+          "n_decisions": 3534,
+          "dominant_choice": "TAMBOUR",
+          "dominant_pct": 74.42,
+          "entropy_norm": 0.8203,
+          "is_false_dilemma": false,
+          "distribution": {
+            "TAMBOUR": 2630,
+            "CHANT": 904
+          }
+        },
+        "choix_case_gardien_3_1": {
+          "n_decisions": 2744,
+          "dominant_choice": "CASE_3",
+          "dominant_pct": 21.54,
+          "entropy_norm": 0.9637,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CASE_3": 591,
+            "CASE_1": 576,
+            "CASE_6": 554,
+            "CASE_2": 499,
+            "CASE_5": 358,
+            "CASE_4": 166
+          }
+        },
+        "deploiement_nid_4_2": {
+          "n_decisions": 3387,
+          "dominant_choice": "FORET",
+          "dominant_pct": 52.97,
+          "entropy_norm": 0.8571,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FORET": 1794,
+            "BUG": 1236,
+            "COLONIE": 357
+          }
+        },
+        "enracinement_6_1": {
+          "n_decisions": 15263,
+          "dominant_choice": "PASSER",
+          "dominant_pct": 81.41,
+          "entropy_norm": 0.6929,
+          "is_false_dilemma": false,
+          "distribution": {
+            "PASSER": 12425,
+            "ENRACINER": 2838
+          }
+        },
+        "mammifere_duel_2": {
+          "n_decisions": 2982,
+          "dominant_choice": "POSER_DUEL_DEFI",
+          "dominant_pct": 86.59,
+          "entropy_norm": 0.5687,
+          "is_false_dilemma": false,
+          "distribution": {
+            "POSER_DUEL_DEFI": 2582,
+            "PASSER": 400
+          }
+        },
+        "oiseau_de_1_3": {
+          "n_decisions": 2380,
+          "dominant_choice": "D1_PREMIER",
+          "dominant_pct": 50.71,
+          "entropy_norm": 0.9999,
+          "is_false_dilemma": false,
+          "distribution": {
+            "D1_PREMIER": 1207,
+            "D2_SECOND": 1173
+          }
+        },
+        "oiseau_plume_2": {
+          "n_decisions": 7804,
+          "dominant_choice": "CHAUD",
+          "dominant_pct": 76.29,
+          "entropy_norm": 0.7901,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CHAUD": 5954,
+            "CALME": 1850
+          }
+        },
+        "sabotage_cible_3_2": {
+          "n_decisions": 1059,
+          "dominant_choice": "REFROIDIR_ROUGE",
+          "dominant_pct": 97.64,
+          "entropy_norm": 0.1612,
+          "is_false_dilemma": true,
+          "distribution": {
+            "REFROIDIR_ROUGE": 1034,
+            "RECULER_MOBILE": 25
+          }
+        }
+      },
+      "tile_effects_focus": {
+        "BUG_DEVIATION_SYNAPTIQUE_3_2": {
+          "n_decisions": 708,
+          "dominant_choice": "M_MOINS_1",
+          "dominant_pct": 46.75,
+          "entropy_norm": 0.9615,
+          "is_false_dilemma": false,
+          "distribution": {
+            "M_MOINS_1": 331,
+            "M_PLUS_1": 211,
+            "PASSER": 166
+          }
+        },
+        "G2_ANACONDA": {
+          "n_decisions": 1,
+          "dominant_choice": "EXIT_RATISSAGE",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": false,
+          "distribution": {
+            "EXIT_RATISSAGE": 1
+          }
+        },
+        "G7_TAPIR": {
+          "n_decisions": 24,
+          "dominant_choice": "FOULER_DUEL",
+          "dominant_pct": 66.67,
+          "entropy_norm": 0.7801,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FOULER_DUEL": 16,
+            "FRAYER": 5,
+            "FOULER_CHAMAN": 3
+          }
+        },
+        "G12_IBIJAU": {
+          "n_decisions": 89,
+          "dominant_choice": "CIBLE_PARCELLE_OU_MACHINE",
+          "dominant_pct": 89.89,
+          "entropy_norm": 0.4725,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CIBLE_PARCELLE_OU_MACHINE": 80,
+            "PASSER": 9
+          }
+        }
+      }
+    },
+    "C1_1ARBRE": {
+      "sabotage_cible_3_2": {
+        "n": 1532,
+        "refroidir_pct": 53.66,
+        "reculer_pct": 46.34
+      },
+      "oiseau_de_1_3": {
+        "n_decisions": 2291,
+        "dominant_choice": "D2_SECOND",
+        "dominant_pct": 53.73,
+        "entropy_norm": 0.996,
+        "is_false_dilemma": false,
+        "distribution": {
+          "D2_SECOND": 1231,
+          "D1_PREMIER": 1060
+        }
+      },
+      "mammifere_duel_2": {
+        "n_decisions": 1506,
+        "dominant_choice": "POSER_DUEL_DEFI",
+        "dominant_pct": 85.39,
+        "entropy_norm": 0.5999,
+        "is_false_dilemma": false,
+        "distribution": {
+          "POSER_DUEL_DEFI": 1286,
+          "PASSER": 220
+        }
+      },
+      "false_dilemmas_internal": [
+        "bouclier_lisiere_5_3"
+      ],
+      "false_dilemmas_tile_effects": [
+        "G11_HARPIE",
+        "G3_ATELE",
+        "G5_F2_DRINK_BLUE_PIEGE",
+        "G8_BOTO",
+        "M1_EMBARQUER",
+        "M2_PROD_REPTILE",
+        "M3_BIVOUAC_MARCHE",
+        "M3_FRONT_DE_RAID",
+        "M4_MELIPONES_RELEVER",
+        "M5_FILAMENTS_ONIRIQUES",
+        "R10_SPECTRAL_ALTER",
+        "R2_FLEUVE_CHOICE",
+        "R3_CHAMANE_JAGUAR_BOND",
+        "R6_CUEILLIR",
+        "R9_MAUDIRE_OU_SIFFLER"
+      ],
+      "internal": {
+        "bouclier_lisiere_5_3": {
+          "n_decisions": 133,
+          "dominant_choice": "UTILISER_BOUCLIER",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": true,
+          "distribution": {
+            "UTILISER_BOUCLIER": 133
+          }
+        },
+        "chaman_2_1": {
+          "n_decisions": 3494,
+          "dominant_choice": "TAMBOUR",
+          "dominant_pct": 76.87,
+          "entropy_norm": 0.7802,
+          "is_false_dilemma": false,
+          "distribution": {
+            "TAMBOUR": 2686,
+            "CHANT": 808
+          }
+        },
+        "choix_case_gardien_3_1": {
+          "n_decisions": 2728,
+          "dominant_choice": "CASE_3",
+          "dominant_pct": 21.59,
+          "entropy_norm": 0.9676,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CASE_3": 589,
+            "CASE_6": 567,
+            "CASE_1": 552,
+            "CASE_2": 480,
+            "CASE_5": 358,
+            "CASE_4": 182
+          }
+        },
+        "deploiement_nid_4_2": {
+          "n_decisions": 3662,
+          "dominant_choice": "FORET",
+          "dominant_pct": 53.5,
+          "entropy_norm": 0.8295,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FORET": 1959,
+            "BUG": 1393,
+            "COLONIE": 310
+          }
+        },
+        "enracinement_6_1": {
+          "n_decisions": 15360,
+          "dominant_choice": "PASSER",
+          "dominant_pct": 82.15,
+          "entropy_norm": 0.6768,
+          "is_false_dilemma": false,
+          "distribution": {
+            "PASSER": 12618,
+            "ENRACINER": 2742
+          }
+        },
+        "mammifere_duel_2": {
+          "n_decisions": 1506,
+          "dominant_choice": "POSER_DUEL_DEFI",
+          "dominant_pct": 85.39,
+          "entropy_norm": 0.5999,
+          "is_false_dilemma": false,
+          "distribution": {
+            "POSER_DUEL_DEFI": 1286,
+            "PASSER": 220
+          }
+        },
+        "oiseau_de_1_3": {
+          "n_decisions": 2291,
+          "dominant_choice": "D2_SECOND",
+          "dominant_pct": 53.73,
+          "entropy_norm": 0.996,
+          "is_false_dilemma": false,
+          "distribution": {
+            "D2_SECOND": 1231,
+            "D1_PREMIER": 1060
+          }
+        },
+        "oiseau_plume_2": {
+          "n_decisions": 7671,
+          "dominant_choice": "CHAUD",
+          "dominant_pct": 75.3,
+          "entropy_norm": 0.8065,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CHAUD": 5776,
+            "CALME": 1895
+          }
+        },
+        "sabotage_cible_3_2": {
+          "n_decisions": 1532,
+          "dominant_choice": "REFROIDIR_ROUGE",
+          "dominant_pct": 53.66,
+          "entropy_norm": 0.9961,
+          "is_false_dilemma": false,
+          "distribution": {
+            "REFROIDIR_ROUGE": 822,
+            "RECULER_MOBILE": 710
+          }
+        }
+      },
+      "tile_effects_focus": {
+        "BUG_DEVIATION_SYNAPTIQUE_3_2": {
+          "n_decisions": 890,
+          "dominant_choice": "M_PLUS_1",
+          "dominant_pct": 50.11,
+          "entropy_norm": 0.9367,
+          "is_false_dilemma": false,
+          "distribution": {
+            "M_PLUS_1": 446,
+            "M_MOINS_1": 266,
+            "PASSER": 178
+          }
+        },
+        "G2_ANACONDA": {
+          "n_decisions": 2,
+          "dominant_choice": "EXIT_RATISSAGE",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": false,
+          "distribution": {
+            "EXIT_RATISSAGE": 2
+          }
+        },
+        "G7_TAPIR": {
+          "n_decisions": 64,
+          "dominant_choice": "FRAYER",
+          "dominant_pct": 64.06,
+          "entropy_norm": 0.9422,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FRAYER": 41,
+            "FOULER_DUEL": 23
+          }
+        },
+        "G12_IBIJAU": {
+          "n_decisions": 131,
+          "dominant_choice": "CIBLE_PARCELLE_OU_MACHINE",
+          "dominant_pct": 68.7,
+          "entropy_norm": 0.8966,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CIBLE_PARCELLE_OU_MACHINE": 90,
+            "PASSER": 41
+          }
+        }
+      }
+    },
+    "C2_1SOUCHE": {
+      "sabotage_cible_3_2": {
+        "n": 1565,
+        "refroidir_pct": 52.2,
+        "reculer_pct": 47.8
+      },
+      "oiseau_de_1_3": {
+        "n_decisions": 2260,
+        "dominant_choice": "D2_SECOND",
+        "dominant_pct": 60.71,
+        "entropy_norm": 0.9667,
+        "is_false_dilemma": false,
+        "distribution": {
+          "D2_SECOND": 1372,
+          "D1_PREMIER": 888
+        }
+      },
+      "mammifere_duel_2": {
+        "n_decisions": 1596,
+        "dominant_choice": "POSER_DUEL_DEFI",
+        "dominant_pct": 85.53,
+        "entropy_norm": 0.5965,
+        "is_false_dilemma": false,
+        "distribution": {
+          "POSER_DUEL_DEFI": 1365,
+          "PASSER": 231
+        }
+      },
+      "false_dilemmas_internal": [
+        "bouclier_lisiere_5_3"
+      ],
+      "false_dilemmas_tile_effects": [
+        "G11_HARPIE",
+        "G3_ATELE",
+        "G5_F2_DRINK_BLUE_PIEGE",
+        "G8_BOTO",
+        "M1_EMBARQUER",
+        "M2_PROD_REPTILE",
+        "M3_BIVOUAC_MARCHE",
+        "M3_FRONT_DE_RAID",
+        "M4_MELIPONES_RELEVER",
+        "M5_FILAMENTS_ONIRIQUES",
+        "R10_SPECTRAL_ALTER",
+        "R2_FLEUVE_CHOICE",
+        "R3_CHAMANE_JAGUAR_BOND",
+        "R9_MAUDIRE_OU_SIFFLER"
+      ],
+      "internal": {
+        "bouclier_lisiere_5_3": {
+          "n_decisions": 136,
+          "dominant_choice": "UTILISER_BOUCLIER",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": true,
+          "distribution": {
+            "UTILISER_BOUCLIER": 136
+          }
+        },
+        "chaman_2_1": {
+          "n_decisions": 3502,
+          "dominant_choice": "TAMBOUR",
+          "dominant_pct": 76.7,
+          "entropy_norm": 0.7832,
+          "is_false_dilemma": false,
+          "distribution": {
+            "TAMBOUR": 2686,
+            "CHANT": 816
+          }
+        },
+        "choix_case_gardien_3_1": {
+          "n_decisions": 2727,
+          "dominant_choice": "CASE_3",
+          "dominant_pct": 21.09,
+          "entropy_norm": 0.9686,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CASE_3": 575,
+            "CASE_6": 575,
+            "CASE_1": 547,
+            "CASE_2": 479,
+            "CASE_5": 369,
+            "CASE_4": 182
+          }
+        },
+        "deploiement_nid_4_2": {
+          "n_decisions": 3718,
+          "dominant_choice": "FORET",
+          "dominant_pct": 53.93,
+          "entropy_norm": 0.8246,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FORET": 2005,
+            "BUG": 1408,
+            "COLONIE": 305
+          }
+        },
+        "enracinement_6_1": {
+          "n_decisions": 15416,
+          "dominant_choice": "PASSER",
+          "dominant_pct": 81.93,
+          "entropy_norm": 0.6817,
+          "is_false_dilemma": false,
+          "distribution": {
+            "PASSER": 12630,
+            "ENRACINER": 2786
+          }
+        },
+        "mammifere_duel_2": {
+          "n_decisions": 1596,
+          "dominant_choice": "POSER_DUEL_DEFI",
+          "dominant_pct": 85.53,
+          "entropy_norm": 0.5965,
+          "is_false_dilemma": false,
+          "distribution": {
+            "POSER_DUEL_DEFI": 1365,
+            "PASSER": 231
+          }
+        },
+        "oiseau_de_1_3": {
+          "n_decisions": 2260,
+          "dominant_choice": "D2_SECOND",
+          "dominant_pct": 60.71,
+          "entropy_norm": 0.9667,
+          "is_false_dilemma": false,
+          "distribution": {
+            "D2_SECOND": 1372,
+            "D1_PREMIER": 888
+          }
+        },
+        "oiseau_plume_2": {
+          "n_decisions": 7704,
+          "dominant_choice": "CHAUD",
+          "dominant_pct": 74.53,
+          "entropy_norm": 0.8186,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CHAUD": 5742,
+            "CALME": 1962
+          }
+        },
+        "sabotage_cible_3_2": {
+          "n_decisions": 1565,
+          "dominant_choice": "REFROIDIR_ROUGE",
+          "dominant_pct": 52.2,
+          "entropy_norm": 0.9986,
+          "is_false_dilemma": false,
+          "distribution": {
+            "REFROIDIR_ROUGE": 817,
+            "RECULER_MOBILE": 748
+          }
+        }
+      },
+      "tile_effects_focus": {
+        "BUG_DEVIATION_SYNAPTIQUE_3_2": {
+          "n_decisions": 904,
+          "dominant_choice": "M_PLUS_1",
+          "dominant_pct": 48.56,
+          "entropy_norm": 0.9351,
+          "is_false_dilemma": false,
+          "distribution": {
+            "M_PLUS_1": 439,
+            "M_MOINS_1": 300,
+            "PASSER": 165
+          }
+        },
+        "G2_ANACONDA": {
+          "n_decisions": 3,
+          "dominant_choice": "EXIT_RATISSAGE",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": false,
+          "distribution": {
+            "EXIT_RATISSAGE": 3
+          }
+        },
+        "G7_TAPIR": {
+          "n_decisions": 53,
+          "dominant_choice": "FRAYER",
+          "dominant_pct": 64.15,
+          "entropy_norm": 0.9414,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FRAYER": 34,
+            "FOULER_DUEL": 19
+          }
+        },
+        "G12_IBIJAU": {
+          "n_decisions": 125,
+          "dominant_choice": "CIBLE_PARCELLE_OU_MACHINE",
+          "dominant_pct": 63.2,
+          "entropy_norm": 0.9491,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CIBLE_PARCELLE_OU_MACHINE": 79,
+            "PASSER": 46
+          }
+        }
+      }
+    },
+    "C3_60PIONS": {
+      "sabotage_cible_3_2": {
+        "n": 1426,
+        "refroidir_pct": 50.7,
+        "reculer_pct": 49.3
+      },
+      "oiseau_de_1_3": {
+        "n_decisions": 2320,
+        "dominant_choice": "D2_SECOND",
+        "dominant_pct": 53.79,
+        "entropy_norm": 0.9958,
+        "is_false_dilemma": false,
+        "distribution": {
+          "D2_SECOND": 1248,
+          "D1_PREMIER": 1072
+        }
+      },
+      "mammifere_duel_2": {
+        "n_decisions": 1424,
+        "dominant_choice": "POSER_DUEL_DEFI",
+        "dominant_pct": 88.06,
+        "entropy_norm": 0.5276,
+        "is_false_dilemma": false,
+        "distribution": {
+          "POSER_DUEL_DEFI": 1254,
+          "PASSER": 170
+        }
+      },
+      "false_dilemmas_internal": [
+        "bouclier_lisiere_5_3"
+      ],
+      "false_dilemmas_tile_effects": [
+        "G11_HARPIE",
+        "G3_ATELE",
+        "G5_F2_DRINK_BLUE_PIEGE",
+        "G8_BOTO",
+        "M1_EMBARQUER",
+        "M2_PROD_REPTILE",
+        "M3_BIVOUAC_MARCHE",
+        "M3_FRONT_DE_RAID",
+        "M4_MELIPONES_RELEVER",
+        "M5_FILAMENTS_ONIRIQUES",
+        "R10_SPECTRAL_ALTER",
+        "R2_FLEUVE_CHOICE",
+        "R3_CHAMANE_JAGUAR_BOND",
+        "R9_MAUDIRE_OU_SIFFLER"
+      ],
+      "internal": {
+        "bouclier_lisiere_5_3": {
+          "n_decisions": 121,
+          "dominant_choice": "UTILISER_BOUCLIER",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": true,
+          "distribution": {
+            "UTILISER_BOUCLIER": 121
+          }
+        },
+        "chaman_2_1": {
+          "n_decisions": 3517,
+          "dominant_choice": "TAMBOUR",
+          "dominant_pct": 76.83,
+          "entropy_norm": 0.781,
+          "is_false_dilemma": false,
+          "distribution": {
+            "TAMBOUR": 2702,
+            "CHANT": 815
+          }
+        },
+        "choix_case_gardien_3_1": {
+          "n_decisions": 2730,
+          "dominant_choice": "CASE_3",
+          "dominant_pct": 20.99,
+          "entropy_norm": 0.9691,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CASE_3": 573,
+            "CASE_6": 568,
+            "CASE_1": 560,
+            "CASE_2": 487,
+            "CASE_5": 352,
+            "CASE_4": 190
+          }
+        },
+        "deploiement_nid_4_2": {
+          "n_decisions": 3678,
+          "dominant_choice": "FORET",
+          "dominant_pct": 54.95,
+          "entropy_norm": 0.8241,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FORET": 2021,
+            "BUG": 1347,
+            "COLONIE": 310
+          }
+        },
+        "enracinement_6_1": {
+          "n_decisions": 15351,
+          "dominant_choice": "PASSER",
+          "dominant_pct": 81.84,
+          "entropy_norm": 0.6836,
+          "is_false_dilemma": false,
+          "distribution": {
+            "PASSER": 12563,
+            "ENRACINER": 2788
+          }
+        },
+        "mammifere_duel_2": {
+          "n_decisions": 1424,
+          "dominant_choice": "POSER_DUEL_DEFI",
+          "dominant_pct": 88.06,
+          "entropy_norm": 0.5276,
+          "is_false_dilemma": false,
+          "distribution": {
+            "POSER_DUEL_DEFI": 1254,
+            "PASSER": 170
+          }
+        },
+        "oiseau_de_1_3": {
+          "n_decisions": 2320,
+          "dominant_choice": "D2_SECOND",
+          "dominant_pct": 53.79,
+          "entropy_norm": 0.9958,
+          "is_false_dilemma": false,
+          "distribution": {
+            "D2_SECOND": 1248,
+            "D1_PREMIER": 1072
+          }
+        },
+        "oiseau_plume_2": {
+          "n_decisions": 7648,
+          "dominant_choice": "CHAUD",
+          "dominant_pct": 75.56,
+          "entropy_norm": 0.8022,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CHAUD": 5779,
+            "CALME": 1869
+          }
+        },
+        "sabotage_cible_3_2": {
+          "n_decisions": 1426,
+          "dominant_choice": "REFROIDIR_ROUGE",
+          "dominant_pct": 50.7,
+          "entropy_norm": 0.9999,
+          "is_false_dilemma": false,
+          "distribution": {
+            "REFROIDIR_ROUGE": 723,
+            "RECULER_MOBILE": 703
+          }
+        }
+      },
+      "tile_effects_focus": {
+        "BUG_DEVIATION_SYNAPTIQUE_3_2": {
+          "n_decisions": 884,
+          "dominant_choice": "M_PLUS_1",
+          "dominant_pct": 53.62,
+          "entropy_norm": 0.9209,
+          "is_false_dilemma": false,
+          "distribution": {
+            "M_PLUS_1": 474,
+            "M_MOINS_1": 212,
+            "PASSER": 198
+          }
+        },
+        "G7_TAPIR": {
+          "n_decisions": 45,
+          "dominant_choice": "FRAYER",
+          "dominant_pct": 68.89,
+          "entropy_norm": 0.8945,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FRAYER": 31,
+            "FOULER_DUEL": 14
+          }
+        },
+        "G12_IBIJAU": {
+          "n_decisions": 136,
+          "dominant_choice": "CIBLE_PARCELLE_OU_MACHINE",
+          "dominant_pct": 58.82,
+          "entropy_norm": 0.9774,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CIBLE_PARCELLE_OU_MACHINE": 80,
+            "PASSER": 56
+          }
+        }
+      }
+    },
+    "C4_ORDRE_INIT": {
+      "sabotage_cible_3_2": {
+        "n": 1460,
+        "refroidir_pct": 53.49,
+        "reculer_pct": 46.51
+      },
+      "oiseau_de_1_3": {
+        "n_decisions": 2267,
+        "dominant_choice": "D2_SECOND",
+        "dominant_pct": 50.2,
+        "entropy_norm": 1.0,
+        "is_false_dilemma": false,
+        "distribution": {
+          "D2_SECOND": 1138,
+          "D1_PREMIER": 1129
+        }
+      },
+      "mammifere_duel_2": {
+        "n_decisions": 1394,
+        "dominant_choice": "POSER_DUEL_DEFI",
+        "dominant_pct": 83.0,
+        "entropy_norm": 0.6577,
+        "is_false_dilemma": false,
+        "distribution": {
+          "POSER_DUEL_DEFI": 1157,
+          "PASSER": 237
+        }
+      },
+      "false_dilemmas_internal": [
+        "bouclier_lisiere_5_3"
+      ],
+      "false_dilemmas_tile_effects": [
+        "G11_HARPIE",
+        "G3_ATELE",
+        "G5_F2_DRINK_BLUE_PIEGE",
+        "G8_BOTO",
+        "M1_EMBARQUER",
+        "M2_PROD_REPTILE",
+        "M3_BIVOUAC_MARCHE",
+        "M4_MELIPONES_RELEVER",
+        "M5_FILAMENTS_ONIRIQUES",
+        "R10_SPECTRAL_ALTER",
+        "R2_FLEUVE_CHOICE",
+        "R3_CHAMANE_JAGUAR_BOND",
+        "R9_MAUDIRE_OU_SIFFLER"
+      ],
+      "internal": {
+        "bouclier_lisiere_5_3": {
+          "n_decisions": 142,
+          "dominant_choice": "UTILISER_BOUCLIER",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": true,
+          "distribution": {
+            "UTILISER_BOUCLIER": 142
+          }
+        },
+        "chaman_2_1": {
+          "n_decisions": 3466,
+          "dominant_choice": "TAMBOUR",
+          "dominant_pct": 75.5,
+          "entropy_norm": 0.8032,
+          "is_false_dilemma": false,
+          "distribution": {
+            "TAMBOUR": 2617,
+            "CHANT": 849
+          }
+        },
+        "choix_case_gardien_3_1": {
+          "n_decisions": 2750,
+          "dominant_choice": "CASE_3",
+          "dominant_pct": 20.76,
+          "entropy_norm": 0.9702,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CASE_3": 571,
+            "CASE_6": 568,
+            "CASE_1": 558,
+            "CASE_2": 492,
+            "CASE_5": 372,
+            "CASE_4": 189
+          }
+        },
+        "deploiement_nid_4_2": {
+          "n_decisions": 3603,
+          "dominant_choice": "FORET",
+          "dominant_pct": 52.54,
+          "entropy_norm": 0.8551,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FORET": 1893,
+            "BUG": 1341,
+            "COLONIE": 369
+          }
+        },
+        "enracinement_6_1": {
+          "n_decisions": 15354,
+          "dominant_choice": "PASSER",
+          "dominant_pct": 82.64,
+          "entropy_norm": 0.666,
+          "is_false_dilemma": false,
+          "distribution": {
+            "PASSER": 12688,
+            "ENRACINER": 2666
+          }
+        },
+        "mammifere_duel_2": {
+          "n_decisions": 1394,
+          "dominant_choice": "POSER_DUEL_DEFI",
+          "dominant_pct": 83.0,
+          "entropy_norm": 0.6577,
+          "is_false_dilemma": false,
+          "distribution": {
+            "POSER_DUEL_DEFI": 1157,
+            "PASSER": 237
+          }
+        },
+        "oiseau_de_1_3": {
+          "n_decisions": 2267,
+          "dominant_choice": "D2_SECOND",
+          "dominant_pct": 50.2,
+          "entropy_norm": 1.0,
+          "is_false_dilemma": false,
+          "distribution": {
+            "D2_SECOND": 1138,
+            "D1_PREMIER": 1129
+          }
+        },
+        "oiseau_plume_2": {
+          "n_decisions": 7524,
+          "dominant_choice": "CHAUD",
+          "dominant_pct": 75.08,
+          "entropy_norm": 0.81,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CHAUD": 5649,
+            "CALME": 1875
+          }
+        },
+        "sabotage_cible_3_2": {
+          "n_decisions": 1460,
+          "dominant_choice": "REFROIDIR_ROUGE",
+          "dominant_pct": 53.49,
+          "entropy_norm": 0.9965,
+          "is_false_dilemma": false,
+          "distribution": {
+            "REFROIDIR_ROUGE": 781,
+            "RECULER_MOBILE": 679
+          }
+        }
+      },
+      "tile_effects_focus": {
+        "BUG_DEVIATION_SYNAPTIQUE_3_2": {
+          "n_decisions": 786,
+          "dominant_choice": "M_MOINS_1",
+          "dominant_pct": 41.86,
+          "entropy_norm": 0.9781,
+          "is_false_dilemma": false,
+          "distribution": {
+            "M_MOINS_1": 329,
+            "M_PLUS_1": 267,
+            "PASSER": 190
+          }
+        },
+        "G7_TAPIR": {
+          "n_decisions": 39,
+          "dominant_choice": "FRAYER",
+          "dominant_pct": 79.49,
+          "entropy_norm": 0.7321,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FRAYER": 31,
+            "FOULER_DUEL": 8
+          }
+        },
+        "G12_IBIJAU": {
+          "n_decisions": 122,
+          "dominant_choice": "PASSER",
+          "dominant_pct": 51.64,
+          "entropy_norm": 0.9992,
+          "is_false_dilemma": false,
+          "distribution": {
+            "PASSER": 63,
+            "CIBLE_PARCELLE_OU_MACHINE": 59
+          }
+        }
+      }
+    },
+    "C1_BOUNDED": {
+      "sabotage_cible_3_2": {
+        "n": 1605,
+        "refroidir_pct": 50.78,
+        "reculer_pct": 49.22
+      },
+      "oiseau_de_1_3": {
+        "n_decisions": 2268,
+        "dominant_choice": "D2_SECOND",
+        "dominant_pct": 53.79,
+        "entropy_norm": 0.9958,
+        "is_false_dilemma": false,
+        "distribution": {
+          "D2_SECOND": 1220,
+          "D1_PREMIER": 1048
+        }
+      },
+      "mammifere_duel_2": {
+        "n_decisions": 1545,
+        "dominant_choice": "POSER_DUEL_DEFI",
+        "dominant_pct": 84.53,
+        "entropy_norm": 0.6215,
+        "is_false_dilemma": false,
+        "distribution": {
+          "POSER_DUEL_DEFI": 1306,
+          "PASSER": 239
+        }
+      },
+      "false_dilemmas_internal": [
+        "bouclier_lisiere_5_3"
+      ],
+      "false_dilemmas_tile_effects": [
+        "G11_HARPIE",
+        "G3_ATELE",
+        "G5_F2_DRINK_BLUE_PIEGE",
+        "G8_BOTO",
+        "M1_EMBARQUER",
+        "M2_PROD_REPTILE",
+        "M3_BIVOUAC_MARCHE",
+        "M3_FRONT_DE_RAID",
+        "M4_MELIPONES_RELEVER",
+        "M5_FILAMENTS_ONIRIQUES",
+        "R10_SPECTRAL_ALTER",
+        "R2_FLEUVE_CHOICE",
+        "R3_CHAMANE_JAGUAR_BOND",
+        "R9_MAUDIRE_OU_SIFFLER"
+      ],
+      "internal": {
+        "bouclier_lisiere_5_3": {
+          "n_decisions": 129,
+          "dominant_choice": "UTILISER_BOUCLIER",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": true,
+          "distribution": {
+            "UTILISER_BOUCLIER": 129
+          }
+        },
+        "chaman_2_1": {
+          "n_decisions": 3520,
+          "dominant_choice": "TAMBOUR",
+          "dominant_pct": 76.88,
+          "entropy_norm": 0.7802,
+          "is_false_dilemma": false,
+          "distribution": {
+            "TAMBOUR": 2706,
+            "CHANT": 814
+          }
+        },
+        "choix_case_gardien_3_1": {
+          "n_decisions": 2741,
+          "dominant_choice": "CASE_3",
+          "dominant_pct": 21.31,
+          "entropy_norm": 0.9677,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CASE_3": 584,
+            "CASE_6": 571,
+            "CASE_1": 559,
+            "CASE_2": 485,
+            "CASE_5": 359,
+            "CASE_4": 183
+          }
+        },
+        "deploiement_nid_4_2": {
+          "n_decisions": 3658,
+          "dominant_choice": "FORET",
+          "dominant_pct": 53.91,
+          "entropy_norm": 0.8257,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FORET": 1972,
+            "BUG": 1383,
+            "COLONIE": 303
+          }
+        },
+        "enracinement_6_1": {
+          "n_decisions": 15458,
+          "dominant_choice": "PASSER",
+          "dominant_pct": 81.89,
+          "entropy_norm": 0.6826,
+          "is_false_dilemma": false,
+          "distribution": {
+            "PASSER": 12658,
+            "ENRACINER": 2800
+          }
+        },
+        "mammifere_duel_2": {
+          "n_decisions": 1545,
+          "dominant_choice": "POSER_DUEL_DEFI",
+          "dominant_pct": 84.53,
+          "entropy_norm": 0.6215,
+          "is_false_dilemma": false,
+          "distribution": {
+            "POSER_DUEL_DEFI": 1306,
+            "PASSER": 239
+          }
+        },
+        "oiseau_de_1_3": {
+          "n_decisions": 2268,
+          "dominant_choice": "D2_SECOND",
+          "dominant_pct": 53.79,
+          "entropy_norm": 0.9958,
+          "is_false_dilemma": false,
+          "distribution": {
+            "D2_SECOND": 1220,
+            "D1_PREMIER": 1048
+          }
+        },
+        "oiseau_plume_2": {
+          "n_decisions": 7650,
+          "dominant_choice": "CHAUD",
+          "dominant_pct": 74.05,
+          "entropy_norm": 0.826,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CHAUD": 5665,
+            "CALME": 1985
+          }
+        },
+        "sabotage_cible_3_2": {
+          "n_decisions": 1605,
+          "dominant_choice": "REFROIDIR_ROUGE",
+          "dominant_pct": 50.78,
+          "entropy_norm": 0.9998,
+          "is_false_dilemma": false,
+          "distribution": {
+            "REFROIDIR_ROUGE": 815,
+            "RECULER_MOBILE": 790
+          }
+        }
+      },
+      "tile_effects_focus": {
+        "BUG_DEVIATION_SYNAPTIQUE_3_2": {
+          "n_decisions": 903,
+          "dominant_choice": "M_PLUS_1",
+          "dominant_pct": 50.72,
+          "entropy_norm": 0.9306,
+          "is_false_dilemma": false,
+          "distribution": {
+            "M_PLUS_1": 458,
+            "M_MOINS_1": 272,
+            "PASSER": 173
+          }
+        },
+        "G2_ANACONDA": {
+          "n_decisions": 2,
+          "dominant_choice": "EXIT_RATISSAGE",
+          "dominant_pct": 100.0,
+          "entropy_norm": 0.0,
+          "is_false_dilemma": false,
+          "distribution": {
+            "EXIT_RATISSAGE": 2
+          }
+        },
+        "G7_TAPIR": {
+          "n_decisions": 29,
+          "dominant_choice": "FRAYER",
+          "dominant_pct": 68.97,
+          "entropy_norm": 0.8936,
+          "is_false_dilemma": false,
+          "distribution": {
+            "FRAYER": 20,
+            "FOULER_DUEL": 9
+          }
+        },
+        "G12_IBIJAU": {
+          "n_decisions": 135,
+          "dominant_choice": "CIBLE_PARCELLE_OU_MACHINE",
+          "dominant_pct": 64.44,
+          "entropy_norm": 0.9389,
+          "is_false_dilemma": false,
+          "distribution": {
+            "CIBLE_PARCELLE_OU_MACHINE": 87,
+            "PASSER": 48
+          }
+        }
+      }
+    }
+  },
+  "bloc_b_197_b2_neutral": {
+    "V6_4_REF": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 47.33,
+      "survie_globale_ci95": 0.88,
+      "survie_comm4_pct": 47.33,
+      "survie_comm4_ci95": 0.88,
+      "survie_comm4_base10_pct": 47.33,
+      "arbres_p1_fin_par_rayon": 0.0,
+      "cvar20_globale_pct": 31.84,
+      "cvar20_comm4_pct": 31.84,
+      "gap_6j_3j_pts": -7.76,
+      "gap_6j_3j_comm4_pts": -7.76,
+      "fiddliness_ratio": 2.745,
+      "mean_physical_ops": 533.2,
+      "mean_player_decisions": 201.6,
+      "ops_per_decision_global": 2.645,
+      "ratissage_pct": 57.87,
+      "mean_ratissage_entries": 1.452,
+      "mean_first_ratissage_tour": 4.99,
+      "red_end_act1": 8.14,
+      "red_end_act1_per_player": 1.66,
+      "blue_end_act1": 0.2,
+      "red_end_game": 9.15,
+      "blue_end_game": 1.64,
+      "fin_tour8_pct": 94.59,
+      "fin_sommeil_pct": 0.0,
+      "fin_eveil_pct": 5.41,
+      "mean_tour_fin": 7.88,
+      "mean_void_strikes": 0.0,
+      "mean_duel_blocks_leave": 0.51,
+      "mean_duel_blocks_enter": 0.0,
+      "mean_bourbier_blocks": 0.0,
+      "oiseau_impact": {
+        "with_O_survie_pct": 47.97,
+        "without_O_survie_pct": 44.58,
+        "delta_O_pts": 3.39,
+        "with_O_sommeil_pct": 0.0,
+        "without_O_sommeil_pct": 0.0
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 0.0,
+        "mean_r7_turns_at_rk1": 0.0,
+        "mean_r7_rk1_reversals": 0.0,
+        "mean_r7_other_reversals": 0.0,
+        "mean_r7_activations": 0.74,
+        "survie_when_r7_rk1_pct": null,
+        "survie_when_r7_not_rk1_pct": 47.55
+      },
+      "tile_activations_when_present": {
+        "G2": 0.33,
+        "G9": 0.3,
+        "R7": 0.74
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 53.72,
+          "survie_ci95": 2.62,
+          "survie_comm4_pct": 53.72,
+          "cvar20_pct": 40.28,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 20.0,
+          "ratissage_pct": 35.0,
+          "fiddliness": 2.605
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 46.06,
+          "survie_ci95": 1.8,
+          "survie_comm4_pct": 46.06,
+          "cvar20_pct": 31.94,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 4.44,
+          "ratissage_pct": 57.04,
+          "fiddliness": 2.834
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 47.49,
+          "survie_ci95": 1.33,
+          "survie_comm4_pct": 47.49,
+          "cvar20_pct": 33.0,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 4.63,
+          "ratissage_pct": 58.33,
+          "fiddliness": 2.752
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 45.96,
+          "survie_ci95": 1.68,
+          "survie_comm4_pct": 45.96,
+          "cvar20_pct": 28.98,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 2.22,
+          "ratissage_pct": 65.56,
+          "fiddliness": 2.718
+        }
+      }
+    },
+    "C1_1ARBRE": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 61.34,
+      "survie_globale_ci95": 0.67,
+      "survie_comm4_pct": 58.56,
+      "survie_comm4_ci95": 0.73,
+      "survie_comm4_base10_pct": 58.56,
+      "arbres_p1_fin_par_rayon": 0.892,
+      "cvar20_globale_pct": 49.46,
+      "cvar20_comm4_pct": 45.47,
+      "gap_6j_3j_pts": 2.76,
+      "gap_6j_3j_comm4_pts": 3.28,
+      "fiddliness_ratio": 2.562,
+      "mean_physical_ops": 480.4,
+      "mean_player_decisions": 194.0,
+      "ops_per_decision_global": 2.477,
+      "ratissage_pct": 77.66,
+      "mean_ratissage_entries": 1.321,
+      "mean_first_ratissage_tour": 3.57,
+      "red_end_act1": 8.31,
+      "red_end_act1_per_player": 1.7,
+      "blue_end_act1": 0.25,
+      "red_end_game": 7.88,
+      "blue_end_game": 1.93,
+      "fin_tour8_pct": 60.58,
+      "fin_sommeil_pct": 0.0,
+      "fin_eveil_pct": 39.42,
+      "mean_tour_fin": 7.05,
+      "mean_void_strikes": 0.53,
+      "mean_duel_blocks_leave": 0.08,
+      "mean_duel_blocks_enter": 0.25,
+      "mean_bourbier_blocks": 0.0,
+      "oiseau_impact": {
+        "with_O_survie_pct": 62.23,
+        "without_O_survie_pct": 57.49,
+        "delta_O_pts": 4.75,
+        "with_O_sommeil_pct": 0.0,
+        "without_O_sommeil_pct": 0.0
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 0.0,
+        "mean_r7_turns_at_rk1": 0.0,
+        "mean_r7_rk1_reversals": 0.0,
+        "mean_r7_other_reversals": 0.0,
+        "mean_r7_activations": 1.89,
+        "survie_when_r7_rk1_pct": null,
+        "survie_when_r7_not_rk1_pct": 61.03
+      },
+      "tile_activations_when_present": {
+        "G2": 0.6,
+        "G9": 0.57,
+        "R7": 1.89
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 60.96,
+          "survie_ci95": 2.45,
+          "survie_comm4_pct": 58.0,
+          "cvar20_pct": 47.73,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 13.33,
+          "ratissage_pct": 61.67,
+          "fiddliness": 2.585
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 61.65,
+          "survie_ci95": 1.5,
+          "survie_comm4_pct": 58.89,
+          "cvar20_pct": 48.32,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 25.93,
+          "ratissage_pct": 70.37,
+          "fiddliness": 2.616
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 59.27,
+          "survie_ci95": 1.05,
+          "survie_comm4_pct": 56.24,
+          "cvar20_pct": 48.14,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 38.89,
+          "ratissage_pct": 87.04,
+          "fiddliness": 2.554
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 63.72,
+          "survie_ci95": 1.04,
+          "survie_comm4_pct": 61.28,
+          "cvar20_pct": 53.54,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 58.89,
+          "ratissage_pct": 77.22,
+          "fiddliness": 2.523
+        }
+      }
+    },
+    "C2_1SOUCHE": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 60.4,
+      "survie_globale_ci95": 0.79,
+      "survie_comm4_pct": 57.13,
+      "survie_comm4_ci95": 0.77,
+      "survie_comm4_base10_pct": 57.13,
+      "arbres_p1_fin_par_rayon": 0.327,
+      "cvar20_globale_pct": 46.55,
+      "cvar20_comm4_pct": 43.17,
+      "gap_6j_3j_pts": 1.31,
+      "gap_6j_3j_comm4_pts": 3.88,
+      "fiddliness_ratio": 2.563,
+      "mean_physical_ops": 483.1,
+      "mean_player_decisions": 195.2,
+      "ops_per_decision_global": 2.475,
+      "ratissage_pct": 77.66,
+      "mean_ratissage_entries": 1.338,
+      "mean_first_ratissage_tour": 3.6,
+      "red_end_act1": 8.4,
+      "red_end_act1_per_player": 1.72,
+      "blue_end_act1": 0.25,
+      "red_end_game": 7.91,
+      "blue_end_game": 1.95,
+      "fin_tour8_pct": 62.44,
+      "fin_sommeil_pct": 0.0,
+      "fin_eveil_pct": 37.56,
+      "mean_tour_fin": 7.09,
+      "mean_void_strikes": 0.65,
+      "mean_duel_blocks_leave": 0.09,
+      "mean_duel_blocks_enter": 0.25,
+      "mean_bourbier_blocks": 0.0,
+      "oiseau_impact": {
+        "with_O_survie_pct": 61.36,
+        "without_O_survie_pct": 56.23,
+        "delta_O_pts": 5.13,
+        "with_O_sommeil_pct": 0.0,
+        "without_O_sommeil_pct": 0.0
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 0.0,
+        "mean_r7_turns_at_rk1": 0.0,
+        "mean_r7_rk1_reversals": 0.0,
+        "mean_r7_other_reversals": 0.0,
+        "mean_r7_activations": 1.88,
+        "survie_when_r7_rk1_pct": null,
+        "survie_when_r7_not_rk1_pct": 59.47
+      },
+      "tile_activations_when_present": {
+        "G2": 0.58,
+        "G9": 0.56,
+        "R7": 1.88
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 61.39,
+          "survie_ci95": 2.95,
+          "survie_comm4_pct": 56.56,
+          "cvar20_pct": 45.56,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 10.0,
+          "ratissage_pct": 63.33,
+          "fiddliness": 2.575
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 60.83,
+          "survie_ci95": 1.78,
+          "survie_comm4_pct": 57.19,
+          "cvar20_pct": 45.65,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 21.48,
+          "ratissage_pct": 74.07,
+          "fiddliness": 2.609
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 57.94,
+          "survie_ci95": 1.17,
+          "survie_comm4_pct": 54.51,
+          "cvar20_pct": 45.41,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 36.11,
+          "ratissage_pct": 86.11,
+          "fiddliness": 2.557
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 62.7,
+          "survie_ci95": 1.31,
+          "survie_comm4_pct": 60.44,
+          "cvar20_pct": 49.81,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 60.56,
+          "ratissage_pct": 75.0,
+          "fiddliness": 2.532
+        }
+      }
+    },
+    "C3_60PIONS": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 63.94,
+      "survie_globale_ci95": 0.64,
+      "survie_comm4_pct": 61.15,
+      "survie_comm4_ci95": 0.71,
+      "survie_comm4_base10_pct": 55.04,
+      "arbres_p1_fin_par_rayon": 0.891,
+      "cvar20_globale_pct": 52.66,
+      "cvar20_comm4_pct": 48.61,
+      "gap_6j_3j_pts": 2.52,
+      "gap_6j_3j_comm4_pts": 3.26,
+      "fiddliness_ratio": 2.527,
+      "mean_physical_ops": 478.5,
+      "mean_player_decisions": 195.9,
+      "ops_per_decision_global": 2.443,
+      "ratissage_pct": 75.13,
+      "mean_ratissage_entries": 1.24,
+      "mean_first_ratissage_tour": 3.7,
+      "red_end_act1": 7.82,
+      "red_end_act1_per_player": 1.59,
+      "blue_end_act1": 0.2,
+      "red_end_game": 7.57,
+      "blue_end_game": 1.75,
+      "fin_tour8_pct": 62.61,
+      "fin_sommeil_pct": 0.0,
+      "fin_eveil_pct": 37.39,
+      "mean_tour_fin": 7.12,
+      "mean_void_strikes": 0.55,
+      "mean_duel_blocks_leave": 0.09,
+      "mean_duel_blocks_enter": 0.33,
+      "mean_bourbier_blocks": 0.0,
+      "oiseau_impact": {
+        "with_O_survie_pct": 64.57,
+        "without_O_survie_pct": 61.24,
+        "delta_O_pts": 3.32,
+        "with_O_sommeil_pct": 0.0,
+        "without_O_sommeil_pct": 0.0
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 0.0,
+        "mean_r7_turns_at_rk1": 0.0,
+        "mean_r7_rk1_reversals": 0.0,
+        "mean_r7_other_reversals": 0.0,
+        "mean_r7_activations": 1.88,
+        "survie_when_r7_rk1_pct": null,
+        "survie_when_r7_not_rk1_pct": 63.05
+      },
+      "tile_activations_when_present": {
+        "G2": 0.58,
+        "G9": 0.54,
+        "R7": 1.88
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 63.0,
+          "survie_ci95": 2.48,
+          "survie_comm4_pct": 59.88,
+          "cvar20_pct": 49.72,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 15.0,
+          "ratissage_pct": 66.67,
+          "fiddliness": 2.592
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 65.63,
+          "survie_ci95": 1.4,
+          "survie_comm4_pct": 62.74,
+          "cvar20_pct": 53.15,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 17.78,
+          "ratissage_pct": 62.96,
+          "fiddliness": 2.601
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 61.83,
+          "survie_ci95": 1.05,
+          "survie_comm4_pct": 58.86,
+          "cvar20_pct": 50.73,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 40.74,
+          "ratissage_pct": 81.48,
+          "fiddliness": 2.497
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 65.52,
+          "survie_ci95": 0.95,
+          "survie_comm4_pct": 63.14,
+          "cvar20_pct": 57.31,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 55.56,
+          "ratissage_pct": 79.44,
+          "fiddliness": 2.484
+        }
+      }
+    },
+    "C4_ORDRE_INIT": {
+      "n_games": 591,
+      "mem_debt_total": 0,
+      "survie_globale_pct": 63.09,
+      "survie_globale_ci95": 0.7,
+      "survie_comm4_pct": 60.62,
+      "survie_comm4_ci95": 0.79,
+      "survie_comm4_base10_pct": 60.62,
+      "arbres_p1_fin_par_rayon": 0.878,
+      "cvar20_globale_pct": 50.88,
+      "cvar20_comm4_pct": 47.13,
+      "gap_6j_3j_pts": 0.39,
+      "gap_6j_3j_comm4_pts": 1.14,
+      "fiddliness_ratio": 2.56,
+      "mean_physical_ops": 486.8,
+      "mean_player_decisions": 196.7,
+      "ops_per_decision_global": 2.475,
+      "ratissage_pct": 64.47,
+      "mean_ratissage_entries": 1.051,
+      "mean_first_ratissage_tour": 4.3,
+      "red_end_act1": 8.3,
+      "red_end_act1_per_player": 1.7,
+      "blue_end_act1": 0.21,
+      "red_end_game": 7.66,
+      "blue_end_game": 2.03,
+      "fin_tour8_pct": 63.96,
+      "fin_sommeil_pct": 0.0,
+      "fin_eveil_pct": 36.04,
+      "mean_tour_fin": 7.17,
+      "mean_void_strikes": 0.81,
+      "mean_duel_blocks_leave": 0.12,
+      "mean_duel_blocks_enter": 0.16,
+      "mean_bourbier_blocks": 0.0,
+      "oiseau_impact": {
+        "with_O_survie_pct": 63.9,
+        "without_O_survie_pct": 59.62,
+        "delta_O_pts": 4.28,
+        "with_O_sommeil_pct": 0.0,
+        "without_O_sommeil_pct": 0.0
+      },
+      "r7_diagnostics": {
+        "n_games_with_r7": 192,
+        "pct_games_r7_reaches_rk1": 0.0,
+        "mean_r7_turns_at_rk1": 0.0,
+        "mean_r7_rk1_reversals": 0.0,
+        "mean_r7_other_reversals": 0.0,
+        "mean_r7_activations": 2.17,
+        "survie_when_r7_rk1_pct": null,
+        "survie_when_r7_not_rk1_pct": 62.97
+      },
+      "tile_activations_when_present": {
+        "G2": 0.59,
+        "G9": 0.58,
+        "R7": 2.17
+      },
+      "by_n": {
+        "3J": {
+          "n_games": 60,
+          "survie_pct": 64.49,
+          "survie_ci95": 2.77,
+          "survie_comm4_pct": 61.67,
+          "cvar20_pct": 47.22,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 23.33,
+          "ratissage_pct": 56.67,
+          "fiddliness": 2.553
+        },
+        "4J": {
+          "n_games": 135,
+          "survie_pct": 61.77,
+          "survie_ci95": 1.52,
+          "survie_comm4_pct": 59.11,
+          "cvar20_pct": 48.99,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 22.22,
+          "ratissage_pct": 63.7,
+          "fiddliness": 2.623
+        },
+        "5J": {
+          "n_games": 216,
+          "survie_pct": 62.04,
+          "survie_ci95": 1.02,
+          "survie_comm4_pct": 59.44,
+          "cvar20_pct": 51.4,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 40.28,
+          "ratissage_pct": 68.98,
+          "fiddliness": 2.565
+        },
+        "6J": {
+          "n_games": 180,
+          "survie_pct": 64.88,
+          "survie_ci95": 1.25,
+          "survie_comm4_pct": 62.81,
+          "cvar20_pct": 53.54,
+          "sommeil_pct": 0.0,
+          "eveil_pct": 45.56,
+          "ratissage_pct": 62.22,
+          "fiddliness": 2.509
+        }
+      }
+    }
+  },
+  "bloc_b_neutral_deltas_vs_v64": {
+    "C1_1ARBRE": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 14.01,
+      "delta_survie_glob_ci95": 1.16,
+      "delta_survie_comm4_pts": 11.23,
+      "delta_survie_comm4_ci95": 1.21,
+      "delta_fiddliness": -0.183,
+      "delta_fiddliness_ci95": 0.019,
+      "delta_ratissage_pts": 19.8,
+      "delta_sommeil_pts": 0.0,
+      "delta_red_end_act1": 0.18
+    },
+    "C2_1SOUCHE": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 13.07,
+      "delta_survie_glob_ci95": 1.22,
+      "delta_survie_comm4_pts": 9.8,
+      "delta_survie_comm4_ci95": 1.2,
+      "delta_fiddliness": -0.182,
+      "delta_fiddliness_ci95": 0.019,
+      "delta_ratissage_pts": 19.8,
+      "delta_sommeil_pts": 0.0,
+      "delta_red_end_act1": 0.26
+    },
+    "C3_60PIONS": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 16.61,
+      "delta_survie_glob_ci95": 1.09,
+      "delta_survie_comm4_pts": 13.82,
+      "delta_survie_comm4_ci95": 1.15,
+      "delta_fiddliness": -0.219,
+      "delta_fiddliness_ci95": 0.019,
+      "delta_ratissage_pts": 17.26,
+      "delta_sommeil_pts": 0.0,
+      "delta_red_end_act1": -0.31
+    },
+    "C4_ORDRE_INIT": {
+      "n_pairs": 591,
+      "delta_survie_glob_pts": 15.76,
+      "delta_survie_glob_ci95": 1.11,
+      "delta_survie_comm4_pts": 13.29,
+      "delta_survie_comm4_ci95": 1.17,
+      "delta_fiddliness": -0.185,
+      "delta_fiddliness_ci95": 0.019,
+      "delta_ratissage_pts": 6.6,
+      "delta_sommeil_pts": 0.0,
+      "delta_red_end_act1": 0.16
+    }
+  },
+  "bloc_c_stratified_b3_and_forks": {
+    "V6_4_REF": {
+      "n_games": 40,
+      "b2_strat_survie_pct": 65.07,
+      "b3_strat_survie_pct": 73.05,
+      "delta_b3_minus_b2_survie_pts": 7.99,
+      "delta_b3_minus_b2_survie_ci95": 3.9,
+      "b2_strat_sommeil_pct": 7.5,
+      "b3_strat_sommeil_pct": 2.5,
+      "delta_b3_minus_b2_sommeil_pts": -5.0,
+      "b2_strat_eveil_pct": 0.0,
+      "b3_strat_eveil_pct": 2.5,
+      "b3_fiddliness": 2.616,
+      "b3_sabotage_cible_3_2": {
+        "n": 172,
+        "refroidir_pct": 86.63,
+        "reculer_pct": 13.37
+      },
+      "focus_assises": {
+        "N3-HMI": {
+          "n": 4,
+          "b2_survie_pct": 40.83,
+          "b3_survie_pct": 65.83,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HOI": {
+          "n": 4,
+          "b2_survie_pct": 55.0,
+          "b3_survie_pct": 74.17,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-ROI": {
+          "n": 4,
+          "b2_survie_pct": 75.83,
+          "b3_survie_pct": 73.33,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HEI": {
+          "n": 4,
+          "b2_survie_pct": 56.67,
+          "b3_survie_pct": 73.33,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N6-HMEOIR": {
+          "n": 4,
+          "b2_survie_pct": 77.92,
+          "b3_survie_pct": 78.75,
+          "b2_sommeil_pct": 25.0,
+          "b3_sommeil_pct": 25.0
+        }
+      },
+      "micro_forks": {
+        "dv_2_1_vs_b0": {
+          "n": 20,
+          "mean_dv": -0.013,
+          "ci95": 0.0192
+        },
+        "dv_2_1_reve": {
+          "n": 16,
+          "mean_dv": 0.0056,
+          "ci95": 0.0087
+        },
+        "dv_furt_rp": {
+          "n": 12,
+          "mean_dv": -0.0,
+          "ci95": 0.0252
+        },
+        "dv_furt_rs": {
+          "n": 19,
+          "mean_dv": -0.0036,
+          "ci95": 0.0242
+        },
+        "dv_6_1_enrac": {
+          "n": 12,
+          "mean_dv": 0.0358,
+          "ci95": 0.0218
+        },
+        "dv_gpari": {
+          "n": 16,
+          "mean_dv": 0.0009,
+          "ci95": 0.0305
+        }
+      }
+    },
+    "C1_1ARBRE": {
+      "n_games": 40,
+      "b2_strat_survie_pct": 72.94,
+      "b3_strat_survie_pct": 79.72,
+      "delta_b3_minus_b2_survie_pts": 6.78,
+      "delta_b3_minus_b2_survie_ci95": 4.1,
+      "b2_strat_sommeil_pct": 10.0,
+      "b3_strat_sommeil_pct": 0.0,
+      "delta_b3_minus_b2_sommeil_pts": -10.0,
+      "b2_strat_eveil_pct": 12.5,
+      "b3_strat_eveil_pct": 2.5,
+      "b3_fiddliness": 2.475,
+      "b3_sabotage_cible_3_2": {
+        "n": 215,
+        "refroidir_pct": 66.05,
+        "reculer_pct": 33.95
+      },
+      "focus_assises": {
+        "N3-HMI": {
+          "n": 4,
+          "b2_survie_pct": 61.36,
+          "b3_survie_pct": 75.0,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HOI": {
+          "n": 4,
+          "b2_survie_pct": 66.67,
+          "b3_survie_pct": 81.82,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-ROI": {
+          "n": 4,
+          "b2_survie_pct": 78.03,
+          "b3_survie_pct": 90.15,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HEI": {
+          "n": 4,
+          "b2_survie_pct": 72.73,
+          "b3_survie_pct": 81.82,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N6-HMEOIR": {
+          "n": 4,
+          "b2_survie_pct": 79.55,
+          "b3_survie_pct": 82.2,
+          "b2_sommeil_pct": 25.0,
+          "b3_sommeil_pct": 0.0
+        }
+      },
+      "micro_forks": {
+        "dv_2_1_vs_b0": {
+          "n": 20,
+          "mean_dv": -0.0038,
+          "ci95": 0.0293
+        },
+        "dv_2_1_reve": {
+          "n": 14,
+          "mean_dv": 0.0149,
+          "ci95": 0.0189
+        },
+        "dv_furt_rp": {
+          "n": 10,
+          "mean_dv": -0.0095,
+          "ci95": 0.0231
+        },
+        "dv_furt_rs": {
+          "n": 19,
+          "mean_dv": 0.0026,
+          "ci95": 0.0341
+        },
+        "dv_6_1_enrac": {
+          "n": 11,
+          "mean_dv": 0.0169,
+          "ci95": 0.0111
+        },
+        "dv_gpari": {
+          "n": 18,
+          "mean_dv": -0.015,
+          "ci95": 0.0133
+        }
+      }
+    },
+    "C2_1SOUCHE": {
+      "n_games": 40,
+      "b2_strat_survie_pct": 75.32,
+      "b3_strat_survie_pct": 79.23,
+      "delta_b3_minus_b2_survie_pts": 3.91,
+      "delta_b3_minus_b2_survie_ci95": 4.6,
+      "b2_strat_sommeil_pct": 15.0,
+      "b3_strat_sommeil_pct": 0.0,
+      "delta_b3_minus_b2_sommeil_pts": -15.0,
+      "b2_strat_eveil_pct": 5.0,
+      "b3_strat_eveil_pct": 2.5,
+      "b3_fiddliness": 2.706,
+      "b3_sabotage_cible_3_2": {
+        "n": 284,
+        "refroidir_pct": 68.31,
+        "reculer_pct": 31.69
+      },
+      "focus_assises": {
+        "N3-HMI": {
+          "n": 4,
+          "b2_survie_pct": 63.33,
+          "b3_survie_pct": 76.67,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HOI": {
+          "n": 4,
+          "b2_survie_pct": 72.5,
+          "b3_survie_pct": 85.0,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-ROI": {
+          "n": 4,
+          "b2_survie_pct": 86.67,
+          "b3_survie_pct": 100.0,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HEI": {
+          "n": 4,
+          "b2_survie_pct": 73.33,
+          "b3_survie_pct": 74.17,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N6-HMEOIR": {
+          "n": 4,
+          "b2_survie_pct": 81.67,
+          "b3_survie_pct": 85.0,
+          "b2_sommeil_pct": 50.0,
+          "b3_sommeil_pct": 0.0
+        }
+      },
+      "micro_forks": {
+        "dv_2_1_vs_b0": {
+          "n": 20,
+          "mean_dv": -0.0055,
+          "ci95": 0.0178
+        },
+        "dv_2_1_reve": {
+          "n": 15,
+          "mean_dv": 0.0061,
+          "ci95": 0.017
+        },
+        "dv_furt_rp": {
+          "n": 8,
+          "mean_dv": 0.0106,
+          "ci95": 0.0327
+        },
+        "dv_furt_rs": {
+          "n": 20,
+          "mean_dv": 0.0253,
+          "ci95": 0.0342
+        },
+        "dv_6_1_enrac": {
+          "n": 12,
+          "mean_dv": 0.0201,
+          "ci95": 0.0189
+        },
+        "dv_gpari": {
+          "n": 18,
+          "mean_dv": -0.0056,
+          "ci95": 0.0223
+        }
+      }
+    },
+    "C3_60PIONS": {
+      "n_games": 40,
+      "b2_strat_survie_pct": 76.18,
+      "b3_strat_survie_pct": 82.87,
+      "delta_b3_minus_b2_survie_pts": 6.69,
+      "delta_b3_minus_b2_survie_ci95": 2.75,
+      "b2_strat_sommeil_pct": 7.5,
+      "b3_strat_sommeil_pct": 2.5,
+      "delta_b3_minus_b2_sommeil_pts": -5.0,
+      "b2_strat_eveil_pct": 5.0,
+      "b3_strat_eveil_pct": 5.0,
+      "b3_fiddliness": 2.471,
+      "b3_sabotage_cible_3_2": {
+        "n": 178,
+        "refroidir_pct": 67.98,
+        "reculer_pct": 32.02
+      },
+      "focus_assises": {
+        "N3-HMI": {
+          "n": 4,
+          "b2_survie_pct": 69.17,
+          "b3_survie_pct": 80.0,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HOI": {
+          "n": 4,
+          "b2_survie_pct": 71.67,
+          "b3_survie_pct": 86.67,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-ROI": {
+          "n": 4,
+          "b2_survie_pct": 82.5,
+          "b3_survie_pct": 90.83,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HEI": {
+          "n": 4,
+          "b2_survie_pct": 74.17,
+          "b3_survie_pct": 80.83,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N6-HMEOIR": {
+          "n": 4,
+          "b2_survie_pct": 80.83,
+          "b3_survie_pct": 85.83,
+          "b2_sommeil_pct": 25.0,
+          "b3_sommeil_pct": 25.0
+        }
+      },
+      "micro_forks": {
+        "dv_2_1_vs_b0": {
+          "n": 20,
+          "mean_dv": 0.0002,
+          "ci95": 0.0237
+        },
+        "dv_2_1_reve": {
+          "n": 15,
+          "mean_dv": 0.0085,
+          "ci95": 0.008
+        },
+        "dv_furt_rp": {
+          "n": 10,
+          "mean_dv": 0.0076,
+          "ci95": 0.0146
+        },
+        "dv_furt_rs": {
+          "n": 19,
+          "mean_dv": 0.0118,
+          "ci95": 0.0328
+        },
+        "dv_6_1_enrac": {
+          "n": 14,
+          "mean_dv": 0.0026,
+          "ci95": 0.0076
+        },
+        "dv_gpari": {
+          "n": 18,
+          "mean_dv": -0.0118,
+          "ci95": 0.0173
+        }
+      }
+    },
+    "C4_ORDRE_INIT": {
+      "n_games": 40,
+      "b2_strat_survie_pct": 75.56,
+      "b3_strat_survie_pct": 83.0,
+      "delta_b3_minus_b2_survie_pts": 7.44,
+      "delta_b3_minus_b2_survie_ci95": 3.83,
+      "b2_strat_sommeil_pct": 10.0,
+      "b3_strat_sommeil_pct": 2.5,
+      "delta_b3_minus_b2_sommeil_pts": -7.5,
+      "b2_strat_eveil_pct": 0.0,
+      "b3_strat_eveil_pct": 2.5,
+      "b3_fiddliness": 2.441,
+      "b3_sabotage_cible_3_2": {
+        "n": 196,
+        "refroidir_pct": 60.71,
+        "reculer_pct": 39.29
+      },
+      "focus_assises": {
+        "N3-HMI": {
+          "n": 4,
+          "b2_survie_pct": 61.36,
+          "b3_survie_pct": 79.55,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HOI": {
+          "n": 4,
+          "b2_survie_pct": 72.73,
+          "b3_survie_pct": 81.82,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-ROI": {
+          "n": 4,
+          "b2_survie_pct": 71.21,
+          "b3_survie_pct": 94.7,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N3-HEI": {
+          "n": 4,
+          "b2_survie_pct": 69.7,
+          "b3_survie_pct": 82.58,
+          "b2_sommeil_pct": 0.0,
+          "b3_sommeil_pct": 0.0
+        },
+        "N6-HMEOIR": {
+          "n": 4,
+          "b2_survie_pct": 84.85,
+          "b3_survie_pct": 82.95,
+          "b2_sommeil_pct": 25.0,
+          "b3_sommeil_pct": 0.0
+        }
+      },
+      "micro_forks": {
+        "dv_2_1_vs_b0": {
+          "n": 20,
+          "mean_dv": -0.003,
+          "ci95": 0.0124
+        },
+        "dv_2_1_reve": {
+          "n": 17,
+          "mean_dv": 0.017,
+          "ci95": 0.012
+        },
+        "dv_furt_rp": {
+          "n": 3,
+          "mean_dv": 0.0175,
+          "ci95": 0.046
+        },
+        "dv_furt_rs": {
+          "n": 20,
+          "mean_dv": 0.031,
+          "ci95": 0.0269
+        },
+        "dv_6_1_enrac": {
+          "n": 12,
+          "mean_dv": 0.0152,
+          "ci95": 0.0104
+        },
+        "dv_gpari": {
+          "n": 17,
+          "mean_dv": -0.0091,
+          "ci95": 0.0131
+        }
+      }
+    }
+  },
+  "bloc_d_loo_r7_g2_g9": {
+    "R7": {
+      "V6_4_REF": {
+        "n_pairs": 120,
+        "delta_survie_pts": 0.69,
+        "delta_survie_ci95": 1.7,
+        "delta_comm4_pts": 0.69,
+        "delta_sommeil_pts": 13.33,
+        "delta_ratissage_pts": -0.83,
+        "mean_activations": 1.93,
+        "pct_pairs_rk1": 10.0,
+        "delta_survie_when_rk1_pts": -2.87,
+        "mean_rk1_reversals_when_rk1": 0.0
+      },
+      "C1_1ARBRE": {
+        "n_pairs": 120,
+        "delta_survie_pts": 2.21,
+        "delta_survie_ci95": 1.55,
+        "delta_comm4_pts": 2.48,
+        "delta_sommeil_pts": 3.33,
+        "delta_ratissage_pts": -5.83,
+        "mean_activations": 1.62,
+        "pct_pairs_rk1": 8.33,
+        "delta_survie_when_rk1_pts": 10.82,
+        "mean_rk1_reversals_when_rk1": 0.3
+      },
+      "C2_1SOUCHE": {
+        "n_pairs": 120,
+        "delta_survie_pts": 2.51,
+        "delta_survie_ci95": 1.96,
+        "delta_comm4_pts": 2.38,
+        "delta_sommeil_pts": 0.83,
+        "delta_ratissage_pts": -4.17,
+        "mean_activations": 1.52,
+        "pct_pairs_rk1": 6.67,
+        "delta_survie_when_rk1_pts": 7.56,
+        "mean_rk1_reversals_when_rk1": 0.12
+      },
+      "C3_60PIONS": {
+        "n_pairs": 120,
+        "delta_survie_pts": 3.15,
+        "delta_survie_ci95": 1.59,
+        "delta_comm4_pts": 3.29,
+        "delta_sommeil_pts": 9.17,
+        "delta_ratissage_pts": -5.83,
+        "mean_activations": 1.54,
+        "pct_pairs_rk1": 8.33,
+        "delta_survie_when_rk1_pts": 5.85,
+        "mean_rk1_reversals_when_rk1": 0.2
+      },
+      "C4_ORDRE_INIT": {
+        "n_pairs": 120,
+        "delta_survie_pts": 3.21,
+        "delta_survie_ci95": 1.3,
+        "delta_comm4_pts": 3.73,
+        "delta_sommeil_pts": 5.0,
+        "delta_ratissage_pts": -6.67,
+        "mean_activations": 1.42,
+        "pct_pairs_rk1": 9.17,
+        "delta_survie_when_rk1_pts": 3.42,
+        "mean_rk1_reversals_when_rk1": 0.0
+      }
+    },
+    "G2": {
+      "V6_4_REF": {
+        "n_pairs": 120,
+        "delta_survie_pts": -1.2,
+        "delta_survie_ci95": 1.27,
+        "delta_comm4_pts": -1.2,
+        "delta_sommeil_pts": -1.67,
+        "delta_ratissage_pts": -2.5,
+        "mean_activations": 0.83
+      },
+      "C1_1ARBRE": {
+        "n_pairs": 120,
+        "delta_survie_pts": -1.47,
+        "delta_survie_ci95": 1.0,
+        "delta_comm4_pts": -1.46,
+        "delta_sommeil_pts": -7.5,
+        "delta_ratissage_pts": 3.33,
+        "mean_activations": 1.02
+      },
+      "C2_1SOUCHE": {
+        "n_pairs": 120,
+        "delta_survie_pts": -1.13,
+        "delta_survie_ci95": 1.3,
+        "delta_comm4_pts": -1.2,
+        "delta_sommeil_pts": -0.83,
+        "delta_ratissage_pts": -0.83,
+        "mean_activations": 0.86
+      },
+      "C3_60PIONS": {
+        "n_pairs": 120,
+        "delta_survie_pts": -1.86,
+        "delta_survie_ci95": 1.05,
+        "delta_comm4_pts": -1.91,
+        "delta_sommeil_pts": -5.0,
+        "delta_ratissage_pts": 10.83,
+        "mean_activations": 0.85
+      },
+      "C4_ORDRE_INIT": {
+        "n_pairs": 120,
+        "delta_survie_pts": -0.37,
+        "delta_survie_ci95": 0.88,
+        "delta_comm4_pts": -0.5,
+        "delta_sommeil_pts": -3.33,
+        "delta_ratissage_pts": 4.17,
+        "mean_activations": 0.81
+      }
+    },
+    "G9": {
+      "V6_4_REF": {
+        "n_pairs": 120,
+        "delta_survie_pts": -1.16,
+        "delta_survie_ci95": 1.15,
+        "delta_comm4_pts": -1.16,
+        "delta_sommeil_pts": 1.67,
+        "delta_ratissage_pts": 0.83,
+        "mean_activations": 1.09
+      },
+      "C1_1ARBRE": {
+        "n_pairs": 120,
+        "delta_survie_pts": -0.35,
+        "delta_survie_ci95": 1.01,
+        "delta_comm4_pts": -0.25,
+        "delta_sommeil_pts": 0.83,
+        "delta_ratissage_pts": 4.17,
+        "mean_activations": 1.38
+      },
+      "C2_1SOUCHE": {
+        "n_pairs": 120,
+        "delta_survie_pts": -0.82,
+        "delta_survie_ci95": 1.28,
+        "delta_comm4_pts": -0.58,
+        "delta_sommeil_pts": -5.83,
+        "delta_ratissage_pts": 0.83,
+        "mean_activations": 1.24
+      },
+      "C3_60PIONS": {
+        "n_pairs": 120,
+        "delta_survie_pts": -0.75,
+        "delta_survie_ci95": 0.94,
+        "delta_comm4_pts": -0.75,
+        "delta_sommeil_pts": 4.17,
+        "delta_ratissage_pts": 4.17,
+        "mean_activations": 1.25
+      },
+      "C4_ORDRE_INIT": {
+        "n_pairs": 120,
+        "delta_survie_pts": -0.18,
+        "delta_survie_ci95": 0.85,
+        "delta_comm4_pts": -0.29,
+        "delta_sommeil_pts": -1.67,
+        "delta_ratissage_pts": -2.5,
+        "mean_activations": 1.17
+      }
+    }
+  },
+  "bloc_e_focus_assises_b2": {
+    "V6_4_REF": {
+      "N3-HMI": {
+        "n_games": 23,
+        "survie_pct": 48.55,
+        "survie_ci95": 4.12,
+        "survie_comm4_pct": 48.55,
+        "cvar20_pct": 34.0,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 39.13
+      },
+      "N3-HOI": {
+        "n_games": 23,
+        "survie_pct": 58.41,
+        "survie_ci95": 5.32,
+        "survie_comm4_pct": 58.41,
+        "cvar20_pct": 38.67,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 30.43
+      },
+      "N3-ROI": {
+        "n_games": 23,
+        "survie_pct": 77.54,
+        "survie_ci95": 4.35,
+        "survie_comm4_pct": 77.54,
+        "cvar20_pct": 62.0,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 34.78
+      },
+      "N3-HEI": {
+        "n_games": 23,
+        "survie_pct": 58.7,
+        "survie_ci95": 3.33,
+        "survie_comm4_pct": 58.7,
+        "cvar20_pct": 48.0,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 30.43
+      },
+      "N6-HMEOIR": {
+        "n_games": 23,
+        "survie_pct": 73.84,
+        "survie_ci95": 3.98,
+        "survie_comm4_pct": 73.84,
+        "cvar20_pct": 59.67,
+        "sommeil_pct": 21.74,
+        "ratissage_pct": 26.09
+      }
+    },
+    "C1_1ARBRE": {
+      "N3-HMI": {
+        "n_games": 23,
+        "survie_pct": 54.41,
+        "survie_ci95": 5.52,
+        "survie_comm4_pct": 50.58,
+        "cvar20_pct": 35.15,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 78.26
+      },
+      "N3-HOI": {
+        "n_games": 23,
+        "survie_pct": 63.11,
+        "survie_ci95": 4.91,
+        "survie_comm4_pct": 60.29,
+        "cvar20_pct": 45.45,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 56.52
+      },
+      "N3-ROI": {
+        "n_games": 23,
+        "survie_pct": 82.61,
+        "survie_ci95": 2.95,
+        "survie_comm4_pct": 81.01,
+        "cvar20_pct": 72.12,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 30.43
+      },
+      "N3-HEI": {
+        "n_games": 23,
+        "survie_pct": 67.06,
+        "survie_ci95": 3.59,
+        "survie_comm4_pct": 64.78,
+        "cvar20_pct": 53.94,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 56.52
+      },
+      "N6-HMEOIR": {
+        "n_games": 23,
+        "survie_pct": 79.97,
+        "survie_ci95": 2.78,
+        "survie_comm4_pct": 78.62,
+        "cvar20_pct": 70.61,
+        "sommeil_pct": 30.43,
+        "ratissage_pct": 52.17
+      }
+    },
+    "C2_1SOUCHE": {
+      "N3-HMI": {
+        "n_games": 23,
+        "survie_pct": 52.32,
+        "survie_ci95": 6.49,
+        "survie_comm4_pct": 46.96,
+        "cvar20_pct": 30.0,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 78.26
+      },
+      "N3-HOI": {
+        "n_games": 23,
+        "survie_pct": 64.35,
+        "survie_ci95": 5.44,
+        "survie_comm4_pct": 59.13,
+        "cvar20_pct": 44.67,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 60.87
+      },
+      "N3-ROI": {
+        "n_games": 23,
+        "survie_pct": 90.87,
+        "survie_ci95": 3.9,
+        "survie_comm4_pct": 81.59,
+        "cvar20_pct": 76.67,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 26.09
+      },
+      "N3-HEI": {
+        "n_games": 23,
+        "survie_pct": 66.81,
+        "survie_ci95": 3.99,
+        "survie_comm4_pct": 60.87,
+        "cvar20_pct": 52.67,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 56.52
+      },
+      "N6-HMEOIR": {
+        "n_games": 23,
+        "survie_pct": 82.32,
+        "survie_ci95": 3.04,
+        "survie_comm4_pct": 77.54,
+        "cvar20_pct": 71.33,
+        "sommeil_pct": 26.09,
+        "ratissage_pct": 52.17
+      }
+    },
+    "C3_60PIONS": {
+      "N3-HMI": {
+        "n_games": 23,
+        "survie_pct": 59.28,
+        "survie_ci95": 5.46,
+        "survie_comm4_pct": 55.72,
+        "cvar20_pct": 40.0,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 73.91
+      },
+      "N3-HOI": {
+        "n_games": 23,
+        "survie_pct": 70.14,
+        "survie_ci95": 4.01,
+        "survie_comm4_pct": 67.79,
+        "cvar20_pct": 56.0,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 60.87
+      },
+      "N3-ROI": {
+        "n_games": 23,
+        "survie_pct": 83.77,
+        "survie_ci95": 2.8,
+        "survie_comm4_pct": 82.13,
+        "cvar20_pct": 74.0,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 21.74
+      },
+      "N3-HEI": {
+        "n_games": 23,
+        "survie_pct": 70.72,
+        "survie_ci95": 3.21,
+        "survie_comm4_pct": 68.44,
+        "cvar20_pct": 60.67,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 52.17
+      },
+      "N6-HMEOIR": {
+        "n_games": 23,
+        "survie_pct": 81.74,
+        "survie_ci95": 2.18,
+        "survie_comm4_pct": 80.43,
+        "cvar20_pct": 74.67,
+        "sommeil_pct": 21.74,
+        "ratissage_pct": 52.17
+      }
+    },
+    "C4_ORDRE_INIT": {
+      "N3-HMI": {
+        "n_games": 23,
+        "survie_pct": 60.61,
+        "survie_ci95": 5.02,
+        "survie_comm4_pct": 57.97,
+        "cvar20_pct": 43.64,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 43.48
+      },
+      "N3-HOI": {
+        "n_games": 23,
+        "survie_pct": 68.38,
+        "survie_ci95": 5.24,
+        "survie_comm4_pct": 66.96,
+        "cvar20_pct": 51.52,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 34.78
+      },
+      "N3-ROI": {
+        "n_games": 23,
+        "survie_pct": 84.45,
+        "survie_ci95": 2.25,
+        "survie_comm4_pct": 83.48,
+        "cvar20_pct": 77.58,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 13.04
+      },
+      "N3-HEI": {
+        "n_games": 23,
+        "survie_pct": 69.17,
+        "survie_ci95": 4.2,
+        "survie_comm4_pct": 66.81,
+        "cvar20_pct": 56.36,
+        "sommeil_pct": 0.0,
+        "ratissage_pct": 47.83
+      },
+      "N6-HMEOIR": {
+        "n_games": 23,
+        "survie_pct": 82.35,
+        "survie_ci95": 2.37,
+        "survie_comm4_pct": 81.59,
+        "cvar20_pct": 74.55,
+        "sommeil_pct": 26.09,
+        "ratissage_pct": 17.39
+      }
+    }
+  }
+}

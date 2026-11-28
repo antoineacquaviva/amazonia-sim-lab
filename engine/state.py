@@ -1,4 +1,4 @@
-"""État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (v6.4)."""
+"""État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (v6.5)."""
 
 from __future__ import annotations
 
@@ -138,13 +138,13 @@ NUM_NIDS: int = 5  # M1..M5
 TRACK_LEN: int = 6
 DECK_SLOTS_CAPACITY: int = 64  # 32 octets * 2 nibbles (supporte N=6 + forte dilution Sabotage)
 
-# Châssis canonique unique v6.4 : P4_2233, Bulldozer p=1 / Abatteuse p=2, pari Gardiens max 2
-CANONICAL_PROFIL_PISTE: str = "P4_2233"
-CANONICAL_P_MAX: int = 4
-CANONICAL_DOTATION: tuple[int, ...] = (2, 2, 3, 3)
-CANONICAL_ARBRES_PAR_RAYON: int = 10
-BULLDOZER_INIT_PARCEL: int = 1
-ABATTEUSE_INIT_PARCEL: int = 2
+# Châssis canonique unique v6.5 : P5_12233 (11×N pions), Bulldozer p=2 / Abatteuse p=3, pari Gardiens max 2
+CANONICAL_PROFIL_PISTE: str = "P5_12233"
+CANONICAL_P_MAX: int = 5
+CANONICAL_DOTATION: tuple[int, ...] = (1, 2, 2, 3, 3)
+CANONICAL_ARBRES_PAR_RAYON: int = 11
+BULLDOZER_INIT_PARCEL: int = 2
+ABATTEUSE_INIT_PARCEL: int = 3
 GARDIEN_BET_CAP: int = 2
 
 # Piste des Gardiens v6.4 : 6 icônes dédiées directes sans balayage (Résonance en 6e position)
@@ -354,16 +354,18 @@ class TactiqueSpec:
     est_ratissage_profil: bool
 
 
+# Réglette atomique fixe v6.5 (« 1 activation = 1 cible = 1 parade », zéro mod_seuil -1)
+# 1/4 Devant (+ avancée) · 2/5 Sur place · 3/6 Derrière
 TACTIQUES_SPEC: dict[int, TactiqueSpec] = {
-    1: TactiqueSpec(1, "T1", ("SUR_PLACE",), 0, 0, 0, False),
-    2: TactiqueSpec(2, "T2", ("DEVANT",), 0, 0, 0, False),
-    3: TactiqueSpec(3, "T3", ("SUR_PLACE", "DEVANT"), 1, 0, -1, False),
-    4: TactiqueSpec(4, "T4", ("SUR_PLACE",), 0, 0, 0, False),
-    5: TactiqueSpec(5, "T5", ("DEVANT",), 0, 0, 0, False),
-    6: TactiqueSpec(6, "T6", ("SUR_PLACE", "DEVANT"), 1, 0, -1, False),
+    1: TactiqueSpec(1, "T1", ("DEVANT",), 1, 0, 0, False),
+    2: TactiqueSpec(2, "T2", ("SUR_PLACE",), 0, 0, 0, False),
+    3: TactiqueSpec(3, "T3", ("DERRIERE",), 0, 0, 0, False),
+    4: TactiqueSpec(4, "T4", ("DEVANT",), 1, 0, 0, False),
+    5: TactiqueSpec(5, "T5", ("SUR_PLACE",), 0, 0, 0, False),
+    6: TactiqueSpec(6, "T6", ("DERRIERE",), 0, 0, 0, False),
 }
 
-# Profil Ratissage v6.0 : détaché de la case 1, en mode ASSAUT permanent (Sur place, mod_seuil=0)
+# Profil Ratissage : détaché de la réglette, en mode ASSAUT permanent (Sur place, mod_seuil=0)
 RATISSAGE_TACTIQUE_SPEC: TactiqueSpec = TactiqueSpec(
     0, "RATISSAGE", ("SUR_PLACE",), 0, 0, 0, True
 )
@@ -576,7 +578,6 @@ class _Mem:
     TRANS_V6_4_FLAGS: int = _Layout.alloc(1, "TRANS_V6_4_FLAGS")
     TRANS_OISEAU_PERCHOIR: int = _Layout.alloc(1, "TRANS_OISEAU_PERCHOIR")  # bits 0..1 = face, bit 2 = kind, 3..5 = idx, 6 = locked
     TRANS_ALTERED_SEATS_MASK: int = _Layout.alloc(1, "TRANS_ALTERED_SEATS_MASK")  # bits 0..5 = sièges altérés en 3.2
-    TRANS_PUSHED_HEART_MASK: int = _Layout.alloc(2, "TRANS_PUSHED_HEART_MASK")  # 12 bits = machines poussées vers cœur en 5.1
     TRANS_MACHINE_ETOUFFEE_MASK: int = _Layout.alloc(2, "TRANS_MACHINE_ETOUFFEE_MASK")  # 12 bits = machines Étouffées (90°) ce tour
     TRANS_MACHINE_FACEDOWN_MASK: int = _Layout.alloc(2, "TRANS_MACHINE_FACEDOWN_MASK")  # 12 bits = jetons Machine face cachée (R2 = 0 en m(r))
     TRANSIENT_END: int = _Layout._cursor
@@ -603,7 +604,7 @@ def get_layout_report() -> dict[str, Any]:
 
 @dataclass(frozen=True, slots=True)
 class GameConfig:
-    """Configuration immuable d'une partie sur le socle canonique v6.4 (`P4_2233`, Mode 1..4)."""
+    """Configuration immuable d'une partie (socle canonique unique v6.5 P5_12233, Mode 1..4)."""
 
     n_players: int = 4
     mode: int = 2
@@ -619,8 +620,10 @@ class GameConfig:
     # Drapeau optionnel de comparaison B0' (socle symétrique pur sans 3+3 ni Enracinement)
     symmetric_core_only: bool = False
 
-    # Champs dérivés immuables calculés à l'initialisation
+    # Châssis canonique unique v6.5 (P5_12233 : 1-2-2-3-3, 11×N, Bulldozer p=2 / Abatteuse p=3)
     profil_piste: str = CANONICAL_PROFIL_PISTE
+
+    # Champs dérivés immuables calculés à l'initialisation
     p_max: int = CANONICAL_P_MAX
     dotation_arbres: tuple[int, ...] = CANONICAL_DOTATION
     lisiere_slots: tuple[str, ...] = ()
@@ -633,7 +636,8 @@ class GameConfig:
         assert 3 <= self.n_players <= MAX_N, f"n_players invalide : {self.n_players}"
         assert self.mode in (1, 2, 3, 4), f"mode invalide : {self.mode}"
         assert self.profil_piste == CANONICAL_PROFIL_PISTE, (
-            f"Châssis scellé v6.2 unique : attendu {CANONICAL_PROFIL_PISTE}, reçu {self.profil_piste}"
+            f"Seul le châssis canonique {CANONICAL_PROFIL_PISTE} est autorisé en v6.5 "
+            f"(reçu : {self.profil_piste})"
         )
         assert 0 <= self.coordonnateur_initial < self.n_players
 
@@ -674,6 +678,28 @@ class GameConfig:
             object.__setattr__(self, "lisiere_slots", tuple(slots))
             object.__setattr__(self, "total_gardiens_partie", g_count)
             object.__setattr__(self, "total_reves_partie", r_count)
+
+    def tactique_spec(self, code: int) -> TactiqueSpec:
+        """Retourne le `TactiqueSpec` du rang `1..6` de la réglette atomique fixe v6.5."""
+        return TACTIQUES_SPEC[code]
+
+    def seuil_base_parcel(self, p: int) -> int:
+        """Retourne le Seuil de Parade gravé de la parcelle `p` (1..5 : 1-2-2-3-3)."""
+        return CANONICAL_DOTATION[p - 1]
+
+    def parcel_token_cap(self, p: int) -> int:
+        """Retourne le plafond physique Arbres+Souches de la parcelle `p` (1..5 : 1-2-2-3-3)."""
+        return CANONICAL_DOTATION[p - 1]
+
+    @property
+    def common_4_parcels(self) -> tuple[int, ...]:
+        """Indices des 4 parcelles communes de comparaison v6.4/v6.5 (`p=2..5`, dotation 2-2-3-3)."""
+        return (2, 3, 4, 5)
+
+    @property
+    def common_4_init_trees_per_ray(self) -> int:
+        """Nombre d'Arbres debout initiaux par rayon sur les 4 parcelles communes (10)."""
+        return 10
 
     @property
     def has_insectes_peuple(self) -> bool:
@@ -1748,10 +1774,10 @@ class GameState:
 
         self.triggers_lit = 0
 
-        # Parcelles Forêt (châssis canonique P4_2233 : 2-2-3-3 Arbres, 0 Souche)
+        # Parcelles Forêt (dotation canonique P5_12233 : 1-2-2-3-3 Arbres debout, 0 Souche)
         for r in range(n):
-            for p in range(1, CANONICAL_P_MAX + 1):
-                self.set_parcel_arbres_souches(r, p, CANONICAL_DOTATION[p - 1], 0)
+            for p in range(1, cfg.p_max + 1):
+                self.set_parcel_arbres_souches(r, p, cfg.dotation_arbres[p - 1], 0)
 
         # Tuiles de Synergie en lisière (Mode 2+)
         if cfg.mode >= 2:
@@ -1762,7 +1788,7 @@ class GameState:
         for rank_idx in range(TRACK_LEN):
             self.set_tactique_at_rank(rank_idx, rank_idx + 1)
 
-        # Machines : départ décalé canonique v6.1 (Bulldozer p=1, Abatteuse p=2, face normale)
+        # Machines : départ décalé canonique v6.5 (Bulldozer en p=2 / Abatteuse en p=3)
         for r in range(n):
             self.set_machine_pos_status(
                 r, MACHINE_ABATTEUSE, ABATTEUSE_INIT_PARCEL, MACHINE_STATUS_NORMAL
@@ -2071,6 +2097,15 @@ class GameState:
     def total_arbres_plateau(self) -> int:
         return sum(self.total_arbres_rayon(r) for r in range(self.cfg.n_players))
 
+    def total_arbres_communs_plateau(self) -> int:
+        """Nombre total d'Arbres debout sur les 4 parcelles communes (p=1..4 en P4, p=2..5 en P5)."""
+        parcels = self.cfg.common_4_parcels
+        return sum(
+            self.get_parcel_arbres(r, p)
+            for r in range(self.cfg.n_players)
+            for p in parcels
+        )
+
     def total_power_tokens_plateau(self) -> int:
         """Somme totale des jetons Puissance (rouges physiques) portés par les machines actives."""
         total = 0
@@ -2080,6 +2115,17 @@ class GameState:
                 if st != MACHINE_STATUS_RETIRED and pos > 0:
                     r_tok, _ = self.get_machine_tokens(r, mt)
                     total += r_tok
+        return total
+
+    def total_blue_tokens_plateau(self) -> int:
+        """Somme totale des jetons Bleus (Surchauffe) portés par les machines actives."""
+        total = 0
+        for r in range(self.cfg.n_players):
+            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                pos, st, _ = self.get_machine_pos_status(r, mt)
+                if st != MACHINE_STATUS_RETIRED and pos > 0:
+                    _, b_tok = self.get_machine_tokens(r, mt)
+                    total += b_tok
         return total
 
     # ------------------------------------------------------------------
@@ -3757,24 +3803,6 @@ class GameState:
             if b != 0 and (b & 0x40):
                 return True
         return False
-
-    def was_machine_pushed_heart_this_turn(self, ray: int, m_type: int) -> bool:
-        """Vrai si une création de Route en bordure a déjà poussé cette machine vers le cœur (INV-13)."""
-        m_idx = self._machine_idx(ray, m_type)
-        mask = self._buf[_Mem.TRANS_PUSHED_HEART_MASK] | (
-            self._buf[_Mem.TRANS_PUSHED_HEART_MASK + 1] << 8
-        )
-        return bool(mask & (1 << m_idx))
-
-    def mark_machine_pushed_heart_this_turn(self, ray: int, m_type: int) -> None:
-        """Marque la machine comme déjà poussée d'1 parcelle vers le cœur sur création de Route en bordure."""
-        m_idx = self._machine_idx(ray, m_type)
-        mask = self._buf[_Mem.TRANS_PUSHED_HEART_MASK] | (
-            self._buf[_Mem.TRANS_PUSHED_HEART_MASK + 1] << 8
-        )
-        mask |= 1 << m_idx
-        self._buf[_Mem.TRANS_PUSHED_HEART_MASK] = mask & 0xFF
-        self._buf[_Mem.TRANS_PUSHED_HEART_MASK + 1] = (mask >> 8) & 0xFF
 
     def reset_transient_modifiers(self) -> None:
         """Remet intégralement à zéro la plage dédiée de modificateurs transitoires en 6.2."""

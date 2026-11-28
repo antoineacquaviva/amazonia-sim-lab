@@ -167,7 +167,7 @@ def test_v6_1_macro_and_micro_forks_digest_coverage(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     plan = resolve_manifest_plan(manifest)
 
-    assert plan["profil_piste"] == "P4_2233"
+    assert plan["profil_piste"] == "P5_12233"
     assert len(plan["profile_variants"]) == 1
     assert {v["variant_id"] for v in plan["profile_variants"]} == {"BASE"}
     assert plan["total_configurations"] == 12

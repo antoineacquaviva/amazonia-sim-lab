@@ -34,17 +34,17 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_v6_1_canonical_chassis_locked_p4_2233() -> None:
-    """En v6.1, le socle exécute directement le châssis unique P4_2233 sans commutateurs obsolètes."""
+    """Le socle exécute directement le châssis unique P5_12233 sans commutateurs obsolètes."""
     cfg = GameConfig(n_players=4, mode=2, peuples=("M", "R", "H", "E"), exp_seed=6101)
-    assert cfg.profil_piste == CANONICAL_PROFIL_PISTE == "P4_2233"
-    assert cfg.p_max == CANONICAL_P_MAX == 4
-    assert cfg.dotation_arbres == CANONICAL_DOTATION == (2, 2, 3, 3)
+    assert cfg.profil_piste == CANONICAL_PROFIL_PISTE == "P5_12233"
+    assert cfg.p_max == CANONICAL_P_MAX == 5
+    assert cfg.dotation_arbres == CANONICAL_DOTATION == (1, 2, 2, 3, 3)
 
 
 def test_v6_1_cross_table_digest_by_variant_x_bot_x_n_players(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Valide validation_socle_v6_1.json (P4_2233) et by_variant_x_bot_x_n_players."""
+    """Valide validation_socle_v6_1.json (P5_12233) et by_variant_x_bot_x_n_players."""
     import campaigns.digest_builder as db_mod
 
     manifest_path = ROOT / "campaigns" / "manifests" / "validation_socle_v6_1.json"
@@ -56,7 +56,7 @@ def test_v6_1_cross_table_digest_by_variant_x_bot_x_n_players(
     assert plan["mode"] == 2
     assert plan["bots"] == ("B0", "B1", "B2")
     assert list(plan["player_counts"]) == [3, 4, 5, 6]
-    assert plan["profil_piste"] == "P4_2233"
+    assert plan["profil_piste"] == "P5_12233"
     assert all(u["n_animaux_sauvages"] >= 1 for u in plan["units"])
     assert len({frozenset(u["peuples"]) for u in plan["units"]}) == 41
     assert len({u["peuples"] for u in plan["units"] if u["n_players"] == 6}) >= 20

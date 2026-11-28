@@ -1,6 +1,6 @@
-# Socle v6.4 (schema_version = 6.4.0) — Noyau scellé Phase B Jalons 4 & 5 (Canon v6.4 30 tuiles ACTIVE_VERIFIED, 54 témoins, INV-01..INV-22, 0 mem_debt Mode 4)
+# Noyau déterministe Amazonia v6.5.0 (Option C1 : P5_12233 11×N, Bulldozer p=2 / Abatteuse p=3, réglette atomique 1/4 Devant · 2/5 Sur place · 3/6 Derrière)
 # Empreintes SHA-256 vérifiées par la porte [1/10] de verify_lot.py.
 ddf935cce779b6feef99a735c8ef511bd10879e5caffae72f4591a256bee91cd  engine/rng.py
-a58830576bba131e60d59fffa16bec9f3bd6b50da0bd0f5f4af63efbab26662a  engine/state.py
-b931842c940968f260acd82156370d68d81a7a44daf9ed6eced1c1e3392642b4  engine/primitives.py
-8e5b5bfe4240c45b1268f5e75daad6554e321cfa9cd707fd4c978717d27674f3  engine/core_engine.py
+13dc58e7bdaabbb2dba262ec03aaa5cb812217498c881629c2a027d023ec7c4b  engine/state.py
+cf43bd525109812be86cce75dbc045deb2869d7600b2c1efeaa1f99281fcdf60  engine/primitives.py
+267956e8a274171a536bdc77b959e8576d6da27e84fb307cb8c47e7c1b3de40f  engine/core_engine.py

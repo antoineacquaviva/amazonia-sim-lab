@@ -97,7 +97,7 @@ def test_v5_5_all_30_active_tiles_and_native_migrations_registered() -> None:
     assert expected_migrations <= registered
 
     bundle = load_spec_bundle()
-    assert bundle["meta"]["schema_version"] == "6.4.0"
+    assert bundle["meta"]["schema_version"] == "6.5.0"
     assert len(bundle["catalogue_tuiles"]) == 30
     for slot_id, prof in expected_30:
         assert slot_id in bundle["catalogue_tuiles"]
@@ -110,7 +110,7 @@ def test_v5_5_all_30_active_tiles_and_native_migrations_registered() -> None:
 
 
 def test_v5_5_double_activation_g9_a_and_face2_only_in_5_3_on_bet_won() -> None:
-    """Double activation sur Gardien Canon v6.4 (G10:A Matamata) & passage Face 2 uniquement en 5.3."""
+    """Double activation sur Gardien Canon v6.5 (G10:A Matamata) & passage Face 2 uniquement en 5.3."""
     cfg = GameConfig(
         n_players=4,
         mode=4,
@@ -211,7 +211,7 @@ def test_v5_5_double_activation_g6_a_g8_a_and_g11_a_f2() -> None:
     st8.place_defender_foret(2, 0, 0, 2, FACE_DEFINITIF)
     st8.place_defender_foret(3, 0, 0, 2, FACE_DEFINITIF)
     st8.set_machine_pos_status(0, MACHINE_ABATTEUSE, 3, MACHINE_STATUS_NORMAL)
-    st8.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 4, 1, 1)
+    st8.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 4, 2, 2)  # T2 = Sur place en v6.5
     st8.place_defender_gardien_pari(0, 1, FACE_DEFINITIF)
     st8.place_defender_gardien_pari(1, 1, FACE_DEFINITIF)
 
@@ -230,7 +230,9 @@ def test_v5_5_double_activation_g6_a_g8_a_and_g11_a_f2() -> None:
     st11.set_gardien_at_case(1, 5, face=2)
     st11.set_oiseau_perchoir_signal(PLUME_CHAUD, PLUME_KIND_RAY, 0)
     st11.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    st11.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 3, 3, 3, 3)  # T3 : SUR_PLACE (p1) + DEVANT (p2)
+    st11.set_machine_pos_status(0, MACHINE_BULLDOZER, 3, MACHINE_STATUS_NORMAL)
+    st11.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 1, 1, 1)  # T1 Devant -> cible p=2
+    st11.set_player_hand(1, machine_card_code(0, MACHINE_BULLDOZER), 2, 2, 2, 2)  # T2 Sur place -> cible p=3
     st11.place_defender_gardien_pari(0, 1, FACE_DEFINITIF)
     st11.place_defender_gardien_pari(1, 1, FACE_DEFINITIF)
 
@@ -241,12 +243,12 @@ def test_v5_5_double_activation_g6_a_g8_a_and_g11_a_f2() -> None:
     assert sweep_gardiens(st11) == 1
     _resolve_pending_decisions(st11, prefer_non_pass=True)
 
-    traps_r0 = sum(1 for p in range(1, 5) if st11.get_parcel_piege(0, p) == PIEGE_ACTIF)
+    traps_r0 = sum(1 for p in range(1, 6) if st11.get_parcel_piege(0, p) == PIEGE_ACTIF)
     assert traps_r0 == 2
 
 
 # ---------------------------------------------------------------------------
-# 3. Partition stricte des déclencheurs sur effets de tuiles & M2/M4 Canon v6.4
+# 3. Partition stricte des déclencheurs sur effets de tuiles & M2/M4 Canon v6.5
 # ---------------------------------------------------------------------------
 
 
@@ -258,15 +260,15 @@ def test_v5_5_tile_effects_strict_trigger_partition_and_m2_physical_red() -> Non
 
     # G5:A pose un Piège sur une parcelle ciblée du rayon Perchoir sans allumer le déclencheur 2 (Piégeage)
     st.set_oiseau_perchoir_signal(PLUME_CHAUD, PLUME_KIND_RAY, 0)
-    st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    st.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 1, 1, 1)
+    st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
+    st.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 2, 2, 2)  # T2 Sur place -> cible p=2
     st.set_gardien_at_case(1, 5, face=1)
     st.place_defender_gardien_pari(0, 1, FACE_DEFINITIF)
     st.triggers_lit = 0
     st.light_trigger(1)
     assert sweep_gardiens(st) == 1
     _resolve_pending_decisions(st)
-    assert st.get_parcel_piege(0, 1) == PIEGE_ACTIF
+    assert st.get_parcel_piege(0, 2) == PIEGE_ACTIF
     assert not st.is_trigger_lit(2)
 
     # G13:A F1 éventre un Nid >= 2 (-1/+2 Insectes) sans allumer le déclencheur 5 (Insecte)
@@ -325,28 +327,28 @@ def test_v5_5_defense_attribution_exact_counters() -> None:
     assert ts_32.da_insecte_bug_deviation == 1
     assert ts_32.da_reve_annulation == 1
 
-    # B) 5.1 : Piège autonome + Parade classique + Parade avec Insectes + 0 Repousse Finale de base (v6.1)
+    # B) 5.1 : Piège autonome + Parade classique + Parade avec Insectes + 0 Repousse Finale de base
     cfg_51 = GameConfig(n_players=4, mode=2, peuples=("M", "R", "O", "I"), exp_seed=5508)
     st_51 = GameState(cfg_51)
-    # T1 attaque SUR_PLACE (mod_seuil=0) ; dotation P4 p=1 est 2 arbres -> seuil 2
-    # Siège 0 : Piège autonome sur (0,1)
-    st_51.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    st_51.set_parcel_piege(0, 1, PIEGE_ACTIF)
-    st_51.set_parcel_defenseurs(0, 1, 0)
-    st_51.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 6, 1, 1)
-    # Siège 1 : Parade classique (2 Défenseurs seuls, 0 Insecte) sur (1,1)
-    st_51.set_machine_pos_status(1, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    st_51.set_parcel_defenseurs(1, 1, 2)
-    st_51.set_player_hand(1, machine_card_code(1, MACHINE_ABATTEUSE), 1, 6, 1, 1)
-    # Siège 2 : Parade avec Insectes (1 Défenseur + 1 Insecte = 2 >= seuil 2) sur (2,1)
-    st_51.set_machine_pos_status(2, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    st_51.set_parcel_defenseurs(2, 1, 1)
-    st_51.set_parcel_insectes(2, 1, 1)
-    st_51.set_player_hand(2, machine_card_code(2, MACHINE_ABATTEUSE), 1, 6, 1, 1)
+    # T2 attaque SUR_PLACE (mod_seuil=0) ; dotation P5_12233 p=2 est 2 arbres -> seuil 2
+    # Siège 0 : Piège autonome sur (0,2)
+    st_51.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
+    st_51.set_parcel_piege(0, 2, PIEGE_ACTIF)
+    st_51.set_parcel_defenseurs(0, 2, 0)
+    st_51.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 6, 2, 2)
+    # Siège 1 : Parade classique (2 Défenseurs seuls, 0 Insecte) sur (1,2)
+    st_51.set_machine_pos_status(1, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
+    st_51.set_parcel_defenseurs(1, 2, 2)
+    st_51.set_player_hand(1, machine_card_code(1, MACHINE_ABATTEUSE), 2, 6, 2, 2)
+    # Siège 2 : Parade avec Insectes (1 Défenseur + 1 Insecte = 2 >= seuil 2) sur (2,2)
+    st_51.set_machine_pos_status(2, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
+    st_51.set_parcel_defenseurs(2, 2, 1)
+    st_51.set_parcel_insectes(2, 2, 1)
+    st_51.set_player_hand(2, machine_card_code(2, MACHINE_ABATTEUSE), 2, 6, 2, 2)
     st_51.set_player_hand(3, 0, 0, 0, 0, 0)
-    # 1 Souche sur (3,1) -> 0 repousse automatique en v6.1
-    st_51.set_parcel_arbres_souches(3, 1, 1, 1)
-    st_51.set_parcel_defenseurs(3, 1, 1)
+    # 1 Souche sur (3,2) -> 0 repousse automatique
+    st_51.set_parcel_arbres_souches(3, 2, 1, 1)
+    st_51.set_parcel_defenseurs(3, 2, 1)
 
     st_51.step = STEP_5_1_TACTIQUES
     st_51.tour = 8
@@ -362,7 +364,7 @@ def test_v5_5_defense_attribution_exact_counters() -> None:
     assert ts_51.da_parade_avec_insectes == 1
     assert ts_51.da_arbres_repousse_finale == 0
 
-    # Vérification isolée : 0 Repousse Finale automatique en v6.1
+    # Vérification isolée : 0 Repousse Finale automatique
     st_rep = GameState(cfg_51)
     st_rep.set_parcel_arbres_souches(0, 1, 0, 2)
     st_rep.set_parcel_arbres_souches(1, 1, 1, 1)
@@ -389,9 +391,9 @@ def test_baseline_mode4_v5_5_manifest_plan() -> None:
     assert plan["mode"] == 4
     assert plan["bots"] == ("B0", "B1", "B2")
     assert list(plan["player_counts"]) == [3, 4, 5, 6]
-    assert plan["profil_piste"] == "P4_2233"
+    assert plan["profil_piste"] == "P5_12233"
     assert plan["include_full_tile_metrics"] is True
-    # 3 bots * 4 N * 1 profil = 12 configurations ; 12 * 120 = 1 440 parties (châssis unique P4_2233)
+    # 3 bots * 4 N * 1 profil = 12 configurations ; 12 * 120 = 1 440 parties (châssis unique P5_12233)
     assert plan["total_configurations"] == 12
     assert plan["total_games"] == 1440
     # Tous les 42 sous-ensembles distincts de Peuples (C(6,3)+C(6,4)+C(6,5)+C(6,6)) + multi-cercles miroirs à 4..6J
@@ -457,7 +459,7 @@ def test_local_mode4_multibot_micro_run_digest_has_32_tiles_and_defense_attribut
         job_wall_sec=1.0,
     )
     assert digest_path.exists() and prompt_path.exists() and parquet_path.exists()
-    assert digest["active_core_rules"]["version"] == "6.4.0"
+    assert digest["active_core_rules"]["version"] == "6.5.0"
     assert digest["totals"]["total_games"] == 3 * 2 * 20  # 120 parties
 
     # 1. Section defense_attribution complète + ventilation par bot (B0, B1, B2)

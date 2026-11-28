@@ -1,8 +1,8 @@
 {
   "meta": {
-    "schema_version": "6.4.0",
-    "source_studio_version": "v6.4",
-    "kernel_runtime_status": "SEALED_V6_4_ACTIVE_VERIFIED",
+    "schema_version": "6.5.0",
+    "source_studio_version": "v6.5",
+    "kernel_runtime_status": "SEALED_V6_5_ACTIVE_VERIFIED",
     "studio_sha256": {
       "catalog_v6_0.json": {
         "sha256": "87d0fe077616576cb916f8fd16fb999522b82a429c31ee2bd8488a0a9751e0a5",
@@ -15,13 +15,13 @@
         "source": "docs/data/spec_formelle_v6_0.json"
       },
       "amazonia_data_v6_0.js": {
-        "sha256": "469d55b2299267cba1149ffc555594a55adf9028c03a7c742d3d857a6058d579",
-        "bytes": 199387,
+        "sha256": "9efbc1af54d6eb115e4a49881895ee397436d84bb7c026e4479a4bb209ecaf38",
+        "bytes": 202931,
         "source": "docs/data/amazonia_data_v6_0.js"
       },
       "livret_v6_0.js": {
-        "sha256": "4dd266c5b78932ee2923a479761fd5863dc21166c225377d86d1b2571c93e419",
-        "bytes": 147799,
+        "sha256": "65c8782b64e1add617bcd3c0b48d31cde41ba53a23376780a5e768b873cece3e",
+        "bytes": 148964,
         "source": "docs/data/livret_v6_0.js"
       },
       "panels_v6_3_data.js": {
@@ -43,6 +43,21 @@
         "sha256": "613525ff9481f22bd821900e71eef254d94b0823aa34458374fd28bfe4c6395c",
         "bytes": 381055,
         "source": "docs/data/canon_v6_4_data.js"
+      },
+      "catalog_v6_5.json": {
+        "sha256": "ac4825cf538d962da8dabd4f7c2e79806722a706b0cb8174c98996e7d134da78",
+        "bytes": 33910,
+        "source": "docs/data/catalog_v6_5.json"
+      },
+      "spec_formelle_v6_5.json": {
+        "sha256": "12039a470d41b8ae6e64c1c4c14a9c8b5f18a0ad0812a5ca138d73c7488e3d77",
+        "bytes": 31004,
+        "source": "docs/data/spec_formelle_v6_5.json"
+      },
+      "canon_v6_5_data.js": {
+        "sha256": "e4aed83321965a731be4f38b0e82787a6b6f07c563f59af62486965bdaf24c56",
+        "bytes": 518649,
+        "source": "docs/data/canon_v6_5_data.js"
       }
     },
     "contracts_sha256": {
@@ -80,6 +95,21 @@
         "sha256": "5c01a6e4d7e8682e8418fe73cbcc8c74011bc278870c6ed0f842224202f40138",
         "bytes": 172764,
         "source": "contracts/tiles_canon_v6_3.json"
+      },
+      "rules_canon_v6_5.json": {
+        "sha256": "9bafc32c52e3e7cc51cb42648c320b237f44a53733131c173dd4f614317f4fce",
+        "bytes": 58860,
+        "source": "contracts/rules_canon_v6_5.json"
+      },
+      "physical_and_edge_invariants_v6_5.json": {
+        "sha256": "b4b2882db7907d8594f90d4fd95e83482eb4b996c6ccebd7ca9f32035adc61b7",
+        "bytes": 20496,
+        "source": "contracts/physical_and_edge_invariants_v6_5.json"
+      },
+      "tiles_canon_v6_5.json": {
+        "sha256": "3f87ff6a9389a3d147be978f148ae2d3748c198ad5a20e5e1125170014cd0ba7",
+        "bytes": 143818,
+        "source": "contracts/tiles_canon_v6_5.json"
       },
       "panels/panel_1.json": {
         "sha256": "f8e1d22a928627e988a6c4efc3e8b3a6b24e91dc97b240d2a5f36f48921b84db",
@@ -279,18 +309,19 @@
     ]
   },
   "chassis_canonique": {
-    "profil_piste": "P4_2233",
-    "p_max": 4,
+    "profil_piste": "P5_12233",
+    "p_max": 5,
     "dotation_arbres": [
+      1,
       2,
       2,
       3,
       3
     ],
-    "arbres_par_rayon": 10,
-    "placement_initial_machines": "BULLDOZER_P1_ABATTEUSE_P2",
-    "bulldozer_init_parcel": 1,
-    "abatteuse_init_parcel": 2,
+    "arbres_par_rayon": 11,
+    "placement_initial_machines": "BULLDOZER_P2_ABATTEUSE_P3",
+    "bulldozer_init_parcel": 2,
+    "abatteuse_init_parcel": 3,
     "offset_seuil_parade": 0,
     "synergie_binome_machines": "INDIVIDUELLE",
     "reve_ouverture_multiple": "UNIQUE_PAR_TOUR",
@@ -316,19 +347,21 @@
     "repousse_finale_base": 0,
     "tours_max": 8,
     "joueurs_min": 3,
-    "joueurs_max": 6
+    "joueurs_max": 6,
+    "reglette_tactiques_mode": "ATOMIQUE_1_CIBLE_DEV_SUR_DER",
+    "saut_route_creation_devant": "STANDARD_RADIAL_SANS_EXCEPTION"
   },
   "chassis_axes": [
     {
       "key": "Profil_Piste",
       "num": 1,
       "label": "1. Profil de Piste & Dotation Seuil Imprimé",
-      "defaultVal": "P4_2233",
+      "defaultVal": "P5_12233",
       "locked": true,
       "options": [
         {
-          "val": "P4_2233",
-          "text": "P4_2233 : 4 parcelles [2,2,3,3] (10×N Arbres · Standard unique v6.4)"
+          "val": "P5_12233",
+          "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v6.5)"
         }
       ]
     },
@@ -341,7 +374,7 @@
       "options": [
         {
           "val": "UNIQUE_PAR_TOUR",
-          "text": "1 résolution par Rêve défendu (Verrouillé · Standard unique v6.4)"
+          "text": "1 résolution par Rêve défendu (Verrouillé · Standard unique v6.5)"
         }
       ]
     },
@@ -354,7 +387,7 @@
       "options": [
         {
           "val": 0,
-          "text": "Offset 0 — Bleus actifs en tous modes (Verrouillé · Standard unique v6.4)"
+          "text": "Offset 0 — Zéro modificateur de rang, Bleus actifs en tous modes (Verrouillé · Standard unique v6.5)"
         }
       ]
     },
@@ -362,12 +395,12 @@
       "key": "Placement_Initial_Machines",
       "num": 5,
       "label": "5. Placement initial des Machines",
-      "defaultVal": "BULLDOZER_P1_ABATTEUSE_P2",
+      "defaultVal": "BULLDOZER_P2_ABATTEUSE_P3",
       "locked": true,
       "options": [
         {
-          "val": "BULLDOZER_P1_ABATTEUSE_P2",
-          "text": "Départ décalé : Bulldozer en p=1, Abatteuse en p=2 (Standard unique v6.4)"
+          "val": "BULLDOZER_P2_ABATTEUSE_P3",
+          "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Standard unique v6.5)"
         }
       ]
     },
@@ -380,7 +413,7 @@
       "options": [
         {
           "val": "STANDARD_COUPE_ARBRE",
-          "text": "Coupe tous les Arbres debout en Souches, 0 Souche retirée (Verrouillé · v6.4)"
+          "text": "Coupe tous les Arbres debout en Souches, 0 Souche retirée (Verrouillé · v6.5)"
         }
       ]
     },
@@ -393,14 +426,15 @@
       "options": [
         {
           "val": "INDIVIDUELLE",
-          "text": "Individuelle propre à chaque machine (Verrouillé · Standard unique v6.4)"
+          "text": "Individuelle propre à chaque machine (Verrouillé · Standard unique v6.5)"
         }
       ]
     }
   ],
   "topologies": {
     "validees": {
-      "P4_2233": [
+      "P5_12233": [
+        1,
         2,
         2,
         3,
@@ -408,29 +442,30 @@
       ]
     },
     "details_seuil_et_dotation": {
-      "P4_2233": {
-        "P_Max": 4,
+      "P5_12233": {
+        "P_Max": 5,
         "seuil_imprime_et_dotation": [
+          1,
           2,
           2,
           3,
           3
         ],
-        "arbres_par_joueur": 10
+        "arbres_par_joueur": 11
       }
     },
-    "reserves_materiel": "finie (10 * N pions uniques recto-verso Arbre debout/Souche ; sac opaque de jetons)",
+    "reserves_materiel": "finie (11 * N pions uniques recto-verso Arbre debout/Souche ; sac opaque de jetons)",
     "plafond_repousse_parcelle": "dotation_initiale_arbres_physique",
     "repousse_finale_base": 0
   },
   "tactiques": [
     {
       "id": "T1",
-      "nom": "Sur place (Rang 1)",
+      "nom": "Devant + avancée (Rang 1)",
       "cibles": [
-        "SUR_PLACE"
+        "DEVANT"
       ],
-      "avancee": 0,
+      "avancee": 1,
       "gain_rouge": 0,
       "mod_seuil": 0,
       "est_ratissage_profil": false,
@@ -439,9 +474,9 @@
     },
     {
       "id": "T2",
-      "nom": "Devant (Rang 2)",
+      "nom": "Sur place (Rang 2)",
       "cibles": [
-        "DEVANT"
+        "SUR_PLACE"
       ],
       "avancee": 0,
       "gain_rouge": 0,
@@ -452,21 +487,33 @@
     },
     {
       "id": "T3",
-      "nom": "En avançant (Rang 3)",
+      "nom": "Derrière (Rang 3)",
       "cibles": [
-        "SUR_PLACE",
-        "DEVANT"
+        "DERRIERE"
       ],
-      "avancee": 1,
+      "avancee": 0,
       "gain_rouge": 0,
-      "mod_seuil": -1,
+      "mod_seuil": 0,
       "est_ratissage_profil": false,
       "mode_acte_1": "CHARGE",
       "mode_acte_2": "ASSAUT"
     },
     {
       "id": "T4",
-      "nom": "Sur place (Rang 4)",
+      "nom": "Devant + avancée (Rang 4)",
+      "cibles": [
+        "DEVANT"
+      ],
+      "avancee": 1,
+      "gain_rouge": 0,
+      "mod_seuil": 0,
+      "est_ratissage_profil": false,
+      "mode_acte_1": "ASSAUT",
+      "mode_acte_2": "CHARGE"
+    },
+    {
+      "id": "T5",
+      "nom": "Sur place (Rang 5)",
       "cibles": [
         "SUR_PLACE"
       ],
@@ -478,28 +525,14 @@
       "mode_acte_2": "CHARGE"
     },
     {
-      "id": "T5",
-      "nom": "Devant (Rang 5)",
+      "id": "T6",
+      "nom": "Derrière (Rang 6)",
       "cibles": [
-        "DEVANT"
+        "DERRIERE"
       ],
       "avancee": 0,
       "gain_rouge": 0,
       "mod_seuil": 0,
-      "est_ratissage_profil": false,
-      "mode_acte_1": "ASSAUT",
-      "mode_acte_2": "CHARGE"
-    },
-    {
-      "id": "T6",
-      "nom": "En avançant (Rang 6)",
-      "cibles": [
-        "SUR_PLACE",
-        "DEVANT"
-      ],
-      "avancee": 1,
-      "gain_rouge": 0,
-      "mod_seuil": -1,
       "est_ratissage_profil": false,
       "mode_acte_1": "ASSAUT",
       "mode_acte_2": "CHARGE"
@@ -555,7 +588,7 @@
       6
     ],
     "charge_gain_mode": "FRAPPE_NON_PAREE",
-    "mode_charge": "Seuls les jetons rouges sont ignorés au seuil ; les jetons bleus Surchauffe (−1) s’appliquent ; +1 jeton rouge max/activation dès qu’au moins 1 frappe sur parcelle réelle non-Route n’est ni parée ni piégée (hors attaque Devant dans le vide depuis la dernière parcelle).",
+    "mode_charge": "Seuls les jetons rouges sont ignorés au seuil ; les jetons bleus Surchauffe (−1) s’appliquent ; +1 jeton rouge si et seulement si l’unique frappe sur parcelle réelle non-Route n’est ni parée ni piégée (0 sur frappe dans le vide).",
     "mode_assaut": "Tous les jetons Puissance (rouges +1 et bleus −1) comptent au seuil ; 0 jeton Puissance gagné."
   },
   "piste_gardiens": {
@@ -608,17 +641,17 @@
     }
   },
   "machine_damage_rules": {
-    "placement_initial_canonique": "BULLDOZER_P1_ABATTEUSE_P2",
+    "placement_initial_canonique": "BULLDOZER_P2_ABATTEUSE_P3",
     "piege_autonome_portee": "SINGLE_STRIKE",
     "seuil_parade": {
-      "formule": "max(1, seuil_imprime + rouges_si_assaut_ou_ratissage - bleus_tous_modes + mod_rang_3_6)",
+      "formule": "max(1, seuil_imprime + rouges_si_assaut_ou_ratissage - bleus_tous_modes)",
       "mode_charge_ignore_rouges_uniquement": true,
       "bleus_actifs_tous_modes": [
         "CHARGE",
         "ASSAUT",
         "RATISSAGE"
       ],
-      "mod_rangs_3_et_6": -1,
+      "mod_rang": 0,
       "minimum": 1
     },
     "ABATTEUSE": {
@@ -678,7 +711,7 @@
       },
       "M": {
         "materiel": "1 jeton Duel recto-verso (Défi ↔ Territoire tenu).",
-        "regle": "Posé ou déplacé face Défi avec un Défenseur Mammifère en forêt (ajustable tant que le 2e pion est en Réflexion). Duel unifié : toute frappe sur sa parcelle qui est parée ou piégée par n’importe quel moyen (Défenseur de tout Peuple, Insectes, Piège ordinaire ou Croc) retourne aussitôt le Duel sur Territoire tenu (bloque l’avancée des machines de cette parcelle aux rangs 3 et 6). Seule une frappe ni parée ni piégée (ou la création d’une Route) le renvoie en réserve."
+        "regle": "Posé ou déplacé face Défi avec un Défenseur Mammifère en forêt (ajustable tant que le 2e pion est en Réflexion). Duel unifié : toute frappe sur sa parcelle qui est parée ou piégée par n’importe quel moyen (Défenseur de tout Peuple, Insectes, Piège ordinaire ou Croc) retourne aussitôt le Duel sur Territoire tenu, qui interdit à toute machine mobile d’entrer sur sa parcelle ou de la quitter pour avancer (une parade sur la destination lors de Devant + avancée retourne le Duel et stoppe net l’avancée). Seule une frappe ni parée ni piégée (ou la création d’une Route) le renvoie en réserve."
       },
       "O": {
         "materiel": "1 Perchoir de Vigie mobile orientable (Chaud à un bout, Calme à l’autre) et ses 2 dés standards 1–6.",
@@ -766,20 +799,21 @@
     ]
   },
   "spec_formelle_v6_0": {
-    "schema_version": "6.4.0",
-    "date_consolidation": "2026-11-27",
+    "schema_version": "6.5.0",
+    "date_consolidation": "2026-11-28",
     "architecture_reference": {
       "total_emplacements_synergie": 30,
       "total_profils": 30,
       "topologies_validees": {
-        "P4_2233": [
+        "P5_12233": [
+          1,
           2,
           2,
           3,
           3
         ]
       },
-      "reserves_materiel": "finie (10 * N pions uniques recto-verso Arbre debout/Souche ; sac opaque de jetons)",
+      "reserves_materiel": "finie (11 * N pions uniques recto-verso Arbre debout/Souche ; sac opaque de jetons)",
       "plafond_repousse_parcelle": "dotation_initiale_arbres_physique",
       "repousse_finale_base": 0,
       "enracinement_volontaire": {
@@ -793,7 +827,7 @@
       "tronc_commun": {
         "id": "tronc_commun",
         "titre": "Tronc commun (toujours actif)",
-        "perimetre": "Forêt finie 10×N, sac opaque de jetons (avec Sabotage différé Refroidir/Reculer), 2 dés standards universels, Réglette fixe à bandelette d’Acte et fil d’ouverture imprimé, 2 Défenseurs recto-verso, Furtivité Chaud/Calme à Rive Sabotage unifiée avec Enracinement volontaire (Effet Sentinelle permanent), Pièges autonomes, attaques avec dé retiré, Ratissage physique, 6 Verbes du Cœur et score final."
+        "perimetre": "Forêt finie 11×N sur 5 parcelles (1-2-2-3-3, Bulldozer p=2 / Abatteuse p=3), sac opaque de jetons (avec Sabotage différé Refroidir/Reculer), 2 dés standards universels, Réglette atomique fixe (1/4 Devant + avancée · 2/5 Sur place · 3/6 Derrière, bandelette d’Acte et fil d’ouverture imprimé), 2 Défenseurs recto-verso, Furtivité Chaud/Calme à Rive Sabotage unifiée avec Enracinement volontaire (Effet Sentinelle permanent), Pièges autonomes, attaques à 1 cible unique avec dé retiré, Ratissage physique, 6 Verbes du Cœur et score final."
       },
       "modules": {
         "module_gardiens_et_eveil": {
@@ -882,8 +916,8 @@
         "code": "PREPARATION_ET_DES_SECRETS",
         "nom": "Bandelette d’Acte, Pioche au sac opaque et 2 Dés universels",
         "regles": [
-          "Réglette fixe 1–6 à bandelette d’Acte réversible et fil d’ouverture imprimé : Acte 1 (Tours 1–4, Face A) place les rangs 1–3 en Mode Charge et 4–6 en Mode Assaut. Au début du Tour 5, retournez uniquement la bandelette d’Acte sur Face B (Acte 2, Tours 5–8) : 1–3 en Mode Assaut et 4–6 en Mode Charge, sans déplacer ni Rêves ni Insectes. Actions fixes : 1/4 Sur place (0), 2/5 Devant (0), 3/6 En avançant (Sur place + Devant, avancée +1, Seuil −1).",
-          "Départ décalé canonique (P4_2233, dotation finie 10×N pions Arbre/Souche recto-verso) : Bulldozer en parcelle 1, Abatteuse en parcelle 2 sur chaque rayon.",
+          "Réglette atomique fixe 1–6 à bandelette d’Acte réversible et fil d’ouverture imprimé : Acte 1 (Tours 1–4, Face A) place les rangs 1–3 en Mode Charge et 4–6 en Mode Assaut. Au début du Tour 5, retournez uniquement la bandelette d’Acte sur Face B (Acte 2, Tours 5–8) : 1–3 en Mode Assaut et 4–6 en Mode Charge, sans déplacer ni Rêves ni Insectes. Actions fixes (1 cible unique, 0 modificateur de rang) : 1/4 Devant (+ avancée), 2/5 Sur place, 3/6 Derrière.",
+          "Départ décalé canonique (P5_12233, 5 parcelles 1-2-2-3-3, dotation finie 11×N pions Arbre/Souche recto-verso) : Bulldozer en parcelle 2, Abatteuse en parcelle 3 sur chaque rayon.",
           "Pioche au sac opaque : chaque joueur pioche secrètement 1 jeton (2N jetons Machine épais + Sabotages ordinaires + jusqu’à 4 Écailles). Les jetons non piochés restent cachés sans être consultés. En cas de pénurie, distribution horaire depuis le Coordonnateur, Oiseau toujours servi en dernier (regarde jusqu’à 2 jetons, garde 1 et pose l’autre face cachée sur son Perchoir de Vigie).",
           "Lancer universel de 2 dés standards 1–6 sous paravent fermé : tous les joueurs lancent leurs 2 dés standards, même sur Sabotage ou Écaille (jet ignoré), éliminant toute fuite sonore. S’il détient un jeton Machine, l’Oiseau choisit librement lequel de ses 2 dés il retient (l’autre est son dé écarté) ; les autres Peuples retiennent le plus petit (min) et écartent l’autre."
         ]
@@ -924,9 +958,9 @@
         "nom": "Attaques des Machines, Encoches Gardiens et Verdict de fin",
         "regles": [
           "Ordre de passage : dés encore présents sur les rangs 1 à 6 de la Réglette (chaque dé est retiré sitôt son attaque terminée), puis machines en Ratissage non Étouffées (Assaut permanent, immobiles, mais leur parcelle compte comme ciblée tant qu’elles n’ont pas frappé). Abatteuse avant Bulldozer sur un même rayon.",
-          "Parcelles ciblées figées au début de l’activation (toute cible devenue Route entre-temps est annulée sans report). Seuil de Parade = chiffre gravé + rouges (en Assaut et Ratissage uniquement ; ignorés en Charge) − bleus Surchauffe (actifs dans TOUS les modes : Charge, Assaut et Ratissage) − 1 aux rangs 3 et 6, minimum 1.",
-          "Chaîne des parades : Croc Reptile (pare en premier, allume PIEGEAGE, revient en réserve R) -> Piège ordinaire autonome SINGLE_STRIKE (pare 1 frappe même à 0 pion, allume PIEGEAGE, défaussé aussitôt) -> Parade classique (Défenseurs seuls -> PARADE ; avec défausse immédiate d’Insectes -> INSECTE). Duel unifié : toute frappe sur la parcelle du Duel parée ou piégée par n’importe quel moyen retourne aussitôt le Duel sur Territoire tenu.",
-          "Frappe non parée : Abatteuse retourne tous les Arbres debout en Souches sans toucher aux Souches ; Bulldozer retourne 1 Arbre en Souche puis retire toutes les Souches. En Mode Charge : +1 jeton rouge max/activation dès qu’au moins 1 frappe réelle non-Route n’est ni parée ni piégée. En création de Route (0 Arbre, 0 Souche) : la case est vidée (Nid en lisière, Défenseurs en main, Piège/Croc/Insectes/Duel/ponte en réserve) ; si la poussée de bordure déplace déjà la machine d’1 parcelle vers le cœur, elle couvre et remplace l’avancée finale de En avançant (jamais de double bond +2).",
+          "Activation atomique (1 cible unique en sautant radialement les Routes Forestières) : si aucune parcelle de forêt n’existe dans la direction visée, la frappe tombe dans le vide (aucun dégât, aucun jeton Rouge, aucune avancée). Seuil de Parade = chiffre gravé + rouges (en Assaut et Ratissage uniquement ; ignorés en Charge) − bleus Surchauffe (actifs dans TOUS les modes : Charge, Assaut et Ratissage), minimum 1 (zéro modificateur de rang).",
+          "Chaîne des parades : Croc Reptile (pare en premier, allume PIEGEAGE, revient en réserve R) -> Piège ordinaire autonome SINGLE_STRIKE (pare 1 frappe même à 0 pion, allume PIEGEAGE, défaussé aussitôt) -> Parade classique (Défenseurs seuls -> PARADE ; avec défausse immédiate d’Insectes -> INSECTE). Duel unifié : toute frappe sur la parcelle du Duel parée ou piégée par n’importe quel moyen retourne aussitôt le Duel sur Territoire tenu, bloquant entrée et sortie pour avancer.",
+          "Frappe non parée : Abatteuse retourne tous les Arbres debout en Souches sans toucher aux Souches ; Bulldozer retourne 1 Arbre en Souche puis retire toutes les Souches. Sur Devant (+ avancée), après la frappe réelle, la machine avance d’1 parcelle vers le cœur en sautant toute Route Forestière (y compris si la frappe vient tout juste de créer une Route), sauf blocage par Duel Territoire tenu, Bourbier ou retrait. En Mode Charge : +1 jeton rouge si et seulement si l’unique frappe réelle non-Route n’est ni parée ni piégée. En création de Route (0 Arbre, 0 Souche) : la case est vidée (Nid en lisière, Défenseurs en main, Piège/Croc/Insectes/Duel/ponte en réserve) et toute machine dessus se replie vers la bordure (sinon vers le cœur).",
           "Verdict des Gardiens (2 encoches visibles) : ≥ 1 pion encore sur la tuile = pari perdu (retour lisière Face 1, sauf choix facultatif de I de défausser 1 Insecte en Bouclier de lisière pour préserver sa face pour la suite, le pari restant perdu à ce tour) ; 0 pion dessus et ≥ 1 encoche occupée = pari gagné (passage Face 2) ; 0 pion dessus et 0 encoche occupée = aucune mise (reste en place sans évoluer).",
           "Vérification de fin : priorité absolue au Tour 8 ; aux Tours 1–7, priorité au Sommeil du Contremaître (tous les Rêves en bloc contigu 1..k, impossible si un Rêve est enraciné hors R1) sur l’Éveil de la Forêt cumulatif (≥ A + 1 Gardiens en piste en Face 2 ET 0 pari perdu ce tour). Au décompte final : application des tuiles enracinées (1 Souche en F1/unique ou 2 en F2 librement choisies parmi les parcelles survivantes de son rayon) puis décompte des Arbres debout."
         ]
@@ -992,8 +1026,8 @@
       "A06": "Pièges autonomes SINGLE_STRIKE & Croc : max 1 Piège ordinaire par parcelle (pare 1 frappe même à 0 Défenseur/Insecte, allume PIEGEAGE, défaussé aussitôt) ; le Croc Reptile peut cohabiter, pare en premier puis retourne dans la réserve Reptile.",
       "A07": "Zéro verrouillage d’avance & Zéro mémoire cachée : dé retiré sitôt la mobile Étouffée ou son attaque terminée ; Défenseurs couchés sur Rêve résolu ; tant qu’un Insecte ou un Piège est sur le plateau, il reste librement utilisable.",
       "A08": "Pont routier : une parcelle est une case non-Route ; les Routes Forestières sont sautées radialement et infranchissables latéralement.",
-      "A09": "Repli sur création de Route et plafond En avançant : recul vers la bordure par défaut, ou d’1 parcelle vers le cœur si la bordure est rasée ; cette poussée vers le cœur couvre et remplace l’avancée finale d’une action En avançant (jamais de double bond +2).",
-      "A10": "Dotation finie 10×N recto-verso, départ décalé & Ratissage physique : 10×N pions Arbre/Souche sans réserve illimitée ; Bulldozer p=1 / Abatteuse p=2 ; Abatteuse retourne tous les Arbres sans toucher aux Souches ; au ménage, toute machine sur la dernière parcelle glisse son jeton Machine sous elle (hors sac), conserve ses jetons Puissance et gagne +1 jeton rouge physique (convertible en bleu ; 0 bonus imprimé ; immobile mais parcelle ciblée ; Étouffée = tournée à 90° jusqu’au ménage).",
+      "A09": "Repli sur création de Route & saut radial standard : si une machine occupe une parcelle transformée en Route Forestière, elle se replie vers la 1re parcelle vers la bordure (ou vers le cœur si la bordure est rasée, sinon est retirée). Sur Devant (+ avancée), l’avancée saute toute Route Forestière selon la règle radiale standard, y compris une Route tout juste créée.",
+      "A10": "Dotation finie 11×N recto-verso (5 parcelles 1-2-2-3-3), départ décalé & Ratissage physique : 11×N pions Arbre/Souche sans réserve illimitée ; Bulldozer p=2 / Abatteuse p=3 ; Abatteuse retourne tous les Arbres sans toucher aux Souches ; au ménage, toute machine sur la dernière parcelle glisse son jeton Machine sous elle (hors sac), conserve ses jetons Puissance et gagne +1 jeton rouge physique (convertible en bleu ; 0 bonus imprimé ; immobile mais parcelle ciblée ; Étouffée = tournée à 90° jusqu’au ménage).",
       "A11": "Réglette fixe 1–6, bandelette d’Acte réversible et fil d’ouverture imprimé : bandelette retournée seule au début du Tour 5 sans déplacer ni Rêves ni Insectes ; fil d’ouverture imprimé 1→4 ; un Rêve construit se pose au-dessus du rang libre le plus à droite (6, 5…).",
       "A12": "Piste des Gardiens directe à 6 icônes (zéro balayage) : [PARADE, PIEGEAGE, SABOTAGE, REVE, INSECTE, RESONANCE], sans numéros visibles. Seule l’icône allumée par l’événement s’active immédiatement ; si cette vague vide le dessus d’au moins un Gardien (dernier pari glissé en encoche lors d’une vraie activation, exclu sur glissement passif), Résonance s’allume une seule fois pour cette vague sans boucler sur elle-même.",
       "A13": "Deux encoches visibles par Gardien et Faces 2 autonomes : ≥ 1 pion encore sur la tuile = pari perdu ; 0 pion dessus et ≥ 1 encoche occupée = pari gagné (passage Face 2) ; 0 pion dessus et 0 encoche = aucune mise (reste en place sans évoluer).",
@@ -1002,11 +1036,11 @@
       "A16": "Zéro écrasement au contact hors Route : le déplacement d’une machine laisse Nids, Insectes, Pièges et Duel intacts. Seule la création d’une Route Forestière vide la case (Nid en lisière reconstructible, Défenseurs en main, Piège/Croc/Insectes/Duel/ponte en réserve).",
       "A17": "Module Essaim clos sur I : jetons Insectes exclusifs aux 10 tuiles des 5 lisières de I (laissés dans la boîte sans I). Quand I joue : Déploiement direct à la Production, Amorçage natif en réserve si 0 Insecte en jeu, Déménagement unifié des Nids (Insectes + Défenseurs + ponte), Déviation ±1, Parade Insecte, Bouclier de lisière facultatif gouverné par I et descente sur place au ménage d’un Insecte passager.",
       "A18": "Production des Nids à Déploiement direct (Module Essaim) : bloc indivisible (+1 si 0–1 présent / +2 si ≥ 2 présents sans allumer INSECTE ; chaque Insecte créé est posé au choix sur ce Nid, sur une parcelle adjacente de son rayon en sautant les Routes, ou depuis la dernière parcelle sur un rang 1–6 ou une icône Gardien ; puis pouvoir propre du Nid).",
-      "A19": "Parcelles ciblées figées au début de l’activation d’une machine : toute cible devenue Route entre-temps est annulée sans report ; une machine en Ratissage non Étouffée rend sa parcelle ciblée tant qu’elle n’a pas frappé ce tour.",
-      "A20": "Accessoires 3 + 3 épurés : actifs Tour 1 (H Tambour/Chant, M Duel unifié retourné sur Territoire tenu par toute parade ou piège de tout moyen, O Perchoir de Vigie orientable Chaud/Calme + choix libre parmi ses 2 dés) et progressifs via tuiles (E Altération max 1/mobile, R 4 Écailles + Croc + cale exclusive du Caïman noir, I Module Essaim).",
+      "A19": "Activation atomique (1 cible unique) & frappe dans le vide : chaque rang de la Réglette vise au plus 1 parcelle réelle (Devant + avancée aux rangs 1/4, Sur place aux rangs 2/5, Derrière aux rangs 3/6). S’il n’existe aucune parcelle de forêt dans la direction visée, la frappe tombe dans le vide sans dégât, sans gain de Rouge et sans avancée. Une machine en Ratissage non Étouffée rend sa parcelle ciblée tant qu’elle n’a pas frappé ce tour.",
+      "A20": "Accessoires 3 + 3 épurés : actifs Tour 1 (H Tambour/Chant, M Duel unifié retourné sur Territoire tenu par toute parade ou piège de tout moyen — interdisant à toute mobile d’entrer sur sa parcelle ou de la quitter pour avancer, O Perchoir de Vigie orientable Chaud/Calme + choix libre parmi ses 2 dés) et progressifs via tuiles (E Altération max 1/mobile, R 4 Écailles + Croc + cale exclusive du Caïman noir, I Module Essaim).",
       "A21": "Fil d’ouverture imprimé (1→4) & Sabotage différé : (1) Altérations → (2) Sabotages ordinaires (allume SABOTAGE + Refroidir sinon Reculer 1 machine de son rayon ou d’un voisin) & Écailles (allume SABOTAGE + pose Croc) → (3) Déviations ±1 (allume INSECTE) → (4) Rêves défendus de gauche à droite (le propriétaire Étouffe 1 machine/Défenseur, résout le pouvoir du Rêve actif même à 0 machine hors mention contraire, couche ses Défenseurs à plat, puis allume REVE si ≥ 1 machine Étouffée). Défenseurs solidaires lors de tout glissement.",
       "A22": "Légalité des poses & Bâtisseurs (Bonus 3J unifié) : interdit de compléter une tuile impossible à placer ; repli 1re pose sur parcelle alliée si aucun emplacement légal ; sitôt construite, les 2 bâtisseurs sont couchés en attente devant leur propriétaire — sauf à 3 joueurs où construire un Gardien, un Rêve ou un Nid libère immédiatement 1 bâtisseur vers une parcelle adjacente.",
-      "A23": "Seuil de Parade unifié & Gain Charge : en Mode Charge, seuls les jetons rouges sont ignorés ; les jetons bleus Surchauffe (−1) s’appliquent dans TOUS les modes (Charge, Assaut, Ratissage), −1 aux rangs 3 et 6, minimum 1. Gain Charge = +1 rouge max/activation dès qu’au moins 1 frappe réelle non-Route n’est ni parée ni piégée.",
+      "A23": "Seuil de Parade unifié (zéro modificateur de rang) & Gain Charge : en Mode Charge, seuls les jetons rouges sont ignorés ; les jetons bleus Surchauffe (−1) s’appliquent dans TOUS les modes (Charge, Assaut, Ratissage), minimum 1, sans aucun modificateur de rang. Gain Charge = +1 rouge si et seulement si l’unique frappe réelle non-Route n’est ni parée ni piégée (0 sur frappe dans le vide).",
       "A24": "Sac opaque & pénurie : 2N jetons Machine + Sabotages + max 4 Écailles dans un sac en tissu opaque ; non piochés cachés ; pénurie distribuée en sens horaire depuis le Coordonnateur avec Oiseau toujours servi en dernier (regarde jusqu’à 2 jetons, garde 1 et pose l’autre sur son Perchoir de Vigie).",
       "A25": "Séquence des attaques : dés restants sur les rangs 1..6 de la Réglette (retirés sitôt l’attaque achevée) puis machines en Ratissage non Étouffées ; Abatteuse avant Bulldozer sur un même rayon ; chaque machine résolue d’un seul tenant."
     },
@@ -1209,7 +1243,7 @@
               "renoncement": "Mobilise l’unique Croc sur une seule parcelle ; le Croc n’est plus libre pour les pontes ou une autre embuscade tant qu’il n’a pas paré."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -1381,7 +1415,7 @@
               "renoncement": "Remet le jeton Machine dans le sac opaque et exige de concentrer 2 Défenseurs ou le Duel sur la parcelle menacée."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONTROLE",
@@ -1551,7 +1585,7 @@
               "renoncement": "Quitter une Rive ou un rayon fragilise la défense ou le contrôle de Furtivité laissé derrière soi."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -1718,7 +1752,7 @@
               "renoncement": "En Face 1, sécuriser un pari renonce au pouvoir actif de ce Gardien et ne déclenche pas la Résonance."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CATALYSEUR",
@@ -1837,7 +1871,7 @@
           "declencheurs_amorces": [
             "ICONE_PIEGEAGE"
           ],
-          "double_ouverture": "Chaque Piège ou Croc qui pare allume Piégeage (l’icône de l’Iguane) : deux chutes couvrent les deux parcelles d’un En avançant, ou boivent un Bleu pour déclencher Croc ou double plongeon.",
+          "double_ouverture": "Chaque Piège ou Croc qui pare allume Piégeage (l’icône de l’Iguane) : deux chutes couvrent deux parcelles ciblées sur le même rayon (ex. Devant et Sur place) ou boivent un Bleu pour déclencher Croc ou double plongeon.",
           "cablage_recommande": "ICONE_PIEGEAGE",
           "heuristique_bot": "Cible les parcelles à plus fort Seuil sans Défenseur ; boit un Bleu uniquement sur une machine déjà piégée ou facile à parer afin de multiplier les déclenchements de Piégeage.",
           "temoins": [
@@ -1884,7 +1918,7 @@
               "renoncement": "Boire un Bleu rend sa pleine puissance à la machine qui le portait si elle survit au piégeage."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -2055,7 +2089,7 @@
               "renoncement": "Cibler une machine à 1 seul Rouge maximise le Cri de vapeur en piste, mais laisse intacte une machine à 2 ou 3 Rouges ailleurs."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -2113,12 +2147,12 @@
         "brief_illustration": "Le Tapir terrestre (Tapirus terrestris), animal entier : grand herbivore à la trompe mobile, robe brun sombre et courte crinière, qui avance au crépuscule dans un sentier de boue tracé en travers d’une trouée de bulldozer. Empreintes à quatre doigts dans la glaise ; à l’orée, un chamane suit la piste, tambour à la main.",
         "pitch_ambiance": "Le Tapir ne contourne rien : il trace. Là où la machine a laissé une plaie de terre nue, il passe et repasse, et la plaie devient sentier. Les hommes l’empruntent depuis toujours ; les machines, elles, s’y enlisent. Quant aux graines semées en chemin, elles attendront la fin des combats pour lever.",
         "texte_regle": {
-          "face_1": "Choisissez : Fouler une Route — posez le jeton Duel (pris où qu’il se trouve, face actuelle) sur une Route Forestière, ou glissez le Tambour ou le Chant depuis une parcelle adjacente sur une Route de son rayon. Tant que Le Tapir est en piste, cette Route devient un Bourbier : la première machine qui devrait la franchir en avançant ou en frappant Devant voit cette avancée ou cette frappe annulée, puis le Duel retourne en réserve (ou le Chamane est couché en attente). Ou Frayer — posez le Duel (pris partout) sur une parcelle ciblée ; s’il y rejoint un Chamane, retournez le Duel sur Territoire tenu.",
-          "face_2": "Même effet, et la machine enlisée dans un Bourbier est en outre Refroidie si elle porte au moins 1 jeton Rouge (sinon, si elle est mobile, faites-la Reculer d’1 parcelle). De plus, un Bourbier tenu par le Duel sur sa face Territoire tenu bascule sur sa face Défi au lieu de rentrer en réserve.",
+          "face_1": "Choisissez : Fouler une Route — posez le jeton Duel (pris où qu’il se trouve, face actuelle) sur une Route Forestière, ou glissez le Tambour ou le Chant depuis une parcelle adjacente sur une Route de son rayon. Tant que Le Tapir est en piste, cette Route devient un Bourbier : la première machine dont la frappe (Devant ou Derrière) ou l’avancée devrait franchir cette Route voit toute cette activation annulée (ni frappe, ni avancée, ni gain de Rouge), puis le Duel retourne en réserve (ou le Chamane est couché en attente). Ou Frayer — posez le Duel (pris partout) sur une parcelle ciblée ; s’il y rejoint un Chamane, retournez le Duel sur Territoire tenu.",
+          "face_2": "Même effet, et la machine enlisée dans un Bourbier est en outre Refroidie une seule fois si elle porte au moins 1 jeton Rouge (sinon, si elle est mobile, faites-la Reculer d’1 parcelle). De plus, un Bourbier tenu par le Duel sur sa face Territoire tenu bascule sur sa face Défi au lieu de rentrer en réserve.",
           "enracine": "Au décompte final, si le jeton Duel et au moins un Chamane occupent la même parcelle survivante, retournez 1 Souche supplémentaire en Arbre debout sur ce rayon."
         },
         "decision_et_renoncement": {
-          "choix": "Bloque une avancée ou une frappe Devant par-dessus une Route via un Bourbier, ou scelle le Duel auprès d’un Chamane.",
+          "choix": "Bloque la première machine qui tente de franchir une Route (frappe Devant/Derrière ou avancée) via un Bourbier, ou scelle le Duel auprès d’un Chamane.",
           "renoncement": "Engager le Duel ou un Chamane dans un Bourbier le prive de sa présence sur une parcelle forestière active ; enraciner Le Tapir dissipe aussitôt ses Bourbiers."
         }
       },
@@ -2141,8 +2175,8 @@
             "TWIST_2K3"
           ],
           "requires_options": {},
-          "texte": "<strong>Face 1 :</strong> Choisissez : Fouler une Route — posez le jeton Duel (pris où qu’il se trouve, face actuelle) sur une Route Forestière, ou glissez le Tambour ou le Chant depuis une parcelle adjacente sur une Route de son rayon. Tant que Le Tapir est en piste, cette Route devient un Bourbier : la première machine qui devrait la franchir en avançant ou en frappant Devant voit cette avancée ou cette frappe annulée, puis le Duel retourne en réserve (ou le Chamane est couché en attente). Ou Frayer — posez le Duel (pris partout) sur une parcelle ciblée ; s’il y rejoint un Chamane, retournez le Duel sur Territoire tenu.<br><strong>Face 2 :</strong> Même effet, et la machine enlisée dans un Bourbier est en outre Refroidie si elle porte au moins 1 jeton Rouge (sinon, si elle est mobile, faites-la Reculer d’1 parcelle). De plus, un Bourbier tenu par le Duel sur sa face Territoire tenu bascule sur sa face Défi au lieu de rentrer en réserve.<br><strong>Enraciné :</strong> Au décompte final, si le jeton Duel et au moins un Chamane occupent la même parcelle survivante, retournez 1 Souche supplémentaire en Arbre debout sur ce rayon.",
-          "temoin": "Route en M·2 portant le Duel (Bourbier F1) : une machine en M·1 qui doit frapper Devant (M·3) ou avancer par-dessus M·2 voit cette frappe/avancée annulée et le Duel rentre en réserve.",
+          "texte": "<strong>Face 1 :</strong> Choisissez : Fouler une Route — posez le jeton Duel (pris où qu’il se trouve, face actuelle) sur une Route Forestière, ou glissez le Tambour ou le Chant depuis une parcelle adjacente sur une Route de son rayon. Tant que Le Tapir est en piste, cette Route devient un Bourbier : la première machine dont la frappe (Devant ou Derrière) ou l’avancée devrait franchir cette Route voit toute cette activation annulée (ni frappe, ni avancée, ni gain de Rouge), puis le Duel retourne en réserve (ou le Chamane est couché en attente). Ou Frayer — posez le Duel (pris partout) sur une parcelle ciblée ; s’il y rejoint un Chamane, retournez le Duel sur Territoire tenu.<br><strong>Face 2 :</strong> Même effet, et la machine enlisée dans un Bourbier est en outre Refroidie une seule fois si elle porte au moins 1 jeton Rouge (sinon, si elle est mobile, faites-la Reculer d’1 parcelle). De plus, un Bourbier tenu par le Duel sur sa face Territoire tenu bascule sur sa face Défi au lieu de rentrer en réserve.<br><strong>Enraciné :</strong> Au décompte final, si le jeton Duel et au moins un Chamane occupent la même parcelle survivante, retournez 1 Souche supplémentaire en Arbre debout sur ce rayon.",
+          "temoin": "Route en M·2 portant le Duel (Bourbier F1) : une machine en M·1 qui doit frapper Devant (M·3) et avancer par-dessus M·2 — ou une machine en M·3 qui doit frapper Derrière (M·1) — voit toute son activation annulée (ni frappe, ni avancée, 0 Rouge) et le Duel rentre en réserve.",
           "alias_oriente": "M>H",
           "id_profil": "M>H·A",
           "alias_profil": "G7-A",
@@ -2158,7 +2192,7 @@
             "ENRACINEMENT"
           ],
           "decision_joueur": {
-            "choix": "Bloque une avancée ou une frappe Devant par-dessus une Route via un Bourbier, ou scelle le Duel auprès d’un Chamane.",
+            "choix": "Bloque la première machine qui tente de franchir une Route (frappe Devant/Derrière ou avancée) via un Bourbier, ou scelle le Duel auprès d’un Chamane.",
             "renoncement": "Engager le Duel ou un Chamane dans un Bourbier le prive de sa présence sur une parcelle forestière active ; enraciner Le Tapir dissipe aussitôt ses Bourbiers."
           },
           "entrees_plancher": [
@@ -2201,7 +2235,7 @@
             {
               "id": "G7_T1",
               "statut": "OK",
-              "resume": "Route en M·2 portant le Duel (Bourbier F1) : une machine en M·1 qui doit frapper Devant (M·3) ou avancer par-dessus M·2 voit cette frappe/avancée annulée et le Duel rentre en réserve."
+              "resume": "Route en M·2 portant le Duel (Bourbier F1) : une machine en M·1 qui doit frapper Devant (M·3) et avancer par-dessus M·2 — ou une machine en M·3 qui doit frapper Derrière (M·1) — voit toute son activation annulée (ni frappe, ni avancée, 0 Rouge) et le Duel rentre en réserve."
             },
             {
               "id": "G7_T2",
@@ -2232,16 +2266,16 @@
             "brief_illustration": "Le Tapir terrestre (Tapirus terrestris), animal entier : grand herbivore à la trompe mobile, robe brun sombre et courte crinière, qui avance au crépuscule dans un sentier de boue tracé en travers d’une trouée de bulldozer. Empreintes à quatre doigts dans la glaise ; à l’orée, un chamane suit la piste, tambour à la main.",
             "pitch_ambiance": "Le Tapir ne contourne rien : il trace. Là où la machine a laissé une plaie de terre nue, il passe et repasse, et la plaie devient sentier. Les hommes l’empruntent depuis toujours ; les machines, elles, s’y enlisent. Quant aux graines semées en chemin, elles attendront la fin des combats pour lever.",
             "texte_regle": {
-              "face_1": "Choisissez : Fouler une Route — posez le jeton Duel (pris où qu’il se trouve, face actuelle) sur une Route Forestière, ou glissez le Tambour ou le Chant depuis une parcelle adjacente sur une Route de son rayon. Tant que Le Tapir est en piste, cette Route devient un Bourbier : la première machine qui devrait la franchir en avançant ou en frappant Devant voit cette avancée ou cette frappe annulée, puis le Duel retourne en réserve (ou le Chamane est couché en attente). Ou Frayer — posez le Duel (pris partout) sur une parcelle ciblée ; s’il y rejoint un Chamane, retournez le Duel sur Territoire tenu.",
-              "face_2": "Même effet, et la machine enlisée dans un Bourbier est en outre Refroidie si elle porte au moins 1 jeton Rouge (sinon, si elle est mobile, faites-la Reculer d’1 parcelle). De plus, un Bourbier tenu par le Duel sur sa face Territoire tenu bascule sur sa face Défi au lieu de rentrer en réserve.",
+              "face_1": "Choisissez : Fouler une Route — posez le jeton Duel (pris où qu’il se trouve, face actuelle) sur une Route Forestière, ou glissez le Tambour ou le Chant depuis une parcelle adjacente sur une Route de son rayon. Tant que Le Tapir est en piste, cette Route devient un Bourbier : la première machine dont la frappe (Devant ou Derrière) ou l’avancée devrait franchir cette Route voit toute cette activation annulée (ni frappe, ni avancée, ni gain de Rouge), puis le Duel retourne en réserve (ou le Chamane est couché en attente). Ou Frayer — posez le Duel (pris partout) sur une parcelle ciblée ; s’il y rejoint un Chamane, retournez le Duel sur Territoire tenu.",
+              "face_2": "Même effet, et la machine enlisée dans un Bourbier est en outre Refroidie une seule fois si elle porte au moins 1 jeton Rouge (sinon, si elle est mobile, faites-la Reculer d’1 parcelle). De plus, un Bourbier tenu par le Duel sur sa face Territoire tenu bascule sur sa face Défi au lieu de rentrer en réserve.",
               "enracine": "Au décompte final, si le jeton Duel et au moins un Chamane occupent la même parcelle survivante, retournez 1 Souche supplémentaire en Arbre debout sur ce rayon."
             },
             "decision_et_renoncement": {
-              "choix": "Bloque une avancée ou une frappe Devant par-dessus une Route via un Bourbier, ou scelle le Duel auprès d’un Chamane.",
+              "choix": "Bloque la première machine qui tente de franchir une Route (frappe Devant/Derrière ou avancée) via un Bourbier, ou scelle le Duel auprès d’un Chamane.",
               "renoncement": "Engager le Duel ou un Chamane dans un Bourbier le prive de sa présence sur une parcelle forestière active ; enraciner Le Tapir dissipe aussitôt ses Bourbiers."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONTROLE",
@@ -2414,7 +2448,7 @@
               "renoncement": "Déplacer un Rêve vers la gauche peut lui faire manquer une machine qui allait attaquer sur un rang élevé."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -2584,7 +2618,7 @@
               "renoncement": "Une seule cale existe en jeu ; la déplacer libère la machine précédemment retenue."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONTROLE",
@@ -2757,7 +2791,7 @@
               "renoncement": "En Face 1, choisir Happer renonce à l’Altération ; choisir Envoûter laisse le Croc en réserve s’il n’est pas déjà en jeu."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "PRODUCTEUR",
@@ -2936,7 +2970,7 @@
               "renoncement": "L’Oiseau posé en saisie reste immobilisé sur le jeton Machine jusqu’au ménage et ne défend plus la forêt ni les Rives."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -3001,7 +3035,7 @@
         },
         "decision_et_renoncement": {
           "choix": "Pousse une machine mobile hors d’un rang létal ou directement sous un Rêve défendu en relisant les dés écartés sous paravent.",
-          "renoncement": "Le dé écarté est souvent plus élevé que le dé retenu : l’utiliser hors Rêve peut faire passer une machine en Assaut ou en En avançant."
+          "renoncement": "Le dé écarté est souvent plus élevé que le dé retenu : l’utiliser hors Rêve peut faire passer une machine en Assaut ou sur un rang Devant (+ avancée)."
         }
       },
       "profils": {
@@ -3041,7 +3075,7 @@
           ],
           "decision_joueur": {
             "choix": "Pousse une machine mobile hors d’un rang létal ou directement sous un Rêve défendu en relisant les dés écartés sous paravent.",
-            "renoncement": "Le dé écarté est souvent plus élevé que le dé retenu : l’utiliser hors Rêve peut faire passer une machine en Assaut ou en En avançant."
+            "renoncement": "Le dé écarté est souvent plus élevé que le dé retenu : l’utiliser hors Rêve peut faire passer une machine en Assaut ou sur un rang Devant (+ avancée)."
           },
           "entrees_plancher": [
             "DES_SOUS_PARAVENT",
@@ -3069,7 +3103,7 @@
           ],
           "double_ouverture": "Chaque Sabotage révélé allume l’icône de L’Ibijau : deux activations déplacent deux mobiles vers les Rêves encore à résoudre, et en Face 2 puisent aussi dans les dés ignorés des porteurs de Sabotage ou d’Écaille.",
           "cablage_recommande": "ICONE_SABOTAGE",
-          "heuristique_bot": "Priorise tout déplacement amenant une mobile sur un Rêve défendu encore debout (ou hors d’un rang 3/6 En avançant) ; en F2, exploite les dés ignorés des Sabotages.",
+          "heuristique_bot": "Priorise tout déplacement amenant une mobile sur un Rêve défendu encore debout, sur une frappe dans le vide ou hors d’un rang 1/4 Devant (+ avancée) ; en F2, exploite les dés ignorés des Sabotages.",
           "temoins": [
             {
               "id": "G12_T1",
@@ -3111,10 +3145,10 @@
             },
             "decision_et_renoncement": {
               "choix": "Pousse une machine mobile hors d’un rang létal ou directement sous un Rêve défendu en relisant les dés écartés sous paravent.",
-              "renoncement": "Le dé écarté est souvent plus élevé que le dé retenu : l’utiliser hors Rêve peut faire passer une machine en Assaut ou en En avançant."
+              "renoncement": "Le dé écarté est souvent plus élevé que le dé retenu : l’utiliser hors Rêve peut faire passer une machine en Assaut ou sur un rang Devant (+ avancée)."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -3284,7 +3318,7 @@
               "renoncement": "Exige de maintenir au moins 2 Insectes sur un Nid au lieu de les dépenser tous en parade."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -3457,7 +3491,7 @@
               "renoncement": "Immobilise une Écaille hors du sac tant que la ponte n’éclot pas, et exige en Face 1 de garder le Croc en réserve pour l’éclosion."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "PRODUCTEUR",
@@ -3638,7 +3672,7 @@
               "renoncement": "Prélever un Insecte sur une icône de Gardien le prive de son rôle de déclencheur sur la Piste ; enraciner Le Colibri sacrifie sa logistique aérienne."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CATALYSEUR",
@@ -3808,7 +3842,7 @@
               "renoncement": "Passer le Tambour debout sur le Rêve des Entités le prive d’une descente en forêt et expose ce second Rêve à son propre rang."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -3971,7 +4005,7 @@
               "renoncement": "Enraciner Le Fleuve sous la cendre ferme la victoire par Sommeil Profond ; manquer le marquage d’une machine altérée sur E limite son enracinement à 1 Souche."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -4124,7 +4158,7 @@
               "renoncement": "Quitter le Rêve ne retire pas son blocage déjà résolu, mais oblige à choisir quelle parcelle sauver avec le Duel."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -4279,7 +4313,7 @@
               "renoncement": "Choisir Retour éloigne temporairement la Pirogue du bloc gauche en échange d’un repositionnement en queue et d’une Écaille."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "PRODUCTEUR",
@@ -4434,7 +4468,7 @@
               "renoncement": "Échanger deux mobiles expose le rang miroir à la seconde machine si aucun Rêve ne l’y attend."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONTROLE",
@@ -4596,7 +4630,7 @@
               "renoncement": "Défausser des Insectes sur la Réglette les retire de la défense forestière et de la croissance des Nids."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -4647,7 +4681,7 @@
         "brief_illustration": "Sentier boueux au crépuscule : le Curupira, chevelure flamboyante, court en sens inverse de ses propres empreintes ; des chenilles de machine suivent ces traces et reculent vers la lisière ; derrière lui, un jaguar et un tapir l’observent, à l’abri. Rouges flamme, verts sombres, boue ocre.",
         "pitch_ambiance": "Le Curupira protège les bêtes et punit qui abat trop d’arbres. Ses pieds tournés à l’envers laissent des traces qui égarent les chasseurs : qui croit le suivre s’éloigne de lui, et retourne d’où il vient.",
         "texte_regle": {
-          "face_1": "Loi passive : toute machine mobile qui attaque depuis le rang du Curupira marche à reculons — sa frappe Devant vise la parcelle derrière elle vers la bordure (en sautant les Routes), son avancée la fait Reculer d’1 parcelle vers la bordure, et sa frappe Sur place ne gagne jamais de jeton Rouge. De plus, partout sur le plateau, toute machine qui Recule hors de la parcelle du jeton Duel face Défi — quelle qu’en soit la cause — retourne aussitôt le Duel sur sa face Territoire tenu. Défendu : chaque machine mobile Étouffée sur son rang est en outre Altérée.",
+          "face_1": "Loi passive : toute machine mobile qui attaque depuis le rang du Curupira marche à reculons — sur un rang Devant (+ avancée), elle frappe la parcelle derrière elle vers la bordure (en sautant les Routes) puis Recule d’1 parcelle vers la bordure ; sur un rang Derrière, elle reste immobile en frappant derrière ; sur un rang Sur place, sa frappe ne gagne jamais de jeton Rouge. De plus, partout sur le plateau, toute machine qui Recule hors de la parcelle du jeton Duel face Défi — quelle qu’en soit la cause — retourne aussitôt le Duel sur sa face Territoire tenu. Défendu : chaque machine mobile Étouffée sur son rang est en outre Altérée.",
           "face_2": null,
           "enracine": null
         },
@@ -4667,8 +4701,8 @@
             "LOI_PASSIVE"
           ],
           "requires_options": {},
-          "texte": "<strong>Loi passive :</strong> Loi passive : toute machine mobile qui attaque depuis le rang du Curupira marche à reculons — sa frappe Devant vise la parcelle derrière elle vers la bordure (en sautant les Routes), son avancée la fait Reculer d’1 parcelle vers la bordure, et sa frappe Sur place ne gagne jamais de jeton Rouge. De plus, partout sur le plateau, toute machine qui Recule hors de la parcelle du jeton Duel face Défi — quelle qu’en soit la cause — retourne aussitôt le Duel sur sa face Territoire tenu. Défendu : chaque machine mobile Étouffée sur son rang est en outre Altérée.",
-          "temoin": "Curupira non défendu au rang 3 : une machine au rang 3 frappe derrière et Recule hors de la parcelle du Duel face Défi, le retournant sur Territoire tenu.",
+          "texte": "<strong>Loi passive :</strong> Loi passive : toute machine mobile qui attaque depuis le rang du Curupira marche à reculons — sur un rang Devant (+ avancée), elle frappe la parcelle derrière elle vers la bordure (en sautant les Routes) puis Recule d’1 parcelle vers la bordure ; sur un rang Derrière, elle reste immobile en frappant derrière ; sur un rang Sur place, sa frappe ne gagne jamais de jeton Rouge. De plus, partout sur le plateau, toute machine qui Recule hors de la parcelle du jeton Duel face Défi — quelle qu’en soit la cause — retourne aussitôt le Duel sur sa face Territoire tenu. Défendu : chaque machine mobile Étouffée sur son rang est en outre Altérée.",
+          "temoin": "Curupira non défendu au rang 1 (Devant + avancée) : une machine en p=3 au rang 1 frappe derrière (p=2) et Recule hors de la parcelle du Duel face Défi (p=3), le retournant sur Territoire tenu.",
           "alias_oriente": "E>M",
           "id_profil": "E>M·A",
           "alias_profil": "R7-A",
@@ -4710,12 +4744,12 @@
           "declencheurs_amorces": [],
           "double_ouverture": null,
           "cablage_recommande": null,
-          "heuristique_bot": "Positionné sur un rang En avançant (3 ou 6) pour casser l’avancée sans Défenseur ; défendu lorsqu’une mobile critique doit être à la fois Étouffée et Altérée.",
+          "heuristique_bot": "Positionné sur un rang Devant (+ avancée) (1 ou 4) pour inverser l’avancée en Recul sans Défenseur ; défendu lorsqu’une mobile critique doit être à la fois Étouffée et Altérée.",
           "temoins": [
             {
               "id": "R7_T1",
               "statut": "OK",
-              "resume": "Curupira non défendu au rang 3 : une machine au rang 3 frappe derrière et Recule hors de la parcelle du Duel face Défi, le retournant sur Territoire tenu."
+              "resume": "Curupira non défendu au rang 1 (Devant + avancée) : une machine en p=3 au rang 1 frappe derrière (p=2) et Recule hors de la parcelle du Duel face Défi (p=3), le retournant sur Territoire tenu."
             },
             {
               "id": "R7_T2",
@@ -4746,7 +4780,7 @@
             "brief_illustration": "Sentier boueux au crépuscule : le Curupira, chevelure flamboyante, court en sens inverse de ses propres empreintes ; des chenilles de machine suivent ces traces et reculent vers la lisière ; derrière lui, un jaguar et un tapir l’observent, à l’abri. Rouges flamme, verts sombres, boue ocre.",
             "pitch_ambiance": "Le Curupira protège les bêtes et punit qui abat trop d’arbres. Ses pieds tournés à l’envers laissent des traces qui égarent les chasseurs : qui croit le suivre s’éloigne de lui, et retourne d’où il vient.",
             "texte_regle": {
-              "face_1": "Loi passive : toute machine mobile qui attaque depuis le rang du Curupira marche à reculons — sa frappe Devant vise la parcelle derrière elle vers la bordure (en sautant les Routes), son avancée la fait Reculer d’1 parcelle vers la bordure, et sa frappe Sur place ne gagne jamais de jeton Rouge. De plus, partout sur le plateau, toute machine qui Recule hors de la parcelle du jeton Duel face Défi — quelle qu’en soit la cause — retourne aussitôt le Duel sur sa face Territoire tenu. Défendu : chaque machine mobile Étouffée sur son rang est en outre Altérée.",
+              "face_1": "Loi passive : toute machine mobile qui attaque depuis le rang du Curupira marche à reculons — sur un rang Devant (+ avancée), elle frappe la parcelle derrière elle vers la bordure (en sautant les Routes) puis Recule d’1 parcelle vers la bordure ; sur un rang Derrière, elle reste immobile en frappant derrière ; sur un rang Sur place, sa frappe ne gagne jamais de jeton Rouge. De plus, partout sur le plateau, toute machine qui Recule hors de la parcelle du jeton Duel face Défi — quelle qu’en soit la cause — retourne aussitôt le Duel sur sa face Territoire tenu. Défendu : chaque machine mobile Étouffée sur son rang est en outre Altérée.",
               "face_2": null,
               "enracine": null
             },
@@ -4755,7 +4789,7 @@
               "renoncement": "Défendre Le Curupira Étouffe la machine au lieu de la laisser reculer d’elle-même, mais pose une Altération pour le tour suivant."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "MODULATEUR",
@@ -4922,7 +4956,7 @@
               "renoncement": "Arbitrer entre Altérer une mobile pour le tour suivant ou Refroidir immédiatement une menace chargée de ce tour."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "MODULATEUR",
@@ -5085,7 +5119,7 @@
               "renoncement": "Retirer des Altérations par Siffler dans la brume renonce à leur effacement au tour suivant mais accélère nettement la convergence des Rêves."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -5252,7 +5286,7 @@
               "renoncement": "Déménager un Nid avec ses Défenseurs dégarnit instantanément la parcelle de départ."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONTROLE",
@@ -5409,7 +5443,7 @@
               "renoncement": "Quitter le Nid réduit sa garnison sous le seuil de 2 Insectes pour la Production suivante."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -5562,7 +5596,7 @@
               "renoncement": "Dépenser 2 Insectes en Soldats à glu vide rapidement la termitière avant sa prochaine Production."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "PRODUCTEUR",
@@ -5716,7 +5750,7 @@
               "renoncement": "Exige un Défenseur sur le Nid pour lever le camp ; projeter 2 Insectes en raid expose le Nid lui-même à sa prochaine frappe."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -5868,7 +5902,7 @@
               "renoncement": "Consomme les Insectes du Nid au lieu de les accumuler pour les parades ou les déviations."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "CONSOMMATEUR",
@@ -6026,7 +6060,7 @@
               "renoncement": "Envoyer un Insecte sur la Réglette laisse ce Nid sous le seuil de 2 Insectes jusqu’au prochain recyclage par déviation."
             }
           },
-          "statut_conception": "VALIDE_V6_4",
+          "statut_conception": "VALIDE_V6_5",
           "engine_sync_status": "ACTIVE_VERIFIED",
           "economie_bot": {
             "role": "MODULATEUR",

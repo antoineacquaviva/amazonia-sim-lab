@@ -1,9 +1,9 @@
 {
-  "schema_version": "6.4.0",
-  "livret_schema_target": "6.4.0",
+  "schema_version": "6.5.0",
+  "livret_schema_target": "6.5.0",
   "livret_schema_enforced": true,
-  "livret_transition_note": "Socle v6.4.0 consolidé : livret_v6_0.js modulaire (LIVRET_SCHEMA_VERSION = '6.4.0'), 9 évolutions Cœur, 6 Verbes du Cœur, bandeau interactif 2 modes, 6 sections humaines et ancrage bloquant data-inv='INV-01'..'INV-22'.",
-  "description": "Garde-fous sémantiques, lexicaux, anti-vestiges et éditoriaux vérifiés automatiquement sur les contrats SSOT (v6.2 archivé & v6.4 actif), les contextes IA et Amazonia Doc Studio lors de chaque verify_lot.py.",
+  "livret_transition_note": "Socle v6.5.0 consolidé : livret_v6_0.js modulaire (LIVRET_SCHEMA_VERSION = '6.5.0'), grammaire atomique 1 activation = 1 cible = 1 parade (1/4 Devant + avancée · 2/5 Sur place · 3/6 Derrière), piste 5 parcelles 1-2-2-3-3 (11×N, Bulldozer p=2 / Abatteuse p=3), 6 Verbes du Cœur, bandeau interactif 2 modes, 6 sections humaines et ancrage bloquant data-inv='INV-01'..'INV-22'.",
+  "description": "Garde-fous sémantiques, lexicaux, anti-vestiges et éditoriaux vérifiés automatiquement sur les contrats SSOT (v6.2/v6.4 archivés & v6.5 actif), les contextes IA et Amazonia Doc Studio lors de chaque verify_lot.py.",
   "banned_v6_4_retired_terms": [
     "Dé d'Envol",
     "Dé d’Envol",
@@ -13,6 +13,19 @@
     "reprise du balayage",
     "reprise à gauche",
     "balayage gauche → droite"
+  ],
+  "banned_v6_5_retired_terms": [
+    "En avançant",
+    "en avançant",
+    "double frappe",
+    "double-frappe",
+    "double bond",
+    "anti-double-bond",
+    "BULLDOZER_P1_ABATTEUSE_P2",
+    "P4_2233",
+    "10 × N",
+    "10×N",
+    "Abatteuse sur la parcelle 2"
   ],
   "banned_global_vestiges": [
     "en Siège",
@@ -173,7 +186,16 @@
     "étape de Migration",
     "reprise du balayage",
     "reprise à gauche",
-    "balayage gauche → droite"
+    "balayage gauche → droite",
+    "En avançant",
+    "en avançant",
+    "double frappe",
+    "double-frappe",
+    "double bond",
+    "anti-double-bond",
+    "10 × N",
+    "10×N",
+    "Abatteuse sur la parcelle 2"
   ],
   "banned_in_catalogue_tuiles": [
     "en Siège",
@@ -247,7 +269,12 @@
         "Piège autonome",
         "défaussé aussitôt",
         "tous les Arbres",
-        "Abatteuse sur la parcelle 2",
+        "1-2-2-3-3",
+        "11 × N",
+        "Bulldozer sur la parcelle 2",
+        "Abatteuse sur la parcelle 3",
+        "Derrière",
+        "dans le vide",
         "#1 / 1",
         "Arbres encore debout"
       ]
@@ -272,7 +299,9 @@
         "Piège autonome",
         "défaussé aussitôt",
         "tous les Arbres",
-        "Abatteuse sur la parcelle 2",
+        "1-2-2-3-3",
+        "Abatteuse sur la parcelle 3",
+        "Derrière",
         "Ratissage",
         "Assaut permanent",
         "Face A",
@@ -299,7 +328,8 @@
         "Piège autonome",
         "défaussé aussitôt",
         "tous les Arbres",
-        "Abatteuse sur la parcelle 2",
+        "Abatteuse sur la parcelle 3",
+        "Derrière",
         "Ratissage",
         "Assaut permanent"
       ]
@@ -321,7 +351,8 @@
         "Piège autonome",
         "défaussé aussitôt",
         "tous les Arbres",
-        "Abatteuse sur la parcelle 2",
+        "Abatteuse sur la parcelle 3",
+        "Derrière",
         "Ratissage",
         "Assaut permanent",
         "Mode Charge",
