@@ -177,6 +177,11 @@ def determinize_state_from_obs(
                 p_dev_u = _next_non_razed_obs_r(obs, p_max, r_u, pos_u) if pos_u > 0 else None
                 if p_dev_u is not None:
                     defs_near += obs.parcel_defenseurs(r_u, p_dev_u)
+                if cfg.atomic_tactics and pos_u > 0:
+                    for p_b in range(pos_u - 1, 0, -1):
+                        if not obs.is_route(r_u, p_b):
+                            defs_near += obs.parcel_defenseurs(r_u, p_b)
+                            break
                 own_on_p = (1 if own_f1 == (r_u, 0) else 0) + (1 if own_f2 == (r_u, 0) else 0)
                 own_on_s = (1 if own_f1 == (r_u, 1) else 0) + (1 if own_f2 == (r_u, 1) else 0)
                 ally_p = max(0, obs.furtivite_ray_rive_defs(r_u, 0) - own_on_p)

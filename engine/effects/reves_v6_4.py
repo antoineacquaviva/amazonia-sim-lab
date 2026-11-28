@@ -391,6 +391,10 @@ def _r3_destinations(
                 p_dev = state.next_non_razed_towards_heart(r_m, pos_m)
                 if p_dev is not None and not state.is_route_forestiere(r_m, p_dev):
                     dests.add((r_m, p_dev))
+                if state.cfg.atomic_tactics:
+                    p_back = state.next_non_razed_towards_border(r_m, pos_m)
+                    if p_back is not None and not state.is_route_forestiere(r_m, p_back):
+                        dests.add((r_m, p_back))
     else:
         for r in _peuple_rays(state, "H", "M"):
             for p in range(1, state.cfg.p_max + 1):
@@ -791,13 +795,23 @@ def r7_curupira_v6_4(state: GameState, hook: str, ctx: dict[str, Any]) -> Any:
             ray = int(ctx["ray"])
             pos = int(ctx["pos"])
             new_targets: list[tuple[str, int]] = []
-            for c_type, tp in ctx["targets"]:
-                if c_type == "DEVANT":
-                    p_back = state.next_non_razed_towards_border(ray, pos)
-                    if p_back is not None:
-                        new_targets.append(("DEVANT", p_back))
-                else:
-                    new_targets.append((c_type, tp))
+            if state.cfg.atomic_tactics:
+                raw_cibles = ctx.get("raw_cibles") or state.cfg.tactique_spec(r7_rank).cibles
+                for c_type in raw_cibles:
+                    if c_type in ("DEVANT", "DERRIERE"):
+                        p_back = state.next_non_razed_towards_border(ray, pos)
+                        if p_back is not None:
+                            new_targets.append(("DERRIERE", p_back))
+                    elif c_type == "SUR_PLACE" and not state.is_route_forestiere(ray, pos):
+                        new_targets.append(("SUR_PLACE", pos))
+            else:
+                for c_type, tp in ctx["targets"]:
+                    if c_type == "DEVANT":
+                        p_back = state.next_non_razed_towards_border(ray, pos)
+                        if p_back is not None:
+                            new_targets.append(("DEVANT", p_back))
+                    else:
+                        new_targets.append((c_type, tp))
             ctx["targets"] = new_targets
         return None
 

@@ -27,7 +27,9 @@ from bots.belief_and_ticks import (
     BeliefSummary,
     DecisionCallback,
     build_belief_summary,
+    is_r7_active_at_rank_obs,
     resolve_step2_full_with_ticks,
+    resolve_tactique_targets_obs,
     softmax_select_index,
 )
 from engine.core_engine import (
@@ -59,11 +61,11 @@ from engine.core_engine import (
 from engine.primitives import DEC_EFFET_TUILE, DecisionRequest, GameOver
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
-    CANONICAL_DOTATION,
     CARD_ECAILLE,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
+    DUEL_DEFI,
     DUEL_TERRITOIRE_TENU,
     FAMILLE_CROISSANCE,
     FAMILLE_REVE,
@@ -86,7 +88,6 @@ from engine.state import (
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     SYNERGY_META,
-    TACTIQUES_SPEC,
     TRACK_LEN,
     TRIG_INSECTE,
     TRIG_PARADE,
@@ -133,16 +134,100 @@ __all__ = (
 DEFAULT_TAU_B1: float = 60.0
 
 
-def _tactique_danger(rank_1_6: int, tour: int, eff_red: int = 1) -> float:
-    """Danger tactique dynamique v6.1 d'une case 1..6 selon Acte 1/2 (CHARGE vs ASSAUT) et puissance."""
+def _tactique_danger(
+    rank_1_6: int, tour: int, eff_red: int = 1, cfg: GameConfig | None = None
+) -> float:
+    """Danger tactique dynamique d'une case 1..6 selon Acte 1/2 (CHARGE vs ASSAUT) et puissance."""
     if not (1 <= rank_1_6 <= TRACK_LEN):
         return 30.0
+    if cfg is not None and cfg.atomic_tactics:
+        spec = cfg.tactique_spec(rank_1_6)
+        is_adv = spec.avancee > 0
+        is_der = "DERRIERE" in spec.cibles
+        base = 52.0 if is_adv else (18.0 if is_der else 30.0)
+        mult = 1.25 if is_adv else (0.75 if is_der else 1.0)
+        if is_tactique_charge(rank_1_6, tour):
+            rem_turns = max(0, 8 - tour)
+            return base + (20.0 + 5.5 * rem_turns) * mult
+        return base + 20.0 * max(0, eff_red) * mult
     is_double = rank_1_6 in (3, 6)
     base = 72.0 if is_double else (28.0 if rank_1_6 in (2, 5) else 22.0)
     if is_tactique_charge(rank_1_6, tour):
         rem_turns = max(0, 8 - tour)
         return base + (24.0 + 6.5 * rem_turns) * (1.25 if is_double else 1.0)
     return base + 22.0 * max(0, eff_red) * (1.35 if is_double else 1.0)
+
+
+def _atomic_rank_danger(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    ray: int,
+    m_type: int,
+    rank_1_6: int,
+) -> float:
+    """Danger réel (plus bas = meilleur pour la forêt) d'assigner `(ray, m_type)` au rang `rank_1_6` en v6.5."""
+    if not (1 <= rank_1_6 <= TRACK_LEN):
+        return 60.0
+    t_code, _ = obs.tactique_code_bugs(rank_1_6 - 1)
+    if is_reve_code(t_code) and obs.reve_activation_defenders(rank_1_6) >= 1:
+        return -250.0
+    pos, st = obs.machine_pos_status(ray, m_type)
+    if st != MACHINE_STATUS_NORMAL or pos <= 0:
+        return 0.0
+    spec = cfg.tactique_spec(rank_1_6)
+    r7_here = is_r7_active_at_rank_obs(obs, cfg, rank_1_6)
+    raw_targets = resolve_tactique_targets_obs(obs, cfg, ray, pos, rank_1_6)
+    if not raw_targets:
+        # Frappe dans le vide : aucun dégât, aucun Rouge, aucune avancée
+        return -145.0
+
+    is_chg = is_tactique_charge(rank_1_6, obs.tour)
+    eff_red = 0 if is_chg else obs.machine_effective_rouges(ray, m_type)
+    bleus = obs.machines[ray * 2 + m_type].bleus
+
+    tp = raw_targets[0]
+    defs = obs.parcel_defenseurs(ray, tp)
+    ins = obs.parcel_insectes(ray, tp)
+    seuil = max(1, cfg.seuil_base_parcel(tp) + eff_red - bleus + spec.mod_seuil)
+    parried_or_trapped = False
+    if obs.parcel_piege(ray, tp) == PIEGE_ACTIF:
+        strike_danger = 18.0
+        parried_or_trapped = True
+    elif defs + ins >= seuil:
+        ins_spent = min(ins, max(0, seuil - defs))
+        strike_danger = 10.0 + 20.0 * ins_spent
+        parried_or_trapped = True
+    else:
+        arbres = obs.parcel_arbres(ray, tp)
+        souches = obs.parcel_souches(ray, tp)
+        if m_type == MACHINE_ABATTEUSE:
+            strike_danger = 48.0 * arbres + 15.0
+        else:
+            strike_danger = (
+                48.0 * min(1, arbres)
+                + (68.0 if arbres <= 1 else 0.0)
+                + 10.0 * souches
+                + 15.0
+            )
+        if is_chg and not (r7_here and spec.cibles == ("SUR_PLACE",)):
+            strike_danger += 42.0 if obs.tour <= 4 else 18.0
+
+    adv_danger = 0.0
+    if spec.avancee > 0:
+        if r7_here:
+            # Sous R7, Devant (+ avancée) devient Derrière + Reculer d'1 parcelle
+            adv_danger = -80.0
+        else:
+            d_st, d_r, d_p = obs.duel_state
+            duel_stops = (
+                (d_st == DUEL_TERRITOIRE_TENU and d_r == ray and d_p in (pos, tp))
+                or (d_st == DUEL_DEFI and d_r == ray and d_p == tp and parried_or_trapped)
+            )
+            if duel_stops:
+                adv_danger = 5.0
+            else:
+                adv_danger = 65.0 + (40.0 if pos >= cfg.p_max - 1 else 0.0)
+    return strike_danger + adv_danger
 
 
 class _EconomieStore:
@@ -666,7 +751,10 @@ def _machine_danger_score(
                         sc += 155.0
                     else:
                         sc += 45.0
-                    if rk in (3, 6):
+                    is_adv_rk = (
+                        cfg.tactique_spec(rk).avancee > 0 if cfg.atomic_tactics else rk in (3, 6)
+                    )
+                    if is_adv_rk:
                         sc += 35.0
                 break
     return sc
@@ -710,10 +798,12 @@ def _score_effect_option(
         old_c, _ = obs.tactique_code_bugs(old_m - 1)
         new_c, _ = obs.tactique_code_bugs(new_m - 1)
         eff_r = 1
+        rt_tgt = -1
+        mtt_tgt = -1
         h_tgt = obs.hand_of(target_s)
         if h_tgt.card is not None and 1 <= h_tgt.card <= 2 * n:
-            rt, mtt = unpack_machine_card(h_tgt.card)
-            eff_r = obs.machine_effective_rouges(rt, mtt)
+            rt_tgt, mtt_tgt = unpack_machine_card(h_tgt.card)
+            eff_r = obs.machine_effective_rouges(rt_tgt, mtt_tgt)
         bet_ins_bonus = 260.0 if (is_b2 and obs.gardien_pari_defenders(TRIG_INSECTE) >= 1) else 0.0
         bet_rev_pen = (
             -320.0
@@ -725,8 +815,12 @@ def _score_effect_option(
             return (780.0 if has_def_new else 160.0) + bet_ins_bonus
         if is_reve_code(old_c) and not is_reve_code(new_c):
             return -200.0 + bet_rev_pen
-        d_old = _tactique_danger(old_m, obs.tour, eff_r)
-        d_new = _tactique_danger(new_m, obs.tour, eff_r)
+        if cfg.atomic_tactics and rt_tgt >= 0:
+            d_old = _atomic_rank_danger(obs, cfg, rt_tgt, mtt_tgt, old_m)
+            d_new = _atomic_rank_danger(obs, cfg, rt_tgt, mtt_tgt, new_m)
+            return 25.0 + (d_old - d_new) * 2.2 + bet_ins_bonus
+        d_old = _tactique_danger(old_m, obs.tour, eff_r, cfg=cfg)
+        d_new = _tactique_danger(new_m, obs.tour, eff_r, cfg=cfg)
         return 35.0 + (d_old - d_new) * 4.0 + bet_ins_bonus
 
     # --- G1 (Jaguar) ---
@@ -745,6 +839,16 @@ def _score_effect_option(
     # --- G2 (Anaconda) ---
     if kind_hint == "G2_ANACONDA":
         mk = str(opt[0])
+        if cfg.atomic_tactics:
+            if mk == "EXIT_RATISSAGE":
+                return 580.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
+            if mk == "ETOUFFER_RECULER":
+                return 500.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
+            if mk == "RECULER":
+                rm_g2, mt_g2 = int(opt[1]), int(opt[2])
+                pos_g2, _ = obs.machine_pos_status(rm_g2, mt_g2)
+                return 310.0 + _machine_danger_score(obs, cfg, rm_g2, mt_g2) + pos_g2 * 25.0
+            return 200.0
         if mk == "ETOUFFER":
             return 520.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
         if mk == "SEMER_SABOTAGE":
@@ -793,6 +897,31 @@ def _score_effect_option(
     # --- G7 (Tapir) ---
     if kind_hint == "G7_TAPIR":
         mk = str(opt[0])
+        if cfg.atomic_tactics:
+            if mk in ("FOULER_DUEL", "FOULER_CHAMAN"):
+                r_b = int(opt[1]) if mk == "FOULER_DUEL" else int(opt[3])
+                p_b = int(opt[2]) if mk == "FOULER_DUEL" else int(opt[4])
+                # Vérifier si une machine active sur ce rayon s'apprête à franchir cette Route (Devant ou Derrière)
+                cross_bonus = 0.0
+                for s_q in range(n):
+                    h_q = obs.hand_of(s_q)
+                    if h_q.card is None or not (1 <= h_q.card <= 2 * n):
+                        continue
+                    r_q, mt_q = unpack_machine_card(h_q.card)
+                    if r_q != r_b:
+                        continue
+                    pos_q, st_q = obs.machine_pos_status(r_q, mt_q)
+                    rk_q = h_q.bound_tactique if (h_q.bound_tactique and is_tactique_code(h_q.bound_tactique)) else (h_q.lecture_m or 0)
+                    if st_q == MACHINE_STATUS_NORMAL and pos_q > 0 and 1 <= rk_q <= TRACK_LEN:
+                        for tp_q in resolve_tactique_targets_obs(obs, cfg, r_q, pos_q, rk_q):
+                            lo_p, hi_p = (pos_q, tp_q) if pos_q < tp_q else (tp_q, pos_q)
+                            if lo_p < p_b < hi_p:
+                                cross_bonus += 280.0
+                base_b = 260.0 if mk == "FOULER_DUEL" else 220.0
+                return base_b + cross_bonus + p_b * 20.0
+            if mk == "FRAYER":
+                return 280.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+            return 180.0
         if mk == "BOURBIER":
             return 340.0 + int(opt[2]) * 35.0
         if mk == "RECULER":
@@ -845,10 +974,23 @@ def _score_effect_option(
     # --- G12 (Ibijau) ---
     if kind_hint == "G12_IBIJAU":
         dst_rk = int(opt[1])
+        if cfg.atomic_tactics:
+            seat_m = int(opt[0])
+            h_m = obs.hand_of(seat_m)
+            if h_m.card is not None and 1 <= h_m.card <= 2 * n:
+                r_m, mt_m = unpack_machine_card(h_m.card)
+                old_rk = (
+                    h_m.bound_tactique
+                    if (h_m.bound_tactique is not None and is_tactique_code(h_m.bound_tactique))
+                    else (h_m.lecture_m or 0)
+                )
+                d_old = _atomic_rank_danger(obs, cfg, r_m, mt_m, old_rk)
+                d_new = _atomic_rank_danger(obs, cfg, r_m, mt_m, dst_rk)
+                return 25.0 + (d_old - d_new) * 2.5
         t_c, _ = obs.tactique_code_bugs(dst_rk - 1)
         if is_reve_code(t_c):
             return 720.0 if obs.reve_activation_defenders(dst_rk) >= 1 else 260.0
-        return 220.0 - _tactique_danger(dst_rk, obs.tour, 1) * 3.0
+        return 220.0 - _tactique_danger(dst_rk, obs.tour, 1, cfg=cfg) * 3.0
     if kind_hint == "G12_F2_SLIDE_REVE":
         return 460.0 if opt == "GLISSER" else 40.0
 
@@ -999,7 +1141,7 @@ def _choose_pose_piege_4_1_policy(
                         (
                             mt_m,
                             pos_m,
-                            TACTIQUES_SPEC[h.bound_tactique],
+                            cfg.tactique_spec(h.bound_tactique),
                             is_tactique_charge(h.bound_tactique, obs.tour),
                             False,
                         )
@@ -1007,7 +1149,7 @@ def _choose_pose_piege_4_1_policy(
     for mt_m in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
         pos_m, st_m = obs.machine_pos_status(ray, mt_m)
         if st_m == MACHINE_STATUS_RATISSAGE and pos_m > 0:
-            active_attacks.append((mt_m, pos_m, TACTIQUES_SPEC[1], False, True))
+            active_attacks.append((mt_m, pos_m, RATISSAGE_TACTIQUE_SPEC, False, True))
 
     best_p = opts[0]
     best_sc = -1e9
@@ -1027,20 +1169,29 @@ def _choose_pose_piege_4_1_policy(
             bleus = obs.machines[ray * 2 + mt_m].bleus
             seuil = max(
                 1,
-                CANONICAL_DOTATION[cand_p - 1]
+                cfg.seuil_base_parcel(cand_p)
                 + eff_red
                 - bleus
                 + spec.mod_seuil,
             )
-            for c_kind in spec.cibles:
-                if c_kind == "SUR_PLACE" and pos_m == cand_p:
-                    strikes_hitting.append((mt_m, seuil, is_chg, is_rat))
-                elif c_kind == "DEVANT":
-                    for p_nx in range(pos_m + 1, p_max + 1):
-                        if not obs.is_route(ray, p_nx):
-                            if p_nx == cand_p:
-                                strikes_hitting.append((mt_m, seuil, is_chg, is_rat))
-                            break
+            if cfg.atomic_tactics:
+                if is_rat:
+                    if pos_m == cand_p:
+                        strikes_hitting.append((mt_m, seuil, is_chg, is_rat))
+                else:
+                    for tp_a in resolve_tactique_targets_obs(obs, cfg, ray, pos_m, spec.code):
+                        if tp_a == cand_p:
+                            strikes_hitting.append((mt_m, seuil, is_chg, is_rat))
+            else:
+                for c_kind in spec.cibles:
+                    if c_kind == "SUR_PLACE" and pos_m == cand_p:
+                        strikes_hitting.append((mt_m, seuil, is_chg, is_rat))
+                    elif c_kind == "DEVANT":
+                        for p_nx in range(pos_m + 1, p_max + 1):
+                            if not obs.is_route(ray, p_nx):
+                                if p_nx == cand_p:
+                                    strikes_hitting.append((mt_m, seuil, is_chg, is_rat))
+                                break
 
         sc = 25.0 + arbres * 24.0 + souches * 6.0
         if obs.parcel_has_nid(ray, cand_p):
@@ -1055,6 +1206,9 @@ def _choose_pose_piege_4_1_policy(
                 elif cand_p > mp_q:
                     dist_q = cand_p - mp_q
                     sc += max(10.0, 48.0 - 12.0 * dist_q)
+                elif cfg.atomic_tactics and cand_p < mp_q:
+                    dist_q = mp_q - cand_p
+                    sc += max(6.0, 30.0 - 10.0 * dist_q)
 
         max_blocked = min(1, len(strikes_hitting))
         rem_arb = arbres
@@ -1167,13 +1321,39 @@ def _choose_policy(
         def _oiseau_die_sc(rk: int) -> tuple[float, int]:
             ri = int(rk)
             t_c, t_bugs = obs.tactique_code_bugs(ri - 1)
+            if cfg.atomic_tactics:
+                if c_o is not None and 1 <= c_o <= 2 * obs.n_players:
+                    rm, mt_o = unpack_machine_card(c_o)
+                    pos_m, st_m = obs.machine_pos_status(rm, mt_o)
+                    raw_t = (
+                        resolve_tactique_targets_obs(obs, cfg, rm, pos_m, ri)
+                        if (st_m == MACHINE_STATUS_NORMAL and pos_m > 0)
+                        else []
+                    )
+                    if is_reve_code(t_c):
+                        if obs.reve_activation_defenders(ri) >= 1:
+                            return (340.0, _tiebreak(cfg, obs, ri, 72))
+                        if is_r7_active_at_rank_obs(obs, cfg, ri):
+                            sc_r7 = max(195.0, -_atomic_rank_danger(obs, cfg, rm, mt_o, ri) + 35.0)
+                            return (sc_r7, _tiebreak(cfg, obs, ri, 72))
+                        return (195.0, _tiebreak(cfg, obs, ri, 72))
+                    if st_m == MACHINE_STATUS_NORMAL and pos_m > 0 and not raw_t:
+                        # Frappe dans le vide : aucun dégât, aucun Rouge, aucune avancée, sans dépenser de Défenseur
+                        return (225.0, _tiebreak(cfg, obs, ri, 72))
+                    sc_v65 = -_atomic_rank_danger(obs, cfg, rm, mt_o, ri)
+                    if t_bugs >= 1:
+                        sc_v65 += 20.0
+                    return (sc_v65, _tiebreak(cfg, obs, ri, 72))
+                if is_reve_code(t_c):
+                    return (195.0, _tiebreak(cfg, obs, ri, 72))
+                return (-_tactique_danger(ri, obs.tour, 1, cfg=cfg), _tiebreak(cfg, obs, ri, 72))
             if is_reve_code(t_c):
                 n_def_r = obs.reve_activation_defenders(ri)
                 sc_r = 320.0 if n_def_r >= 1 else 185.0
                 return (sc_r, _tiebreak(cfg, obs, ri, 72))
             sc_t = 0.0
             if is_tactique_code(t_c):
-                spec = TACTIQUES_SPEC[t_c]
+                spec = cfg.tactique_spec(t_c)
                 is_chg = is_tactique_charge(t_c, obs.tour)
                 sc_t -= 70.0 * len(spec.cibles)
                 sc_t -= 30.0 * spec.mod_seuil
@@ -1197,6 +1377,53 @@ def _choose_policy(
             r_m, mt_m = int(cand[0]), int(cand[1])
             pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
             r_tok = obs.machines[r_m * 2 + mt_m].rouges
+            if cfg.atomic_tactics:
+                card_c = machine_card_code(r_m, mt_m)
+                active_rk = 0
+                for s_h in range(obs.n_players):
+                    hh = obs.hand_of(s_h)
+                    if hh.card == card_c:
+                        rk_h = (
+                            hh.bound_tactique
+                            if (hh.bound_tactique is not None and is_tactique_code(hh.bound_tactique))
+                            else (hh.lecture_m or 0)
+                        )
+                        if 1 <= rk_h <= TRACK_LEN:
+                            active_rk = rk_h
+                        break
+                if r_tok >= 1:
+                    sc_s = 180.0 + _machine_danger_score(obs, cfg, r_m, mt_m, prefer_assaut_flip=True)
+                    if st_m == MACHINE_STATUS_RATISSAGE:
+                        sc_s += 140.0
+                    elif active_rk > 0 and not is_tactique_charge(active_rk, obs.tour):
+                        sc_s += 95.0
+                    elif active_rk > 0:
+                        sc_s += 20.0
+                    else:
+                        sc_s -= 40.0
+                else:
+                    sc_s = 175.0 + _machine_danger_score(obs, cfg, r_m, mt_m) + pos_m * 35.0
+                    if pos_m == cfg.p_max:
+                        sc_s += 145.0
+                    elif pos_m == cfg.p_max - 1:
+                        sc_s += 80.0
+                    if active_rk > 0:
+                        spec_a = cfg.tactique_spec(active_rk)
+                        if spec_a.avancee > 0 and pos_m >= cfg.p_max - 1:
+                            sc_s += 95.0
+                        # Si Reculer envoie la machine sur p=1 alors qu'elle vise Derrière, la frappe devient à vide !
+                        p_back_1 = None
+                        for pq in range(pos_m - 1, 0, -1):
+                            if not obs.is_route(r_m, pq):
+                                p_back_1 = pq
+                                break
+                        if p_back_1 is not None and not resolve_tactique_targets_obs(
+                            obs, cfg, r_m, p_back_1, active_rk
+                        ):
+                            sc_s += 165.0
+                    if obs.duel_state == (DUEL_DEFI, r_m, pos_m) and r7_active:
+                        sc_s += 160.0
+                return (sc_s, _tiebreak(cfg, obs, r_m * 2 + mt_m, 75))
             if r_tok >= 1:
                 # Refroidir une machine chargée (priorité Ratissage ou Assaut/Rouges élevés)
                 sc_s = 280.0 + _machine_danger_score(obs, cfg, r_m, mt_m, prefer_assaut_flip=True)
@@ -1564,7 +1791,12 @@ def _choose_policy(
                     right_of_reve = (
                         c_num >= 2 and is_reve_code(obs.tactique_code_bugs(c_num - 2)[0])
                     )
-                    danger_b = 65.0 if t_code in (3, 6) else 25.0
+                    is_adv_t = (
+                        cfg.tactique_spec(t_code).avancee > 0
+                        if cfg.atomic_tactics
+                        else t_code in (3, 6)
+                    )
+                    danger_b = 65.0 if is_adv_t else 25.0
                     g_ins_b = 45.0 if (is_b2 and g_ins_present and total_bugs <= 1) else 0.0
                     return base_bug + danger_b + (55.0 if (is_b2 and right_of_reve) else 0.0) + g_ins_b
                 return 150.0
@@ -1631,6 +1863,13 @@ def _simulate_ray_machine_seq_loss(
     `(trees_lost, routes_created, charge_red_gains, insects_spent, traps_used, souches_lost)`.
     """
     p_max = cfg.p_max
+    atomic = cfg.atomic_tactics
+    r7_here = (
+        atomic
+        and (not is_ratissage)
+        and 1 <= tactique.code <= TRACK_LEN
+        and is_r7_active_at_rank_obs(obs, cfg, tactique.code)
+    )
     arbres = [0] * (p_max + 1)
     souches = [0] * (p_max + 1)
     defs = [0] * (p_max + 1)
@@ -1644,6 +1883,8 @@ def _simulate_ray_machine_seq_loss(
         ins[p] = obs.parcel_insectes(ray, p)
         piege[p] = obs.parcel_piege(ray, p)
         is_route[p] = obs.is_route(ray, p)
+
+    duel_st, duel_r, duel_p = obs.duel_state
 
     init_trees = sum(arbres[1:])
     init_souches = sum(souches[1:])
@@ -1685,25 +1926,40 @@ def _simulate_ray_machine_seq_loss(
         eff_rat = is_ratissage or st == MACHINE_STATUS_RATISSAGE
         is_charge = (not eff_rat) and is_tactique_charge(tactique.code, obs.tour)
 
-        targets: list[int] = []
+        targets: list[tuple[str, int]] = []
         for c_type in tactique.cibles:
             if c_type == "SUR_PLACE":
                 if not is_route[pos]:
-                    targets.append(pos)
+                    targets.append(("SUR_PLACE", pos))
             elif c_type == "DEVANT":
-                p_dev = _next_fwd(pos)
-                if p_dev is not None:
-                    targets.append(p_dev)
+                if r7_here:
+                    p_b = _next_back(pos)
+                    if p_b is not None:
+                        targets.append(("DERRIERE", p_b))
+                else:
+                    p_dev = _next_fwd(pos)
+                    if p_dev is not None:
+                        targets.append(("DEVANT", p_dev))
+            elif c_type == "DERRIERE":
+                p_b = _next_back(pos)
+                if p_b is not None:
+                    targets.append(("DERRIERE", p_b))
 
+        executed = 0
         unparried = 0
-        for tp in targets:
+        unparried_non_sur = 0
+        created_route = False
+        for c_kind, tp in targets:
             if is_route[tp]:
                 continue
+            executed += 1
             if piege[tp] == PIEGE_ACTIF:
                 piege[tp] = PIEGE_AUCUN
                 traps_used += 1
+                if atomic and duel_st == DUEL_DEFI and duel_r == ray and duel_p == tp:
+                    duel_st = DUEL_TERRITOIRE_TENU
                 continue
-            base_s = CANONICAL_DOTATION[tp - 1]
+            base_s = cfg.seuil_base_parcel(tp)
             seuil = max(
                 1,
                 base_s + (0 if is_charge else m_red[mt]) - m_blue[mt] + tactique.mod_seuil,
@@ -1713,8 +1969,14 @@ def _simulate_ray_machine_seq_loss(
                 used = min(ins[tp], manque)
                 ins[tp] -= used
                 insects_spent += used
+                if atomic and duel_st == DUEL_DEFI and duel_r == ray and duel_p == tp:
+                    duel_st = DUEL_TERRITOIRE_TENU
                 continue
             unparried += 1
+            if c_kind != "SUR_PLACE":
+                unparried_non_sur += 1
+            if atomic and duel_st != 0 and duel_r == ray and duel_p == tp:
+                duel_st = 0
             if mt == MACHINE_ABATTEUSE:
                 cut = arbres[tp]
                 arbres[tp] = 0
@@ -1724,6 +1986,7 @@ def _simulate_ray_machine_seq_loss(
                 arbres[tp] -= cut
                 souches[tp] = 0
             if arbres[tp] == 0 and souches[tp] == 0:
+                created_route = True
                 is_route[tp] = True
                 defs[tp] = 0
                 ins[tp] = 0
@@ -1742,15 +2005,34 @@ def _simulate_ray_machine_seq_loss(
                                 m_pos[m_other] = 0
                                 m_st[m_other] = MACHINE_STATUS_RETIRED
 
-        if is_charge and unparried >= 1 and m_st[mt] != MACHINE_STATUS_RETIRED and m_pos[mt] > 0:
+        qual_charge = (unparried_non_sur >= 1) if r7_here else (unparried >= 1)
+        if is_charge and qual_charge and m_st[mt] != MACHINE_STATUS_RETIRED and m_pos[mt] > 0:
             charge_red_gains += 1
             m_red[mt] = min(15, m_red[mt] + 1)
 
-        if (not eff_rat) and m_st[mt] == MACHINE_STATUS_NORMAL and m_pos[mt] > 0 and tactique.avancee > 0:
+        void_blocks_adv = atomic and executed == 0
+        bounded_blocks_adv = cfg.bounded_advance_on_new_route and created_route and not r7_here
+        if (
+            (not eff_rat)
+            and (not void_blocks_adv)
+            and (not bounded_blocks_adv)
+            and m_st[mt] == MACHINE_STATUS_NORMAL
+            and m_pos[mt] > 0
+            and tactique.avancee > 0
+        ):
             for _ in range(tactique.avancee):
-                p_nxt = _next_fwd(m_pos[mt])
-                if p_nxt is not None:
-                    m_pos[mt] = p_nxt
+                if r7_here:
+                    p_nxt = _next_back(m_pos[mt])
+                    if p_nxt is not None:
+                        m_pos[mt] = p_nxt
+                else:
+                    if atomic and duel_st == DUEL_TERRITOIRE_TENU and duel_r == ray and duel_p == m_pos[mt]:
+                        break
+                    p_nxt = _next_fwd(m_pos[mt])
+                    if atomic and p_nxt is not None and duel_st == DUEL_TERRITOIRE_TENU and duel_r == ray and duel_p == p_nxt:
+                        break
+                    if p_nxt is not None:
+                        m_pos[mt] = p_nxt
 
     trees_lost = init_trees - sum(arbres[1:])
     souches_lost = max(0, init_souches - sum(souches[1:]))
@@ -1779,15 +2061,18 @@ def _attack_lights_available_gardien_trigger(
     p_max = cfg.p_max
 
     targets: list[int] = []
-    for c_type in tactique.cibles:
-        if c_type == "SUR_PLACE":
-            if not obs.is_route(ray, pos):
-                targets.append(pos)
-        elif c_type == "DEVANT":
-            for p_i in range(pos + 1, p_max + 1):
-                if not obs.is_route(ray, p_i):
-                    targets.append(p_i)
-                    break
+    if cfg.atomic_tactics and not eff_rat and 1 <= tactique.code <= TRACK_LEN:
+        targets = list(resolve_tactique_targets_obs(obs, cfg, ray, pos, tactique.code))
+    else:
+        for c_type in tactique.cibles:
+            if c_type == "SUR_PLACE":
+                if not obs.is_route(ray, pos):
+                    targets.append(pos)
+            elif c_type == "DEVANT":
+                for p_i in range(pos + 1, p_max + 1):
+                    if not obs.is_route(ray, p_i):
+                        targets.append(p_i)
+                        break
 
     for tp in targets:
         if obs.parcel_piege(ray, tp) == PIEGE_ACTIF:
@@ -1796,7 +2081,7 @@ def _attack_lights_available_gardien_trigger(
             continue
         seuil = max(
             1,
-            CANONICAL_DOTATION[tp - 1]
+            cfg.seuil_base_parcel(tp)
             + (0 if is_charge else eff_red)
             - bleus
             + tactique.mod_seuil,
@@ -1821,8 +2106,8 @@ def _choose_best_attack_order(
     """Choisit de manière déterministe la machine minimisant la perte d'arbres en 5.1 ou 5.2."""
     tactique = (
         RATISSAGE_TACTIQUE_SPEC
-        if (is_ratissage or rank_1_6 is None or rank_1_6 not in TACTIQUES_SPEC)
-        else TACTIQUES_SPEC[rank_1_6]
+        if (is_ratissage or rank_1_6 is None or not (1 <= rank_1_6 <= TRACK_LEN))
+        else cfg.tactique_spec(rank_1_6)
     )
 
     by_ray: dict[int, list[int]] = {}

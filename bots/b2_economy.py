@@ -16,10 +16,11 @@ from typing import Any, ClassVar
 from bots.belief_and_ticks import (
     BeliefSummary,
     any_tile_text_active,
+    is_r7_active_at_rank_obs,
     is_tile_text_active,
+    resolve_tactique_targets_obs,
 )
 from engine.state import (
-    CANONICAL_DOTATION,
     CARD_ECAILLE,
     CARD_SABOTAGE,
     FAMILLE_CROISSANCE,
@@ -37,7 +38,6 @@ from engine.state import (
     PIEGE_ACTIF,
     PIEGE_AUCUN,
     SYNERGY_META,
-    TACTIQUES_SPEC,
     TRACK_LEN,
     TRIG_INSECTE,
     TRIG_PARADE,
@@ -443,7 +443,7 @@ def _machine_discrete_strike_dist(
         return ()
 
     p_max = cfg.p_max
-    base_seuil = CANONICAL_DOTATION[target_p - 1]
+    base_seuil = cfg.seuil_base_parcel(target_p)
     eff_red = obs.machine_effective_rouges(ray, m_type)
     bleus = obs.machines[ray * 2 + m_type].bleus
 
@@ -457,7 +457,13 @@ def _machine_discrete_strike_dist(
     hits_sp = pos == target_p
     p_dev = _next_non_razed_obs(obs, p_max, ray, pos)
     hits_dev = p_dev == target_p
-    if not (hits_sp or hits_dev):
+    hits_back = False
+    if cfg.atomic_tactics:
+        for p_b in range(pos - 1, 0, -1):
+            if not obs.is_route(ray, p_b):
+                hits_back = p_b == target_p
+                break
+    if not (hits_sp or hits_dev or hits_back):
         return ()
 
     card_code = machine_card_code(ray, m_type)
@@ -489,10 +495,13 @@ def _machine_discrete_strike_dist(
     if holder_seat >= 0:
         if not (1 <= holder_lec <= TRACK_LEN):
             return ()
-        spec = TACTIQUES_SPEC[holder_lec]
-        hits_here = ("SUR_PLACE" in spec.cibles and hits_sp) or (
-            "DEVANT" in spec.cibles and hits_dev
-        )
+        spec = cfg.tactique_spec(holder_lec)
+        if cfg.atomic_tactics:
+            hits_here = target_p in resolve_tactique_targets_obs(obs, cfg, ray, pos, holder_lec)
+        else:
+            hits_here = ("SUR_PLACE" in spec.cibles and hits_sp) or (
+                "DEVANT" in spec.cibles and hits_dev
+            )
         if not hits_here:
             return ()
         t_code, _ = obs.tactique_code_bugs(holder_lec - 1)
@@ -526,7 +535,12 @@ def _machine_discrete_strike_dist(
             return ()
         is_chg = is_tactique_charge(holder_lec, obs.tour)
         seuil = max(1, base_seuil + (0 if is_chg else eff_red) - bleus + spec.mod_seuil)
-        return ((seuil, is_chg, p_exec),)
+        gains_chg_red = is_chg and not (
+            cfg.atomic_tactics
+            and is_r7_active_at_rank_obs(obs, cfg, holder_lec)
+            and spec.cibles == ("SUR_PLACE",)
+        )
+        return ((seuil, gains_chg_red, p_exec),)
 
     # Carte non visible : impossible si paravents ouverts ou 0 main inconnue
     if obs.paravents_ouverts or unknown_holders == 0:
@@ -553,10 +567,13 @@ def _machine_discrete_strike_dist(
     p_card = min(0.95, (exp_active_draws / float(unseen_norm)) * max(0.45, w_boost))
 
     for rk in range(1, TRACK_LEN + 1):
-        spec = TACTIQUES_SPEC[rk]
-        hits_here = ("SUR_PLACE" in spec.cibles and hits_sp) or (
-            "DEVANT" in spec.cibles and hits_dev
-        )
+        spec = cfg.tactique_spec(rk)
+        if cfg.atomic_tactics:
+            hits_here = target_p in resolve_tactique_targets_obs(obs, cfg, ray, pos, rk)
+        else:
+            hits_here = ("SUR_PLACE" in spec.cibles and hits_sp) or (
+                "DEVANT" in spec.cibles and hits_dev
+            )
         if not hits_here:
             continue
         p_rk = p_card * _MIN_2D6_PROBS[rk - 1]
@@ -571,7 +588,12 @@ def _machine_discrete_strike_dist(
             continue
         is_chg = is_tactique_charge(rk, obs.tour)
         seuil = max(1, base_seuil + (0 if is_chg else eff_red) - bleus + spec.mod_seuil)
-        key = (seuil, is_chg)
+        gains_chg_red = is_chg and not (
+            cfg.atomic_tactics
+            and is_r7_active_at_rank_obs(obs, cfg, rk)
+            and spec.cibles == ("SUR_PLACE",)
+        )
+        key = (seuil, gains_chg_red)
         by_outcome[key] = by_outcome.get(key, 0.0) + p_rk
 
     # Normaliser si la somme dépasse 1.0 (sécurité numérique)
@@ -781,8 +803,11 @@ def evaluate_forest_marginal_breakdown(
     base_v = weights.forest_trapped_base_trees if has_piege else weights.forest_base_trees
     own_b = weights.own_ray_trees if (ray == obs.observer_seat and (any_direct_gain_prob > 0.05 or d_coop > 0.1)) else 0.0
     held_b = weights.held_completion_bonus if (is_held and any_direct_gain_prob >= 0.45) else 0.0
+    duel_b = 0.0
+    if cfg.atomic_tactics and any_direct_gain_prob > 0.05 and obs.duel_state in ((1, ray, p), (2, ray, p)):
+        duel_b = 0.35 * min(1.0, any_direct_gain_prob)
 
-    total = base_v + d_trees + d_route + d_charge + d_ins + d_souches + d_trig + d_coop + nid_v + own_b + held_b
+    total = base_v + d_trees + d_route + d_charge + d_ins + d_souches + d_trig + d_coop + nid_v + own_b + held_b + duel_b
     return ForestMarginalBreakdown(
         immediate_trees_saved=d_trees,
         route_avoided_trees=d_route,
@@ -838,24 +863,27 @@ def is_own_hand_covered(obs: PlayerObservation, cfg: GameConfig) -> bool:
     eff_t = lec if is_reve_code(t_code) else t_code
     if not is_tactique_code(eff_t):
         return True
-    spec = TACTIQUES_SPEC[eff_t]
+    spec = cfg.tactique_spec(eff_t)
     is_chg = is_tactique_charge(eff_t, obs.tour)
     eff_red = 0 if is_chg else obs.machine_effective_rouges(r_m, mt_m)
     bleus = obs.machines[r_m * 2 + mt_m].bleus
 
-    target_ps: list[int] = []
-    for c_kind in spec.cibles:
-        if c_kind == "SUR_PLACE" and not obs.is_route(r_m, pos_m):
-            target_ps.append(pos_m)
-        elif c_kind == "DEVANT":
-            p_c = _next_non_razed_obs(obs, cfg.p_max, r_m, pos_m)
-            if p_c is not None:
-                target_ps.append(p_c)
+    if cfg.atomic_tactics:
+        target_ps = list(resolve_tactique_targets_obs(obs, cfg, r_m, pos_m, eff_t))
+    else:
+        target_ps = []
+        for c_kind in spec.cibles:
+            if c_kind == "SUR_PLACE" and not obs.is_route(r_m, pos_m):
+                target_ps.append(pos_m)
+            elif c_kind == "DEVANT":
+                p_c = _next_non_razed_obs(obs, cfg.p_max, r_m, pos_m)
+                if p_c is not None:
+                    target_ps.append(p_c)
     for tp in target_ps:
         if obs.parcel_piege(r_m, tp) == PIEGE_ACTIF:
             continue
         tot_d = obs.parcel_defenseurs(r_m, tp) + obs.parcel_insectes(r_m, tp)
-        seuil_tp = max(1, CANONICAL_DOTATION[tp - 1] + eff_red - bleus + spec.mod_seuil)
+        seuil_tp = max(1, cfg.seuil_base_parcel(tp) + eff_red - bleus + spec.mod_seuil)
         can_hurt = is_chg or obs.parcel_arbres(r_m, tp) >= 1 or mt_m == MACHINE_BULLDOZER
         if tot_d < seuil_tp and can_hurt:
             return False
@@ -1056,8 +1084,8 @@ def estimate_expected_gardien_triggers(
                 exp_parade += 0.50 * min(1.0, s_prob)
             elif cur_def >= seuil_e - 0.55 and ins >= 1:
                 exp_insecte += 0.50 * min(1.0, s_prob)
-            elif cur_def >= 1 and c_prob > 0.20 and cur_def >= (CANONICAL_DOTATION[p - 1] - 0.25):
-                if ins >= 1 and defs < CANONICAL_DOTATION[p - 1]:
+            elif cur_def >= 1 and c_prob > 0.20 and cur_def >= (cfg.seuil_base_parcel(p) - 0.25):
+                if ins >= 1 and defs < cfg.seuil_base_parcel(p):
                     exp_insecte += 0.55 * min(1.0, c_prob)
                 else:
                     exp_parade += 0.55 * min(1.0, c_prob)
@@ -1418,26 +1446,31 @@ def score_reve_marginal_trees(
         if st != MACHINE_STATUS_NORMAL or pos <= 0:
             return 0.35
 
-        spec = TACTIQUES_SPEC[case_c]
+        spec = cfg.tactique_spec(case_c)
         is_chg = is_tactique_charge(case_c, obs.tour)
         eff_red = 0 if is_chg else obs.machine_effective_rouges(ray, m_type)
         bleus = obs.machines[ray * 2 + m_type].bleus
 
+        r7_here = False
         target_ps: list[int] = []
-        for c_kind in spec.cibles:
-            if c_kind == "SUR_PLACE" and not obs.is_route(ray, pos):
-                target_ps.append(pos)
-            elif c_kind == "DEVANT":
-                p_dev = _next_non_razed_obs(obs, cfg.p_max, ray, pos)
-                if p_dev is not None:
-                    target_ps.append(p_dev)
+        if cfg.atomic_tactics:
+            r7_here = is_r7_active_at_rank_obs(obs, cfg, case_c)
+            target_ps = list(resolve_tactique_targets_obs(obs, cfg, ray, pos, case_c))
+        else:
+            for c_kind in spec.cibles:
+                if c_kind == "SUR_PLACE" and not obs.is_route(ray, pos):
+                    target_ps.append(pos)
+                elif c_kind == "DEVANT":
+                    p_dev = _next_non_razed_obs(obs, cfg.p_max, ray, pos)
+                    if p_dev is not None:
+                        target_ps.append(p_dev)
 
         saved_trees = 0.0
         would_gain_charge = False
         for tp in target_ps:
             defs_tp = obs.parcel_defenseurs(ray, tp)
             ins_tp = obs.parcel_insectes(ray, tp)
-            seuil_tp = max(1, CANONICAL_DOTATION[tp - 1] + eff_red - bleus + spec.mod_seuil)
+            seuil_tp = max(1, cfg.seuil_base_parcel(tp) + eff_red - bleus + spec.mod_seuil)
             if obs.parcel_piege(ray, tp) == PIEGE_ACTIF:
                 saved_trees += weights.reve_piege_saved_trees
             elif defs_tp + ins_tp >= seuil_tp:
@@ -1453,8 +1486,22 @@ def score_reve_marginal_trees(
                         weights.route_penalty_trees if arbres <= 1 else 0.0
                     ) + (0.65 if seuil_tp >= 2 else 0.22)
 
-        if spec.avancee > 0:
-            saved_trees += weights.reve_advance_trees
+        if cfg.atomic_tactics:
+            if not target_ps:
+                # Frappe dans le vide : aucun dégât, aucun Rouge, aucune avancée
+                trig5_val = weights.reve_trig5_trees if (obs.gardien_present_at_case(TRIG_REVE) and allies == 0) else 0.0
+                return 0.20 + trig5_val
+            if spec.avancee > 0:
+                if r7_here:
+                    # Sous R7, Devant (+ avancée) fait Reculer la machine : l'étouffer renonce à ce Recul
+                    saved_trees -= 0.45 * weights.reve_advance_trees
+                else:
+                    saved_trees += weights.reve_advance_trees
+            if r7_here and spec.cibles == ("SUR_PLACE",):
+                would_gain_charge = False
+        else:
+            if spec.avancee > 0:
+                saved_trees += weights.reve_advance_trees
         if is_chg and would_gain_charge:
             saved_trees += weights.charge_penalty_for_tour(obs.tour)
         if obs.gardien_present_at_case(TRIG_REVE) and allies == 0:
@@ -1568,7 +1615,7 @@ def score_gardien_pari_marginal_trees(
         exp_for_case = max(eveil_trigs[case_c - 1], cur_trigs[case_c - 1])
     needed = allies_on_case + 1
 
-    total_init = max(1, n * sum(CANONICAL_DOTATION))
+    total_init = max(1, n * sum(cfg.dotation_arbres))
     cur_arbres = sum(obs.parcel_arbres(r, p) for r in range(n) for p in range(1, cfg.p_max + 1))
     tree_ratio = cur_arbres / total_init
     bouclier_safety = weights.gardien_bouclier_trees if obs.piste_colonie[case_c - 1] >= 1 else 0.0

@@ -68,7 +68,6 @@ from engine.rng import SRC_DICE, roll_d6
 from engine.state import (
     CALE_CAIMAN,
     CALE_NONE,
-    CANONICAL_DOTATION,
     CARD_ECAILLE,
     CARD_NONE,
     CARD_SABOTAGE,
@@ -123,7 +122,6 @@ from engine.state import (
     STEP_6_3_END_TURN,
     STEP_GAME_OVER,
     SYNERGY_META,
-    TACTIQUES_SPEC,
     TILE_R_BASE,
     TRACK_LEN,
     TRIG_INSECTE,
@@ -1065,7 +1063,7 @@ def compute_parade_seuil(
     - Rangs 3 et 6 (`En avançant`) : −1 (`tactique.mod_seuil`).
     - Plancher : minimum 1.
     """
-    base = CANONICAL_DOTATION[target_p - 1]
+    base = state.cfg.seuil_base_parcel(target_p)
     is_charge = (not is_ratissage) and is_tactique_charge(tactique.code, state.tour)
     rouges, bleus = _effective_machine_power(state, ray, m_type)
     if is_charge:
@@ -1167,8 +1165,9 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
             p_fwd = state.next_non_razed_towards_heart(ray, razed_p)
             if p_fwd is not None:
                 state.set_machine_pos_status(ray, mt, p_fwd, st, pending_s)
-                # INV-13 : la poussée vers le cœur sur bordure rasée couvre l'avancée finale En avançant
-                state.mark_machine_pushed_heart_this_turn(ray, mt)
+                # INV-13 (v6.4) : la poussée vers le cœur sur bordure rasée couvre l'avancée finale En avançant
+                if not state.cfg.atomic_tactics:
+                    state.mark_machine_pushed_heart_this_turn(ray, mt)
                 ops += 1
                 if trk is not None:
                     trk.ok_repli_coeur_exception += 1
@@ -1235,7 +1234,10 @@ def _resolve_machine_targets_from(
     soldats_declined_idx: int = -1,
 ) -> None:
     trk = _get_active_telemetry()
+    atomic = state.cfg.atomic_tactics
     aborted_by_jaguar = False
+    aborted_by_bourbier = False
+    created_route_on_target = False
 
     for t_idx in range(start_idx, len(targets)):
         c_type, target_p = targets[t_idx]
@@ -1243,12 +1245,13 @@ def _resolve_machine_targets_from(
         if state.is_route_forestiere(ray, target_p):
             continue
 
-        # Contrôle Bourbier (G7 Le Tapir) lorsqu'une frappe DEVANT franchit une Route Forestière intermédiaire
-        if c_type == "DEVANT" and state.cfg.mode >= 3:
+        # Contrôle Bourbier (G7 Le Tapir) : v6.4 sur DEVANT ; v6.5 sur DEVANT ou DERRIERE (annule frappe + avancée, bonus F2 1 fois)
+        check_bourbier = (c_type in ("DEVANT", "DERRIERE")) if atomic else (c_type == "DEVANT")
+        if check_bourbier and state.cfg.mode >= 3:
             cur_m_pos, _, _ = state.get_machine_pos_status(ray, m_type)
             if cur_m_pos > 0 and abs(target_p - cur_m_pos) > 1:
                 brb_ctx: dict[str, Any] = {
-                    "action": "DEVANT",
+                    "action": c_type,
                     "ray": ray,
                     "m_type": m_type,
                     "origin_pos": cur_m_pos,
@@ -1257,6 +1260,11 @@ def _resolve_machine_targets_from(
                 }
                 dispatch_hook(state, HOOK_5_BOURBIER_CHECK, brb_ctx)
                 if brb_ctx.get("cancelled"):
+                    if trk is not None:
+                        trk.bourbier_blocks += 1
+                    if atomic:
+                        aborted_by_bourbier = True
+                        break
                     continue
 
         executed_strikes += 1
@@ -1639,10 +1647,13 @@ def _resolve_machine_targets_from(
             damaged_parcels += 1
 
         if arbres_after == 0 and souches_after == 0:
+            created_route_on_target = True
             _handle_route_creation(state, ray, target_p)
 
     all_parried = executed_strikes > 0 and parried_strikes == executed_strikes
     unparried_real_strikes = max(0, executed_strikes - parried_strikes)
+    if atomic and executed_strikes == 0 and not aborted_by_bourbier and trk is not None:
+        trk.void_strikes += 1
     is_charge_atk = (not effective_ratissage) and is_tactique_charge(tactique.code, state.tour)
     fin_ctx: dict[str, Any] = {
         "ray": ray,
@@ -1662,18 +1673,26 @@ def _resolve_machine_targets_from(
     }
     dispatch_hook(state, HOOK_5_FIN_ATTAQUE_MACHINE, fin_ctx)
 
-    # 3. Avancée éventuelle (T3 / T6) — ou Recul inversé si R7 Curupira sur ce rang —
-    #    hors Ratissage, NON déjà poussée par Route en bordure (INV-13), NON bloquée par Duel Territoire tenu (INV-20),
+    # 3. Avancée éventuelle (T3/T6 en v6.4 ; Devant + avancée en v6.5) — ou Recul inversé si R7 Curupira —
+    #    hors Ratissage, frappe dans le vide (v6.5), Bourbier (v6.5), Duel Territoire tenu (INV-20),
     #    avec contrôle Bourbier G7 si franchissement d'une Route Forestière.
     cur_pos, cur_st, _ = state.get_machine_pos_status(ray, m_type)
     reverse_adv = bool(fin_ctx.get("reverse_advance"))
+    pushed_guard = (not atomic) and state.was_machine_pushed_heart_this_turn(ray, m_type)
+    void_blocks_adv = atomic and executed_strikes == 0
+    bounded_blocks_adv = (
+        state.cfg.bounded_advance_on_new_route and created_route_on_target and not reverse_adv
+    )
     if (
         not aborted_by_jaguar
+        and not aborted_by_bourbier
+        and not void_blocks_adv
+        and not bounded_blocks_adv
         and bool(fin_ctx["allow_advance"])
         and cur_st == MACHINE_STATUS_NORMAL
         and cur_pos > 0
         and tactique.avancee > 0
-        and (reverse_adv or not state.was_machine_pushed_heart_this_turn(ray, m_type))
+        and (reverse_adv or not pushed_guard)
     ):
         for _ in range(tactique.avancee):
             cur_pos, cur_st, _ = state.get_machine_pos_status(ray, m_type)
@@ -1682,10 +1701,16 @@ def _resolve_machine_targets_from(
             if reverse_adv:
                 p_next = state.next_non_razed_towards_border(ray, cur_pos)
             else:
-                # INV-20 : Duel face TERRITOIRE_TENU bloque l'avancée des machines présentes sur sa parcelle
+                # INV-20 : Duel Territoire tenu bloque sortie (v6.4/v6.5) et entrée (v6.5)
                 if state.is_duel_territoire_tenu_at(ray, cur_pos):
+                    if trk is not None:
+                        trk.duel_blocks_leave += 1
                     break
                 p_next = state.next_non_razed_towards_heart(ray, cur_pos)
+                if atomic and p_next is not None and state.is_duel_territoire_tenu_at(ray, p_next):
+                    if trk is not None:
+                        trk.duel_blocks_enter += 1
+                    break
             if p_next is not None:
                 if abs(p_next - cur_pos) > 1 and state.cfg.mode >= 3:
                     brb_adv: dict[str, Any] = {
@@ -1698,11 +1723,17 @@ def _resolve_machine_targets_from(
                     }
                     dispatch_hook(state, HOOK_5_BOURBIER_CHECK, brb_adv)
                     if brb_adv.get("cancelled"):
+                        if trk is not None:
+                            trk.bourbier_blocks += 1
                         break
                 if trk is not None and abs(p_next - cur_pos) > 1:
                     trk.ok_pont_routier_jumps += 1
                 if reverse_adv:
-                    verb_reculer(state, ray, m_type)
+                    if verb_reculer(state, ray, m_type) and trk is not None:
+                        if tactique.code == 1:
+                            trk.r7_rank1_reversals += 1
+                        else:
+                            trk.r7_other_reversals += 1
                 else:
                     prim_deplacement(
                         state,
@@ -1756,7 +1787,7 @@ def resolve_single_machine_attack(
     is_ratissage: bool = False,
     telemetry: Any | None = None,
 ) -> None:
-    """Résout une machine d'un seul tenant : cibles figées -> frappes -> avancée -> Charge -> Gardiens."""
+    """Résout une machine d'un seul tenant : cibles -> frappes -> avancée -> Charge -> Gardiens."""
     prev_trk = _set_active_telemetry(telemetry) if telemetry is not None else None
     try:
         pos, st, _ = state.get_machine_pos_status(ray, m_type)
@@ -1771,7 +1802,7 @@ def resolve_single_machine_attack(
         if effective_ratissage and trk is not None:
             trk.ok_ratissage_activations += 1
 
-        # 1. Cibles figées au début de l'activation depuis la position réelle (en sautant toute Route, INV-13)
+        # 1. Cibles depuis la position réelle (en sautant toute Route Forestière)
         targets: list[tuple[str, int]] = []
         for c_type in tactique.cibles:
             if c_type == "SUR_PLACE":
@@ -1783,6 +1814,12 @@ def resolve_single_machine_attack(
                     if trk is not None and p_dev > pos + 1:
                         trk.ok_pont_routier_jumps += 1
                     targets.append((c_type, p_dev))
+            elif c_type == "DERRIERE":
+                p_back = state.next_non_razed_towards_border(ray, pos)
+                if p_back is not None:
+                    if trk is not None and pos - p_back > 1:
+                        trk.ok_pont_routier_jumps += 1
+                    targets.append((c_type, p_back))
         if state.cfg.mode >= 3:
             cib_ctx: dict[str, Any] = {
                 "ray": ray,
@@ -1790,6 +1827,7 @@ def resolve_single_machine_attack(
                 "pos": pos,
                 "tactique": tactique.tile_id,
                 "tactique_code": tactique.code,
+                "raw_cibles": tactique.cibles,
                 "is_ratissage": effective_ratissage,
                 "targets": targets,
             }
@@ -1990,6 +2028,8 @@ def _transition_eligible_machines_to_ratissage(state: GameState) -> None:
         trk = _get_active_telemetry()
         if trk is not None:
             trk.ok_ratissage_entries_6_3 += entries
+            if trk.first_ratissage_tour == 0:
+                trk.first_ratissage_tour = state.tour
 
 
 def _list_nid_deploy_options(
@@ -2033,7 +2073,7 @@ def _resolve_tactique_5_1_machine(state: GameState, rm: int, mt: int, rank_t_cod
         if card == t_card and is_tactique_code(bound_t):
             eff_code = bound_t
             break
-    resolve_single_machine_attack(state, rm, mt, TACTIQUES_SPEC[eff_code])
+    resolve_single_machine_attack(state, rm, mt, state.cfg.tactique_spec(eff_code))
 
 
 def _eligible_tactique_machines_at_rank(state: GameState, t_code: int) -> list[tuple[int, int]]:
@@ -3091,7 +3131,7 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
             soldats_dec_idx,
         ) = state._continuation.pop(0)
         t_code_i = int(t_code)
-        t_spec = RATISSAGE_TACTIQUE_SPEC if t_code_i == 0 else TACTIQUES_SPEC[t_code_i]
+        t_spec = RATISSAGE_TACTIQUE_SPEC if t_code_i == 0 else state.cfg.tactique_spec(t_code_i)
         _resolve_machine_targets_from(
             state,
             int(ray),

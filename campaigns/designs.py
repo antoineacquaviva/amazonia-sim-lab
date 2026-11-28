@@ -399,6 +399,10 @@ def _reseed_future_turns_clone(state: GameState, new_exp_seed: int, new_rep_id: 
         coordonnateur_initial=old.coordonnateur_initial,
         max_revision_passes=old.max_revision_passes,
         tile_profiles=old.tile_profiles,
+        symmetric_core_only=old.symmetric_core_only,
+        profil_piste=old.profil_piste,
+        tactique_profile=old.tactique_profile,
+        bounded_advance_on_new_route=old.bounded_advance_on_new_route,
     )
     cloned.cfg = new_cfg
     return cloned
