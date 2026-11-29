@@ -27,6 +27,7 @@ from bots.bot_b3_rh import play_game_b3
 from bots.heuristic_engine import play_game_b1, play_game_b2, play_game_b2_open
 from campaigns.designs import (
     ALL_V6_4_FORK_FAMILIES,
+    ALL_V6_5_FORK_FAMILIES,
     BENCHMARK_ASSISE_KEYS,
     balanced_neighbor_mirror_tables,
     canonicalize_dihedral_assise,
@@ -529,16 +530,21 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     if raw_fork_fams is not None:
         if isinstance(raw_fork_fams, str):
             f_up = raw_fork_fams.strip().upper()
-            fork_families = ALL_V6_4_FORK_FAMILIES if f_up == "ALL" else (f_up,)
+            if f_up in ("ALL_V65", "ALL_V6_5"):
+                fork_families = ALL_V6_5_FORK_FAMILIES
+            elif f_up == "ALL":
+                fork_families = ALL_V6_4_FORK_FAMILIES
+            else:
+                fork_families = (f_up,)
         elif isinstance(raw_fork_fams, (list, tuple)) and raw_fork_fams:
             fork_families = tuple(str(f).strip().upper() for f in raw_fork_fams)
         else:
             raise ValueError(f"fork_families invalide : {raw_fork_fams!r}")
-        unknown_ff = set(fork_families) - set(ALL_V6_4_FORK_FAMILIES)
+        unknown_ff = set(fork_families) - set(ALL_V6_5_FORK_FAMILIES)
         if unknown_ff:
             raise ValueError(
                 f"Famille(s) de forks inconnue(s) : {sorted(unknown_ff)} "
-                f"(attendu {list(ALL_V6_4_FORK_FAMILIES)})"
+                f"(attendu {list(ALL_V6_5_FORK_FAMILIES)})"
             )
 
     # Registre réel des effets exécutables (30 tuiles Mode 4 + 2 migrations natives)
@@ -1139,10 +1145,30 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     ratios: list[float] = []
     rep_ratios_bp: list[int] = []
     ratio_bp_counts: dict[str, int] = {}
+    comm4_bp_counts: dict[str, int] = {}
     tile_act_acc: dict[str, int] = {}
     sum_arbres = 0
     sum_ratio = 0.0
     sum_sq_ratio = 0.0
+    sum_arbres_communs = 0
+    sum_ratio_arbres_communs = 0.0
+    sum_sq_ratio_arbres_communs = 0.0
+    sum_blue_tokens_end_act1 = 0
+    sum_blue_tokens_end_game = 0
+    games_with_ratissage = 0
+    sum_first_ratissage_tour = 0
+    sum_void_strikes = 0
+    games_void_strikes = 0
+    sum_duel_blocks_leave = 0
+    sum_duel_blocks_enter = 0
+    games_duel_blocks_enter = 0
+    sum_bourbier_blocks = 0
+    games_bourbier_blocks = 0
+    sum_r7_turns_at_rank1 = 0
+    games_r7_turns_at_rank1 = 0
+    sum_r7_rank1_reversals = 0
+    games_r7_rank1_reversals = 0
+    sum_r7_other_reversals = 0
     sum_tours = 0
     cnt_t8 = 0
     cnt_reve = 0
@@ -1232,6 +1258,51 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     fork_3_1_gicon_anchors = 0
     sum_delta_v_3_1_gicon = 0.0
     sum_sq_delta_v_3_1_gicon = 0.0
+    # Extensions micro-forks v6.5 (tactiques atomiques)
+    fork_v65_derriere_anchors = 0
+    sum_delta_v_v65_derriere_pmc = 0.0
+    sum_sq_delta_v_v65_derriere_pmc = 0.0
+    sum_delta_v_v65_derriere_ch = 0.0
+    sum_sq_delta_v_v65_derriere_ch = 0.0
+    fork_v65_sabotage_anchors = 0
+    sum_delta_v_v65_sabotage_ch = 0.0
+    sum_sq_delta_v_v65_sabotage_ch = 0.0
+    sum_delta_v_v65_sabotage_rmr = 0.0
+    sum_sq_delta_v_v65_sabotage_rmr = 0.0
+    fork_v65_oiseau_de_anchors = 0
+    sum_delta_v_v65_oiseau_de = 0.0
+    sum_sq_delta_v_v65_oiseau_de = 0.0
+    fork_v65_oiseau_de_min_anchors = 0
+    sum_delta_v_v65_oiseau_de_min = 0.0
+    sum_sq_delta_v_v65_oiseau_de_min = 0.0
+    fork_v65_perch_orient_anchors = 0
+    sum_delta_v_v65_perch_orient = 0.0
+    sum_sq_delta_v_v65_perch_orient = 0.0
+    fork_v65_perch_none_anchors = 0
+    sum_delta_v_v65_perch_none = 0.0
+    sum_sq_delta_v_v65_perch_none = 0.0
+    fork_v65_bug_devant_anchors = 0
+    sum_delta_v_v65_bug_devant_dmp = 0.0
+    sum_sq_delta_v_v65_bug_devant_dmp = 0.0
+    sum_delta_v_v65_bug_devant_ch = 0.0
+    sum_sq_delta_v_v65_bug_devant_ch = 0.0
+    fork_v65_bug_any_anchors = 0
+    sum_delta_v_v65_bug_any = 0.0
+    sum_sq_delta_v_v65_bug_any = 0.0
+    fork_v65_duel_pose_anchors = 0
+    sum_delta_v_v65_duel_pose = 0.0
+    sum_sq_delta_v_v65_duel_pose = 0.0
+    fork_v65_duel_tenu_anchors = 0
+    sum_delta_v_v65_duel_tenu = 0.0
+    sum_sq_delta_v_v65_duel_tenu = 0.0
+    fork_v65_reve1_anchors = 0
+    sum_delta_v_v65_reve1 = 0.0
+    sum_sq_delta_v_v65_reve1 = 0.0
+    fork_v65_sommeil_marche_anchors = 0
+    sum_delta_v_v65_sommeil_marche = 0.0
+    sum_sq_delta_v_v65_sommeil_marche = 0.0
+    sum_delta_som_v65_sommeil_marche = 0.0
+    sum_sq_delta_som_v65_sommeil_marche = 0.0
 
     for i in range(n_games):
         rep_id = rep_start + i
@@ -1320,6 +1391,62 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 fork_3_1_gicon_anchors += 1
                 sum_delta_v_3_1_gicon += cf.delta_v_3_1_gardien_icone
                 sum_sq_delta_v_3_1_gicon += cf.delta_v_3_1_gardien_icone ** 2
+            if cf.has_v65_parade_derriere_charge_fork:
+                fork_v65_derriere_anchors += 1
+                sum_delta_v_v65_derriere_pmc += cf.delta_v_v65_parade_derriere_parry_minus_concede
+                sum_sq_delta_v_v65_derriere_pmc += cf.delta_v_v65_parade_derriere_parry_minus_concede ** 2
+                sum_delta_v_v65_derriere_ch += cf.delta_v_v65_parade_derriere_chosen_vs_alt
+                sum_sq_delta_v_v65_derriere_ch += cf.delta_v_v65_parade_derriere_chosen_vs_alt ** 2
+            if cf.has_v65_sabotage_fork:
+                fork_v65_sabotage_anchors += 1
+                sum_delta_v_v65_sabotage_ch += cf.delta_v_v65_sabotage_chosen_vs_alt
+                sum_sq_delta_v_v65_sabotage_ch += cf.delta_v_v65_sabotage_chosen_vs_alt ** 2
+                sum_delta_v_v65_sabotage_rmr += cf.delta_v_v65_sabotage_refroidir_minus_reculer
+                sum_sq_delta_v_v65_sabotage_rmr += cf.delta_v_v65_sabotage_refroidir_minus_reculer ** 2
+            if cf.has_v65_oiseau_de_fork:
+                fork_v65_oiseau_de_anchors += 1
+                sum_delta_v_v65_oiseau_de += cf.delta_v_v65_oiseau_de_chosen_vs_alt
+                sum_sq_delta_v_v65_oiseau_de += cf.delta_v_v65_oiseau_de_chosen_vs_alt ** 2
+            if cf.has_v65_oiseau_de_libre_vs_min_fork:
+                fork_v65_oiseau_de_min_anchors += 1
+                sum_delta_v_v65_oiseau_de_min += cf.delta_v_v65_oiseau_de_libre_vs_min
+                sum_sq_delta_v_v65_oiseau_de_min += cf.delta_v_v65_oiseau_de_libre_vs_min ** 2
+            if cf.has_v65_oiseau_perchoir_orient_fork:
+                fork_v65_perch_orient_anchors += 1
+                sum_delta_v_v65_perch_orient += cf.delta_v_v65_oiseau_perchoir_orient
+                sum_sq_delta_v_v65_perch_orient += cf.delta_v_v65_oiseau_perchoir_orient ** 2
+            if cf.has_v65_oiseau_perchoir_vs_none_fork:
+                fork_v65_perch_none_anchors += 1
+                sum_delta_v_v65_perch_none += cf.delta_v_v65_oiseau_perchoir_vs_none
+                sum_sq_delta_v_v65_perch_none += cf.delta_v_v65_oiseau_perchoir_vs_none ** 2
+            if cf.has_v65_bug_devant_fork:
+                fork_v65_bug_devant_anchors += 1
+                sum_delta_v_v65_bug_devant_dmp += cf.delta_v_v65_bug_devant_deviate_minus_pass
+                sum_sq_delta_v_v65_bug_devant_dmp += cf.delta_v_v65_bug_devant_deviate_minus_pass ** 2
+                sum_delta_v_v65_bug_devant_ch += cf.delta_v_v65_bug_devant_chosen_vs_alt
+                sum_sq_delta_v_v65_bug_devant_ch += cf.delta_v_v65_bug_devant_chosen_vs_alt ** 2
+            if cf.has_v65_bug_any_fork:
+                fork_v65_bug_any_anchors += 1
+                sum_delta_v_v65_bug_any += cf.delta_v_v65_bug_any_vs_pass
+                sum_sq_delta_v_v65_bug_any += cf.delta_v_v65_bug_any_vs_pass ** 2
+            if cf.has_v65_duel_pose_fork:
+                fork_v65_duel_pose_anchors += 1
+                sum_delta_v_v65_duel_pose += cf.delta_v_v65_duel_pose
+                sum_sq_delta_v_v65_duel_pose += cf.delta_v_v65_duel_pose ** 2
+            if cf.has_v65_duel_tenu_fork:
+                fork_v65_duel_tenu_anchors += 1
+                sum_delta_v_v65_duel_tenu += cf.delta_v_v65_duel_tenu
+                sum_sq_delta_v_v65_duel_tenu += cf.delta_v_v65_duel_tenu ** 2
+            if cf.has_v65_reve_rang1_fork:
+                fork_v65_reve1_anchors += 1
+                sum_delta_v_v65_reve1 += cf.delta_v_v65_reve_rang1
+                sum_sq_delta_v_v65_reve1 += cf.delta_v_v65_reve_rang1 ** 2
+            if cf.has_v65_sommeil_marche_fork:
+                fork_v65_sommeil_marche_anchors += 1
+                sum_delta_v_v65_sommeil_marche += cf.delta_v_v65_sommeil_marche
+                sum_sq_delta_v_v65_sommeil_marche += cf.delta_v_v65_sommeil_marche ** 2
+                sum_delta_som_v65_sommeil_marche += cf.delta_sommeil_prob_v65_sommeil_marche
+                sum_sq_delta_som_v65_sommeil_marche += cf.delta_sommeil_prob_v65_sommeil_marche ** 2
 
         trk = TelemetryTracker()
         st = GameState(cfg)
@@ -1355,6 +1482,35 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         sum_arbres += int(res.score_arbres)
         sum_ratio += rt
         sum_sq_ratio += rt * rt
+        # Diagnostics comparatifs v6.5 (4 parcelles intérieures, Ratissage, Bleus, Duel, Tapir, Curupira)
+        rt_c4 = float(trk.ratio_arbres_communs)
+        c4_bp_key = str(round(rt_c4 * 10000))
+        comm4_bp_counts[c4_bp_key] = comm4_bp_counts.get(c4_bp_key, 0) + 1
+        sum_arbres_communs += int(trk.arbres_communs_fin)
+        sum_ratio_arbres_communs += rt_c4
+        sum_sq_ratio_arbres_communs += rt_c4 * rt_c4
+        sum_blue_tokens_end_act1 += int(trk.blue_tokens_end_act1)
+        sum_blue_tokens_end_game += int(trk.blue_tokens_end_game)
+        if trk.first_ratissage_tour > 0:
+            games_with_ratissage += 1
+            sum_first_ratissage_tour += int(trk.first_ratissage_tour)
+        if trk.void_strikes > 0:
+            sum_void_strikes += int(trk.void_strikes)
+            games_void_strikes += 1
+        sum_duel_blocks_leave += int(trk.duel_blocks_leave)
+        if trk.duel_blocks_enter > 0:
+            sum_duel_blocks_enter += int(trk.duel_blocks_enter)
+            games_duel_blocks_enter += 1
+        if trk.bourbier_blocks > 0:
+            sum_bourbier_blocks += int(trk.bourbier_blocks)
+            games_bourbier_blocks += 1
+        if trk.r7_turns_at_rank1 > 0:
+            sum_r7_turns_at_rank1 += int(trk.r7_turns_at_rank1)
+            games_r7_turns_at_rank1 += 1
+        if trk.r7_rank1_reversals > 0:
+            sum_r7_rank1_reversals += int(trk.r7_rank1_reversals)
+            games_r7_rank1_reversals += 1
+        sum_r7_other_reversals += int(trk.r7_other_reversals)
         sum_tours += tf
         if res.score_arbres > 0:
             cnt_arbres_pos += 1
@@ -1379,6 +1535,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 chassis_id=int(unit["config_id"]),
                 cascade_max=int(ts.cascade_sweeps),
                 assise_key=assise_key,
+                telemetry=trk,
             )
         for slot_act, cnt_act in ts.tile_activations:
             tile_act_acc[slot_act] = tile_act_acc.get(slot_act, 0) + int(cnt_act)
@@ -1439,6 +1596,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "active_slots_count": int(unit.get("active_slots_count", 30 if mode >= 3 else 0)),
         "compared_slots_json": json.dumps(unit["compared_slots"], sort_keys=True, ensure_ascii=False),
         "ratio_bp_counts_json": json.dumps(ratio_bp_counts, sort_keys=True),
+        "comm4_bp_counts_json": json.dumps(comm4_bp_counts, sort_keys=True),
         "rep_ratios_bp_json": json.dumps(rep_ratios_bp, separators=(",", ":")),
         "tile_activations_json": json.dumps(tile_act_acc, sort_keys=True, separators=(",", ":")),
         "table_id": str(unit["table_id"]),
@@ -1457,6 +1615,25 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sum_arbres": sum_arbres,
         "sum_ratio_arbres": round(sum_ratio, 6),
         "sum_sq_ratio_arbres": round(sum_sq_ratio, 6),
+        "sum_arbres_communs": sum_arbres_communs,
+        "sum_ratio_arbres_communs": round(sum_ratio_arbres_communs, 6),
+        "sum_sq_ratio_arbres_communs": round(sum_sq_ratio_arbres_communs, 6),
+        "sum_blue_tokens_end_act1": sum_blue_tokens_end_act1,
+        "sum_blue_tokens_end_game": sum_blue_tokens_end_game,
+        "games_with_ratissage": games_with_ratissage,
+        "sum_first_ratissage_tour": sum_first_ratissage_tour,
+        "sum_void_strikes": sum_void_strikes,
+        "games_void_strikes": games_void_strikes,
+        "sum_duel_blocks_leave": sum_duel_blocks_leave,
+        "sum_duel_blocks_enter": sum_duel_blocks_enter,
+        "games_duel_blocks_enter": games_duel_blocks_enter,
+        "sum_bourbier_blocks": sum_bourbier_blocks,
+        "games_bourbier_blocks": games_bourbier_blocks,
+        "sum_r7_turns_at_rank1": sum_r7_turns_at_rank1,
+        "games_r7_turns_at_rank1": games_r7_turns_at_rank1,
+        "sum_r7_rank1_reversals": sum_r7_rank1_reversals,
+        "games_r7_rank1_reversals": games_r7_rank1_reversals,
+        "sum_r7_other_reversals": sum_r7_other_reversals,
         "min_ratio_arbres": round(ratios[0], 6),
         "max_ratio_arbres": round(ratios[-1], 6),
         "p10_ratio": round(_quantile_sorted(ratios, 0.10), 6),
@@ -1562,6 +1739,51 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 "fork_3_1_gicon_anchors": fork_3_1_gicon_anchors,
                 "sum_delta_v_3_1_gicon": round(sum_delta_v_3_1_gicon, 6),
                 "sum_sq_delta_v_3_1_gicon": round(sum_sq_delta_v_3_1_gicon, 6),
+                # Extensions v6.5
+                "fork_v65_derriere_anchors": fork_v65_derriere_anchors,
+                "sum_delta_v_v65_derriere_pmc": round(sum_delta_v_v65_derriere_pmc, 6),
+                "sum_sq_delta_v_v65_derriere_pmc": round(sum_sq_delta_v_v65_derriere_pmc, 6),
+                "sum_delta_v_v65_derriere_ch": round(sum_delta_v_v65_derriere_ch, 6),
+                "sum_sq_delta_v_v65_derriere_ch": round(sum_sq_delta_v_v65_derriere_ch, 6),
+                "fork_v65_sabotage_anchors": fork_v65_sabotage_anchors,
+                "sum_delta_v_v65_sabotage_ch": round(sum_delta_v_v65_sabotage_ch, 6),
+                "sum_sq_delta_v_v65_sabotage_ch": round(sum_sq_delta_v_v65_sabotage_ch, 6),
+                "sum_delta_v_v65_sabotage_rmr": round(sum_delta_v_v65_sabotage_rmr, 6),
+                "sum_sq_delta_v_v65_sabotage_rmr": round(sum_sq_delta_v_v65_sabotage_rmr, 6),
+                "fork_v65_oiseau_de_anchors": fork_v65_oiseau_de_anchors,
+                "sum_delta_v_v65_oiseau_de": round(sum_delta_v_v65_oiseau_de, 6),
+                "sum_sq_delta_v_v65_oiseau_de": round(sum_sq_delta_v_v65_oiseau_de, 6),
+                "fork_v65_oiseau_de_min_anchors": fork_v65_oiseau_de_min_anchors,
+                "sum_delta_v_v65_oiseau_de_min": round(sum_delta_v_v65_oiseau_de_min, 6),
+                "sum_sq_delta_v_v65_oiseau_de_min": round(sum_sq_delta_v_v65_oiseau_de_min, 6),
+                "fork_v65_perch_orient_anchors": fork_v65_perch_orient_anchors,
+                "sum_delta_v_v65_perch_orient": round(sum_delta_v_v65_perch_orient, 6),
+                "sum_sq_delta_v_v65_perch_orient": round(sum_sq_delta_v_v65_perch_orient, 6),
+                "fork_v65_perch_none_anchors": fork_v65_perch_none_anchors,
+                "sum_delta_v_v65_perch_none": round(sum_delta_v_v65_perch_none, 6),
+                "sum_sq_delta_v_v65_perch_none": round(sum_sq_delta_v_v65_perch_none, 6),
+                "fork_v65_bug_devant_anchors": fork_v65_bug_devant_anchors,
+                "sum_delta_v_v65_bug_devant_dmp": round(sum_delta_v_v65_bug_devant_dmp, 6),
+                "sum_sq_delta_v_v65_bug_devant_dmp": round(sum_sq_delta_v_v65_bug_devant_dmp, 6),
+                "sum_delta_v_v65_bug_devant_ch": round(sum_delta_v_v65_bug_devant_ch, 6),
+                "sum_sq_delta_v_v65_bug_devant_ch": round(sum_sq_delta_v_v65_bug_devant_ch, 6),
+                "fork_v65_bug_any_anchors": fork_v65_bug_any_anchors,
+                "sum_delta_v_v65_bug_any": round(sum_delta_v_v65_bug_any, 6),
+                "sum_sq_delta_v_v65_bug_any": round(sum_sq_delta_v_v65_bug_any, 6),
+                "fork_v65_duel_pose_anchors": fork_v65_duel_pose_anchors,
+                "sum_delta_v_v65_duel_pose": round(sum_delta_v_v65_duel_pose, 6),
+                "sum_sq_delta_v_v65_duel_pose": round(sum_sq_delta_v_v65_duel_pose, 6),
+                "fork_v65_duel_tenu_anchors": fork_v65_duel_tenu_anchors,
+                "sum_delta_v_v65_duel_tenu": round(sum_delta_v_v65_duel_tenu, 6),
+                "sum_sq_delta_v_v65_duel_tenu": round(sum_sq_delta_v_v65_duel_tenu, 6),
+                "fork_v65_reve1_anchors": fork_v65_reve1_anchors,
+                "sum_delta_v_v65_reve1": round(sum_delta_v_v65_reve1, 6),
+                "sum_sq_delta_v_v65_reve1": round(sum_sq_delta_v_v65_reve1, 6),
+                "fork_v65_sommeil_marche_anchors": fork_v65_sommeil_marche_anchors,
+                "sum_delta_v_v65_sommeil_marche": round(sum_delta_v_v65_sommeil_marche, 6),
+                "sum_sq_delta_v_v65_sommeil_marche": round(sum_sq_delta_v_v65_sommeil_marche, 6),
+                "sum_delta_som_v65_sommeil_marche": round(sum_delta_som_v65_sommeil_marche, 6),
+                "sum_sq_delta_som_v65_sommeil_marche": round(sum_sq_delta_som_v65_sommeil_marche, 6),
             }
         )
     out_row.update(def_attr_acc)

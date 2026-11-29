@@ -22,22 +22,32 @@ from engine.core_engine import (
     DEC_CHOIX_CASE_GARDIEN,
     DEC_ENRACINEMENT_6_1,
     DEC_HUMAIN_CHAMAN_2_1,
+    DEC_OISEAU_CHOIX_DE_1_3,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
+    DEC_SABOTAGE_CIBLE_3_2,
     apply_choice,
+    apply_step2_def2,
     step_until_decision,
 )
-from engine.primitives import GameOver
+from engine.primitives import CAUSE_REVE_RANG_1, DEC_EFFET_TUILE, GameOver
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
     ANIMAUX_SAUVAGES,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
+    DUEL_DEFI,
+    DUEL_NONE,
+    DUEL_TERRITOIRE_TENU,
     FURT_RIVE_PIEGE,
     FURT_RIVE_SABOTAGE,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
+    MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RETIRED,
+    PERCHOIR_CALME,
+    PERCHOIR_CHAUD,
+    PERCHOIR_NONE,
     PEUPLES_ORDER,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
@@ -45,18 +55,22 @@ from engine.state import (
     GameConfig,
     GameState,
     is_reve_code,
+    is_tactique_charge,
 )
 
 __all__ = (
     "ALL_V6_4_FORK_FAMILIES",
+    "ALL_V6_5_FORK_FAMILIES",
     "BENCHMARK_ASSISE_KEYS",
     "CANON0_ACTIVE_PROFILES",
     "CANONICAL_PEUPLES_ORDER_197",
     "LOT0_NEUTRE_PROFILES",
     "MANDATORY_6_CIRCLES",
+    "V6_5_ATOMIC_FORK_FAMILIES",
     "CanonicalAssise",
     "CausalForksSummary",
     "CausalForksV64Summary",
+    "CausalForksV65Summary",
     "MicroForkAggregate",
     "MicroForkRecord",
     "MirrorBlock",
@@ -76,6 +90,7 @@ __all__ = (
     "run_micro_fork_on_config",
     "run_v6_1_causal_forks_on_config",
     "run_v6_4_causal_forks_on_config",
+    "run_v6_5_causal_forks_on_config",
     "sequential_halving_select",
 )
 
@@ -1117,8 +1132,7 @@ def run_v6_1_causal_forks_on_config(
 
 
 # ---------------------------------------------------------------------------
-# Batterie contrefactuelle multi-étapes v6.4
-# (2.1/2.2, Furtivité & Sentinelles enracinées, Éveil A+1, Chamanes, Altération, Icônes Gardiens)
+# Batterie contrefactuelle multi-étapes v6.4 & v6.5 (Tactiques atomiques)
 # ---------------------------------------------------------------------------
 
 ALL_V6_4_FORK_FAMILIES: tuple[str, ...] = (
@@ -1130,10 +1144,21 @@ ALL_V6_4_FORK_FAMILIES: tuple[str, ...] = (
     "GARDIEN_ICONES",
 )
 
+V6_5_ATOMIC_FORK_FAMILIES: tuple[str, ...] = (
+    "V65_PARADE_DERRIERE_CHARGE",
+    "V65_SABOTAGE_REFROIDIR_VS_RECULER",
+    "V65_OISEAU_DE_ET_PERCHOIR",
+    "V65_INSECTE_DEVIATION_DEVANT",
+    "V65_DUEL_TERRITOIRE_TENU",
+    "V65_REVE_RANG1_SOMMEIL",
+)
+
+ALL_V6_5_FORK_FAMILIES: tuple[str, ...] = ALL_V6_4_FORK_FAMILIES + V6_5_ATOMIC_FORK_FAMILIES
+
 
 @dataclass(frozen=True, slots=True)
 class CausalForksV64Summary:
-    """Bilan contrefactuel multi-ancres v6.4 sur une trajectoire CRN (compatibilité ascendante v6.1)."""
+    """Bilan contrefactuel multi-ancres v6.4/v6.5 sur une trajectoire CRN."""
 
     mf_2_2: MicroForkRecord | None
     has_2_1_anchor: bool
@@ -1163,6 +1188,38 @@ class CausalForksV64Summary:
     delta_v_alteration: float = 0.0
     has_3_1_gardien_icone_fork: bool = False
     delta_v_3_1_gardien_icone: float = 0.0
+    # Extensions v6.5 (tactiques atomiques)
+    has_v65_parade_derriere_charge_fork: bool = False
+    delta_v_v65_parade_derriere_parry_minus_concede: float = 0.0
+    delta_v_v65_parade_derriere_chosen_vs_alt: float = 0.0
+    has_v65_sabotage_fork: bool = False
+    delta_v_v65_sabotage_chosen_vs_alt: float = 0.0
+    delta_v_v65_sabotage_refroidir_minus_reculer: float = 0.0
+    has_v65_oiseau_de_fork: bool = False
+    delta_v_v65_oiseau_de_chosen_vs_alt: float = 0.0
+    has_v65_oiseau_de_libre_vs_min_fork: bool = False
+    delta_v_v65_oiseau_de_libre_vs_min: float = 0.0
+    has_v65_oiseau_perchoir_orient_fork: bool = False
+    delta_v_v65_oiseau_perchoir_orient: float = 0.0
+    has_v65_oiseau_perchoir_vs_none_fork: bool = False
+    delta_v_v65_oiseau_perchoir_vs_none: float = 0.0
+    has_v65_bug_devant_fork: bool = False
+    delta_v_v65_bug_devant_deviate_minus_pass: float = 0.0
+    delta_v_v65_bug_devant_chosen_vs_alt: float = 0.0
+    has_v65_bug_any_fork: bool = False
+    delta_v_v65_bug_any_vs_pass: float = 0.0
+    has_v65_duel_pose_fork: bool = False
+    delta_v_v65_duel_pose: float = 0.0
+    has_v65_duel_tenu_fork: bool = False
+    delta_v_v65_duel_tenu: float = 0.0
+    has_v65_reve_rang1_fork: bool = False
+    delta_v_v65_reve_rang1: float = 0.0
+    has_v65_sommeil_marche_fork: bool = False
+    delta_v_v65_sommeil_marche: float = 0.0
+    delta_sommeil_prob_v65_sommeil_marche: float = 0.0
+
+
+CausalForksV65Summary = CausalForksV64Summary
 
 
 def run_v6_4_causal_forks_on_config(
@@ -1176,7 +1233,7 @@ def run_v6_4_causal_forks_on_config(
     max_steps: int = 2000,
     fork_families: tuple[str, ...] | None = None,
 ) -> CausalForksV64Summary:
-    """Exécute la batterie causale v6.4 (CRN apparié, zéro mutation noyau, familles à la carte)."""
+    """Exécute la batterie causale v6.4/v6.5 (CRN apparié, zéro mutation noyau, familles à la carte)."""
     from bots.bot_b0 import choose_b0
     from engine.core_engine import (
         DEC_POSE_PIEGE_FURTIVITE_4_1,
@@ -1191,11 +1248,11 @@ def run_v6_4_causal_forks_on_config(
         enabled = frozenset(ALL_V6_4_FORK_FAMILIES)
     else:
         enabled_list = [str(f).strip().upper() for f in fork_families]
-        unknown_f = set(enabled_list) - set(ALL_V6_4_FORK_FAMILIES)
+        unknown_f = set(enabled_list) - set(ALL_V6_5_FORK_FAMILIES)
         if unknown_f:
             raise ValueError(
-                f"Familles de forks v6.4 inconnues : {sorted(unknown_f)} "
-                f"(attendues : {list(ALL_V6_4_FORK_FAMILIES)})"
+                f"Familles de forks inconnues : {sorted(unknown_f)} "
+                f"(attendues : {list(ALL_V6_5_FORK_FAMILIES)})"
             )
         enabled = frozenset(enabled_list)
 
@@ -1205,6 +1262,12 @@ def run_v6_4_causal_forks_on_config(
     want_chaman = "CHAMANES" in enabled
     want_alt = "ALTERATION" in enabled
     want_icon = "GARDIEN_ICONES" in enabled
+    want_v65_derriere = "V65_PARADE_DERRIERE_CHARGE" in enabled
+    want_v65_sab = "V65_SABOTAGE_REFROIDIR_VS_RECULER" in enabled
+    want_v65_oiseau = "V65_OISEAU_DE_ET_PERCHOIR" in enabled
+    want_v65_bug = "V65_INSECTE_DEVIATION_DEVANT" in enabled
+    want_v65_duel = "V65_DUEL_TERRITOIRE_TENU" in enabled
+    want_v65_reve1 = "V65_REVE_RANG1_SOMMEIL" in enabled
 
     scorer = score_target_b2 if is_b2 else score_target_b1
     chooser = choose_b2 if is_b2 else choose_b1
@@ -1238,10 +1301,45 @@ def run_v6_4_causal_forks_on_config(
     dv_alteration = 0.0
     has_gicon = False
     dv_gicon = 0.0
+    # Extensions v6.5
+    has_v65_derriere = False
+    dv_v65_derriere_pmc = 0.0
+    dv_v65_derriere_ch = 0.0
+    has_v65_sab = False
+    dv_v65_sab_ch = 0.0
+    dv_v65_sab_rmr = 0.0
+    has_v65_oiseau_de = False
+    dv_v65_oiseau_de = 0.0
+    has_v65_oiseau_de_min = False
+    dv_v65_oiseau_de_min = 0.0
+    has_v65_perch_orient = False
+    dv_v65_perch_orient = 0.0
+    has_v65_perch_none = False
+    dv_v65_perch_none = 0.0
+    has_v65_bug_devant = False
+    dv_v65_bug_devant_dmp = 0.0
+    dv_v65_bug_devant_ch = 0.0
+    has_v65_bug_any = False
+    dv_v65_bug_any = 0.0
+    has_v65_duel_pose = False
+    dv_v65_duel_pose = 0.0
+    has_v65_duel_tenu = False
+    dv_v65_duel_tenu = 0.0
+    has_v65_reve1 = False
+    dv_v65_reve1 = 0.0
+    has_v65_sommeil_marche = False
+    dv_v65_sommeil_marche = 0.0
+    dsom_v65_sommeil_marche = 0.0
     rollouts = 0
 
     def _allow_no_reve_2_1(t: tuple[Any, ...], is_f: bool) -> bool:
         return not (is_f and t[0] == "REVE_ACTIVATION")
+
+    def _allow_no_reve_any(t: tuple[Any, ...], _is_f: bool) -> bool:
+        return t[0] != "REVE_ACTIVATION"
+
+    def _allow_no_reve_rank1(t: tuple[Any, ...], _is_f: bool) -> bool:
+        return not (t[0] == "REVE_ACTIVATION" and len(t) >= 2 and int(t[1]) == 1)
 
     def _allow_no_furt_piege(t: tuple[Any, ...], _is_f: bool) -> bool:
         return not (t[0] == "FURTIVITE" and len(t) >= 3 and int(t[2]) == FURT_RIVE_PIEGE)
@@ -1274,6 +1372,36 @@ def run_v6_4_causal_forks_on_config(
             rollouts += 2
         return (acc_a - acc_b) / n_eval_rollouts
 
+    def _paired_eval_with_sommeil(
+        s_a: GameState, s_b: GameState, seed_offset: int, mult_s: int, mult_r: int
+    ) -> tuple[float, float]:
+        nonlocal rollouts
+        acc_a = 0.0
+        acc_b = 0.0
+        som_a = 0.0
+        som_b = 0.0
+        for j in range(n_eval_rollouts):
+            ev_s = cfg.exp_seed + seed_offset + j * mult_s
+            ev_r = cfg.rep_id * mult_r + j
+            ra = _rollout_from_post_2_2(
+                _reseed_future_turns_clone(s_a, ev_s, ev_r),
+                is_b2=is_b2,
+                k_max_future=k_max_future,
+            )
+            rb = _rollout_from_post_2_2(
+                _reseed_future_turns_clone(s_b, ev_s, ev_r),
+                is_b2=is_b2,
+                k_max_future=k_max_future,
+            )
+            acc_a += ra.ratio_arbres
+            acc_b += rb.ratio_arbres
+            if ra.cause_fin == CAUSE_REVE_RANG_1:
+                som_a += 1.0
+            if rb.cause_fin == CAUSE_REVE_RANG_1:
+                som_b += 1.0
+            rollouts += 2
+        return (acc_a - acc_b) / n_eval_rollouts, (som_a - som_b) / n_eval_rollouts
+
     def _maybe_check_alteration(cur_state: GameState) -> None:
         nonlocal has_alteration, dv_alteration
         if (not want_alt) or has_alteration:
@@ -1289,11 +1417,50 @@ def run_v6_4_causal_forks_on_config(
                     dv_alteration = _paired_eval(s_real, s_clear, 910_000, 53, 67)
                     return
 
+    def _maybe_check_duel_tenu(cur_state: GameState) -> None:
+        nonlocal has_v65_duel_tenu, dv_v65_duel_tenu
+        if (not want_v65_duel) or has_v65_duel_tenu or cur_state.tour > 7:
+            return
+        st_d, r_d, p_d = cur_state.get_duel_state()
+        if st_d == DUEL_TERRITOIRE_TENU and not cur_state.is_route_forestiere(r_d, p_d):
+            s_real = cur_state.clone()
+            s_clear = cur_state.clone()
+            s_clear.clear_duel()
+            has_v65_duel_tenu = True
+            dv_v65_duel_tenu = _paired_eval(s_real, s_clear, 1_020_000, 101, 109)
+
+    def _find_charge_derriere_targets(cur_state: GameState) -> list[tuple[int, int, int]]:
+        """Retourne les `(ray, p_der, lec_m)` des machines en Charge-Derrière sur cible réelle non annulée."""
+        found: list[tuple[int, int, int]] = []
+        n_pl = cfg.n_players
+        for seat_i in range(n_pl):
+            card_i, _d1, _d2, lec_m, _bt = cur_state.get_player_hand(seat_i)
+            if not (1 <= card_i <= 2 * n_pl and 1 <= lec_m <= TRACK_LEN):
+                continue
+            # En v6.5, Derrière = rangs 3 et 6 ; Charge = rang 3 en Acte 1 (T1..4), rang 6 en Acte 2 (T5..8)
+            if not (is_tactique_charge(lec_m, cur_state.tour) and lec_m in (3, 6)):
+                continue
+            if cur_state.count_reve_activation_defenders_at_case(lec_m) >= 1:
+                continue
+            ray_m, mt_m = (card_i - 1) // 2, (card_i - 1) % 2
+            pos_m, st_m, _ = cur_state.get_machine_pos_status(ray_m, mt_m)
+            if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0:
+                continue
+            p_der = cur_state.next_non_razed_towards_border(ray_m, pos_m)
+            if p_der is not None:
+                found.append((ray_m, p_der, lec_m))
+        return found
+
     def _check_post_2_2_forks(
         cur_state: GameState, pre_2_1_snap: GameState | None, pre_2_2_snap: GameState
     ) -> None:
         nonlocal has_furt_rp, dv_furt_rp, has_furt_rs, dv_furt_rs
         nonlocal has_furt_sent, dv_furt_sent, has_eveil, dv_eveil, has_gpari, dv_gpari
+        nonlocal has_v65_derriere, dv_v65_derriere_pmc, dv_v65_derriere_ch
+        nonlocal has_v65_perch_orient, dv_v65_perch_orient, has_v65_perch_none, dv_v65_perch_none
+        nonlocal has_v65_duel_pose, dv_v65_duel_pose
+        nonlocal has_v65_reve1, dv_v65_reve1
+        nonlocal has_v65_sommeil_marche, dv_v65_sommeil_marche, dsom_v65_sommeil_marche
 
         if want_furt and cur_state.tour <= 7 and pre_2_1_snap is not None:
             if not has_furt_rp and any(
@@ -1348,7 +1515,7 @@ def run_v6_4_causal_forks_on_config(
                             has_furt_sent = True
                             dv_furt_sent = dv_rs_here
 
-        # Éveil cumulatif v6.4 (A + 1 Gardiens Face 2) et Pari Gardien général
+        # Éveil cumulatif v6.4/v6.5 (A + 1 Gardiens Face 2) et Pari Gardien général
         if want_eveil and cur_state.tour <= 7 and cfg.nb_animaux_sauvages >= 1:
             total_gp_engaged = cur_state.total_gardien_pari_engaged()
             if total_gp_engaged >= 1:
@@ -1383,7 +1550,153 @@ def run_v6_4_causal_forks_on_config(
                             has_gpari = True
                             dv_gpari = dv_gp_here
 
+        # v6.5-A : Parer ou concéder une frappe Derrière pour refuser le gain d'un Rouge en Charge
+        if want_v65_derriere and not has_v65_derriere and cur_state.tour <= 7 and pre_2_1_snap is not None:
+            der_targets = _find_charge_derriere_targets(cur_state)
+            for ray_d, p_der, _lec_m in der_targets:
+                def_cnt = cur_state.get_parcel_defenseurs(ray_d, p_der)
+                if def_cnt >= 1:
+                    # B2 a paré Derrière en Charge -> contrefactuel : concéder (bloquer (ray_d, p_der))
+                    def _no_der_target(
+                        t: tuple[Any, ...],
+                        _is_f: bool,
+                        _rr: int = ray_d,
+                        _pp: int = p_der,
+                    ) -> bool:
+                        return not (
+                            t[0] == "FORET"
+                            and len(t) >= 3
+                            and int(t[1]) == _rr
+                            and int(t[2]) == _pp
+                        )
+
+                    s_concede = pre_2_1_snap.clone()
+                    resolve_step2_full_with_ticks(
+                        s_concede,
+                        scorer,
+                        k_max_passes=k_max_future,
+                        epsilon_base=eps_b,
+                        epsilon_step=12.0,
+                        target_filter=_no_der_target,
+                    )
+                    if cur_state.raw_used_bytes() != s_concede.raw_used_bytes():
+                        dv_here = _paired_eval(cur_state, s_concede, 960_000, 67, 79)
+                        has_v65_derriere = True
+                        dv_v65_derriere_pmc = dv_here
+                        dv_v65_derriere_ch = dv_here
+                        break
+                else:
+                    # B2 a concédé Derrière en Charge -> contrefactuel : forcer la parade du propriétaire en 2.2
+                    if (
+                        pre_2_2_snap.get_player_def_loc_raw(ray_d, 1) == 0
+                        and ("FORET", ray_d, p_der)
+                        in list_legal_targets(pre_2_2_snap, ray_d, is_first_defender=False)
+                    ):
+                        s_parry = pre_2_2_snap.clone()
+                        apply_step2_def2(
+                            s_parry,
+                            ray_d,
+                            ("POSER_DEFINITIF", ("FORET", ray_d, p_der)),
+                            check_legal=False,
+                        )
+                        resolve_step2_2_from_state(
+                            s_parry,
+                            scorer,
+                            k_max_passes=k_max_future,
+                            epsilon_base=eps_b,
+                        )
+                        if cur_state.raw_used_bytes() != s_parry.raw_used_bytes():
+                            dv_here = _paired_eval(s_parry, cur_state, 960_000, 67, 79)
+                            has_v65_derriere = True
+                            dv_v65_derriere_pmc = dv_here
+                            dv_v65_derriere_ch = -dv_here
+                            break
+
+        # v6.5-C2 : Orientation du Perchoir de Vigie (CHAUD vs CALME avant 2.2 + présence vs absence après 2.2)
+        if want_v65_oiseau and cur_state.tour <= 7 and cfg.seat_of_peuple("O") is not None:
+            if not has_v65_perch_orient:
+                face_p, kind_p, idx_p, _lck_p = pre_2_2_snap.get_oiseau_perchoir_signal()
+                if face_p in (PERCHOIR_CHAUD, PERCHOIR_CALME):
+                    opp_face = PERCHOIR_CALME if face_p == PERCHOIR_CHAUD else PERCHOIR_CHAUD
+                    s_orig = pre_2_2_snap.clone()
+                    s_orig.set_oiseau_perchoir_signal(face_p, kind_p, idx_p, locked=True)
+                    s_flip = pre_2_2_snap.clone()
+                    s_flip.set_oiseau_perchoir_signal(opp_face, kind_p, idx_p, locked=True)
+                    resolve_step2_2_from_state(
+                        s_orig, scorer, k_max_passes=k_max_future, epsilon_base=eps_b
+                    )
+                    resolve_step2_2_from_state(
+                        s_flip, scorer, k_max_passes=k_max_future, epsilon_base=eps_b
+                    )
+                    if s_orig.raw_used_bytes() != s_flip.raw_used_bytes():
+                        has_v65_perch_orient = True
+                        dv_v65_perch_orient = _paired_eval(s_orig, s_flip, 987_000, 79, 97)
+            if not has_v65_perch_none:
+                face_c, _k_c, _i_c, _l_c = cur_state.get_oiseau_perchoir_signal()
+                if face_c in (PERCHOIR_CHAUD, PERCHOIR_CALME):
+                    s_no_perch = cur_state.clone()
+                    s_no_perch.set_oiseau_perchoir_signal(PERCHOIR_NONE, 0, 0, locked=False)
+                    has_v65_perch_none = True
+                    dv_v65_perch_none = _paired_eval(cur_state, s_no_perch, 989_000, 81, 99)
+
+        # v6.5-E1 : Pose du Duel face DEFI (Mammifère)
+        if want_v65_duel and not has_v65_duel_pose and cur_state.tour <= 7 and pre_2_1_snap is not None:
+            st_now, r_now, p_now = cur_state.get_duel_state()
+            st_pre, r_pre, p_pre = pre_2_1_snap.get_duel_state()
+            if st_now == DUEL_DEFI and (st_now, r_now, p_now) != (st_pre, r_pre, p_pre):
+                s_no_duel = cur_state.clone()
+                if st_pre == DUEL_NONE:
+                    s_no_duel.clear_duel()
+                else:
+                    s_no_duel.set_duel_state_at(
+                        r_pre,
+                        p_pre,
+                        st_pre,
+                        allow_route=cur_state.is_route_forestiere(r_pre, p_pre),
+                    )
+                has_v65_duel_pose = True
+                dv_v65_duel_pose = _paired_eval(cur_state, s_no_duel, 1_010_000, 97, 107)
+
+        # v6.5-F : Maintien d'un Rêve au rang 1 & marche complète vers le Sommeil
+        if want_v65_reve1 and cur_state.tour <= 7 and pre_2_1_snap is not None:
+            if (
+                not has_v65_reve1
+                and is_reve_code(cur_state.get_tactique_at_rank(0))
+                and cur_state.count_reve_activation_defenders_at_case(1) >= 1
+            ):
+                s_no_r1 = pre_2_1_snap.clone()
+                resolve_step2_full_with_ticks(
+                    s_no_r1,
+                    scorer,
+                    k_max_passes=k_max_future,
+                    epsilon_base=eps_b,
+                    epsilon_step=12.0,
+                    target_filter=_allow_no_reve_rank1,
+                )
+                if cur_state.raw_used_bytes() != s_no_r1.raw_used_bytes():
+                    has_v65_reve1 = True
+                    dv_v65_reve1 = _paired_eval(cur_state, s_no_r1, 1_030_000, 103, 113)
+
+            if not has_v65_sommeil_marche and cur_state.total_reve_activation_engaged() >= 1:
+                s_no_reve_all = pre_2_1_snap.clone()
+                resolve_step2_full_with_ticks(
+                    s_no_reve_all,
+                    scorer,
+                    k_max_passes=k_max_future,
+                    epsilon_base=eps_b,
+                    epsilon_step=12.0,
+                    target_filter=_allow_no_reve_any,
+                )
+                if cur_state.raw_used_bytes() != s_no_reve_all.raw_used_bytes():
+                    has_v65_sommeil_marche = True
+                    dv_sm, dsom_sm = _paired_eval_with_sommeil(
+                        cur_state, s_no_reve_all, 1_040_000, 107, 127
+                    )
+                    dv_v65_sommeil_marche = dv_sm
+                    dsom_v65_sommeil_marche = dsom_sm
+
         _maybe_check_alteration(cur_state)
+        _maybe_check_duel_tenu(cur_state)
 
     while True:
         steps += 1
@@ -1392,6 +1705,33 @@ def run_v6_4_causal_forks_on_config(
         out = step_until_decision(state, max_internal_steps=max_steps)
         if isinstance(out, GameOver):
             break
+
+        # v6.5-C1 : Choix libre du dé de l'Oiseau (DEC_OISEAU_CHOIX_DE_1_3)
+        if out.decision_type == DEC_OISEAU_CHOIX_DE_1_3:
+            chosen_die = chooser(state, out)
+            if want_v65_oiseau and len(out.options) == 2:
+                other_die = out.options[1] if chosen_die == out.options[0] else out.options[0]
+                min_die = min(int(out.options[0]), int(out.options[1]))
+                if not has_v65_oiseau_de:
+                    s_d_ch = state.clone()
+                    apply_choice(s_d_ch, chosen_die)
+                    s_d_alt = state.clone()
+                    apply_choice(s_d_alt, other_die)
+                    dv_de = _paired_eval(s_d_ch, s_d_alt, 980_000, 73, 89)
+                    has_v65_oiseau_de = True
+                    dv_v65_oiseau_de = dv_de
+                    if int(chosen_die) != min_die and not has_v65_oiseau_de_min:
+                        has_v65_oiseau_de_min = True
+                        dv_v65_oiseau_de_min = dv_de
+                elif not has_v65_oiseau_de_min and int(chosen_die) != min_die:
+                    s_d_ch = state.clone()
+                    apply_choice(s_d_ch, chosen_die)
+                    s_d_min = state.clone()
+                    apply_choice(s_d_min, min_die)
+                    has_v65_oiseau_de_min = True
+                    dv_v65_oiseau_de_min = _paired_eval(s_d_ch, s_d_min, 985_000, 79, 97)
+            apply_choice(state, chosen_die)
+            continue
 
         # 0. Fork Chamanes 2.1 (Tambour vs Chant) dès la décision moteur DEC_HUMAIN_CHAMAN_2_1
         if out.decision_type == DEC_HUMAIN_CHAMAN_2_1:
@@ -1487,7 +1827,7 @@ def run_v6_4_causal_forks_on_config(
             _check_post_2_2_forks(state, pre_2_1_clone, pre_2_2_clone)
             continue
 
-        # Résolution Étape 2 sur les autres tours (+ balayage Rêve, Furtivité, Éveil A+1, Altération)
+        # Résolution Étape 2 sur les autres tours (+ balayage Rêve, Furtivité, Éveil A+1, Altération, v6.5)
         if state.step in (STEP_2_1_DEF1, STEP_2_2_DEF2) and out.decision_type in (
             DEC_POSE_DEFENSEUR_1,
             DEC_POSE_DEFENSEUR_2,
@@ -1497,6 +1837,25 @@ def run_v6_4_causal_forks_on_config(
                 or (want_furt and (not has_furt_rp or not has_furt_rs or not has_furt_sent) and state.tour <= 7)
                 or (want_eveil and (not has_eveil or not has_gpari) and state.tour <= 7 and cfg.nb_animaux_sauvages >= 1)
                 or (want_alt and not has_alteration)
+                or (want_v65_derriere and not has_v65_derriere and state.tour <= 7)
+                or (
+                    want_v65_oiseau
+                    and (not has_v65_perch_orient or not has_v65_perch_none)
+                    and state.tour <= 7
+                    and cfg.seat_of_peuple("O") is not None
+                )
+                or (
+                    want_v65_duel
+                    and (not has_v65_duel_pose or not has_v65_duel_tenu)
+                    and state.tour <= 7
+                    and cfg.seat_of_peuple("M") is not None
+                )
+                or (
+                    want_v65_reve1
+                    and (not has_v65_reve1 or not has_v65_sommeil_marche)
+                    and state.tour <= 7
+                    and cfg.total_reves_partie > 0
+                )
             )
             if need_scan:
                 pre_2_1_snap: GameState | None = (
@@ -1555,9 +1914,109 @@ def run_v6_4_causal_forks_on_config(
             )
             continue
 
-        # Balayage opportuniste Altération si apparue en cours de tour (3.1/3.2/4.x)
+        # Balayage opportuniste Altération & Duel Territoire tenu en cours de tour
         if want_alt and not has_alteration:
             _maybe_check_alteration(state)
+        if want_v65_duel and not has_v65_duel_tenu:
+            _maybe_check_duel_tenu(state)
+
+        # v6.5-B : Arbitrage Sabotage ordinaire 3.2 entre Refroidir (rouges>=1) et Reculer (rouges==0)
+        if out.decision_type == DEC_SABOTAGE_CIBLE_3_2:
+            chosen_sab = chooser(state, out)
+            if want_v65_sab and not has_v65_sab and len(out.options) >= 2:
+                hot_opts: list[Any] = []
+                cold_opts: list[Any] = []
+                for cand_s in out.options:
+                    if isinstance(cand_s, tuple) and len(cand_s) >= 2:
+                        rg_s, _bl_s = state.get_machine_tokens(int(cand_s[0]), int(cand_s[1]))
+                        if rg_s >= 1:
+                            hot_opts.append(cand_s)
+                        else:
+                            cold_opts.append(cand_s)
+                if hot_opts and cold_opts and isinstance(chosen_sab, tuple) and len(chosen_sab) >= 2:
+                    rg_ch, _ = state.get_machine_tokens(int(chosen_sab[0]), int(chosen_sab[1]))
+                    chosen_is_hot = rg_ch >= 1
+                    opp_opts = tuple(cold_opts if chosen_is_hot else hot_opts)
+                    if len(opp_opts) == 1:
+                        alt_sab = opp_opts[0]
+                    else:
+                        alt_sab = chooser(
+                            state,
+                            DecisionRequest(
+                                decideur=out.decideur,
+                                decision_type=out.decision_type,
+                                options=opp_opts,
+                                context=out.context,
+                            ),
+                        )
+                    s_sab_ch = state.clone()
+                    apply_choice(s_sab_ch, chosen_sab)
+                    s_sab_alt = state.clone()
+                    apply_choice(s_sab_alt, alt_sab)
+                    dv_sab = _paired_eval(s_sab_ch, s_sab_alt, 970_000, 71, 83)
+                    has_v65_sab = True
+                    dv_v65_sab_ch = dv_sab
+                    dv_v65_sab_rmr = dv_sab if chosen_is_hot else -dv_sab
+            apply_choice(state, chosen_sab)
+            continue
+
+        # v6.5-D : Déviation ±1 d'Insecte en 3.2 (autour du rang Devant 1/4 et toute déviation)
+        if (
+            out.decision_type == DEC_EFFET_TUILE
+            and out.context.get("effect_kind") == "BUG_DEVIATION_SYNAPTIQUE_3_2"
+        ):
+            chosen_bug = chooser(state, out)
+            if want_v65_bug and len(out.options) >= 2 and "PASSER" in out.options:
+                case_m = int(out.context.get("case", 0))
+                dv_bug_reusable: float | None = None
+                if not has_v65_bug_devant and case_m in (1, 4):
+                    dev_opts = tuple(o for o in out.options if o != "PASSER")
+                    if dev_opts:
+                        if chosen_bug != "PASSER":
+                            s_b_ch = state.clone()
+                            apply_choice(s_b_ch, chosen_bug)
+                            s_b_ps = state.clone()
+                            apply_choice(s_b_ps, "PASSER")
+                            dv_b = _paired_eval(s_b_ch, s_b_ps, 990_000, 83, 101)
+                            has_v65_bug_devant = True
+                            dv_v65_bug_devant_dmp = dv_b
+                            dv_v65_bug_devant_ch = dv_b
+                            dv_bug_reusable = dv_b
+                        else:
+                            best_dev = (
+                                dev_opts[0]
+                                if len(dev_opts) == 1
+                                else chooser(
+                                    state,
+                                    DecisionRequest(
+                                        decideur=out.decideur,
+                                        decision_type=out.decision_type,
+                                        options=dev_opts,
+                                        context=out.context,
+                                    ),
+                                )
+                            )
+                            s_b_ps = state.clone()
+                            apply_choice(s_b_ps, "PASSER")
+                            s_b_dv = state.clone()
+                            apply_choice(s_b_dv, best_dev)
+                            dv_b = _paired_eval(s_b_ps, s_b_dv, 990_000, 83, 101)
+                            has_v65_bug_devant = True
+                            dv_v65_bug_devant_dmp = -dv_b
+                            dv_v65_bug_devant_ch = dv_b
+                if not has_v65_bug_any and chosen_bug != "PASSER":
+                    if dv_bug_reusable is not None:
+                        has_v65_bug_any = True
+                        dv_v65_bug_any = dv_bug_reusable
+                    else:
+                        s_b_ch = state.clone()
+                        apply_choice(s_b_ch, chosen_bug)
+                        s_b_ps = state.clone()
+                        apply_choice(s_b_ps, "PASSER")
+                        has_v65_bug_any = True
+                        dv_v65_bug_any = _paired_eval(s_b_ch, s_b_ps, 995_000, 89, 103)
+            apply_choice(state, chosen_bug)
+            continue
 
         # 3. Fork 3.1 Icônes Gardiens (choix d'icône 1..6 parmi >= 2 icônes libres)
         if (
@@ -1646,7 +2105,38 @@ def run_v6_4_causal_forks_on_config(
         delta_v_alteration=dv_alteration,
         has_3_1_gardien_icone_fork=has_gicon,
         delta_v_3_1_gardien_icone=dv_gicon,
+        has_v65_parade_derriere_charge_fork=has_v65_derriere,
+        delta_v_v65_parade_derriere_parry_minus_concede=dv_v65_derriere_pmc,
+        delta_v_v65_parade_derriere_chosen_vs_alt=dv_v65_derriere_ch,
+        has_v65_sabotage_fork=has_v65_sab,
+        delta_v_v65_sabotage_chosen_vs_alt=dv_v65_sab_ch,
+        delta_v_v65_sabotage_refroidir_minus_reculer=dv_v65_sab_rmr,
+        has_v65_oiseau_de_fork=has_v65_oiseau_de,
+        delta_v_v65_oiseau_de_chosen_vs_alt=dv_v65_oiseau_de,
+        has_v65_oiseau_de_libre_vs_min_fork=has_v65_oiseau_de_min,
+        delta_v_v65_oiseau_de_libre_vs_min=dv_v65_oiseau_de_min,
+        has_v65_oiseau_perchoir_orient_fork=has_v65_perch_orient,
+        delta_v_v65_oiseau_perchoir_orient=dv_v65_perch_orient,
+        has_v65_oiseau_perchoir_vs_none_fork=has_v65_perch_none,
+        delta_v_v65_oiseau_perchoir_vs_none=dv_v65_perch_none,
+        has_v65_bug_devant_fork=has_v65_bug_devant,
+        delta_v_v65_bug_devant_deviate_minus_pass=dv_v65_bug_devant_dmp,
+        delta_v_v65_bug_devant_chosen_vs_alt=dv_v65_bug_devant_ch,
+        has_v65_bug_any_fork=has_v65_bug_any,
+        delta_v_v65_bug_any_vs_pass=dv_v65_bug_any,
+        has_v65_duel_pose_fork=has_v65_duel_pose,
+        delta_v_v65_duel_pose=dv_v65_duel_pose,
+        has_v65_duel_tenu_fork=has_v65_duel_tenu,
+        delta_v_v65_duel_tenu=dv_v65_duel_tenu,
+        has_v65_reve_rang1_fork=has_v65_reve1,
+        delta_v_v65_reve_rang1=dv_v65_reve1,
+        has_v65_sommeil_marche_fork=has_v65_sommeil_marche,
+        delta_v_v65_sommeil_marche=dv_v65_sommeil_marche,
+        delta_sommeil_prob_v65_sommeil_marche=dsom_v65_sommeil_marche,
     )
+
+
+run_v6_5_causal_forks_on_config = run_v6_4_causal_forks_on_config
 
 
 # ---------------------------------------------------------------------------

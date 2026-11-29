@@ -34,6 +34,7 @@ from engine.core_engine import (
     DEC_HUMAIN_CHAMAN_2_1,
     DEC_MAMMIFERE_DUEL_2,
     DEC_OISEAU_CHOIX_DE_1_3,
+    DEC_OISEAU_PERCHOIR_1_1,
     DEC_OISEAU_PLUME_2,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
@@ -48,6 +49,8 @@ from engine.primitives import (
     GameOver,
 )
 from engine.state import (
+    CARD_ECAILLE,
+    CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
     PLUME_CALME,
@@ -75,6 +78,11 @@ REMARKABLE_CATEGORIES: tuple[str, ...] = (
     "high_drama_cascade",
     "tour8_clutch",
     "b3_vs_b2_outlier",
+    "v65_curupira_rank1",
+    "v65_duel_lock_enter_leave",
+    "v65_tapir_bourbier",
+    "v65_ratissage_rush",
+    "v65_void_strikes_p1",
 )
 
 
@@ -116,9 +124,26 @@ class V64DecisionAuditRecorder:
         dtype = decision.decision_type
         opts = decision.options
 
+        if dtype == DEC_OISEAU_PERCHOIR_1_1 and len(opts) >= 2:
+            c0, c1 = int(opts[0]), int(opts[1])
+            is_spec0 = c0 in (CARD_SABOTAGE, CARD_ECAILLE)
+            is_spec1 = c1 in (CARD_SABOTAGE, CARD_ECAILLE)
+            if is_spec0 != is_spec1:
+                chosen_spec = int(choice) in (CARD_SABOTAGE, CARD_ECAILLE)
+                self._inc(
+                    self.internal_choices,
+                    "oiseau_perchoir_1_1",
+                    "GARDE_SABOTAGE_ECAILLE" if chosen_spec else "GARDE_MACHINE",
+                )
+            return
+
         if dtype == DEC_OISEAU_CHOIX_DE_1_3 and len(opts) >= 2:
             branch = "D1_PREMIER" if choice == opts[0] else "D2_SECOND"
             self._inc(self.internal_choices, "oiseau_de_1_3", branch)
+            d_min = min(int(opts[0]), int(opts[1]))
+            if int(opts[0]) != int(opts[1]):
+                mm_branch = "MIN_DE" if int(choice) == d_min else "MAX_DE"
+                self._inc(self.internal_choices, "oiseau_de_min_vs_max", mm_branch)
             return
 
         if dtype == DEC_HUMAIN_CHAMAN_2_1 and len(opts) >= 2:
@@ -335,24 +360,23 @@ class RemarkableGameBookmark:
 
 
 class RemarkableBookmarkTracker:
-    """Conserve au plus 1 signet remarquable par catégorie au fil d'une unité de simulation."""
+    """Conserve au plus 2 signets remarquables distincts par catégorie au fil d'une unité de simulation."""
 
-    __slots__ = ("_best",)
+    __slots__ = ("_top",)
 
     def __init__(self) -> None:
-        self._best: dict[str, RemarkableGameBookmark] = {}
+        self._top: dict[str, list[RemarkableGameBookmark]] = {}
 
     def _consider(self, bm: RemarkableGameBookmark, *, prefer_lower: bool) -> None:
-        cur = self._best.get(bm.category)
-        if cur is None:
-            self._best[bm.category] = bm
-            return
+        lst = self._top.setdefault(bm.category, [])
+        rid = bm.replay_identity()
+        lst = [x for x in lst if x.replay_identity() != rid]
+        lst.append(bm)
         if prefer_lower:
-            if (bm.metric_value, bm.rep_id) < (cur.metric_value, cur.rep_id):
-                self._best[bm.category] = bm
+            lst.sort(key=lambda x: (x.metric_value, x.rep_id))
         else:
-            if (bm.metric_value, -bm.rep_id) > (cur.metric_value, -cur.rep_id):
-                self._best[bm.category] = bm
+            lst.sort(key=lambda x: (-x.metric_value, x.rep_id))
+        self._top[bm.category] = lst[:2]
 
     def observe(
         self,
@@ -364,8 +388,9 @@ class RemarkableBookmarkTracker:
         chassis_id: int = -1,
         cascade_max: int = 0,
         assise_key: str = "",
+        telemetry: Any | None = None,
     ) -> None:
-        def _mk(category: str, metric_value: float) -> RemarkableGameBookmark:
+        def _mk(category: str, metric_value: float, note: str = "") -> RemarkableGameBookmark:
             return RemarkableGameBookmark(
                 category=category,
                 metric_value=metric_value,
@@ -386,6 +411,7 @@ class RemarkableBookmarkTracker:
                 assise_key=assise_key,
                 max_revision_passes=cfg.max_revision_passes,
                 coordonnateur_initial=cfg.coordonnateur_initial,
+                note=note,
             )
 
         # 1. Effondrement le plus brutal (score_arbres == 0) ou score le plus bas
@@ -412,8 +438,71 @@ class RemarkableBookmarkTracker:
             clutch_dist = abs(res.ratio_arbres - 0.50)
             self._consider(_mk("tour8_clutch", clutch_dist), prefer_lower=True)
 
+        # 7..11. Nouvelles situations de terrain v6.5 (priorité aux parties B2/B3 pour le human logger)
+        if telemetry is not None:
+            bot_bonus = 2.0 if bot in ("B2", "B3") else (1.0 if bot == "B2_OPEN" else 0.0)
+            r7_rev = int(getattr(telemetry, "r7_rank1_reversals", 0))
+            r7_t1 = int(getattr(telemetry, "r7_turns_at_rank1", 0))
+            if r7_rev >= 1 or r7_t1 >= 1:
+                self._consider(
+                    _mk(
+                        "v65_curupira_rank1",
+                        bot_bonus * 10.0 + float(r7_rev) * 5.0 + float(r7_t1) * 1.0,
+                        note=f"R7 Curupira rang1={r7_t1}t, renversements_rang1={r7_rev}",
+                    ),
+                    prefer_lower=False,
+                )
+            d_ent = int(getattr(telemetry, "duel_blocks_enter", 0))
+            d_lv = int(getattr(telemetry, "duel_blocks_leave", 0))
+            if d_ent >= 1 or (d_ent + d_lv >= 2):
+                self._consider(
+                    _mk(
+                        "v65_duel_lock_enter_leave",
+                        bot_bonus * 10.0 + float(d_ent) * 3.0 + float(d_lv) * 1.5,
+                        note=f"Duel Territoire tenu: entree={d_ent}, sortie={d_lv}",
+                    ),
+                    prefer_lower=False,
+                )
+            brb = int(getattr(telemetry, "bourbier_blocks", 0))
+            if brb >= 1:
+                self._consider(
+                    _mk(
+                        "v65_tapir_bourbier",
+                        bot_bonus * 10.0 + float(brb) * 3.0 + res.ratio_arbres,
+                        note=f"G7 Tapir Bourbier: blocages={brb}",
+                    ),
+                    prefer_lower=False,
+                )
+            fr_tour = int(getattr(telemetry, "first_ratissage_tour", 0))
+            rat_ent = int(getattr(telemetry, "ok_ratissage_entries_6_3", 0))
+            rat_act = int(getattr(telemetry, "ok_ratissage_activations", 0))
+            if fr_tour > 0 and (rat_ent >= 2 or (fr_tour <= 4 and rat_ent >= 1)):
+                self._consider(
+                    _mk(
+                        "v65_ratissage_rush",
+                        bot_bonus * 10.0 + float(9 - fr_tour) * 2.0 + float(rat_ent) + float(rat_act) * 0.25,
+                        note=f"Ratissage precoce T{fr_tour}, entrees={rat_ent}, act={rat_act}",
+                    ),
+                    prefer_lower=False,
+                )
+            void_s = int(getattr(telemetry, "void_strikes", 0))
+            chg_par = int(getattr(telemetry, "ok_charge_zero_gain_parried", 0))
+            if void_s >= 2:
+                self._consider(
+                    _mk(
+                        "v65_void_strikes_p1",
+                        bot_bonus * 10.0 + float(void_s) * 2.0 + float(chg_par) * 0.4,
+                        note=f"Frappes vide={void_s}, Charges parees={chg_par}",
+                    ),
+                    prefer_lower=False,
+                )
+
     def to_json_list(self) -> list[dict[str, Any]]:
-        return [self._best[k].to_json_dict() for k in sorted(self._best)]
+        out: list[dict[str, Any]] = []
+        for k in sorted(self._top):
+            for bm in self._top[k]:
+                out.append(bm.to_json_dict())
+        return out
 
 
 def select_top_remarkable_bookmarks(

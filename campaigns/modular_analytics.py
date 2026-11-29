@@ -23,9 +23,11 @@ from campaigns.ockham_and_traces import (
     summarize_v64_ockham_audit,
 )
 from campaigns.stats_tools import (
+    cvar_with_bootstrap_ci95,
     holm_bonferroni_adjust,
     paired_diff_cluster_ci95,
 )
+from engine.state import CANONICAL_ARBRES_PAR_RAYON, MATRICE_PAIRES
 
 __all__ = (
     "build_assises_197_summary",
@@ -33,6 +35,7 @@ __all__ = (
     "build_modular_study_block",
     "build_v64_forks_summary",
     "build_v64_ockham_from_rows",
+    "build_v65_diagnostics_block",
     "collect_remarkable_bookmarks_from_rows",
 )
 
@@ -586,7 +589,7 @@ def build_b3_degenerate_audit(
                 rep_id=best_rep_id,
                 chassis_id=int(r3.get("config_id", -1)),
                 tile_profiles=t_profs,
-                score_arbres=round(best_game_m3 * n_pl_b3 * 10),
+                score_arbres=round(best_game_m3 * n_pl_b3 * CANONICAL_ARBRES_PAR_RAYON),
                 ratio_arbres=round(best_game_m3, 4),
                 cause_fin="B3_VS_B2_OUTLIER",
                 tour_fin=8,
@@ -634,7 +637,7 @@ def build_b3_degenerate_audit(
 
 
 def build_v64_forks_summary(fork_row: dict[str, Any]) -> dict[str, Any]:
-    """Formate l'ensemble des 12 métriques de micro-forks causaux v6.4 (moyenne, SD, IC95)."""
+    """Formate l'ensemble des métriques de micro-forks causaux v6.4 & v6.5 (moyenne, SD, IC95)."""
     specs: tuple[tuple[str, str, str, str], ...] = (
         ("2_1_b2_vs_b0", "fork_2_1_anchors", "sum_delta_v_2_1_b2_vs_b0", "sum_sq_delta_v_2_1_b2_vs_b0"),
         ("2_1_reve", "fork_2_1_reve_anchors", "sum_delta_v_2_1_reve", "sum_sq_delta_v_2_1_reve"),
@@ -650,6 +653,23 @@ def build_v64_forks_summary(fork_row: dict[str, Any]) -> dict[str, Any]:
         ("2_1_chaman_tambour_minus_chant", "fork_2_1_chaman_anchors", "sum_delta_v_2_1_chaman_tmc", "sum_sq_delta_v_2_1_chaman_tmc"),
         ("alteration", "fork_alteration_anchors", "sum_delta_v_alteration", "sum_sq_delta_v_alteration"),
         ("3_1_gardien_icone", "fork_3_1_gicon_anchors", "sum_delta_v_3_1_gicon", "sum_sq_delta_v_3_1_gicon"),
+        # Extensions v6.5 (tactiques atomiques)
+        ("v65_parade_derriere_charge_parry_minus_concede", "fork_v65_derriere_anchors", "sum_delta_v_v65_derriere_pmc", "sum_sq_delta_v_v65_derriere_pmc"),
+        ("v65_parade_derriere_charge_chosen_vs_alt", "fork_v65_derriere_anchors", "sum_delta_v_v65_derriere_ch", "sum_sq_delta_v_v65_derriere_ch"),
+        ("v65_sabotage_chosen_vs_alt", "fork_v65_sabotage_anchors", "sum_delta_v_v65_sabotage_ch", "sum_sq_delta_v_v65_sabotage_ch"),
+        ("v65_sabotage_refroidir_minus_reculer", "fork_v65_sabotage_anchors", "sum_delta_v_v65_sabotage_rmr", "sum_sq_delta_v_v65_sabotage_rmr"),
+        ("v65_oiseau_de_chosen_vs_alt", "fork_v65_oiseau_de_anchors", "sum_delta_v_v65_oiseau_de", "sum_sq_delta_v_v65_oiseau_de"),
+        ("v65_oiseau_de_libre_vs_min", "fork_v65_oiseau_de_min_anchors", "sum_delta_v_v65_oiseau_de_min", "sum_sq_delta_v_v65_oiseau_de_min"),
+        ("v65_oiseau_perchoir_orientation", "fork_v65_perch_orient_anchors", "sum_delta_v_v65_perch_orient", "sum_sq_delta_v_v65_perch_orient"),
+        ("v65_oiseau_perchoir_vs_none", "fork_v65_perch_none_anchors", "sum_delta_v_v65_perch_none", "sum_sq_delta_v_v65_perch_none"),
+        ("v65_bug_devant_deviate_minus_pass", "fork_v65_bug_devant_anchors", "sum_delta_v_v65_bug_devant_dmp", "sum_sq_delta_v_v65_bug_devant_dmp"),
+        ("v65_bug_devant_chosen_vs_alt", "fork_v65_bug_devant_anchors", "sum_delta_v_v65_bug_devant_ch", "sum_sq_delta_v_v65_bug_devant_ch"),
+        ("v65_bug_any_vs_pass", "fork_v65_bug_any_anchors", "sum_delta_v_v65_bug_any", "sum_sq_delta_v_v65_bug_any"),
+        ("v65_duel_pose_defi", "fork_v65_duel_pose_anchors", "sum_delta_v_v65_duel_pose", "sum_sq_delta_v_v65_duel_pose"),
+        ("v65_duel_territoire_tenu", "fork_v65_duel_tenu_anchors", "sum_delta_v_v65_duel_tenu", "sum_sq_delta_v_v65_duel_tenu"),
+        ("v65_reve_rang1_defend", "fork_v65_reve1_anchors", "sum_delta_v_v65_reve1", "sum_sq_delta_v_v65_reve1"),
+        ("v65_sommeil_marche_step2", "fork_v65_sommeil_marche_anchors", "sum_delta_v_v65_sommeil_marche", "sum_sq_delta_v_v65_sommeil_marche"),
+        ("v65_sommeil_marche_delta_sommeil_prob", "fork_v65_sommeil_marche_anchors", "sum_delta_som_v65_sommeil_marche", "sum_sq_delta_som_v65_sommeil_marche"),
     )
     out: dict[str, Any] = {}
     for label, col_n, col_s, col_sq in specs:
@@ -717,3 +737,261 @@ def collect_remarkable_bookmarks_from_rows(
         if isinstance(items, list):
             collected.extend(items)
     return select_top_remarkable_bookmarks(collected, max_games=max_games)
+
+
+def _slots_present_in_peuples_str(peuples_str: str) -> set[str]:
+    parts = [p.strip().upper() for p in peuples_str.split("-") if p.strip()]
+    n = len(parts)
+    out: set[str] = set()
+    if n >= 3:
+        for i in range(n):
+            pair = MATRICE_PAIRES.get(f"{parts[i]}_{parts[(i + 1) % n]}")
+            if pair:
+                out.add(pair[0])
+                out.add(pair[1])
+    return out
+
+
+def build_v65_diagnostics_block(
+    cell_rows: list[dict[str, Any]],
+    *,
+    seed: int = 20261128,
+) -> dict[str, Any] | None:
+    """Agrège les diagnostics comparatifs v6.5 (4 parcelles intérieures, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel, Oiseau)."""
+    if not cell_rows or not any(r.get("sum_ratio_arbres_communs") is not None for r in cell_rows):
+        return None
+
+    def _agg_subset(rows: list[dict[str, Any]], *, compute_cvar: bool = True) -> dict[str, Any]:
+        ng = 0
+        sum_r = 0.0
+        sum_c4 = 0.0
+        sum_a = 0
+        sum_ac4 = 0
+        sum_ops = 0
+        sum_dec = 0
+        sum_fidd = 0.0
+        sum_red_a1 = 0
+        cnt_a1 = 0
+        sum_red_end = 0
+        sum_blue_a1 = 0
+        sum_blue_end = 0
+        sum_mach_games_a1 = 0
+        sum_mach_games = 0
+        g_rat = 0
+        sum_fr_tour = 0
+        sum_rat_ent = 0
+        sum_rat_act = 0
+        sum_void = 0
+        g_void = 0
+        sum_dlv = 0
+        sum_dent = 0
+        g_dent = 0
+        sum_brb = 0
+        g_brb = 0
+        sum_r7_t1 = 0
+        g_r7_t1 = 0
+        sum_r7_r1 = 0
+        g_r7_r1 = 0
+        sum_r7_oth = 0
+        c_t8 = 0
+        c_som = 0
+        c_ev = 0
+        comm4_clusters: dict[str, dict[int, int]] = {}
+        glob_clusters: dict[str, dict[int, int]] = {}
+
+        for r in rows:
+            n_g = int(r.get("n_games") or 0)
+            if n_g <= 0:
+                continue
+            n_pl = int(r.get("n_players") or 4)
+            n_m = 2 * n_pl
+            a1 = int(r.get("count_act1_reached") or 0)
+            ng += n_g
+            sum_r += float(r.get("sum_ratio_arbres") or 0.0)
+            sum_c4 += float(r.get("sum_ratio_arbres_communs") or 0.0)
+            sum_a += int(r.get("sum_arbres") or 0)
+            sum_ac4 += int(r.get("sum_arbres_communs") or 0)
+            sum_ops += int(r.get("sum_physical_ops") or 0)
+            sum_dec += int(r.get("sum_player_decisions") or 0)
+            sum_fidd += float(r.get("sum_fiddliness") or 0.0)
+            sum_red_a1 += int(r.get("sum_power_tokens_end_act1") or 0)
+            cnt_a1 += a1
+            sum_mach_games_a1 += a1 * n_m
+            sum_mach_games += n_g * n_m
+            sum_red_end += int(r.get("sum_power_tokens_end_game") or 0)
+            sum_blue_a1 += int(r.get("sum_blue_tokens_end_act1") or 0)
+            sum_blue_end += int(r.get("sum_blue_tokens_end_game") or 0)
+            g_rat += int(r.get("games_with_ratissage") or 0)
+            sum_fr_tour += int(r.get("sum_first_ratissage_tour") or 0)
+            sum_rat_ent += int(r.get("sum_ok_ratissage_entries_6_3") or 0)
+            sum_rat_act += int(r.get("sum_ok_ratissage_activations") or 0)
+            sum_void += int(r.get("sum_void_strikes") or 0)
+            g_void += int(r.get("games_void_strikes") or 0)
+            sum_dlv += int(r.get("sum_duel_blocks_leave") or 0)
+            sum_dent += int(r.get("sum_duel_blocks_enter") or 0)
+            g_dent += int(r.get("games_duel_blocks_enter") or 0)
+            sum_brb += int(r.get("sum_bourbier_blocks") or 0)
+            g_brb += int(r.get("games_bourbier_blocks") or 0)
+            sum_r7_t1 += int(r.get("sum_r7_turns_at_rank1") or 0)
+            g_r7_t1 += int(r.get("games_r7_turns_at_rank1") or 0)
+            sum_r7_r1 += int(r.get("sum_r7_rank1_reversals") or 0)
+            g_r7_r1 += int(r.get("games_r7_rank1_reversals") or 0)
+            sum_r7_oth += int(r.get("sum_r7_other_reversals") or 0)
+            c_t8 += int(r.get("count_tour_8") or 0)
+            c_som += int(r.get("count_reve_rang_1") or 0)
+            c_ev += int(r.get("count_reveil_gardiens") or 0)
+            if compute_cvar:
+                ck = str(r.get("peuples") or r.get("table_id") or "")
+                raw_c4h = _safe_json_loads(r.get("comm4_bp_counts_json"))
+                if isinstance(raw_c4h, dict):
+                    dst4 = comm4_clusters.setdefault(ck, {})
+                    for k_bp, v_cnt in raw_c4h.items():
+                        iv = int(v_cnt)
+                        if iv > 0:
+                            dst4[int(k_bp)] = dst4.get(int(k_bp), 0) + iv
+                raw_gh = _safe_json_loads(r.get("ratio_bp_counts_json"))
+                if isinstance(raw_gh, dict):
+                    dstg = glob_clusters.setdefault(ck, {})
+                    for k_bp, v_cnt in raw_gh.items():
+                        iv = int(v_cnt)
+                        if iv > 0:
+                            dstg[int(k_bp)] = dstg.get(int(k_bp), 0) + iv
+
+        if ng <= 0:
+            return {"n_games": 0}
+        cvar_c4_val: float | None = None
+        cvar_c4_ci: list[float] | None = None
+        cvar_gl_val: float | None = None
+        if compute_cvar and comm4_clusters:
+            boot4 = cvar_with_bootstrap_ci95(
+                [comm4_clusters[k] for k in sorted(comm4_clusters)],
+                alpha=0.20,
+                n_boot=200,
+                seed=(seed ^ 6501) & 0x7FFFFFFF,
+            )
+            cvar_c4_val = float(boot4["cvar"])
+            if boot4.get("ci95_low") is not None and boot4.get("ci95_high") is not None:
+                cvar_c4_ci = [float(boot4["ci95_low"]), float(boot4["ci95_high"])]
+        if compute_cvar and glob_clusters:
+            bootg = cvar_with_bootstrap_ci95(
+                [glob_clusters[k] for k in sorted(glob_clusters)],
+                alpha=0.20,
+                n_boot=200,
+                seed=(seed ^ 6502) & 0x7FFFFFFF,
+            )
+            cvar_gl_val = float(bootg["cvar"])
+
+        return {
+            "n_games": ng,
+            "mean_ratio_arbres": round(sum_r / ng, 4),
+            "mean_ratio_arbres_communs": round(sum_c4 / ng, 4),
+            "cvar20_ratio": cvar_gl_val,
+            "cvar20_comm4_ratio": cvar_c4_val,
+            "cvar20_comm4_ci95": cvar_c4_ci,
+            "mean_score_arbres": round(sum_a / ng, 3),
+            "mean_arbres_communs": round(sum_ac4 / ng, 3),
+            "mean_fiddliness_ops": round(sum_fidd / ng, 3),
+            "mean_physical_ops": round(sum_ops / ng, 2),
+            "mean_player_decisions": round(sum_dec / ng, 2),
+            "ops_per_decision_global": round(sum_ops / max(1, sum_dec), 3),
+            "pct_tour_8": round(c_t8 * 100.0 / ng, 2),
+            "pct_reve_rang_1": round(c_som * 100.0 / ng, 2),
+            "pct_reveil_gardiens": round(c_ev * 100.0 / ng, 2),
+            "pct_games_with_ratissage": round(g_rat * 100.0 / ng, 2),
+            "mean_first_ratissage_tour": round(sum_fr_tour / g_rat, 3) if g_rat > 0 else None,
+            "mean_ratissage_entries": round(sum_rat_ent / ng, 3),
+            "mean_ratissage_activations": round(sum_rat_act / ng, 3),
+            "mean_red_tokens_end_act1": round(sum_red_a1 / cnt_a1, 3) if cnt_a1 > 0 else 0.0,
+            "red_per_machine_end_act1": round(sum_red_a1 / sum_mach_games_a1, 4) if sum_mach_games_a1 > 0 else 0.0,
+            "mean_blue_tokens_end_act1": round(sum_blue_a1 / cnt_a1, 3) if cnt_a1 > 0 else 0.0,
+            "mean_red_tokens_end_game": round(sum_red_end / ng, 3),
+            "red_per_machine_end_game": round(sum_red_end / max(1, sum_mach_games), 4),
+            "mean_blue_tokens_end_game": round(sum_blue_end / ng, 3),
+            "mean_void_strikes": round(sum_void / ng, 3),
+            "pct_games_void_strikes": round(g_void * 100.0 / ng, 2),
+            "mean_duel_blocks_leave": round(sum_dlv / ng, 3),
+            "mean_duel_blocks_enter": round(sum_dent / ng, 3),
+            "pct_games_duel_blocks_enter": round(g_dent * 100.0 / ng, 2),
+            "mean_bourbier_blocks": round(sum_brb / ng, 4),
+            "pct_games_bourbier_blocks": round(g_brb * 100.0 / ng, 2),
+            "mean_r7_turns_at_rank1": round(sum_r7_t1 / ng, 3),
+            "pct_games_r7_rank1": round(g_r7_t1 * 100.0 / ng, 2),
+            "mean_r7_rank1_reversals": round(sum_r7_r1 / ng, 3),
+            "pct_games_r7_rank1_reversals": round(g_r7_r1 * 100.0 / ng, 2),
+            "mean_r7_other_reversals": round(sum_r7_oth / ng, 3),
+        }
+
+    # Filtrage sur la variante de référence si plusieurs variantes (sinon toutes les lignes)
+    vids = sorted({str(r.get("variant_id", "BASE")) for r in cell_rows})
+    ref_vid = "ALL_ACTIVE" if "ALL_ACTIVE" in vids else ("BASE" if "BASE" in vids else vids[0])
+    ref_rows = [r for r in cell_rows if str(r.get("variant_id", "BASE")) == ref_vid]
+    if not ref_rows:
+        ref_rows = cell_rows
+
+    bots_present = sorted({str(r.get("bot", "B2")).upper() for r in ref_rows})
+    ref_bot = "B2" if "B2" in bots_present else bots_present[0]
+    b2_rows = [r for r in ref_rows if str(r.get("bot", "B2")).upper() == ref_bot]
+
+    by_bot: dict[str, Any] = {}
+    for b in bots_present:
+        b_rows = [r for r in ref_rows if str(r.get("bot", "B2")).upper() == b]
+        by_bot[b] = _agg_subset(b_rows, compute_cvar=True)
+
+    by_n_ref_bot: dict[str, Any] = {}
+    by_n_all: dict[str, Any] = {}
+    for n_pl in sorted({int(r["n_players"]) for r in ref_rows}):
+        n_b2 = [r for r in b2_rows if int(r["n_players"]) == n_pl]
+        if n_b2:
+            by_n_ref_bot[str(n_pl)] = _agg_subset(n_b2, compute_cvar=True)
+        n_all = [r for r in ref_rows if int(r["n_players"]) == n_pl]
+        by_n_all[str(n_pl)] = _agg_subset(n_all, compute_cvar=True)
+
+    gap_6j_3j_comm4_ref: float | None = None
+    if "3" in by_n_ref_bot and "6" in by_n_ref_bot:
+        gap_6j_3j_comm4_ref = round(
+            (by_n_ref_bot["6"]["mean_ratio_arbres_communs"] - by_n_ref_bot["3"]["mean_ratio_arbres_communs"])
+            * 100.0,
+            2,
+        )
+
+    # Focus mécaniques v6.5 sur le bot de référence (B2)
+    def _has_peuple(row: dict[str, Any], code: str) -> bool:
+        return code in str(row.get("peuples") or "").split("-")
+
+    def _has_slot(row: dict[str, Any], slot: str) -> bool:
+        return slot in _slots_present_in_peuples_str(str(row.get("peuples") or ""))
+
+    o_yes = [r for r in b2_rows if _has_peuple(r, "O")]
+    o_no = [r for r in b2_rows if not _has_peuple(r, "O")]
+    r7_rows = [r for r in b2_rows if _has_slot(r, "R7")]
+    g7_rows = [r for r in b2_rows if _has_slot(r, "G7")]
+    g2_rows = [r for r in b2_rows if _has_slot(r, "G2")]
+    g9_rows = [r for r in b2_rows if _has_slot(r, "G9")]
+    g12_rows = [r for r in b2_rows if _has_slot(r, "G12")]
+    m_rows = [r for r in b2_rows if _has_peuple(r, "M")]
+
+    focus_b2: dict[str, Any] = {}
+    if o_yes and o_no:
+        focus_b2["oiseau_present"] = _agg_subset(o_yes, compute_cvar=False)
+        focus_b2["oiseau_absent"] = _agg_subset(o_no, compute_cvar=False)
+    for key_lbl, sub_rows in (
+        ("r7_curupira_tables", r7_rows),
+        ("g7_tapir_tables", g7_rows),
+        ("g2_anaconda_tables", g2_rows),
+        ("g9_caiman_tables", g9_rows),
+        ("g12_ibijau_tables", g12_rows),
+        ("mammifere_duel_tables", m_rows),
+    ):
+        if sub_rows:
+            focus_b2[key_lbl] = _agg_subset(sub_rows, compute_cvar=False)
+
+    return {
+        "reference_variant": ref_vid,
+        "reference_bot": ref_bot,
+        "global": _agg_subset(ref_rows, compute_cvar=True),
+        "by_bot": by_bot,
+        "by_n_players_ref_bot": by_n_ref_bot,
+        "by_n_players_all_bots": by_n_all,
+        "gap_6j_3j_comm4_ref_bot_pts": gap_6j_3j_comm4_ref,
+        "focus_mechanisms_ref_bot": focus_b2,
+    }

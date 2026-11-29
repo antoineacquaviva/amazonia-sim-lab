@@ -38,6 +38,7 @@ from campaigns.modular_analytics import (
     build_modular_study_block,
     build_v64_forks_summary,
     build_v64_ockham_from_rows,
+    build_v65_diagnostics_block,
     collect_remarkable_bookmarks_from_rows,
 )
 from campaigns.ockham_and_traces import extract_remarkable_traces_jsonl
@@ -58,6 +59,7 @@ from campaigns.stats_tools import (
     paired_diff_cluster_ci95,
     sequential_ci_elimination,
 )
+from campaigns.v65_comparison import build_v65_vs_v64_comparison
 from campaigns.worker_main import (
     CANONICAL_32_SLOTS,
     _execute_manifest_unit,
@@ -311,11 +313,14 @@ def _run_cloud_run_job(
     memory: str,
     timeout_sec: int,
     image_uri: str = IMAGE_URI,
+    checkpoint_every: int = 10,
 ) -> tuple[str, float]:
     args_value = (
         f"--campaign-manifest={manifest_gcs_uri},"
         f"--gcs-prefix={gcs_prefix},"
-        f"--workers={cpu}"
+        f"--workers={cpu},"
+        f"--skip-existing-shards,"
+        f"--checkpoint-every={max(0, int(checkpoint_every))}"
     )
     _run(
         [
@@ -2798,10 +2803,39 @@ def aggregate_campaign_duckdb(
         ("exp_seed", "0 AS exp_seed"),
         ("rep_start", "0 AS rep_start"),
         ("ratio_bp_counts_json", "NULL AS ratio_bp_counts_json"),
+        ("comm4_bp_counts_json", "NULL AS comm4_bp_counts_json"),
         ("rep_ratios_bp_json", "NULL AS rep_ratios_bp_json"),
         ("tile_activations_json", "NULL AS tile_activations_json"),
         ("v64_dilemmas_json", "NULL AS v64_dilemmas_json"),
         ("remarkable_bookmarks_json", "NULL AS remarkable_bookmarks_json"),
+        # Colonnes diagnostiques v6.5 (parcelles intérieures 4p, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel)
+        ("sum_arbres", "0 AS sum_arbres"),
+        ("sum_arbres_communs", "0 AS sum_arbres_communs"),
+        ("sum_ratio_arbres_communs", "NULL AS sum_ratio_arbres_communs"),
+        ("sum_physical_ops", "0 AS sum_physical_ops"),
+        ("sum_player_decisions", "0 AS sum_player_decisions"),
+        ("sum_fiddliness", "0.0 AS sum_fiddliness"),
+        ("sum_power_tokens_end_act1", "0 AS sum_power_tokens_end_act1"),
+        ("count_act1_reached", "0 AS count_act1_reached"),
+        ("sum_power_tokens_end_game", "0 AS sum_power_tokens_end_game"),
+        ("sum_blue_tokens_end_act1", "0 AS sum_blue_tokens_end_act1"),
+        ("sum_blue_tokens_end_game", "0 AS sum_blue_tokens_end_game"),
+        ("games_with_ratissage", "0 AS games_with_ratissage"),
+        ("sum_first_ratissage_tour", "0 AS sum_first_ratissage_tour"),
+        ("sum_ok_ratissage_entries_6_3", "0 AS sum_ok_ratissage_entries_6_3"),
+        ("sum_ok_ratissage_activations", "0 AS sum_ok_ratissage_activations"),
+        ("sum_void_strikes", "0 AS sum_void_strikes"),
+        ("games_void_strikes", "0 AS games_void_strikes"),
+        ("sum_duel_blocks_leave", "0 AS sum_duel_blocks_leave"),
+        ("sum_duel_blocks_enter", "0 AS sum_duel_blocks_enter"),
+        ("games_duel_blocks_enter", "0 AS games_duel_blocks_enter"),
+        ("sum_bourbier_blocks", "0 AS sum_bourbier_blocks"),
+        ("games_bourbier_blocks", "0 AS games_bourbier_blocks"),
+        ("sum_r7_turns_at_rank1", "0 AS sum_r7_turns_at_rank1"),
+        ("games_r7_turns_at_rank1", "0 AS games_r7_turns_at_rank1"),
+        ("sum_r7_rank1_reversals", "0 AS sum_r7_rank1_reversals"),
+        ("games_r7_rank1_reversals", "0 AS games_r7_rank1_reversals"),
+        ("sum_r7_other_reversals", "0 AS sum_r7_other_reversals"),
     )
     opt_select_sql = ",\n            ".join(
         col if col in cell_cols else fallback for col, fallback in opt_cell_cols
@@ -3132,7 +3166,7 @@ def aggregate_campaign_duckdb(
         else {}
     )
 
-    # Forks et seeds (inclus automatiquement si la campagne produit des colonnes de micro-forks v6.1 ou v6.4)
+    # Forks et seeds (inclus automatiquement si la campagne produit des colonnes de micro-forks v6.1, v6.4 ou v6.5)
     forks_block: dict[str, Any] | None = None
     _fork_anchor_cols = (
         "fork_anchors",
@@ -3148,6 +3182,19 @@ def aggregate_campaign_duckdb(
         "fork_2_1_chaman_anchors",
         "fork_alteration_anchors",
         "fork_3_1_gicon_anchors",
+        # Extensions v6.5
+        "fork_v65_derriere_anchors",
+        "fork_v65_sabotage_anchors",
+        "fork_v65_oiseau_de_anchors",
+        "fork_v65_oiseau_de_min_anchors",
+        "fork_v65_perch_orient_anchors",
+        "fork_v65_perch_none_anchors",
+        "fork_v65_bug_devant_anchors",
+        "fork_v65_bug_any_anchors",
+        "fork_v65_duel_pose_anchors",
+        "fork_v65_duel_tenu_anchors",
+        "fork_v65_reve1_anchors",
+        "fork_v65_sommeil_marche_anchors",
     )
     _present_fork_anchors = [c for c in _fork_anchor_cols if c in cell_cols]
     if _present_fork_anchors:
@@ -3209,6 +3256,51 @@ def aggregate_campaign_duckdb(
                 _opt_sum_sql("fork_3_1_gicon_anchors", "INTEGER"),
                 _opt_sum_sql("sum_delta_v_3_1_gicon"),
                 _opt_sum_sql("sum_sq_delta_v_3_1_gicon"),
+                # Extensions v6.5
+                _opt_sum_sql("fork_v65_derriere_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_derriere_pmc"),
+                _opt_sum_sql("sum_sq_delta_v_v65_derriere_pmc"),
+                _opt_sum_sql("sum_delta_v_v65_derriere_ch"),
+                _opt_sum_sql("sum_sq_delta_v_v65_derriere_ch"),
+                _opt_sum_sql("fork_v65_sabotage_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_sabotage_ch"),
+                _opt_sum_sql("sum_sq_delta_v_v65_sabotage_ch"),
+                _opt_sum_sql("sum_delta_v_v65_sabotage_rmr"),
+                _opt_sum_sql("sum_sq_delta_v_v65_sabotage_rmr"),
+                _opt_sum_sql("fork_v65_oiseau_de_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_oiseau_de"),
+                _opt_sum_sql("sum_sq_delta_v_v65_oiseau_de"),
+                _opt_sum_sql("fork_v65_oiseau_de_min_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_oiseau_de_min"),
+                _opt_sum_sql("sum_sq_delta_v_v65_oiseau_de_min"),
+                _opt_sum_sql("fork_v65_perch_orient_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_perch_orient"),
+                _opt_sum_sql("sum_sq_delta_v_v65_perch_orient"),
+                _opt_sum_sql("fork_v65_perch_none_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_perch_none"),
+                _opt_sum_sql("sum_sq_delta_v_v65_perch_none"),
+                _opt_sum_sql("fork_v65_bug_devant_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_bug_devant_dmp"),
+                _opt_sum_sql("sum_sq_delta_v_v65_bug_devant_dmp"),
+                _opt_sum_sql("sum_delta_v_v65_bug_devant_ch"),
+                _opt_sum_sql("sum_sq_delta_v_v65_bug_devant_ch"),
+                _opt_sum_sql("fork_v65_bug_any_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_bug_any"),
+                _opt_sum_sql("sum_sq_delta_v_v65_bug_any"),
+                _opt_sum_sql("fork_v65_duel_pose_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_duel_pose"),
+                _opt_sum_sql("sum_sq_delta_v_v65_duel_pose"),
+                _opt_sum_sql("fork_v65_duel_tenu_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_duel_tenu"),
+                _opt_sum_sql("sum_sq_delta_v_v65_duel_tenu"),
+                _opt_sum_sql("fork_v65_reve1_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_reve1"),
+                _opt_sum_sql("sum_sq_delta_v_v65_reve1"),
+                _opt_sum_sql("fork_v65_sommeil_marche_anchors", "INTEGER"),
+                _opt_sum_sql("sum_delta_v_v65_sommeil_marche"),
+                _opt_sum_sql("sum_sq_delta_v_v65_sommeil_marche"),
+                _opt_sum_sql("sum_delta_som_v65_sommeil_marche"),
+                _opt_sum_sql("sum_sq_delta_som_v65_sommeil_marche"),
             ]
         )
 
@@ -3536,6 +3628,19 @@ def aggregate_campaign_duckdb(
     if v64_ockham_block is not None:
         ock_container = digest_payload.setdefault("ockham_razor", {})
         ock_container["v64_decision_audit"] = v64_ockham_block
+
+    emit_v65_diag = (
+        str(manifest.get("schema_version", "")) == "6.5"
+        or "v6_5" in campaign_name
+        or bool(manifest.get("include_v65_diagnostics", False))
+    )
+    if emit_v65_diag:
+        v65_diag_block = build_v65_diagnostics_block(cell_table_rows, seed=campaign_seed)
+        if v65_diag_block is not None:
+            digest_payload["v65_diagnostics"] = v65_diag_block
+        v65_comp_stage = build_v65_vs_v64_comparison(digest_payload, root=ROOT)
+        if v65_comp_stage is not None:
+            digest_payload["v65_vs_v64_comparison"] = v65_comp_stage
 
     traces_cfg = plan.get("extract_remarkable_traces") or {}
     if isinstance(traces_cfg, dict) and traces_cfg.get("enabled"):
@@ -3971,6 +4076,7 @@ def _execute_single_campaign(
                 memory=str(args.memory),
                 timeout_sec=timeout_eff,
                 image_uri=image_uri,
+                checkpoint_every=checkpoint_every,
             )
         print(f"Calcul Cloud ({backend}/{job_name}) terminé en {job_wall_sec:.2f}s murale.", flush=True)
 
@@ -4301,6 +4407,12 @@ def _execute_campaign_suite(
                     master_extra["by_n_players"] = sd["by_n_players"]
         if "telemetry" in sd and "telemetry" not in master_extra:
             master_extra["telemetry"] = sd["telemetry"]
+        if "charge_assaut_metrics" in sd and "charge_assaut_metrics" not in master_extra:
+            master_extra["charge_assaut_metrics"] = sd["charge_assaut_metrics"]
+        if isinstance(sd.get("v65_diagnostics"), dict):
+            cur_v65d = master_extra.get("v65_diagnostics") or {}
+            if not cur_v65d or len(sd["v65_diagnostics"].get("by_bot") or {}) > len(cur_v65d.get("by_bot") or {}):
+                master_extra["v65_diagnostics"] = sd["v65_diagnostics"]
         if "remarkable_traces" in sd and "remarkable_traces" not in master_extra:
             master_extra["remarkable_traces"] = sd["remarkable_traces"]
         if sd.get("traces_jsonl_path") and "traces_jsonl_path" not in master_extra:
@@ -4387,6 +4499,7 @@ def _execute_campaign_suite(
             master_extra["tile_metrics"] = studio_tm
 
     master_payload: dict[str, Any] = {
+        "schema_version": str(suite_manifest.get("schema_version", "6.4")),
         "campaign": suite_name,
         "description": str(suite_manifest.get("description", f"Suite orchestrée {suite_name}")).strip(),
         "generated_at_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -4420,6 +4533,10 @@ def _execute_campaign_suite(
             "top_alerts": [a["text"] for a in all_alerts[:6]],
         },
     }
+    if str(suite_manifest.get("schema_version", "")) == "6.5" or "v6_5" in suite_name:
+        v65_comp_master = build_v65_vs_v64_comparison(master_payload, root=ROOT)
+        if v65_comp_master is not None:
+            master_payload["v65_vs_v64_comparison"] = v65_comp_master
     master_digest_path, master_prompt_path, master_digest = write_digest_and_prompt_files(
         suite_name,
         master_payload,

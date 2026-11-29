@@ -14,6 +14,8 @@ import json
 import math
 from typing import Any
 
+from campaigns.v65_comparison import render_v65_vs_v64_markdown_sections
+
 __all__ = (
     "build_executive_digest",
     "estimate_campaign_cost_and_duration",
@@ -57,7 +59,8 @@ def estimate_campaign_cost_and_duration(
             det_scale = max(1.0, float(b3_cfg.get("n_determinizations", 2)) / 2.0)
             gps = _GPS_PER_CORE_B3_MCTS / det_scale
         elif is_forks:
-            gps = _GPS_PER_CORE_MICRO_FORKS
+            n_ff = max(6, len(plan.get("fork_families") or ()))
+            gps = _GPS_PER_CORE_MICRO_FORKS * (6.0 / float(n_ff))
         elif b in ("B0", "B1"):
             gps = _GPS_PER_CORE_B0_B1_MACRO
         else:
@@ -673,7 +676,7 @@ def build_executive_digest(
         cand = dict(exec_d)
         cand["tile_metrics"] = compact_tm
         if len(json.dumps(cand, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
-            # Libérer de la place sur les annexes redondantes (liste complète replays / top-10 assises)
+            # Libérer de la place sur les annexes redondantes (liste complète replays / top-10 assises / forks verbeux / alertes)
             rem = cand.get("remarkable_traces")
             if isinstance(rem, dict) and "games" in rem:
                 cand["remarkable_traces"] = {
@@ -687,6 +690,23 @@ def build_executive_digest(
                 a197_trim["worst_assises"] = list(a197_trim.get("worst_assises") or [])[:5]
                 a197_trim["best_assises"] = list(a197_trim.get("best_assises") or [])[:5]
                 cand["assises_197_summary"] = a197_trim
+        if len(json.dumps(cand, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            fk_c2 = cand.get("forks")
+            if isinstance(fk_c2, dict) and isinstance(fk_c2.get("causal_v6_4"), dict):
+                fk_trim = dict(fk_c2)
+                fk_trim["causal_v6_4"] = {
+                    k_f: {
+                        kf: vf
+                        for kf, vf in v_f.items()
+                        if kf in ("n_anchors", "mean_delta_v", "ci95_half")
+                    }
+                    for k_f, v_f in fk_c2["causal_v6_4"].items()
+                    if isinstance(v_f, dict)
+                }
+                fk_trim.pop("seeds", None)
+                cand["forks"] = fk_trim
+            if isinstance(cand.get("alerts"), list) and len(cand["alerts"]) > 18:
+                cand["alerts"] = cand["alerts"][:18]
         if len(json.dumps(cand, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
             exec_d = cand
 
@@ -706,6 +726,34 @@ def build_executive_digest(
             exec_d["assises_197_summary"] = a197_trim
         if isinstance(exec_d.get("alerts"), list) and len(exec_d["alerts"]) > 25:
             exec_d["alerts"] = exec_d["alerts"][:25]
+
+    # Ajout opportuniste d'un résumé compact v6.5 (4 parcelles, Ratissage, Rouges Acte 1, diff Ockham) s'il tient sous `max_bytes`
+    v65_diag = enriched.get("v65_diagnostics")
+    v65_comp = enriched.get("v65_vs_v64_comparison")
+    if isinstance(v65_diag, dict) or isinstance(v65_comp, dict):
+        v65_exec: dict[str, Any] = {}
+        if isinstance(v65_diag, dict):
+            b2d = (v65_diag.get("by_bot") or {}).get("B2") or v65_diag.get("global") or {}
+            v65_exec["b2_comm4_ratio"] = b2d.get("mean_ratio_arbres_communs")
+            v65_exec["b2_cvar20_comm4"] = b2d.get("cvar20_comm4_ratio")
+            v65_exec["b2_fiddliness_ops"] = b2d.get("mean_fiddliness_ops")
+            v65_exec["b2_pct_ratissage"] = b2d.get("pct_games_with_ratissage")
+            v65_exec["b2_first_ratissage_tour"] = b2d.get("mean_first_ratissage_tour")
+            v65_exec["b2_red_end_act1"] = b2d.get("mean_red_tokens_end_act1")
+            v65_exec["gap_6j_3j_comm4_ref_bot_pts"] = v65_diag.get("gap_6j_3j_comm4_ref_bot_pts")
+        if isinstance(v65_comp, dict):
+            ock_d = v65_comp.get("ockham_diff_gt90") or {}
+            if ock_d.get("counts"):
+                v65_exec["ockham_diff_counts"] = ock_d["counts"]
+            b2c = (v65_comp.get("by_bot") or {}).get("B2")
+            if isinstance(b2c, dict):
+                v65_exec["b2_delta_global_vs_v64_pts"] = b2c.get("delta_global_pts")
+                v65_exec["b2_delta_comm4_vs_v64_pts"] = b2c.get("delta_comm4_vs_v64_pts")
+        if v65_exec:
+            cand_v65 = dict(exec_d)
+            cand_v65["v65_summary"] = v65_exec
+            if len(json.dumps(cand_v65, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
+                exec_d = cand_v65
 
     return exec_d
 
@@ -945,20 +993,24 @@ def render_campaign_markdown_report(
                 )
             lines.append("")
 
-    # 6. Micro-forks causaux v6.4
+    # 6. Micro-forks causaux v6.4 / v6.5
     forks = digest.get("forks") or {}
     if isinstance(forks, dict) and forks:
-        lines.append("## 6. Micro-forks causaux `v6.4` (appariés CRN)")
-        lines.append("")
         c64 = forks.get("causal_v6_4") or {}
+        has_v65_fk = any(str(k).startswith("v65_") for k in c64)
+        fk_lbl = "`v6.4 / v6.5`" if has_v65_fk else "`v6.4`"
+        lines.append(f"## 6. Micro-forks causaux {fk_lbl} (appariés CRN)")
+        lines.append("")
         if c64:
-            lines.append("| Mécanique / Décision | Ancres | ΔV moyen (survie) | Écart-type |")
-            lines.append("|---|---:|---:|---:|")
+            lines.append("| Mécanique / Décision | Ancres | ΔV moyen (survie) | ±IC95 | Écart-type |")
+            lines.append("|---|---:|---:|---:|---:|")
             for f_key, f_val in c64.items():
                 if isinstance(f_val, dict):
+                    ci_h = f_val.get("ci95_half")
+                    ci_str = f"±{float(ci_h) * 100.0:.2f} pts" if isinstance(ci_h, (int, float)) else "—"
                     lines.append(
                         f"| `{f_key}` | {int(f_val.get('n_anchors', 0))} | "
-                        f"{_fmt_pct(f_val.get('mean_delta_v'), signed=True)} | {_fmt_pct(f_val.get('sd_delta_v'))} |"
+                        f"{_fmt_pct(f_val.get('mean_delta_v'), signed=True)} | {ci_str} | {_fmt_pct(f_val.get('sd_delta_v'))} |"
                     )
             lines.append("")
 
@@ -1013,5 +1065,10 @@ def render_campaign_markdown_report(
                 f"{st.get('danger_alerts', 0)} | {st.get('warn_alerts', 0)} | `{st.get('report_md', '')}` |"
             )
         lines.append("")
+
+    # 10. Mise en regard systématique v6.5 vs référence archivée v6.4 (si présent)
+    v65_comp_lines = render_v65_vs_v64_markdown_sections(digest)
+    if v65_comp_lines:
+        lines.extend(v65_comp_lines)
 
     return "\n".join(lines).rstrip() + "\n"
