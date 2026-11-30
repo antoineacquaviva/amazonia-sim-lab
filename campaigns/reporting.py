@@ -534,6 +534,7 @@ def build_executive_digest(
         "forks",
         "ab_comparisons",
         "modular_study",
+        "v70_reglette_comparison",
         "remarkable_traces",
         "stages_summary",
     )
@@ -603,6 +604,33 @@ def build_executive_digest(
             fk_c.pop("by_n_players", None)
             exec_d["forks"] = fk_c
         exec_d.pop("by_mode", None)
+
+    if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+        v70_r = exec_d.get("v70_reglette_comparison")
+        if isinstance(v70_r, dict) and isinstance(v70_r.get("profiles"), dict):
+            v70_c = dict(v70_r)
+            profs_c: dict[str, Any] = {}
+            for pk, pv in v70_r["profiles"].items():
+                if isinstance(pv, dict):
+                    pv_c = {
+                        k: v
+                        for k, v in pv.items()
+                        if k
+                        in (
+                            "reference_bot",
+                            "global_ref_bot",
+                            "dispersion",
+                            "gap_3j_6j_pts",
+                            "planner_advantage",
+                            "ockham_gt90",
+                            "official_heart_thresholds",
+                            "diagnostic_ergonomy_indicators",
+                            "thresholds_summary",
+                        )
+                    }
+                    profs_c[pk] = pv_c
+            v70_c["profiles"] = profs_c
+            exec_d["v70_reglette_comparison"] = v70_c
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         ms = exec_d.get("modular_study")

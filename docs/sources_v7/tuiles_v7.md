@@ -86,7 +86,7 @@
 
 * **Ambiance :** *Suspendu par la queue au faîte des géants, le singe-araignée ignore les routes ouvertes en bas : tant qu'un arbre tient debout de chaque côté, le pont demeure.*
 
-* **Règle :** Déplacez `1` Défenseur (en conservant sa posture) depuis une parcelle portant un **Arbre debout** vers toute parcelle portant un **Arbre debout** d'un **rayon voisin** ou désignée par la **Vigie** ; s'il quitte la parcelle du **Duel**, il peut l'emporter (face conservée).
+* **Règle :** Vous pouvez déplacer `1` Défenseur (en conservant sa posture) depuis une parcelle portant un **Arbre debout** vers toute parcelle portant un **Arbre debout** d'un **rayon voisin** ou désignée par la **Vigie** ; s'il quitte la parcelle du **Duel**, il peut l'emporter (face conservée).
 
 * **Dilemme & Témoin (`G3_T1`) :** Transfère par les airs un renfort de parade (pour sauver le tour sans percée de l'Éveil) ou le 2nd pion debout requis pour un Piège d'accalmie. *Témoin : sur `Piégeage`, l'Atèle déplace un Défenseur debout inutile de `M·4` (avec le `Duel`) vers `O·5` (où `1` allié debout attendait) pour verrouiller le cœur d'`O`.*
 
@@ -142,7 +142,7 @@
 
 * **Ambiance :** *Là où l'acier a laissé une saignée de terre battue, le Tapir passe et repasse : la plaie devient gué pour les hommes et chausse-trappe pour les colonnes aveugles.*
 
-* **Règle :** Prenez `1` Défenseur (couché où qu'il soit, ou debout sur `M` ou `H`) et posez-le **debout sur une Route Forestière** (s'il n'existe aucune Route, sur une parcelle de `M` ou `H`) ; vous pouvez déplacer le **Duel** (face conservée) sur ce rayon. Un Défenseur debout sur une Route annule la 1re machine qui tente de la sauter et se couche sur place.
+* **Règle :** Vous pouvez prendre `1` Défenseur (couché où qu'il soit, ou debout sur `M` ou `H`) et le poser **debout sur une Route Forestière** (s'il n'existe aucune Route, sur une parcelle de `M` ou `H`), puis déplacer le **Duel** (face conservée) sur ce rayon. Un Défenseur debout sur une Route annule intégralement la 1re machine dont la frappe ou l'avancée tente de la sauter et se couche sur place.
 
 * **Dilemme & Témoin (`G7_T1`) :** Épuré de toute sous-condition : convertit une blessure en coupe-feu sur Route tout en réinjectant un pion couché en combat. *Témoin : `Alerte` crée une Route en `M·1` ; le Tapir relève un saboteur couché en attente, le campe debout sur la Route `M·1` (bloquant tout tir `Derrière` ultérieur) et déplace le Duel sur `M·3`.*
 
@@ -198,7 +198,7 @@
 
 * **Ambiance :** *Immobile sur la branche basse, il attend que la surface se trouble : un seul trait bleu fend l'air et touche juste avant que l'onde ne s'efface.*
 
-* **Règle :** Prenez `1` Défenseur **Oiseau** ou **Chamane** (debout en forêt ou couché *en attente*) et posez-le **debout** sur une parcelle ou un **Rêve** désigné par la **Vigie** (à défaut de cible valide sur ce rang, sur `O` ou `H`).
+* **Règle :** Vous pouvez prendre `1` Défenseur **Oiseau** ou **Chamane** (debout en forêt ou couché *en attente*) et le poser **debout** sur une parcelle ou un **Rêve** désigné par la **Vigie** (à défaut de cible valide sur ce rang, sur `O` ou `H`).
 
 * **Dilemme & Témoin (`G11_T1`) :** Activé au temps 2 de l'ouverture, il recycle un bâtisseur ou saboteur tout juste couché pour armer un Rêve juste avant le temps 4. *Témoin : après une construction `O↔H` et un Sabotage révélé, le Martin-pêcheur projette le Chant en attente debout sur le Rêve du rang `5` pointé par la Vigie.*
 
@@ -212,7 +212,7 @@
 
 * **Ambiance :** *Figé tout le jour comme une branche cassée, l'Ibijau voit tout par deux fentes de ses paupières closes : la nuit venue, ce qu'on croyait écarté reprend soudain vie.*
 
-* **Règle :** Choisissez `1` machine mobile encore active sur la Réglette : déplacez son dé sur le rang indiqué par le **dé écarté** devant son porteur. Si elle rejoint ainsi un Rêve ne portant **aucun Défenseur debout**, **Altérez-la**.
+* **Règle :** Vous pouvez choisir `1` machine mobile encore active sur la Réglette et déplacer son dé sur le rang (différent) indiqué par le **dé écarté** devant son porteur. Si elle rejoint ainsi un Rêve ne portant **aucun Défenseur debout**, **Altérez-la**.
 
 * **Dilemme & Témoin (`G12_T1`) :** Zéro dette mémoire (fonctionne même après le bond du *Chamane-Jaguar* ou sur un Rêve laissé vide !) : jette une machine sous un Rêve encore habité pour l'Étouffer, sur un Rêve sans pion debout pour l'Altérer, ou hors des rangs *Assaut* en Acte 2. *Témoin : une mobile au rang `2` (dé écarté `5`) est envoyée sur un Rêve non défendu au rang `5` et reçoit aussitôt `1` Altération.*
 
@@ -382,7 +382,7 @@
 
 * **Ambiance :** *Son sifflement aigu semble sauter d'un toit à l'autre : suivez le signe de l'oiseau-sorcière, et la malédiction frappera là où nul ne regardait.*
 
-* **Règle :** **Défendu :** **avant** ses Étouffements, **Glissez** ce Rêve d'`1` rang libre vers la gauche — ou jusqu'à **`2` rangs libres** en direction du rang pointé par la **Vigie** (à gauche ou à droite, y compris jusque sur ce rang). **Après** ses Étouffements, **Altérez** `1` machine mobile désignée par la **Vigie** (à défaut, sur `E` ou `O`).
+* **Règle :** **Défendu :** **avant** ses Étouffements, **Glissez** ce Rêve d'`1` rang libre vers la gauche — ou de **`1` à `2` rangs libres consécutifs** en direction du rang pointé par la **Vigie** (à gauche ou à droite, sans sauter par-dessus un autre Rêve, y compris jusque sur ce rang). **Après** ses Étouffements, **Altérez** `1` machine mobile désignée par la **Vigie** (à défaut, sur `E` ou `O`).
 
 * **Dilemme & Témoin (`R9_T1`) :** Vole de `2` cases vers le Sommeil ou remonte à droite intercepter la cible pointée par l'Oiseau avant de poser une Altération. *Témoin : postée en `4` avec Vigie en `2` libre, la Matinta glisse en `2`, étouffe une mobile et Altère la seconde machine du rang `2`.*
 

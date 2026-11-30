@@ -37,7 +37,7 @@
       "id": "INV-03",
       "categorie": "GOUVERNANCE",
       "titre": "Défenseurs Réflexion / Définitif & clôture à N − 1",
-      "enonce_canonique": "Chaque joueur dispose de 2 pions Défenseurs recto-verso (Réflexion / Définitif) : 1er pion posé directement face Définitif ; 2e pion posé face Réflexion puis validé sur Définitif (figeant Duel et Vigie) ; dès que N − 1 joueurs ont validé, le dernier joueur effectue au plus 1 ultime ajustement avant de valider ; binôme Tambour / Chant auto-vérifiant chez les Humains (le Chant glissant son Rêve d’1 rang libre à gauche dès que son rang finit sans mobile active).",
+      "enonce_canonique": "Chaque joueur dispose de 2 pions Défenseurs recto-verso (Réflexion / Définitif) : 1er pion posé en temps réel libre directement face Définitif ; 2e pion posé face Réflexion puis validé sur Définitif (figeant Duel et Vigie) ; dès que N − 1 joueurs ont validé, le dernier joueur effectue au plus 1 ultime ajustement avant de valider ; binôme Tambour / Chant auto-vérifiant chez les Humains (le Chant glissant son Rêve d’1 rang libre à gauche dès que son rang finit sans mobile active).",
       "assertions_livret": [
         "Réflexion",
         "Définitif",
@@ -103,7 +103,7 @@
       "id": "INV-08",
       "categorie": "CAS_LIMITE",
       "titre": "Ratissage physique sur dernière parcelle survivante",
-      "enonce_canonique": "Au ménage, toute machine mobile terminant sur la dernière parcelle survivante de son rayon glisse son jeton Machine sous elle (hors sac), conserve ses jetons Puissance antérieurs et reçoit +1 jeton Rouge physique (convertible en Bleu) ; elle agit en Mode Assaut permanent sur place, immobile (hors Twist L’Anaconda vert), rend sa parcelle ciblée avant frappe et tourne à 90° sur place si Étouffée.",
+      "enonce_canonique": "Au ménage, toute machine mobile terminant sur la dernière parcelle survivante de son rayon (la parcelle non devenue Route Forestière la plus proche du cœur) glisse son jeton Machine sous elle (hors sac), conserve ses jetons Puissance antérieurs et reçoit +1 jeton Rouge physique (convertible en Bleu) ; elle agit en Mode Assaut permanent sur place, immobile (hors Twist L’Anaconda vert), rend sa parcelle ciblée avant frappe et tourne à 90° sur place si Étouffée.",
       "assertions_livret": [
         "Ratissage",
         "dernière parcelle survivante",
@@ -170,7 +170,7 @@
       "id": "INV-13",
       "categorie": "CAS_LIMITE",
       "titre": "Fil d’ouverture imprimé (1 → 4) sans dette mémoire",
-      "enonce_canonique": "Ordre strict imprimé à l’ouverture : (1) Altérations → (2) Sabotages ordinaires (Refroidir sinon Reculer) & Écailles (Croc sur toute parcelle) un par un → (3) Déviations d’Insectes ±1 une par une → (4) Rêve portant au moins 1 Défenseur debout le plus à gauche ; Défenseurs couchés à plat sur Rêve résolu (sauf bond debout du Chamane-Jaguar) et solidaires de ses glissements.",
+      "enonce_canonique": "Ordre strict imprimé à l’ouverture : (1) Altérations → (2) Sabotages ordinaires (Refroidir sinon Reculer) & Écailles (Croc sur toute parcelle) un par un dans l’ordre fixe des Peuples → (3) Déviations d’Insectes ±1 une par une (au plus 1 déviation par machine mobile et par tour) → (4) Rêve portant au moins 1 Défenseur debout le plus à gauche (gouverné par la seule présence d’un Défenseur debout, Étouffements de 0 à k) ; Défenseurs couchés à plat sur Rêve résolu (sauf bond debout du Chamane-Jaguar) et solidaires de ses glissements.",
       "assertions_livret": [
         "Fil d’ouverture",
         "Altérations",
@@ -183,7 +183,7 @@
       "id": "INV-14",
       "categorie": "CAS_LIMITE",
       "titre": "Zéro écrasement hors Route & vidage sur Route",
-      "enonce_canonique": "Déplacer une machine laisse Nids, Insectes, Pièges, Croc et Duel intacts ; seule la création d’une Route Forestière (0 Arbre et 0 Souche) vide la case (Nid renvoyé côté Recto sur sa frontière, Défenseurs en main, Piège/Croc/Insectes/Duel remis en réserve) ; saut radial standard des Routes (sauf blocage d’un Défenseur debout sur Route par Le Tapir).",
+      "enonce_canonique": "Déplacer une machine laisse Nids, Insectes, Pièges, Croc et Duel intacts ; seule la création d’une Route Forestière (0 Arbre et 0 Souche) vide la case (Nid renvoyé côté Recto sur sa frontière, Défenseurs en main, Piège/Croc/Insectes/Duel remis en réserve) ; saut radial standard des Routes (sauf blocage pré-frappe d’un Défenseur debout sur Route par Le Tapir).",
       "assertions_livret": [
         "intacts",
         "Route Forestière",
@@ -208,7 +208,7 @@
       "id": "INV-16",
       "categorie": "CAS_LIMITE",
       "titre": "Accessoires 3 + 3 épurés & Vigie factorisée",
-      "enonce_canonique": "Actifs dès le Tour 1 : Humains (Tambour posable sur tout rayon au 1er temps, Chant glissant sur rang vide), Mammifères (Duel Défi ↔ Territoire tenu bloquant entrée et sortie d’avancée), Oiseaux (pioche dernier 2 vus / 1 remis au sac, choix libre 2 dés, Vigie mobile neutre avec définition unique de « désigné par la Vigie »). Progressifs via tuiles : Entités (Altération max 1 par mobile), Reptiles (4 Écailles + Croc réutilisable), Insectes (Module Essaim).",
+      "enonce_canonique": "Actifs dès le Tour 1 : Humains (Tambour posable sur tout rayon au 1er temps, Chant glissant sur rang vide), Mammifères (Duel Défi ↔ Territoire tenu bloquant uniquement les avancées vers le cœur, jamais les Reculs), Oiseaux (pioche dernier 2 vus / 1 remis au sac, choix libre 2 dés, Vigie mobile neutre ajustable durant toute l’Étape 2 et conservée en place au ménage avec définition unique de « désigné par la Vigie »). Progressifs via tuiles : Entités (Altération max 1 par mobile), Reptiles (4 Écailles + Croc réutilisable), Insectes (Module Essaim).",
       "assertions_livret": [
         "Duel",
         "Territoire tenu",
@@ -234,8 +234,8 @@
     {
       "id": "INV-18",
       "categorie": "GOUVERNANCE",
-      "titre": "Gouvernance unitaire sans vote",
-      "enonce_canonique": "Chaque tuile est décidée exclusivement par son Peuple d’origine, la pose du Piège d’accalmie est choisie par le propriétaire du rayon, et le bonus du Dépôt à 3 joueurs est décidé par le joueur ayant posé le 2nd Défenseur ; zéro vote collectif.",
+      "titre": "Gouvernance unitaire & ordre fixe sans vote",
+      "enonce_canonique": "Chaque tuile est décidée exclusivement par son Peuple d’origine, la pose du Piège d’accalmie est choisie par le propriétaire du rayon, le bonus du Dépôt à 3 joueurs est décidé par le joueur ayant posé le 2nd Défenseur, et tout passage simultané entre rayons suit l’ordre fixe Mammifères, Reptiles, Humains, Entités, Insectes, Oiseaux (Abatteuse avant Bulldozer sur un même rayon) ; zéro vote collectif.",
       "assertions_livret": [
         "Peuple d’origine",
         "propriétaire du rayon",

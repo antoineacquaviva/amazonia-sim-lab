@@ -68,7 +68,6 @@ zéro `import random`, zéro état global mutable).
 - `LISIERE_ABSENT: int = 0`
 - `LISIERE_UNCONSTRUCTED: int = 1`
 - `LISIERE_CONSTRUCTED: int = 2`
-- `LISIERE_EJECTED: int = 3`
 - `LISIERE_ROOTED: int = 3`
 - `FAMILLE_GARDIEN: str = 'GARDIEN'`
 - `FAMILLE_REVE: str = 'REVE'`
@@ -308,10 +307,12 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `reve_activation_defenders_split(self, case_1_6: int) -> tuple[int, int]`
 - `player_def1_reve_case(self, seat: int) -> int`
 - `player_def2_reve_case(self, seat: int) -> int`
+- `player_def_loc_public(self, seat: int, def_idx: int) -> tuple[str, int, int, bool]` — Localisation publique `(kind, a, b, couche)` du Défenseur `(seat, def_idx)`.
 - `tactique_code_bugs(self, rank_0_5: int) -> tuple[int, int]`
 - `is_trigger_lit(self, case_num: int) -> bool`
 - `machine_has_alteration(self, r: int, m_type: int) -> bool`
 - `machine_is_etouffee(self, r: int, m_type: int) -> bool`
+- `machine_attacked_this_turn(self, r: int, m_type: int) -> bool`
 - `humain_chaman_archetype(self, def_idx: int) -> int`
 - `discarded_die_of(self, seat: int) -> int | None` — Dé écarté (1..6) devant `seat`, ou None si masqué/non lancé (INV-05).
 - `is_slot_rooted(self, slot_idx: int) -> bool`
@@ -503,7 +504,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `root_tile_on_frontier(self, slot_idx: int) -> None` — Retourne irréversiblement la tuile `slot_idx` sur sa frontière d'origine, face Repousse (INV-12).
 - `list_rooted_tiles(self) -> list[tuple[int, str, str, str, str]]` — Liste toutes les tuiles en Repousse : `(slot_idx, tile_id, motif, orig_peuple, vois_peuple)`.
 - `reset_transient_modifiers(self) -> None`
-- `cleanup_end_of_turn_6_2(self) -> None` — Ménage rapide de fin de tour 6.2 (INV-10 / INV-11) : - Retour en main des Défenseurs - Redressement droit des Gardiens en piste (inclinaison 90° effacée) - Effacement des modificateurs transitoires (redresse aussi les Ratissages Étouffés et le marqueur de Tour) - Préservation des Insectes (forêt, rangs 1..6, Dépôt 1/2), Pièges, Croc, Duel, Altérations et Repousses.
+- `cleanup_end_of_turn_6_2(self) -> None` — Ménage rapide de fin de tour 6.2 (INV-10 / INV-11) : - Retour en main des Défenseurs - Redressement droit des Gardiens en piste (inclinaison 90° effacée) - Effacement des modificateurs transitoires (redresse aussi les Ratissages Étouffés et le marqueur de Tour) - Préservation des Insectes (forêt, rangs 1..6, Dépôt 1/2), Pièges, Croc, Duel, Vigie (déverrouillée), Altérations et Repousses.
 - `get_observation(self, seat_id: int) -> PlayerObservation` — Construit une vue immuable strictement isolée sur snapshot 384B assaini en O(1).
 
 ## PRNG adressable par événement (`engine.rng`)

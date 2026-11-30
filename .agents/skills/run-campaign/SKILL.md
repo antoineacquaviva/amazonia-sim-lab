@@ -2,35 +2,35 @@
 name: run-campaign
 description: >-
   Lance des simulations de parties et répond aux questions d'équilibrage en français courant :
-  utiliser dès que l'auteur demande de tester une idée, simuler des parties, mener une étude
-  Tuiles à blanc (solo, retrait LOO, carrés 2x2, moteurs), couvrir les 197 assises, comparer
-  B0..B3, lancer des micro-forks v6.4, auditer les faux dilemmes Ockham ou extraire des parties
+  utiliser dès que l'auteur demande de tester une idée, simuler des parties, comparer les 3 profils
+  de Réglette v7.0, mener une étude Tuiles à blanc (solo, retrait LOO, carrés 2x2, moteurs),
+  couvrir les 197 assises, comparer B0..B3, auditer les faux dilemmes Ockham ou extraire des parties
   remarquables.
 ---
 
-# Skill `run-campaign` — Campagnes Modulaires, « Tuiles à blanc » & Cloud Batch Spot (`v6.4`)
+# Skill `run-campaign` — Campagnes Modulaires, Comparatif Réglette CRN & Cloud Batch Spot (`v7.0`)
 
-## 1. Traduction d'une Demande en Français Naturel vers un Manifeste `v6.4`
+## 1. Traduction d'une Demande en Français Naturel vers un Manifeste `v7.0`
 
-Traduire directement l'intention de l'auteur en un manifeste JSON dans `campaigns/<nom>.json` (schéma `6.4`, `manifest_type: "campaign_plan"` ou `"campaign_suite"`), en mobilisant à la carte :
+Traduire directement l'intention de l'auteur en un manifeste JSON dans `campaigns/<nom>.json` (schéma `7.0`, `manifest_type: "campaign_plan"` ou `"campaign_suite"`), en mobilisant à la carte :
 
-### A. Études modulaires « Tuiles à blanc » (`tile_study`, sans biais de bot `B0..B3`)
-Toute tuile placée à `"NEUTRE"` conserve 100 % de sa physique (construction, lisière, coût, icône, présence autour de la table) sans son pouvoir texte ; tous les bots (`B0`, `B1`, `B2`, `B2_OPEN`, `B3`) s'adaptent dynamiquement aux emplacements neutres.
-- **`SUBSET`** (ou raccourcis top-level `active_slots` / `neutral_slots`) : activer exactement un sous-ensemble ciblé parmi les 30 tuiles (`"ALL"`, `"G"`, `"R"`, `"M"`, `"EDGE:M_R"`, `"MOTOR:SOMMEIL_REVES"` ou liste explicite), toutes les autres à `"NEUTRE"`.
-- **`SOLO_ISOLATED`** : 1 tuile active à la fois contre `ALL_NEUTRE` (plancher solo en paires CRN).
-- **`LEAVE_ONE_OUT`** : 29 tuiles actives contre `ALL_ACTIVE` (perte en écosystème `Δ_éco`).
-- **`SOLO_AND_ECOSYSTEM`** : combinaison dédupliquée (`62` variantes pour `30` tuiles) mesurant `Δ_solo`, `Δ_éco` et le levier synergique `L_syn = Δ_éco − Δ_solo` avec IC 95 % groupés par table (`CR1`) et correction de Holm-Bonferroni.
-- **`EDGE_2X2`** : carrés factoriels `2×2` (`00`, `10`, `01`, `11`) des `15` lisières de `MATRICE_PAIRES` (`46` variantes dédupliquées sur fond `ALL_NEUTRE` ou `ALL_ACTIVE`), mesurant l'interaction pure `I_2x2 = Y11 − Y10 − Y01 + Y00`.
-- **`MOTORS_SOLO` / `MOTORS_ABLATION` / `MOTORS_BOTH`** : moteurs du jeu dérivés automatiquement de `contracts/tiles_canon_v6_4.json` — `motor_family`: `"DISJOINT"` (`5` moteurs couvrant `30/30` tuiles sans recouvrement), `"PIVOT"` (`7` moteurs fonctionnels incluant les tuiles-pivots multi-moteurs), `"ROLE"` (`6` familles de rôles) ou `"ALL"`.
-- **`CUSTOM_VARIANTS`** : liste libre de variantes nommées `{variant_id, active_slots}`.
+### A. Comparatif CRN des 3 profils de Réglette & Études modulaires « Tuiles à blanc » (`tile_study`)
+- **Profils de Réglette commutables (`reglette_profiles`)** : `["PROFIL_A_V7", "PROFIL_B_MEDIAN", "PROFIL_C_V65"]` comparés à graines strictement appariées (`exp_seed`, `rep_start`) sur les 197 assises.
+- **Études « Tuiles à blanc »** : toute tuile placée à `"NEUTRE"` conserve 100 % de sa physique (construction, lisière, coût, icône, Repousse, présence autour de la table) sans son pouvoir texte ; tous les bots (`B0`, `B1`, `B2`, `B2_OPEN`, `B3`) s'adaptent dynamiquement aux emplacements neutres.
+  - **`SUBSET`** (ou raccourcis top-level `active_slots` / `neutral_slots`) : activer exactement un sous-ensemble ciblé parmi les 30 tuiles (`"ALL"`, `"G"`, `"R"`, `"M"`, `"EDGE:M_R"`, `"MOTOR:SOMMEIL_REVES"` ou liste explicite), toutes les autres à `"NEUTRE"`.
+  - **`SOLO_ISOLATED`** : 1 tuile active à la fois contre `ALL_NEUTRE` (plancher solo en paires CRN).
+  - **`LEAVE_ONE_OUT`** : 29 tuiles actives contre `ALL_ACTIVE` (perte en écosystème `Δ_éco`).
+  - **`SOLO_AND_ECOSYSTEM`** : combinaison dédupliquée (`62` variantes pour `30` tuiles) mesurant `Δ_solo`, `Δ_éco` et le levier synergique `L_syn = Δ_éco − Δ_solo` avec IC 95 % groupés par table (`CR1`) et correction de Holm-Bonferroni.
+  - **`EDGE_2X2`** : carrés factoriels `2×2` (`00`, `10`, `01`, `11`) des `15` lisières de `MATRICE_PAIRES` (`46` variantes dédupliquées sur fond `ALL_NEUTRE` ou `ALL_ACTIVE`), mesurant l'interaction pure `I_2x2 = Y11 − Y10 − Y01 + Y00`.
+  - **`MOTORS_SOLO` / `MOTORS_ABLATION` / `MOTORS_BOTH`** : moteurs du jeu dérivés automatiquement de `contracts/tiles_canon_v7_0.json` — `motor_family`: `"DISJOINT"`, `"PIVOT"`, `"ROLE"` ou `"ALL"`.
+  - **`CUSTOM_VARIANTS`** : liste libre de variantes nommées `{variant_id, active_slots}`.
 
 ### B. Arsenal analytique mobilisable à la carte
 - **Couverture exhaustive des `197` assises** : `"table_selection": "ALL_197_ASSISES"` (avec `"reps_per_assise": K`) ou `"BENCHMARK_ASSISES"` (assises repères rapides) ou `"BALANCED_CIRCLES"` (cercles miroirs équilibrés `3..6` joueurs).
-- **Spectre complet des bots (`B0` → `B3`)** : `"bots": ["B0", "B1", "B2", "B2_OPEN", "B3"]`. Pour contenir le coût de `B3` (IS-MCTS) tout en gardant un appariement CRN strict face à `B2` pour traquer les stratégies dégénérées, configurer `"b3_config": {"reps_cap_per_table": 4, "n_determinizations": 2, "max_candidates": 4, "horizon_turns": 2}`.
-- **Micro-forks causaux `v6.4`** : `"micro_forks": true` et `"fork_families"` au choix parmi `CORE_2_1_2_2`, `FURTIVITE_SENTINELLES` (Rives Piège/Sabotage, Sentinelles enracinées et Enracinement `6.1`), `EVEIL_A_PLUS_1` (pari Éveil cumulatif `A+1` et paris Gardiens), `CHAMANES` (Tambour vs Chant), `ALTERATION` (gains d'Altération) et `GARDIEN_ICONES` (choix d'icône `1..6`).
-- **Audit Ockham `v6.4` (`delta == 0`)** : `"include_v64_ockham_audit": true` enregistre sans altérer la partie tous les choix internes `v6.4` et embranchements d'effets de tuiles pour signaler tout faux dilemme (`> 90 %`).
-- **Extraction automatique de parties remarquables (`human_trace_1.0`)** : `"extract_remarkable_traces": {"enabled": true, "max_games": 8}` sélectionne et rejoue les parties les plus instructives (pire effondrement, meilleure survie, Sommeil éclair, Éveil réussi, grande cascade, Tour 8 serré, écart `B3` vs `B2`) dans `docs/traces/traces_<nom>.jsonl`, directement ouvrable hors-ligne dans `docs/human_logger.html`.
-- **Suite orchestrée multi-étapes (`campaign_suite`)** : chaîner plusieurs études complémentaires dans un seul manifeste (`"manifest_type": "campaign_suite"`, `"stages": [...]`), avec reprise par étape et rapport maître consolidé. Modèles prêts à l'emploi : `campaigns/manifests/etude_modulaire_v6_4.json` et `campaigns/manifests/suite_complete_v6_4.json`.
+- **Spectre complet des bots (`B0` → `B3`)** : `"bots": ["B0", "B1", "B2", "B2_OPEN", "B3"]`. Pour contenir le coût de `B3` (IS-MCTS) tout en gardant un appariement CRN strict face à `B2` pour mesurer l'avantage planificateur `B3 - B2 <= 2,5 pts`, configurer `"b3_config": {"reps_cap_per_table": 16, "n_determinizations": 2, "max_candidates": 4, "horizon_turns": 2}`.
+- **Audit Ockham (`delta == 0`)** : `"include_v64_ockham_audit": true` enregistre sans altérer la partie tous les choix internes et embranchements d'effets de tuiles pour signaler tout faux dilemme (`> 90 %`).
+- **Extraction automatique de parties remarquables (`human_trace_1.0`)** : `"extract_remarkable_traces": {"enabled": true, "max_games": 8}` sélectionne et rejoue les parties les plus instructives dans `docs/traces/traces_<nom>.jsonl`, directement ouvrable hors-ligne dans `docs/human_logger.html`.
+- **Suite orchestrée multi-étapes (`campaign_suite`)** : chaîner plusieurs études complémentaires dans un seul manifeste (`"manifest_type": "campaign_suite"`, `"stages": [...]`), avec reprise par étape et rapport maître consolidé. Modèles prêts à l'emploi : `campaigns/manifests/comparatif_reglette_v7_0.json` et `campaigns/manifests/smoke_comparatif_reglette_v7_0.json`.
 
 ---
 

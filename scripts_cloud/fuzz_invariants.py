@@ -17,11 +17,18 @@ if str(ROOT) not in sys.path:
 
 from bots.bot_b0 import choose_b0
 from bots.heuristic_engine import play_game_b1, play_game_b2
-from engine.core_engine import apply_choice, step_until_decision
+from campaigns.designs import enumerate_197_canonical_assises
+from engine.core_engine import (
+    DEC_OISEAU_CHOIX_JETON_1_1,
+    apply_choice,
+    step_until_decision,
+)
 from engine.primitives import GameOver
 from engine.state import (
     CANONICAL_P_MAX,
     CANONICAL_PROFIL_PISTE,
+    CARD_ECAILLE,
+    CARD_NONE,
     CARD_SABOTAGE,
     DEPOT_CAP,
     DUEL_NONE,
@@ -37,17 +44,21 @@ from engine.state import (
     PROFIL_A_V7,
     PROFIL_B_MEDIAN,
     PROFIL_C_V65,
+    STEP_1_2_DEAL,
     STEP_3_2_REVEAL,
+    STEP_5_1_TACTIQUES,
     STEP_5_2_RATISSAGE,
     STEP_5_3_END_CHECK,
     TRACK_LEN,
     GameConfig,
     GameState,
     is_tactique_code,
+    machine_card_code,
     unpack_machine_card,
 )
 from engine.telemetry import TelemetryTracker
 
+_ALL_197_ASSISES = enumerate_197_canonical_assises()
 _ALL_TABLES_BY_N: dict[int, tuple[tuple[str, ...], ...]] = {
     n: tuple(itertools.combinations(PEUPLES_ORDER, n)) for n in (3, 4, 5, 6)
 }
@@ -60,7 +71,7 @@ _LOT0_NEUTRE_PROFILES: tuple[tuple[str, str], ...] = tuple(
 
 
 class BoundAttackInvariantTracker(TelemetryTracker):
-    """Vérifie l'invariant bout-en-bout 3.2 -> 5.2 sur chaque tour de chaque partie."""
+    """Vérifie l'invariant bout-en-bout 3.2 -> 5.2 et le retour des Défenseurs sur Rêves."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -73,6 +84,12 @@ class BoundAttackInvariantTracker(TelemetryTracker):
             bound: list[tuple[int, int, int, int]] = []
             n = state.cfg.n_players
             for s in range(n):
+                for d_idx in (0, 1):
+                    loc_kind = state.decode_def_loc(state.get_player_def_loc_raw(s, d_idx))[0]
+                    if loc_kind == "REVE_ACTIVATION":
+                        msg = f"Défenseur ({s},{d_idx}) oublié sur REVE_ACTIVATION en fin d'Étape 3.2 (tour={state.tour})"
+                        self.violations.append(msg)
+                        raise AssertionError(msg)
                 card, _, _, _, bound_t = state.get_player_hand(s)
                 if 1 <= card <= 2 * n and is_tactique_code(bound_t):
                     ray, mt = unpack_machine_card(card)
@@ -101,7 +118,7 @@ class BoundAttackInvariantTracker(TelemetryTracker):
         super().on_step_transition(state, prev_step, next_step)
 
 
-def _check_board_invariants(state: GameState) -> None:
+def _check_board_invariants(state: GameState, *, pending_decision_type: str | None = None) -> None:
     cfg = state.cfg
     n = cfg.n_players
     p_max = cfg.p_max
@@ -175,6 +192,40 @@ def _check_board_invariants(state: GameState) -> None:
     # INV-07 : plafond physique des 4 Écailles
     assert state.count_total_ecailles_in_play() <= MAX_ECAILLES, "Plus de 4 Écailles en jeu"
 
+    # Conservation exacte du multi-ensemble des jetons du sac opaque + mains
+    deck_probe = state.clone()
+    rem_cards: list[int] = []
+    while True:
+        nxt_c = deck_probe.draw_next_machine_card()
+        if nxt_c == CARD_NONE:
+            break
+        rem_cards.append(nxt_c)
+    hand_cards = [state.get_player_hand(s)[0] for s in range(n) if state.get_player_hand(s)[0] != CARD_NONE]
+    pooled_cards = rem_cards + hand_cards
+
+    assert pooled_cards.count(CARD_SABOTAGE) <= state.sabotage_deck_count, (
+        f"Trop de Sabotages dans sac+mains : {pooled_cards.count(CARD_SABOTAGE)} > {state.sabotage_deck_count}"
+    )
+    assert pooled_cards.count(CARD_ECAILLE) <= state.ecaille_deck_count, (
+        f"Trop d'Écailles dans sac+mains : {pooled_cards.count(CARD_ECAILLE)} > {state.ecaille_deck_count}"
+    )
+    in_oiseau_draw = pending_decision_type == DEC_OISEAU_CHOIX_JETON_1_1
+    for r in range(n):
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            mc = machine_card_code(r, mt)
+            cnt_mc = pooled_cards.count(mc)
+            assert cnt_mc <= 1, f"Jeton machine dupliqué dans sac+mains : ray={r}, mt={mt}, cnt={cnt_mc}"
+            if (
+                state.deck_len > 0
+                and STEP_1_2_DEAL < state.step < STEP_5_1_TACTIQUES
+                and not in_oiseau_draw
+            ):
+                _m_pos, m_st, _ = state.get_machine_pos_status(r, mt)
+                expected_cnt = 1 if m_st == MACHINE_STATUS_NORMAL else 0
+                assert cnt_mc == expected_cnt, (
+                    f"Désynchronisation sac+mains vs statut machine ({r},{mt}) : cnt={cnt_mc}, status={m_st}"
+                )
+
     # INV-13 : cohérence physique des tuiles en Repousse en frontière
     for _slot_idx, _tid, motif, orig_p, vois_p in state.list_rooted_tiles():
         assert motif in ("[1]", "[2]", "[1+1]")
@@ -193,10 +244,11 @@ def _check_board_invariants(state: GameState) -> None:
 def _fuzz_range(bounds: tuple[int, int, int]) -> int:
     start_idx, end_idx, total = bounds
 
-    t1 = (total * 15) // 100
-    t2 = (total * 35) // 100
-    t3 = (total * 55) // 100
-    t4 = (total * 75) // 100
+    # Pour total >= 1000 : 40 % Modes 1..3 et 60 % Mode 4 (>= 591 = 197 assises x 3 profils Réglette !)
+    t1 = (total * 10) // 100
+    t2 = (total * 20) // 100
+    t3 = (total * 30) // 100
+    t4 = (total * 40) // 100
 
     for game_idx in range(start_idx, end_idx):
         symmetric_core_only = False
@@ -214,10 +266,18 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
         else:
             mode = 4
 
-        n_players = 3 + (game_idx % 4)
-        tables_n = _ALL_TABLES_BY_N[n_players]
-        peuples = tables_n[(game_idx // 4) % len(tables_n)]
-        reglette_profile = _REGLETTE_CYCLE[game_idx % len(_REGLETTE_CYCLE)]
+        if mode == 4:
+            m4_idx = game_idx - t4
+            assise = _ALL_197_ASSISES[m4_idx % len(_ALL_197_ASSISES)]
+            n_players = assise.n_players
+            peuples = assise.peuples
+            reglette_profile = _REGLETTE_CYCLE[(m4_idx // len(_ALL_197_ASSISES)) % len(_REGLETTE_CYCLE)]
+        else:
+            n_players = 3 + (game_idx % 4)
+            tables_n = _ALL_TABLES_BY_N[n_players]
+            peuples = tables_n[(game_idx // 4) % len(tables_n)]
+            reglette_profile = _REGLETTE_CYCLE[game_idx % len(_REGLETTE_CYCLE)]
+
         bot_sel = game_idx % 5  # 0,1,2 -> B0 ; 3 -> B1 ; 4 -> B2
 
         cfg = GameConfig(
@@ -260,7 +320,10 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             out = step_until_decision(state, max_internal_steps=2000, telemetry=trk)
 
             if state.tour != last_checked_tour:
-                _check_board_invariants(state)
+                _check_board_invariants(
+                    state,
+                    pending_decision_type=(None if isinstance(out, GameOver) else out.decision_type),
+                )
                 last_checked_tour = state.tour
 
             if steps == 3 and (game_idx % 50 == 0):

@@ -31,7 +31,10 @@ from engine.state import (
     CHAMAN_NONE,
     CHAMAN_TAMBOUR,
     DEPOT_CAP,
+    DUEL_DEFI,
+    DUEL_NONE,
     DUEL_TERRITOIRE_TENU,
+    LISIERE_CONSTRUCTED,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -43,6 +46,7 @@ from engine.state import (
     PIEGE_ACTIF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
+    STEP_3_2_REVEAL,
     TRACK_LEN,
     VIGIE_KIND_RANK,
     VIGIE_KIND_RAY,
@@ -74,6 +78,8 @@ __all__ = (
     "resolve_step2_2_from_state",
     "resolve_step2_full_with_ticks",
     "resolve_tactique_targets_obs",
+    "select_best_vigie_target",
+    "select_humain_chaman_2_1",
     "softmax_select_index",
 )
 
@@ -352,7 +358,8 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
             if st == MACHINE_STATUS_RETIRED or pos == 0:
                 continue
             if st == MACHINE_STATUS_RATISSAGE:
-                _add_strike(r, mt, pos, 0, 1.0, is_charge=False)
+                if not obs.machine_is_etouffee(r, mt) and not obs.machine_attacked_this_turn(r, mt):
+                    _add_strike(r, mt, pos, 0, 1.0, is_charge=False)
             elif st == MACHINE_STATUS_NORMAL:
                 normal_deck_machines.append((machine_card_code(r, mt), r, mt))
 
@@ -378,10 +385,30 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
             known_machine_cards.add(h.card)
             r_m, mt_m = unpack_machine_card(h.card)
             pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
-            lec = h.lecture_m
-            if st_m == MACHINE_STATUS_NORMAL and pos_m > 0 and lec is not None and 1 <= lec <= 6:
+            if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0:
+                continue
+            if obs.machine_is_etouffee(r_m, mt_m) or obs.machine_attacked_this_turn(r_m, mt_m):
+                if s == own_seat:
+                    own_cancelled = True
+                    own_cancel_prob = 1.0
+                continue
+            if obs.paravents_ouverts and obs.step > STEP_3_2_REVEAL:
+                b_rk = h.bound_tactique or 0
+                if not (1 <= b_rk <= TRACK_LEN):
+                    if s == own_seat:
+                        own_cancelled = True
+                        own_cancel_prob = 1.0
+                    continue
+                eff_rk = b_rk
+            else:
+                eff_rk = (
+                    h.bound_tactique
+                    if (h.bound_tactique is not None and 1 <= h.bound_tactique <= TRACK_LEN)
+                    else (h.lecture_m or 0)
+                )
+            if 1 <= eff_rk <= TRACK_LEN:
                 eff_red_m = obs.machine_effective_rouges(r_m, mt_m)
-                known_by_rank[lec - 1].append((s, h.card, r_m, mt_m, pos_m, st_m, eff_red_m))
+                known_by_rank[eff_rk - 1].append((s, h.card, r_m, mt_m, pos_m, st_m, eff_red_m))
 
     unknown_holders = len(unknown_seats)
 
@@ -396,11 +423,14 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
             t_code, _ = obs.tactique_code_bugs(rank_idx)
             if is_reve_code(t_code):
                 reve_prob[rank_idx] = 1.0
-                n_def_r = obs.reve_activation_defenders(case_1_6)
-                cancelled_seats = resolve_reve_rank_cancellations(
-                    [(e[0], e[4], e[5], e[6]) for e in entries],
-                    n_def_r,
-                )
+                if obs.step <= STEP_3_2_REVEAL:
+                    n_def_r = obs.reve_activation_defenders(case_1_6)
+                    cancelled_seats = resolve_reve_rank_cancellations(
+                        [(e[0], e[4], e[5], e[6]) for e in entries],
+                        n_def_r,
+                    )
+                else:
+                    cancelled_seats = set()
                 for s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
                     if s_e in cancelled_seats:
                         if s_e == own_seat:
@@ -848,6 +878,161 @@ def _filter_legal_targets(
     return targets
 
 
+def _is_tile_active_and_constructed_obs(obs: PlayerObservation, cfg: GameConfig, tile_id: str) -> bool:
+    if obs.mode < 2 or not is_tile_text_active(cfg, tile_id):
+        return False
+    for idx in range(2 * obs.n_players):
+        tid, st_l, _ = obs.lisiere_tile_info(idx)
+        if tid == tile_id:
+            return st_l == LISIERE_CONSTRUCTED
+    return False
+
+
+def select_best_vigie_target(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    belief: BeliefSummary,
+    *,
+    allowed_opts: tuple[Any, ...] | None = None,
+) -> Any:
+    """Évalue conjointement les rayons `(VIGIE_KIND_RAY, r)` et les rangs `(VIGIE_KIND_RANK, k)` pour la Vigie."""
+    own_h = obs.hand_of(obs.observer_seat)
+    own_ray: int | None = None
+    own_rank: int | None = None
+    if own_h.card is not None and 1 <= own_h.card <= 2 * obs.n_players:
+        own_ray, _ = unpack_machine_card(own_h.card)
+        if own_h.lecture_m is not None and 1 <= own_h.lecture_m <= TRACK_LEN:
+            own_rank = own_h.lecture_m
+
+    r5_rk = next(
+        (c for c in range(1, TRACK_LEN + 1) if is_tile_text_active(cfg, "R5") and obs.reve_at_case(c) == 5),
+        None,
+    )
+    r9_rk = next(
+        (c for c in range(1, TRACK_LEN + 1) if is_tile_text_active(cfg, "R9") and obs.reve_at_case(c) == 9),
+        None,
+    )
+    g6_on = _is_tile_active_and_constructed_obs(obs, cfg, "G6")
+    g5_on = _is_tile_active_and_constructed_obs(obs, cfg, "G5")
+    g11_on = _is_tile_active_and_constructed_obs(obs, cfg, "G11")
+    m3_on = _is_tile_active_and_constructed_obs(obs, cfg, "M3")
+    g15_on = _is_tile_active_and_constructed_obs(obs, cfg, "G15")
+
+    best_opt: Any = "PASSER"
+    best_sc = -1.0
+
+    def _consider(cand: tuple[int, int], sc: float) -> None:
+        nonlocal best_opt, best_sc
+        if allowed_opts is not None and cand not in allowed_opts:
+            return
+        if sc > best_sc + 1e-9:
+            best_sc = sc
+            best_opt = cand
+
+    for r_c in range(obs.n_players):
+        r_sc = sum(
+            belief.parcel_strike_prob[r_c * MAX_P + (p_c - 1)]
+            * (obs.parcel_arbres(r_c, p_c) * 28.0 + 18.0)
+            for p_c in range(1, cfg.p_max + 1)
+            if not obs.is_route(r_c, p_c)
+        )
+        if own_ray == r_c:
+            r_sc += 95.0
+        for mt_c in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            pos_c, st_c = obs.machine_pos_status(r_c, mt_c)
+            if (
+                st_c != MACHINE_STATUS_RETIRED
+                and pos_c > 0
+                and (g6_on or g5_on or r9_rk is not None)
+                and obs.machines[r_c * 2 + mt_c].rouges >= 1
+            ):
+                r_sc += 35.0
+        if m3_on and r_sc > 30.0:
+            r_sc += 35.0
+        if g15_on and r_sc > 20.0:
+            r_sc += 20.0
+        _consider((VIGIE_KIND_RAY, r_c), r_sc)
+
+    for k in range(TRACK_LEN):
+        rk_1_6 = k + 1
+        t_code, _ = obs.tactique_code_bugs(k)
+        k_sc = 10.0
+        if own_rank == rk_1_6:
+            k_sc += 75.0
+        if (
+            r5_rk is not None
+            and r5_rk != rk_1_6
+            and not is_reve_code(t_code)
+            and (obs.reve_activation_defenders(r5_rk) >= 1 or rk_1_6 <= 2 or own_rank == rk_1_6)
+        ):
+            k_sc += 165.0 + float(TRACK_LEN - rk_1_6) * 22.0
+        if r9_rk is not None and r9_rk != rk_1_6 and not is_reve_code(t_code):
+            step_9 = -1 if k < (r9_rk - 1) else 1
+            mid_blocked = (
+                abs(rk_1_6 - r9_rk) == 2
+                and is_reve_code(obs.tactique_code_bugs((r9_rk - 1) + step_9)[0])
+            )
+            if abs(rk_1_6 - r9_rk) <= 2 and not mid_blocked and (rk_1_6 < r9_rk or own_rank == rk_1_6):
+                k_sc += 155.0 + float(TRACK_LEN - rk_1_6) * 18.0
+        if g11_on and is_reve_code(t_code) and obs.reve_activation_defenders(rk_1_6) == 0:
+            k_sc += 170.0 + float(TRACK_LEN - rk_1_6) * 12.0
+        if g6_on and not is_reve_code(t_code):
+            spec_k = cfg.tactique_spec(t_code)
+            k_sc += (92.0 if spec_k.avancee > 0 else 42.0) + (35.0 if own_rank == rk_1_6 else 0.0)
+        _consider((VIGIE_KIND_RANK, k), k_sc)
+
+    cur_v = obs.vigie_signal
+    if (
+        isinstance(best_opt, tuple)
+        and cur_v[:3] == (True, int(best_opt[0]), int(best_opt[1]))
+        and (allowed_opts is None or "PASSER" in allowed_opts)
+    ):
+        return "PASSER"
+    return best_opt
+
+
+def select_humain_chaman_2_1(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    target: tuple[Any, ...],
+) -> int:
+    """Arbitre activement l'archétype du 1er Défenseur Humain (Tambour vs Chant) selon la cible 2.1."""
+    seat_h = obs.observer_seat
+    if target[0] == "FORET" and int(target[1]) != seat_h:
+        return CHAMAN_TAMBOUR
+    if target[0] == "REVE_ACTIVATION":
+        case_r = int(target[1])
+        r_num = obs.reve_at_case(case_r)
+        if (
+            r_num == 1
+            and is_tile_text_active(cfg, "R1")
+            and case_r < TRACK_LEN
+            and obs.reve_at_case(case_r + 1) > 0
+        ):
+            return CHAMAN_TAMBOUR
+        if r_num == 3 and is_tile_text_active(cfg, "R3") and obs.duel_state[0] != DUEL_NONE:
+            return CHAMAN_TAMBOUR
+        if r_num == 6 and is_tile_text_active(cfg, "R6"):
+            ins_avail = obs.tactique_code_bugs(case_r - 1)[1]
+            for p_code in ("H", "I"):
+                r_p = cfg.seat_of_peuple(p_code)
+                if r_p is not None:
+                    ins_avail += sum(obs.parcel_insectes(r_p, p_i) for p_i in range(1, cfg.p_max + 1))
+            if ins_avail >= 2:
+                return CHAMAN_TAMBOUR
+        return CHAMAN_CHANT
+    own_h = obs.hand_of(seat_h)
+    if (
+        own_h.card is not None
+        and 1 <= own_h.card <= 2 * obs.n_players
+        and own_h.lecture_m is not None
+        and obs.reve_at_case(own_h.lecture_m) > 0
+        and target[0] != "FORET"
+    ):
+        return CHAMAN_CHANT
+    return CHAMAN_TAMBOUR
+
+
 def _apply_step2_tick_accessories(
     state: GameState,
     seat: int,
@@ -855,18 +1040,22 @@ def _apply_step2_tick_accessories(
     obs: PlayerObservation,
     belief: BeliefSummary,
     *,
+    telemetry: Any | None = None,
     on_decision: DecisionCallback | None = None,
 ) -> None:
-    """Active les accessoires Step 2 (M Duel DEFI, O Vigie sans polarité) de manière isolée sur `obs`."""
+    """Active les accessoires Step 2 (M Duel DEFI, O Vigie sans polarité) avec parité télémétrique exacte."""
     cfg = state.cfg
     if not cfg.accessories_enabled:
         return
     p_code = cfg.peuples[seat]
     if p_code == "M" and target[0] == "FORET":
         r_m, p_m = int(target[1]), int(target[2])
-        if obs.duel_state[0] != DUEL_TERRITOIRE_TENU and not obs.is_route(r_m, p_m):
+        if not state.is_route_forestiere(r_m, p_m) and state.get_duel_state() != (DUEL_DEFI, r_m, p_m):
             idx_m = r_m * MAX_P + (p_m - 1)
-            chose_duel = belief.parcel_strike_prob[idx_m] >= 0.15 or obs.duel_state[0] == 0
+            chose_duel = (
+                obs.duel_state[0] != DUEL_TERRITOIRE_TENU
+                and (belief.parcel_strike_prob[idx_m] >= 0.15 or obs.duel_state[0] == DUEL_NONE)
+            )
             if on_decision is not None:
                 on_decision(
                     state,
@@ -878,29 +1067,9 @@ def _apply_step2_tick_accessories(
                     ),
                     "POSER_DUEL_DEFI" if chose_duel else "PASSER",
                 )
-            if chose_duel:
-                apply_mammifere_duel_choice(state, True, r_m, p_m)
-    elif p_code == "O" and not obs.vigie_signal[0]:
-        own_h = obs.hand_of(seat)
-        vigie_choice: Any = "PASSER"
-        if own_h.card is not None and 1 <= own_h.card <= 2 * obs.n_players:
-            r_o, _ = unpack_machine_card(own_h.card)
-            vigie_choice = (VIGIE_KIND_RAY, r_o)
-        else:
-            # Désigner le rayon le plus menacé (pour synergie G6/G7/G11/R5/M3)
-            best_r = seat
-            best_sc = -1.0
-            for r_c in range(obs.n_players):
-                r_sc = sum(
-                    belief.parcel_strike_prob[r_c * MAX_P + (p_c - 1)]
-                    * (obs.parcel_arbres(r_c, p_c) * 2.0 + 1.0)
-                    for p_c in range(1, cfg.p_max + 1)
-                    if not obs.is_route(r_c, p_c)
-                )
-                if r_sc > best_sc:
-                    best_sc = r_sc
-                    best_r = r_c
-            vigie_choice = (VIGIE_KIND_RAY, best_r)
+            apply_mammifere_duel_choice(state, chose_duel, r_m, p_m, telemetry=telemetry)
+    elif p_code == "O" and not state.get_vigie_signal()[3]:
+        vigie_choice = select_best_vigie_target(obs, cfg, belief)
         if on_decision is not None:
             v_opts: list[Any] = ["PASSER"]
             for r_i in range(obs.n_players):
@@ -917,8 +1086,7 @@ def _apply_step2_tick_accessories(
                 ),
                 vigie_choice,
             )
-        if vigie_choice != "PASSER":
-            apply_oiseau_vigie_choice(state, vigie_choice)
+        apply_oiseau_vigie_choice(state, vigie_choice, telemetry=telemetry)
 
 
 def resolve_step2_2_from_state(
@@ -1018,7 +1186,13 @@ def resolve_step2_2_from_state(
                     state, s, (act_kind, target_2), check_legal=False, telemetry=telemetry
                 )
                 _apply_step2_tick_accessories(
-                    state, s, target_2, obs_s, bel_s, on_decision=on_decision
+                    state,
+                    s,
+                    target_2,
+                    obs_s,
+                    bel_s,
+                    telemetry=telemetry,
+                    on_decision=on_decision,
                 )
             remaining.remove(s)
 
@@ -1106,7 +1280,13 @@ def resolve_step2_2_from_state(
                 )
                 if moved:
                     _apply_step2_tick_accessories(
-                        state, s, best_alt, obs_s, bel_s, on_decision=on_decision
+                        state,
+                        s,
+                        best_alt,
+                        obs_s,
+                        bel_s,
+                        telemetry=telemetry,
+                        on_decision=on_decision,
                     )
                     moved_in_pass += 1
                     total_rev_moves += 1
@@ -1199,7 +1379,13 @@ def resolve_step2_2_from_state(
                     )
                     if moved:
                         _apply_step2_tick_accessories(
-                            state, s, fallback_t, obs_s, bel_s, on_decision=on_decision
+                            state,
+                            s,
+                            fallback_t,
+                            obs_s,
+                            bel_s,
+                            telemetry=telemetry,
+                            on_decision=on_decision,
                         )
                         total_rev_moves += 1
 
@@ -1333,21 +1519,16 @@ def resolve_step2_full_with_ticks(
                         is_first_defender=True,
                         sous_etape_salt=210 + current_tick,
                     )
-                    if on_decision is not None:
-                        if (
-                            cfg.accessories_enabled
-                            and cfg.peuples[s] == "H"
-                            and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
-                        ):
-                            inferred_ch = (
-                                CHAMAN_TAMBOUR
-                                if (t_best[0] == "FORET" and int(t_best[1]) != s)
-                                else (
-                                    CHAMAN_CHANT
-                                    if t_best[0] == "REVE_ACTIVATION"
-                                    else CHAMAN_TAMBOUR
-                                )
-                            )
+                    if (
+                        cfg.accessories_enabled
+                        and cfg.peuples[s] == "H"
+                        and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
+                    ):
+                        chosen_ch = select_humain_chaman_2_1(obs_s, cfg, t_best)
+                        state.set_humain_chaman_archetype(0, chosen_ch)
+                        if telemetry is not None:
+                            telemetry.record_player_decision(state, s)
+                        if on_decision is not None:
                             on_decision(
                                 state,
                                 DecisionRequest(
@@ -1356,8 +1537,9 @@ def resolve_step2_full_with_ticks(
                                     (CHAMAN_TAMBOUR, CHAMAN_CHANT),
                                     {"tour": state.tour, "step": "2.1"},
                                 ),
-                                inferred_ch,
+                                chosen_ch,
                             )
+                    if on_decision is not None:
                         on_decision(
                             state,
                             DecisionRequest(
@@ -1370,7 +1552,13 @@ def resolve_step2_full_with_ticks(
                         )
                     apply_step2_def1(state, s, t_best, check_legal=False, telemetry=telemetry)
                     _apply_step2_tick_accessories(
-                        state, s, t_best, obs_s, bel_s, on_decision=on_decision
+                        state,
+                        s,
+                        t_best,
+                        obs_s,
+                        bel_s,
+                        telemetry=telemetry,
+                        on_decision=on_decision,
                     )
                 rem_1.remove(s)
         advance_step2_to_2_2(state, telemetry=telemetry)

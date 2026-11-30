@@ -619,8 +619,9 @@ def write_digest_and_prompt_files(
     legacy_data_copy: bool = True,
     max_bytes: int = MAX_DIGEST_BYTES,
     bundle_path: Path | None = None,
+    warn_budget: bool = True,
 ) -> tuple[Path, Path, dict[str, Any]]:
-    """Écrit `data/digests/digest_<nom>.json` (cible < 35 Ko, non bloquant) et `PROMPT_GEMINI_<nom>.md`."""
+    """Écrit `data/digests/digest_<nom>.json` (archive complète) et `PROMPT_GEMINI_<nom>.md`."""
     slug = campaign_slug.strip()
     slug = slug.removeprefix("digest_")
     slug = slug.removesuffix(".json")
@@ -664,7 +665,7 @@ def write_digest_and_prompt_files(
                     )
                     encoded_json = raw_json.encode("utf-8")
 
-    if len(encoded_json) >= max_bytes:
+    if warn_budget and len(encoded_json) >= max_bytes:
         msg = (
             f"Digest '{slug}' dépasse le budget cible ({len(encoded_json)} >= {max_bytes} octets) "
             "— conservé en JSON compact sans blocage."

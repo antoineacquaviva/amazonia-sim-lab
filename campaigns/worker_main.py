@@ -64,6 +64,7 @@ from engine.state import (
     MATRICE_PAIRES,
     PEUPLES_ONIRIQUES,
     PEUPLES_ORDER,
+    PROFIL_C_V65,
     REGLETTE_PROFILES,
     STATE_BUF_SIZE,
     GameConfig,
@@ -892,7 +893,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         reglette_profiles.append(rp_s)
     else:
-        reglette_profiles.append(CANONICAL_REGLETTE_PROFILE)
+        raw_schema = str(manifest.get("schema_version", "")).strip()
+        if raw_schema.startswith("6.5"):
+            reglette_profiles.append(PROFIL_C_V65)
+        else:
+            reglette_profiles.append(CANONICAL_REGLETTE_PROFILE)
 
     if len(reglette_profiles) == 1:
         sole_rp = reglette_profiles[0]
@@ -1213,6 +1218,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     sum_arbres = 0
     sum_ratio = 0.0
     sum_sq_ratio = 0.0
+    sum_arbres_end_act1 = 0
+    sum_ratio_arbres_end_act1 = 0.0
     sum_arbres_communs = 0
     sum_ratio_arbres_communs = 0.0
     sum_sq_ratio_arbres_communs = 0.0
@@ -1563,6 +1570,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         sum_arbres_communs += int(trk.arbres_communs_fin)
         sum_ratio_arbres_communs += rt_c4
         sum_sq_ratio_arbres_communs += rt_c4 * rt_c4
+        sum_arbres_end_act1 += int(trk.arbres_end_act1)
+        sum_ratio_arbres_end_act1 += float(trk.ratio_arbres_end_act1)
         sum_blue_tokens_end_act1 += int(trk.blue_tokens_end_act1)
         sum_blue_tokens_end_game += int(trk.blue_tokens_end_game)
         if trk.first_ratissage_tour > 0:
@@ -1703,6 +1712,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sum_arbres": sum_arbres,
         "sum_ratio_arbres": round(sum_ratio, 6),
         "sum_sq_ratio_arbres": round(sum_sq_ratio, 6),
+        "sum_arbres_end_act1": sum_arbres_end_act1,
+        "sum_ratio_arbres_end_act1": round(sum_ratio_arbres_end_act1, 6),
         "sum_arbres_communs": sum_arbres_communs,
         "sum_ratio_arbres_communs": round(sum_ratio_arbres_communs, 6),
         "sum_sq_ratio_arbres_communs": round(sum_sq_ratio_arbres_communs, 6),

@@ -19,10 +19,12 @@ from bots.belief_and_ticks import (
     compute_private_urgency,
     order_seats_by_tick_and_urgency,
     resolve_step2_full_with_ticks,
+    select_humain_chaman_2_1,
 )
 from bots.heuristic_engine import BotB2, choose_b2, score_target_b2
 from engine.core_engine import (
     DEC_HUMAIN_CHAMAN_2_1,
+    DEC_OISEAU_CHOIX_JETON_1_1,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
     advance_step2_to_2_2,
@@ -74,12 +76,12 @@ __all__ = (
 
 
 def _gameover_utility(res: GameOver) -> float:
-    """Valeur terminale d'une fin de partie simulée, centrée sur la survie des Arbres."""
+    """Valeur terminale d'une fin de partie simulée, centrée sur la survie des Arbres (tie-break mineur)."""
     val = res.ratio_arbres
     if res.cause_fin in (CAUSE_REVEIL_GARDIENS, CAUSE_REVE_RANG_1):
-        val += 0.03
+        val += 0.001
     elif res.cause_fin == CAUSE_TOUR_8:
-        val += 0.01
+        val += 0.0003
     return val
 
 
@@ -328,9 +330,18 @@ class BotB3:
         min_det = max(1, n_determinizations)
         max_det = max(min_det, max_determinizations if max_determinizations is not None else max(min_det, 6))
 
+        excl_cards = (
+            tuple(int(x) for x in opts if isinstance(x, int))
+            if decision.decision_type == DEC_OISEAU_CHOIX_JETON_1_1
+            else ()
+        )
+
         # Phase 1 : évaluer tous les candidats sur les `min_det` premiers mondes CRN partagés
         det_worlds = [
-            determinize_state_from_obs(state, obs, det_idx=d_i) for d_i in range(min_det)
+            determinize_state_from_obs(
+                state, obs, det_idx=d_i, excluded_other_cards=excl_cards
+            )
+            for d_i in range(min_det)
         ]
         scores_by_cand: list[list[float]] = [[] for _ in candidates]
         rollouts_run = 0
@@ -384,7 +395,9 @@ class BotB3:
             ]
             if _paired_margin_separated(diffs_12, uncertainty_threshold):
                 break
-            extra_world = determinize_state_from_obs(state, obs, det_idx=n_det_used)
+            extra_world = determinize_state_from_obs(
+                state, obs, det_idx=n_det_used, excluded_other_cards=excl_cards
+            )
             for c_idx in (top1, top2):
                 sim = extra_world.clone()
                 apply_choice(sim, candidates[c_idx])
@@ -561,21 +574,16 @@ def _resolve_step2_b3(
                     t_best, _ = _pick_best_b2_target(
                         obs_s, cfg, bel_s, legal_1, is_first=True, salt_base=210 + current_tick
                     )
-                    if on_decision is not None:
-                        if (
-                            cfg.accessories_enabled
-                            and cfg.peuples[s] == "H"
-                            and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
-                        ):
-                            inferred_ch = (
-                                CHAMAN_TAMBOUR
-                                if (t_best[0] == "FORET" and int(t_best[1]) != s)
-                                else (
-                                    CHAMAN_CHANT
-                                    if t_best[0] == "REVE_ACTIVATION"
-                                    else CHAMAN_TAMBOUR
-                                )
-                            )
+                    if (
+                        cfg.accessories_enabled
+                        and cfg.peuples[s] == "H"
+                        and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
+                    ):
+                        chosen_ch = select_humain_chaman_2_1(obs_s, cfg, t_best)
+                        state.set_humain_chaman_archetype(0, chosen_ch)
+                        if telemetry is not None:
+                            telemetry.record_player_decision(state, s)
+                        if on_decision is not None:
                             on_decision(
                                 state,
                                 DecisionRequest(
@@ -584,8 +592,9 @@ def _resolve_step2_b3(
                                     (CHAMAN_TAMBOUR, CHAMAN_CHANT),
                                     {"tour": state.tour, "step": "2.1"},
                                 ),
-                                inferred_ch,
+                                chosen_ch,
                             )
+                    if on_decision is not None:
                         on_decision(
                             state,
                             DecisionRequest(
@@ -598,7 +607,13 @@ def _resolve_step2_b3(
                         )
                     apply_step2_def1(state, s, t_best, check_legal=False, telemetry=telemetry)
                     _apply_step2_tick_accessories(
-                        state, s, t_best, obs_s, bel_s, on_decision=on_decision
+                        state,
+                        s,
+                        t_best,
+                        obs_s,
+                        bel_s,
+                        telemetry=telemetry,
+                        on_decision=on_decision,
                     )
                 rem_1.remove(s)
         advance_step2_to_2_2(state, telemetry=telemetry)
@@ -664,7 +679,13 @@ def _resolve_step2_b3(
                     state, s, ("POSER_REFLEXION", t_2), check_legal=False, telemetry=telemetry
                 )
                 _apply_step2_tick_accessories(
-                    state, s, t_2, obs_s, bel_s, on_decision=on_decision
+                    state,
+                    s,
+                    t_2,
+                    obs_s,
+                    bel_s,
+                    telemetry=telemetry,
+                    on_decision=on_decision,
                 )
             rem_2.remove(s)
 
@@ -729,7 +750,13 @@ def _resolve_step2_b3(
                     telemetry=telemetry,
                 ):
                     _apply_step2_tick_accessories(
-                        state, s, best_alt, obs_s, bel_s, on_decision=on_decision
+                        state,
+                        s,
+                        best_alt,
+                        obs_s,
+                        bel_s,
+                        telemetry=telemetry,
+                        on_decision=on_decision,
                     )
                     moved_cnt += 1
             else:
@@ -823,7 +850,13 @@ def _resolve_step2_b3(
                     telemetry=telemetry,
                 )
                 _apply_step2_tick_accessories(
-                    state, s, best_alt, obs_s, bel_s, on_decision=on_decision
+                    state,
+                    s,
+                    best_alt,
+                    obs_s,
+                    bel_s,
+                    telemetry=telemetry,
+                    on_decision=on_decision,
                 )
 
     # 5. Repli propre des pions restés orphelins (1/2 Dépôt/Lisière)
@@ -879,7 +912,13 @@ def _resolve_step2_b3(
                 state, s, ("DEPLACER_REFLEXION", fb_t), check_legal=False, telemetry=telemetry
             )
             _apply_step2_tick_accessories(
-                state, s, fb_t, obs_s, bel_s, on_decision=on_decision
+                state,
+                s,
+                fb_t,
+                obs_s,
+                bel_s,
+                telemetry=telemetry,
+                on_decision=on_decision,
             )
 
     finish_step2_to_3_1(state, telemetry=telemetry)

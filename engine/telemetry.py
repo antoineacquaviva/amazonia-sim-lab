@@ -15,10 +15,7 @@ from engine.state import (
     MACHINE_STATUS_RETIRED,
     PIEGE_ACTIF,
     STEP_1_2_DEAL,
-    STEP_3_2_REVEAL,
-    STEP_4_2_NIDS,
     STEP_5_1_TACTIQUES,
-    STEP_5_3_END_CHECK,
     STEP_6_2_EVOLUTION,
     STEP_6_3_END_TURN,
     STEP_GAME_OVER,
@@ -646,6 +643,8 @@ class TelemetryTracker:
     _turn_gardiens_seen_mask: int = 0
     _turn_reves_seen_mask: int = 0
     # Diagnostics comparatifs v6.5 / v7.0 (lecture seule, sans effet sur TelemetrySummary)
+    arbres_end_act1: int = 0
+    ratio_arbres_end_act1: float = 0.0
     blue_tokens_end_act1: int = 0
     blue_tokens_end_game: int = 0
     arbres_communs_fin: int = 0
@@ -670,23 +669,6 @@ class TelemetryTracker:
         """Incrémente le compteur d'activations réelles pour l'emplacement `slot_id`."""
         if count > 0 and slot_id:
             self.tile_activations[slot_id] = self.tile_activations.get(slot_id, 0) + count
-
-    def _sync_turn_tile_activations(self, state: GameState) -> None:
-        """Capture sans doublon intra-tour les Gardiens (G1..G15) et Rêves (R1..R10) ouverts."""
-        for c in range(1, TRACK_LEN + 1):
-            if state.has_gardien_opened_this_turn(c):
-                g_num, _ = state.get_gardien_at_case(c)
-                if g_num > 0:
-                    bit = 1 << (g_num - 1)
-                    if not (self._turn_gardiens_seen_mask & bit):
-                        self._turn_gardiens_seen_mask |= bit
-                        self.record_tile_activation(f"G{g_num}", 1)
-        for r_num in range(1, 11):
-            if state.has_reve_opened_this_turn(r_num):
-                bit_r = 1 << (r_num - 1)
-                if not (self._turn_reves_seen_mask & bit_r):
-                    self._turn_reves_seen_mask |= bit_r
-                    self.record_tile_activation(f"R{r_num}", 1)
 
     def _snapshot_pre_step5(self, state: GameState) -> None:
         n = state.cfg.n_players
@@ -1042,17 +1024,6 @@ class TelemetryTracker:
 
     def on_step_transition(self, state: GameState, prev_step: int, next_step: int) -> None:
         """Accumule `mem_debt_score` à chaque sous-étape traversée au sein d'un tour."""
-        if prev_step == STEP_4_2_NIDS and next_step == STEP_5_1_TACTIQUES:
-            for nid_num in range(1, 6):
-                if state.get_nid_position(nid_num) is not None:
-                    self.record_tile_activation(f"M{nid_num}", 1)
-        if prev_step in (STEP_3_2_REVEAL, STEP_5_3_END_CHECK) or next_step in (
-            STEP_4_2_NIDS,
-            STEP_5_3_END_CHECK,
-            STEP_6_2_EVOLUTION,
-            STEP_6_3_END_TURN,
-        ):
-            self._sync_turn_tile_activations(state)
         if next_step == STEP_1_2_DEAL and prev_step == STEP_6_3_END_TURN:
             self._turn_closed = False
             self._turn_strikes = 0
@@ -1087,13 +1058,15 @@ class TelemetryTracker:
 
     def on_game_over_ratio(self, state: GameState, *, cause: str, ratio_arbres: float) -> None:
         """Finalise l'anatomie d'Éveil, les jetons Puissance et les reliquats Ockham de fin de partie."""
-        self._sync_turn_tile_activations(state)
         tot_pow = state.total_power_tokens_plateau()
         tot_blue = state.total_blue_tokens_plateau()
-        if state.tour >= 4 and self.act1_reached == 0:
-            self.power_tokens_end_act1 = tot_pow
-            self.blue_tokens_end_act1 = tot_blue
-            self.act1_reached = 1
+        if self.act1_reached == 0:
+            self.arbres_end_act1 = state.total_arbres_plateau()
+            self.ratio_arbres_end_act1 = ratio_arbres
+            if state.tour >= 4:
+                self.power_tokens_end_act1 = tot_pow
+                self.blue_tokens_end_act1 = tot_blue
+                self.act1_reached = 1
         self.power_tokens_end_game = tot_pow
         self.blue_tokens_end_game = tot_blue
         self.arbres_communs_fin = state.total_arbres_communs_plateau()
@@ -1152,7 +1125,7 @@ class TelemetryTracker:
 
     def on_gardien_sweep(
         self,
-        state: GameState,
+        _state: GameState,
         *,
         repasses: int,
         opened: int,
@@ -1163,8 +1136,6 @@ class TelemetryTracker:
         self.interrupt_windows_count += 1
         self.cascade_sweeps += repasses
         self.gardiens_opened_total += opened
-        if opened > 0:
-            self._sync_turn_tile_activations(state)
         if opened_in_later_pass > 0:
             self.ok_cascade_second_pass_sweeps += 1
         if in_combat and opened > 0:
@@ -1225,7 +1196,6 @@ class TelemetryTracker:
         if count > 0:
             self.bouclier_lisiere_saves += count
             self.ok_bouclier_saves += count
-            self.record_tile_activation("SLOT_COLONISATION_GARDIENS", count)
 
     def on_trigger_lit(self, case_num: int) -> None:
         """Enregistre l'allumage de chacune des 6 cases déclencheurs 1..6 durant le tour."""
@@ -1282,10 +1252,14 @@ class TelemetryTracker:
 
     def on_end_turn(self, state: GameState, *, game_over: bool) -> None:
         """Clôture le ratio `physical_ops / max(1, decisions_joueurs)` du tour écoulé."""
-        self._sync_turn_tile_activations(state)
         if not game_over and state.tour == 4 and self.act1_reached == 0:
             self.power_tokens_end_act1 = state.total_power_tokens_plateau()
             self.blue_tokens_end_act1 = state.total_blue_tokens_plateau()
+            init_tot = state.cfg.n_players * sum(state.cfg.dotation_arbres)
+            self.arbres_end_act1 = state.total_arbres_plateau()
+            self.ratio_arbres_end_act1 = (
+                self.arbres_end_act1 / init_tot if init_tot > 0 else 0.0
+            )
             self.act1_reached = 1
         if self._turn_closed and game_over:
             return

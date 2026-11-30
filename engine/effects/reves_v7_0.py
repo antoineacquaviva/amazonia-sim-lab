@@ -667,11 +667,11 @@ def r9_matinta_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
                     max_d = min(2, abs(v_idx - r9_idx))
                     for dist in range(1, max_d + 1):
                         cand = r9_idx + dist * step
-                        if (
-                            0 <= cand < TRACK_LEN
-                            and cand not in cands
-                            and not is_reve_code(state.get_tactique_at_rank(cand))
+                        if not (0 <= cand < TRACK_LEN) or is_reve_code(
+                            state.get_tactique_at_rank(cand)
                         ):
+                            break
+                        if cand not in cands:
                             cands.append(cand)
             if not cands:
                 return

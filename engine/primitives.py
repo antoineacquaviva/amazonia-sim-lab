@@ -915,6 +915,9 @@ def prim_partage_info_etat_gardien(
         state.set_gardien_tilted(case_1_6, True)
         state.mark_gardien_opened_this_turn(case_1_6)
         _record_phys_ops(state, 1)
+        trk = _get_active_telemetry()
+        if trk is not None:
+            trk.record_tile_activation(f"G{g_num}", 1)
         payload: dict[str, Any] = {"slot_id": f"G{g_num}", "case": case_1_6}
         if event_ctx:
             payload.update(event_ctx)

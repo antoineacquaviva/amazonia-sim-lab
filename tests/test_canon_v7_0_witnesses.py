@@ -26,11 +26,14 @@ from engine.primitives import (
     dispatch_hook,
 )
 from engine.state import (
+    CARD_NONE,
+    CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
     DUEL_DEFI,
     DUEL_TERRITOIRE_TENU,
     FACE_DEFINITIF,
+    GARDIEN_ALLOWED_ICONS,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
@@ -44,11 +47,13 @@ from engine.state import (
     TRIG_PIEGEAGE,
     TRIG_REVE,
     TRIG_SABOTAGE,
+    VIGIE_KIND_RANK,
     VIGIE_KIND_RAY,
     GameConfig,
     GameState,
     machine_card_code,
 )
+from engine.telemetry import TelemetryTracker
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -66,6 +71,14 @@ def _mk(peuples: tuple[str, ...] = ("H", "E", "M", "R", "O", "I"), seed: int = 7
     st.tour = 2
     st.step = STEP_3_2_REVEAL
     return st
+
+
+def _place_legal_gardien(st: GameState, g_num: int, *, icon: int | None = None, tilted: bool = False) -> int:
+    allowed = GARDIEN_ALLOWED_ICONS[f"G{g_num}"]
+    chosen_icon = allowed[0] if icon is None else icon
+    assert chosen_icon in allowed, f"G{g_num} interdit sur icône {chosen_icon} (autorisées={allowed})"
+    st.set_gardien_at_case(chosen_icon, g_num, tilted=tilted)
+    return chosen_icon
 
 
 def _drain_pending(st: GameState, prefer: Any | None = None, limit: int = 30) -> list[str]:
@@ -108,7 +121,7 @@ def test_all_30_v7_0_tiles_registered_and_verified() -> None:
 def test_g1_jaguar_keeps_defenders_standing_and_places_croc() -> None:
     """G1 Le Jaguar : les Défenseurs parant restent debout et le Croc est posé sur le rayon du Duel."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_PARADE, 1, tilted=False)
+    ic = _place_legal_gardien(st, 1, icon=TRIG_PARADE)
     r_m = st.cfg.seat_of_peuple("M")
     assert r_m is not None
     st.set_duel_state_at(r_m, 2, DUEL_DEFI)
@@ -119,7 +132,7 @@ def test_g1_jaguar_keeps_defenders_standing_and_places_croc() -> None:
 
     resolve_single_machine_attack(st, r_m, MACHINE_BULLDOZER, st.cfg.tactique_spec(1))
     _drain_pending(st)
-    assert st.is_gardien_tilted(TRIG_PARADE) is True
+    assert st.is_gardien_tilted(ic) is True
     assert st.is_defender_couche(r_m, 0) is False
     assert st.is_defender_couche(0, 0) is False
     croc_pos = st.get_croc_parcel()
@@ -129,7 +142,7 @@ def test_g1_jaguar_keeps_defenders_standing_and_places_croc() -> None:
 def test_g2_anaconda_recul_and_exit_ratissage() -> None:
     """G2 L'Anaconda : Recule la machine piégée (même en Ratissage) et Refroidit si Duel sur son rayon."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_PIEGEAGE, 2, tilted=False)
+    _place_legal_gardien(st, 2, icon=TRIG_PIEGEAGE)
     st.set_duel_state_at(0, 3, DUEL_DEFI)
     st.set_machine_pos_status(0, MACHINE_BULLDOZER, 5, MACHINE_STATUS_RATISSAGE)
     st.set_machine_tokens(0, MACHINE_BULLDOZER, 1, 0)
@@ -142,24 +155,24 @@ def test_g2_anaconda_recul_and_exit_ratissage() -> None:
 
 
 def test_g3_atele_moves_standing_defender() -> None:
-    """G3 L'Atèle : déplace un Défenseur debout vers un rayon voisin / Vigie."""
+    """G3 L'Atèle (icône Piégeage) : déplace un Défenseur debout vers un rayon voisin / Vigie."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_PARADE, 3, tilted=False)
+    ic = _place_legal_gardien(st, 3, icon=TRIG_PIEGEAGE)
     r_m = st.cfg.seat_of_peuple("M")
     assert r_m is not None
     st.place_defender_foret(r_m, 0, r_m, 2, FACE_DEFINITIF, couche=False)
-    st.light_trigger(TRIG_PARADE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     kinds = _drain_pending(st)
     assert "G3_MOVE_DEF" in kinds
-    assert st.is_gardien_tilted(TRIG_PARADE) is True
+    assert st.is_gardien_tilted(ic) is True
 
 
 def test_g4_ara_redresser_and_relever() -> None:
-    """G4 L'Ara : Redresse 1 autre Gardien incliné et/ou Relève 1 Défenseur couché."""
+    """G4 L'Ara (icône Alerte) : Redresse 1 autre Gardien incliné et/ou Relève 1 Défenseur couché."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_ALERTE, 4, tilted=False)
-    st.set_gardien_at_case(TRIG_PARADE, 1, tilted=True)
+    _place_legal_gardien(st, 4, icon=TRIG_ALERTE)
+    _place_legal_gardien(st, 1, icon=TRIG_PARADE, tilted=True)
     st.place_defender_foret(0, 0, 0, 2, FACE_DEFINITIF, couche=True)
     st.light_trigger(TRIG_ALERTE)
     sweep_gardiens(st)
@@ -169,141 +182,245 @@ def test_g4_ara_redresser_and_relever() -> None:
 
 
 def test_g5_iguane_places_croc_and_cools() -> None:
-    """G5 L'Iguane : pose le Croc sur un rayon R/O ou Vigie et refroidit si possible."""
+    """G5 L'Iguane (icône Sabotage) : pose le Croc sur un rayon R/O ou Vigie et refroidit si possible."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_PIEGEAGE, 5, tilted=False)
+    ic = _place_legal_gardien(st, 5, icon=TRIG_SABOTAGE)
     r_r = st.cfg.seat_of_peuple("R")
     assert r_r is not None
     st.set_machine_tokens(r_r, MACHINE_BULLDOZER, 1, 0)
-    st.light_trigger(TRIG_PIEGEAGE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
     assert st.get_croc_parcel() is not None
 
 
 def test_g6_toucan_cools_or_reculs_on_vigie() -> None:
-    """G6 Le Toucan : Refroidit ou Recule 1 machine sur le rayon désigné par la Vigie."""
+    """G6 Le Toucan (icône Parade) : Refroidit ou Recule 1 machine sur le rayon désigné par la Vigie."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_SABOTAGE, 6, tilted=False)
+    ic = _place_legal_gardien(st, 6, icon=TRIG_PARADE)
     apply_oiseau_vigie_choice(st, (VIGIE_KIND_RAY, 1))
     st.set_machine_tokens(1, MACHINE_BULLDOZER, 1, 0)
-    st.light_trigger(TRIG_SABOTAGE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
-    assert st.is_gardien_tilted(TRIG_SABOTAGE) is True
+    assert st.is_gardien_tilted(ic) is True
 
 
-def test_g7_tapir_route_guard_blocks_first_crossing() -> None:
-    """G7 Le Tapir : garde debout sur une Route Forestière annule la 1re machine qui la franchit."""
+def test_g7_tapir_route_guard_cancels_pre_strike_zero_red_zero_tilt() -> None:
+    """G7 Le Tapir (icône Alerte) : garde debout sur Route annule avant frappe (0 dégât, 0 avancée, 0 Rouge, Tour droit)."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_PIEGEAGE, 7, tilted=False)
+    st.tour = 5  # Acte 2 : rang 6 = DEVANT (+1) en mode Charge
+    _place_legal_gardien(st, 7, icon=TRIG_ALERTE)
     r_m = st.cfg.seat_of_peuple("M")
     assert r_m is not None
+    # Route Forestière en p=2 avec un garde debout ; machine en p=1 jouant DEVANT (+1) vers p=3
     st.set_parcel_arbres_souches(r_m, 2, 0, 0)
     st.place_defender_route_standing(r_m, 0, r_m, 2)
     st.set_machine_pos_status(r_m, MACHINE_BULLDOZER, 1, MACHINE_STATUS_NORMAL)
+    st.set_machine_tokens(r_m, MACHINE_BULLDOZER, 0, 0)
     arbres_p3_before = st.get_parcel_arbres(r_m, 3)
 
-    resolve_single_machine_attack(st, r_m, MACHINE_BULLDOZER, st.cfg.tactique_spec(3))
+    resolve_single_machine_attack(st, r_m, MACHINE_BULLDOZER, st.cfg.tactique_spec(6))
     assert st.get_parcel_arbres(r_m, 3) == arbres_p3_before
     assert st.get_machine_pos_status(r_m, MACHINE_BULLDOZER)[0] == 1
+    assert st.get_machine_tokens(r_m, MACHINE_BULLDOZER) == (0, 0)
+    assert st.tour_marker_tilted is False
     assert st.is_defender_couche(r_m, 0) is True
 
 
 def test_g8_boto_slides_reve_and_alters_or_duels() -> None:
-    """G8 Le Boto : glisse 1 Rêve libre vers la gauche et Altère / déplace le Duel."""
+    """G8 Le Boto (icône Rêve) : glisse 1 Rêve libre vers la gauche et Altère / déplace le Duel."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_REVE, 8, tilted=False)
+    ic = _place_legal_gardien(st, 8, icon=TRIG_REVE)
     st.set_tactique_at_rank(2, TILE_R_BASE + 1)
-    st.light_trigger(TRIG_REVE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
     assert st.get_tactique_at_rank(1) == TILE_R_BASE + 1
 
 
 def test_g9_caiman_cools_and_reculs_with_croc() -> None:
-    """G9 Le Caïman : pose le Croc / Refroidit / Recule sur le rayon du Croc ou R/E."""
+    """G9 Le Caïman (icônes Rêve / Parade) : pose le Croc / Refroidit / Recule sur le rayon du Croc ou R/E."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_SABOTAGE, 9, tilted=False)
+    ic = _place_legal_gardien(st, 9, icon=TRIG_REVE)
     r_r = st.cfg.seat_of_peuple("R")
     assert r_r is not None
     st.set_machine_tokens(r_r, MACHINE_BULLDOZER, 1, 0)
     st.set_machine_pos_status(r_r, MACHINE_BULLDOZER, 3, MACHINE_STATUS_NORMAL)
-    st.light_trigger(TRIG_SABOTAGE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
-    assert st.is_gardien_tilted(TRIG_SABOTAGE) is True
+    assert st.is_gardien_tilted(ic) is True
 
 
 def test_g10_matamata_alters_or_blues_and_croc() -> None:
-    """G10 La Matamata : pose Croc et ajoute Jeton Bleu / Altère une machine."""
+    """G10 La Matamata (icônes Rêve / Alerte) : pose Croc et ajoute Jeton Bleu / Altère une machine."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_REVE, 10, tilted=False)
+    ic = _place_legal_gardien(st, 10, icon=TRIG_REVE)
     r_r = st.cfg.seat_of_peuple("R")
     assert r_r is not None
     st.set_croc_parcel(r_r, 3)
-    st.light_trigger(TRIG_REVE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
-    assert st.is_gardien_tilted(TRIG_REVE) is True
+    assert st.is_gardien_tilted(ic) is True
 
 
 def test_g11_harpie_redeploys_defender() -> None:
-    """G11 La Harpie : redéploie un Défenseur debout ou en attente."""
+    """G11 La Harpie (icône Sabotage) : redéploie un Défenseur debout ou en attente."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_SABOTAGE, 11, tilted=False)
+    ic = _place_legal_gardien(st, 11, icon=TRIG_SABOTAGE)
     st.mark_defender_waiting(0, 0)
-    st.light_trigger(TRIG_SABOTAGE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
-    assert st.is_gardien_tilted(TRIG_SABOTAGE) is True
+    assert st.is_gardien_tilted(ic) is True
 
 
-def test_g12_ibijau_moves_mobile_to_discarded_die_rank() -> None:
-    """G12 L'Ibijau : déplace une machine mobile vers le rang de son dé écarté."""
+def test_g12_ibijau_distinct_rank_and_step32_unresolved_dream_stifle() -> None:
+    """G12 L'Ibijau (icône Rêve) : exige un dé écarté sur un rang distinct et étouffe sur un Rêve défendu non résolu en 3.2."""
+    # 1. Dé écarté identique (3 == 3) -> ignoré ; siège 1 (2 -> 5) -> déplacé
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_REVE, 12, tilted=False)
-    st.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 2, 5, 2, 2)
-    st.light_trigger(TRIG_REVE)
+    ic = _place_legal_gardien(st, 12, icon=TRIG_REVE)
+    st.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 3, 3, 3, 3)
+    st.set_player_hand(1, machine_card_code(1, MACHINE_BULLDOZER), 2, 5, 2, 2)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
-    assert st.get_player_hand(0)[3] == 5
+    assert st.get_player_hand(0)[3] == 3
+    assert st.get_player_hand(1)[3] == 5
+
+    # 2. En Étape 3.2 : R3 défendu au rang 1 allume TRIG_REVE -> G12 déplace la mobile du siège 2 (rang 2 -> rang 4)
+    # où R4 est défendu et non encore résolu -> R4 étouffe la mobile déplacée !
+    st2 = _mk(("H", "E", "M", "O"))
+    _place_legal_gardien(st2, 12, icon=TRIG_REVE)
+    st2.set_tactique_at_rank(0, TILE_R_BASE + 3)  # R3 au rang 1
+    st2.set_tactique_at_rank(3, TILE_R_BASE + 4)  # R4 au rang 4
+    st2.set_humain_chaman_archetype(0, CHAMAN_CHANT)
+    st2.place_defender_reve_activation(1, 1, FACE_DEFINITIF, def_idx=0)  # E défend R3 (rang 1)
+    st2.place_defender_reve_activation(0, 4, FACE_DEFINITIF, def_idx=0)  # H défend R4 (rang 4)
+    for s in (0, 1, 3):
+        st2.set_player_hand(s, CARD_NONE, 0, 0, 0, 0)
+    # Siège 2 (M) a une mobile au rang 2 (min(2,4)=2) avec dé écarté = 4 (max(2,4)=4, rang de R4 non encore résolu)
+    st2.set_player_hand(2, machine_card_code(2, MACHINE_BULLDOZER), 2, 4, 2, 0)
+    trk2 = TelemetryTracker()
+    st2.step = STEP_3_2_REVEAL
+    for _ in range(30):
+        if st2.step != STEP_3_2_REVEAL:
+            break
+        out = step_until_decision(st2, telemetry=trk2)
+        if isinstance(out, GameOver) or st2.step != STEP_3_2_REVEAL:
+            break
+        if out.context.get("effect_kind") == "G12_MOVE_TO_DISCARDED" and 2 in out.options:
+            choice: Any = 2
+        else:
+            choice = out.options[0]
+        apply_choice(st2, choice, telemetry=trk2)
+    assert trk2.machines_cancelled_by_reve == 1
+    assert trk2.tile_activations.get("G12", 0) == 1
+    assert trk2.tile_activations.get("R4", 0) == 1
 
 
 def test_g13_tamanoir_places_insect_on_depot_or_parcel() -> None:
-    """G13 Le Tamanoir : place 1 Insecte au Dépôt de Sabotage ou sur parcelle."""
+    """G13 Le Tamanoir (icônes Insecte / Piégeage) : place 1 Insecte au Dépôt de Sabotage ou sur parcelle."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_INSECTE, 13, tilted=False)
+    ic = _place_legal_gardien(st, 13, icon=TRIG_INSECTE)
     st.place_defender_depot(0, 0, FACE_DEFINITIF)
     stock_before = st.depot_sabotage_stock
-    st.light_trigger(TRIG_INSECTE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st, prefer=("DEPOT",))
-    assert st.is_gardien_tilted(TRIG_INSECTE) is True
+    assert st.is_gardien_tilted(ic) is True
     assert st.depot_sabotage_stock <= stock_before
 
 
 def test_g14_teju_places_croc_near_nid_or_insect() -> None:
-    """G14 Le Téju : pose le Croc sur un Nid ou parcelle à Insectes."""
+    """G14 Le Téju (icône Insecte) : pose le Croc sur un Nid ou parcelle à Insectes."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_PIEGEAGE, 14, tilted=False)
+    ic = _place_legal_gardien(st, 14, icon=TRIG_INSECTE)
     r_i = st.cfg.seat_of_peuple("I")
     assert r_i is not None
     st.set_parcel_insectes(r_i, 3, 2)
-    st.light_trigger(TRIG_PIEGEAGE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
     assert st.get_croc_parcel() is not None
 
 
 def test_g15_colibri_moves_insects_up_to_two() -> None:
-    """G15 Le Colibri : déplace/sème jusqu'à 2 Insectes."""
+    """G15 Le Colibri (icônes Insecte / Parade) : déplace/sème jusqu'à 2 Insectes."""
     st = _mk(("H", "E", "M", "R", "O", "I"))
-    st.set_gardien_at_case(TRIG_PARADE, 15, tilted=False)
-    st.light_trigger(TRIG_PARADE)
+    ic = _place_legal_gardien(st, 15, icon=TRIG_PARADE)
+    st.light_trigger(ic)
     sweep_gardiens(st)
     _drain_pending(st)
-    assert st.is_gardien_tilted(TRIG_PARADE) is True
+    assert st.is_gardien_tilted(ic) is True
+
+
+def test_r1_tambour_relay_reopens_already_resolved_adjacent_dream() -> None:
+    """R1 La Liane des Esprits : le relais du Tambour vers un Rêve à sa droite (déjà résolu plus tôt) le rouvre."""
+    st = _mk(("H", "E", "M", "O"))
+    # Rang 1 : R5 (défendu par E, résout en 1er et saute à idx 3 = rang 4 à droite de R1) ; Rang 3 : R1 (défendu par le Tambour de H)
+    st.set_tactique_at_rank(0, TILE_R_BASE + 5)
+    st.set_tactique_at_rank(2, TILE_R_BASE + 1)
+    st.set_humain_chaman_archetype(0, CHAMAN_TAMBOUR)
+    st.place_defender_reve_activation(1, 1, FACE_DEFINITIF, def_idx=0)  # E sur R5 (rang 1)
+    st.place_defender_reve_activation(0, 3, FACE_DEFINITIF, def_idx=0)  # H Tambour sur R1 (rang 3)
+    for s in range(4):
+        st.set_player_hand(s, CARD_SABOTAGE, 1, 1, 0, 0)
+
+    trk = TelemetryTracker()
+    st.step = STEP_3_2_REVEAL
+    opened_r5_once = False
+    for _ in range(30):
+        if st.step != STEP_3_2_REVEAL:
+            break
+        out = step_until_decision(st, telemetry=trk)
+        if isinstance(out, GameOver) or st.step != STEP_3_2_REVEAL:
+            break
+        # 1re ouverture de R5 : sauter à idx 3 (rang 4, à droite de R1) pour être relayé par le Tambour de R1 !
+        if out.context.get("effect_kind") == "R5_JUMP_RANK" and not opened_r5_once and 3 in out.options:
+            choice = 3
+            opened_r5_once = True
+        else:
+            choice = out.options[0]
+        apply_choice(st, choice, telemetry=trk)
+
+    assert trk.tile_activations.get("R5", 0) == 2
+    assert trk.tile_activations.get("R1", 0) == 1
+    # Aucun Défenseur oublié sur les Rêves en fin d'Étape 3.2
+    for s in range(4):
+        for d_idx in (0, 1):
+            assert st.decode_def_loc(st.get_player_def_loc_raw(s, d_idx))[0] != "REVE_ACTIVATION"
+
+
+def test_r9_matinta_contiguous_slide_blocked_by_intermediate_dream() -> None:
+    """R9 La Matinta Pereira : glisse sur 1 ou 2 rangs libres contigus vers la Vigie sans jamais enjamber un autre Rêve."""
+    st = _mk(("H", "E", "M", "R", "O", "I"))
+    apply_oiseau_vigie_choice(st, (VIGIE_KIND_RANK, 0))  # Vigie sur le rang 1 (idx 0)
+    # R9 au rang 4 (idx 3), R2 au rang 3 (idx 2), rang 2 (idx 1) libre -> R9 bloquée immédiatement par R2 !
+    st.set_tactique_at_rank(3, TILE_R_BASE + 9)
+    st.set_tactique_at_rank(2, TILE_R_BASE + 2)
+    dispatch_hook(
+        st,
+        HOOK_3_2_OUVERTURE_REVE,
+        {"phase": "PRE_CANCEL", "slot_id": "R9", "case": 4, "cancelled_seats": ()},
+    )
+    _drain_pending(st)
+    assert st.get_tactique_at_rank(3) == TILE_R_BASE + 9
+
+    # Si le rang 3 est libre mais que R2 est au rang 2 (idx 1), R9 glisse d'1 seul rang contigu (4 -> 3) et s'arrête !
+    st2 = _mk(("H", "E", "M", "R", "O", "I"))
+    apply_oiseau_vigie_choice(st2, (VIGIE_KIND_RANK, 0))  # Vigie sur le rang 1 (idx 0)
+    st2.set_tactique_at_rank(3, TILE_R_BASE + 9)
+    st2.set_tactique_at_rank(1, TILE_R_BASE + 2)
+    dispatch_hook(
+        st2,
+        HOOK_3_2_OUVERTURE_REVE,
+        {"phase": "PRE_CANCEL", "slot_id": "R9", "case": 4, "cancelled_seats": ()},
+    )
+    _drain_pending(st2, prefer=3)
+    assert st2.get_tactique_at_rank(2) == TILE_R_BASE + 9
 
 
 def test_reves_r1_to_r10_witnesses() -> None:

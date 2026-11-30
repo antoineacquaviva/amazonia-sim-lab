@@ -39,6 +39,7 @@ from engine.state import (
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RETIRED,
+    STEP_3_2_REVEAL,
     TRACK_LEN,
     GameState,
     is_reve_code,
@@ -865,14 +866,15 @@ def g11_martin_pecheur_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) ->
 
 
 def _g12_apply_seat(state: GameState, s: int) -> None:
-    card, d1, d2, _, _ = state.get_player_hand(s)
+    card, d1, d2, lec_m, _ = state.get_player_hand(s)
     if not (1 <= card <= 12):
         return
     d_disc = state.get_player_discarded_die(s)
-    if not (1 <= d_disc <= TRACK_LEN):
+    if not (1 <= d_disc <= TRACK_LEN) or d_disc == lec_m:
         return
     r, mt = (card - 1) // 2, (card - 1) % 2
-    state.set_player_hand(s, card, d1, d2, d_disc, d_disc)
+    new_bound = 0 if state.step == STEP_3_2_REVEAL else d_disc
+    state.set_player_hand(s, card, d1, d2, d_disc, new_bound)
     if (
         is_reve_code(state.get_tactique_at_rank(d_disc - 1))
         and state.count_reve_activation_defenders_at_case(d_disc) == 0
@@ -882,13 +884,13 @@ def _g12_apply_seat(state: GameState, s: int) -> None:
 
 @register_tile("G12", "A", hooks=(HOOK_GARDIEN_OUVERTURE, HOOK_EFFECT_RESUME))
 def g12_ibijau_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
-    """G12 L'Ibijau v7.0 : Dé d'1 mobile active -> dé écarté ; rejoint Rêve sans Défenseur debout -> Altérer."""
+    """G12 L'Ibijau v7.0 : Dé d'1 mobile active -> rang distinct de son dé écarté ; rejoint Rêve sans Défenseur debout -> Altérer."""
     if hook == HOOK_GARDIEN_OUVERTURE:
         active = list_active_mobile_entries(state)
         cands: list[int] = []
-        for s, _r, _mt, _rk in active:
+        for s, _r, _mt, rk in active:
             d_disc = state.get_player_discarded_die(s)
-            if 1 <= d_disc <= TRACK_LEN:
+            if 1 <= d_disc <= TRACK_LEN and d_disc != rk:
                 cands.append(s)
         if not cands:
             return

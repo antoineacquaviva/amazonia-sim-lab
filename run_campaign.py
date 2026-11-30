@@ -2856,6 +2856,8 @@ def aggregate_campaign_duckdb(
         ("eveil_t7", "0 AS eveil_t7"),
         ("sum_eveil_tours", "0 AS sum_eveil_tours"),
         ("sum_eveil_ratio_arbres", "0.0 AS sum_eveil_ratio_arbres"),
+        ("sum_arbres_end_act1", "NULL AS sum_arbres_end_act1"),
+        ("sum_ratio_arbres_end_act1", "NULL AS sum_ratio_arbres_end_act1"),
     )
     opt_select_sql = ",\n            ".join(
         col if col in cell_cols else fallback for col, fallback in opt_cell_cols
@@ -3726,22 +3728,42 @@ def aggregate_campaign_duckdb(
         digest_payload,
         tested_tiles=tested_tiles,
         varying_tiles=varying_tiles if varying_tiles else None,
+        warn_budget=False,
     )
 
     print(f"\n=== SYNTHÈSE DUCKDB — {campaign_name} ({total_games} parties) ===")
+    vbn_cvar_rows = [
+        (
+            int(r["n_players"]),
+            str(r["bot"]),
+            str(r["variant_id"]),
+            float(r["cvar20_ratio"]) if r.get("cvar20_ratio") is not None else None,
+        )
+        for r in by_variant_x_bot_x_n_players
+    ]
+    con.execute(
+        "CREATE OR REPLACE TEMP TABLE _vbn_exact_cvar (n_players INTEGER, bot VARCHAR, variant_id VARCHAR, exact_cvar20 DOUBLE)"
+    )
+    if vbn_cvar_rows:
+        con.executemany(
+            "INSERT INTO _vbn_exact_cvar VALUES (?, ?, ?, ?)",
+            vbn_cvar_rows,
+        )
     con.sql(
         """
         SELECT
-            n_players AS N,
-            bot,
-            variant_id AS variante,
-            CAST(SUM(n_games) AS INTEGER) AS parties,
-            ROUND(SUM(sum_ratio_arbres) * 100.0 / SUM(n_games), 2) AS pct_arbres,
-            ROUND(SUM(cvar20_ratio * n_games) * 100.0 / SUM(n_games), 2) AS pct_cvar20,
-            ROUND(SUM(sum_tours) * 1.0 / SUM(n_games), 2) AS tours_moy
-        FROM cells
-        GROUP BY n_players, bot, variant_id
-        ORDER BY n_players, bot, variant_id
+            c.n_players AS N,
+            c.bot,
+            c.variant_id AS variante,
+            CAST(SUM(c.n_games) AS INTEGER) AS parties,
+            ROUND(SUM(c.sum_ratio_arbres) * 100.0 / SUM(c.n_games), 2) AS pct_arbres,
+            ROUND(COALESCE(MAX(v.exact_cvar20) * 100.0, SUM(c.cvar20_ratio * c.n_games) * 100.0 / SUM(c.n_games)), 2) AS pct_cvar20,
+            ROUND(SUM(c.sum_tours) * 1.0 / SUM(c.n_games), 2) AS tours_moy
+        FROM cells c
+        LEFT JOIN _vbn_exact_cvar v
+          ON v.n_players = c.n_players AND v.bot = c.bot AND v.variant_id = c.variant_id
+        GROUP BY c.n_players, c.bot, c.variant_id
+        ORDER BY c.n_players, c.bot, c.variant_id
         """
     ).show()
     con.close()
@@ -4571,6 +4593,7 @@ def _execute_campaign_suite(
         suite_name,
         master_payload,
         tested_tiles=(),
+        warn_budget=False,
     )
     studio_master_digest, studio_index_path = publish_to_studio_digests(
         campaign_name=suite_name,

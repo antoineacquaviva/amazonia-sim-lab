@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -74,6 +74,8 @@ def determinize_state_from_obs(
     template_state: GameState,
     obs: PlayerObservation,
     det_idx: int = 0,
+    *,
+    excluded_other_cards: Sequence[int] = (),
 ) -> GameState:
     """Construit un monde déterminisé cohérent avec `obs` à conservation exacte des cartes v7.0.
 
@@ -81,8 +83,9 @@ def determinize_state_from_obs(
     - Isolation stricte : deux états `s1`, `s2` produisant la même `PlayerObservation`
       engendrent des octets `raw_used_bytes()` strictement identiques (y compris choix de dé O).
     - Conservation exacte du multi-ensemble total (Machines normales + Sabotages + Écailles) :
-      toutes les mains connues sont soustraites, les mains inconnues sont tirées sans remise,
-      et le reliquat exact compose le sac restant.
+      toutes les mains connues (et cartes en main d'arbitrage Oiseau `excluded_other_cards`)
+      sont soustraites, les mains inconnues sont tirées sans remise, et le reliquat exact
+      compose le sac restant.
     """
     cfg = template_state.cfg
     seat = obs.observer_seat
@@ -109,6 +112,10 @@ def determinize_state_from_obs(
                 remaining_pool.append(machine_card_code(r, mt))
     remaining_pool.extend([CARD_SABOTAGE] * obs.sabotage_deck_count)
     remaining_pool.extend([CARD_ECAILLE] * obs.ecaille_deck_count)
+
+    for c_ex in excluded_other_cards:
+        if c_ex in remaining_pool:
+            remaining_pool.remove(c_ex)
 
     # 2. Soustraire toutes les mains connues et lister les sièges masqués
     unknown_seats: list[int] = []
@@ -213,6 +220,9 @@ def determinize_state_from_obs(
         c_held, _, _, _, _ = det.get_player_hand(s)
         if c_held != CARD_NONE:
             det.remove_machine_card_from_deck_if_present(c_held)
+    for c_ex in excluded_other_cards:
+        if c_ex != CARD_NONE:
+            det.remove_machine_card_from_deck_if_present(c_ex)
 
     target_rem = obs.deck_remaining_count
     if det.deck_len > target_rem:

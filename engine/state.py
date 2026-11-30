@@ -39,7 +39,6 @@ __all__ = (
     "GUARDIAN_ICONS_ORDER",
     "LISIERE_ABSENT",
     "LISIERE_CONSTRUCTED",
-    "LISIERE_EJECTED",
     "LISIERE_ROOTED",
     "LISIERE_UNCONSTRUCTED",
     "MACHINE_ABATTEUSE",
@@ -253,7 +252,6 @@ VIGIE_KIND_RANK: int = 1
 LISIERE_ABSENT: int = 0
 LISIERE_UNCONSTRUCTED: int = 1
 LISIERE_CONSTRUCTED: int = 2
-LISIERE_EJECTED: int = 3
 LISIERE_ROOTED: int = 3
 
 # Familles de tuiles de Synergie
@@ -601,14 +599,16 @@ class _Mem:
     DECK_CARDS: int = _Layout.alloc(DECK_SLOTS_CAPACITY // 2, "DECK_CARDS")  # 32 octets
     PLAYER_HANDS: int = _Layout.alloc(MAX_N * 2, "PLAYER_HANDS")  # 12 octets
 
-    # 9. Accessoires 3 + 3 épurés persistants & Versos Repousse en frontière v7.0 (17 octets)
+    # 9. Accessoires 3 + 3 épurés persistants & Versos Repousse en frontière v7.0 (18 octets)
     ECAILLE_COUNTS: int = _Layout.alloc(1, "ECAILLE_COUNTS")  # lo4 = deck, hi4 = pending (max 4)
     CROC_LOC: int = _Layout.alloc(1, "CROC_LOC")  # 0 = réserve R, 1..30 = parcel_idx + 1
     MACHINE_ALTERATION_MASK: int = _Layout.alloc(2, "MACHINE_ALTERATION_MASK")  # 12 bits
     DUEL_STATE: int = _Layout.alloc(1, "DUEL_STATE")  # bits 0..4 = loc, 5..6 = status (0/1/2)
+    # Vigie sans polarité persistante : bit 0 = active, bit 1 = kind (0=RAY, 1=RANK), bits 2..4 = idx (0..5), bit 5 = locked
+    VIGIE_STATE: int = _Layout.alloc(1, "VIGIE_STATE")
     ROOTED_TILES: int = _Layout.alloc(NUM_SYNERGY_SLOTS, "ROOTED_TILES")  # 12 octets (0=non, 1=Repousse)
 
-    # 10. Plage dédiée d'états transitoires de tour, RAZ systématique en 6.2 (95 octets)
+    # 10. Plage dédiée d'états transitoires de tour, RAZ systématique en 6.2 (94 octets)
     TRANSIENT_START: int = _Layout._cursor
     TRANS_MACHINE_STATS: int = _Layout.alloc(NUM_MACHINES // 2, "TRANS_MACHINE_STATS")  # 6 octets
     TRANS_MACHINE_SEUIL_MOD: int = _Layout.alloc(NUM_MACHINES // 2, "TRANS_MACHINE_SEUIL_MOD")  # 6 octets
@@ -623,8 +623,6 @@ class _Mem:
     TRANS_HUMAIN_CHAMAN: int = _Layout.alloc(1, "TRANS_HUMAIN_CHAMAN")  # lo2=def0, bits 2..3=def1
     # bit 0 = oiseau_chose_d2 (masqué si paravents fermés != O) ; bit 1 = tour_marker_tilted (Éveil Acte 2)
     TRANS_V7_FLAGS: int = _Layout.alloc(1, "TRANS_V7_FLAGS")
-    # Vigie sans polarité : bit 0 = active, bit 1 = kind (0=RAY, 1=RANK), bits 2..4 = idx (0..5), bit 5 = locked
-    TRANS_VIGIE: int = _Layout.alloc(1, "TRANS_VIGIE")
     TRANS_ALTERED_SEATS_MASK: int = _Layout.alloc(1, "TRANS_ALTERED_SEATS_MASK")  # bits 0..5
     TRANS_MACHINE_ETOUFFEE_MASK: int = _Layout.alloc(2, "TRANS_MACHINE_ETOUFFEE_MASK")  # 12 bits
     TRANS_DEF_COUCHE_MASK: int = _Layout.alloc(2, "TRANS_DEF_COUCHE_MASK")  # 12 bits (seat*2 + def_idx)
@@ -1369,6 +1367,42 @@ class PlayerObservation:
             return (raw - _LOC_REVE_ACTIVATION_BASE) + 1
         return 0
 
+    def player_def_loc_public(self, seat: int, def_idx: int) -> tuple[str, int, int, bool]:
+        """Localisation publique `(kind, a, b, couche)` du Défenseur `(seat, def_idx)`."""
+        assert 0 <= seat < self._cfg.n_players and def_idx in (0, 1)
+        bit = seat * 2 + def_idx
+        couche_mask = self._snap[_Mem.TRANS_DEF_COUCHE_MASK] | (
+            self._snap[_Mem.TRANS_DEF_COUCHE_MASK + 1] << 8
+        )
+        couche = bool(couche_mask & (1 << bit))
+        raw = self._snap[_Mem.PLAYER_DEF_LOC + bit]
+        if raw == _LOC_HAND:
+            return ("HAND", 0, 0, couche)
+        if raw == _LOC_WAITING:
+            return ("WAITING", 0, 0, True)
+        if raw == _LOC_IMPASSE:
+            return ("IMPASSE", 0, 0, couche)
+        if _LOC_FORET_BASE <= raw < _LOC_LISIERE_BASE:
+            p_idx = raw - _LOC_FORET_BASE
+            return ("FORET", p_idx // MAX_P, (p_idx % MAX_P) + 1, couche)
+        if _LOC_LISIERE_BASE <= raw < _LOC_REVE_ACTIVATION_BASE:
+            return ("LISIERE", raw - _LOC_LISIERE_BASE, 0, couche)
+        if _LOC_REVE_ACTIVATION_BASE <= raw < _LOC_REVE_ACTIVATION_CONSUMED_BASE:
+            return ("REVE_ACTIVATION", (raw - _LOC_REVE_ACTIVATION_BASE) + 1, 0, couche)
+        if _LOC_REVE_ACTIVATION_CONSUMED_BASE <= raw < _LOC_DEPOT_BASE:
+            return (
+                "REVE_ACTIVATION_CONSUMED",
+                (raw - _LOC_REVE_ACTIVATION_CONSUMED_BASE) + 1,
+                0,
+                True,
+            )
+        if _LOC_DEPOT_BASE <= raw < _LOC_WAITING:
+            return ("DEPOT", raw - _LOC_DEPOT_BASE, 0, couche)
+        if _LOC_ROUTE_BASE <= raw < _LOC_ROUTE_BASE + NUM_PARCELS:
+            p_idx = raw - _LOC_ROUTE_BASE
+            return ("ROUTE", p_idx // MAX_P, (p_idx % MAX_P) + 1, couche)
+        return ("IMPASSE", 0, 0, couche)
+
     def tactique_code_bugs(self, rank_0_5: int) -> tuple[int, int]:
         buf = self._snap
         return (
@@ -1422,6 +1456,12 @@ class PlayerObservation:
         )
         return bool(mask & (1 << m_idx))
 
+    def machine_attacked_this_turn(self, r: int, m_type: int) -> bool:
+        m_idx = r * 2 + m_type
+        b = self._snap[_Mem.TRANS_MACHINE_STATS + (m_idx >> 1)]
+        nib = (b >> 4) & 0x0F if (m_idx & 1) else (b & 0x0F)
+        return bool(nib & 0x08)
+
     @property
     def duel_state(self) -> tuple[int, int, int]:
         raw = self._snap[_Mem.DUEL_STATE]
@@ -1453,7 +1493,7 @@ class PlayerObservation:
     @property
     def vigie_signal(self) -> tuple[bool, int, int, bool]:
         """Retourne `(active, kind, idx, locked)` de la Vigie sans polarité (INV-16)."""
-        raw = self._snap[_Mem.TRANS_VIGIE]
+        raw = self._snap[_Mem.VIGIE_STATE]
         active = bool(raw & 0x01)
         if not active:
             return (False, 0, 0, False)
@@ -3043,10 +3083,10 @@ class GameState:
             return d1 if self.get_oiseau_chose_d2() else d2
         return max(d1, d2)
 
-    # Vigie sans polarité (O, INV-16)
+    # Vigie sans polarité persistante (O, INV-16)
     def get_vigie_signal(self) -> tuple[bool, int, int, bool]:
         """Retourne `(active, kind, idx, locked)` de la Vigie sans polarité."""
-        raw = self._buf[_Mem.TRANS_VIGIE]
+        raw = self._buf[_Mem.VIGIE_STATE]
         active = bool(raw & 0x01)
         if not active:
             return (False, 0, 0, False)
@@ -3056,17 +3096,17 @@ class GameState:
         self, active: bool, kind: int = VIGIE_KIND_RAY, idx: int = 0, *, locked: bool = False
     ) -> None:
         if not active:
-            self._buf[_Mem.TRANS_VIGIE] = 0
+            self._buf[_Mem.VIGIE_STATE] = 0
             return
         assert kind in (VIGIE_KIND_RAY, VIGIE_KIND_RANK)
         assert 0 <= idx < TRACK_LEN
-        self._buf[_Mem.TRANS_VIGIE] = 0x01 | (kind << 1) | (idx << 2) | (0x20 if locked else 0)
+        self._buf[_Mem.VIGIE_STATE] = 0x01 | (kind << 1) | (idx << 2) | (0x20 if locked else 0)
 
     def lock_vigie_signal(self) -> None:
         """Fige la Vigie lorsque O retourne son 2e pion sur Définitif (INV-03 / INV-16)."""
-        raw = self._buf[_Mem.TRANS_VIGIE]
+        raw = self._buf[_Mem.VIGIE_STATE]
         if raw & 0x01:
-            self._buf[_Mem.TRANS_VIGIE] = raw | 0x20
+            self._buf[_Mem.VIGIE_STATE] = raw | 0x20
 
     # Repousse volontaire en frontière (INV-12 : verso visuel sans texte, irréversible, ne ferme jamais Sommeil)
     def is_slot_rooted(self, slot_idx: int) -> bool:
@@ -3106,7 +3146,7 @@ class GameState:
         - Retour en main des Défenseurs
         - Redressement droit des Gardiens en piste (inclinaison 90° effacée)
         - Effacement des modificateurs transitoires (redresse aussi les Ratissages Étouffés et le marqueur de Tour)
-        - Préservation des Insectes (forêt, rangs 1..6, Dépôt 1/2), Pièges, Croc, Duel, Altérations et Repousses.
+        - Préservation des Insectes (forêt, rangs 1..6, Dépôt 1/2), Pièges, Croc, Duel, Vigie (déverrouillée), Altérations et Repousses.
         """
         buf = self._buf
         buf[_Mem.TRIGGERS_LIT] = 0
@@ -3121,6 +3161,7 @@ class GameState:
         if self.cfg.mode >= 2:
             for b_off in range(NUM_SYNERGY_SLOTS // 2):
                 buf[_Mem.LISIERE_TILES + b_off] &= 0x33  # Conserver statuts, RAZ constructeurs
+        buf[_Mem.VIGIE_STATE] &= ~0x20  # Conserver la position de la Vigie en la déverrouillant pour le tour suivant
         buf[_Mem.FLAGS] &= ~(_FLAG_PARAVENTS_OUVERTS | _FLAG_STEP2_LOCKED)
         buf[_Mem.TRANSIENT_START : _Mem.TRANSIENT_END] = _ZERO_TRANSIENT_BYTES
 

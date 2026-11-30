@@ -336,9 +336,12 @@ def test_inv11_acte2_sommeil_and_eveil_la_foret_tient() -> None:
     assert st.is_sommeil_victory() is False
 
     st.set_tactique_at_rank(0, 1)
+    assert TRIG_PARADE in GARDIEN_ALLOWED_ICONS["G1"]
+    assert TRIG_PIEGEAGE in GARDIEN_ALLOWED_ICONS["G2"]
+    assert TRIG_SABOTAGE in GARDIEN_ALLOWED_ICONS["G11"]
     st.set_gardien_at_case(TRIG_PARADE, 1, tilted=False)
     st.set_gardien_at_case(TRIG_PIEGEAGE, 2, tilted=False)
-    st.set_gardien_at_case(TRIG_SABOTAGE, 9, tilted=False)
+    st.set_gardien_at_case(TRIG_SABOTAGE, 11, tilted=False)
     assert st.count_gardiens_on_track() == 3
     st.tour = 4
     assert st.is_eveil_gardiens_victory() is False
@@ -481,6 +484,78 @@ def test_inv18_determinism_mem_debt_zero_and_paravent_isolation() -> None:
     assert obs0.hand_of(0).card == machine_card_code(0, MACHINE_BULLDOZER)
     assert obs0.hand_of(1).card is None
     assert obs0.hand_of(1).has_card is True
+
+
+def test_vigie_persists_across_cleanup_and_reorients_in_step2() -> None:
+    """Consolidation v7.0 : la Vigie persiste au ménage (déverrouillée) et peut être réorientée à l'Étape 2."""
+    from engine.core_engine import DEC_OISEAU_VIGIE_2, DEC_POSE_DEFENSEUR_1
+    from engine.state import STEP_2_1_DEF1
+
+    cfg = _cfg(("O", "H", "M"), mode=4)
+    st = GameState(cfg)
+    st.tour = 1
+    apply_oiseau_vigie_choice(st, (VIGIE_KIND_RANK, 2))
+    st.set_vigie_signal(True, VIGIE_KIND_RANK, 2, locked=True)
+    assert st.get_vigie_signal() == (True, VIGIE_KIND_RANK, 2, True)
+
+    st.cleanup_end_of_turn_6_2()
+    # La Vigie reste physiquement sur le rang 3 (idx 2) mais son verrouillage de tour est levé
+    assert st.get_vigie_signal() == (True, VIGIE_KIND_RANK, 2, False)
+
+    # Au tour suivant en Étape 2.1, l'Oiseau (siège 0) peut réorienter sa Vigie après sa pose
+    st.tour = 2
+    st.step = STEP_2_1_DEF1
+    req1 = step_until_decision(st)
+    assert not isinstance(req1, GameOver)
+    assert req1.decision_type == DEC_POSE_DEFENSEUR_1 and req1.decideur == 0
+    apply_choice(st, req1.options[0])
+
+    req_vigie = step_until_decision(st)
+    assert not isinstance(req_vigie, GameOver)
+    assert req_vigie.decision_type == DEC_OISEAU_VIGIE_2 and req_vigie.decideur == 0
+    apply_choice(st, (VIGIE_KIND_RAY, 1))
+    assert st.get_vigie_signal()[0:3] == (True, VIGIE_KIND_RAY, 1)
+
+
+def test_canonical_peuple_order_independent_of_seat_rotation() -> None:
+    """Consolidation v7.0 : l'ordre universel M, R, H, E, I, O est invariant par rotation des sièges."""
+    from engine.core_engine import DEC_ENRACINEMENT_6_1, DEC_ORDRE_CONSTRUCTION_3_1
+    from engine.state import LISIERE_UNCONSTRUCTED, STEP_6_1_ENRACINEMENT
+
+    # Table inversée : O=0, I=1, E=2, H=3, R=4, M=5
+    cfg = _cfg(("O", "I", "E", "H", "R", "M"), mode=4)
+    st = GameState(cfg)
+    st.tour = 2
+
+    # 1. Deux constructions simultanées de Peuples distincts (O vs M) -> résolues dans l'ordre M puis O sans décision d'ordre !
+    slot_g4 = st.find_lisiere_slot_by_tile_id("G4")  # origine O
+    slot_g3 = st.find_lisiere_slot_by_tile_id("G3")  # origine M
+    assert slot_g4 is not None and slot_g3 is not None
+    st.set_lisiere_tile_state(slot_g4, LISIERE_UNCONSTRUCTED, 0)
+    st.set_lisiere_tile_state(slot_g3, LISIERE_UNCONSTRUCTED, 0)
+    st.place_defender_lisiere_tile(0, 0, slot_g4, FACE_DEFINITIF)
+    st.place_defender_lisiere_tile(5, 0, slot_g4, FACE_DEFINITIF)
+    st.place_defender_lisiere_tile(5, 1, slot_g3, FACE_DEFINITIF)
+    st.place_defender_lisiere_tile(0, 1, slot_g3, FACE_DEFINITIF)
+    finish_step2_to_3_1(st)
+
+    seen_decisions: list[tuple[str, int]] = []
+    for _ in range(15):
+        if st.step != 31:
+            break
+        req = step_until_decision(st)
+        if isinstance(req, GameOver) or st.step != 31:
+            break
+        seen_decisions.append((req.decision_type, req.decideur))
+        apply_choice(st, req.options[0])
+    assert all(dt != DEC_ORDRE_CONSTRUCTION_3_1 for dt, _ in seen_decisions)
+
+    # 2. Repousse (Étape 6.1) proposée dans l'ordre M (siège 5) avant O (siège 0) !
+    st.step = STEP_6_1_ENRACINEMENT
+    req_rep = step_until_decision(st)
+    assert not isinstance(req_rep, GameOver)
+    assert req_rep.decision_type == DEC_ENRACINEMENT_6_1
+    assert req_rep.decideur == 5  # M (siège 5) passe en premier malgré O au siège 0 !
 
 
 def test_invariants_contract_v7_0_count_is_18() -> None:

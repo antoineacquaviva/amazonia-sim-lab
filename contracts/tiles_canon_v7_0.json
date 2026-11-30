@@ -701,7 +701,7 @@
         "brief_illustration": "Atèle noir bondissant entre deux cimes intactes reliées par des lianes au-dessus d’une trouée forestière.",
         "pitch_ambiance": "Suspendu par la queue au faîte des géants, le singe-araignée ignore les routes ouvertes en bas : tant qu’un arbre tient debout de chaque côté, le pont demeure.",
         "texte_regle": {
-          "face_1": "Déplacez 1 Défenseur (en conservant sa posture) depuis une parcelle portant un Arbre debout vers toute parcelle portant un Arbre debout d’un rayon voisin ou désignée par la Vigie ; s’il quitte la parcelle du Duel, il peut l’emporter (face conservée).",
+          "face_1": "Vous pouvez déplacer 1 Défenseur (en conservant sa posture) depuis une parcelle portant un Arbre debout vers toute parcelle portant un Arbre debout d’un rayon voisin ou désignée par la Vigie ; s’il quitte la parcelle du Duel, il peut l’emporter (face conservée).",
           "face_2": null,
           "enracine": null
         },
@@ -1159,7 +1159,7 @@
         "brief_illustration": "Tapir massif avançant calmement au travers d’une saignée de terre battue entre deux murs d’arbres.",
         "pitch_ambiance": "Là où l’acier a laissé une saignée de terre battue, le Tapir passe et repasse : la plaie devient gué pour les hommes et chausse-trappe pour les colonnes aveugles.",
         "texte_regle": {
-          "face_1": "Prenez 1 Défenseur (couché où qu’il soit, ou debout sur M ou H) et posez-le debout sur une Route Forestière (s’il n’existe aucune Route, sur une parcelle de M ou H) ; vous pouvez déplacer le Duel (face conservée) sur ce rayon. Un Défenseur debout sur une Route annule la 1re machine qui tente de la sauter et se couche sur place.",
+          "face_1": "Vous pouvez prendre 1 Défenseur (couché où qu’il soit, ou debout sur M ou H) et le poser debout sur une Route Forestière (s’il n’existe aucune Route, sur une parcelle de M ou H), puis déplacer le Duel (face conservée) sur ce rayon. Un Défenseur debout sur une Route annule intégralement la 1re machine dont la frappe ou l’avancée tente de la sauter et se couche sur place.",
           "face_2": null,
           "enracine": null
         },
@@ -1628,7 +1628,7 @@
         "brief_illustration": "Martin-pêcheur vert et bleu fondant en flèche d’une branche basse vers la surface lisse d’un bras de rivière.",
         "pitch_ambiance": "Immobile sur la branche basse, il attend que la surface se trouble : un seul trait bleu fend l’air et touche juste avant que l’onde ne s’efface.",
         "texte_regle": {
-          "face_1": "Prenez 1 Défenseur Oiseau ou Chamane (debout en forêt ou couché en attente) et posez-le debout sur une parcelle ou un Rêve désigné par la Vigie (à défaut de cible valide sur ce rang, sur O ou H).",
+          "face_1": "Vous pouvez prendre 1 Défenseur Oiseau ou Chamane (debout en forêt ou couché en attente) et le poser debout sur une parcelle ou un Rêve désigné par la Vigie (à défaut de cible valide sur ce rang, sur O ou H).",
           "face_2": null,
           "enracine": null
         },
@@ -1737,7 +1737,7 @@
         "brief_illustration": "Grand ibijau immobile dans l’axe d’une branche brisée, deux fentes lumineuses dans ses paupières closes scrutant la nuit.",
         "pitch_ambiance": "Figé tout le jour comme une branche cassée, l’Ibijau voit tout par deux fentes de ses paupières closes : la nuit venue, ce qu’on croyait écarté reprend soudain vie.",
         "texte_regle": {
-          "face_1": "Choisissez 1 machine mobile encore active sur la Réglette : déplacez son dé sur le rang indiqué par le dé écarté devant son porteur. Si elle rejoint ainsi un Rêve ne portant aucun Défenseur debout, Altérez-la.",
+          "face_1": "Vous pouvez choisir 1 machine mobile encore active sur la Réglette et déplacer son dé sur le rang (différent) indiqué par le dé écarté devant son porteur. Si elle rejoint ainsi un Rêve ne portant aucun Défenseur debout, Altérez-la.",
           "face_2": null,
           "enracine": null
         },
@@ -3069,7 +3069,7 @@
         "brief_illustration": "Oiseau-sorcière nocturne glissant entre les cimes sombres sous un croissant de lune, guidé par un éclat de vigie.",
         "pitch_ambiance": "Son sifflement aigu semble sauter d’un toit à l’autre : suivez le signe de l’oiseau-sorcière, et la malédiction frappera là où nul ne regardait.",
         "texte_regle": {
-          "face_1": "Défendu : avant ses Étouffements, Glissez ce Rêve d’1 rang libre vers la gauche — ou jusqu’à 2 rangs libres en direction du rang pointé par la Vigie (à gauche ou à droite, y compris jusque sur ce rang). Après ses Étouffements, Altérez 1 machine mobile désignée par la Vigie (à défaut, sur E ou O).",
+          "face_1": "Défendu : avant ses Étouffements, Glissez ce Rêve d’1 rang libre vers la gauche — ou de 1 à 2 rangs libres consécutifs en direction du rang pointé par la Vigie (à gauche ou à droite, sans sauter par-dessus un autre Rêve, y compris jusque sur ce rang). Après ses Étouffements, Altérez 1 machine mobile désignée par la Vigie (à défaut, sur E ou O).",
           "face_2": null,
           "enracine": null
         },

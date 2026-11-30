@@ -140,7 +140,7 @@ def test_lot5_b1_softmax_determinism_and_hierarchy_mode2_and_mode4() -> None:
 
     # Hiérarchie B0 < B1(DEFAULT_TAU_B1) < B2 sur cercles équilibrés (Mode 2 = 0 loi active & Mode 4)
     tables = balanced_neighbor_mirror_tables(4, max_tables=6, exp_seed=521)
-    for mode, reps_per_table in ((2, 2), (4, 1)):
+    for mode, reps_per_table in ((2, 2), (4, 2)):
         s_b0: list[float] = []
         s_b1: list[float] = []
         s_b2: list[float] = []

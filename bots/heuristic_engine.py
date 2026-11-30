@@ -28,6 +28,7 @@ from bots.belief_and_ticks import (
     is_r8_charge_at_rank_obs,
     resolve_step2_full_with_ticks,
     resolve_tactique_targets_obs,
+    select_best_vigie_target,
     softmax_select_index,
 )
 from engine.core_engine import (
@@ -80,6 +81,7 @@ from engine.state import (
     RATISSAGE_TACTIQUE_SPEC,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
+    STEP_3_2_REVEAL,
     SYNERGY_META,
     TACTIQUES_SPEC,
     TILE_REPOUSSE_SPEC,
@@ -90,7 +92,6 @@ from engine.state import (
     TRIG_PIEGEAGE,
     TRIG_REVE,
     TRIG_SABOTAGE,
-    VIGIE_KIND_RAY,
     GameConfig,
     GameState,
     PlayerObservation,
@@ -673,9 +674,26 @@ def _score_effect_option(
         return 220.0
 
     if kind_hint == "G3_MOVE_DEF" and isinstance(opt, tuple) and len(opt) >= 4:
-        return 110.0 + _parcel_value_for_defense(obs, belief, int(opt[2]), int(opt[3]), extra_def=1)
+        s_src, d_src, dst_r, dst_p = int(opt[0]), int(opt[1]), int(opt[2]), int(opt[3])
+        src_pen = 0.0
+        k_src, r_src, p_src, _ = obs.player_def_loc_public(s_src, d_src)
+        if k_src == "FORET":
+            src_pen = _parcel_value_for_defense(obs, belief, r_src, p_src, extra_def=0) * 0.55
+        return 115.0 + _parcel_value_for_defense(obs, belief, dst_r, dst_p, extra_def=1) - src_pen
 
     if kind_hint == "G4_CHOOSE_MODE":
+        if opt == "FLIP_DUEL_BOTH":
+            has_other_tilted = any(
+                g_sl.gardien_num not in (0, 4) and g_sl.tilted for g_sl in obs.piste_gardiens
+            )
+            has_couche = any(
+                obs.player_def_loc_public(s_q, d_q)[3]
+                and obs.player_def_loc_public(s_q, d_q)[0]
+                in ("FORET", "WAITING", "REVE_ACTIVATION", "REVE_ACTIVATION_CONSUMED")
+                for s_q in range(n)
+                for d_q in (0, 1)
+            )
+            return 620.0 if (has_other_tilted and has_couche) else 190.0
         if opt == "REDRESSER":
             return 420.0
         if opt == "RELEVER":
@@ -694,8 +712,9 @@ def _score_effect_option(
     if kind_hint == "G6_COOL_OR_BACK" and isinstance(opt, tuple) and len(opt) >= 3:
         mk = str(opt[0])
         rm, mt = int(opt[1]), int(opt[2])
-        if mk == "COOL":
-            return 280.0 + _machine_danger_score(obs, cfg, rm, mt, prefer_assaut_flip=True)
+        if mk in ("REFROIDIR", "COOL"):
+            etouffe_bonus = 260.0 if obs.machines[rm * 2 + mt].bleus >= 1 else 0.0
+            return 280.0 + etouffe_bonus + _machine_danger_score(obs, cfg, rm, mt, prefer_assaut_flip=True)
         return 260.0 + _machine_danger_score(obs, cfg, rm, mt, prefer_near_ratissage=True)
 
     if kind_hint == "G7_GUARD_ROUTE" and isinstance(opt, tuple) and len(opt) >= 5:
@@ -728,8 +747,9 @@ def _score_effect_option(
         return 250.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), extra_def=1)
 
     if kind_hint in ("G8_SLIDE_REVE", "R2_SLIDE_REVE", "R8_SLIDE_REVE"):
-        val_rk = opt if isinstance(opt, int) else 1
-        return 380.0 + (TRACK_LEN - val_rk) * 20.0
+        src_idx = int(opt) if isinstance(opt, int) else 1
+        dst_rk_1_6 = max(1, src_idx)
+        return 380.0 + (TRACK_LEN - dst_rk_1_6) * 25.0
 
     if kind_hint in ("G8_DUEL_ME", "G8_ALTER_RAY", "G9_COOL", "G9_RECUL", "G10_BLUE_OR_ALTER"):
         if isinstance(opt, tuple) and len(opt) >= 3 and isinstance(opt[0], str):
@@ -744,12 +764,30 @@ def _score_effect_option(
             mt_opt = int(opt[1])
             if kind_hint == "G8_DUEL_ME":
                 return 260.0 + _parcel_value_for_defense(obs, belief, r_opt, mt_opt, extra_def=1)
-            return 340.0 + _machine_danger_score(
-                obs, cfg, r_opt, mt_opt, prefer_assaut_flip=(kind_hint == "G9_COOL")
+            alter_bonus = 0.0
+            if (
+                kind_hint == "G10_BLUE_OR_ALTER"
+                and obs.machines[r_opt * 2 + mt_opt].status == MACHINE_STATUS_NORMAL
+                and obs.machines[r_opt * 2 + mt_opt].bleus >= 1
+                and not obs.machine_has_alteration(r_opt, mt_opt)
+            ):
+                alter_bonus = 160.0
+            return (
+                340.0
+                + alter_bonus
+                + _machine_danger_score(
+                    obs, cfg, r_opt, mt_opt, prefer_assaut_flip=(kind_hint == "G9_COOL")
+                )
             )
         return 280.0
 
     if kind_hint == "G11_PICK_DEF":
+        if isinstance(opt, tuple) and len(opt) == 2:
+            k_d, r_d, p_d, _ = obs.player_def_loc_public(int(opt[0]), int(opt[1]))
+            if k_d == "WAITING":
+                return 340.0
+            if k_d == "FORET":
+                return 235.0 - _parcel_value_for_defense(obs, belief, r_d, p_d, extra_def=0) * 0.6
         return 240.0
     if kind_hint == "G11_PICK_DST" and isinstance(opt, tuple):
         if len(opt) == 3 and opt[0] == "FORET":
@@ -758,9 +796,17 @@ def _score_effect_option(
             return 260.0 + 180.0 * belief.reve_open_prob_by_rank[int(opt[1]) - 1]
         return 200.0
 
-    if kind_hint == "G12_MOVE_TO_DISCARDED" and isinstance(opt, tuple) and len(opt) >= 2:
-        seat_m = int(opt[0])
-        dst_rk = int(opt[1])
+    if kind_hint == "G12_MOVE_TO_DISCARDED":
+        if isinstance(opt, int):
+            seat_m = opt
+            dst_rk = obs.discarded_die_of(seat_m)
+        elif isinstance(opt, tuple) and len(opt) >= 2:
+            seat_m = int(opt[0])
+            dst_rk = int(opt[1])
+        else:
+            return 10.0
+        if dst_rk is None or not (1 <= dst_rk <= TRACK_LEN):
+            return 10.0
         h_m = obs.hand_of(seat_m)
         if h_m.card is not None and 1 <= h_m.card <= 2 * n:
             r_m, mt_m = unpack_machine_card(h_m.card)
@@ -771,8 +817,16 @@ def _score_effect_option(
             )
             d_old = _atomic_rank_danger(obs, cfg, r_m, mt_m, old_rk)
             d_new = _atomic_rank_danger(obs, cfg, r_m, mt_m, dst_rk)
-            return 30.0 + (d_old - d_new) * 2.5
-        return 120.0
+            reve_b = 0.0
+            if obs.reve_at_case(dst_rk) > 0:
+                if obs.reve_activation_defenders(dst_rk) >= 1 and obs.step <= STEP_3_2_REVEAL:
+                    reve_b = 260.0
+                elif obs.reve_activation_defenders(dst_rk) == 0 and not obs.machine_has_alteration(
+                    r_m, mt_m
+                ):
+                    reve_b = 240.0
+            return 30.0 + (d_old - d_new) * 2.5 + reve_b
+        return 20.0
 
     if kind_hint == "G13_DEPOT_OR_PARCEL":
         if opt == "DEPOT" or (isinstance(opt, tuple) and len(opt) >= 1 and opt[0] == "DEPOT"):
@@ -780,7 +834,14 @@ def _score_effect_option(
                 return 490.0 if obs.depot_total_occupancy == 1 else 360.0
             return 60.0
         if isinstance(opt, tuple) and len(opt) >= 3 and opt[0] == "PARCEL":
-            return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+            r_p, p_p = int(opt[1]), int(opt[2])
+            carry_d = bool(opt[3]) if len(opt) >= 4 else False
+            duel_adj = (
+                25.0
+                if (carry_d and belief.parcel_strike_prob[r_p * MAX_P + (p_p - 1)] >= 0.30)
+                else (-15.0 if carry_d else 0.0)
+            )
+            return 220.0 + _parcel_value_for_defense(obs, belief, r_p, p_p, extra_def=1) + duel_adj
         if isinstance(opt, tuple) and len(opt) == 2:
             return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), extra_def=1)
         return 200.0
@@ -804,7 +865,9 @@ def _score_effect_option(
             t_c, bugs_c = obs.tactique_code_bugs(c_b - 1)
             return 440.0 if (is_tactique_code(t_c) and bugs_c == 0) else 190.0
         if len(opt) == 2:
-            return 230.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), extra_def=1)
+            r_g, p_g = int(opt[0]), int(opt[1])
+            nid_b = 75.0 if obs.parcel_has_nid(r_g, p_g) else 0.0
+            return 230.0 + nid_b + _parcel_value_for_defense(obs, belief, r_g, p_g, extra_def=1)
         if len(opt) >= 3:
             return 230.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
         return 220.0
@@ -824,8 +887,15 @@ def _score_effect_option(
             return 380.0 + _machine_danger_score(obs, cfg, int(opt[0]), int(opt[1]))
         return 350.0
 
-    if kind_hint == "R3_JUMP_DEF" and isinstance(opt, tuple) and len(opt) == 2:
-        return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), extra_def=1)
+    if kind_hint == "R3_JUMP_DEF" and isinstance(opt, tuple) and len(opt) >= 2:
+        r_j, p_j = int(opt[0]), int(opt[1])
+        carry_j = bool(opt[2]) if len(opt) >= 3 else False
+        duel_b = (
+            35.0
+            if (carry_j and belief.parcel_strike_prob[r_j * MAX_P + (p_j - 1)] >= 0.30)
+            else (-25.0 if carry_j else 0.0)
+        )
+        return 220.0 + _parcel_value_for_defense(obs, belief, r_j, p_j, extra_def=1) + duel_b
 
     if kind_hint == "R4_POUSSEE_OR_REMONTEE":
         if opt == "POUSSEE":
@@ -835,12 +905,13 @@ def _score_effect_option(
         return 350.0
 
     if kind_hint in ("R5_JUMP_RANK", "R9_PRE_SLIDE", "R10_JUMP_BUG_RANK"):
-        dst_r = opt if isinstance(opt, int) else 1
+        dst_r = (int(opt) + 1) if isinstance(opt, int) else 1
         has_mob = sum(
             1
             for s_q in range(n)
             if obs.hand_of(s_q).card is not None
             and 1 <= (obs.hand_of(s_q).card or 0) <= 2 * n
+            and not obs.machine_is_etouffee(*unpack_machine_card(obs.hand_of(s_q).card or 1))
             and obs.hand_of(s_q).lecture_m == dst_r
         )
         return 280.0 + 180.0 * has_mob + (TRACK_LEN - dst_r) * 35.0
@@ -852,12 +923,12 @@ def _score_effect_option(
         return 520.0 + _seat_machine_danger(obs, cfg, int(opt[1]))
 
     if kind_hint == "R8_ECAILLE_OR_ALTER":
-        if opt == "ECAILLE":
+        if opt == "ECAILLE" or (isinstance(opt, tuple) and len(opt) == 1 and opt[0] == "SEMER_ECAILLE"):
             return 410.0 if obs.tour <= 6 else 180.0
         if isinstance(opt, tuple) and len(opt) >= 2:
-            if opt[0] == "ALTER" and len(opt) == 2:
+            if opt[0] in ("ALTER", "ALTERER") and len(opt) == 2:
                 return 430.0 + _seat_machine_danger(obs, cfg, int(opt[1]))
-            if opt[0] == "ALTER" and len(opt) == 3:
+            if opt[0] in ("ALTER", "ALTERER") and len(opt) == 3:
                 return 430.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
         return 340.0
 
@@ -1111,25 +1182,7 @@ def _choose_policy(
         return "PASSER" if "PASSER" in opts else opts[0]
 
     if dtype == DEC_OISEAU_VIGIE_2:
-        own_h = obs.hand_of(obs.observer_seat)
-        if own_h.card is not None and 1 <= own_h.card <= 2 * obs.n_players:
-            r_o, _ = unpack_machine_card(own_h.card)
-            cand_v = (VIGIE_KIND_RAY, r_o)
-            if cand_v in opts:
-                return cand_v
-        target_r = obs.observer_seat
-        best_r_sc = -1.0
-        for r_c in range(obs.n_players):
-            r_sc = sum(
-                belief.parcel_strike_prob[r_c * MAX_P + (p_c - 1)]
-                * (obs.parcel_arbres(r_c, p_c) * 2.0 + 1.0)
-                for p_c in range(1, cfg.p_max + 1)
-                if not obs.is_route(r_c, p_c)
-            )
-            if r_sc > best_r_sc:
-                best_r_sc = r_sc
-                target_r = r_c
-        cand_v = (VIGIE_KIND_RAY, target_r)
+        cand_v = select_best_vigie_target(obs, cfg, belief, allowed_opts=opts)
         if cand_v in opts:
             return cand_v
         return "PASSER" if "PASSER" in opts else opts[0]
@@ -1168,13 +1221,14 @@ def _choose_policy(
         return max(
             opts,
             key=lambda combo: (
+                len(combo),
                 tuple(sorted((_seat_threat_h(int(s_i)) for s_i in combo), reverse=True)),
                 _tiebreak(cfg, obs, opts.index(combo), 74),
             ),
         )
 
     if dtype == DEC_ENRACINEMENT_6_1:
-        # Repousse en frontière v7.0 (Tours 1..7) : verso visuel [1]/[2]/[1+1] sans bloquer Sommeil (INV-13)
+        # Repousse en frontière v7.0 (Tours 1..7) : verso visuel [1]/[2]/[1+1] sans bloquer Sommeil (INV-12)
         if obs.tour < 5:
             return "PASSER" if "PASSER" in opts else opts[0]
         reves_on = sum(1 for c_r in range(1, TRACK_LEN + 1) if obs.reve_at_case(c_r) > 0)
@@ -1192,6 +1246,7 @@ def _choose_policy(
             fam_rt, orig_p, _ = SYNERGY_META[tid_rt]
 
             # Ne pas casser une condition de Sommeil ou d'Éveil imminente avant le Tour 7
+            # (Au ménage du Tour 7, le Tour 8 ne peut plus déclencher ni Sommeil ni Éveil !)
             if (
                 fam_rt == FAMILLE_REVE
                 and obs.tour <= 6
@@ -1201,7 +1256,7 @@ def _choose_policy(
             if (
                 tid_rt.startswith("G")
                 and cfg.nb_animaux_sauvages >= 1
-                and obs.tour <= 7
+                and obs.tour <= 6
                 and g_cnt <= req_eveil
             ):
                 continue

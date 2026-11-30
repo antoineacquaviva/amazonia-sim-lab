@@ -294,7 +294,7 @@ const MODULE_ESSAIM_REGLES_NATIVES = {
   "deviation_reglette": {
     "nom": "Déviation de dé (±1)",
     "fenetre": "OUVERTURE",
-    "texte": "À l’ouverture des paravents, défaussez 1 Insecte posé sur le rang d’une machine mobile active pour décaler son dé de −1 ou +1 rang (borné à 1..6), en allumant l’icône Insecte à chaque déviation."
+    "texte": "À l’ouverture des paravents, défaussez 1 Insecte posé sur le rang d’une machine mobile active pour décaler son dé de −1 ou +1 rang (borné à 1..6, au plus 1 déviation par machine mobile et par tour), en allumant l’icône Insecte à chaque déviation."
   }
 };
 

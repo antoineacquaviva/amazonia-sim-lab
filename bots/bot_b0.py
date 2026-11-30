@@ -492,6 +492,7 @@ class BotB0:
             return max(
                 opts,
                 key=lambda combo: (
+                    len(combo),
                     tuple(sorted((_seat_threat_b0(int(s_i)) for s_i in combo), reverse=True)),
                     _tiebreak_u64(cfg, obs, opts.index(combo)),
                 ),
@@ -541,7 +542,7 @@ class BotB0:
                 if (
                     tid_rt.startswith("G")
                     and cfg.nb_animaux_sauvages >= 1
-                    and obs.tour <= 7
+                    and obs.tour <= 6
                     and g_cnt <= req_eveil
                 ):
                     continue
