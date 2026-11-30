@@ -6,5 +6,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .coverage
+/dossier_ia_v7_0/
+/dossier_ia_v7_0.zip
 !data/digests/
 !data/digests/*
