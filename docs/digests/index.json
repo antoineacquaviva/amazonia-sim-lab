@@ -2,6 +2,57 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "audit_equilibrage_local_v7_0",
+      "label": "Campagne complète 100 % locale d'évaluation et d'équilibrage v7.0 sur les 197 assises canoniques (3J-6J) : (1) Comparatif CRN des 3 profils de Réglette (Profil A v7.0, Profil B médian, Profil C v6.5) sur toute l'échelle B0..B3, rythme d'avancée des machines, Ratissage, fins Tour 8 / Sommeil / nouvel Éveil et crible d'Ockham ; (2) Étude Tuiles à blanc Solo / Retrait LOO / Levier synergique des 30 tuiles v7.0 sur leurs 64 tables de présence ; (3) Scanner de la palette de choix dans l'instant et parties jumelles sur les 7 boussoles stratégiques par Peuple (37918 parties)",
+      "file": "digest_audit_equilibrage_local_v7_0.json",
+      "campaign": "audit_equilibrage_local_v7_0",
+      "generated_at_utc": "2026-11-30T19:41:53Z",
+      "total_games": 37918,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 18,
+      "report_md": "docs/rapports/rapport_audit_equilibrage_local_v7_0.md",
+      "traces_jsonl": "docs/traces/traces_audit_equilibrage_local_v7_0__01_comparatif_reglettes_197_b0_b3.jsonl"
+    },
+    {
+      "id": "audit_equilibrage_local_v7_0__03_agentivite_et_palette",
+      "label": "Audit v7.0 de la légèreté des choix dans l'instant (palette de familles crédibles, rail unique, choix cosmétiques) et du pouvoir d'orientation stratégique sur parties jumelles (7 boussoles compétentes + témoin passif à dés et alliés constants) sur les 197 assises (3J-6J) (394 parties)",
+      "file": "digest_audit_equilibrage_local_v7_0__03_agentivite_et_palette.json",
+      "campaign": "audit_equilibrage_local_v7_0__03_agentivite_et_palette",
+      "generated_at_utc": "2026-11-30T19:41:49Z",
+      "total_games": 394,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 19,
+      "report_md": "docs/rapports/rapport_audit_equilibrage_local_v7_0__03_agentivite_et_palette.md",
+      "traces_jsonl": "docs/traces/traces_audit_equilibrage_local_v7_0__03_agentivite_et_palette.jsonl"
+    },
+    {
+      "id": "audit_equilibrage_local_v7_0__02_solo_et_loo_30_tuiles",
+      "label": "Audit Tuiles à blanc sur les 197 assises (64/64 tables exactes de présence par tuile, 192 paires CRN/tuile en Solo et 192 paires CRN/tuile en Retrait d'écosystème) : apport individuel, perte au retrait et levier synergique L_syn des 30 tuiles v7.0 sur le Profil A (12702 parties)",
+      "file": "digest_audit_equilibrage_local_v7_0__02_solo_et_loo_30_tuiles.json",
+      "campaign": "audit_equilibrage_local_v7_0__02_solo_et_loo_30_tuiles",
+      "generated_at_utc": "2026-11-30T19:31:57Z",
+      "total_games": 12702,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 18,
+      "report_md": "docs/rapports/rapport_audit_equilibrage_local_v7_0__02_solo_et_loo_30_tuiles.md"
+    },
+    {
+      "id": "audit_equilibrage_local_v7_0__01_comparatif_reglettes_197_b0_b3",
+      "label": "Comparatif CRN apparié des 3 profils de Réglette (PROFIL_A_V7, PROFIL_B_MEDIAN, PROFIL_C_V65) sur les 197 assises canoniques (3J-6J) : échelle complète B0..B3 (10 reps/assise B0..B2_OPEN, 2 reps/assise B3), seuils officiels du Cœur v7.0, survie fin Acte 1, rythme des machines, frappes à blanc, Ratissage, accès aux fins Tour 8 / Sommeil / Éveil, ergonomie, crible d'Ockham et 12 parties remarquables (24822 parties)",
+      "file": "digest_audit_equilibrage_local_v7_0__01_comparatif_reglettes_197_b0_b3.json",
+      "campaign": "audit_equilibrage_local_v7_0__01_comparatif_reglettes_197_b0_b3",
+      "generated_at_utc": "2026-11-30T18:23:42Z",
+      "total_games": 24822,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 16,
+      "report_md": "docs/rapports/rapport_audit_equilibrage_local_v7_0__01_comparatif_reglettes_197_b0_b3.md",
+      "traces_jsonl": "docs/traces/traces_audit_equilibrage_local_v7_0__01_comparatif_reglettes_197_b0_b3.jsonl"
+    },
+    {
       "id": "audit_equilibrage_v6_5",
       "label": "Grande campagne exhaustive d'audit et d'équilibrage v6.5 (Option C1 : Tactiques Atomiques 1/4 Devant + avancée · 2/5 Sur place · 3/6 Derrière · P5_12233 · 11×N · Bulldozer p2 / Abatteuse p3) : 197 Assises B0..B3, 30 Tuiles Solo/LOO/L_syn (64/64), 15 Duos de lisière 2x2 (64/64), Moteurs Disjoints/Pivots/Rôles, 12 familles de Micro-Forks Causaux v6.5, Audit Ockham différentiel et 20 Replays terrain (334640 parties)",
       "file": "digest_audit_equilibrage_v6_5.json",

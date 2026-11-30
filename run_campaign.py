@@ -671,6 +671,22 @@ def _run_cloud_batch_with_spot_recovery(
     return last_job_name, total_wall
 
 
+def _find_uv_bin() -> str:
+    """Résout le binaire `uv` local pour lancer PyPy 3.11 sans solliciter de ressource distante."""
+    uv_bin = shutil.which("uv")
+    if uv_bin:
+        return uv_bin
+    for cand in (
+        Path.home() / ".local" / "bin" / "uv",
+        Path.home() / ".cargo" / "bin" / "uv",
+    ):
+        if cand.is_file():
+            return str(cand)
+    raise FileNotFoundError(
+        "Exécutable `uv` introuvable pour lancer PyPy 3.11 en local (--local-pypy)."
+    )
+
+
 def _run_local_execution(
     *,
     manifest_path: Path,
@@ -678,16 +694,48 @@ def _run_local_execution(
     tasks: int,
     workers: int | None,
     checkpoint_every: int = 20,
+    use_pypy: bool = False,
 ) -> tuple[str, float]:
     """Exécute localement tous les shards du manifeste sans aucun appel GCP (validation locale 0 €)."""
     shards_dir.mkdir(parents=True, exist_ok=True)
+    eff_workers = workers if workers is not None else 1
     t0 = time.perf_counter()
+    if use_pypy:
+        uv_bin = _find_uv_bin()
+        for t_idx in range(tasks):
+            _run(
+                [
+                    uv_bin,
+                    "run",
+                    "--no-project",
+                    "--python",
+                    "pypy@3.11",
+                    "python",
+                    "-m",
+                    "campaigns.worker_main",
+                    "--campaign-manifest",
+                    str(manifest_path),
+                    "--task-index",
+                    str(t_idx),
+                    "--task-count",
+                    str(tasks),
+                    "--workers",
+                    str(eff_workers),
+                    "--local-out-dir",
+                    str(shards_dir),
+                    "--skip-existing-shards",
+                    "--checkpoint-every",
+                    str(checkpoint_every),
+                ]
+            )
+        return "local-pypy311", time.perf_counter() - t0
+
     for t_idx in range(tasks):
         rc = run_campaign_manifest(
             manifest_source=str(manifest_path),
             task_index=t_idx,
             task_count=tasks,
-            workers=workers if workers is not None else 1,
+            workers=eff_workers,
             local_out_dir=str(shards_dir),
             skip_existing_shards=True,
             checkpoint_every=checkpoint_every,
@@ -4087,6 +4135,7 @@ def _execute_single_campaign(
             tasks=tasks,
             workers=workers_eff,
             checkpoint_every=checkpoint_every,
+            use_pypy=bool(getattr(args, "local_pypy", False)),
         )
         print(f"Calcul local ({job_name}) terminé en {job_wall_sec:.2f}s murale.", flush=True)
     else:
@@ -4502,6 +4551,16 @@ def _execute_campaign_suite(
             and "ockham_razor" not in master_extra
         ):
             master_extra["ockham_razor"] = sd["ockham_razor"]
+        if (
+            isinstance(sd.get("v70_reglette_comparison"), dict)
+            and "v70_reglette_comparison" not in master_extra
+        ):
+            master_extra["v70_reglette_comparison"] = sd["v70_reglette_comparison"]
+        if (
+            isinstance(sd.get("strategic_agency"), dict)
+            and "strategic_agency" not in master_extra
+        ):
+            master_extra["strategic_agency"] = sd["strategic_agency"]
         if isinstance(sd.get("tile_metrics"), dict):
             for tk, tv in sd["tile_metrics"].items():
                 if tk not in merged_tile_act and isinstance(tv, dict):
@@ -4721,6 +4780,11 @@ def main(argv: list[str] | None = None) -> int:
         "--no-build",
         action="store_true",
         help="Force le saut du build Cloud même si les sources locales diffèrent de GCS.",
+    )
+    parser.add_argument(
+        "--local-pypy",
+        action="store_true",
+        help="En mode --backend local, exécute les shards via PyPy 3.11 (`uv run --no-project --python pypy@3.11`).",
     )
     parser.add_argument(
         "--skip-git-push",

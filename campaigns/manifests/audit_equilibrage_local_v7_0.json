@@ -1,0 +1,89 @@
+{
+  "schema_version": "7.0",
+  "manifest_type": "campaign_suite",
+  "campaign_name": "audit_equilibrage_local_v7_0",
+  "description": "Campagne complète 100 % locale d'évaluation et d'équilibrage v7.0 sur les 197 assises canoniques (3J-6J) : (1) Comparatif CRN des 3 profils de Réglette (Profil A v7.0, Profil B médian, Profil C v6.5) sur toute l'échelle B0..B3, rythme d'avancée des machines, Ratissage, fins Tour 8 / Sommeil / nouvel Éveil et crible d'Ockham ; (2) Étude Tuiles à blanc Solo / Retrait LOO / Levier synergique des 30 tuiles v7.0 sur leurs 64 tables de présence ; (3) Scanner de la palette de choix dans l'instant et parties jumelles sur les 7 boussoles stratégiques par Peuple",
+  "seed": 20261130,
+  "player_counts": [3, 4, 5, 6],
+  "b3_config": {
+    "reps_cap_per_table": 2,
+    "n_determinizations": 2,
+    "max_determinizations": 4,
+    "max_candidates": 4,
+    "horizon_turns": 1
+  },
+  "spot_resilience": {
+    "workers": 4,
+    "tasks": 1,
+    "checkpoint_every": 10
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  },
+  "stages": [
+    {
+      "stage_name": "01_comparatif_reglettes_197_b0_b3",
+      "description": "Comparatif CRN apparié des 3 profils de Réglette (PROFIL_A_V7, PROFIL_B_MEDIAN, PROFIL_C_V65) sur les 197 assises canoniques (3J-6J) : échelle complète B0..B3 (10 reps/assise B0..B2_OPEN, 2 reps/assise B3), seuils officiels du Cœur v7.0, survie fin Acte 1, rythme des machines, frappes à blanc, Ratissage, accès aux fins Tour 8 / Sommeil / Éveil, ergonomie, crible d'Ockham et 12 parties remarquables",
+      "mode": 4,
+      "table_selection": "ALL_197_ASSISES",
+      "reps_per_assise": 10,
+      "bots": ["B0", "B1", "B2", "B2_OPEN", "B3"],
+      "reglette_profiles": [
+        "PROFIL_A_V7",
+        "PROFIL_B_MEDIAN",
+        "PROFIL_C_V65"
+      ],
+      "reference_variant_id": "PROFIL_A_V7",
+      "include_full_tile_metrics": true,
+      "include_v6_audit_blocks": true,
+      "include_v64_ockham_audit": true,
+      "extract_remarkable_traces": {
+        "enabled": true,
+        "max_games": 12
+      }
+    },
+    {
+      "stage_name": "02_solo_et_loo_30_tuiles",
+      "description": "Audit Tuiles à blanc sur les 197 assises (64/64 tables exactes de présence par tuile, 192 paires CRN/tuile en Solo et 192 paires CRN/tuile en Retrait d'écosystème) : apport individuel, perte au retrait et levier synergique L_syn des 30 tuiles v7.0 sur le Profil A",
+      "mode": 4,
+      "table_selection": "ALL_197_ASSISES",
+      "reps_per_assise": 3,
+      "bot": "B2",
+      "reglette_profile": "PROFIL_A_V7",
+      "include_full_tile_metrics": true,
+      "include_v64_ockham_audit": true,
+      "tile_study": {
+        "study_type": "SOLO_AND_ECOSYSTEM",
+        "slots": "ALL",
+        "active_profile": "A",
+        "filter_tables_by_presence": true
+      }
+    },
+    {
+      "stage_name": "03_agentivite_et_palette",
+      "description": "Audit v7.0 de la légèreté des choix dans l'instant (palette de familles crédibles, rail unique, choix cosmétiques) et du pouvoir d'orientation stratégique sur parties jumelles (7 boussoles compétentes + témoin passif à dés et alliés constants) sur les 197 assises (3J-6J)",
+      "campaign_kind": "AGENCY",
+      "mode": 4,
+      "table_selection": "ALL_197_ASSISES",
+      "reps_per_assise": 2,
+      "bots": ["B2"],
+      "reglette_profile": "PROFIL_A_V7",
+      "agency_study": {
+        "enabled": true,
+        "focus_peuples": "ALL",
+        "compasses": "ALL_7",
+        "include_passive_baseline": true,
+        "viability_drop_tol": 0.03,
+        "viability_band_centitrees": 35.0,
+        "palette_rollout_checks_per_game": 1,
+        "palette_rollouts_per_branch": 2,
+        "max_seats_per_rep": 1
+      },
+      "include_v64_ockham_audit": true,
+      "extract_remarkable_traces": {
+        "enabled": true,
+        "max_games": 6
+      }
+    }
+  ]
+}
