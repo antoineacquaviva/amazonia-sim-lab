@@ -16,7 +16,6 @@ from engine.state import (
     PIEGE_ACTIF,
     STEP_1_2_DEAL,
     STEP_3_2_REVEAL,
-    STEP_4_1_FURTIVITE,
     STEP_4_2_NIDS,
     STEP_5_1_TACTIQUES,
     STEP_5_3_END_CHECK,
@@ -25,8 +24,8 @@ from engine.state import (
     STEP_GAME_OVER,
     TILE_R_BASE,
     TRACK_LEN,
+    TRIG_ALERTE,
     TRIG_PARADE,
-    TRIG_RESONANCE,
     GameState,
     is_reve_code,
 )
@@ -646,12 +645,19 @@ class TelemetryTracker:
     tile_activations: dict[str, int] = field(default_factory=dict)
     _turn_gardiens_seen_mask: int = 0
     _turn_reves_seen_mask: int = 0
-    # Diagnostics comparatifs v6.5 (lecture seule, sans effet sur TelemetrySummary)
+    # Diagnostics comparatifs v6.5 / v7.0 (lecture seule, sans effet sur TelemetrySummary)
     blue_tokens_end_act1: int = 0
     blue_tokens_end_game: int = 0
     arbres_communs_fin: int = 0
     ratio_arbres_communs: float = 0.0
     void_strikes: int = 0
+    abatteuse_zero_tree_strikes: int = 0
+    total_machine_activations: int = 0
+    depot_activations: int = 0
+    piege_accalmie_placed: int = 0
+    route_guard_blocks: int = 0
+    dil_def1_depot: int = 0
+    dil_def2_depot: int = 0
     duel_blocks_leave: int = 0
     duel_blocks_enter: int = 0
     bourbier_blocks: int = 0
@@ -963,7 +969,8 @@ class TelemetryTracker:
             self.dil_def1_foret += 1
         elif target_kind == "LISIERE":
             self.dil_def1_lisiere += 1
-        elif target_kind == "FURTIVITE":
+        elif target_kind == "DEPOT":
+            self.dil_def1_depot += 1
             self.dil_def1_furtivite += 1
         elif target_kind == "REVE_ACTIVATION":
             self.dil_def1_reve += 1
@@ -990,17 +997,16 @@ class TelemetryTracker:
                 self.dil_def2_foret += 1
             elif kind == "LISIERE":
                 self.dil_def2_lisiere += 1
-            elif kind == "FURTIVITE":
+            elif kind == "DEPOT":
+                self.dil_def2_depot += 1
                 self.dil_def2_furtivite += 1
             elif kind in ("REVE_ACTIVATION", "REVE_ACTIVATION_CONSUMED"):
                 self.dil_def2_reve += 1
-            elif kind in ("GARDIEN_PARI", "GARDIEN_PARI_CONSUMED"):
-                self.dil_def2_gardien += 1
             elif kind == "IMPASSE":
                 self.ok_impasse_totale += 1
 
     def on_migration_decision(self, dst_kind: str) -> None:
-        """Enregistre le choix de migration 4.3 parmi >= 2 destinations légales."""
+        """Enregistre le choix de déploiement 4.2 parmi >= 2 destinations légales."""
         if dst_kind == "RESTER":
             self.dil_mig_stay += 1
         else:
@@ -1009,11 +1015,9 @@ class TelemetryTracker:
                 self.dil_mig_foret += 1
             elif dst_kind == "BUG":
                 self.dil_mig_bug += 1
-            elif dst_kind == "COLONIE":
-                self.dil_mig_colonie += 1
 
     def on_bug_3_2_decision(self, choice: str) -> None:
-        """Enregistre le choix de Déviation Synaptique 3.2 (PASSER / M_MOINS_1 / M_PLUS_1)."""
+        """Enregistre le choix de Déviation d'Insectes 3.2 (PASSER / M_MOINS_1 / M_PLUS_1)."""
         if choice == "PASSER":
             self.dil_bug_passer += 1
         elif choice == "M_MOINS_1":
@@ -1022,7 +1026,7 @@ class TelemetryTracker:
             self.dil_bug_plus += 1
 
     def on_gardien_case_chosen(self, case_1_6: int) -> None:
-        """Enregistre la case 1..6 choisie à la construction d'un Gardien (si >= 2 cases libres)."""
+        """Enregistre l'icône 1..6 choisie à la construction d'une passerelle Gardien."""
         if case_1_6 == 1:
             self.dil_gardien_c1 += 1
         elif case_1_6 == 2:
@@ -1038,14 +1042,12 @@ class TelemetryTracker:
 
     def on_step_transition(self, state: GameState, prev_step: int, next_step: int) -> None:
         """Accumule `mem_debt_score` à chaque sous-étape traversée au sein d'un tour."""
-        if prev_step == STEP_4_1_FURTIVITE and next_step == STEP_4_2_NIDS:
-            self.on_furtivite_step_end()
         if prev_step == STEP_4_2_NIDS and next_step == STEP_5_1_TACTIQUES:
             for nid_num in range(1, 6):
                 if state.get_nid_position(nid_num) is not None:
                     self.record_tile_activation(f"M{nid_num}", 1)
         if prev_step in (STEP_3_2_REVEAL, STEP_5_3_END_CHECK) or next_step in (
-            STEP_4_1_FURTIVITE,
+            STEP_4_2_NIDS,
             STEP_5_3_END_CHECK,
             STEP_6_2_EVOLUTION,
             STEP_6_3_END_TURN,
@@ -1098,7 +1100,7 @@ class TelemetryTracker:
         init_c4 = state.cfg.n_players * state.cfg.common_4_init_trees_per_ray
         self.ratio_arbres_communs = self.arbres_communs_fin / init_c4 if init_c4 > 0 else 0.0
 
-        # Reliquats inutilisés en fin de partie (Pièges, Insectes Forêt/Bug/Colonie, Sabotages)
+        # Reliquats inutilisés en fin de partie (Pièges, Insectes Forêt/Rangs 1–6, Sabotages)
         n = state.cfg.n_players
         p_max = state.cfg.p_max
         unused_pieges = 0
@@ -1109,19 +1111,16 @@ class TelemetryTracker:
                     unused_pieges += 1
                 unused_ins_board += state.get_parcel_insectes(r, p)
         unused_bugs = 0
-        unused_colonie = 0
         for c in range(1, TRACK_LEN + 1):
             unused_bugs += state.get_bugs_at_case(c)
-            unused_colonie += state.get_colonie_at_case(c)
 
         self.ok_pieges_unused_end = unused_pieges
         self.ok_insectes_foret_unused_end = unused_ins_board
         self.ok_bugs_unused_end = unused_bugs
-        self.ok_colonie_unused_end = unused_colonie
+        self.ok_colonie_unused_end = 0
         wasted_bugs = min(self.dil_mig_bug, unused_bugs)
-        wasted_col = min(self.dil_mig_colonie, unused_colonie)
         wasted_wheel = min(self.dil_mig_foret, unused_ins_board)
-        self.ok_mig_wasted_end = wasted_bugs + wasted_col + wasted_wheel
+        self.ok_mig_wasted_end = wasted_bugs + wasted_wheel
         self.ok_sabotage_unrevealed_end = max(
             0, self.ok_sabotage_acquired - self.da_sabotage_revele
         )
@@ -1160,7 +1159,7 @@ class TelemetryTracker:
         in_combat: bool,
         opened_in_later_pass: int = 0,
     ) -> None:
-        """Enregistre une fenêtre de balayage `sweep_gardiens` (repassages 1->6 et ouvertures)."""
+        """Enregistre une fenêtre d'activation directe sur la Piste-horloge."""
         self.interrupt_windows_count += 1
         self.cascade_sweeps += repasses
         self.gardiens_opened_total += opened
@@ -1174,58 +1173,46 @@ class TelemetryTracker:
     def on_gardien_bets_resolved(
         self, _state: GameState, *, bets_won: int, bets_lost: int
     ) -> None:
-        """Enregistre les paris d'activation Gardiens gagnés et perdus en 5.3."""
         self.gardien_bets_won += bets_won
         self.gardien_bets_lost += bets_lost
 
     def on_reveil_attempt(self, state: GameState) -> None:
-        """Enregistre un tour de tentative d'Éveil (N Défenseurs engagés sur la Piste des Gardiens en 2.2)."""
+        """Enregistre un tour éligible à l'Éveil « La Forêt tient » (Tours 5–7, >= A+1 Gardiens en piste)."""
         self.reveil_attempts += 1
         self._turn_reveil_active = True
-        def_gard = 0
-        def_parade = 0
-        def_res = 0
-        def_other = 0
-        distinct_gardien_cases: set[int] = set()
+        g_on_track = state.count_gardiens_on_track()
+        def_parade = 1 if state.get_gardien_at_case(TRIG_PARADE)[0] > 0 else 0
+        def_alerte = 1 if state.get_gardien_at_case(TRIG_ALERTE)[0] > 0 else 0
         def_reve = 0
         def1_for = 0
         def2_for = 0
-        def_furt = 0
+        def_dep = 0
         def_lis = 0
         for s in range(state.cfg.n_players):
             for def_idx in (0, 1):
-                kind, a, _b, _c = state.decode_def_loc(state.get_player_def_loc_raw(s, def_idx))
-                if kind in ("GARDIEN_PARI", "GARDIEN_PARI_CONSUMED"):
-                    def_gard += 1
-                    distinct_gardien_cases.add(a)
-                    if a == TRIG_PARADE:
-                        def_parade += 1
-                    if a == TRIG_RESONANCE:
-                        def_res += 1
-                    else:
-                        def_other += 1
-                elif kind in ("REVE_ACTIVATION", "REVE_ACTIVATION_CONSUMED"):
+                kind, _a, _b, _c = state.decode_def_loc(state.get_player_def_loc_raw(s, def_idx))
+                if kind in ("REVE_ACTIVATION", "REVE_ACTIVATION_CONSUMED"):
                     def_reve += 1
                 elif kind == "FORET":
                     if def_idx == 0:
                         def1_for += 1
                     else:
                         def2_for += 1
-                elif kind == "FURTIVITE":
-                    def_furt += 1
+                elif kind == "DEPOT":
+                    def_dep += 1
                 elif kind == "LISIERE":
                     def_lis += 1
         self._turn_def_snap = (
             state.tour,
-            def_gard,
+            g_on_track,
             def_parade,
-            def_res,
-            def_other,
-            len(distinct_gardien_cases),
+            def_alerte,
+            max(0, g_on_track - def_alerte),
+            g_on_track,
             def_reve,
             def1_for,
             def2_for,
-            def_furt,
+            def_dep,
             def_lis,
         )
 

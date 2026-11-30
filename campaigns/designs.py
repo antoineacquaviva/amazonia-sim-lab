@@ -39,15 +39,10 @@ from engine.state import (
     DUEL_DEFI,
     DUEL_NONE,
     DUEL_TERRITOIRE_TENU,
-    FURT_RIVE_PIEGE,
-    FURT_RIVE_SABOTAGE,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RETIRED,
-    PERCHOIR_CALME,
-    PERCHOIR_CHAUD,
-    PERCHOIR_NONE,
     PEUPLES_ORDER,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
@@ -818,7 +813,7 @@ def run_v6_1_causal_forks_on_config(
     """Exécute la batterie complète des forks contrefactuels v6.1 (CRN apparié)."""
     from bots.bot_b0 import choose_b0
     from engine.core_engine import (
-        DEC_POSE_PIEGE_FURTIVITE_4_1,
+        DEC_PIEGE_ACCALMIE_5_2,
         advance_step2_to_2_2,
         apply_step2_def1,
         clear_step2_pending_wait,
@@ -850,14 +845,8 @@ def run_v6_1_causal_forks_on_config(
     def _allow_no_reve_2_1(t: tuple[Any, ...], is_f: bool) -> bool:
         return not (is_f and t[0] == "REVE_ACTIVATION")
 
-    def _allow_no_furt_piege(t: tuple[Any, ...], _is_f: bool) -> bool:
-        return not (t[0] == "FURTIVITE" and len(t) >= 3 and int(t[2]) == FURT_RIVE_PIEGE)
-
-    def _allow_no_furt_sabotage(t: tuple[Any, ...], _is_f: bool) -> bool:
-        return not (t[0] == "FURTIVITE" and len(t) >= 3 and int(t[2]) == FURT_RIVE_SABOTAGE)
-
-    def _allow_no_gardien_2_2(t: tuple[Any, ...], _is_f: bool) -> bool:
-        return t[0] != "GARDIEN_PARI"
+    def _allow_no_depot(t: tuple[Any, ...], _is_f: bool) -> bool:
+        return t[0] != "DEPOT"
 
     def _paired_post_2_2_eval(
         s_a: GameState, s_b: GameState, seed_offset: int, mult_s: int, mult_r: int
@@ -884,58 +873,26 @@ def run_v6_1_causal_forks_on_config(
     def _check_post_2_2_forks(
         cur_state: GameState, pre_2_1_snap: GameState | None, pre_2_2_snap: GameState
     ) -> None:
-        nonlocal has_furt_rp, dv_furt_rp, has_furt_rs, dv_furt_rs, has_eveil, dv_eveil
-        if cur_state.tour <= 7 and pre_2_1_snap is not None:
-            if not has_furt_rp and any(
-                cur_state.get_furtivite_nb_def_rive(r_i, 1, FURT_RIVE_PIEGE) == 2
-                for r_i in range(cfg.n_players)
-            ):
-                s_no_rp = pre_2_1_snap.clone()
-                resolve_step2_full_with_ticks(
-                    s_no_rp,
-                    scorer,
-                    k_max_passes=k_max_future,
-                    epsilon_base=eps_b,
-                    epsilon_step=12.0,
-                    target_filter=_allow_no_furt_piege,
-                )
-                if cur_state.raw_used_bytes() != s_no_rp.raw_used_bytes():
-                    has_furt_rp = True
-                    dv_furt_rp = _paired_post_2_2_eval(cur_state, s_no_rp, 850_000, 41, 53)
-
-            if not has_furt_rs and any(
-                cur_state.get_furtivite_nb_def_rive(r_i, 1, FURT_RIVE_SABOTAGE) == 2
-                for r_i in range(cfg.n_players)
-            ):
-                s_no_rs = pre_2_1_snap.clone()
-                resolve_step2_full_with_ticks(
-                    s_no_rs,
-                    scorer,
-                    k_max_passes=k_max_future,
-                    epsilon_base=eps_b,
-                    epsilon_step=12.0,
-                    target_filter=_allow_no_furt_sabotage,
-                )
-                if cur_state.raw_used_bytes() != s_no_rs.raw_used_bytes():
-                    has_furt_rs = True
-                    dv_furt_rs = _paired_post_2_2_eval(cur_state, s_no_rs, 870_000, 43, 59)
-
+        nonlocal has_furt_rs, dv_furt_rs
+        _ = pre_2_2_snap
         if (
-            not has_eveil
-            and cur_state.tour <= 7
-            and cfg.nb_animaux_sauvages >= 1
-            and cur_state.total_gardien_pari_engaged() == cfg.n_players
+            cur_state.tour <= 7
+            and pre_2_1_snap is not None
+            and not has_furt_rs
+            and cur_state.get_depot_total_occupancy() >= 2
         ):
-            has_eveil = True
-            s_surv = pre_2_2_snap.clone()
-            resolve_step2_2_from_state(
-                s_surv,
+            s_no_rs = pre_2_1_snap.clone()
+            resolve_step2_full_with_ticks(
+                s_no_rs,
                 scorer,
                 k_max_passes=k_max_future,
                 epsilon_base=eps_b,
-                target_filter=_allow_no_gardien_2_2,
+                epsilon_step=12.0,
+                target_filter=_allow_no_depot,
             )
-            dv_eveil = _paired_post_2_2_eval(cur_state, s_surv, 830_000, 37, 43)
+            if cur_state.raw_used_bytes() != s_no_rs.raw_used_bytes():
+                has_furt_rs = True
+                dv_furt_rs = _paired_post_2_2_eval(cur_state, s_no_rs, 870_000, 43, 59)
 
     while True:
         steps += 1
@@ -1093,10 +1050,10 @@ def run_v6_1_causal_forks_on_config(
             )
             continue
 
-        # 3. Fork 4.1 : pose du Piège autonome par le propriétaire du rayon (>= 2 parcelles candidates)
+        # 3. Fork 5.2 : pose du Piège d'accalmie par le propriétaire du rayon (>= 2 parcelles candidates)
         if (
             not has_4_1_piege
-            and out.decision_type == DEC_POSE_PIEGE_FURTIVITE_4_1
+            and out.decision_type == DEC_PIEGE_ACCALMIE_5_2
             and len(out.options) >= 2
         ):
             has_4_1_piege = True
@@ -1236,7 +1193,7 @@ def run_v6_4_causal_forks_on_config(
     """Exécute la batterie causale v6.4/v6.5 (CRN apparié, zéro mutation noyau, familles à la carte)."""
     from bots.bot_b0 import choose_b0
     from engine.core_engine import (
-        DEC_POSE_PIEGE_FURTIVITE_4_1,
+        DEC_PIEGE_ACCALMIE_5_2,
         advance_step2_to_2_2,
         apply_step2_def1,
         clear_step2_pending_wait,
@@ -1341,14 +1298,8 @@ def run_v6_4_causal_forks_on_config(
     def _allow_no_reve_rank1(t: tuple[Any, ...], _is_f: bool) -> bool:
         return not (t[0] == "REVE_ACTIVATION" and len(t) >= 2 and int(t[1]) == 1)
 
-    def _allow_no_furt_piege(t: tuple[Any, ...], _is_f: bool) -> bool:
-        return not (t[0] == "FURTIVITE" and len(t) >= 3 and int(t[2]) == FURT_RIVE_PIEGE)
-
-    def _allow_no_furt_sabotage(t: tuple[Any, ...], _is_f: bool) -> bool:
-        return not (t[0] == "FURTIVITE" and len(t) >= 3 and int(t[2]) == FURT_RIVE_SABOTAGE)
-
-    def _allow_no_gardien_2_2(t: tuple[Any, ...], _is_f: bool) -> bool:
-        return t[0] != "GARDIEN_PARI"
+    def _allow_no_depot(t: tuple[Any, ...], _is_f: bool) -> bool:
+        return t[0] != "DEPOT"
 
     def _paired_eval(
         s_a: GameState, s_b: GameState, seed_offset: int, mult_s: int, mult_r: int
@@ -1462,93 +1413,28 @@ def run_v6_4_causal_forks_on_config(
         nonlocal has_v65_reve1, dv_v65_reve1
         nonlocal has_v65_sommeil_marche, dv_v65_sommeil_marche, dsom_v65_sommeil_marche
 
-        if want_furt and cur_state.tour <= 7 and pre_2_1_snap is not None:
-            if not has_furt_rp and any(
-                cur_state.get_furtivite_nb_def_rive(r_i, 1, FURT_RIVE_PIEGE) == 2
-                for r_i in range(cfg.n_players)
-            ):
-                s_no_rp = pre_2_1_snap.clone()
-                resolve_step2_full_with_ticks(
-                    s_no_rp,
-                    scorer,
-                    k_max_passes=k_max_future,
-                    epsilon_base=eps_b,
-                    epsilon_step=12.0,
-                    target_filter=_allow_no_furt_piege,
-                )
-                if cur_state.raw_used_bytes() != s_no_rp.raw_used_bytes():
-                    has_furt_rp = True
-                    dv_furt_rp = _paired_eval(cur_state, s_no_rp, 850_000, 41, 53)
+        if (
+            want_furt
+            and cur_state.tour <= 7
+            and pre_2_1_snap is not None
+            and not has_furt_rs
+            and cur_state.get_depot_total_occupancy() >= 2
+        ):
+            s_no_rs = pre_2_1_snap.clone()
+            resolve_step2_full_with_ticks(
+                s_no_rs,
+                scorer,
+                k_max_passes=k_max_future,
+                epsilon_base=eps_b,
+                epsilon_step=12.0,
+                target_filter=_allow_no_depot,
+            )
+            if cur_state.raw_used_bytes() != s_no_rs.raw_used_bytes():
+                has_furt_rs = True
+                dv_furt_rs = _paired_eval(cur_state, s_no_rs, 870_000, 43, 59)
 
-            sab_completed_rays = [
-                (
-                    r_i,
-                    cur_state.get_furtivite_nb_def_rive(r_i, 1, FURT_RIVE_SABOTAGE),
-                    cur_state.count_rooted_sentinels_on_ray(r_i),
-                )
-                for r_i in range(cfg.n_players)
-                if cur_state.get_furtivite_nb_def_rive(r_i, 1, FURT_RIVE_SABOTAGE) >= 1
-                and (
-                    cur_state.get_furtivite_nb_def_rive(r_i, 1, FURT_RIVE_SABOTAGE)
-                    + cur_state.count_rooted_sentinels_on_ray(r_i)
-                    >= 2
-                )
-            ]
-            if sab_completed_rays and ((not has_furt_rs) or (not has_furt_sent)):
-                has_sent_ray = any(s_cnt >= 1 for _, _, s_cnt in sab_completed_rays)
-                if (not has_furt_rs) or (has_sent_ray and not has_furt_sent):
-                    s_no_rs = pre_2_1_snap.clone()
-                    resolve_step2_full_with_ticks(
-                        s_no_rs,
-                        scorer,
-                        k_max_passes=k_max_future,
-                        epsilon_base=eps_b,
-                        epsilon_step=12.0,
-                        target_filter=_allow_no_furt_sabotage,
-                    )
-                    if cur_state.raw_used_bytes() != s_no_rs.raw_used_bytes():
-                        dv_rs_here = _paired_eval(cur_state, s_no_rs, 870_000, 43, 59)
-                        if not has_furt_rs:
-                            has_furt_rs = True
-                            dv_furt_rs = dv_rs_here
-                        if has_sent_ray and not has_furt_sent:
-                            has_furt_sent = True
-                            dv_furt_sent = dv_rs_here
-
-        # Éveil cumulatif v6.4/v6.5 (A + 1 Gardiens Face 2) et Pari Gardien général
-        if want_eveil and cur_state.tour <= 7 and cfg.nb_animaux_sauvages >= 1:
-            total_gp_engaged = cur_state.total_gardien_pari_engaged()
-            if total_gp_engaged >= 1:
-                face2_now = cur_state.count_face2_gardiens_on_track()
-                f1_bet_cases = sum(
-                    1
-                    for c_i in range(1, TRACK_LEN + 1)
-                    if cur_state.get_gardien_at_case(c_i)[0] > 0
-                    and cur_state.get_gardien_at_case(c_i)[1] == 1
-                    and cur_state.count_gardien_pari_defenders_at_case(c_i) >= 1
-                )
-                is_eveil_push = (f1_bet_cases >= 1) and (
-                    face2_now + f1_bet_cases >= cfg.nb_animaux_sauvages + 1
-                )
-                need_eveil_now = is_eveil_push and not has_eveil
-                need_gpari_now = not has_gpari
-                if need_eveil_now or need_gpari_now:
-                    s_surv = pre_2_2_snap.clone()
-                    resolve_step2_2_from_state(
-                        s_surv,
-                        scorer,
-                        k_max_passes=k_max_future,
-                        epsilon_base=eps_b,
-                        target_filter=_allow_no_gardien_2_2,
-                    )
-                    if cur_state.raw_used_bytes() != s_surv.raw_used_bytes():
-                        dv_gp_here = _paired_eval(cur_state, s_surv, 830_000, 37, 43)
-                        if need_eveil_now:
-                            has_eveil = True
-                            dv_eveil = dv_gp_here
-                        if need_gpari_now:
-                            has_gpari = True
-                            dv_gpari = dv_gp_here
+        # v7.0 : plus de pari Gardien en 2.2 (Piste-horloge directe)
+        _ = want_eveil
 
         # v6.5-A : Parer ou concéder une frappe Derrière pour refuser le gain d'un Rouge en Charge
         if want_v65_derriere and not has_v65_derriere and cur_state.tour <= 7 and pre_2_1_snap is not None:
@@ -1612,32 +1498,19 @@ def run_v6_4_causal_forks_on_config(
                             dv_v65_derriere_ch = -dv_here
                             break
 
-        # v6.5-C2 : Orientation du Perchoir de Vigie (CHAUD vs CALME avant 2.2 + présence vs absence après 2.2)
-        if want_v65_oiseau and cur_state.tour <= 7 and cfg.seat_of_peuple("O") is not None:
-            if not has_v65_perch_orient:
-                face_p, kind_p, idx_p, _lck_p = pre_2_2_snap.get_oiseau_perchoir_signal()
-                if face_p in (PERCHOIR_CHAUD, PERCHOIR_CALME):
-                    opp_face = PERCHOIR_CALME if face_p == PERCHOIR_CHAUD else PERCHOIR_CHAUD
-                    s_orig = pre_2_2_snap.clone()
-                    s_orig.set_oiseau_perchoir_signal(face_p, kind_p, idx_p, locked=True)
-                    s_flip = pre_2_2_snap.clone()
-                    s_flip.set_oiseau_perchoir_signal(opp_face, kind_p, idx_p, locked=True)
-                    resolve_step2_2_from_state(
-                        s_orig, scorer, k_max_passes=k_max_future, epsilon_base=eps_b
-                    )
-                    resolve_step2_2_from_state(
-                        s_flip, scorer, k_max_passes=k_max_future, epsilon_base=eps_b
-                    )
-                    if s_orig.raw_used_bytes() != s_flip.raw_used_bytes():
-                        has_v65_perch_orient = True
-                        dv_v65_perch_orient = _paired_eval(s_orig, s_flip, 987_000, 79, 97)
-            if not has_v65_perch_none:
-                face_c, _k_c, _i_c, _l_c = cur_state.get_oiseau_perchoir_signal()
-                if face_c in (PERCHOIR_CHAUD, PERCHOIR_CALME):
-                    s_no_perch = cur_state.clone()
-                    s_no_perch.set_oiseau_perchoir_signal(PERCHOIR_NONE, 0, 0, locked=False)
-                    has_v65_perch_none = True
-                    dv_v65_perch_none = _paired_eval(cur_state, s_no_perch, 989_000, 81, 99)
+        # v7.0 : Vigie neutre sans polarité (présence vs absence après 2.2)
+        if (
+            want_v65_oiseau
+            and cur_state.tour <= 7
+            and cfg.seat_of_peuple("O") is not None
+            and not has_v65_perch_none
+        ):
+            active_c, _k_c, _i_c, _l_c = cur_state.get_vigie_signal()
+            if active_c:
+                s_no_perch = cur_state.clone()
+                s_no_perch.set_vigie_signal(False, 0, 0, locked=False)
+                has_v65_perch_none = True
+                dv_v65_perch_none = _paired_eval(cur_state, s_no_perch, 989_000, 81, 99)
 
         # v6.5-E1 : Pose du Duel face DEFI (Mammifère)
         if want_v65_duel and not has_v65_duel_pose and cur_state.tour <= 7 and pre_2_1_snap is not None:
@@ -1648,12 +1521,7 @@ def run_v6_4_causal_forks_on_config(
                 if st_pre == DUEL_NONE:
                     s_no_duel.clear_duel()
                 else:
-                    s_no_duel.set_duel_state_at(
-                        r_pre,
-                        p_pre,
-                        st_pre,
-                        allow_route=cur_state.is_route_forestiere(r_pre, p_pre),
-                    )
+                    s_no_duel.set_duel_state_at(r_pre, p_pre, st_pre)
                 has_v65_duel_pose = True
                 dv_v65_duel_pose = _paired_eval(cur_state, s_no_duel, 1_010_000, 97, 107)
 
@@ -1677,7 +1545,11 @@ def run_v6_4_causal_forks_on_config(
                     has_v65_reve1 = True
                     dv_v65_reve1 = _paired_eval(cur_state, s_no_r1, 1_030_000, 103, 113)
 
-            if not has_v65_sommeil_marche and cur_state.total_reve_activation_engaged() >= 1:
+            reve_engaged_cnt = sum(
+                cur_state.count_reve_activation_defenders_at_case(c_i)
+                for c_i in range(1, TRACK_LEN + 1)
+            )
+            if not has_v65_sommeil_marche and reve_engaged_cnt >= 1:
                 s_no_reve_all = pre_2_1_snap.clone()
                 resolve_step2_full_with_ticks(
                     s_no_reve_all,
@@ -1733,7 +1605,7 @@ def run_v6_4_causal_forks_on_config(
             apply_choice(state, chosen_die)
             continue
 
-        # 0. Fork Chamanes 2.1 (Tambour vs Chant) dès la décision moteur DEC_HUMAIN_CHAMAN_2_1
+        # 0. Fork Chamanes 2.1 (Tambour vs Chant) dès l'entrée en 2.1 si H siège à la table
         if out.decision_type == DEC_HUMAIN_CHAMAN_2_1:
             chosen_ch = chooser(state, out)
             if want_chaman and not has_chaman and len(out.options) >= 2:
@@ -1750,6 +1622,37 @@ def run_v6_4_causal_forks_on_config(
                     )
             apply_choice(state, chosen_ch)
             continue
+
+        if (
+            want_chaman
+            and not has_chaman
+            and state.step == STEP_2_1_DEF1
+            and cfg.seat_of_peuple("H") is not None
+            and state.get_humain_chaman_archetype(0) == 0
+        ):
+            seat_h = cfg.seat_of_peuple("H")
+            assert seat_h is not None
+            req_ch = DecisionRequest(
+                decideur=seat_h,
+                decision_type=DEC_HUMAIN_CHAMAN_2_1,
+                options=(CHAMAN_TAMBOUR, CHAMAN_CHANT),
+                context={"tour": state.tour, "step": "2.1"},
+            )
+            chosen_ch = chooser(state, req_ch)
+            alt_ch = CHAMAN_CHANT if chosen_ch == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
+            has_chaman = True
+            s_ch_chosen = state.clone()
+            s_ch_chosen.set_humain_chaman_archetype(0, int(chosen_ch))
+            s_ch_chosen.set_humain_chaman_archetype(1, int(alt_ch))
+            s_ch_alt = state.clone()
+            s_ch_alt.set_humain_chaman_archetype(0, int(alt_ch))
+            s_ch_alt.set_humain_chaman_archetype(1, int(chosen_ch))
+            dv_chaman_chosen = _paired_eval(s_ch_chosen, s_ch_alt, 890_000, 47, 61)
+            dv_chaman_tmc = (
+                dv_chaman_chosen if chosen_ch == CHAMAN_TAMBOUR else -dv_chaman_chosen
+            )
+            state.set_humain_chaman_archetype(0, int(chosen_ch))
+            state.set_humain_chaman_archetype(1, int(alt_ch))
 
         # 1 & 2. Ancres 2.1 et 2.2 au target_tour
         if want_core and state.tour == target_tour and state.step == STEP_2_1_DEF1 and not has_2_1:
@@ -2037,11 +1940,11 @@ def run_v6_4_causal_forks_on_config(
             apply_choice(state, chosen_c)
             continue
 
-        # 4. Fork 4.1 Pose Piège
+        # 4. Fork 5.2 Pose Piège d'accalmie
         if (
             want_furt
             and not has_4_1_piege
-            and out.decision_type == DEC_POSE_PIEGE_FURTIVITE_4_1
+            and out.decision_type == DEC_PIEGE_ACCALMIE_5_2
             and len(out.options) >= 2
         ):
             has_4_1_piege = True
@@ -2162,6 +2065,7 @@ BENCHMARK_ASSISE_KEYS: tuple[str, ...] = (
     "N3-HEI",
     "N3-ERI",
     "N3-HER",
+    "N3-HMI",
     "N3-MOI",
     "N3-MRO",
     "N6-HEMROI",

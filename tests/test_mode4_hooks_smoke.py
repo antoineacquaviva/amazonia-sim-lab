@@ -1,21 +1,17 @@
-"""Smoke-tests dédiés aux prises d'accroche du futur Mode 4 (Panier 2 — 30 tuiles asymétriques).
+"""Smoke-tests dédiés aux prises d'accroche du Mode 4 v7.0 (30 tuiles actives).
 
-Vérifie que l'assainissement v6.1 a préservé intact l'ensemble du câblage Mode 4 :
+Vérifie que le socle v7.0 préserve l'intégralité du câblage Mode 4 :
 1. Sélection des 2*N tuiles actives selon le voisinage autour de la table (MATRICE_PAIRES)
    et gouvernance unitaire par peuple d'origine.
-2. Présence physique des Souches et hook `HOOK_REPOUSSE_FINALE` (0 de base en socle,
-   repousse active via tuile Mode 4 avec comptabilité `da_arbres_repousse_finale`).
-3. Déplacement de Rêve déclenché par pouvoir de tuile (`ADVANCE_REVE_LEFT`) et fin
-   `Sommeil du Contremaître` en 5.3 (bloc continu `1..k` -> `CAUSE_REVE_RANG_1`).
-4. Pipeline complet des Gardiens : ouverture (`HOOK_GARDIEN_OUVERTURE`), retournement
-   Face 1 -> Face 2 en 5.3 sur pari gagné, balayage à plat des cascades `1..6` sans
-   pile imbriquée (`sweep_gardiens`), Lois passives (`HOOK_5_LAW_QUERY`) et inversion
-   `min/max` de lecture du dé secret (`HOOK_1_3_LECTURE_DE`).
-5. Pouvoirs propres des Rêves (`HOOK_3_2_OUVERTURE_REVE`), Nids (`4.2` bloc indivisible
-   + `HOOK_4_2_NID_APRES_PROD`), Pièges localisés (`HOOK_5_APRES_PARADE_PIEGE`) et
-   synergies liées au Sabotage / Furtivité (`HOOK_4_1_FURTIVITE`).
+2. Repousse visuelle en frontière (`root_tile_on_frontier` + `apply_repousse_finale` +
+   comptabilité `da_arbres_repousse_finale`).
+3. Déplacement de Rêve (`verb_glisser_reve`) et fin `Sommeil du Contremaître` en Acte 2 (Tours 5–7).
+4. Piste-horloge directe (`sweep_gardiens`, inclinaison à 90°, zéro pari) et inversion
+   de lecture du dé secret via `HOOK_1_3_LECTURE_DE`.
+5. Pouvoirs propres des Rêves (`HOOK_3_2_OUVERTURE_REVE`), Nids (`4.2` + `HOOK_4_2_NID_APRES_PROD`),
+   et Pièges localisés (`HOOK_5_APRES_PARADE_PIEGE`).
 6. Parties complètes Mode 4 couvrant les 30 tuiles actives (`G1..G15`, `R1..R10`, `M1..M5`)
-   avec `B0`, `B1`, `B2` et invariants de conservation intacts.
+   avec `B0`, `B1`, `B2` et `mem_debt == 0`.
 """
 
 from __future__ import annotations
@@ -30,7 +26,6 @@ from bots.heuristic_engine import play_game_b1, play_game_b2
 from engine.core_engine import (
     _advance_continuation,
     _resolve_nid_block,
-    _run_step_3_2,
     apply_choice,
     resolve_single_machine_attack,
     step_until_decision,
@@ -40,40 +35,33 @@ from engine.primitives import (
     CAUSE_REVE_RANG_1,
     CAUSE_TOUR_8,
     HOOK_1_3_LECTURE_DE,
-    HOOK_4_1_FURTIVITE,
     HOOK_5_APRES_PARADE_PIEGE,
-    HOOK_REPOUSSE_FINALE,
     DecisionRequest,
     EffectHandler,
     GameOver,
     _RegistryStore,
     prim_mod_loi_du_coeur,
-    prim_permutation_piste,
     register_tile,
+    verb_glisser_reve,
 )
 from engine.state import (
-    CARD_SABOTAGE,
-    FACE_DEFINITIF,
-    FURT_RIVE_SABOTAGE,
+    LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_STATUS_NORMAL,
     MATRICE_PAIRES,
     PIEGE_ACTIF,
     STEP_1_3_DICE,
     STEP_2_1_DEF1,
-    STEP_3_2_REVEAL,
-    STEP_4_1_FURTIVITE,
     STEP_5_3_END_CHECK,
     SYNERGY_META,
-    TACTIQUES_SPEC,
     TILE_R_BASE,
+    TRIG_REVE,
     GameConfig,
     GameState,
     machine_card_code,
 )
 from engine.telemetry import TelemetryTracker
 
-# Cercles couvrant N=3..6 et l'intégralité des 15 paires de MATRICE_PAIRES (30 tuiles actives)
 ALL_30_TILES_CIRCLES: tuple[tuple[str, ...], ...] = (
     ("M", "R", "O"),
     ("M", "R", "H", "I"),
@@ -110,7 +98,6 @@ def test_panier2_2xn_adjacency_selection_and_unitary_governance() -> None:
         assert len(cfg.lisiere_slots) == 2 * n
         assert len(set(cfg.lisiere_slots)) == 2 * n
 
-        # Chaque paire adjacente (p_i, p_{i+1}) fournit exactement ses 2 tuiles de MATRICE_PAIRES
         for idx in range(n):
             p_left = peuples[idx]
             p_right = peuples[(idx + 1) % n]
@@ -119,7 +106,6 @@ def test_panier2_2xn_adjacency_selection_and_unitary_governance() -> None:
             assert actual_pair == expected_pair
             for tid in actual_pair:
                 seen_all_30.add(tid)
-                # Gouvernance unitaire : chaque tuile a un peuple d'origine présent à la table
                 _, origin_peuple, _ = SYNERGY_META[tid]
                 assert origin_peuple in (p_left, p_right)
                 gov_seat = cfg.seat_of_peuple(origin_peuple)
@@ -133,51 +119,38 @@ def test_panier2_2xn_adjacency_selection_and_unitary_governance() -> None:
     assert seen_all_30 == expected_30
 
 
-def test_panier2_souches_and_hook_repousse_finale() -> None:
-    """Souches physiques + HOOK_REPOUSSE_FINALE : 0 en socle, repousse active via tuile Mode 4."""
+def test_panier2_souches_and_repousse_finale_v7_0() -> None:
+    """Repousse visuelle en frontière ([2] sur G1) au décompte final + `da_arbres_repousse_finale`."""
+    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7402)
+    st = GameState(cfg)
+    st.tour = 8
+    slot_g1 = st.find_lisiere_slot_by_tile_id("G1")
+    assert slot_g1 is not None
+    st.set_lisiere_tile_state(slot_g1, LISIERE_CONSTRUCTED, 0)
+    st.root_tile_on_frontier(slot_g1)
+    st.set_parcel_arbres_souches(0, 2, 0, 2)  # 2 souches sur rayon M (0) -> +2 arbres repoussés
+    arbres_avant = st.total_arbres_plateau()
 
-    def _regrow_1_on_stump(state: GameState, _hook: str, ctx: dict[str, Any]) -> None:
-        _ = state
-        ctx["max_repousse"] = max(int(ctx["max_repousse"]), 1)
-
-    with _temporary_tile_hook("G10", "T_REP", (HOOK_REPOUSSE_FINALE,), _regrow_1_on_stump):
-        cfg = GameConfig(
-            n_players=4,
-            mode=4,
-            peuples=("M", "R", "O", "H"),
-            tile_profiles=(("G10", "T_REP"),),
-            exp_seed=7402,
-        )
-        st = GameState(cfg)
-        st.tour = 8
-        st.set_gardien_at_case(1, 10, face=1)  # G10 en jeu sur la piste des Gardiens
-        st.set_parcel_arbres_souches(0, 1, 0, 2)  # 2 souches -> +1 arbre repoussé
-        st.set_parcel_arbres_souches(1, 2, 1, 1)  # 1 souche -> +1 arbre repoussé
-        arbres_avant = st.total_arbres_plateau()
-
-        trk = TelemetryTracker()
-        st.step = STEP_5_3_END_CHECK
-        over = step_until_decision(st, telemetry=trk)
-        assert isinstance(over, GameOver)
-        assert over.cause_fin == CAUSE_TOUR_8
-        assert over.score_arbres == arbres_avant + 2
-        assert trk.summary().da_arbres_repousse_finale == 2
+    trk = TelemetryTracker()
+    st.step = STEP_5_3_END_CHECK
+    over = step_until_decision(st, telemetry=trk)
+    assert isinstance(over, GameOver)
+    assert over.cause_fin == CAUSE_TOUR_8
+    assert over.score_arbres == arbres_avant + 2
+    assert trk.summary().da_arbres_repousse_finale == 2
 
 
 def test_panier2_tile_driven_reve_advance_and_sommeil_contremaitre_5_3() -> None:
-    """Avancée d'un Rêve par pouvoir de tuile (`ADVANCE_REVE_LEFT`) et fin Sommeil `1..k` en 5.3."""
+    """Glissement d'un Rêve (`verb_glisser_reve`) et fin Sommeil `1–2` en Acte 2 (Tour 5)."""
     cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7403)
     st = GameState(cfg)
-    st.tour = 4
-    # 1 Peuple Onirique (H) -> 2 Rêves dans la partie (O-H et H-M) -> total_reves_partie == 2
+    st.tour = 5  # Acte 2 (Tours 5–7 uniquement)
     assert cfg.total_reves_partie == 2
-    # Placer R1 au rang 1 (idx 0) et R2 au rang 3 (idx 2) -> NON contigu -> pas de Sommeil
     st.set_tactique_at_rank(0, TILE_R_BASE + 1)
     st.set_tactique_at_rank(2, TILE_R_BASE + 2)
     assert st.is_sommeil_victory() is False
 
-    # Pouvoir de tuile Mode 4 faisant avancer R2 d'une case vers la gauche (idx 2 -> idx 1)
-    assert prim_permutation_piste(st, "ADVANCE_REVE_LEFT", rank_a=2) is True
+    assert verb_glisser_reve(st, 2) == 1
     assert st.get_tactique_at_rank(1) == TILE_R_BASE + 2
     assert st.is_sommeil_victory() is True
 
@@ -187,38 +160,21 @@ def test_panier2_tile_driven_reve_advance_and_sommeil_contremaitre_5_3() -> None
     assert over.cause_fin == CAUSE_REVE_RANG_1
 
 
-def test_panier2_gardiens_full_hooks_cascade_face2_and_passive_die_inversion() -> None:
-    """Ouverture Gardien, Face 1 -> Face 2 en 5.3, Résonance dernier pari 1..6, Lois passives & min/max dé."""
-    # 1) Cascade dernier pari -> Résonance + Face 1 -> Face 2 sur pari gagné en 5.3 (G10:A Matamata sur case 3 + G1:A sur case 6 Résonance)
+def test_panier2_gardiens_piste_horloge_and_passive_die_inversion() -> None:
+    """Piste-horloge directe (`sweep_gardiens` -> inclinaison 90°) & inversion de lecture du dé via `HOOK_1_3_LECTURE_DE`."""
     cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "E", "I"), exp_seed=7404)
     st = GameState(cfg)
     st.tour = 2
-    st.set_gardien_at_case(3, 10, face=1)  # G10:A Matamata (paire R-E) Sème 1 Écaille
-    st.set_gardien_at_case(6, 1, face=1)
-    st.place_defender_gardien_pari(0, 3, FACE_DEFINITIF)
-    st.place_defender_gardien_pari(1, 6, FACE_DEFINITIF)
-    ec_before = st.ecaille_deck_count + st.ecaille_pending_count
-
-    # Déclenchement case 3 -> ouvre G10:A (+1 Écaille, dernier pari -> allume case 6 Résonance -> ouvre G1:A !)
-    st.light_trigger(3)
+    st.set_gardien_at_case(TRIG_REVE, 10, tilted=False)  # G10 Matamata sur Rêve (case 2)
+    st.light_trigger(TRIG_REVE)
     opened = sweep_gardiens(st)
     while st._continuation:
         rem = _advance_continuation(st)
         if isinstance(rem, DecisionRequest):
             apply_choice(st, rem.options[0])
     assert opened >= 1
-    assert (st.ecaille_deck_count + st.ecaille_pending_count) == ec_before + 1
-    assert st.count_gardien_pari_defenders_at_case(3) == 0
-    assert st.count_gardien_pari_defenders_at_case(6) == 0
-    assert st.get_gardien_at_case(3) == (10, 1)  # Reste Face 1 jusqu'en 5.3
+    assert st.is_gardien_tilted(TRIG_REVE) is True
 
-    st.step = STEP_5_3_END_CHECK
-    res_53 = step_until_decision(st)
-    assert not isinstance(res_53, GameOver)
-    assert st.get_gardien_at_case(3) == (10, 2)  # Passé Face 2 en 5.3 sur pari gagné !
-    assert st.get_gardien_at_case(6) == (1, 2)
-
-    # 2) Loi passive d'inversion min/max de lecture du dé secret via HOOK_1_3_LECTURE_DE
     def _invert_die_to_max(state: GameState, _hook: str, ctx: dict[str, Any]) -> None:
         seat = int(ctx["seat"])
         card, d1, d2, _lec, bound = state.get_player_hand(seat)
@@ -236,7 +192,7 @@ def test_panier2_gardiens_full_hooks_cascade_face2_and_passive_die_inversion() -
         )
         st_d = GameState(cfg_d)
         st_d.tour = 1
-        st_d.set_gardien_at_case(2, 10, face=1)
+        st_d.set_gardien_at_case(TRIG_REVE, 10, tilted=False)
         for s in range(4):
             st_d.set_player_hand(s, machine_card_code(s, MACHINE_ABATTEUSE), 0, 0, 0, 0)
         st_d.step = STEP_1_3_DICE
@@ -254,49 +210,20 @@ def test_panier2_gardiens_full_hooks_cascade_face2_and_passive_die_inversion() -
         assert checked_diff >= 1
 
 
-def test_panier2_reves_nids_pieges_and_sabotage_hooks() -> None:
-    """Hooks propres des Rêves (3.2), Nids (4.2), Pièges localisés (5.1) et Furtivité/Sabotage (4.1)."""
-    # 1) Rêve R10:A (HOOK_3_2_OUVERTURE_REVE : Essaim spectral -> Bug rang 6 + Altérer mobile) & Nid M2:A (4.2 HOOK_4_2_NID_APRES_PROD)
+def test_panier2_nids_and_piege_hooks_v7_0() -> None:
+    """Hooks propres des Nids (4.2) et Pièges localisés (`HOOK_5_APRES_PARADE_PIEGE`)."""
     cfg = GameConfig(n_players=4, mode=4, peuples=("E", "I", "H", "R"), exp_seed=7406)
     st = GameState(cfg)
     st.tour = 2
-    st.set_tactique_at_rank(5, TILE_R_BASE + 10)
-    st.place_defender_reve_activation(0, 6, FACE_DEFINITIF)
-    st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
-    st.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 6, 6, 6, 0)
-    for s in (1, 2, 3):
-        st.set_player_hand(s, 0, 0, 0, 0, 0)
-    bugs_before = st.get_bugs_at_case(6)
-    st.step = STEP_3_2_REVEAL
-    _run_step_3_2(st)
-    while st._continuation:
-        rem = _advance_continuation(st)
-        if isinstance(rem, DecisionRequest):
-            ek = rem.context.get("effect_kind", "")
-            if ek == "R10_BRANCH":
-                apply_choice(st, ("SPECTRAL_BUG", 6))
-            elif ek == "R10_SPECTRAL_ALTER":
-                apply_choice(st, ("ALTERER", 0, MACHINE_ABATTEUSE))
-            else:
-                apply_choice(st, rem.options[0])
-    assert st.get_bugs_at_case(6) == bugs_before + 1
-    assert st.has_machine_alteration(0, MACHINE_ABATTEUSE) is True
-
-    # Bloc 4.2 Nid M2:A : production + HOOK_4_2_NID_APRES_PROD -> Semer 1 Écaille au sac !
-    st.set_parcel_nid(1, 1, 2, active_ce_tour=False)
-    st.set_parcel_insectes(1, 1, 0)
-    ec_before = st.ecaille_deck_count + st.ecaille_pending_count
+    st.set_parcel_nid(1, 3, 2, active_ce_tour=False)
+    st.set_parcel_insectes(1, 3, 0)
     _resolve_nid_block(st, 2)
     while st._continuation:
         rem_m2 = _advance_continuation(st)
         if isinstance(rem_m2, DecisionRequest):
-            if rem_m2.context.get("effect_kind") == "M2_PROD_REPTILE":
-                apply_choice(st, "SEMER_ECAILLE")
-            else:
-                apply_choice(st, ("FORET", 1, 1))
-    assert (st.ecaille_deck_count + st.ecaille_pending_count) == ec_before + 1
+            apply_choice(st, rem_m2.options[0])
+    assert st.get_parcel_insectes(1, 3) >= 1 or st.get_croc_parcel() is not None
 
-    # 2) Hooks HOOK_5_APRES_PARADE_PIEGE (Piège localisé) & HOOK_4_1_FURTIVITE (synergie Sabotage)
     observed_events: list[tuple[str, dict[str, Any]]] = []
 
     def _observer_handler(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
@@ -306,7 +233,7 @@ def test_panier2_reves_nids_pieges_and_sabotage_hooks() -> None:
     with _temporary_tile_hook(
         "G10",
         "T_OBS",
-        (HOOK_5_APRES_PARADE_PIEGE, HOOK_4_1_FURTIVITE),
+        (HOOK_5_APRES_PARADE_PIEGE,),
         _observer_handler,
     ):
         cfg_obs = GameConfig(
@@ -319,26 +246,14 @@ def test_panier2_reves_nids_pieges_and_sabotage_hooks() -> None:
         st_obs = GameState(cfg_obs)
         st_obs.tour = 2
         st_obs.paravents_ouverts = True
-        st_obs.set_gardien_at_case(1, 10, face=1)
-
-        # Déclenchement HOOK_5_APRES_PARADE_PIEGE sur parade par Piège autonome en (0, 2)
+        st_obs.set_gardien_at_case(TRIG_REVE, 10, tilted=False)
         st_obs.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
         st_obs.set_parcel_piege(0, 2, PIEGE_ACTIF)
-        resolve_single_machine_attack(st_obs, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
-
-        # Déclenchement HOOK_4_1_FURTIVITE (action == "SABOTAGE") sur Rive Sabotage gagnée (m(1) == 0)
-        for s in range(4):
-            st_obs.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
-        st_obs.place_defender_furtivite(0, 0, 1, FURT_RIVE_SABOTAGE, FACE_DEFINITIF)
-        st_obs.place_defender_furtivite(1, 0, 1, FURT_RIVE_SABOTAGE, FACE_DEFINITIF)
-        st_obs.set_parcel_insectes(3, 1, 1)  # Ancre 4.3
-        st_obs.step = STEP_4_1_FURTIVITE
-        _ = step_until_decision(st_obs)
+        # T1 = SUR_PLACE en PROFIL_A_V7 -> frappe (0, 2) piégée
+        resolve_single_machine_attack(st_obs, 0, MACHINE_ABATTEUSE, cfg_obs.tactique_spec(1))
 
     piege_ev = [c for h, c in observed_events if h == HOOK_5_APRES_PARADE_PIEGE]
-    furt_ev = [c for h, c in observed_events if h == HOOK_4_1_FURTIVITE]
     assert len(piege_ev) == 1 and piege_ev[0]["ray"] == 0 and piege_ev[0]["target_p"] == 2
-    assert len(furt_ev) == 1 and furt_ev[0]["action"] == "SABOTAGE" and furt_ev[0]["ray"] == 1
 
 
 def test_panier2_end_to_end_mode4_all_30_tiles_b0_b1_b2() -> None:
@@ -359,7 +274,6 @@ def test_panier2_end_to_end_mode4_all_30_tiles_b0_b1_b2() -> None:
             assert 1 <= over.tour_fin <= 8
             assert 0.0 <= over.ratio_arbres <= 1.0
             assert trk.summary().mem_debt_score == 0
-    # Et contrôle strict mem_debt == 0 en Mode 2 (socle blanc v6.1)
     cfg_m2 = GameConfig(n_players=4, mode=2, peuples=("M", "R", "H", "I"), exp_seed=7420)
     trk_m2 = TelemetryTracker()
     over_m2 = play_game_b2(GameState(cfg_m2), telemetry=trk_m2)

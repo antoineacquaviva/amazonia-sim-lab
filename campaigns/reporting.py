@@ -15,6 +15,7 @@ import math
 from typing import Any
 
 from campaigns.v65_comparison import render_v65_vs_v64_markdown_sections
+from campaigns.v70_reglette_comparison import render_v70_reglette_markdown_sections
 
 __all__ = (
     "build_executive_digest",
@@ -755,6 +756,35 @@ def build_executive_digest(
             if len(json.dumps(cand_v65, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
                 exec_d = cand_v65
 
+    v70_reg = enriched.get("v70_reglette_comparison")
+    if isinstance(v70_reg, dict) and v70_reg.get("profiles"):
+        v70_exec: dict[str, Any] = {
+            "reference_bot": v70_reg.get("reference_bot"),
+            "profiles": {},
+            "crn_paired_comparisons": v70_reg.get("crn_paired_comparisons") or {},
+        }
+        for p_code, p_info in (v70_reg.get("profiles") or {}).items():
+            g_ref = p_info.get("global_ref_bot") or {}
+            v70_exec["profiles"][p_code] = {
+                "pct_arbres": g_ref.get("pct_arbres"),
+                "cvar20_pct": g_ref.get("cvar20_pct"),
+                "dispersion_pts": (p_info.get("dispersion") or {}).get("dispersion_inter_assises_pts"),
+                "gap_3j_6j_pts": p_info.get("gap_3j_6j_pts"),
+                "planner_delta_pts": (p_info.get("planner_advantage") or {}).get("evaluated_delta_pts"),
+                "pct_eveil": g_ref.get("pct_eveil"),
+                "pct_end_t5": g_ref.get("pct_end_t5"),
+                "pct_blank_strikes": g_ref.get("pct_blank_strikes_total"),
+                "pct_ratissage": g_ref.get("pct_games_with_ratissage"),
+                "mean_physical_ops": g_ref.get("mean_physical_ops"),
+                "ops_per_decision": g_ref.get("ops_per_decision"),
+                "faux_dilemmes_gt90": (p_info.get("ockham_gt90") or {}).get("faux_dilemmes_gt90_count"),
+                "thresholds_summary": p_info.get("thresholds_summary"),
+            }
+        cand_v70 = dict(exec_d)
+        cand_v70["v70_reglette_summary"] = v70_exec
+        if len(json.dumps(cand_v70, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
+            exec_d = cand_v70
+
     return exec_d
 
 
@@ -1070,5 +1100,10 @@ def render_campaign_markdown_report(
     v65_comp_lines = render_v65_vs_v64_markdown_sections(digest)
     if v65_comp_lines:
         lines.extend(v65_comp_lines)
+
+    # 11. Comparatif CRN v7.0 des profils de Réglette (si présent)
+    v70_reg_lines = render_v70_reglette_markdown_sections(digest)
+    if v70_reg_lines:
+        lines.extend(v70_reg_lines)
 
     return "\n".join(lines).rstrip() + "\n"

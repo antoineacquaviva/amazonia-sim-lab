@@ -37,13 +37,13 @@ from scripts.build_studio_artifacts import compile_panels_v6_3_js
 from scripts.tiles_v6_3_schema import (
     PANELS_DIR,
     validate_tiles_canon_v6_3,
-    validate_tiles_canon_v6_5,
+    validate_tiles_canon_v7_0,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
 STUDIO_INDEX = ROOT / "docs" / "index.html"
 STUDIO_DATA = ROOT / "docs" / "data" / "amazonia_data_v6_0.js"
-CANON_V6_5_JS = ROOT / "docs" / "data" / "canon_v6_5_data.js"
+CANON_V7_0_JS = ROOT / "docs" / "data" / "canon_v7_0_data.js"
 STUDIO_LIVRET = ROOT / "docs" / "data" / "livret_v6_0.js"
 ILLUSTRATIONS_JS = ROOT / "docs" / "tile_illustrations_v6_2.js"
 EXPLORER_V6_2_JS = ROOT / "docs" / "explorer_v6_2.js"
@@ -56,10 +56,10 @@ _NODE_V63_HARNESS = r"""
 const fs = require('fs');
 const vm = require('vm');
 
-const [indexPath, dataPath, canon65Path, livretPath, illPath, exp62Path, panels63Path, exp63Path] = process.argv.slice(1);
+const [indexPath, dataPath, canon70Path, livretPath, illPath, exp62Path, panels63Path, exp63Path] = process.argv.slice(1);
 const html = fs.readFileSync(indexPath, 'utf8');
 const dataJs = fs.readFileSync(dataPath, 'utf8');
-const canon65Js = fs.readFileSync(canon65Path, 'utf8');
+const canon70Js = fs.readFileSync(canon70Path, 'utf8');
 const livretJs = fs.readFileSync(livretPath, 'utf8');
 const illJs = fs.readFileSync(illPath, 'utf8');
 const exp62Js = fs.readFileSync(exp62Path, 'utf8');
@@ -67,7 +67,7 @@ const panels63Js = fs.readFileSync(panels63Path, 'utf8');
 const exp63Js = fs.readFileSync(exp63Path, 'utf8');
 
 // Validation syntaxique stricte via new vm.Script()
-new vm.Script(canon65Js, { filename: canon65Path });
+new vm.Script(canon70Js, { filename: canon70Path });
 new vm.Script(panels63Js, { filename: panels63Path });
 new vm.Script(exp63Js, { filename: exp63Path });
 
@@ -83,7 +83,7 @@ function makeElement(id) {
     _innerHTML: '',
     _textContent: '',
     value: id === 'changelog-filter-select' ? 'ALL'
-         : id === 'diff-version-select' ? 'v6.4'
+         : id === 'diff-version-select' ? 'v6.5'
          : id === 'filter-family' || id === 'filter-peuple' || id === 'filter-scope' ? 'ALL'
          : id === 'filter-profile-letter' ? 'ALL_COMPARE'
          : '',
@@ -174,7 +174,7 @@ vm.createContext(sandbox);
 
 // Ordre exact du navigateur dans docs/index.html
 vm.runInContext(dataJs, sandbox, { filename: dataPath });
-vm.runInContext(canon65Js, sandbox, { filename: canon65Path });
+vm.runInContext(canon70Js, sandbox, { filename: canon70Path });
 vm.runInContext(livretJs, sandbox, { filename: livretPath });
 vm.runInContext(illJs, sandbox, { filename: illPath });
 vm.runInContext(exp62Js, sandbox, { filename: exp62Path });
@@ -188,6 +188,7 @@ const exp = sandbox.AmazoniaExplorerV63;
 if (!exp) throw new Error('AmazoniaExplorerV63 non exposé sur window');
 if (sandbox.AmazoniaExplorerV64 !== exp) throw new Error('AmazoniaExplorerV64 doit aliaser AmazoniaExplorerV63');
 if (sandbox.AmazoniaExplorerV65 !== exp) throw new Error('AmazoniaExplorerV65 doit aliaser AmazoniaExplorerV63');
+if (sandbox.AmazoniaExplorerV70 !== exp) throw new Error('AmazoniaExplorerV70 doit aliaser AmazoniaExplorerV63');
 
 const badTokenRe = /\b(?:NaN|undefined)\b/;
 function stripTags(htmlStr) {
@@ -199,12 +200,12 @@ function stripTags(htmlStr) {
 
 sandbox.refreshAllUI();
 
-// 0. État initial v6.5.0 : ouverture par défaut sur Canon v6.5 (Atomique), 30 cartes, tiroirs fermés
+// 0. État initial v7.0.0 : ouverture par défaut sur Canon v7.0, 30 cartes, versos Repousse, tiroirs fermés
 const initTb = getEl('explorer-v6-3-toolbar').innerHTML;
 const initGd = getEl('catalogue-grid').innerHTML;
 const initState = exp.getState();
 const initProse = stripTags(initTb + '\n' + initGd);
-const v65Radar = exp.computeHealthRadar('canon_v6_5');
+const v70Radar = exp.computeHealthRadar('canon_v7_0');
 const initCheck = {
   version: exp.VERSION,
   mode: initState.mode,
@@ -213,30 +214,35 @@ const initCheck = {
   radarTarget: initState.radarTarget,
   activeDrawer: initState.activeDrawer,
   hasSingleHealthPill: initTb.includes('data-health-pill="true"'),
-  healthStatusOk: initTb.includes('data-health-status="ok"') || v65Radar.overallStatus === 'ok',
+  healthStatusOk: initTb.includes('data-health-status="ok"') || v70Radar.overallStatus === 'ok',
   miniCount: (initGd.match(/data-component="mini-tuile"/g) || []).length,
   grandeCount: (initGd.match(/data-component="grande-carte"/g) || []).length,
+  versoRepousseCount: (initGd.match(/data-component="verso-repousse"/g) || []).length,
   loiCards: (initGd.match(/data-nature="LOI_PASSIVE"/g) || []).length,
   twistCards: (initGd.match(/data-twist="true"/g) || []).length,
   hasBad: badTokenRe.test(initTb + '\n' + initGd),
   hasSnake: (initTb + initGd).includes('\u{1F40D}'),
   hasRawPic: /\bPIC_[A-Z0-9_]+\b/.test(initProse),
   hasRawIcon: /\bICONE_[A-Z_]+\b/.test(initProse),
-  hasPlumbing: /\b(?:engine_sync_status|REFINED_V6_5|REFINED_V6_4|DESIGNED_V6_3|PASSE_2_AFFINE|PASSE_1_CREATIF|A_CODER|transition_python|mots_par_face)\b/.test(initProse),
+  hasPlumbing: /\b(?:engine_sync_status|REFINED_V7_0|REFINED_V6_5|REFINED_V6_4|DESIGNED_V6_3|PASSE_2_AFFINE|PASSE_1_CREATIF|A_CODER|transition_python|mots_par_face)\b/.test(initProse),
 };
 
-const canonV65RadarReport = {
-  elected: v65Radar.electedCount,
-  overallStatus: v65Radar.overallStatus,
-  twistsCount: v65Radar.twists.count,
-  twists2K3: Boolean(v65Radar.twists.triangles2K3),
-  loisCount: v65Radar.lois.count,
-  loisMax: v65Radar.lois.maxPerAssise,
-  eveilCount: v65Radar.eveil.count,
-  sommeilBorders: v65Radar.sommeil.coveredEBorders.length,
-  enracCount: v65Radar.enrac.count,
-  a0Status: v65Radar.a0.status,
-  orphans: v65Radar.synergies.orphans.length,
+const canonV70RadarReport = {
+  elected: v70Radar.electedCount,
+  overallStatus: v70Radar.overallStatus,
+  twistsCount: v70Radar.twists.count,
+  twistsForts: v70Radar.twists.fortsCount,
+  twistsLegers: v70Radar.twists.legersCount,
+  twists2K3: Boolean(v70Radar.twists.triangles2K3),
+  twistsUncovered: v70Radar.twists.uncoveredAssises.length,
+  loisCount: v70Radar.lois.count,
+  loisMax: v70Radar.lois.maxPerAssise,
+  eveilUncovered: v70Radar.eveil.uncoveredAssises.length,
+  sommeilUncovered: v70Radar.sommeil.uncoveredAssises.length,
+  repousseCount: v70Radar.enrac.count,
+  repousseErrors: v70Radar.enrac.repousseErrors.length,
+  a0Status: v70Radar.a0.status,
+  orphans: v70Radar.synergies.orphans.length,
 };
 
 // Repli automatique du bandeau global Studio sur switchTab('catalogue') puis restauration sur 'livret'
@@ -247,48 +253,49 @@ sandbox.switchTab('livret');
 const headerRestoredOnLivret = !getEl('header-collapsible-body').classList.contains('hidden');
 sandbox.switchTab('catalogue');
 
-// Guide des 31 pictogrammes v6.5 (zéro PIC_PLUME, PIC_PERCHOIR présent) + filtre picto
+// Guide des 28 pictogrammes v7.0 (PIC_VIGIE présent, zéro PIC_PLUME / PIC_PERCHOIR) + filtre picto
 exp.openPictoGuide();
-const guideHtmlV65 = getEl('catalogue-grid').innerHTML;
-const guideV65Check = {
-  cards_count: (guideHtmlV65.match(/class="x3-picto-guide-card"/g) || []).length,
-  has_bad: badTokenRe.test(guideHtmlV65),
-  has_plume: guideHtmlV65.includes('PIC_PLUME'),
-  has_perchoir: guideHtmlV65.includes('PIC_PERCHOIR'),
+const guideHtmlV70 = getEl('catalogue-grid').innerHTML;
+const guideV70Check = {
+  cards_count: (guideHtmlV70.match(/class="x3-picto-guide-card"/g) || []).length,
+  has_bad: badTokenRe.test(guideHtmlV70),
+  has_plume: guideHtmlV70.includes('PIC_PLUME'),
+  has_perchoir: guideHtmlV70.includes('PIC_PERCHOIR'),
+  has_vigie: guideHtmlV70.includes('PIC_VIGIE'),
 };
 exp.setPictoFilter('PIC_CROC');
 const crocPictoSlots = exp.getFilteredSlotIds();
 exp.resetFilters();
 
-const canonV65Global = vm.runInContext('CANON_V6_5', sandbox);
+const canonV70Global = vm.runInContext('CANON_V7_0', sandbox);
 const panelsV63 = vm.runInContext('PANELS_V6_3', sandbox);
 
-// Focus Ressource / Icône 1 clic sur Canon v6.5 (PERCHOIR, BLEU, ICONE_PIEGEAGE)
-exp.focusResource('PERCHOIR', 'canon_v6_5');
-const perchoirIndex = exp.computeResourceIndex('PERCHOIR', canonV65Global.tuiles_ciblees);
-exp.focusResource('BLEU', 'canon_v6_5');
-const bleuIndex = exp.computeResourceIndex('BLEU', canonV65Global.tuiles_ciblees);
+// Focus Ressource / Icône 1 clic sur Canon v7.0 (VIGIE, BLEU, ICONE_PIEGEAGE)
+exp.focusResource('VIGIE', 'canon_v7_0');
+const vigieIndex = exp.computeResourceIndex('VIGIE', canonV70Global.tuiles_ciblees, 'canon_v7_0');
+exp.focusResource('BLEU', 'canon_v7_0');
+const bleuIndex = exp.computeResourceIndex('BLEU', canonV70Global.tuiles_ciblees, 'canon_v7_0');
 const bleuHtml = getEl('catalogue-grid').innerHTML;
 const bleuHasPanel = bleuHtml.includes('data-resource-focus="BLEU"') && bleuHtml.includes('Producteurs') && bleuHtml.includes('Consommateurs');
-exp.focusResource('ICONE_PIEGEAGE', 'canon_v6_5');
-const piegIndex = exp.computeResourceIndex('ICONE_PIEGEAGE', canonV65Global.tuiles_ciblees);
+exp.focusResource('ICONE_PIEGEAGE', 'canon_v7_0');
+const piegIndex = exp.computeResourceIndex('ICONE_PIEGEAGE', canonV70Global.tuiles_ciblees, 'canon_v7_0');
 exp.clearResourceFocus();
 
-// Édition live sur Canon v6.5 + restauration + export strict buildCandidateCanonV65()
-exp.openEditor('G1', 'canon_v6_5');
-exp.updateEditorField('carte_joueur.titre_complet', 'Le Jaguar retouché v6.5');
+// Édition live sur Canon v7.0 + restauration + export strict buildCandidateCanonV70()
+exp.openEditor('G1', 'canon_v7_0');
+exp.updateEditorField('carte_joueur.titre_complet', 'Le Jaguar retouché v7.0');
 exp.saveEditorToCanon();
-const v65EditedHtml = getEl('catalogue-grid').innerHTML;
-const v65EditShowsModified = v65EditedHtml.includes('Le Jaguar retouché v6.5') && v65EditedHtml.includes('Modifié');
-exp.restoreOriginalSlot('G1', 'canon_v6_5');
-const candidateCanonV65Strict = exp.buildCandidateCanonV65();
+const v70EditedHtml = getEl('catalogue-grid').innerHTML;
+const v70EditShowsModified = v70EditedHtml.includes('Le Jaguar retouché v7.0') && v70EditedHtml.includes('Modifié');
+exp.restoreOriginalSlot('G1', 'canon_v7_0');
+const candidateCanonV70Strict = exp.buildCandidateCanonV70();
 
-// Simulateur de Table 3..6 Peuples par défaut sur Canon v6.5
+// Simulateur de Table 3..6 Peuples par défaut sur Canon v7.0
 exp.setMode('simulator');
 const simResults = {};
 for (const preset of ['N3-HEI', 'N3-ERO', 'N3-MRO', 'N6-HEMROI']) {
   exp.setSimPreset(preset);
-  const s = exp.analyzeTableSimulation(exp.getState().simPeuples, 'canon_v6_5');
+  const s = exp.analyzeTableSimulation(exp.getState().simPeuples, 'canon_v7_0');
   const sHtml = getEl('catalogue-grid').innerHTML;
   simResults[preset] = {
     canonKey: s.canonKey,
@@ -298,13 +305,17 @@ for (const preset of ['N3-HEI', 'N3-ERO', 'N3-MRO', 'N6-HEMROI']) {
     chainsCount: s.completeChains.length,
     isolatedCount: s.isolatedAmplifiers.length,
     loisCount: s.metrics.loisCount,
+    twistsCount: s.metrics.twistsCount,
     hasBad: badTokenRe.test(sHtml),
     hasWheelSvg: sHtml.includes('class="x3-wheel-svg"'),
-    hasPerchoirVigie: sHtml.includes('Perchoir de Vigie'),
+    hasVigie: sHtml.includes('Vigie'),
   };
 }
 
-// Archives lecture seule : Archive v6.4, Archive v6.3 (Passe 1) & Archive v6.2
+// Archives lecture seule : Archive v6.5 (Atomique), Archive v6.4, Archive v6.3 (Passe 1) & Archive v6.2
+exp.openListView('archive_v6_5');
+const archiveV65Html = getEl('catalogue-grid').innerHTML;
+const archiveV65Ok = archiveV65Html.includes('Archive v6.5') && archiveV65Html.includes('lecture seule') && !badTokenRe.test(archiveV65Html) && (archiveV65Html.match(/data-component="grande-carte"/g) || []).length === 30;
 exp.openListView('archive_v6_4');
 const archiveV64Html = getEl('catalogue-grid').innerHTML;
 const archiveV64Ok = !badTokenRe.test(archiveV64Html) && (archiveV64Html.match(/data-component="grande-carte"/g) || []).length === 30;
@@ -442,9 +453,9 @@ for (const sc of ['to_arbitrate', 'active_context', 'notes_and_edits', 'canon_su
   };
 }
 
-// Export & ré-import Workspace Antigravity v6.5 + Export candidat strict v6.3
+// Export & ré-import Workspace Antigravity v7.0 + Export candidat strict v6.3
 const exportedWorkspace = exp.buildAuthorWorkspaceExport();
-const storedRaw = storageMap['amazonia_atelier_v6_5_workspace_v1'] || null;
+const storedRaw = storageMap['amazonia_atelier_v7_0_workspace_v1'] || null;
 exp.restoreOriginalSlot('G1');
 const candidateCanonStrict = exp.buildCandidateCanonV63('panel_1');
 
@@ -455,8 +466,8 @@ const reimportedG1Title = exp.getWorkspace().slots.G1.custom_tile.carte_joueur.t
 console.log(JSON.stringify({
   ok: true,
   init_check: initCheck,
-  canon_v65_radar: canonV65RadarReport,
-  v65_edit_shows_modified: v65EditShowsModified,
+  canon_v70_radar: canonV70RadarReport,
+  v70_edit_shows_modified: v70EditShowsModified,
   duel_check: duelCheck,
   header_auto_collapse: {
     collapsed_on_catalogue: headerCollapsedOnCatalogue,
@@ -475,18 +486,19 @@ console.log(JSON.stringify({
   counts_by_n: countsByN,
   panel_radars: panelRadars,
   panel_renders: panelRenders,
-  picto_guide_v65: {
-    ...guideV65Check,
+  picto_guide_v70: {
+    ...guideV70Check,
     croc_slots_count: crocPictoSlots.length,
   },
   resource_focus: {
-    perchoir_consumers_or_producers: perchoirIndex.producers.length + perchoirIndex.consumersFloor.length + perchoirIndex.consumersSynergy.length,
+    vigie_consumers_or_producers: vigieIndex.producers.length + vigieIndex.consumersFloor.length + vigieIndex.consumersSynergy.length,
     bleu_has_panel: bleuHasPanel,
     bleu_producers: bleuIndex.producers.length,
     piegeage_producers: piegIndex.producers.length,
     piegeage_guardians: piegIndex.consumersIcon.length,
   },
   simulator: simResults,
+  archive_v65_ok: archiveV65Ok,
   archive_v64_ok: archiveV64Ok,
   archive_v63_ok: archiveV63Ok,
   archive_v62_ok: archiveV62Ok,
@@ -507,7 +519,7 @@ console.log(JSON.stringify({
   workspace_schema: exportedWorkspace.schema_version,
   workspace_reimported_g1_modified: reimportedG1Modified,
   workspace_reimported_g1_title: reimportedG1Title,
-  candidate_canon_v65_strict: candidateCanonV65Strict,
+  candidate_canon_v70_strict: candidateCanonV70Strict,
   candidate_canon_strict: candidateCanonStrict,
 }));
 """
@@ -521,7 +533,7 @@ def _run_v63_harness() -> dict[str, Any]:
             _NODE_V63_HARNESS,
             str(STUDIO_INDEX),
             str(STUDIO_DATA),
-            str(CANON_V6_5_JS),
+            str(CANON_V7_0_JS),
             str(STUDIO_LIVRET),
             str(ILLUSTRATIONS_JS),
             str(EXPLORER_V6_2_JS),
@@ -534,7 +546,7 @@ def _run_v63_harness() -> dict[str, Any]:
         check=False,
     )
     assert proc.returncode == 0, (
-        f"Échec du harnais Node vm Explorateur v6.5.0 :\n"
+        f"Échec du harnais Node vm Explorateur v7.0.0 :\n"
         f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     )
     lines = [line for line in proc.stdout.strip().splitlines() if line.strip()]
@@ -542,8 +554,8 @@ def _run_v63_harness() -> dict[str, Any]:
 
 
 def test_v63_studio_files_utf8_lf_and_index_wiring() -> None:
-    """Vérifie UTF-8 sans BOM, fins LF et branchement propre (v6.5 + archives) dans docs/index.html."""
-    for path in (CANON_V6_5_JS, PANELS_V6_3_JS, EXPLORER_V6_3_JS, EXPLORER_V6_3_CSS, STUDIO_INDEX):
+    """Vérifie UTF-8 sans BOM, fins LF et branchement propre (v7.0 + archives) dans docs/index.html."""
+    for path in (CANON_V7_0_JS, PANELS_V6_3_JS, EXPLORER_V6_3_JS, EXPLORER_V6_3_CSS, STUDIO_INDEX):
         assert path.is_file(), f"Fichier attendu manquant : {path}"
         raw = path.read_bytes()
         assert not raw.startswith(b"\xef\xbb\xbf"), f"BOM UTF-8 interdit dans {path.name}"
@@ -553,15 +565,15 @@ def test_v63_studio_files_utf8_lf_and_index_wiring() -> None:
     html = STUDIO_INDEX.read_text(encoding="utf-8")
     assert 'href="explorer_v6_3.css"' in html
     assert 'id="explorer-v6-3-toolbar"' in html
-    canon65_tag = '<script src="data/canon_v6_5_data.js"></script>'
+    canon70_tag = '<script src="data/canon_v7_0_data.js"></script>'
     livret_tag = '<script src="data/livret_v6_0.js"></script>'
     panels_tag = '<script src="data/panels_v6_3_data.js"></script>'
     exp_tag = '<script src="explorer_v6_3.js"></script>'
-    assert canon65_tag in html
+    assert canon70_tag in html
     assert livret_tag in html
     assert panels_tag in html
     assert exp_tag in html
-    assert html.index(canon65_tag) < html.index(livret_tag)
+    assert html.index(canon70_tag) < html.index(livret_tag)
     assert html.index(panels_tag) < html.index(exp_tag)
     assert "AmazoniaExplorerV63" in html
 
@@ -594,43 +606,48 @@ def test_compile_panels_embeds_initial_workspace_and_audit_ignores_it(tmp_path: 
 
 
 def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() -> None:
-    """Valide l'Explorateur v6.5.0 (Canon v6.5 par défaut, 31 pictos, Simulateur, Archives, Duel & exports stricts)."""
+    """Valide l'Explorateur v7.0.0 (Canon v7.0 par défaut, 28 pictos, versos Repousse, Simulateur, Archive v6.5, Duel & exports stricts)."""
     payload = _run_v63_harness()
     assert payload["ok"] is True
 
-    # 0. Entrée par défaut = Canon v6.5 (Atomique), 30 cartes, tiroirs fermés, zéro plomberie
+    # 0. Entrée par défaut = Canon v7.0, 30 cartes + 30 versos Repousse, tiroirs fermés, zéro plomberie
     ic = payload["init_check"]
-    assert ic["version"] == "6.5.0"
+    assert ic["version"] == "7.0.0"
     assert ic["mode"] == "list"
-    assert ic["listSource"] == "canon_v6_5"
-    assert ic["simSource"] == "canon_v6_5"
-    assert ic["radarTarget"] == "canon_v6_5"
+    assert ic["listSource"] == "canon_v7_0"
+    assert ic["simSource"] == "canon_v7_0"
+    assert ic["radarTarget"] == "canon_v7_0"
     assert ic["activeDrawer"] is None
     assert ic["hasSingleHealthPill"] is True
     assert ic["healthStatusOk"] is True
     assert ic["miniCount"] == 30
     assert ic["grandeCount"] == 30
-    assert ic["loiCards"] == 3
-    assert ic["twistCards"] == 6
+    assert ic["versoRepousseCount"] == 30
+    assert ic["loiCards"] == 2
+    assert ic["twistCards"] == 12
     assert ic["hasBad"] is False
     assert ic["hasSnake"] is False
     assert ic["hasRawPic"] is False
     assert ic["hasRawIcon"] is False
     assert ic["hasPlumbing"] is False
 
-    r65 = payload["canon_v65_radar"]
-    assert r65["elected"] == 30
-    assert r65["overallStatus"] == "ok"
-    assert r65["twistsCount"] == 6
-    assert r65["twists2K3"] is True
-    assert r65["loisCount"] == 3
-    assert r65["loisMax"] <= 2
-    assert r65["eveilCount"] == 13
-    assert r65["sommeilBorders"] == 4
-    assert r65["enracCount"] == 4
-    assert r65["a0Status"] == "ok"
-    assert r65["orphans"] == 0
-    assert payload["v65_edit_shows_modified"] is True
+    r70 = payload["canon_v70_radar"]
+    assert r70["elected"] == 30
+    assert r70["overallStatus"] == "ok"
+    assert r70["twistsCount"] == 12
+    assert r70["twistsForts"] == 6
+    assert r70["twistsLegers"] == 6
+    assert r70["twists2K3"] is True
+    assert r70["twistsUncovered"] == 0
+    assert r70["loisCount"] == 2
+    assert r70["loisMax"] <= 2
+    assert r70["eveilUncovered"] == 0
+    assert r70["sommeilUncovered"] == 0
+    assert r70["repousseCount"] == 30
+    assert r70["repousseErrors"] == 0
+    assert r70["a0Status"] == "ok"
+    assert r70["orphans"] == 0
+    assert payload["v70_edit_shows_modified"] is True
 
     # Repli bandeau auto
     hac = payload["header_auto_collapse"]
@@ -638,44 +655,49 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert "Afficher le bandeau" in hac["btn_on_catalogue"]
     assert hac["restored_on_livret"] is True
 
-    # Guide des 31 pictogrammes v6.5 (sans PIC_PLUME)
-    pg = payload["picto_guide_v65"]
-    assert pg["cards_count"] == 31
+    # Guide des 28 pictogrammes v7.0 (PIC_VIGIE présent, sans PIC_PLUME ni PIC_PERCHOIR)
+    pg = payload["picto_guide_v70"]
+    assert pg["cards_count"] == 28
     assert pg["has_bad"] is False
     assert pg["has_plume"] is False
-    assert pg["has_perchoir"] is True
+    assert pg["has_perchoir"] is False
+    assert pg["has_vigie"] is True
     assert pg["croc_slots_count"] >= 1
 
-    # Focus Ressource / Icône sur Canon v6.5
+    # Focus Ressource / Icône sur Canon v7.0
     rf = payload["resource_focus"]
-    assert rf["perchoir_consumers_or_producers"] >= 1
+    assert rf["vigie_consumers_or_producers"] >= 1
     assert rf["bleu_has_panel"] is True
     assert rf["bleu_producers"] >= 1
     assert rf["piegeage_producers"] >= 1
     assert rf["piegeage_guardians"] >= 1
 
-    # Simulateur de Table 3..6 Peuples sur Canon v6.5
+    # Simulateur de Table 3..6 Peuples sur Canon v7.0
     sim = payload["simulator"]
     assert sim["N3-HEI"]["tilesCount"] == 6
     assert sim["N3-HEI"]["modules"] == {"gardiens": False, "reves": True, "essaim": True}
     assert sim["N3-HEI"]["accessoriesCount"] == 3
+    assert sim["N3-HEI"]["twistsCount"] >= 2
     assert sim["N3-HEI"]["hasWheelSvg"] is True
     assert sim["N3-HEI"]["hasBad"] is False
 
     assert sim["N3-ERO"]["tilesCount"] == 6
-    assert sim["N3-ERO"]["hasPerchoirVigie"] is True
+    assert sim["N3-ERO"]["hasVigie"] is True
+    assert sim["N3-ERO"]["twistsCount"] >= 2
     assert sim["N3-ERO"]["hasBad"] is False
 
     assert sim["N3-MRO"]["tilesCount"] == 6
     assert sim["N3-MRO"]["modules"] == {"gardiens": True, "reves": False, "essaim": False}
+    assert sim["N3-MRO"]["twistsCount"] >= 2
 
     assert sim["N6-HEMROI"]["tilesCount"] == 12
     assert sim["N6-HEMROI"]["accessoriesCount"] == 6
     assert sim["N6-HEMROI"]["chainsCount"] >= 1
-    assert sim["N6-HEMROI"]["hasPerchoirVigie"] is True
+    assert sim["N6-HEMROI"]["hasVigie"] is True
     assert sim["N6-HEMROI"]["hasBad"] is False
 
-    # Archives lecture seule (v6.4 + v6.3 Passe 1 + v6.2)
+    # Archives lecture seule (v6.5 + v6.4 + v6.3 Passe 1 + v6.2)
+    assert payload["archive_v65_ok"] is True
     assert payload["archive_v64_ok"] is True
     assert payload["archive_v63_ok"] is True
     assert payload["archive_v62_ok"] is True
@@ -741,7 +763,7 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert payload["canon_radar_mixed_twist_2k3"] is False
     assert payload["canon_shows_modified_badge"] is True
 
-    # Briefs Gemini (4 périmètres, zéro code brut) & Persistance Workspace v6.5
+    # Briefs Gemini (4 périmètres, zéro code brut) & Persistance Workspace v7.0
     gb = payload["gemini_briefs"]
     for sc in ("to_arbitrate", "active_context", "notes_and_edits", "canon_summary"):
         assert gb[sc]["words"] > 20
@@ -752,16 +774,16 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert gb["notes_and_edits"]["containsG1Note"] is True
 
     assert payload["workspace_saved_in_localstorage"] is True
-    assert payload["workspace_schema"] == "6.5.0-workspace"
+    assert payload["workspace_schema"] == "7.0.0-workspace"
     assert payload["workspace_reimported_g1_modified"] is True
     assert payload["workspace_reimported_g1_title"] == "Le Jaguar hybride des rives"
 
-    # Pont Antigravity v6.5 : export navigateur tiles_canon_v6_5.json passe strict Python + audit_197 !
-    cand65 = payload["candidate_canon_v65_strict"]
-    schema65_errs = validate_tiles_canon_v6_5(cand65, strict=True)
-    assert schema65_errs == [], f"Export tiles_canon_v6_5.json invalide : {schema65_errs}"
-    audit65_rep = audit_tiles_catalog_197(cand65, allow_draft=False)
-    assert audit65_rep["verdict_global"] == "OK", f"Audit 197 v6.5 échoué : {audit65_rep['errors']}"
+    # Pont Antigravity v7.0 : export navigateur tiles_canon_v7_0.json passe strict Python + audit_197 !
+    cand70 = payload["candidate_canon_v70_strict"]
+    schema70_errs = validate_tiles_canon_v7_0(cand70, strict=True)
+    assert schema70_errs == [], f"Export tiles_canon_v7_0.json invalide : {schema70_errs}"
+    audit70_rep = audit_tiles_catalog_197(cand70, allow_draft=False)
+    assert audit70_rep["verdict_global"] == "OK", f"Audit 197 v7.0 échoué : {audit70_rep['errors']}"
 
     # Pont Antigravity v6.3 archive : export navigateur tiles_canon_v6_3.json toujours strictement valide
     cand = payload["candidate_canon_strict"]

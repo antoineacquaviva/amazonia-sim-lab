@@ -1,0 +1,448 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amazonia-sim-lab/contracts/tiles_canon_v7_0.schema.json",
+  "title": "Amazonia : Dernier Rempart — Contrat Bi-Composant des 30 Tuiles de Synergie (v7.0)",
+  "description": "Schéma formel du catalogue canonique v7.0 (P5_12233, 30 emplacements orientés Origine>Voisin, 28 pictogrammes distincts, face unique de pouvoir + verso Repousse visuel sans texte [1]/[2]/[1+1], Piste-horloge 6 icônes directes, 6 Twists Forts 2K3 + 6 Twists Légers C6 + 3 Alliances 3K2, 2 Lois passives max). Zéro limite de mots (invariant I07).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_meta",
+    "referentiel_pictogrammes",
+    "casting_gardiens_verrouille",
+    "carte_des_roles",
+    "rapport_audit_197",
+    "tuiles_ciblees"
+  ],
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projet",
+        "schema_version",
+        "socle_verrouille",
+        "cadrage_source",
+        "etape_active",
+        "statut_global",
+        "genere_le",
+        "slots_count",
+        "c02_supprime"
+      ],
+      "properties": {
+        "projet": { "type": "string", "minLength": 1 },
+        "schema_version": { "type": "string", "pattern": "^7\\.0\\." },
+        "socle_verrouille": { "type": "string", "const": "7.0.0" },
+        "cadrage_source": { "type": "string", "const": "docs/sources_v7/tuiles_v7.md" },
+        "etape_active": {
+          "type": "string",
+          "enum": [
+            "LOT_2_CONTRATS_V7_0",
+            "LOT_3_NOYAU_ET_30_TUILES_V7_0",
+            "LOT_4_STUDIO_V7_0"
+          ]
+        },
+        "statut_global": {
+          "type": "string",
+          "enum": [
+            "CONTRAT_V7_0",
+            "ACTIVE_VERIFIED"
+          ]
+        },
+        "genere_le": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "slots_count": { "type": "integer", "const": 30 },
+        "c02_supprime": { "type": "boolean", "const": true },
+        "panel_id": { "type": "string", "minLength": 1 },
+        "source_modele": { "type": "string" },
+        "murs_porteurs_verrouilles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "M1_TEMPS_BATAILLE",
+              "M2_CONSERVATION_THERMIQUE",
+              "M3_INTEGRITE_PLATEAU_ET_ICONES",
+              "M4_AUTONOMIE_PLANCHER_SOLO"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "note_retrocompatibilite": { "type": "string" }
+      }
+    },
+    "referentiel_pictogrammes": {
+      "type": "object",
+      "minProperties": 28,
+      "maxProperties": 28,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "categorie", "libelle", "symbole"],
+        "properties": {
+          "code": { "type": "string", "pattern": "^PIC_[A-Z0-9_]+$" },
+          "categorie": {
+            "type": "string",
+            "enum": [
+              "PISTE_HORLOGE",
+              "NATURE",
+              "ACTIONS_COEUR",
+              "TOPOLOGIE_SUPPORTS",
+              "ACCESSOIRES_ET_NIDS"
+            ]
+          },
+          "libelle": { "type": "string", "minLength": 1 },
+          "symbole": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "casting_gardiens_verrouille": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "G1", "G2", "G3", "G4", "G5",
+        "G6", "G7", "G8", "G9", "G10",
+        "G11", "G12", "G13", "G14", "G15"
+      ],
+      "patternProperties": {
+        "^G([1-9]|1[0-5])$": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["alias_oriente", "nom_animal", "origine", "voisin"],
+          "properties": {
+            "alias_oriente": { "type": "string", "pattern": "^[MRO]>[HEMROI]$" },
+            "nom_animal": { "type": "string", "minLength": 2 },
+            "origine": { "type": "string", "enum": ["M", "R", "O"] },
+            "voisin": { "type": "string", "enum": ["H", "E", "M", "R", "O", "I"] }
+          }
+        }
+      }
+    },
+    "carte_des_roles": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["statut", "roles"],
+      "properties": {
+        "statut": { "type": "string" },
+        "roles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "twists_forts_2K3",
+            "twists_legers_C6",
+            "alliances_3K2",
+            "leviers_reve",
+            "lois_passives",
+            "autonomie_A0",
+            "passerelles_horloge"
+          ],
+          "properties": {
+            "twists_forts_2K3": { "type": "array", "items": { "type": "string" } },
+            "twists_legers_C6": { "type": "array", "items": { "type": "string" } },
+            "alliances_3K2": { "type": "array", "items": { "type": "string" } },
+            "leviers_reve": { "type": "array", "items": { "type": "string" } },
+            "lois_passives": { "type": "array", "items": { "type": "string" } },
+            "autonomie_A0": { "type": "array", "items": { "type": "string" } },
+            "passerelles_horloge": { "type": "array", "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    "rapport_audit_197": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["verdict_global", "c02_word_count_purged"],
+      "properties": {
+        "verdict_global": { "type": "string" },
+        "c02_word_count_purged": { "type": "boolean", "const": true }
+      }
+    },
+    "tuiles_ciblees": {
+      "type": "object",
+      "minProperties": 30,
+      "maxProperties": 30,
+      "additionalProperties": false,
+      "required": [
+        "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10",
+        "G11", "G12", "G13", "G14", "G15",
+        "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10",
+        "M1", "M2", "M3", "M4", "M5"
+      ],
+      "patternProperties": {
+        "^(G([1-9]|1[0-5])|R([1-9]|10)|M[1-5])$": {
+          "$ref": "#/$defs/tile_v7_0"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "peuple_code": {
+      "type": "string",
+      "enum": ["H", "E", "M", "R", "O", "I"]
+    },
+    "icone_horloge": {
+      "type": "string",
+      "enum": [
+        "ICONE_SABOTAGE",
+        "ICONE_REVE",
+        "ICONE_INSECTE",
+        "ICONE_PIEGEAGE",
+        "ICONE_PARADE",
+        "ICONE_ALERTE"
+      ]
+    },
+    "role_porte_v7": {
+      "type": "string",
+      "enum": [
+        "CARREFOUR",
+        "ALLIANCE",
+        "LEVIER_REVE",
+        "LOI_PASSIVE",
+        "AUTONOMIE_A0",
+        "TWIST_FORT",
+        "TWIST_LEGER"
+      ]
+    },
+    "verso_repousse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["motif", "arbres_origine", "arbres_voisin", "label_visuel"],
+      "properties": {
+        "motif": { "type": "string", "enum": ["[1]", "[2]", "[1+1]"] },
+        "arbres_origine": { "type": "integer", "enum": [1, 2] },
+        "arbres_voisin": { "type": "integer", "enum": [0, 1] },
+        "label_visuel": { "type": "string", "minLength": 1 }
+      }
+    },
+    "temoin_v7_0": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "resume", "etat_attendu_verifie", "statut"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(G([1-9]|1[0-5])|R([1-9]|10)|M[1-5])_T[1-3]$" },
+        "resume": { "type": "string", "minLength": 1 },
+        "etat_attendu_verifie": { "type": "object" },
+        "statut": { "type": "string", "enum": ["A_CODER", "OK"] }
+      }
+    },
+    "tile_v7_0": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "alias_oriente",
+        "famille",
+        "origine",
+        "voisin",
+        "couple",
+        "cycle",
+        "cablage",
+        "icones_horloge",
+        "roles_portes",
+        "est_twist",
+        "twist_niveau",
+        "verso_repousse",
+        "vecteurs",
+        "entrees_plancher",
+        "entrees_synergie",
+        "entrees",
+        "sorties",
+        "nature",
+        "declencheurs_amorces",
+        "tags",
+        "tuile_plateau",
+        "carte_joueur",
+        "temoins",
+        "heuristique_bot",
+        "engine_sync_status",
+        "statut_conception"
+      ],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(G([1-9]|1[0-5])|R([1-9]|10)|M[1-5])$" },
+        "alias_oriente": { "type": "string", "pattern": "^[HEMROI]>[HEMROI]$" },
+        "famille": { "type": "string", "enum": ["GARDIEN", "REVE", "CROISSANCE"] },
+        "origine": { "$ref": "#/$defs/peuple_code" },
+        "voisin": { "$ref": "#/$defs/peuple_code" },
+        "couple": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/peuple_code" },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "cycle": {
+          "type": "string",
+          "enum": ["FACE_UNIQUE_HORLOGE", "SIMPLE_CONTINU", "PASSIF_CONTINU"]
+        },
+        "cablage": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "items": { "type": "integer", "minimum": 1, "maximum": 6 },
+              "minItems": 1,
+              "maxItems": 2,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "icones_horloge": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/icone_horloge" },
+              "minItems": 1,
+              "maxItems": 2,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "roles_portes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/role_porte_v7" },
+          "uniqueItems": true
+        },
+        "est_twist": { "type": "boolean" },
+        "twist_niveau": {
+          "type": "string",
+          "enum": ["AUCUN", "FORT", "LEGER"]
+        },
+        "verso_repousse": { "$ref": "#/$defs/verso_repousse" },
+        "vecteurs": { "type": "string", "minLength": 1 },
+        "entrees": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+          "uniqueItems": true
+        },
+        "entrees_plancher": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+          "uniqueItems": true
+        },
+        "entrees_synergie": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+          "uniqueItems": true
+        },
+        "sorties": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+          "uniqueItems": true
+        },
+        "nature": { "type": "string", "enum": ["ACTION", "LOI_PASSIVE"] },
+        "declencheurs_amorces": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/icone_horloge" },
+          "uniqueItems": true
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^[A-Z0-9_]+$" },
+          "uniqueItems": true
+        },
+        "tuile_plateau": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "nom_court",
+            "fenetre_badge",
+            "icone_conseillee",
+            "icones_autorisees",
+            "pictogrammes",
+            "mots_cles_plateau",
+            "resume_plateau",
+            "verso_repousse"
+          ],
+          "properties": {
+            "nom_court": { "type": "string", "minLength": 1 },
+            "fenetre_badge": { "type": "string", "minLength": 1 },
+            "icone_conseillee": {
+              "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/icone_horloge" }]
+            },
+            "icones_autorisees": {
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/icone_horloge" },
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "uniqueItems": true
+                }
+              ]
+            },
+            "pictogrammes": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^PIC_[A-Z0-9_]+$" },
+              "minItems": 2,
+              "maxItems": 4,
+              "uniqueItems": true
+            },
+            "mots_cles_plateau": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["face_1", "face_2", "enracine"],
+              "properties": {
+                "face_1": { "type": "string", "minLength": 1 },
+                "face_2": { "type": "null" },
+                "enracine": { "type": "null" }
+              }
+            },
+            "resume_plateau": { "type": "string", "minLength": 1 },
+            "verso_repousse": { "$ref": "#/$defs/verso_repousse" }
+          }
+        },
+        "carte_joueur": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "titre_complet",
+            "entite_illustree",
+            "brief_illustration",
+            "pitch_ambiance",
+            "texte_regle",
+            "decision_et_renoncement"
+          ],
+          "properties": {
+            "titre_complet": { "type": "string", "minLength": 1 },
+            "entite_illustree": { "type": "string", "minLength": 1 },
+            "brief_illustration": { "type": "string", "minLength": 1 },
+            "pitch_ambiance": { "type": "string", "minLength": 1 },
+            "texte_regle": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["face_1", "face_2", "enracine"],
+              "properties": {
+                "face_1": { "type": "string", "minLength": 1 },
+                "face_2": { "type": "null" },
+                "enracine": { "type": "null" }
+              }
+            },
+            "decision_et_renoncement": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["choix", "renoncement"],
+              "properties": {
+                "choix": { "type": "string", "minLength": 1 },
+                "renoncement": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
+        "temoins": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/temoin_v7_0" },
+          "minItems": 1,
+          "maxItems": 3
+        },
+        "heuristique_bot": { "type": "string", "minLength": 1 },
+        "engine_sync_status": {
+          "type": "string",
+          "enum": ["CONTRAT_V7_0", "ACTIVE_VERIFIED"]
+        },
+        "statut_conception": {
+          "type": "string",
+          "enum": ["CONTRAT_V7_0", "VALIDE_V7_0"]
+        }
+      }
+    }
+  }
+}

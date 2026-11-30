@@ -27,15 +27,16 @@ from bots.human_eval import (
     write_human_traces_jsonl,
 )
 from engine.core_engine import (
-    DEC_BOUCLIER_LISIERE_5_3,
     DEC_CHOIX_CASE_GARDIEN,
     DEC_DEPLOIEMENT_NID_4_2,
     DEC_ENRACINEMENT_6_1,
     DEC_HUMAIN_CHAMAN_2_1,
+    DEC_LIBERATION_DEPOT_3_1,
     DEC_MAMMIFERE_DUEL_2,
     DEC_OISEAU_CHOIX_DE_1_3,
-    DEC_OISEAU_PERCHOIR_1_1,
-    DEC_OISEAU_PLUME_2,
+    DEC_OISEAU_CHOIX_JETON_1_1,
+    DEC_OISEAU_VIGIE_2,
+    DEC_PIEGE_ACCALMIE_5_2,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
     DEC_SABOTAGE_CIBLE_3_2,
@@ -49,12 +50,13 @@ from engine.primitives import (
     GameOver,
 )
 from engine.state import (
+    CANONICAL_REGLETTE_PROFILE,
     CARD_ECAILLE,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
-    PLUME_CALME,
-    PLUME_CHAUD,
+    VIGIE_KIND_RANK,
+    VIGIE_KIND_RAY,
     GameConfig,
     GameState,
 )
@@ -105,7 +107,7 @@ def _normalize_effect_branch(opt: Any) -> str:
 
 
 class V64DecisionAuditRecorder:
-    """Enregistreur lecture seule (`delta == 0`) des dilemmes internes v6.4 et effets de tuiles."""
+    """Enregistreur lecture seule (`delta == 0`) des dilemmes internes v7.0 et effets de tuiles."""
 
     __slots__ = ("internal_choices", "tile_effect_choices")
 
@@ -124,7 +126,7 @@ class V64DecisionAuditRecorder:
         dtype = decision.decision_type
         opts = decision.options
 
-        if dtype == DEC_OISEAU_PERCHOIR_1_1 and len(opts) >= 2:
+        if dtype == DEC_OISEAU_CHOIX_JETON_1_1 and len(opts) >= 2:
             c0, c1 = int(opts[0]), int(opts[1])
             is_spec0 = c0 in (CARD_SABOTAGE, CARD_ECAILLE)
             is_spec1 = c1 in (CARD_SABOTAGE, CARD_ECAILLE)
@@ -132,7 +134,7 @@ class V64DecisionAuditRecorder:
                 chosen_spec = int(choice) in (CARD_SABOTAGE, CARD_ECAILLE)
                 self._inc(
                     self.internal_choices,
-                    "oiseau_perchoir_1_1",
+                    "oiseau_choix_jeton_1_1",
                     "GARDE_SABOTAGE_ECAILLE" if chosen_spec else "GARDE_MACHINE",
                 )
             return
@@ -156,14 +158,14 @@ class V64DecisionAuditRecorder:
             self._inc(self.internal_choices, "mammifere_duel_2", branch)
             return
 
-        if dtype == DEC_OISEAU_PLUME_2 and len(opts) >= 2:
+        if dtype == DEC_OISEAU_VIGIE_2 and len(opts) >= 2:
             if choice == "PASSER":
                 branch = "PASSER"
             elif isinstance(choice, tuple) and choice:
-                branch = "CHAUD" if choice[0] == PLUME_CHAUD else ("CALME" if choice[0] == PLUME_CALME else str(choice[0]))
+                branch = "RAYON" if choice[0] == VIGIE_KIND_RAY else ("RANG" if choice[0] == VIGIE_KIND_RANK else str(choice[0]))
             else:
                 branch = str(choice)
-            self._inc(self.internal_choices, "oiseau_plume_2", branch)
+            self._inc(self.internal_choices, "oiseau_vigie_2", branch)
             return
 
         if dtype == DEC_SABOTAGE_CIBLE_3_2 and len(opts) >= 2:
@@ -190,17 +192,22 @@ class V64DecisionAuditRecorder:
                 self._inc(self.internal_choices, "deploiement_nid_4_2", str(choice[0]))
             return
 
-        if dtype == DEC_BOUCLIER_LISIERE_5_3 and len(opts) >= 2:
-            self._inc(self.internal_choices, "bouclier_lisiere_5_3", str(choice))
+        if dtype == DEC_PIEGE_ACCALMIE_5_2 and len(opts) >= 2:
+            self._inc(self.internal_choices, "piege_accalmie_5_2", f"P{int(choice)}")
+            return
+
+        if dtype == DEC_LIBERATION_DEPOT_3_1 and len(opts) >= 2 and isinstance(choice, tuple) and len(choice) >= 2:
+            self._inc(self.internal_choices, "liberation_depot_3_1", f"P{int(choice[1])}")
             return
 
         if dtype == DEC_ENRACINEMENT_6_1 and len(opts) >= 2 and "PASSER" in opts:
-            branch = "PASSER" if choice == "PASSER" else "ENRACINER"
-            self._inc(self.internal_choices, "enracinement_6_1", branch)
+            branch = "PASSER" if choice == "PASSER" else "REPOUSSE"
+            self._inc(self.internal_choices, "repousse_6_1", branch)
             return
 
         if dtype == DEC_CHOIX_CASE_GARDIEN and len(opts) >= 2:
-            self._inc(self.internal_choices, "choix_case_gardien_3_1", f"CASE_{int(choice)}")
+            if isinstance(choice, int):
+                self._inc(self.internal_choices, "choix_case_gardien_3_1", f"CASE_{choice}")
             return
 
         if dtype == DEC_EFFET_TUILE and len(opts) >= 2:
@@ -323,6 +330,7 @@ class RemarkableGameBookmark:
     max_revision_passes: int = 3
     coordonnateur_initial: int = 0
     note: str = ""
+    reglette_profile: str = CANONICAL_REGLETTE_PROFILE
 
     def to_json_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -353,10 +361,19 @@ class RemarkableGameBookmark:
             max_revision_passes=int(raw.get("max_revision_passes", 3)),
             coordonnateur_initial=int(raw.get("coordonnateur_initial", 0)),
             note=str(raw.get("note", "")),
+            reglette_profile=str(raw.get("reglette_profile", CANONICAL_REGLETTE_PROFILE)),
         )
 
     def replay_identity(self) -> tuple[Any, ...]:
-        return (self.bot, self.variant_id, self.peuples, self.exp_seed, self.rep_id, self.mode)
+        return (
+            self.bot,
+            self.variant_id,
+            self.reglette_profile,
+            self.peuples,
+            self.exp_seed,
+            self.rep_id,
+            self.mode,
+        )
 
 
 class RemarkableBookmarkTracker:
@@ -412,6 +429,7 @@ class RemarkableBookmarkTracker:
                 max_revision_passes=cfg.max_revision_passes,
                 coordonnateur_initial=cfg.coordonnateur_initial,
                 note=note,
+                reglette_profile=cfg.reglette_profile,
             )
 
         # 1. Effondrement le plus brutal (score_arbres == 0) ou score le plus bas
@@ -639,6 +657,7 @@ def extract_remarkable_traces_jsonl(
             coordonnateur_initial=bm.coordonnateur_initial,
             max_revision_passes=bm.max_revision_passes,
             tile_profiles=bm.tile_profiles,
+            reglette_profile=bm.reglette_profile,
         )
         state = GameState(cfg)
         game_id = f"{campaign_name}__{g_idx:02d}_{bm.category}_{bm.bot}_{bm.assise_key or ''.join(bm.peuples)}_r{bm.rep_id}"

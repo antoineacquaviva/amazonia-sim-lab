@@ -1,0 +1,5 @@
+# Sanctuarisation du socle v7.0.0 & Canon 30 tuiles ACTIVE_VERIFIED (8 Verbes du Cœur, 18 invariants, 28 pictogrammes)
+# Empreintes SHA-256 vérifiées automatiquement par verify_lot.py (porte [1/10]).
+5c35863d5b3a9f1172237766369ce50d492cfe78f4e3d4b1ae3c186add0efb35  contracts/rules_canon_v7_0.json
+bb2dd3bb1830fe19d8491ddd8c376a142433d1a1e2d69997a6d7d649c5133c51  contracts/physical_and_edge_invariants_v7_0.json
+430fda498d6860bbd1955d8aa05ea18f83c4490ec67841c518e368cfa823c878  contracts/tiles_canon_v7_0.json

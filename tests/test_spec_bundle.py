@@ -19,12 +19,19 @@ def test_spec_bundle_structure_and_counts() -> None:
     assert BUNDLE_PATH.exists(), "data/spec_bundle_v6_0.json manquant"
     bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
 
-    assert bundle["meta"]["schema_version"] == "6.5.0"
-    assert bundle["meta"]["source_studio_version"] == "v6.5"
-    assert len(bundle["chassis_axes"]) == 6
+    assert bundle["meta"]["schema_version"] == "7.0.0"
+    assert bundle["meta"]["source_studio_version"] == "v7.0"
+    assert len(bundle["chassis_axes"]) == 5
+    reg_ax = next(ax for ax in bundle["chassis_axes"] if ax["key"] == "Reglette_Profile")
+    assert reg_ax["defaultVal"] == "PROFIL_A_V7"
+    assert reg_ax.get("locked") is False
     placement_ax = next(ax for ax in bundle["chassis_axes"] if ax["key"] == "Placement_Initial_Machines")
     assert placement_ax["defaultVal"] == "BULLDOZER_P2_ABATTEUSE_P3"
-    assert all(ax.get("locked") is True for ax in bundle["chassis_axes"])
+    assert all(
+        ax.get("locked") is True
+        for ax in bundle["chassis_axes"]
+        if ax["key"] != "Reglette_Profile"
+    )
 
     assert [t["id"] for t in bundle["tactiques"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
     assert bundle["machine_deck_rules"]["sabotage_dilution_permanente"] is True
@@ -41,22 +48,23 @@ def test_spec_bundle_structure_and_counts() -> None:
         "RATISSAGE",
     ]
     rat = bundle["machine_damage_rules"]["ratissage"]
-    assert rat["piste_tactiques_fixe"] is True
+    assert rat["transition"] == "MENAGE"
     assert rat["mode_permanent"] == "ASSAUT"
-    assert rat["detache_de_case_1"] is True
+    assert rat["tactique_imprimee"] == "RATISSAGE_SUR_PLACE"
     assert rat["bonus_puissance_imprime"] == 0
     assert rat["gain_jeton_rouge_physique"] == 1
+    assert rat["etouffement_quart_de_tour"] is True
     assert "traite_comme_jeton_rouge_a_tous_egards" not in rat
 
     assert bundle["reglette_tactiques_reversible"]["acte_1_charge_cases"] == [1, 2, 3]
     assert bundle["reglette_tactiques_reversible"]["acte_2_charge_cases"] == [4, 5, 6]
     assert bundle["piste_gardiens"]["ordre_gauche_droite"] == [
-        "PARADE",
-        "PIEGEAGE",
         "SABOTAGE",
         "REVE",
         "INSECTE",
-        "RESONANCE",
+        "PIEGEAGE",
+        "PARADE",
+        "ALERTE",
     ]
 
     cat = bundle["catalogue_tuiles"]

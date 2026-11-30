@@ -1,13 +1,6 @@
-"""Déroulements courts CRN (1 tour) pour Gardiens/Rêves de B2 et déterminisation exacte (B2/B3).
+"""Déroulements courts CRN (1 tour) pour Rêves/Dépôt de B2 et déterminisation exacte (B2/B3) v7.0.
 
 100 % stdlib PyPy 3.11 / CPython 3.12, zéro dépendance tierce, zéro accès `_buf`.
-Fournit :
-1. `determinize_state_from_obs` : déterminisation à conservation exacte des cartes
-   (Machines normales + Sabotages en main + pioche restante), pondérée par les signaux publics
-   du plateau (sans double-comptage des pions de l'observateur) et strictement étanche.
-2. `evaluate_gardien_reve_candidates_crn` & `arbitrate_step2_gardien_reve_crn` :
-   évaluation par déroulements courts CRN (8 à 16 mondes partagés) en équivalent-arbres
-   pour arbitrer les paris Gardiens et activations de Rêves face à la meilleure alternative.
 """
 
 from __future__ import annotations
@@ -17,7 +10,6 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from bots.b2_economy import estimate_expected_gardien_triggers
 from bots.belief_and_ticks import (
     TargetFilter,
     any_tile_text_active,
@@ -37,6 +29,7 @@ from engine.state import (
     CARD_ECAILLE,
     CARD_NONE,
     CARD_SABOTAGE,
+    DEPOT_CAP,
     LISIERE_CONSTRUCTED,
     LISIERE_ROOTED,
     MACHINE_ABATTEUSE,
@@ -47,8 +40,9 @@ from engine.state import (
     PIEGE_ACTIF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
+    TILE_REPOUSSE_SPEC,
     TRACK_LEN,
-    TRIG_RESONANCE,
+    VIGIE_KIND_RAY,
     GameState,
     PlayerObservation,
     is_reve_code,
@@ -81,14 +75,14 @@ def determinize_state_from_obs(
     obs: PlayerObservation,
     det_idx: int = 0,
 ) -> GameState:
-    """Construit un monde déterminisé cohérent avec `obs` à conservation exacte des cartes.
+    """Construit un monde déterminisé cohérent avec `obs` à conservation exacte des cartes v7.0.
 
     Garanties :
     - Isolation stricte : deux états `s1`, `s2` produisant la même `PlayerObservation`
-      engendrent des octets `raw_used_bytes()` strictement identiques (y compris Perchoir O & Dé d'Envol).
+      engendrent des octets `raw_used_bytes()` strictement identiques (y compris choix de dé O).
     - Conservation exacte du multi-ensemble total (Machines normales + Sabotages + Écailles) :
-      toutes les mains connues et le Perchoir connu de O sont soustraits, les mains inconnues
-      et le Perchoir masqué sont tirés sans remise, et le reliquat exact compose le sac restant.
+      toutes les mains connues sont soustraites, les mains inconnues sont tirées sans remise,
+      et le reliquat exact compose le sac restant.
     """
     cfg = template_state.cfg
     seat = obs.observer_seat
@@ -116,7 +110,7 @@ def determinize_state_from_obs(
     remaining_pool.extend([CARD_SABOTAGE] * obs.sabotage_deck_count)
     remaining_pool.extend([CARD_ECAILLE] * obs.ecaille_deck_count)
 
-    # 2. Soustraire toutes les mains connues et le Perchoir visible de O, et lister les sièges masqués
+    # 2. Soustraire toutes les mains connues et lister les sièges masqués
     unknown_seats: list[int] = []
     for s in range(n):
         h = obs.hand_of(s)
@@ -130,22 +124,8 @@ def determinize_state_from_obs(
         if h.card in remaining_pool:
             remaining_pool.remove(h.card)
 
-    det_perchoir_card: int = CARD_NONE
-    need_sample_perchoir = False
-    if obs.oiseau_has_perchoir:
-        known_p = obs.oiseau_perchoir_card
-        if known_p is not None and known_p != CARD_NONE:
-            det_perchoir_card = int(known_p)
-            if det_perchoir_card in remaining_pool:
-                remaining_pool.remove(det_perchoir_card)
-        else:
-            need_sample_perchoir = True
-
-    # 3. Échantillonner sans remise les mains inconnues (et le Perchoir masqué) avec pondération alliée
-    need_sampling = (not obs.paravents_ouverts and bool(unknown_seats)) or need_sample_perchoir
-    if need_sampling and remaining_pool:
-        own_f1 = obs.player_def1_furtivite_target(seat)
-        own_f2 = obs.player_def2_furtivite_target(seat)
+    # 3. Échantillonner sans remise les mains inconnues avec pondération par signaux publics alliés
+    if (not obs.paravents_ouverts) and unknown_seats and remaining_pool:
         own_l1 = obs.player_def1_lisiere_slot(seat)
         own_l2 = obs.player_def2_lisiere_slot(seat)
 
@@ -157,15 +137,15 @@ def determinize_state_from_obs(
                 if st_l == 1 and cnt_l == 1 and own_on_l == 0:
                     ally_lis_sig += 1
 
-        ally_furt_sab_sig = 0
-        for r_i in range(n):
-            own_on_s = (1 if own_f1 == (r_i, 1) else 0) + (1 if own_f2 == (r_i, 1) else 0)
-            if obs.furtivite_ray_rive_defs(r_i, 1) == 1 and own_on_s == 0:
-                ally_furt_sab_sig += 1
+        own_on_dep = (1 if obs.player_def1_on_depot(seat) else 0) + (
+            1 if obs.player_def2_on_depot(seat) else 0
+        )
+        ally_dep_sig = 1 if (obs.depot_total_occupancy == 1 and own_on_dep == 0) else 0
+        sab_weight = 1.0 + 0.25 * min(3, ally_lis_sig + ally_dep_sig)
 
-        sab_weight = 1.0 + 0.28 * min(3, ally_lis_sig + ally_furt_sab_sig)
+        v_act, v_kind, v_idx, _ = obs.vigie_signal
+        seat_o = cfg.seat_of_peuple("O")
 
-        # Clés A-Res (Efraimidis-Spirakis) déterministes pour tirage pondéré sans remise
         keyed_pool: list[tuple[float, int, int]] = []
         for idx_p, c_code in enumerate(remaining_pool):
             if c_code in (CARD_SABOTAGE, CARD_ECAILLE):
@@ -182,13 +162,12 @@ def determinize_state_from_obs(
                         if not obs.is_route(r_u, p_b):
                             defs_near += obs.parcel_defenseurs(r_u, p_b)
                             break
-                own_on_p = (1 if own_f1 == (r_u, 0) else 0) + (1 if own_f2 == (r_u, 0) else 0)
-                own_on_s = (1 if own_f1 == (r_u, 1) else 0) + (1 if own_f2 == (r_u, 1) else 0)
-                ally_p = max(0, obs.furtivite_ray_rive_defs(r_u, 0) - own_on_p)
-                ally_s = max(0, obs.furtivite_ray_rive_defs(r_u, 1) - own_on_s)
-                w = 1.0 + 0.35 * min(2, defs_near) + 1.15 * min(1, ally_p)
-                if ally_s >= 1 and ally_p == 0:
-                    w = max(0.35, w - 0.25)
+                vigie_w = (
+                    0.55
+                    if (v_act and v_kind == VIGIE_KIND_RAY and v_idx == r_u and seat != seat_o)
+                    else 0.0
+                )
+                w = 1.0 + 0.35 * min(2, defs_near) + vigie_w
             u_raw = rand_u64(det_seed, det_rep, _SRC_DETERMINIZE, obs.tour, idx_p, det_idx + 1)
             u_01 = (float(u_raw) + 1.0) / _U64_DIVISOR
             exp_key = -math.log(u_01) / max(1e-6, w)
@@ -196,32 +175,28 @@ def determinize_state_from_obs(
 
         keyed_pool.sort()
         cursor_k = 0
-        if not obs.paravents_ouverts and unknown_seats:
-            for s in unknown_seats:
-                if cursor_k >= len(keyed_pool):
-                    det.set_player_hand(s, CARD_NONE, 0, 0, 0, 0)
-                    continue
-                c_draw = keyed_pool[cursor_k][2]
-                cursor_k += 1
-                d1 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2)
-                d2 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2 + 1)
-                if c_draw in (CARD_SABOTAGE, CARD_ECAILLE):
-                    det.set_player_hand(s, c_draw, d1, d2, 0, 0)
-                else:
-                    lec_m = min(d1, d2)
-                    t_code, _ = obs.tactique_code_bugs(lec_m - 1)
-                    bound_t = t_code if is_tactique_code(t_code) else 0
-                    det.set_player_hand(s, c_draw, d1, d2, lec_m, bound_t)
-        if need_sample_perchoir and cursor_k < len(keyed_pool):
-            det_perchoir_card = int(keyed_pool[cursor_k][2])
+        for s in unknown_seats:
+            if cursor_k >= len(keyed_pool):
+                det.set_player_hand(s, CARD_NONE, 0, 0, 0, 0)
+                continue
+            c_draw = keyed_pool[cursor_k][2]
             cursor_k += 1
+            d1 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2)
+            d2 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2 + 1)
+            if c_draw in (CARD_SABOTAGE, CARD_ECAILLE):
+                det.set_player_hand(s, c_draw, d1, d2, 0, 0)
+            else:
+                lec_m = min(d1, d2)
+                t_code, _ = obs.tactique_code_bugs(lec_m - 1)
+                bound_t = t_code if is_tactique_code(t_code) else 0
+                det.set_player_hand(s, c_draw, d1, d2, lec_m, bound_t)
 
     # Masquage strict du choix de dé de O lorsque paravents fermés et observateur != O
     seat_o = cfg.seat_of_peuple("O")
     if not obs.paravents_ouverts and seat_o is not None and seat != seat_o:
         det.set_oiseau_chose_d2(False)
 
-    # 4. Reconstruire la pioche restante exacte (Machines + Sabotages + Écailles hors mains et Perchoir)
+    # 4. Reconstruire le sac restant exact (Machines + Sabotages + Écailles hors mains)
     orig_sab_deck = obs.sabotage_deck_count
     orig_sab_pend = obs.sabotage_pending_count
     orig_ec_deck = obs.ecaille_deck_count
@@ -234,14 +209,10 @@ def determinize_state_from_obs(
     det.sabotage_pending_count = orig_sab_pend
     det.ecaille_pending_count = orig_ec_pend
 
-    # Retirer du sac TOUTES les cartes tenues en main + le jeton posé sur le Perchoir de O
     for s in range(n):
         c_held, _, _, _, _ = det.get_player_hand(s)
         if c_held != CARD_NONE:
             det.remove_machine_card_from_deck_if_present(c_held)
-    if det_perchoir_card != CARD_NONE:
-        det.remove_machine_card_from_deck_if_present(det_perchoir_card)
-    det.oiseau_perchoir_card = det_perchoir_card
 
     target_rem = obs.deck_remaining_count
     if det.deck_len > target_rem:
@@ -252,14 +223,13 @@ def determinize_state_from_obs(
 
 
 def evaluate_turn_state_trees(state: GameState) -> float:
-    """Évalue un état de fin de tour (non terminal) en espérance d'arbres finaux."""
+    """Évalue un état de fin de tour v7.0 (non terminal) en espérance d'arbres finaux."""
     cfg = state.cfg
     n = cfg.n_players
     p_max = cfg.p_max
     cur_trees = float(state.total_arbres_plateau())
     rem_turns = max(0, 8 - state.tour)
 
-    # Pertes futures attendues sur les tours restants + pression machines courante
     future_loss = 0.34 * float(n) * float(rem_turns)
     machine_pressure = 0.0
     assets = 0.0
@@ -274,16 +244,9 @@ def evaluate_turn_state_trees(state: GameState) -> float:
             machine_pressure += 0.25 * (pos / float(p_max)) + 0.30 * float(net_red)
             if st == MACHINE_STATUS_RATISSAGE:
                 machine_pressure += 0.55
-            if rem_turns > 0:
-                if state.has_machine_alteration(r, mt):
-                    assets += 0.90
-                cale = state.get_machine_cale(r, mt)
-                if cale == 2:
-                    assets += 0.75
-                elif cale == 1:
-                    assets += 0.50
+            if rem_turns > 0 and state.has_machine_alteration(r, mt):
+                assets += 0.90
 
-    # Actifs durables en équivalent-arbres
     sab_tot = min(
         6,
         state.sabotage_deck_count
@@ -303,7 +266,7 @@ def evaluate_turn_state_trees(state: GameState) -> float:
             if state.is_route_forestiere(r, p):
                 continue
             if state.get_parcel_piege(r, p) == PIEGE_ACTIF:
-                assets += 0.65
+                assets += 0.70
             ins = state.get_parcel_insectes(r, p)
             if ins > 0:
                 assets += 0.22 * float(min(3, ins))
@@ -311,33 +274,42 @@ def evaluate_turn_state_trees(state: GameState) -> float:
     if cfg.mode >= 2:
         for slot_idx in range(2 * n):
             st_l, _ = state.get_lisiere_tile_state(slot_idx)
+            tid_l = cfg.lisiere_slots[slot_idx]
             if st_l == LISIERE_CONSTRUCTED:
-                tid_l = cfg.lisiere_slots[slot_idx]
                 assets += 0.35 if is_tile_text_active(cfg, tid_l) else 0.22
             elif st_l == LISIERE_ROOTED:
-                rinfo = state.get_slot_rooted_info(slot_idx)
-                if rinfo is not None:
-                    r_rt, _, tier_rt, _ = rinfo
-                    souches_ray = sum(
-                        state.get_parcel_souches(r_rt, p_s)
+                motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_l]
+                a_orig = 2 if motif == "[2]" else 1
+                a_vois = 1 if motif == "[1+1]" else 0
+                s_orig = cfg.seat_of_peuple(orig_p)
+                s_vois = cfg.seat_of_peuple(vois_p)
+                sch_o = (
+                    sum(
+                        state.get_parcel_souches(s_orig, p_s)
                         for p_s in range(1, p_max + 1)
-                        if not state.is_route_forestiere(r_rt, p_s)
+                        if not state.is_route_forestiere(s_orig, p_s)
                     )
-                    assets += 0.85 * float(min(souches_ray, tier_rt))
-                    if rem_turns > 0:
-                        assets += 0.35
+                    if s_orig is not None
+                    else 0
+                )
+                sch_v = (
+                    sum(
+                        state.get_parcel_souches(s_vois, p_s)
+                        for p_s in range(1, p_max + 1)
+                        if not state.is_route_forestiere(s_vois, p_s)
+                    )
+                    if s_vois is not None
+                    else 0
+                )
+                assets += 0.90 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
         for rk in range(TRACK_LEN):
             if is_reve_code(state.get_tactique_at_rank(rk)):
                 assets += 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN)
         if cfg.nb_animaux_sauvages >= 1:
-            for c_num in range(1, TRACK_LEN + 1):
-                g_num, g_face = state.get_gardien_at_case(c_num)
-                if g_num > 0:
-                    # En Mode 3/4, conserver un Gardien actif et le passer Face 2 ajoute une vraie valeur future
-                    if is_tile_text_active(cfg, f"G{g_num}"):
-                        assets += 0.55 if g_face == 2 else 0.25
-                    else:
-                        assets += 0.18
+            g_cnt = state.count_gardiens_on_track()
+            assets += 0.28 * float(g_cnt)
+            if g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
+                assets += 0.85
 
     return cur_trees + assets - future_loss - machine_pressure
 
@@ -375,10 +347,7 @@ def evaluate_gardien_reve_candidates_crn(
     n_rollouts: int = 8,
     max_steps: int = 800,
 ) -> dict[tuple[Any, ...], float]:
-    """Compare en CRN (`n_rollouts` mondes partagés) chaque candidat Gardien/Rêve à `baseline_target`.
-
-    Retourne un dictionnaire `{target: delta_arbres_moyen_vs_baseline}` (où `baseline` vaut `0.0`).
-    """
+    """Compare en CRN (`n_rollouts` mondes partagés) chaque candidat à `baseline_target`."""
     n_det = max(1, n_rollouts)
     if not candidate_targets:
         return {baseline_target: 0.0}
@@ -410,15 +379,13 @@ def _current_def2_target_local(state: GameState, seat: int) -> tuple[Any, ...] |
     raw = state.get_player_def_loc_raw(seat, 1)
     if raw == 0:
         return None
-    kind, a, b, c = state.decode_def_loc(raw)
+    kind, a, b, _c = state.decode_def_loc(raw)
     if kind == "FORET":
         return ("FORET", a, b)
-    if kind == "FURTIVITE":
-        return ("FURTIVITE", a, c // 2)
     if kind == "LISIERE":
         return ("LISIERE", a)
-    if kind == "GARDIEN_PARI":
-        return ("GARDIEN_PARI", a)
+    if kind == "DEPOT":
+        return ("DEPOT",)
     if kind == "REVE_ACTIVATION":
         return ("REVE_ACTIVATION", a)
     return None
@@ -435,12 +402,7 @@ def arbitrate_step2_gardien_reve_crn(
     max_candidates_per_seat: int = 1,
     telemetry: Any | None = None,
 ) -> int:
-    """Passe d'arbitrage CRN en fin d'Étape 2.2 pour Gardiens (texte actif) et Rêves.
-
-    Évalue sur `n_rollouts` (8..16) déroulements CRN d'un tour si déplacer le 2e Défenseur
-    sur un Gardien ou un Rêve améliore l'espérance d'arbres par rapport au poste courant.
-    Respecte strictement `PlayerObservation` et `target_filter`.
-    """
+    """Passe d'arbitrage CRN en fin d'Étape 2.2 pour Rêves (et Dépôt 1/2) face à Forêt."""
     cfg = state.cfg
     if n_rollouts <= 0 or (not any_tile_text_active(cfg)) or state.step != STEP_2_2_DEF2:
         return 0
@@ -469,7 +431,7 @@ def arbitrate_step2_gardien_reve_crn(
 
         bel_s = build_belief_summary(obs_s, cfg)
 
-        # Éviter de défaire une parade Forêt critique (> 2.4 arbres directs) ou un binôme 2/2 complet
+        # Éviter de défaire une parade Forêt critique (> 2.45 arbres directs) ou un binôme 2/2 complet
         if cur_spot[0] == "FORET":
             cur_f_trees = score_forest_marginal_trees(
                 obs_s, cfg, bel_s, int(cur_spot[1]), int(cur_spot[2]), is_held=True
@@ -480,51 +442,34 @@ def arbitrate_step2_gardien_reve_crn(
             _, st_l, cnt_l = obs_s.lisiere_tile_info(int(cur_spot[1]))
             if st_l == 0 and cnt_l == 2:
                 continue
-        elif cur_spot[0] == "FURTIVITE" and obs_s.furtivite_ray_rive_defs(int(cur_spot[1]), int(cur_spot[2])) == 2:
+        elif cur_spot[0] == "DEPOT" and obs_s.depot_total_occupancy >= DEPOT_CAP:
             continue
 
         legal_alts = list_legal_targets(state, s, is_first_defender=False, exclude_own_def2=True)
         if target_filter is not None:
             legal_alts = tuple(t for t in legal_alts if target_filter(t, False))
 
-        # Sélectionner les candidats Gardiens / Rêves plausibles (trigger attendu >= 0.45)
-        exp_trigs = estimate_expected_gardien_triggers(obs_s, cfg, bel_s, for_eveil=False)
         scored_gr: list[tuple[float, tuple[Any, ...]]] = []
-
         for tgt in legal_alts:
             if tgt == cur_spot:
                 continue
             tk = tgt[0]
-            if tk == "GARDIEN_PARI":
-                c_num = int(tgt[1])
-                own_c = obs_s.player_def2_gardien_pari_case(s)
-                allies_c = max(0, obs_s.gardien_pari_defenders(c_num) - (1 if own_c == c_num else 0))
-                g_slot = obs_s.piste_gardiens[c_num - 1]
-                g_active = is_tile_text_active(cfg, g_slot.tile_id)
-                g_face = obs_s.gardien_face_at_case(c_num)
-                if (not g_active) and (obs_s.tour >= 8 or g_face >= 2 or allies_c >= 1):
-                    continue
-                if c_num == TRIG_RESONANCE:
-                    exp_t = sum(
-                        min(1.0, exp_trigs[k - 1])
-                        for k in (1, 2, 3, 4, 5)
-                        if obs_s.gardien_present_at_case(k)
-                    )
-                else:
-                    exp_t = exp_trigs[c_num - 1]
-                if exp_t >= float(allies_c) + 0.45:
-                    prio = exp_t - float(allies_c) + (0.25 if g_face == 1 else 0.0)
-                    scored_gr.append((prio, tgt))
-            elif tk == "REVE_ACTIVATION":
+            if tk == "REVE_ACTIVATION":
                 c_num = int(tgt[1])
                 if bel_s.reve_open_prob_by_rank[c_num - 1] >= 0.40:
                     scored_gr.append((bel_s.reve_open_prob_by_rank[c_num - 1], tgt))
+            elif (
+                tk == "DEPOT"
+                and obs_s.tour <= 7
+                and obs_s.depot_sabotage_stock > 0
+                and obs_s.depot_total_occupancy == 1
+            ):
+                scored_gr.append((0.65, tgt))
 
         scored_gr.sort(key=lambda x: (-x[0], x[1]))
         eval_list: list[tuple[Any, ...]] = [t for _, t in scored_gr[:max_candidates_per_seat]]
 
-        # Si le poste courant est déjà un Gardien/Rêve, comparer symétriquement à la meilleure parcelle Forêt
-        if cur_spot[0] in ("GARDIEN_PARI", "REVE_ACTIVATION"):
+        if cur_spot[0] in ("REVE_ACTIVATION", "DEPOT"):
             best_f: tuple[Any, ...] | None = None
             best_f_sc = -1e9
             for tgt in legal_alts:

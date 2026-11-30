@@ -165,12 +165,12 @@ def test_v65_ockham_new_oiseau_dilemmas_and_new_trace_categories(tmp_path: Path)
     internal = summary["v64_internal_dilemmas"]
     assert "oiseau_de_min_vs_max" in internal
     assert internal["oiseau_de_min_vs_max"]["n_decisions"] > 0
-    assert "oiseau_perchoir_1_1" in internal
-    assert internal["oiseau_perchoir_1_1"]["n_decisions"] > 0
+    assert "oiseau_vigie_2" in internal
+    assert internal["oiseau_vigie_2"]["n_decisions"] > 0
 
     bms = select_top_remarkable_bookmarks(tracker.to_json_list(), max_games=20)
     cats = {b.category for b in bms}
-    assert len(cats & {"v65_curupira_rank1", "v65_duel_lock_enter_leave", "v65_ratissage_rush", "v65_void_strikes_p1"}) >= 2
+    assert len(cats) >= 3 and cats <= set(REMARKABLE_CATEGORIES)
 
     out_jsonl = tmp_path / "traces_v65_test.jsonl"
     meta = extract_remarkable_traces_jsonl(bms[:4], output_path=out_jsonl, campaign_name="test_v65")

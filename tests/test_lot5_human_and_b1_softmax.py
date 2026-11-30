@@ -40,7 +40,6 @@ from engine.core_engine import (
     step_until_decision,
 )
 from engine.state import (
-    FACE_DEFINITIF,
     FACE_REFLEXION,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
@@ -174,13 +173,12 @@ def test_lot5_human_trace_jsonl_roundtrip_and_strict_validation(tmp_path: Path) 
         rep_id=2,
         step=STEP_2_2_DEF2,
     )
-    # Enrichir l'état pour vérifier le round-trip complet (Gardien, Rêve, Bugs, Colonie, Furtivité)
-    st.set_gardien_at_case(2, 1, 1)
+    # Enrichir l'état pour vérifier le round-trip complet (Gardien, Rêve, Bugs, Dépôt)
+    st.set_gardien_at_case(2, 1, tilted=False)
     st.set_tactique_at_rank(4, tile_id_to_code("R1"))
     st.set_bugs_at_case(3, 2)
-    st.set_colonie_at_case(2, 1)
-    st.place_defender_furtivite(1, 1, 1, 0, FACE_REFLEXION, preferred_twin=1)
-    st.place_defender_gardien_pari(2, 2, FACE_DEFINITIF)
+    if st.get_depot_total_occupancy() < 2:
+        st.place_defender_depot(1, 1, FACE_REFLEXION)
     st.place_defender_reve_activation(3, 5, FACE_REFLEXION, def_idx=1)
 
     seat = 0
@@ -211,13 +209,13 @@ def test_lot5_human_trace_jsonl_roundtrip_and_strict_validation(tmp_path: Path) 
     assert obs_rebuilt.hand_of(seat) == obs_orig.hand_of(seat)
     assert obs_rebuilt.piste_tactiques == obs_orig.piste_tactiques
     assert obs_rebuilt.piste_gardiens == obs_orig.piste_gardiens
-    assert obs_rebuilt.piste_colonie == obs_orig.piste_colonie
+    assert obs_rebuilt.depot_sabotage_stock == obs_orig.depot_sabotage_stock
+    assert obs_rebuilt.vigie_signal == obs_orig.vigie_signal
     assert [rebuilt.get_bugs_at_case(c) for c in range(1, 7)] == [
         st.get_bugs_at_case(c) for c in range(1, 7)
     ]
     assert obs_rebuilt.lisieres == obs_orig.lisieres
     assert obs_rebuilt.foret == obs_orig.foret
-    assert obs_rebuilt.furtivite == obs_orig.furtivite
     assert obs_rebuilt.machines == obs_orig.machines
     for s_idx in range(st.cfg.n_players):
         assert rebuilt.get_player_def_loc_raw(s_idx, 0) == st.get_player_def_loc_raw(s_idx, 0)

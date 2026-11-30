@@ -35,10 +35,11 @@ GUARDS_PATH = ROOT / "contracts" / "studio_rules_guards.json"
 INVARIANTS_PATH = ROOT / "contracts" / "physical_and_edge_invariants.json"
 INVARIANTS_V6_4_PATH = ROOT / "contracts" / "physical_and_edge_invariants_v6_4.json"
 INVARIANTS_V6_5_PATH = ROOT / "contracts" / "physical_and_edge_invariants_v6_5.json"
+INVARIANTS_V7_0_PATH = ROOT / "contracts" / "physical_and_edge_invariants_v7_0.json"
 TILES_CANON_PATH = ROOT / "contracts" / "tiles_canon_v6_2.json"
 STUDIO_INDEX = ROOT / "docs" / "index.html"
 STUDIO_DATA = ROOT / "docs" / "data" / "amazonia_data_v6_0.js"
-STUDIO_CANON_V6_5 = ROOT / "docs" / "data" / "canon_v6_5_data.js"
+STUDIO_CANON_V7_0 = ROOT / "docs" / "data" / "canon_v7_0_data.js"
 STUDIO_LIVRET = ROOT / "docs" / "data" / "livret_v6_0.js"
 
 
@@ -65,10 +66,10 @@ _NODE_HARNESS = r"""
 const fs = require('fs');
 const vm = require('vm');
 
-const [indexPath, dataPath, canonV65Path, livretPath, guardsPath, invariantsPath] = process.argv.slice(1);
+const [indexPath, dataPath, canonV70Path, livretPath, guardsPath, invariantsPath] = process.argv.slice(1);
 const html = fs.readFileSync(indexPath, 'utf8');
 const dataJs = fs.readFileSync(dataPath, 'utf8');
-const canonV65Js = fs.readFileSync(canonV65Path, 'utf8');
+const canonV70Js = fs.readFileSync(canonV70Path, 'utf8');
 const livretJs = fs.readFileSync(livretPath, 'utf8');
 const guards = JSON.parse(fs.readFileSync(guardsPath, 'utf8'));
 const invariantsDoc = JSON.parse(fs.readFileSync(invariantsPath, 'utf8'));
@@ -90,7 +91,7 @@ function makeElement(id) {
     _innerHTML: '',
     _textContent: '',
     value: id === 'changelog-filter-select' ? 'ALL'
-         : id === 'diff-version-select' ? 'v6.4'
+         : id === 'diff-version-select' ? 'v6.5'
          : id === 'filter-family' || id === 'filter-peuple' || id === 'filter-scope' ? 'ALL'
          : id === 'filter-profile-letter' ? 'ALL_COMPARE'
          : '',
@@ -170,7 +171,7 @@ vm.createContext(sandbox);
 
 // Load Studio layers in exact browser order
 vm.runInContext(dataJs, sandbox, { filename: dataPath });
-vm.runInContext(canonV65Js, sandbox, { filename: canonV65Path });
+vm.runInContext(canonV70Js, sandbox, { filename: canonV70Path });
 vm.runInContext(livretJs, sandbox, { filename: livretPath });
 for (let i = 0; i < inlineScripts.length; i++) {
   vm.runInContext(inlineScripts[i], sandbox, { filename: `docs/index.html#script${i}` });
@@ -182,8 +183,8 @@ const schemaReport = vm.runInContext(`(() => {
   if (!Array.isArray(VERSION_CHANGELOG) || VERSION_CHANGELOG.length === 0) {
     errs.push('VERSION_CHANGELOG vide ou absent');
   } else {
-    if (VERSION_CHANGELOG[0].version !== 'v6.5') {
-      errs.push('VERSION_CHANGELOG[0].version attendu v6.5, trouvé ' + VERSION_CHANGELOG[0].version);
+    if (VERSION_CHANGELOG[0].version !== 'v7.0') {
+      errs.push('VERSION_CHANGELOG[0].version attendu v7.0, trouvé ' + VERSION_CHANGELOG[0].version);
     }
     for (const b of VERSION_CHANGELOG) {
       if (!b.version || !b.titre || !b.resume) errs.push('Bloc changelog incomplet: ' + b.version);
@@ -226,20 +227,29 @@ if (schemaReport.errs.length > 0) {
   throw new Error('Erreurs schéma Studio:\n' + schemaReport.errs.join('\n'));
 }
 
-// 2. Check banned patterns in CATALOGUE_TUILES (archive v6.2) and retired v6.5 terms in active CANON_V6_5
+// 2. Check banned patterns in CATALOGUE_TUILES (archive v6.2) and retired v6.5/v7.0 terms in active CANON_V7_0
+function escapeRegExp(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 for (const pat of guards.banned_in_catalogue_tuiles || []) {
   if (schemaReport.catalogueTuilesJson.includes(pat)) {
     throw new Error(`Motif banni trouvé dans CATALOGUE_TUILES: ${JSON.stringify(pat)}`);
   }
 }
-const canonV65JsonLower = JSON.stringify(vm.runInContext('CANON_V6_5', sandbox) || {}).toLowerCase();
+const canonV70Obj = vm.runInContext('CANON_V7_0', sandbox) || {};
+const canonV70Json = JSON.stringify(canonV70Obj);
+const canonV70JsonLower = canonV70Json.toLowerCase();
 for (const pat of guards.banned_v6_5_retired_terms || []) {
-  if (canonV65JsonLower.includes(pat.toLowerCase())) {
-    throw new Error(`Terme retiré v6.5 trouvé dans CANON_V6_5: ${JSON.stringify(pat)}`);
+  if (canonV70JsonLower.includes(pat.toLowerCase())) {
+    throw new Error(`Terme retiré v6.5 trouvé dans CANON_V7_0: ${JSON.stringify(pat)}`);
+  }
+}
+for (const pat of guards.banned_v7_0_retired_terms || []) {
+  const reCs = new RegExp(`(?<!\\w)${escapeRegExp(pat)}(?!\\w)`);
+  if (reCs.test(canonV70Json)) {
+    throw new Error(`Terme retiré v7.0 trouvé dans CANON_V7_0: ${JSON.stringify(pat)}`);
   }
 }
 
-// 3. Initial render: verify 0 écart on chassis, locked axes neutralization, resetChassisToDefault(), and 30 Canon 0 tiles
+// 3. Initial render: verify 0 écart on chassis, locked axes neutralization, resetChassisToDefault(), and 30 Canon tiles
 const chassisReport = vm.runInContext(`(() => {
   refreshAllUI();
   const initialModified = getModifiedAxesList().length;
@@ -291,10 +301,10 @@ if (
   chassisReport.afterResetModified !== 0 ||
   chassisReport.afterResetBadge !== '0 écart'
 ) {
-  throw new Error('resetChassisToDefault() ne rétablit pas 0 écart sur standard v6.5 : ' + JSON.stringify(chassisReport));
+  throw new Error('resetChassisToDefault() ne rétablit pas 0 écart sur standard v7.0 : ' + JSON.stringify(chassisReport));
 }
 
-// Verify all 30 Canon 0 tiles render cleanly without JS errors or NaN/undefined
+// Verify all 30 Canon tiles render cleanly without JS errors or NaN/undefined
 const catalogueHtml = getEl('catalogue-grid').innerHTML;
 const catalogueCountBadge = getEl('catalogue-count-badge').textContent;
 if (!catalogueCountBadge.includes('30 emplacements') || !catalogueCountBadge.includes('30 profils')) {
@@ -302,7 +312,7 @@ if (!catalogueCountBadge.includes('30 emplacements') || !catalogueCountBadge.inc
 }
 for (const tid of schemaReport.tileKeys) {
   if (!catalogueHtml.includes(`>${tid}<`)) {
-    throw new Error(`Tuile Canon 0 non rendue dans #catalogue-grid : ${tid}`);
+    throw new Error(`Tuile Canon non rendue dans #catalogue-grid : ${tid}`);
   }
 }
 
@@ -327,13 +337,13 @@ for (const id of watchedIds) {
   }
 }
 const changelogHtml = getEl('changelog-content').innerHTML;
-if (!changelogHtml || changelogHtml.length < 200 || !changelogHtml.includes('v6.5') || !changelogHtml.includes('v6.4') || !changelogHtml.includes('v6.2')) {
-  throw new Error('changelog-content vide ou sans entrée v6.5/v6.4/v6.2 après refreshAllUI()');
+if (!changelogHtml || changelogHtml.length < 200 || !changelogHtml.includes('v7.0') || !changelogHtml.includes('v6.5') || !changelogHtml.includes('v6.4') || !changelogHtml.includes('v6.2')) {
+  throw new Error('changelog-content vide ou sans entrée v7.0/v6.5/v6.4/v6.2 après refreshAllUI()');
 }
 const manifestOut = getEl('json-manifest-output').textContent || '';
-const manifestHasV65 = manifestOut.includes('"schema_version": "6.5.0"') && manifestOut.includes('six_verbes_du_coeur');
-if (!manifestHasV65) {
-  throw new Error('Manifeste JSON Tab 4 non aligné sur 6.5.0 / six_verbes_du_coeur');
+const manifestHasV70 = manifestOut.includes('"schema_version": "7.0.0"') && manifestOut.includes('huit_verbes_du_coeur');
+if (!manifestHasV70) {
+  throw new Error('Manifeste JSON Tab 4 non aligné sur 7.0.0 / huit_verbes_du_coeur');
 }
 
 // 4. Check positive rulebook assertions per table composition
@@ -358,6 +368,14 @@ for (const check of guards.required_livret_assertions || []) {
       );
     }
   }
+  for (const banned of guards.banned_v7_0_retired_terms || []) {
+    const reCi = new RegExp(`(?<!\\w)${escapeRegExp(banned)}s?(?!\\w)`, 'i');
+    if (reCi.test(livretHtml)) {
+      throw new Error(
+        `Terme retiré v7.0 "${banned}" dans le Livret rendu (#rulebook-article) pour table ${check.peuples.join('-')}`
+      );
+    }
+  }
   for (const expected of check.must_contain) {
     if (!livretHtml.includes(expected)) {
       throw new Error(
@@ -367,10 +385,10 @@ for (const check of guards.required_livret_assertions || []) {
   }
 }
 
-// 5. Blocking LIVRET_SCHEMA_VERSION === '6.5.0' & INV-01..INV-22 data-inv guard
-if (schemaReport.livretSchemaVersion !== '6.5.0') {
+// 5. Blocking LIVRET_SCHEMA_VERSION === '7.0.0' & INV-01..INV-18 data-inv guard
+if (schemaReport.livretSchemaVersion !== '7.0.0') {
   throw new Error(
-    `LIVRET_SCHEMA_VERSION === "6.5.0" exigé (obtenu ${JSON.stringify(schemaReport.livretSchemaVersion)})`
+    `LIVRET_SCHEMA_VERSION === "7.0.0" exigé (obtenu ${JSON.stringify(schemaReport.livretSchemaVersion)})`
   );
 }
 const invGuardActivated = true;
@@ -378,16 +396,16 @@ vm.runInContext(`(() => {
   resetLivretComplet();
 })()`, sandbox);
 const fullLivretHtml = getEl('rulebook-article').innerHTML;
-const sixVerbesInLivret = fullLivretHtml.includes('id="bloc-six-verbes"');
-if (!sixVerbesInLivret) {
-  throw new Error('Bloc des 6 Verbes du Cœur (#bloc-six-verbes) manquant dans le Livret v6.5');
+const huitVerbesInLivret = fullLivretHtml.includes('id="bloc-huit-verbes"');
+if (!huitVerbesInLivret) {
+  throw new Error('Bloc des 8 Verbes du Cœur (#bloc-huit-verbes) manquant dans le Livret v7.0');
 }
 const fullLower = fullLivretHtml.toLowerCase();
 let invariantsVerified = 0;
 for (const inv of invariantsDoc.invariants || []) {
   const invRe = new RegExp(`data-inv=["'][^"']*\\b${inv.id}\\b[^"']*["']`);
   if (!invRe.test(fullLivretHtml)) {
-    throw new Error(`Invariant ${inv.id} manquant dans #rulebook-article (attribut data-inv="${inv.id}" requis en 6.5.0)`);
+    throw new Error(`Invariant ${inv.id} manquant dans #rulebook-article (attribut data-inv="${inv.id}" requis en 7.0.0)`);
   }
   for (const phrase of inv.assertions_livret || []) {
     if (!fullLower.includes(String(phrase).toLowerCase())) {
@@ -528,8 +546,8 @@ const expectedBriques = [
   'brique-preparation',
   'brique-pose',
   'brique-ouverture-reves',
-  'brique-furtivite',
-  'brique-nids-migration',
+  'brique-depot-sabotage',
+  'brique-nids-production',
   'brique-attaques-piegeages',
   'brique-menage',
   'brique-gardiens-eveil',
@@ -537,8 +555,8 @@ const expectedBriques = [
   'brique-peuple-insectes',
   'brique-memento',
 ];
-if (!html.includes('selon vos réglages v6.5') || html.includes('selon vos réglages v6.4') || html.includes('selon vos réglages v6.2') || html.includes('selon vos réglages v6.0')) {
-  throw new Error('Libellé dynamique de docs/index.html non aligné sur v6.5');
+if (!html.includes('selon vos réglages v7.0') || html.includes('selon vos réglages v6.5') || html.includes('selon vos réglages v6.4') || html.includes('selon vos réglages v6.2') || html.includes('selon vos réglages v6.0')) {
+  throw new Error('Libellé dynamique de docs/index.html non aligné sur v7.0');
 }
 if (html.includes('livret_v5_3.js')) {
   throw new Error('Commentaire obsolète livret_v5_3.js encore présent dans docs/index.html');
@@ -567,8 +585,8 @@ if (!n3LivretHtml.includes('Table à 3 joueurs')) {
 console.log(JSON.stringify({
   ok: true,
   livret_schema_version: schemaReport.livretSchemaVersion,
-  six_verbes_in_livret: sixVerbesInLivret,
-  manifest_has_v6_5: manifestHasV65,
+  huit_verbes_in_livret: huitVerbesInLivret,
+  manifest_has_v7_0: manifestHasV70,
   topologies_checked: schemaReport.topoKeys.length,
   tiles_rendered: schemaReport.tileKeys.length,
   tables_checked: (guards.required_livret_assertions || []).length,
@@ -596,10 +614,16 @@ def test_studio_banned_terms_in_livret_source() -> None:
         pat for pat in guards.get("banned_v6_5_retired_terms", []) if pat.lower() in livret_src.lower()
     ]
     assert not v65_violations, f"Termes retirés v6.5 détectés dans {STUDIO_LIVRET.name} : {v65_violations}"
+    v70_violations = [
+        pat
+        for pat in guards.get("banned_v7_0_retired_terms", [])
+        if re.search(rf"(?i)(?<!\w){re.escape(pat)}s?(?!\w)", livret_src)
+    ]
+    assert not v70_violations, f"Termes retirés v7.0 détectés dans {STUDIO_LIVRET.name} : {v70_violations}"
 
 
 def test_studio_headless_render_and_semantic_guards() -> None:
-    """Exécute refreshAllUI() en headless Node vm : 0 écart, 30 tuiles, 22 INV v6.5, 6 Verbes et filtre interactif."""
+    """Exécute refreshAllUI() en headless Node vm : 0 écart, 30 tuiles, 18 INV v7.0, 8 Verbes et filtre interactif."""
     proc = subprocess.run(
         [
             "node",
@@ -607,10 +631,10 @@ def test_studio_headless_render_and_semantic_guards() -> None:
             _NODE_HARNESS,
             str(STUDIO_INDEX),
             str(STUDIO_DATA),
-            str(STUDIO_CANON_V6_5),
+            str(STUDIO_CANON_V7_0),
             str(STUDIO_LIVRET),
             str(GUARDS_PATH),
-            str(INVARIANTS_V6_5_PATH),
+            str(INVARIANTS_V7_0_PATH),
         ],
         cwd=ROOT,
         capture_output=True,
@@ -622,28 +646,33 @@ def test_studio_headless_render_and_semantic_guards() -> None:
     )
     payload = json.loads(proc.stdout.strip().splitlines()[-1])
     assert payload["ok"] is True
-    assert payload["livret_schema_version"] == "6.5.0"
-    assert payload["six_verbes_in_livret"] is True
-    assert payload["manifest_has_v6_5"] is True
+    assert payload["livret_schema_version"] == "7.0.0"
+    assert payload["huit_verbes_in_livret"] is True
+    assert payload["manifest_has_v7_0"] is True
     assert payload["topologies_checked"] == 1
     assert payload["tiles_rendered"] == 30
     assert payload["tables_checked"] == 4
     assert payload["briques_checked"] == 12
     assert payload["inv_guard_activated"] is True
-    assert payload["invariants_registered"] == 22
-    assert payload["invariants_verified"] == 22
+    assert payload["invariants_registered"] == 18
+    assert payload["invariants_verified"] == 18
     assert payload["filter_scenarios_checked"] == 4
     assert payload["toggle_checked"] is True
     assert payload["no_document_guard_ok"] is True
 
 
-def test_inv_html_guard_enforces_all_22_invariants_when_livret_is_6_2() -> None:
-    """Prouve que le contrôleur data-inv='INV-XX' bloque tout invariant manquant (v6.2, v6.4 et v6.5)."""
-    for inv_path in (INVARIANTS_PATH, INVARIANTS_V6_4_PATH, INVARIANTS_V6_5_PATH):
+def test_inv_html_guard_enforces_all_invariants_across_versions() -> None:
+    """Prouve que le contrôleur data-inv='INV-XX' bloque tout invariant manquant (archives v6.2..v6.5 & v7.0)."""
+    for inv_path, expected_count in (
+        (INVARIANTS_PATH, 22),
+        (INVARIANTS_V6_4_PATH, 22),
+        (INVARIANTS_V6_5_PATH, 22),
+        (INVARIANTS_V7_0_PATH, 18),
+    ):
         inv_doc = json.loads(inv_path.read_text(encoding="utf-8"))
-        assert len(inv_doc["invariants"]) == 22
+        assert len(inv_doc["invariants"]) == expected_count
 
-        # 1. HTML synthétique couvrant tous les 22 data-inv et leurs assertions -> 0 erreur
+        # 1. HTML synthétique couvrant tous les data-inv et leurs assertions -> 0 erreur
         blocks: list[str] = []
         for inv in inv_doc["invariants"]:
             phrases = " ".join(inv["assertions_livret"])

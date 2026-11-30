@@ -1,4 +1,4 @@
-"""Moteur heuristique B1 (Découverte, k=1) et B2 (Cœur de cible, k=2, économie unifiée arbres + CRN)."""
+"""Moteur heuristique B1 (Découverte, k=1) et B2 (Cœur de cible, k=2, économie arbres + CRN) v7.0."""
 
 from __future__ import annotations
 
@@ -11,13 +11,10 @@ from bots.b2_economy import (
     B2Weights,
     EconomieNode,
     any_tile_text_active,
-    best_untrapped_parcel_trees,
     compute_b2_resource_and_trigger_values_trees,
-    furtivite_ray_deduction,
     get_economie_catalog,
-    is_own_hand_covered,
     is_tile_text_active,
-    score_gardien_pari_marginal_trees,
+    score_depot_marginal_trees,
     score_reve_marginal_trees,
     score_target_b2_trees,
     score_tile_construction_trees,
@@ -28,30 +25,31 @@ from bots.belief_and_ticks import (
     DecisionCallback,
     build_belief_summary,
     is_r7_active_at_rank_obs,
+    is_r8_charge_at_rank_obs,
     resolve_step2_full_with_ticks,
     resolve_tactique_targets_obs,
     softmax_select_index,
 )
 from engine.core_engine import (
-    DEC_BOUCLIER_LISIERE_5_3,
     DEC_CHOIX_CASE_GARDIEN,
     DEC_CHOIX_CIBLE_REVE_3_2,
     DEC_DEPLOIEMENT_NID_4_2,
     DEC_ENRACINEMENT_6_1,
     DEC_HUMAIN_CHAMAN_2_1,
     DEC_LIBERATION_BATISSEUR_3_1,
+    DEC_LIBERATION_DEPOT_3_1,
     DEC_MAMMIFERE_DUEL_2,
     DEC_OISEAU_CHOIX_DE_1_3,
-    DEC_OISEAU_PERCHOIR_1_1,
-    DEC_OISEAU_PLUME_2,
+    DEC_OISEAU_CHOIX_JETON_1_1,
+    DEC_OISEAU_VIGIE_2,
     DEC_ORDRE_ATTAQUE_5_1,
     DEC_ORDRE_CONSTRUCTION_3_1,
     DEC_ORDRE_NID_4_2,
     DEC_ORDRE_RATISSAGE_5_2,
+    DEC_PIEGE_ACCALMIE_5_2,
     DEC_PLACEMENT_NID_3_1,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
-    DEC_POSE_PIEGE_FURTIVITE_4_1,
     DEC_REPTILE_POSE_CROC_3_2,
     DEC_REVISION_DEFENSEUR_2,
     DEC_SABOTAGE_CIBLE_3_2,
@@ -69,9 +67,7 @@ from engine.state import (
     DUEL_TERRITOIRE_TENU,
     FAMILLE_CROISSANCE,
     FAMILLE_REVE,
-    FURT_RIVE_PIEGE,
-    FURT_RIVE_SABOTAGE,
-    LISIERE_CONSTRUCTED,
+    GARDIEN_ALLOWED_ICONS,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -81,21 +77,20 @@ from engine.state import (
     MAX_P,
     PIEGE_ACTIF,
     PIEGE_AUCUN,
-    PLUME_CALME,
-    PLUME_CHAUD,
-    PLUME_KIND_RAY,
     RATISSAGE_TACTIQUE_SPEC,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     SYNERGY_META,
     TACTIQUES_SPEC,
+    TILE_REPOUSSE_SPEC,
     TRACK_LEN,
+    TRIG_ALERTE,
     TRIG_INSECTE,
     TRIG_PARADE,
     TRIG_PIEGEAGE,
-    TRIG_RESONANCE,
     TRIG_REVE,
     TRIG_SABOTAGE,
+    VIGIE_KIND_RAY,
     GameConfig,
     GameState,
     PlayerObservation,
@@ -138,7 +133,7 @@ DEFAULT_TAU_B1: float = 60.0
 def _tactique_danger(
     rank_1_6: int, tour: int, eff_red: int = 1, cfg: GameConfig | None = None
 ) -> float:
-    """Danger tactique dynamique d'une case 1..6 selon Acte 1/2 (CHARGE vs ASSAUT) et puissance."""
+    """Danger tactique dynamique d'une case 1..6 selon Acte 1/2 (CHARGE vs ASSAUT) et profil Réglette."""
     if not (1 <= rank_1_6 <= TRACK_LEN):
         return 30.0
     spec = cfg.tactique_spec(rank_1_6) if cfg is not None else TACTIQUES_SPEC[rank_1_6]
@@ -159,7 +154,7 @@ def _atomic_rank_danger(
     m_type: int,
     rank_1_6: int,
 ) -> float:
-    """Danger réel (plus bas = meilleur pour la forêt) d'assigner `(ray, m_type)` au rang `rank_1_6` en v6.5."""
+    """Danger réel (plus bas = meilleur pour la forêt) d'assigner `(ray, m_type)` au rang `rank_1_6` en v7.0."""
     if not (1 <= rank_1_6 <= TRACK_LEN):
         return 60.0
     t_code, _ = obs.tactique_code_bugs(rank_1_6 - 1)
@@ -172,10 +167,9 @@ def _atomic_rank_danger(
     r7_here = is_r7_active_at_rank_obs(obs, cfg, rank_1_6)
     raw_targets = resolve_tactique_targets_obs(obs, cfg, ray, pos, rank_1_6)
     if not raw_targets:
-        # Frappe dans le vide : aucun dégât, aucun Rouge, aucune avancée
-        return -145.0
+        return -155.0 if r7_here else -145.0
 
-    is_chg = is_tactique_charge(rank_1_6, obs.tour)
+    is_chg = is_tactique_charge(rank_1_6, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, rank_1_6)
     eff_red = 0 if is_chg else obs.machine_effective_rouges(ray, m_type)
     bleus = obs.machines[ray * 2 + m_type].bleus
 
@@ -203,24 +197,23 @@ def _atomic_rank_danger(
                 + 10.0 * souches
                 + 15.0
             )
-        if is_chg and not (r7_here and spec.cibles == ("SUR_PLACE",)):
+        if is_chg:
             strike_danger += 42.0 if obs.tour <= 4 else 18.0
 
     adv_danger = 0.0
-    if spec.avancee > 0:
-        if r7_here:
-            # Sous R7, Devant (+ avancée) devient Derrière + Reculer d'1 parcelle
-            adv_danger = -80.0
+    if r7_here:
+        # Sous R7, pré-recul d'1 parcelle + 0 avancée
+        adv_danger = -75.0
+    elif spec.avancee > 0:
+        d_st, d_r, d_p = obs.duel_state
+        duel_stops = (
+            (d_st == DUEL_TERRITOIRE_TENU and d_r == ray and d_p in (pos, tp))
+            or (d_st == DUEL_DEFI and d_r == ray and d_p == tp and parried_or_trapped)
+        )
+        if duel_stops:
+            adv_danger = 5.0
         else:
-            d_st, d_r, d_p = obs.duel_state
-            duel_stops = (
-                (d_st == DUEL_TERRITOIRE_TENU and d_r == ray and d_p in (pos, tp))
-                or (d_st == DUEL_DEFI and d_r == ray and d_p == tp and parried_or_trapped)
-            )
-            if duel_stops:
-                adv_danger = 5.0
-            else:
-                adv_danger = 65.0 + (40.0 if pos >= cfg.p_max - 1 else 0.0)
+            adv_danger = 65.0 + (40.0 if pos >= cfg.p_max - 1 else 0.0)
     return strike_danger + adv_danger
 
 
@@ -242,7 +235,7 @@ def _tiebreak(cfg: GameConfig, obs: PlayerObservation, opt_idx: int, salt: int =
 
 
 def count_active_laws_from_obs(obs: PlayerObservation, cfg: GameConfig) -> int:
-    """Compte les Lois `MOD_LOI_DU_COEUR` actives sur le plateau uniquement depuis `obs` et `cfg`."""
+    """Compte les Lois passives (`R7`, `R8`) actives sur le plateau uniquement depuis `obs` et `cfg`."""
     if obs.mode < 3:
         return 0
     if _EconomieStore.last_b1_obs is obs and _EconomieStore.last_b1_cfg is cfg:
@@ -250,34 +243,11 @@ def count_active_laws_from_obs(obs: PlayerObservation, cfg: GameConfig) -> int:
     econ = get_economie_catalog()
     count = 0
 
-    for mig_slot in ("SLOT_BUG_CERVEAU", "SLOT_COLONISATION_GARDIENS"):
-        prof = cfg.profile_for_slot(mig_slot)
-        if prof is not None:
-            node = econ.get((mig_slot, prof))
-            if node is not None and node.is_law:
-                count += 1
-
-    for g_obs in obs.piste_gardiens:
-        if g_obs.tile_id is not None:
-            prof = cfg.profile_for_slot(g_obs.tile_id)
-            if prof is not None:
-                node = econ.get((g_obs.tile_id, prof))
-                if node is not None and node.is_law:
-                    count += 1
-
     for t_obs in obs.piste_tactiques:
-        if is_reve_code(t_obs.code):
+        if is_reve_code(t_obs.code) and t_obs.tile_id is not None:
             prof = cfg.profile_for_slot(t_obs.tile_id)
             if prof is not None:
-                node = econ.get((t_obs.tile_id, prof))
-                if node is not None and node.is_law:
-                    count += 1
-
-    for lis in obs.lisieres:
-        if lis.tile_id.startswith("M") and lis.status == LISIERE_CONSTRUCTED:
-            prof = cfg.profile_for_slot(lis.tile_id)
-            if prof is not None:
-                node = econ.get((lis.tile_id, prof))
+                node = econ.get((t_obs.tile_id, prof)) or econ.get((t_obs.tile_id, "A"))
                 if node is not None and node.is_law:
                     count += 1
 
@@ -298,7 +268,6 @@ def _compute_b2_resource_and_trigger_values(
     belief: BeliefSummary,
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
 ) -> tuple[dict[str, float], tuple[float, ...]]:
-    """Retourne les valeurs des 11 `RES_*` actifs et `TRIG_1..6` en centi-arbres."""
     res_t, trig_t = compute_b2_resource_and_trigger_values_trees(obs, cfg, belief, weights)
     return (
         {k: v * TREE_SCORE_UNIT for k, v in res_t.items()},
@@ -319,23 +288,6 @@ def _score_tile_construction_b2(
     return score_tile_construction_trees(obs, cfg, tile_id, res_t, trig_t) * TREE_SCORE_UNIT
 
 
-def _score_gardien_pari(
-    obs: PlayerObservation,
-    cfg: GameConfig,
-    belief: BeliefSummary,
-    case_c: int,
-    *,
-    is_b2: bool,
-) -> float:
-    val_trees = score_gardien_pari_marginal_trees(obs, cfg, belief, case_c, is_held=False)
-    scale = TREE_SCORE_UNIT if is_b2 else (0.76 * TREE_SCORE_UNIT)
-    return val_trees * scale
-
-
-def _is_own_hand_covered(obs: PlayerObservation, cfg: GameConfig) -> bool:
-    return is_own_hand_covered(obs, cfg)
-
-
 def _score_reve_activation(
     obs: PlayerObservation,
     cfg: GameConfig,
@@ -352,30 +304,6 @@ def _score_reve_activation(
     return val_trees * scale
 
 
-def _furtivite_ray_deduction(
-    obs: PlayerObservation,
-    cfg: GameConfig,
-    ray: int,
-    *,
-    is_first_defender: bool,
-) -> tuple[int, int, bool, int, float, float]:
-    return furtivite_ray_deduction(obs, cfg, ray, is_first_defender=is_first_defender)
-
-
-def _best_untrapped_parcel_value_on_ray(
-    obs: PlayerObservation,
-    cfg: GameConfig,
-    belief: BeliefSummary,
-    ray: int,
-    _res_arbre: float,
-    trig_piege_v: float,
-) -> float:
-    return (
-        best_untrapped_parcel_trees(obs, cfg, belief, ray, trig_piege_v / TREE_SCORE_UNIT)
-        * TREE_SCORE_UNIT
-    )
-
-
 # ---------------------------------------------------------------------------
 # Fonctions de score de cibles Défenseurs pour B1 (k=1) et B2 (k=2)
 # ---------------------------------------------------------------------------
@@ -388,7 +316,7 @@ def _score_target_b1_core(
     target: tuple[Any, ...],
     is_first_defender: bool,
 ) -> float:
-    """Évaluation tactique 1-coup de B1 (le bruit novice est porté par le softmax `tau_b1`)."""
+    """Évaluation tactique 1-coup de B1 v7.0 (le bruit novice est porté par le softmax `tau_b1`)."""
     kind = target[0]
 
     if kind == "FORET":
@@ -420,9 +348,30 @@ def _score_target_b1_core(
                 urgency += min(1.2, c_prob) * (75.0 if obs.tour <= 4 else 30.0)
             if arbres <= 1 and (belief.parcel_bulldo_prob[idx] > 0.15 or souches == 0):
                 urgency += 150.0 * min(1.2, s_prob)
+            if (
+                5 <= obs.tour <= 7
+                and cfg.nb_animaux_sauvages >= 1
+                and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
+                and gap <= 1.25
+            ):
+                urgency *= 1.45
             if r_i == obs.observer_seat:
                 urgency += 40.0
             score += urgency
+        # Bonus Piège d'accalmie B1
+        elif (
+            obs.tour <= 7
+            and not obs.ray_has_personal_trap(r_i)
+            and raw_s_prob < 0.12
+            and defs == 1
+        ):
+            m_here = any(
+                obs.machine_pos_status(r_i, mt)[0] == p_i
+                and obs.machine_pos_status(r_i, mt)[1] != MACHINE_STATUS_RETIRED
+                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+            )
+            if not m_here:
+                score += 185.0
         return score
 
     if kind == "LISIERE":
@@ -440,95 +389,21 @@ def _score_target_b1_core(
         elif fam == FAMILLE_CROISSANCE:
             fam_bonus = 85.0
         else:
-            fam_bonus = 65.0
+            fam_bonus = 80.0 if obs.count_gardiens_on_track() < cfg.nb_animaux_sauvages + 1 else 60.0
         if constructors == 1:
             return 610.0 + fam_bonus
         if belief.drew_sabotage_or_none and obs.tour <= 7:
             return 525.0 + fam_bonus
         return 255.0 + fam_bonus
 
-    if kind == "FURTIVITE":
-        _, ray, rive = target
-        r_i, rv = int(ray), int(rive)
-        if not obs.is_ray_furtivite_open(r_i):
-            return 0.0
-        d_rv = obs.furtivite_ray_rive_defs(r_i, rv)
-        if d_rv >= 2:
-            return 0.0
-        partner_ready = d_rv == 1
-
-        other_completed_rives = 0
-        other_open_rives = 0
-        for r2 in range(obs.n_players):
-            for rv2 in (FURT_RIVE_PIEGE, FURT_RIVE_SABOTAGE):
-                if r2 == r_i and rv2 == rv:
-                    continue
-                cnt2 = obs.furtivite_ray_rive_defs(r2, rv2)
-                if cnt2 == 2:
-                    other_completed_rives += 1
-                elif cnt2 == 1:
-                    other_open_rives += 1
-
-        rat_cnt, _, own_card_is_ray, _, p_m2, p_m0 = _furtivite_ray_deduction(
-            obs, cfg, r_i, is_first_defender=is_first_defender
+    if kind == "DEPOT":
+        return (
+            score_depot_marginal_trees(
+                obs, cfg, belief, is_held=False, is_first_defender=is_first_defender
+            )
+            * 0.85
+            * TREE_SCORE_UNIT
         )
-
-        if rv == FURT_RIVE_PIEGE:
-            trap_v = _best_untrapped_parcel_value_on_ray(obs, cfg, belief, r_i, 115.0, 25.0)
-            if trap_v <= 10.0:
-                return 25.0
-            if partner_ready and p_m2 >= 0.99:
-                return 685.0 + 0.25 * trap_v
-            if (
-                is_first_defender
-                and p_m2 >= 0.99
-                and other_open_rives == 0
-                and other_completed_rives == 0
-                and (own_card_is_ray or r_i == obs.observer_seat)
-            ):
-                return 415.0 + 0.16 * trap_v
-            if (
-                (not is_first_defender)
-                and (not partner_ready)
-                and other_open_rives == 0
-                and other_completed_rives == 0
-                and (
-                    (rat_cnt == 2 and belief.drew_sabotage_or_none)
-                    or (own_card_is_ray and p_m2 >= 0.38 and trap_v >= 280.0)
-                )
-            ):
-                return 345.0 + 0.18 * trap_v
-            return 30.0
-
-        sab_cnt_b1 = obs.sabotage_deck_count + obs.sabotage_pending_count
-        ray_undef_b1 = sum(obs.parcel_def1_count(r_i, p) for p in range(1, cfg.p_max + 1)) == 0
-        if obs.tour >= 8 or p_m0 < 0.24 or sab_cnt_b1 >= 3:
-            return 30.0
-        if partner_ready and p_m0 >= 0.30 and other_completed_rives == 0:
-            return (545.0 if obs.tour <= 4 else 470.0) + 115.0 * p_m0
-        if (
-            (not is_first_defender)
-            and other_open_rives == 0
-            and other_completed_rives == 0
-            and belief.drew_sabotage_or_none
-            and obs.tour <= 5
-            and p_m0 >= 0.28
-        ):
-            return (420.0 if sab_cnt_b1 <= 1 else 360.0) + 90.0 * p_m0
-        if (
-            (not is_first_defender)
-            and other_open_rives == 0
-            and other_completed_rives == 0
-            and sab_cnt_b1 <= 1
-            and obs.tour <= 4
-            and p_m0 >= 0.32
-            and (ray_undef_b1 or _is_own_hand_covered(obs, cfg))
-        ):
-            return 385.0 + 85.0 * p_m0 + (30.0 if ray_undef_b1 else 0.0)
-        return 35.0
-
-    if kind == "GARDIEN_PARI":
-        return _score_gardien_pari(obs, cfg, belief, int(target[1]), is_b2=False)
 
     if kind == "REVE_ACTIVATION":
         return _score_reve_activation(
@@ -556,7 +431,6 @@ class _B1TargetScorer:
 
 
 def make_b1_scorer(tau_b1: float = DEFAULT_TAU_B1) -> _B1TargetScorer:
-    """Construit un évaluateur B1 paramétré par une température softmax `tau_b1` (0.0 = argmax)."""
     return _B1TargetScorer(softmax_tau=tau_b1)
 
 
@@ -573,7 +447,6 @@ def _score_target_b2_core(
     is_first_defender: bool = False,
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
 ) -> float:
-    """Noyau d'évaluation B2 en centi-arbres (`100.0 == 1.0 arbre marginalement sauvé`)."""
     return (
         score_target_b2_trees(
             obs,
@@ -633,7 +506,6 @@ class _B2TargetScorer:
 
 
 def make_b2_scorer(weights: B2Weights = DEFAULT_B2_WEIGHTS) -> _B2TargetScorer:
-    """Construit un évaluateur B2 paramétré par un jeu `B2Weights` (pour tuning automatique)."""
     return _B2TargetScorer(weights=weights)
 
 
@@ -641,28 +513,8 @@ score_target_b2 = _B2TargetScorer()
 
 
 # ---------------------------------------------------------------------------
-# Politique complète hors Étape 2 (Étapes 3, 4, 5, 6 et Effets de tuiles)
+# Politique complète hors Étape 2 (Étapes 3, 4, 5, 6 et Effets des 30 tuiles v7.0)
 # ---------------------------------------------------------------------------
-
-
-# Câblage recommandé Canon 0 v6.2 (contracts/tiles_canon_v6_2.json)
-_CANON0_GARDIEN_CABLAGE: dict[str, tuple[int, int]] = {
-    "G1": (TRIG_PARADE, TRIG_RESONANCE),
-    "G2": (TRIG_SABOTAGE, TRIG_RESONANCE),
-    "G3": (TRIG_PARADE, TRIG_RESONANCE),
-    "G4": (TRIG_PIEGEAGE, TRIG_PARADE),
-    "G5": (TRIG_PIEGEAGE, TRIG_RESONANCE),
-    "G6": (TRIG_SABOTAGE, TRIG_PARADE),
-    "G7": (TRIG_PIEGEAGE, TRIG_RESONANCE),
-    "G8": (TRIG_SABOTAGE, TRIG_PARADE),
-    "G9": (TRIG_SABOTAGE, TRIG_RESONANCE),
-    "G10": (TRIG_SABOTAGE, TRIG_RESONANCE),
-    "G11": (TRIG_SABOTAGE, TRIG_PIEGEAGE),
-    "G12": (TRIG_SABOTAGE, TRIG_REVE),
-    "G13": (TRIG_INSECTE, TRIG_PARADE),
-    "G14": (TRIG_PIEGEAGE, TRIG_SABOTAGE),
-    "G15": (TRIG_PARADE, TRIG_RESONANCE),
-}
 
 
 def _parcel_value_for_defense(
@@ -674,7 +526,6 @@ def _parcel_value_for_defense(
     extra_def: int = 0,
     is_trap: bool = False,
 ) -> float:
-    """Estime la valeur tactique de protéger ou renforcer la parcelle `(r, p)`."""
     idx = r * MAX_P + (p - 1)
     arbres = obs.parcel_arbres(r, p)
     souches = obs.parcel_souches(r, p)
@@ -734,21 +585,32 @@ def _machine_danger_score(
     if prefer_near_ratissage and st == MACHINE_STATUS_NORMAL and pos >= cfg.p_max - 1:
         sc += 250.0
     if prefer_assaut_flip:
-        # Vérifier si la machine est actuellement révélée sur un rang d'Assaut (-2 net sur rouge->bleu !)
         card_c = machine_card_code(rm, mt)
         for s in range(obs.n_players):
             h = obs.hand_of(s)
             if h.card == card_c:
-                rk = h.bound_tactique if (h.bound_tactique and is_tactique_code(h.bound_tactique)) else (h.lecture_m or 0)
+                rk = (
+                    h.bound_tactique
+                    if (h.bound_tactique and is_tactique_code(h.bound_tactique))
+                    else (h.lecture_m or 0)
+                )
                 if 1 <= rk <= TRACK_LEN:
-                    if not is_tactique_charge(rk, obs.tour):
-                        sc += 155.0
-                    else:
-                        sc += 45.0
+                    is_chg = is_tactique_charge(rk, obs.tour) or is_r8_charge_at_rank_obs(
+                        obs, cfg, rk
+                    )
+                    sc += 45.0 if is_chg else 155.0
                     if cfg.tactique_spec(rk).avancee > 0:
                         sc += 35.0
                 break
     return sc
+
+
+def _seat_machine_danger(obs: PlayerObservation, cfg: GameConfig, seat_id: int) -> float:
+    h = obs.hand_of(seat_id)
+    if h.card is not None and 1 <= h.card <= 2 * obs.n_players:
+        rm, mt = unpack_machine_card(h.card)
+        return _machine_danger_score(obs, cfg, rm, mt)
+    return 50.0
 
 
 def _score_effect_option(
@@ -760,23 +622,16 @@ def _score_effect_option(
     *,
     is_b2: bool,
 ) -> float:
-    """Évalue une option de `DEC_EFFET_TUILE` (Canon v6.5 — 30 tuiles + Bug B) sur `PlayerObservation`."""
+    """Évalue une option de `DEC_EFFET_TUILE` (Canon v7.0 — 30 tuiles + Déviation Bug) sur `obs`."""
     kind_hint = str(decision.context.get("effect_kind", ""))
     n = obs.n_players
-    p_max = cfg.p_max
 
-    if opt == "PASSER":
-        if kind_hint in ("G3_ATELE", "G13_TAMANOIR", "G15_COLIBRI_SRC", "G15_COLIBRI_DST"):
-            return 115.0
-        if kind_hint in ("M1_EMBARQUER", "M3_BIVOUAC_MARCHE", "M3_FRONT_DE_RAID", "M4_MELIPONES_RELEVER"):
-            return 145.0
-        if kind_hint in ("G5_F1_DRINK_BLUE_CROC", "G5_F2_DRINK_BLUE_PIEGE"):
-            return 155.0
-        if kind_hint in ("R9_SIFFLER_SECOND", "R9_VOL_BRUME"):
-            return 90.0
-        return 25.0
+    if opt in ("PASSER", "RESTER"):
+        if kind_hint in ("G3_MOVE_DEF", "G11_PICK_DEF", "G15_PICK_SRC", "M3_MOVE_NID", "R5_JUMP_RANK"):
+            return 130.0
+        return 30.0
 
-    # --- Déviation Synaptique 3.2 (SLOT_BUG_CERVEAU:B) ---
+    # --- Déviation Synaptique 3.2 (Essaim v7.0) ---
     if (
         isinstance(opt, str)
         and opt in ("M_MOINS_1", "M_PLUS_1")
@@ -795,159 +650,117 @@ def _score_effect_option(
         if h_tgt.card is not None and 1 <= h_tgt.card <= 2 * n:
             rt_tgt, mtt_tgt = unpack_machine_card(h_tgt.card)
             eff_r = obs.machine_effective_rouges(rt_tgt, mtt_tgt)
-        bet_ins_bonus = 260.0 if (is_b2 and obs.gardien_pari_defenders(TRIG_INSECTE) >= 1) else 0.0
-        bet_rev_pen = (
-            -320.0
-            if (is_b2 and is_reve_code(old_c) and obs.gardien_pari_defenders(TRIG_REVE) >= 1)
-            else 0.0
-        )
+        trig_ins_b = 140.0 if (is_b2 and obs.gardien_upright_at_case(TRIG_INSECTE)) else 0.0
         if is_reve_code(new_c) and not is_reve_code(old_c):
             has_def_new = obs.reve_activation_defenders(new_m) >= 1
-            return (780.0 if has_def_new else 160.0) + bet_ins_bonus
+            return (780.0 if has_def_new else 180.0) + trig_ins_b
         if is_reve_code(old_c) and not is_reve_code(new_c):
-            return -200.0 + bet_rev_pen
+            return -220.0
         if rt_tgt >= 0:
             d_old = _atomic_rank_danger(obs, cfg, rt_tgt, mtt_tgt, old_m)
             d_new = _atomic_rank_danger(obs, cfg, rt_tgt, mtt_tgt, new_m)
-            return 25.0 + (d_old - d_new) * 2.2 + bet_ins_bonus
+            return 25.0 + (d_old - d_new) * 2.2 + trig_ins_b
         d_old = _tactique_danger(old_m, obs.tour, eff_r, cfg=cfg)
         d_new = _tactique_danger(new_m, obs.tour, eff_r, cfg=cfg)
-        return 35.0 + (d_old - d_new) * 4.0 + bet_ins_bonus
+        return 35.0 + (d_old - d_new) * 4.0 + trig_ins_b
 
-    # --- G1 (Jaguar) ---
-    if kind_hint in ("G1_F1_DUEL_CROC", "G1_F2_CROC_DUEL"):
-        mode_g1 = str(opt[0])
-        if mode_g1 == "DEPLACER_DUEL":
-            return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
-        if mode_g1 == "POSER_CROC":
+    # --- G1..G15 (Gardiens v7.0) ---
+    if kind_hint in ("G1_CROC_RAY", "G5_CROC", "G9_CROC_RAY", "G10_CROC", "M2_POSE_CROC"):
+        if isinstance(opt, tuple) and len(opt) == 3 and opt[0] == "CROC":
             return 260.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), is_trap=True)
-        if mode_g1 == "SEMER_ECAILLE":
-            return 280.0 if obs.tour <= 6 else 120.0
-        if mode_g1 == "RECULER_DUEL":
-            return 320.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        return 180.0
-
-    # --- G2 (Anaconda) ---
-    if kind_hint == "G2_ANACONDA":
-        mk = str(opt[0])
-        if mk == "EXIT_RATISSAGE":
-            return 580.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        if mk == "ETOUFFER_RECULER":
-            return 500.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        if mk == "RECULER":
-            rm_g2, mt_g2 = int(opt[1]), int(opt[2])
-            pos_g2, _ = obs.machine_pos_status(rm_g2, mt_g2)
-            return 310.0 + _machine_danger_score(obs, cfg, rm_g2, mt_g2) + pos_g2 * 25.0
-        return 200.0
-
-    # --- G3 (Atèle) ---
-    if kind_hint == "G3_ATELE":
-        dst_kind = str(opt[2])
-        dr, dv = int(opt[3]), int(opt[4])
-        if dst_kind == "FORET":
-            return 80.0 + _parcel_value_for_defense(obs, belief, dr, dv, extra_def=1)
-        return 210.0
-
-    # --- G4 (Ara) ---
-    if kind_hint in ("G4_FIRST_CRI", "G4_SECOND_CRI"):
-        c_nbr = int(opt[1]) if isinstance(opt, tuple) else int(opt)
-        rem = obs.gardien_pari_defenders(c_nbr)
-        face = obs.gardien_face_at_case(c_nbr)
-        g4_c = int(decision.context.get("g4_case", 0))
-        adj_b = 110.0 if (kind_hint == "G4_FIRST_CRI" and g4_c > 0 and abs(c_nbr - g4_c) == 1) else 0.0
-        flip_pen = -90.0 if (isinstance(opt, tuple) and str(opt[0]) == "FLIP_DUEL") else 0.0
-        return 220.0 + adj_b + flip_pen + (180.0 if rem == 1 else 90.0) + (95.0 if face == 1 else 35.0)
-
-    # --- G5 (Iguane) ---
-    if kind_hint in ("G5_POSE_PIEGE", "G5_F2_POSE_CROC"):
-        return 140.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), is_trap=True)
-    if kind_hint in ("G5_F1_DRINK_BLUE_CROC", "G5_F2_DRINK_BLUE_PIEGE"):
-        return 120.0 + _parcel_value_for_defense(obs, belief, int(opt[2]), int(opt[3]), is_trap=True)
-
-    # --- G6 (Toucan toco) ---
-    if kind_hint == "G6_REFROIDIR":
-        if isinstance(opt, tuple) and len(opt) == 3 and str(opt[0]) == "ETOUFFER_RAT":
-            return 560.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        return 240.0 + _machine_danger_score(obs, cfg, int(opt[0]), int(opt[1]), prefer_assaut_flip=True)
-    if kind_hint == "G6_CRI_DE_VAPEUR":
-        c_t = int(opt)
-        has_g = obs.gardien_present_at_case(c_t)
-        bets = obs.gardien_pari_defenders(c_t)
-        return 480.0 if (has_g and bets == 1) else (340.0 if (has_g and bets >= 2) else 60.0)
-
-    # --- G7 (Tapir) ---
-    if kind_hint == "G7_TAPIR":
-        mk = str(opt[0])
-        if mk in ("FOULER_DUEL", "FOULER_CHAMAN"):
-            r_b = int(opt[1]) if mk == "FOULER_DUEL" else int(opt[3])
-            p_b = int(opt[2]) if mk == "FOULER_DUEL" else int(opt[4])
-            # Vérifier si une machine active sur ce rayon s'apprête à franchir cette Route (Devant ou Derrière)
-            cross_bonus = 0.0
-            for s_q in range(n):
-                h_q = obs.hand_of(s_q)
-                if h_q.card is None or not (1 <= h_q.card <= 2 * n):
-                    continue
-                r_q, mt_q = unpack_machine_card(h_q.card)
-                if r_q != r_b:
-                    continue
-                pos_q, st_q = obs.machine_pos_status(r_q, mt_q)
-                rk_q = h_q.bound_tactique if (h_q.bound_tactique and is_tactique_code(h_q.bound_tactique)) else (h_q.lecture_m or 0)
-                if st_q == MACHINE_STATUS_NORMAL and pos_q > 0 and 1 <= rk_q <= TRACK_LEN:
-                    for tp_q in resolve_tactique_targets_obs(obs, cfg, r_q, pos_q, rk_q):
-                        lo_p, hi_p = (pos_q, tp_q) if pos_q < tp_q else (tp_q, pos_q)
-                        if lo_p < p_b < hi_p:
-                            cross_bonus += 280.0
-            base_b = 260.0 if mk == "FOULER_DUEL" else 220.0
-            return base_b + cross_bonus + p_b * 20.0
-        if mk == "FRAYER":
-            return 280.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
-        return 180.0
-
-    # --- G8 (Boto) ---
-    if kind_hint == "G8_BOTO":
-        mk = str(opt[0])
-        if mk == "ETOUFFER":
-            return 540.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        if mk == "ALTERER":
-            return 380.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        if mk == "SLIDE":
-            return 360.0 + int(opt[1]) * 25.0
+        if isinstance(opt, tuple) and len(opt) == 2:
+            return 260.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), is_trap=True)
         return 220.0
 
-    # --- G9 (Caïman noir) ---
-    if kind_hint == "G9_CAIMAN":
+    if kind_hint == "G3_MOVE_DEF" and isinstance(opt, tuple) and len(opt) >= 4:
+        return 110.0 + _parcel_value_for_defense(obs, belief, int(opt[2]), int(opt[3]), extra_def=1)
+
+    if kind_hint == "G4_CHOOSE_MODE":
+        if opt == "REDRESSER":
+            return 420.0
+        if opt == "RELEVER":
+            return 340.0
+        return 250.0
+
+    if kind_hint == "G4_REDRESSER" and isinstance(opt, int):
+        g_sl = obs.piste_gardiens[opt - 1]
+        return 350.0 + (120.0 if g_sl.gardien_num in (1, 2, 5, 6, 8, 9, 10) else 40.0)
+
+    if kind_hint in ("G4_RELEVER", "M4_RELEVER_DEF"):
+        if isinstance(opt, tuple) and len(opt) == 4:
+            return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[2]), int(opt[3]), extra_def=1)
+        return 260.0
+
+    if kind_hint == "G6_COOL_OR_BACK" and isinstance(opt, tuple) and len(opt) >= 3:
         mk = str(opt[0])
-        if mk == "CALE":
-            return 420.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        if mk == "SEMER_SABOTAGE":
-            return 320.0 if obs.tour <= 6 else 130.0
-        if mk == "REFROIDIR":
-            return 350.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]), prefer_assaut_flip=True)
+        rm, mt = int(opt[1]), int(opt[2])
+        if mk == "COOL":
+            return 280.0 + _machine_danger_score(obs, cfg, rm, mt, prefer_assaut_flip=True)
+        return 260.0 + _machine_danger_score(obs, cfg, rm, mt, prefer_near_ratissage=True)
+
+    if kind_hint == "G7_GUARD_ROUTE" and isinstance(opt, tuple) and len(opt) >= 5:
+        d_kind = str(opt[2])
+        r_b, p_b = int(opt[3]), int(opt[4])
+        if d_kind == "FORET":
+            return 160.0 + _parcel_value_for_defense(obs, belief, r_b, p_b, extra_def=1)
+        cross_bonus = 0.0
+        for s_q in range(n):
+            h_q = obs.hand_of(s_q)
+            if h_q.card is None or not (1 <= h_q.card <= 2 * n):
+                continue
+            r_q, mt_q = unpack_machine_card(h_q.card)
+            if r_q != r_b:
+                continue
+            pos_q, st_q = obs.machine_pos_status(r_q, mt_q)
+            rk_q = (
+                h_q.bound_tactique
+                if (h_q.bound_tactique and is_tactique_code(h_q.bound_tactique))
+                else (h_q.lecture_m or 0)
+            )
+            if st_q == MACHINE_STATUS_NORMAL and pos_q > 0 and 1 <= rk_q <= TRACK_LEN:
+                for tp_q in resolve_tactique_targets_obs(obs, cfg, r_q, pos_q, rk_q):
+                    lo_p, hi_p = (pos_q, tp_q) if pos_q < tp_q else (tp_q, pos_q)
+                    if lo_p < p_b < hi_p:
+                        cross_bonus += 320.0
+        return 240.0 + cross_bonus + p_b * 18.0
+
+    if kind_hint == "G7_DUEL_MOVE" and isinstance(opt, tuple) and len(opt) == 2:
+        return 250.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), extra_def=1)
+
+    if kind_hint in ("G8_SLIDE_REVE", "R2_SLIDE_REVE", "R8_SLIDE_REVE"):
+        val_rk = opt if isinstance(opt, int) else 1
+        return 380.0 + (TRACK_LEN - val_rk) * 20.0
+
+    if kind_hint in ("G8_DUEL_ME", "G8_ALTER_RAY", "G9_COOL", "G9_RECUL", "G10_BLUE_OR_ALTER"):
+        if isinstance(opt, tuple) and len(opt) >= 3 and isinstance(opt[0], str):
+            mk = opt[0]
+            if mk == "DUEL":
+                return 260.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+            if mk in ("ALTER", "ALTERER"):
+                return 390.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
+            return 320.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]), prefer_assaut_flip=True)
+        if isinstance(opt, tuple) and len(opt) == 2:
+            r_opt = int(opt[0])
+            mt_opt = int(opt[1])
+            if kind_hint == "G8_DUEL_ME":
+                return 260.0 + _parcel_value_for_defense(obs, belief, r_opt, mt_opt, extra_def=1)
+            return 340.0 + _machine_danger_score(
+                obs, cfg, r_opt, mt_opt, prefer_assaut_flip=(kind_hint == "G9_COOL")
+            )
+        return 280.0
+
+    if kind_hint == "G11_PICK_DEF":
+        return 240.0
+    if kind_hint == "G11_PICK_DST" and isinstance(opt, tuple):
+        if len(opt) == 3 and opt[0] == "FORET":
+            return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+        if len(opt) == 2 and opt[0] == "REVE":
+            return 260.0 + 180.0 * belief.reve_open_prob_by_rank[int(opt[1]) - 1]
         return 200.0
 
-    # --- G10 (Matamata) ---
-    if kind_hint in ("G10_F1_MATAMATA", "G10_F2_HAPPER", "G10_F2_ENVOUTER"):
-        mk = str(opt[0]) if isinstance(opt, tuple) else ""
-        if mk in ("SEMER_ECAILLE", "HAPPER_ECAILLE"):
-            return 360.0 if obs.tour <= 6 else 160.0
-        if mk == "SEMER_SABOTAGE":
-            return 310.0 if obs.tour <= 6 else 130.0
-        if mk == "ALTERER":
-            return 390.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        if mk == "REFROIDIR":
-            return 340.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]), prefer_assaut_flip=True)
-        return 220.0
-
-    # --- G11 (Harpie) ---
-    if kind_hint == "G11_HARPIE":
-        return 350.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-    if kind_hint == "G11_F2_CARRY_CHAMAN":
-        return 240.0 + _parcel_value_for_defense(obs, belief, int(opt[2]), int(opt[3]), extra_def=1)
-
-    # --- G12 (Ibijau) ---
-    if kind_hint == "G12_IBIJAU":
-        dst_rk = int(opt[1])
+    if kind_hint == "G12_MOVE_TO_DISCARDED" and isinstance(opt, tuple) and len(opt) >= 2:
         seat_m = int(opt[0])
+        dst_rk = int(opt[1])
         h_m = obs.hand_of(seat_m)
         if h_m.card is not None and 1 <= h_m.card <= 2 * n:
             r_m, mt_m = unpack_machine_card(h_m.card)
@@ -958,170 +771,121 @@ def _score_effect_option(
             )
             d_old = _atomic_rank_danger(obs, cfg, r_m, mt_m, old_rk)
             d_new = _atomic_rank_danger(obs, cfg, r_m, mt_m, dst_rk)
-            return 25.0 + (d_old - d_new) * 2.5
-        t_c, _ = obs.tactique_code_bugs(dst_rk - 1)
-        if is_reve_code(t_c):
-            return 720.0 if obs.reve_activation_defenders(dst_rk) >= 1 else 260.0
-        return 220.0 - _tactique_danger(dst_rk, obs.tour, 1, cfg=cfg) * 3.0
-    if kind_hint == "G12_F2_SLIDE_REVE":
-        return 460.0 if opt == "GLISSER" else 40.0
+            return 30.0 + (d_old - d_new) * 2.5
+        return 120.0
 
-    # --- G13 (Tamanoir) ---
-    if kind_hint == "G13_TAMANOIR":
-        mk = str(opt[0])
-        if mk == "RECULER":
-            return 340.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        if mk == "DUEL":
-            return 280.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+    if kind_hint == "G13_DEPOT_OR_PARCEL":
+        if opt == "DEPOT" or (isinstance(opt, tuple) and len(opt) >= 1 and opt[0] == "DEPOT"):
+            if obs.depot_sabotage_stock > 0 and obs.tour <= 7:
+                return 490.0 if obs.depot_total_occupancy == 1 else 360.0
+            return 60.0
+        if isinstance(opt, tuple) and len(opt) >= 3 and opt[0] == "PARCEL":
+            return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+        if isinstance(opt, tuple) and len(opt) == 2:
+            return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), extra_def=1)
+        return 200.0
+
+    if kind_hint == "G14_CROC_NID_INS":
+        if isinstance(opt, tuple) and len(opt) == 3 and opt[0] == "CROC":
+            return 290.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), is_trap=True)
+        if isinstance(opt, tuple) and len(opt) == 3 and opt[0] == "INS":
+            return 250.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+        if isinstance(opt, tuple) and len(opt) == 2:
+            return 270.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), is_trap=True)
         return 240.0
 
-    # --- G14 (Téju) ---
-    if kind_hint in ("G14_POSE_PONTE", "G14_FALLBACK_CROC"):
-        if isinstance(opt, tuple) and len(opt) >= 2 and isinstance(opt[0], int):
-            return 280.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), is_trap=True)
-        return 320.0
-
-    # --- G15 (Colibri) ---
-    if kind_hint == "G15_COLIBRI_SRC":
-        if str(opt[0]) == "COLONIE":
-            c_col = int(opt[1])
-            return 420.0 if obs.gardien_pari_defenders(c_col) >= 1 else 140.0
-        if str(opt[0]) == "RESERVE":
-            return 380.0
-        return 200.0
-    if kind_hint == "G15_COLIBRI_DST":
-        if str(opt[0]) == "BUG":
+    if kind_hint == "G15_PICK_SRC":
+        if isinstance(opt, tuple) and len(opt) >= 1 and opt[0] == "RESERVE":
+            return 420.0
+        return 210.0
+    if kind_hint == "G15_PICK_DST" and isinstance(opt, tuple):
+        if len(opt) >= 2 and opt[0] == "BUG":
             c_b = int(opt[1])
             t_c, bugs_c = obs.tactique_code_bugs(c_b - 1)
-            return 440.0 if (is_tactique_code(t_c) and bugs_c == 0) else 180.0
-        return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+            return 440.0 if (is_tactique_code(t_c) and bugs_c == 0) else 190.0
+        if len(opt) == 2:
+            return 230.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), extra_def=1)
+        if len(opt) >= 3:
+            return 230.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+        return 220.0
 
-    # --- R1..R10 (Rêves v6.4) ---
-    if kind_hint == "R1_ECHO_TAMBOUR":
-        return 580.0 if opt == "PASSER_TAMBOUR" else 40.0
-    if kind_hint == "R1_PULL_ENTITY":
-        return 300.0 + int(opt) * 10.0
-    if kind_hint == "R1_EXTRA_ETOUFFER":
-        return 480.0
-    if kind_hint == "R2_FLEUVE_CHOICE":
-        if str(opt[0]) == "TAMBOUR":
+    # --- R1..R10 (Rêves v7.0) ---
+    if kind_hint in (
+        "R1_ALTER_MOBILE",
+        "R2_ALTER_MOBILE",
+        "R7_ALTER_MOBILE",
+        "R9_ALTER_MOBILE",
+        "R10_ALTER_MOBILE",
+        "M5_ALTER_MOBILE",
+    ):
+        if isinstance(opt, int):
+            return 380.0 + _seat_machine_danger(obs, cfg, opt)
+        if isinstance(opt, tuple) and len(opt) == 2:
+            return 380.0 + _machine_danger_score(obs, cfg, int(opt[0]), int(opt[1]))
+        return 350.0
+
+    if kind_hint == "R3_JUMP_DEF" and isinstance(opt, tuple) and len(opt) == 2:
+        return 220.0 + _parcel_value_for_defense(obs, belief, int(opt[0]), int(opt[1]), extra_def=1)
+
+    if kind_hint == "R4_POUSSEE_OR_REMONTEE":
+        if opt == "POUSSEE":
             return 520.0
-        return 380.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-    if kind_hint == "R3_CHAMANE_JAGUAR_BOND":
-        base_j = _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
-        return base_j + (180.0 if str(opt[0]) == "JUMP_DUEL" else 90.0)
-    if kind_hint == "R4_PIROGUE":
-        return 520.0 if opt == "POUSSEE" else 340.0
-    if kind_hint == "R5_CIEL_EAUX":
-        r5_c = int(decision.context.get("r5_case", 1))
-        if str(opt[0]) == "FLIP":
-            dst_r = int(opt[2])
-            return 680.0 if dst_r == r5_c else (540.0 if obs.reve_at_case(dst_r) > 0 else 240.0)
-        return 420.0
-    if kind_hint == "R5_TAMBOUR_REFROIDIR":
-        return 350.0 + _machine_danger_score(obs, cfg, int(opt[0]), int(opt[1]), prefer_assaut_flip=True)
-    if kind_hint == "R6_CUEILLIR":
-        return 420.0 if str(opt[0]) == "RESERVE" else 310.0
-    if kind_hint == "R6_PIQURES":
-        return 620.0
-    if kind_hint in ("R8_SLIDE_REVE", "R9_SIFFLER_SLIDE", "R10_SLIDE_REVE"):
-        return 340.0 + int(opt) * 25.0
-    if kind_hint in ("R8_ALTER_OR_COOL", "R10_ENVOL_BONUS", "R10_SPECTRAL_ALTER"):
-        if str(opt[0]) == "ALTERER":
-            return 390.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        return 360.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]), prefer_assaut_flip=True)
-    if kind_hint == "R9_VOL_BRUME":
-        dst_r = int(opt)
-        return 220.0 + 360.0 * belief.reve_open_prob_by_rank[dst_r - 1]
-    if kind_hint in ("R9_MAUDIRE_OU_SIFFLER", "R9_SIFFLER_SECOND"):
-        if str(opt[0]) == "MAUDIRE":
-            return 410.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        return 440.0 if obs.tour <= 7 else 260.0
-    if kind_hint == "R10_BRANCH":
-        if str(opt[0]) == "ENVOL":
-            return 360.0 + _parcel_value_for_defense(obs, belief, int(opt[2]), int(opt[3]), extra_def=1)
-        if str(opt[0]) == "SPECTRAL_BUG":
+        if opt == "REMONTEE":
             return 390.0
-        return 320.0 + _parcel_value_for_defense(obs, belief, int(opt[1]), int(opt[2]), extra_def=1)
+        return 350.0
 
-    # --- M1..M5 (Nids v6.4) ---
-    if kind_hint == "M1_EMBARQUER":
-        rm, mt, cnt = int(opt[0]), int(opt[1]), int(opt[2])
-        return 190.0 + _machine_danger_score(obs, cfg, rm, mt) * 0.65 + cnt * 40.0
-    if kind_hint == "M2_SOLDATS_A_GLU":
-        if opt == "SOLDATS_A_GLU":
-            r_n = int(decision.context.get("ray", 0))
-            p_n = int(decision.context.get("p", 1))
-            seuil = int(decision.context.get("seuil", 2))
-            defs_n = obs.parcel_defenseurs(r_n, p_n)
-            return 680.0 if (defs_n < seuil or seuil >= 3) else 120.0
-        return 160.0
-    if kind_hint == "M2_PROD_REPTILE":
-        if opt == "POSER_CROC":
-            return 480.0
-        return 360.0 if obs.tour <= 6 else 140.0
-    if kind_hint == "M3_BIVOUAC_MARCHE":
+    if kind_hint in ("R5_JUMP_RANK", "R9_PRE_SLIDE", "R10_JUMP_BUG_RANK"):
+        dst_r = opt if isinstance(opt, int) else 1
+        has_mob = sum(
+            1
+            for s_q in range(n)
+            if obs.hand_of(s_q).card is not None
+            and 1 <= (obs.hand_of(s_q).card or 0) <= 2 * n
+            and obs.hand_of(s_q).lecture_m == dst_r
+        )
+        return 280.0 + 180.0 * has_mob + (TRACK_LEN - dst_r) * 35.0
+
+    if kind_hint == "R5_CHANT_DEPART_ETOUFFE" and isinstance(opt, int):
+        return 480.0 + _seat_machine_danger(obs, cfg, opt)
+
+    if kind_hint == "R6_DISCARD_ETOUFFE" and isinstance(opt, tuple) and len(opt) == 2:
+        return 520.0 + _seat_machine_danger(obs, cfg, int(opt[1]))
+
+    if kind_hint == "R8_ECAILLE_OR_ALTER":
+        if opt == "ECAILLE":
+            return 410.0 if obs.tour <= 6 else 180.0
+        if isinstance(opt, tuple) and len(opt) >= 2:
+            if opt[0] == "ALTER" and len(opt) == 2:
+                return 430.0 + _seat_machine_danger(obs, cfg, int(opt[1]))
+            if opt[0] == "ALTER" and len(opt) == 3:
+                return 430.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
+        return 340.0
+
+    # --- M1..M5 (Nids v7.0) ---
+    if kind_hint == "M1_FLIP_DUEL":
+        return 580.0 if opt == "RETOURNER_TERRITOIRE" else 40.0
+
+    if kind_hint == "M3_MOVE_NID" and isinstance(opt, tuple) and len(opt) == 2:
         dr, dp = int(opt[0]), int(opt[1])
-        return 120.0 + _parcel_value_for_defense(obs, belief, dr, dp, extra_def=1)
-    if kind_hint == "M3_FRONT_DE_RAID":
-        dr, dp, cnt = int(opt[0]), int(opt[1]), int(opt[2])
-        return 130.0 + _parcel_value_for_defense(obs, belief, dr, dp, extra_def=cnt)
-    if kind_hint == "M4_MELIPONES_RELEVER":
-        dr, dp = int(opt[2]), int(opt[3])
-        return 180.0 + _parcel_value_for_defense(obs, belief, dr, dp, extra_def=1)
-    if kind_hint == "M5_FILAMENTS_ONIRIQUES":
-        if str(opt[0]) == "ALTERER":
-            return 410.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
-        c_b = int(opt[1])
-        t_c, bugs_c = obs.tactique_code_bugs(c_b - 1)
-        return 380.0 if (is_tactique_code(t_c) and bugs_c == 0) else 170.0
+        idx_d = dr * MAX_P + (dp - 1)
+        return 200.0 + dp * 45.0 + obs.parcel_arbres(dr, dp) * 20.0 - 150.0 * belief.parcel_strike_prob[idx_d]
 
-    _ = p_max
     return 100.0
 
 
-def _choose_pose_piege_4_1_policy(
+def _choose_piege_accalmie_policy(
     obs: PlayerObservation,
     cfg: GameConfig,
     decision: DecisionRequest,
     *,
     is_b2: bool,
 ) -> int:
-    """Choisit la parcelle (non-Route, sans Piège) où poser le Piège gagné en 4.1 par le propriétaire du rayon."""
+    """Choisit la parcelle où poser le Piège d'accalmie en fin d'attaques (persiste au tour suivant)."""
     opts = tuple(int(p) for p in decision.options)
     if len(opts) == 1:
         return opts[0]
 
     ray = int(decision.context.get("ray", decision.decideur))
-
-    # À l'étape 4.1, les paravents sont ouverts : les Tactiques exactes (5.1) et Ratissages (5.2) sont connus !
-    active_attacks: list[tuple[int, int, Any, bool, bool]] = []
-    for s in range(obs.n_players):
-        h = obs.hand_of(s)
-        if (
-            h.card is not None
-            and 1 <= h.card <= 2 * obs.n_players
-            and h.bound_tactique is not None
-            and is_tactique_code(h.bound_tactique)
-        ):
-            r_m, mt_m = unpack_machine_card(h.card)
-            if r_m == ray:
-                pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
-                if st_m == MACHINE_STATUS_NORMAL and pos_m > 0:
-                    active_attacks.append(
-                        (
-                            mt_m,
-                            pos_m,
-                            cfg.tactique_spec(h.bound_tactique),
-                            is_tactique_charge(h.bound_tactique, obs.tour),
-                            False,
-                        )
-                    )
-    for mt_m in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-        pos_m, st_m = obs.machine_pos_status(ray, mt_m)
-        if st_m == MACHINE_STATUS_RATISSAGE and pos_m > 0:
-            active_attacks.append((mt_m, pos_m, RATISSAGE_TACTIQUE_SPEC, False, True))
-
     best_p = opts[0]
     best_sc = -1e9
     best_tb = -1
@@ -1129,73 +893,21 @@ def _choose_pose_piege_4_1_policy(
     for idx_o, cand_p in enumerate(opts):
         arbres = obs.parcel_arbres(ray, cand_p)
         souches = obs.parcel_souches(ray, cand_p)
-        defs = obs.parcel_defenseurs(ray, cand_p)
-        ins = obs.parcel_insectes(ray, cand_p)
-        tot_def = defs + ins
-
-        # Frappes visant exactement cand_p ce tour-ci
-        strikes_hitting: list[tuple[int, int, bool, bool]] = []
-        for mt_m, pos_m, spec, is_chg, is_rat in active_attacks:
-            eff_red = 0 if is_chg else obs.machine_effective_rouges(ray, mt_m)
-            bleus = obs.machines[ray * 2 + mt_m].bleus
-            seuil = max(
-                1,
-                cfg.seuil_base_parcel(cand_p)
-                + eff_red
-                - bleus
-                + spec.mod_seuil,
-            )
-            if is_rat:
-                if pos_m == cand_p:
-                    strikes_hitting.append((mt_m, seuil, is_chg, is_rat))
-            else:
-                for tp_a in resolve_tactique_targets_obs(obs, cfg, ray, pos_m, spec.code):
-                    if tp_a == cand_p:
-                        strikes_hitting.append((mt_m, seuil, is_chg, is_rat))
-
-        sc = 25.0 + arbres * 24.0 + souches * 6.0
+        sc = 25.0 + arbres * 38.0 + souches * 8.0 + cand_p * 10.0
         if obs.parcel_has_nid(ray, cand_p):
             sc += 95.0 if is_b2 else 55.0
 
-        # Proximité des machines actives du rayon (pour un Piège persistant si non consommé dès ce tour)
+        # Proximité des machines actives du rayon (qui risquent de frapper cand_p au tour suivant)
         for mt_q in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             mp_q, ms_q = obs.machine_pos_status(ray, mt_q)
             if ms_q != MACHINE_STATUS_RETIRED and mp_q > 0:
-                if cand_p == mp_q:
-                    sc += 55.0 + 18.0 * obs.machine_effective_rouges(ray, mt_q)
-                elif cand_p > mp_q:
-                    dist_q = cand_p - mp_q
-                    sc += max(10.0, 48.0 - 12.0 * dist_q)
-                elif cand_p < mp_q:
-                    dist_q = mp_q - cand_p
-                    sc += max(6.0, 30.0 - 10.0 * dist_q)
-
-        max_blocked = min(1, len(strikes_hitting))
-        rem_arb = arbres
-        rem_sch = souches
-        for mt_h, seuil_h, is_chg_h, _ in strikes_hitting[:max_blocked]:
-            if tot_def >= seuil_h:
-                # Déjà paré en forêt : le Piège épargne surtout les Insectes défaussés et allume 2. Piégeage
-                ins_saved = min(ins, max(0, seuil_h - defs))
-                sc += 35.0 + ins_saved * (65.0 if is_b2 else 35.0)
-            else:
-                if mt_h == MACHINE_ABATTEUSE:
-                    cut = rem_arb
-                    rem_arb = 0
-                    rem_sch += cut
-                    sc += cut * 285.0 + 60.0
-                    if is_chg_h:
-                        sc += 210.0 if obs.tour <= 4 else 90.0
+                dist = abs(cand_p - mp_q)
+                if dist == 1:
+                    sc += 75.0 + 18.0 * obs.machine_effective_rouges(ray, mt_q)
+                elif dist == 2:
+                    sc += 35.0
                 else:
-                    cut = min(1, rem_arb)
-                    r_route = 240.0 if (rem_arb <= 1) else 0.0
-                    rem_arb = max(0, rem_arb - cut)
-                    rem_sch = 0
-                    sc += cut * 285.0 + r_route + 85.0
-                    if is_chg_h:
-                        sc += 210.0 if obs.tour <= 4 else 90.0
-            if is_b2 and obs.gardien_present_at_case(2):
-                sc += 45.0
+                    sc += 12.0
 
         tb = _tiebreak(cfg, obs, idx_o, 14)
         if sc > best_sc + 1e-9 or (abs(sc - best_sc) <= 1e-9 and tb > best_tb):
@@ -1220,8 +932,8 @@ def _choose_policy(
     dtype = decision.decision_type
     eff_tau = 0.0 if is_b2 else max(0.0, float(tau_b1))
 
-    if dtype == DEC_POSE_PIEGE_FURTIVITE_4_1:
-        return _choose_pose_piege_4_1_policy(obs, cfg, decision, is_b2=is_b2)
+    if dtype == DEC_PIEGE_ACCALMIE_5_2:
+        return _choose_piege_accalmie_policy(obs, cfg, decision, is_b2=is_b2)
 
     scorer = score_target_b2 if is_b2 else score_target_b1
     belief = build_belief_summary(obs, cfg)
@@ -1255,24 +967,29 @@ def _choose_policy(
             return move_opts[pick_r]
         return keep_opt if keep_opt is not None else opts[0]
 
-    if dtype == DEC_OISEAU_PERCHOIR_1_1:
-        # Garde en main Sabotage/Écaille en priorité, sinon la carte machine la moins dangereuse
+    if dtype == DEC_OISEAU_CHOIX_JETON_1_1:
         for cand_c in opts:
             if int(cand_c) in (CARD_SABOTAGE, CARD_ECAILLE):
                 return cand_c
-        def _perchoir_sc(cand_c: int) -> tuple[float, int]:
+
+        def _jeton_sc(cand_c: int) -> tuple[float, int]:
             ci = int(cand_c)
             if 1 <= ci <= 2 * obs.n_players:
                 rm, mt = unpack_machine_card(ci)
                 pos_m, _ = obs.machine_pos_status(rm, mt)
                 red_m = obs.machine_effective_rouges(rm, mt)
                 arbres_m = obs.parcel_arbres(rm, pos_m) if pos_m > 0 else 0
-                sc_m = -25.0 * pos_m - 20.0 * red_m - (15.0 if mt == MACHINE_BULLDOZER else 0.0) - 8.0 * arbres_m
+                sc_m = (
+                    -25.0 * pos_m
+                    - 20.0 * red_m
+                    - (15.0 if mt == MACHINE_BULLDOZER else 0.0)
+                    - 8.0 * arbres_m
+                )
             else:
                 sc_m = 50.0
             return (sc_m, _tiebreak(cfg, obs, ci, 71))
 
-        return max(opts, key=_perchoir_sc)
+        return max(opts, key=_jeton_sc)
 
     if dtype == DEC_OISEAU_CHOIX_DE_1_3:
         own_h = obs.hand_of(obs.observer_seat)
@@ -1297,12 +1014,11 @@ def _choose_policy(
                         return (sc_r7, _tiebreak(cfg, obs, ri, 72))
                     return (195.0, _tiebreak(cfg, obs, ri, 72))
                 if st_m == MACHINE_STATUS_NORMAL and pos_m > 0 and not raw_t:
-                    # Frappe dans le vide : aucun dégât, aucun Rouge, aucune avancée, sans dépenser de Défenseur
                     return (225.0, _tiebreak(cfg, obs, ri, 72))
-                sc_v65 = -_atomic_rank_danger(obs, cfg, rm, mt_o, ri)
+                sc_v7 = -_atomic_rank_danger(obs, cfg, rm, mt_o, ri)
                 if t_bugs >= 1:
-                    sc_v65 += 20.0
-                return (sc_v65, _tiebreak(cfg, obs, ri, 72))
+                    sc_v7 += 20.0
+                return (sc_v7, _tiebreak(cfg, obs, ri, 72))
             if is_reve_code(t_c):
                 return (195.0, _tiebreak(cfg, obs, ri, 72))
             return (-_tactique_danger(ri, obs.tour, 1, cfg=cfg), _tiebreak(cfg, obs, ri, 72))
@@ -1333,7 +1049,10 @@ def _choose_policy(
                 sc_s = 180.0 + _machine_danger_score(obs, cfg, r_m, mt_m, prefer_assaut_flip=True)
                 if st_m == MACHINE_STATUS_RATISSAGE:
                     sc_s += 140.0
-                elif active_rk > 0 and not is_tactique_charge(active_rk, obs.tour):
+                elif active_rk > 0 and not (
+                    is_tactique_charge(active_rk, obs.tour)
+                    or is_r8_charge_at_rank_obs(obs, cfg, active_rk)
+                ):
                     sc_s += 95.0
                 elif active_rk > 0:
                     sc_s += 20.0
@@ -1349,7 +1068,6 @@ def _choose_policy(
                     spec_a = cfg.tactique_spec(active_rk)
                     if spec_a.avancee > 0 and pos_m >= cfg.p_max - 1:
                         sc_s += 95.0
-                    # Si Reculer envoie la machine sur p=1 alors qu'elle vise Derrière, la frappe devient à vide !
                     p_back_1 = None
                     for pq in range(pos_m - 1, 0, -1):
                         if not obs.is_route(r_m, pq):
@@ -1392,45 +1110,32 @@ def _choose_policy(
             return "POSER_DUEL_DEFI"
         return "PASSER" if "PASSER" in opts else opts[0]
 
-    if dtype == DEC_OISEAU_PLUME_2:
+    if dtype == DEC_OISEAU_VIGIE_2:
         own_h = obs.hand_of(obs.observer_seat)
         if own_h.card is not None and 1 <= own_h.card <= 2 * obs.n_players:
             r_o, _ = unpack_machine_card(own_h.card)
-            cand_pl = (PLUME_CHAUD, PLUME_KIND_RAY, r_o)
-            if cand_pl in opts:
-                return cand_pl
-        elif (not own_h.has_card) or own_h.card in (CARD_SABOTAGE, CARD_ECAILLE):
-            target_r = obs.observer_seat
-            if is_b2 and any_tile_text_active(cfg):
-                # Coordonner la Plume (face Calme honnête) avec G6/G11/R5/M3 actifs sur le rayon le plus utile
-                has_plume_tile = False
-                for sl_p in range(2 * obs.n_players):
-                    tid_p, st_p, _ = obs.lisiere_tile_info(sl_p)
-                    if (
-                        st_p == LISIERE_CONSTRUCTED
-                        and tid_p in ("G6", "G11", "R5", "M3")
-                        and is_tile_text_active(cfg, tid_p)
-                    ):
-                        has_plume_tile = True
-                        break
-                if has_plume_tile:
-                    best_r_sc = -1.0
-                    for r_c in range(obs.n_players):
-                        r_sc = sum(
-                            belief.parcel_strike_prob[r_c * MAX_P + (p_c - 1)]
-                            * (obs.parcel_arbres(r_c, p_c) * 2.0 + 1.0)
-                            for p_c in range(1, cfg.p_max + 1)
-                            if not obs.is_route(r_c, p_c)
-                        )
-                        if r_sc > best_r_sc:
-                            best_r_sc = r_sc
-                            target_r = r_c
-            cand_pl = (PLUME_CALME, PLUME_KIND_RAY, target_r)
-            if cand_pl in opts:
-                return cand_pl
+            cand_v = (VIGIE_KIND_RAY, r_o)
+            if cand_v in opts:
+                return cand_v
+        target_r = obs.observer_seat
+        best_r_sc = -1.0
+        for r_c in range(obs.n_players):
+            r_sc = sum(
+                belief.parcel_strike_prob[r_c * MAX_P + (p_c - 1)]
+                * (obs.parcel_arbres(r_c, p_c) * 2.0 + 1.0)
+                for p_c in range(1, cfg.p_max + 1)
+                if not obs.is_route(r_c, p_c)
+            )
+            if r_sc > best_r_sc:
+                best_r_sc = r_sc
+                target_r = r_c
+        cand_v = (VIGIE_KIND_RAY, target_r)
+        if cand_v in opts:
+            return cand_v
         return "PASSER" if "PASSER" in opts else opts[0]
 
     if dtype == DEC_REPTILE_POSE_CROC_3_2:
+
         def _croc_sc(rp: tuple[int, int]) -> tuple[float, int]:
             r_c, p_c = int(rp[0]), int(rp[1])
             idx_c = r_c * MAX_P + (p_c - 1)
@@ -1441,11 +1146,15 @@ def _choose_policy(
             arbres_c = obs.parcel_arbres(r_c, p_c) * 45.0
             bulldo_b = 75.0 * belief.parcel_bulldo_prob[idx_c]
             nid_b = 55.0 if obs.parcel_has_nid(r_c, p_c) else 0.0
-            return (uncovered + no_trap + arbres_c + bulldo_b + nid_b, _tiebreak(cfg, obs, idx_c, 73))
+            return (
+                uncovered + no_trap + arbres_c + bulldo_b + nid_b,
+                _tiebreak(cfg, obs, idx_c, 73),
+            )
 
         return max(opts, key=_croc_sc)
 
     if dtype == DEC_CHOIX_CIBLE_REVE_3_2:
+
         def _seat_threat_h(s_id: int) -> tuple[int, int, int, int, int]:
             h_s = obs.hand_of(s_id)
             if h_s.card is not None and 1 <= h_s.card <= 2 * obs.n_players:
@@ -1464,87 +1173,72 @@ def _choose_policy(
             ),
         )
 
-    if dtype == DEC_BOUCLIER_LISIERE_5_3:
-        g_face = int(decision.context.get("face", 1))
-        if (obs.tour <= 7 or g_face == 2) and "UTILISER_BOUCLIER" in opts:
-            return "UTILISER_BOUCLIER"
-        return "LAISSER_RETOURNER" if "LAISSER_RETOURNER" in opts else opts[0]
-
     if dtype == DEC_ENRACINEMENT_6_1:
-        # Enraciner sur Rive Sabotage v6.4 : Effet Sentinelle permanent + Repousse libre en fin de partie (INV-14 / INV-22)
+        # Repousse en frontière v7.0 (Tours 1..7) : verso visuel [1]/[2]/[1+1] sans bloquer Sommeil (INV-13)
         if obs.tour < 5:
             return "PASSER" if "PASSER" in opts else opts[0]
-        seat_r = obs.observer_seat
         reves_on = sum(1 for c_r in range(1, TRACK_LEN + 1) if obs.reve_at_case(c_r) > 0)
-        ray_souches = sum(
-            obs.parcel_souches(seat_r, p_s)
-            for p_s in range(1, cfg.p_max + 1)
-            if not obs.is_route(seat_r, p_s)
-        )
-        sentinels_now = obs.rooted_sentinels_on_ray(seat_r)
+        g_cnt = obs.count_gardiens_on_track()
+        req_eveil = cfg.nb_animaux_sauvages + 1
         rem_turns_after = max(0, 8 - obs.tour)
         best_rt: Any = "PASSER" if "PASSER" in opts else opts[0]
         best_sc_rt = 0.0
+
         for opt in opts:
             if opt == "PASSER":
                 continue
             sl_idx = int(opt)
             tid_rt, _, _ = obs.lisiere_tile_info(sl_idx)
-            fam_rt, _, num_rt = SYNERGY_META[tid_rt]
-            r1_active = tid_rt == "R1" and is_tile_text_active(cfg, "R1")
-            r2_active = tid_rt == "R2" and is_tile_text_active(cfg, "R2")
-            # Ne pas fermer le Sommeil avant le Tour 8 si Sommeil atteignable (R1 actif ne ferme jamais le Sommeil !)
+            fam_rt, orig_p, _ = SYNERGY_META[tid_rt]
+
+            # Ne pas casser une condition de Sommeil ou d'Éveil imminente avant le Tour 7
             if (
                 fam_rt == FAMILLE_REVE
-                and not r1_active
-                and obs.tour <= 7
-                and reves_on >= max(1, cfg.total_reves_partie - 1)
+                and obs.tour <= 6
+                and reves_on <= max(2, cfg.total_reves_partie)
             ):
                 continue
-            tier_rt = 1
-            if tid_rt.startswith("G"):
-                for g_sl in obs.piste_gardiens:
-                    if g_sl.gardien_num == num_rt and g_sl.face == 2:
-                        tier_rt = 2
-                        break
-            elif (
-                r2_active
-                and any(
-                    obs.machine_has_alteration(seat_r, mt_a)
-                    for mt_a in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-                )
-            ):
-                tier_rt = 2
-
-            effective_gain = min(ray_souches, tier_rt)
-            # Effet Sentinelle sur Rive Sabotage (actif aux tours restants)
-            sentinel_val = 0.0
-            if rem_turns_after >= 1 and sentinels_now < 2:
-                sentinel_val = (85.0 if sentinels_now == 1 else 65.0) * float(min(3, rem_turns_after))
-                if r2_active:
-                    sentinel_val += 75.0
-                elif r1_active:
-                    sentinel_val += 55.0
-
-            if obs.tour == 5 and (sentinel_val < 180.0 or tier_rt < 2):
-                continue
-            if obs.tour == 6 and effective_gain < 1 and sentinel_val < 120.0:
-                continue
-            if obs.tour >= 7 and effective_gain <= 0 and sentinel_val <= 0.0:
-                continue
-
-            # Éviter d'enraciner un Gardien Face 2 tôt si l'Éveil cumulatif est proche
             if (
-                fam_rt != FAMILLE_REVE
-                and tid_rt.startswith("G")
-                and tier_rt == 2
-                and obs.tour <= 7
+                tid_rt.startswith("G")
                 and cfg.nb_animaux_sauvages >= 1
-                and obs.count_face2_gardiens_on_track() >= cfg.nb_animaux_sauvages
+                and obs.tour <= 7
+                and g_cnt <= req_eveil
             ):
                 continue
 
-            sc_rt = 110.0 * float(effective_gain) + sentinel_val + (55.0 if obs.tour == 8 else 0.0)
+            motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_rt]
+            a_orig = 2 if motif == "[2]" else 1
+            a_vois = 1 if motif == "[1+1]" else 0
+            s_orig = cfg.seat_of_peuple(orig_p)
+            s_vois = cfg.seat_of_peuple(vois_p)
+
+            sch_o = (
+                sum(
+                    obs.parcel_souches(s_orig, p_s)
+                    for p_s in range(1, cfg.p_max + 1)
+                    if not obs.is_route(s_orig, p_s)
+                )
+                if s_orig is not None
+                else 0
+            )
+            sch_v = (
+                sum(
+                    obs.parcel_souches(s_vois, p_s)
+                    for p_s in range(1, cfg.p_max + 1)
+                    if not obs.is_route(s_vois, p_s)
+                )
+                if s_vois is not None
+                else 0
+            )
+            effective_gain = min(sch_o, a_orig) + min(sch_v, a_vois)
+            if effective_gain <= 0:
+                continue
+
+            # Coût d'opportunité de retirer une tuile active de sa piste sur les tours restants
+            opp_cost = (65.0 if is_tile_text_active(cfg, tid_rt) else 30.0) * float(rem_turns_after)
+            if fam_rt == FAMILLE_CROISSANCE and rem_turns_after >= 2:
+                opp_cost += 60.0
+            sc_rt = 120.0 * float(effective_gain) - opp_cost + (45.0 if obs.tour == 7 else 0.0)
             if sc_rt > best_sc_rt:
                 best_sc_rt = sc_rt
                 best_rt = opt
@@ -1572,7 +1266,7 @@ def _choose_policy(
         return opts[softmax_select_index(scores_c, eff_tau, cfg, obs, 31)]
 
     if dtype == DEC_CHOIX_CASE_GARDIEN:
-        has_ins_peuple = "I" in cfg.peuples
+        has_ins_peuple = cfg.has_insectes_peuple
         sab_tot = (
             obs.sabotage_deck_count
             + obs.sabotage_pending_count
@@ -1580,77 +1274,42 @@ def _choose_policy(
             + obs.ecaille_pending_count
         )
         reves_on = sum(1 for c2 in range(1, TRACK_LEN + 1) if obs.reve_at_case(c2) > 0)
-        g_on_1_5 = sum(1 for c2 in range(1, 6) if obs.gardien_present_at_case(c2))
-        w_ins = 88.0 if has_ins_peuple else 25.0
-        w_sab = 89.0 if (is_b2 and sab_tot >= 2) else (81.0 if (is_b2 and sab_tot == 1) else 62.0)
-        if cfg.total_reves_partie == 0:
-            w_rev = 25.0
-        else:
-            w_rev = 83.0 if (is_b2 and reves_on >= 1) else 68.0
-        w_res = 82.0 + (28.0 if (is_b2 and g_on_1_5 >= 2) else 0.0)
+        w_ins = 92.0 if has_ins_peuple else 20.0
+        w_sab = 88.0 if (is_b2 and sab_tot >= 2) else (78.0 if sab_tot >= 1 else 58.0)
+        w_rev = (
+            20.0
+            if cfg.total_reves_partie == 0
+            else (86.0 if (is_b2 and reves_on >= 1) else 70.0)
+        )
         case_weights = {
-            TRIG_PARADE: 95.0,
-            TRIG_PIEGEAGE: 79.0,
             TRIG_SABOTAGE: w_sab,
             TRIG_REVE: w_rev,
             TRIG_INSECTE: w_ins,
-            TRIG_RESONANCE: w_res,
+            TRIG_PIEGEAGE: 84.0,
+            TRIG_PARADE: 96.0,
+            TRIG_ALERTE: 72.0,
         }
         tid = str(decision.context.get("tile_id", ""))
-        tid_active = is_tile_text_active(cfg, tid)
-        if tid_active and tid in _CANON0_GARDIEN_CABLAGE:
-            p_trig, f_trig = _CANON0_GARDIEN_CABLAGE[tid]
-
-            def _trig_viable(tr: int) -> bool:
-                if tr == TRIG_SABOTAGE:
-                    return sab_tot >= 1 or tid in ("G2", "G9", "G10")
-                if tr == TRIG_INSECTE:
-                    return has_ins_peuple
-                if tr == TRIG_REVE:
-                    return cfg.total_reves_partie > 0
-                if tr == TRIG_RESONANCE:
-                    return g_on_1_5 >= 1
-                return True
-
-            p_bonus = (44.0 if _trig_viable(p_trig) else 10.0) if is_b2 else (22.0 if _trig_viable(p_trig) else 5.0)
-            f_bonus = (24.0 if _trig_viable(f_trig) else 6.0) if is_b2 else (12.0 if _trig_viable(f_trig) else 3.0)
-            case_weights[p_trig] = case_weights.get(p_trig, 50.0) + p_bonus
-            case_weights[f_trig] = case_weights.get(f_trig, 50.0) + f_bonus
-            if tid == "G4":
-                # Ara : maximiser le nombre de Gardiens voisins immédiats sur la piste 1..6
-                for c_opt in opts:
-                    ci = int(c_opt)
-                    n_adj = (1 if (ci > 1 and obs.gardien_present_at_case(ci - 1)) else 0) + (
-                        1 if (ci < TRACK_LEN and obs.gardien_present_at_case(ci + 1)) else 0
-                    )
-                    adj_b = n_adj * (38.0 if is_b2 else 20.0) + (14.0 if 2 <= ci <= 5 else 0.0)
-                    case_weights[ci] = case_weights.get(ci, 50.0) + adj_b
-        elif is_b2 and tid_active:
-            econ = get_economie_catalog()
-            prof_g = cfg.profile_for_slot(tid)
-            node = econ.get((tid, prof_g)) if prof_g is not None else None
-            if node is not None and node.is_law:
-                case_weights = {
-                    TRIG_PARADE: 110.0,
-                    TRIG_PIEGEAGE: 86.0,
-                    TRIG_SABOTAGE: (92.0 if sab_tot >= 1 else 68.0),
-                    TRIG_REVE: (85.0 if cfg.total_reves_partie > 0 else 35.0),
-                    TRIG_INSECTE: (95.0 if has_ins_peuple else 25.0),
-                    TRIG_RESONANCE: 105.0,
-                }
+        allowed = GARDIEN_ALLOWED_ICONS.get(tid, ())
+        if allowed and is_tile_text_active(cfg, tid):
+            # L'icône conseillée (1re de GARDIEN_ALLOWED_ICONS) reçoit un bonus cohérent
+            case_weights[allowed[0]] = case_weights.get(allowed[0], 50.0) + (28.0 if is_b2 else 14.0)
         return max(opts, key=lambda c: (case_weights.get(int(c), 50.0), _tiebreak(cfg, obs, int(c), 3)))
 
     if dtype == DEC_PLACEMENT_NID_3_1:
+
         def _nid_parcel_sc(rp: tuple[int, int]) -> tuple[float, int]:
             r_n, p_n = int(rp[0]), int(rp[1])
             idx = r_n * MAX_P + (p_n - 1)
             safety = -180.0 * belief.parcel_strike_prob[idx]
-            depth_v = p_n * 65.0 + obs.parcel_arbres(r_n, p_n) * 18.0
+            intact_b = 55.0 if obs.parcel_souches(r_n, p_n) == 0 else 0.0
+            depth_v = p_n * 65.0 + obs.parcel_arbres(r_n, p_n) * 18.0 + intact_b
             return (depth_v + safety, _tiebreak(cfg, obs, idx, 4))
 
         return max(opts, key=_nid_parcel_sc)
 
     if dtype == DEC_LIBERATION_BATISSEUR_3_1:
+
         def _lib_sc(opt: tuple[int, int, int, int]) -> tuple[float, int]:
             _, _, r_l, p_l = opt
             sc = scorer(obs, cfg, belief, ("FORET", int(r_l), int(p_l)), False)
@@ -1658,9 +1317,19 @@ def _choose_policy(
 
         return max(opts, key=_lib_sc)
 
+    if dtype == DEC_LIBERATION_DEPOT_3_1:
+
+        def _lib_dep_sc(opt: tuple[int, int]) -> tuple[float, int]:
+            r_l, p_l = int(opt[0]), int(opt[1])
+            sc = scorer(obs, cfg, belief, ("FORET", r_l, p_l), False)
+            return (sc, _tiebreak(cfg, obs, r_l * 10 + p_l, 6))
+
+        return max(opts, key=_lib_dep_sc)
+
     if dtype == DEC_DEPLOIEMENT_NID_4_2:
         nid_r = int(decision.context.get("ray", 0))
         nid_p = int(decision.context.get("p", 1))
+        nid_tid = str(decision.context.get("tile_id", ""))
         n_pl = obs.n_players
         p_max = cfg.p_max
         total_forest_ins = sum(
@@ -1669,9 +1338,7 @@ def _choose_policy(
             for p_f in range(1, p_max + 1)
         )
         total_bugs = sum(obs.tactique_code_bugs(c_b)[1] for c_b in range(TRACK_LEN))
-        total_colonies = sum(obs.piste_colonie)
-        g_ins_present = obs.gardien_present_at_case(TRIG_INSECTE)
-        g_ins_bet = obs.gardien_pari_defenders(TRIG_INSECTE) >= 1
+        g_ins_up = obs.gardien_upright_at_case(TRIG_INSECTE)
 
         def _has_frontline_machine(r_q: int, p_q: int) -> bool:
             for mt_q in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
@@ -1682,44 +1349,26 @@ def _choose_policy(
 
         def _dep_sc(mv: tuple[Any, ...]) -> float:
             mk = mv[0]
-            if mk == "COLONIE":
-                c_num = int(mv[1])
-                has_g = obs.gardien_present_at_case(c_num)
-                rem_bets = obs.gardien_pari_defenders(c_num)
-                cur_col = obs.piste_colonie[c_num - 1]
-                if has_g and rem_bets >= 1 and cur_col == 0:
-                    if c_num in (TRIG_SABOTAGE, TRIG_REVE):
-                        return 620.0 if is_b2 else 560.0
-                    return 485.0 if is_b2 else 450.0
-                if has_g and cur_col == 0:
-                    if not is_b2:
-                        return 280.0
-                    if total_colonies == 0:
-                        return 340.0
-                    if total_colonies == 1:
-                        return 250.0
-                    return 155.0
-                return 115.0
             if mk == "BUG":
                 c_num = int(mv[1])
                 t_code, t_bugs = obs.tactique_code_bugs(c_num - 1)
+                # M5 sur rang d'un Rêve -> déclenche Altérer 1 machine mobile !
+                if nid_tid == "M5" and is_reve_code(t_code) and is_tile_text_active(cfg, "M5"):
+                    return 620.0
                 if is_tactique_code(t_code) and t_bugs == 0:
                     if is_b2:
-                        if total_bugs == 0:
-                            base_bug = 440.0
-                        elif total_bugs == 1:
-                            base_bug = 380.0
-                        elif total_bugs == 2:
-                            base_bug = 280.0
-                        else:
-                            base_bug = 180.0
+                        base_bug = (
+                            440.0
+                            if total_bugs == 0
+                            else (380.0 if total_bugs == 1 else (280.0 if total_bugs == 2 else 180.0))
+                        )
                     else:
                         base_bug = 410.0
                     right_of_reve = (
                         c_num >= 2 and is_reve_code(obs.tactique_code_bugs(c_num - 2)[0])
                     )
                     danger_b = 65.0 if cfg.tactique_spec(t_code).avancee > 0 else 25.0
-                    g_ins_b = 45.0 if (is_b2 and g_ins_present and total_bugs <= 1) else 0.0
+                    g_ins_b = 45.0 if (is_b2 and g_ins_up and total_bugs <= 1) else 0.0
                     return base_bug + danger_b + (55.0 if (is_b2 and right_of_reve) else 0.0) + g_ins_b
                 return 150.0
             if mk == "FORET":
@@ -1729,11 +1378,23 @@ def _choose_policy(
                 d_ins = obs.parcel_insectes(dr, dp)
                 d_seuil = belief.parcel_expected_seuil[d_idx]
                 has_p_dst = obs.parcel_piege(dr, dp) == PIEGE_ACTIF
-                if not has_p_dst and belief.parcel_strike_prob[d_idx] >= 0.50 and (d_defs + d_ins) < d_seuil:
+                if (
+                    not has_p_dst
+                    and belief.parcel_strike_prob[d_idx] >= 0.50
+                    and (d_defs + d_ins) < d_seuil
+                ):
                     if (d_defs + d_ins + 1) >= d_seuil:
-                        return 640.0 + (65.0 if g_ins_bet else 0.0)
+                        return 640.0 + (65.0 if g_ins_up else 0.0)
                     return 455.0
-                # Garder la masse critique >= 2 sur le Nid pour produire +2 aux tours suivants !
+                # M2 : Insectes comptés pour le Piège d'accalmie !
+                if (
+                    nid_tid == "M2"
+                    and dr == nid_r
+                    and dp == nid_p
+                    and not obs.ray_has_personal_trap(nid_r)
+                    and (d_defs + d_ins) < 2
+                ):
+                    return 565.0 if is_b2 else 430.0
                 if dr == nid_r and dp == nid_p and d_ins < 2:
                     return 510.0 if is_b2 else 360.0
                 if (
@@ -1754,14 +1415,10 @@ def _choose_policy(
 
     if dtype == DEC_ORDRE_ATTAQUE_5_1:
         rank_ctx = int(decision.context.get("rank", 1))
-        return _choose_best_attack_order(
-            obs, cfg, opts, rank_1_6=rank_ctx, is_ratissage=False
-        )
+        return _choose_best_attack_order(obs, cfg, opts, rank_1_6=rank_ctx, is_ratissage=False)
 
     if dtype == DEC_ORDRE_RATISSAGE_5_2:
-        return _choose_best_attack_order(
-            obs, cfg, opts, rank_1_6=None, is_ratissage=True
-        )
+        return _choose_best_attack_order(obs, cfg, opts, rank_1_6=None, is_ratissage=True)
 
     if dtype == DEC_ORDRE_NID_4_2:
         return _choose_best_nid_order_4_2(obs, opts)
@@ -1779,16 +1436,17 @@ def _simulate_ray_machine_seq_loss(
     *,
     is_ratissage: bool,
 ) -> tuple[int, int, int, int, int, int]:
-    """Simule localement l'ordre de frappe d'une séquence de machines sur un même rayon depuis `obs`.
-
-    Retourne un tuple de coût minimaliste à minimiser lexicographiquement :
-    `(trees_lost, routes_created, charge_red_gains, insects_spent, traps_used, souches_lost)`.
-    """
+    """Simule localement l'ordre de frappe d'une séquence de machines sur un même rayon depuis `obs`."""
     p_max = cfg.p_max
     r7_here = (
         (not is_ratissage)
         and 1 <= tactique.code <= TRACK_LEN
         and is_r7_active_at_rank_obs(obs, cfg, tactique.code)
+    )
+    r8_here = (
+        (not is_ratissage)
+        and 1 <= tactique.code <= TRACK_LEN
+        and is_r8_charge_at_rank_obs(obs, cfg, tactique.code)
     )
     arbres = [0] * (p_max + 1)
     souches = [0] * (p_max + 1)
@@ -1844,7 +1502,14 @@ def _simulate_ray_machine_seq_loss(
         if st == MACHINE_STATUS_RETIRED or pos <= 0:
             continue
         eff_rat = is_ratissage or st == MACHINE_STATUS_RATISSAGE
-        is_charge = (not eff_rat) and is_tactique_charge(tactique.code, obs.tour)
+        is_charge = (not eff_rat) and (is_tactique_charge(tactique.code, obs.tour) or r8_here)
+
+        # R7 v7.0 : pré-recul d'1 parcelle AVANT la frappe + 0 avancée
+        if r7_here:
+            p_prev = _next_back(pos)
+            if p_prev is not None:
+                m_pos[mt] = p_prev
+                pos = p_prev
 
         targets: list[tuple[str, int]] = []
         for c_type in tactique.cibles:
@@ -1852,14 +1517,9 @@ def _simulate_ray_machine_seq_loss(
                 if not is_route[pos]:
                     targets.append(("SUR_PLACE", pos))
             elif c_type == "DEVANT":
-                if r7_here:
-                    p_b = _next_back(pos)
-                    if p_b is not None:
-                        targets.append(("DERRIERE", p_b))
-                else:
-                    p_dev = _next_fwd(pos)
-                    if p_dev is not None:
-                        targets.append(("DEVANT", p_dev))
+                p_dev = _next_fwd(pos)
+                if p_dev is not None:
+                    targets.append(("DEVANT", p_dev))
             elif c_type == "DERRIERE":
                 p_b = _next_back(pos)
                 if p_b is not None:
@@ -1867,8 +1527,7 @@ def _simulate_ray_machine_seq_loss(
 
         executed = 0
         unparried = 0
-        unparried_non_sur = 0
-        for c_kind, tp in targets:
+        for _c_kind, tp in targets:
             if is_route[tp]:
                 continue
             executed += 1
@@ -1892,8 +1551,6 @@ def _simulate_ray_machine_seq_loss(
                     duel_st = DUEL_TERRITOIRE_TENU
                 continue
             unparried += 1
-            if c_kind != "SUR_PLACE":
-                unparried_non_sur += 1
             if duel_st != 0 and duel_r == ray and duel_p == tp:
                 duel_st = 0
             if mt == MACHINE_ABATTEUSE:
@@ -1923,31 +1580,26 @@ def _simulate_ray_machine_seq_loss(
                                 m_pos[m_other] = 0
                                 m_st[m_other] = MACHINE_STATUS_RETIRED
 
-        qual_charge = (unparried_non_sur >= 1) if r7_here else (unparried >= 1)
-        if is_charge and qual_charge and m_st[mt] != MACHINE_STATUS_RETIRED and m_pos[mt] > 0:
+        if is_charge and unparried >= 1 and m_st[mt] != MACHINE_STATUS_RETIRED and m_pos[mt] > 0:
             charge_red_gains += 1
             m_red[mt] = min(15, m_red[mt] + 1)
 
         if (
             (not eff_rat)
+            and (not r7_here)
             and executed > 0
             and m_st[mt] == MACHINE_STATUS_NORMAL
             and m_pos[mt] > 0
             and tactique.avancee > 0
         ):
             for _ in range(tactique.avancee):
-                if r7_here:
-                    p_nxt = _next_back(m_pos[mt])
-                    if p_nxt is not None:
-                        m_pos[mt] = p_nxt
-                else:
-                    if duel_st == DUEL_TERRITOIRE_TENU and duel_r == ray and duel_p == m_pos[mt]:
-                        break
-                    p_nxt = _next_fwd(m_pos[mt])
-                    if p_nxt is not None and duel_st == DUEL_TERRITOIRE_TENU and duel_r == ray and duel_p == p_nxt:
-                        break
-                    if p_nxt is not None:
-                        m_pos[mt] = p_nxt
+                if duel_st == DUEL_TERRITOIRE_TENU and duel_r == ray and duel_p == m_pos[mt]:
+                    break
+                p_nxt = _next_fwd(m_pos[mt])
+                if p_nxt is not None and duel_st == DUEL_TERRITOIRE_TENU and duel_r == ray and duel_p == p_nxt:
+                    break
+                if p_nxt is not None:
+                    m_pos[mt] = p_nxt
 
     trees_lost = init_trees - sum(arbres[1:])
     souches_lost = max(0, init_souches - sum(souches[1:]))
@@ -1963,14 +1615,16 @@ def _attack_lights_available_gardien_trigger(
     *,
     is_ratissage: bool,
 ) -> int:
-    """Retourne 1 si résoudre `(ray, m_type)` en premier allume un déclencheur Gardien (1, 2 ou 6) actif."""
+    """Retourne 1 si résoudre `(ray, m_type)` en premier allume un Gardien droit sur la Piste-horloge."""
     if obs.mode < 2:
         return 0
     pos, st = obs.machine_pos_status(ray, m_type)
     if st == MACHINE_STATUS_RETIRED or pos <= 0:
         return 0
     eff_rat = is_ratissage or st == MACHINE_STATUS_RATISSAGE
-    is_charge = (not eff_rat) and is_tactique_charge(tactique.code, obs.tour)
+    is_charge = (not eff_rat) and (
+        is_tactique_charge(tactique.code, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, tactique.code)
+    )
     eff_red = obs.machine_effective_rouges(ray, m_type)
     bleus = obs.machines[ray * 2 + m_type].bleus
 
@@ -1981,21 +1635,18 @@ def _attack_lights_available_gardien_trigger(
 
     for tp in targets:
         if obs.parcel_piege(ray, tp) == PIEGE_ACTIF:
-            if obs.gardien_available_at_case(TRIG_PIEGEAGE):
+            if obs.gardien_upright_at_case(TRIG_PIEGEAGE):
                 return 1
             continue
         seuil = max(
             1,
-            cfg.seuil_base_parcel(tp)
-            + (0 if is_charge else eff_red)
-            - bleus
-            + tactique.mod_seuil,
+            cfg.seuil_base_parcel(tp) + (0 if is_charge else eff_red) - bleus + tactique.mod_seuil,
         )
         d_cnt = obs.parcel_defenseurs(ray, tp)
         i_cnt = obs.parcel_insectes(ray, tp)
         if d_cnt + i_cnt >= seuil:
             trig = TRIG_INSECTE if (seuil > d_cnt and i_cnt > 0) else TRIG_PARADE
-            if obs.gardien_available_at_case(trig):
+            if obs.gardien_upright_at_case(trig):
                 return 1
     return 0
 
@@ -2008,7 +1659,6 @@ def _choose_best_attack_order(
     rank_1_6: int | None,
     is_ratissage: bool,
 ) -> Any:
-    """Choisit de manière déterministe la machine minimisant la perte d'arbres en 5.1 ou 5.2."""
     tactique = (
         RATISSAGE_TACTIQUE_SPEC
         if (is_ratissage or rank_1_6 is None or not (1 <= rank_1_6 <= TRACK_LEN))
@@ -2035,24 +1685,10 @@ def _choose_best_attack_order(
             )
             if loss_01 < loss_10:
                 deferred_losers.add((r_i, m1))
-                pair_gain[(r_i, m0)] = (
-                    loss_10[0] - loss_01[0],
-                    loss_10[1] - loss_01[1],
-                    loss_10[2] - loss_01[2],
-                    loss_10[3] - loss_01[3],
-                    loss_10[4] - loss_01[4],
-                    loss_10[5] - loss_01[5],
-                )
+                pair_gain[(r_i, m0)] = tuple(loss_10[k] - loss_01[k] for k in range(6))  # type: ignore[assignment]
             elif loss_10 < loss_01:
                 deferred_losers.add((r_i, m0))
-                pair_gain[(r_i, m1)] = (
-                    loss_01[0] - loss_10[0],
-                    loss_01[1] - loss_10[1],
-                    loss_01[2] - loss_10[2],
-                    loss_01[3] - loss_10[3],
-                    loss_01[4] - loss_10[4],
-                    loss_01[5] - loss_10[5],
-                )
+                pair_gain[(r_i, m1)] = tuple(loss_01[k] - loss_10[k] for k in range(6))  # type: ignore[assignment]
 
     def _priority_key(opt: Any) -> tuple[Any, ...]:
         r_i, mt_i = int(opt[0]), int(opt[1])
@@ -2070,7 +1706,6 @@ def _choose_best_nid_order_4_2(
     obs: PlayerObservation,
     opts: tuple[Any, ...],
 ) -> Any:
-    """Choisit de manière déterministe l'ordre d'activation des Nids en 4.2 depuis `obs`."""
     nid_loc: dict[int, tuple[int, int]] = {}
     for r_i, row in enumerate(obs.foret):
         for p_off, parcel in enumerate(row):
@@ -2090,7 +1725,6 @@ def _choose_best_nid_order_4_2(
                 threat += 1
         arbres = obs.parcel_arbres(r_i, p_i)
         cur_ins = obs.parcel_insectes(r_i, p_i)
-        # Prioriser les Nids sur parcelles menacées et riches en arbres (et ceux qui produisent +2)
         prod_bonus = 2 if cur_ins >= 2 else 1
         return (threat, arbres, prod_bonus, -m_num)
 
@@ -2112,7 +1746,7 @@ class BotB1:
 
 
 class BotB2:
-    """Bot Cœur de cible B2 (`k = 2`, économie unifiée arbres < 100 params + CRN Gardiens/Rêves)."""
+    """Bot Cœur de cible B2 (`k = 2`, économie unifiée arbres < 100 params + CRN)."""
 
     @staticmethod
     def choose(obs: PlayerObservation, decision: DecisionRequest, cfg: GameConfig) -> Any:
@@ -2125,19 +1759,16 @@ def choose_b1(
     *,
     tau_b1: float = DEFAULT_TAU_B1,
 ) -> Any:
-    """Point d'entrée isolé B1 : extrait uniquement PlayerObservation pour `decision.decideur`."""
     obs = state.get_observation(decision.decideur)
     return BotB1.choose(obs, decision, state.cfg, tau_b1=tau_b1)
 
 
 def choose_b2(state: GameState, decision: DecisionRequest) -> Any:
-    """Point d'entrée isolé B2 : extrait uniquement PlayerObservation pour `decision.decideur`."""
     obs = state.get_observation(decision.decideur)
     return BotB2.choose(obs, decision, state.cfg)
 
 
 def choose_b2_open(state: GameState, decision: DecisionRequest) -> Any:
-    """Plafond contrefactuel à paravents ouverts (équipe omnisciente, zéro mutation des règles)."""
     if state.paravents_ouverts:
         obs = state.get_observation(decision.decideur)
     else:
@@ -2176,6 +1807,7 @@ def _play_game_cooperative(
         chooser = choose_b2
         bot_label = "B2"
     else:
+
         def _choose_b1_tau(st_in: GameState, dec_in: DecisionRequest) -> Any:
             return choose_b1(st_in, dec_in, tau_b1=tau_b1)
 
@@ -2273,7 +1905,7 @@ def play_game_b2(
     gardien_reve_rollouts: int = 8,
     on_decision: DecisionCallback | None = None,
 ) -> GameOver:
-    """Exécute une partie complète pilotée par B2 (économie arbres unifiée + CRN Gardiens/Rêves)."""
+    """Exécute une partie complète pilotée par B2 (économie arbres unifiée + CRN)."""
     return _play_game_cooperative(
         state,
         is_b2=True,

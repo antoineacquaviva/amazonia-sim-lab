@@ -27,7 +27,6 @@ from engine.state import (
     CARD_NONE,
     CARD_SABOTAGE,
     FACE_DEFINITIF,
-    FURT_RIVE_PIEGE,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
@@ -35,6 +34,7 @@ from engine.state import (
     PIEGE_ACTIF,
     STEP_2_2_DEF2,
     STEP_4_2_NIDS,
+    TILE_R_BASE,
     GameConfig,
     GameState,
     machine_card_code,
@@ -73,8 +73,8 @@ def test_forest_marginal_trees_exact_abatteuse_vs_bulldozer_and_thresholds() -> 
     st_ab.set_parcel_insectes(0, 4, 0)
     st_ab.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL, False)
     st_ab.set_machine_pos_status(0, MACHINE_BULLDOZER, 1, MACHINE_STATUS_NORMAL, False)
-    # T2 (CHARGE en Acte 1, SUR_PLACE sur p=4 en v6.5)
-    st_ab.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 3, 2, 2)
+    # T1 (CHARGE en Acte 1, SUR_PLACE sur p=4 en PROFIL_A_V7)
+    st_ab.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 3, 1, 1)
     for s in (1, 2, 3):
         st_ab.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
 
@@ -88,7 +88,7 @@ def test_forest_marginal_trees_exact_abatteuse_vs_bulldozer_and_thresholds() -> 
     st_bu = st_ab.clone()
     st_bu.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL, False)
     st_bu.set_machine_pos_status(0, MACHINE_BULLDOZER, 4, MACHINE_STATUS_NORMAL, False)
-    st_bu.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 2, 3, 2, 2)
+    st_bu.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 1, 3, 1, 1)
     obs_bu = st_bu.get_observation(0)
     bd_bu = evaluate_forest_marginal_breakdown(
         obs_bu, st_bu.cfg, build_belief_summary(obs_bu, st_bu.cfg), 0, 4
@@ -116,7 +116,7 @@ def test_forest_marginal_trees_single_strike_trap_insect_saving_route_and_charge
     st_t1.set_parcel_defenseurs(0, 2, 1)  # seuil=2 -> gap=1 sans piège
     st_t1.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL, False)
     st_t1.set_machine_pos_status(0, MACHINE_BULLDOZER, 1, MACHINE_STATUS_NORMAL, False)
-    st_t1.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 3, 2, 2)
+    st_t1.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 3, 1, 1)
     for s in (1, 2, 3):
         st_t1.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
     obs_t1 = st_t1.get_observation(0)
@@ -129,7 +129,7 @@ def test_forest_marginal_trees_single_strike_trap_insect_saving_route_and_charge
     #    +1 Défenseur pare Bulldozer et sauve exactement 1.0 arbre !
     st_t2 = st_t1.clone()
     st_t2.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL, False)
-    st_t2.set_player_hand(1, machine_card_code(0, MACHINE_BULLDOZER), 2, 3, 2, 2)
+    st_t2.set_player_hand(1, machine_card_code(0, MACHINE_BULLDOZER), 1, 3, 1, 1)
     obs_t2 = st_t2.get_observation(0)
     bd_t2 = evaluate_forest_marginal_breakdown(
         obs_t2, st_t2.cfg, build_belief_summary(obs_t2, st_t2.cfg), 0, 2
@@ -143,7 +143,7 @@ def test_forest_marginal_trees_single_strike_trap_insect_saving_route_and_charge
     st_ins.set_parcel_defenseurs(0, 2, 1)
     st_ins.set_parcel_insectes(0, 2, 1)
     st_ins.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL, False)
-    st_ins.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 3, 2, 2)
+    st_ins.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 3, 1, 1)
     for s in (1, 2, 3):
         st_ins.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
     obs_ins = st_ins.get_observation(0)
@@ -153,14 +153,14 @@ def test_forest_marginal_trees_single_strike_trap_insect_saving_route_and_charge
     assert bd_ins.immediate_trees_saved == pytest.approx(0.0)
     assert bd_ins.insect_saved_trees == pytest.approx(DEFAULT_B2_WEIGHTS.insect_saved_trees)
 
-    # 4. Route évitée + Charge denial en Acte 1 (T2 = CHARGE SUR_PLACE en Face A Tours 1..4)
+    # 4. Route évitée + Charge denial en Acte 1 (T1 = CHARGE SUR_PLACE en Face A Tours 1..4)
     st_rc = _make_state(seed=104)
     st_rc.tour = 1
     st_rc.paravents_ouverts = True
     st_rc.set_parcel_arbres_souches(0, 2, 1, 0)
     st_rc.set_parcel_defenseurs(0, 2, 1)  # seuil=2 -> gap=1
     st_rc.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL, False)
-    st_rc.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 2, 3, 2, 2)
+    st_rc.set_player_hand(0, machine_card_code(0, MACHINE_BULLDOZER), 1, 3, 1, 1)
     for s in (1, 2, 3):
         st_rc.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
     obs_rc = st_rc.get_observation(0)
@@ -184,7 +184,8 @@ def test_crn_gardien_reve_rollouts_strictly_isolated_and_deterministic() -> None
     st_a.tour = 3
     st_a.step = STEP_2_2_DEF2
     st_a.paravents_ouverts = False
-    st_a.set_gardien_at_case(1, 1, 1)
+    st_a.set_tactique_at_rank(0, TILE_R_BASE + 1)
+    st_a.set_gardien_at_case(5, 1, tilted=False)
     for s in range(4):
         st_a.place_defender_foret(s, 0, s, 2, FACE_DEFINITIF)
         st_a.place_defender_foret(s, 1, s, 1, 1)
@@ -204,10 +205,10 @@ def test_crn_gardien_reve_rollouts_strictly_isolated_and_deterministic() -> None
     assert obs_a == obs_b
 
     deltas_a = evaluate_gardien_reve_candidates_crn(
-        st_a, obs_a, 0, ("FORET", 0, 1), (("GARDIEN_PARI", 1),), chooser=choose_b2, n_rollouts=8
+        st_a, obs_a, 0, ("FORET", 0, 1), (("REVE_ACTIVATION", 1),), chooser=choose_b2, n_rollouts=8
     )
     deltas_b = evaluate_gardien_reve_candidates_crn(
-        st_b, obs_b, 0, ("FORET", 0, 1), (("GARDIEN_PARI", 1),), chooser=choose_b2, n_rollouts=8
+        st_b, obs_b, 0, ("FORET", 0, 1), (("REVE_ACTIVATION", 1),), chooser=choose_b2, n_rollouts=8
     )
     assert deltas_a == deltas_b
 
@@ -307,17 +308,18 @@ def test_b3_determinization_100pct_exact_card_conservation_240_worlds() -> None:
 
 
 def test_b3_determinization_weighted_by_board_signals_and_isolated() -> None:
-    """Un signal allié Rive Piège sur rayon 0 augmente la probabilité de tirage des cartes du rayon 0."""
+    """Un signal allié en Forêt sur rayon 0 augmente la probabilité de tirage des cartes du rayon 0."""
     st = _make_state(n_players=4, mode=2, seed=909)
     st.paravents_ouverts = False
     st.sabotage_deck_count = 1
     st.rebuild_and_shuffle_machine_deck(increment_reshuffle=False)
     for s in range(4):
         c = st.draw_next_machine_card()
-        st.set_player_hand(s, c, 2, 3, 2, 2) if c != CARD_SABOTAGE else st.set_player_hand(s, c, 0, 0, 0, 0)
-    # Seat 0 détient Sabotage ; un allié (seat 1) signale Rive Piège sur le rayon 0
+        st.set_player_hand(s, c, 1, 3, 1, 1) if c != CARD_SABOTAGE else st.set_player_hand(s, c, 0, 0, 0, 0)
+    # Seat 0 détient Sabotage ; deux alliés (seat 1 & seat 2) signalent en Forêt sur le rayon 0
     st.set_player_hand(0, CARD_SABOTAGE, 0, 0, 0, 0)
-    st.place_defender_furtivite(1, 0, 0, FURT_RIVE_PIEGE, FACE_DEFINITIF)
+    st.place_defender_foret(1, 0, 0, 2, FACE_DEFINITIF)
+    st.place_defender_foret(2, 0, 0, 2, FACE_DEFINITIF)
 
     obs0 = st.get_observation(0)
     ray0_hits = 0

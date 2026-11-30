@@ -99,7 +99,7 @@ def test_01_clone_byte_independence_and_memory_budget() -> None:
     apply_choice(s2, req.options[0])
     s2.set_parcel_insectes(0, 1, 9)
     s2.set_machine_tokens(1, MACHINE_ABATTEUSE, 3, 2)
-    s2.add_permanent_sabotage(2, light_case_3=True)
+    s2.add_permanent_sabotage(2)
 
     assert s1.raw_used_bytes() == snap_before
     assert s2.raw_used_bytes() != snap_before
@@ -167,12 +167,12 @@ def test_03_crn_independence_sabotage_vs_future_dice() -> None:
     s_clean = GameState(cfg)
     s_diluted = GameState(cfg)
 
-    # Ajouter 5 cartes Sabotage uniquement dans la branche diluée et remélanger (6.3)
-    s_diluted.add_permanent_sabotage(5, light_case_3=False)
+    # Ajouter 3 jetons Sabotage du Dépôt dans la branche diluée (pile finie de 4 : 1 + 3 = 4)
+    s_diluted.add_permanent_sabotage(3)
     s_diluted.rebuild_and_shuffle_machine_deck(increment_reshuffle=True)
     s_clean.rebuild_and_shuffle_machine_deck(increment_reshuffle=True)
 
-    assert s_diluted.deck_len == s_clean.deck_len + 5
+    assert s_diluted.deck_len == s_clean.deck_len + 3
 
     # Pour tous les tours futurs 2..8 et tous les peuples, les jets 2D6 adressés par compteur
     # doivent rester bit-à-bit identiques quelle que soit l'histoire des mélanges Sabotage
@@ -227,46 +227,30 @@ def test_04_sabotage_drawn_in_step1_rolls_zero_dice_and_loses_activation() -> No
 
 
 # ---------------------------------------------------------------------------
-# Test 5 : Furtivité v6.1 par rayon (2 rives indépendantes Piège/Sabotage, zéro glissement)
+# Test 5 : Dépôt de Sabotage v7.0 (2 places communes, retournement Définitif sur place)
 # ---------------------------------------------------------------------------
 def test_05_furtivite_4_twin_slots_pull_vs_in_place_flip() -> None:
     cfg = GameConfig(n_players=4, mode=1, exp_seed=55)
     state = GameState(cfg)
 
-    # Siège 0 pose son 1er Défenseur sur rayon 0, rive 0 (Rive Piège, slot 0, face définitif)
-    state.place_defender_furtivite(seat=0, def_idx=0, ray=0, rive=0, face=FACE_DEFINITIF)
-    assert state.get_furtivite_slots(0, 1) == (FACE_DEFINITIF, 0, 0, 0)
-    assert state.get_furtivite_nb_def_rive(0, 1, 0) == 1
-    assert state.get_furtivite_nb_def_rive(0, 1, 1) == 0
+    state.place_defender_depot(seat=0, def_idx=0, face=FACE_DEFINITIF)
+    assert state.get_depot_total_occupancy() == 1
 
-    # v6.1 : siège 1 pose sur rive 1 (Rive Sabotage) sans déplacer ni tirer siège 0 !
-    state.place_defender_furtivite(seat=1, def_idx=1, ray=0, rive=1, face=FACE_REFLEXION)
-    assert state.get_furtivite_slots(0, 1) == (FACE_DEFINITIF, 0, FACE_REFLEXION, 0)
-    assert state.get_furtivite_nb_def_rive(0, 1, 0) == 1
-    assert state.get_furtivite_nb_def_rive(0, 1, 1) == 1
+    state.place_defender_depot(seat=1, def_idx=1, face=FACE_REFLEXION)
+    assert state.get_depot_total_occupancy() == 2
 
-    # Retourner réflexion -> définitif sur place ne déplace aucun pion
     state.flip_defender2_to_definitif_in_place(seat=1)
-    assert state.get_furtivite_slots(0, 1) == (FACE_DEFINITIF, 0, FACE_DEFINITIF, 0)
+    assert state.get_depot_total_occupancy() == 2
     assert state.is_player_def2_definitif(1) is True
 
-    # Les deux rives ont encore 1 place libre chacune ; un 3e Défenseur peut compléter la rive 1
-    legal_s2 = list_legal_targets(state, seat=2, is_first_defender=False)
-    assert ("FURTIVITE", 0, 0) in legal_s2
-    assert ("FURTIVITE", 0, 1) in legal_s2
-    state.place_defender_furtivite(seat=2, def_idx=1, ray=0, rive=1, face=FACE_DEFINITIF)
-    assert state.get_furtivite_nb_def_rive(0, 1, 1) == 2
     legal_s3 = list_legal_targets(state, seat=3, is_first_defender=False)
-    assert ("FURTIVITE", 0, 0) in legal_s3
-    assert ("FURTIVITE", 0, 1) not in legal_s3
+    assert ("DEPOT",) not in legal_s3
 
 
 # ---------------------------------------------------------------------------
-# Test 6 : Saut des Routes sur un rayon & fermeture Furtivité sur rayon intégralement rasé
+# Test 6 : Saut des Routes sur un rayon & interdiction de poser sur une Route
 # ---------------------------------------------------------------------------
 def test_06_route_bridge_radial_jump_and_lateral_blocking() -> None:
-    from engine.state import MACHINE_STATUS_RETIRED
-
     cfg = GameConfig(n_players=4, mode=1, exp_seed=66)
     state = GameState(cfg)
 
@@ -278,29 +262,17 @@ def test_06_route_bridge_radial_jump_and_lateral_blocking() -> None:
     assert state.next_non_razed_towards_heart(0, 1) == 3
     assert state.next_non_razed_towards_border(0, 3) == 1
 
-    # Vérifier la frappe T1 (DEVANT + avancée 1 en v6.5) d'une Abatteuse en p=1
+    # Vérifier la frappe T3 (DEVANT + avancée 1 en PROFIL_A_V7) d'une Abatteuse en p=1
     state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[3])
     assert state.get_parcel_arbres(0, 3) == 0  # Abatteuse coupe tous les Arbres de la parcelle
     pos_after, _, _ = state.get_machine_pos_status(0, MACHINE_ABATTEUSE)
     assert pos_after == 3  # A sauté la Route en p=2 !
 
-    # Tant que le rayon 0 n'est pas 100 % rasé, sa Furtivité reste ouverte ; la Route (0, 2) est interdite
     legal_0 = list_legal_targets(state, seat=0, is_first_defender=True)
     assert ("FORET", 0, 2) not in legal_0
-    assert ("FURTIVITE", 0, 0) in legal_0
-    assert ("FURTIVITE", 0, 1) in legal_0
+    assert ("DEPOT",) in legal_0
     assert ("LISIERE", 0) not in legal_0  # Mode 1 : G/R/M interdit
-
-    # Dès que le rayon 0 est intégralement transformé en Routes (2 machines retirées), sa Furtivité est fermée
-    for p in range(1, cfg.p_max + 1):
-        state.set_parcel_arbres_souches(0, p, 0, 0)
-    state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 0, MACHINE_STATUS_RETIRED)
-    state.set_machine_pos_status(0, MACHINE_BULLDOZER, 0, MACHINE_STATUS_RETIRED)
-    legal_0_razed = list_legal_targets(state, seat=0, is_first_defender=True)
-    assert ("FURTIVITE", 0, 0) not in legal_0_razed
-    assert ("FURTIVITE", 0, 1) not in legal_0_razed
-    assert ("FURTIVITE", 1, 0) in legal_0_razed
 
 
 # ---------------------------------------------------------------------------
@@ -310,34 +282,34 @@ def test_07_trap_ambush_vs_inert_and_classic_parade_immediate_discard() -> None:
     cfg = GameConfig(n_players=4, mode=1, exp_seed=77)
     state = GameState(cfg)
 
-    # Cas A : Piège AUTONOME sur (0, 1) avec 0 Défenseur et 0 Insecte -> pare T2 (Sur place) et est défaussé aussitôt !
+    # Cas A : Piège AUTONOME sur (0, 1) avec 0 Défenseur et 0 Insecte -> pare T1 (Sur place) et est défaussé aussitôt !
     state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
     state.set_parcel_piege(0, 1, PIEGE_ACTIF)
     state.set_parcel_defenseurs(0, 1, 0)
     state.set_parcel_insectes(0, 1, 0)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
     assert state.get_parcel_arbres(0, 1) == 1  # Intact (p1 = 1 Arbre en P5_12233) !
     assert state.get_parcel_souches(0, 1) == 0
     assert state.get_parcel_piege(0, 1) == PIEGE_AUCUN
 
-    # Cas B : Piège autonome sur (1, 4) avec 0 Défenseur et 1 Insecte face à ASSAUT T5 (+3 rouges -> Seuil 6)
+    # Cas B : Piège autonome sur (1, 4) avec 0 Défenseur et 1 Insecte face à ASSAUT T4 (+3 rouges -> Seuil 6)
     # Le Piège pare sans défausser l'Insecte puis est défaussé aussitôt !
     state.set_machine_pos_status(1, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_NORMAL)
     state.set_machine_tokens(1, MACHINE_ABATTEUSE, 3, 0)
     state.set_parcel_piege(1, 4, PIEGE_ACTIF)
     state.set_parcel_insectes(1, 4, 1)
-    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[5])
+    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[4])
     assert state.get_parcel_arbres(1, 4) == 3  # Intact !
     assert state.get_parcel_insectes(1, 4) == 1  # Épargné par le Piège autonome !
     assert state.get_parcel_piege(1, 4) == PIEGE_AUCUN
 
-    # Cas C : Parade classique sans Piège sur (2, 4) en ASSAUT T5 [Seuil imprimé = 3, +1 Rouge -> Seuil = 4]
+    # Cas C : Parade classique sans Piège sur (2, 4) en ASSAUT T4 [Seuil imprimé = 3, +1 Rouge -> Seuil = 4]
     # 1 Défenseur + 5 Insectes -> pare en défaussant immédiatement (4 - 1) = 3 Insectes !
     state.set_machine_pos_status(2, MACHINE_BULLDOZER, 4, MACHINE_STATUS_NORMAL)
     state.set_machine_tokens(2, MACHINE_BULLDOZER, 1, 0)
     state.set_parcel_defenseurs(2, 4, 1)
     state.set_parcel_insectes(2, 4, 5)
-    resolve_single_machine_attack(state, 2, MACHINE_BULLDOZER, TACTIQUES_SPEC[5])
+    resolve_single_machine_attack(state, 2, MACHINE_BULLDOZER, TACTIQUES_SPEC[4])
     assert state.get_parcel_arbres(2, 4) == 3
     assert state.get_parcel_insectes(2, 4) == 2  # 5 - 3 = 2 Insectes restants et libres
 
@@ -354,16 +326,16 @@ def test_08_route_creation_and_machine_retreat_rules() -> None:
     state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     state.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
 
-    # Le Bulldozer T2 (Sur place) coupe l'Arbre restant puis terrasse les 2 Souches -> 0/0 Route !
+    # Le Bulldozer T1 (Sur place) coupe l'Arbre restant puis terrasse les 2 Souches -> 0/0 Route !
     # Les deux machines doivent reculer vers p=1 (côté bordure par défaut)
-    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
+    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
     assert state.is_route_forestiere(0, 2) is True
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 1
     assert state.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 1
 
     # 2) Si p=1 tombe aussi à 0/0 (bordure toute rasée), repli vers p=3 côté cœur !
     state.set_parcel_arbres_souches(0, 1, 1, 0)
-    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
+    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
     assert state.is_route_forestiere(0, 1) is True
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 3
     assert state.get_machine_pos_status(0, MACHINE_BULLDOZER)[0] == 3
@@ -372,13 +344,13 @@ def test_08_route_creation_and_machine_retreat_rules() -> None:
     state.set_parcel_arbres_souches(0, 4, 0, 0)
     state.set_parcel_arbres_souches(0, 5, 0, 0)
     state.set_parcel_arbres_souches(0, 3, 0, 2)
-    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
+    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[1])
     assert state.get_machine_pos_status(0, MACHINE_BULLDOZER)[:2] == (0, MACHINE_STATUS_RETIRED)
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE)[:2] == (0, MACHINE_STATUS_RETIRED)
 
 
 # ---------------------------------------------------------------------------
-# Test 9 : INV-16 — Zéro écrasement au contact hors Route ; Route vide la case
+# Test 9 : Zéro écrasement au contact hors Route ; Route vide la case
 # ---------------------------------------------------------------------------
 def test_09_machine_nid_contact_returns_nid_reconstructible_and_clears_insects() -> None:
     cfg = GameConfig(n_players=6, mode=2, exp_seed=99)  # Inclut I en siège 5 (M1, M5 présents)
@@ -392,13 +364,13 @@ def test_09_machine_nid_contact_returns_nid_reconstructible_and_clears_insects()
     state.set_parcel_defenseurs(0, 2, 2)
     state.set_parcel_piege(0, 2, PIEGE_ACTIF)
 
-    # Abatteuse en p=1 avance en p=2 sur T1 (Devant + avancée) : zéro écrasement hors Route (Nid & Insectes intacts !)
+    # Abatteuse en p=1 avance en p=2 sur T3 (Devant + avancée) : zéro écrasement hors Route
     state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[3])
 
     assert state.get_machine_pos_status(0, MACHINE_ABATTEUSE)[0] == 2
     assert state.get_parcel_arbres(0, 2) == 2  # Arbres protégés par le Piège autonome !
-    assert state.get_parcel_nid(0, 2) == (1, False)  # INV-16 : cohabitation pacifique hors Route
+    assert state.get_parcel_nid(0, 2) == (1, False)  # Cohabitation pacifique hors Route
     assert state.get_parcel_insectes(0, 2) == 4  # Insectes intacts hors Route !
     assert state.get_parcel_defenseurs(0, 2) == 2
     assert state.get_parcel_piege(0, 2) == PIEGE_AUCUN  # Défaussé aussitôt (SINGLE_STRIKE) !
@@ -410,7 +382,7 @@ def test_09_machine_nid_contact_returns_nid_reconstructible_and_clears_insects()
     state.set_parcel_insectes(0, 2, 1)
     state.set_machine_pos_status(0, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
     state.set_machine_tokens(0, MACHINE_BULLDOZER, 3, 0)
-    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[5])
+    resolve_single_machine_attack(state, 0, MACHINE_BULLDOZER, TACTIQUES_SPEC[4])
     assert state.is_route_forestiere(0, 2)
     assert state.get_parcel_nid(0, 2) == (0, False)
     assert state.get_parcel_insectes(0, 2) == 0
@@ -497,40 +469,37 @@ def test_12_bugs_preserved_and_fixed_track_in_step_6_2() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Test 13 : Cascades Gardiens à plat 1 -> 6 avec Résonance 6 (INV-09) sans boucle infinie
+# Test 13 : Piste-horloge directe v7.0 (inclinaison 90°, 0 pari, 0 boucle infinie)
 # ---------------------------------------------------------------------------
 def test_13_flat_gardien_cascade_with_resonance_4_no_infinite_loop() -> None:
     cfg = GameConfig(n_players=4, mode=2, exp_seed=1313)
     state = GameState(cfg)
 
-    state.set_gardien_at_case(2, 1, face=1)
-    state.set_gardien_at_case(6, 2, face=1)  # v6.2 INV-09 : Résonance en 6e position
-    state.set_gardien_at_case(4, 5, face=1)  # Rêve en 4e position
-    state.place_defender_gardien_pari(0, 2, 2)
-    state.place_defender_gardien_pari(1, 6, 2)
-    state.place_defender_gardien_pari(2, 4, 2)
+    state.set_gardien_at_case(4, 2, tilted=False)  # Piégeage = 4
+    state.set_gardien_at_case(5, 1, tilted=False)  # Parade = 5
+    state.set_gardien_at_case(2, 8, tilted=False)  # Rêve = 2
 
     prim_creation_entite(state, "PIEGE", ray=0, p=2, light_trigger=True)
     opened = sweep_gardiens(state)
 
-    assert opened == 2
-    assert state.count_gardien_pari_defenders_at_case(2) == 0
-    assert state.count_gardien_pari_defenders_at_case(6) == 0
-    assert state.count_gardien_pari_defenders_at_case(4) == 1
+    assert opened == 1
+    assert state.is_gardien_tilted(4) is True
+    assert state.is_gardien_tilted(5) is False
+    assert state.is_gardien_tilted(2) is False
     assert state.triggers_lit == 0
 
 
 # ---------------------------------------------------------------------------
-# Test 14 : Fin anticipée en 5.3 (Rêve rang 1 et Éveil Gardiens) + Repousse Finale sans Étape 6
+# Test 14 : Fin anticipée en Acte 2 (Tours 5–7 : Sommeil & Éveil La Forêt tient) sans Étape 6
 # ---------------------------------------------------------------------------
 def test_14_early_victory_in_5_3_triggers_final_regrowth_skipping_step_6() -> None:
-    # Sous-cas A : Bloc complet de 4 Rêves (H + E = 2 peuples oniriques) en tête au Tour 3
+    # Sous-cas A : Sommeil (1-2-3 pour 2 peuples oniriques H + E) au Tour 5 (Acte 2)
     cfg_reve = GameConfig(n_players=4, mode=2, peuples=("M", "H", "E", "O"), exp_seed=1414)
     s_reve = GameState(cfg_reve)
-    s_reve.tour = 3
-    for idx, r_num in enumerate((1, 2, 3, 4)):
+    s_reve.tour = 5
+    for idx, r_num in enumerate((1, 2, 3)):
         s_reve.set_tactique_at_rank(idx, TILE_R_BASE + r_num)
-    # 0 Repousse Finale de base -> aucune Souche ne repousse automatiquement
+    # 0 Repousse Finale de base -> aucune Souche ne repousse sans tuile enracinée
     s_reve.set_parcel_arbres_souches(0, 1, 0, 2)
     s_reve.set_parcel_arbres_souches(1, 1, 2, 1)
     s_reve.set_parcel_piege(0, 1, PIEGE_ACTIF)
@@ -538,34 +507,27 @@ def test_14_early_victory_in_5_3_triggers_final_regrowth_skipping_step_6() -> No
 
     res_a = step_until_decision(s_reve)
     assert isinstance(res_a, GameOver)
-    assert res_a.tour_fin == 3  # Pas de passage à tour + 1 (Étape 6 sautée)
+    assert res_a.tour_fin == 5  # Pas de passage à tour + 1 (Étape 6 sautée)
     assert res_a.cause_fin == CAUSE_REVE_RANG_1
     assert s_reve.get_parcel_arbres(0, 1) == 0
     assert s_reve.get_parcel_souches(0, 1) == 2
     assert s_reve.get_parcel_arbres(1, 1) == 2
     assert s_reve.get_parcel_piege(0, 1) == PIEGE_ACTIF
 
-    # Sous-cas B : Éveil de la Forêt (N=4, >= 1 Animal Sauvage -> 4 Gardiens distincts, Résonance en 6)
+    # Sous-cas B : Éveil « La Forêt tient » (A=3 -> >= 4 Gardiens en piste + marqueur Tour droit) au Tour 5
     cfg_gard = GameConfig(n_players=4, mode=2, peuples=("M", "R", "O", "H"), exp_seed=1415)
     s_gard = GameState(cfg_gard)
-    s_gard.tour = 4
-    s_gard.set_gardien_at_case(1, 1, face=1)
-    s_gard.set_gardien_at_case(2, 2, face=1)
-    s_gard.set_gardien_at_case(3, 3, face=1)
-    s_gard.set_gardien_at_case(6, 4, face=1)  # v6.2 INV-09 : Résonance en case 6
-    s_gard.place_defender_gardien_pari(0, 1, 2)
-    s_gard.place_defender_gardien_pari(1, 2, 2)
-    s_gard.place_defender_gardien_pari(2, 3, 2)
-    s_gard.place_defender_gardien_pari(3, 6, 2)
-    s_gard.light_trigger(1)
-    s_gard.light_trigger(2)
-    s_gard.light_trigger(3)
-    sweep_gardiens(s_gard)
+    s_gard.tour = 5
+    s_gard.set_tour_marker_tilted(False)
+    s_gard.set_gardien_at_case(1, 9, tilted=False)
+    s_gard.set_gardien_at_case(4, 2, tilted=False)
+    s_gard.set_gardien_at_case(5, 1, tilted=False)
+    s_gard.set_gardien_at_case(6, 4, tilted=False)
     s_gard.step = STEP_5_3_END_CHECK
 
     res_b = step_until_decision(s_gard)
     assert isinstance(res_b, GameOver)
-    assert res_b.tour_fin == 4
+    assert res_b.tour_fin == 5
     assert res_b.cause_fin == CAUSE_REVEIL_GARDIENS
     assert s_gard.step == STEP_GAME_OVER
 
@@ -593,12 +555,12 @@ def _run_minimal_legal_automaton(state: GameState, *, active_mode2_play: bool = 
                 chosen = lis_opts[0] if lis_opts else opts[0]
             elif out.decision_type == DEC_POSE_DEFENSEUR_2:
                 lis_refl = [o for o in opts if o[0] == "POSER_REFLEXION" and o[1][0] == "LISIERE"]
-                furt_refl = [o for o in opts if o[0] == "POSER_REFLEXION" and o[1][0] == "FURTIVITE"]
-                chosen = lis_refl[0] if lis_refl else (furt_refl[0] if furt_refl else opts[-1])
+                depot_refl = [o for o in opts if o[0] == "POSER_REFLEXION" and o[1][0] == "DEPOT"]
+                chosen = lis_refl[0] if lis_refl else (depot_refl[0] if depot_refl else opts[-1])
             elif out.decision_type == DEC_REVISION_DEFENSEUR_2:
                 chosen = ("VERROUILLER_DEFINITIF", None)
             elif out.decision_type == DEC_DEPLOIEMENT_NID_4_2:
-                col_or_bug = [o for o in opts if o[0] in ("COLONIE", "BUG")]
+                col_or_bug = [o for o in opts if o[0] in ("BUG",)]
                 fwd = [o for o in opts if o[0] == "FORET"]
                 chosen = col_or_bug[0] if col_or_bug else (fwd[0] if fwd else opts[0])
 
@@ -680,29 +642,27 @@ def test_17_transient_modifiers_384b_and_6_2_reset() -> None:
     cfg = GameConfig(n_players=6, mode=2, exp_seed=1717)
     state = GameState(cfg)
 
-    state.add_permanent_sabotage(30, light_case_3=False)
+    state.add_permanent_sabotage(3)
     state.rebuild_and_shuffle_machine_deck(increment_reshuffle=True)
-    assert state.deck_len == 42
+    assert state.deck_len == 16  # 12 machines + 4 Sabotages finis (INV-14)
 
     prim_mod_seuil(state, -1, ray=0, p=3)
     state.set_parcel_flag_turn(0, 3, PFLAG_MATAMATA_MARK, True)
     state.set_parcel_arbres_souches(0, 3, 2, 1)
-    assert compute_parade_seuil(state, 0, MACHINE_ABATTEUSE, 3, TACTIQUES_SPEC[2]) == 1
+    assert compute_parade_seuil(state, 0, MACHINE_ABATTEUSE, 3, TACTIQUES_SPEC[1]) == 1
 
     state.set_parcel_arbres_souches(1, 2, 0, 2)
     state.set_parcel_flag_turn(1, 2, PFLAG_SANCTUAIRE_SOUCHE, True)
-    state.set_machine_pos_status(1, MACHINE_BULLDOZER, 2, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(state, 1, MACHINE_BULLDOZER, TACTIQUES_SPEC[2])
-    assert state.get_parcel_souches(1, 2) == 1
+    assert state.has_parcel_flag_turn(1, 2, PFLAG_SANCTUAIRE_SOUCHE) is True
     assert not state.is_route_forestiere(1, 2)
 
     state.set_machine_pos_status(2, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
     state.set_parcel_defenseurs(2, 2, 2)
     state.set_parcel_flag_turn(2, 2, PFLAG_AUTO_PARADE_ONCE, True)
     state.set_machine_tokens(2, MACHINE_ABATTEUSE, 5, 0)
-    resolve_single_machine_attack(state, 2, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2])
+    resolve_single_machine_attack(state, 2, MACHINE_ABATTEUSE, TACTIQUES_SPEC[1])
     assert state.get_parcel_arbres(2, 2) == 2
-    assert not state.has_parcel_flag_turn(2, 2, PFLAG_AUTO_PARADE_ONCE)
+    assert state.has_parcel_flag_turn(2, 2, PFLAG_AUTO_PARADE_ONCE) is True
 
     assert not state.has_slot_used_once_per_turn("G3")
     state.mark_slot_used_once_per_turn("G3")

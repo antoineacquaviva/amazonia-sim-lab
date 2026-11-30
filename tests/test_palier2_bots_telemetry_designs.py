@@ -38,7 +38,6 @@ from engine.primitives import DecisionRequest, prim_mod_seuil
 from engine.state import (
     CARD_SABOTAGE,
     FACE_DEFINITIF,
-    LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
@@ -46,7 +45,6 @@ from engine.state import (
     STEP_3_2_REVEAL,
     STEP_4_2_NIDS,
     STEP_5_1_TACTIQUES,
-    TACTIQUES_SPEC,
     TILE_R_BASE,
     GameConfig,
     GameState,
@@ -144,20 +142,18 @@ def test_b1_law_forgetting_and_b2_economie_graph_sabotage_decay() -> None:
     assert seen_res == set(ALL_ACTIVE_RESOURCES)
     assert "RES_APPRENTISSAGE" not in seen_res
 
-    # Comptage de lois passives Canon v6.4 (R7:A sur E-M et M5:A sur I-E), et bruit B1 softmax tau_b1
+    # Comptage de lois passives Canon v7.0 (R7:A et R8:A), et bruit B1 softmax tau_b1
     cfg_laws = GameConfig(
         n_players=4,
         mode=3,
-        peuples=("M", "E", "I", "O"),
-        tile_profiles=(("R7", "A"), ("M5", "A")),
+        peuples=("M", "E", "R", "O"),
+        tile_profiles=(("R7", "A"), ("R8", "A")),
         exp_seed=9191,
         rep_id=1,
     )
     st_laws = GameState(cfg_laws)
     st_laws.set_tactique_at_rank(2, TILE_R_BASE + 7)
-    slot_m5 = st_laws.find_lisiere_slot_by_tile_id("M5")
-    assert slot_m5 is not None
-    st_laws.set_lisiere_tile_state(slot_m5, LISIERE_CONSTRUCTED, 0)
+    st_laws.set_tactique_at_rank(3, TILE_R_BASE + 8)
     obs_laws = st_laws.get_observation(0)
     assert count_active_laws_from_obs(obs_laws, cfg_laws) == 2
     assert score_target_b1.softmax_tau > 0.0
@@ -171,23 +167,23 @@ def test_b1_law_forgetting_and_b2_economie_graph_sabotage_decay() -> None:
     assert 1 <= over_det.tour_fin <= 8
     assert 1 <= over_noisy.tour_fin <= 8
 
-    # B2 : RES_DILUTION_SABOTAGE fortement valorisée au Tour 1 vs faiblement au Tour 8
+    # B2 : RES_DILUTION_SABOTAGE fortement valorisée au Tour 1 vs faiblement au Tour 8 (Dépôt)
     cfg_sab = GameConfig(n_players=4, mode=2, peuples=("M", "R", "O", "H"), exp_seed=303)
     st_t1 = GameState(cfg_sab)
     st_t1.set_player_hand(0, CARD_SABOTAGE, 0, 0, 0, 0)
-    st_t1.place_defender_furtivite(1, 0, 0, 1, 2)  # Partenaire prêt en 2.1 sur Rive Sabotage du rayon 0
+    st_t1.place_defender_depot(1, 0, FACE_DEFINITIF)  # Partenaire prêt en 2.1 au Dépôt de Sabotage
     st_t8 = st_t1.clone()
     st_t8.tour = 8
 
     obs_t1 = st_t1.get_observation(0)
     obs_t8 = st_t8.get_observation(0)
-    sc_sab_t1 = score_target_b2(obs_t1, cfg_sab, build_belief_summary(obs_t1, cfg_sab), ("FURTIVITE", 0, 1), False)
-    sc_sab_t8 = score_target_b2(obs_t8, cfg_sab, build_belief_summary(obs_t8, cfg_sab), ("FURTIVITE", 0, 1), False)
+    sc_sab_t1 = score_target_b2(obs_t1, cfg_sab, build_belief_summary(obs_t1, cfg_sab), ("DEPOT",), False)
+    sc_sab_t8 = score_target_b2(obs_t8, cfg_sab, build_belief_summary(obs_t8, cfg_sab), ("DEPOT",), False)
     assert sc_sab_t1 > sc_sab_t8 + 40.0
 
 
 # ---------------------------------------------------------------------------
-# 4. Les 4 capteurs cognitifs de engine/telemetry.py (incluant la règle 4.3 = +3 ops)
+# 4. Les 4 capteurs cognitifs de engine/telemetry.py
 # ---------------------------------------------------------------------------
 def test_telemetry_4_cognitive_sensors_and_4_3_three_ops_rule() -> None:
     cfg = GameConfig(
@@ -199,7 +195,7 @@ def test_telemetry_4_cognitive_sensors_and_4_3_three_ops_rule() -> None:
     state = GameState(cfg)
     trk = TelemetryTracker()
 
-    # 1) Déploiement direct 4.2 (v6.4 sans Migration 4.3) : chaque Insecte produit et posé consomme >= 1 op physique
+    # 1) Déploiement direct 4.2 : chaque Insecte produit et posé consomme >= 1 op physique
     state.set_parcel_nid(3, 2, 1)
     state.place_defender_foret(3, 0, 3, 2, FACE_DEFINITIF)
     state.step = STEP_4_2_NIDS
@@ -211,28 +207,27 @@ def test_telemetry_4_cognitive_sensors_and_4_3_three_ops_rule() -> None:
     assert trk.total_physical_ops - ops_before_move >= 1
     assert state.get_parcel_insectes(3, 3) == 1
 
-    # 2) Cascades & mid_combat_interrupts en Mode 2 (Pari Gardiens + Résonance en case 6 v6.2)
-    state.set_gardien_at_case(1, 9, face=1)
-    state.set_gardien_at_case(6, 10, face=1)
-    state.place_defender_gardien_pari(0, 1, 2)
-    state.place_defender_gardien_pari(1, 6, 2)
+    # 2) Interruptions mid-combat sur la Piste-horloge v7.0 (TRIG_PARADE = 5, TRIG_ALERTE = 6)
+    state.set_gardien_at_case(5, 1, tilted=False)
+    state.set_gardien_at_case(6, 4, tilted=False)
     state.step = STEP_5_1_TACTIQUES
     state.set_machine_pos_status(1, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    state.set_parcel_defenseurs(1, 1, 3)  # Pare la frappe sur R -> allume case 1 -> cascade 1 -> 6 !
-    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2], telemetry=trk)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, TACTIQUES_SPEC[2], telemetry=trk)
+    state.set_parcel_defenseurs(1, 1, 3)  # Pare la frappe T1 SUR_PLACE -> allume Parade (5)
+    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, cfg.tactique_spec(1), telemetry=trk)
+    state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
+    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, cfg.tactique_spec(1), telemetry=trk)  # non parée -> Alerte (6)
 
     snap_mid = trk.summary()
     assert snap_mid.cascade_sweeps == 0
-    assert snap_mid.mid_combat_interrupts == 2  # Gardien case 1 + Gardien case 6 durant 5.1 !
+    assert snap_mid.mid_combat_interrupts == 2  # Gardien case 5 + Gardien case 6 durant 5.1 !
 
-    # 3) mem_debt_score : 1 modificateur transitoire traversant 3.2 -> 4.1 -> ... -> 6.2
+    # 3) mem_debt_score : 1 modificateur transitoire traversant 3.2 -> 4.2 -> 5.1 -> 5.2 -> 5.3 -> 6.1 -> 6.2
     st_mem = GameState(cfg)
     trk_mem = TelemetryTracker()
     prim_mod_seuil(st_mem, -1, ray=0, p=2)
     st_mem.step = STEP_3_2_REVEAL
     _ = step_until_decision(st_mem, telemetry=trk_mem)
-    assert trk_mem.summary().mem_debt_score >= 6
+    assert trk_mem.summary().mem_debt_score >= 5
 
     # 4) Partie complète B1 et B2 en Mode 2 avec télémétrie active
     trk_game = TelemetryTracker()

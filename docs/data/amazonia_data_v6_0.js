@@ -1,5 +1,5 @@
 // =========================================================================
-// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v6.5.0 · Changelog aligné v6.5)
+// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v7.0.0 · Changelog aligné v7.0)
 // NE PAS ÉDITER À LA MAIN : exécuter `uv run python scripts/build_studio_artifacts.py`.
 // =========================================================================
 const PEUPLES = {
@@ -195,34 +195,42 @@ const TOPOLOGIES_PISTE_SPEC = {
     ],
     "somme": 11,
     "arbres_par_rayon": 11,
-    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v6.5)"
+    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v7.0)"
   }
 };
 
 const CHASSIS_AXES_SPEC = [
   {
-    "key": "Profil_Piste",
+    "key": "Reglette_Profile",
     "num": 1,
-    "label": "1. Profil de Piste & Dotation Seuil Imprimé",
+    "label": "1. Profil de Réglette des Tactiques (1–6)",
+    "defaultVal": "PROFIL_A_V7",
+    "locked": false,
+    "options": [
+      {
+        "val": "PROFIL_A_V7",
+        "text": "Profil A (défaut v7.0) : 1/4 Sur place · 2/5 Derrière · 3/6 Devant (+ avancée)"
+      },
+      {
+        "val": "PROFIL_B_MEDIAN",
+        "text": "Profil B (médian) : 1/4 Sur place · 2/5 Devant (+ avancée) · 3/6 Derrière"
+      },
+      {
+        "val": "PROFIL_C_V65",
+        "text": "Profil C (historique) : 1/4 Devant (+ avancée) · 2/5 Sur place · 3/6 Derrière"
+      }
+    ]
+  },
+  {
+    "key": "Profil_Piste",
+    "num": 2,
+    "label": "2. Profil de Piste & Dotation Seuil Imprimé",
     "defaultVal": "P5_12233",
     "locked": true,
     "options": [
       {
         "val": "P5_12233",
-        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v6.5)"
-      }
-    ]
-  },
-  {
-    "key": "Regle_Ouverture_Reve_Multiple",
-    "num": 2,
-    "label": "2. Résolution d’un Rêve défendu à l’ouverture",
-    "defaultVal": "UNIQUE_PAR_TOUR",
-    "locked": true,
-    "options": [
-      {
-        "val": "UNIQUE_PAR_TOUR",
-        "text": "1 résolution par Rêve défendu (Verrouillé · Standard unique v6.5)"
+        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v7.0)"
       }
     ]
   },
@@ -235,46 +243,33 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": 0,
-        "text": "Offset 0 — Zéro modificateur de rang, Bleus actifs en tous modes (Verrouillé · Standard unique v6.5)"
+        "text": "Offset 0 — Zéro modificateur de rang, Bleus actifs en tous modes (Verrouillé · v7.0)"
       }
     ]
   },
   {
     "key": "Placement_Initial_Machines",
-    "num": 5,
-    "label": "5. Placement initial des Machines",
+    "num": 4,
+    "label": "4. Placement initial des Machines",
     "defaultVal": "BULLDOZER_P2_ABATTEUSE_P3",
     "locked": true,
     "options": [
       {
         "val": "BULLDOZER_P2_ABATTEUSE_P3",
-        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Standard unique v6.5)"
+        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Standard unique v7.0)"
       }
     ]
   },
   {
     "key": "Role_Abatteuse_Fin_De_Piste",
-    "num": 6,
-    "label": "6. Rôle de l’Abatteuse (coupe sans Souches)",
+    "num": 5,
+    "label": "5. Rôle de l’Abatteuse (coupe sans Souches)",
     "defaultVal": "STANDARD_COUPE_ARBRE",
     "locked": true,
     "options": [
       {
         "val": "STANDARD_COUPE_ARBRE",
-        "text": "Coupe tous les Arbres debout en Souches, 0 Souche retirée (Verrouillé · v6.5)"
-      }
-    ]
-  },
-  {
-    "key": "Synergie_Binome_Machines",
-    "num": 7,
-    "label": "7. Puissance du binôme de machines",
-    "defaultVal": "INDIVIDUELLE",
-    "locked": true,
-    "options": [
-      {
-        "val": "INDIVIDUELLE",
-        "text": "Individuelle propre à chaque machine (Verrouillé · Standard unique v6.5)"
+        "text": "Coupe tous les Arbres debout en Souches, 0 Souche retirée (Verrouillé · v7.0)"
       }
     ]
   }
@@ -284,7 +279,7 @@ const MODULE_ESSAIM_REGLES_NATIVES = {
   "deploiement_direct_production": {
     "nom": "Déploiement direct à la Production",
     "fenetre": "PRODUCTION",
-    "texte": "Chaque Nid défendu produit +1 Insecte (0–1 présent) ou +2 Insectes (≥ 2 présents) sans allumer d’icône ; chaque Insecte ainsi créé est immédiatement posé au choix sur ce Nid, sur une parcelle adjacente de son rayon (en sautant les Routes), ou — si ce Nid occupe la dernière parcelle de son rayon — sur un rang 1–6 de la Réglette ou une icône de la Piste des Gardiens ; puis le pouvoir du Nid s’applique."
+    "texte": "Chaque Nid portant ≥ 1 Défenseur (posture inchangée) produit +1 Insecte (0–1 présent) ou +2 Insectes (≥ 2 présents) ; chaque Insecte ainsi créé est immédiatement posé au choix sur ce Nid, sur une parcelle adjacente de son rayon (en sautant les Routes), ou — si ce Nid occupe la dernière parcelle survivante de son rayon (ou via M5) — sur un rang 1–6 de la Réglette ; puis le pouvoir propre du Nid s’applique et l’icône Insecte s’allume."
   },
   "amorcage_natif": {
     "nom": "Amorçage natif de l’Essaim",
@@ -294,19 +289,12 @@ const MODULE_ESSAIM_REGLES_NATIVES = {
   "demenagement_unifie_nid": {
     "nom": "Déménagement unifié d’un Nid",
     "fenetre": "PERMANENT",
-    "texte": "Tout Nid déplacé par une tuile emporte simultanément tous ses Insectes, tous les Défenseurs de sa parcelle et toute éventuelle ponte glissée sous lui."
+    "texte": "Tout Nid déplacé par une tuile emporte simultanément tous les Défenseurs et tous les Insectes de sa parcelle."
   },
   "deviation_reglette": {
     "nom": "Déviation de dé (±1)",
     "fenetre": "OUVERTURE",
-    "texte": "À l’ouverture des paravents, défaussez 1 Insecte posé sur un rang de la Réglette pour décaler le dé d’une machine mobile de −1 ou +1 rang (entre 1 et 6), en allumant l’icône Insecte."
-  },
-  "bouclier_de_lisiere": {
-    "nom": "Bouclier de lisière (facultatif)",
-    "fenetre": "FIN_ATTAQUES",
-    "gouverneur": "I",
-    "facultatif": true,
-    "texte": "En fin d’attaques, si un Gardien perd son pari et porte au moins 1 Insecte sur son icône, le joueur Insectes choisit de défausser ou non 1 Insecte pour maintenir le Gardien en piste sur sa face actuelle (sa Face 2 est sauvée pour la suite, mais son pari reste perdu à ce tour)."
+    "texte": "À l’ouverture des paravents, défaussez 1 Insecte posé sur le rang d’une machine mobile active pour décaler son dé de −1 ou +1 rang (borné à 1..6), en allumant l’icône Insecte à chaque déviation."
   }
 };
 
@@ -3996,6 +3984,34 @@ const CATALOGUE_TUILES = {
 };
 
 const VERSION_CHANGELOG = [
+  {
+    "version": "v7.0",
+    "date": "2026-11-29",
+    "titre": "Refonte globale v7.0 : Réglette permutée, Posture Debout/Couché, Piège d’accalmie, Dépôt fini, Piste-horloge directe & Repousse visuelle",
+    "resume": "Épuration matérielle et mécanique complète du jeu : réglette par défaut 1/4 Sur place · 2/5 Derrière · 3/6 Devant (+ avancée) testable en 3 profils (A/B/C), combat en posture Debout/Couché avec Piège personnel d’accalmie et Dépôt commun de 4 Sabotages, Piste-horloge directe à 6 icônes (inclinaison 90°), verso Repousse purement visuel [1]/[2]/[1+1] en frontière, fins anticipées harmonisées en Acte 2 (Sommeil 1–2 / 1–2–3 et Éveil « La Forêt tient »), Vigie sans polarité, 8 Verbes du Cœur, 18 invariants et 30 tuiles à 100 % couvertes sur 197 assises.",
+    "deltas": [
+      {
+        "domaine": "Réglette commutable 3 profils & Posture Debout/Couché (INV-06, INV-09)",
+        "avant": "Séquence fixe 1/4 Devant · 2/5 Sur place · 3/6 Derrière et mécanisme annexe à deux rives par rayon.",
+        "apres": "Profil A par défaut (1/4 Sur place · 2/5 Derrière · 3/6 Devant + avancée), commutable en Profil B médian et Profil C historique. Les Défenseurs se couchent sur place en Parade classique (tout en tenant la parcelle ce tour), et toute parcelle sans machine avec ≥ 2 Défenseurs debout en fin d’attaques remporte le Piège personnel du rayon."
+      },
+      {
+        "domaine": "Dépôt commun fini de 4 Sabotages & Pioche déterministe (INV-04, INV-05)",
+        "avant": "Sabotages illimités générés par rayon et jeton supplémentaire conservé hors du sac par l’Oiseau.",
+        "apres": "Dotation finie de 4 Sabotages (2 au sac à 3J, 1 à 4–6J) avec Dépôt commun à 2 places, bonus 3 joueurs étendu au Dépôt, départage déterministe en pénurie sans pion de tour de table, Oiseau remettant son 2e jeton dans le sac et dé écarté conservé visible jusqu’au ménage."
+      },
+      {
+        "domaine": "Piste-horloge directe 90°, Éveil Acte 2 & Repousse visuelle (INV-10, INV-11, INV-12)",
+        "avant": "Piste des Gardiens à double face et enracinement textuel pouvant fermer le Sommeil.",
+        "apres": "Piste-horloge directe [Sabotage · Rêve · Insecte | Piégeage · Parade · Alerte] à face unique et inclinaison 90°, fins anticipées en Acte 2 (Tours 5–7 : Sommeil 1–2 / 1–2–3 ou Éveil « La Forêt tient » avec marqueur de Tour resté droit et ≥ A + 1 Gardiens en piste), et verso Repousse purement visuel sans texte ([1], [2], [1+1]) sur la frontière d’origine."
+      },
+      {
+        "domaine": "Panel des 30 Tuiles & 28 Pictogrammes (audit 197/197)",
+        "avant": "6 Twists 2K3 et 3 Lois passives pour 31 pictogrammes.",
+        "apres": "6 Twists Forts (2K3) + 6 Twists Légers (C6) garantissant ≥ 2 Twists sur 197/197 assises, 2 Lois passives max (R7, R8), ≥ A + 1 icônes de Gardiens constructibles sur 196/196 tables animales, ≥ 2 leviers de Rêve sur 100 % des tables oniriques, symétrie Repousse 8/8 par Peuple et 28 pictogrammes unifiés."
+      }
+    ]
+  },
   {
     "version": "v6.5",
     "date": "2026-11-28",

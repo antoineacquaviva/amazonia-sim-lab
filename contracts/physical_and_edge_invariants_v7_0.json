@@ -1,0 +1,247 @@
+{
+  "meta": {
+    "projet": "Amazonia : Dernier Rempart",
+    "schema_version": "7.0.0",
+    "date_consolidation": "2026-11-29",
+    "description": "Registre permanent des 18 invariants matériels, cas limites et règles de gouvernance (INV-01 à INV-18) alignés sur le Cœur v7.0.0 (réglette permutée 1/4 Sur place · 2/5 Derrière · 3/6 Devant + avancée, posture Debout/Couché, Piège d’accalmie personnel, Dépôt fini de 4 Sabotages, Piste-horloge 90°, Repousse visuelle en frontière, Éveil « La Forêt tient » en Acte 2, Vigie factorisée), exigés dans le livret modulaire (data-inv=\"INV-XX\") et vérifiés par les tests miroirs du noyau PyPy."
+  },
+  "invariants": [
+    {
+      "id": "INV-01",
+      "categorie": "MATERIEL",
+      "titre": "Forêt finie 11 × N recto-verso (P5_12233)",
+      "enonce_canonique": "5 parcelles gravées 1-2-2-3-3 par rayon, dotation finie exacte de 11 × N pions uniques recto-verso (Arbre debout / Souche, zéro réserve supplémentaire), départ décalé Bulldozer en parcelle 2 et Abatteuse en parcelle 3 ; une parcelle à 0 Arbre et 0 Souche devient Route Forestière ; la Repousse finale retourne uniquement des Souches survivantes en Arbres debout.",
+      "assertions_livret": [
+        "11 × N",
+        "1-2-2-3-3",
+        "recto-verso",
+        "Arbre debout",
+        "Souche"
+      ],
+      "target_test_id": "test_inv01_finite_reversible_trees_stumps"
+    },
+    {
+      "id": "INV-02",
+      "categorie": "MATERIEL",
+      "titre": "Jetons Puissance recto-verso",
+      "enonce_canonique": "Les jetons Puissance sont des pièces recto-verso portant Rouge (+1) au recto et Bleu Surchauffe (−1) au verso ; Refroidir retourne 1 jeton Rouge existant en Bleu (zéro Bleu posé à sec depuis la réserve hors Twist Le Serpent Corail).",
+      "assertions_livret": [
+        "recto-verso",
+        "Rouge",
+        "Bleu",
+        "Surchauffe"
+      ],
+      "target_test_id": "test_inv02_reversible_power_tokens"
+    },
+    {
+      "id": "INV-03",
+      "categorie": "GOUVERNANCE",
+      "titre": "Défenseurs Réflexion / Définitif & clôture à N − 1",
+      "enonce_canonique": "Chaque joueur dispose de 2 pions Défenseurs recto-verso (Réflexion / Définitif) : 1er pion posé directement face Définitif ; 2e pion posé face Réflexion puis validé sur Définitif (figeant Duel et Vigie) ; dès que N − 1 joueurs ont validé, le dernier joueur effectue au plus 1 ultime ajustement avant de valider ; binôme Tambour / Chant auto-vérifiant chez les Humains (le Chant glissant son Rêve d’1 rang libre à gauche dès que son rang finit sans mobile active).",
+      "assertions_livret": [
+        "Réflexion",
+        "Définitif",
+        "ultime ajustement",
+        "Tambour",
+        "Chant"
+      ],
+      "target_test_id": "test_inv03_defenders_reflection_closure_and_chamans"
+    },
+    {
+      "id": "INV-04",
+      "categorie": "MATERIEL",
+      "titre": "Sac opaque, Dépôt fini (4 Sabotages) & Oiseau en dernier",
+      "enonce_canonique": "Dotation stricte de 4 jetons Sabotage ordinaires au total (1 au sac et 3 sur le Dépôt à 4–6 joueurs ; 2 au sac et 2 sur le Dépôt à 3 joueurs). L’Oiseau pioche toujours en dernier, regarde jusqu’à 2 jetons du sac, en garde 1 et remet le second dans le sac ; toute pénurie (< N jetons) est départagée par ordre croissant du nombre de machines en Ratissage, puis d’Arbres debout, puis dans l’ordre fixe Mammifères, Reptiles, Humains, Entités, Insectes (Oiseau toujours en dernier).",
+      "assertions_livret": [
+        "4 jetons Sabotage",
+        "Dépôt de Sabotage",
+        "en dernier",
+        "remet le second dans le sac"
+      ],
+      "target_test_id": "test_inv04_opaque_bag_finite_depot_bird_last_and_shortage"
+    },
+    {
+      "id": "INV-05",
+      "categorie": "MATERIEL",
+      "titre": "Lancer universel de 2 dés & dé écarté préservé",
+      "enonce_canonique": "Sous paravent fermé, tous les joueurs lancent leurs 2 dés standards 1–6 (même sur Sabotage ou Écaille, jet ignoré pour éviter toute fuite sonore) : le plus petit dé est retenu sauf libre choix entre ses 2 dés pour l’Oiseau ; le dé écarté reste visible devant son porteur jusqu’au ménage.",
+      "assertions_livret": [
+        "2 dés standards",
+        "fuite sonore",
+        "dé écarté"
+      ],
+      "target_test_id": "test_inv05_universal_two_dice_and_discarded_die"
+    },
+    {
+      "id": "INV-06",
+      "categorie": "MATERIEL",
+      "titre": "Réglette permutée & frappe dans le vide",
+      "enonce_canonique": "Réglette fixe 1–6 à actions atomiques (1/4 Sur place · 2/5 Derrière · 3/6 Devant + avancée), bandelette d’Acte réversible retournée seule au début du Tour 5 (Acte 1 : 1–3 Charge / 4–6 Assaut ; Acte 2 : 1–3 Assaut / 4–6 Charge), dé retiré sitôt Étouffé ou résolu ; une frappe dans le vide ne cause ni dégât, ni Rouge, ni avancée, ni icône Alerte, ni inclinaison du marqueur de Tour.",
+      "assertions_livret": [
+        "Réglette",
+        "bandelette",
+        "Tour 5",
+        "dans le vide",
+        "Derrière"
+      ],
+      "target_test_id": "test_inv06_permuted_track_profiles_and_void_strike"
+    },
+    {
+      "id": "INV-07",
+      "categorie": "CAS_LIMITE",
+      "titre": "Formule unifiée du Seuil",
+      "enonce_canonique": "Seuil de Parade = max(1, chiffre gravé + Rouges en Assaut ou Ratissage − Bleus Surchauffe en tous modes), zéro modificateur de rang ; +1 jeton Rouge en Mode Charge uniquement sur frappe réelle ni parée ni piégée.",
+      "assertions_livret": [
+        "Seuil de Parade",
+        "Bleus",
+        "Mode Charge",
+        "minimum 1"
+      ],
+      "target_test_id": "test_inv07_unified_threshold_and_charge_gain"
+    },
+    {
+      "id": "INV-08",
+      "categorie": "CAS_LIMITE",
+      "titre": "Ratissage physique sur dernière parcelle survivante",
+      "enonce_canonique": "Au ménage, toute machine mobile terminant sur la dernière parcelle survivante de son rayon glisse son jeton Machine sous elle (hors sac), conserve ses jetons Puissance antérieurs et reçoit +1 jeton Rouge physique (convertible en Bleu) ; elle agit en Mode Assaut permanent sur place, immobile (hors Twist L’Anaconda vert), rend sa parcelle ciblée avant frappe et tourne à 90° sur place si Étouffée.",
+      "assertions_livret": [
+        "Ratissage",
+        "dernière parcelle survivante",
+        "Assaut permanent",
+        "90°"
+      ],
+      "target_test_id": "test_inv08_ratissage_last_surviving_parcel"
+    },
+    {
+      "id": "INV-09",
+      "categorie": "MATERIEL",
+      "titre": "Posture de combat & Piège d’accalmie personnel",
+      "enonce_canonique": "Chaque rayon possède 1 unique jeton Piège personnel (autonome sur 1 frappe, Croc Reptile prioritaire en cohabitation). Une Parade classique couche à plat sur place les Défenseurs de la parcelle (qui continuent de tenir la parcelle contre une 2e frappe éventuelle ce tour) ; en fin d’attaques, sur chaque rayon dont le Piège est en réserve, une parcelle sans machine portant au moins 2 Défenseurs encore debout (Insectes comptés sur L’Entonnoir des Fourmis-lions) reçoit ce Piège personnel.",
+      "assertions_livret": [
+        "Piège personnel",
+        "couchent sur place",
+        "Piège d’accalmie",
+        "Croc"
+      ],
+      "target_test_id": "test_inv09_combat_posture_and_personal_accalmie_trap"
+    },
+    {
+      "id": "INV-10",
+      "categorie": "MATERIEL",
+      "titre": "Piste-horloge directe (90°)",
+      "enonce_canonique": "La Piste-horloge porte 6 icônes directes de gauche à droite : [Sabotage, Rêve, Insecte | Piégeage, Parade, Alerte], avec 1 Gardien maximum par icône, une seule face de pouvoir et 1 activation maximum par tour qui incline le Gardien droit à 90° jusqu’au ménage (sauf Redresser). L’icône Rêve s’allume à chaque Rêve défendu résolu (même à 0 machine étouffée) ; l’icône Insecte s’allume aussi à chaque Production d’un Nid défendu.",
+      "assertions_livret": [
+        "Piste-horloge",
+        "Sabotage",
+        "Piégeage",
+        "Alerte",
+        "90°"
+      ],
+      "target_test_id": "test_inv10_clock_track_direct_tilt_90"
+    },
+    {
+      "id": "INV-11",
+      "categorie": "GOUVERNANCE",
+      "titre": "Fins anticipées harmonisées en Acte 2 (Tours 5–8)",
+      "enonce_canonique": "Au Tour 8, la partie prend toujours fin. Aux Tours 5, 6 et 7 uniquement (Acte 2), en fin d’attaques, la partie s’achève par victoire anticipée (priorité au Sommeil en cas d’égalité) : Sommeil si au moins 2 Rêves occupent les rangs 1–2 (1 Peuple onirique) ou 3 Rêves occupent 1–2–3 (2 Peuples oniriques) ; Éveil « La Forêt tient » (si A ≥ 1 Animal Sauvage joue) si au moins A + 1 Gardiens sont présents sur la Piste-horloge (droits ou inclinés) ET le marqueur de Tour est resté droit (0 frappe ni parée ni piégée sur parcelle réelle ce tour).",
+      "assertions_livret": [
+        "Acte 2",
+        "Sommeil",
+        "La Forêt tient",
+        "A + 1",
+        "marqueur de Tour"
+      ],
+      "target_test_id": "test_inv11_act2_early_endings_sommeil_and_eveil"
+    },
+    {
+      "id": "INV-12",
+      "categorie": "MATERIEL",
+      "titre": "Cycle irréversible de Repousse en frontière",
+      "enonce_canonique": "Au ménage (Tours 1–7), chaque joueur peut retirer du plateau au plus 1 tuile construite gouvernée par son Peuple (en laissant sur place les Insectes d’un Nid) pour la reposer irréversiblement sur sa frontière d’origine, face Repousse visuelle sans texte ([1], [2] ou [1+1] partagé), sans jamais fermer le Sommeil par principe.",
+      "assertions_livret": [
+        "Repousse",
+        "irréversiblement",
+        "frontière d’origine",
+        "sans texte"
+      ],
+      "target_test_id": "test_inv12_irreversible_frontier_repousse"
+    },
+    {
+      "id": "INV-13",
+      "categorie": "CAS_LIMITE",
+      "titre": "Fil d’ouverture imprimé (1 → 4) sans dette mémoire",
+      "enonce_canonique": "Ordre strict imprimé à l’ouverture : (1) Altérations → (2) Sabotages ordinaires (Refroidir sinon Reculer) & Écailles (Croc sur toute parcelle) un par un → (3) Déviations d’Insectes ±1 une par une → (4) Rêve portant au moins 1 Défenseur debout le plus à gauche ; Défenseurs couchés à plat sur Rêve résolu (sauf bond debout du Chamane-Jaguar) et solidaires de ses glissements.",
+      "assertions_livret": [
+        "Fil d’ouverture",
+        "Altérations",
+        "plus à gauche",
+        "couchés"
+      ],
+      "target_test_id": "test_inv13_opening_track_zero_mem_debt"
+    },
+    {
+      "id": "INV-14",
+      "categorie": "CAS_LIMITE",
+      "titre": "Zéro écrasement hors Route & vidage sur Route",
+      "enonce_canonique": "Déplacer une machine laisse Nids, Insectes, Pièges, Croc et Duel intacts ; seule la création d’une Route Forestière (0 Arbre et 0 Souche) vide la case (Nid renvoyé côté Recto sur sa frontière, Défenseurs en main, Piège/Croc/Insectes/Duel remis en réserve) ; saut radial standard des Routes (sauf blocage d’un Défenseur debout sur Route par Le Tapir).",
+      "assertions_livret": [
+        "intacts",
+        "Route Forestière",
+        "saut radial"
+      ],
+      "target_test_id": "test_inv14_zero_crush_and_route_clears_cell"
+    },
+    {
+      "id": "INV-15",
+      "categorie": "GOUVERNANCE",
+      "titre": "Légalité des poses, attente & bonus 3 joueurs",
+      "enonce_canonique": "Interdit de poser sur une tuile impossible à placer sur le plateau ou sur un Dépôt vide (0 Sabotage) ; bâtisseurs et saboteurs sont couchés en attente devant leurs propriétaires — sauf à 3 joueurs où construire une tuile libère 1 des 2 bâtisseurs debout sur l’un des 2 rayons de cette frontière, et compléter le Dépôt à 2 Défenseurs permet au 2nd poseur de placer son pion debout sur son propre rayon.",
+      "assertions_livret": [
+        "impossible à placer",
+        "en attente",
+        "3 joueurs",
+        "2nd poseur"
+      ],
+      "target_test_id": "test_inv15_placement_legality_waiting_and_3p_bonus"
+    },
+    {
+      "id": "INV-16",
+      "categorie": "CAS_LIMITE",
+      "titre": "Accessoires 3 + 3 épurés & Vigie factorisée",
+      "enonce_canonique": "Actifs dès le Tour 1 : Humains (Tambour posable sur tout rayon au 1er temps, Chant glissant sur rang vide), Mammifères (Duel Défi ↔ Territoire tenu bloquant entrée et sortie d’avancée), Oiseaux (pioche dernier 2 vus / 1 remis au sac, choix libre 2 dés, Vigie mobile neutre avec définition unique de « désigné par la Vigie »). Progressifs via tuiles : Entités (Altération max 1 par mobile), Reptiles (4 Écailles + Croc réutilisable), Insectes (Module Essaim).",
+      "assertions_livret": [
+        "Duel",
+        "Territoire tenu",
+        "désigné par la Vigie",
+        "Altération",
+        "Écailles"
+      ],
+      "target_test_id": "test_inv16_accessories_3_plus_3_and_vigie_factored"
+    },
+    {
+      "id": "INV-17",
+      "categorie": "MATERIEL",
+      "titre": "Module Essaim clos sur I",
+      "enonce_canonique": "Les jetons Insectes et les 5 Nids sont exclusifs aux 10 tuiles des 5 frontières des Insectes et restent dans la boîte dès que ce Peuple ne joue pas (icône Insecte inactive). Quand les Insectes jouent : Insectes déployés uniquement en forêt, sur les rangs 1–6 (depuis la dernière parcelle survivante ou La Souche-lanterne) et au Dépôt (Le Singe-Capucin), zéro Insecte sur Piste-horloge, Amorçage natif en réserve si 0 en jeu, et Déménagement unifié des Nids (emporte Défenseurs dans leur posture et Insectes).",
+      "assertions_livret": [
+        "boîte",
+        "Amorçage natif",
+        "Déménagement unifié",
+        "Piste-horloge"
+      ],
+      "target_test_id": "test_inv17_swarm_closed_on_i"
+    },
+    {
+      "id": "INV-18",
+      "categorie": "GOUVERNANCE",
+      "titre": "Gouvernance unitaire sans vote",
+      "enonce_canonique": "Chaque tuile est décidée exclusivement par son Peuple d’origine, la pose du Piège d’accalmie est choisie par le propriétaire du rayon, et le bonus du Dépôt à 3 joueurs est décidé par le joueur ayant posé le 2nd Défenseur ; zéro vote collectif.",
+      "assertions_livret": [
+        "Peuple d’origine",
+        "propriétaire du rayon",
+        "zéro vote"
+      ],
+      "target_test_id": "test_inv18_unitary_governance_no_vote"
+    }
+  ]
+}

@@ -22,7 +22,9 @@ from engine.state import (
     CANONICAL_DOTATION,
     CANONICAL_P_MAX,
     CANONICAL_PROFIL_PISTE,
-    GARDIEN_BET_CAP,
+    CANONICAL_REGLETTE_PROFILE,
+    DEPOT_CAP,
+    MAX_SABOTAGES_FINIS,
 )
 
 __all__ = (
@@ -176,18 +178,33 @@ def build_active_core_rules(
         arb_txt = " ".join(av.get(ac, "") for ac in arb_codes if av.get(ac)).strip()
         etapes_1_a_6[f"etape_{num}_{code}"] = f"{nom} : {arb_txt}".strip(" :")
 
-    spec_formelle_summary: dict[str, Any] = {
-        "schema_version": str(sf.get("schema_version", meta.get("schema_version", "6.2.0"))),
-        "etapes_1_a_6": etapes_1_a_6,
-        "furtivite": av.get("A03", ""),
-        "chaine_parades_et_pieges": (
-            f"{av.get('A23', '')} | {av.get('A06', '')} | "
-            f"{av.get('A05', '')} | {av.get('A07', '')}"
-        ),
-        "sabotage_par_dilution": av.get("A24", ""),
-        "piste_tactiques_fixe_et_reves": f"{av.get('A11', '')} | {av.get('A21', '')}",
-        "fins_5_3": f"{av.get('A14', '')} | {av.get('A15', '')}",
-    }
+    is_v7_arb = "A24" not in av and "A04" in av and "A11" in av and "A12" in av
+    if is_v7_arb:
+        spec_formelle_summary: dict[str, Any] = {
+            "schema_version": str(sf.get("schema_version", meta.get("schema_version", "7.0.0"))),
+            "etapes_1_a_6": etapes_1_a_6,
+            "furtivite": f"{av.get('A03', '')} | {av.get('A15', '')}".strip(" |"),
+            "chaine_parades_et_pieges": (
+                f"{av.get('A06', '')} | {av.get('A07', '')} | "
+                f"{av.get('A09', '')} | {av.get('A08', '')}"
+            ),
+            "sabotage_par_dilution": av.get("A04", ""),
+            "piste_tactiques_fixe_et_reves": f"{av.get('A10', '')} | {av.get('A13', '')}",
+            "fins_5_3": f"{av.get('A11', '')} | {av.get('A12', '')}",
+        }
+    else:
+        spec_formelle_summary = {
+            "schema_version": str(sf.get("schema_version", meta.get("schema_version", "6.2.0"))),
+            "etapes_1_a_6": etapes_1_a_6,
+            "furtivite": av.get("A03", ""),
+            "chaine_parades_et_pieges": (
+                f"{av.get('A23', '')} | {av.get('A06', '')} | "
+                f"{av.get('A05', '')} | {av.get('A07', '')}"
+            ),
+            "sabotage_par_dilution": av.get("A24", ""),
+            "piste_tactiques_fixe_et_reves": f"{av.get('A11', '')} | {av.get('A21', '')}",
+            "fins_5_3": f"{av.get('A14', '')} | {av.get('A15', '')}",
+        }
 
     bundle_chassis = spec_bundle.get("chassis_canonique")
     if isinstance(bundle_chassis, Mapping):
@@ -197,15 +214,17 @@ def build_active_core_rules(
     else:
         chassis_canonique = {
             "profil_piste": CANONICAL_PROFIL_PISTE,
+            "reglette_profile": CANONICAL_REGLETTE_PROFILE,
             "p_max": CANONICAL_P_MAX,
             "dotation_arbres": list(CANONICAL_DOTATION),
             "arbres_par_rayon": CANONICAL_ARBRES_PAR_RAYON,
-            "placement_initial_machines": "BULLDOZER_P1_ABATTEUSE_P2",
+            "placement_initial_machines": "BULLDOZER_P2_ABATTEUSE_P3",
             "bulldozer_init_parcel": BULLDOZER_INIT_PARCEL,
             "abatteuse_init_parcel": ABATTEUSE_INIT_PARCEL,
             "charge_gain": "FRAPPE_NON_PAREE",
-            "gardien_bet_cap": GARDIEN_BET_CAP,
-            "piege": "AUTONOME_SINGLE_STRIKE",
+            "depot_cap": DEPOT_CAP,
+            "max_sabotages_finis": MAX_SABOTAGES_FINIS,
+            "piege": "PERSONNEL_ACCALMIE_SINGLE_STRIKE",
         }
 
     return {

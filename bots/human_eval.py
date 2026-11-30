@@ -179,9 +179,11 @@ def extract_board_state_dict(state: GameState) -> dict[str, Any]:
         hands.append(list(state.get_player_hand(s)))
 
     tactiques = [state.get_tactique_at_rank(rk) for rk in range(TRACK_LEN)]
-    gardiens: list[list[int]] = [list(state.get_gardien_at_case(c)) for c in range(1, TRACK_LEN + 1)]
+    gardiens: list[list[int]] = [
+        [g_num, 1 if g_tilt else 0]
+        for g_num, g_tilt in (state.get_gardien_at_case(c) for c in range(1, TRACK_LEN + 1))
+    ]
     bugs_by_case = [state.get_bugs_at_case(c) for c in range(1, TRACK_LEN + 1)]
-    colonie_by_case = [state.get_colonie_at_case(c) for c in range(1, TRACK_LEN + 1)]
     lisieres: list[list[int]] = (
         [list(state.get_lisiere_tile_state(i)) for i in range(2 * n)] if cfg.mode >= 2 else []
     )
@@ -205,10 +207,12 @@ def extract_board_state_dict(state: GameState) -> dict[str, Any]:
     return {
         "tour": state.tour,
         "step": state.step,
-        "coordonnateur": state.coordonnateur,
         "paravents_ouverts": state.paravents_ouverts,
         "sabotage_deck_count": state.sabotage_deck_count,
         "sabotage_pending_count": state.sabotage_pending_count,
+        "depot_sabotage_stock": state.depot_sabotage_stock,
+        "depot_insects": state.depot_insects,
+        "tour_marker_tilted": state.tour_marker_tilted,
         "reshuffle_count": state.reshuffle_count,
         "parcels": parcels,
         "machines": machines,
@@ -216,7 +220,6 @@ def extract_board_state_dict(state: GameState) -> dict[str, Any]:
         "piste_tactiques": tactiques,
         "piste_gardiens": gardiens,
         "bugs_by_case": bugs_by_case,
-        "colonie_by_case": colonie_by_case,
         "lisieres": lisieres,
         "defenders": defenders,
     }
@@ -227,22 +230,29 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
     c_raw = record.config
     tp_raw = c_raw.get("tile_profiles", [])
     tile_profiles = tuple((str(pair[0]), str(pair[1])) for pair in tp_raw)
-    cfg = GameConfig(
-        n_players=int(c_raw["n_players"]),
-        mode=int(c_raw["mode"]),
-        peuples=tuple(str(p) for p in c_raw["peuples"]),
-        exp_seed=int(c_raw.get("exp_seed", 42)),
-        rep_id=int(c_raw.get("rep_id", 0)),
-        tile_profiles=tile_profiles,
-    )
+    cfg_kwargs: dict[str, Any] = {
+        "n_players": int(c_raw["n_players"]),
+        "mode": int(c_raw["mode"]),
+        "peuples": tuple(str(p) for p in c_raw["peuples"]),
+        "exp_seed": int(c_raw.get("exp_seed", 42)),
+        "rep_id": int(c_raw.get("rep_id", 0)),
+        "tile_profiles": tile_profiles,
+    }
+    if "reglette_profile" in c_raw:
+        cfg_kwargs["reglette_profile"] = str(c_raw["reglette_profile"])
+    cfg = GameConfig(**cfg_kwargs)
     st = GameState(cfg)
     bs = record.board_state
     st.tour = int(bs.get("tour", record.tour))
     st.step = int(bs.get("step", record.step))
-    st.coordonnateur = int(bs.get("coordonnateur", 0))
     st.paravents_ouverts = bool(bs.get("paravents_ouverts", False))
     st.sabotage_deck_count = int(bs.get("sabotage_deck_count", 0))
     st.sabotage_pending_count = int(bs.get("sabotage_pending_count", 0))
+    if "depot_sabotage_stock" in bs:
+        st.depot_sabotage_stock = int(bs["depot_sabotage_stock"])
+    if "depot_insects" in bs:
+        st.depot_insects = int(bs["depot_insects"])
+    st.set_tour_marker_tilted(bool(bs.get("tour_marker_tilted", False)))
     st.reshuffle_count = int(bs.get("reshuffle_count", 0))
 
     for r_idx, row in enumerate(bs.get("parcels", [])):
@@ -272,16 +282,12 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
 
     if cfg.mode >= 2:
         for c_off, g_pair in enumerate(bs.get("piste_gardiens", [])):
-            st.set_gardien_at_case(c_off + 1, int(g_pair[0]), int(g_pair[1]))
+            st.set_gardien_at_case(c_off + 1, int(g_pair[0]), bool(g_pair[1]))
         for c_off, b_cnt in enumerate(bs.get("bugs_by_case", [])):
             st.set_bugs_at_case(c_off + 1, int(b_cnt))
-        for c_off, col_cnt in enumerate(bs.get("colonie_by_case", [])):
-            st.set_colonie_at_case(c_off + 1, int(col_cnt))
         for l_idx, l_pair in enumerate(bs.get("lisieres", [])):
-            # Les bâtisseurs en lisière sont replacés ci-dessous via place_defender_lisiere_tile (évite le double-comptage)
             st.set_lisiere_tile_state(l_idx, int(l_pair[0]), 0)
 
-    # Reconstruire la pioche cohérente puis appliquer les mains et retirer les cartes tenues
     saved_pend = st.sabotage_pending_count
     st.sabotage_pending_count = 0
     st.rebuild_and_shuffle_machine_deck(increment_reshuffle=False)
@@ -299,16 +305,14 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         s_d = int(d_item["seat"])
         d_i = int(d_item["def_idx"])
         kind = str(d_item["kind"])
-        a, b, c = int(d_item["a"]), int(d_item["b"]), int(d_item["c"])
+        a, b = int(d_item["a"]), int(d_item["b"])
         face = int(d_item.get("face", FACE_DEFINITIF))
         if kind == "FORET":
             st.place_defender_foret(s_d, d_i, a, b, face)
-        elif kind == "FURTIVITE":
-            st.place_defender_furtivite(s_d, d_i, a, c // 2, face, preferred_twin=c % 2)
+        elif kind == "DEPOT":
+            st.place_defender_depot(s_d, d_i, face)
         elif kind == "LISIERE" and cfg.mode >= 2:
             st.place_defender_lisiere_tile(s_d, d_i, a, face)
-        elif kind == "GARDIEN_PARI" and cfg.mode >= 2:
-            st.place_defender_gardien_pari(s_d, a, face)
         elif kind == "REVE_ACTIVATION" and cfg.mode >= 2:
             st.place_defender_reve_activation(s_d, a, face, def_idx=d_i)
 
@@ -344,6 +348,7 @@ def record_human_decision_from_state(
             "exp_seed": cfg.exp_seed,
             "rep_id": cfg.rep_id,
             "tile_profiles": [list(pair) for pair in cfg.tile_profiles],
+            "reglette_profile": cfg.reglette_profile,
         },
         tour=state.tour,
         step=state.step,

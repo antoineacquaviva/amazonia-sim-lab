@@ -1,4 +1,4 @@
-"""Fuzzer déterministe d'invariants physiques exécuté sous PyPy 3.11 (porte [8/8] verify_lot)."""
+"""Fuzzer déterministe d'invariants physiques v7.0 exécuté sous PyPy 3.11 (porte verify_lot)."""
 
 from __future__ import annotations
 
@@ -22,16 +22,21 @@ from engine.primitives import GameOver
 from engine.state import (
     CANONICAL_P_MAX,
     CANONICAL_PROFIL_PISTE,
+    CARD_SABOTAGE,
+    DEPOT_CAP,
     DUEL_NONE,
-    FURT_RIVE_PIEGE,
-    FURT_RIVE_SABOTAGE,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RETIRED,
     MAX_ECAILLES,
+    MAX_SABOTAGES_FINIS,
     PEUPLES_ORDER,
+    PIEGE_ACTIF,
     PIEGE_AUCUN,
+    PROFIL_A_V7,
+    PROFIL_B_MEDIAN,
+    PROFIL_C_V65,
     STEP_3_2_REVEAL,
     STEP_5_2_RATISSAGE,
     STEP_5_3_END_CHECK,
@@ -46,6 +51,7 @@ from engine.telemetry import TelemetryTracker
 _ALL_TABLES_BY_N: dict[int, tuple[tuple[str, ...], ...]] = {
     n: tuple(itertools.combinations(PEUPLES_ORDER, n)) for n in (3, 4, 5, 6)
 }
+_REGLETTE_CYCLE: tuple[str, ...] = (PROFIL_A_V7, PROFIL_B_MEDIAN, PROFIL_C_V65)
 _LOT0_NEUTRE_PROFILES: tuple[tuple[str, str], ...] = tuple(
     [(f"G{i}", "NEUTRE") for i in range(1, 16)]
     + [(f"R{i}", "NEUTRE") for i in range(1, 11)]
@@ -54,11 +60,7 @@ _LOT0_NEUTRE_PROFILES: tuple[tuple[str, str], ...] = tuple(
 
 
 class BoundAttackInvariantTracker(TelemetryTracker):
-    """Vérifie l'invariant bout-en-bout 3.2 -> 5.2 sur chaque tour de chaque partie.
-
-    Toute machine liée à une Tactique (1..6) en sortie de 3.2 doit avoir attaqué avant
-    la fin de 5.2 (`attacked == True`), sauf si elle a quitté la partie (`RETIRED` / `pos == 0`).
-    """
+    """Vérifie l'invariant bout-en-bout 3.2 -> 5.2 sur chaque tour de chaque partie."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -110,6 +112,7 @@ def _check_board_invariants(state: GameState) -> None:
     croc_pos = state.get_croc_parcel()
 
     for r in range(n):
+        traps_on_ray = 0
         for p in range(1, p_max + 1):
             arbres = state.get_parcel_arbres(r, p)
             souches = state.get_parcel_souches(r, p)
@@ -120,13 +123,16 @@ def _check_board_invariants(state: GameState) -> None:
             ins = state.get_parcel_insectes(r, p)
             assert ins >= 0
             assert state.get_parcel_defenseurs(r, p) >= 0
+            if state.get_parcel_piege(r, p) == PIEGE_ACTIF:
+                traps_on_ray += 1
 
-            # INV-21 : clôture stricte du sous-système Essaim hors présence du Peuple I
+            # INV-16 : clôture stricte du sous-système Essaim hors présence du Peuple I
             if not cfg.has_insectes_peuple:
                 assert ins == 0, f"Insecte présent sur ({r},{p}) sans le Peuple I"
                 if cfg.mode >= 2:
                     assert state.get_parcel_nid(r, p)[0] == 0, f"Nid présent sur ({r},{p}) sans I"
 
+            # INV-14 : Route Forestière vidée (hors garde de Route G7 sur _LOC_ROUTE_BASE)
             if arbres == 0 and souches == 0:
                 assert state.get_parcel_defenseurs(r, p) == 0, "Défenseur sur Route Forestière"
                 assert ins == 0, "Insecte sur Route Forestière"
@@ -137,58 +143,43 @@ def _check_board_invariants(state: GameState) -> None:
                 if cfg.mode >= 2:
                     assert state.get_parcel_nid(r, p)[0] == 0, "Nid sur Route Forestière"
 
-        # Furtivité v6.4 par rayon (rives 0=Piège et 1=Sabotage sur p=1 ; Sentinelles Enracinées sur Rive Sabotage)
-        d_piege = state.get_furtivite_nb_def_rive(r, 1, FURT_RIVE_PIEGE)
-        d_sab = state.get_furtivite_nb_def_rive(r, 1, FURT_RIVE_SABOTAGE)
-        sentinels = state.count_rooted_sentinels_on_ray(r)
-        assert 0 <= d_piege <= 2, f"Plus de 2 Défenseurs Rive Piège sur rayon {r} : {d_piege}"
-        assert 0 <= sentinels <= 2, f"Plus de 2 Sentinelles Rive Sabotage sur rayon {r} : {sentinels}"
-        assert 0 <= d_sab + sentinels <= 2, (
-            f"Plus de 2 places occupées sur Rive Sabotage rayon {r} : def={d_sab}, sentinels={sentinels}"
-        )
-        if not state.is_ray_furtivite_open(r) and state.step <= 31:
-            assert d_piege == 0 and d_sab == 0, f"Défenseurs en Furtivité sur rayon rasé {r}"
-        for p in range(1, p_max + 1):
-            assert state.get_furtivite_insectes(r, p) == 0, "Insecte en Furtivité (interdit en v6.4)"
-            if p >= 2:
-                assert state.get_furtivite_slots(r, p) == (0, 0, 0, 0)
+        # INV-09 : 1 seul Piège personnel par rayon
+        assert traps_on_ray <= 1, f"Plus d'1 Piège personnel sur le rayon {r} : {traps_on_ray}"
 
     for c in range(1, TRACK_LEN + 1):
         bugs_c = state.get_bugs_at_case(c)
-        col_c = state.get_colonie_at_case(c)
         assert bugs_c >= 0
-        assert col_c >= 0
         if not cfg.has_insectes_peuple:
             assert bugs_c == 0, f"Insecte Bug sur case {c} sans Peuple I"
-            assert col_c == 0, f"Insecte Colonie sur case {c} sans Peuple I"
 
     if not cfg.has_insectes_peuple:
-        for r in range(n):
-            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                assert state.get_machine_passenger_insects(r, mt) == 0, (
-                    f"Insecte passager sur ({r},{mt}) sans Peuple I"
-                )
+        assert state.depot_insects == 0, "Insecte sur le Dépôt sans Peuple I"
 
-    # INV-20 : plafond physique des 4 Écailles & confidentialité absolue du Perchoir Oiseau
+    # INV-15 : Dépôt de Sabotage à 2 places & pile finie de 4 Sabotages
+    assert 0 <= state.get_depot_total_occupancy() <= DEPOT_CAP, (
+        f"Dépôt surchargé : {state.get_depot_total_occupancy()}"
+    )
+    sabs_in_hands = sum(
+        1 for s in range(n) if state.get_player_hand(s)[0] == CARD_SABOTAGE
+    )
+    total_sab = (
+        state.depot_sabotage_stock
+        + state.sabotage_deck_count
+        + state.sabotage_pending_count
+    )
+    assert 0 <= total_sab <= MAX_SABOTAGES_FINIS, (
+        f"Conservation pile Sabotages violée : {total_sab} > {MAX_SABOTAGES_FINIS}"
+    )
+    assert sabs_in_hands <= state.sabotage_deck_count
+
+    # INV-07 : plafond physique des 4 Écailles
     assert state.count_total_ecailles_in_play() <= MAX_ECAILLES, "Plus de 4 Écailles en jeu"
-    seat_o = cfg.seat_of_peuple("O")
-    if (
-        seat_o is not None
-        and state.oiseau_perchoir_card > 0
-        and not state.is_oiseau_perchoir_revealed()
-    ):
-        for s_chk in range(n):
-            if s_chk != seat_o:
-                assert state.get_observation(s_chk).oiseau_perchoir_card is None, (
-                    "Fuite du Perchoir Oiseau dans get_observation()"
-                )
 
-    # INV-22 : cohérence physique des tuiles enracinées (100 % sur la Rive Sabotage, slot_on_rive in {0, 1})
-    for _slot_idx, _tid, r_root, slot_on_rive, tier_s in state.list_rooted_tiles():
-        assert 0 <= r_root < n and slot_on_rive in (0, 1)
-        assert tier_s in (1, 2)
+    # INV-13 : cohérence physique des tuiles en Repousse en frontière
+    for _slot_idx, _tid, motif, orig_p, vois_p in state.list_rooted_tiles():
+        assert motif in ("[1]", "[2]", "[1+1]")
+        assert orig_p in PEUPLES_ORDER and vois_p in PEUPLES_ORDER
 
-    # Conservation stricte des machines normales : au début d'un tour (avant pioche) ou après 6.3
     active_normal_machines = sum(
         1
         for r in range(n)
@@ -202,7 +193,6 @@ def _check_board_invariants(state: GameState) -> None:
 def _fuzz_range(bounds: tuple[int, int, int]) -> int:
     start_idx, end_idx, total = bounds
 
-    # Socle v6.2 : 15% Mode 1, 20% Mode 2 sym (B0'), 20% Mode 2 complet, 20% Mode 3 Lot 0, 25% Mode 4
     t1 = (total * 15) // 100
     t2 = (total * 35) // 100
     t3 = (total * 55) // 100
@@ -227,6 +217,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
         n_players = 3 + (game_idx % 4)
         tables_n = _ALL_TABLES_BY_N[n_players]
         peuples = tables_n[(game_idx // 4) % len(tables_n)]
+        reglette_profile = _REGLETTE_CYCLE[game_idx % len(_REGLETTE_CYCLE)]
         bot_sel = game_idx % 5  # 0,1,2 -> B0 ; 3 -> B1 ; 4 -> B2
 
         cfg = GameConfig(
@@ -235,6 +226,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             peuples=peuples,
             tile_profiles=tile_profiles,
             symmetric_core_only=symmetric_core_only,
+            reglette_profile=reglette_profile,
             exp_seed=900_000 + mode * 10_000 + (5_000 if symmetric_core_only else 0),
             rep_id=game_idx,
             max_revision_passes=0 if bot_sel < 3 else 3,
@@ -294,7 +286,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
 
 
 def run_fuzzer(total_games: int = 1000, workers: int | None = None) -> tuple[float, float]:
-    """Joue `total_games` parties (Modes 1, 2 sym/full, 3 Lot 0, 4 ; B0, B1, B2) sur N=3..6 et les 42 tables."""
+    """Joue `total_games` parties v7.0 (3 profils Réglette, Modes 1..4, B0..B2, N=3..6)."""
     n_workers = workers if workers is not None else min(4, max(1, os.cpu_count() or 1))
     t0 = time.perf_counter()
 
@@ -320,7 +312,7 @@ def run_fuzzer(total_games: int = 1000, workers: int | None = None) -> tuple[flo
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="PyPy Invariant Fuzzer")
+    parser = argparse.ArgumentParser(description="PyPy Invariant Fuzzer v7.0")
     parser.add_argument("--games", type=int, default=1000)
     parser.add_argument("--workers", type=int, default=None)
     args = parser.parse_args(argv)

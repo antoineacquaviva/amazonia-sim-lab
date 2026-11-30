@@ -1,0 +1,3753 @@
+{
+  "_meta": {
+    "projet": "Amazonia : Dernier Rempart — Catalogue Canonique v7.0 (Bi-Composant + Verso Repousse)",
+    "schema_version": "7.0.0",
+    "socle_verrouille": "7.0.0",
+    "cadrage_source": "docs/sources_v7/tuiles_v7.md",
+    "etape_active": "LOT_4_STUDIO_V7_0",
+    "statut_global": "ACTIVE_VERIFIED",
+    "genere_le": "2026-11-29",
+    "slots_count": 30,
+    "c02_supprime": true,
+    "panel_id": "canon_v7_0",
+    "source_modele": "docs/sources_v7/tuiles_v7.md",
+    "murs_porteurs_verrouilles": [
+      "M1_TEMPS_BATAILLE",
+      "M2_CONSERVATION_THERMIQUE",
+      "M3_INTEGRITE_PLATEAU_ET_ICONES",
+      "M4_AUTONOMIE_PLANCHER_SOLO"
+    ],
+    "note_retrocompatibilite": "Canon actif v7.0 : 30 tuiles bi-composant à face unique de pouvoir + verso Repousse visuel sans texte ([1]/[2]/[1+1]), Piste-horloge directe 6 icônes, 28 pictogrammes distincts. Archives v6.5/v6.4/v6.3/v6.2 sanctuarisées."
+  },
+  "referentiel_pictogrammes": {
+    "PIC_SABOTAGE": {
+      "code": "PIC_SABOTAGE",
+      "categorie": "PISTE_HORLOGE",
+      "libelle": "Icône Sabotage (Aube · révélation Sabotage ou Écaille)",
+      "symbole": "💥"
+    },
+    "PIC_REVE": {
+      "code": "PIC_REVE",
+      "categorie": "PISTE_HORLOGE",
+      "libelle": "Icône Rêve (Aube · résolution d’un Rêve défendu)",
+      "symbole": "🌙"
+    },
+    "PIC_INSECTE": {
+      "code": "PIC_INSECTE",
+      "categorie": "PISTE_HORLOGE",
+      "libelle": "Icône Insecte (Aube · déviation ±1, Production de Nid ou Parade Insecte)",
+      "symbole": "🐜"
+    },
+    "PIC_PIEGEAGE": {
+      "code": "PIC_PIEGEAGE",
+      "categorie": "PISTE_HORLOGE",
+      "libelle": "Icône Piégeage (Bataille · frappe parée par Croc ou Piège personnel)",
+      "symbole": "🪤"
+    },
+    "PIC_PARADE": {
+      "code": "PIC_PARADE",
+      "categorie": "PISTE_HORLOGE",
+      "libelle": "Icône Parade (Bataille · Parade classique à 0 Insecte défaussé)",
+      "symbole": "🛡️"
+    },
+    "PIC_ALERTE": {
+      "code": "PIC_ALERTE",
+      "categorie": "PISTE_HORLOGE",
+      "libelle": "Icône Alerte (Bataille · frappe sur parcelle réelle ni parée ni piégée)",
+      "symbole": "🚨"
+    },
+    "PIC_TWIST": {
+      "code": "PIC_TWIST",
+      "categorie": "NATURE",
+      "libelle": "Brique-Twist (plein = Fort 2K3, contour = Léger C6)",
+      "symbole": "⚡"
+    },
+    "PIC_LOI_PASSIVE": {
+      "code": "PIC_LOI_PASSIVE",
+      "categorie": "NATURE",
+      "libelle": "Loi passive permanente",
+      "symbole": "⚖️"
+    },
+    "PIC_DEBOUT": {
+      "code": "PIC_DEBOUT",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Posture Debout & Relever un Défenseur couché",
+      "symbole": "🧍"
+    },
+    "PIC_REDRESSER": {
+      "code": "PIC_REDRESSER",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Redresser un Gardien incliné à 90°",
+      "symbole": "↩️"
+    },
+    "PIC_BLEU": {
+      "code": "PIC_BLEU",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Bleu Surchauffe (−1 tous modes · Refroidir / Charge)",
+      "symbole": "🔵"
+    },
+    "PIC_RECUL": {
+      "code": "PIC_RECUL",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Reculer une machine (−1 parcelle vers la bordure)",
+      "symbole": "⏪"
+    },
+    "PIC_ETOUFFER": {
+      "code": "PIC_ETOUFFER",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Étouffer une machine (jeton à 90°, dé retiré)",
+      "symbole": "🚫"
+    },
+    "PIC_GLISSER": {
+      "code": "PIC_GLISSER",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Glisser un Rêve vers un rang libre de la Réglette",
+      "symbole": "⬅️"
+    },
+    "PIC_DE_ECARTE": {
+      "code": "PIC_DE_ECARTE",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Dé écarté visible jusqu’au ménage",
+      "symbole": "🎲"
+    },
+    "PIC_ARBRE": {
+      "code": "PIC_ARBRE",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Arbre debout (forêt intacte & verso Repousse)",
+      "symbole": "🌳"
+    },
+    "PIC_ROUTE": {
+      "code": "PIC_ROUTE",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Route Forestière (saut radial ou barrage)",
+      "symbole": "🛣️"
+    },
+    "PIC_RANG": {
+      "code": "PIC_RANG",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Rang 1–6 de la Réglette des Tactiques",
+      "symbole": "🔢"
+    },
+    "PIC_RANG_JUMEAU": {
+      "code": "PIC_RANG_JUMEAU",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Rang jumeau sur la Réglette (1↔4, 2↔5, 3↔6)",
+      "symbole": "🔄"
+    },
+    "PIC_DEPOT": {
+      "code": "PIC_DEPOT",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Dépôt commun de Sabotage (2 places, 4 jetons finis)",
+      "symbole": "🛢️"
+    },
+    "PIC_DUEL": {
+      "code": "PIC_DUEL",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Jeton Duel — Défi / Territoire tenu (Mammifères)",
+      "symbole": "⚔️"
+    },
+    "PIC_CROC": {
+      "code": "PIC_CROC",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Croc Reptile (pare en 1er, revient en réserve)",
+      "symbole": "🦷"
+    },
+    "PIC_ECAILLE": {
+      "code": "PIC_ECAILLE",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Jeton Écaille semé au sac (Reptiles)",
+      "symbole": "🦎"
+    },
+    "PIC_VIGIE": {
+      "code": "PIC_VIGIE",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Vigie mobile sans polarité (Oiseaux)",
+      "symbole": "🦅"
+    },
+    "PIC_TAMBOUR": {
+      "code": "PIC_TAMBOUR",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Chamane Tambour (Humains)",
+      "symbole": "🥁"
+    },
+    "PIC_CHANT": {
+      "code": "PIC_CHANT",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Chamane Chant (Humains)",
+      "symbole": "🎶"
+    },
+    "PIC_ALTERATION": {
+      "code": "PIC_ALTERATION",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Jeton Altération (Entités)",
+      "symbole": "🌀"
+    },
+    "PIC_NID": {
+      "code": "PIC_NID",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Nid de l’Essaim (exclusif lisières de I)",
+      "symbole": "🪹"
+    }
+  },
+  "casting_gardiens_verrouille": {
+    "G1": {
+      "alias_oriente": "M>R",
+      "nom_animal": "Le Jaguar",
+      "origine": "M",
+      "voisin": "R"
+    },
+    "G2": {
+      "alias_oriente": "R>M",
+      "nom_animal": "L’Anaconda vert",
+      "origine": "R",
+      "voisin": "M"
+    },
+    "G3": {
+      "alias_oriente": "M>O",
+      "nom_animal": "L’Atèle",
+      "origine": "M",
+      "voisin": "O"
+    },
+    "G4": {
+      "alias_oriente": "O>M",
+      "nom_animal": "L’Ara rouge",
+      "origine": "O",
+      "voisin": "M"
+    },
+    "G5": {
+      "alias_oriente": "R>O",
+      "nom_animal": "L’Iguane vert",
+      "origine": "R",
+      "voisin": "O"
+    },
+    "G6": {
+      "alias_oriente": "O>R",
+      "nom_animal": "Le Toucan toco",
+      "origine": "O",
+      "voisin": "R"
+    },
+    "G7": {
+      "alias_oriente": "M>H",
+      "nom_animal": "Le Tapir",
+      "origine": "M",
+      "voisin": "H"
+    },
+    "G8": {
+      "alias_oriente": "M>E",
+      "nom_animal": "Le Boto",
+      "origine": "M",
+      "voisin": "E"
+    },
+    "G9": {
+      "alias_oriente": "R>H",
+      "nom_animal": "Le Caïman noir",
+      "origine": "R",
+      "voisin": "H"
+    },
+    "G10": {
+      "alias_oriente": "R>E",
+      "nom_animal": "Le Serpent Corail",
+      "origine": "R",
+      "voisin": "E"
+    },
+    "G11": {
+      "alias_oriente": "O>H",
+      "nom_animal": "Le Martin-pêcheur",
+      "origine": "O",
+      "voisin": "H"
+    },
+    "G12": {
+      "alias_oriente": "O>E",
+      "nom_animal": "L’Ibijau",
+      "origine": "O",
+      "voisin": "E"
+    },
+    "G13": {
+      "alias_oriente": "M>I",
+      "nom_animal": "Le Singe-Capucin",
+      "origine": "M",
+      "voisin": "I"
+    },
+    "G14": {
+      "alias_oriente": "R>I",
+      "nom_animal": "Le Téju",
+      "origine": "R",
+      "voisin": "I"
+    },
+    "G15": {
+      "alias_oriente": "O>I",
+      "nom_animal": "Le Colibri",
+      "origine": "O",
+      "voisin": "I"
+    }
+  },
+  "carte_des_roles": {
+    "statut": "VALIDE_V7_0",
+    "roles": {
+      "twists_forts_2K3": [
+        "G2=R>M",
+        "G7=M>H",
+        "R4=H>R",
+        "G12=O>E",
+        "R10=E>I",
+        "M3=I>O"
+      ],
+      "twists_legers_C6": [
+        "R5=H>O",
+        "G4=O>M",
+        "G13=M>I",
+        "M2=I>R",
+        "G10=R>E",
+        "R2=E>H"
+      ],
+      "alliances_3K2": [
+        "G8=M>E",
+        "R7=E>M",
+        "G5=R>O",
+        "G6=O>R",
+        "R6=H>I",
+        "M4=I>H"
+      ],
+      "leviers_reve": [
+        "G8=M>E",
+        "R1=H>E",
+        "R2=E>H",
+        "R3=H>M",
+        "R4=H>R",
+        "R5=H>O",
+        "R8=E>R",
+        "R9=E>O",
+        "R10=E>I"
+      ],
+      "lois_passives": [
+        "R7=E>M",
+        "R8=E>R"
+      ],
+      "autonomie_A0": [
+        "R1=H>E",
+        "R2=E>H",
+        "R6=H>I",
+        "R10=E>I",
+        "M4=I>H",
+        "M5=I>E"
+      ],
+      "passerelles_horloge": [
+        "G9=REVE|PARADE",
+        "G10=REVE|ALERTE",
+        "G13=INSECTE|PIEGEAGE",
+        "G15=INSECTE|PARADE"
+      ]
+    }
+  },
+  "rapport_audit_197": {
+    "verdict_global": "OK",
+    "c02_word_count_purged": true,
+    "assises_totales": 197,
+    "twists_forts": [
+      "G12",
+      "G2",
+      "G7",
+      "M3",
+      "R10",
+      "R4"
+    ],
+    "twists_legers": [
+      "G10",
+      "G13",
+      "G4",
+      "M2",
+      "R2",
+      "R5"
+    ],
+    "twists_min_par_assise": 2,
+    "lois_passives": [
+      "R7",
+      "R8"
+    ],
+    "assises_animales_eveil_constructible": "196/196",
+    "leviers_reve": [
+      "G8",
+      "R1",
+      "R10",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R8",
+      "R9"
+    ],
+    "repousse_symetrie": "8/8 par Peuple ([1, 1, 1+1, 1+1, 2])"
+  },
+  "tuiles_ciblees": {
+    "G1": {
+      "id": "G1",
+      "alias_oriente": "M>R",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "R",
+      "couple": [
+        "M",
+        "R"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        5
+      ],
+      "icones_horloge": [
+        "ICONE_PARADE"
+      ],
+      "roles_portes": [
+        "CARREFOUR"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (M)"
+      },
+      "vecteurs": "Posture Debout · Croc · Piège d’accalmie",
+      "entrees_plancher": [
+        "PARADE",
+        "DEFENSEUR_DEBOUT"
+      ],
+      "entrees_synergie": [
+        "DUEL",
+        "CROC"
+      ],
+      "entrees": [
+        "PARADE",
+        "DEFENSEUR_DEBOUT",
+        "DUEL",
+        "CROC"
+      ],
+      "sorties": [
+        "DEFENSEUR_DEBOUT",
+        "CROC"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_PIEGEAGE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "CARREFOUR",
+        "DUEL",
+        "CROC",
+        "DEBOUT"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Jaguar",
+        "fenetre_badge": "HORLOGE · PARADE",
+        "icone_conseillee": "ICONE_PARADE",
+        "icones_autorisees": [
+          "ICONE_PARADE"
+        ],
+        "pictogrammes": [
+          "PIC_PARADE",
+          "PIC_DEBOUT",
+          "PIC_DUEL",
+          "PIC_CROC"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Cette Parade : Défenseurs finissent debout · Duel sur rayon → poser/déplacer Croc",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Cette Parade : Défenseurs finissent debout · Duel sur rayon → poser/déplacer Croc",
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (M)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Jaguar, seigneur des berges",
+        "entite_illustree": "Panthera onca — jaguar entier bondissant sur une berge amazonienne",
+        "brief_illustration": "Jaguar tacheté campé sur une berge boisée face à une trouée de lumière, museau tendu vers le fleuve.",
+        "pitch_ambiance": "Le Jaguar ne craint ni l’eau ni les écailles : il chasse sur la berge même et brise l’élan d’une seule morsure. Là où il tient la rive, nul ne recule.",
+        "texte_regle": {
+          "face_1": "Tous les Défenseurs de la parcelle qui vient de parer finissent cette Parade debout (y compris s’ils étaient déjà couchés). Si le jeton Duel occupe ce rayon, vous pouvez poser (ou déplacer) le Croc sur une parcelle de ce rayon.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Préserver la posture debout des défenseurs en combat pour décrocher le Piège d’accalmie et projeter le Croc sur le rayon du Duel.",
+          "renoncement": "Ne réduit pas le Seuil d’une frappe lourde et demande d’arbitrer le moment de le retourner en Repousse [2]."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G1_T1",
+          "resume": "En M·2 sans machine, 2 Défenseurs parent un tir Derrière venu de M·3 ; grâce au Jaguar ils restent debout, posent le Croc en M·3 (Duel sur M) et remportent le Piège personnel de M en fin d’attaques.",
+          "etat_attendu_verifie": {
+            "defenseurs_debout_apres_parade": 2,
+            "croc_pose": true,
+            "piege_accalmie_pose": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Construire sur Parade dès qu’une parade classique protège un rayon sans machine ou portant le Duel ; très forte valeur en Acte 2 pour enchaîner Piège d’accalmie et Repousse [2].",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G2": {
+      "id": "G2",
+      "alias_oriente": "R>M",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "M",
+      "couple": [
+        "R",
+        "M"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        4
+      ],
+      "icones_horloge": [
+        "ICONE_PIEGEAGE"
+      ],
+      "roles_portes": [
+        "TWIST_FORT"
+      ],
+      "est_twist": true,
+      "twist_niveau": "FORT",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (R)"
+      },
+      "vecteurs": "Recul Ratissage · Refroidissement",
+      "entrees_plancher": [
+        "PIEGE"
+      ],
+      "entrees_synergie": [
+        "CROC",
+        "RATISSAGE",
+        "DUEL",
+        "ROUGE"
+      ],
+      "entrees": [
+        "PIEGE",
+        "CROC",
+        "RATISSAGE",
+        "DUEL",
+        "ROUGE"
+      ],
+      "sorties": [
+        "RECUL",
+        "BLEU"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "tags": [
+        "GARDIEN",
+        "TWIST_FORT",
+        "RECUL",
+        "RATISSAGE",
+        "BLEU"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Anaconda vert",
+        "fenetre_badge": "HORLOGE · PIEGEAGE",
+        "icone_conseillee": "ICONE_PIEGEAGE",
+        "icones_autorisees": [
+          "ICONE_PIEGEAGE"
+        ],
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_PIEGEAGE",
+          "PIC_RECUL",
+          "PIC_BLEU"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Machine piégée (même Ratissage → jeton au sac) : Reculer 1 · Duel sur rayon OU bordure : Refroidir",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Machine piégée (même Ratissage → jeton au sac) : Reculer 1 · Duel sur rayon OU bordure : Refroidir",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (R)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Anaconda vert, l’étau des eaux dormantes",
+        "entite_illustree": "Eunectes murinus — anaconda vert enroulé dans une eau dormante",
+        "brief_illustration": "Grand anaconda vert émergeant à demi sous un tapis de lentilles d’eau, anneaux puissants refermés autour d’une berge.",
+        "pitch_ambiance": "Invisible sous la lentille d’eau, l’Anaconda attend que l’acier s’avance trop loin sur la berge : quand ses anneaux se referment, même ce qui semblait enraciné recule au fond.",
+        "texte_regle": {
+          "face_1": "Faites Reculer d’1 parcelle la machine qui vient d’être parée par un Piège ou par le Croc — même si elle était en Ratissage (remettez alors son jeton Machine dans le sac opaque). Si le Duel occupe ce rayon ou si cette machine ne peut pas Reculer, Refroidissez-la.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Arracher une machine de sa parcelle (y compris un Ratissage remis au sac) pour dégager un Piège d’accalmie ou rouvrir l’Éveil.",
+          "renoncement": "Exige qu’un Piège personnel ou le Croc intercepte la frappe ; en bordure, refroidit sans repousser."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G2_T1",
+          "resume": "Une Abatteuse en Ratissage sur M·5 (portant le Duel) mord sur le Croc ; le Duel passe en Territoire tenu, l’Anaconda renvoie son jeton au sac, la recule en M·4 et la Refroidit.",
+          "etat_attendu_verifie": {
+            "ratissage_sorti": true,
+            "machine_parcel": 4,
+            "machine_blue_delta": 1
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Priorité absolue contre un Ratissage actif ou en synergie Croc/Piège d’accalmie + Duel ; casse la pression en Acte 2.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G3": {
+      "id": "G3",
+      "alias_oriente": "M>O",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "O",
+      "couple": [
+        "M",
+        "O"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        4
+      ],
+      "icones_horloge": [
+        "ICONE_PIEGEAGE"
+      ],
+      "roles_portes": [
+        "CARREFOUR"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (M) | 🌳 (O)"
+      },
+      "vecteurs": "Redéploiement canopée · Duel · Vigie",
+      "entrees_plancher": [
+        "PIEGE",
+        "ARBRE",
+        "DEFENSEUR_DEBOUT"
+      ],
+      "entrees_synergie": [
+        "VIGIE",
+        "DUEL"
+      ],
+      "entrees": [
+        "PIEGE",
+        "ARBRE",
+        "DEFENSEUR_DEBOUT",
+        "VIGIE",
+        "DUEL"
+      ],
+      "sorties": [
+        "DEFENSEUR_REDEPLOYE",
+        "DUEL"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_PARADE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "CARREFOUR",
+        "ARBRE",
+        "VIGIE",
+        "DUEL"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Atèle",
+        "fenetre_badge": "HORLOGE · PIEGEAGE",
+        "icone_conseillee": "ICONE_PIEGEAGE",
+        "icones_autorisees": [
+          "ICONE_PIEGEAGE"
+        ],
+        "pictogrammes": [
+          "PIC_PIEGEAGE",
+          "PIC_ARBRE",
+          "PIC_VIGIE",
+          "PIC_DUEL"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "1 Défenseur (posture gardée) : parcelle à Arbre → parcelle à Arbre (voisin OU Vigie) · peut emporter Duel",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "1 Défenseur (posture gardée) : parcelle à Arbre → parcelle à Arbre (voisin OU Vigie) · peut emporter Duel",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (M) | 🌳 (O)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Atèle, acrobate des hautes cimes",
+        "entite_illustree": "Ateles paniscus — singe-araignée suspendu dans la haute canopée",
+        "brief_illustration": "Atèle noir bondissant entre deux cimes intactes reliées par des lianes au-dessus d’une trouée forestière.",
+        "pitch_ambiance": "Suspendu par la queue au faîte des géants, le singe-araignée ignore les routes ouvertes en bas : tant qu’un arbre tient debout de chaque côté, le pont demeure.",
+        "texte_regle": {
+          "face_1": "Déplacez 1 Défenseur (en conservant sa posture) depuis une parcelle portant un Arbre debout vers toute parcelle portant un Arbre debout d’un rayon voisin ou désignée par la Vigie ; s’il quitte la parcelle du Duel, il peut l’emporter (face conservée).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Transférer par la canopée un renfort de parade ou le 2nd pion debout requis pour décrocher un Piège d’accalmie, en emportant le Duel.",
+          "renoncement": "Ne fonctionne qu’entre parcelles portant encore au moins un Arbre debout et ne relève pas un pion couché."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G3_T1",
+          "resume": "Sur Piégeage, l’Atèle déplace un Défenseur debout inutile de M·4 (avec le Duel) vers O·5 (où 1 allié debout attendait) pour verrouiller le cœur d’O.",
+          "etat_attendu_verifie": {
+            "defenseur_deplace_vers": "O·5",
+            "duel_emporte": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Excellente mobilité défensive sur Piégeage pour boucher une percée menaçant l’Éveil ou boucler un Piège d’accalmie.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G4": {
+      "id": "G4",
+      "alias_oriente": "O>M",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "M",
+      "couple": [
+        "O",
+        "M"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        6
+      ],
+      "icones_horloge": [
+        "ICONE_ALERTE"
+      ],
+      "roles_portes": [
+        "TWIST_LEGER"
+      ],
+      "est_twist": true,
+      "twist_niveau": "LEGER",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (O)"
+      },
+      "vecteurs": "Redresser Gardien · Relever Défenseur",
+      "entrees_plancher": [
+        "ALERTE",
+        "GARDIEN"
+      ],
+      "entrees_synergie": [
+        "DEFENSEUR_COUCHE",
+        "DEFENSEUR_ATTENTE",
+        "TERRITOIRE",
+        "VIGIE"
+      ],
+      "entrees": [
+        "ALERTE",
+        "GARDIEN",
+        "DEFENSEUR_COUCHE",
+        "DEFENSEUR_ATTENTE",
+        "TERRITOIRE",
+        "VIGIE"
+      ],
+      "sorties": [
+        "GARDIEN",
+        "DEFENSEUR_DEBOUT"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "tags": [
+        "GARDIEN",
+        "TWIST_LEGER",
+        "REDRESSER",
+        "RELEVER",
+        "DUEL"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Ara rouge",
+        "fenetre_badge": "HORLOGE · ALERTE",
+        "icone_conseillee": "ICONE_ALERTE",
+        "icones_autorisees": [
+          "ICONE_ALERTE"
+        ],
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_ALERTE",
+          "PIC_REDRESSER",
+          "PIC_DUEL"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Redresser 1 autre Gardien incliné OU Relever 1 couché vers O/M/Vigie · Territoire → Défi = les deux",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Redresser 1 autre Gardien incliné OU Relever 1 couché vers O/M/Vigie · Territoire → Défi = les deux",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (O)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Ara rouge, sentinelle de la collpa",
+        "entite_illustree": "Ara macao — ara rouge perché en haut d’une falaise d’argile",
+        "brief_illustration": "Ara rouge aux ailes déployées criant depuis une falaise d’argile ocre dominant la rivière amazonienne.",
+        "pitch_ambiance": "Sur la falaise d’argile rouge, un guetteur veille pendant que la nuée se nourrit : au premier craquement d’arbre, son cri remet toute la forêt en alerte.",
+        "texte_regle": {
+          "face_1": "Choisissez : Redressez 1 autre Gardien incliné ; ou Relevez 1 Défenseur couché (en forêt, sur un Rêve ou en attente) sur une parcelle de O, de M ou désignée par la Vigie. Si vous retournez le Duel de Territoire tenu sur Défi, appliquez ces deux effets.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Réarmer un Gardien déjà incliné ou remettre debout un défenseur couché ; sacrifier Territoire tenu pour cumuler les deux effets.",
+          "renoncement": "Se déclenche seulement après une percée (Alerte), et abaisser Territoire tenu expose temporairement la parcelle du Duel."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G4_T1",
+          "resume": "Après une Parade du Jaguar, une Alerte déclenche l’Ara ; retourner Territoire tenu sur Défi redresse le Jaguar pour une 2e Parade et relève un bâtisseur en O·2.",
+          "etat_attendu_verifie": {
+            "gardien_redresse": true,
+            "defenseur_releve": true,
+            "duel_face": "DEFI"
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Construire sur Alerte en soutien d’un autre Gardien actif ; en cas de percée, redresser le Gardien clé ou relever un défenseur sur une parcelle encore menacée.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G5": {
+      "id": "G5",
+      "alias_oriente": "R>O",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "O",
+      "couple": [
+        "R",
+        "O"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        1
+      ],
+      "icones_horloge": [
+        "ICONE_SABOTAGE"
+      ],
+      "roles_portes": [
+        "ALLIANCE"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (R) | 🌳 (O)"
+      },
+      "vecteurs": "Semer Écaille · Projection Croc · Vigie",
+      "entrees_plancher": [
+        "SABOTAGE"
+      ],
+      "entrees_synergie": [
+        "VIGIE"
+      ],
+      "entrees": [
+        "SABOTAGE",
+        "VIGIE"
+      ],
+      "sorties": [
+        "ECAILLE",
+        "CROC"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_PIEGEAGE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "ALLIANCE",
+        "ECAILLE",
+        "CROC",
+        "VIGIE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Iguane vert",
+        "fenetre_badge": "HORLOGE · SABOTAGE",
+        "icone_conseillee": "ICONE_SABOTAGE",
+        "icones_autorisees": [
+          "ICONE_SABOTAGE"
+        ],
+        "pictogrammes": [
+          "PIC_SABOTAGE",
+          "PIC_ECAILLE",
+          "PIC_CROC",
+          "PIC_VIGIE"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Semer 1 Écaille · poser/déplacer Croc sous la Vigie (sinon R/O)",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Semer 1 Écaille · poser/déplacer Croc sous la Vigie (sinon R/O)",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (R) | 🌳 (O)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Iguane vert, plongeur des cimes",
+        "entite_illustree": "Iguana iguana — iguane vert plongeant d’une haute branche vers l’eau",
+        "brief_illustration": "Iguane vert à crête dorsale s’élançant d’une branche haute au-dessus d’une rivière sombre bordée de forêt.",
+        "pitch_ambiance": "Chauffé des heures durant sur la plus haute branche, l’Iguane plonge au premier cri de l’oiseau-guetteur et fend l’eau juste devant l’étrave.",
+        "texte_regle": {
+          "face_1": "Semez au sac 1 Écaille disponible, puis posez (ou déplacez) le Croc sur une parcelle désignée par la Vigie (à défaut, sur R ou O).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Diluer le sac dès l’aube en semant une Écaille tout en projetant le Croc sur la cible de la Vigie.",
+          "renoncement": "Sans Écaille restante en réserve, seule la projection du Croc s’applique."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G5_T1",
+          "resume": "Un Sabotage révélé active l’Iguane alors que la Vigie pointe le rang 3 ; il sème 1 Écaille au sac et poste le Croc devant le Bulldozer du rang 3.",
+          "etat_attendu_verifie": {
+            "ecaille_semee": true,
+            "croc_sous_vigie": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Moteur d’aube prioritaire sur Sabotage : accélère la dilution du sac et prépare des tours sans percée pour l’Éveil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G6": {
+      "id": "G6",
+      "alias_oriente": "O>R",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "R",
+      "couple": [
+        "O",
+        "R"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        5
+      ],
+      "icones_horloge": [
+        "ICONE_PARADE"
+      ],
+      "roles_portes": [
+        "ALLIANCE"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (O) | 🌳 (R)"
+      },
+      "vecteurs": "Refroidissement · Recul · Étouffement à 2 Bleus",
+      "entrees_plancher": [
+        "PARADE"
+      ],
+      "entrees_synergie": [
+        "VIGIE",
+        "ROUGE",
+        "BLEU",
+        "RATISSAGE"
+      ],
+      "entrees": [
+        "PARADE",
+        "VIGIE",
+        "ROUGE",
+        "BLEU",
+        "RATISSAGE"
+      ],
+      "sorties": [
+        "BLEU",
+        "RECUL",
+        "ETOUFFEMENT"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "tags": [
+        "GARDIEN",
+        "ALLIANCE",
+        "BLEU",
+        "RECUL",
+        "ETOUFFEMENT",
+        "VIGIE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Toucan toco",
+        "fenetre_badge": "HORLOGE · PARADE",
+        "icone_conseillee": "ICONE_PARADE",
+        "icones_autorisees": [
+          "ICONE_PARADE"
+        ],
+        "pictogrammes": [
+          "PIC_PARADE",
+          "PIC_VIGIE",
+          "PIC_BLEU",
+          "PIC_ETOUFFER"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Sous Vigie (sinon O/R) : Refroidir 1 machine OU Reculer 1 mobile · atteint ≥ 2 Bleus → Étouffer",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Sous Vigie (sinon O/R) : Refroidir 1 machine OU Reculer 1 mobile · atteint ≥ 2 Bleus → Étouffer",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (O) | 🌳 (R)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Toucan toco, le bec-radiateur",
+        "entite_illustree": "Ramphastos toco — toucan toco perché face à la canopée",
+        "brief_illustration": "Toucan toco au grand bec orangé perché sur une branche haute, brume fraîche s’élevant de la canopée en contrebas.",
+        "pitch_ambiance": "Son grand bec veiné dissipe la brûlure du midi : au-dessus des moteurs en surchauffe, il aspire la braise jusqu’à figer les pistons.",
+        "texte_regle": {
+          "face_1": "Choisissez 1 machine désignée par la Vigie (à défaut, sur O ou R) : Refroidissez-la — ou, si elle est mobile, faites-la Reculer d’1 parcelle. Si la machine ainsi refroidie porte désormais au moins 2 jetons Bleus, Étouffez-la.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Refroidir une machine chargée (jusqu’à l’Étouffer à 2 Bleus, même en Ratissage) ou faire Reculer une mobile dès le Tour 1.",
+          "renoncement": "Le recul seul n’éteint pas l’attaque, et l’Étouffement demande un refroidissement préalable."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G6_T1",
+          "resume": "Sur Parade, le Toucan refroidit une machine en Ratissage sous la Vigie portant 1 Rouge et 1 Bleu ; passée à 2 Bleus, elle est aussitôt Étouffée à 90°.",
+          "etat_attendu_verifie": {
+            "machine_blue": 2,
+            "machine_etouffee": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Refroidir en priorité une machine déjà à 1 Bleu pour l’Étouffer net (y compris en Ratissage) ; sinon reculer une mobile menaçant le cœur.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G7": {
+      "id": "G7",
+      "alias_oriente": "M>H",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "H",
+      "couple": [
+        "M",
+        "H"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        6
+      ],
+      "icones_horloge": [
+        "ICONE_ALERTE"
+      ],
+      "roles_portes": [
+        "TWIST_FORT"
+      ],
+      "est_twist": true,
+      "twist_niveau": "FORT",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (M)"
+      },
+      "vecteurs": "Barrage sur Route · Relever · Duel",
+      "entrees_plancher": [
+        "ALERTE"
+      ],
+      "entrees_synergie": [
+        "ROUTE",
+        "DEFENSEUR_COUCHE",
+        "DEFENSEUR_ATTENTE",
+        "DUEL"
+      ],
+      "entrees": [
+        "ALERTE",
+        "ROUTE",
+        "DEFENSEUR_COUCHE",
+        "DEFENSEUR_ATTENTE",
+        "DUEL"
+      ],
+      "sorties": [
+        "ROUTE",
+        "DUEL",
+        "DEFENSEUR_DEBOUT"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "tags": [
+        "GARDIEN",
+        "TWIST_FORT",
+        "ROUTE",
+        "DUEL",
+        "DEBOUT"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Tapir",
+        "fenetre_badge": "HORLOGE · ALERTE",
+        "icone_conseillee": "ICONE_ALERTE",
+        "icones_autorisees": [
+          "ICONE_ALERTE"
+        ],
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_ALERTE",
+          "PIC_ROUTE",
+          "PIC_DUEL"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "1 Défenseur (couché partout OU debout M/H) → debout sur Route (sinon M/H) + déplacer Duel · bloque 1 saut",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "1 Défenseur (couché partout OU debout M/H) → debout sur Route (sinon M/H) + déplacer Duel · bloque 1 saut",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (M)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Tapir, ouvreur de sentiers",
+        "entite_illustree": "Tapirus terrestris — tapir terrestre traversant une piste forestière boueuse",
+        "brief_illustration": "Tapir massif avançant calmement au travers d’une saignée de terre battue entre deux murs d’arbres.",
+        "pitch_ambiance": "Là où l’acier a laissé une saignée de terre battue, le Tapir passe et repasse : la plaie devient gué pour les hommes et chausse-trappe pour les colonnes aveugles.",
+        "texte_regle": {
+          "face_1": "Prenez 1 Défenseur (couché où qu’il soit, ou debout sur M ou H) et posez-le debout sur une Route Forestière (s’il n’existe aucune Route, sur une parcelle de M ou H) ; vous pouvez déplacer le Duel (face conservée) sur ce rayon. Un Défenseur debout sur une Route annule la 1re machine qui tente de la sauter et se couche sur place.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Convertir une percée en barrage physique sur Route Forestière qui annule intégralement la 1re machine qui tente de la sauter.",
+          "renoncement": "Requiert une Route ouverte pour le barrage ; sans Route, ne fait que repositionner un Défenseur et le Duel sur M ou H."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G7_T1",
+          "resume": "Alerte crée une Route en M·1 ; le Tapir relève un saboteur couché en attente, le campe debout sur la Route M·1 (bloquant tout tir Derrière ultérieur) et déplace le Duel sur M·3.",
+          "etat_attendu_verifie": {
+            "defenseur_sur_route": true,
+            "saut_bloque": true,
+            "duel_deplace": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Construire sur Alerte dès qu’une Route menace d’accélérer les sauts ; privilégier un Défenseur couché en attente pour créer un barrage gratuit.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G8": {
+      "id": "G8",
+      "alias_oriente": "M>E",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "E",
+      "couple": [
+        "M",
+        "E"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        2
+      ],
+      "icones_horloge": [
+        "ICONE_REVE"
+      ],
+      "roles_portes": [
+        "ALLIANCE",
+        "LEVIER_REVE"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (M) | 🌳 (E)"
+      },
+      "vecteurs": "Glissement Rêve · Duel · Altération",
+      "entrees_plancher": [
+        "RANG_REVE"
+      ],
+      "entrees_synergie": [
+        "DUEL"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "DUEL"
+      ],
+      "sorties": [
+        "RANG_REVE",
+        "DUEL",
+        "ALTEREE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "tags": [
+        "GARDIEN",
+        "ALLIANCE",
+        "LEVIER_REVE",
+        "DUEL",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Boto",
+        "fenetre_badge": "HORLOGE · REVE",
+        "icone_conseillee": "ICONE_REVE",
+        "icones_autorisees": [
+          "ICONE_REVE"
+        ],
+        "pictogrammes": [
+          "PIC_REVE",
+          "PIC_GLISSER",
+          "PIC_DUEL",
+          "PIC_ALTERATION"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Glisser 1 Rêve 1G · poser/déplacer Duel sur M/E + Altérer 1 mobile de ce rayon",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Glisser 1 Rêve 1G · poser/déplacer Duel sur M/E + Altérer 1 mobile de ce rayon",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (M) | 🌳 (E)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Boto, l’encantado du fleuve",
+        "entite_illustree": "Inia geoffrensis — dauphin rose amazone émergeant à l’aube",
+        "brief_illustration": "Dauphin rose du fleuve fendant la surface miroitante au crépuscule, ondes lumineuses glissant vers la rive.",
+        "pitch_ambiance": "Sous le chapeau blanc du danseur nocturne bat le souffle du dauphin rose : avant le chant du coq, il entraîne les rêves vers les profondeurs et brouille la rive.",
+        "texte_regle": {
+          "face_1": "Glissez 1 Rêve d’1 rang libre vers la gauche, puis posez (ou déplacez) le Duel (face conservée) sur une parcelle de M ou de E et Altérez 1 machine mobile de ce rayon.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Accélérer le Sommeil tout en ancrant le Duel et une Altération sur le rayon le plus tendu entre M et E.",
+          "renoncement": "Ne se déclenche que lorsqu’un Rêve défendu se résout ; sans mobile non altérée sur M/E, seule la glissade et le Duel s’appliquent."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G8_T1",
+          "resume": "Au 1er Rêve résolu, le Boto glisse un Rêve du rang 4 au rang 3, déplace le Duel en E·3 et Altère le Bulldozer d’E.",
+          "etat_attendu_verifie": {
+            "reve_glisse_1g": true,
+            "duel_pose": true,
+            "machine_alteree": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Levier majeur de Sommeil sur l’icône Rêve : glisser le Rêve le plus proche de 1–2–3 et Altérer la mobile la plus avancée de M ou E.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G9": {
+      "id": "G9",
+      "alias_oriente": "R>H",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "H",
+      "couple": [
+        "R",
+        "H"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        2,
+        5
+      ],
+      "icones_horloge": [
+        "ICONE_REVE",
+        "ICONE_PARADE"
+      ],
+      "roles_portes": [
+        "CARREFOUR"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (R)"
+      },
+      "vecteurs": "Passerelle Rêve|Parade · Croc · Recul · Refroidir",
+      "entrees_plancher": [
+        "RANG_REVE"
+      ],
+      "entrees_synergie": [
+        "PARADE",
+        "TAMBOUR",
+        "ROUGE"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "PARADE",
+        "TAMBOUR",
+        "ROUGE"
+      ],
+      "sorties": [
+        "CROC",
+        "RECUL",
+        "BLEU"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_PIEGEAGE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "CARREFOUR",
+        "PASSERELLE",
+        "CROC",
+        "RECUL",
+        "TAMBOUR",
+        "BLEU"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Caïman noir",
+        "fenetre_badge": "HORLOGE · REVE | PARADE",
+        "icone_conseillee": "ICONE_REVE",
+        "icones_autorisees": [
+          "ICONE_REVE",
+          "ICONE_PARADE"
+        ],
+        "pictogrammes": [
+          "PIC_CROC",
+          "PIC_RECUL",
+          "PIC_TAMBOUR",
+          "PIC_BLEU"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Rayon R OU Chamane : poser/déplacer Croc + Reculer 1 mobile · Tambour présent OU 0 recul → Refroidir",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Rayon R OU Chamane : poser/déplacer Croc + Reculer 1 mobile · Tambour présent OU 0 recul → Refroidir",
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (R)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Caïman noir, l’ombre sous la pirogue",
+        "entite_illustree": "Melanosuchus niger — caïman noir glissant sous la surface d’un bras mort",
+        "brief_illustration": "Caïman noir massif à demi immergé près d’une berge, sillages sombres repoussant l’eau vers l’arrière.",
+        "pitch_ambiance": "Sous la coque des pirogues, l’ombre écailleuse ne bouge que d’un coup de queue : la berge est aussitôt dégagée, et les mâchoires attendent déjà plus bas.",
+        "texte_regle": {
+          "face_1": "Choisissez R ou le rayon d’un Chamane : posez (ou déplacez) le Croc sur une parcelle de ce rayon, et faites Reculer d’1 parcelle 1 machine mobile de ce même rayon ; si le Tambour occupe ce rayon (ou qu’aucune machine n’y a Reculé), Refroidissez 1 machine de ce rayon.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Choisir la passerelle Rêve (aube) ou Parade (combat) pour dégager une parcelle par Recul, poser le Croc et refroidir avec le Tambour.",
+          "renoncement": "Cible uniquement R ou un rayon portant un Chamane ; le refroidissement bonus exige le Tambour ou l’absence de recul."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G9_T1",
+          "resume": "Sur Rêve, le Caïman vise le rayon du Tambour, recule l’Abatteuse de p=3 à p=2, la Refroidit et poste le Croc en p=2.",
+          "etat_attendu_verifie": {
+            "croc_pose": true,
+            "machine_reculee": true,
+            "machine_refroidie": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Passerelle ultra-polyvalente : placer sur Rêve si un Rêve tourne tôt, sinon sur Parade ; cibler le rayon du Tambour pour cumuler Recul + Croc + Refroidir.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G10": {
+      "id": "G10",
+      "alias_oriente": "R>E",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "E",
+      "couple": [
+        "R",
+        "E"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        2,
+        6
+      ],
+      "icones_horloge": [
+        "ICONE_REVE",
+        "ICONE_ALERTE"
+      ],
+      "roles_portes": [
+        "TWIST_LEGER"
+      ],
+      "est_twist": true,
+      "twist_niveau": "LEGER",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (R)"
+      },
+      "vecteurs": "Passerelle Rêve|Alerte · Bleu à sec · Croc · Altération",
+      "entrees_plancher": [
+        "RANG_REVE"
+      ],
+      "entrees_synergie": [
+        "ALERTE",
+        "BLEU"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "ALERTE",
+        "BLEU"
+      ],
+      "sorties": [
+        "BLEU",
+        "CROC",
+        "ALTEREE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_PIEGEAGE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "TWIST_LEGER",
+        "PASSERELLE",
+        "BLEU",
+        "CROC",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Serpent Corail",
+        "fenetre_badge": "HORLOGE · REVE | ALERTE",
+        "icone_conseillee": "ICONE_REVE",
+        "icones_autorisees": [
+          "ICONE_REVE",
+          "ICONE_ALERTE"
+        ],
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_CROC",
+          "PIC_BLEU",
+          "PIC_ALTERATION"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Poser/déplacer Croc → sur ce rayon, 1 machine reçoit +1 Bleu réserve · si mobile déjà Bleue : Altérer",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Poser/déplacer Croc → sur ce rayon, 1 machine reçoit +1 Bleu réserve · si mobile déjà Bleue : Altérer",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (R)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Serpent Corail, venin des songes",
+        "entite_illustree": "Micrurus spixii — serpent corail aux anneaux rouges, noirs et blancs",
+        "brief_illustration": "Serpent corail brillant lové sur une racine moussue, aura bleutée refroidissant le sol alentour.",
+        "pitch_ambiance": "Ses anneaux écarlates n’annoncent qu’un seul avertissement : la première morsure glace le moteur, la seconde l’égare dans la nuit.",
+        "texte_regle": {
+          "face_1": "Posez (ou déplacez) le Croc sur une parcelle de votre choix, puis choisissez 1 machine de ce rayon : si elle est mobile et porte déjà au moins 1 jeton Bleu, Altérez-la ; sinon, posez directement 1 jeton Bleu Surchauffe de la réserve sur elle (même si elle n’a aucun Rouge).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Seule tuile posant du Bleu à sec dès le Tour 1 (y compris en Ratissage), puis convertissant ce froid en Altération au tour suivant.",
+          "renoncement": "Demande de déplacer le Croc sur le rayon de la machine visée ; l’Altération ne s’applique pas aux Ratissages."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G10_T1",
+          "resume": "Posé sur Rêve, le Corail place le Croc en E·3 et pose 1 Bleu à sec sur l’Abatteuse d’E ; au tour suivant, il l’Altère.",
+          "etat_attendu_verifie": {
+            "croc_pose": true,
+            "bleu_a_sec_pose": true,
+            "alteration_au_tour_suivant": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Passerelle très forte dès l’Acte 1 : poser sur Rêve pour refroidir à sec un Seuil 3 ou un Ratissage, puis Altérer dès le 2e déclenchement.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G11": {
+      "id": "G11",
+      "alias_oriente": "O>H",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "H",
+      "couple": [
+        "O",
+        "H"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        1
+      ],
+      "icones_horloge": [
+        "ICONE_SABOTAGE"
+      ],
+      "roles_portes": [
+        "CARREFOUR"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (O) | 🌳 (H)"
+      },
+      "vecteurs": "Recyclage en attente · Projection Rêve · Vigie",
+      "entrees_plancher": [
+        "SABOTAGE",
+        "VIGIE"
+      ],
+      "entrees_synergie": [
+        "DEFENSEUR_ATTENTE",
+        "RANG_REVE",
+        "CHANT",
+        "TAMBOUR"
+      ],
+      "entrees": [
+        "SABOTAGE",
+        "VIGIE",
+        "DEFENSEUR_ATTENTE",
+        "RANG_REVE",
+        "CHANT",
+        "TAMBOUR"
+      ],
+      "sorties": [
+        "DEFENSEUR_DEBOUT",
+        "DEFENSEUR_REDEPLOYE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "CARREFOUR",
+        "VIGIE",
+        "RELEVER",
+        "REVE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Martin-pêcheur",
+        "fenetre_badge": "HORLOGE · SABOTAGE",
+        "icone_conseillee": "ICONE_SABOTAGE",
+        "icones_autorisees": [
+          "ICONE_SABOTAGE"
+        ],
+        "pictogrammes": [
+          "PIC_SABOTAGE",
+          "PIC_VIGIE",
+          "PIC_DEBOUT",
+          "PIC_REVE"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "1 Oiseau OU Chamane (debout forêt / en attente) → debout sur parcelle OU Rêve désigné par Vigie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "1 Oiseau OU Chamane (debout forêt / en attente) → debout sur parcelle OU Rêve désigné par Vigie",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (O) | 🌳 (H)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Martin-pêcheur, flèche d’azur",
+        "entite_illustree": "Chloroceryle amazona — martin-pêcheur plongeant au ras de l’eau",
+        "brief_illustration": "Martin-pêcheur vert et bleu fondant en flèche d’une branche basse vers la surface lisse d’un bras de rivière.",
+        "pitch_ambiance": "Immobile sur la branche basse, il attend que la surface se trouble : un seul trait bleu fend l’air et touche juste avant que l’onde ne s’efface.",
+        "texte_regle": {
+          "face_1": "Prenez 1 Défenseur Oiseau ou Chamane (debout en forêt ou couché en attente) et posez-le debout sur une parcelle ou un Rêve désigné par la Vigie (à défaut de cible valide sur ce rang, sur O ou H).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Recycler un bâtisseur ou saboteur tout juste couché en attente pour armer un Rêve ou renforcer une parcelle avant les attaques.",
+          "renoncement": "Ne s’applique qu’aux pions Oiseau ou Chamane et requiert un Sabotage ou une Écaille révélée à l’aube."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G11_T1",
+          "resume": "Après une construction O↔H et un Sabotage révélé, le Martin-pêcheur projette le Chant en attente debout sur le Rêve du rang 5 pointé par la Vigie.",
+          "etat_attendu_verifie": {
+            "defenseur_projette_debout": true,
+            "cible_reve_arme": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Sur Sabotage, récupérer en priorité un Chant ou Tambour couché en attente pour l’envoyer debout sur un Rêve non défendu pointé par la Vigie.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G12": {
+      "id": "G12",
+      "alias_oriente": "O>E",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "E",
+      "couple": [
+        "O",
+        "E"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        2
+      ],
+      "icones_horloge": [
+        "ICONE_REVE"
+      ],
+      "roles_portes": [
+        "TWIST_FORT"
+      ],
+      "est_twist": true,
+      "twist_niveau": "FORT",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (O)"
+      },
+      "vecteurs": "Permutation dé écarté · Altération",
+      "entrees_plancher": [
+        "RANG_REVE",
+        "DE_ECARTE",
+        "RANG_MACHINE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "RANG_REVE",
+        "DE_ECARTE",
+        "RANG_MACHINE"
+      ],
+      "sorties": [
+        "RANG_MACHINE",
+        "ALTEREE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "tags": [
+        "GARDIEN",
+        "TWIST_FORT",
+        "DE_ECARTE",
+        "RANG",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Ibijau",
+        "fenetre_badge": "HORLOGE · REVE",
+        "icone_conseillee": "ICONE_REVE",
+        "icones_autorisees": [
+          "ICONE_REVE"
+        ],
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_DE_ECARTE",
+          "PIC_RANG",
+          "PIC_ALTERATION"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Dé d’1 mobile active → rang du dé écarté de son porteur · rejoint Rêve sans Défenseur debout → Altérer",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Dé d’1 mobile active → rang du dé écarté de son porteur · rejoint Rêve sans Défenseur debout → Altérer",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (O)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Ibijau, les yeux fendus de la nuit",
+        "entite_illustree": "Nyctibius grandis — grand ibijau camouflé sur une branche nocturne",
+        "brief_illustration": "Grand ibijau immobile dans l’axe d’une branche brisée, deux fentes lumineuses dans ses paupières closes scrutant la nuit.",
+        "pitch_ambiance": "Figé tout le jour comme une branche cassée, l’Ibijau voit tout par deux fentes de ses paupières closes : la nuit venue, ce qu’on croyait écarté reprend soudain vie.",
+        "texte_regle": {
+          "face_1": "Choisissez 1 machine mobile encore active sur la Réglette : déplacez son dé sur le rang indiqué par le dé écarté devant son porteur. Si elle rejoint ainsi un Rêve ne portant aucun Défenseur debout, Altérez-la.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Bascule un dé mobile vers son dé écarté pour le jeter sous un Rêve encore habité, sur un Rêve vide (Altération) ou hors des rangs Assaut.",
+          "renoncement": "Dépend des valeurs des dés écartés du tour ; ne touche pas aux machines déjà Étouffées ou en Ratissage."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G12_T1",
+          "resume": "Une mobile au rang 2 (dé écarté 5) est envoyée sur un Rêve non défendu au rang 5 et reçoit aussitôt 1 Altération.",
+          "etat_attendu_verifie": {
+            "nouveau_rang": 5,
+            "machine_alteree": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Sur Rêve, basculer une mobile vers un Rêve plus à droite encore habité (pour l’Étouffer) ou vers un Rêve sans pion debout (Altération), ou hors Mode Assaut en Acte 2.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G13": {
+      "id": "G13",
+      "alias_oriente": "M>I",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "I",
+      "couple": [
+        "M",
+        "I"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        3,
+        4
+      ],
+      "icones_horloge": [
+        "ICONE_INSECTE",
+        "ICONE_PIEGEAGE"
+      ],
+      "roles_portes": [
+        "TWIST_LEGER"
+      ],
+      "est_twist": true,
+      "twist_niveau": "LEGER",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (M)"
+      },
+      "vecteurs": "Passerelle Insecte|Piégeage · Dépôt Sabotage · Duel",
+      "entrees_plancher": [
+        "INSECTE"
+      ],
+      "entrees_synergie": [
+        "DEPOT",
+        "PIEGE",
+        "DUEL"
+      ],
+      "entrees": [
+        "INSECTE",
+        "DEPOT",
+        "PIEGE",
+        "DUEL"
+      ],
+      "sorties": [
+        "DEPOT",
+        "INSECTE",
+        "DUEL"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_SABOTAGE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "TWIST_LEGER",
+        "PASSERELLE",
+        "INSECTES",
+        "DEPOT",
+        "DUEL"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Singe-Capucin",
+        "fenetre_badge": "HORLOGE · INSECTE | PIEGEAGE",
+        "icone_conseillee": "ICONE_INSECTE",
+        "icones_autorisees": [
+          "ICONE_INSECTE",
+          "ICONE_PIEGEAGE"
+        ],
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_INSECTE",
+          "PIC_DEPOT",
+          "PIC_DUEL"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "+1 Insecte réserve → place libre du Dépôt OU parcelle M/I (peut déplacer Duel)",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "+1 Insecte réserve → place libre du Dépôt OU parcelle M/I (peut déplacer Duel)",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (M)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Singe-Capucin, chapardeur d’écorce",
+        "entite_illustree": "Sapajus apella — singe-capucin manipulant des noix et insectes près d’un campement",
+        "brief_illustration": "Singe-capucin espiègle perché sur une caisse de campement, glissant un insecte luisant à l’intérieur.",
+        "pitch_ambiance": "Curieux de tout, le capucin frappe les noix contre les pierres et glisse ses trouvailles jusque dans les caisses des campements : un grain de sable vivant suffit à gripper toute la colonne.",
+        "texte_regle": {
+          "face_1": "Prenez 1 Insecte de la réserve et posez-le soit sur une place libre du Dépôt de Sabotage (tant qu’il y reste au moins 1 Sabotage : il occupe cette place jusqu’à l’activation du Dépôt, qui s’applique dès que ses 2 places sont prises et défausse l’Insecte), soit sur une parcelle de M ou I en pouvant y déplacer le Duel (face conservée).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Amorcer ou déclencher le Dépôt de Sabotage à 0 Défenseur grâce à un Insecte, ou ravitailler le front M/I avec déplacement du Duel.",
+          "renoncement": "Un Insecte posé au Dépôt est défaussé à son activation (sans déclencher le bonus 3 joueurs à 2 Défenseurs)."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G13_T1",
+          "resume": "Sur Insecte, le Capucin pose 1 Insecte au Dépôt (1/2) ; au tour suivant, un unique pion allié boucle le Dépôt.",
+          "etat_attendu_verifie": {
+            "depot_insectes": 1,
+            "depot_seme_au_tour_suivant": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Passerelle Insecte|Piégeage : tant qu’il reste des Sabotages au Dépôt, y glisser un Insecte (et boucler immédiatement si le Dépôt est déjà à 1/2) ; sinon renforcer M/I et ajuster le Duel.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G14": {
+      "id": "G14",
+      "alias_oriente": "R>I",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "I",
+      "couple": [
+        "R",
+        "I"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        3
+      ],
+      "icones_horloge": [
+        "ICONE_INSECTE"
+      ],
+      "roles_portes": [
+        "CARREFOUR"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (R) | 🌳 (I)"
+      },
+      "vecteurs": "Semer Écaille · Croc protecteur d’Essaim",
+      "entrees_plancher": [
+        "INSECTE"
+      ],
+      "entrees_synergie": [
+        "NID"
+      ],
+      "entrees": [
+        "INSECTE",
+        "NID"
+      ],
+      "sorties": [
+        "ECAILLE",
+        "CROC"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_PIEGEAGE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "CARREFOUR",
+        "INSECTES",
+        "ECAILLE",
+        "CROC",
+        "NID"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Téju",
+        "fenetre_badge": "HORLOGE · INSECTE",
+        "icone_conseillee": "ICONE_INSECTE",
+        "icones_autorisees": [
+          "ICONE_INSECTE"
+        ],
+        "pictogrammes": [
+          "PIC_INSECTE",
+          "PIC_ECAILLE",
+          "PIC_CROC",
+          "PIC_NID"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Semer 1 Écaille · poser/déplacer Croc sur parcelle d’un Nid OU d’un Insecte (sinon R/I)",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Semer 1 Écaille · poser/déplacer Croc sur parcelle d’un Nid OU d’un Insecte (sinon R/I)",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (R) | 🌳 (I)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Téju, gardien de la termitière",
+        "entite_illustree": "Salvator merianae — téju noir et blanc veillant sur une termitière",
+        "brief_illustration": "Grand téju à écailles contrastées posté devant un dôme de termitière entouré de racines forestières.",
+        "pitch_ambiance": "La femelle Téju confie ses œufs à la chaleur vivante de la termitière : malheur à la mâchoire d’acier qui voudrait ouvrir le dôme.",
+        "texte_regle": {
+          "face_1": "Semez au sac 1 Écaille disponible, puis posez (ou déplacez) le Croc sur la parcelle d’un Nid ou d’un Insecte (à défaut, sur R ou I).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "S’allumer dès la Production d’un Nid pour diluer le sac en Écailles et protéger l’Essaim avec le Croc avant les attaques.",
+          "renoncement": "Ne crée pas d’Insectes et dépend de l’icône Insecte pour se déclencher."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G14_T1",
+          "resume": "Un Nid en I·3 produit et allume Insecte ; le Téju sème 1 Écaille et pose le Croc en I·3, parant l’Abatteuse sans dépenser un seul Insecte.",
+          "etat_attendu_verifie": {
+            "ecaille_semee": true,
+            "croc_sur_nid": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Prioritaire dès qu’un Nid ou des Insectes tournent : sème une Écaille et place le Croc sur la parcelle menacée portant Nid ou Insectes.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "G15": {
+      "id": "G15",
+      "alias_oriente": "O>I",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "I",
+      "couple": [
+        "O",
+        "I"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        3,
+        5
+      ],
+      "icones_horloge": [
+        "ICONE_INSECTE",
+        "ICONE_PARADE"
+      ],
+      "roles_portes": [
+        "CARREFOUR"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (O)"
+      },
+      "vecteurs": "Passerelle Insecte|Parade · Transport Insectes · Vigie",
+      "entrees_plancher": [
+        "INSECTE"
+      ],
+      "entrees_synergie": [
+        "PARADE",
+        "VIGIE",
+        "NID"
+      ],
+      "entrees": [
+        "INSECTE",
+        "PARADE",
+        "VIGIE",
+        "NID"
+      ],
+      "sorties": [
+        "INSECTE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "tags": [
+        "GARDIEN",
+        "CARREFOUR",
+        "PASSERELLE",
+        "INSECTES",
+        "VIGIE",
+        "NID"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Colibri",
+        "fenetre_badge": "HORLOGE · INSECTE | PARADE",
+        "icone_conseillee": "ICONE_INSECTE",
+        "icones_autorisees": [
+          "ICONE_INSECTE",
+          "ICONE_PARADE"
+        ],
+        "pictogrammes": [
+          "PIC_INSECTE",
+          "PIC_VIGIE",
+          "PIC_NID"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Déplacer ≤ 2 Insectes vers toute(s) parcelle(s) · arrivée sur Nid OU sous Vigie → +1 Insecte réserve",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Déplacer ≤ 2 Insectes vers toute(s) parcelle(s) · arrivée sur Nid OU sous Vigie → +1 Insecte réserve",
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (O)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Colibri, porteur de gouttes et de pollen",
+        "entite_illustree": "Topaza pella — colibri irisé en vol stationnaire sur la canopée",
+        "brief_illustration": "Colibri aux reflets émeraude et rubis transportant des gouttes luisantes entre deux corolles surplombant les arbres.",
+        "pitch_ambiance": "D’une corolle à l’autre, l’oiseau-mouche fait voyager le pollen et de minuscules passagers par-dessus le brasier : goutte après goutte, il recoud la canopée.",
+        "texte_regle": {
+          "face_1": "Déplacez jusqu’à 2 Insectes (Amorçage natif en réserve si 0 en jeu) vers n’importe quelle(s) parcelle(s) du plateau. Si au moins un Insecte rejoint ainsi une autre parcelle portant un Nid ou désignée par la Vigie, ajoutez +1 Insecte de la réserve sur cette parcelle.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Projeter jusqu’à 3 Insectes sur une parcelle critique (sous Vigie ou sur un Nid) pour sceller une parade lourde sans percée.",
+          "renoncement": "Ne déplace plus d’Insectes vers la Réglette et le bonus +1 exige un changement réel de parcelle."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G15_T1",
+          "resume": "Sur Parade, le Colibri déplace 2 Insectes vers O·4 désignée par la Vigie et y fait naître +1 Insecte supplémentaire, parant seul un Seuil 3.",
+          "etat_attendu_verifie": {
+            "insectes_arrives": 3,
+            "seuil_pare": 3
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Passerelle Insecte|Parade très fiable : transférer 1 à 2 Insectes vers une parcelle ciblée sous la Vigie ou sur un Nid pour déclencher le +1 gratuit.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R1": {
+      "id": "R1",
+      "alias_oriente": "H>E",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "E",
+      "couple": [
+        "H",
+        "E"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "CARREFOUR",
+        "AUTONOMIE_A0",
+        "LEVIER_REVE"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (H) | 🌳 (E)"
+      },
+      "vecteurs": "Compactage Rêves · Relais Tambour · Altération",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "TAMBOUR"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "TAMBOUR"
+      ],
+      "sorties": [
+        "RANG_REVE",
+        "ALTEREE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "CARREFOUR",
+        "A0",
+        "LEVIER_REVE",
+        "TAMBOUR",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Liane des Esprits",
+        "fenetre_badge": "OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_REVE",
+          "PIC_GLISSER",
+          "PIC_TAMBOUR",
+          "PIC_ALTERATION"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Tire 1er Rêve à droite contre elle (collé = paire 1G · aucun = 1G + Altérer) · Tambour passe debout dessus",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Tire 1er Rêve à droite contre elle (collé = paire 1G · aucun = 1G + Altérer) · Tambour passe debout dessus",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (H) | 🌳 (E)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "La Liane des Esprits",
+        "entite_illustree": "Banisteriopsis caapi — liane lumineuse tissant un pont entre les songes",
+        "brief_illustration": "Lianes torsadées luisant dans la nuit amazonienne, attirant des sphères de brume onirique vers la gauche.",
+        "pitch_ambiance": "On l’appelle la liane des âmes : qui boit son breuvage attire les songes épars un à un jusqu’à ce qu’ils ne forment plus qu’un seul chœur.",
+        "texte_regle": {
+          "face_1": "Défendu : après ses Étouffements, Glissez le 1er Rêve situé à sa droite jusqu’au rang libre immédiatement contre elle (s’il y est déjà collé, Glissez la paire d’1 rang libre vers la gauche ; s’il n’y a aucun Rêve à sa droite, Glissez cette Liane d’1 rang libre vers la gauche et Altérez 1 machine mobile). Si le Tambour la défendait et qu’un Rêve sans Défenseur debout est collé à sa droite, le Tambour passe debout sur ce Rêve (qui se résout à son tour).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Compacter deux Rêves en un seul bloc vers le Sommeil et relayer automatiquement le Tambour debout sur le Rêve voisin.",
+          "renoncement": "Ne tire jamais un Rêve situé à sa gauche ; le relais Tambour ne se déclenche que si le voisin collé à droite n’a aucun pion debout."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R1_T1",
+          "resume": "Défendue par le Tambour au rang 2 avec R2 non défendue en 5, la Liane tire R2 en 3 puis y transfère d’office le Tambour debout.",
+          "etat_attendu_verifie": {
+            "r2_rang": 3,
+            "tambour_relaye_debout": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Défendre avec le Tambour dès qu’un second Rêve siège à droite pour compacter vers 1–2–3 et déclencher les deux Rêves en chaîne.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R2": {
+      "id": "R2",
+      "alias_oriente": "E>H",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "H",
+      "couple": [
+        "E",
+        "H"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "TWIST_LEGER",
+        "AUTONOMIE_A0",
+        "LEVIER_REVE"
+      ],
+      "est_twist": true,
+      "twist_niveau": "LEGER",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (E)"
+      },
+      "vecteurs": "Étouffement hors rang · Glissement Rêve · Altération",
+      "entrees_plancher": [
+        "RANG_MACHINE"
+      ],
+      "entrees_synergie": [
+        "TAMBOUR",
+        "CHANT"
+      ],
+      "entrees": [
+        "RANG_MACHINE",
+        "TAMBOUR",
+        "CHANT"
+      ],
+      "sorties": [
+        "ETOUFFEMENT",
+        "RANG_REVE",
+        "ALTEREE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "TWIST_LEGER",
+        "A0",
+        "LEVIER_REVE",
+        "TAMBOUR",
+        "ETOUFFEMENT"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Les Contreforts de la Samaúma",
+        "fenetre_badge": "OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_TAMBOUR",
+          "PIC_ETOUFFER",
+          "PIC_GLISSER"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "1 de ses Étouffements peut viser 1 mobile sur le rayon d’un Chamane en forêt (tout rang) · Glisser 1 Rêve 1G + Altérer",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "1 de ses Étouffements peut viser 1 mobile sur le rayon d’un Chamane en forêt (tout rang) · Glisser 1 Rêve 1G + Altérer",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (E)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Les Contreforts de la Samaúma, l’arbre-tambour",
+        "entite_illustree": "Ceiba pentandra — contreforts géants d’un kapokier samaúma résonnant dans la jungle",
+        "brief_illustration": "Immenses racines tabulaires d’un kapokier géant vibrant d’ondes sonores qui traversent toute la jungle nocturne.",
+        "pitch_ambiance": "Quand les riverains frappent les immenses racines tabulaires du kapokier géant, le grondement sourd traverse des lieues de jungle et foudroie l’intrus loin du rêve.",
+        "texte_regle": {
+          "face_1": "Défendu : lors de sa résolution, l’un de ses Étouffements peut viser 1 machine mobile située sur le rayon d’un Chamane en forêt, quel que soit son rang (au lieu d’une machine de ce rang). Puis Glissez 1 Rêve d’1 rang libre vers la gauche et Altérez 1 machine mobile.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Étouffer à distance une machine mobile hors rang grâce à un Chamane debout en forêt, tout en glissant un Rêve et en Altérant.",
+          "renoncement": "Cet Étouffement à distance remplace l’un des Étouffements sur le rang du Rêve et requiert un Chamane présent en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R2_T1",
+          "resume": "Le Tambour est posé en M·3 ; R2 défendue au rang 6 étouffe à distance le Bulldozer de M tombé au rang 1, glisse en 5 et Altère l’Abatteuse de M.",
+          "etat_attendu_verifie": {
+            "machine_hors_rang_etouffee": true,
+            "r2_rang": 5,
+            "machine_alteree": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Déployer un Chamane en forêt sur le rayon le plus dangereux, puis défendre R2 pour étouffer sa mobile hors rang, glisser vers le Sommeil et Altérer.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R3": {
+      "id": "R3",
+      "alias_oriente": "H>M",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "M",
+      "couple": [
+        "H",
+        "M"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "CARREFOUR",
+        "LEVIER_REVE"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (H)"
+      },
+      "vecteurs": "Glissement Rêve · Bond debout · Duel",
+      "entrees_plancher": [
+        "RANG_REVE",
+        "DEFENSEUR_DEBOUT"
+      ],
+      "entrees_synergie": [
+        "DUEL",
+        "TAMBOUR",
+        "CHANT"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "DEFENSEUR_DEBOUT",
+        "DUEL",
+        "TAMBOUR",
+        "CHANT"
+      ],
+      "sorties": [
+        "RANG_REVE",
+        "DEFENSEUR_DEBOUT",
+        "DUEL"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "CARREFOUR",
+        "LEVIER_REVE",
+        "DEBOUT",
+        "DUEL"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Vision du Chamane-Jaguar",
+        "fenetre_badge": "OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_REVE",
+          "PIC_GLISSER",
+          "PIC_DEBOUT",
+          "PIC_DUEL"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Glisser 1G puis ses Défenseurs bondissent debout vers Duel OU rayon étouffé · Tambour peut emporter Duel",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Glisser 1G puis ses Défenseurs bondissent debout vers Duel OU rayon étouffé · Tambour peut emporter Duel",
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (H)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "La Vision du Chamane-Jaguar",
+        "entite_illustree": "Chamane amazonien métamorphosé en jaguar retombant debout dans la forêt",
+        "brief_illustration": "Silhouette de chamane fusionnée à celle d’un jaguar bondissant hors d’un halo lunaire vers la forêt.",
+        "pitch_ambiance": "Chez les peuples du Haut Rio Negro, un seul mot nomme le chamane et le jaguar : sitôt la vision accomplie, le dormeur retombe sur ses pattes au cœur des abattis.",
+        "texte_regle": {
+          "face_1": "Défendu : après ses Étouffements, Glissez ce Rêve d’1 rang libre vers la gauche ; puis, au lieu de se coucher dessus, chacun de ses Défenseurs bondit debout sur la parcelle du Duel ou sur une parcelle du rayon d’une machine qu’il vient d’Étouffer (à défaut, sur H ou M). Si le Tambour bondit ainsi, il peut emporter le Duel (face conservée) sur sa parcelle d’arrivée.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Faire avancer le Rêve d’1 rang (ou 2 avec le Chant sur rang vidé) tout en redéployant ses Défenseurs debout en forêt avec le Duel.",
+          "renoncement": "Sans machine étouffée ni Duel posé, le bond ne peut viser que H ou M."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R3_T1",
+          "resume": "Au rang 6, le Tambour défend R3, la fait glisser en 5 et bondit debout en M·4 avec le Duel.",
+          "etat_attendu_verifie": {
+            "r3_rang": 5,
+            "tambour_debout_foret": true,
+            "duel_emporte": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Très rentable à défendre chaque tour : avance gratuitement le Sommeil (double glissement avec Chant) sans sacrifier la présence debout en forêt.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R4": {
+      "id": "R4",
+      "alias_oriente": "H>R",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "R",
+      "couple": [
+        "H",
+        "R"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "TWIST_FORT",
+        "LEVIER_REVE"
+      ],
+      "est_twist": true,
+      "twist_niveau": "FORT",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (H)"
+      },
+      "vecteurs": "Poussée globale Rêves · Semer Écaille · Chant",
+      "entrees_plancher": [
+        "RANG_REVE"
+      ],
+      "entrees_synergie": [
+        "CHANT",
+        "ECAILLE"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "CHANT",
+        "ECAILLE"
+      ],
+      "sorties": [
+        "RANG_REVE",
+        "ECAILLE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "TWIST_FORT",
+        "LEVIER_REVE",
+        "ECAILLE",
+        "CHANT"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Pirogue-Anaconda des ancêtres",
+        "fenetre_badge": "OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_ECAILLE",
+          "PIC_GLISSER",
+          "PIC_CHANT"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Semer 1 Écaille · en queue (OU avec Chant) : tous Rêves Glissent 1G · sinon échange Rêve à droite",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Semer 1 Écaille · en queue (OU avec Chant) : tous Rêves Glissent 1G · sinon échange Rêve à droite",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (H)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "La Pirogue-Anaconda des ancêtres",
+        "entite_illustree": "Grande pirogue-serpent mythique remontant le fleuve noir vers la source",
+        "brief_illustration": "Longue pirogue sculptée en anaconda remontant un fleuve nocturne, entraînant dans son sillage plusieurs lumières lunaires.",
+        "pitch_ambiance": "Au commencement, racontent les anciens, l’humanité remonta le fleuve dans le ventre d’un anaconda-pirogue : chaque mue glissée dans l’eau noire pousse encore toute la flotte vers la source.",
+        "texte_regle": {
+          "face_1": "Défendu : après ses Étouffements, Semez au sac 1 Écaille disponible, puis choisissez : Poussée — si ce Rêve est le plus à droite de la Réglette (ou si le Chant le défend), Glissez ensemble tous les Rêves d’1 rang libre vers la gauche (du plus à gauche au plus à droite) ; ou Remontée — échangez ce Rêve avec le 1er Rêve situé à sa droite (postures conservées).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Pousser d’un seul coup toute la flotte des Rêves vers 1–2–3 tout en semant une Écaille au sac, ou permuter pour passer en queue.",
+          "renoncement": "Sans être en queue ni défendue par le Chant, seule la permutation avec le Rêve à droite est accessible."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R4_T1",
+          "resume": "Défendue par le Chant au rang 3 avec deux Rêves en 2 et 5, la Pirogue sème 1 Écaille, pousse le convoi en 1–2–4, puis glisse encore avec le Chant si son rang est vide.",
+          "etat_attendu_verifie": {
+            "ecaille_semee": true,
+            "convoi_pousse": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Moteur Sommeil n°1 : défendre avec le Chant ou en queue pour pousser simultanément tous les Rêves vers 1–2–3 et semer une Écaille.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R5": {
+      "id": "R5",
+      "alias_oriente": "H>O",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "O",
+      "couple": [
+        "H",
+        "O"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "TWIST_LEGER",
+        "LEVIER_REVE"
+      ],
+      "est_twist": true,
+      "twist_niveau": "LEGER",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (H)"
+      },
+      "vecteurs": "Saut rang jumeau · Vigie · Double étouffement Chant",
+      "entrees_plancher": [
+        "RANG_REVE",
+        "VIGIE"
+      ],
+      "entrees_synergie": [
+        "CHANT",
+        "RANG_MACHINE"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "VIGIE",
+        "CHANT",
+        "RANG_MACHINE"
+      ],
+      "sorties": [
+        "RANG_REVE",
+        "ETOUFFEMENT"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "TWIST_LEGER",
+        "LEVIER_REVE",
+        "VIGIE",
+        "CHANT"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Ciel à deux eaux",
+        "fenetre_badge": "OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_RANG_JUMEAU",
+          "PIC_VIGIE",
+          "PIC_CHANT"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Avant Étouffements : passe sur rang jumeau (1↔4, 2↔5, 3↔6) OU rang Vigie libre · Chant : Étouffe 1 au départ",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Avant Étouffements : passe sur rang jumeau (1↔4, 2↔5, 3↔6) OU rang Vigie libre · Chant : Étouffe 1 au départ",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (H)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Ciel à deux eaux",
+        "entite_illustree": "Rencontre des eaux du Rio Negro et du Solimões reflétant deux ciels jumeaux",
+        "brief_illustration": "Confluence d’une eau noire et d’une eau ocre reflétant deux lunes jumelles survolées par un oiseau en vigie.",
+        "pitch_ambiance": "Là où le Rio Negro heurte le Solimões, deux fleuves coulent côte à côte sans se mêler et reflètent deux ciels jumeaux : qui sait lire l’oiseau passe d’une eau à l’autre en un clin d’œil.",
+        "texte_regle": {
+          "face_1": "Défendu : juste avant ses Étouffements, ce Rêve peut se déplacer (avec ses Défenseurs) sur son rang jumeau (1↔4, 2↔5, 3↔6) ou sur le rang pointé par la Vigie, s’il est libre de Rêve. Si le Chant le défend et qu’il se déplace ainsi, il Étouffe d’abord 1 machine mobile sur son rang de départ.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Sauter instantanément du rang 6 au rang 3 (ou sur le rang de la Vigie) avant d’Étouffer, et frapper deux rangs d’affilée avec le Chant.",
+          "renoncement": "Le rang de destination doit être libre de Rêve ; le déplacement s’effectue avant les Étouffements du rang d’arrivée."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R5_T1",
+          "resume": "Bâti en 6 avec le Chant, ce Rêve passe sur son jumeau en 3, y étouffe une machine et glisse en 2 grâce au Chant.",
+          "etat_attendu_verifie": {
+            "saut_jumeau_vers": 3,
+            "glisse_chant_vers": 2
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Défendre avec le Chant depuis les rangs 4–6 pour bondir en 1–3 (ou sous Vigie) tout en étouffant sur deux rangs.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R6": {
+      "id": "R6",
+      "alias_oriente": "H>I",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "I",
+      "couple": [
+        "H",
+        "I"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "ALLIANCE",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (H) | 🌳 (I)"
+      },
+      "vecteurs": "Étouffements multiples · Consommation Insectes · Chant/Tambour",
+      "entrees_plancher": [
+        "RANG_REVE",
+        "INSECTE"
+      ],
+      "entrees_synergie": [
+        "TAMBOUR",
+        "CHANT",
+        "RANG_MACHINE"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "INSECTE",
+        "TAMBOUR",
+        "CHANT",
+        "RANG_MACHINE"
+      ],
+      "sorties": [
+        "ETOUFFEMENT"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "ALLIANCE",
+        "A0",
+        "INSECTES",
+        "ETOUFFEMENT",
+        "CHANT",
+        "TAMBOUR"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Rite de la Tucandeira",
+        "fenetre_badge": "OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_REVE",
+          "PIC_INSECTE",
+          "PIC_ETOUFFER",
+          "PIC_CHANT"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Défausser 1 Insecte de ce rang/H/I (Tambour : ≤ 2) → +1 Étouffement/Insecte · Chant : vise aussi rang ±1",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Défausser 1 Insecte de ce rang/H/I (Tambour : ≤ 2) → +1 Étouffement/Insecte · Chant : vise aussi rang ±1",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (H) | 🌳 (I)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Rite de la Tucandeira",
+        "entite_illustree": "Gant cérémoniel tressé de fourmis tucandeiras chez les Sateré-Mawé",
+        "brief_illustration": "Moufle cérémonielle en fibres végétales entourée de fourmis tucandeiras sombres et de volutes nocturnes.",
+        "pitch_ambiance": "Chez les Sateré-Mawé, glisser ses mains dans la moufle de fourmis-balles sans faiblir forge le guerrier : qui traverse la brûlure commande à l’essaim.",
+        "texte_regle": {
+          "face_1": "Défendu : lors de sa résolution, vous pouvez défausser 1 Insecte depuis ce rang, H ou I (Amorçage natif en réserve si 0 en jeu) — ou jusqu’à 2 Insectes si le Tambour le défend — pour Étouffer 1 machine mobile supplémentaire par Insecte, sur ce rang ou sur un rang adjacent (±1) si le Chant le défend.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Convertir 1 ou 2 Insectes en Étouffements multiples (y compris sur rangs ±1 avec le Chant) pour nettoyer une vague complète.",
+          "renoncement": "Consomme des Insectes utiles en forêt et ne glisse pas elle-même sans le Chant."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R6_T1",
+          "resume": "Défendue par le Chant au rang 2, la Tucandeira étouffe en 2, défausse 1 Insecte de H pour étouffer une machine en 1, puis glisse en 1.",
+          "etat_attendu_verifie": {
+            "etouffement_adjacent": true,
+            "r6_glisse_chant": 1
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Défendre sur un rang chargé ou adjacent à deux mobiles (avec le Chant) pour sécuriser un tour sans percée.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R7": {
+      "id": "R7",
+      "alias_oriente": "E>M",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "M",
+      "couple": [
+        "E",
+        "M"
+      ],
+      "cycle": "PASSIF_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "LOI_PASSIVE",
+        "ALLIANCE"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (E) | 🌳 (M)"
+      },
+      "vecteurs": "Loi passive Recul pré-frappe · Territoire tenu · Altération",
+      "entrees_plancher": [
+        "RANG_REVE",
+        "RANG_MACHINE"
+      ],
+      "entrees_synergie": [
+        "DUEL"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "RANG_MACHINE",
+        "DUEL"
+      ],
+      "sorties": [
+        "RECUL",
+        "TERRITOIRE",
+        "ALTEREE"
+      ],
+      "nature": "LOI_PASSIVE",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "LOI_PASSIVE",
+        "ALLIANCE",
+        "RECUL",
+        "DUEL",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Curupira",
+        "fenetre_badge": "LOI PASSIVE + OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_LOI_PASSIVE",
+          "PIC_RECUL",
+          "PIC_DUEL",
+          "PIC_ALTERATION"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Loi (son rang) : mobile Recule 1 avant frappe et 0 avancée · tout Recul hors Duel Défi → Territoire · Défendu : Altérer",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Loi (son rang) : mobile Recule 1 avant frappe et 0 avancée · tout Recul hors Duel Défi → Territoire · Défendu : Altérer",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (E) | 🌳 (M)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Curupira, protecteur aux pieds retournés",
+        "entite_illustree": "Curupira — esprit gardien amazonien aux pieds tournés vers l’arrière",
+        "brief_illustration": "Esprit sylvestre chevelu aux pieds retournés laissant des traces inversées sur un sentier brumeux.",
+        "pitch_ambiance": "Ses pieds tournés vers l’arrière égarent quiconque s’enfonce sous les frondaisons : la machine qui croit charger recule sur ses propres traces.",
+        "texte_regle": {
+          "face_1": "Loi passive : toute machine mobile qui attaque depuis le rang du Curupira Recule d’1 parcelle avant sa frappe et n’avance jamais ; de plus, partout sur le plateau, toute machine qui Recule hors de la parcelle du Duel (face Défi) le retourne aussitôt sur Territoire tenu. Défendu : après ses Étouffements, Altérez 1 machine mobile.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Laisser sa Loi passive reculer les mobiles et armer Territoire tenu sans Défenseur dessus, ou le défendre pour Altérer et le glisser sur un rang clé.",
+          "renoncement": "Non défendu, ne bloque pas directement la frappe qui suit le recul (sauf si elle tombe dans le vide en bordure)."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R7_T1",
+          "resume": "Curupira non défendu au rang 1 ; l’Abatteuse en M·3 (Duel Défi) recule en M·2, retournant le Duel en M·3 sur Territoire tenu, puis frappe M·2.",
+          "etat_attendu_verifie": {
+            "machine_reculee_avant_frappe": 2,
+            "duel_territoire_tenu": true,
+            "zero_avancee": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Construire tôt pour sa Loi passive (puissante aux rangs 1–3 et avec le Duel) ; défendre seulement pour Altérer ou déplacer sa zone d’influence.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R8": {
+      "id": "R8",
+      "alias_oriente": "E>R",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "R",
+      "couple": [
+        "E",
+        "R"
+      ],
+      "cycle": "PASSIF_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "LOI_PASSIVE",
+        "LEVIER_REVE"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (E) | 🌳 (R)"
+      },
+      "vecteurs": "Loi passive Assaut→Charge (±1) · Glissement Rêve · Écaille/Altération",
+      "entrees_plancher": [
+        "RANG_REVE",
+        "RANG_MACHINE"
+      ],
+      "entrees_synergie": [
+        "ROUGE",
+        "ECAILLE"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "RANG_MACHINE",
+        "ROUGE",
+        "ECAILLE"
+      ],
+      "sorties": [
+        "RANG_REVE",
+        "ECAILLE",
+        "ALTEREE"
+      ],
+      "nature": "LOI_PASSIVE",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "LOI_PASSIVE",
+        "LEVIER_REVE",
+        "BLEU",
+        "ECAILLE",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Boiúna",
+        "fenetre_badge": "LOI PASSIVE + OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_LOI_PASSIVE",
+          "PIC_BLEU",
+          "PIC_GLISSER",
+          "PIC_ECAILLE"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Loi (rang ±1) : Mode Assaut devient Mode Charge · Défendu : Glisser 1 Rêve 1G + Semer 1 Écaille OU Altérer",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Loi (rang ±1) : Mode Assaut devient Mode Charge · Défendu : Glisser 1 Rêve 1G + Semer 1 Écaille OU Altérer",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (E) | 🌳 (R)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "La Boiúna, serpent-fleuve des nuits sans lune",
+        "entite_illustree": "Boiúna — grand serpent noir fluvial émergeant des remous nocturnes",
+        "brief_illustration": "Serpent géant noir ondulant au fil d’un fleuve sombre, engloutissant des lueurs rouges dans ses remous.",
+        "pitch_ambiance": "Quand le grand serpent noir remonte le fleuve, les berges s’effondrent et le courant s’inverse : toute la fureur accumulée par le fer s’évanouit dans les remous.",
+        "texte_regle": {
+          "face_1": "Loi passive : sur le rang de ce Rêve et ses rangs adjacents (±1), le Mode Assaut devient Mode Charge (les jetons Rouges des machines mobiles y sont ignorés, et une frappe réelle ni parée ni piégée y donne +1 Rouge). Défendu : après ses Étouffements, Glissez 1 Rêve d’1 rang libre vers la gauche, puis Semez au sac 1 Écaille disponible ou Altérez 1 machine mobile.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Neutraliser passivement les jetons Rouges en Mode Assaut sur 3 rangs consécutifs (idéal en rang 2 à l’Acte 2) tout en offrant un levier de Rêve.",
+          "renoncement": "Si une frappe n’est pas parée sur ses rangs convertis en Charge, la machine gagne +1 Rouge supplémentaire."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R8_T1",
+          "resume": "Au Tour 5, la Boiúna siège au rang 2 ; les machines tombées en 1–2–3 ignorent leurs Rouges au Seuil.",
+          "etat_attendu_verifie": {
+            "rangs_1_2_3_en_charge": true,
+            "rouges_ignores_au_seuil": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Loi passive décisive en Acte 2 : amener la Boiúna au rang 2 pour couvrir les 3 rangs Assaut (1–2–3) et défendre pour glisser + Écaille/Altérer.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R9": {
+      "id": "R9",
+      "alias_oriente": "E>O",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "O",
+      "couple": [
+        "E",
+        "O"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "CARREFOUR",
+        "LEVIER_REVE"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (E)"
+      },
+      "vecteurs": "Glissement pré-étouffement (≤ 2) · Vigie · Altération",
+      "entrees_plancher": [
+        "RANG_REVE",
+        "VIGIE"
+      ],
+      "entrees_synergie": [
+        "RANG_MACHINE"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "VIGIE",
+        "RANG_MACHINE"
+      ],
+      "sorties": [
+        "RANG_REVE",
+        "ALTEREE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "CARREFOUR",
+        "LEVIER_REVE",
+        "VIGIE",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Matinta Pereira",
+        "fenetre_badge": "OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_VIGIE",
+          "PIC_GLISSER",
+          "PIC_REVE",
+          "PIC_ALTERATION"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Avant Étouffements : Glisser 1G OU ≤ 2 rangs libres vers Vigie · Après : Altérer sous Vigie (sinon E/O)",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Avant Étouffements : Glisser 1G OU ≤ 2 rangs libres vers Vigie · Après : Altérer sous Vigie (sinon E/O)",
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (E)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "La Matinta Pereira, siffleuse de minuit",
+        "entite_illustree": "Matinta Pereira — silhouette nocturne ailée guidée par un sifflement aigu",
+        "brief_illustration": "Oiseau-sorcière nocturne glissant entre les cimes sombres sous un croissant de lune, guidé par un éclat de vigie.",
+        "pitch_ambiance": "Son sifflement aigu semble sauter d’un toit à l’autre : suivez le signe de l’oiseau-sorcière, et la malédiction frappera là où nul ne regardait.",
+        "texte_regle": {
+          "face_1": "Défendu : avant ses Étouffements, Glissez ce Rêve d’1 rang libre vers la gauche — ou jusqu’à 2 rangs libres en direction du rang pointé par la Vigie (à gauche ou à droite, y compris jusque sur ce rang). Après ses Étouffements, Altérez 1 machine mobile désignée par la Vigie (à défaut, sur E ou O).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Glisser de 2 rangs avant d’Étouffer pour intercepter la cible de la Vigie ou foncer vers le Sommeil, puis Altérer sous Vigie.",
+          "renoncement": "Choisir de glisser vers la droite pour intercepter une machine éloigne temporairement ce Rêve des rangs 1–2–3."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R9_T1",
+          "resume": "Postée en 4 avec Vigie en 2 libre, la Matinta glisse en 2, étouffe une mobile et Altère la seconde machine du rang 2.",
+          "etat_attendu_verifie": {
+            "r9_rang": 2,
+            "mobile_etouffee": true,
+            "mobile_alteree": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Superbe intercepteur mobile : si la Vigie pointe un rang à gauche, glisser de 2 cases vers 1–2–3, étouffer et Altérer la cible suivante.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "R10": {
+      "id": "R10",
+      "alias_oriente": "E>I",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "I",
+      "couple": [
+        "E",
+        "I"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "TWIST_FORT",
+        "AUTONOMIE_A0",
+        "LEVIER_REVE"
+      ],
+      "est_twist": true,
+      "twist_niveau": "FORT",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (E)"
+      },
+      "vecteurs": "Saut longue portée sur Insecte · Altération",
+      "entrees_plancher": [
+        "RANG_REVE"
+      ],
+      "entrees_synergie": [
+        "INSECTE_RANG"
+      ],
+      "entrees": [
+        "RANG_REVE",
+        "INSECTE_RANG"
+      ],
+      "sorties": [
+        "RANG_REVE",
+        "ALTEREE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "tags": [
+        "REVE",
+        "TWIST_FORT",
+        "A0",
+        "LEVIER_REVE",
+        "INSECTES",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Rivière des lucioles",
+        "fenetre_badge": "OUVERTURE",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_GLISSER",
+          "PIC_INSECTE",
+          "PIC_ALTERATION"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Glisser 1 rang à gauche OU sur tout rang libre à gauche avec Insecte · Insecte sur son rang → Altérer",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Glisser 1 rang à gauche OU sur tout rang libre à gauche avec Insecte · Insecte sur son rang → Altérer",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (E)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "La Rivière des lucioles",
+        "entite_illustree": "Igarapé nocturne illuminé par un essaim de lucioles guidant les songes",
+        "brief_illustration": "Rivière sombre constellée de lucioles dorées formant des repères lumineux jusqu’à l’horizon.",
+        "pitch_ambiance": "Quand la nuit tombe sur l’igarapé, mille lueurs s’allument au ras de l’eau : le songe n’a plus besoin de marcher, il saute d’une lanterne à l’autre jusqu’à l’aube.",
+        "texte_regle": {
+          "face_1": "Défendu : après ses Étouffements, Glissez ce Rêve d’1 rang libre vers la gauche — ou directement sur n’importe quel rang libre de Rêve à sa gauche portant au moins 1 Insecte. Si un Insecte occupe alors le rang de ce Rêve, Altérez 1 machine mobile.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Sauter par-dessus d’autres Rêves directement vers un rang bas éclairé par un Insecte (et déclencher une Altération gratuite).",
+          "renoncement": "Conserver un Insecte sur la Réglette pour ce saut oblige à renoncer à le dépenser en déviation ±1."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R10_T1",
+          "resume": "Bâtie en 6 alors qu’un Insecte brille au rang 2 libre, la Rivière étouffe en 6, saute directement en 2 par-dessus un Rêve en 4 et Altère 1 mobile.",
+          "etat_attendu_verifie": {
+            "r10_rang": 2,
+            "machine_alteree": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Dès qu’un Insecte occupe un rang libre 1–3, défendre R10 pour sauter directement en zone Sommeil et Altérer une mobile.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "M1": {
+      "id": "M1",
+      "alias_oriente": "I>M",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "M",
+      "couple": [
+        "I",
+        "M"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "CARREFOUR"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (I) | 🌳 (M)"
+      },
+      "vecteurs": "Surproduction forêt intacte · Verrou Territoire tenu",
+      "entrees_plancher": [
+        "NID",
+        "ARBRE"
+      ],
+      "entrees_synergie": [
+        "DUEL"
+      ],
+      "entrees": [
+        "NID",
+        "ARBRE",
+        "DUEL"
+      ],
+      "sorties": [
+        "INSECTE",
+        "TERRITOIRE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "tags": [
+        "CROISSANCE",
+        "CARREFOUR",
+        "INSECTES",
+        "ARBRE",
+        "DUEL"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Castanheira",
+        "fenetre_badge": "PRODUCTION",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_NID",
+          "PIC_ARBRE",
+          "PIC_INSECTE",
+          "PIC_DUEL"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Prod sans Souche sur ce Nid : +1 Insecte · Duel sur parcelle sans Souche (I/M) → Territoire tenu",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Prod sans Souche sur ce Nid : +1 Insecte · Duel sur parcelle sans Souche (I/M) → Territoire tenu",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (I) | 🌳 (M)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "La Castanheira, géant de la forêt intacte",
+        "entite_illustree": "Bertholletia excelsa — noyer du Brésil géant abritant des abeilles orchidées",
+        "brief_illustration": "Tronc monumental de noyer du Brésil sous une canopée intacte, nuée d’abeilles pollinisatrices autour de ses fleurs.",
+        "pitch_ambiance": "Le noyer du Brésil ne donne ses fruits qu’au cœur d’une forêt entière : que la canopée se déchire autour de lui, et ses abeilles disparaissent.",
+        "texte_regle": {
+          "face_1": "À la Production de ce Nid, si sa parcelle ne porte aucune Souche, il produit +1 Insecte supplémentaire ; de plus, si le jeton Duel occupe une parcelle sans Souche de I ou de M, vous pouvez le retourner sur Territoire tenu.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Surproduire des Insectes et verrouiller gratuitement Territoire tenu tant que les parcelles restent intactes (0 Souche).",
+          "renoncement": "Perd son bonus dès qu’une Souche apparaît sur sa parcelle ; incite alors à le basculer sur son verso Repousse [1+1]."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M1_T1",
+          "resume": "En I·4 intacte (0 Souche), M1 produit 3 Insectes et retourne le Duel posé en M·3 intacte sur Territoire tenu.",
+          "etat_attendu_verifie": {
+            "insectes_produits": 3,
+            "duel_territoire_tenu": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Bâtir sur une parcelle intacte (0 Souche) et défendre pour surproduire + verrouiller le Duel sur M/I avant les attaques.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "M2": {
+      "id": "M2",
+      "alias_oriente": "I>R",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "R",
+      "couple": [
+        "I",
+        "R"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "TWIST_LEGER"
+      ],
+      "est_twist": true,
+      "twist_niveau": "LEGER",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (I)"
+      },
+      "vecteurs": "Piège d’accalmie par Insectes · Croc · Semer Écaille",
+      "entrees_plancher": [
+        "NID",
+        "INSECTE"
+      ],
+      "entrees_synergie": [
+        "PIEGE"
+      ],
+      "entrees": [
+        "NID",
+        "INSECTE",
+        "PIEGE"
+      ],
+      "sorties": [
+        "PIEGE",
+        "CROC",
+        "ECAILLE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE",
+        "ICONE_PIEGEAGE"
+      ],
+      "tags": [
+        "CROISSANCE",
+        "TWIST_LEGER",
+        "INSECTES",
+        "PIEGE",
+        "CROC",
+        "ECAILLE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Entonnoir des Fourmis-lions",
+        "fenetre_badge": "PRODUCTION",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_NID",
+          "PIC_PIEGEAGE",
+          "PIC_CROC"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Ce Nid : chaque Insecte = Défenseur debout pour Piège d’accalmie · Prod : Croc sur Nid/R (sinon Semer 1 Écaille)",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Ce Nid : chaque Insecte = Défenseur debout pour Piège d’accalmie · Prod : Croc sur Nid/R (sinon Semer 1 Écaille)",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (I)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Entonnoir des Fourmis-lions",
+        "entite_illustree": "Myrmeleontidae — cône de sable sec piégeant les intrus sous terre",
+        "brief_illustration": "Cône parfait creusé dans le sable forestier au pied des racines, mandibules tapies au fond de l’entonnoir.",
+        "pitch_ambiance": "Au fond du cône de sable sec, rien ne dépasse : quiconque s’arrête au bord glisse déjà vers les mandibules tapies dessous.",
+        "texte_regle": {
+          "face_1": "En fin d’attaques, sur la parcelle de ce Nid, chaque Insecte compte comme un Défenseur debout pour obtenir le Piège d’accalmie de ce rayon. À la Production de ce Nid, posez le Croc disponible sur la parcelle de ce Nid ou sur R ; si le Croc est déjà sur le plateau, Semez au sac 1 Écaille disponible.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Générer des Pièges d’accalmie à 0 Défenseur grâce aux Insectes tout en posant le Croc ou en semant une Écaille à la Production.",
+          "renoncement": "Pour déclencher le Piège d’accalmie, la parcelle du Nid doit tout de même terminer sans aucune machine."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M2_T1",
+          "resume": "Bâti en R·4 sans machine, l’Entonnoir produit 2 Insectes, poste le Croc en R·3, puis offre gratuitement le Piège personnel de R en fin d’attaques.",
+          "etat_attendu_verifie": {
+            "croc_pose": true,
+            "piege_accalmie_via_insectes": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Bâtir sur une parcelle calme (sans machine) de I ou R ; y maintenir ≥ 2 Insectes pour régénérer le Piège personnel chaque tour et alimenter Croc/Écaille.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "M3": {
+      "id": "M3",
+      "alias_oriente": "I>O",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "O",
+      "couple": [
+        "I",
+        "O"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "TWIST_FORT"
+      ],
+      "est_twist": true,
+      "twist_niveau": "FORT",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (I)"
+      },
+      "vecteurs": "Déménagement nomade (1–2 pas) · Vigie · Projection garnison",
+      "entrees_plancher": [
+        "NID",
+        "VIGIE"
+      ],
+      "entrees_synergie": [
+        "DEFENSEUR_DEBOUT"
+      ],
+      "entrees": [
+        "NID",
+        "VIGIE",
+        "DEFENSEUR_DEBOUT"
+      ],
+      "sorties": [
+        "NID",
+        "INSECTE",
+        "DEFENSEUR_REDEPLOYE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "tags": [
+        "CROISSANCE",
+        "TWIST_FORT",
+        "INSECTES",
+        "NID",
+        "VIGIE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Bivouac des Légionnaires",
+        "fenetre_badge": "PRODUCTION",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_TWIST",
+          "PIC_NID",
+          "PIC_INSECTE",
+          "PIC_VIGIE"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Avant sa Prod : déplace ce Nid (+ Défenseurs & Insectes) d’1 pas · OU ≤ 2 pas vers/sur rayon désigné par Vigie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Avant sa Prod : déplace ce Nid (+ Défenseurs & Insectes) d’1 pas · OU ≤ 2 pas vers/sur rayon désigné par Vigie",
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (I)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Bivouac des Légionnaires",
+        "entite_illustree": "Eciton burchellii — bivouac vivant de fourmis légionnaires nomades",
+        "brief_illustration": "Grappe vivante de fourmis légionnaires suspendue entre deux racines, colonne mobile progressant sous le vol d’un oiseau suiveur.",
+        "pitch_ambiance": "Cette forteresse n’a ni terre ni écorce : ce sont les fourmis elles-mêmes accrochées patte à patte, prêtes à lever le camp tout entier sous le cri des oiseaux suiveurs.",
+        "texte_regle": {
+          "face_1": "À la Production de ce Nid, avant qu’il ne produise, vous pouvez le déplacer — avec tous les Défenseurs et Insectes de sa parcelle — d’1 pas vers une parcelle sans autre Nid adjacente (en sautant les Routes, ou à même profondeur sur un rayon voisin), ou jusqu’à 2 pas vers ou sur un rayon désigné par la Vigie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Projeter un Nid entier (garnison + Insectes) après révélation des dés pour parer une percée ou atteindre la dernière parcelle survivante.",
+          "renoncement": "Ne peut pas entrer sur une parcelle portant déjà un autre Nid ; les pas latéraux suivent uniquement une même profondeur entre rayons voisins."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M3_T1",
+          "resume": "Défendu en I·3 avec 2 Insectes et Vigie sur O, le Bivouac traverse en O·3 puis avance en O·4 avec sa garnison avant de produire +2 Insectes.",
+          "etat_attendu_verifie": {
+            "nid_destination": "O·4",
+            "garnison_emportee": true,
+            "insectes_produits": 2
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Seul bâtiment nomade : déplacer vers la parcelle ciblée la plus critique (jusqu’à 2 pas vers Vigie) avant de produire pour boucher une percée.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "M4": {
+      "id": "M4",
+      "alias_oriente": "I>H",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "H",
+      "couple": [
+        "I",
+        "H"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "ALLIANCE",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (I) | 🌳 (H)"
+      },
+      "vecteurs": "Relever en attente/Rêve · Glissement Chant · Essaim",
+      "entrees_plancher": [
+        "NID",
+        "INSECTE"
+      ],
+      "entrees_synergie": [
+        "DEFENSEUR_ATTENTE",
+        "DEFENSEUR_COUCHE",
+        "CHANT",
+        "TAMBOUR",
+        "RANG_REVE"
+      ],
+      "entrees": [
+        "NID",
+        "INSECTE",
+        "DEFENSEUR_ATTENTE",
+        "DEFENSEUR_COUCHE",
+        "CHANT",
+        "TAMBOUR",
+        "RANG_REVE"
+      ],
+      "sorties": [
+        "DEFENSEUR_DEBOUT",
+        "RANG_REVE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "tags": [
+        "CROISSANCE",
+        "ALLIANCE",
+        "A0",
+        "INSECTES",
+        "RELEVER",
+        "CHANT",
+        "TAMBOUR"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Rucher des Mélipones",
+        "fenetre_badge": "PRODUCTION",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_NID",
+          "PIC_INSECTE",
+          "PIC_DEBOUT",
+          "PIC_TAMBOUR"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Prod : défausser 1–2 Insectes de ce Nid → Relever 1–2 couchés vers ce Nid OU rayon Chamane · Chant de Rêve : Rêve 1G",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Prod : défausser 1–2 Insectes de ce Nid → Relever 1–2 couchés vers ce Nid OU rayon Chamane · Chant de Rêve : Rêve 1G",
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (I) | 🌳 (H)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Rucher des Mélipones",
+        "entite_illustree": "Melipona — abeilles sans dard et rayons de miel doré dans un tronc creux",
+        "brief_illustration": "Tronc creux abritant des pots de miel doré d’abeilles mélipones sans dard, effluves chauds ranimant la forêt.",
+        "pitch_ambiance": "Les abeilles sans dard logent leur miel d’or au creux des troncs habités : une seule gorgée remet debout ceux qui ont bâti et chanté depuis l’aube.",
+        "texte_regle": {
+          "face_1": "À la Production de ce Nid, vous pouvez défausser 1 ou 2 Insectes de sa parcelle : pour chacun, Relevez 1 Défenseur couché (en attente ou sur un Rêve) et posez-le debout sur la parcelle de ce Nid ou sur toute parcelle du rayon d’un Chamane. Si vous Relevez ainsi le Chant depuis un Rêve, Glissez ce Rêve d’1 rang libre vers la gauche.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Convertir 1 à 2 Insectes frais en Défenseurs debout en forêt juste avant les attaques, avec glissement bonus en relevant le Chant depuis un Rêve.",
+          "renoncement": "Consomme les Insectes du Nid (réduisant sa propre parade) et ne relève que des pions couchés en attente ou sur un Rêve."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M4_T1",
+          "resume": "Le Rucher défausse 2 Insectes pour relever un bâtisseur sur le rayon du Tambour et relever le Chant depuis un Rêve (qui glisse aussitôt d’1 rang à gauche).",
+          "etat_attendu_verifie": {
+            "defenseurs_releves": 2,
+            "reve_glisse_1g": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Très fort après une construction ou une ouverture de Rêve : recycle jusqu’à 2 pions couchés debout en forêt tout en faisant glisser le Rêve du Chant.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    },
+    "M5": {
+      "id": "M5",
+      "alias_oriente": "I>E",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "E",
+      "couple": [
+        "I",
+        "E"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "CARREFOUR",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (I)"
+      },
+      "vecteurs": "Insecte sur Réglette 1–6 · Altération · Repousse [2]",
+      "entrees_plancher": [
+        "NID",
+        "INSECTE"
+      ],
+      "entrees_synergie": [
+        "RANG_REVE"
+      ],
+      "entrees": [
+        "NID",
+        "INSECTE",
+        "RANG_REVE"
+      ],
+      "sorties": [
+        "INSECTE_RANG",
+        "ALTEREE"
+      ],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "tags": [
+        "CROISSANCE",
+        "CARREFOUR",
+        "A0",
+        "INSECTES",
+        "RANG",
+        "ALTERATION"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Souche-lanterne",
+        "fenetre_badge": "PRODUCTION",
+        "icone_conseillee": null,
+        "icones_autorisees": null,
+        "pictogrammes": [
+          "PIC_NID",
+          "PIC_INSECTE",
+          "PIC_RANG",
+          "PIC_ALTERATION"
+        ],
+        "mots_cles_plateau": {
+          "face_1": "Prod : 1 Insecte produit → tout rang 1–6 · posé sur Rêve → Altérer 1 mobile",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "Prod : 1 Insecte produit → tout rang 1–6 · posé sur Rêve → Altérer 1 mobile",
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (I)"
+        }
+      },
+      "carte_joueur": {
+        "titre_complet": "La Souche-lanterne",
+        "entite_illustree": "Mycena / larves bioluminescentes illuminant une souche sous la pluie",
+        "brief_illustration": "Vieille souche gorgée de pluie constellée de larves et champignons bioluminescents guidant un essaim vers les étoiles.",
+        "pitch_ambiance": "Dans le bois mort gorgé de pluie, les larves bioluminescentes allument des phares silencieux qui guident autant l’essaim que les esprits.",
+        "texte_regle": {
+          "face_1": "À la Production de ce Nid, 1 des Insectes qu’il produit peut être posé directement sur le rang 1–6 de votre choix (quelle que soit la parcelle de ce Nid). S’il est posé sur le rang d’un Rêve, Altérez 1 machine mobile.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Alimenter directement n’importe quel rang 1–6 dès la parcelle 1 (pour dévier, guider la Rivière des lucioles ou Altérer via un Rêve).",
+          "renoncement": "L’Insecte envoyé sur la Réglette ne protège pas la parcelle du Nid ; l’Altération requiert un Rêve sur le rang choisi."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M5_T1",
+          "resume": "En I·1, la Souche-lanterne envoie 1 Insecte produit sur un Rêve au rang 5 et Altère aussitôt le Bulldozer.",
+          "etat_attendu_verifie": {
+            "insecte_sur_rang": 5,
+            "machine_alteree": true
+          },
+          "statut": "OK"
+        }
+      ],
+      "heuristique_bot": "Excellent dès le Tour 1 même loin du cœur : envoyer 1 Insecte produit sur le rang d’un Rêve pour Altérer une mobile (ou sur un rang bas libre pour R10).",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "VALIDE_V7_0"
+    }
+  }
+}

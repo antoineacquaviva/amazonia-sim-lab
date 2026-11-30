@@ -1,4 +1,4 @@
-"""Machine à états déterministe suspendable des 6 étapes (Socle canonique v6.4, 3+3 épuré, Enracinement Sentinelle & Mode 4)."""
+"""Machine à états déterministe suspendable des 6 étapes (Socle canonique v7.0, Réglette A/B/C, Piste-horloge & Dépôt)."""
 
 from __future__ import annotations
 
@@ -15,32 +15,23 @@ from engine.primitives import (
     HOOK_3_1_CONSTRUCTION,
     HOOK_3_2_APRES_DEVIATION,
     HOOK_3_2_APRES_REVELATION,
-    HOOK_3_2_CALE_REVEAL,
     HOOK_3_2_ECAILLE_REVELEE,
     HOOK_3_2_OUVERTURE_REVE,
     HOOK_3_2_REVELATION,
-    HOOK_4_1_FURTIVITE,
     HOOK_4_2_NID_APRES_PROD,
     HOOK_4_2_NID_AVANT_PROD,
     HOOK_5_3_PRE_RETRAIT,
     HOOK_5_APRES_PARADE_PIEGE,
-    HOOK_5_BOURBIER_CHECK,
     HOOK_5_CIBLAGE_MACHINE,
     HOOK_5_DEBUT,
     HOOK_5_DEFENSE_PARCELLE,
     HOOK_5_FIN_ATTAQUE_MACHINE,
-    HOOK_5_LAW_QUERY,
     HOOK_5_ORDRE_RAYON,
     HOOK_5_PARADE_CLASSIQUE,
-    HOOK_5_PARADE_HARPIE,
-    HOOK_5_PARADE_JAGUAR,
-    HOOK_5_PARADE_PONTE,
-    HOOK_5_PARADE_SOLDATS,
     HOOK_5_SEUIL_PARADE,
     HOOK_5_TERRASSEMENT,
     HOOK_EFFECT_RESUME,
     HOOK_ENRACINEMENT,
-    HOOK_REPOUSSE_FINALE,
     DecisionRequest,
     GameOver,
     _get_active_telemetry,
@@ -49,6 +40,9 @@ from engine.primitives import (
     dispatch_hook,
     get_tile_registration,
     has_pending_decision,
+    is_boiuna_charge_rank,
+    is_curupira_rank,
+    list_active_mobile_entries,
     list_machines_targeting_parcel,
     list_targeted_parcels,
     prim_creation_entite,
@@ -66,14 +60,13 @@ from engine.primitives import (
 )
 from engine.rng import SRC_DICE, roll_d6
 from engine.state import (
-    CALE_CAIMAN,
-    CALE_NONE,
     CARD_ECAILLE,
     CARD_NONE,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_NONE,
     CHAMAN_TAMBOUR,
+    DEPOT_CAP,
     DUEL_DEFI,
     DUEL_NONE,
     FACE_DEFINITIF,
@@ -81,9 +74,7 @@ from engine.state import (
     FAMILLE_CROISSANCE,
     FAMILLE_GARDIEN,
     FAMILLE_REVE,
-    FURT_RIVE_PIEGE,
-    FURT_RIVE_SABOTAGE,
-    GARDIEN_BET_CAP,
+    GARDIEN_ALLOWED_ICONS,
     LISIERE_CONSTRUCTED,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
@@ -94,15 +85,8 @@ from engine.state import (
     MAX_N,
     MAX_P,
     NUM_SYNERGY_SLOTS,
-    PERCHOIR_CALME,
-    PERCHOIR_CHAUD,
-    PERCHOIR_KIND_RANK,
-    PERCHOIR_KIND_RAY,
-    PERCHOIR_NONE,
+    PEUPLE_DRAW_PRIORITY,
     PEUPLE_TO_ID,
-    PFLAG_AUTO_PARADE_ONCE,
-    PFLAG_MATAMATA_MARK,
-    PFLAG_SANCTUAIRE_SOUCHE,
     PIEGE_ACTIF,
     PIEGE_AUCUN,
     RATISSAGE_TACTIQUE_SPEC,
@@ -112,7 +96,6 @@ from engine.state import (
     STEP_2_2_DEF2,
     STEP_3_1_CONSTRUCT,
     STEP_3_2_REVEAL,
-    STEP_4_1_FURTIVITE,
     STEP_4_2_NIDS,
     STEP_5_1_TACTIQUES,
     STEP_5_2_RATISSAGE,
@@ -124,12 +107,14 @@ from engine.state import (
     SYNERGY_META,
     TILE_R_BASE,
     TRACK_LEN,
+    TRIG_ALERTE,
     TRIG_INSECTE,
     TRIG_PARADE,
     TRIG_PIEGEAGE,
-    TRIG_RESONANCE,
     TRIG_REVE,
     TRIG_SABOTAGE,
+    VIGIE_KIND_RANK,
+    VIGIE_KIND_RAY,
     GameState,
     TactiqueSpec,
     code_to_tile_id,
@@ -137,42 +122,41 @@ from engine.state import (
     is_tactique_charge,
     is_tactique_code,
     machine_card_code,
-    machine_threat_key_3_2,
 )
 
 __all__ = (
-    "DEC_BOUCLIER_LISIERE_5_3",
     "DEC_CHOIX_CASE_GARDIEN",
     "DEC_CHOIX_CIBLE_REVE_3_2",
     "DEC_DEPLOIEMENT_NID_4_2",
     "DEC_ENRACINEMENT_6_1",
     "DEC_HUMAIN_CHAMAN_2_1",
     "DEC_LIBERATION_BATISSEUR_3_1",
+    "DEC_LIBERATION_DEPOT_3_1",
     "DEC_MAMMIFERE_DUEL_2",
     "DEC_OISEAU_CHOIX_DE_1_3",
-    "DEC_OISEAU_PERCHOIR_1_1",
-    "DEC_OISEAU_PERCHOIR_2",
-    "DEC_OISEAU_PLUME_2",
+    "DEC_OISEAU_CHOIX_JETON_1_1",
+    "DEC_OISEAU_VIGIE_2",
     "DEC_ORDRE_ATTAQUE_5_1",
     "DEC_ORDRE_CONSTRUCTION_3_1",
     "DEC_ORDRE_NID_4_2",
     "DEC_ORDRE_RATISSAGE_5_2",
+    "DEC_PIEGE_ACCALMIE_5_2",
     "DEC_PLACEMENT_NID_3_1",
     "DEC_POSE_DEFENSEUR_1",
     "DEC_POSE_DEFENSEUR_2",
-    "DEC_POSE_PIEGE_FURTIVITE_4_1",
     "DEC_REPTILE_POSE_CROC_3_2",
     "DEC_REVISION_DEFENSEUR_2",
     "DEC_SABOTAGE_CIBLE_3_2",
     "advance_step2_to_2_2",
     "apply_choice",
     "apply_mammifere_duel_choice",
-    "apply_oiseau_plume_choice",
+    "apply_oiseau_vigie_choice",
     "apply_repousse_finale",
     "apply_step2_def1",
     "apply_step2_def2",
     "clear_step2_pending_wait",
     "compute_parade_seuil",
+    "effective_standing_for_accalmie",
     "ensure_builtin_migration_registered",
     "finish_step2_to_3_1",
     "insert_reve_on_track",
@@ -188,29 +172,28 @@ __all__ = (
     "sweep_gardiens",
 )
 
-# Types canoniques de DecisionRequest (socle v6.4 + accessoires 3+3 épurés + Enracinement Sentinelle)
-DEC_OISEAU_PERCHOIR_1_1: str = "OISEAU_PERCHOIR_1_1"
+# Types canoniques de DecisionRequest v7.0
+DEC_OISEAU_CHOIX_JETON_1_1: str = "OISEAU_CHOIX_JETON_1_1"
 DEC_OISEAU_CHOIX_DE_1_3: str = "OISEAU_CHOIX_DE_1_3"
 DEC_HUMAIN_CHAMAN_2_1: str = "HUMAIN_CHAMAN_2_1"
 DEC_MAMMIFERE_DUEL_2: str = "MAMMIFERE_DUEL_2"
-DEC_OISEAU_PLUME_2: str = "OISEAU_PLUME_2"
-DEC_OISEAU_PERCHOIR_2: str = DEC_OISEAU_PLUME_2
+DEC_OISEAU_VIGIE_2: str = "OISEAU_VIGIE_2"
 DEC_POSE_DEFENSEUR_1: str = "POSE_DEFENSEUR_1"
 DEC_POSE_DEFENSEUR_2: str = "POSE_DEFENSEUR_2"
 DEC_REVISION_DEFENSEUR_2: str = "REVISION_DEFENSEUR_2"
 DEC_ORDRE_CONSTRUCTION_3_1: str = "ORDRE_CONSTRUCTION_3_1"
 DEC_CHOIX_CASE_GARDIEN: str = "CHOIX_CASE_GARDIEN"
+DEC_LIBERATION_BATISSEUR_3_1: str = "LIBERATION_BATISSEUR_3_1"
+DEC_LIBERATION_DEPOT_3_1: str = "LIBERATION_DEPOT_3_1"
+DEC_PLACEMENT_NID_3_1: str = "PLACEMENT_NID_3_1"
 DEC_SABOTAGE_CIBLE_3_2: str = "SABOTAGE_CIBLE_3_2"
 DEC_REPTILE_POSE_CROC_3_2: str = "REPTILE_POSE_CROC_3_2"
 DEC_CHOIX_CIBLE_REVE_3_2: str = "CHOIX_CIBLE_REVE_3_2"
-DEC_POSE_PIEGE_FURTIVITE_4_1: str = "POSE_PIEGE_FURTIVITE_4_1"
-DEC_LIBERATION_BATISSEUR_3_1: str = "LIBERATION_BATISSEUR_3_1"
-DEC_PLACEMENT_NID_3_1: str = "PLACEMENT_NID_3_1"
 DEC_ORDRE_NID_4_2: str = "ORDRE_NID_4_2"
 DEC_DEPLOIEMENT_NID_4_2: str = "DEPLOIEMENT_NID_4_2"
 DEC_ORDRE_ATTAQUE_5_1: str = "ORDRE_ATTAQUE_TACTIQUE_5_1"
 DEC_ORDRE_RATISSAGE_5_2: str = "ORDRE_RATISSAGE_5_2"
-DEC_BOUCLIER_LISIERE_5_3: str = "BOUCLIER_LISIERE_5_3"
+DEC_PIEGE_ACCALMIE_5_2: str = "PIEGE_ACCALMIE_5_2"
 DEC_ENRACINEMENT_6_1: str = "ENRACINEMENT_6_1"
 
 
@@ -224,7 +207,7 @@ def _transition_step(state: GameState, new_step: int) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Règles natives Essaim v6.4 (Déviation ±1, Bouclier de lisière facultatif gouverné par I)
+# Règle native Essaim v7.0 : Déviations d'Insectes ±1 en 3.2 (INV-17)
 # ---------------------------------------------------------------------------
 
 
@@ -233,7 +216,7 @@ def _bug_b_step_queue(state: GameState, start_seat: int) -> None:
         return
     n = state.cfg.n_players
     for s in range(start_seat, n):
-        if state.was_seat_altered_this_turn(s):
+        if state.was_seat_altered_this_turn(s) or state.was_seat_deviated_by_bug_this_turn(s):
             continue
         card, _, _, lec_m, _ = state.get_player_hand(s)
         if not (1 <= card <= 12 and 1 <= lec_m <= TRACK_LEN):
@@ -268,7 +251,7 @@ def _bug_b_step_queue(state: GameState, start_seat: int) -> None:
 
 
 def _bug_b_handler(state: GameState, hook: str, ctx: dict[str, Any]) -> Any:
-    """Règle native Essaim v6.4 (INV-15/21) : en 3.2, défausse 1 Insecte du rang M pour décaler M de ±1."""
+    """Règle native Essaim v7.0 : en 3.2, défausse 1 Insecte du rang M pour décaler M de ±1."""
     if not state.cfg.has_insectes_peuple:
         return None
     if hook == HOOK_3_2_REVELATION:
@@ -282,7 +265,6 @@ def _bug_b_handler(state: GameState, hook: str, ctx: dict[str, Any]) -> Any:
         trk_b = _get_active_telemetry()
         if trk_b is not None:
             trk_b.on_bug_3_2_decision(choice)
-        # Empiler la suite de la file AVANT sweep_gardiens pour préserver l'ordre chronologique
         push_continuation_sequence(state, (("BUG_B_CONTINUE_3_2", s_int + 1),))
         if choice in ("M_MOINS_1", "M_PLUS_1"):
             bugs = state.get_bugs_at_case(c_int)
@@ -291,7 +273,7 @@ def _bug_b_handler(state: GameState, hook: str, ctx: dict[str, Any]) -> Any:
                 _record_phys_ops(state, 1)
                 delta = -1 if choice == "M_MOINS_1" else 1
                 prim_permutation_piste(
-                    state, "SHIFT_LECTURE_M", seat=s_int, delta_m=delta, rebind_tactique=False
+                    state, "SHIFT_LECTURE_M", seat=s_int, delta_m=delta, rebind_tactique=True
                 )
                 state.mark_seat_deviated_by_bug_this_turn(s_int)
                 card, _, _, new_m, _ = state.get_player_hand(s_int)
@@ -316,19 +298,12 @@ def _bug_b_handler(state: GameState, hook: str, ctx: dict[str, Any]) -> Any:
     return None
 
 
-def _colonie_b_handler(_state: GameState, _hook: str, _ctx: dict[str, Any]) -> None:
-    """SLOT_COLONISATION_GARDIENS.B (Bouclier de lisière facultatif v6.4) : résolu nativement en 5.3."""
-    return
-
-
 def ensure_builtin_migration_registered() -> None:
-    """Garantit l'enregistrement des 2 slots Essaim scellés (Bug=B, Colonie=B) sur le bus."""
+    """Garantit l'enregistrement du slot Essaim natif `SLOT_BUG_CERVEAU:B`."""
     if get_tile_registration("SLOT_BUG_CERVEAU", "B") is None:
         register_tile(
             "SLOT_BUG_CERVEAU", "B", hooks=(HOOK_3_2_REVELATION, HOOK_EFFECT_RESUME)
         )(_bug_b_handler)
-    if get_tile_registration("SLOT_COLONISATION_GARDIENS", "B") is None:
-        register_tile("SLOT_COLONISATION_GARDIENS", "B", hooks=())(_colonie_b_handler)
 
 
 ensure_builtin_migration_registered()
@@ -336,8 +311,18 @@ __import__("engine.effects")
 
 
 # ---------------------------------------------------------------------------
-# Piste des Gardiens directe v6.4 (0 balayage, 0 reprise arrière, Résonance au dernier pari, INV-09)
+# Piste-horloge directe v7.0 (6 icônes, 0 pari, inclinaison à 90°, INV-10)
 # ---------------------------------------------------------------------------
+
+
+def _freeze_event_ctx(event_ctx: dict[str, Any] | None) -> tuple[tuple[str, Any], ...]:
+    if not event_ctx:
+        return ()
+    return tuple(
+        (str(k), v)
+        for k, v in event_ctx.items()
+        if isinstance(v, (int, str, bool, float, tuple, type(None)))
+    )
 
 
 def _sweep_gardiens_from(
@@ -345,55 +330,34 @@ def _sweep_gardiens_from(
     start_case: int,
     in_combat: bool,
     opened_total: int,
-    resonance_fired: bool = False,
+    frozen_event_ctx: tuple[tuple[str, Any], ...] = (),
 ) -> int:
-    """Résout directement les icônes allumées `start_case..5` (1 passage, sans reprise arrière),
-    puis l'icône 6 (Résonance) au plus 1 fois pour cette vague si un dernier pari a glissé (INV-09).
-    """
-    for case_num in range(start_case, TRACK_LEN):
+    """Active directement tout Gardien droit présent sur une icône allumée `start_case..6` (INV-10)."""
+    event_dict = dict(frozen_event_ctx) if frozen_event_ctx else None
+    for case_num in range(start_case, TRACK_LEN + 1):
         if state.is_trigger_lit(case_num):
             state.clear_trigger(case_num)
-            g_num, _ = state.get_gardien_at_case(case_num)
-            if g_num > 0 and state.count_gardien_pari_defenders_at_case(case_num) >= 1:
+            g_num, tilted = state.get_gardien_at_case(case_num)
+            if g_num > 0 and not tilted:
                 opened_total += 1
                 resume_frame = (
                     "RESUME_SWEEP_GARDIENS",
                     case_num + 1,
                     1 if in_combat else 0,
                     opened_total,
-                    1 if resonance_fired else 0,
+                    frozen_event_ctx,
                 )
                 push_continuation_sequence(state, (resume_frame,))
                 prim_partage_info_etat_gardien(
-                    state, "MARK_GARDIEN_OPENED", case_1_6=case_num
+                    state,
+                    "TRIGGER_GARDIEN_AT_ICON",
+                    case_1_6=case_num,
+                    event_ctx=event_dict,
                 )
                 if state._continuation and state._continuation[0] == resume_frame:
                     state._continuation.pop(0)
                 else:
                     return opened_total
-
-    # Icône 6 (Résonance) : 1 seule activation par vague si au moins un dernier pari a été glissé
-    if start_case <= TRIG_RESONANCE and not resonance_fired and state.is_trigger_lit(TRIG_RESONANCE):
-        state.clear_trigger(TRIG_RESONANCE)
-        resonance_fired = True
-        g_num, _ = state.get_gardien_at_case(TRIG_RESONANCE)
-        if g_num > 0 and state.count_gardien_pari_defenders_at_case(TRIG_RESONANCE) >= 1:
-            opened_total += 1
-            resume_frame = (
-                "RESUME_SWEEP_GARDIENS",
-                TRIG_RESONANCE + 1,
-                1 if in_combat else 0,
-                opened_total,
-                1,
-            )
-            push_continuation_sequence(state, (resume_frame,))
-            prim_partage_info_etat_gardien(
-                state, "MARK_GARDIEN_OPENED", case_1_6=TRIG_RESONANCE
-            )
-            if state._continuation and state._continuation[0] == resume_frame:
-                state._continuation.pop(0)
-            else:
-                return opened_total
 
     state.triggers_lit = 0
     trk = _get_active_telemetry()
@@ -408,8 +372,13 @@ def _sweep_gardiens_from(
     return opened_total
 
 
-def sweep_gardiens(state: GameState, *, telemetry: Any | None = None) -> int:
-    """Activation directe de l'icône allumée (1..5, sans reprise arrière) puis Résonance (6) 1 fois max (INV-09)."""
+def sweep_gardiens(
+    state: GameState,
+    *,
+    event_ctx: dict[str, Any] | None = None,
+    telemetry: Any | None = None,
+) -> int:
+    """Activation directe de la Piste-horloge (icônes 1..6, inclinaison à 90°, INV-10)."""
     prev_trk = _set_active_telemetry(telemetry) if telemetry is not None else None
     try:
         if state.cfg.mode == 1:
@@ -418,45 +387,40 @@ def sweep_gardiens(state: GameState, *, telemetry: Any | None = None) -> int:
         if state.triggers_lit == 0:
             return 0
         in_combat = state.step in (STEP_5_1_TACTIQUES, STEP_5_2_RATISSAGE)
-        return _sweep_gardiens_from(state, 1, in_combat, 0, False)
+        return _sweep_gardiens_from(
+            state, 1, in_combat, 0, _freeze_event_ctx(event_ctx)
+        )
     finally:
         if telemetry is not None:
             _set_active_telemetry(prev_trk)
 
 
 # ---------------------------------------------------------------------------
-# Gouvernance & aides Étape 2 (Anti-blocage + Furtivité 4 slots + Ticks 1..3)
+# Gouvernance & aides Étape 2 (Forêt, Frontières, Rêves, Dépôt — zéro Furtivité/Pari)
 # ---------------------------------------------------------------------------
 
 
 def _governor_for_peuple(state: GameState, peuple_code: str) -> int:
     seat = state.cfg.seat_of_peuple(peuple_code)
-    return seat if seat is not None else state.coordonnateur
+    return seat if seat is not None else 0
 
 
-# Tables immuables pré-allouées de cibles et d'options pour éviter ~2M d'allocations de tuples / 1k parties
+# Tables immuables pré-allouées de cibles (zéro allocation de tuples dans les boucles chaudes)
 _FORET_TARGETS: tuple[tuple[tuple[str, int, int], ...], ...] = tuple(
     tuple(("FORET", r, p) for p in range(MAX_P + 1)) for r in range(MAX_N)
-)
-_FURT_TARGETS: tuple[tuple[tuple[str, int, int], tuple[str, int, int]], ...] = tuple(
-    (("FURTIVITE", r_idx, FURT_RIVE_PIEGE), ("FURTIVITE", r_idx, FURT_RIVE_SABOTAGE))
-    for r_idx in range(MAX_N)
 )
 _LIS_TARGETS: tuple[tuple[str, int], ...] = tuple(
     ("LISIERE", slot_idx) for slot_idx in range(NUM_SYNERGY_SLOTS)
 )
-_GARDIEN_PARI_TARGETS: tuple[tuple[str, int], ...] = tuple(
-    ("GARDIEN_PARI", case_c) for case_c in range(TRACK_LEN + 1)
-)
 _REVE_ACTIVATION_TARGETS: tuple[tuple[str, int], ...] = tuple(
     ("REVE_ACTIVATION", case_c) for case_c in range(TRACK_LEN + 1)
 )
+_DEPOT_TARGET: tuple[str] = ("DEPOT",)
 _ALL_CANONICAL_TARGETS: tuple[tuple[Any, ...], ...] = (
     tuple(t for row in _FORET_TARGETS for t in row[1:])
-    + tuple(t for pair in _FURT_TARGETS for t in pair)
     + _LIS_TARGETS
-    + _GARDIEN_PARI_TARGETS[1:]
     + _REVE_ACTIVATION_TARGETS[1:]
+    + (_DEPOT_TARGET,)
 )
 _DEF2_DEFINITIF_WRAP: dict[tuple[Any, ...], tuple[str, tuple[Any, ...]]] = {
     t: ("POSER_DEFINITIF", t) for t in _ALL_CANONICAL_TARGETS
@@ -468,10 +432,9 @@ _RAYS_BY_N: tuple[tuple[int, ...], ...] = tuple(tuple(range(k)) for k in range(M
 _LIS_SLOTS_BY_N: tuple[tuple[int, ...], ...] = tuple(
     tuple(range(2 * k)) for k in range(MAX_N + 1)
 )
-_DEF1_LOCAL_RANGES: dict[tuple[int, int], tuple[tuple[int, ...], tuple[int, ...], tuple[int, ...]]] = {
+_DEF1_LOCAL_RANGES: dict[tuple[int, int], tuple[tuple[int, ...], tuple[int, ...]]] = {
     (n_val, s_val): (
         (s_val,),
-        (s_val, (s_val - 1) % n_val),
         (s_val * 2, s_val * 2 + 1, ((s_val - 1) % n_val) * 2, ((s_val - 1) % n_val) * 2 + 1),
     )
     for n_val in range(3, MAX_N + 1)
@@ -489,31 +452,27 @@ def _current_def_canonical_spot(state: GameState, seat: int, def_idx: int) -> tu
     raw = state.get_player_def_loc_raw(seat, def_idx)
     if raw == 0:
         return None
-    kind, a, b, c = state.decode_def_loc(raw)
+    kind, a, b, _ = state.decode_def_loc(raw)
     if kind == "FORET":
         return _FORET_TARGETS[a][b]
-    if kind == "FURTIVITE":
-        return _FURT_TARGETS[a][c // 2]
     if kind == "LISIERE":
         return _LIS_TARGETS[a]
-    if kind == "GARDIEN_PARI":
-        return _GARDIEN_PARI_TARGETS[a]
     if kind == "REVE_ACTIVATION":
         return _REVE_ACTIVATION_TARGETS[a]
+    if kind == "DEPOT":
+        return _DEPOT_TARGET
     return None
 
 
 def is_tile_placeable(state: GameState, slot_idx: int) -> bool:
-    """Vrai si la tuile de lisière `slot_idx` possède au moins 1 emplacement légal sur le plateau (INV-19)."""
+    """Vrai si la tuile de frontière `slot_idx` possède au moins 1 emplacement d'accueil libre (INV-15)."""
     if state.cfg.mode < 2 or not (0 <= slot_idx < 2 * state.cfg.n_players):
         return False
     tile_id = state.cfg.lisiere_slots[slot_idx]
     fam, _, _ = SYNERGY_META[tile_id]
     if fam == FAMILLE_GARDIEN:
-        for c in range(1, TRACK_LEN + 1):
-            if state.get_gardien_at_case(c)[0] == 0:
-                return True
-        return False
+        allowed = GARDIEN_ALLOWED_ICONS[tile_id]
+        return any(state.get_gardien_at_case(c)[0] == 0 for c in allowed)
     if fam == FAMILLE_REVE:
         for i in range(TRACK_LEN):
             if not is_reve_code(state.get_tactique_at_rank(i)):
@@ -558,17 +517,18 @@ def _list_legal_targets_impl(
         extra_targets = tuple(portee_ctx.get("extra_targets", ()))
 
     all_rays = _RAYS_BY_N[n]
-    # Humains (H) : le pion Tambour peut aussi être posé en 2.1 sur une parcelle de n'importe quel autre Peuple (INV-20)
+    # Humains (H) : le pion Tambour a accès à tout rayon dès le 1er temps (INV-03)
     is_humain_tambour_2_1 = (
         is_first_defender
         and state.cfg.accessories_enabled
         and state.cfg.peuples[seat] == "H"
         and state.get_humain_chaman_archetype(0) in (CHAMAN_NONE, CHAMAN_TAMBOUR)
     )
+    own_ray_all_routes = is_first_defender and state.first_non_razed_from_border(seat) is None
 
     if not use_global:
-        rays, _, lis_slots = _DEF1_LOCAL_RANGES[(n, seat)]
-        if is_humain_tambour_2_1:
+        rays, lis_slots = _DEF1_LOCAL_RANGES[(n, seat)]
+        if is_humain_tambour_2_1 or own_ray_all_routes:
             rays = all_rays
     else:
         rays = all_rays
@@ -576,14 +536,14 @@ def _list_legal_targets_impl(
 
     targets: list[tuple[Any, ...]] = []
 
-    # 1. Parcelles Forêt non rasées (rayon local en 2.1 ou tous les rayons si Tambour H / 2.2)
+    # 1. Parcelles Forêt non rasées
     for r in rays:
         f_row = _FORET_TARGETS[r]
         for p in range(1, p_max + 1):
             if not state.is_route_forestiere(r, p):
                 targets.append(f_row[p])
 
-    # 2. Tuiles de Synergie en lisière (interdit de compléter/poser une tuile impossible à placer, INV-19)
+    # 2. Tuiles de Synergie en frontière (interdit si emplacement d'accueil indisponible, INV-15)
     if state.cfg.mode >= 2:
         for slot_idx in lis_slots:
             st, nb = state.get_lisiere_tile_state(slot_idx)
@@ -593,34 +553,15 @@ def _list_legal_targets_impl(
             if st == LISIERE_UNCONSTRUCTED and nb < 2 and is_tile_placeable(state, slot_idx):
                 targets.append(cand_l)
 
-    # 3. Furtivité v6.4 (« Chaud vs Calme » + Effet Sentinelle sur Rive Sabotage, INV-14)
-    for r_idx in all_rays:
-        if not state.is_ray_furtivite_open(r_idx):
-            continue
-        pair = _FURT_TARGETS[r_idx]
-        for rv in (FURT_RIVE_PIEGE, FURT_RIVE_SABOTAGE):
-            cap_rv = state.get_furtivite_rive_capacity(r_idx, rv)
-            d_rv = state.get_furtivite_nb_def_rive(r_idx, 1, rv)
-            if own_spot == pair[rv]:
-                d_rv -= 1
-            if d_rv < cap_rv:
-                targets.append(pair[rv])
+    # 3. Dépôt de Sabotage (ouvert en 2.1 ET en 2.2 tant qu'il porte >= 1 Sabotage et < 2 occupants, INV-04 / INV-15)
+    if state.depot_sabotage_stock >= 1:
+        occ = state.get_depot_total_occupancy()
+        if own_spot == _DEPOT_TARGET:
+            occ = max(0, occ - 1)
+        if occ < DEPOT_CAP:
+            targets.append(_DEPOT_TARGET)
 
-    # 4. Pari d'activation des Gardiens (réservé au 2e Défenseur en 2.2, Mode >= 2, >= 1 Animal Sauvage)
-    if not is_first_defender and state.cfg.mode >= 2 and state.cfg.nb_animaux_sauvages >= 1:
-        for c_num in range(1, TRACK_LEN + 1):
-            g_num, _ = state.get_gardien_at_case(c_num)
-            if g_num == 0:
-                continue
-            cand_pari = _GARDIEN_PARI_TARGETS[c_num]
-            cnt_case = state.count_gardien_pari_defenders_at_case(c_num)
-            if own_spot == cand_pari:
-                cnt_case = max(0, cnt_case - 1)
-            if cnt_case >= GARDIEN_BET_CAP:
-                continue
-            targets.append(cand_pari)
-
-    # 5. Activation de Rêve sur la Réglette (ouverte en 2.1 ET en 2.2, Mode >= 2)
+    # 4. Activation de Rêve sur la Réglette (ouverte en 2.1 ET en 2.2, Mode >= 2)
     if state.cfg.mode >= 2:
         for c_num in range(1, TRACK_LEN + 1):
             if is_reve_code(state.get_tactique_at_rank(c_num - 1)):
@@ -631,8 +572,7 @@ def _list_legal_targets_impl(
             if ext_t not in targets:
                 targets.append(ext_t)
 
-    # Repli 2.1 strict (INV-19) : UNIQUEMENT si le joueur n'a AUCUN coup légal au 1er temps de pose,
-    # autorise la pose du 1er Défenseur sur une parcelle forêt d'un allié (sans jamais exposer GARDIEN_PARI).
+    # Repli ultime anti-blocage si 0 cible
     if not targets and is_first_defender and not use_global:
         for r in all_rays:
             f_row = _FORET_TARGETS[r]
@@ -650,7 +590,7 @@ def list_legal_targets(
     is_first_defender: bool,
     exclude_own_def2: bool = False,
 ) -> tuple[tuple[Any, ...], ...]:
-    """Énumère toutes les poses légales (INV-19, Tambour H, zéro tuile inplaçable) pour un Défenseur de `seat`."""
+    """Énumère toutes les poses légales v7.0 (Forêt, Frontières plaçables, Dépôt, Rêves)."""
     return _list_legal_targets_impl(
         state,
         seat,
@@ -665,20 +605,14 @@ def _apply_defender_target(
     kind = target[0]
     if kind == "FORET":
         _, r, p = target
-        state.place_defender_foret(seat, def_idx, int(r), int(p), face)
-        _record_phys_ops(state, 1)
-    elif kind == "FURTIVITE":
-        _, ray_idx, rive = target
-        state.place_defender_furtivite(seat, def_idx, int(ray_idx), int(rive), face)
+        state.place_defender_foret(seat, def_idx, int(r), int(p), face, couche=False)
         _record_phys_ops(state, 1)
     elif kind == "LISIERE":
         _, slot_idx = target
         state.place_defender_lisiere_tile(seat, def_idx, int(slot_idx), face)
         _record_phys_ops(state, 1)
-    elif kind == "GARDIEN_PARI":
-        assert def_idx == 1, "Seul le 2e Défenseur peut cibler GARDIEN_PARI"
-        _, case_c = target
-        state.place_defender_gardien_pari(seat, int(case_c), face)
+    elif kind == "DEPOT":
+        state.place_defender_depot(seat, def_idx, face)
         _record_phys_ops(state, 1)
     elif kind == "REVE_ACTIVATION":
         _, case_c = target
@@ -694,7 +628,6 @@ def _apply_defender_target(
 def apply_mammifere_duel_choice(
     state: GameState, place_defi: bool, ray: int, p: int
 ) -> None:
-    """Applique le choix du joueur Mammifère (M) de poser/déplacer le jeton Duel face DEFI sur (ray, p)."""
     if not state.cfg.accessories_enabled or state.cfg.seat_of_peuple("M") is None:
         return
     if place_defi and not state.is_route_forestiere(ray, p):
@@ -702,29 +635,27 @@ def apply_mammifere_duel_choice(
         _record_phys_ops(state, 1)
 
 
-def apply_oiseau_plume_choice(state: GameState, choice: Any) -> None:
-    """Applique la pose ou l'ajustement du Perchoir de Vigie orientable par O ('PASSER' ou (face, kind, idx))."""
+def apply_oiseau_vigie_choice(state: GameState, choice: Any) -> None:
+    """Applique la pose ou l'ajustement de la Vigie sans polarité par O ('PASSER' ou (kind, idx))."""
     if not state.cfg.accessories_enabled or state.cfg.seat_of_peuple("O") is None:
         return
     if choice == "PASSER" or choice is None:
         return
-    face, kind, idx = choice
-    state.set_oiseau_perchoir_signal(int(face), int(kind), int(idx), locked=False)
+    kind, idx = choice
+    state.set_vigie_signal(True, int(kind), int(idx), locked=False)
     _record_phys_ops(state, 1)
 
 
-def _list_oiseau_plume_options(state: GameState) -> tuple[Any, ...]:
+def _list_oiseau_vigie_options(state: GameState) -> tuple[Any, ...]:
     opts: list[Any] = ["PASSER"]
-    for face in (PERCHOIR_CHAUD, PERCHOIR_CALME):
-        for r in range(state.cfg.n_players):
-            opts.append((face, PERCHOIR_KIND_RAY, r))
-        for k in range(TRACK_LEN):
-            opts.append((face, PERCHOIR_KIND_RANK, k))
+    for r in range(state.cfg.n_players):
+        opts.append((VIGIE_KIND_RAY, r))
+    for k in range(TRACK_LEN):
+        opts.append((VIGIE_KIND_RANK, k))
     return tuple(opts)
 
 
 def clear_step2_pending_wait(state: GameState) -> None:
-    """Purge une attente séquentielle 2.1/2.2 (y compris accessoires H/M/O) pour piloter l'Étape 2 en Ticks."""
     if not state._continuation or state._continuation[0][0] != "WAIT_DECISION":
         return
     req = state._continuation[0][1]
@@ -734,7 +665,7 @@ def clear_step2_pending_wait(state: GameState) -> None:
         DEC_REVISION_DEFENSEUR_2,
         DEC_HUMAIN_CHAMAN_2_1,
         DEC_MAMMIFERE_DUEL_2,
-        DEC_OISEAU_PLUME_2,
+        DEC_OISEAU_VIGIE_2,
     ):
         state._continuation.pop(0)
         if state._continuation and state._continuation[0][0] in (
@@ -743,13 +674,12 @@ def clear_step2_pending_wait(state: GameState) -> None:
             "STEP2_REV_QUEUE",
             "APPLY_HUMAIN_CHAMAN_2_1",
             "APPLY_MAMMIFERE_DUEL_2",
-            "APPLY_OISEAU_PLUME_2",
+            "APPLY_OISEAU_VIGIE_2",
         ):
             state._continuation.pop(0)
 
 
 def advance_step2_to_2_2(state: GameState, *, telemetry: Any | None = None) -> None:
-    """Clôture proprement 2.1 pilotée par Ticks et ouvre 2.2."""
     prev_trk = _set_active_telemetry(telemetry) if telemetry is not None else None
     try:
         clear_step2_pending_wait(state)
@@ -761,7 +691,6 @@ def advance_step2_to_2_2(state: GameState, *, telemetry: Any | None = None) -> N
 
 
 def finish_step2_to_3_1(state: GameState, *, telemetry: Any | None = None) -> None:
-    """Verrouille simultanément tous les 2es Défenseurs en place et passe à l'Étape 3.1."""
     prev_trk = _set_active_telemetry(telemetry) if telemetry is not None else None
     try:
         clear_step2_pending_wait(state)
@@ -780,14 +709,12 @@ def apply_step2_def1(
     check_legal: bool = True,
     telemetry: Any | None = None,
 ) -> None:
-    """API publique (bots & moteur) : pose le 1er Défenseur d'un siège sur face définitive."""
     prev_trk = _set_active_telemetry(telemetry) if telemetry is not None else None
     try:
         if check_legal:
             legal = list_legal_targets(state, seat, is_first_defender=True)
             if legal:
                 assert target in legal, f"Cible 2.1 illégale pour siège {seat} : {target}"
-        # Humains (H) : si appelé directement par un bot tick sans pré-choix explicite, déduit l'archétype du binôme
         if (
             state.cfg.accessories_enabled
             and state.cfg.peuples[seat] == "H"
@@ -807,7 +734,7 @@ def apply_step2_def1(
             t_kind = str(target[0])
             trk.on_step2_def1_placed(t_kind)
             if t_kind in ("FORET", "LISIERE"):
-                rays_loc, _, slots_loc = _DEF1_LOCAL_RANGES[(state.cfg.n_players, seat)]
+                rays_loc, slots_loc = _DEF1_LOCAL_RANGES[(state.cfg.n_players, seat)]
                 is_h_tambour = (
                     state.cfg.accessories_enabled
                     and state.cfg.peuples[seat] == "H"
@@ -832,10 +759,6 @@ def apply_step2_def2(
     check_legal: bool = True,
     telemetry: Any | None = None,
 ) -> bool:
-    """API publique (bots & moteur) : pose ou révise le 2e Défenseur d'un siège.
-
-    Retourne True si un déplacement physique a eu lieu (utile pour le suivi des passes 2.2).
-    """
     prev_trk = _set_active_telemetry(telemetry) if telemetry is not None else None
     try:
         act_type, target = action
@@ -846,7 +769,7 @@ def apply_step2_def2(
         if act_type == "VERROUILLER_DEFINITIF":
             state.flip_defender2_to_definitif_in_place(seat)
             if state.cfg.accessories_enabled and state.cfg.peuples[seat] == "O":
-                state.lock_oiseau_plume()
+                state.lock_vigie_signal()
             _record_phys_ops(state, 1)
             if telemetry is not None:
                 telemetry.record_player_decision(state, seat)
@@ -864,7 +787,7 @@ def apply_step2_def2(
                 assert target in legal, f"Cible 2.2 illégale pour siège {seat} : {target}"
         _apply_defender_target(state, seat, 1, target, face)
         if face == FACE_DEFINITIF and state.cfg.accessories_enabled and state.cfg.peuples[seat] == "O":
-            state.lock_oiseau_plume()
+            state.lock_vigie_signal()
         if telemetry is not None:
             telemetry.record_player_decision(state, seat)
         moved = prev_spot != target
@@ -879,16 +802,14 @@ def apply_step2_def2(
 
 
 def lock_all_def2_in_place(state: GameState) -> None:
-    """Retournement simultané sur place de tous les 2es Défenseurs encore en réflexion,
-    figeant la Plume de Vigie (INV-03) et enregistrant toute tentative d'Éveil.
-    """
+    """Verrouille tous les 2es Défenseurs en place, fige la Vigie (INV-03) et note l'éligibilité Éveil."""
     flipped = 0
     for s in range(state.cfg.n_players):
         if state.get_player_def_loc_raw(s, 1) != 0 and not state.is_player_def2_definitif(s):
             state.flip_defender2_to_definitif_in_place(s)
             flipped += 1
     if state.cfg.accessories_enabled and state.cfg.seat_of_peuple("O") is not None:
-        state.lock_oiseau_plume()
+        state.lock_vigie_signal()
     if flipped > 0:
         _record_phys_ops(state, flipped)
 
@@ -897,38 +818,34 @@ def lock_all_def2_in_place(state: GameState) -> None:
         if trk is not None:
             trk.on_step2_locked_summary(state)
             if state.is_eveil_attempt_eligible():
-                f1_bet = sum(
-                    1
-                    for c_i in range(1, TRACK_LEN + 1)
-                    if state.get_gardien_at_case(c_i)[0] > 0
-                    and state.get_gardien_at_case(c_i)[1] == 1
-                    and state.count_gardien_pari_defenders_at_case(c_i) >= 1
-                )
-                if (
-                    state.count_face2_gardiens_on_track() + f1_bet
-                    >= state.cfg.nb_animaux_sauvages + 1
-                ):
+                # Compter Gardiens déjà en piste + ceux prêts à construire en 3.1
+                g_ready = 0
+                for idx in range(2 * state.cfg.n_players):
+                    if (
+                        state.get_lisiere_tile_state(idx) == (LISIERE_UNCONSTRUCTED, 2)
+                        and SYNERGY_META[state.cfg.lisiere_slots[idx]][0] == FAMILLE_GARDIEN
+                    ):
+                        g_ready += 1
+                if state.count_gardiens_on_track() + g_ready >= state.cfg.nb_animaux_sauvages + 1:
                     trk.on_reveil_attempt(state)
 
     state.step2_locked = True
 
 
 # ---------------------------------------------------------------------------
-# Étape 3.1 : Insertion d'un Rêve & Constructions obligatoires
+# Étape 3.1 : Constructions, Bonus 3J & Dépôt de Sabotage
 # ---------------------------------------------------------------------------
 
 
 def insert_reve_on_track(state: GameState, r_num: int) -> int | None:
-    """Pose un Rêve construit par-dessus la case libre la plus à droite (6, puis 5, ...).
-    Aucune Tactique n'est éjectée (piste fixe T1..T6 imprimée en dur).
-    """
+    """Pose un Rêve construit sur le rang libre de Rêve le plus à droite (6, 5, ...)."""
     assert 1 <= r_num <= 10
     target_idx: int | None = None
     for idx in range(TRACK_LEN - 1, -1, -1):
         if not is_reve_code(state.get_tactique_at_rank(idx)):
             target_idx = idx
             break
-    assert target_idx is not None, "Aucune case libre sur la piste pour poser le Rêve"
+    assert target_idx is not None, "Aucune case libre sur la Réglette pour poser le Rêve"
     state.set_tactique_at_rank(target_idx, TILE_R_BASE + r_num)
     _record_phys_ops(state, 1)
     return None
@@ -946,84 +863,144 @@ def _tracked_builders_on_slot(state: GameState, slot_idx: int) -> list[tuple[int
     return out
 
 
-def _send_slot_builders_to_waiting(state: GameState, slot_idx: int) -> None:
-    """Couche tous les bâtisseurs restants de la tuile construite « en attente » devant leur propriétaire (INV-19)."""
+def _send_slot_builders_to_waiting(
+    state: GameState, slot_idx: int, *, keep_unconstructed: bool = False
+) -> None:
     tracked = _tracked_builders_on_slot(state, slot_idx)
     for s, d in tracked:
         state.mark_defender_waiting(s, d)
-    state.set_lisiere_tile_state(slot_idx, LISIERE_CONSTRUCTED, 0)
+    new_st = LISIERE_UNCONSTRUCTED if keep_unconstructed else LISIERE_CONSTRUCTED
+    state.set_lisiere_tile_state(slot_idx, new_st, 0)
     if tracked:
         _record_phys_ops(state, len(tracked))
 
 
-def _valid_adjacent_first_parcels_3_1(
+def _valid_frontier_parcels_3_1(
     state: GameState, slot_idx: int
 ) -> tuple[tuple[int, int], ...]:
+    """INV-15 v7.0 : à 3J, toute parcelle non-Route de l'un des 2 rayons de cette frontière."""
     lisiere_idx = slot_idx // 2
     r0 = lisiere_idx
     r1 = (lisiere_idx + 1) % state.cfg.n_players
-    valid_rays: list[tuple[int, int]] = []
+    valid: list[tuple[int, int]] = []
     for r in (r0, r1):
-        p_first = state.first_non_razed_from_border(r)
-        if p_first is not None and (r, p_first) not in valid_rays:
-            valid_rays.append((r, p_first))
-    return tuple(valid_rays)
+        for p in range(1, state.cfg.p_max + 1):
+            if not state.is_route_forestiere(r, p) and (r, p) not in valid:
+                valid.append((r, p))
+    return tuple(valid)
 
 
 def _liberation_options_one(
     state: GameState, slot_idx: int
 ) -> tuple[tuple[int, int, int, int], ...]:
-    """Options de libération d'1 bâtisseur : (b_seat, b_def_idx, ray, p_first)."""
-    valid_rays = _valid_adjacent_first_parcels_3_1(state, slot_idx)
-    if not valid_rays:
+    """Options de libération 3J d'1 des 2 bâtisseurs : `(b_seat, b_def_idx, ray, p)`."""
+    valid_parcels = _valid_frontier_parcels_3_1(state, slot_idx)
+    if not valid_parcels:
         return ()
-
     tracked = _tracked_builders_on_slot(state, slot_idx)
     opts: list[tuple[int, int, int, int]] = []
     if tracked:
         for b_seat, b_def in tracked:
-            for r, p_first in valid_rays:
-                opts.append((b_seat, b_def, r, p_first))
+            for r, p in valid_parcels:
+                opts.append((b_seat, b_def, r, p))
     else:
         _, nb = state.get_lisiere_tile_state(slot_idx)
         if nb >= 1:
-            for r, p_first in valid_rays:
-                opts.append((-1, 0, r, p_first))
+            for r, p in valid_parcels:
+                opts.append((-1, 0, r, p))
     return tuple(opts)
 
 
-def _apply_builder_liberation(state: GameState, slot_idx: int, choice: tuple[int, int, int, int]) -> None:
-    b_seat, b_def, r, p_first = choice
+def _apply_builder_liberation(
+    state: GameState, slot_idx: int, choice: tuple[int, int, int, int]
+) -> None:
+    b_seat, b_def, r, p = choice
     if b_seat >= 0:
-        state.place_defender_foret(b_seat, b_def, r, p_first, FACE_DEFINITIF)
+        state.place_defender_foret(b_seat, b_def, r, p, FACE_DEFINITIF, couche=False)
     else:
         st, nb = state.get_lisiere_tile_state(slot_idx)
         state.set_lisiere_tile_state(slot_idx, st, max(0, nb - 1))
-        state.set_parcel_defenseurs(r, p_first, state.get_parcel_defenseurs(r, p_first) + 1)
+        state.set_parcel_defenseurs(r, p, state.get_parcel_defenseurs(r, p) + 1)
     _record_phys_ops(state, 1)
     trk = _get_active_telemetry()
     if trk is not None and state.cfg.n_players == 3:
         trk.ok_liberation_batisseur_3j += 1
 
 
+def _resolve_depot_3_1(state: GameState) -> DecisionRequest | None:
+    """Résout le Dépôt de Sabotage en 3.1 avant ouverture des paravents (INV-04 / INV-15)."""
+    if state.depot_sabotage_stock < 1 or state.get_depot_total_occupancy() < DEPOT_CAP:
+        return None
+    verb_semer_au_sac(state, "SABOTAGE", 1)
+    ins_disc = state.depot_insects
+    if ins_disc > 0:
+        state.depot_insects = 0
+        _record_phys_ops(state, ins_disc)
+    trk = _get_active_telemetry()
+    if trk is not None:
+        trk.depot_activations += 1
+
+    defs = state.list_defenders_on_depot()
+    last = state.get_depot_last_placer()
+    state.clear_depot_last_placer()
+
+    # Bonus 3J : uniquement lorsque 2 Défenseurs occupent le Dépôt (INV-15 / INV-18)
+    if state.cfg.n_players == 3 and len(defs) == 2:
+        second = last if (last is not None and last in defs) else defs[-1]
+        first = defs[0] if defs[1] == second else defs[1]
+        state.mark_defender_waiting(first[0], first[1])
+        _record_phys_ops(state, 1)
+        s2, d2 = second
+        own_parcels = tuple(
+            (s2, p)
+            for p in range(1, state.cfg.p_max + 1)
+            if not state.is_route_forestiere(s2, p)
+        )
+        if not own_parcels:
+            state.mark_defender_waiting(s2, d2)
+            _record_phys_ops(state, 1)
+            return None
+        if len(own_parcels) == 1:
+            r2, p2 = own_parcels[0]
+            state.place_defender_foret(s2, d2, r2, p2, FACE_DEFINITIF, couche=False)
+            _record_phys_ops(state, 1)
+            if trk is not None:
+                trk.ok_liberation_batisseur_3j += 1
+            return None
+        req_dep = DecisionRequest(
+            decideur=s2,
+            decision_type=DEC_LIBERATION_DEPOT_3_1,
+            options=own_parcels,
+            context={"seat": s2, "def_idx": d2, "tour": state.tour},
+        )
+        push_continuation_sequence(
+            state,
+            (
+                ("WAIT_DECISION", req_dep),
+                ("APPLY_LIBERATION_DEPOT_3_1", s2, d2),
+            ),
+        )
+        return req_dep
+
+    for s, d in defs:
+        state.mark_defender_waiting(s, d)
+    if defs:
+        _record_phys_ops(state, len(defs))
+    return None
+
+
 def rebind_step_3_2_hand(state: GameState, seat: int) -> None:
-    """Recalcule la liaison Tactique d'un siège en 3.2 après modification de sa lecture M (ex: G6 A)."""
     card, d1, d2, lec_m, _ = state.get_player_hand(seat)
-    if 1 <= card <= 12 and 1 <= lec_m <= 6:
-        code_m = state.get_tactique_at_rank(lec_m - 1)
-        if is_tactique_code(code_m):
-            state.set_player_hand(seat, card, d1, d2, lec_m, code_m)
-        else:
-            state.set_player_hand(seat, card, d1, d2, lec_m, 0)
+    if 1 <= card <= 12 and 1 <= lec_m <= TRACK_LEN:
+        state.set_player_hand(seat, card, d1, d2, lec_m, lec_m)
 
 
 # ---------------------------------------------------------------------------
-# Étape 4.1 & Étape 5 : Attaques d'un seul tenant, Parades, Accessoires & Routes
+# Étape 5 : Attaques, Parades, Posture, Pièges d'Accalmie & Routes
 # ---------------------------------------------------------------------------
 
 
 def is_machine_active_this_turn(state: GameState, ray: int, m_type: int) -> bool:
-    """Vrai si la machine est en Ratissage ou activée par un jeton non Étouffé/non annulé en 3.2."""
     pos, st, _ = state.get_machine_pos_status(ray, m_type)
     if st == MACHINE_STATUS_RETIRED or pos == 0:
         return False
@@ -1045,6 +1022,13 @@ def _effective_machine_power(state: GameState, ray: int, m_type: int) -> tuple[i
     return rouges, bleus
 
 
+def _is_effective_charge(state: GameState, rank_1_6: int, is_ratissage: bool) -> bool:
+    """Vrai si l'attaque est en Mode Charge (bandelette d'Acte OU Loi passive R8 Boiúna)."""
+    if is_ratissage:
+        return False
+    return is_tactique_charge(rank_1_6, state.tour) or is_boiuna_charge_rank(state, rank_1_6)
+
+
 def compute_parade_seuil(
     state: GameState,
     ray: int,
@@ -1055,16 +1039,9 @@ def compute_parade_seuil(
     cible_type: str = "SUR_PLACE",
     is_ratissage: bool = False,
 ) -> int:
-    """Calcule le Seuil de Parade effectif (plancher 1) pour une frappe sur (ray, target_p).
-
-    Formule unifiée v6.5 (INV-11, P5_12233 = 1-2-2-3-3) :
-    - Mode CHARGE (hors Ratissage) : seuls les jetons rouges sont ignorés (`rouges = 0`).
-    - Jetons bleus Surchauffe (−1) : actifs dans TOUS les modes (Charge, Assaut, Ratissage).
-    - Aucun modificateur de rang sur la réglette fixe (`mod_seuil = 0`).
-    - Plancher : minimum 1.
-    """
+    """Calcule le Seuil de Parade effectif (plancher 1, INV-07 & R8 Boiúna)."""
     base = state.cfg.seuil_base_parcel(target_p)
-    is_charge = (not is_ratissage) and is_tactique_charge(tactique.code, state.tour)
+    is_charge = _is_effective_charge(state, tactique.code, is_ratissage)
     rouges, bleus = _effective_machine_power(state, ray, m_type)
     if is_charge:
         rouges = 0
@@ -1073,12 +1050,6 @@ def compute_parade_seuil(
         + state.get_machine_seuil_mod_turn(ray, m_type)
         + state.get_parcel_seuil_mod_turn(ray, target_p)
     )
-    if (
-        state.has_parcel_flag_turn(ray, target_p, PFLAG_MATAMATA_MARK)
-        and state.get_parcel_souches(ray, target_p) >= 1
-    ):
-        extra_mod -= 1
-
     ctx: dict[str, Any] = {
         "ray": ray,
         "m_type": m_type,
@@ -1103,8 +1074,31 @@ def compute_parade_seuil(
     return max(1, raw)
 
 
+def _check_route_guard_block(
+    state: GameState, ray: int, origin_pos: int, dest_p: int
+) -> bool:
+    """G7 Le Tapir : un Défenseur debout sur une Route sautée annule la 1re machine et se couche."""
+    if abs(dest_p - origin_pos) <= 1:
+        return False
+    step_dir = 1 if dest_p > origin_pos else -1
+    for mid_p in range(origin_pos + step_dir, dest_p, step_dir):
+        if not state.is_route_forestiere(ray, mid_p):
+            continue
+        guards = state.list_standing_defenders_on_route(ray, mid_p)
+        if guards:
+            s_g, d_g = guards[0]
+            state.set_defender_couche(s_g, d_g, True)
+            _record_phys_ops(state, 1)
+            trk = _get_active_telemetry()
+            if trk is not None:
+                trk.route_guard_blocks += 1
+                trk.bourbier_blocks += 1
+            return True
+    return False
+
+
 def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
-    """Transforme (ray, razed_p) en Route Forestière (0/0), vide la case (INV-16) et applique le repli (INV-13)."""
+    """Transforme `(ray, razed_p)` en Route Forestière (0/0), vide la case (INV-14) et replie les machines."""
     trk = _get_active_telemetry()
     if trk is not None:
         trk.ok_routes_created += 1
@@ -1112,7 +1106,7 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
     ins_here = state.get_parcel_insectes(ray, razed_p)
     m_num, _ = state.get_parcel_nid(ray, razed_p)
     if m_num > 0:
-        state.clear_nid(m_num)  # Rend aussi l'éventuelle ponte G14 en réserve Reptile (INV-16)
+        state.clear_nid(m_num)
         ops += 1
         l_slot = state.find_lisiere_slot_by_tile_id(f"M{m_num}")
         if l_slot is not None:
@@ -1128,7 +1122,6 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
     if state.get_parcel_piege(ray, razed_p) != PIEGE_AUCUN:
         state.set_parcel_piege(ray, razed_p, PIEGE_AUCUN)
         ops += 1
-    # INV-16 : Croc et Duel sur la case rasée retournent en réserve
     if state.get_croc_parcel() == (ray, razed_p):
         state.clear_croc()
         ops += 1
@@ -1137,7 +1130,6 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
         state.clear_duel()
         ops += 1
 
-    # Renvoyer en main d'éventuels Défenseurs restés sur la parcelle rasée
     for s in range(state.cfg.n_players):
         for d in (0, 1):
             raw = state.get_player_def_loc_raw(s, d)
@@ -1148,7 +1140,7 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
                     ops += 1
     state.set_parcel_defenseurs(ray, razed_p, 0)
 
-    # Repli automatique des machines présentes sur (ray, razed_p) — zéro écrasement de Nid (INV-16)
+    # Repli automatique des machines présentes sur `(ray, razed_p)`
     for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
         pos, st, pending_s = state.get_machine_pos_status(ray, mt)
         if st == MACHINE_STATUS_RETIRED or pos != razed_p:
@@ -1174,17 +1166,9 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
                 r_tok, b_tok = state.get_machine_tokens(ray, mt)
                 state.set_machine_pos_status(ray, mt, 0, MACHINE_STATUS_RETIRED, False)
                 state.set_machine_tokens(ray, mt, 0, 0)
-                # Retrait définitif : retourne Altération & Cale G9 en réserve, purge passagers
                 if state.has_machine_alteration(ray, mt):
                     state.set_machine_alteration(ray, mt, False)
                     ops += 1
-                if state.get_machine_cale(ray, mt) != CALE_NONE:
-                    state.set_machine_cale(ray, mt, CALE_NONE)
-                    ops += 1
-                p_ins = state.get_machine_passenger_insects(ray, mt)
-                if p_ins > 0:
-                    state.set_machine_passenger_insects(ray, mt, 0)
-                    ops += p_ins
                 ops += 1 + r_tok + b_tok
                 if trk is not None:
                     trk.ok_retrait_definitif_machine += 1
@@ -1193,10 +1177,6 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
 
 
 def _maybe_flip_duel_on_parade_or_trap(state: GameState, ray: int, target_p: int) -> None:
-    """INV-20 v6.4 (Duel unifié) : toute frappe parée ou piégée par N'IMPORTE QUEL MOYEN
-    (Défenseur, Insectes, Piège ordinaire, Croc, Soldats à glu, Ponte) sur la parcelle du Duel
-    le retourne aussitôt sur `TERRITOIRE_TENU`.
-    """
     if (
         not state.is_route_forestiere(ray, target_p)
         and state.get_duel_state() == (DUEL_DEFI, ray, target_p)
@@ -1206,13 +1186,39 @@ def _maybe_flip_duel_on_parade_or_trap(state: GameState, ray: int, target_p: int
 
 
 def _clear_mobile_die_after_attack(state: GameState, ray: int, m_type: int) -> None:
-    """INV-08 : retire immédiatement le dé d'une machine mobile de la Réglette sitôt son attaque terminée."""
     target_code = machine_card_code(ray, m_type)
     for s in range(state.cfg.n_players):
         card, d1, d2, lec_m, bound_t = state.get_player_hand(s)
         if card == target_code and bound_t != 0:
             state.set_player_hand(s, card, d1, d2, lec_m, 0)
             break
+
+
+def effective_standing_for_accalmie(state: GameState, ray: int, p: int) -> int:
+    """Nombre effectif de Défenseurs debout pour le Piège d'accalmie (compte Insectes sur M2, INV-09)."""
+    standing = state.count_standing_defenders_on_parcel(ray, p)
+    if (
+        state.cfg.mode >= 3
+        and state.cfg.profile_for_slot("M2") is not None
+        and state.get_parcel_nid(ray, p)[0] == 2
+    ):
+        standing += state.get_parcel_insectes(ray, p)
+    return standing
+
+
+def _eligible_accalmie_parcels_for_ray(state: GameState, ray: int) -> tuple[int, ...]:
+    """Parcelles éligibles au Piège d'accalmie en fin d'attaques pour `ray` (INV-09)."""
+    if state.ray_has_personal_trap(ray):
+        return ()
+    out: list[int] = []
+    for p in range(1, state.cfg.p_max + 1):
+        if state.is_route_forestiere(ray, p):
+            continue
+        if state.machines_on_parcel(ray, p):
+            continue
+        if effective_standing_for_accalmie(state, ray, p) >= 2:
+            out.append(p)
+    return tuple(out)
 
 
 def _resolve_machine_targets_from(
@@ -1226,257 +1232,95 @@ def _resolve_machine_targets_from(
     damaged_parcels: int,
     parried_strikes: int,
     executed_strikes: int,
-    unparried_sur_place: int = 0,
-    unparried_devant: int = 0,
-    soldats_declined_idx: int = -1,
+    curupira_active: bool = False,
 ) -> None:
     trk = _get_active_telemetry()
-    aborted_by_jaguar = False
-    aborted_by_bourbier = False
+    aborted_by_route_guard = False
+    event_ctx: dict[str, Any] = {}
 
     for t_idx in range(start_idx, len(targets)):
         c_type, target_p = targets[t_idx]
-        # INV-13 : cible figée au début de l'activation ; toute cible devenue Route entre-temps est annulée sans report
         if state.is_route_forestiere(ray, target_p):
             continue
 
-        # Contrôle Bourbier (G7 Le Tapir) : DEVANT ou DERRIERE franchissant une Route (annule frappe + avancée, bonus F2 1 fois)
-        if c_type in ("DEVANT", "DERRIERE") and state.cfg.mode >= 3:
+        # Contrôle garde de Route (G7 Le Tapir) sur saut radial DEVANT / DERRIERE
+        if c_type in ("DEVANT", "DERRIERE"):
             cur_m_pos, _, _ = state.get_machine_pos_status(ray, m_type)
-            if cur_m_pos > 0 and abs(target_p - cur_m_pos) > 1:
-                brb_ctx: dict[str, Any] = {
-                    "action": c_type,
-                    "ray": ray,
-                    "m_type": m_type,
-                    "origin_pos": cur_m_pos,
-                    "target_p": target_p,
-                    "cancelled": False,
-                }
-                dispatch_hook(state, HOOK_5_BOURBIER_CHECK, brb_ctx)
-                if brb_ctx.get("cancelled"):
-                    if trk is not None:
-                        trk.bourbier_blocks += 1
-                    aborted_by_bourbier = True
-                    break
+            if cur_m_pos > 0 and _check_route_guard_block(state, ray, cur_m_pos, target_p):
+                aborted_by_route_guard = True
+                break
 
         executed_strikes += 1
         if trk is not None:
-            law_res = dispatch_hook(
-                state,
-                HOOK_5_LAW_QUERY,
-                {
-                    "ray": ray,
-                    "m_type": m_type,
-                    "target_p": target_p,
-                    "cible_type": c_type,
-                    "is_ratissage": effective_ratissage,
-                    "tactique_code": tactique.code,
-                },
-            )
-            trk.on_machine_strike(state, ray, sum(1 for x in law_res if x))
+            law_cnt = 0
+            if curupira_active:
+                law_cnt += 1
+            if not effective_ratissage and is_boiuna_charge_rank(state, tactique.code):
+                law_cnt += 1
+            trk.on_machine_strike(state, ray, law_cnt)
 
-        # Maillon 1 : Bond du Jaguar (Mode 3+)
-        jag_ctx: dict[str, Any] = {
-            "ray": ray,
-            "m_type": m_type,
-            "target_p": target_p,
-            "parried": False,
-        }
-        dispatch_hook(state, HOOK_5_PARADE_JAGUAR, jag_ctx)
-        if jag_ctx.get("parried"):
-            state.light_trigger(TRIG_PARADE)
+        # Chaîne des parades (1: Croc -> 2: Piège personnel -> 3: Parade classique)
+        # Maillon 1 : Croc Reptile prioritaire sur Piège personnel (INV-09)
+        if state.get_croc_parcel() == (ray, target_p):
+            state.clear_croc()
+            _record_phys_ops(state, 1)
             if trk is not None:
-                trk.on_trigger_lit(TRIG_PARADE)
-                trk.on_defense_parade_classique(1)
+                trk.ok_pieges_triggered += 1
+                trk.on_trigger_lit(TRIG_PIEGEAGE)
+                trk.on_defense_piege(1)
+            state.light_trigger(TRIG_PIEGEAGE)
+            event_ctx["trapped_ray"] = ray
+            event_ctx["trapped_m_type"] = m_type
+            event_ctx["is_croc"] = True
             _maybe_flip_duel_on_parade_or_trap(state, ray, target_p)
             parried_strikes += 1
-            aborted_by_jaguar = True
-            break
-
-        # Maillon 2 : Piquée de la Harpie (Mode 3+ ou flag PFLAG_AUTO_PARADE_ONCE)
-        if (
-            state.has_parcel_flag_turn(ray, target_p, PFLAG_AUTO_PARADE_ONCE)
-            and state.get_parcel_defenseurs(ray, target_p) >= 2
-        ):
-            state.set_parcel_flag_turn(ray, target_p, PFLAG_AUTO_PARADE_ONCE, False)
-            state.light_trigger(TRIG_PARADE)
-            if trk is not None:
-                trk.on_trigger_lit(TRIG_PARADE)
-                trk.on_defense_parade_classique(1)
-            _maybe_flip_duel_on_parade_or_trap(state, ray, target_p)
-            parried_strikes += 1
+            if state.cfg.mode >= 3:
+                dispatch_hook(
+                    state,
+                    HOOK_5_APRES_PARADE_PIEGE,
+                    {"ray": ray, "m_type": m_type, "target_p": target_p, "is_croc": True},
+                )
             continue
 
-        har_ctx: dict[str, Any] = {
-            "ray": ray,
-            "m_type": m_type,
-            "target_p": target_p,
-            "parried": False,
-        }
-        dispatch_hook(state, HOOK_5_PARADE_HARPIE, har_ctx)
-        if har_ctx.get("parried"):
-            state.light_trigger(TRIG_PARADE)
+        # Maillon 2 : Piège personnel du rayon (SINGLE_STRIKE -> retourne en réserve du rayon)
+        if state.get_parcel_piege(ray, target_p) == PIEGE_ACTIF:
+            state.set_parcel_piege(ray, target_p, PIEGE_AUCUN)
+            _record_phys_ops(state, 1)
             if trk is not None:
-                trk.on_trigger_lit(TRIG_PARADE)
-                trk.on_defense_parade_classique(1)
+                trk.ok_pieges_triggered += 1
+                trk.on_trigger_lit(TRIG_PIEGEAGE)
+                trk.on_defense_piege(1)
+            state.light_trigger(TRIG_PIEGEAGE)
+            event_ctx["trapped_ray"] = ray
+            event_ctx["trapped_m_type"] = m_type
+            event_ctx["is_croc"] = False
             _maybe_flip_duel_on_parade_or_trap(state, ray, target_p)
             parried_strikes += 1
+            if state.cfg.mode >= 3:
+                dispatch_hook(
+                    state,
+                    HOOK_5_APRES_PARADE_PIEGE,
+                    {"ray": ray, "m_type": m_type, "target_p": target_p, "is_croc": False},
+                )
             continue
 
-        # Calcul de la Défense totale sur la parcelle à cet instant (inclut Insecte passager M1, INV-21)
+        # Maillon 3 : Parade classique (Défenseurs debout ou déjà couchés + Insectes >= Seuil, INV-09)
         local_defs = state.get_parcel_defenseurs(ray, target_p)
         local_ins = state.get_parcel_insectes(ray, target_p)
-        pass_ins = (
-            state.get_machine_passenger_insects(ray, m_type)
-            if state.cfg.has_insectes_peuple
-            else 0
-        )
-        avail_ins = local_ins + pass_ins
         def_ctx: dict[str, Any] = {
             "ray": ray,
             "m_type": m_type,
             "target_p": target_p,
             "cible_type": c_type,
             "def_points": local_defs,
-            "ins_points": avail_ins,
+            "ins_points": local_ins,
             "remote_support": 0,
         }
         dispatch_hook(state, HOOK_5_DEFENSE_PARCELLE, def_ctx)
         def_non_ins = int(def_ctx["def_points"]) + int(def_ctx["remote_support"])
-        total_def = def_non_ins + int(def_ctx["ins_points"])
+        avail_ins = int(def_ctx["ins_points"])
+        total_def = def_non_ins + avail_ins
 
-        # Maillon 3a-ponte : Éclosion de Ponte sous un Nid (G14 Le Téju, Croc éclot en priorité)
-        nid_here, _ = state.get_parcel_nid(ray, target_p)
-        if nid_here > 0 and state.get_nid_ponte(nid_here) and state.cfg.mode >= 3:
-            ponte_ctx: dict[str, Any] = {
-                "ray": ray,
-                "m_type": m_type,
-                "target_p": target_p,
-                "m_num": nid_here,
-                "hatched": False,
-            }
-            dispatch_hook(state, HOOK_5_PARADE_PONTE, ponte_ctx)
-            if ponte_ctx.get("hatched"):
-                if trk is not None:
-                    trk.ok_pieges_triggered += 1
-                state.light_trigger(TRIG_PIEGEAGE)
-                if trk is not None:
-                    trk.on_trigger_lit(TRIG_PIEGEAGE)
-                    trk.on_defense_piege(1)
-                _maybe_flip_duel_on_parade_or_trap(state, ray, target_p)
-                parried_strikes += 1
-                resume_f = (
-                    "RESUME_MACHINE_ATTACK_5",
-                    ray,
-                    m_type,
-                    tactique.code,
-                    1 if effective_ratissage else 0,
-                    targets,
-                    t_idx + 1,
-                    damaged_parcels,
-                    parried_strikes,
-                    executed_strikes,
-                    unparried_sur_place,
-                    unparried_devant,
-                    -1,
-                )
-                push_continuation_sequence(state, (resume_f,))
-                dispatch_hook(
-                    state,
-                    HOOK_5_APRES_PARADE_PIEGE,
-                    {"ray": ray, "m_type": m_type, "target_p": target_p, "is_croc": True},
-                )
-                if state._continuation and state._continuation[0] == resume_f:
-                    state._continuation.pop(0)
-                else:
-                    return
-                continue
-
-        # Maillon 3a : Croc Reptile prioritaire sur Piège ordinaire en cas de cohabitation (INV-17)
-        if state.get_croc_parcel() == (ray, target_p):
-            state.clear_croc()
-            _record_phys_ops(state, 1)
-            if trk is not None:
-                trk.ok_pieges_triggered += 1
-            state.light_trigger(TRIG_PIEGEAGE)
-            if trk is not None:
-                trk.on_trigger_lit(TRIG_PIEGEAGE)
-                trk.on_defense_piege(1)
-            _maybe_flip_duel_on_parade_or_trap(state, ray, target_p)
-            parried_strikes += 1
-            resume_f = (
-                "RESUME_MACHINE_ATTACK_5",
-                ray,
-                m_type,
-                tactique.code,
-                1 if effective_ratissage else 0,
-                targets,
-                t_idx + 1,
-                damaged_parcels,
-                parried_strikes,
-                executed_strikes,
-                unparried_sur_place,
-                unparried_devant,
-                -1,
-            )
-            if state.cfg.mode >= 3:
-                push_continuation_sequence(state, (resume_f,))
-            dispatch_hook(
-                state,
-                HOOK_5_APRES_PARADE_PIEGE,
-                {"ray": ray, "m_type": m_type, "target_p": target_p, "is_croc": True},
-            )
-            if state.cfg.mode >= 3:
-                if state._continuation and state._continuation[0] == resume_f:
-                    state._continuation.pop(0)
-                else:
-                    return
-            continue
-
-        # Maillon 3b : Piège ordinaire autonome SINGLE_STRIKE (allume 2. Piégeage, défaussé aussitôt, INV-17)
-        piege_st = state.get_parcel_piege(ray, target_p)
-        if piege_st == PIEGE_ACTIF:
-            _record_phys_ops(state, 1)
-            if trk is not None:
-                trk.ok_pieges_triggered += 1
-            state.set_parcel_piege(ray, target_p, PIEGE_AUCUN)
-            state.light_trigger(TRIG_PIEGEAGE)
-            if trk is not None:
-                trk.on_trigger_lit(TRIG_PIEGEAGE)
-                trk.on_defense_piege(1)
-            _maybe_flip_duel_on_parade_or_trap(state, ray, target_p)
-            parried_strikes += 1
-            resume_f = (
-                "RESUME_MACHINE_ATTACK_5",
-                ray,
-                m_type,
-                tactique.code,
-                1 if effective_ratissage else 0,
-                targets,
-                t_idx + 1,
-                damaged_parcels,
-                parried_strikes,
-                executed_strikes,
-                unparried_sur_place,
-                unparried_devant,
-                -1,
-            )
-            if state.cfg.mode >= 3:
-                push_continuation_sequence(state, (resume_f,))
-            dispatch_hook(
-                state,
-                HOOK_5_APRES_PARADE_PIEGE,
-                {"ray": ray, "m_type": m_type, "target_p": target_p, "is_croc": False},
-            )
-            if state.cfg.mode >= 3:
-                if state._continuation and state._continuation[0] == resume_f:
-                    state._continuation.pop(0)
-                else:
-                    return
-            continue
-
-        # Maillon 4 : Parade classique & Soldats à glu (M2)
-        # Partition stricte v6.5 : >= 1 Insecte défaussé -> 5. INSECTE ; sinon -> 1. PARADE.
         seuil = compute_parade_seuil(
             state,
             ray,
@@ -1486,65 +1330,6 @@ def _resolve_machine_targets_from(
             cible_type=c_type,
             is_ratissage=effective_ratissage,
         )
-
-        # Maillon 4a : Soldats à glu (M2) si présent sur la parcelle, >= 2 Insectes et utile (échec ou économie)
-        if (
-            nid_here == 2
-            and local_ins >= 2
-            and state.cfg.mode >= 3
-            and t_idx != soldats_declined_idx
-            and (total_def < seuil or (seuil - def_non_ins) > 2)
-        ):
-            soldats_resume = (
-                "RESUME_MACHINE_ATTACK_5",
-                ray,
-                m_type,
-                tactique.code,
-                1 if effective_ratissage else 0,
-                targets,
-                t_idx,
-                damaged_parcels,
-                parried_strikes,
-                executed_strikes - 1,
-                unparried_sur_place,
-                unparried_devant,
-                t_idx,
-            )
-            soldats_ctx: dict[str, Any] = {
-                "ray": ray,
-                "m_type": m_type,
-                "target_p": target_p,
-                "seuil": seuil,
-                "parried": False,
-                "t_idx": t_idx,
-                "resume_parried": (
-                    "RESUME_MACHINE_ATTACK_5",
-                    ray,
-                    m_type,
-                    tactique.code,
-                    1 if effective_ratissage else 0,
-                    targets,
-                    t_idx + 1,
-                    damaged_parcels,
-                    parried_strikes + 1,
-                    executed_strikes,
-                    unparried_sur_place,
-                    unparried_devant,
-                    -1,
-                ),
-                "resume_declined": soldats_resume,
-            }
-            dispatch_hook(state, HOOK_5_PARADE_SOLDATS, soldats_ctx)
-            if has_pending_decision(state):
-                return
-            if soldats_ctx.get("parried"):
-                state.light_trigger(TRIG_INSECTE)
-                if trk is not None:
-                    trk.on_trigger_lit(TRIG_INSECTE)
-                    trk.on_defense_parade_avec_insectes(1)
-                _maybe_flip_duel_on_parade_or_trap(state, ray, target_p)
-                parried_strikes += 1
-                continue
 
         if total_def >= seuil:
             manque = max(0, seuil - def_non_ins)
@@ -1559,15 +1344,17 @@ def _resolve_machine_targets_from(
                     "ins_to_discard": ins_to_discard,
                 }
                 dispatch_hook(state, HOOK_5_PARADE_CLASSIQUE, pc_ctx)
-                final_discard = max(0, min(avail_ins, int(pc_ctx["ins_to_discard"])))
+                final_discard = max(0, min(local_ins, int(pc_ctx["ins_to_discard"])))
                 if final_discard > 0:
-                    used_pass = min(pass_ins, final_discard)
-                    used_local = final_discard - used_pass
-                    if used_pass > 0:
-                        state.set_machine_passenger_insects(ray, m_type, pass_ins - used_pass)
-                    if used_local > 0:
-                        state.set_parcel_insectes(ray, target_p, local_ins - used_local)
+                    state.set_parcel_insectes(ray, target_p, local_ins - final_discard)
                     _record_phys_ops(state, final_discard)
+
+            # INV-09 : Parade classique couche sur place tous les Défenseurs de la parcelle
+            # (G1 Le Jaguar les redresse aussitôt sur TRIG_PARADE si 0 Insecte défaussé)
+            laid = state.set_parcel_defenders_posture(ray, target_p, couche=True)
+            if laid > 0:
+                _record_phys_ops(state, laid)
+
             if final_discard >= 1:
                 state.light_trigger(TRIG_INSECTE)
                 if trk is not None:
@@ -1575,6 +1362,8 @@ def _resolve_machine_targets_from(
                     trk.on_defense_parade_avec_insectes(1)
             else:
                 state.light_trigger(TRIG_PARADE)
+                event_ctx["parade_ray"] = ray
+                event_ctx["parade_p"] = target_p
                 if trk is not None:
                     trk.on_trigger_lit(TRIG_PARADE)
                     trk.on_defense_parade_classique(1)
@@ -1582,11 +1371,7 @@ def _resolve_machine_targets_from(
             parried_strikes += 1
             continue
 
-        # Non parée et non piégée : renvoie le Duel présent sur cette parcelle en réserve (INV-20)
-        if c_type == "SUR_PLACE":
-            unparried_sur_place += 1
-        else:
-            unparried_devant += 1
+        # Frappe réelle ni parée ni piégée : renvoie le Duel en réserve, dégâts, Marqueur Tour 90° & Alerte
         duel_st, duel_r, duel_p = state.get_duel_state()
         if (
             duel_st != DUEL_NONE
@@ -1597,8 +1382,6 @@ def _resolve_machine_targets_from(
             state.clear_duel()
             _record_phys_ops(state, 1)
 
-        # Application des dégâts (INV-01 : Abatteuse coupe tous les Arbres sans toucher aux Souches ;
-        # Bulldozer retourne 1 Arbre en Souche puis retire toutes les Souches)
         arbres_before = state.get_parcel_arbres(ray, target_p)
         souches_before = state.get_parcel_souches(ray, target_p)
         arbres_after = arbres_before
@@ -1611,21 +1394,21 @@ def _resolve_machine_targets_from(
                 arbres_after = 0
                 souches_after += cut
                 dmg_ops += cut
-            elif effective_ratissage and souches_before > 0 and trk is not None:
-                trk.ok_abatteuse_ratissage_0_arbre += 1
+            else:
+                if trk is not None:
+                    trk.abatteuse_zero_tree_strikes += 1
+                    if effective_ratissage and souches_before > 0:
+                        trk.ok_abatteuse_ratissage_0_arbre += 1
         else:
             cut = min(1, arbres_before)
             arbres_after -= cut
             souches_after += cut
             dmg_ops += cut
-            default_prot = (
-                1 if state.has_parcel_flag_turn(ray, target_p, PFLAG_SANCTUAIRE_SOUCHE) else 0
-            )
             terr_ctx: dict[str, Any] = {
                 "ray": ray,
                 "target_p": target_p,
                 "souches_after_cut": souches_after,
-                "protected_souches": default_prot,
+                "protected_souches": 0,
             }
             dispatch_hook(state, HOOK_5_TERRASSEMENT, terr_ctx)
             new_souches = min(souches_after, max(0, int(terr_ctx["protected_souches"])))
@@ -1641,11 +1424,23 @@ def _resolve_machine_targets_from(
         if arbres_after == 0 and souches_after == 0:
             _handle_route_creation(state, ray, target_p)
 
+        # INV-11 : incliner le marqueur de Tour à 90° dès la 1re percée sur parcelle réelle du tour
+        if not state.tour_marker_tilted:
+            state.set_tour_marker_tilted(True)
+            if 5 <= state.tour <= 7:
+                _record_phys_ops(state, 1)
+
+        # INV-10 : allumer Alerte (icône 6)
+        state.light_trigger(TRIG_ALERTE)
+        if trk is not None:
+            trk.on_trigger_lit(TRIG_ALERTE)
+
     all_parried = executed_strikes > 0 and parried_strikes == executed_strikes
     unparried_real_strikes = max(0, executed_strikes - parried_strikes)
-    if executed_strikes == 0 and not aborted_by_bourbier and trk is not None:
+    if executed_strikes == 0 and not aborted_by_route_guard and trk is not None:
         trk.void_strikes += 1
-    is_charge_atk = (not effective_ratissage) and is_tactique_charge(tactique.code, state.tour)
+
+    is_charge_atk = _is_effective_charge(state, tactique.code, effective_ratissage)
     fin_ctx: dict[str, Any] = {
         "ray": ray,
         "m_type": m_type,
@@ -1655,24 +1450,16 @@ def _resolve_machine_targets_from(
         "is_charge": is_charge_atk,
         "all_parried": all_parried,
         "damaged_parcels": damaged_parcels,
-        "unparried_sur_place": unparried_sur_place,
-        "unparried_devant": unparried_devant,
-        "allow_advance": True,
-        "reverse_advance": False,
+        "allow_advance": not curupira_active,
         "allow_red_gain": True,
-        "no_red_on_sur_place": False,
     }
     dispatch_hook(state, HOOK_5_FIN_ATTAQUE_MACHINE, fin_ctx)
 
-    # 3. Avancée éventuelle (rangs 1/4 Devant + avancée) — ou Recul inversé si R7 Curupira —
-    #    hors Ratissage, frappe dans le vide, Bourbier (G7), Duel Territoire tenu (INV-20),
-    #    avec saut radial standard des Routes Forestières (y compris Route tout juste créée).
+    # 3. Avancée éventuelle (Devant + avancée), sauf frappe dans le vide, garde G7, R7, Duel Territoire tenu
     cur_pos, cur_st, _ = state.get_machine_pos_status(ray, m_type)
-    reverse_adv = bool(fin_ctx.get("reverse_advance"))
     void_blocks_adv = executed_strikes == 0
     if (
-        not aborted_by_jaguar
-        and not aborted_by_bourbier
+        not aborted_by_route_guard
         and not void_blocks_adv
         and bool(fin_ctx["allow_advance"])
         and cur_st == MACHINE_STATUS_NORMAL
@@ -1683,59 +1470,33 @@ def _resolve_machine_targets_from(
             cur_pos, cur_st, _ = state.get_machine_pos_status(ray, m_type)
             if cur_st != MACHINE_STATUS_NORMAL or cur_pos == 0:
                 break
-            if reverse_adv:
-                p_next = state.next_non_razed_towards_border(ray, cur_pos)
-            else:
-                # INV-20 : Duel Territoire tenu bloque sortie ET entrée pour avancer
-                if state.is_duel_territoire_tenu_at(ray, cur_pos):
-                    if trk is not None:
-                        trk.duel_blocks_leave += 1
-                    break
-                p_next = state.next_non_razed_towards_heart(ray, cur_pos)
-                if p_next is not None and state.is_duel_territoire_tenu_at(ray, p_next):
-                    if trk is not None:
-                        trk.duel_blocks_enter += 1
-                    break
-            if p_next is not None:
-                if abs(p_next - cur_pos) > 1 and state.cfg.mode >= 3:
-                    brb_adv: dict[str, Any] = {
-                        "action": "ADVANCE",
-                        "ray": ray,
-                        "m_type": m_type,
-                        "origin_pos": cur_pos,
-                        "target_p": p_next,
-                        "cancelled": False,
-                    }
-                    dispatch_hook(state, HOOK_5_BOURBIER_CHECK, brb_adv)
-                    if brb_adv.get("cancelled"):
-                        if trk is not None:
-                            trk.bourbier_blocks += 1
-                        break
-                if trk is not None and abs(p_next - cur_pos) > 1:
-                    trk.ok_pont_routier_jumps += 1
-                if reverse_adv:
-                    if verb_reculer(state, ray, m_type) and trk is not None:
-                        if tactique.code == 1:
-                            trk.r7_rank1_reversals += 1
-                        else:
-                            trk.r7_other_reversals += 1
-                else:
-                    prim_deplacement(
-                        state,
-                        "MACHINE",
-                        src_ray=ray,
-                        m_type=m_type,
-                        dst_ray=ray,
-                        dst_p=p_next,
-                    )
+            if state.is_duel_territoire_tenu_at(ray, cur_pos):
+                if trk is not None:
+                    trk.duel_blocks_leave += 1
+                break
+            p_next = state.next_non_razed_towards_heart(ray, cur_pos)
+            if p_next is None:
+                break
+            if state.is_duel_territoire_tenu_at(ray, p_next):
+                if trk is not None:
+                    trk.duel_blocks_enter += 1
+                break
+            if _check_route_guard_block(state, ray, cur_pos, p_next):
+                break
+            if trk is not None and abs(p_next - cur_pos) > 1:
+                trk.ok_pont_routier_jumps += 1
+            prim_deplacement(
+                state,
+                "MACHINE",
+                src_ray=ray,
+                m_type=m_type,
+                dst_ray=ray,
+                dst_p=p_next,
+            )
 
-    # 4. Mode CHARGE (INV-11 : FRAPPE_NON_PAREE) : +1 jeton rouge max/activation dès qu'au moins 1 frappe
-    #    sur parcelle réelle non-Route n'est ni parée ni piégée (R7 exclut les frappes SUR_PLACE).
+    # 4. Mode CHARGE (+1 Rouge ssi frappe réelle non parée ni piégée, INV-07)
     cur_pos, cur_st, _ = state.get_machine_pos_status(ray, m_type)
-    if bool(fin_ctx.get("no_red_on_sur_place")):
-        qualifies_charge_gain = unparried_devant >= 1
-    else:
-        qualifies_charge_gain = executed_strikes >= 1 and unparried_real_strikes >= 1
+    qualifies_charge_gain = executed_strikes >= 1 and unparried_real_strikes >= 1
     gained_red = False
     if (
         is_charge_atk
@@ -1755,12 +1516,11 @@ def _resolve_machine_targets_from(
         trk.on_charge_activation_resolved(gained_red=gained_red, all_parried=all_parried)
 
     state.set_machine_turn_stats(ray, m_type, damaged_parcels, gained_red, True)
-    # INV-08 : dé immédiatement retiré de la Réglette sitôt l'attaque mobile terminée
     if not effective_ratissage:
         _clear_mobile_die_after_attack(state, ray, m_type)
 
-    # 5. Fin du bloc machine -> activation directe des Gardiens (INV-09)
-    sweep_gardiens(state)
+    # 5. Fin du bloc machine -> déclenchement direct Piste-horloge (INV-10)
+    sweep_gardiens(state, event_ctx=event_ctx)
 
 
 def resolve_single_machine_attack(
@@ -1772,7 +1532,7 @@ def resolve_single_machine_attack(
     is_ratissage: bool = False,
     telemetry: Any | None = None,
 ) -> None:
-    """Résout une machine d'un seul tenant : cibles -> frappes -> avancée -> Charge -> Gardiens."""
+    """Résout une machine d'un seul tenant : R7 pré-recul -> cible -> parade/dégâts -> avancée -> Charge -> Gardien."""
     prev_trk = _set_active_telemetry(telemetry) if telemetry is not None else None
     try:
         pos, st, _ = state.get_machine_pos_status(ray, m_type)
@@ -1784,10 +1544,22 @@ def resolve_single_machine_attack(
 
         effective_ratissage = is_ratissage or st == MACHINE_STATUS_RATISSAGE
         trk = _get_active_telemetry()
-        if effective_ratissage and trk is not None:
-            trk.ok_ratissage_activations += 1
+        if trk is not None:
+            trk.total_machine_activations += 1
+            if effective_ratissage:
+                trk.ok_ratissage_activations += 1
 
-        # 1. Cibles depuis la position réelle (en sautant toute Route Forestière)
+        # R7 Le Curupira (Loi passive) : toute mobile attaquant depuis son rang Recule 1 AVANT sa frappe et 0 avancée
+        curupira_active = (not effective_ratissage) and is_curupira_rank(state, tactique.code)
+        if curupira_active:
+            if verb_reculer(state, ray, m_type) and trk is not None:
+                if tactique.code == 1:
+                    trk.r7_rank1_reversals += 1
+                else:
+                    trk.r7_other_reversals += 1
+            pos, st, _ = state.get_machine_pos_status(ray, m_type)
+
+        # Cible réelle depuis la position courante (saut radial standard des Routes)
         targets: list[tuple[str, int]] = []
         for c_type in tactique.cibles:
             if c_type == "SUR_PLACE":
@@ -1830,9 +1602,7 @@ def resolve_single_machine_attack(
             0,
             0,
             0,
-            0,
-            0,
-            -1,
+            curupira_active,
         )
     finally:
         if telemetry is not None:
@@ -1840,12 +1610,11 @@ def resolve_single_machine_attack(
 
 
 # ---------------------------------------------------------------------------
-# Étape 5.3 : Fin de partie, Repousse des tuiles Enracinées (INV-22) & GameOver
+# Étape 5.3 : Test de fin Acte 2, Repousse Finale visuelle (INV-12) & GameOver
 # ---------------------------------------------------------------------------
 
 
 def _regrow_souches_on_ray(state: GameState, ray: int, count: int) -> int:
-    """Retourne librement jusqu'à `count` Souches survivantes de `ray` en Arbres debout (INV-01 / INV-22)."""
     rem = count
     converted_total = 0
     for p in range(1, state.cfg.p_max + 1):
@@ -1867,13 +1636,7 @@ def _regrow_souches_on_ray(state: GameState, ray: int, count: int) -> int:
 
 
 def apply_repousse_finale(state: GameState) -> GameOver:
-    """Clôture la partie de manière strictement idempotente, applique l'Enracinement (INV-22) et calcule le score.
-
-    v6.5 (INV-22) : sur les 3 fins (Tour 8, Sommeil, Éveil), chaque tuile enracinée sur la Rive Sabotage
-    de son rayon y retourne 1 Souche (F1/unique) ou 2 Souches (F2 ou R2 Gué marqué) en Arbres debout,
-    librement choisies parmi les parcelles survivantes de son rayon (plafond physique 11×N, INV-01).
-    """
-    # Priorité absolue à Tour 8 (au Tour 8, la fin est toujours TOUR_8)
+    """Clôture la partie de manière idempotente, applique les versos Repousse ([1]/[2]/[1+1]) et calcule le score."""
     if state.tour >= 8:
         cause = CAUSE_TOUR_8
     elif state.cfg.mode >= 2 and state.is_sommeil_victory():
@@ -1886,60 +1649,31 @@ def apply_repousse_finale(state: GameState) -> GameOver:
     if not state.repousse_finale_applied:
         trk = _get_active_telemetry()
         if trk is not None and state.tour >= 8 and state.cfg.mode >= 2:
-            if state.is_sommeil_victory():
+            if state.is_sommeil_pattern_met():
                 trk.ok_tour8_blocked_sommeil += 1
             if (
                 state.cfg.nb_animaux_sauvages >= 1
-                and state.count_face2_gardiens_on_track() >= (state.cfg.nb_animaux_sauvages + 1)
-                and not state.has_gardien_bet_lost_this_turn()
+                and state.count_gardiens_on_track() >= (state.cfg.nb_animaux_sauvages + 1)
+                and not state.tour_marker_tilted
             ):
                 trk.ok_tour8_blocked_eveil += 1
+
         arbres_before_repousse = state.total_arbres_plateau()
 
-        # 1. Application native des tuiles enracinées volontairement sur la Rive Sabotage (INV-22)
-        rooted_tiles = state.list_rooted_tiles()
-        for _slot_idx, _tid, r_root, _slot_on_rive, tier_souches in rooted_tiles:
-            _regrow_souches_on_ray(state, r_root, tier_souches)
+        # Versos Repousse visuels sans texte (INV-12 : [1], [2], [1+1])
+        for _slot_idx, _tid, motif, orig_p, vois_p in state.list_rooted_tiles():
+            r_orig = state.cfg.seat_of_peuple(orig_p)
+            r_vois = state.cfg.seat_of_peuple(vois_p)
+            if motif == "[1]" and r_orig is not None:
+                _regrow_souches_on_ray(state, r_orig, 1)
+            elif motif == "[2]" and r_orig is not None:
+                _regrow_souches_on_ray(state, r_orig, 2)
+            elif motif == "[1+1]":
+                if r_orig is not None:
+                    _regrow_souches_on_ray(state, r_orig, 1)
+                if r_vois is not None:
+                    _regrow_souches_on_ray(state, r_vois, 1)
 
-        # 2. Extensions Mode 3/4 (G7 / G15 Enracinés sur phase ROOTED_TILE, plus phase PARCEL)
-        if state.cfg.mode >= 3:
-            for slot_idx, tid, r_root, slot_on_rive, tier_souches in rooted_tiles:
-                dispatch_hook(
-                    state,
-                    HOOK_REPOUSSE_FINALE,
-                    {
-                        "phase": "ROOTED_TILE",
-                        "slot_id": tid,
-                        "slot_idx": slot_idx,
-                        "ray": r_root,
-                        "slot_on_rive": slot_on_rive,
-                        "tier": tier_souches,
-                        "max_repousse": 0,
-                    },
-                )
-            for r in range(state.cfg.n_players):
-                for p in range(1, state.cfg.p_max + 1):
-                    if state.is_route_forestiere(r, p):
-                        continue
-                    souches = state.get_parcel_souches(r, p)
-                    if souches >= 1:
-                        rep_ctx: dict[str, Any] = {
-                            "phase": "PARCEL",
-                            "ray": r,
-                            "p": p,
-                            "max_repousse": 0,
-                        }
-                        dispatch_hook(state, HOOK_REPOUSSE_FINALE, rep_ctx)
-                        max_rep = int(rep_ctx["max_repousse"])
-                        if max_rep > 0:
-                            prim_creation_entite(
-                                state,
-                                "ARBRE",
-                                ray=r,
-                                p=p,
-                                count=max_rep,
-                                light_trigger=False,
-                            )
         state.repousse_finale_applied = True
         state._continuation.clear()
         _transition_step(state, STEP_GAME_OVER)
@@ -1964,9 +1698,10 @@ def apply_repousse_finale(state: GameState) -> GameOver:
 
 
 def _check_end_of_game_condition(state: GameState) -> bool:
+    """INV-11 : fins anticipées uniquement en Acte 2 (Tours 5–7) ; fin obligatoire au Tour 8."""
     if state.tour >= 8:
         return True
-    if state.cfg.mode >= 2:
+    if 5 <= state.tour <= 7 and state.cfg.mode >= 2:
         if state.is_sommeil_victory():
             return True
         if state.is_eveil_gardiens_victory():
@@ -1975,15 +1710,12 @@ def _check_end_of_game_condition(state: GameState) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Helpers internes pour Migration 4.3, Ratissage physique 6.3 et files d'attente
+# Helpers Ratissage 6.3, Déploiement Nid 4.2, Files 5.1 / 5.2
 # ---------------------------------------------------------------------------
 
 
 def _transition_eligible_machines_to_ratissage(state: GameState) -> None:
-    """Fait basculer en Ratissage en 6.3 toute machine normale sur la dernière parcelle :
-    conserve tous ses jetons existants et gagne +1 jeton rouge physique (INV-12 ; 0 bonus imprimé).
-    Une machine portant la cale du Caïman noir (G9) ne peut pas entrer en Ratissage.
-    """
+    """Fait basculer en Ratissage au ménage toute machine mobile sur la dernière parcelle survivante (INV-08)."""
     ops = 0
     entries = 0
     for r in range(state.cfg.n_players):
@@ -1993,15 +1725,11 @@ def _transition_eligible_machines_to_ratissage(state: GameState) -> None:
             if st != MACHINE_STATUS_NORMAL or pos == 0:
                 continue
             if last_p is not None and pos == last_p:
-                # G9 Le Caïman noir : tant qu'elle porte la cale, la machine ne peut pas entrer en Ratissage
-                if state.get_machine_cale(r, mt) == CALE_CAIMAN:
-                    continue
                 state.set_machine_pos_status(r, mt, pos, MACHINE_STATUS_RATISSAGE, False)
                 r_tok, b_tok = state.get_machine_tokens(r, mt)
                 if r_tok < 15:
                     state.set_machine_tokens(r, mt, r_tok + 1, b_tok)
                     ops += 1
-                # Une machine en Ratissage perd toute Altération (retour réserve Entités)
                 if state.has_machine_alteration(r, mt):
                     state.set_machine_alteration(r, mt, False)
                     ops += 1
@@ -2018,9 +1746,9 @@ def _transition_eligible_machines_to_ratissage(state: GameState) -> None:
 
 
 def _list_nid_deploy_options(
-    state: GameState, ray: int, p: int
+    state: GameState, ray: int, p: int, *, allow_any_rank: bool = False
 ) -> tuple[tuple[Any, ...], ...]:
-    """Options de Déploiement direct en 4.2 pour chaque Insecte créé par le Nid sur `(ray, p)` (INV-21)."""
+    """Options de Déploiement direct en 4.2 (forêt + rangs 1–6 si dernière parcelle ou M5 ; 0 Colonie, INV-17)."""
     if not state.cfg.has_insectes_peuple or state.is_route_forestiere(ray, p):
         return ()
     opts: list[tuple[Any, ...]] = [("FORET", ray, p)]
@@ -2030,11 +1758,9 @@ def _list_nid_deploy_options(
     p_back = state.next_non_razed_towards_border(ray, p)
     if p_back is not None:
         opts.append(("FORET", ray, p_back))
-    if state.cfg.mode >= 2 and p == state.last_non_razed_parcel(ray):
+    if state.cfg.mode >= 2 and (allow_any_rank or p == state.last_non_razed_parcel(ray)):
         for c in range(1, TRACK_LEN + 1):
             opts.append(("BUG", c))
-        for c in range(1, TRACK_LEN + 1):
-            opts.append(("COLONIE", c))
     return tuple(opts)
 
 
@@ -2075,26 +1801,13 @@ def _eligible_tactique_machines_at_rank(state: GameState, t_code: int) -> list[t
                 pending_by_ray.setdefault(r, []).append(mt)
 
     eligible: list[tuple[int, int]] = []
-    for offset in range(state.cfg.n_players):
-        r = (state.coordonnateur + offset) % state.cfg.n_players
+    for r in range(state.cfg.n_players):
         mts = pending_by_ray.get(r)
         if not mts:
             continue
-        if _is_ray_bulldozer_first(state, r):
-            if MACHINE_BULLDOZER in mts:
-                eligible.append((r, MACHINE_BULLDOZER))
-                continue
-            bu_pos, bu_st, _ = state.get_machine_pos_status(r, MACHINE_BULLDOZER)
-            _, _, bu_att = state.get_machine_turn_stats(r, MACHINE_BULLDOZER)
-            if (
-                not bu_att
-                and bu_pos > 0
-                and bu_st != MACHINE_STATUS_RETIRED
-                and is_machine_active_this_turn(state, r, MACHINE_BULLDOZER)
-            ):
-                eligible.append((r, MACHINE_BULLDOZER))
-                continue
-        if MACHINE_ABATTEUSE in mts:
+        if _is_ray_bulldozer_first(state, r) and MACHINE_BULLDOZER in mts:
+            eligible.append((r, MACHINE_BULLDOZER))
+        elif MACHINE_ABATTEUSE in mts:
             eligible.append((r, MACHINE_ABATTEUSE))
         else:
             eligible.append((r, MACHINE_BULLDOZER))
@@ -2103,8 +1816,7 @@ def _eligible_tactique_machines_at_rank(state: GameState, t_code: int) -> list[t
 
 def _eligible_ratissage_machines(state: GameState) -> list[tuple[int, int]]:
     eligible: list[tuple[int, int]] = []
-    for offset in range(state.cfg.n_players):
-        r = (state.coordonnateur + offset) % state.cfg.n_players
+    for r in range(state.cfg.n_players):
         ab_pos, ab_st, _ = state.get_machine_pos_status(r, MACHINE_ABATTEUSE)
         _, _, ab_att = state.get_machine_turn_stats(r, MACHINE_ABATTEUSE)
         bu_pos, bu_st, _ = state.get_machine_pos_status(r, MACHINE_BULLDOZER)
@@ -2132,28 +1844,11 @@ def _eligible_ratissage_machines(state: GameState) -> list[tuple[int, int]]:
 
 
 # ---------------------------------------------------------------------------
-# Étapes 3.2 et 4.1 suspendables v6.4 (fil d'ouverture 1->4, Sentinelles Rive Sabotage)
+# Étape 3.2 : Fil d'ouverture imprimé 1 -> 4 (INV-13)
 # ---------------------------------------------------------------------------
 
 
-def _machine_threat_key_3_2(state: GameState, seat: int, card: int) -> tuple[int, int, int, int, int]:
-    """Clé de priorité décroissante de menace pour les bots sur un Rêve en 3.2."""
-    ray = (card - 1) // 2
-    m_type = (card - 1) % 2
-    pos, st, _ = state.get_machine_pos_status(ray, m_type)
-    eff_red = (
-        state.get_machine_effective_rouges(ray, m_type)
-        if (st != MACHINE_STATUS_RETIRED and pos > 0)
-        else 0
-    )
-    return machine_threat_key_3_2(seat, pos, st, eff_red)
-
-
 def _eligible_sabotage_targets_3_2(state: GameState, seat: int) -> tuple[tuple[int, int], ...]:
-    """Cibles légales d'un jeton Sabotage ordinaire révélé par `seat` (INV-05) :
-    machines de son rayon ou d'un rayon voisin pouvant être Refroidies (>= 1 Rouge, mobile ou Ratissage)
-    ou Reculées (mobile à 0 Rouge non déjà en bordure).
-    """
     n = state.cfg.n_players
     rays = sorted({seat, (seat - 1) % n, (seat + 1) % n})
     out: list[tuple[int, int]] = []
@@ -2172,7 +1867,6 @@ def _eligible_sabotage_targets_3_2(state: GameState, seat: int) -> tuple[tuple[i
 
 
 def _apply_sabotage_target_3_2(state: GameState, ray: int, m_type: int) -> None:
-    """Applique le Sabotage ordinaire différé (INV-05) : Refroidir si >= 1 Rouge, sinon Reculer si mobile."""
     rouges, _ = state.get_machine_tokens(ray, m_type)
     if rouges >= 1:
         verb_refroidir(state, ray, m_type, 1)
@@ -2180,13 +1874,18 @@ def _apply_sabotage_target_3_2(state: GameState, ray: int, m_type: int) -> None:
         verb_reculer(state, ray, m_type)
 
 
+def _list_all_non_route_parcels(state: GameState) -> tuple[tuple[int, int], ...]:
+    out: list[tuple[int, int]] = []
+    for r in range(state.cfg.n_players):
+        for p in range(1, state.cfg.p_max + 1):
+            if not state.is_route_forestiere(r, p):
+                out.append((r, p))
+    return tuple(out)
+
+
 def _resolve_alterations_3_2(state: GameState) -> None:
-    """Temps 1 du fil d'ouverture (INV-15 / INV-20) : toute machine révélée portant une Altération la perd,
-    compte dans m(r) (sauf R2 Linceul/Gué), Recule d'1 parcelle vers la bordure et est Étouffée.
-    """
-    n = state.cfg.n_players
-    for off in range(n):
-        s = (state.coordonnateur + off) % n
+    """Temps 1 du fil d'ouverture : retire l'Altération, Recule d'1 parcelle et Étouffe."""
+    for s in range(state.cfg.n_players):
         card, _, _, _, _ = state.get_player_hand(s)
         if not (1 <= card <= 12):
             continue
@@ -2195,8 +1894,8 @@ def _resolve_alterations_3_2(state: GameState) -> None:
             continue
         state.set_machine_alteration(r, mt, False)
         state.mark_seat_altered_this_turn(s)
-        verb_etouffer(state, r, mt, seat=s)
         verb_reculer(state, r, mt)
+        verb_etouffer(state, r, mt, seat=s)
         _record_phys_ops(state, 1)
         if state.cfg.mode >= 3:
             dispatch_hook(
@@ -2207,7 +1906,7 @@ def _resolve_alterations_3_2(state: GameState) -> None:
 
 
 def _bind_remaining_active_mobiles_3_2(state: GameState) -> None:
-    """Pose les dés de toutes les mobiles non Étouffées/altérées/annulées sur leur rang 1..6."""
+    """Pose les dés de toutes les mobiles actives sur leur rang 1..6."""
     for s in range(state.cfg.n_players):
         if (
             state.was_seat_altered_this_turn(s)
@@ -2231,14 +1930,16 @@ def _resolve_defended_reve_3_2(
     cancelled_seats: tuple[int, ...],
     extra_entries: tuple[tuple[int, int, int, int, int], ...] = (),
 ) -> None:
-    """Résout un Rêve défendu en 3.2 (INV-15 / INV-20) :
-    1) Étouffe les machines choisies par le propriétaire (jeton 90°, dé retiré).
-    2) Si le Chamane CHANT défend ce Rêve, >= 1 machine Étouffée et 0 machine active restante : glisse d'1 rang à gauche.
-    3) Exécute intégralement le pouvoir propre du Rêve (même à 0 machine hors mention contraire).
-    4) Couche les Défenseurs restants à plat, gère G12 F2 si applicable, puis allume TRIG_REVE si >= 1 Étouffée + sweep.
+    """Résout un Rêve défendu en 3.2 (INV-03 / INV-10 / INV-13) :
+    1) Étouffe les machines choisies (jeton 90°, dé retiré).
+    2) Exécute intégralement le pouvoir propre du Rêve (Défenseurs encore DEBOUT pour R1/R3).
+    3) Post-OPEN : si le Chant défendait ce Rêve et 0 mobile active ne reste sur son rang (même à 0 étouffée),
+       Glisser d'1 rang libre à gauche ; coucher les Défenseurs restants ; allumer TOUJOURS TRIG_REVE + sweep !
     """
     case_1_6 = r_idx + 1
+    had_chant = state.is_chant_on_reve_case(case_1_6, standing_only=True)
     cancelled_set = set(cancelled_seats)
+
     for s, card, d1, d2, lec_m in entries:
         r_m, mt_m = (card - 1) // 2, (card - 1) % 2
         if s in cancelled_set:
@@ -2254,17 +1955,8 @@ def _resolve_defended_reve_3_2(
 
     n_cancel = len(cancelled_set)
     n_bypass_own = sum(1 for e in entries if e[0] not in cancelled_set)
-    if n_cancel > 0:
-        consumed = state.consume_reve_activation_defenders(case_1_6, n_cancel)
-        if consumed > 0:
-            _record_phys_ops(state, consumed)
-
-    # Vérifier le Chamane CHANT avant tout déplacement/pouvoir (inclut debout et couché sur ce rang)
-    chant_slides = (
-        state.is_chant_on_reve_case(case_1_6) and n_cancel >= 1 and n_bypass_own == 0
-    )
-
     state.mark_reve_opened_this_turn(r_num)
+
     trk = _get_active_telemetry()
     if trk is not None:
         trk.on_reve_activated(1)
@@ -2273,17 +1965,11 @@ def _resolve_defended_reve_3_2(
         if n_bypass_own > 0:
             trk.on_machines_bypassed_inactive_reve(n_bypass_own)
 
-    # Clôture post-pouvoir (couchage Défenseurs, bonus G12 F2, TRIG_REVE + sweep Gardiens)
+    # Clôture post-pouvoir (glissement Chant si rang vide, couchage Défenseurs, TRIG_REVE + sweep)
     push_continuation_sequence(
         state,
-        (("STEP_3_2_POST_REVE_FINISH", r_num, 1 if n_cancel >= 1 else 0, tuple(cancelled_seats)),),
+        (("STEP_3_2_POST_REVE_FINISH", r_num, 1 if had_chant else 0),),
     )
-
-    if chant_slides:
-        verb_glisser_reve(state, r_idx, push_block=True)
-
-    cur_idx = state.find_tactique_rank(TILE_R_BASE + r_num)
-    cur_case = (cur_idx + 1) if cur_idx is not None else case_1_6
 
     if state.cfg.mode >= 3:
         dispatch_hook(
@@ -2293,42 +1979,32 @@ def _resolve_defended_reve_3_2(
                 "phase": "OPEN",
                 "slot_id": f"R{r_num}",
                 "r_num": r_num,
-                "case": cur_case,
+                "case": case_1_6,
                 "cancelled_seats": tuple(cancelled_seats),
                 "n_cancel": n_cancel,
-                "choice": "BLOQUER",
             },
         )
 
 
 def _run_step_3_2(state: GameState) -> None:
-    """Fil d'ouverture imprimé v6.4 (INV-15) empilé chronologiquement via push_continuation_sequence :
-    (0) Ouverture des paravents ;
-    (1) Altérations (retrait, Étouffement + Recul) + Cales Caïman noir (G9) ;
-    (2) Sabotages ordinaires (Refroidir sinon Reculer) & Écailles (Croc + R8) un par un ;
-    (3) Déviations d'Insectes ±1 une par une (+ M5) ;
-    (4) Rêves défendus de gauche à droite (PRE_CANCEL -> annulations -> pouvoir -> coucher -> TRIG_REVE) ;
-    (5) Post-révélation Mode 3/4 + transition vers 4.1 Furtivité.
+    """Fil d'ouverture imprimé v7.0 (1 -> 4, INV-13) :
+    (0) Paravents ouverts -> Altérations (Recul + Étouffer) -> pose des dés sur 1..6 ;
+    (2) Sabotages ordinaires & Écailles (Croc sur toute parcelle) un par un (+ TRIG_SABOTAGE + sweep) ;
+    (3) Déviations d'Insectes ±1 une par une (+ TRIG_INSECTE + sweep) ;
+    (4) Rêves défendus (toujours le plus à gauche avec >= 1 Défenseur debout) -> TRIG_REVE + sweep ;
+    (5) Post-révélation Mode 3/4 -> transition directe vers Étape 4.2 Production des Nids.
     """
     prim_partage_info_etat_gardien(state, "OPEN_PARAVENTS")
     _resolve_alterations_3_2(state)
+    _bind_remaining_active_mobiles_3_2(state)
 
-    n = state.cfg.n_players
-    cale_seats: list[int] = []
-    sab_seats: list[int] = []
-    for off in range(n):
-        s = (state.coordonnateur + off) % n
-        card = state.get_player_hand(s)[0]
-        if card in (CARD_SABOTAGE, CARD_ECAILLE):
-            sab_seats.append(s)
-        elif 1 <= card <= 12 and not state.was_seat_altered_this_turn(s):
-            r_m, mt_m = (card - 1) // 2, (card - 1) % 2
-            if state.get_machine_cale(r_m, mt_m) == CALE_CAIMAN:
-                cale_seats.append(s)
+    sab_seats = [
+        s
+        for s in range(state.cfg.n_players)
+        if state.get_player_hand(s)[0] in (CARD_SABOTAGE, CARD_ECAILLE)
+    ]
 
     frames: list[tuple[Any, ...]] = []
-    if cale_seats and state.cfg.mode >= 3:
-        frames.append(("STEP_3_2_CALE_QUEUE", tuple(cale_seats), 0))
     if sab_seats:
         frames.append(("STEP_3_2_SABOTAGE_QUEUE", tuple(sab_seats), 0))
     if state.cfg.mode >= 2 and (state.cfg.has_insectes_peuple or state.cfg.mode >= 3):
@@ -2340,227 +2016,13 @@ def _run_step_3_2(state: GameState) -> None:
     push_continuation_sequence(state, frames)
 
 
-def _execute_furtivite_4_1_action(
-    state: GameState,
-    ray: int,
-    p: int,
-    rive: int,
-    action_kind: str,
-    cell_key: int = -1,
-) -> None:
-    if action_kind == "PIEGE":
-        # 2. Piégeage ne s'allume pas à la pose en 4.1 (uniquement sur frappe bloquée en 5.1/5.2)
-        prim_creation_entite(state, "PIEGE", ray=ray, p=p, light_trigger=False)
-    else:
-        # 3. Sabotage ne s'allume pas à l'acquisition en 4.1 (Semer au sac sans icône)
-        verb_semer_au_sac(state, "SABOTAGE", 1)
-    trk = _get_active_telemetry()
-    if trk is not None and cell_key >= 0:
-        trk.on_furtivite_rive_executed(cell_key, action_kind)
-    if state.cfg.mode >= 3:
-        dispatch_hook(
-            state,
-            HOOK_4_1_FURTIVITE,
-            {
-                "ray": ray,
-                "p": p,
-                "rive": rive,
-                "phase": "POST",
-                "handled": True,
-                "action": action_kind,
-            },
-        )
-    sweep_gardiens(state)
-
-
-def _run_step_4_1_from(state: GameState, start_slot_idx: int) -> None:
-    """Résout la Furtivité v6.4 (« Chaud vs Calme » + Effet Sentinelle sur Rive Sabotage, INV-14)."""
-    n = state.cfg.n_players
-    p_max = state.cfg.p_max
-    total_rives = 2 * n
-    trk = _get_active_telemetry()
-
-    for slot_idx in range(start_slot_idx, total_rives):
-        off = slot_idx // 2
-        rive = slot_idx & 1
-        ray = (state.coordonnateur + off) % n
-        if not state.is_ray_furtivite_open(ray):
-            continue
-        cell_key = ray
-        nb_def = state.get_furtivite_nb_def_rive(ray, 1, rive)
-        sentinels = (
-            state.count_rooted_sentinels_on_ray(ray) if rive == FURT_RIVE_SABOTAGE else 0
-        )
-        total_occ = nb_def + sentinels
-        if total_occ != 2:
-            if nb_def == 1 and sentinels == 0 and trk is not None:
-                trk.on_furtivite_orphan_pawn(1)
-            continue
-
-        m_r = state.count_mobilized_machines_for_ray(ray)
-        if rive == FURT_RIVE_PIEGE:
-            if m_r != 2:
-                if trk is not None:
-                    trk.on_furtivite_failed_binome(1, rive="PIEGE")
-                continue
-
-            valid_parcels = tuple(
-                p
-                for p in range(1, p_max + 1)
-                if not state.is_route_forestiere(ray, p)
-                and state.get_parcel_piege(ray, p) == PIEGE_AUCUN
-            )
-            if not valid_parcels:
-                if trk is not None:
-                    trk.on_furtivite_failed_binome(1, rive="PIEGE")
-                continue
-
-            if len(valid_parcels) == 1:
-                resume_frame = ("RESUME_STEP_4_1", slot_idx + 1)
-                if state.cfg.mode >= 3:
-                    push_continuation_sequence(state, (resume_frame,))
-                _execute_furtivite_4_1_action(
-                    state, ray, valid_parcels[0], rive, "PIEGE", cell_key
-                )
-                if state.cfg.mode >= 3:
-                    if state._continuation and state._continuation[0] == resume_frame:
-                        state._continuation.pop(0)
-                    else:
-                        return
-                continue
-
-            req = DecisionRequest(
-                decideur=ray,
-                decision_type=DEC_POSE_PIEGE_FURTIVITE_4_1,
-                options=valid_parcels,
-                context={"ray": ray, "tour": state.tour},
-            )
-            push_continuation_sequence(
-                state,
-                (
-                    ("WAIT_DECISION", req),
-                    ("APPLY_PIEGE_FURTIVITE_4_1", ray, rive, cell_key),
-                    ("RESUME_STEP_4_1", slot_idx + 1),
-                ),
-            )
-            return
-
-        # Rive Sabotage (rive == FURT_RIVE_SABOTAGE) : pari gagné ssi m(ray) == 0 (inclut Sentinelles 1/2)
-        if m_r != 0:
-            if nb_def >= 1 and trk is not None:
-                trk.on_furtivite_failed_binome(1, rive="SABOTAGE")
-            continue
-
-        resume_frame = ("RESUME_STEP_4_1", slot_idx + 1)
-        if state.cfg.mode >= 3:
-            push_continuation_sequence(state, (resume_frame,))
-        _execute_furtivite_4_1_action(state, ray, 1, rive, "SABOTAGE", cell_key)
-        if state.cfg.mode >= 3:
-            if state._continuation and state._continuation[0] == resume_frame:
-                state._continuation.pop(0)
-            else:
-                return
-
-    _transition_step(state, STEP_4_2_NIDS)
-
-
 # ---------------------------------------------------------------------------
-# Étape 5.3 (Paris Gardiens + Bouclier facultatif I + Éveil cumulatif) & Étape 6.1 (Enracinement Sentinelle)
+# Étape 6 : Ménage & Repousse volontaire en frontière (INV-12)
 # ---------------------------------------------------------------------------
 
 
-def _resolve_gardien_bets_5_3_from(
-    state: GameState,
-    start_case: int,
-    bets_won: int,
-    bets_lost: int,
-    bouclier_saves: int,
-    face2_upgrades: int,
-) -> DecisionRequest | None:
-    """Résout les paris d'activation des Gardiens en 5.3 (INV-10 & INV-18).
-
-    - `rem >= 1` : pari PERDU (marque `gardien_bet_lost_this_turn` empêchant l'Éveil ce tour ;
-      retour en lisière Face 1, sauf choix facultatif de I de défausser 1 Insecte en Bouclier de lisière).
-    - `rem == 0 and cons >= 1` : pari GAGNÉ (reste en piste et passe Face 2).
-    - `rem == 0 and cons == 0` : aucune mise engagée (reste en place sur sa face actuelle sans évoluer).
-    """
-    if state.cfg.mode >= 2 and state.cfg.nb_animaux_sauvages >= 1:
-        for c_num in range(start_case, TRACK_LEN + 1):
-            rem = state.count_gardien_pari_defenders_at_case(c_num)
-            cons = state.count_gardien_pari_consumed_at_case(c_num)
-            g_num, g_face = state.get_gardien_at_case(c_num)
-            if rem >= 1:
-                bets_lost += 1
-                state.mark_gardien_bet_lost_this_turn()
-                if g_num > 0:
-                    col_ins = state.get_colonie_at_case(c_num)
-                    if col_ins >= 1 and state.cfg.has_insectes_peuple:
-                        # INV-18 : Bouclier de lisière facultatif gouverné par I
-                        gov_i = _governor_for_peuple(state, "I")
-                        req = DecisionRequest(
-                            decideur=gov_i,
-                            decision_type=DEC_BOUCLIER_LISIERE_5_3,
-                            options=("UTILISER_BOUCLIER", "LAISSER_RETOURNER"),
-                            context={
-                                "case": c_num,
-                                "g_num": g_num,
-                                "tile_id": f"G{g_num}",
-                                "face": g_face,
-                                "colonie_insectes": col_ins,
-                                "tour": state.tour,
-                            },
-                        )
-                        push_continuation_sequence(
-                            state,
-                            (
-                                ("WAIT_DECISION", req),
-                                (
-                                    "APPLY_BOUCLIER_5_3",
-                                    c_num,
-                                    bets_won,
-                                    bets_lost,
-                                    bouclier_saves,
-                                    face2_upgrades,
-                                ),
-                            ),
-                        )
-                        return req
-                    prim_partage_info_etat_gardien(
-                        state, "RETURN_GARDIEN_TO_LISIERE", case_1_6=c_num
-                    )
-            elif cons >= 1:
-                bets_won += 1
-                if g_num > 0 and g_face == 1:
-                    # INV-10 : passage Face 1 -> Face 2 sur pari gagné (les 15 Gardiens ont Face 2)
-                    state.set_gardien_at_case(c_num, g_num, 2)
-                    _record_phys_ops(state, 1)
-                    face2_upgrades += 1
-
-        trk = _get_active_telemetry()
-        if trk is not None:
-            if bets_won > 0 or bets_lost > 0:
-                trk.on_gardien_bets_resolved(state, bets_won=bets_won, bets_lost=bets_lost)
-            if bouclier_saves > 0:
-                trk.on_bouclier_lisiere_save(bouclier_saves)
-            if face2_upgrades > 0:
-                trk.ok_gardien_face2_upgrades += face2_upgrades
-
-    if _check_end_of_game_condition(state):
-        _transition_step(state, STEP_GAME_OVER)
-    else:
-        _transition_step(state, STEP_6_2_EVOLUTION)
-    return None
-
-
-def _eligible_rooting_options_for_seat(
-    state: GameState, seat: int
-) -> tuple[Any, ...]:
-    """Options d'Enracinement volontaire sur la Rive Sabotage de `seat` : ('PASSER', slot_idx, ...) (INV-22)."""
-    if state.first_non_razed_from_border(seat) is None:
-        return ()
-    if state.count_rooted_sentinels_on_ray(seat) >= 2:
-        return ()
-
+def _eligible_rooting_options_for_seat(state: GameState, seat: int) -> tuple[Any, ...]:
+    """Options de Repousse volontaire en frontière : ('PASSER', slot_idx, ...) (max 1/joueur, INV-12)."""
     p_code = state.cfg.peuples[seat]
     eligible_slots: list[int] = []
     for slot_idx, tid in enumerate(state.cfg.lisiere_slots):
@@ -2584,63 +2046,39 @@ def _eligible_rooting_options_for_seat(
 
     if not eligible_slots:
         return ()
-
     return ("PASSER", *eligible_slots)
 
 
 def _apply_voluntary_rooting_6_1(state: GameState, seat: int, slot_idx: int) -> None:
-    """Enracine une tuile construite du Peuple de `seat` sur la Rive Sabotage de `seat` (INV-14 / INV-22)."""
+    """Retourne irréversiblement une tuile construite du Peuple de `seat` sur sa frontière face Repousse (INV-12)."""
     tid = state.cfg.lisiere_slots[slot_idx]
     fam, orig, num = SYNERGY_META[tid]
-    assert orig == state.cfg.peuples[seat], "Enracinement réservé aux tuiles de son propre Peuple"
-    tier_souches = 1
-    gue_marque = False
+    assert orig == state.cfg.peuples[seat], "Repousse réservée aux tuiles gouvernées par ce Peuple"
     if fam == FAMILLE_GARDIEN:
         for c in range(1, TRACK_LEN + 1):
-            g_num, g_face = state.get_gardien_at_case(c)
-            if g_num == num:
-                tier_souches = g_face
-                state.set_gardien_at_case(c, 0, 1)  # Laisse PISTE_COLONIE intact !
-                if g_num == 7:
-                    state.clear_all_bourbiers()
-                elif g_num == 9:
-                    state.clear_all_cales()
+            if state.get_gardien_at_case(c)[0] == num:
+                state.set_gardien_at_case(c, 0, False)
                 break
     elif fam == FAMILLE_REVE:
         rank_r = state.find_tactique_rank(TILE_R_BASE + num)
         assert rank_r is not None
-        state.set_tactique_at_rank(rank_r, rank_r + 1)  # Laisse PISTE_BUGS intact !
-        # R2 (Gué de cendre) : si >= 1 machine du rayon E porte une Altération à l'enracinement -> Gué marqué (2 Souches)
-        if tid == "R2" and state.cfg.profile_for_slot("R2") is not None:
-            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                if state.has_machine_alteration(seat, mt):
-                    gue_marque = True
-                    tier_souches = 2
-                    break
+        state.set_tactique_at_rank(rank_r, rank_r + 1)  # Laisse PISTE_BUGS intact
     elif fam == FAMILLE_CROISSANCE:
         assert state.get_nid_position(num) is not None
-        state.clear_nid(num)  # Laisse FORET_INSECTES intact et rend la ponte G14 en réserve !
+        state.clear_nid(num)  # Laisse FORET_INSECTES intact
 
-    state.root_tile_on_sabotage_bank(
-        slot_idx, seat, tier_souches=tier_souches, gue_marque=gue_marque
-    )
+    state.root_tile_on_frontier(slot_idx)
     _record_phys_ops(state, 1)
     if state.cfg.mode >= 3:
         dispatch_hook(
             state,
             HOOK_ENRACINEMENT,
-            {
-                "slot_id": tid,
-                "slot_idx": slot_idx,
-                "ray": seat,
-                "tier": tier_souches,
-                "gue_marque": gue_marque,
-            },
+            {"slot_id": tid, "slot_idx": slot_idx, "ray": seat},
         )
 
 
 def _run_step_6_2(state: GameState) -> GameOver | None:
-    """Ménage de fin de tour 6.2 : retour en main des Défenseurs, descente Insectes passagers & RAZ transitoires."""
+    """Ménage de fin de tour 6.2 : retour Défenseurs, redressement Gardiens & Ratissages, RAZ transitoires."""
     trk = _get_active_telemetry()
     if trk is not None:
         cleanup_ops = 0
@@ -2650,6 +2088,9 @@ def _run_step_6_2(state: GameState) -> GameOver | None:
                 if raw not in (0, 255):
                     cleanup_ops += 1
             if state.get_player_hand(s)[0] != CARD_NONE:
+                cleanup_ops += 1
+        for c in range(1, TRACK_LEN + 1):
+            if state.is_gardien_tilted(c):
                 cleanup_ops += 1
         _record_phys_ops(state, cleanup_ops)
 
@@ -2662,12 +2103,11 @@ def _run_step_6_2(state: GameState) -> GameOver | None:
 
 
 # ---------------------------------------------------------------------------
-# Boucle principale BGA-ready : step_until_decision & apply_choice
+# Boucle principale suspendable : step_until_decision & apply_choice
 # ---------------------------------------------------------------------------
 
 
 def _advance_continuation(state: GameState) -> DecisionRequest | None:
-    """Exécute un pas de la file _continuation ; retourne une DecisionRequest si suspendu."""
     n = state.cfg.n_players
     top: tuple[Any, ...] = state._continuation[0]
     tag = str(top[0])
@@ -2723,19 +2163,9 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         return None
 
     if tag == "RESUME_SWEEP_GARDIENS":
-        (
-            _,
-            next_case,
-            in_combat_i,
-            opened_tot,
-            res_fired_i,
-        ) = state._continuation.pop(0)
+        _, next_case, in_combat_i, opened_tot, frozen_ev = state._continuation.pop(0)
         _sweep_gardiens_from(
-            state,
-            int(next_case),
-            bool(in_combat_i),
-            int(opened_tot),
-            bool(res_fired_i),
+            state, int(next_case), bool(in_combat_i), int(opened_tot), tuple(frozen_ev)
         )
         return None
 
@@ -2772,24 +2202,12 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         dispatch_hook(state, HOOK_2_1_DEBUT, {})
         return None
 
-    if tag == "STEP_3_2_CALE_QUEUE":
-        _, cale_seats, cur_idx = state._continuation.pop(0)
-        if cur_idx < len(cale_seats):
-            s = int(cale_seats[cur_idx])
-            if cur_idx + 1 < len(cale_seats):
-                push_continuation_sequence(
-                    state, (("STEP_3_2_CALE_QUEUE", cale_seats, cur_idx + 1),)
-                )
-            card = state.get_player_hand(s)[0]
-            if 1 <= card <= 12 and not state.was_seat_altered_this_turn(s):
-                r_m, mt_m = (card - 1) // 2, (card - 1) % 2
-                if state.get_machine_cale(r_m, mt_m) == CALE_CAIMAN:
-                    push_continuation_sequence(state, (("SWEEP_GARDIENS_NOW",),))
-                    dispatch_hook(
-                        state,
-                        HOOK_3_2_CALE_REVEAL,
-                        {"seat": s, "ray": r_m, "m_type": mt_m},
-                    )
+    if tag == "STEP_3_1_DEPOT_CHECK":
+        state._continuation.pop(0)
+        req_dep = _resolve_depot_3_1(state)
+        if req_dep is not None:
+            return req_dep
+        _transition_step(state, STEP_3_2_REVEAL)
         return None
 
     if tag == "STEP_3_2_SABOTAGE_QUEUE":
@@ -2804,14 +2222,13 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
             trk = _get_active_telemetry()
             if trk is not None:
                 trk.on_defense_sabotage_revele(1)
-            state.light_trigger(TRIG_SABOTAGE)
-            if trk is not None:
-                trk.on_trigger_lit(TRIG_SABOTAGE)
             if card == CARD_SABOTAGE:
-                # INV-05 v6.4 : Sabotage différé (Refroidir si >= 1 Rouge, sinon Reculer si mobile)
                 targets_sab = _eligible_sabotage_targets_3_2(state, s)
                 if len(targets_sab) == 1:
                     _apply_sabotage_target_3_2(state, targets_sab[0][0], targets_sab[0][1])
+                    state.light_trigger(TRIG_SABOTAGE)
+                    if trk is not None:
+                        trk.on_trigger_lit(TRIG_SABOTAGE)
                     sweep_gardiens(state)
                     return None
                 if len(targets_sab) > 1:
@@ -2826,33 +2243,38 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
                         (
                             ("WAIT_DECISION", req_s),
                             ("APPLY_SABOTAGE_CIBLE_3_2",),
+                            ("LIGHT_TRIGGER_SYNC", TRIG_SABOTAGE),
                             ("SWEEP_GARDIENS_NOW",),
                         ),
                     )
                     return req_s
+                state.light_trigger(TRIG_SABOTAGE)
+                if trk is not None:
+                    trk.on_trigger_lit(TRIG_SABOTAGE)
                 sweep_gardiens(state)
                 return None
 
             if card == CARD_ECAILLE:
-                # Écaille Reptile : pose Croc puis HOOK_3_2_ECAILLE_REVELEE (R8) puis sweep Gardiens
+                # Écaille : R pose/déplace le Croc sur TOUTE parcelle non-Route du plateau, puis TRIG_SABOTAGE
                 post_ec: list[tuple[Any, ...]] = []
                 if state.cfg.mode >= 3:
                     post_ec.append(("STEP_3_2_POST_ECAILLE_HOOK", s))
+                post_ec.append(("LIGHT_TRIGGER_SYNC", TRIG_SABOTAGE))
                 post_ec.append(("SWEEP_GARDIENS_NOW",))
                 if state.cfg.accessories_enabled:
-                    targets_croc = list_targeted_parcels(state)
-                    if len(targets_croc) == 1:
+                    all_parcels = _list_all_non_route_parcels(state)
+                    if len(all_parcels) == 1:
                         prim_creation_entite(
-                            state, "CROC", ray=targets_croc[0][0], p=targets_croc[0][1]
+                            state, "CROC", ray=all_parcels[0][0], p=all_parcels[0][1]
                         )
                         push_continuation_sequence(state, post_ec)
                         return None
-                    if len(targets_croc) > 1:
+                    if len(all_parcels) > 1:
                         gov_r = _governor_for_peuple(state, "R")
                         req_c = DecisionRequest(
                             decideur=gov_r,
                             decision_type=DEC_REPTILE_POSE_CROC_3_2,
-                            options=targets_croc,
+                            options=all_parcels,
                             context={"tour": state.tour, "seat_ecaille": s},
                         )
                         push_continuation_sequence(
@@ -2866,6 +2288,10 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
                         return req_c
                 push_continuation_sequence(state, post_ec)
                 return None
+
+            state.light_trigger(TRIG_SABOTAGE)
+            if trk is not None:
+                trk.on_trigger_lit(TRIG_SABOTAGE)
             sweep_gardiens(state)
         return None
 
@@ -2889,7 +2315,7 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         if int(first_entry_i):
             _bind_remaining_active_mobiles_3_2(state)
         trk = _get_active_telemetry()
-        # Chercher le Rêve le plus à gauche portant >= 1 Défenseur DEBOUT (non encore résolu, INV-15)
+        # Toujours résoudre le Rêve portant >= 1 Défenseur debout le plus à gauche (INV-13)
         for r_idx in range(TRACK_LEN):
             code_m = state.get_tactique_at_rank(r_idx)
             if not is_reve_code(code_m):
@@ -2899,7 +2325,6 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
                 continue
             if state.count_reve_activation_defenders_at_case(r_idx + 1) < 1:
                 continue
-            # Trouvé : exécuter PRE_CANCEL (R5/R6/R9), puis annulations + OPEN, puis reprendre scan gauche->droite
             push_continuation_sequence(
                 state,
                 (
@@ -2921,25 +2346,13 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
                 )
             return None
 
-        # Aucun Rêve debout restant : lier définitivement toutes les mobiles encore actives
         _bind_remaining_active_mobiles_3_2(state)
         if trk is not None:
             for r_idx in range(TRACK_LEN):
                 code_m = state.get_tactique_at_rank(r_idx)
                 if is_reve_code(code_m) and not state.has_reve_opened_this_turn(code_m - TILE_R_BASE):
                     case_1_6 = r_idx + 1
-                    byp = 0
-                    for s in range(n):
-                        if (
-                            state.was_seat_altered_this_turn(s)
-                            or state.was_seat_cancelled_by_reve_this_turn(s)
-                        ):
-                            continue
-                        card, _, _, lec_m, bound_t = state.get_player_hand(s)
-                        if 1 <= card <= 12 and bound_t == case_1_6:
-                            r_m, mt_m = (card - 1) // 2, (card - 1) % 2
-                            if not state.is_machine_etouffee_this_turn(r_m, mt_m):
-                                byp += 1
+                    byp = len(list_active_mobile_entries(state, rank_1_6=case_1_6))
                     if byp > 0:
                         trk.on_machines_bypassed_inactive_reve(byp)
         return None
@@ -2970,108 +2383,97 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
 
         entries_tup = tuple(entries)
         extra_list: list[tuple[int, int, int, int, int]] = []
+        max_extra = 0
         if state.cfg.mode >= 3:
-            dispatch_hook(
-                state,
-                HOOK_3_2_OUVERTURE_REVE,
-                {
-                    "phase": "CANDIDATES",
-                    "slot_id": f"R{r_num}",
-                    "r_num": r_num,
-                    "r_idx": cur_r_idx,
-                    "case": case_1_6,
-                    "own_entries": entries_tup,
-                    "extra_entries": extra_list,
-                },
-            )
+            cand_ctx: dict[str, Any] = {
+                "phase": "CANDIDATES",
+                "slot_id": f"R{r_num}",
+                "r_num": r_num,
+                "r_idx": cur_r_idx,
+                "case": case_1_6,
+                "own_entries": entries_tup,
+                "extra_entries": extra_list,
+                "max_extra": 0,
+            }
+            dispatch_hook(state, HOOK_3_2_OUVERTURE_REVE, cand_ctx)
+            max_extra = int(cand_ctx.get("max_extra", len(extra_list)))
         own_seats = {e[0] for e in entries_tup}
         extra_tup = tuple(e for e in extra_list if e[0] not in own_seats)
+        extra_seats = {e[0] for e in extra_tup}
         all_entries = entries_tup + extra_tup
 
-        if len(all_entries) > n_def:
-            # INV-15 : surcharge -> le propriétaire du Rêve choisit quelle(s) machine(s) Étouffer
-            seat_list = tuple(e[0] for e in all_entries)
-            combos = tuple(combinations(seat_list, n_def))
-            gov_r = _governor_for_peuple(state, SYNERGY_META[f"R{r_num}"][1])
-            req_rev = DecisionRequest(
-                decideur=gov_r,
-                decision_type=DEC_CHOIX_CIBLE_REVE_3_2,
-                options=combos,
-                context={
-                    "case": case_1_6,
-                    "r_num": r_num,
-                    "tile_id": f"R{r_num}",
-                    "n_def": n_def,
-                    "entries": tuple((e[0], e[1]) for e in all_entries),
-                    "tour": state.tour,
-                },
-            )
-            push_continuation_sequence(
-                state,
-                (
-                    ("WAIT_DECISION", req_rev),
-                    ("APPLY_CHOIX_CIBLE_REVE_3_2", cur_r_idx, r_num, entries_tup, extra_tup),
-                ),
-            )
-            return req_rev
+        eff_extra_cap = min(max_extra, len(extra_tup)) if extra_tup else 0
+        k_cancel = min(n_def, len(entries_tup) + eff_extra_cap)
 
-        cancelled_all = tuple(e[0] for e in all_entries)
+        if k_cancel > 0 and (len(all_entries) > k_cancel or (extra_tup and eff_extra_cap < len(extra_tup))):
+            seat_list = tuple(e[0] for e in all_entries)
+            valid_combos = tuple(
+                c
+                for c in combinations(seat_list, k_cancel)
+                if sum(1 for sc in c if sc in extra_seats) <= eff_extra_cap
+            )
+            if len(valid_combos) == 1:
+                _resolve_defended_reve_3_2(
+                    state, cur_r_idx, r_num, entries_tup, valid_combos[0], extra_tup
+                )
+                return None
+            if len(valid_combos) > 1:
+                gov_r = _governor_for_peuple(state, SYNERGY_META[f"R{r_num}"][1])
+                req_rev = DecisionRequest(
+                    decideur=gov_r,
+                    decision_type=DEC_CHOIX_CIBLE_REVE_3_2,
+                    options=valid_combos,
+                    context={
+                        "case": case_1_6,
+                        "r_num": r_num,
+                        "tile_id": f"R{r_num}",
+                        "n_def": n_def,
+                        "entries": tuple((e[0], e[1]) for e in all_entries),
+                        "tour": state.tour,
+                    },
+                )
+                push_continuation_sequence(
+                    state,
+                    (
+                        ("WAIT_DECISION", req_rev),
+                        ("APPLY_CHOIX_CIBLE_REVE_3_2", cur_r_idx, r_num, entries_tup, extra_tup),
+                    ),
+                )
+                return req_rev
+
+        cancelled_all = tuple(e[0] for e in entries_tup) + tuple(
+            e[0] for e in extra_tup[:eff_extra_cap]
+        )
         _resolve_defended_reve_3_2(state, cur_r_idx, r_num, entries_tup, cancelled_all, extra_tup)
         return None
 
     if tag == "STEP_3_2_POST_REVE_FINISH":
-        _, r_num_raw, lit_reve_i, cancelled_seats = state._continuation.pop(0)
+        _, r_num_raw, had_chant_i = state._continuation.pop(0)
         r_num = int(r_num_raw)
-        # INV-15 : coucher à plat tous les Défenseurs encore debout sur ce Rêve désormais résolu
         cur_idx = state.find_tactique_rank(TILE_R_BASE + r_num)
+
+        # INV-03 : Pion Chant — s'il défendait ce Rêve et qu'0 mobile active ne reste sur son rang,
+        # Glisser d'1 rang libre à gauche (même à 0 machine étouffée au départ !)
+        if (
+            int(had_chant_i)
+            and cur_idx is not None
+            and len(list_active_mobile_entries(state, rank_1_6=cur_idx + 1)) == 0
+        ):
+            new_idx = verb_glisser_reve(state, cur_idx)
+            if new_idx is not None:
+                cur_idx = new_idx
+
+        # INV-13 : coucher à plat les Défenseurs encore debout sur ce Rêve (sauf R3 déjà bondis / R1 Tambour)
         if cur_idx is not None:
             laid = state.lay_down_all_defenders_on_reve(cur_idx + 1)
             if laid > 0:
                 _record_phys_ops(state, laid)
 
-        # G12 Face 2 (L'Ibijau) : si une machine déplacée par G12 F2 vient d'être Étouffée par ce Rêve,
-        # Oiseau peut aussitôt Glisser ce Rêve d'1 rang libre vers la gauche.
-        if (
-            state.cfg.mode >= 3
-            and state.cfg.profile_for_slot("G12") is not None
-            and cur_idx is not None
-            and cur_idx > 0
-            and not is_reve_code(state.get_tactique_at_rank(cur_idx - 1))
-            and any(state.was_seat_ibijau_moved_f2(int(s_c)) for s_c in cancelled_seats)
-        ):
-            gov_o = _governor_for_peuple(state, "O")
-            push_continuation_sequence(state, (("STEP_3_2_POST_REVE_SWEEP", int(lit_reve_i)),))
-            push_effect_decision(
-                state,
-                gov_o,
-                ("GLISSER", "PASSER"),
-                {
-                    "effect_kind": "G12_F2_SLIDE_REVE",
-                    "r_num": r_num,
-                    "rank": cur_idx + 1,
-                },
-                slot_id="G12",
-                profile=state.cfg.profile_for_slot("G12") or "A",
-                resume_tag="G12_F2_SLIDE_REVE",
-                resume_payload=(r_num,),
-            )
-            return None
-
-        if int(lit_reve_i) or state.is_trigger_lit(TRIG_REVE):
-            state.light_trigger(TRIG_REVE)
-            trk = _get_active_telemetry()
-            if trk is not None:
-                trk.on_trigger_lit(TRIG_REVE)
-        sweep_gardiens(state)
-        return None
-
-    if tag == "STEP_3_2_POST_REVE_SWEEP":
-        _, lit_reve_i = state._continuation.pop(0)
-        if int(lit_reve_i) or state.is_trigger_lit(TRIG_REVE):
-            state.light_trigger(TRIG_REVE)
-            trk = _get_active_telemetry()
-            if trk is not None:
-                trk.on_trigger_lit(TRIG_REVE)
+        # INV-10 : TRIG_REVE s'allume TOUJOURS à la résolution d'un Rêve défendu (même à 0 machine étouffée)
+        state.light_trigger(TRIG_REVE)
+        trk = _get_active_telemetry()
+        if trk is not None:
+            trk.on_trigger_lit(TRIG_REVE)
         sweep_gardiens(state)
         return None
 
@@ -3084,54 +2486,14 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         state._continuation.pop(0)
         sweep_gardiens(state)
         if not has_pending_decision(state):
-            _transition_step(state, STEP_4_1_FURTIVITE)
+            _transition_step(state, STEP_4_2_NIDS)
         else:
-            state._continuation.append(("TRANSITION_TO_STEP", STEP_4_1_FURTIVITE))
+            state._continuation.append(("TRANSITION_TO_STEP", STEP_4_2_NIDS))
         return None
 
     if tag == "TRANSITION_TO_STEP":
         _, dst_step = state._continuation.pop(0)
         _transition_step(state, int(dst_step))
-        return None
-
-    if tag == "RESUME_STEP_4_1":
-        _, next_flat = state._continuation.pop(0)
-        _run_step_4_1_from(state, int(next_flat))
-        return None
-
-    if tag == "RESUME_MACHINE_ATTACK_5":
-        (
-            _,
-            ray,
-            m_type,
-            t_code,
-            eff_ratissage_i,
-            targets,
-            next_t_idx,
-            dmg_cnt,
-            parried_cnt,
-            exec_cnt,
-            unp_sp,
-            unp_dev,
-            soldats_dec_idx,
-        ) = state._continuation.pop(0)
-        t_code_i = int(t_code)
-        t_spec = RATISSAGE_TACTIQUE_SPEC if t_code_i == 0 else state.cfg.tactique_spec(t_code_i)
-        _resolve_machine_targets_from(
-            state,
-            int(ray),
-            int(m_type),
-            t_spec,
-            bool(eff_ratissage_i),
-            targets,
-            int(next_t_idx),
-            int(dmg_cnt),
-            int(parried_cnt),
-            int(exec_cnt),
-            int(unp_sp),
-            int(unp_dev),
-            int(soldats_dec_idx),
-        )
         return None
 
     if tag == "STEP2_REV_QUEUE":
@@ -3142,7 +2504,7 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
             if state.is_player_def2_definitif(seat) or state.get_player_def_loc_raw(seat, 1) == 0:
                 state._continuation[0] = ("STEP2_REV_QUEUE", seats_tuple, cursor + 1)
                 return None
-            # INV-04 : clôture à N-1 joueurs validés -> au plus 1 ultime ajustement puis validation Définitif
+            # INV-03 : clôture à N-1 joueurs validés -> au plus 1 ultime ajustement puis Définitif
             refl_remaining = sum(
                 1
                 for s_chk in range(n)
@@ -3185,10 +2547,9 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         state._continuation.pop(0)
         pass_idx, moved = state.get_step2_pass_state()
         rem_seats = tuple(
-            (state.coordonnateur + off) % n
-            for off in range(n)
-            if state.get_player_def_loc_raw((state.coordonnateur + off) % n, 1) != 0
-            and not state.is_player_def2_definitif((state.coordonnateur + off) % n)
+            s
+            for s in range(n)
+            if state.get_player_def_loc_raw(s, 1) != 0 and not state.is_player_def2_definitif(s)
         )
         if not moved or pass_idx >= state.cfg.max_revision_passes or not rem_seats:
             lock_all_def2_in_place(state)
@@ -3205,44 +2566,16 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
 
     if tag == "SEND_REMAINING_BUILDERS_WAITING_3_1":
         slot_idx = int(top[1])
+        keep_uncon = bool(top[2]) if len(top) > 2 else False
         state._continuation.pop(0)
-        _send_slot_builders_to_waiting(state, slot_idx)
+        _send_slot_builders_to_waiting(state, slot_idx, keep_unconstructed=keep_uncon)
         return None
 
     if tag == "CHECK_LIBERATION_3_1":
         slot_idx = int(top[1])
         state._continuation.pop(0)
-        lib_mode = "ONE" if n == 3 else "NONE"
-        if state.cfg.mode >= 3:
-            lib_ctx: dict[str, Any] = {
-                "liberation_query": True,
-                "constructed_slot_id": state.cfg.lisiere_slots[slot_idx],
-                "slot_idx": slot_idx,
-                "n_players": n,
-                "liberate_mode": lib_mode,
-            }
-            dispatch_hook(state, HOOK_3_1_CONSTRUCTION, lib_ctx)
-            lib_mode = str(lib_ctx.get("liberate_mode", lib_mode))
-
-        if lib_mode == "NONE":
+        if n != 3:
             return None
-
-        if lib_mode == "ALL_BY_OWNER":
-            if not _valid_adjacent_first_parcels_3_1(state, slot_idx):
-                return None
-            tracked_b = _tracked_builders_on_slot(state, slot_idx)
-            _, nb_b = state.get_lisiere_tile_state(slot_idx)
-            untracked_cnt = max(0, nb_b - len(tracked_b))
-            builders_q: tuple[tuple[int, int], ...] = (
-                *tracked_b,
-                *((-1, 0) for _ in range(untracked_cnt)),
-            )
-            if builders_q:
-                push_continuation_sequence(
-                    state, (("LIBERATION_ALL_QUEUE_3_1", slot_idx, builders_q, 0),)
-                )
-            return None
-
         lib_opts = _liberation_options_one(state, slot_idx)
         if len(lib_opts) == 1:
             _apply_builder_liberation(state, slot_idx, lib_opts[0])
@@ -3262,60 +2595,6 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
             return req
         return None
 
-    if tag == "LIBERATION_ALL_QUEUE_3_1":
-        _, slot_idx_raw, builders_q_raw, cursor_raw = state._continuation.pop(0)
-        slot_idx = int(slot_idx_raw)
-        builders_q = tuple(builders_q_raw)
-        cursor = int(cursor_raw)
-        if cursor >= len(builders_q):
-            return None
-        valid_rays = _valid_adjacent_first_parcels_3_1(state, slot_idx)
-        if not valid_rays:
-            return None
-        b_seat, b_def = builders_q[cursor]
-        still_present = False
-        if b_seat >= 0:
-            raw_loc = state.get_player_def_loc_raw(b_seat, b_def)
-            if raw_loc != 0:
-                dk, da, _, _ = state.decode_def_loc(raw_loc)
-                still_present = dk == "LISIERE" and da == slot_idx
-        else:
-            still_present = state.get_lisiere_tile_state(slot_idx)[1] >= 1
-
-        if not still_present:
-            if cursor + 1 < len(builders_q):
-                push_continuation_sequence(
-                    state, (("LIBERATION_ALL_QUEUE_3_1", slot_idx, builders_q, cursor + 1),)
-                )
-            return None
-
-        owner_opts = tuple((b_seat, b_def, r, p_first) for r, p_first in valid_rays)
-        if len(owner_opts) == 1:
-            _apply_builder_liberation(state, slot_idx, owner_opts[0])
-            if cursor + 1 < len(builders_q):
-                push_continuation_sequence(
-                    state, (("LIBERATION_ALL_QUEUE_3_1", slot_idx, builders_q, cursor + 1),)
-                )
-            return None
-
-        tile_id = state.cfg.lisiere_slots[slot_idx]
-        _, orig, _ = SYNERGY_META[tile_id]
-        dec_owner = b_seat if 0 <= b_seat < n else _governor_for_peuple(state, orig)
-        req_owner = DecisionRequest(
-            decideur=dec_owner,
-            decision_type=DEC_LIBERATION_BATISSEUR_3_1,
-            options=owner_opts,
-            context={"slot_idx": slot_idx, "tile_id": tile_id, "builder_index": cursor},
-        )
-        seq_frames: list[tuple[Any, ...]] = [
-            ("WAIT_DECISION", req_owner),
-            ("APPLY_LIBERATION_3_1", slot_idx),
-        ]
-        if cursor + 1 < len(builders_q):
-            seq_frames.append(("LIBERATION_ALL_QUEUE_3_1", slot_idx, builders_q, cursor + 1))
-        push_continuation_sequence(state, seq_frames)
-        return req_owner
-
     if tag == "NID_PRODUCE_AFTER_MOVE_4_2":
         _, m_num_raw = state._continuation.pop(0)
         m_num = int(m_num_raw)
@@ -3325,33 +2604,54 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         r_n, p_n, _ = pos_info
         cur_ins = state.get_parcel_insectes(r_n, p_n)
         created = 1 if cur_ins <= 1 else 2
+        # M1 La Castanheira : +1 Insecte supplémentaire si 0 Souche sur sa parcelle
+        if (
+            m_num == 1
+            and state.cfg.mode >= 3
+            and state.cfg.profile_for_slot("M1") is not None
+            and state.get_parcel_souches(r_n, p_n) == 0
+        ):
+            created += 1
+        m5_rank_avail = (
+            1
+            if (
+                m_num == 5
+                and state.cfg.mode >= 3
+                and state.cfg.profile_for_slot("M5") is not None
+            )
+            else 0
+        )
         push_continuation_sequence(
             state,
             (
-                ("NID_DEPLOY_INSECT_4_2", m_num, created),
+                ("NID_DEPLOY_INSECT_4_2", m_num, created, m5_rank_avail),
                 ("NID_POST_PROD_4_2", m_num),
+                ("LIGHT_TRIGGER_SYNC", TRIG_INSECTE),
                 ("SWEEP_GARDIENS_NOW",),
             ),
         )
         return None
 
     if tag == "NID_DEPLOY_INSECT_4_2":
-        _, m_num_raw, rem_raw = state._continuation.pop(0)
+        _, m_num_raw, rem_raw, m5_avail_raw = state._continuation.pop(0)
         m_num = int(m_num_raw)
         rem = int(rem_raw)
+        m5_avail = int(m5_avail_raw)
         if rem <= 0:
             return None
         pos_info = state.get_nid_position(m_num)
         if pos_info is None:
             return None
         r_n, p_n, _ = pos_info
-        opts_dep = _list_nid_deploy_options(state, r_n, p_n)
+        opts_dep = _list_nid_deploy_options(state, r_n, p_n, allow_any_rank=bool(m5_avail))
         if not opts_dep:
             return None
         if len(opts_dep) == 1:
-            _apply_nid_deploy_choice_4_2(state, opts_dep[0])
+            _apply_nid_deploy_choice_4_2(state, m_num, opts_dep[0], bool(m5_avail))
             if rem > 1:
-                push_continuation_sequence(state, (("NID_DEPLOY_INSECT_4_2", m_num, rem - 1),))
+                push_continuation_sequence(
+                    state, (("NID_DEPLOY_INSECT_4_2", m_num, rem - 1, m5_avail),)
+                )
             return None
         gov_i = _governor_for_peuple(state, "I")
         req_dep = DecisionRequest(
@@ -3364,6 +2664,7 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
                 "ray": r_n,
                 "p": p_n,
                 "remaining": rem,
+                "m5_rank_avail": bool(m5_avail),
                 "tour": state.tour,
             },
         )
@@ -3371,7 +2672,7 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
             state,
             (
                 ("WAIT_DECISION", req_dep),
-                ("APPLY_DEPLOIEMENT_NID_4_2", m_num, rem),
+                ("APPLY_DEPLOIEMENT_NID_4_2", m_num, rem, m5_avail),
             ),
         )
         return req_dep
@@ -3391,7 +2692,6 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         return None
 
     if tag == "TACTIQUE_RANK_5_1":
-        # Toujours résoudre le rang 1..6 le plus bas ayant encore une mobile active (couvre aussi G12)
         found_code = 0
         eligible_m: list[tuple[int, int]] = []
         for rank_idx in range(TRACK_LEN):
@@ -3410,7 +2710,7 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
             _resolve_tactique_5_1_machine(state, rm, mt, found_code)
             return None
         req = DecisionRequest(
-            decideur=state.coordonnateur,
+            decideur=0,
             decision_type=DEC_ORDRE_ATTAQUE_5_1,
             options=tuple(eligible_m),
             context={"rank": found_code, "tactique": code_to_tile_id(found_code)},
@@ -3420,17 +2720,60 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         )
         return req
 
+    if tag == "PIEGE_ACCALMIE_QUEUE_5_2":
+        _, ray_cur_raw = state._continuation.pop(0)
+        ray_cur = int(ray_cur_raw)
+        trk = _get_active_telemetry()
+        while ray_cur < n:
+            elig_p = _eligible_accalmie_parcels_for_ray(state, ray_cur)
+            if not elig_p:
+                ray_cur += 1
+                continue
+            if len(elig_p) == 1:
+                prim_creation_entite(
+                    state, "PIEGE", ray=ray_cur, p=elig_p[0], light_trigger=False
+                )
+                if trk is not None:
+                    trk.piege_accalmie_placed += 1
+                ray_cur += 1
+                continue
+            req_acc = DecisionRequest(
+                decideur=ray_cur,
+                decision_type=DEC_PIEGE_ACCALMIE_5_2,
+                options=elig_p,
+                context={"ray": ray_cur, "tour": state.tour},
+            )
+            push_continuation_sequence(
+                state,
+                (
+                    ("WAIT_DECISION", req_acc),
+                    ("APPLY_PIEGE_ACCALMIE_5_2", ray_cur),
+                    ("PIEGE_ACCALMIE_QUEUE_5_2", ray_cur + 1),
+                ),
+            )
+            return req_acc
+        _transition_step(state, STEP_5_3_END_CHECK)
+        return None
+
     if tag == "STEP_5_3_FINISH":
         state._continuation.pop(0)
         sweep_gardiens(state)
         if has_pending_decision(state):
-            state._continuation.append(("STEP_5_3_CLEAN_TRAPS",))
+            state._continuation.append(("STEP_5_3_END_EVAL",))
             return None
-        return _resolve_gardien_bets_5_3_from(state, 1, 0, 0, 0, 0)
+        if _check_end_of_game_condition(state):
+            _transition_step(state, STEP_GAME_OVER)
+        else:
+            _transition_step(state, STEP_6_2_EVOLUTION)
+        return None
 
-    if tag == "STEP_5_3_CLEAN_TRAPS":
+    if tag == "STEP_5_3_END_EVAL":
         state._continuation.pop(0)
-        return _resolve_gardien_bets_5_3_from(state, 1, 0, 0, 0, 0)
+        if _check_end_of_game_condition(state):
+            _transition_step(state, STEP_GAME_OVER)
+        else:
+            _transition_step(state, STEP_6_2_EVOLUTION)
+        return None
 
     if tag == "STEP_6_1_ENRACINEMENT_QUEUE":
         _, seats_q, cur_idx = state._continuation.pop(0)
@@ -3464,7 +2807,6 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
 
 
 def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
-    """Exécute un pas de l'étape principale state.step."""
     n = state.cfg.n_players
     step = state.step
 
@@ -3472,16 +2814,19 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         return apply_repousse_finale(state)
 
     if step == STEP_1_2_DEAL:
-        # INV-06 : distribution horaire depuis le Coordonnateur en servant TOUJOURS l'Oiseau (O) en dernier
+        # INV-04 : départage déterministe sans Coordonnateur, Oiseau (O) toujours servi en dernier
         seat_o = state.cfg.seat_of_peuple("O")
-        order_non_o = [
-            (state.coordonnateur + off) % n
-            for off in range(n)
-            if (state.coordonnateur + off) % n != seat_o
-        ]
+        non_o = [s for s in range(n) if s != seat_o]
+        non_o.sort(
+            key=lambda s: (
+                state.count_ratissage_on_ray(s),
+                state.total_arbres_rayon(s),
+                PEUPLE_DRAW_PRIORITY[state.cfg.peuples[s]],
+            )
+        )
         dealt = 0
         shortages = 0
-        for s in order_non_o:
+        for s in non_o:
             c = state.draw_next_machine_card()
             state.set_player_hand(s, c, 0, 0, 0, 0)
             if c != CARD_NONE:
@@ -3495,15 +2840,13 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
                 c2 = state.draw_next_machine_card()
                 if c1 == CARD_NONE:
                     state.set_player_hand(seat_o, CARD_NONE, 0, 0, 0, 0)
-                    state.oiseau_perchoir_card = CARD_NONE
                     shortages += 1
                 elif c2 == CARD_NONE:
                     state.set_player_hand(seat_o, c1, 0, 0, 0, 0)
-                    state.oiseau_perchoir_card = CARD_NONE
                     dealt += 1
                 elif c1 == c2:
                     state.set_player_hand(seat_o, c1, 0, 0, 0, 0)
-                    state.oiseau_perchoir_card = c2
+                    state.return_card_to_deck(c2)
                     dealt += 1
                 else:
                     dealt += 1
@@ -3515,7 +2858,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
                             trk.ok_penurie_cartes_machine += shortages
                     req_p = DecisionRequest(
                         decideur=seat_o,
-                        decision_type=DEC_OISEAU_PERCHOIR_1_1,
+                        decision_type=DEC_OISEAU_CHOIX_JETON_1_1,
                         options=(c1, c2),
                         context={"tour": state.tour, "candidates": (c1, c2)},
                     )
@@ -3523,7 +2866,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
                         state,
                         (
                             ("WAIT_DECISION", req_p),
-                            ("APPLY_OISEAU_PERCHOIR_1_1", seat_o, c1, c2),
+                            ("APPLY_OISEAU_CHOIX_JETON_1_1", seat_o, c1, c2),
                         ),
                     )
                     return req_p
@@ -3545,8 +2888,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         return None
 
     if step == STEP_1_3_DICE:
-        # INV-07 v6.4 : lancer universel de 2 dés standards 1..6 pour TOUS (0 Dé d'Envol).
-        # L'Oiseau (O) choisit librement lequel de ses 2 dés (d1 ou d2) il retient s'il tient une machine.
+        # INV-05 : lancer universel de 2 dés 1..6 pour tous ; O choisit librement sur Machine
         dice_ops = 0
         state.set_oiseau_chose_d2(False)
         for s in range(n):
@@ -3586,7 +2928,6 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
                         ),
                     )
                     return req_ch_d
-                # d1_o == d2_o : aucun choix distinct, d1 retenu et d2 écarté
                 state.set_oiseau_chose_d2(False)
 
         if dice_ops > 0:
@@ -3598,8 +2939,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         return None
 
     if step == STEP_2_1_DEF1:
-        for off in range(n):
-            s = (state.coordonnateur + off) % n
+        for s in range(n):
             if state.get_player_def_loc_raw(s, 0) == 0:
                 if (
                     state.cfg.accessories_enabled
@@ -3627,8 +2967,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         return None
 
     if step == STEP_2_2_DEF2:
-        for off in range(n):
-            s = (state.coordonnateur + off) % n
+        for s in range(n):
             if state.get_player_def_loc_raw(s, 1) == 0:
                 legal_2 = list_legal_targets(state, s, is_first_defender=False)
                 if not legal_2:
@@ -3655,10 +2994,9 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
             return None
 
         refl_seats = tuple(
-            (state.coordonnateur + off) % n
-            for off in range(n)
-            if state.get_player_def_loc_raw((state.coordonnateur + off) % n, 1) != 0
-            and not state.is_player_def2_definitif((state.coordonnateur + off) % n)
+            s
+            for s in range(n)
+            if state.get_player_def_loc_raw(s, 1) != 0 and not state.is_player_def2_definitif(s)
         )
         if not refl_seats:
             lock_all_def2_in_place(state)
@@ -3669,40 +3007,45 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         return None
 
     if step == STEP_3_1_CONSTRUCT:
-        if state.cfg.mode == 1:
-            _transition_step(state, STEP_3_2_REVEAL)
-            return None
-        ready_slots = [
-            (state.coordonnateur * 2 + off) % (2 * n)
-            for off in range(2 * n)
-            if state.get_lisiere_tile_state((state.coordonnateur * 2 + off) % (2 * n))
-            == (LISIERE_UNCONSTRUCTED, 2)
-        ]
-        if not ready_slots:
-            _transition_step(state, STEP_3_2_REVEAL)
-            return None
-        if len(ready_slots) == 1:
-            state._continuation.append(("CONSTRUCT_SLOT", ready_slots[0]))
-            return None
-        req = DecisionRequest(
-            state.coordonnateur,
-            DEC_ORDRE_CONSTRUCTION_3_1,
-            tuple(ready_slots),
-            {"tiles": [state.cfg.lisiere_slots[idx] for idx in ready_slots], "tour": state.tour},
-        )
-        push_continuation_sequence(state, (("WAIT_DECISION", req), ("APPLY_CONSTRUCT_ORDER",)))
-        return req
+        if state.cfg.mode >= 2:
+            ready_slots = [
+                idx
+                for idx in range(2 * n)
+                if state.get_lisiere_tile_state(idx) == (LISIERE_UNCONSTRUCTED, 2)
+            ]
+            if len(ready_slots) == 1:
+                state._continuation.append(("CONSTRUCT_SLOT", ready_slots[0]))
+                return None
+            if len(ready_slots) > 1:
+                req = DecisionRequest(
+                    0,
+                    DEC_ORDRE_CONSTRUCTION_3_1,
+                    tuple(ready_slots),
+                    {"tiles": [state.cfg.lisiere_slots[idx] for idx in ready_slots], "tour": state.tour},
+                )
+                push_continuation_sequence(state, (("WAIT_DECISION", req), ("APPLY_CONSTRUCT_ORDER",)))
+                return req
+
+        # Toutes les constructions terminées -> résoudre le Dépôt de Sabotage avant ouverture
+        req_dep = _resolve_depot_3_1(state)
+        if req_dep is not None:
+            push_continuation_sequence(
+                state,
+                (
+                    state._continuation.pop(0),
+                    state._continuation.pop(0),
+                    ("TRANSITION_TO_STEP", STEP_3_2_REVEAL),
+                ),
+            )
+            return req_dep
+        _transition_step(state, STEP_3_2_REVEAL)
+        return None
 
     if step == STEP_3_2_REVEAL:
         _run_step_3_2(state)
         return None
 
-    if step == STEP_4_1_FURTIVITE:
-        _run_step_4_1_from(state, 0)
-        return None
-
     if step == STEP_4_2_NIDS:
-        # INV-21 v6.4 : Déploiement direct à la Production (0 étape 4.3 Migration -> direct vers 5.1)
         if state.cfg.mode == 1 or not state.cfg.has_insectes_peuple:
             _transition_step(state, STEP_5_1_TACTIQUES)
             return None
@@ -3733,7 +3076,8 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
     if step == STEP_5_2_RATISSAGE:
         eligible_s = _eligible_ratissage_machines(state)
         if not eligible_s:
-            _transition_step(state, STEP_5_3_END_CHECK)
+            # Fin des attaques -> Pièges d'accalmie (INV-09) puis Test de fin (INV-11)
+            push_continuation_sequence(state, (("PIEGE_ACCALMIE_QUEUE_5_2", 0),))
             return None
         if len(eligible_s) == 1:
             rm, mt = eligible_s[0]
@@ -3742,7 +3086,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
             )
             return None
         req = DecisionRequest(
-            state.coordonnateur, DEC_ORDRE_RATISSAGE_5_2, tuple(eligible_s), {"tour": state.tour}
+            0, DEC_ORDRE_RATISSAGE_5_2, tuple(eligible_s), {"tour": state.tour}
         )
         push_continuation_sequence(state, (("WAIT_DECISION", req), ("APPLY_RATISSAGE_5_2",)))
         return req
@@ -3752,12 +3096,10 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
             push_continuation_sequence(state, (("STEP_5_3_FINISH",),))
             dispatch_hook(state, HOOK_5_3_PRE_RETRAIT, {})
             return None
-        dispatch_hook(state, HOOK_5_3_PRE_RETRAIT, {})
-        req_b = _resolve_gardien_bets_5_3_from(state, 1, 0, 0, 0, 0)
-        if req_b is not None:
-            return req_b
-        if state.step == STEP_GAME_OVER:
+        if _check_end_of_game_condition(state):
+            _transition_step(state, STEP_GAME_OVER)
             return apply_repousse_finale(state)
+        _transition_step(state, STEP_6_2_EVOLUTION)
         return None
 
     if step == STEP_6_2_EVOLUTION:
@@ -3767,7 +3109,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         if not state.cfg.enracinement_enabled or state.cfg.mode < 2:
             _transition_step(state, STEP_6_3_END_TURN)
             return None
-        seats_q = tuple((state.coordonnateur + off) % n for off in range(n))
+        seats_q = tuple(range(n))
         push_continuation_sequence(state, (("STEP_6_1_ENRACINEMENT_QUEUE", seats_q, 0),))
         return None
 
@@ -3778,7 +3120,6 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         trk = _get_active_telemetry()
         if trk is not None:
             trk.on_end_turn(state, game_over=False)
-        state.coordonnateur = (state.coordonnateur + 1) % n
         state.tour += 1
         _transition_step(state, STEP_1_2_DEAL)
         return None
@@ -3803,7 +3144,7 @@ def step_until_decision(
                 cfg = state.cfg
                 raise RuntimeError(
                     f"Cycle interne détecté (> {max_internal_steps} sous-transitions) : "
-                    f"mode={cfg.mode}, profil_piste={cfg.profil_piste}, n_players={cfg.n_players}, "
+                    f"mode={cfg.mode}, reglette={cfg.reglette_profile}, n_players={cfg.n_players}, "
                     f"exp_seed={cfg.exp_seed}, rep_id={cfg.rep_id}, tour={state.tour}, "
                     f"step={state.step}, continuation={state._continuation!r}"
                 )
@@ -3821,45 +3162,37 @@ def step_until_decision(
 
 
 def _begin_single_construction(state: GameState, slot_idx: int) -> DecisionRequest | None:
-    """Construit la tuile en lisière `slot_idx` (suspend si un choix de gouverneur est requis)."""
     st, nb = state.get_lisiere_tile_state(slot_idx)
     if st != LISIERE_UNCONSTRUCTED or nb < 2:
         return None
-    return _finish_single_construction_after_cost(state, slot_idx)
-
-
-def _finish_single_construction_after_cost(
-    state: GameState, slot_idx: int
-) -> DecisionRequest | None:
-    _, nb = state.get_lisiere_tile_state(slot_idx)
     tile_id = state.cfg.lisiere_slots[slot_idx]
     fam, orig_code, num = SYNERGY_META[tile_id]
     gov = _governor_for_peuple(state, orig_code)
     constr_ctx: dict[str, Any] = {
         "slot_id": tile_id,
         "slot_idx": slot_idx,
-        "allowed_cases": tuple(range(1, TRACK_LEN + 1)),
+        "allowed_cases": GARDIEN_ALLOWED_ICONS.get(tile_id, ()),
     }
     dispatch_hook(state, HOOK_3_1_CONSTRUCTION, constr_ctx)
 
     post_frames = (
         ("CHECK_LIBERATION_3_1", slot_idx),
-        ("SEND_REMAINING_BUILDERS_WAITING_3_1", slot_idx),
+        ("SEND_REMAINING_BUILDERS_WAITING_3_1", slot_idx, False),
     )
 
     if fam == FAMILLE_GARDIEN:
         allowed_cases = tuple(int(c) for c in constr_ctx.get("allowed_cases", ()))
         free_cases = tuple(
-            c
-            for c in range(1, TRACK_LEN + 1)
-            if state.get_gardien_at_case(c)[0] == 0 and (not allowed_cases or c in allowed_cases)
+            c for c in allowed_cases if state.get_gardien_at_case(c)[0] == 0
         )
         if not free_cases:
-            state.set_lisiere_tile_state(slot_idx, LISIERE_CONSTRUCTED, nb)
-            push_continuation_sequence(state, post_frames)
+            # Conflit simultané sur la même icône : reste reconstructible en frontière, bâtisseurs couchés
+            push_continuation_sequence(
+                state, (("SEND_REMAINING_BUILDERS_WAITING_3_1", slot_idx, True),)
+            )
             return None
         if len(free_cases) == 1:
-            state.set_gardien_at_case(free_cases[0], num, 1)
+            state.set_gardien_at_case(free_cases[0], num, tilted=False)
             state.set_lisiere_tile_state(slot_idx, LISIERE_CONSTRUCTED, nb)
             _record_phys_ops(state, 1)
             push_continuation_sequence(state, post_frames)
@@ -3881,12 +3214,17 @@ def _finish_single_construction_after_cost(
         return req
 
     if fam == FAMILLE_REVE:
+        if all(is_reve_code(state.get_tactique_at_rank(i)) for i in range(TRACK_LEN)):
+            push_continuation_sequence(
+                state, (("SEND_REMAINING_BUILDERS_WAITING_3_1", slot_idx, True),)
+            )
+            return None
         insert_reve_on_track(state, num)
         state.set_lisiere_tile_state(slot_idx, LISIERE_CONSTRUCTED, nb)
         push_continuation_sequence(state, post_frames)
         return None
 
-    # FAMILLE_CROISSANCE (Nid M1..M5) : gouverné par I ; Bonus 3J unifié étendu aux Nids (INV-19) !
+    # FAMILLE_CROISSANCE (Nid M1..M5)
     lisiere_idx = slot_idx // 2
     r0 = lisiere_idx
     r1 = (lisiere_idx + 1) % state.cfg.n_players
@@ -3902,8 +3240,9 @@ def _finish_single_construction_after_cost(
                 valid_parcels.append((r, p))
 
     if not valid_parcels:
-        state.set_lisiere_tile_state(slot_idx, LISIERE_CONSTRUCTED, nb)
-        push_continuation_sequence(state, post_frames)
+        push_continuation_sequence(
+            state, (("SEND_REMAINING_BUILDERS_WAITING_3_1", slot_idx, True),)
+        )
         return None
 
     if len(valid_parcels) == 1:
@@ -3932,25 +3271,41 @@ def _finish_single_construction_after_cost(
     return req
 
 
-def _apply_nid_deploy_choice_4_2(state: GameState, dest: tuple[Any, ...]) -> None:
-    """Pose 1 Insecte nouvellement produit en 4.2 sur sa destination choisie sans allumer TRIG_INSECTE (INV-21)."""
+def _apply_nid_deploy_choice_4_2(
+    state: GameState, m_num: int, dest: tuple[Any, ...], m5_rank_avail: bool
+) -> bool:
+    """Pose 1 Insecte produit en 4.2. Retourne True si le quota de rang libre M5 a été consommé."""
     kind = dest[0]
     if kind == "FORET":
         prim_creation_entite(
             state, "INSECTE", ray=int(dest[1]), p=int(dest[2]), count=1, light_trigger=False
         )
-    elif kind == "BUG":
-        prim_creation_entite(state, "BUG", p=int(dest[1]), count=1, light_trigger=False)
-    elif kind == "COLONIE":
-        c = int(dest[1])
-        state.set_colonie_at_case(c, min(255, state.get_colonie_at_case(c) + 1))
-        _record_phys_ops(state, 1)
-    else:
-        raise ValueError(f"Destination Déploiement Nid 4.2 invalide : {dest!r}")
+        return False
+    if kind == "BUG":
+        rank_c = int(dest[1])
+        prim_creation_entite(state, "BUG", p=rank_c, count=1, light_trigger=False)
+        used_m5 = False
+        if m_num == 5 and m5_rank_avail:
+            pos_info = state.get_nid_position(5)
+            if pos_info is None or pos_info[1] != state.last_non_razed_parcel(pos_info[0]):
+                used_m5 = True
+            # M5 La Souche-lanterne : posé sur le rang d'un Rêve -> Altérer 1 machine mobile
+            if is_reve_code(state.get_tactique_at_rank(rank_c - 1)):
+                dispatch_hook(
+                    state,
+                    HOOK_4_2_NID_APRES_PROD,
+                    {
+                        "slot_id": "M5",
+                        "m_num": 5,
+                        "phase": "M5_BUG_ON_REVE",
+                        "rank": rank_c,
+                    },
+                )
+        return used_m5
+    raise ValueError(f"Destination Déploiement Nid 4.2 invalide : {dest!r}")
 
 
 def _resolve_nid_block(state: GameState, m_num: int) -> None:
-    """Résout un Nid en 4.2 : HOOK_4_2_NID_AVANT_PROD (M3) -> Production + Déploiement direct -> Pouvoir -> Sweep."""
     if not state.cfg.has_insectes_peuple:
         return
     pos_info = state.get_nid_position(m_num)
@@ -3968,7 +3323,6 @@ def _resolve_nid_block(state: GameState, m_num: int) -> None:
 
 
 def _maybe_prompt_mammifere_duel(state: GameState, seat: int, target: Any, step_lbl: str) -> None:
-    """Si M vient de poser un Défenseur sur une parcelle forêt, propose de poser/déplacer le Duel face DEFI."""
     if (
         not state.cfg.accessories_enabled
         or state.cfg.peuples[seat] != "M"
@@ -4039,12 +3393,12 @@ def apply_choice(
             )
             return
 
-        if tag == "APPLY_OISEAU_PERCHOIR_1_1":
+        if tag == "APPLY_OISEAU_CHOIX_JETON_1_1":
             _, seat_o_raw, c1_raw, c2_raw = state._continuation.pop(0)
             kept = int(choice)
-            perched = int(c2_raw) if kept == int(c1_raw) else int(c1_raw)
+            returned = int(c2_raw) if kept == int(c1_raw) else int(c1_raw)
             state.set_player_hand(int(seat_o_raw), kept, 0, 0, 0, 0)
-            state.oiseau_perchoir_card = perched
+            state.return_card_to_deck(returned)
             _record_phys_ops(state, 1)
             _transition_step(state, STEP_1_3_DICE)
             return
@@ -4059,7 +3413,7 @@ def apply_choice(
             return
 
         if tag == "APPLY_HUMAIN_CHAMAN_2_1":
-            _, _seat_h_raw = state._continuation.pop(0)
+            state._continuation.pop(0)
             state.set_humain_chaman_archetype(0, int(choice))
             return
 
@@ -4070,9 +3424,9 @@ def apply_choice(
             )
             return
 
-        if tag == "APPLY_OISEAU_PLUME_2":
+        if tag == "APPLY_OISEAU_VIGIE_2":
             state._continuation.pop(0)
-            apply_oiseau_plume_choice(state, choice)
+            apply_oiseau_vigie_choice(state, choice)
             return
 
         if tag == "APPLY_DEF1":
@@ -4083,16 +3437,16 @@ def apply_choice(
             if (
                 state.cfg.accessories_enabled
                 and state.cfg.peuples[seat_i] == "O"
-                and state.get_oiseau_perchoir_signal()[0] == PERCHOIR_NONE
+                and not state.get_vigie_signal()[0]
             ):
-                req_pl = DecisionRequest(
+                req_v = DecisionRequest(
                     decideur=seat_i,
-                    decision_type=DEC_OISEAU_PLUME_2,
-                    options=_list_oiseau_plume_options(state),
+                    decision_type=DEC_OISEAU_VIGIE_2,
+                    options=_list_oiseau_vigie_options(state),
                     context={"step": "2.1", "tour": state.tour},
                 )
                 push_continuation_sequence(
-                    state, (("WAIT_DECISION", req_pl), ("APPLY_OISEAU_PLUME_2",))
+                    state, (("WAIT_DECISION", req_v), ("APPLY_OISEAU_VIGIE_2",))
                 )
             return
 
@@ -4134,7 +3488,7 @@ def apply_choice(
             if trk is not None and len(req.options) >= 2:
                 trk.on_gardien_case_chosen(int(choice))
             _, nb = state.get_lisiere_tile_state(int(slot_idx))
-            state.set_gardien_at_case(int(choice), int(g_num), 1)
+            state.set_gardien_at_case(int(choice), int(g_num), tilted=False)
             state.set_lisiere_tile_state(int(slot_idx), LISIERE_CONSTRUCTED, nb)
             _record_phys_ops(state, 1)
             return
@@ -4142,6 +3496,15 @@ def apply_choice(
         if tag == "APPLY_LIBERATION_3_1":
             _, slot_idx = state._continuation.pop(0)
             _apply_builder_liberation(state, int(slot_idx), choice)
+            return
+
+        if tag == "APPLY_LIBERATION_DEPOT_3_1":
+            _, s2_raw, d2_raw = state._continuation.pop(0)
+            r2, p2 = choice
+            state.place_defender_foret(int(s2_raw), int(d2_raw), int(r2), int(p2), FACE_DEFINITIF, couche=False)
+            _record_phys_ops(state, 1)
+            if trk is not None:
+                trk.ok_liberation_batisseur_3j += 1
             return
 
         if tag == "APPLY_NID_PLACE_3_1":
@@ -4181,27 +3544,27 @@ def apply_choice(
             return
 
         if tag == "APPLY_DEPLOIEMENT_NID_4_2":
-            _, m_num_raw, rem_raw = state._continuation.pop(0)
+            _, m_num_raw, rem_raw, m5_avail_raw = state._continuation.pop(0)
             m_num = int(m_num_raw)
             rem = int(rem_raw)
+            m5_avail = int(m5_avail_raw)
             dst_kind = str(choice[0])
             if trk is not None and len(req.options) >= 2:
                 trk.on_migration_decision(dst_kind)
-            _apply_nid_deploy_choice_4_2(state, choice)
+            # Empiler la suite AVANT _apply_nid_deploy_choice_4_2 car M5 peut suspendre pour Altérer !
+            used_m5 = False
+            next_m5 = m5_avail
+            if dst_kind == "BUG" and m_num == 5 and m5_avail:
+                pos_info = state.get_nid_position(5)
+                if pos_info is None or pos_info[1] != state.last_non_razed_parcel(pos_info[0]):
+                    used_m5 = True
+                    next_m5 = 0
             if rem > 1:
-                push_continuation_sequence(state, (("NID_DEPLOY_INSECT_4_2", m_num, rem - 1),))
-            return
-
-        if tag == "APPLY_PIEGE_FURTIVITE_4_1":
-            _, ray_i, rive_i, cell_key_i = state._continuation.pop(0)
-            _execute_furtivite_4_1_action(
-                state,
-                int(ray_i),
-                int(choice),
-                int(rive_i),
-                "PIEGE",
-                int(cell_key_i),
-            )
+                push_continuation_sequence(
+                    state, (("NID_DEPLOY_INSECT_4_2", m_num, rem - 1, next_m5),)
+                )
+            _apply_nid_deploy_choice_4_2(state, m_num, choice, bool(m5_avail))
+            _ = used_m5
             return
 
         if tag == "APPLY_TACTIQUE_5_1":
@@ -4222,23 +3585,11 @@ def apply_choice(
             )
             return
 
-        if tag == "APPLY_BOUCLIER_5_3":
-            _, c_num, bw, bl, bs, f2 = state._continuation.pop(0)
-            c_int = int(c_num)
-            bs_i = int(bs)
-            if choice == "UTILISER_BOUCLIER":
-                col_ins = state.get_colonie_at_case(c_int)
-                if col_ins >= 1:
-                    state.set_colonie_at_case(c_int, col_ins - 1)
-                    _record_phys_ops(state, 1)
-                    bs_i += 1
-            else:
-                prim_partage_info_etat_gardien(
-                    state, "RETURN_GARDIEN_TO_LISIERE", case_1_6=c_int
-                )
-            _resolve_gardien_bets_5_3_from(
-                state, c_int + 1, int(bw), int(bl), bs_i, int(f2)
-            )
+        if tag == "APPLY_PIEGE_ACCALMIE_5_2":
+            _, ray_i = state._continuation.pop(0)
+            prim_creation_entite(state, "PIEGE", ray=int(ray_i), p=int(choice), light_trigger=False)
+            if trk is not None:
+                trk.piege_accalmie_placed += 1
             return
 
         if tag == "APPLY_ENRACINEMENT_6_1":

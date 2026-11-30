@@ -1,4 +1,4 @@
-"""Bus des 7 Primitives Formelles, 6 Verbes du Cœur v6.4, structures de décision/fin et registre de hooks Mode 4."""
+"""Bus des 7 Primitives Formelles, 8 Verbes du Cœur v7.0, Vigie factorisée et registre de hooks."""
 
 from __future__ import annotations
 
@@ -7,9 +7,7 @@ from dataclasses import dataclass
 from typing import Any, ClassVar, NamedTuple
 
 from engine.state import (
-    CALE_ECAILLE,
-    CALE_NONE,
-    CALE_SABOTAGE,
+    DEPOT_CAP,
     FACE_DEFINITIF,
     FAMILLE_CROISSANCE,
     FAMILLE_GARDIEN,
@@ -20,7 +18,6 @@ from engine.state import (
     MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RATISSAGE,
     MACHINE_STATUS_RETIRED,
-    MAX_ECAILLES,
     PIEGE_ACTIF,
     PIEGE_AUCUN,
     STEP_3_2_REVEAL,
@@ -29,8 +26,8 @@ from engine.state import (
     TRACK_LEN,
     TRIG_INSECTE,
     TRIG_PIEGEAGE,
-    TRIG_RESONANCE,
     TRIG_SABOTAGE,
+    VIGIE_KIND_RAY,
     GameState,
     is_reve_code,
     is_tactique_code,
@@ -49,36 +46,26 @@ __all__ = (
     "HOOK_3_1_CONSTRUCTION",
     "HOOK_3_2_APRES_DEVIATION",
     "HOOK_3_2_APRES_REVELATION",
-    "HOOK_3_2_CALE_REVEAL",
     "HOOK_3_2_ECAILLE_REVELEE",
     "HOOK_3_2_OUVERTURE_REVE",
     "HOOK_3_2_REVELATION",
-    "HOOK_4_1_FURTIVITE",
     "HOOK_4_2_NID_APRES_PROD",
     "HOOK_4_2_NID_AVANT_PROD",
-    "HOOK_4_3_MIGRATION_DESTS",
     "HOOK_5_3_PRE_RETRAIT",
     "HOOK_5_APRES_PARADE_PIEGE",
-    "HOOK_5_BOURBIER_CHECK",
     "HOOK_5_CIBLAGE_MACHINE",
-    "HOOK_5_CONTACT_NID",
     "HOOK_5_DEBUT",
     "HOOK_5_DEFENSE_PARCELLE",
     "HOOK_5_FIN_ATTAQUE_MACHINE",
     "HOOK_5_LAW_QUERY",
     "HOOK_5_ORDRE_RAYON",
     "HOOK_5_PARADE_CLASSIQUE",
-    "HOOK_5_PARADE_HARPIE",
-    "HOOK_5_PARADE_JAGUAR",
-    "HOOK_5_PARADE_PONTE",
-    "HOOK_5_PARADE_SOLDATS",
     "HOOK_5_SEUIL_PARADE",
     "HOOK_5_TERRASSEMENT",
     "HOOK_EFFECT_RESUME",
     "HOOK_ENRACINEMENT",
     "HOOK_GARDIEN_OUVERTURE",
     "HOOK_MACHINE_RECUL",
-    "HOOK_REPOUSSE_FINALE",
     "PRIM_CREATION_ENTITE",
     "PRIM_DEPLACEMENT",
     "PRIM_MOD_LOI_DU_COEUR",
@@ -94,7 +81,11 @@ __all__ = (
     "clear_tile_registry",
     "dispatch_hook",
     "get_tile_registration",
+    "get_vigie_designated",
     "has_pending_decision",
+    "is_boiuna_charge_rank",
+    "is_curupira_rank",
+    "list_active_mobile_entries",
     "list_machines_targeting_parcel",
     "list_registered_tiles",
     "list_targeted_parcels",
@@ -107,6 +98,7 @@ __all__ = (
     "prim_mod_seuil",
     "prim_partage_info_etat_gardien",
     "prim_permutation_piste",
+    "prim_resolve_depot_non_3j",
     "push_continuation_sequence",
     "push_effect_decision",
     "register_tile",
@@ -114,7 +106,9 @@ __all__ = (
     "verb_etouffer",
     "verb_glisser_reve",
     "verb_reculer",
+    "verb_redresser",
     "verb_refroidir",
+    "verb_relever",
     "verb_semer_au_sac",
 )
 
@@ -126,7 +120,7 @@ CAUSE_REVEIL_GARDIENS: str = "REVEIL_GARDIENS"
 # Type canonique de décision émise par un effet de tuile
 DEC_EFFET_TUILE: str = "EFFET_TUILE"
 
-# Les 7 Primitives Formelles actives v6.4 / Mode 4
+# Les 7 Primitives Formelles actives Mode 4
 PRIM_MOD_SEUIL: str = "MOD_SEUIL"
 PRIM_CREATION_ENTITE: str = "CREATION_ENTITE"
 PRIM_DEPLACEMENT: str = "DEPLACEMENT"
@@ -145,42 +139,32 @@ ALL_PRIMITIVES: tuple[str, ...] = (
     PRIM_MOD_LOI_DU_COEUR,
 )
 
-# Fenêtres / Hooks du bus d'exécution v6.4
+# Fenêtres / Hooks du bus d'exécution v7.0
 HOOK_1_3_LECTURE_DE: str = "HOOK_1_3_LECTURE_DE"
 HOOK_2_1_DEBUT: str = "HOOK_2_1_DEBUT"
 HOOK_2_1_PORTEE_DEF1: str = "HOOK_2_1_PORTEE_DEF1"
 HOOK_3_1_CONSTRUCTION: str = "HOOK_3_1_CONSTRUCTION"
 HOOK_3_2_REVELATION: str = "HOOK_3_2_REVELATION"
-HOOK_3_2_CALE_REVEAL: str = "HOOK_3_2_CALE_REVEAL"
 HOOK_3_2_ECAILLE_REVELEE: str = "HOOK_3_2_ECAILLE_REVELEE"
 HOOK_3_2_APRES_DEVIATION: str = "HOOK_3_2_APRES_DEVIATION"
 HOOK_3_2_OUVERTURE_REVE: str = "HOOK_3_2_OUVERTURE_REVE"
 HOOK_3_2_APRES_REVELATION: str = "HOOK_3_2_APRES_REVELATION"
 HOOK_GARDIEN_OUVERTURE: str = "HOOK_GARDIEN_OUVERTURE"
-HOOK_4_1_FURTIVITE: str = "HOOK_4_1_FURTIVITE"
 HOOK_4_2_NID_AVANT_PROD: str = "HOOK_4_2_NID_AVANT_PROD"
 HOOK_4_2_NID_APRES_PROD: str = "HOOK_4_2_NID_APRES_PROD"
-HOOK_4_3_MIGRATION_DESTS: str = "HOOK_4_3_MIGRATION_DESTS"
 HOOK_5_DEBUT: str = "HOOK_5_DEBUT"
 HOOK_5_ORDRE_RAYON: str = "HOOK_5_ORDRE_RAYON"
 HOOK_5_CIBLAGE_MACHINE: str = "HOOK_5_CIBLAGE_MACHINE"
-HOOK_5_BOURBIER_CHECK: str = "HOOK_5_BOURBIER_CHECK"
 HOOK_5_LAW_QUERY: str = "HOOK_5_LAW_QUERY"
-HOOK_5_PARADE_JAGUAR: str = "HOOK_5_PARADE_JAGUAR"
-HOOK_5_PARADE_HARPIE: str = "HOOK_5_PARADE_HARPIE"
-HOOK_5_PARADE_PONTE: str = "HOOK_5_PARADE_PONTE"
-HOOK_5_PARADE_SOLDATS: str = "HOOK_5_PARADE_SOLDATS"
 HOOK_5_SEUIL_PARADE: str = "HOOK_5_SEUIL_PARADE"
 HOOK_5_DEFENSE_PARCELLE: str = "HOOK_5_DEFENSE_PARCELLE"
 HOOK_5_APRES_PARADE_PIEGE: str = "HOOK_5_APRES_PARADE_PIEGE"
 HOOK_5_PARADE_CLASSIQUE: str = "HOOK_5_PARADE_CLASSIQUE"
 HOOK_5_TERRASSEMENT: str = "HOOK_5_TERRASSEMENT"
-HOOK_5_CONTACT_NID: str = "HOOK_5_CONTACT_NID"
 HOOK_5_FIN_ATTAQUE_MACHINE: str = "HOOK_5_FIN_ATTAQUE_MACHINE"
 HOOK_5_3_PRE_RETRAIT: str = "HOOK_5_3_PRE_RETRAIT"
 HOOK_MACHINE_RECUL: str = "HOOK_MACHINE_RECUL"
 HOOK_ENRACINEMENT: str = "HOOK_ENRACINEMENT"
-HOOK_REPOUSSE_FINALE: str = "HOOK_REPOUSSE_FINALE"
 HOOK_EFFECT_RESUME: str = "HOOK_EFFECT_RESUME"
 
 
@@ -285,14 +269,12 @@ def clear_tile_registry() -> None:
 
 
 def has_pending_decision(state: GameState) -> bool:
-    """Retourne True si une DecisionRequest est déjà en tête de la pile de continuation."""
     return bool(state._continuation and state._continuation[0][0] == "WAIT_DECISION")
 
 
 def push_continuation_sequence(
     state: GameState, frames: Sequence[tuple[Any, ...]]
 ) -> None:
-    """Empile une séquence de frames en tête de continuation dans leur ordre chronologique naturel (C3-02)."""
     if frames:
         state._continuation[0:0] = list(frames)
 
@@ -335,15 +317,12 @@ def push_effect_decision(
 def _is_slot_in_play_for_hook(
     state: GameState, slot_id: str, hook_name: str = ""
 ) -> bool:
-    """Vérifie qu'un emplacement est effectivement en jeu avant d'exécuter son hook."""
-    if slot_id in ("SLOT_BUG_CERVEAU", "SLOT_COLONISATION_GARDIENS"):
+    if slot_id == "SLOT_BUG_CERVEAU":
         return state.cfg.mode >= 2 and state.cfg.has_insectes_peuple
     meta = SYNERGY_META.get(slot_id)
     if meta is None:
         return False
-    if hook_name in (HOOK_ENRACINEMENT, HOOK_REPOUSSE_FINALE) or (
-        slot_id == "R2" and hook_name == HOOK_3_2_REVELATION
-    ):
+    if hook_name == HOOK_ENRACINEMENT:
         l_slot = state.find_lisiere_slot_by_tile_id(slot_id)
         if l_slot is not None and state.is_slot_rooted(l_slot):
             return True
@@ -356,8 +335,7 @@ def _is_slot_in_play_for_hook(
         return False
     if fam == FAMILLE_CROISSANCE:
         return state.get_nid_position(num) is not None
-    # Rêve sur la Piste des Tactiques
-    return state.find_tactique_rank(100 + num) is not None
+    return state.find_tactique_rank(TILE_R_BASE + num) is not None
 
 
 def _matching_registrations(
@@ -379,13 +357,7 @@ def _matching_registrations(
 
 
 def dispatch_hook(state: GameState, hook_name: str, ctx: dict[str, Any] | None = None) -> list[Any]:
-    """Exécute le bus de hooks pour les tuiles en jeu ayant un profil actif.
-
-    En Mode 1 : retourne immédiatement [].
-    En Mode 2 : neutralise les textes de G/R/M (profile_for_slot -> None) tout en
-    laissant passer les hooks structurels et Migration A/A.
-    Si un handler suspend via push_effect_decision, met en file les handlers restants.
-    """
+    """Exécute le bus de hooks pour les tuiles en jeu ayant un profil actif."""
     if state.cfg.mode == 1:
         return []
     regs = _RegistryStore.by_hook.get(hook_name)
@@ -423,7 +395,139 @@ def dispatch_hook(state: GameState, hook_name: str, ctx: dict[str, Any] | None =
 
 
 # ---------------------------------------------------------------------------
-# Implémentation propre des 8 Primitives Formelles v5.3
+# Lois passives v7.0 (R7 Le Curupira, R8 La Boiúna) & Vigie factorisée
+# ---------------------------------------------------------------------------
+
+
+def is_curupira_rank(state: GameState, rank_1_6: int) -> bool:
+    """Vrai si R7 (Le Curupira) siège activement au rang `rank_1_6` (Recul 1 avant frappe + 0 avancée)."""
+    if state.cfg.mode < 3 or state.cfg.profile_for_slot("R7") is None:
+        return False
+    if not (1 <= rank_1_6 <= TRACK_LEN):
+        return False
+    return state.get_tactique_at_rank(rank_1_6 - 1) == TILE_R_BASE + 7
+
+
+def is_boiuna_charge_rank(state: GameState, rank_1_6: int) -> bool:
+    """Vrai si R8 (La Boiúna) siège sur `rank_1_6` ou un rang adjacent ±1 (Assaut -> Charge)."""
+    if state.cfg.mode < 3 or state.cfg.profile_for_slot("R8") is None:
+        return False
+    if not (1 <= rank_1_6 <= TRACK_LEN):
+        return False
+    r8_idx = state.find_tactique_rank(TILE_R_BASE + 8)
+    if r8_idx is None:
+        return False
+    return abs((rank_1_6 - 1) - r8_idx) <= 1
+
+
+def list_active_mobile_entries(
+    state: GameState, *, rank_1_6: int | None = None
+) -> list[tuple[int, int, int, int]]:
+    """Retourne les `(seat, ray, m_type, active_rank_1_6)` des machines mobiles actives non résolues."""
+    out: list[tuple[int, int, int, int]] = []
+    for s in range(state.cfg.n_players):
+        if state.was_seat_altered_this_turn(s) or state.was_seat_cancelled_by_reve_this_turn(s):
+            continue
+        card, _, _, lec_m, bound_t = state.get_player_hand(s)
+        if not (1 <= card <= 12):
+            continue
+        r, mt = (card - 1) // 2, (card - 1) % 2
+        if state.is_machine_etouffee_this_turn(r, mt):
+            continue
+        if is_tactique_code(bound_t):
+            eff_rank = bound_t
+        elif state.step == STEP_3_2_REVEAL and 1 <= lec_m <= TRACK_LEN:
+            eff_rank = lec_m
+        else:
+            continue
+        pos, st, _ = state.get_machine_pos_status(r, mt)
+        _, _, attacked = state.get_machine_turn_stats(r, mt)
+        if st != MACHINE_STATUS_NORMAL or pos == 0 or attacked:
+            continue
+        if rank_1_6 is not None and eff_rank != rank_1_6:
+            continue
+        out.append((s, r, mt, eff_rank))
+    return out
+
+
+def _target_parcel_for_mobile(
+    state: GameState, ray: int, pos: int, rank_1_6: int
+) -> int | None:
+    """Calcule la parcelle visée par une machine mobile en `(ray, pos)` au rang `rank_1_6` (avec R7)."""
+    eff_pos = pos
+    if is_curupira_rank(state, rank_1_6):
+        p_back = state.next_non_razed_towards_border(ray, pos)
+        if p_back is not None:
+            eff_pos = p_back
+    spec = state.cfg.tactique_spec(rank_1_6)
+    for c_type in spec.cibles:
+        if c_type == "SUR_PLACE":
+            return eff_pos if not state.is_route_forestiere(ray, eff_pos) else None
+        if c_type == "DEVANT":
+            return state.next_non_razed_towards_heart(ray, eff_pos)
+        if c_type == "DERRIERE":
+            return state.next_non_razed_towards_border(ray, eff_pos)
+    return None
+
+
+def get_vigie_designated(state: GameState) -> dict[str, tuple[Any, ...]]:
+    """Définition unique de « désigné par la Vigie » (INV-16) :
+    - Si la Vigie pointe un rayon : ce rayon, ses parcelles non-Route et ses machines non retirées.
+    - Si la Vigie pointe un rang 1..6 : ce rang, toute machine mobile active sur ce rang,
+      son rayon et la parcelle réelle qu'elle vise.
+    """
+    active, kind, idx, _ = state.get_vigie_signal()
+    if not active or not state.cfg.accessories_enabled:
+        return {"rays": (), "ranks": (), "parcels": (), "machines": ()}
+
+    if kind == VIGIE_KIND_RAY:
+        if not (0 <= idx < state.cfg.n_players):
+            return {"rays": (), "ranks": (), "parcels": (), "machines": ()}
+        parcels = tuple(
+            (idx, p)
+            for p in range(1, state.cfg.p_max + 1)
+            if not state.is_route_forestiere(idx, p)
+        )
+        machines: list[tuple[int, int]] = []
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            pos, st, _ = state.get_machine_pos_status(idx, mt)
+            if st != MACHINE_STATUS_RETIRED and pos > 0:
+                machines.append((idx, mt))
+        return {
+            "rays": (idx,),
+            "ranks": (),
+            "parcels": parcels,
+            "machines": tuple(machines),
+        }
+
+    # VIGIE_KIND_RANK (idx = 0..5 -> rank_1_6 = idx + 1)
+    rank_1_6 = idx + 1
+    if not (1 <= rank_1_6 <= TRACK_LEN):
+        return {"rays": (), "ranks": (), "parcels": (), "machines": ()}
+
+    entries = list_active_mobile_entries(state, rank_1_6=rank_1_6)
+    rays_set: set[int] = set()
+    parcels_set: set[tuple[int, int]] = set()
+    machines_set: set[tuple[int, int]] = set()
+    for _, r, mt, eff_rank in entries:
+        pos, st, _ = state.get_machine_pos_status(r, mt)
+        if st != MACHINE_STATUS_NORMAL or pos == 0:
+            continue
+        rays_set.add(r)
+        machines_set.add((r, mt))
+        tp = _target_parcel_for_mobile(state, r, pos, eff_rank)
+        if tp is not None and not state.is_route_forestiere(r, tp):
+            parcels_set.add((r, tp))
+    return {
+        "rays": tuple(sorted(rays_set)),
+        "ranks": (rank_1_6,),
+        "parcels": tuple(sorted(parcels_set)),
+        "machines": tuple(sorted(machines_set)),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Implémentation des 7 Primitives Formelles v7.0
 # ---------------------------------------------------------------------------
 
 
@@ -435,7 +539,6 @@ def prim_mod_seuil(
     p: int | None = None,
     m_type: int | None = None,
 ) -> None:
-    """Primitive 1 : MOD_SEUIL — modifie le Seuil de Parade (parcelle, rayon, machine ou global)."""
     if ray is not None and m_type is not None:
         state.add_machine_seuil_mod_turn(ray, m_type, delta)
     elif ray is not None and p is not None:
@@ -454,19 +557,16 @@ def prim_creation_entite(
     *,
     ray: int = 0,
     p: int = 1,
-    lisiere: int | None = None,
     m_type: int = 0,
-    cale_type: int = CALE_SABOTAGE,
     count: int = 1,
     light_trigger: bool = True,
 ) -> None:
-    """Primitive 2 : CREATION_ENTITE — crée Insecte, Piège, Croc, Sabotage, Écaille, Altération, Cale ou Arbre."""
+    """Primitive 2 : CREATION_ENTITE — Insecte, Piège, Croc, Sabotage, Écaille, Altération, Bug, Arbre."""
     assert count >= 1
     if entity_type == "INSECTE":
         if not state.cfg.has_insectes_peuple:
             return
-        assert lisiere is None, "Insectes en Furtivité strictement interdits en v6.2"
-        state.set_parcel_insectes(ray, p, state.get_parcel_insectes(ray, p) + count)
+        state.set_parcel_insectes(ray, p, min(255, state.get_parcel_insectes(ray, p) + count))
         _record_phys_ops(state, count)
         if light_trigger:
             state.light_trigger(TRIG_INSECTE)
@@ -475,20 +575,10 @@ def prim_creation_entite(
                 trk.on_trigger_lit(TRIG_INSECTE)
         return
 
-    if entity_type == "PASSENGER_INSECTE":
-        if not state.cfg.has_insectes_peuple:
-            return
-        pos, st, _ = state.get_machine_pos_status(ray, m_type)
-        if st == MACHINE_STATUS_RETIRED or pos == 0:
-            return
-        cur = state.get_machine_passenger_insects(ray, m_type)
-        state.set_machine_passenger_insects(ray, m_type, min(15, cur + count))
-        _record_phys_ops(state, count)
-        return
-
     if entity_type == "PIEGE":
         assert not state.is_route_forestiere(ray, p), "Impossible de piéger une Route Forestière"
-        assert state.get_parcel_piege(ray, p) == PIEGE_AUCUN, "Parcelle déjà piégée"
+        if state.ray_has_personal_trap(ray):
+            return
         state.set_parcel_piege(ray, p, PIEGE_ACTIF)
         _record_phys_ops(state, 1)
         trk = _get_active_telemetry()
@@ -507,13 +597,16 @@ def prim_creation_entite(
         return
 
     if entity_type == "SABOTAGE":
-        state.add_permanent_sabotage(count=count, light_case_3=light_trigger)
-        trk = _get_active_telemetry()
-        if trk is not None:
-            trk.ok_sabotage_acquired += count
+        moved = state.add_permanent_sabotage(count=count, from_depot=True)
+        if moved > 0:
+            trk = _get_active_telemetry()
+            if trk is not None:
+                trk.ok_sabotage_acquired += moved
+                if light_trigger:
+                    trk.on_trigger_lit(TRIG_SABOTAGE)
             if light_trigger:
-                trk.on_trigger_lit(TRIG_SABOTAGE)
-        _record_phys_ops(state, count)
+                state.light_trigger(TRIG_SABOTAGE)
+            _record_phys_ops(state, moved)
         return
 
     if entity_type == "ECAILLE":
@@ -536,18 +629,6 @@ def prim_creation_entite(
         if state.has_machine_alteration(ray, m_type):
             return
         state.set_machine_alteration(ray, m_type, True)
-        _record_phys_ops(state, 1)
-        return
-
-    if entity_type == "CALE":
-        pos, st, _ = state.get_machine_pos_status(ray, m_type)
-        if st != MACHINE_STATUS_NORMAL or pos == 0:
-            return
-        if state.get_machine_cale(ray, m_type) != CALE_NONE:
-            return
-        if cale_type == CALE_ECAILLE and state.count_total_ecailles_in_play() >= MAX_ECAILLES:
-            return
-        state.set_machine_cale(ray, m_type, cale_type)
         _record_phys_ops(state, 1)
         return
 
@@ -578,12 +659,29 @@ def prim_creation_entite(
     raise ValueError(f"CREATION_ENTITE inconnue : {entity_type}")
 
 
-def apply_machine_nid_contact(state: GameState, ray: int, p: int) -> bool:
-    """Règle v6.2 (INV-16) : zéro écrasement au contact hors Route Forestière.
+def prim_resolve_depot_non_3j(state: GameState) -> bool:
+    """Résout immédiatement le Dépôt plein (2/2) lorsqu'il inclut un Insecte G13 (hors bonus 3J 2 Défenseurs)."""
+    if state.depot_sabotage_stock < 1 or state.get_depot_total_occupancy() < DEPOT_CAP:
+        return False
+    verb_semer_au_sac(state, "SABOTAGE", 1)
+    ins_disc = state.depot_insects
+    if ins_disc > 0:
+        state.depot_insects = 0
+        _record_phys_ops(state, ins_disc)
+    defs = state.list_defenders_on_depot()
+    for s, d in defs:
+        state.mark_defender_waiting(s, d)
+    if defs:
+        _record_phys_ops(state, len(defs))
+    state.clear_depot_last_placer()
+    trk = _get_active_telemetry()
+    if trk is not None:
+        trk.depot_activations += 1
+    return True
 
-    Nids, Insectes, Pièges, Croc et Duel cohabitent pacifiquement avec toute machine en forêt.
-    Seule la création d'une Route Forestière (0 Arbre, 0 Souche) vide la case.
-    """
+
+def apply_machine_nid_contact(state: GameState, ray: int, p: int) -> bool:
+    """INV-14 : zéro écrasement au contact hors Route Forestière."""
     _ = (state, ray, p)
     return False
 
@@ -593,8 +691,7 @@ def _tracked_defenders_at(
     *,
     src_ray: int,
     src_p: int,
-    src_lisiere: int | None,
-    src_lisiere_slot: int | None,
+    src_lisiere_slot: int | None = None,
     from_waiting: bool = False,
     src_seat: int | None = None,
 ) -> list[tuple[int, int]]:
@@ -613,9 +710,6 @@ def _tracked_defenders_at(
             elif src_lisiere_slot is not None:
                 if kind == "LISIERE" and a == src_lisiere_slot:
                     matched.append((s, d))
-            elif src_lisiere is not None:
-                if kind == "FURTIVITE" and a == src_lisiere and b == src_p:
-                    matched.append((s, d))
             elif kind == "FORET" and a == src_ray and b == src_p:
                 matched.append((s, d))
     return matched
@@ -629,59 +723,51 @@ def prim_deplacement(
     src_p: int = 1,
     dst_ray: int = 0,
     dst_p: int = 1,
-    src_lisiere: int | None = None,
-    dst_lisiere: int | None = None,
     src_lisiere_slot: int | None = None,
     from_waiting: bool = False,
     src_seat: int | None = None,
     src_def_idx: int | None = None,
-    dst_furtivite_rive: int | None = None,
+    preserve_posture: bool = False,
     m_type: int = 0,
-    dst_machine_type: int | None = None,
+    allow_ratissage: bool = False,
     global_track: str | None = None,
     global_case: int = 1,
     count: int = 1,
 ) -> bool:
-    """Primitive 3 : DEPLACEMENT — déplace Insecte, Machine mobile, Piège ou Défenseur."""
+    """Primitive 3 : DEPLACEMENT — déplace Insecte, Machine, Piège ou Défenseur."""
     if entity_type == "INSECTE":
         if not state.cfg.has_insectes_peuple:
             return False
-        assert src_lisiere is None and dst_lisiere is None, (
-            "Insectes en Furtivité strictement interdits en v6.2"
-        )
         cur = state.get_parcel_insectes(src_ray, src_p)
         assert cur >= count
         state.set_parcel_insectes(src_ray, src_p, cur - count)
-
-        if dst_machine_type is not None:
-            pos_m, st_m, _ = state.get_machine_pos_status(dst_ray, dst_machine_type)
-            assert st_m != MACHINE_STATUS_RETIRED and pos_m > 0
-            cur_p = state.get_machine_passenger_insects(dst_ray, dst_machine_type)
-            state.set_machine_passenger_insects(dst_ray, dst_machine_type, min(15, cur_p + count))
-        elif global_track == "BUG":
-            state.set_bugs_at_case(global_case, state.get_bugs_at_case(global_case) + count)
-        elif global_track == "COLONIE":
-            state.set_colonie_at_case(global_case, state.get_colonie_at_case(global_case) + count)
+        if global_track == "BUG":
+            state.set_bugs_at_case(global_case, min(255, state.get_bugs_at_case(global_case) + count))
         else:
             assert not state.is_route_forestiere(dst_ray, dst_p)
-            state.set_parcel_insectes(dst_ray, dst_p, state.get_parcel_insectes(dst_ray, dst_p) + count)
+            state.set_parcel_insectes(
+                dst_ray, dst_p, min(255, state.get_parcel_insectes(dst_ray, dst_p) + count)
+            )
         _record_phys_ops(state, count)
         return True
 
     if entity_type == "MACHINE":
         pos, st, pending_s = state.get_machine_pos_status(src_ray, m_type)
-        # INV-12 : une machine en Ratissage est strictement immobile
-        if st != MACHINE_STATUS_NORMAL or pos == 0:
+        if st == MACHINE_STATUS_RETIRED or pos == 0:
+            return False
+        if st == MACHINE_STATUS_RATISSAGE and not allow_ratissage:
             return False
         assert not state.is_route_forestiere(dst_ray, dst_p)
-        state.set_machine_pos_status(dst_ray, m_type, dst_p, st, pending_s)
+        # G2 (allow_ratissage=True) : sortir une machine de Ratissage remet son jeton au sac (NORMAL)
+        new_st = MACHINE_STATUS_NORMAL if st == MACHINE_STATUS_RATISSAGE else st
+        state.set_machine_pos_status(dst_ray, m_type, dst_p, new_st, pending_s)
         _record_phys_ops(state, 1)
         return True
 
     if entity_type == "PIEGE":
-        assert state.get_parcel_piege(src_ray, src_p) == PIEGE_ACTIF, "Aucun Piège ordinaire à déplacer"
-        assert not state.is_route_forestiere(dst_ray, dst_p), "Piège interdit sur Route Forestière"
-        assert state.get_parcel_piege(dst_ray, dst_p) == PIEGE_AUCUN, "Parcelle cible déjà piégée"
+        assert state.get_parcel_piege(src_ray, src_p) == PIEGE_ACTIF
+        assert not state.is_route_forestiere(dst_ray, dst_p)
+        assert state.get_parcel_piege(dst_ray, dst_p) == PIEGE_AUCUN
         state.set_parcel_piege(src_ray, src_p, PIEGE_AUCUN)
         state.set_parcel_piege(dst_ray, dst_p, PIEGE_ACTIF)
         _record_phys_ops(state, 1)
@@ -689,22 +775,20 @@ def prim_deplacement(
 
     if entity_type == "DEFENSEUR":
         assert count >= 1
+        assert not state.is_route_forestiere(dst_ray, dst_p)
         if src_seat is not None and src_def_idx is not None:
-            if dst_furtivite_rive is not None:
-                state.place_defender_furtivite(
-                    src_seat, src_def_idx, dst_ray, dst_furtivite_rive, FACE_DEFINITIF
-                )
-            else:
-                assert not state.is_route_forestiere(dst_ray, dst_p)
-                state.place_defender_foret(src_seat, src_def_idx, dst_ray, dst_p, FACE_DEFINITIF)
+            couche_flag = (
+                state.is_defender_couche(src_seat, src_def_idx) if preserve_posture else False
+            )
+            state.place_defender_foret(
+                src_seat, src_def_idx, dst_ray, dst_p, FACE_DEFINITIF, couche=couche_flag
+            )
             _record_phys_ops(state, 1)
             return True
-        assert not state.is_route_forestiere(dst_ray, dst_p)
         tracked = _tracked_defenders_at(
             state,
             src_ray=src_ray,
             src_p=src_p,
-            src_lisiere=src_lisiere,
             src_lisiere_slot=src_lisiere_slot,
             from_waiting=from_waiting,
             src_seat=src_seat,
@@ -712,12 +796,13 @@ def prim_deplacement(
         moved_tracked = min(count, len(tracked))
         for idx in range(moved_tracked):
             s_id, d_id = tracked[idx]
-            state.place_defender_foret(s_id, d_id, dst_ray, dst_p, FACE_DEFINITIF)
+            couche_flag = state.is_defender_couche(s_id, d_id) if preserve_posture else False
+            state.place_defender_foret(
+                s_id, d_id, dst_ray, dst_p, FACE_DEFINITIF, couche=couche_flag
+            )
         rem_untracked = count - moved_tracked
         if rem_untracked > 0:
-            assert src_lisiere is None and src_lisiere_slot is None and not from_waiting, (
-                "Déplacement non suivi autorisé uniquement depuis une parcelle Forêt"
-            )
+            assert src_lisiere_slot is None and not from_waiting
             cur = state.get_parcel_defenseurs(src_ray, src_p)
             assert cur >= rem_untracked
             state.set_parcel_defenseurs(src_ray, src_p, cur - rem_untracked)
@@ -766,13 +851,10 @@ def prim_permutation_piste(
     delta_m: int = 0,
     rebind_tactique: bool = False,
 ) -> bool:
-    """Primitive 5 : PERMUTATION_PISTE — glissement contigu Rêve, échange de rangs ou décalage dé M."""
-    if action == "ADVANCE_REVE_LEFT":
+    """Primitive 5 : PERMUTATION_PISTE — glissement libre Rêve, échange ou décalage dé M."""
+    if action == "SLIDE_REVE_FREE_LEFT":
         assert 0 <= rank_a < TRACK_LEN
-        code = state.get_tactique_at_rank(rank_a)
-        assert is_reve_code(code), "La tuile ciblée n'est pas un Rêve"
-        # INV-15 : 1 seul physique de poussée de bloc contigu vers la gauche + Défenseurs solidaires
-        new_rank = state.shift_reve_block_left(rank_a)
+        new_rank = state.slide_reve_1_free_left(rank_a)
         if new_rank is None:
             return False
         _record_phys_ops(state, 1)
@@ -801,10 +883,7 @@ def prim_permutation_piste(
         if lec_m == 0:
             return False
         new_m = max(1, min(6, lec_m + delta_m))
-        new_bound = bound_t
-        if rebind_tactique and 1 <= card <= 12 and bound_t > 0:
-            # Piste fixe T1..T6 : la Tactique imprimée au rang new_m s'applique toujours
-            new_bound = new_m
+        new_bound = new_m if (rebind_tactique and 1 <= card <= 12 and bound_t > 0) else bound_t
         state.set_player_hand(seat, card, d1, d2, new_m, new_bound)
         if new_m != lec_m:
             _record_phys_ops(state, 1)
@@ -819,97 +898,39 @@ def prim_partage_info_etat_gardien(
     action: str,
     *,
     case_1_6: int = 1,
-    new_face: int = 2,
+    event_ctx: dict[str, Any] | None = None,
 ) -> bool:
-    """Primitive 7 : PARTAGE_INFO_ETAT_GARDIEN — états Gardiens & ouverture paravents."""
+    """Primitive 7 : PARTAGE_INFO_ETAT_GARDIEN — Piste-horloge directe à 90° & paravents (INV-10)."""
     if action == "OPEN_PARAVENTS":
         if not state.paravents_ouverts:
             state.paravents_ouverts = True
             _record_phys_ops(state, state.cfg.n_players)
         return True
 
-    if action == "SLIDE_GARDIEN_PARI_ONLY":
-        g_num, _ = state.get_gardien_at_case(case_1_6)
-        if g_num == 0:
+    if action == "TRIGGER_GARDIEN_AT_ICON":
+        g_num, tilted = state.get_gardien_at_case(case_1_6)
+        if g_num == 0 or tilted:
             return False
-        if not state.consume_one_gardien_pari_defender(case_1_6):
-            return False
-        _record_phys_ops(state, 1)
-        return True
-
-    if action == "MARK_GARDIEN_OPENED":
-        g_num, face = state.get_gardien_at_case(case_1_6)
-        if g_num == 0:
-            return False
-        if not state.consume_one_gardien_pari_defender(case_1_6):
-            return False
-        # Glisse 1 Défenseur dans son encoche latérale (jusqu'en 6.2) ;
-        # le passage Face 1 -> Face 2 a lieu en 5.3 si le pari est gagné.
-        _record_phys_ops(state, 1)
+        # Incline le Gardien à 90° (1 activation max/tour sauf Redresser G4, INV-10)
+        state.set_gardien_tilted(case_1_6, True)
         state.mark_gardien_opened_this_turn(case_1_6)
-
-        # INV-09 v6.4 : Résonance (6e position) s'allume UNIQUEMENT si cette vraie activation
-        # vide le dessus du Gardien (dernier pari glissé en encoche), jamais depuis Résonance elle-même.
-        should_light_res = False
-        if case_1_6 != TRIG_RESONANCE:
-            if state.count_gardien_pari_defenders_at_case(case_1_6) == 0:
-                should_light_res = True
-        else:
-            trk_res = _get_active_telemetry()
-            if trk_res is not None:
-                trk_res.ok_cascade_case4_openings += 1
-
-        sync_frame = ("LIGHT_TRIGGER_SYNC", TRIG_RESONANCE)
-        if should_light_res:
-            push_continuation_sequence(state, (sync_frame,))
-        dispatch_hook(
-            state,
-            HOOK_GARDIEN_OUVERTURE,
-            {"slot_id": f"G{g_num}", "case": case_1_6, "face": face},
-        )
-        if should_light_res and state._continuation and state._continuation[0] == sync_frame:
-            state._continuation.pop(0)
-            state.light_trigger(TRIG_RESONANCE)
-            trk = _get_active_telemetry()
-            if trk is not None:
-                trk.on_trigger_lit(TRIG_RESONANCE)
-        return True
-
-    if action == "FLIP_GARDIEN_FACE":
-        g_num, old_face = state.get_gardien_at_case(case_1_6)
-        if g_num == 0:
-            return False
-        state.set_gardien_at_case(case_1_6, g_num, new_face)
-        if old_face != new_face:
-            _record_phys_ops(state, 1)
+        _record_phys_ops(state, 1)
+        payload: dict[str, Any] = {"slot_id": f"G{g_num}", "case": case_1_6}
+        if event_ctx:
+            payload.update(event_ctx)
+        dispatch_hook(state, HOOK_GARDIEN_OUVERTURE, payload)
         return True
 
     if action == "RETURN_GARDIEN_TO_LISIERE":
         g_num, _ = state.get_gardien_at_case(case_1_6)
         if g_num == 0:
             return False
-        state.set_gardien_at_case(case_1_6, 0, 1)
-        if g_num == 7:
-            state.clear_all_bourbiers()
-        elif g_num == 9:
-            state.clear_all_cales()
+        state.set_gardien_at_case(case_1_6, 0, False)
         l_slot = state.find_lisiere_slot_by_tile_id(f"G{g_num}")
         if l_slot is not None:
             st, _ = state.get_lisiere_tile_state(l_slot)
             if st == LISIERE_CONSTRUCTED:
-                rem_tracked = len(
-                    _tracked_defenders_at(
-                        state,
-                        src_ray=0,
-                        src_p=1,
-                        src_lisiere=None,
-                        src_lisiere_slot=l_slot,
-                    )
-                )
-                state.set_lisiere_tile_state(l_slot, LISIERE_UNCONSTRUCTED, min(2, rem_tracked))
-        trk_ret = _get_active_telemetry()
-        if trk_ret is not None:
-            trk_ret.ok_gardien_return_lisiere += 1
+                state.set_lisiere_tile_state(l_slot, LISIERE_UNCONSTRUCTED, 0)
         _record_phys_ops(state, 1)
         return True
 
@@ -917,21 +938,17 @@ def prim_partage_info_etat_gardien(
 
 
 def prim_mod_loi_du_coeur(state: GameState, law_id: str, *, active: bool = True) -> bool:
-    """Primitive 8 : MOD_LOI_DU_COEUR — point d'entrée typé des Lois passives/temporaires."""
     _ = (state, law_id, active)
     return active
 
 
 # ---------------------------------------------------------------------------
-# Les 6 Verbes du Cœur v6.4 & Primitives natives Essaim (INV-21)
+# Les 8 Verbes du Cœur v7.0 & Primitives natives Essaim (INV-17)
 # ---------------------------------------------------------------------------
 
 
 def verb_refroidir(state: GameState, ray: int, m_type: int, count: int = 1) -> int:
-    """Verbe 1 (Refroidir) : retourne jusqu'à `count` jetons Rouges existants en Bleus Surchauffe (−1).
-
-    Fonctionne sur machine mobile OU en Ratissage ; jamais de Bleu posé à sec depuis la réserve (INV-02).
-    """
+    """Verbe 1 (Refroidir) : retourne jusqu'à `count` Rouges existants en Bleus Surchauffe (−1)."""
     pos, st, _ = state.get_machine_pos_status(ray, m_type)
     if st == MACHINE_STATUS_RETIRED or pos == 0 or count <= 0:
         return 0
@@ -944,7 +961,7 @@ def verb_refroidir(state: GameState, ray: int, m_type: int, count: int = 1) -> i
 
 
 def verb_alterer(state: GameState, ray: int, m_type: int) -> bool:
-    """Verbe 2 (Altérer) : pose 1 jeton d'Altération sur une machine mobile sans Altération (jamais Ratissage)."""
+    """Verbe 2 (Altérer) : pose 1 Altération sur une machine mobile qui n'en porte pas (jamais Ratissage)."""
     pos, st, _ = state.get_machine_pos_status(ray, m_type)
     if st != MACHINE_STATUS_NORMAL or pos == 0:
         return False
@@ -954,13 +971,18 @@ def verb_alterer(state: GameState, ray: int, m_type: int) -> bool:
     return True
 
 
-def verb_reculer(state: GameState, ray: int, m_type: int) -> bool:
-    """Verbe 3 (Reculer) : déplace une machine mobile d'1 parcelle vers la bordure en sautant les Routes.
+def verb_reculer(
+    state: GameState, ray: int, m_type: int, *, allow_ratissage: bool = False
+) -> bool:
+    """Verbe 3 (Reculer) : déplace une machine d'1 parcelle vers la bordure en sautant les Routes.
 
-    Sans effet sur une machine en Ratissage ou déjà sur la 1re parcelle ; déclenche `HOOK_MACHINE_RECUL` (R7).
+    Sans effet en Ratissage sauf `allow_ratissage=True` (Twist Fort G2 L'Anaconda vert : remet aussi
+    le jeton Machine au sac via MACHINE_STATUS_NORMAL). Déclenche `HOOK_MACHINE_RECUL` (R7).
     """
     pos, st, _ = state.get_machine_pos_status(ray, m_type)
-    if st != MACHINE_STATUS_NORMAL or pos <= 1:
+    if st == MACHINE_STATUS_RETIRED or pos <= 1:
+        return False
+    if st == MACHINE_STATUS_RATISSAGE and not allow_ratissage:
         return False
     dst_p = state.next_non_razed_towards_border(ray, pos)
     if dst_p is None:
@@ -973,6 +995,7 @@ def verb_reculer(state: GameState, ray: int, m_type: int) -> bool:
         dst_ray=ray,
         dst_p=dst_p,
         m_type=m_type,
+        allow_ratissage=allow_ratissage,
     )
     if moved:
         dispatch_hook(
@@ -986,11 +1009,7 @@ def verb_reculer(state: GameState, ray: int, m_type: int) -> bool:
 def verb_etouffer(
     state: GameState, ray: int, m_type: int, *, seat: int | None = None
 ) -> bool:
-    """Verbe 4 (Étouffer) : neutralise toute l'activation restante de la machine à ce tour (90° + dé retiré).
-
-    Couvre aussi bien une machine mobile (jeton incliné à 90° et dé retiré de 1..6) qu'une machine en
-    Ratissage (tournée à 90° sur place jusqu'au ménage, INV-08 / INV-12).
-    """
+    """Verbe 4 (Étouffer) : neutralise toute l'activation restante de la machine à ce tour (90° + dé retiré)."""
     pos, st, _ = state.get_machine_pos_status(ray, m_type)
     if st == MACHINE_STATUS_RETIRED or pos == 0:
         return False
@@ -1017,11 +1036,12 @@ def verb_etouffer(
 def verb_semer_au_sac(
     state: GameState, token_type: str = "SABOTAGE", count: int = 1
 ) -> int:
-    """Verbe 5 (Semer au sac) : glisse `count` jetons (SABOTAGE ou ECAILLE) au sac sans allumer d'icône."""
+    """Verbe 5 (Semer au sac) : glisse `count` jetons disponibles (SABOTAGE du Dépôt ou ECAILLE) sans icône."""
     assert count >= 1
     if token_type == "SABOTAGE":
+        before = state.sabotage_pending_count
         prim_creation_entite(state, "SABOTAGE", count=count, light_trigger=False)
-        return count
+        return max(0, state.sabotage_pending_count - before)
     if token_type == "ECAILLE":
         before = state.count_total_ecailles_in_play()
         prim_creation_entite(state, "ECAILLE", count=count, light_trigger=False)
@@ -1034,9 +1054,8 @@ def verb_glisser_reve(
     rank_0_5: int,
     *,
     dst_rank_0_5: int | None = None,
-    push_block: bool = False,
 ) -> int | None:
-    """Verbe 6 (Glisser un Rêve) : déplace un Rêve sur la Réglette avec ses Défenseurs (debout/couchés)."""
+    """Verbe 6 (Glisser un Rêve) : déplace un Rêve vers un rang libre avec ses Défenseurs (sans Insectes)."""
     assert 0 <= rank_0_5 < TRACK_LEN
     if not is_reve_code(state.get_tactique_at_rank(rank_0_5)):
         return None
@@ -1045,21 +1064,51 @@ def verb_glisser_reve(
             _record_phys_ops(state, 1)
             return dst_rank_0_5
         return None
-    if push_block:
-        new_r = state.shift_reve_block_left(rank_0_5)
-        if new_r is not None:
-            _record_phys_ops(state, 1)
-        return new_r
     new_r = state.slide_reve_1_free_left(rank_0_5)
     if new_r is not None:
         _record_phys_ops(state, 1)
     return new_r
 
 
+def verb_relever(
+    state: GameState,
+    seat: int,
+    def_idx: int,
+    *,
+    dst_ray: int | None = None,
+    dst_p: int | None = None,
+) -> bool:
+    """Verbe 7 (Relever) : remet DEBOUT un Défenseur couché (en place ou sur `(dst_ray, dst_p)`)."""
+    raw = state.get_player_def_loc_raw(seat, def_idx)
+    if raw == 0 or raw == 255:
+        return False
+    if dst_ray is not None and dst_p is not None:
+        if state.is_route_forestiere(dst_ray, dst_p):
+            return False
+        state.place_defender_foret(seat, def_idx, dst_ray, dst_p, FACE_DEFINITIF, couche=False)
+        _record_phys_ops(state, 1)
+        return True
+    kind, _, _, _ = state.decode_def_loc(raw)
+    if kind in ("FORET", "ROUTE") and state.is_defender_couche(seat, def_idx):
+        state.set_defender_couche(seat, def_idx, False)
+        _record_phys_ops(state, 1)
+        return True
+    return False
+
+
+def verb_redresser(state: GameState, case_1_6: int) -> bool:
+    """Verbe 8 (Redresser) : remet droit un Gardien incliné à 90° sur la Piste-horloge (G4)."""
+    if not state.is_gardien_tilted(case_1_6):
+        return False
+    state.set_gardien_tilted(case_1_6, False)
+    _record_phys_ops(state, 1)
+    return True
+
+
 def prim_deplacement_nid(
     state: GameState, m_num: int, dst_ray: int, dst_p: int
 ) -> bool:
-    """Déménagement unifié d'un Nid (INV-21) : emporte tous ses Insectes, Défenseurs et son éventuelle ponte."""
+    """Déménagement unifié d'un Nid (INV-17) : emporte tous ses Insectes et Défenseurs (postures gardées)."""
     pos_info = state.get_nid_position(m_num)
     if pos_info is None:
         return False
@@ -1071,122 +1120,64 @@ def prim_deplacement_nid(
     existing_nid, _ = state.get_parcel_nid(dst_ray, dst_p)
     if existing_nid != 0:
         return False
-    # Déplacement du Nid (la ponte G14 est indexée par m_num et suit automatiquement)
     state.set_parcel_nid(dst_ray, dst_p, m_num, active_ce_tour=active)
-    # Transport simultané de tous les Insectes de la parcelle
     ins = state.get_parcel_insectes(src_ray, src_p)
     if ins > 0:
         state.set_parcel_insectes(src_ray, src_p, 0)
-        state.set_parcel_insectes(dst_ray, dst_p, min(255, state.get_parcel_insectes(dst_ray, dst_p) + ins))
-    # Transport simultané de tous les Défenseurs de la parcelle
+        state.set_parcel_insectes(
+            dst_ray, dst_p, min(255, state.get_parcel_insectes(dst_ray, dst_p) + ins)
+        )
     for s_id, d_id in state.list_defenders_on_parcel(src_ray, src_p):
-        state.place_defender_foret(s_id, d_id, dst_ray, dst_p, FACE_DEFINITIF)
+        couche = state.is_defender_couche(s_id, d_id)
+        state.place_defender_foret(s_id, d_id, dst_ray, dst_p, FACE_DEFINITIF, couche=couche)
     _record_phys_ops(state, 1)
     return True
 
 
 def prim_insecte_take_with_priming(
     state: GameState, src: tuple[Any, ...]
-) -> tuple[bool, int]:
-    """Prélève 1 Insecte depuis `src` (ou réserve si 0 Insecte en jeu — Amorçage natif INV-21).
-
-    Retourne `(ok, colonie_case_or_0)` où `colonie_case_or_0` vaut `1..6` si prélevé sur une icône Gardien.
-    """
+) -> bool:
+    """Prélève 1 Insecte depuis `src` (ou réserve si 0 Insecte en jeu — Amorçage natif INV-17)."""
     if not state.cfg.has_insectes_peuple:
-        return False, 0
+        return False
     tag = src[0]
     if tag == "RESERVE":
         if state.count_total_insects_on_board() == 0:
             _record_phys_ops(state, 1)
-            return True, 0
-        return False, 0
+            return True
+        return False
     if tag == "PARCEL":
         r, p = int(src[1]), int(src[2])
         cur = state.get_parcel_insectes(r, p)
         if cur <= 0:
-            return False, 0
+            return False
         state.set_parcel_insectes(r, p, cur - 1)
         _record_phys_ops(state, 1)
-        return True, 0
+        return True
     if tag == "BUG":
         c = int(src[1])
         cur = state.get_bugs_at_case(c)
         if cur <= 0:
-            return False, 0
+            return False
         state.set_bugs_at_case(c, cur - 1)
         _record_phys_ops(state, 1)
-        return True, 0
-    if tag == "COLONIE":
-        c = int(src[1])
-        cur = state.get_colonie_at_case(c)
-        if cur <= 0:
-            return False, 0
-        state.set_colonie_at_case(c, cur - 1)
-        _record_phys_ops(state, 1)
-        return True, c
-    if tag == "PASSENGER":
-        r, mt = int(src[1]), int(src[2])
-        cur = state.get_machine_passenger_insects(r, mt)
-        if cur <= 0:
-            return False, 0
-        state.set_machine_passenger_insects(r, mt, cur - 1)
-        _record_phys_ops(state, 1)
-        return True, 0
-    return False, 0
-
-
-def _is_curupira_reverse_rank(state: GameState, rank_1_6: int) -> bool:
-    """Vrai si R7 (Le Curupira) siège activement au rang `rank_1_6` (marche à reculons)."""
-    if state.cfg.mode < 4 or state.cfg.profile_for_slot("R7") is None:
-        return False
-    return state.get_tactique_at_rank(rank_1_6 - 1) == TILE_R_BASE + 7
+        return True
+    return False
 
 
 def list_targeted_parcels(state: GameState) -> tuple[tuple[int, int], ...]:
-    """Retourne toutes les « parcelles ciblées » actuelles (hors machines Étouffées, incluant Ratissages, INV-12)."""
+    """Retourne toutes les « parcelles ciblées » actuelles (mobiles non Étouffées + Ratissages, avec R7)."""
     targeted: set[tuple[int, int]] = set()
     n = state.cfg.n_players
 
-    # 1. Machines normales révélées et non encore résolues (non Étouffées, non annulées, non altérées)
-    for s in range(n):
-        if state.was_seat_altered_this_turn(s) or state.was_seat_cancelled_by_reve_this_turn(s):
-            continue
-        card, _, _, lec_m, bound_t = state.get_player_hand(s)
-        if not (1 <= card <= 12):
-            continue
-        r, mt = (card - 1) // 2, (card - 1) % 2
-        if state.is_machine_etouffee_this_turn(r, mt):
-            continue
-        if is_tactique_code(bound_t):
-            t_code = bound_t
-        elif state.step == STEP_3_2_REVEAL and 1 <= lec_m <= TRACK_LEN:
-            t_code = lec_m
-        else:
-            continue
+    for _, r, mt, eff_rank in list_active_mobile_entries(state):
         pos, st, _ = state.get_machine_pos_status(r, mt)
-        _, _, attacked = state.get_machine_turn_stats(r, mt)
-        if st != MACHINE_STATUS_NORMAL or pos == 0 or attacked:
+        if st != MACHINE_STATUS_NORMAL or pos == 0:
             continue
-        rev_dev = _is_curupira_reverse_rank(state, t_code)
-        spec = state.cfg.tactique_spec(t_code)
-        for c_type in spec.cibles:
-            if c_type == "SUR_PLACE":
-                if not state.is_route_forestiere(r, pos):
-                    targeted.add((r, pos))
-            elif c_type == "DEVANT":
-                p_dev = (
-                    state.next_non_razed_towards_border(r, pos)
-                    if rev_dev
-                    else state.next_non_razed_towards_heart(r, pos)
-                )
-                if p_dev is not None:
-                    targeted.add((r, p_dev))
-            elif c_type == "DERRIERE":
-                p_back = state.next_non_razed_towards_border(r, pos)
-                if p_back is not None:
-                    targeted.add((r, p_back))
+        tp = _target_parcel_for_mobile(state, r, pos, eff_rank)
+        if tp is not None and not state.is_route_forestiere(r, tp):
+            targeted.add((r, tp))
 
-    # 2. Machines en Ratissage non Étouffées n'ayant pas encore frappé ce tour (INV-12)
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             if state.is_machine_etouffee_this_turn(r, mt):
@@ -1213,47 +1204,16 @@ def list_machines_targeting_parcel(
 ) -> tuple[tuple[int, int], ...]:
     """Retourne les machines `(ray, m_type)` non Étouffées n'ayant pas encore frappé qui visent `(ray, p)`."""
     matched: list[tuple[int, int]] = []
-    n = state.cfg.n_players
     seen: set[tuple[int, int]] = set()
 
-    for s in range(n):
-        if state.was_seat_altered_this_turn(s) or state.was_seat_cancelled_by_reve_this_turn(s):
-            continue
-        card, _, _, lec_m, bound_t = state.get_player_hand(s)
-        if not (1 <= card <= 12):
-            continue
-        r, mt = (card - 1) // 2, (card - 1) % 2
-        if r != ray or state.is_machine_etouffee_this_turn(r, mt):
-            continue
-        if is_tactique_code(bound_t):
-            t_code = bound_t
-        elif state.step == STEP_3_2_REVEAL and 1 <= lec_m <= TRACK_LEN:
-            t_code = lec_m
-        else:
+    for _, r, mt, eff_rank in list_active_mobile_entries(state):
+        if r != ray:
             continue
         pos, st, _ = state.get_machine_pos_status(r, mt)
-        _, _, attacked = state.get_machine_turn_stats(r, mt)
-        if st != MACHINE_STATUS_NORMAL or pos == 0 or attacked:
+        if st != MACHINE_STATUS_NORMAL or pos == 0:
             continue
-        rev_dev = _is_curupira_reverse_rank(state, t_code)
-        spec = state.cfg.tactique_spec(t_code)
-        hits = False
-        for c_type in spec.cibles:
-            if c_type == "SUR_PLACE" and pos == p and not state.is_route_forestiere(r, pos):
-                hits = True
-            elif c_type == "DEVANT":
-                p_dev = (
-                    state.next_non_razed_towards_border(r, pos)
-                    if rev_dev
-                    else state.next_non_razed_towards_heart(r, pos)
-                )
-                if p_dev == p:
-                    hits = True
-            elif c_type == "DERRIERE":
-                p_back = state.next_non_razed_towards_border(r, pos)
-                if p_back == p:
-                    hits = True
-        if hits and (r, mt) not in seen:
+        tp = _target_parcel_for_mobile(state, r, pos, eff_rank)
+        if tp == p and (r, mt) not in seen:
             seen.add((r, mt))
             matched.append((r, mt))
 

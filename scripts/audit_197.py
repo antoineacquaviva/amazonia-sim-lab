@@ -41,17 +41,21 @@ if str(ROOT) not in sys.path:
 from campaigns.designs import CanonicalAssise, enumerate_197_canonical_assises
 from scripts.tiles_v6_3_schema import (
     A0_AUTONOMOUS_SLOTS,
+    BANNED_V7_0_RETIRED_TERMS,
     I_LISIERE_SLOTS,
     LOCKED_GARDIEN_CASTING_V6_3,
+    LOCKED_GARDIEN_CASTING_V7_0,
     MURS_PORTEURS_V6_3,
     SLOTS_BY_ID,
     SLOTS_SPEC_30,
     is_v6_3_tiles_contract,
     is_v6_4_tiles_contract,
     is_v6_5_tiles_contract,
+    is_v7_0_tiles_contract,
     validate_tiles_canon_v6_3,
     validate_tiles_canon_v6_4,
     validate_tiles_canon_v6_5,
+    validate_tiles_canon_v7_0,
 )
 
 # États garantis disponibles par le socle v6.2 / v6.4 sur 100 % des 197 assises (même à 0 tuile construite)
@@ -73,6 +77,28 @@ SOCLE_STATES: frozenset[str] = frozenset(
     }
 )
 
+# États garantis par le socle v7.0 (Posture Debout/Couché, Piège d'accalmie, Dépôt fini, dé écarté visible)
+SOCLE_STATES_V7_0: frozenset[str] = frozenset(
+    {
+        "ARBRE",
+        "SOUCHE",
+        "ROUTE",
+        "ROUGE",
+        "DEFENSEUR_DEBOUT",
+        "DEFENSEUR_COUCHE",
+        "DEFENSEUR_ATTENTE",
+        "DEFENSEUR_REDEPLOYE",
+        "PIEGE",
+        "SABOTAGE",
+        "DEPOT",
+        "RANG_MACHINE",
+        "DE_ECARTE",
+        "RATISSAGE",
+        "PARADE",
+        "ALERTE",
+    }
+)
+
 # États natifs garantis dès que le Peuple est assis à la table (Accessoires T1 & Modules natifs)
 PEUPLE_NATIVE_STATES: dict[str, frozenset[str]] = {
     "H": frozenset({"TAMBOUR", "CHANT", "POSITION_REVE", "RANG_REVE", "ANNULATION"}),
@@ -87,6 +113,16 @@ PEUPLE_NATIVE_STATES: dict[str, frozenset[str]] = {
 PEUPLE_NATIVE_STATES_V6_4: dict[str, frozenset[str]] = {
     **PEUPLE_NATIVE_STATES,
     "O": frozenset({"PERCHOIR", "GARDIEN"}),
+}
+
+# En v7.0, Vigie sans polarité chez O et Étouffement/Glissement chez H/E
+PEUPLE_NATIVE_STATES_V7_0: dict[str, frozenset[str]] = {
+    "H": frozenset({"TAMBOUR", "CHANT", "POSITION_REVE", "RANG_REVE", "ETOUFFEMENT", "ANNULATION"}),
+    "E": frozenset({"POSITION_REVE", "RANG_REVE", "ETOUFFEMENT", "ANNULATION"}),
+    "M": frozenset({"DUEL", "TERRITOIRE", "GARDIEN"}),
+    "R": frozenset({"GARDIEN"}),
+    "O": frozenset({"VIGIE", "GARDIEN"}),
+    "I": frozenset({"INSECTE", "INSECTE_RANG", "NID", "NID_ACTIVE"}),
 }
 
 # M4 : états créés exclusivement par d'autres tuiles (interdits comme prérequis bloquant Face 1)
@@ -333,7 +369,7 @@ _M4_LEXICAL_BLOCKERS: tuple[tuple[str, re.Pattern[str], re.Pattern[str] | None],
 
 @dataclass(frozen=True, slots=True)
 class AuditTileSpec:
-    """Vue normalisée d'une tuile (v6.2 ou v6.3.x) pour l'audit sur les 197 assises."""
+    """Vue normalisée d'une tuile (v6.2..v7.0) pour l'audit sur les 197 assises."""
 
     slot_id: str
     famille: str
@@ -360,6 +396,11 @@ class AuditTileSpec:
     nom_court: str
     titre_complet: str
     is_draft_empty: bool
+    twist_niveau: str = "AUCUN"
+    icones_horloge: tuple[str, ...] | None = None
+    repousse_motif: str | None = None
+    repousse_origine: int = 0
+    repousse_voisin: int = 0
 
 
 def _undirected_edge(a: str, b: str) -> tuple[str, str]:
@@ -416,11 +457,16 @@ def _split_v6_2_html_faces(famille: str, raw_html: str) -> tuple[str, str | None
 
 
 def normalize_catalog_for_audit(doc: Mapping[str, Any]) -> tuple[str, dict[str, AuditTileSpec]]:
-    """Convertit un contrat JSON `v6.2`, `v6.3.x`, `v6.4.x` ou `v6.5.x` en `{slot_id: AuditTileSpec}`."""
+    """Convertit un contrat JSON `v6.2`, `v6.3.x`, `v6.4.x`, `v6.5.x` ou `v7.0.x` en `{slot_id: AuditTileSpec}`."""
+    is_v70 = is_v7_0_tiles_contract(doc)
     is_v65 = is_v6_5_tiles_contract(doc)
     is_v64 = is_v6_4_tiles_contract(doc)
     is_v63 = is_v6_3_tiles_contract(doc)
-    version_tag = "v6.5" if is_v65 else ("v6.4" if is_v64 else ("v6.3" if is_v63 else "v6.2"))
+    version_tag = (
+        "v7.0"
+        if is_v70
+        else ("v6.5" if is_v65 else ("v6.4" if is_v64 else ("v6.3" if is_v63 else "v6.2")))
+    )
     raw_tiles = doc.get("tuiles_ciblees")
     if not isinstance(raw_tiles, Mapping):
         raise TypeError("Champ 'tuiles_ciblees' absent ou invalide")
@@ -460,6 +506,9 @@ def normalize_catalog_for_audit(doc: Mapping[str, Any]) -> tuple[str, dict[str, 
             )
             cablage_raw = entry.get("cablage")
             cablage = tuple(int(x) for x in cablage_raw) if isinstance(cablage_raw, list) else None
+            icones_raw = entry.get("icones_horloge")
+            icones_h = tuple(str(x) for x in icones_raw) if isinstance(icones_raw, list) else None
+            vr = entry.get("verso_repousse") if isinstance(entry.get("verso_repousse"), Mapping) else None
             nature = str(entry.get("nature", "ACTION")).upper()
 
             has_explicit_split = "entrees_plancher" in entry
@@ -505,6 +554,11 @@ def normalize_catalog_for_audit(doc: Mapping[str, Any]) -> tuple[str, dict[str, 
                 nom_court=str(tp.get("nom_court") or ""),
                 titre_complet=str(cj.get("titre_complet") or ""),
                 is_draft_empty=str(entry.get("statut_conception", "")) == "A_CONCEVOIR",
+                twist_niveau=str(entry.get("twist_niveau") or "AUCUN"),
+                icones_horloge=icones_h,
+                repousse_motif=str(vr["motif"]) if vr and "motif" in vr else None,
+                repousse_origine=int(vr["arbres_origine"]) if vr and "arbres_origine" in vr else 0,
+                repousse_voisin=int(vr["arbres_voisin"]) if vr and "arbres_voisin" in vr else 0,
             )
         else:
             profils = entry.get("profils") or {}
@@ -650,11 +704,15 @@ def _check_m1_temps_bataille(specs: Mapping[str, AuditTileSpec]) -> list[str]:
     return violations
 
 
-def _check_m2_conservation_thermique(specs: Mapping[str, AuditTileSpec]) -> list[str]:
-    """M2 : aucun Bleu Surchauffe posé à sec depuis la réserve sur machine sans Rouge."""
+def _check_m2_conservation_thermique(
+    specs: Mapping[str, AuditTileSpec],
+    *,
+    dry_blue_whitelist: frozenset[str] = frozenset(),
+) -> list[str]:
+    """M2 : aucun Bleu Surchauffe posé à sec depuis la réserve sur machine sans Rouge (hors whitelist explicite)."""
     violations: list[str] = []
     for sid, sp in sorted(specs.items()):
-        if sp.is_draft_empty:
+        if sp.is_draft_empty or sid in dry_blue_whitelist:
             continue
         blocks = (
             ("face_1", sp.face_1_text),
@@ -691,7 +749,7 @@ def _check_m2_conservation_thermique(specs: Mapping[str, AuditTileSpec]) -> list
 def _check_m3_integrite_plateau_et_icones(
     specs: Mapping[str, AuditTileSpec],
 ) -> tuple[list[str], list[str]]:
-    """M3 : immobilité Arbres/Souches (2–2–3–3), zéro coupe volontaire alliée, fixité d'icône ≤ 1 Twist."""
+    """M3 : immobilité Arbres/Souches, zéro coupe volontaire alliée, fixité d'icône ≤ 1 Twist."""
     violations: list[str] = []
     icon_jumpers: list[str] = []
 
@@ -711,12 +769,10 @@ def _check_m3_integrite_plateau_et_icones(
                 clause = clause.strip()
                 if not clause:
                     continue
-                # M3a — Immobilité Arbre / Souche (dotation 2–2–3–3)
                 if _MOVE_ARBRE_SOUCHE_RE.search(clause):
                     violations.append(
-                        f"M3a [{sid}.{b_lbl}]: déplacement/ajout d'Arbre ou Souche violant 2–2–3–3 ({clause!r})"
+                        f"M3a [{sid}.{b_lbl}]: déplacement/ajout d'Arbre ou Souche violant la dotation ({clause!r})"
                     )
-                # M3b — Interdiction de couper volontairement un Arbre debout allié comme coût
                 if _VOLUNTARY_CUT_ARBRE_RE.search(clause):
                     is_machine_ctx = bool(_MACHINE_CUT_CONTEXT_RE.search(clause)) and not bool(
                         _DIRECT_PLAYER_CUT_IMPERATIVE_RE.search(clause)
@@ -725,7 +781,6 @@ def _check_m3_integrite_plateau_et_icones(
                         violations.append(
                             f"M3b [{sid}.{b_lbl}]: coupe/sacrifice volontaire d'un Arbre debout allié interdit ({clause!r})"
                         )
-                # M3c — Saut d'icône d'une Mini-Tuile Gardien en piste
                 if _GARDIEN_JUMP_ICON_RE.search(clause) and not _INSECT_ICON_MIGRATION_RE.search(
                     clause
                 ):
@@ -751,6 +806,7 @@ def _check_m4_autonomie_plancher_solo(
     specs: Mapping[str, AuditTileSpec],
     *,
     native_states: Mapping[str, frozenset[str]] = PEUPLE_NATIVE_STATES,
+    socle_states: frozenset[str] = SOCLE_STATES,
 ) -> list[str]:
     """M4 : toute tuile construite seule doit avoir un effet utile garanti dès sa Face 1."""
     violations: list[str] = []
@@ -760,7 +816,7 @@ def _check_m4_autonomie_plancher_solo(
             continue
 
         solo_native = (
-            set(SOCLE_STATES)
+            set(socle_states)
             | set(native_states[sp.origine])
             | set(native_states[sp.voisin])
         )
@@ -794,7 +850,6 @@ def _check_m4_autonomie_plancher_solo(
             sentences = [s.strip() for s in _SENTENCE_SPLIT_RE.split(sp.face_1_text) if s.strip()]
             if sentences:
                 for state_tok, blocker_re, self_prod_re in _M4_LEXICAL_BLOCKERS:
-                    # Autoriser l'accessoire progressif si la tuile est d'origine propriétaire ou prélève en réserve voisin
                     owner = PROGRESSIVE_RESERVE_OWNER.get(state_tok)
                     if owner is not None:
                         if sp.origine == owner:
@@ -803,7 +858,6 @@ def _check_m4_autonomie_plancher_solo(
                             sp.face_1_text, state_tok
                         ):
                             continue
-                    # Si au moins une phrase offre un effet plancher autonome sans ce verrou (ou une alternative OU/sinon)
                     all_sentences_blocked = True
                     for sent in sentences:
                         has_blocker = bool(blocker_re.search(sent))
@@ -821,6 +875,27 @@ def _check_m4_autonomie_plancher_solo(
     return violations
 
 
+def _max_bipartite_icon_matching(gardien_options: list[tuple[str, ...]]) -> int:
+    """Calcule par couplage maximal biparti (Kuhn) le nombre max de Gardiens posables simultanément."""
+    match_icon: dict[str, int] = {}
+
+    def _dfs(u: int, visited: set[str]) -> bool:
+        for icon in gardien_options[u]:
+            if icon in visited:
+                continue
+            visited.add(icon)
+            if icon not in match_icon or _dfs(match_icon[icon], visited):
+                match_icon[icon] = u
+                return True
+        return False
+
+    matched = 0
+    for idx in range(len(gardien_options)):
+        if _dfs(idx, set()):
+            matched += 1
+    return matched
+
+
 # ---------------------------------------------------------------------------
 # Audit complet sur les 197 Assises Canoniques
 # ---------------------------------------------------------------------------
@@ -831,11 +906,15 @@ def audit_tiles_catalog_197(
     *,
     allow_draft: bool = False,
 ) -> dict[str, Any]:
-    """Exécute l'audit structurel complet (M1..M4 + I01..I07 + Q01..Q02) sur les 197 assises."""
+    """Exécute l'audit structurel complet (M1..M4 + I01..I07 + Q01..Q02 / v7.0 T01/L01/S01/R01/Horloge) sur les 197 assises."""
     version_tag, specs = normalize_catalog_for_audit(doc)
+    is_v70 = version_tag == "v7.0"
     native_states = (
-        PEUPLE_NATIVE_STATES_V6_4 if version_tag in ("v6.4", "v6.5") else PEUPLE_NATIVE_STATES
+        PEUPLE_NATIVE_STATES_V7_0
+        if is_v70
+        else (PEUPLE_NATIVE_STATES_V6_4 if version_tag in ("v6.4", "v6.5") else PEUPLE_NATIVE_STATES)
     )
+    socle_states = SOCLE_STATES_V7_0 if is_v70 else SOCLE_STATES
     assises = enumerate_197_canonical_assises()
     errors: list[str] = []
 
@@ -844,6 +923,17 @@ def audit_tiles_catalog_197(
         errors.append(
             f"Emplacements incomplets : manquants={sorted(expected_slots - set(specs.keys()))}"
         )
+
+    # Symétrie 15G / 10R / 5N (5 M, 5 R, 5 O ; 5 H, 5 E ; 5 I)
+    fam_counts: dict[str, int] = {"GARDIEN": 0, "REVE": 0, "CROISSANCE": 0}
+    orig_counts: dict[str, int] = {p: 0 for p in ALL_PEUPLES}
+    for sp in specs.values():
+        fam_counts[sp.famille] = fam_counts.get(sp.famille, 0) + 1
+        orig_counts[sp.origine] = orig_counts.get(sp.origine, 0) + 1
+    if (fam_counts["GARDIEN"], fam_counts["REVE"], fam_counts["CROISSANCE"]) != (15, 10, 5):
+        errors.append(f"Symétrie familles invalide (attendu 15G/10R/5N) : {fam_counts}")
+    if any(cnt != 5 for cnt in orig_counts.values()):
+        errors.append(f"Symétrie Peuples d'origine != 5 : {orig_counts}")
 
     draft_slots = sorted(sid for sid, sp in specs.items() if sp.is_draft_empty)
     if draft_slots and not allow_draft:
@@ -866,9 +956,16 @@ def audit_tiles_catalog_197(
 
     # 0. Les 4 Murs Porteurs Physiques (M1 à M4)
     m1_violations = _check_m1_temps_bataille(specs)
-    m2_violations = _check_m2_conservation_thermique(specs)
+    m2_violations = _check_m2_conservation_thermique(
+        specs,
+        dry_blue_whitelist=frozenset({"G10"}) if is_v70 else frozenset(),
+    )
     m3_violations, m3_icon_jumpers = _check_m3_integrite_plateau_et_icones(specs)
-    m4_violations = _check_m4_autonomie_plancher_solo(specs, native_states=native_states)
+    m4_violations = _check_m4_autonomie_plancher_solo(
+        specs,
+        native_states=native_states,
+        socle_states=socle_states,
+    )
     errors.extend(m1_violations)
     errors.extend(m2_violations)
     errors.extend(m3_violations)
@@ -878,7 +975,7 @@ def audit_tiles_catalog_197(
     mem_debt_hits: list[str] = []
     step_code_hits: list[str] = []
     obsolete_term_hits: list[str] = []
-    if version_tag == "v6.5":
+    if version_tag in ("v6.5", "v7.0"):
         banned_terms: tuple[str, ...] = (
             *BANNED_OBSOLETE_TILE_TERMS,
             *BANNED_V6_4_RETIRED_TILE_TERMS,
@@ -900,6 +997,12 @@ def audit_tiles_catalog_197(
             for term in banned_terms:
                 if re.search(rf"(?i)\b{re.escape(term)}\b", txt):
                     obsolete_term_hits.append(f"{sid} (bloc {idx_txt}): terme obsolète {term!r}")
+            if is_v70:
+                for term_v7 in BANNED_V7_0_RETIRED_TERMS:
+                    if re.search(rf"\b{re.escape(term_v7)}\b", txt):
+                        obsolete_term_hits.append(
+                            f"{sid} (bloc {idx_txt}): terme retiré v7.0 {term_v7!r}"
+                        )
 
     c01_issues = mem_debt_hits + step_code_hits + obsolete_term_hits
     errors.extend(c01_issues)
@@ -919,7 +1022,9 @@ def audit_tiles_catalog_197(
             ]
             if bad_toks:
                 insect_violations.append(f"{sid}: jetons Insectes hors lisières de I ({bad_toks})")
-            if "ICONE_INSECTE" in sp.declencheurs_amorces:
+            if "ICONE_INSECTE" in sp.declencheurs_amorces or (
+                sp.icones_horloge and "ICONE_INSECTE" in sp.icones_horloge
+            ):
                 insect_violations.append(f"{sid}: ICONE_INSECTE hors lisières de I")
             for txt in (*sp.rule_texts, *sp.plateau_texts):
                 hits = _INSECT_LEXICON_RE.findall(txt)
@@ -932,20 +1037,19 @@ def audit_tiles_catalog_197(
         twin_id = _twin_slot_id(sid)
         twin_spec = specs.get(twin_id)
         local_without_twin = (
-            set(SOCLE_STATES)
+            set(socle_states)
             | set(native_states[sp.origine])
             | set(native_states[sp.voisin])
             | set(sp.sorties)
         )
         twin_outputs = set(twin_spec.sorties) if twin_spec is not None else set()
 
-        # 2a. Plancher bloquant (`entrees_plancher`) : disponible sur 64/64 assises (renforcé par M4 en solo)
         for req_state in sp.entrees_plancher:
             missing_assises: list[str] = []
             for assise, seated in assises_tiles:
                 if sid not in seated:
                     continue
-                avail: set[str] = set(SOCLE_STATES)
+                avail: set[str] = set(socle_states)
                 for p in assise.peuples:
                     avail.update(native_states[p])
                 for other_sid in seated:
@@ -960,14 +1064,12 @@ def audit_tiles_catalog_197(
                     f"{len(missing_assises)}/64 assises (ex. {missing_assises[:3]})"
                 )
 
-        # 2b. Synergies optionnelles (`entrees_synergie`, OU / Si… / Face 2) :
-        #     doivent être atteignables sur ≥ 1 assise (0 synergie orpheline) + suivi couverture /64
         for syn_state in sp.entrees_synergie:
             covered_count = 0
             for assise, seated in assises_tiles:
                 if sid not in seated:
                     continue
-                avail_s: set[str] = set(SOCLE_STATES)
+                avail_s: set[str] = set(socle_states)
                 for p in assise.peuples:
                     avail_s.update(native_states[p])
                 for other_sid in seated:
@@ -1063,153 +1165,351 @@ def audit_tiles_catalog_197(
             )
     errors.extend(divergence_violations)
 
-    # 5. I04 — Couverture Éveil (i) + (ii) & rentabilité double activation
+    # 5..9 : Contrats spécifiques v7.0 vs v6.2..v6.5
     eveil_violations: list[str] = []
-    catalyseurs = sorted(
-        sid
-        for sid, sp in specs.items()
-        if sp.famille == "GARDIEN" and "CATALYSEUR_EVEIL" in sp.roles_portes
-    )
-    regle_i: dict[str, int] = {}
-    for animal in ANIMAL_PEUPLES:
-        cnt = sum(
-            1
-            for sid in catalyseurs
-            if specs[sid].origine == animal and specs[sid].voisin in NON_ANIMAL_PEUPLES
-        )
-        regle_i[animal] = cnt
-        if not draft_slots and cnt < 2:
-            eveil_violations.append(
-                f"I04 (i): animal {animal} n'a que {cnt}/2 catalyseurs tournés vers {{H,E,I}}"
-            )
-
-    regle_ii: dict[str, bool] = {}
-    for a1, a2 in ANIMAL_ANIMAL_BORDERS:
-        t1, t2 = _BORDER_TO_TILES[_undirected_edge(a1, a2)]
-        ok_pair = (t1 in catalyseurs) or (t2 in catalyseurs)
-        regle_ii[f"{a1}–{a2}"] = ok_pair
-        if not draft_slots and not ok_pair:
-            eveil_violations.append(
-                f"I04 (ii): lisière Animal–Animal {a1}–{a2} ({t1}/{t2}) sans catalyseur d'Éveil"
-            )
-
-    if not draft_slots and len(catalyseurs) < 9:
-        eveil_violations.append(f"I04: seulement {len(catalyseurs)} < 9 Gardiens catalyseurs d'Éveil")
-
-    assises_a_ge_1_uncovered: list[str] = []
-    for assise, seated in assises_tiles:
-        if any(p in ANIMAL_PEUPLES for p in assise.peuples) and not any(
-            sid in catalyseurs for sid in seated
-        ):
-            assises_a_ge_1_uncovered.append(assise.key)
-    if not draft_slots and assises_a_ge_1_uncovered:
-        eveil_violations.append(
-            f"I04: {len(assises_a_ge_1_uncovered)} assises avec A>=1 sans catalyseur d'Éveil "
-            f"(ex. {assises_a_ge_1_uncovered[:3]})"
-        )
-
-    gardiens_sans_double_ouverture = sorted(
-        sid
-        for sid, sp in specs.items()
-        if sp.famille == "GARDIEN"
-        and not sp.is_draft_empty
-        and not (sp.double_ouverture and sp.double_ouverture.strip())
-    )
-    if gardiens_sans_double_ouverture:
-        eveil_violations.append(
-            f"I04: Gardiens sans justification de double ouverture : {gardiens_sans_double_ouverture}"
-        )
-    errors.extend(eveil_violations)
-
-    # 6. I05 — Couverture Sommeil (`E` sans `H`)
     sommeil_violations: list[str] = []
+    enrac_violations: list[str] = []
+    lois_violations: list[str] = []
+    twists_violations: list[str] = []
+    repousse_violations: list[str] = []
+    horloge_report: dict[str, Any] = {}
+    repousse_report: dict[str, Any] = {}
+
     leviers_reve = sorted(
         sid for sid, sp in specs.items() if "LEVIER_REVE" in sp.roles_portes
     )
-    covered_e_borders: list[str] = []
-    for p1, p2 in E_NON_H_BORDERS:
-        t1, t2 = _BORDER_TO_TILES[_undirected_edge(p1, p2)]
-        if t1 in leviers_reve or t2 in leviers_reve:
-            covered_e_borders.append(f"{p1}–{p2}")
-    if not draft_slots and len(covered_e_borders) < 3:
-        sommeil_violations.append(
-            f"I05: seulement {len(covered_e_borders)}/3 lisières E–{{M,R,O,I}} couvertes ({covered_e_borders})"
-        )
-
-    assises_e_sans_h_uncovered: list[str] = []
-    assises_e_sans_h_total = 0
-    for assise, seated in assises_tiles:
-        if "E" in assise.peuples and "H" not in assise.peuples:
-            assises_e_sans_h_total += 1
-            if not any(sid in leviers_reve for sid in seated):
-                assises_e_sans_h_uncovered.append(assise.key)
-    if not draft_slots and assises_e_sans_h_uncovered:
-        sommeil_violations.append(
-            f"I05: {len(assises_e_sans_h_uncovered)}/{assises_e_sans_h_total} assises (E sans H) "
-            f"sans levier de Rêve (ex. {assises_e_sans_h_uncovered[:3]})"
-        )
-    errors.extend(sommeil_violations)
-
-    # 7. I06 — Synergies d'Enracinement (3 à 5 tuiles)
-    enrac_violations: list[str] = []
-    enracinements = sorted(
-        sid for sid, sp in specs.items() if "ENRACINEMENT" in sp.roles_portes
-    )
-    if not draft_slots and not (3 <= len(enracinements) <= 5):
-        enrac_violations.append(
-            f"I06: nombre de synergies d'Enracinement hors [3, 5] (obtenu {len(enracinements)}: {enracinements})"
-        )
-    errors.extend(enrac_violations)
-
-    # 8. Q01 — Lois passives (<= 5 global et <= 2 sur chacune des 197 assises)
-    lois_violations: list[str] = []
     lois_passives = sorted(
         sid for sid, sp in specs.items() if sp.nature == "LOI_PASSIVE"
     )
-    if len(lois_passives) > 5:
-        lois_violations.append(
-            f"Q01: {len(lois_passives)} > 5 lois passives dans le panel ({lois_passives})"
-        )
-    lois_dist: dict[int, int] = {}
-    assises_trop_de_lois: list[str] = []
-    for assise, seated in assises_tiles:
-        c_lois = sum(1 for sid in seated if sid in lois_passives)
-        lois_dist[c_lois] = lois_dist.get(c_lois, 0) + 1
-        if c_lois > 2:
-            assises_trop_de_lois.append(f"{assise.key}({c_lois})")
-    if assises_trop_de_lois:
-        lois_violations.append(
-            f"Q01: {len(assises_trop_de_lois)} assises dépassent 2 lois passives "
-            f"(ex. {assises_trop_de_lois[:5]})"
-        )
-    errors.extend(lois_violations)
-
-    # 9. Q02 — Twists 2K3 (>= 6 twists, >= 1 par Peuple d'origine, <= 1 par lisière)
-    twists_violations: list[str] = []
     twists = sorted(sid for sid, sp in specs.items() if sp.est_twist)
-    if not draft_slots:
-        if len(twists) < 6:
-            twists_violations.append(f"Q02: seulement {len(twists)} < 6 Briques-Twists ({twists})")
-        by_orig: dict[str, int] = {p: 0 for p in ALL_PEUPLES}
-        by_edge: dict[tuple[str, str], list[str]] = {}
+    catalyseurs: list[str] = []
+    regle_i: dict[str, int] = {}
+    regle_ii: dict[str, bool] = {}
+    assises_a_ge_1_uncovered: list[str] = []
+    gardiens_sans_double_ouverture: list[str] = []
+    covered_e_borders: list[str] = []
+    assises_e_sans_h_uncovered: list[str] = []
+    assises_e_sans_h_total = 0
+    enracinements: list[str] = []
+    lois_dist: dict[int, int] = {}
+    twists_forts: list[str] = []
+    twists_legers: list[str] = []
+    twists_min_par_assise = 0
+
+    if is_v70:
+        # 5-v7 : Piste-horloge (I01..I05) & Éveil constructible sur 196/196 tables animales
+        fixed_gardiens: list[str] = []
+        passerelle_gardiens: list[str] = []
+        for sid, sp in sorted(specs.items()):
+            if sp.famille != "GARDIEN":
+                continue
+            icons = sp.icones_horloge or ()
+            if len(icons) == 1:
+                fixed_gardiens.append(sid)
+            elif len(icons) == 2:
+                passerelle_gardiens.append(sid)
+            else:
+                eveil_violations.append(f"I04 [{sid}]: nombre d'icônes Horloge invalide ({icons})")
+            if "ICONE_INSECTE" in icons and sp.voisin != "I":
+                eveil_violations.append(f"I01 [{sid}]: ICONE_INSECTE réservée aux lisières de I")
+            if "ICONE_REVE" in icons and sp.voisin not in ("H", "E"):
+                eveil_violations.append(f"I02 [{sid}]: ICONE_REVE réservée aux lisières de H/E")
+
+        if len(fixed_gardiens) != 11 or len(passerelle_gardiens) != 4:
+            eveil_violations.append(
+                f"I04: attendu 11 icônes fixes + 4 passerelles, obtenu "
+                f"{len(fixed_gardiens)} fixes + {len(passerelle_gardiens)} passerelles"
+            )
+        for a1, a2 in ANIMAL_ANIMAL_BORDERS:
+            t1, t2 = _BORDER_TO_TILES[_undirected_edge(a1, a2)]
+            ic1 = specs[t1].icones_horloge or ()
+            ic2 = specs[t2].icones_horloge or ()
+            if len(ic1) == 1 and len(ic2) == 1 and ic1[0] == ic2[0]:
+                eveil_violations.append(
+                    f"I03: doublon d'icône fixe sur frontière animale {a1}–{a2} ({t1}/{t2}: {ic1[0]})"
+                )
+
+        animal_assises_total = 0
+        for assise, seated in assises_tiles:
+            a_count = sum(1 for p in assise.peuples if p in ANIMAL_PEUPLES)
+            if a_count == 0:
+                continue
+            animal_assises_total += 1
+            g_opts = [
+                specs[sid].icones_horloge or ()
+                for sid in seated
+                if specs[sid].famille == "GARDIEN"
+            ]
+            max_constructible = _max_bipartite_icon_matching(g_opts)
+            if max_constructible < a_count + 1:
+                assises_a_ge_1_uncovered.append(
+                    f"{assise.key}(A={a_count},max={max_constructible})"
+                )
+        if assises_a_ge_1_uncovered:
+            eveil_violations.append(
+                f"I05: {len(assises_a_ge_1_uncovered)}/{animal_assises_total} assises animales "
+                f"sous A+1 Gardiens constructibles (ex. {assises_a_ge_1_uncovered[:3]})"
+            )
+        catalyseurs = sorted(sid for sid, sp in specs.items() if sp.famille == "GARDIEN")
+        horloge_report = {
+            "verdict": "OK" if not eveil_violations else "ECHEC",
+            "fixes": fixed_gardiens,
+            "passerelles": passerelle_gardiens,
+            "assises_animales_total": animal_assises_total,
+            "assises_animales_constructibles_A_plus_1": animal_assises_total - len(assises_a_ge_1_uncovered),
+            "violations": eveil_violations,
+        }
+        errors.extend(eveil_violations)
+
+        # 6-v7 : S01 — ≥ 2 leviers de Rêve sur 100 % des assises incluant H ou E
+        onirique_assises_total = 0
+        onirique_assises_uncovered: list[str] = []
+        for p1, p2 in E_NON_H_BORDERS:
+            t1, t2 = _BORDER_TO_TILES[_undirected_edge(p1, p2)]
+            if t1 in leviers_reve or t2 in leviers_reve:
+                covered_e_borders.append(f"{p1}–{p2}")
+        for assise, seated in assises_tiles:
+            has_h = "H" in assise.peuples
+            has_e = "E" in assise.peuples
+            if has_e and not has_h:
+                assises_e_sans_h_total += 1
+            if not (has_h or has_e):
+                continue
+            onirique_assises_total += 1
+            n_leviers = sum(1 for sid in seated if sid in leviers_reve) + (1 if has_h else 0)
+            if n_leviers < 2:
+                onirique_assises_uncovered.append(f"{assise.key}({n_leviers})")
+                if has_e and not has_h:
+                    assises_e_sans_h_uncovered.append(assise.key)
+        if onirique_assises_uncovered:
+            sommeil_violations.append(
+                f"S01: {len(onirique_assises_uncovered)}/{onirique_assises_total} assises oniriques "
+                f"ont < 2 leviers de Rêve (ex. {onirique_assises_uncovered[:3]})"
+            )
+        errors.extend(sommeil_violations)
+
+        # 7-v7 : R01 — Symétrie de Repousse [1, 1, 1+1, 1+1, 2] (8 générés / 8 potentiels par Peuple)
+        repousse_by_peuple: dict[str, dict[str, Any]] = {}
+        expected_motifs = sorted(["[1]", "[1]", "[1+1]", "[1+1]", "[2]"])
+        for p in ALL_PEUPLES:
+            owned = [sp for sp in specs.values() if sp.origine == p]
+            motifs_sorted = sorted(str(sp.repousse_motif or "") for sp in owned)
+            generated = sum(sp.repousse_origine + sp.repousse_voisin for sp in owned)
+            potential_own = sum(sp.repousse_origine for sp in owned) + sum(
+                sp.repousse_voisin for sp in specs.values() if sp.voisin == p
+            )
+            repousse_by_peuple[p] = {
+                "motifs": motifs_sorted,
+                "arbres_generes": generated,
+                "arbres_potentiels_rayon": potential_own,
+            }
+            if motifs_sorted != expected_motifs:
+                repousse_violations.append(
+                    f"R01 [{p}]: motifs Repousse attendus {expected_motifs}, obtenus {motifs_sorted}"
+                )
+            if generated != 8 or potential_own != 8:
+                repousse_violations.append(
+                    f"R01 [{p}]: attendu 8 générés / 8 potentiels, obtenu {generated}/{potential_own}"
+                )
+        repousse_report = {
+            "verdict": "OK" if not repousse_violations else "ECHEC",
+            "par_peuple": repousse_by_peuple,
+            "violations": repousse_violations,
+        }
+        enrac_violations = list(repousse_violations)
+        enracinements = sorted(specs.keys())
+        errors.extend(repousse_violations)
+
+        # 8-v7 : L01 — Lois passives (≤ 2 global et ≤ 2 sur 197/197 : R7, R8)
+        if len(lois_passives) > 2:
+            lois_violations.append(
+                f"L01: {len(lois_passives)} > 2 lois passives en v7.0 ({lois_passives})"
+            )
+        assises_trop_de_lois_v7: list[str] = []
+        for assise, seated in assises_tiles:
+            c_lois = sum(1 for sid in seated if sid in lois_passives)
+            lois_dist[c_lois] = lois_dist.get(c_lois, 0) + 1
+            if c_lois > 2:
+                assises_trop_de_lois_v7.append(f"{assise.key}({c_lois})")
+        if assises_trop_de_lois_v7:
+            lois_violations.append(
+                f"L01: {len(assises_trop_de_lois_v7)} assises dépassent 2 lois passives"
+            )
+        errors.extend(lois_violations)
+
+        # 9-v7 : T01 — 6 Twists Forts (2K3) + 6 Twists Légers (C6) → ≥ 2 Twists sur 197/197 assises
+        twists_forts = sorted(sid for sid, sp in specs.items() if sp.twist_niveau == "FORT")
+        twists_legers = sorted(sid for sid, sp in specs.items() if sp.twist_niveau == "LEGER")
+        if len(twists_forts) != 6 or len(twists_legers) != 6:
+            twists_violations.append(
+                f"T01: attendu 6 Twists Forts + 6 Twists Légers, obtenu "
+                f"{len(twists_forts)} Forts ({twists_forts}) + {len(twists_legers)} Légers ({twists_legers})"
+            )
+        fort_by_orig = {p: 0 for p in ALL_PEUPLES}
+        leger_by_orig = {p: 0 for p in ALL_PEUPLES}
+        by_edge_v7: dict[tuple[str, str], list[str]] = {}
+        for sid in twists_forts:
+            fort_by_orig[specs[sid].origine] += 1
+        for sid in twists_legers:
+            leger_by_orig[specs[sid].origine] += 1
         for sid in twists:
             sp = specs[sid]
-            by_orig[sp.origine] += 1
-            e = _undirected_edge(sp.origine, sp.voisin)
-            by_edge.setdefault(e, []).append(sid)
-        missing_orig = [p for p, cnt in by_orig.items() if cnt < 1]
-        if missing_orig:
-            twists_violations.append(f"Q02: Peuples sans Twist : {missing_orig}")
-        double_edges = {
-            _border_label(e): tids for e, tids in by_edge.items() if len(tids) > 1
+            by_edge_v7.setdefault(_undirected_edge(sp.origine, sp.voisin), []).append(sid)
+        for p in ALL_PEUPLES:
+            if fort_by_orig[p] != 1 or leger_by_orig[p] != 1:
+                twists_violations.append(
+                    f"T01 [{p}]: attendu 1 Twist Fort + 1 Twist Léger, obtenu "
+                    f"{fort_by_orig[p]} Fort / {leger_by_orig[p]} Léger"
+                )
+        double_edges_v7 = {
+            _border_label(e): tids for e, tids in by_edge_v7.items() if len(tids) > 1
         }
-        if double_edges:
-            twists_violations.append(f"Q02: lisières portant > 1 Twist : {double_edges}")
-    errors.extend(twists_violations)
+        if double_edges_v7:
+            twists_violations.append(f"T01: frontières portant > 1 Twist : {double_edges_v7}")
+        assises_lt2_twists: list[str] = []
+        twists_min_par_assise = 99
+        for assise, seated in assises_tiles:
+            c_tw = sum(1 for sid in seated if sid in twists)
+            twists_min_par_assise = min(twists_min_par_assise, c_tw)
+            if c_tw < 2:
+                assises_lt2_twists.append(f"{assise.key}({c_tw})")
+        if assises_lt2_twists:
+            twists_violations.append(
+                f"T01: {len(assises_lt2_twists)}/197 assises ont < 2 Twists (ex. {assises_lt2_twists[:5]})"
+            )
+        errors.extend(twists_violations)
+    else:
+        # 5. I04 — Couverture Éveil (i) + (ii) & rentabilité double activation (v6.2..v6.5)
+        catalyseurs = sorted(
+            sid
+            for sid, sp in specs.items()
+            if sp.famille == "GARDIEN" and "CATALYSEUR_EVEIL" in sp.roles_portes
+        )
+        for animal in ANIMAL_PEUPLES:
+            cnt = sum(
+                1
+                for sid in catalyseurs
+                if specs[sid].origine == animal and specs[sid].voisin in NON_ANIMAL_PEUPLES
+            )
+            regle_i[animal] = cnt
+            if not draft_slots and cnt < 2:
+                eveil_violations.append(
+                    f"I04 (i): animal {animal} n'a que {cnt}/2 catalyseurs tournés vers {{H,E,I}}"
+                )
 
-    # 10. Validation schéma bi-composant & casting animalier pour v6.3 / v6.4 / v6.5
+        for a1, a2 in ANIMAL_ANIMAL_BORDERS:
+            t1, t2 = _BORDER_TO_TILES[_undirected_edge(a1, a2)]
+            ok_pair = (t1 in catalyseurs) or (t2 in catalyseurs)
+            regle_ii[f"{a1}–{a2}"] = ok_pair
+            if not draft_slots and not ok_pair:
+                eveil_violations.append(
+                    f"I04 (ii): lisière Animal–Animal {a1}–{a2} ({t1}/{t2}) sans catalyseur d'Éveil"
+                )
+
+        if not draft_slots and len(catalyseurs) < 9:
+            eveil_violations.append(f"I04: seulement {len(catalyseurs)} < 9 Gardiens catalyseurs d'Éveil")
+
+        for assise, seated in assises_tiles:
+            if any(p in ANIMAL_PEUPLES for p in assise.peuples) and not any(
+                sid in catalyseurs for sid in seated
+            ):
+                assises_a_ge_1_uncovered.append(assise.key)
+        if not draft_slots and assises_a_ge_1_uncovered:
+            eveil_violations.append(
+                f"I04: {len(assises_a_ge_1_uncovered)} assises avec A>=1 sans catalyseur d'Éveil "
+                f"(ex. {assises_a_ge_1_uncovered[:3]})"
+            )
+
+        gardiens_sans_double_ouverture = sorted(
+            sid
+            for sid, sp in specs.items()
+            if sp.famille == "GARDIEN"
+            and not sp.is_draft_empty
+            and not (sp.double_ouverture and sp.double_ouverture.strip())
+        )
+        if gardiens_sans_double_ouverture:
+            eveil_violations.append(
+                f"I04: Gardiens sans justification de double ouverture : {gardiens_sans_double_ouverture}"
+            )
+        errors.extend(eveil_violations)
+
+        # 6. I05 — Couverture Sommeil (`E` sans `H`)
+        for p1, p2 in E_NON_H_BORDERS:
+            t1, t2 = _BORDER_TO_TILES[_undirected_edge(p1, p2)]
+            if t1 in leviers_reve or t2 in leviers_reve:
+                covered_e_borders.append(f"{p1}–{p2}")
+        if not draft_slots and len(covered_e_borders) < 3:
+            sommeil_violations.append(
+                f"I05: seulement {len(covered_e_borders)}/3 lisières E–{{M,R,O,I}} couvertes ({covered_e_borders})"
+            )
+
+        for assise, seated in assises_tiles:
+            if "E" in assise.peuples and "H" not in assise.peuples:
+                assises_e_sans_h_total += 1
+                if not any(sid in leviers_reve for sid in seated):
+                    assises_e_sans_h_uncovered.append(assise.key)
+        if not draft_slots and assises_e_sans_h_uncovered:
+            sommeil_violations.append(
+                f"I05: {len(assises_e_sans_h_uncovered)}/{assises_e_sans_h_total} assises (E sans H) "
+                f"sans levier de Rêve (ex. {assises_e_sans_h_uncovered[:3]})"
+            )
+        errors.extend(sommeil_violations)
+
+        # 7. I06 — Synergies d'Enracinement (3 à 5 tuiles)
+        enracinements = sorted(
+            sid for sid, sp in specs.items() if "ENRACINEMENT" in sp.roles_portes
+        )
+        if not draft_slots and not (3 <= len(enracinements) <= 5):
+            enrac_violations.append(
+                f"I06: nombre de synergies d'Enracinement hors [3, 5] (obtenu {len(enracinements)}: {enracinements})"
+            )
+        errors.extend(enrac_violations)
+
+        # 8. Q01 — Lois passives (<= 5 global et <= 2 sur chacune des 197 assises)
+        if len(lois_passives) > 5:
+            lois_violations.append(
+                f"Q01: {len(lois_passives)} > 5 lois passives dans le panel ({lois_passives})"
+            )
+        assises_trop_de_lois: list[str] = []
+        for assise, seated in assises_tiles:
+            c_lois = sum(1 for sid in seated if sid in lois_passives)
+            lois_dist[c_lois] = lois_dist.get(c_lois, 0) + 1
+            if c_lois > 2:
+                assises_trop_de_lois.append(f"{assise.key}({c_lois})")
+        if assises_trop_de_lois:
+            lois_violations.append(
+                f"Q01: {len(assises_trop_de_lois)} assises dépassent 2 lois passives "
+                f"(ex. {assises_trop_de_lois[:5]})"
+            )
+        errors.extend(lois_violations)
+
+        # 9. Q02 — Twists 2K3 (>= 6 twists, >= 1 par Peuple d'origine, <= 1 par lisière)
+        if not draft_slots:
+            if len(twists) < 6:
+                twists_violations.append(f"Q02: seulement {len(twists)} < 6 Briques-Twists ({twists})")
+            by_orig: dict[str, int] = {p: 0 for p in ALL_PEUPLES}
+            by_edge: dict[tuple[str, str], list[str]] = {}
+            for sid in twists:
+                sp = specs[sid]
+                by_orig[sp.origine] += 1
+                e = _undirected_edge(sp.origine, sp.voisin)
+                by_edge.setdefault(e, []).append(sid)
+            missing_orig = [p for p, cnt in by_orig.items() if cnt < 1]
+            if missing_orig:
+                twists_violations.append(f"Q02: Peuples sans Twist : {missing_orig}")
+            double_edges = {
+                _border_label(e): tids for e, tids in by_edge.items() if len(tids) > 1
+            }
+            if double_edges:
+                twists_violations.append(f"Q02: lisières portant > 1 Twist : {double_edges}")
+        errors.extend(twists_violations)
+
+    # 10. Validation schéma bi-composant & casting animalier pour v6.3 / v6.4 / v6.5 / v7.0
     v63_schema_errors: list[str] = []
-    if version_tag == "v6.5":
+    if version_tag == "v7.0":
+        v63_schema_errors = validate_tiles_canon_v7_0(doc, strict=not allow_draft)
+        errors.extend(v63_schema_errors)
+    elif version_tag == "v6.5":
         v63_schema_errors = validate_tiles_canon_v6_5(doc, strict=not allow_draft)
         errors.extend(v63_schema_errors)
     elif version_tag == "v6.4":
@@ -1223,7 +1523,7 @@ def audit_tiles_catalog_197(
     panel_id = str(meta_raw.get("panel_id", "")) if isinstance(meta_raw, Mapping) else ""
     verdict = "OK" if not errors else "ECHEC"
 
-    return {
+    report_out: dict[str, Any] = {
         "schema_source": version_tag,
         "panel_id": panel_id or None,
         "verdict_global": verdict,
@@ -1319,7 +1619,9 @@ def audit_tiles_catalog_197(
         "V63_schema_et_casting": {
             "verdict": "OK" if not v63_schema_errors else "ECHEC",
             "casting_attendu": (
-                LOCKED_GARDIEN_CASTING_V6_3 if version_tag in ("v6.3", "v6.4", "v6.5") else None
+                LOCKED_GARDIEN_CASTING_V7_0
+                if is_v70
+                else (LOCKED_GARDIEN_CASTING_V6_3 if version_tag in ("v6.3", "v6.4", "v6.5") else None)
             ),
             "errors": v63_schema_errors,
         },
@@ -1330,6 +1632,18 @@ def audit_tiles_catalog_197(
         },
         "errors": errors,
     }
+    if is_v70:
+        report_out["T01_twists_197"] = {
+            "verdict": "OK" if not twists_violations else "ECHEC",
+            "twists_forts": twists_forts,
+            "twists_legers": twists_legers,
+            "min_par_assise": twists_min_par_assise,
+            "violations": twists_violations,
+        }
+        report_out["L01_lois_passives"] = report_out["Q01_lois_passives"]
+        report_out["I01_I05_horloge_eveil"] = horloge_report
+        report_out["R01_symetrie_repousse"] = repousse_report
+    return report_out
 
 
 def audit_panels_directory(

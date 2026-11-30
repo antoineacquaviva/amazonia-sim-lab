@@ -1,4 +1,4 @@
-"""Croyance bayésienne isolée, Ticks discrets 1..3 et révision muette 2.2 (stdlib PyPy 3.11)."""
+"""Croyance bayésienne isolée, Ticks discrets 1..3 et révision muette 2.2 v7.0 (stdlib PyPy 3.11)."""
 
 from __future__ import annotations
 
@@ -10,12 +10,12 @@ from typing import Any, Protocol, runtime_checkable
 from engine.core_engine import (
     DEC_HUMAIN_CHAMAN_2_1,
     DEC_MAMMIFERE_DUEL_2,
-    DEC_OISEAU_PLUME_2,
+    DEC_OISEAU_VIGIE_2,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
     advance_step2_to_2_2,
     apply_mammifere_duel_choice,
-    apply_oiseau_plume_choice,
+    apply_oiseau_vigie_choice,
     apply_step2_def1,
     apply_step2_def2,
     clear_step2_pending_wait,
@@ -30,6 +30,7 @@ from engine.state import (
     CHAMAN_CHANT,
     CHAMAN_NONE,
     CHAMAN_TAMBOUR,
+    DEPOT_CAP,
     DUEL_TERRITOIRE_TENU,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
@@ -40,13 +41,11 @@ from engine.state import (
     MAX_P,
     NUM_PARCELS,
     PIEGE_ACTIF,
-    PLUME_CALME,
-    PLUME_CHAUD,
-    PLUME_KIND_RAY,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     TRACK_LEN,
-    TRIG_RESONANCE,
+    VIGIE_KIND_RANK,
+    VIGIE_KIND_RAY,
     GameConfig,
     GameState,
     PlayerObservation,
@@ -62,12 +61,14 @@ from engine.state import (
 __all__ = (
     "BeliefSummary",
     "DecisionCallback",
+    "HeldAwareScorer",
     "TargetFilter",
     "TargetScorer",
     "any_tile_text_active",
     "build_belief_summary",
     "compute_private_urgency",
     "is_r7_active_at_rank_obs",
+    "is_r8_charge_at_rank_obs",
     "is_tile_text_active",
     "order_seats_by_tick_and_urgency",
     "resolve_step2_2_from_state",
@@ -143,6 +144,7 @@ class BeliefSummary:
     coop_furtivite_signals: int
     parcel_charge_prob: tuple[float, ...] = ()
     own_machine_cancel_prob: float = 0.0
+    coop_depot_signals: int = 0
 
 
 def _next_non_razed_obs(obs: PlayerObservation, p_max: int, r: int, from_p: int) -> int | None:
@@ -160,10 +162,22 @@ def _prev_non_razed_obs(obs: PlayerObservation, r: int, from_p: int) -> int | No
 
 
 def is_r7_active_at_rank_obs(obs: PlayerObservation, cfg: GameConfig, rank_1_6: int) -> bool:
-    """Vrai si R7 (Le Curupira) siège activement au rang `rank_1_6` (texte actif)."""
+    """Vrai si R7 (Le Curupira) siège activement au rang `rank_1_6` (Recul 1 avant frappe + 0 avancée)."""
     if not (1 <= rank_1_6 <= TRACK_LEN):
         return False
     return is_tile_text_active(cfg, "R7") and obs.reve_at_case(rank_1_6) == 7
+
+
+def is_r8_charge_at_rank_obs(obs: PlayerObservation, cfg: GameConfig, rank_1_6: int) -> bool:
+    """Vrai si R8 (La Boiúna) siège au rang `rank_1_6` ou sur un rang adjacent ±1 (Assaut → Charge)."""
+    if not (1 <= rank_1_6 <= TRACK_LEN):
+        return False
+    if not is_tile_text_active(cfg, "R8"):
+        return False
+    for r_chk in range(1, TRACK_LEN + 1):
+        if obs.reve_at_case(r_chk) == 8:
+            return abs(rank_1_6 - r_chk) <= 1
+    return False
 
 
 def resolve_tactique_targets_obs(
@@ -175,27 +189,28 @@ def resolve_tactique_targets_obs(
 ) -> tuple[int, ...]:
     """Résout les parcelles visées par `(ray, pos_m)` au rang `t_code` depuis `PlayerObservation`.
 
-    Respecte `cfg.tactique_spec(t_code)`, `DERRIERE`, et en mode atomique v6.5 l'inversion `R7` Curupira.
+    Respecte `cfg.tactique_spec(t_code)` (Profils A/B/C), saut radial des Routes,
+    et en v7.0 le pré-recul `R7` (Le Curupira recule d'1 parcelle avant sa frappe).
     """
     if pos_m <= 0 or not is_tactique_code(t_code):
         return ()
     spec = cfg.tactique_spec(t_code)
-    rev_dev = is_r7_active_at_rank_obs(obs, cfg, t_code)
+    eff_pos = pos_m
+    if is_r7_active_at_rank_obs(obs, cfg, t_code):
+        p_prev = _prev_non_razed_obs(obs, ray, pos_m)
+        if p_prev is not None:
+            eff_pos = p_prev
     out: list[int] = []
     for c_kind in spec.cibles:
         if c_kind == "SUR_PLACE":
-            if not obs.is_route(ray, pos_m):
-                out.append(pos_m)
+            if not obs.is_route(ray, eff_pos):
+                out.append(eff_pos)
         elif c_kind == "DEVANT":
-            p_tgt = (
-                _prev_non_razed_obs(obs, ray, pos_m)
-                if rev_dev
-                else _next_non_razed_obs(obs, cfg.p_max, ray, pos_m)
-            )
+            p_tgt = _next_non_razed_obs(obs, cfg.p_max, ray, eff_pos)
             if p_tgt is not None:
                 out.append(p_tgt)
         elif c_kind == "DERRIERE":
-            p_back = _prev_non_razed_obs(obs, ray, pos_m)
+            p_back = _prev_non_razed_obs(obs, ray, eff_pos)
             if p_back is not None:
                 out.append(p_back)
     return tuple(out)
@@ -204,7 +219,7 @@ def resolve_tactique_targets_obs(
 def _machine_effective_tokens_obs(
     machines: tuple[Any, ...], r: int, m_type: int
 ) -> tuple[int, int]:
-    """Jetons physiques (rouges, bleus) de la machine (v6.2 : zéro +1 virtuel en Ratissage, INV-12)."""
+    """Jetons physiques (rouges, bleus) de la machine."""
     m_self = machines[r * 2 + m_type]
     return m_self.rouges, m_self.bleus
 
@@ -215,7 +230,6 @@ def _prob_at_least_k(probs: list[float], k: int) -> float:
         return 1.0
     if not probs or len(probs) < k:
         return 0.0
-    # dp[j] = P(exactement j succès), tronqué à k (j == k agrège >= k)
     dp = [0.0] * (k + 1)
     dp[0] = 1.0
     for p_raw in probs:
@@ -243,7 +257,6 @@ def _prob_unseen_beats_known(
         return 0.0
     if not unknown_seats:
         return 0.0
-    # À égalité exacte sur (active, is_rat, eff_red, pos), la priorité va au plus petit siège (-seat)
     wins = sum(1 for s_u in unknown_seats if s_u < known_seat)
     return wins / len(unknown_seats)
 
@@ -267,7 +280,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
     charge_prob = [0.0] * NUM_PARCELS
     reve_prob = [0.0] * TRACK_LEN
 
-    # Signaux coopératifs ALLIÉS (en excluant strictement les propres pions de `own_seat` !)
+    # Signaux coopératifs ALLIÉS (excluant strictement les propres pions de `own_seat`)
     own_l1 = obs.player_def1_lisiere_slot(own_seat)
     own_l2 = obs.player_def2_lisiere_slot(own_seat)
     lis_signals = 0
@@ -278,18 +291,21 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
             if st_l == LISIERE_UNCONSTRUCTED and nb_c == 1 and own_on_slot == 0:
                 lis_signals += 1
 
-    own_f1 = obs.player_def1_furtivite_target(own_seat)
-    own_f2 = obs.player_def2_furtivite_target(own_seat)
-    furt_signals = 0
-    furt_sab_signals = 0
-    for r_idx in range(n):
-        own_on_r0 = (1 if own_f1 == (r_idx, 0) else 0) + (1 if own_f2 == (r_idx, 0) else 0)
-        if obs.furtivite_ray_rive_defs(r_idx, 0) == 1 and own_on_r0 == 0:
-            furt_signals += 1
-        own_on_r1 = (1 if own_f1 == (r_idx, 1) else 0) + (1 if own_f2 == (r_idx, 1) else 0)
-        if obs.furtivite_ray_rive_defs(r_idx, 1) == 1 and own_on_r1 == 0:
-            furt_signals += 1
-            furt_sab_signals += 1
+    own_on_depot = (1 if obs.player_def1_on_depot(own_seat) else 0) + (
+        1 if obs.player_def2_on_depot(own_seat) else 0
+    )
+    depot_signals = (
+        1
+        if (
+            obs.depot_sabotage_stock > 0
+            and obs.depot_total_occupancy == 1
+            and own_on_depot == 0
+        )
+        else 0
+    )
+
+    v_act, v_kind, v_idx, _ = obs.vigie_signal
+    seat_o = cfg.seat_of_peuple("O")
 
     def _add_strike(
         r: int,
@@ -322,15 +338,13 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         if prob <= 0.0 or not is_tactique_code(t_code):
             return
         spec = cfg.tactique_spec(t_code)
-        chg = is_tactique_charge(t_code, obs.tour)
-        r7_here = is_r7_active_at_rank_obs(obs, cfg, t_code)
-        gains_red = chg and not (r7_here and spec.cibles == ("SUR_PLACE",))
+        chg = is_tactique_charge(t_code, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, t_code)
         for tp in resolve_tactique_targets_obs(obs, cfg, r, pos_m, t_code):
             _add_strike(
-                r, m_type, tp, spec.mod_seuil, prob, is_charge=chg, gains_charge_red=gains_red
+                r, m_type, tp, spec.mod_seuil, prob, is_charge=chg, gains_charge_red=chg
             )
 
-    # 1. Machines en Ratissage : certitude publique (prob = 1.0, ASSAUT permanent : SUR_PLACE, jetons physiques)
+    # 1. Machines en Ratissage : certitude publique (ASSAUT permanent : SUR_PLACE)
     normal_deck_machines: list[tuple[int, int, int]] = []
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
@@ -346,7 +360,6 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
     known_machine_cards: set[int] = set()
     known_sabotages = 0
     unknown_seats: list[int] = []
-    # (seat, card, r_m, mt_m, pos_m, st_m, eff_red_m) groupés par rank_idx 0..5
     known_by_rank: list[list[tuple[int, int, int, int, int, int, int]]] = [
         [] for _ in range(TRACK_LEN)
     ]
@@ -372,7 +385,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
 
     unknown_holders = len(unknown_seats)
 
-    # 3. Paravents ouverts (zéro main inconnue) : résolution EXACTE partagée avec le moteur !
+    # 3. Paravents ouverts : résolution exacte
     if unknown_holders == 0:
         p_sab_post = 0.0
         for rank_idx in range(TRACK_LEN):
@@ -394,13 +407,12 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                             own_cancelled = True
                             own_cancel_prob = 1.0
                         continue
-                    # Machine non annulée sous un Rêve -> exécute la Tactique imprimée T{case_1_6}
                     _add_tactique_strikes(r_m, mt_m, pos_m, case_1_6, 1.0)
             else:
                 for _s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
                     _add_tactique_strikes(r_m, mt_m, pos_m, t_code, 1.0)
     else:
-        # 4. Paravents fermés : loi bayésienne des mains adverses + priorité exacte Rêves (Poisson-Binomiale)
+        # 4. Paravents fermés : loi bayésienne des mains adverses + priorité exacte Rêves
         unseen_machines = [
             item for item in normal_deck_machines if item[0] not in known_machine_cards
         ]
@@ -409,10 +421,9 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         denom = max(1, m_rem + sab_rem)
         p_sab_prior = sab_rem / denom
 
-        # Mise à jour bayésienne par les seuls signaux ALLIÉS corrélés au Sabotage
-        coop_evidence = min(3, lis_signals + furt_sab_signals)
+        coop_evidence = min(3, lis_signals + depot_signals)
         if p_sab_prior > 0.0 and coop_evidence > 0:
-            lr = 1.0 + 0.28 * coop_evidence
+            lr = 1.0 + 0.25 * coop_evidence
             odds = (p_sab_prior / max(1e-6, 1.0 - p_sab_prior)) * lr
             p_sab_post = odds / (1.0 + odds)
         else:
@@ -420,7 +431,6 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
 
         expected_active_draws = unknown_holders * (1.0 - p_sab_post)
 
-        # Pré-calcul des probabilités de tirage et clés de menace des machines inconnues
         unseen_info: list[tuple[int, int, int, int, tuple[int, int, int, int], float]] = []
         if m_rem > 0 and expected_active_draws > 0.0:
             weights: list[float] = []
@@ -435,15 +445,12 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                     p_back_u = _prev_non_razed_obs(obs, r_u, pos_u)
                     if p_back_u is not None:
                         defs_near += obs.parcel_defenseurs(r_u, p_back_u)
-                own_on_piege = (1 if own_f1 == (r_u, 0) else 0) + (
-                    1 if own_f2 == (r_u, 0) else 0
+                vigie_boost = (
+                    0.55
+                    if (v_act and v_kind == VIGIE_KIND_RAY and v_idx == r_u and own_seat != seat_o)
+                    else 0.0
                 )
-                own_on_sab = (1 if own_f1 == (r_u, 1) else 0) + (1 if own_f2 == (r_u, 1) else 0)
-                ally_piege_sig = max(0, obs.furtivite_ray_rive_defs(r_u, 0) - own_on_piege)
-                ally_sab_sig = max(0, obs.furtivite_ray_rive_defs(r_u, 1) - own_on_sab)
-                w_m = 1.0 + 0.35 * min(2, defs_near) + 1.15 * min(1, ally_piege_sig)
-                if ally_sab_sig >= 1 and ally_piege_sig <= 0:
-                    w_m = max(0.35, w_m - 0.25)
+                w_m = 1.0 + 0.35 * min(2, defs_near) + vigie_boost
                 weights.append(w_m)
                 w_total += w_m
 
@@ -456,7 +463,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 k4_u = (1, 1 if st_u == MACHINE_STATUS_RATISSAGE else 0, eff_red_u, pos_u)
                 unseen_info.append((r_u, mt_u, pos_u, st_u, k4_u, p_card))
 
-        # 4a. Résolution des mains connues (ex. own_seat) sous la loi exacte des mains adverses compatibles
+        # 4a. Résolution des mains connues (ex. own_seat)
         for rank_idx in range(TRACK_LEN):
             entries = known_by_rank[rank_idx]
             if not entries:
@@ -502,7 +509,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 if p_exec_k > 0.0:
                     _add_tactique_strikes(r_m, mt_m, pos_m, case_1_6, p_exec_k)
 
-        # 4b. Résolution des mains inconnues adverses sous la même règle de priorité Rêves
+        # 4b. Résolution des mains inconnues adverses
         if unseen_info:
             rem_unknown_scale = (
                 max(0.0, expected_active_draws - 1.0) / max(1e-6, expected_active_draws)
@@ -520,7 +527,6 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                         reve_prob[rank_idx] = 1.0 - (1.0 - reve_prob[rank_idx]) * (1.0 - p_joint)
                         n_def_r = obs.reve_activation_defenders(case_1_6)
                         if n_def_r > 0:
-                            # Probabilités exactes que chaque concurrent (connu ou inconnu) batte `u`
                             ahead_all: list[float] = []
                             for s_k, _ck, _rk, _mtk, pos_k, st_k, red_k in known_by_rank[rank_idx]:
                                 k4_k = machine_threat_key_3_2(s_k, pos_k, st_k, red_k)[:4]
@@ -571,9 +577,10 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         parcel_bulldo_prob=tuple(bulldo_prob),
         reve_open_prob_by_rank=tuple(reve_prob),
         coop_lisiere_signals=lis_signals,
-        coop_furtivite_signals=furt_signals,
+        coop_furtivite_signals=depot_signals,
         parcel_charge_prob=tuple(charge_prob),
         own_machine_cancel_prob=own_cancel_prob,
+        coop_depot_signals=depot_signals,
     )
 
 
@@ -584,50 +591,27 @@ def compute_private_urgency(
     *,
     is_first_defender: bool = True,
 ) -> tuple[int, float]:
-    """Calcule `(tick_1_2_3, U_i)` avec `U_i in [0, 1]` exclusivement depuis `PlayerObservation`.
-
-    - Tick 1 (`U_i >= 0.80`) : joueur ayant tiré `CARD_SABOTAGE` / sans carte (émetteur altruiste
-      naturel sur tuile G/R/M ou Furtivité), complétion certaine `Rive Piège` (`m(r) == 2`), ou urgence vitale.
-    - Tick 2 (`0.45 <= U_i < 0.80`) : menace machine directe non couverte ou signal partenaire ouvert.
-    - Tick 3 (`U_i < 0.45`) : main annulée par un Rêve ou déjà couverte (attend les signaux Tick 1/2).
-    """
+    """Calcule `(tick_1_2_3, U_i)` avec `U_i in [0, 1]` exclusivement depuis `PlayerObservation`."""
     bel = belief if belief is not None else build_belief_summary(obs, cfg)
     own_seat = obs.observer_seat
     own_hand = obs.hand_of(own_seat)
 
-    # 1. Émetteur altruiste Sabotage / pénurie : agit prioritairement au Tick 1 !
+    # 1. Émetteur altruiste Sabotage / pénurie : agit prioritairement au Tick 1
     if bel.drew_sabotage_or_none:
-        has_coop_slot = obs.mode >= 2 or bel.coop_furtivite_signals > 0 or obs.tour <= 6
+        has_coop_slot = obs.mode >= 2 or obs.depot_sabotage_stock > 0
         u_sab = 0.94 if has_coop_slot else 0.84
-        if bel.coop_lisiere_signals > 0 or bel.coop_furtivite_signals > 0:
+        if bel.coop_lisiere_signals > 0 or bel.coop_depot_signals > 0:
             u_sab = min(0.99, u_sab + 0.04)
         return 1, u_sab
 
-    # Urgence haute dédiée Furtivité Rive Piège si nous détenons la 2e machine (indépendant d'une annulation Rêve !)
-    u_piege_cert = 0.0
-    if own_hand.card is not None and 1 <= own_hand.card <= 2 * obs.n_players:
-        r_c, mt_c = unpack_machine_card(own_hand.card)
-        _, st_c = obs.machine_pos_status(r_c, mt_c)
-        if st_c == MACHINE_STATUS_NORMAL and obs.is_ray_furtivite_open(r_c):
-            _, st_other = obs.machine_pos_status(r_c, 1 - mt_c)
-            own_f1 = obs.player_def1_furtivite_target(own_seat)
-            ally_piege_d1 = obs.furtivite_ray_def1_rive_count(r_c, 0) - (
-                1 if own_f1 == (r_c, 0) else 0
-            )
-            if not is_first_defender and obs.furtivite_ray_rive_defs(r_c, 0) == 1:
-                if ally_piege_d1 >= 1 or st_other == MACHINE_STATUS_RATISSAGE:
-                    u_piege_cert = 0.89
-            elif is_first_defender and st_other == MACHINE_STATUS_RATISSAGE:
-                u_piege_cert = 0.85
-
-    # 2. Carte Machine annulée par un Rêve : faible urgence privée sauf complétion certaine Rive Piège !
-    if bel.own_machine_cancelled_by_reve and u_piege_cert < 0.80:
-        if bel.coop_lisiere_signals > 0 or bel.coop_furtivite_signals > 0:
+    # 2. Carte Machine annulée par un Rêve : faible urgence privée
+    if bel.own_machine_cancelled_by_reve:
+        if bel.coop_lisiere_signals > 0 or bel.coop_depot_signals > 0:
             return 2, 0.56
         return 3, 0.28
 
-    # 3. Joueur détenant une carte Machine active (y compris Tactique imprimée sous Rêve non annulé !)
-    u_val = max(0.35, u_piege_cert)
+    # 3. Joueur détenant une carte Machine active
+    u_val = 0.35
     if own_hand.card is not None and 1 <= own_hand.card <= 2 * obs.n_players:
         r_m, mt_m = unpack_machine_card(own_hand.card)
         pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
@@ -644,7 +628,6 @@ def compute_private_urgency(
                     seuil_est = bel.parcel_expected_seuil[idx]
                     piege_armed = obs.parcel_piege(r_m, tp) == PIEGE_ACTIF
                     if not piege_armed and cur_def < seuil_est:
-                        # Menace directe non parée
                         own_ray_access = (not is_first_defender) or (r_m == own_seat)
                         arbres = obs.parcel_arbres(r_m, tp)
                         danger = 0.62 if own_ray_access else 0.52
@@ -652,10 +635,17 @@ def compute_private_urgency(
                             danger += 0.16
                         if spec.avancee > 0:
                             danger += 0.05
-                        u_val = max(u_val, min(0.86, danger))
+                        # En Acte 2 avec >= A+1 Gardiens, zéro percée gagne immédiatement par Éveil !
+                        if (
+                            5 <= obs.tour <= 7
+                            and cfg.nb_animaux_sauvages >= 1
+                            and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
+                        ):
+                            danger += 0.14
+                        u_val = max(u_val, min(0.88, danger))
 
-    # Bonus d'opportunité si un voisin a ouvert un chantier ou binôme Furtivité
-    if bel.coop_lisiere_signals > 0 or bel.coop_furtivite_signals > 0:
+    # Bonus d'opportunité si un voisin a ouvert un chantier ou le Dépôt de Sabotage
+    if bel.coop_lisiere_signals > 0 or bel.coop_depot_signals > 0:
         u_val = max(u_val, 0.54)
 
     u_clamped = max(0.0, min(1.0, u_val))
@@ -676,7 +666,6 @@ def order_seats_by_tick_and_urgency(
     keyed: list[tuple[int, int, int, int]] = []
     for seat, tick, u_val in items:
         tb = rand_u64(cfg.exp_seed, cfg.rep_id, SRC_BOT_TIEBREAK, tour, sous_etape, seat)
-        # Clé entière déterministe : tick ascendant, -U_i descendant, -tb descendant
         keyed.append((tick, -round(u_val * 1_000_000), -tb, seat))
     keyed.sort()
     return [item[3] for item in keyed]
@@ -692,11 +681,7 @@ def softmax_select_index(
     obs: PlayerObservation,
     salt: int,
 ) -> int:
-    """Sélectionne un indice dans `scores` par softmax déterministe (`rand_u64`) à température `tau`.
-
-    - Si `tau <= 0.0` ou `len(scores) <= 1` : argmax exact avec bris d'égalité déterministe `rand_u64`.
-    - Si `tau > 0.0` : tirage inverse-CDF sur `exp((s_i - max_s) / tau)` (100 % stdlib, sans `random`).
-    """
+    """Sélectionne un indice dans `scores` par softmax déterministe (`rand_u64`) à température `tau`."""
     m = len(scores)
     assert m >= 1
     if m == 1:
@@ -824,7 +809,6 @@ def _get_isolated_obs(
 ) -> PlayerObservation:
     if not counterfactual_open_paravents or state.paravents_ouverts:
         return state.get_observation(seat)
-    # Uniquement pour micro_fork contrefactuel (mesure de C_prive sur clone isolé)
     saved = state.paravents_ouverts
     state.paravents_ouverts = True
     try:
@@ -837,15 +821,13 @@ def _current_def2_target_public(state: GameState, seat: int) -> tuple[Any, ...] 
     raw = state.get_player_def_loc_raw(seat, 1)
     if raw == 0:
         return None
-    kind, a, b, c = state.decode_def_loc(raw)
+    kind, a, b, _c = state.decode_def_loc(raw)
     if kind == "FORET":
         return ("FORET", a, b)
-    if kind == "FURTIVITE":
-        return ("FURTIVITE", a, c // 2)
     if kind == "LISIERE":
         return ("LISIERE", a)
-    if kind == "GARDIEN_PARI":
-        return ("GARDIEN_PARI", a)
+    if kind == "DEPOT":
+        return ("DEPOT",)
     if kind == "REVE_ACTIVATION":
         return ("REVE_ACTIVATION", a)
     return None
@@ -875,7 +857,7 @@ def _apply_step2_tick_accessories(
     *,
     on_decision: DecisionCallback | None = None,
 ) -> None:
-    """Active les accessoires Step 2 (M Duel DEFI, O Plume de Vigie) de manière isolée sur `obs`."""
+    """Active les accessoires Step 2 (M Duel DEFI, O Vigie sans polarité) de manière isolée sur `obs`."""
     cfg = state.cfg
     if not cfg.accessories_enabled:
         return
@@ -898,31 +880,45 @@ def _apply_step2_tick_accessories(
                 )
             if chose_duel:
                 apply_mammifere_duel_choice(state, True, r_m, p_m)
-    elif p_code == "O" and not obs.oiseau_plume[3]:
+    elif p_code == "O" and not obs.vigie_signal[0]:
         own_h = obs.hand_of(seat)
-        plume_choice: Any = "PASSER"
+        vigie_choice: Any = "PASSER"
         if own_h.card is not None and 1 <= own_h.card <= 2 * obs.n_players:
             r_o, _ = unpack_machine_card(own_h.card)
-            plume_choice = (PLUME_CHAUD, PLUME_KIND_RAY, r_o)
-        elif (not own_h.has_card) or own_h.card in (CARD_SABOTAGE, CARD_ECAILLE):
-            plume_choice = (PLUME_CALME, PLUME_KIND_RAY, seat)
+            vigie_choice = (VIGIE_KIND_RAY, r_o)
+        else:
+            # Désigner le rayon le plus menacé (pour synergie G6/G7/G11/R5/M3)
+            best_r = seat
+            best_sc = -1.0
+            for r_c in range(obs.n_players):
+                r_sc = sum(
+                    belief.parcel_strike_prob[r_c * MAX_P + (p_c - 1)]
+                    * (obs.parcel_arbres(r_c, p_c) * 2.0 + 1.0)
+                    for p_c in range(1, cfg.p_max + 1)
+                    if not obs.is_route(r_c, p_c)
+                )
+                if r_sc > best_sc:
+                    best_sc = r_sc
+                    best_r = r_c
+            vigie_choice = (VIGIE_KIND_RAY, best_r)
         if on_decision is not None:
+            v_opts: list[Any] = ["PASSER"]
+            for r_i in range(obs.n_players):
+                v_opts.append((VIGIE_KIND_RAY, r_i))
+            for k_i in range(TRACK_LEN):
+                v_opts.append((VIGIE_KIND_RANK, k_i))
             on_decision(
                 state,
                 DecisionRequest(
                     seat,
-                    DEC_OISEAU_PLUME_2,
-                    (
-                        (PLUME_CHAUD, PLUME_KIND_RAY, seat),
-                        (PLUME_CALME, PLUME_KIND_RAY, seat),
-                        "PASSER",
-                    ),
+                    DEC_OISEAU_VIGIE_2,
+                    tuple(v_opts),
                     {"tour": state.tour},
                 ),
-                plume_choice,
+                vigie_choice,
             )
-        if plume_choice != "PASSER":
-            apply_oiseau_plume_choice(state, plume_choice)
+        if vigie_choice != "PASSER":
+            apply_oiseau_vigie_choice(state, vigie_choice)
 
 
 def resolve_step2_2_from_state(
@@ -938,11 +934,7 @@ def resolve_step2_2_from_state(
     telemetry: Any | None = None,
     on_decision: DecisionCallback | None = None,
 ) -> dict[str, int]:
-    """Résout l'Étape 2.2 (pose initiale Ticks 1..3 + jusqu'à K_max passes de révision muette).
-
-    Sépare strictement chaque évaluation de siège via `PlayerObservation`.
-    Retourne les compteurs `{passes_executed, revision_moves}` pour télémétrie et micro-forks.
-    """
+    """Résout l'Étape 2.2 (pose initiale Ticks 1..3 + jusqu'à K_max passes de révision muette)."""
     cfg = state.cfg
     n = cfg.n_players
     max_passes = (
@@ -1083,8 +1075,6 @@ def resolve_step2_2_from_state(
                 state, s, counterfactual_open_paravents=counterfactual_open_paravents
             )
             bel_s = build_belief_summary(obs_s, cfg)
-            # Valeur du maintien sur place (évaluée dans l'état courant où notre pion y figure déjà :
-            # on soustrait temporairement 1 pion virtuel en scorant cur_spot via _score_current_held)
             cur_val = _score_held_spot(obs_s, cfg, bel_s, cur_spot, scorer)
             best_alt, best_alt_val = _pick_best_target_isolated(
                 obs_s,
@@ -1125,114 +1115,24 @@ def resolve_step2_2_from_state(
                     state, s, ("GARDER_REFLEXION", None), check_legal=False, telemetry=telemetry
                 )
 
-        # Arrêt immédiat dès qu'une passe produit 0 mouvement (retournement simultané en définitif)
         if moved_in_pass == 0:
             break
 
-    # 3. Retrait propre en fin de passes « en réflexion » si un Réveil n'a pas atteint son quota Q
-    #    (évite les Défenseurs orphelins inutiles, strictement sur observation publique PlayerObservation)
-    # 3a. Retrait propre en fin de passes « en réflexion » pour le Pari d'activation des Gardiens :
-    #     sur tout Gardien sans texte actif (Mode 2 ou slot NEUTRE en Mode 3/4), un 2e pion ou un pari
-    #     sur un Gardien déjà Face 2 (ou au Tour 8) n'apporte aucun gain et risque l'échec :
-    #     tout 2e Défenseur encore en réflexion se replie vers la meilleure cible hors GARDIEN_PARI.
-    if max_passes > 0 and cfg.mode >= 2 and cfg.nb_animaux_sauvages >= 1:
-        for s in range(n):
-            if state.get_player_def_loc_raw(s, 1) == 0 or state.is_player_def2_definitif(s):
-                continue
-            obs_s = _get_isolated_obs(
-                state, s, counterfactual_open_paravents=counterfactual_open_paravents
-            )
-            pari_c = obs_s.player_def2_gardien_pari_case(s)
-            if pari_c <= 0:
-                continue
-            need_gard_retreat = False
-            g_slot_c = obs_s.piste_gardiens[pari_c - 1]
-            if not is_tile_text_active(cfg, g_slot_c.tile_id):
-                # Gardien neutre (Mode 2 ou NEUTRE en Mode 3/4, Éveil cumulatif A+1 Face 2, Tours 1..7) :
-                # parier 1 pion sur un Gardien Face 1 le promeut vers Face 2 ; un 2e pion ou un pari
-                # sur un Gardien déjà Face 2 (ou au Tour 8) n'apporte aucun gain et risque l'échec.
-                g_face_c = obs_s.gardien_face_at_case(pari_c)
-                if (
-                    obs_s.tour >= 8
-                    or g_face_c >= 2
-                    or obs_s.gardien_pari_defenders(pari_c) >= 2
-                ):
-                    need_gard_retreat = True
-            if pari_c == TRIG_RESONANCE:
-                res_bets = obs_s.gardien_pari_defenders(TRIG_RESONANCE)
-                distinct_other_cases = sum(
-                    1
-                    for ck in (1, 2, 3, 4, 5)
-                    if obs_s.gardien_present_at_case(ck)
-                    and obs_s.gardien_pari_defenders(ck) >= 1
-                )
-                if distinct_other_cases < res_bets:
-                    # Impossible d'allumer 6. Résonance assez de fois pour consommer tous les paris dessus !
-                    need_gard_retreat = True
-            if need_gard_retreat:
-                legal_non_pari = _filter_legal_targets(
-                    tuple(
-                        t
-                        for t in list_legal_targets(
-                            state, s, is_first_defender=False, exclude_own_def2=True
-                        )
-                        if t[0] != "GARDIEN_PARI"
-                    ),
-                    target_filter,
-                    is_first_defender=False,
-                    fallback_if_empty=False,
-                )
-                if legal_non_pari:
-                    bel_s = build_belief_summary(obs_s, cfg)
-                    fallback_t, _ = _pick_best_target_isolated(
-                        obs_s,
-                        cfg,
-                        bel_s,
-                        legal_non_pari,
-                        scorer,
-                        is_first_defender=False,
-                        sous_etape_salt=249,
-                    )
-                    if on_decision is not None:
-                        on_decision(
-                            state,
-                            DecisionRequest(
-                                s,
-                                DEC_POSE_DEFENSEUR_2,
-                                tuple(("DEPLACER_REFLEXION", t) for t in legal_non_pari),
-                                {"tour": state.tour, "step": "2.2", "phase": "retreat_gardien"},
-                            ),
-                            ("DEPLACER_REFLEXION", fallback_t),
-                        )
-                    moved = apply_step2_def2(
-                        state,
-                        s,
-                        ("DEPLACER_REFLEXION", fallback_t),
-                        check_legal=False,
-                        telemetry=telemetry,
-                    )
-                    if moved:
-                        _apply_step2_tick_accessories(
-                            state, s, fallback_t, obs_s, bel_s, on_decision=on_decision
-                        )
-                        total_rev_moves += 1
-
-    # 3b. Retrait propre en fin de passes « en réflexion » des Défenseurs restés seuls (1/2) sur un
-    #     chantier de Lisière ou une rive de Furtivité (0 effet sans binôme complet), pour B2.
+    # 3. Retrait propre en fin de passes « en réflexion » des Défenseurs restés seuls (1/2)
+    #    sur un chantier de Lisière ou sur le Dépôt de Sabotage (0 effet sans binôme complet), pour B2.
     if max_passes > 0 and isinstance(scorer, HeldAwareScorer) and scorer.retreat_orphans:
         for s in range(n):
             if state.get_player_def_loc_raw(s, 1) == 0 or state.is_player_def2_definitif(s):
                 continue
             cur_sp = _current_def2_target_public(state, s)
-            if cur_sp is None or cur_sp[0] not in ("FURTIVITE", "LISIERE"):
+            if cur_sp is None or cur_sp[0] not in ("DEPOT", "LISIERE"):
                 continue
             obs_s = _get_isolated_obs(
                 state, s, counterfactual_open_paravents=counterfactual_open_paravents
             )
             is_orphan = False
-            if cur_sp[0] == "FURTIVITE":
-                _, ray_o, rv_o = cur_sp
-                is_orphan = obs_s.furtivite_ray_rive_defs(int(ray_o), int(rv_o)) == 1
+            if cur_sp[0] == "DEPOT":
+                is_orphan = obs_s.depot_total_occupancy == 1
             elif cur_sp[0] == "LISIERE" and obs_s.mode >= 2:
                 _, sl_o = cur_sp
                 _, st_lo, nb_co = obs_s.lisiere_tile_info(int(sl_o))
@@ -1242,10 +1142,11 @@ def resolve_step2_2_from_state(
 
             def _is_viable_fallback(cand_t: tuple[Any, ...], o_ref: PlayerObservation) -> bool:
                 ck = cand_t[0]
-                if ck == "GARDIEN_PARI":
-                    return False
-                if ck == "FURTIVITE":
-                    return o_ref.furtivite_ray_rive_defs(int(cand_t[1]), int(cand_t[2])) == 1
+                if ck == "DEPOT":
+                    return (
+                        o_ref.depot_sabotage_stock > 0
+                        and o_ref.depot_total_occupancy == DEPOT_CAP - 1
+                    )
                 if ck == "LISIERE":
                     if o_ref.mode < 2:
                         return False
@@ -1321,15 +1222,6 @@ def _score_held_spot(
         return scorer.held_score(obs, cfg, belief, cur_spot)
     kind = cur_spot[0]
     base = scorer(obs, cfg, belief, cur_spot, False)
-    # Correction d'auto-occupation : dans `obs`, notre propre 2e Défenseur est déjà compté sur cur_spot !
-    if kind == "GARDIEN_PARI":
-        tot_on_track = obs.total_gardien_pari_defenders()
-        if obs.tour <= 7 and tot_on_track >= obs.n_players:
-            # Tous les N 2es Défenseurs sont sur la piste -> fort bonus de maintien pour verrouiller l'Éveil !
-            return base + 420.0
-        if obs.tour <= 7 and tot_on_track >= 2:
-            return base + 55.0
-        return base - 90.0
     if kind == "REVE_ACTIVATION":
         _, case_c = cur_spot
         c_i = int(case_c)
@@ -1345,17 +1237,13 @@ def _score_held_spot(
         _, slot_idx = cur_spot
         _, st_l, nb_c = obs.lisiere_tile_info(int(slot_idx))
         if st_l == LISIERE_UNCONSTRUCTED and nb_c == 2:
-            # Notre pion complète actuellement le 2/2 obligatoire -> valeur haute de complétion !
             return base + 420.0
         if st_l == LISIERE_UNCONSTRUCTED and nb_c == 1:
-            # Nous sommes seuls dessus (personne ne nous a rejoint) -> faible valeur de maintien !
             return base - 260.0
-    elif kind == "FURTIVITE":
-        _, ray_i, rv = cur_spot
-        d_rv = obs.furtivite_ray_rive_defs(int(ray_i), int(rv))
-        if d_rv == 2:
-            return base + 310.0
-        return base - 210.0
+    elif kind == "DEPOT":
+        if obs.depot_total_occupancy >= DEPOT_CAP:
+            return base + 360.0
+        return base - 220.0
     elif kind == "FORET":
         _, r, p = cur_spot
         r_i, p_i = int(r), int(p)
@@ -1369,7 +1257,6 @@ def _score_held_spot(
         if s_prob > 0.15 and (tot_def - 1) < seuil_e <= tot_def:
             return base + 360.0 * min(1.5, s_prob)
         if tot_def - 1 >= seuil_e:
-            # Sur-défense redondante : quitter ce poste ne fait pas tomber la parade !
             return base - 190.0
     return base
 

@@ -283,7 +283,7 @@ def test_v6_4_causal_forks_fire_and_respect_family_filter() -> None:
         + int(full_res.has_furt_sentinelle_fork)
         + int(full_res.has_6_1_enracinement_fork)
     )
-    assert fired >= 3
+    assert fired >= 2
 
     # Filtrage sélectif : seule la famille CHAMANES active
     chaman_only = run_v6_4_causal_forks_on_config(

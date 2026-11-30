@@ -17,7 +17,6 @@ from bots.belief_and_ticks import (
     _apply_step2_tick_accessories,
     build_belief_summary,
     compute_private_urgency,
-    is_tile_text_active,
     order_seats_by_tick_and_urgency,
     resolve_step2_full_with_ticks,
 )
@@ -47,6 +46,7 @@ from engine.state import (
     CHAMAN_CHANT,
     CHAMAN_NONE,
     CHAMAN_TAMBOUR,
+    DEPOT_CAP,
     LISIERE_CONSTRUCTED,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
@@ -56,8 +56,8 @@ from engine.state import (
     PIEGE_ACTIF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
+    TILE_REPOUSSE_SPEC,
     TRACK_LEN,
-    TRIG_RESONANCE,
     GameConfig,
     GameState,
     PlayerObservation,
@@ -128,16 +128,13 @@ def evaluate_horizon_state(state: GameState) -> float:
             pos, st, _ = state.get_machine_pos_status(r, mt)
             if st == MACHINE_STATUS_RETIRED or pos == 0:
                 continue
-            if rem_turns > 0:
-                if state.has_machine_alteration(r, mt):
-                    assets += 0.012
-                if state.get_machine_cale(r, mt) != 0:
-                    assets += 0.007
+            if rem_turns > 0 and state.has_machine_alteration(r, mt):
+                assets += 0.012
 
     for r in range(n):
         for p in range(1, p_max + 1):
             if state.get_parcel_piege(r, p) == PIEGE_ACTIF:
-                assets += 0.006
+                assets += 0.0065
             ins = state.get_parcel_insectes(r, p)
             if ins > 0:
                 assets += 0.003 * min(3, ins)
@@ -148,25 +145,41 @@ def evaluate_horizon_state(state: GameState) -> float:
             if st_l == LISIERE_CONSTRUCTED:
                 assets += 0.012
             elif state.is_slot_rooted(slot_idx):
-                rinfo = state.get_slot_rooted_info(slot_idx)
-                if rinfo is not None:
-                    r_rt, _, tier_rt, _ = rinfo
-                    sch_ray = sum(
-                        state.get_parcel_souches(r_rt, p_s)
+                tid_rt = cfg.lisiere_slots[slot_idx]
+                motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_rt]
+                a_orig = 2 if motif == "[2]" else 1
+                a_vois = 1 if motif == "[1+1]" else 0
+                s_orig = cfg.seat_of_peuple(orig_p)
+                s_vois = cfg.seat_of_peuple(vois_p)
+                sch_o = (
+                    sum(
+                        state.get_parcel_souches(s_orig, p_s)
                         for p_s in range(1, p_max + 1)
-                        if not state.is_route_forestiere(r_rt, p_s)
+                        if not state.is_route_forestiere(s_orig, p_s)
                     )
-                    assets += 0.014 * min(sch_ray, tier_rt) + 0.008
+                    if s_orig is not None
+                    else 0
+                )
+                sch_v = (
+                    sum(
+                        state.get_parcel_souches(s_vois, p_s)
+                        for p_s in range(1, p_max + 1)
+                        if not state.is_route_forestiere(s_vois, p_s)
+                    )
+                    if s_vois is not None
+                    else 0
+                )
+                assets += 0.016 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
         for rk in range(TRACK_LEN):
             code = state.get_tactique_at_rank(rk)
             if is_reve_code(code):
-                # Rêve proche du rang 1 (rk == 0) = victoire anticipée imminente
                 assets += 0.010 * (TRACK_LEN - rk) / TRACK_LEN
         if cfg.nb_animaux_sauvages >= 1:
-            # Présence de Gardiens sur la piste rendant les paris d'activation / Éveil possibles
-            g_cnt = sum(1 for c in range(1, TRACK_LEN + 1) if state.get_gardien_at_case(c)[0] > 0)
+            g_cnt = state.count_gardiens_on_track()
             if g_cnt >= 1:
-                assets += min(0.025, 0.010 * g_cnt)
+                assets += min(0.030, 0.010 * g_cnt)
+            if g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
+                assets += 0.015
 
     return tree_ratio + assets - danger
 
@@ -426,15 +439,13 @@ def _current_def2_target(state: GameState, seat: int) -> tuple[Any, ...] | None:
     raw = state.get_player_def_loc_raw(seat, 1)
     if raw == 0:
         return None
-    kind, a, b, c = state.decode_def_loc(raw)
+    kind, a, b, _c = state.decode_def_loc(raw)
     if kind == "FORET":
         return ("FORET", a, b)
-    if kind == "FURTIVITE":
-        return ("FURTIVITE", a, c // 2)
     if kind == "LISIERE":
         return ("LISIERE", a)
-    if kind == "GARDIEN_PARI":
-        return ("GARDIEN_PARI", a)
+    if kind == "DEPOT":
+        return ("DEPOT",)
     if kind == "REVE_ACTIVATION":
         return ("REVE_ACTIVATION", a)
     return None
@@ -815,7 +826,7 @@ def _resolve_step2_b3(
                     state, s, best_alt, obs_s, bel_s, on_decision=on_decision
                 )
 
-    # 5. Repli propre des pions restés orphelins (1/2 Furtivité/Lisière ou pari Gardien neutre/Résonance)
+    # 5. Repli propre des pions restés orphelins (1/2 Dépôt/Lisière)
     for s in range(n):
         if state.get_player_def_loc_raw(s, 1) == 0 or state.is_player_def2_definitif(s):
             continue
@@ -824,34 +835,12 @@ def _resolve_step2_b3(
             continue
         obs_s = state.get_observation(s)
         need_retreat = False
-        if cur_sp[0] == "FURTIVITE":
-            _, ray_o, rv_o = cur_sp
-            need_retreat = obs_s.furtivite_ray_rive_defs(int(ray_o), int(rv_o)) == 1
+        if cur_sp[0] == "DEPOT":
+            need_retreat = obs_s.depot_total_occupancy == 1
         elif cur_sp[0] == "LISIERE" and obs_s.mode >= 2:
             _, sl_o = cur_sp
             _, st_lo, nb_co = obs_s.lisiere_tile_info(int(sl_o))
             need_retreat = st_lo == LISIERE_UNCONSTRUCTED and nb_co == 1
-        elif cur_sp[0] == "GARDIEN_PARI":
-            pari_c = int(cur_sp[1])
-            g_slot_c = obs_s.piste_gardiens[pari_c - 1]
-            if not is_tile_text_active(cfg, g_slot_c.tile_id):
-                g_face_c = obs_s.gardien_face_at_case(pari_c)
-                if (
-                    obs_s.tour >= 8
-                    or g_face_c >= 2
-                    or obs_s.gardien_pari_defenders(pari_c) >= 2
-                ):
-                    need_retreat = True
-            if pari_c == TRIG_RESONANCE:
-                res_bets = obs_s.gardien_pari_defenders(TRIG_RESONANCE)
-                distinct_other = sum(
-                    1
-                    for ck in (1, 2, 3, 4, 5)
-                    if obs_s.gardien_present_at_case(ck)
-                    and obs_s.gardien_pari_defenders(ck) >= 1
-                )
-                if distinct_other < res_bets:
-                    need_retreat = True
         if not need_retreat:
             continue
         viable = tuple(
@@ -859,8 +848,9 @@ def _resolve_step2_b3(
             for t in list_legal_targets(state, s, is_first_defender=False, exclude_own_def2=True)
             if t[0] == "FORET"
             or (
-                t[0] == "FURTIVITE"
-                and obs_s.furtivite_ray_rive_defs(int(t[1]), int(t[2])) == 1
+                t[0] == "DEPOT"
+                and obs_s.depot_sabotage_stock > 0
+                and obs_s.depot_total_occupancy == DEPOT_CAP - 1
             )
             or (
                 t[0] == "LISIERE"

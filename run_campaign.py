@@ -60,6 +60,7 @@ from campaigns.stats_tools import (
     sequential_ci_elimination,
 )
 from campaigns.v65_comparison import build_v65_vs_v64_comparison
+from campaigns.v70_reglette_comparison import build_v70_reglette_comparison
 from campaigns.worker_main import (
     CANONICAL_32_SLOTS,
     _execute_manifest_unit,
@@ -2836,6 +2837,25 @@ def aggregate_campaign_duckdb(
         ("sum_r7_rank1_reversals", "0 AS sum_r7_rank1_reversals"),
         ("games_r7_rank1_reversals", "0 AS games_r7_rank1_reversals"),
         ("sum_r7_other_reversals", "0 AS sum_r7_other_reversals"),
+        # Colonnes comparatives v7.0 (Réglette A/B/C, frappes à blanc, fins T5, Éveil par tour, Dépôt, Accalmie)
+        ("reglette_profile", "'PROFIL_A_V7' AS reglette_profile"),
+        ("sum_tours", "0 AS sum_tours"),
+        ("sum_mem_debt", "0 AS sum_mem_debt"),
+        ("sum_strike_count", "0 AS sum_strike_count"),
+        ("sum_abatteuse_zero_tree_strikes", "0 AS sum_abatteuse_zero_tree_strikes"),
+        ("games_abatteuse_zero_tree_strikes", "0 AS games_abatteuse_zero_tree_strikes"),
+        ("sum_total_machine_activations", "0 AS sum_total_machine_activations"),
+        ("sum_depot_activations", "0 AS sum_depot_activations"),
+        ("sum_piege_accalmie_placed", "0 AS sum_piege_accalmie_placed"),
+        ("count_end_t5", "0 AS count_end_t5"),
+        ("sommeil_t5", "0 AS sommeil_t5"),
+        ("sommeil_t6", "0 AS sommeil_t6"),
+        ("sommeil_t7", "0 AS sommeil_t7"),
+        ("eveil_t5", "0 AS eveil_t5"),
+        ("eveil_t6", "0 AS eveil_t6"),
+        ("eveil_t7", "0 AS eveil_t7"),
+        ("sum_eveil_tours", "0 AS sum_eveil_tours"),
+        ("sum_eveil_ratio_arbres", "0.0 AS sum_eveil_ratio_arbres"),
     )
     opt_select_sql = ",\n            ".join(
         col if col in cell_cols else fallback for col, fallback in opt_cell_cols
@@ -3641,6 +3661,16 @@ def aggregate_campaign_duckdb(
         v65_comp_stage = build_v65_vs_v64_comparison(digest_payload, root=ROOT)
         if v65_comp_stage is not None:
             digest_payload["v65_vs_v64_comparison"] = v65_comp_stage
+
+    emit_v70_reglette = (
+        len(plan.get("reglette_profiles") or ()) >= 2
+        or str(manifest.get("schema_version", "")).startswith("7.")
+        or "v7_0" in campaign_name
+    )
+    if emit_v70_reglette:
+        v70_reg_block = build_v70_reglette_comparison(cell_table_rows, seed=campaign_seed)
+        if v70_reg_block is not None:
+            digest_payload["v70_reglette_comparison"] = v70_reg_block
 
     traces_cfg = plan.get("extract_remarkable_traces") or {}
     if isinstance(traces_cfg, dict) and traces_cfg.get("enabled"):

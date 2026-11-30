@@ -60,9 +60,11 @@ from engine.state import (
     ANIMAUX_SAUVAGES,
     CANONICAL_P_MAX,
     CANONICAL_PROFIL_PISTE,
+    CANONICAL_REGLETTE_PROFILE,
     MATRICE_PAIRES,
     PEUPLES_ONIRIQUES,
     PEUPLES_ORDER,
+    REGLETTE_PROFILES,
     STATE_BUF_SIZE,
     GameConfig,
     GameState,
@@ -127,6 +129,8 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "slot_profile_comparisons",
         "ab_tile_protocol",
         "ab_slots",
+        "reglette_profile",
+        "reglette_profiles",
         "reference_variant_id",
         "spot_resilience",
         "report_output",
@@ -864,6 +868,58 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 if base_map[s] != "A":
                     tested_tiles_set.append((s, base_map[s]))
 
+    raw_reg_profiles = manifest.get("reglette_profiles")
+    raw_reg_single = manifest.get("reglette_profile")
+    reglette_profiles: list[str] = []
+    if raw_reg_profiles is not None:
+        if not isinstance(raw_reg_profiles, list) or not raw_reg_profiles:
+            raise ValueError("reglette_profiles doit être une liste non vide de profils Réglette.")
+        for rp_item in raw_reg_profiles:
+            rp_s = str(rp_item).strip().upper()
+            if rp_s not in REGLETTE_PROFILES:
+                raise ValueError(
+                    f"Profil de Réglette invalide dans reglette_profiles : {rp_s!r} "
+                    f"(attendu {sorted(REGLETTE_PROFILES)})"
+                )
+            if rp_s not in reglette_profiles:
+                reglette_profiles.append(rp_s)
+    elif raw_reg_single is not None:
+        rp_s = str(raw_reg_single).strip().upper()
+        if rp_s not in REGLETTE_PROFILES:
+            raise ValueError(
+                f"Profil de Réglette invalide dans reglette_profile : {rp_s!r} "
+                f"(attendu {sorted(REGLETTE_PROFILES)})"
+            )
+        reglette_profiles.append(rp_s)
+    else:
+        reglette_profiles.append(CANONICAL_REGLETTE_PROFILE)
+
+    if len(reglette_profiles) == 1:
+        sole_rp = reglette_profiles[0]
+        for v in profile_variants:
+            v["reglette_profile"] = sole_rp
+    else:
+        expanded_variants: list[dict[str, Any]] = []
+        new_idx = 0
+        for v in profile_variants:
+            base_vid = str(v["variant_id"])
+            for rp_s in reglette_profiles:
+                v_copy = dict(v)
+                v_copy["variant_idx"] = new_idx
+                v_copy["reglette_profile"] = rp_s
+                if base_vid == "BASE":
+                    v_copy["variant_id"] = rp_s
+                    v_copy["study_role"] = "reglette_compare"
+                    v_copy["study_group_id"] = rp_s
+                else:
+                    v_copy["variant_id"] = f"{base_vid}__{rp_s}"
+                cs_map = dict(v.get("compared_slots") or {})
+                cs_map["reglette_profile"] = rp_s
+                v_copy["compared_slots"] = cs_map
+                expanded_variants.append(v_copy)
+                new_idx += 1
+        profile_variants = expanded_variants
+
     raw_ref_vid = manifest.get("reference_variant_id")
     variant_ids = [str(v["variant_id"]) for v in profile_variants]
     if raw_ref_vid is not None:
@@ -874,7 +930,9 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 f"(variantes résolues : {variant_ids})"
             )
     else:
-        if "BASE" in variant_ids:
+        if CANONICAL_REGLETTE_PROFILE in variant_ids:
+            reference_variant_id = CANONICAL_REGLETTE_PROFILE
+        elif "BASE" in variant_ids:
             reference_variant_id = "BASE"
         elif "ALL_NEUTRE" in variant_ids:
             reference_variant_id = "ALL_NEUTRE"
@@ -1036,6 +1094,9 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "n_players": n_pl,
                                 "n_machines_initial": 2 * n_pl,
                                 "profil_piste": CANONICAL_PROFIL_PISTE,
+                                "reglette_profile": str(
+                                    var.get("reglette_profile", CANONICAL_REGLETTE_PROFILE)
+                                ),
                                 "variant_idx": var["variant_idx"],
                                 "variant_id": var["variant_id"],
                                 "study_role": str(var.get("study_role", "baseline")),
@@ -1078,6 +1139,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "campaign_name": campaign_name,
         "player_counts": player_counts,
         "profil_piste": CANONICAL_PROFIL_PISTE,
+        "reglette_profiles": tuple(reglette_profiles),
         "base_bundle_id": bundle_id,
         "base_tile_profiles": dict(base_map),
         "resolved_32_slots_sha256": resolved_32_slots_sha256,
@@ -1118,6 +1180,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     n_pl = int(unit["n_players"])
     mode = int(unit["mode"])
     peuples = tuple(unit["peuples"])
+    reglette_profile = str(unit.get("reglette_profile", CANONICAL_REGLETTE_PROFILE))
     tile_profiles = tuple((str(s), str(p)) for s, p in unit["tile_profiles"])
     is_micro_forks = bool(unit.get("micro_forks", False))
     fork_n_sel = int(unit.get("fork_selection_rollouts", 3))
@@ -1159,6 +1222,12 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     sum_first_ratissage_tour = 0
     sum_void_strikes = 0
     games_void_strikes = 0
+    sum_strike_count = 0
+    sum_abatteuse_zero_tree_strikes = 0
+    games_abatteuse_zero_tree_strikes = 0
+    sum_total_machine_activations = 0
+    sum_depot_activations = 0
+    sum_piege_accalmie_placed = 0
     sum_duel_blocks_leave = 0
     sum_duel_blocks_enter = 0
     games_duel_blocks_enter = 0
@@ -1173,9 +1242,13 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     cnt_t8 = 0
     cnt_reve = 0
     cnt_reveil = 0
+    cnt_end_t5 = 0
     sommeil_by_t = [0] * 9
+    eveil_by_t = [0] * 9
     sum_sommeil_tours = 0
     sum_sommeil_ratio = 0.0
+    sum_eveil_tours = 0
+    sum_eveil_ratio = 0.0
     cnt_reveil_attempts = 0
     cnt_reveil_failures = 0
     cnt_gardien_bets_won = 0
@@ -1315,6 +1388,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             coordonnateur_initial=rep_id % n_pl,
             max_revision_passes=k_max,
             tile_profiles=tile_profiles if mode >= 3 else (),
+            reglette_profile=reglette_profile,
         )
 
         if is_micro_forks:
@@ -1497,6 +1571,13 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         if trk.void_strikes > 0:
             sum_void_strikes += int(trk.void_strikes)
             games_void_strikes += 1
+        sum_strike_count += int(trk.strike_count)
+        if trk.abatteuse_zero_tree_strikes > 0:
+            sum_abatteuse_zero_tree_strikes += int(trk.abatteuse_zero_tree_strikes)
+            games_abatteuse_zero_tree_strikes += 1
+        sum_total_machine_activations += int(trk.total_machine_activations)
+        sum_depot_activations += int(trk.depot_activations)
+        sum_piege_accalmie_placed += int(trk.piege_accalmie_placed)
         sum_duel_blocks_leave += int(trk.duel_blocks_leave)
         if trk.duel_blocks_enter > 0:
             sum_duel_blocks_enter += int(trk.duel_blocks_enter)
@@ -1512,6 +1593,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             games_r7_rank1_reversals += 1
         sum_r7_other_reversals += int(trk.r7_other_reversals)
         sum_tours += tf
+        if tf == 5:
+            cnt_end_t5 += 1
         if res.score_arbres > 0:
             cnt_arbres_pos += 1
         if res.cause_fin == CAUSE_TOUR_8:
@@ -1524,6 +1607,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 sommeil_by_t[tf] += 1
         elif res.cause_fin == CAUSE_REVEIL_GARDIENS:
             cnt_reveil += 1
+            sum_eveil_tours += tf
+            sum_eveil_ratio += rt
+            if 1 <= tf <= 8:
+                eveil_by_t[tf] += 1
 
         ts = trk.summary()
         if bm_tracker is not None:
@@ -1588,6 +1675,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "n_players": n_pl,
         "n_machines_initial": 2 * n_pl,
         "profil_piste": CANONICAL_PROFIL_PISTE,
+        "reglette_profile": reglette_profile,
         "p_max": CANONICAL_P_MAX,
         "variant_idx": int(unit["variant_idx"]),
         "variant_id": str(unit["variant_id"]),
@@ -1624,6 +1712,12 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sum_first_ratissage_tour": sum_first_ratissage_tour,
         "sum_void_strikes": sum_void_strikes,
         "games_void_strikes": games_void_strikes,
+        "sum_strike_count": sum_strike_count,
+        "sum_abatteuse_zero_tree_strikes": sum_abatteuse_zero_tree_strikes,
+        "games_abatteuse_zero_tree_strikes": games_abatteuse_zero_tree_strikes,
+        "sum_total_machine_activations": sum_total_machine_activations,
+        "sum_depot_activations": sum_depot_activations,
+        "sum_piege_accalmie_placed": sum_piege_accalmie_placed,
         "sum_duel_blocks_leave": sum_duel_blocks_leave,
         "sum_duel_blocks_enter": sum_duel_blocks_enter,
         "games_duel_blocks_enter": games_duel_blocks_enter,
@@ -1646,6 +1740,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "count_tour_8": cnt_t8,
         "count_reve_rang_1": cnt_reve,
         "count_reveil_gardiens": cnt_reveil,
+        "count_end_t5": cnt_end_t5,
         "sum_sommeil_tours": sum_sommeil_tours,
         "sum_sommeil_ratio_arbres": round(sum_sommeil_ratio, 6),
         "sommeil_t1": sommeil_by_t[1],
@@ -1655,6 +1750,11 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sommeil_t5": sommeil_by_t[5],
         "sommeil_t6": sommeil_by_t[6],
         "sommeil_t7": sommeil_by_t[7],
+        "sum_eveil_tours": sum_eveil_tours,
+        "sum_eveil_ratio_arbres": round(sum_eveil_ratio, 6),
+        "eveil_t5": eveil_by_t[5],
+        "eveil_t6": eveil_by_t[6],
+        "eveil_t7": eveil_by_t[7],
         "count_reveil_attempts": cnt_reveil_attempts,
         "count_reveil_failures": cnt_reveil_failures,
         "count_gardien_bets_won": cnt_gardien_bets_won,

@@ -297,6 +297,8 @@ def test_machine_deck_shuffle_preserves_relative_order_when_sabotage_inserted() 
 
         # Retirer une machine passée en Ratissage conserve aussi l'ordre relatif des autres
         s_rat = GameState(cfg)
+        s_rat.sabotage_deck_count = 0
+        s_rat.sabotage_pending_count = 0
         s_rat.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_RATISSAGE)
         s_rat.rebuild_and_shuffle_machine_deck(increment_reshuffle=True)
         deck_rat = [s_rat.draw_next_machine_card() for _ in range(s_rat.deck_len)]

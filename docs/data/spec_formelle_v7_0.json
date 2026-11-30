@@ -1,0 +1,398 @@
+{
+  "schema_version": "7.0.0",
+  "date_consolidation": "2026-11-29",
+  "architecture_reference": {
+    "total_emplacements_synergie": 30,
+    "total_profils": 30,
+    "topologies_validees": {
+      "P5_12233": [
+        1,
+        2,
+        2,
+        3,
+        3
+      ]
+    },
+    "reserves_materiel": "finie (11 * N pions uniques recto-verso Arbre debout/Souche ; sac opaque de jetons)",
+    "plafond_repousse_parcelle": "dotation_initiale_arbres_physique",
+    "repousse_finale_base": 0,
+    "repousse_en_frontiere": {
+      "fenetre": "MENAGE_TOURS_1_A_7",
+      "max_tuiles_par_joueur_par_tour": 1,
+      "emplacement": "retour irréversible sur sa frontière d’origine, face Repousse purement visuelle sans texte",
+      "motifs": {
+        "[1]": "1 Souche survivante retournée en Arbre debout sur le rayon origine",
+        "[2]": "2 Souches survivantes retournées en Arbres debout sur le rayon origine",
+        "[1+1]": "1 Souche survivante sur le rayon origine + 1 Souche survivante sur le rayon voisin"
+      },
+      "symetrie_par_peuple": {
+        "distribution_gouvernee": [
+          "[1]",
+          "[1]",
+          "[1+1]",
+          "[1+1]",
+          "[2]"
+        ],
+        "arbres_generes_par_peuple": 8,
+        "arbres_potentiels_sur_propre_rayon": 8
+      },
+      "laisse_insectes_sur_place": true,
+      "bloque_jamais_sommeil": true,
+      "fins_eligibles": [
+        "TOUR_8",
+        "SOMMEIL",
+        "EVEIL"
+      ],
+      "texte": "Au ménage (Tours 1 à 7), chaque joueur peut choisir au plus 1 tuile construite gouvernée par son Peuple (Gardien, Rêve ou Nid), la retirer du plateau (en laissant sur place les éventuels Insectes d’un Nid) et la reposer irréversiblement sur sa frontière d’origine, retournée sur sa face Repousse ([1], [2] ou [1+1]). Retirer une tuile diminue le nombre de Gardiens ou Rêves en piste, sans jamais interdire le Sommeil par principe. Au décompte final (Tour 8, Sommeil ou Éveil), chaque verso Repousse retourne le nombre indiqué de Souches survivantes en Arbres debout."
+    },
+    "score_final": "arbres_debout_apres_repousse_en_frontiere"
+  },
+  "architecture_modulaire": {
+    "principe": "1 Tronc commun court suivi de 3 modules lus uniquement si au moins un Peuple de la famille participe à la partie.",
+    "tronc_commun": {
+      "id": "tronc_commun",
+      "titre": "Tronc commun (toujours actif)",
+      "perimetre": "Forêt finie 11×N sur 5 parcelles (1-2-2-3-3, Bulldozer p=2 / Abatteuse p=3), sac opaque de jetons et Dépôt commun fini de 4 Sabotages, 2 dés standards universels avec dé écarté visible, Réglette commutable 1–6 (défaut PROFIL_A_V7 : 1/4 Sur place · 2/5 Derrière · 3/6 Devant + avancée, bandelette d’Acte retournée au Tour 5), 2 Défenseurs recto-verso à posture Debout/Couché, 1 Piège d’accalmie personnel par rayon, attaques à 1 cible unique avec dé retiré, Ratissage sur dernière parcelle survivante, verso Repousse visuel sans texte en frontière, 8 Verbes du Cœur et score final."
+    },
+    "modules": {
+      "module_gardiens_et_eveil": {
+        "titre": "Module Gardiens & Éveil",
+        "peuples_requis": [
+          "M",
+          "R",
+          "O"
+        ],
+        "assises_actives": 196,
+        "assises_total": 197,
+        "assises_inactives": [
+          [
+            "H",
+            "E",
+            "I"
+          ]
+        ],
+        "resume": "Lu uniquement si au moins un Peuple Animal Sauvage (M, R ou O) joue : Piste-horloge directe à 6 icônes (Sabotage · Rêve · Insecte | Piégeage · Parade · Alerte), 1 face de pouvoir par Gardien, inclinaison à 90° après activation (1 max/tour sauf Redresser G4) et Éveil « La Forêt tient » en Acte 2 aux Tours 5–7 (≥ A + 1 Gardiens présents en piste ET marqueur de Tour resté droit)."
+      },
+      "module_reves_et_sommeil": {
+        "titre": "Module Rêves & Sommeil",
+        "peuples_requis": [
+          "H",
+          "E"
+        ],
+        "famille_inactive": [
+          "M",
+          "R",
+          "O",
+          "I"
+        ],
+        "resume": "Lu uniquement si au moins un Peuple Onirique (H ou E) joue : pose de Rêves sur le rang libre le plus à droite de la Réglette, résolution du Rêve portant ≥ 1 Défenseur debout le plus à gauche, Défenseurs couchés à plat après résolution (sauf bond debout de R3), glissement du Chant dès qu’aucune mobile active ne reste sur son rang, allumage systématique de Rêve à chaque Rêve défendu résolu, et Sommeil en Acte 2 aux Tours 5–7 (≥ 2 Rêves en 1–2 à 1 Onirique ou 3 Rêves en 1–2–3 à 2 Oniriques)."
+      },
+      "module_essaim": {
+        "titre": "Module Essaim",
+        "peuples_requis": [
+          "I"
+        ],
+        "assises_actives": 160,
+        "assises_total": 197,
+        "assises_inactives_count": 37,
+        "regles_natives": {
+          "deploiement_direct_production": {
+            "nom": "Déploiement direct à la Production",
+            "fenetre": "PRODUCTION",
+            "texte": "Chaque Nid portant ≥ 1 Défenseur (posture inchangée) produit +1 Insecte (0–1 présent) ou +2 Insectes (≥ 2 présents) ; chaque Insecte ainsi créé est immédiatement posé au choix sur ce Nid, sur une parcelle adjacente de son rayon (en sautant les Routes), ou — si ce Nid occupe la dernière parcelle survivante de son rayon (ou via M5) — sur un rang 1–6 de la Réglette ; puis le pouvoir propre du Nid s’applique et l’icône Insecte s’allume."
+          },
+          "amorcage_natif": {
+            "nom": "Amorçage natif de l’Essaim",
+            "fenetre": "PERMANENT",
+            "texte": "Si un effet de tuile déplace ou prélève un Insecte en jeu alors qu’aucun Insecte n’est sur le plateau, prenez 1 Insecte dans la réserve de l’Essaim."
+          },
+          "demenagement_unifie_nid": {
+            "nom": "Déménagement unifié d’un Nid",
+            "fenetre": "PERMANENT",
+            "texte": "Tout Nid déplacé par une tuile emporte simultanément tous les Défenseurs et tous les Insectes de sa parcelle."
+          },
+          "deviation_reglette": {
+            "nom": "Déviation de dé (±1)",
+            "fenetre": "OUVERTURE",
+            "texte": "À l’ouverture des paravents, défaussez 1 Insecte posé sur le rang d’une machine mobile active pour décaler son dé de −1 ou +1 rang (borné à 1..6), en allumant l’icône Insecte à chaque déviation."
+          }
+        },
+        "resume": "Lu uniquement si les Insectes (I) jouent : jetons Insectes et 5 Nids strictement exclusifs aux 10 tuiles des 5 lisières de I (laissés dans la boîte sans I, Production ignorée et icône Insecte inactive), déploiement en forêt et sur les rangs 1–6 (plus le Dépôt via G13, zéro Insecte sur la Piste-horloge), Amorçage natif en réserve, Déménagement unifié des Nids, Déviation ±1, Parade avec Insectes et allumage d’Insecte à chaque Production de Nid défendu."
+      }
+    }
+  },
+  "principes_transverses": {
+    "gouvernance_unitaire": "Chaque Tuile de Synergie (Gardien, Rêve, Nid) est gouvernée exclusivement par le joueur de son Peuple d’origine ; la pose du Piège d’accalmie est choisie par le propriétaire du rayon ; le bonus du Dépôt à 3 joueurs par le 2nd poseur. Zéro vote de groupe.",
+    "communication_muette": "Silence tactique complet tant que les paravents sont fermés. Tous les joueurs lancent leurs 2 dés standards 1–6 (même sur Sabotage ou Écaille, jet ignoré) et conservent leur dé écarté visible jusqu’au ménage.",
+    "pont_routier_routes_forestieres": "Une parcelle désigne toujours une case contenant ≥ 1 Arbre ou Souche. Le long d’un rayon, les Routes Forestières sont sautées radialement (hors blocage G7) et infranchissables latéralement.",
+    "zero_ecrasement_et_zero_dette": "Zéro écrasement au contact hors Route : déplacer une machine laisse Nids, Insectes, Pièges et Duel intacts. Seule la création d’une Route vide la case. Zéro dette mémorielle : posture Debout/Couché, Gardiens inclinés à 90°, marqueur de Tour incliné à 90° en Acte 2, dé retiré sitôt la mobile résolue ou Étouffée.",
+    "piste_horloge_directe_6_icones": "On résout intégralement l’action, la frappe ou la tuile en cours avant d’allumer son unique icône éventuelle sur la Piste-horloge [Sabotage, Rêve, Insecte | Piégeage, Parade, Alerte]. Si un Gardien droit occupe cette icône, son gouverneur applique son pouvoir puis incline ce Gardien à 90° jusqu’au ménage (1 activation max/tour sauf Redresser G4)."
+  },
+  "etapes_tour": [
+    {
+      "numero": 1,
+      "code": "PREPARATION_ET_DES_SECRETS",
+      "nom": "Bandelette d’Acte, Pioche au sac opaque et 2 Dés secrets",
+      "regles": [
+        "Au début du Tour 5, retournez uniquement la bandelette d’Acte sur Face B (Acte 2 : rangs 1–3 Assaut, 4–6 Charge ; sans déplacer ni Rêves ni Insectes). Profil de Réglette par défaut PROFIL_A_V7 : 1/4 Sur place, 2/5 Derrière, 3/6 Devant (+ avancée).",
+        "Chaque joueur pioche secrètement 1 jeton dans le sac opaque, l’Oiseau (O) se servant toujours en dernier : O regarde jusqu’à 2 jetons du sac, en garde 1 et remet le second dans le sac. En pénurie (< N jetons), servez par ordre croissant de machines en Ratissage, puis d’Arbres debout, puis ordre M, R, H, E, I, toujours O en dernier.",
+        "Sous paravent fermé, tous lancent leurs 2 dés standards 1–6 (jet ignoré sur Sabotage ou Écaille). Sur une Machine, O choisit librement entre ses 2 dés ; les autres Peuples retiennent le plus petit (min). Le second dé reste intact comme dé écarté visible jusqu’au ménage (G12)."
+      ]
+    },
+    {
+      "numero": 2,
+      "code": "POSE_DES_DEFENSEURS",
+      "nom": "Pose muette des 2 Défenseurs (Réflexion → Définitif)",
+      "regles": [
+        "1er temps simultané (directement face Définitif) : parcelle de son propre rayon (ou allié si 100 % Routes ; Tambour H sur tout rayon), tuile non construite de ses 2 frontières (interdit si emplacement d’accueil indisponible), Rêve sur la Réglette, ou place libre du Dépôt de Sabotage (s’il porte ≥ 1 Sabotage).",
+        "2e temps global (face Réflexion, ajustable librement jusqu’au retournement sur Définitif) : toute parcelle, toute tuile constructible autour de la table, tout Rêve en piste ou place libre du Dépôt. Retourner son 2e pion sur Définitif fige simultanément le Duel (M) ou la Vigie (O). Dès que N−1 joueurs ont validé, le dernier effectue au plus 1 ultime ajustement."
+      ]
+    },
+    {
+      "numero": 3,
+      "code": "CONSTRUCTION_DEPOT_ET_OUVERTURE",
+      "nom": "Constructions, Dépôt de Sabotage & Fil d’ouverture (1 → 4)",
+      "regles": [
+        "Constructions obligatoires avant ouverture : toute tuile à 2 Défenseurs est posée active (Gardien droit sur son icône libre, Rêve sur le rang libre le plus à droite, Nid sur une parcelle sans machine ni autre Nid de l’un des 2 rayons de sa frontière). Les 2 bâtisseurs sont couchés en attente — sauf à 3 joueurs où le gouverneur place immédiatement 1 des 2 bâtisseurs debout sur une parcelle de l’un des 2 rayons de cette frontière.",
+        "Dépôt de Sabotage : si ses 2 places sont occupées, Semez 1 Sabotage du Dépôt au sac (sans allumer Sabotage), défaussez tout Insecte présent au Dépôt (G13) et couchez les saboteurs en attente — sauf à 3 joueurs à 2 Défenseurs, où le 2nd poseur déploie immédiatement son Défenseur debout sur une parcelle de son propre rayon.",
+        "Ouverture des paravents & Fil d’ouverture (1 → 4) : (1) Altérations (retrait → Reculer 1 + Étouffer) → (2) Sabotages & Écailles un par un (chacun allume Sabotage ; Sabotage ordinaire Refroidit si ≥ 1 Rouge sinon Recule 1 sur son rayon ou un voisin ; Écaille pose/déplace le Croc sur toute parcelle du plateau) → (3) Déviations d’Insectes ±1 une par une (allume Insecte) → (4) Rêve portant ≥ 1 Défenseur debout le plus à gauche (Étouffements choisis, pouvoir du Rêve, glissement du Chant s’il ne reste aucune mobile active sur ce rang, Défenseurs couchés à plat sauf R3, puis allume Rêve)."
+      ]
+    },
+    {
+      "numero": 4,
+      "code": "PRODUCTION_ESSAIM",
+      "nom": "Production des Nids de l’Essaim (uniquement si I joue)",
+      "regles": [
+        "Dans l’ordre choisi par I, chaque Nid portant ≥ 1 Défenseur (posture inchangée) produit +1 Insecte (0–1 présent) ou +2 Insectes (≥ 2 présents), posés au choix sur ce Nid, sur une parcelle adjacente de son rayon (en sautant les Routes), ou depuis la dernière parcelle survivante (ou via M5) sur un rang 1–6 de la Réglette ; puis résolvez le pouvoir propre du Nid et allumez Insecte."
+      ]
+    },
+    {
+      "numero": 5,
+      "code": "ATTAQUES_PIEGE_ACCALMIE_ET_FIN",
+      "nom": "Attaques (1 → 6 puis Ratissages), Pièges d’accalmie & Test de fin",
+      "regles": [
+        "Ordre de passage : dés restants sur les rangs 1..6 (Abatteuse avant Bulldozer sur un même rayon ; chaque dé est retiré sitôt son attaque achevée), puis machines en Ratissage non Étouffées.",
+        "Blocage sur Route (G7) : un Défenseur debout sur une Route annule entièrement la 1re machine tentant de la sauter (0 dégât, 0 Rouge, 0 avancée, 0 icône, marqueur de Tour laissé droit) et se couche sur la Route.",
+        "Chaîne des parades sur parcelle réelle : (1) Croc (pare seul, allume Piégeage, revient en réserve R) → (2) Piège personnel du rayon (pare seul, allume Piégeage, regagne la réserve du rayon) → (3) Parade classique (Défenseurs debout ou déjà couchés + Insectes ≥ Seuil ; défausse max(0, Seuil − Défenseurs) Insectes ; tous les Défenseurs de la parcelle se couchent sur place sauf G1 et tiennent toujours contre une 2e frappe ce tour ; allume Parade si 0 Insecte défaussé, sinon Insecte). Sur Duel, toute frappe parée ou piégée le retourne sur Territoire tenu (interdit entrée et sortie d’avancée).",
+        "Frappe non parée ni piégée : appliquez Abatteuse ou Bulldozer, +1 Rouge si Mode Charge, inclinez le marqueur de Tour à 90° aux Tours 5–7 s’il était droit, puis allumez Alerte. Sur Devant (+ avancée), avancez d’1 parcelle vers le cœur en sautant les Routes sauf blocage Territoire tenu ou G7.",
+        "Pièges d’accalmie (fin d’attaques) : sur chaque rayon dont le Piège personnel est en réserve, s’il existe ≥ 1 parcelle sans machine portant ≥ 2 Défenseurs encore debout (Insectes comptés sur M2), le propriétaire du rayon pose son Piège personnel sur l’une de ces parcelles.",
+        "Test de fin (Acte 2 uniquement : Tours 5 à 8) : fin obligatoire au Tour 8 ; aux Tours 5–7, priorité au Sommeil (≥ 2 Rêves en 1–2 à 1 Onirique ; 3 Rêves en 1–2–3 à 2 Oniriques) sur l’Éveil « La Forêt tient » (≥ A + 1 Gardiens présents en piste ET marqueur de Tour resté droit). Décompte final : appliquer chaque verso Repousse en frontière sur les Souches survivantes puis compter les Arbres debout."
+      ]
+    },
+    {
+      "numero": 6,
+      "code": "MENAGE_ET_REPOUSSE",
+      "nom": "Ménage, Repousse en frontière & Passage en Ratissage (Tours 1–7)",
+      "regles": [
+        "Reprenez en main tous les Défenseurs, redressez droits les Gardiens en piste et les machines en Ratissage Étouffées à 90° (les Insectes sur parcelles, rangs 1–6 ou Dépôt 1/2 restent en place).",
+        "Repousse volontaire : chaque joueur peut retirer au plus 1 tuile construite de son Peuple (en laissant sur place les Insectes d’un Nid) et la reposer irréversiblement sur sa frontière d’origine face Repousse ([1], [2] ou [1+1]).",
+        "Passage en Ratissage : toute machine mobile terminant sur la dernière parcelle survivante de son rayon glisse son jeton Machine sous elle (hors sac) et reçoit +1 Rouge physique.",
+        "Remettez tous les jetons révélés ce tour dans le sac opaque et avancez le marqueur de Tour sur la case suivante en le redressant droit."
+      ]
+    }
+  ],
+  "step_arbitrages_map": {
+    "1": [
+      "A01",
+      "A04",
+      "A05",
+      "A06"
+    ],
+    "2": [
+      "A03",
+      "A15",
+      "A16"
+    ],
+    "3": [
+      "A10",
+      "A13",
+      "A15",
+      "A18"
+    ],
+    "4": [
+      "A10",
+      "A17"
+    ],
+    "5": [
+      "A06",
+      "A07",
+      "A08",
+      "A09",
+      "A10",
+      "A11",
+      "A14",
+      "A16"
+    ],
+    "6": [
+      "A01",
+      "A08",
+      "A12"
+    ]
+  },
+  "arbitrages_valides": {
+    "A01": "Forêt finie 11×N (5 parcelles 1-2-2-3-3, Bulldozer p=2 / Abatteuse p=3) : Abatteuse retourne tous les Arbres sans toucher aux Souches ; Bulldozer retourne 1 Arbre puis retire toutes les Souches ; 0 Arbre et 0 Souche = Route Forestière.",
+    "A02": "Jetons Puissance recto-verso Rouge (+1) / Bleu Surchauffe (−1) : Refroidir retourne 1 Rouge existant en Bleu ; zéro Bleu posé à sec hors Twist G10.",
+    "A03": "Défenseurs Réflexion/Définitif & clôture à N−1 : 1er pion posé face Définitif ; 2e pion posé Réflexion puis validé Définitif (figeant Duel et Vigie) ; 1 ultime ajustement pour le dernier joueur ; Tambour/Chant auto-vérifiants chez H.",
+    "A04": "Sac opaque, Dépôt fini de 4 Sabotages (2 au sac à 3J, 1 à 4–6J) & Oiseau toujours dernier : O regarde 2 jetons, garde 1 et remet le second dans le sac ; pénurie départagée par moins de Ratissages, moins d’Arbres debout, puis ordre M, R, H, E, I.",
+    "A05": "Lancer universel de 2 dés 1–6 & dé écarté préservé : tous lancent 2 dés sous paravent (min retenu sauf choix libre pour O) ; le dé écarté reste visible devant son porteur jusqu’au ménage (G12).",
+    "A06": "Réglette commutable 3 profils (défaut PROFIL_A_V7 : 1/4 Sur place · 2/5 Derrière · 3/6 Devant + avancée), bandelette retournée au Tour 5 ; frappe dans le vide = 0 dégât, 0 Rouge, 0 avancée, 0 Alerte, marqueur de Tour laissé droit.",
+    "A07": "Seuil de Parade unifié = max(1, gravé + Rouges [Assaut/Ratissage] − Bleus [tous modes]), zéro modificateur de rang ; +1 Rouge en Charge uniquement sur frappe réelle ni parée ni piégée.",
+    "A08": "Ratissage physique sur dernière parcelle survivante : jeton Machine glissé dessous hors sac + +1 Rouge physique au ménage, Assaut permanent sur place, immobile (hors G2), Étouffement à 90°.",
+    "A09": "Posture Debout/Couché & Piège d’accalmie personnel : 1 Piège personnel par rayon (SINGLE_STRIKE, Croc prioritaire). Une Parade classique couche les Défenseurs sur place (qui tiennent toujours contre une 2e frappe ce tour) ; en fin d’attaques, parcelle sans machine avec ≥ 2 Défenseurs debout (Insectes sur M2) → pose du Piège personnel disponible.",
+    "A10": "Piste-horloge directe à 6 icônes [Sabotage, Rêve, Insecte | Piégeage, Parade, Alerte] : max 1 Gardien par icône, 1 activation max/tour inclinant le Gardien droit à 90° (sauf G4) ; Rêve allumé à chaque Rêve défendu résolu ; Insecte allumé aussi à chaque Production de Nid défendu.",
+    "A11": "Fins anticipées en Acte 2 (Tours 5–8) : Tour 8 obligatoire ; aux Tours 5–7, priorité au Sommeil (≥ 2 Rêves en 1–2 à 1 Onirique ; 3 Rêves en 1–2–3 à 2 Oniriques) sur l’Éveil « La Forêt tient » (≥ A + 1 Gardiens en piste ET marqueur de Tour resté droit).",
+    "A12": "Repousse en frontière (Tours 1–7) : au ménage, max 1 tuile construite/joueur retournée irréversiblement sur sa frontière d’origine, verso purement visuel sans texte ([1], [2], [1+1]), sans jamais fermer le Sommeil par principe.",
+    "A13": "Fil d’ouverture imprimé (1→4) sans dette mémoire : Altérations → Sabotages & Écailles → Déviations ±1 → Rêve portant ≥ 1 Défenseur debout le plus à gauche ; Défenseurs couchés après résolution (sauf R3) et solidaires des glissements.",
+    "A14": "Zéro écrasement hors Route & vidage sur Route : déplacer une machine laisse Nids, Insectes, Pièges et Duel intacts ; seule la création d’une Route vide la case ; saut radial standard des Routes (sauf blocage G7).",
+    "A15": "Légalité des poses, attente & bonus 3 joueurs : interdit de compléter une tuile inplaçable ou un Dépôt vide ; bâtisseurs et saboteurs couchés en attente, sauf à 3 joueurs où 1 Défenseur est déployé debout en forêt.",
+    "A16": "Accessoires 3 + 3 épurés & Vigie factorisée : Duel Territoire tenu bloque entrée et sortie d’avancée ; Vigie sans polarité avec définition unique de « désigné par la Vigie » ; Altération (≤ 1/mobile) ; 4 Écailles + Croc.",
+    "A17": "Module Essaim clos sur I : Insectes absents hors I, déployés en forêt et sur les rangs 1–6 (plus le Dépôt via G13), zéro Insecte sur Piste-horloge, Amorçage natif et Déménagement unifié des Nids.",
+    "A18": "Gouvernance unitaire sans vote : chaque tuile est décidée par son Peuple d’origine, la pose du Piège d’accalmie par le propriétaire du rayon, et le bonus du Dépôt à 3 joueurs par le 2nd poseur."
+  },
+  "invariants_physiques_ids": [
+    "INV-01",
+    "INV-02",
+    "INV-03",
+    "INV-04",
+    "INV-05",
+    "INV-06",
+    "INV-07",
+    "INV-08",
+    "INV-09",
+    "INV-10",
+    "INV-11",
+    "INV-12",
+    "INV-13",
+    "INV-14",
+    "INV-15",
+    "INV-16",
+    "INV-17",
+    "INV-18"
+  ],
+  "huit_verbes_du_coeur": {
+    "REFROIDIR": {
+      "verbe": "Refroidir",
+      "definition": "Retourner 1 jeton Rouge existant d’une machine (mobile ou en Ratissage) sur sa face Bleu Surchauffe (−1 dans tous les modes ; zéro Bleu posé à sec hors Twist G10)."
+    },
+    "ALTERER": {
+      "verbe": "Altérer",
+      "definition": "Poser 1 jeton d’Altération de la réserve Entités sur une machine mobile qui n’en porte pas encore (max 1 par mobile ; jamais en Ratissage)."
+    },
+    "RECULER": {
+      "verbe": "Reculer",
+      "definition": "Déplacer une machine mobile d’1 parcelle vers la bordure de son rayon en sautant les Routes Forestières (sans sortir du plateau ; sans effet en Ratissage hors Twist G2)."
+    },
+    "ETOUFFER": {
+      "verbe": "Étouffer",
+      "definition": "Neutraliser toute l’activation restante d’une machine à ce tour : incliner son jeton Machine mobile à 90° devant son rayon et retirer immédiatement son dé de la Réglette, ou tourner une machine en Ratissage à 90° sur place jusqu’au ménage."
+    },
+    "SEMER_AU_SAC": {
+      "verbe": "Semer au sac",
+      "definition": "Glisser 1 jeton disponible (Écaille de la réserve R ou Sabotage du Dépôt) dans le sac opaque sans allumer d’icône."
+    },
+    "GLISSER_UN_REVE": {
+      "verbe": "Glisser un Rêve",
+      "definition": "Déplacer une tuile Rêve vers un rang libre de Rêve de la Réglette 1–6 en emportant ses Défenseurs dans leur posture actuelle (sans déplacer les Insectes)."
+    },
+    "RELEVER": {
+      "verbe": "Relever",
+      "definition": "Remettre debout un Défenseur couché (combattant en forêt, rêveur sur Rêve résolu, ou bâtisseur/saboteur couché en attente)."
+    },
+    "REDRESSER": {
+      "verbe": "Redresser",
+      "definition": "Remettre droit un Gardien incliné à 90° sur la Piste-horloge (lui offrant une seconde activation potentielle ce tour si son icône se rallume)."
+    }
+  },
+  "reglette_profiles": {
+    "PROFIL_A_V7": {
+      "code": "PROFIL_A_V7",
+      "label": "Profil A (défaut v7.0) : 1/4 Sur place · 2/5 Derrière · 3/6 Devant (+ avancée)",
+      "rangs": {
+        "1": {
+          "cible": "SUR_PLACE",
+          "avancee": 0
+        },
+        "2": {
+          "cible": "DERRIERE",
+          "avancee": 0
+        },
+        "3": {
+          "cible": "DEVANT",
+          "avancee": 1
+        },
+        "4": {
+          "cible": "SUR_PLACE",
+          "avancee": 0
+        },
+        "5": {
+          "cible": "DERRIERE",
+          "avancee": 0
+        },
+        "6": {
+          "cible": "DEVANT",
+          "avancee": 1
+        }
+      }
+    },
+    "PROFIL_B_MEDIAN": {
+      "code": "PROFIL_B_MEDIAN",
+      "label": "Profil B (médian) : 1/4 Sur place · 2/5 Devant (+ avancée) · 3/6 Derrière",
+      "rangs": {
+        "1": {
+          "cible": "SUR_PLACE",
+          "avancee": 0
+        },
+        "2": {
+          "cible": "DEVANT",
+          "avancee": 1
+        },
+        "3": {
+          "cible": "DERRIERE",
+          "avancee": 0
+        },
+        "4": {
+          "cible": "SUR_PLACE",
+          "avancee": 0
+        },
+        "5": {
+          "cible": "DEVANT",
+          "avancee": 1
+        },
+        "6": {
+          "cible": "DERRIERE",
+          "avancee": 0
+        }
+      }
+    },
+    "PROFIL_C_V65": {
+      "code": "PROFIL_C_V65",
+      "label": "Profil C (historique) : 1/4 Devant (+ avancée) · 2/5 Sur place · 3/6 Derrière",
+      "rangs": {
+        "1": {
+          "cible": "DEVANT",
+          "avancee": 1
+        },
+        "2": {
+          "cible": "SUR_PLACE",
+          "avancee": 0
+        },
+        "3": {
+          "cible": "DERRIERE",
+          "avancee": 0
+        },
+        "4": {
+          "cible": "DEVANT",
+          "avancee": 1
+        },
+        "5": {
+          "cible": "SUR_PLACE",
+          "avancee": 0
+        },
+        "6": {
+          "cible": "DERRIERE",
+          "avancee": 0
+        }
+      }
+    }
+  }
+}

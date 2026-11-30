@@ -1,6 +1,6 @@
-# Noyau déterministe Amazonia v6.5.0 (Option C1 : P5_12233 11×N, Bulldozer p=2 / Abatteuse p=3, réglette atomique 1/4 Devant · 2/5 Sur place · 3/6 Derrière)
+# Noyau déterministe Amazonia v7.0.0 (Réglette commutable A/B/C, P5_12233 11×N, Dépôt fini 4 Sabotages, Piège d'accalmie, Piste-horloge 6 icônes, Repousse visuelle, Acte 2 Sommeil/Éveil)
 # Empreintes SHA-256 vérifiées par la porte [1/10] de verify_lot.py.
 ddf935cce779b6feef99a735c8ef511bd10879e5caffae72f4591a256bee91cd  engine/rng.py
-13dc58e7bdaabbb2dba262ec03aaa5cb812217498c881629c2a027d023ec7c4b  engine/state.py
-cf43bd525109812be86cce75dbc045deb2869d7600b2c1efeaa1f99281fcdf60  engine/primitives.py
-267956e8a274171a536bdc77b959e8576d6da27e84fb307cb8c47e7c1b3de40f  engine/core_engine.py
+3f8bb96e78efc1ee56a04da339b5d81773985266ca13443b6a6fbeaba829d91f  engine/state.py
+9dcc8999bee36e356d44a4449be4bebee2339ba752d47dc68bacd5311ed9542c  engine/primitives.py
+e7e08c692ee3215d2838a157e0df5dc21e185f4cbbe07e91a9335b3d490c34f8  engine/core_engine.py

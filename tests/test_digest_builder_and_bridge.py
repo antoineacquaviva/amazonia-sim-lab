@@ -26,15 +26,16 @@ from scripts_cloud.publish_digest import (
 
 def test_canonical_v6_2_active_core_rules() -> None:
     core = build_active_core_rules()
-    assert core["version"] == "6.5.0"
-    assert "catalog_v6_0.json" in core["studio_sha256"]
-    assert "spec_formelle_v6_0.json" in core["studio_sha256"]
+    assert core["version"] == "7.0.0"
+    assert "catalog_v7_0.json" in core["studio_sha256"]
+    assert "spec_formelle_v7_0.json" in core["studio_sha256"]
     assert "livret_v6_0.js" in core["studio_sha256"]
     cc = core["chassis_canonique"]
     assert cc["profil_piste"] == "P5_12233"
     assert cc["dotation_arbres"] == [1, 2, 2, 3, 3]
     assert cc["placement_initial_machines"] == "BULLDOZER_P2_ABATTEUSE_P3"
-    assert cc["gardien_bet_cap"] == 2
+    assert cc["reglette_profile_default"] == "PROFIL_A_V7"
+    assert cc["depot_sabotage_total"] == 4
     assert cc["charge_gain"] == "FRAPPE_NON_PAREE"
     assert cc["piege"] == "AUTONOME_SINGLE_STRIKE"
     assert [t["id"] for t in core["tactiques"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
@@ -58,7 +59,7 @@ def test_build_tested_tiles_rules() -> None:
     assert tiles[0]["slot"] == "G1"
     assert tiles[0]["profil"] == "A"
     assert tiles[0]["famille"] == "GARDIEN"
-    assert "Refroidissez" in tiles[0]["texte"]
+    assert "Parade" in tiles[0]["texte"] and "Croc" in tiles[0]["texte"]
     assert tiles[1]["slot"] == "R5"
     assert tiles[1]["famille"] == "REVE"
     assert tiles[3]["slot"] == "G7"
@@ -214,5 +215,5 @@ def test_digest_size_budget_prioritizes_varying_tiles_and_warns_without_crashing
             max_bytes=1_000,
         )
     assert d_big.exists()
-    assert big_digest["active_core_rules"]["version"] == "6.5.0"
+    assert big_digest["active_core_rules"]["version"] == "7.0.0"
     assert len(d_big.read_bytes()) >= 1_000

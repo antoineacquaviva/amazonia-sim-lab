@@ -80,12 +80,12 @@ def test_reve_open_paravents_two_machines_one_defender_exact_engine_concordance(
     """
     st = _setup_mode2_state(seed=101)
     st.paravents_ouverts = True
-    # Rêve R1 placé au rang 2 (Tactique imprimée T2 = SUR_PLACE en v6.5)
-    st.set_tactique_at_rank(1, R1_CODE)
-    # 1 seul Défenseur sur le Rêve rang 2
-    st.place_defender_reve_activation(2, 2, FACE_DEFINITIF, def_idx=0)
+    # Rêve R1 placé au rang 1 (Tactique imprimée T1 = SUR_PLACE en PROFIL_A_V7)
+    st.set_tactique_at_rank(0, R1_CODE)
+    # 1 seul Défenseur sur le Rêve rang 1
+    st.place_defender_reve_activation(2, 1, FACE_DEFINITIF, def_idx=0)
 
-    # Deux machines de force strictement égale (pos=2, eff_red=0, NORMAL) visant toutes deux le rang 2
+    # Deux machines de force strictement égale (pos=2, eff_red=0, NORMAL) visant toutes deux le rang 1
     st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL, False)
     st.set_machine_pos_status(1, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL, False)
     st.set_machine_tokens(0, MACHINE_ABATTEUSE, 0, 0)
@@ -93,15 +93,15 @@ def test_reve_open_paravents_two_machines_one_defender_exact_engine_concordance(
 
     c0 = machine_card_code(0, MACHINE_ABATTEUSE)
     c1 = machine_card_code(1, MACHINE_ABATTEUSE)
-    st.set_player_hand(0, c0, 2, 3, 2, 2)
-    st.set_player_hand(1, c1, 2, 3, 2, 2)
+    st.set_player_hand(0, c0, 1, 3, 1, 1)
+    st.set_player_hand(1, c1, 1, 3, 1, 1)
     st.set_player_hand(2, CARD_SABOTAGE, 0, 0, 0, 0)
     st.set_player_hand(3, CARD_SABOTAGE, 0, 0, 0, 0)
 
     bel0 = build_belief_summary(st.get_observation(0), st.cfg)
     bel1 = build_belief_summary(st.get_observation(1), st.cfg)
 
-    # Seat 0 gagne le départage (-seat) -> annulé ; Seat 1 non annulé -> attaque T2 (SUR_PLACE sur r=1, p=2)
+    # Seat 0 gagne le départage (-seat) -> annulé ; Seat 1 non annulé -> attaque T1 (SUR_PLACE sur r=1, p=2)
     assert bel0.own_machine_cancelled_by_reve is True
     assert bel0.own_machine_cancel_prob == pytest.approx(1.0)
     assert bel1.own_machine_cancelled_by_reve is False
@@ -113,7 +113,7 @@ def test_reve_open_paravents_two_machines_one_defender_exact_engine_concordance(
     st_eng = st.clone()
     _resolve_reves_3_2_with_b2(st_eng)
     assert st_eng.get_player_hand(0)[4] == 0
-    assert st_eng.get_player_hand(1)[4] == 2
+    assert st_eng.get_player_hand(1)[4] == 1
 
 
 def test_reve_open_paravents_100pct_concordance_randomized_scenarios() -> None:
@@ -162,10 +162,10 @@ def test_undefended_reve_triggers_printed_tactic_in_belief_urgency_and_b0() -> N
     st = _setup_mode2_state(seed=202)
     st.step = STEP_2_1_DEF1
     st.paravents_ouverts = False
-    # Rêve R1 au rang 2 (T2 = SUR_PLACE en v6.5), 0 défenseur dessus
-    st.set_tactique_at_rank(1, R1_CODE)
+    # Rêve R1 au rang 1 (T1 = SUR_PLACE en PROFIL_A_V7), 0 défenseur dessus
+    st.set_tactique_at_rank(0, R1_CODE)
     st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL, False)
-    st.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 2, 3, 2, 2)
+    st.set_player_hand(0, machine_card_code(0, MACHINE_ABATTEUSE), 1, 3, 1, 1)
     for s in (1, 2, 3):
         st.set_player_hand(s, CARD_SABOTAGE, 0, 0, 0, 0)
 
@@ -186,6 +186,7 @@ def test_closed_paravents_reve_cancel_prob_calibrated_against_draws() -> None:
     """Paravents fermés : la probabilité d'annulation Poisson-Binomiale suit la fréquence empirique."""
     st_base = _setup_mode2_state(seed=303, n_players=4)
     st_base.paravents_ouverts = False
+    st_base.sabotage_deck_count = 0
     st_base.set_tactique_at_rank(0, R1_CODE)  # Rêve au rang 1 (min 2D6 = 11/36)
     st_base.place_defender_reve_activation(2, 1, FACE_DEFINITIF, def_idx=0)  # 1 seul défenseur
 
@@ -234,14 +235,14 @@ def test_self_signal_exclusion_lisiere_and_furtivite() -> None:
     st.sabotage_deck_count = 2
     st.set_player_hand(0, CARD_SABOTAGE, 0, 0, 0, 0)
     for s in (1, 2, 3):
-        st.set_player_hand(s, machine_card_code(s, MACHINE_ABATTEUSE), 2, 3, 2, 2)
+        st.set_player_hand(s, machine_card_code(s, MACHINE_ABATTEUSE), 1, 3, 1, 1)
 
     bel_clean = build_belief_summary(st.get_observation(0), st.cfg)
 
-    # Seat 0 pose son propre def1 sur une lisière et son propre def2 sur Rive Sabotage du rayon 0
+    # Seat 0 pose son propre def1 sur une lisière et son propre def2 au Dépôt de Sabotage
     st_self = st.clone()
     st_self.place_defender_lisiere_tile(0, 0, 0, FACE_DEFINITIF)
-    st_self.place_defender_furtivite(0, 1, 0, 1, FACE_REFLEXION)
+    st_self.place_defender_depot(0, 1, FACE_REFLEXION)
     bel_self = build_belief_summary(st_self.get_observation(0), st_self.cfg)
 
     assert bel_self.coop_lisiere_signals == bel_clean.coop_lisiere_signals == 0
@@ -249,17 +250,10 @@ def test_self_signal_exclusion_lisiere_and_furtivite() -> None:
     assert bel_self.p_neighbor_sabotage == pytest.approx(bel_clean.p_neighbor_sabotage)
     assert bel_self.parcel_strike_prob == bel_clean.parcel_strike_prob
 
-    # Seat 0 pose son propre def1 sur Rive Piège du rayon 1 : ne doit pas gonfler la menace du rayon 1 !
-    st_self_p = st.clone()
-    st_self_p.place_defender_furtivite(0, 0, 1, 0, FACE_DEFINITIF)
-    bel_self_p = build_belief_summary(st_self_p.get_observation(0), st_self_p.cfg)
-    assert bel_self_p.coop_furtivite_signals == 0
-    assert bel_self_p.parcel_strike_prob == bel_clean.parcel_strike_prob
-
-    # En revanche, quand un ALLIÉ (seat 1) pose sur lisière + Rive Sabotage, les signaux augmentent !
+    # En revanche, quand un ALLIÉ (seat 1) pose sur lisière + Dépôt, les signaux augmentent !
     st_ally = st.clone()
     st_ally.place_defender_lisiere_tile(1, 0, 0, FACE_DEFINITIF)
-    st_ally.place_defender_furtivite(1, 1, 0, 1, FACE_REFLEXION)
+    st_ally.place_defender_depot(1, 1, FACE_REFLEXION)
     bel_ally = build_belief_summary(st_ally.get_observation(0), st_ally.cfg)
     assert bel_ally.coop_lisiere_signals == 1
     assert bel_ally.coop_furtivite_signals == 1
@@ -306,7 +300,7 @@ def test_deterministic_attack_order_5_1_and_5_2_minimizes_tree_loss() -> None:
             decideur=0,
             decision_type=DEC_ORDRE_ATTAQUE_5_1,
             options=opts,
-            context={"rank": 2, "tactique": "T2"},
+            context={"rank": 1, "tactique": "T1"},
         )
         assert BotB2.choose(obs, req_51, st.cfg) == (0, MACHINE_ABATTEUSE)
         assert BotB1.choose(obs, req_51, st.cfg) == (0, MACHINE_ABATTEUSE)
