@@ -53,6 +53,10 @@ from campaigns.ockham_and_traces import (
     V64DecisionAuditRecorder,
 )
 from campaigns.stats_tools import cvar_exact_values
+from campaigns.strategic_agency import (
+    parse_agency_study_config,
+    run_agency_unit_pass,
+)
 from engine.core_engine import ensure_builtin_migration_registered
 from engine.effects.registry import list_registered_tiles
 from engine.primitives import CAUSE_REVE_RANG_1, CAUSE_REVEIL_GARDIENS, CAUSE_TOUR_8
@@ -108,6 +112,7 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "fork_selection_rollouts",
         "fork_eval_rollouts",
         "fork_families",
+        "agency_study",
         "mode",
         "bot",
         "bots",
@@ -144,7 +149,7 @@ ALLOWED_BASE_INSTANCE_KEYS: frozenset[str] = frozenset(
 ALLOWED_TABLE_SELECTIONS: frozenset[str] = frozenset(
     {"DEFAULT", "ALL_PEUPLE_COMBOS", "BALANCED_CIRCLES", "ALL_197_ASSISES", "BENCHMARK_ASSISES"}
 )
-ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset({"MACRO", "MICRO_FORKS"})
+ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset({"MACRO", "MICRO_FORKS", "AGENCY"})
 ALLOWED_BUNDLE_IDS: frozenset[str] = frozenset({"STANDARD_A", "ALL_NEUTRE"})
 
 METADATA_TOKEN_URL: str = (
@@ -551,6 +556,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 f"Famille(s) de forks inconnue(s) : {sorted(unknown_ff)} "
                 f"(attendu {list(ALL_V6_5_FORK_FAMILIES)})"
             )
+
+    raw_agency = manifest.get("agency_study")
+    if raw_agency is None and campaign_kind == "AGENCY":
+        raw_agency = {"enabled": True}
+    agency_cfg = parse_agency_study_config(raw_agency)
 
     # Registre réel des effets exécutables (30 tuiles Mode 4 + 2 migrations natives)
     ensure_builtin_migration_registered()
@@ -974,6 +984,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     )
     bench_keys = frozenset(BENCHMARK_ASSISE_KEYS)
 
+    agency_target_bot = "B2" if "B2" in bot_list else bot_list[0]
     units: list[dict[str, Any]] = []
     config_idx = 0
     for b_name in bot_list:
@@ -1115,6 +1126,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "fork_families": fork_families,
                                 "include_v64_ockham_audit": include_v64_ockham_audit,
                                 "extract_remarkable_traces": extract_traces_enabled,
+                                "agency_study": (
+                                    agency_cfg.to_dict()
+                                    if (agency_cfg.enabled and b_name == agency_target_bot)
+                                    else None
+                                ),
                                 "b3_config": dict(b3_config),
                                 "table_id": t_id,
                                 "assise_key": assise_k,
@@ -1157,6 +1173,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "varying_tiles": tuple(varying_tiles_set),
         "include_full_tile_metrics": include_full_tile_metrics,
         "include_v64_ockham_audit": include_v64_ockham_audit,
+        "agency_study": agency_cfg.to_dict(),
         "extract_remarkable_traces": {
             "enabled": extract_traces_enabled,
             "max_games": extract_traces_max_games,
@@ -1673,6 +1690,23 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             for k in REVEIL_ANATOMY_FIELDS:
                 reveil_anat_acc[k] += int(getattr(ts, k))
 
+    unit_agency_cfg = parse_agency_study_config(unit.get("agency_study"))
+    agency_unit_payload: dict[str, Any] | None = None
+    if unit_agency_cfg.enabled:
+        agency_unit_payload = run_agency_unit_pass(
+            peuples=peuples,
+            mode=mode,
+            reglette_profile=reglette_profile,
+            tile_profiles=tile_profiles,
+            k_max=k_max if k_max > 0 else 3,
+            exp_seed=exp_seed,
+            rep_start=rep_start,
+            n_games=n_games,
+            assise_key=assise_key or str(unit["table_id"]),
+            variant_id=str(unit["variant_id"]),
+            agency_cfg=unit_agency_cfg,
+        )
+
     ratios.sort()
     p20_idx = min(len(ratios) - 1, max(0, int(0.2 * (len(ratios) - 1))))
     cvar20 = cvar_exact_values(ratios, alpha=0.20)
@@ -1791,6 +1825,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sum_mid_combat": sum_mid_combat,
         "cell_wall_sec": round(wall_sec, 4),
     }
+    if agency_unit_payload is not None:
+        out_row["agency_study_json"] = json.dumps(
+            agency_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
     if v64_ockham is not None:
         out_row["v64_dilemmas_json"] = json.dumps(
             v64_ockham.to_compact_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False

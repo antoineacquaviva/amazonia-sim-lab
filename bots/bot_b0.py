@@ -69,6 +69,7 @@ __all__ = (
     "BotB0",
     "choose_b0",
     "play_game_b0",
+    "score_target_b0",
 )
 
 
@@ -767,6 +768,22 @@ def choose_b0(state: GameState, decision: DecisionRequest) -> Any:
     """Point d'entrée isolé : extrait uniquement `PlayerObservation` pour `decision.decideur`."""
     obs = state.get_observation(decision.decideur)
     return BotB0.choose(obs, decision, state.cfg)
+
+
+def score_target_b0(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    _belief: Any,
+    target: tuple[Any, ...],
+    is_first_defender: bool,
+) -> float:
+    """Adaptateur TargetScorer isolé exposant le score réflexe B0 d'un siège."""
+    own_hand = obs.hand_of(obs.observer_seat)
+    drew_sab = own_hand.card is None or own_hand.card in (CARD_SABOTAGE, CARD_ECAILLE)
+    t_mask, m_mask = _compute_threat_and_machine_masks(obs, cfg, own_hand)
+    return float(
+        _score_defender_target(obs, cfg, target, t_mask, m_mask, own_hand, drew_sab, is_first_defender)
+    )
 
 
 def play_game_b0(

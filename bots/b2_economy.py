@@ -291,60 +291,86 @@ class _EconomieCache:
     last_trigs: ClassVar[tuple[float, ...]] = ()
 
 
-def get_economie_catalog() -> dict[tuple[str, str], EconomieNode]:
-    """Charge une seule fois le graphe orienté `economie_bot` depuis `contracts/tiles_canon_v7_0.json`."""
-    if _EconomieCache.catalog is not None:
-        return _EconomieCache.catalog
+def _build_economie_node_from_tile_meta(slot_id: str, t_val: dict[str, Any]) -> EconomieNode:
+    fam = str(t_val.get("famille", ""))
+    orig = str(t_val.get("origine") or t_val.get("peuple_origine") or "")
+    nature = str(t_val.get("nature", "")).upper()
+    is_law = nature == "LOI_PASSIVE"
+    roles = t_val.get("roles_portes") or t_val.get("role_porte") or []
+    role = str(roles[0]) if roles else "ACTION"
+    cab = GARDIEN_ALLOWED_ICONS.get(slot_id, ())
+    ins_mapped: list[str] = []
+    for tok in t_val.get("entrees", ()):
+        m = _V7_TOKEN_TO_RES.get(str(tok).upper())
+        if m and m not in ins_mapped:
+            ins_mapped.append(m)
+    outs_mapped: list[str] = []
+    for tok in t_val.get("sorties", ()):
+        m = _V7_TOKEN_TO_RES.get(str(tok).upper())
+        if m and m not in outs_mapped:
+            outs_mapped.append(m)
+    for trig_tok in t_val.get("declencheurs_amorces", ()):
+        tok_s = str(trig_tok).upper().removeprefix("ICONE_")
+        m = _V7_TOKEN_TO_RES.get(tok_s)
+        if m and m not in outs_mapped:
+            outs_mapped.append(m)
+    if t_val.get("verso_repousse"):
+        if "RES_SOUCHE" not in ins_mapped:
+            ins_mapped.append("RES_SOUCHE")
+        if "RES_ARBRE" not in outs_mapped:
+            outs_mapped.append("RES_ARBRE")
+    return EconomieNode(
+        slot_id=slot_id,
+        profile="A",
+        famille=fam,
+        peuple_origine=orig,
+        role=role,
+        portee="TABLE",
+        is_law=is_law,
+        cablage=cab,
+        inputs_requis=tuple(ins_mapped),
+        outputs_produits=tuple(outs_mapped),
+    )
 
+
+def load_economie_catalog_from_sources(
+    *,
+    v7_canon_path: Path | None = None,
+    spec_bundle_path: Path | None = None,
+) -> dict[tuple[str, str], EconomieNode]:
+    """Charge le graphe `economie_bot` depuis `tiles_canon_v7_0.json` ou le repli Docker `spec_bundle_v6_0.json`."""
     root_dir = Path(__file__).resolve().parent.parent
-    v7_path = root_dir / "contracts" / "tiles_canon_v7_0.json"
+    c_path = v7_canon_path if v7_canon_path is not None else (root_dir / "contracts" / "tiles_canon_v7_0.json")
+    b_path = spec_bundle_path if spec_bundle_path is not None else (root_dir / "data" / "spec_bundle_v6_0.json")
     nodes: dict[tuple[str, str], EconomieNode] = {}
 
-    if v7_path.is_file():
-        raw = json.loads(v7_path.read_text(encoding="utf-8"))
+    if c_path.is_file():
+        raw = json.loads(c_path.read_text(encoding="utf-8"))
         for slot_id, t_val in raw.get("tuiles_ciblees", {}).items():
-            fam = str(t_val.get("famille", ""))
-            orig = str(t_val.get("origine", ""))
-            nature = str(t_val.get("nature", "")).upper()
-            is_law = nature == "LOI_PASSIVE"
-            roles = t_val.get("roles_portes") or []
-            role = str(roles[0]) if roles else "ACTION"
-            cab = GARDIEN_ALLOWED_ICONS.get(slot_id, ())
-            ins_mapped: list[str] = []
-            for tok in t_val.get("entrees", ()):
-                m = _V7_TOKEN_TO_RES.get(str(tok).upper())
-                if m and m not in ins_mapped:
-                    ins_mapped.append(m)
-            outs_mapped: list[str] = []
-            for tok in t_val.get("sorties", ()):
-                m = _V7_TOKEN_TO_RES.get(str(tok).upper())
-                if m and m not in outs_mapped:
-                    outs_mapped.append(m)
-            for trig_tok in t_val.get("declencheurs_amorces", ()):
-                m = _V7_TOKEN_TO_RES.get(str(trig_tok).upper())
-                if m and m not in outs_mapped:
-                    outs_mapped.append(m)
-            if t_val.get("verso_repousse"):
-                if "RES_SOUCHE" not in ins_mapped:
-                    ins_mapped.append("RES_SOUCHE")
-                if "RES_ARBRE" not in outs_mapped:
-                    outs_mapped.append("RES_ARBRE")
-            node = EconomieNode(
-                slot_id=slot_id,
-                profile="A",
-                famille=fam,
-                peuple_origine=orig,
-                role=role,
-                portee="TABLE",
-                is_law=is_law,
-                cablage=cab,
-                inputs_requis=tuple(ins_mapped),
-                outputs_produits=tuple(outs_mapped),
-            )
-            nodes[(slot_id, "A")] = node
+            if isinstance(t_val, dict):
+                nodes[(slot_id, "A")] = _build_economie_node_from_tile_meta(str(slot_id), t_val)
+        return nodes
 
-    _EconomieCache.catalog = nodes
+    if b_path.is_file():
+        raw_b = json.loads(b_path.read_text(encoding="utf-8"))
+        for slot_id, slot_obj in raw_b.get("catalogue_tuiles", {}).items():
+            if not isinstance(slot_obj, dict):
+                continue
+            prof_a = (slot_obj.get("profils") or {}).get("A") or {}
+            merged = dict(prof_a)
+            merged.setdefault("famille", slot_obj.get("famille", ""))
+            merged.setdefault("origine", slot_obj.get("origine") or slot_obj.get("peuple_origine") or "")
+            merged.setdefault("verso_repousse", slot_obj.get("verso_repousse"))
+            nodes[(str(slot_id), "A")] = _build_economie_node_from_tile_meta(str(slot_id), merged)
     return nodes
+
+
+def get_economie_catalog() -> dict[tuple[str, str], EconomieNode]:
+    """Charge une seule fois le graphe orienté `economie_bot` (local ou worker Docker PyPy)."""
+    if _EconomieCache.catalog is not None:
+        return _EconomieCache.catalog
+    _EconomieCache.catalog = load_economie_catalog_from_sources()
+    return _EconomieCache.catalog
 
 
 def _lookup_econ_node(

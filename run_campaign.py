@@ -59,6 +59,11 @@ from campaigns.stats_tools import (
     paired_diff_cluster_ci95,
     sequential_ci_elimination,
 )
+from campaigns.strategic_agency import (
+    estimate_agency_extra_games_for_unit,
+    extract_remarkable_agency_twins_jsonl,
+    summarize_agency_study_from_rows,
+)
 from campaigns.v65_comparison import build_v65_vs_v64_comparison
 from campaigns.v70_reglette_comparison import build_v70_reglette_comparison
 from campaigns.worker_main import (
@@ -2809,6 +2814,7 @@ def aggregate_campaign_duckdb(
         ("tile_activations_json", "NULL AS tile_activations_json"),
         ("v64_dilemmas_json", "NULL AS v64_dilemmas_json"),
         ("remarkable_bookmarks_json", "NULL AS remarkable_bookmarks_json"),
+        ("agency_study_json", "NULL AS agency_study_json"),
         # Colonnes diagnostiques v6.5 (parcelles intérieures 4p, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel)
         ("sum_arbres", "0 AS sum_arbres"),
         ("sum_arbres_communs", "0 AS sum_arbres_communs"),
@@ -3674,30 +3680,44 @@ def aggregate_campaign_duckdb(
         if v70_reg_block is not None:
             digest_payload["v70_reglette_comparison"] = v70_reg_block
 
+    agency_block = summarize_agency_study_from_rows(cell_table_rows)
+    if agency_block is not None:
+        digest_payload["strategic_agency"] = agency_block
+
     traces_cfg = plan.get("extract_remarkable_traces") or {}
     if isinstance(traces_cfg, dict) and traces_cfg.get("enabled"):
         max_tr = int(traces_cfg.get("max_games", 8))
-        extra_bms = [b3_outlier_bm] if b3_outlier_bm is not None else None
-        bookmarks = collect_remarkable_bookmarks_from_rows(
-            cell_table_rows,
-            extra_bookmarks=extra_bms,
-            max_games=max_tr,
+        traces_dir = _resolve_traces_dir()
+        custom_tr = traces_cfg.get("output_path")
+        trace_out_path = (
+            (ROOT / str(custom_tr))
+            if custom_tr
+            else (traces_dir / f"traces_{campaign_name}.jsonl")
         )
-        if bookmarks:
-            traces_dir = _resolve_traces_dir()
-            custom_tr = traces_cfg.get("output_path")
-            trace_out_path = (
-                (ROOT / str(custom_tr))
-                if custom_tr
-                else (traces_dir / f"traces_{campaign_name}.jsonl")
-            )
-            b3_kw = plan.get("b3_config") if isinstance(plan.get("b3_config"), dict) else None
-            tr_meta = extract_remarkable_traces_jsonl(
-                bookmarks,
+        tr_meta: dict[str, Any] | None = None
+        if agency_block is not None and agency_block.get("remarkable_twin_bookmarks"):
+            tr_meta = extract_remarkable_agency_twins_jsonl(
+                agency_block["remarkable_twin_bookmarks"],
                 output_path=trace_out_path,
                 campaign_name=campaign_name,
-                b3_kwargs=b3_kw,
+                max_pairs=max(1, max_tr // 2),
             )
+        else:
+            extra_bms = [b3_outlier_bm] if b3_outlier_bm is not None else None
+            bookmarks = collect_remarkable_bookmarks_from_rows(
+                cell_table_rows,
+                extra_bookmarks=extra_bms,
+                max_games=max_tr,
+            )
+            if bookmarks:
+                b3_kw = plan.get("b3_config") if isinstance(plan.get("b3_config"), dict) else None
+                tr_meta = extract_remarkable_traces_jsonl(
+                    bookmarks,
+                    output_path=trace_out_path,
+                    campaign_name=campaign_name,
+                    b3_kwargs=b3_kw,
+                )
+        if tr_meta is not None:
             try:
                 rel_tr = trace_out_path.resolve().relative_to(ROOT.resolve()).as_posix()
             except ValueError:
@@ -3977,7 +3997,9 @@ def _execute_single_campaign(
     """Exécute une campagne unitaire (`local`, `cloudrun` ou `batch` Spot avec reprise) et publie ses livrables."""
     resolved_plan = plan if plan is not None else resolve_manifest_plan(manifest)
     campaign_name = str(resolved_plan["campaign_name"])
-    total_games_planned = int(resolved_plan["total_games"])
+    total_games_planned = int(resolved_plan["total_games"]) + sum(
+        estimate_agency_extra_games_for_unit(u) for u in resolved_plan["units"]
+    )
     n_units = len(resolved_plan["units"])
 
     raw_spot_cfg = manifest.get("spot_resilience")
@@ -4268,15 +4290,18 @@ def _execute_campaign_suite(
         )
         st_plan = resolve_manifest_plan(st_manifest)
         st_name = str(st_spec.get("stage_name") or st_plan["campaign_name"])
+        st_eff_games = int(st_plan["total_games"]) + sum(
+            estimate_agency_extra_games_for_unit(u) for u in st_plan["units"]
+        )
         st_backend = (
-            ("batch" if int(st_plan["total_games"]) > BATCH_THRESHOLD_GAMES else "cloudrun")
+            ("batch" if st_eff_games > BATCH_THRESHOLD_GAMES else "cloudrun")
             if args.backend == "auto"
             else str(args.backend)
         )
         st_tasks = (
             max(1, min(int(args.tasks), len(st_plan["units"])))
             if args.tasks is not None
-            else _auto_task_count(len(st_plan["units"]), int(st_plan["total_games"]), st_backend)
+            else _auto_task_count(len(st_plan["units"]), st_eff_games, st_backend)
         )
         st_est = estimate_campaign_cost_and_duration(
             st_plan,
@@ -4751,7 +4776,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.quote_only:
         raw_q_spot = manifest.get("spot_resilience")
         spot_cfg: dict[str, Any] = raw_q_spot if isinstance(raw_q_spot, dict) else {}
-        total_games_p = int(plan["total_games"])
+        total_games_p = int(plan["total_games"]) + sum(
+            estimate_agency_extra_games_for_unit(u) for u in plan["units"]
+        )
         n_units_p = len(plan["units"])
         backend_q = (
             ("batch" if total_games_p > BATCH_THRESHOLD_GAMES else "cloudrun")

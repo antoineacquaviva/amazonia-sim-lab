@@ -1040,6 +1040,7 @@ def _apply_step2_tick_accessories(
     obs: PlayerObservation,
     belief: BeliefSummary,
     *,
+    scorer: Any | None = None,
     telemetry: Any | None = None,
     on_decision: DecisionCallback | None = None,
 ) -> None:
@@ -1047,45 +1048,53 @@ def _apply_step2_tick_accessories(
     cfg = state.cfg
     if not cfg.accessories_enabled:
         return
+    acc_hook = getattr(scorer, "choose_step2_accessory", None) if scorer is not None else None
     p_code = cfg.peuples[seat]
     if p_code == "M" and target[0] == "FORET":
         r_m, p_m = int(target[1]), int(target[2])
         if not state.is_route_forestiere(r_m, p_m) and state.get_duel_state() != (DUEL_DEFI, r_m, p_m):
-            idx_m = r_m * MAX_P + (p_m - 1)
-            chose_duel = (
-                obs.duel_state[0] != DUEL_TERRITOIRE_TENU
-                and (belief.parcel_strike_prob[idx_m] >= 0.15 or obs.duel_state[0] == DUEL_NONE)
+            dec_m = DecisionRequest(
+                seat,
+                DEC_MAMMIFERE_DUEL_2,
+                ("POSER_DUEL_DEFI", "PASSER"),
+                {"tour": state.tour, "ray": r_m, "p": p_m},
             )
+            if acc_hook is not None:
+                m_ans = acc_hook(obs, cfg, belief, dec_m)
+                chose_duel = m_ans == "POSER_DUEL_DEFI"
+            else:
+                idx_m = r_m * MAX_P + (p_m - 1)
+                chose_duel = (
+                    obs.duel_state[0] != DUEL_TERRITOIRE_TENU
+                    and (belief.parcel_strike_prob[idx_m] >= 0.15 or obs.duel_state[0] == DUEL_NONE)
+                )
             if on_decision is not None:
                 on_decision(
                     state,
-                    DecisionRequest(
-                        seat,
-                        DEC_MAMMIFERE_DUEL_2,
-                        ("POSER_DUEL_DEFI", "PASSER"),
-                        {"tour": state.tour, "ray": r_m, "p": p_m},
-                    ),
+                    dec_m,
                     "POSER_DUEL_DEFI" if chose_duel else "PASSER",
                 )
             apply_mammifere_duel_choice(state, chose_duel, r_m, p_m, telemetry=telemetry)
     elif p_code == "O" and not state.get_vigie_signal()[3]:
-        vigie_choice = select_best_vigie_target(obs, cfg, belief)
+        v_opts: list[Any] = ["PASSER"]
+        for r_i in range(obs.n_players):
+            v_opts.append((VIGIE_KIND_RAY, r_i))
+        for k_i in range(TRACK_LEN):
+            v_opts.append((VIGIE_KIND_RANK, k_i))
+        dec_v = DecisionRequest(
+            seat,
+            DEC_OISEAU_VIGIE_2,
+            tuple(v_opts),
+            {"tour": state.tour},
+        )
+        if acc_hook is not None:
+            vigie_choice = acc_hook(obs, cfg, belief, dec_v)
+            if vigie_choice not in dec_v.options:
+                vigie_choice = select_best_vigie_target(obs, cfg, belief)
+        else:
+            vigie_choice = select_best_vigie_target(obs, cfg, belief)
         if on_decision is not None:
-            v_opts: list[Any] = ["PASSER"]
-            for r_i in range(obs.n_players):
-                v_opts.append((VIGIE_KIND_RAY, r_i))
-            for k_i in range(TRACK_LEN):
-                v_opts.append((VIGIE_KIND_RANK, k_i))
-            on_decision(
-                state,
-                DecisionRequest(
-                    seat,
-                    DEC_OISEAU_VIGIE_2,
-                    tuple(v_opts),
-                    {"tour": state.tour},
-                ),
-                vigie_choice,
-            )
+            on_decision(state, dec_v, vigie_choice)
         apply_oiseau_vigie_choice(state, vigie_choice, telemetry=telemetry)
 
 
@@ -1191,6 +1200,7 @@ def resolve_step2_2_from_state(
                     target_2,
                     obs_s,
                     bel_s,
+                    scorer=scorer,
                     telemetry=telemetry,
                     on_decision=on_decision,
                 )
@@ -1285,6 +1295,7 @@ def resolve_step2_2_from_state(
                         best_alt,
                         obs_s,
                         bel_s,
+                        scorer=scorer,
                         telemetry=telemetry,
                         on_decision=on_decision,
                     )
@@ -1384,6 +1395,7 @@ def resolve_step2_2_from_state(
                             fallback_t,
                             obs_s,
                             bel_s,
+                            scorer=scorer,
                             telemetry=telemetry,
                             on_decision=on_decision,
                         )
@@ -1524,21 +1536,27 @@ def resolve_step2_full_with_ticks(
                         and cfg.peuples[s] == "H"
                         and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
                     ):
-                        chosen_ch = select_humain_chaman_2_1(obs_s, cfg, t_best)
+                        dec_ch = DecisionRequest(
+                            s,
+                            DEC_HUMAIN_CHAMAN_2_1,
+                            (CHAMAN_TAMBOUR, CHAMAN_CHANT),
+                            {"tour": state.tour, "step": "2.1"},
+                        )
+                        acc_hook_21 = getattr(scorer, "choose_step2_accessory", None)
+                        if acc_hook_21 is not None:
+                            cand_ch = acc_hook_21(obs_s, cfg, bel_s, dec_ch)
+                            chosen_ch = (
+                                int(cand_ch)
+                                if cand_ch in (CHAMAN_TAMBOUR, CHAMAN_CHANT)
+                                else select_humain_chaman_2_1(obs_s, cfg, t_best)
+                            )
+                        else:
+                            chosen_ch = select_humain_chaman_2_1(obs_s, cfg, t_best)
                         state.set_humain_chaman_archetype(0, chosen_ch)
                         if telemetry is not None:
                             telemetry.record_player_decision(state, s)
                         if on_decision is not None:
-                            on_decision(
-                                state,
-                                DecisionRequest(
-                                    s,
-                                    DEC_HUMAIN_CHAMAN_2_1,
-                                    (CHAMAN_TAMBOUR, CHAMAN_CHANT),
-                                    {"tour": state.tour, "step": "2.1"},
-                                ),
-                                chosen_ch,
-                            )
+                            on_decision(state, dec_ch, chosen_ch)
                     if on_decision is not None:
                         on_decision(
                             state,
@@ -1557,6 +1575,7 @@ def resolve_step2_full_with_ticks(
                         t_best,
                         obs_s,
                         bel_s,
+                        scorer=scorer,
                         telemetry=telemetry,
                         on_decision=on_decision,
                     )

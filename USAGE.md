@@ -3,11 +3,12 @@
 ## 1. Lancer des simulations & études modulaires en français courant (exemples)
 Formulez simplement votre question de design ; la skill `run-campaign` génère le manifeste `campaigns/<nom>.json`, affiche un **devis clair en 5 lignes (`0,00 €` API LLM)** avant lancement et orchestre le tir :
 - **Comparatif CRN des 3 profils de Réglette `v7.0`** : *« Compare `PROFIL_A_V7`, `PROFIL_B_MEDIAN` et `PROFIL_C_V65` à graines appariées sur les 197 assises et `B0..B3`. »*
+- **Palette de choix & Agentivité stratégique par joueur** : *« Mesure sur les 197 assises la variété des choix dans l'instant et la capacité de chaque Peuple à orienter ses moteurs, ses moyens de défense et les fins de partie. »*
 - **Tuiles à blanc (solo, retrait LOO, synergie)** : *« Mesure le plancher solo, la perte au retrait et le levier synergique de chacune des 30 tuiles `v7.0` en paires CRN. »*
 - **Carrés `2×2` & moteurs** : *« Teste les carrés 2×2 des 15 lisières et compare les moteurs disjoints et les moteurs à tuiles-pivots seuls puis par ablation. »*
 - **197 assises, Ockham & parties remarquables** : *« Couvre les 197 assises de 3 à 6 joueurs sur `B0..B3`, audite les faux dilemmes > 90 % et extrais les parties remarquables. »*
 
-Modèles prêts à l'emploi : `campaigns/manifests/comparatif_reglette_v7_0.json` et `campaigns/manifests/smoke_comparatif_reglette_v7_0.json`.
+Modèles prêts à l'emploi : `campaigns/manifests/comparatif_reglette_v7_0.json`, `campaigns/manifests/audit_agentivite_v7_0.json` (+ variantes `smoke_*`).
 
 ## 2. Commandes utiles (`run_campaign.py`)
 - **Devis 5 lignes sans rien lancer (`0 €`)** : `uv run python run_campaign.py campaigns/<nom>.json --quote-only`

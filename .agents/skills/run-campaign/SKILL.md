@@ -1,14 +1,15 @@
 ---
 name: run-campaign
 description: >-
-  Lance des simulations de parties et répond aux questions d'équilibrage en français courant :
-  utiliser dès que l'auteur demande de tester une idée, simuler des parties, comparer les 3 profils
-  de Réglette v7.0, mener une étude Tuiles à blanc (solo, retrait LOO, carrés 2x2, moteurs),
-  couvrir les 197 assises, comparer B0..B3, auditer les faux dilemmes Ockham ou extraire des parties
-  remarquables.
+  Lance des simulations de parties et répond aux questions d'équilibrage et de profondeur stratégique
+  en français courant : utiliser dès que l'auteur demande de tester une idée, simuler des parties,
+  comparer les 3 profils de Réglette v7.0, mesurer la palette de choix et l'agentivité stratégique
+  d'un joueur ou d'un Peuple (parties jumelles à dés et partenaires constants), mener une étude
+  Tuiles à blanc (solo, retrait LOO, carrés 2x2, moteurs), couvrir les 197 assises, comparer B0..B3,
+  auditer les faux dilemmes Ockham ou extraire des parties remarquables.
 ---
 
-# Skill `run-campaign` — Campagnes Modulaires, Comparatif Réglette CRN & Cloud Batch Spot (`v7.0`)
+# Skill `run-campaign` — Campagnes Modulaires, Agentivité Stratégique, Comparatif Réglette CRN & Cloud Batch Spot (`v7.0`)
 
 ## 1. Traduction d'une Demande en Français Naturel vers un Manifeste `v7.0`
 
@@ -26,11 +27,14 @@ Traduire directement l'intention de l'auteur en un manifeste JSON dans `campaign
   - **`CUSTOM_VARIANTS`** : liste libre de variantes nommées `{variant_id, active_slots}`.
 
 ### B. Arsenal analytique mobilisable à la carte
+- **Étude d'Agentivité & de Palette Stratégique par Joueur (`campaign_kind: "AGENCY"` ou `"agency_study": {...}`)** :
+  - Mesure conjointement **(1) la largeur de la palette dans l'instant** (nombre moyen de familles d'intention simultanément crédibles en centi-arbres, taux de moments sur rail unique, dilemmes riches `≥ 2` familles, choix cosmétiques + rollouts appariés de vérification) et **(2) le pouvoir d'orientation sur parties jumelles** (table, dés et partenaires coopératifs `B2` fixés, en faisant varier le seul siège étudié sur 7 boussoles compétentes : `TEMOIN`, `PARADE_TERRAIN`, `PIEGES_EMBUSCADE`, `SABOTAGE_REFROIDISSEMENT`, `REVES_SOMMEIL`, `GARDIENS_EVEIL`, `REPOUSSE_ESSAIM` + référence passive `PASSIF_B0`).
+  - Options configurables : `"focus_peuples": "ALL"` (ou ex. `["M", "H"]`), `"compasses": "ALL_7"`, `"include_passive_baseline": true`, `"viability_drop_tol": 0.03`, `"viability_band_centitrees": 35.0`, `"palette_rollout_checks_per_game": 1`, `"max_seats_per_rep": 2` (`0` = tous les sièges ciblés de la table). Modèles prêts à l'emploi : `campaigns/manifests/audit_agentivite_v7_0.json` et `campaigns/manifests/smoke_agentivite_v7_0.json`.
 - **Couverture exhaustive des `197` assises** : `"table_selection": "ALL_197_ASSISES"` (avec `"reps_per_assise": K`) ou `"BENCHMARK_ASSISES"` (assises repères rapides) ou `"BALANCED_CIRCLES"` (cercles miroirs équilibrés `3..6` joueurs).
 - **Spectre complet des bots (`B0` → `B3`)** : `"bots": ["B0", "B1", "B2", "B2_OPEN", "B3"]`. Pour contenir le coût de `B3` (IS-MCTS) tout en gardant un appariement CRN strict face à `B2` pour mesurer l'avantage planificateur `B3 - B2 <= 2,5 pts`, configurer `"b3_config": {"reps_cap_per_table": 16, "n_determinizations": 2, "max_candidates": 4, "horizon_turns": 2}`.
 - **Audit Ockham (`delta == 0`)** : `"include_v64_ockham_audit": true` enregistre sans altérer la partie tous les choix internes et embranchements d'effets de tuiles pour signaler tout faux dilemme (`> 90 %`).
-- **Extraction automatique de parties remarquables (`human_trace_1.0`)** : `"extract_remarkable_traces": {"enabled": true, "max_games": 8}` sélectionne et rejoue les parties les plus instructives dans `docs/traces/traces_<nom>.jsonl`, directement ouvrable hors-ligne dans `docs/human_logger.html`.
-- **Suite orchestrée multi-étapes (`campaign_suite`)** : chaîner plusieurs études complémentaires dans un seul manifeste (`"manifest_type": "campaign_suite"`, `"stages": [...]`), avec reprise par étape et rapport maître consolidé. Modèles prêts à l'emploi : `campaigns/manifests/comparatif_reglette_v7_0.json` et `campaigns/manifests/smoke_comparatif_reglette_v7_0.json`.
+- **Extraction automatique de parties remarquables (`human_trace_1.0`)** : `"extract_remarkable_traces": {"enabled": true, "max_games": 8}` sélectionne et rejoue les parties les plus instructives (ou les paires de parties jumelles contrastées lorsque `agency_study` est actif) dans `docs/traces/traces_<nom>.jsonl`, directement ouvrable hors-ligne dans `docs/human_logger.html`.
+- **Suite orchestrée multi-étapes (`campaign_suite`)** : chaîner plusieurs études complémentaires dans un seul manifeste (`"manifest_type": "campaign_suite"`, `"stages": [...]`), avec reprise par étape et rapport maître consolidé. Modèles prêts à l'emploi : `campaigns/manifests/comparatif_reglette_v7_0.json`, `campaigns/manifests/smoke_comparatif_reglette_v7_0.json`, `campaigns/manifests/audit_agentivite_v7_0.json` et `campaigns/manifests/smoke_agentivite_v7_0.json`.
 
 ---
 

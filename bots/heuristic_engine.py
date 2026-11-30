@@ -123,6 +123,7 @@ __all__ = (
     "play_game_b1",
     "play_game_b2",
     "play_game_b2_open",
+    "score_decision_options_centitrees",
     "score_target_b1",
     "score_target_b2",
 )
@@ -1834,6 +1835,408 @@ def choose_b2_open(state: GameState, decision: DecisionRequest) -> Any:
         finally:
             state.paravents_ouverts = saved
     return BotB2.choose(obs, decision, state.cfg)
+
+
+def score_decision_options_centitrees(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    belief: BeliefSummary,
+    decision: DecisionRequest,
+    *,
+    scorer: Any | None = None,
+) -> list[float]:
+    """Évalue toutes les options légales d'une décision en centi-arbres (`100.0` = 1 arbre marginal)."""
+    opts = decision.options
+    if not opts:
+        return []
+    eff_scorer = score_target_b2 if scorer is None else scorer
+    dtype = decision.decision_type
+
+    if dtype == DEC_POSE_DEFENSEUR_1:
+        return [
+            -250.0
+            if (isinstance(opt, tuple) and opt and opt[0] == "PASSER_IMPASSE")
+            else float(eff_scorer(obs, cfg, belief, opt, True))
+            for opt in opts
+        ]
+
+    if dtype == DEC_POSE_DEFENSEUR_2:
+        out_2: list[float] = []
+        for opt in opts:
+            if isinstance(opt, tuple) and len(opt) >= 2 and opt[1] is not None:
+                sc_b = float(eff_scorer(obs, cfg, belief, opt[1], False))
+                if opt[0] == "POSER_DEFINITIF" and cfg.max_revision_passes > 0:
+                    sc_b -= 15.0
+                out_2.append(sc_b)
+            elif isinstance(opt, tuple) and opt and opt[0] in ("GARDER_REFLEXION", "VERROUILLER_DEFINITIF"):
+                out_2.append(300.0)
+            else:
+                out_2.append(float(eff_scorer(obs, cfg, belief, opt, False)))
+        return out_2
+
+    if dtype == DEC_REVISION_DEFENSEUR_2:
+        out_r: list[float] = []
+        for opt in opts:
+            if isinstance(opt, tuple) and opt[0] in ("DEPLACER_REFLEXION", "DEPLACER_DEFINITIF"):
+                out_r.append(float(eff_scorer(obs, cfg, belief, opt[1], False)))
+            else:
+                out_r.append(520.0)
+        return out_r
+
+    if dtype == DEC_OISEAU_CHOIX_JETON_1_1:
+        out_j: list[float] = []
+        for cand_c in opts:
+            ci = int(cand_c)
+            if ci in (CARD_SABOTAGE, CARD_ECAILLE):
+                out_j.append(165.0)
+            elif 1 <= ci <= 2 * obs.n_players:
+                rm, mt = unpack_machine_card(ci)
+                pos_m, _ = obs.machine_pos_status(rm, mt)
+                red_m = obs.machine_effective_rouges(rm, mt)
+                arbres_m = obs.parcel_arbres(rm, pos_m) if pos_m > 0 else 0
+                out_j.append(
+                    -25.0 * pos_m
+                    - 20.0 * red_m
+                    - (15.0 if mt == MACHINE_BULLDOZER else 0.0)
+                    - 8.0 * arbres_m
+                )
+            else:
+                out_j.append(50.0)
+        return out_j
+
+    if dtype == DEC_OISEAU_CHOIX_DE_1_3:
+        own_h = obs.hand_of(obs.observer_seat)
+        c_o = own_h.card
+        out_d: list[float] = []
+        for rk in opts:
+            ri = int(rk)
+            t_c, t_bugs = obs.tactique_code_bugs(ri - 1)
+            if c_o is not None and 1 <= c_o <= 2 * obs.n_players:
+                rm, mt_o = unpack_machine_card(c_o)
+                pos_m, st_m = obs.machine_pos_status(rm, mt_o)
+                raw_t = (
+                    resolve_tactique_targets_obs(obs, cfg, rm, pos_m, ri)
+                    if (st_m == MACHINE_STATUS_NORMAL and pos_m > 0)
+                    else ()
+                )
+                if is_reve_code(t_c):
+                    if obs.reve_activation_defenders(ri) >= 1:
+                        out_d.append(340.0)
+                    elif is_r7_active_at_rank_obs(obs, cfg, ri):
+                        out_d.append(max(195.0, -_atomic_rank_danger(obs, cfg, rm, mt_o, ri) + 35.0))
+                    else:
+                        out_d.append(195.0)
+                elif st_m == MACHINE_STATUS_NORMAL and pos_m > 0 and not raw_t:
+                    out_d.append(225.0)
+                else:
+                    out_d.append(-_atomic_rank_danger(obs, cfg, rm, mt_o, ri) + (20.0 if t_bugs >= 1 else 0.0))
+            elif is_reve_code(t_c):
+                out_d.append(195.0)
+            else:
+                out_d.append(-_tactique_danger(ri, obs.tour, 1, cfg=cfg))
+        return out_d
+
+    if dtype == DEC_SABOTAGE_CIBLE_3_2:
+        r7_active = is_tile_text_active(cfg, "R7") and ("R7" in cfg.lisiere_slots)
+        out_s: list[float] = []
+        for cand in opts:
+            r_m, mt_m = int(cand[0]), int(cand[1])
+            pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
+            r_tok = obs.machines[r_m * 2 + mt_m].rouges
+            card_c = machine_card_code(r_m, mt_m)
+            active_rk = 0
+            for s_h in range(obs.n_players):
+                hh = obs.hand_of(s_h)
+                if hh.card == card_c:
+                    rk_h = (
+                        hh.bound_tactique
+                        if (hh.bound_tactique is not None and is_tactique_code(hh.bound_tactique))
+                        else (hh.lecture_m or 0)
+                    )
+                    if 1 <= rk_h <= TRACK_LEN:
+                        active_rk = rk_h
+                    break
+            if r_tok >= 1:
+                sc_s = 180.0 + _machine_danger_score(obs, cfg, r_m, mt_m, prefer_assaut_flip=True)
+                if st_m == MACHINE_STATUS_RATISSAGE:
+                    sc_s += 140.0
+                elif active_rk > 0 and not (
+                    is_tactique_charge(active_rk, obs.tour)
+                    or is_r8_charge_at_rank_obs(obs, cfg, active_rk)
+                ):
+                    sc_s += 95.0
+                elif active_rk > 0:
+                    sc_s += 20.0
+                else:
+                    sc_s -= 40.0
+            else:
+                sc_s = 175.0 + _machine_danger_score(obs, cfg, r_m, mt_m) + pos_m * 35.0
+                if pos_m == cfg.p_max:
+                    sc_s += 145.0
+                elif pos_m == cfg.p_max - 1:
+                    sc_s += 80.0
+                if active_rk > 0:
+                    spec_a = cfg.tactique_spec(active_rk)
+                    if spec_a.avancee > 0 and pos_m >= cfg.p_max - 1:
+                        sc_s += 95.0
+                if obs.duel_state == (DUEL_DEFI, r_m, pos_m) and r7_active:
+                    sc_s += 160.0
+            out_s.append(sc_s * 0.45)
+        return out_s
+
+    if dtype == DEC_HUMAIN_CHAMAN_2_1:
+        own_h = obs.hand_of(obs.observer_seat)
+        own_hits_reve = (
+            own_h.card is not None
+            and 1 <= own_h.card <= 2 * obs.n_players
+            and own_h.lecture_m is not None
+            and obs.reve_at_case(own_h.lecture_m) > 0
+        )
+        reves_on = sum(1 for c_r in range(1, TRACK_LEN + 1) if obs.reve_at_case(c_r) > 0)
+        out_ch: list[float] = []
+        for opt in opts:
+            if opt == CHAMAN_CHANT:
+                out_ch.append(165.0 if own_hits_reve else (120.0 if reves_on >= 1 else 75.0))
+            elif opt == CHAMAN_TAMBOUR:
+                out_ch.append(135.0)
+            else:
+                out_ch.append(80.0)
+        return out_ch
+
+    if dtype == DEC_MAMMIFERE_DUEL_2:
+        r_d = int(decision.context.get("ray", obs.observer_seat))
+        p_d = int(decision.context.get("p", 1))
+        idx_d = r_d * MAX_P + (p_d - 1)
+        duel_st = obs.duel_state[0]
+        s_pr = belief.parcel_strike_prob[idx_d]
+        out_du: list[float] = []
+        for opt in opts:
+            if opt == "POSER_DUEL_DEFI":
+                if duel_st == DUEL_TERRITOIRE_TENU:
+                    out_du.append(45.0)
+                else:
+                    out_du.append(105.0 + 95.0 * s_pr + (25.0 if duel_st == 0 else 0.0))
+            else:
+                out_du.append(115.0 if duel_st == DUEL_TERRITOIRE_TENU else 95.0)
+        return out_du
+
+    if dtype == DEC_OISEAU_VIGIE_2:
+        best_v = select_best_vigie_target(obs, cfg, belief, allowed_opts=opts)
+        out_v: list[float] = []
+        for opt in opts:
+            if opt == best_v and opt != "PASSER":
+                out_v.append(155.0)
+            elif opt == "PASSER":
+                out_v.append(125.0 if best_v == "PASSER" else 95.0)
+            elif isinstance(opt, tuple) and len(opt) >= 2:
+                out_v.append(122.0)
+            else:
+                out_v.append(90.0)
+        return out_v
+
+    if dtype == DEC_REPTILE_POSE_CROC_3_2:
+        out_cr: list[float] = []
+        for rp in opts:
+            r_c, p_c = int(rp[0]), int(rp[1])
+            idx_c = r_c * MAX_P + (p_c - 1)
+            defs_c = obs.parcel_defenseurs(r_c, p_c) + obs.parcel_insectes(r_c, p_c)
+            seuil_c = belief.parcel_expected_seuil[idx_c]
+            uncovered = 90.0 if defs_c < seuil_c else 15.0
+            no_trap = 55.0 if obs.parcel_piege(r_c, p_c) == PIEGE_AUCUN else 10.0
+            arbres_c = obs.parcel_arbres(r_c, p_c) * 32.0
+            bulldo_b = 50.0 * belief.parcel_bulldo_prob[idx_c]
+            nid_b = 40.0 if obs.parcel_has_nid(r_c, p_c) else 0.0
+            out_cr.append(uncovered + no_trap + arbres_c + bulldo_b + nid_b)
+        return out_cr
+
+    if dtype == DEC_PIEGE_ACCALMIE_5_2:
+        ray = int(decision.context.get("ray", decision.decideur))
+        out_pa: list[float] = []
+        for cand_raw in opts:
+            cand_p = int(cand_raw)
+            arbres = obs.parcel_arbres(ray, cand_p)
+            souches = obs.parcel_souches(ray, cand_p)
+            sc = 25.0 + arbres * 38.0 + souches * 8.0 + cand_p * 10.0
+            if obs.parcel_has_nid(ray, cand_p):
+                sc += 95.0
+            for mt_q in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                mp_q, ms_q = obs.machine_pos_status(ray, mt_q)
+                if ms_q != MACHINE_STATUS_RETIRED and mp_q > 0:
+                    dist = abs(cand_p - mp_q)
+                    if dist == 1:
+                        sc += 75.0 + 18.0 * obs.machine_effective_rouges(ray, mt_q)
+                    elif dist == 2:
+                        sc += 35.0
+                    else:
+                        sc += 12.0
+            out_pa.append(sc)
+        return out_pa
+
+    if dtype == DEC_CHOIX_CIBLE_REVE_3_2:
+        max_len = max((len(c) for c in opts if isinstance(c, tuple)), default=0)
+        out_rv: list[float] = []
+        for combo in opts:
+            if not isinstance(combo, tuple):
+                out_rv.append(0.0)
+                continue
+            sc_c = float(len(combo)) * 120.0 - float(max_len - len(combo)) * 90.0
+            for s_i in combo:
+                sc_c += _seat_machine_danger(obs, cfg, int(s_i)) * 0.25
+            out_rv.append(sc_c)
+        return out_rv
+
+    if dtype == DEC_ENRACINEMENT_6_1:
+        reves_on = sum(1 for c_r in range(1, TRACK_LEN + 1) if obs.reve_at_case(c_r) > 0)
+        g_cnt = obs.count_gardiens_on_track()
+        req_eveil = cfg.nb_animaux_sauvages + 1
+        rem_turns_after = max(0, 8 - obs.tour)
+        out_en: list[float] = []
+        for opt in opts:
+            if opt == "PASSER":
+                out_en.append(0.0)
+                continue
+            sl_idx = int(opt)
+            tid_rt, _, _ = obs.lisiere_tile_info(sl_idx)
+            fam_rt, orig_p, vois_p = SYNERGY_META[tid_rt]
+            if obs.tour < 5:
+                out_en.append(-85.0)
+                continue
+            if fam_rt == FAMILLE_REVE and obs.tour <= 6 and reves_on <= max(2, cfg.total_reves_partie):
+                out_en.append(-120.0)
+                continue
+            if tid_rt.startswith("G") and cfg.nb_animaux_sauvages >= 1 and obs.tour <= 6 and g_cnt <= req_eveil:
+                out_en.append(-120.0)
+                continue
+            motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_rt]
+            a_orig = 2 if motif == "[2]" else 1
+            a_vois = 1 if motif == "[1+1]" else 0
+            s_orig = cfg.seat_of_peuple(orig_p)
+            s_vois = cfg.seat_of_peuple(vois_p)
+            sch_o = (
+                sum(
+                    obs.parcel_souches(s_orig, p_s)
+                    for p_s in range(1, cfg.p_max + 1)
+                    if not obs.is_route(s_orig, p_s)
+                )
+                if s_orig is not None
+                else 0
+            )
+            sch_v = (
+                sum(
+                    obs.parcel_souches(s_vois, p_s)
+                    for p_s in range(1, cfg.p_max + 1)
+                    if not obs.is_route(s_vois, p_s)
+                )
+                if s_vois is not None
+                else 0
+            )
+            eff_g = min(sch_o, a_orig) + min(sch_v, a_vois)
+            if eff_g <= 0:
+                out_en.append(-140.0)
+                continue
+            opp_cost = (65.0 if is_tile_text_active(cfg, tid_rt) else 30.0) * float(rem_turns_after)
+            if fam_rt == FAMILLE_CROISSANCE and rem_turns_after >= 2:
+                opp_cost += 60.0
+            out_en.append(100.0 * float(eff_g) - opp_cost + (35.0 if obs.tour == 7 else 0.0))
+        return out_en
+
+    if dtype == DEC_EFFET_TUILE:
+        return [
+            _score_effect_option(obs, cfg, belief, decision, opt, is_b2=True) * 0.42
+            for opt in opts
+        ]
+
+    if dtype == DEC_ORDRE_CONSTRUCTION_3_1:
+        res_val, trig_vals = _compute_b2_resource_and_trigger_values(obs, cfg, belief)
+        return [
+            _score_tile_construction_b2(obs, cfg, obs.lisiere_tile_info(int(sl))[0], res_val, trig_vals)
+            for sl in opts
+        ]
+
+    if dtype == DEC_CHOIX_CASE_GARDIEN:
+        has_ins_peuple = cfg.has_insectes_peuple
+        sab_tot = (
+            obs.sabotage_deck_count
+            + obs.sabotage_pending_count
+            + obs.ecaille_deck_count
+            + obs.ecaille_pending_count
+        )
+        reves_on = sum(1 for c2 in range(1, TRACK_LEN + 1) if obs.reve_at_case(c2) > 0)
+        case_weights = {
+            TRIG_SABOTAGE: 88.0 if sab_tot >= 2 else (78.0 if sab_tot >= 1 else 58.0),
+            TRIG_REVE: 20.0 if cfg.total_reves_partie == 0 else (86.0 if reves_on >= 1 else 70.0),
+            TRIG_INSECTE: 92.0 if has_ins_peuple else 20.0,
+            TRIG_PIEGEAGE: 84.0,
+            TRIG_PARADE: 96.0,
+            TRIG_ALERTE: 72.0,
+        }
+        tid = str(decision.context.get("tile_id", ""))
+        allowed = GARDIEN_ALLOWED_ICONS.get(tid, ())
+        if allowed and is_tile_text_active(cfg, tid):
+            case_weights[allowed[0]] = case_weights.get(allowed[0], 50.0) + 28.0
+        return [case_weights.get(int(c), 50.0) for c in opts]
+
+    if dtype == DEC_PLACEMENT_NID_3_1:
+        out_pn: list[float] = []
+        for rp in opts:
+            r_n, p_n = int(rp[0]), int(rp[1])
+            idx = r_n * MAX_P + (p_n - 1)
+            safety = -120.0 * belief.parcel_strike_prob[idx]
+            intact_b = 35.0 if obs.parcel_souches(r_n, p_n) == 0 else 0.0
+            out_pn.append(p_n * 42.0 + obs.parcel_arbres(r_n, p_n) * 14.0 + intact_b + safety)
+        return out_pn
+
+    if dtype == DEC_LIBERATION_BATISSEUR_3_1:
+        return [
+            float(eff_scorer(obs, cfg, belief, ("FORET", int(opt[2]), int(opt[3])), False))
+            for opt in opts
+        ]
+
+    if dtype == DEC_LIBERATION_DEPOT_3_1:
+        return [
+            float(eff_scorer(obs, cfg, belief, ("FORET", int(opt[0]), int(opt[1])), False))
+            for opt in opts
+        ]
+
+    if dtype == DEC_DEPLOIEMENT_NID_4_2:
+        nid_r = int(decision.context.get("ray", 0))
+        nid_p = int(decision.context.get("p", 1))
+        nid_tid = str(decision.context.get("tile_id", ""))
+        total_bugs = sum(obs.tactique_code_bugs(c_b)[1] for c_b in range(TRACK_LEN))
+        g_ins_up = obs.gardien_upright_at_case(TRIG_INSECTE)
+        out_dn: list[float] = []
+        for mv in opts:
+            mk = mv[0]
+            if mk == "BUG":
+                c_num = int(mv[1])
+                t_code, t_bugs = obs.tactique_code_bugs(c_num - 1)
+                if nid_tid == "M5" and is_reve_code(t_code) and is_tile_text_active(cfg, "M5"):
+                    out_dn.append(240.0)
+                elif is_tactique_code(t_code) and t_bugs == 0:
+                    base_b = 175.0 if total_bugs == 0 else (145.0 if total_bugs == 1 else 95.0)
+                    out_dn.append(base_b + (25.0 if cfg.tactique_spec(t_code).avancee > 0 else 10.0))
+                else:
+                    out_dn.append(55.0)
+            elif mk == "FORET":
+                dr, dp = int(mv[1]), int(mv[2])
+                d_idx = dr * MAX_P + (dp - 1)
+                d_defs = obs.parcel_defenseurs(dr, dp)
+                d_ins = obs.parcel_insectes(dr, dp)
+                d_seuil = belief.parcel_expected_seuil[d_idx]
+                has_p_dst = obs.parcel_piege(dr, dp) == PIEGE_ACTIF
+                if not has_p_dst and belief.parcel_strike_prob[d_idx] >= 0.50 and (d_defs + d_ins) < d_seuil:
+                    out_dn.append(255.0 + (25.0 if g_ins_up else 0.0) if (d_defs + d_ins + 1) >= d_seuil else 175.0)
+                elif nid_tid == "M2" and dr == nid_r and dp == nid_p and not obs.ray_has_personal_trap(nid_r) and (d_defs + d_ins) < 2:
+                    out_dn.append(215.0)
+                elif dr == nid_r and dp == nid_p and d_ins < 2:
+                    out_dn.append(195.0)
+                else:
+                    out_dn.append(135.0 if dp >= nid_p else 75.0)
+            else:
+                out_dn.append(50.0)
+        return out_dn
+
+    return [100.0 for _ in opts]
 
 
 def _play_game_cooperative(

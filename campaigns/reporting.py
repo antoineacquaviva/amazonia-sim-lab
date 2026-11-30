@@ -14,6 +14,11 @@ import json
 import math
 from typing import Any
 
+from campaigns.strategic_agency import (
+    compact_agency_for_executive_digest,
+    estimate_agency_extra_games_for_unit,
+    render_strategic_agency_markdown_sections,
+)
 from campaigns.v65_comparison import render_v65_vs_v64_markdown_sections
 from campaigns.v70_reglette_comparison import render_v70_reglette_markdown_sections
 
@@ -50,9 +55,12 @@ def estimate_campaign_cost_and_duration(
     total_core_sec = 0.0
     b3_games = 0
     total_games = 0
+    agency_extra_games = 0
     for u in units:
         g = int(u.get("n_games", 0))
+        ag_extra = estimate_agency_extra_games_for_unit(u)
         total_games += g
+        agency_extra_games += ag_extra
         b = str(u.get("bot", "B2")).upper()
         if b == "B3":
             b3_games += g
@@ -67,6 +75,8 @@ def estimate_campaign_cost_and_duration(
         else:
             gps = _GPS_PER_CORE_B2_MACRO
         total_core_sec += float(g) / max(0.2, gps)
+        if ag_extra > 0:
+            total_core_sec += float(ag_extra) / _GPS_PER_CORE_B2_MACRO
 
     eff_tasks = max(1, min(tasks, max(1, len(units))))
     eff_cores = max(1, eff_tasks * max(1, workers))
@@ -84,6 +94,8 @@ def estimate_campaign_cost_and_duration(
 
     return {
         "total_games": total_games,
+        "agency_twin_games": agency_extra_games,
+        "effective_total_games": total_games + agency_extra_games,
         "b3_games": b3_games,
         "total_units": len(units),
         "effective_tasks": eff_tasks,
@@ -166,6 +178,10 @@ def format_campaign_quote_5_lines(
         comp_txt = f"Profil unique `{plan.get('base_bundle_id', 'STANDARD_A')}` (Mode {plan.get('mode')})"
 
     extras: list[str] = []
+    ag_plan = plan.get("agency_study") or {}
+    if isinstance(ag_plan, dict) and ag_plan.get("enabled"):
+        n_comp = len(ag_plan.get("compasses") or ())
+        extras.append(f"Agentivité & Palette ({n_comp} boussoles)")
     if plan.get("micro_forks"):
         extras.append(f"Micro-forks v6.4 ({len(plan.get('fork_families', ()))} familles)")
     if plan.get("include_v64_ockham_audit"):
@@ -198,8 +214,14 @@ def format_campaign_quote_5_lines(
     line1 = f"1. Objectif      : {desc}"
     line2 = f"2. Étude         : {comp_txt}"
     line3 = f"3. Tables & bots : {p_str} ({tbl_lbl}) | Bots {bots_str}"
+    ag_twins = int(est.get("agency_twin_games", 0))
+    vol_str = (
+        f"{est['total_games']:,} parties + {ag_twins:,} jumelles ({est['total_units']} unités)"
+        if ag_twins > 0
+        else f"{est['total_games']:,} parties ({est['total_units']} unités)"
+    )
     line4 = (
-        f"4. Volume & durée: {est['total_games']:,} parties ({est['total_units']} unités) | "
+        f"4. Volume & durée: {vol_str} | "
         f"Durée {_format_duration_fr(est['est_wall_sec'])}"
     ).replace(",", " ")
     line5 = f"5. Infra & coût  : {infra_lbl} | Cloud ~{est['est_cost_eur']:.2f} € | API LLM 0,00 €"
@@ -442,6 +464,38 @@ def generate_balancing_alerts(digest: dict[str, Any]) -> list[dict[str, str]]:
         dv_alt = (c64.get("alteration") or {}).get("mean_delta_v")
         if isinstance(dv_alt, (int, float)) and dv_alt <= -0.005:
             _add("warn", "FORK_ALTERATION_NEG", f"Altération négative en fork causal ({dv_alt*100:+.2f} pts).")
+
+    # Étude d'Agentivité & de Palette Stratégique par Joueur (v7.0)
+    strat_ag = digest.get("strategic_agency") or {}
+    if isinstance(strat_ag, dict) and strat_ag.get("global_agency"):
+        gp_a = strat_ag.get("global_palette") or {}
+        ga_a = strat_ag.get("global_agency") or {}
+        rail_pct = gp_a.get("pct_forced_rail")
+        v_fams = gp_a.get("mean_viable_families")
+        cosm_pct = gp_a.get("pct_cosmetic_choices")
+        if isinstance(rail_pct, (int, float)) and rail_pct > 75.0:
+            _add("danger", "PALETTE_RAIL_CRITIQUE", f"Palette instantanée très contrainte : {rail_pct:.1f} % des décisions multi-familles sont sur rail unique.")
+        elif isinstance(rail_pct, (int, float)) and rail_pct > 55.0:
+            _add("warn", "PALETTE_RAIL_ELEVE", f"Moments sur rail unique fréquents ({rail_pct:.1f} % > 55 %, {v_fams} familles crédibles/décision).")
+        if isinstance(cosm_pct, (int, float)) and cosm_pct > 25.0:
+            _add("warn", "CHOIX_COSMETIQUES_ELEVES", f"Part élevée de choix purement cosmétiques ({cosm_pct:.1f} % > 25 %).")
+
+        steer_pct = ga_a.get("pct_ending_steerable")
+        if mode >= 4 and isinstance(steer_pct, (int, float)) and steer_pct < 10.0 and int(ga_a.get("n_seat_clusters", 0)) >= 8:
+            _add("warn", "FINS_PEU_ORIENTABLES", f"Faible orientabilité individuelle des fins ({steer_pct:.1f} % < 10 % à dés identiques).")
+        lev_pts = ga_a.get("mean_skill_leverage_pts")
+        if isinstance(lev_pts, (int, float)) and lev_pts < 3.0 and int(ga_a.get("n_seat_clusters", 0)) >= 8:
+            _add("warn", "LEVIER_JOUEUR_FAIBLE", f"Influence individuelle limitée sur le score final (+{lev_pts:.2f} pts < 3,0 pts vs jeu passif).")
+
+        for p_code, p_ag in (strat_ag.get("by_peuple") or {}).items():
+            if not isinstance(p_ag, dict) or int(p_ag.get("n_seat_clusters", 0)) < 4:
+                continue
+            mv_c = p_ag.get("mean_viable_compasses")
+            sr_c = p_ag.get("pct_single_rail_eq1")
+            if isinstance(mv_c, (int, float)) and mv_c < 2.2:
+                _add("warn", f"PEUPLE_ETROIT_{p_code}", f"Peuple {p_ag.get('label_fr', p_code)} ({p_code}) : seulement {mv_c:.2f} boussoles viables sur 7.")
+            elif isinstance(sr_c, (int, float)) and sr_c > 35.0:
+                _add("warn", f"PEUPLE_MONORAIL_{p_code}", f"Peuple {p_ag.get('label_fr', p_code)} ({p_code}) : enfermé sur une seule voie dans {sr_c:.1f} % des donnes.")
 
     # Alimenter aussi per-tile `alerts` dans `tile_metrics` si présent
     tm = digest.get("tile_metrics")
@@ -813,6 +867,24 @@ def build_executive_digest(
         if len(json.dumps(cand_v70, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
             exec_d = cand_v70
 
+    strat_ag_full = enriched.get("strategic_agency")
+    if isinstance(strat_ag_full, dict) and strat_ag_full.get("global_agency"):
+        ag_exec = compact_agency_for_executive_digest(strat_ag_full)
+        cand_ag = dict(exec_d)
+        cand_ag["strategic_agency_summary"] = ag_exec
+        if len(json.dumps(cand_ag, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
+            exec_d = cand_ag
+        else:
+            ag_slim = {
+                "global_palette": ag_exec.get("global_palette"),
+                "global_agency": ag_exec.get("global_agency"),
+                "by_peuple": ag_exec.get("by_peuple"),
+            }
+            cand_ag2 = dict(exec_d)
+            cand_ag2["strategic_agency_summary"] = ag_slim
+            if len(json.dumps(cand_ag2, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
+                exec_d = cand_ag2
+
     return exec_d
 
 
@@ -1133,5 +1205,10 @@ def render_campaign_markdown_report(
     v70_reg_lines = render_v70_reglette_markdown_sections(digest)
     if v70_reg_lines:
         lines.extend(v70_reg_lines)
+
+    # 12. Étude d'Agentivité & de Palette Stratégique par Joueur (si présent)
+    strat_ag_lines = render_strategic_agency_markdown_sections(digest)
+    if strat_ag_lines:
+        lines.extend(strat_ag_lines)
 
     return "\n".join(lines).rstrip() + "\n"
