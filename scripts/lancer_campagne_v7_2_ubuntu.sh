@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lanceur local multi-cœurs PyPy 3.11 sur Ubuntu Linux pour la campagne factorielle v7.2
-# (24 822 parties / 49 644 lectures d'horizon sur les 197 assises canoniques, 0 € Cloud, 0 € API LLM).
+# (49 644 parties / 99 288 lectures d'horizon sur les 197 assises canoniques, 0 € Cloud, 0 € API LLM).
 #
 # Usage :
 #   ./scripts/lancer_campagne_v7_2_ubuntu.sh                 # Tous les cœurs CPU détectés ($(nproc))

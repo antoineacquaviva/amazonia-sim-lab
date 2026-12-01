@@ -856,7 +856,7 @@ def test_v7_2_campaign_pipeline_end_to_end_tmp_path(
     assert "P5_12233__CHARGE_SYSTEMATIC" in md_report
     assert "P5_12223__CHARGE_SYSTEMATIC_PURE_ENGRAVED" in md_report
 
-    # Vérifier aussi que le manifeste de production campagne_v7_2_double_horizon.json résout exactement 24 822 parties
+    # Vérifier aussi que le manifeste de production campagne_v7_2_double_horizon.json résout exactement 49 644 parties
     prod_manifest_path = (
         Path(__file__).resolve().parents[1]
         / "campaigns"
@@ -866,7 +866,7 @@ def test_v7_2_campaign_pipeline_end_to_end_tmp_path(
     prod_manifest = json.loads(prod_manifest_path.read_text(encoding="utf-8"))
     prod_plan = resolve_manifest_plan(prod_manifest)
     assert len(prod_plan["profile_variants"]) == 6
-    assert prod_plan["total_games"] == 24822
+    assert prod_plan["total_games"] == 49644
 
     traces_file = tmp_path / "docs_traces" / "traces_test_v72_e2e_tmp.jsonl"
     if traces_file.exists():

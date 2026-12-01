@@ -6,7 +6,7 @@
   "seed": 20261202,
   "player_counts": [3, 4, 5, 6],
   "table_selection": "ALL_197_ASSISES",
-  "reps_per_assise": 5,
+  "reps_per_assise": 10,
   "bots": ["B0", "B1", "B2", "B2_OPEN", "B3"],
   "reglette_profile": "PROFIL_A_V7",
   "bonus_draw_mode": "MAX_2D6",
@@ -23,7 +23,7 @@
   "continue_after_early_victory": true,
   "reference_variant_id": "P5_12233__CHARGE_V7_0",
   "b3_config": {
-    "reps_cap_per_table": 1,
+    "reps_cap_per_table": 2,
     "n_determinizations": 2,
     "max_determinizations": 4,
     "max_candidates": 4,
@@ -37,9 +37,9 @@
     "max_games": 18
   },
   "spot_resilience": {
-    "workers": 3,
+    "workers": 8,
     "tasks": 1,
-    "checkpoint_every": 25
+    "checkpoint_every": 100
   },
   "report_output": {
     "executive_max_bytes": 34000

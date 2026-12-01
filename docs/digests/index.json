@@ -2,6 +2,19 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "campagne_v7_2_double_horizon",
+      "label": "Campagne factorielle Sandbox v7.2 (2x3 = 6 variantes CRN) sur les 197 assises canoniques (3J-6J), catalogue 30 tuiles v7.0 inchangé, Réglette nominale PROFIL_A_V7, socle commun v7.2 (pioche supplémentaire MAX_2D6 à l'ouverture + rappel payant d'une tuile construite en Repousse par 2 Défenseurs en frontière, 0 Repousse gratuite au ménage) et double horizon actif (Jeu Édité Sommeil/Éveil + Poursuite jusqu'au Tour 8) : 2 profils de piste à 5 parcelles (P5_12233 11 arbres/J vs P5_12223 10 arbres/J) x 3 dynamiques Rouge/Bleu en Mode Charge (CHARGE_V7_0 témoin, CHARGE_SYSTEMATIC cible v7.2, CHARGE_SYSTEMATIC_PURE_ENGRAVED chiffre gravé pur en Charge) sur l'échelle complète B0..B3 (49644 parties)",
+      "file": "digest_campagne_v7_2_double_horizon.json",
+      "campaign": "campagne_v7_2_double_horizon",
+      "generated_at_utc": "2026-12-01T17:44:35Z",
+      "total_games": 49644,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 14,
+      "report_md": "docs/rapports/rapport_campagne_v7_2_double_horizon.md",
+      "traces_jsonl": "docs/traces/traces_campagne_v7_2_double_horizon.jsonl"
+    },
+    {
       "id": "campagne_v7_1_double_horizon",
       "label": "Campagne factorielle Sandbox v7.1 (2x3 = 6 variantes CRN) sur les 197 assises canoniques (3J-6J), catalogue 30 tuiles v7.0 inchangé et Réglette nominale PROFIL_A_V7, en mode à double horizon actif (Jeu Édité à arrêt anticipé Sommeil/Éveil + Poursuite artificielle jusqu'au Tour 8) : 2 profils de rayons (P5_12233 11 arbres/J vs P4_1233 9 arbres/J) x 3 régimes d'attaque supplémentaire (NONE, 1D6, MAX_2D6) sur l'échelle complète B0..B3 (24822 parties)",
       "file": "digest_campagne_v7_1_double_horizon.json",
