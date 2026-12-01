@@ -172,15 +172,17 @@ def evaluate_horizon_state(state: GameState) -> float:
                     else 0
                 )
                 assets += 0.016 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
-        for rk in range(TRACK_LEN):
-            code = state.get_tactique_at_rank(rk)
-            if is_reve_code(code):
-                assets += 0.010 * (TRACK_LEN - rk) / TRACK_LEN
+        post_ev = state.post_early_victory
+        if not post_ev:
+            for rk in range(TRACK_LEN):
+                code = state.get_tactique_at_rank(rk)
+                if is_reve_code(code):
+                    assets += 0.010 * (TRACK_LEN - rk) / TRACK_LEN
         if cfg.nb_animaux_sauvages >= 1:
             g_cnt = state.count_gardiens_on_track()
             if g_cnt >= 1:
-                assets += min(0.030, 0.010 * g_cnt)
-            if g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
+                assets += min(0.015 if post_ev else 0.030, (0.005 if post_ev else 0.010) * g_cnt)
+            if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
                 assets += 0.015
 
     return tree_ratio + assets - danger

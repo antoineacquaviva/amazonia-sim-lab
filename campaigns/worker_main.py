@@ -57,18 +57,20 @@ from campaigns.strategic_agency import (
     parse_agency_study_config,
     run_agency_unit_pass,
 )
-from engine.core_engine import ensure_builtin_migration_registered
+from engine.core_engine import ensure_builtin_migration_registered, get_edited_game_over
 from engine.effects.registry import list_registered_tiles
 from engine.primitives import CAUSE_REVE_RANG_1, CAUSE_REVEIL_GARDIENS, CAUSE_TOUR_8
 from engine.state import (
     ANIMAUX_SAUVAGES,
-    CANONICAL_P_MAX,
+    BONUS_DRAW_MODES,
+    BONUS_DRAW_NONE,
     CANONICAL_PROFIL_PISTE,
     CANONICAL_REGLETTE_PROFILE,
     MATRICE_PAIRES,
     PEUPLES_ONIRIQUES,
     PEUPLES_ORDER,
     PROFIL_C_V65,
+    PROFIL_PISTE_SPECS,
     REGLETTE_PROFILES,
     STATE_BUF_SIZE,
     GameConfig,
@@ -137,6 +139,11 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "ab_slots",
         "reglette_profile",
         "reglette_profiles",
+        "profil_piste",
+        "profil_pistes",
+        "bonus_draw_mode",
+        "bonus_draw_modes",
+        "continue_after_early_victory",
         "reference_variant_id",
         "spot_resilience",
         "report_output",
@@ -909,30 +916,109 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         else:
             reglette_profiles.append(CANONICAL_REGLETTE_PROFILE)
 
-    if len(reglette_profiles) == 1:
+    raw_piste_list = manifest.get("profil_pistes")
+    raw_piste_single = manifest.get("profil_piste")
+    if raw_piste_list is not None and raw_piste_single is not None:
+        raise ValueError("Spécifier soit 'profil_piste', soit 'profil_pistes', pas les deux.")
+    profil_pistes: list[str] = []
+    if raw_piste_list is not None:
+        if not isinstance(raw_piste_list, list) or not raw_piste_list:
+            raise ValueError("profil_pistes doit être une liste non vide.")
+        for pp_item in raw_piste_list:
+            pp_s = str(pp_item).strip().upper()
+            if pp_s not in PROFIL_PISTE_SPECS:
+                raise ValueError(
+                    f"profil_piste invalide dans profil_pistes : {pp_s!r} "
+                    f"(attendu {sorted(PROFIL_PISTE_SPECS)})"
+                )
+            if pp_s not in profil_pistes:
+                profil_pistes.append(pp_s)
+    elif raw_piste_single is not None:
+        pp_s = str(raw_piste_single).strip().upper()
+        if pp_s not in PROFIL_PISTE_SPECS:
+            raise ValueError(
+                f"profil_piste invalide : {pp_s!r} (attendu {sorted(PROFIL_PISTE_SPECS)})"
+            )
+        profil_pistes.append(pp_s)
+    else:
+        profil_pistes.append(CANONICAL_PROFIL_PISTE)
+
+    raw_bonus_list = manifest.get("bonus_draw_modes")
+    raw_bonus_single = manifest.get("bonus_draw_mode")
+    if raw_bonus_list is not None and raw_bonus_single is not None:
+        raise ValueError("Spécifier soit 'bonus_draw_mode', soit 'bonus_draw_modes', pas les deux.")
+    bonus_draw_modes: list[str] = []
+    if raw_bonus_list is not None:
+        if not isinstance(raw_bonus_list, list) or not raw_bonus_list:
+            raise ValueError("bonus_draw_modes doit être une liste non vide.")
+        for bm_item in raw_bonus_list:
+            bm_s = str(bm_item).strip().upper()
+            if bm_s not in BONUS_DRAW_MODES:
+                raise ValueError(
+                    f"bonus_draw_mode invalide dans bonus_draw_modes : {bm_s!r} "
+                    f"(attendu {sorted(BONUS_DRAW_MODES)})"
+                )
+            if bm_s not in bonus_draw_modes:
+                bonus_draw_modes.append(bm_s)
+    elif raw_bonus_single is not None:
+        bm_s = str(raw_bonus_single).strip().upper()
+        if bm_s not in BONUS_DRAW_MODES:
+            raise ValueError(
+                f"bonus_draw_mode invalide : {bm_s!r} (attendu {sorted(BONUS_DRAW_MODES)})"
+            )
+        bonus_draw_modes.append(bm_s)
+    else:
+        bonus_draw_modes.append(BONUS_DRAW_NONE)
+
+    continue_after_early_victory = bool(manifest.get("continue_after_early_victory", False))
+
+    multi_rp = len(reglette_profiles) > 1
+    multi_pp = len(profil_pistes) > 1
+    multi_bm = len(bonus_draw_modes) > 1
+    if not (multi_rp or multi_pp or multi_bm):
         sole_rp = reglette_profiles[0]
+        sole_pp = profil_pistes[0]
+        sole_bm = bonus_draw_modes[0]
         for v in profile_variants:
             v["reglette_profile"] = sole_rp
+            v["profil_piste"] = sole_pp
+            v["bonus_draw_mode"] = sole_bm
     else:
         expanded_variants: list[dict[str, Any]] = []
         new_idx = 0
         for v in profile_variants:
             base_vid = str(v["variant_id"])
             for rp_s in reglette_profiles:
-                v_copy = dict(v)
-                v_copy["variant_idx"] = new_idx
-                v_copy["reglette_profile"] = rp_s
-                if base_vid == "BASE":
-                    v_copy["variant_id"] = rp_s
-                    v_copy["study_role"] = "reglette_compare"
-                    v_copy["study_group_id"] = rp_s
-                else:
-                    v_copy["variant_id"] = f"{base_vid}__{rp_s}"
-                cs_map = dict(v.get("compared_slots") or {})
-                cs_map["reglette_profile"] = rp_s
-                v_copy["compared_slots"] = cs_map
-                expanded_variants.append(v_copy)
-                new_idx += 1
+                for pp_s in profil_pistes:
+                    for bm_s in bonus_draw_modes:
+                        v_copy = dict(v)
+                        v_copy["variant_idx"] = new_idx
+                        v_copy["reglette_profile"] = rp_s
+                        v_copy["profil_piste"] = pp_s
+                        v_copy["bonus_draw_mode"] = bm_s
+                        parts: list[str] = [] if base_vid == "BASE" else [base_vid]
+                        cs_map = dict(v.get("compared_slots") or {})
+                        if multi_rp:
+                            parts.append(rp_s)
+                            cs_map["reglette_profile"] = rp_s
+                        if multi_pp:
+                            parts.append(pp_s)
+                            cs_map["profil_piste"] = pp_s
+                        if multi_bm:
+                            parts.append(f"BONUS_{bm_s}")
+                            cs_map["bonus_draw_mode"] = bm_s
+                        new_vid = "__".join(parts) if parts else base_vid
+                        v_copy["variant_id"] = new_vid
+                        if base_vid == "BASE":
+                            if multi_rp and not multi_pp and not multi_bm:
+                                v_copy["study_role"] = "reglette_compare"
+                                v_copy["study_group_id"] = rp_s
+                            else:
+                                v_copy["study_role"] = "chassis_compare"
+                                v_copy["study_group_id"] = new_vid
+                        v_copy["compared_slots"] = cs_map
+                        expanded_variants.append(v_copy)
+                        new_idx += 1
         profile_variants = expanded_variants
 
     raw_ref_vid = manifest.get("reference_variant_id")
@@ -947,6 +1033,10 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     else:
         if CANONICAL_REGLETTE_PROFILE in variant_ids:
             reference_variant_id = CANONICAL_REGLETTE_PROFILE
+        elif CANONICAL_PROFIL_PISTE in variant_ids:
+            reference_variant_id = CANONICAL_PROFIL_PISTE
+        elif "BONUS_NONE" in variant_ids:
+            reference_variant_id = "BONUS_NONE"
         elif "BASE" in variant_ids:
             reference_variant_id = "BASE"
         elif "ALL_NEUTRE" in variant_ids:
@@ -1109,10 +1199,16 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "config_id": config_idx,
                                 "n_players": n_pl,
                                 "n_machines_initial": 2 * n_pl,
-                                "profil_piste": CANONICAL_PROFIL_PISTE,
+                                "profil_piste": str(
+                                    var.get("profil_piste", CANONICAL_PROFIL_PISTE)
+                                ),
                                 "reglette_profile": str(
                                     var.get("reglette_profile", CANONICAL_REGLETTE_PROFILE)
                                 ),
+                                "bonus_draw_mode": str(
+                                    var.get("bonus_draw_mode", BONUS_DRAW_NONE)
+                                ),
+                                "continue_after_early_victory": continue_after_early_victory,
                                 "variant_idx": var["variant_idx"],
                                 "variant_id": var["variant_id"],
                                 "study_role": str(var.get("study_role", "baseline")),
@@ -1159,8 +1255,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     return {
         "campaign_name": campaign_name,
         "player_counts": player_counts,
-        "profil_piste": CANONICAL_PROFIL_PISTE,
+        "profil_piste": profil_pistes[0],
+        "profil_pistes": tuple(profil_pistes),
         "reglette_profiles": tuple(reglette_profiles),
+        "bonus_draw_modes": tuple(bonus_draw_modes),
+        "continue_after_early_victory": continue_after_early_victory,
         "base_bundle_id": bundle_id,
         "base_tile_profiles": dict(base_map),
         "resolved_32_slots_sha256": resolved_32_slots_sha256,
@@ -1202,7 +1301,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     n_pl = int(unit["n_players"])
     mode = int(unit["mode"])
     peuples = tuple(unit["peuples"])
+    profil_piste = str(unit.get("profil_piste", CANONICAL_PROFIL_PISTE))
     reglette_profile = str(unit.get("reglette_profile", CANONICAL_REGLETTE_PROFILE))
+    bonus_draw_mode = str(unit.get("bonus_draw_mode", BONUS_DRAW_NONE))
+    continue_after_early_victory = bool(unit.get("continue_after_early_victory", False))
     tile_profiles = tuple((str(s), str(p)) for s, p in unit["tile_profiles"])
     is_micro_forks = bool(unit.get("micro_forks", False))
     fork_n_sel = int(unit.get("fork_selection_rollouts", 3))
@@ -1231,6 +1333,24 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     rep_ratios_bp: list[int] = []
     ratio_bp_counts: dict[str, int] = {}
     comm4_bp_counts: dict[str, int] = {}
+    t8h_ratios: list[float] = []
+    t8h_rep_ratios_bp: list[int] = []
+    t8h_ratio_bp_counts: dict[str, int] = {}
+    t8h_comm4_bp_counts: dict[str, int] = {}
+    cnt_continued_games = 0
+    sum_t8h_arbres = 0
+    sum_t8h_ratio = 0.0
+    sum_sq_t8h_ratio = 0.0
+    cnt_t8h_arbres_pos = 0
+    sum_t8h_arbres_communs = 0
+    sum_t8h_ratio_arbres_communs = 0.0
+    sum_t8h_tours = 0
+    sum_t8h_physical_ops = 0
+    sum_t8h_player_decisions = 0
+    sum_t8h_fiddliness = 0.0
+    sum_t8h_repousse_arbres = 0
+    sum_t8h_continued_edited_ratio = 0.0
+    sum_t8h_continued_turn8_ratio = 0.0
     tile_act_acc: dict[str, int] = {}
     sum_arbres = 0
     sum_ratio = 0.0
@@ -1413,6 +1533,9 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             max_revision_passes=k_max,
             tile_profiles=tile_profiles if mode >= 3 else (),
             reglette_profile=reglette_profile,
+            profil_piste=profil_piste,
+            bonus_draw_mode=bonus_draw_mode,
+            continue_after_early_victory=continue_after_early_victory,
         )
 
         if is_micro_forks:
@@ -1570,27 +1693,83 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham
             )
 
-        rt = float(res.ratio_arbres)
-        tf = int(res.tour_fin)
+        ts = trk.summary()
+        if continue_after_early_victory:
+            ed = trk.edited_horizon_or_final(res)
+            ed_res = get_edited_game_over(st, res)
+            rt = float(ed.ratio_arbres)
+            tf = int(ed.tour_fin)
+            ed_score = int(ed.score_arbres)
+            ed_cause = str(ed.cause_fin)
+            rt_c4 = float(ed.ratio_arbres_communs)
+            ed_c4_arbres = int(ed.arbres_communs)
+            ed_blue_end = int(ed.blue_tokens_end_game)
+            ed_pow_end = int(ed.power_tokens_end_game)
+            ed_mem_debt = int(ed.mem_debt_score)
+            ed_fidd = float(ed.fiddliness_ratio)
+            ed_phys_ops = int(ed.total_physical_ops)
+            ed_decisions = int(ed.total_player_decisions)
+            ed_repousse = int(ed.arbres_repousse_finale)
+
+            rt8 = float(res.ratio_arbres)
+            bp8 = round(rt8 * 10000)
+            t8h_ratios.append(rt8)
+            t8h_rep_ratios_bp.append(bp8)
+            bp8_key = str(bp8)
+            t8h_ratio_bp_counts[bp8_key] = t8h_ratio_bp_counts.get(bp8_key, 0) + 1
+            rt8_c4 = float(trk.ratio_arbres_communs)
+            c4_8_key = str(round(rt8_c4 * 10000))
+            t8h_comm4_bp_counts[c4_8_key] = t8h_comm4_bp_counts.get(c4_8_key, 0) + 1
+            sum_t8h_arbres += int(res.score_arbres)
+            sum_t8h_ratio += rt8
+            sum_sq_t8h_ratio += rt8 * rt8
+            if res.score_arbres > 0:
+                cnt_t8h_arbres_pos += 1
+            sum_t8h_arbres_communs += int(trk.arbres_communs_fin)
+            sum_t8h_ratio_arbres_communs += rt8_c4
+            sum_t8h_tours += int(res.tour_fin)
+            sum_t8h_physical_ops += int(ts.total_physical_ops)
+            sum_t8h_player_decisions += int(ts.total_player_decisions)
+            sum_t8h_fiddliness += float(ts.fiddliness_ratio)
+            sum_t8h_repousse_arbres += int(ts.da_arbres_repousse_finale)
+            if ed.had_early_victory:
+                cnt_continued_games += 1
+                sum_t8h_continued_edited_ratio += rt
+                sum_t8h_continued_turn8_ratio += rt8
+        else:
+            ed_res = res
+            rt = float(res.ratio_arbres)
+            tf = int(res.tour_fin)
+            ed_score = int(res.score_arbres)
+            ed_cause = str(res.cause_fin)
+            rt_c4 = float(trk.ratio_arbres_communs)
+            ed_c4_arbres = int(trk.arbres_communs_fin)
+            ed_blue_end = int(trk.blue_tokens_end_game)
+            ed_pow_end = int(ts.power_tokens_end_game)
+            ed_mem_debt = int(ts.mem_debt_score)
+            ed_fidd = float(ts.fiddliness_ratio)
+            ed_phys_ops = int(ts.total_physical_ops)
+            ed_decisions = int(ts.total_player_decisions)
+            ed_repousse = int(ts.da_arbres_repousse_finale)
+
         bp_int = round(rt * 10000)
         ratios.append(rt)
         rep_ratios_bp.append(bp_int)
         bp_key = str(bp_int)
         ratio_bp_counts[bp_key] = ratio_bp_counts.get(bp_key, 0) + 1
-        sum_arbres += int(res.score_arbres)
+        sum_arbres += ed_score
         sum_ratio += rt
         sum_sq_ratio += rt * rt
         # Diagnostics comparatifs v6.5 (4 parcelles intérieures, Ratissage, Bleus, Duel, Tapir, Curupira)
-        rt_c4 = float(trk.ratio_arbres_communs)
         c4_bp_key = str(round(rt_c4 * 10000))
         comm4_bp_counts[c4_bp_key] = comm4_bp_counts.get(c4_bp_key, 0) + 1
-        sum_arbres_communs += int(trk.arbres_communs_fin)
+        sum_arbres_communs += ed_c4_arbres
         sum_ratio_arbres_communs += rt_c4
         sum_sq_ratio_arbres_communs += rt_c4 * rt_c4
         sum_arbres_end_act1 += int(trk.arbres_end_act1)
         sum_ratio_arbres_end_act1 += float(trk.ratio_arbres_end_act1)
         sum_blue_tokens_end_act1 += int(trk.blue_tokens_end_act1)
-        sum_blue_tokens_end_game += int(trk.blue_tokens_end_game)
+        sum_blue_tokens_end_game += ed_blue_end
         if trk.first_ratissage_tour > 0:
             games_with_ratissage += 1
             sum_first_ratissage_tour += int(trk.first_ratissage_tour)
@@ -1621,28 +1800,27 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         sum_tours += tf
         if tf == 5:
             cnt_end_t5 += 1
-        if res.score_arbres > 0:
+        if ed_score > 0:
             cnt_arbres_pos += 1
-        if res.cause_fin == CAUSE_TOUR_8:
+        if ed_cause == CAUSE_TOUR_8:
             cnt_t8 += 1
-        elif res.cause_fin == CAUSE_REVE_RANG_1:
+        elif ed_cause == CAUSE_REVE_RANG_1:
             cnt_reve += 1
             sum_sommeil_tours += tf
             sum_sommeil_ratio += rt
             if 1 <= tf <= 8:
                 sommeil_by_t[tf] += 1
-        elif res.cause_fin == CAUSE_REVEIL_GARDIENS:
+        elif ed_cause == CAUSE_REVEIL_GARDIENS:
             cnt_reveil += 1
             sum_eveil_tours += tf
             sum_eveil_ratio += rt
             if 1 <= tf <= 8:
                 eveil_by_t[tf] += 1
 
-        ts = trk.summary()
         if bm_tracker is not None:
             bm_tracker.observe(
                 cfg=cfg,
-                res=res,
+                res=ed_res,
                 bot=bot_name,
                 variant_id=str(unit["variant_id"]),
                 chassis_id=int(unit["config_id"]),
@@ -1662,21 +1840,24 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         cnt_machines_bypassed_inactive_reve += int(ts.machines_bypassed_inactive_reve)
         sum_power_tokens_end_act1 += int(ts.power_tokens_end_act1)
         cnt_act1_reached += int(ts.act1_reached)
-        sum_power_tokens_end_game += int(ts.power_tokens_end_game)
+        sum_power_tokens_end_game += ed_pow_end
         cnt_charge_gains += int(ts.charge_gains)
         cnt_charge_gains_act1 += int(ts.charge_gains_act1)
         cnt_charge_gains_act2 += int(ts.charge_gains_act2)
         cnt_furtivite_1_rive_turns += int(ts.furtivite_1_rive_turns)
-        sum_mem_debt += int(ts.mem_debt_score)
+        sum_mem_debt += ed_mem_debt
         sum_law_mean += float(ts.law_stack_mean)
         max_law_max = max(max_law_max, int(ts.law_stack_max))
-        sum_fiddliness += float(ts.fiddliness_ratio)
-        sum_physical_ops += int(ts.total_physical_ops)
-        sum_player_decisions += int(ts.total_player_decisions)
+        sum_fiddliness += ed_fidd
+        sum_physical_ops += ed_phys_ops
+        sum_player_decisions += ed_decisions
         sum_cascade_sweeps += int(ts.cascade_sweeps)
         sum_mid_combat += int(ts.mid_combat_interrupts)
         for k in DEFENSE_ATTRIBUTION_FIELDS:
-            def_attr_acc[k] += int(getattr(ts, k))
+            if k == "da_arbres_repousse_finale":
+                def_attr_acc[k] += ed_repousse
+            else:
+                def_attr_acc[k] += int(getattr(ts, k))
         for k in OCKHAM_COUNT_FIELDS:
             v_ok = int(getattr(ts, k))
             if v_ok > 0:
@@ -1705,11 +1886,14 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             assise_key=assise_key or str(unit["table_id"]),
             variant_id=str(unit["variant_id"]),
             agency_cfg=unit_agency_cfg,
+            profil_piste=profil_piste,
+            bonus_draw_mode=bonus_draw_mode,
         )
 
     ratios.sort()
     p20_idx = min(len(ratios) - 1, max(0, int(0.2 * (len(ratios) - 1))))
     cvar20 = cvar_exact_values(ratios, alpha=0.20)
+    p_max_eff = len(PROFIL_PISTE_SPECS[profil_piste])
     wall_sec = time.perf_counter() - t0
 
     out_row: dict[str, Any] = {
@@ -1717,9 +1901,11 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "config_id": int(unit["config_id"]),
         "n_players": n_pl,
         "n_machines_initial": 2 * n_pl,
-        "profil_piste": CANONICAL_PROFIL_PISTE,
+        "profil_piste": profil_piste,
         "reglette_profile": reglette_profile,
-        "p_max": CANONICAL_P_MAX,
+        "bonus_draw_mode": bonus_draw_mode,
+        "continue_after_early_victory": int(continue_after_early_victory),
+        "p_max": p_max_eff,
         "variant_idx": int(unit["variant_idx"]),
         "variant_id": str(unit["variant_id"]),
         "study_role": str(unit.get("study_role", "baseline")),
@@ -1825,6 +2011,32 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sum_mid_combat": sum_mid_combat,
         "cell_wall_sec": round(wall_sec, 4),
     }
+    if continue_after_early_victory:
+        t8h_ratios.sort()
+        t8h_cvar20 = cvar_exact_values(t8h_ratios, alpha=0.20)
+        out_row.update(
+            {
+                "dual_horizon_enabled": 1,
+                "count_continued_games": cnt_continued_games,
+                "sum_t8h_arbres": sum_t8h_arbres,
+                "sum_t8h_ratio_arbres": round(sum_t8h_ratio, 6),
+                "sum_sq_t8h_ratio_arbres": round(sum_sq_t8h_ratio, 6),
+                "t8h_cvar20_ratio": round(t8h_cvar20, 6),
+                "count_t8h_arbres_pos": cnt_t8h_arbres_pos,
+                "t8h_ratio_bp_counts_json": json.dumps(t8h_ratio_bp_counts, sort_keys=True),
+                "t8h_comm4_bp_counts_json": json.dumps(t8h_comm4_bp_counts, sort_keys=True),
+                "t8h_rep_ratios_bp_json": json.dumps(t8h_rep_ratios_bp, separators=(",", ":")),
+                "sum_t8h_arbres_communs": sum_t8h_arbres_communs,
+                "sum_t8h_ratio_arbres_communs": round(sum_t8h_ratio_arbres_communs, 6),
+                "sum_t8h_tours": sum_t8h_tours,
+                "sum_t8h_physical_ops": sum_t8h_physical_ops,
+                "sum_t8h_player_decisions": sum_t8h_player_decisions,
+                "sum_t8h_fiddliness": round(sum_t8h_fiddliness, 4),
+                "sum_t8h_repousse_arbres": sum_t8h_repousse_arbres,
+                "sum_t8h_continued_edited_ratio": round(sum_t8h_continued_edited_ratio, 6),
+                "sum_t8h_continued_turn8_ratio": round(sum_t8h_continued_turn8_ratio, 6),
+            }
+        )
     if agency_unit_payload is not None:
         out_row["agency_study_json"] = json.dumps(
             agency_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False

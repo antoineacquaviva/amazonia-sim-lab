@@ -50,6 +50,8 @@ from engine.primitives import (
     GameOver,
 )
 from engine.state import (
+    BONUS_DRAW_NONE,
+    CANONICAL_PROFIL_PISTE,
     CANONICAL_REGLETTE_PROFILE,
     CARD_ECAILLE,
     CARD_SABOTAGE,
@@ -331,6 +333,9 @@ class RemarkableGameBookmark:
     coordonnateur_initial: int = 0
     note: str = ""
     reglette_profile: str = CANONICAL_REGLETTE_PROFILE
+    profil_piste: str = CANONICAL_PROFIL_PISTE
+    bonus_draw_mode: str = BONUS_DRAW_NONE
+    continue_after_early_victory: bool = False
 
     def to_json_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -362,6 +367,9 @@ class RemarkableGameBookmark:
             coordonnateur_initial=int(raw.get("coordonnateur_initial", 0)),
             note=str(raw.get("note", "")),
             reglette_profile=str(raw.get("reglette_profile", CANONICAL_REGLETTE_PROFILE)),
+            profil_piste=str(raw.get("profil_piste", CANONICAL_PROFIL_PISTE)),
+            bonus_draw_mode=str(raw.get("bonus_draw_mode", BONUS_DRAW_NONE)),
+            continue_after_early_victory=bool(raw.get("continue_after_early_victory", False)),
         )
 
     def replay_identity(self) -> tuple[Any, ...]:
@@ -369,6 +377,8 @@ class RemarkableGameBookmark:
             self.bot,
             self.variant_id,
             self.reglette_profile,
+            self.profil_piste,
+            self.bonus_draw_mode,
             self.peuples,
             self.exp_seed,
             self.rep_id,
@@ -430,6 +440,9 @@ class RemarkableBookmarkTracker:
                 coordonnateur_initial=cfg.coordonnateur_initial,
                 note=note,
                 reglette_profile=cfg.reglette_profile,
+                profil_piste=cfg.profil_piste,
+                bonus_draw_mode=cfg.bonus_draw_mode,
+                continue_after_early_victory=cfg.continue_after_early_victory,
             )
 
         # 1. Effondrement le plus brutal (score_arbres == 0) ou score le plus bas
@@ -658,6 +671,9 @@ def extract_remarkable_traces_jsonl(
             max_revision_passes=bm.max_revision_passes,
             tile_profiles=bm.tile_profiles,
             reglette_profile=bm.reglette_profile,
+            profil_piste=bm.profil_piste,
+            bonus_draw_mode=bm.bonus_draw_mode,
+            continue_after_early_victory=bm.continue_after_early_victory,
         )
         state = GameState(cfg)
         game_id = f"{campaign_name}__{g_idx:02d}_{bm.category}_{bm.bot}_{bm.assise_key or ''.join(bm.peuples)}_r{bm.rep_id}"

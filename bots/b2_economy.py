@@ -22,6 +22,8 @@ from bots.belief_and_ticks import (
     resolve_tactique_targets_obs,
 )
 from engine.state import (
+    BONUS_DRAW_1D6,
+    BONUS_DRAW_NONE,
     CARD_ECAILLE,
     CARD_SABOTAGE,
     DEPOT_CAP,
@@ -101,6 +103,15 @@ _MIN_2D6_PROBS: tuple[float, ...] = (
     5.0 / 36.0,
     3.0 / 36.0,
     1.0 / 36.0,
+)
+_UNIFORM_1D6_PROBS: tuple[float, ...] = (1.0 / 6.0,) * 6
+_MAX_2D6_PROBS: tuple[float, ...] = (
+    1.0 / 36.0,
+    3.0 / 36.0,
+    5.0 / 36.0,
+    7.0 / 36.0,
+    9.0 / 36.0,
+    11.0 / 36.0,
 )
 
 _V7_TOKEN_TO_RES: dict[str, str] = {
@@ -438,7 +449,9 @@ def compute_b2_resource_and_trigger_values_trees(
     ]
     active_reves_in_head = sum(1 for rk in active_reves_ranks if rk <= total_reves_cfg)
 
-    if total_reves_cfg > 0 and len(active_reves_ranks) >= total_reves_cfg:
+    if obs.post_early_victory:
+        reve_push_mult = 1.0
+    elif total_reves_cfg > 0 and len(active_reves_ranks) >= total_reves_cfg:
         reve_push_mult = 1.65 if active_reves_in_head >= total_reves_cfg - 1 else 1.35
     elif total_reves_cfg > 0 and len(active_reves_ranks) > 0:
         reve_push_mult = 1.20
@@ -543,17 +556,24 @@ def _machine_discrete_strike_dist(
     holder_lec = 0
     unknown_holders = 0
     known_cards_cnt = 0
-    for s in range(n):
+    for s in obs.iter_hand_seats():
         h = obs.hand_of(s)
         if not h.has_card:
             continue
         if h.card is None:
-            unknown_holders += 1
+            if s < n:
+                unknown_holders += 1
         elif 1 <= h.card <= 2 * n:
             known_cards_cnt += 1
             if h.card == card_code:
                 holder_seat = s
                 holder_lec = h.lecture_m or 0
+
+    bonus_unknown = (
+        cfg.bonus_draw_mode != BONUS_DRAW_NONE
+        and obs.bonus_hand.has_card
+        and obs.bonus_hand.card is None
+    )
 
     by_outcome: dict[tuple[int, bool], float] = {}
 
@@ -570,7 +590,7 @@ def _machine_discrete_strike_dist(
             if n_def_r >= 1:
                 if obs.paravents_ouverts:
                     rank_entries: list[tuple[int, int, int, int]] = []
-                    for s_k in range(n):
+                    for s_k in obs.iter_hand_seats():
                         hk = obs.hand_of(s_k)
                         if (
                             hk.has_card
@@ -598,7 +618,7 @@ def _machine_discrete_strike_dist(
         seuil = max(1, base_seuil + (0 if is_chg else eff_red) - bleus + spec.mod_seuil)
         return ((seuil, is_chg, p_exec),)
 
-    if obs.paravents_ouverts or unknown_holders == 0:
+    if obs.paravents_ouverts or (unknown_holders == 0 and not bonus_unknown):
         return ()
 
     total_norm = 0
@@ -614,17 +634,27 @@ def _machine_discrete_strike_dist(
     seat_o = cfg.seat_of_peuple("O")
     vigie_boost = 0.40 if (v_act and v_kind == VIGIE_KIND_RAY and v_idx == ray and own_seat != seat_o) else 0.0
     p_card = min(0.95, (exp_active_draws / float(unseen_norm)) * (1.0 + vigie_boost))
+    p_bonus_card = 0.0
+    bonus_probs = _UNIFORM_1D6_PROBS
+    if bonus_unknown and not obs.machine_has_alteration(ray, m_type):
+        p_bonus_card = max(0.0, min(0.95 - p_card, (1.0 - belief.p_neighbor_sabotage) / float(unseen_norm)))
+        bonus_probs = (
+            _UNIFORM_1D6_PROBS if cfg.bonus_draw_mode == BONUS_DRAW_1D6 else _MAX_2D6_PROBS
+        )
 
     for rk in range(1, TRACK_LEN + 1):
         spec = cfg.tactique_spec(rk)
         if target_p not in resolve_tactique_targets_obs(obs, cfg, ray, pos, rk):
             continue
         p_rk = p_card * _MIN_2D6_PROBS[rk - 1]
+        if p_bonus_card > 0.0:
+            p_rk += p_bonus_card * bonus_probs[rk - 1]
         t_code, _ = obs.tactique_code_bugs(rk - 1)
         if is_reve_code(t_code):
             n_def_r = obs.reve_activation_defenders(rk)
             if n_def_r >= 1:
-                p_overload = min(0.35, max(0.0, (unknown_holders - n_def_r) * _MIN_2D6_PROBS[rk - 1]))
+                eff_unk = unknown_holders + (1 if p_bonus_card > 0.0 else 0)
+                p_overload = min(0.35, max(0.0, (eff_unk - n_def_r) * _MIN_2D6_PROBS[rk - 1]))
                 p_rk *= p_overload
         if p_rk <= 1e-6:
             continue
@@ -1105,20 +1135,28 @@ def score_tile_construction_trees(
     tile_active = is_tile_text_active(cfg, tile_id)
 
     if fam == FAMILLE_REVE:
-        reves_on_track = sum(1 for t in obs.piste_tactiques if is_reve_code(t.code))
-        target_reves = max(1, cfg.total_reves_partie)
-        if not tile_active:
-            sat = 1.0 if reves_on_track == 0 else (0.78 if reves_on_track == 1 else 0.40)
-            struct_v = weights.lisiere_reve_struct * sat * late_decay
+        if obs.post_early_victory:
+            struct_v = (0.30 if tile_active else 0.15) * late_decay
         else:
-            sat = 1.15 if reves_on_track == 0 else (0.95 if reves_on_track < target_reves else 0.50)
-            struct_v = weights.lisiere_reve_struct * sat * (0.48 if tour >= 7 else 1.0)
+            reves_on_track = sum(1 for t in obs.piste_tactiques if is_reve_code(t.code))
+            target_reves = max(1, cfg.total_reves_partie)
+            if not tile_active:
+                sat = 1.0 if reves_on_track == 0 else (0.78 if reves_on_track == 1 else 0.40)
+                struct_v = weights.lisiere_reve_struct * sat * late_decay
+            else:
+                sat = 1.15 if reves_on_track == 0 else (0.95 if reves_on_track < target_reves else 0.50)
+                struct_v = weights.lisiere_reve_struct * sat * (0.48 if tour >= 7 else 1.0)
     elif fam == FAMILLE_CROISSANCE:
         struct_v = weights.lisiere_croissance_struct * late_decay
     else:
         g_on_track = obs.count_gardiens_on_track()
         req_eveil = cfg.nb_animaux_sauvages + 1
-        if cfg.nb_animaux_sauvages >= 1 and g_on_track < req_eveil and tour <= 7:
+        if (
+            not obs.post_early_victory
+            and cfg.nb_animaux_sauvages >= 1
+            and g_on_track < req_eveil
+            and tour <= 7
+        ):
             struct_v = weights.lisiere_gardien_eveil_struct * (1.15 if tour >= 4 else 1.0)
         elif tile_active:
             struct_v = weights.lisiere_gardien_mode4_struct * late_decay
@@ -1281,7 +1319,11 @@ def score_reve_marginal_trees(
         and obs.reve_at_case(case_c - 1) == 0
         and allies == 0
     ):
-        chant_bonus = weights.reve_chant_glide_trees * (1.45 if obs.tour >= 4 else 0.90)
+        chant_bonus = (
+            0.20
+            if obs.post_early_victory
+            else weights.reve_chant_glide_trees * (1.45 if obs.tour >= 4 else 0.90)
+        )
 
     trig_reve_b = (
         weights.reve_trig_trees
@@ -1339,7 +1381,8 @@ def score_reve_marginal_trees(
 
         # En Acte 2 avec Éveil disponible, étouffer sa propre frappe évite de basculer le marqueur de Tour !
         if (
-            5 <= obs.tour <= 7
+            not obs.post_early_victory
+            and 5 <= obs.tour <= 7
             and cfg.nb_animaux_sauvages >= 1
             and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
             and would_gain_charge
@@ -1370,7 +1413,8 @@ def score_reve_marginal_trees(
         return proactive + (0.25 if is_held else 0.0)
 
     if (
-        is_first_defender
+        not obs.post_early_victory
+        and is_first_defender
         and case_c <= 2
         and allies == 0
         and obs.tour >= 5

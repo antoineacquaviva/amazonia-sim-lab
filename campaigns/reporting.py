@@ -178,6 +178,16 @@ def format_campaign_quote_5_lines(
         comp_txt = f"Profil unique `{plan.get('base_bundle_id', 'STANDARD_A')}` (Mode {plan.get('mode')})"
 
     extras: list[str] = []
+    pistes_plan = tuple(plan.get("profil_pistes") or ())
+    if len(pistes_plan) > 1:
+        extras.append(f"Rayons {'/'.join(pistes_plan)}")
+    elif plan.get("profil_piste") and plan.get("profil_piste") != "P5_12233":
+        extras.append(f"Rayon `{plan['profil_piste']}`")
+    bonus_plan = tuple(plan.get("bonus_draw_modes") or ())
+    if len(bonus_plan) > 1 or (len(bonus_plan) == 1 and bonus_plan[0] != "NONE"):
+        extras.append(f"Attaque bonus ({'/'.join(bonus_plan)})")
+    if plan.get("continue_after_early_victory"):
+        extras.append("Double horizon (édité + T8)")
     ag_plan = plan.get("agency_study") or {}
     if isinstance(ag_plan, dict) and ag_plan.get("enabled"):
         n_comp = len(ag_plan.get("compasses") or ())
@@ -579,6 +589,7 @@ def build_executive_digest(
         "alerts",
         "plan",
         "totals",
+        "dual_horizon",
         "telemetry",
         "by_bot",
         "by_mode",
@@ -951,6 +962,70 @@ def render_campaign_markdown_report(
     lines.append(f"| Effondrement (0 arbre) | {_fmt_num(p_eff_tot, 1)} % |")
     lines.append(f"| Durée moyenne | {_fmt_num(totals.get('mean_tours'), 2)} tours |")
     lines.append("")
+
+    # 2bis. Double horizon côte à côte : Jeu édité (arrêt anticipé) vs Poursuite Tour 8 complet
+    dh = digest.get("dual_horizon")
+    if isinstance(dh, dict) and dh.get("enabled") and isinstance(dh.get("global"), dict):
+        g_dh = dh["global"]
+        ed_g = g_dh.get("edited_game") or {}
+        t8_g = g_dh.get("turn_8_complete") or {}
+        dl_g = g_dh.get("delta_turn8_minus_edited") or {}
+        sub_g = g_dh.get("early_victory_subset") or {}
+        ci_lo = dl_g.get("ci95_low")
+        ci_hi = dl_g.get("ci95_high")
+        ci_dl_txt = (
+            f" (`IC95 [{float(ci_lo)*100:+.2f}, {float(ci_hi)*100:+.2f}] pts`)"
+            if isinstance(ci_lo, (int, float)) and isinstance(ci_hi, (int, float))
+            else ""
+        )
+        lines.append("## 2bis. Double horizon : Jeu édité (arrêt anticipé) vs Poursuite Tour 8 complet")
+        lines.append("")
+        lines.append("| Indicateur | Jeu édité (arrêt anticipé) | Tour 8 complet | Écart `T8 - Édité` |")
+        lines.append("|---|---:|---:|---:|")
+        lines.append(
+            f"| Survie moyenne (ratio arbres) | {_fmt_pct(ed_g.get('mean_ratio_arbres'))} | "
+            f"{_fmt_pct(t8_g.get('mean_ratio_arbres'))} | {_fmt_pct(dl_g.get('delta_ratio_arbres'), signed=True)}{ci_dl_txt} |"
+        )
+        lines.append(
+            f"| Queue basse CVaR20 | {_fmt_pct(ed_g.get('cvar20_ratio'))} | "
+            f"{_fmt_pct(t8_g.get('cvar20_ratio'))} | {_fmt_pct(dl_g.get('delta_cvar20_ratio'), signed=True)} |"
+        )
+        lines.append(
+            f"| Effondrement (0 arbre) | {_fmt_num(ed_g.get('pct_effondrement'), 1)} % | "
+            f"{_fmt_num(t8_g.get('pct_effondrement'), 1)} % | {_fmt_num(dl_g.get('delta_pct_effondrement_pts'), 2)} pts |"
+        )
+        lines.append(
+            f"| Durée moyenne | {_fmt_num(ed_g.get('mean_tours'), 2)} tours | "
+            f"{_fmt_num(t8_g.get('mean_tours'), 2)} tours | +{_fmt_num(dl_g.get('delta_tours'), 2)} tours |"
+        )
+        lines.append(
+            f"| Gestes physiques / partie | {_fmt_num(ed_g.get('mean_physical_ops'), 1)} | "
+            f"{_fmt_num(t8_g.get('mean_physical_ops'), 1)} | +{_fmt_num(dl_g.get('delta_physical_ops'), 1)} |"
+        )
+        lines.append("")
+        if int(sub_g.get("count_games") or 0) > 0:
+            lines.append(
+                f"- **Sous-ensemble à fin anticipée poursuivie** : `{int(sub_g['count_games'])}` parties "
+                f"(`{_fmt_num(sub_g.get('pct_of_all_games'), 1)} %` du total) — survie à la clôture "
+                f"`{_fmt_pct(sub_g.get('mean_edited_ratio_arbres'))}` → survie au Tour 8 "
+                f"`{_fmt_pct(sub_g.get('mean_turn8_ratio_arbres'))}` "
+                f"(usure post-victoire `{_fmt_pct(sub_g.get('delta_attrition_post_closure_ratio'), signed=True)}`)."
+            )
+            lines.append("")
+        dh_by_var = dh.get("by_variant") or {}
+        if isinstance(dh_by_var, dict) and len(dh_by_var) >= 2:
+            lines.append("| Variante | Parties | Survie Jeu édité | CVaR20 Édité | Survie Tour 8 | CVaR20 T8 | Écart `T8 - Édité` |")
+            lines.append("|---|---:|---:|---:|---:|---:|---:|")
+            for v_k, v_row in dh_by_var.items():
+                ve = v_row.get("edited_game") or {}
+                vt = v_row.get("turn_8_complete") or {}
+                vd = v_row.get("delta_turn8_minus_edited") or {}
+                lines.append(
+                    f"| `{v_k}` | {int(v_row.get('n_games', 0))} | {_fmt_pct(ve.get('mean_ratio_arbres'))} | "
+                    f"{_fmt_pct(ve.get('cvar20_ratio'))} | {_fmt_pct(vt.get('mean_ratio_arbres'))} | "
+                    f"{_fmt_pct(vt.get('cvar20_ratio'))} | {_fmt_pct(vd.get('delta_ratio_arbres'), signed=True)} |"
+                )
+            lines.append("")
 
     # 3. Spectre des bots & Audit B3
     by_bot = _normalize_by_bot_map(digest)

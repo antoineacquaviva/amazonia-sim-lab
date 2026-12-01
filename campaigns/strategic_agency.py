@@ -84,6 +84,8 @@ from engine.primitives import (
 )
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
+    BONUS_DRAW_NONE,
+    CANONICAL_PROFIL_PISTE,
     CANONICAL_REGLETTE_PROFILE,
     CARD_ECAILLE,
     CARD_SABOTAGE,
@@ -1349,6 +1351,8 @@ def _reseed_state_clone(state: GameState, new_seed: int, new_rep: int) -> GameSt
         tile_profiles=old.tile_profiles,
         symmetric_core_only=old.symmetric_core_only,
         profil_piste=old.profil_piste,
+        bonus_draw_mode=old.bonus_draw_mode,
+        continue_after_early_victory=(old.continue_after_early_victory and cloned.post_early_victory),
     )
     return cloned
 
@@ -1833,6 +1837,8 @@ def run_agency_unit_pass(
     assise_key: str,
     variant_id: str,
     agency_cfg: AgencyStudyConfig,
+    profil_piste: str = CANONICAL_PROFIL_PISTE,
+    bonus_draw_mode: str = BONUS_DRAW_NONE,
 ) -> dict[str, Any]:
     """Exécute l'étude complète d'Agentivité & de Palette sur une unité `(table, rep_start..+n_games)`."""
     palette_acc = PaletteAccumulator(
@@ -1865,6 +1871,8 @@ def run_agency_unit_pass(
             rep_id=rep_id,
             max_revision_passes=k_max,
             tile_profiles=tile_profiles,
+            profil_piste=profil_piste,
+            bonus_draw_mode=bonus_draw_mode,
         )
 
         # 1. Partie Témoin partagée (alimente à la fois le Scanner de Palette et la branche TEMOIN)
@@ -1925,6 +1933,8 @@ def run_agency_unit_pass(
                     "peuples": list(peuples),
                     "mode": mode,
                     "reglette_profile": reglette_profile,
+                    "profil_piste": profil_piste,
+                    "bonus_draw_mode": bonus_draw_mode,
                     "tile_profiles": [list(tp) for tp in tile_profiles],
                     "k_max": k_max,
                     "exp_seed": exp_seed,
@@ -2237,6 +2247,8 @@ def extract_remarkable_agency_twins_jsonl(
             rep_id=int(bm["rep_id"]),
             max_revision_passes=int(bm.get("k_max", 3)),
             tile_profiles=tile_profiles,
+            profil_piste=str(bm.get("profil_piste", CANONICAL_PROFIL_PISTE)),
+            bonus_draw_mode=str(bm.get("bonus_draw_mode", BONUS_DRAW_NONE)),
         )
         focal_seat = int(bm["focal_seat"])
         p_code = str(bm["peuple"])

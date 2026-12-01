@@ -60,6 +60,10 @@ from engine.primitives import (
 )
 from engine.rng import SRC_DICE, roll_d6
 from engine.state import (
+    BONUS_DICE_ENTITY_ID,
+    BONUS_DRAW_1D6,
+    BONUS_DRAW_NONE,
+    BONUS_SEAT,
     CARD_ECAILLE,
     CARD_NONE,
     CARD_SABOTAGE,
@@ -69,6 +73,8 @@ from engine.state import (
     DEPOT_CAP,
     DUEL_DEFI,
     DUEL_NONE,
+    EARLY_CLOSURE_EVEIL,
+    EARLY_CLOSURE_SOMMEIL,
     FACE_DEFINITIF,
     FACE_REFLEXION,
     FAMILLE_CROISSANCE,
@@ -158,6 +164,7 @@ __all__ = (
     "effective_standing_for_accalmie",
     "ensure_builtin_migration_registered",
     "finish_step2_to_3_1",
+    "get_edited_game_over",
     "insert_reve_on_track",
     "is_machine_active_this_turn",
     "is_tile_placeable",
@@ -221,7 +228,12 @@ def _seats_in_peuple_order(state: GameState) -> tuple[int, ...]:
 def _bug_b_step_queue(state: GameState, passed_mask: int = 0) -> None:
     if not state.cfg.has_insectes_peuple:
         return
-    for s in _seats_in_peuple_order(state):
+    seats_seq: tuple[int, ...] = (
+        (*_seats_in_peuple_order(state), BONUS_SEAT)
+        if state.cfg.bonus_draw_mode != BONUS_DRAW_NONE
+        else _seats_in_peuple_order(state)
+    )
+    for s in seats_seq:
         if (
             (passed_mask & (1 << s))
             or state.was_seat_altered_this_turn(s)
@@ -242,7 +254,7 @@ def _bug_b_step_queue(state: GameState, passed_mask: int = 0) -> None:
         if lec_m < TRACK_LEN:
             shifts.append("M_PLUS_1")
         gov_i = state.cfg.seat_of_peuple("I")
-        decideur = gov_i if gov_i is not None else s
+        decideur = gov_i if gov_i is not None else (0 if s >= state.cfg.n_players else s)
         push_effect_decision(
             state,
             decideur,
@@ -1042,7 +1054,7 @@ def is_machine_active_this_turn(state: GameState, ray: int, m_type: int) -> bool
     if st == MACHINE_STATUS_RATISSAGE:
         return True
     target_card = machine_card_code(ray, m_type)
-    for s in range(state.cfg.n_players):
+    for s in state.iter_hand_seats():
         card, _, _, _, bound_t = state.get_player_hand(s)
         if card == target_card and bound_t > 0:
             return True
@@ -1220,7 +1232,7 @@ def _maybe_flip_duel_on_parade_or_trap(state: GameState, ray: int, target_p: int
 
 def _clear_mobile_die_after_attack(state: GameState, ray: int, m_type: int) -> None:
     target_code = machine_card_code(ray, m_type)
-    for s in range(state.cfg.n_players):
+    for s in state.iter_hand_seats():
         card, d1, d2, lec_m, bound_t = state.get_player_hand(s)
         if card == target_code and bound_t != 0:
             state.set_player_hand(s, card, d1, d2, lec_m, 0)
@@ -1722,7 +1734,12 @@ def apply_repousse_finale(state: GameState) -> GameOver:
 
     if not state.repousse_finale_applied:
         trk = _get_active_telemetry()
-        if trk is not None and state.tour >= 8 and state.cfg.mode >= 2:
+        if (
+            trk is not None
+            and state.tour >= 8
+            and state.cfg.mode >= 2
+            and not state.post_early_victory
+        ):
             if state.is_sommeil_pattern_met():
                 trk.ok_tour8_blocked_sommeil += 1
             if (
@@ -1771,16 +1788,102 @@ def apply_repousse_finale(state: GameState) -> GameOver:
     )
 
 
+def get_edited_game_over(state: GameState, final_res: GameOver) -> GameOver:
+    """Retourne le `GameOver` exact du jeu édité (arrêt anticipé virtuel si capturé, sinon `final_res`)."""
+    snap = state.get_early_closure_snapshot()
+    if snap is None:
+        return final_res
+    t_fin, c_code, ed_score, _ed_comm4, _ed_rep = snap
+    cause = CAUSE_REVE_RANG_1 if c_code == EARLY_CLOSURE_SOMMEIL else CAUSE_REVEIL_GARDIENS
+    init_tot = state.cfg.n_players * sum(state.cfg.dotation_arbres)
+    ratio = ed_score / init_tot if init_tot > 0 else 0.0
+    return GameOver(
+        tour_fin=t_fin,
+        cause_fin=cause,
+        score_arbres=ed_score,
+        ratio_arbres=ratio,
+    )
+
+
 def _check_end_of_game_condition(state: GameState) -> bool:
     """INV-11 : fins anticipées uniquement en Acte 2 (Tours 5–7) ; fin obligatoire au Tour 8."""
     if state.tour >= 8:
         return True
-    if 5 <= state.tour <= 7 and state.cfg.mode >= 2:
+    if 5 <= state.tour <= 7 and state.cfg.mode >= 2 and not state.post_early_victory:
         if state.is_sommeil_victory():
             return True
         if state.is_eveil_gardiens_victory():
             return True
     return False
+
+
+def _resolve_step_5_3_end_or_continue(
+    state: GameState, *, return_gameover_now: bool
+) -> GameOver | None:
+    """Gère la fin de partie en 5.3 ou la photographie + poursuite artificielle jusqu'au Tour 8."""
+    if state.tour >= 8:
+        _transition_step(state, STEP_GAME_OVER)
+        return apply_repousse_finale(state) if return_gameover_now else None
+
+    if 5 <= state.tour <= 7 and state.cfg.mode >= 2 and not state.post_early_victory:
+        is_som = state.is_sommeil_victory()
+        is_ev = (not is_som) and state.is_eveil_gardiens_victory()
+        if is_som or is_ev:
+            if not state.cfg.continue_after_early_victory:
+                _transition_step(state, STEP_GAME_OVER)
+                return apply_repousse_finale(state) if return_gameover_now else None
+
+            early_cause = CAUSE_REVE_RANG_1 if is_som else CAUSE_REVEIL_GARDIENS
+            early_code = EARLY_CLOSURE_SOMMEIL if is_som else EARLY_CLOSURE_EVEIL
+            snap_st = state.clone()
+            arbres_before_rep = snap_st.total_arbres_plateau()
+            prev_trk = _set_active_telemetry(None)
+            try:
+                for _slot_idx, _tid, motif, orig_p, vois_p in snap_st.list_rooted_tiles():
+                    r_orig = snap_st.cfg.seat_of_peuple(orig_p)
+                    r_vois = snap_st.cfg.seat_of_peuple(vois_p)
+                    if motif == "[1]" and r_orig is not None:
+                        _regrow_souches_on_ray(snap_st, r_orig, 1)
+                    elif motif == "[2]" and r_orig is not None:
+                        _regrow_souches_on_ray(snap_st, r_orig, 2)
+                    elif motif == "[1+1]":
+                        if r_orig is not None:
+                            _regrow_souches_on_ray(snap_st, r_orig, 1)
+                        if r_vois is not None:
+                            _regrow_souches_on_ray(snap_st, r_vois, 1)
+            finally:
+                _set_active_telemetry(prev_trk)
+
+            ed_score = snap_st.total_arbres_plateau()
+            ed_comm4 = snap_st.total_arbres_communs_plateau()
+            ed_regrown = max(0, ed_score - arbres_before_rep)
+            init_tot = state.cfg.n_players * sum(state.cfg.dotation_arbres)
+            ed_ratio = ed_score / init_tot if init_tot > 0 else 0.0
+
+            state.record_early_closure_snapshot(
+                tour_fin=state.tour,
+                cause_code=early_code,
+                score_arbres=ed_score,
+                arbres_communs=ed_comm4,
+                arbres_repousse=ed_regrown,
+            )
+            trk = _get_active_telemetry()
+            if trk is not None and hasattr(trk, "on_early_victory_continuation_snapshot"):
+                trk.on_early_victory_continuation_snapshot(
+                    state,
+                    snap_state=snap_st,
+                    cause=early_cause,
+                    score_arbres=ed_score,
+                    ratio_arbres=ed_ratio,
+                    arbres_communs=ed_comm4,
+                    arbres_repousse=ed_regrown,
+                )
+            state.post_early_victory = True
+            _transition_step(state, STEP_6_2_EVOLUTION)
+            return None
+
+    _transition_step(state, STEP_6_2_EVOLUTION)
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -1853,7 +1956,7 @@ def _resolve_tactique_5_1_machine(state: GameState, rm: int, mt: int, rank_t_cod
         return
     eff_code = rank_t_code
     t_card = machine_card_code(rm, mt)
-    for s in range(state.cfg.n_players):
+    for s in state.iter_hand_seats():
         card, _, _, _, bound_t = state.get_player_hand(s)
         if card == t_card and is_tactique_code(bound_t):
             eff_code = bound_t
@@ -1863,7 +1966,7 @@ def _resolve_tactique_5_1_machine(state: GameState, rm: int, mt: int, rank_t_cod
 
 def _eligible_tactique_machines_at_rank(state: GameState, t_code: int) -> list[tuple[int, int]]:
     pending_by_ray: dict[int, list[int]] = {}
-    for s in range(state.cfg.n_players):
+    for s in state.iter_hand_seats():
         card, _, _, _, bound_t = state.get_player_hand(s)
         if bound_t == t_code and 1 <= card <= 12:
             r, mt = (card - 1) // 2, (card - 1) % 2
@@ -1959,7 +2062,12 @@ def _list_all_non_route_parcels(state: GameState) -> tuple[tuple[int, int], ...]
 
 def _resolve_alterations_3_2(state: GameState) -> None:
     """Temps 1 du fil d'ouverture : retire l'Altération, Recule d'1 parcelle et Étouffe."""
-    for s in _seats_in_peuple_order(state):
+    seats_seq: tuple[int, ...] = (
+        (*_seats_in_peuple_order(state), BONUS_SEAT)
+        if state.cfg.bonus_draw_mode != BONUS_DRAW_NONE
+        else _seats_in_peuple_order(state)
+    )
+    for s in seats_seq:
         card, _, _, _, _ = state.get_player_hand(s)
         if not (1 <= card <= 12):
             continue
@@ -1979,9 +2087,35 @@ def _resolve_alterations_3_2(state: GameState) -> None:
             )
 
 
+def _roll_bonus_mobile_dice_3_2(state: GameState) -> None:
+    """Attribue son dé sur la Réglette à une machine mobile bonus non altérée (1d6 ou max(2d6))."""
+    b_mode = state.cfg.bonus_draw_mode
+    if b_mode == BONUS_DRAW_NONE or state.was_seat_altered_this_turn(BONUS_SEAT):
+        return
+    card, d1_cur, _, _, _ = state.get_player_hand(BONUS_SEAT)
+    if not (1 <= card <= 12) or d1_cur != 0:
+        return
+    r, mt = (card - 1) // 2, (card - 1) % 2
+    if state.is_machine_etouffee_this_turn(r, mt):
+        return
+    d1 = roll_d6(
+        state.cfg.exp_seed, state.cfg.rep_id, SRC_DICE, state.tour, BONUS_DICE_ENTITY_ID, 0
+    )
+    if b_mode == BONUS_DRAW_1D6:
+        state.set_player_hand(BONUS_SEAT, card, d1, 0, d1, 0)
+        _record_phys_ops(state, 1)
+    else:
+        d2 = roll_d6(
+            state.cfg.exp_seed, state.cfg.rep_id, SRC_DICE, state.tour, BONUS_DICE_ENTITY_ID, 1
+        )
+        lec_m = max(d1, d2)
+        state.set_player_hand(BONUS_SEAT, card, d1, d2, lec_m, 0)
+        _record_phys_ops(state, 2)
+
+
 def _bind_remaining_active_mobiles_3_2(state: GameState) -> None:
     """Pose les dés de toutes les mobiles actives sur leur rang 1..6."""
-    for s in range(state.cfg.n_players):
+    for s in state.iter_hand_seats():
         if (
             state.was_seat_altered_this_turn(s)
             or state.was_seat_cancelled_by_reve_this_turn(s)
@@ -2071,6 +2205,7 @@ def _run_step_3_2(state: GameState) -> None:
     """
     prim_partage_info_etat_gardien(state, "OPEN_PARAVENTS")
     _resolve_alterations_3_2(state)
+    _roll_bonus_mobile_dice_3_2(state)
     _bind_remaining_active_mobiles_3_2(state)
 
     sab_seats = [
@@ -2164,6 +2299,11 @@ def _run_step_6_2(state: GameState) -> GameOver | None:
                     cleanup_ops += 1
             if state.get_player_hand(s)[0] != CARD_NONE:
                 cleanup_ops += 1
+        if (
+            state.cfg.bonus_draw_mode != BONUS_DRAW_NONE
+            and state.get_player_hand(BONUS_SEAT)[0] != CARD_NONE
+        ):
+            cleanup_ops += 1
         for c in range(1, TRACK_LEN + 1):
             if state.is_gardien_tilted(c):
                 cleanup_ops += 1
@@ -2446,7 +2586,7 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
             return None
 
         entries: list[tuple[int, int, int, int, int]] = []
-        for s in range(n):
+        for s in state.iter_hand_seats():
             if (
                 state.was_seat_altered_this_turn(s)
                 or state.was_seat_cancelled_by_reve_this_turn(s)
@@ -2828,18 +2968,12 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         if has_pending_decision(state):
             state._continuation.append(("STEP_5_3_END_EVAL",))
             return None
-        if _check_end_of_game_condition(state):
-            _transition_step(state, STEP_GAME_OVER)
-        else:
-            _transition_step(state, STEP_6_2_EVOLUTION)
+        _resolve_step_5_3_end_or_continue(state, return_gameover_now=False)
         return None
 
     if tag == "STEP_5_3_END_EVAL":
         state._continuation.pop(0)
-        if _check_end_of_game_condition(state):
-            _transition_step(state, STEP_GAME_OVER)
-        else:
-            _transition_step(state, STEP_6_2_EVOLUTION)
+        _resolve_step_5_3_end_or_continue(state, return_gameover_now=False)
         return None
 
     if tag == "STEP_6_1_ENRACINEMENT_QUEUE":
@@ -2873,6 +3007,16 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
     raise RuntimeError(f"Continuation inconnue : {tag}")
 
 
+def _deal_bonus_card_after_players(state: GameState) -> None:
+    """Pioche 1 jeton supplémentaire face cachée une fois tous les joueurs servis (si sac non vide)."""
+    if state.cfg.bonus_draw_mode == BONUS_DRAW_NONE:
+        return
+    b_card = state.draw_next_machine_card()
+    state.set_player_hand(BONUS_SEAT, b_card, 0, 0, 0, 0)
+    if b_card != CARD_NONE:
+        _record_phys_ops(state, 1)
+
+
 def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
     n = state.cfg.n_players
     step = state.step
@@ -2881,6 +3025,8 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         return apply_repousse_finale(state)
 
     if step == STEP_1_2_DEAL:
+        if state.cfg.bonus_draw_mode != BONUS_DRAW_NONE:
+            state.set_player_hand(BONUS_SEAT, CARD_NONE, 0, 0, 0, 0)
         # INV-04 : départage déterministe sans Coordonnateur, Oiseau (O) toujours servi en dernier
         seat_o = state.cfg.seat_of_peuple("O")
         non_o = [s for s in range(n) if s != seat_o]
@@ -2951,6 +3097,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
             trk = _get_active_telemetry()
             if trk is not None:
                 trk.ok_penurie_cartes_machine += shortages
+        _deal_bonus_card_after_players(state)
         _transition_step(state, STEP_1_3_DICE)
         return None
 
@@ -3176,11 +3323,7 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
             push_continuation_sequence(state, (("STEP_5_3_FINISH",),))
             dispatch_hook(state, HOOK_5_3_PRE_RETRAIT, {})
             return None
-        if _check_end_of_game_condition(state):
-            _transition_step(state, STEP_GAME_OVER)
-            return apply_repousse_finale(state)
-        _transition_step(state, STEP_6_2_EVOLUTION)
-        return None
+        return _resolve_step_5_3_end_or_continue(state, return_gameover_now=True)
 
     if step == STEP_6_2_EVOLUTION:
         return _run_step_6_2(state)
@@ -3505,6 +3648,7 @@ def apply_choice(
             state.set_player_hand(int(seat_o_raw), kept, 0, 0, 0, 0)
             state.return_card_to_deck(returned)
             _record_phys_ops(state, 1)
+            _deal_bonus_card_after_players(state)
             _transition_step(state, STEP_1_3_DICE)
             return
 

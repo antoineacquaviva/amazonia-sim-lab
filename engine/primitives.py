@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from typing import Any, ClassVar, NamedTuple
 
 from engine.state import (
+    BONUS_DRAW_NONE,
+    BONUS_SEAT,
+    CARD_NONE,
     DEPOT_CAP,
     FACE_DEFINITIF,
     FAMILLE_CROISSANCE,
@@ -425,7 +428,7 @@ def list_active_mobile_entries(
 ) -> list[tuple[int, int, int, int]]:
     """Retourne les `(seat, ray, m_type, active_rank_1_6)` des machines mobiles actives non résolues."""
     out: list[tuple[int, int, int, int]] = []
-    for s in range(state.cfg.n_players):
+    for s in state.iter_hand_seats():
         if state.was_seat_altered_this_turn(s) or state.was_seat_cancelled_by_reve_this_turn(s):
             continue
         card, _, _, lec_m, bound_t = state.get_player_hand(s)
@@ -904,7 +907,15 @@ def prim_partage_info_etat_gardien(
     if action == "OPEN_PARAVENTS":
         if not state.paravents_ouverts:
             state.paravents_ouverts = True
-            _record_phys_ops(state, state.cfg.n_players)
+            extra_bonus_op = (
+                1
+                if (
+                    state.cfg.bonus_draw_mode != BONUS_DRAW_NONE
+                    and state.get_player_hand(BONUS_SEAT)[0] != CARD_NONE
+                )
+                else 0
+            )
+            _record_phys_ops(state, state.cfg.n_players + extra_bonus_op)
         return True
 
     if action == "TRIGGER_GARDIEN_AT_ICON":
@@ -1022,7 +1033,7 @@ def verb_etouffer(
         target_code = machine_card_code(ray, m_type)
         holder = seat
         if holder is None:
-            for s in range(state.cfg.n_players):
+            for s in state.iter_hand_seats():
                 c_code, _, _, _, _ = state.get_player_hand(s)
                 if c_code == target_code:
                     holder = s

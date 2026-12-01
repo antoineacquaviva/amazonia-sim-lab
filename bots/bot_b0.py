@@ -528,7 +528,7 @@ class BotB0:
             return best_p
 
         if dtype == DEC_ENRACINEMENT_6_1:
-            if obs.tour < 6:
+            if obs.tour < (5 if obs.post_early_victory else 6):
                 return "PASSER" if "PASSER" in opts else opts[0]
             best_root: Any = "PASSER" if "PASSER" in opts else opts[0]
             best_sc_rt = 0
@@ -540,15 +540,16 @@ class BotB0:
                 sl_idx = int(opt)
                 tid_rt, _, _ = obs.lisiere_tile_info(sl_idx)
                 fam_rt, orig_p, _ = SYNERGY_META[tid_rt]
-                if (
-                    tid_rt.startswith("G")
-                    and cfg.nb_animaux_sauvages >= 1
-                    and obs.tour <= 6
-                    and g_cnt <= req_eveil
-                ):
-                    continue
-                if fam_rt == FAMILLE_REVE and obs.tour <= 6:
-                    continue
+                if not obs.post_early_victory:
+                    if (
+                        tid_rt.startswith("G")
+                        and cfg.nb_animaux_sauvages >= 1
+                        and obs.tour <= 6
+                        and g_cnt <= req_eveil
+                    ):
+                        continue
+                    if fam_rt == FAMILLE_REVE and obs.tour <= 6:
+                        continue
                 motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_rt]
                 a_orig = 2 if motif == "[2]" else 1
                 a_vois = 1 if motif == "[1+1]" else 0

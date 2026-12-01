@@ -204,7 +204,7 @@ def extract_board_state_dict(state: GameState) -> dict[str, Any]:
                 {"seat": s, "def_idx": d_idx, "kind": kind, "a": a, "b": b, "c": c, "face": face}
             )
 
-    return {
+    out_bs: dict[str, Any] = {
         "tour": state.tour,
         "step": state.step,
         "paravents_ouverts": state.paravents_ouverts,
@@ -223,6 +223,11 @@ def extract_board_state_dict(state: GameState) -> dict[str, Any]:
         "lisieres": lisieres,
         "defenders": defenders,
     }
+    if cfg.bonus_draw_mode != "NONE":
+        out_bs["bonus_hand"] = list(state.get_player_hand(6))
+    if state.post_early_victory:
+        out_bs["post_early_victory"] = True
+    return out_bs
 
 
 def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameState:
@@ -240,12 +245,20 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
     }
     if "reglette_profile" in c_raw:
         cfg_kwargs["reglette_profile"] = str(c_raw["reglette_profile"])
+    if "profil_piste" in c_raw:
+        cfg_kwargs["profil_piste"] = str(c_raw["profil_piste"])
+    if "bonus_draw_mode" in c_raw:
+        cfg_kwargs["bonus_draw_mode"] = str(c_raw["bonus_draw_mode"])
+    if "continue_after_early_victory" in c_raw:
+        cfg_kwargs["continue_after_early_victory"] = bool(c_raw["continue_after_early_victory"])
     cfg = GameConfig(**cfg_kwargs)
     st = GameState(cfg)
     bs = record.board_state
     st.tour = int(bs.get("tour", record.tour))
     st.step = int(bs.get("step", record.step))
     st.paravents_ouverts = bool(bs.get("paravents_ouverts", False))
+    if bs.get("post_early_victory"):
+        st.post_early_victory = True
     st.sabotage_deck_count = int(bs.get("sabotage_deck_count", 0))
     st.sabotage_pending_count = int(bs.get("sabotage_pending_count", 0))
     if "depot_sabotage_stock" in bs:
@@ -300,6 +313,14 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         )
         if c_code != CARD_NONE:
             st.remove_machine_card_from_deck_if_present(c_code)
+    if "bonus_hand" in bs:
+        bh_vals = bs["bonus_hand"]
+        bc_code = int(bh_vals[0])
+        st.set_player_hand(
+            6, bc_code, int(bh_vals[1]), int(bh_vals[2]), int(bh_vals[3]), int(bh_vals[4])
+        )
+        if bc_code != CARD_NONE:
+            st.remove_machine_card_from_deck_if_present(bc_code)
 
     for d_item in bs.get("defenders", []):
         s_d = int(d_item["seat"])

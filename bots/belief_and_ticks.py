@@ -25,6 +25,9 @@ from engine.core_engine import (
 from engine.primitives import DecisionRequest
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
+    BONUS_DRAW_1D6,
+    BONUS_DRAW_NONE,
+    BONUS_SEAT,
     CARD_ECAILLE,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
@@ -91,6 +94,15 @@ _MIN_2D6_PROBS: tuple[float, ...] = (
     5.0 / 36.0,
     3.0 / 36.0,
     1.0 / 36.0,
+)
+_UNIFORM_1D6_PROBS: tuple[float, ...] = (1.0 / 6.0,) * 6
+_MAX_2D6_PROBS: tuple[float, ...] = (
+    1.0 / 36.0,
+    3.0 / 36.0,
+    5.0 / 36.0,
+    7.0 / 36.0,
+    9.0 / 36.0,
+    11.0 / 36.0,
 )
 
 TargetScorer = Callable[[PlayerObservation, GameConfig, "BeliefSummary", tuple[Any, ...], bool], float]
@@ -371,7 +383,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         [] for _ in range(TRACK_LEN)
     ]
 
-    for s in range(n):
+    for s in obs.iter_hand_seats():
         h = obs.hand_of(s)
         if not h.has_card:
             continue
@@ -442,7 +454,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 for _s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
                     _add_tactique_strikes(r_m, mt_m, pos_m, t_code, 1.0)
     else:
-        # 4. Paravents fermés : loi bayésienne des mains adverses + priorité exacte Rêves
+        # 4. Paravents fermés : loi bayésienne des mains adverses (+ pioche bonus éventuelle)
         unseen_machines = [
             item for item in normal_deck_machines if item[0] not in known_machine_cards
         ]
@@ -459,9 +471,21 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         else:
             p_sab_post = p_sab_prior
 
-        expected_active_draws = unknown_holders * (1.0 - p_sab_post)
+        has_bonus_unknown = BONUS_SEAT in unknown_seats and cfg.bonus_draw_mode != BONUS_DRAW_NONE
+        player_unknown_cnt = unknown_holders - (1 if has_bonus_unknown else 0)
+        expected_player_draws = player_unknown_cnt * (1.0 - p_sab_post)
+        expected_bonus_draws = (1.0 - p_sab_prior) if has_bonus_unknown else 0.0
+        expected_active_draws = (
+            expected_player_draws + expected_bonus_draws
+            if has_bonus_unknown
+            else expected_player_draws
+        )
+        bonus_rk_probs = (
+            _UNIFORM_1D6_PROBS if cfg.bonus_draw_mode == BONUS_DRAW_1D6 else _MAX_2D6_PROBS
+        )
 
         unseen_info: list[tuple[int, int, int, int, tuple[int, int, int, int], float]] = []
+        bonus_card_probs: list[float] = []
         if m_rem > 0 and expected_active_draws > 0.0:
             weights: list[float] = []
             w_total = 0.0
@@ -488,10 +512,19 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 pos_u, st_u = obs.machine_pos_status(r_u, mt_u)
                 if pos_u <= 0 or st_u == MACHINE_STATUS_RETIRED:
                     continue
-                p_card = min(0.95, expected_active_draws * (weights[idx_u] / max(1e-6, w_total)))
+                p_card = min(
+                    0.95, expected_player_draws * (weights[idx_u] / max(1e-6, w_total))
+                )
                 eff_red_u = obs.machine_effective_rouges(r_u, mt_u)
                 k4_u = (1, 1 if st_u == MACHINE_STATUS_RATISSAGE else 0, eff_red_u, pos_u)
                 unseen_info.append((r_u, mt_u, pos_u, st_u, k4_u, p_card))
+                if has_bonus_unknown:
+                    p_b_u = (
+                        0.0
+                        if obs.machine_has_alteration(r_u, mt_u)
+                        else min(0.95, expected_bonus_draws / float(m_rem))
+                    )
+                    bonus_card_probs.append(p_b_u)
 
         # 4a. Résolution des mains connues (ex. own_seat)
         for rank_idx in range(TRACK_LEN):
@@ -527,10 +560,13 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                     else:
                         my_key4 = my_key[:4]
                         ahead_probs: list[float] = []
-                        for _ru, _mtu, _posu, _stu, k4_u, p_card in unseen_info:
+                        for u_i, (_ru, _mtu, _posu, _stu, k4_u, p_card) in enumerate(unseen_info):
                             p_beat = _prob_unseen_beats_known(k4_u, my_key4, s_e, unknown_seats)
                             if p_beat > 0.0:
-                                ahead_probs.append(p_card * p_m_val * p_beat)
+                                p_hit = p_card * p_m_val
+                                if has_bonus_unknown:
+                                    p_hit += bonus_card_probs[u_i] * bonus_rk_probs[rank_idx]
+                                ahead_probs.append(p_hit * p_beat)
                         p_exec_k = _prob_at_least_k(ahead_probs, rem_def)
                 p_cancel_k = 1.0 - p_exec_k
                 if s_e == own_seat:
@@ -539,7 +575,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 if p_exec_k > 0.0:
                     _add_tactique_strikes(r_m, mt_m, pos_m, case_1_6, p_exec_k)
 
-        # 4b. Résolution des mains inconnues adverses
+        # 4b. Résolution des mains inconnues adverses (+ pioche bonus éventuelle)
         if unseen_info:
             rem_unknown_scale = (
                 max(0.0, expected_active_draws - 1.0) / max(1e-6, expected_active_draws)
@@ -547,9 +583,15 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 else 0.0
             )
             for idx_u, (r_u, mt_u, pos_u, _st_u, k4_u, p_card_u) in enumerate(unseen_info):
+                if has_bonus_unknown and obs.machine_has_alteration(r_u, mt_u) and p_card_u <= 0.0:
+                    continue
                 for rank_idx in range(TRACK_LEN):
                     p_m_val = _MIN_2D6_PROBS[rank_idx]
                     p_joint = p_card_u * p_m_val
+                    if has_bonus_unknown:
+                        p_joint = min(
+                            0.98, p_joint + bonus_card_probs[idx_u] * bonus_rk_probs[rank_idx]
+                        )
                     t_code, _ = obs.tactique_code_bugs(rank_idx)
                     case_1_6 = rank_idx + 1
                     p_exec = p_joint
@@ -578,11 +620,16 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                                     else:
                                         p_v_beats = 0.0
                                     if p_v_beats > 0.0:
-                                        ahead_all.append(
-                                            min(0.95, p_card_v * rem_unknown_scale)
-                                            * p_m_val
-                                            * p_v_beats
-                                        )
+                                        p_v_rk = min(0.95, p_card_v * rem_unknown_scale) * p_m_val
+                                        if has_bonus_unknown:
+                                            p_v_rk = min(
+                                                0.95,
+                                                p_v_rk
+                                                + bonus_card_probs[idx_v]
+                                                * rem_unknown_scale
+                                                * bonus_rk_probs[rank_idx],
+                                            )
+                                        ahead_all.append(p_v_rk * p_v_beats)
                             p_not_cancelled = _prob_at_least_k(ahead_all, n_def_r)
                             p_exec = p_joint * p_not_cancelled
                     _add_tactique_strikes(r_u, mt_u, pos_u, case_1_6, p_exec)
@@ -665,9 +712,10 @@ def compute_private_urgency(
                             danger += 0.16
                         if spec.avancee > 0:
                             danger += 0.05
-                        # En Acte 2 avec >= A+1 Gardiens, zéro percée gagne immédiatement par Éveil !
+                        # En Acte 2 avec >= A+1 Gardiens (hors phase post-clôture), zéro percée gagne par Éveil !
                         if (
-                            5 <= obs.tour <= 7
+                            not obs.post_early_victory
+                            and 5 <= obs.tour <= 7
                             and cfg.nb_animaux_sauvages >= 1
                             and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
                         ):

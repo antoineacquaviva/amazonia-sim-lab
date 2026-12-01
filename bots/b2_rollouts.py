@@ -101,7 +101,12 @@ def determinize_state_from_obs(
     )
 
     det = template_state.clone()
-    det.cfg = replace(cfg, exp_seed=det_seed, rep_id=det_rep)
+    det.cfg = replace(
+        cfg,
+        exp_seed=det_seed,
+        rep_id=det_rep,
+        continue_after_early_victory=(cfg.continue_after_early_victory and obs.post_early_victory),
+    )
 
     # 1. Multi-ensemble exact de toutes les cartes du cycle courant (Machines normales + Sabotages + Écailles)
     remaining_pool: list[int] = []
@@ -117,15 +122,16 @@ def determinize_state_from_obs(
         if c_ex in remaining_pool:
             remaining_pool.remove(c_ex)
 
-    # 2. Soustraire toutes les mains connues et lister les sièges masqués
+    # 2. Soustraire toutes les mains connues et lister les sièges masqués (y compris BONUS_SEAT si actif)
     unknown_seats: list[int] = []
-    for s in range(n):
+    for s in obs.iter_hand_seats():
         h = obs.hand_of(s)
         if not h.has_card:
             if not obs.paravents_ouverts and s != seat:
                 det.set_player_hand(s, CARD_NONE, 0, 0, 0, 0)
             continue
         if h.card is None:
+            det.set_player_hand(s, CARD_NONE, 0, 0, 0, 0)
             unknown_seats.append(s)
             continue
         if h.card in remaining_pool:
@@ -188,6 +194,10 @@ def determinize_state_from_obs(
                 continue
             c_draw = keyed_pool[cursor_k][2]
             cursor_k += 1
+            if s >= n:
+                # Le jeton bonus est face cachée jusqu'à 3.2, où _run_step_3_2 lancera son dé bonus
+                det.set_player_hand(s, c_draw, 0, 0, 0, 0)
+                continue
             d1 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2)
             d2 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2 + 1)
             if c_draw in (CARD_SABOTAGE, CARD_ECAILLE):
@@ -216,7 +226,7 @@ def determinize_state_from_obs(
     det.sabotage_pending_count = orig_sab_pend
     det.ecaille_pending_count = orig_ec_pend
 
-    for s in range(n):
+    for s in obs.iter_hand_seats():
         c_held, _, _, _, _ = det.get_player_hand(s)
         if c_held != CARD_NONE:
             det.remove_machine_card_from_deck_if_present(c_held)
@@ -282,6 +292,7 @@ def evaluate_turn_state_trees(state: GameState) -> float:
                 assets += 0.22 * float(min(3, ins))
 
     if cfg.mode >= 2:
+        post_ev = state.post_early_victory
         for slot_idx in range(2 * n):
             st_l, _ = state.get_lisiere_tile_state(slot_idx)
             tid_l = cfg.lisiere_slots[slot_idx]
@@ -312,13 +323,14 @@ def evaluate_turn_state_trees(state: GameState) -> float:
                     else 0
                 )
                 assets += 0.90 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
-        for rk in range(TRACK_LEN):
-            if is_reve_code(state.get_tactique_at_rank(rk)):
-                assets += 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN)
+        if not post_ev:
+            for rk in range(TRACK_LEN):
+                if is_reve_code(state.get_tactique_at_rank(rk)):
+                    assets += 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN)
         if cfg.nb_animaux_sauvages >= 1:
             g_cnt = state.count_gardiens_on_track()
-            assets += 0.28 * float(g_cnt)
-            if g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
+            assets += (0.12 if post_ev else 0.28) * float(g_cnt)
+            if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
                 assets += 0.85
 
     return cur_trees + assets - future_loss - machine_pressure

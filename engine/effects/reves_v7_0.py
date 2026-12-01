@@ -200,7 +200,7 @@ def r2_samauma_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
                 return
             own_case = int(ctx["case"])
             extra: list[tuple[int, int, int, int, int]] = ctx["extra_entries"]
-            for s in range(state.cfg.n_players):
+            for s in state.iter_hand_seats():
                 if (
                     state.was_seat_altered_this_turn(s)
                     or state.was_seat_cancelled_by_reve_this_turn(s)

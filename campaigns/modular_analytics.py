@@ -27,7 +27,13 @@ from campaigns.stats_tools import (
     holm_bonferroni_adjust,
     paired_diff_cluster_ci95,
 )
-from engine.state import CANONICAL_ARBRES_PAR_RAYON, MATRICE_PAIRES
+from engine.state import (
+    BONUS_DRAW_NONE,
+    CANONICAL_ARBRES_PAR_RAYON,
+    CANONICAL_PROFIL_PISTE,
+    MATRICE_PAIRES,
+    PROFIL_PISTE_SPECS,
+)
 
 __all__ = (
     "build_assises_197_summary",
@@ -577,6 +583,10 @@ def build_b3_degenerate_audit(
                 best_game_m2 = bp2[best_idx] / 10000.0
             best_rep_id = int(r3.get("rep_start", 0)) + best_idx
             n_pl_b3 = int(r3["n_players"])
+            prof_piste_b3 = str(r3.get("profil_piste") or CANONICAL_PROFIL_PISTE)
+            trees_per_ray_b3 = sum(
+                PROFIL_PISTE_SPECS.get(prof_piste_b3, (1, 2, 2, 3, 3))
+            ) or CANONICAL_ARBRES_PAR_RAYON
             top_bm = RemarkableGameBookmark(
                 category="b3_vs_b2_outlier",
                 metric_value=round(delta_k, 5),
@@ -589,7 +599,7 @@ def build_b3_degenerate_audit(
                 rep_id=best_rep_id,
                 chassis_id=int(r3.get("config_id", -1)),
                 tile_profiles=t_profs,
-                score_arbres=round(best_game_m3 * n_pl_b3 * CANONICAL_ARBRES_PAR_RAYON),
+                score_arbres=round(best_game_m3 * n_pl_b3 * trees_per_ray_b3),
                 ratio_arbres=round(best_game_m3, 4),
                 cause_fin="B3_VS_B2_OUTLIER",
                 tour_fin=8,
@@ -599,6 +609,8 @@ def build_b3_degenerate_audit(
                     f"assise B3={m3*100:.1f}% vs B2={m2*100:.1f}% ({delta_k*100:+.1f} pts) | "
                     f"partie rep={best_rep_id}: B3={best_game_m3*100:.1f}% vs B2={best_game_m2*100:.1f}%"
                 ),
+                profil_piste=prof_piste_b3,
+                bonus_draw_mode=str(r3.get("bonus_draw_mode") or BONUS_DRAW_NONE),
             )
 
     st_fmt = _format_cluster_ci_stats(paired_diff_cluster_ci95(diffs_by_cluster))

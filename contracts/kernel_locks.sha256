@@ -1,6 +1,4 @@
-# Noyau déterministe Amazonia v7.0.0 consolidé (Réglette commutable A/B/C, P5_12233 11×N, Dépôt fini 4 Sabotages, Piège d'accalmie, Piste-horloge 6 icônes, Repousse visuelle, Vigie persistante, ordre universel M-R-H-E-I-O)
-# Empreintes SHA-256 vérifiées par la porte [1/10] de verify_lot.py.
 ddf935cce779b6feef99a735c8ef511bd10879e5caffae72f4591a256bee91cd  engine/rng.py
-08779131f7909fa37a9316274fb0e1c0402c7b5d7175d4543ee53c7e37c2803e  engine/state.py
-78a3bbf57ad2835b10bfaee23199e9daa6931a0d839571d910cd6fb38709b745  engine/primitives.py
-530037dd1db68967ae734927e1fb57d52d9c4ea8c75aa0b7b4fabccf2d66c501  engine/core_engine.py
+eac6c8023256f49748f359fa4066314e3af067e4cad2cf1f6beb25bcb1446775  engine/state.py
+187da3b7c3fdb5b37a173e834def8ef84b433f4b4ec6f43522fa175cb172e32c  engine/primitives.py
+f9af24ae3376b782be6b4b82eafc767ed87ab89f208e9b496a72a5de1070fbf7  engine/core_engine.py

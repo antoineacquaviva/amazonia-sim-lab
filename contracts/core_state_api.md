@@ -26,12 +26,24 @@ zéro `import random`, zéro état global mutable).
 - `NUM_NIDS: int = 5`
 - `TRACK_LEN: int = 6`
 - `DECK_SLOTS_CAPACITY: int = 64`
-- `CANONICAL_PROFIL_PISTE: str = 'P5_12233'`
+- `PROFIL_PISTE_P5_12233: str = 'P5_12233'`
+- `PROFIL_PISTE_P4_1233: str = 'P4_1233'`
+- `PROFIL_PISTE_SPECS: dict[str, tuple[int, ...]] = ...`
+- `CANONICAL_PROFIL_PISTE: str = PROFIL_PISTE_P5_12233`
 - `CANONICAL_P_MAX: int = 5`
 - `CANONICAL_DOTATION: tuple[int, ...] = (1, 2, 2, 3, 3)`
 - `CANONICAL_ARBRES_PAR_RAYON: int = 11`
 - `BULLDOZER_INIT_PARCEL: int = 2`
 - `ABATTEUSE_INIT_PARCEL: int = 3`
+- `BONUS_DRAW_NONE: str = 'NONE'`
+- `BONUS_DRAW_1D6: str = '1D6'`
+- `BONUS_DRAW_MAX_2D6: str = 'MAX_2D6'`
+- `BONUS_DRAW_MODES: tuple[str, ...] = (BONUS_DRAW_NONE, BONUS_DRAW_1D6, BONUS_DRAW_MAX_2D6)`
+- `BONUS_SEAT: int = MAX_N`
+- `BONUS_DICE_ENTITY_ID: int = MAX_N`
+- `EARLY_CLOSURE_NONE: int = 0`
+- `EARLY_CLOSURE_SOMMEIL: int = 1`
+- `EARLY_CLOSURE_EVEIL: int = 2`
 - `MAX_SABOTAGES_FINIS: int = 4`
 - `DEPOT_CAP: int = 2`
 - `MAX_ECAILLES: int = 4`
@@ -136,7 +148,7 @@ Profil structurel immuable d'une case Tactique T1..T6.
 
 ### Classe `GameConfig`
 
-Configuration immuable d'une partie (socle canonique v7.0 P5_12233, Réglette A/B/C, Mode 1..4).
+Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions v7.1, Mode 1..4).
 
 **Champs :**
 - `n_players: int`
@@ -150,6 +162,8 @@ Configuration immuable d'une partie (socle canonique v7.0 P5_12233, Réglette A/
 - `symmetric_core_only: bool`
 - `profil_piste: str`
 - `reglette_profile: str`
+- `bonus_draw_mode: str`
+- `continue_after_early_victory: bool`
 - `p_max: int`
 - `dotation_arbres: tuple[int, ...]`
 - `lisiere_slots: tuple[str, ...]`
@@ -159,16 +173,17 @@ Configuration immuable d'une partie (socle canonique v7.0 P5_12233, Réglette A/
 - `nb_peuples_oniriques: int`
 
 **Propriétés :**
-- `common_4_parcels: tuple[int, ...]` — Indices des 4 parcelles communes (`p=2..5`, dotation 2-2-3-3).
-- `common_4_init_trees_per_ray: int` — Nombre d'Arbres debout initiaux par rayon sur les 4 parcelles communes (10).
+- `init_trees_per_ray: int` — Nombre d'Arbres debout initiaux par rayon (`11` en P5_12233, `9` en P4_1233).
+- `common_4_parcels: tuple[int, ...]` — Indices des parcelles intérieures hors bordure (`p=2..p_max`).
+- `common_4_init_trees_per_ray: int` — Nombre d'Arbres debout initiaux par rayon sur les parcelles intérieures (`p=2..p_max`).
 - `has_insectes_peuple: bool` — Vrai uniquement si le Peuple Insectes ('I') siège autour de la table (INV-17).
 - `accessories_enabled: bool` — Vrai si les accessoires 3+3 épurés sont actifs (Mode >= 2 sauf symmetric_core_only).
 - `enracinement_enabled: bool` — Vrai si la Repousse volontaire en frontière est active (Mode >= 2 sauf symmetric_core_only).
 
 **Méthodes :**
 - `tactique_spec(self, code: int) -> TactiqueSpec` — Retourne le `TactiqueSpec` du rang `1..6` selon `self.reglette_profile`.
-- `seuil_base_parcel(self, p: int) -> int` — Retourne le Seuil de Parade gravé de la parcelle `p` (1..5 : 1-2-2-3-3).
-- `parcel_token_cap(self, p: int) -> int` — Retourne le plafond physique Arbres+Souches de la parcelle `p` (1..5 : 1-2-2-3-3).
+- `seuil_base_parcel(self, p: int) -> int` — Retourne le Seuil de Parade gravé de la parcelle `p` selon `self.dotation_arbres`.
+- `parcel_token_cap(self, p: int) -> int` — Retourne le plafond physique Arbres+Souches de la parcelle `p` selon `self.dotation_arbres`.
 - `seat_of_peuple(self, peuple_code: str) -> int | None` — Retourne le siège contrôlant ce Peuple, ou None s'il est absent de la table.
 - `profile_for_slot(self, slot_id: str) -> str | None` — Retourne le profil actif d'un emplacement (SLOT_BUG_CERVEAU=B ; Mode 3/4 : A ou NEUTRE).
 
@@ -235,10 +250,12 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `n_players: int`
 - `mode: int`
 - `reglette_profile: str`
+- `bonus_draw_mode: str`
 - `tour: int`
 - `step: int`
 - `paravents_ouverts: bool`
 - `repousse_finale_applied: bool`
+- `post_early_victory: bool` — Vrai uniquement après franchissement d'une victoire anticipée en mode poursuite Tour 8.
 - `nb_peuples_oniriques: int`
 - `nb_animaux_sauvages: int`
 - `triggers_lit: int`
@@ -251,6 +268,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `depot_insects: int` — Nombre d'Insectes G13 occupant le Dépôt (0..2).
 - `depot_defenders_count: int` — Nombre de Défenseurs actuellement posés au Dépôt de Sabotage (0..2).
 - `depot_total_occupancy: int` — Occupation totale du Dépôt (Défenseurs + Insectes G13, 0..2).
+- `bonus_hand: HandObs` — Vue observée du jeton d'attaque bonus (`BONUS_SEAT`), masquée avant l'ouverture 3.2.
 - `hands: tuple[HandObs, ...]`
 - `foret: tuple[tuple[ParcelObs, ...], ...]`
 - `lisieres: tuple[LisiereTileObs, ...]`
@@ -273,7 +291,8 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `depot_defenders_split(self) -> tuple[int, int]` — Retourne `(nb_reflexion, nb_definitif)` des Défenseurs au Dépôt.
 - `player_def1_on_depot(self, seat: int) -> bool`
 - `player_def2_on_depot(self, seat: int) -> bool`
-- `hand_of(self, seat: int) -> HandObs` — Accès direct O(1) à la main observée d'un siège (masquée si paravent fermé).
+- `hand_of(self, seat: int) -> HandObs` — Accès direct O(1) à la main observée d'un siège ou du slot bonus (masquée si paravent fermé).
+- `iter_hand_seats(self) -> tuple[int, ...]` — Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + `BONUS_SEAT` si actif).
 - `is_route(self, r: int, p: int) -> bool`
 - `parcel_arbres(self, r: int, p: int) -> int`
 - `parcel_souches(self, r: int, p: int) -> int`
@@ -330,6 +349,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `paravents_ouverts: bool`
 - `step2_locked: bool`
 - `repousse_finale_applied: bool`
+- `post_early_victory: bool` — Vrai uniquement après franchissement d'une victoire anticipée en mode poursuite Tour 8.
 - `tour_marker_tilted: bool` — Vrai si le marqueur de Tour est incliné à 90° (≥ 1 frappe réelle percée ce tour, INV-11).
 - `triggers_lit: int`
 - `depot_sabotage_stock: int`
@@ -345,6 +365,8 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 **Méthodes :**
 - `clone(self) -> GameState` — Copie rapide et strictement indépendante à l'octet près (compatible IS-MCTS / Forks).
 - `raw_used_bytes(self) -> bytes`
+- `record_early_closure_snapshot(self, *, tour_fin: int, cause_code: int, score_arbres: int, arbres_communs: int, arbres_repousse: int) -> None` — Enregistre sans muter le plateau l'instantané exact du jeu édité lors de la 1re victoire anticipée.
+- `get_early_closure_snapshot(self) -> tuple[int, int, int, int, int] | None` — Retourne `(tour_fin, cause_code, score_arbres, arbres_communs, arbres_repousse)` ou `None`.
 - `set_tour_marker_tilted(self, tilted: bool) -> None`
 - `light_trigger(self, case_num: int) -> None` — Allume l'icône de la Piste-horloge `1..6` (INV-10).
 - `is_trigger_lit(self, case_num: int) -> bool`
@@ -417,7 +439,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `is_gardien_tilted(self, case_1_6: int) -> bool`
 - `set_gardien_tilted(self, case_1_6: int, tilted: bool) -> None`
 - `count_gardiens_on_track(self) -> int` — Nombre total de Gardiens en piste (droits ou inclinés, INV-11).
-- `is_eveil_attempt_eligible(self) -> bool` — Vrai aux Tours 5–7 si Mode >= 2 et A >= 1 Animal Sauvage (INV-11).
+- `is_eveil_attempt_eligible(self) -> bool` — Vrai aux Tours 5–7 si Mode >= 2, A >= 1 Animal Sauvage et aucune fin anticipée déjà acquise (INV-11).
 - `is_eveil_gardiens_victory(self) -> bool` — Éveil « La Forêt tient » (Acte 2 Tours 5–7, A >= 1, INV-11) : >= A + 1 Gardiens en piste ET marqueur de Tour resté droit (0 frappe réelle percée ce tour).
 - `get_tactique_at_rank(self, rank_0_5: int) -> int`
 - `set_tactique_at_rank(self, rank_0_5: int, code: int) -> None`
@@ -432,7 +454,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `machines_on_parcel(self, ray: int, p: int) -> list[int]`
 - `count_ratissage_on_ray(self, ray: int) -> int`
 - `is_sommeil_pattern_met(self) -> bool` — Vrai si les rangs `1–2` (1 Onirique) ou `1–2–3` (2 Oniriques) sont occupés par des Rêves.
-- `is_sommeil_victory(self) -> bool` — Sommeil du Contremaître en Acte 2 uniquement (Tours 5–7, INV-11).
+- `is_sommeil_victory(self) -> bool` — Sommeil du Contremaître en Acte 2 uniquement (Tours 5–7, hors phase post-clôture, INV-11).
 - `count_total_ecailles_in_play(self) -> int` — Total physique d'Écailles sorties de la réserve Reptile (sac + attente <= 4).
 - `add_ecaille_to_bag(self, count: int=1) -> int`
 - `add_permanent_sabotage(self, count: int=1, *, from_depot: bool=True) -> int` — Glisse jusqu'à `count` jetons Sabotage du Dépôt dans le sac (pile finie de 4, INV-04).
@@ -440,6 +462,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `draw_next_machine_card(self) -> int`
 - `return_card_to_deck(self, card_code: int) -> None` — Remet le 2e jeton regardé par l'Oiseau dans le sac opaque (INV-04).
 - `remove_machine_card_from_deck_if_present(self, card_code: int) -> bool` — Retire 1 occurrence de `card_code` de la partie restante du sac (déterminisation/reconstruction).
+- `iter_hand_seats(self) -> tuple[int, ...]` — Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + `BONUS_SEAT` si actif).
 - `get_player_hand(self, seat: int) -> tuple[int, int, int, int, int]`
 - `set_player_hand(self, seat: int, card: int, d1: int=0, d2: int=0, lecture_m: int=0, bound_tactique: int=0) -> None`
 - `get_machine_turn_stats(self, ray: int, m_type: int) -> tuple[int, bool, bool]`

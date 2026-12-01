@@ -588,7 +588,7 @@ def _machine_danger_score(
         sc += 250.0
     if prefer_assaut_flip:
         card_c = machine_card_code(rm, mt)
-        for s in range(obs.n_players):
+        for s in obs.iter_hand_seats():
             h = obs.hand_of(s)
             if h.card == card_c:
                 rk = (
@@ -724,7 +724,7 @@ def _score_effect_option(
         if d_kind == "FORET":
             return 160.0 + _parcel_value_for_defense(obs, belief, r_b, p_b, extra_def=1)
         cross_bonus = 0.0
-        for s_q in range(n):
+        for s_q in obs.iter_hand_seats():
             h_q = obs.hand_of(s_q)
             if h_q.card is None or not (1 <= h_q.card <= 2 * n):
                 continue
@@ -909,7 +909,7 @@ def _score_effect_option(
         dst_r = (int(opt) + 1) if isinstance(opt, int) else 1
         has_mob = sum(
             1
-            for s_q in range(n)
+            for s_q in obs.iter_hand_seats()
             if obs.hand_of(s_q).card is not None
             and 1 <= (obs.hand_of(s_q).card or 0) <= 2 * n
             and not obs.machine_is_etouffee(*unpack_machine_card(obs.hand_of(s_q).card or 1))
@@ -1106,7 +1106,7 @@ def _choose_policy(
             r_tok = obs.machines[r_m * 2 + mt_m].rouges
             card_c = machine_card_code(r_m, mt_m)
             active_rk = 0
-            for s_h in range(obs.n_players):
+            for s_h in obs.iter_hand_seats():
                 hh = obs.hand_of(s_h)
                 if hh.card == card_c:
                     rk_h = (
@@ -1248,19 +1248,20 @@ def _choose_policy(
 
             # Ne pas casser une condition de Sommeil ou d'Éveil imminente avant le Tour 7
             # (Au ménage du Tour 7, le Tour 8 ne peut plus déclencher ni Sommeil ni Éveil !)
-            if (
-                fam_rt == FAMILLE_REVE
-                and obs.tour <= 6
-                and reves_on <= max(2, cfg.total_reves_partie)
-            ):
-                continue
-            if (
-                tid_rt.startswith("G")
-                and cfg.nb_animaux_sauvages >= 1
-                and obs.tour <= 6
-                and g_cnt <= req_eveil
-            ):
-                continue
+            if not obs.post_early_victory:
+                if (
+                    fam_rt == FAMILLE_REVE
+                    and obs.tour <= 6
+                    and reves_on <= max(2, cfg.total_reves_partie)
+                ):
+                    continue
+                if (
+                    tid_rt.startswith("G")
+                    and cfg.nb_animaux_sauvages >= 1
+                    and obs.tour <= 6
+                    and g_cnt <= req_eveil
+                ):
+                    continue
 
             motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_rt]
             a_orig = 2 if motif == "[2]" else 1
@@ -1945,7 +1946,7 @@ def score_decision_options_centitrees(
             r_tok = obs.machines[r_m * 2 + mt_m].rouges
             card_c = machine_card_code(r_m, mt_m)
             active_rk = 0
-            for s_h in range(obs.n_players):
+            for s_h in obs.iter_hand_seats():
                 hh = obs.hand_of(s_h)
                 if hh.card == card_c:
                     rk_h = (
@@ -2101,12 +2102,13 @@ def score_decision_options_centitrees(
             if obs.tour < 5:
                 out_en.append(-85.0)
                 continue
-            if fam_rt == FAMILLE_REVE and obs.tour <= 6 and reves_on <= max(2, cfg.total_reves_partie):
-                out_en.append(-120.0)
-                continue
-            if tid_rt.startswith("G") and cfg.nb_animaux_sauvages >= 1 and obs.tour <= 6 and g_cnt <= req_eveil:
-                out_en.append(-120.0)
-                continue
+            if not obs.post_early_victory:
+                if fam_rt == FAMILLE_REVE and obs.tour <= 6 and reves_on <= max(2, cfg.total_reves_partie):
+                    out_en.append(-120.0)
+                    continue
+                if tid_rt.startswith("G") and cfg.nb_animaux_sauvages >= 1 and obs.tour <= 6 and g_cnt <= req_eveil:
+                    out_en.append(-120.0)
+                    continue
             motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_rt]
             a_orig = 2 if motif == "[2]" else 1
             a_vois = 1 if motif == "[1+1]" else 0

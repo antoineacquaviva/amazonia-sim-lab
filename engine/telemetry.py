@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
+from engine.primitives import GameOver
 from engine.state import (
     CARD_ECAILLE,
     CARD_NONE,
@@ -33,10 +34,31 @@ __all__ = (
     "OCKHAM_COUNT_FIELDS",
     "REVEIL_ANATOMY_FIELDS",
     "V6_METRICS_FIELDS",
+    "EditedHorizonSnapshot",
     "TelemetrySummary",
     "TelemetryTracker",
     "count_active_transient_modifiers",
 )
+
+
+@dataclass(frozen=True, slots=True)
+class EditedHorizonSnapshot:
+    """Instantané immuable de l'horizon du jeu édité (arrêt anticipé T5–7 ou fin T8)."""
+
+    had_early_victory: bool
+    tour_fin: int
+    cause_fin: str
+    score_arbres: int
+    ratio_arbres: float
+    arbres_communs: int
+    ratio_arbres_communs: float
+    arbres_repousse_finale: int
+    total_physical_ops: int
+    total_player_decisions: int
+    fiddliness_ratio: float
+    mem_debt_score: int
+    power_tokens_end_game: int
+    blue_tokens_end_game: int
 
 V6_METRICS_FIELDS: tuple[str, ...] = (
     "power_tokens_end_act1",
@@ -664,6 +686,7 @@ class TelemetryTracker:
     r7_rank1_reversals: int = 0
     r7_other_reversals: int = 0
     first_ratissage_tour: int = 0
+    edited_horizon: EditedHorizonSnapshot | None = None
 
     def record_tile_activation(self, slot_id: str, count: int = 1) -> None:
         """Incrémente le compteur d'activations réelles pour l'emplacement `slot_id`."""
@@ -678,7 +701,7 @@ class TelemetryTracker:
         cards_mach = 0
         cancelled_reve = 0
         bound_tact = 0
-        for s in range(n):
+        for s in state.iter_hand_seats():
             card, _d1, _d2, _lecture_m, bound_t = state.get_player_hand(s)
             if card in (CARD_SABOTAGE, CARD_ECAILLE):
                 cards_sab += 1
@@ -1104,6 +1127,78 @@ class TelemetryTracker:
                 succeeded=(cause == "REVEIL_GARDIENS"),
                 ratio_arbres=ratio_arbres,
             )
+
+    def on_early_victory_continuation_snapshot(
+        self,
+        state: GameState,
+        *,
+        snap_state: GameState,
+        cause: str,
+        score_arbres: int,
+        ratio_arbres: float,
+        arbres_communs: int,
+        arbres_repousse: int,
+    ) -> None:
+        """Capture sans biaiser la suite le bilan télémétrique exact de l'arrêt anticipé du jeu édité."""
+        if self._turn_reveil_active and self._turn_pre5_snap is not None:
+            self._finalize_reveil_turn(
+                snap_state,
+                succeeded=(cause == "REVEIL_GARDIENS"),
+                ratio_arbres=ratio_arbres,
+            )
+            self._turn_reveil_active = False
+            self._turn_pre5_snap = None
+
+        ed_turn_ops = self.turn_physical_ops + arbres_repousse
+        ed_tot_ops = self.total_physical_ops + arbres_repousse
+        ed_sum_fidd = self.sum_turn_fiddliness
+        ed_turns = self.turns_measured
+        if ed_turn_ops > 0 or self.turn_player_decisions > 0:
+            ed_sum_fidd += ed_turn_ops / max(1, self.turn_player_decisions)
+            ed_turns += 1
+        ed_fidd = (ed_sum_fidd / ed_turns) if ed_turns > 0 else 0.0
+        ed_mem = self.mem_debt_score + count_active_transient_modifiers(state)
+        init_c4 = state.cfg.n_players * state.cfg.common_4_init_trees_per_ray
+        ed_ratio_c4 = arbres_communs / init_c4 if init_c4 > 0 else 0.0
+
+        self.edited_horizon = EditedHorizonSnapshot(
+            had_early_victory=True,
+            tour_fin=state.tour,
+            cause_fin=cause,
+            score_arbres=score_arbres,
+            ratio_arbres=ratio_arbres,
+            arbres_communs=arbres_communs,
+            ratio_arbres_communs=ed_ratio_c4,
+            arbres_repousse_finale=arbres_repousse,
+            total_physical_ops=ed_tot_ops,
+            total_player_decisions=self.total_player_decisions,
+            fiddliness_ratio=ed_fidd,
+            mem_debt_score=ed_mem,
+            power_tokens_end_game=snap_state.total_power_tokens_plateau(),
+            blue_tokens_end_game=snap_state.total_blue_tokens_plateau(),
+        )
+
+    def edited_horizon_or_final(self, final_res: GameOver) -> EditedHorizonSnapshot:
+        """Retourne l'instantané du jeu édité (arrêt anticipé si survenu, sinon fin réelle Tour 8)."""
+        if self.edited_horizon is not None:
+            return self.edited_horizon
+        s = self.summary()
+        return EditedHorizonSnapshot(
+            had_early_victory=False,
+            tour_fin=final_res.tour_fin,
+            cause_fin=final_res.cause_fin,
+            score_arbres=final_res.score_arbres,
+            ratio_arbres=final_res.ratio_arbres,
+            arbres_communs=self.arbres_communs_fin,
+            ratio_arbres_communs=self.ratio_arbres_communs,
+            arbres_repousse_finale=self.da_arbres_repousse_finale,
+            total_physical_ops=s.total_physical_ops,
+            total_player_decisions=s.total_player_decisions,
+            fiddliness_ratio=s.fiddliness_ratio,
+            mem_debt_score=s.mem_debt_score,
+            power_tokens_end_game=self.power_tokens_end_game,
+            blue_tokens_end_game=self.blue_tokens_end_game,
+        )
 
     def on_machine_strike(self, _state: GameState, _ray: int, eligible_laws_count: int) -> None:
         """Enregistre le nombre de MOD_LOI_DU_COEUR actifs et éligibles sur le rayon frappé."""

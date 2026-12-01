@@ -105,6 +105,7 @@ DOCS_TRACES_DIR: Path = ROOT / "docs" / "traces"
 DATA_DIGESTS_DIR: Path = ROOT / "data" / "digests"
 _DEFAULT_DOCS_RAPPORTS_DIR: Path = DOCS_RAPPORTS_DIR
 _DEFAULT_DOCS_TRACES_DIR: Path = DOCS_TRACES_DIR
+_DEFAULT_DATA_DIGESTS_DIR: Path = DATA_DIGESTS_DIR
 
 
 def _resolve_rapports_dir() -> Path:
@@ -113,6 +114,10 @@ def _resolve_rapports_dir() -> Path:
 
 def _resolve_traces_dir() -> Path:
     return DOCS_TRACES_DIR if DOCS_TRACES_DIR != _DEFAULT_DOCS_TRACES_DIR else ROOT / "docs" / "traces"
+
+
+def _resolve_data_digests_dir() -> Path | None:
+    return DATA_DIGESTS_DIR if DATA_DIGESTS_DIR != _DEFAULT_DATA_DIGESTS_DIR else None
 
 
 def _run(cmd: list[str], *, check: bool = True, capture: bool = False) -> subprocess.CompletedProcess[str]:
@@ -2232,6 +2237,246 @@ def _build_paired_comparisons_block(
     return out_block
 
 
+def _build_dual_horizon_block(
+    cell_rows: list[dict[str, Any]],
+    *,
+    reference_variant_id: str = "BASE",
+    seed: int = 20261201,
+) -> dict[str, Any] | None:
+    """Construit le bilan côte à côte « Jeu édité (arrêt anticipé) » vs « Tour 8 complet »."""
+    dh_rows = [r for r in cell_rows if int(r.get("dual_horizon_enabled") or 0) > 0 and int(r.get("n_games") or 0) > 0]
+    if not dh_rows:
+        return None
+
+    def _summarize_slice(rows_s: list[dict[str, Any]], salt: int) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rows_s)
+        if ng <= 0:
+            return {"n_games": 0}
+        cnt_cont = sum(int(r.get("count_continued_games") or 0) for r in rows_s)
+        ed_arbres = sum(int(r.get("sum_arbres") or 0) for r in rows_s)
+        ed_ratio = sum(float(r.get("sum_ratio_arbres") or 0.0) for r in rows_s) / ng
+        ed_tours = sum(float(r.get("sum_tours") or 0.0) for r in rows_s) / ng
+        ed_t8_pct = sum(int(r.get("count_tour_8") or 0) for r in rows_s) * 100.0 / ng
+        ed_som_pct = sum(int(r.get("count_reve_rang_1") or 0) for r in rows_s) * 100.0 / ng
+        ed_ev_pct = sum(int(r.get("count_reveil_gardiens") or 0) for r in rows_s) * 100.0 / ng
+        ed_eff_pct = max(0.0, 100.0 - ed_t8_pct - ed_som_pct - ed_ev_pct)
+        ed_ops = sum(float(r.get("sum_physical_ops") or 0.0) for r in rows_s) / ng
+        ed_decs = sum(float(r.get("sum_player_decisions") or 0.0) for r in rows_s) / ng
+        ed_fidd = sum(float(r.get("sum_fiddliness") or 0.0) for r in rows_s) / ng
+        ed_comm4_sum = sum(float(r.get("sum_ratio_arbres_communs") or 0.0) for r in rows_s)
+
+        t8_arbres = sum(int(r.get("sum_t8h_arbres") or 0) for r in rows_s)
+        t8_ratio = sum(float(r.get("sum_t8h_ratio_arbres") or 0.0) for r in rows_s) / ng
+        t8_tours = sum(float(r.get("sum_t8h_tours") or 0.0) for r in rows_s) / ng
+        t8_pos = sum(int(r.get("count_t8h_arbres_pos") or 0) for r in rows_s)
+        t8_eff_pct = max(0.0, 100.0 - (t8_pos * 100.0 / ng))
+        t8_ops = sum(float(r.get("sum_t8h_physical_ops") or 0.0) for r in rows_s) / ng
+        t8_decs = sum(float(r.get("sum_t8h_player_decisions") or 0.0) for r in rows_s) / ng
+        t8_fidd = sum(float(r.get("sum_t8h_fiddliness") or 0.0) for r in rows_s) / ng
+        t8_comm4_sum = sum(float(r.get("sum_t8h_ratio_arbres_communs") or 0.0) for r in rows_s)
+        t8_repousse = sum(float(r.get("sum_t8h_repousse_arbres") or 0.0) for r in rows_s) / ng
+
+        ed_clusters: dict[str, dict[int, int]] = {}
+        t8_clusters: dict[str, dict[int, int]] = {}
+        diffs_by_tbl: dict[tuple[int, str], list[float]] = {}
+        for r in rows_s:
+            ck = str(r.get("peuples") or r.get("table_id") or "")
+            n_pl_i = int(r["n_players"])
+            h_ed = _parse_json_dict(r.get("ratio_bp_counts_json"))
+            if h_ed:
+                dst_ed = ed_clusters.setdefault(ck, {})
+                for k_bp, v_cnt in h_ed.items():
+                    if int(v_cnt) > 0:
+                        dst_ed[int(k_bp)] = dst_ed.get(int(k_bp), 0) + int(v_cnt)
+            h_t8 = _parse_json_dict(r.get("t8h_ratio_bp_counts_json"))
+            if h_t8:
+                dst_t8 = t8_clusters.setdefault(ck, {})
+                for k_bp, v_cnt in h_t8.items():
+                    if int(v_cnt) > 0:
+                        dst_t8[int(k_bp)] = dst_t8.get(int(k_bp), 0) + int(v_cnt)
+
+            bp_ed = _parse_bp_list(r.get("rep_ratios_bp_json"))
+            bp_t8 = _parse_bp_list(r.get("t8h_rep_ratios_bp_json"))
+            if bp_ed is not None and bp_t8 is not None and len(bp_ed) == len(bp_t8) and bp_ed:
+                d_l = [(b8 - be) / 10000.0 for be, b8 in zip(bp_ed, bp_t8, strict=True)]
+            else:
+                rg = max(1, int(r["n_games"]))
+                m_e = float(r.get("sum_ratio_arbres") or 0.0) / rg
+                m_8 = float(r.get("sum_t8h_ratio_arbres") or 0.0) / rg
+                d_l = [m_8 - m_e] * rg
+            diffs_by_tbl.setdefault((n_pl_i, ck), []).extend(d_l)
+
+        ed_boot = (
+            cvar_with_bootstrap_ci95(
+                [ed_clusters[k] for k in sorted(ed_clusters)],
+                alpha=0.20,
+                n_boot=200,
+                seed=(seed ^ salt) & 0x7FFFFFFF,
+            )
+            if ed_clusters
+            else None
+        )
+        t8_boot = (
+            cvar_with_bootstrap_ci95(
+                [t8_clusters[k] for k in sorted(t8_clusters)],
+                alpha=0.20,
+                n_boot=200,
+                seed=(seed ^ (salt + 97)) & 0x7FFFFFFF,
+            )
+            if t8_clusters
+            else None
+        )
+        ed_cvar = float(ed_boot["cvar"]) if ed_boot is not None else round(
+            sum(float(r.get("cvar20_ratio") or 0.0) * int(r["n_games"]) for r in rows_s) / ng, 4
+        )
+        t8_cvar = float(t8_boot["cvar"]) if t8_boot is not None else round(
+            sum(float(r.get("t8h_cvar20_ratio") or 0.0) * int(r["n_games"]) for r in rows_s) / ng, 4
+        )
+        diff_stat = paired_diff_cluster_ci95(diffs_by_tbl)
+
+        cont_ed_sum = sum(float(r.get("sum_t8h_continued_edited_ratio") or 0.0) for r in rows_s)
+        cont_t8_sum = sum(float(r.get("sum_t8h_continued_turn8_ratio") or 0.0) for r in rows_s)
+        cont_ed_mean = round(cont_ed_sum / cnt_cont, 4) if cnt_cont > 0 else None
+        cont_t8_mean = round(cont_t8_sum / cnt_cont, 4) if cnt_cont > 0 else None
+
+        return {
+            "n_games": ng,
+            "edited_game": {
+                "mean_score_arbres": round(ed_arbres / ng, 3),
+                "mean_ratio_arbres": round(ed_ratio, 4),
+                "cvar20_ratio": ed_cvar,
+                "cvar20_ci95_low": ed_boot["ci95_low"] if ed_boot is not None else None,
+                "cvar20_ci95_high": ed_boot["ci95_high"] if ed_boot is not None else None,
+                "mean_ratio_arbres_communs": round(ed_comm4_sum / ng, 4),
+                "mean_tours": round(ed_tours, 3),
+                "pct_tour_8": round(ed_t8_pct, 2),
+                "pct_sommeil": round(ed_som_pct, 2),
+                "pct_eveil": round(ed_ev_pct, 2),
+                "pct_effondrement": round(ed_eff_pct, 2),
+                "mean_physical_ops": round(ed_ops, 2),
+                "mean_player_decisions": round(ed_decs, 2),
+                "mean_fiddliness_ops": round(ed_fidd, 3),
+            },
+            "turn_8_complete": {
+                "mean_score_arbres": round(t8_arbres / ng, 3),
+                "mean_ratio_arbres": round(t8_ratio, 4),
+                "cvar20_ratio": t8_cvar,
+                "cvar20_ci95_low": t8_boot["ci95_low"] if t8_boot is not None else None,
+                "cvar20_ci95_high": t8_boot["ci95_high"] if t8_boot is not None else None,
+                "mean_ratio_arbres_communs": round(t8_comm4_sum / ng, 4),
+                "mean_tours": round(t8_tours, 3),
+                "pct_tour_8": 100.0,
+                "pct_sommeil": 0.0,
+                "pct_eveil": 0.0,
+                "pct_effondrement": round(t8_eff_pct, 2),
+                "mean_physical_ops": round(t8_ops, 2),
+                "mean_player_decisions": round(t8_decs, 2),
+                "mean_fiddliness_ops": round(t8_fidd, 3),
+                "mean_repousse_arbres": round(t8_repousse, 3),
+            },
+            "delta_turn8_minus_edited": {
+                "delta_ratio_arbres": (
+                    diff_stat["mean_delta"]
+                    if diff_stat.get("mean_delta") is not None
+                    else round(t8_ratio - ed_ratio, 4)
+                ),
+                "ci95_low": diff_stat.get("ci95_low"),
+                "ci95_high": diff_stat.get("ci95_high"),
+                "p_value": diff_stat.get("p_value"),
+                "delta_cvar20_ratio": round(t8_cvar - ed_cvar, 4),
+                "delta_pct_effondrement_pts": round(t8_eff_pct - ed_eff_pct, 2),
+                "delta_tours": round(t8_tours - ed_tours, 3),
+                "delta_physical_ops": round(t8_ops - ed_ops, 2),
+                "delta_player_decisions": round(t8_decs - ed_decs, 2),
+            },
+            "early_victory_subset": {
+                "count_games": cnt_cont,
+                "pct_of_all_games": round(cnt_cont * 100.0 / ng, 2),
+                "mean_edited_ratio_arbres": cont_ed_mean,
+                "mean_turn8_ratio_arbres": cont_t8_mean,
+                "delta_attrition_post_closure_ratio": (
+                    round(cont_t8_mean - cont_ed_mean, 4)
+                    if (cont_ed_mean is not None and cont_t8_mean is not None)
+                    else None
+                ),
+            },
+        }
+
+    by_bot_groups: dict[str, list[dict[str, Any]]] = {}
+    by_n_groups: dict[int, list[dict[str, Any]]] = {}
+    by_var_groups: dict[str, list[dict[str, Any]]] = {}
+    for r in dh_rows:
+        by_bot_groups.setdefault(str(r["bot"]).upper(), []).append(r)
+        by_n_groups.setdefault(int(r["n_players"]), []).append(r)
+        by_var_groups.setdefault(str(r["variant_id"]), []).append(r)
+
+    out_dh: dict[str, Any] = {
+        "enabled": True,
+        "global": _summarize_slice(dh_rows, 901),
+        "by_bot": {
+            b_k: _summarize_slice(by_bot_groups[b_k], 920 + idx)
+            for idx, b_k in enumerate(sorted(by_bot_groups))
+        },
+        "by_n_players": {
+            str(n_k): _summarize_slice(by_n_groups[n_k], 940 + idx)
+            for idx, n_k in enumerate(sorted(by_n_groups))
+        },
+    }
+    if len(by_var_groups) >= 2:
+        out_dh["by_variant"] = {
+            v_k: _summarize_slice(by_var_groups[v_k], 960 + idx)
+            for idx, v_k in enumerate(sorted(by_var_groups))
+        }
+        ref_v = (
+            reference_variant_id
+            if reference_variant_id in by_var_groups
+            else min(by_var_groups)
+        )
+        idx_t8: dict[tuple[str, str, int, str, int, int], dict[str, Any]] = {
+            (
+                str(r["variant_id"]),
+                str(r["bot"]),
+                int(r["n_players"]),
+                str(r.get("table_id") or r.get("peuples") or ""),
+                int(r.get("exp_seed") or 0),
+                int(r.get("rep_start") or 0),
+            ): r
+            for r in dh_rows
+        }
+        var_t8_vs_ref: dict[str, Any] = {}
+        for v_k in sorted(by_var_groups):
+            if v_k == ref_v:
+                continue
+            d_tbl: dict[tuple[int, str], list[float]] = {}
+            for (vk_i, bk_i, nk_i, tk_i, sk_i, rsk_i), rv in idx_t8.items():
+                if vk_i != v_k:
+                    continue
+                rr = idx_t8.get((ref_v, bk_i, nk_i, tk_i, sk_i, rsk_i))
+                if rr is None:
+                    continue
+                b_v = _parse_bp_list(rv.get("t8h_rep_ratios_bp_json"))
+                b_r = _parse_bp_list(rr.get("t8h_rep_ratios_bp_json"))
+                if b_v is not None and b_r is not None and len(b_v) == len(b_r) and b_v:
+                    dl = [(a - b) / 10000.0 for a, b in zip(b_v, b_r, strict=True)]
+                else:
+                    nv = max(1, int(rv["n_games"]))
+                    nr = max(1, int(rr["n_games"]))
+                    dl = [
+                        float(rv.get("sum_t8h_ratio_arbres") or 0.0) / nv
+                        - float(rr.get("sum_t8h_ratio_arbres") or 0.0) / nr
+                    ] * min(nv, nr)
+                d_tbl.setdefault((nk_i, tk_i), []).extend(dl)
+            if d_tbl:
+                var_t8_vs_ref[v_k] = {
+                    "reference_variant_id": ref_v,
+                    **paired_diff_cluster_ci95(d_tbl),
+                }
+        if var_t8_vs_ref:
+            out_dh["paired_variants_turn8_vs_reference"] = var_t8_vs_ref
+
+    return out_dh
+
+
 def _build_paired_ab_tile_metrics(
     cell_rows: list[dict[str, Any]],
     *,
@@ -2912,6 +3157,30 @@ def aggregate_campaign_duckdb(
         ("sum_eveil_ratio_arbres", "0.0 AS sum_eveil_ratio_arbres"),
         ("sum_arbres_end_act1", "NULL AS sum_arbres_end_act1"),
         ("sum_ratio_arbres_end_act1", "NULL AS sum_ratio_arbres_end_act1"),
+        # Extensions Sandbox v7.1 (profil_piste P4_1233, pioche bonus, double horizon T8)
+        ("profil_piste", "'P5_12233' AS profil_piste"),
+        ("bonus_draw_mode", "'NONE' AS bonus_draw_mode"),
+        ("continue_after_early_victory", "0 AS continue_after_early_victory"),
+        ("dual_horizon_enabled", "0 AS dual_horizon_enabled"),
+        ("count_arbres_pos", "0 AS count_arbres_pos"),
+        ("count_continued_games", "0 AS count_continued_games"),
+        ("sum_t8h_arbres", "0 AS sum_t8h_arbres"),
+        ("sum_t8h_ratio_arbres", "0.0 AS sum_t8h_ratio_arbres"),
+        ("sum_sq_t8h_ratio_arbres", "0.0 AS sum_sq_t8h_ratio_arbres"),
+        ("t8h_cvar20_ratio", "0.0 AS t8h_cvar20_ratio"),
+        ("count_t8h_arbres_pos", "0 AS count_t8h_arbres_pos"),
+        ("t8h_ratio_bp_counts_json", "NULL AS t8h_ratio_bp_counts_json"),
+        ("t8h_comm4_bp_counts_json", "NULL AS t8h_comm4_bp_counts_json"),
+        ("t8h_rep_ratios_bp_json", "NULL AS t8h_rep_ratios_bp_json"),
+        ("sum_t8h_arbres_communs", "0 AS sum_t8h_arbres_communs"),
+        ("sum_t8h_ratio_arbres_communs", "0.0 AS sum_t8h_ratio_arbres_communs"),
+        ("sum_t8h_tours", "0 AS sum_t8h_tours"),
+        ("sum_t8h_physical_ops", "0 AS sum_t8h_physical_ops"),
+        ("sum_t8h_player_decisions", "0 AS sum_t8h_player_decisions"),
+        ("sum_t8h_fiddliness", "0.0 AS sum_t8h_fiddliness"),
+        ("sum_t8h_repousse_arbres", "0 AS sum_t8h_repousse_arbres"),
+        ("sum_t8h_continued_edited_ratio", "0.0 AS sum_t8h_continued_edited_ratio"),
+        ("sum_t8h_continued_turn8_ratio", "0.0 AS sum_t8h_continued_turn8_ratio"),
     )
     opt_select_sql = ",\n            ".join(
         col if col in cell_cols else fallback for col, fallback in opt_cell_cols
@@ -3575,8 +3844,24 @@ def aggregate_campaign_duckdb(
         "base_bundle_id": str(plan.get("base_bundle_id", "STANDARD_A")),
         "micro_forks": bool(plan.get("micro_forks", False)),
     }
+    if plan.get("profil_piste") and plan.get("profil_piste") != "P5_12233":
+        plan_summary["profil_piste"] = str(plan["profil_piste"])
+    if len(plan.get("profil_pistes") or ()) > 1:
+        plan_summary["profil_pistes"] = list(plan["profil_pistes"])
+    if len(plan.get("reglette_profiles") or ()) > 1:
+        plan_summary["reglette_profiles"] = list(plan["reglette_profiles"])
+    bonus_modes_plan = tuple(plan.get("bonus_draw_modes") or ())
+    if len(bonus_modes_plan) > 1 or (len(bonus_modes_plan) == 1 and bonus_modes_plan[0] != "NONE"):
+        plan_summary["bonus_draw_modes"] = list(bonus_modes_plan)
+    if plan.get("continue_after_early_victory"):
+        plan_summary["continue_after_early_victory"] = True
     if plan.get("fork_families"):
         plan_summary["fork_families"] = list(plan["fork_families"])
+
+    try:
+        parquet_rel_str = parquet_path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        parquet_rel_str = parquet_path.as_posix()
 
     digest_payload: dict[str, Any] = {
         "campaign": campaign_name,
@@ -3619,7 +3904,7 @@ def aggregate_campaign_duckdb(
             "count_charge_gains": int(g_stats["count_charge_gains"]),
             "count_furtivite_1_rive_turns": int(g_stats["count_furtivite_1_rive_turns"]),
             "tested_tiles": [f"{s}:{p}" for s, p in tested_tiles],
-            "parquet_archive": parquet_path.relative_to(ROOT).as_posix(),
+            "parquet_archive": parquet_rel_str,
         },
         "quantiles": quantiles_block,
         "inter_block_intervals": inter_block_intervals,
@@ -3632,6 +3917,13 @@ def aggregate_campaign_duckdb(
         "by_variant_x_n_players": by_variant_x_n_players,
         "tile_metrics": tile_metrics,
     }
+    dual_horizon_block = _build_dual_horizon_block(
+        cell_table_rows,
+        reference_variant_id=ref_vid_plan,
+        seed=campaign_seed,
+    )
+    if dual_horizon_block is not None:
+        digest_payload["dual_horizon"] = dual_horizon_block
     if paired_comparisons is not None:
         digest_payload["paired_comparisons"] = paired_comparisons
     if int(plan.get("mode", 0)) >= 3 or varying_tiles:
@@ -3796,6 +4088,7 @@ def aggregate_campaign_duckdb(
         digest_payload,
         tested_tiles=tested_tiles,
         varying_tiles=varying_tiles if varying_tiles else None,
+        digests_dir=_resolve_data_digests_dir(),
         warn_budget=False,
     )
 

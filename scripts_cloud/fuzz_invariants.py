@@ -25,8 +25,6 @@ from engine.core_engine import (
 )
 from engine.primitives import GameOver
 from engine.state import (
-    CANONICAL_P_MAX,
-    CANONICAL_PROFIL_PISTE,
     CARD_ECAILLE,
     CARD_NONE,
     CARD_SABOTAGE,
@@ -44,6 +42,7 @@ from engine.state import (
     PROFIL_A_V7,
     PROFIL_B_MEDIAN,
     PROFIL_C_V65,
+    PROFIL_PISTE_SPECS,
     STEP_1_2_DEAL,
     STEP_3_2_REVEAL,
     STEP_5_1_TACTIQUES,
@@ -90,6 +89,7 @@ class BoundAttackInvariantTracker(TelemetryTracker):
                         msg = f"Défenseur ({s},{d_idx}) oublié sur REVE_ACTIVATION en fin d'Étape 3.2 (tour={state.tour})"
                         self.violations.append(msg)
                         raise AssertionError(msg)
+            for s in state.iter_hand_seats():
                 card, _, _, _, bound_t = state.get_player_hand(s)
                 if 1 <= card <= 2 * n and is_tactique_code(bound_t):
                     ray, mt = unpack_machine_card(card)
@@ -122,8 +122,8 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
     cfg = state.cfg
     n = cfg.n_players
     p_max = cfg.p_max
-    assert cfg.profil_piste == CANONICAL_PROFIL_PISTE
-    assert p_max == CANONICAL_P_MAX
+    assert cfg.profil_piste in PROFIL_PISTE_SPECS
+    assert p_max == len(PROFIL_PISTE_SPECS[cfg.profil_piste])
     dotation = cfg.dotation_arbres
     duel_st, duel_r, duel_p = state.get_duel_state()
     croc_pos = state.get_croc_parcel()
@@ -177,7 +177,7 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
         f"Dépôt surchargé : {state.get_depot_total_occupancy()}"
     )
     sabs_in_hands = sum(
-        1 for s in range(n) if state.get_player_hand(s)[0] == CARD_SABOTAGE
+        1 for s in state.iter_hand_seats() if state.get_player_hand(s)[0] == CARD_SABOTAGE
     )
     total_sab = (
         state.depot_sabotage_stock
@@ -200,7 +200,11 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
         if nxt_c == CARD_NONE:
             break
         rem_cards.append(nxt_c)
-    hand_cards = [state.get_player_hand(s)[0] for s in range(n) if state.get_player_hand(s)[0] != CARD_NONE]
+    hand_cards = [
+        state.get_player_hand(s)[0]
+        for s in state.iter_hand_seats()
+        if state.get_player_hand(s)[0] != CARD_NONE
+    ]
     pooled_cards = rem_cards + hand_cards
 
     assert pooled_cards.count(CARD_SABOTAGE) <= state.sabotage_deck_count, (
