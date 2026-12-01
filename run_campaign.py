@@ -72,7 +72,7 @@ from campaigns.worker_main import (
     resolve_manifest_plan,
     run_campaign_manifest,
 )
-from engine.state import ANIMAUX_SAUVAGES, MATRICE_PAIRES
+from engine.state import ANIMAUX_SAUVAGES, MATRICE_PAIRES, PROFIL_PISTE_SPECS
 from engine.telemetry import (
     DEFENSE_ATTRIBUTION_FIELDS,
     DILEMMA_CHOICE_FIELDS,
@@ -2477,6 +2477,237 @@ def _build_dual_horizon_block(
     return out_dh
 
 
+def _parse_turn_vec8(raw: Any) -> list[int]:
+    if isinstance(raw, list) and len(raw) == 8:
+        return [int(x) for x in raw]
+    if isinstance(raw, str) and raw.strip():
+        try:
+            arr = json.loads(raw)
+        except (ValueError, TypeError):
+            return [0] * 8
+        if isinstance(arr, list) and len(arr) >= 8:
+            return [int(arr[i]) for i in range(8)]
+    return [0] * 8
+
+
+def _build_v72_diagnostics_block(
+    cell_rows: list[dict[str, Any]],
+    *,
+    plan: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Construit le bloc diagnostique `v7.2` (rappels Repousse T1..T8, Rouges/Bleus, érosion brute Acte 2, `B3-B2`)."""
+    valid_rows = [r for r in cell_rows if int(r.get("n_games") or 0) > 0]
+    if not valid_rows:
+        return None
+    rep_modes = tuple(plan.get("repousse_modes") or ())
+    chg_modes = tuple(plan.get("charge_modes") or ())
+    pistes = tuple(plan.get("profil_pistes") or ())
+    is_v72_active = (
+        any(m != "FREE_6_1" for m in rep_modes)
+        or any(m != "CHARGE_V7_0" for m in chg_modes)
+        or any(p == "P5_12223" for p in pistes)
+        or any(
+            str(r.get("repousse_mode") or "FREE_6_1") != "FREE_6_1"
+            or str(r.get("charge_mode") or "CHARGE_V7_0") != "CHARGE_V7_0"
+            or int(r.get("sum_repousse_recall_completed") or 0) > 0
+            or int(r.get("sum_repousse_recall_orphans") or 0) > 0
+            for r in valid_rows
+        )
+    )
+    if not is_v72_active:
+        return None
+
+    dual_h = any(int(r.get("dual_horizon_enabled") or 0) > 0 for r in valid_rows)
+
+    def _summarize_v72_slice(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rows_s)
+        if ng <= 0:
+            return {"n_games": 0}
+        tot_init_forest = sum(
+            int(r["n_games"])
+            * int(r["n_players"])
+            * sum(PROFIL_PISTE_SPECS.get(str(r.get("profil_piste") or "P5_12233"), (1, 2, 2, 3, 3)))
+            for r in rows_s
+        )
+        act1_reached = sum(int(r.get("count_act1_reached") or 0) for r in rows_s)
+        denom_act1 = act1_reached if act1_reached > 0 else ng
+
+        comp_t = [0] * 8
+        orph_t = [0] * 8
+        t8_comp_t = [0] * 8
+        t8_orph_t = [0] * 8
+        for r in rows_s:
+            vc = _parse_turn_vec8(r.get("repousse_recall_completed_by_turn_json"))
+            vo = _parse_turn_vec8(r.get("repousse_recall_orphans_by_turn_json"))
+            for ti in range(8):
+                comp_t[ti] += vc[ti]
+                orph_t[ti] += vo[ti]
+            if dual_h:
+                vc8 = _parse_turn_vec8(r.get("t8h_repousse_recall_completed_by_turn_json"))
+                vo8 = _parse_turn_vec8(r.get("t8h_repousse_recall_orphans_by_turn_json"))
+                for ti in range(8):
+                    t8_comp_t[ti] += vc8[ti]
+                    t8_orph_t[ti] += vo8[ti]
+
+        cut1 = sum(float(r.get("sum_trees_cut_act1") or 0.0) for r in rows_s)
+        cut2_ed = sum(float(r.get("sum_trees_cut_act2") or 0.0) for r in rows_s)
+        rec_c_ed = sum(float(r.get("sum_repousse_recall_completed") or 0.0) for r in rows_s)
+        rec_o_ed = sum(float(r.get("sum_repousse_recall_orphans") or 0.0) for r in rows_s)
+        rec_g = sum(float(r.get("sum_repousse_recall_gardiens") or 0.0) for r in rows_s)
+        rec_r = sum(float(r.get("sum_repousse_recall_reves") or 0.0) for r in rows_s)
+        rec_m = sum(float(r.get("sum_repousse_recall_nids") or 0.0) for r in rows_s)
+        rec_col = sum(float(r.get("sum_repousse_recall_reve_collisions") or 0.0) for r in rows_s)
+        rep_trees_ed = sum(float(r.get("da_arbres_repousse_finale") or 0.0) for r in rows_s)
+
+        out_s: dict[str, Any] = {
+            "n_games": ng,
+            "mean_red_end_act1": round(
+                sum(float(r.get("sum_power_tokens_end_act1") or 0.0) for r in rows_s) / denom_act1, 3
+            ),
+            "mean_blue_end_act1": round(
+                sum(float(r.get("sum_blue_tokens_end_act1") or 0.0) for r in rows_s) / ng, 3
+            ),
+            "mean_red_end_edited": round(
+                sum(float(r.get("sum_power_tokens_end_game") or 0.0) for r in rows_s) / ng, 3
+            ),
+            "mean_blue_end_edited": round(
+                sum(float(r.get("sum_blue_tokens_end_game") or 0.0) for r in rows_s) / ng, 3
+            ),
+            "mean_charge_gains_act1": round(
+                sum(float(r.get("count_charge_gains_act1") or 0.0) for r in rows_s) / ng, 3
+            ),
+            "mean_charge_gains_act2": round(
+                sum(float(r.get("count_charge_gains_act2") or 0.0) for r in rows_s) / ng, 3
+            ),
+            "mean_trees_cut_act1": round(cut1 / ng, 3),
+            "mean_trees_cut_act2_edited": round(cut2_ed / ng, 3),
+            "pct_init_forest_cut_act2_edited": round(cut2_ed * 100.0 / max(1, tot_init_forest), 2),
+            "pct_end_t5": round(
+                sum(int(r.get("count_end_t5") or 0) for r in rows_s) * 100.0 / ng, 2
+            ),
+            "mean_recall_completed_edited": round(rec_c_ed / ng, 3),
+            "mean_recall_orphans_edited": round(rec_o_ed / ng, 3),
+            "recall_completed_by_turn_edited": [round(c / ng, 3) for c in comp_t],
+            "recall_orphans_by_turn_edited": [round(c / ng, 3) for c in orph_t],
+            "mean_recall_gardiens": round(rec_g / ng, 3),
+            "mean_recall_reves": round(rec_r / ng, 3),
+            "mean_recall_nids": round(rec_m / ng, 3),
+            "mean_recall_reve_collisions": round(rec_col / ng, 4),
+            "mean_repousse_trees_edited": round(rep_trees_ed / ng, 3),
+        }
+        if dual_h:
+            cut2_t8 = sum(float(r.get("sum_t8h_trees_cut_act2") or 0.0) for r in rows_s)
+            rec_c_t8 = sum(float(r.get("sum_t8h_repousse_recall_completed") or 0.0) for r in rows_s)
+            rec_o_t8 = sum(float(r.get("sum_t8h_repousse_recall_orphans") or 0.0) for r in rows_s)
+            out_s.update(
+                {
+                    "mean_red_end_turn8": round(
+                        sum(float(r.get("sum_t8h_power_tokens_end_game") or 0.0) for r in rows_s) / ng, 3
+                    ),
+                    "mean_blue_end_turn8": round(
+                        sum(float(r.get("sum_t8h_blue_tokens_end_game") or 0.0) for r in rows_s) / ng, 3
+                    ),
+                    "mean_trees_cut_act2_turn8": round(cut2_t8 / ng, 3),
+                    "pct_init_forest_cut_act2_turn8": round(
+                        cut2_t8 * 100.0 / max(1, tot_init_forest), 2
+                    ),
+                    "mean_recall_completed_turn8": round(rec_c_t8 / ng, 3),
+                    "mean_recall_orphans_turn8": round(rec_o_t8 / ng, 3),
+                    "recall_completed_by_turn_turn8": [round(c / ng, 3) for c in t8_comp_t],
+                    "recall_orphans_by_turn_turn8": [round(c / ng, 3) for c in t8_orph_t],
+                    "mean_repousse_trees_turn8": round(
+                        sum(float(r.get("sum_t8h_repousse_arbres") or 0.0) for r in rows_s) / ng, 3
+                    ),
+                }
+            )
+        return out_s
+
+    by_bot_g: dict[str, list[dict[str, Any]]] = {}
+    by_var_g: dict[str, list[dict[str, Any]]] = {}
+    b2_by_var_g: dict[str, list[dict[str, Any]]] = {}
+    for r in valid_rows:
+        b_u = str(r["bot"]).upper()
+        v_id = str(r["variant_id"])
+        by_bot_g.setdefault(b_u, []).append(r)
+        by_var_g.setdefault(v_id, []).append(r)
+        if b_u == "B2":
+            b2_by_var_g.setdefault(v_id, []).append(r)
+
+    out_v72: dict[str, Any] = {
+        "enabled": True,
+        "global": _summarize_v72_slice(valid_rows),
+        "by_bot": {bk: _summarize_v72_slice(by_bot_g[bk]) for bk in sorted(by_bot_g)},
+    }
+    if by_var_g:
+        out_v72["by_variant"] = {vk: _summarize_v72_slice(by_var_g[vk]) for vk in sorted(by_var_g)}
+    if b2_by_var_g:
+        out_v72["b2_by_variant"] = {
+            vk: _summarize_v72_slice(b2_by_var_g[vk]) for vk in sorted(b2_by_var_g)
+        }
+
+    # Contraste direct du paradoxe de la Repousse : B3 - B2 en Jeu Édité vs B3 - B2 au Tour 8 par variante
+    if "B2" in by_bot_g and "B3" in by_bot_g:
+        idx_b2: dict[tuple[str, int, str, int, int], dict[str, Any]] = {}
+        idx_b3: dict[tuple[str, int, str, int, int], dict[str, Any]] = {}
+        for r in valid_rows:
+            bu = str(r["bot"]).upper()
+            if bu not in ("B2", "B3"):
+                continue
+            key_p = (
+                str(r["variant_id"]),
+                int(r["n_players"]),
+                str(r.get("table_id") or r.get("peuples") or ""),
+                int(r.get("exp_seed") or 0),
+                int(r.get("rep_start") or 0),
+            )
+            if bu == "B2":
+                idx_b2[key_p] = r
+            else:
+                idx_b3[key_p] = r
+
+        b3_vs_b2_by_var: dict[str, Any] = {}
+        for vk in sorted(by_var_g):
+            ed_diffs: dict[tuple[int, str], list[float]] = {}
+            t8_diffs: dict[tuple[int, str], list[float]] = {}
+            for kp, r3 in idx_b3.items():
+                if kp[0] != vk:
+                    continue
+                r2 = idx_b2.get(kp)
+                if r2 is None:
+                    continue
+                bp3_e = _parse_bp_list(r3.get("rep_ratios_bp_json")) or []
+                bp2_e = _parse_bp_list(r2.get("rep_ratios_bp_json")) or []
+                m_e = min(len(bp3_e), len(bp2_e))
+                if m_e > 0:
+                    ed_diffs.setdefault((kp[1], kp[2]), []).extend(
+                        (bp3_e[i] - bp2_e[i]) / 10000.0 for i in range(m_e)
+                    )
+                if dual_h:
+                    bp3_8 = _parse_bp_list(r3.get("t8h_rep_ratios_bp_json")) or []
+                    bp2_8 = _parse_bp_list(r2.get("t8h_rep_ratios_bp_json")) or []
+                    m_8 = min(len(bp3_8), len(bp2_8))
+                    if m_8 > 0:
+                        t8_diffs.setdefault((kp[1], kp[2]), []).extend(
+                            (bp3_8[i] - bp2_8[i]) / 10000.0 for i in range(m_8)
+                        )
+            if ed_diffs:
+                st_ed = paired_diff_cluster_ci95(ed_diffs)
+                entry_b32: dict[str, Any] = {
+                    "paired_tables": int(st_ed.get("n_tables") or len(ed_diffs)),
+                    "delta_b3_minus_b2_edited": st_ed.get("mean_delta"),
+                    "ci95_edited": [st_ed.get("ci95_low"), st_ed.get("ci95_high")],
+                }
+                if dual_h and t8_diffs:
+                    st_t8 = paired_diff_cluster_ci95(t8_diffs)
+                    entry_b32["delta_b3_minus_b2_turn8"] = st_t8.get("mean_delta")
+                    entry_b32["ci95_turn8"] = [st_t8.get("ci95_low"), st_t8.get("ci95_high")]
+                b3_vs_b2_by_var[vk] = entry_b32
+        if b3_vs_b2_by_var:
+            out_v72["b3_minus_b2_by_variant"] = b3_vs_b2_by_var
+
+    return out_v72
+
+
 def _build_paired_ab_tile_metrics(
     cell_rows: list[dict[str, Any]],
     *,
@@ -3181,6 +3412,30 @@ def aggregate_campaign_duckdb(
         ("sum_t8h_repousse_arbres", "0 AS sum_t8h_repousse_arbres"),
         ("sum_t8h_continued_edited_ratio", "0.0 AS sum_t8h_continued_edited_ratio"),
         ("sum_t8h_continued_turn8_ratio", "0.0 AS sum_t8h_continued_turn8_ratio"),
+        # Extensions Sandbox v7.2 (rappel payant Repousse, Charge systématique, érosion Acte 2, Rouges/Bleus)
+        ("repousse_mode", "'FREE_6_1' AS repousse_mode"),
+        ("charge_mode", "'CHARGE_V7_0' AS charge_mode"),
+        ("da_arbres_repousse_finale", "0 AS da_arbres_repousse_finale"),
+        ("count_charge_gains", "0 AS count_charge_gains"),
+        ("count_charge_gains_act1", "0 AS count_charge_gains_act1"),
+        ("count_charge_gains_act2", "0 AS count_charge_gains_act2"),
+        ("sum_trees_cut_act1", "0 AS sum_trees_cut_act1"),
+        ("sum_trees_cut_act2", "0 AS sum_trees_cut_act2"),
+        ("sum_repousse_recall_completed", "0 AS sum_repousse_recall_completed"),
+        ("sum_repousse_recall_orphans", "0 AS sum_repousse_recall_orphans"),
+        ("sum_repousse_recall_gardiens", "0 AS sum_repousse_recall_gardiens"),
+        ("sum_repousse_recall_reves", "0 AS sum_repousse_recall_reves"),
+        ("sum_repousse_recall_nids", "0 AS sum_repousse_recall_nids"),
+        ("sum_repousse_recall_reve_collisions", "0 AS sum_repousse_recall_reve_collisions"),
+        ("repousse_recall_completed_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS repousse_recall_completed_by_turn_json"),
+        ("repousse_recall_orphans_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS repousse_recall_orphans_by_turn_json"),
+        ("sum_t8h_power_tokens_end_game", "0 AS sum_t8h_power_tokens_end_game"),
+        ("sum_t8h_blue_tokens_end_game", "0 AS sum_t8h_blue_tokens_end_game"),
+        ("sum_t8h_trees_cut_act2", "0 AS sum_t8h_trees_cut_act2"),
+        ("sum_t8h_repousse_recall_completed", "0 AS sum_t8h_repousse_recall_completed"),
+        ("sum_t8h_repousse_recall_orphans", "0 AS sum_t8h_repousse_recall_orphans"),
+        ("t8h_repousse_recall_completed_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS t8h_repousse_recall_completed_by_turn_json"),
+        ("t8h_repousse_recall_orphans_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS t8h_repousse_recall_orphans_by_turn_json"),
     )
     opt_select_sql = ",\n            ".join(
         col if col in cell_cols else fallback for col, fallback in opt_cell_cols
@@ -3853,6 +4108,16 @@ def aggregate_campaign_duckdb(
     bonus_modes_plan = tuple(plan.get("bonus_draw_modes") or ())
     if len(bonus_modes_plan) > 1 or (len(bonus_modes_plan) == 1 and bonus_modes_plan[0] != "NONE"):
         plan_summary["bonus_draw_modes"] = list(bonus_modes_plan)
+    repousse_modes_plan = tuple(plan.get("repousse_modes") or ())
+    if len(repousse_modes_plan) > 1 or (
+        len(repousse_modes_plan) == 1 and repousse_modes_plan[0] != "FREE_6_1"
+    ):
+        plan_summary["repousse_modes"] = list(repousse_modes_plan)
+    charge_modes_plan = tuple(plan.get("charge_modes") or ())
+    if len(charge_modes_plan) > 1 or (
+        len(charge_modes_plan) == 1 and charge_modes_plan[0] != "CHARGE_V7_0"
+    ):
+        plan_summary["charge_modes"] = list(charge_modes_plan)
     if plan.get("continue_after_early_victory"):
         plan_summary["continue_after_early_victory"] = True
     if plan.get("fork_families"):
@@ -3924,6 +4189,9 @@ def aggregate_campaign_duckdb(
     )
     if dual_horizon_block is not None:
         digest_payload["dual_horizon"] = dual_horizon_block
+    v72_diag_block = _build_v72_diagnostics_block(cell_table_rows, plan=plan)
+    if v72_diag_block is not None:
+        digest_payload["v72_diagnostics"] = v72_diag_block
     if paired_comparisons is not None:
         digest_payload["paired_comparisons"] = paired_comparisons
     if int(plan.get("mode", 0)) >= 3 or varying_tiles:

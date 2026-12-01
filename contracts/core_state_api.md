@@ -27,6 +27,7 @@ zéro `import random`, zéro état global mutable).
 - `TRACK_LEN: int = 6`
 - `DECK_SLOTS_CAPACITY: int = 64`
 - `PROFIL_PISTE_P5_12233: str = 'P5_12233'`
+- `PROFIL_PISTE_P5_12223: str = 'P5_12223'`
 - `PROFIL_PISTE_P4_1233: str = 'P4_1233'`
 - `PROFIL_PISTE_SPECS: dict[str, tuple[int, ...]] = ...`
 - `CANONICAL_PROFIL_PISTE: str = PROFIL_PISTE_P5_12233`
@@ -41,6 +42,13 @@ zéro `import random`, zéro état global mutable).
 - `BONUS_DRAW_MODES: tuple[str, ...] = (BONUS_DRAW_NONE, BONUS_DRAW_1D6, BONUS_DRAW_MAX_2D6)`
 - `BONUS_SEAT: int = MAX_N`
 - `BONUS_DICE_ENTITY_ID: int = MAX_N`
+- `REPOUSSE_MODE_FREE_6_1: str = 'FREE_6_1'`
+- `REPOUSSE_MODE_PAID_2DEF: str = 'PAID_2DEF'`
+- `REPOUSSE_MODES: tuple[str, ...] = (REPOUSSE_MODE_FREE_6_1, REPOUSSE_MODE_PAID_2DEF)`
+- `CHARGE_MODE_V7_0: str = 'CHARGE_V7_0'`
+- `CHARGE_MODE_SYSTEMATIC: str = 'CHARGE_SYSTEMATIC'`
+- `CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED: str = 'CHARGE_SYSTEMATIC_PURE_ENGRAVED'`
+- `CHARGE_MODES: tuple[str, ...] = ...`
 - `EARLY_CLOSURE_NONE: int = 0`
 - `EARLY_CLOSURE_SOMMEIL: int = 1`
 - `EARLY_CLOSURE_EVEIL: int = 2`
@@ -122,6 +130,8 @@ zéro `import random`, zéro état global mutable).
 - `is_act2_tour(tour: int) -> bool` — Retourne True à partir du Tour 5 (Acte 2, Face B de la bandelette d'Acte).
 - `is_tactique_charge(rank_1_6: int, tour: int) -> bool` — Retourne True si la case `1..6` est en mode CHARGE au tour donné (bandelette d'Acte). - Acte 1 (Tours 1–4, Face A) : cases 1, 2, 3 = CHARGE ; cases 4, 5, 6 = ASSAUT. - Acte 2 (Tours 5–8, Face B) : cases 1, 2, 3 = ASSAUT ; cases 4, 5, 6 = CHARGE.
 - `tactique_mode_for_rank(rank_1_6: int, tour: int) -> str` — Retourne 'CHARGE' ou 'ASSAUT' pour la case `1..6` au tour donné.
+- `is_systematic_charge_mode(charge_mode: str) -> bool` — Vrai si toute frappe réelle en Mode Charge octroie +1 Rouge même parée ou piégée (v7.2).
+- `ignores_blue_in_charge_mode(charge_mode: str) -> bool` — Vrai si les jetons Bleus sont ignorés en Mode Charge (Seuil = chiffre gravé pur, v7.2).
 - `is_tactique_code(code: int) -> bool`
 - `is_reve_code(code: int) -> bool`
 - `code_to_tile_id(code: int) -> str`
@@ -164,6 +174,8 @@ Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions 
 - `reglette_profile: str`
 - `bonus_draw_mode: str`
 - `continue_after_early_victory: bool`
+- `repousse_mode: str`
+- `charge_mode: str`
 - `p_max: int`
 - `dotation_arbres: tuple[int, ...]`
 - `lisiere_slots: tuple[str, ...]`
@@ -184,6 +196,7 @@ Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions 
 - `tactique_spec(self, code: int) -> TactiqueSpec` — Retourne le `TactiqueSpec` du rang `1..6` selon `self.reglette_profile`.
 - `seuil_base_parcel(self, p: int) -> int` — Retourne le Seuil de Parade gravé de la parcelle `p` selon `self.dotation_arbres`.
 - `parcel_token_cap(self, p: int) -> int` — Retourne le plafond physique Arbres+Souches de la parcelle `p` selon `self.dotation_arbres`.
+- `can_place_defender_on_lisiere_status(self, status: int) -> bool` — Vrai si un Défenseur peut être posé sur une case frontière de statut `status` (construction ou rappel v7.2).
 - `seat_of_peuple(self, peuple_code: str) -> int | None` — Retourne le siège contrôlant ce Peuple, ou None s'il est absent de la table.
 - `profile_for_slot(self, slot_id: str) -> str | None` — Retourne le profil actif d'un emplacement (SLOT_BUG_CERVEAU=B ; Mode 3/4 : A ou NEUTRE).
 
@@ -251,6 +264,8 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `mode: int`
 - `reglette_profile: str`
 - `bonus_draw_mode: str`
+- `repousse_mode: str`
+- `charge_mode: str`
 - `tour: int`
 - `step: int`
 - `paravents_ouverts: bool`

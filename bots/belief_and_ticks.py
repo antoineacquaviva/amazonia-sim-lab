@@ -38,7 +38,6 @@ from engine.state import (
     DUEL_NONE,
     DUEL_TERRITOIRE_TENU,
     LISIERE_CONSTRUCTED,
-    LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
@@ -56,6 +55,7 @@ from engine.state import (
     GameConfig,
     GameState,
     PlayerObservation,
+    ignores_blue_in_charge_mode,
     is_reve_code,
     is_tactique_charge,
     is_tactique_code,
@@ -306,7 +306,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         for slot_idx in range(2 * n):
             _, st_l, nb_c = obs.lisiere_tile_info(slot_idx)
             own_on_slot = (1 if own_l1 == slot_idx else 0) + (1 if own_l2 == slot_idx else 0)
-            if st_l == LISIERE_UNCONSTRUCTED and nb_c == 1 and own_on_slot == 0:
+            if cfg.can_place_defender_on_lisiere_status(st_l) and nb_c == 1 and own_on_slot == 0:
                 lis_signals += 1
 
     own_on_depot = (1 if obs.player_def1_on_depot(own_seat) else 0) + (
@@ -324,6 +324,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
 
     v_act, v_kind, v_idx, _ = obs.vigie_signal
     seat_o = cfg.seat_of_peuple("O")
+    ignore_blue_chg = ignores_blue_in_charge_mode(cfg.charge_mode)
 
     def _add_strike(
         r: int,
@@ -341,6 +342,8 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         rouges, bleus = _machine_effective_tokens_obs(machines, r, m_type)
         if is_charge:
             rouges = 0
+            if ignore_blue_chg:
+                bleus = 0
         base_s = cfg.seuil_base_parcel(target_p)
         s_eff = float(max(1, base_s + rouges - bleus + mod_seuil))
         strike_prob[idx] = min(2.5, strike_prob[idx] + prob)
@@ -1375,7 +1378,7 @@ def resolve_step2_2_from_state(
             elif cur_sp[0] == "LISIERE" and obs_s.mode >= 2:
                 _, sl_o = cur_sp
                 _, st_lo, nb_co = obs_s.lisiere_tile_info(int(sl_o))
-                is_orphan = st_lo == LISIERE_UNCONSTRUCTED and nb_co == 1
+                is_orphan = cfg.can_place_defender_on_lisiere_status(st_lo) and nb_co == 1
             if not is_orphan:
                 continue
 
@@ -1390,7 +1393,7 @@ def resolve_step2_2_from_state(
                     if o_ref.mode < 2:
                         return False
                     _, st_c, nb_cc = o_ref.lisiere_tile_info(int(cand_t[1]))
-                    return st_c == LISIERE_UNCONSTRUCTED and nb_cc == 1
+                    return cfg.can_place_defender_on_lisiere_status(st_c) and nb_cc == 1
                 return True
 
             legal_viable = _filter_legal_targets(
@@ -1482,9 +1485,9 @@ def _score_held_spot(
     if kind == "LISIERE":
         _, slot_idx = cur_spot
         _, st_l, nb_c = obs.lisiere_tile_info(int(slot_idx))
-        if st_l == LISIERE_UNCONSTRUCTED and nb_c == 2:
+        if cfg.can_place_defender_on_lisiere_status(st_l) and nb_c == 2:
             return base + 420.0
-        if st_l == LISIERE_UNCONSTRUCTED and nb_c == 1:
+        if cfg.can_place_defender_on_lisiere_status(st_l) and nb_c == 1:
             return base - 260.0
     elif kind == "DEPOT":
         if obs.depot_total_occupancy >= DEPOT_CAP:

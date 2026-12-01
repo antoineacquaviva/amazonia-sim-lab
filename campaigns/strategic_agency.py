@@ -91,6 +91,7 @@ from engine.state import (
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
+    CHARGE_MODE_V7_0,
     DUEL_TERRITOIRE_TENU,
     FAMILLE_CROISSANCE,
     FAMILLE_REVE,
@@ -102,6 +103,7 @@ from engine.state import (
     MAX_P,
     PEUPLES_ORDER,
     PIEGE_ACTIF,
+    REPOUSSE_MODE_FREE_6_1,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     SYNERGY_META,
@@ -435,7 +437,9 @@ def _classify_step2_target_family(
     if kind == "REVE_ACTIVATION":
         return "REVE_ETOUFFEMENT"
     if kind == "LISIERE":
-        tid, _, _ = obs.lisiere_tile_info(int(target[1]))
+        tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
+        if st_l == LISIERE_CONSTRUCTED:
+            return "RAPPEL_REPOUSSE"
         fam, _, _ = SYNERGY_META[tid]
         if fam == FAMILLE_REVE:
             return "CONSTRUIRE_REVE"
@@ -526,7 +530,9 @@ def classify_option_family(
         return f"ICONE_HORLOGE_{opt}"
 
     if dtype == DEC_ORDRE_CONSTRUCTION_3_1 and isinstance(opt, int):
-        tid, _, _ = obs.lisiere_tile_info(opt)
+        tid, st_l, _ = obs.lisiere_tile_info(opt)
+        if st_l == LISIERE_CONSTRUCTED:
+            return "ORDRE_RAPPEL_REPOUSSE"
         fam, _, _ = SYNERGY_META[tid]
         return f"ORDRE_{fam}"
 
@@ -665,8 +671,8 @@ def _compass_target_bonus_centitrees(
                 return 55.0
             return 30.0
         if kind == "LISIERE":
-            tid, _, _ = obs.lisiere_tile_info(int(target[1]))
-            if tid in _COMPASS_PREFERRED_TILES[COMPASS_PARADE] and is_tile_text_active(cfg, tid):
+            tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
+            if st_l != LISIERE_CONSTRUCTED and tid in _COMPASS_PREFERRED_TILES[COMPASS_PARADE] and is_tile_text_active(cfg, tid):
                 return 65.0
         return -20.0
 
@@ -690,8 +696,8 @@ def _compass_target_bonus_centitrees(
                     return 65.0
             return 15.0
         if kind == "LISIERE":
-            tid, _, _ = obs.lisiere_tile_info(int(target[1]))
-            if tid in _COMPASS_PREFERRED_TILES[COMPASS_PIEGES] and is_tile_text_active(cfg, tid):
+            tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
+            if st_l != LISIERE_CONSTRUCTED and tid in _COMPASS_PREFERRED_TILES[COMPASS_PIEGES] and is_tile_text_active(cfg, tid):
                 return 95.0
         return -15.0
 
@@ -699,8 +705,8 @@ def _compass_target_bonus_centitrees(
         if kind == "DEPOT" and obs.depot_sabotage_stock > 0:
             return 115.0 if obs.depot_total_occupancy >= 1 else 90.0
         if kind == "LISIERE":
-            tid, _, _ = obs.lisiere_tile_info(int(target[1]))
-            if tid in _COMPASS_PREFERRED_TILES[COMPASS_SABOTAGE] and is_tile_text_active(cfg, tid):
+            tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
+            if st_l != LISIERE_CONSTRUCTED and tid in _COMPASS_PREFERRED_TILES[COMPASS_SABOTAGE] and is_tile_text_active(cfg, tid):
                 return 80.0
         return -15.0
 
@@ -709,8 +715,10 @@ def _compass_target_bonus_centitrees(
             rk_c = int(target[1])
             return 110.0 + float(TRACK_LEN - rk_c) * 8.0
         if kind == "LISIERE":
-            tid, _, _ = obs.lisiere_tile_info(int(target[1]))
+            tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
             fam, _, _ = SYNERGY_META[tid]
+            if st_l == LISIERE_CONSTRUCTED:
+                return -90.0 if (fam == FAMILLE_REVE and obs.tour <= 6) else -20.0
             if fam == FAMILLE_REVE:
                 return 115.0
             if tid in _COMPASS_PREFERRED_TILES[COMPASS_REVES] and is_tile_text_active(cfg, tid):
@@ -719,7 +727,9 @@ def _compass_target_bonus_centitrees(
 
     if compass_id == COMPASS_EVEIL:
         if kind == "LISIERE":
-            tid, _, _ = obs.lisiere_tile_info(int(target[1]))
+            tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
+            if st_l == LISIERE_CONSTRUCTED:
+                return -90.0 if (tid.startswith("G") and obs.tour <= 6) else -10.0
             if tid.startswith("G"):
                 g_cnt = obs.count_gardiens_on_track()
                 req = cfg.nb_animaux_sauvages + 1
@@ -728,9 +738,38 @@ def _compass_target_bonus_centitrees(
 
     if compass_id == COMPASS_REPOUSSE:
         if kind == "LISIERE":
-            tid, _, _ = obs.lisiere_tile_info(int(target[1]))
+            tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
             fam, _, _ = SYNERGY_META[tid]
-            motif, _, _ = TILE_REPOUSSE_SPEC[tid]
+            motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid]
+            if st_l == LISIERE_CONSTRUCTED:
+                a_orig = 2 if motif == "[2]" else 1
+                a_vois = 1 if motif == "[1+1]" else 0
+                s_orig = cfg.seat_of_peuple(orig_p)
+                s_vois = cfg.seat_of_peuple(vois_p)
+                sch_o = (
+                    sum(
+                        obs.parcel_souches(s_orig, p_s)
+                        for p_s in range(1, cfg.p_max + 1)
+                        if not obs.is_route(s_orig, p_s)
+                    )
+                    if s_orig is not None
+                    else 0
+                )
+                sch_v = (
+                    sum(
+                        obs.parcel_souches(s_vois, p_s)
+                        for p_s in range(1, cfg.p_max + 1)
+                        if not obs.is_route(s_vois, p_s)
+                    )
+                    if s_vois is not None
+                    else 0
+                )
+                eff_g = min(sch_o, a_orig) + min(sch_v, a_vois)
+                if eff_g <= 0:
+                    return -60.0
+                if obs.tour >= 4:
+                    return 95.0 + 35.0 * float(eff_g)
+                return 20.0
             rep_b = 45.0 if motif in ("[2]", "[1+1]") else 25.0
             if fam == FAMILLE_CROISSANCE:
                 return 105.0 + rep_b * 0.4
@@ -1352,6 +1391,8 @@ def _reseed_state_clone(state: GameState, new_seed: int, new_rep: int) -> GameSt
         symmetric_core_only=old.symmetric_core_only,
         profil_piste=old.profil_piste,
         bonus_draw_mode=old.bonus_draw_mode,
+        repousse_mode=old.repousse_mode,
+        charge_mode=old.charge_mode,
         continue_after_early_victory=(old.continue_after_early_victory and cloned.post_early_victory),
     )
     return cloned
@@ -1839,6 +1880,8 @@ def run_agency_unit_pass(
     agency_cfg: AgencyStudyConfig,
     profil_piste: str = CANONICAL_PROFIL_PISTE,
     bonus_draw_mode: str = BONUS_DRAW_NONE,
+    repousse_mode: str = REPOUSSE_MODE_FREE_6_1,
+    charge_mode: str = CHARGE_MODE_V7_0,
 ) -> dict[str, Any]:
     """Exécute l'étude complète d'Agentivité & de Palette sur une unité `(table, rep_start..+n_games)`."""
     palette_acc = PaletteAccumulator(
@@ -1873,6 +1916,8 @@ def run_agency_unit_pass(
             tile_profiles=tile_profiles,
             profil_piste=profil_piste,
             bonus_draw_mode=bonus_draw_mode,
+            repousse_mode=repousse_mode,
+            charge_mode=charge_mode,
         )
 
         # 1. Partie Témoin partagée (alimente à la fois le Scanner de Palette et la branche TEMOIN)
@@ -1935,6 +1980,8 @@ def run_agency_unit_pass(
                     "reglette_profile": reglette_profile,
                     "profil_piste": profil_piste,
                     "bonus_draw_mode": bonus_draw_mode,
+                    "repousse_mode": repousse_mode,
+                    "charge_mode": charge_mode,
                     "tile_profiles": [list(tp) for tp in tile_profiles],
                     "k_max": k_max,
                     "exp_seed": exp_seed,
@@ -2249,6 +2296,8 @@ def extract_remarkable_agency_twins_jsonl(
             tile_profiles=tile_profiles,
             profil_piste=str(bm.get("profil_piste", CANONICAL_PROFIL_PISTE)),
             bonus_draw_mode=str(bm.get("bonus_draw_mode", BONUS_DRAW_NONE)),
+            repousse_mode=str(bm.get("repousse_mode", REPOUSSE_MODE_FREE_6_1)),
+            charge_mode=str(bm.get("charge_mode", CHARGE_MODE_V7_0)),
         )
         focal_seat = int(bm["focal_seat"])
         p_code = str(bm["peuple"])

@@ -38,6 +38,7 @@ from engine.state import (
     MACHINE_STATUS_RATISSAGE,
     MACHINE_STATUS_RETIRED,
     PIEGE_ACTIF,
+    REPOUSSE_MODE_PAID_2DEF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     TILE_REPOUSSE_SPEC,
@@ -147,7 +148,7 @@ def determinize_state_from_obs(
             for s_idx in range(2 * n):
                 _, st_l, cnt_l = obs.lisiere_tile_info(s_idx)
                 own_on_l = (1 if own_l1 == s_idx else 0) + (1 if own_l2 == s_idx else 0)
-                if st_l == 1 and cnt_l == 1 and own_on_l == 0:
+                if cfg.can_place_defender_on_lisiere_status(st_l) and cnt_l == 1 and own_on_l == 0:
                     ally_lis_sig += 1
 
         own_on_dep = (1 if obs.player_def1_on_depot(seat) else 0) + (
@@ -462,7 +463,7 @@ def arbitrate_step2_gardien_reve_crn(
                 continue
         elif cur_spot[0] == "LISIERE":
             _, st_l, cnt_l = obs_s.lisiere_tile_info(int(cur_spot[1]))
-            if st_l == 0 and cnt_l == 2:
+            if cnt_l == 2 and (st_l == 0 or cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF):
                 continue
         elif cur_spot[0] == "DEPOT" and obs_s.depot_total_occupancy >= DEPOT_CAP:
             continue

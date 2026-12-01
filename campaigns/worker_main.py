@@ -66,12 +66,16 @@ from engine.state import (
     BONUS_DRAW_NONE,
     CANONICAL_PROFIL_PISTE,
     CANONICAL_REGLETTE_PROFILE,
+    CHARGE_MODE_V7_0,
+    CHARGE_MODES,
     MATRICE_PAIRES,
     PEUPLES_ONIRIQUES,
     PEUPLES_ORDER,
     PROFIL_C_V65,
     PROFIL_PISTE_SPECS,
     REGLETTE_PROFILES,
+    REPOUSSE_MODE_FREE_6_1,
+    REPOUSSE_MODES,
     STATE_BUF_SIZE,
     GameConfig,
     GameState,
@@ -143,6 +147,10 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "profil_pistes",
         "bonus_draw_mode",
         "bonus_draw_modes",
+        "repousse_mode",
+        "repousse_modes",
+        "charge_mode",
+        "charge_modes",
         "continue_after_early_victory",
         "reference_variant_id",
         "spot_resilience",
@@ -970,19 +978,79 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     else:
         bonus_draw_modes.append(BONUS_DRAW_NONE)
 
+    raw_repousse_list = manifest.get("repousse_modes")
+    raw_repousse_single = manifest.get("repousse_mode")
+    if raw_repousse_list is not None and raw_repousse_single is not None:
+        raise ValueError("Spécifier soit 'repousse_mode', soit 'repousse_modes', pas les deux.")
+    repousse_modes: list[str] = []
+    if raw_repousse_list is not None:
+        if not isinstance(raw_repousse_list, list) or not raw_repousse_list:
+            raise ValueError("repousse_modes doit être une liste non vide.")
+        for rm_item in raw_repousse_list:
+            rm_s = str(rm_item).strip().upper()
+            if rm_s not in REPOUSSE_MODES:
+                raise ValueError(
+                    f"repousse_mode invalide dans repousse_modes : {rm_s!r} "
+                    f"(attendu {sorted(REPOUSSE_MODES)})"
+                )
+            if rm_s not in repousse_modes:
+                repousse_modes.append(rm_s)
+    elif raw_repousse_single is not None:
+        rm_s = str(raw_repousse_single).strip().upper()
+        if rm_s not in REPOUSSE_MODES:
+            raise ValueError(
+                f"repousse_mode invalide : {rm_s!r} (attendu {sorted(REPOUSSE_MODES)})"
+            )
+        repousse_modes.append(rm_s)
+    else:
+        repousse_modes.append(REPOUSSE_MODE_FREE_6_1)
+
+    raw_charge_list = manifest.get("charge_modes")
+    raw_charge_single = manifest.get("charge_mode")
+    if raw_charge_list is not None and raw_charge_single is not None:
+        raise ValueError("Spécifier soit 'charge_mode', soit 'charge_modes', pas les deux.")
+    charge_modes: list[str] = []
+    if raw_charge_list is not None:
+        if not isinstance(raw_charge_list, list) or not raw_charge_list:
+            raise ValueError("charge_modes doit être une liste non vide.")
+        for cm_item in raw_charge_list:
+            cm_s = str(cm_item).strip().upper()
+            if cm_s not in CHARGE_MODES:
+                raise ValueError(
+                    f"charge_mode invalide dans charge_modes : {cm_s!r} "
+                    f"(attendu {sorted(CHARGE_MODES)})"
+                )
+            if cm_s not in charge_modes:
+                charge_modes.append(cm_s)
+    elif raw_charge_single is not None:
+        cm_s = str(raw_charge_single).strip().upper()
+        if cm_s not in CHARGE_MODES:
+            raise ValueError(
+                f"charge_mode invalide : {cm_s!r} (attendu {sorted(CHARGE_MODES)})"
+            )
+        charge_modes.append(cm_s)
+    else:
+        charge_modes.append(CHARGE_MODE_V7_0)
+
     continue_after_early_victory = bool(manifest.get("continue_after_early_victory", False))
 
     multi_rp = len(reglette_profiles) > 1
     multi_pp = len(profil_pistes) > 1
     multi_bm = len(bonus_draw_modes) > 1
-    if not (multi_rp or multi_pp or multi_bm):
+    multi_rm = len(repousse_modes) > 1
+    multi_cm = len(charge_modes) > 1
+    if not (multi_rp or multi_pp or multi_bm or multi_rm or multi_cm):
         sole_rp = reglette_profiles[0]
         sole_pp = profil_pistes[0]
         sole_bm = bonus_draw_modes[0]
+        sole_rm = repousse_modes[0]
+        sole_cm = charge_modes[0]
         for v in profile_variants:
             v["reglette_profile"] = sole_rp
             v["profil_piste"] = sole_pp
             v["bonus_draw_mode"] = sole_bm
+            v["repousse_mode"] = sole_rm
+            v["charge_mode"] = sole_cm
     else:
         expanded_variants: list[dict[str, Any]] = []
         new_idx = 0
@@ -991,34 +1059,44 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             for rp_s in reglette_profiles:
                 for pp_s in profil_pistes:
                     for bm_s in bonus_draw_modes:
-                        v_copy = dict(v)
-                        v_copy["variant_idx"] = new_idx
-                        v_copy["reglette_profile"] = rp_s
-                        v_copy["profil_piste"] = pp_s
-                        v_copy["bonus_draw_mode"] = bm_s
-                        parts: list[str] = [] if base_vid == "BASE" else [base_vid]
-                        cs_map = dict(v.get("compared_slots") or {})
-                        if multi_rp:
-                            parts.append(rp_s)
-                            cs_map["reglette_profile"] = rp_s
-                        if multi_pp:
-                            parts.append(pp_s)
-                            cs_map["profil_piste"] = pp_s
-                        if multi_bm:
-                            parts.append(f"BONUS_{bm_s}")
-                            cs_map["bonus_draw_mode"] = bm_s
-                        new_vid = "__".join(parts) if parts else base_vid
-                        v_copy["variant_id"] = new_vid
-                        if base_vid == "BASE":
-                            if multi_rp and not multi_pp and not multi_bm:
-                                v_copy["study_role"] = "reglette_compare"
-                                v_copy["study_group_id"] = rp_s
-                            else:
-                                v_copy["study_role"] = "chassis_compare"
-                                v_copy["study_group_id"] = new_vid
-                        v_copy["compared_slots"] = cs_map
-                        expanded_variants.append(v_copy)
-                        new_idx += 1
+                        for rm_s in repousse_modes:
+                            for cm_s in charge_modes:
+                                v_copy = dict(v)
+                                v_copy["variant_idx"] = new_idx
+                                v_copy["reglette_profile"] = rp_s
+                                v_copy["profil_piste"] = pp_s
+                                v_copy["bonus_draw_mode"] = bm_s
+                                v_copy["repousse_mode"] = rm_s
+                                v_copy["charge_mode"] = cm_s
+                                parts: list[str] = [] if base_vid == "BASE" else [base_vid]
+                                cs_map = dict(v.get("compared_slots") or {})
+                                if multi_rp:
+                                    parts.append(rp_s)
+                                    cs_map["reglette_profile"] = rp_s
+                                if multi_pp:
+                                    parts.append(pp_s)
+                                    cs_map["profil_piste"] = pp_s
+                                if multi_bm:
+                                    parts.append(f"BONUS_{bm_s}")
+                                    cs_map["bonus_draw_mode"] = bm_s
+                                if multi_rm:
+                                    parts.append(f"REPOUSSE_{rm_s}")
+                                    cs_map["repousse_mode"] = rm_s
+                                if multi_cm:
+                                    parts.append(cm_s)
+                                    cs_map["charge_mode"] = cm_s
+                                new_vid = "__".join(parts) if parts else base_vid
+                                v_copy["variant_id"] = new_vid
+                                if base_vid == "BASE":
+                                    if multi_rp and not (multi_pp or multi_bm or multi_rm or multi_cm):
+                                        v_copy["study_role"] = "reglette_compare"
+                                        v_copy["study_group_id"] = rp_s
+                                    else:
+                                        v_copy["study_role"] = "chassis_compare"
+                                        v_copy["study_group_id"] = new_vid
+                                v_copy["compared_slots"] = cs_map
+                                expanded_variants.append(v_copy)
+                                new_idx += 1
         profile_variants = expanded_variants
 
     raw_ref_vid = manifest.get("reference_variant_id")
@@ -1208,6 +1286,12 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "bonus_draw_mode": str(
                                     var.get("bonus_draw_mode", BONUS_DRAW_NONE)
                                 ),
+                                "repousse_mode": str(
+                                    var.get("repousse_mode", REPOUSSE_MODE_FREE_6_1)
+                                ),
+                                "charge_mode": str(
+                                    var.get("charge_mode", CHARGE_MODE_V7_0)
+                                ),
                                 "continue_after_early_victory": continue_after_early_victory,
                                 "variant_idx": var["variant_idx"],
                                 "variant_id": var["variant_id"],
@@ -1259,6 +1343,8 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "profil_pistes": tuple(profil_pistes),
         "reglette_profiles": tuple(reglette_profiles),
         "bonus_draw_modes": tuple(bonus_draw_modes),
+        "repousse_modes": tuple(repousse_modes),
+        "charge_modes": tuple(charge_modes),
         "continue_after_early_victory": continue_after_early_victory,
         "base_bundle_id": bundle_id,
         "base_tile_profiles": dict(base_map),
@@ -1304,6 +1390,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     profil_piste = str(unit.get("profil_piste", CANONICAL_PROFIL_PISTE))
     reglette_profile = str(unit.get("reglette_profile", CANONICAL_REGLETTE_PROFILE))
     bonus_draw_mode = str(unit.get("bonus_draw_mode", BONUS_DRAW_NONE))
+    repousse_mode = str(unit.get("repousse_mode", REPOUSSE_MODE_FREE_6_1))
+    charge_mode = str(unit.get("charge_mode", CHARGE_MODE_V7_0))
     continue_after_early_victory = bool(unit.get("continue_after_early_victory", False))
     tile_profiles = tuple((str(s), str(p)) for s, p in unit["tile_profiles"])
     is_micro_forks = bool(unit.get("micro_forks", False))
@@ -1351,6 +1439,23 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     sum_t8h_repousse_arbres = 0
     sum_t8h_continued_edited_ratio = 0.0
     sum_t8h_continued_turn8_ratio = 0.0
+    sum_t8h_power_tokens_end_game = 0
+    sum_t8h_blue_tokens_end_game = 0
+    sum_t8h_trees_cut_act2 = 0
+    sum_t8h_repousse_recall_completed = 0
+    sum_t8h_repousse_recall_orphans = 0
+    t8h_recall_comp_by_t = [0] * 8
+    t8h_recall_orph_by_t = [0] * 8
+    sum_trees_cut_act1 = 0
+    sum_trees_cut_act2 = 0
+    sum_repousse_recall_completed = 0
+    sum_repousse_recall_orphans = 0
+    sum_repousse_recall_gardiens = 0
+    sum_repousse_recall_reves = 0
+    sum_repousse_recall_nids = 0
+    sum_repousse_recall_reve_collisions = 0
+    recall_comp_by_t = [0] * 8
+    recall_orph_by_t = [0] * 8
     tile_act_acc: dict[str, int] = {}
     sum_arbres = 0
     sum_ratio = 0.0
@@ -1535,6 +1640,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             reglette_profile=reglette_profile,
             profil_piste=profil_piste,
             bonus_draw_mode=bonus_draw_mode,
+            repousse_mode=repousse_mode,
+            charge_mode=charge_mode,
             continue_after_early_victory=continue_after_early_victory,
         )
 
@@ -1710,6 +1817,16 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             ed_phys_ops = int(ed.total_physical_ops)
             ed_decisions = int(ed.total_player_decisions)
             ed_repousse = int(ed.arbres_repousse_finale)
+            ed_cut_act1 = int(ed.trees_cut_act1)
+            ed_cut_act2 = int(ed.trees_cut_act2)
+            ed_rec_comp = int(ed.repousse_recall_completed)
+            ed_rec_orph = int(ed.repousse_recall_orphans)
+            ed_rec_g = int(ed.repousse_recall_gardiens)
+            ed_rec_r = int(ed.repousse_recall_reves)
+            ed_rec_m = int(ed.repousse_recall_nids)
+            ed_rec_col = int(ed.repousse_recall_reve_collisions)
+            ed_rec_comp_t = ed.repousse_recall_completed_by_turn
+            ed_rec_orph_t = ed.repousse_recall_orphans_by_turn
 
             rt8 = float(res.ratio_arbres)
             bp8 = round(rt8 * 10000)
@@ -1732,6 +1849,14 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             sum_t8h_player_decisions += int(ts.total_player_decisions)
             sum_t8h_fiddliness += float(ts.fiddliness_ratio)
             sum_t8h_repousse_arbres += int(ts.da_arbres_repousse_finale)
+            sum_t8h_power_tokens_end_game += int(ts.power_tokens_end_game)
+            sum_t8h_blue_tokens_end_game += int(trk.blue_tokens_end_game)
+            sum_t8h_trees_cut_act2 += int(trk.trees_cut_act2)
+            sum_t8h_repousse_recall_completed += int(trk.repousse_recall_completed)
+            sum_t8h_repousse_recall_orphans += int(trk.repousse_recall_orphans)
+            for t_idx in range(8):
+                t8h_recall_comp_by_t[t_idx] += int(trk.repousse_recall_completed_by_turn[t_idx])
+                t8h_recall_orph_by_t[t_idx] += int(trk.repousse_recall_orphans_by_turn[t_idx])
             if ed.had_early_victory:
                 cnt_continued_games += 1
                 sum_t8h_continued_edited_ratio += rt
@@ -1751,6 +1876,28 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             ed_phys_ops = int(ts.total_physical_ops)
             ed_decisions = int(ts.total_player_decisions)
             ed_repousse = int(ts.da_arbres_repousse_finale)
+            ed_cut_act1 = int(trk.trees_cut_act1)
+            ed_cut_act2 = int(trk.trees_cut_act2)
+            ed_rec_comp = int(trk.repousse_recall_completed)
+            ed_rec_orph = int(trk.repousse_recall_orphans)
+            ed_rec_g = int(trk.repousse_recall_gardiens)
+            ed_rec_r = int(trk.repousse_recall_reves)
+            ed_rec_m = int(trk.repousse_recall_nids)
+            ed_rec_col = int(trk.repousse_recall_reve_collisions)
+            ed_rec_comp_t = tuple(trk.repousse_recall_completed_by_turn)
+            ed_rec_orph_t = tuple(trk.repousse_recall_orphans_by_turn)
+
+        sum_trees_cut_act1 += ed_cut_act1
+        sum_trees_cut_act2 += ed_cut_act2
+        sum_repousse_recall_completed += ed_rec_comp
+        sum_repousse_recall_orphans += ed_rec_orph
+        sum_repousse_recall_gardiens += ed_rec_g
+        sum_repousse_recall_reves += ed_rec_r
+        sum_repousse_recall_nids += ed_rec_m
+        sum_repousse_recall_reve_collisions += ed_rec_col
+        for t_idx in range(8):
+            recall_comp_by_t[t_idx] += int(ed_rec_comp_t[t_idx])
+            recall_orph_by_t[t_idx] += int(ed_rec_orph_t[t_idx])
 
         bp_int = round(rt * 10000)
         ratios.append(rt)
@@ -1888,6 +2035,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             agency_cfg=unit_agency_cfg,
             profil_piste=profil_piste,
             bonus_draw_mode=bonus_draw_mode,
+            repousse_mode=repousse_mode,
+            charge_mode=charge_mode,
         )
 
     ratios.sort()
@@ -1904,6 +2053,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "profil_piste": profil_piste,
         "reglette_profile": reglette_profile,
         "bonus_draw_mode": bonus_draw_mode,
+        "repousse_mode": repousse_mode,
+        "charge_mode": charge_mode,
         "continue_after_early_victory": int(continue_after_early_victory),
         "p_max": p_max_eff,
         "variant_idx": int(unit["variant_idx"]),
@@ -1939,6 +2090,16 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sum_sq_ratio_arbres_communs": round(sum_sq_ratio_arbres_communs, 6),
         "sum_blue_tokens_end_act1": sum_blue_tokens_end_act1,
         "sum_blue_tokens_end_game": sum_blue_tokens_end_game,
+        "sum_trees_cut_act1": sum_trees_cut_act1,
+        "sum_trees_cut_act2": sum_trees_cut_act2,
+        "sum_repousse_recall_completed": sum_repousse_recall_completed,
+        "sum_repousse_recall_orphans": sum_repousse_recall_orphans,
+        "sum_repousse_recall_gardiens": sum_repousse_recall_gardiens,
+        "sum_repousse_recall_reves": sum_repousse_recall_reves,
+        "sum_repousse_recall_nids": sum_repousse_recall_nids,
+        "sum_repousse_recall_reve_collisions": sum_repousse_recall_reve_collisions,
+        "repousse_recall_completed_by_turn_json": json.dumps(recall_comp_by_t, separators=(",", ":")),
+        "repousse_recall_orphans_by_turn_json": json.dumps(recall_orph_by_t, separators=(",", ":")),
         "games_with_ratissage": games_with_ratissage,
         "sum_first_ratissage_tour": sum_first_ratissage_tour,
         "sum_void_strikes": sum_void_strikes,
@@ -2033,6 +2194,17 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 "sum_t8h_player_decisions": sum_t8h_player_decisions,
                 "sum_t8h_fiddliness": round(sum_t8h_fiddliness, 4),
                 "sum_t8h_repousse_arbres": sum_t8h_repousse_arbres,
+                "sum_t8h_power_tokens_end_game": sum_t8h_power_tokens_end_game,
+                "sum_t8h_blue_tokens_end_game": sum_t8h_blue_tokens_end_game,
+                "sum_t8h_trees_cut_act2": sum_t8h_trees_cut_act2,
+                "sum_t8h_repousse_recall_completed": sum_t8h_repousse_recall_completed,
+                "sum_t8h_repousse_recall_orphans": sum_t8h_repousse_recall_orphans,
+                "t8h_repousse_recall_completed_by_turn_json": json.dumps(
+                    t8h_recall_comp_by_t, separators=(",", ":")
+                ),
+                "t8h_repousse_recall_orphans_by_turn_json": json.dumps(
+                    t8h_recall_orph_by_t, separators=(",", ":")
+                ),
                 "sum_t8h_continued_edited_ratio": round(sum_t8h_continued_edited_ratio, 6),
                 "sum_t8h_continued_turn8_ratio": round(sum_t8h_continued_turn8_ratio, 6),
             }

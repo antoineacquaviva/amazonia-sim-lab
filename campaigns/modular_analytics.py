@@ -611,6 +611,8 @@ def build_b3_degenerate_audit(
                 ),
                 profil_piste=prof_piste_b3,
                 bonus_draw_mode=str(r3.get("bonus_draw_mode") or BONUS_DRAW_NONE),
+                repousse_mode=str(r3.get("repousse_mode") or "FREE_6_1"),
+                charge_mode=str(r3.get("charge_mode") or "CHARGE_V7_0"),
             )
 
     st_fmt = _format_cluster_ci_stats(paired_diff_cluster_ci95(diffs_by_cluster))

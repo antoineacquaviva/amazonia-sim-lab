@@ -30,6 +30,10 @@ __all__ = (
     "CHAMAN_CHANT",
     "CHAMAN_NONE",
     "CHAMAN_TAMBOUR",
+    "CHARGE_MODES",
+    "CHARGE_MODE_SYSTEMATIC",
+    "CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED",
+    "CHARGE_MODE_V7_0",
     "DECK_SLOTS_CAPACITY",
     "DEPOT_CAP",
     "DUEL_DEFI",
@@ -74,10 +78,14 @@ __all__ = (
     "PROFIL_B_MEDIAN",
     "PROFIL_C_V65",
     "PROFIL_PISTE_P4_1233",
+    "PROFIL_PISTE_P5_12223",
     "PROFIL_PISTE_P5_12233",
     "PROFIL_PISTE_SPECS",
     "RATISSAGE_TACTIQUE_SPEC",
     "REGLETTE_PROFILES",
+    "REPOUSSE_MODES",
+    "REPOUSSE_MODE_FREE_6_1",
+    "REPOUSSE_MODE_PAID_2DEF",
     "STATE_BUF_SIZE",
     "STEP_1_2_DEAL",
     "STEP_1_3_DICE",
@@ -118,8 +126,10 @@ __all__ = (
     "TactiqueSpec",
     "code_to_tile_id",
     "get_layout_report",
+    "ignores_blue_in_charge_mode",
     "is_act2_tour",
     "is_reve_code",
+    "is_systematic_charge_mode",
     "is_tactique_charge",
     "is_tactique_code",
     "machine_card_code",
@@ -143,11 +153,13 @@ NUM_NIDS: int = 5  # M1..M5
 TRACK_LEN: int = 6
 DECK_SLOTS_CAPACITY: int = 64  # 32 octets * 2 nibbles
 
-# Châssis canonique par défaut v7.0 (P5_12233 : 11×N) & variante d'exploration v7.1 (P4_1233 : 9×N)
+# Châssis canonique par défaut v7.0 (P5_12233 : 11×N) & variantes d'exploration v7.1/v7.2
 PROFIL_PISTE_P5_12233: str = "P5_12233"
+PROFIL_PISTE_P5_12223: str = "P5_12223"
 PROFIL_PISTE_P4_1233: str = "P4_1233"
 PROFIL_PISTE_SPECS: dict[str, tuple[int, ...]] = {
     PROFIL_PISTE_P5_12233: (1, 2, 2, 3, 3),
+    PROFIL_PISTE_P5_12223: (1, 2, 2, 2, 3),
     PROFIL_PISTE_P4_1233: (1, 2, 3, 3),
 }
 CANONICAL_PROFIL_PISTE: str = PROFIL_PISTE_P5_12233
@@ -157,7 +169,7 @@ CANONICAL_ARBRES_PAR_RAYON: int = 11
 BULLDOZER_INIT_PARCEL: int = 2
 ABATTEUSE_INIT_PARCEL: int = 3
 
-# Régimes optionnels de pioche d'attaque bonus par tour (v7.1 Sandbox)
+# Régimes optionnels de pioche d'attaque bonus par tour (v7.1/v7.2 Sandbox)
 BONUS_DRAW_NONE: str = "NONE"
 BONUS_DRAW_1D6: str = "1D6"
 BONUS_DRAW_MAX_2D6: str = "MAX_2D6"
@@ -168,6 +180,24 @@ BONUS_DRAW_MODES: tuple[str, ...] = (
 )
 BONUS_SEAT: int = MAX_N  # Emplacement virtuel (indice 6) du jeton d'attaque bonus
 BONUS_DICE_ENTITY_ID: int = MAX_N  # Entité RNG dédiée (préserve le CRN des sièges 0..5)
+
+# Régimes optionnels de rappel en Repousse (v7.2 Sandbox : gratuit au ménage 6.1 par défaut vs payant à 2 Défenseurs en 3.1)
+REPOUSSE_MODE_FREE_6_1: str = "FREE_6_1"
+REPOUSSE_MODE_PAID_2DEF: str = "PAID_2DEF"
+REPOUSSE_MODES: tuple[str, ...] = (
+    REPOUSSE_MODE_FREE_6_1,
+    REPOUSSE_MODE_PAID_2DEF,
+)
+
+# Régimes optionnels de dynamique Rouge / Bleu en Mode Charge (v7.2 Sandbox)
+CHARGE_MODE_V7_0: str = "CHARGE_V7_0"
+CHARGE_MODE_SYSTEMATIC: str = "CHARGE_SYSTEMATIC"
+CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED: str = "CHARGE_SYSTEMATIC_PURE_ENGRAVED"
+CHARGE_MODES: tuple[str, ...] = (
+    CHARGE_MODE_V7_0,
+    CHARGE_MODE_SYSTEMATIC,
+    CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED,
+)
 
 # Codes d'instantané d'horizon édité lors d'une poursuite artificielle jusqu'au Tour 8
 EARLY_CLOSURE_NONE: int = 0
@@ -484,6 +514,16 @@ def tactique_mode_for_rank(rank_1_6: int, tour: int) -> str:
     return "CHARGE" if is_tactique_charge(rank_1_6, tour) else "ASSAUT"
 
 
+def is_systematic_charge_mode(charge_mode: str) -> bool:
+    """Vrai si toute frappe réelle en Mode Charge octroie +1 Rouge même parée ou piégée (v7.2)."""
+    return charge_mode in (CHARGE_MODE_SYSTEMATIC, CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED)
+
+
+def ignores_blue_in_charge_mode(charge_mode: str) -> bool:
+    """Vrai si les jetons Bleus sont ignorés en Mode Charge (Seuil = chiffre gravé pur, v7.2)."""
+    return charge_mode == CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED
+
+
 _GARDIEN_STR_TABLE: tuple[str | None, ...] = (None, *[f"G{i}" for i in range(1, 16)])
 _TACTIQUE_STR_TABLE: dict[int, str] = {
     **{i: f"T{i}" for i in range(1, 7)},
@@ -715,9 +755,11 @@ class GameConfig:
     # Profil de Réglette commutable v7.0 : PROFIL_A_V7 (défaut), PROFIL_B_MEDIAN ou PROFIL_C_V65
     reglette_profile: str = CANONICAL_REGLETTE_PROFILE
 
-    # Extensions optionnelles d'exploration v7.1 (désactivées par défaut pour 100 % fidélité v7.0)
+    # Extensions optionnelles d'exploration v7.1/v7.2 (désactivées par défaut pour 100 % fidélité v7.0)
     bonus_draw_mode: str = BONUS_DRAW_NONE
     continue_after_early_victory: bool = False
+    repousse_mode: str = REPOUSSE_MODE_FREE_6_1
+    charge_mode: str = CHARGE_MODE_V7_0
 
     # Champs dérivés immuables calculés à l'initialisation
     p_max: int = CANONICAL_P_MAX
@@ -742,6 +784,14 @@ class GameConfig:
         assert self.bonus_draw_mode in BONUS_DRAW_MODES, (
             f"Mode de pioche bonus inconnu : {self.bonus_draw_mode} "
             f"(attendus : {BONUS_DRAW_MODES})"
+        )
+        assert self.repousse_mode in REPOUSSE_MODES, (
+            f"Mode de Repousse inconnu : {self.repousse_mode} "
+            f"(attendus : {REPOUSSE_MODES})"
+        )
+        assert self.charge_mode in CHARGE_MODES, (
+            f"Mode de Charge inconnu : {self.charge_mode} "
+            f"(attendus : {CHARGE_MODES})"
         )
         assert 0 <= self.coordonnateur_initial < self.n_players
 
@@ -825,6 +875,16 @@ class GameConfig:
     def enracinement_enabled(self) -> bool:
         """Vrai si la Repousse volontaire en frontière est active (Mode >= 2 sauf symmetric_core_only)."""
         return self.mode >= 2 and not self.symmetric_core_only
+
+    def can_place_defender_on_lisiere_status(self, status: int) -> bool:
+        """Vrai si un Défenseur peut être posé sur une case frontière de statut `status` (construction ou rappel v7.2)."""
+        if status == LISIERE_UNCONSTRUCTED:
+            return True
+        return (
+            status == LISIERE_CONSTRUCTED
+            and self.enracinement_enabled
+            and self.repousse_mode == REPOUSSE_MODE_PAID_2DEF
+        )
 
     def seat_of_peuple(self, peuple_code: str) -> int | None:
         """Retourne le siège contrôlant ce Peuple, ou None s'il est absent de la table."""
@@ -967,6 +1027,14 @@ class PlayerObservation:
     @property
     def bonus_draw_mode(self) -> str:
         return self._cfg.bonus_draw_mode
+
+    @property
+    def repousse_mode(self) -> str:
+        return self._cfg.repousse_mode
+
+    @property
+    def charge_mode(self) -> str:
+        return self._cfg.charge_mode
 
     @property
     def tour(self) -> int:
@@ -2345,8 +2413,10 @@ class GameState:
         assert face in (FACE_REFLEXION, FACE_DEFINITIF)
         self.remove_player_defender(seat, def_idx)
         st, nb = self.get_lisiere_tile_state(lisiere_slot_idx)
-        assert st == LISIERE_UNCONSTRUCTED, "Tuile déjà construite ou indisponible"
-        assert nb < 2, "Tuile déjà pleine (2 constructeurs)"
+        assert self.cfg.can_place_defender_on_lisiere_status(st), (
+            "Tuile déjà enracinée ou indisponible"
+        )
+        assert nb < 2, "Emplacement de frontière déjà plein (2 Défenseurs)"
         self.set_lisiere_tile_state(lisiere_slot_idx, st, nb + 1)
         self.set_player_def_loc_raw(seat, def_idx, _LOC_LISIERE_BASE + lisiere_slot_idx)
         self.set_defender_couche(seat, def_idx, False)

@@ -15,6 +15,7 @@ from bots.b2_economy import (
     get_economie_catalog,
     is_tile_text_active,
     score_depot_marginal_trees,
+    score_lisiere_marginal_trees,
     score_reve_marginal_trees,
     score_target_b2_trees,
     score_tile_construction_trees,
@@ -69,6 +70,7 @@ from engine.state import (
     FAMILLE_CROISSANCE,
     FAMILLE_REVE,
     GARDIEN_ALLOWED_ICONS,
+    LISIERE_CONSTRUCTED,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -96,7 +98,9 @@ from engine.state import (
     GameState,
     PlayerObservation,
     TactiqueSpec,
+    ignores_blue_in_charge_mode,
     is_reve_code,
+    is_systematic_charge_mode,
     is_tactique_charge,
     is_tactique_code,
     machine_card_code,
@@ -173,7 +177,12 @@ def _atomic_rank_danger(
 
     is_chg = is_tactique_charge(rank_1_6, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, rank_1_6)
     eff_red = 0 if is_chg else obs.machine_effective_rouges(ray, m_type)
-    bleus = obs.machines[ray * 2 + m_type].bleus
+    bleus = (
+        0
+        if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode))
+        else obs.machines[ray * 2 + m_type].bleus
+    )
+    sys_chg = is_systematic_charge_mode(cfg.charge_mode)
 
     tp = raw_targets[0]
     defs = obs.parcel_defenseurs(ray, tp)
@@ -199,8 +208,10 @@ def _atomic_rank_danger(
                 + 10.0 * souches
                 + 15.0
             )
-        if is_chg:
+        if is_chg and not sys_chg:
             strike_danger += 42.0 if obs.tour <= 4 else 18.0
+    if is_chg and sys_chg:
+        strike_danger += (38.0 if parried_or_trapped else 42.0) if obs.tour <= 4 else 18.0
 
     adv_danger = 0.0
     if r7_here:
@@ -346,7 +357,11 @@ def _score_target_b1_core(
             reach_mult = 1.0 if gap <= 1.25 else (0.58 if gap <= 2.25 else 0.25)
             tree_weight = 1.10 if arbres >= 2 else (0.95 if arbres == 1 else 0.35)
             urgency = 600.0 * min(1.6, s_prob) * reach_mult * tree_weight
-            if c_prob > 0.08 and gap <= 1.25:
+            if (
+                c_prob > 0.08
+                and gap <= 1.25
+                and not is_systematic_charge_mode(cfg.charge_mode)
+            ):
                 urgency += min(1.2, c_prob) * (75.0 if obs.tour <= 4 else 30.0)
             if arbres <= 1 and (belief.parcel_bulldo_prob[idx] > 0.15 or souches == 0):
                 urgency += 150.0 * min(1.2, s_prob)
@@ -382,6 +397,14 @@ def _score_target_b1_core(
         if obs.mode < 2 or s_idx >= 2 * obs.n_players:
             return 0.0
         tile_id, st_l, constructors = obs.lisiere_tile_info(s_idx)
+        if st_l == LISIERE_CONSTRUCTED:
+            if not cfg.can_place_defender_on_lisiere_status(st_l):
+                return 0.0
+            return (
+                score_lisiere_marginal_trees(obs, cfg, belief, s_idx, is_held=False)
+                * 0.90
+                * TREE_SCORE_UNIT
+            )
         if st_l != LISIERE_UNCONSTRUCTED:
             return 0.0
         fam, _, _ = SYNERGY_META[tile_id]
@@ -926,11 +949,12 @@ def _score_effect_option(
     if kind_hint == "R8_ECAILLE_OR_ALTER":
         if opt == "ECAILLE" or (isinstance(opt, tuple) and len(opt) == 1 and opt[0] == "SEMER_ECAILLE"):
             return 410.0 if obs.tour <= 6 else 180.0
+        sys_b = 35.0 if (is_systematic_charge_mode(cfg.charge_mode) and obs.tour <= 5) else 0.0
         if isinstance(opt, tuple) and len(opt) >= 2:
             if opt[0] in ("ALTER", "ALTERER") and len(opt) == 2:
-                return 430.0 + _seat_machine_danger(obs, cfg, int(opt[1]))
+                return 430.0 + sys_b + _seat_machine_danger(obs, cfg, int(opt[1]))
             if opt[0] in ("ALTER", "ALTERER") and len(opt) == 3:
-                return 430.0 + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
+                return 430.0 + sys_b + _machine_danger_score(obs, cfg, int(opt[1]), int(opt[2]))
         return 340.0
 
     # --- M1..M5 (Nids v7.0) ---
@@ -1313,8 +1337,12 @@ def _choose_policy(
         )
         scores_c: list[float] = []
         for slot_idx in opts:
-            tid, _, _ = obs.lisiere_tile_info(int(slot_idx))
-            if is_b2:
+            tid, st_l, _ = obs.lisiere_tile_info(int(slot_idx))
+            if st_l == LISIERE_CONSTRUCTED:
+                # Résoudre un rappel avant une construction jumelle libère immédiatement
+                # l'icône d'horloge (Gardien) ou le rang de Réglette (Rêve).
+                sc = 500.0
+            elif is_b2:
                 sc = _score_tile_construction_b2(obs, cfg, tid, res_val, trig_vals)
             else:
                 fam, _, _ = SYNERGY_META[tid]
@@ -1595,9 +1623,14 @@ def _simulate_ray_machine_seq_loss(
                     duel_st = DUEL_TERRITOIRE_TENU
                 continue
             base_s = cfg.seuil_base_parcel(tp)
+            eff_blue_sim = (
+                0
+                if (is_charge and ignores_blue_in_charge_mode(cfg.charge_mode))
+                else m_blue[mt]
+            )
             seuil = max(
                 1,
-                base_s + (0 if is_charge else m_red[mt]) - m_blue[mt] + tactique.mod_seuil,
+                base_s + (0 if is_charge else m_red[mt]) - eff_blue_sim + tactique.mod_seuil,
             )
             if defs[tp] + ins[tp] >= seuil:
                 manque = max(0, seuil - defs[tp])
@@ -1637,7 +1670,10 @@ def _simulate_ray_machine_seq_loss(
                                 m_pos[m_other] = 0
                                 m_st[m_other] = MACHINE_STATUS_RETIRED
 
-        if is_charge and unparried >= 1 and m_st[mt] != MACHINE_STATUS_RETIRED and m_pos[mt] > 0:
+        gained_red_sim = (
+            (executed >= 1) if is_systematic_charge_mode(cfg.charge_mode) else (unparried >= 1)
+        )
+        if is_charge and gained_red_sim and m_st[mt] != MACHINE_STATUS_RETIRED and m_pos[mt] > 0:
             charge_red_gains += 1
             m_red[mt] = min(15, m_red[mt] + 1)
 
@@ -1684,6 +1720,7 @@ def _attack_lights_available_gardien_trigger(
     )
     eff_red = obs.machine_effective_rouges(ray, m_type)
     bleus = obs.machines[ray * 2 + m_type].bleus
+    eff_blue = 0 if (is_charge and ignores_blue_in_charge_mode(cfg.charge_mode)) else bleus
 
     if not eff_rat and 1 <= tactique.code <= TRACK_LEN:
         targets = list(resolve_tactique_targets_obs(obs, cfg, ray, pos, tactique.code))
@@ -1697,7 +1734,7 @@ def _attack_lights_available_gardien_trigger(
             continue
         seuil = max(
             1,
-            cfg.seuil_base_parcel(tp) + (0 if is_charge else eff_red) - bleus + tactique.mod_seuil,
+            cfg.seuil_base_parcel(tp) + (0 if is_charge else eff_red) - eff_blue + tactique.mod_seuil,
         )
         d_cnt = obs.parcel_defenseurs(ray, tp)
         i_cnt = obs.parcel_insectes(ray, tp)
@@ -2151,7 +2188,9 @@ def score_decision_options_centitrees(
     if dtype == DEC_ORDRE_CONSTRUCTION_3_1:
         res_val, trig_vals = _compute_b2_resource_and_trigger_values(obs, cfg, belief)
         return [
-            _score_tile_construction_b2(obs, cfg, obs.lisiere_tile_info(int(sl))[0], res_val, trig_vals)
+            500.0
+            if obs.lisiere_tile_info(int(sl))[1] == LISIERE_CONSTRUCTED
+            else _score_tile_construction_b2(obs, cfg, obs.lisiere_tile_info(int(sl))[0], res_val, trig_vals)
             for sl in opts
         ]
 

@@ -59,6 +59,16 @@ class EditedHorizonSnapshot:
     mem_debt_score: int
     power_tokens_end_game: int
     blue_tokens_end_game: int
+    trees_cut_act1: int = 0
+    trees_cut_act2: int = 0
+    repousse_recall_completed: int = 0
+    repousse_recall_orphans: int = 0
+    repousse_recall_gardiens: int = 0
+    repousse_recall_reves: int = 0
+    repousse_recall_nids: int = 0
+    repousse_recall_reve_collisions: int = 0
+    repousse_recall_completed_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0)
+    repousse_recall_orphans_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0)
 
 V6_METRICS_FIELDS: tuple[str, ...] = (
     "power_tokens_end_act1",
@@ -687,6 +697,52 @@ class TelemetryTracker:
     r7_other_reversals: int = 0
     first_ratissage_tour: int = 0
     edited_horizon: EditedHorizonSnapshot | None = None
+    # Diagnostics v7.2 : rappels payants en Repousse (1/2 orphelins & 2/2 complétés par tour) et érosion brute Acte 2
+    trees_cut_act1: int = 0
+    trees_cut_act2: int = 0
+    repousse_recall_completed: int = 0
+    repousse_recall_orphans: int = 0
+    repousse_recall_gardiens: int = 0
+    repousse_recall_reves: int = 0
+    repousse_recall_nids: int = 0
+    repousse_recall_reve_collisions: int = 0
+    repousse_recall_completed_by_turn: list[int] = field(default_factory=lambda: [0] * 8)
+    repousse_recall_orphans_by_turn: list[int] = field(default_factory=lambda: [0] * 8)
+
+    def on_trees_cut(self, count: int, *, tour: int) -> None:
+        """Enregistre le nombre d'Arbres debout abattus hors Repousse en Acte 1 (T1–4) ou Acte 2 (T5–8)."""
+        if count > 0:
+            if tour <= 4:
+                self.trees_cut_act1 += count
+            else:
+                self.trees_cut_act2 += count
+
+    def on_repousse_recall_completed(
+        self,
+        *,
+        tour: int,
+        famille: str,
+        reve_collisions: int = 0,
+    ) -> None:
+        """Enregistre un rappel payant de tuile en Repousse complété (2/2 Défenseurs en 3.1)."""
+        self.repousse_recall_completed += 1
+        if 1 <= tour <= 8:
+            self.repousse_recall_completed_by_turn[tour - 1] += 1
+        if famille == "GARDIEN":
+            self.repousse_recall_gardiens += 1
+        elif famille == "REVE":
+            self.repousse_recall_reves += 1
+        elif famille == "CROISSANCE":
+            self.repousse_recall_nids += 1
+        if reve_collisions > 0:
+            self.repousse_recall_reve_collisions += reve_collisions
+
+    def on_repousse_recall_orphan(self, count: int, *, tour: int) -> None:
+        """Enregistre les pions isolés (1/2) laissés sur un emplacement de rappel de tuile construite."""
+        if count > 0:
+            self.repousse_recall_orphans += count
+            if 1 <= tour <= 8:
+                self.repousse_recall_orphans_by_turn[tour - 1] += count
 
     def record_tile_activation(self, slot_id: str, count: int = 1) -> None:
         """Incrémente le compteur d'activations réelles pour l'emplacement `slot_id`."""
@@ -1176,6 +1232,16 @@ class TelemetryTracker:
             mem_debt_score=ed_mem,
             power_tokens_end_game=snap_state.total_power_tokens_plateau(),
             blue_tokens_end_game=snap_state.total_blue_tokens_plateau(),
+            trees_cut_act1=self.trees_cut_act1,
+            trees_cut_act2=self.trees_cut_act2,
+            repousse_recall_completed=self.repousse_recall_completed,
+            repousse_recall_orphans=self.repousse_recall_orphans,
+            repousse_recall_gardiens=self.repousse_recall_gardiens,
+            repousse_recall_reves=self.repousse_recall_reves,
+            repousse_recall_nids=self.repousse_recall_nids,
+            repousse_recall_reve_collisions=self.repousse_recall_reve_collisions,
+            repousse_recall_completed_by_turn=tuple(self.repousse_recall_completed_by_turn),
+            repousse_recall_orphans_by_turn=tuple(self.repousse_recall_orphans_by_turn),
         )
 
     def edited_horizon_or_final(self, final_res: GameOver) -> EditedHorizonSnapshot:
@@ -1198,6 +1264,16 @@ class TelemetryTracker:
             mem_debt_score=s.mem_debt_score,
             power_tokens_end_game=self.power_tokens_end_game,
             blue_tokens_end_game=self.blue_tokens_end_game,
+            trees_cut_act1=self.trees_cut_act1,
+            trees_cut_act2=self.trees_cut_act2,
+            repousse_recall_completed=self.repousse_recall_completed,
+            repousse_recall_orphans=self.repousse_recall_orphans,
+            repousse_recall_gardiens=self.repousse_recall_gardiens,
+            repousse_recall_reves=self.repousse_recall_reves,
+            repousse_recall_nids=self.repousse_recall_nids,
+            repousse_recall_reve_collisions=self.repousse_recall_reve_collisions,
+            repousse_recall_completed_by_turn=tuple(self.repousse_recall_completed_by_turn),
+            repousse_recall_orphans_by_turn=tuple(self.repousse_recall_orphans_by_turn),
         )
 
     def on_machine_strike(self, _state: GameState, _ray: int, eligible_laws_count: int) -> None:

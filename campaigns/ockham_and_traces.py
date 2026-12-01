@@ -57,6 +57,8 @@ from engine.state import (
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
+    CHARGE_MODE_V7_0,
+    REPOUSSE_MODE_FREE_6_1,
     VIGIE_KIND_RANK,
     VIGIE_KIND_RAY,
     GameConfig,
@@ -335,6 +337,8 @@ class RemarkableGameBookmark:
     reglette_profile: str = CANONICAL_REGLETTE_PROFILE
     profil_piste: str = CANONICAL_PROFIL_PISTE
     bonus_draw_mode: str = BONUS_DRAW_NONE
+    repousse_mode: str = REPOUSSE_MODE_FREE_6_1
+    charge_mode: str = CHARGE_MODE_V7_0
     continue_after_early_victory: bool = False
 
     def to_json_dict(self) -> dict[str, Any]:
@@ -369,6 +373,8 @@ class RemarkableGameBookmark:
             reglette_profile=str(raw.get("reglette_profile", CANONICAL_REGLETTE_PROFILE)),
             profil_piste=str(raw.get("profil_piste", CANONICAL_PROFIL_PISTE)),
             bonus_draw_mode=str(raw.get("bonus_draw_mode", BONUS_DRAW_NONE)),
+            repousse_mode=str(raw.get("repousse_mode", REPOUSSE_MODE_FREE_6_1)),
+            charge_mode=str(raw.get("charge_mode", CHARGE_MODE_V7_0)),
             continue_after_early_victory=bool(raw.get("continue_after_early_victory", False)),
         )
 
@@ -379,6 +385,8 @@ class RemarkableGameBookmark:
             self.reglette_profile,
             self.profil_piste,
             self.bonus_draw_mode,
+            self.repousse_mode,
+            self.charge_mode,
             self.peuples,
             self.exp_seed,
             self.rep_id,
@@ -442,6 +450,8 @@ class RemarkableBookmarkTracker:
                 reglette_profile=cfg.reglette_profile,
                 profil_piste=cfg.profil_piste,
                 bonus_draw_mode=cfg.bonus_draw_mode,
+                repousse_mode=cfg.repousse_mode,
+                charge_mode=cfg.charge_mode,
                 continue_after_early_victory=cfg.continue_after_early_victory,
             )
 
@@ -673,6 +683,8 @@ def extract_remarkable_traces_jsonl(
             reglette_profile=bm.reglette_profile,
             profil_piste=bm.profil_piste,
             bonus_draw_mode=bm.bonus_draw_mode,
+            repousse_mode=bm.repousse_mode,
+            charge_mode=bm.charge_mode,
             continue_after_early_victory=bm.continue_after_early_victory,
         )
         state = GameState(cfg)

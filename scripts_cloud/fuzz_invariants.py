@@ -44,6 +44,7 @@ from engine.state import (
     PROFIL_C_V65,
     PROFIL_PISTE_SPECS,
     STEP_1_2_DEAL,
+    STEP_3_1_CONSTRUCT,
     STEP_3_2_REVEAL,
     STEP_5_1_TACTIQUES,
     STEP_5_2_RATISSAGE,
@@ -230,7 +231,26 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
                     f"Désynchronisation sac+mains vs statut machine ({r},{mt}) : cnt={cnt_mc}, status={m_st}"
                 )
 
-    # INV-13 : cohérence physique des tuiles en Repousse en frontière
+    # INV-13 / v7.2 : cohérence physique des tuiles en frontière et synchronisation exacte des Défenseurs posés
+    if cfg.mode >= 2:
+        for slot_idx in range(2 * n):
+            st_l, nb_l = state.get_lisiere_tile_state(slot_idx)
+            tracked_l = sum(
+                1
+                for s_i in range(n)
+                for d_i in (0, 1)
+                if state.decode_def_loc(state.get_player_def_loc_raw(s_i, d_i))[:2]
+                == ("LISIERE", slot_idx)
+            )
+            assert nb_l == tracked_l, (
+                f"Désynchronisation Défenseurs frontière slot={slot_idx} : nb={nb_l} != tracked={tracked_l}"
+            )
+            if nb_l > 0 and state.step != STEP_3_1_CONSTRUCT:
+                assert cfg.can_place_defender_on_lisiere_status(st_l), (
+                    f"Défenseur présent sur frontière slot={slot_idx} en statut illégal st={st_l}"
+                )
+            if STEP_3_2_REVEAL <= state.step <= STEP_5_3_END_CHECK:
+                assert nb_l < 2, f"Binôme 2/2 non résolu en frontière après 3.1 sur slot={slot_idx}"
     for _slot_idx, _tid, motif, orig_p, vois_p in state.list_rooted_tiles():
         assert motif in ("[1]", "[2]", "[1+1]")
         assert orig_p in PEUPLES_ORDER and vois_p in PEUPLES_ORDER

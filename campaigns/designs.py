@@ -404,6 +404,7 @@ def _reseed_future_turns_clone(state: GameState, new_exp_seed: int, new_rep_id: 
         n_players=old.n_players,
         mode=old.mode,
         peuples=old.peuples,
+        reglette_profile=old.reglette_profile,
         exp_seed=new_exp_seed,
         rep_id=new_rep_id,
         coordonnateur_initial=old.coordonnateur_initial,
@@ -411,6 +412,10 @@ def _reseed_future_turns_clone(state: GameState, new_exp_seed: int, new_rep_id: 
         tile_profiles=old.tile_profiles,
         symmetric_core_only=old.symmetric_core_only,
         profil_piste=old.profil_piste,
+        bonus_draw_mode=old.bonus_draw_mode,
+        repousse_mode=old.repousse_mode,
+        charge_mode=old.charge_mode,
+        continue_after_early_victory=(old.continue_after_early_victory and cloned.post_early_victory),
     )
     cloned.cfg = new_cfg
     return cloned

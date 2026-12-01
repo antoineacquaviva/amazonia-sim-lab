@@ -820,28 +820,39 @@ def render_v70_reglette_markdown_sections(digest: Mapping[str, Any]) -> list[str
         vals = [str(fn(p_map[p])) for p in profs]
         return f"| {label} | " + " | ".join(vals) + " |"
 
+    def _tc(d: dict[str, Any], k: str) -> str:
+        for key_src in (
+            "thresholds_check",
+            "official_heart_thresholds",
+            "diagnostic_ergonomy_indicators",
+        ):
+            src = d.get(key_src)
+            if isinstance(src, dict) and isinstance(src.get(k), dict):
+                return str(src[k].get("status", "—"))
+        return "—"
+
     lines.extend(
         [
             _row("Survie moyenne finale", lambda d: _fmt_v(d["global_ref_bot"].get("pct_arbres"), " %")),
             _row(
                 "Pires 20 % / CVaR_20% (`>= 48 %`)",
-                lambda d: f"{_fmt_v(d['global_ref_bot'].get('cvar20_pct'), ' %')} ({d['thresholds_check']['cvar20_pct']['status']})",
+                lambda d: f"{_fmt_v(d['global_ref_bot'].get('cvar20_pct'), ' %')} ({_tc(d, 'cvar20_pct')})",
             ),
             _row(
                 "Dispersion inter-assises brute (`<= 28 pts`)",
-                lambda d: f"{_fmt_v(d['dispersion'].get('dispersion_inter_assises_pts'), ' pts')} ({d['thresholds_check']['dispersion_inter_assises_pts']['status']})",
+                lambda d: f"{_fmt_v(d['dispersion'].get('dispersion_inter_assises_pts'), ' pts')} ({_tc(d, 'dispersion_inter_assises_pts')})",
             ),
             _row(
                 "Écart survie 3J ↔ 6J (`<= 8,7 pts`)",
-                lambda d: f"{_fmt_v(d.get('gap_3j_6j_pts'), ' pts')} ({d['thresholds_check']['gap_3j_6j_pts']['status']})",
+                lambda d: f"{_fmt_v(d.get('gap_3j_6j_pts'), ' pts')} ({_tc(d, 'gap_3j_6j_pts')})",
             ),
             _row(
                 "Avantage planificateur `B3 - B2` (`<= 2,5 pts`)",
-                lambda d: f"{_fmt_v(d['planner_advantage'].get('evaluated_delta_pts'), ' pts', signed=True)} ({d['thresholds_check']['planner_advantage_pts']['status']})",
+                lambda d: f"{_fmt_v(d['planner_advantage'].get('evaluated_delta_pts'), ' pts', signed=True)} ({_tc(d, 'planner_advantage_pts')})",
             ),
             _row(
                 "Dette mémoire (`== 0`)",
-                lambda d: f"{_fmt_v(d['global_ref_bot'].get('mem_debt_total'))} ({d['thresholds_check']['mem_debt_total']['status']})",
+                lambda d: f"{_fmt_v(d['global_ref_bot'].get('mem_debt_total'))} ({_tc(d, 'mem_debt_total')})",
             ),
             "",
             "### Indicateurs diagnostiques, calibration & ergonomie v7.0",
@@ -921,15 +932,15 @@ def render_v70_reglette_markdown_sections(digest: Mapping[str, Any]) -> list[str
             ),
             _row(
                 "Manipulations physiques (repère `< 537`)",
-                lambda d: f"{_fmt_v(d['global_ref_bot'].get('mean_physical_ops'))} ({d['thresholds_check']['mean_physical_ops']['status']})",
+                lambda d: f"{_fmt_v(d['global_ref_bot'].get('mean_physical_ops'))} ({_tc(d, 'mean_physical_ops')})",
             ),
             _row(
                 "Ratio gestes / décision (repère `< 2,56`)",
-                lambda d: f"{_fmt_v(d['global_ref_bot'].get('ops_per_decision'))} ({d['thresholds_check']['ops_per_decision']['status']})",
+                lambda d: f"{_fmt_v(d['global_ref_bot'].get('ops_per_decision'))} ({_tc(d, 'ops_per_decision')})",
             ),
             _row(
                 "Faux dilemmes Ockham > 90 % (repère `< 19`)",
-                lambda d: f"{_fmt_v(d['ockham_gt90'].get('faux_dilemmes_gt90_count'))} ({d['thresholds_check']['faux_dilemmes_gt90']['status']})",
+                lambda d: f"{_fmt_v(d['ockham_gt90'].get('faux_dilemmes_gt90_count'))} ({_tc(d, 'faux_dilemmes_gt90')})",
             ),
             "",
         ]

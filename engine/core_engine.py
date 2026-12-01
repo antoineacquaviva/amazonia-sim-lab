@@ -82,6 +82,7 @@ from engine.state import (
     FAMILLE_REVE,
     GARDIEN_ALLOWED_ICONS,
     LISIERE_CONSTRUCTED,
+    LISIERE_ROOTED,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -96,6 +97,8 @@ from engine.state import (
     PIEGE_ACTIF,
     PIEGE_AUCUN,
     RATISSAGE_TACTIQUE_SPEC,
+    REPOUSSE_MODE_FREE_6_1,
+    REPOUSSE_MODE_PAID_2DEF,
     STEP_1_2_DEAL,
     STEP_1_3_DICE,
     STEP_2_1_DEF1,
@@ -123,7 +126,9 @@ from engine.state import (
     VIGIE_KIND_RAY,
     GameState,
     TactiqueSpec,
+    ignores_blue_in_charge_mode,
     is_reve_code,
+    is_systematic_charge_mode,
     is_tactique_charge,
     is_tactique_code,
     machine_card_code,
@@ -568,14 +573,22 @@ def _list_legal_targets_impl(
             if not state.is_route_forestiere(r, p):
                 targets.append(f_row[p])
 
-    # 2. Tuiles de Synergie en frontière (interdit si emplacement d'accueil indisponible, INV-15)
+    # 2. Tuiles de Synergie en frontière (construction si plaçable INV-15, ou rappel payant en Repousse v7.2)
     if state.cfg.mode >= 2:
+        paid_recall = (
+            state.cfg.enracinement_enabled
+            and state.cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
+        )
         for slot_idx in lis_slots:
             st, nb = state.get_lisiere_tile_state(slot_idx)
             cand_l = _LIS_TARGETS[slot_idx]
             if own_spot == cand_l:
                 nb = max(0, nb - 1)
-            if st == LISIERE_UNCONSTRUCTED and nb < 2 and is_tile_placeable(state, slot_idx):
+            if nb >= 2:
+                continue
+            if (st == LISIERE_UNCONSTRUCTED and is_tile_placeable(state, slot_idx)) or (
+                paid_recall and st == LISIERE_CONSTRUCTED
+            ):
                 targets.append(cand_l)
 
     # 3. Dépôt de Sabotage (ouvert en 2.1 ET en 2.2 tant qu'il porte >= 1 Sabotage et < 2 occupants, INV-04 / INV-15)
@@ -872,22 +885,28 @@ def lock_all_def2_in_place(state: GameState) -> None:
         if trk is not None:
             trk.on_step2_locked_summary(state)
             if state.is_eveil_attempt_eligible():
-                # Compter Gardiens déjà en piste + ceux prêts à construire en 3.1
-                g_ready = 0
+                # Compter Gardiens déjà en piste + ceux prêts à construire en 3.1 - ceux rappelés en Repousse en 3.1
+                paid_recall = (
+                    state.cfg.enracinement_enabled
+                    and state.cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
+                )
+                g_delta = 0
                 for idx in range(2 * state.cfg.n_players):
-                    if (
-                        state.get_lisiere_tile_state(idx) == (LISIERE_UNCONSTRUCTED, 2)
-                        and SYNERGY_META[state.cfg.lisiere_slots[idx]][0] == FAMILLE_GARDIEN
-                    ):
-                        g_ready += 1
-                if state.count_gardiens_on_track() + g_ready >= state.cfg.nb_animaux_sauvages + 1:
+                    if SYNERGY_META[state.cfg.lisiere_slots[idx]][0] != FAMILLE_GARDIEN:
+                        continue
+                    st_l, nb_l = state.get_lisiere_tile_state(idx)
+                    if st_l == LISIERE_UNCONSTRUCTED and nb_l == 2:
+                        g_delta += 1
+                    elif paid_recall and st_l == LISIERE_CONSTRUCTED and nb_l == 2:
+                        g_delta -= 1
+                if state.count_gardiens_on_track() + g_delta >= state.cfg.nb_animaux_sauvages + 1:
                     trk.on_reveil_attempt(state)
 
     state.step2_locked = True
 
 
 # ---------------------------------------------------------------------------
-# Étape 3.1 : Constructions, Bonus 3J & Dépôt de Sabotage
+# Étape 3.1 : Constructions, Rappels payants en Repousse (v7.2), Bonus 3J & Dépôt
 # ---------------------------------------------------------------------------
 
 
@@ -918,12 +937,19 @@ def _tracked_builders_on_slot(state: GameState, slot_idx: int) -> list[tuple[int
 
 
 def _send_slot_builders_to_waiting(
-    state: GameState, slot_idx: int, *, keep_unconstructed: bool = False
+    state: GameState,
+    slot_idx: int,
+    *,
+    keep_unconstructed: bool = False,
+    final_status: int | None = None,
 ) -> None:
     tracked = _tracked_builders_on_slot(state, slot_idx)
     for s, d in tracked:
         state.mark_defender_waiting(s, d)
-    new_st = LISIERE_UNCONSTRUCTED if keep_unconstructed else LISIERE_CONSTRUCTED
+    if final_status is not None:
+        new_st = final_status
+    else:
+        new_st = LISIERE_UNCONSTRUCTED if keep_unconstructed else LISIERE_CONSTRUCTED
     state.set_lisiere_tile_state(slot_idx, new_st, 0)
     if tracked:
         _record_phys_ops(state, len(tracked))
@@ -1090,6 +1116,8 @@ def compute_parade_seuil(
     rouges, bleus = _effective_machine_power(state, ray, m_type)
     if is_charge:
         rouges = 0
+        if ignores_blue_in_charge_mode(state.cfg.charge_mode):
+            bleus = 0
     extra_mod = (
         state.get_global_mod_seuil_turn()
         + state.get_machine_seuil_mod_turn(ray, m_type)
@@ -1155,6 +1183,9 @@ def _handle_route_creation(state: GameState, ray: int, razed_p: int) -> None:
         ops += 1
         l_slot = state.find_lisiere_slot_by_tile_id(f"M{m_num}")
         if l_slot is not None:
+            for s_l, d_l in _tracked_builders_on_slot(state, l_slot):
+                state.mark_defender_waiting(s_l, d_l)
+                ops += 1
             state.set_lisiere_tile_state(l_slot, LISIERE_UNCONSTRUCTED, 0)
         if trk is not None:
             trk.ok_contact_nid_renvois += 1
@@ -1322,6 +1353,25 @@ def _resolve_machine_targets_from(
                 ):
                     aborted_by_route_guard = True
 
+    is_charge_atk = _is_effective_charge(state, tactique.code, effective_ratissage)
+    systematic_charge = is_charge_atk and is_systematic_charge_mode(state.cfg.charge_mode)
+    gained_red_pre_trigger = False
+
+    def _maybe_grant_systematic_charge_red() -> None:
+        nonlocal gained_red_pre_trigger
+        if not systematic_charge or gained_red_pre_trigger:
+            return
+        cur_p_c, cur_st_c, _ = state.get_machine_pos_status(ray, m_type)
+        if cur_st_c == MACHINE_STATUS_RETIRED or cur_p_c == 0:
+            return
+        r_tok_c, b_tok_c = state.get_machine_tokens(ray, m_type)
+        if r_tok_c < 15:
+            state.set_machine_tokens(ray, m_type, r_tok_c + 1, b_tok_c)
+            _record_phys_ops(state, 1)
+            gained_red_pre_trigger = True
+            if trk is not None:
+                trk.on_charge_gain(1, tour=state.tour)
+
     if not aborted_by_route_guard:
         for t_idx in range(start_idx, len(targets)):
             c_type, target_p = targets[t_idx]
@@ -1350,8 +1400,10 @@ def _resolve_machine_targets_from(
                 _record_phys_ops(state, 1)
                 if trk is not None:
                     trk.ok_pieges_triggered += 1
-                    trk.on_trigger_lit(TRIG_PIEGEAGE)
                     trk.on_defense_piege(1)
+                _maybe_grant_systematic_charge_red()
+                if trk is not None:
+                    trk.on_trigger_lit(TRIG_PIEGEAGE)
                 state.light_trigger(TRIG_PIEGEAGE)
                 event_ctx["trapped_ray"] = ray
                 event_ctx["trapped_m_type"] = m_type
@@ -1372,8 +1424,10 @@ def _resolve_machine_targets_from(
                 _record_phys_ops(state, 1)
                 if trk is not None:
                     trk.ok_pieges_triggered += 1
-                    trk.on_trigger_lit(TRIG_PIEGEAGE)
                     trk.on_defense_piege(1)
+                _maybe_grant_systematic_charge_red()
+                if trk is not None:
+                    trk.on_trigger_lit(TRIG_PIEGEAGE)
                 state.light_trigger(TRIG_PIEGEAGE)
                 event_ctx["trapped_ray"] = ray
                 event_ctx["trapped_m_type"] = m_type
@@ -1439,6 +1493,7 @@ def _resolve_machine_targets_from(
                 if laid > 0:
                     _record_phys_ops(state, laid)
 
+                _maybe_grant_systematic_charge_red()
                 if final_discard >= 1:
                     state.light_trigger(TRIG_INSECTE)
                     if trk is not None:
@@ -1500,6 +1555,8 @@ def _resolve_machine_targets_from(
                 souches_after = new_souches
 
             state.set_parcel_arbres_souches(ray, target_p, arbres_after, souches_after)
+            if trk is not None and arbres_after < arbres_before:
+                trk.on_trees_cut(arbres_before - arbres_after, tour=state.tour)
             if dmg_ops > 0:
                 _record_phys_ops(state, dmg_ops)
             if arbres_after < arbres_before or souches_after < souches_before:
@@ -1514,6 +1571,7 @@ def _resolve_machine_targets_from(
                 if 5 <= state.tour <= 7:
                     _record_phys_ops(state, 1)
 
+            _maybe_grant_systematic_charge_red()
             # INV-10 : allumer Alerte (icône 6)
             state.light_trigger(TRIG_ALERTE)
             if trk is not None:
@@ -1524,7 +1582,6 @@ def _resolve_machine_targets_from(
     if executed_strikes == 0 and not aborted_by_route_guard and trk is not None:
         trk.void_strikes += 1
 
-    is_charge_atk = _is_effective_charge(state, tactique.code, effective_ratissage)
     fin_ctx: dict[str, Any] = {
         "ray": ray,
         "m_type": m_type,
@@ -1578,24 +1635,27 @@ def _resolve_machine_targets_from(
                 dst_p=p_next,
             )
 
-    # 4. Mode CHARGE (+1 Rouge ssi frappe réelle non parée ni piégée, INV-07)
+    # 4. Mode CHARGE (+1 Rouge : en CHARGE_V7_0 ssi frappe réelle non parée ni piégée ; en Charge systématique v7.2 posé pré-icône)
     cur_pos, cur_st, _ = state.get_machine_pos_status(ray, m_type)
-    qualifies_charge_gain = executed_strikes >= 1 and unparried_real_strikes >= 1
-    gained_red = False
-    if (
-        is_charge_atk
-        and qualifies_charge_gain
-        and bool(fin_ctx["allow_red_gain"])
-        and cur_st != MACHINE_STATUS_RETIRED
-        and cur_pos > 0
-    ):
-        r_tok, b_tok = state.get_machine_tokens(ray, m_type)
-        if r_tok < 15:
-            state.set_machine_tokens(ray, m_type, r_tok + 1, b_tok)
-            _record_phys_ops(state, 1)
-            gained_red = True
-            if trk is not None:
-                trk.on_charge_gain(1, tour=state.tour)
+    if systematic_charge:
+        gained_red = gained_red_pre_trigger
+    else:
+        qualifies_charge_gain = executed_strikes >= 1 and unparried_real_strikes >= 1
+        gained_red = False
+        if (
+            is_charge_atk
+            and qualifies_charge_gain
+            and bool(fin_ctx["allow_red_gain"])
+            and cur_st != MACHINE_STATUS_RETIRED
+            and cur_pos > 0
+        ):
+            r_tok, b_tok = state.get_machine_tokens(ray, m_type)
+            if r_tok < 15:
+                state.set_machine_tokens(ray, m_type, r_tok + 1, b_tok)
+                _record_phys_ops(state, 1)
+                gained_red = True
+                if trk is not None:
+                    trk.on_charge_gain(1, tour=state.tour)
     if is_charge_atk and trk is not None:
         trk.on_charge_activation_resolved(gained_red=gained_red, all_parried=all_parried)
 
@@ -2310,7 +2370,7 @@ def _run_step_6_2(state: GameState) -> GameOver | None:
         _record_phys_ops(state, cleanup_ops)
 
     state.cleanup_end_of_turn_6_2()
-    if state.cfg.enracinement_enabled:
+    if state.cfg.enracinement_enabled and state.cfg.repousse_mode == REPOUSSE_MODE_FREE_6_1:
         _transition_step(state, STEP_6_1_ENRACINEMENT)
     else:
         _transition_step(state, STEP_6_3_END_TURN)
@@ -2782,8 +2842,14 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
     if tag == "SEND_REMAINING_BUILDERS_WAITING_3_1":
         slot_idx = int(top[1])
         keep_uncon = bool(top[2]) if len(top) > 2 else False
+        final_st = int(top[3]) if len(top) > 3 and top[3] is not None else None
         state._continuation.pop(0)
-        _send_slot_builders_to_waiting(state, slot_idx, keep_unconstructed=keep_uncon)
+        _send_slot_builders_to_waiting(
+            state,
+            slot_idx,
+            keep_unconstructed=keep_uncon,
+            final_status=final_st,
+        )
         return None
 
     if tag == "CHECK_LIBERATION_3_1":
@@ -3222,10 +3288,18 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
 
     if step == STEP_3_1_CONSTRUCT:
         if state.cfg.mode >= 2:
+            paid_recall_active = (
+                state.cfg.enracinement_enabled
+                and state.cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
+            )
             ready_slots = [
                 idx
                 for idx in range(2 * n)
                 if state.get_lisiere_tile_state(idx) == (LISIERE_UNCONSTRUCTED, 2)
+                or (
+                    paid_recall_active
+                    and state.get_lisiere_tile_state(idx) == (LISIERE_CONSTRUCTED, 2)
+                )
             ]
             if ready_slots:
                 ready_slots.sort(
@@ -3258,7 +3332,18 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
                 )
                 return req
 
-        # Toutes les constructions terminées -> résoudre le Dépôt de Sabotage avant ouverture
+            if paid_recall_active:
+                trk_or = _get_active_telemetry()
+                if trk_or is not None:
+                    orphan_recalls = sum(
+                        1
+                        for idx in range(2 * n)
+                        if state.get_lisiere_tile_state(idx) == (LISIERE_CONSTRUCTED, 1)
+                    )
+                    if orphan_recalls > 0:
+                        trk_or.on_repousse_recall_orphan(orphan_recalls, tour=state.tour)
+
+        # Toutes les constructions et rappels terminés -> résoudre le Dépôt de Sabotage avant ouverture
         req_dep = _resolve_depot_3_1(state)
         if req_dep is not None:
             push_continuation_sequence(
@@ -3329,7 +3414,11 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
         return _run_step_6_2(state)
 
     if step == STEP_6_1_ENRACINEMENT:
-        if not state.cfg.enracinement_enabled or state.cfg.mode < 2:
+        if (
+            not state.cfg.enracinement_enabled
+            or state.cfg.mode < 2
+            or state.cfg.repousse_mode != REPOUSSE_MODE_FREE_6_1
+        ):
             _transition_step(state, STEP_6_3_END_TURN)
             return None
         seats_q = _seats_in_peuple_order(state)
@@ -3384,9 +3473,80 @@ def step_until_decision(
             _set_active_telemetry(prev_trk)
 
 
+def _begin_single_recall_3_1(state: GameState, slot_idx: int, nb: int) -> DecisionRequest | None:
+    """Résout le rappel payant en Repousse d'une tuile construite réunissant 2 Défenseurs en frontière (v7.2).
+
+    Cas limites physiques garantis sans dette mémoire :
+    - Gardien : retiré de la Piste-horloge avant l'ouverture 3.2.
+    - Rêve : retiré de la Réglette (T{rang} restauré, Insectes sur rang conservés) ; tout Défenseur
+      posé simultanément sous paravent fermé sur ce Rêve est couché *en attente* devant son propriétaire.
+    - Nid : retiré de sa parcelle Forêt en laissant ses Insectes (et Défenseurs de parcelle) sur place.
+    - Les 2 Défenseurs de rappel bénéficient du bonus 3J (1 libéré debout sur l'un des 2 rayons de la
+      frontière) et le(s) restant(s) sont couchés *en attente* devant leurs propriétaires.
+    """
+    tile_id = state.cfg.lisiere_slots[slot_idx]
+    fam, orig_code, num = SYNERGY_META[tile_id]
+    gov = _governor_for_peuple(state, orig_code)
+    reve_collisions = 0
+
+    if fam == FAMILLE_GARDIEN:
+        for c in range(1, TRACK_LEN + 1):
+            if state.get_gardien_at_case(c)[0] == num:
+                state.set_gardien_at_case(c, 0, False)
+                break
+    elif fam == FAMILLE_REVE:
+        rank_r = state.find_tactique_rank(TILE_R_BASE + num)
+        if rank_r is not None:
+            collided_defs = state.list_defenders_on_reve_case(rank_r + 1)
+            for s_c, d_c in collided_defs:
+                state.mark_defender_waiting(s_c, d_c)
+                reve_collisions += 1
+            if reve_collisions > 0:
+                _record_phys_ops(state, reve_collisions)
+            state.set_tactique_at_rank(rank_r, rank_r + 1)  # Laisse PISTE_BUGS intact
+    elif fam == FAMILLE_CROISSANCE:
+        state.clear_nid(num)  # Laisse FORET_INSECTES et Défenseurs de parcelle intacts
+
+    state.root_tile_on_frontier(slot_idx)
+    state.set_lisiere_tile_state(slot_idx, LISIERE_ROOTED, nb)
+    _record_phys_ops(state, 1)
+
+    trk = _get_active_telemetry()
+    if trk is not None:
+        trk.on_repousse_recall_completed(
+            tour=state.tour,
+            famille=fam,
+            reve_collisions=reve_collisions,
+        )
+
+    if state.cfg.mode >= 3:
+        dispatch_hook(
+            state,
+            HOOK_ENRACINEMENT,
+            {"slot_id": tile_id, "slot_idx": slot_idx, "ray": gov},
+        )
+
+    push_continuation_sequence(
+        state,
+        (
+            ("CHECK_LIBERATION_3_1", slot_idx),
+            ("SEND_REMAINING_BUILDERS_WAITING_3_1", slot_idx, False, LISIERE_ROOTED),
+        ),
+    )
+    return None
+
+
 def _begin_single_construction(state: GameState, slot_idx: int) -> DecisionRequest | None:
     st, nb = state.get_lisiere_tile_state(slot_idx)
-    if st != LISIERE_UNCONSTRUCTED or nb < 2:
+    if nb < 2:
+        return None
+    if (
+        st == LISIERE_CONSTRUCTED
+        and state.cfg.enracinement_enabled
+        and state.cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
+    ):
+        return _begin_single_recall_3_1(state, slot_idx, nb)
+    if st != LISIERE_UNCONSTRUCTED:
         return None
     tile_id = state.cfg.lisiere_slots[slot_idx]
     fam, orig_code, num = SYNERGY_META[tile_id]

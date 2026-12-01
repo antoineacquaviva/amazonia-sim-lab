@@ -28,8 +28,11 @@ from engine.state import (
     CARD_SABOTAGE,
     DEPOT_CAP,
     FAMILLE_CROISSANCE,
+    FAMILLE_GARDIEN,
     FAMILLE_REVE,
     GARDIEN_ALLOWED_ICONS,
+    LISIERE_CONSTRUCTED,
+    LISIERE_ROOTED,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -39,6 +42,7 @@ from engine.state import (
     MAX_P,
     PIEGE_ACTIF,
     SYNERGY_META,
+    TILE_REPOUSSE_SPEC,
     TRACK_LEN,
     TRIG_ALERTE,
     TRIG_INSECTE,
@@ -49,7 +53,9 @@ from engine.state import (
     VIGIE_KIND_RAY,
     GameConfig,
     PlayerObservation,
+    ignores_blue_in_charge_mode,
     is_reve_code,
+    is_systematic_charge_mode,
     is_tactique_charge,
     is_tactique_code,
     machine_card_code,
@@ -77,6 +83,7 @@ __all__ = (
     "score_reve_marginal_trees",
     "score_target_b2_trees",
     "score_tile_construction_trees",
+    "score_tile_recall_trees",
 )
 
 # 1.0 arbre marginalement sauvé == 100.0 centi-arbres sur l'échelle de révision
@@ -167,7 +174,7 @@ _V7_TOKEN_TO_RES: dict[str, str] = {
 
 @dataclass(frozen=True, slots=True)
 class B2Weights:
-    """Jeu unique et centralisé des constantes de B2 v7.0 (< 100 paramètres), en équivalent-arbres."""
+    """Jeu unique et centralisé des constantes de B2 v7.0/v7.2 (< 100 paramètres), en équivalent-arbres."""
 
     # --- 1. Forêt, combat discret, Piège d'accalmie & Éveil (17 paramètres) ---
     forest_base_trees: float = 0.25
@@ -205,7 +212,7 @@ class B2Weights:
     trig_chain_share: float = 0.28
     econ_output_share: float = 0.22
 
-    # --- 3. Construction de Lisières (9 paramètres) ---
+    # --- 3. Construction & Rappel de Lisières (13 paramètres) ---
     lisiere_complete_base: float = 1.65
     lisiere_complete_mult: float = 0.65
     lisiere_solo_held_base: float = 0.40
@@ -215,6 +222,10 @@ class B2Weights:
     lisiere_croissance_struct: float = 0.85
     lisiere_gardien_eveil_struct: float = 0.95
     lisiere_gardien_mode4_struct: float = 0.72
+    recall_complete_base: float = 0.55
+    recall_open_covered_base: float = 0.52
+    recall_open_default_base: float = 0.18
+    recall_solo_held_base: float = 0.20
 
     # --- 4. Dépôt de Sabotage (6 paramètres) ---
     depot_complete_base: float = 1.55
@@ -458,6 +469,12 @@ def compute_b2_resource_and_trigger_values_trees(
     else:
         reve_push_mult = 1.0
 
+    sys_chg = is_systematic_charge_mode(cfg.charge_mode)
+    ignore_blue_chg = ignores_blue_in_charge_mode(cfg.charge_mode)
+    bleu_base = weights.res_bleu_w + (0.18 if tour <= 6 else 0.06)
+    if ignore_blue_chg and tour <= 4:
+        bleu_base *= 0.78
+
     res_val: dict[str, float] = {
         "RES_ARBRE": weights.res_arbre_w + frag_scale,
         "RES_SOUCHE": weights.res_souche_w,
@@ -465,9 +482,16 @@ def compute_b2_resource_and_trigger_values_trees(
         "RES_PIEGE": weights.res_piege_w + 0.04 * total_rouges,
         "RES_INSECTE": weights.res_insecte_w * (1.15 if total_insects < 2 * n else 0.78),
         "RES_SEUIL_PARADE": weights.res_seuil_w + 0.5 * frag_scale,
-        "RES_JETON_BLEU": weights.res_bleu_w + (0.18 if tour <= 6 else 0.06),
-        "RES_JETON_ROUGE": weights.res_rouge_w + 0.06 * max(0, 8 - tour),
-        "RES_DILUTION_SABOTAGE": weights.sabotage_value_for_tour(tour),
+        "RES_JETON_BLEU": bleu_base,
+        "RES_JETON_ROUGE": (
+            weights.res_rouge_w
+            + 0.06 * max(0, 8 - tour)
+            + ((0.16 if tour <= 5 else 0.06) if sys_chg else 0.0)
+        ),
+        "RES_DILUTION_SABOTAGE": (
+            weights.sabotage_value_for_tour(tour)
+            + ((0.22 if tour <= 5 else 0.08) if sys_chg else 0.0)
+        ),
         "RES_POSITION_MACHINE": weights.res_pos_mach_w + 0.5 * frag_scale,
         "RES_POSITION_PISTE": weights.res_pos_piste_w * reve_push_mult,
     }
@@ -488,6 +512,12 @@ def compute_b2_resource_and_trigger_values_trees(
                             res_val.get(out_tok, 0.18) * weights.econ_output_share
                             for out_tok in node.outputs_produits
                         )
+                        if (
+                            sys_chg
+                            and c in (TRIG_PARADE, TRIG_PIEGEAGE)
+                            and "RES_JETON_BLEU" in node.outputs_produits
+                        ):
+                            v_open += 0.18
                 trig_val[c] = v_open
 
         if econ is not None:
@@ -659,7 +689,8 @@ def _machine_discrete_strike_dist(
         if p_rk <= 1e-6:
             continue
         is_chg = is_tactique_charge(rk, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, rk)
-        seuil = max(1, base_seuil + (0 if is_chg else eff_red) - bleus + spec.mod_seuil)
+        eff_bleus = 0 if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode)) else bleus
+        seuil = max(1, base_seuil + (0 if is_chg else eff_red) - eff_bleus + spec.mod_seuil)
         key = (seuil, is_chg)
         by_outcome[key] = by_outcome.get(key, 0.0) + p_rk
 
@@ -682,6 +713,8 @@ def _eval_parcel_outcome_with_defs(
     tour: int,
     trig_parade_v: float,
     trig_insecte_v: float,
+    *,
+    systematic_charge: bool = False,
 ) -> tuple[float, float, float, float, float, float, float]:
     """Simule l'issue exacte d'un scénario discret `(strike_ab, strike_bu)` avec `defs` Défenseurs.
 
@@ -705,12 +738,16 @@ def _eval_parcel_outcome_with_defs(
                 break
             if pg:
                 pg = False
+                if systematic_charge and is_c:
+                    chg += 1
                 continue
             if defs + i >= seuil:
                 manque = max(0, seuil - defs)
                 used = min(i, manque)
                 i -= used
                 tv += trig_insecte_v if used >= 1 else trig_parade_v
+                if systematic_charge and is_c:
+                    chg += 1
                 continue
             breaches += 1
             if mt == MACHINE_ABATTEUSE:
@@ -798,6 +835,7 @@ def evaluate_forest_marginal_breakdown(
     c_pen = weights.charge_penalty_for_tour(tour)
     trig_parade_v = trig_vals[TRIG_PARADE - 1]
     trig_insecte_v = trig_vals[TRIG_INSECTE - 1]
+    sys_chg = is_systematic_charge_mode(cfg.charge_mode)
 
     # Éveil « La Forêt tient » (Acte 2, Tours 5-7) : 0 percée ce tour-ci = victoire immédiate !
     eveil_live = (
@@ -838,10 +876,10 @@ def evaluate_forest_marginal_breakdown(
                 continue
 
             o0 = _eval_parcel_outcome_with_defs(
-                arbres, souches, defs, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v
+                arbres, souches, defs, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
             )
             o1 = _eval_parcel_outcome_with_defs(
-                arbres, souches, defs + 1, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v
+                arbres, souches, defs + 1, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
             )
 
             dt = max(0.0, o1[0] - o0[0])
@@ -868,7 +906,7 @@ def evaluate_forest_marginal_breakdown(
                 any_direct_gain_prob += p_joint
             else:
                 o2 = _eval_parcel_outcome_with_defs(
-                    arbres, souches, defs + 2, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v
+                    arbres, souches, defs + 2, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
                 )
                 g2 = (
                     max(0.0, o2[0] - o0[0])
@@ -888,7 +926,7 @@ def evaluate_forest_marginal_breakdown(
                     d_coop += p_joint * share2 * g2
                 elif not is_held and arbres >= 1:
                     o3 = _eval_parcel_outcome_with_defs(
-                        arbres, souches, defs + 3, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v
+                        arbres, souches, defs + 3, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
                     )
                     g3 = (
                         max(0.0, o3[0] - o0[0])
@@ -1041,7 +1079,11 @@ def is_own_hand_covered(obs: PlayerObservation, cfg: GameConfig) -> bool:
     spec = cfg.tactique_spec(eff_t)
     is_chg = is_tactique_charge(eff_t, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, eff_t)
     eff_red = 0 if is_chg else obs.machine_effective_rouges(r_m, mt_m)
-    bleus = obs.machines[r_m * 2 + mt_m].bleus
+    bleus = (
+        0
+        if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode))
+        else obs.machines[r_m * 2 + mt_m].bleus
+    )
 
     for tp in resolve_tactique_targets_obs(obs, cfg, r_m, pos_m, eff_t):
         if obs.parcel_piege(r_m, tp) == PIEGE_ACTIF:
@@ -1188,6 +1230,145 @@ def score_tile_construction_trees(
     return struct_v + econ_bonus
 
 
+def score_tile_recall_trees(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    tile_id: str,
+    slot_idx: int,
+    res_val: dict[str, float],
+    trig_vals: tuple[float, ...],
+) -> float:
+    """Bilan net en arbres du rappel payant de `tile_id` en Repousse (Souches convertibles - valeur active perdue)."""
+    _ = res_val
+    n = obs.n_players
+    p_max = cfg.p_max
+    tour = obs.tour
+    fam, _, num = SYNERGY_META[tile_id]
+
+    if not obs.post_early_victory and tour <= 7:
+        if fam == FAMILLE_REVE and cfg.nb_peuples_oniriques >= 1:
+            req_som = 2 if cfg.nb_peuples_oniriques == 1 else 3
+            reves_on_track = 0
+            reve_rank_1_6 = 0
+            for rk_i, t_sl in enumerate(obs.piste_tactiques):
+                if is_reve_code(t_sl.code):
+                    reves_on_track += 1
+                    if t_sl.tile_id == tile_id:
+                        reve_rank_1_6 = rk_i + 1
+            if reve_rank_1_6 > 0 and obs.reve_activation_defenders(reve_rank_1_6) >= 1:
+                return -2.5
+            reves_uncon = sum(
+                1
+                for idx_l in range(2 * n)
+                if obs.lisiere_tile_info(idx_l)[1] == LISIERE_UNCONSTRUCTED
+                and SYNERGY_META[cfg.lisiere_slots[idx_l]][0] == FAMILLE_REVE
+            )
+            if tour >= 5 and (reves_on_track <= req_som or (0 < reve_rank_1_6 <= req_som)):
+                return -2.5
+            if reves_on_track + reves_uncon <= req_som:
+                return -1.85
+
+        elif fam == FAMILLE_GARDIEN and cfg.nb_animaux_sauvages >= 1:
+            req_ev = cfg.nb_animaux_sauvages + 1
+            g_on_track = obs.count_gardiens_on_track()
+            g_uncon = sum(
+                1
+                for idx_l in range(2 * n)
+                if obs.lisiere_tile_info(idx_l)[1] == LISIERE_UNCONSTRUCTED
+                and SYNERGY_META[cfg.lisiere_slots[idx_l]][0] == FAMILLE_GARDIEN
+            )
+            if tour >= 5 and not obs.tour_marker_tilted and g_on_track <= req_ev:
+                return -2.5
+            if g_on_track + g_uncon <= req_ev:
+                return -1.35
+
+    unclaimed_sch = [0] * n
+    standing_arb = [0] * n
+    for r in range(n):
+        sch_r = 0
+        arb_r = 0
+        for p_s in range(1, p_max + 1):
+            if not obs.is_route(r, p_s):
+                sch_r += obs.parcel_souches(r, p_s)
+                arb_r += obs.parcel_arbres(r, p_s)
+        unclaimed_sch[r] = sch_r
+        standing_arb[r] = arb_r
+
+    for idx_l in range(2 * n):
+        if idx_l == slot_idx:
+            continue
+        tid_o, st_o, cnt_o = obs.lisiere_tile_info(idx_l)
+        if st_o == LISIERE_ROOTED or (st_o == LISIERE_CONSTRUCTED and cnt_o >= 2):
+            m_o, op_o, vp_o = TILE_REPOUSSE_SPEC[tid_o]
+            c_oo = 2 if m_o == "[2]" else 1
+            c_vo = 1 if m_o == "[1+1]" else 0
+            so_i = cfg.seat_of_peuple(op_o)
+            sv_i = cfg.seat_of_peuple(vp_o)
+            if so_i is not None:
+                unclaimed_sch[so_i] = max(0, unclaimed_sch[so_i] - c_oo)
+            if c_vo > 0 and sv_i is not None:
+                unclaimed_sch[sv_i] = max(0, unclaimed_sch[sv_i] - c_vo)
+
+    motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tile_id]
+    cap_orig = 2 if motif == "[2]" else 1
+    cap_vois = 1 if motif == "[1+1]" else 0
+    s_orig = cfg.seat_of_peuple(orig_p)
+    s_vois = cfg.seat_of_peuple(vois_p)
+
+    imm_orig = min(cap_orig, unclaimed_sch[s_orig]) if s_orig is not None else 0
+    imm_vois = min(cap_vois, unclaimed_sch[s_vois]) if (cap_vois > 0 and s_vois is not None) else 0
+    immediate_trees = float(imm_orig + imm_vois)
+
+    if immediate_trees <= 0.0 and tour <= 5:
+        return -0.60
+
+    future_trees = 0.0
+    if tour <= 7:
+        rem_cap_o = cap_orig - imm_orig
+        if rem_cap_o > 0 and s_orig is not None and standing_arb[s_orig] >= 2:
+            future_trees += 0.26 * min(float(rem_cap_o), 0.5 * float(8 - tour))
+        rem_cap_v = cap_vois - imm_vois
+        if rem_cap_v > 0 and s_vois is not None and standing_arb[s_vois] >= 2:
+            future_trees += 0.26 * min(float(rem_cap_v), 0.5 * float(8 - tour))
+
+    gross_repousse = immediate_trees + future_trees
+    if gross_repousse <= 0.15:
+        return -0.40
+
+    rem_turns_inc = max(1, 9 - tour)
+    imminent_early_win = False
+    if not obs.post_early_victory and 5 <= tour <= 7:
+        if cfg.nb_peuples_oniriques >= 1:
+            req_s = 2 if cfg.nb_peuples_oniriques == 1 else 3
+            if all(is_reve_code(obs.tactique_code_bugs(i)[0]) for i in range(req_s)):
+                imminent_early_win = True
+        if (
+            not imminent_early_win
+            and cfg.nb_animaux_sauvages >= 1
+            and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
+            and not obs.tour_marker_tilted
+        ):
+            imminent_early_win = True
+    eff_rem_turns = 1 if imminent_early_win else rem_turns_inc
+
+    tile_active = is_tile_text_active(cfg, tile_id)
+    if fam == FAMILLE_CROISSANCE:
+        nid_defended = any(
+            obs.parcel_nid_num(r_n, p_n) == num and obs.parcel_defenseurs(r_n, p_n) >= 1
+            for r_n in range(n)
+            for p_n in range(1, p_max + 1)
+        )
+        per_turn_loss = (0.42 if tile_active else 0.28) + (0.45 if nid_defended else 0.0)
+    elif fam == FAMILLE_REVE:
+        per_turn_loss = 0.36 if tile_active else 0.22
+    else:
+        allowed_ic = GARDIEN_ALLOWED_ICONS.get(tile_id, ())
+        ic_bonus = max((trig_vals[c_i - 1] for c_i in allowed_ic), default=0.12)
+        per_turn_loss = (0.24 if tile_active else 0.10) + 0.30 * ic_bonus
+
+    return gross_repousse - per_turn_loss * min(3.2, float(eff_rem_turns))
+
+
 def score_lisiere_marginal_trees(
     obs: PlayerObservation,
     cfg: GameConfig,
@@ -1199,18 +1380,51 @@ def score_lisiere_marginal_trees(
     res_val: dict[str, float] | None = None,
     trig_vals: tuple[float, ...] | None = None,
 ) -> float:
-    """Valeur en équivalent-arbres d'une pose sur le chantier de lisière `slot_idx`."""
+    """Valeur en équivalent-arbres d'une pose sur le chantier ou rappel de lisière `slot_idx`."""
     if obs.mode < 2 or slot_idx >= 2 * obs.n_players:
         return 0.0
     tile_id, st_l, raw_constructors = obs.lisiere_tile_info(slot_idx)
-    if st_l != LISIERE_UNCONSTRUCTED:
+    if not cfg.can_place_defender_on_lisiere_status(st_l):
         return 0.0
     if res_val is None or trig_vals is None:
         res_val, trig_vals = compute_b2_resource_and_trigger_values_trees(obs, cfg, belief, weights)
 
     constructors = max(0, raw_constructors - 1) if is_held else raw_constructors
-    tile_v = score_tile_construction_trees(obs, cfg, tile_id, res_val, trig_vals, weights)
     lib_bonus = 0.45 * res_val["RES_DEFENSEUR"] if obs.n_players == 3 else 0.0
+
+    if st_l == LISIERE_CONSTRUCTED:
+        net_recall = score_tile_recall_trees(obs, cfg, tile_id, slot_idx, res_val, trig_vals)
+        waiting_lift_b = 0.0
+        for g_sl in obs.piste_gardiens:
+            if (
+                g_sl.tile_id in ("G4", "G7", "G11")
+                and g_sl.tile_id != tile_id
+                and not g_sl.tilted
+                and is_tile_text_active(cfg, g_sl.tile_id)
+            ):
+                waiting_lift_b = 0.22
+                break
+        if constructors == 1:
+            if net_recall <= 0.05:
+                return 0.02
+            return (
+                weights.recall_complete_base
+                + 1.05 * net_recall
+                + lib_bonus
+                + waiting_lift_b
+                + (0.45 if is_held else 0.0)
+            )
+        if is_held:
+            return max(0.0, weights.recall_solo_held_base + 0.30 * max(0.0, net_recall))
+        if net_recall < 0.35 or (obs.tour <= 4 and net_recall < 1.30):
+            return 0.05
+        per_def = 0.55 * (net_recall + lib_bonus + waiting_lift_b)
+        late_b = 0.28 if obs.tour >= 7 else 0.0
+        if belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg):
+            return weights.recall_open_covered_base + 1.05 * per_def + late_b
+        return weights.recall_open_default_base + 0.65 * per_def
+
+    tile_v = score_tile_construction_trees(obs, cfg, tile_id, res_val, trig_vals, weights)
 
     if constructors == 1:
         return (
@@ -1340,13 +1554,17 @@ def score_reve_marginal_trees(
         spec = cfg.tactique_spec(case_c)
         is_chg = is_tactique_charge(case_c, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, case_c)
         eff_red = 0 if is_chg else obs.machine_effective_rouges(ray, m_type)
-        bleus = obs.machines[ray * 2 + m_type].bleus
+        bleus = (
+            0
+            if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode))
+            else obs.machines[ray * 2 + m_type].bleus
+        )
 
         r7_here = is_r7_active_at_rank_obs(obs, cfg, case_c)
         target_ps = list(resolve_tactique_targets_obs(obs, cfg, ray, pos, case_c))
 
         saved_trees = 0.0
-        would_gain_charge = False
+        any_breach = False
         for tp in target_ps:
             defs_tp = obs.parcel_defenseurs(ray, tp)
             ins_tp = obs.parcel_insectes(ray, tp)
@@ -1358,7 +1576,7 @@ def score_reve_marginal_trees(
                 saved_trees += 0.20 + weights.insect_saved_trees * min(ins_tp, manque)
             else:
                 arbres = obs.parcel_arbres(ray, tp)
-                would_gain_charge = True
+                any_breach = True
                 if m_type == MACHINE_ABATTEUSE:
                     saved_trees += float(arbres) * 2.15 + (0.65 if seuil_tp >= 2 else 0.20)
                 else:
@@ -1375,6 +1593,7 @@ def score_reve_marginal_trees(
                 saved_trees -= weights.reve_r7_recul_penalty
             else:
                 saved_trees += weights.reve_advance_trees
+        would_gain_charge = bool(target_ps) if is_systematic_charge_mode(cfg.charge_mode) else any_breach
         if is_chg and would_gain_charge:
             saved_trees += weights.charge_penalty_for_tour(obs.tour)
         saved_trees += trig_reve_b + chant_bonus
@@ -1385,7 +1604,7 @@ def score_reve_marginal_trees(
             and 5 <= obs.tour <= 7
             and cfg.nb_animaux_sauvages >= 1
             and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
-            and would_gain_charge
+            and any_breach
         ):
             saved_trees *= 1.55
 

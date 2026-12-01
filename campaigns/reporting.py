@@ -186,6 +186,12 @@ def format_campaign_quote_5_lines(
     bonus_plan = tuple(plan.get("bonus_draw_modes") or ())
     if len(bonus_plan) > 1 or (len(bonus_plan) == 1 and bonus_plan[0] != "NONE"):
         extras.append(f"Attaque bonus ({'/'.join(bonus_plan)})")
+    rep_plan = tuple(plan.get("repousse_modes") or ())
+    if len(rep_plan) > 1 or (len(rep_plan) == 1 and rep_plan[0] != "FREE_6_1"):
+        extras.append(f"Repousse ({'/'.join(rep_plan)})")
+    chg_plan = tuple(plan.get("charge_modes") or ())
+    if len(chg_plan) > 1 or (len(chg_plan) == 1 and chg_plan[0] != "CHARGE_V7_0"):
+        extras.append(f"Charge ({'/'.join(chg_plan)})")
     if plan.get("continue_after_early_victory"):
         extras.append("Double horizon (édité + T8)")
     ag_plan = plan.get("agency_study") or {}
@@ -590,6 +596,7 @@ def build_executive_digest(
         "plan",
         "totals",
         "dual_horizon",
+        "v72_diagnostics",
         "telemetry",
         "by_bot",
         "by_mode",
@@ -663,12 +670,95 @@ def build_executive_digest(
             }
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+        v72_raw = exec_d.get("v72_diagnostics")
+        if isinstance(v72_raw, dict):
+            def _slim_v72_var_map(vmap: Any) -> dict[str, Any]:
+                if not isinstance(vmap, dict):
+                    return {}
+                drop_turn_vecs = {
+                    "recall_completed_by_turn_edited",
+                    "recall_orphans_by_turn_edited",
+                    "recall_completed_by_turn_turn8",
+                    "recall_orphans_by_turn_turn8",
+                }
+                return {
+                    vk: {k: v for k, v in vr.items() if k not in drop_turn_vecs}
+                    for vk, vr in vmap.items()
+                    if isinstance(vr, dict)
+                }
+
+            v72_c: dict[str, Any] = {
+                "enabled": True,
+                "global": v72_raw.get("global"),
+            }
+            if v72_raw.get("b2_by_variant"):
+                v72_c["b2_by_variant"] = _slim_v72_var_map(v72_raw["b2_by_variant"])
+            elif v72_raw.get("by_variant"):
+                v72_c["by_variant"] = _slim_v72_var_map(v72_raw["by_variant"])
+            if v72_raw.get("b3_minus_b2_by_variant"):
+                v72_c["b3_minus_b2_by_variant"] = v72_raw["b3_minus_b2_by_variant"]
+            exec_d["v72_diagnostics"] = v72_c
+
+    if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         fk = exec_d.get("forks")
         if isinstance(fk, dict) and "by_n_players" in fk:
             fk_c = dict(fk)
             fk_c.pop("by_n_players", None)
             exec_d["forks"] = fk_c
         exec_d.pop("by_mode", None)
+        dh_raw = exec_d.get("dual_horizon")
+        if isinstance(dh_raw, dict):
+            dh_c = dict(dh_raw)
+            dh_c.pop("by_n_players", None)
+            dh_c.pop("by_bot", None)
+            if isinstance(dh_c.get("by_variant"), dict):
+                dh_vars_c: dict[str, Any] = {}
+                for vk, vr in dh_c["by_variant"].items():
+                    if not isinstance(vr, dict):
+                        continue
+                    ed_v = vr.get("edited_game") or {}
+                    t8_v = vr.get("turn_8_complete") or {}
+                    dl_v = vr.get("delta_turn8_minus_edited") or {}
+                    dh_vars_c[vk] = {
+                        "n_games": vr.get("n_games"),
+                        "edited_game": {
+                            k: ed_v[k]
+                            for k in (
+                                "mean_ratio_arbres",
+                                "cvar20_ratio",
+                                "pct_effondrement",
+                                "mean_tours",
+                                "pct_sommeil",
+                                "pct_eveil",
+                            )
+                            if k in ed_v
+                        },
+                        "turn_8_complete": {
+                            k: t8_v[k]
+                            for k in (
+                                "mean_ratio_arbres",
+                                "cvar20_ratio",
+                                "pct_effondrement",
+                                "mean_tours",
+                                "mean_repousse_arbres",
+                            )
+                            if k in t8_v
+                        },
+                        "delta_turn8_minus_edited": {
+                            k: dl_v[k]
+                            for k in (
+                                "delta_ratio_arbres",
+                                "ci95_low",
+                                "ci95_high",
+                                "p_value",
+                                "delta_cvar20_ratio",
+                            )
+                            if k in dl_v
+                        },
+                        "early_victory_subset": vr.get("early_victory_subset"),
+                    }
+                dh_c["by_variant"] = dh_vars_c
+            exec_d["dual_horizon"] = dh_c
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         v70_r = exec_d.get("v70_reglette_comparison")
@@ -1024,6 +1114,69 @@ def render_campaign_markdown_report(
                     f"| `{v_k}` | {int(v_row.get('n_games', 0))} | {_fmt_pct(ve.get('mean_ratio_arbres'))} | "
                     f"{_fmt_pct(ve.get('cvar20_ratio'))} | {_fmt_pct(vt.get('mean_ratio_arbres'))} | "
                     f"{_fmt_pct(vt.get('cvar20_ratio'))} | {_fmt_pct(vd.get('delta_ratio_arbres'), signed=True)} |"
+                )
+            lines.append("")
+
+    # 2ter. Diagnostics spécifiques v7.2 (Rappels Repousse 2/2 vs 1/2, Rouges/Bleus, Érosion brute Acte 2, Paradoxe B3-B2)
+    v72 = digest.get("v72_diagnostics")
+    if isinstance(v72, dict) and v72.get("enabled") and isinstance(v72.get("global"), dict):
+        lines.append("## 2ter. Diagnostics v7.2 : Rappel en Repousse, Charge Rouge/Bleu & Érosion Acte 2")
+        lines.append("")
+        v72_vars = v72.get("b2_by_variant") or v72.get("by_variant") or {"GLOBAL": v72["global"]}
+        src_lbl = "`B2` cœur de cible par variante" if v72.get("b2_by_variant") else "Toutes parties par variante"
+        lines.append(f"- **Périmètre du tableau mécanique** : {src_lbl}")
+        lines.append("")
+        lines.append(
+            "| Variante | Rouges Acte 1→Fin | Bleus Acte 1→Fin | Érosion Acte 2 brute (Édité / T8) | Fins T5 | Rappels `2/2` (Édité / T8) | Orphelins `1/2` (Édité / T8) |"
+        )
+        lines.append("|---|---:|---:|---:|---:|---:|---:|")
+        for vk, vr in v72_vars.items():
+            red_end_s = f"{_fmt_num(vr.get('mean_red_end_act1'), 2)} → {_fmt_num(vr.get('mean_red_end_edited'), 2)}"
+            if "mean_red_end_turn8" in vr:
+                red_end_s += f" (T8 `{_fmt_num(vr.get('mean_red_end_turn8'), 2)}`)"
+            blu_end_s = f"{_fmt_num(vr.get('mean_blue_end_act1'), 2)} → {_fmt_num(vr.get('mean_blue_end_edited'), 2)}"
+            if "mean_blue_end_turn8" in vr:
+                blu_end_s += f" (T8 `{_fmt_num(vr.get('mean_blue_end_turn8'), 2)}`)"
+            cut2_s = f"{_fmt_num(vr.get('mean_trees_cut_act2_edited'), 2)} ({_fmt_num(vr.get('pct_init_forest_cut_act2_edited'), 1)} %)"
+            if "mean_trees_cut_act2_turn8" in vr:
+                cut2_s += f" / {_fmt_num(vr.get('mean_trees_cut_act2_turn8'), 2)}"
+            rec_c_s = _fmt_num(vr.get("mean_recall_completed_edited"), 2)
+            if "mean_recall_completed_turn8" in vr:
+                rec_c_s += f" / {_fmt_num(vr.get('mean_recall_completed_turn8'), 2)}"
+            rec_o_s = _fmt_num(vr.get("mean_recall_orphans_edited"), 2)
+            if "mean_recall_orphans_turn8" in vr:
+                rec_o_s += f" / {_fmt_num(vr.get('mean_recall_orphans_turn8'), 2)}"
+            lines.append(
+                f"| `{vk}` | {red_end_s} | {blu_end_s} | {cut2_s} | "
+                f"{_fmt_num(vr.get('pct_end_t5'), 1)} % | {rec_c_s} | {rec_o_s} |"
+            )
+        lines.append("")
+        g72 = v72["global"]
+        comp_by_t = g72.get("recall_completed_by_turn_edited") or []
+        orph_by_t = g72.get("recall_orphans_by_turn_edited") or []
+        if len(comp_by_t) == 8 and len(orph_by_t) == 8:
+            t_comp_txt = " · ".join(f"T{i + 1}: {comp_by_t[i]:.2f}" for i in range(8))
+            t_orph_txt = " · ".join(f"T{i + 1}: {orph_by_t[i]:.2f}" for i in range(8))
+            lines.append(f"- **Profil temporel global des rappels `2/2` (Jeu édité)** : {t_comp_txt}")
+            lines.append(f"- **Profil temporel global des orphelins `1/2` (Jeu édité)** : {t_orph_txt}")
+            lines.append(
+                f"- **Répartition par famille rappelée (`2/2`)** : Gardiens `{_fmt_num(g72.get('mean_recall_gardiens'), 2)}` · "
+                f"Rêves `{_fmt_num(g72.get('mean_recall_reves'), 2)}` · Nids `{_fmt_num(g72.get('mean_recall_nids'), 2)}`"
+            )
+            lines.append("")
+        b32_map = v72.get("b3_minus_b2_by_variant") or {}
+        if isinstance(b32_map, dict) and b32_map:
+            lines.append("| Variante | Tables appariées | `B3 - B2` Jeu édité | `B3 - B2` Tour 8 |")
+            lines.append("|---|---:|---:|---:|")
+            for vk, b32 in b32_map.items():
+                t8_b32 = (
+                    _fmt_pct(b32.get("delta_b3_minus_b2_turn8"), signed=True)
+                    if b32.get("delta_b3_minus_b2_turn8") is not None
+                    else "—"
+                )
+                lines.append(
+                    f"| `{vk}` | {int(b32.get('paired_tables', 0))} | "
+                    f"{_fmt_pct(b32.get('delta_b3_minus_b2_edited'), signed=True)} | {t8_b32} |"
                 )
             lines.append("")
 

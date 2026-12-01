@@ -50,12 +50,12 @@ from engine.state import (
     CHAMAN_TAMBOUR,
     DEPOT_CAP,
     LISIERE_CONSTRUCTED,
-    LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_RATISSAGE,
     MACHINE_STATUS_RETIRED,
     PIEGE_ACTIF,
+    REPOUSSE_MODE_PAID_2DEF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     TILE_REPOUSSE_SPEC,
@@ -63,6 +63,7 @@ from engine.state import (
     GameConfig,
     GameState,
     PlayerObservation,
+    ignores_blue_in_charge_mode,
     is_reve_code,
 )
 
@@ -97,6 +98,11 @@ def evaluate_horizon_state(state: GameState) -> float:
 
     # Pression des machines actives et jetons Puissance
     danger = 0.0
+    blue_w = (
+        0.55
+        if (ignores_blue_in_charge_mode(cfg.charge_mode) and state.tour <= 4)
+        else 1.0
+    )
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             pos, st, _ = state.get_machine_pos_status(r, mt)
@@ -104,7 +110,7 @@ def evaluate_horizon_state(state: GameState) -> float:
                 continue
             rouges = state.get_machine_effective_rouges(r, mt)
             _, bleus = state.get_machine_tokens(r, mt)
-            net_pow = max(0, rouges - bleus)
+            net_pow = max(0.0, float(rouges) - blue_w * float(bleus))
             depth_w = pos / p_max
             rat_pen = 0.018 if st == MACHINE_STATUS_RATISSAGE else 0.0
             danger += 0.012 * depth_w + 0.008 * net_pow + rat_pen
@@ -142,6 +148,15 @@ def evaluate_horizon_state(state: GameState) -> float:
                 assets += 0.003 * min(3, ins)
 
     if cfg.mode >= 2:
+        rem_sch_by_ray = [
+            sum(
+                state.get_parcel_souches(r_s, p_s)
+                for p_s in range(1, p_max + 1)
+                if not state.is_route_forestiere(r_s, p_s)
+            )
+            for r_s in range(n)
+        ]
+        paid_recall_mode = cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
         for slot_idx in range(2 * n):
             st_l, _ = state.get_lisiere_tile_state(slot_idx)
             if st_l == LISIERE_CONSTRUCTED:
@@ -153,25 +168,22 @@ def evaluate_horizon_state(state: GameState) -> float:
                 a_vois = 1 if motif == "[1+1]" else 0
                 s_orig = cfg.seat_of_peuple(orig_p)
                 s_vois = cfg.seat_of_peuple(vois_p)
-                sch_o = (
-                    sum(
-                        state.get_parcel_souches(s_orig, p_s)
-                        for p_s in range(1, p_max + 1)
-                        if not state.is_route_forestiere(s_orig, p_s)
+                if paid_recall_mode:
+                    take_o = min(rem_sch_by_ray[s_orig], a_orig) if s_orig is not None else 0
+                    if s_orig is not None:
+                        rem_sch_by_ray[s_orig] -= take_o
+                    take_v = (
+                        min(rem_sch_by_ray[s_vois], a_vois)
+                        if (a_vois > 0 and s_vois is not None)
+                        else 0
                     )
-                    if s_orig is not None
-                    else 0
-                )
-                sch_v = (
-                    sum(
-                        state.get_parcel_souches(s_vois, p_s)
-                        for p_s in range(1, p_max + 1)
-                        if not state.is_route_forestiere(s_vois, p_s)
-                    )
-                    if s_vois is not None
-                    else 0
-                )
-                assets += 0.016 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
+                    if a_vois > 0 and s_vois is not None:
+                        rem_sch_by_ray[s_vois] -= take_v
+                    assets += 0.92 * float(take_o + take_v) / float(total_init)
+                else:
+                    sch_o = rem_sch_by_ray[s_orig] if s_orig is not None else 0
+                    sch_v = rem_sch_by_ray[s_vois] if s_vois is not None else 0
+                    assets += 0.016 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
         post_ev = state.post_early_victory
         if not post_ev:
             for rk in range(TRACK_LEN):
@@ -875,7 +887,7 @@ def _resolve_step2_b3(
         elif cur_sp[0] == "LISIERE" and obs_s.mode >= 2:
             _, sl_o = cur_sp
             _, st_lo, nb_co = obs_s.lisiere_tile_info(int(sl_o))
-            need_retreat = st_lo == LISIERE_UNCONSTRUCTED and nb_co == 1
+            need_retreat = cfg.can_place_defender_on_lisiere_status(st_lo) and nb_co == 1
         if not need_retreat:
             continue
         viable = tuple(
@@ -890,7 +902,7 @@ def _resolve_step2_b3(
             or (
                 t[0] == "LISIERE"
                 and obs_s.mode >= 2
-                and obs_s.lisiere_tile_info(int(t[1]))[1] == LISIERE_UNCONSTRUCTED
+                and cfg.can_place_defender_on_lisiere_status(obs_s.lisiere_tile_info(int(t[1]))[1])
                 and obs_s.lisiere_tile_info(int(t[1]))[2] == 1
             )
         )

@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import threading
+import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -1155,7 +1157,7 @@ def run_tool(step_label: str, cmd: list[str]) -> None:
 
 
 def run_pytest_parallel() -> None:
-    """Exécute 100 % des fichiers `tests/test_*.py` en parallèle multi-cœurs (stdlib pure)."""
+    """Exécute 100 % des fichiers `tests/test_*.py` par ordonnancement dynamique LPT multi-cœurs (stdlib pure)."""
     test_files = sorted(
         (ROOT / "tests").rglob("test_*.py"),
         key=lambda p: p.stat().st_size,
@@ -1166,46 +1168,63 @@ def run_pytest_parallel() -> None:
         run_tool("[9/10] pytest", [sys.executable, "-m", "pytest", "-q"])
         return
 
-    buckets: list[list[str]] = [[] for _ in range(min(n_workers, len(test_files)))]
-    for idx, tf in enumerate(test_files):
-        buckets[idx % len(buckets)].append(str(tf.relative_to(ROOT)))
-
+    rel_queue = [str(tf.relative_to(ROOT)) for tf in test_files]
+    total_files = len(rel_queue)
+    actual_workers = min(n_workers, total_files)
     print(
-        f"[9/10] pytest -> {len(test_files)} fichiers sur {len(buckets)} workers ({sys.executable})",
+        f"[9/10] pytest -> {total_files} fichiers en file dynamique sur {actual_workers} workers ({sys.executable})",
         flush=True,
     )
-    procs: list[tuple[int, subprocess.Popen[str]]] = []
-    for wid, b_files in enumerate(buckets):
-        cmd = [sys.executable, "-m", "pytest", "-q", *b_files]
-        procs.append(
-            (
-                wid,
-                subprocess.Popen(
-                    cmd,
-                    cwd=ROOT,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
-                    text=True,
-                ),
-            )
-        )
+    lock = threading.Lock()
+    cursor = 0
+    failures: list[tuple[str, int, str]] = []
+    t_start = time.monotonic()
 
-    failures: list[tuple[int, int, str]] = []
-    for wid, proc in procs:
-        out, _ = proc.communicate()
-        rc = proc.returncode
-        summary_line = next(
-            (ln.strip() for ln in reversed(out.splitlines()) if ln.strip()),
-            f"rc={rc}",
-        )
-        print(f"  [pytest worker {wid + 1}/{len(buckets)}] {summary_line}", flush=True)
-        if rc != 0:
-            failures.append((wid, rc, out))
+    def _worker(wid: int) -> None:
+        nonlocal cursor
+        while True:
+            with lock:
+                if cursor >= total_files:
+                    return
+                rel_tf = rel_queue[cursor]
+                idx_done = cursor + 1
+                cursor += 1
+            t0 = time.monotonic()
+            proc = subprocess.run(
+                [sys.executable, "-m", "pytest", "-q", rel_tf],
+                cwd=ROOT,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                check=False,
+            )
+            dt = time.monotonic() - t0
+            summary_line = next(
+                (ln.strip() for ln in reversed(proc.stdout.splitlines()) if ln.strip()),
+                f"rc={proc.returncode}",
+            )
+            with lock:
+                print(
+                    f"  [pytest {idx_done:2d}/{total_files} w{wid + 1} {dt:5.1f}s] {rel_tf} -> {summary_line}",
+                    flush=True,
+                )
+                if proc.returncode != 0:
+                    failures.append((rel_tf, proc.returncode, proc.stdout))
+
+    threads = [threading.Thread(target=_worker, args=(w,), daemon=True) for w in range(actual_workers)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
 
     if failures:
-        for wid, rc, out in failures:
-            print(f"--- ÉCHEC pytest worker {wid + 1} (rc={rc}) ---\n{out}", flush=True)
+        for rel_tf, rc, out in failures:
+            print(f"--- ÉCHEC pytest {rel_tf} (rc={rc}) ---\n{out}", flush=True)
         raise SystemExit(1)
+    print(
+        f"  [pytest OK] {total_files}/{total_files} suites vertes en {time.monotonic() - t_start:.1f}s",
+        flush=True,
+    )
 
 
 def main() -> int:

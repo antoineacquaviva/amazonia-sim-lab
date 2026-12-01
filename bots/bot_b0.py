@@ -39,6 +39,7 @@ from engine.state import (
     DUEL_TERRITOIRE_TENU,
     FAMILLE_CROISSANCE,
     FAMILLE_REVE,
+    LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_RATISSAGE,
@@ -227,8 +228,51 @@ def _score_defender_target(
         _, slot_idx = target
         if obs.mode < 2 or int(slot_idx) >= 2 * obs.n_players:
             return 0
-        tile_id, _, constructors = obs.lisiere_tile_info(int(slot_idx))
+        tile_id, st_l, constructors = obs.lisiere_tile_info(int(slot_idx))
         fam, _, _ = SYNERGY_META[tile_id]
+        if st_l == LISIERE_CONSTRUCTED:
+            if obs.tour < (5 if obs.post_early_victory else 6):
+                return 15
+            if not obs.post_early_victory and obs.tour <= 7:
+                if fam == FAMILLE_REVE:
+                    return 15
+                if (
+                    tile_id.startswith("G")
+                    and cfg.nb_animaux_sauvages >= 1
+                    and obs.count_gardiens_on_track() <= cfg.nb_animaux_sauvages + 1
+                ):
+                    return 15
+            motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tile_id]
+            a_orig = 2 if motif == "[2]" else 1
+            a_vois = 1 if motif == "[1+1]" else 0
+            s_orig = cfg.seat_of_peuple(orig_p)
+            s_vois = cfg.seat_of_peuple(vois_p)
+            sch_o = (
+                sum(
+                    obs.parcel_souches(s_orig, p_s)
+                    for p_s in range(1, cfg.p_max + 1)
+                    if not obs.is_route(s_orig, p_s)
+                )
+                if s_orig is not None
+                else 0
+            )
+            sch_v = (
+                sum(
+                    obs.parcel_souches(s_vois, p_s)
+                    for p_s in range(1, cfg.p_max + 1)
+                    if not obs.is_route(s_vois, p_s)
+                )
+                if (a_vois > 0 and s_vois is not None)
+                else 0
+            )
+            eff_gain = min(sch_o, a_orig) + min(sch_v, a_vois)
+            if eff_gain <= 0:
+                return 20
+            if constructors == 1:
+                return 520 + 60 * eff_gain
+            if drew_sabotage_or_none and obs.tour >= 7:
+                return 360 + 55 * eff_gain
+            return 85 + 35 * eff_gain
         fam_bonus = 90 if fam == FAMILLE_REVE else (70 if fam == FAMILLE_CROISSANCE else 55)
         if constructors == 1:
             return 580 + fam_bonus

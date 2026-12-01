@@ -940,12 +940,18 @@ def prim_partage_info_etat_gardien(
         if g_num == 0:
             return False
         state.set_gardien_at_case(case_1_6, 0, False)
+        extra_ops = 0
         l_slot = state.find_lisiere_slot_by_tile_id(f"G{g_num}")
         if l_slot is not None:
             st, _ = state.get_lisiere_tile_state(l_slot)
             if st == LISIERE_CONSTRUCTED:
+                for s_l, d_l in _tracked_defenders_at(
+                    state, src_ray=0, src_p=1, src_lisiere_slot=l_slot
+                ):
+                    state.mark_defender_waiting(s_l, d_l)
+                    extra_ops += 1
                 state.set_lisiere_tile_state(l_slot, LISIERE_UNCONSTRUCTED, 0)
-        _record_phys_ops(state, 1)
+        _record_phys_ops(state, 1 + extra_ops)
         return True
 
     raise ValueError(f"PARTAGE_INFO_ETAT_GARDIEN inconnue : {action}")

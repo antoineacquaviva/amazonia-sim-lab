@@ -249,6 +249,10 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         cfg_kwargs["profil_piste"] = str(c_raw["profil_piste"])
     if "bonus_draw_mode" in c_raw:
         cfg_kwargs["bonus_draw_mode"] = str(c_raw["bonus_draw_mode"])
+    if "repousse_mode" in c_raw:
+        cfg_kwargs["repousse_mode"] = str(c_raw["repousse_mode"])
+    if "charge_mode" in c_raw:
+        cfg_kwargs["charge_mode"] = str(c_raw["charge_mode"])
     if "continue_after_early_victory" in c_raw:
         cfg_kwargs["continue_after_early_victory"] = bool(c_raw["continue_after_early_victory"])
     cfg = GameConfig(**cfg_kwargs)
@@ -358,19 +362,30 @@ def record_human_decision_from_state(
     chosen_norm = _normalize_target(chosen_target)
     if legal and chosen_norm not in legal:
         raise ValueError(f"Action humaine illégale {chosen_norm!r} hors de {legal!r}")
+    cfg_serialized: dict[str, Any] = {
+        "n_players": cfg.n_players,
+        "mode": cfg.mode,
+        "peuples": list(cfg.peuples),
+        "exp_seed": cfg.exp_seed,
+        "rep_id": cfg.rep_id,
+        "tile_profiles": [list(pair) for pair in cfg.tile_profiles],
+        "reglette_profile": cfg.reglette_profile,
+    }
+    if cfg.profil_piste != "P5_12233":
+        cfg_serialized["profil_piste"] = cfg.profil_piste
+    if cfg.bonus_draw_mode != "NONE":
+        cfg_serialized["bonus_draw_mode"] = cfg.bonus_draw_mode
+    if cfg.repousse_mode != "FREE_6_1":
+        cfg_serialized["repousse_mode"] = cfg.repousse_mode
+    if cfg.charge_mode != "CHARGE_V7_0":
+        cfg_serialized["charge_mode"] = cfg.charge_mode
+    if cfg.continue_after_early_victory:
+        cfg_serialized["continue_after_early_victory"] = True
     return HumanDecisionRecord(
         schema_version=HUMAN_TRACE_SCHEMA_VERSION,
         game_id=game_id,
         decision_id=decision_id,
-        config={
-            "n_players": cfg.n_players,
-            "mode": cfg.mode,
-            "peuples": list(cfg.peuples),
-            "exp_seed": cfg.exp_seed,
-            "rep_id": cfg.rep_id,
-            "tile_profiles": [list(pair) for pair in cfg.tile_profiles],
-            "reglette_profile": cfg.reglette_profile,
-        },
+        config=cfg_serialized,
         tour=state.tour,
         step=state.step,
         seat=seat,
