@@ -2,6 +2,19 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "campagne_v7_1_double_horizon",
+      "label": "Campagne factorielle Sandbox v7.1 (2x3 = 6 variantes CRN) sur les 197 assises canoniques (3J-6J), catalogue 30 tuiles v7.0 inchangé et Réglette nominale PROFIL_A_V7, en mode à double horizon actif (Jeu Édité à arrêt anticipé Sommeil/Éveil + Poursuite artificielle jusqu'au Tour 8) : 2 profils de rayons (P5_12233 11 arbres/J vs P4_1233 9 arbres/J) x 3 régimes d'attaque supplémentaire (NONE, 1D6, MAX_2D6) sur l'échelle complète B0..B3 (24822 parties)",
+      "file": "digest_campagne_v7_1_double_horizon.json",
+      "campaign": "campagne_v7_1_double_horizon",
+      "generated_at_utc": "2026-12-01T10:37:14Z",
+      "total_games": 24822,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 18,
+      "report_md": "docs/rapports/rapport_campagne_v7_1_double_horizon.md",
+      "traces_jsonl": "docs/traces/traces_campagne_v7_1_double_horizon.jsonl"
+    },
+    {
       "id": "audit_equilibrage_local_v7_0",
       "label": "Campagne complète 100 % locale d'évaluation et d'équilibrage v7.0 sur les 197 assises canoniques (3J-6J) : (1) Comparatif CRN des 3 profils de Réglette (Profil A v7.0, Profil B médian, Profil C v6.5) sur toute l'échelle B0..B3, rythme d'avancée des machines, Ratissage, fins Tour 8 / Sommeil / nouvel Éveil et crible d'Ockham ; (2) Étude Tuiles à blanc Solo / Retrait LOO / Levier synergique des 30 tuiles v7.0 sur leurs 64 tables de présence ; (3) Scanner de la palette de choix dans l'instant et parties jumelles sur les 7 boussoles stratégiques par Peuple (37918 parties)",
       "file": "digest_audit_equilibrage_local_v7_0.json",

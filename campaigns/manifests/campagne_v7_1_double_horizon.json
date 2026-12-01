@@ -1,0 +1,45 @@
+{
+  "schema_version": "7.0.0",
+  "campaign_name": "campagne_v7_1_double_horizon",
+  "description": "Campagne factorielle Sandbox v7.1 (2x3 = 6 variantes CRN) sur les 197 assises canoniques (3J-6J), catalogue 30 tuiles v7.0 inchangé et Réglette nominale PROFIL_A_V7, en mode à double horizon actif (Jeu Édité à arrêt anticipé Sommeil/Éveil + Poursuite artificielle jusqu'au Tour 8) : 2 profils de rayons (P5_12233 11 arbres/J vs P4_1233 9 arbres/J) x 3 régimes d'attaque supplémentaire (NONE, 1D6, MAX_2D6) sur l'échelle complète B0..B3",
+  "mode": 4,
+  "seed": 20261130,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "ALL_197_ASSISES",
+  "reps_per_assise": 5,
+  "bots": ["B0", "B1", "B2", "B2_OPEN", "B3"],
+  "reglette_profile": "PROFIL_A_V7",
+  "profil_pistes": [
+    "P5_12233",
+    "P4_1233"
+  ],
+  "bonus_draw_modes": [
+    "NONE",
+    "1D6",
+    "MAX_2D6"
+  ],
+  "continue_after_early_victory": true,
+  "reference_variant_id": "P5_12233__BONUS_NONE",
+  "b3_config": {
+    "reps_cap_per_table": 1,
+    "n_determinizations": 2,
+    "max_determinizations": 4,
+    "max_candidates": 4,
+    "horizon_turns": 1
+  },
+  "include_full_tile_metrics": true,
+  "include_v6_audit_blocks": true,
+  "include_v64_ockham_audit": true,
+  "extract_remarkable_traces": {
+    "enabled": true,
+    "max_games": 18
+  },
+  "spot_resilience": {
+    "workers": 3,
+    "tasks": 1,
+    "checkpoint_every": 25
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}
