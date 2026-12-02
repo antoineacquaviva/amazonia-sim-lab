@@ -32,16 +32,20 @@ from engine.primitives import DecisionRequest, GameOver
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
     CARD_ECAILLE,
+    CARD_PATRON,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
     DEPOT_CAP,
     DUEL_TERRITOIRE_TENU,
+    EARLY_END_V7_3,
     FAMILLE_CROISSANCE,
+    FAMILLE_GARDIEN,
     FAMILLE_REVE,
     LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
+    MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RATISSAGE,
     MACHINE_STATUS_RETIRED,
     MAX_P,
@@ -153,7 +157,20 @@ def _compute_threat_and_machine_masks(
                 if st == MACHINE_STATUS_RATISSAGE:
                     threat_mask |= bit
 
-    if own_hand.card is not None and 1 <= own_hand.card <= 2 * n:
+    if cfg.patron_enabled and own_hand.card == CARD_PATRON:
+        own_r = obs.observer_seat
+        d_hi = max(own_hand.d1 or 1, own_hand.d2 or 1)
+        d_lo = min(own_hand.d1 or 1, own_hand.d2 or 1)
+        for mt_p, rk_p in ((MACHINE_ABATTEUSE, d_hi), (MACHINE_BULLDOZER, d_lo)):
+            pos_p, st_p = obs.machine_pos_status(own_r, mt_p)
+            if st_p == MACHINE_STATUS_NORMAL and pos_p > 0 and 1 <= rk_p <= 6:
+                t_cp, _ = obs.tactique_code_bugs(rk_p - 1)
+                if is_reve_code(t_cp) and obs.reve_activation_defenders(rk_p) == 0:
+                    t_cp = rk_p
+                if is_tactique_code(t_cp):
+                    for tp in _resolve_target_b0(obs, cfg, own_r, pos_p, t_cp):
+                        threat_mask |= 1 << (own_r * MAX_P + (tp - 1))
+    elif own_hand.card is not None and 1 <= own_hand.card <= 2 * n:
         ray, m_type = unpack_machine_card(own_hand.card)
         lec_m = own_hand.lecture_m
         if lec_m is not None and 1 <= lec_m <= 6:
@@ -190,7 +207,7 @@ def _score_defender_target(
     drew_sabotage_or_none: bool,
     is_first_defender: bool,
 ) -> int:
-    """Score heuristique réflexe B0 v7.0 (entier, K_max = 0, zéro inférence bayésienne)."""
+    """Score heuristique réflexe B0 v7.0/v7.3 (entier, K_max = 0, zéro inférence bayésienne)."""
     kind = target[0]
 
     if kind == "FORET":
@@ -231,13 +248,23 @@ def _score_defender_target(
         tile_id, st_l, constructors = obs.lisiere_tile_info(int(slot_idx))
         fam, _, _ = SYNERGY_META[tile_id]
         if st_l == LISIERE_CONSTRUCTED:
-            if obs.tour < (5 if obs.post_early_victory else 6):
+            v73_eveil_g = (
+                cfg.early_end_mode == EARLY_END_V7_3
+                and not obs.post_early_victory
+                and fam == FAMILLE_GARDIEN
+                and cfg.nb_animaux_sauvages >= 1
+                and obs.count_rooted_gardiens() < cfg.nb_animaux_sauvages + 1
+            )
+            if not obs.post_early_victory and not v73_eveil_g and obs.tour < 6:
                 return 15
             if not obs.post_early_victory and obs.tour <= 7:
-                if fam == FAMILLE_REVE:
+                if fam == FAMILLE_REVE and (
+                    cfg.early_end_mode != EARLY_END_V7_3 or obs.count_rooted_reves() == 0
+                ):
                     return 15
                 if (
-                    tile_id.startswith("G")
+                    cfg.early_end_mode != EARLY_END_V7_3
+                    and tile_id.startswith("G")
                     and cfg.nb_animaux_sauvages >= 1
                     and obs.count_gardiens_on_track() <= cfg.nb_animaux_sauvages + 1
                 ):
@@ -270,7 +297,7 @@ def _score_defender_target(
                 return 20
             if constructors == 1:
                 return 520 + 60 * eff_gain
-            if drew_sabotage_or_none and obs.tour >= 7:
+            if drew_sabotage_or_none and (obs.tour >= 7 or obs.post_early_victory or v73_eveil_g):
                 return 360 + 55 * eff_gain
             return 85 + 35 * eff_gain
         fam_bonus = 90 if fam == FAMILLE_REVE else (70 if fam == FAMILLE_CROISSANCE else 55)
@@ -310,7 +337,7 @@ def _score_defender_target(
 
 
 class BotB0:
-    """Agent réflexe B0 v7.0 (`K_max = 0`) opérant exclusivement sur `PlayerObservation`."""
+    """Agent réflexe B0 v7.0/v7.3 (`K_max = 0`) opérant exclusivement sur `PlayerObservation`."""
 
     @staticmethod
     def choose(obs: PlayerObservation, decision: DecisionRequest, cfg: GameConfig) -> Any:
@@ -404,12 +431,21 @@ class BotB0:
                     return cand_c
             best_c = opts[0]
             best_score_c = -10**9
+            seat_o = obs.observer_seat
             for cand_c in opts:
                 ci = int(cand_c)
                 if 1 <= ci <= 2 * obs.n_players:
                     rm, mt = unpack_machine_card(ci)
                     pos, _ = obs.machine_pos_status(rm, mt)
                     sc_c = -10 * pos - 5 * obs.machine_effective_rouges(rm, mt)
+                elif ci == CARD_PATRON:
+                    own_norm_o = sum(
+                        1
+                        for mt_o in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+                        if obs.machine_pos_status(seat_o, mt_o)[1] == MACHINE_STATUS_NORMAL
+                        and obs.machine_pos_status(seat_o, mt_o)[0] > 0
+                    )
+                    sc_c = -15 if own_norm_o == 0 else (-45 * own_norm_o)
                 else:
                     sc_c = 0
                 if sc_c > best_score_c:
@@ -572,7 +608,7 @@ class BotB0:
             return best_p
 
         if dtype == DEC_ENRACINEMENT_6_1:
-            if obs.tour < (5 if obs.post_early_victory else 6):
+            if not obs.post_early_victory and obs.tour < 6:
                 return "PASSER" if "PASSER" in opts else opts[0]
             best_root: Any = "PASSER" if "PASSER" in opts else opts[0]
             best_sc_rt = 0
@@ -586,7 +622,8 @@ class BotB0:
                 fam_rt, orig_p, _ = SYNERGY_META[tid_rt]
                 if not obs.post_early_victory:
                     if (
-                        tid_rt.startswith("G")
+                        cfg.early_end_mode != EARLY_END_V7_3
+                        and tid_rt.startswith("G")
                         and cfg.nb_animaux_sauvages >= 1
                         and obs.tour <= 6
                         and g_cnt <= req_eveil

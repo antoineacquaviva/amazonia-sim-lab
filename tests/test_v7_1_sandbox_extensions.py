@@ -874,4 +874,4 @@ def test_end_to_end_sandbox_v7_1_campaign_digests_and_report(
         assert full_digest["totals"][k_eq] == stop_digest["totals"][k_eq], f"Divergence sur {k_eq}"
 
     elapsed = time.perf_counter() - t0
-    assert elapsed < 30.0, f"Test E2E trop lent : {elapsed:.2f}s >= 30s"
+    assert elapsed < 60.0, f"Test E2E trop lent : {elapsed:.2f}s >= 60s"

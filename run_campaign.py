@@ -2708,6 +2708,472 @@ def _build_v72_diagnostics_block(
     return out_v72
 
 
+def _merge_int_hist_json(dst: dict[int, int], raw: Any) -> None:
+    obj = _parse_json_dict(raw)
+    for k, v in obj.items():
+        try:
+            ik = int(k)
+            iv = int(v)
+        except (TypeError, ValueError):
+            continue
+        if iv > 0:
+            dst[ik] = dst.get(ik, 0) + iv
+
+
+def _quantile_from_int_hist(sorted_items: list[tuple[int, int]], total: int, q: float) -> float:
+    if total <= 0 or not sorted_items:
+        return 0.0
+    if total == 1:
+        return float(sorted_items[0][0])
+    pos = q * float(total - 1)
+    lo_rank = math.floor(pos)
+    hi_rank = math.ceil(pos)
+    frac = pos - float(lo_rank)
+    cum = 0
+    val_lo: int | None = None
+    val_hi: int | None = None
+    for val, cnt in sorted_items:
+        next_cum = cum + cnt
+        if val_lo is None and lo_rank < next_cum:
+            val_lo = val
+        if val_hi is None and hi_rank < next_cum:
+            val_hi = val
+            break
+        cum = next_cum
+    if val_lo is None:
+        val_lo = sorted_items[-1][0]
+    if val_hi is None:
+        val_hi = sorted_items[-1][0]
+    return float(val_lo) + frac * float(val_hi - val_lo)
+
+
+def _stats_from_int_hist(hist: dict[int, int]) -> dict[str, Any]:
+    """Calcule moyenne, médiane, écart-type, IQR et signes exacts sur un histogramme entier `Arbres(T_exploit) - Arbres(T8)`."""
+    sorted_items = sorted((k, v) for k, v in hist.items() if v > 0)
+    total = sum(v for _, v in sorted_items)
+    if total <= 0:
+        return {"n_games": 0}
+    sum_x = sum(k * v for k, v in sorted_items)
+    mean_v = sum_x / float(total)
+    var_num = sum(v * ((float(k) - mean_v) ** 2) for k, v in sorted_items)
+    sd_v = math.sqrt(var_num / float(total - 1)) if total >= 2 else 0.0
+    p10 = _quantile_from_int_hist(sorted_items, total, 0.10)
+    p25 = _quantile_from_int_hist(sorted_items, total, 0.25)
+    p50 = _quantile_from_int_hist(sorted_items, total, 0.50)
+    p75 = _quantile_from_int_hist(sorted_items, total, 0.75)
+    p90 = _quantile_from_int_hist(sorted_items, total, 0.90)
+    cnt_gt0 = sum(v for k, v in sorted_items if k > 0)
+    cnt_eq0 = sum(v for k, v in sorted_items if k == 0)
+    cnt_lt0 = sum(v for k, v in sorted_items if k < 0)
+    return {
+        "n_games": total,
+        "mean_arbres": round(mean_v, 3),
+        "median_arbres": round(p50, 2),
+        "sd_arbres": round(sd_v, 3),
+        "iqr_arbres": round(p75 - p25, 2),
+        "p10_arbres": round(p10, 2),
+        "p25_arbres": round(p25, 2),
+        "p75_arbres": round(p75, 2),
+        "p90_arbres": round(p90, 2),
+        "pct_gain_arbres_gt0": round(cnt_gt0 * 100.0 / total, 2),
+        "pct_neutre_eq0": round(cnt_eq0 * 100.0 / total, 2),
+        "pct_perte_arbres_lt0": round(cnt_lt0 * 100.0 / total, 2),
+    }
+
+
+def _build_v73_diagnostics_block(
+    cell_rows: list[dict[str, Any]],
+    *,
+    plan: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Construit le bloc analytique complet v7.3 :
+    1. Distribution déverrouillée des fins (T1–T8), stratifiée 3J–6J, 0/1/2 Oniriques, a=0..3 + zoom sur les 18 assises a=1.
+    2. Contrefactuel exact sans biais `Arbres(T_exploit) - Arbres(T8)` (moyenne, médiane, SD, IQR, % > 0) par type et par tour T1–T7.
+    3. Fragilité & persistance des fenêtres sur `T_exploit + 1 .. T8` + alignements de Sommeil brisés par Le Patron.
+    4. Radiographie mécanique de « Le Patron » (Visites ciblées 0/1/2, Inspections générales surprises, privilège Oiseau, démontages par tour/Acte 1/famille + zoom `4J + I`).
+    5. Équité `3J–6J` et ergonomie physique aux deux horizons (`T_exploit` et `T8`).
+    """
+    valid_rows = [r for r in cell_rows if int(r.get("n_games") or 0) > 0]
+    if not valid_rows:
+        return None
+    patron_modes = tuple(plan.get("patron_modes") or ())
+    early_end_modes = tuple(plan.get("early_end_modes") or ())
+    rules_preset = str(plan.get("rules_preset") or "NONE")
+    is_v73_active = (
+        rules_preset == "V7_3"
+        or any(bool(pm) for pm in patron_modes)
+        or any(em == "V7_3" for em in early_end_modes)
+        or any(
+            int(r.get("patron_enabled") or 0) > 0
+            or str(r.get("early_end_mode") or "V7_0") == "V7_3"
+            or str(r.get("rules_preset") or "NONE") == "V7_3"
+            or int(r.get("sum_patron_case_a_total") or 0) > 0
+            or int(r.get("sum_patron_case_b_total") or 0) > 0
+            for r in valid_rows
+        )
+    )
+    if not is_v73_active:
+        return None
+
+    dual_h = any(int(r.get("dual_horizon_enabled") or 0) > 0 for r in valid_rows)
+    b2_rows = [r for r in valid_rows if str(r.get("bot") or "").upper() == "B2"]
+    focal_rows = b2_rows if b2_rows else valid_rows
+    focal_label = "B2" if b2_rows else "ALL_BOTS"
+
+    def _endings_profile(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rows_s)
+        if ng <= 0:
+            return {"n_games": 0}
+        som_t = [sum(int(r.get(f"sommeil_t{t}") or 0) for r in rows_s) for t in range(1, 8)]
+        ev_t = [sum(int(r.get(f"eveil_t{t}") or 0) for r in rows_s) for t in range(1, 8)]
+        cnt_som = sum(int(r.get("count_reve_rang_1") or 0) for r in rows_s)
+        cnt_ev = sum(int(r.get("count_reveil_gardiens") or 0) for r in rows_s)
+        cnt_t8 = sum(int(r.get("count_tour_8") or 0) for r in rows_s)
+        cnt_pos = sum(int(r.get("count_arbres_pos") or 0) for r in rows_s)
+        cnt_eff = max(0, ng - cnt_pos)
+        som_act1 = sum(som_t[:4])
+        ev_act1 = sum(ev_t[:4])
+        som_act2 = sum(som_t[4:])
+        ev_act2 = sum(ev_t[4:])
+        assises = {str(r.get("assise_key") or r.get("table_id") or "") for r in rows_s if r.get("assise_key") or r.get("table_id")}
+        return {
+            "n_games": ng,
+            "n_assises": len(assises),
+            "mean_ratio_arbres": round(sum(float(r.get("sum_ratio_arbres") or 0.0) for r in rows_s) / ng, 4),
+            "mean_tours": round(sum(float(r.get("sum_tours") or 0.0) for r in rows_s) / ng, 3),
+            "pct_tour_8": round(cnt_t8 * 100.0 / ng, 2),
+            "pct_sommeil_du_patron": round(cnt_som * 100.0 / ng, 2),
+            "pct_eveil_de_la_foret": round(cnt_ev * 100.0 / ng, 2),
+            "pct_effondrement": round(cnt_eff * 100.0 / ng, 2),
+            "pct_early_act1_t1_t4": round((som_act1 + ev_act1) * 100.0 / ng, 2),
+            "pct_sommeil_act1_t1_t4": round(som_act1 * 100.0 / ng, 2),
+            "pct_eveil_act1_t1_t4": round(ev_act1 * 100.0 / ng, 2),
+            "pct_early_act2_t5_t7": round((som_act2 + ev_act2) * 100.0 / ng, 2),
+            "pct_end_t5": round((som_t[4] + ev_t[4]) * 100.0 / ng, 2),
+            "sommeil_by_turn_t1_t7": som_t,
+            "eveil_by_turn_t1_t7": ev_t,
+            "sommeil_pct_by_turn_t1_t7": [round(x * 100.0 / ng, 2) for x in som_t],
+            "eveil_pct_by_turn_t1_t7": [round(x * 100.0 / ng, 2) for x in ev_t],
+        }
+
+    def _patron_xray(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rows_s)
+        if ng <= 0:
+            return {"n_games": 0}
+        ca_tot = sum(int(r.get("sum_patron_case_a_total") or 0) for r in rows_s)
+        ca_0 = sum(int(r.get("sum_patron_case_a_ext0") or 0) for r in rows_s)
+        ca_1 = sum(int(r.get("sum_patron_case_a_ext1") or 0) for r in rows_s)
+        ca_2 = sum(int(r.get("sum_patron_case_a_ext2") or 0) for r in rows_s)
+        cb_tot = sum(int(r.get("sum_patron_case_b_total") or 0) for r in rows_s)
+        os_seen = sum(int(r.get("sum_patron_oiseau_seen") or 0) for r in rows_s)
+        os_kept = sum(int(r.get("sum_patron_oiseau_kept") or 0) for r in rows_s)
+        os_ret = sum(int(r.get("sum_patron_oiseau_returned") or 0) for r in rows_s)
+        dis_tot = sum(int(r.get("sum_patron_dismantled_total") or 0) for r in rows_s)
+        dis_a1 = sum(int(r.get("sum_patron_dismantled_act1") or 0) for r in rows_s)
+        dis_a2 = sum(int(r.get("sum_patron_dismantled_act2") or 0) for r in rows_s)
+        dis_g = sum(int(r.get("sum_patron_dismantled_gardiens") or 0) for r in rows_s)
+        dis_r = sum(int(r.get("sum_patron_dismantled_reves") or 0) for r in rows_s)
+        dis_m = sum(int(r.get("sum_patron_dismantled_nids") or 0) for r in rows_s)
+        som_brk = sum(int(r.get("sum_patron_sommeil_broken") or 0) for r in rows_s)
+        head_r = sum(int(r.get("sum_patron_head_reves_dismantled") or 0) for r in rows_s)
+
+        ca_t = [0] * 8
+        cb_t = [0] * 8
+        dis_t = [0] * 8
+        t8_dis_t = [0] * 8
+        for r in rows_s:
+            v_ca = _parse_turn_vec8(r.get("patron_case_a_by_turn_json"))
+            v_cb = _parse_turn_vec8(r.get("patron_case_b_by_turn_json"))
+            v_ds = _parse_turn_vec8(r.get("patron_dismantled_by_turn_json"))
+            for ti in range(8):
+                ca_t[ti] += v_ca[ti]
+                cb_t[ti] += v_cb[ti]
+                dis_t[ti] += v_ds[ti]
+            if dual_h:
+                v_ds8 = _parse_turn_vec8(r.get("t8h_patron_dismantled_by_turn_json"))
+                for ti in range(8):
+                    t8_dis_t[ti] += v_ds8[ti]
+
+        out_x: dict[str, Any] = {
+            "n_games": ng,
+            "mean_case_a_targeted_visits": round(ca_tot / ng, 3),
+            "case_a_extractions_pct": {
+                "ext_0_machines_pct": round(ca_0 * 100.0 / ca_tot, 2) if ca_tot > 0 else 0.0,
+                "ext_1_machine_pct": round(ca_1 * 100.0 / ca_tot, 2) if ca_tot > 0 else 0.0,
+                "ext_2_machines_pct": round(ca_2 * 100.0 / ca_tot, 2) if ca_tot > 0 else 0.0,
+            },
+            "case_a_by_turn_edited": [round(x / ng, 3) for x in ca_t],
+            "mean_case_b_general_inspections": round(cb_tot / ng, 3),
+            "case_b_by_turn_edited": [round(x / ng, 3) for x in cb_t],
+            "oiseau_privilege": {
+                "seen_count": os_seen,
+                "kept_count": os_kept,
+                "returned_count": os_ret,
+                "pct_kept": round(os_kept * 100.0 / os_seen, 2) if os_seen > 0 else None,
+                "pct_returned": round(os_ret * 100.0 / os_seen, 2) if os_seen > 0 else None,
+            },
+            "mean_dismantled_edited": round(dis_tot / ng, 3),
+            "mean_dismantled_act1": round(dis_a1 / ng, 3),
+            "mean_dismantled_act2_edited": round(dis_a2 / ng, 3),
+            "dismantled_by_family_edited": {
+                "piste_des_gardiens": round(dis_g / ng, 3),
+                "reves_fumee_du_cigare": round(dis_r / ng, 3),
+                "nids": round(dis_m / ng, 3),
+            },
+            "dismantled_by_turn_edited": [round(x / ng, 3) for x in dis_t],
+            "mean_sommeil_alignments_broken_edited": round(som_brk / ng, 4),
+            "mean_head_reves_dismantled_edited": round(head_r / ng, 4),
+        }
+        if dual_h:
+            t8_dis = sum(int(r.get("sum_t8h_patron_dismantled_total") or 0) for r in rows_s)
+            t8_som_brk = sum(int(r.get("sum_t8h_patron_sommeil_broken") or 0) for r in rows_s)
+            out_x["mean_dismantled_turn8"] = round(t8_dis / ng, 3)
+            out_x["dismantled_by_turn_turn8"] = [round(x / ng, 3) for x in t8_dis_t]
+            out_x["mean_sommeil_alignments_broken_turn8"] = round(t8_som_brk / ng, 4)
+        return out_x
+
+    def _counterfactual_and_persistence(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rows_s)
+        if ng <= 0 or not dual_h:
+            return {"enabled": False, "n_games": ng}
+        all_h: dict[int, int] = {}
+        som_h: dict[int, int] = {}
+        ev_h: dict[int, int] = {}
+        by_t_h: dict[int, dict[int, int]] = {}
+        for r in rows_s:
+            _merge_int_hist_json(all_h, r.get("exploit_minus_t8_hist_json"))
+            _merge_int_hist_json(som_h, r.get("sommeil_exploit_minus_t8_hist_json"))
+            _merge_int_hist_json(ev_h, r.get("eveil_exploit_minus_t8_hist_json"))
+            raw_bt = _parse_json_dict(r.get("exploit_minus_t8_by_turn_hist_json"))
+            for tk, sub in raw_bt.items():
+                try:
+                    ti = int(tk)
+                except (TypeError, ValueError):
+                    continue
+                if isinstance(sub, dict):
+                    dst_t = by_t_h.setdefault(ti, {})
+                    for dk, dv in sub.items():
+                        try:
+                            di = int(dk)
+                            cnt_v = int(dv)
+                        except (TypeError, ValueError):
+                            continue
+                        if cnt_v > 0:
+                            dst_t[di] = dst_t.get(di, 0) + cnt_v
+
+        ps_g = sum(int(r.get("post_sommeil_games") or 0) for r in rows_s)
+        ps_obs = sum(int(r.get("post_sommeil_turns_obs") or 0) for r in rows_s)
+        ps_held = sum(int(r.get("post_sommeil_turns_held") or 0) for r in rows_s)
+        ps_tp1 = sum(int(r.get("post_sommeil_held_t_plus_1") or 0) for r in rows_s)
+        ps_unb = sum(int(r.get("post_sommeil_unbroken_to_t8") or 0) for r in rows_s)
+        ps_brk = sum(int(r.get("post_sommeil_broke_once") or 0) for r in rows_s)
+        ps_reap = sum(int(r.get("post_sommeil_reappeared") or 0) for r in rows_s)
+
+        pe_g = sum(int(r.get("post_eveil_games") or 0) for r in rows_s)
+        pe_obs = sum(int(r.get("post_eveil_turns_obs") or 0) for r in rows_s)
+        pe_held = sum(int(r.get("post_eveil_turns_held") or 0) for r in rows_s)
+        pe_tp1 = sum(int(r.get("post_eveil_held_t_plus_1") or 0) for r in rows_s)
+        pe_unb = sum(int(r.get("post_eveil_unbroken_to_t8") or 0) for r in rows_s)
+        pe_brk = sum(int(r.get("post_eveil_broke_once") or 0) for r in rows_s)
+        pe_reap = sum(int(r.get("post_eveil_reappeared") or 0) for r in rows_s)
+
+        pa_g = ps_g + pe_g
+        pa_brk_any = sum(int(r.get("post_any_window_broke_once") or 0) for r in rows_s)
+        pa_reap_any = sum(int(r.get("post_any_window_reappeared") or 0) for r in rows_s)
+        post_recalls = sum(
+            float(r.get("sum_t8h_repousse_recall_completed") or 0.0)
+            - float(r.get("sum_repousse_recall_completed") or 0.0)
+            for r in rows_s
+        )
+
+        def _win_summary(g_c: int, obs_c: int, held_c: int, tp1_c: int, unb_c: int, brk_c: int, reap_c: int) -> dict[str, Any]:
+            if g_c <= 0:
+                return {"n_games": 0}
+            return {
+                "n_games": g_c,
+                "pct_held_at_t_plus_1": round(tp1_c * 100.0 / g_c, 2),
+                "pct_unbroken_to_t8": round(unb_c * 100.0 / g_c, 2),
+                "pct_broke_at_least_once": round(brk_c * 100.0 / g_c, 2),
+                "pct_reappeared_after_break": round(reap_c * 100.0 / g_c, 2),
+                "pct_post_turns_held": round(held_c * 100.0 / max(1, obs_c), 2),
+            }
+
+        return {
+            "enabled": True,
+            "definition": "Arbres(T_exploit) - Arbres(T8) : positif = conclure tot a protege plus d'arbres ; negatif = poursuivre au Tour 8 avec Repousse aurait sauve plus d'arbres",
+            "all_early_victories": _stats_from_int_hist(all_h),
+            "sommeil_du_patron": _stats_from_int_hist(som_h),
+            "eveil_de_la_foret": _stats_from_int_hist(ev_h),
+            "by_trigger_turn": {
+                f"T{ti}": _stats_from_int_hist(by_t_h[ti])
+                for ti in sorted(by_t_h)
+                if sum(by_t_h[ti].values()) > 0
+            },
+            "mean_post_exploit_recalls_per_continued_game": (
+                round(post_recalls / pa_g, 3) if pa_g > 0 else 0.0
+            ),
+            "window_persistence": {
+                "combined_same_cause": _win_summary(
+                    pa_g,
+                    ps_obs + pe_obs,
+                    ps_held + pe_held,
+                    ps_tp1 + pe_tp1,
+                    ps_unb + pe_unb,
+                    ps_brk + pe_brk,
+                    ps_reap + pe_reap,
+                ),
+                "sommeil_du_patron": _win_summary(ps_g, ps_obs, ps_held, ps_tp1, ps_unb, ps_brk, ps_reap),
+                "eveil_de_la_foret": _win_summary(pe_g, pe_obs, pe_held, pe_tp1, pe_unb, pe_brk, pe_reap),
+                "any_window_reopened_pct": (
+                    round(pa_reap_any * 100.0 / pa_g, 2) if pa_g > 0 else 0.0
+                ),
+                "any_window_broke_once_pct": (
+                    round(pa_brk_any * 100.0 / pa_g, 2) if pa_g > 0 else 0.0
+                ),
+            },
+        }
+
+    # Stratifications sur le périmètre focal (B2 si présent, sinon global)
+    by_n_map: dict[int, list[dict[str, Any]]] = {}
+    by_oni_map: dict[int, list[dict[str, Any]]] = {}
+    by_anim_map: dict[int, list[dict[str, Any]]] = {}
+    rows_4j_ins: list[dict[str, Any]] = []
+    rows_4j_no_ins: list[dict[str, Any]] = []
+    for r in focal_rows:
+        np_r = int(r["n_players"])
+        by_n_map.setdefault(np_r, []).append(r)
+        if r.get("n_peuples_oniriques") is not None:
+            by_oni_map.setdefault(int(r["n_peuples_oniriques"]), []).append(r)
+        if r.get("n_animaux_sauvages") is not None:
+            by_anim_map.setdefault(int(r["n_animaux_sauvages"]), []).append(r)
+        if np_r == 4:
+            if int(r.get("has_insectes") or 0) > 0:
+                rows_4j_ins.append(r)
+            else:
+                rows_4j_no_ins.append(r)
+
+    a1_rows = by_anim_map.get(1, [])
+    a1_end = _endings_profile(a1_rows) if a1_rows else {"n_games": 0}
+    focus_a1 = {
+        "description": "Zoom sur les configurations a = 1 Animal sauvage (seuil d'Éveil minimal = 2 Gardiens en Repousse, testant l'absence de victoire expéditive en Acte 1 sans verrou artificiel)",
+        **a1_end,
+    }
+
+    def _compact_4j_slice(rs: list[dict[str, Any]]) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rs)
+        if ng <= 0:
+            return {"n_games": 0}
+        px = _patron_xray(rs)
+        ep = _endings_profile(rs)
+        return {
+            "n_games": ng,
+            "n_assises": ep.get("n_assises", 0),
+            "mean_ratio_arbres": ep.get("mean_ratio_arbres"),
+            "pct_effondrement": ep.get("pct_effondrement"),
+            "mean_dismantled_edited": px.get("mean_dismantled_edited"),
+            "mean_dismantled_act1": px.get("mean_dismantled_act1"),
+            "dismantled_by_family_edited": px.get("dismantled_by_family_edited"),
+        }
+
+    # Équité 3J-6J et ergonomie physique sur le périmètre focal
+    ng_foc = sum(int(r["n_games"]) for r in focal_rows)
+    r3 = by_n_map.get(3, [])
+    r6 = by_n_map.get(6, [])
+    gap_3j_6j_ed: float | None = None
+    gap_3j_6j_t8: float | None = None
+    if r3 and r6:
+        m3_e = sum(float(r["sum_ratio_arbres"]) for r in r3) / sum(int(r["n_games"]) for r in r3)
+        m6_e = sum(float(r["sum_ratio_arbres"]) for r in r6) / sum(int(r["n_games"]) for r in r6)
+        gap_3j_6j_ed = round((m6_e - m3_e) * 100.0, 2)
+        if dual_h:
+            m3_8 = sum(float(r.get("sum_t8h_ratio_arbres") or 0.0) for r in r3) / sum(int(r["n_games"]) for r in r3)
+            m6_8 = sum(float(r.get("sum_t8h_ratio_arbres") or 0.0) for r in r6) / sum(int(r["n_games"]) for r in r6)
+            gap_3j_6j_t8 = round((m6_8 - m3_8) * 100.0, 2)
+
+    ergo_block: dict[str, Any] = {
+        "focal_bot": focal_label,
+        "gap_6j_minus_3j_edited_pts": gap_3j_6j_ed,
+        "pct_games_with_ratissage": round(
+            sum(int(r.get("games_with_ratissage") or 0) for r in focal_rows) * 100.0 / max(1, ng_foc),
+            2,
+        ),
+        "mean_physical_ops_edited": round(
+            sum(float(r.get("sum_physical_ops") or 0.0) for r in focal_rows) / max(1, ng_foc), 2
+        ),
+        "mean_decisions_edited": round(
+            sum(float(r.get("sum_player_decisions") or 0.0) for r in focal_rows) / max(1, ng_foc), 2
+        ),
+    }
+    if dual_h:
+        ergo_block["gap_6j_minus_3j_turn8_pts"] = gap_3j_6j_t8
+        ergo_block["mean_physical_ops_turn8"] = round(
+            sum(float(r.get("sum_t8h_physical_ops") or 0.0) for r in focal_rows) / max(1, ng_foc), 2
+        )
+        ergo_block["mean_decisions_turn8"] = round(
+            sum(float(r.get("sum_t8h_player_decisions") or 0.0) for r in focal_rows) / max(1, ng_foc), 2
+        )
+
+    by_bot_rows: dict[str, list[dict[str, Any]]] = {}
+    by_var_rows: dict[str, list[dict[str, Any]]] = {}
+    for r in valid_rows:
+        by_bot_rows.setdefault(str(r["bot"]).upper(), []).append(r)
+    for r in focal_rows:
+        by_var_rows.setdefault(str(r["variant_id"]), []).append(r)
+
+    out_v73: dict[str, Any] = {
+        "enabled": True,
+        "focal_perimeter": focal_label,
+        "terminologie_v7_3": {
+            "patron": "Le Patron",
+            "fumee_du_cigare": "La fumée du cigare",
+            "piste_des_gardiens": "La Piste des Gardiens",
+            "campement": "Le Campement",
+        },
+        "unlocked_endings": {
+            "focal_summary": _endings_profile(focal_rows),
+            "all_bots_summary": _endings_profile(valid_rows),
+            "by_n_players": {f"{nk}J": _endings_profile(by_n_map[nk]) for nk in sorted(by_n_map)},
+            "by_n_peuples_oniriques": {
+                str(ok): _endings_profile(by_oni_map[ok]) for ok in sorted(by_oni_map)
+            },
+            "by_n_animaux_sauvages": {
+                f"a={ak}": _endings_profile(by_anim_map[ak]) for ak in sorted(by_anim_map)
+            },
+            "focus_a1_18_assises": focus_a1,
+        },
+        "counterfactual_t8": {
+            "focal": _counterfactual_and_persistence(focal_rows),
+            "by_bot": {
+                bk: _counterfactual_and_persistence(by_bot_rows[bk]).get("all_early_victories", {})
+                for bk in sorted(by_bot_rows)
+            }
+            if dual_h
+            else {},
+        },
+        "patron_xray": {
+            "focal": _patron_xray(focal_rows),
+            "by_bot": {bk: _patron_xray(by_bot_rows[bk]) for bk in sorted(by_bot_rows)},
+            "focus_4j_with_insectes": {
+                "tables_4j_avec_insectes": _compact_4j_slice(rows_4j_ins),
+                "tables_4j_sans_insectes": _compact_4j_slice(rows_4j_no_ins),
+            },
+        },
+        "equity_and_ergonomics": ergo_block,
+    }
+    if len(by_var_rows) >= 2:
+        out_v73["by_variant_focal"] = {
+            vk: {
+                "endings": _endings_profile(by_var_rows[vk]),
+                "patron": _patron_xray(by_var_rows[vk]),
+                "counterfactual": _counterfactual_and_persistence(by_var_rows[vk]).get(
+                    "all_early_victories", {}
+                ),
+            }
+            for vk in sorted(by_var_rows)
+        }
+    return out_v73
+
+
 def _build_paired_ab_tile_metrics(
     cell_rows: list[dict[str, Any]],
     *,
@@ -3436,6 +3902,73 @@ def aggregate_campaign_duckdb(
         ("sum_t8h_repousse_recall_orphans", "0 AS sum_t8h_repousse_recall_orphans"),
         ("t8h_repousse_recall_completed_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS t8h_repousse_recall_completed_by_turn_json"),
         ("t8h_repousse_recall_orphans_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS t8h_repousse_recall_orphans_by_turn_json"),
+        # Extensions v7.3 (Le Patron, fins déverrouillées T1–T7, contrefactuel exact T8 & persistance des fenêtres)
+        ("has_insectes", "0 AS has_insectes"),
+        ("n_peuples_oniriques", "NULL AS n_peuples_oniriques"),
+        ("patron_enabled", "0 AS patron_enabled"),
+        ("early_end_mode", "'V7_0' AS early_end_mode"),
+        ("rules_preset", "'NONE' AS rules_preset"),
+        ("sommeil_t1", "0 AS sommeil_t1"),
+        ("sommeil_t2", "0 AS sommeil_t2"),
+        ("sommeil_t3", "0 AS sommeil_t3"),
+        ("sommeil_t4", "0 AS sommeil_t4"),
+        ("eveil_t1", "0 AS eveil_t1"),
+        ("eveil_t2", "0 AS eveil_t2"),
+        ("eveil_t3", "0 AS eveil_t3"),
+        ("eveil_t4", "0 AS eveil_t4"),
+        ("sum_patron_case_a_total", "0 AS sum_patron_case_a_total"),
+        ("sum_patron_case_a_ext0", "0 AS sum_patron_case_a_ext0"),
+        ("sum_patron_case_a_ext1", "0 AS sum_patron_case_a_ext1"),
+        ("sum_patron_case_a_ext2", "0 AS sum_patron_case_a_ext2"),
+        ("patron_case_a_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS patron_case_a_by_turn_json"),
+        ("sum_patron_case_b_total", "0 AS sum_patron_case_b_total"),
+        ("patron_case_b_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS patron_case_b_by_turn_json"),
+        ("sum_patron_oiseau_seen", "0 AS sum_patron_oiseau_seen"),
+        ("sum_patron_oiseau_kept", "0 AS sum_patron_oiseau_kept"),
+        ("sum_patron_oiseau_returned", "0 AS sum_patron_oiseau_returned"),
+        ("sum_patron_dismantled_total", "0 AS sum_patron_dismantled_total"),
+        ("sum_patron_dismantled_act1", "0 AS sum_patron_dismantled_act1"),
+        ("sum_patron_dismantled_act2", "0 AS sum_patron_dismantled_act2"),
+        ("sum_patron_dismantled_gardiens", "0 AS sum_patron_dismantled_gardiens"),
+        ("sum_patron_dismantled_reves", "0 AS sum_patron_dismantled_reves"),
+        ("sum_patron_dismantled_nids", "0 AS sum_patron_dismantled_nids"),
+        ("patron_dismantled_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS patron_dismantled_by_turn_json"),
+        ("sum_patron_sommeil_broken", "0 AS sum_patron_sommeil_broken"),
+        ("sum_patron_head_reves_dismantled", "0 AS sum_patron_head_reves_dismantled"),
+        ("sum_t8h_patron_case_a_total", "0 AS sum_t8h_patron_case_a_total"),
+        ("sum_t8h_patron_case_b_total", "0 AS sum_t8h_patron_case_b_total"),
+        ("sum_t8h_patron_dismantled_total", "0 AS sum_t8h_patron_dismantled_total"),
+        ("sum_t8h_patron_dismantled_act2", "0 AS sum_t8h_patron_dismantled_act2"),
+        ("sum_t8h_patron_dismantled_gardiens", "0 AS sum_t8h_patron_dismantled_gardiens"),
+        ("sum_t8h_patron_dismantled_reves", "0 AS sum_t8h_patron_dismantled_reves"),
+        ("sum_t8h_patron_dismantled_nids", "0 AS sum_t8h_patron_dismantled_nids"),
+        ("t8h_patron_dismantled_by_turn_json", "'[0,0,0,0,0,0,0,0]' AS t8h_patron_dismantled_by_turn_json"),
+        ("sum_t8h_patron_sommeil_broken", "0 AS sum_t8h_patron_sommeil_broken"),
+        ("sum_t8h_patron_head_reves_dismantled", "0 AS sum_t8h_patron_head_reves_dismantled"),
+        ("exploit_minus_t8_hist_json", "'{}' AS exploit_minus_t8_hist_json"),
+        ("sommeil_exploit_minus_t8_hist_json", "'{}' AS sommeil_exploit_minus_t8_hist_json"),
+        ("eveil_exploit_minus_t8_hist_json", "'{}' AS eveil_exploit_minus_t8_hist_json"),
+        ("exploit_minus_t8_by_turn_hist_json", "'{}' AS exploit_minus_t8_by_turn_hist_json"),
+        ("sum_sommeil_continued_ed_arbres", "0 AS sum_sommeil_continued_ed_arbres"),
+        ("sum_sommeil_continued_t8_arbres", "0 AS sum_sommeil_continued_t8_arbres"),
+        ("sum_eveil_continued_ed_arbres", "0 AS sum_eveil_continued_ed_arbres"),
+        ("sum_eveil_continued_t8_arbres", "0 AS sum_eveil_continued_t8_arbres"),
+        ("post_sommeil_games", "0 AS post_sommeil_games"),
+        ("post_sommeil_turns_obs", "0 AS post_sommeil_turns_obs"),
+        ("post_sommeil_turns_held", "0 AS post_sommeil_turns_held"),
+        ("post_sommeil_held_t_plus_1", "0 AS post_sommeil_held_t_plus_1"),
+        ("post_sommeil_unbroken_to_t8", "0 AS post_sommeil_unbroken_to_t8"),
+        ("post_sommeil_broke_once", "0 AS post_sommeil_broke_once"),
+        ("post_sommeil_reappeared", "0 AS post_sommeil_reappeared"),
+        ("post_eveil_games", "0 AS post_eveil_games"),
+        ("post_eveil_turns_obs", "0 AS post_eveil_turns_obs"),
+        ("post_eveil_turns_held", "0 AS post_eveil_turns_held"),
+        ("post_eveil_held_t_plus_1", "0 AS post_eveil_held_t_plus_1"),
+        ("post_eveil_unbroken_to_t8", "0 AS post_eveil_unbroken_to_t8"),
+        ("post_eveil_broke_once", "0 AS post_eveil_broke_once"),
+        ("post_eveil_reappeared", "0 AS post_eveil_reappeared"),
+        ("post_any_window_broke_once", "0 AS post_any_window_broke_once"),
+        ("post_any_window_reappeared", "0 AS post_any_window_reappeared"),
     )
     opt_select_sql = ",\n            ".join(
         col if col in cell_cols else fallback for col, fallback in opt_cell_cols
@@ -4118,6 +4651,16 @@ def aggregate_campaign_duckdb(
         len(charge_modes_plan) == 1 and charge_modes_plan[0] != "CHARGE_V7_0"
     ):
         plan_summary["charge_modes"] = list(charge_modes_plan)
+    if plan.get("rules_preset") and plan.get("rules_preset") != "NONE":
+        plan_summary["rules_preset"] = str(plan["rules_preset"])
+    patron_modes_plan: tuple[Any, ...] = tuple(plan.get("patron_modes") or ())
+    if len(patron_modes_plan) > 1 or (len(patron_modes_plan) == 1 and bool(patron_modes_plan[0])):
+        plan_summary["patron_modes"] = [bool(x) for x in patron_modes_plan]
+    early_end_modes_plan: tuple[Any, ...] = tuple(plan.get("early_end_modes") or ())
+    if len(early_end_modes_plan) > 1 or (
+        len(early_end_modes_plan) == 1 and early_end_modes_plan[0] != "V7_0"
+    ):
+        plan_summary["early_end_modes"] = [str(x) for x in early_end_modes_plan]
     if plan.get("continue_after_early_victory"):
         plan_summary["continue_after_early_victory"] = True
     if plan.get("fork_families"):
@@ -4192,6 +4735,9 @@ def aggregate_campaign_duckdb(
     v72_diag_block = _build_v72_diagnostics_block(cell_table_rows, plan=plan)
     if v72_diag_block is not None:
         digest_payload["v72_diagnostics"] = v72_diag_block
+    v73_diag_block = _build_v73_diagnostics_block(cell_table_rows, plan=plan)
+    if v73_diag_block is not None:
+        digest_payload["v73_diagnostics"] = v73_diag_block
     if paired_comparisons is not None:
         digest_payload["paired_comparisons"] = paired_comparisons
     if int(plan.get("mode", 0)) >= 3 or varying_tiles:

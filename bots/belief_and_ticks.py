@@ -29,6 +29,7 @@ from engine.state import (
     BONUS_DRAW_NONE,
     BONUS_SEAT,
     CARD_ECAILLE,
+    CARD_PATRON,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_NONE,
@@ -37,6 +38,7 @@ from engine.state import (
     DUEL_DEFI,
     DUEL_NONE,
     DUEL_TERRITOIRE_TENU,
+    EARLY_END_V7_3,
     LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -49,6 +51,7 @@ from engine.state import (
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     STEP_3_2_REVEAL,
+    SYNERGY_META,
     TRACK_LEN,
     VIGIE_KIND_RANK,
     VIGIE_KIND_RAY,
@@ -163,6 +166,7 @@ class BeliefSummary:
     parcel_charge_prob: tuple[float, ...] = ()
     own_machine_cancel_prob: float = 0.0
     coop_depot_signals: int = 0
+    ray_inspection_prob: tuple[float, ...] = ()
 
 
 def _next_non_razed_obs(obs: PlayerObservation, p_max: int, r: int, from_p: int) -> int | None:
@@ -426,10 +430,20 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 known_by_rank[eff_rk - 1].append((s, h.card, r_m, mt_m, pos_m, st_m, eff_red_m))
 
     unknown_holders = len(unknown_seats)
+    insp_prob = [0.0] * n
+    bonus_in_unknown_seats = BONUS_SEAT in unknown_seats
+    has_bonus_unknown = cfg.bonus_draw_mode != BONUS_DRAW_NONE and (
+        bonus_in_unknown_seats
+        or (not obs.paravents_ouverts and cfg.patron_enabled and obs.deck_remaining_count > 0)
+    )
 
     # 3. Paravents ouverts : résolution exacte
-    if unknown_holders == 0:
+    if obs.paravents_ouverts or (unknown_holders == 0 and not has_bonus_unknown):
         p_sab_post = 0.0
+        if cfg.patron_enabled:
+            for r_i in range(n):
+                if obs.is_ray_under_patron_inspection(r_i):
+                    insp_prob[r_i] = 1.0
         for rank_idx in range(TRACK_LEN):
             entries = known_by_rank[rank_idx]
             if not entries:
@@ -457,13 +471,15 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 for _s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
                     _add_tactique_strikes(r_m, mt_m, pos_m, t_code, 1.0)
     else:
-        # 4. Paravents fermés : loi bayésienne des mains adverses (+ pioche bonus éventuelle)
+        # 4. Paravents fermés : loi bayésienne des mains adverses (+ pioche bonus & Le Patron éventuels)
         unseen_machines = [
             item for item in normal_deck_machines if item[0] not in known_machine_cards
         ]
         m_rem = len(unseen_machines)
         sab_rem = max(0, obs.sabotage_deck_count + obs.ecaille_deck_count - known_sabotages)
-        denom = max(1, m_rem + sab_rem)
+        own_drew_patron = cfg.patron_enabled and own_hand.card == CARD_PATRON
+        patron_rem = 1 if (cfg.patron_enabled and not own_drew_patron) else 0
+        denom = max(1, m_rem + sab_rem + patron_rem)
         p_sab_prior = sab_rem / denom
 
         coop_evidence = min(3, lis_signals + depot_signals)
@@ -474,10 +490,13 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         else:
             p_sab_post = p_sab_prior
 
-        has_bonus_unknown = BONUS_SEAT in unknown_seats and cfg.bonus_draw_mode != BONUS_DRAW_NONE
-        player_unknown_cnt = unknown_holders - (1 if has_bonus_unknown else 0)
+        player_unknown_cnt = unknown_holders - (1 if bonus_in_unknown_seats else 0)
         expected_player_draws = player_unknown_cnt * (1.0 - p_sab_post)
-        expected_bonus_draws = (1.0 - p_sab_prior) if has_bonus_unknown else 0.0
+        expected_bonus_draws = (
+            (float(m_rem) / float(denom))
+            if (has_bonus_unknown and patron_rem > 0)
+            else ((1.0 - p_sab_prior) if has_bonus_unknown else 0.0)
+        )
         expected_active_draws = (
             expected_player_draws + expected_bonus_draws
             if has_bonus_unknown
@@ -486,6 +505,70 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         bonus_rk_probs = (
             _UNIFORM_1D6_PROBS if cfg.bonus_draw_mode == BONUS_DRAW_1D6 else _MAX_2D6_PROBS
         )
+
+        # Inférence d'inspection Le Patron (v7.3) et extraction ciblée Cas A sous le paravent de own_seat
+        if cfg.patron_enabled:
+            if own_drew_patron:
+                insp_prob[own_seat] = 1.0
+                d_hi = max(own_hand.d1 or 1, own_hand.d2 or 1)
+                d_lo = min(own_hand.d1 or 1, own_hand.d2 or 1)
+                bag_pool_tot = max(1, player_unknown_cnt + obs.deck_remaining_count)
+                p_in_bag = min(1.0, float(obs.deck_remaining_count) / float(bag_pool_tot))
+                own_norm_mts: list[tuple[int, int]] = []
+                for mt_p in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                    pos_p, st_p = obs.machine_pos_status(own_seat, mt_p)
+                    if st_p == MACHINE_STATUS_NORMAL and pos_p > 0:
+                        own_norm_mts.append((mt_p, pos_p))
+
+                def _patron_rank_exec_prob(rk_1_6: int) -> tuple[int, float]:
+                    tc_p, _ = obs.tactique_code_bugs(rk_1_6 - 1)
+                    if is_reve_code(tc_p):
+                        reve_prob[rk_1_6 - 1] = 1.0 - (1.0 - reve_prob[rk_1_6 - 1]) * (
+                            1.0 - p_in_bag
+                        )
+                        ndef_p = obs.reve_activation_defenders(rk_1_6)
+                        if ndef_p >= 2:
+                            return rk_1_6, 0.0
+                        if ndef_p == 1:
+                            return rk_1_6, 0.25
+                        return rk_1_6, 1.0
+                    return tc_p, 1.0
+
+                if len(own_norm_mts) == 1:
+                    mt0, pos0 = own_norm_mts[0]
+                    if not obs.machine_has_alteration(own_seat, mt0) and p_in_bag > 0.0:
+                        eff_tc0, p_ex0 = _patron_rank_exec_prob(d_hi)
+                        _add_tactique_strikes(own_seat, mt0, pos0, eff_tc0, p_in_bag * p_ex0)
+                elif len(own_norm_mts) == 2:
+                    (mt_a, pos_a), (mt_b, pos_b) = own_norm_mts[0], own_norm_mts[1]
+                    if not obs.machine_has_alteration(own_seat, mt_a) and p_in_bag > 0.0:
+                        eff_tca, p_exa = _patron_rank_exec_prob(d_hi)
+                        _add_tactique_strikes(own_seat, mt_a, pos_a, eff_tca, p_in_bag * p_exa)
+                    if not obs.machine_has_alteration(own_seat, mt_b) and p_in_bag > 0.0:
+                        p_both = (
+                            p_in_bag
+                            * float(max(0, obs.deck_remaining_count - 1))
+                            / float(max(1, bag_pool_tot - 1))
+                        )
+                        p_b_only = max(0.0, p_in_bag - p_both)
+                        if p_both > 0.0:
+                            eff_tcb_lo, p_exb_lo = _patron_rank_exec_prob(d_lo)
+                            _add_tactique_strikes(
+                                own_seat, mt_b, pos_b, eff_tcb_lo, p_both * p_exb_lo
+                            )
+                        if p_b_only > 0.0:
+                            eff_tcb_hi, p_exb_hi = _patron_rank_exec_prob(d_hi)
+                            _add_tactique_strikes(
+                                own_seat, mt_b, pos_b, eff_tcb_hi, p_b_only * p_exb_hi
+                            )
+            else:
+                p_case_b = (1.0 / float(denom)) if has_bonus_unknown else 0.0
+                p_case_a_each = 1.0 / float(denom)
+                for r_i in range(n):
+                    p_r = p_case_b
+                    if r_i != own_seat and r_i in unknown_seats:
+                        p_r = min(1.0, p_r + p_case_a_each)
+                    insp_prob[r_i] = p_r
 
         unseen_info: list[tuple[int, int, int, int, tuple[int, int, int, int], float]] = []
         bonus_card_probs: list[float] = []
@@ -511,6 +594,14 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 weights.append(w_m)
                 w_total += w_m
 
+            denom_bonus_m = (
+                max(
+                    1,
+                    sum(1 for _, r_q, _ in unseen_machines if not (own_drew_patron and r_q == own_seat)),
+                )
+                if own_drew_patron
+                else m_rem
+            )
             for idx_u, (_, r_u, mt_u) in enumerate(unseen_machines):
                 pos_u, st_u = obs.machine_pos_status(r_u, mt_u)
                 if pos_u <= 0 or st_u == MACHINE_STATUS_RETIRED:
@@ -524,8 +615,11 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                 if has_bonus_unknown:
                     p_b_u = (
                         0.0
-                        if obs.machine_has_alteration(r_u, mt_u)
-                        else min(0.95, expected_bonus_draws / float(m_rem))
+                        if (
+                            obs.machine_has_alteration(r_u, mt_u)
+                            or (own_drew_patron and r_u == own_seat)
+                        )
+                        else min(0.95, expected_bonus_draws / float(denom_bonus_m))
                     )
                     bonus_card_probs.append(p_b_u)
 
@@ -661,6 +755,7 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
         parcel_charge_prob=tuple(charge_prob),
         own_machine_cancel_prob=own_cancel_prob,
         coop_depot_signals=depot_signals,
+        ray_inspection_prob=tuple(insp_prob),
     )
 
 
@@ -684,6 +779,26 @@ def compute_private_urgency(
             u_sab = min(0.99, u_sab + 0.04)
         return 1, u_sab
 
+    # 1bis. Détenteur de « Le Patron » (v7.3) : Visite ciblée certaine sur son propre rayon !
+    if cfg.patron_enabled and own_hand.card == CARD_PATRON:
+        norm_cnt = sum(
+            1
+            for mt_p in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+            if obs.machine_pos_status(own_seat, mt_p)[1] == MACHINE_STATUS_NORMAL
+            and obs.machine_pos_status(own_seat, mt_p)[0] > 0
+            and not obs.machine_has_alteration(own_seat, mt_p)
+        )
+        gov_active = 0
+        if obs.mode >= 2:
+            own_peuple = cfg.peuples[own_seat]
+            for sl_i in range(2 * obs.n_players):
+                tid_i, st_li, _ = obs.lisiere_tile_info(sl_i)
+                if st_li == LISIERE_CONSTRUCTED and SYNERGY_META[tid_i][1] == own_peuple:
+                    gov_active += 1
+        u_pat = 0.72 + 0.08 * norm_cnt + 0.05 * gov_active
+        u_pat = max(0.0, min(0.92, u_pat))
+        return (1 if u_pat >= 0.80 else 2), u_pat
+
     # 2. Carte Machine annulée par un Rêve : faible urgence privée
     if bel.own_machine_cancelled_by_reve:
         if bel.coop_lisiere_signals > 0 or bel.coop_depot_signals > 0:
@@ -692,6 +807,18 @@ def compute_private_urgency(
 
     # 3. Joueur détenant une carte Machine active
     u_val = 0.35
+    eveil_ready = (
+        not obs.post_early_victory
+        and cfg.nb_animaux_sauvages >= 1
+        and (
+            (1 <= obs.tour <= 7 and obs.count_rooted_gardiens() >= cfg.nb_animaux_sauvages + 1)
+            if cfg.early_end_mode == EARLY_END_V7_3
+            else (
+                5 <= obs.tour <= 7
+                and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
+            )
+        )
+    )
     if own_hand.card is not None and 1 <= own_hand.card <= 2 * obs.n_players:
         r_m, mt_m = unpack_machine_card(own_hand.card)
         pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
@@ -715,13 +842,7 @@ def compute_private_urgency(
                             danger += 0.16
                         if spec.avancee > 0:
                             danger += 0.05
-                        # En Acte 2 avec >= A+1 Gardiens (hors phase post-clôture), zéro percée gagne par Éveil !
-                        if (
-                            not obs.post_early_victory
-                            and 5 <= obs.tour <= 7
-                            and cfg.nb_animaux_sauvages >= 1
-                            and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
-                        ):
+                        if eveil_ready:
                             danger += 0.14
                         u_val = max(u_val, min(0.88, danger))
 

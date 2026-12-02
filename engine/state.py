@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar, NamedTuple
 
-from engine.rng import SRC_MACHINE_SHUFFLE, rand_u64
+from engine.rng import SRC_MACHINE_SHUFFLE, rand_below, rand_u64
 
 __all__ = (
     "ABATTEUSE_INIT_PARCEL",
@@ -26,6 +26,7 @@ __all__ = (
     "CANONICAL_REGLETTE_PROFILE",
     "CARD_ECAILLE",
     "CARD_NONE",
+    "CARD_PATRON",
     "CARD_SABOTAGE",
     "CHAMAN_CHANT",
     "CHAMAN_NONE",
@@ -42,6 +43,9 @@ __all__ = (
     "EARLY_CLOSURE_EVEIL",
     "EARLY_CLOSURE_NONE",
     "EARLY_CLOSURE_SOMMEIL",
+    "EARLY_END_MODES",
+    "EARLY_END_V7_0",
+    "EARLY_END_V7_3",
     "FACE_DEFINITIF",
     "FACE_REFLEXION",
     "FACE_VIDE",
@@ -65,6 +69,10 @@ __all__ = (
     "MAX_P",
     "MAX_SABOTAGES_FINIS",
     "MIN_FREE_RESERVE_BYTES",
+    "PATRON_CASE_GENERAL",
+    "PATRON_CASE_NONE",
+    "PATRON_CASE_TARGETED",
+    "PATRON_EXTRA_SEAT",
     "PEUPLES_ONIRIQUES",
     "PEUPLES_ORDER",
     "PEUPLE_DRAW_PRIORITY",
@@ -86,6 +94,9 @@ __all__ = (
     "REPOUSSE_MODES",
     "REPOUSSE_MODE_FREE_6_1",
     "REPOUSSE_MODE_PAID_2DEF",
+    "RULES_PRESETS",
+    "RULES_PRESET_NONE",
+    "RULES_PRESET_V7_3",
     "STATE_BUF_SIZE",
     "STEP_1_2_DEAL",
     "STEP_1_3_DICE",
@@ -180,6 +191,7 @@ BONUS_DRAW_MODES: tuple[str, ...] = (
 )
 BONUS_SEAT: int = MAX_N  # Emplacement virtuel (indice 6) du jeton d'attaque bonus
 BONUS_DICE_ENTITY_ID: int = MAX_N  # Entité RNG dédiée (préserve le CRN des sièges 0..5)
+PATRON_EXTRA_SEAT: int = MAX_N + 1  # Emplacement virtuel (indice 7) du 2e engin extrait par Le Patron
 
 # Régimes optionnels de rappel en Repousse (v7.2 Sandbox : gratuit au ménage 6.1 par défaut vs payant à 2 Défenseurs en 3.1)
 REPOUSSE_MODE_FREE_6_1: str = "FREE_6_1"
@@ -198,6 +210,25 @@ CHARGE_MODES: tuple[str, ...] = (
     CHARGE_MODE_SYSTEMATIC,
     CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED,
 )
+
+# Régimes de fins anticipées et préréglages complets (v7.3 : Sommeil 100 %, Éveil en Repousse, 0 verrou T5)
+EARLY_END_V7_0: str = "V7_0"
+EARLY_END_V7_3: str = "V7_3"
+EARLY_END_MODES: tuple[str, ...] = (
+    EARLY_END_V7_0,
+    EARLY_END_V7_3,
+)
+RULES_PRESET_NONE: str = "NONE"
+RULES_PRESET_V7_3: str = "V7_3"
+RULES_PRESETS: tuple[str, ...] = (
+    RULES_PRESET_NONE,
+    RULES_PRESET_V7_3,
+)
+
+# Cas d'inspection du jeton spécial « Le Patron » (v7.3)
+PATRON_CASE_NONE: int = 0
+PATRON_CASE_TARGETED: int = 1
+PATRON_CASE_GENERAL: int = 2
 
 # Codes d'instantané d'horizon édité lors d'une poursuite artificielle jusqu'au Tour 8
 EARLY_CLOSURE_NONE: int = 0
@@ -324,11 +355,12 @@ FAMILLE_GARDIEN: str = "GARDIEN"
 FAMILLE_REVE: str = "REVE"
 FAMILLE_CROISSANCE: str = "CROISSANCE"
 
-# Codes jetons du sac opaque (4 bits : 0..14 ; 15 = sentinelle masquée)
+# Codes jetons du sac opaque (4 bits : 0..15 ; main masquée autrui encodée sur 0xFFFF)
 CARD_NONE: int = 0
 # 1..12 = machine (ray * 2 + m_type + 1)
 CARD_SABOTAGE: int = 13
 CARD_ECAILLE: int = 14
+CARD_PATRON: int = 15  # Jeton unique « Le Patron » (v7.3 : dès le Tour 1, retourne au sac au Ménage)
 
 # Codes tuiles sur la Réglette des Tactiques / Rêves
 # 1..6 = T1..T6 ; 101..110 = R1..R10
@@ -666,14 +698,15 @@ class _Mem:
     MACHINE_POS_STATUS: int = _Layout.alloc(NUM_MACHINES, "MACHINE_POS_STATUS")
     MACHINE_ROUGES_BLEUS: int = _Layout.alloc(NUM_MACHINES, "MACHINE_ROUGES_BLEUS")
 
-    # 8. Sac opaque (64 slots), Sabotages finis & mains secrètes sous paravent + slot bonus (51 octets)
+    # 8. Sac opaque (64 slots), Sabotages finis & mains secrètes sous paravent + slots virtuels (53 octets)
     DECK_LEN: int = _Layout.alloc(1, "DECK_LEN")
     DECK_CURSOR: int = _Layout.alloc(1, "DECK_CURSOR")
     SABOTAGE_DECK_COUNT: int = _Layout.alloc(1, "SABOTAGE_DECK_COUNT")
     SABOTAGE_PENDING_COUNT: int = _Layout.alloc(1, "SABOTAGE_PENDING_COUNT")
     RESHUFFLE_COUNT: int = _Layout.alloc(1, "RESHUFFLE_COUNT")
     DECK_CARDS: int = _Layout.alloc(DECK_SLOTS_CAPACITY // 2, "DECK_CARDS")  # 32 octets
-    PLAYER_HANDS: int = _Layout.alloc((MAX_N + 1) * 2, "PLAYER_HANDS")  # 14 octets (0..5 + BONUS_SEAT=6)
+    # 16 octets : sièges 0..5 + BONUS_SEAT (6) + PATRON_EXTRA_SEAT (7)
+    PLAYER_HANDS: int = _Layout.alloc((MAX_N + 2) * 2, "PLAYER_HANDS")
 
     # 9. Accessoires 3 + 3 épurés persistants, Versos Repousse & Instantané double horizon (23 octets)
     ECAILLE_COUNTS: int = _Layout.alloc(1, "ECAILLE_COUNTS")  # lo4 = deck, hi4 = pending (max 4)
@@ -689,7 +722,7 @@ class _Mem:
     EARLY_CLOSURE_COMM4_ARBRES: int = _Layout.alloc(1, "EARLY_CLOSURE_COMM4_ARBRES")
     EARLY_CLOSURE_REPOUSSE: int = _Layout.alloc(1, "EARLY_CLOSURE_REPOUSSE")
 
-    # 10. Plage dédiée d'états transitoires de tour, RAZ systématique en 6.2 (95 octets)
+    # 10. Plage dédiée d'états transitoires de tour, RAZ systématique en 6.2 (97 octets)
     TRANSIENT_START: int = _Layout._cursor
     TRANS_MACHINE_STATS: int = _Layout.alloc(NUM_MACHINES // 2, "TRANS_MACHINE_STATS")  # 6 octets
     TRANS_MACHINE_SEUIL_MOD: int = _Layout.alloc(NUM_MACHINES // 2, "TRANS_MACHINE_SEUIL_MOD")  # 6 octets
@@ -700,15 +733,19 @@ class _Mem:
     TRANS_PARCEL_FLAGS: int = _Layout.alloc(NUM_PARCELS, "TRANS_PARCEL_FLAGS")  # 30 octets
     TRANS_ONCE_PER_TURN: int = _Layout.alloc(8, "TRANS_ONCE_PER_TURN")  # 8 octets
     TRANS_GARDIEN_OPENED_MASK: int = _Layout.alloc(1, "TRANS_GARDIEN_OPENED_MASK")  # bits 0..5
-    TRANS_BUG_DEVIATED_MASK: int = _Layout.alloc(1, "TRANS_BUG_DEVIATED_MASK")  # bits 0..6
+    TRANS_BUG_DEVIATED_MASK: int = _Layout.alloc(1, "TRANS_BUG_DEVIATED_MASK")  # bits 0..7
     TRANS_HUMAIN_CHAMAN: int = _Layout.alloc(1, "TRANS_HUMAIN_CHAMAN")  # lo2=def0, bits 2..3=def1
-    # bit 0 = oiseau_chose_d2 (masqué si paravents fermés != O) ; bit 1 = tour_marker_tilted (Éveil Acte 2)
+    # bit 0 = oiseau_chose_d2 (masqué si paravents fermés != O) ; bit 1 = tour_marker_tilted (Éveil)
     TRANS_V7_FLAGS: int = _Layout.alloc(1, "TRANS_V7_FLAGS")
-    TRANS_ALTERED_SEATS_MASK: int = _Layout.alloc(1, "TRANS_ALTERED_SEATS_MASK")  # bits 0..6
+    TRANS_ALTERED_SEATS_MASK: int = _Layout.alloc(1, "TRANS_ALTERED_SEATS_MASK")  # bits 0..7
     TRANS_MACHINE_ETOUFFEE_MASK: int = _Layout.alloc(2, "TRANS_MACHINE_ETOUFFEE_MASK")  # 12 bits
     TRANS_DEF_COUCHE_MASK: int = _Layout.alloc(2, "TRANS_DEF_COUCHE_MASK")  # 12 bits (seat*2 + def_idx)
     TRANS_DEPOT_LAST_PLACER: int = _Layout.alloc(1, "TRANS_DEPOT_LAST_PLACER")  # 0=none, else 1+seat*2+def_idx
-    TRANS_CANCELLED_SEATS_MASK: int = _Layout.alloc(1, "TRANS_CANCELLED_SEATS_MASK")  # bits 0..6
+    TRANS_CANCELLED_SEATS_MASK: int = _Layout.alloc(1, "TRANS_CANCELLED_SEATS_MASK")  # bits 0..7
+    # bits 0..5 = rayons sous inspection du Patron ; bit 6 = Cas A (Visite ciblée) ; bit 7 = Cas B (Inspection générale)
+    TRANS_PATRON_INSPECTED_RAYS: int = _Layout.alloc(1, "TRANS_PATRON_INSPECTED_RAYS")
+    # bits 0..2 = seat_p + 1 (0 si aucun) ; bits 3..4 = extracted_count (0..2) ; bit 5 = has_min_discarded_die
+    TRANS_PATRON_DRAWER_INFO: int = _Layout.alloc(1, "TRANS_PATRON_DRAWER_INFO")
     TRANSIENT_END: int = _Layout._cursor
 
     USED_BYTES: int = _Layout._cursor
@@ -733,7 +770,7 @@ def get_layout_report() -> dict[str, Any]:
 
 @dataclass(frozen=True, slots=True)
 class GameConfig:
-    """Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions v7.1, Mode 1..4)."""
+    """Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions v7.1..v7.3, Mode 1..4)."""
 
     n_players: int = 4
     mode: int = 2
@@ -755,11 +792,14 @@ class GameConfig:
     # Profil de Réglette commutable v7.0 : PROFIL_A_V7 (défaut), PROFIL_B_MEDIAN ou PROFIL_C_V65
     reglette_profile: str = CANONICAL_REGLETTE_PROFILE
 
-    # Extensions optionnelles d'exploration v7.1/v7.2 (désactivées par défaut pour 100 % fidélité v7.0)
+    # Extensions optionnelles d'exploration v7.1/v7.2/v7.3 (désactivées par défaut pour 100 % fidélité v7.0)
     bonus_draw_mode: str = BONUS_DRAW_NONE
     continue_after_early_victory: bool = False
     repousse_mode: str = REPOUSSE_MODE_FREE_6_1
     charge_mode: str = CHARGE_MODE_V7_0
+    patron_enabled: bool = False
+    early_end_mode: str = EARLY_END_V7_0
+    rules_preset: str = RULES_PRESET_NONE
 
     # Champs dérivés immuables calculés à l'initialisation
     p_max: int = CANONICAL_P_MAX
@@ -773,6 +813,17 @@ class GameConfig:
     def __post_init__(self) -> None:
         assert 3 <= self.n_players <= MAX_N, f"n_players invalide : {self.n_players}"
         assert self.mode in (1, 2, 3, 4), f"mode invalide : {self.mode}"
+        assert self.rules_preset in RULES_PRESETS, (
+            f"Préréglage de règles inconnu : {self.rules_preset} "
+            f"(attendus : {RULES_PRESETS})"
+        )
+        if self.rules_preset == RULES_PRESET_V7_3:
+            object.__setattr__(self, "bonus_draw_mode", BONUS_DRAW_MAX_2D6)
+            object.__setattr__(self, "repousse_mode", REPOUSSE_MODE_PAID_2DEF)
+            object.__setattr__(self, "charge_mode", CHARGE_MODE_SYSTEMATIC)
+            object.__setattr__(self, "patron_enabled", True)
+            object.__setattr__(self, "early_end_mode", EARLY_END_V7_3)
+
         assert self.profil_piste in PROFIL_PISTE_SPECS, (
             f"Profil de piste inconnu : {self.profil_piste} "
             f"(attendus : {tuple(PROFIL_PISTE_SPECS.keys())})"
@@ -792,6 +843,10 @@ class GameConfig:
         assert self.charge_mode in CHARGE_MODES, (
             f"Mode de Charge inconnu : {self.charge_mode} "
             f"(attendus : {CHARGE_MODES})"
+        )
+        assert self.early_end_mode in EARLY_END_MODES, (
+            f"Mode de fins anticipées inconnu : {self.early_end_mode} "
+            f"(attendus : {EARLY_END_MODES})"
         )
         assert 0 <= self.coordonnateur_initial < self.n_players
 
@@ -875,6 +930,18 @@ class GameConfig:
     def enracinement_enabled(self) -> bool:
         """Vrai si la Repousse volontaire en frontière est active (Mode >= 2 sauf symmetric_core_only)."""
         return self.mode >= 2 and not self.symmetric_core_only
+
+    def sommeil_required_reves(self) -> int:
+        """Nombre de Rêves consécutifs en tête de piste requis pour le Sommeil (`0` si 0 Onirique)."""
+        if self.nb_peuples_oniriques <= 0:
+            return 0
+        if self.early_end_mode == EARLY_END_V7_3:
+            return 2 if self.nb_peuples_oniriques == 1 else 4
+        return 2 if self.nb_peuples_oniriques == 1 else 3
+
+    def early_end_min_tour(self) -> int:
+        """Premier tour autorisant la vérification des fins anticipées (`1` en v7.3, `5` en v7.0)."""
+        return 1 if self.early_end_mode == EARLY_END_V7_3 else 5
 
     def can_place_defender_on_lisiere_status(self, status: int) -> bool:
         """Vrai si un Défenseur peut être posé sur une case frontière de statut `status` (construction ou rappel v7.2)."""
@@ -982,12 +1049,12 @@ _LOC_WAITING: int = _LOC_DEPOT_BASE + DEPOT_CAP  # 57
 _LOC_ROUTE_BASE: int = _LOC_WAITING + 1  # 58..87
 _LOC_IMPASSE: int = 255
 
-_MASKED_HAS_CARD_SENTINEL: int = 0x0F
+_MASKED_HAS_CARD_U16: int = 0xFFFF
 _ZERO_DECK_BYTES: bytes = b"\x00" * (DECK_SLOTS_CAPACITY // 2)
 _ZERO_TRANSIENT_BYTES: bytes = b"\x00" * (_Mem.TRANSIENT_END - _Mem.TRANSIENT_START)
 _ZERO_12_BYTES: bytes = b"\x00" * 12
-_ZERO_14_BYTES: bytes = b"\x00" * 14
 _ZERO_15_BYTES: bytes = b"\x00" * 15
+_ZERO_16_BYTES: bytes = b"\x00" * 16
 
 
 class PlayerObservation:
@@ -1037,6 +1104,18 @@ class PlayerObservation:
         return self._cfg.charge_mode
 
     @property
+    def patron_enabled(self) -> bool:
+        return self._cfg.patron_enabled
+
+    @property
+    def early_end_mode(self) -> str:
+        return self._cfg.early_end_mode
+
+    @property
+    def rules_preset(self) -> str:
+        return self._cfg.rules_preset
+
+    @property
     def tour(self) -> int:
         return self._snap[_Mem.TOUR]
 
@@ -1073,6 +1152,36 @@ class PlayerObservation:
     def tour_marker_tilted(self) -> bool:
         """Vrai si le marqueur de Tour est incliné à 90° (≥ 1 frappe réelle percée ce tour, INV-11)."""
         return bool(self._snap[_Mem.TRANS_V7_FLAGS] & 0x02)
+
+    @property
+    def patron_case_this_turn(self) -> int:
+        """Cas d'inspection du Patron révélé ce tour (`PATRON_CASE_NONE/TARGETED/GENERAL`)."""
+        raw = self._snap[_Mem.TRANS_PATRON_INSPECTED_RAYS]
+        if raw & 0x40:
+            return PATRON_CASE_TARGETED
+        if raw & 0x80:
+            return PATRON_CASE_GENERAL
+        return PATRON_CASE_NONE
+
+    @property
+    def inspected_rays_mask(self) -> int:
+        """Masque 6 bits des rayons actuellement sous l'inspection du Patron ce tour."""
+        return self._snap[_Mem.TRANS_PATRON_INSPECTED_RAYS] & 0x3F
+
+    def is_ray_under_patron_inspection(self, ray: int) -> bool:
+        """Vrai si le rayon `ray` est placé sous l'inspection du Patron ce tour (Cas A ou Cas B)."""
+        return bool(self.inspected_rays_mask & (1 << ray))
+
+    @property
+    def patron_drawer_seat(self) -> int | None:
+        """Siège ayant révélé Le Patron sous son paravent (Cas A), ou `None`."""
+        val = self._snap[_Mem.TRANS_PATRON_DRAWER_INFO] & 0x07
+        return (val - 1) if val > 0 else None
+
+    @property
+    def patron_extracted_count(self) -> int:
+        """Nombre d'engins extraits du sac lors d'une Visite ciblée Cas A (`0..2`)."""
+        return (self._snap[_Mem.TRANS_PATRON_DRAWER_INFO] >> 3) & 0x03
 
     @property
     def deck_remaining_count(self) -> int:
@@ -1158,15 +1267,15 @@ class PlayerObservation:
         return _LOC_DEPOT_BASE <= raw < _LOC_DEPOT_BASE + DEPOT_CAP
 
     def hand_of(self, seat: int) -> HandObs:
-        """Accès direct O(1) à la main observée d'un siège ou du slot bonus (masquée si paravent fermé)."""
-        assert 0 <= seat < self._cfg.n_players or seat == BONUS_SEAT
+        """Accès direct O(1) à la main observée d'un siège ou d'un slot virtuel (masquée si paravent fermé)."""
+        assert 0 <= seat < self._cfg.n_players or seat in (BONUS_SEAT, PATRON_EXTRA_SEAT)
         hp = _Mem.PLAYER_HANDS + seat * 2
         u16 = self._snap[hp] | (self._snap[hp + 1] << 8)
-        card = u16 & 0x0F
-        if card == _MASKED_HAS_CARD_SENTINEL:
+        if u16 == _MASKED_HAS_CARD_U16:
             return HandObs(True, None, None, None, None, None)
         if not self.paravents_ouverts and seat != self.observer_seat:
             return HandObs(False, None, None, None, None, None)
+        card = u16 & 0x0F
         return HandObs(
             card != CARD_NONE,
             card,
@@ -1181,11 +1290,19 @@ class PlayerObservation:
         """Vue observée du jeton d'attaque bonus (`BONUS_SEAT`), masquée avant l'ouverture 3.2."""
         return self.hand_of(BONUS_SEAT)
 
+    @property
+    def patron_extra_hand(self) -> HandObs:
+        """Vue observée du 2e engin extrait par Le Patron (`PATRON_EXTRA_SEAT`)."""
+        return self.hand_of(PATRON_EXTRA_SEAT)
+
     def iter_hand_seats(self) -> tuple[int, ...]:
-        """Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + `BONUS_SEAT` si actif)."""
+        """Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + slots virtuels actifs)."""
+        out = list(range(self._cfg.n_players))
         if self._cfg.bonus_draw_mode != BONUS_DRAW_NONE:
-            return (*range(self._cfg.n_players), BONUS_SEAT)
-        return tuple(range(self._cfg.n_players))
+            out.append(BONUS_SEAT)
+        if self._cfg.patron_enabled:
+            out.append(PATRON_EXTRA_SEAT)
+        return tuple(out)
 
     @property
     def hands(self) -> tuple[HandObs, ...]:
@@ -1389,11 +1506,10 @@ class PlayerObservation:
         return self._snap[_Mem.MACHINE_ROUGES_BLEUS + m_idx] & 0x0F
 
     def is_sommeil_pattern_met(self) -> bool:
-        """Vrai si la géométrie du Sommeil est réunie : 1–2 (1 Onirique) ou 1–2–3 (2 Oniriques)."""
-        n_on = self._cfg.nb_peuples_oniriques
-        if self._cfg.mode < 2 or n_on <= 0:
+        """Vrai si la géométrie du Sommeil est réunie (v7.0 : 1–2 / 1–2–3 ; v7.3 : 100 % des Rêves 1–2 / 1–2–3–4)."""
+        req = self._cfg.sommeil_required_reves()
+        if self._cfg.mode < 2 or req <= 0:
             return False
-        req = 2 if n_on == 1 else 3
         buf = self._snap
         for i in range(req):
             if not is_reve_code(buf[_Mem.TACTIQUES_PISTE_ID + i]):
@@ -1401,11 +1517,12 @@ class PlayerObservation:
         return True
 
     def is_sommeil_victory(self) -> bool:
-        """Sommeil du Contremaître en Acte 2 (Tours 5–7, INV-11)."""
-        return 5 <= self.tour <= 7 and self.is_sommeil_pattern_met()
+        """Sommeil du Patron/Contremaître (v7.0 : Tours 5–7 ; v7.3 : Tours 1–7)."""
+        min_t = self._cfg.early_end_min_tour()
+        return min_t <= self.tour <= 7 and self.is_sommeil_pattern_met()
 
     def count_gardiens_on_track(self) -> int:
-        """Nombre total de Gardiens actuellement présents sur la Piste-horloge (droits ou inclinés)."""
+        """Nombre total de Gardiens actuellement présents sur la Piste des Gardiens (droits ou inclinés)."""
         if self._cfg.mode < 2:
             return 0
         buf = self._snap
@@ -1415,17 +1532,47 @@ class PlayerObservation:
                 cnt += 1
         return cnt
 
-    def is_eveil_gardiens_victory(self) -> bool:
-        """Éveil « La Forêt tient » en Acte 2 (Tours 5–7, A >= 1, INV-11) :
-        >= A + 1 Gardiens en piste ET marqueur de Tour resté droit (0 frappe réelle percée ce tour).
-        """
+    def count_rooted_gardiens(self) -> int:
+        """Nombre total de tuiles Gardien retournées sur leur face Repousse autour de la table."""
+        if self._cfg.mode < 2:
+            return 0
+        buf = self._snap
+        slots = self._cfg.lisiere_slots
+        cnt = 0
+        for idx in range(2 * self._cfg.n_players):
+            if buf[_Mem.ROOTED_TILES + idx] != 0 and SYNERGY_META[slots[idx]][0] == FAMILLE_GARDIEN:
+                cnt += 1
+        return cnt
+
+    def count_rooted_reves(self) -> int:
+        """Nombre total de tuiles Rêve retournées sur leur face Repousse autour de la table."""
+        if self._cfg.mode < 2:
+            return 0
+        buf = self._snap
+        slots = self._cfg.lisiere_slots
+        cnt = 0
+        for idx in range(2 * self._cfg.n_players):
+            if buf[_Mem.ROOTED_TILES + idx] != 0 and SYNERGY_META[slots[idx]][0] == FAMILLE_REVE:
+                cnt += 1
+        return cnt
+
+    def is_eveil_gardiens_pattern_met(self) -> bool:
+        """Vrai si la condition plateau + 0 percée de l'Éveil de la Forêt est réunie à cet instant."""
         if self._cfg.mode < 2 or self._cfg.nb_animaux_sauvages < 1:
-            return False
-        if not (5 <= self.tour <= 7):
             return False
         if self.tour_marker_tilted:
             return False
-        return self.count_gardiens_on_track() >= (self._cfg.nb_animaux_sauvages + 1)
+        req = self._cfg.nb_animaux_sauvages + 1
+        if self._cfg.early_end_mode == EARLY_END_V7_3:
+            return self.count_rooted_gardiens() >= req
+        return self.count_gardiens_on_track() >= req
+
+    def is_eveil_gardiens_victory(self) -> bool:
+        """Éveil de la Forêt (v7.0 : Tours 5–7 en piste ; v7.3 : Tours 1–7 en Repousse + 0 percée)."""
+        min_t = self._cfg.early_end_min_tour()
+        if not (min_t <= self.tour <= 7):
+            return False
+        return self.is_eveil_gardiens_pattern_met()
 
     def gardien_present_at_case(self, case_1_6: int) -> bool:
         return (self._snap[_Mem.GARDIENS_PISTE + (case_1_6 - 1)] & 0x0F) > 0
@@ -1628,11 +1775,15 @@ class PlayerObservation:
         return bool(self._snap[_Mem.TRANS_V7_FLAGS] & 0x01)
 
     def discarded_die_of(self, seat: int) -> int | None:
-        """Dé écarté (1..6) devant `seat`, ou None si masqué/non lancé (INV-05)."""
+        """Dé écarté (1..6) devant `seat`, ou None si masqué/non lancé/consommé par 2 extractions Patron."""
         h = self.hand_of(seat)
         if h.d1 is None or h.d2 is None or h.d1 == 0 or h.d2 == 0:
             return None
-        if seat == BONUS_SEAT:
+        if seat in (BONUS_SEAT, PATRON_EXTRA_SEAT):
+            return min(h.d1, h.d2)
+        if self.paravents_ouverts and seat == self.patron_drawer_seat:
+            if not (self._snap[_Mem.TRANS_PATRON_DRAWER_INFO] & 0x20):
+                return None
             return min(h.d1, h.d2)
         if seat == self._cfg.seat_of_peuple("O") and self._cfg.accessories_enabled:
             return h.d1 if self.oiseau_chose_d2 else h.d2
@@ -1878,7 +2029,7 @@ class GameState:
         arbres_repousse: int,
     ) -> None:
         """Enregistre sans muter le plateau l'instantané exact du jeu édité lors de la 1re victoire anticipée."""
-        assert 5 <= tour_fin <= 7
+        assert self.cfg.early_end_min_tour() <= tour_fin <= 7
         assert cause_code in (EARLY_CLOSURE_SOMMEIL, EARLY_CLOSURE_EVEIL)
         assert 0 <= score_arbres <= 255
         assert 0 <= arbres_communs <= 255
@@ -2548,24 +2699,54 @@ class GameState:
                 cnt += 1
         return cnt
 
+    def count_rooted_gardiens(self) -> int:
+        """Nombre total de tuiles Gardien retournées sur leur face Repousse autour de la table."""
+        if self.cfg.mode < 2:
+            return 0
+        slots = self.cfg.lisiere_slots
+        cnt = 0
+        for idx in range(2 * self.cfg.n_players):
+            if self._buf[_Mem.ROOTED_TILES + idx] != 0 and SYNERGY_META[slots[idx]][0] == FAMILLE_GARDIEN:
+                cnt += 1
+        return cnt
+
+    def count_rooted_reves(self) -> int:
+        """Nombre total de tuiles Rêve retournées sur leur face Repousse autour de la table."""
+        if self.cfg.mode < 2:
+            return 0
+        slots = self.cfg.lisiere_slots
+        cnt = 0
+        for idx in range(2 * self.cfg.n_players):
+            if self._buf[_Mem.ROOTED_TILES + idx] != 0 and SYNERGY_META[slots[idx]][0] == FAMILLE_REVE:
+                cnt += 1
+        return cnt
+
     def is_eveil_attempt_eligible(self) -> bool:
-        """Vrai aux Tours 5–7 si Mode >= 2, A >= 1 Animal Sauvage et aucune fin anticipée déjà acquise (INV-11)."""
+        """Vrai aux tours autorisés (`5..7` en v7.0, `1..7` en v7.3) si Mode >= 2, A >= 1 et hors post-clôture."""
+        min_t = self.cfg.early_end_min_tour()
         return (
             not self.post_early_victory
             and self.cfg.mode >= 2
             and self.cfg.nb_animaux_sauvages >= 1
-            and 5 <= self.tour <= 7
+            and min_t <= self.tour <= 7
         )
 
-    def is_eveil_gardiens_victory(self) -> bool:
-        """Éveil « La Forêt tient » (Acte 2 Tours 5–7, A >= 1, INV-11) :
-        >= A + 1 Gardiens en piste ET marqueur de Tour resté droit (0 frappe réelle percée ce tour).
-        """
-        if not self.is_eveil_attempt_eligible():
+    def is_eveil_gardiens_pattern_met(self) -> bool:
+        """Vrai si la condition plateau + 0 percée de l'Éveil de la Forêt est réunie à cet instant."""
+        if self.cfg.mode < 2 or self.cfg.nb_animaux_sauvages < 1:
             return False
         if self.tour_marker_tilted:
             return False
-        return self.count_gardiens_on_track() >= (self.cfg.nb_animaux_sauvages + 1)
+        req = self.cfg.nb_animaux_sauvages + 1
+        if self.cfg.early_end_mode == EARLY_END_V7_3:
+            return self.count_rooted_gardiens() >= req
+        return self.count_gardiens_on_track() >= req
+
+    def is_eveil_gardiens_victory(self) -> bool:
+        """Éveil de la Forêt (v7.0 : Tours 5–7 en piste ; v7.3 : Tours 1–7 en Repousse + 0 percée)."""
+        if not self.is_eveil_attempt_eligible():
+            return False
+        return self.is_eveil_gardiens_pattern_met()
 
     # ------------------------------------------------------------------
     # Réglette des Tactiques / Rêves 1..6 & Insectes sur rangs 1..6
@@ -2647,19 +2828,19 @@ class GameState:
         return cnt
 
     def is_sommeil_pattern_met(self) -> bool:
-        """Vrai si les rangs `1–2` (1 Onirique) ou `1–2–3` (2 Oniriques) sont occupés par des Rêves."""
-        n_on = self.cfg.nb_peuples_oniriques
-        if self.cfg.mode < 2 or n_on <= 0:
+        """Vrai si les rangs `1..req` sont occupés par des Rêves (v7.0 : 2/3 ; v7.3 : 2/4 soit 100 %)."""
+        req = self.cfg.sommeil_required_reves()
+        if self.cfg.mode < 2 or req <= 0:
             return False
-        req = 2 if n_on == 1 else 3
         for i in range(req):
             if not is_reve_code(self.get_tactique_at_rank(i)):
                 return False
         return True
 
     def is_sommeil_victory(self) -> bool:
-        """Sommeil du Contremaître en Acte 2 uniquement (Tours 5–7, hors phase post-clôture, INV-11)."""
-        return not self.post_early_victory and 5 <= self.tour <= 7 and self.is_sommeil_pattern_met()
+        """Sommeil du Patron/Contremaître hors phase post-clôture (`5..7` en v7.0, `1..7` en v7.3)."""
+        min_t = self.cfg.early_end_min_tour()
+        return not self.post_early_victory and min_t <= self.tour <= 7 and self.is_sommeil_pattern_met()
 
     # ------------------------------------------------------------------
     # Sac opaque (Machines, 4 Sabotages finis, 4 Écailles) & Mains secrètes
@@ -2763,7 +2944,7 @@ class GameState:
         return added
 
     def rebuild_and_shuffle_machine_deck(self, *, increment_reshuffle: bool) -> None:
-        """Reconstitue le sac opaque hors Ratissages/retirées + Sabotages + Écailles."""
+        """Reconstitue le sac opaque hors Ratissages/retirées + Sabotages + Écailles (+ Le Patron en v7.3)."""
         if increment_reshuffle:
             self.reshuffle_count += 1
         total_sabotages = min(
@@ -2798,6 +2979,11 @@ class GameState:
                 exp_seed, rep_id, SRC_MACHINE_SHUFFLE, reshuffle_idx, CARD_ECAILLE, ec_copy
             )
             keyed_cards.append((k_val, CARD_ECAILLE, ec_copy))
+        if self.cfg.patron_enabled:
+            k_val = rand_u64(
+                exp_seed, rep_id, SRC_MACHINE_SHUFFLE, reshuffle_idx, CARD_PATRON, 0
+            )
+            keyed_cards.append((k_val, CARD_PATRON, 0))
 
         keyed_cards.sort()
         shuffled = [c_code for _, c_code, _ in keyed_cards]
@@ -2818,6 +3004,29 @@ class GameState:
         self.deck_cursor += 1
         return c
 
+    def draw_random_remaining_card(self, *, tour: int, entity_id: int, salt: int) -> int:
+        """Pioche uniformément 1 jeton parmi ceux restant physiquement dans le sac opaque."""
+        cur = self.deck_cursor
+        dlen = self.deck_len
+        rem = dlen - cur
+        if rem <= 0:
+            return CARD_NONE
+        pick_off = (
+            0
+            if rem == 1
+            else rand_below(
+                rem, self.cfg.exp_seed, self.cfg.rep_id, SRC_MACHINE_SHUFFLE, tour, entity_id, salt
+            )
+        )
+        pick_idx = cur + pick_off
+        c = self._get_nibble(_Mem.DECK_CARDS, pick_idx)
+        for shift in range(pick_idx, dlen - 1):
+            nxt = self._get_nibble(_Mem.DECK_CARDS, shift + 1)
+            self._set_nibble(_Mem.DECK_CARDS, shift, nxt)
+        self._set_nibble(_Mem.DECK_CARDS, dlen - 1, CARD_NONE)
+        self.deck_len = dlen - 1
+        return c
+
     def return_card_to_deck(self, card_code: int) -> None:
         """Remet le 2e jeton regardé par l'Oiseau dans le sac opaque (INV-04)."""
         assert card_code != CARD_NONE
@@ -2829,7 +3038,7 @@ class GameState:
             self.deck_len += 1
 
     def remove_machine_card_from_deck_if_present(self, card_code: int) -> bool:
-        """Retire 1 occurrence de `card_code` de la partie restante du sac (déterminisation/reconstruction)."""
+        """Retire 1 occurrence de `card_code` de la partie restante du sac (déterminisation/Patron)."""
         cur = self.deck_cursor
         dlen = self.deck_len
         for idx in range(cur, dlen):
@@ -2843,13 +3052,16 @@ class GameState:
         return False
 
     def iter_hand_seats(self) -> tuple[int, ...]:
-        """Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + `BONUS_SEAT` si actif)."""
+        """Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + slots virtuels actifs)."""
+        out = list(range(self.cfg.n_players))
         if self.cfg.bonus_draw_mode != BONUS_DRAW_NONE:
-            return (*range(self.cfg.n_players), BONUS_SEAT)
-        return tuple(range(self.cfg.n_players))
+            out.append(BONUS_SEAT)
+        if self.cfg.patron_enabled:
+            out.append(PATRON_EXTRA_SEAT)
+        return tuple(out)
 
     def get_player_hand(self, seat: int) -> tuple[int, int, int, int, int]:
-        assert 0 <= seat < self.cfg.n_players or seat == BONUS_SEAT
+        assert 0 <= seat < self.cfg.n_players or seat in (BONUS_SEAT, PATRON_EXTRA_SEAT)
         pos = _Mem.PLAYER_HANDS + seat * 2
         u16 = self._buf[pos] | (self._buf[pos + 1] << 8)
         card = u16 & 0x0F
@@ -2868,7 +3080,7 @@ class GameState:
         lecture_m: int = 0,
         bound_tactique: int = 0,
     ) -> None:
-        assert 0 <= seat < self.cfg.n_players or seat == BONUS_SEAT
+        assert 0 <= seat < self.cfg.n_players or seat in (BONUS_SEAT, PATRON_EXTRA_SEAT)
         assert 0 <= card <= 15
         assert 0 <= d1 <= 6 and 0 <= d2 <= 6 and 0 <= lecture_m <= 6
         assert 0 <= bound_tactique <= 6
@@ -2916,11 +3128,11 @@ class GameState:
         self._buf[_Mem.TRANS_REVE_OPENED_MASK + 1] = (mask >> 8) & 0xFF
 
     def was_seat_cancelled_by_reve_this_turn(self, seat: int) -> bool:
-        assert 0 <= seat <= BONUS_SEAT
+        assert 0 <= seat <= PATRON_EXTRA_SEAT
         return bool(self._buf[_Mem.TRANS_CANCELLED_SEATS_MASK] & (1 << seat))
 
     def mark_seat_cancelled_by_reve_this_turn(self, seat: int) -> None:
-        assert 0 <= seat <= BONUS_SEAT
+        assert 0 <= seat <= PATRON_EXTRA_SEAT
         self._buf[_Mem.TRANS_CANCELLED_SEATS_MASK] |= 1 << seat
 
     def get_step2_pass_state(self) -> tuple[int, bool]:
@@ -3001,11 +3213,11 @@ class GameState:
         self._buf[_Mem.TRANS_GARDIEN_OPENED_MASK] |= 1 << (case_1_6 - 1)
 
     def was_seat_deviated_by_bug_this_turn(self, seat: int) -> bool:
-        assert 0 <= seat <= BONUS_SEAT
+        assert 0 <= seat <= PATRON_EXTRA_SEAT
         return bool(self._buf[_Mem.TRANS_BUG_DEVIATED_MASK] & (1 << seat))
 
     def mark_seat_deviated_by_bug_this_turn(self, seat: int) -> None:
-        assert 0 <= seat <= BONUS_SEAT
+        assert 0 <= seat <= PATRON_EXTRA_SEAT
         self._buf[_Mem.TRANS_BUG_DEVIATED_MASK] |= 1 << seat
 
     def _migrate_reve_defenders(self, src_rank_0_5: int, dst_rank_0_5: int) -> None:
@@ -3128,12 +3340,56 @@ class GameState:
         self._buf[_Mem.TRANS_MACHINE_ETOUFFEE_MASK + 1] = (mask >> 8) & 0xFF
 
     def was_seat_altered_this_turn(self, seat: int) -> bool:
-        assert 0 <= seat <= BONUS_SEAT
+        assert 0 <= seat <= PATRON_EXTRA_SEAT
         return bool(self._buf[_Mem.TRANS_ALTERED_SEATS_MASK] & (1 << seat))
 
     def mark_seat_altered_this_turn(self, seat: int) -> None:
-        assert 0 <= seat <= BONUS_SEAT
+        assert 0 <= seat <= PATRON_EXTRA_SEAT
         self._buf[_Mem.TRANS_ALTERED_SEATS_MASK] |= 1 << seat
+
+    # Inspection du Patron (v7.3 : Cas A Visite ciblée ou Cas B Inspection générale surprise)
+    @property
+    def patron_case_this_turn(self) -> int:
+        raw = self._buf[_Mem.TRANS_PATRON_INSPECTED_RAYS]
+        if raw & 0x40:
+            return PATRON_CASE_TARGETED
+        if raw & 0x80:
+            return PATRON_CASE_GENERAL
+        return PATRON_CASE_NONE
+
+    @property
+    def inspected_rays_mask(self) -> int:
+        return self._buf[_Mem.TRANS_PATRON_INSPECTED_RAYS] & 0x3F
+
+    def is_ray_under_patron_inspection(self, ray: int) -> bool:
+        assert 0 <= ray < self.cfg.n_players
+        return bool(self.inspected_rays_mask & (1 << ray))
+
+    @property
+    def patron_drawer_seat(self) -> int | None:
+        val = self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] & 0x07
+        return (val - 1) if val > 0 else None
+
+    @property
+    def patron_extracted_count(self) -> int:
+        return (self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] >> 3) & 0x03
+
+    def set_patron_targeted_visit(
+        self, seat_p: int, *, extracted_count: int, has_min_discarded_die: bool
+    ) -> None:
+        assert 0 <= seat_p < self.cfg.n_players
+        assert 0 <= extracted_count <= 2
+        self._buf[_Mem.TRANS_PATRON_INSPECTED_RAYS] = (1 << seat_p) | 0x40
+        self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] = (
+            (seat_p + 1)
+            | ((extracted_count & 0x03) << 3)
+            | (0x20 if has_min_discarded_die else 0)
+        )
+
+    def set_patron_general_inspection(self) -> None:
+        all_rays = (1 << self.cfg.n_players) - 1
+        self._buf[_Mem.TRANS_PATRON_INSPECTED_RAYS] = all_rays | 0x80
+        self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] = 0
 
     def get_duel_state(self) -> tuple[int, int, int]:
         raw = self._buf[_Mem.DUEL_STATE]
@@ -3270,11 +3526,15 @@ class GameState:
             self._buf[_Mem.TRANS_V7_FLAGS] &= ~0x01
 
     def get_player_discarded_die(self, seat: int) -> int:
-        """Retourne le dé écarté (1..6, ou 0 si aucun dé lancé) devant `seat` (INV-05 / G12)."""
+        """Retourne le dé écarté (1..6, ou 0 si aucun dé lancé / consommé par 2 extractions Patron)."""
         _, d1, d2, _, _ = self.get_player_hand(seat)
         if d1 == 0 or d2 == 0:
             return 0
-        if seat == BONUS_SEAT:
+        if seat in (BONUS_SEAT, PATRON_EXTRA_SEAT):
+            return min(d1, d2)
+        if self.paravents_ouverts and seat == self.patron_drawer_seat:
+            if not (self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] & 0x20):
+                return 0
             return min(d1, d2)
         if seat == self.cfg.seat_of_peuple("O") and self.cfg.accessories_enabled:
             return d1 if self.get_oiseau_chose_d2() else d2
@@ -3354,7 +3614,7 @@ class GameState:
         buf[_Mem.FORET_DEFENSEURS : _Mem.FORET_DEFENSEURS + 15] = _ZERO_15_BYTES
         buf[_Mem.PLAYER_DEF_LOC : _Mem.PLAYER_DEF_LOC + MAX_N * 2] = _ZERO_12_BYTES
         buf[_Mem.PLAYER_DEF2_DEF_MASK] = 0
-        buf[_Mem.PLAYER_HANDS : _Mem.PLAYER_HANDS + (MAX_N + 1) * 2] = _ZERO_14_BYTES
+        buf[_Mem.PLAYER_HANDS : _Mem.PLAYER_HANDS + (MAX_N + 2) * 2] = _ZERO_16_BYTES
         if self.cfg.mode >= 2:
             for b_off in range(NUM_SYNERGY_SLOTS // 2):
                 buf[_Mem.LISIERE_TILES + b_off] &= 0x33  # Conserver statuts, RAZ constructeurs
@@ -3373,15 +3633,21 @@ class GameState:
         # Purge totale de l'ordre futur du sac opaque
         masked[_Mem.DECK_CARDS : _Mem.DECK_CARDS + (DECK_SLOTS_CAPACITY // 2)] = _ZERO_DECK_BYTES
         seat_o = self.cfg.seat_of_peuple("O")
-        # Purge stricte des mains et dés adverses (ainsi que du jeton bonus) tant que les paravents sont fermés
+        # Purge stricte des mains et dés adverses (ainsi que des slots virtuels) tant que les paravents sont fermés
         if not (masked[_Mem.FLAGS] & _FLAG_PARAVENTS_OUVERTS):
-            for s in range(MAX_N + 1):
+            for s in range(MAX_N + 2):
                 if s == seat_id:
                     continue
                 hp = _Mem.PLAYER_HANDS + s * 2
-                has_c = (masked[hp] & 0x0F) != CARD_NONE and (s < n or s == BONUS_SEAT)
-                masked[hp] = _MASKED_HAS_CARD_SENTINEL if has_c else 0
-                masked[hp + 1] = 0
+                has_c = (masked[hp] & 0x0F) != CARD_NONE and (
+                    s < n or s in (BONUS_SEAT, PATRON_EXTRA_SEAT)
+                )
+                if has_c:
+                    masked[hp] = 0xFF
+                    masked[hp + 1] = 0xFF
+                else:
+                    masked[hp] = 0
+                    masked[hp + 1] = 0
             if seat_o is not None and seat_id != seat_o:
                 masked[_Mem.TRANS_V7_FLAGS] &= ~0x01
         return PlayerObservation(seat_id, self.cfg, bytes(masked))

@@ -1150,9 +1150,29 @@ def _find_uv() -> str:
     raise FileNotFoundError("Impossible de trouver l'exécutable 'uv'.")
 
 
+_HEAVY_SUITE_PRIORITY_SEC: dict[str, int] = {
+    "test_v7_1_sandbox_extensions.py": 220,
+    "test_v6_5_audit_campaign_extensions.py": 115,
+    "test_v6_4_modular_campaigns.py": 106,
+    "test_v7_2_sandbox_extensions.py": 64,
+    "test_lot1_causal_integrity.py": 60,
+    "test_lot4_b2_economy_and_b3.py": 39,
+    "test_lot2_stats_and_ab.py": 33,
+    "test_v7_0_reglette_comparison.py": 32,
+    "test_v7_3_sandbox_extensions.py": 28,
+    "test_v7_0_strategic_agency.py": 27,
+    "test_lot5_human_and_b1_softmax.py": 25,
+    "test_v7_0_invariants.py": 21,
+    "test_mode4_hooks_smoke.py": 16,
+    "test_run_campaign.py": 15,
+    "test_palier2_bots_telemetry_designs.py": 13,
+    "test_studio_explorer_v6_3.py": 9,
+}
+
+
 def run_tool(step_label: str, cmd: list[str]) -> None:
     """Exécute un outil de contrôle et échoue si le code de retour != 0."""
-    print(f"{step_label} -> {' '.join(cmd)}")
+    print(f"{step_label} -> {' '.join(cmd)}", flush=True)
     subprocess.run(cmd, cwd=ROOT, check=True)
 
 
@@ -1160,7 +1180,7 @@ def run_pytest_parallel() -> None:
     """Exécute 100 % des fichiers `tests/test_*.py` par ordonnancement dynamique LPT multi-cœurs (stdlib pure)."""
     test_files = sorted(
         (ROOT / "tests").rglob("test_*.py"),
-        key=lambda p: p.stat().st_size,
+        key=lambda p: (_HEAVY_SUITE_PRIORITY_SEC.get(p.name, 0), p.stat().st_size),
         reverse=True,
     )
     n_workers = min(4, max(1, os.cpu_count() or 1))
@@ -1168,11 +1188,28 @@ def run_pytest_parallel() -> None:
         run_tool("[9/10] pytest", [sys.executable, "-m", "pytest", "-q"])
         return
 
-    rel_queue = [str(tf.relative_to(ROOT)) for tf in test_files]
-    total_files = len(rel_queue)
+    heavy_files = [
+        str(tf.relative_to(ROOT))
+        for tf in test_files
+        if _HEAVY_SUITE_PRIORITY_SEC.get(tf.name, 0) > 0
+    ]
+    light_files = [
+        str(tf.relative_to(ROOT))
+        for tf in test_files
+        if _HEAVY_SUITE_PRIORITY_SEC.get(tf.name, 0) == 0
+    ]
+    total_files = len(test_files)
     actual_workers = min(n_workers, total_files)
+    work_items: list[tuple[str, list[str]]] = [(hf, [hf]) for hf in heavy_files]
+    if light_files:
+        for b_idx in range(actual_workers):
+            grp = light_files[b_idx::actual_workers]
+            if grp:
+                lbl = grp[0] if len(grp) == 1 else f"lot_rapide_{b_idx + 1} ({len(grp)} suites)"
+                work_items.append((lbl, grp))
+    total_items = len(work_items)
     print(
-        f"[9/10] pytest -> {total_files} fichiers en file dynamique sur {actual_workers} workers ({sys.executable})",
+        f"[9/10] pytest -> {total_files} fichiers ({total_items} lots LPT) sur {actual_workers} workers ({sys.executable})",
         flush=True,
     )
     lock = threading.Lock()
@@ -1184,14 +1221,14 @@ def run_pytest_parallel() -> None:
         nonlocal cursor
         while True:
             with lock:
-                if cursor >= total_files:
+                if cursor >= total_items:
                     return
-                rel_tf = rel_queue[cursor]
+                item_lbl, item_args = work_items[cursor]
                 idx_done = cursor + 1
                 cursor += 1
             t0 = time.monotonic()
             proc = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q", rel_tf],
+                [sys.executable, "-m", "pytest", "-q", *item_args],
                 cwd=ROOT,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -1205,11 +1242,11 @@ def run_pytest_parallel() -> None:
             )
             with lock:
                 print(
-                    f"  [pytest {idx_done:2d}/{total_files} w{wid + 1} {dt:5.1f}s] {rel_tf} -> {summary_line}",
+                    f"  [pytest {idx_done:2d}/{total_items} w{wid + 1} {dt:5.1f}s] {item_lbl} -> {summary_line}",
                     flush=True,
                 )
                 if proc.returncode != 0:
-                    failures.append((rel_tf, proc.returncode, proc.stdout))
+                    failures.append((item_lbl, proc.returncode, proc.stdout))
 
     threads = [threading.Thread(target=_worker, args=(w,), daemon=True) for w in range(actual_workers)]
     for th in threads:

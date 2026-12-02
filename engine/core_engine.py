@@ -66,6 +66,7 @@ from engine.state import (
     BONUS_SEAT,
     CARD_ECAILLE,
     CARD_NONE,
+    CARD_PATRON,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_NONE,
@@ -75,6 +76,7 @@ from engine.state import (
     DUEL_NONE,
     EARLY_CLOSURE_EVEIL,
     EARLY_CLOSURE_SOMMEIL,
+    EARLY_END_V7_3,
     FACE_DEFINITIF,
     FACE_REFLEXION,
     FAMILLE_CROISSANCE,
@@ -92,6 +94,7 @@ from engine.state import (
     MAX_N,
     MAX_P,
     NUM_SYNERGY_SLOTS,
+    PATRON_EXTRA_SEAT,
     PEUPLE_DRAW_PRIORITY,
     PEUPLE_TO_ID,
     PIEGE_ACTIF,
@@ -230,14 +233,31 @@ def _seats_in_peuple_order(state: GameState) -> tuple[int, ...]:
     return tuple(sorted(range(state.cfg.n_players), key=lambda s: _peuple_order_key(state, s)))
 
 
+def _seats_in_peuple_order_with_extras(state: GameState) -> tuple[int, ...]:
+    """Ordre canonique des mains actives en 3.2 (sièges Peuples + 2e engin Patron + pioche bonus)."""
+    base = _seats_in_peuple_order(state)
+    out: list[int] = []
+    p_drawer = state.patron_drawer_seat if state.cfg.patron_enabled else None
+    has_p_extra = (
+        state.cfg.patron_enabled and state.get_player_hand(PATRON_EXTRA_SEAT)[0] != CARD_NONE
+    )
+    inserted_p = False
+    for s in base:
+        out.append(s)
+        if has_p_extra and p_drawer == s:
+            out.append(PATRON_EXTRA_SEAT)
+            inserted_p = True
+    if has_p_extra and not inserted_p:
+        out.append(PATRON_EXTRA_SEAT)
+    if state.cfg.bonus_draw_mode != BONUS_DRAW_NONE:
+        out.append(BONUS_SEAT)
+    return tuple(out)
+
+
 def _bug_b_step_queue(state: GameState, passed_mask: int = 0) -> None:
     if not state.cfg.has_insectes_peuple:
         return
-    seats_seq: tuple[int, ...] = (
-        (*_seats_in_peuple_order(state), BONUS_SEAT)
-        if state.cfg.bonus_draw_mode != BONUS_DRAW_NONE
-        else _seats_in_peuple_order(state)
-    )
+    seats_seq = _seats_in_peuple_order_with_extras(state)
     for s in seats_seq:
         if (
             (passed_mask & (1 << s))
@@ -885,22 +905,34 @@ def lock_all_def2_in_place(state: GameState) -> None:
         if trk is not None:
             trk.on_step2_locked_summary(state)
             if state.is_eveil_attempt_eligible():
-                # Compter Gardiens déjà en piste + ceux prêts à construire en 3.1 - ceux rappelés en Repousse en 3.1
                 paid_recall = (
                     state.cfg.enracinement_enabled
                     and state.cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
                 )
-                g_delta = 0
-                for idx in range(2 * state.cfg.n_players):
-                    if SYNERGY_META[state.cfg.lisiere_slots[idx]][0] != FAMILLE_GARDIEN:
-                        continue
-                    st_l, nb_l = state.get_lisiere_tile_state(idx)
-                    if st_l == LISIERE_UNCONSTRUCTED and nb_l == 2:
-                        g_delta += 1
-                    elif paid_recall and st_l == LISIERE_CONSTRUCTED and nb_l == 2:
-                        g_delta -= 1
-                if state.count_gardiens_on_track() + g_delta >= state.cfg.nb_animaux_sauvages + 1:
-                    trk.on_reveil_attempt(state)
+                req_ev = state.cfg.nb_animaux_sauvages + 1
+                if state.cfg.early_end_mode == EARLY_END_V7_3:
+                    rooted_delta = 0
+                    if paid_recall:
+                        for idx in range(2 * state.cfg.n_players):
+                            if SYNERGY_META[state.cfg.lisiere_slots[idx]][0] != FAMILLE_GARDIEN:
+                                continue
+                            st_l, nb_l = state.get_lisiere_tile_state(idx)
+                            if st_l == LISIERE_CONSTRUCTED and nb_l == 2:
+                                rooted_delta += 1
+                    if state.count_rooted_gardiens() + rooted_delta >= req_ev:
+                        trk.on_reveil_attempt(state)
+                else:
+                    g_delta = 0
+                    for idx in range(2 * state.cfg.n_players):
+                        if SYNERGY_META[state.cfg.lisiere_slots[idx]][0] != FAMILLE_GARDIEN:
+                            continue
+                        st_l, nb_l = state.get_lisiere_tile_state(idx)
+                        if st_l == LISIERE_UNCONSTRUCTED and nb_l == 2:
+                            g_delta += 1
+                        elif paid_recall and st_l == LISIERE_CONSTRUCTED and nb_l == 2:
+                            g_delta -= 1
+                    if state.count_gardiens_on_track() + g_delta >= req_ev:
+                        trk.on_reveil_attempt(state)
 
     state.step2_locked = True
 
@@ -1297,6 +1329,71 @@ def _eligible_accalmie_parcels_for_ray(state: GameState, ray: int) -> tuple[int,
     return tuple(out)
 
 
+def _dismantle_patron_ray_tiles(state: GameState, ray: int) -> int:
+    """Démonte en v7.3 toutes les tuiles actives gouvernées par le Peuple du rayon inspecté blessé."""
+    if state.cfg.mode < 2:
+        return 0
+    peuple_code = state.cfg.peuples[ray]
+    trk = _get_active_telemetry()
+    sommeil_was_met = state.is_sommeil_pattern_met()
+    req_som = state.cfg.sommeil_required_reves()
+    dismantled = 0
+
+    for slot_idx, tid in enumerate(state.cfg.lisiere_slots):
+        fam, orig_p, num = SYNERGY_META[tid]
+        if orig_p != peuple_code:
+            continue
+        if state.is_slot_rooted(slot_idx):
+            continue
+        st_l, _ = state.get_lisiere_tile_state(slot_idx)
+        if st_l != LISIERE_CONSTRUCTED:
+            continue
+
+        extra_ops = 0
+        for s_l, d_l in _tracked_builders_on_slot(state, slot_idx):
+            state.mark_defender_waiting(s_l, d_l)
+            extra_ops += 1
+        state.set_lisiere_tile_state(slot_idx, LISIERE_UNCONSTRUCTED, 0)
+
+        broke_head_reve = False
+        if fam == FAMILLE_GARDIEN:
+            for c in range(1, TRACK_LEN + 1):
+                if state.get_gardien_at_case(c)[0] == num:
+                    state.set_gardien_at_case(c, 0, False)
+                    break
+        elif fam == FAMILLE_CROISSANCE:
+            state.clear_nid(num)
+        elif fam == FAMILLE_REVE:
+            rank_r = state.find_tactique_rank(TILE_R_BASE + num)
+            if rank_r is not None:
+                if req_som > 0 and rank_r < req_som:
+                    broke_head_reve = True
+                state.set_tactique_at_rank(rank_r, rank_r + 1)
+                for s_d, d_d in state.list_defenders_on_reve_case(
+                    rank_r + 1, standing_only=False
+                ):
+                    state.mark_defender_waiting(s_d, d_d)
+                    extra_ops += 1
+
+        _record_phys_ops(state, 1 + extra_ops)
+        dismantled += 1
+        if trk is not None and hasattr(trk, "on_patron_tile_dismantled"):
+            trk.on_patron_tile_dismantled(
+                tid, fam, state.tour, broke_head_reve=broke_head_reve
+            )
+
+    if (
+        dismantled > 0
+        and sommeil_was_met
+        and not state.is_sommeil_pattern_met()
+        and trk is not None
+        and hasattr(trk, "on_patron_sommeil_broken")
+    ):
+        trk.on_patron_sommeil_broken(state.tour)
+
+    return dismantled
+
+
 def _resolve_machine_targets_from(
     state: GameState,
     ray: int,
@@ -1312,6 +1409,7 @@ def _resolve_machine_targets_from(
 ) -> None:
     trk = _get_active_telemetry()
     aborted_by_route_guard = False
+    trees_cut_on_ray = False
     event_ctx: dict[str, Any] = {}
 
     if (
@@ -1555,8 +1653,10 @@ def _resolve_machine_targets_from(
                 souches_after = new_souches
 
             state.set_parcel_arbres_souches(ray, target_p, arbres_after, souches_after)
-            if trk is not None and arbres_after < arbres_before:
-                trk.on_trees_cut(arbres_before - arbres_after, tour=state.tour)
+            if arbres_after < arbres_before:
+                trees_cut_on_ray = True
+                if trk is not None:
+                    trk.on_trees_cut(arbres_before - arbres_after, tour=state.tour)
             if dmg_ops > 0:
                 _record_phys_ops(state, dmg_ops)
             if arbres_after < arbres_before or souches_after < souches_before:
@@ -1568,7 +1668,7 @@ def _resolve_machine_targets_from(
             # INV-11 : incliner le marqueur de Tour à 90° dès la 1re percée sur parcelle réelle du tour
             if not state.tour_marker_tilted:
                 state.set_tour_marker_tilted(True)
-                if 5 <= state.tour <= 7:
+                if state.cfg.early_end_min_tour() <= state.tour <= 7:
                     _record_phys_ops(state, 1)
 
             _maybe_grant_systematic_charge_red()
@@ -1663,8 +1763,23 @@ def _resolve_machine_targets_from(
     if not effective_ratissage:
         _clear_mobile_die_after_attack(state, ray, m_type)
 
-    # 5. Fin du bloc machine -> déclenchement direct Piste-horloge (INV-10)
+    # 5. Fin du bloc machine -> Piste des Gardiens (INV-10), puis démontage Patron (v7.3) si arbres coupés sous inspection
+    dismantle_frame: tuple[Any, ...] | None = None
+    if (
+        state.cfg.patron_enabled
+        and trees_cut_on_ray
+        and state.is_ray_under_patron_inspection(ray)
+    ):
+        dismantle_frame = ("PATRON_DISMANTLE_RAY", ray)
+        push_continuation_sequence(state, (dismantle_frame,))
     sweep_gardiens(state, event_ctx=event_ctx)
+    if (
+        dismantle_frame is not None
+        and state._continuation
+        and state._continuation[0] == dismantle_frame
+    ):
+        state._continuation.pop(0)
+        _dismantle_patron_ray_tiles(state, ray)
 
 
 def resolve_single_machine_attack(
@@ -1802,11 +1917,7 @@ def apply_repousse_finale(state: GameState) -> GameOver:
         ):
             if state.is_sommeil_pattern_met():
                 trk.ok_tour8_blocked_sommeil += 1
-            if (
-                state.cfg.nb_animaux_sauvages >= 1
-                and state.count_gardiens_on_track() >= (state.cfg.nb_animaux_sauvages + 1)
-                and not state.tour_marker_tilted
-            ):
+            if state.is_eveil_gardiens_pattern_met():
                 trk.ok_tour8_blocked_eveil += 1
 
         arbres_before_repousse = state.total_arbres_plateau()
@@ -1866,10 +1977,11 @@ def get_edited_game_over(state: GameState, final_res: GameOver) -> GameOver:
 
 
 def _check_end_of_game_condition(state: GameState) -> bool:
-    """INV-11 : fins anticipées uniquement en Acte 2 (Tours 5–7) ; fin obligatoire au Tour 8."""
+    """Fins anticipées (`5..7` en v7.0, `1..7` en v7.3) ; fin obligatoire au Tour 8."""
     if state.tour >= 8:
         return True
-    if 5 <= state.tour <= 7 and state.cfg.mode >= 2 and not state.post_early_victory:
+    min_t = state.cfg.early_end_min_tour()
+    if min_t <= state.tour <= 7 and state.cfg.mode >= 2 and not state.post_early_victory:
         if state.is_sommeil_victory():
             return True
         if state.is_eveil_gardiens_victory():
@@ -1880,12 +1992,22 @@ def _check_end_of_game_condition(state: GameState) -> bool:
 def _resolve_step_5_3_end_or_continue(
     state: GameState, *, return_gameover_now: bool
 ) -> GameOver | None:
-    """Gère la fin de partie en 5.3 ou la photographie + poursuite artificielle jusqu'au Tour 8."""
+    """Gère la fin de partie en 5.3 ou la photographie + poursuite sans biais jusqu'au Tour 8."""
+    trk = _get_active_telemetry()
+    if state.post_early_victory and trk is not None and hasattr(trk, "on_post_exploit_turn_end"):
+        trk.on_post_exploit_turn_end(
+            state,
+            tour=state.tour,
+            som_met=state.is_sommeil_pattern_met(),
+            ev_met=state.is_eveil_gardiens_pattern_met(),
+        )
+
     if state.tour >= 8:
         _transition_step(state, STEP_GAME_OVER)
         return apply_repousse_finale(state) if return_gameover_now else None
 
-    if 5 <= state.tour <= 7 and state.cfg.mode >= 2 and not state.post_early_victory:
+    min_t = state.cfg.early_end_min_tour()
+    if min_t <= state.tour <= 7 and state.cfg.mode >= 2 and not state.post_early_victory:
         is_som = state.is_sommeil_victory()
         is_ev = (not is_som) and state.is_eveil_gardiens_victory()
         if is_som or is_ev:
@@ -1927,7 +2049,6 @@ def _resolve_step_5_3_end_or_continue(
                 arbres_communs=ed_comm4,
                 arbres_repousse=ed_regrown,
             )
-            trk = _get_active_telemetry()
             if trk is not None and hasattr(trk, "on_early_victory_continuation_snapshot"):
                 trk.on_early_victory_continuation_snapshot(
                     state,
@@ -2120,13 +2241,75 @@ def _list_all_non_route_parcels(state: GameState) -> tuple[tuple[int, int], ...]
     return tuple(out)
 
 
+def _resolve_patron_and_opening_draw_3_2(state: GameState) -> None:
+    """Séquence stricte v7.3 à la levée des paravents (avant Altérations, Insectes, Rêves et Vigie) :
+    1) Cas A (Visite ciblée sous le paravent de `seat_p`) : extrait du sac AVANT la pioche d'ouverture
+       les engins de `seat_p` encore présents dans le sac (`2` -> Abatteuse=max, Bulldozer=min, 0 dé écarté ;
+       `1` -> max, min écarté visible ; `0` -> min écarté visible) et inspecte uniquement le rayon `seat_p`.
+    2) Pioche supplémentaire d'ouverture uniforme dans le sac restant :
+       - si `CARD_PATRON` sort -> Cas B (Inspection générale surprise de tous les rayons `0..N-1`, 0 dé lancé) ;
+       - sinon -> placée en `BONUS_SEAT` (Machine résolue normalement, sans effet si Sabotage/Écaille).
+    """
+    if not state.cfg.patron_enabled:
+        return
+
+    trk = _get_active_telemetry()
+    n = state.cfg.n_players
+    state.set_player_hand(PATRON_EXTRA_SEAT, CARD_NONE, 0, 0, 0, 0)
+
+    # 1. Recherche d'un joueur ayant révélé Le Patron sous son paravent (Cas A)
+    for seat_p in range(n):
+        card_p, d1_p, d2_p, _, _ = state.get_player_hand(seat_p)
+        if card_p != CARD_PATRON:
+            continue
+        d_max = max(d1_p, d2_p)
+        d_min = min(d1_p, d2_p)
+        c_ab = machine_card_code(seat_p, MACHINE_ABATTEUSE)
+        c_bu = machine_card_code(seat_p, MACHINE_BULLDOZER)
+        ab_ext = state.remove_machine_card_from_deck_if_present(c_ab)
+        bu_ext = state.remove_machine_card_from_deck_if_present(c_bu)
+        if ab_ext and bu_ext:
+            state.set_player_hand(seat_p, c_ab, d_max, 0, d_max, 0)
+            state.set_player_hand(PATRON_EXTRA_SEAT, c_bu, d_min, 0, d_min, 0)
+            state.set_patron_targeted_visit(
+                seat_p, extracted_count=2, has_min_discarded_die=False
+            )
+            _record_phys_ops(state, 2)
+            ext_cnt = 2
+        elif ab_ext or bu_ext:
+            c_only = c_ab if ab_ext else c_bu
+            state.set_player_hand(seat_p, c_only, d1_p, d2_p, d_max, 0)
+            state.set_patron_targeted_visit(
+                seat_p, extracted_count=1, has_min_discarded_die=True
+            )
+            _record_phys_ops(state, 1)
+            ext_cnt = 1
+        else:
+            state.set_patron_targeted_visit(
+                seat_p, extracted_count=0, has_min_discarded_die=True
+            )
+            ext_cnt = 0
+        if trk is not None and hasattr(trk, "on_patron_revealed_case_a"):
+            trk.on_patron_revealed_case_a(seat_p, extracted_count=ext_cnt, tour=state.tour)
+        break
+
+    # 2. Pioche supplémentaire d'ouverture dans le sac restant (uniforme sur les jetons restants)
+    if state.cfg.bonus_draw_mode != BONUS_DRAW_NONE:
+        b_card = state.draw_random_remaining_card(
+            tour=state.tour, entity_id=BONUS_DICE_ENTITY_ID, salt=99
+        )
+        state.set_player_hand(BONUS_SEAT, b_card, 0, 0, 0, 0)
+        if b_card != CARD_NONE:
+            _record_phys_ops(state, 2)  # Pioche + révélation publique du jeton d'ouverture
+            if b_card == CARD_PATRON:
+                state.set_patron_general_inspection()
+                if trk is not None and hasattr(trk, "on_patron_revealed_case_b"):
+                    trk.on_patron_revealed_case_b(tour=state.tour)
+
+
 def _resolve_alterations_3_2(state: GameState) -> None:
     """Temps 1 du fil d'ouverture : retire l'Altération, Recule d'1 parcelle et Étouffe."""
-    seats_seq: tuple[int, ...] = (
-        (*_seats_in_peuple_order(state), BONUS_SEAT)
-        if state.cfg.bonus_draw_mode != BONUS_DRAW_NONE
-        else _seats_in_peuple_order(state)
-    )
+    seats_seq = _seats_in_peuple_order_with_extras(state)
     for s in seats_seq:
         card, _, _, _, _ = state.get_player_hand(s)
         if not (1 <= card <= 12):
@@ -2256,14 +2439,15 @@ def _resolve_defended_reve_3_2(
 
 
 def _run_step_3_2(state: GameState) -> None:
-    """Fil d'ouverture imprimé v7.0 (1 -> 4, INV-13) :
-    (0) Paravents ouverts -> Altérations (Recul + Étouffer) -> pose des dés sur 1..6 ;
+    """Fil d'ouverture imprimé v7.0..v7.3 (INV-13) :
+    (0) Paravents ouverts -> [v7.3 : Le Patron Cas A + pioche d'ouverture / Cas B] -> Altérations -> pose des dés sur 1..6 ;
     (2) Sabotages ordinaires & Écailles (Croc sur toute parcelle) un par un (+ TRIG_SABOTAGE + sweep) ;
     (3) Déviations d'Insectes ±1 une par une (+ TRIG_INSECTE + sweep) ;
     (4) Rêves défendus (toujours le plus à gauche avec >= 1 Défenseur debout) -> TRIG_REVE + sweep ;
     (5) Post-révélation Mode 3/4 -> transition directe vers Étape 4.2 Production des Nids.
     """
     prim_partage_info_etat_gardien(state, "OPEN_PARAVENTS")
+    _resolve_patron_and_opening_draw_3_2(state)
     _resolve_alterations_3_2(state)
     _roll_bonus_mobile_dice_3_2(state)
     _bind_remaining_active_mobiles_3_2(state)
@@ -2364,6 +2548,11 @@ def _run_step_6_2(state: GameState) -> GameOver | None:
             and state.get_player_hand(BONUS_SEAT)[0] != CARD_NONE
         ):
             cleanup_ops += 1
+        if state.cfg.patron_enabled:
+            if state.get_player_hand(PATRON_EXTRA_SEAT)[0] != CARD_NONE:
+                cleanup_ops += 1
+            if state.patron_extracted_count >= 1:
+                cleanup_ops += 1  # Remise au sac du jeton Le Patron révélé devant le joueur
         for c in range(1, TRACK_LEN + 1):
             if state.is_gardien_tilted(c):
                 cleanup_ops += 1
@@ -2391,6 +2580,11 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
         req_wait = top[1]
         assert isinstance(req_wait, DecisionRequest)
         return req_wait
+
+    if tag == "PATRON_DISMANTLE_RAY":
+        _, ray_d = state._continuation.pop(0)
+        _dismantle_patron_ray_tiles(state, int(ray_d))
+        return None
 
     if tag == "LIGHT_TRIGGER_SYNC":
         _, case_num = state._continuation.pop(0)
@@ -3074,8 +3268,8 @@ def _advance_continuation(state: GameState) -> DecisionRequest | None:
 
 
 def _deal_bonus_card_after_players(state: GameState) -> None:
-    """Pioche 1 jeton supplémentaire face cachée une fois tous les joueurs servis (si sac non vide)."""
-    if state.cfg.bonus_draw_mode == BONUS_DRAW_NONE:
+    """Pioche 1 jeton supplémentaire face cachée après les joueurs (hors v7.3 où elle suit Le Patron en 3.2)."""
+    if state.cfg.bonus_draw_mode == BONUS_DRAW_NONE or state.cfg.patron_enabled:
         return
     b_card = state.draw_next_machine_card()
     state.set_player_hand(BONUS_SEAT, b_card, 0, 0, 0, 0)
@@ -3805,6 +3999,12 @@ def apply_choice(
             _, seat_o_raw, c1_raw, c2_raw = state._continuation.pop(0)
             kept = int(choice)
             returned = int(c2_raw) if kept == int(c1_raw) else int(c1_raw)
+            if (
+                CARD_PATRON in (int(c1_raw), int(c2_raw))
+                and trk is not None
+                and hasattr(trk, "on_patron_oiseau_choice")
+            ):
+                trk.on_patron_oiseau_choice(kept=(kept == CARD_PATRON), tour=state.tour)
             state.set_player_hand(int(seat_o_raw), kept, 0, 0, 0, 0)
             state.return_card_to_deck(returned)
             _record_phys_ops(state, 1)

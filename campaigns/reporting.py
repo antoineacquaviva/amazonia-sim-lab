@@ -192,6 +192,14 @@ def format_campaign_quote_5_lines(
     chg_plan = tuple(plan.get("charge_modes") or ())
     if len(chg_plan) > 1 or (len(chg_plan) == 1 and chg_plan[0] != "CHARGE_V7_0"):
         extras.append(f"Charge ({'/'.join(chg_plan)})")
+    pat_plan = tuple(plan.get("patron_modes") or ())
+    if len(pat_plan) > 1:
+        extras.append("Le Patron (ON/OFF)")
+    elif len(pat_plan) == 1 and bool(pat_plan[0]):
+        extras.append("Le Patron")
+    eem_plan = tuple(plan.get("early_end_modes") or ())
+    if len(eem_plan) > 1 or (len(eem_plan) == 1 and eem_plan[0] != "V7_0"):
+        extras.append(f"Fins ({'/'.join(eem_plan)})")
     if plan.get("continue_after_early_victory"):
         extras.append("Double horizon (édité + T8)")
     ag_plan = plan.get("agency_study") or {}
@@ -513,6 +521,26 @@ def generate_balancing_alerts(digest: dict[str, Any]) -> list[dict[str, str]]:
             elif isinstance(sr_c, (int, float)) and sr_c > 35.0:
                 _add("warn", f"PEUPLE_MONORAIL_{p_code}", f"Peuple {p_ag.get('label_fr', p_code)} ({p_code}) : enfermé sur une seule voie dans {sr_c:.1f} % des donnes.")
 
+    v73_d = digest.get("v73_diagnostics")
+    if isinstance(v73_d, dict) and v73_d.get("enabled"):
+        ue = (v73_d.get("unlocked_endings") or {})
+        fs = ue.get("focal_summary") or {}
+        act1_early = fs.get("pct_early_act1_t1_t4")
+        if isinstance(act1_early, (int, float)) and act1_early > 5.0 and int(fs.get("n_games", 0)) >= 20:
+            _add(
+                "warn" if act1_early <= 15.0 else "danger",
+                "V73_VICTOIRES_ACTE1",
+                f"Victoires anticipées dès l'Acte 1 (Tours 1–4) : {act1_early:.1f} % sur le périmètre focal ({v73_d.get('focal_perimeter', 'B2')}).",
+            )
+        fa1 = ue.get("focus_a1_18_assises") or {}
+        ev_a1 = fa1.get("pct_eveil_act1_t1_t4")
+        if isinstance(ev_a1, (int, float)) and ev_a1 > 3.0 and int(fa1.get("n_games", 0)) >= 10:
+            _add(
+                "warn",
+                "V73_EVEIL_ACTE1_A1",
+                f"Assises à 1 Animal sauvage (a=1) : {ev_a1:.1f} % d'Éveil de la Forêt dès l'Acte 1 (Tours 1–4).",
+            )
+
     # Alimenter aussi per-tile `alerts` dans `tile_metrics` si présent
     tm = digest.get("tile_metrics")
     if isinstance(tm, dict):
@@ -597,6 +625,7 @@ def build_executive_digest(
         "totals",
         "dual_horizon",
         "v72_diagnostics",
+        "v73_diagnostics",
         "telemetry",
         "by_bot",
         "by_mode",
@@ -698,6 +727,39 @@ def build_executive_digest(
             if v72_raw.get("b3_minus_b2_by_variant"):
                 v72_c["b3_minus_b2_by_variant"] = v72_raw["b3_minus_b2_by_variant"]
             exec_d["v72_diagnostics"] = v72_c
+
+    if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+        v73_raw = exec_d.get("v73_diagnostics")
+        if isinstance(v73_raw, dict):
+            v73_c = dict(v73_raw)
+            px_raw = v73_c.get("patron_xray")
+            if isinstance(px_raw, dict):
+                px_c = dict(px_raw)
+                if isinstance(px_c.get("by_bot"), dict):
+                    px_c["by_bot"] = {
+                        bk: {
+                            k: v
+                            for k, v in bv.items()
+                            if k
+                            in (
+                                "n_games",
+                                "mean_case_a_targeted_visits",
+                                "mean_case_b_general_inspections",
+                                "mean_dismantled_edited",
+                                "mean_dismantled_act1",
+                                "oiseau_privilege",
+                            )
+                        }
+                        for bk, bv in px_c["by_bot"].items()
+                        if isinstance(bv, dict)
+                    }
+                v73_c["patron_xray"] = px_c
+            ue_raw = v73_c.get("unlocked_endings")
+            if isinstance(ue_raw, dict):
+                ue_c = dict(ue_raw)
+                ue_c.pop("all_bots_summary", None)
+                v73_c["unlocked_endings"] = ue_c
+            exec_d["v73_diagnostics"] = v73_c
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         fk = exec_d.get("forks")
@@ -1177,6 +1239,152 @@ def render_campaign_markdown_report(
                 lines.append(
                     f"| `{vk}` | {int(b32.get('paired_tables', 0))} | "
                     f"{_fmt_pct(b32.get('delta_b3_minus_b2_edited'), signed=True)} | {t8_b32} |"
+                )
+            lines.append("")
+
+    # 2quater. Diagnostics v7.3 (Le Patron, Fins déverrouillées T1–T7, Contrefactuel T8 & Persistance des fenêtres)
+    v73 = digest.get("v73_diagnostics")
+    if isinstance(v73, dict) and v73.get("enabled"):
+        foc_lbl = str(v73.get("focal_perimeter", "B2"))
+        lines.append(
+            "## 2quater. Diagnostics v7.3 : Le Patron, Fins déverrouillées (T1–T7), Contrefactuel T8 & Persistance"
+        )
+        lines.append("")
+        lines.append(
+            f"- **Périmètre focal** : `{foc_lbl}` | **Terminologie active** : *Le Patron* · *La fumée du cigare* · *La Piste des Gardiens* · *Le Campement*"
+        )
+        lines.append("")
+
+        ue = v73.get("unlocked_endings") or {}
+        fs = ue.get("focal_summary") or {}
+        if int(fs.get("n_games") or 0) > 0:
+            lines.append("### A. Distribution déverrouillée des fins (Tours 1 à 8)")
+            lines.append("")
+            som_pct = fs.get("sommeil_pct_by_turn_t1_t7") or [0.0] * 7
+            ev_pct = fs.get("eveil_pct_by_turn_t1_t7") or [0.0] * 7
+            som_str = " · ".join(f"T{i + 1}: {som_pct[i]:.1f} %" for i in range(7))
+            ev_str = " · ".join(f"T{i + 1}: {ev_pct[i]:.1f} %" for i in range(7))
+            lines.append(
+                f"- **Sommeil du Patron (`{_fmt_num(fs.get('pct_sommeil_du_patron'), 1)} %`, Acte 1 `{_fmt_num(fs.get('pct_sommeil_act1_t1_t4'), 1)} %`)** : {som_str}"
+            )
+            lines.append(
+                f"- **Éveil de la Forêt (`{_fmt_num(fs.get('pct_eveil_de_la_foret'), 1)} %`, Acte 1 `{_fmt_num(fs.get('pct_eveil_act1_t1_t4'), 1)} %`)** : {ev_str}"
+            )
+            lines.append(
+                f"- **Fin normale Tour 8** : `{_fmt_num(fs.get('pct_tour_8'), 1)} %` | **Effondrement (`0` arbre)** : `{_fmt_num(fs.get('pct_effondrement'), 1)} %`"
+            )
+            fa1 = ue.get("focus_a1_18_assises") or {}
+            if int(fa1.get("n_games") or 0) > 0:
+                lines.append(
+                    f"- **Zoom assises `a = 1` Animal sauvage (`{int(fa1.get('n_assises', 0))}` assises, `{int(fa1['n_games'])}` parties)** : "
+                    f"Éveil Acte 1 (`T1–T4`) = `{_fmt_num(fa1.get('pct_eveil_act1_t1_t4'), 2)} %` · "
+                    f"Éveil total = `{_fmt_num(fa1.get('pct_eveil_de_la_foret'), 1)} %` · "
+                    f"Survie moyenne = `{_fmt_pct(fa1.get('mean_ratio_arbres'))}`"
+                )
+            lines.append("")
+
+            by_oni = ue.get("by_n_peuples_oniriques") or {}
+            by_ani = ue.get("by_n_animaux_sauvages") or {}
+            if by_oni or by_ani:
+                lines.append("| Strate | Parties | Survie | Tour 8 | Sommeil du Patron | Éveil de la Forêt | Fins Acte 1 (`T1–T4`) |")
+                lines.append("|---|---:|---:|---:|---:|---:|---:|")
+                for ok, orow in by_oni.items():
+                    lines.append(
+                        f"| `{ok}` Peuple(s) onirique(s) | {int(orow.get('n_games', 0))} | {_fmt_pct(orow.get('mean_ratio_arbres'))} | "
+                        f"{_fmt_num(orow.get('pct_tour_8'), 1)} % | {_fmt_num(orow.get('pct_sommeil_du_patron'), 1)} % | "
+                        f"{_fmt_num(orow.get('pct_eveil_de_la_foret'), 1)} % | {_fmt_num(orow.get('pct_early_act1_t1_t4'), 2)} % |"
+                    )
+                for ak, arow in by_ani.items():
+                    lines.append(
+                        f"| Animaux sauvages `{ak}` | {int(arow.get('n_games', 0))} | {_fmt_pct(arow.get('mean_ratio_arbres'))} | "
+                        f"{_fmt_num(arow.get('pct_tour_8'), 1)} % | {_fmt_num(arow.get('pct_sommeil_du_patron'), 1)} % | "
+                        f"{_fmt_num(arow.get('pct_eveil_de_la_foret'), 1)} % | {_fmt_num(arow.get('pct_early_act1_t1_t4'), 2)} % |"
+                    )
+                lines.append("")
+
+        cf_blk = (v73.get("counterfactual_t8") or {}).get("focal") or {}
+        if cf_blk.get("enabled"):
+            lines.append("### B. Gain / Coût réel d'un arrêt anticipé (`Arbres(T_exploit) - Arbres(T8)`) & Persistance")
+            lines.append("")
+            lines.append(
+                "| Sous-ensemble | Parties | Moyenne (arbres) | Médiane | Écart-type | IQR (`P75-P25`) | `% > 0` (conclure gagne) | `% = 0` | `% < 0` (T8 gagne) |"
+            )
+            lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|")
+            for lbl_cf, key_cf in (
+                ("Toutes fins anticipées", "all_early_victories"),
+                ("Sommeil du Patron", "sommeil_du_patron"),
+                ("Éveil de la Forêt", "eveil_de_la_foret"),
+            ):
+                st_c = cf_blk.get(key_cf) or {}
+                if int(st_c.get("n_games") or 0) <= 0:
+                    continue
+                lines.append(
+                    f"| {lbl_cf} | {int(st_c['n_games'])} | `{float(st_c.get('mean_arbres', 0.0)):+.2f}` | "
+                    f"`{float(st_c.get('median_arbres', 0.0)):+.1f}` | {_fmt_num(st_c.get('sd_arbres'), 2)} | "
+                    f"{_fmt_num(st_c.get('iqr_arbres'), 2)} | {_fmt_num(st_c.get('pct_gain_arbres_gt0'), 1)} % | "
+                    f"{_fmt_num(st_c.get('pct_neutre_eq0'), 1)} % | {_fmt_num(st_c.get('pct_perte_arbres_lt0'), 1)} % |"
+                )
+            for tk_cf, st_t in (cf_blk.get("by_trigger_turn") or {}).items():
+                if int(st_t.get("n_games") or 0) <= 0:
+                    continue
+                lines.append(
+                    f"| Déclenchée au `{tk_cf}` | {int(st_t['n_games'])} | `{float(st_t.get('mean_arbres', 0.0)):+.2f}` | "
+                    f"`{float(st_t.get('median_arbres', 0.0)):+.1f}` | {_fmt_num(st_t.get('sd_arbres'), 2)} | "
+                    f"{_fmt_num(st_t.get('iqr_arbres'), 2)} | {_fmt_num(st_t.get('pct_gain_arbres_gt0'), 1)} % | "
+                    f"{_fmt_num(st_t.get('pct_neutre_eq0'), 1)} % | {_fmt_num(st_t.get('pct_perte_arbres_lt0'), 1)} % |"
+                )
+            lines.append("")
+            wp = cf_blk.get("window_persistence") or {}
+            wp_all = wp.get("combined_same_cause") or {}
+            if int(wp_all.get("n_games") or 0) > 0:
+                lines.append(
+                    f"- **Persistance des fenêtres sur `T_exploit + 1 .. T8`** : maintenue à `T+1` dans `{_fmt_num(wp_all.get('pct_held_at_t_plus_1'), 1)} %` des cas · "
+                    f"intacte jusqu'au T8 `{_fmt_num(wp_all.get('pct_unbroken_to_t8'), 1)} %` · "
+                    f"brisée au moins une fois `{_fmt_num(wp_all.get('pct_broke_at_least_once'), 1)} %` · "
+                    f"réapparue après rupture `{_fmt_num(wp_all.get('pct_reappeared_after_break'), 1)} %`."
+                )
+                lines.append(
+                    f"- **Réorientation en mode continuation** : `{_fmt_num(cf_blk.get('mean_post_exploit_recalls_per_continued_game'), 2)}` tuiles supplémentaires rappelées en *Repousse* après la victoire photographiée."
+                )
+                lines.append("")
+
+        px_f = (v73.get("patron_xray") or {}).get("focal") or {}
+        if int(px_f.get("n_games") or 0) > 0:
+            lines.append("### C. Radiographie mécanique de « Le Patron »")
+            lines.append("")
+            ext_p = px_f.get("case_a_extractions_pct") or {}
+            ois_p = px_f.get("oiseau_privilege") or {}
+            fam_p = px_f.get("dismantled_by_family_edited") or {}
+            lines.append(
+                f"- **Visites ciblées (Cas A)** : `{_fmt_num(px_f.get('mean_case_a_targeted_visits'), 2)}` / partie "
+                f"(`0` extraite : `{_fmt_num(ext_p.get('ext_0_machines_pct'), 1)} %` · "
+                f"`1` extraite : `{_fmt_num(ext_p.get('ext_1_machine_pct'), 1)} %` · "
+                f"`2` extraites : `{_fmt_num(ext_p.get('ext_2_machines_pct'), 1)} %`)."
+            )
+            lines.append(
+                f"- **Inspections générales surprises (Cas B, ouverture)** : `{_fmt_num(px_f.get('mean_case_b_general_inspections'), 2)}` / partie."
+            )
+            if int(ois_p.get("seen_count") or 0) > 0:
+                lines.append(
+                    f"- **Privilège des Oiseaux face au Patron** (`{int(ois_p['seen_count'])}` tirages vus) : "
+                    f"gardé `{_fmt_num(ois_p.get('pct_kept'), 1)} %` vs remis au sac `{_fmt_num(ois_p.get('pct_returned'), 1)} %`."
+                )
+            lines.append(
+                f"- **Tuiles actives démontées (Jeu édité)** : `{_fmt_num(px_f.get('mean_dismantled_edited'), 2)}` / partie "
+                f"(dont Acte 1 : `{_fmt_num(px_f.get('mean_dismantled_act1'), 2)}`) — "
+                f"*La Piste des Gardiens* `{_fmt_num(fam_p.get('piste_des_gardiens'), 2)}` · "
+                f"*La fumée du cigare (Rêves)* `{_fmt_num(fam_p.get('reves_fumee_du_cigare'), 2)}` · "
+                f"*Nids* `{_fmt_num(fam_p.get('nids'), 2)}` "
+                f"(alignements de Sommeil brisés : `{_fmt_num(px_f.get('mean_sommeil_alignments_broken_edited'), 3)}` / partie)."
+            )
+            f4i = (v73.get("patron_xray") or {}).get("focus_4j_with_insectes") or {}
+            r4_in = f4i.get("tables_4j_avec_insectes") or {}
+            r4_no = f4i.get("tables_4j_sans_insectes") or {}
+            if int(r4_in.get("n_games") or 0) > 0:
+                lines.append(
+                    f"- **Vigilance `4J + Insectes`** : démontages Acte 1 = `{_fmt_num(r4_in.get('mean_dismantled_act1'), 2)}` / total `{_fmt_num(r4_in.get('mean_dismantled_edited'), 2)}` "
+                    f"(survie `{_fmt_pct(r4_in.get('mean_ratio_arbres'))}`) vs `4J sans I` : Acte 1 = `{_fmt_num(r4_no.get('mean_dismantled_act1'), 2)}` / total `{_fmt_num(r4_no.get('mean_dismantled_edited'), 2)}` "
+                    f"(survie `{_fmt_pct(r4_no.get('mean_ratio_arbres'))}`)."
                 )
             lines.append("")
 

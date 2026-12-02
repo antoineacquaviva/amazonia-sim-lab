@@ -42,6 +42,7 @@ zéro `import random`, zéro état global mutable).
 - `BONUS_DRAW_MODES: tuple[str, ...] = (BONUS_DRAW_NONE, BONUS_DRAW_1D6, BONUS_DRAW_MAX_2D6)`
 - `BONUS_SEAT: int = MAX_N`
 - `BONUS_DICE_ENTITY_ID: int = MAX_N`
+- `PATRON_EXTRA_SEAT: int = MAX_N + 1`
 - `REPOUSSE_MODE_FREE_6_1: str = 'FREE_6_1'`
 - `REPOUSSE_MODE_PAID_2DEF: str = 'PAID_2DEF'`
 - `REPOUSSE_MODES: tuple[str, ...] = (REPOUSSE_MODE_FREE_6_1, REPOUSSE_MODE_PAID_2DEF)`
@@ -49,6 +50,15 @@ zéro `import random`, zéro état global mutable).
 - `CHARGE_MODE_SYSTEMATIC: str = 'CHARGE_SYSTEMATIC'`
 - `CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED: str = 'CHARGE_SYSTEMATIC_PURE_ENGRAVED'`
 - `CHARGE_MODES: tuple[str, ...] = ...`
+- `EARLY_END_V7_0: str = 'V7_0'`
+- `EARLY_END_V7_3: str = 'V7_3'`
+- `EARLY_END_MODES: tuple[str, ...] = (EARLY_END_V7_0, EARLY_END_V7_3)`
+- `RULES_PRESET_NONE: str = 'NONE'`
+- `RULES_PRESET_V7_3: str = 'V7_3'`
+- `RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_NONE, RULES_PRESET_V7_3)`
+- `PATRON_CASE_NONE: int = 0`
+- `PATRON_CASE_TARGETED: int = 1`
+- `PATRON_CASE_GENERAL: int = 2`
 - `EARLY_CLOSURE_NONE: int = 0`
 - `EARLY_CLOSURE_SOMMEIL: int = 1`
 - `EARLY_CLOSURE_EVEIL: int = 2`
@@ -95,6 +105,7 @@ zéro `import random`, zéro état global mutable).
 - `CARD_NONE: int = 0`
 - `CARD_SABOTAGE: int = 13`
 - `CARD_ECAILLE: int = 14`
+- `CARD_PATRON: int = 15`
 - `TILE_R_BASE: int = 100`
 - `STEP_1_2_DEAL: int = 12`
 - `STEP_1_3_DICE: int = 13`
@@ -158,7 +169,7 @@ Profil structurel immuable d'une case Tactique T1..T6.
 
 ### Classe `GameConfig`
 
-Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions v7.1, Mode 1..4).
+Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions v7.1..v7.3, Mode 1..4).
 
 **Champs :**
 - `n_players: int`
@@ -176,6 +187,9 @@ Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions 
 - `continue_after_early_victory: bool`
 - `repousse_mode: str`
 - `charge_mode: str`
+- `patron_enabled: bool`
+- `early_end_mode: str`
+- `rules_preset: str`
 - `p_max: int`
 - `dotation_arbres: tuple[int, ...]`
 - `lisiere_slots: tuple[str, ...]`
@@ -196,6 +210,8 @@ Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions 
 - `tactique_spec(self, code: int) -> TactiqueSpec` — Retourne le `TactiqueSpec` du rang `1..6` selon `self.reglette_profile`.
 - `seuil_base_parcel(self, p: int) -> int` — Retourne le Seuil de Parade gravé de la parcelle `p` selon `self.dotation_arbres`.
 - `parcel_token_cap(self, p: int) -> int` — Retourne le plafond physique Arbres+Souches de la parcelle `p` selon `self.dotation_arbres`.
+- `sommeil_required_reves(self) -> int` — Nombre de Rêves consécutifs en tête de piste requis pour le Sommeil (`0` si 0 Onirique).
+- `early_end_min_tour(self) -> int` — Premier tour autorisant la vérification des fins anticipées (`1` en v7.3, `5` en v7.0).
 - `can_place_defender_on_lisiere_status(self, status: int) -> bool` — Vrai si un Défenseur peut être posé sur une case frontière de statut `status` (construction ou rappel v7.2).
 - `seat_of_peuple(self, peuple_code: str) -> int | None` — Retourne le siège contrôlant ce Peuple, ou None s'il est absent de la table.
 - `profile_for_slot(self, slot_id: str) -> str | None` — Retourne le profil actif d'un emplacement (SLOT_BUG_CERVEAU=B ; Mode 3/4 : A ou NEUTRE).
@@ -266,6 +282,9 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `bonus_draw_mode: str`
 - `repousse_mode: str`
 - `charge_mode: str`
+- `patron_enabled: bool`
+- `early_end_mode: str`
+- `rules_preset: str`
 - `tour: int`
 - `step: int`
 - `paravents_ouverts: bool`
@@ -275,6 +294,10 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `nb_animaux_sauvages: int`
 - `triggers_lit: int`
 - `tour_marker_tilted: bool` — Vrai si le marqueur de Tour est incliné à 90° (≥ 1 frappe réelle percée ce tour, INV-11).
+- `patron_case_this_turn: int` — Cas d'inspection du Patron révélé ce tour (`PATRON_CASE_NONE/TARGETED/GENERAL`).
+- `inspected_rays_mask: int` — Masque 6 bits des rayons actuellement sous l'inspection du Patron ce tour.
+- `patron_drawer_seat: int | None` — Siège ayant révélé Le Patron sous son paravent (Cas A), ou `None`.
+- `patron_extracted_count: int` — Nombre d'engins extraits du sac lors d'une Visite ciblée Cas A (`0..2`).
 - `deck_remaining_count: int`
 - `sabotage_deck_count: int`
 - `sabotage_pending_count: int`
@@ -284,6 +307,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `depot_defenders_count: int` — Nombre de Défenseurs actuellement posés au Dépôt de Sabotage (0..2).
 - `depot_total_occupancy: int` — Occupation totale du Dépôt (Défenseurs + Insectes G13, 0..2).
 - `bonus_hand: HandObs` — Vue observée du jeton d'attaque bonus (`BONUS_SEAT`), masquée avant l'ouverture 3.2.
+- `patron_extra_hand: HandObs` — Vue observée du 2e engin extrait par Le Patron (`PATRON_EXTRA_SEAT`).
 - `hands: tuple[HandObs, ...]`
 - `foret: tuple[tuple[ParcelObs, ...], ...]`
 - `lisieres: tuple[LisiereTileObs, ...]`
@@ -302,12 +326,13 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `rooted_tiles: tuple[tuple[int, str, str, str, str], ...]`
 
 **Méthodes :**
+- `is_ray_under_patron_inspection(self, ray: int) -> bool` — Vrai si le rayon `ray` est placé sous l'inspection du Patron ce tour (Cas A ou Cas B).
 - `depot_def1_count(self) -> int` — Nombre de 1ers Défenseurs (2.1, fixes) posés au Dépôt.
 - `depot_defenders_split(self) -> tuple[int, int]` — Retourne `(nb_reflexion, nb_definitif)` des Défenseurs au Dépôt.
 - `player_def1_on_depot(self, seat: int) -> bool`
 - `player_def2_on_depot(self, seat: int) -> bool`
-- `hand_of(self, seat: int) -> HandObs` — Accès direct O(1) à la main observée d'un siège ou du slot bonus (masquée si paravent fermé).
-- `iter_hand_seats(self) -> tuple[int, ...]` — Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + `BONUS_SEAT` si actif).
+- `hand_of(self, seat: int) -> HandObs` — Accès direct O(1) à la main observée d'un siège ou d'un slot virtuel (masquée si paravent fermé).
+- `iter_hand_seats(self) -> tuple[int, ...]` — Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + slots virtuels actifs).
 - `is_route(self, r: int, p: int) -> bool`
 - `parcel_arbres(self, r: int, p: int) -> int`
 - `parcel_souches(self, r: int, p: int) -> int`
@@ -326,10 +351,13 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `machine_pos_status(self, r: int, m_type: int) -> tuple[int, int]`
 - `machine_effective_rouges(self, r: int, m_type: int) -> int`
 - `machine_bleus(self, r: int, m_type: int) -> int`
-- `is_sommeil_pattern_met(self) -> bool` — Vrai si la géométrie du Sommeil est réunie : 1–2 (1 Onirique) ou 1–2–3 (2 Oniriques).
-- `is_sommeil_victory(self) -> bool` — Sommeil du Contremaître en Acte 2 (Tours 5–7, INV-11).
-- `count_gardiens_on_track(self) -> int` — Nombre total de Gardiens actuellement présents sur la Piste-horloge (droits ou inclinés).
-- `is_eveil_gardiens_victory(self) -> bool` — Éveil « La Forêt tient » en Acte 2 (Tours 5–7, A >= 1, INV-11) : >= A + 1 Gardiens en piste ET marqueur de Tour resté droit (0 frappe réelle percée ce tour).
+- `is_sommeil_pattern_met(self) -> bool` — Vrai si la géométrie du Sommeil est réunie (v7.0 : 1–2 / 1–2–3 ; v7.3 : 100 % des Rêves 1–2 / 1–2–3–4).
+- `is_sommeil_victory(self) -> bool` — Sommeil du Patron/Contremaître (v7.0 : Tours 5–7 ; v7.3 : Tours 1–7).
+- `count_gardiens_on_track(self) -> int` — Nombre total de Gardiens actuellement présents sur la Piste des Gardiens (droits ou inclinés).
+- `count_rooted_gardiens(self) -> int` — Nombre total de tuiles Gardien retournées sur leur face Repousse autour de la table.
+- `count_rooted_reves(self) -> int` — Nombre total de tuiles Rêve retournées sur leur face Repousse autour de la table.
+- `is_eveil_gardiens_pattern_met(self) -> bool` — Vrai si la condition plateau + 0 percée de l'Éveil de la Forêt est réunie à cet instant.
+- `is_eveil_gardiens_victory(self) -> bool` — Éveil de la Forêt (v7.0 : Tours 5–7 en piste ; v7.3 : Tours 1–7 en Repousse + 0 percée).
 - `gardien_present_at_case(self, case_1_6: int) -> bool`
 - `gardien_tilted_at_case(self, case_1_6: int) -> bool`
 - `gardien_upright_at_case(self, case_1_6: int) -> bool`
@@ -348,7 +376,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `machine_is_etouffee(self, r: int, m_type: int) -> bool`
 - `machine_attacked_this_turn(self, r: int, m_type: int) -> bool`
 - `humain_chaman_archetype(self, def_idx: int) -> int`
-- `discarded_die_of(self, seat: int) -> int | None` — Dé écarté (1..6) devant `seat`, ou None si masqué/non lancé (INV-05).
+- `discarded_die_of(self, seat: int) -> int | None` — Dé écarté (1..6) devant `seat`, ou None si masqué/non lancé/consommé par 2 extractions Patron.
 - `is_slot_rooted(self, slot_idx: int) -> bool`
 - `list_rooted_tiles(self) -> list[tuple[int, str, str, str, str]]` — Liste les tuiles retournées face Repousse en frontière : `(slot_idx, tile_id, motif, orig, vois)`.
 - `waiting_defenders_count(self, seat: int) -> int`
@@ -376,6 +404,10 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `ecaille_deck_count: int`
 - `ecaille_pending_count: int`
 - `reshuffle_count: int`
+- `patron_case_this_turn: int`
+- `inspected_rays_mask: int`
+- `patron_drawer_seat: int | None`
+- `patron_extracted_count: int`
 
 **Méthodes :**
 - `clone(self) -> GameState` — Copie rapide et strictement indépendante à l'octet près (compatible IS-MCTS / Forks).
@@ -454,8 +486,11 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `is_gardien_tilted(self, case_1_6: int) -> bool`
 - `set_gardien_tilted(self, case_1_6: int, tilted: bool) -> None`
 - `count_gardiens_on_track(self) -> int` — Nombre total de Gardiens en piste (droits ou inclinés, INV-11).
-- `is_eveil_attempt_eligible(self) -> bool` — Vrai aux Tours 5–7 si Mode >= 2, A >= 1 Animal Sauvage et aucune fin anticipée déjà acquise (INV-11).
-- `is_eveil_gardiens_victory(self) -> bool` — Éveil « La Forêt tient » (Acte 2 Tours 5–7, A >= 1, INV-11) : >= A + 1 Gardiens en piste ET marqueur de Tour resté droit (0 frappe réelle percée ce tour).
+- `count_rooted_gardiens(self) -> int` — Nombre total de tuiles Gardien retournées sur leur face Repousse autour de la table.
+- `count_rooted_reves(self) -> int` — Nombre total de tuiles Rêve retournées sur leur face Repousse autour de la table.
+- `is_eveil_attempt_eligible(self) -> bool` — Vrai aux tours autorisés (`5..7` en v7.0, `1..7` en v7.3) si Mode >= 2, A >= 1 et hors post-clôture.
+- `is_eveil_gardiens_pattern_met(self) -> bool` — Vrai si la condition plateau + 0 percée de l'Éveil de la Forêt est réunie à cet instant.
+- `is_eveil_gardiens_victory(self) -> bool` — Éveil de la Forêt (v7.0 : Tours 5–7 en piste ; v7.3 : Tours 1–7 en Repousse + 0 percée).
 - `get_tactique_at_rank(self, rank_0_5: int) -> int`
 - `set_tactique_at_rank(self, rank_0_5: int, code: int) -> None`
 - `find_tactique_rank(self, code: int) -> int | None`
@@ -468,16 +503,17 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `set_machine_tokens(self, ray: int, m_type: int, rouges: int, bleus: int) -> None`
 - `machines_on_parcel(self, ray: int, p: int) -> list[int]`
 - `count_ratissage_on_ray(self, ray: int) -> int`
-- `is_sommeil_pattern_met(self) -> bool` — Vrai si les rangs `1–2` (1 Onirique) ou `1–2–3` (2 Oniriques) sont occupés par des Rêves.
-- `is_sommeil_victory(self) -> bool` — Sommeil du Contremaître en Acte 2 uniquement (Tours 5–7, hors phase post-clôture, INV-11).
+- `is_sommeil_pattern_met(self) -> bool` — Vrai si les rangs `1..req` sont occupés par des Rêves (v7.0 : 2/3 ; v7.3 : 2/4 soit 100 %).
+- `is_sommeil_victory(self) -> bool` — Sommeil du Patron/Contremaître hors phase post-clôture (`5..7` en v7.0, `1..7` en v7.3).
 - `count_total_ecailles_in_play(self) -> int` — Total physique d'Écailles sorties de la réserve Reptile (sac + attente <= 4).
 - `add_ecaille_to_bag(self, count: int=1) -> int`
 - `add_permanent_sabotage(self, count: int=1, *, from_depot: bool=True) -> int` — Glisse jusqu'à `count` jetons Sabotage du Dépôt dans le sac (pile finie de 4, INV-04).
-- `rebuild_and_shuffle_machine_deck(self, *, increment_reshuffle: bool) -> None` — Reconstitue le sac opaque hors Ratissages/retirées + Sabotages + Écailles.
+- `rebuild_and_shuffle_machine_deck(self, *, increment_reshuffle: bool) -> None` — Reconstitue le sac opaque hors Ratissages/retirées + Sabotages + Écailles (+ Le Patron en v7.3).
 - `draw_next_machine_card(self) -> int`
+- `draw_random_remaining_card(self, *, tour: int, entity_id: int, salt: int) -> int` — Pioche uniformément 1 jeton parmi ceux restant physiquement dans le sac opaque.
 - `return_card_to_deck(self, card_code: int) -> None` — Remet le 2e jeton regardé par l'Oiseau dans le sac opaque (INV-04).
-- `remove_machine_card_from_deck_if_present(self, card_code: int) -> bool` — Retire 1 occurrence de `card_code` de la partie restante du sac (déterminisation/reconstruction).
-- `iter_hand_seats(self) -> tuple[int, ...]` — Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + `BONUS_SEAT` si actif).
+- `remove_machine_card_from_deck_if_present(self, card_code: int) -> bool` — Retire 1 occurrence de `card_code` de la partie restante du sac (déterminisation/Patron).
+- `iter_hand_seats(self) -> tuple[int, ...]` — Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + slots virtuels actifs).
 - `get_player_hand(self, seat: int) -> tuple[int, int, int, int, int]`
 - `set_player_hand(self, seat: int, card: int, d1: int=0, d2: int=0, lecture_m: int=0, bound_tactique: int=0) -> None`
 - `get_machine_turn_stats(self, ray: int, m_type: int) -> tuple[int, bool, bool]`
@@ -517,6 +553,9 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `mark_machine_etouffee_this_turn(self, ray: int, m_type: int) -> None`
 - `was_seat_altered_this_turn(self, seat: int) -> bool`
 - `mark_seat_altered_this_turn(self, seat: int) -> None`
+- `is_ray_under_patron_inspection(self, ray: int) -> bool`
+- `set_patron_targeted_visit(self, seat_p: int, *, extracted_count: int, has_min_discarded_die: bool) -> None`
+- `set_patron_general_inspection(self) -> None`
 - `get_duel_state(self) -> tuple[int, int, int]`
 - `set_duel_defi(self, ray: int, p: int) -> None`
 - `set_duel_state_at(self, ray: int, p: int, face: int) -> None`
@@ -533,7 +572,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `get_humain_tambour_parcel(self) -> tuple[int, int] | None`
 - `get_oiseau_chose_d2(self) -> bool`
 - `set_oiseau_chose_d2(self, chose_d2: bool) -> None`
-- `get_player_discarded_die(self, seat: int) -> int` — Retourne le dé écarté (1..6, ou 0 si aucun dé lancé) devant `seat` (INV-05 / G12).
+- `get_player_discarded_die(self, seat: int) -> int` — Retourne le dé écarté (1..6, ou 0 si aucun dé lancé / consommé par 2 extractions Patron).
 - `get_vigie_signal(self) -> tuple[bool, int, int, bool]` — Retourne `(active, kind, idx, locked)` de la Vigie sans polarité.
 - `set_vigie_signal(self, active: bool, kind: int=VIGIE_KIND_RAY, idx: int=0, *, locked: bool=False) -> None`
 - `lock_vigie_signal(self) -> None` — Fige la Vigie lorsque O retourne son 2e pion sur Définitif (INV-03 / INV-16).

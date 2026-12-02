@@ -49,6 +49,7 @@ from engine.state import (
     CHAMAN_NONE,
     CHAMAN_TAMBOUR,
     DEPOT_CAP,
+    EARLY_END_V7_3,
     LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -185,17 +186,30 @@ def evaluate_horizon_state(state: GameState) -> float:
                     sch_v = rem_sch_by_ray[s_vois] if s_vois is not None else 0
                     assets += 0.016 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
         post_ev = state.post_early_victory
-        if not post_ev:
+        sommeil_open = (not post_ev) and (
+            cfg.early_end_mode != EARLY_END_V7_3 or state.count_rooted_reves() == 0
+        )
+        if sommeil_open:
             for rk in range(TRACK_LEN):
                 code = state.get_tactique_at_rank(rk)
                 if is_reve_code(code):
                     assets += 0.010 * (TRACK_LEN - rk) / TRACK_LEN
         if cfg.nb_animaux_sauvages >= 1:
             g_cnt = state.count_gardiens_on_track()
-            if g_cnt >= 1:
-                assets += min(0.015 if post_ev else 0.030, (0.005 if post_ev else 0.010) * g_cnt)
-            if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
-                assets += 0.015
+            if cfg.early_end_mode == EARLY_END_V7_3:
+                if g_cnt >= 1:
+                    assets += min(0.018, 0.006 * g_cnt)
+                if not post_ev and rem_turns > 0:
+                    rt_g = state.count_rooted_gardiens()
+                    req_ev = cfg.nb_animaux_sauvages + 1
+                    assets += 0.008 * min(rt_g, req_ev)
+                    if rt_g >= req_ev:
+                        assets += 0.015
+            else:
+                if g_cnt >= 1:
+                    assets += min(0.015 if post_ev else 0.030, (0.005 if post_ev else 0.010) * g_cnt)
+                if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
+                    assets += 0.015
 
     return tree_ratio + assets - danger
 

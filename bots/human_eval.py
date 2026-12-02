@@ -225,6 +225,8 @@ def extract_board_state_dict(state: GameState) -> dict[str, Any]:
     }
     if cfg.bonus_draw_mode != "NONE":
         out_bs["bonus_hand"] = list(state.get_player_hand(6))
+    if cfg.patron_enabled:
+        out_bs["patron_extra_hand"] = list(state.get_player_hand(7))
     if state.post_early_victory:
         out_bs["post_early_victory"] = True
     return out_bs
@@ -243,6 +245,8 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         "rep_id": int(c_raw.get("rep_id", 0)),
         "tile_profiles": tile_profiles,
     }
+    if "rules_preset" in c_raw:
+        cfg_kwargs["rules_preset"] = str(c_raw["rules_preset"])
     if "reglette_profile" in c_raw:
         cfg_kwargs["reglette_profile"] = str(c_raw["reglette_profile"])
     if "profil_piste" in c_raw:
@@ -253,6 +257,10 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         cfg_kwargs["repousse_mode"] = str(c_raw["repousse_mode"])
     if "charge_mode" in c_raw:
         cfg_kwargs["charge_mode"] = str(c_raw["charge_mode"])
+    if "patron_enabled" in c_raw:
+        cfg_kwargs["patron_enabled"] = bool(c_raw["patron_enabled"])
+    if "early_end_mode" in c_raw:
+        cfg_kwargs["early_end_mode"] = str(c_raw["early_end_mode"])
     if "continue_after_early_victory" in c_raw:
         cfg_kwargs["continue_after_early_victory"] = bool(c_raw["continue_after_early_victory"])
     cfg = GameConfig(**cfg_kwargs)
@@ -325,6 +333,14 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         )
         if bc_code != CARD_NONE:
             st.remove_machine_card_from_deck_if_present(bc_code)
+    if "patron_extra_hand" in bs:
+        ph_vals = bs["patron_extra_hand"]
+        pc_code = int(ph_vals[0])
+        st.set_player_hand(
+            7, pc_code, int(ph_vals[1]), int(ph_vals[2]), int(ph_vals[3]), int(ph_vals[4])
+        )
+        if pc_code != CARD_NONE:
+            st.remove_machine_card_from_deck_if_present(pc_code)
 
     for d_item in bs.get("defenders", []):
         s_d = int(d_item["seat"])
@@ -371,6 +387,8 @@ def record_human_decision_from_state(
         "tile_profiles": [list(pair) for pair in cfg.tile_profiles],
         "reglette_profile": cfg.reglette_profile,
     }
+    if cfg.rules_preset != "NONE":
+        cfg_serialized["rules_preset"] = cfg.rules_preset
     if cfg.profil_piste != "P5_12233":
         cfg_serialized["profil_piste"] = cfg.profil_piste
     if cfg.bonus_draw_mode != "NONE":
@@ -379,6 +397,10 @@ def record_human_decision_from_state(
         cfg_serialized["repousse_mode"] = cfg.repousse_mode
     if cfg.charge_mode != "CHARGE_V7_0":
         cfg_serialized["charge_mode"] = cfg.charge_mode
+    if cfg.patron_enabled:
+        cfg_serialized["patron_enabled"] = True
+    if cfg.early_end_mode != "V7_0":
+        cfg_serialized["early_end_mode"] = cfg.early_end_mode
     if cfg.continue_after_early_victory:
         cfg_serialized["continue_after_early_victory"] = True
     return HumanDecisionRecord(

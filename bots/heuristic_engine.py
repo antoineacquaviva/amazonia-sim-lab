@@ -61,12 +61,15 @@ from engine.core_engine import (
 from engine.primitives import DEC_EFFET_TUILE, DecisionRequest, GameOver
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
+    BONUS_DRAW_NONE,
     CARD_ECAILLE,
+    CARD_PATRON,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
     DUEL_DEFI,
     DUEL_TERRITOIRE_TENU,
+    EARLY_END_V7_3,
     FAMILLE_CROISSANCE,
     FAMILLE_REVE,
     GARDIEN_ALLOWED_ICONS,
@@ -230,6 +233,119 @@ def _atomic_rank_danger(
     return strike_danger + adv_danger
 
 
+def _score_oiseau_jeton_1_1(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    cand_c: int,
+    opts: tuple[Any, ...],
+) -> float:
+    """Évalue en centi-arbres le choix de jeton de l'Oiseau en 1.2 (y compris Le Patron en v7.3)."""
+    ci = int(cand_c)
+    n = obs.n_players
+    has_patron_in_opts = any(int(x) == CARD_PATRON for x in opts)
+
+    if not has_patron_in_opts:
+        if ci in (CARD_SABOTAGE, CARD_ECAILLE):
+            return 165.0
+        if 1 <= ci <= 2 * n:
+            rm, mt = unpack_machine_card(ci)
+            pos_m, _ = obs.machine_pos_status(rm, mt)
+            red_m = obs.machine_effective_rouges(rm, mt)
+            arbres_m = obs.parcel_arbres(rm, pos_m) if pos_m > 0 else 0
+            return (
+                -25.0 * pos_m
+                - 20.0 * red_m
+                - (15.0 if mt == MACHINE_BULLDOZER else 0.0)
+                - 8.0 * arbres_m
+            )
+        return 50.0
+
+    # Arbitrage rationnel Oiseau face à « Le Patron » (v7.3) :
+    # - Garder Le Patron déclenche une Visite ciblée Cas A sur le rayon de O (extrayant 0..2 machines
+    #   normales de O du sac + 1 pioche d'ouverture maintenue + risque de démontage des seules tuiles de O).
+    # - Remettre Le Patron dans le sac garde l'autre jeton et expose le sac restant (taille `deck_rem + 1`)
+    #   à une probabilité `1 / (deck_rem + 1)` d'Inspection générale surprise Cas B sur TOUS les rayons.
+    seat_o = obs.observer_seat
+    other_c = ci
+    for x in opts:
+        xi = int(x)
+        if xi != CARD_PATRON:
+            other_c = xi
+            break
+
+    bag_after = max(1, obs.deck_remaining_count + 1)
+    p_case_b = (1.0 / float(bag_after)) if cfg.bonus_draw_mode != BONUS_DRAW_NONE else 0.0
+
+    if ci == CARD_PATRON:
+        trap_mult = 0.60 if obs.ray_has_personal_trap(seat_o) else 1.0
+        p_other_in_bag = float(obs.deck_remaining_count) / float(max(1, obs.deck_remaining_count + n - 1))
+        ext_danger = 0.0
+        for mt_o in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            pos_o, st_o = obs.machine_pos_status(seat_o, mt_o)
+            if st_o != MACHINE_STATUS_NORMAL or pos_o <= 0 or obs.machine_has_alteration(seat_o, mt_o):
+                continue
+            c_own = machine_card_code(seat_o, mt_o)
+            p_ext = 1.0 if c_own == other_c else p_other_in_bag
+            dng_m = (
+                28.0 * pos_o
+                + 22.0 * obs.machine_effective_rouges(seat_o, mt_o)
+                + (15.0 if mt_o == MACHINE_BULLDOZER else 0.0)
+                + 8.0 * obs.parcel_arbres(seat_o, pos_o)
+            )
+            ext_danger += p_ext * dng_m * trap_mult
+
+        o_gov_risk = 0.0
+        if obs.mode >= 2:
+            p_o = cfg.peuples[seat_o]
+            som_open = (
+                not obs.post_early_victory
+                and cfg.nb_peuples_oniriques >= 1
+                and obs.count_rooted_reves() == 0
+            )
+            for sl_i in range(2 * n):
+                tid_i, st_li, _ = obs.lisiere_tile_info(sl_i)
+                if st_li == LISIERE_CONSTRUCTED and SYNERGY_META[tid_i][1] == p_o:
+                    fam_i = SYNERGY_META[tid_i][0]
+                    o_gov_risk += 55.0 if (fam_i == FAMILLE_REVE and som_open) else 35.0
+        # +25.0 : information privée sous paravent permettant à O de protéger son rayon en Étape 2
+        return 25.0 - ext_danger - 40.0 - o_gov_risk
+
+    # Score de garder `other_c` et de remettre `CARD_PATRON` dans le sac
+    if ci in (CARD_SABOTAGE, CARD_ECAILLE):
+        hand_val = 165.0
+    elif 1 <= ci <= 2 * n:
+        rm, mt = unpack_machine_card(ci)
+        pos_m, _ = obs.machine_pos_status(rm, mt)
+        red_m = obs.machine_effective_rouges(rm, mt)
+        arbres_m = obs.parcel_arbres(rm, pos_m) if pos_m > 0 else 0
+        # +25.0 : l'Oiseau choisira le dé le moins dangereux en 1.3 sur cette machine
+        hand_val = (
+            25.0
+            - 25.0 * pos_m
+            - 20.0 * red_m
+            - (15.0 if mt == MACHINE_BULLDOZER else 0.0)
+            - 8.0 * arbres_m
+        )
+    else:
+        hand_val = 50.0
+
+    table_tile_stake = 0.0
+    if obs.mode >= 2 and p_case_b > 0.0:
+        som_open = (
+            not obs.post_early_victory
+            and cfg.nb_peuples_oniriques >= 1
+            and obs.count_rooted_reves() == 0
+        )
+        for sl_i in range(2 * n):
+            tid_i, st_li, _ = obs.lisiere_tile_info(sl_i)
+            if st_li == LISIERE_CONSTRUCTED:
+                fam_i = SYNERGY_META[tid_i][0]
+                table_tile_stake += 72.0 if (fam_i == FAMILLE_REVE and som_open) else 45.0
+    # Si Cas B sort à l'ouverture, aucune machine supplémentaire n'est piochée (+50), mais toute la table est inspectée
+    case_b_ev = p_case_b * (50.0 - table_tile_stake)
+    return hand_val + case_b_ev
+
+
 class _EconomieStore:
     last_b1_obs: ClassVar[PlayerObservation | None] = None
     last_b1_cfg: ClassVar[GameConfig | None] = None
@@ -329,7 +445,7 @@ def _score_target_b1_core(
     target: tuple[Any, ...],
     is_first_defender: bool,
 ) -> float:
-    """Évaluation tactique 1-coup de B1 v7.0 (le bruit novice est porté par le softmax `tau_b1`)."""
+    """Évaluation tactique 1-coup de B1 v7.0/v7.3 (le bruit novice est porté par le softmax `tau_b1`)."""
     kind = target[0]
 
     if kind == "FORET":
@@ -365,13 +481,37 @@ def _score_target_b1_core(
                 urgency += min(1.2, c_prob) * (75.0 if obs.tour <= 4 else 30.0)
             if arbres <= 1 and (belief.parcel_bulldo_prob[idx] > 0.15 or souches == 0):
                 urgency += 150.0 * min(1.2, s_prob)
-            if (
-                5 <= obs.tour <= 7
+            eveil_b1 = (
+                not obs.post_early_victory
                 and cfg.nb_animaux_sauvages >= 1
-                and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
-                and gap <= 1.25
-            ):
+                and (
+                    (1 <= obs.tour <= 7 and obs.count_rooted_gardiens() >= cfg.nb_animaux_sauvages + 1)
+                    if cfg.early_end_mode == EARLY_END_V7_3
+                    else (
+                        5 <= obs.tour <= 7
+                        and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
+                    )
+                )
+            )
+            if eveil_b1 and gap <= 1.25:
                 urgency *= 1.45
+            if (
+                cfg.patron_enabled
+                and obs.mode >= 2
+                and arbres >= 1
+                and gap <= 1.25
+                and len(belief.ray_inspection_prob) > r_i
+                and belief.ray_inspection_prob[r_i] >= 0.12
+            ):
+                p_r_code = cfg.peuples[r_i]
+                gov_act = sum(
+                    1
+                    for sl_q in range(2 * obs.n_players)
+                    if obs.lisiere_tile_info(sl_q)[1] == LISIERE_CONSTRUCTED
+                    and SYNERGY_META[cfg.lisiere_slots[sl_q]][1] == p_r_code
+                )
+                if gov_act > 0:
+                    urgency += 115.0 * belief.ray_inspection_prob[r_i] * gov_act
             if r_i == obs.observer_seat:
                 urgency += 40.0
             score += urgency
@@ -410,11 +550,21 @@ def _score_target_b1_core(
         fam, _, _ = SYNERGY_META[tile_id]
         reves_built = sum(1 for t in obs.piste_tactiques if is_reve_code(t.code))
         if fam == FAMILLE_REVE:
-            fam_bonus = 95.0 if (is_tile_text_active(cfg, tile_id) or reves_built < 2) else 35.0
+            som_ok = cfg.early_end_mode != EARLY_END_V7_3 or obs.count_rooted_reves() == 0
+            fam_bonus = (
+                95.0
+                if (not obs.post_early_victory and som_ok and (is_tile_text_active(cfg, tile_id) or reves_built < max(2, cfg.total_reves_partie)))
+                else 35.0
+            )
         elif fam == FAMILLE_CROISSANCE:
             fam_bonus = 85.0
         else:
-            fam_bonus = 80.0 if obs.count_gardiens_on_track() < cfg.nb_animaux_sauvages + 1 else 60.0
+            g_prog = (
+                (obs.count_gardiens_on_track() + obs.count_rooted_gardiens())
+                if cfg.early_end_mode == EARLY_END_V7_3
+                else obs.count_gardiens_on_track()
+            )
+            fam_bonus = 80.0 if (not obs.post_early_victory and g_prog < cfg.nb_animaux_sauvages + 1) else 60.0
         if constructors == 1:
             return 610.0 + fam_bonus
         if belief.drew_sabotage_or_none and obs.tour <= 7:
@@ -1064,26 +1214,14 @@ def _choose_policy(
         return keep_opt if keep_opt is not None else opts[0]
 
     if dtype == DEC_OISEAU_CHOIX_JETON_1_1:
-        for cand_c in opts:
-            if int(cand_c) in (CARD_SABOTAGE, CARD_ECAILLE):
-                return cand_c
+        if not any(int(x) == CARD_PATRON for x in opts):
+            for cand_c in opts:
+                if int(cand_c) in (CARD_SABOTAGE, CARD_ECAILLE):
+                    return cand_c
 
         def _jeton_sc(cand_c: int) -> tuple[float, int]:
             ci = int(cand_c)
-            if 1 <= ci <= 2 * obs.n_players:
-                rm, mt = unpack_machine_card(ci)
-                pos_m, _ = obs.machine_pos_status(rm, mt)
-                red_m = obs.machine_effective_rouges(rm, mt)
-                arbres_m = obs.parcel_arbres(rm, pos_m) if pos_m > 0 else 0
-                sc_m = (
-                    -25.0 * pos_m
-                    - 20.0 * red_m
-                    - (15.0 if mt == MACHINE_BULLDOZER else 0.0)
-                    - 8.0 * arbres_m
-                )
-            else:
-                sc_m = 50.0
-            return (sc_m, _tiebreak(cfg, obs, ci, 71))
+            return (_score_oiseau_jeton_1_1(obs, cfg, ci, opts), _tiebreak(cfg, obs, ci, 71))
 
         return max(opts, key=_jeton_sc)
 
@@ -1254,7 +1392,7 @@ def _choose_policy(
 
     if dtype == DEC_ENRACINEMENT_6_1:
         # Repousse en frontière v7.0 (Tours 1..7) : verso visuel [1]/[2]/[1+1] sans bloquer Sommeil (INV-12)
-        if obs.tour < 5:
+        if not obs.post_early_victory and obs.tour < 5:
             return "PASSER" if "PASSER" in opts else opts[0]
         reves_on = sum(1 for c_r in range(1, TRACK_LEN + 1) if obs.reve_at_case(c_r) > 0)
         g_cnt = obs.count_gardiens_on_track()
@@ -1280,7 +1418,8 @@ def _choose_policy(
                 ):
                     continue
                 if (
-                    tid_rt.startswith("G")
+                    cfg.early_end_mode != EARLY_END_V7_3
+                    and tid_rt.startswith("G")
                     and cfg.nb_animaux_sauvages >= 1
                     and obs.tour <= 6
                     and g_cnt <= req_eveil
@@ -1922,25 +2061,7 @@ def score_decision_options_centitrees(
         return out_r
 
     if dtype == DEC_OISEAU_CHOIX_JETON_1_1:
-        out_j: list[float] = []
-        for cand_c in opts:
-            ci = int(cand_c)
-            if ci in (CARD_SABOTAGE, CARD_ECAILLE):
-                out_j.append(165.0)
-            elif 1 <= ci <= 2 * obs.n_players:
-                rm, mt = unpack_machine_card(ci)
-                pos_m, _ = obs.machine_pos_status(rm, mt)
-                red_m = obs.machine_effective_rouges(rm, mt)
-                arbres_m = obs.parcel_arbres(rm, pos_m) if pos_m > 0 else 0
-                out_j.append(
-                    -25.0 * pos_m
-                    - 20.0 * red_m
-                    - (15.0 if mt == MACHINE_BULLDOZER else 0.0)
-                    - 8.0 * arbres_m
-                )
-            else:
-                out_j.append(50.0)
-        return out_j
+        return [_score_oiseau_jeton_1_1(obs, cfg, int(cand_c), opts) for cand_c in opts]
 
     if dtype == DEC_OISEAU_CHOIX_DE_1_3:
         own_h = obs.hand_of(obs.observer_seat)
@@ -2136,14 +2257,20 @@ def score_decision_options_centitrees(
             sl_idx = int(opt)
             tid_rt, _, _ = obs.lisiere_tile_info(sl_idx)
             fam_rt, orig_p, vois_p = SYNERGY_META[tid_rt]
-            if obs.tour < 5:
+            if not obs.post_early_victory and obs.tour < 5:
                 out_en.append(-85.0)
                 continue
             if not obs.post_early_victory:
                 if fam_rt == FAMILLE_REVE and obs.tour <= 6 and reves_on <= max(2, cfg.total_reves_partie):
                     out_en.append(-120.0)
                     continue
-                if tid_rt.startswith("G") and cfg.nb_animaux_sauvages >= 1 and obs.tour <= 6 and g_cnt <= req_eveil:
+                if (
+                    cfg.early_end_mode != EARLY_END_V7_3
+                    and tid_rt.startswith("G")
+                    and cfg.nb_animaux_sauvages >= 1
+                    and obs.tour <= 6
+                    and g_cnt <= req_eveil
+                ):
                     out_en.append(-120.0)
                     continue
             motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_rt]

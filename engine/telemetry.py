@@ -43,7 +43,7 @@ __all__ = (
 
 @dataclass(frozen=True, slots=True)
 class EditedHorizonSnapshot:
-    """Instantané immuable de l'horizon du jeu édité (arrêt anticipé T5–7 ou fin T8)."""
+    """Instantané immuable de l'horizon du jeu édité (arrêt anticipé T1–7 ou fin T8)."""
 
     had_early_victory: bool
     tour_fin: int
@@ -69,6 +69,25 @@ class EditedHorizonSnapshot:
     repousse_recall_reve_collisions: int = 0
     repousse_recall_completed_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0)
     repousse_recall_orphans_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0)
+    patron_case_a_total: int = 0
+    patron_case_a_ext0: int = 0
+    patron_case_a_ext1: int = 0
+    patron_case_a_ext2: int = 0
+    patron_case_a_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0)
+    patron_case_b_total: int = 0
+    patron_case_b_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0)
+    patron_oiseau_seen: int = 0
+    patron_oiseau_kept: int = 0
+    patron_oiseau_returned: int = 0
+    patron_dismantled_total: int = 0
+    patron_dismantled_act1: int = 0
+    patron_dismantled_act2: int = 0
+    patron_dismantled_gardiens: int = 0
+    patron_dismantled_reves: int = 0
+    patron_dismantled_nids: int = 0
+    patron_dismantled_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0)
+    patron_sommeil_alignments_broken: int = 0
+    patron_head_reves_dismantled: int = 0
 
 V6_METRICS_FIELDS: tuple[str, ...] = (
     "power_tokens_end_act1",
@@ -708,6 +727,136 @@ class TelemetryTracker:
     repousse_recall_reve_collisions: int = 0
     repousse_recall_completed_by_turn: list[int] = field(default_factory=lambda: [0] * 8)
     repousse_recall_orphans_by_turn: list[int] = field(default_factory=lambda: [0] * 8)
+    # Diagnostics v7.3 : Le Patron (Visite ciblée Cas A / Inspection générale Cas B / Oiseau / Démontages) & Fenêtres post-exploit
+    patron_case_a_total: int = 0
+    patron_case_a_ext0: int = 0
+    patron_case_a_ext1: int = 0
+    patron_case_a_ext2: int = 0
+    patron_case_a_by_turn: list[int] = field(default_factory=lambda: [0] * 8)
+    patron_case_b_total: int = 0
+    patron_case_b_by_turn: list[int] = field(default_factory=lambda: [0] * 8)
+    patron_oiseau_seen: int = 0
+    patron_oiseau_kept: int = 0
+    patron_oiseau_returned: int = 0
+    patron_dismantled_total: int = 0
+    patron_dismantled_act1: int = 0
+    patron_dismantled_act2: int = 0
+    patron_dismantled_gardiens: int = 0
+    patron_dismantled_reves: int = 0
+    patron_dismantled_nids: int = 0
+    patron_dismantled_by_turn: list[int] = field(default_factory=lambda: [0] * 8)
+    patron_sommeil_alignments_broken: int = 0
+    patron_head_reves_dismantled: int = 0
+    # Suivi passif des fenêtres sur T_exploit + 1 .. T8 en mode continuation sans biais
+    post_exploit_turns_observed: int = 0
+    post_exploit_sommeil_turns_held: int = 0
+    post_exploit_eveil_turns_held: int = 0
+    post_exploit_same_cause_turns_held: int = 0
+    post_exploit_same_cause_held_next_turn: bool = False
+    post_exploit_same_cause_unbroken_to_t8: bool = False
+    post_exploit_same_cause_broke_once: bool = False
+    post_exploit_same_cause_reappeared: bool = False
+    post_exploit_any_window_broke_once: bool = False
+    post_exploit_any_window_reappeared: bool = False
+
+    def on_patron_oiseau_choice(self, *, kept: bool, tour: int) -> None:
+        """Enregistre le choix de l'Oiseau lorsqu'il consulte Le Patron parmi ses 2 jetons."""
+        _ = tour
+        self.patron_oiseau_seen += 1
+        if kept:
+            self.patron_oiseau_kept += 1
+        else:
+            self.patron_oiseau_returned += 1
+
+    def on_patron_revealed_case_a(
+        self, seat_p: int, *, extracted_count: int, tour: int
+    ) -> None:
+        """Enregistre une Visite ciblée du Patron (Cas A : 0, 1 ou 2 machines extraites du sac)."""
+        _ = seat_p
+        self.patron_case_a_total += 1
+        if extracted_count <= 0:
+            self.patron_case_a_ext0 += 1
+        elif extracted_count == 1:
+            self.patron_case_a_ext1 += 1
+        else:
+            self.patron_case_a_ext2 += 1
+        if 1 <= tour <= 8:
+            self.patron_case_a_by_turn[tour - 1] += 1
+
+    def on_patron_revealed_case_b(self, *, tour: int) -> None:
+        """Enregistre une Inspection générale surprise du Patron (Cas B sur pioche d'ouverture)."""
+        self.patron_case_b_total += 1
+        if 1 <= tour <= 8:
+            self.patron_case_b_by_turn[tour - 1] += 1
+
+    def on_patron_tile_dismantled(
+        self,
+        slot_id: str,
+        famille: str,
+        tour: int,
+        *,
+        broke_head_reve: bool = False,
+    ) -> None:
+        """Enregistre le démontage d'une tuile active par Le Patron."""
+        _ = slot_id
+        self.patron_dismantled_total += 1
+        if tour <= 4:
+            self.patron_dismantled_act1 += 1
+        else:
+            self.patron_dismantled_act2 += 1
+        if 1 <= tour <= 8:
+            self.patron_dismantled_by_turn[tour - 1] += 1
+        if famille == "GARDIEN":
+            self.patron_dismantled_gardiens += 1
+        elif famille == "REVE":
+            self.patron_dismantled_reves += 1
+        elif famille == "CROISSANCE":
+            self.patron_dismantled_nids += 1
+        if broke_head_reve:
+            self.patron_head_reves_dismantled += 1
+
+    def on_patron_sommeil_broken(self, tour: int) -> None:
+        """Enregistre la rupture d'un alignement complet de Sommeil par démontage d'un Rêve."""
+        _ = tour
+        self.patron_sommeil_alignments_broken += 1
+
+    def on_post_exploit_turn_end(
+        self,
+        _state: GameState,
+        *,
+        tour: int,
+        som_met: bool,
+        ev_met: bool,
+    ) -> None:
+        """Observe passivement en fin d'attaques des tours `T > T_exploit` si les fenêtres tiennent ou se rouvrent."""
+        _ = tour
+        if self.edited_horizon is None or not self.edited_horizon.had_early_victory:
+            return
+        if self.post_exploit_turns_observed == 0:
+            self.post_exploit_same_cause_unbroken_to_t8 = True
+        self.post_exploit_turns_observed += 1
+        if som_met:
+            self.post_exploit_sommeil_turns_held += 1
+        if ev_met:
+            self.post_exploit_eveil_turns_held += 1
+
+        same_met = som_met if self.edited_horizon.cause_fin == "REVE_RANG_1" else ev_met
+        any_met = som_met or ev_met
+        if self.post_exploit_turns_observed == 1:
+            self.post_exploit_same_cause_held_next_turn = same_met
+        if same_met:
+            self.post_exploit_same_cause_turns_held += 1
+            if self.post_exploit_same_cause_broke_once:
+                self.post_exploit_same_cause_reappeared = True
+        else:
+            self.post_exploit_same_cause_unbroken_to_t8 = False
+            self.post_exploit_same_cause_broke_once = True
+
+        if any_met:
+            if self.post_exploit_any_window_broke_once:
+                self.post_exploit_any_window_reappeared = True
+        else:
+            self.post_exploit_any_window_broke_once = True
 
     def on_trees_cut(self, count: int, *, tour: int) -> None:
         """Enregistre le nombre d'Arbres debout abattus hors Repousse en Acte 1 (T1–4) ou Acte 2 (T5–8)."""
@@ -1242,6 +1391,25 @@ class TelemetryTracker:
             repousse_recall_reve_collisions=self.repousse_recall_reve_collisions,
             repousse_recall_completed_by_turn=tuple(self.repousse_recall_completed_by_turn),
             repousse_recall_orphans_by_turn=tuple(self.repousse_recall_orphans_by_turn),
+            patron_case_a_total=self.patron_case_a_total,
+            patron_case_a_ext0=self.patron_case_a_ext0,
+            patron_case_a_ext1=self.patron_case_a_ext1,
+            patron_case_a_ext2=self.patron_case_a_ext2,
+            patron_case_a_by_turn=tuple(self.patron_case_a_by_turn),
+            patron_case_b_total=self.patron_case_b_total,
+            patron_case_b_by_turn=tuple(self.patron_case_b_by_turn),
+            patron_oiseau_seen=self.patron_oiseau_seen,
+            patron_oiseau_kept=self.patron_oiseau_kept,
+            patron_oiseau_returned=self.patron_oiseau_returned,
+            patron_dismantled_total=self.patron_dismantled_total,
+            patron_dismantled_act1=self.patron_dismantled_act1,
+            patron_dismantled_act2=self.patron_dismantled_act2,
+            patron_dismantled_gardiens=self.patron_dismantled_gardiens,
+            patron_dismantled_reves=self.patron_dismantled_reves,
+            patron_dismantled_nids=self.patron_dismantled_nids,
+            patron_dismantled_by_turn=tuple(self.patron_dismantled_by_turn),
+            patron_sommeil_alignments_broken=self.patron_sommeil_alignments_broken,
+            patron_head_reves_dismantled=self.patron_head_reves_dismantled,
         )
 
     def edited_horizon_or_final(self, final_res: GameOver) -> EditedHorizonSnapshot:
@@ -1274,6 +1442,25 @@ class TelemetryTracker:
             repousse_recall_reve_collisions=self.repousse_recall_reve_collisions,
             repousse_recall_completed_by_turn=tuple(self.repousse_recall_completed_by_turn),
             repousse_recall_orphans_by_turn=tuple(self.repousse_recall_orphans_by_turn),
+            patron_case_a_total=self.patron_case_a_total,
+            patron_case_a_ext0=self.patron_case_a_ext0,
+            patron_case_a_ext1=self.patron_case_a_ext1,
+            patron_case_a_ext2=self.patron_case_a_ext2,
+            patron_case_a_by_turn=tuple(self.patron_case_a_by_turn),
+            patron_case_b_total=self.patron_case_b_total,
+            patron_case_b_by_turn=tuple(self.patron_case_b_by_turn),
+            patron_oiseau_seen=self.patron_oiseau_seen,
+            patron_oiseau_kept=self.patron_oiseau_kept,
+            patron_oiseau_returned=self.patron_oiseau_returned,
+            patron_dismantled_total=self.patron_dismantled_total,
+            patron_dismantled_act1=self.patron_dismantled_act1,
+            patron_dismantled_act2=self.patron_dismantled_act2,
+            patron_dismantled_gardiens=self.patron_dismantled_gardiens,
+            patron_dismantled_reves=self.patron_dismantled_reves,
+            patron_dismantled_nids=self.patron_dismantled_nids,
+            patron_dismantled_by_turn=tuple(self.patron_dismantled_by_turn),
+            patron_sommeil_alignments_broken=self.patron_sommeil_alignments_broken,
+            patron_head_reves_dismantled=self.patron_head_reves_dismantled,
         )
 
     def on_machine_strike(self, _state: GameState, _ray: int, eligible_laws_count: int) -> None:

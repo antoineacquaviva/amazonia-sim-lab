@@ -54,11 +54,14 @@ from engine.state import (
     CANONICAL_PROFIL_PISTE,
     CANONICAL_REGLETTE_PROFILE,
     CARD_ECAILLE,
+    CARD_PATRON,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
     CHARGE_MODE_V7_0,
+    EARLY_END_V7_0,
     REPOUSSE_MODE_FREE_6_1,
+    RULES_PRESET_NONE,
     VIGIE_KIND_RANK,
     VIGIE_KIND_RAY,
     GameConfig,
@@ -84,6 +87,7 @@ REMARKABLE_CATEGORIES: tuple[str, ...] = (
     "high_drama_cascade",
     "tour8_clutch",
     "b3_vs_b2_outlier",
+    "v73_patron_dismantle",
     "v65_curupira_rank1",
     "v65_duel_lock_enter_leave",
     "v65_tapir_bourbier",
@@ -132,6 +136,13 @@ class V64DecisionAuditRecorder:
 
         if dtype == DEC_OISEAU_CHOIX_JETON_1_1 and len(opts) >= 2:
             c0, c1 = int(opts[0]), int(opts[1])
+            if (c0 == CARD_PATRON) != (c1 == CARD_PATRON):
+                self._inc(
+                    self.internal_choices,
+                    "oiseau_choix_patron_1_1",
+                    "GARDE_PATRON" if int(choice) == CARD_PATRON else "REMET_PATRON_AU_SAC",
+                )
+                return
             is_spec0 = c0 in (CARD_SABOTAGE, CARD_ECAILLE)
             is_spec1 = c1 in (CARD_SABOTAGE, CARD_ECAILLE)
             if is_spec0 != is_spec1:
@@ -339,6 +350,9 @@ class RemarkableGameBookmark:
     bonus_draw_mode: str = BONUS_DRAW_NONE
     repousse_mode: str = REPOUSSE_MODE_FREE_6_1
     charge_mode: str = CHARGE_MODE_V7_0
+    patron_enabled: bool = False
+    early_end_mode: str = EARLY_END_V7_0
+    rules_preset: str = RULES_PRESET_NONE
     continue_after_early_victory: bool = False
 
     def to_json_dict(self) -> dict[str, Any]:
@@ -375,6 +389,9 @@ class RemarkableGameBookmark:
             bonus_draw_mode=str(raw.get("bonus_draw_mode", BONUS_DRAW_NONE)),
             repousse_mode=str(raw.get("repousse_mode", REPOUSSE_MODE_FREE_6_1)),
             charge_mode=str(raw.get("charge_mode", CHARGE_MODE_V7_0)),
+            patron_enabled=bool(raw.get("patron_enabled", False)),
+            early_end_mode=str(raw.get("early_end_mode", EARLY_END_V7_0)),
+            rules_preset=str(raw.get("rules_preset", RULES_PRESET_NONE)),
             continue_after_early_victory=bool(raw.get("continue_after_early_victory", False)),
         )
 
@@ -387,6 +404,8 @@ class RemarkableGameBookmark:
             self.bonus_draw_mode,
             self.repousse_mode,
             self.charge_mode,
+            self.patron_enabled,
+            self.early_end_mode,
             self.peuples,
             self.exp_seed,
             self.rep_id,
@@ -452,6 +471,9 @@ class RemarkableBookmarkTracker:
                 bonus_draw_mode=cfg.bonus_draw_mode,
                 repousse_mode=cfg.repousse_mode,
                 charge_mode=cfg.charge_mode,
+                patron_enabled=cfg.patron_enabled,
+                early_end_mode=cfg.early_end_mode,
+                rules_preset=cfg.rules_preset,
                 continue_after_early_victory=cfg.continue_after_early_victory,
             )
 
@@ -534,6 +556,17 @@ class RemarkableBookmarkTracker:
                         "v65_void_strikes_p1",
                         bot_bonus * 10.0 + float(void_s) * 2.0 + float(chg_par) * 0.4,
                         note=f"Frappes vide={void_s}, Charges parees={chg_par}",
+                    ),
+                    prefer_lower=False,
+                )
+            pat_dis = int(getattr(telemetry, "patron_dismantled_total", 0))
+            pat_brk = int(getattr(telemetry, "patron_sommeil_alignments_broken", 0))
+            if pat_dis >= 2 or pat_brk >= 1:
+                self._consider(
+                    _mk(
+                        "v73_patron_dismantle",
+                        bot_bonus * 10.0 + float(pat_brk) * 8.0 + float(pat_dis) * 3.0 + res.ratio_arbres,
+                        note=f"Le Patron: tuiles_demontees={pat_dis}, sommeil_brises={pat_brk}",
                     ),
                     prefer_lower=False,
                 )
@@ -685,6 +718,9 @@ def extract_remarkable_traces_jsonl(
             bonus_draw_mode=bm.bonus_draw_mode,
             repousse_mode=bm.repousse_mode,
             charge_mode=bm.charge_mode,
+            patron_enabled=bm.patron_enabled,
+            early_end_mode=bm.early_end_mode,
+            rules_preset=bm.rules_preset,
             continue_after_early_victory=bm.continue_after_early_victory,
         )
         state = GameState(cfg)

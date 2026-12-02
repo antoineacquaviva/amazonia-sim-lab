@@ -25,8 +25,10 @@ from engine.state import (
     BONUS_DRAW_1D6,
     BONUS_DRAW_NONE,
     CARD_ECAILLE,
+    CARD_PATRON,
     CARD_SABOTAGE,
     DEPOT_CAP,
+    EARLY_END_V7_3,
     FAMILLE_CROISSANCE,
     FAMILLE_GARDIEN,
     FAMILLE_REVE,
@@ -41,6 +43,7 @@ from engine.state import (
     MACHINE_STATUS_RETIRED,
     MAX_P,
     PIEGE_ACTIF,
+    REPOUSSE_MODE_PAID_2DEF,
     SYNERGY_META,
     TILE_REPOUSSE_SPEC,
     TRACK_LEN,
@@ -601,8 +604,11 @@ def _machine_discrete_strike_dist(
 
     bonus_unknown = (
         cfg.bonus_draw_mode != BONUS_DRAW_NONE
-        and obs.bonus_hand.has_card
-        and obs.bonus_hand.card is None
+        and not obs.paravents_ouverts
+        and (
+            (obs.bonus_hand.has_card and obs.bonus_hand.card is None)
+            or (cfg.patron_enabled and obs.deck_remaining_count > 0)
+        )
     )
 
     by_outcome: dict[tuple[int, bool], float] = {}
@@ -648,8 +654,63 @@ def _machine_discrete_strike_dist(
         seuil = max(1, base_seuil + (0 if is_chg else eff_red) - bleus + spec.mod_seuil)
         return ((seuil, is_chg, p_exec),)
 
-    if obs.paravents_ouverts or (unknown_holders == 0 and not bonus_unknown):
-        return ()
+    own_h_cur = obs.hand_of(own_seat)
+    own_drew_patron = (
+        cfg.patron_enabled
+        and not obs.paravents_ouverts
+        and own_h_cur.card == CARD_PATRON
+    )
+    patron_claimed_prob = 0.0
+    if own_drew_patron and ray == own_seat and not obs.machine_has_alteration(ray, m_type):
+        bag_pool_tot = max(1, unknown_holders + obs.deck_remaining_count)
+        p_in_bag = min(1.0, float(obs.deck_remaining_count) / float(bag_pool_tot))
+        patron_claimed_prob = p_in_bag
+        d_hi = max(own_h_cur.d1 or 1, own_h_cur.d2 or 1)
+        d_lo = min(own_h_cur.d1 or 1, own_h_cur.d2 or 1)
+        ab_norm = (
+            obs.machine_pos_status(ray, MACHINE_ABATTEUSE)[1] == MACHINE_STATUS_NORMAL
+            and obs.machine_pos_status(ray, MACHINE_ABATTEUSE)[0] > 0
+        )
+        rk_weights: list[tuple[int, float]] = []
+        if m_type == MACHINE_ABATTEUSE or not ab_norm:
+            rk_weights.append((d_hi, p_in_bag))
+        else:
+            p_both = (
+                p_in_bag
+                * float(max(0, obs.deck_remaining_count - 1))
+                / float(max(1, bag_pool_tot - 1))
+            )
+            rk_weights.append((d_lo, p_both))
+            if p_in_bag > p_both:
+                rk_weights.append((d_hi, p_in_bag - p_both))
+        for rk_p, pr_p in rk_weights:
+            if pr_p <= 1e-6 or not (1 <= rk_p <= TRACK_LEN):
+                continue
+            if target_p not in resolve_tactique_targets_obs(obs, cfg, ray, pos, rk_p):
+                continue
+            tc_p, _ = obs.tactique_code_bugs(rk_p - 1)
+            p_ex_p = pr_p
+            if is_reve_code(tc_p):
+                nd_p = obs.reve_activation_defenders(rk_p)
+                if nd_p >= 2:
+                    p_ex_p = 0.0
+                elif nd_p == 1:
+                    p_ex_p *= 0.25
+            if p_ex_p <= 1e-6:
+                continue
+            spec_p = cfg.tactique_spec(rk_p)
+            chg_p = is_tactique_charge(rk_p, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, rk_p)
+            eff_bl_p = 0 if (chg_p and ignores_blue_in_charge_mode(cfg.charge_mode)) else bleus
+            seuil_p = max(1, base_seuil + (0 if chg_p else eff_red) - eff_bl_p + spec_p.mod_seuil)
+            key_p = (seuil_p, chg_p)
+            by_outcome[key_p] = by_outcome.get(key_p, 0.0) + p_ex_p
+
+    if obs.paravents_ouverts or (unknown_holders == 0 and not bonus_unknown and not by_outcome):
+        tot_o = sum(by_outcome.values())
+        if tot_o > 1.0:
+            inv_o = 1.0 / tot_o
+            return tuple((s, c, p * inv_o) for (s, c), p in by_outcome.items())
+        return tuple((s, c, p) for (s, c), p in by_outcome.items())
 
     total_norm = 0
     for r_d in range(n):
@@ -664,10 +725,21 @@ def _machine_discrete_strike_dist(
     seat_o = cfg.seat_of_peuple("O")
     vigie_boost = 0.40 if (v_act and v_kind == VIGIE_KIND_RAY and v_idx == ray and own_seat != seat_o) else 0.0
     p_card = min(0.95, (exp_active_draws / float(unseen_norm)) * (1.0 + vigie_boost))
+    if patron_claimed_prob > 0.0:
+        p_card = min(p_card, max(0.0, 1.0 - patron_claimed_prob))
     p_bonus_card = 0.0
     bonus_probs = _UNIFORM_1D6_PROBS
-    if bonus_unknown and not obs.machine_has_alteration(ray, m_type):
-        p_bonus_card = max(0.0, min(0.95 - p_card, (1.0 - belief.p_neighbor_sabotage) / float(unseen_norm)))
+    if bonus_unknown and not obs.machine_has_alteration(ray, m_type) and not (
+        own_drew_patron and ray == own_seat
+    ):
+        patron_extra = 1 if (cfg.patron_enabled and not own_drew_patron) else 0
+        p_bonus_card = max(
+            0.0,
+            min(
+                0.95 - p_card - patron_claimed_prob,
+                (1.0 - belief.p_neighbor_sabotage) / float(unseen_norm + patron_extra),
+            ),
+        )
         bonus_probs = (
             _UNIFORM_1D6_PROBS if cfg.bonus_draw_mode == BONUS_DRAW_1D6 else _MAX_2D6_PROBS
         )
@@ -818,7 +890,7 @@ def evaluate_forest_marginal_breakdown(
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
     trig_vals: tuple[float, ...] | None = None,
 ) -> ForestMarginalBreakdown:
-    """Évalue en arbres marginalement sauvés l'ajout d'un Défenseur sur `(ray, p)` en v7.0."""
+    """Évalue en arbres marginalement sauvés l'ajout d'un Défenseur sur `(ray, p)` en v7.0/v7.3."""
     if obs.is_route(ray, p):
         return ForestMarginalBreakdown(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
@@ -837,14 +909,71 @@ def evaluate_forest_marginal_breakdown(
     trig_insecte_v = trig_vals[TRIG_INSECTE - 1]
     sys_chg = is_systematic_charge_mode(cfg.charge_mode)
 
-    # Éveil « La Forêt tient » (Acte 2, Tours 5-7) : 0 percée ce tour-ci = victoire immédiate !
-    eveil_live = (
-        5 <= tour <= 7
-        and cfg.nb_animaux_sauvages >= 1
-        and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
-        and not obs.tour_marker_tilted
-    )
+    # Éveil « La Forêt tient » : 0 percée ce tour-ci = victoire immédiate !
+    if cfg.early_end_mode == EARLY_END_V7_3:
+        queued_g_recalls = (
+            sum(
+                1
+                for idx_g in range(2 * obs.n_players)
+                if obs.lisiere_tile_info(idx_g)[1] == LISIERE_CONSTRUCTED
+                and obs.lisiere_tile_info(idx_g)[2] >= 2
+                and SYNERGY_META[cfg.lisiere_slots[idx_g]][0] == FAMILLE_GARDIEN
+            )
+            if (obs.mode >= 2 and cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF and not obs.paravents_ouverts)
+            else 0
+        )
+        eveil_live = (
+            not obs.post_early_victory
+            and 1 <= tour <= 7
+            and cfg.nb_animaux_sauvages >= 1
+            and (obs.count_rooted_gardiens() + queued_g_recalls) >= cfg.nb_animaux_sauvages + 1
+            and not obs.tour_marker_tilted
+        )
+    else:
+        eveil_live = (
+            not obs.post_early_victory
+            and 5 <= tour <= 7
+            and cfg.nb_animaux_sauvages >= 1
+            and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
+            and not obs.tour_marker_tilted
+        )
     eveil_mult = weights.eveil_zero_breach_mult if eveil_live else 1.0
+
+    # Enjeu de protection des tuiles actives gouvernées par `ray` sous inspection du Patron (v7.3)
+    patron_stake = 0.0
+    if (
+        cfg.patron_enabled
+        and obs.mode >= 2
+        and arbres >= 1
+        and len(belief.ray_inspection_prob) > ray
+        and belief.ray_inspection_prob[ray] > 0.01
+    ):
+        p_insp = belief.ray_inspection_prob[ray]
+        ray_peuple = cfg.peuples[ray]
+        som_open = (
+            not obs.post_early_victory
+            and cfg.nb_peuples_oniriques >= 1
+            and obs.count_rooted_reves() == 0
+        )
+        stake_raw = 0.0
+        for sl_i in range(2 * obs.n_players):
+            tid_i, st_li, cnt_li = obs.lisiere_tile_info(sl_i)
+            if st_li != LISIERE_CONSTRUCTED:
+                continue
+            if (
+                cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
+                and not obs.paravents_ouverts
+                and cnt_li >= 2
+            ):
+                continue
+            fam_i, orig_i, _ = SYNERGY_META[tid_i]
+            if orig_i != ray_peuple:
+                continue
+            if fam_i == FAMILLE_REVE and som_open:
+                stake_raw += 1.95
+            else:
+                stake_raw += 1.45 if tour <= 6 else 0.75
+        patron_stake = p_insp * stake_raw
 
     dist_ab = _machine_discrete_strike_dist(obs, cfg, belief, ray, MACHINE_ABATTEUSE, p)
     dist_bu = _machine_discrete_strike_dist(obs, cfg, belief, ray, MACHINE_BULLDOZER, p)
@@ -894,10 +1023,15 @@ def evaluate_forest_marginal_breakdown(
                 if (eveil_live and breach_avoided > 0.0)
                 else 0.0
             )
+            patron_b1 = (
+                patron_stake
+                if (patron_stake > 0.0 and o0[0] < float(arbres) and o1[0] >= float(arbres))
+                else 0.0
+            )
 
-            direct_val = dt + dr + dc + di + ds + dg + eveil_b
+            direct_val = dt + dr + dc + di + ds + dg + eveil_b + patron_b1
             if direct_val > 1e-6:
-                d_trees += p_joint * (dt + eveil_b)
+                d_trees += p_joint * (dt + eveil_b + patron_b1)
                 d_route += p_joint * dr
                 d_charge += p_joint * dc
                 d_ins += p_joint * di
@@ -907,6 +1041,11 @@ def evaluate_forest_marginal_breakdown(
             else:
                 o2 = _eval_parcel_outcome_with_defs(
                     arbres, souches, defs + 2, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
+                )
+                patron_b2 = (
+                    patron_stake
+                    if (patron_stake > 0.0 and o0[0] < float(arbres) and o2[0] >= float(arbres))
+                    else 0.0
                 )
                 g2 = (
                     max(0.0, o2[0] - o0[0])
@@ -920,6 +1059,7 @@ def evaluate_forest_marginal_breakdown(
                         if eveil_live
                         else 0.0
                     )
+                    + patron_b2
                 )
                 if g2 > 1e-6:
                     share2 = weights.coop_gap2_held_share if is_held else weights.coop_gap2_share
@@ -1058,42 +1198,66 @@ def score_forest_marginal_trees(
 
 def is_own_hand_covered(obs: PlayerObservation, cfg: GameConfig) -> bool:
     """Vrai si le joueur n'a aucune frappe non parée issue de sa propre carte sous paravent."""
-    own_hand = obs.hand_of(obs.observer_seat)
+    own_seat = obs.observer_seat
+    own_hand = obs.hand_of(own_seat)
     if (not own_hand.has_card) or own_hand.card in (CARD_SABOTAGE, CARD_ECAILLE):
         return True
+
+    def _machine_rank_uncovered(r_m: int, mt_m: int, lec_rk: int) -> bool:
+        if not (1 <= lec_rk <= TRACK_LEN):
+            return False
+        pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
+        if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0 or obs.machine_has_alteration(r_m, mt_m):
+            return False
+        t_code, _ = obs.tactique_code_bugs(lec_rk - 1)
+        if is_reve_code(t_code) and obs.reve_activation_defenders(lec_rk) >= 1:
+            return False
+        eff_t = lec_rk if is_reve_code(t_code) else t_code
+        if not is_tactique_code(eff_t):
+            return False
+        spec = cfg.tactique_spec(eff_t)
+        is_chg = is_tactique_charge(eff_t, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, eff_t)
+        eff_red = 0 if is_chg else obs.machine_effective_rouges(r_m, mt_m)
+        bleus = (
+            0
+            if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode))
+            else obs.machines[r_m * 2 + mt_m].bleus
+        )
+        for tp in resolve_tactique_targets_obs(obs, cfg, r_m, pos_m, eff_t):
+            if obs.parcel_piege(r_m, tp) == PIEGE_ACTIF:
+                continue
+            tot_d = obs.parcel_defenseurs(r_m, tp) + obs.parcel_insectes(r_m, tp)
+            seuil_tp = max(1, cfg.seuil_base_parcel(tp) + eff_red - bleus + spec.mod_seuil)
+            can_hurt = is_chg or obs.parcel_arbres(r_m, tp) >= 1 or mt_m == MACHINE_BULLDOZER
+            if tot_d < seuil_tp and can_hurt:
+                return True
+        return False
+
+    if cfg.patron_enabled and own_hand.card == CARD_PATRON:
+        d_hi = max(own_hand.d1 or 1, own_hand.d2 or 1)
+        d_lo = min(own_hand.d1 or 1, own_hand.d2 or 1)
+        norm_mts = [
+            mt_p
+            for mt_p in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+            if obs.machine_pos_status(own_seat, mt_p)[1] == MACHINE_STATUS_NORMAL
+            and obs.machine_pos_status(own_seat, mt_p)[0] > 0
+        ]
+        if len(norm_mts) == 2:
+            if _machine_rank_uncovered(own_seat, MACHINE_ABATTEUSE, d_hi):
+                return False
+            if _machine_rank_uncovered(own_seat, MACHINE_BULLDOZER, d_lo):
+                return False
+        elif len(norm_mts) == 1 and _machine_rank_uncovered(own_seat, norm_mts[0], d_hi):
+            return False
+        return True
+
     if own_hand.card is None or not (1 <= own_hand.card <= 2 * obs.n_players):
         return True
     lec = own_hand.lecture_m
     if lec is None or not (1 <= lec <= TRACK_LEN):
         return True
     r_m, mt_m = unpack_machine_card(own_hand.card)
-    pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
-    if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0:
-        return True
-    t_code, _ = obs.tactique_code_bugs(lec - 1)
-    if is_reve_code(t_code) and obs.reve_activation_defenders(lec) >= 1:
-        return True
-    eff_t = lec if is_reve_code(t_code) else t_code
-    if not is_tactique_code(eff_t):
-        return True
-    spec = cfg.tactique_spec(eff_t)
-    is_chg = is_tactique_charge(eff_t, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, eff_t)
-    eff_red = 0 if is_chg else obs.machine_effective_rouges(r_m, mt_m)
-    bleus = (
-        0
-        if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode))
-        else obs.machines[r_m * 2 + mt_m].bleus
-    )
-
-    for tp in resolve_tactique_targets_obs(obs, cfg, r_m, pos_m, eff_t):
-        if obs.parcel_piege(r_m, tp) == PIEGE_ACTIF:
-            continue
-        tot_d = obs.parcel_defenseurs(r_m, tp) + obs.parcel_insectes(r_m, tp)
-        seuil_tp = max(1, cfg.seuil_base_parcel(tp) + eff_red - bleus + spec.mod_seuil)
-        can_hurt = is_chg or obs.parcel_arbres(r_m, tp) >= 1 or mt_m == MACHINE_BULLDOZER
-        if tot_d < seuil_tp and can_hurt:
-            return False
-    return True
+    return not _machine_rank_uncovered(r_m, mt_m, lec)
 
 
 def estimate_expected_gardien_triggers(
@@ -1170,34 +1334,48 @@ def score_tile_construction_trees(
     trig_vals: tuple[float, ...],
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
 ) -> float:
-    """Valeur en équivalent-arbres de la construction d'une tuile de lisière en v7.0."""
+    """Valeur en équivalent-arbres de la construction d'une tuile de lisière en v7.0/v7.3."""
     fam, _, _ = SYNERGY_META[tile_id]
     tour = obs.tour
     late_decay = 1.0 if tour <= 5 else (0.65 if tour == 6 else 0.35)
     tile_active = is_tile_text_active(cfg, tile_id)
 
     if fam == FAMILLE_REVE:
-        if obs.post_early_victory:
-            struct_v = (0.30 if tile_active else 0.15) * late_decay
+        sommeil_closed_v73 = cfg.early_end_mode == EARLY_END_V7_3 and obs.count_rooted_reves() >= 1
+        if obs.post_early_victory or sommeil_closed_v73:
+            struct_v = (0.35 if tile_active else 0.15) * late_decay
         else:
             reves_on_track = sum(1 for t in obs.piste_tactiques if is_reve_code(t.code))
             target_reves = max(1, cfg.total_reves_partie)
             if not tile_active:
-                sat = 1.0 if reves_on_track == 0 else (0.78 if reves_on_track == 1 else 0.40)
+                sat = 1.0 if reves_on_track == 0 else (0.78 if reves_on_track < target_reves else 0.40)
                 struct_v = weights.lisiere_reve_struct * sat * late_decay
             else:
-                sat = 1.15 if reves_on_track == 0 else (0.95 if reves_on_track < target_reves else 0.50)
+                if cfg.early_end_mode == EARLY_END_V7_3 and reves_on_track == target_reves - 1:
+                    sat = 1.08
+                else:
+                    sat = (
+                        1.15
+                        if reves_on_track == 0
+                        else (0.95 if reves_on_track < target_reves else 0.50)
+                    )
                 struct_v = weights.lisiere_reve_struct * sat * (0.48 if tour >= 7 else 1.0)
     elif fam == FAMILLE_CROISSANCE:
         struct_v = weights.lisiere_croissance_struct * late_decay
     else:
         g_on_track = obs.count_gardiens_on_track()
         req_eveil = cfg.nb_animaux_sauvages + 1
+        g_progress = (
+            (g_on_track + obs.count_rooted_gardiens())
+            if cfg.early_end_mode == EARLY_END_V7_3
+            else g_on_track
+        )
+        max_t_ev = 6 if cfg.early_end_mode == EARLY_END_V7_3 else 7
         if (
             not obs.post_early_victory
             and cfg.nb_animaux_sauvages >= 1
-            and g_on_track < req_eveil
-            and tour <= 7
+            and g_progress < req_eveil
+            and tour <= max_t_ev
         ):
             struct_v = weights.lisiere_gardien_eveil_struct * (1.15 if tour >= 4 else 1.0)
         elif tile_active:
@@ -1244,43 +1422,82 @@ def score_tile_recall_trees(
     p_max = cfg.p_max
     tour = obs.tour
     fam, _, num = SYNERGY_META[tile_id]
+    is_v73_ends = cfg.early_end_mode == EARLY_END_V7_3
 
+    # Toujours interdire d'arracher un Rêve sur lequel un Défenseur d'activation vient d'être posé
+    if fam == FAMILLE_REVE:
+        for rk_i, t_sl in enumerate(obs.piste_tactiques):
+            if is_reve_code(t_sl.code) and t_sl.tile_id == tile_id:
+                if obs.reve_activation_defenders(rk_i + 1) >= 1:
+                    return -2.5
+                break
+
+    eveil_v73_bonus = 0.0
+    allow_zero_stump_eveil_recall = False
     if not obs.post_early_victory and tour <= 7:
         if fam == FAMILLE_REVE and cfg.nb_peuples_oniriques >= 1:
-            req_som = 2 if cfg.nb_peuples_oniriques == 1 else 3
-            reves_on_track = 0
-            reve_rank_1_6 = 0
-            for rk_i, t_sl in enumerate(obs.piste_tactiques):
-                if is_reve_code(t_sl.code):
-                    reves_on_track += 1
-                    if t_sl.tile_id == tile_id:
-                        reve_rank_1_6 = rk_i + 1
-            if reve_rank_1_6 > 0 and obs.reve_activation_defenders(reve_rank_1_6) >= 1:
-                return -2.5
-            reves_uncon = sum(
-                1
-                for idx_l in range(2 * n)
-                if obs.lisiere_tile_info(idx_l)[1] == LISIERE_UNCONSTRUCTED
-                and SYNERGY_META[cfg.lisiere_slots[idx_l]][0] == FAMILLE_REVE
-            )
-            if tour >= 5 and (reves_on_track <= req_som or (0 < reve_rank_1_6 <= req_som)):
-                return -2.5
-            if reves_on_track + reves_uncon <= req_som:
-                return -1.85
+            if is_v73_ends:
+                # En v7.3, le Sommeil du Patron exige 100 % des Rêves (2 ou 4) : en rappeler 1 seul le ferme définitivement !
+                if obs.count_rooted_reves() == 0:
+                    reves_uncon = sum(
+                        1
+                        for idx_l in range(2 * n)
+                        if obs.lisiere_tile_info(idx_l)[1] == LISIERE_UNCONSTRUCTED
+                        and SYNERGY_META[cfg.lisiere_slots[idx_l]][0] == FAMILLE_REVE
+                    )
+                    if tour <= 6 or reves_uncon <= 1:
+                        return -2.5
+            else:
+                req_som = 2 if cfg.nb_peuples_oniriques == 1 else 3
+                reves_on_track = 0
+                reve_rank_1_6 = 0
+                for rk_i, t_sl in enumerate(obs.piste_tactiques):
+                    if is_reve_code(t_sl.code):
+                        reves_on_track += 1
+                        if t_sl.tile_id == tile_id:
+                            reve_rank_1_6 = rk_i + 1
+                reves_uncon = sum(
+                    1
+                    for idx_l in range(2 * n)
+                    if obs.lisiere_tile_info(idx_l)[1] == LISIERE_UNCONSTRUCTED
+                    and SYNERGY_META[cfg.lisiere_slots[idx_l]][0] == FAMILLE_REVE
+                )
+                if tour >= 5 and (reves_on_track <= req_som or (0 < reve_rank_1_6 <= req_som)):
+                    return -2.5
+                if reves_on_track + reves_uncon <= req_som:
+                    return -1.85
 
         elif fam == FAMILLE_GARDIEN and cfg.nb_animaux_sauvages >= 1:
             req_ev = cfg.nb_animaux_sauvages + 1
-            g_on_track = obs.count_gardiens_on_track()
-            g_uncon = sum(
-                1
-                for idx_l in range(2 * n)
-                if obs.lisiere_tile_info(idx_l)[1] == LISIERE_UNCONSTRUCTED
-                and SYNERGY_META[cfg.lisiere_slots[idx_l]][0] == FAMILLE_GARDIEN
-            )
-            if tour >= 5 and not obs.tour_marker_tilted and g_on_track <= req_ev:
-                return -2.5
-            if g_on_track + g_uncon <= req_ev:
-                return -1.35
+            if is_v73_ends:
+                # En v7.3, l'Éveil de la Forêt exige >= a + 1 Gardiens déjà retournés en Repousse !
+                queued_g = sum(
+                    1
+                    for idx_l in range(2 * n)
+                    if idx_l != slot_idx
+                    and obs.lisiere_tile_info(idx_l)[1] == LISIERE_CONSTRUCTED
+                    and obs.lisiere_tile_info(idx_l)[2] >= 2
+                    and SYNERGY_META[cfg.lisiere_slots[idx_l]][0] == FAMILLE_GARDIEN
+                )
+                eff_rt_g = obs.count_rooted_gardiens() + queued_g
+                if eff_rt_g < req_ev:
+                    if eff_rt_g + 1 == req_ev:
+                        eveil_v73_bonus = 1.45
+                        allow_zero_stump_eveil_recall = tour >= 2
+                    else:
+                        eveil_v73_bonus = 0.72
+            else:
+                g_on_track = obs.count_gardiens_on_track()
+                g_uncon = sum(
+                    1
+                    for idx_l in range(2 * n)
+                    if obs.lisiere_tile_info(idx_l)[1] == LISIERE_UNCONSTRUCTED
+                    and SYNERGY_META[cfg.lisiere_slots[idx_l]][0] == FAMILLE_GARDIEN
+                )
+                if tour >= 5 and not obs.tour_marker_tilted and g_on_track <= req_ev:
+                    return -2.5
+                if g_on_track + g_uncon <= req_ev:
+                    return -1.35
 
     unclaimed_sch = [0] * n
     standing_arb = [0] * n
@@ -1319,7 +1536,7 @@ def score_tile_recall_trees(
     imm_vois = min(cap_vois, unclaimed_sch[s_vois]) if (cap_vois > 0 and s_vois is not None) else 0
     immediate_trees = float(imm_orig + imm_vois)
 
-    if immediate_trees <= 0.0 and tour <= 5:
+    if immediate_trees <= 0.0 and tour <= 5 and not allow_zero_stump_eveil_recall:
         return -0.60
 
     future_trees = 0.0
@@ -1331,24 +1548,34 @@ def score_tile_recall_trees(
         if rem_cap_v > 0 and s_vois is not None and standing_arb[s_vois] >= 2:
             future_trees += 0.26 * min(float(rem_cap_v), 0.5 * float(8 - tour))
 
-    gross_repousse = immediate_trees + future_trees
+    # Bonus défensif d'immunisation contre Le Patron si le gouverneur sait son rayon inspecté
+    patron_imm_b = 0.0
+    if (
+        cfg.patron_enabled
+        and immediate_trees >= 1.0
+        and s_orig is not None
+        and s_orig == obs.observer_seat
+        and obs.hand_of(obs.observer_seat).card == CARD_PATRON
+    ):
+        patron_imm_b = 0.45
+
+    gross_repousse = immediate_trees + future_trees + eveil_v73_bonus + patron_imm_b
     if gross_repousse <= 0.15:
         return -0.40
 
     rem_turns_inc = max(1, 9 - tour)
     imminent_early_win = False
-    if not obs.post_early_victory and 5 <= tour <= 7:
-        if cfg.nb_peuples_oniriques >= 1:
-            req_s = 2 if cfg.nb_peuples_oniriques == 1 else 3
-            if all(is_reve_code(obs.tactique_code_bugs(i)[0]) for i in range(req_s)):
-                imminent_early_win = True
-        if (
-            not imminent_early_win
-            and cfg.nb_animaux_sauvages >= 1
-            and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
+    if not obs.post_early_victory and cfg.early_end_min_tour() <= tour <= 7 and (
+        obs.is_sommeil_pattern_met()
+        or obs.is_eveil_gardiens_pattern_met()
+        or (
+            is_v73_ends
+            and fam == FAMILLE_GARDIEN
+            and eveil_v73_bonus >= 1.30
             and not obs.tour_marker_tilted
-        ):
-            imminent_early_win = True
+        )
+    ):
+        imminent_early_win = True
     eff_rem_turns = 1 if imminent_early_win else rem_turns_inc
 
     tile_active = is_tile_text_active(cfg, tile_id)
@@ -1360,7 +1587,11 @@ def score_tile_recall_trees(
         )
         per_turn_loss = (0.42 if tile_active else 0.28) + (0.45 if nid_defended else 0.0)
     elif fam == FAMILLE_REVE:
-        per_turn_loss = 0.36 if tile_active else 0.22
+        if obs.post_early_victory:
+            is_passive_law = tile_active and tile_id in ("R7", "R8")
+            per_turn_loss = 0.36 if is_passive_law else (0.20 if tile_active else 0.12)
+        else:
+            per_turn_loss = 0.36 if tile_active else 0.22
     else:
         allowed_ic = GARDIEN_ALLOWED_ICONS.get(tile_id, ())
         ic_bonus = max((trig_vals[c_i - 1] for c_i in allowed_ic), default=0.12)
@@ -1416,10 +1647,23 @@ def score_lisiere_marginal_trees(
             )
         if is_held:
             return max(0.0, weights.recall_solo_held_base + 0.30 * max(0.0, net_recall))
-        if net_recall < 0.35 or (obs.tour <= 4 and net_recall < 1.30):
+        v73_eveil_push = (
+            cfg.early_end_mode == EARLY_END_V7_3
+            and not obs.post_early_victory
+            and SYNERGY_META[tile_id][0] == FAMILLE_GARDIEN
+            and cfg.nb_animaux_sauvages >= 1
+            and obs.count_rooted_gardiens() < cfg.nb_animaux_sauvages + 1
+        )
+        early_recall_guard = (
+            not obs.post_early_victory
+            and not v73_eveil_push
+            and obs.tour <= 4
+            and net_recall < 1.30
+        )
+        if net_recall < 0.35 or early_recall_guard:
             return 0.05
         per_def = 0.55 * (net_recall + lib_bonus + waiting_lift_b)
-        late_b = 0.28 if obs.tour >= 7 else 0.0
+        late_b = 0.28 if (obs.tour >= 7 or obs.post_early_victory) else 0.0
         if belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg):
             return weights.recall_open_covered_base + 1.05 * per_def + late_b
         return weights.recall_open_default_base + 0.65 * per_def
@@ -1501,7 +1745,7 @@ def score_reve_marginal_trees(
     is_first_defender: bool = False,
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
 ) -> float:
-    """Valeur en équivalent-arbres d'une pose sur le Rêve en case `case_c` en v7.0."""
+    """Valeur en équivalent-arbres d'une pose sur le Rêve en case `case_c` en v7.0/v7.3."""
     if obs.reve_at_case(case_c) <= 0:
         return 0.0
 
@@ -1525,6 +1769,7 @@ def score_reve_marginal_trees(
     allies = max(0, total_on_case - own_cur)
 
     # Bonus de glissement Chant (H) : en v7.0, un Rêve défendu avec Chant glisse même à 0 étouffement !
+    sommeil_closed_v73 = cfg.early_end_mode == EARLY_END_V7_3 and obs.count_rooted_reves() >= 1
     chant_bonus = 0.0
     if (
         cfg.accessories_enabled
@@ -1535,7 +1780,7 @@ def score_reve_marginal_trees(
     ):
         chant_bonus = (
             0.20
-            if obs.post_early_victory
+            if (obs.post_early_victory or sommeil_closed_v73)
             else weights.reve_chant_glide_trees * (1.45 if obs.tour >= 4 else 0.90)
         )
 
@@ -1598,14 +1843,8 @@ def score_reve_marginal_trees(
             saved_trees += weights.charge_penalty_for_tour(obs.tour)
         saved_trees += trig_reve_b + chant_bonus
 
-        # En Acte 2 avec Éveil disponible, étouffer sa propre frappe évite de basculer le marqueur de Tour !
-        if (
-            not obs.post_early_victory
-            and 5 <= obs.tour <= 7
-            and cfg.nb_animaux_sauvages >= 1
-            and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
-            and any_breach
-        ):
+        # Avec Éveil disponible, étouffer sa propre frappe évite de basculer le marqueur de Tour !
+        if not obs.post_early_victory and any_breach and obs.is_eveil_gardiens_victory():
             saved_trees *= 1.55
 
         flex = (
@@ -1631,12 +1870,14 @@ def score_reve_marginal_trees(
             proactive += 0.40
         return proactive + (0.25 if is_held else 0.0)
 
+    head_cap = max(2, cfg.sommeil_required_reves()) if cfg.early_end_mode == EARLY_END_V7_3 else 2
     if (
         not obs.post_early_victory
+        and not sommeil_closed_v73
         and is_first_defender
-        and case_c <= 2
+        and case_c <= head_cap
         and allies == 0
-        and obs.tour >= 5
+        and obs.tour >= cfg.early_end_min_tour()
         and belief.drew_sabotage_or_none
     ):
         p_rk = belief.reve_open_prob_by_rank[case_c - 1]

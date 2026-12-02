@@ -27,6 +27,7 @@ from engine.primitives import GameOver
 from engine.state import (
     CARD_ECAILLE,
     CARD_NONE,
+    CARD_PATRON,
     CARD_SABOTAGE,
     DEPOT_CAP,
     DUEL_NONE,
@@ -36,6 +37,7 @@ from engine.state import (
     MACHINE_STATUS_RETIRED,
     MAX_ECAILLES,
     MAX_SABOTAGES_FINIS,
+    PATRON_CASE_TARGETED,
     PEUPLES_ORDER,
     PIEGE_ACTIF,
     PIEGE_AUCUN,
@@ -49,6 +51,7 @@ from engine.state import (
     STEP_5_1_TACTIQUES,
     STEP_5_2_RATISSAGE,
     STEP_5_3_END_CHECK,
+    STEP_6_2_EVOLUTION,
     TRACK_LEN,
     GameConfig,
     GameState,
@@ -215,6 +218,24 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
         f"Trop d'Écailles dans sac+mains : {pooled_cards.count(CARD_ECAILLE)} > {state.ecaille_deck_count}"
     )
     in_oiseau_draw = pending_decision_type == DEC_OISEAU_CHOIX_JETON_1_1
+    if not cfg.patron_enabled:
+        assert pooled_cards.count(CARD_PATRON) == 0, "CARD_PATRON présent alors que patron_enabled=False"
+    elif (
+        state.deck_len > 0
+        and STEP_1_2_DEAL < state.step < STEP_6_2_EVOLUTION
+        and not in_oiseau_draw
+    ):
+        patron_beside_ray = (
+            1
+            if (
+                state.patron_case_this_turn == PATRON_CASE_TARGETED
+                and state.patron_extracted_count >= 1
+            )
+            else 0
+        )
+        assert pooled_cards.count(CARD_PATRON) + patron_beside_ray == 1, (
+            f"Conservation du Patron violée : pooled={pooled_cards.count(CARD_PATRON)}, beside={patron_beside_ray}"
+        )
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             mc = machine_card_code(r, mt)
@@ -290,12 +311,21 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
         else:
             mode = 4
 
+        rules_preset = "NONE"
+        cont_t8 = False
         if mode == 4:
             m4_idx = game_idx - t4
             assise = _ALL_197_ASSISES[m4_idx % len(_ALL_197_ASSISES)]
             n_players = assise.n_players
             peuples = assise.peuples
-            reglette_profile = _REGLETTE_CYCLE[(m4_idx // len(_ALL_197_ASSISES)) % len(_REGLETTE_CYCLE)]
+            if m4_idx >= len(_ALL_197_ASSISES) * len(_REGLETTE_CYCLE):
+                reglette_profile = PROFIL_A_V7
+                rules_preset = "V7_3"
+                cont_t8 = (m4_idx % 2) == 1
+            else:
+                reglette_profile = _REGLETTE_CYCLE[
+                    (m4_idx // len(_ALL_197_ASSISES)) % len(_REGLETTE_CYCLE)
+                ]
         else:
             n_players = 3 + (game_idx % 4)
             tables_n = _ALL_TABLES_BY_N[n_players]
@@ -314,6 +344,8 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             exp_seed=900_000 + mode * 10_000 + (5_000 if symmetric_core_only else 0),
             rep_id=game_idx,
             max_revision_passes=0 if bot_sel < 3 else 3,
+            rules_preset=rules_preset,
+            continue_after_early_victory=cont_t8,
         )
 
         state = GameState(cfg)
@@ -380,17 +412,18 @@ def run_fuzzer(total_games: int = 1000, workers: int | None = None) -> tuple[flo
     if n_workers <= 1 or total_games < 200:
         _fuzz_range((0, total_games, total_games))
     else:
-        chunk = total_games // n_workers
-        rem = total_games % n_workers
+        n_chunks = min(total_games, max(n_workers * 8, 16))
+        chunk = total_games // n_chunks
+        rem = total_games % n_chunks
         chunks: list[tuple[int, int, int]] = []
         cur = 0
-        for w in range(n_workers):
+        for w in range(n_chunks):
             nxt = cur + chunk + (1 if w < rem else 0)
             if nxt > cur:
                 chunks.append((cur, nxt, total_games))
             cur = nxt
-        with multiprocessing.Pool(processes=len(chunks)) as pool:
-            done = sum(pool.map(_fuzz_range, chunks))
+        with multiprocessing.Pool(processes=n_workers) as pool:
+            done = sum(pool.imap_unordered(_fuzz_range, chunks))
         assert done == total_games
 
     elapsed = time.perf_counter() - t0

@@ -28,8 +28,10 @@ from engine.rng import SRC_DICE, rand_u64, roll_d6
 from engine.state import (
     CARD_ECAILLE,
     CARD_NONE,
+    CARD_PATRON,
     CARD_SABOTAGE,
     DEPOT_CAP,
+    EARLY_END_V7_3,
     LISIERE_CONSTRUCTED,
     LISIERE_ROOTED,
     MACHINE_ABATTEUSE,
@@ -37,6 +39,7 @@ from engine.state import (
     MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RATISSAGE,
     MACHINE_STATUS_RETIRED,
+    PATRON_CASE_TARGETED,
     PIEGE_ACTIF,
     REPOUSSE_MODE_PAID_2DEF,
     STEP_2_1_DEF1,
@@ -78,12 +81,12 @@ def determinize_state_from_obs(
     *,
     excluded_other_cards: Sequence[int] = (),
 ) -> GameState:
-    """Construit un monde déterminisé cohérent avec `obs` à conservation exacte des cartes v7.0.
+    """Construit un monde déterminisé cohérent avec `obs` à conservation exacte des cartes v7.0/v7.3.
 
     Garanties :
     - Isolation stricte : deux états `s1`, `s2` produisant la même `PlayerObservation`
       engendrent des octets `raw_used_bytes()` strictement identiques (y compris choix de dé O).
-    - Conservation exacte du multi-ensemble total (Machines normales + Sabotages + Écailles) :
+    - Conservation exacte du multi-ensemble total (Machines normales + Sabotages + Écailles + Patron) :
       toutes les mains connues (et cartes en main d'arbitrage Oiseau `excluded_other_cards`)
       sont soustraites, les mains inconnues sont tirées sans remise, et le reliquat exact
       compose le sac restant.
@@ -109,7 +112,7 @@ def determinize_state_from_obs(
         continue_after_early_victory=(cfg.continue_after_early_victory and obs.post_early_victory),
     )
 
-    # 1. Multi-ensemble exact de toutes les cartes du cycle courant (Machines normales + Sabotages + Écailles)
+    # 1. Multi-ensemble exact de toutes les cartes du cycle courant (Machines + Sabotages + Écailles + Patron)
     remaining_pool: list[int] = []
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
@@ -118,6 +121,14 @@ def determinize_state_from_obs(
                 remaining_pool.append(machine_card_code(r, mt))
     remaining_pool.extend([CARD_SABOTAGE] * obs.sabotage_deck_count)
     remaining_pool.extend([CARD_ECAILLE] * obs.ecaille_deck_count)
+
+    patron_on_table_beside_ray = (
+        cfg.patron_enabled
+        and obs.patron_case_this_turn == PATRON_CASE_TARGETED
+        and obs.patron_extracted_count >= 1
+    )
+    if cfg.patron_enabled and not patron_on_table_beside_ray:
+        remaining_pool.append(CARD_PATRON)
 
     for c_ex in excluded_other_cards:
         if c_ex in remaining_pool:
@@ -164,6 +175,8 @@ def determinize_state_from_obs(
         for idx_p, c_code in enumerate(remaining_pool):
             if c_code in (CARD_SABOTAGE, CARD_ECAILLE):
                 w = sab_weight
+            elif c_code == CARD_PATRON:
+                w = 1.0
             else:
                 r_u, mt_u = unpack_machine_card(c_code)
                 pos_u, _ = obs.machine_pos_status(r_u, mt_u)
@@ -201,7 +214,7 @@ def determinize_state_from_obs(
                 continue
             d1 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2)
             d2 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2 + 1)
-            if c_draw in (CARD_SABOTAGE, CARD_ECAILLE):
+            if c_draw in (CARD_SABOTAGE, CARD_ECAILLE, CARD_PATRON):
                 det.set_player_hand(s, c_draw, d1, d2, 0, 0)
             else:
                 lec_m = min(d1, d2)
@@ -214,7 +227,7 @@ def determinize_state_from_obs(
     if not obs.paravents_ouverts and seat_o is not None and seat != seat_o:
         det.set_oiseau_chose_d2(False)
 
-    # 4. Reconstruire le sac restant exact (Machines + Sabotages + Écailles hors mains)
+    # 4. Reconstruire le sac restant exact (Machines + Sabotages + Écailles + Patron hors mains)
     orig_sab_deck = obs.sabotage_deck_count
     orig_sab_pend = obs.sabotage_pending_count
     orig_ec_deck = obs.ecaille_deck_count
@@ -227,6 +240,8 @@ def determinize_state_from_obs(
     det.sabotage_pending_count = orig_sab_pend
     det.ecaille_pending_count = orig_ec_pend
 
+    if patron_on_table_beside_ray:
+        det.remove_machine_card_from_deck_if_present(CARD_PATRON)
     for s in obs.iter_hand_seats():
         c_held, _, _, _, _ = det.get_player_hand(s)
         if c_held != CARD_NONE:
@@ -244,7 +259,7 @@ def determinize_state_from_obs(
 
 
 def evaluate_turn_state_trees(state: GameState) -> float:
-    """Évalue un état de fin de tour v7.0 (non terminal) en espérance d'arbres finaux."""
+    """Évalue un état de fin de tour v7.0/v7.3 (non terminal) en espérance d'arbres finaux."""
     cfg = state.cfg
     n = cfg.n_players
     p_max = cfg.p_max
@@ -294,6 +309,7 @@ def evaluate_turn_state_trees(state: GameState) -> float:
 
     if cfg.mode >= 2:
         post_ev = state.post_early_victory
+        paid_recall_mode = cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
         for slot_idx in range(2 * n):
             st_l, _ = state.get_lisiere_tile_state(slot_idx)
             tid_l = cfg.lisiere_slots[slot_idx]
@@ -323,16 +339,29 @@ def evaluate_turn_state_trees(state: GameState) -> float:
                     if s_vois is not None
                     else 0
                 )
-                assets += 0.90 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
-        if not post_ev:
+                w_rt = 0.25 if paid_recall_mode else 0.90
+                assets += w_rt * float(min(sch_o, a_orig) + min(sch_v, a_vois))
+        sommeil_open = (not post_ev) and (
+            cfg.early_end_mode != EARLY_END_V7_3 or state.count_rooted_reves() == 0
+        )
+        if sommeil_open:
             for rk in range(TRACK_LEN):
                 if is_reve_code(state.get_tactique_at_rank(rk)):
                     assets += 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN)
         if cfg.nb_animaux_sauvages >= 1:
             g_cnt = state.count_gardiens_on_track()
-            assets += (0.12 if post_ev else 0.28) * float(g_cnt)
-            if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
-                assets += 0.85
+            if cfg.early_end_mode == EARLY_END_V7_3:
+                assets += 0.16 * float(g_cnt)
+                if not post_ev and rem_turns > 0:
+                    rt_g = state.count_rooted_gardiens()
+                    req_ev = cfg.nb_animaux_sauvages + 1
+                    assets += 0.28 * float(min(rt_g, req_ev))
+                    if rt_g >= req_ev:
+                        assets += 0.85
+            else:
+                assets += (0.12 if post_ev else 0.28) * float(g_cnt)
+                if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
+                    assets += 0.85
 
     return cur_trees + assets - future_loss - machine_pressure
 
