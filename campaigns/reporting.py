@@ -825,29 +825,52 @@ def build_executive_digest(
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         v70_r = exec_d.get("v70_reglette_comparison")
         if isinstance(v70_r, dict) and isinstance(v70_r.get("profiles"), dict):
-            v70_c = dict(v70_r)
-            profs_c: dict[str, Any] = {}
-            for pk, pv in v70_r["profiles"].items():
-                if isinstance(pv, dict):
-                    pv_c = {
+            if len(v70_r["profiles"]) <= 1 and ("v73_diagnostics" in exec_d or "v72_diagnostics" in exec_d):
+                exec_d.pop("v70_reglette_comparison", None)
+            else:
+                v70_c = dict(v70_r)
+                profs_c: dict[str, Any] = {}
+                for pk, pv in v70_r["profiles"].items():
+                    if isinstance(pv, dict):
+                        pv_c = {
+                            k: v
+                            for k, v in pv.items()
+                            if k
+                            in (
+                                "reference_bot",
+                                "global_ref_bot",
+                                "dispersion",
+                                "gap_3j_6j_pts",
+                                "planner_advantage",
+                                "ockham_gt90",
+                                "official_heart_thresholds",
+                                "diagnostic_ergonomy_indicators",
+                                "thresholds_summary",
+                            )
+                        }
+                        profs_c[pk] = pv_c
+                v70_c["profiles"] = profs_c
+                exec_d["v70_reglette_comparison"] = v70_c
+        v73_cf_parent = exec_d.get("v73_diagnostics")
+        if (
+            len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes
+            and isinstance(v73_cf_parent, dict)
+        ):
+            v73_cf_slim = dict(v73_cf_parent)
+            cf_raw = v73_cf_slim.get("counterfactual_t8")
+            if isinstance(cf_raw, dict) and isinstance(cf_raw.get("by_bot"), dict):
+                cf_c = dict(cf_raw)
+                cf_c["by_bot"] = {
+                    bk: {
                         k: v
-                        for k, v in pv.items()
-                        if k
-                        in (
-                            "reference_bot",
-                            "global_ref_bot",
-                            "dispersion",
-                            "gap_3j_6j_pts",
-                            "planner_advantage",
-                            "ockham_gt90",
-                            "official_heart_thresholds",
-                            "diagnostic_ergonomy_indicators",
-                            "thresholds_summary",
-                        )
+                        for k, v in bv.items()
+                        if k in ("n_games", "mean_arbres", "pct_gain_arbres_gt0", "pct_perte_arbres_lt0")
                     }
-                    profs_c[pk] = pv_c
-            v70_c["profiles"] = profs_c
-            exec_d["v70_reglette_comparison"] = v70_c
+                    for bk, bv in cf_raw["by_bot"].items()
+                    if isinstance(bv, dict)
+                }
+                v73_cf_slim["counterfactual_t8"] = cf_c
+                exec_d["v73_diagnostics"] = v73_cf_slim
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         ms = exec_d.get("modular_study")

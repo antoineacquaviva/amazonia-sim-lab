@@ -1175,8 +1175,8 @@ def test_v7_3_campaign_pipeline_end_to_end_tmp_path(
     prod_manifest = json.loads(prod_manifest_path.read_text(encoding="utf-8"))
     prod_plan = resolve_manifest_plan(prod_manifest)
     assert len(prod_plan["profile_variants"]) == 1
-    # 197 assises * (4 bots * 20 reps + 1 bot B3 * 4 reps) = 197 * 84 = 16 548 parties (33 096 lectures d'horizon)
-    assert prod_plan["total_games"] == 16548
+    # 197 assises * (4 bots * 60 reps + 1 bot B3 * 12 reps) = 197 * 252 = 49 644 parties (99 288 lectures d'horizon)
+    assert prod_plan["total_games"] == 49644
 
     traces_file = tmp_path / "docs_traces" / "traces_test_v73_e2e_tmp.jsonl"
     if traces_file.exists():
