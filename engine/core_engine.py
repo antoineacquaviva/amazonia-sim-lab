@@ -76,7 +76,6 @@ from engine.state import (
     DUEL_NONE,
     EARLY_CLOSURE_EVEIL,
     EARLY_CLOSURE_SOMMEIL,
-    EARLY_END_V7_3,
     FACE_DEFINITIF,
     FACE_REFLEXION,
     FAMILLE_CROISSANCE,
@@ -130,10 +129,12 @@ from engine.state import (
     GameState,
     TactiqueSpec,
     ignores_blue_in_charge_mode,
+    is_eveil_rooted_mode,
     is_reve_code,
     is_systematic_charge_mode,
     is_tactique_charge,
     is_tactique_code,
+    is_v7_4_early_end_mode,
     machine_card_code,
 )
 
@@ -593,12 +594,8 @@ def _list_legal_targets_impl(
             if not state.is_route_forestiere(r, p):
                 targets.append(f_row[p])
 
-    # 2. Tuiles de Synergie en frontière (construction si plaçable INV-15, ou rappel payant en Repousse v7.2)
+    # 2. Tuiles de Synergie en frontière (construction si plaçable INV-15, ou rappel payant en Repousse v7.2/v7.4)
     if state.cfg.mode >= 2:
-        paid_recall = (
-            state.cfg.enracinement_enabled
-            and state.cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
-        )
         for slot_idx in lis_slots:
             st, nb = state.get_lisiere_tile_state(slot_idx)
             cand_l = _LIS_TARGETS[slot_idx]
@@ -607,7 +604,7 @@ def _list_legal_targets_impl(
             if nb >= 2:
                 continue
             if (st == LISIERE_UNCONSTRUCTED and is_tile_placeable(state, slot_idx)) or (
-                paid_recall and st == LISIERE_CONSTRUCTED
+                st == LISIERE_CONSTRUCTED and state.can_recall_lisiere_slot(slot_idx)
             ):
                 targets.append(cand_l)
 
@@ -910,7 +907,7 @@ def lock_all_def2_in_place(state: GameState) -> None:
                     and state.cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
                 )
                 req_ev = state.cfg.nb_animaux_sauvages + 1
-                if state.cfg.early_end_mode == EARLY_END_V7_3:
+                if is_eveil_rooted_mode(state.cfg.early_end_mode):
                     rooted_delta = 0
                     if paid_recall:
                         for idx in range(2 * state.cfg.n_players):
@@ -1356,6 +1353,7 @@ def _dismantle_patron_ray_tiles(state: GameState, ray: int) -> int:
         state.set_lisiere_tile_state(slot_idx, LISIERE_UNCONSTRUCTED, 0)
 
         broke_head_reve = False
+        was_rank_1 = False
         if fam == FAMILLE_GARDIEN:
             for c in range(1, TRACK_LEN + 1):
                 if state.get_gardien_at_case(c)[0] == num:
@@ -1366,6 +1364,8 @@ def _dismantle_patron_ray_tiles(state: GameState, ray: int) -> int:
         elif fam == FAMILLE_REVE:
             rank_r = state.find_tactique_rank(TILE_R_BASE + num)
             if rank_r is not None:
+                if rank_r == 0:
+                    was_rank_1 = True
                 if req_som > 0 and rank_r < req_som:
                     broke_head_reve = True
                 state.set_tactique_at_rank(rank_r, rank_r + 1)
@@ -1379,7 +1379,11 @@ def _dismantle_patron_ray_tiles(state: GameState, ray: int) -> int:
         dismantled += 1
         if trk is not None and hasattr(trk, "on_patron_tile_dismantled"):
             trk.on_patron_tile_dismantled(
-                tid, fam, state.tour, broke_head_reve=broke_head_reve
+                tid,
+                fam,
+                state.tour,
+                broke_head_reve=broke_head_reve,
+                was_rank_1=was_rank_1,
             )
 
     if (
@@ -3536,6 +3540,16 @@ def _advance_main_step(state: GameState) -> DecisionRequest | GameOver | None:
                     )
                     if orphan_recalls > 0:
                         trk_or.on_repousse_recall_orphan(orphan_recalls, tour=state.tour)
+                    if (
+                        is_v7_4_early_end_mode(state.cfg.early_end_mode)
+                        and not state.post_early_victory
+                        and 1 <= state.tour <= 7
+                        and state.cfg.nb_peuples_oniriques >= 1
+                        and state.count_rooted_reves() == state.cfg.sommeil_required_reves() - 1
+                        and is_reve_code(state.get_tactique_at_rank(0))
+                        and hasattr(trk_or, "on_sommeil_rank1_waiting_turn")
+                    ):
+                        trk_or.on_sommeil_rank1_waiting_turn(state.tour)
 
         # Toutes les constructions et rappels terminés -> résoudre le Dépôt de Sabotage avant ouverture
         req_dep = _resolve_depot_3_1(state)
@@ -3682,6 +3696,7 @@ def _begin_single_recall_3_1(state: GameState, slot_idx: int, nb: int) -> Decisi
     fam, orig_code, num = SYNERGY_META[tile_id]
     gov = _governor_for_peuple(state, orig_code)
     reve_collisions = 0
+    reve_was_rank1 = False
 
     if fam == FAMILLE_GARDIEN:
         for c in range(1, TRACK_LEN + 1):
@@ -3691,6 +3706,7 @@ def _begin_single_recall_3_1(state: GameState, slot_idx: int, nb: int) -> Decisi
     elif fam == FAMILLE_REVE:
         rank_r = state.find_tactique_rank(TILE_R_BASE + num)
         if rank_r is not None:
+            reve_was_rank1 = rank_r == 0
             collided_defs = state.list_defenders_on_reve_case(rank_r + 1)
             for s_c, d_c in collided_defs:
                 state.mark_defender_waiting(s_c, d_c)
@@ -3711,6 +3727,7 @@ def _begin_single_recall_3_1(state: GameState, slot_idx: int, nb: int) -> Decisi
             tour=state.tour,
             famille=fam,
             reve_collisions=reve_collisions,
+            was_rank_1=reve_was_rank1,
         )
 
     if state.cfg.mode >= 3:
@@ -3853,14 +3870,19 @@ def _apply_nid_deploy_choice_4_2(
 ) -> bool:
     """Pose 1 Insecte produit en 4.2. Retourne True si le quota de rang libre M5 a été consommé."""
     kind = dest[0]
+    trk = _get_active_telemetry()
     if kind == "FORET":
         prim_creation_entite(
             state, "INSECTE", ray=int(dest[1]), p=int(dest[2]), count=1, light_trigger=False
         )
+        if trk is not None and hasattr(trk, "on_nid_deploy"):
+            trk.on_nid_deploy(is_bug=False)
         return False
     if kind == "BUG":
         rank_c = int(dest[1])
         prim_creation_entite(state, "BUG", p=rank_c, count=1, light_trigger=False)
+        if trk is not None and hasattr(trk, "on_nid_deploy"):
+            trk.on_nid_deploy(is_bug=True)
         used_m5 = False
         if m_num == 5 and m5_rank_avail:
             pos_info = state.get_nid_position(5)

@@ -1,0 +1,20 @@
+{
+  "schema_version": "7.0.0",
+  "campaign_name": "campagne_v7_4_probe_r7_curupira",
+  "description": "Sonde A/B appariée CRN sur R7 Le Curupira (Altération seule v7.3 vs choix exclusif Glisser d'1 rang libre vers la gauche ou Altérer 1 machine mobile) sur les 197 assises en v7.4 Intégral et Unifié",
+  "mode": 4,
+  "seed": 20261205,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "ALL_197_ASSISES",
+  "reps_per_assise": 40,
+  "bots": ["B2"],
+  "rules_preset": "V7_4_INTEGRAL",
+  "early_end_modes": ["V7_4_INTEGRAL", "V7_4_UNIFIED"],
+  "r7_modes": [false, true],
+  "reglette_profile": "PROFIL_A_V7",
+  "continue_after_early_victory": true,
+  "include_full_tile_metrics": true,
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

@@ -38,7 +38,6 @@ from engine.state import (
     DUEL_DEFI,
     DUEL_NONE,
     DUEL_TERRITOIRE_TENU,
-    EARLY_END_V7_3,
     LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -59,9 +58,11 @@ from engine.state import (
     GameState,
     PlayerObservation,
     ignores_blue_in_charge_mode,
+    is_eveil_rooted_mode,
     is_reve_code,
     is_tactique_charge,
     is_tactique_code,
+    is_v7_4_early_end_mode,
     machine_card_code,
     machine_threat_key_3_2,
     resolve_reve_rank_cancellations,
@@ -812,7 +813,7 @@ def compute_private_urgency(
         and cfg.nb_animaux_sauvages >= 1
         and (
             (1 <= obs.tour <= 7 and obs.count_rooted_gardiens() >= cfg.nb_animaux_sauvages + 1)
-            if cfg.early_end_mode == EARLY_END_V7_3
+            if is_eveil_rooted_mode(cfg.early_end_mode)
             else (
                 5 <= obs.tour <= 7
                 and obs.count_gardiens_on_track() >= cfg.nb_animaux_sauvages + 1
@@ -1175,6 +1176,15 @@ def select_humain_chaman_2_1(
     if target[0] == "REVE_ACTIVATION":
         case_r = int(target[1])
         r_num = obs.reve_at_case(case_r)
+        if (
+            is_v7_4_early_end_mode(cfg.early_end_mode)
+            and not obs.post_early_victory
+            and obs.tour <= 6
+            and obs.count_rooted_reves() < cfg.sommeil_required_reves()
+            and case_r == 2
+            and obs.reve_at_case(1) == 0
+        ):
+            return CHAMAN_CHANT
         if (
             r_num == 1
             and is_tile_text_active(cfg, "R1")

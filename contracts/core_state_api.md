@@ -52,10 +52,18 @@ zéro `import random`, zéro état global mutable).
 - `CHARGE_MODES: tuple[str, ...] = ...`
 - `EARLY_END_V7_0: str = 'V7_0'`
 - `EARLY_END_V7_3: str = 'V7_3'`
-- `EARLY_END_MODES: tuple[str, ...] = (EARLY_END_V7_0, EARLY_END_V7_3)`
+- `EARLY_END_V7_4_INTEGRAL: str = 'V7_4_INTEGRAL'`
+- `EARLY_END_V7_4_UNIFIED: str = 'V7_4_UNIFIED'`
+- `EARLY_END_MODES: tuple[str, ...] = ...`
 - `RULES_PRESET_NONE: str = 'NONE'`
 - `RULES_PRESET_V7_3: str = 'V7_3'`
-- `RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_NONE, RULES_PRESET_V7_3)`
+- `RULES_PRESET_V7_4: str = 'V7_4'`
+- `RULES_PRESET_V7_4_INTEGRAL: str = 'V7_4_INTEGRAL'`
+- `RULES_PRESET_V7_4_UNIFIED: str = 'V7_4_UNIFIED'`
+- `RULES_PRESETS: tuple[str, ...] = ...`
+- `SOMMEIL_CLOSING_ASAP: str = 'ASAP'`
+- `SOMMEIL_CLOSING_MAX_TREES: str = 'MAX_TREES'`
+- `SOMMEIL_CLOSING_POLICIES: tuple[str, ...] = (SOMMEIL_CLOSING_ASAP, SOMMEIL_CLOSING_MAX_TREES)`
 - `PATRON_CASE_NONE: int = 0`
 - `PATRON_CASE_TARGETED: int = 1`
 - `PATRON_CASE_GENERAL: int = 2`
@@ -143,6 +151,8 @@ zéro `import random`, zéro état global mutable).
 - `tactique_mode_for_rank(rank_1_6: int, tour: int) -> str` — Retourne 'CHARGE' ou 'ASSAUT' pour la case `1..6` au tour donné.
 - `is_systematic_charge_mode(charge_mode: str) -> bool` — Vrai si toute frappe réelle en Mode Charge octroie +1 Rouge même parée ou piégée (v7.2).
 - `ignores_blue_in_charge_mode(charge_mode: str) -> bool` — Vrai si les jetons Bleus sont ignorés en Mode Charge (Seuil = chiffre gravé pur, v7.2).
+- `is_v7_4_early_end_mode(early_end_mode: str) -> bool` — Vrai si le régime de Sommeil v7.4 (inhalation en Repousse au rang 1) est actif.
+- `is_eveil_rooted_mode(early_end_mode: str) -> bool` — Vrai si l'Éveil de la Forêt compte les Gardiens en Repousse (`v7.3` et `v7.4`).
 - `is_tactique_code(code: int) -> bool`
 - `is_reve_code(code: int) -> bool`
 - `code_to_tile_id(code: int) -> str`
@@ -190,6 +200,9 @@ Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions 
 - `patron_enabled: bool`
 - `early_end_mode: str`
 - `rules_preset: str`
+- `reve_recall_rank1_only: bool`
+- `r7_choice_slide_or_alter: bool`
+- `sommeil_closing_policy: str`
 - `p_max: int`
 - `dotation_arbres: tuple[int, ...]`
 - `lisiere_slots: tuple[str, ...]`
@@ -205,13 +218,14 @@ Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions 
 - `has_insectes_peuple: bool` — Vrai uniquement si le Peuple Insectes ('I') siège autour de la table (INV-17).
 - `accessories_enabled: bool` — Vrai si les accessoires 3+3 épurés sont actifs (Mode >= 2 sauf symmetric_core_only).
 - `enracinement_enabled: bool` — Vrai si la Repousse volontaire en frontière est active (Mode >= 2 sauf symmetric_core_only).
+- `is_reve_recall_rank1_only: bool` — Vrai si le rappel payant en Repousse d'un Rêve construit est restreint au rang 1 (v7.4).
 
 **Méthodes :**
 - `tactique_spec(self, code: int) -> TactiqueSpec` — Retourne le `TactiqueSpec` du rang `1..6` selon `self.reglette_profile`.
 - `seuil_base_parcel(self, p: int) -> int` — Retourne le Seuil de Parade gravé de la parcelle `p` selon `self.dotation_arbres`.
 - `parcel_token_cap(self, p: int) -> int` — Retourne le plafond physique Arbres+Souches de la parcelle `p` selon `self.dotation_arbres`.
-- `sommeil_required_reves(self) -> int` — Nombre de Rêves consécutifs en tête de piste requis pour le Sommeil (`0` si 0 Onirique).
-- `early_end_min_tour(self) -> int` — Premier tour autorisant la vérification des fins anticipées (`1` en v7.3, `5` en v7.0).
+- `sommeil_required_reves(self) -> int` — Nombre de Rêves requis pour le Sommeil (`0` si 0 Onirique ; `2/4` en v7.3/v7.4 Intégral, `2/3` en v7.0/v7.4 Unifié).
+- `early_end_min_tour(self) -> int` — Premier tour autorisant la vérification des fins anticipées (`1` en v7.3/v7.4, `5` en v7.0).
 - `can_place_defender_on_lisiere_status(self, status: int) -> bool` — Vrai si un Défenseur peut être posé sur une case frontière de statut `status` (construction ou rappel v7.2).
 - `seat_of_peuple(self, peuple_code: str) -> int | None` — Retourne le siège contrôlant ce Peuple, ou None s'il est absent de la table.
 - `profile_for_slot(self, slot_id: str) -> str | None` — Retourne le profil actif d'un emplacement (SLOT_BUG_CERVEAU=B ; Mode 3/4 : A ou NEUTRE).
@@ -285,6 +299,9 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `patron_enabled: bool`
 - `early_end_mode: str`
 - `rules_preset: str`
+- `reve_recall_rank1_only: bool`
+- `r7_choice_slide_or_alter: bool`
+- `sommeil_closing_policy: str`
 - `tour: int`
 - `step: int`
 - `paravents_ouverts: bool`
@@ -351,8 +368,9 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `machine_pos_status(self, r: int, m_type: int) -> tuple[int, int]`
 - `machine_effective_rouges(self, r: int, m_type: int) -> int`
 - `machine_bleus(self, r: int, m_type: int) -> int`
-- `is_sommeil_pattern_met(self) -> bool` — Vrai si la géométrie du Sommeil est réunie (v7.0 : 1–2 / 1–2–3 ; v7.3 : 100 % des Rêves 1–2 / 1–2–3–4).
-- `is_sommeil_victory(self) -> bool` — Sommeil du Patron/Contremaître (v7.0 : Tours 5–7 ; v7.3 : Tours 1–7).
+- `is_sommeil_pattern_met(self) -> bool` — Vrai si la condition du Sommeil est réunie (v7.0/v7.3 : tête de piste ; v7.4 : Rêves en Repousse).
+- `is_sommeil_victory(self) -> bool` — Sommeil du Patron/Contremaître (v7.0 : Tours 5–7 ; v7.3/v7.4 : Tours 1–7).
+- `can_recall_lisiere_slot(self, slot_idx: int) -> bool` — Vrai si la tuile construite `slot_idx` est une cible légale de rappel payant en Repousse.
 - `count_gardiens_on_track(self) -> int` — Nombre total de Gardiens actuellement présents sur la Piste des Gardiens (droits ou inclinés).
 - `count_rooted_gardiens(self) -> int` — Nombre total de tuiles Gardien retournées sur leur face Repousse autour de la table.
 - `count_rooted_reves(self) -> int` — Nombre total de tuiles Rêve retournées sur leur face Repousse autour de la table.
@@ -471,6 +489,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `place_defender_foret(self, seat: int, def_idx: int, r: int, p: int, face: int, *, couche: bool=False) -> None`
 - `place_defender_route_standing(self, seat: int, def_idx: int, r: int, p: int) -> None` — Pose un Défenseur DEBOUT sur la Route Forestière `(r, p)` (G7 Le Tapir v7.0).
 - `flip_defender2_to_definitif_in_place(self, seat: int) -> None`
+- `can_recall_lisiere_slot(self, slot_idx: int) -> bool` — Vrai si la tuile construite `slot_idx` est une cible légale de rappel payant en Repousse.
 - `place_defender_lisiere_tile(self, seat: int, def_idx: int, lisiere_slot_idx: int, face: int) -> None`
 - `count_reve_activation_defenders_at_case(self, case_1_6: int) -> int`
 - `count_reve_activation_consumed_at_case(self, case_1_6: int) -> int`
@@ -503,8 +522,8 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `set_machine_tokens(self, ray: int, m_type: int, rouges: int, bleus: int) -> None`
 - `machines_on_parcel(self, ray: int, p: int) -> list[int]`
 - `count_ratissage_on_ray(self, ray: int) -> int`
-- `is_sommeil_pattern_met(self) -> bool` — Vrai si les rangs `1..req` sont occupés par des Rêves (v7.0 : 2/3 ; v7.3 : 2/4 soit 100 %).
-- `is_sommeil_victory(self) -> bool` — Sommeil du Patron/Contremaître hors phase post-clôture (`5..7` en v7.0, `1..7` en v7.3).
+- `is_sommeil_pattern_met(self) -> bool` — Vrai si la condition du Sommeil est réunie (v7.0/v7.3 : tête de piste ; v7.4 : Rêves en Repousse).
+- `is_sommeil_victory(self) -> bool` — Sommeil du Patron/Contremaître hors phase post-clôture (`5..7` en v7.0, `1..7` en v7.3/v7.4).
 - `count_total_ecailles_in_play(self) -> int` — Total physique d'Écailles sorties de la réserve Reptile (sac + attente <= 4).
 - `add_ecaille_to_bag(self, count: int=1) -> int`
 - `add_permanent_sabotage(self, count: int=1, *, from_depot: bool=True) -> int` — Glisse jusqu'à `count` jetons Sabotage du Dépôt dans le sac (pile finie de 4, INV-04).
@@ -672,6 +691,7 @@ Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sa
 - `prim_mod_seuil(state: GameState, delta: int, *, ray: int | None=None, p: int | None=None, m_type: int | None=None) -> None`
 - `prim_creation_entite(state: GameState, entity_type: str, *, ray: int=0, p: int=1, m_type: int=0, count: int=1, light_trigger: bool=True) -> None` — Primitive 2 : CREATION_ENTITE — Insecte, Piège, Croc, Sabotage, Écaille, Altération, Bug, Arbre.
 - `prim_resolve_depot_non_3j(state: GameState) -> bool` — Résout immédiatement le Dépôt plein (2/2) lorsqu'il inclut un Insecte G13 (hors bonus 3J 2 Défenseurs).
+- `record_g13_choice(*, is_depot: bool) -> None` — Enregistre le choix de G13 Le Singe-Capucin (Campement vs parcelle) sans effet sur l'état.
 - `apply_machine_nid_contact(state: GameState, ray: int, p: int) -> bool` — INV-14 : zéro écrasement au contact hors Route Forestière.
 - `prim_deplacement(state: GameState, entity_type: str, *, src_ray: int=0, src_p: int=1, dst_ray: int=0, dst_p: int=1, src_lisiere_slot: int | None=None, from_waiting: bool=False, src_seat: int | None=None, src_def_idx: int | None=None, preserve_posture: bool=False, m_type: int=0, allow_ratissage: bool=False, global_track: str | None=None, global_case: int=1, count: int=1) -> bool` — Primitive 3 : DEPLACEMENT — déplace Insecte, Machine, Piège ou Défenseur.
 - `prim_mod_puissance(state: GameState, ray: int, m_type: int, *, delta_rouges: int=0, delta_bleus: int=0, flip_rouge_to_bleu: int=0) -> None` — Primitive 4 : MOD_PUISSANCE — ajuste les jetons Puissance rouges et bleus Surchauffe.

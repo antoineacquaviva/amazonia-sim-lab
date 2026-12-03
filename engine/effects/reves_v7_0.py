@@ -560,7 +560,7 @@ def r6_tucandeira_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None
 
 @register_tile("R7", "A", hooks=(HOOK_MACHINE_RECUL, HOOK_3_2_OUVERTURE_REVE, HOOK_EFFECT_RESUME))
 def r7_curupira_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
-    """R7 Le Curupira v7.0 : Loi passive (Recul avant frappe + 0 avancée ; Recul hors Duel Défi -> Territoire) ; Défendu : Altérer."""
+    """R7 Le Curupira v7.0/v7.4 : Loi passive (Recul avant frappe + 0 avancée ; Recul hors Duel Défi -> Territoire) ; Défendu : Altérer (ou Glisser 1G / Altérer en option v7.4)."""
     if hook == HOOK_MACHINE_RECUL:
         ray = int(ctx["ray"])
         old_pos = int(ctx["old_pos"])
@@ -569,12 +569,52 @@ def r7_curupira_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
         return
 
     if hook == HOOK_3_2_OUVERTURE_REVE and ctx.get("phase") == "OPEN":
+        if state.cfg.r7_choice_slide_or_alter:
+            opts: list[tuple[Any, ...]] = []
+            r7_idx = state.find_tactique_rank(TILE_R_BASE + 7)
+            if (
+                r7_idx is not None
+                and r7_idx > 0
+                and not is_reve_code(state.get_tactique_at_rank(r7_idx - 1))
+            ):
+                opts.append(("GLISSER",))
+            for r, mt in _alterable_mobiles(state):
+                opts.append(("ALTERER", r, mt))
+            if not opts:
+                return
+            if len(opts) == 1:
+                ch0 = opts[0]
+                if ch0[0] == "GLISSER":
+                    if r7_idx is not None:
+                        verb_glisser_reve(state, r7_idx)
+                else:
+                    verb_alterer(state, int(ch0[1]), int(ch0[2]))
+                return
+            push_effect_decision(
+                state,
+                _gov(state, "E"),
+                tuple(opts),
+                {"effect_kind": "R7_SLIDE_OR_ALTER"},
+                slot_id="R7",
+                profile="A",
+                resume_tag="R7_CHOICE",
+            )
+            return
         _prompt_alter_mobile(state, _gov(state, "E"), "R7", "R7_ALTER", "R7_ALTER_MOBILE")
         return
 
-    if hook == HOOK_EFFECT_RESUME and ctx.get("resume_tag") == "R7_ALTER":
+    if hook == HOOK_EFFECT_RESUME:
+        tag = str(ctx.get("resume_tag", ""))
         ch = ctx["choice"]
-        verb_alterer(state, int(ch[0]), int(ch[1]))
+        if tag == "R7_ALTER":
+            verb_alterer(state, int(ch[0]), int(ch[1]))
+        elif tag == "R7_CHOICE":
+            if ch[0] == "GLISSER":
+                r7_idx = state.find_tactique_rank(TILE_R_BASE + 7)
+                if r7_idx is not None:
+                    verb_glisser_reve(state, r7_idx)
+            else:
+                verb_alterer(state, int(ch[1]), int(ch[2]))
 
 
 # ---------------------------------------------------------------------------

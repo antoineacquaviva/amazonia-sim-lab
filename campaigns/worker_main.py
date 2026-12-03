@@ -73,6 +73,8 @@ from engine.state import (
     EARLY_END_MODES,
     EARLY_END_V7_0,
     EARLY_END_V7_3,
+    EARLY_END_V7_4_INTEGRAL,
+    EARLY_END_V7_4_UNIFIED,
     MATRICE_PAIRES,
     PEUPLES_ONIRIQUES,
     PEUPLES_ORDER,
@@ -84,10 +86,16 @@ from engine.state import (
     REPOUSSE_MODES,
     RULES_PRESET_NONE,
     RULES_PRESET_V7_3,
+    RULES_PRESET_V7_4,
+    RULES_PRESET_V7_4_INTEGRAL,
+    RULES_PRESET_V7_4_UNIFIED,
     RULES_PRESETS,
+    SOMMEIL_CLOSING_ASAP,
+    SOMMEIL_CLOSING_POLICIES,
     STATE_BUF_SIZE,
     GameConfig,
     GameState,
+    is_v7_4_early_end_mode,
 )
 from engine.telemetry import (
     DEFENSE_ATTRIBUTION_FIELDS,
@@ -165,6 +173,11 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "patron_modes",
         "early_end_mode",
         "early_end_modes",
+        "reve_recall_rank1_only",
+        "r7_choice_slide_or_alter",
+        "r7_modes",
+        "sommeil_closing_policy",
+        "sommeil_closing_policies",
         "continue_after_early_victory",
         "reference_variant_id",
         "spot_resilience",
@@ -971,6 +984,12 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             f"rules_preset invalide : {raw_preset!r} (attendu {sorted(RULES_PRESETS)})"
         )
     is_preset_v73 = raw_preset == RULES_PRESET_V7_3
+    is_preset_v74 = raw_preset in (
+        RULES_PRESET_V7_4,
+        RULES_PRESET_V7_4_INTEGRAL,
+        RULES_PRESET_V7_4_UNIFIED,
+    )
+    is_preset_v73_plus = is_preset_v73 or is_preset_v74
 
     raw_bonus_list = manifest.get("bonus_draw_modes")
     raw_bonus_single = manifest.get("bonus_draw_mode")
@@ -997,7 +1016,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         bonus_draw_modes.append(bm_s)
     else:
-        bonus_draw_modes.append(BONUS_DRAW_MAX_2D6 if is_preset_v73 else BONUS_DRAW_NONE)
+        bonus_draw_modes.append(BONUS_DRAW_MAX_2D6 if is_preset_v73_plus else BONUS_DRAW_NONE)
 
     raw_repousse_list = manifest.get("repousse_modes")
     raw_repousse_single = manifest.get("repousse_mode")
@@ -1024,7 +1043,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         repousse_modes.append(rm_s)
     else:
-        repousse_modes.append(REPOUSSE_MODE_PAID_2DEF if is_preset_v73 else REPOUSSE_MODE_FREE_6_1)
+        repousse_modes.append(REPOUSSE_MODE_PAID_2DEF if is_preset_v73_plus else REPOUSSE_MODE_FREE_6_1)
 
     raw_charge_list = manifest.get("charge_modes")
     raw_charge_single = manifest.get("charge_mode")
@@ -1051,7 +1070,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         charge_modes.append(cm_s)
     else:
-        charge_modes.append(CHARGE_MODE_SYSTEMATIC if is_preset_v73 else CHARGE_MODE_V7_0)
+        charge_modes.append(CHARGE_MODE_SYSTEMATIC if is_preset_v73_plus else CHARGE_MODE_V7_0)
 
     raw_patron_list = manifest.get("patron_modes")
     raw_patron_single = manifest.get("patron_enabled")
@@ -1068,7 +1087,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     elif raw_patron_single is not None:
         patron_modes.append(bool(raw_patron_single))
     else:
-        patron_modes.append(bool(is_preset_v73))
+        patron_modes.append(bool(is_preset_v73_plus))
 
     raw_eem_list = manifest.get("early_end_modes")
     raw_eem_single = manifest.get("early_end_mode")
@@ -1095,7 +1114,63 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         early_end_modes.append(em_s)
     else:
-        early_end_modes.append(EARLY_END_V7_3 if is_preset_v73 else EARLY_END_V7_0)
+        if raw_preset == RULES_PRESET_V7_4_UNIFIED:
+            early_end_modes.append(EARLY_END_V7_4_UNIFIED)
+        elif raw_preset in (RULES_PRESET_V7_4, RULES_PRESET_V7_4_INTEGRAL):
+            early_end_modes.append(EARLY_END_V7_4_INTEGRAL)
+        elif is_preset_v73:
+            early_end_modes.append(EARLY_END_V7_3)
+        else:
+            early_end_modes.append(EARLY_END_V7_0)
+
+    raw_reve_rk1 = manifest.get("reve_recall_rank1_only")
+
+    raw_r7_list = manifest.get("r7_modes")
+    raw_r7_single = manifest.get("r7_choice_slide_or_alter")
+    if raw_r7_list is not None and raw_r7_single is not None:
+        raise ValueError("Spécifier soit 'r7_choice_slide_or_alter', soit 'r7_modes', pas les deux.")
+    r7_modes: list[bool] = []
+    if raw_r7_list is not None:
+        if not isinstance(raw_r7_list, list) or not raw_r7_list:
+            raise ValueError("r7_modes doit être une liste non vide de booléens.")
+        for r7_item in raw_r7_list:
+            r7_b = bool(r7_item)
+            if r7_b not in r7_modes:
+                r7_modes.append(r7_b)
+    elif raw_r7_single is not None:
+        r7_modes.append(bool(raw_r7_single))
+    else:
+        r7_modes.append(False)
+
+    raw_scp_list = manifest.get("sommeil_closing_policies")
+    raw_scp_single = manifest.get("sommeil_closing_policy")
+    if raw_scp_list is not None and raw_scp_single is not None:
+        raise ValueError(
+            "Spécifier soit 'sommeil_closing_policy', soit 'sommeil_closing_policies', pas les deux."
+        )
+    sommeil_closing_policies: list[str] = []
+    if raw_scp_list is not None:
+        if not isinstance(raw_scp_list, list) or not raw_scp_list:
+            raise ValueError("sommeil_closing_policies doit être une liste non vide.")
+        for sc_item in raw_scp_list:
+            sc_s = str(sc_item).strip().upper()
+            if sc_s not in SOMMEIL_CLOSING_POLICIES:
+                raise ValueError(
+                    f"sommeil_closing_policy invalide : {sc_s!r} "
+                    f"(attendu {sorted(SOMMEIL_CLOSING_POLICIES)})"
+                )
+            if sc_s not in sommeil_closing_policies:
+                sommeil_closing_policies.append(sc_s)
+    elif raw_scp_single is not None:
+        sc_s = str(raw_scp_single).strip().upper()
+        if sc_s not in SOMMEIL_CLOSING_POLICIES:
+            raise ValueError(
+                f"sommeil_closing_policy invalide : {sc_s!r} "
+                f"(attendu {sorted(SOMMEIL_CLOSING_POLICIES)})"
+            )
+        sommeil_closing_policies.append(sc_s)
+    else:
+        sommeil_closing_policies.append(SOMMEIL_CLOSING_ASAP)
 
     continue_after_early_victory = bool(manifest.get("continue_after_early_victory", False))
 
@@ -1106,7 +1181,19 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     multi_cm = len(charge_modes) > 1
     multi_pm = len(patron_modes) > 1
     multi_em = len(early_end_modes) > 1
-    if not (multi_rp or multi_pp or multi_bm or multi_rm or multi_cm or multi_pm or multi_em):
+    multi_r7 = len(r7_modes) > 1
+    multi_scp = len(sommeil_closing_policies) > 1
+    if not (
+        multi_rp
+        or multi_pp
+        or multi_bm
+        or multi_rm
+        or multi_cm
+        or multi_pm
+        or multi_em
+        or multi_r7
+        or multi_scp
+    ):
         sole_rp = reglette_profiles[0]
         sole_pp = profil_pistes[0]
         sole_bm = bonus_draw_modes[0]
@@ -1114,6 +1201,21 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         sole_cm = charge_modes[0]
         sole_pm = patron_modes[0]
         sole_em = early_end_modes[0]
+        sole_r7 = r7_modes[0]
+        sole_scp = sommeil_closing_policies[0]
+        sole_rk1 = (
+            bool(raw_reve_rk1)
+            if raw_reve_rk1 is not None
+            else (is_preset_v74 or is_v7_4_early_end_mode(sole_em))
+        )
+        # Préserver rules_preset sauf si early_end_mode contredit un preset verrouillé
+        eff_preset = (
+            RULES_PRESET_NONE
+            if (is_preset_v73 and sole_em != EARLY_END_V7_3)
+            or (raw_preset == RULES_PRESET_V7_4_INTEGRAL and sole_em != EARLY_END_V7_4_INTEGRAL)
+            or (raw_preset == RULES_PRESET_V7_4_UNIFIED and sole_em != EARLY_END_V7_4_UNIFIED)
+            else raw_preset
+        )
         for v in profile_variants:
             v["reglette_profile"] = sole_rp
             v["profil_piste"] = sole_pp
@@ -1122,7 +1224,10 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             v["charge_mode"] = sole_cm
             v["patron_enabled"] = sole_pm
             v["early_end_mode"] = sole_em
-            v["rules_preset"] = raw_preset
+            v["rules_preset"] = eff_preset
+            v["reve_recall_rank1_only"] = sole_rk1
+            v["r7_choice_slide_or_alter"] = sole_r7
+            v["sommeil_closing_policy"] = sole_scp
     else:
         expanded_variants: list[dict[str, Any]] = []
         new_idx = 0
@@ -1135,59 +1240,83 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                             for cm_s in charge_modes:
                                 for pm_b in patron_modes:
                                     for em_s in early_end_modes:
-                                        v_copy = dict(v)
-                                        v_copy["variant_idx"] = new_idx
-                                        v_copy["reglette_profile"] = rp_s
-                                        v_copy["profil_piste"] = pp_s
-                                        v_copy["bonus_draw_mode"] = bm_s
-                                        v_copy["repousse_mode"] = rm_s
-                                        v_copy["charge_mode"] = cm_s
-                                        v_copy["patron_enabled"] = pm_b
-                                        v_copy["early_end_mode"] = em_s
-                                        v_copy["rules_preset"] = raw_preset
-                                        parts: list[str] = [] if base_vid == "BASE" else [base_vid]
-                                        cs_map = dict(v.get("compared_slots") or {})
-                                        if multi_rp:
-                                            parts.append(rp_s)
-                                            cs_map["reglette_profile"] = rp_s
-                                        if multi_pp:
-                                            parts.append(pp_s)
-                                            cs_map["profil_piste"] = pp_s
-                                        if multi_bm:
-                                            parts.append(f"BONUS_{bm_s}")
-                                            cs_map["bonus_draw_mode"] = bm_s
-                                        if multi_rm:
-                                            parts.append(f"REPOUSSE_{rm_s}")
-                                            cs_map["repousse_mode"] = rm_s
-                                        if multi_cm:
-                                            parts.append(cm_s)
-                                            cs_map["charge_mode"] = cm_s
-                                        if multi_pm:
-                                            pm_lbl = "PATRON_ON" if pm_b else "PATRON_OFF"
-                                            parts.append(pm_lbl)
-                                            cs_map["patron_enabled"] = pm_lbl
-                                        if multi_em:
-                                            parts.append(f"FINS_{em_s}")
-                                            cs_map["early_end_mode"] = em_s
-                                        new_vid = "__".join(parts) if parts else base_vid
-                                        v_copy["variant_id"] = new_vid
-                                        if base_vid == "BASE":
-                                            if multi_rp and not (
-                                                multi_pp
-                                                or multi_bm
-                                                or multi_rm
-                                                or multi_cm
-                                                or multi_pm
-                                                or multi_em
-                                            ):
-                                                v_copy["study_role"] = "reglette_compare"
-                                                v_copy["study_group_id"] = rp_s
-                                            else:
-                                                v_copy["study_role"] = "chassis_compare"
-                                                v_copy["study_group_id"] = new_vid
-                                        v_copy["compared_slots"] = cs_map
-                                        expanded_variants.append(v_copy)
-                                        new_idx += 1
+                                        for r7_b in r7_modes:
+                                            for sc_s in sommeil_closing_policies:
+                                                v_copy = dict(v)
+                                                v_copy["variant_idx"] = new_idx
+                                                v_copy["reglette_profile"] = rp_s
+                                                v_copy["profil_piste"] = pp_s
+                                                v_copy["bonus_draw_mode"] = bm_s
+                                                v_copy["repousse_mode"] = rm_s
+                                                v_copy["charge_mode"] = cm_s
+                                                v_copy["patron_enabled"] = pm_b
+                                                v_copy["early_end_mode"] = em_s
+                                                eff_rk1 = (
+                                                    bool(raw_reve_rk1)
+                                                    if raw_reve_rk1 is not None
+                                                    else is_v7_4_early_end_mode(em_s)
+                                                )
+                                                v_copy["reve_recall_rank1_only"] = eff_rk1
+                                                v_copy["r7_choice_slide_or_alter"] = r7_b
+                                                v_copy["sommeil_closing_policy"] = sc_s
+                                                eff_preset = (
+                                                    RULES_PRESET_NONE
+                                                    if multi_em or multi_pm or multi_bm or multi_rm or multi_cm
+                                                    else raw_preset
+                                                )
+                                                v_copy["rules_preset"] = eff_preset
+                                                parts: list[str] = [] if base_vid == "BASE" else [base_vid]
+                                                cs_map = dict(v.get("compared_slots") or {})
+                                                if multi_rp:
+                                                    parts.append(rp_s)
+                                                    cs_map["reglette_profile"] = rp_s
+                                                if multi_pp:
+                                                    parts.append(pp_s)
+                                                    cs_map["profil_piste"] = pp_s
+                                                if multi_bm:
+                                                    parts.append(f"BONUS_{bm_s}")
+                                                    cs_map["bonus_draw_mode"] = bm_s
+                                                if multi_rm:
+                                                    parts.append(f"REPOUSSE_{rm_s}")
+                                                    cs_map["repousse_mode"] = rm_s
+                                                if multi_cm:
+                                                    parts.append(cm_s)
+                                                    cs_map["charge_mode"] = cm_s
+                                                if multi_pm:
+                                                    pm_lbl = "PATRON_ON" if pm_b else "PATRON_OFF"
+                                                    parts.append(pm_lbl)
+                                                    cs_map["patron_enabled"] = pm_lbl
+                                                if multi_em:
+                                                    parts.append(f"FINS_{em_s}")
+                                                    cs_map["early_end_mode"] = em_s
+                                                if multi_r7:
+                                                    r7_lbl = "R7_CHOIX" if r7_b else "R7_ALTER"
+                                                    parts.append(r7_lbl)
+                                                    cs_map["r7_choice_slide_or_alter"] = r7_lbl
+                                                if multi_scp:
+                                                    parts.append(f"CLOS_{sc_s}")
+                                                    cs_map["sommeil_closing_policy"] = sc_s
+                                                new_vid = "__".join(parts) if parts else base_vid
+                                                v_copy["variant_id"] = new_vid
+                                                if base_vid == "BASE":
+                                                    if multi_rp and not (
+                                                        multi_pp
+                                                        or multi_bm
+                                                        or multi_rm
+                                                        or multi_cm
+                                                        or multi_pm
+                                                        or multi_em
+                                                        or multi_r7
+                                                        or multi_scp
+                                                    ):
+                                                        v_copy["study_role"] = "reglette_compare"
+                                                        v_copy["study_group_id"] = rp_s
+                                                    else:
+                                                        v_copy["study_role"] = "chassis_compare"
+                                                        v_copy["study_group_id"] = new_vid
+                                                v_copy["compared_slots"] = cs_map
+                                                expanded_variants.append(v_copy)
+                                                new_idx += 1
         profile_variants = expanded_variants
 
     raw_ref_vid = manifest.get("reference_variant_id")
@@ -1386,6 +1515,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "patron_enabled": bool(var.get("patron_enabled", False)),
                                 "early_end_mode": str(var.get("early_end_mode", EARLY_END_V7_0)),
                                 "rules_preset": str(var.get("rules_preset", RULES_PRESET_NONE)),
+                                "reve_recall_rank1_only": bool(var.get("reve_recall_rank1_only", False)),
+                                "r7_choice_slide_or_alter": bool(var.get("r7_choice_slide_or_alter", False)),
+                                "sommeil_closing_policy": str(
+                                    var.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP)
+                                ),
                                 "continue_after_early_victory": continue_after_early_victory,
                                 "variant_idx": var["variant_idx"],
                                 "variant_id": var["variant_id"],
@@ -1442,6 +1576,8 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "rules_preset": raw_preset,
         "patron_modes": tuple(patron_modes),
         "early_end_modes": tuple(early_end_modes),
+        "r7_modes": tuple(r7_modes),
+        "sommeil_closing_policies": tuple(sommeil_closing_policies),
         "continue_after_early_victory": continue_after_early_victory,
         "base_bundle_id": bundle_id,
         "base_tile_profiles": dict(base_map),
@@ -1492,6 +1628,9 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     patron_enabled = bool(unit.get("patron_enabled", False))
     early_end_mode = str(unit.get("early_end_mode", EARLY_END_V7_0))
     rules_preset = str(unit.get("rules_preset", RULES_PRESET_NONE))
+    reve_recall_rank1_only = bool(unit.get("reve_recall_rank1_only", False))
+    r7_choice_slide_or_alter = bool(unit.get("r7_choice_slide_or_alter", False))
+    sommeil_closing_policy = str(unit.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP))
     continue_after_early_victory = bool(unit.get("continue_after_early_victory", False))
     tile_profiles = tuple((str(s), str(p)) for s, p in unit["tile_profiles"])
     is_micro_forks = bool(unit.get("micro_forks", False))
@@ -1565,6 +1704,16 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     patron_dismantled_by_t = [0] * 8
     sum_patron_sommeil_broken = 0
     sum_patron_head_reves_dismantled = 0
+    sum_repousse_recall_reves_rank1 = 0
+    sum_patron_rank1_reves_dismantled = 0
+    sum_sommeil_rank1_waiting_turns = 0
+    sum_g13_depot_uses = 0
+    sum_g13_parcel_uses = 0
+    sum_nid_deploy_bug = 0
+    sum_nid_deploy_foret = 0
+    sum_edited_parade_avec_insectes = 0
+    sum_edited_insectes_foret_unused_end = 0
+    sum_edited_bugs_unused_end = 0
     sum_t8h_patron_case_a_total = 0
     sum_t8h_patron_case_b_total = 0
     sum_t8h_patron_dismantled_total = 0
@@ -1575,6 +1724,12 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     t8h_patron_dismantled_by_t = [0] * 8
     sum_t8h_patron_sommeil_broken = 0
     sum_t8h_patron_head_reves_dismantled = 0
+    sum_t8h_repousse_recall_reves_rank1 = 0
+    sum_t8h_patron_rank1_reves_dismantled = 0
+    sum_t8h_g13_depot_uses = 0
+    sum_t8h_g13_parcel_uses = 0
+    sum_t8h_nid_deploy_bug = 0
+    sum_t8h_nid_deploy_foret = 0
     exploit_minus_t8_hist: dict[str, int] = {}
     sommeil_exploit_minus_t8_hist: dict[str, int] = {}
     eveil_exploit_minus_t8_hist: dict[str, int] = {}
@@ -1799,6 +1954,9 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             early_end_mode=early_end_mode,
             rules_preset=rules_preset,
             continue_after_early_victory=continue_after_early_victory,
+            reve_recall_rank1_only=reve_recall_rank1_only,
+            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
+            sommeil_closing_policy=sommeil_closing_policy,
         )
 
         if is_micro_forks:
@@ -2002,6 +2160,16 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             ed_pat_dis_t = ed.patron_dismantled_by_turn
             ed_pat_som_brk = int(ed.patron_sommeil_alignments_broken)
             ed_pat_head_r = int(ed.patron_head_reves_dismantled)
+            ed_rec_r1 = int(ed.repousse_recall_reves_rank1)
+            ed_pat_r1_dis = int(ed.patron_rank1_reves_dismantled)
+            ed_wait_r1 = int(ed.sommeil_rank1_waiting_turns)
+            ed_g13_dep = int(ed.g13_depot_uses)
+            ed_g13_par = int(ed.g13_parcel_uses)
+            ed_nid_bug = int(ed.nid_deploy_bug)
+            ed_nid_for = int(ed.nid_deploy_foret)
+            ed_parade_ins = int(ed.da_parade_avec_insectes)
+            ed_ins_for_end = int(ed.insectes_foret_unused_end)
+            ed_bugs_end = int(ed.bugs_unused_end)
 
             rt8 = float(res.ratio_arbres)
             bp8 = round(rt8 * 10000)
@@ -2038,6 +2206,12 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             sum_t8h_patron_dismantled_nids += int(trk.patron_dismantled_nids)
             sum_t8h_patron_sommeil_broken += int(trk.patron_sommeil_alignments_broken)
             sum_t8h_patron_head_reves_dismantled += int(trk.patron_head_reves_dismantled)
+            sum_t8h_repousse_recall_reves_rank1 += int(trk.repousse_recall_reves_rank1)
+            sum_t8h_patron_rank1_reves_dismantled += int(trk.patron_rank1_reves_dismantled)
+            sum_t8h_g13_depot_uses += int(trk.g13_depot_uses)
+            sum_t8h_g13_parcel_uses += int(trk.g13_parcel_uses)
+            sum_t8h_nid_deploy_bug += int(trk.nid_deploy_bug)
+            sum_t8h_nid_deploy_foret += int(trk.nid_deploy_foret)
             for t_idx in range(8):
                 t8h_recall_comp_by_t[t_idx] += int(trk.repousse_recall_completed_by_turn[t_idx])
                 t8h_recall_orph_by_t[t_idx] += int(trk.repousse_recall_orphans_by_turn[t_idx])
@@ -2134,6 +2308,16 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             ed_pat_dis_t = tuple(trk.patron_dismantled_by_turn)
             ed_pat_som_brk = int(trk.patron_sommeil_alignments_broken)
             ed_pat_head_r = int(trk.patron_head_reves_dismantled)
+            ed_rec_r1 = int(trk.repousse_recall_reves_rank1)
+            ed_pat_r1_dis = int(trk.patron_rank1_reves_dismantled)
+            ed_wait_r1 = int(trk.sommeil_rank1_waiting_turns)
+            ed_g13_dep = int(trk.g13_depot_uses)
+            ed_g13_par = int(trk.g13_parcel_uses)
+            ed_nid_bug = int(trk.nid_deploy_bug)
+            ed_nid_for = int(trk.nid_deploy_foret)
+            ed_parade_ins = int(ts.da_parade_avec_insectes)
+            ed_ins_for_end = int(ts.ok_insectes_foret_unused_end)
+            ed_bugs_end = int(ts.ok_bugs_unused_end)
 
         sum_trees_cut_act1 += ed_cut_act1
         sum_trees_cut_act2 += ed_cut_act2
@@ -2159,6 +2343,16 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         sum_patron_dismantled_nids += ed_pat_dism
         sum_patron_sommeil_broken += ed_pat_som_brk
         sum_patron_head_reves_dismantled += ed_pat_head_r
+        sum_repousse_recall_reves_rank1 += ed_rec_r1
+        sum_patron_rank1_reves_dismantled += ed_pat_r1_dis
+        sum_sommeil_rank1_waiting_turns += ed_wait_r1
+        sum_g13_depot_uses += ed_g13_dep
+        sum_g13_parcel_uses += ed_g13_par
+        sum_nid_deploy_bug += ed_nid_bug
+        sum_nid_deploy_foret += ed_nid_for
+        sum_edited_parade_avec_insectes += ed_parade_ins
+        sum_edited_insectes_foret_unused_end += ed_ins_for_end
+        sum_edited_bugs_unused_end += ed_bugs_end
         for t_idx in range(8):
             recall_comp_by_t[t_idx] += int(ed_rec_comp_t[t_idx])
             recall_orph_by_t[t_idx] += int(ed_rec_orph_t[t_idx])
@@ -2306,6 +2500,9 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             charge_mode=charge_mode,
             patron_enabled=patron_enabled,
             early_end_mode=early_end_mode,
+            reve_recall_rank1_only=reve_recall_rank1_only,
+            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
+            sommeil_closing_policy=sommeil_closing_policy,
         )
 
     ratios.sort()
@@ -2328,6 +2525,9 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "early_end_mode": early_end_mode,
         "rules_preset": rules_preset,
         "continue_after_early_victory": int(continue_after_early_victory),
+        "reve_recall_rank1_only": int(reve_recall_rank1_only),
+        "r7_choice_slide_or_alter": int(r7_choice_slide_or_alter),
+        "sommeil_closing_policy": sommeil_closing_policy,
         "p_max": p_max_eff,
         "variant_idx": int(unit["variant_idx"]),
         "variant_id": str(unit["variant_id"]),
@@ -2391,6 +2591,16 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "patron_dismantled_by_turn_json": json.dumps(patron_dismantled_by_t, separators=(",", ":")),
         "sum_patron_sommeil_broken": sum_patron_sommeil_broken,
         "sum_patron_head_reves_dismantled": sum_patron_head_reves_dismantled,
+        "sum_repousse_recall_reves_rank1": sum_repousse_recall_reves_rank1,
+        "sum_patron_rank1_reves_dismantled": sum_patron_rank1_reves_dismantled,
+        "sum_sommeil_rank1_waiting_turns": sum_sommeil_rank1_waiting_turns,
+        "sum_g13_depot_uses": sum_g13_depot_uses,
+        "sum_g13_parcel_uses": sum_g13_parcel_uses,
+        "sum_nid_deploy_bug": sum_nid_deploy_bug,
+        "sum_nid_deploy_foret": sum_nid_deploy_foret,
+        "sum_edited_parade_avec_insectes": sum_edited_parade_avec_insectes,
+        "sum_edited_insectes_foret_unused_end": sum_edited_insectes_foret_unused_end,
+        "sum_edited_bugs_unused_end": sum_edited_bugs_unused_end,
         "games_with_ratissage": games_with_ratissage,
         "sum_first_ratissage_tour": sum_first_ratissage_tour,
         "sum_void_strikes": sum_void_strikes,
@@ -2514,6 +2724,12 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 ),
                 "sum_t8h_patron_sommeil_broken": sum_t8h_patron_sommeil_broken,
                 "sum_t8h_patron_head_reves_dismantled": sum_t8h_patron_head_reves_dismantled,
+                "sum_t8h_repousse_recall_reves_rank1": sum_t8h_repousse_recall_reves_rank1,
+                "sum_t8h_patron_rank1_reves_dismantled": sum_t8h_patron_rank1_reves_dismantled,
+                "sum_t8h_g13_depot_uses": sum_t8h_g13_depot_uses,
+                "sum_t8h_g13_parcel_uses": sum_t8h_g13_parcel_uses,
+                "sum_t8h_nid_deploy_bug": sum_t8h_nid_deploy_bug,
+                "sum_t8h_nid_deploy_foret": sum_t8h_nid_deploy_foret,
                 "exploit_minus_t8_hist_json": json.dumps(
                     exploit_minus_t8_hist, sort_keys=True, separators=(",", ":")
                 ),

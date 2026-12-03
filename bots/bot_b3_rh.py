@@ -57,6 +57,7 @@ from engine.state import (
     MACHINE_STATUS_RETIRED,
     PIEGE_ACTIF,
     REPOUSSE_MODE_PAID_2DEF,
+    SOMMEIL_CLOSING_ASAP,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     TILE_REPOUSSE_SPEC,
@@ -65,7 +66,9 @@ from engine.state import (
     GameState,
     PlayerObservation,
     ignores_blue_in_charge_mode,
+    is_eveil_rooted_mode,
     is_reve_code,
+    is_v7_4_early_end_mode,
 )
 
 __all__ = (
@@ -77,10 +80,19 @@ __all__ = (
 )
 
 
-def _gameover_utility(res: GameOver) -> float:
+def _gameover_utility(res: GameOver, cfg: GameConfig | None = None) -> float:
     """Valeur terminale d'une fin de partie simulée, centrée sur la survie des Arbres (tie-break mineur)."""
     val = res.ratio_arbres
-    if res.cause_fin in (CAUSE_REVEIL_GARDIENS, CAUSE_REVE_RANG_1):
+    if res.cause_fin == CAUSE_REVE_RANG_1:
+        if (
+            cfg is not None
+            and is_v7_4_early_end_mode(cfg.early_end_mode)
+            and cfg.sommeil_closing_policy == SOMMEIL_CLOSING_ASAP
+        ):
+            val += 0.015 + 0.002 * float(max(0, 8 - res.tour_fin))
+        else:
+            val += 0.001
+    elif res.cause_fin == CAUSE_REVEIL_GARDIENS:
         val += 0.001
     elif res.cause_fin == CAUSE_TOUR_8:
         val += 0.0003
@@ -186,17 +198,27 @@ def evaluate_horizon_state(state: GameState) -> float:
                     sch_v = rem_sch_by_ray[s_vois] if s_vois is not None else 0
                     assets += 0.016 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
         post_ev = state.post_early_victory
-        sommeil_open = (not post_ev) and (
-            cfg.early_end_mode != EARLY_END_V7_3 or state.count_rooted_reves() == 0
-        )
-        if sommeil_open:
-            for rk in range(TRACK_LEN):
-                code = state.get_tactique_at_rank(rk)
-                if is_reve_code(code):
-                    assets += 0.010 * (TRACK_LEN - rk) / TRACK_LEN
+        if is_v7_4_early_end_mode(cfg.early_end_mode):
+            req_som = cfg.sommeil_required_reves()
+            if (not post_ev) and req_som > 0 and rem_turns > 0:
+                rt_r = state.count_rooted_reves()
+                assets += 0.012 * min(rt_r, req_som)
+                if rt_r < req_som:
+                    for rk in range(TRACK_LEN):
+                        if is_reve_code(state.get_tactique_at_rank(rk)):
+                            assets += (0.014 if rk == 0 else 0.010 * (TRACK_LEN - rk) / TRACK_LEN)
+        else:
+            sommeil_open = (not post_ev) and (
+                cfg.early_end_mode != EARLY_END_V7_3 or state.count_rooted_reves() == 0
+            )
+            if sommeil_open:
+                for rk in range(TRACK_LEN):
+                    code = state.get_tactique_at_rank(rk)
+                    if is_reve_code(code):
+                        assets += 0.010 * (TRACK_LEN - rk) / TRACK_LEN
         if cfg.nb_animaux_sauvages >= 1:
             g_cnt = state.count_gardiens_on_track()
-            if cfg.early_end_mode == EARLY_END_V7_3:
+            if is_eveil_rooted_mode(cfg.early_end_mode):
                 if g_cnt >= 1:
                     assets += min(0.018, 0.006 * g_cnt)
                 if not post_ev and rem_turns > 0:
@@ -229,7 +251,7 @@ def _rollout_horizon_b2(
             raise RuntimeError(f"Garde-fou max_steps={max_steps} dépassé dans rollout B3")
         out = step_until_decision(sim_state, max_internal_steps=max_steps)
         if isinstance(out, GameOver):
-            return _gameover_utility(out)
+            return _gameover_utility(out, sim_state.cfg)
         if sim_state.tour >= stop_tour and sim_state.step == STEP_2_1_DEF1:
             return evaluate_horizon_state(sim_state)
         if sim_state.step in (STEP_2_1_DEF1, STEP_2_2_DEF2) and out.decision_type in (

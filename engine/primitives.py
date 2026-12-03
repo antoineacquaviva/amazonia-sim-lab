@@ -104,6 +104,7 @@ __all__ = (
     "prim_resolve_depot_non_3j",
     "push_continuation_sequence",
     "push_effect_decision",
+    "record_g13_choice",
     "register_tile",
     "verb_alterer",
     "verb_etouffer",
@@ -681,6 +682,13 @@ def prim_resolve_depot_non_3j(state: GameState) -> bool:
     if trk is not None:
         trk.depot_activations += 1
     return True
+
+
+def record_g13_choice(*, is_depot: bool) -> None:
+    """Enregistre le choix de G13 Le Singe-Capucin (Campement vs parcelle) sans effet sur l'état."""
+    trk = _get_active_telemetry()
+    if trk is not None and hasattr(trk, "on_g13_choice"):
+        trk.on_g13_choice(is_depot=is_depot)
 
 
 def apply_machine_nid_contact(state: GameState, ray: int, p: int) -> bool:

@@ -313,6 +313,8 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
 
         rules_preset = "NONE"
         cont_t8 = False
+        r7_opt = False
+        som_pol = "ASAP"
         if mode == 4:
             m4_idx = game_idx - t4
             assise = _ALL_197_ASSISES[m4_idx % len(_ALL_197_ASSISES)]
@@ -320,7 +322,25 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             peuples = assise.peuples
             if m4_idx >= len(_ALL_197_ASSISES) * len(_REGLETTE_CYCLE):
                 reglette_profile = PROFIL_A_V7
-                rules_preset = "V7_3"
+                v_slot = (m4_idx - len(_ALL_197_ASSISES) * len(_REGLETTE_CYCLE)) % 5
+                if v_slot == 0:
+                    rules_preset = "V7_3"
+                elif v_slot == 1:
+                    rules_preset = "V7_4_INTEGRAL"
+                    r7_opt = False
+                    som_pol = "ASAP"
+                elif v_slot == 2:
+                    rules_preset = "V7_4_UNIFIED"
+                    r7_opt = True
+                    som_pol = "ASAP"
+                elif v_slot == 3:
+                    rules_preset = "V7_4_INTEGRAL"
+                    r7_opt = True
+                    som_pol = "MAX_TREES"
+                else:
+                    rules_preset = "V7_4_UNIFIED"
+                    r7_opt = False
+                    som_pol = "MAX_TREES"
                 cont_t8 = (m4_idx % 2) == 1
             else:
                 reglette_profile = _REGLETTE_CYCLE[
@@ -346,6 +366,8 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             max_revision_passes=0 if bot_sel < 3 else 3,
             rules_preset=rules_preset,
             continue_after_early_victory=cont_t8,
+            r7_choice_slide_or_alter=r7_opt,
+            sommeil_closing_policy=som_pol,
         )
 
         state = GameState(cfg)

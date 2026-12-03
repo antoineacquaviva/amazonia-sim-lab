@@ -62,6 +62,7 @@ from engine.state import (
     EARLY_END_V7_0,
     REPOUSSE_MODE_FREE_6_1,
     RULES_PRESET_NONE,
+    SOMMEIL_CLOSING_ASAP,
     VIGIE_KIND_RANK,
     VIGIE_KIND_RAY,
     GameConfig,
@@ -354,6 +355,9 @@ class RemarkableGameBookmark:
     early_end_mode: str = EARLY_END_V7_0
     rules_preset: str = RULES_PRESET_NONE
     continue_after_early_victory: bool = False
+    reve_recall_rank1_only: bool = False
+    r7_choice_slide_or_alter: bool = False
+    sommeil_closing_policy: str = SOMMEIL_CLOSING_ASAP
 
     def to_json_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -393,6 +397,9 @@ class RemarkableGameBookmark:
             early_end_mode=str(raw.get("early_end_mode", EARLY_END_V7_0)),
             rules_preset=str(raw.get("rules_preset", RULES_PRESET_NONE)),
             continue_after_early_victory=bool(raw.get("continue_after_early_victory", False)),
+            reve_recall_rank1_only=bool(raw.get("reve_recall_rank1_only", False)),
+            r7_choice_slide_or_alter=bool(raw.get("r7_choice_slide_or_alter", False)),
+            sommeil_closing_policy=str(raw.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP)),
         )
 
     def replay_identity(self) -> tuple[Any, ...]:
@@ -406,6 +413,9 @@ class RemarkableGameBookmark:
             self.charge_mode,
             self.patron_enabled,
             self.early_end_mode,
+            self.reve_recall_rank1_only,
+            self.r7_choice_slide_or_alter,
+            self.sommeil_closing_policy,
             self.peuples,
             self.exp_seed,
             self.rep_id,
@@ -475,6 +485,9 @@ class RemarkableBookmarkTracker:
                 early_end_mode=cfg.early_end_mode,
                 rules_preset=cfg.rules_preset,
                 continue_after_early_victory=cfg.continue_after_early_victory,
+                reve_recall_rank1_only=cfg.reve_recall_rank1_only,
+                r7_choice_slide_or_alter=cfg.r7_choice_slide_or_alter,
+                sommeil_closing_policy=cfg.sommeil_closing_policy,
             )
 
         # 1. Effondrement le plus brutal (score_arbres == 0) ou score le plus bas
@@ -722,6 +735,9 @@ def extract_remarkable_traces_jsonl(
             early_end_mode=bm.early_end_mode,
             rules_preset=bm.rules_preset,
             continue_after_early_victory=bm.continue_after_early_victory,
+            reve_recall_rank1_only=bm.reve_recall_rank1_only,
+            r7_choice_slide_or_alter=bm.r7_choice_slide_or_alter,
+            sommeil_closing_policy=bm.sommeil_closing_policy,
         )
         state = GameState(cfg)
         game_id = f"{campaign_name}__{g_idx:02d}_{bm.category}_{bm.bot}_{bm.assise_key or ''.join(bm.peuples)}_r{bm.rep_id}"

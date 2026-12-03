@@ -2800,13 +2800,13 @@ def _build_v73_diagnostics_block(
     early_end_modes = tuple(plan.get("early_end_modes") or ())
     rules_preset = str(plan.get("rules_preset") or "NONE")
     is_v73_active = (
-        rules_preset == "V7_3"
+        rules_preset in ("V7_3", "V7_4", "V7_4_INTEGRAL", "V7_4_UNIFIED")
         or any(bool(pm) for pm in patron_modes)
-        or any(em == "V7_3" for em in early_end_modes)
+        or any(em in ("V7_3", "V7_4_INTEGRAL", "V7_4_UNIFIED") for em in early_end_modes)
         or any(
             int(r.get("patron_enabled") or 0) > 0
-            or str(r.get("early_end_mode") or "V7_0") == "V7_3"
-            or str(r.get("rules_preset") or "NONE") == "V7_3"
+            or str(r.get("early_end_mode") or "V7_0") in ("V7_3", "V7_4_INTEGRAL", "V7_4_UNIFIED")
+            or str(r.get("rules_preset") or "NONE") in ("V7_3", "V7_4", "V7_4_INTEGRAL", "V7_4_UNIFIED")
             or int(r.get("sum_patron_case_a_total") or 0) > 0
             or int(r.get("sum_patron_case_b_total") or 0) > 0
             for r in valid_rows
@@ -2836,7 +2836,7 @@ def _build_v73_diagnostics_block(
         som_act2 = sum(som_t[4:])
         ev_act2 = sum(ev_t[4:])
         assises = {str(r.get("assise_key") or r.get("table_id") or "") for r in rows_s if r.get("assise_key") or r.get("table_id")}
-        return {
+        prof: dict[str, Any] = {
             "n_games": ng,
             "n_assises": len(assises),
             "mean_ratio_arbres": round(sum(float(r.get("sum_ratio_arbres") or 0.0) for r in rows_s) / ng, 4),
@@ -2849,12 +2849,19 @@ def _build_v73_diagnostics_block(
             "pct_sommeil_act1_t1_t4": round(som_act1 * 100.0 / ng, 2),
             "pct_eveil_act1_t1_t4": round(ev_act1 * 100.0 / ng, 2),
             "pct_early_act2_t5_t7": round((som_act2 + ev_act2) * 100.0 / ng, 2),
+            "pct_sommeil_act2_t5_t7": round(som_act2 * 100.0 / ng, 2),
+            "pct_eveil_act2_t5_t7": round(ev_act2 * 100.0 / ng, 2),
             "pct_end_t5": round((som_t[4] + ev_t[4]) * 100.0 / ng, 2),
             "sommeil_by_turn_t1_t7": som_t,
             "eveil_by_turn_t1_t7": ev_t,
             "sommeil_pct_by_turn_t1_t7": [round(x * 100.0 / ng, 2) for x in som_t],
             "eveil_pct_by_turn_t1_t7": [round(x * 100.0 / ng, 2) for x in ev_t],
         }
+        if dual_h:
+            prof["mean_ratio_arbres_turn8"] = round(
+                sum(float(r.get("sum_t8h_ratio_arbres") or 0.0) for r in rows_s) / ng, 4
+            )
+        return prof
 
     def _patron_xray(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
         ng = sum(int(r["n_games"]) for r in rows_s)
@@ -3172,6 +3179,299 @@ def _build_v73_diagnostics_block(
             for vk in sorted(by_var_rows)
         }
     return out_v73
+
+
+def _build_v74_diagnostics_block(
+    cell_rows: list[dict[str, Any]],
+    *,
+    plan: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Construit le bloc analytique dédié v7.4 :
+    1. Stratification fine des fins par nombre de Peuples oniriques (`o = 0, 1, 2`), tour par tour `T1..T7`, Acte 1 (`T1–T4`), Acte 2 (`T5–T7`).
+    2. Marche des Rêves vers le rang 1 : Rêves rappelés au rang 1, Rêves démontés par Le Patron (total & au rang 1), et tours de stationnement (« bouton d'attente » Sommeil).
+    3. Efficacité de l'Essaim & focus sous-familles `4J` (`4J sans I`, `4J + I sans H`, `4J + H + I`) aux deux horizons (`T_exploit` et `T8`) :
+       Insectes inutilisés fin de partie (forêt vs La fumée du cigare), parades avec Insectes/partie, part de déploiement des Nids (`BUG` vs `FORET`), et recours à `G13` sur Le Campement.
+    """
+    valid_rows = [r for r in cell_rows if int(r.get("n_games") or 0) > 0]
+    if not valid_rows:
+        return None
+    rules_preset = str(plan.get("rules_preset") or "NONE")
+    early_end_modes = tuple(plan.get("early_end_modes") or ())
+    r7_modes = tuple(plan.get("r7_modes") or ())
+    closing_policies = tuple(plan.get("sommeil_closing_policies") or ())
+    is_v74_active = (
+        rules_preset in ("V7_4", "V7_4_INTEGRAL", "V7_4_UNIFIED")
+        or any(em in ("V7_4_INTEGRAL", "V7_4_UNIFIED") for em in early_end_modes)
+        or any(bool(x) for x in r7_modes)
+        or any(str(x) != "ASAP" for x in closing_policies)
+        or any(
+            int(r.get("reve_recall_rank1_only") or 0) > 0
+            or int(r.get("r7_choice_slide_or_alter") or 0) > 0
+            or str(r.get("sommeil_closing_policy") or "ASAP") != "ASAP"
+            or str(r.get("early_end_mode") or "V7_0") in ("V7_4_INTEGRAL", "V7_4_UNIFIED")
+            or int(r.get("sum_repousse_recall_reves_rank1") or 0) > 0
+            or int(r.get("sum_nid_deploy_bug") or 0) > 0
+            or int(r.get("sum_nid_deploy_foret") or 0) > 0
+            or int(r.get("sum_g13_depot_uses") or 0) > 0
+            or int(r.get("sum_g13_parcel_uses") or 0) > 0
+            for r in valid_rows
+        )
+    )
+    if not is_v74_active:
+        return None
+
+    dual_h = any(int(r.get("dual_horizon_enabled") or 0) > 0 for r in valid_rows)
+    b2_rows = [r for r in valid_rows if str(r.get("bot") or "").upper() == "B2"]
+    focal_rows = b2_rows if b2_rows else valid_rows
+    focal_label = "B2" if b2_rows else "ALL_BOTS"
+
+    def _peuples_set(row: dict[str, Any]) -> set[str]:
+        raw_p = str(row.get("peuples") or "").strip()
+        if raw_p:
+            return {tok.strip() for tok in raw_p.split("-") if tok.strip()}
+        return set()
+
+    def _has_insectes(row: dict[str, Any]) -> bool:
+        ps = _peuples_set(row)
+        if ps:
+            return "I" in ps
+        return int(row.get("has_insectes") or 0) > 0
+
+    def _has_humains(row: dict[str, Any]) -> bool:
+        return "H" in _peuples_set(row)
+
+    def _n_oniriques(row: dict[str, Any]) -> int:
+        if row.get("n_peuples_oniriques") is not None:
+            return int(row["n_peuples_oniriques"])
+        ps = _peuples_set(row)
+        return (1 if "H" in ps else 0) + (1 if "E" in ps else 0)
+
+    def _endings_o_slice(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rows_s)
+        if ng <= 0:
+            return {"n_games": 0}
+        som_t = [sum(int(r.get(f"sommeil_t{t}") or 0) for r in rows_s) for t in range(1, 8)]
+        ev_t = [sum(int(r.get(f"eveil_t{t}") or 0) for r in rows_s) for t in range(1, 8)]
+        cnt_som = sum(int(r.get("count_reve_rang_1") or 0) for r in rows_s)
+        cnt_ev = sum(int(r.get("count_reveil_gardiens") or 0) for r in rows_s)
+        cnt_t8 = sum(int(r.get("count_tour_8") or 0) for r in rows_s)
+        cnt_pos = sum(int(r.get("count_arbres_pos") or 0) for r in rows_s)
+        assises = {
+            str(r.get("assise_key") or r.get("table_id") or "")
+            for r in rows_s
+            if r.get("assise_key") or r.get("table_id")
+        }
+        out_o: dict[str, Any] = {
+            "n_assises": len(assises),
+            "n_games": ng,
+            "mean_ratio_arbres": round(
+                sum(float(r.get("sum_ratio_arbres") or 0.0) for r in rows_s) / ng, 4
+            ),
+            "pct_tour_8": round(cnt_t8 * 100.0 / ng, 2),
+            "pct_sommeil_du_patron": round(cnt_som * 100.0 / ng, 2),
+            "pct_eveil_de_la_foret": round(cnt_ev * 100.0 / ng, 2),
+            "pct_effondrement": round(max(0, ng - cnt_pos) * 100.0 / ng, 2),
+            "pct_sommeil_act1_t1_t4": round(sum(som_t[:4]) * 100.0 / ng, 2),
+            "pct_sommeil_act2_t5_t7": round(sum(som_t[4:]) * 100.0 / ng, 2),
+            "pct_eveil_act1_t1_t4": round(sum(ev_t[:4]) * 100.0 / ng, 2),
+            "pct_eveil_act2_t5_t7": round(sum(ev_t[4:]) * 100.0 / ng, 2),
+            "sommeil_pct_by_turn_t1_t7": [round(x * 100.0 / ng, 2) for x in som_t],
+            "eveil_pct_by_turn_t1_t7": [round(x * 100.0 / ng, 2) for x in ev_t],
+        }
+        if dual_h:
+            out_o["mean_ratio_arbres_turn8"] = round(
+                sum(float(r.get("sum_t8h_ratio_arbres") or 0.0) for r in rows_s) / ng, 4
+            )
+        return out_o
+
+    def _dream_march_slice(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rows_s)
+        if ng <= 0:
+            return {"n_games": 0}
+        oniric_rows = [r for r in rows_s if _n_oniriques(r) >= 1]
+        ng_o = sum(int(r["n_games"]) for r in oniric_rows)
+        rec_r1 = sum(int(r.get("sum_repousse_recall_reves_rank1") or 0) for r in rows_s)
+        rec_r_tot = sum(int(r.get("sum_repousse_recall_reves") or 0) for r in rows_s)
+        pat_dis_r = sum(int(r.get("sum_patron_dismantled_reves") or 0) for r in rows_s)
+        pat_dis_r1 = sum(int(r.get("sum_patron_rank1_reves_dismantled") or 0) for r in rows_s)
+        wait_r1 = sum(int(r.get("sum_sommeil_rank1_waiting_turns") or 0) for r in rows_s)
+        cnt_som = sum(int(r.get("count_reve_rang_1") or 0) for r in rows_s)
+        cnt_ev = sum(int(r.get("count_reveil_gardiens") or 0) for r in rows_s)
+        cnt_t8 = sum(int(r.get("count_tour_8") or 0) for r in rows_s)
+        out_dm: dict[str, Any] = {
+            "n_games": ng,
+            "n_games_oniric": ng_o,
+            "mean_ratio_arbres": round(
+                sum(float(r.get("sum_ratio_arbres") or 0.0) for r in rows_s) / ng, 4
+            ),
+            "pct_tour_8": round(cnt_t8 * 100.0 / ng, 2),
+            "pct_sommeil_du_patron": round(cnt_som * 100.0 / ng, 2),
+            "pct_eveil_de_la_foret": round(cnt_ev * 100.0 / ng, 2),
+            "mean_reves_recalled_total_edited": round(rec_r_tot / ng, 3),
+            "mean_reves_recalled_rank1_edited": round(rec_r1 / ng, 3),
+            "mean_reves_recalled_rank1_oniric": round(rec_r1 / ng_o, 3) if ng_o > 0 else 0.0,
+            "mean_patron_dismantled_reves_edited": round(pat_dis_r / ng, 3),
+            "mean_patron_rank1_reves_dismantled_edited": round(pat_dis_r1 / ng, 3),
+            "mean_sommeil_rank1_waiting_turns_edited": round(wait_r1 / ng, 3),
+            "mean_sommeil_rank1_waiting_turns_oniric": (
+                round(wait_r1 / ng_o, 3) if ng_o > 0 else 0.0
+            ),
+        }
+        if dual_h:
+            out_dm["mean_ratio_arbres_turn8"] = round(
+                sum(float(r.get("sum_t8h_ratio_arbres") or 0.0) for r in rows_s) / ng, 4
+            )
+            out_dm["mean_reves_recalled_rank1_turn8"] = round(
+                sum(int(r.get("sum_t8h_repousse_recall_reves_rank1") or 0) for r in rows_s) / ng,
+                3,
+            )
+            out_dm["mean_patron_rank1_reves_dismantled_turn8"] = round(
+                sum(int(r.get("sum_t8h_patron_rank1_reves_dismantled") or 0) for r in rows_s) / ng,
+                3,
+            )
+        return out_dm
+
+    def _essaim_slice(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
+        ng = sum(int(r["n_games"]) for r in rows_s)
+        if ng <= 0:
+            return {"n_games": 0}
+        assises = {
+            str(r.get("assise_key") or r.get("table_id") or "")
+            for r in rows_s
+            if r.get("assise_key") or r.get("table_id")
+        }
+        cnt_som = sum(int(r.get("count_reve_rang_1") or 0) for r in rows_s)
+        cnt_ev = sum(int(r.get("count_reveil_gardiens") or 0) for r in rows_s)
+        cnt_t8 = sum(int(r.get("count_tour_8") or 0) for r in rows_s)
+        cnt_pos = sum(int(r.get("count_arbres_pos") or 0) for r in rows_s)
+
+        ins_rows = [r for r in rows_s if _has_insectes(r)]
+        ng_i = sum(int(r["n_games"]) for r in ins_rows)
+        ed_bugs_un = sum(int(r.get("sum_edited_bugs_unused_end") or 0) for r in ins_rows)
+        ed_for_un = sum(int(r.get("sum_edited_insectes_foret_unused_end") or 0) for r in ins_rows)
+        ed_par_i = sum(int(r.get("sum_edited_parade_avec_insectes") or 0) for r in ins_rows)
+        t8_bugs_un = sum(int(r.get("sum_ok_bugs_unused_end") or 0) for r in ins_rows)
+        t8_for_un = sum(int(r.get("sum_ok_insectes_foret_unused_end") or 0) for r in ins_rows)
+        t8_par_i = sum(int(r.get("da_parade_avec_insectes") or 0) for r in ins_rows)
+        nid_bug = sum(int(r.get("sum_nid_deploy_bug") or 0) for r in ins_rows)
+        nid_for = sum(int(r.get("sum_nid_deploy_foret") or 0) for r in ins_rows)
+        nid_tot = nid_bug + nid_for
+        g13_dep = sum(int(r.get("sum_g13_depot_uses") or 0) for r in rows_s)
+        g13_par = sum(int(r.get("sum_g13_parcel_uses") or 0) for r in rows_s)
+        g13_tot = g13_dep + g13_par
+
+        out_e: dict[str, Any] = {
+            "n_assises": len(assises),
+            "n_games": ng,
+            "n_games_with_insectes": ng_i,
+            "mean_ratio_arbres": round(
+                sum(float(r.get("sum_ratio_arbres") or 0.0) for r in rows_s) / ng, 4
+            ),
+            "pct_tour_8": round(cnt_t8 * 100.0 / ng, 2),
+            "pct_sommeil_du_patron": round(cnt_som * 100.0 / ng, 2),
+            "pct_eveil_de_la_foret": round(cnt_ev * 100.0 / ng, 2),
+            "pct_effondrement": round(max(0, ng - cnt_pos) * 100.0 / ng, 2),
+            "g13_depot_uses": g13_dep,
+            "g13_parcel_uses": g13_par,
+            "pct_g13_depot_edited": round(g13_dep * 100.0 / g13_tot, 2) if g13_tot > 0 else None,
+        }
+        if dual_h:
+            out_e["mean_ratio_arbres_turn8"] = round(
+                sum(float(r.get("sum_t8h_ratio_arbres") or 0.0) for r in rows_s) / ng, 4
+            )
+            t8_g13_dep = sum(int(r.get("sum_t8h_g13_depot_uses") or 0) for r in rows_s)
+            t8_g13_par = sum(int(r.get("sum_t8h_g13_parcel_uses") or 0) for r in rows_s)
+            if t8_g13_dep + t8_g13_par > 0:
+                out_e["pct_g13_depot_turn8"] = round(
+                    t8_g13_dep * 100.0 / (t8_g13_dep + t8_g13_par), 2
+                )
+        if ng_i > 0:
+            out_e["mean_bugs_unused_end_edited"] = round(ed_bugs_un / ng_i, 3)
+            out_e["mean_insectes_foret_unused_end_edited"] = round(ed_for_un / ng_i, 3)
+            out_e["mean_parade_avec_insectes_edited"] = round(ed_par_i / ng_i, 3)
+            out_e["mean_nid_deploy_bug_edited"] = round(nid_bug / ng_i, 3)
+            out_e["mean_nid_deploy_foret_edited"] = round(nid_for / ng_i, 3)
+            out_e["pct_nid_deploy_bug_edited"] = (
+                round(nid_bug * 100.0 / nid_tot, 2) if nid_tot > 0 else None
+            )
+            out_e["pct_nid_deploy_foret_edited"] = (
+                round(nid_for * 100.0 / nid_tot, 2) if nid_tot > 0 else None
+            )
+            if dual_h:
+                t8_nb = sum(int(r.get("sum_t8h_nid_deploy_bug") or 0) for r in ins_rows)
+                t8_nf = sum(int(r.get("sum_t8h_nid_deploy_foret") or 0) for r in ins_rows)
+                out_e["mean_bugs_unused_end_turn8"] = round(t8_bugs_un / ng_i, 3)
+                out_e["mean_insectes_foret_unused_end_turn8"] = round(t8_for_un / ng_i, 3)
+                out_e["mean_parade_avec_insectes_turn8"] = round(t8_par_i / ng_i, 3)
+                out_e["pct_nid_deploy_bug_turn8"] = (
+                    round(t8_nb * 100.0 / (t8_nb + t8_nf), 2) if (t8_nb + t8_nf) > 0 else None
+                )
+        return out_e
+
+    by_o_map: dict[int, list[dict[str, Any]]] = {}
+    by_bot_rows: dict[str, list[dict[str, Any]]] = {}
+    by_var_rows: dict[str, list[dict[str, Any]]] = {}
+    rows_4j_sans_i: list[dict[str, Any]] = []
+    rows_4j_i_sans_h: list[dict[str, Any]] = []
+    rows_4j_h_i: list[dict[str, Any]] = []
+    rows_4j_avec_i: list[dict[str, Any]] = []
+    for r in valid_rows:
+        by_bot_rows.setdefault(str(r["bot"]).upper(), []).append(r)
+    for r in focal_rows:
+        by_o_map.setdefault(_n_oniriques(r), []).append(r)
+        by_var_rows.setdefault(str(r["variant_id"]), []).append(r)
+        if int(r["n_players"]) == 4:
+            if not _has_insectes(r):
+                rows_4j_sans_i.append(r)
+            else:
+                rows_4j_avec_i.append(r)
+                if _has_humains(r):
+                    rows_4j_h_i.append(r)
+                else:
+                    rows_4j_i_sans_h.append(r)
+
+    focal_insect_rows = [r for r in focal_rows if _has_insectes(r)]
+    out_v74: dict[str, Any] = {
+        "enabled": True,
+        "focal_perimeter": focal_label,
+        "endings_by_o": {
+            f"o_{ok}": _endings_o_slice(by_o_map[ok]) for ok in sorted(by_o_map)
+        },
+        "dream_march": {
+            "focal": _dream_march_slice(focal_rows),
+            "by_bot": {bk: _dream_march_slice(by_bot_rows[bk]) for bk in sorted(by_bot_rows)},
+        },
+        "essaim_efficiency": {
+            "focal_all_tables": _essaim_slice(focal_rows),
+            "focal_insect_tables": _essaim_slice(focal_insect_rows),
+            "by_bot_insect_tables": {
+                bk: _essaim_slice([r for r in by_bot_rows[bk] if _has_insectes(r)])
+                for bk in sorted(by_bot_rows)
+            },
+            "subfamilies_4j": {
+                "4J_sans_I": _essaim_slice(rows_4j_sans_i),
+                "4J_I_sans_H": _essaim_slice(rows_4j_i_sans_h),
+                "4J_H_I": _essaim_slice(rows_4j_h_i),
+                "4J_avec_I_total": _essaim_slice(rows_4j_avec_i),
+            },
+        },
+    }
+    if len(by_var_rows) >= 2:
+        out_v74["by_variant_focal"] = {
+            vk: {
+                "dream_march": _dream_march_slice(by_var_rows[vk]),
+                "essaim": _essaim_slice([r for r in by_var_rows[vk] if _has_insectes(r)]),
+                "4J_H_I": _essaim_slice(
+                    [
+                        r
+                        for r in by_var_rows[vk]
+                        if int(r["n_players"]) == 4 and _has_insectes(r) and _has_humains(r)
+                    ]
+                ),
+            }
+            for vk in sorted(by_var_rows)
+        }
+    return out_v74
 
 
 def _build_paired_ab_tile_metrics(
@@ -3969,6 +4269,29 @@ def aggregate_campaign_duckdb(
         ("post_eveil_reappeared", "0 AS post_eveil_reappeared"),
         ("post_any_window_broke_once", "0 AS post_any_window_broke_once"),
         ("post_any_window_reappeared", "0 AS post_any_window_reappeared"),
+        # Extensions v7.4 (Rappel Rêves rang 1, Stationnement Sommeil, Efficacité Essaim & G13)
+        ("reve_recall_rank1_only", "0 AS reve_recall_rank1_only"),
+        ("r7_choice_slide_or_alter", "0 AS r7_choice_slide_or_alter"),
+        ("sommeil_closing_policy", "'ASAP' AS sommeil_closing_policy"),
+        ("sum_repousse_recall_reves_rank1", "0 AS sum_repousse_recall_reves_rank1"),
+        ("sum_patron_rank1_reves_dismantled", "0 AS sum_patron_rank1_reves_dismantled"),
+        ("sum_sommeil_rank1_waiting_turns", "0 AS sum_sommeil_rank1_waiting_turns"),
+        ("sum_g13_depot_uses", "0 AS sum_g13_depot_uses"),
+        ("sum_g13_parcel_uses", "0 AS sum_g13_parcel_uses"),
+        ("sum_nid_deploy_bug", "0 AS sum_nid_deploy_bug"),
+        ("sum_nid_deploy_foret", "0 AS sum_nid_deploy_foret"),
+        ("sum_edited_parade_avec_insectes", "0 AS sum_edited_parade_avec_insectes"),
+        ("sum_edited_insectes_foret_unused_end", "0 AS sum_edited_insectes_foret_unused_end"),
+        ("sum_edited_bugs_unused_end", "0 AS sum_edited_bugs_unused_end"),
+        ("sum_t8h_repousse_recall_reves_rank1", "0 AS sum_t8h_repousse_recall_reves_rank1"),
+        ("sum_t8h_patron_rank1_reves_dismantled", "0 AS sum_t8h_patron_rank1_reves_dismantled"),
+        ("sum_t8h_g13_depot_uses", "0 AS sum_t8h_g13_depot_uses"),
+        ("sum_t8h_g13_parcel_uses", "0 AS sum_t8h_g13_parcel_uses"),
+        ("sum_t8h_nid_deploy_bug", "0 AS sum_t8h_nid_deploy_bug"),
+        ("sum_t8h_nid_deploy_foret", "0 AS sum_t8h_nid_deploy_foret"),
+        ("sum_ok_bugs_unused_end", "0 AS sum_ok_bugs_unused_end"),
+        ("sum_ok_insectes_foret_unused_end", "0 AS sum_ok_insectes_foret_unused_end"),
+        ("da_parade_avec_insectes", "0 AS da_parade_avec_insectes"),
     )
     opt_select_sql = ",\n            ".join(
         col if col in cell_cols else fallback for col, fallback in opt_cell_cols
@@ -4663,6 +4986,14 @@ def aggregate_campaign_duckdb(
         plan_summary["early_end_modes"] = [str(x) for x in early_end_modes_plan]
     if plan.get("continue_after_early_victory"):
         plan_summary["continue_after_early_victory"] = True
+    r7_modes_plan: tuple[Any, ...] = tuple(plan.get("r7_modes") or ())
+    if len(r7_modes_plan) > 1 or (len(r7_modes_plan) == 1 and bool(r7_modes_plan[0])):
+        plan_summary["r7_modes"] = [bool(x) for x in r7_modes_plan]
+    sommeil_policies_plan: tuple[Any, ...] = tuple(plan.get("sommeil_closing_policies") or ())
+    if len(sommeil_policies_plan) > 1 or (
+        len(sommeil_policies_plan) == 1 and str(sommeil_policies_plan[0]) != "ASAP"
+    ):
+        plan_summary["sommeil_closing_policies"] = [str(x) for x in sommeil_policies_plan]
     if plan.get("fork_families"):
         plan_summary["fork_families"] = list(plan["fork_families"])
 
@@ -4738,6 +5069,9 @@ def aggregate_campaign_duckdb(
     v73_diag_block = _build_v73_diagnostics_block(cell_table_rows, plan=plan)
     if v73_diag_block is not None:
         digest_payload["v73_diagnostics"] = v73_diag_block
+    v74_diag_block = _build_v74_diagnostics_block(cell_table_rows, plan=plan)
+    if v74_diag_block is not None:
+        digest_payload["v74_diagnostics"] = v74_diag_block
     if paired_comparisons is not None:
         digest_payload["paired_comparisons"] = paired_comparisons
     if int(plan.get("mode", 0)) >= 3 or varying_tiles:

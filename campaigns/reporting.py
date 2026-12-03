@@ -626,6 +626,7 @@ def build_executive_digest(
         "dual_horizon",
         "v72_diagnostics",
         "v73_diagnostics",
+        "v74_diagnostics",
         "telemetry",
         "by_bot",
         "by_mode",
@@ -760,6 +761,55 @@ def build_executive_digest(
                 ue_c.pop("all_bots_summary", None)
                 v73_c["unlocked_endings"] = ue_c
             exec_d["v73_diagnostics"] = v73_c
+        v74_raw = exec_d.get("v74_diagnostics")
+        if isinstance(v74_raw, dict):
+            v74_c = dict(v74_raw)
+            dm_raw = v74_c.get("dream_march")
+            if isinstance(dm_raw, dict) and isinstance(dm_raw.get("by_bot"), dict):
+                dm_c = dict(dm_raw)
+                dm_c["by_bot"] = {
+                    bk: {
+                        k: v
+                        for k, v in bv.items()
+                        if k
+                        in (
+                            "n_games",
+                            "mean_ratio_arbres",
+                            "pct_sommeil_du_patron",
+                            "mean_reves_recalled_rank1_edited",
+                            "mean_patron_rank1_reves_dismantled_edited",
+                            "mean_sommeil_rank1_waiting_turns_edited",
+                        )
+                    }
+                    for bk, bv in dm_raw["by_bot"].items()
+                    if isinstance(bv, dict)
+                }
+                v74_c["dream_march"] = dm_c
+            es_raw = v74_c.get("essaim_efficiency")
+            if isinstance(es_raw, dict):
+                es_c = dict(es_raw)
+                es_c.pop("focal_all_tables", None)
+                if isinstance(es_c.get("by_bot_insect_tables"), dict):
+                    es_c["by_bot_insect_tables"] = {
+                        bk: {
+                            k: v
+                            for k, v in bv.items()
+                            if k
+                            in (
+                                "n_games_with_insectes",
+                                "mean_ratio_arbres",
+                                "mean_bugs_unused_end_edited",
+                                "mean_insectes_foret_unused_end_edited",
+                                "mean_parade_avec_insectes_edited",
+                                "pct_nid_deploy_bug_edited",
+                                "pct_g13_depot_edited",
+                            )
+                        }
+                        for bk, bv in es_c["by_bot_insect_tables"].items()
+                        if isinstance(bv, dict)
+                    }
+                v74_c["essaim_efficiency"] = es_c
+            exec_d["v74_diagnostics"] = v74_c
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         fk = exec_d.get("forks")
@@ -871,6 +921,118 @@ def build_executive_digest(
                 }
                 v73_cf_slim["counterfactual_t8"] = cf_c
                 exec_d["v73_diagnostics"] = v73_cf_slim
+
+    if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+        # Compaction ciblée des blocs multi-variantes v7.3 / v7.4 (préserve 100 % des diagnostics focaux < 35 Ko)
+        v73_mv = exec_d.get("v73_diagnostics")
+        if isinstance(v73_mv, dict):
+            v73_m = dict(v73_mv)
+            if isinstance(v73_m.get("by_variant_focal"), dict):
+                v73_m["by_variant_focal"] = {
+                    vk: {
+                        "mean_ratio_arbres": (vv.get("endings") or {}).get("mean_ratio_arbres"),
+                        "pct_tour_8": (vv.get("endings") or {}).get("pct_tour_8"),
+                        "pct_sommeil_du_patron": (vv.get("endings") or {}).get("pct_sommeil_du_patron"),
+                        "pct_eveil_de_la_foret": (vv.get("endings") or {}).get("pct_eveil_de_la_foret"),
+                        "mean_dismantled_edited": (vv.get("patron") or {}).get("mean_dismantled_edited"),
+                        "cf_mean_arbres": (vv.get("counterfactual") or {}).get("mean_arbres"),
+                    }
+                    for vk, vv in v73_m["by_variant_focal"].items()
+                    if isinstance(vv, dict)
+                }
+            ue_m = v73_m.get("unlocked_endings")
+            if isinstance(ue_m, dict):
+                ue_s = dict(ue_m)
+                for sk in ("by_n_players", "by_n_peuples_oniriques", "by_n_animaux_sauvages"):
+                    sub_u = ue_s.get(sk)
+                    if isinstance(sub_u, dict):
+                        ue_s[sk] = {
+                            k2: {
+                                k3: v3
+                                for k3, v3 in v2.items()
+                                if k3
+                                not in (
+                                    "sommeil_by_turn_t1_t7",
+                                    "eveil_by_turn_t1_t7",
+                                    "sommeil_pct_by_turn_t1_t7",
+                                    "eveil_pct_by_turn_t1_t7",
+                                )
+                            }
+                            for k2, v2 in sub_u.items()
+                            if isinstance(v2, dict)
+                        }
+                v73_m["unlocked_endings"] = ue_s
+            exec_d["v73_diagnostics"] = v73_m
+
+        v74_mv = exec_d.get("v74_diagnostics")
+        if isinstance(v74_mv, dict):
+            v74_m = dict(v74_mv)
+            if isinstance(v74_m.get("by_variant_focal"), dict):
+                v74_m["by_variant_focal"] = {
+                    vk: {
+                        "mean_ratio_arbres": (vv.get("dream_march") or {}).get("mean_ratio_arbres"),
+                        "pct_sommeil_du_patron": (vv.get("dream_march") or {}).get("pct_sommeil_du_patron"),
+                        "pct_tour_8": (vv.get("dream_march") or {}).get("pct_tour_8"),
+                        "reves_r1": (vv.get("dream_march") or {}).get("mean_reves_recalled_rank1_edited"),
+                        "wait_r1": (vv.get("dream_march") or {}).get("mean_sommeil_rank1_waiting_turns_edited"),
+                        "bug_pct": (vv.get("essaim") or {}).get("pct_nid_deploy_bug_edited"),
+                        "parade_ins": (vv.get("essaim") or {}).get("mean_parade_avec_insectes_edited"),
+                        "r4j_hi": (vv.get("4J_H_I") or {}).get("mean_ratio_arbres"),
+                    }
+                    for vk, vv in v74_m["by_variant_focal"].items()
+                    if isinstance(vv, dict)
+                }
+            exec_d["v74_diagnostics"] = v74_m
+
+    if (
+        "v74_diagnostics" in exec_d
+        and len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes
+    ):
+        # Dernier garde-fou multi-variantes : alléger les tableaux redondants v73/v72 si v74 est présent
+        v73_f = exec_d.get("v73_diagnostics")
+        if isinstance(v73_f, dict):
+            v73_f2 = dict(v73_f)
+            v73_f2.pop("by_variant_focal", None)
+            if isinstance(v73_f2.get("patron_xray"), dict):
+                px2 = dict(v73_f2["patron_xray"])
+                px2.pop("by_bot", None)
+                v73_f2["patron_xray"] = px2
+            if isinstance(v73_f2.get("unlocked_endings"), dict):
+                ue2 = dict(v73_f2["unlocked_endings"])
+                for fk in ("focal_summary", "focus_a1_18_assises"):
+                    if isinstance(ue2.get(fk), dict):
+                        ue2[fk] = {
+                            k3: v3
+                            for k3, v3 in ue2[fk].items()
+                            if k3 not in ("sommeil_by_turn_t1_t7", "eveil_by_turn_t1_t7")
+                        }
+                ue2.pop("by_n_peuples_oniriques", None)
+                v73_f2["unlocked_endings"] = ue2
+            exec_d["v73_diagnostics"] = v73_f2
+        exec_d.pop("v72_diagnostics", None)
+
+    if (
+        "v74_diagnostics" in exec_d
+        and len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes
+    ):
+        v74_f = exec_d.get("v74_diagnostics")
+        if isinstance(v74_f, dict):
+            v74_f2 = dict(v74_f)
+            if isinstance(v74_f2.get("endings_by_o"), dict):
+                v74_f2["endings_by_o"] = {
+                    ok: {
+                        k3: v3
+                        for k3, v3 in ov.items()
+                        if k3 not in ("sommeil_pct_by_turn_t1_t7", "eveil_pct_by_turn_t1_t7")
+                    }
+                    for ok, ov in v74_f2["endings_by_o"].items()
+                    if isinstance(ov, dict)
+                }
+            if isinstance(v74_f2.get("essaim_efficiency"), dict):
+                es2 = dict(v74_f2["essaim_efficiency"])
+                es2.pop("by_bot_insect_tables", None)
+                v74_f2["essaim_efficiency"] = es2
+            exec_d["v74_diagnostics"] = v74_f2
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         ms = exec_d.get("modular_study")
@@ -1409,6 +1571,121 @@ def render_campaign_markdown_report(
                     f"(survie `{_fmt_pct(r4_in.get('mean_ratio_arbres'))}`) vs `4J sans I` : Acte 1 = `{_fmt_num(r4_no.get('mean_dismantled_act1'), 2)}` / total `{_fmt_num(r4_no.get('mean_dismantled_edited'), 2)}` "
                     f"(survie `{_fmt_pct(r4_no.get('mean_ratio_arbres'))}`)."
                 )
+            lines.append("")
+
+    # 2quinquies. Diagnostics v7.4 (Marche des Rêves rang 1, Stationnement Sommeil & Efficacité Essaim 4J)
+    v74 = digest.get("v74_diagnostics")
+    if isinstance(v74, dict) and v74.get("enabled"):
+        foc74 = str(v74.get("focal_perimeter", "B2"))
+        lines.append(
+            "## 2quinquies. Diagnostics v7.4 : Marche des Rêves (Rang 1), Stationnement Sommeil & Efficacité Essaim (4J)"
+        )
+        lines.append("")
+        lines.append(f"- **Périmètre focal** : `{foc74}`")
+        lines.append("")
+
+        ebo = v74.get("endings_by_o") or {}
+        if ebo:
+            lines.append("### A. Stratification des fins par nombre de Peuples oniriques (`o = 0, 1, 2`)")
+            lines.append("")
+            lines.append(
+                "| Strate (`o`) | Assises | Parties | Survie Édité | Survie T8 | Tour 8 | Sommeil (`A1` / `A2`) | Éveil (`A1` / `A2`) |"
+            )
+            lines.append("|---|---:|---:|---:|---:|---:|---:|---:|")
+            for ok_lbl in ("o_0", "o_1", "o_2"):
+                orow = ebo.get(ok_lbl)
+                if not isinstance(orow, dict) or int(orow.get("n_games") or 0) <= 0:
+                    continue
+                t8_s = (
+                    _fmt_pct(orow.get("mean_ratio_arbres_turn8"))
+                    if orow.get("mean_ratio_arbres_turn8") is not None
+                    else "—"
+                )
+                lines.append(
+                    f"| `{ok_lbl}` | {int(orow.get('n_assises', 0))} | {int(orow['n_games'])} | "
+                    f"{_fmt_pct(orow.get('mean_ratio_arbres'))} | {t8_s} | "
+                    f"{_fmt_num(orow.get('pct_tour_8'), 1)} % | "
+                    f"{_fmt_num(orow.get('pct_sommeil_du_patron'), 1)} % (`{_fmt_num(orow.get('pct_sommeil_act1_t1_t4'), 1)}` / `{_fmt_num(orow.get('pct_sommeil_act2_t5_t7'), 1)}`) | "
+                    f"{_fmt_num(orow.get('pct_eveil_de_la_foret'), 1)} % (`{_fmt_num(orow.get('pct_eveil_act1_t1_t4'), 1)}` / `{_fmt_num(orow.get('pct_eveil_act2_t5_t7'), 1)}`) |"
+                )
+            lines.append("")
+
+        dm_f = (v74.get("dream_march") or {}).get("focal") or {}
+        if int(dm_f.get("n_games") or 0) > 0:
+            lines.append("### B. Marche des Rêves vers le rang 1 & Stationnement (« bouton d'attente » Sommeil)")
+            lines.append("")
+            lines.append(
+                f"- **Rêves inhalés au rang 1 (rappelés en *Repousse*)** : `{_fmt_num(dm_f.get('mean_reves_recalled_rank1_edited'), 2)}` / partie "
+                f"(`{_fmt_num(dm_f.get('mean_reves_recalled_rank1_oniric'), 2)}` sur parties oniriques `o >= 1`)."
+            )
+            lines.append(
+                f"- **Rêves démontés par *Le Patron*** : `{_fmt_num(dm_f.get('mean_patron_dismantled_reves_edited'), 3)}` / partie "
+                f"(dont au **rang 1** : `{_fmt_num(dm_f.get('mean_patron_rank1_reves_dismantled_edited'), 3)}` / partie)."
+            )
+            lines.append(
+                f"- **Tours de stationnement au rang 1** (Rêve au rang 1 pouvant conclure *Le Sommeil* mais laissé en attente) : "
+                f"`{_fmt_num(dm_f.get('mean_sommeil_rank1_waiting_turns_edited'), 3)}` / partie "
+                f"(`{_fmt_num(dm_f.get('mean_sommeil_rank1_waiting_turns_oniric'), 3)}` sur `o >= 1`)."
+            )
+            lines.append("")
+
+        es_blk = v74.get("essaim_efficiency") or {}
+        es_ins = es_blk.get("focal_insect_tables") or {}
+        es_4j = es_blk.get("subfamilies_4j") or {}
+        if int(es_ins.get("n_games_with_insectes") or 0) > 0 or es_4j:
+            lines.append("### C. Efficacité de l'Essaim & Sous-familles `4 joueurs`")
+            lines.append("")
+            if int(es_ins.get("n_games_with_insectes") or 0) > 0:
+                lines.append(
+                    f"- **Tables avec Insectes (`{int(es_ins['n_games_with_insectes'])}` parties)** : "
+                    f"Déploiement Nids = `{_fmt_num(es_ins.get('pct_nid_deploy_bug_edited'), 1)} %` *La fumée du cigare* (`BUG`) / "
+                    f"`{_fmt_num(es_ins.get('pct_nid_deploy_foret_edited'), 1)} %` *Forêt* · "
+                    f"Inutilisés fin de partie (Édité) = `{_fmt_num(es_ins.get('mean_bugs_unused_end_edited'), 2)}` *fumée* / "
+                    f"`{_fmt_num(es_ins.get('mean_insectes_foret_unused_end_edited'), 2)}` *forêt* · "
+                    f"Parades avec Insectes = `{_fmt_num(es_ins.get('mean_parade_avec_insectes_edited'), 2)}` / partie."
+                )
+            es_all = es_blk.get("focal_all_tables") or {}
+            if es_all.get("pct_g13_depot_edited") is not None:
+                lines.append(
+                    f"- **`G13 Le Singe-Capucin` sur *Le Campement*** : `{_fmt_num(es_all.get('pct_g13_depot_edited'), 1)} %` "
+                    f"(`{int(es_all.get('g13_depot_uses', 0))}` *Campement* vs `{int(es_all.get('g13_parcel_uses', 0))}` *Forêt*)."
+                )
+            if es_4j:
+                lines.append("")
+                lines.append(
+                    "| Sous-famille `4J` | Assises | Parties | Survie Édité | Survie T8 | Tour 8 | Sommeil | Éveil | BUG% Nids | Parades Ins. |"
+                )
+                lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+                for sf_lbl, sf_key in (
+                    ("`4J sans Insectes`", "4J_sans_I"),
+                    ("`4J + Insectes sans Humains`", "4J_I_sans_H"),
+                    ("`4J + Humains + Insectes`", "4J_H_I"),
+                    ("`4J + Insectes (total)`", "4J_avec_I_total"),
+                ):
+                    sf_r = es_4j.get(sf_key)
+                    if not isinstance(sf_r, dict) or int(sf_r.get("n_games") or 0) <= 0:
+                        continue
+                    t8_sf = (
+                        _fmt_pct(sf_r.get("mean_ratio_arbres_turn8"))
+                        if sf_r.get("mean_ratio_arbres_turn8") is not None
+                        else "—"
+                    )
+                    bug_p = (
+                        f"{_fmt_num(sf_r.get('pct_nid_deploy_bug_edited'), 1)} %"
+                        if sf_r.get("pct_nid_deploy_bug_edited") is not None
+                        else "—"
+                    )
+                    par_i = (
+                        _fmt_num(sf_r.get("mean_parade_avec_insectes_edited"), 2)
+                        if sf_r.get("mean_parade_avec_insectes_edited") is not None
+                        else "—"
+                    )
+                    lines.append(
+                        f"| {sf_lbl} | {int(sf_r.get('n_assises', 0))} | {int(sf_r['n_games'])} | "
+                        f"{_fmt_pct(sf_r.get('mean_ratio_arbres'))} | {t8_sf} | "
+                        f"{_fmt_num(sf_r.get('pct_tour_8'), 1)} % | {_fmt_num(sf_r.get('pct_sommeil_du_patron'), 1)} % | "
+                        f"{_fmt_num(sf_r.get('pct_eveil_de_la_foret'), 1)} % | {bug_p} | {par_i} |"
+                    )
             lines.append("")
 
     # 3. Spectre des bots & Audit B3

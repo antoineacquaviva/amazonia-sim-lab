@@ -49,8 +49,10 @@ from engine.state import (
     VIGIE_KIND_RAY,
     GameState,
     PlayerObservation,
+    is_eveil_rooted_mode,
     is_reve_code,
     is_tactique_code,
+    is_v7_4_early_end_mode,
     machine_card_code,
     unpack_machine_card,
 )
@@ -341,16 +343,26 @@ def evaluate_turn_state_trees(state: GameState) -> float:
                 )
                 w_rt = 0.25 if paid_recall_mode else 0.90
                 assets += w_rt * float(min(sch_o, a_orig) + min(sch_v, a_vois))
-        sommeil_open = (not post_ev) and (
-            cfg.early_end_mode != EARLY_END_V7_3 or state.count_rooted_reves() == 0
-        )
-        if sommeil_open:
-            for rk in range(TRACK_LEN):
-                if is_reve_code(state.get_tactique_at_rank(rk)):
-                    assets += 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN)
+        if is_v7_4_early_end_mode(cfg.early_end_mode):
+            req_som = cfg.sommeil_required_reves()
+            if (not post_ev) and req_som > 0 and rem_turns > 0:
+                rt_r = state.count_rooted_reves()
+                assets += 0.55 * float(min(rt_r, req_som))
+                if rt_r < req_som:
+                    for rk in range(TRACK_LEN):
+                        if is_reve_code(state.get_tactique_at_rank(rk)):
+                            assets += (0.55 if rk == 0 else 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN))
+        else:
+            sommeil_open = (not post_ev) and (
+                cfg.early_end_mode != EARLY_END_V7_3 or state.count_rooted_reves() == 0
+            )
+            if sommeil_open:
+                for rk in range(TRACK_LEN):
+                    if is_reve_code(state.get_tactique_at_rank(rk)):
+                        assets += 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN)
         if cfg.nb_animaux_sauvages >= 1:
             g_cnt = state.count_gardiens_on_track()
-            if cfg.early_end_mode == EARLY_END_V7_3:
+            if is_eveil_rooted_mode(cfg.early_end_mode):
                 assets += 0.16 * float(g_cnt)
                 if not post_ev and rem_turns > 0:
                     rt_g = state.count_rooted_gardiens()

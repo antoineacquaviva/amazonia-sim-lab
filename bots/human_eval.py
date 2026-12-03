@@ -261,6 +261,12 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         cfg_kwargs["patron_enabled"] = bool(c_raw["patron_enabled"])
     if "early_end_mode" in c_raw:
         cfg_kwargs["early_end_mode"] = str(c_raw["early_end_mode"])
+    if "reve_recall_rank1_only" in c_raw:
+        cfg_kwargs["reve_recall_rank1_only"] = bool(c_raw["reve_recall_rank1_only"])
+    if "r7_choice_slide_or_alter" in c_raw:
+        cfg_kwargs["r7_choice_slide_or_alter"] = bool(c_raw["r7_choice_slide_or_alter"])
+    if "sommeil_closing_policy" in c_raw:
+        cfg_kwargs["sommeil_closing_policy"] = str(c_raw["sommeil_closing_policy"])
     if "continue_after_early_victory" in c_raw:
         cfg_kwargs["continue_after_early_victory"] = bool(c_raw["continue_after_early_victory"])
     cfg = GameConfig(**cfg_kwargs)
@@ -401,6 +407,12 @@ def record_human_decision_from_state(
         cfg_serialized["patron_enabled"] = True
     if cfg.early_end_mode != "V7_0":
         cfg_serialized["early_end_mode"] = cfg.early_end_mode
+    if cfg.is_reve_recall_rank1_only:
+        cfg_serialized["reve_recall_rank1_only"] = True
+    if cfg.r7_choice_slide_or_alter:
+        cfg_serialized["r7_choice_slide_or_alter"] = True
+    if cfg.sommeil_closing_policy != "ASAP":
+        cfg_serialized["sommeil_closing_policy"] = cfg.sommeil_closing_policy
     if cfg.continue_after_early_victory:
         cfg_serialized["continue_after_early_victory"] = True
     return HumanDecisionRecord(

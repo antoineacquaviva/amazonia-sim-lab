@@ -46,6 +46,8 @@ __all__ = (
     "EARLY_END_MODES",
     "EARLY_END_V7_0",
     "EARLY_END_V7_3",
+    "EARLY_END_V7_4_INTEGRAL",
+    "EARLY_END_V7_4_UNIFIED",
     "FACE_DEFINITIF",
     "FACE_REFLEXION",
     "FACE_VIDE",
@@ -97,6 +99,12 @@ __all__ = (
     "RULES_PRESETS",
     "RULES_PRESET_NONE",
     "RULES_PRESET_V7_3",
+    "RULES_PRESET_V7_4",
+    "RULES_PRESET_V7_4_INTEGRAL",
+    "RULES_PRESET_V7_4_UNIFIED",
+    "SOMMEIL_CLOSING_ASAP",
+    "SOMMEIL_CLOSING_MAX_TREES",
+    "SOMMEIL_CLOSING_POLICIES",
     "STATE_BUF_SIZE",
     "STEP_1_2_DEAL",
     "STEP_1_3_DICE",
@@ -139,10 +147,12 @@ __all__ = (
     "get_layout_report",
     "ignores_blue_in_charge_mode",
     "is_act2_tour",
+    "is_eveil_rooted_mode",
     "is_reve_code",
     "is_systematic_charge_mode",
     "is_tactique_charge",
     "is_tactique_code",
+    "is_v7_4_early_end_mode",
     "machine_card_code",
     "machine_threat_key_3_2",
     "resolve_reve_rank_cancellations",
@@ -211,18 +221,36 @@ CHARGE_MODES: tuple[str, ...] = (
     CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED,
 )
 
-# Régimes de fins anticipées et préréglages complets (v7.3 : Sommeil 100 %, Éveil en Repousse, 0 verrou T5)
+# Régimes de fins anticipées et préréglages complets (v7.3 : Sommeil piste 100 % ; v7.4 : Sommeil Repousse au rang 1)
 EARLY_END_V7_0: str = "V7_0"
 EARLY_END_V7_3: str = "V7_3"
+EARLY_END_V7_4_INTEGRAL: str = "V7_4_INTEGRAL"
+EARLY_END_V7_4_UNIFIED: str = "V7_4_UNIFIED"
 EARLY_END_MODES: tuple[str, ...] = (
     EARLY_END_V7_0,
     EARLY_END_V7_3,
+    EARLY_END_V7_4_INTEGRAL,
+    EARLY_END_V7_4_UNIFIED,
 )
 RULES_PRESET_NONE: str = "NONE"
 RULES_PRESET_V7_3: str = "V7_3"
+RULES_PRESET_V7_4: str = "V7_4"
+RULES_PRESET_V7_4_INTEGRAL: str = "V7_4_INTEGRAL"
+RULES_PRESET_V7_4_UNIFIED: str = "V7_4_UNIFIED"
 RULES_PRESETS: tuple[str, ...] = (
     RULES_PRESET_NONE,
     RULES_PRESET_V7_3,
+    RULES_PRESET_V7_4,
+    RULES_PRESET_V7_4_INTEGRAL,
+    RULES_PRESET_V7_4_UNIFIED,
+)
+
+# Politique bot de clôture sur le dernier rappel de Rêve déclenchant Le Sommeil v7.4
+SOMMEIL_CLOSING_ASAP: str = "ASAP"
+SOMMEIL_CLOSING_MAX_TREES: str = "MAX_TREES"
+SOMMEIL_CLOSING_POLICIES: tuple[str, ...] = (
+    SOMMEIL_CLOSING_ASAP,
+    SOMMEIL_CLOSING_MAX_TREES,
 )
 
 # Cas d'inspection du jeton spécial « Le Patron » (v7.3)
@@ -556,6 +584,16 @@ def ignores_blue_in_charge_mode(charge_mode: str) -> bool:
     return charge_mode == CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED
 
 
+def is_v7_4_early_end_mode(early_end_mode: str) -> bool:
+    """Vrai si le régime de Sommeil v7.4 (inhalation en Repousse au rang 1) est actif."""
+    return early_end_mode in (EARLY_END_V7_4_INTEGRAL, EARLY_END_V7_4_UNIFIED)
+
+
+def is_eveil_rooted_mode(early_end_mode: str) -> bool:
+    """Vrai si l'Éveil de la Forêt compte les Gardiens en Repousse (`v7.3` et `v7.4`)."""
+    return early_end_mode in (EARLY_END_V7_3, EARLY_END_V7_4_INTEGRAL, EARLY_END_V7_4_UNIFIED)
+
+
 _GARDIEN_STR_TABLE: tuple[str | None, ...] = (None, *[f"G{i}" for i in range(1, 16)])
 _TACTIQUE_STR_TABLE: dict[int, str] = {
     **{i: f"T{i}" for i in range(1, 7)},
@@ -792,7 +830,7 @@ class GameConfig:
     # Profil de Réglette commutable v7.0 : PROFIL_A_V7 (défaut), PROFIL_B_MEDIAN ou PROFIL_C_V65
     reglette_profile: str = CANONICAL_REGLETTE_PROFILE
 
-    # Extensions optionnelles d'exploration v7.1/v7.2/v7.3 (désactivées par défaut pour 100 % fidélité v7.0)
+    # Extensions optionnelles d'exploration v7.1..v7.4 (désactivées par défaut pour 100 % fidélité v7.0)
     bonus_draw_mode: str = BONUS_DRAW_NONE
     continue_after_early_victory: bool = False
     repousse_mode: str = REPOUSSE_MODE_FREE_6_1
@@ -800,6 +838,9 @@ class GameConfig:
     patron_enabled: bool = False
     early_end_mode: str = EARLY_END_V7_0
     rules_preset: str = RULES_PRESET_NONE
+    reve_recall_rank1_only: bool = False
+    r7_choice_slide_or_alter: bool = False
+    sommeil_closing_policy: str = SOMMEIL_CLOSING_ASAP
 
     # Champs dérivés immuables calculés à l'initialisation
     p_max: int = CANONICAL_P_MAX
@@ -823,6 +864,26 @@ class GameConfig:
             object.__setattr__(self, "charge_mode", CHARGE_MODE_SYSTEMATIC)
             object.__setattr__(self, "patron_enabled", True)
             object.__setattr__(self, "early_end_mode", EARLY_END_V7_3)
+        elif self.rules_preset in (
+            RULES_PRESET_V7_4,
+            RULES_PRESET_V7_4_INTEGRAL,
+            RULES_PRESET_V7_4_UNIFIED,
+        ):
+            object.__setattr__(self, "bonus_draw_mode", BONUS_DRAW_MAX_2D6)
+            object.__setattr__(self, "repousse_mode", REPOUSSE_MODE_PAID_2DEF)
+            object.__setattr__(self, "charge_mode", CHARGE_MODE_SYSTEMATIC)
+            object.__setattr__(self, "patron_enabled", True)
+            object.__setattr__(self, "reve_recall_rank1_only", True)
+            if self.rules_preset == RULES_PRESET_V7_4_UNIFIED:
+                object.__setattr__(self, "early_end_mode", EARLY_END_V7_4_UNIFIED)
+            elif (
+                self.rules_preset == RULES_PRESET_V7_4_INTEGRAL
+                or self.early_end_mode == EARLY_END_V7_0
+            ):
+                object.__setattr__(self, "early_end_mode", EARLY_END_V7_4_INTEGRAL)
+
+        if is_v7_4_early_end_mode(self.early_end_mode):
+            object.__setattr__(self, "reve_recall_rank1_only", True)
 
         assert self.profil_piste in PROFIL_PISTE_SPECS, (
             f"Profil de piste inconnu : {self.profil_piste} "
@@ -847,6 +908,10 @@ class GameConfig:
         assert self.early_end_mode in EARLY_END_MODES, (
             f"Mode de fins anticipées inconnu : {self.early_end_mode} "
             f"(attendus : {EARLY_END_MODES})"
+        )
+        assert self.sommeil_closing_policy in SOMMEIL_CLOSING_POLICIES, (
+            f"Politique de clôture Sommeil inconnue : {self.sommeil_closing_policy} "
+            f"(attendus : {SOMMEIL_CLOSING_POLICIES})"
         )
         assert 0 <= self.coordonnateur_initial < self.n_players
 
@@ -931,17 +996,22 @@ class GameConfig:
         """Vrai si la Repousse volontaire en frontière est active (Mode >= 2 sauf symmetric_core_only)."""
         return self.mode >= 2 and not self.symmetric_core_only
 
+    @property
+    def is_reve_recall_rank1_only(self) -> bool:
+        """Vrai si le rappel payant en Repousse d'un Rêve construit est restreint au rang 1 (v7.4)."""
+        return bool(self.reve_recall_rank1_only or is_v7_4_early_end_mode(self.early_end_mode))
+
     def sommeil_required_reves(self) -> int:
-        """Nombre de Rêves consécutifs en tête de piste requis pour le Sommeil (`0` si 0 Onirique)."""
+        """Nombre de Rêves requis pour le Sommeil (`0` si 0 Onirique ; `2/4` en v7.3/v7.4 Intégral, `2/3` en v7.0/v7.4 Unifié)."""
         if self.nb_peuples_oniriques <= 0:
             return 0
-        if self.early_end_mode == EARLY_END_V7_3:
+        if self.early_end_mode in (EARLY_END_V7_3, EARLY_END_V7_4_INTEGRAL):
             return 2 if self.nb_peuples_oniriques == 1 else 4
         return 2 if self.nb_peuples_oniriques == 1 else 3
 
     def early_end_min_tour(self) -> int:
-        """Premier tour autorisant la vérification des fins anticipées (`1` en v7.3, `5` en v7.0)."""
-        return 1 if self.early_end_mode == EARLY_END_V7_3 else 5
+        """Premier tour autorisant la vérification des fins anticipées (`1` en v7.3/v7.4, `5` en v7.0)."""
+        return 1 if self.early_end_mode != EARLY_END_V7_0 else 5
 
     def can_place_defender_on_lisiere_status(self, status: int) -> bool:
         """Vrai si un Défenseur peut être posé sur une case frontière de statut `status` (construction ou rappel v7.2)."""
@@ -1114,6 +1184,18 @@ class PlayerObservation:
     @property
     def rules_preset(self) -> str:
         return self._cfg.rules_preset
+
+    @property
+    def reve_recall_rank1_only(self) -> bool:
+        return self._cfg.is_reve_recall_rank1_only
+
+    @property
+    def r7_choice_slide_or_alter(self) -> bool:
+        return self._cfg.r7_choice_slide_or_alter
+
+    @property
+    def sommeil_closing_policy(self) -> str:
+        return self._cfg.sommeil_closing_policy
 
     @property
     def tour(self) -> int:
@@ -1506,10 +1588,12 @@ class PlayerObservation:
         return self._snap[_Mem.MACHINE_ROUGES_BLEUS + m_idx] & 0x0F
 
     def is_sommeil_pattern_met(self) -> bool:
-        """Vrai si la géométrie du Sommeil est réunie (v7.0 : 1–2 / 1–2–3 ; v7.3 : 100 % des Rêves 1–2 / 1–2–3–4)."""
+        """Vrai si la condition du Sommeil est réunie (v7.0/v7.3 : tête de piste ; v7.4 : Rêves en Repousse)."""
         req = self._cfg.sommeil_required_reves()
         if self._cfg.mode < 2 or req <= 0:
             return False
+        if is_v7_4_early_end_mode(self._cfg.early_end_mode):
+            return self.count_rooted_reves() >= req
         buf = self._snap
         for i in range(req):
             if not is_reve_code(buf[_Mem.TACTIQUES_PISTE_ID + i]):
@@ -1517,9 +1601,27 @@ class PlayerObservation:
         return True
 
     def is_sommeil_victory(self) -> bool:
-        """Sommeil du Patron/Contremaître (v7.0 : Tours 5–7 ; v7.3 : Tours 1–7)."""
+        """Sommeil du Patron/Contremaître (v7.0 : Tours 5–7 ; v7.3/v7.4 : Tours 1–7)."""
         min_t = self._cfg.early_end_min_tour()
         return min_t <= self.tour <= 7 and self.is_sommeil_pattern_met()
+
+    def can_recall_lisiere_slot(self, slot_idx: int) -> bool:
+        """Vrai si la tuile construite `slot_idx` est une cible légale de rappel payant en Repousse."""
+        if (
+            self._cfg.mode < 2
+            or not (0 <= slot_idx < 2 * self._cfg.n_players)
+            or not self._cfg.enracinement_enabled
+            or self._cfg.repousse_mode != REPOUSSE_MODE_PAID_2DEF
+        ):
+            return False
+        tid, st_l, _ = self.lisiere_tile_info(slot_idx)
+        if st_l != LISIERE_CONSTRUCTED:
+            return False
+        if self._cfg.is_reve_recall_rank1_only:
+            fam, _, num = SYNERGY_META[tid]
+            if fam == FAMILLE_REVE:
+                return self._snap[_Mem.TACTIQUES_PISTE_ID] == TILE_R_BASE + num
+        return True
 
     def count_gardiens_on_track(self) -> int:
         """Nombre total de Gardiens actuellement présents sur la Piste des Gardiens (droits ou inclinés)."""
@@ -1563,7 +1665,7 @@ class PlayerObservation:
         if self.tour_marker_tilted:
             return False
         req = self._cfg.nb_animaux_sauvages + 1
-        if self._cfg.early_end_mode == EARLY_END_V7_3:
+        if is_eveil_rooted_mode(self._cfg.early_end_mode):
             return self.count_rooted_gardiens() >= req
         return self.count_gardiens_on_track() >= req
 
@@ -2556,6 +2658,25 @@ class GameState:
         assert raw != _LOC_HAND, "2e Défenseur non posé"
         self.set_player_def2_definitif(seat, True)
 
+    def can_recall_lisiere_slot(self, slot_idx: int) -> bool:
+        """Vrai si la tuile construite `slot_idx` est une cible légale de rappel payant en Repousse."""
+        if (
+            self.cfg.mode < 2
+            or not (0 <= slot_idx < 2 * self.cfg.n_players)
+            or not self.cfg.enracinement_enabled
+            or self.cfg.repousse_mode != REPOUSSE_MODE_PAID_2DEF
+        ):
+            return False
+        st, _ = self.get_lisiere_tile_state(slot_idx)
+        if st != LISIERE_CONSTRUCTED:
+            return False
+        if self.cfg.is_reve_recall_rank1_only:
+            tid = self.cfg.lisiere_slots[slot_idx]
+            fam, _, num = SYNERGY_META[tid]
+            if fam == FAMILLE_REVE:
+                return self.get_tactique_at_rank(0) == TILE_R_BASE + num
+        return True
+
     def place_defender_lisiere_tile(
         self, seat: int, def_idx: int, lisiere_slot_idx: int, face: int
     ) -> None:
@@ -2567,6 +2688,10 @@ class GameState:
         assert self.cfg.can_place_defender_on_lisiere_status(st), (
             "Tuile déjà enracinée ou indisponible"
         )
+        if st == LISIERE_CONSTRUCTED:
+            assert self.can_recall_lisiere_slot(lisiere_slot_idx), (
+                "Rappel payant interdit : Rêve hors rang 1 en v7.4"
+            )
         assert nb < 2, "Emplacement de frontière déjà plein (2 Défenseurs)"
         self.set_lisiere_tile_state(lisiere_slot_idx, st, nb + 1)
         self.set_player_def_loc_raw(seat, def_idx, _LOC_LISIERE_BASE + lisiere_slot_idx)
@@ -2738,7 +2863,7 @@ class GameState:
         if self.tour_marker_tilted:
             return False
         req = self.cfg.nb_animaux_sauvages + 1
-        if self.cfg.early_end_mode == EARLY_END_V7_3:
+        if is_eveil_rooted_mode(self.cfg.early_end_mode):
             return self.count_rooted_gardiens() >= req
         return self.count_gardiens_on_track() >= req
 
@@ -2828,17 +2953,19 @@ class GameState:
         return cnt
 
     def is_sommeil_pattern_met(self) -> bool:
-        """Vrai si les rangs `1..req` sont occupés par des Rêves (v7.0 : 2/3 ; v7.3 : 2/4 soit 100 %)."""
+        """Vrai si la condition du Sommeil est réunie (v7.0/v7.3 : tête de piste ; v7.4 : Rêves en Repousse)."""
         req = self.cfg.sommeil_required_reves()
         if self.cfg.mode < 2 or req <= 0:
             return False
+        if is_v7_4_early_end_mode(self.cfg.early_end_mode):
+            return self.count_rooted_reves() >= req
         for i in range(req):
             if not is_reve_code(self.get_tactique_at_rank(i)):
                 return False
         return True
 
     def is_sommeil_victory(self) -> bool:
-        """Sommeil du Patron/Contremaître hors phase post-clôture (`5..7` en v7.0, `1..7` en v7.3)."""
+        """Sommeil du Patron/Contremaître hors phase post-clôture (`5..7` en v7.0, `1..7` en v7.3/v7.4)."""
         min_t = self.cfg.early_end_min_tour()
         return not self.post_early_victory and min_t <= self.tour <= 7 and self.is_sommeil_pattern_met()
 

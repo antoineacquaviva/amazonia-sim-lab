@@ -88,6 +88,16 @@ class EditedHorizonSnapshot:
     patron_dismantled_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0, 0)
     patron_sommeil_alignments_broken: int = 0
     patron_head_reves_dismantled: int = 0
+    repousse_recall_reves_rank1: int = 0
+    patron_rank1_reves_dismantled: int = 0
+    sommeil_rank1_waiting_turns: int = 0
+    g13_depot_uses: int = 0
+    g13_parcel_uses: int = 0
+    nid_deploy_bug: int = 0
+    nid_deploy_foret: int = 0
+    da_parade_avec_insectes: int = 0
+    insectes_foret_unused_end: int = 0
+    bugs_unused_end: int = 0
 
 V6_METRICS_FIELDS: tuple[str, ...] = (
     "power_tokens_end_act1",
@@ -747,6 +757,14 @@ class TelemetryTracker:
     patron_dismantled_by_turn: list[int] = field(default_factory=lambda: [0] * 8)
     patron_sommeil_alignments_broken: int = 0
     patron_head_reves_dismantled: int = 0
+    # Diagnostics v7.4 : marche des Rêves vers le rang 1, stationnement Sommeil & efficacité Essaim
+    repousse_recall_reves_rank1: int = 0
+    patron_rank1_reves_dismantled: int = 0
+    sommeil_rank1_waiting_turns: int = 0
+    g13_depot_uses: int = 0
+    g13_parcel_uses: int = 0
+    nid_deploy_bug: int = 0
+    nid_deploy_foret: int = 0
     # Suivi passif des fenêtres sur T_exploit + 1 .. T8 en mode continuation sans biais
     post_exploit_turns_observed: int = 0
     post_exploit_sommeil_turns_held: int = 0
@@ -796,6 +814,7 @@ class TelemetryTracker:
         tour: int,
         *,
         broke_head_reve: bool = False,
+        was_rank_1: bool = False,
     ) -> None:
         """Enregistre le démontage d'une tuile active par Le Patron."""
         _ = slot_id
@@ -810,6 +829,8 @@ class TelemetryTracker:
             self.patron_dismantled_gardiens += 1
         elif famille == "REVE":
             self.patron_dismantled_reves += 1
+            if was_rank_1:
+                self.patron_rank1_reves_dismantled += 1
         elif famille == "CROISSANCE":
             self.patron_dismantled_nids += 1
         if broke_head_reve:
@@ -819,6 +840,25 @@ class TelemetryTracker:
         """Enregistre la rupture d'un alignement complet de Sommeil par démontage d'un Rêve."""
         _ = tour
         self.patron_sommeil_alignments_broken += 1
+
+    def on_sommeil_rank1_waiting_turn(self, tour: int) -> None:
+        """Enregistre un tour où un Rêve au rang 1 pouvait compléter le quota Sommeil mais n'a pas été rappelé."""
+        _ = tour
+        self.sommeil_rank1_waiting_turns += 1
+
+    def on_g13_choice(self, *, is_depot: bool) -> None:
+        """Enregistre un choix de G13 Le Singe-Capucin (Campement vs parcelle)."""
+        if is_depot:
+            self.g13_depot_uses += 1
+        else:
+            self.g13_parcel_uses += 1
+
+    def on_nid_deploy(self, *, is_bug: bool) -> None:
+        """Enregistre le déploiement d'un Insecte produit en 4.2 (La fumée du cigare vs forêt)."""
+        if is_bug:
+            self.nid_deploy_bug += 1
+        else:
+            self.nid_deploy_foret += 1
 
     def on_post_exploit_turn_end(
         self,
@@ -872,6 +912,7 @@ class TelemetryTracker:
         tour: int,
         famille: str,
         reve_collisions: int = 0,
+        was_rank_1: bool = False,
     ) -> None:
         """Enregistre un rappel payant de tuile en Repousse complété (2/2 Défenseurs en 3.1)."""
         self.repousse_recall_completed += 1
@@ -881,6 +922,8 @@ class TelemetryTracker:
             self.repousse_recall_gardiens += 1
         elif famille == "REVE":
             self.repousse_recall_reves += 1
+            if was_rank_1:
+                self.repousse_recall_reves_rank1 += 1
         elif famille == "CROISSANCE":
             self.repousse_recall_nids += 1
         if reve_collisions > 0:
@@ -1366,6 +1409,14 @@ class TelemetryTracker:
         init_c4 = state.cfg.n_players * state.cfg.common_4_init_trees_per_ray
         ed_ratio_c4 = arbres_communs / init_c4 if init_c4 > 0 else 0.0
 
+        ed_ins_foret = sum(
+            snap_state.get_parcel_insectes(r_i, p_i)
+            for r_i in range(snap_state.cfg.n_players)
+            for p_i in range(1, snap_state.cfg.p_max + 1)
+            if not snap_state.is_route_forestiere(r_i, p_i)
+        )
+        ed_bugs = sum(snap_state.get_bugs_at_case(c_i) for c_i in range(1, 7))
+
         self.edited_horizon = EditedHorizonSnapshot(
             had_early_victory=True,
             tour_fin=state.tour,
@@ -1410,6 +1461,16 @@ class TelemetryTracker:
             patron_dismantled_by_turn=tuple(self.patron_dismantled_by_turn),
             patron_sommeil_alignments_broken=self.patron_sommeil_alignments_broken,
             patron_head_reves_dismantled=self.patron_head_reves_dismantled,
+            repousse_recall_reves_rank1=self.repousse_recall_reves_rank1,
+            patron_rank1_reves_dismantled=self.patron_rank1_reves_dismantled,
+            sommeil_rank1_waiting_turns=self.sommeil_rank1_waiting_turns,
+            g13_depot_uses=self.g13_depot_uses,
+            g13_parcel_uses=self.g13_parcel_uses,
+            nid_deploy_bug=self.nid_deploy_bug,
+            nid_deploy_foret=self.nid_deploy_foret,
+            da_parade_avec_insectes=self.da_parade_avec_insectes,
+            insectes_foret_unused_end=ed_ins_foret,
+            bugs_unused_end=ed_bugs,
         )
 
     def edited_horizon_or_final(self, final_res: GameOver) -> EditedHorizonSnapshot:
@@ -1461,6 +1522,16 @@ class TelemetryTracker:
             patron_dismantled_by_turn=tuple(self.patron_dismantled_by_turn),
             patron_sommeil_alignments_broken=self.patron_sommeil_alignments_broken,
             patron_head_reves_dismantled=self.patron_head_reves_dismantled,
+            repousse_recall_reves_rank1=self.repousse_recall_reves_rank1,
+            patron_rank1_reves_dismantled=self.patron_rank1_reves_dismantled,
+            sommeil_rank1_waiting_turns=self.sommeil_rank1_waiting_turns,
+            g13_depot_uses=self.g13_depot_uses,
+            g13_parcel_uses=self.g13_parcel_uses,
+            nid_deploy_bug=self.nid_deploy_bug,
+            nid_deploy_foret=self.nid_deploy_foret,
+            da_parade_avec_insectes=self.da_parade_avec_insectes,
+            insectes_foret_unused_end=self.ok_insectes_foret_unused_end,
+            bugs_unused_end=self.ok_bugs_unused_end,
         )
 
     def on_machine_strike(self, _state: GameState, _ray: int, eligible_laws_count: int) -> None:

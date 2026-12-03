@@ -20,6 +20,7 @@ from engine.primitives import (
     prim_mod_puissance,
     prim_resolve_depot_non_3j,
     push_effect_decision,
+    record_g13_choice,
     verb_alterer,
     verb_etouffer,
     verb_glisser_reve,
@@ -937,8 +938,10 @@ def g13_capucin_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
             if ch0[0] == "DEPOT":
                 state.depot_insects += 1
                 prim_resolve_depot_non_3j(state)
+                record_g13_choice(is_depot=True)
             else:
                 prim_creation_entite(state, "INSECTE", ray=int(ch0[1]), p=int(ch0[2]), light_trigger=False)
+                record_g13_choice(is_depot=False)
             return
         push_effect_decision(
             state,
@@ -957,6 +960,7 @@ def g13_capucin_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
             if state.depot_sabotage_stock >= 1 and state.get_depot_total_occupancy() < DEPOT_CAP:
                 state.depot_insects += 1
                 prim_resolve_depot_non_3j(state)
+                record_g13_choice(is_depot=True)
         else:
             r, p, move_duel = int(ch[1]), int(ch[2]), bool(ch[3])
             prim_creation_entite(state, "INSECTE", ray=r, p=p, count=1, light_trigger=False)
@@ -964,6 +968,7 @@ def g13_capucin_v7_0(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
                 d_st, _, _ = state.get_duel_state()
                 if d_st != DUEL_NONE:
                     state.set_duel_state_at(r, p, d_st)
+            record_g13_choice(is_depot=False)
 
 
 # ---------------------------------------------------------------------------

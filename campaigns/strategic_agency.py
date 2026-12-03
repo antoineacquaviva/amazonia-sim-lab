@@ -105,6 +105,7 @@ from engine.state import (
     PEUPLES_ORDER,
     PIEGE_ACTIF,
     REPOUSSE_MODE_FREE_6_1,
+    SOMMEIL_CLOSING_ASAP,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     SYNERGY_META,
@@ -1885,6 +1886,9 @@ def run_agency_unit_pass(
     charge_mode: str = CHARGE_MODE_V7_0,
     patron_enabled: bool = False,
     early_end_mode: str = EARLY_END_V7_0,
+    reve_recall_rank1_only: bool = False,
+    r7_choice_slide_or_alter: bool = False,
+    sommeil_closing_policy: str = SOMMEIL_CLOSING_ASAP,
 ) -> dict[str, Any]:
     """Exécute l'étude complète d'Agentivité & de Palette sur une unité `(table, rep_start..+n_games)`."""
     palette_acc = PaletteAccumulator(
@@ -1923,6 +1927,9 @@ def run_agency_unit_pass(
             charge_mode=charge_mode,
             patron_enabled=patron_enabled,
             early_end_mode=early_end_mode,
+            reve_recall_rank1_only=reve_recall_rank1_only,
+            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
+            sommeil_closing_policy=sommeil_closing_policy,
         )
 
         # 1. Partie Témoin partagée (alimente à la fois le Scanner de Palette et la branche TEMOIN)
@@ -1989,6 +1996,9 @@ def run_agency_unit_pass(
                     "charge_mode": charge_mode,
                     "patron_enabled": patron_enabled,
                     "early_end_mode": early_end_mode,
+                    "reve_recall_rank1_only": reve_recall_rank1_only,
+                    "r7_choice_slide_or_alter": r7_choice_slide_or_alter,
+                    "sommeil_closing_policy": sommeil_closing_policy,
                     "tile_profiles": [list(tp) for tp in tile_profiles],
                     "k_max": k_max,
                     "exp_seed": exp_seed,
@@ -2307,6 +2317,9 @@ def extract_remarkable_agency_twins_jsonl(
             charge_mode=str(bm.get("charge_mode", CHARGE_MODE_V7_0)),
             patron_enabled=bool(bm.get("patron_enabled", False)),
             early_end_mode=str(bm.get("early_end_mode", EARLY_END_V7_0)),
+            reve_recall_rank1_only=bool(bm.get("reve_recall_rank1_only", False)),
+            r7_choice_slide_or_alter=bool(bm.get("r7_choice_slide_or_alter", False)),
+            sommeil_closing_policy=str(bm.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP)),
         )
         focal_seat = int(bm["focal_seat"])
         p_code = str(bm["peuple"])

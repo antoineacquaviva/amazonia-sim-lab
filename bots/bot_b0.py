@@ -64,8 +64,10 @@ from engine.state import (
     GameState,
     HandObs,
     PlayerObservation,
+    is_eveil_rooted_mode,
     is_reve_code,
     is_tactique_code,
+    is_v7_4_early_end_mode,
     machine_threat_key_3_2,
     unpack_machine_card,
 )
@@ -248,22 +250,33 @@ def _score_defender_target(
         tile_id, st_l, constructors = obs.lisiere_tile_info(int(slot_idx))
         fam, _, _ = SYNERGY_META[tile_id]
         if st_l == LISIERE_CONSTRUCTED:
+            if not obs.can_recall_lisiere_slot(int(slot_idx)):
+                return 0
+            is_v74_som = is_v7_4_early_end_mode(cfg.early_end_mode)
             v73_eveil_g = (
-                cfg.early_end_mode == EARLY_END_V7_3
+                is_eveil_rooted_mode(cfg.early_end_mode)
                 and not obs.post_early_victory
                 and fam == FAMILLE_GARDIEN
                 and cfg.nb_animaux_sauvages >= 1
                 and obs.count_rooted_gardiens() < cfg.nb_animaux_sauvages + 1
             )
-            if not obs.post_early_victory and not v73_eveil_g and obs.tour < 6:
+            v74_som_r = (
+                is_v74_som
+                and not obs.post_early_victory
+                and fam == FAMILLE_REVE
+                and cfg.nb_peuples_oniriques >= 1
+                and obs.count_rooted_reves() < cfg.sommeil_required_reves()
+                and obs.tour <= 7
+            )
+            if not obs.post_early_victory and not v73_eveil_g and not v74_som_r and obs.tour < 6:
                 return 15
             if not obs.post_early_victory and obs.tour <= 7:
-                if fam == FAMILLE_REVE and (
+                if fam == FAMILLE_REVE and (not is_v74_som) and (
                     cfg.early_end_mode != EARLY_END_V7_3 or obs.count_rooted_reves() == 0
                 ):
                     return 15
                 if (
-                    cfg.early_end_mode != EARLY_END_V7_3
+                    not is_eveil_rooted_mode(cfg.early_end_mode)
                     and tile_id.startswith("G")
                     and cfg.nb_animaux_sauvages >= 1
                     and obs.count_gardiens_on_track() <= cfg.nb_animaux_sauvages + 1
@@ -293,6 +306,12 @@ def _score_defender_target(
                 else 0
             )
             eff_gain = min(sch_o, a_orig) + min(sch_v, a_vois)
+            if v74_som_r:
+                if constructors == 1:
+                    return 520 + 40 * eff_gain
+                if drew_sabotage_or_none:
+                    return 340 + 35 * eff_gain
+                return 120 + 25 * eff_gain
             if eff_gain <= 0:
                 return 20
             if constructors == 1:
@@ -622,7 +641,7 @@ class BotB0:
                 fam_rt, orig_p, _ = SYNERGY_META[tid_rt]
                 if not obs.post_early_victory:
                     if (
-                        cfg.early_end_mode != EARLY_END_V7_3
+                        not is_eveil_rooted_mode(cfg.early_end_mode)
                         and tid_rt.startswith("G")
                         and cfg.nb_animaux_sauvages >= 1
                         and obs.tour <= 6
