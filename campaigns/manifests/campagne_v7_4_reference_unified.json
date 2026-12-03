@@ -1,0 +1,39 @@
+{
+  "schema_version": "7.0.0",
+  "campaign_name": "campagne_v7_4_double_horizon",
+  "description": "Campagne canonique complète v7.4 sur les 197 assises (3J-6J), configuration de référence arbitrée par les sondes CRN : Sommeil du Patron Unifié (o+1 = 2 ou 3 Rêves inhalés au rang 1, clôture ASAP), option R7 Le Curupira (choix exclusif Glisser ou Altérer), pilotage Essaim/G13 optimisé, socle v7.3 intact (P5_12233, PROFIL_A_V7, MAX_2D6, PAID_2DEF, CHARGE_SYSTEMATIC, Le Patron dès T1, Éveil inchangé) et double horizon sans biais (T_exploit + Tour 8) sur B0..B3",
+  "mode": 4,
+  "seed": 20261204,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "ALL_197_ASSISES",
+  "reps_per_assise": 24,
+  "bots": ["B0", "B1", "B2", "B2_OPEN", "B3"],
+  "rules_preset": "V7_4_UNIFIED",
+  "early_end_mode": "V7_4_UNIFIED",
+  "sommeil_closing_policy": "ASAP",
+  "r7_choice_slide_or_alter": true,
+  "reglette_profile": "PROFIL_A_V7",
+  "continue_after_early_victory": true,
+  "b3_config": {
+    "reps_cap_per_table": 6,
+    "n_determinizations": 2,
+    "max_determinizations": 4,
+    "max_candidates": 4,
+    "horizon_turns": 1
+  },
+  "include_full_tile_metrics": true,
+  "include_v6_audit_blocks": true,
+  "include_v64_ockham_audit": true,
+  "extract_remarkable_traces": {
+    "enabled": true,
+    "max_games": 18
+  },
+  "spot_resilience": {
+    "workers": 8,
+    "tasks": 1,
+    "checkpoint_every": 100
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

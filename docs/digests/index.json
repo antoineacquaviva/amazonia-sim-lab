@@ -2,6 +2,19 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "campagne_v7_4_double_horizon",
+      "label": "Campagne canonique complète v7.4 sur les 197 assises (3J-6J), configuration de référence arbitrée par les sondes CRN : Sommeil du Patron Unifié (o+1 = 2 ou 3 Rêves inhalés au rang 1, clôture ASAP), option R7 Le Curupira (choix exclusif Glisser ou Altérer), pilotage Essaim/G13 optimisé, socle v7.3 intact (P5_12233, PROFIL_A_V7, MAX_2D6, PAID_2DEF, CHARGE_SYSTEMATIC, Le Patron dès T1, Éveil inchangé) et double horizon sans biais (T_exploit + Tour 8) sur B0..B3 (20094 parties)",
+      "file": "digest_campagne_v7_4_double_horizon.json",
+      "campaign": "campagne_v7_4_double_horizon",
+      "generated_at_utc": "2026-12-03T14:37:38Z",
+      "total_games": 20094,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 15,
+      "report_md": "docs/rapports/rapport_campagne_v7_4_double_horizon.md",
+      "traces_jsonl": "docs/traces/traces_campagne_v7_4_double_horizon.jsonl"
+    },
+    {
       "id": "smoke_campagne_v7_4_double_horizon",
       "label": "Tir de fumée rapide v7.4 (rappel des Rêves restreint au rang 1, Sommeil du Patron par inhalation Intégral vs Unifié, politique ASAP vs MAX_TREES, pilotage Essaim/G13 optimisé et continuation sans biais au Tour 8) sur l'échelle B0..B3 (396 parties)",
       "file": "digest_smoke_campagne_v7_4_double_horizon.json",
