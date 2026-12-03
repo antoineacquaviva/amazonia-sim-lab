@@ -44,6 +44,7 @@ from campaigns.modular_analytics import (
 from campaigns.ockham_and_traces import extract_remarkable_traces_jsonl
 from campaigns.paravent_coordination import (
     extract_twin_coordination_traces_jsonl,
+    render_twin_witness_dossier_markdown,
     summarize_coordination_study_from_db_rows,
 )
 from campaigns.reporting import (
@@ -5201,6 +5202,24 @@ def aggregate_campaign_duckdb(
                 max_groups=int(c_cfg_d.get("max_twin_groups", max(1, max_tr // 4))),
                 gardien_reve_rollouts=int(c_cfg_d.get("gardien_reve_rollouts", 8)),
             )
+            dossier_md_path = _resolve_rapports_dir() / f"dossier_parties_temoins_{campaign_name}.md"
+            dossier_md_path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                rel_tr_tmp = trace_out_path.resolve().relative_to(ROOT.resolve()).as_posix()
+            except ValueError:
+                rel_tr_tmp = trace_out_path.as_posix()
+            tr_meta["path"] = rel_tr_tmp
+            dossier_md_text = render_twin_witness_dossier_markdown(
+                tr_meta,
+                coord_block,
+                campaign_name=campaign_name,
+            )
+            dossier_md_path.write_text(dossier_md_text, encoding="utf-8", newline="\n")
+            try:
+                rel_dossier = dossier_md_path.resolve().relative_to(ROOT.resolve()).as_posix()
+            except ValueError:
+                rel_dossier = dossier_md_path.as_posix()
+            tr_meta["dossier_markdown_path"] = rel_dossier
             digest_payload["twin_coordination_traces"] = tr_meta
         elif agency_block is not None and agency_block.get("remarkable_twin_bookmarks"):
             tr_meta = extract_remarkable_agency_twins_jsonl(
@@ -5727,6 +5746,15 @@ def _execute_single_campaign(
             trace_p = ROOT / trace_p
         if trace_p.exists():
             paths_to_stage.append(trace_p)
+    twin_meta_d = final_digest.get("twin_coordination_traces")
+    if isinstance(twin_meta_d, dict):
+        dos_rel = twin_meta_d.get("dossier_markdown_path")
+        if isinstance(dos_rel, str) and dos_rel:
+            dos_p = Path(dos_rel)
+            if not dos_p.is_absolute():
+                dos_p = ROOT / dos_p
+            if dos_p.exists():
+                paths_to_stage.append(dos_p)
 
     do_skip_push = bool(args.skip_git_push) if skip_git_push is None else bool(skip_git_push)
     if not do_skip_push:

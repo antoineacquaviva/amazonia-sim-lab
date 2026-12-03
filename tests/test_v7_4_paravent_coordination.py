@@ -34,7 +34,9 @@ from campaigns.paravent_coordination import (
     _resolve_step2_c1_silo,
     extract_twin_coordination_traces_jsonl,
     play_regime_game,
+    render_twin_witness_dossier_markdown,
     run_coordination_unit_pass,
+    select_top_coordination_bookmarks,
     summarize_coordination_study_from_db_rows,
     summarize_coordination_study_from_rows,
 )
@@ -421,6 +423,15 @@ def test_6_variance_separation_and_silent_resolution_denominator_guard() -> None
     assert sr_6j["value"] is None
     assert sr_6j["status"] == "INDETERMINATE_NEAR_ZERO_DENOMINATOR"
 
+    # Vérification des IC 95 % sur la queue CVaR 20 %, des classements de cercles et des contrôles d'intégrité
+    assert st_3j["regimes"][REGIME_C2]["cvar20_ci95_low"] is not None
+    assert st_3j["paired_contrasts"]["C2_minus_C1_PUBLIC"]["delta_cvar20_ci95"][0] is not None
+    assert st_6j["paired_contrasts"]["B_minus_A"]["delta_cvar20_ci95"][0] is not None
+    assert len(summary["all_circles"]) == 3
+    assert "most_self_sufficient" in summary["circle_rankings"]
+    assert "most_interdependent_total_cross_need" in summary["circle_rankings"]
+    assert summary["scientific_integrity_checks"]["completeness_check"]["balanced_across_all_circles"] is True
+
 
 def test_7_end_to_end_unit_pass_twin_traces_and_executive_digest(tmp_path: Path) -> None:
     """Vérifie le pipeline complet : manifeste -> unit pass -> agrégation DB -> traces jumelles
@@ -540,3 +551,26 @@ def test_7_end_to_end_unit_pass_twin_traces_and_executive_digest(tmp_path: Path)
     assert "paravent_coordination" in exec_d
     md = render_campaign_markdown_report(exec_d)
     assert "## 13. Défi de Coordination sous Paravent" in md
+    dossier_md = render_twin_witness_dossier_markdown(tr_meta, study, campaign_name="test_coord")
+    assert "Chronique pas à pas" in dossier_md
+    assert "Tour 1" in dossier_md
+
+    # Sélection prioritaire des 4 cas-témoins canoniques
+    four_cats = (
+        "cas1_silent_coordination_rescue",
+        "cas2_silence_limit_b_over_c2",
+        "cas3_individual_self_sufficiency",
+        "cas4_low_paravent_grip",
+    )
+    synth_bms = [
+        {
+            **bms[0],
+            "category": cat,
+            "assise_key": f"N4-TEST{idx}",
+            "rep_id": idx,
+            "priority_score": 0.5,
+        }
+        for idx, cat in enumerate(four_cats)
+    ]
+    picked4 = select_top_coordination_bookmarks(synth_bms, max_groups=4)
+    assert [x.category for x in picked4] == list(four_cats)

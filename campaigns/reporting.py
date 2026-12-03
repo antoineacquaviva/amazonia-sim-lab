@@ -1320,6 +1320,16 @@ def build_executive_digest(
                     "top_highest_coordination_gain": list(rk_s2.get("top_highest_coordination_gain") or [])[:3],
                     "bottom_lowest_coordination_gain": list(rk_s2.get("bottom_lowest_coordination_gain") or [])[:3],
                 }
+            rks_s2 = coord_s2.get("circle_rankings")
+            if isinstance(rks_s2, dict):
+                coord_s2["circle_rankings"] = {
+                    "uncertainty_scope": rks_s2.get("uncertainty_scope"),
+                    "most_interdependent_silent_gain": list(rks_s2.get("most_interdependent_silent_gain") or [])[:3],
+                    "most_interdependent_total_cross_need": list(rks_s2.get("most_interdependent_total_cross_need") or [])[:3],
+                    "most_self_sufficient": list(rks_s2.get("most_self_sufficient") or [])[:3],
+                    "lowest_paravent_grip": list(rks_s2.get("lowest_paravent_grip") or [])[:3],
+                    "all_circles_count": rks_s2.get("all_circles_count", 0),
+                }
             g_s2 = dict(coord_s2.get("global") or {})
             regs_g2: dict[str, Any] = {}
             for rk, rv in (g_s2.get("regimes") or {}).items():
