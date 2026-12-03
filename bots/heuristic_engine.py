@@ -20,7 +20,10 @@ from bots.b2_economy import (
     score_target_b2_trees,
     score_tile_construction_trees,
 )
-from bots.b2_rollouts import arbitrate_step2_gardien_reve_crn
+from bots.b2_rollouts import (
+    arbitrate_step2_gardien_reve_crn,
+    polish_open_step2_allocations,
+)
 from bots.belief_and_ticks import (
     BeliefSummary,
     DecisionCallback,
@@ -629,6 +632,8 @@ def _score_target_b2_core(
     is_held: bool = False,
     is_first_defender: bool = False,
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
 ) -> float:
     return (
         score_target_b2_trees(
@@ -639,6 +644,8 @@ def _score_target_b2_core(
             is_held=is_held,
             is_first_defender=is_first_defender,
             weights=weights,
+            infer_ally_signals=infer_ally_signals,
+            emit_private_signals=emit_private_signals,
         )
         * TREE_SCORE_UNIT
     )
@@ -649,8 +656,18 @@ class _B2TargetScorer:
 
     retreat_orphans: bool = True
 
-    def __init__(self, weights: B2Weights = DEFAULT_B2_WEIGHTS) -> None:
+    def __init__(
+        self,
+        weights: B2Weights = DEFAULT_B2_WEIGHTS,
+        *,
+        infer_ally_signals: bool = True,
+        emit_private_signals: bool = True,
+        retreat_orphans: bool = True,
+    ) -> None:
         self.weights = weights
+        self.infer_ally_signals = infer_ally_signals
+        self.emit_private_signals = emit_private_signals
+        self.retreat_orphans = retreat_orphans
 
     def __call__(
         self,
@@ -668,6 +685,8 @@ class _B2TargetScorer:
             is_held=False,
             is_first_defender=is_first_defender,
             weights=self.weights,
+            infer_ally_signals=self.infer_ally_signals,
+            emit_private_signals=self.emit_private_signals,
         )
 
     def held_score(
@@ -685,11 +704,24 @@ class _B2TargetScorer:
             is_held=True,
             is_first_defender=False,
             weights=self.weights,
+            infer_ally_signals=self.infer_ally_signals,
+            emit_private_signals=self.emit_private_signals,
         )
 
 
-def make_b2_scorer(weights: B2Weights = DEFAULT_B2_WEIGHTS) -> _B2TargetScorer:
-    return _B2TargetScorer(weights=weights)
+def make_b2_scorer(
+    weights: B2Weights = DEFAULT_B2_WEIGHTS,
+    *,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
+    retreat_orphans: bool = True,
+) -> _B2TargetScorer:
+    return _B2TargetScorer(
+        weights=weights,
+        infer_ally_signals=infer_ally_signals,
+        emit_private_signals=emit_private_signals,
+        retreat_orphans=retreat_orphans,
+    )
 
 
 score_target_b2 = _B2TargetScorer()
@@ -1564,6 +1596,8 @@ def _choose_policy(
     *,
     is_b2: bool,
     tau_b1: float = DEFAULT_TAU_B1,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
 ) -> Any:
     opts = decision.options
     assert len(opts) >= 1
@@ -1576,8 +1610,18 @@ def _choose_policy(
     if dtype == DEC_PIEGE_ACCALMIE_5_2:
         return _choose_piege_accalmie_policy(obs, cfg, decision, is_b2=is_b2)
 
-    scorer = score_target_b2 if is_b2 else score_target_b1
-    belief = build_belief_summary(obs, cfg)
+    if is_b2:
+        scorer: Any = (
+            score_target_b2
+            if (infer_ally_signals and emit_private_signals)
+            else make_b2_scorer(
+                infer_ally_signals=infer_ally_signals,
+                emit_private_signals=emit_private_signals,
+            )
+        )
+    else:
+        scorer = score_target_b1
+    belief = build_belief_summary(obs, cfg, infer_ally_signals=infer_ally_signals)
 
     if dtype == DEC_POSE_DEFENSEUR_1:
         scores_1 = [scorer(obs, cfg, belief, opt, True) for opt in opts]
@@ -2479,8 +2523,22 @@ class BotB2:
     """Bot Cœur de cible B2 (`k = 2`, économie unifiée arbres < 100 params + CRN)."""
 
     @staticmethod
-    def choose(obs: PlayerObservation, decision: DecisionRequest, cfg: GameConfig) -> Any:
-        return _choose_policy(obs, decision, cfg, is_b2=True)
+    def choose(
+        obs: PlayerObservation,
+        decision: DecisionRequest,
+        cfg: GameConfig,
+        *,
+        infer_ally_signals: bool = True,
+        emit_private_signals: bool = True,
+    ) -> Any:
+        return _choose_policy(
+            obs,
+            decision,
+            cfg,
+            is_b2=True,
+            infer_ally_signals=infer_ally_signals,
+            emit_private_signals=emit_private_signals,
+        )
 
 
 def choose_b1(
@@ -2938,17 +2996,33 @@ def _play_game_cooperative(
         bot_label = "B1"
 
     def _post_rev_crn(st_now: GameState) -> int:
-        return arbitrate_step2_gardien_reve_crn(
-            st_now,
-            chooser=chooser,
-            counterfactual_open_paravents=counterfactual_open_paravents,
-            n_rollouts=gardien_reve_rollouts,
-            telemetry=telemetry,
-        )
+        mv = 0
+        if gardien_reve_rollouts > 0 and any_tile_text_active(st_now.cfg):
+            mv += arbitrate_step2_gardien_reve_crn(
+                st_now,
+                chooser=chooser,
+                counterfactual_open_paravents=counterfactual_open_paravents,
+                n_rollouts=gardien_reve_rollouts,
+                telemetry=telemetry,
+            )
+        if counterfactual_open_paravents:
+            mv += polish_open_step2_allocations(
+                st_now,
+                chooser=chooser,
+                n_rollouts=max(4, min(6, gardien_reve_rollouts or 6)),
+                telemetry=telemetry,
+            )
+        return mv
 
     post_hook = (
         _post_rev_crn
-        if (is_b2 and gardien_reve_rollouts > 0 and any_tile_text_active(state.cfg))
+        if (
+            is_b2
+            and (
+                counterfactual_open_paravents
+                or (gardien_reve_rollouts > 0 and any_tile_text_active(state.cfg))
+            )
+        )
         else None
     )
     steps = 0

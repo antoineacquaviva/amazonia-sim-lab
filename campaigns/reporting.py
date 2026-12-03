@@ -14,6 +14,10 @@ import json
 import math
 from typing import Any
 
+from campaigns.paravent_coordination import (
+    compact_coordination_for_executive_digest,
+    render_paravent_coordination_markdown_sections,
+)
 from campaigns.strategic_agency import (
     compact_agency_for_executive_digest,
     estimate_agency_extra_games_for_unit,
@@ -56,11 +60,15 @@ def estimate_campaign_cost_and_duration(
     b3_games = 0
     total_games = 0
     agency_extra_games = 0
+    coord_extra_games = 0
     for u in units:
         g = int(u.get("n_games", 0))
         ag_extra = estimate_agency_extra_games_for_unit(u)
+        c_cfg = u.get("coordination_study")
+        co_extra = 5 * g if (isinstance(c_cfg, dict) and c_cfg.get("enabled")) else 0
         total_games += g
         agency_extra_games += ag_extra
+        coord_extra_games += co_extra
         b = str(u.get("bot", "B2")).upper()
         if b == "B3":
             b3_games += g
@@ -73,10 +81,12 @@ def estimate_campaign_cost_and_duration(
         elif b in ("B0", "B1"):
             gps = _GPS_PER_CORE_B0_B1_MACRO
         else:
-            gps = _GPS_PER_CORE_B2_MACRO
+            gps = 12.0 if co_extra > 0 else _GPS_PER_CORE_B2_MACRO
         total_core_sec += float(g) / max(0.2, gps)
         if ag_extra > 0:
             total_core_sec += float(ag_extra) / _GPS_PER_CORE_B2_MACRO
+        if co_extra > 0:
+            total_core_sec += float(co_extra) / 12.0
 
     eff_tasks = max(1, min(tasks, max(1, len(units))))
     eff_cores = max(1, eff_tasks * max(1, workers))
@@ -95,7 +105,8 @@ def estimate_campaign_cost_and_duration(
     return {
         "total_games": total_games,
         "agency_twin_games": agency_extra_games,
-        "effective_total_games": total_games + agency_extra_games,
+        "coordination_paired_games": coord_extra_games,
+        "effective_total_games": total_games + agency_extra_games + coord_extra_games,
         "b3_games": b3_games,
         "total_units": len(units),
         "effective_tasks": eff_tasks,
@@ -206,6 +217,9 @@ def format_campaign_quote_5_lines(
     if isinstance(ag_plan, dict) and ag_plan.get("enabled"):
         n_comp = len(ag_plan.get("compasses") or ())
         extras.append(f"Agentivité & Palette ({n_comp} boussoles)")
+    co_plan = plan.get("coordination_study") or {}
+    if isinstance(co_plan, dict) and co_plan.get("enabled"):
+        extras.append("Coordination Paravent (5 régimes CRN)")
     if plan.get("micro_forks"):
         extras.append(f"Micro-forks v6.4 ({len(plan.get('fork_families', ()))} familles)")
     if plan.get("include_v64_ockham_audit"):
@@ -239,11 +253,21 @@ def format_campaign_quote_5_lines(
     line2 = f"2. Étude         : {comp_txt}"
     line3 = f"3. Tables & bots : {p_str} ({tbl_lbl}) | Bots {bots_str}"
     ag_twins = int(est.get("agency_twin_games", 0))
-    vol_str = (
-        f"{est['total_games']:,} parties + {ag_twins:,} jumelles ({est['total_units']} unités)"
-        if ag_twins > 0
-        else f"{est['total_games']:,} parties ({est['total_units']} unités)"
-    )
+    co_twins = int(est.get("coordination_paired_games", 0))
+    if ag_twins > 0 and co_twins > 0:
+        vol_str = (
+            f"{est['total_games']:,} parties + {ag_twins:,} jumelles + {co_twins:,} régimes "
+            f"({est['total_units']} unités)"
+        )
+    elif co_twins > 0:
+        vol_str = (
+            f"{est['total_games']:,} paires de base + {co_twins:,} trajectoires 5-régimes "
+            f"({est['total_units']} unités)"
+        )
+    elif ag_twins > 0:
+        vol_str = f"{est['total_games']:,} parties + {ag_twins:,} jumelles ({est['total_units']} unités)"
+    else:
+        vol_str = f"{est['total_games']:,} parties ({est['total_units']} unités)"
     line4 = (
         f"4. Volume & durée: {vol_str} | "
         f"Durée {_format_duration_fr(est['est_wall_sec'])}"
@@ -1233,6 +1257,97 @@ def build_executive_digest(
             if len(json.dumps(cand_ag2, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
                 exec_d = cand_ag2
 
+    coord_full = enriched.get("paravent_coordination")
+    if isinstance(coord_full, dict) and "global" in coord_full:
+        coord_exec = compact_coordination_for_executive_digest(
+            coord_full,
+            twin_traces=enriched.get("twin_coordination_traces"),
+        )
+        cand_co = dict(exec_d)
+        cand_co["paravent_coordination"] = coord_exec
+        rem_co = cand_co.get("remarkable_traces")
+        if isinstance(rem_co, dict):
+            cand_co["remarkable_traces"] = {
+                k: rem_co[k]
+                for k in ("schema_version", "path", "n_twin_groups", "n_games", "n_decisions")
+                if k in rem_co
+            }
+        if len(json.dumps(cand_co, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            for drop_k in (
+                "v70_reglette_summary",
+                "v70_reglette_comparison",
+                "v72_diagnostics",
+                "tile_metrics",
+                "ockham_razor",
+                "v73_diagnostics",
+                "v74_diagnostics",
+                "b3_degenerate_audit",
+                "assises_197_summary",
+                "dual_horizon",
+                "by_n_players",
+            ):
+                if drop_k in cand_co:
+                    cand_co.pop(drop_k, None)
+                    if (
+                        len(json.dumps(cand_co, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+                        <= max_bytes
+                    ):
+                        break
+        if len(json.dumps(cand_co, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            coord_slim = dict(coord_exec)
+            by_np_slim: dict[str, Any] = {}
+            for np_k, np_v in (coord_slim.get("by_n_players") or {}).items():
+                np_c = dict(np_v)
+                np_c["regimes"] = {
+                    rk: {k2: v2 for k2, v2 in rv.items() if k2 != "causal"}
+                    for rk, rv in (np_c.get("regimes") or {}).items()
+                }
+                by_np_slim[np_k] = np_c
+            coord_slim["by_n_players"] = by_np_slim
+            if "twin_comparative_replays" in coord_slim and isinstance(
+                coord_slim["twin_comparative_replays"], dict
+            ):
+                tcr = dict(coord_slim["twin_comparative_replays"])
+                tcr["vignettes"] = list(tcr.get("vignettes") or [])[:1]
+                coord_slim["twin_comparative_replays"] = tcr
+            cand_co["paravent_coordination"] = coord_slim
+        if len(json.dumps(cand_co, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            coord_s2 = dict(cand_co["paravent_coordination"])
+            rk_s2 = coord_s2.get("circle_ranking_c2_minus_c1_public")
+            if isinstance(rk_s2, dict):
+                coord_s2["circle_ranking_c2_minus_c1_public"] = {
+                    "uncertainty_scope": rk_s2.get("uncertainty_scope"),
+                    "top_highest_coordination_gain": list(rk_s2.get("top_highest_coordination_gain") or [])[:3],
+                    "bottom_lowest_coordination_gain": list(rk_s2.get("bottom_lowest_coordination_gain") or [])[:3],
+                }
+            g_s2 = dict(coord_s2.get("global") or {})
+            regs_g2: dict[str, Any] = {}
+            for rk, rv in (g_s2.get("regimes") or {}).items():
+                rv_c = dict(rv)
+                caus_g = rv_c.get("causal")
+                if isinstance(caus_g, dict) and "asymmetric_interdependence" in caus_g:
+                    ai_g = dict(caus_g.get("asymmetric_interdependence") or {})
+                    ai_g.pop("causes_per_player_turn", None)
+                    ch_g = dict(caus_g.get("cross_help") or {})
+                    ch_g.pop("by_mechanism_per_threat", None)
+                    rv_c["causal"] = {
+                        "turns_played": caus_g.get("turns_played"),
+                        "asymmetric_interdependence": ai_g,
+                        "cross_help": ch_g,
+                        "reflexion_to_definitif": caus_g.get("reflexion_to_definitif"),
+                    }
+                regs_g2[rk] = rv_c
+            g_s2["regimes"] = regs_g2
+            coord_s2["global"] = g_s2
+            if len(json.dumps({**cand_co, "paravent_coordination": coord_s2}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+                tcr2 = coord_s2.get("twin_comparative_replays")
+                if isinstance(tcr2, dict):
+                    coord_s2["twin_comparative_replays"] = {
+                        k: v for k, v in tcr2.items() if k != "vignettes"
+                    }
+            cand_co["paravent_coordination"] = coord_s2
+        exec_d = cand_co
+
     return exec_d
 
 
@@ -1946,5 +2061,10 @@ def render_campaign_markdown_report(
     strat_ag_lines = render_strategic_agency_markdown_sections(digest)
     if strat_ag_lines:
         lines.extend(strat_ag_lines)
+
+    # 13. Défi de Coordination sous Paravent v7.4 (5 régimes appariés CRN, si présent)
+    coord_lines = render_paravent_coordination_markdown_sections(digest)
+    if coord_lines:
+        lines.extend(coord_lines)
 
     return "\n".join(lines).rstrip() + "\n"

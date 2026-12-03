@@ -52,6 +52,10 @@ from campaigns.ockham_and_traces import (
     RemarkableBookmarkTracker,
     V64DecisionAuditRecorder,
 )
+from campaigns.paravent_coordination import (
+    parse_coordination_study_config,
+    run_coordination_unit_pass,
+)
 from campaigns.stats_tools import cvar_exact_values
 from campaigns.strategic_agency import (
     parse_agency_study_config,
@@ -136,6 +140,7 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "fork_eval_rollouts",
         "fork_families",
         "agency_study",
+        "coordination_study",
         "mode",
         "bot",
         "bots",
@@ -191,7 +196,9 @@ ALLOWED_BASE_INSTANCE_KEYS: frozenset[str] = frozenset(
 ALLOWED_TABLE_SELECTIONS: frozenset[str] = frozenset(
     {"DEFAULT", "ALL_PEUPLE_COMBOS", "BALANCED_CIRCLES", "ALL_197_ASSISES", "BENCHMARK_ASSISES"}
 )
-ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset({"MACRO", "MICRO_FORKS", "AGENCY"})
+ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset(
+    {"MACRO", "MICRO_FORKS", "AGENCY", "PARAVENT_COORDINATION"}
+)
 ALLOWED_BUNDLE_IDS: frozenset[str] = frozenset({"STANDARD_A", "ALL_NEUTRE"})
 
 METADATA_TOKEN_URL: str = (
@@ -603,6 +610,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     if raw_agency is None and campaign_kind == "AGENCY":
         raw_agency = {"enabled": True}
     agency_cfg = parse_agency_study_config(raw_agency)
+
+    raw_coord = manifest.get("coordination_study")
+    if raw_coord is None and campaign_kind == "PARAVENT_COORDINATION":
+        raw_coord = {"enabled": True}
+    coord_cfg = parse_coordination_study_config(raw_coord)
 
     # Registre réel des effets exécutables (30 tuiles Mode 4 + 2 migrations natives)
     ensure_builtin_migration_registered()
@@ -1539,6 +1551,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                     if (agency_cfg.enabled and b_name == agency_target_bot)
                                     else None
                                 ),
+                                "coordination_study": (
+                                    coord_cfg.to_dict()
+                                    if (coord_cfg.enabled and b_name == agency_target_bot)
+                                    else None
+                                ),
                                 "b3_config": dict(b3_config),
                                 "table_id": t_id,
                                 "assise_key": assise_k,
@@ -1592,6 +1609,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "include_full_tile_metrics": include_full_tile_metrics,
         "include_v64_ockham_audit": include_v64_ockham_audit,
         "agency_study": agency_cfg.to_dict(),
+        "coordination_study": coord_cfg.to_dict(),
         "extract_remarkable_traces": {
             "enabled": extract_traces_enabled,
             "max_games": extract_traces_max_games,
@@ -2505,6 +2523,34 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             sommeil_closing_policy=sommeil_closing_policy,
         )
 
+    unit_coord_cfg = parse_coordination_study_config(unit.get("coordination_study"))
+    coord_unit_payload: dict[str, Any] | None = None
+    if unit_coord_cfg.enabled:
+        coord_unit_payload = run_coordination_unit_pass(
+            peuples=peuples,
+            mode=mode,
+            reglette_profile=reglette_profile,
+            tile_profiles=tile_profiles,
+            k_max=k_max if k_max > 0 else 3,
+            exp_seed=exp_seed,
+            rep_start=rep_start,
+            n_games=n_games,
+            assise_key=assise_key or str(unit["table_id"]),
+            assise_id=int(unit.get("config_id", -1)),
+            coord_cfg=unit_coord_cfg,
+            profil_piste=profil_piste,
+            bonus_draw_mode=bonus_draw_mode,
+            repousse_mode=repousse_mode,
+            charge_mode=charge_mode,
+            patron_enabled=patron_enabled,
+            early_end_mode=early_end_mode,
+            rules_preset=rules_preset,
+            continue_after_early_victory=continue_after_early_victory,
+            reve_recall_rank1_only=reve_recall_rank1_only,
+            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
+            sommeil_closing_policy=sommeil_closing_policy,
+        )
+
     ratios.sort()
     p20_idx = min(len(ratios) - 1, max(0, int(0.2 * (len(ratios) - 1))))
     cvar20 = cvar_exact_values(ratios, alpha=0.20)
@@ -2767,6 +2813,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     if agency_unit_payload is not None:
         out_row["agency_study_json"] = json.dumps(
             agency_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+    if coord_unit_payload is not None:
+        out_row["coordination_study_json"] = json.dumps(
+            coord_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         )
     if v64_ockham is not None:
         out_row["v64_dilemmas_json"] = json.dumps(

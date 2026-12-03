@@ -1161,6 +1161,7 @@ _HEAVY_SUITE_PRIORITY_SEC: dict[str, int] = {
     "test_v7_0_reglette_comparison.py": 32,
     "test_v7_3_sandbox_extensions.py": 52,
     "test_v7_4_sandbox_extensions.py": 45,
+    "test_v7_4_paravent_coordination.py": 38,
     "test_v7_0_strategic_agency.py": 27,
     "test_lot5_human_and_b1_softmax.py": 25,
     "test_v7_0_invariants.py": 21,
@@ -1189,25 +1190,21 @@ def run_pytest_parallel() -> None:
         run_tool("[9/10] pytest", [sys.executable, "-m", "pytest", "-q"])
         return
 
-    heavy_files = [
-        str(tf.relative_to(ROOT))
-        for tf in test_files
-        if _HEAVY_SUITE_PRIORITY_SEC.get(tf.name, 0) > 0
-    ]
-    light_files = [
-        str(tf.relative_to(ROOT))
-        for tf in test_files
-        if _HEAVY_SUITE_PRIORITY_SEC.get(tf.name, 0) == 0
-    ]
     total_files = len(test_files)
     actual_workers = min(n_workers, total_files)
-    work_items: list[tuple[str, list[str]]] = [(hf, [hf]) for hf in heavy_files]
-    if light_files:
-        for b_idx in range(actual_workers):
-            grp = light_files[b_idx::actual_workers]
-            if grp:
-                lbl = grp[0] if len(grp) == 1 else f"lot_rapide_{b_idx + 1} ({len(grp)} suites)"
-                work_items.append((lbl, grp))
+    n_buckets = min(total_files, max(actual_workers, actual_workers * 2))
+    bucket_loads: list[float] = [0.0] * n_buckets
+    buckets: list[list[str]] = [[] for _ in range(n_buckets)]
+    for tf in test_files:
+        est_sec = float(_HEAVY_SUITE_PRIORITY_SEC.get(tf.name, 3))
+        b_min = min(range(n_buckets), key=lambda idx: (bucket_loads[idx], len(buckets[idx])))
+        buckets[b_min].append(str(tf.relative_to(ROOT)))
+        bucket_loads[b_min] += est_sec
+    work_items: list[tuple[str, list[str]]] = []
+    for b_idx, grp in enumerate(buckets):
+        if grp:
+            lbl = grp[0] if len(grp) == 1 else f"lot_lpt_{b_idx + 1} ({len(grp)} suites: {grp[0]}..)"
+            work_items.append((lbl, grp))
     total_items = len(work_items)
     print(
         f"[9/10] pytest -> {total_files} fichiers ({total_items} lots LPT) sur {actual_workers} workers ({sys.executable})",

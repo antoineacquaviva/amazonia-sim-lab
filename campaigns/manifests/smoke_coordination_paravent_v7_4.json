@@ -1,0 +1,40 @@
+{
+  "schema_version": "7.0.0",
+  "campaign_name": "smoke_coordination_paravent_v7_4",
+  "campaign_kind": "PARAVENT_COORDINATION",
+  "description": "Sonde Sandbox couvrante de validation v7.4 des 5 régimes de coordination sous paravent (A, C1-Silo, C1-Public, C2, B) sur assises repères 3J-6J (incluant séparation inter-cercles vs intra-cercle sur 6J=1 assise, observables causaux et rejeu jumeau human_trace_1.0).",
+  "mode": 4,
+  "seed": 20261204,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "BENCHMARK_ASSISES",
+  "reps_per_assise": 3,
+  "bots": ["B2"],
+  "rules_preset": "V7_4_UNIFIED",
+  "early_end_mode": "V7_4_UNIFIED",
+  "sommeil_closing_policy": "ASAP",
+  "r7_choice_slide_or_alter": true,
+  "reglette_profile": "PROFIL_A_V7",
+  "continue_after_early_victory": true,
+  "coordination_study": {
+    "enabled": true,
+    "gardien_reve_rollouts": 8,
+    "compute_revision_counterfactual": true,
+    "max_bookmarks_per_unit": 2,
+    "max_twin_groups": 3
+  },
+  "include_full_tile_metrics": true,
+  "include_v6_audit_blocks": true,
+  "include_v64_ockham_audit": true,
+  "extract_remarkable_traces": {
+    "enabled": true,
+    "max_games": 16
+  },
+  "spot_resilience": {
+    "workers": 2,
+    "tasks": 1,
+    "checkpoint_every": 3
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

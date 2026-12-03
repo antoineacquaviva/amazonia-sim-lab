@@ -62,6 +62,7 @@ __all__ = (
     "determinize_state_from_obs",
     "evaluate_gardien_reve_candidates_crn",
     "evaluate_turn_state_trees",
+    "polish_open_step2_allocations",
     "rollout_end_of_turn_trees",
 )
 
@@ -82,6 +83,7 @@ def determinize_state_from_obs(
     det_idx: int = 0,
     *,
     excluded_other_cards: Sequence[int] = (),
+    infer_ally_signals: bool = True,
 ) -> GameState:
     """Construit un monde déterminisé cohérent avec `obs` à conservation exacte des cartes v7.0/v7.3.
 
@@ -148,34 +150,46 @@ def determinize_state_from_obs(
             det.set_player_hand(s, CARD_NONE, 0, 0, 0, 0)
             unknown_seats.append(s)
             continue
+        if s == seat and not obs.paravents_ouverts:
+            # S'assurer que la main connue de `seat` est fidèlement conservée
+            pass
         if h.card in remaining_pool:
             remaining_pool.remove(h.card)
 
     # 3. Échantillonner sans remise les mains inconnues avec pondération par signaux publics alliés
     if (not obs.paravents_ouverts) and unknown_seats and remaining_pool:
-        own_l1 = obs.player_def1_lisiere_slot(seat)
-        own_l2 = obs.player_def2_lisiere_slot(seat)
+        if infer_ally_signals:
+            own_l1 = obs.player_def1_lisiere_slot(seat)
+            own_l2 = obs.player_def2_lisiere_slot(seat)
 
-        ally_lis_sig = 0
-        if obs.mode >= 2:
-            for s_idx in range(2 * n):
-                _, st_l, cnt_l = obs.lisiere_tile_info(s_idx)
-                own_on_l = (1 if own_l1 == s_idx else 0) + (1 if own_l2 == s_idx else 0)
-                if cfg.can_place_defender_on_lisiere_status(st_l) and cnt_l == 1 and own_on_l == 0:
-                    ally_lis_sig += 1
+            ally_lis_sig = 0
+            if obs.mode >= 2:
+                for s_idx in range(2 * n):
+                    _, st_l, cnt_l = obs.lisiere_tile_info(s_idx)
+                    own_on_l = (1 if own_l1 == s_idx else 0) + (1 if own_l2 == s_idx else 0)
+                    if (
+                        cfg.can_place_defender_on_lisiere_status(st_l)
+                        and cnt_l == 1
+                        and own_on_l == 0
+                    ):
+                        ally_lis_sig += 1
 
-        own_on_dep = (1 if obs.player_def1_on_depot(seat) else 0) + (
-            1 if obs.player_def2_on_depot(seat) else 0
-        )
-        ally_dep_sig = 1 if (obs.depot_total_occupancy == 1 and own_on_dep == 0) else 0
-        sab_weight = 1.0 + 0.25 * min(3, ally_lis_sig + ally_dep_sig)
+            own_on_dep = (1 if obs.player_def1_on_depot(seat) else 0) + (
+                1 if obs.player_def2_on_depot(seat) else 0
+            )
+            ally_dep_sig = 1 if (obs.depot_total_occupancy == 1 and own_on_dep == 0) else 0
+            sab_weight = 1.0 + 0.25 * min(3, ally_lis_sig + ally_dep_sig)
+        else:
+            sab_weight = 1.0
 
         v_act, v_kind, v_idx, _ = obs.vigie_signal
         seat_o = cfg.seat_of_peuple("O")
 
         keyed_pool: list[tuple[float, int, int]] = []
         for idx_p, c_code in enumerate(remaining_pool):
-            if c_code in (CARD_SABOTAGE, CARD_ECAILLE):
+            if not infer_ally_signals:
+                w = 1.0
+            elif c_code in (CARD_SABOTAGE, CARD_ECAILLE):
                 w = sab_weight
             elif c_code == CARD_PATRON:
                 w = 1.0
@@ -226,7 +240,7 @@ def determinize_state_from_obs(
 
     # Masquage strict du choix de dé de O lorsque paravents fermés et observateur != O
     seat_o = cfg.seat_of_peuple("O")
-    if not obs.paravents_ouverts and seat_o is not None and seat != seat_o:
+    if not obs.paravents_ouverts and seat_o is not None and (seat != seat_o or obs.hand_of(seat).card is None):
         det.set_oiseau_chose_d2(False)
 
     # 4. Reconstruire le sac restant exact (Machines + Sabotages + Écailles + Patron hors mains)
@@ -410,6 +424,7 @@ def evaluate_gardien_reve_candidates_crn(
     chooser: Callable[[GameState, DecisionRequest], Any],
     n_rollouts: int = 8,
     max_steps: int = 800,
+    infer_ally_signals: bool = True,
 ) -> dict[tuple[Any, ...], float]:
     """Compare en CRN (`n_rollouts` mondes partagés) chaque candidat à `baseline_target`."""
     n_det = max(1, n_rollouts)
@@ -417,7 +432,10 @@ def evaluate_gardien_reve_candidates_crn(
         return {baseline_target: 0.0}
 
     det_worlds = [
-        determinize_state_from_obs(state, obs, det_idx=20 + d_i) for d_i in range(n_det)
+        determinize_state_from_obs(
+            state, obs, det_idx=20 + d_i, infer_ally_signals=infer_ally_signals
+        )
+        for d_i in range(n_det)
     ]
 
     def _eval_target(tgt: tuple[Any, ...]) -> float:
@@ -455,12 +473,26 @@ def _current_def2_target_local(state: GameState, seat: int) -> tuple[Any, ...] |
     return None
 
 
+def _get_open_obs_local(state: GameState, seat: int) -> PlayerObservation:
+    if state.paravents_ouverts:
+        return state.get_observation(seat)
+    saved_p = state.paravents_ouverts
+    state.paravents_ouverts = True
+    try:
+        return state.get_observation(seat)
+    finally:
+        state.paravents_ouverts = saved_p
+
+
 def arbitrate_step2_gardien_reve_crn(
     state: GameState,
     *,
     chooser: Callable[[GameState, DecisionRequest], Any],
     target_filter: TargetFilter | None = None,
     counterfactual_open_paravents: bool = False,
+    obs_provider: Callable[[GameState, int], PlayerObservation] | None = None,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
     n_rollouts: int = 8,
     min_gain_trees: float = 0.10,
     max_candidates_per_seat: int = 1,
@@ -483,22 +515,26 @@ def arbitrate_step2_gardien_reve_crn(
         if cur_spot is None:
             continue
 
-        if counterfactual_open_paravents and not state.paravents_ouverts:
-            saved_p = state.paravents_ouverts
-            state.paravents_ouverts = True
-            try:
-                obs_s = state.get_observation(s)
-            finally:
-                state.paravents_ouverts = saved_p
+        if obs_provider is not None:
+            obs_s = obs_provider(state, s)
+        elif counterfactual_open_paravents:
+            obs_s = _get_open_obs_local(state, s)
         else:
             obs_s = state.get_observation(s)
 
-        bel_s = build_belief_summary(obs_s, cfg)
+        bel_s = build_belief_summary(obs_s, cfg, infer_ally_signals=infer_ally_signals)
 
         # Éviter de défaire une parade Forêt critique (> 2.45 arbres directs) ou un binôme 2/2 complet
         if cur_spot[0] == "FORET":
             cur_f_trees = score_forest_marginal_trees(
-                obs_s, cfg, bel_s, int(cur_spot[1]), int(cur_spot[2]), is_held=True
+                obs_s,
+                cfg,
+                bel_s,
+                int(cur_spot[1]),
+                int(cur_spot[2]),
+                is_held=True,
+                infer_ally_signals=infer_ally_signals,
+                emit_private_signals=emit_private_signals,
             )
             if cur_f_trees >= 2.45:
                 continue
@@ -539,7 +575,14 @@ def arbitrate_step2_gardien_reve_crn(
             for tgt in legal_alts:
                 if tgt[0] == "FORET":
                     sc_f = score_forest_marginal_trees(
-                        obs_s, cfg, bel_s, int(tgt[1]), int(tgt[2]), is_held=False
+                        obs_s,
+                        cfg,
+                        bel_s,
+                        int(tgt[1]),
+                        int(tgt[2]),
+                        is_held=False,
+                        infer_ally_signals=infer_ally_signals,
+                        emit_private_signals=emit_private_signals,
                     )
                     if sc_f > best_f_sc:
                         best_f_sc = sc_f
@@ -559,6 +602,7 @@ def arbitrate_step2_gardien_reve_crn(
             eval_cands,
             chooser=chooser,
             n_rollouts=n_rollouts,
+            infer_ally_signals=infer_ally_signals,
         )
 
         best_cand = cur_spot
@@ -575,6 +619,212 @@ def arbitrate_step2_gardien_reve_crn(
             and apply_step2_def2(
                 state, s, ("DEPLACER_REFLEXION", best_cand), check_legal=False, telemetry=telemetry
             )
+        ):
+            moves += 1
+
+    return moves
+
+
+def polish_open_step2_allocations(
+    state: GameState,
+    *,
+    chooser: Callable[[GameState, DecisionRequest], Any],
+    target_filter: TargetFilter | None = None,
+    n_rollouts: int = 6,
+    telemetry: Any | None = None,
+) -> int:
+    """Coordination conjointe de fin de 2.2 pour le plafond à paravents ouverts (Régime B / B2_OPEN).
+
+    Élimine deux artefacts purement séquentiels du mode muet lorsque toute la table voit les paravents :
+    1) Blocage à 2 pions (aucun joueur ne sautant seul sur une parade Seuil 2 `0/2` ou un chantier `0/2`
+       alors que deux pions de remplissage déplacés ensemble sauvent davantage d'arbres).
+    2) Défenseur resté seul (`1/2`) face à une frappe certaine de Seuil >= 2 (`0` effet de parade réel).
+    """
+    cfg = state.cfg
+    if state.step != STEP_2_2_DEF2:
+        return 0
+
+    from bots.b2_economy import (
+        evaluate_forest_marginal_breakdown,
+        score_target_b2_trees,
+    )
+
+    n = cfg.n_players
+    n_det = max(1, n_rollouts)
+    moves = 0
+
+    # 1. Coordination simultanée d'une paire libre sur une cible 0/2 (Seuil 2 Forêt ou chantier 0/2)
+    obs0 = _get_open_obs_local(state, 0)
+    bel0 = build_belief_summary(obs0, cfg)
+    free_seats: list[tuple[float, int, tuple[Any, ...]]] = []
+    for s in range(n):
+        if state.get_player_def_loc_raw(s, 1) == 0 or state.is_player_def2_definitif(s):
+            continue
+        sp = _current_def2_target_local(state, s)
+        if sp is None:
+            continue
+        if sp[0] == "LISIERE":
+            _, st_l, cnt_l = obs0.lisiere_tile_info(int(sp[1]))
+            if cnt_l >= 2 and (st_l == 0 or cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF):
+                continue
+        elif sp[0] == "DEPOT" and obs0.depot_total_occupancy >= DEPOT_CAP:
+            continue
+        obs_s = _get_open_obs_local(state, s)
+        bel_s = build_belief_summary(obs_s, cfg)
+        held_v = score_target_b2_trees(obs_s, cfg, bel_s, sp, is_held=True)
+        if held_v < 1.35:
+            free_seats.append((held_v, s, sp))
+
+    if len(free_seats) >= 2:
+        free_seats.sort(key=lambda x: (x[0], x[1]))
+        s_a = free_seats[0][1]
+        s_b = free_seats[1][1]
+        leg_a = set(list_legal_targets(state, s_a, is_first_defender=False, exclude_own_def2=True))
+        leg_b = set(list_legal_targets(state, s_b, is_first_defender=False, exclude_own_def2=True))
+        if target_filter is not None:
+            leg_a = {t for t in leg_a if target_filter(t, False)}
+            leg_b = {t for t in leg_b if target_filter(t, False)}
+        common_pair_cands: list[tuple[float, tuple[Any, ...]]] = []
+        for r_c in range(n):
+            for p_c in range(1, cfg.p_max + 1):
+                tgt_f = ("FORET", r_c, p_c)
+                if tgt_f not in leg_a or tgt_f not in leg_b:
+                    continue
+                if obs0.is_route(r_c, p_c) or obs0.parcel_piege(r_c, p_c) == PIEGE_ACTIF:
+                    continue
+                cur_d = obs0.parcel_defenseurs(r_c, p_c) + obs0.parcel_insectes(r_c, p_c)
+                idx_c = r_c * 5 + (p_c - 1)
+                if (
+                    bel0.parcel_strike_prob[idx_c] >= 0.80
+                    and cur_d + 2 >= bel0.parcel_expected_seuil[idx_c] > cur_d + 1 - 1e-6
+                    and (obs0.parcel_arbres(r_c, p_c) >= 1 or bel0.parcel_bulldo_prob[idx_c] >= 0.80)
+                ):
+                    common_pair_cands.append((float(obs0.parcel_arbres(r_c, p_c)) + 2.0, tgt_f))
+        if obs0.mode >= 2:
+            best_lis: tuple[float, tuple[Any, ...]] | None = None
+            for sl_i in range(2 * n):
+                tgt_l = ("LISIERE", sl_i)
+                if tgt_l not in leg_a or tgt_l not in leg_b:
+                    continue
+                _, st_li, cnt_li = obs0.lisiere_tile_info(sl_i)
+                if cfg.can_place_defender_on_lisiere_status(st_li) and cnt_li == 0:
+                    sc_l = score_target_b2_trees(obs0, cfg, bel0, tgt_l, is_held=False)
+                    if best_lis is None or sc_l > best_lis[0]:
+                        best_lis = (sc_l, tgt_l)
+            if best_lis is not None:
+                common_pair_cands.append(best_lis)
+        if (
+            obs0.tour <= 7
+            and obs0.depot_sabotage_stock > 0
+            and obs0.depot_total_occupancy == 0
+            and ("DEPOT",) in leg_a
+            and ("DEPOT",) in leg_b
+        ):
+            common_pair_cands.append((1.2, ("DEPOT",)))
+
+        if common_pair_cands:
+            common_pair_cands.sort(key=lambda x: (-x[0], x[1]))
+            det_worlds_p = [
+                determinize_state_from_obs(state, obs0, det_idx=40 + d_i) for d_i in range(n_det)
+            ]
+
+            def _eval_pair(tgt_pair: tuple[Any, ...] | None) -> float:
+                acc = 0.0
+                for dw in det_worlds_p:
+                    sim = dw.clone()
+                    if tgt_pair is not None:
+                        apply_step2_def2(
+                            sim, s_a, ("DEPLACER_REFLEXION", tgt_pair), check_legal=False
+                        )
+                        apply_step2_def2(
+                            sim, s_b, ("DEPLACER_REFLEXION", tgt_pair), check_legal=False
+                        )
+                    finish_step2_to_3_1(sim)
+                    acc += rollout_end_of_turn_trees(sim, chooser)
+                return acc / float(n_det)
+
+            base_pair_v = _eval_pair(None)
+            best_pair_t: tuple[Any, ...] | None = None
+            best_pair_gain = 0.0
+            for _, cand_p in common_pair_cands[:2]:
+                gain_p = _eval_pair(cand_p) - base_pair_v
+                if gain_p > best_pair_gain:
+                    best_pair_gain = gain_p
+                    best_pair_t = cand_p
+            if best_pair_t is not None and best_pair_gain >= 0.20:
+                if apply_step2_def2(
+                    state, s_a, ("DEPLACER_REFLEXION", best_pair_t), check_legal=False, telemetry=telemetry
+                ):
+                    moves += 1
+                if apply_step2_def2(
+                    state, s_b, ("DEPLACER_REFLEXION", best_pair_t), check_legal=False, telemetry=telemetry
+                ):
+                    moves += 1
+
+    # 2. Retrait d'un Défenseur resté seul (1/2) face à une frappe Seuil >= 2 sans effet direct
+    for s in range(n):
+        if state.get_player_def_loc_raw(s, 1) == 0 or state.is_player_def2_definitif(s):
+            continue
+        cur_sp = _current_def2_target_local(state, s)
+        if cur_sp is None or cur_sp[0] != "FORET":
+            continue
+        r_f, p_f = int(cur_sp[1]), int(cur_sp[2])
+        obs_s = _get_open_obs_local(state, s)
+        if obs_s.mode >= 2 and obs_s.parcel_has_nid(r_f, p_f) and obs_s.parcel_defenseurs(r_f, p_f) == 1:
+            continue
+        bel_s = build_belief_summary(obs_s, cfg)
+        bd = evaluate_forest_marginal_breakdown(obs_s, cfg, bel_s, r_f, p_f, is_held=True)
+        direct_sum = (
+            bd.immediate_trees_saved
+            + bd.route_avoided_trees
+            + bd.charge_denied_trees
+            + bd.insect_saved_trees
+            + bd.souche_saved_trees
+            + bd.trigger_trees
+        )
+        if direct_sum > 0.05 or bd.coop_staging_trees <= 0.15:
+            continue
+        # Vérifier qu'il ne s'agit pas d'un Piège d'accalmie 2/2 valide
+        if (
+            obs_s.tour <= 7
+            and not obs_s.ray_has_personal_trap(r_f)
+            and obs_s.parcel_defenseurs(r_f, p_f) >= 2
+            and bel_s.parcel_strike_prob[r_f * 5 + (p_f - 1)] < 0.20
+        ):
+            continue
+
+        legal_alts = list_legal_targets(state, s, is_first_defender=False, exclude_own_def2=True)
+        if target_filter is not None:
+            legal_alts = tuple(t for t in legal_alts if target_filter(t, False))
+        viable_cands: list[tuple[float, tuple[Any, ...]]] = []
+        for tgt in legal_alts:
+            if tgt == cur_sp:
+                continue
+            tk = tgt[0]
+            if tk == "LISIERE":
+                _, st_l, cnt_l = obs_s.lisiere_tile_info(int(tgt[1]))
+                if not (cfg.can_place_defender_on_lisiere_status(st_l) and cnt_l == 1):
+                    continue
+            elif tk == "DEPOT" and not (obs_s.depot_sabotage_stock > 0 and obs_s.depot_total_occupancy == 1):
+                continue
+            sc_t = score_target_b2_trees(obs_s, cfg, bel_s, tgt, is_held=False)
+            viable_cands.append((sc_t, tgt))
+        if not viable_cands:
+            continue
+        viable_cands.sort(key=lambda x: (-x[0], x[1]))
+        top_cands = tuple(t for _, t in viable_cands[:2])
+        deltas = evaluate_gardien_reve_candidates_crn(
+            state,
+            obs_s,
+            s,
+            cur_sp,
+            top_cands,
+            chooser=chooser,
+            n_rollouts=n_det,
+        )
+        best_c = max(top_cands, key=lambda c: deltas.get(c, 0.0))
+        if deltas.get(best_c, 0.0) >= 0.08 and apply_step2_def2(
+            state, s, ("DEPLACER_REFLEXION", best_c), check_legal=False, telemetry=telemetry
         ):
             moves += 1
 

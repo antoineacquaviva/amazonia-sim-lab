@@ -2,6 +2,19 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "smoke_coordination_paravent_v7_4",
+      "label": "Sonde Sandbox couvrante de validation v7.4 des 5 régimes de coordination sous paravent (A, C1-Silo, C1-Public, C2, B) sur assises repères 3J-6J (incluant séparation inter-cercles vs intra-cercle sur 6J=1 assise, observables causaux et rejeu jumeau human_trace_1.0). (33 parties)",
+      "file": "digest_smoke_coordination_paravent_v7_4.json",
+      "campaign": "smoke_coordination_paravent_v7_4",
+      "generated_at_utc": "2026-12-03T18:34:28Z",
+      "total_games": 33,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 5,
+      "report_md": "docs/rapports/rapport_smoke_coordination_paravent_v7_4.md",
+      "traces_jsonl": "docs/traces/traces_smoke_coordination_paravent_v7_4.jsonl"
+    },
+    {
       "id": "campagne_v7_4_double_horizon",
       "label": "Campagne canonique complète v7.4 sur les 197 assises (3J-6J), configuration de référence arbitrée par les sondes CRN : Sommeil du Patron Unifié (o+1 = 2 ou 3 Rêves inhalés au rang 1, clôture ASAP), option R7 Le Curupira (choix exclusif Glisser ou Altérer), pilotage Essaim/G13 optimisé, socle v7.3 intact (P5_12233, PROFIL_A_V7, MAX_2D6, PAID_2DEF, CHARGE_SYSTEMATIC, Le Patron dès T1, Éveil inchangé) et double horizon sans biais (T_exploit + Tour 8) sur B0..B3 (20094 parties)",
       "file": "digest_campagne_v7_4_double_horizon.json",

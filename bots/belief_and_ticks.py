@@ -29,6 +29,7 @@ from engine.state import (
     BONUS_DRAW_NONE,
     BONUS_SEAT,
     CARD_ECAILLE,
+    CARD_NONE,
     CARD_PATRON,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
@@ -46,6 +47,7 @@ from engine.state import (
     MACHINE_STATUS_RETIRED,
     MAX_P,
     NUM_PARCELS,
+    PATRON_EXTRA_SEAT,
     PIEGE_ACTIF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
@@ -56,6 +58,7 @@ from engine.state import (
     VIGIE_KIND_RAY,
     GameConfig,
     GameState,
+    HandObs,
     PlayerObservation,
     ignores_blue_in_charge_mode,
     is_eveil_rooted_mode,
@@ -71,16 +74,21 @@ from engine.state import (
 
 __all__ = (
     "BeliefSummary",
+    "BlindParaventObservation",
     "DecisionCallback",
     "HeldAwareScorer",
+    "ObsProvider",
+    "OpenPreRevealSummary",
     "TargetFilter",
     "TargetScorer",
     "any_tile_text_active",
     "build_belief_summary",
     "compute_private_urgency",
+    "extract_open_pre_reveal_attacks",
     "is_r7_active_at_rank_obs",
     "is_r8_charge_at_rank_obs",
     "is_tile_text_active",
+    "make_blind_observation",
     "order_seats_by_tick_and_urgency",
     "resolve_step2_2_from_state",
     "resolve_step2_full_with_ticks",
@@ -112,6 +120,68 @@ _MAX_2D6_PROBS: tuple[float, ...] = (
 TargetScorer = Callable[[PlayerObservation, GameConfig, "BeliefSummary", tuple[Any, ...], bool], float]
 TargetFilter = Callable[[tuple[Any, ...], bool], bool]
 DecisionCallback = Callable[[GameState, DecisionRequest, Any], None]
+ObsProvider = Callable[[GameState, int], PlayerObservation]
+
+
+class BlindParaventObservation:
+    """Vue aveugle sur tous les paravents (y compris le sien) avant l'ouverture 3.2 (zéro accès _buf/_snap)."""
+
+    __slots__ = ("_inner", "_own_has_card", "observer_seat")
+
+    def __init__(self, inner: PlayerObservation, own_has_card: bool | None = None) -> None:
+        self._inner: PlayerObservation = inner
+        self._own_has_card: bool = (
+            inner.hand_of(inner.observer_seat).has_card if own_has_card is None else own_has_card
+        )
+        self.observer_seat: int = inner.observer_seat
+
+    def __eq__(self, other: object) -> bool:
+        if isinstance(other, BlindParaventObservation):
+            return self._inner == other._inner and self._own_has_card == other._own_has_card
+        return NotImplemented
+
+    def __hash__(self) -> int:
+        return hash((self._inner, self._own_has_card))
+
+    def hand_of(self, seat: int) -> HandObs:
+        if not self._inner.paravents_ouverts and seat == self.observer_seat:
+            return HandObs(self._own_has_card, None, None, None, None, None)
+        return self._inner.hand_of(seat)
+
+    @property
+    def hands(self) -> tuple[HandObs, ...]:
+        return tuple(self.hand_of(s) for s in range(self._inner.n_players))
+
+    @property
+    def oiseau_chose_d2(self) -> bool:
+        if not self._inner.paravents_ouverts:
+            return False
+        return self._inner.oiseau_chose_d2
+
+    def discarded_die_of(self, seat: int) -> int | None:
+        if not self._inner.paravents_ouverts:
+            return None
+        return self._inner.discarded_die_of(seat)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+
+def make_blind_observation(state: GameState, seat: int) -> PlayerObservation:
+    """Construit une observation physiquement purgée de tous les paravents (y compris `seat`) avant 3.2."""
+    if state.paravents_ouverts:
+        return state.get_observation(seat)
+    orig_hand = state.get_player_hand(seat)
+    orig_o = state.get_oiseau_chose_d2()
+    own_has_card = orig_hand[0] != CARD_NONE
+    state.set_player_hand(seat, CARD_NONE, 0, 0, 0, 0)
+    state.set_oiseau_chose_d2(False)
+    try:
+        inner = state.get_observation(seat)
+    finally:
+        state.set_player_hand(seat, *orig_hand)
+        state.set_oiseau_chose_d2(orig_o)
+    return BlindParaventObservation(inner, own_has_card)  # type: ignore[return-value]
 
 
 def is_tile_text_active(cfg: GameConfig, tile_id: str | None) -> bool:
@@ -284,7 +354,133 @@ def _prob_unseen_beats_known(
     return wins / len(unknown_seats)
 
 
-def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSummary:
+@dataclass(frozen=True, slots=True)
+class OpenPreRevealSummary:
+    """Décomposition exacte des attaques connues et du sac restant en paravents ouverts pré-3.2."""
+
+    entries_by_rank: tuple[tuple[tuple[int, int, int, int, int, int, int], ...], ...]
+    remaining_bag_after_cas_a: tuple[int, ...]
+    insp_prob: tuple[float, ...]
+    patron_drawer_seat: int | None
+    own_altered_cancelled: bool
+
+
+def extract_open_pre_reveal_attacks(
+    obs: PlayerObservation, cfg: GameConfig
+) -> OpenPreRevealSummary:
+    """Résout exactement les mains ouvertes 0..N-1, Le Patron (Cas A/B) et le sac restant avant 3.2."""
+    n = obs.n_players
+    own_seat = obs.observer_seat
+    remaining_bag: list[int] = []
+    for r in range(n):
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            _, st = obs.machine_pos_status(r, mt)
+            if st == MACHINE_STATUS_NORMAL:
+                remaining_bag.append(machine_card_code(r, mt))
+    remaining_bag.extend([CARD_SABOTAGE] * obs.sabotage_deck_count)
+    remaining_bag.extend([CARD_ECAILLE] * obs.ecaille_deck_count)
+    if cfg.patron_enabled:
+        remaining_bag.append(CARD_PATRON)
+
+    entries_by_rank: list[list[tuple[int, int, int, int, int, int, int]]] = [
+        [] for _ in range(TRACK_LEN)
+    ]
+    patron_seat: int | None = None
+    own_altered_cancelled = False
+
+    for s in range(n):
+        h = obs.hand_of(s)
+        if not h.has_card or h.card is None or h.card == CARD_NONE:
+            continue
+        if h.card in remaining_bag:
+            remaining_bag.remove(h.card)
+        if cfg.patron_enabled and h.card == CARD_PATRON:
+            patron_seat = s
+            continue
+        if 1 <= h.card <= 2 * n:
+            r_m, mt_m = unpack_machine_card(h.card)
+            pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
+            if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0:
+                continue
+            if (
+                obs.machine_is_etouffee(r_m, mt_m)
+                or obs.machine_attacked_this_turn(r_m, mt_m)
+                or obs.machine_has_alteration(r_m, mt_m)
+            ):
+                if s == own_seat:
+                    own_altered_cancelled = True
+                continue
+            eff_rk = (
+                h.bound_tactique
+                if (h.bound_tactique is not None and 1 <= h.bound_tactique <= TRACK_LEN)
+                else (h.lecture_m or 0)
+            )
+            if 1 <= eff_rk <= TRACK_LEN:
+                eff_red_m = obs.machine_effective_rouges(r_m, mt_m)
+                entries_by_rank[eff_rk - 1].append(
+                    (s, h.card, r_m, mt_m, pos_m, st_m, eff_red_m)
+                )
+
+    insp_prob = [0.0] * n
+    if cfg.patron_enabled and patron_seat is not None:
+        insp_prob[patron_seat] = 1.0
+        hp = obs.hand_of(patron_seat)
+        d_max = max(hp.d1 or 1, hp.d2 or 1)
+        d_min = min(hp.d1 or 1, hp.d2 or 1)
+        c_ab = machine_card_code(patron_seat, MACHINE_ABATTEUSE)
+        c_bu = machine_card_code(patron_seat, MACHINE_BULLDOZER)
+        ab_ext = c_ab in remaining_bag
+        if ab_ext:
+            remaining_bag.remove(c_ab)
+        bu_ext = c_bu in remaining_bag
+        if bu_ext:
+            remaining_bag.remove(c_bu)
+
+        def _append_patron_ext(seat_slot: int, card_c: int, mt_e: int, rk_1_6: int) -> None:
+            if not (1 <= rk_1_6 <= TRACK_LEN):
+                return
+            pos_e, st_e = obs.machine_pos_status(patron_seat, mt_e)
+            if st_e != MACHINE_STATUS_NORMAL or pos_e <= 0:
+                return
+            if obs.machine_has_alteration(patron_seat, mt_e):
+                return
+            red_e = obs.machine_effective_rouges(patron_seat, mt_e)
+            entries_by_rank[rk_1_6 - 1].append(
+                (seat_slot, card_c, patron_seat, mt_e, pos_e, st_e, red_e)
+            )
+
+        if ab_ext and bu_ext:
+            _append_patron_ext(patron_seat, c_ab, MACHINE_ABATTEUSE, d_max)
+            _append_patron_ext(PATRON_EXTRA_SEAT, c_bu, MACHINE_BULLDOZER, d_min)
+        elif ab_ext:
+            _append_patron_ext(patron_seat, c_ab, MACHINE_ABATTEUSE, d_max)
+        elif bu_ext:
+            _append_patron_ext(patron_seat, c_bu, MACHINE_BULLDOZER, d_max)
+    elif (
+        cfg.patron_enabled
+        and cfg.bonus_draw_mode != BONUS_DRAW_NONE
+        and remaining_bag
+        and CARD_PATRON in remaining_bag
+    ):
+        p_case_b = 1.0 / float(len(remaining_bag))
+        for r_i in range(n):
+            insp_prob[r_i] = p_case_b
+
+    return OpenPreRevealSummary(
+        entries_by_rank=tuple(tuple(x) for x in entries_by_rank),
+        remaining_bag_after_cas_a=tuple(remaining_bag),
+        insp_prob=tuple(insp_prob),
+        patron_drawer_seat=patron_seat,
+        own_altered_cancelled=own_altered_cancelled,
+    )
+
+
+def build_belief_summary(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    *,
+    infer_ally_signals: bool = True,
+) -> BeliefSummary:
     """Infère la carte bayésienne des menaces et signaux uniquement depuis `obs`."""
     n = obs.n_players
     p_max = cfg.p_max
@@ -383,85 +579,30 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
             elif st == MACHINE_STATUS_NORMAL:
                 normal_deck_machines.append((machine_card_code(r, mt), r, mt))
 
-    # 2. Collecte des mains visibles et inconnues
-    known_machine_cards: set[int] = set()
-    known_sabotages = 0
-    unknown_seats: list[int] = []
-    known_by_rank: list[list[tuple[int, int, int, int, int, int, int]]] = [
-        [] for _ in range(TRACK_LEN)
-    ]
-
-    for s in obs.iter_hand_seats():
-        h = obs.hand_of(s)
-        if not h.has_card:
-            continue
-        if h.card is None:
-            unknown_seats.append(s)
-            continue
-        if h.card in (CARD_SABOTAGE, CARD_ECAILLE):
-            known_sabotages += 1
-            continue
-        if 1 <= h.card <= 2 * n:
-            known_machine_cards.add(h.card)
-            r_m, mt_m = unpack_machine_card(h.card)
-            pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
-            if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0:
-                continue
-            if obs.machine_is_etouffee(r_m, mt_m) or obs.machine_attacked_this_turn(r_m, mt_m):
-                if s == own_seat:
-                    own_cancelled = True
-                    own_cancel_prob = 1.0
-                continue
-            if obs.paravents_ouverts and obs.step > STEP_3_2_REVEAL:
-                b_rk = h.bound_tactique or 0
-                if not (1 <= b_rk <= TRACK_LEN):
-                    if s == own_seat:
-                        own_cancelled = True
-                        own_cancel_prob = 1.0
-                    continue
-                eff_rk = b_rk
-            else:
-                eff_rk = (
-                    h.bound_tactique
-                    if (h.bound_tactique is not None and 1 <= h.bound_tactique <= TRACK_LEN)
-                    else (h.lecture_m or 0)
-                )
-            if 1 <= eff_rk <= TRACK_LEN:
-                eff_red_m = obs.machine_effective_rouges(r_m, mt_m)
-                known_by_rank[eff_rk - 1].append((s, h.card, r_m, mt_m, pos_m, st_m, eff_red_m))
-
-    unknown_holders = len(unknown_seats)
-    insp_prob = [0.0] * n
-    bonus_in_unknown_seats = BONUS_SEAT in unknown_seats
-    has_bonus_unknown = cfg.bonus_draw_mode != BONUS_DRAW_NONE and (
-        bonus_in_unknown_seats
-        or (not obs.paravents_ouverts and cfg.patron_enabled and obs.deck_remaining_count > 0)
-    )
-
-    # 3. Paravents ouverts : résolution exacte
-    if obs.paravents_ouverts or (unknown_holders == 0 and not has_bonus_unknown):
+    # 2a. Paravents ouverts AVANT la révélation 3.2 (Régime B / B2_OPEN) : résolution exacte
+    #     incluant les Altérations pré-3.2, Le Patron (Cas A / Cas B) et la pioche BONUS_SEAT du sac restant.
+    if obs.paravents_ouverts and obs.step < STEP_3_2_REVEAL:
+        open_pre = extract_open_pre_reveal_attacks(obs, cfg)
         p_sab_post = 0.0
-        if cfg.patron_enabled:
-            for r_i in range(n):
-                if obs.is_ray_under_patron_inspection(r_i):
-                    insp_prob[r_i] = 1.0
+        insp_prob = list(open_pre.insp_prob)
+        if open_pre.own_altered_cancelled:
+            own_cancelled = True
+            own_cancel_prob = 1.0
+
         for rank_idx in range(TRACK_LEN):
-            entries = known_by_rank[rank_idx]
-            if not entries:
+            entries_open = open_pre.entries_by_rank[rank_idx]
+            if not entries_open:
                 continue
             case_1_6 = rank_idx + 1
             t_code, _ = obs.tactique_code_bugs(rank_idx)
             if is_reve_code(t_code):
                 reve_prob[rank_idx] = 1.0
-                if obs.step <= STEP_3_2_REVEAL:
-                    n_def_r = obs.reve_activation_defenders(case_1_6)
-                    cancelled_seats = resolve_reve_rank_cancellations(
-                        [(e[0], e[4], e[5], e[6]) for e in entries],
-                        n_def_r,
-                    )
-                else:
-                    cancelled_seats = set()
-                for s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
+                n_def_r = obs.reve_activation_defenders(case_1_6)
+                cancelled_seats = resolve_reve_rank_cancellations(
+                    [(e[0], e[4], e[5], e[6]) for e in entries_open],
+                    n_def_r,
+                )
+                for s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries_open:
                     if s_e in cancelled_seats:
                         if s_e == own_seat:
                             own_cancelled = True
@@ -469,268 +610,415 @@ def build_belief_summary(obs: PlayerObservation, cfg: GameConfig) -> BeliefSumma
                         continue
                     _add_tactique_strikes(r_m, mt_m, pos_m, case_1_6, 1.0)
             else:
-                for _s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
+                for _s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries_open:
                     _add_tactique_strikes(r_m, mt_m, pos_m, t_code, 1.0)
-    else:
-        # 4. Paravents fermés : loi bayésienne des mains adverses (+ pioche bonus & Le Patron éventuels)
-        unseen_machines = [
-            item for item in normal_deck_machines if item[0] not in known_machine_cards
-        ]
-        m_rem = len(unseen_machines)
-        sab_rem = max(0, obs.sabotage_deck_count + obs.ecaille_deck_count - known_sabotages)
-        own_drew_patron = cfg.patron_enabled and own_hand.card == CARD_PATRON
-        patron_rem = 1 if (cfg.patron_enabled and not own_drew_patron) else 0
-        denom = max(1, m_rem + sab_rem + patron_rem)
-        p_sab_prior = sab_rem / denom
 
-        coop_evidence = min(3, lis_signals + depot_signals)
-        if p_sab_prior > 0.0 and coop_evidence > 0:
-            lr = 1.0 + 0.25 * coop_evidence
-            odds = (p_sab_prior / max(1e-6, 1.0 - p_sab_prior)) * lr
-            p_sab_post = odds / (1.0 + odds)
-        else:
-            p_sab_post = p_sab_prior
-
-        player_unknown_cnt = unknown_holders - (1 if bonus_in_unknown_seats else 0)
-        expected_player_draws = player_unknown_cnt * (1.0 - p_sab_post)
-        expected_bonus_draws = (
-            (float(m_rem) / float(denom))
-            if (has_bonus_unknown and patron_rem > 0)
-            else ((1.0 - p_sab_prior) if has_bonus_unknown else 0.0)
-        )
-        expected_active_draws = (
-            expected_player_draws + expected_bonus_draws
-            if has_bonus_unknown
-            else expected_player_draws
-        )
-        bonus_rk_probs = (
-            _UNIFORM_1D6_PROBS if cfg.bonus_draw_mode == BONUS_DRAW_1D6 else _MAX_2D6_PROBS
-        )
-
-        # Inférence d'inspection Le Patron (v7.3) et extraction ciblée Cas A sous le paravent de own_seat
-        if cfg.patron_enabled:
-            if own_drew_patron:
-                insp_prob[own_seat] = 1.0
-                d_hi = max(own_hand.d1 or 1, own_hand.d2 or 1)
-                d_lo = min(own_hand.d1 or 1, own_hand.d2 or 1)
-                bag_pool_tot = max(1, player_unknown_cnt + obs.deck_remaining_count)
-                p_in_bag = min(1.0, float(obs.deck_remaining_count) / float(bag_pool_tot))
-                own_norm_mts: list[tuple[int, int]] = []
-                for mt_p in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                    pos_p, st_p = obs.machine_pos_status(own_seat, mt_p)
-                    if st_p == MACHINE_STATUS_NORMAL and pos_p > 0:
-                        own_norm_mts.append((mt_p, pos_p))
-
-                def _patron_rank_exec_prob(rk_1_6: int) -> tuple[int, float]:
-                    tc_p, _ = obs.tactique_code_bugs(rk_1_6 - 1)
-                    if is_reve_code(tc_p):
-                        reve_prob[rk_1_6 - 1] = 1.0 - (1.0 - reve_prob[rk_1_6 - 1]) * (
-                            1.0 - p_in_bag
-                        )
-                        ndef_p = obs.reve_activation_defenders(rk_1_6)
-                        if ndef_p >= 2:
-                            return rk_1_6, 0.0
-                        if ndef_p == 1:
-                            return rk_1_6, 0.25
-                        return rk_1_6, 1.0
-                    return tc_p, 1.0
-
-                if len(own_norm_mts) == 1:
-                    mt0, pos0 = own_norm_mts[0]
-                    if not obs.machine_has_alteration(own_seat, mt0) and p_in_bag > 0.0:
-                        eff_tc0, p_ex0 = _patron_rank_exec_prob(d_hi)
-                        _add_tactique_strikes(own_seat, mt0, pos0, eff_tc0, p_in_bag * p_ex0)
-                elif len(own_norm_mts) == 2:
-                    (mt_a, pos_a), (mt_b, pos_b) = own_norm_mts[0], own_norm_mts[1]
-                    if not obs.machine_has_alteration(own_seat, mt_a) and p_in_bag > 0.0:
-                        eff_tca, p_exa = _patron_rank_exec_prob(d_hi)
-                        _add_tactique_strikes(own_seat, mt_a, pos_a, eff_tca, p_in_bag * p_exa)
-                    if not obs.machine_has_alteration(own_seat, mt_b) and p_in_bag > 0.0:
-                        p_both = (
-                            p_in_bag
-                            * float(max(0, obs.deck_remaining_count - 1))
-                            / float(max(1, bag_pool_tot - 1))
-                        )
-                        p_b_only = max(0.0, p_in_bag - p_both)
-                        if p_both > 0.0:
-                            eff_tcb_lo, p_exb_lo = _patron_rank_exec_prob(d_lo)
-                            _add_tactique_strikes(
-                                own_seat, mt_b, pos_b, eff_tcb_lo, p_both * p_exb_lo
-                            )
-                        if p_b_only > 0.0:
-                            eff_tcb_hi, p_exb_hi = _patron_rank_exec_prob(d_hi)
-                            _add_tactique_strikes(
-                                own_seat, mt_b, pos_b, eff_tcb_hi, p_b_only * p_exb_hi
-                            )
-            else:
-                p_case_b = (1.0 / float(denom)) if has_bonus_unknown else 0.0
-                p_case_a_each = 1.0 / float(denom)
-                for r_i in range(n):
-                    p_r = p_case_b
-                    if r_i != own_seat and r_i in unknown_seats:
-                        p_r = min(1.0, p_r + p_case_a_each)
-                    insp_prob[r_i] = p_r
-
-        unseen_info: list[tuple[int, int, int, int, tuple[int, int, int, int], float]] = []
-        bonus_card_probs: list[float] = []
-        if m_rem > 0 and expected_active_draws > 0.0:
-            weights: list[float] = []
-            w_total = 0.0
-            for _, r_u, mt_u in unseen_machines:
-                pos_u, _ = obs.machine_pos_status(r_u, mt_u)
-                defs_near = obs.parcel_defenseurs(r_u, pos_u) if pos_u > 0 else 0
-                p_dev_u = _next_non_razed_obs(obs, p_max, r_u, pos_u) if pos_u > 0 else None
-                if p_dev_u is not None:
-                    defs_near += obs.parcel_defenseurs(r_u, p_dev_u)
-                if pos_u > 0:
-                    p_back_u = _prev_non_razed_obs(obs, r_u, pos_u)
-                    if p_back_u is not None:
-                        defs_near += obs.parcel_defenseurs(r_u, p_back_u)
-                vigie_boost = (
-                    0.55
-                    if (v_act and v_kind == VIGIE_KIND_RAY and v_idx == r_u and own_seat != seat_o)
-                    else 0.0
-                )
-                w_m = 1.0 + 0.35 * min(2, defs_near) + vigie_boost
-                weights.append(w_m)
-                w_total += w_m
-
-            denom_bonus_m = (
-                max(
-                    1,
-                    sum(1 for _, r_q, _ in unseen_machines if not (own_drew_patron and r_q == own_seat)),
-                )
-                if own_drew_patron
-                else m_rem
+        rem_bag = open_pre.remaining_bag_after_cas_a
+        if cfg.bonus_draw_mode != BONUS_DRAW_NONE and rem_bag:
+            inv_bag = 1.0 / float(len(rem_bag))
+            bonus_rk_probs = (
+                _UNIFORM_1D6_PROBS if cfg.bonus_draw_mode == BONUS_DRAW_1D6 else _MAX_2D6_PROBS
             )
-            for idx_u, (_, r_u, mt_u) in enumerate(unseen_machines):
-                pos_u, st_u = obs.machine_pos_status(r_u, mt_u)
-                if pos_u <= 0 or st_u == MACHINE_STATUS_RETIRED:
+            for c_b in rem_bag:
+                if not (1 <= c_b <= 2 * n):
                     continue
-                p_card = min(
-                    0.95, expected_player_draws * (weights[idx_u] / max(1e-6, w_total))
-                )
-                eff_red_u = obs.machine_effective_rouges(r_u, mt_u)
-                k4_u = (1, 1 if st_u == MACHINE_STATUS_RATISSAGE else 0, eff_red_u, pos_u)
-                unseen_info.append((r_u, mt_u, pos_u, st_u, k4_u, p_card))
-                if has_bonus_unknown:
-                    p_b_u = (
-                        0.0
-                        if (
-                            obs.machine_has_alteration(r_u, mt_u)
-                            or (own_drew_patron and r_u == own_seat)
-                        )
-                        else min(0.95, expected_bonus_draws / float(denom_bonus_m))
-                    )
-                    bonus_card_probs.append(p_b_u)
-
-        # 4a. Résolution des mains connues (ex. own_seat)
-        for rank_idx in range(TRACK_LEN):
-            entries = known_by_rank[rank_idx]
-            if not entries:
-                continue
-            case_1_6 = rank_idx + 1
-            t_code, _ = obs.tactique_code_bugs(rank_idx)
-            if not is_reve_code(t_code):
-                for _s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
-                    _add_tactique_strikes(r_m, mt_m, pos_m, t_code, 1.0)
-                continue
-
-            reve_prob[rank_idx] = 1.0
-            n_def_r = obs.reve_activation_defenders(case_1_6)
-            p_m_val = _MIN_2D6_PROBS[rank_idx]
-            for s_e, _c_e, r_m, mt_m, pos_m, st_m, red_m in entries:
-                if n_def_r <= 0:
-                    p_exec_k = 1.0
-                else:
-                    my_key = machine_threat_key_3_2(s_e, pos_m, st_m, red_m)
-                    known_ahead = sum(
-                        1
-                        for e2 in entries
-                        if e2[0] != s_e
-                        and machine_threat_key_3_2(e2[0], e2[4], e2[5], e2[6]) > my_key
-                    )
-                    rem_def = n_def_r - known_ahead
-                    if rem_def <= 0:
-                        p_exec_k = 1.0
-                    elif rem_def > unknown_holders:
-                        p_exec_k = 0.0
-                    else:
-                        my_key4 = my_key[:4]
-                        ahead_probs: list[float] = []
-                        for u_i, (_ru, _mtu, _posu, _stu, k4_u, p_card) in enumerate(unseen_info):
-                            p_beat = _prob_unseen_beats_known(k4_u, my_key4, s_e, unknown_seats)
-                            if p_beat > 0.0:
-                                p_hit = p_card * p_m_val
-                                if has_bonus_unknown:
-                                    p_hit += bonus_card_probs[u_i] * bonus_rk_probs[rank_idx]
-                                ahead_probs.append(p_hit * p_beat)
-                        p_exec_k = _prob_at_least_k(ahead_probs, rem_def)
-                p_cancel_k = 1.0 - p_exec_k
-                if s_e == own_seat:
-                    own_cancel_prob = p_cancel_k
-                    own_cancelled = p_cancel_k >= 0.5
-                if p_exec_k > 0.0:
-                    _add_tactique_strikes(r_m, mt_m, pos_m, case_1_6, p_exec_k)
-
-        # 4b. Résolution des mains inconnues adverses (+ pioche bonus éventuelle)
-        if unseen_info:
-            rem_unknown_scale = (
-                max(0.0, expected_active_draws - 1.0) / max(1e-6, expected_active_draws)
-                if unknown_holders > 1
-                else 0.0
-            )
-            for idx_u, (r_u, mt_u, pos_u, _st_u, k4_u, p_card_u) in enumerate(unseen_info):
-                if has_bonus_unknown and obs.machine_has_alteration(r_u, mt_u) and p_card_u <= 0.0:
+                r_b, mt_b = unpack_machine_card(c_b)
+                pos_b, st_b = obs.machine_pos_status(r_b, mt_b)
+                if (
+                    st_b != MACHINE_STATUS_NORMAL
+                    or pos_b <= 0
+                    or obs.machine_has_alteration(r_b, mt_b)
+                ):
                     continue
                 for rank_idx in range(TRACK_LEN):
-                    p_m_val = _MIN_2D6_PROBS[rank_idx]
-                    p_joint = p_card_u * p_m_val
-                    if has_bonus_unknown:
-                        p_joint = min(
-                            0.98, p_joint + bonus_card_probs[idx_u] * bonus_rk_probs[rank_idx]
-                        )
-                    t_code, _ = obs.tactique_code_bugs(rank_idx)
+                    p_b_rk = inv_bag * bonus_rk_probs[rank_idx]
                     case_1_6 = rank_idx + 1
-                    p_exec = p_joint
+                    t_code, _ = obs.tactique_code_bugs(rank_idx)
                     if is_reve_code(t_code):
-                        reve_prob[rank_idx] = 1.0 - (1.0 - reve_prob[rank_idx]) * (1.0 - p_joint)
+                        reve_prob[rank_idx] = 1.0 - (1.0 - reve_prob[rank_idx]) * (1.0 - p_b_rk)
                         n_def_r = obs.reve_activation_defenders(case_1_6)
-                        if n_def_r > 0:
-                            ahead_all: list[float] = []
-                            for s_k, _ck, _rk, _mtk, pos_k, st_k, red_k in known_by_rank[rank_idx]:
-                                k4_k = machine_threat_key_3_2(s_k, pos_k, st_k, red_k)[:4]
-                                p_k_beats_u = 1.0 - _prob_unseen_beats_known(
-                                    k4_u, k4_k, s_k, unknown_seats
+                        if n_def_r > len(open_pre.entries_by_rank[rank_idx]):
+                            continue
+                        _add_tactique_strikes(r_b, mt_b, pos_b, case_1_6, p_b_rk)
+                    else:
+                        _add_tactique_strikes(r_b, mt_b, pos_b, t_code, p_b_rk)
+    else:
+        # 2b. Collecte standard des mains visibles et inconnues (paravents fermés ou >= 3.2)
+        known_machine_cards: set[int] = set()
+        known_sabotages = 0
+        unknown_seats: list[int] = []
+        known_by_rank: list[list[tuple[int, int, int, int, int, int, int]]] = [
+            [] for _ in range(TRACK_LEN)
+        ]
+
+        for s in obs.iter_hand_seats():
+            h = obs.hand_of(s)
+            if not h.has_card:
+                continue
+            if h.card is None:
+                unknown_seats.append(s)
+                continue
+            if h.card in (CARD_SABOTAGE, CARD_ECAILLE):
+                known_sabotages += 1
+                continue
+            if 1 <= h.card <= 2 * n:
+                known_machine_cards.add(h.card)
+                r_m, mt_m = unpack_machine_card(h.card)
+                pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
+                if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0:
+                    continue
+                if obs.machine_is_etouffee(r_m, mt_m) or obs.machine_attacked_this_turn(r_m, mt_m):
+                    if s == own_seat:
+                        own_cancelled = True
+                        own_cancel_prob = 1.0
+                    continue
+                if obs.paravents_ouverts and obs.step > STEP_3_2_REVEAL:
+                    b_rk = h.bound_tactique or 0
+                    if not (1 <= b_rk <= TRACK_LEN):
+                        if s == own_seat:
+                            own_cancelled = True
+                            own_cancel_prob = 1.0
+                        continue
+                    eff_rk = b_rk
+                else:
+                    eff_rk = (
+                        h.bound_tactique
+                        if (h.bound_tactique is not None and 1 <= h.bound_tactique <= TRACK_LEN)
+                        else (h.lecture_m or 0)
+                    )
+                if 1 <= eff_rk <= TRACK_LEN:
+                    eff_red_m = obs.machine_effective_rouges(r_m, mt_m)
+                    known_by_rank[eff_rk - 1].append(
+                        (s, h.card, r_m, mt_m, pos_m, st_m, eff_red_m)
+                    )
+
+        unknown_holders = len(unknown_seats)
+        insp_prob = [0.0] * n
+        bonus_in_unknown_seats = BONUS_SEAT in unknown_seats
+        has_bonus_unknown = cfg.bonus_draw_mode != BONUS_DRAW_NONE and (
+            bonus_in_unknown_seats
+            or (not obs.paravents_ouverts and cfg.patron_enabled and obs.deck_remaining_count > 0)
+        )
+
+        # 3. Paravents ouverts (>= 3.2) : résolution exacte
+        if obs.paravents_ouverts or (unknown_holders == 0 and not has_bonus_unknown):
+            p_sab_post = 0.0
+            if cfg.patron_enabled:
+                for r_i in range(n):
+                    if obs.is_ray_under_patron_inspection(r_i):
+                        insp_prob[r_i] = 1.0
+            for rank_idx in range(TRACK_LEN):
+                entries = known_by_rank[rank_idx]
+                if not entries:
+                    continue
+                case_1_6 = rank_idx + 1
+                t_code, _ = obs.tactique_code_bugs(rank_idx)
+                if is_reve_code(t_code):
+                    reve_prob[rank_idx] = 1.0
+                    if obs.step <= STEP_3_2_REVEAL:
+                        n_def_r = obs.reve_activation_defenders(case_1_6)
+                        cancelled_seats = resolve_reve_rank_cancellations(
+                            [(e[0], e[4], e[5], e[6]) for e in entries],
+                            n_def_r,
+                        )
+                    else:
+                        cancelled_seats = set()
+                    for s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
+                        if s_e in cancelled_seats:
+                            if s_e == own_seat:
+                                own_cancelled = True
+                                own_cancel_prob = 1.0
+                            continue
+                        _add_tactique_strikes(r_m, mt_m, pos_m, case_1_6, 1.0)
+                else:
+                    for _s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
+                        _add_tactique_strikes(r_m, mt_m, pos_m, t_code, 1.0)
+        else:
+            # 4. Paravents fermés : loi bayésienne des mains adverses (+ pioche bonus & Le Patron éventuels)
+            unseen_machines = [
+                item for item in normal_deck_machines if item[0] not in known_machine_cards
+            ]
+            m_rem = len(unseen_machines)
+            sab_rem = max(0, obs.sabotage_deck_count + obs.ecaille_deck_count - known_sabotages)
+            own_drew_patron = cfg.patron_enabled and own_hand.card == CARD_PATRON
+            patron_rem = 1 if (cfg.patron_enabled and not own_drew_patron) else 0
+            denom = max(1, m_rem + sab_rem + patron_rem)
+            p_sab_prior = sab_rem / denom
+
+            coop_evidence = min(3, lis_signals + depot_signals) if infer_ally_signals else 0
+            if p_sab_prior > 0.0 and coop_evidence > 0:
+                lr = 1.0 + 0.25 * coop_evidence
+                odds = (p_sab_prior / max(1e-6, 1.0 - p_sab_prior)) * lr
+                p_sab_post = odds / (1.0 + odds)
+            else:
+                p_sab_post = p_sab_prior
+
+            player_unknown_cnt = unknown_holders - (1 if bonus_in_unknown_seats else 0)
+            expected_player_draws = player_unknown_cnt * (1.0 - p_sab_post)
+            expected_bonus_draws = (
+                (float(m_rem) / float(denom))
+                if (has_bonus_unknown and patron_rem > 0)
+                else ((1.0 - p_sab_prior) if has_bonus_unknown else 0.0)
+            )
+            expected_active_draws = (
+                expected_player_draws + expected_bonus_draws
+                if has_bonus_unknown
+                else expected_player_draws
+            )
+            bonus_rk_probs = (
+                _UNIFORM_1D6_PROBS if cfg.bonus_draw_mode == BONUS_DRAW_1D6 else _MAX_2D6_PROBS
+            )
+
+            # Inférence d'inspection Le Patron (v7.3) et extraction ciblée Cas A sous le paravent de own_seat
+            if cfg.patron_enabled:
+                if own_drew_patron:
+                    insp_prob[own_seat] = 1.0
+                    d_hi = max(own_hand.d1 or 1, own_hand.d2 or 1)
+                    d_lo = min(own_hand.d1 or 1, own_hand.d2 or 1)
+                    bag_pool_tot = max(1, player_unknown_cnt + obs.deck_remaining_count)
+                    p_in_bag = min(1.0, float(obs.deck_remaining_count) / float(bag_pool_tot))
+                    own_norm_mts: list[tuple[int, int]] = []
+                    for mt_p in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                        pos_p, st_p = obs.machine_pos_status(own_seat, mt_p)
+                        if st_p == MACHINE_STATUS_NORMAL and pos_p > 0:
+                            own_norm_mts.append((mt_p, pos_p))
+
+                    def _patron_rank_exec_prob(rk_1_6: int) -> tuple[int, float]:
+                        tc_p, _ = obs.tactique_code_bugs(rk_1_6 - 1)
+                        if is_reve_code(tc_p):
+                            reve_prob[rk_1_6 - 1] = 1.0 - (1.0 - reve_prob[rk_1_6 - 1]) * (
+                                1.0 - p_in_bag
+                            )
+                            ndef_p = obs.reve_activation_defenders(rk_1_6)
+                            if ndef_p >= 2:
+                                return rk_1_6, 0.0
+                            if ndef_p == 1:
+                                return rk_1_6, 0.25
+                            return rk_1_6, 1.0
+                        return tc_p, 1.0
+
+                    if len(own_norm_mts) == 1:
+                        mt0, pos0 = own_norm_mts[0]
+                        if not obs.machine_has_alteration(own_seat, mt0) and p_in_bag > 0.0:
+                            eff_tc0, p_ex0 = _patron_rank_exec_prob(d_hi)
+                            _add_tactique_strikes(own_seat, mt0, pos0, eff_tc0, p_in_bag * p_ex0)
+                    elif len(own_norm_mts) == 2:
+                        (mt_a, pos_a), (mt_b, pos_b) = own_norm_mts[0], own_norm_mts[1]
+                        if not obs.machine_has_alteration(own_seat, mt_a) and p_in_bag > 0.0:
+                            eff_tca, p_exa = _patron_rank_exec_prob(d_hi)
+                            _add_tactique_strikes(own_seat, mt_a, pos_a, eff_tca, p_in_bag * p_exa)
+                        if not obs.machine_has_alteration(own_seat, mt_b) and p_in_bag > 0.0:
+                            p_both = (
+                                p_in_bag
+                                * float(max(0, obs.deck_remaining_count - 1))
+                                / float(max(1, bag_pool_tot - 1))
+                            )
+                            p_b_only = max(0.0, p_in_bag - p_both)
+                            if p_both > 0.0:
+                                eff_tcb_lo, p_exb_lo = _patron_rank_exec_prob(d_lo)
+                                _add_tactique_strikes(
+                                    own_seat, mt_b, pos_b, eff_tcb_lo, p_both * p_exb_lo
                                 )
-                                if p_k_beats_u > 0.0:
-                                    ahead_all.append(p_k_beats_u)
-                            if unknown_holders > 1:
-                                for idx_v, (_rv, _mtv, _posv, _stv, k4_v, p_card_v) in enumerate(
-                                    unseen_info
-                                ):
-                                    if idx_v == idx_u:
-                                        continue
-                                    if k4_v > k4_u:
-                                        p_v_beats = 1.0
-                                    elif k4_v == k4_u:
-                                        p_v_beats = 0.5
-                                    else:
-                                        p_v_beats = 0.0
-                                    if p_v_beats > 0.0:
-                                        p_v_rk = min(0.95, p_card_v * rem_unknown_scale) * p_m_val
-                                        if has_bonus_unknown:
-                                            p_v_rk = min(
-                                                0.95,
-                                                p_v_rk
-                                                + bonus_card_probs[idx_v]
-                                                * rem_unknown_scale
-                                                * bonus_rk_probs[rank_idx],
+                            if p_b_only > 0.0:
+                                eff_tcb_hi, p_exb_hi = _patron_rank_exec_prob(d_hi)
+                                _add_tactique_strikes(
+                                    own_seat, mt_b, pos_b, eff_tcb_hi, p_b_only * p_exb_hi
+                                )
+                else:
+                    p_case_b = (1.0 / float(denom)) if has_bonus_unknown else 0.0
+                    p_case_a_each = 1.0 / float(denom)
+                    for r_i in range(n):
+                        p_r = p_case_b
+                        if r_i != own_seat and r_i in unknown_seats:
+                            p_r = min(1.0, p_r + p_case_a_each)
+                        insp_prob[r_i] = p_r
+
+            unseen_info: list[tuple[int, int, int, int, tuple[int, int, int, int], float]] = []
+            bonus_card_probs: list[float] = []
+            if m_rem > 0 and expected_active_draws > 0.0:
+                weights: list[float] = []
+                w_total = 0.0
+                for _, r_u, mt_u in unseen_machines:
+                    if infer_ally_signals:
+                        pos_u, _ = obs.machine_pos_status(r_u, mt_u)
+                        defs_near = obs.parcel_defenseurs(r_u, pos_u) if pos_u > 0 else 0
+                        p_dev_u = _next_non_razed_obs(obs, p_max, r_u, pos_u) if pos_u > 0 else None
+                        if p_dev_u is not None:
+                            defs_near += obs.parcel_defenseurs(r_u, p_dev_u)
+                        if pos_u > 0:
+                            p_back_u = _prev_non_razed_obs(obs, r_u, pos_u)
+                            if p_back_u is not None:
+                                defs_near += obs.parcel_defenseurs(r_u, p_back_u)
+                        vigie_boost = (
+                            0.55
+                            if (
+                                v_act
+                                and v_kind == VIGIE_KIND_RAY
+                                and v_idx == r_u
+                                and own_seat != seat_o
+                            )
+                            else 0.0
+                        )
+                        w_m = 1.0 + 0.35 * min(2, defs_near) + vigie_boost
+                    else:
+                        w_m = 1.0
+                    weights.append(w_m)
+                    w_total += w_m
+
+                denom_bonus_m = (
+                    max(
+                        1,
+                        sum(
+                            1
+                            for _, r_q, _ in unseen_machines
+                            if not (own_drew_patron and r_q == own_seat)
+                        ),
+                    )
+                    if own_drew_patron
+                    else m_rem
+                )
+                for idx_u, (_, r_u, mt_u) in enumerate(unseen_machines):
+                    pos_u, st_u = obs.machine_pos_status(r_u, mt_u)
+                    if pos_u <= 0 or st_u == MACHINE_STATUS_RETIRED:
+                        continue
+                    p_card = min(
+                        0.95, expected_player_draws * (weights[idx_u] / max(1e-6, w_total))
+                    )
+                    eff_red_u = obs.machine_effective_rouges(r_u, mt_u)
+                    k4_u = (1, 1 if st_u == MACHINE_STATUS_RATISSAGE else 0, eff_red_u, pos_u)
+                    unseen_info.append((r_u, mt_u, pos_u, st_u, k4_u, p_card))
+                    if has_bonus_unknown:
+                        p_b_u = (
+                            0.0
+                            if (
+                                obs.machine_has_alteration(r_u, mt_u)
+                                or (own_drew_patron and r_u == own_seat)
+                            )
+                            else min(0.95, expected_bonus_draws / float(denom_bonus_m))
+                        )
+                        bonus_card_probs.append(p_b_u)
+
+            # 4a. Résolution des mains connues (ex. own_seat)
+            for rank_idx in range(TRACK_LEN):
+                entries = known_by_rank[rank_idx]
+                if not entries:
+                    continue
+                case_1_6 = rank_idx + 1
+                t_code, _ = obs.tactique_code_bugs(rank_idx)
+                if not is_reve_code(t_code):
+                    for _s_e, _c_e, r_m, mt_m, pos_m, _st_m, _red_m in entries:
+                        _add_tactique_strikes(r_m, mt_m, pos_m, t_code, 1.0)
+                    continue
+
+                reve_prob[rank_idx] = 1.0
+                n_def_r = obs.reve_activation_defenders(case_1_6)
+                p_m_val = _MIN_2D6_PROBS[rank_idx]
+                for s_e, _c_e, r_m, mt_m, pos_m, st_m, red_m in entries:
+                    if n_def_r <= 0:
+                        p_exec_k = 1.0
+                    else:
+                        my_key = machine_threat_key_3_2(s_e, pos_m, st_m, red_m)
+                        known_ahead = sum(
+                            1
+                            for e2 in entries
+                            if e2[0] != s_e
+                            and machine_threat_key_3_2(e2[0], e2[4], e2[5], e2[6]) > my_key
+                        )
+                        rem_def = n_def_r - known_ahead
+                        if rem_def <= 0:
+                            p_exec_k = 1.0
+                        elif rem_def > unknown_holders:
+                            p_exec_k = 0.0
+                        else:
+                            my_key4 = my_key[:4]
+                            ahead_probs: list[float] = []
+                            for u_i, (_ru, _mtu, _posu, _stu, k4_u, p_card) in enumerate(
+                                unseen_info
+                            ):
+                                p_beat = _prob_unseen_beats_known(
+                                    k4_u, my_key4, s_e, unknown_seats
+                                )
+                                if p_beat > 0.0:
+                                    p_hit = p_card * p_m_val
+                                    if has_bonus_unknown:
+                                        p_hit += bonus_card_probs[u_i] * bonus_rk_probs[rank_idx]
+                                    ahead_probs.append(p_hit * p_beat)
+                            p_exec_k = _prob_at_least_k(ahead_probs, rem_def)
+                    p_cancel_k = 1.0 - p_exec_k
+                    if s_e == own_seat:
+                        own_cancel_prob = p_cancel_k
+                        own_cancelled = p_cancel_k >= 0.5
+                    if p_exec_k > 0.0:
+                        _add_tactique_strikes(r_m, mt_m, pos_m, case_1_6, p_exec_k)
+
+            # 4b. Résolution des mains inconnues adverses (+ pioche bonus éventuelle)
+            if unseen_info:
+                rem_unknown_scale = (
+                    max(0.0, expected_active_draws - 1.0) / max(1e-6, expected_active_draws)
+                    if unknown_holders > 1
+                    else 0.0
+                )
+                for idx_u, (r_u, mt_u, pos_u, _st_u, k4_u, p_card_u) in enumerate(unseen_info):
+                    if (
+                        has_bonus_unknown
+                        and obs.machine_has_alteration(r_u, mt_u)
+                        and p_card_u <= 0.0
+                    ):
+                        continue
+                    for rank_idx in range(TRACK_LEN):
+                        p_m_val = _MIN_2D6_PROBS[rank_idx]
+                        p_joint = p_card_u * p_m_val
+                        if has_bonus_unknown:
+                            p_joint = min(
+                                0.98, p_joint + bonus_card_probs[idx_u] * bonus_rk_probs[rank_idx]
+                            )
+                        t_code, _ = obs.tactique_code_bugs(rank_idx)
+                        case_1_6 = rank_idx + 1
+                        p_exec = p_joint
+                        if is_reve_code(t_code):
+                            reve_prob[rank_idx] = 1.0 - (1.0 - reve_prob[rank_idx]) * (
+                                1.0 - p_joint
+                            )
+                            n_def_r = obs.reve_activation_defenders(case_1_6)
+                            if n_def_r > 0:
+                                ahead_all: list[float] = []
+                                for s_k, _ck, _rk, _mtk, pos_k, st_k, red_k in known_by_rank[
+                                    rank_idx
+                                ]:
+                                    k4_k = machine_threat_key_3_2(s_k, pos_k, st_k, red_k)[:4]
+                                    p_k_beats_u = 1.0 - _prob_unseen_beats_known(
+                                        k4_u, k4_k, s_k, unknown_seats
+                                    )
+                                    if p_k_beats_u > 0.0:
+                                        ahead_all.append(p_k_beats_u)
+                                if unknown_holders > 1:
+                                    for idx_v, (_rv, _mtv, _posv, _stv, k4_v, p_card_v) in enumerate(
+                                        unseen_info
+                                    ):
+                                        if idx_v == idx_u:
+                                            continue
+                                        if k4_v > k4_u:
+                                            p_v_beats = 1.0
+                                        elif k4_v == k4_u:
+                                            p_v_beats = 0.5
+                                        else:
+                                            p_v_beats = 0.0
+                                        if p_v_beats > 0.0:
+                                            p_v_rk = (
+                                                min(0.95, p_card_v * rem_unknown_scale) * p_m_val
                                             )
-                                        ahead_all.append(p_v_rk * p_v_beats)
-                            p_not_cancelled = _prob_at_least_k(ahead_all, n_def_r)
-                            p_exec = p_joint * p_not_cancelled
-                    _add_tactique_strikes(r_u, mt_u, pos_u, case_1_6, p_exec)
+                                            if has_bonus_unknown:
+                                                p_v_rk = min(
+                                                    0.95,
+                                                    p_v_rk
+                                                    + bonus_card_probs[idx_v]
+                                                    * rem_unknown_scale
+                                                    * bonus_rk_probs[rank_idx],
+                                                )
+                                            ahead_all.append(p_v_rk * p_v_beats)
+                                p_not_cancelled = _prob_at_least_k(ahead_all, n_def_r)
+                                p_exec = p_joint * p_not_cancelled
+                        _add_tactique_strikes(r_u, mt_u, pos_u, case_1_6, p_exec)
 
     expected_seuil: list[float] = []
     for r in range(n):
@@ -771,6 +1059,50 @@ def compute_private_urgency(
     bel = belief if belief is not None else build_belief_summary(obs, cfg)
     own_seat = obs.observer_seat
     own_hand = obs.hand_of(own_seat)
+
+    # En paravents ouverts pré-3.2 (Régime B / B2_OPEN), l'urgence en 2.1 est pilotée par les menaces
+    # connues sur le rayon local `own_seat` (seul `own_seat` ou H pouvant y poser un 1er Défenseur !),
+    # et non par le seul jeton tiré par `own_seat`.
+    if obs.paravents_ouverts and obs.step < STEP_3_2_REVEAL:
+        if is_first_defender:
+            local_danger = 0.0
+            for tp in range(1, cfg.p_max + 1):
+                if obs.is_route(own_seat, tp) or obs.parcel_piege(own_seat, tp) == PIEGE_ACTIF:
+                    continue
+                idx_l = own_seat * MAX_P + (tp - 1)
+                s_pr = bel.parcel_strike_prob[idx_l]
+                cur_d = obs.parcel_defenseurs(own_seat, tp) + obs.parcel_insectes(own_seat, tp)
+                if s_pr >= 0.45 and cur_d < bel.parcel_expected_seuil[idx_l]:
+                    arb_l = obs.parcel_arbres(own_seat, tp)
+                    d_sc = 0.84 + 0.04 * min(3, arb_l)
+                    if bel.ray_inspection_prob and bel.ray_inspection_prob[own_seat] >= 0.5:
+                        d_sc += 0.06
+                    local_danger = max(local_danger, min(0.97, d_sc))
+            if local_danger >= 0.80:
+                return 1, local_danger
+            if bel.coop_lisiere_signals > 0 or bel.coop_depot_signals > 0:
+                return 1, 0.89
+            if cfg.peuples[own_seat] == "H":
+                return 1, 0.82
+            return 2, 0.64
+        # En 2.2 (portée globale), compléter d'abord les urgences ouvertes / binômes 1/2
+        if bel.coop_lisiere_signals > 0 or bel.coop_depot_signals > 0:
+            return 1, 0.90
+        max_table_gap = 0.0
+        for r_t in range(obs.n_players):
+            for tp in range(1, cfg.p_max + 1):
+                if obs.is_route(r_t, tp) or obs.parcel_piege(r_t, tp) == PIEGE_ACTIF:
+                    continue
+                idx_t = r_t * MAX_P + (tp - 1)
+                if (
+                    bel.parcel_strike_prob[idx_t] >= 0.45
+                    and obs.parcel_defenseurs(r_t, tp) + obs.parcel_insectes(r_t, tp)
+                    < bel.parcel_expected_seuil[idx_t]
+                ):
+                    max_table_gap = max(max_table_gap, 0.82)
+        if max_table_gap >= 0.80:
+            return 1, max_table_gap
+        return 2, 0.60
 
     # 1. Émetteur altruiste Sabotage / pénurie : agit prioritairement au Tick 1
     if bel.drew_sabotage_or_none:
@@ -1008,8 +1340,14 @@ def _pick_best_target_isolated(
 
 
 def _get_isolated_obs(
-    state: GameState, seat: int, *, counterfactual_open_paravents: bool = False
+    state: GameState,
+    seat: int,
+    *,
+    counterfactual_open_paravents: bool = False,
+    obs_provider: ObsProvider | None = None,
 ) -> PlayerObservation:
+    if obs_provider is not None:
+        return obs_provider(state, seat)
     if not counterfactual_open_paravents or state.paravents_ouverts:
         return state.get_observation(seat)
     saved = state.paravents_ouverts
@@ -1067,6 +1405,7 @@ def select_best_vigie_target(
     belief: BeliefSummary,
     *,
     allowed_opts: tuple[Any, ...] | None = None,
+    emit_private_signals: bool = True,
 ) -> Any:
     """Évalue conjointement les rayons `(VIGIE_KIND_RAY, r)` et les rangs `(VIGIE_KIND_RANK, k)` pour la Vigie."""
     own_h = obs.hand_of(obs.observer_seat)
@@ -1091,6 +1430,32 @@ def select_best_vigie_target(
     m3_on = _is_tile_active_and_constructed_obs(obs, cfg, "M3")
     g15_on = _is_tile_active_and_constructed_obs(obs, cfg, "G15")
 
+    eval_bel = belief
+    if not emit_private_signals:
+        g3_on = _is_tile_active_and_constructed_obs(obs, cfg, "G3")
+        g4_on = _is_tile_active_and_constructed_obs(obs, cfg, "G4")
+        any_mech_vigie = (
+            g3_on
+            or g4_on
+            or g5_on
+            or g6_on
+            or g11_on
+            or g15_on
+            or m3_on
+            or r5_rk is not None
+            or r9_rk is not None
+        )
+        if not any_mech_vigie and (allowed_opts is None or "PASSER" in allowed_opts):
+            return "PASSER"
+        eval_bel = build_belief_summary(
+            BlindParaventObservation(obs, own_h.has_card),  # type: ignore[arg-type]
+            cfg,
+            infer_ally_signals=False,
+        )
+        if own_ray != obs.observer_seat:
+            own_ray = None
+            own_rank = None
+
     best_opt: Any = "PASSER"
     best_sc = -1.0
 
@@ -1102,15 +1467,20 @@ def select_best_vigie_target(
             best_sc = sc
             best_opt = cand
 
+    ray_vigie_tile_on = g6_on or g5_on or r9_rk is not None or m3_on or g15_on
     for r_c in range(obs.n_players):
+        bel_for_ray = belief if (emit_private_signals or r_c == obs.observer_seat) else eval_bel
         r_sc = sum(
-            belief.parcel_strike_prob[r_c * MAX_P + (p_c - 1)]
+            bel_for_ray.parcel_strike_prob[r_c * MAX_P + (p_c - 1)]
             * (obs.parcel_arbres(r_c, p_c) * 28.0 + 18.0)
             for p_c in range(1, cfg.p_max + 1)
             if not obs.is_route(r_c, p_c)
         )
         if own_ray == r_c:
-            r_sc += 95.0
+            if emit_private_signals:
+                r_sc += 95.0
+            elif ray_vigie_tile_on:
+                r_sc += 45.0
         for mt_c in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             pos_c, st_c = obs.machine_pos_status(r_c, mt_c)
             if (
@@ -1130,7 +1500,7 @@ def select_best_vigie_target(
         rk_1_6 = k + 1
         t_code, _ = obs.tactique_code_bugs(k)
         k_sc = 10.0
-        if own_rank == rk_1_6:
+        if emit_private_signals and own_rank == rk_1_6:
             k_sc += 75.0
         if (
             r5_rk is not None
@@ -1223,6 +1593,7 @@ def _apply_step2_tick_accessories(
     belief: BeliefSummary,
     *,
     scorer: Any | None = None,
+    emit_private_signals: bool = True,
     telemetry: Any | None = None,
     on_decision: DecisionCallback | None = None,
 ) -> None:
@@ -1272,9 +1643,13 @@ def _apply_step2_tick_accessories(
         if acc_hook is not None:
             vigie_choice = acc_hook(obs, cfg, belief, dec_v)
             if vigie_choice not in dec_v.options:
-                vigie_choice = select_best_vigie_target(obs, cfg, belief)
+                vigie_choice = select_best_vigie_target(
+                    obs, cfg, belief, emit_private_signals=emit_private_signals
+                )
         else:
-            vigie_choice = select_best_vigie_target(obs, cfg, belief)
+            vigie_choice = select_best_vigie_target(
+                obs, cfg, belief, emit_private_signals=emit_private_signals
+            )
         if on_decision is not None:
             on_decision(state, dec_v, vigie_choice)
         apply_oiseau_vigie_choice(state, vigie_choice, telemetry=telemetry)
@@ -1288,7 +1663,12 @@ def resolve_step2_2_from_state(
     epsilon_base: float = 28.0,
     epsilon_step: float = 12.0,
     counterfactual_open_paravents: bool = False,
+    obs_provider: ObsProvider | None = None,
+    urgency_obs_provider: ObsProvider | None = None,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
     target_filter: TargetFilter | None = None,
+    on_after_def2_init: Callable[[GameState], None] | None = None,
     post_revision_hook: Callable[[GameState], int] | None = None,
     telemetry: Any | None = None,
     on_decision: DecisionCallback | None = None,
@@ -1301,6 +1681,7 @@ def resolve_step2_2_from_state(
         if k_max_passes is not None
         else min(4, max(0, cfg.max_revision_passes))
     )
+    urg_provider = urgency_obs_provider if urgency_obs_provider is not None else obs_provider
     clear_step2_pending_wait(state)
 
     # 1. Pose initiale du 2e Défenseur en Ticks discrets t = 1, 2, 3
@@ -1310,11 +1691,14 @@ def resolve_step2_2_from_state(
             break
         tick_candidates: list[tuple[int, int, float]] = []
         for s in remaining:
-            obs_s = _get_isolated_obs(
-                state, s, counterfactual_open_paravents=counterfactual_open_paravents
+            obs_u = _get_isolated_obs(
+                state,
+                s,
+                counterfactual_open_paravents=counterfactual_open_paravents,
+                obs_provider=urg_provider,
             )
-            bel_s = build_belief_summary(obs_s, cfg)
-            t_s, u_s = compute_private_urgency(obs_s, cfg, bel_s, is_first_defender=False)
+            bel_u = build_belief_summary(obs_u, cfg, infer_ally_signals=infer_ally_signals)
+            t_s, u_s = compute_private_urgency(obs_u, cfg, bel_u, is_first_defender=False)
             if t_s <= current_tick or current_tick == 3:
                 tick_candidates.append((s, current_tick, u_s))
 
@@ -1323,9 +1707,12 @@ def resolve_step2_2_from_state(
         )
         for s in ordered:
             obs_s = _get_isolated_obs(
-                state, s, counterfactual_open_paravents=counterfactual_open_paravents
+                state,
+                s,
+                counterfactual_open_paravents=counterfactual_open_paravents,
+                obs_provider=obs_provider,
             )
-            bel_s = build_belief_summary(obs_s, cfg)
+            bel_s = build_belief_summary(obs_s, cfg, infer_ally_signals=infer_ally_signals)
             legal_2 = _filter_legal_targets(
                 list_legal_targets(state, s, is_first_defender=False),
                 target_filter,
@@ -1383,10 +1770,14 @@ def resolve_step2_2_from_state(
                     obs_s,
                     bel_s,
                     scorer=scorer,
+                    emit_private_signals=emit_private_signals,
                     telemetry=telemetry,
                     on_decision=on_decision,
                 )
             remaining.remove(s)
+
+    if on_after_def2_init is not None:
+        on_after_def2_init(state)
 
     # 2. Passes de révision 1..max_passes par gain marginal Delta_V_i > epsilon_r
     passes_done = 0
@@ -1404,11 +1795,14 @@ def resolve_step2_2_from_state(
         eps_r = epsilon_base + (pass_idx - 1) * epsilon_step
         pass_items: list[tuple[int, int, float]] = []
         for s in refl_seats:
-            obs_s = _get_isolated_obs(
-                state, s, counterfactual_open_paravents=counterfactual_open_paravents
+            obs_u = _get_isolated_obs(
+                state,
+                s,
+                counterfactual_open_paravents=counterfactual_open_paravents,
+                obs_provider=urg_provider,
             )
-            bel_s = build_belief_summary(obs_s, cfg)
-            t_s, u_s = compute_private_urgency(obs_s, cfg, bel_s, is_first_defender=False)
+            bel_u = build_belief_summary(obs_u, cfg, infer_ally_signals=infer_ally_signals)
+            t_s, u_s = compute_private_urgency(obs_u, cfg, bel_u, is_first_defender=False)
             pass_items.append((s, t_s, u_s))
 
         ordered_rev = order_seats_by_tick_and_urgency(
@@ -1438,9 +1832,12 @@ def resolve_step2_2_from_state(
                 continue
 
             obs_s = _get_isolated_obs(
-                state, s, counterfactual_open_paravents=counterfactual_open_paravents
+                state,
+                s,
+                counterfactual_open_paravents=counterfactual_open_paravents,
+                obs_provider=obs_provider,
             )
-            bel_s = build_belief_summary(obs_s, cfg)
+            bel_s = build_belief_summary(obs_s, cfg, infer_ally_signals=infer_ally_signals)
             cur_val = _score_held_spot(obs_s, cfg, bel_s, cur_spot, scorer)
             best_alt, best_alt_val = _pick_best_target_isolated(
                 obs_s,
@@ -1478,6 +1875,7 @@ def resolve_step2_2_from_state(
                         obs_s,
                         bel_s,
                         scorer=scorer,
+                        emit_private_signals=emit_private_signals,
                         telemetry=telemetry,
                         on_decision=on_decision,
                     )
@@ -1501,7 +1899,10 @@ def resolve_step2_2_from_state(
             if cur_sp is None or cur_sp[0] not in ("DEPOT", "LISIERE"):
                 continue
             obs_s = _get_isolated_obs(
-                state, s, counterfactual_open_paravents=counterfactual_open_paravents
+                state,
+                s,
+                counterfactual_open_paravents=counterfactual_open_paravents,
+                obs_provider=obs_provider,
             )
             is_orphan = False
             if cur_sp[0] == "DEPOT":
@@ -1540,7 +1941,7 @@ def resolve_step2_2_from_state(
                 fallback_if_empty=False,
             )
             if legal_viable:
-                bel_s = build_belief_summary(obs_s, cfg)
+                bel_s = build_belief_summary(obs_s, cfg, infer_ally_signals=infer_ally_signals)
                 cur_sc_o = _score_held_spot(obs_s, cfg, bel_s, cur_sp, scorer)
                 fallback_t, fallback_sc = _pick_best_target_isolated(
                     obs_s,
@@ -1578,6 +1979,7 @@ def resolve_step2_2_from_state(
                             obs_s,
                             bel_s,
                             scorer=scorer,
+                            emit_private_signals=emit_private_signals,
                             telemetry=telemetry,
                             on_decision=on_decision,
                         )
@@ -1649,7 +2051,12 @@ def resolve_step2_full_with_ticks(
     epsilon_base: float = 28.0,
     epsilon_step: float = 12.0,
     counterfactual_open_paravents: bool = False,
+    obs_provider: ObsProvider | None = None,
+    urgency_obs_provider: ObsProvider | None = None,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
     target_filter: TargetFilter | None = None,
+    on_after_def2_init: Callable[[GameState], None] | None = None,
     post_revision_hook: Callable[[GameState], int] | None = None,
     telemetry: Any | None = None,
     on_decision: DecisionCallback | None = None,
@@ -1657,6 +2064,7 @@ def resolve_step2_full_with_ticks(
     """Résout intégralement l'Étape 2 (2.1 en Ticks 1..3 puis 2.2 en Ticks 1..3 + révision)."""
     cfg = state.cfg
     n = cfg.n_players
+    urg_provider = urgency_obs_provider if urgency_obs_provider is not None else obs_provider
     clear_step2_pending_wait(state)
 
     if state.step == STEP_2_1_DEF1:
@@ -1666,11 +2074,14 @@ def resolve_step2_full_with_ticks(
                 break
             tick_items: list[tuple[int, int, float]] = []
             for s in rem_1:
-                obs_s = _get_isolated_obs(
-                    state, s, counterfactual_open_paravents=counterfactual_open_paravents
+                obs_u = _get_isolated_obs(
+                    state,
+                    s,
+                    counterfactual_open_paravents=counterfactual_open_paravents,
+                    obs_provider=urg_provider,
                 )
-                bel_s = build_belief_summary(obs_s, cfg)
-                t_s, u_s = compute_private_urgency(obs_s, cfg, bel_s, is_first_defender=True)
+                bel_u = build_belief_summary(obs_u, cfg, infer_ally_signals=infer_ally_signals)
+                t_s, u_s = compute_private_urgency(obs_u, cfg, bel_u, is_first_defender=True)
                 if t_s <= current_tick or current_tick == 3:
                     tick_items.append((s, current_tick, u_s))
 
@@ -1679,9 +2090,12 @@ def resolve_step2_full_with_ticks(
             )
             for s in ordered_1:
                 obs_s = _get_isolated_obs(
-                    state, s, counterfactual_open_paravents=counterfactual_open_paravents
+                    state,
+                    s,
+                    counterfactual_open_paravents=counterfactual_open_paravents,
+                    obs_provider=obs_provider,
                 )
-                bel_s = build_belief_summary(obs_s, cfg)
+                bel_s = build_belief_summary(obs_s, cfg, infer_ally_signals=infer_ally_signals)
                 legal_1 = _filter_legal_targets(
                     list_legal_targets(state, s, is_first_defender=True),
                     target_filter,
@@ -1758,6 +2172,7 @@ def resolve_step2_full_with_ticks(
                         obs_s,
                         bel_s,
                         scorer=scorer,
+                        emit_private_signals=emit_private_signals,
                         telemetry=telemetry,
                         on_decision=on_decision,
                     )
@@ -1772,7 +2187,12 @@ def resolve_step2_full_with_ticks(
             epsilon_base=epsilon_base,
             epsilon_step=epsilon_step,
             counterfactual_open_paravents=counterfactual_open_paravents,
+            obs_provider=obs_provider,
+            urgency_obs_provider=urgency_obs_provider,
+            infer_ally_signals=infer_ally_signals,
+            emit_private_signals=emit_private_signals,
             target_filter=target_filter,
+            on_after_def2_init=on_after_def2_init,
             post_revision_hook=post_revision_hook,
             telemetry=telemetry,
             on_decision=on_decision,

@@ -16,6 +16,7 @@ from typing import Any, ClassVar
 from bots.belief_and_ticks import (
     BeliefSummary,
     any_tile_text_active,
+    extract_open_pre_reveal_attacks,
     is_r7_active_at_rank_obs,
     is_r8_charge_at_rank_obs,
     is_tile_text_active,
@@ -24,6 +25,7 @@ from bots.belief_and_ticks import (
 from engine.state import (
     BONUS_DRAW_1D6,
     BONUS_DRAW_NONE,
+    BONUS_SEAT,
     CARD_ECAILLE,
     CARD_PATRON,
     CARD_SABOTAGE,
@@ -46,6 +48,7 @@ from engine.state import (
     REPOUSSE_MODE_PAID_2DEF,
     SOMMEIL_CLOSING_ASAP,
     SOMMEIL_CLOSING_MAX_TREES,
+    STEP_3_2_REVEAL,
     SYNERGY_META,
     TILE_REPOUSSE_SPEC,
     TRACK_LEN,
@@ -66,6 +69,7 @@ from engine.state import (
     is_tactique_code,
     is_v7_4_early_end_mode,
     machine_card_code,
+    machine_threat_key_3_2,
     resolve_reve_rank_cancellations,
     unpack_machine_card,
 )
@@ -560,6 +564,9 @@ def _machine_discrete_strike_dist(
     ray: int,
     m_type: int,
     target_p: int,
+    *,
+    infer_ally_signals: bool = True,
+    ignore_own_hand: bool = False,
 ) -> tuple[tuple[int, bool, float], ...]:
     """Distribution discrète des frappes `(seuil, is_charge, prob)` de `(ray, m_type)` sur `(ray, target_p)`."""
     pos, st = obs.machine_pos_status(ray, m_type)
@@ -576,6 +583,83 @@ def _machine_discrete_strike_dist(
         s_rat = max(1, base_seuil + eff_red - bleus)
         return ((s_rat, False, 1.0),)
 
+    card_code = machine_card_code(ray, m_type)
+    n = obs.n_players
+    own_seat = obs.observer_seat
+
+    # Paravents ouverts avant 3.2 (Régime B / B2_OPEN) : loi exacte incluant Altérations, Patron Cas A et BONUS_SEAT
+    if obs.paravents_ouverts and obs.step < STEP_3_2_REVEAL:
+        if obs.machine_has_alteration(ray, m_type) or obs.machine_is_etouffee(ray, m_type):
+            return ()
+        open_pre = extract_open_pre_reveal_attacks(obs, cfg)
+        for rank_idx in range(TRACK_LEN):
+            entries_rk = open_pre.entries_by_rank[rank_idx]
+            for s_e, c_e, _r_e, _mt_e, _pos_e, _st_e, _red_e in entries_rk:
+                if c_e != card_code:
+                    continue
+                rk_1_6 = rank_idx + 1
+                t_code, _ = obs.tactique_code_bugs(rank_idx)
+                eff_t = rk_1_6 if is_reve_code(t_code) else t_code
+                if not is_tactique_code(eff_t):
+                    return ()
+                if target_p not in resolve_tactique_targets_obs(obs, cfg, ray, pos, eff_t):
+                    return ()
+                if is_reve_code(t_code):
+                    n_def_r = obs.reve_activation_defenders(rk_1_6)
+                    if n_def_r >= 1:
+                        cancelled = resolve_reve_rank_cancellations(
+                            [(e[0], e[4], e[5], e[6]) for e in entries_rk],
+                            n_def_r,
+                        )
+                        if s_e in cancelled:
+                            return ()
+                spec = cfg.tactique_spec(eff_t)
+                is_chg = is_tactique_charge(eff_t, obs.tour) or is_r8_charge_at_rank_obs(
+                    obs, cfg, eff_t
+                )
+                eff_bleus = (
+                    0 if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode)) else bleus
+                )
+                seuil = max(1, base_seuil + (0 if is_chg else eff_red) - eff_bleus + spec.mod_seuil)
+                return ((seuil, is_chg, 1.0),)
+
+        rem_bag = open_pre.remaining_bag_after_cas_a
+        if cfg.bonus_draw_mode == BONUS_DRAW_NONE or not rem_bag or card_code not in rem_bag:
+            return ()
+        p_bonus_open = 1.0 / float(len(rem_bag))
+        bonus_probs_open = (
+            _UNIFORM_1D6_PROBS if cfg.bonus_draw_mode == BONUS_DRAW_1D6 else _MAX_2D6_PROBS
+        )
+        open_outcomes: dict[tuple[int, bool], float] = {}
+        for rk in range(1, TRACK_LEN + 1):
+            t_code, _ = obs.tactique_code_bugs(rk - 1)
+            eff_t = rk if is_reve_code(t_code) else t_code
+            if not is_tactique_code(eff_t):
+                continue
+            if target_p not in resolve_tactique_targets_obs(obs, cfg, ray, pos, eff_t):
+                continue
+            if is_reve_code(t_code):
+                n_def_r = obs.reve_activation_defenders(rk)
+                if n_def_r >= 1:
+                    entries_rk = open_pre.entries_by_rank[rk - 1]
+                    cand_entries = [(e[0], e[4], e[5], e[6]) for e in entries_rk] + [
+                        (BONUS_SEAT, pos, st, eff_red)
+                    ]
+                    if BONUS_SEAT in resolve_reve_rank_cancellations(cand_entries, n_def_r):
+                        continue
+            p_rk_o = p_bonus_open * bonus_probs_open[rk - 1]
+            if p_rk_o <= 1e-6:
+                continue
+            spec = cfg.tactique_spec(eff_t)
+            is_chg = is_tactique_charge(eff_t, obs.tour) or is_r8_charge_at_rank_obs(
+                obs, cfg, eff_t
+            )
+            eff_bleus = 0 if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode)) else bleus
+            seuil = max(1, base_seuil + (0 if is_chg else eff_red) - eff_bleus + spec.mod_seuil)
+            key_o = (seuil, is_chg)
+            open_outcomes[key_o] = open_outcomes.get(key_o, 0.0) + p_rk_o
+        return tuple((s, c, p) for (s, c), p in open_outcomes.items())
+
     # Vérifier rapidement si au moins un rang 1..6 peut atteindre target_p (y compris pré-recul R7)
     can_hit_any = False
     for rk_chk in range(1, TRACK_LEN + 1):
@@ -585,10 +669,6 @@ def _machine_discrete_strike_dist(
     if not can_hit_any:
         return ()
 
-    card_code = machine_card_code(ray, m_type)
-    n = obs.n_players
-    own_seat = obs.observer_seat
-
     holder_seat = -1
     holder_lec = 0
     unknown_holders = 0
@@ -596,6 +676,10 @@ def _machine_discrete_strike_dist(
     for s in obs.iter_hand_seats():
         h = obs.hand_of(s)
         if not h.has_card:
+            continue
+        if ignore_own_hand and s == own_seat and not obs.paravents_ouverts:
+            if s < n:
+                unknown_holders += 1
             continue
         if h.card is None:
             if s < n:
@@ -662,6 +746,7 @@ def _machine_discrete_strike_dist(
     own_drew_patron = (
         cfg.patron_enabled
         and not obs.paravents_ouverts
+        and not ignore_own_hand
         and own_h_cur.card == CARD_PATRON
     )
     patron_claimed_prob = 0.0
@@ -723,11 +808,27 @@ def _machine_discrete_strike_dist(
             if ms_d == MACHINE_STATUS_NORMAL and mp_d > 0:
                 total_norm += 1
     unseen_norm = max(1, total_norm - known_cards_cnt)
-    exp_active_draws = unknown_holders * (1.0 - belief.p_neighbor_sabotage)
+    if ignore_own_hand:
+        sab_pub = max(0, obs.sabotage_deck_count + obs.ecaille_deck_count)
+        pat_pub = 1 if cfg.patron_enabled else 0
+        p_sab_eff = float(sab_pub) / float(max(1, total_norm + sab_pub + pat_pub))
+    else:
+        p_sab_eff = belief.p_neighbor_sabotage
+    exp_active_draws = unknown_holders * (1.0 - p_sab_eff)
 
     v_act, v_kind, v_idx, _ = obs.vigie_signal
     seat_o = cfg.seat_of_peuple("O")
-    vigie_boost = 0.40 if (v_act and v_kind == VIGIE_KIND_RAY and v_idx == ray and own_seat != seat_o) else 0.0
+    vigie_boost = (
+        0.40
+        if (
+            infer_ally_signals
+            and v_act
+            and v_kind == VIGIE_KIND_RAY
+            and v_idx == ray
+            and own_seat != seat_o
+        )
+        else 0.0
+    )
     p_card = min(0.95, (exp_active_draws / float(unseen_norm)) * (1.0 + vigie_boost))
     if patron_claimed_prob > 0.0:
         p_card = min(p_card, max(0.0, 1.0 - patron_claimed_prob))
@@ -741,7 +842,7 @@ def _machine_discrete_strike_dist(
             0.0,
             min(
                 0.95 - p_card - patron_claimed_prob,
-                (1.0 - belief.p_neighbor_sabotage) / float(unseen_norm + patron_extra),
+                (1.0 - p_sab_eff) / float(unseen_norm + patron_extra),
             ),
         )
         bonus_probs = (
@@ -882,6 +983,16 @@ def _eval_parcel_outcome_with_defs(
     )
 
 
+def _to_strike_opts(
+    dist: tuple[tuple[int, bool, float], ...],
+) -> list[tuple[tuple[int, bool] | None, float]]:
+    p_none = max(0.0, 1.0 - sum(x[2] for x in dist))
+    opts: list[tuple[tuple[int, bool] | None, float]] = [(None, p_none)]
+    for s, c, pr in dist:
+        opts.append(((s, c), pr))
+    return opts
+
+
 def evaluate_forest_marginal_breakdown(
     obs: PlayerObservation,
     cfg: GameConfig,
@@ -893,8 +1004,10 @@ def evaluate_forest_marginal_breakdown(
     is_first_defender: bool = False,
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
     trig_vals: tuple[float, ...] | None = None,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
 ) -> ForestMarginalBreakdown:
-    """Évalue en arbres marginalement sauvés l'ajout d'un Défenseur sur `(ray, p)` en v7.0/v7.3."""
+    """Évalue en arbres marginalement sauvés l'ajout d'un Défenseur sur `(ray, p)` en v7.0..v7.4."""
     if obs.is_route(ray, p):
         return ForestMarginalBreakdown(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 
@@ -912,6 +1025,7 @@ def evaluate_forest_marginal_breakdown(
     trig_parade_v = trig_vals[TRIG_PARADE - 1]
     trig_insecte_v = trig_vals[TRIG_INSECTE - 1]
     sys_chg = is_systematic_charge_mode(cfg.charge_mode)
+    pre_3_2 = not obs.paravents_ouverts or obs.step < STEP_3_2_REVEAL
 
     # Éveil « La Forêt tient » : 0 percée ce tour-ci = victoire immédiate !
     if is_eveil_rooted_mode(cfg.early_end_mode):
@@ -923,7 +1037,7 @@ def evaluate_forest_marginal_breakdown(
                 and obs.lisiere_tile_info(idx_g)[2] >= 2
                 and SYNERGY_META[cfg.lisiere_slots[idx_g]][0] == FAMILLE_GARDIEN
             )
-            if (obs.mode >= 2 and cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF and not obs.paravents_ouverts)
+            if (obs.mode >= 2 and cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF and pre_3_2)
             else 0
         )
         eveil_live = (
@@ -969,11 +1083,7 @@ def evaluate_forest_marginal_breakdown(
             tid_i, st_li, cnt_li = obs.lisiere_tile_info(sl_i)
             if st_li != LISIERE_CONSTRUCTED:
                 continue
-            if (
-                cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
-                and not obs.paravents_ouverts
-                and cnt_li >= 2
-            ):
+            if cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF and pre_3_2 and cnt_li >= 2:
                 continue
             fam_i, orig_i, num_i = SYNERGY_META[tid_i]
             if orig_i != ray_peuple:
@@ -989,17 +1099,14 @@ def evaluate_forest_marginal_breakdown(
                 stake_raw += 1.45 if tour <= 6 else 0.75
         patron_stake = p_insp * stake_raw
 
-    dist_ab = _machine_discrete_strike_dist(obs, cfg, belief, ray, MACHINE_ABATTEUSE, p)
-    dist_bu = _machine_discrete_strike_dist(obs, cfg, belief, ray, MACHINE_BULLDOZER, p)
-
-    p_no_ab = max(0.0, 1.0 - sum(x[2] for x in dist_ab))
-    p_no_bu = max(0.0, 1.0 - sum(x[2] for x in dist_bu))
-    opts_ab: list[tuple[tuple[int, bool] | None, float]] = [(None, p_no_ab)]
-    for s, c, pr in dist_ab:
-        opts_ab.append(((s, c), pr))
-    opts_bu: list[tuple[tuple[int, bool] | None, float]] = [(None, p_no_bu)]
-    for s, c, pr in dist_bu:
-        opts_bu.append(((s, c), pr))
+    dist_ab = _machine_discrete_strike_dist(
+        obs, cfg, belief, ray, MACHINE_ABATTEUSE, p, infer_ally_signals=infer_ally_signals
+    )
+    dist_bu = _machine_discrete_strike_dist(
+        obs, cfg, belief, ray, MACHINE_BULLDOZER, p, infer_ally_signals=infer_ally_signals
+    )
+    opts_ab = _to_strike_opts(dist_ab)
+    opts_bu = _to_strike_opts(dist_bu)
 
     d_trees = 0.0
     d_route = 0.0
@@ -1052,7 +1159,7 @@ def evaluate_forest_marginal_breakdown(
                 d_souches += p_joint * ds
                 d_trig += p_joint * dg
                 any_direct_gain_prob += p_joint
-            else:
+            elif emit_private_signals or is_first_defender:
                 o2 = _eval_parcel_outcome_with_defs(
                     arbres, souches, defs + 2, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
                 )
@@ -1078,7 +1185,7 @@ def evaluate_forest_marginal_breakdown(
                 if g2 > 1e-6:
                     share2 = weights.coop_gap2_held_share if is_held else weights.coop_gap2_share
                     d_coop += p_joint * share2 * g2
-                elif not is_held and arbres >= 1:
+                elif emit_private_signals and not is_held and arbres >= 1:
                     o3 = _eval_parcel_outcome_with_defs(
                         arbres, souches, defs + 3, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
                     )
@@ -1089,6 +1196,83 @@ def evaluate_forest_marginal_breakdown(
                     )
                     if g3 > 1e-6:
                         d_coop += p_joint * weights.coop_gap3_share * g3
+
+    # En Régime C1-Public / C1-Silo (`emit_private_signals=False`), un appel nécessitant un tiers
+    # (`defs + 2` en 2.2 ou `defs + 3`) est évalué uniquement sur le risque public aveugle (zéro signal privé).
+    if not emit_private_signals and not obs.paravents_ouverts:
+        pub_ab = _to_strike_opts(
+            _machine_discrete_strike_dist(
+                obs,
+                cfg,
+                belief,
+                ray,
+                MACHINE_ABATTEUSE,
+                p,
+                infer_ally_signals=False,
+                ignore_own_hand=True,
+            )
+        )
+        pub_bu = _to_strike_opts(
+            _machine_discrete_strike_dist(
+                obs,
+                cfg,
+                belief,
+                ray,
+                MACHINE_BULLDOZER,
+                p,
+                infer_ally_signals=False,
+                ignore_own_hand=True,
+            )
+        )
+        for st_ab, p_ab in pub_ab:
+            if p_ab <= 1e-7:
+                continue
+            for st_bu, p_bu in pub_bu:
+                p_joint = p_ab * p_bu
+                if p_joint <= 1e-7 or (st_ab is None and st_bu is None):
+                    continue
+                o0 = _eval_parcel_outcome_with_defs(
+                    arbres, souches, defs, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
+                )
+                o1 = _eval_parcel_outcome_with_defs(
+                    arbres, souches, defs + 1, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
+                )
+                dir_pub = (
+                    max(0.0, o1[0] - o0[0])
+                    + max(0.0, o0[1] - o1[1])
+                    + max(0.0, o0[2] - o1[2])
+                    + max(0.0, o1[3] - o0[3])
+                    + max(0.0, o1[4] - o0[4])
+                    + max(0.0, o1[5] - o0[5])
+                )
+                if dir_pub > 1e-6:
+                    continue
+                o2 = _eval_parcel_outcome_with_defs(
+                    arbres, souches, defs + 2, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
+                )
+                g2_pub = (
+                    max(0.0, o2[0] - o0[0])
+                    + max(0.0, o0[1] - o2[1]) * weights.route_penalty_trees
+                    + max(0.0, o0[2] - o2[2]) * c_pen
+                    + max(0.0, o2[3] - o0[3]) * weights.insect_saved_trees
+                    + max(0.0, o2[4] - o0[4]) * weights.souche_saved_trees
+                    + max(0.0, o2[5] - o0[5])
+                )
+                if g2_pub > 1e-6:
+                    if not is_first_defender:
+                        share2 = weights.coop_gap2_held_share if is_held else weights.coop_gap2_share
+                        d_coop += p_joint * share2 * g2_pub
+                elif not is_held and arbres >= 1:
+                    o3 = _eval_parcel_outcome_with_defs(
+                        arbres, souches, defs + 3, ins, has_piege, st_ab, st_bu, weights, tour, trig_parade_v, trig_insecte_v, systematic_charge=sys_chg
+                    )
+                    g3_pub = (
+                        max(0.0, o3[0] - o0[0])
+                        + max(0.0, o0[1] - o3[1]) * weights.route_penalty_trees
+                        + max(0.0, o0[2] - o3[2]) * c_pen
+                    )
+                    if g3_pub > 1e-6:
+                        d_coop += p_joint * weights.coop_gap3_share * g3_pub
 
     # Bonus Piège d'accalmie v7.0 (0 machine présente + >= 2 Défenseurs debout en fin d'attaques, M2 inclut Insectes)
     accalmie_v = 0.0
@@ -1225,6 +1409,8 @@ def score_forest_marginal_trees(
     is_first_defender: bool = False,
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
     trig_vals: tuple[float, ...] | None = None,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
 ) -> float:
     """Retourne l'espérance d'arbres marginalement sauvés d'un Défenseur sur `(ray, p)`."""
     return evaluate_forest_marginal_breakdown(
@@ -1237,6 +1423,8 @@ def score_forest_marginal_trees(
         is_first_defender=is_first_defender,
         weights=weights,
         trig_vals=trig_vals,
+        infer_ally_signals=infer_ally_signals,
+        emit_private_signals=emit_private_signals,
     ).total_trees
 
 
@@ -1300,13 +1488,86 @@ def is_own_hand_covered(obs: PlayerObservation, cfg: GameConfig) -> bool:
             return False
         return True
 
-    if own_hand.card is None or not (1 <= own_hand.card <= 2 * obs.n_players):
+    if own_hand.card is None:
+        if not own_hand.has_card:
+            return True
+        # En Régime A (aveugle sur tous les paravents), le jeton inconnu sous son propre paravent
+        # n'est certain d'être sans danger que s'il ne reste aucune mobile normale non altérée.
+        for r_chk in range(obs.n_players):
+            for mt_chk in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                pos_chk, st_chk = obs.machine_pos_status(r_chk, mt_chk)
+                if (
+                    st_chk == MACHINE_STATUS_NORMAL
+                    and pos_chk > 0
+                    and not obs.machine_has_alteration(r_chk, mt_chk)
+                ):
+                    return False
+        return True
+    if not (1 <= own_hand.card <= 2 * obs.n_players):
         return True
     lec = own_hand.lecture_m
     if lec is None or not (1 <= lec <= TRACK_LEN):
         return True
     r_m, mt_m = unpack_machine_card(own_hand.card)
     return not _machine_rank_uncovered(r_m, mt_m, lec)
+
+
+def _is_free_for_proactive_open(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    belief: BeliefSummary,
+    *,
+    is_first_defender: bool = False,
+) -> bool:
+    """Vrai si le joueur a les mains libres pour ouvrir un chantier 0/2 (Lisière, Dépôt, Rêve proactif)."""
+    if not (obs.paravents_ouverts and obs.step < STEP_3_2_REVEAL):
+        return belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg)
+    own_seat = obs.observer_seat
+    if is_first_defender:
+        if cfg.peuples[own_seat] == "H":
+            return belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg)
+        for tp in range(1, cfg.p_max + 1):
+            if obs.is_route(own_seat, tp) or obs.parcel_piege(own_seat, tp) == PIEGE_ACTIF:
+                continue
+            idx_l = own_seat * MAX_P + (tp - 1)
+            if belief.parcel_strike_prob[idx_l] < 0.45:
+                continue
+            cur_d = obs.parcel_defenseurs(own_seat, tp) + obs.parcel_insectes(own_seat, tp)
+            can_hurt = (
+                obs.parcel_arbres(own_seat, tp) >= 1
+                or belief.parcel_bulldo_prob[idx_l] >= 0.45
+                or (len(belief.parcel_charge_prob) > idx_l and belief.parcel_charge_prob[idx_l] >= 0.45)
+            )
+            if can_hurt and float(cur_d) + 1e-6 < belief.parcel_expected_seuil[idx_l]:
+                return False
+        return True
+
+    # En 2.2 ouvert : vérifier que la table n'est pas à court de pions face aux frappes connues
+    rem_unplaced = sum(
+        1 for s in range(obs.n_players) if obs.player_def_loc_public(s, 1)[0] == "UNPLACED"
+    )
+    cur_gap = 0
+    for r_t in range(obs.n_players):
+        for tp in range(1, cfg.p_max + 1):
+            if obs.is_route(r_t, tp) or obs.parcel_piege(r_t, tp) == PIEGE_ACTIF:
+                continue
+            idx_t = r_t * MAX_P + (tp - 1)
+            if belief.parcel_strike_prob[idx_t] < 0.45:
+                continue
+            can_hurt = (
+                obs.parcel_arbres(r_t, tp) >= 1
+                or belief.parcel_bulldo_prob[idx_t] >= 0.45
+                or (len(belief.parcel_charge_prob) > idx_t and belief.parcel_charge_prob[idx_t] >= 0.45)
+            )
+            if not can_hurt:
+                continue
+            cur_d = obs.parcel_defenseurs(r_t, tp) + obs.parcel_insectes(r_t, tp)
+            req_d = round(belief.parcel_expected_seuil[idx_t])
+            if cur_d < req_d:
+                cur_gap += req_d - cur_d
+    if cur_gap == 0:
+        return True
+    return rem_unplaced >= cur_gap + 2
 
 
 def estimate_expected_gardien_triggers(
@@ -1826,6 +2087,7 @@ def score_lisiere_marginal_trees(
     slot_idx: int,
     *,
     is_held: bool = False,
+    is_first_defender: bool = False,
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
     res_val: dict[str, float] | None = None,
     trig_vals: tuple[float, ...] | None = None,
@@ -1844,6 +2106,7 @@ def score_lisiere_marginal_trees(
 
     constructors = max(0, raw_constructors - 1) if is_held else raw_constructors
     lib_bonus = 0.45 * res_val["RES_DEFENSEUR"] if obs.n_players == 3 else 0.0
+    free_open = _is_free_for_proactive_open(obs, cfg, belief, is_first_defender=is_first_defender)
 
     if st_l == LISIERE_CONSTRUCTED:
         net_recall = score_tile_recall_trees(obs, cfg, tile_id, slot_idx, res_val, trig_vals)
@@ -1897,9 +2160,9 @@ def score_lisiere_marginal_trees(
         late_b = 0.28 if (obs.tour >= 7 or obs.post_early_victory) else 0.0
         if v74_sommeil_push and obs.count_rooted_reves() + 1 >= cfg.sommeil_required_reves() and cfg.sommeil_closing_policy == SOMMEIL_CLOSING_ASAP:
             return weights.recall_open_covered_base + 1.25 * per_def + 0.55
-        if v74_sommeil_push and (belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg)):
+        if v74_sommeil_push and free_open:
             return weights.recall_open_covered_base + 1.15 * per_def + 0.30 + late_b
-        if belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg):
+        if free_open:
             return weights.recall_open_covered_base + 1.05 * per_def + late_b
         return weights.recall_open_default_base + 0.65 * per_def
 
@@ -1914,9 +2177,14 @@ def score_lisiere_marginal_trees(
         )
     if is_held:
         return weights.lisiere_solo_held_base + 0.55 * tile_v
-    if tile_v >= 1.00 and (belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg)):
+    if tile_v >= 1.00 and free_open:
         return weights.lisiere_open_covered_base + 1.15 * tile_v + lib_bonus
-    if belief.drew_sabotage_or_none and tile_v >= 0.65:
+    sab_free = (
+        free_open
+        if (obs.paravents_ouverts and obs.step < STEP_3_2_REVEAL)
+        else belief.drew_sabotage_or_none
+    )
+    if sab_free and tile_v >= 0.65:
         return 0.85 * weights.lisiere_open_covered_base + tile_v + lib_bonus
     return weights.lisiere_open_default_base + 0.85 * tile_v + lib_bonus
 
@@ -1963,7 +2231,7 @@ def score_depot_marginal_trees(
         )
     if is_held:
         return weights.depot_solo_held_base + 0.35 * sab_v
-    if belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg):
+    if _is_free_for_proactive_open(obs, cfg, belief, is_first_defender=is_first_defender):
         return weights.depot_open_covered_base + 0.85 * sab_v + 0.45 * bonus_3j
     if is_first_defender and obs.tour <= 4:
         return weights.depot_open_default_base + 0.60 * sab_v + 0.35 * bonus_3j
@@ -2064,11 +2332,18 @@ def score_reve_marginal_trees(
         else 0.0
     )
 
-    if own_hits_reve and own_card is not None:
-        ray, m_type = unpack_machine_card(own_card)
+    def _eval_stifled_machine_val(
+        ray: int,
+        m_type: int,
+        *,
+        include_first_def_bonuses: bool,
+        ally_mult: float,
+        include_patron_stake: bool = False,
+    ) -> float:
         pos, st = obs.machine_pos_status(ray, m_type)
+        first_b = (trig_reve_b + chant_bonus + march_power_bonus) if include_first_def_bonuses else 0.0
         if st != MACHINE_STATUS_NORMAL or pos <= 0:
-            return 0.35 + trig_reve_b + chant_bonus + march_power_bonus
+            return 0.35 + first_b
 
         spec = cfg.tactique_spec(case_c)
         is_chg = is_tactique_charge(case_c, obs.tour) or is_r8_charge_at_rank_obs(obs, cfg, case_c)
@@ -2084,6 +2359,7 @@ def score_reve_marginal_trees(
 
         saved_trees = 0.0
         any_breach = False
+        any_tree_cut = False
         for tp in target_ps:
             defs_tp = obs.parcel_defenseurs(ray, tp)
             ins_tp = obs.parcel_insectes(ray, tp)
@@ -2096,6 +2372,8 @@ def score_reve_marginal_trees(
             else:
                 arbres = obs.parcel_arbres(ray, tp)
                 any_breach = True
+                if arbres >= 1:
+                    any_tree_cut = True
                 if m_type == MACHINE_ABATTEUSE:
                     saved_trees += float(arbres) * 2.15 + (0.65 if seuil_tp >= 2 else 0.20)
                 else:
@@ -2106,18 +2384,36 @@ def score_reve_marginal_trees(
                     )
 
         if not target_ps:
-            return 0.22 + trig_reve_b + chant_bonus + march_power_bonus
+            return 0.22 + first_b
         if spec.avancee > 0:
             if r7_here:
                 saved_trees -= weights.reve_r7_recul_penalty
             else:
                 saved_trees += weights.reve_advance_trees
-        would_gain_charge = bool(target_ps) if is_systematic_charge_mode(cfg.charge_mode) else any_breach
+        would_gain_charge = (
+            bool(target_ps) if is_systematic_charge_mode(cfg.charge_mode) else any_breach
+        )
         if is_chg and would_gain_charge:
             saved_trees += weights.charge_penalty_for_tour(obs.tour)
-        saved_trees += trig_reve_b + chant_bonus + march_power_bonus
+        if (
+            include_patron_stake
+            and any_tree_cut
+            and cfg.patron_enabled
+            and obs.mode >= 2
+            and len(belief.ray_inspection_prob) > ray
+            and belief.ray_inspection_prob[ray] > 0.01
+        ):
+            ray_p = cfg.peuples[ray]
+            gov_cnt = sum(
+                1
+                for sl_g in range(2 * obs.n_players)
+                if obs.lisiere_tile_info(sl_g)[1] == LISIERE_CONSTRUCTED
+                and SYNERGY_META[cfg.lisiere_slots[sl_g]][1] == ray_p
+            )
+            if gov_cnt > 0:
+                saved_trees += belief.ray_inspection_prob[ray] * 1.65 * float(gov_cnt)
+        saved_trees += first_b
 
-        # Avec Éveil disponible, étouffer sa propre frappe évite de basculer le marqueur de Tour !
         if not obs.post_early_victory and any_breach and obs.is_eveil_gardiens_victory():
             saved_trees *= 1.55
 
@@ -2126,16 +2422,49 @@ def score_reve_marginal_trees(
             if is_first_defender
             else 0.0
         )
-        ally_mult = 1.0 if allies == 0 else (weights.reve_ally_decay**allies)
         val = (weights.reve_base_trees + saved_trees + flex) * ally_mult
         if is_held:
             val += 0.45
         return val
 
+    # Paravents ouverts avant 3.2 (Régime B / B2_OPEN) : allocation croisée sur TOUTES les attaques
+    # ouvertes touchant ce Rêve (alliés + Patron Cas A) dans l'ordre exact d'annulation 3.2 !
+    if obs.paravents_ouverts and obs.step < STEP_3_2_REVEAL:
+        cur_defs_before = max(0, total_on_case - 1) if is_held else total_on_case
+        open_pre = extract_open_pre_reveal_attacks(obs, cfg)
+        entries_c = open_pre.entries_by_rank[case_c - 1]
+        if entries_c:
+            ranked_entries = sorted(
+                entries_c,
+                key=lambda e: machine_threat_key_3_2(e[0], e[4], e[5], e[6]),
+                reverse=True,
+            )
+            if cur_defs_before < len(ranked_entries):
+                _s_t, _c_t, ray_t, mt_t, _pos_t, _st_t, _red_t = ranked_entries[cur_defs_before]
+                return _eval_stifled_machine_val(
+                    ray_t,
+                    mt_t,
+                    include_first_def_bonuses=(cur_defs_before == 0),
+                    ally_mult=1.0,
+                    include_patron_stake=True,
+                )
+            return 0.15 - (0.35 if is_held else 0.0)
+
+    if own_hits_reve and own_card is not None:
+        ray, m_type = unpack_machine_card(own_card)
+        ally_mult = 1.0 if allies == 0 else (weights.reve_ally_decay**allies)
+        return _eval_stifled_machine_val(
+            ray,
+            m_type,
+            include_first_def_bonuses=True,
+            ally_mult=ally_mult,
+            include_patron_stake=False,
+        )
+
     # Pose proactive pour glisser un Rêve via Chant (H) / pouvoir de marche / TRIG_REVE / texte actif
     if (
         allies == 0
-        and (belief.drew_sabotage_or_none or is_own_hand_covered(obs, cfg))
+        and _is_free_for_proactive_open(obs, cfg, belief, is_first_defender=is_first_defender)
         and (chant_bonus > 0.0 or trig_reve_b > 0.0 or march_power_bonus > 0.0)
     ):
         p_rk = belief.reve_open_prob_by_rank[case_c - 1]
@@ -2170,6 +2499,8 @@ def score_target_b2_trees(
     is_held: bool = False,
     is_first_defender: bool = False,
     weights: B2Weights = DEFAULT_B2_WEIGHTS,
+    infer_ally_signals: bool = True,
+    emit_private_signals: bool = True,
 ) -> float:
     """Évaluateur unifié B2 v7.0 retournant l'espérance en arbres marginalement sauvés."""
     res_val, trig_vals = compute_b2_resource_and_trigger_values_trees(obs, cfg, belief, weights)
@@ -2186,6 +2517,8 @@ def score_target_b2_trees(
             is_first_defender=is_first_defender,
             weights=weights,
             trig_vals=trig_vals,
+            infer_ally_signals=infer_ally_signals,
+            emit_private_signals=emit_private_signals,
         )
     if kind == "LISIERE":
         return score_lisiere_marginal_trees(
@@ -2194,6 +2527,7 @@ def score_target_b2_trees(
             belief,
             int(target[1]),
             is_held=is_held,
+            is_first_defender=is_first_defender,
             weights=weights,
             res_val=res_val,
             trig_vals=trig_vals,

@@ -42,6 +42,10 @@ from campaigns.modular_analytics import (
     collect_remarkable_bookmarks_from_rows,
 )
 from campaigns.ockham_and_traces import extract_remarkable_traces_jsonl
+from campaigns.paravent_coordination import (
+    extract_twin_coordination_traces_jsonl,
+    summarize_coordination_study_from_db_rows,
+)
 from campaigns.reporting import (
     build_executive_digest,
     estimate_campaign_cost_and_duration,
@@ -4105,6 +4109,7 @@ def aggregate_campaign_duckdb(
         ("v64_dilemmas_json", "NULL AS v64_dilemmas_json"),
         ("remarkable_bookmarks_json", "NULL AS remarkable_bookmarks_json"),
         ("agency_study_json", "NULL AS agency_study_json"),
+        ("coordination_study_json", "NULL AS coordination_study_json"),
         # Colonnes diagnostiques v6.5 (parcelles intérieures 4p, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel)
         ("sum_arbres", "0 AS sum_arbres"),
         ("sum_arbres_communs", "0 AS sum_arbres_communs"),
@@ -5172,6 +5177,10 @@ def aggregate_campaign_duckdb(
     if agency_block is not None:
         digest_payload["strategic_agency"] = agency_block
 
+    coord_block = summarize_coordination_study_from_db_rows(cell_table_rows)
+    if coord_block is not None:
+        digest_payload["paravent_coordination"] = coord_block
+
     traces_cfg = plan.get("extract_remarkable_traces") or {}
     if isinstance(traces_cfg, dict) and traces_cfg.get("enabled"):
         max_tr = int(traces_cfg.get("max_games", 8))
@@ -5183,7 +5192,17 @@ def aggregate_campaign_duckdb(
             else (traces_dir / f"traces_{campaign_name}.jsonl")
         )
         tr_meta: dict[str, Any] | None = None
-        if agency_block is not None and agency_block.get("remarkable_twin_bookmarks"):
+        if coord_block is not None and coord_block.get("remarkable_twin_bookmarks"):
+            c_cfg_d = coord_block.get("study_config") or {}
+            tr_meta = extract_twin_coordination_traces_jsonl(
+                coord_block["remarkable_twin_bookmarks"],
+                output_path=trace_out_path,
+                campaign_name=campaign_name,
+                max_groups=int(c_cfg_d.get("max_twin_groups", max(1, max_tr // 4))),
+                gardien_reve_rollouts=int(c_cfg_d.get("gardien_reve_rollouts", 8)),
+            )
+            digest_payload["twin_coordination_traces"] = tr_meta
+        elif agency_block is not None and agency_block.get("remarkable_twin_bookmarks"):
             tr_meta = extract_remarkable_agency_twins_jsonl(
                 agency_block["remarkable_twin_bookmarks"],
                 output_path=trace_out_path,
@@ -5213,6 +5232,8 @@ def aggregate_campaign_duckdb(
             tr_meta["path"] = rel_tr
             tr_meta["traces_jsonl_path"] = rel_tr
             digest_payload["remarkable_traces"] = tr_meta
+            if coord_block is not None and isinstance(digest_payload.get("twin_coordination_traces"), dict):
+                digest_payload["twin_coordination_traces"]["path"] = rel_tr
             digest_payload["traces_jsonl_path"] = rel_tr
 
     # Alertes automatiques d'équilibrage & résumé exécutif (0 € LLM)
