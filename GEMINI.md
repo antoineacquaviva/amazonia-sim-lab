@@ -20,14 +20,15 @@
 - **Archives sanctuarisées** : `v6.5.0` (`contracts/v6_5_socle_locks.sha256`, consultable en lecture seule dans le Studio), `v6.4.0` (`archive/v6.4.0-socle-final`, `archive/effects_v6_4/`, `contracts/v6_4_socle_locks.sha256`), `v6.3.2` (`archive/v6.3.2-panel-passe1`), `v6.2.0` (`archive/v6.2.0-socle-canon0`, `contracts/v6_2_socle_locks.sha256`).
 
 ## Arborescence du dépôt
+- `README.md` : vue d'ensemble de l'architecture duale, démarrage rapide et cartographie du laboratoire
 - `docs/` : Amazonia Doc Studio intégré (`index.html` compatible `file://`/HTTPS, `AMAZONIA_STUDIO_CONTEXT.md`, `sources_v7/{regles_v7.md,tuiles_v7.md}`, `data/*_v7_0.*`, `data/livret_v6_0.js`, `data/amazonia_data_v6_0.js`, `explorer_v6_3.js`, `human_logger.html`)
-- `engine/` : noyau déterministe scellé (`state.py`, `rng.py`, `primitives.py`, `core_engine.py`, `telemetry.py`)
+- `engine/` : noyau déterministe scellé (`state.py`, `rng.py`, `primitives.py`, `core_engine.py`) et instrumentation télémétrique (`telemetry.py` : `TelemetryProtocol`, `TelemetrySummary`, `V74TelemetrySummary`, `audit_physical_table_state`)
 - `engine/effects/` : catalogue stateless `@register_tile` actif (`gardiens_v7_0.py`, `reves_v7_0.py`, `nids_v7_0.py`)
-- `bots/` : agents `B0`, `B1`, `B2`, `B3` (zéro fuite sous paravent, zéro biais « Tuiles à blanc », graphe `economie_bot`)
-- `campaigns/` : `worker_main.py`, `digest_builder.py`, `v70_reglette_comparison.py`, `modular_studies.py`, `designs.py`, `ockham_and_traces.py` et manifestes `campaigns/manifests/` (dont `comparatif_reglette_v7_0.json` et `smoke_comparatif_reglette_v7_0.json`)
-- `contracts/` : SSOT `v7.0` (`rules_canon_v7_0.json`, `physical_and_edge_invariants_v7_0.json`, `tiles_canon_v7_0.json`, `tiles_canon_v7_0.schema.json`), empreintes scellées (`kernel_locks.sha256`, `v7_0_socle_locks.sha256`, archives intactes `v6_5`/`v6_4`/`v6_2`), `studio_rules_guards.json` et `core_state_api.md`
-- `scripts_cloud/` : orchestration locale Cloud Build / Cloud Run Jobs / Cloud Batch / DuckDB
-- `archive/` : archives `effects_v6_4/`, `effects_v6_2/` et stock historique hors-exécution
+- `bots/` : agents `B0`, `B1`, `B2`, `B3` calibrés (`b2_rollouts.py`, `bot_b3_rh.py`, mémoïsation déterministe `belief_and_ticks.py`, zéro fuite sous paravent, zéro biais « Tuiles à blanc ») et interrupteurs chirurgicaux `v7.4` (`surgical_switches.py`)
+- `campaigns/` : `worker_main.py`, `stats_tools.py`, `digest_builder.py`, `reporting.py`, `referentiel_v74.py` (`I1..I11`, `22` ★), `paravent_coordination.py`, `strategic_agency.py`, `v70_reglette_comparison.py`, `modular_studies.py`, `designs.py`, `ockham_and_traces.py` et manifestes `campaigns/manifests/`
+- `contracts/` : SSOT `v7.0` (`rules_canon_v7_0.json`, `physical_and_edge_invariants_v7_0.json`, `tiles_canon_v7_0.json`, `tiles_canon_v7_0.schema.json`), empreintes scellées (`kernel_locks.sha256`, `v7_0_socle_locks.sha256`, archives intactes `v6_5`/`v6_4`/`v6_2`), trajectoires gelées bit-à-bit (`reference_trajectories_v7.json`), `studio_rules_guards.json` et `core_state_api.md`
+- `scripts_cloud/` : orchestration locale Cloud Build / Cloud Run Jobs / Cloud Batch / DuckDB et fuzzer PyPy (`fuzz_invariants.py`)
+- `archive/` : archives `effects_v6_5/`, `effects_v6_4/`, `effects_v6_2/` et stock historique hors-exécution
 
 ## Architecture duale stricte
 - **Runtime Simulation & Cloud (`engine/`, `bots/`, `campaigns/worker_main.py`)** :

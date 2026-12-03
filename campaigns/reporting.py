@@ -18,6 +18,11 @@ from campaigns.paravent_coordination import (
     compact_coordination_for_executive_digest,
     render_paravent_coordination_markdown_sections,
 )
+from campaigns.referentiel_v74 import (
+    compact_referentiel_v74_for_executive_digest,
+    estimate_referentiel_extra_games_for_unit,
+    render_referentiel_v74_markdown_sections,
+)
 from campaigns.strategic_agency import (
     compact_agency_for_executive_digest,
     estimate_agency_extra_games_for_unit,
@@ -61,14 +66,17 @@ def estimate_campaign_cost_and_duration(
     total_games = 0
     agency_extra_games = 0
     coord_extra_games = 0
+    ref74_extra_games = 0
     for u in units:
         g = int(u.get("n_games", 0))
         ag_extra = estimate_agency_extra_games_for_unit(u)
         c_cfg = u.get("coordination_study")
         co_extra = 5 * g if (isinstance(c_cfg, dict) and c_cfg.get("enabled")) else 0
+        r74_extra = estimate_referentiel_extra_games_for_unit(u)
         total_games += g
         agency_extra_games += ag_extra
         coord_extra_games += co_extra
+        ref74_extra_games += r74_extra
         b = str(u.get("bot", "B2")).upper()
         if b == "B3":
             b3_games += g
@@ -81,12 +89,14 @@ def estimate_campaign_cost_and_duration(
         elif b in ("B0", "B1"):
             gps = _GPS_PER_CORE_B0_B1_MACRO
         else:
-            gps = 12.0 if co_extra > 0 else _GPS_PER_CORE_B2_MACRO
+            gps = 12.0 if (co_extra > 0 or r74_extra > 0) else _GPS_PER_CORE_B2_MACRO
         total_core_sec += float(g) / max(0.2, gps)
         if ag_extra > 0:
             total_core_sec += float(ag_extra) / _GPS_PER_CORE_B2_MACRO
         if co_extra > 0:
             total_core_sec += float(co_extra) / 12.0
+        if r74_extra > 0:
+            total_core_sec += float(r74_extra) / 16.0
 
     eff_tasks = max(1, min(tasks, max(1, len(units))))
     eff_cores = max(1, eff_tasks * max(1, workers))
@@ -106,7 +116,8 @@ def estimate_campaign_cost_and_duration(
         "total_games": total_games,
         "agency_twin_games": agency_extra_games,
         "coordination_paired_games": coord_extra_games,
-        "effective_total_games": total_games + agency_extra_games + coord_extra_games,
+        "referentiel_v74_extra_games": ref74_extra_games,
+        "effective_total_games": total_games + agency_extra_games + coord_extra_games + ref74_extra_games,
         "b3_games": b3_games,
         "total_units": len(units),
         "effective_tasks": eff_tasks,
@@ -220,6 +231,9 @@ def format_campaign_quote_5_lines(
     co_plan = plan.get("coordination_study") or {}
     if isinstance(co_plan, dict) and co_plan.get("enabled"):
         extras.append("Coordination Paravent (5 régimes CRN)")
+    ref74_plan = plan.get("referentiel_v74") or {}
+    if isinstance(ref74_plan, dict) and ref74_plan.get("enabled"):
+        extras.append("Référentiel consolidé v7.4 (I1..I11, 22★)")
     if plan.get("micro_forks"):
         extras.append(f"Micro-forks v6.4 ({len(plan.get('fork_families', ()))} familles)")
     if plan.get("include_v64_ockham_audit"):
@@ -1358,6 +1372,38 @@ def build_executive_digest(
             cand_co["paravent_coordination"] = coord_s2
         exec_d = cand_co
 
+    ref74_full = enriched.get("referentiel_v74")
+    if isinstance(ref74_full, dict) and "global_scorecard" in ref74_full:
+        ref74_exec = compact_referentiel_v74_for_executive_digest(ref74_full)
+        cand_r74 = dict(exec_d)
+        cand_r74["referentiel_v74"] = ref74_exec
+        if len(json.dumps(cand_r74, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            for drop_k in (
+                "v70_reglette_summary",
+                "v70_reglette_comparison",
+                "v72_diagnostics",
+                "tile_metrics",
+                "ockham_razor",
+                "v73_diagnostics",
+                "v74_diagnostics",
+                "b3_degenerate_audit",
+                "assises_197_summary",
+                "dual_horizon",
+                "by_n_players",
+            ):
+                if drop_k in cand_r74:
+                    cand_r74.pop(drop_k, None)
+                    if (
+                        len(json.dumps(cand_r74, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+                        <= max_bytes
+                    ):
+                        break
+        if len(json.dumps(cand_r74, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            r74_slim = dict(ref74_exec)
+            r74_slim.pop("key_diagnostics", None)
+            cand_r74["referentiel_v74"] = r74_slim
+        exec_d = cand_r74
+
     return exec_d
 
 
@@ -2076,5 +2122,10 @@ def render_campaign_markdown_report(
     coord_lines = render_paravent_coordination_markdown_sections(digest)
     if coord_lines:
         lines.extend(coord_lines)
+
+    # 14. Référentiel consolidé d'intentions v7.4 (I1..I11, 22 critères ★, si présent)
+    ref74_block = digest.get("referentiel_v74")
+    if isinstance(ref74_block, dict) and ref74_block.get("global_scorecard"):
+        lines.extend(render_referentiel_v74_markdown_sections(ref74_block))
 
     return "\n".join(lines).rstrip() + "\n"

@@ -47,6 +47,7 @@ from campaigns.paravent_coordination import (
     render_twin_witness_dossier_markdown,
     summarize_coordination_study_from_db_rows,
 )
+from campaigns.referentiel_v74 import summarize_referentiel_v74_from_db_rows
 from campaigns.reporting import (
     build_executive_digest,
     estimate_campaign_cost_and_duration,
@@ -4111,6 +4112,7 @@ def aggregate_campaign_duckdb(
         ("remarkable_bookmarks_json", "NULL AS remarkable_bookmarks_json"),
         ("agency_study_json", "NULL AS agency_study_json"),
         ("coordination_study_json", "NULL AS coordination_study_json"),
+        ("referentiel_v74_json", "NULL AS referentiel_v74_json"),
         # Colonnes diagnostiques v6.5 (parcelles intérieures 4p, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel)
         ("sum_arbres", "0 AS sum_arbres"),
         ("sum_arbres_communs", "0 AS sum_arbres_communs"),
@@ -5181,6 +5183,10 @@ def aggregate_campaign_duckdb(
     coord_block = summarize_coordination_study_from_db_rows(cell_table_rows)
     if coord_block is not None:
         digest_payload["paravent_coordination"] = coord_block
+
+    ref74_block = summarize_referentiel_v74_from_db_rows(cell_table_rows)
+    if ref74_block is not None:
+        digest_payload["referentiel_v74"] = ref74_block
 
     traces_cfg = plan.get("extract_remarkable_traces") or {}
     if isinstance(traces_cfg, dict) and traces_cfg.get("enabled"):

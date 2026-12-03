@@ -56,6 +56,10 @@ from campaigns.paravent_coordination import (
     parse_coordination_study_config,
     run_coordination_unit_pass,
 )
+from campaigns.referentiel_v74 import (
+    parse_referentiel_v74_config,
+    run_referentiel_v74_unit_pass,
+)
 from campaigns.stats_tools import cvar_exact_values
 from campaigns.strategic_agency import (
     parse_agency_study_config,
@@ -141,6 +145,7 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "fork_families",
         "agency_study",
         "coordination_study",
+        "referentiel_v74",
         "mode",
         "bot",
         "bots",
@@ -197,7 +202,7 @@ ALLOWED_TABLE_SELECTIONS: frozenset[str] = frozenset(
     {"DEFAULT", "ALL_PEUPLE_COMBOS", "BALANCED_CIRCLES", "ALL_197_ASSISES", "BENCHMARK_ASSISES"}
 )
 ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset(
-    {"MACRO", "MICRO_FORKS", "AGENCY", "PARAVENT_COORDINATION"}
+    {"MACRO", "MICRO_FORKS", "AGENCY", "PARAVENT_COORDINATION", "REFERENTIEL_V74"}
 )
 ALLOWED_BUNDLE_IDS: frozenset[str] = frozenset({"STANDARD_A", "ALL_NEUTRE"})
 
@@ -615,6 +620,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     if raw_coord is None and campaign_kind == "PARAVENT_COORDINATION":
         raw_coord = {"enabled": True}
     coord_cfg = parse_coordination_study_config(raw_coord)
+
+    raw_ref74 = manifest.get("referentiel_v74")
+    if raw_ref74 is None and campaign_kind == "REFERENTIEL_V74":
+        raw_ref74 = {"enabled": True}
+    ref74_cfg = parse_referentiel_v74_config(raw_ref74)
 
     # Registre réel des effets exécutables (30 tuiles Mode 4 + 2 migrations natives)
     ensure_builtin_migration_registered()
@@ -1556,6 +1566,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                     if (coord_cfg.enabled and b_name == agency_target_bot)
                                     else None
                                 ),
+                                "referentiel_v74": (
+                                    ref74_cfg.to_dict()
+                                    if (ref74_cfg.enabled and b_name == agency_target_bot)
+                                    else None
+                                ),
                                 "b3_config": dict(b3_config),
                                 "table_id": t_id,
                                 "assise_key": assise_k,
@@ -1610,6 +1625,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "include_v64_ockham_audit": include_v64_ockham_audit,
         "agency_study": agency_cfg.to_dict(),
         "coordination_study": coord_cfg.to_dict(),
+        "referentiel_v74": ref74_cfg.to_dict(),
         "extract_remarkable_traces": {
             "enabled": extract_traces_enabled,
             "max_games": extract_traces_max_games,
@@ -2551,6 +2567,31 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             sommeil_closing_policy=sommeil_closing_policy,
         )
 
+    unit_ref74_cfg = parse_referentiel_v74_config(unit.get("referentiel_v74"))
+    ref74_unit_payload: dict[str, Any] | None = None
+    if unit_ref74_cfg.enabled:
+        ref74_unit_payload = run_referentiel_v74_unit_pass(
+            peuples=peuples,
+            mode=mode,
+            reglette_profile=reglette_profile,
+            tile_profiles=tile_profiles,
+            exp_seed=exp_seed,
+            rep_start=rep_start,
+            n_games=n_games,
+            assise_key=assise_key or str(unit["table_id"]),
+            ref_cfg=unit_ref74_cfg,
+            profil_piste=profil_piste,
+            bonus_draw_mode=bonus_draw_mode,
+            repousse_mode=repousse_mode,
+            charge_mode=charge_mode,
+            patron_enabled=patron_enabled,
+            early_end_mode=early_end_mode,
+            rules_preset=rules_preset,
+            reve_recall_rank1_only=reve_recall_rank1_only,
+            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
+            sommeil_closing_policy=sommeil_closing_policy,
+        )
+
     ratios.sort()
     p20_idx = min(len(ratios) - 1, max(0, int(0.2 * (len(ratios) - 1))))
     cvar20 = cvar_exact_values(ratios, alpha=0.20)
@@ -2817,6 +2858,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     if coord_unit_payload is not None:
         out_row["coordination_study_json"] = json.dumps(
             coord_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+    if ref74_unit_payload is not None:
+        out_row["referentiel_v74_json"] = json.dumps(
+            ref74_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         )
     if v64_ockham is not None:
         out_row["v64_dilemmas_json"] = json.dumps(

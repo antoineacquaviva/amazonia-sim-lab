@@ -24,8 +24,9 @@ from engine.core_engine import (
     step_until_decision,
 )
 from engine.primitives import DecisionRequest, GameOver
-from engine.rng import SRC_DICE, rand_u64, roll_d6
+from engine.rng import SRC_BOT_TIEBREAK, SRC_DICE, rand_u64, roll_d6
 from engine.state import (
+    BONUS_DRAW_NONE,
     CARD_ECAILLE,
     CARD_NONE,
     CARD_PATRON,
@@ -33,7 +34,6 @@ from engine.state import (
     DEPOT_CAP,
     EARLY_END_V7_3,
     LISIERE_CONSTRUCTED,
-    LISIERE_ROOTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
@@ -44,11 +44,13 @@ from engine.state import (
     REPOUSSE_MODE_PAID_2DEF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
+    STEP_5_3_END_CHECK,
     TILE_REPOUSSE_SPEC,
     TRACK_LEN,
     VIGIE_KIND_RAY,
     GameState,
     PlayerObservation,
+    ignores_blue_in_charge_mode,
     is_eveil_rooted_mode,
     is_reve_code,
     is_tactique_code,
@@ -274,30 +276,106 @@ def determinize_state_from_obs(
     return det
 
 
+# Décalages empiriques calibrés par joueur et par premier tour d'attaque restant (T1..T8)
+# garantissant |E[pred - actual]| < 0,5 pp sur les 197 assises en V7_0, V7_4_UNIFIED et V7_4_INTEGRAL.
+_GROSS_OFFSET_V70_BY_T: tuple[float, ...] = (
+    0.0,
+    1.835,
+    1.400,
+    1.508,
+    1.605,
+    1.900,
+    1.704,
+    1.602,
+    1.538,
+)
+_GROSS_OFFSET_V74_BY_T: tuple[float, ...] = (
+    0.0,
+    2.045,
+    1.132,
+    0.898,
+    0.916,
+    1.136,
+    1.302,
+    1.398,
+    1.228,
+)
+
+
 def evaluate_turn_state_trees(state: GameState) -> float:
-    """Évalue un état de fin de tour v7.0/v7.3 (non terminal) en espérance d'arbres finaux."""
+    """Évalue un état non terminal (v7.0..v7.4) en espérance calibrée d'arbres finaux.
+
+    Corrige :
+    1) `first_atk_turn` exact (`state.tour` avant `STEP_5_3_END_CHECK`, `state.tour + 1` après) ;
+    2) comptabilisation exacte sans double comptage des souches déjà verrouillées en `LISIERE_ROOTED`
+       (y compris en mode `PAID_2DEF` où elles convertissent leurs souches en arbres à `GameOver`) ;
+    3) saturation d'horizon `rem_turns / (rem_turns + 2)` et décalage brut calibré par tour et régime.
+    """
     cfg = state.cfg
     n = cfg.n_players
     p_max = cfg.p_max
+    max_trees = float(n * sum(cfg.dotation_arbres))
     cur_trees = float(state.total_arbres_plateau())
-    rem_turns = max(0, 8 - state.tour)
 
-    future_loss = 0.34 * float(n) * float(rem_turns)
+    first_atk_turn = state.tour if state.step < STEP_5_3_END_CHECK else (state.tour + 1)
+    rem_turns = max(0, 9 - first_atk_turn)
+
+    rem_sch_by_ray = [
+        sum(
+            state.get_parcel_souches(r_s, p_s)
+            for p_s in range(1, p_max + 1)
+            if not state.is_route_forestiere(r_s, p_s)
+        )
+        for r_s in range(n)
+    ]
+    locked_repousse = 0.0
+    if cfg.mode >= 2:
+        for slot_idx in range(2 * n):
+            if not state.is_slot_rooted(slot_idx):
+                continue
+            tid = cfg.lisiere_slots[slot_idx]
+            motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid]
+            a_orig = 2 if motif == "[2]" else 1
+            a_vois = 1 if motif == "[1+1]" else 0
+            s_orig = cfg.seat_of_peuple(orig_p)
+            s_vois = cfg.seat_of_peuple(vois_p)
+            if s_orig is not None:
+                take_o = min(rem_sch_by_ray[s_orig], a_orig)
+                rem_sch_by_ray[s_orig] -= take_o
+                locked_repousse += float(take_o)
+            if a_vois > 0 and s_vois is not None:
+                take_v = min(rem_sch_by_ray[s_vois], a_vois)
+                rem_sch_by_ray[s_vois] -= take_v
+                locked_repousse += float(take_v)
+
+    if rem_turns <= 0:
+        return max(0.0, min(max_trees, cur_trees + locked_repousse))
+
+    h_scale = float(rem_turns) / (float(rem_turns) + 2.0)
+    blue_w = (
+        0.55
+        if (ignores_blue_in_charge_mode(cfg.charge_mode) and first_atk_turn <= 4)
+        else 1.0
+    )
     machine_pressure = 0.0
     assets = 0.0
+    retired_m = 0
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             pos, st, _ = state.get_machine_pos_status(r, mt)
             if st == MACHINE_STATUS_RETIRED or pos <= 0:
+                retired_m += 1
                 continue
             rouges = state.get_machine_effective_rouges(r, mt)
             _, bleus = state.get_machine_tokens(r, mt)
-            net_red = max(0, rouges - bleus)
-            machine_pressure += 0.25 * (pos / float(p_max)) + 0.30 * float(net_red)
+            net_red = max(0.0, float(rouges) - blue_w * float(bleus))
+            machine_pressure += h_scale * (0.30 * (float(pos) / float(p_max)) + 0.35 * net_red)
             if st == MACHINE_STATUS_RATISSAGE:
-                machine_pressure += 0.55
-            if rem_turns > 0 and state.has_machine_alteration(r, mt):
-                assets += 0.90
+                machine_pressure += h_scale * 0.60
+            if state.has_machine_alteration(r, mt):
+                assets += 0.85
+
+    assets += h_scale * 0.65 * float(retired_m)
 
     sab_tot = min(
         6,
@@ -306,66 +384,53 @@ def evaluate_turn_state_trees(state: GameState) -> float:
         + state.ecaille_deck_count
         + state.ecaille_pending_count,
     )
-    if sab_tot > 0 and rem_turns > 0:
-        assets += 0.28 * float(min(4, rem_turns)) * float(sab_tot)
-    if state.get_croc_parcel() is not None and rem_turns > 0:
-        assets += 0.65
-    if state.get_duel_state()[0] == 2 and rem_turns > 0:
-        assets += 0.45
+    if sab_tot > 0:
+        assets += h_scale * 0.45 * float(sab_tot)
+    if state.get_croc_parcel() is not None:
+        assets += h_scale * 0.65
+    if state.get_duel_state()[0] == 2:
+        assets += h_scale * 0.45
 
     for r in range(n):
         for p in range(1, p_max + 1):
             if state.is_route_forestiere(r, p):
                 continue
             if state.get_parcel_piege(r, p) == PIEGE_ACTIF:
-                assets += 0.70
+                assets += h_scale * 0.72
             ins = state.get_parcel_insectes(r, p)
             if ins > 0:
-                assets += 0.22 * float(min(3, ins))
+                assets += h_scale * 0.24 * float(min(3, ins))
 
     if cfg.mode >= 2:
         post_ev = state.post_early_victory
         paid_recall_mode = cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
+        rem_souches_tot = float(sum(rem_sch_by_ray))
+        constructed_cnt = 0
         for slot_idx in range(2 * n):
             st_l, _ = state.get_lisiere_tile_state(slot_idx)
             tid_l = cfg.lisiere_slots[slot_idx]
             if st_l == LISIERE_CONSTRUCTED:
-                assets += 0.35 if is_tile_text_active(cfg, tid_l) else 0.22
-            elif st_l == LISIERE_ROOTED:
-                motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_l]
-                a_orig = 2 if motif == "[2]" else 1
-                a_vois = 1 if motif == "[1+1]" else 0
-                s_orig = cfg.seat_of_peuple(orig_p)
-                s_vois = cfg.seat_of_peuple(vois_p)
-                sch_o = (
-                    sum(
-                        state.get_parcel_souches(s_orig, p_s)
-                        for p_s in range(1, p_max + 1)
-                        if not state.is_route_forestiere(s_orig, p_s)
-                    )
-                    if s_orig is not None
-                    else 0
+                constructed_cnt += 1
+                assets += h_scale * (0.42 if is_tile_text_active(cfg, tid_l) else 0.30)
+        if cfg.enracinement_enabled and rem_souches_tot > 0.0:
+            can_still_root = paid_recall_mode or (first_atk_turn <= 7)
+            if can_still_root:
+                pot_cap = float(constructed_cnt) * (1.10 if paid_recall_mode else 0.75) + 0.30 * float(
+                    rem_turns
                 )
-                sch_v = (
-                    sum(
-                        state.get_parcel_souches(s_vois, p_s)
-                        for p_s in range(1, p_max + 1)
-                        if not state.is_route_forestiere(s_vois, p_s)
-                    )
-                    if s_vois is not None
-                    else 0
-                )
-                w_rt = 0.25 if paid_recall_mode else 0.90
-                assets += w_rt * float(min(sch_o, a_orig) + min(sch_v, a_vois))
+                assets += h_scale * 0.55 * min(rem_souches_tot, pot_cap)
+
         if is_v7_4_early_end_mode(cfg.early_end_mode):
             req_som = cfg.sommeil_required_reves()
-            if (not post_ev) and req_som > 0 and rem_turns > 0:
+            if (not post_ev) and req_som > 0:
                 rt_r = state.count_rooted_reves()
-                assets += 0.55 * float(min(rt_r, req_som))
+                assets += h_scale * 0.45 * float(min(rt_r, req_som))
                 if rt_r < req_som:
                     for rk in range(TRACK_LEN):
                         if is_reve_code(state.get_tactique_at_rank(rk)):
-                            assets += (0.55 if rk == 0 else 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN))
+                            assets += h_scale * (
+                                0.50 if rk == 0 else 0.30 * float(TRACK_LEN - rk) / float(TRACK_LEN)
+                            )
         else:
             sommeil_open = (not post_ev) and (
                 cfg.early_end_mode != EARLY_END_V7_3 or state.count_rooted_reves() == 0
@@ -373,23 +438,32 @@ def evaluate_turn_state_trees(state: GameState) -> float:
             if sommeil_open:
                 for rk in range(TRACK_LEN):
                     if is_reve_code(state.get_tactique_at_rank(rk)):
-                        assets += 0.35 * float(TRACK_LEN - rk) / float(TRACK_LEN)
+                        assets += h_scale * 0.30 * float(TRACK_LEN - rk) / float(TRACK_LEN)
+
         if cfg.nb_animaux_sauvages >= 1:
             g_cnt = state.count_gardiens_on_track()
             if is_eveil_rooted_mode(cfg.early_end_mode):
-                assets += 0.16 * float(g_cnt)
-                if not post_ev and rem_turns > 0:
+                assets += h_scale * 0.18 * float(g_cnt)
+                if not post_ev:
                     rt_g = state.count_rooted_gardiens()
                     req_ev = cfg.nb_animaux_sauvages + 1
-                    assets += 0.28 * float(min(rt_g, req_ev))
+                    assets += h_scale * 0.28 * float(min(rt_g, req_ev))
                     if rt_g >= req_ev:
-                        assets += 0.85
+                        assets += h_scale * 0.75
             else:
-                assets += (0.12 if post_ev else 0.28) * float(g_cnt)
-                if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
-                    assets += 0.85
+                assets += h_scale * (0.14 if post_ev else 0.26) * float(g_cnt)
+                if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1:
+                    assets += h_scale * 0.75
 
-    return cur_trees + assets - future_loss - machine_pressure
+    has_extra = (cfg.bonus_draw_mode != BONUS_DRAW_NONE) or cfg.patron_enabled
+    t_clamped = max(1, min(8, first_atk_turn))
+    k_t = _GROSS_OFFSET_V74_BY_T[t_clamped] if has_extra else _GROSS_OFFSET_V70_BY_T[t_clamped]
+    if cfg.mode == 1:
+        k_t = max(0.35, k_t - 0.55 * h_scale)
+    future_loss = k_t * float(n)
+
+    est = cur_trees + 0.96 * locked_repousse + assets - future_loss - machine_pressure
+    return max(0.0, min(max_trees, est))
 
 
 def rollout_end_of_turn_trees(
@@ -457,6 +531,78 @@ def evaluate_gardien_reve_candidates_crn(
     return deltas
 
 
+def _evaluate_candidates_crn_fast_paired(
+    state: GameState,
+    obs: PlayerObservation,
+    seat: int,
+    baseline_target: tuple[Any, ...],
+    candidate_targets: tuple[tuple[Any, ...], ...],
+    *,
+    chooser: Callable[[GameState, DecisionRequest], Any],
+    n_rollouts: int = 8,
+    max_steps: int = 800,
+    infer_ally_signals: bool = True,
+) -> dict[tuple[Any, ...], tuple[float, float]]:
+    """Évaluation CRN appariée avec arrêt anticipé des candidats clairement perdants (`(mean_delta, t_stat)`)."""
+    n_det = max(1, n_rollouts)
+    out: dict[tuple[Any, ...], tuple[float, float]] = {baseline_target: (0.0, 0.0)}
+    active_cands = [c for c in candidate_targets if c != baseline_target]
+    if not active_cands:
+        return out
+
+    early_k = min(3, n_det)
+    det_worlds: list[GameState] = []
+    base_vals: list[float] = []
+
+    def _ensure_world(d_i: int) -> tuple[GameState, float]:
+        while len(det_worlds) <= d_i:
+            idx_w = len(det_worlds)
+            dw = determinize_state_from_obs(
+                state, obs, det_idx=20 + idx_w, infer_ally_signals=infer_ally_signals
+            )
+            sim_b = dw.clone()
+            apply_step2_def2(sim_b, seat, ("DEPLACER_REFLEXION", baseline_target), check_legal=False)
+            finish_step2_to_3_1(sim_b)
+            bv = rollout_end_of_turn_trees(sim_b, chooser, max_steps=max_steps)
+            det_worlds.append(dw)
+            base_vals.append(bv)
+        return det_worlds[d_i], base_vals[d_i]
+
+    for cand in active_cands:
+        diffs: list[float] = []
+        for d_i in range(early_k):
+            dw, bv = _ensure_world(d_i)
+            sim_c = dw.clone()
+            apply_step2_def2(sim_c, seat, ("DEPLACER_REFLEXION", cand), check_legal=False)
+            finish_step2_to_3_1(sim_c)
+            cv = rollout_end_of_turn_trees(sim_c, chooser, max_steps=max_steps)
+            diffs.append(cv - bv)
+
+        mean_early = sum(diffs) / float(len(diffs))
+        if early_k < n_det and mean_early > -0.25:
+            for d_i in range(early_k, n_det):
+                dw, bv = _ensure_world(d_i)
+                sim_c = dw.clone()
+                apply_step2_def2(sim_c, seat, ("DEPLACER_REFLEXION", cand), check_legal=False)
+                finish_step2_to_3_1(sim_c)
+                cv = rollout_end_of_turn_trees(sim_c, chooser, max_steps=max_steps)
+                diffs.append(cv - bv)
+
+        m_cnt = len(diffs)
+        mean_d = sum(diffs) / float(m_cnt)
+        if m_cnt >= 2:
+            var_d = sum((d - mean_d) ** 2 for d in diffs) / float(m_cnt - 1)
+            if var_d <= 1e-9:
+                t_stat = 99.0 if mean_d > 0.0 else (-99.0 if mean_d < 0.0 else 0.0)
+            else:
+                t_stat = mean_d / math.sqrt(var_d / float(m_cnt))
+        else:
+            t_stat = 2.0 if mean_d > 0.0 else 0.0
+        out[cand] = (mean_d, t_stat)
+
+    return out
+
+
 def _current_def2_target_local(state: GameState, seat: int) -> tuple[Any, ...] | None:
     raw = state.get_player_def_loc_raw(seat, 1)
     if raw == 0:
@@ -495,6 +641,7 @@ def arbitrate_step2_gardien_reve_crn(
     emit_private_signals: bool = True,
     n_rollouts: int = 8,
     min_gain_trees: float = 0.10,
+    min_t_stat: float = 1.05,
     max_candidates_per_seat: int = 1,
     telemetry: Any | None = None,
 ) -> int:
@@ -507,8 +654,11 @@ def arbitrate_step2_gardien_reve_crn(
 
     n = cfg.n_players
     moves = 0
+    # Rotation déterministe du premier siège arbitré (élimine le biais de préséance du siège 0)
+    start_s = int(rand_u64(cfg.exp_seed, cfg.rep_id, SRC_BOT_TIEBREAK, state.tour, 0, 261) % n)
 
-    for s in range(n):
+    for off_s in range(n):
+        s = (start_s + off_s) % n
         if state.get_player_def_loc_raw(s, 1) == 0 or state.is_player_def2_definitif(s):
             continue
         cur_spot = _current_def2_target_local(state, s)
@@ -594,7 +744,7 @@ def arbitrate_step2_gardien_reve_crn(
             continue
 
         eval_cands = tuple(eval_list)
-        deltas = evaluate_gardien_reve_candidates_crn(
+        paired_res = _evaluate_candidates_crn_fast_paired(
             state,
             obs_s,
             s,
@@ -607,15 +757,19 @@ def arbitrate_step2_gardien_reve_crn(
 
         best_cand = cur_spot
         best_delta = 0.0
+        best_t = 0.0
+        eff_min_t = min_t_stat if n_rollouts >= 4 else 0.0
         for cand in eval_cands:
-            d_val = deltas.get(cand, 0.0)
-            if d_val > best_delta:
+            d_val, t_val = paired_res.get(cand, (0.0, 0.0))
+            if d_val > best_delta and t_val >= eff_min_t:
                 best_delta = d_val
+                best_t = t_val
                 best_cand = cand
 
         if (
             best_cand != cur_spot
             and best_delta >= min_gain_trees
+            and best_t >= eff_min_t
             and apply_step2_def2(
                 state, s, ("DEPLACER_REFLEXION", best_cand), check_legal=False, telemetry=telemetry
             )

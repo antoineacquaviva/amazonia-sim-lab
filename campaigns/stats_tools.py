@@ -10,13 +10,23 @@ from engine.rng import rand_u64
 
 __all__ = (
     "assess_sign_stability",
+    "benjamini_hochberg_fdr",
     "circle_dispersion_summary",
+    "cluster_means_ci95",
+    "compute_peuple_shapley_within_n",
+    "compute_realization_index",
     "cvar_exact_from_bp_hist",
     "cvar_exact_values",
     "cvar_with_bootstrap_ci95",
     "estimate_required_pairs",
+    "eval_threshold_with_ci95",
+    "gini_coefficient",
     "holm_bonferroni_adjust",
+    "jensen_shannon_divergence",
+    "one_way_anova_eta_squared",
+    "paired_cluster_delta_ci95",
     "paired_diff_cluster_ci95",
+    "probability_of_superiority",
     "sequential_ci_elimination",
     "student_t_two_sided_p",
     "t_critical_95",
@@ -672,3 +682,431 @@ def assess_sign_stability(
         "sign_stable": stable,
         "status": status,
     }
+
+
+def benjamini_hochberg_fdr(
+    p_items: Sequence[tuple[str, float | None]],
+    *,
+    alpha: float = 0.05,
+) -> dict[str, dict[str, Any]]:
+    """Contrôle du taux de fausses découvertes de Benjamini-Hochberg (FDR step-up, Référentiel v7.4 §1.4)."""
+    valid: list[tuple[str, float]] = []
+    out: dict[str, dict[str, Any]] = {}
+    for key, p_val in p_items:
+        if p_val is None:
+            out[key] = {
+                "raw_p": None,
+                "bh_q_value": None,
+                "significant_fdr": False,
+                "rank": None,
+            }
+        else:
+            valid.append((key, max(0.0, min(1.0, float(p_val)))))
+
+    m = len(valid)
+    if m == 0:
+        return out
+
+    valid.sort(key=lambda kv: (kv[1], kv[0]))
+    q_vals = [0.0] * m
+    running_min = 1.0
+    for idx in range(m - 1, -1, -1):
+        rank_1 = idx + 1
+        raw_q = min(1.0, valid[idx][1] * float(m) / float(rank_1))
+        running_min = min(running_min, raw_q)
+        q_vals[idx] = running_min
+
+    for idx, (key, raw_p) in enumerate(valid):
+        qv = q_vals[idx]
+        out[key] = {
+            "raw_p": round(raw_p, 6),
+            "bh_q_value": round(qv, 6),
+            "significant_fdr": bool(qv <= alpha),
+            "rank": idx + 1,
+        }
+    return out
+
+
+def compute_realization_index(
+    value: float | None,
+    *,
+    target_low: float | None = None,
+    target_high: float | None = None,
+    crit_low: float | None = None,
+    crit_high: float | None = None,
+) -> float | None:
+    """Indice de réalisation normalisé r(x) dans [0, 1] (Référentiel v7.4 §1.4).
+
+    - r(x) = 1 si a <= x <= b
+    - interpolation linéaire vers 0 sur [a_crit, a) et (b, b_crit]
+    - r(x) = 0 hors des bornes critiques.
+    """
+    if value is None or math.isnan(float(value)):
+        return None
+    x = float(value)
+    a = -math.inf if target_low is None else float(target_low)
+    b = math.inf if target_high is None else float(target_high)
+    if a <= x <= b:
+        return 1.0
+    if x < a:
+        if crit_low is None or float(crit_low) >= a:
+            return 0.0
+        ac = float(crit_low)
+        if x <= ac:
+            return 0.0
+        return round(max(0.0, min(1.0, (x - ac) / (a - ac))), 4)
+    if crit_high is None or float(crit_high) <= b:
+        return 0.0
+    bc = float(crit_high)
+    if x >= bc:
+        return 0.0
+    return round(max(0.0, min(1.0, (bc - x) / (bc - b))), 4)
+
+
+def eval_threshold_with_ci95(
+    value: float | None,
+    spec: Mapping[str, Any],
+    *,
+    ci95_low: float | None = None,
+    ci95_high: float | None = None,
+) -> dict[str, Any]:
+    """Évalue un seuil avec verdict ponctuel rétro-compatible ET verdict statistique à 3 états sur IC95.
+
+    États `ci_verdict` :
+    - `VALIDATED` : tout l'intervalle de confiance à 95 % respecte le seuil cible (ou égalité déterministe exacte).
+    - `REJECTED` : tout l'intervalle de confiance à 95 % viole le seuil cible.
+    - `INCONCLUSIVE` : l'intervalle de confiance à 95 % chevauche le seuil cible.
+    - `POINT_ONLY` : aucun intervalle de confiance fourni pour cette grandeur.
+    - `NA` : valeur absente.
+    """
+    if value is None:
+        return {
+            "point_status": "NA",
+            "ci_verdict": "NA",
+            "ci95_low": None,
+            "ci95_high": None,
+        }
+    op = str(spec.get("op", ""))
+    v = float(value)
+
+    if op == "in_range":
+        lo_t = float(spec["target_low"])
+        hi_t = float(spec["target_high"])
+        pt_ok = lo_t <= v <= hi_t
+        pt_status = "PASS" if pt_ok else "FAIL"
+        if ci95_low is None or ci95_high is None:
+            return {
+                "point_status": pt_status,
+                "ci_verdict": "POINT_ONLY",
+                "ci95_low": None,
+                "ci95_high": None,
+            }
+        clo = float(ci95_low)
+        chi = float(ci95_high)
+        if clo >= lo_t and chi <= hi_t:
+            ci_v = "VALIDATED"
+        elif chi < lo_t or clo > hi_t:
+            ci_v = "REJECTED"
+        else:
+            ci_v = "INCONCLUSIVE"
+        return {
+            "point_status": pt_status,
+            "ci_verdict": ci_v,
+            "ci95_low": round(clo, 4),
+            "ci95_high": round(chi, 4),
+        }
+
+    target = float(spec["target"])
+    if op == "<=":
+        pt_ok = v <= target
+    elif op == "<":
+        pt_ok = v < target
+    elif op == ">=":
+        pt_ok = v >= target
+    elif op == ">":
+        pt_ok = v > target
+    elif op == "==":
+        pt_ok = v == target
+    else:
+        return {
+            "point_status": "NA",
+            "ci_verdict": "NA",
+            "ci95_low": ci95_low,
+            "ci95_high": ci95_high,
+        }
+
+    pt_status = "PASS" if pt_ok else "FAIL"
+    if op == "==":
+        return {
+            "point_status": pt_status,
+            "ci_verdict": "VALIDATED" if pt_ok else "REJECTED",
+            "ci95_low": round(v, 4),
+            "ci95_high": round(v, 4),
+        }
+    if ci95_low is None or ci95_high is None:
+        return {
+            "point_status": pt_status,
+            "ci_verdict": "POINT_ONLY",
+            "ci95_low": None,
+            "ci95_high": None,
+        }
+
+    clo = float(ci95_low)
+    chi = float(ci95_high)
+    if op == "<=":
+        ci_v = "VALIDATED" if chi <= target else ("REJECTED" if clo > target else "INCONCLUSIVE")
+    elif op == "<":
+        ci_v = "VALIDATED" if chi < target else ("REJECTED" if clo >= target else "INCONCLUSIVE")
+    elif op == ">=":
+        ci_v = "VALIDATED" if clo >= target else ("REJECTED" if chi < target else "INCONCLUSIVE")
+    else:  # ">"
+        ci_v = "VALIDATED" if clo > target else ("REJECTED" if chi <= target else "INCONCLUSIVE")
+
+    return {
+        "point_status": pt_status,
+        "ci_verdict": ci_v,
+        "ci95_low": round(clo, 4),
+        "ci95_high": round(chi, 4),
+    }
+
+
+def probability_of_superiority(
+    scores_a: Sequence[float],
+    scores_b: Sequence[float],
+) -> float | None:
+    """Probabilité de supériorité PS(A > B) = P(X > Y) + 0.5 * P(X == Y) en O((n+m) log(n+m))."""
+    if not scores_a or not scores_b:
+        return None
+    sa = sorted(float(x) for x in scores_a)
+    sb = sorted(float(y) for y in scores_b)
+    na = len(sa)
+    nb = len(sb)
+    wins = 0.0
+    lo_b = 0
+    hi_b = 0
+    for xa in sa:
+        while lo_b < nb and sb[lo_b] < xa - 1e-12:
+            lo_b += 1
+        hi_b = max(hi_b, lo_b)
+        while hi_b < nb and sb[hi_b] <= xa + 1e-12:
+            hi_b += 1
+        wins += float(lo_b) + 0.5 * float(hi_b - lo_b)
+    return round(wins / float(na * nb), 5)
+
+
+def jensen_shannon_divergence(
+    dist_p: Sequence[float],
+    dist_q: Sequence[float],
+) -> float:
+    """Divergence de Jensen-Shannon en base 2 (bornée dans [0, 1]) entre deux vecteurs non négatifs."""
+    if len(dist_p) != len(dist_q) or not dist_p:
+        raise ValueError("dist_p et dist_q doivent être non vides et de même longueur")
+    sp = sum(max(0.0, float(x)) for x in dist_p)
+    sq = sum(max(0.0, float(x)) for x in dist_q)
+    if sp <= 0.0 and sq <= 0.0:
+        return 0.0
+    if sp <= 0.0 or sq <= 0.0:
+        return 1.0
+    p = [max(0.0, float(x)) / sp for x in dist_p]
+    q = [max(0.0, float(x)) / sq for x in dist_q]
+    js = 0.0
+    for pi, qi in zip(p, q, strict=True):
+        mi = 0.5 * (pi + qi)
+        if pi > 1e-15 and mi > 1e-15:
+            js += 0.5 * pi * math.log2(pi / mi)
+        if qi > 1e-15 and mi > 1e-15:
+            js += 0.5 * qi * math.log2(qi / mi)
+    return round(max(0.0, min(1.0, js)), 5)
+
+
+def gini_coefficient(values: Sequence[float]) -> float:
+    """Coefficient de Gini dans [0, 1] sur des valeurs positives ou nulles (Référentiel D4.3)."""
+    clean = sorted(max(0.0, float(v)) for v in values)
+    n = len(clean)
+    if n <= 1:
+        return 0.0
+    tot = sum(clean)
+    if tot <= 1e-15:
+        return 0.0
+    weighted = 0.0
+    for idx, x in enumerate(clean, start=1):
+        weighted += float(2 * idx - n - 1) * x
+    return round(max(0.0, min(1.0, weighted / (float(n) * tot))), 5)
+
+
+def _solve_linear_system_gauss(mat: list[list[float]], rhs: list[float]) -> list[float] | None:
+    """Résolution exacte par pivot partiel de Gauss en stdlib pure (matrices petites <= 10x10)."""
+    n = len(rhs)
+    aug = [[float(mat[i][j]) for j in range(n)] + [float(rhs[i])] for i in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(aug[r][col]))
+        if abs(aug[piv][col]) < 1e-12:
+            return None
+        if piv != col:
+            aug[col], aug[piv] = aug[piv], aug[col]
+        div = aug[col][col]
+        for j in range(col, n + 1):
+            aug[col][j] /= div
+        for r in range(n):
+            if r == col:
+                continue
+            factor = aug[r][col]
+            if abs(factor) > 1e-15:
+                for j in range(col, n + 1):
+                    aug[r][j] -= factor * aug[col][j]
+    return [aug[i][n] for i in range(n)]
+
+
+def compute_peuple_shapley_within_n(
+    subset_values: Sequence[tuple[Sequence[str], float, float]],
+    *,
+    peuples_universe: Sequence[str] = ("M", "R", "O", "H", "E", "I"),
+) -> dict[str, Any]:
+    """Calcule les contributions marginales de Shapley à somme nulle phi_P à effectif N fixé (M4.2).
+
+    Chaque entrée de `subset_values` est `(peuples_tuple, score_value, weight)`.
+    Sur l'ensemble complet des C(6, N) compositions de taille N in {3, 4, 5}, la projection
+    additive exacte de Shapley centrée vérifie :
+      phi_P = (5 / (6 - N)) * (mean_{P in C} S(C) - mean_N S) = (5 / 6) * (mean_{P in C} S - mean_{P not in C} S).
+    Gère aussi exactement les plans partiels par moindres carrés pondérés sous contrainte sum_P phi_P = 0.
+    """
+    u_list = [str(p) for p in peuples_universe]
+    m_p = len(u_list)
+    idx_map = {p: i for i, p in enumerate(u_list)}
+
+    valid_obs: list[tuple[frozenset[str], float, float]] = []
+    for sub, val, w in subset_values:
+        w_f = float(w)
+        if w_f <= 0.0:
+            continue
+        fsub = frozenset(str(p) for p in sub if str(p) in idx_map)
+        if 0 < len(fsub) < m_p:
+            valid_obs.append((fsub, float(val), w_f))
+
+    if not valid_obs:
+        return {
+            "estimable": False,
+            "grand_mean": None,
+            "phi_by_peuple": {p: None for p in u_list},
+            "max_abs_phi": None,
+        }
+
+    tot_w = sum(w for _, _, w in valid_obs)
+    grand_mean = sum(val * w for _, val, w in valid_obs) / tot_w
+
+    # Système KKT (m_p + 1) x (m_p + 1) pour min sum_C w_C (y_C - mu - sum_{p in C} phi_p)^2 s.c. sum phi_p = 0
+    # où y_C est déjà centré autour de grand_mean.
+    xtx = [[0.0] * (m_p + 1) for _ in range(m_p + 1)]
+    xty = [0.0] * (m_p + 1)
+    for fsub, val, w in valid_obs:
+        yc = val - grand_mean
+        inds = [idx_map[p] for p in fsub]
+        for i in inds:
+            xty[i] += w * yc
+            for j in inds:
+                xtx[i][j] += w
+    for i in range(m_p):
+        xtx[i][i] += 1e-9  # régularisation infinitésimale garantissant l'inversibilité en plan partiel
+        xtx[i][m_p] = 1.0
+        xtx[m_p][i] = 1.0
+    xtx[m_p][m_p] = 0.0
+    xty[m_p] = 0.0
+
+    sol = _solve_linear_system_gauss(xtx, xty)
+    if sol is None:
+        return {
+            "estimable": False,
+            "grand_mean": round(grand_mean, 5),
+            "phi_by_peuple": {p: None for p in u_list},
+            "max_abs_phi": None,
+        }
+
+    phis = sol[:m_p]
+    mean_phi = sum(phis) / float(m_p)
+    phis = [x - mean_phi for x in phis]
+    phi_map = {u_list[i]: round(phis[i], 5) for i in range(m_p)}
+    return {
+        "estimable": True,
+        "n_subsets": len(valid_obs),
+        "grand_mean": round(grand_mean, 5),
+        "phi_by_peuple": phi_map,
+        "max_abs_phi": round(max(abs(v) for v in phis), 5),
+    }
+
+
+def cluster_means_ci95(
+    values_by_cluster: Mapping[Any, Sequence[float]],
+) -> dict[str, float]:
+    """Calcule la moyenne pondérée et l'IC95 groupé CR1 (avec repli intra-cluster si 1 seul cluster)."""
+    st = paired_diff_cluster_ci95(values_by_cluster)
+    m = float(st["mean_delta"]) if st.get("mean_delta") is not None else 0.0
+    lo = st.get("ci95_low")
+    hi = st.get("ci95_high")
+    if lo is not None and hi is not None:
+        return {
+            "mean": m,
+            "ci95_low": float(lo),
+            "ci95_high": float(hi),
+            "se": float(st.get("se_clustered") or 0.0),
+        }
+    flat = [float(x) for seq in values_by_cluster.values() for x in seq]
+    if len(flat) >= 2:
+        var_f = sum((x - m) ** 2 for x in flat) / float(len(flat) - 1)
+        se_f = math.sqrt(max(0.0, var_f) / float(len(flat)))
+        half = t_critical_95(len(flat) - 1) * se_f
+        return {"mean": m, "ci95_low": m - half, "ci95_high": m + half, "se": se_f}
+    return {"mean": m, "ci95_low": m, "ci95_high": m, "se": 0.0}
+
+
+def paired_cluster_delta_ci95(
+    paired_by_cluster: Mapping[Any, tuple[Sequence[float], Sequence[float]]],
+) -> dict[str, float]:
+    """Calcule `mean(A - B)`, son IC95 groupé CR1 et sa p-valeur bilatérale sur paires CRN par cluster."""
+    diffs_map: dict[Any, list[float]] = {}
+    for ck, (va, vb) in paired_by_cluster.items():
+        k = min(len(va), len(vb))
+        if k > 0:
+            diffs_map[ck] = [float(va[i]) - float(vb[i]) for i in range(k)]
+    st = paired_diff_cluster_ci95(diffs_map)
+    dm = float(st["mean_delta"]) if st.get("mean_delta") is not None else 0.0
+    lo = st.get("ci95_low")
+    hi = st.get("ci95_high")
+    pv = st.get("p_value")
+    if lo is not None and hi is not None and pv is not None:
+        return {
+            "delta_mean": dm,
+            "ci95_low": float(lo),
+            "ci95_high": float(hi),
+            "p_value": float(pv),
+        }
+    flat_d = [d for ds in diffs_map.values() for d in ds]
+    if len(flat_d) >= 2:
+        var_d = sum((d - dm) ** 2 for d in flat_d) / float(len(flat_d) - 1)
+        se_d = math.sqrt(max(0.0, var_d) / float(len(flat_d)))
+        df = len(flat_d) - 1
+        half = t_critical_95(df) * se_d
+        p_f = student_t_two_sided_p(abs(dm) / se_d, df) if se_d > 1e-15 else (0.0 if abs(dm) > 1e-12 else 1.0)
+        return {"delta_mean": dm, "ci95_low": dm - half, "ci95_high": dm + half, "p_value": p_f}
+    return {"delta_mean": dm, "ci95_low": dm, "ci95_high": dm, "p_value": 1.0}
+
+
+def one_way_anova_eta_squared(
+    groups: Mapping[Any, Sequence[float]],
+) -> dict[str, float]:
+    """Calcule la part de variance inter-groupes `eta^2 = SS_between / SS_total` dans [0, 1] (`D10.1`)."""
+    clean_groups = [[float(x) for x in vs] for vs in groups.values() if vs]
+    n_tot = sum(len(g) for g in clean_groups)
+    if len(clean_groups) < 2 or n_tot < 2:
+        return {"eta_squared": 0.0, "ss_between": 0.0, "ss_total": 0.0}
+    grand_mean = sum(sum(g) for g in clean_groups) / float(n_tot)
+    ss_between = sum(float(len(g)) * ((sum(g) / float(len(g)) - grand_mean) ** 2) for g in clean_groups)
+    ss_total = sum((x - grand_mean) ** 2 for g in clean_groups for x in g)
+    if ss_total <= 1e-15:
+        return {"eta_squared": 0.0, "ss_between": 0.0, "ss_total": 0.0}
+    return {
+        "eta_squared": round(max(0.0, min(1.0, ss_between / ss_total)), 5),
+        "ss_between": round(ss_between, 6),
+        "ss_total": round(ss_total, 6),
+    }
+
+

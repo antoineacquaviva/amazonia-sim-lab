@@ -22,7 +22,12 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from campaigns.modular_analytics import build_v64_ockham_from_rows
-from campaigns.stats_tools import cvar_with_bootstrap_ci95, paired_diff_cluster_ci95
+from campaigns.stats_tools import (
+    cvar_with_bootstrap_ci95,
+    eval_threshold_with_ci95,
+    paired_diff_cluster_ci95,
+    t_critical_95,
+)
 from engine.state import ANIMAUX_SAUVAGES, REGLETTE_PROFILES
 
 __all__ = (
@@ -47,18 +52,59 @@ V70_REGLETTE_LABELS: dict[str, str] = {
     "PROFIL_C_V65": "Profil C (historique v6.5 · 1/4 Devant+ · 2/5 Sur place · 3/6 Derrière)",
 }
 
+# Origine des seuils cibles : ancrés sur la campagne de référence v6.5 (334 640 parties) et la charte d'équité v7.0
 V70_OFFICIAL_HEART_THRESHOLDS: dict[str, dict[str, Any]] = {
-    "dispersion_inter_assises_pts": {"op": "<=", "target": 28.0, "unit": "pts"},
-    "gap_3j_6j_pts": {"op": "<=", "target": 8.7, "unit": "pts"},
-    "cvar20_pct": {"op": ">=", "target": 48.0, "unit": "%"},
-    "planner_advantage_pts": {"op": "<=", "target": 2.5, "unit": "pts"},
-    "mem_debt_total": {"op": "==", "target": 0, "unit": "dette"},
+    "dispersion_inter_assises_pts": {
+        "op": "<=",
+        "target": 28.0,
+        "unit": "pts",
+        "rationale": "Plafond d'écart max-min entre les 197 assises garantissant l'absence de configuration condamnée d'avance (I10).",
+    },
+    "gap_3j_6j_pts": {
+        "op": "<=",
+        "target": 8.7,
+        "unit": "pts",
+        "rationale": "Invariance d'échelle entre 3 et 6 joueurs (<= 1 arbre par rayon sur P5_12233, soit ~9 %, I10).",
+    },
+    "cvar20_pct": {
+        "op": ">=",
+        "target": 48.0,
+        "unit": "%",
+        "rationale": "Plancher de survie sur le pire quintile (CVaR 20 %) évitant les effondrements punitifs sans recours (I5/I8).",
+    },
+    "planner_advantage_pts": {
+        "op": "<=",
+        "target": 2.5,
+        "unit": "pts",
+        "rationale": "Garde-fou contre les exploits de temporisation multi-tours ou de calcul opaque hors portée humaine (B3 - B2).",
+    },
+    "mem_debt_total": {
+        "op": "==",
+        "target": 0,
+        "unit": "dette",
+        "rationale": "Invariant physique strict mem_debt == 0 : 100 % des états transitoires matérialisés sur le plateau (I11).",
+    },
 }
 
 V70_DIAGNOSTIC_ERGONOMY_THRESHOLDS: dict[str, dict[str, Any]] = {
-    "mean_physical_ops": {"op": "<", "target": 537.0, "unit": "ops"},
-    "ops_per_decision": {"op": "<", "target": 2.56, "unit": "ops/déc"},
-    "faux_dilemmes_gt90": {"op": "<", "target": 19, "unit": "dilemmes"},
+    "mean_physical_ops": {
+        "op": "<",
+        "target": 537.0,
+        "unit": "ops",
+        "rationale": "Repère d'ergonomie physique v6.5/v7.0 sur 8 tours (~67 manipulations matérielles moyennes par tour, I11).",
+    },
+    "ops_per_decision": {
+        "op": "<",
+        "target": 2.56,
+        "unit": "ops/déc",
+        "rationale": "Repère de complexité productive évitant les résolutions très procédurales mais pauvres en choix (D11.2).",
+    },
+    "faux_dilemmes_gt90": {
+        "op": "<",
+        "target": 19,
+        "unit": "dilemmes",
+        "rationale": "Rasoir d'Ockham : limite le nombre de choix internes ou d'effets choisis à > 90 % de façon univoque (I5/I11).",
+    },
 }
 
 V70_TARGET_THRESHOLDS: dict[str, dict[str, Any]] = {
@@ -560,19 +606,64 @@ def build_v70_reglette_comparison(
             ref_rows, seed=seed + 71 * (p_idx + 1)
         )
 
-        # 2. Ventilation par N (3J..6J) & écart 3J <-> 6J
+        # 2. Ventilation par N (3J..6J) & écart 3J <-> 6J (avec erreur-type et IC95)
         by_n: dict[str, dict[str, Any]] = {}
+        rows_by_n: dict[int, list[Mapping[str, Any]]] = {}
         for n_pl in (3, 4, 5, 6):
             sub_n = [r for r in ref_rows if int(r.get("n_players") or 0) == n_pl]
             if sub_n:
+                rows_by_n[n_pl] = sub_n
                 by_n[f"{n_pl}J"] = _agg_basic_slice(sub_n, with_cvar=False)
         gap_3j_6j_pts: float | None = None
         signed_6j_minus_3j_pts: float | None = None
+        gap_3j_6j_ci_lo_pts: float | None = None
+        gap_3j_6j_ci_hi_pts: float | None = None
         if "3J" in by_n and "6J" in by_n:
             r3 = float(by_n["3J"]["mean_ratio_arbres"])
             r6 = float(by_n["6J"]["mean_ratio_arbres"])
             signed_6j_minus_3j_pts = round((r6 - r3) * 100.0, 2)
             gap_3j_6j_pts = round(abs(r6 - r3) * 100.0, 2)
+
+            def _mean_se_slice(sub_rows: Sequence[Mapping[str, Any]]) -> tuple[float | None, int]:
+                by_ak: dict[str, tuple[float, int]] = {}
+                samples_all: list[float] = []
+                for rr in sub_rows:
+                    ng_r = int(rr.get("n_games") or 0)
+                    if ng_r <= 0:
+                        continue
+                    ak_r = _row_assise_key(rr)
+                    ps, pn = by_ak.get(ak_r, (0.0, 0))
+                    by_ak[ak_r] = (ps + float(rr.get("sum_ratio_arbres") or 0.0), pn + ng_r)
+                    rh = _row_bp_hist(rr)
+                    for bp_k, cnt_k in sorted(rh.items()):
+                        samples_all.extend([bp_k / 10000.0] * cnt_k)
+                if len(by_ak) >= 2:
+                    tot_n = sum(pn for _, pn in by_ak.values())
+                    m_w = sum(ps for ps, _ in by_ak.values()) / max(1, tot_n)
+                    g_c = len(by_ak)
+                    var_c = (g_c / (g_c - 1)) * sum(
+                        ((ps - pn * m_w) ** 2) for ps, pn in by_ak.values()
+                    ) / float(max(1, tot_n * tot_n))
+                    return math.sqrt(max(0.0, var_c)), g_c - 1
+                if len(samples_all) >= 2:
+                    m_s = sum(samples_all) / len(samples_all)
+                    v_s = sum((x - m_s) ** 2 for x in samples_all) / (len(samples_all) - 1)
+                    return math.sqrt(max(0.0, v_s / len(samples_all))), len(samples_all) - 1
+                return None, 0
+
+            se3, df3 = _mean_se_slice(rows_by_n.get(3, ()))
+            se6, df6 = _mean_se_slice(rows_by_n.get(6, ()))
+            if se3 is not None and se6 is not None:
+                se_diff_pts = math.sqrt(se3 * se3 + se6 * se6) * 100.0
+                df_eff = max(1, min(df3, df6))
+                half_g = t_critical_95(df_eff) * se_diff_pts
+                s_lo = (r6 - r3) * 100.0 - half_g
+                s_hi = (r6 - r3) * 100.0 + half_g
+                gap_3j_6j_ci_lo_pts = round(
+                    min(abs(s_lo), abs(s_hi)) if (s_lo * s_hi > 0.0) else 0.0,
+                    2,
+                )
+                gap_3j_6j_ci_hi_pts = round(max(abs(s_lo), abs(s_hi)), 2)
 
         # 3. Ventilation par A (0..3 Animaux Sauvages)
         by_a: dict[str, dict[str, Any]] = {}
@@ -648,7 +739,7 @@ def build_v70_reglette_comparison(
             faux_dilemmes_gt90 = None
             faux_dilemmes_list = []
 
-        # 8. Scorecard des seuils officiels du Cœur v7.0 vs indicateurs diagnostiques d'ergonomie
+        # 8. Scorecard des seuils officiels du Cœur v7.0 vs indicateurs diagnostiques d'ergonomie (avec verdict IC95 3 états)
         scorecard_values: dict[str, float | int | None] = {
             "dispersion_inter_assises_pts": disp_pts,
             "gap_3j_6j_pts": gap_3j_6j_pts,
@@ -659,6 +750,21 @@ def build_v70_reglette_comparison(
             "faux_dilemmes_gt90": faux_dilemmes_gt90,
             "mem_debt_total": global_ref.get("mem_debt_total"),
         }
+        scorecard_ci95: dict[str, tuple[float | None, float | None]] = {
+            "dispersion_inter_assises_pts": (
+                disp_block.get("dispersion_ci95_low_pts"),
+                disp_block.get("dispersion_ci95_high_pts"),
+            ),
+            "gap_3j_6j_pts": (gap_3j_6j_ci_lo_pts, gap_3j_6j_ci_hi_pts),
+            "cvar20_pct": (
+                global_ref.get("ci95_low_pct"),
+                global_ref.get("ci95_high_pct"),
+            ),
+            "planner_advantage_pts": (
+                b3_vs_b2.get("ci95_low_pts") if b3_vs_b2 is not None else None,
+                b3_vs_b2.get("ci95_high_pts") if b3_vs_b2 is not None else None,
+            ),
+        }
         thresholds_check: dict[str, dict[str, Any]] = {}
         official_heart_check: dict[str, dict[str, Any]] = {}
         diag_ergonomy_check: dict[str, dict[str, Any]] = {}
@@ -666,9 +772,19 @@ def build_v70_reglette_comparison(
         n_fail = 0
         n_heart_pass = 0
         n_heart_fail = 0
+        n_heart_validated = 0
+        n_heart_inconclusive = 0
+        n_heart_rejected = 0
         for k_thr, spec in V70_TARGET_THRESHOLDS.items():
             val = scorecard_values[k_thr]
             st = _eval_threshold(val, spec)
+            ci_lo_k, ci_hi_k = scorecard_ci95.get(k_thr, (None, None))
+            ci_eval = eval_threshold_with_ci95(
+                float(val) if val is not None else None,
+                spec,
+                ci95_low=ci_lo_k,
+                ci95_high=ci_hi_k,
+            )
             is_official = k_thr in V70_OFFICIAL_HEART_THRESHOLDS
             entry = {
                 "value": val,
@@ -676,6 +792,10 @@ def build_v70_reglette_comparison(
                 "target": spec["target"],
                 "unit": spec["unit"],
                 "status": st,
+                "ci_verdict": ci_eval["ci_verdict"],
+                "ci95_low": ci_eval["ci95_low"],
+                "ci95_high": ci_eval["ci95_high"],
+                "rationale": spec.get("rationale", ""),
                 "category": "official_heart" if is_official else "diagnostic_ergonomy",
             }
             thresholds_check[k_thr] = entry
@@ -688,6 +808,12 @@ def build_v70_reglette_comparison(
                 if is_official:
                     n_heart_fail += 1
             if is_official:
+                if ci_eval["ci_verdict"] == "VALIDATED":
+                    n_heart_validated += 1
+                elif ci_eval["ci_verdict"] == "INCONCLUSIVE":
+                    n_heart_inconclusive += 1
+                elif ci_eval["ci_verdict"] == "REJECTED":
+                    n_heart_rejected += 1
                 official_heart_check[k_thr] = entry
             else:
                 diag_ergonomy_check[k_thr] = entry
@@ -698,6 +824,8 @@ def build_v70_reglette_comparison(
             "global_ref_bot": global_ref,
             "dispersion": disp_block,
             "gap_3j_6j_pts": gap_3j_6j_pts,
+            "gap_3j_6j_ci95_low_pts": gap_3j_6j_ci_lo_pts,
+            "gap_3j_6j_ci95_high_pts": gap_3j_6j_ci_hi_pts,
             "signed_6j_minus_3j_pts": signed_6j_minus_3j_pts,
             "by_n_players_ref_bot": by_n,
             "by_n_animaux_ref_bot": by_a,
@@ -718,7 +846,13 @@ def build_v70_reglette_comparison(
             },
             "official_heart_thresholds": {
                 "checks": official_heart_check,
-                "summary": {"pass": n_heart_pass, "fail": n_heart_fail},
+                "summary": {
+                    "pass": n_heart_pass,
+                    "fail": n_heart_fail,
+                    "validated_ci95": n_heart_validated,
+                    "inconclusive_ci95": n_heart_inconclusive,
+                    "rejected_ci95": n_heart_rejected,
+                },
             },
             "diagnostic_ergonomy_indicators": {
                 "checks": diag_ergonomy_check,
@@ -828,7 +962,14 @@ def render_v70_reglette_markdown_sections(digest: Mapping[str, Any]) -> list[str
         ):
             src = d.get(key_src)
             if isinstance(src, dict) and isinstance(src.get(k), dict):
-                return str(src[k].get("status", "—"))
+                entry = src[k]
+                st = str(entry.get("status", "—"))
+                civ = str(entry.get("ci_verdict", ""))
+                if civ == "INCONCLUSIVE":
+                    return f"{st} · IC95 incertain"
+                if civ in ("VALIDATED", "REJECTED"):
+                    return f"{st} · {civ}"
+                return st
         return "—"
 
     lines.extend(

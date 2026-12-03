@@ -25,10 +25,12 @@ from engine.core_engine import (
 )
 from engine.primitives import GameOver
 from engine.state import (
+    BONUS_DRAW_MODES,
     CARD_ECAILLE,
     CARD_NONE,
     CARD_PATRON,
     CARD_SABOTAGE,
+    CHARGE_MODES,
     DEPOT_CAP,
     DUEL_NONE,
     MACHINE_ABATTEUSE,
@@ -44,7 +46,11 @@ from engine.state import (
     PROFIL_A_V7,
     PROFIL_B_MEDIAN,
     PROFIL_C_V65,
+    PROFIL_PISTE_P4_1233,
+    PROFIL_PISTE_P5_12223,
+    PROFIL_PISTE_P5_12233,
     PROFIL_PISTE_SPECS,
+    REPOUSSE_MODES,
     STEP_1_2_DEAL,
     STEP_3_1_CONSTRUCT,
     STEP_3_2_REVEAL,
@@ -286,14 +292,34 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
     assert state.sabotage_deck_count >= 0
 
 
+def _assert_end_telemetry_invariants(
+    trk: BoundAttackInvariantTracker, *, has_neutre_profiles: bool = False
+) -> None:
+    assert not trk.violations
+    assert trk.summary().mem_debt_score == 0
+    v74 = trk.v74_summary()
+    assert v74.table_audit_violations == 0, f"Violations d'état physique de table : {v74.table_audit_violations}"
+    if not has_neutre_profiles:
+        assert v74.blank_tile_activations == 0, (
+            f"Activations de tuiles à blanc hors profil NEUTRE : {v74.blank_tile_activations}"
+        )
+
+
+_PISTE_CYCLE: tuple[str, ...] = (
+    PROFIL_PISTE_P5_12233,
+    PROFIL_PISTE_P5_12223,
+    PROFIL_PISTE_P4_1233,
+)
+
+
 def _fuzz_range(bounds: tuple[int, int, int]) -> int:
     start_idx, end_idx, total = bounds
 
-    # Pour total >= 1000 : 40 % Modes 1..3 et 60 % Mode 4 (>= 591 = 197 assises x 3 profils Réglette !)
-    t1 = (total * 10) // 100
-    t2 = (total * 20) // 100
-    t3 = (total * 30) // 100
-    t4 = (total * 40) // 100
+    # Pour total >= 1000 : 36 % Modes 1..3 et 64 % Mode 4 (591 = 197 assises x 3 Réglettes + 49 variantes v7.1..v7.4/B3)
+    t1 = (total * 9) // 100
+    t2 = (total * 18) // 100
+    t3 = (total * 27) // 100
+    t4 = (total * 36) // 100
 
     for game_idx in range(start_idx, end_idx):
         symmetric_core_only = False
@@ -311,6 +337,11 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
         else:
             mode = 4
 
+        profil_piste = PROFIL_PISTE_P5_12233
+        bonus_draw_mode = BONUS_DRAW_MODES[0]
+        repousse_mode = REPOUSSE_MODES[0]
+        charge_mode = CHARGE_MODES[0]
+        patron_enabled = False
         rules_preset = "NONE"
         cont_t8 = False
         r7_opt = False
@@ -320,9 +351,11 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             assise = _ALL_197_ASSISES[m4_idx % len(_ALL_197_ASSISES)]
             n_players = assise.n_players
             peuples = assise.peuples
-            if m4_idx >= len(_ALL_197_ASSISES) * len(_REGLETTE_CYCLE):
-                reglette_profile = PROFIL_A_V7
-                v_slot = (m4_idx - len(_ALL_197_ASSISES) * len(_REGLETTE_CYCLE)) % 5
+            base_span = len(_ALL_197_ASSISES) * len(_REGLETTE_CYCLE)
+            if m4_idx >= base_span:
+                sb_idx = m4_idx - base_span
+                reglette_profile = _REGLETTE_CYCLE[sb_idx % len(_REGLETTE_CYCLE)]
+                v_slot = sb_idx % 7
                 if v_slot == 0:
                     rules_preset = "V7_3"
                 elif v_slot == 1:
@@ -337,11 +370,18 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
                     rules_preset = "V7_4_INTEGRAL"
                     r7_opt = True
                     som_pol = "MAX_TREES"
-                else:
+                elif v_slot == 4:
                     rules_preset = "V7_4_UNIFIED"
                     r7_opt = False
                     som_pol = "MAX_TREES"
-                cont_t8 = (m4_idx % 2) == 1
+                else:
+                    # Axes indépendants v7.1/v7.2 hors preset v7.3/v7.4
+                    profil_piste = _PISTE_CYCLE[sb_idx % len(_PISTE_CYCLE)]
+                    bonus_draw_mode = BONUS_DRAW_MODES[sb_idx % len(BONUS_DRAW_MODES)]
+                    repousse_mode = REPOUSSE_MODES[(sb_idx // 2) % len(REPOUSSE_MODES)]
+                    charge_mode = CHARGE_MODES[(sb_idx // 3) % len(CHARGE_MODES)]
+                    patron_enabled = (sb_idx % 2) == 0
+                cont_t8 = (sb_idx % 2) == 1
             else:
                 reglette_profile = _REGLETTE_CYCLE[
                     (m4_idx // len(_ALL_197_ASSISES)) % len(_REGLETTE_CYCLE)
@@ -360,7 +400,12 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             peuples=peuples,
             tile_profiles=tile_profiles,
             symmetric_core_only=symmetric_core_only,
+            profil_piste=profil_piste,
             reglette_profile=reglette_profile,
+            bonus_draw_mode=bonus_draw_mode,
+            repousse_mode=repousse_mode,
+            charge_mode=charge_mode,
+            patron_enabled=patron_enabled,
             exp_seed=900_000 + mode * 10_000 + (5_000 if symmetric_core_only else 0),
             rep_id=game_idx,
             max_revision_passes=0 if bot_sel < 3 else 3,
@@ -377,16 +422,17 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             over = play_game_b1(state, max_steps=2000, telemetry=trk)
             _check_board_invariants(state)
             assert 1 <= over.tour_fin <= 8 and 0.0 <= over.ratio_arbres <= 1.0
-            assert not trk.violations
-            assert trk.summary().mem_debt_score == 0
+            _assert_end_telemetry_invariants(trk, has_neutre_profiles=bool(tile_profiles))
             continue
 
         if bot_sel == 4:
-            over = play_game_b2(state, max_steps=2000, telemetry=trk)
+            gr_roll = 2 if ((game_idx // 5) % 4 == 0) else 0
+            over = play_game_b2(
+                state, max_steps=2000, telemetry=trk, gardien_reve_rollouts=gr_roll
+            )
             _check_board_invariants(state)
             assert 1 <= over.tour_fin <= 8 and 0.0 <= over.ratio_arbres <= 1.0
-            assert not trk.violations
-            assert trk.summary().mem_debt_score == 0
+            _assert_end_telemetry_invariants(trk, has_neutre_profiles=bool(tile_profiles))
             continue
 
         steps = 0
@@ -416,8 +462,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
                 _check_board_invariants(state)
                 assert 1 <= out.tour_fin <= 8
                 assert 0.0 <= out.ratio_arbres <= 1.0
-                assert not trk.violations
-                assert trk.summary().mem_debt_score == 0
+                _assert_end_telemetry_invariants(trk, has_neutre_profiles=bool(tile_profiles))
                 break
 
             choice = choose_b0(state, out)

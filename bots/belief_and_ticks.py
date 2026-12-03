@@ -475,13 +475,35 @@ def extract_open_pre_reveal_attacks(
     )
 
 
+_BELIEF_CACHE_CAP: int = 256
+_BELIEF_CACHE: dict[tuple[Any, GameConfig, bool], BeliefSummary] = {}
+
+
 def build_belief_summary(
     obs: PlayerObservation,
     cfg: GameConfig,
     *,
     infer_ally_signals: bool = True,
 ) -> BeliefSummary:
-    """Infère la carte bayésienne des menaces et signaux uniquement depuis `obs`."""
+    """Infère la carte bayésienne des menaces et signaux uniquement depuis `obs` (mémoïsée)."""
+    cache_key = (obs, cfg, bool(infer_ally_signals))
+    cached = _BELIEF_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    res = _compute_belief_summary_uncached(obs, cfg, infer_ally_signals=infer_ally_signals)
+    if len(_BELIEF_CACHE) >= _BELIEF_CACHE_CAP:
+        _BELIEF_CACHE.clear()
+    _BELIEF_CACHE[cache_key] = res
+    return res
+
+
+def _compute_belief_summary_uncached(
+    obs: PlayerObservation,
+    cfg: GameConfig,
+    *,
+    infer_ally_signals: bool = True,
+) -> BeliefSummary:
+    """Calcul complet non mémoïsé de `BeliefSummary` exclusivement depuis `obs`."""
     n = obs.n_players
     p_max = cfg.p_max
     own_seat = obs.observer_seat

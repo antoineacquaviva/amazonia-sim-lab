@@ -1162,6 +1162,7 @@ _HEAVY_SUITE_PRIORITY_SEC: dict[str, int] = {
     "test_v7_3_sandbox_extensions.py": 52,
     "test_v7_4_sandbox_extensions.py": 45,
     "test_v7_4_paravent_coordination.py": 38,
+    "test_v7_4_consolidation_and_referentiel.py": 28,
     "test_v7_0_strategic_agency.py": 27,
     "test_lot5_human_and_b1_softmax.py": 25,
     "test_v7_0_invariants.py": 21,

@@ -973,37 +973,6 @@ def _make_regime_chooser(
     raise ValueError(f"Régime de coordination inconnu : {regime!r}")
 
 
-def _simulate_single_turn_from_3_1(
-    sim_state: GameState,
-    chooser: Callable[[GameState, DecisionRequest], Any],
-    *,
-    max_steps: int = 800,
-) -> tuple[int, int]:
-    """Déroule uniquement la fin du tour courant (`3.1 -> 6.3`) sur un clone pour mesurer l'impact
-    contrefactuel exact du réajustement `Réflexion -> Définitif` (arbres coupés & démontages Patron)."""
-    start_tour = sim_state.tour
-    trees_before = sim_state.total_arbres_plateau()
-    trk_cf = TelemetryTracker()
-    steps = 0
-    while True:
-        steps += 1
-        if steps > max_steps:
-            break
-        out = step_until_decision(sim_state, max_internal_steps=max_steps, telemetry=trk_cf)
-        if isinstance(out, GameOver):
-            break
-        if sim_state.tour > start_tour and sim_state.step in (STEP_2_1_DEF1, STEP_2_2_DEF2):
-            break
-        ch = chooser(sim_state, out)
-        apply_choice(sim_state, ch, telemetry=trk_cf)
-    # Note : si Ménage 6.1 a repoussé des arbres, `trk_cf.patron_dismantled_total` reste exact ;
-    # pour isoler les arbres coupés à la révélation/attaque, on lit les arbres perdus via `trk_cf` ou
-    # la variation avant repousse. Mesurons directement les arbres abattus durant le tour via le plateau
-    # juste avant 6.1 si possible, ou via un hook simple. Encore plus propre : suivons le minimum d'arbres
-    # atteint pendant le tour (avant toute repousse de l'étape 6) !
-    return max(0, trees_before - sim_state.total_arbres_plateau()), int(trk_cf.patron_dismantled_total)
-
-
 def _simulate_turn_cuts_and_dismantles_from_3_1(
     sim_state: GameState,
     chooser: Callable[[GameState, DecisionRequest], Any],
@@ -2136,7 +2105,6 @@ def _summarize_stratum_paired_records(
 
         turns_sum = 0
         asym_pt_sum = 0
-        asym_th_sum = 0
         asym_str_s_sum = 0
         asym_str_t_sum = 0
         asym_ext_s_sum = 0
@@ -2195,7 +2163,6 @@ def _summarize_stratum_paired_records(
 
                 turns_sum += int(row.get("turns_played", 0))
                 asym_pt_sum += int(row.get("asym_player_turns", 0))
-                asym_th_sum += int(row.get("asym_active_threats", 0))
                 asym_str_s_sum += int(row.get("asym_strict_seats", 0))
                 asym_str_t_sum += int(row.get("asym_strict_turns", 0))
                 asym_ext_s_sum += int(row.get("asym_ext_seats", 0))

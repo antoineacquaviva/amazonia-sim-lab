@@ -37,14 +37,36 @@ __all__ = (
     "build_prompt_gemini_markdown",
     "build_self_contained_digest",
     "build_tested_tiles_rules",
+    "compute_bots_code_fingerprint",
     "load_spec_bundle",
     "write_digest_and_prompt_files",
 )
 
 ROOT: Path = Path(__file__).resolve().parent.parent
+_SOURCE_REPO_ROOT: Path = ROOT
 DEFAULT_BUNDLE_PATH: Path = ROOT / "data" / "spec_bundle_v6_0.json"
 DEFAULT_DIGESTS_DIR: Path = ROOT / "data" / "digests"
 MAX_DIGEST_BYTES: int = 35_000
+
+
+def compute_bots_code_fingerprint(bots_dir: Path | None = None) -> dict[str, Any]:
+    """Calcule l'empreinte SHA-256 déterministe du code des bots (`bots/*.py`) pour traçabilité inter-campagnes."""
+    target_dir = bots_dir if bots_dir is not None else (_SOURCE_REPO_ROOT / "bots")
+    if not target_dir.is_dir():
+        return {"bots_sha256": "", "modules": {}}
+    overall = hashlib.sha256()
+    modules: dict[str, str] = {}
+    for py_path in sorted(target_dir.glob("*.py")):
+        if py_path.name == "__init__.py":
+            continue
+        raw = py_path.read_bytes().replace(b"\r\n", b"\n")
+        file_sha = hashlib.sha256(raw).hexdigest()
+        modules[py_path.stem] = file_sha[:12]
+        overall.update(py_path.name.encode("utf-8") + b"\0" + file_sha.encode("ascii") + b"\n")
+    return {
+        "bots_sha256": overall.hexdigest(),
+        "modules": modules,
+    }
 
 GEMINI_EDITORIAL_HEADER: str = (
     "Dossier de simulation Amazonia : Dernier Rempart — utilise les règles cœur et "
@@ -238,6 +260,7 @@ def build_active_core_rules(
         "source_studio_version": str(meta.get("source_studio_version", "v6.2")),
         "kernel_runtime_status": str(meta.get("kernel_runtime_status", "SEALED_V6_1_PENDING_CHANTIER_4")),
         "spec_bundle_sha256": bundle_sha256,
+        "bot_code_fingerprint": compute_bots_code_fingerprint(),
         "studio_sha256": studio_sha256,
         "chassis_canonique": chassis_canonique,
         "tactiques": list(spec_bundle.get("tactiques", [])),

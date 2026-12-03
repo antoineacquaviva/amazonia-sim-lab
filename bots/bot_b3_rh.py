@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from bots.b2_rollouts import determinize_state_from_obs
+from bots.b2_rollouts import determinize_state_from_obs, evaluate_turn_state_trees
 from bots.belief_and_ticks import (
     BeliefSummary,
     DecisionCallback,
@@ -49,25 +49,12 @@ from engine.state import (
     CHAMAN_NONE,
     CHAMAN_TAMBOUR,
     DEPOT_CAP,
-    EARLY_END_V7_3,
-    LISIERE_CONSTRUCTED,
-    MACHINE_ABATTEUSE,
-    MACHINE_BULLDOZER,
-    MACHINE_STATUS_RATISSAGE,
-    MACHINE_STATUS_RETIRED,
-    PIEGE_ACTIF,
-    REPOUSSE_MODE_PAID_2DEF,
     SOMMEIL_CLOSING_ASAP,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
-    TILE_REPOUSSE_SPEC,
-    TRACK_LEN,
     GameConfig,
     GameState,
     PlayerObservation,
-    ignores_blue_in_charge_mode,
-    is_eveil_rooted_mode,
-    is_reve_code,
     is_v7_4_early_end_mode,
 )
 
@@ -78,6 +65,20 @@ __all__ = (
     "evaluate_horizon_state",
     "play_game_b3",
 )
+
+# Quantiles bilatéraux exacts t_{0.975, df} de Student pour m = 2..11 mondes (df = 1..10)
+_STUDENT_T_95_BY_DF: dict[int, float] = {
+    1: 12.706,
+    2: 4.303,
+    3: 3.182,
+    4: 2.776,
+    5: 2.571,
+    6: 2.447,
+    7: 2.365,
+    8: 2.306,
+    9: 2.262,
+    10: 2.228,
+}
 
 
 def _gameover_utility(res: GameOver, cfg: GameConfig | None = None) -> float:
@@ -100,140 +101,14 @@ def _gameover_utility(res: GameOver, cfg: GameConfig | None = None) -> float:
 
 
 def evaluate_horizon_state(state: GameState) -> float:
-    """Potentiel heuristique dense d'une feuille Rolling Horizon non terminale."""
+    """Espérance calibrée du ratio d'arbres finaux `[0, 1]` d'une feuille Rolling Horizon non terminale.
+
+    Partage la même échelle physique que `_gameover_utility` (`evaluate_turn_state_trees / total_init`),
+    éliminant tout biais de procrastination entre fin anticipée et feuille non terminale.
+    """
     cfg = state.cfg
-    n = cfg.n_players
-    p_max = cfg.p_max
-    init_trees_per_ray = sum(cfg.dotation_arbres)
-    total_init = max(1, n * init_trees_per_ray)
-
-    tree_ratio = state.total_arbres_plateau() / total_init
-
-    # Pression des machines actives et jetons Puissance
-    danger = 0.0
-    blue_w = (
-        0.55
-        if (ignores_blue_in_charge_mode(cfg.charge_mode) and state.tour <= 4)
-        else 1.0
-    )
-    for r in range(n):
-        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            pos, st, _ = state.get_machine_pos_status(r, mt)
-            if st == MACHINE_STATUS_RETIRED or pos == 0:
-                continue
-            rouges = state.get_machine_effective_rouges(r, mt)
-            _, bleus = state.get_machine_tokens(r, mt)
-            net_pow = max(0.0, float(rouges) - blue_w * float(bleus))
-            depth_w = pos / p_max
-            rat_pen = 0.018 if st == MACHINE_STATUS_RATISSAGE else 0.0
-            danger += 0.012 * depth_w + 0.008 * net_pow + rat_pen
-
-    # Actifs défensifs, dilution Sabotage/Écaille et progression coopérative sur le plateau
-    assets = 0.0
-    rem_turns = max(0, 8 - state.tour)
-    sab_tot = min(
-        6,
-        state.sabotage_deck_count
-        + state.sabotage_pending_count
-        + state.ecaille_deck_count
-        + state.ecaille_pending_count,
-    )
-    if sab_tot > 0 and rem_turns > 0:
-        assets += 0.0055 * rem_turns * sab_tot
-    if state.get_croc_parcel() is not None and rem_turns > 0:
-        assets += 0.008
-    if state.get_duel_state()[0] == 2 and rem_turns > 0:
-        assets += 0.006
-    for r in range(n):
-        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            pos, st, _ = state.get_machine_pos_status(r, mt)
-            if st == MACHINE_STATUS_RETIRED or pos == 0:
-                continue
-            if rem_turns > 0 and state.has_machine_alteration(r, mt):
-                assets += 0.012
-
-    for r in range(n):
-        for p in range(1, p_max + 1):
-            if state.get_parcel_piege(r, p) == PIEGE_ACTIF:
-                assets += 0.0065
-            ins = state.get_parcel_insectes(r, p)
-            if ins > 0:
-                assets += 0.003 * min(3, ins)
-
-    if cfg.mode >= 2:
-        rem_sch_by_ray = [
-            sum(
-                state.get_parcel_souches(r_s, p_s)
-                for p_s in range(1, p_max + 1)
-                if not state.is_route_forestiere(r_s, p_s)
-            )
-            for r_s in range(n)
-        ]
-        paid_recall_mode = cfg.repousse_mode == REPOUSSE_MODE_PAID_2DEF
-        for slot_idx in range(2 * n):
-            st_l, _ = state.get_lisiere_tile_state(slot_idx)
-            if st_l == LISIERE_CONSTRUCTED:
-                assets += 0.012
-            elif state.is_slot_rooted(slot_idx):
-                tid_rt = cfg.lisiere_slots[slot_idx]
-                motif, orig_p, vois_p = TILE_REPOUSSE_SPEC[tid_rt]
-                a_orig = 2 if motif == "[2]" else 1
-                a_vois = 1 if motif == "[1+1]" else 0
-                s_orig = cfg.seat_of_peuple(orig_p)
-                s_vois = cfg.seat_of_peuple(vois_p)
-                if paid_recall_mode:
-                    take_o = min(rem_sch_by_ray[s_orig], a_orig) if s_orig is not None else 0
-                    if s_orig is not None:
-                        rem_sch_by_ray[s_orig] -= take_o
-                    take_v = (
-                        min(rem_sch_by_ray[s_vois], a_vois)
-                        if (a_vois > 0 and s_vois is not None)
-                        else 0
-                    )
-                    if a_vois > 0 and s_vois is not None:
-                        rem_sch_by_ray[s_vois] -= take_v
-                    assets += 0.92 * float(take_o + take_v) / float(total_init)
-                else:
-                    sch_o = rem_sch_by_ray[s_orig] if s_orig is not None else 0
-                    sch_v = rem_sch_by_ray[s_vois] if s_vois is not None else 0
-                    assets += 0.016 * float(min(sch_o, a_orig) + min(sch_v, a_vois))
-        post_ev = state.post_early_victory
-        if is_v7_4_early_end_mode(cfg.early_end_mode):
-            req_som = cfg.sommeil_required_reves()
-            if (not post_ev) and req_som > 0 and rem_turns > 0:
-                rt_r = state.count_rooted_reves()
-                assets += 0.012 * min(rt_r, req_som)
-                if rt_r < req_som:
-                    for rk in range(TRACK_LEN):
-                        if is_reve_code(state.get_tactique_at_rank(rk)):
-                            assets += (0.014 if rk == 0 else 0.010 * (TRACK_LEN - rk) / TRACK_LEN)
-        else:
-            sommeil_open = (not post_ev) and (
-                cfg.early_end_mode != EARLY_END_V7_3 or state.count_rooted_reves() == 0
-            )
-            if sommeil_open:
-                for rk in range(TRACK_LEN):
-                    code = state.get_tactique_at_rank(rk)
-                    if is_reve_code(code):
-                        assets += 0.010 * (TRACK_LEN - rk) / TRACK_LEN
-        if cfg.nb_animaux_sauvages >= 1:
-            g_cnt = state.count_gardiens_on_track()
-            if is_eveil_rooted_mode(cfg.early_end_mode):
-                if g_cnt >= 1:
-                    assets += min(0.018, 0.006 * g_cnt)
-                if not post_ev and rem_turns > 0:
-                    rt_g = state.count_rooted_gardiens()
-                    req_ev = cfg.nb_animaux_sauvages + 1
-                    assets += 0.008 * min(rt_g, req_ev)
-                    if rt_g >= req_ev:
-                        assets += 0.015
-            else:
-                if g_cnt >= 1:
-                    assets += min(0.015 if post_ev else 0.030, (0.005 if post_ev else 0.010) * g_cnt)
-                if (not post_ev) and g_cnt >= cfg.nb_animaux_sauvages + 1 and rem_turns > 0:
-                    assets += 0.015
-
-    return tree_ratio + assets - danger
+    total_init = max(1, cfg.n_players * sum(cfg.dotation_arbres))
+    return evaluate_turn_state_trees(state) / float(total_init)
 
 
 def _rollout_horizon_b2(
@@ -274,13 +149,23 @@ def _rollout_horizon_b2(
         apply_choice(sim_state, choice)
 
 
+def _unwrap_step2_option_target(opt: Any, is_first: bool) -> tuple[tuple[Any, ...], float]:
+    """Extrait la cible élémentaire `('FORET'|'LISIERE'|'DEPOT'|'REVE_ACTIVATION', ...)` et la pénalité de face."""
+    if is_first:
+        return (opt if isinstance(opt, tuple) else ("UNKNOWN",)), 0.0
+    if isinstance(opt, tuple) and len(opt) >= 2 and isinstance(opt[1], tuple):
+        pen = -15.0 if opt[0] == "POSER_DEFINITIF" else 0.0
+        return opt[1], pen
+    return (opt if isinstance(opt, tuple) else ("UNKNOWN",)), 0.0
+
+
 def _rank_candidates_for_b3(
     obs: PlayerObservation,
     decision: DecisionRequest,
     cfg: GameConfig,
     max_candidates: int,
 ) -> tuple[Any, ...]:
-    """Pré-trie les options légales avec l'heuristique B2 pour borner le facteur de branchement."""
+    """Pré-trie les options légales avec B2 (avec stratification tactique/stratégique en Étape 2)."""
     opts = decision.options
     if len(opts) <= max_candidates:
         return opts
@@ -288,27 +173,43 @@ def _rank_candidates_for_b3(
     b2_fav = BotB2.choose(obs, decision, cfg)
     if decision.decision_type in (DEC_POSE_DEFENSEUR_1, DEC_POSE_DEFENSEUR_2):
         belief: BeliefSummary = build_belief_summary(obs, cfg)
-        is_def2 = decision.decision_type == DEC_POSE_DEFENSEUR_2
-        scored = sorted(
-            enumerate(opts),
-            key=lambda iv: (
-                -score_target_b2(obs, cfg, belief, iv[1], is_def2),
-                int(
-                    rand_u64(
-                        cfg.exp_seed,
-                        cfg.rep_id,
-                        SRC_BOT_TIEBREAK,
-                        obs.tour,
-                        obs.observer_seat,
-                        iv[0],
-                    )
-                    & 0xFFFF
-                ),
-            ),
-        )
-        picked = [opt for _, opt in scored[:max_candidates]]
+        is_first = decision.decision_type == DEC_POSE_DEFENSEUR_1
+
+        scored_items: list[tuple[float, int, Any, str]] = []
+        for idx_o, opt in enumerate(opts):
+            tgt, face_pen = _unwrap_step2_option_target(opt, is_first)
+            if not is_first and cfg.max_revision_passes <= 0:
+                face_pen = 0.0
+            sc = score_target_b2(obs, cfg, belief, tgt, is_first) + face_pen
+            tb = int(
+                rand_u64(
+                    cfg.exp_seed,
+                    cfg.rep_id,
+                    SRC_BOT_TIEBREAK,
+                    obs.tour,
+                    obs.observer_seat,
+                    idx_o,
+                )
+                & 0xFFFF
+            )
+            fam = str(tgt[0]) if tgt else "OTHER"
+            scored_items.append((sc, tb, opt, fam))
+
+        scored_items.sort(key=lambda item: (-item[0], item[1]))
+        picked = [item[2] for item in scored_items[:max_candidates]]
+        picked_fams = [item[3] for item in scored_items[:max_candidates]]
+
+        # Stratification : si tous les candidats retenus sont en FORET, injecter le meilleur levier hors-FORET compétitif
+        if max_candidates >= 3 and all(f == "FORET" for f in picked_fams):
+            top_sc = scored_items[0][0]
+            for sc_alt, _tb_alt, opt_alt, fam_alt in scored_items[max_candidates:]:
+                if fam_alt in ("LISIERE", "REVE_ACTIVATION", "DEPOT") and (top_sc - sc_alt) <= 140.0:
+                    picked[-1] = opt_alt
+                    break
+
         if b2_fav not in picked:
-            picked[-1] = b2_fav
+            rep_slot = -1 if len(picked) < 2 or picked[-1] != b2_fav else -2
+            picked[rep_slot] = b2_fav
         return tuple(picked)
 
     # Pour les autres décisions à large éventail : inclure le favori B2 + sous-ensemble déterministe
@@ -331,16 +232,16 @@ def _rank_candidates_for_b3(
 
 
 def _paired_margin_separated(diffs: list[float], threshold: float) -> bool:
-    """Vrai si la marge CRN appariée entre top-2 dépasse à la fois le seuil et 1,96 * SE."""
+    """Vrai si la marge CRN appariée entre top-2 dépasse à la fois `threshold` et `t_{0.975, m-1} * SE`."""
     m = len(diffs)
-    if m == 0:
+    if m < 2:
         return False
     mean_d = sum(diffs) / float(m)
-    if m == 1:
-        return abs(mean_d) >= threshold
     var_d = sum((d - mean_d) ** 2 for d in diffs) / float(m - 1)
     se_d = math.sqrt(var_d / float(m))
-    return abs(mean_d) > max(threshold, 1.96 * se_d)
+    df = m - 1
+    t_crit = _STUDENT_T_95_BY_DF.get(df, 1.96 + 2.4 / float(df))
+    return abs(mean_d) > max(threshold, t_crit * se_d)
 
 
 class BotB3:

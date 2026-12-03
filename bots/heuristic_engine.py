@@ -1621,18 +1621,27 @@ def _choose_policy(
         )
     else:
         scorer = score_target_b1
-    belief = build_belief_summary(obs, cfg, infer_ally_signals=infer_ally_signals)
+    belief_box: list[BeliefSummary | None] = [None]
+
+    def _bel() -> BeliefSummary:
+        b_cur = belief_box[0]
+        if b_cur is None:
+            b_cur = build_belief_summary(obs, cfg, infer_ally_signals=infer_ally_signals)
+            belief_box[0] = b_cur
+        return b_cur
 
     if dtype == DEC_POSE_DEFENSEUR_1:
-        scores_1 = [scorer(obs, cfg, belief, opt, True) for opt in opts]
+        b_now = _bel()
+        scores_1 = [scorer(obs, cfg, b_now, opt, True) for opt in opts]
         return opts[softmax_select_index(scores_1, eff_tau, cfg, obs, 1)]
 
     if dtype == DEC_POSE_DEFENSEUR_2:
+        b_now = _bel()
         prefer_kind = "POSER_REFLEXION" if cfg.max_revision_passes > 0 else "POSER_DEFINITIF"
         filtered = [o for o in opts if o[0] == prefer_kind]
         if not filtered:
             filtered = list(opts)
-        scores_2 = [scorer(obs, cfg, belief, opt[1], False) for opt in filtered]
+        scores_2 = [scorer(obs, cfg, b_now, opt[1], False) for opt in filtered]
         return filtered[softmax_select_index(scores_2, eff_tau, cfg, obs, 2)]
 
     if dtype == DEC_REVISION_DEFENSEUR_2:
@@ -1646,7 +1655,8 @@ def _choose_policy(
                 break
         if not move_opts:
             return keep_opt if keep_opt is not None else opts[0]
-        scores_rev = [scorer(obs, cfg, belief, mv[1], False) for mv in move_opts]
+        b_now = _bel()
+        scores_rev = [scorer(obs, cfg, b_now, mv[1], False) for mv in move_opts]
         pick_r = softmax_select_index(scores_rev, eff_tau, cfg, obs, 20 + pass_idx)
         if scores_rev[pick_r] > 520.0 + eps:
             return move_opts[pick_r]
@@ -1778,7 +1788,7 @@ def _choose_policy(
                 for c_q in range(2, TRACK_LEN + 1)
             )
             rank2_ready = obs.reve_at_case(2) > 0 and obs.reve_at_case(1) == 0
-            if has_glidable_reve and (belief.drew_sabotage_or_none or rank2_ready):
+            if has_glidable_reve and (rank2_ready or _bel().drew_sabotage_or_none):
                 return CHAMAN_CHANT
         if CHAMAN_TAMBOUR in opts:
             return CHAMAN_TAMBOUR
@@ -1792,28 +1802,29 @@ def _choose_policy(
         if (
             duel_st != DUEL_TERRITOIRE_TENU
             and "POSER_DUEL_DEFI" in opts
-            and (belief.parcel_strike_prob[idx_d] >= 0.15 or duel_st == 0)
+            and (duel_st == 0 or _bel().parcel_strike_prob[idx_d] >= 0.15)
         ):
             return "POSER_DUEL_DEFI"
         return "PASSER" if "PASSER" in opts else opts[0]
 
     if dtype == DEC_OISEAU_VIGIE_2:
-        cand_v = select_best_vigie_target(obs, cfg, belief, allowed_opts=opts)
+        cand_v = select_best_vigie_target(obs, cfg, _bel(), allowed_opts=opts)
         if cand_v in opts:
             return cand_v
         return "PASSER" if "PASSER" in opts else opts[0]
 
     if dtype == DEC_REPTILE_POSE_CROC_3_2:
+        b_now = _bel()
 
         def _croc_sc(rp: tuple[int, int]) -> tuple[float, int]:
             r_c, p_c = int(rp[0]), int(rp[1])
             idx_c = r_c * MAX_P + (p_c - 1)
             defs_c = obs.parcel_defenseurs(r_c, p_c) + obs.parcel_insectes(r_c, p_c)
-            seuil_c = belief.parcel_expected_seuil[idx_c]
+            seuil_c = b_now.parcel_expected_seuil[idx_c]
             uncovered = 140.0 if defs_c < seuil_c else 15.0
             no_trap = 80.0 if obs.parcel_piege(r_c, p_c) == PIEGE_AUCUN else 10.0
             arbres_c = obs.parcel_arbres(r_c, p_c) * 45.0
-            bulldo_b = 75.0 * belief.parcel_bulldo_prob[idx_c]
+            bulldo_b = 75.0 * b_now.parcel_bulldo_prob[idx_c]
             nid_b = 55.0 if obs.parcel_has_nid(r_c, p_c) else 0.0
             return (
                 uncovered + no_trap + arbres_c + bulldo_b + nid_b,
@@ -1918,12 +1929,13 @@ def _choose_policy(
         return best_rt
 
     if dtype == DEC_EFFET_TUILE:
-        scores_e = [_score_effect_option(obs, cfg, belief, decision, opt, is_b2=is_b2) for opt in opts]
+        b_now = _bel()
+        scores_e = [_score_effect_option(obs, cfg, b_now, decision, opt, is_b2=is_b2) for opt in opts]
         return opts[softmax_select_index(scores_e, eff_tau, cfg, obs, 7)]
 
     if dtype == DEC_ORDRE_CONSTRUCTION_3_1:
         res_val, trig_vals = (
-            _compute_b2_resource_and_trigger_values(obs, cfg, belief)
+            _compute_b2_resource_and_trigger_values(obs, cfg, _bel())
             if is_b2
             else ({}, (20.0,) * 6)
         )
@@ -1979,11 +1991,12 @@ def _choose_policy(
         has_deep_nid_already = any(
             obs.parcel_has_nid(rq, p_max_n) for rq in range(obs.n_players)
         )
+        b_now = _bel()
 
         def _nid_parcel_sc(rp: tuple[int, int]) -> tuple[float, int]:
             r_n, p_n = int(rp[0]), int(rp[1])
             idx = r_n * MAX_P + (p_n - 1)
-            safety = -155.0 * belief.parcel_strike_prob[idx]
+            safety = -155.0 * b_now.parcel_strike_prob[idx]
             intact_b = (125.0 if place_tid == "M1" else 45.0) if obs.parcel_souches(r_n, p_n) == 0 else 0.0
             # Alimenter le front (p=4 atteint p=3, 4, 5 !) au lieu de tout empiler sur p=5
             if p_n == p_max_n - 1:
@@ -2011,19 +2024,21 @@ def _choose_policy(
         return max(opts, key=_nid_parcel_sc)
 
     if dtype == DEC_LIBERATION_BATISSEUR_3_1:
+        b_now = _bel()
 
         def _lib_sc(opt: tuple[int, int, int, int]) -> tuple[float, int]:
             _, _, r_l, p_l = opt
-            sc = scorer(obs, cfg, belief, ("FORET", int(r_l), int(p_l)), False)
+            sc = scorer(obs, cfg, b_now, ("FORET", int(r_l), int(p_l)), False)
             return (sc, _tiebreak(cfg, obs, int(r_l) * 10 + int(p_l), 5))
 
         return max(opts, key=_lib_sc)
 
     if dtype == DEC_LIBERATION_DEPOT_3_1:
+        b_now = _bel()
 
         def _lib_dep_sc(opt: tuple[int, int]) -> tuple[float, int]:
             r_l, p_l = int(opt[0]), int(opt[1])
-            sc = scorer(obs, cfg, belief, ("FORET", r_l, p_l), False)
+            sc = scorer(obs, cfg, b_now, ("FORET", r_l, p_l), False)
             return (sc, _tiebreak(cfg, obs, r_l * 10 + p_l, 6))
 
         return max(opts, key=_lib_dep_sc)

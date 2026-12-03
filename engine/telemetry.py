@@ -1,31 +1,48 @@
-"""Collecteur léger des 4 capteurs cognitifs, de l'attribution défensive et du Rasoir d'Ockham (100 % stdlib PyPy 3.11)."""
+"""Collecteur léger des capteurs cognitifs, d'attribution défensive, du Rasoir d'Ockham et du Référentiel v7.4 (100 % stdlib PyPy 3.11)."""
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
-from typing import NamedTuple
+from typing import NamedTuple, Protocol, runtime_checkable
 
 from engine.primitives import GameOver
 from engine.state import (
     CARD_ECAILLE,
     CARD_NONE,
     CARD_SABOTAGE,
+    LISIERE_CONSTRUCTED,
+    LISIERE_ROOTED,
+    LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
+    MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RATISSAGE,
     MACHINE_STATUS_RETIRED,
+    PATRON_CASE_GENERAL,
+    PATRON_EXTRA_SEAT,
     PIEGE_ACTIF,
     STEP_1_2_DEAL,
+    STEP_2_1_DEF1,
+    STEP_3_2_REVEAL,
     STEP_5_1_TACTIQUES,
+    STEP_5_3_END_CHECK,
     STEP_6_2_EVOLUTION,
     STEP_6_3_END_TURN,
     STEP_GAME_OVER,
     TILE_R_BASE,
+    TILE_REPOUSSE_SPEC,
     TRACK_LEN,
     TRIG_ALERTE,
     TRIG_PARADE,
+    GameConfig,
     GameState,
+    ignores_blue_in_charge_mode,
+    is_eveil_rooted_mode,
     is_reve_code,
+    is_tactique_charge,
+    is_tactique_code,
+    unpack_machine_card,
 )
 
 __all__ = (
@@ -35,8 +52,12 @@ __all__ = (
     "REVEIL_ANATOMY_FIELDS",
     "V6_METRICS_FIELDS",
     "EditedHorizonSnapshot",
+    "TelemetryProtocol",
     "TelemetrySummary",
     "TelemetryTracker",
+    "V74TelemetrySummary",
+    "audit_physical_table_state",
+    "compute_physical_table_state_hash",
     "count_active_transient_modifiers",
 )
 
@@ -308,6 +329,138 @@ def count_active_transient_modifiers(state: GameState) -> int:
             active += 1
 
     return active
+
+
+def compute_physical_table_state_hash(state: GameState) -> str:
+    """Calcule l'empreinte SHA-256 canonique de l'état physique visible sur la table (`M11.1`).
+
+    Ne lit exclusivement que des composantes matérialisées par un jeton, pion, dé, tuile ou marqueur
+    physique du jeu édité (aucun tampon caché ni ordre du sac opaque).
+    """
+    cfg = state.cfg
+    n = cfg.n_players
+    p_max = cfg.p_max
+    parts: list[str] = [
+        (
+            f"T{state.tour}:S{state.step}:C{state.coordonnateur}:PO{int(state.paravents_ouverts)}:"
+            f"MT{int(state.tour_marker_tilted)}:PEV{int(state.post_early_victory)}"
+        ),
+        (
+            f"BAG:{state.sabotage_deck_count}:{state.sabotage_pending_count}:"
+            f"{state.ecaille_deck_count}:{state.ecaille_pending_count}:"
+            f"DEP:{state.depot_sabotage_stock}:{state.depot_insects}:{state.get_depot_total_occupancy()}"
+        ),
+        (
+            f"ACC:{state.get_croc_parcel()}:{state.get_duel_state()}:{state.get_vigie_signal()}:"
+            f"{state.get_humain_chaman_archetype(0)}:{state.get_humain_chaman_archetype(1)}"
+        ),
+    ]
+    for r in range(n):
+        for p in range(1, p_max + 1):
+            parts.append(
+                f"F{r}.{p}:{state.get_parcel_arbres(r, p)}:{state.get_parcel_souches(r, p)}:"
+                f"{state.get_parcel_insectes(r, p)}:{state.get_parcel_piege(r, p)}:"
+                f"{state.get_parcel_defenseurs(r, p)}:{int(state.is_route_forestiere(r, p))}"
+            )
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            pos_m, st_m, _ = state.get_machine_pos_status(r, mt)
+            rg_m, bl_m = state.get_machine_tokens(r, mt)
+            parts.append(
+                f"M{r}.{mt}:{pos_m}:{st_m}:{rg_m}:{bl_m}:"
+                f"{int(state.has_machine_alteration(r, mt))}:"
+                f"{int(state.is_machine_etouffee_this_turn(r, mt))}"
+            )
+    if cfg.mode >= 2:
+        for sl in range(2 * n):
+            st_l, nb_l = state.get_lisiere_tile_state(sl)
+            parts.append(f"L{sl}:{st_l}:{nb_l}:{int(state.is_slot_rooted(sl))}")
+        for c_num in range(1, TRACK_LEN + 1):
+            g_num, g_tilt = state.get_gardien_at_case(c_num)
+            parts.append(
+                f"K{c_num}:{g_num}:{int(g_tilt)}:{state.get_tactique_at_rank(c_num - 1)}:"
+                f"{state.get_bugs_at_case(c_num)}"
+            )
+        for nid_num in range(1, 6):
+            parts.append(f"N{nid_num}:{state.get_nid_position(nid_num)}")
+    for s in range(n):
+        parts.append(
+            f"D{s}:{state.get_player_def_loc_raw(s, 0)}:{int(state.is_defender_couche(s, 0))}:"
+            f"{state.get_player_def_loc_raw(s, 1)}:{int(state.is_defender_couche(s, 1))}:"
+            f"{int(state.is_player_def2_definitif(s))}"
+        )
+    return hashlib.sha256("|".join(parts).encode("utf-8")).hexdigest()
+
+
+def audit_physical_table_state(state: GameState) -> int:
+    """Vérifie à une frontière de tour (`2.1` ou `6.3`) l'absence totale d'état caché hors table (`M11.1`).
+
+    Retourne le nombre d'anomalies détectées (`0` = conformité physique 100 %).
+    """
+    return count_active_transient_modifiers(state)
+
+
+@dataclass(frozen=True, slots=True)
+class V74TelemetrySummary:
+    """Synthèse immuable des nouveaux capteurs du Référentiel consolidé v7.4 (`I1..I11`)."""
+
+    table_audit_checks: int
+    table_audit_violations: int
+    phys_ops_by_turn: tuple[int, ...]
+    op_duo_1p1: int
+    op_solo_2p0: int
+    parries_multi_peuple: int
+    parries_parcel_total: int
+    def2_international: int
+    def2_foret_allied_ray: int
+    def2_foret_total: int
+    def2_total_placed: int
+    orphan_1_2_total: int
+    tile_constructions: tuple[tuple[str, int], ...]
+    tile_rooted_counts: tuple[tuple[str, int], ...]
+    tile_springboard_counts: tuple[tuple[str, int], ...]
+    repousse_printed_cap_total: int
+    clock_icon_turns_lit: tuple[int, ...]
+    clock_turns_observed: int
+    causal_combos: int
+    blank_tile_activations: int
+    active_turns_act1: int
+    active_turns_act2: int
+    raw_pressure_act1: float
+    raw_pressure_act2: float
+    strike_seuil_sum_act1: float
+    strike_seuil_cnt_act1: int
+    strike_seuil_sum_act2: float
+    strike_seuil_cnt_act2: int
+    razor_margin_strikes: int
+    evaluated_parcel_strikes: int
+    unpredictable_0b_cuts: int
+    second_strike_couche_exposures: int
+    routes_end_total: int
+    routes_p5_end: int
+    simultaneous_sommeil_eveil: int
+    eveil_quota_turns: int
+    eveil_zero_breach_given_quota_turns: int
+    reve_slides_total: int
+    reve_turns_on_track: int
+    reves_reached_rank1_count: int
+    trees_end_t4: int
+    t4_observed: bool
+
+
+@runtime_checkable
+class TelemetryProtocol(Protocol):
+    """Protocole structurel formel pour l'instrumentation télémétrique du noyau et des bots."""
+
+    def record_physical_ops(self, state: GameState, count: int) -> None: ...
+    def record_player_decision(self, state: GameState, seat: int) -> None: ...
+    def record_tile_activation(self, slot_id: str, count: int = 1) -> None: ...
+    def on_step_transition(self, state: GameState, prev_step: int, next_step: int) -> None: ...
+    def on_step2_def1_placed(self, target_kind: str) -> None: ...
+    def on_step2_revision_moved(self) -> None: ...
+    def on_step2_locked_summary(self, state: GameState) -> None: ...
+    def on_end_turn(self, state: GameState, *, game_over: bool) -> None: ...
+    def on_game_over_ratio(self, state: GameState, *, cause: str, ratio_arbres: float) -> None: ...
+    def summary(self) -> TelemetrySummary: ...
 
 
 class TelemetrySummary(NamedTuple):
@@ -776,6 +929,69 @@ class TelemetryTracker:
     post_exploit_same_cause_reappeared: bool = False
     post_exploit_any_window_broke_once: bool = False
     post_exploit_any_window_reappeared: bool = False
+    # Capteurs consolidés du Référentiel v7.4 (I1..I11, 0 modification du noyau scellé)
+    _active_cfg: GameConfig | None = None
+    v74_table_audit_checks: int = 0
+    v74_table_audit_violations: int = 0
+    v74_phys_ops_by_turn: list[int] = field(default_factory=list)
+    v74_op_duo_1p1: int = 0
+    v74_op_solo_2p0: int = 0
+    v74_parries_multi_peuple: int = 0
+    v74_parries_parcel_total: int = 0
+    v74_def2_international: int = 0
+    v74_def2_foret_allied_ray: int = 0
+    v74_def2_foret_total: int = 0
+    v74_def2_total_placed: int = 0
+    v74_orphan_1_2_total: int = 0
+    tile_constructions: dict[str, int] = field(default_factory=dict)
+    tile_rooted_counts: dict[str, int] = field(default_factory=dict)
+    tile_springboard_counts: dict[str, int] = field(default_factory=dict)
+    v74_repousse_printed_cap_total: int = 0
+    v74_clock_icon_turns_lit: list[int] = field(default_factory=lambda: [0] * 6)
+    v74_clock_turns_observed: int = 0
+    v74_causal_combos: int = 0
+    v74_blank_tile_activations: int = 0
+    v74_active_turns_act1: int = 0
+    v74_active_turns_act2: int = 0
+    v74_raw_pressure_act1: float = 0.0
+    v74_raw_pressure_act2: float = 0.0
+    v74_strike_seuil_sum_act1: float = 0.0
+    v74_strike_seuil_cnt_act1: int = 0
+    v74_strike_seuil_sum_act2: float = 0.0
+    v74_strike_seuil_cnt_act2: int = 0
+    v74_razor_margin_strikes: int = 0
+    v74_evaluated_parcel_strikes: int = 0
+    v74_unpredictable_0b_cuts: int = 0
+    v74_second_strike_couche_exposures: int = 0
+    v74_routes_end_total: int = 0
+    v74_routes_p5_end: int = 0
+    v74_simultaneous_sommeil_eveil: int = 0
+    v74_eveil_quota_turns: int = 0
+    v74_eveil_zero_breach_given_quota_turns: int = 0
+    v74_reve_slides_total: int = 0
+    v74_reve_turns_on_track: int = 0
+    v74_reves_reached_rank1_mask: int = 0
+    v74_trees_end_t4: int = 0
+    v74_t4_observed: bool = False
+    _v74_rooted_seen_mask: int = 0
+    _turn_pre31_lisiere: tuple[int, ...] = ()
+    _turn_parcel_seat_masks: tuple[int, ...] = ()
+    _turn_standing_defs_pre5: tuple[tuple[int, int, int, int], ...] = ()
+    _turn_pre5_trees: int = 0
+    _turn_reve_ranks_start: tuple[tuple[int, int], ...] = ()
+
+    def _record_newly_rooted_tile(self, tid: str, slot_idx: int) -> None:
+        bit = 1 << slot_idx
+        if self._v74_rooted_seen_mask & bit:
+            return
+        self._v74_rooted_seen_mask |= bit
+        self.tile_rooted_counts[tid] = self.tile_rooted_counts.get(tid, 0) + 1
+        if self.tile_activations.get(tid, 0) == 0:
+            self.tile_springboard_counts[tid] = self.tile_springboard_counts.get(tid, 0) + 1
+        spec = TILE_REPOUSSE_SPEC.get(tid)
+        if spec is not None:
+            motif = spec[0]
+            self.v74_repousse_printed_cap_total += 1 if motif == "[1]" else 2
 
     def on_patron_oiseau_choice(self, *, kept: bool, tour: int) -> None:
         """Enregistre le choix de l'Oiseau lorsqu'il consulte Le Patron parmi ses 2 jetons."""
@@ -940,6 +1156,13 @@ class TelemetryTracker:
         """Incrémente le compteur d'activations réelles pour l'emplacement `slot_id`."""
         if count > 0 and slot_id:
             self.tile_activations[slot_id] = self.tile_activations.get(slot_id, 0) + count
+            if (
+                slot_id != "SLOT_BUG_CERVEAU"
+                and self._active_cfg is not None
+                and self._active_cfg.mode >= 3
+                and self._active_cfg.profile_for_slot(slot_id) is None
+            ):
+                self.v74_blank_tile_activations += count
 
     def _snapshot_pre_step5(self, state: GameState) -> None:
         n = state.cfg.n_players
@@ -1236,27 +1459,319 @@ class TelemetryTracker:
 
     def on_step2_locked_summary(self, state: GameState) -> None:
         """Enregistre la distribution finale des 2es Défenseurs verrouillés à la sortie de 2.2."""
+        self._active_cfg = state.cfg
         if self._turn_step2_moved:
             self.dil_step2_turns_with_move += 1
         else:
             self.dil_step2_turns_zero_move += 1
         self._turn_step2_moved = False
-        for s in range(state.cfg.n_players):
+        n = state.cfg.n_players
+        lisiere_seats: dict[int, list[int]] = {}
+        depot_seats: list[int] = []
+        parcel_masks = [0] * 30
+
+        for s in range(n):
+            for def_idx in (0, 1):
+                raw_d = state.get_player_def_loc_raw(s, def_idx)
+                if raw_d == 0:
+                    continue
+                k_d, a_d, b_d, _c_d = state.decode_def_loc(raw_d)
+                if k_d == "FORET" and 0 <= int(a_d) < 6 and 1 <= int(b_d) <= 5:
+                    parcel_masks[int(a_d) * 5 + (int(b_d) - 1)] |= 1 << s
+                elif k_d == "LISIERE":
+                    lisiere_seats.setdefault(int(a_d), []).append(s)
+                elif k_d == "DEPOT":
+                    depot_seats.append(s)
+
             raw = state.get_player_def_loc_raw(s, 1)
             if raw == 0:
                 continue
-            kind, _a, _b, _c = state.decode_def_loc(raw)
+            kind, a2, _b2, _c2 = state.decode_def_loc(raw)
             if kind == "FORET":
                 self.dil_def2_foret += 1
+                if not state.post_early_victory:
+                    self.v74_def2_total_placed += 1
+                    self.v74_def2_foret_total += 1
+                    if int(a2) != s:
+                        self.v74_def2_foret_allied_ray += 1
+                        self.v74_def2_international += 1
             elif kind == "LISIERE":
                 self.dil_def2_lisiere += 1
+                if not state.post_early_victory:
+                    self.v74_def2_total_placed += 1
             elif kind == "DEPOT":
                 self.dil_def2_depot += 1
                 self.dil_def2_furtivite += 1
+                if not state.post_early_victory:
+                    self.v74_def2_total_placed += 1
             elif kind in ("REVE_ACTIVATION", "REVE_ACTIVATION_CONSUMED"):
                 self.dil_def2_reve += 1
+                if not state.post_early_victory:
+                    self.v74_def2_total_placed += 1
             elif kind == "IMPASSE":
                 self.ok_impasse_totale += 1
+
+        self._turn_parcel_seat_masks = tuple(parcel_masks)
+        if state.cfg.mode >= 2:
+            self._turn_pre31_lisiere = tuple(
+                state.get_lisiere_tile_state(sl)[0] for sl in range(2 * n)
+            )
+            if not state.post_early_victory:
+                for sl in range(2 * n):
+                    st_l, nb_l = state.get_lisiere_tile_state(sl)
+                    occ_s = lisiere_seats.get(sl, [])
+                    if len(occ_s) >= 2:
+                        if occ_s[0] != occ_s[1]:
+                            self.v74_op_duo_1p1 += 1
+                            for s_chk in (occ_s[0], occ_s[1]):
+                                r2_chk = state.get_player_def_loc_raw(s_chk, 1)
+                                if r2_chk != 0:
+                                    k2_c, a2_c, _, _ = state.decode_def_loc(r2_chk)
+                                    if k2_c == "LISIERE" and int(a2_c) == sl:
+                                        self.v74_def2_international += 1
+                        else:
+                            self.v74_op_solo_2p0 += 1
+                    elif nb_l == 1 and state.cfg.can_place_defender_on_lisiere_status(st_l):
+                        self.v74_orphan_1_2_total += 1
+        else:
+            self._turn_pre31_lisiere = ()
+
+        if not state.post_early_victory:
+            if len(depot_seats) >= 2:
+                if depot_seats[0] != depot_seats[1]:
+                    self.v74_op_duo_1p1 += 1
+                    for s_chk in (depot_seats[0], depot_seats[1]):
+                        r2_chk = state.get_player_def_loc_raw(s_chk, 1)
+                        if r2_chk != 0 and state.decode_def_loc(r2_chk)[0] == "DEPOT":
+                            self.v74_def2_international += 1
+                else:
+                    self.v74_op_solo_2p0 += 1
+            elif state.get_depot_total_occupancy() == 1 and state.depot_sabotage_stock > 0:
+                self.v74_orphan_1_2_total += 1
+
+    def _capture_v74_pre_step5(self, state: GameState) -> None:
+        cfg = state.cfg
+        n = cfg.n_players
+        p_max = cfg.p_max
+        tour = state.tour
+        self._turn_pre5_trees = state.total_arbres_plateau()
+
+        standing_pre5: list[tuple[int, int, int, int]] = []
+        parcel_masks = [0] * 30
+        for s in range(n):
+            for d_i in (0, 1):
+                raw_d = state.get_player_def_loc_raw(s, d_i)
+                if raw_d == 0:
+                    continue
+                k_d, a_d, b_d, _ = state.decode_def_loc(raw_d)
+                if k_d == "FORET" and 0 <= int(a_d) < 6 and 1 <= int(b_d) <= 5:
+                    parcel_masks[int(a_d) * 5 + (int(b_d) - 1)] |= 1 << s
+                    if not state.is_defender_couche(s, d_i):
+                        standing_pre5.append((s, d_i, int(a_d), int(b_d)))
+        self._turn_parcel_seat_masks = tuple(parcel_masks)
+        self._turn_standing_defs_pre5 = tuple(standing_pre5)
+
+        if state.post_early_victory:
+            return
+
+        if tour <= 4:
+            self.v74_active_turns_act1 += 1
+        else:
+            self.v74_active_turns_act2 += 1
+
+        r7_rank0: int | None = None
+        r8_rank0: int | None = None
+        if cfg.mode >= 3:
+            if cfg.profile_for_slot("R7") is not None:
+                r7_rank0 = state.find_tactique_rank(TILE_R_BASE + 7)
+            if cfg.profile_for_slot("R8") is not None:
+                r8_rank0 = state.find_tactique_rank(TILE_R_BASE + 8)
+
+        def _next_fwd(ray_q: int, from_p: int) -> int | None:
+            for p_q in range(from_p + 1, p_max + 1):
+                if not state.is_route_forestiere(ray_q, p_q):
+                    return p_q
+            return None
+
+        def _prev_bck(ray_q: int, from_p: int) -> int | None:
+            for p_q in range(from_p - 1, 0, -1):
+                if not state.is_route_forestiere(ray_q, p_q):
+                    return p_q
+            return None
+
+        q_turn = 0.0
+        seen_seats: set[int] = set()
+        seat_iter = list(state.iter_hand_seats())
+        if cfg.patron_enabled and PATRON_EXTRA_SEAT not in seat_iter:
+            seat_iter.append(PATRON_EXTRA_SEAT)
+
+        for s_h in seat_iter:
+            if s_h in seen_seats:
+                continue
+            seen_seats.add(s_h)
+            card, _d1, _d2, _lec, bound_t = state.get_player_hand(s_h)
+            if not (1 <= card <= 2 * n and is_tactique_code(bound_t)):
+                continue
+            r_m, mt_m = unpack_machine_card(card)
+            pos_m, st_m, _ = state.get_machine_pos_status(r_m, mt_m)
+            if (
+                st_m != MACHINE_STATUS_NORMAL
+                or pos_m <= 0
+                or state.is_machine_etouffee_this_turn(r_m, mt_m)
+                or state.has_machine_alteration(r_m, mt_m)
+            ):
+                continue
+            eff_pos = pos_m
+            if r7_rank0 is not None and (r7_rank0 + 1) == bound_t:
+                pb = _prev_bck(r_m, pos_m)
+                if pb is not None:
+                    eff_pos = pb
+            spec = cfg.tactique_spec(bound_t)
+            r8_chg = r8_rank0 is not None and abs((r8_rank0 + 1) - bound_t) <= 1
+            is_chg = is_tactique_charge(bound_t, tour) or r8_chg
+            eff_red = 0 if is_chg else state.get_machine_effective_rouges(r_m, mt_m)
+            _, bl_m = state.get_machine_tokens(r_m, mt_m)
+            eff_bl = 0 if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode)) else bl_m
+
+            t_parcels: list[int] = []
+            for ck in spec.cibles:
+                if ck == "SUR_PLACE" and not state.is_route_forestiere(r_m, eff_pos):
+                    t_parcels.append(eff_pos)
+                elif ck == "DEVANT":
+                    pf = _next_fwd(r_m, eff_pos)
+                    if pf is not None:
+                        t_parcels.append(pf)
+                elif ck == "DERRIERE":
+                    pb2 = _prev_bck(r_m, eff_pos)
+                    if pb2 is not None:
+                        t_parcels.append(pb2)
+
+            for tp in t_parcels:
+                ar_tp = state.get_parcel_arbres(r_m, tp)
+                sch_tp = state.get_parcel_souches(r_m, tp)
+                dmg_est = (
+                    float(ar_tp)
+                    if mt_m == MACHINE_ABATTEUSE
+                    else float(min(1, ar_tp)) + (0.6 if sch_tp > 0 else 0.0)
+                )
+                if is_chg:
+                    dmg_est += 0.45
+                if spec.avancee > 0:
+                    dmg_est += 0.30
+                q_turn += dmg_est
+                seuil_v = float(max(1, cfg.seuil_base_parcel(tp) + eff_red - eff_bl + spec.mod_seuil))
+                if tour <= 4:
+                    self.v74_strike_seuil_sum_act1 += seuil_v
+                    self.v74_strike_seuil_cnt_act1 += 1
+                else:
+                    self.v74_strike_seuil_sum_act2 += seuil_v
+                    self.v74_strike_seuil_cnt_act2 += 1
+                if state.get_parcel_piege(r_m, tp) != PIEGE_ACTIF:
+                    di_tot = state.get_parcel_defenseurs(r_m, tp) + state.get_parcel_insectes(r_m, tp)
+                    margin = int(di_tot) - int(seuil_v)
+                    self.v74_evaluated_parcel_strikes += 1
+                    if margin in (0, -1):
+                        self.v74_razor_margin_strikes += 1
+
+        for r_m in range(n):
+            for mt_m in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                pos_m, st_m, _ = state.get_machine_pos_status(r_m, mt_m)
+                if (
+                    st_m != MACHINE_STATUS_RATISSAGE
+                    or pos_m <= 0
+                    or state.is_machine_etouffee_this_turn(r_m, mt_m)
+                    or state.is_route_forestiere(r_m, pos_m)
+                ):
+                    continue
+                eff_red = state.get_machine_effective_rouges(r_m, mt_m)
+                _, bl_m = state.get_machine_tokens(r_m, mt_m)
+                seuil_r = float(max(1, cfg.seuil_base_parcel(pos_m) + eff_red - bl_m))
+                ar_r = state.get_parcel_arbres(r_m, pos_m)
+                q_turn += (float(ar_r) + 0.5) if mt_m == MACHINE_ABATTEUSE else 1.5
+                if tour <= 4:
+                    self.v74_strike_seuil_sum_act1 += seuil_r
+                    self.v74_strike_seuil_cnt_act1 += 1
+                else:
+                    self.v74_strike_seuil_sum_act2 += seuil_r
+                    self.v74_strike_seuil_cnt_act2 += 1
+                if state.get_parcel_piege(r_m, pos_m) != PIEGE_ACTIF:
+                    di_r = state.get_parcel_defenseurs(r_m, pos_m) + state.get_parcel_insectes(r_m, pos_m)
+                    margin_r = int(di_r) - int(seuil_r)
+                    self.v74_evaluated_parcel_strikes += 1
+                    if margin_r in (0, -1):
+                        self.v74_razor_margin_strikes += 1
+
+        if tour <= 4:
+            self.v74_raw_pressure_act1 += q_turn
+        else:
+            self.v74_raw_pressure_act2 += q_turn
+
+    def _capture_v74_post_step5(self, state: GameState) -> None:
+        cfg = state.cfg
+        if state.post_early_victory:
+            return
+
+        # D7.1 : icônes Piste-horloge allumées ce tour
+        self.v74_clock_turns_observed += 1
+        for c_i in range(TRACK_LEN):
+            if self._turn_trig_lit_mask & (1 << c_i):
+                self.v74_clock_icon_turns_lit[c_i] += 1
+
+        # M2.2 & D6.4 : parades multi-Peuples & exposition post-couchage
+        parried_parcels: set[tuple[int, int]] = set()
+        for s_d, d_idx, r_p, p_p in self._turn_standing_defs_pre5:
+            if state.is_defender_couche(s_d, d_idx):
+                parried_parcels.add((r_p, p_p))
+        for r_p, p_p in parried_parcels:
+            idx_pm = r_p * 5 + (p_p - 1)
+            mask_pm = (
+                self._turn_parcel_seat_masks[idx_pm]
+                if idx_pm < len(self._turn_parcel_seat_masks)
+                else 0
+            )
+            self.v74_parries_parcel_total += 1
+            if _bit_count_u8(mask_pm) >= 2:
+                self.v74_parries_multi_peuple += 1
+            if state.tour_marker_tilted and state.get_parcel_defenseurs(r_p, p_p) == 0:
+                self.v74_second_strike_couche_exposures += 1
+
+        # D5.1 : arbres abattus lors d'une surprise 0-paravent (Inspection générale Cas B)
+        if state.patron_case_this_turn == PATRON_CASE_GENERAL:
+            cuts_now = max(0, self._turn_pre5_trees - state.total_arbres_plateau())
+            self.v74_unpredictable_0b_cuts += cuts_now
+
+        # D9.1 : progression des Rêves vers le rang 1
+        if cfg.mode >= 2 and self._turn_reve_ranks_start:
+            cur_r_ranks: dict[int, int] = {}
+            for rk_i in range(TRACK_LEN):
+                tc_i = state.get_tactique_at_rank(rk_i)
+                if is_reve_code(tc_i):
+                    r_num = tc_i - TILE_R_BASE
+                    cur_r_ranks[r_num] = rk_i
+                    if rk_i == 0:
+                        self.v74_reves_reached_rank1_mask |= 1 << r_num
+            for r_num, start_rk in self._turn_reve_ranks_start:
+                self.v74_reve_turns_on_track += 1
+                end_rk = cur_r_ranks.get(r_num)
+                if end_rk is not None and end_rk < start_rk:
+                    self.v74_reve_slides_total += start_rk - end_rk
+
+        # D9.2 : co-éligibilité Sommeil & Éveil + décorrélation quota / 0 percée
+        som_ok = state.is_sommeil_victory()
+        ev_ok = state.is_eveil_gardiens_victory()
+        if som_ok and ev_ok:
+            self.v74_simultaneous_sommeil_eveil += 1
+        if state.is_eveil_attempt_eligible():
+            req_ev = cfg.nb_animaux_sauvages + 1
+            cur_g = (
+                state.count_rooted_gardiens()
+                if is_eveil_rooted_mode(cfg.early_end_mode)
+                else state.count_gardiens_on_track()
+            )
+            if cur_g >= req_ev:
+                self.v74_eveil_quota_turns += 1
+                if not state.tour_marker_tilted:
+                    self.v74_eveil_zero_breach_given_quota_turns += 1
 
     def on_migration_decision(self, dst_kind: str) -> None:
         """Enregistre le choix de déploiement 4.2 parmi >= 2 destinations légales."""
@@ -1294,8 +1809,11 @@ class TelemetryTracker:
             self.dil_gardien_c6 += 1
 
     def on_step_transition(self, state: GameState, prev_step: int, next_step: int) -> None:
-        """Accumule `mem_debt_score` à chaque sous-étape traversée au sein d'un tour."""
+        """Accumule `mem_debt_score` et les capteurs v7.4 à chaque sous-étape traversée."""
+        self._active_cfg = state.cfg
         if next_step == STEP_1_2_DEAL and prev_step == STEP_6_3_END_TURN:
+            self.v74_table_audit_checks += 1
+            self.v74_table_audit_violations += audit_physical_table_state(state)
             self._turn_closed = False
             self._turn_strikes = 0
             self._turn_reves_opened = 0
@@ -1307,8 +1825,45 @@ class TelemetryTracker:
             self._turn_pre5_snap = None
             self._turn_furt_total_rives_exec = 0
             self._turn_step2_moved = False
+            self._turn_standing_defs_pre5 = ()
+            self._turn_reve_ranks_start = ()
             return
-        if next_step == STEP_5_1_TACTIQUES:
+
+        if next_step == STEP_2_1_DEF1:
+            self.v74_table_audit_checks += 1
+            self.v74_table_audit_violations += audit_physical_table_state(state)
+            if state.cfg.mode >= 2 and not state.post_early_victory:
+                r_starts: list[tuple[int, int]] = []
+                for rk_s in range(TRACK_LEN):
+                    tc_s = state.get_tactique_at_rank(rk_s)
+                    if is_reve_code(tc_s):
+                        rn_s = tc_s - TILE_R_BASE
+                        r_starts.append((rn_s, rk_s))
+                        if rk_s == 0:
+                            self.v74_reves_reached_rank1_mask |= 1 << rn_s
+                self._turn_reve_ranks_start = tuple(r_starts)
+
+        elif next_step == STEP_3_2_REVEAL and state.cfg.mode >= 2 and not state.post_early_victory:
+            n_pl = state.cfg.n_players
+            pre31 = self._turn_pre31_lisiere
+            for sl_i in range(2 * n_pl):
+                tid_i = state.cfg.lisiere_slots[sl_i]
+                cur_st_l, _ = state.get_lisiere_tile_state(sl_i)
+                prev_st_l = pre31[sl_i] if sl_i < len(pre31) else LISIERE_UNCONSTRUCTED
+                if prev_st_l == LISIERE_UNCONSTRUCTED and cur_st_l in (
+                    LISIERE_CONSTRUCTED,
+                    LISIERE_ROOTED,
+                ):
+                    self.tile_constructions[tid_i] = self.tile_constructions.get(tid_i, 0) + 1
+                    if tid_i.startswith("R"):
+                        for rk_c in range(TRACK_LEN):
+                            tc_c = state.get_tactique_at_rank(rk_c)
+                            if tc_c == TILE_R_BASE + int(tid_i[1:]) and rk_c == 0:
+                                self.v74_reves_reached_rank1_mask |= 1 << int(tid_i[1:])
+                if cur_st_l == LISIERE_ROOTED or state.is_slot_rooted(sl_i):
+                    self._record_newly_rooted_tile(tid_i, sl_i)
+
+        elif next_step == STEP_5_1_TACTIQUES:
             self._turn_strikes = 0
             if (
                 state.cfg.mode >= 4
@@ -1318,17 +1873,41 @@ class TelemetryTracker:
                 self.r7_turns_at_rank1 += 1
             if self._turn_reveil_active:
                 self._snapshot_pre_step5(state)
-        elif (
-            next_step == STEP_6_2_EVOLUTION
-            and self._turn_reveil_active
-            and self._turn_pre5_snap is not None
-        ):
-            self._finalize_reveil_turn(state, succeeded=False)
+            self._capture_v74_pre_step5(state)
+
+        elif next_step == STEP_5_3_END_CHECK:
+            self._capture_v74_post_step5(state)
+
+        elif next_step == STEP_6_2_EVOLUTION:
+            if state.cfg.mode >= 2 and not state.post_early_victory:
+                for sl_i in range(2 * state.cfg.n_players):
+                    if state.is_slot_rooted(sl_i):
+                        self._record_newly_rooted_tile(state.cfg.lisiere_slots[sl_i], sl_i)
+            if self._turn_reveil_active and self._turn_pre5_snap is not None:
+                self._finalize_reveil_turn(state, succeeded=False)
+
         if prev_step != STEP_GAME_OVER:
             self.mem_debt_score += count_active_transient_modifiers(state)
 
+    def _record_final_routes(self, state: GameState) -> None:
+        n = state.cfg.n_players
+        p_max = state.cfg.p_max
+        r_tot = 0
+        r_p5 = 0
+        for r_i in range(n):
+            for p_i in range(1, p_max + 1):
+                if state.is_route_forestiere(r_i, p_i):
+                    r_tot += 1
+                    if p_i == p_max:
+                        r_p5 += 1
+        self.v74_routes_end_total = r_tot
+        self.v74_routes_p5_end = r_p5
+
     def on_game_over_ratio(self, state: GameState, *, cause: str, ratio_arbres: float) -> None:
         """Finalise l'anatomie d'Éveil, les jetons Puissance et les reliquats Ockham de fin de partie."""
+        self._active_cfg = state.cfg
+        if self.edited_horizon is None:
+            self._record_final_routes(state)
         tot_pow = state.total_power_tokens_plateau()
         tot_blue = state.total_blue_tokens_plateau()
         if self.act1_reached == 0:
@@ -1388,6 +1967,8 @@ class TelemetryTracker:
         arbres_repousse: int,
     ) -> None:
         """Capture sans biaiser la suite le bilan télémétrique exact de l'arrêt anticipé du jeu édité."""
+        self._active_cfg = state.cfg
+        self._record_final_routes(snap_state)
         if self._turn_reveil_active and self._turn_pre5_snap is not None:
             self._finalize_reveil_turn(
                 snap_state,
@@ -1554,7 +2135,7 @@ class TelemetryTracker:
 
     def on_gardien_sweep(
         self,
-        _state: GameState,
+        state: GameState,
         *,
         repasses: int,
         opened: int,
@@ -1565,6 +2146,8 @@ class TelemetryTracker:
         self.interrupt_windows_count += 1
         self.cascade_sweeps += repasses
         self.gardiens_opened_total += opened
+        if opened > 0 and not state.post_early_victory:
+            self.v74_causal_combos += opened + max(0, opened_in_later_pass)
         if opened_in_later_pass > 0:
             self.ok_cascade_second_pass_sweeps += 1
         if in_combat and opened > 0:
@@ -1690,9 +2273,17 @@ class TelemetryTracker:
                 self.arbres_end_act1 / init_tot if init_tot > 0 else 0.0
             )
             self.act1_reached = 1
+            if not state.post_early_victory:
+                self.v74_trees_end_t4 = self.arbres_end_act1
+                self.v74_t4_observed = True
+        elif game_over and state.tour == 4 and not self.v74_t4_observed and self.edited_horizon is None:
+            self.v74_trees_end_t4 = state.total_arbres_plateau()
+            self.v74_t4_observed = True
         if self._turn_closed and game_over:
             return
         if self.turn_physical_ops > 0 or self.turn_player_decisions > 0:
+            if not state.post_early_victory or self.edited_horizon is None:
+                self.v74_phys_ops_by_turn.append(self.turn_physical_ops)
             ratio = self.turn_physical_ops / max(1, self.turn_player_decisions)
             self.sum_turn_fiddliness += ratio
             self.turns_measured += 1
@@ -1897,3 +2488,56 @@ class TelemetryTracker:
             rf_sabotage_in_deck=self.rf_sabotage_in_deck,
             tile_activations=tuple(sorted(self.tile_activations.items())),
         )
+
+    def v74_summary(self) -> V74TelemetrySummary:
+        """Retourne l'instantané immuable des capteurs du Référentiel v7.4 (`I1..I11`)."""
+        r1_cnt = 0
+        m_r = self.v74_reves_reached_rank1_mask
+        while m_r:
+            m_r &= m_r - 1
+            r1_cnt += 1
+        return V74TelemetrySummary(
+            table_audit_checks=self.v74_table_audit_checks,
+            table_audit_violations=self.v74_table_audit_violations,
+            phys_ops_by_turn=tuple(self.v74_phys_ops_by_turn),
+            op_duo_1p1=self.v74_op_duo_1p1,
+            op_solo_2p0=self.v74_op_solo_2p0,
+            parries_multi_peuple=self.v74_parries_multi_peuple,
+            parries_parcel_total=self.v74_parries_parcel_total,
+            def2_international=self.v74_def2_international,
+            def2_foret_allied_ray=self.v74_def2_foret_allied_ray,
+            def2_foret_total=self.v74_def2_foret_total,
+            def2_total_placed=self.v74_def2_total_placed,
+            orphan_1_2_total=self.v74_orphan_1_2_total,
+            tile_constructions=tuple(sorted(self.tile_constructions.items())),
+            tile_rooted_counts=tuple(sorted(self.tile_rooted_counts.items())),
+            tile_springboard_counts=tuple(sorted(self.tile_springboard_counts.items())),
+            repousse_printed_cap_total=self.v74_repousse_printed_cap_total,
+            clock_icon_turns_lit=tuple(self.v74_clock_icon_turns_lit),
+            clock_turns_observed=self.v74_clock_turns_observed,
+            causal_combos=self.v74_causal_combos,
+            blank_tile_activations=self.v74_blank_tile_activations,
+            active_turns_act1=self.v74_active_turns_act1,
+            active_turns_act2=self.v74_active_turns_act2,
+            raw_pressure_act1=self.v74_raw_pressure_act1,
+            raw_pressure_act2=self.v74_raw_pressure_act2,
+            strike_seuil_sum_act1=self.v74_strike_seuil_sum_act1,
+            strike_seuil_cnt_act1=self.v74_strike_seuil_cnt_act1,
+            strike_seuil_sum_act2=self.v74_strike_seuil_sum_act2,
+            strike_seuil_cnt_act2=self.v74_strike_seuil_cnt_act2,
+            razor_margin_strikes=self.v74_razor_margin_strikes,
+            evaluated_parcel_strikes=self.v74_evaluated_parcel_strikes,
+            unpredictable_0b_cuts=self.v74_unpredictable_0b_cuts,
+            second_strike_couche_exposures=self.v74_second_strike_couche_exposures,
+            routes_end_total=self.v74_routes_end_total,
+            routes_p5_end=self.v74_routes_p5_end,
+            simultaneous_sommeil_eveil=self.v74_simultaneous_sommeil_eveil,
+            eveil_quota_turns=self.v74_eveil_quota_turns,
+            eveil_zero_breach_given_quota_turns=self.v74_eveil_zero_breach_given_quota_turns,
+            reve_slides_total=self.v74_reve_slides_total,
+            reve_turns_on_track=self.v74_reve_turns_on_track,
+            reves_reached_rank1_count=r1_cnt,
+            trees_end_t4=self.v74_trees_end_t4,
+            t4_observed=self.v74_t4_observed,
+        )
+
