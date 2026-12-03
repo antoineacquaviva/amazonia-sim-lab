@@ -2,6 +2,19 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "smoke_campagne_v7_4_double_horizon",
+      "label": "Tir de fumée rapide v7.4 (rappel des Rêves restreint au rang 1, Sommeil du Patron par inhalation Intégral vs Unifié, politique ASAP vs MAX_TREES, pilotage Essaim/G13 optimisé et continuation sans biais au Tour 8) sur l'échelle B0..B3 (396 parties)",
+      "file": "digest_smoke_campagne_v7_4_double_horizon.json",
+      "campaign": "smoke_campagne_v7_4_double_horizon",
+      "generated_at_utc": "2026-12-03T12:28:03Z",
+      "total_games": 396,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 13,
+      "report_md": "docs/rapports/rapport_smoke_campagne_v7_4_double_horizon.md",
+      "traces_jsonl": "docs/traces/traces_smoke_campagne_v7_4_double_horizon.jsonl"
+    },
+    {
       "id": "campagne_v7_3_double_horizon",
       "label": "Campagne complète v7.3 sur les 197 assises canoniques (3J-6J), catalogue 30 tuiles v7.0, La fumée du cigare (PROFIL_A_V7), socle v7.2 conservé (MAX_2D6, PAID_2DEF, CHARGE_SYSTEMATIC), jeton spécial Le Patron dès le Tour 1 (Visite ciblée Cas A / Inspection générale surprise Cas B / démontage après Alerte sur perte d'au moins 1 arbre), fins déverrouillées Tours 1 à 7 (Sommeil du Patron à 100 % des Rêves 1-2 / 1-2-3-4 ; Éveil de la Forêt à a+1 Gardiens en Repousse sans percée) et mode continuation sans biais jusqu'au Tour 8 sur l'échelle B0..B3 (49644 parties)",
       "file": "digest_campagne_v7_3_double_horizon.json",
