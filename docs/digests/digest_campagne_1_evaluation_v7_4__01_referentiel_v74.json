@@ -1,0 +1,1141 @@
+{
+  "campaign": "campagne_1_evaluation_v7_4__01_referentiel_v74",
+  "description": "Référentiel consolidé v7.4 sur les 197 assises : I1..I11, 22 critères ★, diagnostics, non-compensation, ablations chirurgicales, courbe S(alpha), CPA_P, LOO échantillonné, miroir 197 vs 394, échelle B0/B1/B3 et scanner de dilemmes",
+  "generated_at_utc": "2026-12-04T06:05:21Z",
+  "full_digest_path": "data/digests/digest_campagne_1_evaluation_v7_4__01_referentiel_v74.json",
+  "report_markdown_path": "docs/rapports/rapport_campagne_1_evaluation_v7_4__01_referentiel_v74.md",
+  "executive_summary": {
+    "campaign": "campagne_1_evaluation_v7_4__01_referentiel_v74",
+    "verdict": "A_SURVEILLER",
+    "alerts_counts": {
+      "danger": 0,
+      "warn": 3,
+      "info": 0
+    },
+    "total_games": 1576,
+    "mean_ratio_arbres": 0.7949,
+    "cvar20_ratio": 0.659,
+    "endings_pct": {
+      "tour_8": 69.99,
+      "sommeil": 9.39,
+      "eveil": 20.62,
+      "effondrement": 0.0
+    },
+    "top_alerts": [
+      "Écart inter-tailles modéré (6.9 pts : 4J vs 6J).",
+      "Dispersion forte sur les assises (34.8 pts : N4-HEIM=61.4% vs N3-ERO=96.2%).",
+      "Ratio manipulation/décision élevé (2.81 > 1.8)."
+    ]
+  },
+  "alerts": [
+    {
+      "level": "warn",
+      "code": "ECART_3J_6J",
+      "text": "Écart inter-tailles modéré (6.9 pts : 4J vs 6J)."
+    },
+    {
+      "level": "warn",
+      "code": "DISPERSION_197_ASSISES",
+      "text": "Dispersion forte sur les assises (34.8 pts : N4-HEIM=61.4% vs N3-ERO=96.2%)."
+    },
+    {
+      "level": "warn",
+      "code": "MANIPULATION_ELEVEE",
+      "text": "Ratio manipulation/décision élevé (2.81 > 1.8)."
+    }
+  ],
+  "plan": {
+    "mode": 4,
+    "table_selection": "ALL_197_ASSISES",
+    "player_counts": [
+      3,
+      4,
+      5,
+      6
+    ],
+    "bots": [
+      "B2"
+    ],
+    "bot": "B2",
+    "base_bundle_id": "STANDARD_A",
+    "micro_forks": false,
+    "bonus_draw_modes": [
+      "MAX_2D6"
+    ],
+    "repousse_modes": [
+      "PAID_2DEF"
+    ],
+    "charge_modes": [
+      "CHARGE_SYSTEMATIC"
+    ],
+    "rules_preset": "V7_4_UNIFIED",
+    "patron_modes": [
+      true
+    ],
+    "early_end_modes": [
+      "V7_4_UNIFIED"
+    ],
+    "continue_after_early_victory": true,
+    "r7_modes": [
+      true
+    ],
+    "fork_families": [
+      "CORE_2_1_2_2",
+      "FURTIVITE_SENTINELLES",
+      "EVEIL_A_PLUS_1",
+      "CHAMANES",
+      "ALTERATION",
+      "GARDIEN_ICONES"
+    ]
+  },
+  "totals": {
+    "total_games": 1576,
+    "n_shards": 1,
+    "n_cells": 197,
+    "n_configurations": 4,
+    "mean_score_arbres": 42.754,
+    "mean_ratio_arbres": 0.7949,
+    "cvar20_ratio": 0.659,
+    "game_cvar20_ratio": 0.659,
+    "cvar20_ci95_low": 0.6453,
+    "cvar20_ci95_high": 0.6744,
+    "cvar20_bootstrap_level": "cluster_table",
+    "table_cvar20_ratio": 0.7146,
+    "mean_tours": 7.633,
+    "pct_tour_8": 69.99,
+    "pct_reve_rang_1": 9.39,
+    "pct_reveil_gardiens": 20.62,
+    "pct_effondrement": 0.0,
+    "count_reveil_attempts": 541,
+    "count_reveil_failures": 216,
+    "count_gardien_bets_won": 0,
+    "count_gardien_bets_lost": 0,
+    "count_bouclier_lisiere_saves": 0,
+    "count_reves_activated": 21426,
+    "count_machines_cancelled_by_reve": 12485,
+    "count_machines_bypassed_inactive_reve": 8470,
+    "mean_power_tokens_end_act1": 8.113,
+    "mean_power_tokens_end_game": 6.652,
+    "count_charge_gains": 17935,
+    "count_furtivite_1_rive_turns": 0,
+    "tested_tiles": [],
+    "parquet_archive": ".tmp_runs/campaigns/campagne_1_evaluation_v7_4__01_referentiel_v74/20261204T054520Z_32756fcc_c-01-referentiel-v74/cells.parquet"
+  },
+  "dual_horizon": {
+    "enabled": true,
+    "global": {
+      "n_games": 1576,
+      "edited_game": {
+        "mean_score_arbres": 42.754,
+        "mean_ratio_arbres": 0.7949,
+        "cvar20_ratio": 0.659,
+        "cvar20_ci95_low": 0.6445,
+        "cvar20_ci95_high": 0.6788,
+        "mean_ratio_arbres_communs": 0.7958,
+        "mean_tours": 7.633,
+        "pct_tour_8": 69.99,
+        "pct_sommeil": 9.39,
+        "pct_eveil": 20.62,
+        "pct_effondrement": 0.0,
+        "mean_physical_ops": 669.19,
+        "mean_player_decisions": 249.22,
+        "mean_fiddliness_ops": 2.807
+      },
+      "turn_8_complete": {
+        "mean_score_arbres": 42.984,
+        "mean_ratio_arbres": 0.7991,
+        "cvar20_ratio": 0.6606,
+        "cvar20_ci95_low": 0.6462,
+        "cvar20_ci95_high": 0.6769,
+        "mean_ratio_arbres_communs": 0.8003,
+        "mean_tours": 8.0,
+        "pct_tour_8": 100.0,
+        "pct_sommeil": 0.0,
+        "pct_eveil": 0.0,
+        "pct_effondrement": 0.0,
+        "mean_physical_ops": 697.76,
+        "mean_player_decisions": 259.73,
+        "mean_fiddliness_ops": 2.803,
+        "mean_repousse_arbres": 4.64
+      },
+      "delta_turn8_minus_edited": {
+        "delta_ratio_arbres": 0.00421,
+        "ci95_low": 0.00338,
+        "ci95_high": 0.00504,
+        "p_value": 0.0,
+        "delta_cvar20_ratio": 0.0016,
+        "delta_pct_effondrement_pts": -0.0,
+        "delta_tours": 0.367,
+        "delta_physical_ops": 28.56,
+        "delta_player_decisions": 10.5
+      },
+      "early_victory_subset": {
+        "count_games": 473,
+        "pct_of_all_games": 30.01,
+        "mean_edited_ratio_arbres": 0.8158,
+        "mean_turn8_ratio_arbres": 0.8298,
+        "delta_attrition_post_closure_ratio": 0.014
+      }
+    }
+  },
+  "v74_diagnostics": {
+    "enabled": true,
+    "focal_perimeter": "B2",
+    "endings_by_o": {
+      "o_0": {
+        "n_assises": 7,
+        "n_games": 56,
+        "mean_ratio_arbres": 0.795,
+        "pct_tour_8": 83.93,
+        "pct_sommeil_du_patron": 0.0,
+        "pct_eveil_de_la_foret": 16.07,
+        "pct_effondrement": 0.0,
+        "pct_sommeil_act1_t1_t4": 0.0,
+        "pct_sommeil_act2_t5_t7": 0.0,
+        "pct_eveil_act1_t1_t4": 0.0,
+        "pct_eveil_act2_t5_t7": 16.07,
+        "sommeil_pct_by_turn_t1_t7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "eveil_pct_by_turn_t1_t7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          3.57,
+          12.5
+        ],
+        "mean_ratio_arbres_turn8": 0.7944
+      },
+      "o_1": {
+        "n_assises": 60,
+        "n_games": 480,
+        "mean_ratio_arbres": 0.7833,
+        "pct_tour_8": 73.54,
+        "pct_sommeil_du_patron": 5.62,
+        "pct_eveil_de_la_foret": 20.83,
+        "pct_effondrement": 0.0,
+        "pct_sommeil_act1_t1_t4": 0.0,
+        "pct_sommeil_act2_t5_t7": 5.62,
+        "pct_eveil_act1_t1_t4": 0.0,
+        "pct_eveil_act2_t5_t7": 20.83,
+        "sommeil_pct_by_turn_t1_t7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.21,
+          1.04,
+          4.38
+        ],
+        "eveil_pct_by_turn_t1_t7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.21,
+          3.12,
+          17.5
+        ],
+        "mean_ratio_arbres_turn8": 0.7867
+      },
+      "o_2": {
+        "n_assises": 130,
+        "n_games": 1040,
+        "mean_ratio_arbres": 0.8003,
+        "pct_tour_8": 67.6,
+        "pct_sommeil_du_patron": 11.63,
+        "pct_eveil_de_la_foret": 20.77,
+        "pct_effondrement": 0.0,
+        "pct_sommeil_act1_t1_t4": 0.0,
+        "pct_sommeil_act2_t5_t7": 11.63,
+        "pct_eveil_act1_t1_t4": 0.0,
+        "pct_eveil_act2_t5_t7": 20.77,
+        "sommeil_pct_by_turn_t1_t7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.29,
+          4.13,
+          7.21
+        ],
+        "eveil_pct_by_turn_t1_t7": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.19,
+          2.6,
+          17.98
+        ],
+        "mean_ratio_arbres_turn8": 0.8052
+      }
+    },
+    "dream_march": {
+      "focal": {
+        "n_games": 1576,
+        "n_games_oniric": 1520,
+        "mean_ratio_arbres": 0.7949,
+        "pct_tour_8": 69.99,
+        "pct_sommeil_du_patron": 9.39,
+        "pct_eveil_de_la_foret": 20.62,
+        "mean_reves_recalled_total_edited": 0.659,
+        "mean_reves_recalled_rank1_edited": 0.659,
+        "mean_reves_recalled_rank1_oniric": 0.683,
+        "mean_patron_dismantled_reves_edited": 0.985,
+        "mean_patron_rank1_reves_dismantled_edited": 0.072,
+        "mean_sommeil_rank1_waiting_turns_edited": 0.0,
+        "mean_sommeil_rank1_waiting_turns_oniric": 0.0,
+        "mean_ratio_arbres_turn8": 0.7991,
+        "mean_reves_recalled_rank1_turn8": 0.711,
+        "mean_patron_rank1_reves_dismantled_turn8": 0.072
+      },
+      "by_bot": {
+        "B2": {
+          "n_games": 1576,
+          "mean_ratio_arbres": 0.7949,
+          "pct_sommeil_du_patron": 9.39,
+          "mean_reves_recalled_rank1_edited": 0.659,
+          "mean_patron_rank1_reves_dismantled_edited": 0.072,
+          "mean_sommeil_rank1_waiting_turns_edited": 0.0
+        }
+      }
+    },
+    "essaim_efficiency": {
+      "focal_insect_tables": {
+        "n_assises": 160,
+        "n_games": 1280,
+        "n_games_with_insectes": 1280,
+        "mean_ratio_arbres": 0.7882,
+        "pct_tour_8": 71.72,
+        "pct_sommeil_du_patron": 7.58,
+        "pct_eveil_de_la_foret": 20.7,
+        "pct_effondrement": 0.0,
+        "g13_depot_uses": 733,
+        "g13_parcel_uses": 1815,
+        "pct_g13_depot_edited": 28.77,
+        "mean_ratio_arbres_turn8": 0.7927,
+        "pct_g13_depot_turn8": 28.1,
+        "mean_bugs_unused_end_edited": 1.809,
+        "mean_insectes_foret_unused_end_edited": 13.086,
+        "mean_parade_avec_insectes_edited": 0.98,
+        "mean_nid_deploy_bug_edited": 3.045,
+        "mean_nid_deploy_foret_edited": 13.899,
+        "pct_nid_deploy_bug_edited": 17.97,
+        "pct_nid_deploy_foret_edited": 82.03,
+        "mean_bugs_unused_end_turn8": 1.803,
+        "mean_insectes_foret_unused_end_turn8": 13.995,
+        "mean_parade_avec_insectes_turn8": 1.033,
+        "pct_nid_deploy_bug_turn8": 17.47
+      },
+      "by_bot_insect_tables": {
+        "B2": {
+          "n_games_with_insectes": 1280,
+          "mean_ratio_arbres": 0.7882,
+          "pct_g13_depot_edited": 28.77,
+          "mean_bugs_unused_end_edited": 1.809,
+          "mean_insectes_foret_unused_end_edited": 13.086,
+          "mean_parade_avec_insectes_edited": 0.98,
+          "pct_nid_deploy_bug_edited": 17.97
+        }
+      },
+      "subfamilies_4j": {
+        "4J_sans_I": {
+          "n_assises": 15,
+          "n_games": 120,
+          "n_games_with_insectes": 0,
+          "mean_ratio_arbres": 0.8017,
+          "pct_tour_8": 62.5,
+          "pct_sommeil_du_patron": 19.17,
+          "pct_eveil_de_la_foret": 18.33,
+          "pct_effondrement": 0.0,
+          "g13_depot_uses": 0,
+          "g13_parcel_uses": 0,
+          "pct_g13_depot_edited": null,
+          "mean_ratio_arbres_turn8": 0.807
+        },
+        "4J_I_sans_H": {
+          "n_assises": 12,
+          "n_games": 96,
+          "n_games_with_insectes": 96,
+          "mean_ratio_arbres": 0.7723,
+          "pct_tour_8": 76.04,
+          "pct_sommeil_du_patron": 5.21,
+          "pct_eveil_de_la_foret": 18.75,
+          "pct_effondrement": 0.0,
+          "g13_depot_uses": 86,
+          "g13_parcel_uses": 172,
+          "pct_g13_depot_edited": 33.33,
+          "mean_ratio_arbres_turn8": 0.7741,
+          "pct_g13_depot_turn8": 32.82,
+          "mean_bugs_unused_end_edited": 1.885,
+          "mean_insectes_foret_unused_end_edited": 16.75,
+          "mean_parade_avec_insectes_edited": 1.708,
+          "mean_nid_deploy_bug_edited": 3.26,
+          "mean_nid_deploy_foret_edited": 16.031,
+          "pct_nid_deploy_bug_edited": 16.9,
+          "pct_nid_deploy_foret_edited": 83.1,
+          "mean_bugs_unused_end_turn8": 1.896,
+          "mean_insectes_foret_unused_end_turn8": 17.635,
+          "mean_parade_avec_insectes_turn8": 1.75,
+          "pct_nid_deploy_bug_turn8": 16.58
+        },
+        "4J_H_I": {
+          "n_assises": 18,
+          "n_games": 144,
+          "n_games_with_insectes": 144,
+          "mean_ratio_arbres": 0.6998,
+          "pct_tour_8": 79.17,
+          "pct_sommeil_du_patron": 4.86,
+          "pct_eveil_de_la_foret": 15.97,
+          "pct_effondrement": 0.0,
+          "g13_depot_uses": 108,
+          "g13_parcel_uses": 155,
+          "pct_g13_depot_edited": 41.06,
+          "mean_ratio_arbres_turn8": 0.7031,
+          "pct_g13_depot_turn8": 40.6,
+          "mean_bugs_unused_end_edited": 1.812,
+          "mean_insectes_foret_unused_end_edited": 10.208,
+          "mean_parade_avec_insectes_edited": 1.438,
+          "mean_nid_deploy_bug_edited": 2.931,
+          "mean_nid_deploy_foret_edited": 13.625,
+          "pct_nid_deploy_bug_edited": 17.7,
+          "pct_nid_deploy_foret_edited": 82.3,
+          "mean_bugs_unused_end_turn8": 1.75,
+          "mean_insectes_foret_unused_end_turn8": 10.806,
+          "mean_parade_avec_insectes_turn8": 1.479,
+          "pct_nid_deploy_bug_turn8": 17.18
+        },
+        "4J_avec_I_total": {
+          "n_assises": 30,
+          "n_games": 240,
+          "n_games_with_insectes": 240,
+          "mean_ratio_arbres": 0.7288,
+          "pct_tour_8": 77.92,
+          "pct_sommeil_du_patron": 5.0,
+          "pct_eveil_de_la_foret": 17.08,
+          "pct_effondrement": 0.0,
+          "g13_depot_uses": 194,
+          "g13_parcel_uses": 327,
+          "pct_g13_depot_edited": 37.24,
+          "mean_ratio_arbres_turn8": 0.7315,
+          "pct_g13_depot_turn8": 36.74,
+          "mean_bugs_unused_end_edited": 1.842,
+          "mean_insectes_foret_unused_end_edited": 12.825,
+          "mean_parade_avec_insectes_edited": 1.546,
+          "mean_nid_deploy_bug_edited": 3.062,
+          "mean_nid_deploy_foret_edited": 14.588,
+          "pct_nid_deploy_bug_edited": 17.35,
+          "pct_nid_deploy_foret_edited": 82.65,
+          "mean_bugs_unused_end_turn8": 1.808,
+          "mean_insectes_foret_unused_end_turn8": 13.537,
+          "mean_parade_avec_insectes_turn8": 1.587,
+          "pct_nid_deploy_bug_turn8": 16.92
+        }
+      }
+    }
+  },
+  "telemetry": {
+    "mean_mem_debt": 0.0,
+    "mean_active_laws": 0.138,
+    "max_active_laws": 2,
+    "mean_fiddliness_ops": 2.807,
+    "mean_cascade_sweeps": 0.0,
+    "mean_physical_ops": 669.193,
+    "mean_player_decisions": 249.223,
+    "mean_mid_combat_interrupts": 4.258
+  },
+  "by_bot": {
+    "B2": {
+      "n_games": 1576,
+      "mean_ratio_arbres": 0.7949,
+      "cvar20_ratio": 0.659,
+      "mean_tours": 7.633,
+      "pct_tour_8": 69.99,
+      "pct_reve_rang_1": 9.39,
+      "pct_reveil_gardiens": 20.62,
+      "pct_effondrement": 0.0
+    }
+  },
+  "by_n_players": [
+    {
+      "n_players": 3,
+      "n_games": 160,
+      "mean_score_arbres": 27.013,
+      "mean_ratio_arbres": 0.8186,
+      "cvar20_ratio": 0.6572,
+      "mean_tours": 7.569,
+      "pct_tour_8": 66.25,
+      "pct_reve_rang_1": 5.63,
+      "count_reveil_attempts": 69,
+      "count_reveil_failures": 24,
+      "count_gardien_bets_won": 0,
+      "count_gardien_bets_lost": 0,
+      "count_bouclier_lisiere_saves": 0,
+      "mean_power_tokens_end_act1": 4.206,
+      "mean_power_tokens_end_game": 3.188,
+      "count_charge_gains": 1122,
+      "count_furtivite_1_rive_turns": 0,
+      "pct_reveil_gardiens": 28.13,
+      "table_cvar20_ratio": 0.7396,
+      "game_cvar20_ratio": 0.6572,
+      "cvar20_ci95_low": 0.6231,
+      "cvar20_ci95_high": 0.7036
+    },
+    {
+      "n_players": 4,
+      "n_games": 360,
+      "mean_score_arbres": 33.136,
+      "mean_ratio_arbres": 0.7531,
+      "cvar20_ratio": 0.5767,
+      "mean_tours": 7.667,
+      "pct_tour_8": 72.78,
+      "pct_reve_rang_1": 9.72,
+      "count_reveil_attempts": 118,
+      "count_reveil_failures": 55,
+      "count_gardien_bets_won": 0,
+      "count_gardien_bets_lost": 0,
+      "count_bouclier_lisiere_saves": 0,
+      "mean_power_tokens_end_act1": 7.333,
+      "mean_power_tokens_end_game": 6.053,
+      "count_charge_gains": 3755,
+      "count_furtivite_1_rive_turns": 0,
+      "pct_reveil_gardiens": 17.5,
+      "table_cvar20_ratio": 0.6544,
+      "game_cvar20_ratio": 0.5767,
+      "cvar20_ci95_low": 0.5426,
+      "cvar20_ci95_high": 0.6054
+    },
+    {
+      "n_players": 5,
+      "n_games": 576,
+      "mean_score_arbres": 43.571,
+      "mean_ratio_arbres": 0.7922,
+      "cvar20_ratio": 0.6761,
+      "mean_tours": 7.66,
+      "pct_tour_8": 71.88,
+      "pct_reve_rang_1": 10.24,
+      "count_reveil_attempts": 184,
+      "count_reveil_failures": 81,
+      "count_gardien_bets_won": 0,
+      "count_gardien_bets_lost": 0,
+      "count_bouclier_lisiere_saves": 0,
+      "mean_power_tokens_end_act1": 8.472,
+      "mean_power_tokens_end_game": 6.859,
+      "count_charge_gains": 6775,
+      "count_furtivite_1_rive_turns": 0,
+      "pct_reveil_gardiens": 17.88,
+      "table_cvar20_ratio": 0.7326,
+      "game_cvar20_ratio": 0.6761,
+      "cvar20_ci95_low": 0.6607,
+      "cvar20_ci95_high": 0.6912
+    },
+    {
+      "n_players": 6,
+      "n_games": 480,
+      "mean_score_arbres": 54.233,
+      "mean_ratio_arbres": 0.8217,
+      "cvar20_ratio": 0.7307,
+      "mean_tours": 7.596,
+      "pct_tour_8": 66.88,
+      "pct_reve_rang_1": 9.38,
+      "count_reveil_attempts": 170,
+      "count_reveil_failures": 56,
+      "count_gardien_bets_won": 0,
+      "count_gardien_bets_lost": 0,
+      "count_bouclier_lisiere_saves": 0,
+      "mean_power_tokens_end_act1": 9.569,
+      "mean_power_tokens_end_game": 8.006,
+      "count_charge_gains": 6283,
+      "count_furtivite_1_rive_turns": 0,
+      "pct_reveil_gardiens": 23.75,
+      "table_cvar20_ratio": 0.7745,
+      "game_cvar20_ratio": 0.7307,
+      "cvar20_ci95_low": 0.7181,
+      "cvar20_ci95_high": 0.7434
+    }
+  ],
+  "digest_mode": "EXECUTIVE",
+  "assises_197_summary": {
+    "reference_bot": "B2",
+    "reference_variant": "BASE",
+    "n_assises_covered": 197,
+    "n_compositions_covered": 42,
+    "by_n_players_spread": {
+      "3J": {
+        "n_assises": 20,
+        "min_ratio": 0.7197,
+        "max_ratio": 0.9621,
+        "spread_pts": 24.24,
+        "worst_assise": "N3-MRI",
+        "best_assise": "N3-ERO"
+      },
+      "4J": {
+        "n_assises": 45,
+        "min_ratio": 0.6136,
+        "max_ratio": 0.8608,
+        "spread_pts": 24.72,
+        "worst_assise": "N4-HEIM",
+        "best_assise": "N4-HMER"
+      },
+      "5J": {
+        "n_assises": 72,
+        "min_ratio": 0.6705,
+        "max_ratio": 0.9045,
+        "spread_pts": 23.4,
+        "worst_assise": "N5-HOMRI",
+        "best_assise": "N5-HEMRO"
+      },
+      "6J": {
+        "n_assises": 60,
+        "min_ratio": 0.7462,
+        "max_ratio": 0.8731,
+        "spread_pts": 12.69,
+        "worst_assise": "N6-HEOIRM",
+        "best_assise": "N6-HEMROI"
+      }
+    },
+    "worst_assises": [
+      {
+        "assise_key": "N4-HEIM",
+        "composition_key": "N4-HEMI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6136,
+        "pct_tour_8": 100.0,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 0.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N4-HMOI",
+        "composition_key": "N4-HMOI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6165,
+        "pct_tour_8": 87.5,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 12.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N4-HOEI",
+        "composition_key": "N4-HEOI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6193,
+        "pct_tour_8": 62.5,
+        "pct_reve_rang_1": 12.5,
+        "pct_reveil_gardiens": 25.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N4-HMIO",
+        "composition_key": "N4-HMOI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6591,
+        "pct_tour_8": 87.5,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 12.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N4-HEIR",
+        "composition_key": "N4-HERI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6705,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 25.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N4-HMEI",
+        "composition_key": "N4-HEMI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6705,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 25.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N5-HOMRI",
+        "composition_key": "N5-HMROI",
+        "n_players": 5,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6705,
+        "pct_tour_8": 87.5,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 12.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N4-HEMI",
+        "composition_key": "N4-HEMI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6761,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 25.0,
+        "pct_reveil_gardiens": 0.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N4-HMRI",
+        "composition_key": "N4-HMRI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.679,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 25.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N4-HMIR",
+        "composition_key": "N4-HMRI",
+        "n_players": 4,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.6847,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 25.0,
+        "pct_effondrement": 0.0
+      }
+    ],
+    "best_assises": [
+      {
+        "assise_key": "N3-ERO",
+        "composition_key": "N3-ERO",
+        "n_players": 3,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.9621,
+        "pct_tour_8": 37.5,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 62.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N5-HEMRO",
+        "composition_key": "N5-HEMRO",
+        "n_players": 5,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.9045,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 25.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N5-HEROI",
+        "composition_key": "N5-HEROI",
+        "n_players": 5,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.8841,
+        "pct_tour_8": 87.5,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 12.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N5-HERMO",
+        "composition_key": "N5-HEMRO",
+        "n_players": 5,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.8795,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 12.5,
+        "pct_reveil_gardiens": 12.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N3-HRO",
+        "composition_key": "N3-HRO",
+        "n_players": 3,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.8788,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 25.0,
+        "pct_reveil_gardiens": 0.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N5-EROMI",
+        "composition_key": "N5-EMROI",
+        "n_players": 5,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.8773,
+        "pct_tour_8": 87.5,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 12.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N6-HEMROI",
+        "composition_key": "N6-HEMROI",
+        "n_players": 6,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.8731,
+        "pct_tour_8": 62.5,
+        "pct_reve_rang_1": 25.0,
+        "pct_reveil_gardiens": 12.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N6-HMIERO",
+        "composition_key": "N6-HEMROI",
+        "n_players": 6,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.8712,
+        "pct_tour_8": 100.0,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 0.0,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N5-EMIOR",
+        "composition_key": "N5-EMROI",
+        "n_players": 5,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.8659,
+        "pct_tour_8": 62.5,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 37.5,
+        "pct_effondrement": 0.0
+      },
+      {
+        "assise_key": "N6-HRMEIO",
+        "composition_key": "N6-HEMROI",
+        "n_players": 6,
+        "n_games": 8,
+        "mean_ratio_arbres": 0.8636,
+        "pct_tour_8": 75.0,
+        "pct_reve_rang_1": 0.0,
+        "pct_reveil_gardiens": 25.0,
+        "pct_effondrement": 0.0
+      }
+    ]
+  },
+  "referentiel_v74": {
+    "schema_version": "referentiel_v7_4.1.0",
+    "sample": {
+      "total_games": 1576,
+      "paired_ablation_games": 591,
+      "n_assises_covered": 197,
+      "player_counts": [
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "global_scorecard": {
+      "mean_realization_r": 0.7392,
+      "min_realization_r": 0.0,
+      "non_compensation_passed": false,
+      "critical_blockers": [
+        "M8.1",
+        "M11.2"
+      ],
+      "validated_count": 1,
+      "inconclusive_count": 2,
+      "rejected_count": 1,
+      "point_only_pass_count": 10
+    },
+    "intentions": {
+      "I1": {
+        "mean_r": 1.0,
+        "min_r": 1.0,
+        "has_blocker": false
+      },
+      "I2": {
+        "mean_r": 1.0,
+        "min_r": 1.0,
+        "has_blocker": false
+      },
+      "I3": {
+        "mean_r": 1.0,
+        "min_r": 1.0,
+        "has_blocker": false
+      },
+      "I4": {
+        "mean_r": 0.8446,
+        "min_r": 0.6892,
+        "has_blocker": false
+      },
+      "I5": {
+        "mean_r": 0.7225,
+        "min_r": 0.445,
+        "has_blocker": false
+      },
+      "I6": {
+        "mean_r": 0.5776,
+        "min_r": 0.1553,
+        "has_blocker": false
+      },
+      "I7": {
+        "mean_r": 0.9153,
+        "min_r": 0.8305,
+        "has_blocker": false
+      },
+      "I8": {
+        "mean_r": 0.5,
+        "min_r": 0.0,
+        "has_blocker": true
+      },
+      "I9": {
+        "mean_r": 0.468,
+        "min_r": 0.032,
+        "has_blocker": false
+      },
+      "I10": {
+        "mean_r": 0.6028,
+        "min_r": 0.2057,
+        "has_blocker": false
+      },
+      "I11": {
+        "mean_r": 0.5,
+        "min_r": 0.0,
+        "has_blocker": true
+      }
+    },
+    "star_criteria_22": [
+      {
+        "code": "M1.1",
+        "value": 11.722,
+        "unit": "pp",
+        "realization_r": 1.0,
+        "ci_verdict": "INCONCLUSIVE",
+        "status": "PASS"
+      },
+      {
+        "code": "M1.2",
+        "value": 1.52,
+        "unit": "pp",
+        "realization_r": 1.0,
+        "ci_verdict": "INCONCLUSIVE",
+        "status": "PASS"
+      },
+      {
+        "code": "M2.1",
+        "value": 9.095,
+        "unit": "pp",
+        "realization_r": 1.0,
+        "ci_verdict": "VALIDATED",
+        "status": "PASS"
+      },
+      {
+        "code": "M2.2",
+        "value": 93.8451,
+        "unit": "%",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M3.1",
+        "value": 0.0787,
+        "unit": "gini",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M3.2",
+        "value": 3.179,
+        "unit": "pp",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M4.1",
+        "value": 3.777,
+        "unit": "pp",
+        "realization_r": 0.6892,
+        "ci_verdict": "POINT_ONLY",
+        "status": "FAIL"
+      },
+      {
+        "code": "M4.2",
+        "value": 0.2039,
+        "unit": "D_JS",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M5.1",
+        "value": 0.89,
+        "unit": "pp",
+        "realization_r": 0.445,
+        "ci_verdict": "POINT_ONLY",
+        "status": "FAIL"
+      },
+      {
+        "code": "M5.2",
+        "value": 37.05,
+        "unit": "%",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M6.1",
+        "value": 33.8832,
+        "unit": "%",
+        "realization_r": 0.1553,
+        "ci_verdict": "POINT_ONLY",
+        "status": "FAIL"
+      },
+      {
+        "code": "M6.2",
+        "value": 27.7496,
+        "unit": "%",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M7.1",
+        "value": 1.161,
+        "unit": "pp",
+        "realization_r": 0.8305,
+        "ci_verdict": "POINT_ONLY",
+        "status": "FAIL"
+      },
+      {
+        "code": "M7.2",
+        "value": 77.335,
+        "unit": "%",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M8.1",
+        "value": 0.2484,
+        "unit": "ratio",
+        "realization_r": 0.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "FAIL"
+      },
+      {
+        "code": "M8.2",
+        "value": 65.85,
+        "unit": "%",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M9.1",
+        "value": 9.3274,
+        "unit": "%",
+        "realization_r": 0.9039,
+        "ci_verdict": "POINT_ONLY",
+        "status": "FAIL"
+      },
+      {
+        "code": "M9.2",
+        "value": -1.436,
+        "unit": "pp",
+        "realization_r": 0.032,
+        "ci_verdict": "REJECTED",
+        "status": "FAIL"
+      },
+      {
+        "code": "M10.1",
+        "value": 6.78,
+        "unit": "pp",
+        "realization_r": 0.2057,
+        "ci_verdict": "POINT_ONLY",
+        "status": "FAIL"
+      },
+      {
+        "code": "M10.2",
+        "value": 0.0,
+        "unit": "count",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M11.1",
+        "value": 0.0,
+        "unit": "count",
+        "realization_r": 1.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "PASS"
+      },
+      {
+        "code": "M11.2",
+        "value": 90.0,
+        "unit": "ops/tour",
+        "realization_r": 0.0,
+        "ci_verdict": "POINT_ONLY",
+        "status": "FAIL"
+      }
+    ],
+    "key_diagnostics": {
+      "I1": {
+        "eta_signal": 0.215,
+        "kappa_silence_pp": 2.826,
+        "sourd_delta_pp": 0.774,
+        "orphan_1_2_per_game": 1.093
+      },
+      "I4_cpa_pp": {
+        "M": 2.644,
+        "R": 4.956,
+        "O": 2.763,
+        "H": 1.628,
+        "E": 2.198,
+        "I": 5.405
+      },
+      "I5_alpha_pct": {
+        "0.00": 47.56,
+        "0.25": 80.42,
+        "0.50": 80.54,
+        "0.75": 79.78,
+        "1.00": 79.65
+      },
+      "I6_ladder_pct": {
+        "B0": 53.11,
+        "B1": 65.54,
+        "B2": 80.54,
+        "B3": 83.13
+      },
+      "I9_shares_pct": {
+        "tour_8": 69.61,
+        "sommeil": 9.33,
+        "eveil": 21.07,
+        "rush_le_t3": 0.0
+      },
+      "I10_by_n_pct": {
+        "3J": 81.86,
+        "4J": 75.3,
+        "5J": 79.25,
+        "6J": 82.08
+      },
+      "I11_ergonomics": {
+        "fiddliness_ops_per_decision": 2.808,
+        "phys_ops_p50": 90.0,
+        "phys_ops_p95": 116.0,
+        "fixed_order_sensitivity_pp": 0.045,
+        "causal_combos_per_game": 13.894
+      }
+    }
+  }
+}
