@@ -1,0 +1,139 @@
+{
+  "schema_version": "7.0.0",
+  "manifest_type": "campaign_suite",
+  "campaign_name": "campagne_2_tuiles_v7_4",
+  "description": "Campagne 2/3 — Radiographie des 30 tuiles v7.0 face au Cœur v7.4 (V7_4_UNIFIED : Charge systématique, rappel payant PAID_2DEF, Le Patron, Sommeil par inhalation au rang 1 clôture ASAP, Éveil de la Forêt, attaque bonus MAX_2D6, R7 Glisser ou Altérer, PROFIL_A_V7, double horizon) sur les 197 assises 3J-6J, bot B2 : apport individuel (Solo/LOO/L_syn), carrés 2x2 des 15 lisières sur fond neutre et fond actif, moteurs disjoints/pivots/rôles v7.0, cycle de vie des tuiles (constructions, activations, tremplins Repousse, faux dilemmes Ockham) et traces remarquables",
+  "seed": 20261206,
+  "player_counts": [
+    3,
+    4,
+    5,
+    6
+  ],
+  "spot_resilience": {
+    "machine_type": "n2-highcpu-16",
+    "workers": 16,
+    "tasks": 24,
+    "max_parallelism": 6,
+    "provisioning_model": "SPOT",
+    "timeout_sec": 3600,
+    "max_retry_count": 5,
+    "max_spot_waves": 5,
+    "checkpoint_every": 10
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  },
+  "stages": [
+    {
+      "stage_name": "01_solo_loo_30_tuiles",
+      "description": "Tuiles à blanc sur les 197 assises (filtre de présence) : plancher solo, retrait écosystème LOO et levier synergique L_syn des 30 tuiles v7.0 sous le Cœur v7.4",
+      "mode": 4,
+      "table_selection": "ALL_197_ASSISES",
+      "reps_per_assise": 22,
+      "bot": "B2",
+      "rules_preset": "V7_4_UNIFIED",
+      "early_end_mode": "V7_4_UNIFIED",
+      "sommeil_closing_policy": "ASAP",
+      "r7_choice_slide_or_alter": true,
+      "reglette_profile": "PROFIL_A_V7",
+      "continue_after_early_victory": true,
+      "include_full_tile_metrics": true,
+      "include_v64_ockham_audit": true,
+      "tile_study": {
+        "study_type": "SOLO_AND_ECOSYSTEM",
+        "slots": "ALL",
+        "active_profile": "A",
+        "filter_tables_by_presence": true
+      }
+    },
+    {
+      "stage_name": "02_carres_2x2_fond_neutre",
+      "description": "Carrés factoriels 2x2 des 15 lisières sur fond de Tuiles à blanc (interaction pure I_2x2 de chaque duo de lisière)",
+      "mode": 4,
+      "table_selection": "ALL_197_ASSISES",
+      "reps_per_assise": 10,
+      "bot": "B2",
+      "rules_preset": "V7_4_UNIFIED",
+      "early_end_mode": "V7_4_UNIFIED",
+      "sommeil_closing_policy": "ASAP",
+      "r7_choice_slide_or_alter": true,
+      "reglette_profile": "PROFIL_A_V7",
+      "continue_after_early_victory": true,
+      "tile_study": {
+        "study_type": "EDGE_2X2",
+        "edges": "ALL",
+        "background": "ALL_NEUTRE",
+        "filter_tables_by_presence": true
+      }
+    },
+    {
+      "stage_name": "03_carres_2x2_fond_actif",
+      "description": "Carrés factoriels 2x2 des 15 lisières sur fond tout actif (synergie ou redondance une fois tout l'écosystème présent)",
+      "mode": 4,
+      "table_selection": "ALL_197_ASSISES",
+      "reps_per_assise": 10,
+      "bot": "B2",
+      "rules_preset": "V7_4_UNIFIED",
+      "early_end_mode": "V7_4_UNIFIED",
+      "sommeil_closing_policy": "ASAP",
+      "r7_choice_slide_or_alter": true,
+      "reglette_profile": "PROFIL_A_V7",
+      "continue_after_early_victory": true,
+      "tile_study": {
+        "study_type": "EDGE_2X2",
+        "edges": "ALL",
+        "background": "ALL_ACTIVE",
+        "filter_tables_by_presence": true
+      }
+    },
+    {
+      "stage_name": "04_moteurs",
+      "description": "Moteurs v7.0 (5 disjoints, 7 pivots, 7 rôles canoniques) testés seuls sur fond neutre et par retrait sur fond actif, synergie globale",
+      "mode": 4,
+      "table_selection": "ALL_197_ASSISES",
+      "reps_per_assise": 5,
+      "bot": "B2",
+      "rules_preset": "V7_4_UNIFIED",
+      "early_end_mode": "V7_4_UNIFIED",
+      "sommeil_closing_policy": "ASAP",
+      "r7_choice_slide_or_alter": true,
+      "reglette_profile": "PROFIL_A_V7",
+      "continue_after_early_victory": true,
+      "tile_study": {
+        "study_type": "MOTORS_BOTH",
+        "motor_family": "ALL"
+      }
+    },
+    {
+      "stage_name": "05_cycle_de_vie_tuiles",
+      "description": "Partie de référence B2 tout actif : cycle de vie des 30 tuiles (constructions, activations, enracinements, tremplins Repousse, Tuiles à blanc), démontages du Patron, faux dilemmes Ockham et traces remarquables",
+      "mode": 4,
+      "table_selection": "ALL_197_ASSISES",
+      "reps_per_assise": 16,
+      "bot": "B2",
+      "rules_preset": "V7_4_UNIFIED",
+      "early_end_mode": "V7_4_UNIFIED",
+      "sommeil_closing_policy": "ASAP",
+      "r7_choice_slide_or_alter": true,
+      "reglette_profile": "PROFIL_A_V7",
+      "continue_after_early_victory": true,
+      "include_full_tile_metrics": true,
+      "include_v64_ockham_audit": true,
+      "extract_remarkable_traces": {
+        "enabled": true,
+        "max_games": 12
+      },
+      "referentiel_v74": {
+        "enabled": true,
+        "include_surgical_ablations": false,
+        "include_alpha_curve": false,
+        "include_peuple_cpa": false,
+        "include_dilemma_scan": false,
+        "include_tile_loo_sample": false,
+        "include_mirror_check": false,
+        "include_b1_b3_ladder": false
+      }
+    }
+  ]
+}

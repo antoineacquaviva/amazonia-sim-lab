@@ -146,17 +146,25 @@ def test_single_active_tile_text_guard_and_plume_stability() -> None:
 
 
 def test_modular_studies_catalog_parity_motors_and_deduplication() -> None:
-    """Vérifie parité fallback vs tiles_canon_v6_4.json, partition 30/30, pivots, 2x2 et LOO."""
+    """Vérifie parité fallback vs tiles_canon_v7_0.json, partition 30/30, pivots, 2x2 et LOO."""
     meta_live = load_tile_canon_metadata()
+    assert meta_live["_meta"]["schema_version"].startswith("7.0"), "Le chargeur doit lire tiles_canon_v7_0.json"
     live_tiles = meta_live["tuiles_ciblees"]
     fb_tiles = _EMBEDDED_TILES_CANON_FALLBACK["tuiles_ciblees"]
     assert set(live_tiles.keys()) == set(CANONICAL_30_TILES)
     assert set(fb_tiles.keys()) == set(CANONICAL_30_TILES)
     for tid in CANONICAL_30_TILES:
         assert live_tiles[tid]["nature"] == fb_tiles[tid]["nature"]
-        assert set(live_tiles[tid]["entrees"]) == set(fb_tiles[tid]["entrees"])
-        assert set(live_tiles[tid]["sorties"]) == set(fb_tiles[tid]["sorties"])
-        assert set(live_tiles[tid]["roles_portes"]) == set(fb_tiles[tid]["roles_portes"])
+        assert live_tiles[tid]["est_twist"] == fb_tiles[tid]["est_twist"]
+        assert live_tiles[tid]["twist_niveau"] == fb_tiles[tid]["twist_niveau"]
+        assert list(live_tiles[tid]["entrees"]) == list(fb_tiles[tid]["entrees"])
+        assert list(live_tiles[tid]["sorties"]) == list(fb_tiles[tid]["sorties"])
+        assert list(live_tiles[tid]["roles_portes"]) == list(fb_tiles[tid]["roles_portes"])
+        assert list(live_tiles[tid]["tags"]) == list(fb_tiles[tid]["tags"])
+    assert (
+        meta_live["carte_des_roles"]["roles"]
+        == _EMBEDDED_TILES_CANON_FALLBACK["carte_des_roles"]["roles"]
+    )
 
     disjoint = get_disjoint_motors()
     assert len(disjoint) == 5
@@ -168,6 +176,11 @@ def test_modular_studies_catalog_parity_motors_and_deduplication() -> None:
     pivots_m = get_pivot_motors()
     assert len(pivots_m) == 7
     assert get_pivot_motors(_EMBEDDED_TILES_CANON_FALLBACK) == pivots_m
+    assert get_role_motors(_EMBEDDED_TILES_CANON_FALLBACK) == get_role_motors()
+    # Partition disjointe v7.0 documentée (vocabulaire VIGIE / ALTEREE / RANG_REVE / Posture)
+    assert disjoint["ESSAIM_NIDS"] == ("G13", "G14", "G15", "M1", "M2", "M3", "M4", "M5")
+    assert disjoint["ALTERATION_LOIS"] == ("G10", "G12", "R7", "R8")
+    assert disjoint["POSTURE_VIGIE_REDEPLOIEMENT"] == ("G3", "G4", "G7", "G11")
     piv_tiles = get_pivot_tiles()
     assert len(piv_tiles) >= 15
 

@@ -1,8 +1,8 @@
-"""Études modulaires par « Tuiles à blanc » (`NEUTRE`), lisières 2×2 et moteurs v6.4.
+"""Études modulaires par « Tuiles à blanc » (`NEUTRE`), lisières 2×2 et moteurs v7.0.
 
 100 % stdlib PyPy 3.11 / CPython 3.12 (zéro dépendance tierce).
 Dérive dynamiquement les regroupements de moteurs (partition disjointe 30/30 et
-moteurs fonctionnels avec tuiles-pivots) directement depuis `contracts/tiles_canon_v6_4.json`
+moteurs fonctionnels avec tuiles-pivots) directement depuis `contracts/tiles_canon_v7_0.json`
 (avec repli embarqué vérifié identique par test pour les workers Docker isolés).
 """
 
@@ -91,115 +91,128 @@ CANONICAL_15_EDGES: dict[str, tuple[str, str]] = {
     edge_key: MATRICE_PAIRES[edge_key] for edge_key in _ORDERED_EDGE_KEYS
 }
 
-# Repli canonique minimal (identique aux champs utilisés de contracts/tiles_canon_v6_4.json)
+# Repli canonique minimal (identique aux champs utilisés de contracts/tiles_canon_v7_0.json :
+# nature, est_twist, twist_niveau, roles_portes, tags, entrees, sorties + carte_des_roles)
 # pour l'exécution dans le conteneur worker-pypy qui n'embarque pas `contracts/`.
-# La parité stricte avec `contracts/tiles_canon_v6_4.json` est vérifiée par pytest.
+# La parité stricte avec `contracts/tiles_canon_v7_0.json` est vérifiée par pytest.
 _EMBEDDED_TILES_CANON_FALLBACK: dict[str, Any] = {
     "carte_des_roles": {
         "roles": {
-            "catalyseurs_eveil": [
-                "G1=M>R", "G3=M>O", "G4=O>M", "G5=R>O", "G6=O>R", "G8=M>E",
-                "G9=R>H", "G10=R>E", "G11=O>H", "G12=O>E", "G13=M>I", "G14=R>I", "G15=O>I",
-            ],
-            "leviers_reve": ["G8=M>E", "R1=H>E", "R4=H>R", "R8=E>R", "R9=E>O", "R10=E>I"],
-            "synergies_enracinement": ["G7=M>H", "G15=O>I", "R1=H>E", "R2=E>H"],
-            "lois_passives": ["R7=E>M", "R8=E>R", "M5=I>E"],
+            "twists_forts_2K3": ["G2=R>M", "G7=M>H", "R4=H>R", "G12=O>E", "R10=E>I", "M3=I>O"],
+            "twists_legers_C6": ["R5=H>O", "G4=O>M", "G13=M>I", "M2=I>R", "G10=R>E", "R2=E>H"],
+            "alliances_3K2": ["G8=M>E", "R7=E>M", "G5=R>O", "G6=O>R", "R6=H>I", "M4=I>H"],
+            "leviers_reve": ["G8=M>E", "R1=H>E", "R2=E>H", "R3=H>M", "R4=H>R", "R5=H>O", "R8=E>R", "R9=E>O", "R10=E>I"],
+            "lois_passives": ["R7=E>M", "R8=E>R"],
             "autonomie_A0": ["R1=H>E", "R2=E>H", "R6=H>I", "R10=E>I", "M4=I>H", "M5=I>E"],
-            "twists_2K3": ["G2=R>M", "G7=M>H", "G12=O>E", "R4=H>R", "R10=E>I", "M3=I>O"],
+            "passerelles_horloge": ["G9=REVE|PARADE", "G10=REVE|ALERTE", "G13=INSECTE|PIEGEAGE", "G15=INSECTE|PARADE"],
         }
     },
     "tuiles_ciblees": {
-        "G1": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["CATALYSEUR_EVEIL"], "entrees": ["DUEL", "CROC", "ROUGE"], "sorties": ["CROC_POSTE", "CROC", "TERRITOIRE", "BLEU"]},
-        "G2": {"nature": "ACTION", "est_twist": True, "roles_portes": ["TWIST_2K3"], "tags": ["TWIST_2K3"], "entrees": ["RATISSAGE", "DUEL", "TERRITOIRE"], "sorties": ["RATISSAGE_ROMPU", "RECUL", "ANNULATION"]},
-        "G3": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["CATALYSEUR_EVEIL"], "entrees": ["ARBRE", "ROUTE", "DEFENSEUR_REDEPLOYE", "PERCHOIR"], "sorties": ["DEFENSEUR_REDEPLOYE"]},
-        "G4": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["CATALYSEUR_EVEIL"], "entrees": ["GARDIEN", "TERRITOIRE"], "sorties": ["PARI_GLISSE", "ACTIVATION_RELAIS", "DEFI"]},
-        "G5": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["CATALYSEUR_EVEIL"], "entrees": ["PERCHOIR", "BLEU"], "sorties": ["PIEGE", "CROC"]},
-        "G6": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["CATALYSEUR_EVEIL"], "entrees": ["ROUGE", "PERCHOIR", "BLEU"], "sorties": ["BLEU", "ANNULATION_SURCHAUFFE"]},
-        "G7": {"nature": "ACTION", "est_twist": True, "roles_portes": ["TWIST_2K3", "ENRACINEMENT"], "tags": ["ENRACINEMENT", "TWIST_2K3"], "entrees": ["ROUTE", "DUEL", "TAMBOUR", "CHANT", "CHAMANE_EN_FORET", "ROUGE"], "sorties": ["BOURBIER_ROUTE", "TERRITOIRE", "BLEU", "RECUL", "ARBRE"]},
-        "G8": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL", "LEVIER_REVE"], "tags": ["CATALYSEUR_EVEIL", "LEVIER_REVE"], "entrees": ["POSITION_REVE", "RANG_REVE"], "sorties": ["POSITION_REVE", "ALTERATION", "ANNULATION"]},
-        "G9": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["CATALYSEUR_EVEIL"], "entrees": ["SABOTAGE", "ECAILLE", "TAMBOUR"], "sorties": ["CALE", "RECUL", "ANNULATION"]},
-        "G10": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["CATALYSEUR_EVEIL"], "entrees": ["ECAILLE", "CROC", "RANG_MACHINE", "ALTERATION"], "sorties": ["ECAILLE", "CROC", "ALTERATION"]},
-        "G11": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["CATALYSEUR_EVEIL"], "entrees": ["PERCHOIR", "DEFENSEUR_ATTENTE", "RANG_MACHINE", "CHANT", "TAMBOUR", "POSITION_REVE"], "sorties": ["DEFENSEUR_REDEPLOYE", "ANNULATION"]},
-        "G12": {"nature": "ACTION", "est_twist": True, "roles_portes": ["CATALYSEUR_EVEIL", "TWIST_2K3"], "tags": ["CATALYSEUR_EVEIL", "TWIST_2K3"], "entrees": ["DES_SOUS_PARAVENT", "RANG_MACHINE", "POSITION_REVE", "SABOTAGE"], "sorties": ["RANG_RELU", "ANNULATION_INDUITE"]},
-        "G13": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["INSECTES", "CATALYSEUR_EVEIL"], "entrees": ["INSECTE", "DUEL", "NID"], "sorties": ["RIPOSTE_ESSAIM", "INSECTE", "TERRITOIRE"]},
-        "G14": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL"], "tags": ["INSECTES", "CATALYSEUR_EVEIL"], "entrees": ["ECAILLE", "CROC", "NID"], "sorties": ["PONTE", "CROC", "ECAILLE"]},
-        "G15": {"nature": "ACTION", "est_twist": False, "roles_portes": ["CATALYSEUR_EVEIL", "ENRACINEMENT"], "tags": ["INSECTES", "CATALYSEUR_EVEIL", "ENRACINEMENT"], "entrees": ["PERCHOIR", "INSECTE", "NID", "GARDIEN"], "sorties": ["INSECTE_TRANSPORTE", "INSECTE", "INSECTE_RANG", "PARI_GLISSE", "ARBRE"]},
-        "R1": {"nature": "ACTION", "est_twist": False, "roles_portes": ["AUTONOMIE_A0", "LEVIER_REVE", "ENRACINEMENT"], "tags": ["A0", "LEVIER_REVE", "ENRACINEMENT"], "entrees": ["POSITION_REVE", "RANG_REVE", "TAMBOUR"], "sorties": ["REVE_COMPACTE", "POSITION_REVE", "ANNULATION"]},
-        "R2": {"nature": "ACTION", "est_twist": False, "roles_portes": ["AUTONOMIE_A0", "ENRACINEMENT"], "tags": ["A0", "ENRACINEMENT"], "entrees": ["POSITION_REVE", "RANG_MACHINE", "TAMBOUR", "DEFENSEUR_ATTENTE", "ALTERATION"], "sorties": ["ALTERATION", "DEFENSEUR_REDEPLOYE", "ARBRE"]},
-        "R3": {"nature": "ACTION", "est_twist": False, "roles_portes": [], "tags": [], "entrees": ["RANG_REVE", "DUEL", "ANNULATION", "TAMBOUR"], "sorties": ["CHAMANE_EN_FORET", "DEFENSEUR_REDEPLOYE", "TERRITOIRE"]},
-        "R4": {"nature": "ACTION", "est_twist": True, "roles_portes": ["TWIST_2K3", "LEVIER_REVE"], "tags": ["LEVIER_REVE", "TWIST_2K3"], "entrees": ["POSITION_REVE", "RANG_REVE"], "sorties": ["PISTON_REVES", "POSITION_REVE", "ECAILLE"]},
-        "R5": {"nature": "ACTION", "est_twist": False, "roles_portes": [], "tags": [], "entrees": ["PERCHOIR", "RANG_MACHINE", "TAMBOUR", "CHANT", "ROUGE"], "sorties": ["RANG_MACHINE", "BLEU"]},
-        "R6": {"nature": "ACTION", "est_twist": False, "roles_portes": ["AUTONOMIE_A0"], "tags": ["A0", "INSECTES"], "entrees": ["INSECTE", "ANNULATION", "INSECTE_RANG", "TAMBOUR", "CHANT"], "sorties": ["ANNULATION_RENFORCEE", "INSECTE_RANG"]},
-        "R7": {"nature": "LOI_PASSIVE", "est_twist": False, "roles_portes": ["LOI_PASSIVE"], "tags": ["LOI_PASSIVE"], "entrees": ["RANG_REVE", "POSITION_REVE", "RANG_MACHINE", "DUEL"], "sorties": ["RECUL", "TERRITOIRE", "ALTERATION"]},
-        "R8": {"nature": "LOI_PASSIVE", "est_twist": False, "roles_portes": ["LOI_PASSIVE", "LEVIER_REVE"], "tags": ["LEVIER_REVE", "LOI_PASSIVE"], "entrees": ["POSITION_REVE", "ALTERATION", "RANG_MACHINE", "ECAILLE", "ROUGE"], "sorties": ["RANG_REVE", "ALTERATION", "BLEU"]},
-        "R9": {"nature": "ACTION", "est_twist": False, "roles_portes": ["LEVIER_REVE"], "tags": ["LEVIER_REVE"], "entrees": ["PERCHOIR", "RANG_REVE", "ALTERATION", "ROUGE"], "sorties": ["POSITION_REVE", "ALTERATION", "BLEU"]},
-        "R10": {"nature": "ACTION", "est_twist": True, "roles_portes": ["AUTONOMIE_A0", "TWIST_2K3", "LEVIER_REVE"], "tags": ["A0", "INSECTES", "LEVIER_REVE", "TWIST_2K3"], "entrees": ["POSITION_REVE", "RANG_MACHINE", "NID", "INSECTE", "ROUGE"], "sorties": ["RANG_REVE", "NID_DEPLACE", "ALTERATION", "INSECTE", "BLEU"]},
-        "M1": {"nature": "ACTION", "est_twist": False, "roles_portes": [], "tags": ["INSECTES"], "entrees": ["NID", "INSECTE", "DUEL"], "sorties": ["INSECTE_PASSAGER", "TERRITOIRE"]},
-        "M2": {"nature": "ACTION", "est_twist": False, "roles_portes": [], "tags": ["INSECTES"], "entrees": ["NID", "INSECTE"], "sorties": ["PARADE_SOLDATS", "ECAILLE", "CROC"]},
-        "M3": {"nature": "ACTION", "est_twist": True, "roles_portes": ["TWIST_2K3"], "tags": ["INSECTES", "TWIST_2K3"], "entrees": ["NID", "INSECTE", "PERCHOIR"], "sorties": ["NID_NOMADE", "INSECTE"]},
-        "M4": {"nature": "ACTION", "est_twist": False, "roles_portes": ["AUTONOMIE_A0"], "tags": ["A0", "INSECTES"], "entrees": ["NID", "INSECTE", "DEFENSEUR_ATTENTE", "TAMBOUR"], "sorties": ["DEFENSEUR_REDEPLOYE", "INSECTE"]},
-        "M5": {"nature": "LOI_PASSIVE", "est_twist": False, "roles_portes": ["AUTONOMIE_A0", "LOI_PASSIVE"], "tags": ["A0", "INSECTES", "LOI_PASSIVE"], "entrees": ["NID_ACTIVE", "INSECTE", "INSECTE_RANG", "POSITION_REVE"], "sorties": ["ALTERATION", "INSECTE_RANG", "INSECTE"]},
+        "G1": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR"], "tags": ["GARDIEN", "CARREFOUR", "DUEL", "CROC", "DEBOUT"], "entrees": ["PARADE", "DEFENSEUR_DEBOUT", "DUEL", "CROC"], "sorties": ["DEFENSEUR_DEBOUT", "CROC"]},
+        "G2": {"nature": "ACTION", "est_twist": True, "twist_niveau": "FORT", "roles_portes": ["TWIST_FORT"], "tags": ["GARDIEN", "TWIST_FORT", "RECUL", "RATISSAGE", "BLEU"], "entrees": ["PIEGE", "CROC", "RATISSAGE", "DUEL", "ROUGE"], "sorties": ["RECUL", "BLEU"]},
+        "G3": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR"], "tags": ["GARDIEN", "CARREFOUR", "ARBRE", "VIGIE", "DUEL"], "entrees": ["PIEGE", "ARBRE", "DEFENSEUR_DEBOUT", "VIGIE", "DUEL"], "sorties": ["DEFENSEUR_REDEPLOYE", "DUEL"]},
+        "G4": {"nature": "ACTION", "est_twist": True, "twist_niveau": "LEGER", "roles_portes": ["TWIST_LEGER"], "tags": ["GARDIEN", "TWIST_LEGER", "REDRESSER", "RELEVER", "DUEL"], "entrees": ["ALERTE", "GARDIEN", "DEFENSEUR_COUCHE", "DEFENSEUR_ATTENTE", "TERRITOIRE", "VIGIE"], "sorties": ["GARDIEN", "DEFENSEUR_DEBOUT"]},
+        "G5": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["ALLIANCE"], "tags": ["GARDIEN", "ALLIANCE", "ECAILLE", "CROC", "VIGIE"], "entrees": ["SABOTAGE", "VIGIE"], "sorties": ["ECAILLE", "CROC"]},
+        "G6": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["ALLIANCE"], "tags": ["GARDIEN", "ALLIANCE", "BLEU", "RECUL", "ETOUFFEMENT", "VIGIE"], "entrees": ["PARADE", "VIGIE", "ROUGE", "BLEU", "RATISSAGE"], "sorties": ["BLEU", "RECUL", "ETOUFFEMENT"]},
+        "G7": {"nature": "ACTION", "est_twist": True, "twist_niveau": "FORT", "roles_portes": ["TWIST_FORT"], "tags": ["GARDIEN", "TWIST_FORT", "ROUTE", "DUEL", "DEBOUT"], "entrees": ["ALERTE", "ROUTE", "DEFENSEUR_COUCHE", "DEFENSEUR_ATTENTE", "DUEL"], "sorties": ["ROUTE", "DUEL", "DEFENSEUR_DEBOUT"]},
+        "G8": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["ALLIANCE", "LEVIER_REVE"], "tags": ["GARDIEN", "ALLIANCE", "LEVIER_REVE", "DUEL", "ALTERATION"], "entrees": ["RANG_REVE", "DUEL"], "sorties": ["RANG_REVE", "DUEL", "ALTEREE"]},
+        "G9": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR"], "tags": ["GARDIEN", "CARREFOUR", "PASSERELLE", "CROC", "RECUL", "TAMBOUR", "BLEU"], "entrees": ["RANG_REVE", "PARADE", "TAMBOUR", "ROUGE"], "sorties": ["CROC", "RECUL", "BLEU"]},
+        "G10": {"nature": "ACTION", "est_twist": True, "twist_niveau": "LEGER", "roles_portes": ["TWIST_LEGER"], "tags": ["GARDIEN", "TWIST_LEGER", "PASSERELLE", "BLEU", "CROC", "ALTERATION"], "entrees": ["RANG_REVE", "ALERTE", "BLEU"], "sorties": ["BLEU", "CROC", "ALTEREE"]},
+        "G11": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR"], "tags": ["GARDIEN", "CARREFOUR", "VIGIE", "RELEVER", "REVE"], "entrees": ["SABOTAGE", "VIGIE", "DEFENSEUR_ATTENTE", "RANG_REVE", "CHANT", "TAMBOUR"], "sorties": ["DEFENSEUR_DEBOUT", "DEFENSEUR_REDEPLOYE"]},
+        "G12": {"nature": "ACTION", "est_twist": True, "twist_niveau": "FORT", "roles_portes": ["TWIST_FORT"], "tags": ["GARDIEN", "TWIST_FORT", "DE_ECARTE", "RANG", "ALTERATION"], "entrees": ["RANG_REVE", "DE_ECARTE", "RANG_MACHINE"], "sorties": ["RANG_MACHINE", "ALTEREE"]},
+        "G13": {"nature": "ACTION", "est_twist": True, "twist_niveau": "LEGER", "roles_portes": ["TWIST_LEGER"], "tags": ["GARDIEN", "TWIST_LEGER", "PASSERELLE", "INSECTES", "DEPOT", "DUEL"], "entrees": ["INSECTE", "DEPOT", "PIEGE", "DUEL"], "sorties": ["DEPOT", "INSECTE", "DUEL"]},
+        "G14": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR"], "tags": ["GARDIEN", "CARREFOUR", "INSECTES", "ECAILLE", "CROC", "NID"], "entrees": ["INSECTE", "NID"], "sorties": ["ECAILLE", "CROC"]},
+        "G15": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR"], "tags": ["GARDIEN", "CARREFOUR", "PASSERELLE", "INSECTES", "VIGIE", "NID"], "entrees": ["INSECTE", "PARADE", "VIGIE", "NID"], "sorties": ["INSECTE"]},
+        "R1": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR", "AUTONOMIE_A0", "LEVIER_REVE"], "tags": ["REVE", "CARREFOUR", "A0", "LEVIER_REVE", "TAMBOUR", "ALTERATION"], "entrees": ["POSITION_REVE", "TAMBOUR"], "sorties": ["RANG_REVE", "ALTEREE"]},
+        "R2": {"nature": "ACTION", "est_twist": True, "twist_niveau": "LEGER", "roles_portes": ["TWIST_LEGER", "AUTONOMIE_A0", "LEVIER_REVE"], "tags": ["REVE", "TWIST_LEGER", "A0", "LEVIER_REVE", "TAMBOUR", "ETOUFFEMENT"], "entrees": ["RANG_MACHINE", "TAMBOUR", "CHANT"], "sorties": ["ETOUFFEMENT", "RANG_REVE", "ALTEREE"]},
+        "R3": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR", "LEVIER_REVE"], "tags": ["REVE", "CARREFOUR", "LEVIER_REVE", "DEBOUT", "DUEL"], "entrees": ["RANG_REVE", "DEFENSEUR_DEBOUT", "DUEL", "TAMBOUR", "CHANT"], "sorties": ["RANG_REVE", "DEFENSEUR_DEBOUT", "DUEL"]},
+        "R4": {"nature": "ACTION", "est_twist": True, "twist_niveau": "FORT", "roles_portes": ["TWIST_FORT", "LEVIER_REVE"], "tags": ["REVE", "TWIST_FORT", "LEVIER_REVE", "ECAILLE", "CHANT"], "entrees": ["RANG_REVE", "CHANT", "ECAILLE"], "sorties": ["RANG_REVE", "ECAILLE"]},
+        "R5": {"nature": "ACTION", "est_twist": True, "twist_niveau": "LEGER", "roles_portes": ["TWIST_LEGER", "LEVIER_REVE"], "tags": ["REVE", "TWIST_LEGER", "LEVIER_REVE", "VIGIE", "CHANT"], "entrees": ["RANG_REVE", "VIGIE", "CHANT", "RANG_MACHINE"], "sorties": ["RANG_REVE", "ETOUFFEMENT"]},
+        "R6": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["ALLIANCE", "AUTONOMIE_A0"], "tags": ["REVE", "ALLIANCE", "A0", "INSECTES", "ETOUFFEMENT", "CHANT", "TAMBOUR"], "entrees": ["RANG_REVE", "INSECTE", "TAMBOUR", "CHANT", "RANG_MACHINE"], "sorties": ["ETOUFFEMENT"]},
+        "R7": {"nature": "LOI_PASSIVE", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["LOI_PASSIVE", "ALLIANCE"], "tags": ["REVE", "LOI_PASSIVE", "ALLIANCE", "RECUL", "DUEL", "ALTERATION"], "entrees": ["RANG_REVE", "RANG_MACHINE", "DUEL"], "sorties": ["RECUL", "TERRITOIRE", "ALTEREE"]},
+        "R8": {"nature": "LOI_PASSIVE", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["LOI_PASSIVE", "LEVIER_REVE"], "tags": ["REVE", "LOI_PASSIVE", "LEVIER_REVE", "BLEU", "ECAILLE", "ALTERATION"], "entrees": ["RANG_REVE", "RANG_MACHINE", "ROUGE", "ECAILLE"], "sorties": ["RANG_REVE", "ECAILLE", "ALTEREE"]},
+        "R9": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR", "LEVIER_REVE"], "tags": ["REVE", "CARREFOUR", "LEVIER_REVE", "VIGIE", "ALTERATION"], "entrees": ["RANG_REVE", "VIGIE", "RANG_MACHINE"], "sorties": ["RANG_REVE", "ALTEREE"]},
+        "R10": {"nature": "ACTION", "est_twist": True, "twist_niveau": "FORT", "roles_portes": ["TWIST_FORT", "AUTONOMIE_A0", "LEVIER_REVE"], "tags": ["REVE", "TWIST_FORT", "A0", "LEVIER_REVE", "INSECTES", "ALTERATION"], "entrees": ["RANG_REVE", "INSECTE_RANG"], "sorties": ["RANG_REVE", "ALTEREE"]},
+        "M1": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR"], "tags": ["CROISSANCE", "CARREFOUR", "INSECTES", "ARBRE", "DUEL"], "entrees": ["NID", "ARBRE", "DUEL"], "sorties": ["INSECTE", "TERRITOIRE"]},
+        "M2": {"nature": "ACTION", "est_twist": True, "twist_niveau": "LEGER", "roles_portes": ["TWIST_LEGER"], "tags": ["CROISSANCE", "TWIST_LEGER", "INSECTES", "PIEGE", "CROC", "ECAILLE"], "entrees": ["NID", "INSECTE", "PIEGE"], "sorties": ["PIEGE", "CROC", "ECAILLE"]},
+        "M3": {"nature": "ACTION", "est_twist": True, "twist_niveau": "FORT", "roles_portes": ["TWIST_FORT"], "tags": ["CROISSANCE", "TWIST_FORT", "INSECTES", "NID", "VIGIE"], "entrees": ["NID", "VIGIE", "DEFENSEUR_DEBOUT"], "sorties": ["NID", "INSECTE", "DEFENSEUR_REDEPLOYE"]},
+        "M4": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["ALLIANCE", "AUTONOMIE_A0"], "tags": ["CROISSANCE", "ALLIANCE", "A0", "INSECTES", "RELEVER", "CHANT", "TAMBOUR"], "entrees": ["NID", "INSECTE", "DEFENSEUR_ATTENTE", "DEFENSEUR_COUCHE", "CHANT", "TAMBOUR", "RANG_REVE"], "sorties": ["DEFENSEUR_DEBOUT", "RANG_REVE"]},
+        "M5": {"nature": "ACTION", "est_twist": False, "twist_niveau": "AUCUN", "roles_portes": ["CARREFOUR", "AUTONOMIE_A0"], "tags": ["CROISSANCE", "CARREFOUR", "A0", "INSECTES", "RANG", "ALTERATION"], "entrees": ["NID", "INSECTE", "RANG_REVE"], "sorties": ["INSECTE_RANG", "ALTEREE"]},
     },
 }
 
-# Partition disjointe exacte 30/30 dérivée de l'axe mécanique primaire dans tiles_canon_v6_4.json
+# Partition disjointe exacte 30/30 dérivée de l'axe mécanique primaire dans tiles_canon_v7_0.json.
+# Choix v7.0 (documenté) : le vocabulaire v7.0 remplace PERCHOIR par VIGIE, ALTERATION par ALTEREE,
+# POSITION_REVE par RANG_REVE (présent sur 25/30 tuiles) et introduit la Posture Debout/Couché.
+# Les 5 familles sont conservées (clés stables pour les digests), le moteur Perchoir devient
+# « Posture, Vigie & Redéploiement ».
 DISJOINT_MOTOR_DEFS: dict[str, dict[str, Any]] = {
     "ESSAIM_NIDS": {
         "label": "Essaim & Nids",
         "description": "Gardiens Insectes (G13-G15) et les 5 Nids d'Insectes (M1-M5)",
-        "primary_rule": "Tuiles dont le cœur mécanique est NID / INSECTES (hors Rêves purs R6/R10)",
+        "primary_rule": "Croissances M1..M5 + Gardiens dont les entrées portent NID / INSECTE / DEPOT (hors Rêves R6/R10)",
     },
     "DUEL_TERRAIN_THERMIQUE": {
         "label": "Duel, Terrain & Thermique",
-        "description": "Combat de parcelle, Duel/Territoire, Croc/Piège, Cale/Ratissage et Bourbier",
-        "primary_rule": "Tuiles d'engagement frontal (DUEL/CROC/PIEGE/CALE/RATISSAGE/BOURBIER)",
+        "description": "Combat de parcelle : Croc, Piège, Écaille, Recul, Bleu/Rouge et Étouffement",
+        "primary_rule": "Gardiens d'engagement frontal restants (sorties CROC / RECUL / BLEU / ECAILLE)",
     },
-    "REDEPLOIEMENT_PERCHOIR_RELAIS": {
-        "label": "Redéploiement, Perchoir & Relais",
-        "description": "Mobilité des Défenseurs, coordination Perchoir/Plume et relais Gardiens",
-        "primary_rule": "Tuiles centrées sur PERCHOIR, DEFENSEUR_REDEPLOYE et relais Gardiens",
+    "POSTURE_VIGIE_REDEPLOIEMENT": {
+        "label": "Posture, Vigie & Redéploiement",
+        "description": "Posture Debout/Couché des Défenseurs, Vigie, Redéploiement et relais de Gardiens",
+        "primary_rule": "Gardiens dont les sorties portent DEFENSEUR_DEBOUT / DEFENSEUR_REDEPLOYE / GARDIEN sans CROC",
     },
     "SOMMEIL_REVES": {
         "label": "Sommeil & Réglette des Rêves",
-        "description": "Compaction, Piston, rélecture de rang et annulation renforcée de la réglette",
-        "primary_rule": "Tuiles pilotant l'avancement ou la lecture de la réglette des Rêves",
+        "description": "Glissement de Rêves (RANG_REVE), leviers de Rêve et Chamanes de la réglette",
+        "primary_rule": "Tuiles produisant RANG_REVE, portant LEVIER_REVE ou Rêves actifs non passifs",
     },
     "ALTERATION_LOIS": {
         "label": "Altération & Lois passives",
-        "description": "Altération des machines, lois passives (R7, R8) et transposition d'Entités",
-        "primary_rule": "Tuiles d'Altération structurelle et lois passives hors Nids",
+        "description": "Altération des machines hors réglette, relecture de rang et lois passives (R7, R8)",
+        "primary_rule": "Lois passives + tuiles dont les sorties portent ALTEREE sans RANG_REVE",
     },
 }
 
-# Prédicats de jetons d'entrées/sorties pour les moteurs fonctionnels avec tuiles-pivots
-PIVOT_MOTOR_PREDICATES: dict[str, tuple[str, frozenset[str]]] = {
+# Prédicats des moteurs fonctionnels recouvrants avec tuiles-pivots (v7.0).
+# Chaque moteur = (libellé, jetons reconnus en entrée OU en sortie, jetons reconnus en sortie seulement).
+# RANG_REVE et RANG_MACHINE ne comptent qu'en sortie : en entrée, ils servent de condition de lecture
+# à 25/30 tuiles et rendraient le moteur Sommeil non discriminant.
+PIVOT_MOTOR_PREDICATES: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {
     "MOTEUR_SOMMEIL_REGLETTE": (
         "Sommeil & Réglette des Rêves",
-        frozenset({"POSITION_REVE", "RANG_REVE", "REVE_COMPACTE", "PISTON_REVES", "RANG_RELU"}),
+        frozenset({"POSITION_REVE", "INSECTE_RANG", "DE_ECARTE"}),
+        frozenset({"RANG_REVE"}),
     ),
     "MOTEUR_ALTERATION": (
-        "Altération & Entités",
-        frozenset({"ALTERATION"}),
+        "Altération & Rangs machine",
+        frozenset({"ALTEREE"}),
+        frozenset({"RANG_MACHINE"}),
     ),
     "MOTEUR_DUEL_TERRAIN": (
-        "Duel & Contrôle du Terrain",
-        frozenset({"DUEL", "TERRITOIRE", "DEFI", "BOURBIER_ROUTE"}),
+        "Duel, Territoire & Route",
+        frozenset({"DUEL", "TERRITOIRE", "ROUTE", "RECUL"}),
+        frozenset(),
     ),
     "MOTEUR_THERMIQUE_PIEGE_CROC": (
         "Thermique, Piège, Croc & Sabotage",
-        frozenset({"ROUGE", "BLEU", "CROC", "CROC_POSTE", "PIEGE", "CALE", "ECAILLE", "SABOTAGE", "RATISSAGE", "RATISSAGE_ROMPU", "ANNULATION_SURCHAUFFE"}),
+        frozenset({"ROUGE", "BLEU", "CROC", "PIEGE", "ECAILLE", "SABOTAGE", "RATISSAGE", "ETOUFFEMENT"}),
+        frozenset(),
     ),
-    "MOTEUR_PERCHOIR_REDEPLOIEMENT": (
-        "Perchoir & Redéploiement",
-        frozenset({"PERCHOIR", "DEFENSEUR_REDEPLOYE", "DEFENSEUR_ATTENTE", "PARI_GLISSE", "ACTIVATION_RELAIS"}),
+    "MOTEUR_VIGIE_POSTURE": (
+        "Vigie, Posture & Redéploiement",
+        frozenset({"VIGIE", "DEFENSEUR_REDEPLOYE", "DEFENSEUR_ATTENTE", "DEFENSEUR_COUCHE", "GARDIEN", "ALERTE"}),
+        frozenset({"DEFENSEUR_DEBOUT"}),
     ),
-    "MOTEUR_CHAMANES_ANNULATION": (
-        "Chamanes & Annulation",
-        frozenset({"TAMBOUR", "CHANT", "CHAMANE_EN_FORET", "ANNULATION", "ANNULATION_RENFORCEE", "ANNULATION_INDUITE"}),
+    "MOTEUR_CHAMANES": (
+        "Chamanes (Tambour & Chant)",
+        frozenset({"TAMBOUR", "CHANT"}),
+        frozenset(),
     ),
     "MOTEUR_ESSAIM_NIDS": (
         "Essaim & Nids d'Insectes",
-        frozenset({"INSECTE", "NID", "NID_ACTIVE", "NID_NOMADE", "NID_DEPLACE", "INSECTE_RANG", "INSECTE_PASSAGER", "INSECTE_TRANSPORTE", "PONTE", "RIPOSTE_ESSAIM", "PARADE_SOLDATS"}),
+        frozenset({"INSECTE", "NID", "INSECTE_RANG", "DEPOT"}),
+        frozenset(),
     ),
 }
 
@@ -207,7 +220,7 @@ _CANON_META_CACHE: dict[str, Any] | None = None
 
 
 def load_tile_canon_metadata(canon_path: Path | None = None) -> dict[str, Any]:
-    """Charge `contracts/tiles_canon_v6_5.json` (ou repli embarqué vérifié en conteneur worker)."""
+    """Charge `contracts/tiles_canon_v7_0.json` (ou repli embarqué vérifié en conteneur worker)."""
     global _CANON_META_CACHE
     if canon_path is None and _CANON_META_CACHE is not None:
         return _CANON_META_CACHE
@@ -215,7 +228,7 @@ def load_tile_canon_metadata(canon_path: Path | None = None) -> dict[str, Any]:
     candidate = (
         canon_path
         if canon_path is not None
-        else Path(__file__).resolve().parent.parent / "contracts" / "tiles_canon_v6_5.json"
+        else Path(__file__).resolve().parent.parent / "contracts" / "tiles_canon_v7_0.json"
     )
     if candidate.is_file():
         data = json.loads(candidate.read_text(encoding="utf-8"))
@@ -237,43 +250,32 @@ def _sort_slots_canon(slots: set[str] | list[str] | tuple[str, ...]) -> tuple[st
 
 
 def _classify_disjoint_motor(slot: str, meta: dict[str, Any]) -> str:
-    """Assigne chaque tuile canonique à exactement 1 moteur disjoint à partir de ses métadonnées v6.4."""
+    """Assigne chaque tuile canonique à exactement 1 moteur disjoint à partir de ses métadonnées v7.0."""
     entrees = {str(x) for x in meta.get("entrees", ())}
     sorties = {str(x) for x in meta.get("sorties", ())}
     tags = {str(x) for x in meta.get("tags", ())}
-    tokens = entrees | sorties
     nature = str(meta.get("nature", "ACTION"))
 
-    # 1. Essaim & Nids : Nids M1..M5 + Gardiens portant un Nid
-    if slot.startswith("M") or ("NID" in tokens and slot.startswith("G")):
+    # 1. Essaim & Nids : Croissances M1..M5 + Gardiens nourris par Nid / Insecte / Dépôt
+    if slot.startswith("M") or (slot.startswith("G") and entrees & {"NID", "INSECTE", "DEPOT"}):
         return "ESSAIM_NIDS"
-    # 2. Altération & Lois passives : Lois passives (R7, R8) et tuiles centrées sur Altération (G10, R2, R10)
+    # 2. Altération & Lois passives : lois passives (R7, R8) + Altération hors réglette (G10, G12)
     if nature == "LOI_PASSIVE":
         return "ALTERATION_LOIS"
-    if "ALTERATION" in sorties and not ("POSITION_REVE" in sorties):
+    if "ALTEREE" in sorties and "RANG_REVE" not in sorties:
         return "ALTERATION_LOIS"
-    # 3. Sommeil & Réglette des Rêves : tuiles manipulant POSITION_REVE / RANG_RELU / ANNULATION_RENFORCEE
-    if (
-        "POSITION_REVE" in sorties
-        or "RANG_RELU" in sorties
-        or "ANNULATION_RENFORCEE" in sorties
-        or "LEVIER_REVE" in tags
-    ):
+    # 3. Sommeil & Réglette des Rêves : producteurs de RANG_REVE, leviers de Rêve et Rêves actifs restants
+    if "RANG_REVE" in sorties or "LEVIER_REVE" in tags or slot.startswith("R"):
         return "SOMMEIL_REVES"
-    # 4. Redéploiement, Perchoir & Relais : Perchoir/Relais/Redéploiement (hors Combat pur G5 Piège/Croc et R3 Duel)
-    if (
-        "PARI_GLISSE" in sorties
-        or "ACTIVATION_RELAIS" in sorties
-        or "ANNULATION_SURCHAUFFE" in sorties
-        or ("PERCHOIR" in entrees and "PIEGE" not in sorties)
-    ):
-        return "REDEPLOIEMENT_PERCHOIR_RELAIS"
-    # 5. Duel, Terrain & Thermique : reste du combat direct (G1, G2, G5, G7, G9, R3)
+    # 4. Posture, Vigie & Redéploiement : Gardiens relevant / redéployant sans Croc (G3, G4, G7, G11)
+    if sorties & {"DEFENSEUR_DEBOUT", "DEFENSEUR_REDEPLOYE", "GARDIEN"} and "CROC" not in sorties:
+        return "POSTURE_VIGIE_REDEPLOIEMENT"
+    # 5. Duel, Terrain & Thermique : reste du combat direct (G1, G2, G5, G6, G9)
     return "DUEL_TERRAIN_THERMIQUE"
 
 
 def get_disjoint_motors(canon_meta: dict[str, Any] | None = None) -> dict[str, tuple[str, ...]]:
-    """Retourne la partition disjointe exacte 30/30 des tuiles v6.4 en 5 moteurs."""
+    """Retourne la partition disjointe exacte 30/30 des tuiles v7.0 en 5 moteurs."""
     data = canon_meta if canon_meta is not None else load_tile_canon_metadata()
     tuiles = data["tuiles_ciblees"]
     buckets: dict[str, list[str]] = {k: [] for k in DISJOINT_MOTOR_DEFS}
@@ -289,23 +291,22 @@ def get_disjoint_motors(canon_meta: dict[str, Any] | None = None) -> dict[str, t
 
 
 def get_pivot_motors(canon_meta: dict[str, Any] | None = None) -> dict[str, tuple[str, ...]]:
-    """Retourne les 7 moteurs fonctionnels recouvrants (avec tuiles-pivots) dérivés de `tiles_canon_v6_4.json`."""
+    """Retourne les 7 moteurs fonctionnels recouvrants (avec tuiles-pivots) dérivés de `tiles_canon_v7_0.json`."""
     data = canon_meta if canon_meta is not None else load_tile_canon_metadata()
     tuiles = data["tuiles_ciblees"]
     motors: dict[str, list[str]] = {k: [] for k in PIVOT_MOTOR_PREDICATES}
     for slot in CANONICAL_30_TILES:
         meta = tuiles[slot]
-        tokens = {str(x) for x in meta.get("entrees", ())} | {
-            str(x) for x in meta.get("sorties", ())
-        }
-        for motor_id, (_, kw_set) in PIVOT_MOTOR_PREDICATES.items():
-            if tokens & kw_set:
+        sorties = {str(x) for x in meta.get("sorties", ())}
+        tokens = {str(x) for x in meta.get("entrees", ())} | sorties
+        for motor_id, (_, kw_any, kw_out) in PIVOT_MOTOR_PREDICATES.items():
+            if (tokens & kw_any) or (sorties & kw_out):
                 motors[motor_id].append(slot)
     return {k: _sort_slots_canon(v) for k, v in motors.items()}
 
 
 def get_role_motors(canon_meta: dict[str, Any] | None = None) -> dict[str, tuple[str, ...]]:
-    """Retourne les 6 regroupements officiels `carte_des_roles` de `contracts/tiles_canon_v6_4.json`."""
+    """Retourne les 6 regroupements officiels `carte_des_roles` de `contracts/tiles_canon_v7_0.json`."""
     data = canon_meta if canon_meta is not None else load_tile_canon_metadata()
     roles_raw = data.get("carte_des_roles", {}).get("roles", {})
     out: dict[str, tuple[str, ...]] = {}
