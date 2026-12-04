@@ -52,7 +52,7 @@ Raison : on garde 8 répétitions par assise au Référentiel (au-dessus du plan
 | 12:20 | Reprise de session agent : relecture du log, `suite_state.json` confirme que 01 et 02 sont terminées |
 | 12:20:44 | Relance dans tmux : `run_campaign.py … --resume-run-id 20261204T054520Z_32756fcc`. Les étapes 01 et 02 sont sautées, l'étape 03 reprend 100 unités depuis les checkpoints |
 | 12:22:07 | Étape 03 terminée (97 unités restantes en **82 s**). Le suivi automatique (`git_commit_and_push`) commite et pousse sur la branche `campagne/1-evaluation-v7-4`, sans toucher à `main` |
-| 12:22–12:30 | Analyse, synthèse auteur, commit des artefacts 01/02 restés non suivis (la reprise ne les re-stage pas), `verify_lot.py` |
+| 12:22–12:32 | Analyse, synthèse auteur, commit des artefacts 01/02 restés non suivis (la reprise ne les re-stage pas), `uv run python verify_lot.py` : **10/10 portes 100 % vert** |
 
 ### Bilan de durée
 
