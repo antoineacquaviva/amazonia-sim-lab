@@ -1,0 +1,108 @@
+{
+  "schema_version": "7.4.0",
+  "manifest_type": "campaign_suite",
+  "campaign_name": "campagne_1_evaluation_v7_4",
+  "description": "Campagne 1/3 — Évaluation complète et exhaustive d'Amazonia v7.4 (socle V7_4_UNIFIED, Profil A, 197 assises 3J-6J) avec les capacités du Lot 19 : (1) Référentiel I1..I11 / 22 critères ★ avec ablations chirurgicales, courbe S(alpha), CPA_P, LOO échantillonné, miroir 197 vs 394, échelle B0/B1/B3 et scanner de dilemmes ; (2) ré-étalonnage de l'échelle B0 < B1 < B2 <= B2_OPEN <= B3 après correctifs B2/B3 du Lot 19, double horizon, audits Ockham et parties remarquables ; (3) agentivité stratégique sur les 7 boussoles avec témoin passif. 100 % local PyPy (Graviton3 8 vCPU), 0 € Cloud, 0 € API LLM.",
+  "seed": 20261205,
+  "player_counts": [3, 4, 5, 6],
+  "b3_config": {
+    "reps_cap_per_table": 4,
+    "n_determinizations": 2,
+    "max_determinizations": 4,
+    "max_candidates": 4,
+    "horizon_turns": 1
+  },
+  "spot_resilience": {
+    "workers": 8,
+    "tasks": 1,
+    "checkpoint_every": 50
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  },
+  "stages": [
+    {
+      "stage_name": "01_referentiel_v74",
+      "description": "Référentiel consolidé v7.4 sur les 197 assises : I1..I11, 22 critères ★, diagnostics, non-compensation, ablations chirurgicales, courbe S(alpha), CPA_P, LOO échantillonné, miroir 197 vs 394, échelle B0/B1/B3 et scanner de dilemmes",
+      "mode": 4,
+      "campaign_kind": "REFERENTIEL_V74",
+      "rules_preset": "V7_4_UNIFIED",
+      "early_end_mode": "V7_4_UNIFIED",
+      "sommeil_closing_policy": "ASAP",
+      "r7_choice_slide_or_alter": true,
+      "reglette_profile": "PROFIL_A_V7",
+      "continue_after_early_victory": true,
+      "table_selection": "ALL_197_ASSISES",
+      "player_counts": [3, 4, 5, 6],
+      "reps_per_assise": 8,
+      "bots": ["B2"],
+      "referentiel_v74": {
+        "enabled": true,
+        "ablation_reps_cap": 3,
+        "gardien_reve_rollouts": 4,
+        "dilemma_rollouts": 2,
+        "max_dilemmas_per_game": 8
+      }
+    },
+    {
+      "stage_name": "02_echelle_b0_b3_double_horizon",
+      "description": "Ré-étalonnage de l'échelle B0 < B1 < B2 <= B2_OPEN <= B3 et de l'avantage planificateur B3 - B2 après correctifs B2/B3 du Lot 19, double horizon (T_exploit + Tour 8), métriques complètes des tuiles, blocs d'audit v6, crible d'Ockham et parties remarquables",
+      "mode": 4,
+      "rules_preset": "V7_4_UNIFIED",
+      "early_end_mode": "V7_4_UNIFIED",
+      "sommeil_closing_policy": "ASAP",
+      "r7_choice_slide_or_alter": true,
+      "reglette_profile": "PROFIL_A_V7",
+      "continue_after_early_victory": true,
+      "table_selection": "ALL_197_ASSISES",
+      "player_counts": [3, 4, 5, 6],
+      "reps_per_assise": 12,
+      "bots": ["B0", "B1", "B2", "B2_OPEN", "B3"],
+      "b3_config": {
+        "reps_cap_per_table": 4,
+        "n_determinizations": 2,
+        "max_determinizations": 4,
+        "max_candidates": 4,
+        "horizon_turns": 1
+      },
+      "include_full_tile_metrics": true,
+      "include_v6_audit_blocks": true,
+      "include_v64_ockham_audit": true,
+      "extract_remarkable_traces": {
+        "enabled": true,
+        "max_games": 16
+      }
+    },
+    {
+      "stage_name": "03_agentivite_7_boussoles",
+      "description": "Agentivité stratégique par joueur : palette de choix dans l'instant et parties jumelles (table, dés et partenaires B2 constants) sur les 7 boussoles + témoin passif, tous Peuples",
+      "mode": 4,
+      "campaign_kind": "AGENCY",
+      "rules_preset": "V7_4_UNIFIED",
+      "early_end_mode": "V7_4_UNIFIED",
+      "sommeil_closing_policy": "ASAP",
+      "r7_choice_slide_or_alter": true,
+      "reglette_profile": "PROFIL_A_V7",
+      "continue_after_early_victory": true,
+      "table_selection": "ALL_197_ASSISES",
+      "player_counts": [3, 4, 5, 6],
+      "reps_per_assise": 2,
+      "bots": ["B2"],
+      "agency_study": {
+        "enabled": true,
+        "focus_peuples": "ALL",
+        "compasses": "ALL_7",
+        "include_passive_baseline": true,
+        "viability_drop_tol": 0.03,
+        "viability_band_centitrees": 35.0,
+        "palette_rollout_checks_per_game": 1,
+        "palette_rollouts_per_branch": 2,
+        "max_seats_per_rep": 1
+      },
+      "extract_remarkable_traces": {
+        "enabled": true,
+        "max_games": 6
+      }
+    }
+  ]
+}
