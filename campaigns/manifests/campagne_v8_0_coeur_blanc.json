@@ -6,7 +6,7 @@
   "seed": 20261208,
   "player_counts": [3, 4, 5, 6],
   "table_selection": "ALL_394_ORIENTED_ASSISES",
-  "reps_per_assise": 20,
+  "reps_per_assise": 32,
   "bots": ["B0", "B1", "B2", "B_COURSE", "B_PREPA", "B2_OPEN", "B3"],
   "base_instance": {
     "bundle_id": "ALL_NEUTRE"
@@ -14,7 +14,7 @@
   "rules_preset": "V8_0",
   "continue_after_early_victory": true,
   "b3_config": {
-    "reps_cap_per_table": 4,
+    "reps_cap_per_table": 6,
     "n_determinizations": 2,
     "max_determinizations": 4,
     "max_candidates": 4,
@@ -27,8 +27,8 @@
     "include_b0_b1_b3_ladder": true,
     "include_probes": true,
     "include_dilemma_scan": true,
-    "ablation_reps_cap": 2,
-    "probe_reps_cap": 4,
+    "ablation_reps_cap": 4,
+    "probe_reps_cap": 8,
     "gardien_reve_rollouts": 2,
     "dilemma_rollouts": 2,
     "max_dilemmas_per_game": 6
@@ -43,7 +43,7 @@
   "spot_resilience": {
     "workers": 8,
     "tasks": 1,
-    "checkpoint_every": 100
+    "checkpoint_every": 50
   },
   "report_output": {
     "executive_max_bytes": 34000

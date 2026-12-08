@@ -2,6 +2,45 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "campagne_v8_0_coeur_blanc",
+      "label": "Campagne intégrale du Cœur V8.0 scellé à Tuiles Neutres (V8-C6-Blanc : 30 tuiles sans texte recto, icônes imprimées et versos de Repousse préservés) sur les 394 assises orientées (197 paires chirales 3J-6J), en Double Horizon systématique T8, couvrant l'échelle B0..B3, le triptyque de postures B2 / B_COURSE / B_PREPA, les 5 ablations chirurgicales, les 3 sondes §5 (Duel entrée seule, Croc 2 Défenseurs, Sans Ralliement) et la cartographie Pré-Chantier Tuiles des 30 emplacements (G1..G15, R1..R10, M1..M5) (78012 parties)",
+      "file": "digest_campagne_v8_0_coeur_blanc.json",
+      "campaign": "campagne_v8_0_coeur_blanc",
+      "generated_at_utc": "2026-12-08T18:52:00Z",
+      "total_games": 78012,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 7,
+      "report_md": "docs/rapports/rapport_campagne_v8_0_coeur_blanc.md",
+      "traces_jsonl": "docs/traces/traces_campagne_v8_0_coeur_blanc.jsonl"
+    },
+    {
+      "id": "etude_coordination_paravent_v8_0_blanc",
+      "label": "Mesure pure du défi de coordination coopérative sous paravent sur le Cœur V8.0 scellé à Tuiles Neutres (V8-C6-Blanc, 394 assises orientées 3J-6J) à maîtrise tactique B2 constante et tirages CRN appariés : entonnoir 5 régimes A (aveugle complet) / C1-Silo (bulle fermée) / C1-Public (déconfliction publique seule) / C2 (référence muette V8.0) / B (paravents ouverts), observables causaux et replays jumeaux. (3152 parties)",
+      "file": "digest_etude_coordination_paravent_v8_0_blanc.json",
+      "campaign": "etude_coordination_paravent_v8_0_blanc",
+      "generated_at_utc": "2026-12-08T18:56:41Z",
+      "total_games": 3152,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 4,
+      "report_md": "docs/rapports/rapport_etude_coordination_paravent_v8_0_blanc.md",
+      "traces_jsonl": "docs/traces/traces_etude_coordination_paravent_v8_0_blanc.jsonl"
+    },
+    {
+      "id": "audit_agentivite_v8_0_blanc",
+      "label": "Audit complet sur le Cœur V8.0 scellé à Tuiles Neutres (V8-C6-Blanc, 394 assises orientées 3J-6J) de la Palette de Choix dans l'Instant et de l'Agentivité Stratégique par Joueur (7 boussoles compétentes sur parties jumelles à dés et partenaires B2 constants + témoin passif B0). (788 parties)",
+      "file": "digest_audit_agentivite_v8_0_blanc.json",
+      "campaign": "audit_agentivite_v8_0_blanc",
+      "generated_at_utc": "2026-12-08T19:00:13Z",
+      "total_games": 788,
+      "verdict": "ACTION_REQUISE",
+      "alerts_danger": 1,
+      "alerts_warn": 11,
+      "report_md": "docs/rapports/rapport_audit_agentivite_v8_0_blanc.md",
+      "traces_jsonl": "docs/traces/traces_audit_agentivite_v8_0_blanc.jsonl"
+    },
+    {
       "id": "smoke_v8_0_coeur_blanc",
       "label": "Tir de fumée rapide du Cœur V8.0 scellé (V8-C6-Blanc : 30 tuiles neutres à icônes imprimées et versos de Repousse préservés, 0 texte recto), Double Horizon T8, postures B2 / B_COURSE / B_PREPA, échelle B0..B2_OPEN et protocole d'audit Référentiel V8.0 (C1-C6 + 3 sondes d'ablation §5 + Pré-Chantier Tuiles) sur tables miroirs chirales 3J-6J (192 parties)",
       "file": "digest_smoke_v8_0_coeur_blanc.json",

@@ -1,0 +1,598 @@
+{
+  "schema": "v8_1_reserve_levers_probes_1.0",
+  "reps_per_assise": 8,
+  "n_oriented_assises": 394,
+  "total_simulated_games": 44128,
+  "wall_sec": 621.8,
+  "games_per_sec": 71.0,
+  "levers": {
+    "V80_TEMOIN": {
+      "code": "V80_TEMOIN",
+      "description": "Socle V8.0 Cœur Blanc scellé (départ p2/p3, fins T1–T7 ouvertes)",
+      "overrides": {},
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 1576,
+      "survival_ed_pct": 75.26,
+      "survival_ci95": [
+        74.7,
+        75.82
+      ],
+      "survival_t8_pct": 72.37,
+      "delta_vs_v80_pts": 0.0,
+      "delta_vs_v80_ci95": [
+        0.0,
+        0.0
+      ],
+      "cvar20_pct": 60.19,
+      "amplitude_3j_6j_pts": 8.51,
+      "chiral_raw_abs_gap_pts": 2.48,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 31.4,
+      "machines_p_ge_4_end_t5_pct": 27.9,
+      "tour8_pct": 26.9,
+      "sommeil_pct": 53.4,
+      "eveil_pct": 28.4,
+      "early_t1_t4_b2_pct": 1.05,
+      "early_t1_t4_b_course_pct": 25.0,
+      "early_total_b_course_pct": 92.3,
+      "double_horizon_gain_pts": 3.95,
+      "sommeil_e_sans_h_pct": 55.42,
+      "duel_blocked_ge3_pct": 0.23,
+      "gestures_per_game": 553.4,
+      "decisions_per_game": 146.6,
+      "fiddliness_ratio": 3.77,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -3.91,
+        "R": -3.6,
+        "H": 1.52,
+        "E": 5.68,
+        "I": 2.63,
+        "O": -2.32
+      },
+      "shapley_spread_pts": 9.59
+    },
+    "L1_DEPART_P1_P2": {
+      "code": "L1_DEPART_P1_P2",
+      "description": "Départ reculé d'1 cran (Bulldozer p=1, Abatteuse p=2)",
+      "overrides": {
+        "v81_machines_start_p1_p2": true
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 0,
+      "survival_ed_pct": 80.0,
+      "survival_ci95": [
+        79.59,
+        80.41
+      ],
+      "survival_t8_pct": 77.39,
+      "delta_vs_v80_pts": 4.74,
+      "delta_vs_v80_ci95": [
+        4.39,
+        5.09
+      ],
+      "cvar20_pct": 68.41,
+      "amplitude_3j_6j_pts": 6.04,
+      "chiral_raw_abs_gap_pts": 2.32,
+      "chiral_true_structural_mad_pts": 0.35,
+      "act3_loss_share_pct": 32.8,
+      "machines_p_ge_4_end_t5_pct": 9.9,
+      "tour8_pct": 27.5,
+      "sommeil_pct": 51.3,
+      "eveil_pct": 29.9,
+      "early_t1_t4_b2_pct": 1.81,
+      "early_t1_t4_b_course_pct": null,
+      "early_total_b_course_pct": null,
+      "double_horizon_gain_pts": 3.6,
+      "sommeil_e_sans_h_pct": 51.67,
+      "duel_blocked_ge3_pct": 0.26,
+      "gestures_per_game": 544.3,
+      "decisions_per_game": 141.2,
+      "fiddliness_ratio": 3.86,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -2.15,
+        "R": -2.66,
+        "H": 1.59,
+        "E": 3.8,
+        "I": 0.24,
+        "O": -0.82
+      },
+      "shapley_spread_pts": 6.46
+    },
+    "L2_VERROU_T5_T7": {
+      "code": "L2_VERROU_T5_T7",
+      "description": "Option 1 universelle : test Sommeil & Éveil verrouillé aux Tours 5 à 7",
+      "overrides": {
+        "v81_min_early_victory_turn": 5
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 1576,
+      "survival_ed_pct": 75.24,
+      "survival_ci95": [
+        74.68,
+        75.79
+      ],
+      "survival_t8_pct": 72.38,
+      "delta_vs_v80_pts": -0.02,
+      "delta_vs_v80_ci95": [
+        -0.05,
+        0.0
+      ],
+      "cvar20_pct": 60.19,
+      "amplitude_3j_6j_pts": 8.61,
+      "chiral_raw_abs_gap_pts": 2.49,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 31.4,
+      "machines_p_ge_4_end_t5_pct": 27.8,
+      "tour8_pct": 27.2,
+      "sommeil_pct": 53.6,
+      "eveil_pct": 28.0,
+      "early_t1_t4_b2_pct": 0.0,
+      "early_t1_t4_b_course_pct": 0.0,
+      "early_total_b_course_pct": 92.6,
+      "double_horizon_gain_pts": 3.92,
+      "sommeil_e_sans_h_pct": 56.04,
+      "duel_blocked_ge3_pct": 0.24,
+      "gestures_per_game": 555.0,
+      "decisions_per_game": 147.0,
+      "fiddliness_ratio": 3.77,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -3.84,
+        "R": -3.64,
+        "H": 1.54,
+        "E": 5.64,
+        "I": 2.58,
+        "O": -2.29
+      },
+      "shapley_spread_pts": 9.48
+    },
+    "L3_GEOM_4_6_JOKER3": {
+      "code": "L3_GEOM_4_6_JOKER3",
+      "description": "Option 2 géométrique : entrée Rêves col. 4–6 + joker Nid réservé aux seuils >= 3",
+      "overrides": {
+        "v81_reve_entry_cols_4_6": true,
+        "v81_nid_joker_min_threshold_3": true
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 1576,
+      "survival_ed_pct": 72.86,
+      "survival_ci95": [
+        72.29,
+        73.43
+      ],
+      "survival_t8_pct": 70.5,
+      "delta_vs_v80_pts": -2.4,
+      "delta_vs_v80_ci95": [
+        -2.68,
+        -2.12
+      ],
+      "cvar20_pct": 57.29,
+      "amplitude_3j_6j_pts": 9.43,
+      "chiral_raw_abs_gap_pts": 2.68,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 31.1,
+      "machines_p_ge_4_end_t5_pct": 32.4,
+      "tour8_pct": 38.8,
+      "sommeil_pct": 43.5,
+      "eveil_pct": 23.1,
+      "early_t1_t4_b2_pct": 0.76,
+      "early_t1_t4_b_course_pct": 7.17,
+      "early_total_b_course_pct": 78.2,
+      "double_horizon_gain_pts": 3.85,
+      "sommeil_e_sans_h_pct": 15.83,
+      "duel_blocked_ge3_pct": 0.24,
+      "gestures_per_game": 576.5,
+      "decisions_per_game": 149.4,
+      "fiddliness_ratio": 3.86,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -3.05,
+        "R": -4.58,
+        "H": 0.61,
+        "E": 6.48,
+        "I": 2.65,
+        "O": -2.11
+      },
+      "shapley_spread_pts": 11.06
+    },
+    "L4_COMBO_P1P2_VERROU_T5": {
+      "code": "L4_COMBO_P1P2_VERROU_T5",
+      "description": "Combinaison Départ reculé (p1/p2) + Verrou des fins aux Tours 5 à 7",
+      "overrides": {
+        "v81_machines_start_p1_p2": true,
+        "v81_min_early_victory_turn": 5
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 1576,
+      "survival_ed_pct": 79.93,
+      "survival_ci95": [
+        79.52,
+        80.35
+      ],
+      "survival_t8_pct": 77.4,
+      "delta_vs_v80_pts": 4.67,
+      "delta_vs_v80_ci95": [
+        4.33,
+        5.02
+      ],
+      "cvar20_pct": 68.33,
+      "amplitude_3j_6j_pts": 6.19,
+      "chiral_raw_abs_gap_pts": 2.3,
+      "chiral_true_structural_mad_pts": 0.32,
+      "act3_loss_share_pct": 32.7,
+      "machines_p_ge_4_end_t5_pct": 9.9,
+      "tour8_pct": 27.7,
+      "sommeil_pct": 52.0,
+      "eveil_pct": 29.2,
+      "early_t1_t4_b2_pct": 0.0,
+      "early_t1_t4_b_course_pct": 0.0,
+      "early_total_b_course_pct": 94.4,
+      "double_horizon_gain_pts": 3.51,
+      "sommeil_e_sans_h_pct": 52.08,
+      "duel_blocked_ge3_pct": 0.26,
+      "gestures_per_game": 547.2,
+      "decisions_per_game": 142.0,
+      "fiddliness_ratio": 3.85,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -2.17,
+        "R": -2.75,
+        "H": 1.54,
+        "E": 3.86,
+        "I": 0.16,
+        "O": -0.64
+      },
+      "shapley_spread_pts": 6.61
+    },
+    "L5_AUTO_INHALE_COL1": {
+      "code": "L5_AUTO_INHALE_COL1",
+      "description": "Inhalation automatique en colonne 1 (économie de micro-décision)",
+      "overrides": {
+        "v81_auto_inhale_col1": true
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 0,
+      "survival_ed_pct": 76.04,
+      "survival_ci95": [
+        75.48,
+        76.6
+      ],
+      "survival_t8_pct": 69.69,
+      "delta_vs_v80_pts": 0.78,
+      "delta_vs_v80_ci95": [
+        0.61,
+        0.95
+      ],
+      "cvar20_pct": 61.32,
+      "amplitude_3j_6j_pts": 7.93,
+      "chiral_raw_abs_gap_pts": 2.36,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 36.1,
+      "machines_p_ge_4_end_t5_pct": 31.0,
+      "tour8_pct": 11.6,
+      "sommeil_pct": 80.8,
+      "eveil_pct": 14.0,
+      "early_t1_t4_b2_pct": 6.44,
+      "early_t1_t4_b_course_pct": null,
+      "early_total_b_course_pct": null,
+      "double_horizon_gain_pts": 7.18,
+      "sommeil_e_sans_h_pct": 67.5,
+      "duel_blocked_ge3_pct": 0.31,
+      "gestures_per_game": 486.7,
+      "decisions_per_game": 124.1,
+      "fiddliness_ratio": 3.92,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -4.28,
+        "R": -3.62,
+        "H": 1.4,
+        "E": 6.06,
+        "I": 2.47,
+        "O": -2.04
+      },
+      "shapley_spread_pts": 10.34
+    },
+    "L6_VIGIE_FRONTIERES": {
+      "code": "L6_VIGIE_FRONTIERES",
+      "description": "Oiseaux : Ralliement étendu aux 2 tuiles Recto des frontières du rayon Vigie",
+      "overrides": {
+        "v81_vigie_opens_frontiers": true
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 0,
+      "survival_ed_pct": 75.48,
+      "survival_ci95": [
+        74.91,
+        76.06
+      ],
+      "survival_t8_pct": 72.57,
+      "delta_vs_v80_pts": 0.22,
+      "delta_vs_v80_ci95": [
+        0.02,
+        0.42
+      ],
+      "cvar20_pct": 60.4,
+      "amplitude_3j_6j_pts": 8.93,
+      "chiral_raw_abs_gap_pts": 2.65,
+      "chiral_true_structural_mad_pts": 0.22,
+      "act3_loss_share_pct": 31.6,
+      "machines_p_ge_4_end_t5_pct": 27.3,
+      "tour8_pct": 26.8,
+      "sommeil_pct": 53.9,
+      "eveil_pct": 27.5,
+      "early_t1_t4_b2_pct": 1.17,
+      "early_t1_t4_b_course_pct": null,
+      "early_total_b_course_pct": null,
+      "double_horizon_gain_pts": 3.97,
+      "sommeil_e_sans_h_pct": 56.88,
+      "duel_blocked_ge3_pct": 0.27,
+      "gestures_per_game": 552.6,
+      "decisions_per_game": 146.4,
+      "fiddliness_ratio": 3.77,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -4.23,
+        "R": -3.97,
+        "H": 2.1,
+        "E": 5.93,
+        "I": 2.3,
+        "O": -2.13
+      },
+      "shapley_spread_pts": 10.16
+    },
+    "L7_DERIVE_SAUTE_REVES": {
+      "code": "L7_DERIVE_SAUTE_REVES",
+      "description": "Esprits : Dérive ordinaire autorisée à sauter les Rêves immobiles",
+      "overrides": {
+        "v81_ordinary_drift_jumps_reves": true
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 0,
+      "survival_ed_pct": 76.03,
+      "survival_ci95": [
+        75.47,
+        76.6
+      ],
+      "survival_t8_pct": 72.66,
+      "delta_vs_v80_pts": 0.77,
+      "delta_vs_v80_ci95": [
+        0.6,
+        0.95
+      ],
+      "cvar20_pct": 61.44,
+      "amplitude_3j_6j_pts": 8.21,
+      "chiral_raw_abs_gap_pts": 2.43,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 32.5,
+      "machines_p_ge_4_end_t5_pct": 26.0,
+      "tour8_pct": 20.9,
+      "sommeil_pct": 61.8,
+      "eveil_pct": 26.2,
+      "early_t1_t4_b2_pct": 0.92,
+      "early_t1_t4_b_course_pct": null,
+      "early_total_b_course_pct": null,
+      "double_horizon_gain_pts": 4.26,
+      "sommeil_e_sans_h_pct": 59.58,
+      "duel_blocked_ge3_pct": 0.22,
+      "gestures_per_game": 543.0,
+      "decisions_per_game": 144.6,
+      "fiddliness_ratio": 3.76,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -3.84,
+        "R": -4.06,
+        "H": 1.68,
+        "E": 6.12,
+        "I": 2.78,
+        "O": -2.67
+      },
+      "shapley_spread_pts": 10.18
+    },
+    "L8_DUEL_ENTREE_SEULE": {
+      "code": "L8_DUEL_ENTREE_SEULE",
+      "description": "Mammifères : Duel interdisant uniquement l'entrée (sortie autorisée)",
+      "overrides": {
+        "probe_duel_entry_only": true
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 0,
+      "survival_ed_pct": 75.13,
+      "survival_ci95": [
+        74.56,
+        75.69
+      ],
+      "survival_t8_pct": 72.19,
+      "delta_vs_v80_pts": -0.13,
+      "delta_vs_v80_ci95": [
+        -0.26,
+        -0.01
+      ],
+      "cvar20_pct": 60.05,
+      "amplitude_3j_6j_pts": 8.63,
+      "chiral_raw_abs_gap_pts": 2.5,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 31.6,
+      "machines_p_ge_4_end_t5_pct": 28.7,
+      "tour8_pct": 26.8,
+      "sommeil_pct": 53.4,
+      "eveil_pct": 28.0,
+      "early_t1_t4_b2_pct": 1.02,
+      "early_t1_t4_b_course_pct": null,
+      "early_total_b_course_pct": null,
+      "double_horizon_gain_pts": 4.01,
+      "sommeil_e_sans_h_pct": 53.96,
+      "duel_blocked_ge3_pct": 0.19,
+      "gestures_per_game": 553.3,
+      "decisions_per_game": 146.8,
+      "fiddliness_ratio": 3.77,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -4.09,
+        "R": -3.61,
+        "H": 1.79,
+        "E": 5.78,
+        "I": 2.64,
+        "O": -2.51
+      },
+      "shapley_spread_pts": 9.87
+    },
+    "L9_CROC_VOISINS": {
+      "code": "L9_CROC_VOISINS",
+      "description": "Reptiles : Croc à l'Accalmie limité à R et ses 2 voisins",
+      "overrides": {
+        "v81_croc_neighbors_only": true
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 0,
+      "survival_ed_pct": 75.25,
+      "survival_ci95": [
+        74.69,
+        75.8
+      ],
+      "survival_t8_pct": 72.43,
+      "delta_vs_v80_pts": -0.01,
+      "delta_vs_v80_ci95": [
+        -0.12,
+        0.1
+      ],
+      "cvar20_pct": 60.29,
+      "amplitude_3j_6j_pts": 8.27,
+      "chiral_raw_abs_gap_pts": 2.71,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 31.2,
+      "machines_p_ge_4_end_t5_pct": 27.8,
+      "tour8_pct": 27.5,
+      "sommeil_pct": 53.4,
+      "eveil_pct": 27.9,
+      "early_t1_t4_b2_pct": 1.02,
+      "early_t1_t4_b_course_pct": null,
+      "early_total_b_course_pct": null,
+      "double_horizon_gain_pts": 3.89,
+      "sommeil_e_sans_h_pct": 55.21,
+      "duel_blocked_ge3_pct": 0.22,
+      "gestures_per_game": 555.6,
+      "decisions_per_game": 146.7,
+      "fiddliness_ratio": 3.79,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -3.96,
+        "R": -3.55,
+        "H": 1.47,
+        "E": 5.76,
+        "I": 2.36,
+        "O": -2.07
+      },
+      "shapley_spread_pts": 9.72
+    },
+    "L10A_ALT_2": {
+      "code": "L10A_ALT_2",
+      "description": "Esprits : réserve fermée ramenée de 3 à 2 Altérations",
+      "overrides": {
+        "v81_alterations_cap": 2
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 0,
+      "survival_ed_pct": 74.89,
+      "survival_ci95": [
+        74.35,
+        75.44
+      ],
+      "survival_t8_pct": 71.8,
+      "delta_vs_v80_pts": -0.37,
+      "delta_vs_v80_ci95": [
+        -0.48,
+        -0.25
+      ],
+      "cvar20_pct": 59.8,
+      "amplitude_3j_6j_pts": 8.41,
+      "chiral_raw_abs_gap_pts": 2.51,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 32.3,
+      "machines_p_ge_4_end_t5_pct": 28.4,
+      "tour8_pct": 27.5,
+      "sommeil_pct": 55.1,
+      "eveil_pct": 24.8,
+      "early_t1_t4_b2_pct": 1.24,
+      "early_t1_t4_b_course_pct": null,
+      "early_total_b_course_pct": null,
+      "double_horizon_gain_pts": 4.26,
+      "sommeil_e_sans_h_pct": 54.58,
+      "duel_blocked_ge3_pct": 0.27,
+      "gestures_per_game": 553.3,
+      "decisions_per_game": 146.4,
+      "fiddliness_ratio": 3.78,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -3.92,
+        "R": -3.41,
+        "H": 1.36,
+        "E": 5.3,
+        "I": 2.68,
+        "O": -2.01
+      },
+      "shapley_spread_pts": 9.22
+    },
+    "L10B_ESSAIM_4": {
+      "code": "L10B_ESSAIM_4",
+      "description": "Insectes : Essaim ramené de 5 à 4 jetons",
+      "overrides": {
+        "v81_essaim_cap": 4
+      },
+      "n_assises": 394,
+      "total_b2_games": 3152,
+      "total_b_course_games": 0,
+      "survival_ed_pct": 74.79,
+      "survival_ci95": [
+        74.24,
+        75.33
+      ],
+      "survival_t8_pct": 71.86,
+      "delta_vs_v80_pts": -0.47,
+      "delta_vs_v80_ci95": [
+        -0.66,
+        -0.29
+      ],
+      "cvar20_pct": 59.98,
+      "amplitude_3j_6j_pts": 8.2,
+      "chiral_raw_abs_gap_pts": 2.37,
+      "chiral_true_structural_mad_pts": 0.0,
+      "act3_loss_share_pct": 31.5,
+      "machines_p_ge_4_end_t5_pct": 27.9,
+      "tour8_pct": 27.9,
+      "sommeil_pct": 53.6,
+      "eveil_pct": 26.3,
+      "early_t1_t4_b2_pct": 1.3,
+      "early_t1_t4_b_course_pct": null,
+      "early_total_b_course_pct": null,
+      "double_horizon_gain_pts": 4.05,
+      "sommeil_e_sans_h_pct": 50.42,
+      "duel_blocked_ge3_pct": 0.21,
+      "gestures_per_game": 553.8,
+      "decisions_per_game": 146.0,
+      "fiddliness_ratio": 3.79,
+      "m11_1_violations": 0,
+      "shapley_m4_1_pts": {
+        "M": -3.62,
+        "R": -3.95,
+        "H": 1.56,
+        "E": 5.86,
+        "I": 2.23,
+        "O": -2.08
+      },
+      "shapley_spread_pts": 9.81
+    }
+  }
+}

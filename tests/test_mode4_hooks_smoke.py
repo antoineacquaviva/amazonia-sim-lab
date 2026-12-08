@@ -287,3 +287,26 @@ def test_panier2_end_to_end_mode4_all_30_tiles_b0_b1_b2() -> None:
     over_m2 = play_game_b2(GameState(cfg_m2), telemetry=trk_m2)
     assert 1 <= over_m2.tour_fin <= 8
     assert trk_m2.summary().mem_debt_score == 0
+
+
+def test_counterfactual_dilemma_scanner_step2_revision_v8() -> None:
+    """Non-régression V8.0 : scan_game_counterfactual_dilemmas gère DEPLACER_REFLEXION en révision 2.2."""
+    from bots.surgical_switches import scan_game_counterfactual_dilemmas
+
+    cfg = GameConfig(
+        n_players=3,
+        mode=4,
+        peuples=("H", "E", "M"),
+        exp_seed=20261208,
+        rep_id=0,
+        max_revision_passes=4,
+        continue_after_early_victory=True,
+    )
+    over, scan = scan_game_counterfactual_dilemmas(
+        GameState(cfg),
+        n_rollouts=2,
+        max_decisions_sampled=6,
+        gardien_reve_rollouts=1,
+    )
+    assert 1 <= over.tour_fin <= 8
+    assert scan.decisions_evaluated >= 1

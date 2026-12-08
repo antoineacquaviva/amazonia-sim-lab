@@ -3193,6 +3193,12 @@ def _load_checkpoint_records(
     return out
 
 
+def _reset_worker_sigterm() -> None:
+    """Restaure SIG_DFL sur SIGTERM dans les enfants multiprocessing.Pool pour éviter tout deadlock lors de pool.terminate()."""
+    with contextlib.suppress(ValueError, OSError, AttributeError):
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
+
+
 def run_campaign_manifest(
     *,
     manifest_source: str,
@@ -3346,7 +3352,10 @@ def run_campaign_manifest(
     new_since_ckpt = 0
     try:
         if n_procs > 1 and len(remaining_units) > 1:
-            with multiprocessing.Pool(processes=min(n_procs, len(remaining_units))) as pool:
+            with multiprocessing.Pool(
+                processes=min(n_procs, len(remaining_units)),
+                initializer=_reset_worker_sigterm,
+            ) as pool:
                 for rec in pool.imap_unordered(_execute_manifest_unit, remaining_units):
                     records.append(rec)
                     new_since_ckpt += 1

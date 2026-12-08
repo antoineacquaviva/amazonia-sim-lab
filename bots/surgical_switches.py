@@ -75,6 +75,7 @@ from engine.core_engine import (
     apply_mammifere_duel_choice,
     apply_step2_def1,
     apply_step2_def2,
+    apply_step2_revision,
     finish_step2_to_3_1,
     list_duel_options_for_m,
     list_legal_targets,
@@ -722,6 +723,8 @@ def _eval_decision_counterfactual_trees(
     in_step2 = state.step in (STEP_2_1_DEF1, STEP_2_2_DEF2) and dt in (
         DEC_POSE_DEFENSEUR_1,
         DEC_POSE_DEFENSEUR_2,
+        DEC_MAMMIFERE_DUEL_2,
+        DEC_HUMAIN_CHAMAN_2_1,
     )
 
     vals: list[float] = []
@@ -731,10 +734,25 @@ def _eval_decision_counterfactual_trees(
         for dw in det_worlds:
             sim = dw.clone()
             if in_step2:
-                if dt == DEC_POSE_DEFENSEUR_1:
+                if dt == DEC_POSE_DEFENSEUR_1 and isinstance(cand, tuple):
                     apply_step2_def1(sim, seat, cand)
-                else:
-                    apply_step2_def2(sim, seat, cand)
+                elif dt == DEC_POSE_DEFENSEUR_2 and isinstance(cand, tuple):
+                    if len(cand) >= 1 and cand[0] in (
+                        "DEPLACER_REFLEXION",
+                        "DEPLACER_DEFINITIF",
+                        "GARDER_REFLEXION",
+                        "VERROUILLER_DEFINITIF",
+                    ):
+                        apply_step2_revision(sim, seat, cand)
+                    else:
+                        apply_step2_def2(sim, seat, cand)
+                elif dt == DEC_MAMMIFERE_DUEL_2 and isinstance(cand, tuple):
+                    apply_mammifere_duel_choice(sim, seat, cand)
+                elif dt == DEC_HUMAIN_CHAMAN_2_1 and isinstance(cand, int):
+                    ch_v = int(cand)
+                    other_v = CHAMAN_CHANT if ch_v == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
+                    sim.set_humain_chaman_archetype(0, ch_v)
+                    sim.set_humain_chaman_archetype(1, other_v)
                 resolve_step2_full_with_ticks(
                     sim, score_target_b2, k_max_passes=2, epsilon_base=24.0, epsilon_step=12.0
                 )
