@@ -27,44 +27,33 @@ from bots.human_eval import (
     write_human_traces_jsonl,
 )
 from engine.core_engine import (
+    DEC_ACCALMIE_6_1,
     DEC_CHOIX_CASE_GARDIEN,
-    DEC_DEPLOIEMENT_NID_4_2,
-    DEC_ENRACINEMENT_6_1,
+    DEC_ECLOSION_NID_4_3A,
     DEC_HUMAIN_CHAMAN_2_1,
-    DEC_LIBERATION_DEPOT_3_1,
     DEC_MAMMIFERE_DUEL_2,
-    DEC_OISEAU_CHOIX_DE_1_3,
-    DEC_OISEAU_CHOIX_JETON_1_1,
-    DEC_OISEAU_VIGIE_2,
-    DEC_PIEGE_ACCALMIE_5_2,
+    DEC_OISEAU_CHOIX_DE_4_1,
+    DEC_OISEAU_VIGIE_1_3,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
-    DEC_SABOTAGE_CIBLE_3_2,
+    DEC_REVE_INHALATION_4_4,
+    DEC_SABOTAGE_CIBLE_4_2,
 )
 from engine.primitives import (
+    CAUSE_EVEIL_FORET,
     CAUSE_REVE_RANG_1,
     CAUSE_REVEIL_GARDIENS,
+    CAUSE_SOMMEIL_PATRON,
     CAUSE_TOUR_8,
     DEC_EFFET_TUILE,
     DecisionRequest,
     GameOver,
 )
 from engine.state import (
-    BONUS_DRAW_NONE,
     CANONICAL_PROFIL_PISTE,
-    CANONICAL_REGLETTE_PROFILE,
-    CARD_ECAILLE,
-    CARD_PATRON,
-    CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
-    CHARGE_MODE_V7_0,
-    EARLY_END_V7_0,
-    REPOUSSE_MODE_FREE_6_1,
-    RULES_PRESET_NONE,
-    SOMMEIL_CLOSING_ASAP,
-    VIGIE_KIND_RANK,
-    VIGIE_KIND_RAY,
+    RULES_PRESET_V8_0,
     GameConfig,
     GameState,
 )
@@ -116,7 +105,7 @@ def _normalize_effect_branch(opt: Any) -> str:
 
 
 class V64DecisionAuditRecorder:
-    """Enregistreur lecture seule (`delta == 0`) des dilemmes internes v7.0 et effets de tuiles."""
+    """Enregistreur lecture seule (`delta == 0`) des dilemmes internes V8.0 et effets de tuiles."""
 
     __slots__ = ("internal_choices", "tile_effect_choices")
 
@@ -135,33 +124,12 @@ class V64DecisionAuditRecorder:
         dtype = decision.decision_type
         opts = decision.options
 
-        if dtype == DEC_OISEAU_CHOIX_JETON_1_1 and len(opts) >= 2:
-            c0, c1 = int(opts[0]), int(opts[1])
-            if (c0 == CARD_PATRON) != (c1 == CARD_PATRON):
-                self._inc(
-                    self.internal_choices,
-                    "oiseau_choix_patron_1_1",
-                    "GARDE_PATRON" if int(choice) == CARD_PATRON else "REMET_PATRON_AU_SAC",
-                )
-                return
-            is_spec0 = c0 in (CARD_SABOTAGE, CARD_ECAILLE)
-            is_spec1 = c1 in (CARD_SABOTAGE, CARD_ECAILLE)
-            if is_spec0 != is_spec1:
-                chosen_spec = int(choice) in (CARD_SABOTAGE, CARD_ECAILLE)
-                self._inc(
-                    self.internal_choices,
-                    "oiseau_choix_jeton_1_1",
-                    "GARDE_SABOTAGE_ECAILLE" if chosen_spec else "GARDE_MACHINE",
-                )
-            return
-
-        if dtype == DEC_OISEAU_CHOIX_DE_1_3 and len(opts) >= 2:
-            branch = "D1_PREMIER" if choice == opts[0] else "D2_SECOND"
-            self._inc(self.internal_choices, "oiseau_de_1_3", branch)
-            d_min = min(int(opts[0]), int(opts[1]))
-            if int(opts[0]) != int(opts[1]):
-                mm_branch = "MIN_DE" if int(choice) == d_min else "MAX_DE"
-                self._inc(self.internal_choices, "oiseau_de_min_vs_max", mm_branch)
+        if dtype == DEC_OISEAU_CHOIX_DE_4_1 and len(opts) >= 2:
+            d0, d1 = int(opts[0]), int(opts[1])
+            m0, m1 = d0 in (1, 2, 5), d1 in (1, 2, 5)
+            if m0 != m1:
+                br = "MARCHE_125" if int(choice) in (1, 2, 5) else "ANCRAGE_346"
+                self._inc(self.internal_choices, "oiseau_de_4_1_marche_vs_ancrage", br)
             return
 
         if dtype == DEC_HUMAIN_CHAMAN_2_1 and len(opts) >= 2:
@@ -170,55 +138,39 @@ class V64DecisionAuditRecorder:
             return
 
         if dtype == DEC_MAMMIFERE_DUEL_2 and len(opts) >= 2:
-            branch = "POSER_DUEL_DEFI" if choice == "POSER_DUEL_DEFI" else "PASSER"
+            branch = "PASSER" if (choice == "PASSER" or (isinstance(choice, tuple) and choice[0] == "PASSER")) else "POSER_DUEL"
             self._inc(self.internal_choices, "mammifere_duel_2", branch)
             return
 
-        if dtype == DEC_OISEAU_VIGIE_2 and len(opts) >= 2:
-            if choice == "PASSER":
-                branch = "PASSER"
-            elif isinstance(choice, tuple) and choice:
-                branch = "RAYON" if choice[0] == VIGIE_KIND_RAY else ("RANG" if choice[0] == VIGIE_KIND_RANK else str(choice[0]))
+        if dtype == DEC_OISEAU_VIGIE_1_3 and len(opts) >= 2:
+            seat_o = state.cfg.seat_of_peuple("O")
+            branch = "PROPRE_RAYON_O" if (seat_o is not None and int(choice) == seat_o) else "RAYON_ALLIE"
+            self._inc(self.internal_choices, "oiseau_vigie_1_3", branch)
+            return
+
+        if dtype == DEC_SABOTAGE_CIBLE_4_2 and len(opts) >= 2 and isinstance(choice, tuple) and len(choice) >= 2:
+            mt_c = int(choice[1])
+            branch = "BULLDOZER" if mt_c == 1 else "ABATTEUSE"
+            self._inc(self.internal_choices, "sabotage_cible_4_2", branch)
+            return
+
+        if dtype == DEC_ECLOSION_NID_4_3A and len(opts) >= 2 and isinstance(choice, tuple) and len(choice) >= 1:
+            nid_r = int(decision.context.get("nid_r", -1))
+            nid_p = int(decision.context.get("nid_p", -1))
+            if choice[0] == "PONDRE_RESERVE" and len(choice) >= 3:
+                br_e = "SUR_NID" if (int(choice[1]), int(choice[2])) == (nid_r, nid_p) else "ADJACENT"
+                self._inc(self.internal_choices, "eclosion_nid_4_3a", br_e)
             else:
-                branch = str(choice)
-            self._inc(self.internal_choices, "oiseau_vigie_2", branch)
+                self._inc(self.internal_choices, "eclosion_nid_4_3a", str(choice[0]))
             return
 
-        if dtype == DEC_SABOTAGE_CIBLE_3_2 and len(opts) >= 2:
-            has_red = False
-            has_cold = False
-            for cand in opts:
-                if isinstance(cand, tuple) and len(cand) >= 2:
-                    r_m, mt_m = int(cand[0]), int(cand[1])
-                    rouges, _ = state.get_machine_tokens(r_m, mt_m)
-                    if rouges >= 1:
-                        has_red = True
-                    else:
-                        has_cold = True
-            if has_red and has_cold and isinstance(choice, tuple) and len(choice) >= 2:
-                r_c, mt_c = int(choice[0]), int(choice[1])
-                rouges_c, _ = state.get_machine_tokens(r_c, mt_c)
-                branch = "REFROIDIR_ROUGE" if rouges_c >= 1 else "RECULER_MOBILE"
-                self._inc(self.internal_choices, "sabotage_cible_3_2", branch)
+        if dtype == DEC_REVE_INHALATION_4_4 and len(opts) >= 2:
+            self._inc(self.internal_choices, "reve_inhalation_4_4", str(choice))
             return
 
-        if dtype == DEC_DEPLOIEMENT_NID_4_2 and len(opts) >= 2:
-            kinds = {str(o[0]) for o in opts if isinstance(o, tuple) and o}
-            if len(kinds) >= 2 and isinstance(choice, tuple) and choice:
-                self._inc(self.internal_choices, "deploiement_nid_4_2", str(choice[0]))
-            return
-
-        if dtype == DEC_PIEGE_ACCALMIE_5_2 and len(opts) >= 2:
-            self._inc(self.internal_choices, "piege_accalmie_5_2", f"P{int(choice)}")
-            return
-
-        if dtype == DEC_LIBERATION_DEPOT_3_1 and len(opts) >= 2 and isinstance(choice, tuple) and len(choice) >= 2:
-            self._inc(self.internal_choices, "liberation_depot_3_1", f"P{int(choice[1])}")
-            return
-
-        if dtype == DEC_ENRACINEMENT_6_1 and len(opts) >= 2 and "PASSER" in opts:
-            branch = "PASSER" if choice == "PASSER" else "REPOUSSE"
-            self._inc(self.internal_choices, "repousse_6_1", branch)
+        if dtype == DEC_ACCALMIE_6_1 and len(opts) >= 2:
+            act = str(choice[0]) if isinstance(choice, tuple) and choice else str(choice)
+            self._inc(self.internal_choices, "accalmie_6_1", act)
             return
 
         if dtype == DEC_CHOIX_CASE_GARDIEN and len(opts) >= 2:
@@ -343,21 +295,21 @@ class RemarkableGameBookmark:
     tour_fin: int
     cascade_max: int = 0
     assise_key: str = ""
-    max_revision_passes: int = 3
+    max_revision_passes: int = 4
     coordonnateur_initial: int = 0
     note: str = ""
-    reglette_profile: str = CANONICAL_REGLETTE_PROFILE
+    reglette_profile: str = "PISTE_FIXE_V8"
     profil_piste: str = CANONICAL_PROFIL_PISTE
-    bonus_draw_mode: str = BONUS_DRAW_NONE
-    repousse_mode: str = REPOUSSE_MODE_FREE_6_1
-    charge_mode: str = CHARGE_MODE_V7_0
-    patron_enabled: bool = False
-    early_end_mode: str = EARLY_END_V7_0
-    rules_preset: str = RULES_PRESET_NONE
+    bonus_draw_mode: str = "V8_ACT12_1_ACT3_2"
+    repousse_mode: str = "FREE_6_1"
+    charge_mode: str = "SEUIL_FIXE_V8"
+    patron_enabled: bool = True
+    early_end_mode: str = "V8_0_UNIFIED"
+    rules_preset: str = RULES_PRESET_V8_0
     continue_after_early_victory: bool = False
-    reve_recall_rank1_only: bool = False
+    reve_recall_rank1_only: bool = True
     r7_choice_slide_or_alter: bool = False
-    sommeil_closing_policy: str = SOMMEIL_CLOSING_ASAP
+    sommeil_closing_policy: str = "ASAP"
 
     def to_json_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -385,37 +337,29 @@ class RemarkableGameBookmark:
             tour_fin=int(raw["tour_fin"]),
             cascade_max=int(raw.get("cascade_max", 0)),
             assise_key=str(raw.get("assise_key", "")),
-            max_revision_passes=int(raw.get("max_revision_passes", 3)),
+            max_revision_passes=int(raw.get("max_revision_passes", 4)),
             coordonnateur_initial=int(raw.get("coordonnateur_initial", 0)),
             note=str(raw.get("note", "")),
-            reglette_profile=str(raw.get("reglette_profile", CANONICAL_REGLETTE_PROFILE)),
+            reglette_profile=str(raw.get("reglette_profile", "PISTE_FIXE_V8")),
             profil_piste=str(raw.get("profil_piste", CANONICAL_PROFIL_PISTE)),
-            bonus_draw_mode=str(raw.get("bonus_draw_mode", BONUS_DRAW_NONE)),
-            repousse_mode=str(raw.get("repousse_mode", REPOUSSE_MODE_FREE_6_1)),
-            charge_mode=str(raw.get("charge_mode", CHARGE_MODE_V7_0)),
-            patron_enabled=bool(raw.get("patron_enabled", False)),
-            early_end_mode=str(raw.get("early_end_mode", EARLY_END_V7_0)),
-            rules_preset=str(raw.get("rules_preset", RULES_PRESET_NONE)),
+            bonus_draw_mode=str(raw.get("bonus_draw_mode", "V8_ACT12_1_ACT3_2")),
+            repousse_mode=str(raw.get("repousse_mode", "FREE_6_1")),
+            charge_mode=str(raw.get("charge_mode", "SEUIL_FIXE_V8")),
+            patron_enabled=bool(raw.get("patron_enabled", True)),
+            early_end_mode=str(raw.get("early_end_mode", "V8_0_UNIFIED")),
+            rules_preset=str(raw.get("rules_preset", RULES_PRESET_V8_0)),
             continue_after_early_victory=bool(raw.get("continue_after_early_victory", False)),
-            reve_recall_rank1_only=bool(raw.get("reve_recall_rank1_only", False)),
+            reve_recall_rank1_only=bool(raw.get("reve_recall_rank1_only", True)),
             r7_choice_slide_or_alter=bool(raw.get("r7_choice_slide_or_alter", False)),
-            sommeil_closing_policy=str(raw.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP)),
+            sommeil_closing_policy=str(raw.get("sommeil_closing_policy", "ASAP")),
         )
 
     def replay_identity(self) -> tuple[Any, ...]:
         return (
             self.bot,
             self.variant_id,
-            self.reglette_profile,
             self.profil_piste,
-            self.bonus_draw_mode,
-            self.repousse_mode,
-            self.charge_mode,
-            self.patron_enabled,
-            self.early_end_mode,
-            self.reve_recall_rank1_only,
-            self.r7_choice_slide_or_alter,
-            self.sommeil_closing_policy,
+            self.rules_preset,
             self.peuples,
             self.exp_seed,
             self.rep_id,
@@ -476,58 +420,31 @@ class RemarkableBookmarkTracker:
                 max_revision_passes=cfg.max_revision_passes,
                 coordonnateur_initial=cfg.coordonnateur_initial,
                 note=note,
-                reglette_profile=cfg.reglette_profile,
                 profil_piste=cfg.profil_piste,
-                bonus_draw_mode=cfg.bonus_draw_mode,
-                repousse_mode=cfg.repousse_mode,
-                charge_mode=cfg.charge_mode,
-                patron_enabled=cfg.patron_enabled,
-                early_end_mode=cfg.early_end_mode,
                 rules_preset=cfg.rules_preset,
                 continue_after_early_victory=cfg.continue_after_early_victory,
-                reve_recall_rank1_only=cfg.reve_recall_rank1_only,
-                r7_choice_slide_or_alter=cfg.r7_choice_slide_or_alter,
-                sommeil_closing_policy=cfg.sommeil_closing_policy,
             )
 
-        # 1. Effondrement le plus brutal (score_arbres == 0) ou score le plus bas
         collapse_key = (0.0 if res.score_arbres <= 0 else 10.0) + res.ratio_arbres + 0.01 * res.tour_fin
         self._consider(_mk("collapse_worst", collapse_key), prefer_lower=True)
-        # 2. Meilleure survie
         self._consider(_mk("best_score", res.ratio_arbres), prefer_lower=False)
-        # 3. Sommeil le plus précoce
-        if res.cause_fin == CAUSE_REVE_RANG_1:
+        if res.cause_fin in (CAUSE_REVE_RANG_1, CAUSE_SOMMEIL_PATRON) or "SOMMEIL" in res.cause_fin:
             som_metric = float(res.tour_fin) - 0.5 * res.ratio_arbres
             self._consider(_mk("early_sommeil", som_metric), prefer_lower=True)
-        # 4. Éveil des Gardiens réussi
-        if res.cause_fin == CAUSE_REVEIL_GARDIENS:
+        if res.cause_fin in (CAUSE_REVEIL_GARDIENS, CAUSE_EVEIL_FORET) or "EVEIL" in res.cause_fin:
             ev_metric = res.ratio_arbres - 0.02 * res.tour_fin
             self._consider(_mk("eveil_success", ev_metric), prefer_lower=False)
-        # 5. Plus grande cascade dramatique
         if cascade_max >= 2:
             self._consider(
                 _mk("high_drama_cascade", float(cascade_max) + 0.1 * res.ratio_arbres),
                 prefer_lower=False,
             )
-        # 6. Fin Tour 8 sur le fil (proche de 45-55 % de survie)
         if res.cause_fin == CAUSE_TOUR_8:
             clutch_dist = abs(res.ratio_arbres - 0.50)
             self._consider(_mk("tour8_clutch", clutch_dist), prefer_lower=True)
 
-        # 7..11. Nouvelles situations de terrain v6.5 (priorité aux parties B2/B3 pour le human logger)
         if telemetry is not None:
             bot_bonus = 2.0 if bot in ("B2", "B3") else (1.0 if bot == "B2_OPEN" else 0.0)
-            r7_rev = int(getattr(telemetry, "r7_rank1_reversals", 0))
-            r7_t1 = int(getattr(telemetry, "r7_turns_at_rank1", 0))
-            if r7_rev >= 1 or r7_t1 >= 1:
-                self._consider(
-                    _mk(
-                        "v65_curupira_rank1",
-                        bot_bonus * 10.0 + float(r7_rev) * 5.0 + float(r7_t1) * 1.0,
-                        note=f"R7 Curupira rang1={r7_t1}t, renversements_rang1={r7_rev}",
-                    ),
-                    prefer_lower=False,
-                )
             d_ent = int(getattr(telemetry, "duel_blocks_enter", 0))
             d_lv = int(getattr(telemetry, "duel_blocks_leave", 0))
             if d_ent >= 1 or (d_ent + d_lv >= 2):
@@ -535,51 +452,17 @@ class RemarkableBookmarkTracker:
                     _mk(
                         "v65_duel_lock_enter_leave",
                         bot_bonus * 10.0 + float(d_ent) * 3.0 + float(d_lv) * 1.5,
-                        note=f"Duel Territoire tenu: entree={d_ent}, sortie={d_lv}",
-                    ),
-                    prefer_lower=False,
-                )
-            brb = int(getattr(telemetry, "bourbier_blocks", 0))
-            if brb >= 1:
-                self._consider(
-                    _mk(
-                        "v65_tapir_bourbier",
-                        bot_bonus * 10.0 + float(brb) * 3.0 + res.ratio_arbres,
-                        note=f"G7 Tapir Bourbier: blocages={brb}",
-                    ),
-                    prefer_lower=False,
-                )
-            fr_tour = int(getattr(telemetry, "first_ratissage_tour", 0))
-            rat_ent = int(getattr(telemetry, "ok_ratissage_entries_6_3", 0))
-            rat_act = int(getattr(telemetry, "ok_ratissage_activations", 0))
-            if fr_tour > 0 and (rat_ent >= 2 or (fr_tour <= 4 and rat_ent >= 1)):
-                self._consider(
-                    _mk(
-                        "v65_ratissage_rush",
-                        bot_bonus * 10.0 + float(9 - fr_tour) * 2.0 + float(rat_ent) + float(rat_act) * 0.25,
-                        note=f"Ratissage precoce T{fr_tour}, entrees={rat_ent}, act={rat_act}",
-                    ),
-                    prefer_lower=False,
-                )
-            void_s = int(getattr(telemetry, "void_strikes", 0))
-            chg_par = int(getattr(telemetry, "ok_charge_zero_gain_parried", 0))
-            if void_s >= 2:
-                self._consider(
-                    _mk(
-                        "v65_void_strikes_p1",
-                        bot_bonus * 10.0 + float(void_s) * 2.0 + float(chg_par) * 0.4,
-                        note=f"Frappes vide={void_s}, Charges parees={chg_par}",
+                        note=f"Duel V8: entree={d_ent}, sortie={d_lv}",
                     ),
                     prefer_lower=False,
                 )
             pat_dis = int(getattr(telemetry, "patron_dismantled_total", 0))
-            pat_brk = int(getattr(telemetry, "patron_sommeil_alignments_broken", 0))
-            if pat_dis >= 2 or pat_brk >= 1:
+            if pat_dis >= 2:
                 self._consider(
                     _mk(
                         "v73_patron_dismantle",
-                        bot_bonus * 10.0 + float(pat_brk) * 8.0 + float(pat_dis) * 3.0 + res.ratio_arbres,
-                        note=f"Le Patron: tuiles_demontees={pat_dis}, sommeil_brises={pat_brk}",
+                        bot_bonus * 10.0 + float(pat_dis) * 3.0 + res.ratio_arbres,
+                        note=f"Le Patron: tuiles_demontees={pat_dis}",
                     ),
                     prefer_lower=False,
                 )
@@ -616,7 +499,6 @@ def select_top_remarkable_bookmarks(
 
     selected: list[RemarkableGameBookmark] = []
     seen_ids: set[tuple[Any, ...]] = set()
-    # Sélection équilibrée en tourniquet (1 champion par catégorie à chaque passe jusqu'à max_games)
     made_progress = True
     while len(selected) < max_games and made_progress:
         made_progress = False
@@ -641,7 +523,13 @@ def _play_for_trace_extraction(
 ) -> GameOver:
     from bots.bot_b0 import play_game_b0
     from bots.bot_b3_rh import play_game_b3
-    from bots.heuristic_engine import play_game_b1, play_game_b2, play_game_b2_open
+    from bots.heuristic_engine import (
+        play_game_b1,
+        play_game_b2,
+        play_game_b2_open,
+        play_game_b_course,
+        play_game_b_prepa,
+    )
 
     b = bot_name.upper()
     if b == "B0":
@@ -650,6 +538,10 @@ def _play_for_trace_extraction(
         return play_game_b1(state, on_decision=on_decision)
     if b == "B2_OPEN":
         return play_game_b2_open(state, on_decision=on_decision)
+    if b == "B_COURSE":
+        return play_game_b_course(state, on_decision=on_decision)
+    if b == "B_PREPA":
+        return play_game_b_prepa(state, on_decision=on_decision)
     if b == "B3":
         kw = dict(b3_kwargs or {})
         return play_game_b3(state, on_decision=on_decision, **kw)
@@ -711,12 +603,13 @@ def extract_remarkable_traces_jsonl(
     b3_kwargs: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Rejoue les parties remarquables et écrit un fichier JSONL `human_trace_1.0` validé."""
-    import engine.effects  # noqa: F401 — enregistre les 30 tuiles v6.4
+    import engine.effects  # noqa: F401 — enregistre les 30 tuiles V8.0
 
     all_records: list[HumanDecisionRecord] = []
     games_meta: list[dict[str, Any]] = []
 
     for g_idx, bm in enumerate(bookmarks, start=1):
+        eff_preset = bm.rules_preset if bm.rules_preset == RULES_PRESET_V8_0 else RULES_PRESET_V8_0
         cfg = GameConfig(
             n_players=bm.n_players,
             mode=bm.mode,
@@ -726,18 +619,9 @@ def extract_remarkable_traces_jsonl(
             coordonnateur_initial=bm.coordonnateur_initial,
             max_revision_passes=bm.max_revision_passes,
             tile_profiles=bm.tile_profiles,
-            reglette_profile=bm.reglette_profile,
             profil_piste=bm.profil_piste,
-            bonus_draw_mode=bm.bonus_draw_mode,
-            repousse_mode=bm.repousse_mode,
-            charge_mode=bm.charge_mode,
-            patron_enabled=bm.patron_enabled,
-            early_end_mode=bm.early_end_mode,
-            rules_preset=bm.rules_preset,
+            rules_preset=eff_preset,
             continue_after_early_victory=bm.continue_after_early_victory,
-            reve_recall_rank1_only=bm.reve_recall_rank1_only,
-            r7_choice_slide_or_alter=bm.r7_choice_slide_or_alter,
-            sommeil_closing_policy=bm.sommeil_closing_policy,
         )
         state = GameState(cfg)
         game_id = f"{campaign_name}__{g_idx:02d}_{bm.category}_{bm.bot}_{bm.assise_key or ''.join(bm.peuples)}_r{bm.rep_id}"

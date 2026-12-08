@@ -28,7 +28,6 @@ from campaigns.stats_tools import (
     paired_diff_cluster_ci95,
 )
 from engine.state import (
-    BONUS_DRAW_NONE,
     CANONICAL_ARBRES_PAR_RAYON,
     CANONICAL_PROFIL_PISTE,
     MATRICE_PAIRES,
@@ -610,7 +609,7 @@ def build_b3_degenerate_audit(
                     f"partie rep={best_rep_id}: B3={best_game_m3*100:.1f}% vs B2={best_game_m2*100:.1f}%"
                 ),
                 profil_piste=prof_piste_b3,
-                bonus_draw_mode=str(r3.get("bonus_draw_mode") or BONUS_DRAW_NONE),
+                bonus_draw_mode=str(r3.get("bonus_draw_mode") or "V8_ACT12_1_ACT3_2"),
                 repousse_mode=str(r3.get("repousse_mode") or "FREE_6_1"),
                 charge_mode=str(r3.get("charge_mode") or "CHARGE_V7_0"),
             )

@@ -24,14 +24,22 @@ from typing import Any
 import engine.effects  # noqa: F401
 from bots.bot_b0 import play_game_b0
 from bots.bot_b3_rh import play_game_b3
-from bots.heuristic_engine import play_game_b1, play_game_b2, play_game_b2_open
+from bots.heuristic_engine import (
+    play_game_b1,
+    play_game_b2,
+    play_game_b2_open,
+    play_game_b_course,
+    play_game_b_prepa,
+)
 from campaigns.designs import (
     ALL_V6_4_FORK_FAMILIES,
     ALL_V6_5_FORK_FAMILIES,
     BENCHMARK_ASSISE_KEYS,
     balanced_neighbor_mirror_tables,
+    canonicalize_cyclic_oriented_assise,
     canonicalize_dihedral_assise,
     enumerate_197_canonical_assises,
+    enumerate_394_oriented_assises,
     mirror_peuples,
     run_v6_4_causal_forks_on_config,
 )
@@ -60,50 +68,38 @@ from campaigns.referentiel_v74 import (
     parse_referentiel_v74_config,
     run_referentiel_v74_unit_pass,
 )
+from campaigns.referentiel_v80 import (
+    parse_referentiel_v80_config,
+    run_referentiel_v80_unit_pass,
+)
 from campaigns.stats_tools import cvar_exact_values
 from campaigns.strategic_agency import (
     parse_agency_study_config,
     run_agency_unit_pass,
 )
-from engine.core_engine import ensure_builtin_migration_registered, get_edited_game_over
+from engine.core_engine import get_edited_game_over
 from engine.effects.registry import list_registered_tiles
-from engine.primitives import CAUSE_REVE_RANG_1, CAUSE_REVEIL_GARDIENS, CAUSE_TOUR_8
+from engine.primitives import (
+    CAUSE_EVEIL_FORET,
+    CAUSE_REVE_RANG_1,
+    CAUSE_REVEIL_GARDIENS,
+    CAUSE_SOMMEIL_AND_EVEIL,
+    CAUSE_SOMMEIL_PATRON,
+    CAUSE_TOUR_8,
+)
 from engine.state import (
     ANIMAUX_SAUVAGES,
-    BONUS_DRAW_MAX_2D6,
-    BONUS_DRAW_MODES,
-    BONUS_DRAW_NONE,
     CANONICAL_PROFIL_PISTE,
-    CANONICAL_REGLETTE_PROFILE,
-    CHARGE_MODE_SYSTEMATIC,
-    CHARGE_MODE_V7_0,
-    CHARGE_MODES,
-    EARLY_END_MODES,
-    EARLY_END_V7_0,
-    EARLY_END_V7_3,
-    EARLY_END_V7_4_INTEGRAL,
-    EARLY_END_V7_4_UNIFIED,
+    FUMEE_CIGARE_V8_FIXE,
     MATRICE_PAIRES,
     PEUPLES_ONIRIQUES,
     PEUPLES_ORDER,
-    PROFIL_C_V65,
     PROFIL_PISTE_SPECS,
-    REGLETTE_PROFILES,
-    REPOUSSE_MODE_FREE_6_1,
-    REPOUSSE_MODE_PAID_2DEF,
-    REPOUSSE_MODES,
-    RULES_PRESET_NONE,
-    RULES_PRESET_V7_3,
-    RULES_PRESET_V7_4,
-    RULES_PRESET_V7_4_INTEGRAL,
-    RULES_PRESET_V7_4_UNIFIED,
+    RULES_PRESET_V8_0,
     RULES_PRESETS,
-    SOMMEIL_CLOSING_ASAP,
-    SOMMEIL_CLOSING_POLICIES,
     STATE_BUF_SIZE,
     GameConfig,
     GameState,
-    is_v7_4_early_end_mode,
 )
 from engine.telemetry import (
     DEFENSE_ATTRIBUTION_FIELDS,
@@ -113,7 +109,42 @@ from engine.telemetry import (
     TelemetryTracker,
 )
 
-# Catalogue actif Mode 4 : 30 tuiles asymétriques (G1..G15, R1..R10, M1..M5) + 2 slots de migration
+# Constantes de compatibilité manifeste V8.0 (châssis unique scellé + acceptation des clés historiques)
+CANONICAL_REGLETTE_PROFILE: str = FUMEE_CIGARE_V8_FIXE
+PROFIL_C_V65: str = "PROFIL_C_V65"
+REGLETTE_PROFILES: frozenset[str] = frozenset(
+    {FUMEE_CIGARE_V8_FIXE, "PROFIL_A_V7", "PROFIL_B_MEDIAN", "PROFIL_C_V65"}
+)
+BONUS_DRAW_NONE: str = "V8_TROIS_ACTES"
+BONUS_DRAW_MAX_2D6: str = "V8_TROIS_ACTES"
+BONUS_DRAW_MODES: frozenset[str] = frozenset({"V8_TROIS_ACTES", "NONE", "MAX_2D6", "MIN_2D6", "1D6"})
+REPOUSSE_MODE_FREE_6_1: str = "V8_INHALATION_ACCALMIE"
+REPOUSSE_MODE_PAID_2DEF: str = "V8_INHALATION_ACCALMIE"
+REPOUSSE_MODES: frozenset[str] = frozenset(
+    {"V8_INHALATION_ACCALMIE", "FREE_6_1", "PAID_2DEF"}
+)
+CHARGE_MODE_V7_0: str = "V8_FIXED_COLUMNS"
+CHARGE_MODE_SYSTEMATIC: str = "V8_FIXED_COLUMNS"
+CHARGE_MODES: frozenset[str] = frozenset({"V8_FIXED_COLUMNS", "CHARGE_V7_0", "SYSTEMATIC"})
+EARLY_END_V7_0: str = "V8_NID_JOKER"
+EARLY_END_V7_3: str = "V8_NID_JOKER"
+EARLY_END_V7_4_INTEGRAL: str = "V8_NID_JOKER"
+EARLY_END_V7_4_UNIFIED: str = "V8_NID_JOKER"
+EARLY_END_MODES: frozenset[str] = frozenset(
+    {"V8_NID_JOKER", "V7_0", "V7_3", "V7_4_INTEGRAL", "V7_4_UNIFIED"}
+)
+RULES_PRESET_NONE: str = RULES_PRESET_V8_0
+RULES_PRESET_V7_3: str = "V7_3"
+RULES_PRESET_V7_4: str = "V7_4"
+RULES_PRESET_V7_4_INTEGRAL: str = "V7_4_INTEGRAL"
+RULES_PRESET_V7_4_UNIFIED: str = "V7_4_UNIFIED"
+ALLOWED_RULES_PRESETS: frozenset[str] = frozenset(
+    set(RULES_PRESETS) | {"NONE", "V7_0", "V7_3", "V7_4", "V7_4_INTEGRAL", "V7_4_UNIFIED"}
+)
+SOMMEIL_CLOSING_ASAP: str = "ASAP"
+SOMMEIL_CLOSING_POLICIES: frozenset[str] = frozenset({"ASAP", "PRUDENT"})
+
+# Catalogue actif Mode 4 : 30 emplacements asymétriques (G1..G15, R1..R10, M1..M5) + 2 slots historiques neutres
 CANONICAL_32_SLOTS: tuple[str, ...] = (
     *(f"G{i}" for i in range(1, 16)),
     *(f"R{i}" for i in range(1, 11)),
@@ -127,8 +158,19 @@ NATIVE_MIGRATION_SLOTS: frozenset[str] = frozenset(
 )
 NEUTRAL_TILE_PROFILE: str = "NEUTRE"
 CALIBRATION_BOT_PANEL: tuple[str, ...] = ("B0", "B1", "B2", "B2_OPEN")
-FULL_SPECTRUM_BOT_PANEL: tuple[str, ...] = ("B0", "B1", "B2", "B2_OPEN", "B3")
-ALLOWED_BOTS: frozenset[str] = frozenset({"B0", "B1", "B2", "B2_OPEN", "B3"})
+FULL_SPECTRUM_BOT_PANEL: tuple[str, ...] = (
+    "B0",
+    "B1",
+    "B2",
+    "B_COURSE",
+    "B_PREPA",
+    "B2_OPEN",
+    "B3",
+)
+POSTURE_BOT_PANEL: tuple[str, ...] = ("B2", "B_COURSE", "B_PREPA")
+ALLOWED_BOTS: frozenset[str] = frozenset(
+    {"B0", "B1", "B2", "B_COURSE", "B_PREPA", "B2_OPEN", "B3"}
+)
 ALLOWED_AB_TILE_PROTOCOLS: frozenset[str] = frozenset({"ACTIVE_VS_NEUTRE", "PROFILE_COMPARE"})
 
 ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
@@ -146,6 +188,7 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "agency_study",
         "coordination_study",
         "referentiel_v74",
+        "referentiel_v80",
         "mode",
         "bot",
         "bots",
@@ -189,6 +232,19 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "sommeil_closing_policy",
         "sommeil_closing_policies",
         "continue_after_early_victory",
+        "probe_duel_entry_only",
+        "probe_croc_2def",
+        "probe_no_ralliement",
+        "v81_min_early_victory_turn",
+        "v81_reve_entry_cols_4_6",
+        "v81_nid_joker_min_threshold_3",
+        "v81_machines_start_p1_p2",
+        "v81_croc_neighbors_only",
+        "v81_alterations_cap",
+        "v81_essaim_cap",
+        "v81_vigie_opens_frontiers",
+        "v81_ordinary_drift_jumps_reves",
+        "v81_auto_inhale_col1",
         "reference_variant_id",
         "spot_resilience",
         "report_output",
@@ -199,10 +255,24 @@ ALLOWED_BASE_INSTANCE_KEYS: frozenset[str] = frozenset(
     {"bundle_id", "peuples_cercle", "profile_overrides", "active_slots", "neutral_slots"}
 )
 ALLOWED_TABLE_SELECTIONS: frozenset[str] = frozenset(
-    {"DEFAULT", "ALL_PEUPLE_COMBOS", "BALANCED_CIRCLES", "ALL_197_ASSISES", "BENCHMARK_ASSISES"}
+    {
+        "DEFAULT",
+        "ALL_PEUPLE_COMBOS",
+        "BALANCED_CIRCLES",
+        "ALL_197_ASSISES",
+        "ALL_394_ORIENTED_ASSISES",
+        "BENCHMARK_ASSISES",
+    }
 )
 ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset(
-    {"MACRO", "MICRO_FORKS", "AGENCY", "PARAVENT_COORDINATION", "REFERENTIEL_V74"}
+    {
+        "MACRO",
+        "MICRO_FORKS",
+        "AGENCY",
+        "PARAVENT_COORDINATION",
+        "REFERENTIEL_V74",
+        "REFERENTIEL_V80",
+    }
 )
 ALLOWED_BUNDLE_IDS: frozenset[str] = frozenset({"STANDARD_A", "ALL_NEUTRE"})
 
@@ -626,8 +696,31 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         raw_ref74 = {"enabled": True}
     ref74_cfg = parse_referentiel_v74_config(raw_ref74)
 
-    # Registre réel des effets exécutables (30 tuiles Mode 4 + 2 migrations natives)
-    ensure_builtin_migration_registered()
+    raw_ref80 = manifest.get("referentiel_v80")
+    if raw_ref80 is None and campaign_kind == "REFERENTIEL_V80":
+        raw_ref80 = {"enabled": True}
+    ref80_cfg = parse_referentiel_v80_config(raw_ref80)
+
+    v8_manifest_overrides: dict[str, Any] = {}
+    for _vk in (
+        "probe_duel_entry_only",
+        "probe_croc_2def",
+        "probe_no_ralliement",
+        "v81_min_early_victory_turn",
+        "v81_reve_entry_cols_4_6",
+        "v81_nid_joker_min_threshold_3",
+        "v81_machines_start_p1_p2",
+        "v81_croc_neighbors_only",
+        "v81_alterations_cap",
+        "v81_essaim_cap",
+        "v81_vigie_opens_frontiers",
+        "v81_ordinary_drift_jumps_reves",
+        "v81_auto_inhale_col1",
+    ):
+        if _vk in manifest:
+            v8_manifest_overrides[_vk] = manifest[_vk]
+
+    # Registre réel des effets exécutables (30 tuiles Mode 4 V8.0)
     registered_tiles: frozenset[tuple[str, str]] = frozenset(list_registered_tiles())
 
     # 1. Validation & résolution du génome de base Mode 4
@@ -647,8 +740,8 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         )
     default_slot_prof = NEUTRAL_TILE_PROFILE if bundle_id == "ALL_NEUTRE" else "A"
     base_map: dict[str, str] = {slot_id: default_slot_prof for slot_id in CANONICAL_32_SLOTS}
-    base_map["SLOT_BUG_CERVEAU"] = "B"
-    base_map["SLOT_COLONISATION_GARDIENS"] = "B"
+    base_map["SLOT_BUG_CERVEAU"] = NEUTRAL_TILE_PROFILE
+    base_map["SLOT_COLONISATION_GARDIENS"] = NEUTRAL_TILE_PROFILE
 
     # Raccourcis « Tuiles à blanc » : active_slots / neutral_slots (racine ou base_instance)
     top_active = manifest.get("active_slots")
@@ -744,7 +837,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         else:
             raise ValueError(f"ab_slots invalide : {raw_ab_slots!r}")
     elif ab_tile_protocol == "ACTIVE_VS_NEUTRE":
-        ab_slots = list(CANONICAL_32_SLOTS if mode >= 3 else NATIVE_MIGRATION_SLOTS)
+        ab_slots = list(CANONICAL_32_SLOTS[:30] if mode >= 3 else NATIVE_MIGRATION_SLOTS)
 
     if ab_tile_protocol == "ACTIVE_VS_NEUTRE" and raw_comps:
         raise ValueError(
@@ -967,11 +1060,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         reglette_profiles.append(rp_s)
     else:
-        raw_schema = str(manifest.get("schema_version", "")).strip()
-        if raw_schema.startswith("6.5"):
-            reglette_profiles.append(PROFIL_C_V65)
-        else:
-            reglette_profiles.append(CANONICAL_REGLETTE_PROFILE)
+        reglette_profiles.append(CANONICAL_REGLETTE_PROFILE)
 
     raw_piste_list = manifest.get("profil_pistes")
     raw_piste_single = manifest.get("profil_piste")
@@ -1000,18 +1089,12 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     else:
         profil_pistes.append(CANONICAL_PROFIL_PISTE)
 
-    raw_preset = str(manifest.get("rules_preset", RULES_PRESET_NONE)).strip().upper()
-    if raw_preset not in RULES_PRESETS:
+    raw_preset_in = str(manifest.get("rules_preset", RULES_PRESET_V8_0)).strip().upper()
+    if raw_preset_in not in ALLOWED_RULES_PRESETS:
         raise ValueError(
-            f"rules_preset invalide : {raw_preset!r} (attendu {sorted(RULES_PRESETS)})"
+            f"rules_preset invalide : {raw_preset_in!r} (attendu {sorted(ALLOWED_RULES_PRESETS)})"
         )
-    is_preset_v73 = raw_preset == RULES_PRESET_V7_3
-    is_preset_v74 = raw_preset in (
-        RULES_PRESET_V7_4,
-        RULES_PRESET_V7_4_INTEGRAL,
-        RULES_PRESET_V7_4_UNIFIED,
-    )
-    is_preset_v73_plus = is_preset_v73 or is_preset_v74
+    raw_preset = RULES_PRESET_V8_0
 
     raw_bonus_list = manifest.get("bonus_draw_modes")
     raw_bonus_single = manifest.get("bonus_draw_mode")
@@ -1038,7 +1121,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         bonus_draw_modes.append(bm_s)
     else:
-        bonus_draw_modes.append(BONUS_DRAW_MAX_2D6 if is_preset_v73_plus else BONUS_DRAW_NONE)
+        bonus_draw_modes.append(BONUS_DRAW_NONE)
 
     raw_repousse_list = manifest.get("repousse_modes")
     raw_repousse_single = manifest.get("repousse_mode")
@@ -1065,7 +1148,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         repousse_modes.append(rm_s)
     else:
-        repousse_modes.append(REPOUSSE_MODE_PAID_2DEF if is_preset_v73_plus else REPOUSSE_MODE_FREE_6_1)
+        repousse_modes.append(REPOUSSE_MODE_FREE_6_1)
 
     raw_charge_list = manifest.get("charge_modes")
     raw_charge_single = manifest.get("charge_mode")
@@ -1092,7 +1175,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         charge_modes.append(cm_s)
     else:
-        charge_modes.append(CHARGE_MODE_SYSTEMATIC if is_preset_v73_plus else CHARGE_MODE_V7_0)
+        charge_modes.append(CHARGE_MODE_V7_0)
 
     raw_patron_list = manifest.get("patron_modes")
     raw_patron_single = manifest.get("patron_enabled")
@@ -1109,7 +1192,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     elif raw_patron_single is not None:
         patron_modes.append(bool(raw_patron_single))
     else:
-        patron_modes.append(bool(is_preset_v73_plus))
+        patron_modes.append(True)
 
     raw_eem_list = manifest.get("early_end_modes")
     raw_eem_single = manifest.get("early_end_mode")
@@ -1136,14 +1219,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         early_end_modes.append(em_s)
     else:
-        if raw_preset == RULES_PRESET_V7_4_UNIFIED:
-            early_end_modes.append(EARLY_END_V7_4_UNIFIED)
-        elif raw_preset in (RULES_PRESET_V7_4, RULES_PRESET_V7_4_INTEGRAL):
-            early_end_modes.append(EARLY_END_V7_4_INTEGRAL)
-        elif is_preset_v73:
-            early_end_modes.append(EARLY_END_V7_3)
-        else:
-            early_end_modes.append(EARLY_END_V7_0)
+        early_end_modes.append(EARLY_END_V7_0)
 
     raw_reve_rk1 = manifest.get("reve_recall_rank1_only")
 
@@ -1194,7 +1270,9 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     else:
         sommeil_closing_policies.append(SOMMEIL_CLOSING_ASAP)
 
-    continue_after_early_victory = bool(manifest.get("continue_after_early_victory", False))
+    continue_after_early_victory = bool(
+        manifest.get("continue_after_early_victory", ref80_cfg.enabled)
+    )
 
     multi_rp = len(reglette_profiles) > 1
     multi_pp = len(profil_pistes) > 1
@@ -1225,19 +1303,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         sole_em = early_end_modes[0]
         sole_r7 = r7_modes[0]
         sole_scp = sommeil_closing_policies[0]
-        sole_rk1 = (
-            bool(raw_reve_rk1)
-            if raw_reve_rk1 is not None
-            else (is_preset_v74 or is_v7_4_early_end_mode(sole_em))
-        )
-        # Préserver rules_preset sauf si early_end_mode contredit un preset verrouillé
-        eff_preset = (
-            RULES_PRESET_NONE
-            if (is_preset_v73 and sole_em != EARLY_END_V7_3)
-            or (raw_preset == RULES_PRESET_V7_4_INTEGRAL and sole_em != EARLY_END_V7_4_INTEGRAL)
-            or (raw_preset == RULES_PRESET_V7_4_UNIFIED and sole_em != EARLY_END_V7_4_UNIFIED)
-            else raw_preset
-        )
+        sole_rk1 = bool(raw_reve_rk1) if raw_reve_rk1 is not None else False
         for v in profile_variants:
             v["reglette_profile"] = sole_rp
             v["profil_piste"] = sole_pp
@@ -1246,7 +1312,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             v["charge_mode"] = sole_cm
             v["patron_enabled"] = sole_pm
             v["early_end_mode"] = sole_em
-            v["rules_preset"] = eff_preset
+            v["rules_preset"] = raw_preset
             v["reve_recall_rank1_only"] = sole_rk1
             v["r7_choice_slide_or_alter"] = sole_r7
             v["sommeil_closing_policy"] = sole_scp
@@ -1276,17 +1342,12 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                                 eff_rk1 = (
                                                     bool(raw_reve_rk1)
                                                     if raw_reve_rk1 is not None
-                                                    else is_v7_4_early_end_mode(em_s)
+                                                    else False
                                                 )
                                                 v_copy["reve_recall_rank1_only"] = eff_rk1
                                                 v_copy["r7_choice_slide_or_alter"] = r7_b
                                                 v_copy["sommeil_closing_policy"] = sc_s
-                                                eff_preset = (
-                                                    RULES_PRESET_NONE
-                                                    if multi_em or multi_pm or multi_bm or multi_rm or multi_cm
-                                                    else raw_preset
-                                                )
-                                                v_copy["rules_preset"] = eff_preset
+                                                v_copy["rules_preset"] = raw_preset
                                                 parts: list[str] = [] if base_vid == "BASE" else [base_vid]
                                                 cs_map = dict(v.get("compared_slots") or {})
                                                 if multi_rp:
@@ -1366,7 +1427,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         else:
             reference_variant_id = variant_ids[0]
 
-    # 3. Construction des unités de calcul (197 assises diédrales OU paires miroirs équilibrées)
+    # 3. Construction des unités de calcul (394 assises orientées V8, 197 diédrales ou cercles miroirs)
     base_peuples_raw = base_inst_raw.get("peuples_cercle", [])
     if not isinstance(base_peuples_raw, (list, tuple)):
         raise TypeError("base_instance.peuples_cercle doit être une liste de codes Peuples.")
@@ -1392,6 +1453,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         if table_selection in ("ALL_197_ASSISES", "BENCHMARK_ASSISES")
         else ()
     )
+    all_394_assises = (
+        enumerate_394_oriented_assises()
+        if table_selection == "ALL_394_ORIENTED_ASSISES"
+        else ()
+    )
     bench_keys = frozenset(BENCHMARK_ASSISE_KEYS)
 
     agency_target_bot = "B2" if "B2" in bot_list else bot_list[0]
@@ -1400,7 +1466,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     for b_name in bot_list:
         b_k_max = 0 if b_name == "B0" else explicit_k_max
         for n_pl in player_counts:
-            use_exact_assises = table_selection in ("ALL_197_ASSISES", "BENCHMARK_ASSISES") and len(base_peuples) != n_pl
+            use_exact_assises = (
+                table_selection
+                in ("ALL_197_ASSISES", "ALL_394_ORIENTED_ASSISES", "BENCHMARK_ASSISES")
+                and len(base_peuples) != n_pl
+            )
             assise_meta_by_tid: dict[str, tuple[str, str]] = {}
 
             if len(base_peuples) == n_pl:
@@ -1414,6 +1484,16 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                     )
                 else:
                     candidate_tables = ((t1_id, base_peuples),)
+            elif table_selection == "ALL_394_ORIENTED_ASSISES":
+                filtered_394 = [
+                    a
+                    for a in all_394_assises
+                    if a.n_players == n_pl
+                    and sum(1 for p in a.peuples if p in ANIMAUX_SAUVAGES) >= min_animaux
+                ]
+                candidate_tables = tuple((a.key, a.peuples) for a in filtered_394)
+                for a in filtered_394:
+                    assise_meta_by_tid[a.key] = (a.key, a.composition_key)
             elif use_exact_assises:
                 filtered_assises = [
                     a
@@ -1423,7 +1503,6 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                     and (table_selection == "ALL_197_ASSISES" or a.key in bench_keys)
                 ]
                 if not filtered_assises and table_selection == "BENCHMARK_ASSISES":
-                    # Assises repères déterministes pour 4J / 5J (absents de BENCHMARK_ASSISE_KEYS 3J/6J)
                     pool_n = [
                         a
                         for a in all_197_assises
@@ -1473,6 +1552,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             while idx_t < n_tables:
                 t_id_a, p_a = candidate_tables[idx_t]
                 if (
+                    table_selection == "ALL_394_ORIENTED_ASSISES"
+                    and idx_t + 1 < n_tables
+                    and canonicalize_cyclic_oriented_assise(mirror_peuples(p_a))[0]
+                    == candidate_tables[idx_t + 1][0]
+                ) or (
                     (not use_exact_assises)
                     and idx_t + 1 < n_tables
                     and mirror_peuples(p_a) == candidate_tables[idx_t + 1][1]
@@ -1534,15 +1618,16 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "charge_mode": str(
                                     var.get("charge_mode", CHARGE_MODE_V7_0)
                                 ),
-                                "patron_enabled": bool(var.get("patron_enabled", False)),
+                                "patron_enabled": bool(var.get("patron_enabled", True)),
                                 "early_end_mode": str(var.get("early_end_mode", EARLY_END_V7_0)),
-                                "rules_preset": str(var.get("rules_preset", RULES_PRESET_NONE)),
+                                "rules_preset": str(var.get("rules_preset", RULES_PRESET_V8_0)),
                                 "reve_recall_rank1_only": bool(var.get("reve_recall_rank1_only", False)),
                                 "r7_choice_slide_or_alter": bool(var.get("r7_choice_slide_or_alter", False)),
                                 "sommeil_closing_policy": str(
                                     var.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP)
                                 ),
                                 "continue_after_early_victory": continue_after_early_victory,
+                                **v8_manifest_overrides,
                                 "variant_idx": var["variant_idx"],
                                 "variant_id": var["variant_id"],
                                 "study_role": str(var.get("study_role", "baseline")),
@@ -1569,6 +1654,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "referentiel_v74": (
                                     ref74_cfg.to_dict()
                                     if (ref74_cfg.enabled and b_name == agency_target_bot)
+                                    else None
+                                ),
+                                "referentiel_v80": (
+                                    ref80_cfg.to_dict()
+                                    if (ref80_cfg.enabled and b_name == agency_target_bot)
                                     else None
                                 ),
                                 "b3_config": dict(b3_config),
@@ -1611,6 +1701,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "r7_modes": tuple(r7_modes),
         "sommeil_closing_policies": tuple(sommeil_closing_policies),
         "continue_after_early_victory": continue_after_early_victory,
+        **v8_manifest_overrides,
         "base_bundle_id": bundle_id,
         "base_tile_profiles": dict(base_map),
         "resolved_32_slots_sha256": resolved_32_slots_sha256,
@@ -1626,6 +1717,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "agency_study": agency_cfg.to_dict(),
         "coordination_study": coord_cfg.to_dict(),
         "referentiel_v74": ref74_cfg.to_dict(),
+        "referentiel_v80": ref80_cfg.to_dict(),
         "extract_remarkable_traces": {
             "enabled": extract_traces_enabled,
             "max_games": extract_traces_max_games,
@@ -1970,27 +2062,31 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
 
     for i in range(n_games):
         rep_id = rep_start + i
+        eff_preset = rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V8_0
         cfg = GameConfig(
             n_players=n_pl,
             mode=mode,
             peuples=peuples,
             exp_seed=exp_seed,
             rep_id=rep_id,
-            coordonnateur_initial=rep_id % n_pl,
             max_revision_passes=k_max,
             tile_profiles=tile_profiles if mode >= 3 else (),
-            reglette_profile=reglette_profile,
             profil_piste=profil_piste,
-            bonus_draw_mode=bonus_draw_mode,
-            repousse_mode=repousse_mode,
-            charge_mode=charge_mode,
-            patron_enabled=patron_enabled,
-            early_end_mode=early_end_mode,
-            rules_preset=rules_preset,
+            rules_preset=eff_preset,
             continue_after_early_victory=continue_after_early_victory,
-            reve_recall_rank1_only=reve_recall_rank1_only,
-            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
-            sommeil_closing_policy=sommeil_closing_policy,
+            probe_duel_entry_only=bool(unit.get("probe_duel_entry_only", False)),
+            probe_croc_2def=bool(unit.get("probe_croc_2def", False)),
+            probe_no_ralliement=bool(unit.get("probe_no_ralliement", False)),
+            v81_min_early_victory_turn=int(unit.get("v81_min_early_victory_turn", 1)),
+            v81_reve_entry_cols_4_6=bool(unit.get("v81_reve_entry_cols_4_6", False)),
+            v81_nid_joker_min_threshold_3=bool(unit.get("v81_nid_joker_min_threshold_3", False)),
+            v81_machines_start_p1_p2=bool(unit.get("v81_machines_start_p1_p2", False)),
+            v81_croc_neighbors_only=bool(unit.get("v81_croc_neighbors_only", False)),
+            v81_alterations_cap=int(unit.get("v81_alterations_cap", 3)),
+            v81_essaim_cap=int(unit.get("v81_essaim_cap", 5)),
+            v81_vigie_opens_frontiers=bool(unit.get("v81_vigie_opens_frontiers", False)),
+            v81_ordinary_drift_jumps_reves=bool(unit.get("v81_ordinary_drift_jumps_reves", False)),
+            v81_auto_inhale_col1=bool(unit.get("v81_auto_inhale_col1", False)),
         )
 
         if is_micro_forks:
@@ -2130,6 +2226,14 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             res = play_game_b0(st, max_steps=2000, telemetry=trk, on_decision=v64_ockham)
         elif bot_name == "B1":
             res = play_game_b1(st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham)
+        elif bot_name == "B_COURSE":
+            res = play_game_b_course(
+                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham
+            )
+        elif bot_name == "B_PREPA":
+            res = play_game_b_prepa(
+                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham
+            )
         elif bot_name == "B2_OPEN":
             res = play_game_b2_open(
                 st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham
@@ -2264,7 +2368,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                     post_any_window_broke_once += 1
                 if trk.post_exploit_any_window_reappeared:
                     post_any_window_reappeared += 1
-                if ed_cause == CAUSE_REVE_RANG_1:
+                if ed_cause in (CAUSE_REVE_RANG_1, CAUSE_SOMMEIL_PATRON, CAUSE_SOMMEIL_AND_EVEIL):
                     sommeil_exploit_minus_t8_hist[dt_k] = (
                         sommeil_exploit_minus_t8_hist.get(dt_k, 0) + 1
                     )
@@ -2281,7 +2385,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                         post_sommeil_broke_once += 1
                     if trk.post_exploit_same_cause_reappeared:
                         post_sommeil_reappeared += 1
-                elif ed_cause == CAUSE_REVEIL_GARDIENS:
+                elif ed_cause in (CAUSE_REVEIL_GARDIENS, CAUSE_EVEIL_FORET):
                     eveil_exploit_minus_t8_hist[dt_k] = (
                         eveil_exploit_minus_t8_hist.get(dt_k, 0) + 1
                     )
@@ -2446,13 +2550,13 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             cnt_arbres_pos += 1
         if ed_cause == CAUSE_TOUR_8:
             cnt_t8 += 1
-        elif ed_cause == CAUSE_REVE_RANG_1:
+        elif ed_cause in (CAUSE_REVE_RANG_1, CAUSE_SOMMEIL_PATRON, CAUSE_SOMMEIL_AND_EVEIL):
             cnt_reve += 1
             sum_sommeil_tours += tf
             sum_sommeil_ratio += rt
             if 1 <= tf <= 8:
                 sommeil_by_t[tf] += 1
-        elif ed_cause == CAUSE_REVEIL_GARDIENS:
+        elif ed_cause in (CAUSE_REVEIL_GARDIENS, CAUSE_EVEIL_FORET):
             cnt_reveil += 1
             sum_eveil_tours += tf
             sum_eveil_ratio += rt
@@ -2590,6 +2694,41 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             reve_recall_rank1_only=reve_recall_rank1_only,
             r7_choice_slide_or_alter=r7_choice_slide_or_alter,
             sommeil_closing_policy=sommeil_closing_policy,
+        )
+
+    unit_ref80_cfg = parse_referentiel_v80_config(unit.get("referentiel_v80"))
+    ref80_unit_payload: dict[str, Any] | None = None
+    if unit_ref80_cfg.enabled:
+        v8_unit_ov: dict[str, Any] = {"max_revision_passes": k_max if k_max > 0 else 4}
+        for _vk in (
+            "probe_duel_entry_only",
+            "probe_croc_2def",
+            "probe_no_ralliement",
+            "v81_min_early_victory_turn",
+            "v81_reve_entry_cols_4_6",
+            "v81_nid_joker_min_threshold_3",
+            "v81_machines_start_p1_p2",
+            "v81_croc_neighbors_only",
+            "v81_alterations_cap",
+            "v81_essaim_cap",
+            "v81_vigie_opens_frontiers",
+            "v81_ordinary_drift_jumps_reves",
+            "v81_auto_inhale_col1",
+        ):
+            if _vk in unit:
+                v8_unit_ov[_vk] = unit[_vk]
+        ref80_unit_payload = run_referentiel_v80_unit_pass(
+            peuples=peuples,
+            mode=mode,
+            tile_profiles=tile_profiles if mode >= 3 else (),
+            exp_seed=exp_seed,
+            rep_start=rep_start,
+            n_games=n_games,
+            assise_key=assise_key or str(unit["table_id"]),
+            ref_cfg=unit_ref80_cfg,
+            profil_piste=profil_piste,
+            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V8_0,
+            v8_overrides=v8_unit_ov,
         )
 
     ratios.sort()
@@ -2862,6 +3001,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     if ref74_unit_payload is not None:
         out_row["referentiel_v74_json"] = json.dumps(
             ref74_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+    if ref80_unit_payload is not None:
+        out_row["referentiel_v80_json"] = json.dumps(
+            ref80_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         )
     if v64_ockham is not None:
         out_row["v64_dilemmas_json"] = json.dumps(
@@ -3166,7 +3309,23 @@ def run_campaign_manifest(
         # sans aucun impact sur la reproductibilité (records est trié déterministiquement ensuite).
         def _lpt_weight(u: dict[str, Any]) -> tuple[int, int]:
             b_u = str(u.get("bot", "B2")).upper()
-            b_rank = 4 if b_u == "B3" else (3 if u.get("micro_forks") else (2 if b_u.startswith("B2") else (1 if b_u == "B1" else 0)))
+            b_rank = (
+                5
+                if u.get("referentiel_v80")
+                else (
+                    4
+                    if b_u == "B3"
+                    else (
+                        3
+                        if u.get("micro_forks")
+                        else (
+                            2
+                            if (b_u.startswith("B2") or b_u in ("B_COURSE", "B_PREPA"))
+                            else (1 if b_u == "B1" else 0)
+                        )
+                    )
+                )
+            )
             return (b_rank, int(u.get("n_players", 4)) * int(u.get("n_games", 1)))
 
         remaining_units.sort(key=_lpt_weight, reverse=True)

@@ -1,17 +1,15 @@
-"""Smoke-tests dédiés aux prises d'accroche du Mode 4 v7.0 (30 tuiles actives).
+"""Smoke-tests dédiés aux prises d'accroche du Mode 4 v8.0 (30 tuiles V8-C6-Blanc & 4 Fenêtres + 6 Verbes).
 
-Vérifie que le socle v7.0 préserve l'intégralité du câblage Mode 4 :
+Vérifie que le socle v8.0 préserve l'intégralité du câblage Mode 4 :
 1. Sélection des 2*N tuiles actives selon le voisinage autour de la table (MATRICE_PAIRES)
    et gouvernance unitaire par peuple d'origine.
 2. Repousse visuelle en frontière (`root_tile_on_frontier` + `apply_repousse_finale` +
    comptabilité `da_arbres_repousse_finale`).
-3. Déplacement de Rêve (`verb_glisser_reve`) et fin `Sommeil du Contremaître` en Acte 2 (Tours 5–7).
-4. Piste-horloge directe (`sweep_gardiens`, inclinaison à 90°, zéro pari) et inversion
-   de lecture du dé secret via `HOOK_1_3_LECTURE_DE`.
-5. Pouvoirs propres des Rêves (`HOOK_3_2_OUVERTURE_REVE`), Nids (`4.2` + `HOOK_4_2_NID_APRES_PROD`),
-   et Pièges localisés (`HOOK_5_APRES_PARADE_PIEGE`).
+3. Déplacement d'un Rêve (`verb_glisser_reve`) et Inhalation/Sommeil du Patron `R_rep + min(1, N_rep) >= O + 1`.
+4. Fenêtre `HOOK_ICONE` (allumage d'icône -> déclenchement custom + inclinaison à 90°).
+5. Fenêtres `HOOK_ECLOSION` (Nid Temps 3a) et `HOOK_REVE_PT2` (Rêve défendu Temps 4).
 6. Parties complètes Mode 4 couvrant les 30 tuiles actives (`G1..G15`, `R1..R10`, `M1..M5`)
-   avec `B0`, `B1`, `B2` et `mem_debt == 0`.
+   avec `B0`, `B1`, `B2`, `mem_debt == 0` et `m11_1_violations == 0`.
 """
 
 from __future__ import annotations
@@ -24,41 +22,42 @@ import engine.effects  # noqa: F401
 from bots.bot_b0 import play_game_b0
 from bots.heuristic_engine import play_game_b1, play_game_b2
 from engine.core_engine import (
-    _advance_continuation,
-    _resolve_nid_block,
     apply_choice,
     resolve_single_machine_attack,
     step_until_decision,
-    sweep_gardiens,
 )
 from engine.primitives import (
-    CAUSE_REVE_RANG_1,
+    CAUSE_SOMMEIL_PATRON,
     CAUSE_TOUR_8,
-    HOOK_1_3_LECTURE_DE,
-    HOOK_5_APRES_PARADE_PIEGE,
+    HOOK_ECLOSION,
+    HOOK_ICONE,
+    HOOK_REVE_PT2,
     DecisionRequest,
     EffectHandler,
     GameOver,
-    _RegistryStore,
-    prim_mod_loi_du_coeur,
+    clear_tile_registry,
+    get_tile_registration,
+    list_registered_tiles,
     register_tile,
+    verb_alterer,
     verb_glisser_reve,
+    verb_pondre_k,
+    verb_semer_au_sac,
 )
 from engine.state import (
+    FACE_DEFINITIF,
     LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_STATUS_NORMAL,
     MATRICE_PAIRES,
     PIEGE_ACTIF,
-    STEP_1_3_DICE,
-    STEP_2_1_DEF1,
-    STEP_5_3_END_CHECK,
+    STEP_4_3_ESSAIM,
+    STEP_4_4_REVES,
+    STEP_6_2_BILAN,
     SYNERGY_META,
-    TILE_R_BASE,
-    TRIG_REVE,
+    TRIG_PIEGEAGE,
     GameConfig,
     GameState,
-    machine_card_code,
 )
 from engine.telemetry import TelemetryTracker
 
@@ -77,16 +76,18 @@ def _temporary_tile_hook(
     slot_id: str, profile: str, hooks: tuple[str, ...], handler: EffectHandler
 ) -> Iterator[None]:
     """Enregistre temporairement un profil de tuile test et restaure le registre global ensuite."""
-    snap_by_key = dict(_RegistryStore.by_key)
-    snap_by_hook = {k: list(v) for k, v in _RegistryStore.by_hook.items()}
+    saved = [
+        reg
+        for sid, prof in list_registered_tiles()
+        if (reg := get_tile_registration(sid, prof)) is not None
+    ]
     try:
         register_tile(slot_id, profile, hooks=hooks)(handler)
         yield
     finally:
-        _RegistryStore.by_key.clear()
-        _RegistryStore.by_key.update(snap_by_key)
-        _RegistryStore.by_hook.clear()
-        _RegistryStore.by_hook.update(snap_by_hook)
+        clear_tile_registry()
+        for reg in saved:
+            register_tile(reg.slot_id, reg.profile, hooks=reg.hooks)(reg.handler)
 
 
 def test_panier2_2xn_adjacency_selection_and_unitary_governance() -> None:
@@ -119,7 +120,7 @@ def test_panier2_2xn_adjacency_selection_and_unitary_governance() -> None:
     assert seen_all_30 == expected_30
 
 
-def test_panier2_souches_and_repousse_finale_v7_0() -> None:
+def test_panier2_souches_and_repousse_finale_v8_0() -> None:
     """Repousse visuelle en frontière ([2] sur G1) au décompte final + `da_arbres_repousse_finale`."""
     cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7402)
     st = GameState(cfg)
@@ -132,7 +133,7 @@ def test_panier2_souches_and_repousse_finale_v7_0() -> None:
     arbres_avant = st.total_arbres_plateau()
 
     trk = TelemetryTracker()
-    st.step = STEP_5_3_END_CHECK
+    st.step = STEP_6_2_BILAN
     over = step_until_decision(st, telemetry=trk)
     assert isinstance(over, GameOver)
     assert over.cause_fin == CAUSE_TOUR_8
@@ -140,124 +141,130 @@ def test_panier2_souches_and_repousse_finale_v7_0() -> None:
     assert trk.summary().da_arbres_repousse_finale == 2
 
 
-def test_panier2_tile_driven_reve_advance_and_sommeil_contremaitre_5_3() -> None:
-    """Glissement d'un Rêve (`verb_glisser_reve`) et fin Sommeil `1–2` en Acte 2 (Tour 5)."""
+def test_panier2_tile_driven_reve_advance_and_sommeil_patron_v8_0() -> None:
+    """Déplacement d'un Rêve (`verb_glisser_reve`) et fin Sommeil du Patron `R_rep + min(1, N_rep) >= O + 1`."""
     cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7403)
     st = GameState(cfg)
-    st.tour = 5  # Acte 2 (Tours 5–7 uniquement)
-    assert cfg.total_reves_partie == 2
-    st.set_tactique_at_rank(0, TILE_R_BASE + 1)
-    st.set_tactique_at_rank(2, TILE_R_BASE + 2)
-    assert st.is_sommeil_victory() is False
+    st.tour = 4
+    st.set_reve_num_at_col(3, 3)
+    assert verb_glisser_reve(st, 3, 2) is True
+    assert st.get_reve_num_at_col(2) == 3
 
-    assert verb_glisser_reve(st, 2) == 1
-    assert st.get_tactique_at_rank(1) == TILE_R_BASE + 2
+    # H seul peuple onirique (O_onir = 1) -> O + 1 = 2 Rêves enracinés requis (R3 sur O_H et R1 sur H_M)
+    reve_ids = [tid for tid in cfg.lisiere_slots if tid.startswith("R")]
+    assert len(reve_ids) == 2
+    for rid in reve_ids:
+        sl = st.find_lisiere_slot_by_tile_id(rid)
+        assert sl is not None
+        st.set_lisiere_tile_state(sl, LISIERE_CONSTRUCTED, 0)
+        st.root_tile_on_frontier(sl)
+
     assert st.is_sommeil_victory() is True
-
-    st.step = STEP_5_3_END_CHECK
+    st.step = STEP_6_2_BILAN
     over = step_until_decision(st)
     assert isinstance(over, GameOver)
-    assert over.cause_fin == CAUSE_REVE_RANG_1
+    assert over.cause_fin == CAUSE_SOMMEIL_PATRON
 
 
-def test_panier2_gardiens_piste_horloge_and_passive_die_inversion() -> None:
-    """Piste-horloge directe (`sweep_gardiens` -> inclinaison 90°) & inversion de lecture du dé via `HOOK_1_3_LECTURE_DE`."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "E", "I"), exp_seed=7404)
-    st = GameState(cfg)
-    st.tour = 2
-    st.set_gardien_at_case(TRIG_REVE, 10, tilted=False)  # G10 Matamata sur Rêve (case 2)
-    st.light_trigger(TRIG_REVE)
-    opened = sweep_gardiens(st)
-    while st._continuation:
-        rem = _advance_continuation(st)
-        if isinstance(rem, DecisionRequest):
-            apply_choice(st, rem.options[0])
-    assert opened >= 1
-    assert st.is_gardien_tilted(TRIG_REVE) is True
+def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
+    """Vérifie les 3 fenêtres dynamiques V8 (`HOOK_ICONE`, `HOOK_ECLOSION`, `HOOK_REVE_PT2`) et les Verbes."""
+    fired: list[str] = []
 
-    def _invert_die_to_max(state: GameState, _hook: str, ctx: dict[str, Any]) -> None:
-        seat = int(ctx["seat"])
-        card, d1, d2, _lec, bound = state.get_player_hand(seat)
-        if 1 <= card <= 12:
-            prim_mod_loi_du_coeur(state, "LOI_INV_LECTURE_DE_MAX", active=True)
-            state.set_player_hand(seat, card, d1, d2, max(d1, d2), bound)
+    def _g1_icone_handler(state: GameState, hook: str, _ctx: dict[str, Any]) -> None:
+        fired.append(hook)
+        verb_semer_au_sac(state)
 
-    with _temporary_tile_hook("G10", "T_DIE", (HOOK_1_3_LECTURE_DE,), _invert_die_to_max):
-        cfg_d = GameConfig(
+    def _m2_eclosion_handler(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
+        fired.append(hook)
+        verb_pondre_k(state, int(ctx["ray"]), int(ctx["p"]), 1)
+
+    def _r4_reve_handler(state: GameState, hook: str, _ctx: dict[str, Any]) -> None:
+        fired.append(hook)
+        verb_alterer(state, 0, MACHINE_ABATTEUSE)
+
+    with (
+        _temporary_tile_hook("G1", "T_IC", (HOOK_ICONE,), _g1_icone_handler),
+        _temporary_tile_hook("M2", "T_EC", (HOOK_ECLOSION,), _m2_eclosion_handler),
+        _temporary_tile_hook("R4", "T_RV", (HOOK_REVE_PT2,), _r4_reve_handler),
+    ):
+        # 1. HOOK_ICONE lors d'un Piégeage en Étape 5
+        cfg_g = GameConfig(
             n_players=4,
             mode=4,
             peuples=("M", "R", "O", "H"),
-            tile_profiles=(("G10", "T_DIE"),),
+            tile_profiles=(("G1", "T_IC"),),
             exp_seed=7405,
         )
-        st_d = GameState(cfg_d)
-        st_d.tour = 1
-        st_d.set_gardien_at_case(TRIG_REVE, 10, tilted=False)
-        for s in range(4):
-            st_d.set_player_hand(s, machine_card_code(s, MACHINE_ABATTEUSE), 0, 0, 0, 0)
-        st_d.step = STEP_1_3_DICE
-        while st_d.step < STEP_2_1_DEF1:
-            req_d = step_until_decision(st_d)
-            if not isinstance(req_d, DecisionRequest) or st_d.step >= STEP_2_1_DEF1:
+        st_g = GameState(cfg_g)
+        st_g.tour = 2
+        camp_before = st_g.depot_sabotage_stock
+        st_g.set_gardien_at_case(TRIG_PIEGEAGE, 1, tilted=False)
+        st_g.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
+        st_g.set_parcel_piege(0, 2, PIEGE_ACTIF)
+        resolve_single_machine_attack(st_g, 0, MACHINE_ABATTEUSE, 1)
+        while st_g._continuation:
+            req = step_until_decision(st_g)
+            if isinstance(req, DecisionRequest):
+                apply_choice(st_g, req.options[0])
+            else:
                 break
-            apply_choice(st_d, req_d.options[0])
-        checked_diff = 0
-        for s in range(4):
-            _, d1, d2, lec_m, _ = st_d.get_player_hand(s)
-            assert lec_m == max(d1, d2)
-            if d1 != d2:
-                checked_diff += 1
-        assert checked_diff >= 1
+        assert HOOK_ICONE in fired
+        assert st_g.is_gardien_tilted(TRIG_PIEGEAGE) is True
+        assert st_g.depot_sabotage_stock == camp_before - 1
 
-
-def test_panier2_nids_and_piege_hooks_v7_0() -> None:
-    """Hooks propres des Nids (4.2) et Pièges localisés (`HOOK_5_APRES_PARADE_PIEGE`)."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("E", "I", "H", "R"), exp_seed=7406)
-    st = GameState(cfg)
-    st.tour = 2
-    st.set_parcel_nid(1, 3, 2, active_ce_tour=False)
-    st.set_parcel_insectes(1, 3, 0)
-    _resolve_nid_block(st, 2)
-    while st._continuation:
-        rem_m2 = _advance_continuation(st)
-        if isinstance(rem_m2, DecisionRequest):
-            apply_choice(st, rem_m2.options[0])
-    assert st.get_parcel_insectes(1, 3) >= 1 or st.get_croc_parcel() is not None
-
-    observed_events: list[tuple[str, dict[str, Any]]] = []
-
-    def _observer_handler(state: GameState, hook: str, ctx: dict[str, Any]) -> None:
-        _ = state
-        observed_events.append((hook, dict(ctx)))
-
-    with _temporary_tile_hook(
-        "G10",
-        "T_OBS",
-        (HOOK_5_APRES_PARADE_PIEGE,),
-        _observer_handler,
-    ):
-        cfg_obs = GameConfig(
+        # 2. HOOK_ECLOSION au Temps 3a de l'Étape 4
+        cfg_m = GameConfig(
             n_players=4,
             mode=4,
-            peuples=("M", "R", "O", "H"),
-            tile_profiles=(("G10", "T_OBS"),),
+            peuples=("E", "I", "H", "R"),
+            tile_profiles=(("M2", "T_EC"),),
+            exp_seed=7406,
+        )
+        st_m = GameState(cfg_m)
+        st_m.tour = 2
+        st_m.set_parcel_nid(3, 3, 2)
+        st_m.place_defender_foret(1, 0, 3, 3, FACE_DEFINITIF)
+        ins_before = sum(
+            st_m.get_parcel_insectes(r, p) for r in range(4) for p in range(1, 6)
+        )
+        st_m.step = STEP_4_3_ESSAIM
+        while st_m.step == STEP_4_3_ESSAIM:
+            out_m = step_until_decision(st_m)
+            if isinstance(out_m, DecisionRequest) and st_m.step == STEP_4_3_ESSAIM:
+                apply_choice(st_m, out_m.options[0])
+            else:
+                break
+        ins_after = sum(
+            st_m.get_parcel_insectes(r, p) for r in range(4) for p in range(1, 6)
+        )
+        assert HOOK_ECLOSION in fired
+        assert ins_after >= ins_before + 2  # 1 éclosion normale + 1 verb_pondre_k
+
+        # 3. HOOK_REVE_PT2 au Temps 4 de l'Étape 4
+        cfg_r = GameConfig(
+            n_players=4,
+            mode=4,
+            peuples=("H", "R", "E", "M"),
+            tile_profiles=(("R4", "T_RV"),),
             exp_seed=7407,
         )
-        st_obs = GameState(cfg_obs)
-        st_obs.tour = 2
-        st_obs.paravents_ouverts = True
-        st_obs.set_gardien_at_case(TRIG_REVE, 10, tilted=False)
-        st_obs.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
-        st_obs.set_parcel_piege(0, 2, PIEGE_ACTIF)
-        # T1 = SUR_PLACE en PROFIL_A_V7 -> frappe (0, 2) piégée
-        resolve_single_machine_attack(st_obs, 0, MACHINE_ABATTEUSE, cfg_obs.tactique_spec(1))
-
-    piege_ev = [c for h, c in observed_events if h == HOOK_5_APRES_PARADE_PIEGE]
-    assert len(piege_ev) == 1 and piege_ev[0]["ray"] == 0 and piege_ev[0]["target_p"] == 2
+        st_r = GameState(cfg_r)
+        st_r.tour = 2
+        st_r.set_reve_num_at_col(4, 4)
+        st_r.place_defender_reve(0, 0, 4, FACE_DEFINITIF)
+        st_r.step = STEP_4_4_REVES
+        while st_r.step == STEP_4_4_REVES:
+            out_r = step_until_decision(st_r)
+            if isinstance(out_r, DecisionRequest) and st_r.step == STEP_4_4_REVES:
+                apply_choice(st_r, out_r.options[0])
+            else:
+                break
+        assert HOOK_REVE_PT2 in fired
+        assert st_r.has_machine_alteration(0, MACHINE_ABATTEUSE) is True  # Altérée !
 
 
 def test_panier2_end_to_end_mode4_all_30_tiles_b0_b1_b2() -> None:
-    """Smoke bout-en-bout Mode 4 sur 6 tables N=3..6 couvrant les 30 tuiles actives × B0/B1/B2."""
+    """Smoke bout-en-bout Mode 4 sur 6 tables N=3..6 couvrant les 30 tuiles × B0/B1/B2."""
     for idx, peuples in enumerate(ALL_30_TILES_CIRCLES):
         cfg = GameConfig(
             n_players=len(peuples),
@@ -274,6 +281,7 @@ def test_panier2_end_to_end_mode4_all_30_tiles_b0_b1_b2() -> None:
             assert 1 <= over.tour_fin <= 8
             assert 0.0 <= over.ratio_arbres <= 1.0
             assert trk.summary().mem_debt_score == 0
+            assert trk.v80_summary().m11_1_violations == 0
     cfg_m2 = GameConfig(n_players=4, mode=2, peuples=("M", "R", "H", "I"), exp_seed=7420)
     trk_m2 = TelemetryTracker()
     over_m2 = play_game_b2(GameState(cfg_m2), telemetry=trk_m2)

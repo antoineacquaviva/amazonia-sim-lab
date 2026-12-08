@@ -23,6 +23,11 @@ from campaigns.referentiel_v74 import (
     estimate_referentiel_extra_games_for_unit,
     render_referentiel_v74_markdown_sections,
 )
+from campaigns.referentiel_v80 import (
+    compact_referentiel_v80_for_executive_digest,
+    estimate_referentiel_v80_extra_games_for_unit,
+    render_referentiel_v80_markdown_sections,
+)
 from campaigns.strategic_agency import (
     compact_agency_for_executive_digest,
     estimate_agency_extra_games_for_unit,
@@ -72,7 +77,7 @@ def estimate_campaign_cost_and_duration(
         ag_extra = estimate_agency_extra_games_for_unit(u)
         c_cfg = u.get("coordination_study")
         co_extra = 5 * g if (isinstance(c_cfg, dict) and c_cfg.get("enabled")) else 0
-        r74_extra = estimate_referentiel_extra_games_for_unit(u)
+        r74_extra = estimate_referentiel_v80_extra_games_for_unit(u) or estimate_referentiel_extra_games_for_unit(u)
         total_games += g
         agency_extra_games += ag_extra
         coord_extra_games += co_extra
@@ -117,6 +122,7 @@ def estimate_campaign_cost_and_duration(
         "agency_twin_games": agency_extra_games,
         "coordination_paired_games": coord_extra_games,
         "referentiel_v74_extra_games": ref74_extra_games,
+        "referentiel_v80_extra_games": ref74_extra_games,
         "effective_total_games": total_games + agency_extra_games + coord_extra_games + ref74_extra_games,
         "b3_games": b3_games,
         "total_units": len(units),
@@ -151,7 +157,7 @@ def format_campaign_quote_5_lines(
     stage_summaries: list[dict[str, Any]] | None = None,
 ) -> str:
     """Produit un devis auteur clair et sans jargon en exactement 5 lignes avant lancement."""
-    desc = str(manifest.get("description") or manifest.get("campaign_name") or "Étude v6.4").strip()
+    desc = str(manifest.get("description") or manifest.get("campaign_name") or "Étude V8.0").strip()
     if len(desc) > 110:
         desc = desc[:107] + "..."
 
@@ -197,7 +203,7 @@ def format_campaign_quote_5_lines(
     elif n_vars > 1:
         comp_txt = f"{n_vars} variantes de profils CRN"
     else:
-        comp_txt = f"Profil unique `{plan.get('base_bundle_id', 'STANDARD_A')}` (Mode {plan.get('mode')})"
+        comp_txt = f"Profil unique `{plan.get('base_bundle_id', 'ALL_NEUTRE')}` (Mode {plan.get('mode')})"
 
     extras: list[str] = []
     pistes_plan = tuple(plan.get("profil_pistes") or ())
@@ -205,25 +211,8 @@ def format_campaign_quote_5_lines(
         extras.append(f"Rayons {'/'.join(pistes_plan)}")
     elif plan.get("profil_piste") and plan.get("profil_piste") != "P5_12233":
         extras.append(f"Rayon `{plan['profil_piste']}`")
-    bonus_plan = tuple(plan.get("bonus_draw_modes") or ())
-    if len(bonus_plan) > 1 or (len(bonus_plan) == 1 and bonus_plan[0] != "NONE"):
-        extras.append(f"Attaque bonus ({'/'.join(bonus_plan)})")
-    rep_plan = tuple(plan.get("repousse_modes") or ())
-    if len(rep_plan) > 1 or (len(rep_plan) == 1 and rep_plan[0] != "FREE_6_1"):
-        extras.append(f"Repousse ({'/'.join(rep_plan)})")
-    chg_plan = tuple(plan.get("charge_modes") or ())
-    if len(chg_plan) > 1 or (len(chg_plan) == 1 and chg_plan[0] != "CHARGE_V7_0"):
-        extras.append(f"Charge ({'/'.join(chg_plan)})")
-    pat_plan = tuple(plan.get("patron_modes") or ())
-    if len(pat_plan) > 1:
-        extras.append("Le Patron (ON/OFF)")
-    elif len(pat_plan) == 1 and bool(pat_plan[0]):
-        extras.append("Le Patron")
-    eem_plan = tuple(plan.get("early_end_modes") or ())
-    if len(eem_plan) > 1 or (len(eem_plan) == 1 and eem_plan[0] != "V7_0"):
-        extras.append(f"Fins ({'/'.join(eem_plan)})")
     if plan.get("continue_after_early_victory"):
-        extras.append("Double horizon (édité + T8)")
+        extras.append("Double horizon T8")
     ag_plan = plan.get("agency_study") or {}
     if isinstance(ag_plan, dict) and ag_plan.get("enabled"):
         n_comp = len(ag_plan.get("compasses") or ())
@@ -231,11 +220,11 @@ def format_campaign_quote_5_lines(
     co_plan = plan.get("coordination_study") or {}
     if isinstance(co_plan, dict) and co_plan.get("enabled"):
         extras.append("Coordination Paravent (5 régimes CRN)")
-    ref74_plan = plan.get("referentiel_v74") or {}
-    if isinstance(ref74_plan, dict) and ref74_plan.get("enabled"):
-        extras.append("Référentiel consolidé v7.4 (I1..I11, 22★)")
+    ref80_plan = plan.get("referentiel_v80") or plan.get("referentiel_v74") or {}
+    if isinstance(ref80_plan, dict) and ref80_plan.get("enabled"):
+        extras.append("Référentiel d'Évaluation V8.0 (C1–C6, Pré-Chantier Tuiles)")
     if plan.get("micro_forks"):
-        extras.append(f"Micro-forks v6.4 ({len(plan.get('fork_families', ()))} familles)")
+        extras.append(f"Micro-forks ({len(plan.get('fork_families', ()))} familles)")
     if plan.get("include_v64_ockham_audit"):
         extras.append("Audit Ockham")
     if (plan.get("extract_remarkable_traces") or {}).get("enabled"):
@@ -245,7 +234,9 @@ def format_campaign_quote_5_lines(
 
     p_str = "/".join(f"{n}J" for n in plan.get("player_counts", ()))
     ts_str = str(plan.get("table_selection", "BALANCED_CIRCLES"))
-    if ts_str == "ALL_197_ASSISES":
+    if ts_str == "ALL_394_ORIENTED_ASSISES":
+        tbl_lbl = "394 assises orientées (197 paires chirales)"
+    elif ts_str == "ALL_197_ASSISES":
         tbl_lbl = "197 assises canoniques"
     elif ts_str == "BENCHMARK_ASSISES":
         tbl_lbl = "Assises repères"
@@ -1372,6 +1363,35 @@ def build_executive_digest(
             cand_co["paravent_coordination"] = coord_s2
         exec_d = cand_co
 
+    ref80_full = enriched.get("referentiel_v80")
+    if isinstance(ref80_full, dict) and ref80_full.get("criteria") is not None:
+        ref80_exec = compact_referentiel_v80_for_executive_digest(ref80_full)
+        cand_r80 = dict(exec_d)
+        cand_r80["referentiel_v80"] = ref80_exec
+        if len(json.dumps(cand_r80, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            for drop_k in (
+                "v70_reglette_summary",
+                "v70_reglette_comparison",
+                "tile_metrics",
+                "ockham_razor",
+                "b3_degenerate_audit",
+                "assises_197_summary",
+                "dual_horizon",
+                "by_n_players",
+            ):
+                if drop_k in cand_r80:
+                    cand_r80.pop(drop_k, None)
+                    if (
+                        len(json.dumps(cand_r80, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+                        <= max_bytes
+                    ):
+                        break
+        if len(json.dumps(cand_r80, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
+            r80_slim = dict(ref80_exec)
+            r80_slim.pop("slots_30_compact", None)
+            cand_r80["referentiel_v80"] = r80_slim
+        exec_d = cand_r80
+
     ref74_full = enriched.get("referentiel_v74")
     if isinstance(ref74_full, dict) and "global_scorecard" in ref74_full:
         ref74_exec = compact_referentiel_v74_for_executive_digest(ref74_full)
@@ -2123,9 +2143,14 @@ def render_campaign_markdown_report(
     if coord_lines:
         lines.extend(coord_lines)
 
-    # 14. Référentiel consolidé d'intentions v7.4 (I1..I11, 22 critères ★, si présent)
+    # 14. Référentiel d'Évaluation V8.0 (C1–C6, V8.1 & Pré-Chantier Tuiles) ou v7.4 historique
+    ref80_block = digest.get("referentiel_v80")
+    if isinstance(ref80_block, dict) and ref80_block.get("criteria") is not None:
+        lines.extend(render_referentiel_v80_markdown_sections(ref80_block))
     ref74_block = digest.get("referentiel_v74")
     if isinstance(ref74_block, dict) and ref74_block.get("global_scorecard"):
         lines.extend(render_referentiel_v74_markdown_sections(ref74_block))
+    elif isinstance(ref74_block, dict) and ref74_block.get("criteria") is not None and not ref80_block:
+        lines.extend(render_referentiel_v80_markdown_sections(ref74_block))
 
     return "\n".join(lines).rstrip() + "\n"

@@ -28,7 +28,7 @@ from campaigns.stats_tools import (
     paired_diff_cluster_ci95,
     t_critical_95,
 )
-from engine.state import ANIMAUX_SAUVAGES, REGLETTE_PROFILES
+from engine.state import ANIMAUX_SAUVAGES
 
 __all__ = (
     "V70_DIAGNOSTIC_ERGONOMY_THRESHOLDS",
@@ -45,6 +45,7 @@ V70_REGLETTE_ORDER: tuple[str, ...] = (
     "PROFIL_B_MEDIAN",
     "PROFIL_C_V65",
 )
+REGLETTE_PROFILES: frozenset[str] = frozenset(V70_REGLETTE_ORDER)
 
 V70_REGLETTE_LABELS: dict[str, str] = {
     "PROFIL_A_V7": "Profil A (défaut v7.0 · 1/4 Sur place · 2/5 Derrière · 3/6 Devant+)",

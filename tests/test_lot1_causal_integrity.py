@@ -28,12 +28,13 @@ from engine.state import (
     CARD_SABOTAGE,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
-    MACHINE_STATUS_RATISSAGE,
+    MACHINE_STATUS_RETIRED,
     PEUPLES_ORDER,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     GameConfig,
     GameState,
+    machine_card_code,
 )
 from scripts_cloud.fuzz_invariants import BoundAttackInvariantTracker
 
@@ -114,7 +115,7 @@ def test_placebo_action_filter_matches_standard_b2_exact_50_seeds() -> None:
         # B. Égalité exacte sur toute la partie (score final, tour, cause)
         g_ref = GameState(cfg)
         g_plc = GameState(cfg)
-        res_ref = play_game_b2(g_ref, k_max_passes=3)
+        res_ref = play_game_b2(g_ref, k_max_passes=3, gardien_reve_rollouts=0)
         res_plc = _play_game_b2_with_placebo_filter(g_plc)
         assert res_plc == res_ref
         assert g_plc.raw_used_bytes() == g_ref.raw_used_bytes()
@@ -226,14 +227,12 @@ def _neighbor_edge_counts(tables: tuple[tuple[str, tuple[str, ...]], ...]) -> Co
 
 def test_balanced_neighbor_circles_cover_all_15_edges_equitably_for_all_n() -> None:
     """Chaque paire de voisins (et donc les 30 lisières) est équilibrée pour N=3..6, y compris à 6J."""
-    # Préfixes exacts (en nombre de paires miroirs -> 2 tables par paire)
     exact_pair_counts = {3: 10, 4: 15, 5: 6, 6: 5}
     for n_pl, k_pairs in exact_pair_counts.items():
         tables = balanced_neighbor_mirror_tables(
             n_pl, min_animaux_sauvages=1, max_tables=2 * k_pairs, exp_seed=20261201
         )
         assert len(tables) == 2 * k_pairs
-        # Vérification stricte de l'appariement par paires miroirs
         for i in range(0, len(tables), 2):
             assert mirror_peuples(tables[i][1]) == tables[i + 1][1]
         ec = _neighbor_edge_counts(tables)
@@ -242,7 +241,6 @@ def test_balanced_neighbor_circles_cover_all_15_edges_equitably_for_all_n() -> N
             f"Déséquilibre d'arêtes pour N={n_pl}, k_pairs={k_pairs}: {dict(ec)}"
         )
 
-    # Troncature petite (ex. 10 parties à 4J/6J) : pas de biais M/R ni de cercle unique à 6J
     manifest = {
         "campaign_name": "test_balanced_truncation",
         "mode": 2,
@@ -259,53 +257,55 @@ def test_balanced_neighbor_circles_cover_all_15_edges_equitably_for_all_n() -> N
         unique_circles = {u["peuples"] for u in n_units}
         assert len(unique_circles) == 20, f"Attendu 20 cercles orientés à N={n_pl}"
         assert all(u["is_mirror_pair"] is True for u in n_units)
-        # Vérifier qu'aucun peuple n'est écrasé par M/R
         p_counts = Counter(p for u in n_units for p in u["peuples"])
         assert max(p_counts.values()) - min(p_counts.values()) <= 2
 
-    # À 6J avec 60 paires miroirs : couvre les 60 cercles canoniques (120 orientés)
     pairs_6 = balanced_neighbor_mirror_pairs(6, min_animaux_sauvages=1, exp_seed=42)
     assert len(pairs_6) == 60
 
 
 # ---------------------------------------------------------------------------
-# 4. Stabilité d'appariement du paquet Machine (mélange par carte)
+# 4. Stabilité et conservation du sac opaque V8 (Semer au sac & rayons rasés)
 # ---------------------------------------------------------------------------
 
 
 def test_machine_deck_shuffle_preserves_relative_order_when_sabotage_inserted() -> None:
-    """Insérer 1..3 cartes Sabotage conserve strictement l'ordre relatif des autres cartes."""
-    for seed in range(100):
+    """Semer au sac conserve le multi-ensemble exact et écarter un rayon rasé préserve l'ordre relatif."""
+    for seed in range(40):
         cfg = GameConfig(n_players=4, mode=2, exp_seed=5000 + seed, rep_id=seed)
         s0 = GameState(cfg)
-        s0.sabotage_deck_count = 0
-        s0.sabotage_pending_count = 0
-        s0.rebuild_and_shuffle_machine_deck(increment_reshuffle=True)
-        deck0 = [s0.draw_next_machine_card() for _ in range(s0.deck_len)]
+        base_bag = list(s0.remaining_bag_cards())
+        assert len(base_bag) == 9  # 8 machines + 1 Sabotage initial à 4J
 
-        for n_sab in (1, 2, 3):
-            s_sab = GameState(cfg)
-            s_sab.sabotage_deck_count = 0
-            s_sab.sabotage_pending_count = n_sab
-            s_sab.rebuild_and_shuffle_machine_deck(increment_reshuffle=True)
-            deck_sab = [s_sab.draw_next_machine_card() for _ in range(s_sab.deck_len)]
-            assert deck_sab.count(CARD_SABOTAGE) == n_sab
-            machines_only = [c for c in deck_sab if c != CARD_SABOTAGE]
-            assert machines_only == deck0, (
-                f"L'insertion de {n_sab} Sabotage(s) a décalé l'ordre relatif sur seed={seed}"
-            )
+        # 1. Semer 1..3 Sabotages depuis Le Campement conserve tous les jetons existants + k Sabotages
+        s_sab = GameState(cfg)
+        for k in (1, 2, 3):
+            assert s_sab.seed_sabotage_from_campement_into_bag(salt=k) is True
+            cur_bag = list(s_sab.remaining_bag_cards())
+            assert Counter(cur_bag) == Counter(base_bag) + Counter({CARD_SABOTAGE: k})
 
-        # Retirer une machine passée en Ratissage conserve aussi l'ordre relatif des autres
-        s_rat = GameState(cfg)
-        s_rat.sabotage_deck_count = 0
-        s_rat.sabotage_pending_count = 0
-        s_rat.set_machine_pos_status(0, MACHINE_ABATTEUSE, 4, MACHINE_STATUS_RATISSAGE)
-        s_rat.rebuild_and_shuffle_machine_deck(increment_reshuffle=True)
-        deck_rat = [s_rat.draw_next_machine_card() for _ in range(s_rat.deck_len)]
-        expected_without_m0 = [c for c in deck0 if c != 1]  # card_code(0, ABATTEUSE) == 1
-        assert deck_rat == expected_without_m0
-        # Vérifier aussi que le Bulldozer du rayon 0 (code 2) reste bien présent
-        assert 2 in deck_rat and MACHINE_BULLDOZER == 1
+        # 2. Raser le rayon 0 fait écarter ses 2 jetons à la pioche sans altérer l'ordre relatif des autres
+        s_raz = GameState(cfg)
+        for p in range(1, cfg.p_max + 1):
+            s_raz.set_parcel_arbres_souches(0, p, 0, 0)
+        s_raz.set_machine_pos_status(0, MACHINE_ABATTEUSE, 0, MACHINE_STATUS_RETIRED)
+        s_raz.set_machine_pos_status(0, MACHINE_BULLDOZER, 0, MACHINE_STATUS_RETIRED)
+        assert s_raz.is_ray_razed(0) is True
+
+        drawn_non_razed: list[int] = []
+        while True:
+            c, _ = s_raz.draw_from_bag_skipping_razed()
+            if c == 0:
+                break
+            drawn_non_razed.append(c)
+        expected_without_ray0 = [
+            c
+            for c in base_bag
+            if c not in (machine_card_code(0, MACHINE_ABATTEUSE), machine_card_code(0, MACHINE_BULLDOZER))
+        ]
+        assert drawn_non_razed == expected_without_ray0
+        assert s_raz.is_machine_token_boxed(0, MACHINE_ABATTEUSE) is True
+        assert s_raz.is_machine_token_boxed(0, MACHINE_BULLDOZER) is True
 
 
 # ---------------------------------------------------------------------------

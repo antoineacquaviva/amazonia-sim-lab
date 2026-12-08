@@ -26,20 +26,20 @@ from campaigns.strategic_agency import (
     summarize_agency_study_from_rows,
 )
 from campaigns.worker_main import _execute_manifest_unit, resolve_manifest_plan
-from engine.state import PROFIL_A_V7, GameConfig, GameState
+from engine.state import GameConfig, GameState
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_economie_catalog_docker_spec_bundle_fallback_parity(tmp_path: Path) -> None:
-    """Vérifie que le repli Docker (`spec_bundle_v6_0.json` sans `contracts/`) produit le même graphe `economie_bot`."""
+    """Vérifie que le repli Docker (sans `contracts/`) produit le même graphe `economie_bot` V8."""
     from_canon = load_economie_catalog_from_sources(
-        v7_canon_path=ROOT / "contracts" / "tiles_canon_v7_0.json",
+        v8_canon_path=ROOT / "contracts" / "tiles_canon_v8_0.json",
         spec_bundle_path=ROOT / "data" / "spec_bundle_v6_0.json",
     )
-    missing_canon = tmp_path / "absent_tiles_canon_v7_0.json"
+    missing_canon = tmp_path / "absent_tiles_canon_v8_0.json"
     from_bundle = load_economie_catalog_from_sources(
-        v7_canon_path=missing_canon,
+        v8_canon_path=missing_canon,
         spec_bundle_path=ROOT / "data" / "spec_bundle_v6_0.json",
     )
     assert len(from_canon) == 30
@@ -52,7 +52,6 @@ def test_palette_accumulator_zero_side_effect_and_rich_metrics() -> None:
         n_players=4,
         mode=4,
         peuples=("H", "E", "M", "O"),
-        reglette_profile=PROFIL_A_V7,
         exp_seed=20261130,
         rep_id=7,
     )
@@ -97,7 +96,6 @@ def test_twin_cluster_determinism_and_compass_differentiation() -> None:
         n_players=4,
         mode=4,
         peuples=("M", "H", "E", "O"),
-        reglette_profile=PROFIL_A_V7,
         exp_seed=20261130,
         rep_id=11,
     )
@@ -120,7 +118,6 @@ def test_twin_cluster_determinism_and_compass_differentiation() -> None:
             n_players=4,
             mode=4,
             peuples=("M", "H", "E", "O"),
-            reglette_profile=PROFIL_A_V7,
             exp_seed=20261130,
             rep_id=rep,
         )

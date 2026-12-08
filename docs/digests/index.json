@@ -2,6 +2,19 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "smoke_v8_0_coeur_blanc",
+      "label": "Tir de fumée rapide du Cœur V8.0 scellé (V8-C6-Blanc : 30 tuiles neutres à icônes imprimées et versos de Repousse préservés, 0 texte recto), Double Horizon T8, postures B2 / B_COURSE / B_PREPA, échelle B0..B2_OPEN et protocole d'audit Référentiel V8.0 (C1-C6 + 3 sondes d'ablation §5 + Pré-Chantier Tuiles) sur tables miroirs chirales 3J-6J (192 parties)",
+      "file": "digest_smoke_v8_0_coeur_blanc.json",
+      "campaign": "smoke_v8_0_coeur_blanc",
+      "generated_at_utc": "2026-12-08T17:07:32Z",
+      "total_games": 192,
+      "verdict": "A_SURVEILLER",
+      "alerts_danger": 0,
+      "alerts_warn": 4,
+      "report_md": "docs/rapports/rapport_smoke_v8_0_coeur_blanc.md",
+      "traces_jsonl": "docs/traces/traces_smoke_v8_0_coeur_blanc.jsonl"
+    },
+    {
       "id": "etude_coordination_paravent_v7_4",
       "label": "Mesure pure du défi de coordination coopérative sous paravent (Règles v7.4 de référence) à maîtrise tactique B2 strictement constante et sur tirages aléatoires strictement appariés (CRN) : entonnoir A (aveugle complet) / C1-Silo (bulle fermée) / C1-Public (déconfliction publique seule, zéro signal privé) / C2 (référence muette v7.4) / B (plafond paravents ouverts audité), observables causaux et rejeu de parties-témoins jumelles sur les 197 assises (3J-6J). (7092 parties)",
       "file": "digest_etude_coordination_paravent_v7_4.json",

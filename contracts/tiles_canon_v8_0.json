@@ -1,0 +1,3407 @@
+{
+  "_meta": {
+    "projet": "Amazonia : Dernier Rempart — Catalogue Cœur V8 à Blanc (V8-C6-Blanc · 30 Tuiles Neutres)",
+    "schema_version": "8.0.0",
+    "socle_verrouille": "8.0.0",
+    "cadrage_source": "docs/sources_v8/regles_coeur_v8.md",
+    "etape_active": "COEUR_V8_BLANC",
+    "statut_global": "COEUR_BLANC_ACTIVE_VERIFIED",
+    "genere_le": "2026-12-08",
+    "slots_count": 30,
+    "c02_supprime": true,
+    "panel_id": "canon_v8_0",
+    "note_retrocompatibilite": "Socle V8-C6-Blanc : 30 tuiles neutres (0 texte Recto, icônes imprimées et versos Repousse conservés) destinées à la campagne de référence sur les 394 assises orientées avant le Chantier Tuiles V8. Archives v7.0, v6.5, v6.4, v6.3 et v6.2 intégralement sanctuarisées."
+  },
+  "referentiel_pictogrammes": {
+    "PIC_SABOTAGE": {
+      "code": "PIC_SABOTAGE",
+      "categorie": "PISTE_GARDIENS",
+      "libelle": "Icône Sabotage (Aube · résolution d’un Sabotage de joueur)",
+      "symbole": "💥"
+    },
+    "PIC_REVE": {
+      "code": "PIC_REVE",
+      "categorie": "PISTE_GARDIENS",
+      "libelle": "Icône Rêve (Aube · clôture d’un Rêve défendu)",
+      "symbole": "🌙"
+    },
+    "PIC_INSECTE": {
+      "code": "PIC_INSECTE",
+      "categorie": "PISTE_GARDIENS",
+      "libelle": "Icône Insecte (Aube · chaque Éclosion et chaque Harcèlement)",
+      "symbole": "🐜"
+    },
+    "PIC_PIEGEAGE": {
+      "code": "PIC_PIEGEAGE",
+      "categorie": "PISTE_GARDIENS",
+      "libelle": "Icône Piégeage (Bataille · frappe parée par un Piège)",
+      "symbole": "🪤"
+    },
+    "PIC_PARADE": {
+      "code": "PIC_PARADE",
+      "categorie": "PISTE_GARDIENS",
+      "libelle": "Icône Parade (Bataille · toute Parade classique réussie)",
+      "symbole": "🛡️"
+    },
+    "PIC_ALERTE": {
+      "code": "PIC_ALERTE",
+      "categorie": "PISTE_GARDIENS",
+      "libelle": "Icône Alerte (Bataille · toute Percée)",
+      "symbole": "🚨"
+    },
+    "PIC_NEUTRE": {
+      "code": "PIC_NEUTRE",
+      "categorie": "NATURE",
+      "libelle": "Tuile neutre à blanc (Cœur V8 pur · 0 pouvoir Recto)",
+      "symbole": "⬜"
+    },
+    "PIC_LOI_PASSIVE": {
+      "code": "PIC_LOI_PASSIVE",
+      "categorie": "NATURE",
+      "libelle": "Loi passive locale de colonne (max 2 sur 30)",
+      "symbole": "⚖️"
+    },
+    "PIC_RECUL": {
+      "code": "PIC_RECUL",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Reculer (−1 parcelle survivante vers la bordure)",
+      "symbole": "⏪"
+    },
+    "PIC_ETOUFFER": {
+      "code": "PIC_ETOUFFER",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Étouffer (retirer le marqueur d’engagement de la piste)",
+      "symbole": "🚫"
+    },
+    "PIC_ALTERATION": {
+      "code": "PIC_ALTERATION",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Altérer (circuit fermé de 3 Altérations · Entités)",
+      "symbole": "🌀"
+    },
+    "PIC_SEMER": {
+      "code": "PIC_SEMER",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Semer au sac (1 Sabotage disponible du Campement)",
+      "symbole": "🎒"
+    },
+    "PIC_GLISSER": {
+      "code": "PIC_GLISSER",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Glisser un Rêve vers une colonne libre",
+      "symbole": "⬅️"
+    },
+    "PIC_PONDRE": {
+      "code": "PIC_PONDRE",
+      "categorie": "ACTIONS_COEUR",
+      "libelle": "Pondre k (circuit fermé de 5 Insectes · Essaim)",
+      "symbole": "🥚"
+    },
+    "PIC_ARBRE": {
+      "code": "PIC_ARBRE",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Arbre debout & verso Repousse",
+      "symbole": "🌳"
+    },
+    "PIC_DERNIER_REMPART": {
+      "code": "PIC_DERNIER_REMPART",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Dernier Rempart du rayon (Coupe rase sur Percée)",
+      "symbole": "🪵"
+    },
+    "PIC_COLONNE": {
+      "code": "PIC_COLONNE",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Colonne 1–6 de La fumée du cigare",
+      "symbole": "🔢"
+    },
+    "PIC_CAMPEMENT": {
+      "code": "PIC_CAMPEMENT",
+      "categorie": "TOPOLOGIE_SUPPORTS",
+      "libelle": "Le Campement (2 places, N−1 Sabotages au départ)",
+      "symbole": "🏕️"
+    },
+    "PIC_DUEL": {
+      "code": "PIC_DUEL",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Jeton Duel mono-face (Mammifères)",
+      "symbole": "⚔️"
+    },
+    "PIC_CROC": {
+      "code": "PIC_CROC",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Croc fondateur et agile (Reptiles)",
+      "symbole": "🦷"
+    },
+    "PIC_VIGIE": {
+      "code": "PIC_VIGIE",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Figurine Vigie & Ralliement (Oiseaux)",
+      "symbole": "🦅"
+    },
+    "PIC_TAMBOUR": {
+      "code": "PIC_TAMBOUR",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Chamane Tambour — 2 Étouffements (Humains)",
+      "symbole": "🥁"
+    },
+    "PIC_CHANT": {
+      "code": "PIC_CHANT",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Chamane Chant — Dérive Passe-Muraille (Humains)",
+      "symbole": "🎶"
+    },
+    "PIC_NID": {
+      "code": "PIC_NID",
+      "categorie": "ACCESSOIRES_ET_NIDS",
+      "libelle": "Nid de l’Essaim (Éclosion & joker Repousse)",
+      "symbole": "🪹"
+    }
+  },
+  "casting_gardiens_verrouille": {
+    "G1": {
+      "alias_oriente": "M>R",
+      "nom_animal": "Le Jaguar",
+      "origine": "M",
+      "voisin": "R"
+    },
+    "G2": {
+      "alias_oriente": "R>M",
+      "nom_animal": "L’Anaconda vert",
+      "origine": "R",
+      "voisin": "M"
+    },
+    "G3": {
+      "alias_oriente": "M>O",
+      "nom_animal": "L’Atèle",
+      "origine": "M",
+      "voisin": "O"
+    },
+    "G4": {
+      "alias_oriente": "O>M",
+      "nom_animal": "L’Ara rouge",
+      "origine": "O",
+      "voisin": "M"
+    },
+    "G5": {
+      "alias_oriente": "R>O",
+      "nom_animal": "L’Iguane vert",
+      "origine": "R",
+      "voisin": "O"
+    },
+    "G6": {
+      "alias_oriente": "O>R",
+      "nom_animal": "Le Toucan toco",
+      "origine": "O",
+      "voisin": "R"
+    },
+    "G7": {
+      "alias_oriente": "M>H",
+      "nom_animal": "Le Tapir",
+      "origine": "M",
+      "voisin": "H"
+    },
+    "G8": {
+      "alias_oriente": "M>E",
+      "nom_animal": "Le Boto",
+      "origine": "M",
+      "voisin": "E"
+    },
+    "G9": {
+      "alias_oriente": "R>H",
+      "nom_animal": "Le Caïman noir",
+      "origine": "R",
+      "voisin": "H"
+    },
+    "G10": {
+      "alias_oriente": "R>E",
+      "nom_animal": "Le Serpent Corail",
+      "origine": "R",
+      "voisin": "E"
+    },
+    "G11": {
+      "alias_oriente": "O>H",
+      "nom_animal": "Le Martin-pêcheur",
+      "origine": "O",
+      "voisin": "H"
+    },
+    "G12": {
+      "alias_oriente": "O>E",
+      "nom_animal": "L’Ibijau",
+      "origine": "O",
+      "voisin": "E"
+    },
+    "G13": {
+      "alias_oriente": "M>I",
+      "nom_animal": "Le Singe-Capucin",
+      "origine": "M",
+      "voisin": "I"
+    },
+    "G14": {
+      "alias_oriente": "R>I",
+      "nom_animal": "Le Téju",
+      "origine": "R",
+      "voisin": "I"
+    },
+    "G15": {
+      "alias_oriente": "O>I",
+      "nom_animal": "Le Colibri",
+      "origine": "O",
+      "voisin": "I"
+    }
+  },
+  "carte_des_roles": {
+    "statut": "COEUR_V8_BLANC_NEUTRE",
+    "roles": {
+      "neutres_blanc": [
+        "G1=M>R",
+        "G2=R>M",
+        "G3=M>O",
+        "G4=O>M",
+        "G5=R>O",
+        "G6=O>R",
+        "G7=M>H",
+        "G8=M>E",
+        "G9=R>H",
+        "G10=R>E",
+        "G11=O>H",
+        "G12=O>E",
+        "G13=M>I",
+        "G14=R>I",
+        "G15=O>I",
+        "R1=H>E",
+        "R2=E>H",
+        "R3=H>M",
+        "R4=H>R",
+        "R5=H>O",
+        "R6=H>I",
+        "R7=E>M",
+        "R8=E>R",
+        "R9=E>O",
+        "R10=E>I",
+        "M1=I>M",
+        "M2=I>R",
+        "M3=I>O",
+        "M4=I>H",
+        "M5=I>E"
+      ],
+      "autonomie_A0": [
+        "M4=I>H",
+        "M5=I>E",
+        "R1=H>E",
+        "R10=E>I",
+        "R2=E>H",
+        "R6=H>I"
+      ],
+      "passerelles_horloge": [
+        "G9=R>H",
+        "G10=R>E",
+        "G13=M>I",
+        "G15=O>I"
+      ],
+      "lois_passives": []
+    }
+  },
+  "rapport_audit_197": {
+    "verdict_global": "OK",
+    "c02_word_count_purged": true,
+    "note": "Audit étendu aux 394 assises orientées (197 paires chirales) dans rapport_audit_394."
+  },
+  "rapport_audit_394": {
+    "verdict_global": "OK",
+    "errors_count": 0,
+    "errors": [],
+    "strates_394": {
+      "total_oriented_assises": 394,
+      "chiral_mirror_pairs": 197,
+      "by_n": {
+        "3": 40,
+        "4": 90,
+        "5": 144,
+        "6": 120
+      },
+      "with_oniriques_o_ge_1": 380,
+      "with_animaux_A_ge_1": 392,
+      "with_insectes_I": 320,
+      "E_sans_H": 60,
+      "H_sans_E": 60,
+      "A_eq_1": 36,
+      "4J_H_plus_I": 36,
+      "H_plus_E_plus_I": 212
+    },
+    "sommeil_constructible": "380/380",
+    "eveil_constructible": "392/392",
+    "passive_laws_count": 0,
+    "c02_word_count_purged": true
+  },
+  "tuiles_ciblees": {
+    "G1": {
+      "id": "G1",
+      "alias_oriente": "M>R",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "R",
+      "couple": [
+        "M",
+        "R"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        5
+      ],
+      "icones_horloge": [
+        "ICONE_PARADE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (M)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Jaguar",
+        "fenetre_badge": "ICÔNE · PARADE",
+        "icone_conseillee": "ICONE_PARADE",
+        "pictogrammes": [
+          "PIC_PARADE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (M)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "M>R · Verso [2]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Jaguar (Neutre V8)",
+        "entite_illustree": "Le Jaguar — support de frontière M>R (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière M>R en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière M vers R réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G1_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur M>R, cycle actif dans le Cœur V8 et conversion finale du verso [2].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G1"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G2": {
+      "id": "G2",
+      "alias_oriente": "R>M",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "M",
+      "couple": [
+        "R",
+        "M"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        4
+      ],
+      "icones_horloge": [
+        "ICONE_PIEGEAGE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (R)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Anaconda vert",
+        "fenetre_badge": "ICÔNE · PIEGEAGE",
+        "icone_conseillee": "ICONE_PIEGEAGE",
+        "pictogrammes": [
+          "PIC_PIEGEAGE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (R)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "R>M · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Anaconda vert (Neutre V8)",
+        "entite_illustree": "L’Anaconda vert — support de frontière R>M (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière R>M en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière R vers M réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G2_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur R>M, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G2"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G3": {
+      "id": "G3",
+      "alias_oriente": "M>O",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "O",
+      "couple": [
+        "M",
+        "O"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        4
+      ],
+      "icones_horloge": [
+        "ICONE_PIEGEAGE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (M) | 🌳 (O)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Atèle",
+        "fenetre_badge": "ICÔNE · PIEGEAGE",
+        "icone_conseillee": "ICONE_PIEGEAGE",
+        "pictogrammes": [
+          "PIC_PIEGEAGE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (M) | 🌳 (O)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "M>O · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Atèle (Neutre V8)",
+        "entite_illustree": "L’Atèle — support de frontière M>O (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière M>O en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière M vers O réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G3_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur M>O, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G3"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G4": {
+      "id": "G4",
+      "alias_oriente": "O>M",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "M",
+      "couple": [
+        "O",
+        "M"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        6
+      ],
+      "icones_horloge": [
+        "ICONE_ALERTE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (O)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Ara rouge",
+        "fenetre_badge": "ICÔNE · ALERTE",
+        "icone_conseillee": "ICONE_ALERTE",
+        "pictogrammes": [
+          "PIC_ALERTE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (O)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "O>M · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Ara rouge (Neutre V8)",
+        "entite_illustree": "L’Ara rouge — support de frontière O>M (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière O>M en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière O vers M réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G4_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur O>M, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G4"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G5": {
+      "id": "G5",
+      "alias_oriente": "R>O",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "O",
+      "couple": [
+        "R",
+        "O"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        1
+      ],
+      "icones_horloge": [
+        "ICONE_SABOTAGE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (R) | 🌳 (O)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Iguane vert",
+        "fenetre_badge": "ICÔNE · SABOTAGE",
+        "icone_conseillee": "ICONE_SABOTAGE",
+        "pictogrammes": [
+          "PIC_SABOTAGE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (R) | 🌳 (O)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "R>O · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Iguane vert (Neutre V8)",
+        "entite_illustree": "L’Iguane vert — support de frontière R>O (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière R>O en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière R vers O réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G5_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur R>O, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G5"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G6": {
+      "id": "G6",
+      "alias_oriente": "O>R",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "R",
+      "couple": [
+        "O",
+        "R"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        5
+      ],
+      "icones_horloge": [
+        "ICONE_PARADE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (O) | 🌳 (R)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Toucan toco",
+        "fenetre_badge": "ICÔNE · PARADE",
+        "icone_conseillee": "ICONE_PARADE",
+        "pictogrammes": [
+          "PIC_PARADE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (O) | 🌳 (R)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "O>R · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Toucan toco (Neutre V8)",
+        "entite_illustree": "Le Toucan toco — support de frontière O>R (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière O>R en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière O vers R réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G6_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur O>R, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G6"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G7": {
+      "id": "G7",
+      "alias_oriente": "M>H",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "H",
+      "couple": [
+        "M",
+        "H"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        6
+      ],
+      "icones_horloge": [
+        "ICONE_ALERTE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (M)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Tapir",
+        "fenetre_badge": "ICÔNE · ALERTE",
+        "icone_conseillee": "ICONE_ALERTE",
+        "pictogrammes": [
+          "PIC_ALERTE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (M)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "M>H · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Tapir (Neutre V8)",
+        "entite_illustree": "Le Tapir — support de frontière M>H (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière M>H en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière M vers H réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G7_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur M>H, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G7"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G8": {
+      "id": "G8",
+      "alias_oriente": "M>E",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "E",
+      "couple": [
+        "M",
+        "E"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        2
+      ],
+      "icones_horloge": [
+        "ICONE_REVE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (M) | 🌳 (E)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Boto",
+        "fenetre_badge": "ICÔNE · REVE",
+        "icone_conseillee": "ICONE_REVE",
+        "pictogrammes": [
+          "PIC_REVE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (M) | 🌳 (E)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "M>E · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Boto (Neutre V8)",
+        "entite_illustree": "Le Boto — support de frontière M>E (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière M>E en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière M vers E réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G8_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur M>E, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G8"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G9": {
+      "id": "G9",
+      "alias_oriente": "R>H",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "H",
+      "couple": [
+        "R",
+        "H"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        2,
+        5
+      ],
+      "icones_horloge": [
+        "ICONE_REVE",
+        "ICONE_PARADE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (R)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Caïman noir",
+        "fenetre_badge": "ICÔNE · REVE | PARADE",
+        "icone_conseillee": "ICONE_REVE",
+        "pictogrammes": [
+          "PIC_REVE",
+          "PIC_PARADE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (R)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "R>H · Verso [2]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Caïman noir (Neutre V8)",
+        "entite_illustree": "Le Caïman noir — support de frontière R>H (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière R>H en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière R vers H réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G9_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur R>H, cycle actif dans le Cœur V8 et conversion finale du verso [2].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G9"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G10": {
+      "id": "G10",
+      "alias_oriente": "R>E",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "E",
+      "couple": [
+        "R",
+        "E"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        2,
+        6
+      ],
+      "icones_horloge": [
+        "ICONE_REVE",
+        "ICONE_ALERTE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (R)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Serpent Corail",
+        "fenetre_badge": "ICÔNE · REVE | ALERTE",
+        "icone_conseillee": "ICONE_REVE",
+        "pictogrammes": [
+          "PIC_REVE",
+          "PIC_ALERTE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (R)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "R>E · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Serpent Corail (Neutre V8)",
+        "entite_illustree": "Le Serpent Corail — support de frontière R>E (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière R>E en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière R vers E réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G10_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur R>E, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G10"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G11": {
+      "id": "G11",
+      "alias_oriente": "O>H",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "H",
+      "couple": [
+        "O",
+        "H"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        1
+      ],
+      "icones_horloge": [
+        "ICONE_SABOTAGE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (O) | 🌳 (H)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Martin-pêcheur",
+        "fenetre_badge": "ICÔNE · SABOTAGE",
+        "icone_conseillee": "ICONE_SABOTAGE",
+        "pictogrammes": [
+          "PIC_SABOTAGE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (O) | 🌳 (H)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "O>H · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Martin-pêcheur (Neutre V8)",
+        "entite_illustree": "Le Martin-pêcheur — support de frontière O>H (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière O>H en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière O vers H réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G11_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur O>H, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G11"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G12": {
+      "id": "G12",
+      "alias_oriente": "O>E",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "E",
+      "couple": [
+        "O",
+        "E"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        2
+      ],
+      "icones_horloge": [
+        "ICONE_REVE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (O)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Ibijau",
+        "fenetre_badge": "ICÔNE · REVE",
+        "icone_conseillee": "ICONE_REVE",
+        "pictogrammes": [
+          "PIC_REVE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (O)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "O>E · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Ibijau (Neutre V8)",
+        "entite_illustree": "L’Ibijau — support de frontière O>E (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière O>E en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière O vers E réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G12_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur O>E, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G12"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G13": {
+      "id": "G13",
+      "alias_oriente": "M>I",
+      "famille": "GARDIEN",
+      "origine": "M",
+      "voisin": "I",
+      "couple": [
+        "M",
+        "I"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        3,
+        4
+      ],
+      "icones_horloge": [
+        "ICONE_INSECTE",
+        "ICONE_PIEGEAGE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (M)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Singe-Capucin",
+        "fenetre_badge": "ICÔNE · INSECTE | PIEGEAGE",
+        "icone_conseillee": "ICONE_INSECTE",
+        "pictogrammes": [
+          "PIC_INSECTE",
+          "PIC_PIEGEAGE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (M)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "M>I · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Singe-Capucin (Neutre V8)",
+        "entite_illustree": "Le Singe-Capucin — support de frontière M>I (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière M>I en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière M vers I réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G13_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur M>I, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G13"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G14": {
+      "id": "G14",
+      "alias_oriente": "R>I",
+      "famille": "GARDIEN",
+      "origine": "R",
+      "voisin": "I",
+      "couple": [
+        "R",
+        "I"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        3
+      ],
+      "icones_horloge": [
+        "ICONE_INSECTE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (R) | 🌳 (I)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Téju",
+        "fenetre_badge": "ICÔNE · INSECTE",
+        "icone_conseillee": "ICONE_INSECTE",
+        "pictogrammes": [
+          "PIC_INSECTE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (R) | 🌳 (I)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "R>I · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Téju (Neutre V8)",
+        "entite_illustree": "Le Téju — support de frontière R>I (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière R>I en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière R vers I réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G14_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur R>I, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G14"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "G15": {
+      "id": "G15",
+      "alias_oriente": "O>I",
+      "famille": "GARDIEN",
+      "origine": "O",
+      "voisin": "I",
+      "couple": [
+        "O",
+        "I"
+      ],
+      "cycle": "FACE_UNIQUE_HORLOGE",
+      "cablage": [
+        3,
+        5
+      ],
+      "icones_horloge": [
+        "ICONE_INSECTE",
+        "ICONE_PARADE"
+      ],
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (O)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "ARBRE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Colibri",
+        "fenetre_badge": "ICÔNE · INSECTE | PARADE",
+        "icone_conseillee": "ICONE_INSECTE",
+        "pictogrammes": [
+          "PIC_INSECTE",
+          "PIC_PARADE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (O)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · s’incline à 90° sur son icône → Enracinement à l’Accalmie",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "O>I · Verso [2]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Colibri (Neutre V8)",
+        "entite_illustree": "Le Colibri — support de frontière O>I (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière O>I en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière O vers I réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Lorsqu’elle occupe son icône à l’état droit et que cette icône s’allume, elle s’incline à 90° et devient éligible à l’Enracinement à l’Accalmie.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "G15_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur O>I, cycle actif dans le Cœur V8 et conversion finale du verso [2].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "G15"
+          }
+        }
+      ],
+      "heuristique_bot": "Évaluer selon la fréquence d’allumage de son icône imprimée, la proximité du seuil A+1 d’Éveil de la Forêt, les Souches disponibles pour son verso Repousse et la protection tampon contre la sanction plafonnée du Patron.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R1": {
+      "id": "R1",
+      "alias_oriente": "H>E",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "E",
+      "couple": [
+        "H",
+        "E"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (H) | 🌳 (E)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Liane des Esprits",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (H) | 🌳 (E)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "H>E · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Liane des Esprits (Neutre V8)",
+        "entite_illustree": "La Liane des Esprits — support de frontière H>E (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière H>E en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière H vers E réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R1_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur H>E, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R1"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R2": {
+      "id": "R2",
+      "alias_oriente": "E>H",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "H",
+      "couple": [
+        "E",
+        "H"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (E)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Samaúma",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (E)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "E>H · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Samaúma (Neutre V8)",
+        "entite_illustree": "La Samaúma — support de frontière E>H (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière E>H en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière E vers H réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R2_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur E>H, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R2"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R3": {
+      "id": "R3",
+      "alias_oriente": "H>M",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "M",
+      "couple": [
+        "H",
+        "M"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (H)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Chamane-Jaguar",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (H)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "H>M · Verso [2]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Chamane-Jaguar (Neutre V8)",
+        "entite_illustree": "Le Chamane-Jaguar — support de frontière H>M (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière H>M en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière H vers M réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R3_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur H>M, cycle actif dans le Cœur V8 et conversion finale du verso [2].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R3"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R4": {
+      "id": "R4",
+      "alias_oriente": "H>R",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "R",
+      "couple": [
+        "H",
+        "R"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (H)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Pirogue-Anaconda",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (H)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "H>R · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Pirogue-Anaconda (Neutre V8)",
+        "entite_illustree": "La Pirogue-Anaconda — support de frontière H>R (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière H>R en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière H vers R réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R4_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur H>R, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R4"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R5": {
+      "id": "R5",
+      "alias_oriente": "H>O",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "O",
+      "couple": [
+        "H",
+        "O"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (H)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Ciel à deux eaux",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (H)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "H>O · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Ciel à deux eaux (Neutre V8)",
+        "entite_illustree": "Le Ciel à deux eaux — support de frontière H>O (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière H>O en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière H vers O réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R5_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur H>O, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R5"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R6": {
+      "id": "R6",
+      "alias_oriente": "H>I",
+      "famille": "REVE",
+      "origine": "H",
+      "voisin": "I",
+      "couple": [
+        "H",
+        "I"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (H) | 🌳 (I)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Tucandeira",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (H) | 🌳 (I)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "H>I · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Tucandeira (Neutre V8)",
+        "entite_illustree": "La Tucandeira — support de frontière H>I (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière H>I en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière H vers I réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R6_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur H>I, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R6"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R7": {
+      "id": "R7",
+      "alias_oriente": "E>M",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "M",
+      "couple": [
+        "E",
+        "M"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (E) | 🌳 (M)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Curupira",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (E) | 🌳 (M)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "E>M · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Curupira (Neutre V8)",
+        "entite_illustree": "Le Curupira — support de frontière E>M (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière E>M en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière E vers M réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R7_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur E>M, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R7"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R8": {
+      "id": "R8",
+      "alias_oriente": "E>R",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "R",
+      "couple": [
+        "E",
+        "R"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (E) | 🌳 (R)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Boiúna",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (E) | 🌳 (R)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "E>R · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Boiúna (Neutre V8)",
+        "entite_illustree": "La Boiúna — support de frontière E>R (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière E>R en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière E vers R réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R8_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur E>R, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R8"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R9": {
+      "id": "R9",
+      "alias_oriente": "E>O",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "O",
+      "couple": [
+        "E",
+        "O"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (E)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Matinta Pereira",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (E)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "E>O · Verso [2]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Matinta Pereira (Neutre V8)",
+        "entite_illustree": "La Matinta Pereira — support de frontière E>O (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière E>O en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière E vers O réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R9_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur E>O, cycle actif dans le Cœur V8 et conversion finale du verso [2].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R9"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "R10": {
+      "id": "R10",
+      "alias_oriente": "E>I",
+      "famille": "REVE",
+      "origine": "E",
+      "voisin": "I",
+      "couple": [
+        "E",
+        "I"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (E)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "POSITION_REVE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "ANNULATION",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_REVE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Rivière des lucioles",
+        "fenetre_badge": "RÊVE · TEMPS 4",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_ETOUFFER",
+          "PIC_GLISSER",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (E)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Étouffements, Envoûtement, Dérive obligatoire & Inhalation",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "E>I · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Rivière des lucioles (Neutre V8)",
+        "entite_illustree": "La Rivière des lucioles — support de frontière E>I (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière E>I en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière E vers I réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. Agit par les 5 points natifs du Temps 4 (Étouffements et Envoûtement éventuel, Dérive obligatoire ordinaire ou Passe-Muraille, Inhalation en colonne 1, clôture).",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "R10_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur E>I, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "R10"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire sur la colonne libre la plus à droite pour ancrer Étouffements et Envoûtements, accélérer vers la colonne 1 par Dérive ou Passe-Muraille et franchir le seuil o+1 du Sommeil.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "M1": {
+      "id": "M1",
+      "alias_oriente": "I>M",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "M",
+      "couple": [
+        "I",
+        "M"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (I) | 🌳 (M)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "INSECTE",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Castanheira",
+        "fenetre_badge": "ÉCLOSION · TEMPS 3A",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_NID",
+          "PIC_PONDRE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (I) | 🌳 (M)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Pondre 1 à l’Éclosion & joker Repousse Sommeil / Éveil",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "I>M · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Castanheira (Neutre V8)",
+        "entite_illustree": "La Castanheira — support de frontière I>M (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière I>M en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière I vers M réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. À l’Éclosion (Temps 3a), Pond 1 Insecte sur sa parcelle ou une parcelle survivante adjacente et allume Insecte ; enracinable à l’Accalmie comme joker commun Sommeil et Éveil.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M1_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur I>M, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "M1"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire tôt pour alimenter le circuit fermé de 5 Insectes (Harcèlement libre et Parade), puis Enraciner à l’Accalmie dès que le joker min(1, N_rep) ouvre une victoire anticipée ou valorise les Souches.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "M2": {
+      "id": "M2",
+      "alias_oriente": "I>R",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "R",
+      "couple": [
+        "I",
+        "R"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (I)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "INSECTE",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "L’Entonnoir des Fourmis-lions",
+        "fenetre_badge": "ÉCLOSION · TEMPS 3A",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_NID",
+          "PIC_PONDRE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (I)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Pondre 1 à l’Éclosion & joker Repousse Sommeil / Éveil",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "I>R · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "L’Entonnoir des Fourmis-lions (Neutre V8)",
+        "entite_illustree": "L’Entonnoir des Fourmis-lions — support de frontière I>R (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière I>R en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière I vers R réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. À l’Éclosion (Temps 3a), Pond 1 Insecte sur sa parcelle ou une parcelle survivante adjacente et allume Insecte ; enracinable à l’Accalmie comme joker commun Sommeil et Éveil.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M2_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur I>R, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "M2"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire tôt pour alimenter le circuit fermé de 5 Insectes (Harcèlement libre et Parade), puis Enraciner à l’Accalmie dès que le joker min(1, N_rep) ouvre une victoire anticipée ou valorise les Souches.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "M3": {
+      "id": "M3",
+      "alias_oriente": "I>O",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "O",
+      "couple": [
+        "I",
+        "O"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳 (I)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "INSECTE",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Bivouac des Légionnaires",
+        "fenetre_badge": "ÉCLOSION · TEMPS 3A",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_NID",
+          "PIC_PONDRE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳 (I)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Pondre 1 à l’Éclosion & joker Repousse Sommeil / Éveil",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "I>O · Verso [1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Bivouac des Légionnaires (Neutre V8)",
+        "entite_illustree": "Le Bivouac des Légionnaires — support de frontière I>O (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière I>O en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière I vers O réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. À l’Éclosion (Temps 3a), Pond 1 Insecte sur sa parcelle ou une parcelle survivante adjacente et allume Insecte ; enracinable à l’Accalmie comme joker commun Sommeil et Éveil.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M3_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur I>O, cycle actif dans le Cœur V8 et conversion finale du verso [1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "M3"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire tôt pour alimenter le circuit fermé de 5 Insectes (Harcèlement libre et Parade), puis Enraciner à l’Accalmie dès que le joker min(1, N_rep) ouvre une victoire anticipée ou valorise les Souches.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "M4": {
+      "id": "M4",
+      "alias_oriente": "I>H",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "H",
+      "couple": [
+        "I",
+        "H"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[1+1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 1,
+        "label_visuel": "🌳 (I) | 🌳 (H)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "INSECTE",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "Le Rucher des Mélipones",
+        "fenetre_badge": "ÉCLOSION · TEMPS 3A",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_NID",
+          "PIC_PONDRE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[1+1]",
+          "arbres_origine": 1,
+          "arbres_voisin": 1,
+          "label_visuel": "🌳 (I) | 🌳 (H)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Pondre 1 à l’Éclosion & joker Repousse Sommeil / Éveil",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "I>H · Verso [1+1]"
+      },
+      "carte_joueur": {
+        "titre_complet": "Le Rucher des Mélipones (Neutre V8)",
+        "entite_illustree": "Le Rucher des Mélipones — support de frontière I>H (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière I>H en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière I vers H réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. À l’Éclosion (Temps 3a), Pond 1 Insecte sur sa parcelle ou une parcelle survivante adjacente et allume Insecte ; enracinable à l’Accalmie comme joker commun Sommeil et Éveil.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M4_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur I>H, cycle actif dans le Cœur V8 et conversion finale du verso [1+1].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "M4"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire tôt pour alimenter le circuit fermé de 5 Insectes (Harcèlement libre et Parade), puis Enraciner à l’Accalmie dès que le joker min(1, N_rep) ouvre une victoire anticipée ou valorise les Souches.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    },
+    "M5": {
+      "id": "M5",
+      "alias_oriente": "I>E",
+      "famille": "CROISSANCE",
+      "origine": "I",
+      "voisin": "E",
+      "couple": [
+        "I",
+        "E"
+      ],
+      "cycle": "SIMPLE_CONTINU",
+      "cablage": null,
+      "icones_horloge": null,
+      "roles_portes": [
+        "NEUTRE_BLANC",
+        "AUTONOMIE_A0"
+      ],
+      "est_twist": false,
+      "twist_niveau": "AUCUN",
+      "verso_repousse": {
+        "motif": "[2]",
+        "arbres_origine": 2,
+        "arbres_voisin": 0,
+        "label_visuel": "🌳🌳 (I)"
+      },
+      "vecteurs": "V8_COEUR_BLANC",
+      "entrees_plancher": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "entrees_synergie": [],
+      "entrees": [
+        "NID",
+        "INSECTE",
+        "SOUCHE"
+      ],
+      "sorties": [
+        "INSECTE",
+        "REPOUSSE"
+      ],
+      "paiement": [],
+      "nature": "ACTION",
+      "declencheurs_amorces": [
+        "ICONE_INSECTE"
+      ],
+      "double_ouverture": null,
+      "tags": [
+        "V8_BLANC",
+        "REPOUSSE_FINALE",
+        "INSECTES"
+      ],
+      "tuile_plateau": {
+        "nom_court": "La Souche-lanterne",
+        "fenetre_badge": "ÉCLOSION · TEMPS 3A",
+        "icone_conseillee": null,
+        "pictogrammes": [
+          "PIC_NID",
+          "PIC_PONDRE",
+          "PIC_NEUTRE",
+          "PIC_ARBRE"
+        ],
+        "verso_repousse": {
+          "motif": "[2]",
+          "arbres_origine": 2,
+          "arbres_voisin": 0,
+          "label_visuel": "🌳🌳 (I)"
+        },
+        "mots_cles_plateau": {
+          "face_1": "Tuile neutre V8 · Pondre 1 à l’Éclosion & joker Repousse Sommeil / Éveil",
+          "face_2": null,
+          "enracine": null
+        },
+        "resume_plateau": "I>E · Verso [2]"
+      },
+      "carte_joueur": {
+        "titre_complet": "La Souche-lanterne (Neutre V8)",
+        "entite_illustree": "La Souche-lanterne — support de frontière I>E (mode Cœur V8 à blanc)",
+        "brief_illustration": "Emplacement de frontière I>E en attente du Chantier Tuiles V8.",
+        "pitch_ambiance": "Frontière I vers E réduite à l’essence pure du Cœur V8.",
+        "texte_regle": {
+          "face_1": "Tuile à blanc (Cœur V8 pur) : aucun pouvoir Recto additionnel. À l’Éclosion (Temps 3a), Pond 1 Insecte sur sa parcelle ou une parcelle survivante adjacente et allume Insecte ; enracinable à l’Accalmie comme joker commun Sommeil et Éveil.",
+          "face_2": null,
+          "enracine": null
+        },
+        "decision_et_renoncement": {
+          "choix": "Investir 2 Défenseurs pour activer le support natif et préparer sa mise en Repousse.",
+          "renoncement": "Mobiliser temporairement 2 Défenseurs hors de la défense immédiate en forêt."
+        }
+      },
+      "temoins": [
+        {
+          "id": "M5_T1",
+          "statut": "OK",
+          "resume": "Construction à blanc sur I>E, cycle actif dans le Cœur V8 et conversion finale du verso [2].",
+          "etat_initial": {
+            "mode": "V8_C6_BLANC",
+            "slot": "M5"
+          }
+        }
+      ],
+      "heuristique_bot": "Construire tôt pour alimenter le circuit fermé de 5 Insectes (Harcèlement libre et Parade), puis Enraciner à l’Accalmie dès que le joker min(1, N_rep) ouvre une victoire anticipée ou valorise les Souches.",
+      "engine_sync_status": "ACTIVE_VERIFIED",
+      "statut_conception": "COEUR_BLANC_V8_0"
+    }
+  }
+}

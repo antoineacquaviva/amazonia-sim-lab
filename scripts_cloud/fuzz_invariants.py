@@ -1,4 +1,4 @@
-"""Fuzzer déterministe d'invariants physiques v7.0 exécuté sous PyPy 3.11 (porte verify_lot)."""
+"""Fuzzer déterministe d'invariants physiques V8.0 exécuté sous PyPy 3.11 (porte [10/10] de verify_lot)."""
 
 from __future__ import annotations
 
@@ -15,63 +15,37 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from bots.b2_economy import COURSE_B2_WEIGHTS, DEFAULT_B2_WEIGHTS, PREPA_B2_WEIGHTS
 from bots.bot_b0 import choose_b0
 from bots.heuristic_engine import play_game_b1, play_game_b2
-from campaigns.designs import enumerate_197_canonical_assises
-from engine.core_engine import (
-    DEC_OISEAU_CHOIX_JETON_1_1,
-    apply_choice,
-    step_until_decision,
-)
+from campaigns.designs import enumerate_394_oriented_assises
+from engine.core_engine import apply_choice, step_until_decision
 from engine.primitives import GameOver
 from engine.state import (
-    BONUS_DRAW_MODES,
-    CARD_ECAILLE,
-    CARD_NONE,
-    CARD_PATRON,
-    CARD_SABOTAGE,
-    CHARGE_MODES,
-    DEPOT_CAP,
+    CAMPEMENT_CAP,
     DUEL_NONE,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RETIRED,
-    MAX_ECAILLES,
-    MAX_SABOTAGES_FINIS,
-    PATRON_CASE_TARGETED,
     PEUPLES_ORDER,
     PIEGE_ACTIF,
     PIEGE_AUCUN,
-    PROFIL_A_V7,
-    PROFIL_B_MEDIAN,
-    PROFIL_C_V65,
-    PROFIL_PISTE_P4_1233,
-    PROFIL_PISTE_P5_12223,
     PROFIL_PISTE_P5_12233,
     PROFIL_PISTE_SPECS,
-    REPOUSSE_MODES,
-    STEP_1_2_DEAL,
     STEP_3_1_CONSTRUCT,
-    STEP_3_2_REVEAL,
-    STEP_5_1_TACTIQUES,
-    STEP_5_2_RATISSAGE,
-    STEP_5_3_END_CHECK,
-    STEP_6_2_EVOLUTION,
+    STEP_4_4_REVES,
+    STEP_6_2_BILAN,
     TRACK_LEN,
     GameConfig,
     GameState,
-    is_tactique_code,
-    machine_card_code,
-    unpack_machine_card,
 )
-from engine.telemetry import TelemetryTracker
+from engine.telemetry import TelemetryTracker, audit_physical_table_state
 
-_ALL_197_ASSISES = enumerate_197_canonical_assises()
+_ALL_394_ASSISES = enumerate_394_oriented_assises()
 _ALL_TABLES_BY_N: dict[int, tuple[tuple[str, ...], ...]] = {
     n: tuple(itertools.combinations(PEUPLES_ORDER, n)) for n in (3, 4, 5, 6)
 }
-_REGLETTE_CYCLE: tuple[str, ...] = (PROFIL_A_V7, PROFIL_B_MEDIAN, PROFIL_C_V65)
 _LOT0_NEUTRE_PROFILES: tuple[tuple[str, str], ...] = tuple(
     [(f"G{i}", "NEUTRE") for i in range(1, 16)]
     + [(f"R{i}", "NEUTRE") for i in range(1, 11)]
@@ -80,61 +54,114 @@ _LOT0_NEUTRE_PROFILES: tuple[tuple[str, str], ...] = tuple(
 
 
 class BoundAttackInvariantTracker(TelemetryTracker):
-    """Vérifie l'invariant bout-en-bout 3.2 -> 5.2 et le retour des Défenseurs sur Rêves."""
+    """Vérifie l'invariant bout-en-bout Engagement -> Attaque -> Ménage V8."""
 
     def __init__(self) -> None:
         super().__init__()
-        self._bound_end_3_2: list[tuple[int, int, int, int]] = []
+        self._engaged_this_turn: set[tuple[int, int]] = set()
+        self._choked_this_turn: int = 0
+        self._strikes_this_turn: set[tuple[int, int]] = set()
         self.checked_bindings: int = 0
         self.violations: list[str] = []
 
-    def on_step_transition(self, state: GameState, prev_step: int, next_step: int) -> None:
-        if prev_step == STEP_3_2_REVEAL:
-            bound: list[tuple[int, int, int, int]] = []
-            n = state.cfg.n_players
-            for s in range(n):
-                for d_idx in (0, 1):
-                    loc_kind = state.decode_def_loc(state.get_player_def_loc_raw(s, d_idx))[0]
-                    if loc_kind == "REVE_ACTIVATION":
-                        msg = f"Défenseur ({s},{d_idx}) oublié sur REVE_ACTIVATION en fin d'Étape 3.2 (tour={state.tour})"
+    def on_after_engagement_markers(self, state: GameState) -> None:
+        self._engaged_this_turn = set()
+        self._choked_this_turn = 0
+        self._strikes_this_turn = set()
+        n = state.cfg.n_players
+        for r in range(n):
+            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                col = state.get_machine_engaged_col(r, mt)
+                if 1 <= col <= TRACK_LEN:
+                    pos, st, _ = state.get_machine_pos_status(r, mt)
+                    if st == MACHINE_STATUS_NORMAL and pos > 0:
+                        self._engaged_this_turn.add((r, mt))
+        super().on_after_engagement_markers(state)
+
+    def on_reve_chokes(
+        self,
+        state: GameState,
+        slot_id: str,
+        col: int,
+        *,
+        choked_count: int,
+        tambour_present: bool,
+    ) -> None:
+        self._choked_this_turn += choked_count
+        super().on_reve_chokes(
+            state,
+            slot_id,
+            col,
+            choked_count=choked_count,
+            tambour_present=tambour_present,
+        )
+
+    def on_machine_strike_resolved(
+        self,
+        state: GameState,
+        mr: int,
+        mt: int,
+        col: int,
+        tr: int,
+        tp: int,
+        *,
+        seuil: int,
+        outcome: str,
+        mode_cible: str,
+    ) -> None:
+        self._strikes_this_turn.add((mr, mt))
+        super().on_machine_strike_resolved(
+            state,
+            mr,
+            mt,
+            col,
+            tr,
+            tp,
+            seuil=seuil,
+            outcome=outcome,
+            mode_cible=mode_cible,
+        )
+
+    def on_end_turn(self, state: GameState, *, game_over: bool) -> None:
+        if not game_over:
+            rem_markers = sum(
+                state.count_markers_on_column(c) for c in range(1, TRACK_LEN + 1)
+            )
+            if rem_markers != 0:
+                msg = (
+                    f"Marqueurs d'engagement non purgés en fin de tour {state.tour} "
+                    f"(restants={rem_markers})"
+                )
+                self.violations.append(msg)
+                raise AssertionError(msg)
+            if self._choked_this_turn == 0:
+                for ray, mt in sorted(self._engaged_this_turn):
+                    self.checked_bindings += 1
+                    pos, st, _ = state.get_machine_pos_status(ray, mt)
+                    if st != MACHINE_STATUS_RETIRED and pos > 0 and (ray, mt) not in self._strikes_this_turn:
+                        msg = (
+                            f"Invariant engagement->attaque violé : tour={state.tour}, "
+                            f"ray={ray}, m_type={mt}, pos={pos}, status={st}"
+                        )
                         self.violations.append(msg)
                         raise AssertionError(msg)
-            for s in state.iter_hand_seats():
-                card, _, _, _, bound_t = state.get_player_hand(s)
-                if 1 <= card <= 2 * n and is_tactique_code(bound_t):
-                    ray, mt = unpack_machine_card(card)
-                    pos, st, _ = state.get_machine_pos_status(ray, mt)
-                    if st == MACHINE_STATUS_NORMAL and pos > 0:
-                        bound.append((state.tour, ray, mt, bound_t))
-            self._bound_end_3_2 = bound
-        elif prev_step == STEP_5_2_RATISSAGE and next_step == STEP_5_3_END_CHECK:
-            for b_tour, ray, mt, bound_t in self._bound_end_3_2:
-                self.checked_bindings += 1
-                pos, st, _ = state.get_machine_pos_status(ray, mt)
-                _, _, attacked = state.get_machine_turn_stats(ray, mt)
-                if (
-                    not attacked
-                    and st != MACHINE_STATUS_RETIRED
-                    and pos > 0
-                    and not state.is_machine_etouffee_this_turn(ray, mt)
-                ):
-                    msg = (
-                        f"Invariant 3.2->5.2 violé : tour={b_tour}, ray={ray}, m_type={mt}, "
-                        f"bound_t=T{bound_t}, pos={pos}, status={st}, attacked={attacked}"
-                    )
-                    self.violations.append(msg)
-                    raise AssertionError(msg)
-            self._bound_end_3_2 = []
-        super().on_step_transition(state, prev_step, next_step)
+        self._engaged_this_turn = set()
+        super().on_end_turn(state, game_over=game_over)
 
 
-def _check_board_invariants(state: GameState, *, pending_decision_type: str | None = None) -> None:
+
+def _check_board_invariants(state: GameState) -> None:
     cfg = state.cfg
     n = cfg.n_players
     p_max = cfg.p_max
     assert cfg.profil_piste in PROFIL_PISTE_SPECS
     assert p_max == len(PROFIL_PISTE_SPECS[cfg.profil_piste])
     dotation = cfg.dotation_arbres
+
+    # 1. Audit physique complet Section 12 V8 (M11.1)
+    m11_errors = audit_physical_table_state(state)
+    assert not m11_errors, f"Violations M11.1 (tour={state.tour}, step={state.step}) : {m11_errors}"
+
     duel_st, duel_r, duel_p = state.get_duel_state()
     croc_pos = state.get_croc_parcel()
 
@@ -150,16 +177,16 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
             ins = state.get_parcel_insectes(r, p)
             assert ins >= 0
             assert state.get_parcel_defenseurs(r, p) >= 0
-            if state.get_parcel_piege(r, p) == PIEGE_ACTIF:
+            if state.get_parcel_piege(r, p) == PIEGE_ACTIF and croc_pos != (r, p):
                 traps_on_ray += 1
 
-            # INV-16 : clôture stricte du sous-système Essaim hors présence du Peuple I
+            # Clôture stricte du sous-système Essaim hors présence du Peuple I
             if not cfg.has_insectes_peuple:
                 assert ins == 0, f"Insecte présent sur ({r},{p}) sans le Peuple I"
                 if cfg.mode >= 2:
                     assert state.get_parcel_nid(r, p)[0] == 0, f"Nid présent sur ({r},{p}) sans I"
 
-            # INV-14 : Route Forestière vidée (hors garde de Route G7 sur _LOC_ROUTE_BASE)
+            # Route Forestière vidée
             if arbres == 0 and souches == 0:
                 assert state.get_parcel_defenseurs(r, p) == 0, "Défenseur sur Route Forestière"
                 assert ins == 0, "Insecte sur Route Forestière"
@@ -170,95 +197,15 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
                 if cfg.mode >= 2:
                     assert state.get_parcel_nid(r, p)[0] == 0, "Nid sur Route Forestière"
 
-        # INV-09 : 1 seul Piège personnel par rayon
+        # INV-08 : au plus 1 Piège personnel par rayon (hors Croc)
         assert traps_on_ray <= 1, f"Plus d'1 Piège personnel sur le rayon {r} : {traps_on_ray}"
 
-    for c in range(1, TRACK_LEN + 1):
-        bugs_c = state.get_bugs_at_case(c)
-        assert bugs_c >= 0
-        if not cfg.has_insectes_peuple:
-            assert bugs_c == 0, f"Insecte Bug sur case {c} sans Peuple I"
-
-    if not cfg.has_insectes_peuple:
-        assert state.depot_insects == 0, "Insecte sur le Dépôt sans Peuple I"
-
-    # INV-15 : Dépôt de Sabotage à 2 places & pile finie de 4 Sabotages
-    assert 0 <= state.get_depot_total_occupancy() <= DEPOT_CAP, (
-        f"Dépôt surchargé : {state.get_depot_total_occupancy()}"
+    # INV-15 : Le Campement à 2 places max
+    assert 0 <= state.get_depot_total_occupancy() <= CAMPEMENT_CAP, (
+        f"Campement surchargé : {state.get_depot_total_occupancy()}"
     )
-    sabs_in_hands = sum(
-        1 for s in state.iter_hand_seats() if state.get_player_hand(s)[0] == CARD_SABOTAGE
-    )
-    total_sab = (
-        state.depot_sabotage_stock
-        + state.sabotage_deck_count
-        + state.sabotage_pending_count
-    )
-    assert 0 <= total_sab <= MAX_SABOTAGES_FINIS, (
-        f"Conservation pile Sabotages violée : {total_sab} > {MAX_SABOTAGES_FINIS}"
-    )
-    assert sabs_in_hands <= state.sabotage_deck_count
 
-    # INV-07 : plafond physique des 4 Écailles
-    assert state.count_total_ecailles_in_play() <= MAX_ECAILLES, "Plus de 4 Écailles en jeu"
-
-    # Conservation exacte du multi-ensemble des jetons du sac opaque + mains
-    deck_probe = state.clone()
-    rem_cards: list[int] = []
-    while True:
-        nxt_c = deck_probe.draw_next_machine_card()
-        if nxt_c == CARD_NONE:
-            break
-        rem_cards.append(nxt_c)
-    hand_cards = [
-        state.get_player_hand(s)[0]
-        for s in state.iter_hand_seats()
-        if state.get_player_hand(s)[0] != CARD_NONE
-    ]
-    pooled_cards = rem_cards + hand_cards
-
-    assert pooled_cards.count(CARD_SABOTAGE) <= state.sabotage_deck_count, (
-        f"Trop de Sabotages dans sac+mains : {pooled_cards.count(CARD_SABOTAGE)} > {state.sabotage_deck_count}"
-    )
-    assert pooled_cards.count(CARD_ECAILLE) <= state.ecaille_deck_count, (
-        f"Trop d'Écailles dans sac+mains : {pooled_cards.count(CARD_ECAILLE)} > {state.ecaille_deck_count}"
-    )
-    in_oiseau_draw = pending_decision_type == DEC_OISEAU_CHOIX_JETON_1_1
-    if not cfg.patron_enabled:
-        assert pooled_cards.count(CARD_PATRON) == 0, "CARD_PATRON présent alors que patron_enabled=False"
-    elif (
-        state.deck_len > 0
-        and STEP_1_2_DEAL < state.step < STEP_6_2_EVOLUTION
-        and not in_oiseau_draw
-    ):
-        patron_beside_ray = (
-            1
-            if (
-                state.patron_case_this_turn == PATRON_CASE_TARGETED
-                and state.patron_extracted_count >= 1
-            )
-            else 0
-        )
-        assert pooled_cards.count(CARD_PATRON) + patron_beside_ray == 1, (
-            f"Conservation du Patron violée : pooled={pooled_cards.count(CARD_PATRON)}, beside={patron_beside_ray}"
-        )
-    for r in range(n):
-        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            mc = machine_card_code(r, mt)
-            cnt_mc = pooled_cards.count(mc)
-            assert cnt_mc <= 1, f"Jeton machine dupliqué dans sac+mains : ray={r}, mt={mt}, cnt={cnt_mc}"
-            if (
-                state.deck_len > 0
-                and STEP_1_2_DEAL < state.step < STEP_5_1_TACTIQUES
-                and not in_oiseau_draw
-            ):
-                _m_pos, m_st, _ = state.get_machine_pos_status(r, mt)
-                expected_cnt = 1 if m_st == MACHINE_STATUS_NORMAL else 0
-                assert cnt_mc == expected_cnt, (
-                    f"Désynchronisation sac+mains vs statut machine ({r},{mt}) : cnt={cnt_mc}, status={m_st}"
-                )
-
-    # INV-13 / v7.2 : cohérence physique des tuiles en frontière et synchronisation exacte des Défenseurs posés
+    # Cohérence physique des tuiles en frontière
     if cfg.mode >= 2:
         for slot_idx in range(2 * n):
             st_l, nb_l = state.get_lisiere_tile_state(slot_idx)
@@ -276,8 +223,9 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
                 assert cfg.can_place_defender_on_lisiere_status(st_l), (
                     f"Défenseur présent sur frontière slot={slot_idx} en statut illégal st={st_l}"
                 )
-            if STEP_3_2_REVEAL <= state.step <= STEP_5_3_END_CHECK:
+            if STEP_4_4_REVES <= state.step <= STEP_6_2_BILAN:
                 assert nb_l < 2, f"Binôme 2/2 non résolu en frontière après 3.1 sur slot={slot_idx}"
+
     for _slot_idx, _tid, motif, orig_p, vois_p in state.list_rooted_tiles():
         assert motif in ("[1]", "[2]", "[1+1]")
         assert orig_p in PEUPLES_ORDER and vois_p in PEUPLES_ORDER
@@ -289,37 +237,25 @@ def _check_board_invariants(state: GameState, *, pending_decision_type: str | No
         if state.get_machine_pos_status(r, mt)[1] == MACHINE_STATUS_NORMAL
     )
     assert 0 <= active_normal_machines <= 2 * n
-    assert state.sabotage_deck_count >= 0
 
 
-def _assert_end_telemetry_invariants(
-    trk: BoundAttackInvariantTracker, *, has_neutre_profiles: bool = False
-) -> None:
+def _assert_end_telemetry_invariants(trk: BoundAttackInvariantTracker) -> None:
     assert not trk.violations
     assert trk.summary().mem_debt_score == 0
-    v74 = trk.v74_summary()
-    assert v74.table_audit_violations == 0, f"Violations d'état physique de table : {v74.table_audit_violations}"
-    if not has_neutre_profiles:
-        assert v74.blank_tile_activations == 0, (
-            f"Activations de tuiles à blanc hors profil NEUTRE : {v74.blank_tile_activations}"
-        )
-
-
-_PISTE_CYCLE: tuple[str, ...] = (
-    PROFIL_PISTE_P5_12233,
-    PROFIL_PISTE_P5_12223,
-    PROFIL_PISTE_P4_1233,
-)
+    v80 = trk.v80_summary()
+    assert v80.m11_1_violations == 0, (
+        f"Violations d'état physique de table M11.1 : {v80.m11_1_violations}"
+    )
 
 
 def _fuzz_range(bounds: tuple[int, int, int]) -> int:
     start_idx, end_idx, total = bounds
 
-    # Pour total >= 1000 : 36 % Modes 1..3 et 64 % Mode 4 (591 = 197 assises x 3 Réglettes + 49 variantes v7.1..v7.4/B3)
-    t1 = (total * 9) // 100
-    t2 = (total * 18) // 100
-    t3 = (total * 27) // 100
-    t4 = (total * 36) // 100
+    # Pour total >= 1000 : 28 % Modes 1..3 et 72 % Mode 4 (couvrant les 394 assises orientées + sondes §5 + leviers §6)
+    t1 = (total * 7) // 100
+    t2 = (total * 14) // 100
+    t3 = (total * 21) // 100
+    t4 = (total * 28) // 100
 
     for game_idx in range(start_idx, end_idx):
         symmetric_core_only = False
@@ -336,63 +272,59 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             tile_profiles = _LOT0_NEUTRE_PROFILES
         else:
             mode = 4
+            tile_profiles = _LOT0_NEUTRE_PROFILES
 
-        profil_piste = PROFIL_PISTE_P5_12233
-        bonus_draw_mode = BONUS_DRAW_MODES[0]
-        repousse_mode = REPOUSSE_MODES[0]
-        charge_mode = CHARGE_MODES[0]
-        patron_enabled = False
-        rules_preset = "NONE"
         cont_t8 = False
-        r7_opt = False
-        som_pol = "ASAP"
+        probe_duel_entry = False
+        probe_croc_2def = False
+        probe_no_ralliement = False
+        v81_min_early_turn = 1
+        v81_reve_4_6 = False
+        v81_nid_joker_3 = False
+        v81_start_p1_p2 = False
+        v81_croc_neigh = False
+        v81_alt_cap = 3
+        v81_essaim_cap = 5
+        v81_vigie_front = False
+        v81_drift_jumps = False
+        v81_auto_inhale = False
+
         if mode == 4:
             m4_idx = game_idx - t4
-            assise = _ALL_197_ASSISES[m4_idx % len(_ALL_197_ASSISES)]
+            assise = _ALL_394_ASSISES[m4_idx % len(_ALL_394_ASSISES)]
             n_players = assise.n_players
             peuples = assise.peuples
-            base_span = len(_ALL_197_ASSISES) * len(_REGLETTE_CYCLE)
-            if m4_idx >= base_span:
-                sb_idx = m4_idx - base_span
-                reglette_profile = _REGLETTE_CYCLE[sb_idx % len(_REGLETTE_CYCLE)]
-                v_slot = sb_idx % 7
-                if v_slot == 0:
-                    rules_preset = "V7_3"
-                elif v_slot == 1:
-                    rules_preset = "V7_4_INTEGRAL"
-                    r7_opt = False
-                    som_pol = "ASAP"
-                elif v_slot == 2:
-                    rules_preset = "V7_4_UNIFIED"
-                    r7_opt = True
-                    som_pol = "ASAP"
-                elif v_slot == 3:
-                    rules_preset = "V7_4_INTEGRAL"
-                    r7_opt = True
-                    som_pol = "MAX_TREES"
-                elif v_slot == 4:
-                    rules_preset = "V7_4_UNIFIED"
-                    r7_opt = False
-                    som_pol = "MAX_TREES"
-                else:
-                    # Axes indépendants v7.1/v7.2 hors preset v7.3/v7.4
-                    profil_piste = _PISTE_CYCLE[sb_idx % len(_PISTE_CYCLE)]
-                    bonus_draw_mode = BONUS_DRAW_MODES[sb_idx % len(BONUS_DRAW_MODES)]
-                    repousse_mode = REPOUSSE_MODES[(sb_idx // 2) % len(REPOUSSE_MODES)]
-                    charge_mode = CHARGE_MODES[(sb_idx // 3) % len(CHARGE_MODES)]
-                    patron_enabled = (sb_idx % 2) == 0
+            if m4_idx >= len(_ALL_394_ASSISES):
+                sb_idx = m4_idx - len(_ALL_394_ASSISES)
                 cont_t8 = (sb_idx % 2) == 1
-            else:
-                reglette_profile = _REGLETTE_CYCLE[
-                    (m4_idx // len(_ALL_197_ASSISES)) % len(_REGLETTE_CYCLE)
-                ]
+                v_slot = sb_idx % 9
+                if v_slot == 1:
+                    probe_duel_entry = True
+                elif v_slot == 2:
+                    probe_croc_2def = True
+                elif v_slot == 3:
+                    probe_no_ralliement = True
+                elif v_slot == 4:
+                    v81_min_early_turn = 5
+                    v81_reve_4_6 = True
+                elif v_slot == 5:
+                    v81_nid_joker_3 = True
+                    v81_start_p1_p2 = True
+                elif v_slot == 6:
+                    v81_croc_neigh = True
+                    v81_vigie_front = True
+                elif v_slot == 7:
+                    v81_essaim_cap = 4
+                    v81_alt_cap = 2
+                elif v_slot == 8:
+                    v81_drift_jumps = True
+                    v81_auto_inhale = True
         else:
             n_players = 3 + (game_idx % 4)
             tables_n = _ALL_TABLES_BY_N[n_players]
             peuples = tables_n[(game_idx // 4) % len(tables_n)]
-            reglette_profile = _REGLETTE_CYCLE[game_idx % len(_REGLETTE_CYCLE)]
 
-        bot_sel = game_idx % 5  # 0,1,2 -> B0 ; 3 -> B1 ; 4 -> B2
+        bot_sel = game_idx % 6  # 0,1 -> B0 ; 2 -> B1 ; 3 -> B2 ; 4 -> B_COURSE ; 5 -> B_PREPA
 
         cfg = GameConfig(
             n_players=n_players,
@@ -400,39 +332,53 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             peuples=peuples,
             tile_profiles=tile_profiles,
             symmetric_core_only=symmetric_core_only,
-            profil_piste=profil_piste,
-            reglette_profile=reglette_profile,
-            bonus_draw_mode=bonus_draw_mode,
-            repousse_mode=repousse_mode,
-            charge_mode=charge_mode,
-            patron_enabled=patron_enabled,
+            profil_piste=PROFIL_PISTE_P5_12233,
             exp_seed=900_000 + mode * 10_000 + (5_000 if symmetric_core_only else 0),
             rep_id=game_idx,
-            max_revision_passes=0 if bot_sel < 3 else 3,
-            rules_preset=rules_preset,
+            max_revision_passes=0 if bot_sel < 2 else 3,
             continue_after_early_victory=cont_t8,
-            r7_choice_slide_or_alter=r7_opt,
-            sommeil_closing_policy=som_pol,
+            probe_duel_entry_only=probe_duel_entry,
+            probe_croc_2def=probe_croc_2def,
+            probe_no_ralliement=probe_no_ralliement,
+            v81_min_early_victory_turn=v81_min_early_turn,
+            v81_reve_entry_cols_4_6=v81_reve_4_6,
+            v81_nid_joker_min_threshold_3=v81_nid_joker_3,
+            v81_machines_start_p1_p2=v81_start_p1_p2,
+            v81_croc_neighbors_only=v81_croc_neigh,
+            v81_alterations_cap=v81_alt_cap,
+            v81_essaim_cap=v81_essaim_cap,
+            v81_vigie_opens_frontiers=v81_vigie_front,
+            v81_ordinary_drift_jumps_reves=v81_drift_jumps,
+            v81_auto_inhale_col1=v81_auto_inhale,
         )
 
         state = GameState(cfg)
         trk = BoundAttackInvariantTracker()
 
-        if bot_sel == 3:
+        if bot_sel == 2:
             over = play_game_b1(state, max_steps=2000, telemetry=trk)
             _check_board_invariants(state)
             assert 1 <= over.tour_fin <= 8 and 0.0 <= over.ratio_arbres <= 1.0
-            _assert_end_telemetry_invariants(trk, has_neutre_profiles=bool(tile_profiles))
+            _assert_end_telemetry_invariants(trk)
             continue
 
-        if bot_sel == 4:
-            gr_roll = 2 if ((game_idx // 5) % 4 == 0) else 0
+        if bot_sel in (3, 4, 5):
+            weights = (
+                DEFAULT_B2_WEIGHTS
+                if bot_sel == 3
+                else (COURSE_B2_WEIGHTS if bot_sel == 4 else PREPA_B2_WEIGHTS)
+            )
+            gr_roll = 2 if (bot_sel == 3 and (game_idx // 6) % 4 == 0) else 0
             over = play_game_b2(
-                state, max_steps=2000, telemetry=trk, gardien_reve_rollouts=gr_roll
+                state,
+                max_steps=2000,
+                telemetry=trk,
+                weights=weights,
+                gardien_reve_rollouts=gr_roll,
             )
             _check_board_invariants(state)
             assert 1 <= over.tour_fin <= 8 and 0.0 <= over.ratio_arbres <= 1.0
-            _assert_end_telemetry_invariants(trk, has_neutre_profiles=bool(tile_profiles))
+            _assert_end_telemetry_invariants(trk)
             continue
 
         steps = 0
@@ -444,10 +390,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             out = step_until_decision(state, max_internal_steps=2000, telemetry=trk)
 
             if state.tour != last_checked_tour:
-                _check_board_invariants(
-                    state,
-                    pending_decision_type=(None if isinstance(out, GameOver) else out.decision_type),
-                )
+                _check_board_invariants(state)
                 last_checked_tour = state.tour
 
             if steps == 3 and (game_idx % 50 == 0):
@@ -462,7 +405,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
                 _check_board_invariants(state)
                 assert 1 <= out.tour_fin <= 8
                 assert 0.0 <= out.ratio_arbres <= 1.0
-                _assert_end_telemetry_invariants(trk, has_neutre_profiles=bool(tile_profiles))
+                _assert_end_telemetry_invariants(trk)
                 break
 
             choice = choose_b0(state, out)
@@ -472,7 +415,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
 
 
 def run_fuzzer(total_games: int = 1000, workers: int | None = None) -> tuple[float, float]:
-    """Joue `total_games` parties v7.0 (3 profils Réglette, Modes 1..4, B0..B2, N=3..6)."""
+    """Joue `total_games` parties V8.0 (394 assises orientées, Modes 1..4, B0..B2/Course/Prepa, sondes §5 & leviers §6)."""
     n_workers = workers if workers is not None else min(4, max(1, os.cpu_count() or 1))
     t0 = time.perf_counter()
 
@@ -499,7 +442,7 @@ def run_fuzzer(total_games: int = 1000, workers: int | None = None) -> tuple[flo
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="PyPy Invariant Fuzzer v7.0")
+    parser = argparse.ArgumentParser(description="PyPy Invariant Fuzzer V8.0")
     parser.add_argument("--games", type=int, default=1000)
     parser.add_argument("--workers", type=int, default=None)
     args = parser.parse_args(argv)

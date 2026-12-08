@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import engine.effects  # noqa: F401 — enregistre les 30 tuiles Mode 4 v7.0..v7.4
+import engine.effects  # noqa: F401 — enregistre les 30 tuiles Mode 4 V8.0
 from bots.b2_economy import DEFAULT_B2_WEIGHTS, B2Weights
 from bots.b2_rollouts import (
     arbitrate_step2_gardien_reve_crn,
@@ -33,12 +33,10 @@ from bots.belief_and_ticks import (
     any_tile_text_active,
     build_belief_summary,
     compute_private_urgency,
-    is_r8_charge_at_rank_obs,
     make_blind_observation,
     order_seats_by_tick_and_urgency,
     resolve_step2_full_with_ticks,
-    resolve_tactique_targets_obs,
-    select_best_vigie_target,
+    resolve_v8_strike_target_obs,
     select_humain_chaman_2_1,
 )
 from bots.heuristic_engine import (
@@ -61,28 +59,28 @@ from campaigns.stats_tools import (
     t_critical_95,
 )
 from engine.core_engine import (
+    DEC_ACCALMIE_6_1,
     DEC_HUMAIN_CHAMAN_2_1,
     DEC_MAMMIFERE_DUEL_2,
-    DEC_OISEAU_VIGIE_2,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
-    DEC_REPTILE_POSE_CROC_3_2,
-    DEC_SABOTAGE_CIBLE_3_2,
+    DEC_SABOTAGE_CIBLE_4_2,
     advance_step2_to_2_2,
     apply_choice,
     apply_mammifere_duel_choice,
-    apply_oiseau_vigie_choice,
     apply_step2_def1,
     apply_step2_def2,
-    clear_step2_pending_wait,
     finish_step2_to_3_1,
     get_edited_game_over,
     list_legal_targets,
     step_until_decision,
 )
 from engine.primitives import (
+    CAUSE_EVEIL_FORET,
     CAUSE_REVE_RANG_1,
     CAUSE_REVEIL_GARDIENS,
+    CAUSE_SOMMEIL_AND_EVEIL,
+    CAUSE_SOMMEIL_PATRON,
     CAUSE_TOUR_8,
     DEC_EFFET_TUILE,
     DecisionRequest,
@@ -103,25 +101,21 @@ from engine.state import (
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
-    MACHINE_STATUS_RATISSAGE,
+    MACHINE_STATUS_RETIRED,
+    MARKER_PATRON_DIE,
+    MARKER_PATRON_TOKEN,
     MAX_P,
-    PATRON_CASE_GENERAL,
-    PATRON_CASE_TARGETED,
     PIEGE_ACTIF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     STEP_3_1_CONSTRUCT,
-    STEP_3_2_REVEAL,
+    STEP_4_1_ENGAGEMENT,
     TRACK_LEN,
-    VIGIE_KIND_RANK,
-    VIGIE_KIND_RAY,
     GameConfig,
     GameState,
     PlayerObservation,
-    ignores_blue_in_charge_mode,
+    col_advances_towards_heart,
     is_reve_code,
-    is_tactique_charge,
-    is_tactique_code,
     machine_card_code,
     unpack_machine_card,
 )
@@ -242,15 +236,15 @@ def _decode_def_target_any(state: GameState, seat: int, def_idx: int) -> tuple[A
     raw = state.get_player_def_loc_raw(seat, def_idx)
     if raw == 0:
         return None
-    kind, a, b, _c = state.decode_def_loc(raw)
+    kind, a, b = state.decode_def_loc(raw)
     if kind == "FORET":
         return ("FORET", int(a), int(b))
     if kind == "LISIERE":
         return ("LISIERE", int(a))
     if kind == "DEPOT":
         return ("DEPOT",)
-    if kind in ("REVE_ACTIVATION", "REVE_ACTIVATION_CONSUMED"):
-        return ("REVE_ACTIVATION", int(a))
+    if kind in ("REVE", "REVE_ACTIVATION", "REVE_ACTIVATION_CONSUMED"):
+        return ("REVE", int(a))
     return (str(kind), int(a), int(b))
 
 
@@ -266,9 +260,9 @@ def _format_target_fr(tgt: tuple[Any, ...] | None, cfg: GameConfig) -> str:
         tid = cfg.lisiere_slots[sl_i] if sl_i < len(cfg.lisiere_slots) else f"L{sl_i}"
         return f"Lisière({tid}#{sl_i})"
     if k == "DEPOT":
-        return "Dépôt"
-    if k == "REVE_ACTIVATION":
-        return f"Rêve(case {int(tgt[1])})"
+        return "Campement"
+    if k in ("REVE", "REVE_ACTIVATION"):
+        return f"Rêve(col. {int(tgt[1])})"
     return repr(tgt)
 
 
@@ -281,7 +275,7 @@ def _describe_paravent_hand_fr(state: GameState, seat: int) -> str:
     if card == CARD_SABOTAGE:
         return f"J{seat + 1}({p_code}): Sabotage ({d1},{d2})"
     if card == CARD_ECAILLE:
-        return f"J{seat + 1}({p_code}): Écaille Sabotage ({d1},{d2})"
+        return f"J{seat + 1}({p_code}): Sabotage ({d1},{d2})"
     if card == CARD_PATRON:
         return f"J{seat + 1}({p_code}): Le Patron ({d1},{d2})"
     if 1 <= card <= 2 * cfg.n_players:
@@ -289,13 +283,13 @@ def _describe_paravent_hand_fr(state: GameState, seat: int) -> str:
         m_lbl = "Abatteuse" if mt_m == MACHINE_ABATTEUSE else "Bulldozer"
         pos_m, st_m, _ = state.get_machine_pos_status(r_m, mt_m)
         alt_s = " [Altérée]" if state.has_machine_alteration(r_m, mt_m) else ""
-        if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0:
-            return f"J{seat + 1}({p_code}): {m_lbl}({cfg.peuples[r_m]}) inactive"
+        if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
+            return f"J{seat + 1}({p_code}): {m_lbl}({cfg.peuples[r_m]}) écartée"
         return (
             f"J{seat + 1}({p_code}): {m_lbl}({cfg.peuples[r_m]}:r{r_m + 1}.p{pos_m}) "
-            f"dés=({d1},{d2})->rang {lec}{alt_s}"
+            f"dés=({d1},{d2})->col. {lec}{alt_s}"
         )
-    return f"J{seat + 1}({p_code}): carte={card}"
+    return f"J{seat + 1}({p_code}): jeton={card}"
 
 
 def _describe_board_entry_fr(state: GameState) -> str:
@@ -313,18 +307,14 @@ def _describe_board_entry_fr(state: GameState) -> str:
         m_tags: list[str] = []
         for mt_i, m_short in ((MACHINE_ABATTEUSE, "Ab"), (MACHINE_BULLDOZER, "Bu")):
             pos_m, st_m = obs.machine_pos_status(r_i, mt_i)
-            if st_m == MACHINE_STATUS_NORMAL and pos_m > 0:
-                red_m, bl_m = state.get_machine_tokens(r_i, mt_i)
-                rb = f"({red_m}R/{bl_m}B)" if (red_m or bl_m) else ""
+            if st_m != MACHINE_STATUS_RETIRED and pos_m > 0:
                 alt = "[Alt]" if obs.machine_has_alteration(r_i, mt_i) else ""
-                m_tags.append(f"{m_short}@p{pos_m}{rb}{alt}")
-            elif st_m == MACHINE_STATUS_RATISSAGE and pos_m > 0:
-                m_tags.append(f"{m_short}@p{pos_m}[RAT]")
+                m_tags.append(f"{m_short}@p{pos_m}{alt}")
         tr_txt = f" Piège:{','.join(traps_r)}" if traps_r else ""
         ray_parts.append(f"r{r_i + 1}({cfg.peuples[r_i]}): {trees_r}a [{' '.join(m_tags)}]{tr_txt}")
 
     reves_act = [
-        f"rang {rk}:{sl.tile_id}"
+        f"col. {rk}:{sl.tile_id}"
         for rk, sl in enumerate(obs.piste_tactiques, start=1)
         if is_reve_code(sl.code)
     ]
@@ -335,6 +325,8 @@ def _describe_board_entry_fr(state: GameState) -> str:
     ]
     rooted_cnt = len(obs.rooted_tiles)
     extras: list[str] = [f"Campement={obs.depot_sabotage_stock} Sab."]
+    if obs.vigie_ray is not None:
+        extras.append(f"Vigie=r{obs.vigie_ray + 1}({cfg.peuples[obs.vigie_ray]})")
     if gards_act:
         extras.append(f"Gardiens=[{', '.join(gards_act)}]")
     if reves_act:
@@ -345,41 +337,21 @@ def _describe_board_entry_fr(state: GameState) -> str:
 
 
 def _describe_bonus_and_patron_3_2_fr(state: GameState) -> str:
-    """Résumé lisible de l'ouverture 3.2 (pioche bonus du sac et/ou intervention du Patron)."""
+    """Résumé lisible de l'ouverture 4.1 (engagement des machines, Patron et pioche(s) bonus)."""
     if not state.paravents_ouverts:
         return "—"
     cfg = state.cfg
-    obs = state.get_observation(0)
     parts: list[str] = []
-    if obs.patron_case_this_turn == PATRON_CASE_TARGETED and obs.patron_drawer_seat is not None:
-        ps = obs.patron_drawer_seat
-        parts.append(
-            f"Le Patron Cas A sur J{ps + 1}({cfg.peuples[ps]}) : {obs.patron_extracted_count} machine(s) extraite(s)"
-        )
-    elif obs.patron_case_this_turn == PATRON_CASE_GENERAL:
-        parts.append("Le Patron Cas B (ouverture) : inspection générale de tous les rayons")
-
-    bh = obs.bonus_hand
-    if bh.has_card and bh.card is not None and bh.card != CARD_NONE:
-        if bh.card == CARD_SABOTAGE:
-            parts.append("Ouverture sac : Sabotage (sans effet)")
-        elif bh.card == CARD_ECAILLE:
-            parts.append("Ouverture sac : Écaille (sans effet)")
-        elif bh.card == CARD_PATRON:
-            if obs.patron_case_this_turn != PATRON_CASE_GENERAL:
-                parts.append("Ouverture sac : Le Patron")
-        elif 1 <= bh.card <= 2 * cfg.n_players:
-            r_b, mt_b = unpack_machine_card(bh.card)
-            m_lbl = "Abatteuse" if mt_b == MACHINE_ABATTEUSE else "Bulldozer"
-            if not bh.d1 and not bh.d2:
-                parts.append(
-                    f"Ouverture sac : {m_lbl}({cfg.peuples[r_b]}:r{r_b + 1}) [Altérée, sans jet]"
-                )
-            else:
-                parts.append(
-                    f"Ouverture sac : {m_lbl}({cfg.peuples[r_b]}:r{r_b + 1}) dés=({bh.d1},{bh.d2})->rang {bh.lecture_m}"
-                )
-    return " ; ".join(parts) if parts else "Aucune machine bonus"
+    pr = state.patron_figurine_ray
+    if pr is not None and 0 <= pr < cfg.n_players:
+        parts.append(f"Le Patron inspecte r{pr + 1}({cfg.peuples[pr]})")
+    for r_i in range(cfg.n_players):
+        for mt_i, m_lbl in ((MACHINE_ABATTEUSE, "Abatteuse"), (MACHINE_BULLDOZER, "Bulldozer")):
+            col_e = state.get_machine_engaged_col(r_i, mt_i)
+            mk_e = state.get_machine_marker_kind(r_i, mt_i)
+            if col_e > 0 and mk_e in (MARKER_PATRON_TOKEN, MARKER_PATRON_DIE):
+                parts.append(f"Patron->{m_lbl}({cfg.peuples[r_i]}:r{r_i + 1}) col. {col_e}")
+    return " ; ".join(parts) if parts else "Engagement standard"
 
 
 def _extract_turn_paravent_threats(
@@ -390,7 +362,6 @@ def _extract_turn_paravent_threats(
     n = cfg.n_players
     obs_pub = make_blind_observation(state, 0)
 
-    # Cartes encore présentes dans le sac (pour savoir ce que Le Patron Cas A extraira en 3.2)
     held_cards = {state.get_player_hand(s)[0] for s in range(n)}
     threats: list[dict[str, Any]] = []
 
@@ -400,8 +371,9 @@ def _extract_turn_paravent_threats(
         is_patron_cas_a = False
         if 1 <= card <= 2 * n:
             r_m, mt_m = unpack_machine_card(card)
-            entries_s.append((r_m, mt_m, lec))
-        elif cfg.patron_enabled and card == CARD_PATRON:
+            eff_col = lec if cfg.peuples[s] != "O" else (min(d1 or 1, d2 or 1))
+            entries_s.append((r_m, mt_m, eff_col))
+        elif card == CARD_PATRON:
             is_patron_cas_a = True
             d_hi = max(d1 or 1, d2 or 1)
             d_lo = min(d1 or 1, d2 or 1)
@@ -429,41 +401,36 @@ def _extract_turn_paravent_threats(
             pos_m, st_m, _ = state.get_machine_pos_status(r_m, mt_m)
             if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0 or state.has_machine_alteration(r_m, mt_m):
                 continue
-            t_code, _ = obs_pub.tactique_code_bugs(rk - 1)
-            on_reve = is_reve_code(t_code)
-            eff_t = rk if on_reve else t_code
-            if not is_tactique_code(eff_t):
-                continue
-            spec = cfg.tactique_spec(eff_t)
-            is_chg = is_tactique_charge(eff_t, state.tour) or is_r8_charge_at_rank_obs(
-                obs_pub, cfg, eff_t
-            )
-            eff_red = 0 if is_chg else state.get_machine_effective_rouges(r_m, mt_m)
-            raw_red, bleus_raw = state.get_machine_tokens(r_m, mt_m)
-            bleus = 0 if (is_chg and ignores_blue_in_charge_mode(cfg.charge_mode)) else bleus_raw
+            on_reve = state.get_reve_num_at_col(rk) > 0
+            adv = 1 if col_advances_towards_heart(rk) else 0
+            res_strike = resolve_v8_strike_target_obs(obs_pub, cfg, r_m, pos_m, rk)
             targets_info: list[tuple[int, int, int, bool]] = []
-            for tp in resolve_tactique_targets_obs(obs_pub, cfg, r_m, pos_m, eff_t):
-                if state.is_route_forestiere(r_m, tp):
-                    continue
-                trapped = state.get_parcel_piege(r_m, tp) == PIEGE_ACTIF
-                cur_d_i = state.get_parcel_defenseurs(r_m, tp) + state.get_parcel_insectes(r_m, tp)
-                seuil_tp = max(1, cfg.seuil_base_parcel(tp) + eff_red - bleus + spec.mod_seuil)
-                arbres_tp = state.get_parcel_arbres(r_m, tp)
-                can_hurt = is_chg or arbres_tp >= 1 or mt_m == MACHINE_BULLDOZER
-                if not trapped and can_hurt:
-                    gap = max(0, seuil_tp - cur_d_i)
-                    targets_info.append((tp, seuil_tp, gap, arbres_tp >= 1))
+            strike_ray = r_m
+            if res_strike is not None:
+                t_ray, tp, seuil_tp, _started_dr, target_is_dr = res_strike
+                strike_ray = t_ray
+                if not state.is_route_forestiere(t_ray, tp):
+                    trapped = state.get_parcel_piege(t_ray, tp) == PIEGE_ACTIF
+                    cur_d_i = state.get_parcel_defenseurs(t_ray, tp) + state.get_parcel_insectes(
+                        t_ray, tp
+                    )
+                    arbres_tp = state.get_parcel_arbres(t_ray, tp)
+                    can_hurt = target_is_dr or arbres_tp >= 1 or mt_m == MACHINE_BULLDOZER
+                    if not trapped and can_hurt:
+                        gap = max(0, seuil_tp - cur_d_i)
+                        targets_info.append((tp, seuil_tp, gap, arbres_tp >= 1))
             threats.append(
                 {
                     "owner_seat": s,
                     "ray": r_m,
+                    "strike_ray": strike_ray,
                     "m_type": mt_m,
                     "pos": pos_m,
                     "rank": rk,
                     "on_reve": on_reve,
-                    "avancee": spec.avancee,
-                    "is_charge": is_chg,
-                    "raw_rouges": raw_red,
+                    "avancee": adv,
+                    "is_charge": False,
+                    "raw_rouges": 0,
                     "is_patron_cas_a": is_patron_cas_a,
                     "targets": targets_info,
                 }
@@ -486,6 +453,7 @@ def _analyze_turn_asymmetric_interdependence(
     }
     seat_r = cfg.seat_of_peuple("R")
     croc_avail = cfg.accessories_enabled and seat_r is not None and state.get_croc_parcel() is None
+    vigie_ray = state.vigie_ray
 
     by_owner: dict[int, list[dict[str, Any]]] = {}
     for th in threats:
@@ -500,52 +468,34 @@ def _analyze_turn_asymmetric_interdependence(
 
     for owner_s, owner_threats in by_owner.items():
         peuple_o = cfg.peuples[owner_s]
-        # Capacité maximale de pions Défenseurs que `owner_s` peut poser SEUL sur un rayon `r` :
-        # `2` sur `r == owner_s` (ou si `owner_s` est Humain Tambour), `1` sinon (seulement en 2.2) !
         req_defs_total = 0
         seat_strict = False
         seat_cross_s2 = False
         seat_s3 = False
         seat_over = False
         seat_lever = False
-
-        # Ratissage public déjà présent sur le propre rayon de `owner_s` ?
         own_rat_gap = 0
-        for mt_rat in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            p_r, st_r, _ = state.get_machine_pos_status(owner_s, mt_rat)
-            if (
-                st_r == MACHINE_STATUS_RATISSAGE
-                and p_r > 0
-                and state.get_parcel_piege(owner_s, p_r) != PIEGE_ACTIF
-            ):
-                s_rat = max(
-                    1,
-                    cfg.seuil_base_parcel(p_r)
-                    + state.get_machine_effective_rouges(owner_s, mt_rat)
-                    - state.get_machine_tokens(owner_s, mt_rat)[1],
-                )
-                cur_r = state.get_parcel_defenseurs(owner_s, p_r) + state.get_parcel_insectes(
-                    owner_s, p_r
-                )
-                own_rat_gap += max(0, s_rat - cur_r)
 
         for th in owner_threats:
             targets = th["targets"]
             if not targets and th["avancee"] <= 0:
                 continue
-            r_m = int(th["ray"])
+            r_m = int(th.get("strike_ray", th["ray"]))
             on_reve = bool(th["on_reve"])
             if on_reve:
-                # Sur un Rêve non saturé, 1 Défenseur suffit à étouffer sa propre machine
                 req_defs_total += 1
                 continue
 
             sum_gap = sum(g for (_tp, _s, g, _tr) in targets)
             max_gap = max((g for (_tp, _s, g, _tr) in targets), default=0)
             req_defs_total += sum_gap
-            solo_reach_on_ray = 2 if (r_m == owner_s or peuple_o == "H") else 1
+            can_def1_on_ray = (
+                r_m == owner_s
+                or peuple_o == "H"
+                or (not cfg.probe_no_ralliement and vigie_ray == r_m)
+            )
+            solo_reach_on_ray = 2 if can_def1_on_ray else 1
 
-            # Levier partenaire existant (autre joueur pouvant poser en 2.1/2.2, Sabotage allié, Croc R)
             partner_has_lever = (n >= 2) and (
                 sum_gap <= 2 * n
                 or bool(any_partner_sabotage_in_hands - {owner_s})
@@ -557,21 +507,16 @@ def _analyze_turn_asymmetric_interdependence(
             if max_gap >= 3:
                 seat_strict = True
                 seat_s3 = True
-            elif r_m != owner_s and peuple_o != "H" and max_gap >= 2:
+            elif not can_def1_on_ray and max_gap >= 2:
                 seat_strict = True
                 seat_cross_s2 = True
             elif sum_gap > solo_reach_on_ray:
                 seat_strict = True
                 seat_over = True
             else:
-                # Cas d'atténuation sous-optimale seul vs levier spécialisé partenaire :
-                # ex. machine qui avance / possède un Rouge (Sabotage allié ou Croc allié disponible)
-                # ou frappe croisée r_m != owner_s absorbable en 2.1 par le gardien local `r_m`.
-                ally_sab = bool(any_partner_sabotage_in_hands - {owner_s}) and (
-                    int(th["raw_rouges"]) >= 1 or int(th["avancee"]) > 0
-                )
+                ally_sab = bool(any_partner_sabotage_in_hands - {owner_s}) and int(th["avancee"]) > 0
                 ally_croc = croc_avail and seat_r != owner_s and sum_gap >= 2
-                ally_ray_21 = r_m != owner_s and sum_gap >= 1 and int(th["avancee"]) > 0
+                ally_ray_21 = not can_def1_on_ray and sum_gap >= 1 and int(th["avancee"]) > 0
                 if ally_sab or ally_croc or ally_ray_21:
                     seat_lever = True
 
@@ -627,7 +572,7 @@ def _resolve_step2_c1_silo(
     de `2.1` (ne voit aucune pose des partenaires et n'émet aucun signal privé)."""
     cfg = state.cfg
     n = cfg.n_players
-    clear_step2_pending_wait(state)
+    state._continuation.clear()
     silo_scorer = make_b2_scorer(
         weights=weights,
         infer_ally_signals=False,
@@ -640,10 +585,8 @@ def _resolve_step2_c1_silo(
     planned_def1: list[tuple[Any, ...] | None] = [None] * n
     planned_chaman: list[int] = [CHAMAN_TAMBOUR] * n
     planned_duel_21: list[tuple[bool, int, int] | None] = [None] * n
-    planned_vigie_21: list[Any] = ["PASSER"] * n
     planned_def2: list[tuple[Any, ...] | None] = [None] * n
     planned_duel_22: list[tuple[bool, int, int] | None] = [None] * n
-    planned_vigie_22: list[Any] = ["PASSER"] * n
 
     def _pick_on_bubble(
         obs_b: PlayerObservation,
@@ -702,7 +645,10 @@ def _resolve_step2_c1_silo(
                 ch = select_humain_chaman_2_1(obs_1, cfg, t1)
                 planned_chaman[s] = ch
                 sim_s.set_humain_chaman_archetype(0, ch)
-            apply_step2_def1(sim_s, s, t1, check_legal=False)
+                sim_s.set_humain_chaman_archetype(
+                    1, CHAMAN_CHANT if ch == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
+                )
+            apply_step2_def1(sim_s, s, t1)
             if cfg.accessories_enabled and cfg.peuples[s] == "M" and t1[0] == "FORET":
                 rm, pm = int(t1[1]), int(t1[2])
                 idx_m = rm * MAX_P + (pm - 1)
@@ -710,13 +656,11 @@ def _resolve_step2_c1_silo(
                     bel_1.parcel_strike_prob[idx_m] >= 0.15 or obs_1.duel_state[0] == DUEL_NONE
                 )
                 planned_duel_21[s] = (ch_d, rm, pm)
-                apply_mammifere_duel_choice(sim_s, ch_d, rm, pm)
-            elif cfg.accessories_enabled and cfg.peuples[s] == "O":
-                vg1 = select_best_vigie_target(obs_1, cfg, bel_1, emit_private_signals=False)
-                planned_vigie_21[s] = vg1
-                apply_oiseau_vigie_choice(sim_s, vg1)
+                apply_mammifere_duel_choice(
+                    sim_s, s, ("POSER_DUEL_DEFI", rm, pm) if ch_d else ("PASSER",)
+                )
         else:
-            apply_step2_def1(sim_s, s, ("PASSER_IMPASSE",), check_legal=False)
+            apply_step2_def1(sim_s, s, ("PASSER_IMPASSE",))
 
         sim_s.step = STEP_2_2_DEF2
         obs_2 = sim_s.get_observation(s)
@@ -732,10 +676,6 @@ def _resolve_step2_c1_silo(
                     bel_2.parcel_strike_prob[idx_m2] >= 0.15 or obs_2.duel_state[0] == DUEL_NONE
                 )
                 planned_duel_22[s] = (ch_d2, rm2, pm2)
-            elif cfg.accessories_enabled and cfg.peuples[s] == "O" and not sim_s.get_vigie_signal()[3]:
-                planned_vigie_22[s] = select_best_vigie_target(
-                    obs_2, cfg, bel_2, emit_private_signals=False
-                )
 
     # Ordre physique neutre (urgence aveugle publique uniquement) et repli légal si case 2/2 déjà saturée
     pub_items_21 = [
@@ -770,7 +710,7 @@ def _resolve_step2_c1_silo(
                         ),
                         ("PASSER_IMPASSE",),
                     )
-                apply_step2_def1(state, s, ("PASSER_IMPASSE",), check_legal=False, telemetry=telemetry)
+                apply_step2_def1(state, s, ("PASSER_IMPASSE",), telemetry=telemetry)
                 continue
             chosen_1 = planned_def1[s]
             if chosen_1 is None or chosen_1 not in real_leg_1:
@@ -785,6 +725,9 @@ def _resolve_step2_c1_silo(
             ):
                 ch_1 = planned_chaman[s]
                 state.set_humain_chaman_archetype(0, ch_1)
+                state.set_humain_chaman_archetype(
+                    1, CHAMAN_CHANT if ch_1 == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
+                )
                 if telemetry is not None:
                     telemetry.record_player_decision(state, s)
                 if on_decision is not None:
@@ -806,39 +749,29 @@ def _resolve_step2_c1_silo(
                     ),
                     chosen_1,
                 )
-            apply_step2_def1(state, s, chosen_1, check_legal=False, telemetry=telemetry)
+            apply_step2_def1(state, s, chosen_1, telemetry=telemetry)
             if cfg.accessories_enabled and cfg.peuples[s] == "M" and chosen_1[0] == "FORET":
                 rm, pm = int(chosen_1[1]), int(chosen_1[2])
-                if not state.is_route_forestiere(rm, pm) and state.get_duel_state() != (DUEL_DEFI, rm, pm):
+                if not state.is_route_forestiere(rm, pm) and state.get_duel_parcel() != (rm, pm):
                     d21 = planned_duel_21[s]
                     ch_d = d21[0] if d21 is not None else False
+                    opt_pos = ("POSER_DUEL_DEFI", rm, pm)
+                    opt_pas = ("PASSER",)
                     if on_decision is not None:
                         on_decision(
                             state,
                             DecisionRequest(
                                 s,
                                 DEC_MAMMIFERE_DUEL_2,
-                                ("POSER_DUEL_DEFI", "PASSER"),
+                                (opt_pos, opt_pas),
                                 {"tour": state.tour, "ray": rm, "p": pm},
                             ),
-                            "POSER_DUEL_DEFI" if ch_d else "PASSER",
+                            opt_pos if ch_d else opt_pas,
                         )
-                    apply_mammifere_duel_choice(state, ch_d, rm, pm, telemetry=telemetry)
-            elif cfg.accessories_enabled and cfg.peuples[s] == "O" and not state.get_vigie_signal()[3]:
-                vg1 = planned_vigie_21[s]
-                v_opts = tuple(
-                    ["PASSER"]
-                    + [(VIGIE_KIND_RAY, r_i) for r_i in range(n)]
-                    + [(VIGIE_KIND_RANK, k_i) for k_i in range(TRACK_LEN)]
-                )
-                if on_decision is not None:
-                    on_decision(
-                        state,
-                        DecisionRequest(s, DEC_OISEAU_VIGIE_2, v_opts, {"tour": state.tour}),
-                        vg1,
+                    apply_mammifere_duel_choice(
+                        state, s, opt_pos if ch_d else opt_pas, telemetry=telemetry
                     )
-                apply_oiseau_vigie_choice(state, vg1, telemetry=telemetry)
-        advance_step2_to_2_2(state, telemetry=telemetry)
+        advance_step2_to_2_2(state)
 
     if state.step == STEP_2_2_DEF2:
         pub_items_22 = [
@@ -865,14 +798,12 @@ def _resolve_step2_c1_silo(
                         DecisionRequest(
                             s,
                             DEC_POSE_DEFENSEUR_2,
-                            (("POSER_DEFINITIF", ("PASSER_IMPASSE",)),),
+                            (("PASSER_IMPASSE",),),
                             {"tour": state.tour, "step": "2.2", "phase": "init"},
                         ),
-                        ("POSER_DEFINITIF", ("PASSER_IMPASSE",)),
+                        ("PASSER_IMPASSE",),
                     )
-                apply_step2_def2(
-                    state, s, ("POSER_DEFINITIF", ("PASSER_IMPASSE",)), check_legal=False, telemetry=telemetry
-                )
+                apply_step2_def2(state, s, ("PASSER_IMPASSE",), telemetry=telemetry)
                 continue
             chosen_2 = planned_def2[s]
             if chosen_2 is None or chosen_2 not in real_leg_2:
@@ -886,45 +817,33 @@ def _resolve_step2_c1_silo(
                     DecisionRequest(
                         s,
                         DEC_POSE_DEFENSEUR_2,
-                        tuple(("POSER_DEFINITIF", t) for t in real_leg_2),
+                        tuple(("POSER_REFLEXION", t) for t in real_leg_2),
                         {"tour": state.tour, "step": "2.2", "phase": "init"},
                     ),
-                    ("POSER_DEFINITIF", chosen_2),
+                    ("POSER_REFLEXION", chosen_2),
                 )
-            apply_step2_def2(
-                state, s, ("POSER_DEFINITIF", chosen_2), check_legal=False, telemetry=telemetry
-            )
+            apply_step2_def2(state, s, ("POSER_REFLEXION", chosen_2), telemetry=telemetry)
             if cfg.accessories_enabled and cfg.peuples[s] == "M" and chosen_2[0] == "FORET":
                 rm2, pm2 = int(chosen_2[1]), int(chosen_2[2])
-                if not state.is_route_forestiere(rm2, pm2) and state.get_duel_state() != (DUEL_DEFI, rm2, pm2):
+                if not state.is_route_forestiere(rm2, pm2) and state.get_duel_parcel() != (rm2, pm2):
                     d22 = planned_duel_22[s]
                     ch_d2 = d22[0] if d22 is not None else False
+                    opt_pos2 = ("POSER_DUEL_DEFI", rm2, pm2)
+                    opt_pas2 = ("PASSER",)
                     if on_decision is not None:
                         on_decision(
                             state,
                             DecisionRequest(
                                 s,
                                 DEC_MAMMIFERE_DUEL_2,
-                                ("POSER_DUEL_DEFI", "PASSER"),
+                                (opt_pos2, opt_pas2),
                                 {"tour": state.tour, "ray": rm2, "p": pm2},
                             ),
-                            "POSER_DUEL_DEFI" if ch_d2 else "PASSER",
+                            opt_pos2 if ch_d2 else opt_pas2,
                         )
-                    apply_mammifere_duel_choice(state, ch_d2, rm2, pm2, telemetry=telemetry)
-            elif cfg.accessories_enabled and cfg.peuples[s] == "O" and not state.get_vigie_signal()[3]:
-                vg2 = planned_vigie_22[s]
-                v_opts2 = tuple(
-                    ["PASSER"]
-                    + [(VIGIE_KIND_RAY, r_i) for r_i in range(n)]
-                    + [(VIGIE_KIND_RANK, k_i) for k_i in range(TRACK_LEN)]
-                )
-                if on_decision is not None:
-                    on_decision(
-                        state,
-                        DecisionRequest(s, DEC_OISEAU_VIGIE_2, v_opts2, {"tour": state.tour}),
-                        vg2,
+                    apply_mammifere_duel_choice(
+                        state, s, opt_pos2 if ch_d2 else opt_pas2, telemetry=telemetry
                     )
-                apply_oiseau_vigie_choice(state, vg2, telemetry=telemetry)
         if on_after_def2_init is not None:
             on_after_def2_init(state)
         finish_step2_to_3_1(state, telemetry=telemetry)
@@ -947,7 +866,7 @@ def _make_regime_chooser(
     if regime == REGIME_A:
 
         def _choose_a(st: GameState, dec: DecisionRequest) -> Any:
-            if STEP_2_1_DEF1 <= st.step < STEP_3_2_REVEAL and not st.paravents_ouverts:
+            if STEP_2_1_DEF1 <= st.step < STEP_4_1_ENGAGEMENT and not st.paravents_ouverts:
                 obs_b = make_blind_observation(st, dec.decideur)
                 return BotB2.choose(obs_b, dec, st.cfg)
             return choose_b2(st, dec)
@@ -957,7 +876,7 @@ def _make_regime_chooser(
     if regime in (REGIME_C1_PUBLIC, REGIME_C1_SILO):
 
         def _choose_c1(st: GameState, dec: DecisionRequest) -> Any:
-            if STEP_2_1_DEF1 <= st.step < STEP_3_2_REVEAL and not st.paravents_ouverts:
+            if STEP_2_1_DEF1 <= st.step < STEP_4_1_ENGAGEMENT and not st.paravents_ouverts:
                 obs_c = st.get_observation(dec.decideur)
                 return BotB2.choose(
                     obs_c,
@@ -979,7 +898,7 @@ def _simulate_turn_cuts_and_dismantles_from_3_1(
     *,
     max_steps: int = 800,
 ) -> tuple[int, int]:
-    """Mesure exactement `(trees_cut_in_step5, patron_dismantled_in_step5_3)` sur le tour courant."""
+    """Mesure exactement `(trees_cut_in_step5, patron_dismantled_in_step5_8)` sur le tour courant."""
     start_tour = sim_state.tour
     min_trees = sim_state.total_arbres_plateau()
     start_trees = min_trees
@@ -1056,10 +975,6 @@ def play_regime_game(
             mv += arbitrate_step2_gardien_reve_crn(
                 st_now,
                 chooser=chooser,
-                counterfactual_open_paravents=open_flag,
-                obs_provider=obs_prov,
-                infer_ally_signals=infer_sig,
-                emit_private_signals=emit_sig,
                 n_rollouts=gardien_reve_rollouts,
                 telemetry=trk,
             )
@@ -1067,7 +982,6 @@ def play_regime_game(
             mv += polish_open_step2_allocations(
                 st_now,
                 chooser=chooser,
-                n_rollouts=max(4, min(6, gardien_reve_rollouts or 6)),
                 telemetry=trk,
             )
         return mv
@@ -1408,7 +1322,7 @@ def play_regime_game(
                     own_reve_defs = 0
                     for s_j in range(n):
                         for d_j in (final_t1[s_j], final_t2[s_j]):
-                            if d_j == ("REVE_ACTIVATION", rk_m):
+                            if d_j in (("REVE", rk_m), ("REVE_ACTIVATION", rk_m)):
                                 if s_j == owner_s:
                                     own_reve_defs += 1
                                 else:
@@ -1421,17 +1335,18 @@ def play_regime_game(
                             cur_pre_reveal_pivotal.add(key_m)
 
                 # Parade / soutien en Forêt par un autre joueur `j != owner_s`
+                st_ray = int(th.get("strike_ray", r_m))
                 for tp, seuil_tp, _gap_init, _has_t in th["targets"]:
                     ally_f_defs = 0
                     own_f_defs = 0
                     for s_j in range(n):
                         for d_j in (final_t1[s_j], final_t2[s_j]):
-                            if d_j == ("FORET", r_m, tp):
+                            if d_j == ("FORET", st_ray, tp):
                                 if s_j == owner_s:
                                     own_f_defs += 1
                                 else:
                                     ally_f_defs += 1
-                    ins_tp = state.get_parcel_insectes(r_m, tp)
+                    ins_tp = state.get_parcel_insectes(st_ray, tp)
                     if ally_f_defs >= 1:
                         cur_pre_reveal_helped.add(key_m)
                         if key_m not in cur_forest_helped:
@@ -1441,7 +1356,7 @@ def play_regime_game(
                             cur_pre_reveal_pivotal.add(key_m)
                     if (
                         duel_st in (DUEL_DEFI, DUEL_TERRITOIRE_TENU)
-                        and duel_r == r_m
+                        and duel_r == st_ray
                         and duel_p == tp
                         and seat_m is not None
                         and seat_m != owner_s
@@ -1454,13 +1369,13 @@ def play_regime_game(
             continue
 
         choice = chooser(state, out)
-        # Traçage des interventions croisées post-ouverture (Sabotage 3.2, Croc R 3.2, effets de tuiles)
+        # Traçage des interventions croisées post-ouverture (Sabotage 4.2, Croc R 6.1, effets de tuiles)
         if cur_turn_num == state.tour and state.step >= STEP_3_1_CONSTRUCT and not state.post_early_victory:
             if collect_turn_Logs and state.paravents_ouverts and not cur_turn_reveal32_desc:
                 cur_turn_reveal32_desc = _describe_bonus_and_patron_3_2_fr(state)
             actor = out.decideur
             dtype = out.decision_type
-            if dtype == DEC_SABOTAGE_CIBLE_3_2 and isinstance(choice, tuple) and len(choice) >= 2:
+            if dtype == DEC_SABOTAGE_CIBLE_4_2 and isinstance(choice, tuple) and len(choice) >= 2:
                 tgt_m = (int(choice[0]), int(choice[1]))
                 owner_m = cur_owner_by_machine.get(tgt_m)
                 if owner_m is not None and actor != owner_m:
@@ -1472,15 +1387,20 @@ def play_regime_game(
                     cur_turn_post_actions_desc.append(
                         f"J{actor + 1}({cfg.peuples[actor]}) Sabotage->{m_lbl_s}({cfg.peuples[tgt_m[0]]}:r{tgt_m[0] + 1}) [{act_s}]"
                     )
-            elif dtype == DEC_REPTILE_POSE_CROC_3_2 and isinstance(choice, tuple) and len(choice) >= 2:
-                cr_r, cr_p = int(choice[0]), int(choice[1])
+            elif (
+                dtype == DEC_ACCALMIE_6_1
+                and isinstance(choice, tuple)
+                and len(choice) >= 3
+                and choice[0] == "POSER_CROC"
+            ):
+                cr_r, cr_p = int(choice[1]), int(choice[2])
                 for th in cur_turn_threats:
                     if (
-                        int(th["ray"]) == cr_r
+                        int(th.get("strike_ray", th["ray"])) == cr_r
                         and int(th["owner_seat"]) != actor
                         and any(tp == cr_p for (tp, _s, _g, _tr) in th["targets"])
                     ):
-                        key_cr = (cr_r, int(th["m_type"]))
+                        key_cr = (int(th["ray"]), int(th["m_type"]))
                         cur_post_reveal_helped_machines.add(key_cr)
                         cur_croc_helped_machines.add(key_cr)
                 if collect_turn_Logs:
@@ -1526,7 +1446,13 @@ def play_regime_game(
         "regime": regime,
         "tour8_score_arbres": int(out.score_arbres),
         "tour8_ratio_arbres": float(out.ratio_arbres),
-        "early_victory_achieved": edited_res.cause_fin in (CAUSE_REVE_RANG_1, CAUSE_REVEIL_GARDIENS),
+        "early_victory_achieved": edited_res.cause_fin in (
+            CAUSE_REVE_RANG_1,
+            CAUSE_REVEIL_GARDIENS,
+            CAUSE_SOMMEIL_PATRON,
+            CAUSE_EVEIL_FORET,
+            CAUSE_SOMMEIL_AND_EVEIL,
+        ),
         "turns_played": turns_played,
         "asym_player_turns": asym_player_turns,
         "asym_active_threats": asym_active_threats,
@@ -2151,13 +2077,16 @@ def _summarize_stratum_paired_records(
                 cf_str = str(row["cause_fin"])
                 if cf_str == CAUSE_TOUR_8:
                     t8_cnt += 1
-                elif cf_str == CAUSE_REVEIL_GARDIENS:
+                elif cf_str in (CAUSE_REVEIL_GARDIENS, CAUSE_EVEIL_FORET):
                     eveil_cnt += 1
-                elif cf_str == CAUSE_REVE_RANG_1:
+                elif cf_str in (CAUSE_REVE_RANG_1, CAUSE_SOMMEIL_PATRON, CAUSE_SOMMEIL_AND_EVEIL):
                     sommeil_cnt += 1
                 if bool(row.get("early_victory_achieved", False)) or cf_str in (
                     CAUSE_REVEIL_GARDIENS,
                     CAUSE_REVE_RANG_1,
+                    CAUSE_SOMMEIL_PATRON,
+                    CAUSE_EVEIL_FORET,
+                    CAUSE_SOMMEIL_AND_EVEIL,
                 ):
                     early_ach_cnt += 1
 
@@ -3167,18 +3096,9 @@ def extract_twin_coordination_traces_jsonl(
             peuples=bm.peuples,
             exp_seed=bm.exp_seed,
             rep_id=bm.rep_id,
-            reglette_profile=bm.reglette_profile,
             profil_piste=bm.profil_piste,
-            bonus_draw_mode=bm.bonus_draw_mode,
-            repousse_mode=bm.repousse_mode,
-            charge_mode=bm.charge_mode,
-            patron_enabled=bm.patron_enabled,
-            early_end_mode=bm.early_end_mode,
-            rules_preset=bm.rules_preset,
+            rules_preset=bm.rules_preset if bm.rules_preset == "V8_0" else "V8_0",
             continue_after_early_victory=False,
-            reve_recall_rank1_only=bm.reve_recall_rank1_only,
-            r7_choice_slide_or_alter=bm.r7_choice_slide_or_alter,
-            sommeil_closing_policy=bm.sommeil_closing_policy,
         )
         twin_id = f"{campaign_name}__twin{g_idx:02d}_{bm.assise_key}_r{bm.rep_id}"
         reg_runs: dict[str, dict[str, Any]] = {}
@@ -3775,11 +3695,17 @@ _CAUSE_TO_INT: dict[str, int] = {
     CAUSE_TOUR_8: 0,
     CAUSE_REVE_RANG_1: 1,
     CAUSE_REVEIL_GARDIENS: 2,
+    CAUSE_SOMMEIL_PATRON: 3,
+    CAUSE_EVEIL_FORET: 4,
+    CAUSE_SOMMEIL_AND_EVEIL: 5,
 }
 _INT_TO_CAUSE: dict[int, str] = {
     0: CAUSE_TOUR_8,
     1: CAUSE_REVE_RANG_1,
     2: CAUSE_REVEIL_GARDIENS,
+    3: CAUSE_SOMMEIL_PATRON,
+    4: CAUSE_EVEIL_FORET,
+    5: CAUSE_SOMMEIL_AND_EVEIL,
 }
 
 _COMPACT_METRIC_KEYS: tuple[str, ...] = (
@@ -3904,26 +3830,26 @@ def run_coordination_unit_pass(
     *,
     peuples: tuple[str, ...],
     mode: int,
-    reglette_profile: str,
-    tile_profiles: tuple[tuple[str, str], ...],
-    k_max: int,
-    exp_seed: int,
-    rep_start: int,
-    n_games: int,
-    assise_key: str,
-    assise_id: int,
+    reglette_profile: str = "FUMEE_CIGARE_V8_FIXE",
+    tile_profiles: tuple[tuple[str, str], ...] = (),
+    k_max: int = 4,
+    exp_seed: int = 20260800,
+    rep_start: int = 0,
+    n_games: int = 4,
+    assise_key: str = "",
+    assise_id: int = -1,
     coord_cfg: CoordinationStudyConfig,
-    profil_piste: str,
-    bonus_draw_mode: str,
-    repousse_mode: str,
-    charge_mode: str,
-    patron_enabled: bool,
-    early_end_mode: str,
-    rules_preset: str,
-    continue_after_early_victory: bool,
-    reve_recall_rank1_only: bool,
-    r7_choice_slide_or_alter: bool,
-    sommeil_closing_policy: str,
+    profil_piste: str = "P5_12233",
+    bonus_draw_mode: str = "V8_TROIS_ACTES",
+    repousse_mode: str = "V8_INHALATION_ACCALMIE",
+    charge_mode: str = "V8_FIXED_COLUMNS",
+    patron_enabled: bool = True,
+    early_end_mode: str = "V8_NID_JOKER",
+    rules_preset: str = "V8_0",
+    continue_after_early_victory: bool = False,
+    reve_recall_rank1_only: bool = False,
+    r7_choice_slide_or_alter: bool = False,
+    sommeil_closing_policy: str = "ASAP",
 ) -> dict[str, Any]:
     """Exécute les quintuplés appariés (`A`, `C1_SILO`, `C1_PUBLIC`, `C2`, `B`) sur une unité Worker.
 
@@ -3932,6 +3858,7 @@ def run_coordination_unit_pass(
     et l'invariant d'isolation garantit une identité bit-à-bit avant toute clôture anticipée.
     """
     _ = continue_after_early_victory
+    eff_preset = rules_preset if rules_preset == "V8_0" else "V8_0"
     paired_reps: list[dict[str, Any]] = []
     cand_bookmarks: list[CoordinationBookmark] = []
 
@@ -3941,22 +3868,13 @@ def run_coordination_unit_pass(
             n_players=len(peuples),
             mode=mode,
             peuples=peuples,
-            reglette_profile=reglette_profile,
             exp_seed=exp_seed,
             rep_id=rep_id,
             max_revision_passes=k_max,
             tile_profiles=tile_profiles,
             profil_piste=profil_piste,
-            bonus_draw_mode=bonus_draw_mode,
-            repousse_mode=repousse_mode,
-            charge_mode=charge_mode,
-            patron_enabled=patron_enabled,
-            early_end_mode=early_end_mode,
-            rules_preset=rules_preset,
+            rules_preset=eff_preset,
             continue_after_early_victory=False,
-            reve_recall_rank1_only=reve_recall_rank1_only,
-            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
-            sommeil_closing_policy=sommeil_closing_policy,
         )
         bundle = run_paired_coordination_bundle(
             cfg,

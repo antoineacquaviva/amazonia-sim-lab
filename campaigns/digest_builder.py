@@ -22,9 +22,8 @@ from engine.state import (
     CANONICAL_DOTATION,
     CANONICAL_P_MAX,
     CANONICAL_PROFIL_PISTE,
-    CANONICAL_REGLETTE_PROFILE,
     DEPOT_CAP,
-    MAX_SABOTAGES_FINIS,
+    RULES_PRESET_V8_0,
 )
 
 __all__ = (
@@ -242,16 +241,15 @@ def build_active_core_rules(
     else:
         chassis_canonique = {
             "profil_piste": CANONICAL_PROFIL_PISTE,
-            "reglette_profile": CANONICAL_REGLETTE_PROFILE,
+            "rules_preset": RULES_PRESET_V8_0,
             "p_max": CANONICAL_P_MAX,
             "dotation_arbres": list(CANONICAL_DOTATION),
             "arbres_par_rayon": CANONICAL_ARBRES_PAR_RAYON,
             "placement_initial_machines": "BULLDOZER_P2_ABATTEUSE_P3",
             "bulldozer_init_parcel": BULLDOZER_INIT_PARCEL,
             "abatteuse_init_parcel": ABATTEUSE_INIT_PARCEL,
-            "charge_gain": "FRAPPE_NON_PAREE",
             "depot_cap": DEPOT_CAP,
-            "max_sabotages_finis": MAX_SABOTAGES_FINIS,
+            "campement_sabotages": "N_MOINS_1",
             "piege": "PERSONNEL_ACCALMIE_SINGLE_STRIKE",
         }
 

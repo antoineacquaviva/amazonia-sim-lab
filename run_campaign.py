@@ -48,6 +48,7 @@ from campaigns.paravent_coordination import (
     summarize_coordination_study_from_db_rows,
 )
 from campaigns.referentiel_v74 import summarize_referentiel_v74_from_db_rows
+from campaigns.referentiel_v80 import summarize_referentiel_v80_from_db_rows
 from campaigns.reporting import (
     build_executive_digest,
     estimate_campaign_cost_and_duration,
@@ -4113,6 +4114,7 @@ def aggregate_campaign_duckdb(
         ("agency_study_json", "NULL AS agency_study_json"),
         ("coordination_study_json", "NULL AS coordination_study_json"),
         ("referentiel_v74_json", "NULL AS referentiel_v74_json"),
+        ("referentiel_v80_json", "NULL AS referentiel_v80_json"),
         # Colonnes diagnostiques v6.5 (parcelles intérieures 4p, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel)
         ("sum_arbres", "0 AS sum_arbres"),
         ("sum_arbres_communs", "0 AS sum_arbres_communs"),
@@ -5184,8 +5186,11 @@ def aggregate_campaign_duckdb(
     if coord_block is not None:
         digest_payload["paravent_coordination"] = coord_block
 
+    ref80_block = summarize_referentiel_v80_from_db_rows(cell_table_rows)
+    if ref80_block:
+        digest_payload["referentiel_v80"] = ref80_block
     ref74_block = summarize_referentiel_v74_from_db_rows(cell_table_rows)
-    if ref74_block is not None:
+    if ref74_block and "global_scorecard" in ref74_block:
         digest_payload["referentiel_v74"] = ref74_block
 
     traces_cfg = plan.get("extract_remarkable_traces") or {}

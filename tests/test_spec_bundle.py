@@ -19,45 +19,27 @@ def test_spec_bundle_structure_and_counts() -> None:
     assert BUNDLE_PATH.exists(), "data/spec_bundle_v6_0.json manquant"
     bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
 
-    assert bundle["meta"]["schema_version"] == "7.0.0"
-    assert bundle["meta"]["source_studio_version"] == "v7.0"
+    assert bundle["meta"]["schema_version"] == "8.0.0"
+    assert bundle["meta"]["source_studio_version"] == "v8.0"
     assert len(bundle["chassis_axes"]) == 5
-    reg_ax = next(ax for ax in bundle["chassis_axes"] if ax["key"] == "Reglette_Profile")
-    assert reg_ax["defaultVal"] == "PROFIL_A_V7"
-    assert reg_ax.get("locked") is False
+    piste_ax = next(ax for ax in bundle["chassis_axes"] if ax["key"] == "Piste_Fumee_Cigare")
+    assert piste_ax["defaultVal"] == "FUMEE_CIGARE_V8_FIXE"
     placement_ax = next(ax for ax in bundle["chassis_axes"] if ax["key"] == "Placement_Initial_Machines")
     assert placement_ax["defaultVal"] == "BULLDOZER_P2_ABATTEUSE_P3"
-    assert all(
-        ax.get("locked") is True
-        for ax in bundle["chassis_axes"]
-        if ax["key"] != "Reglette_Profile"
-    )
+    assert all(ax.get("locked") is True for ax in bundle["chassis_axes"])
 
     assert [t["id"] for t in bundle["tactiques"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
+    assert len(bundle["six_verbes_du_coeur"]) == 6
+    assert len(bundle["quatre_fenetres_tuiles"]) == 4
     assert bundle["machine_deck_rules"]["sabotage_dilution_permanente"] is True
-    assert bundle["machine_deck_rules"]["lancer_des_universel"] is True
-    assert bundle["machine_deck_rules"]["support_physique"] == "SAC_OPAQUE_JETONS_EPAIS"
+    assert bundle["machine_deck_rules"]["support_physique"] == "SAC_OPAQUE_ET_DEFAUSSE_DU_TOUR"
 
-    # Purge des fausses constantes documentaires
+    # Purge des fausses constantes documentaires & vérification Dernier Rempart / Frappe à blanc V8
     assert "arbres_coupes_max" not in bundle["machine_damage_rules"]["ABATTEUSE"]
     assert bundle["machine_damage_rules"]["ABATTEUSE"]["coupe_tous_les_arbres"] is True
-    assert bundle["machine_damage_rules"]["repousse_finale_base"] == 0
-    assert bundle["machine_damage_rules"]["seuil_parade"]["bleus_actifs_tous_modes"] == [
-        "CHARGE",
-        "ASSAUT",
-        "RATISSAGE",
-    ]
-    rat = bundle["machine_damage_rules"]["ratissage"]
-    assert rat["transition"] == "MENAGE"
-    assert rat["mode_permanent"] == "ASSAUT"
-    assert rat["tactique_imprimee"] == "RATISSAGE_SUR_PLACE"
-    assert rat["bonus_puissance_imprime"] == 0
-    assert rat["gain_jeton_rouge_physique"] == 1
-    assert rat["etouffement_quart_de_tour"] is True
-    assert "traite_comme_jeton_rouge_a_tous_egards" not in rat
-
-    assert bundle["reglette_tactiques_reversible"]["acte_1_charge_cases"] == [1, 2, 3]
-    assert bundle["reglette_tactiques_reversible"]["acte_2_charge_cases"] == [4, 5, 6]
+    assert bundle["machine_damage_rules"]["ABATTEUSE"]["coupe_rase_sur_dernier_rempart"] is True
+    assert bundle["machine_damage_rules"]["dernier_rempart_mode"] == "DYNAMIQUE_COUPE_RASE"
+    assert bundle["machine_damage_rules"]["frappe_a_blanc_abatteuse"] is True
     assert bundle["piste_gardiens"]["ordre_gauche_droite"] == [
         "SABOTAGE",
         "REVE",

@@ -1,4 +1,4 @@
-"""État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (v7.0)."""
+"""État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (Cœur V8.0 scellé)."""
 
 from __future__ import annotations
 
@@ -6,24 +6,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, ClassVar, NamedTuple
 
-from engine.rng import SRC_MACHINE_SHUFFLE, rand_below, rand_u64
+from engine.rng import SRC_MACHINE_SHUFFLE, shuffle_deterministic
 
 __all__ = (
     "ABATTEUSE_INIT_PARCEL",
     "ANIMAUX_SAUVAGES",
+    "BAG_CAPACITY",
     "BONUS_DICE_ENTITY_ID",
-    "BONUS_DRAW_1D6",
-    "BONUS_DRAW_MAX_2D6",
-    "BONUS_DRAW_MODES",
-    "BONUS_DRAW_NONE",
-    "BONUS_SEAT",
     "BUF_CAPACITY",
     "BULLDOZER_INIT_PARCEL",
+    "CAMPEMENT_CAP",
     "CANONICAL_ARBRES_PAR_RAYON",
     "CANONICAL_DOTATION",
     "CANONICAL_PROFIL_PISTE",
     "CANONICAL_P_MAX",
-    "CANONICAL_REGLETTE_PROFILE",
     "CARD_ECAILLE",
     "CARD_NONE",
     "CARD_PATRON",
@@ -31,29 +27,25 @@ __all__ = (
     "CHAMAN_CHANT",
     "CHAMAN_NONE",
     "CHAMAN_TAMBOUR",
-    "CHARGE_MODES",
-    "CHARGE_MODE_SYSTEMATIC",
-    "CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED",
-    "CHARGE_MODE_V7_0",
-    "DECK_SLOTS_CAPACITY",
+    "DEFAULT_ALTERATIONS_CAP",
+    "DEFAULT_ESSAIM_CAP",
     "DEPOT_CAP",
+    "DISCARD_CAPACITY",
+    "DUEL_ACTIF",
     "DUEL_DEFI",
     "DUEL_NONE",
     "DUEL_TERRITOIRE_TENU",
     "EARLY_CLOSURE_EVEIL",
     "EARLY_CLOSURE_NONE",
     "EARLY_CLOSURE_SOMMEIL",
-    "EARLY_END_MODES",
-    "EARLY_END_V7_0",
-    "EARLY_END_V7_3",
-    "EARLY_END_V7_4_INTEGRAL",
-    "EARLY_END_V7_4_UNIFIED",
+    "EARLY_CLOSURE_SOMMEIL_AND_EVEIL",
     "FACE_DEFINITIF",
     "FACE_REFLEXION",
     "FACE_VIDE",
     "FAMILLE_CROISSANCE",
     "FAMILLE_GARDIEN",
     "FAMILLE_REVE",
+    "FUMEE_CIGARE_V8_FIXE",
     "GARDIEN_ALLOWED_ICONS",
     "GUARDIAN_ICONS_ORDER",
     "LISIERE_ABSENT",
@@ -65,60 +57,50 @@ __all__ = (
     "MACHINE_STATUS_NORMAL",
     "MACHINE_STATUS_RATISSAGE",
     "MACHINE_STATUS_RETIRED",
+    "MARKER_MACHINE_TOKEN",
+    "MARKER_NONE",
+    "MARKER_PATRON_DIE",
+    "MARKER_PATRON_TOKEN",
     "MATRICE_PAIRES",
-    "MAX_ECAILLES",
     "MAX_N",
     "MAX_P",
-    "MAX_SABOTAGES_FINIS",
     "MIN_FREE_RESERVE_BYTES",
     "PATRON_CASE_GENERAL",
     "PATRON_CASE_NONE",
     "PATRON_CASE_TARGETED",
-    "PATRON_EXTRA_SEAT",
     "PEUPLES_ONIRIQUES",
     "PEUPLES_ORDER",
     "PEUPLE_DRAW_PRIORITY",
     "PEUPLE_TO_ID",
-    "PFLAG_AUTO_PARADE_ONCE",
-    "PFLAG_MATAMATA_MARK",
-    "PFLAG_SANCTUAIRE_SOUCHE",
     "PIEGE_ACTIF",
     "PIEGE_AUCUN",
-    "PROFIL_A_V7",
-    "PROFIL_B_MEDIAN",
-    "PROFIL_C_V65",
-    "PROFIL_PISTE_P4_1233",
-    "PROFIL_PISTE_P5_12223",
     "PROFIL_PISTE_P5_12233",
     "PROFIL_PISTE_SPECS",
-    "RATISSAGE_TACTIQUE_SPEC",
-    "REGLETTE_PROFILES",
-    "REPOUSSE_MODES",
-    "REPOUSSE_MODE_FREE_6_1",
-    "REPOUSSE_MODE_PAID_2DEF",
     "RULES_PRESETS",
-    "RULES_PRESET_NONE",
-    "RULES_PRESET_V7_3",
-    "RULES_PRESET_V7_4",
-    "RULES_PRESET_V7_4_INTEGRAL",
-    "RULES_PRESET_V7_4_UNIFIED",
-    "SOMMEIL_CLOSING_ASAP",
-    "SOMMEIL_CLOSING_MAX_TREES",
-    "SOMMEIL_CLOSING_POLICIES",
+    "RULES_PRESET_V8_0",
     "STATE_BUF_SIZE",
+    "STEP_0_SETUP",
     "STEP_1_2_DEAL",
     "STEP_1_3_DICE",
+    "STEP_1_4_VIGIE",
     "STEP_2_1_DEF1",
     "STEP_2_2_DEF2",
     "STEP_3_1_CONSTRUCT",
     "STEP_3_2_REVEAL",
+    "STEP_4_1_ENGAGEMENT",
     "STEP_4_2_NIDS",
+    "STEP_4_2_SABOTAGES",
+    "STEP_4_3_ESSAIM",
+    "STEP_4_4_REVES",
+    "STEP_5_1_ATTACKS",
     "STEP_5_1_TACTIQUES",
-    "STEP_5_2_RATISSAGE",
     "STEP_5_3_END_CHECK",
+    "STEP_6_1_ACCALMIE",
     "STEP_6_1_ENRACINEMENT",
+    "STEP_6_2_BILAN",
     "STEP_6_2_EVOLUTION",
     "STEP_6_3_END_TURN",
+    "STEP_6_3_MENAGE",
     "STEP_GAME_OVER",
     "SYNERGY_META",
     "TACTIQUES_SPEC",
@@ -131,7 +113,6 @@ __all__ = (
     "TRIG_PIEGEAGE",
     "TRIG_REVE",
     "TRIG_SABOTAGE",
-    "VIGIE_KIND_RANK",
     "VIGIE_KIND_RAY",
     "GameConfig",
     "GameState",
@@ -143,138 +124,72 @@ __all__ = (
     "PlayerObservation",
     "TactiqueSlotObs",
     "TactiqueSpec",
+    "act_of_tour",
+    "bonus_draws_for_tour",
     "code_to_tile_id",
+    "col_advances_towards_heart",
+    "col_has_seuil_plus_one",
     "get_layout_report",
-    "ignores_blue_in_charge_mode",
-    "is_act2_tour",
-    "is_eveil_rooted_mode",
     "is_reve_code",
-    "is_systematic_charge_mode",
-    "is_tactique_charge",
     "is_tactique_code",
-    "is_v7_4_early_end_mode",
     "machine_card_code",
-    "machine_threat_key_3_2",
-    "resolve_reve_rank_cancellations",
     "slot_id_to_once_index",
-    "tactique_mode_for_rank",
     "tile_id_to_code",
     "unpack_machine_card",
 )
 
-STATE_BUF_SIZE: int = 384  # 6 cache lines de 64 octets
+STATE_BUF_SIZE: int = 384  # 6 lignes de cache de 64 octets
 BUF_CAPACITY: int = STATE_BUF_SIZE
 MIN_FREE_RESERVE_BYTES: int = 32
 MAX_N: int = 6
-MAX_P: int = 5  # Stride fixe du buffer 384B (préserve l'indexation r * MAX_P + (p - 1))
+MAX_P: int = 5
 NUM_PARCELS: int = MAX_N * MAX_P  # 30
 NUM_SYNERGY_SLOTS: int = 2 * MAX_N  # 12
 NUM_MACHINES: int = 2 * MAX_N  # 12
-NUM_NIDS: int = 5  # M1..M5
+NUM_NIDS: int = 5
 TRACK_LEN: int = 6
-DECK_SLOTS_CAPACITY: int = 64  # 32 octets * 2 nibbles
+BAG_CAPACITY: int = 24  # Max théorique V8 : 12 Machines + 6 Sabotages + 1 Patron = 19 <= 24
+DISCARD_CAPACITY: int = 24
 
-# Châssis canonique par défaut v7.0 (P5_12233 : 11×N) & variantes d'exploration v7.1/v7.2
+# Châssis canonique V8.0 (P5_12233 : 1-2-2-3-3, 11×N)
 PROFIL_PISTE_P5_12233: str = "P5_12233"
-PROFIL_PISTE_P5_12223: str = "P5_12223"
-PROFIL_PISTE_P4_1233: str = "P4_1233"
 PROFIL_PISTE_SPECS: dict[str, tuple[int, ...]] = {
     PROFIL_PISTE_P5_12233: (1, 2, 2, 3, 3),
-    PROFIL_PISTE_P5_12223: (1, 2, 2, 2, 3),
-    PROFIL_PISTE_P4_1233: (1, 2, 3, 3),
 }
 CANONICAL_PROFIL_PISTE: str = PROFIL_PISTE_P5_12233
 CANONICAL_P_MAX: int = 5
-CANONICAL_DOTATION: tuple[int, ...] = (1, 2, 2, 3, 3)
-CANONICAL_ARBRES_PAR_RAYON: int = 11
+CANONICAL_DOTATION: tuple[int, ...] = PROFIL_PISTE_SPECS[CANONICAL_PROFIL_PISTE]
+CANONICAL_ARBRES_PAR_RAYON: int = sum(CANONICAL_DOTATION)  # 11
 BULLDOZER_INIT_PARCEL: int = 2
 ABATTEUSE_INIT_PARCEL: int = 3
 
-# Régimes optionnels de pioche d'attaque bonus par tour (v7.1/v7.2 Sandbox)
-BONUS_DRAW_NONE: str = "NONE"
-BONUS_DRAW_1D6: str = "1D6"
-BONUS_DRAW_MAX_2D6: str = "MAX_2D6"
-BONUS_DRAW_MODES: tuple[str, ...] = (
-    BONUS_DRAW_NONE,
-    BONUS_DRAW_1D6,
-    BONUS_DRAW_MAX_2D6,
-)
-BONUS_SEAT: int = MAX_N  # Emplacement virtuel (indice 6) du jeton d'attaque bonus
-BONUS_DICE_ENTITY_ID: int = MAX_N  # Entité RNG dédiée (préserve le CRN des sièges 0..5)
-PATRON_EXTRA_SEAT: int = MAX_N + 1  # Emplacement virtuel (indice 7) du 2e engin extrait par Le Patron
+DEFAULT_ALTERATIONS_CAP: int = 3
+DEFAULT_ESSAIM_CAP: int = 5
+CAMPEMENT_CAP: int = 2
+DEPOT_CAP: int = CAMPEMENT_CAP
 
-# Régimes optionnels de rappel en Repousse (v7.2 Sandbox : gratuit au ménage 6.1 par défaut vs payant à 2 Défenseurs en 3.1)
-REPOUSSE_MODE_FREE_6_1: str = "FREE_6_1"
-REPOUSSE_MODE_PAID_2DEF: str = "PAID_2DEF"
-REPOUSSE_MODES: tuple[str, ...] = (
-    REPOUSSE_MODE_FREE_6_1,
-    REPOUSSE_MODE_PAID_2DEF,
-)
+# Ordre universel fixe des Peuples en V8 (§ 1.3) : M -> R -> H -> E -> I -> O
+PEUPLES_ORDER: tuple[str, ...] = ("M", "R", "H", "E", "I", "O")
+PEUPLE_DRAW_PRIORITY: dict[str, int] = {"M": 0, "R": 1, "H": 2, "E": 3, "I": 4, "O": 5}
+# Identifiants fixes de flux RNG par Peuple (invariants aux rotations et miroirs chiraux)
+PEUPLE_TO_ID: dict[str, int] = {"M": 0, "R": 1, "O": 2, "H": 3, "E": 4, "I": 5}
+BONUS_DICE_ENTITY_ID: int = 6
 
-# Régimes optionnels de dynamique Rouge / Bleu en Mode Charge (v7.2 Sandbox)
-CHARGE_MODE_V7_0: str = "CHARGE_V7_0"
-CHARGE_MODE_SYSTEMATIC: str = "CHARGE_SYSTEMATIC"
-CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED: str = "CHARGE_SYSTEMATIC_PURE_ENGRAVED"
-CHARGE_MODES: tuple[str, ...] = (
-    CHARGE_MODE_V7_0,
-    CHARGE_MODE_SYSTEMATIC,
-    CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED,
-)
+ANIMAUX_SAUVAGES: frozenset[str] = frozenset(("M", "R", "O"))
+PEUPLES_ONIRIQUES: frozenset[str] = frozenset(("H", "E"))
 
-# Régimes de fins anticipées et préréglages complets (v7.3 : Sommeil piste 100 % ; v7.4 : Sommeil Repousse au rang 1)
-EARLY_END_V7_0: str = "V7_0"
-EARLY_END_V7_3: str = "V7_3"
-EARLY_END_V7_4_INTEGRAL: str = "V7_4_INTEGRAL"
-EARLY_END_V7_4_UNIFIED: str = "V7_4_UNIFIED"
-EARLY_END_MODES: tuple[str, ...] = (
-    EARLY_END_V7_0,
-    EARLY_END_V7_3,
-    EARLY_END_V7_4_INTEGRAL,
-    EARLY_END_V7_4_UNIFIED,
-)
-RULES_PRESET_NONE: str = "NONE"
-RULES_PRESET_V7_3: str = "V7_3"
-RULES_PRESET_V7_4: str = "V7_4"
-RULES_PRESET_V7_4_INTEGRAL: str = "V7_4_INTEGRAL"
-RULES_PRESET_V7_4_UNIFIED: str = "V7_4_UNIFIED"
-RULES_PRESETS: tuple[str, ...] = (
-    RULES_PRESET_NONE,
-    RULES_PRESET_V7_3,
-    RULES_PRESET_V7_4,
-    RULES_PRESET_V7_4_INTEGRAL,
-    RULES_PRESET_V7_4_UNIFIED,
-)
+FAMILLE_GARDIEN: str = "GARDIEN"
+FAMILLE_REVE: str = "REVE"
+FAMILLE_CROISSANCE: str = "CROISSANCE"
 
-# Politique bot de clôture sur le dernier rappel de Rêve déclenchant Le Sommeil v7.4
-SOMMEIL_CLOSING_ASAP: str = "ASAP"
-SOMMEIL_CLOSING_MAX_TREES: str = "MAX_TREES"
-SOMMEIL_CLOSING_POLICIES: tuple[str, ...] = (
-    SOMMEIL_CLOSING_ASAP,
-    SOMMEIL_CLOSING_MAX_TREES,
-)
-
-# Cas d'inspection du jeton spécial « Le Patron » (v7.3)
-PATRON_CASE_NONE: int = 0
-PATRON_CASE_TARGETED: int = 1
-PATRON_CASE_GENERAL: int = 2
-
-# Codes d'instantané d'horizon édité lors d'une poursuite artificielle jusqu'au Tour 8
-EARLY_CLOSURE_NONE: int = 0
-EARLY_CLOSURE_SOMMEIL: int = 1
-EARLY_CLOSURE_EVEIL: int = 2
-
-# Dotation finie Sabotages & Dépôt de Sabotage (INV-04)
-MAX_SABOTAGES_FINIS: int = 4
-DEPOT_CAP: int = 2
-MAX_ECAILLES: int = 4
-
-# Piste-horloge des Gardiens v7.0 : 6 icônes directes sans pari (Aube | Bataille, INV-10)
+# Icônes de La Piste des Gardiens (§ 5.4)
 TRIG_SABOTAGE: int = 1
 TRIG_REVE: int = 2
 TRIG_INSECTE: int = 3
 TRIG_PIEGEAGE: int = 4
 TRIG_PARADE: int = 5
 TRIG_ALERTE: int = 6
+
 GUARDIAN_ICONS_ORDER: tuple[str, ...] = (
     "SABOTAGE",
     "REVE",
@@ -284,7 +199,6 @@ GUARDIAN_ICONS_ORDER: tuple[str, ...] = (
     "ALERTE",
 )
 
-# Icônes d'accueil autorisées sur la Piste-horloge (11 fixes + 4 passerelles Aube | Bataille)
 GARDIEN_ALLOWED_ICONS: dict[str, tuple[int, ...]] = {
     "G1": (TRIG_PARADE,),
     "G2": (TRIG_PIEGEAGE,),
@@ -303,128 +217,6 @@ GARDIEN_ALLOWED_ICONS: dict[str, tuple[int, ...]] = {
     "G15": (TRIG_INSECTE, TRIG_PARADE),
 }
 
-# Versos Repousse sans texte des 30 tuiles : (motif, peuple_origine, peuple_voisin)
-TILE_REPOUSSE_SPEC: dict[str, tuple[str, str, str]] = {
-    "G1": ("[2]", "M", "R"),
-    "G2": ("[1]", "R", "M"),
-    "G3": ("[1+1]", "M", "O"),
-    "G4": ("[1]", "O", "M"),
-    "G5": ("[1+1]", "R", "O"),
-    "G6": ("[1+1]", "O", "R"),
-    "G7": ("[1]", "M", "H"),
-    "G8": ("[1+1]", "M", "E"),
-    "G9": ("[2]", "R", "H"),
-    "G10": ("[1]", "R", "E"),
-    "G11": ("[1+1]", "O", "H"),
-    "G12": ("[1]", "O", "E"),
-    "G13": ("[1]", "M", "I"),
-    "G14": ("[1+1]", "R", "I"),
-    "G15": ("[2]", "O", "I"),
-    "R1": ("[1+1]", "H", "E"),
-    "R2": ("[1]", "E", "H"),
-    "R3": ("[2]", "H", "M"),
-    "R4": ("[1]", "H", "R"),
-    "R5": ("[1]", "H", "O"),
-    "R6": ("[1+1]", "H", "I"),
-    "R7": ("[1+1]", "E", "M"),
-    "R8": ("[1+1]", "E", "R"),
-    "R9": ("[2]", "E", "O"),
-    "R10": ("[1]", "E", "I"),
-    "M1": ("[1+1]", "I", "M"),
-    "M2": ("[1]", "I", "R"),
-    "M3": ("[1]", "I", "O"),
-    "M4": ("[1+1]", "I", "H"),
-    "M5": ("[2]", "I", "E"),
-}
-
-# Bitmasks transitoires par parcelle (conservés à 0 en v7.0 pour audit mem_debt == 0)
-PFLAG_SANCTUAIRE_SOUCHE: int = 1 << 0
-PFLAG_MATAMATA_MARK: int = 1 << 1
-PFLAG_AUTO_PARADE_ONCE: int = 1 << 2
-
-# Types de machines par rayon
-MACHINE_ABATTEUSE: int = 0
-MACHINE_BULLDOZER: int = 1
-
-# Statuts machine (pion double face : Normal / Ratissage ; ou Retirée)
-MACHINE_STATUS_NORMAL: int = 0
-MACHINE_STATUS_RATISSAGE: int = 1
-MACHINE_STATUS_RETIRED: int = 2
-
-# États des pièges personnels sur parcelle Forêt (1 par rayon, SINGLE_STRIKE)
-PIEGE_AUCUN: int = 0
-PIEGE_ACTIF: int = 1
-
-# Faces des Défenseurs en Étape 2
-FACE_VIDE: int = 0
-FACE_REFLEXION: int = 1
-FACE_DEFINITIF: int = 2
-
-# Accessoires 3 + 3 épurés v7.0 (H Tambour/Chant, M Duel, O Vigie sans polarité, E Altération, R 4 Écailles + Croc, I Essaim)
-CHAMAN_NONE: int = 0
-CHAMAN_TAMBOUR: int = 1
-CHAMAN_CHANT: int = 2
-
-DUEL_NONE: int = 0
-DUEL_DEFI: int = 1
-DUEL_TERRITOIRE_TENU: int = 2
-
-VIGIE_KIND_RAY: int = 0
-VIGIE_KIND_RANK: int = 1
-
-# États des tuiles de Synergie en frontière
-LISIERE_ABSENT: int = 0
-LISIERE_UNCONSTRUCTED: int = 1
-LISIERE_CONSTRUCTED: int = 2
-LISIERE_ROOTED: int = 3
-
-# Familles de tuiles de Synergie
-FAMILLE_GARDIEN: str = "GARDIEN"
-FAMILLE_REVE: str = "REVE"
-FAMILLE_CROISSANCE: str = "CROISSANCE"
-
-# Codes jetons du sac opaque (4 bits : 0..15 ; main masquée autrui encodée sur 0xFFFF)
-CARD_NONE: int = 0
-# 1..12 = machine (ray * 2 + m_type + 1)
-CARD_SABOTAGE: int = 13
-CARD_ECAILLE: int = 14
-CARD_PATRON: int = 15  # Jeton unique « Le Patron » (v7.3 : dès le Tour 1, retourne au sac au Ménage)
-
-# Codes tuiles sur la Réglette des Tactiques / Rêves
-# 1..6 = T1..T6 ; 101..110 = R1..R10
-TILE_R_BASE: int = 100
-
-# Étapes et sous-étapes de la machine à états v7.0 (6 étapes : 0 Furtivité 4.1)
-STEP_1_2_DEAL: int = 12
-STEP_1_3_DICE: int = 13
-STEP_2_1_DEF1: int = 21
-STEP_2_2_DEF2: int = 22
-STEP_3_1_CONSTRUCT: int = 31
-STEP_3_2_REVEAL: int = 32
-STEP_4_2_NIDS: int = 42
-STEP_5_1_TACTIQUES: int = 51
-STEP_5_2_RATISSAGE: int = 52
-STEP_5_3_END_CHECK: int = 53
-STEP_6_1_ENRACINEMENT: int = 61
-STEP_6_2_EVOLUTION: int = 62
-STEP_6_3_END_TURN: int = 63
-STEP_GAME_OVER: int = 99
-
-# Bits de FLAGS (octet d'état global)
-_FLAG_PARAVENTS_OUVERTS: int = 1 << 0
-_FLAG_STEP2_LOCKED: int = 1 << 1
-_FLAG_REPOUSSE_APPLIED: int = 1 << 2
-_FLAG_POST_EARLY_VICTORY: int = 1 << 3
-
-# Peuples canoniques (0..5), Animaux Sauvages (M/R/O) et Peuples Oniriques (H/E)
-PEUPLES_ORDER: tuple[str, ...] = ("M", "R", "O", "H", "E", "I")
-ANIMAUX_SAUVAGES: frozenset[str] = frozenset(("M", "R", "O"))
-PEUPLES_ONIRIQUES: frozenset[str] = frozenset(("H", "E"))
-PEUPLE_TO_ID: dict[str, int] = {code: idx for idx, code in enumerate(PEUPLES_ORDER)}
-# Ordre déterministe de départage en pénurie (INV-04 : M, R, H, E, I puis toujours O en dernier)
-PEUPLE_DRAW_PRIORITY: dict[str, int] = {"M": 0, "R": 1, "H": 2, "E": 3, "I": 4, "O": 5}
-
-# Matrice canonique des paires adjacentes
 MATRICE_PAIRES: dict[str, tuple[str, str]] = {
     "M_R": ("G1", "G2"),
     "R_M": ("G2", "G1"),
@@ -458,7 +250,6 @@ MATRICE_PAIRES: dict[str, tuple[str, str]] = {
     "I_E": ("M5", "R10"),
 }
 
-# Métadonnées structurelles des 30 emplacements de Synergie : (famille, peuple_origine, num_interne)
 SYNERGY_META: dict[str, tuple[str, str, int]] = {
     "G1": (FAMILLE_GARDIEN, "M", 1),
     "G2": (FAMILLE_GARDIEN, "R", 2),
@@ -492,108 +283,92 @@ SYNERGY_META: dict[str, tuple[str, str, int]] = {
     "M5": (FAMILLE_CROISSANCE, "I", 5),
 }
 
+TILE_REPOUSSE_SPEC: dict[str, tuple[str, str, str]] = {
+    "G1": ("[2]", "M", "R"),
+    "G2": ("[1]", "R", "M"),
+    "G3": ("[1+1]", "M", "O"),
+    "G4": ("[1]", "O", "M"),
+    "G5": ("[1+1]", "R", "O"),
+    "G6": ("[1+1]", "O", "R"),
+    "G7": ("[1]", "M", "H"),
+    "G8": ("[1+1]", "M", "E"),
+    "G9": ("[2]", "R", "H"),
+    "G10": ("[1]", "R", "E"),
+    "G11": ("[1+1]", "O", "H"),
+    "G12": ("[1]", "O", "E"),
+    "G13": ("[1]", "M", "I"),
+    "G14": ("[1+1]", "R", "I"),
+    "G15": ("[2]", "O", "I"),
+    "R1": ("[1+1]", "H", "E"),
+    "R2": ("[1]", "E", "H"),
+    "R3": ("[2]", "H", "M"),
+    "R4": ("[1]", "H", "R"),
+    "R5": ("[1]", "H", "O"),
+    "R6": ("[1+1]", "H", "I"),
+    "R7": ("[1+1]", "E", "M"),
+    "R8": ("[1+1]", "E", "R"),
+    "R9": ("[2]", "E", "O"),
+    "R10": ("[1]", "E", "I"),
+    "M1": ("[1+1]", "I", "M"),
+    "M2": ("[1]", "I", "R"),
+    "M3": ("[1]", "I", "O"),
+    "M4": ("[1+1]", "I", "H"),
+    "M5": ("[2]", "I", "E"),
+}
+
 
 @dataclass(frozen=True, slots=True)
 class TactiqueSpec:
-    """Profil structurel immuable d'une case Tactique T1..T6."""
+    """Spécification immuable d'une colonne de La fumée du cigare (1..6, § 4.2)."""
 
     code: int
     tile_id: str
+    nom_officiel: str
     cibles: tuple[str, ...]
     avancee: int
     gain_rouge: int
     mod_seuil: int
-    est_ratissage_profil: bool
+    debordement: str  # "AUCUN" | "HORAIRE" | "ANTIHORAIRE"
+    est_ratissage_profil: bool = False
 
 
-# Les 3 profils de Réglette commutables v7.0 (comparatif A/B/C à graines appariées)
-PROFIL_A_V7: str = "PROFIL_A_V7"
-PROFIL_B_MEDIAN: str = "PROFIL_B_MEDIAN"
-PROFIL_C_V65: str = "PROFIL_C_V65"
-CANONICAL_REGLETTE_PROFILE: str = PROFIL_A_V7
+FUMEE_CIGARE_V8_FIXE: str = "FUMEE_CIGARE_V8_FIXE"
 
-REGLETTE_PROFILES: dict[str, dict[int, TactiqueSpec]] = {
-    # Profil A (défaut v7.0) : 1/4 Sur place · 2/5 Derrière · 3/6 Devant (+ avancée)
-    PROFIL_A_V7: {
-        1: TactiqueSpec(1, "T1", ("SUR_PLACE",), 0, 0, 0, False),
-        2: TactiqueSpec(2, "T2", ("DERRIERE",), 0, 0, 0, False),
-        3: TactiqueSpec(3, "T3", ("DEVANT",), 1, 0, 0, False),
-        4: TactiqueSpec(4, "T4", ("SUR_PLACE",), 0, 0, 0, False),
-        5: TactiqueSpec(5, "T5", ("DERRIERE",), 0, 0, 0, False),
-        6: TactiqueSpec(6, "T6", ("DEVANT",), 1, 0, 0, False),
-    },
-    # Profil B (médian) : 1/4 Sur place · 2/5 Devant (+ avancée) · 3/6 Derrière
-    PROFIL_B_MEDIAN: {
-        1: TactiqueSpec(1, "T1", ("SUR_PLACE",), 0, 0, 0, False),
-        2: TactiqueSpec(2, "T2", ("DEVANT",), 1, 0, 0, False),
-        3: TactiqueSpec(3, "T3", ("DERRIERE",), 0, 0, 0, False),
-        4: TactiqueSpec(4, "T4", ("SUR_PLACE",), 0, 0, 0, False),
-        5: TactiqueSpec(5, "T5", ("DEVANT",), 1, 0, 0, False),
-        6: TactiqueSpec(6, "T6", ("DERRIERE",), 0, 0, 0, False),
-    },
-    # Profil C (historique v6.5) : 1/4 Devant (+ avancée) · 2/5 Sur place · 3/6 Derrière
-    PROFIL_C_V65: {
-        1: TactiqueSpec(1, "T1", ("DEVANT",), 1, 0, 0, False),
-        2: TactiqueSpec(2, "T2", ("SUR_PLACE",), 0, 0, 0, False),
-        3: TactiqueSpec(3, "T3", ("DERRIERE",), 0, 0, 0, False),
-        4: TactiqueSpec(4, "T4", ("DEVANT",), 1, 0, 0, False),
-        5: TactiqueSpec(5, "T5", ("SUR_PLACE",), 0, 0, 0, False),
-        6: TactiqueSpec(6, "T6", ("DERRIERE",), 0, 0, 0, False),
-    },
+TACTIQUES_SPEC: dict[int, TactiqueSpec] = {
+    1: TactiqueSpec(1, "T1", "Enfoncement", ("SUR_PLACE",), 1, 0, 0, "AUCUN", False),
+    2: TactiqueSpec(2, "T2", "Incursion (↻)", ("DEVANT",), 1, 0, 0, "HORAIRE", False),
+    3: TactiqueSpec(3, "T3", "Revers", ("DERRIERE",), 0, 0, 1, "AUCUN", False),
+    4: TactiqueSpec(4, "T4", "Pilonnage", ("SUR_PLACE",), 0, 0, 1, "AUCUN", False),
+    5: TactiqueSpec(5, "T5", "Incursion (↺)", ("DEVANT",), 1, 0, 0, "ANTIHORAIRE", False),
+    6: TactiqueSpec(6, "T6", "Pilonnage", ("SUR_PLACE",), 0, 0, 1, "AUCUN", False),
 }
 
-# Alias canonique par défaut (Profil A v7.0)
-TACTIQUES_SPEC: dict[int, TactiqueSpec] = REGLETTE_PROFILES[CANONICAL_REGLETTE_PROFILE]
 
-# Profil Ratissage : détaché de la réglette, en mode ASSAUT permanent (Sur place, mod_seuil=0)
-RATISSAGE_TACTIQUE_SPEC: TactiqueSpec = TactiqueSpec(
-    0, "RATISSAGE", ("SUR_PLACE",), 0, 0, 0, True
-)
+def col_has_seuil_plus_one(col_1_6: int) -> bool:
+    """Vrai en colonnes 3, 4 et 6 (Revers, Pilonnages : +1 au Seuil, § 4.3)."""
+    return col_1_6 in (3, 4, 6)
 
 
-def is_act2_tour(tour: int) -> bool:
-    """Retourne True à partir du Tour 5 (Acte 2, Face B de la bandelette d'Acte)."""
-    return tour >= 5
+def col_advances_towards_heart(col_1_6: int) -> bool:
+    """Vrai en colonnes 1, 2 et 5 (Enfoncement, Incursions : avancée +1 hors Dernier Rempart initial, § 4.2)."""
+    return col_1_6 in (1, 2, 5)
 
 
-def is_tactique_charge(rank_1_6: int, tour: int) -> bool:
-    """Retourne True si la case `1..6` est en mode CHARGE au tour donné (bandelette d'Acte).
-
-    - Acte 1 (Tours 1–4, Face A) : cases 1, 2, 3 = CHARGE ; cases 4, 5, 6 = ASSAUT.
-    - Acte 2 (Tours 5–8, Face B) : cases 1, 2, 3 = ASSAUT ; cases 4, 5, 6 = CHARGE.
-    """
-    if not (1 <= rank_1_6 <= TRACK_LEN):
-        return False
-    if tour >= 5:
-        return rank_1_6 >= 4
-    return rank_1_6 <= 3
+def act_of_tour(tour: int) -> int:
+    """Retourne l'Acte V8 (1 = Confrontation T1 ; 2 = Le Patron T2–5 ; 3 = L'Assaut T6–8, § 5.3)."""
+    if tour <= 1:
+        return 1
+    if tour <= 5:
+        return 2
+    return 3
 
 
-def tactique_mode_for_rank(rank_1_6: int, tour: int) -> str:
-    """Retourne 'CHARGE' ou 'ASSAUT' pour la case `1..6` au tour donné."""
-    return "CHARGE" if is_tactique_charge(rank_1_6, tour) else "ASSAUT"
+def bonus_draws_for_tour(tour: int) -> int:
+    """Nombre de tirages bonus au Temps 1b : 1 aux Tours 1–5, 2 aux Tours 6–8 (§ 5.3)."""
+    return 2 if tour >= 6 else 1
 
 
-def is_systematic_charge_mode(charge_mode: str) -> bool:
-    """Vrai si toute frappe réelle en Mode Charge octroie +1 Rouge même parée ou piégée (v7.2)."""
-    return charge_mode in (CHARGE_MODE_SYSTEMATIC, CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED)
-
-
-def ignores_blue_in_charge_mode(charge_mode: str) -> bool:
-    """Vrai si les jetons Bleus sont ignorés en Mode Charge (Seuil = chiffre gravé pur, v7.2)."""
-    return charge_mode == CHARGE_MODE_SYSTEMATIC_PURE_ENGRAVED
-
-
-def is_v7_4_early_end_mode(early_end_mode: str) -> bool:
-    """Vrai si le régime de Sommeil v7.4 (inhalation en Repousse au rang 1) est actif."""
-    return early_end_mode in (EARLY_END_V7_4_INTEGRAL, EARLY_END_V7_4_UNIFIED)
-
-
-def is_eveil_rooted_mode(early_end_mode: str) -> bool:
-    """Vrai si l'Éveil de la Forêt compte les Gardiens en Repousse (`v7.3` et `v7.4`)."""
-    return early_end_mode in (EARLY_END_V7_3, EARLY_END_V7_4_INTEGRAL, EARLY_END_V7_4_UNIFIED)
-
-
+TILE_R_BASE: int = 100
 _GARDIEN_STR_TABLE: tuple[str | None, ...] = (None, *[f"G{i}" for i in range(1, 16)])
 _TACTIQUE_STR_TABLE: dict[int, str] = {
     **{i: f"T{i}" for i in range(1, 7)},
@@ -613,190 +388,217 @@ def code_to_tile_id(code: int) -> str:
     found = _TACTIQUE_STR_TABLE.get(code)
     if found is not None:
         return found
-    raise ValueError(f"Code piste inconnu : {code}")
+    raise ValueError(f"Code colonne/Rêve inconnu : {code}")
 
 
 def tile_id_to_code(tile_id: str) -> int:
-    if tile_id.startswith("T") and len(tile_id) == 2:
-        val = int(tile_id[1])
-        assert 1 <= val <= 6
-        return val
-    if tile_id.startswith("R"):
-        val = int(tile_id[1:])
-        assert 1 <= val <= 10
-        return TILE_R_BASE + val
-    raise ValueError(f"Identifiant piste invalide : {tile_id}")
-
-
-def machine_card_code(ray: int, m_type: int) -> int:
-    assert 0 <= ray < MAX_N
-    assert m_type in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-    return ray * 2 + m_type + 1
-
-
-def unpack_machine_card(card_code: int) -> tuple[int, int]:
-    assert 1 <= card_code <= NUM_MACHINES
-    idx = card_code - 1
-    return idx // 2, idx % 2
-
-
-def machine_threat_key_3_2(
-    seat: int, pos: int, status: int, eff_red: int
-) -> tuple[int, int, int, int, int]:
-    """Clé canonique partagée (moteur & bots) de priorité décroissante de menace sur un Rêve en 3.2."""
-    active = 1 if (status != MACHINE_STATUS_RETIRED and pos > 0) else 0
-    is_rat = 1 if status == MACHINE_STATUS_RATISSAGE else 0
-    red = eff_red if active else 0
-    return (active, is_rat, red, pos, -seat)
-
-
-def resolve_reve_rank_cancellations(
-    entries: Sequence[tuple[int, int, int, int]],
-    n_defenders: int,
-) -> frozenset[int]:
-    """Résout quels sièges sont annulés par `n_defenders` sur un rang portant un Rêve."""
-    if n_defenders <= 0 or not entries:
-        return frozenset()
-    if n_defenders >= len(entries):
-        return frozenset(e[0] for e in entries)
-    ranked = sorted(
-        entries,
-        key=lambda e: machine_threat_key_3_2(e[0], e[1], e[2], e[3]),
-        reverse=True,
-    )
-    return frozenset(e[0] for e in ranked[:n_defenders])
+    if tile_id.startswith("T") and len(tile_id) == 2 and tile_id[1].isdigit():
+        c = int(tile_id[1])
+        if 1 <= c <= 6:
+            return c
+    if tile_id.startswith("R") and tile_id[1:].isdigit():
+        r = int(tile_id[1:])
+        if 1 <= r <= 10:
+            return TILE_R_BASE + r
+    raise ValueError(f"Identifiant piste inconnu : {tile_id}")
 
 
 def slot_id_to_once_index(slot_id: str) -> int:
-    """Convertit un identifiant d'emplacement (G1..G15, R1..R10, M1..M5, Bug) en index 0..63."""
-    if slot_id == "SLOT_BUG_CERVEAU":
-        return 30
-    meta = SYNERGY_META.get(slot_id)
-    if meta is None:
-        raise ValueError(f"Emplacement inconnu pour verrou once-per-turn : {slot_id}")
-    fam, _, num = meta
-    if fam == FAMILLE_GARDIEN:
-        return num - 1  # 0..14
-    if fam == FAMILLE_REVE:
-        return 15 + (num - 1)  # 15..24
-    return 25 + (num - 1)  # 25..29
+    if slot_id.startswith("G"):
+        return int(slot_id[1:]) - 1
+    if slot_id.startswith("R"):
+        return 15 + int(slot_id[1:]) - 1
+    if slot_id.startswith("M"):
+        return 25 + int(slot_id[1:]) - 1
+    raise ValueError(f"Slot inconnu : {slot_id}")
+
+
+# Constantes d'entités, jetons et étapes V8
+MACHINE_ABATTEUSE: int = 0
+MACHINE_BULLDOZER: int = 1
+MACHINE_STATUS_NORMAL: int = 0
+MACHINE_STATUS_RATISSAGE: int = 1  # Conservé à 0 occurrence en V8 pour compatibilité traces
+MACHINE_STATUS_RETIRED: int = 2
+
+MARKER_NONE: int = 0
+MARKER_MACHINE_TOKEN: int = 1
+MARKER_PATRON_TOKEN: int = 2
+MARKER_PATRON_DIE: int = 3
+
+PIEGE_AUCUN: int = 0
+PIEGE_ACTIF: int = 1
+
+FACE_VIDE: int = 0
+FACE_REFLEXION: int = 1
+FACE_DEFINITIF: int = 2
+
+CHAMAN_NONE: int = 0
+CHAMAN_TAMBOUR: int = 1
+CHAMAN_CHANT: int = 2
+
+DUEL_NONE: int = 0
+DUEL_ACTIF: int = 1
+DUEL_DEFI: int = DUEL_ACTIF
+DUEL_TERRITOIRE_TENU: int = DUEL_ACTIF
+
+VIGIE_KIND_RAY: int = 0
+
+LISIERE_ABSENT: int = 0
+LISIERE_UNCONSTRUCTED: int = 1
+LISIERE_CONSTRUCTED: int = 2
+LISIERE_ROOTED: int = 3
+
+CARD_NONE: int = 0
+CARD_SABOTAGE: int = 13
+CARD_ECAILLE: int = 14  # Purgé en V8 (0 occurrence)
+CARD_PATRON: int = 15
+
+PATRON_CASE_NONE: int = 0
+PATRON_CASE_TARGETED: int = 1
+PATRON_CASE_GENERAL: int = 2
+
+EARLY_CLOSURE_NONE: int = 0
+EARLY_CLOSURE_SOMMEIL: int = 1
+EARLY_CLOSURE_EVEIL: int = 2
+EARLY_CLOSURE_SOMMEIL_AND_EVEIL: int = 3
+
+RULES_PRESET_V8_0: str = "V8_0"
+RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V8_0, "NONE")
+
+# Séquence des 6 Étapes du tour V8 (§ 8)
+STEP_0_SETUP: int = 10
+STEP_1_2_DEAL: int = 12
+STEP_1_3_DICE: int = 13
+STEP_1_4_VIGIE: int = 14
+STEP_2_1_DEF1: int = 21
+STEP_2_2_DEF2: int = 22
+STEP_3_1_CONSTRUCT: int = 31
+STEP_4_1_ENGAGEMENT: int = 41
+STEP_4_2_SABOTAGES: int = 42
+STEP_4_3_ESSAIM: int = 43
+STEP_4_4_REVES: int = 44
+STEP_5_1_ATTACKS: int = 51
+STEP_6_1_ACCALMIE: int = 61
+STEP_6_2_BILAN: int = 62
+STEP_6_3_MENAGE: int = 63
+STEP_GAME_OVER: int = 99
+
+# Alias rétro-compatibles de lecture d'étape
+STEP_3_2_REVEAL: int = STEP_4_1_ENGAGEMENT
+STEP_4_2_NIDS: int = STEP_4_3_ESSAIM
+STEP_5_1_TACTIQUES: int = STEP_5_1_ATTACKS
+STEP_5_3_END_CHECK: int = STEP_6_2_BILAN
+STEP_6_1_ENRACINEMENT: int = STEP_6_1_ACCALMIE
+STEP_6_2_EVOLUTION: int = STEP_6_2_BILAN
+STEP_6_3_END_TURN: int = STEP_6_3_MENAGE
+
+
+def machine_card_code(ray: int, m_type: int) -> int:
+    return ray * 2 + m_type + 1
+
+
+def unpack_machine_card(card: int) -> tuple[int, int]:
+    assert 1 <= card <= 12, f"Code jeton Machine invalide : {card}"
+    idx = card - 1
+    return idx // 2, idx % 2
 
 
 class _Layout:
-    """Allocateur séquentiel sans magic numbers sur bytearray(384)."""
-
-    _cursor: ClassVar[int] = 0
+    _cursor: int = 0
     _blocks: ClassVar[list[tuple[str, int, int]]] = []
 
     @classmethod
-    def alloc(cls, size: int, name: str = "") -> int:
-        assert size > 0
-        offset = cls._cursor
+    def alloc(cls, size: int, name: str) -> int:
+        off = cls._cursor
         cls._cursor += size
-        cls._blocks.append((name, offset, size))
-        return offset
+        cls._blocks.append((name, off, size))
+        return off
 
 
 class _Mem:
-    """Table complète des offsets alloués séquentiellement via _Layout.alloc() (v7.0)."""
+    """Disposition mémoire fixe 384 octets (6 lignes de cache CPU, mem_debt == 0)."""
 
-    # 1. En-tête global (5 octets)
-    TOUR: int = _Layout.alloc(1, "TOUR")
+    # 1. En-tête permanent & ressources en circuit fermé (29 octets)
+    TOUR: int = _Layout.alloc(1, "TOUR")  # 1..8
     STEP: int = _Layout.alloc(1, "STEP")
-    # Octet conservé à 0 en v7.0 (retrait du Coordonnateur, INV-04 / INV-18)
-    COORDONNATEUR: int = _Layout.alloc(1, "COORDONNATEUR")
     FLAGS: int = _Layout.alloc(1, "FLAGS")
-    # bits 0..5 = icônes 1..6 (SABOTAGE, REVE, INSECTE, PIEGEAGE, PARADE, ALERTE)
-    TRIGGERS_LIT: int = _Layout.alloc(1, "TRIGGERS_LIT")
-
-    # 2. Parcelles Forêt : MAX_N=6 * MAX_P=5 = 30 parcelles (88 octets)
-    FORET_ARBRES_SOUCHES: int = _Layout.alloc(NUM_PARCELS, "FORET_ARBRES_SOUCHES")
-    FORET_INSECTES: int = _Layout.alloc(NUM_PARCELS, "FORET_INSECTES")
-    FORET_PIEGES: int = _Layout.alloc((NUM_PARCELS + 3) // 4, "FORET_PIEGES")  # 8 octets
-    FORET_DEFENSEURS: int = _Layout.alloc((NUM_PARCELS + 1) // 2, "FORET_DEFENSEURS")  # 15 octets
-    NIDS_STATE: int = _Layout.alloc(NUM_NIDS, "NIDS_STATE")  # 5 octets M1..M5
-
-    # 3. Dépôt de Sabotage persistant (1 octet : lo4=stock Sabotage 0..4, hi4=Insectes G13 0..2)
-    DEPOT_STATE: int = _Layout.alloc(1, "DEPOT_STATE")
-
-    # 4. Suivi des pions Défenseurs des joueurs : 6 sièges * 2 pions (13 octets)
-    PLAYER_DEF_LOC: int = _Layout.alloc(MAX_N * 2, "PLAYER_DEF_LOC")
-    PLAYER_DEF2_DEF_MASK: int = _Layout.alloc(1, "PLAYER_DEF2_DEF_MASK")
-
-    # 5. Tuiles de Synergie en frontière : 2N = 12 emplacements (6 octets, 4 bits/tuile)
-    LISIERE_TILES: int = _Layout.alloc(NUM_SYNERGY_SLOTS // 2, "LISIERE_TILES")
-
-    # 6. Pistes globales 1..6 (18 octets — zéro Insecte sur Piste-horloge, INV-17)
-    # GARDIENS_PISTE : lo4 = g_num (0..15), bit 4 (0x10) = incliné à 90° (0=droit, 1=incliné)
-    GARDIENS_PISTE: int = _Layout.alloc(TRACK_LEN, "GARDIENS_PISTE")
-    TACTIQUES_PISTE_ID: int = _Layout.alloc(TRACK_LEN, "TACTIQUES_PISTE_ID")
-    PISTE_BUGS: int = _Layout.alloc(TRACK_LEN, "PISTE_BUGS")
-
-    # 7. Machines : 6 rayons * 2 types = 12 machines (24 octets)
-    MACHINE_POS_STATUS: int = _Layout.alloc(NUM_MACHINES, "MACHINE_POS_STATUS")
-    MACHINE_ROUGES_BLEUS: int = _Layout.alloc(NUM_MACHINES, "MACHINE_ROUGES_BLEUS")
-
-    # 8. Sac opaque (64 slots), Sabotages finis & mains secrètes sous paravent + slots virtuels (53 octets)
-    DECK_LEN: int = _Layout.alloc(1, "DECK_LEN")
-    DECK_CURSOR: int = _Layout.alloc(1, "DECK_CURSOR")
-    SABOTAGE_DECK_COUNT: int = _Layout.alloc(1, "SABOTAGE_DECK_COUNT")
-    SABOTAGE_PENDING_COUNT: int = _Layout.alloc(1, "SABOTAGE_PENDING_COUNT")
-    RESHUFFLE_COUNT: int = _Layout.alloc(1, "RESHUFFLE_COUNT")
-    DECK_CARDS: int = _Layout.alloc(DECK_SLOTS_CAPACITY // 2, "DECK_CARDS")  # 32 octets
-    # 16 octets : sièges 0..5 + BONUS_SEAT (6) + PATRON_EXTRA_SEAT (7)
-    PLAYER_HANDS: int = _Layout.alloc((MAX_N + 2) * 2, "PLAYER_HANDS")
-
-    # 9. Accessoires 3 + 3 épurés persistants, Versos Repousse & Instantané double horizon (23 octets)
-    ECAILLE_COUNTS: int = _Layout.alloc(1, "ECAILLE_COUNTS")  # lo4 = deck, hi4 = pending (max 4)
-    CROC_LOC: int = _Layout.alloc(1, "CROC_LOC")  # 0 = réserve R, 1..30 = parcel_idx + 1
-    MACHINE_ALTERATION_MASK: int = _Layout.alloc(2, "MACHINE_ALTERATION_MASK")  # 12 bits
-    DUEL_STATE: int = _Layout.alloc(1, "DUEL_STATE")  # bits 0..4 = loc, 5..6 = status (0/1/2)
-    # Vigie sans polarité persistante : bit 0 = active, bit 1 = kind (0=RAY, 1=RANK), bits 2..4 = idx (0..5), bit 5 = locked
-    VIGIE_STATE: int = _Layout.alloc(1, "VIGIE_STATE")
-    ROOTED_TILES: int = _Layout.alloc(NUM_SYNERGY_SLOTS, "ROOTED_TILES")  # 12 octets (0=non, 1=Repousse)
+    # bit0=paravents_ouverts, bit1=step2_locked, bit2=repousse_finale_applied,
+    # bit3=post_early_victory, bit4=patron_in_game, bit5=act3_second_die_boxed, bit6=setup_done
+    CAMPEMENT_STOCK: int = _Layout.alloc(1, "CAMPEMENT_STOCK")  # 0..5 Sabotages au Campement
+    ALTERATION_RESERVE: int = _Layout.alloc(1, "ALTERATION_RESERVE")  # 0..3
+    ESSAIM_RESERVE: int = _Layout.alloc(1, "ESSAIM_RESERVE")  # 0..5
+    PERSONAL_TRAP_RES_MASK: int = _Layout.alloc(1, "PERSONAL_TRAP_RES_MASK")  # bits 0..5 (hors R)
+    CROC_LOC: int = _Layout.alloc(1, "CROC_LOC")  # 0=réserve R/absent, 1..30=parcel_idx+1
+    DUEL_LOC: int = _Layout.alloc(1, "DUEL_LOC")  # 0=réserve M/absent, 1..30=parcel_idx+1
+    VIGIE_RAY: int = _Layout.alloc(1, "VIGIE_RAY")  # 0=absent/tout rasé, 1..6=ray+1
+    PATRON_FIGURINE: int = _Layout.alloc(1, "PATRON_FIGURINE")  # 0=off, 1..6=devant rayon, 7..12=devant paravent
     EARLY_CLOSURE_TOUR: int = _Layout.alloc(1, "EARLY_CLOSURE_TOUR")
     EARLY_CLOSURE_CAUSE: int = _Layout.alloc(1, "EARLY_CLOSURE_CAUSE")
     EARLY_CLOSURE_ARBRES: int = _Layout.alloc(1, "EARLY_CLOSURE_ARBRES")
-    EARLY_CLOSURE_COMM4_ARBRES: int = _Layout.alloc(1, "EARLY_CLOSURE_COMM4_ARBRES")
     EARLY_CLOSURE_REPOUSSE: int = _Layout.alloc(1, "EARLY_CLOSURE_REPOUSSE")
+    RESHUF_COUNT: int = _Layout.alloc(1, "RESHUF_COUNT")
+    SABOTAGES_TOTAL: int = _Layout.alloc(1, "SABOTAGES_TOTAL")
+    CONSEC_DUEL_BLOCKED: int = _Layout.alloc(NUM_MACHINES, "CONSEC_DUEL_BLOCKED")  # 12 octets
 
-    # 10. Plage dédiée d'états transitoires de tour, RAZ systématique en 6.2 (97 octets)
+    # 2. Forêt (5 × 30 = 150 octets)
+    PARCEL_TREES_STUMPS: int = _Layout.alloc(NUM_PARCELS, "PARCEL_TREES_STUMPS")  # lo4=arbres, hi4=souches
+    PARCEL_INSECTS: int = _Layout.alloc(NUM_PARCELS, "PARCEL_INSECTS")
+    PARCEL_PERSONAL_TRAP: int = _Layout.alloc(NUM_PARCELS, "PARCEL_PERSONAL_TRAP")
+    PARCEL_DEFENDERS: int = _Layout.alloc(NUM_PARCELS, "PARCEL_DEFENDERS")
+    PARCEL_NID: int = _Layout.alloc(NUM_PARCELS, "PARCEL_NID")  # bits 0..2=m_num(1..5), bit3=eclos_ce_tour
+
+    # 3. Machines & marqueurs d'engagement uniques (38 octets)
+    MACHINE_POS_STATUS: int = _Layout.alloc(NUM_MACHINES, "MACHINE_POS_STATUS")  # lo3=pos(0..5), bits3..4=status
+    MACHINE_ALTERATION_MASK: int = _Layout.alloc(2, "MACHINE_ALTERATION_MASK")  # 12 bits
+    MACHINE_ENGAGED_COL: int = _Layout.alloc(NUM_MACHINES, "MACHINE_ENGAGED_COL")  # 0=inactif, 1..6=colonne
+    MACHINE_MARKER_KIND: int = _Layout.alloc(NUM_MACHINES, "MACHINE_MARKER_KIND")  # 0..3
+
+    # 4. Sac opaque, Défausse du tour ouverte, Écartés boîte & Paravents (71 octets)
+    BAG_LEN: int = _Layout.alloc(1, "BAG_LEN")
+    BAG_CURSOR: int = _Layout.alloc(1, "BAG_CURSOR")
+    BAG_CARDS: int = _Layout.alloc(BAG_CAPACITY, "BAG_CARDS")  # 24 octets (masqués dans PlayerObservation)
+    DISCARD_LEN: int = _Layout.alloc(1, "DISCARD_LEN")
+    DISCARD_CARDS: int = _Layout.alloc(DISCARD_CAPACITY, "DISCARD_CARDS")  # 24 octets (publics !)
+    BOXED_MACHINE_MASK: int = _Layout.alloc(2, "BOXED_MACHINE_MASK")  # 12 bits (publics !)
+    HAND_CARD: int = _Layout.alloc(MAX_N, "HAND_CARD")  # 6 octets (masqués hors soi avant Étape 4)
+    HAND_D1: int = _Layout.alloc(MAX_N, "HAND_D1")  # 6 octets (masqués hors soi avant Étape 4)
+    HAND_D2: int = _Layout.alloc(MAX_N, "HAND_D2")  # 6 octets (masqués hors soi avant Étape 4)
+
+    # 5. Défenseurs, Frontières de tuiles, Piste des Gardiens & Fumée du cigare (40 octets)
+    DEF_LOC: int = _Layout.alloc(2 * MAX_N, "DEF_LOC")  # 12 octets : 0=main, 1..30=forêt, 31..42=frontière, 43..48=Rêve, 49=Campement
+    DEF_FACE2_MASK: int = _Layout.alloc(1, "DEF_FACE2_MASK")  # bits 0..5 = Def2 sur Définitif
+    DEF_COUCHE_MASK: int = _Layout.alloc(2, "DEF_COUCHE_MASK")  # 12 bits (en forêt uniquement)
+    HUMAIN_CHAMAN: int = _Layout.alloc(1, "HUMAIN_CHAMAN")  # bits 0..1=def0, bits 2..3=def1
+    LISIERE_STATE: int = _Layout.alloc(NUM_SYNERGY_SLOTS, "LISIERE_STATE")  # lo4=status, hi4=constructors
+    PISTE_GARDIENS: int = _Layout.alloc(TRACK_LEN, "PISTE_GARDIENS")  # bits 0..4=g_num(1..15), bit5=tilted
+    PISTE_REVES: int = _Layout.alloc(TRACK_LEN, "PISTE_REVES")  # 0=vide, 1..10=R1..R10
+
+    # 6. États transitoires du tour, remis à zéro au Ménage 6.3 (20 octets)
     TRANSIENT_START: int = _Layout._cursor
-    TRANS_MACHINE_STATS: int = _Layout.alloc(NUM_MACHINES // 2, "TRANS_MACHINE_STATS")  # 6 octets
-    TRANS_MACHINE_SEUIL_MOD: int = _Layout.alloc(NUM_MACHINES // 2, "TRANS_MACHINE_SEUIL_MOD")  # 6 octets
-    TRANS_REVE_OPENED_MASK: int = _Layout.alloc(2, "TRANS_REVE_OPENED_MASK")  # 2 octets
-    TRANS_STEP2_STATE: int = _Layout.alloc(1, "TRANS_STEP2_STATE")
-    TRANS_GLOBAL_SEUIL_MOD: int = _Layout.alloc(1, "TRANS_GLOBAL_SEUIL_MOD")
-    TRANS_PARCEL_SEUIL_MOD: int = _Layout.alloc(NUM_PARCELS, "TRANS_PARCEL_SEUIL_MOD")  # 30 octets
-    TRANS_PARCEL_FLAGS: int = _Layout.alloc(NUM_PARCELS, "TRANS_PARCEL_FLAGS")  # 30 octets
-    TRANS_ONCE_PER_TURN: int = _Layout.alloc(8, "TRANS_ONCE_PER_TURN")  # 8 octets
-    TRANS_GARDIEN_OPENED_MASK: int = _Layout.alloc(1, "TRANS_GARDIEN_OPENED_MASK")  # bits 0..5
-    TRANS_BUG_DEVIATED_MASK: int = _Layout.alloc(1, "TRANS_BUG_DEVIATED_MASK")  # bits 0..7
-    TRANS_HUMAIN_CHAMAN: int = _Layout.alloc(1, "TRANS_HUMAIN_CHAMAN")  # lo2=def0, bits 2..3=def1
-    # bit 0 = oiseau_chose_d2 (masqué si paravents fermés != O) ; bit 1 = tour_marker_tilted (Éveil)
-    TRANS_V7_FLAGS: int = _Layout.alloc(1, "TRANS_V7_FLAGS")
-    TRANS_ALTERED_SEATS_MASK: int = _Layout.alloc(1, "TRANS_ALTERED_SEATS_MASK")  # bits 0..7
-    TRANS_MACHINE_ETOUFFEE_MASK: int = _Layout.alloc(2, "TRANS_MACHINE_ETOUFFEE_MASK")  # 12 bits
-    TRANS_DEF_COUCHE_MASK: int = _Layout.alloc(2, "TRANS_DEF_COUCHE_MASK")  # 12 bits (seat*2 + def_idx)
-    TRANS_DEPOT_LAST_PLACER: int = _Layout.alloc(1, "TRANS_DEPOT_LAST_PLACER")  # 0=none, else 1+seat*2+def_idx
-    TRANS_CANCELLED_SEATS_MASK: int = _Layout.alloc(1, "TRANS_CANCELLED_SEATS_MASK")  # bits 0..7
-    # bits 0..5 = rayons sous inspection du Patron ; bit 6 = Cas A (Visite ciblée) ; bit 7 = Cas B (Inspection générale)
-    TRANS_PATRON_INSPECTED_RAYS: int = _Layout.alloc(1, "TRANS_PATRON_INSPECTED_RAYS")
-    # bits 0..2 = seat_p + 1 (0 si aucun) ; bits 3..4 = extracted_count (0..2) ; bit 5 = has_min_discarded_die
-    TRANS_PATRON_DRAWER_INFO: int = _Layout.alloc(1, "TRANS_PATRON_DRAWER_INFO")
+    TRANS_TRIGGERS_LIT: int = _Layout.alloc(1, "TRANS_TRIGGERS_LIT")  # bits 1..6
+    TRANS_TOUR_TILTED: int = _Layout.alloc(1, "TRANS_TOUR_TILTED")  # 0/1
+    TRANS_HARCELEE_MASK: int = _Layout.alloc(2, "TRANS_HARCELEE_MASK")  # 12 bits
+    TRANS_ATTACKED_MASK: int = _Layout.alloc(2, "TRANS_ATTACKED_MASK")  # 12 bits
+    TRANS_ETOUFFEE_MASK: int = _Layout.alloc(2, "TRANS_ETOUFFEE_MASK")  # 12 bits
+    TRANS_ALTERED_INTERCEPT_MASK: int = _Layout.alloc(2, "TRANS_ALTERED_INTERCEPT_MASK")  # 12 bits
+    TRANS_ACCALMIE_DONE_MASK: int = _Layout.alloc(1, "TRANS_ACCALMIE_DONE_MASK")  # bits 0..5
+    TRANS_PATRON_DISMANTLED: int = _Layout.alloc(1, "TRANS_PATRON_DISMANTLED")  # 0..1
+    TRANS_PATRON_DRAWER_SEAT: int = _Layout.alloc(1, "TRANS_PATRON_DRAWER_SEAT")  # 0=aucun, 1..6=seat+1
+    TRANS_STEP2_PASS: int = _Layout.alloc(1, "TRANS_STEP2_PASS")
+    TRANS_BONUS_DRAWS: int = _Layout.alloc(4, "TRANS_BONUS_DRAWS")  # (c1, col1, c2, col2)
+    TRANS_DUEL_BLOCKED_TURN_MASK: int = _Layout.alloc(2, "TRANS_DUEL_BLOCKED_TURN_MASK")  # 12 bits
     TRANSIENT_END: int = _Layout._cursor
 
     USED_BYTES: int = _Layout._cursor
 
 
-assert _Layout._cursor <= STATE_BUF_SIZE - MIN_FREE_RESERVE_BYTES, (
-    f"Réserve libre insuffisante : {_Layout._cursor} octets utilisés sur {STATE_BUF_SIZE} "
-    f"(réserve < {MIN_FREE_RESERVE_BYTES})"
+assert _Mem.USED_BYTES <= STATE_BUF_SIZE - MIN_FREE_RESERVE_BYTES, (
+    f"Réserve libre insuffisante : {_Mem.USED_BYTES} / {STATE_BUF_SIZE} octets"
 )
 
 
 def get_layout_report() -> dict[str, Any]:
-    """Retourne le bilan détaillé d'allocation mémoire sur les 384 octets (6 cache lines)."""
+    """Retourne le bilan détaillé d'allocation mémoire sur les 384 octets."""
     return {
         "capacity_bytes": STATE_BUF_SIZE,
         "used_bytes": _Mem.USED_BYTES,
@@ -808,39 +610,41 @@ def get_layout_report() -> dict[str, Any]:
 
 @dataclass(frozen=True, slots=True)
 class GameConfig:
-    """Configuration immuable d'une partie (socle canonique v7.0 P5_12233 & extensions v7.1..v7.3, Mode 1..4)."""
+    """Configuration immuable d'une partie d'Amazonia V8.0 (et sondes § 5 / leviers V8.1 § 6)."""
 
     n_players: int = 4
-    mode: int = 2
+    mode: int = 4
     peuples: tuple[str, ...] = ()
     exp_seed: int = 42
     rep_id: int = 0
     coordonnateur_initial: int = 0
     max_revision_passes: int = 4
 
-    # Sélections de profils optionnelles Mode 3/4 : ((slot_id, profile_key), ...)
+    # Sélections de profils optionnelles Mode 3/4 : ((slot_id, "A" | "NEUTRE"), ...)
     tile_profiles: tuple[tuple[str, str], ...] = ()
-
-    # Drapeau optionnel de comparaison (socle symétrique pur sans 3+3 ni Repousse)
     symmetric_core_only: bool = False
-
-    # Profil de rayon : P5_12233 par défaut v7.0 (1-2-2-3-3, 11×N) ou P4_1233 (1-2-3-3, 9×N)
     profil_piste: str = CANONICAL_PROFIL_PISTE
+    rules_preset: str = RULES_PRESET_V8_0
 
-    # Profil de Réglette commutable v7.0 : PROFIL_A_V7 (défaut), PROFIL_B_MEDIAN ou PROFIL_C_V65
-    reglette_profile: str = CANONICAL_REGLETTE_PROFILE
-
-    # Extensions optionnelles d'exploration v7.1..v7.4 (désactivées par défaut pour 100 % fidélité v7.0)
-    bonus_draw_mode: str = BONUS_DRAW_NONE
+    # Double horizon systématique pour les victoires anticipées (§ 1.2.2 & § 4.2)
     continue_after_early_victory: bool = False
-    repousse_mode: str = REPOUSSE_MODE_FREE_6_1
-    charge_mode: str = CHARGE_MODE_V7_0
-    patron_enabled: bool = False
-    early_end_mode: str = EARLY_END_V7_0
-    rules_preset: str = RULES_PRESET_NONE
-    reve_recall_rank1_only: bool = False
-    r7_choice_slide_or_alter: bool = False
-    sommeil_closing_policy: str = SOMMEIL_CLOSING_ASAP
+
+    # 3 Sondes d'ablation rapides du Référentiel V8 (§ 5, inactives par défaut)
+    probe_duel_entry_only: bool = False  # A_Duel_EntreeSeule
+    probe_croc_2def: bool = False  # A_Croc_2Def
+    probe_no_ralliement: bool = False  # A_Sans_Ralliement
+
+    # Réserve de leviers de calibrage V8.1 (§ 6, tous désactivés par défaut en V8.0 scellé)
+    v81_min_early_victory_turn: int = 1  # Option 1 : 5 pour verrouiller Sommeil/Éveil aux T5–T7
+    v81_reve_entry_cols_4_6: bool = False  # Option 2a : entrée des Rêves limitée aux colonnes 4..6
+    v81_nid_joker_min_threshold_3: bool = False  # Option 2b : joker Nid réservé aux seuils >= 3
+    v81_machines_start_p1_p2: bool = False  # Départ reculé Bulldozer p=1, Abatteuse p=2
+    v81_croc_neighbors_only: bool = False  # Portée du Croc limitée à R et ses 2 voisins
+    v81_alterations_cap: int = DEFAULT_ALTERATIONS_CAP  # 3 (ou 2 en sonde V8.1)
+    v81_essaim_cap: int = DEFAULT_ESSAIM_CAP  # 5 (ou 4 en sonde V8.1)
+    v81_vigie_opens_frontiers: bool = False  # Étendre le Ralliement aux 2 tuiles Recto du rayon Vigie
+    v81_ordinary_drift_jumps_reves: bool = False  # Dérive ordinaire (colonne dégagée) saute les Rêves
+    v81_auto_inhale_col1: bool = False  # Inhalation automatique en colonne 1
 
     # Champs dérivés immuables calculés à l'initialisation
     p_max: int = CANONICAL_P_MAX
@@ -848,206 +652,169 @@ class GameConfig:
     lisiere_slots: tuple[str, ...] = ()
     total_gardiens_partie: int = 0
     total_reves_partie: int = 0
+    total_nids_partie: int = 0
     nb_animaux_sauvages: int = 0
     nb_peuples_oniriques: int = 0
 
     def __post_init__(self) -> None:
         assert 3 <= self.n_players <= MAX_N, f"n_players invalide : {self.n_players}"
         assert self.mode in (1, 2, 3, 4), f"mode invalide : {self.mode}"
-        assert self.rules_preset in RULES_PRESETS, (
-            f"Préréglage de règles inconnu : {self.rules_preset} "
-            f"(attendus : {RULES_PRESETS})"
-        )
-        if self.rules_preset == RULES_PRESET_V7_3:
-            object.__setattr__(self, "bonus_draw_mode", BONUS_DRAW_MAX_2D6)
-            object.__setattr__(self, "repousse_mode", REPOUSSE_MODE_PAID_2DEF)
-            object.__setattr__(self, "charge_mode", CHARGE_MODE_SYSTEMATIC)
-            object.__setattr__(self, "patron_enabled", True)
-            object.__setattr__(self, "early_end_mode", EARLY_END_V7_3)
-        elif self.rules_preset in (
-            RULES_PRESET_V7_4,
-            RULES_PRESET_V7_4_INTEGRAL,
-            RULES_PRESET_V7_4_UNIFIED,
-        ):
-            object.__setattr__(self, "bonus_draw_mode", BONUS_DRAW_MAX_2D6)
-            object.__setattr__(self, "repousse_mode", REPOUSSE_MODE_PAID_2DEF)
-            object.__setattr__(self, "charge_mode", CHARGE_MODE_SYSTEMATIC)
-            object.__setattr__(self, "patron_enabled", True)
-            object.__setattr__(self, "reve_recall_rank1_only", True)
-            if self.rules_preset == RULES_PRESET_V7_4_UNIFIED:
-                object.__setattr__(self, "early_end_mode", EARLY_END_V7_4_UNIFIED)
-            elif (
-                self.rules_preset == RULES_PRESET_V7_4_INTEGRAL
-                or self.early_end_mode == EARLY_END_V7_0
-            ):
-                object.__setattr__(self, "early_end_mode", EARLY_END_V7_4_INTEGRAL)
+        assert self.profil_piste in PROFIL_PISTE_SPECS, f"Profil inconnu : {self.profil_piste}"
+        assert 1 <= self.v81_min_early_victory_turn <= 8
+        assert 1 <= self.v81_alterations_cap <= 3
+        assert 2 <= self.v81_essaim_cap <= 5
 
-        if is_v7_4_early_end_mode(self.early_end_mode):
-            object.__setattr__(self, "reve_recall_rank1_only", True)
+        peuples_eff = tuple(self.peuples) if self.peuples else PEUPLES_ORDER[: self.n_players]
+        assert len(peuples_eff) == self.n_players, (
+            f"len(peuples)={len(peuples_eff)} != n_players={self.n_players}"
+        )
+        assert len(set(peuples_eff)) == self.n_players, f"Peuples dupliqués : {peuples_eff}"
+        for p in peuples_eff:
+            assert p in PEUPLE_DRAW_PRIORITY, f"Peuple inconnu : {p}"
+        object.__setattr__(self, "peuples", peuples_eff)
 
-        assert self.profil_piste in PROFIL_PISTE_SPECS, (
-            f"Profil de piste inconnu : {self.profil_piste} "
-            f"(attendus : {tuple(PROFIL_PISTE_SPECS.keys())})"
-        )
-        assert self.reglette_profile in REGLETTE_PROFILES, (
-            f"Profil de Réglette inconnu : {self.reglette_profile} "
-            f"(attendus : {tuple(REGLETTE_PROFILES.keys())})"
-        )
-        assert self.bonus_draw_mode in BONUS_DRAW_MODES, (
-            f"Mode de pioche bonus inconnu : {self.bonus_draw_mode} "
-            f"(attendus : {BONUS_DRAW_MODES})"
-        )
-        assert self.repousse_mode in REPOUSSE_MODES, (
-            f"Mode de Repousse inconnu : {self.repousse_mode} "
-            f"(attendus : {REPOUSSE_MODES})"
-        )
-        assert self.charge_mode in CHARGE_MODES, (
-            f"Mode de Charge inconnu : {self.charge_mode} "
-            f"(attendus : {CHARGE_MODES})"
-        )
-        assert self.early_end_mode in EARLY_END_MODES, (
-            f"Mode de fins anticipées inconnu : {self.early_end_mode} "
-            f"(attendus : {EARLY_END_MODES})"
-        )
-        assert self.sommeil_closing_policy in SOMMEIL_CLOSING_POLICIES, (
-            f"Politique de clôture Sommeil inconnue : {self.sommeil_closing_policy} "
-            f"(attendus : {SOMMEIL_CLOSING_POLICIES})"
-        )
-        assert 0 <= self.coordonnateur_initial < self.n_players
+        dot = PROFIL_PISTE_SPECS[self.profil_piste]
+        object.__setattr__(self, "dotation_arbres", dot)
+        object.__setattr__(self, "p_max", len(dot))
 
-        peuples = self.peuples if self.peuples else PEUPLES_ORDER[: self.n_players]
-        assert len(peuples) == self.n_players
-        assert len(set(peuples)) == self.n_players
-        for p in peuples:
-            assert p in PEUPLE_TO_ID, f"Peuple inconnu : {p}"
-        object.__setattr__(self, "peuples", tuple(peuples))
-
-        nb_animaux = sum(1 for p in peuples if p in ANIMAUX_SAUVAGES)
-        object.__setattr__(self, "nb_animaux_sauvages", nb_animaux)
-        nb_oniriques = sum(1 for p in peuples if p in PEUPLES_ONIRIQUES)
-        object.__setattr__(self, "nb_peuples_oniriques", nb_oniriques)
-
-        dotation = PROFIL_PISTE_SPECS[self.profil_piste]
-        object.__setattr__(self, "p_max", len(dotation))
-        object.__setattr__(self, "dotation_arbres", dotation)
-
-        if self.mode == 1:
-            object.__setattr__(self, "lisiere_slots", ())
-            object.__setattr__(self, "total_gardiens_partie", 0)
-            object.__setattr__(self, "total_reves_partie", 0)
+        if self.symmetric_core_only or self.mode == 1:
+            slots: tuple[str, ...] = ()
         else:
-            slots: list[str] = []
-            g_count = 0
-            r_count = 0
+            acc: list[str] = []
             for s in range(self.n_players):
-                p_left = peuples[s]
-                p_right = peuples[(s + 1) % self.n_players]
+                p_left = peuples_eff[s]
+                p_right = peuples_eff[(s + 1) % self.n_players]
                 t0, t1 = MATRICE_PAIRES[f"{p_left}_{p_right}"]
-                slots.extend((t0, t1))
-                for t_slot in (t0, t1):
-                    fam = SYNERGY_META[t_slot][0]
-                    if fam == FAMILLE_GARDIEN:
-                        g_count += 1
-                    elif fam == FAMILLE_REVE:
-                        r_count += 1
-            object.__setattr__(self, "lisiere_slots", tuple(slots))
-            object.__setattr__(self, "total_gardiens_partie", g_count)
-            object.__setattr__(self, "total_reves_partie", r_count)
+                acc.extend((t0, t1))
+            slots = tuple(acc)
+        object.__setattr__(self, "lisiere_slots", slots)
+        object.__setattr__(
+            self,
+            "total_gardiens_partie",
+            sum(1 for tid in slots if SYNERGY_META[tid][0] == FAMILLE_GARDIEN),
+        )
+        object.__setattr__(
+            self,
+            "total_reves_partie",
+            sum(1 for tid in slots if SYNERGY_META[tid][0] == FAMILLE_REVE),
+        )
+        object.__setattr__(
+            self,
+            "total_nids_partie",
+            sum(1 for tid in slots if SYNERGY_META[tid][0] == FAMILLE_CROISSANCE),
+        )
+        object.__setattr__(
+            self,
+            "nb_animaux_sauvages",
+            sum(1 for p in peuples_eff if p in ANIMAUX_SAUVAGES),
+        )
+        object.__setattr__(
+            self,
+            "nb_peuples_oniriques",
+            sum(1 for p in peuples_eff if p in PEUPLES_ONIRIQUES),
+        )
 
-    def tactique_spec(self, code: int) -> TactiqueSpec:
-        """Retourne le `TactiqueSpec` du rang `1..6` selon `self.reglette_profile`."""
-        return REGLETTE_PROFILES[self.reglette_profile][code]
+    @property
+    def bulldozer_init_parcel(self) -> int:
+        return 1 if self.v81_machines_start_p1_p2 else BULLDOZER_INIT_PARCEL
 
-    def seuil_base_parcel(self, p: int) -> int:
-        """Retourne le Seuil de Parade gravé de la parcelle `p` selon `self.dotation_arbres`."""
-        return self.dotation_arbres[p - 1]
-
-    def parcel_token_cap(self, p: int) -> int:
-        """Retourne le plafond physique Arbres+Souches de la parcelle `p` selon `self.dotation_arbres`."""
-        return self.dotation_arbres[p - 1]
+    @property
+    def abatteuse_init_parcel(self) -> int:
+        return 2 if self.v81_machines_start_p1_p2 else ABATTEUSE_INIT_PARCEL
 
     @property
     def init_trees_per_ray(self) -> int:
-        """Nombre d'Arbres debout initiaux par rayon (`11` en P5_12233, `9` en P4_1233)."""
         return sum(self.dotation_arbres)
 
     @property
     def common_4_parcels(self) -> tuple[int, ...]:
-        """Indices des parcelles intérieures hors bordure (`p=2..p_max`)."""
-        return tuple(range(2, self.p_max + 1))
+        return tuple(range(1, self.p_max + 1))
 
     @property
     def common_4_init_trees_per_ray(self) -> int:
-        """Nombre d'Arbres debout initiaux par rayon sur les parcelles intérieures (`p=2..p_max`)."""
-        return sum(self.dotation_arbres[1:])
+        return self.init_trees_per_ray
 
     @property
     def has_insectes_peuple(self) -> bool:
-        """Vrai uniquement si le Peuple Insectes ('I') siège autour de la table (INV-17)."""
-        return "I" in self.peuples
+        return (not self.symmetric_core_only) and ("I" in self.peuples)
+
+    @property
+    def has_entites_peuple(self) -> bool:
+        return (not self.symmetric_core_only) and ("E" in self.peuples)
 
     @property
     def accessories_enabled(self) -> bool:
-        """Vrai si les accessoires 3+3 épurés sont actifs (Mode >= 2 sauf symmetric_core_only)."""
-        return self.mode >= 2 and not self.symmetric_core_only
+        return (not self.symmetric_core_only) and (self.mode >= 2)
 
     @property
     def enracinement_enabled(self) -> bool:
-        """Vrai si la Repousse volontaire en frontière est active (Mode >= 2 sauf symmetric_core_only)."""
-        return self.mode >= 2 and not self.symmetric_core_only
+        return (not self.symmetric_core_only) and (self.mode >= 2)
 
     @property
-    def is_reve_recall_rank1_only(self) -> bool:
-        """Vrai si le rappel payant en Repousse d'un Rêve construit est restreint au rang 1 (v7.4)."""
-        return bool(self.reve_recall_rank1_only or is_v7_4_early_end_mode(self.early_end_mode))
+    def reglette_profile(self) -> str:
+        return FUMEE_CIGARE_V8_FIXE
 
-    def sommeil_required_reves(self) -> int:
-        """Nombre de Rêves requis pour le Sommeil (`0` si 0 Onirique ; `2/4` en v7.3/v7.4 Intégral, `2/3` en v7.0/v7.4 Unifié)."""
-        if self.nb_peuples_oniriques <= 0:
-            return 0
-        if self.early_end_mode in (EARLY_END_V7_3, EARLY_END_V7_4_INTEGRAL):
-            return 2 if self.nb_peuples_oniriques == 1 else 4
-        return 2 if self.nb_peuples_oniriques == 1 else 3
+    @property
+    def bonus_draw_mode(self) -> str:
+        return "V8_TROIS_ACTES"
 
-    def early_end_min_tour(self) -> int:
-        """Premier tour autorisant la vérification des fins anticipées (`1` en v7.3/v7.4, `5` en v7.0)."""
-        return 1 if self.early_end_mode != EARLY_END_V7_0 else 5
+    @property
+    def repousse_mode(self) -> str:
+        return "V8_INHALATION_ACCALMIE"
 
-    def can_place_defender_on_lisiere_status(self, status: int) -> bool:
-        """Vrai si un Défenseur peut être posé sur une case frontière de statut `status` (construction ou rappel v7.2)."""
-        if status == LISIERE_UNCONSTRUCTED:
-            return True
-        return (
-            status == LISIERE_CONSTRUCTED
-            and self.enracinement_enabled
-            and self.repousse_mode == REPOUSSE_MODE_PAID_2DEF
-        )
+    @property
+    def charge_mode(self) -> str:
+        return "V8_FIXED_COLUMNS"
+
+    @property
+    def patron_enabled(self) -> bool:
+        return True
+
+    @property
+    def early_end_mode(self) -> str:
+        return "V8_NID_JOKER"
+
+    def tactique_spec(self, code: int) -> TactiqueSpec:
+        return TACTIQUES_SPEC[code]
+
+    def seuil_base_parcel(self, p: int) -> int:
+        return self.dotation_arbres[p - 1]
+
+    def parcel_token_cap(self, p: int) -> int:
+        return self.dotation_arbres[p - 1]
 
     def seat_of_peuple(self, peuple_code: str) -> int | None:
-        """Retourne le siège contrôlant ce Peuple, ou None s'il est absent de la table."""
         for idx, code in enumerate(self.peuples):
             if code == peuple_code:
                 return idx
         return None
 
     def profile_for_slot(self, slot_id: str) -> str | None:
-        """Retourne le profil actif d'un emplacement (SLOT_BUG_CERVEAU=B ; Mode 3/4 : A ou NEUTRE)."""
-        if self.mode == 1:
+        if self.mode < 3:
             return None
-        if slot_id == "SLOT_BUG_CERVEAU":
-            for s_id, prof in self.tile_profiles:
-                if s_id == slot_id and prof == "NEUTRE":
-                    return None
-            return "B"
-        if self.mode == 2:
-            return None
-        for s_id, prof in self.tile_profiles:
-            if s_id == slot_id:
-                return None if prof == "NEUTRE" else prof
+        for sid, pkey in self.tile_profiles:
+            if sid == slot_id:
+                return None if pkey == "NEUTRE" else pkey
         return "A"
 
+    def sommeil_required_threshold(self) -> int:
+        if self.nb_peuples_oniriques <= 0:
+            return 0
+        return self.nb_peuples_oniriques + 1
 
-# --- Structures immuables d'observation publique/privée ---
+    def eveil_required_threshold(self) -> int:
+        if self.nb_animaux_sauvages <= 0:
+            return 0
+        return self.nb_animaux_sauvages + 1
+
+    def sommeil_required_reves(self) -> int:
+        return self.sommeil_required_threshold()
+
+    def early_end_min_tour(self) -> int:
+        return self.v81_min_early_victory_turn
+
+    def can_place_defender_on_lisiere_status(self, status: int) -> bool:
+        return status == LISIERE_UNCONSTRUCTED
 
 
 class ParcelObs(NamedTuple):
@@ -1086,11 +853,12 @@ class MachineObs(NamedTuple):
     status: int
     rouges: int
     bleus: int
+    engaged_col: int = 0
+    marker_kind: int = 0
+    altered: bool = False
 
 
 class HandObs(NamedTuple):
-    """Main observée d'un siège : None sur les champs secrets si paravents fermés pour autrui."""
-
     has_card: bool
     card: int | None
     d1: int | None
@@ -1099,107 +867,43 @@ class HandObs(NamedTuple):
     bound_tactique: int | None
 
 
-# --- Encodage compact des localisations de pions Défenseurs (0..87, 255) ---
-# 0 : en main
-# 1..30 : parcelle Forêt (1 + r * MAX_P + (p - 1)) — posture dans TRANS_DEF_COUCHE_MASK
-# 31..42 : tuile Synergie en frontière (31 + lisiere_slot_idx)
-# 43..48 : Rêve sur Réglette ciblé en activation 2.1/2.2 (debout, encore à résoudre : 43 + rank_0_5)
-# 49..54 : Défenseur couché à plat sur Rêve résolu en 3.2 (49 + rank_0_5)
-# 55..56 : Dépôt de Sabotage (places 0 et 1)
-# 57 : Défenseur couché « en attente » devant son propriétaire après construction / Dépôt (INV-15)
-# 58..87 : Défenseur sur Route Forestière (G7 Le Tapir : 58 + r * MAX_P + (p - 1)) — posture dans TRANS_DEF_COUCHE_MASK
-# 255 : impasse (aucune case légale disponible ce tour)
-_LOC_HAND: int = 0
-_LOC_FORET_BASE: int = 1
-_LOC_LISIERE_BASE: int = _LOC_FORET_BASE + NUM_PARCELS  # 31
-_LOC_REVE_ACTIVATION_BASE: int = _LOC_LISIERE_BASE + NUM_SYNERGY_SLOTS  # 43
-_LOC_REVE_ACTIVATION_CONSUMED_BASE: int = _LOC_REVE_ACTIVATION_BASE + TRACK_LEN  # 49
-_LOC_DEPOT_BASE: int = _LOC_REVE_ACTIVATION_CONSUMED_BASE + TRACK_LEN  # 55..56
-_LOC_WAITING: int = _LOC_DEPOT_BASE + DEPOT_CAP  # 57
-_LOC_ROUTE_BASE: int = _LOC_WAITING + 1  # 58..87
-_LOC_IMPASSE: int = 255
-
-_MASKED_HAS_CARD_U16: int = 0xFFFF
-_ZERO_DECK_BYTES: bytes = b"\x00" * (DECK_SLOTS_CAPACITY // 2)
-_ZERO_TRANSIENT_BYTES: bytes = b"\x00" * (_Mem.TRANSIENT_END - _Mem.TRANSIENT_START)
-_ZERO_12_BYTES: bytes = b"\x00" * 12
-_ZERO_15_BYTES: bytes = b"\x00" * 15
-_ZERO_16_BYTES: bytes = b"\x00" * 16
-
-
 class PlayerObservation:
-    """Vue immuable strictement isolée sur snapshot 384 octets assaini (zéro fuite sac/mains)."""
+    """Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni des paravents fermés)."""
 
-    __slots__ = ("_cfg", "_snap", "observer_seat")
+    __slots__ = ("_snap", "cfg", "observer_seat")
 
     def __init__(self, observer_seat: int, cfg: GameConfig, sanitized_snap: bytes) -> None:
-        self.observer_seat: int = observer_seat
-        self._cfg: GameConfig = cfg
-        self._snap: bytes = sanitized_snap
+        self.observer_seat = observer_seat
+        self.cfg = cfg
+        self._snap = sanitized_snap
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, PlayerObservation):
             return NotImplemented
         return (
             self.observer_seat == other.observer_seat
+            and self.cfg == other.cfg
             and self._snap == other._snap
-            and self._cfg == other._cfg
         )
 
     def __hash__(self) -> int:
-        return hash((self.observer_seat, self._snap))
+        return hash((self.observer_seat, self.cfg, self._snap))
 
     @property
     def n_players(self) -> int:
-        return self._cfg.n_players
+        return self.cfg.n_players
 
     @property
     def mode(self) -> int:
-        return self._cfg.mode
-
-    @property
-    def reglette_profile(self) -> str:
-        return self._cfg.reglette_profile
-
-    @property
-    def bonus_draw_mode(self) -> str:
-        return self._cfg.bonus_draw_mode
-
-    @property
-    def repousse_mode(self) -> str:
-        return self._cfg.repousse_mode
-
-    @property
-    def charge_mode(self) -> str:
-        return self._cfg.charge_mode
-
-    @property
-    def patron_enabled(self) -> bool:
-        return self._cfg.patron_enabled
-
-    @property
-    def early_end_mode(self) -> str:
-        return self._cfg.early_end_mode
-
-    @property
-    def rules_preset(self) -> str:
-        return self._cfg.rules_preset
-
-    @property
-    def reve_recall_rank1_only(self) -> bool:
-        return self._cfg.is_reve_recall_rank1_only
-
-    @property
-    def r7_choice_slide_or_alter(self) -> bool:
-        return self._cfg.r7_choice_slide_or_alter
-
-    @property
-    def sommeil_closing_policy(self) -> str:
-        return self._cfg.sommeil_closing_policy
+        return self.cfg.mode
 
     @property
     def tour(self) -> int:
         return self._snap[_Mem.TOUR]
+
+    @property
+    def acte(self) -> int:
+        return act_of_tour(self.tour)
 
     @property
     def step(self) -> int:
@@ -1207,731 +911,621 @@ class PlayerObservation:
 
     @property
     def paravents_ouverts(self) -> bool:
-        return bool(self._snap[_Mem.FLAGS] & _FLAG_PARAVENTS_OUVERTS)
+        return bool(self._snap[_Mem.FLAGS] & 1)
+
+    @property
+    def step2_locked(self) -> bool:
+        return bool(self._snap[_Mem.FLAGS] & 2)
 
     @property
     def repousse_finale_applied(self) -> bool:
-        return bool(self._snap[_Mem.FLAGS] & _FLAG_REPOUSSE_APPLIED)
+        return bool(self._snap[_Mem.FLAGS] & 4)
 
     @property
     def post_early_victory(self) -> bool:
-        """Vrai uniquement après franchissement d'une victoire anticipée en mode poursuite Tour 8."""
-        return bool(self._snap[_Mem.FLAGS] & _FLAG_POST_EARLY_VICTORY)
+        return bool(self._snap[_Mem.FLAGS] & 8)
 
     @property
-    def nb_peuples_oniriques(self) -> int:
-        return self._cfg.nb_peuples_oniriques
+    def patron_in_game(self) -> bool:
+        return bool(self._snap[_Mem.FLAGS] & 16)
 
     @property
-    def nb_animaux_sauvages(self) -> int:
-        return self._cfg.nb_animaux_sauvages
+    def act3_second_die_boxed(self) -> bool:
+        return bool(self._snap[_Mem.FLAGS] & 32)
 
     @property
-    def triggers_lit(self) -> int:
-        return self._snap[_Mem.TRIGGERS_LIT]
-
-    @property
-    def tour_marker_tilted(self) -> bool:
-        """Vrai si le marqueur de Tour est incliné à 90° (≥ 1 frappe réelle percée ce tour, INV-11)."""
-        return bool(self._snap[_Mem.TRANS_V7_FLAGS] & 0x02)
-
-    @property
-    def patron_case_this_turn(self) -> int:
-        """Cas d'inspection du Patron révélé ce tour (`PATRON_CASE_NONE/TARGETED/GENERAL`)."""
-        raw = self._snap[_Mem.TRANS_PATRON_INSPECTED_RAYS]
-        if raw & 0x40:
-            return PATRON_CASE_TARGETED
-        if raw & 0x80:
-            return PATRON_CASE_GENERAL
-        return PATRON_CASE_NONE
-
-    @property
-    def inspected_rays_mask(self) -> int:
-        """Masque 6 bits des rayons actuellement sous l'inspection du Patron ce tour."""
-        return self._snap[_Mem.TRANS_PATRON_INSPECTED_RAYS] & 0x3F
-
-    def is_ray_under_patron_inspection(self, ray: int) -> bool:
-        """Vrai si le rayon `ray` est placé sous l'inspection du Patron ce tour (Cas A ou Cas B)."""
-        return bool(self.inspected_rays_mask & (1 << ray))
-
-    @property
-    def patron_drawer_seat(self) -> int | None:
-        """Siège ayant révélé Le Patron sous son paravent (Cas A), ou `None`."""
-        val = self._snap[_Mem.TRANS_PATRON_DRAWER_INFO] & 0x07
-        return (val - 1) if val > 0 else None
-
-    @property
-    def patron_extracted_count(self) -> int:
-        """Nombre d'engins extraits du sac lors d'une Visite ciblée Cas A (`0..2`)."""
-        return (self._snap[_Mem.TRANS_PATRON_DRAWER_INFO] >> 3) & 0x03
-
-    @property
-    def deck_remaining_count(self) -> int:
-        rem = self._snap[_Mem.DECK_LEN] - self._snap[_Mem.DECK_CURSOR]
-        return max(0, rem)
-
-    @property
-    def sabotage_deck_count(self) -> int:
-        return self._snap[_Mem.SABOTAGE_DECK_COUNT]
-
-    @property
-    def sabotage_pending_count(self) -> int:
-        return self._snap[_Mem.SABOTAGE_PENDING_COUNT]
-
-    @property
-    def reshuffle_count(self) -> int:
-        return self._snap[_Mem.RESHUFFLE_COUNT]
+    def campement_sabotage_stock(self) -> int:
+        return self._snap[_Mem.CAMPEMENT_STOCK]
 
     @property
     def depot_sabotage_stock(self) -> int:
-        """Nombre de jetons Sabotage restants sur le Dépôt (0..4, INV-04)."""
-        return self._snap[_Mem.DEPOT_STATE] & 0x0F
+        return self.campement_sabotage_stock
 
     @property
     def depot_insects(self) -> int:
-        """Nombre d'Insectes G13 occupant le Dépôt (0..2)."""
-        return (self._snap[_Mem.DEPOT_STATE] >> 4) & 0x0F
-
-    @property
-    def depot_defenders_count(self) -> int:
-        """Nombre de Défenseurs actuellement posés au Dépôt de Sabotage (0..2)."""
-        buf = self._snap
-        cnt = 0
-        lo = _LOC_DEPOT_BASE
-        hi = _LOC_DEPOT_BASE + DEPOT_CAP
-        for s in range(self._cfg.n_players):
-            if lo <= buf[_Mem.PLAYER_DEF_LOC + s * 2] < hi:
-                cnt += 1
-            if lo <= buf[_Mem.PLAYER_DEF_LOC + s * 2 + 1] < hi:
-                cnt += 1
-        return cnt
-
-    @property
-    def depot_total_occupancy(self) -> int:
-        """Occupation totale du Dépôt (Défenseurs + Insectes G13, 0..2)."""
-        return min(DEPOT_CAP, self.depot_defenders_count + self.depot_insects)
-
-    def depot_def1_count(self) -> int:
-        """Nombre de 1ers Défenseurs (2.1, fixes) posés au Dépôt."""
-        buf = self._snap
-        cnt = 0
-        lo = _LOC_DEPOT_BASE
-        hi = _LOC_DEPOT_BASE + DEPOT_CAP
-        for s in range(self._cfg.n_players):
-            if lo <= buf[_Mem.PLAYER_DEF_LOC + s * 2] < hi:
-                cnt += 1
-        return cnt
-
-    def depot_defenders_split(self) -> tuple[int, int]:
-        """Retourne `(nb_reflexion, nb_definitif)` des Défenseurs au Dépôt."""
-        buf = self._snap
-        def_mask = buf[_Mem.PLAYER_DEF2_DEF_MASK]
-        lo = _LOC_DEPOT_BASE
-        hi = _LOC_DEPOT_BASE + DEPOT_CAP
-        n_ref = 0
-        n_def = 0
-        for s in range(self._cfg.n_players):
-            if lo <= buf[_Mem.PLAYER_DEF_LOC + s * 2] < hi:
-                n_def += 1
-            if lo <= buf[_Mem.PLAYER_DEF_LOC + s * 2 + 1] < hi:
-                if def_mask & (1 << s):
-                    n_def += 1
-                else:
-                    n_ref += 1
-        return n_ref, n_def
-
-    def player_def1_on_depot(self, seat: int) -> bool:
-        raw = self._snap[_Mem.PLAYER_DEF_LOC + seat * 2]
-        return _LOC_DEPOT_BASE <= raw < _LOC_DEPOT_BASE + DEPOT_CAP
-
-    def player_def2_on_depot(self, seat: int) -> bool:
-        raw = self._snap[_Mem.PLAYER_DEF_LOC + seat * 2 + 1]
-        return _LOC_DEPOT_BASE <= raw < _LOC_DEPOT_BASE + DEPOT_CAP
-
-    def hand_of(self, seat: int) -> HandObs:
-        """Accès direct O(1) à la main observée d'un siège ou d'un slot virtuel (masquée si paravent fermé)."""
-        assert 0 <= seat < self._cfg.n_players or seat in (BONUS_SEAT, PATRON_EXTRA_SEAT)
-        hp = _Mem.PLAYER_HANDS + seat * 2
-        u16 = self._snap[hp] | (self._snap[hp + 1] << 8)
-        if u16 == _MASKED_HAS_CARD_U16:
-            return HandObs(True, None, None, None, None, None)
-        if not self.paravents_ouverts and seat != self.observer_seat:
-            return HandObs(False, None, None, None, None, None)
-        card = u16 & 0x0F
-        return HandObs(
-            card != CARD_NONE,
-            card,
-            (u16 >> 4) & 0x07,
-            (u16 >> 7) & 0x07,
-            (u16 >> 10) & 0x07,
-            (u16 >> 13) & 0x07,
-        )
-
-    @property
-    def bonus_hand(self) -> HandObs:
-        """Vue observée du jeton d'attaque bonus (`BONUS_SEAT`), masquée avant l'ouverture 3.2."""
-        return self.hand_of(BONUS_SEAT)
-
-    @property
-    def patron_extra_hand(self) -> HandObs:
-        """Vue observée du 2e engin extrait par Le Patron (`PATRON_EXTRA_SEAT`)."""
-        return self.hand_of(PATRON_EXTRA_SEAT)
-
-    def iter_hand_seats(self) -> tuple[int, ...]:
-        """Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + slots virtuels actifs)."""
-        out = list(range(self._cfg.n_players))
-        if self._cfg.bonus_draw_mode != BONUS_DRAW_NONE:
-            out.append(BONUS_SEAT)
-        if self._cfg.patron_enabled:
-            out.append(PATRON_EXTRA_SEAT)
-        return tuple(out)
-
-    @property
-    def hands(self) -> tuple[HandObs, ...]:
-        return tuple(self.hand_of(s) for s in range(self._cfg.n_players))
-
-    @property
-    def foret(self) -> tuple[tuple[ParcelObs, ...], ...]:
-        buf = self._snap
-        n = self._cfg.n_players
-        p_max = self._cfg.p_max
-        nid_by_loc: dict[int, tuple[int, bool]] = {}
-        if self._cfg.mode >= 2:
-            for m_idx in range(NUM_NIDS):
-                raw_n = buf[_Mem.NIDS_STATE + m_idx]
-                loc_n = raw_n & 0x7F
-                if loc_n != 0:
-                    nid_by_loc[loc_n - 1] = (m_idx + 1, bool(raw_n & 0x80))
-        rows: list[tuple[ParcelObs, ...]] = []
-        for r in range(n):
-            row: list[ParcelObs] = []
-            r_base = r * MAX_P
-            for p_off in range(p_max):
-                idx = r_base + p_off
-                as_byte = buf[_Mem.FORET_ARBRES_SOUCHES + idx]
-                piege = (buf[_Mem.FORET_PIEGES + (idx >> 2)] >> ((idx & 3) * 2)) & 0x03
-                def_b = buf[_Mem.FORET_DEFENSEURS + (idx >> 1)]
-                defs = ((def_b >> 4) & 0x0F) if (idx & 1) else (def_b & 0x0F)
-                nid_pair = nid_by_loc.get(idx)
-                nid_id, nid_act = (0, False) if nid_pair is None else nid_pair
-                row.append(
-                    ParcelObs(
-                        (as_byte >> 4) & 0x0F,
-                        as_byte & 0x0F,
-                        buf[_Mem.FORET_INSECTES + idx],
-                        piege,
-                        defs,
-                        nid_id,
-                        nid_act,
-                        as_byte == 0,
-                    )
-                )
-            rows.append(tuple(row))
-        return tuple(rows)
-
-    @property
-    def lisieres(self) -> tuple[LisiereTileObs, ...]:
-        if self._cfg.mode == 1:
-            return ()
-        buf = self._snap
-        l_slots = self._cfg.lisiere_slots
-        out: list[LisiereTileObs] = []
-        for idx in range(2 * self._cfg.n_players):
-            lb = buf[_Mem.LISIERE_TILES + (idx >> 1)]
-            nib = ((lb >> 4) & 0x0F) if (idx & 1) else (lb & 0x0F)
-            out.append(LisiereTileObs(l_slots[idx], nib & 0x03, (nib >> 2) & 0x03))
-        return tuple(out)
-
-    @property
-    def piste_gardiens(self) -> tuple[GardienSlotObs, ...]:
-        buf = self._snap
-        out: list[GardienSlotObs] = []
-        for c_off in range(TRACK_LEN):
-            gb = buf[_Mem.GARDIENS_PISTE + c_off]
-            g_num = gb & 0x0F
-            if g_num == 0:
-                out.append(GardienSlotObs(0, None, False))
-            else:
-                out.append(GardienSlotObs(g_num, _GARDIEN_STR_TABLE[g_num], bool(gb & 0x10)))
-        return tuple(out)
-
-    @property
-    def piste_tactiques(self) -> tuple[TactiqueSlotObs, ...]:
-        buf = self._snap
-        return tuple(
-            TactiqueSlotObs(
-                buf[_Mem.TACTIQUES_PISTE_ID + i],
-                _TACTIQUE_STR_TABLE[buf[_Mem.TACTIQUES_PISTE_ID + i]],
-                buf[_Mem.PISTE_BUGS + i],
-            )
-            for i in range(TRACK_LEN)
-        )
-
-    @property
-    def machines(self) -> tuple[MachineObs, ...]:
-        buf = self._snap
-        out: list[MachineObs] = []
-        for r in range(self._cfg.n_players):
-            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                m_idx = r * 2 + mt
-                ps = buf[_Mem.MACHINE_POS_STATUS + m_idx]
-                rb = buf[_Mem.MACHINE_ROUGES_BLEUS + m_idx]
-                out.append(MachineObs(r, mt, ps & 0x07, (ps >> 3) & 0x03, (rb >> 4) & 0x0F, rb & 0x0F))
-        return tuple(out)
-
-    # --- Accesseurs scalaires O(1) zéro-allocation pour les bots sous JIT PyPy ---
-    def is_route(self, r: int, p: int) -> bool:
-        return self._snap[_Mem.FORET_ARBRES_SOUCHES + r * MAX_P + (p - 1)] == 0
-
-    def parcel_arbres(self, r: int, p: int) -> int:
-        return (self._snap[_Mem.FORET_ARBRES_SOUCHES + r * MAX_P + (p - 1)] >> 4) & 0x0F
-
-    def parcel_souches(self, r: int, p: int) -> int:
-        return self._snap[_Mem.FORET_ARBRES_SOUCHES + r * MAX_P + (p - 1)] & 0x0F
-
-    def parcel_insectes(self, r: int, p: int) -> int:
-        return self._snap[_Mem.FORET_INSECTES + r * MAX_P + (p - 1)]
-
-    def parcel_piege(self, r: int, p: int) -> int:
-        idx = r * MAX_P + (p - 1)
-        return (self._snap[_Mem.FORET_PIEGES + (idx >> 2)] >> ((idx & 3) * 2)) & 0x03
-
-    def ray_has_personal_trap(self, ray: int) -> bool:
-        """Vrai si l'unique Piège personnel du rayon `ray` est déjà posé sur le plateau."""
-        for p in range(1, self._cfg.p_max + 1):
-            if self.parcel_piege(ray, p) == PIEGE_ACTIF:
-                return True
-        return False
-
-    def parcel_defenseurs(self, r: int, p: int) -> int:
-        idx = r * MAX_P + (p - 1)
-        b = self._snap[_Mem.FORET_DEFENSEURS + (idx >> 1)]
-        return ((b >> 4) & 0x0F) if (idx & 1) else (b & 0x0F)
-
-    def is_defender_couche(self, seat: int, def_idx: int) -> bool:
-        mask = self._snap[_Mem.TRANS_DEF_COUCHE_MASK] | (
-            self._snap[_Mem.TRANS_DEF_COUCHE_MASK + 1] << 8
-        )
-        return bool(mask & (1 << (seat * 2 + def_idx)))
-
-    def parcel_standing_defenseurs(self, r: int, p: int) -> int:
-        """Nombre de Défenseurs encore DEBOUT sur la parcelle `(r, p)` (Piège d'accalmie)."""
-        target_raw = _LOC_FORET_BASE + r * MAX_P + (p - 1)
-        buf = self._snap
-        cmask = buf[_Mem.TRANS_DEF_COUCHE_MASK] | (buf[_Mem.TRANS_DEF_COUCHE_MASK + 1] << 8)
-        cnt = 0
-        for s in range(self._cfg.n_players):
-            for d in (0, 1):
-                if buf[_Mem.PLAYER_DEF_LOC + s * 2 + d] == target_raw and not (
-                    cmask & (1 << (s * 2 + d))
-                ):
-                    cnt += 1
-        return cnt
-
-    def parcel_def1_count(self, r: int, p: int) -> int:
-        target_raw = _LOC_FORET_BASE + r * MAX_P + (p - 1)
-        buf = self._snap
-        cnt = 0
-        for s in range(self._cfg.n_players):
-            if buf[_Mem.PLAYER_DEF_LOC + s * 2] == target_raw:
-                cnt += 1
-        return cnt
-
-    def parcel_has_nid(self, r: int, p: int) -> bool:
-        if self._cfg.mode < 2:
-            return False
-        target_loc = r * MAX_P + p
-        buf = self._snap
-        for m_idx in range(NUM_NIDS):
-            if (buf[_Mem.NIDS_STATE + m_idx] & 0x7F) == target_loc:
-                return True
-        return False
-
-    def parcel_nid_num(self, r: int, p: int) -> int:
-        if self._cfg.mode < 2:
-            return 0
-        target_loc = r * MAX_P + p
-        buf = self._snap
-        for m_idx in range(NUM_NIDS):
-            if (buf[_Mem.NIDS_STATE + m_idx] & 0x7F) == target_loc:
-                return m_idx + 1
         return 0
 
-    def lisiere_tile_info(self, slot_idx: int) -> tuple[str, int, int]:
-        lb = self._snap[_Mem.LISIERE_TILES + (slot_idx >> 1)]
-        nib = ((lb >> 4) & 0x0F) if (slot_idx & 1) else (lb & 0x0F)
-        return self._cfg.lisiere_slots[slot_idx], nib & 0x03, (nib >> 2) & 0x03
-
-    def player_def1_lisiere_slot(self, seat: int) -> int | None:
-        raw = self._snap[_Mem.PLAYER_DEF_LOC + seat * 2]
-        if _LOC_LISIERE_BASE <= raw < _LOC_REVE_ACTIVATION_BASE:
-            return raw - _LOC_LISIERE_BASE
-        return None
-
-    def player_def2_lisiere_slot(self, seat: int) -> int | None:
-        raw = self._snap[_Mem.PLAYER_DEF_LOC + seat * 2 + 1]
-        if _LOC_LISIERE_BASE <= raw < _LOC_REVE_ACTIVATION_BASE:
-            return raw - _LOC_LISIERE_BASE
-        return None
-
-    def machine_pos_status(self, r: int, m_type: int) -> tuple[int, int]:
-        ps = self._snap[_Mem.MACHINE_POS_STATUS + r * 2 + m_type]
-        return ps & 0x07, (ps >> 3) & 0x03
-
-    def machine_effective_rouges(self, r: int, m_type: int) -> int:
-        m_idx = r * 2 + m_type
-        rb = self._snap[_Mem.MACHINE_ROUGES_BLEUS + m_idx]
-        return (rb >> 4) & 0x0F
-
-    def machine_bleus(self, r: int, m_type: int) -> int:
-        m_idx = r * 2 + m_type
-        return self._snap[_Mem.MACHINE_ROUGES_BLEUS + m_idx] & 0x0F
-
-    def is_sommeil_pattern_met(self) -> bool:
-        """Vrai si la condition du Sommeil est réunie (v7.0/v7.3 : tête de piste ; v7.4 : Rêves en Repousse)."""
-        req = self._cfg.sommeil_required_reves()
-        if self._cfg.mode < 2 or req <= 0:
-            return False
-        if is_v7_4_early_end_mode(self._cfg.early_end_mode):
-            return self.count_rooted_reves() >= req
-        buf = self._snap
-        for i in range(req):
-            if not is_reve_code(buf[_Mem.TACTIQUES_PISTE_ID + i]):
-                return False
-        return True
-
-    def is_sommeil_victory(self) -> bool:
-        """Sommeil du Patron/Contremaître (v7.0 : Tours 5–7 ; v7.3/v7.4 : Tours 1–7)."""
-        min_t = self._cfg.early_end_min_tour()
-        return min_t <= self.tour <= 7 and self.is_sommeil_pattern_met()
-
-    def can_recall_lisiere_slot(self, slot_idx: int) -> bool:
-        """Vrai si la tuile construite `slot_idx` est une cible légale de rappel payant en Repousse."""
-        if (
-            self._cfg.mode < 2
-            or not (0 <= slot_idx < 2 * self._cfg.n_players)
-            or not self._cfg.enracinement_enabled
-            or self._cfg.repousse_mode != REPOUSSE_MODE_PAID_2DEF
-        ):
-            return False
-        tid, st_l, _ = self.lisiere_tile_info(slot_idx)
-        if st_l != LISIERE_CONSTRUCTED:
-            return False
-        if self._cfg.is_reve_recall_rank1_only:
-            fam, _, num = SYNERGY_META[tid]
-            if fam == FAMILLE_REVE:
-                return self._snap[_Mem.TACTIQUES_PISTE_ID] == TILE_R_BASE + num
-        return True
-
-    def count_gardiens_on_track(self) -> int:
-        """Nombre total de Gardiens actuellement présents sur la Piste des Gardiens (droits ou inclinés)."""
-        if self._cfg.mode < 2:
-            return 0
-        buf = self._snap
-        cnt = 0
-        for c_off in range(TRACK_LEN):
-            if (buf[_Mem.GARDIENS_PISTE + c_off] & 0x0F) > 0:
-                cnt += 1
-        return cnt
-
-    def count_rooted_gardiens(self) -> int:
-        """Nombre total de tuiles Gardien retournées sur leur face Repousse autour de la table."""
-        if self._cfg.mode < 2:
-            return 0
-        buf = self._snap
-        slots = self._cfg.lisiere_slots
-        cnt = 0
-        for idx in range(2 * self._cfg.n_players):
-            if buf[_Mem.ROOTED_TILES + idx] != 0 and SYNERGY_META[slots[idx]][0] == FAMILLE_GARDIEN:
-                cnt += 1
-        return cnt
-
-    def count_rooted_reves(self) -> int:
-        """Nombre total de tuiles Rêve retournées sur leur face Repousse autour de la table."""
-        if self._cfg.mode < 2:
-            return 0
-        buf = self._snap
-        slots = self._cfg.lisiere_slots
-        cnt = 0
-        for idx in range(2 * self._cfg.n_players):
-            if buf[_Mem.ROOTED_TILES + idx] != 0 and SYNERGY_META[slots[idx]][0] == FAMILLE_REVE:
-                cnt += 1
-        return cnt
-
-    def is_eveil_gardiens_pattern_met(self) -> bool:
-        """Vrai si la condition plateau + 0 percée de l'Éveil de la Forêt est réunie à cet instant."""
-        if self._cfg.mode < 2 or self._cfg.nb_animaux_sauvages < 1:
-            return False
-        if self.tour_marker_tilted:
-            return False
-        req = self._cfg.nb_animaux_sauvages + 1
-        if is_eveil_rooted_mode(self._cfg.early_end_mode):
-            return self.count_rooted_gardiens() >= req
-        return self.count_gardiens_on_track() >= req
-
-    def is_eveil_gardiens_victory(self) -> bool:
-        """Éveil de la Forêt (v7.0 : Tours 5–7 en piste ; v7.3 : Tours 1–7 en Repousse + 0 percée)."""
-        min_t = self._cfg.early_end_min_tour()
-        if not (min_t <= self.tour <= 7):
-            return False
-        return self.is_eveil_gardiens_pattern_met()
-
-    def gardien_present_at_case(self, case_1_6: int) -> bool:
-        return (self._snap[_Mem.GARDIENS_PISTE + (case_1_6 - 1)] & 0x0F) > 0
-
-    def gardien_tilted_at_case(self, case_1_6: int) -> bool:
-        gb = self._snap[_Mem.GARDIENS_PISTE + (case_1_6 - 1)]
-        return (gb & 0x0F) > 0 and bool(gb & 0x10)
-
-    def gardien_upright_at_case(self, case_1_6: int) -> bool:
-        gb = self._snap[_Mem.GARDIENS_PISTE + (case_1_6 - 1)]
-        return (gb & 0x0F) > 0 and not (gb & 0x10)
-
-    def reve_at_case(self, case_1_6: int) -> int:
-        code = self._snap[_Mem.TACTIQUES_PISTE_ID + (case_1_6 - 1)]
-        return (code - TILE_R_BASE) if is_reve_code(code) else 0
-
-    def reve_activation_defenders(self, case_1_6: int) -> int:
-        target_raw = _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1)
-        buf = self._snap
-        cnt = 0
-        for s in range(self._cfg.n_players):
-            if buf[_Mem.PLAYER_DEF_LOC + s * 2] == target_raw:
-                cnt += 1
-            if buf[_Mem.PLAYER_DEF_LOC + s * 2 + 1] == target_raw:
-                cnt += 1
-        return cnt
-
-    def reve_def1_count(self, case_1_6: int) -> int:
-        target_raw = _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1)
-        buf = self._snap
-        cnt = 0
-        for s in range(self._cfg.n_players):
-            if buf[_Mem.PLAYER_DEF_LOC + s * 2] == target_raw:
-                cnt += 1
-        return cnt
-
-    def reve_activation_consumed(self, case_1_6: int) -> int:
-        target_raw = _LOC_REVE_ACTIVATION_CONSUMED_BASE + (case_1_6 - 1)
-        buf = self._snap
-        cnt = 0
-        for s in range(self._cfg.n_players):
-            if buf[_Mem.PLAYER_DEF_LOC + s * 2] == target_raw:
-                cnt += 1
-            if buf[_Mem.PLAYER_DEF_LOC + s * 2 + 1] == target_raw:
-                cnt += 1
-        return cnt
-
-    def total_reve_activation_defenders(self) -> int:
-        buf = self._snap
-        cnt = 0
-        lo = _LOC_REVE_ACTIVATION_BASE
-        hi = _LOC_REVE_ACTIVATION_BASE + TRACK_LEN
-        for s in range(self._cfg.n_players):
-            if lo <= buf[_Mem.PLAYER_DEF_LOC + s * 2] < hi:
-                cnt += 1
-            if lo <= buf[_Mem.PLAYER_DEF_LOC + s * 2 + 1] < hi:
-                cnt += 1
-        return cnt
-
-    def reve_activation_defenders_split(self, case_1_6: int) -> tuple[int, int]:
-        target_raw = _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1)
-        buf = self._snap
-        def_mask = buf[_Mem.PLAYER_DEF2_DEF_MASK]
-        n_ref = 0
-        n_def = 0
-        for s in range(self._cfg.n_players):
-            if buf[_Mem.PLAYER_DEF_LOC + s * 2] == target_raw:
-                n_def += 1
-            if buf[_Mem.PLAYER_DEF_LOC + s * 2 + 1] == target_raw:
-                if def_mask & (1 << s):
-                    n_def += 1
-                else:
-                    n_ref += 1
-        return n_ref, n_def
-
-    def player_def1_reve_case(self, seat: int) -> int:
-        raw = self._snap[_Mem.PLAYER_DEF_LOC + seat * 2]
-        if _LOC_REVE_ACTIVATION_BASE <= raw < _LOC_REVE_ACTIVATION_BASE + TRACK_LEN:
-            return (raw - _LOC_REVE_ACTIVATION_BASE) + 1
-        return 0
-
-    def player_def2_reve_case(self, seat: int) -> int:
-        raw = self._snap[_Mem.PLAYER_DEF_LOC + seat * 2 + 1]
-        if _LOC_REVE_ACTIVATION_BASE <= raw < _LOC_REVE_ACTIVATION_BASE + TRACK_LEN:
-            return (raw - _LOC_REVE_ACTIVATION_BASE) + 1
-        return 0
-
-    def player_def_loc_public(self, seat: int, def_idx: int) -> tuple[str, int, int, bool]:
-        """Localisation publique `(kind, a, b, couche)` du Défenseur `(seat, def_idx)`."""
-        assert 0 <= seat < self._cfg.n_players and def_idx in (0, 1)
-        bit = seat * 2 + def_idx
-        couche_mask = self._snap[_Mem.TRANS_DEF_COUCHE_MASK] | (
-            self._snap[_Mem.TRANS_DEF_COUCHE_MASK + 1] << 8
-        )
-        couche = bool(couche_mask & (1 << bit))
-        raw = self._snap[_Mem.PLAYER_DEF_LOC + bit]
-        if raw == _LOC_HAND:
-            return ("HAND", 0, 0, couche)
-        if raw == _LOC_WAITING:
-            return ("WAITING", 0, 0, True)
-        if raw == _LOC_IMPASSE:
-            return ("IMPASSE", 0, 0, couche)
-        if _LOC_FORET_BASE <= raw < _LOC_LISIERE_BASE:
-            p_idx = raw - _LOC_FORET_BASE
-            return ("FORET", p_idx // MAX_P, (p_idx % MAX_P) + 1, couche)
-        if _LOC_LISIERE_BASE <= raw < _LOC_REVE_ACTIVATION_BASE:
-            return ("LISIERE", raw - _LOC_LISIERE_BASE, 0, couche)
-        if _LOC_REVE_ACTIVATION_BASE <= raw < _LOC_REVE_ACTIVATION_CONSUMED_BASE:
-            return ("REVE_ACTIVATION", (raw - _LOC_REVE_ACTIVATION_BASE) + 1, 0, couche)
-        if _LOC_REVE_ACTIVATION_CONSUMED_BASE <= raw < _LOC_DEPOT_BASE:
-            return (
-                "REVE_ACTIVATION_CONSUMED",
-                (raw - _LOC_REVE_ACTIVATION_CONSUMED_BASE) + 1,
-                0,
-                True,
-            )
-        if _LOC_DEPOT_BASE <= raw < _LOC_WAITING:
-            return ("DEPOT", raw - _LOC_DEPOT_BASE, 0, couche)
-        if _LOC_ROUTE_BASE <= raw < _LOC_ROUTE_BASE + NUM_PARCELS:
-            p_idx = raw - _LOC_ROUTE_BASE
-            return ("ROUTE", p_idx // MAX_P, (p_idx % MAX_P) + 1, couche)
-        return ("IMPASSE", 0, 0, couche)
-
-    def tactique_code_bugs(self, rank_0_5: int) -> tuple[int, int]:
-        buf = self._snap
-        return (
-            buf[_Mem.TACTIQUES_PISTE_ID + rank_0_5],
-            buf[_Mem.PISTE_BUGS + rank_0_5],
-        )
+    @property
+    def alteration_reserve(self) -> int:
+        return self._snap[_Mem.ALTERATION_RESERVE]
 
     @property
-    def has_insectes_peuple(self) -> bool:
-        return self._cfg.has_insectes_peuple
+    def essaim_reserve(self) -> int:
+        return self._snap[_Mem.ESSAIM_RESERVE]
 
     @property
-    def accessories_enabled(self) -> bool:
-        return self._cfg.accessories_enabled
+    def sabotages_total_in_game(self) -> int:
+        return self._snap[_Mem.SABOTAGES_TOTAL]
 
     @property
-    def enracinement_enabled(self) -> bool:
-        return self._cfg.enracinement_enabled
+    def sabotage_in_circulation(self) -> int:
+        return max(0, self.sabotages_total_in_game - self.campement_sabotage_stock)
 
-    def is_trigger_lit(self, case_num: int) -> bool:
-        assert 1 <= case_num <= TRACK_LEN
-        return bool(self._snap[_Mem.TRIGGERS_LIT] & (1 << (case_num - 1)))
+    @property
+    def sabotage_deck_count(self) -> int:
+        return self.sabotage_in_circulation
 
     @property
     def ecaille_deck_count(self) -> int:
-        return self._snap[_Mem.ECAILLE_COUNTS] & 0x0F
+        return 0
+
+    def iter_hand_seats(self) -> tuple[int, ...]:
+        return tuple(range(self.cfg.n_players))
 
     @property
-    def ecaille_pending_count(self) -> int:
-        return (self._snap[_Mem.ECAILLE_COUNTS] >> 4) & 0x0F
+    def deck_remaining_count(self) -> int:
+        return max(0, self._snap[_Mem.BAG_LEN] - self._snap[_Mem.BAG_CURSOR])
+
+    @property
+    def reshuffle_count(self) -> int:
+        return self._snap[_Mem.RESHUF_COUNT]
+
+    @property
+    def turn_discard_cards(self) -> tuple[int, ...]:
+        dlen = self._snap[_Mem.DISCARD_LEN]
+        base = _Mem.DISCARD_CARDS
+        return tuple(self._snap[base + i] for i in range(dlen))
+
+    @property
+    def boxed_machine_mask(self) -> int:
+        return self._snap[_Mem.BOXED_MACHINE_MASK] | (self._snap[_Mem.BOXED_MACHINE_MASK + 1] << 8)
+
+    def is_machine_token_boxed(self, ray: int, m_type: int) -> bool:
+        bit = ray * 2 + m_type
+        return bool(self.boxed_machine_mask & (1 << bit))
+
+    @property
+    def patron_figurine_raw(self) -> int:
+        return self._snap[_Mem.PATRON_FIGURINE]
+
+    @property
+    def patron_figurine_ray(self) -> int | None:
+        v = self._snap[_Mem.PATRON_FIGURINE]
+        return (v - 1) if 1 <= v <= 6 else None
+
+    @property
+    def patron_figurine_screen_seat(self) -> int | None:
+        v = self._snap[_Mem.PATRON_FIGURINE]
+        return (v - 7) if 7 <= v <= 12 else None
+
+    def is_ray_under_patron_inspection(self, ray: int) -> bool:
+        return self.patron_figurine_ray == ray
+
+    @property
+    def patron_drawer_seat(self) -> int | None:
+        v = self._snap[_Mem.TRANS_PATRON_DRAWER_SEAT]
+        return (v - 1) if v > 0 else None
+
+    @property
+    def triggers_lit(self) -> int:
+        return self._snap[_Mem.TRANS_TRIGGERS_LIT]
+
+    def is_trigger_lit(self, case_num: int) -> bool:
+        return bool(self._snap[_Mem.TRANS_TRIGGERS_LIT] & (1 << case_num))
+
+    @property
+    def tour_marker_tilted(self) -> bool:
+        return bool(self._snap[_Mem.TRANS_TOUR_TILTED])
+
+    @property
+    def nb_peuples_oniriques(self) -> int:
+        return self.cfg.nb_peuples_oniriques
+
+    @property
+    def nb_animaux_sauvages(self) -> int:
+        return self.cfg.nb_animaux_sauvages
+
+    @property
+    def has_insectes_peuple(self) -> bool:
+        return self.cfg.has_insectes_peuple
+
+    @property
+    def accessories_enabled(self) -> bool:
+        return self.cfg.accessories_enabled
+
+    @property
+    def enracinement_enabled(self) -> bool:
+        return self.cfg.enracinement_enabled
+
+    @property
+    def vigie_ray(self) -> int | None:
+        v = self._snap[_Mem.VIGIE_RAY]
+        return (v - 1) if v >= 1 else None
+
+    @property
+    def vigie_signal(self) -> tuple[bool, int, int, bool]:
+        vr = self.vigie_ray
+        if vr is None:
+            return (False, VIGIE_KIND_RAY, 0, False)
+        return (True, VIGIE_KIND_RAY, vr, True)
 
     @property
     def croc_parcel(self) -> tuple[int, int] | None:
         loc = self._snap[_Mem.CROC_LOC]
         if loc == 0:
             return None
-        p_idx = loc - 1
-        return p_idx // MAX_P, (p_idx % MAX_P) + 1
+        idx = loc - 1
+        return idx // MAX_P, (idx % MAX_P) + 1
 
-    def machine_has_alteration(self, r: int, m_type: int) -> bool:
-        m_idx = r * 2 + m_type
-        mask = self._snap[_Mem.MACHINE_ALTERATION_MASK] | (
-            self._snap[_Mem.MACHINE_ALTERATION_MASK + 1] << 8
-        )
-        return bool(mask & (1 << m_idx))
-
-    def machine_is_etouffee(self, r: int, m_type: int) -> bool:
-        m_idx = r * 2 + m_type
-        mask = self._snap[_Mem.TRANS_MACHINE_ETOUFFEE_MASK] | (
-            self._snap[_Mem.TRANS_MACHINE_ETOUFFEE_MASK + 1] << 8
-        )
-        return bool(mask & (1 << m_idx))
-
-    def machine_attacked_this_turn(self, r: int, m_type: int) -> bool:
-        m_idx = r * 2 + m_type
-        b = self._snap[_Mem.TRANS_MACHINE_STATS + (m_idx >> 1)]
-        nib = (b >> 4) & 0x0F if (m_idx & 1) else (b & 0x0F)
-        return bool(nib & 0x08)
+    @property
+    def duel_parcel(self) -> tuple[int, int] | None:
+        loc = self._snap[_Mem.DUEL_LOC]
+        if loc == 0:
+            return None
+        idx = loc - 1
+        return idx // MAX_P, (idx % MAX_P) + 1
 
     @property
     def duel_state(self) -> tuple[int, int, int]:
-        raw = self._snap[_Mem.DUEL_STATE]
-        st = (raw >> 5) & 0x03
-        loc = raw & 0x1F
-        if st == DUEL_NONE or loc == 0:
-            return (DUEL_NONE, 0, 0)
-        p_idx = loc - 1
-        return (st, p_idx // MAX_P, (p_idx % MAX_P) + 1)
+        dp = self.duel_parcel
+        if dp is None:
+            return (DUEL_NONE, -1, -1)
+        return (DUEL_ACTIF, dp[0], dp[1])
 
-    def humain_chaman_archetype(self, def_idx: int) -> int:
-        assert def_idx in (0, 1)
-        b = self._snap[_Mem.TRANS_HUMAIN_CHAMAN]
-        return (b & 0x03) if def_idx == 0 else ((b >> 2) & 0x03)
+    def parcel_arbres(self, r: int, p: int) -> int:
+        return self._snap[_Mem.PARCEL_TREES_STUMPS + r * MAX_P + (p - 1)] & 0x0F
+
+    def parcel_souches(self, r: int, p: int) -> int:
+        return (self._snap[_Mem.PARCEL_TREES_STUMPS + r * MAX_P + (p - 1)] >> 4) & 0x0F
+
+    def is_route(self, r: int, p: int) -> bool:
+        return self._snap[_Mem.PARCEL_TREES_STUMPS + r * MAX_P + (p - 1)] == 0
+
+    def is_ray_razed(self, r: int) -> bool:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for off in range(self.cfg.p_max):
+            if self._snap[base + off] != 0:
+                return False
+        return True
+
+    def dernier_rempart_of_ray(self, r: int) -> int | None:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for p in range(self.cfg.p_max, 0, -1):
+            if self._snap[base + (p - 1)] != 0:
+                return p
+        return None
+
+    def is_dernier_rempart(self, r: int, p: int) -> bool:
+        dr = self.dernier_rempart_of_ray(r)
+        return dr is not None and dr == p
+
+    def next_non_razed_towards_heart(self, r: int, from_p: int) -> int | None:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for p in range(from_p + 1, self.cfg.p_max + 1):
+            if self._snap[base + (p - 1)] != 0:
+                return p
+        return None
+
+    def next_non_razed_towards_border(self, r: int, from_p: int) -> int | None:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for p in range(from_p - 1, 0, -1):
+            if self._snap[base + (p - 1)] != 0:
+                return p
+        return None
+
+    def parcel_insectes(self, r: int, p: int) -> int:
+        return self._snap[_Mem.PARCEL_INSECTS + r * MAX_P + (p - 1)]
+
+    def parcel_has_personal_trap(self, r: int, p: int) -> bool:
+        return self._snap[_Mem.PARCEL_PERSONAL_TRAP + r * MAX_P + (p - 1)] == 1
+
+    def parcel_piege(self, r: int, p: int) -> int:
+        idx = r * MAX_P + (p - 1)
+        if self._snap[_Mem.PARCEL_PERSONAL_TRAP + idx] == 1:
+            return PIEGE_ACTIF
+        if self._snap[_Mem.CROC_LOC] == idx + 1:
+            return PIEGE_ACTIF
+        return PIEGE_AUCUN
+
+    def ray_has_personal_trap_in_reserve(self, ray: int) -> bool:
+        return bool(self._snap[_Mem.PERSONAL_TRAP_RES_MASK] & (1 << ray))
+
+    def ray_has_personal_trap(self, ray: int) -> bool:
+        base = _Mem.PARCEL_PERSONAL_TRAP + ray * MAX_P
+        for off in range(self.cfg.p_max):
+            if self._snap[base + off] == 1:
+                return True
+        return False
+
+    def parcel_defenseurs(self, r: int, p: int) -> int:
+        return self._snap[_Mem.PARCEL_DEFENDERS + r * MAX_P + (p - 1)]
+
+    def is_defender_couche(self, seat: int, def_idx: int) -> bool:
+        bit = seat * 2 + def_idx
+        mask = self._snap[_Mem.DEF_COUCHE_MASK] | (self._snap[_Mem.DEF_COUCHE_MASK + 1] << 8)
+        return bool(mask & (1 << bit))
+
+    def parcel_standing_defenseurs(self, r: int, p: int) -> int:
+        target_raw = r * MAX_P + (p - 1) + 1
+        cnt = 0
+        couche_mask = self._snap[_Mem.DEF_COUCHE_MASK] | (self._snap[_Mem.DEF_COUCHE_MASK + 1] << 8)
+        for s in range(self.cfg.n_players):
+            for d_idx in (0, 1):
+                bit = s * 2 + d_idx
+                if self._snap[_Mem.DEF_LOC + bit] == target_raw and not (couche_mask & (1 << bit)):
+                    cnt += 1
+        return cnt
+
+    def parcel_def1_count(self, r: int, p: int) -> int:
+        target_raw = r * MAX_P + (p - 1) + 1
+        cnt = 0
+        for s in range(self.cfg.n_players):
+            if self._snap[_Mem.DEF_LOC + s * 2] == target_raw:
+                cnt += 1
+        return cnt
+
+    def parcel_has_nid(self, r: int, p: int) -> bool:
+        return (self._snap[_Mem.PARCEL_NID + r * MAX_P + (p - 1)] & 0x07) != 0
+
+    def parcel_nid_num(self, r: int, p: int) -> int:
+        return self._snap[_Mem.PARCEL_NID + r * MAX_P + (p - 1)] & 0x07
+
+    def machine_pos_status(self, r: int, m_type: int) -> tuple[int, int]:
+        raw = self._snap[_Mem.MACHINE_POS_STATUS + r * 2 + m_type]
+        return raw & 0x07, (raw >> 3) & 0x03
+
+    def machine_effective_rouges(self, _r: int, _m_type: int) -> int:
+        return 0
+
+    def machine_bleus(self, _r: int, _m_type: int) -> int:
+        return 0
+
+    def machine_has_alteration(self, r: int, m_type: int) -> bool:
+        bit = r * 2 + m_type
+        mask = self._snap[_Mem.MACHINE_ALTERATION_MASK] | (
+            self._snap[_Mem.MACHINE_ALTERATION_MASK + 1] << 8
+        )
+        return bool(mask & (1 << bit))
+
+    def machine_engaged_col(self, r: int, m_type: int) -> int:
+        return self._snap[_Mem.MACHINE_ENGAGED_COL + r * 2 + m_type]
+
+    def machine_marker_kind(self, r: int, m_type: int) -> int:
+        return self._snap[_Mem.MACHINE_MARKER_KIND + r * 2 + m_type]
+
+    def machine_is_harcelee(self, r: int, m_type: int) -> bool:
+        bit = r * 2 + m_type
+        mask = self._snap[_Mem.TRANS_HARCELEE_MASK] | (self._snap[_Mem.TRANS_HARCELEE_MASK + 1] << 8)
+        return bool(mask & (1 << bit))
+
+    def machine_is_etouffee(self, r: int, m_type: int) -> bool:
+        bit = r * 2 + m_type
+        mask = self._snap[_Mem.TRANS_ETOUFFEE_MASK] | (self._snap[_Mem.TRANS_ETOUFFEE_MASK + 1] << 8)
+        return bool(mask & (1 << bit))
+
+    def machine_attacked_this_turn(self, r: int, m_type: int) -> bool:
+        bit = r * 2 + m_type
+        mask = self._snap[_Mem.TRANS_ATTACKED_MASK] | (self._snap[_Mem.TRANS_ATTACKED_MASK + 1] << 8)
+        return bool(mask & (1 << bit))
+
+    def markers_on_column(self, col_1_6: int) -> tuple[tuple[int, int, int], ...]:
+        out: list[tuple[int, int, int]] = []
+        for r in range(self.cfg.n_players):
+            for m_type in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                idx = r * 2 + m_type
+                if self._snap[_Mem.MACHINE_ENGAGED_COL + idx] == col_1_6:
+                    out.append((r, m_type, self._snap[_Mem.MACHINE_MARKER_KIND + idx]))
+        return tuple(out)
+
+    def count_markers_on_column(self, col_1_6: int) -> int:
+        cnt = 0
+        for idx in range(self.cfg.n_players * 2):
+            if self._snap[_Mem.MACHINE_ENGAGED_COL + idx] == col_1_6:
+                cnt += 1
+        return cnt
+
+    def hand_of(self, seat: int) -> HandObs:
+        c = self._snap[_Mem.HAND_CARD + seat]
+        d1 = self._snap[_Mem.HAND_D1 + seat]
+        d2 = self._snap[_Mem.HAND_D2 + seat]
+        if c == 0xFF:
+            return HandObs(True, None, None, None, None, None)
+        if c == CARD_NONE and d1 == 0 and d2 == 0:
+            return HandObs(False, None, None, None, None, None)
+        d1_out = d1 if d1 > 0 else None
+        d2_out = d2 if d2 > 0 else None
+        lec: int | None = None
+        if 1 <= c <= 12 and d1_out is not None:
+            if self.cfg.peuples[seat] == "O" and d2_out is not None or d2_out is not None:
+                lec = min(d1_out, d2_out)
+            else:
+                lec = d1_out
+        return HandObs(c != CARD_NONE, c if c != CARD_NONE else None, d1_out, d2_out, lec, None)
 
     @property
-    def oiseau_chose_d2(self) -> bool:
-        return bool(self._snap[_Mem.TRANS_V7_FLAGS] & 0x01)
+    def hands(self) -> tuple[HandObs, ...]:
+        return tuple(self.hand_of(s) for s in range(self.cfg.n_players))
 
-    def discarded_die_of(self, seat: int) -> int | None:
-        """Dé écarté (1..6) devant `seat`, ou None si masqué/non lancé/consommé par 2 extractions Patron."""
-        h = self.hand_of(seat)
-        if h.d1 is None or h.d2 is None or h.d1 == 0 or h.d2 == 0:
-            return None
-        if seat in (BONUS_SEAT, PATRON_EXTRA_SEAT):
-            return min(h.d1, h.d2)
-        if self.paravents_ouverts and seat == self.patron_drawer_seat:
-            if not (self._snap[_Mem.TRANS_PATRON_DRAWER_INFO] & 0x20):
-                return None
-            return min(h.d1, h.d2)
-        if seat == self._cfg.seat_of_peuple("O") and self._cfg.accessories_enabled:
-            return h.d1 if self.oiseau_chose_d2 else h.d2
-        return max(h.d1, h.d2)
+    def discarded_die_of(self, _seat: int) -> int | None:
+        return None
 
-    @property
-    def vigie_signal(self) -> tuple[bool, int, int, bool]:
-        """Retourne `(active, kind, idx, locked)` de la Vigie sans polarité (INV-16)."""
-        raw = self._snap[_Mem.VIGIE_STATE]
-        active = bool(raw & 0x01)
-        if not active:
-            return (False, 0, 0, False)
-        return (True, (raw >> 1) & 0x01, (raw >> 2) & 0x07, bool(raw & 0x20))
+    def lisiere_tile_info(self, slot_idx: int) -> tuple[str, int, int]:
+        tid = self.cfg.lisiere_slots[slot_idx]
+        raw = self._snap[_Mem.LISIERE_STATE + slot_idx]
+        return tid, raw & 0x0F, (raw >> 4) & 0x0F
 
     def is_slot_rooted(self, slot_idx: int) -> bool:
-        return self._snap[_Mem.ROOTED_TILES + slot_idx] != 0
+        return (self._snap[_Mem.LISIERE_STATE + slot_idx] & 0x0F) == LISIERE_ROOTED
 
-    def list_rooted_tiles(self) -> list[tuple[int, str, str, str, str]]:
-        """Liste les tuiles retournées face Repousse en frontière : `(slot_idx, tile_id, motif, orig, vois)`."""
-        if self._cfg.mode < 2:
-            return []
+    def list_rooted_tiles(self) -> tuple[tuple[int, str, str, str, str], ...]:
         out: list[tuple[int, str, str, str, str]] = []
-        buf = self._snap
-        for idx in range(2 * self._cfg.n_players):
-            if buf[_Mem.ROOTED_TILES + idx] != 0:
-                tid = self._cfg.lisiere_slots[idx]
+        for idx, tid in enumerate(self.cfg.lisiere_slots):
+            if self.is_slot_rooted(idx):
                 motif, orig, vois = TILE_REPOUSSE_SPEC[tid]
                 out.append((idx, tid, motif, orig, vois))
-        return out
+        return tuple(out)
 
     @property
     def rooted_tiles(self) -> tuple[tuple[int, str, str, str, str], ...]:
-        return tuple(self.list_rooted_tiles())
+        return self.list_rooted_tiles()
 
-    def waiting_defenders_count(self, seat: int) -> int:
-        buf = self._snap
+    def count_rooted_by_family(self) -> tuple[int, int, int]:
+        g_rep = 0
+        r_rep = 0
+        n_rep = 0
+        for idx, tid in enumerate(self.cfg.lisiere_slots):
+            if self.is_slot_rooted(idx):
+                fam = SYNERGY_META[tid][0]
+                if fam == FAMILLE_GARDIEN:
+                    g_rep += 1
+                elif fam == FAMILLE_REVE:
+                    r_rep += 1
+                else:
+                    n_rep += 1
+        return g_rep, r_rep, n_rep
+
+    def count_rooted_gardiens(self) -> int:
+        return self.count_rooted_by_family()[0]
+
+    def count_rooted_reves(self) -> int:
+        return self.count_rooted_by_family()[1]
+
+    def count_rooted_nids(self) -> int:
+        return self.count_rooted_by_family()[2]
+
+    def is_sommeil_pattern_met(self) -> bool:
+        o = self.cfg.nb_peuples_oniriques
+        if o <= 0:
+            return False
+        _g, r_rep, n_rep = self.count_rooted_by_family()
+        target = o + 1
+        joker = 0 if (self.cfg.v81_nid_joker_min_threshold_3 and target < 3) else min(1, n_rep)
+        return (r_rep + joker) >= target
+
+    def is_sommeil_victory(self) -> bool:
+        if self.tour < self.cfg.v81_min_early_victory_turn or self.tour > 7:
+            return False
+        return self.is_sommeil_pattern_met()
+
+    def is_eveil_gardiens_pattern_met(self) -> bool:
+        a = self.cfg.nb_animaux_sauvages
+        if a <= 0:
+            return False
+        g_rep, _r, n_rep = self.count_rooted_by_family()
+        target = a + 1
+        joker = 0 if (self.cfg.v81_nid_joker_min_threshold_3 and target < 3) else min(1, n_rep)
+        return (g_rep + joker) >= target
+
+    def is_eveil_gardiens_victory(self) -> bool:
+        if self.tour < self.cfg.v81_min_early_victory_turn or self.tour > 7:
+            return False
+        return (not self.tour_marker_tilted) and self.is_eveil_gardiens_pattern_met()
+
+    def gardien_present_at_case(self, case_1_6: int) -> int:
+        return self._snap[_Mem.PISTE_GARDIENS + (case_1_6 - 1)] & 0x1F
+
+    def gardien_tilted_at_case(self, case_1_6: int) -> bool:
+        raw = self._snap[_Mem.PISTE_GARDIENS + (case_1_6 - 1)]
+        return (raw & 0x1F) != 0 and bool(raw & 0x20)
+
+    def gardien_upright_at_case(self, case_1_6: int) -> bool:
+        raw = self._snap[_Mem.PISTE_GARDIENS + (case_1_6 - 1)]
+        return (raw & 0x1F) != 0 and not bool(raw & 0x20)
+
+    def count_gardiens_on_track(self) -> int:
         cnt = 0
-        if buf[_Mem.PLAYER_DEF_LOC + seat * 2] == _LOC_WAITING:
-            cnt += 1
-        if buf[_Mem.PLAYER_DEF_LOC + seat * 2 + 1] == _LOC_WAITING:
-            cnt += 1
+        for off in range(TRACK_LEN):
+            if (self._snap[_Mem.PISTE_GARDIENS + off] & 0x1F) != 0:
+                cnt += 1
         return cnt
+
+    def reve_at_case(self, case_1_6: int) -> int:
+        return self._snap[_Mem.PISTE_REVES + (case_1_6 - 1)]
+
+    def reve_tile_id_at_case(self, case_1_6: int) -> str | None:
+        r_num = self._snap[_Mem.PISTE_REVES + (case_1_6 - 1)]
+        return f"R{r_num}" if 1 <= r_num <= 10 else None
+
+    def tactique_code_bugs(self, rank_0_5: int) -> tuple[int, int]:
+        r_num = self._snap[_Mem.PISTE_REVES + rank_0_5]
+        code = (TILE_R_BASE + r_num) if r_num > 0 else (rank_0_5 + 1)
+        return code, 0
+
+    def reve_activation_defenders(self, case_1_6: int) -> int:
+        target = 42 + case_1_6
+        cnt = 0
+        for i in range(self.cfg.n_players * 2):
+            if self._snap[_Mem.DEF_LOC + i] == target:
+                cnt += 1
+        return cnt
+
+    def reve_def1_count(self, case_1_6: int) -> int:
+        target = 42 + case_1_6
+        cnt = 0
+        for s in range(self.cfg.n_players):
+            if self._snap[_Mem.DEF_LOC + s * 2] == target:
+                cnt += 1
+        return cnt
+
+    def reve_choke_capacity(self, case_1_6: int) -> int:
+        target = 42 + case_1_6
+        cap = 0
+        seat_h = self.cfg.seat_of_peuple("H")
+        for s in range(self.cfg.n_players):
+            for d_idx in (0, 1):
+                if self._snap[_Mem.DEF_LOC + s * 2 + d_idx] == target:
+                    if s == seat_h and self.humain_chaman_archetype(d_idx) == CHAMAN_TAMBOUR:
+                        cap += 2
+                    else:
+                        cap += 1
+        return cap
+
+    def depot_defenders_count(self) -> int:
+        cnt = 0
+        for i in range(self.cfg.n_players * 2):
+            if self._snap[_Mem.DEF_LOC + i] == 49:
+                cnt += 1
+        return cnt
+
+    @property
+    def depot_total_occupancy(self) -> int:
+        return self.depot_defenders_count()
+
+    def depot_def1_count(self) -> int:
+        cnt = 0
+        for s in range(self.cfg.n_players):
+            if self._snap[_Mem.DEF_LOC + s * 2] == 49:
+                cnt += 1
+        return cnt
+
+    def player_def_loc_public(self, seat: int, def_idx: int) -> tuple[str, int, int, bool]:
+        raw = self._snap[_Mem.DEF_LOC + seat * 2 + def_idx]
+        is_def = True if def_idx == 0 else bool(self._snap[_Mem.DEF_FACE2_MASK] & (1 << seat))
+        if raw == 0:
+            return ("MAIN", -1, -1, is_def)
+        if 1 <= raw <= 30:
+            idx = raw - 1
+            return ("FORET", idx // MAX_P, (idx % MAX_P) + 1, is_def)
+        if 31 <= raw <= 42:
+            return ("LISIERE", raw - 31, 0, is_def)
+        if 43 <= raw <= 48:
+            return ("REVE", raw - 42, 0, is_def)
+        if raw == 49:
+            return ("DEPOT", 0, 0, is_def)
+        return ("MAIN", -1, -1, is_def)
+
+    def player_def1_lisiere_slot(self, seat: int) -> int | None:
+        raw = self._snap[_Mem.DEF_LOC + seat * 2]
+        return (raw - 31) if 31 <= raw <= 42 else None
+
+    def player_def2_lisiere_slot(self, seat: int) -> int | None:
+        raw = self._snap[_Mem.DEF_LOC + seat * 2 + 1]
+        return (raw - 31) if 31 <= raw <= 42 else None
+
+    def player_def1_reve_case(self, seat: int) -> int | None:
+        raw = self._snap[_Mem.DEF_LOC + seat * 2]
+        return (raw - 42) if 43 <= raw <= 48 else None
+
+    def player_def2_reve_case(self, seat: int) -> int | None:
+        raw = self._snap[_Mem.DEF_LOC + seat * 2 + 1]
+        return (raw - 42) if 43 <= raw <= 48 else None
+
+    def player_def1_on_depot(self, seat: int) -> bool:
+        return self._snap[_Mem.DEF_LOC + seat * 2] == 49
+
+    def player_def2_on_depot(self, seat: int) -> bool:
+        return self._snap[_Mem.DEF_LOC + seat * 2 + 1] == 49
+
+    def humain_chaman_archetype(self, def_idx: int) -> int:
+        shift = def_idx * 2
+        return (self._snap[_Mem.HUMAIN_CHAMAN] >> shift) & 0x03
+
+    def waiting_defenders_count(self, _seat: int) -> int:
+        return 0
+
+    @property
+    def foret(self) -> tuple[tuple[ParcelObs, ...], ...]:
+        rows: list[tuple[ParcelObs, ...]] = []
+        for r in range(self.cfg.n_players):
+            p_list: list[ParcelObs] = []
+            for p in range(1, self.cfg.p_max + 1):
+                idx = r * MAX_P + (p - 1)
+                ts = self._snap[_Mem.PARCEL_TREES_STUMPS + idx]
+                nid_raw = self._snap[_Mem.PARCEL_NID + idx]
+                p_list.append(
+                    ParcelObs(
+                        arbres=ts & 0x0F,
+                        souches=(ts >> 4) & 0x0F,
+                        insectes=self._snap[_Mem.PARCEL_INSECTS + idx],
+                        piege=self.parcel_piege(r, p),
+                        defenseurs=self._snap[_Mem.PARCEL_DEFENDERS + idx],
+                        nid_id=nid_raw & 0x07,
+                        nid_active_ce_tour=bool(nid_raw & 0x08),
+                        est_route=(ts == 0),
+                    )
+                )
+            rows.append(tuple(p_list))
+        return tuple(rows)
+
+    @property
+    def lisieres(self) -> tuple[LisiereTileObs, ...]:
+        out: list[LisiereTileObs] = []
+        for idx, tid in enumerate(self.cfg.lisiere_slots):
+            raw = self._snap[_Mem.LISIERE_STATE + idx]
+            out.append(LisiereTileObs(tid, raw & 0x0F, (raw >> 4) & 0x0F))
+        return tuple(out)
+
+    @property
+    def piste_gardiens(self) -> tuple[GardienSlotObs, ...]:
+        out: list[GardienSlotObs] = []
+        for c in range(1, TRACK_LEN + 1):
+            raw = self._snap[_Mem.PISTE_GARDIENS + (c - 1)]
+            g_num = raw & 0x1F
+            out.append(GardienSlotObs(g_num, _GARDIEN_STR_TABLE[g_num] if g_num else None, bool(raw & 0x20)))
+        return tuple(out)
+
+    @property
+    def piste_tactiques(self) -> tuple[TactiqueSlotObs, ...]:
+        out: list[TactiqueSlotObs] = []
+        for idx in range(TRACK_LEN):
+            code, bugs = self.tactique_code_bugs(idx)
+            out.append(TactiqueSlotObs(code, code_to_tile_id(code), bugs))
+        return tuple(out)
+
+    @property
+    def machines(self) -> tuple[MachineObs, ...]:
+        out: list[MachineObs] = []
+        for r in range(self.cfg.n_players):
+            for m_type in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                pos, st = self.machine_pos_status(r, m_type)
+                out.append(
+                    MachineObs(
+                        ray=r,
+                        m_type=m_type,
+                        position=pos,
+                        status=st,
+                        rouges=0,
+                        bleus=0,
+                        engaged_col=self.machine_engaged_col(r, m_type),
+                        marker_kind=self.machine_marker_kind(r, m_type),
+                        altered=self.machine_has_alteration(r, m_type),
+                    )
+                )
+        return tuple(out)
 
 
 class GameState:
-    """État complet d'une partie v7.0, intégralement contenu dans bytearray(384) + _continuation."""
+    """État de jeu déterministe du Cœur V8 scellé sur bytearray(384)."""
 
     __slots__ = ("_buf", "_continuation", "cfg")
 
@@ -1942,120 +1536,118 @@ class GameState:
         _raw_buf: bytearray | None = None,
         _continuation: list[tuple[Any, ...]] | None = None,
     ) -> None:
-        self.cfg: GameConfig = cfg
+        self.cfg = cfg
         if _raw_buf is not None:
-            assert len(_raw_buf) == STATE_BUF_SIZE
-            self._buf: bytearray = _raw_buf
-            self._continuation: list[tuple[Any, ...]] = (
-                list(_continuation) if _continuation else []
-            )
+            self._buf = _raw_buf
+            self._continuation = list(_continuation) if _continuation is not None else []
             return
 
-        self._buf = bytearray(STATE_BUF_SIZE)
+        buf = bytearray(STATE_BUF_SIZE)
+        self._buf = buf
         self._continuation = []
-        self._init_board()
+
+        n = cfg.n_players
+        buf[_Mem.TOUR] = 1
+
+        # 1. Garnir les N rayons (1, 2, 2, 3, 3 Arbres debout ; 0 Souche)
+        for r in range(n):
+            for p_idx, trees in enumerate(cfg.dotation_arbres):
+                buf[_Mem.PARCEL_TREES_STUMPS + r * MAX_P + p_idx] = trees & 0x0F
+            # Machines : Bulldozer p=2, Abatteuse p=3 (ou p=1/p=2 sous levier V8.1)
+            buf[_Mem.MACHINE_POS_STATUS + r * 2 + MACHINE_BULLDOZER] = cfg.bulldozer_init_parcel & 0x07
+            buf[_Mem.MACHINE_POS_STATUS + r * 2 + MACHINE_ABATTEUSE] = cfg.abatteuse_init_parcel & 0x07
+
+        # 2. Tuiles 2×N face Recto non construites
+        for slot_idx in range(len(cfg.lisiere_slots)):
+            buf[_Mem.LISIERE_STATE + slot_idx] = LISIERE_UNCONSTRUCTED
+
+        # 3. Campement (N − 1 Sabotages) & Sac opaque initial (2×N Machines + 1 ou 2 Sabotages, sans Le Patron au T1)
+        camp_sab = (n - 1) if not cfg.symmetric_core_only else (2 if n == 3 else 3)
+        sac_sab = 2 if n == 3 else 1
+        buf[_Mem.CAMPEMENT_STOCK] = camp_sab
+        buf[_Mem.SABOTAGES_TOTAL] = camp_sab + sac_sab
+
+        init_bag: list[int] = []
+        for r in range(n):
+            init_bag.append(machine_card_code(r, MACHINE_ABATTEUSE))
+            init_bag.append(machine_card_code(r, MACHINE_BULLDOZER))
+        for _ in range(sac_sab):
+            init_bag.append(CARD_SABOTAGE)
+        shuffled = shuffle_deterministic(
+            init_bag, cfg.exp_seed, cfg.rep_id, SRC_MACHINE_SHUFFLE, 1, 0
+        )
+        buf[_Mem.BAG_LEN] = len(shuffled)
+        buf[_Mem.BAG_CURSOR] = 0
+        for i, code in enumerate(shuffled):
+            buf[_Mem.BAG_CARDS + i] = code
+
+        # 4. Réserves & Pièges personnels (1 par rayon sauf R)
+        trap_mask = 0
+        for r in range(n):
+            if not (cfg.accessories_enabled and cfg.peuples[r] == "R"):
+                trap_mask |= 1 << r
+        buf[_Mem.PERSONAL_TRAP_RES_MASK] = trap_mask
+
+        if cfg.accessories_enabled:
+            seat_o = cfg.seat_of_peuple("O")
+            if seat_o is not None:
+                buf[_Mem.VIGIE_RAY] = seat_o + 1
+            if cfg.has_entites_peuple:
+                buf[_Mem.ALTERATION_RESERVE] = cfg.v81_alterations_cap
+            if cfg.has_insectes_peuple:
+                buf[_Mem.ESSAIM_RESERVE] = cfg.v81_essaim_cap
+            need_setup = (
+                cfg.seat_of_peuple("R") is not None
+                or cfg.seat_of_peuple("E") is not None
+                or cfg.seat_of_peuple("I") is not None
+            )
+            if need_setup:
+                buf[_Mem.STEP] = STEP_0_SETUP
+            else:
+                buf[_Mem.FLAGS] |= 64  # setup_done
+                buf[_Mem.STEP] = STEP_1_2_DEAL
+        else:
+            buf[_Mem.FLAGS] |= 64  # setup_done
+            buf[_Mem.STEP] = STEP_1_2_DEAL
 
     def clone(self) -> GameState:
-        """Copie rapide et strictement indépendante à l'octet près (compatible IS-MCTS / Forks)."""
-        cont_copy = [
-            tuple(item) if isinstance(item, list) else item for item in self._continuation
-        ]
-        return GameState(self.cfg, _raw_buf=bytearray(self._buf), _continuation=cont_copy)
+        return GameState(
+            self.cfg,
+            _raw_buf=bytearray(self._buf),
+            _continuation=list(self._continuation),
+        )
 
     def raw_used_bytes(self) -> bytes:
         return bytes(self._buf[: _Mem.USED_BYTES])
 
-    # ------------------------------------------------------------------
-    # Initialisation d'une nouvelle partie v7.0
-    # ------------------------------------------------------------------
-    def _init_board(self) -> None:
-        cfg = self.cfg
-        n = cfg.n_players
+    def get_observation(self, seat_id: int) -> PlayerObservation:
+        assert 0 <= seat_id < self.cfg.n_players
+        snap = bytearray(self._buf)
+        # 1. Effacer intégralement l'ordre interne des jetons restant dans le sac opaque
+        for i in range(BAG_CAPACITY):
+            snap[_Mem.BAG_CARDS + i] = 0
+        # 2. Tant que les paravents sont fermés, masquer la pioche et les 2 dés des autres joueurs
+        if not self.paravents_ouverts:
+            for s in range(self.cfg.n_players):
+                if s != seat_id:
+                    has_c = snap[_Mem.HAND_CARD + s] != CARD_NONE
+                    snap[_Mem.HAND_CARD + s] = 0xFF if has_c else CARD_NONE
+                    snap[_Mem.HAND_D1 + s] = 0
+                    snap[_Mem.HAND_D2 + s] = 0
+        return PlayerObservation(seat_id, self.cfg, bytes(snap))
 
-        self.tour = 1
-        self.step = STEP_1_2_DEAL
-        self._buf[_Mem.COORDONNATEUR] = 0
-        self.paravents_ouverts = False
-        self.triggers_lit = 0
-
-        # Parcelles Forêt (dotation selon cfg.profil_piste, 0 Souche)
-        for r in range(n):
-            for p in range(1, cfg.p_max + 1):
-                self.set_parcel_arbres_souches(r, p, cfg.dotation_arbres[p - 1], 0)
-
-        # Tuiles de Synergie en frontière (Mode 2+)
-        if cfg.mode >= 2:
-            for slot_idx in range(2 * n):
-                self.set_lisiere_tile_state(slot_idx, LISIERE_UNCONSTRUCTED, 0)
-
-        # Réglette des Tactiques 1..6 fixe
-        for rank_idx in range(TRACK_LEN):
-            self.set_tactique_at_rank(rank_idx, rank_idx + 1)
-
-        # Machines : départ décalé canonique (Bulldozer en p=2 / Abatteuse en p=3)
-        for r in range(n):
-            self.set_machine_pos_status(
-                r, MACHINE_ABATTEUSE, ABATTEUSE_INIT_PARCEL, MACHINE_STATUS_NORMAL
-            )
-            self.set_machine_pos_status(
-                r, MACHINE_BULLDOZER, BULLDOZER_INIT_PARCEL, MACHINE_STATUS_NORMAL
-            )
-
-        # Dotation finie de 4 Sabotages ordinaires (INV-04) :
-        # 3J -> 2 au sac / 2 au Dépôt ; 4–6J -> 1 au sac / 3 au Dépôt
-        init_sab_bag = 2 if n == 3 else 1
-        init_sab_depot = MAX_SABOTAGES_FINIS - init_sab_bag
-        self.sabotage_deck_count = init_sab_bag
-        self.sabotage_pending_count = 0
-        self.depot_sabotage_stock = init_sab_depot
-        self.depot_insects = 0
-        self.reshuffle_count = 0
-        self.rebuild_and_shuffle_machine_deck(increment_reshuffle=False)
-
-    # ------------------------------------------------------------------
-    # Utilitaires internes nibble / 2-bit
-    # ------------------------------------------------------------------
-    @staticmethod
-    def _parcel_idx(r: int, p: int) -> int:
-        assert 0 <= r < MAX_N, f"rayon hors bornes : {r}"
-        assert 1 <= p <= MAX_P, f"profondeur hors bornes : {p}"
-        return r * MAX_P + (p - 1)
-
-    def _get_nibble(self, base: int, idx: int) -> int:
-        b = self._buf[base + (idx >> 1)]
-        return (b >> 4) & 0x0F if (idx & 1) else (b & 0x0F)
-
-    def _set_nibble(self, base: int, idx: int, val: int) -> None:
-        assert 0 <= val <= 0x0F, f"valeur nibble hors bornes : {val}"
-        pos = base + (idx >> 1)
-        b = self._buf[pos]
-        if idx & 1:
-            self._buf[pos] = (b & 0x0F) | (val << 4)
-        else:
-            self._buf[pos] = (b & 0xF0) | val
-
-    def _get_crumb(self, base: int, idx: int) -> int:
-        b = self._buf[base + (idx >> 2)]
-        shift = (idx & 3) * 2
-        return (b >> shift) & 0x03
-
-    def _set_crumb(self, base: int, idx: int, val: int) -> None:
-        assert 0 <= val <= 0x03, f"valeur 2-bit hors bornes : {val}"
-        pos = base + (idx >> 2)
-        shift = (idx & 3) * 2
-        self._buf[pos] = (self._buf[pos] & ~(0x03 << shift)) | (val << shift)
-
-    # ------------------------------------------------------------------
-    # Accesseurs globaux de tour et contrôle
-    # ------------------------------------------------------------------
+    # --- Propriétés globales ---
     @property
     def tour(self) -> int:
         return self._buf[_Mem.TOUR]
 
     @tour.setter
     def tour(self, val: int) -> None:
-        assert 1 <= val <= 16
         self._buf[_Mem.TOUR] = val
+
+    @property
+    def acte(self) -> int:
+        return act_of_tour(self.tour)
 
     @property
     def step(self) -> int:
@@ -2063,721 +1655,870 @@ class GameState:
 
     @step.setter
     def step(self, val: int) -> None:
-        assert 0 <= val <= 255
         self._buf[_Mem.STEP] = val
 
     @property
     def coordonnateur(self) -> int:
-        """Toujours 0 en v7.0 (retrait du Coordonnateur ; conservé pour compatibilité d'API)."""
-        return self._buf[_Mem.COORDONNATEUR]
-
-    @coordonnateur.setter
-    def coordonnateur(self, seat: int) -> None:
-        assert 0 <= seat < self.cfg.n_players
-        self._buf[_Mem.COORDONNATEUR] = seat
+        return 0
 
     @property
     def paravents_ouverts(self) -> bool:
-        return bool(self._buf[_Mem.FLAGS] & _FLAG_PARAVENTS_OUVERTS)
+        return bool(self._buf[_Mem.FLAGS] & 1)
 
     @paravents_ouverts.setter
-    def paravents_ouverts(self, opened: bool) -> None:
-        if opened:
-            self._buf[_Mem.FLAGS] |= _FLAG_PARAVENTS_OUVERTS
+    def paravents_ouverts(self, val: bool) -> None:
+        if val:
+            self._buf[_Mem.FLAGS] |= 1
         else:
-            self._buf[_Mem.FLAGS] &= ~_FLAG_PARAVENTS_OUVERTS
+            self._buf[_Mem.FLAGS] &= ~1
 
     @property
     def step2_locked(self) -> bool:
-        return bool(self._buf[_Mem.FLAGS] & _FLAG_STEP2_LOCKED)
+        return bool(self._buf[_Mem.FLAGS] & 2)
 
     @step2_locked.setter
-    def step2_locked(self, locked: bool) -> None:
-        if locked:
-            self._buf[_Mem.FLAGS] |= _FLAG_STEP2_LOCKED
+    def step2_locked(self, val: bool) -> None:
+        if val:
+            self._buf[_Mem.FLAGS] |= 2
         else:
-            self._buf[_Mem.FLAGS] &= ~_FLAG_STEP2_LOCKED
+            self._buf[_Mem.FLAGS] &= ~2
 
     @property
     def repousse_finale_applied(self) -> bool:
-        return bool(self._buf[_Mem.FLAGS] & _FLAG_REPOUSSE_APPLIED)
+        return bool(self._buf[_Mem.FLAGS] & 4)
 
     @repousse_finale_applied.setter
-    def repousse_finale_applied(self, applied: bool) -> None:
-        if applied:
-            self._buf[_Mem.FLAGS] |= _FLAG_REPOUSSE_APPLIED
+    def repousse_finale_applied(self, val: bool) -> None:
+        if val:
+            self._buf[_Mem.FLAGS] |= 4
         else:
-            self._buf[_Mem.FLAGS] &= ~_FLAG_REPOUSSE_APPLIED
+            self._buf[_Mem.FLAGS] &= ~4
 
     @property
     def post_early_victory(self) -> bool:
-        """Vrai uniquement après franchissement d'une victoire anticipée en mode poursuite Tour 8."""
-        return bool(self._buf[_Mem.FLAGS] & _FLAG_POST_EARLY_VICTORY)
+        return bool(self._buf[_Mem.FLAGS] & 8)
 
     @post_early_victory.setter
-    def post_early_victory(self, active: bool) -> None:
-        if active:
-            self._buf[_Mem.FLAGS] |= _FLAG_POST_EARLY_VICTORY
+    def post_early_victory(self, val: bool) -> None:
+        if val:
+            self._buf[_Mem.FLAGS] |= 8
         else:
-            self._buf[_Mem.FLAGS] &= ~_FLAG_POST_EARLY_VICTORY
-
-    def record_early_closure_snapshot(
-        self,
-        *,
-        tour_fin: int,
-        cause_code: int,
-        score_arbres: int,
-        arbres_communs: int,
-        arbres_repousse: int,
-    ) -> None:
-        """Enregistre sans muter le plateau l'instantané exact du jeu édité lors de la 1re victoire anticipée."""
-        assert self.cfg.early_end_min_tour() <= tour_fin <= 7
-        assert cause_code in (EARLY_CLOSURE_SOMMEIL, EARLY_CLOSURE_EVEIL)
-        assert 0 <= score_arbres <= 255
-        assert 0 <= arbres_communs <= 255
-        assert 0 <= arbres_repousse <= 255
-        self._buf[_Mem.EARLY_CLOSURE_TOUR] = tour_fin
-        self._buf[_Mem.EARLY_CLOSURE_CAUSE] = cause_code
-        self._buf[_Mem.EARLY_CLOSURE_ARBRES] = score_arbres
-        self._buf[_Mem.EARLY_CLOSURE_COMM4_ARBRES] = arbres_communs
-        self._buf[_Mem.EARLY_CLOSURE_REPOUSSE] = arbres_repousse
-
-    def get_early_closure_snapshot(self) -> tuple[int, int, int, int, int] | None:
-        """Retourne `(tour_fin, cause_code, score_arbres, arbres_communs, arbres_repousse)` ou `None`."""
-        t_fin = self._buf[_Mem.EARLY_CLOSURE_TOUR]
-        if t_fin == 0:
-            return None
-        return (
-            t_fin,
-            self._buf[_Mem.EARLY_CLOSURE_CAUSE],
-            self._buf[_Mem.EARLY_CLOSURE_ARBRES],
-            self._buf[_Mem.EARLY_CLOSURE_COMM4_ARBRES],
-            self._buf[_Mem.EARLY_CLOSURE_REPOUSSE],
-        )
+            self._buf[_Mem.FLAGS] &= ~8
 
     @property
-    def tour_marker_tilted(self) -> bool:
-        """Vrai si le marqueur de Tour est incliné à 90° (≥ 1 frappe réelle percée ce tour, INV-11)."""
-        return bool(self._buf[_Mem.TRANS_V7_FLAGS] & 0x02)
+    def patron_in_game(self) -> bool:
+        return bool(self._buf[_Mem.FLAGS] & 16)
 
-    def set_tour_marker_tilted(self, tilted: bool) -> None:
-        if tilted:
-            self._buf[_Mem.TRANS_V7_FLAGS] |= 0x02
+    @patron_in_game.setter
+    def patron_in_game(self, val: bool) -> None:
+        if val:
+            self._buf[_Mem.FLAGS] |= 16
         else:
-            self._buf[_Mem.TRANS_V7_FLAGS] &= ~0x02
+            self._buf[_Mem.FLAGS] &= ~16
 
     @property
-    def triggers_lit(self) -> int:
-        return self._buf[_Mem.TRIGGERS_LIT]
+    def act3_second_die_boxed(self) -> bool:
+        return bool(self._buf[_Mem.FLAGS] & 32)
 
-    @triggers_lit.setter
-    def triggers_lit(self, mask: int) -> None:
-        assert 0 <= mask <= 0xFF
-        self._buf[_Mem.TRIGGERS_LIT] = mask
+    @act3_second_die_boxed.setter
+    def act3_second_die_boxed(self, val: bool) -> None:
+        if val:
+            self._buf[_Mem.FLAGS] |= 32
+        else:
+            self._buf[_Mem.FLAGS] &= ~32
 
-    def light_trigger(self, case_num: int) -> None:
-        """Allume l'icône de la Piste-horloge `1..6` (INV-10)."""
-        assert 1 <= case_num <= TRACK_LEN
-        if self.cfg.mode < 2:
-            return
-        if case_num == TRIG_INSECTE and not self.cfg.has_insectes_peuple:
-            return
-        self._buf[_Mem.TRIGGERS_LIT] |= 1 << (case_num - 1)
+    @property
+    def setup_done(self) -> bool:
+        return bool(self._buf[_Mem.FLAGS] & 64)
 
-    def is_trigger_lit(self, case_num: int) -> bool:
-        assert 1 <= case_num <= TRACK_LEN
-        return bool(self._buf[_Mem.TRIGGERS_LIT] & (1 << (case_num - 1)))
+    @setup_done.setter
+    def setup_done(self, val: bool) -> None:
+        if val:
+            self._buf[_Mem.FLAGS] |= 64
+        else:
+            self._buf[_Mem.FLAGS] &= ~64
 
-    def clear_trigger(self, case_num: int) -> None:
-        assert 1 <= case_num <= TRACK_LEN
-        self._buf[_Mem.TRIGGERS_LIT] &= ~(1 << (case_num - 1))
+    @property
+    def campement_sabotage_stock(self) -> int:
+        return self._buf[_Mem.CAMPEMENT_STOCK]
 
-    # ------------------------------------------------------------------
-    # Dépôt de Sabotage (4 Sabotages finis, 2 places, Insecte G13 persistant)
-    # ------------------------------------------------------------------
+    @campement_sabotage_stock.setter
+    def campement_sabotage_stock(self, val: int) -> None:
+        self._buf[_Mem.CAMPEMENT_STOCK] = val
+
     @property
     def depot_sabotage_stock(self) -> int:
-        return self._buf[_Mem.DEPOT_STATE] & 0x0F
+        return self._buf[_Mem.CAMPEMENT_STOCK]
 
     @depot_sabotage_stock.setter
     def depot_sabotage_stock(self, val: int) -> None:
-        assert 0 <= val <= MAX_SABOTAGES_FINIS
-        cur = self._buf[_Mem.DEPOT_STATE]
-        self._buf[_Mem.DEPOT_STATE] = (cur & 0xF0) | val
+        self._buf[_Mem.CAMPEMENT_STOCK] = val
 
     @property
     def depot_insects(self) -> int:
-        return (self._buf[_Mem.DEPOT_STATE] >> 4) & 0x0F
+        return 0
 
-    @depot_insects.setter
-    def depot_insects(self, val: int) -> None:
-        assert 0 <= val <= DEPOT_CAP
-        if val > 0 and not self.cfg.has_insectes_peuple:
+    @property
+    def alteration_reserve(self) -> int:
+        return self._buf[_Mem.ALTERATION_RESERVE]
+
+    @alteration_reserve.setter
+    def alteration_reserve(self, val: int) -> None:
+        self._buf[_Mem.ALTERATION_RESERVE] = val
+
+    @property
+    def essaim_reserve(self) -> int:
+        return self._buf[_Mem.ESSAIM_RESERVE]
+
+    @essaim_reserve.setter
+    def essaim_reserve(self, val: int) -> None:
+        self._buf[_Mem.ESSAIM_RESERVE] = val
+
+    @property
+    def sabotages_total_in_game(self) -> int:
+        return self._buf[_Mem.SABOTAGES_TOTAL]
+
+    @property
+    def reshuffle_count(self) -> int:
+        return self._buf[_Mem.RESHUF_COUNT]
+
+    # --- Early closure snapshot (Double Horizon T8) ---
+    def record_early_closure_snapshot(
+        self,
+        *,
+        tour: int,
+        cause_code: int,
+        arbres: int,
+        repousse_trees: int,
+    ) -> None:
+        self._buf[_Mem.EARLY_CLOSURE_TOUR] = tour
+        self._buf[_Mem.EARLY_CLOSURE_CAUSE] = cause_code
+        self._buf[_Mem.EARLY_CLOSURE_ARBRES] = arbres
+        self._buf[_Mem.EARLY_CLOSURE_REPOUSSE] = repousse_trees
+
+    @property
+    def early_closure_arbres(self) -> int:
+        return self._buf[_Mem.EARLY_CLOSURE_ARBRES]
+
+    def get_early_closure_snapshot(self) -> tuple[int, int, int, int, int] | None:
+        c = self._buf[_Mem.EARLY_CLOSURE_CAUSE]
+        if c == EARLY_CLOSURE_NONE:
+            return None
+        arbres = self._buf[_Mem.EARLY_CLOSURE_ARBRES]
+        return (
+            self._buf[_Mem.EARLY_CLOSURE_TOUR],
+            c,
+            arbres,
+            arbres,
+            self._buf[_Mem.EARLY_CLOSURE_REPOUSSE],
+        )
+
+    # --- Forêt, Routes & Dernier Rempart ---
+    def get_parcel_arbres(self, r: int, p: int) -> int:
+        return self._buf[_Mem.PARCEL_TREES_STUMPS + r * MAX_P + (p - 1)] & 0x0F
+
+    def get_parcel_souches(self, r: int, p: int) -> int:
+        return (self._buf[_Mem.PARCEL_TREES_STUMPS + r * MAX_P + (p - 1)] >> 4) & 0x0F
+
+    def set_parcel_arbres_souches(self, r: int, p: int, arbres: int, souches: int) -> None:
+        assert 0 <= arbres <= 3 and 0 <= souches <= 3
+        self._buf[_Mem.PARCEL_TREES_STUMPS + r * MAX_P + (p - 1)] = (arbres & 0x0F) | (
+            (souches & 0x0F) << 4
+        )
+
+    def is_route_forestiere(self, r: int, p: int) -> bool:
+        return self._buf[_Mem.PARCEL_TREES_STUMPS + r * MAX_P + (p - 1)] == 0
+
+    def is_ray_razed(self, r: int) -> bool:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for off in range(self.cfg.p_max):
+            if self._buf[base + off] != 0:
+                return False
+        return True
+
+    def dernier_rempart_of_ray(self, r: int) -> int | None:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for p in range(self.cfg.p_max, 0, -1):
+            if self._buf[base + (p - 1)] != 0:
+                return p
+        return None
+
+    def last_non_razed_parcel(self, r: int) -> int | None:
+        return self.dernier_rempart_of_ray(r)
+
+    def first_non_razed_from_border(self, r: int) -> int | None:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for p in range(1, self.cfg.p_max + 1):
+            if self._buf[base + (p - 1)] != 0:
+                return p
+        return None
+
+    def is_dernier_rempart(self, r: int, p: int) -> bool:
+        dr = self.dernier_rempart_of_ray(r)
+        return dr is not None and dr == p
+
+    def next_non_razed_towards_heart(self, r: int, from_p: int) -> int | None:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for p in range(from_p + 1, self.cfg.p_max + 1):
+            if self._buf[base + (p - 1)] != 0:
+                return p
+        return None
+
+    def next_non_razed_towards_border(self, r: int, from_p: int) -> int | None:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        for p in range(from_p - 1, 0, -1):
+            if self._buf[base + (p - 1)] != 0:
+                return p
+        return None
+
+    def total_arbres_rayon(self, r: int) -> int:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        return sum(self._buf[base + off] & 0x0F for off in range(self.cfg.p_max))
+
+    def total_souches_rayon(self, r: int) -> int:
+        base = _Mem.PARCEL_TREES_STUMPS + r * MAX_P
+        return sum((self._buf[base + off] >> 4) & 0x0F for off in range(self.cfg.p_max))
+
+    def total_arbres_plateau(self) -> int:
+        return sum(self.total_arbres_rayon(r) for r in range(self.cfg.n_players))
+
+    def total_souches_plateau(self) -> int:
+        return sum(self.total_souches_rayon(r) for r in range(self.cfg.n_players))
+
+    def total_arbres_communs_plateau(self) -> int:
+        return self.total_arbres_plateau()
+
+    def total_power_tokens_plateau(self) -> int:
+        return 0
+
+    def total_blue_tokens_plateau(self) -> int:
+        return 0
+
+    # --- Insectes, Pièges & Nids ---
+    def get_parcel_insectes(self, r: int, p: int) -> int:
+        return self._buf[_Mem.PARCEL_INSECTS + r * MAX_P + (p - 1)]
+
+    def set_parcel_insectes(self, r: int, p: int, count: int) -> None:
+        assert 0 <= count <= 5
+        self._buf[_Mem.PARCEL_INSECTS + r * MAX_P + (p - 1)] = count
+
+    def count_total_insects_on_board(self) -> int:
+        tot = 0
+        for r in range(self.cfg.n_players):
+            base = _Mem.PARCEL_INSECTS + r * MAX_P
+            for off in range(self.cfg.p_max):
+                tot += self._buf[base + off]
+        return tot
+
+    def get_parcel_personal_trap(self, r: int, p: int) -> int:
+        return self._buf[_Mem.PARCEL_PERSONAL_TRAP + r * MAX_P + (p - 1)]
+
+    def set_parcel_personal_trap(self, r: int, p: int, val: int) -> None:
+        assert val in (0, 1)
+        self._buf[_Mem.PARCEL_PERSONAL_TRAP + r * MAX_P + (p - 1)] = val
+
+    def ray_has_personal_trap_in_reserve(self, ray: int) -> bool:
+        return bool(self._buf[_Mem.PERSONAL_TRAP_RES_MASK] & (1 << ray))
+
+    def set_ray_personal_trap_in_reserve(self, ray: int, in_reserve: bool) -> None:
+        if in_reserve:
+            self._buf[_Mem.PERSONAL_TRAP_RES_MASK] |= 1 << ray
+        else:
+            self._buf[_Mem.PERSONAL_TRAP_RES_MASK] &= ~(1 << ray)
+
+    def ray_has_personal_trap(self, ray: int) -> bool:
+        base = _Mem.PARCEL_PERSONAL_TRAP + ray * MAX_P
+        return any(self._buf[base + off] == 1 for off in range(self.cfg.p_max))
+
+    def get_croc_parcel(self) -> tuple[int, int] | None:
+        loc = self._buf[_Mem.CROC_LOC]
+        if loc == 0:
+            return None
+        idx = loc - 1
+        return idx // MAX_P, (idx % MAX_P) + 1
+
+    def set_croc_parcel(self, ray: int, p: int) -> None:
+        idx = ray * MAX_P + (p - 1)
+        assert self._buf[_Mem.PARCEL_PERSONAL_TRAP + idx] == 0, "Unicité stricte des Pièges violée"
+        self._buf[_Mem.CROC_LOC] = idx + 1
+
+    def clear_croc(self) -> None:
+        self._buf[_Mem.CROC_LOC] = 0
+
+    def get_parcel_piege(self, r: int, p: int) -> int:
+        idx = r * MAX_P + (p - 1)
+        if self._buf[_Mem.PARCEL_PERSONAL_TRAP + idx] == 1 or self._buf[_Mem.CROC_LOC] == idx + 1:
+            return PIEGE_ACTIF
+        return PIEGE_AUCUN
+
+    def set_parcel_piege(self, r: int, p: int, val: int) -> None:
+        if val == PIEGE_ACTIF:
+            idx = r * MAX_P + (p - 1)
+            assert self._buf[_Mem.CROC_LOC] != idx + 1, "Unicité stricte des Pièges violée"
+            self.set_parcel_personal_trap(r, p, 1)
+            self.set_ray_personal_trap_in_reserve(r, False)
+        else:
+            if self.get_parcel_personal_trap(r, p) == 1:
+                self.set_parcel_personal_trap(r, p, 0)
+                if not (self.cfg.accessories_enabled and self.cfg.peuples[r] == "R"):
+                    self.set_ray_personal_trap_in_reserve(r, True)
+
+    def get_parcel_nid(self, r: int, p: int) -> tuple[int, bool]:
+        raw = self._buf[_Mem.PARCEL_NID + r * MAX_P + (p - 1)]
+        return raw & 0x07, bool(raw & 0x08)
+
+    def set_parcel_nid(self, r: int, p: int, m_num: int, eclos_ce_tour: bool = False) -> None:
+        val = (m_num & 0x07) | (0x08 if (m_num > 0 and eclos_ce_tour) else 0)
+        self._buf[_Mem.PARCEL_NID + r * MAX_P + (p - 1)] = val
+
+    def get_nid_position(self, m_num: int) -> tuple[int, int, bool] | None:
+        for r in range(self.cfg.n_players):
+            for p in range(1, self.cfg.p_max + 1):
+                num, eclos = self.get_parcel_nid(r, p)
+                if num == m_num:
+                    return (r, p, eclos)
+        return None
+
+    def clear_nid(self, m_num: int) -> None:
+        pos = self.get_nid_position(m_num)
+        if pos is not None:
+            self.set_parcel_nid(pos[0], pos[1], 0, False)
+
+    def set_nid_activated(self, m_num: int, eclos_ce_tour: bool) -> None:
+        pos = self.get_nid_position(m_num)
+        if pos is not None:
+            self.set_parcel_nid(pos[0], pos[1], m_num, eclos_ce_tour)
+
+    # --- Duel & Vigie ---
+    def get_duel_parcel(self) -> tuple[int, int] | None:
+        loc = self._buf[_Mem.DUEL_LOC]
+        if loc == 0:
+            return None
+        idx = loc - 1
+        return idx // MAX_P, (idx % MAX_P) + 1
+
+    def get_duel_state(self) -> tuple[int, int, int]:
+        dp = self.get_duel_parcel()
+        if dp is None:
+            return (DUEL_NONE, -1, -1)
+        return (DUEL_ACTIF, dp[0], dp[1])
+
+    def set_duel_parcel(self, ray: int, p: int) -> None:
+        self._buf[_Mem.DUEL_LOC] = ray * MAX_P + (p - 1) + 1
+
+    def clear_duel(self) -> None:
+        self._buf[_Mem.DUEL_LOC] = 0
+
+    @property
+    def vigie_ray(self) -> int | None:
+        v = self._buf[_Mem.VIGIE_RAY]
+        return (v - 1) if v >= 1 else None
+
+    def set_vigie_ray(self, ray: int | None) -> None:
+        self._buf[_Mem.VIGIE_RAY] = 0 if ray is None else (ray + 1)
+
+    def get_vigie_signal(self) -> tuple[bool, int, int, bool]:
+        vr = self.vigie_ray
+        if vr is None:
+            return (False, VIGIE_KIND_RAY, 0, False)
+        return (True, VIGIE_KIND_RAY, vr, True)
+
+    # --- Machines, Altérations & Marqueurs d'engagement ---
+    def get_machine_pos_status(self, ray: int, m_type: int) -> tuple[int, int, bool]:
+        raw = self._buf[_Mem.MACHINE_POS_STATUS + ray * 2 + m_type]
+        return raw & 0x07, (raw >> 3) & 0x03, False
+
+    def set_machine_pos_status(
+        self, ray: int, m_type: int, pos: int, status: int, _pending: bool = False
+    ) -> None:
+        val = (0 if status == MACHINE_STATUS_RETIRED else (pos & 0x07)) | ((status & 0x03) << 3)
+        self._buf[_Mem.MACHINE_POS_STATUS + ray * 2 + m_type] = val
+
+    def get_machine_tokens(self, _ray: int, _m_type: int) -> tuple[int, int]:
+        return (0, 0)
+
+    def machines_on_parcel(self, ray: int, p: int) -> tuple[int, ...]:
+        out: list[int] = []
+        for m_type in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            pos, st, _ = self.get_machine_pos_status(ray, m_type)
+            if st != MACHINE_STATUS_RETIRED and pos == p:
+                out.append(m_type)
+        return tuple(out)
+
+    def count_ratissage_on_ray(self, _ray: int) -> int:
+        return 0
+
+    def has_machine_alteration(self, ray: int, m_type: int) -> bool:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.MACHINE_ALTERATION_MASK] | (
+            self._buf[_Mem.MACHINE_ALTERATION_MASK + 1] << 8
+        )
+        return bool(mask & (1 << bit))
+
+    def set_machine_alteration(self, ray: int, m_type: int, active: bool) -> None:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.MACHINE_ALTERATION_MASK] | (
+            self._buf[_Mem.MACHINE_ALTERATION_MASK + 1] << 8
+        )
+        if active:
+            mask |= 1 << bit
+        else:
+            mask &= ~(1 << bit)
+        self._buf[_Mem.MACHINE_ALTERATION_MASK] = mask & 0xFF
+        self._buf[_Mem.MACHINE_ALTERATION_MASK + 1] = (mask >> 8) & 0xFF
+
+    def count_alterations_on_machines(self) -> int:
+        mask = self._buf[_Mem.MACHINE_ALTERATION_MASK] | (
+            self._buf[_Mem.MACHINE_ALTERATION_MASK + 1] << 8
+        )
+        return mask.bit_count()
+
+    def get_machine_engaged_col(self, ray: int, m_type: int) -> int:
+        return self._buf[_Mem.MACHINE_ENGAGED_COL + ray * 2 + m_type]
+
+    def get_machine_marker_kind(self, ray: int, m_type: int) -> int:
+        return self._buf[_Mem.MACHINE_MARKER_KIND + ray * 2 + m_type]
+
+    def engage_machine_on_column(
+        self, ray: int, m_type: int, col_1_6: int, marker_kind: int
+    ) -> None:
+        assert 1 <= col_1_6 <= TRACK_LEN and marker_kind in (
+            MARKER_MACHINE_TOKEN,
+            MARKER_PATRON_TOKEN,
+            MARKER_PATRON_DIE,
+        )
+        idx = ray * 2 + m_type
+        self._buf[_Mem.MACHINE_ENGAGED_COL + idx] = col_1_6
+        self._buf[_Mem.MACHINE_MARKER_KIND + idx] = marker_kind
+
+    def move_machine_marker_column(self, ray: int, m_type: int, dst_col_1_6: int) -> None:
+        assert 1 <= dst_col_1_6 <= TRACK_LEN
+        idx = ray * 2 + m_type
+        assert self._buf[_Mem.MACHINE_ENGAGED_COL + idx] != 0
+        self._buf[_Mem.MACHINE_ENGAGED_COL + idx] = dst_col_1_6
+
+    def release_machine_marker_to_discard(self, ray: int, m_type: int) -> int:
+        """Retire le marqueur de la piste : jeton Machine/Patron vers la Défausse du tour, dé rendu à P."""
+        idx = ray * 2 + m_type
+        mk = self._buf[_Mem.MACHINE_MARKER_KIND + idx]
+        self._buf[_Mem.MACHINE_ENGAGED_COL + idx] = 0
+        self._buf[_Mem.MACHINE_MARKER_KIND + idx] = MARKER_NONE
+        if mk == MARKER_MACHINE_TOKEN:
+            self.push_turn_discard(machine_card_code(ray, m_type))
+        elif mk == MARKER_PATRON_TOKEN:
+            self.push_turn_discard(CARD_PATRON)
+        return mk
+
+    def count_markers_on_column(self, col_1_6: int) -> int:
+        cnt = 0
+        for idx in range(self.cfg.n_players * 2):
+            if self._buf[_Mem.MACHINE_ENGAGED_COL + idx] == col_1_6:
+                cnt += 1
+        return cnt
+
+    # --- Sac opaque, Défausse du tour & Paravents (0 fouille du sac !) ---
+    @property
+    def deck_len(self) -> int:
+        return self._buf[_Mem.BAG_LEN]
+
+    @property
+    def deck_cursor(self) -> int:
+        return self._buf[_Mem.BAG_CURSOR]
+
+    @property
+    def deck_remaining_count(self) -> int:
+        return max(0, self._buf[_Mem.BAG_LEN] - self._buf[_Mem.BAG_CURSOR])
+
+    def remaining_bag_cards(self) -> tuple[int, ...]:
+        cur = self._buf[_Mem.BAG_CURSOR]
+        end = self._buf[_Mem.BAG_LEN]
+        return tuple(self._buf[_Mem.BAG_CARDS + i] for i in range(cur, end))
+
+    def set_bag_cards(self, cards: Sequence[int]) -> None:
+        assert len(cards) <= BAG_CAPACITY
+        for i in range(BAG_CAPACITY):
+            self._buf[_Mem.BAG_CARDS + i] = cards[i] if i < len(cards) else 0
+        self._buf[_Mem.BAG_LEN] = len(cards)
+        self._buf[_Mem.BAG_CURSOR] = 0
+
+    def push_turn_discard(self, card_code: int) -> None:
+        assert card_code != CARD_NONE
+        dlen = self._buf[_Mem.DISCARD_LEN]
+        assert dlen < DISCARD_CAPACITY, "Défausse du tour saturée"
+        self._buf[_Mem.DISCARD_CARDS + dlen] = card_code
+        self._buf[_Mem.DISCARD_LEN] = dlen + 1
+
+    def turn_discard_cards(self) -> tuple[int, ...]:
+        dlen = self._buf[_Mem.DISCARD_LEN]
+        return tuple(self._buf[_Mem.DISCARD_CARDS + i] for i in range(dlen))
+
+    def mark_machine_token_boxed(self, ray: int, m_type: int) -> None:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.BOXED_MACHINE_MASK] | (self._buf[_Mem.BOXED_MACHINE_MASK + 1] << 8)
+        mask |= 1 << bit
+        self._buf[_Mem.BOXED_MACHINE_MASK] = mask & 0xFF
+        self._buf[_Mem.BOXED_MACHINE_MASK + 1] = (mask >> 8) & 0xFF
+
+    def is_machine_token_boxed(self, ray: int, m_type: int) -> bool:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.BOXED_MACHINE_MASK] | (self._buf[_Mem.BOXED_MACHINE_MASK + 1] << 8)
+        return bool(mask & (1 << bit))
+
+    def draw_from_bag_skipping_razed(self) -> tuple[int, int]:
+        """Pioche 1 jeton sans fouille ; écarte dans la boîte et repioche si machine d'un rayon déjà rasé (§ 5.1).
+
+        Retourne `(card_code, boxed_razed_count)`.
+        """
+        boxed = 0
+        while self._buf[_Mem.BAG_CURSOR] < self._buf[_Mem.BAG_LEN]:
+            cur = self._buf[_Mem.BAG_CURSOR]
+            card = self._buf[_Mem.BAG_CARDS + cur]
+            self._buf[_Mem.BAG_CARDS + cur] = 0
+            self._buf[_Mem.BAG_CURSOR] = cur + 1
+            if 1 <= card <= 12:
+                m_ray, m_type = unpack_machine_card(card)
+                if self.is_ray_razed(m_ray):
+                    self.mark_machine_token_boxed(m_ray, m_type)
+                    boxed += 1
+                    continue
+            return card, boxed
+        return CARD_NONE, boxed
+
+    def seed_sabotage_from_campement_into_bag(self, *, salt: int = 0) -> bool:
+        """Verbe officiel 'Semer au sac' : glisse 1 Sabotage disponible du Campement dans le sac opaque."""
+        if self._buf[_Mem.CAMPEMENT_STOCK] <= 0:
+            return False
+        self._buf[_Mem.CAMPEMENT_STOCK] -= 1
+        rem = list(self.remaining_bag_cards())
+        rem.append(CARD_SABOTAGE)
+        shuffled = shuffle_deterministic(
+            rem,
+            self.cfg.exp_seed,
+            self.cfg.rep_id,
+            SRC_MACHINE_SHUFFLE,
+            self.tour,
+            100 + salt,
+        )
+        self.set_bag_cards(shuffled)
+        return True
+
+    def return_turn_discard_and_shuffle_bag_6_3(self, *, inject_patron: bool = False) -> int:
+        """Remet toute la Défausse du tour dans le sac en un seul geste (+ jeton Patron fin T1) et mélange."""
+        rem = list(self.remaining_bag_cards())
+        disc = list(self.turn_discard_cards())
+        had_discard = len(disc)
+        for i in range(DISCARD_CAPACITY):
+            self._buf[_Mem.DISCARD_CARDS + i] = 0
+        self._buf[_Mem.DISCARD_LEN] = 0
+        pool = rem + disc
+        if inject_patron:
+            pool.append(CARD_PATRON)
+            self.patron_in_game = True
+        self._buf[_Mem.RESHUF_COUNT] = min(255, self._buf[_Mem.RESHUF_COUNT] + 1)
+        shuffled = shuffle_deterministic(
+            pool,
+            self.cfg.exp_seed,
+            self.cfg.rep_id,
+            SRC_MACHINE_SHUFFLE,
+            self.tour + 1,
+            self._buf[_Mem.RESHUF_COUNT],
+        )
+        self.set_bag_cards(shuffled)
+        return had_discard
+
+    def get_player_hand(self, seat: int) -> tuple[int, int, int, int, int]:
+        c = self._buf[_Mem.HAND_CARD + seat]
+        d1 = self._buf[_Mem.HAND_D1 + seat]
+        d2 = self._buf[_Mem.HAND_D2 + seat]
+        lec = 0
+        if 1 <= c <= 12 and d1 > 0:
+            lec = min(d1, d2) if d2 > 0 else d1
+        return (c, d1, d2, lec, 0)
+
+    def set_player_hand(
+        self, seat: int, card: int, d1: int = 0, d2: int = 0, _lec: int = 0, _bound: int = 0
+    ) -> None:
+        self._buf[_Mem.HAND_CARD + seat] = card
+        self._buf[_Mem.HAND_D1 + seat] = d1
+        self._buf[_Mem.HAND_D2 + seat] = d2
+
+    def clear_player_dice(self, seat: int) -> None:
+        self._buf[_Mem.HAND_D1 + seat] = 0
+        self._buf[_Mem.HAND_D2 + seat] = 0
+
+    # --- Le Patron (figurine devant rayon -> devant paravent -> retirée) ---
+    @property
+    def patron_figurine_ray(self) -> int | None:
+        v = self._buf[_Mem.PATRON_FIGURINE]
+        return (v - 1) if 1 <= v <= 6 else None
+
+    @property
+    def patron_figurine_screen_seat(self) -> int | None:
+        v = self._buf[_Mem.PATRON_FIGURINE]
+        return (v - 7) if 7 <= v <= 12 else None
+
+    def set_patron_figurine_at_ray(self, ray: int) -> None:
+        self._buf[_Mem.PATRON_FIGURINE] = ray + 1
+
+    def move_patron_figurine_to_screen(self, seat: int) -> None:
+        self._buf[_Mem.PATRON_FIGURINE] = 7 + seat
+
+    def clear_patron_figurine(self) -> None:
+        self._buf[_Mem.PATRON_FIGURINE] = 0
+
+    def is_ray_under_patron_inspection(self, ray: int) -> bool:
+        return self.patron_figurine_ray == ray
+
+    @property
+    def patron_drawer_seat(self) -> int | None:
+        v = self._buf[_Mem.TRANS_PATRON_DRAWER_SEAT]
+        return (v - 1) if v > 0 else None
+
+    def set_patron_drawer_seat(self, seat: int | None) -> None:
+        self._buf[_Mem.TRANS_PATRON_DRAWER_SEAT] = 0 if seat is None else (seat + 1)
+
+    @property
+    def patron_dismantled_this_turn(self) -> int:
+        return self._buf[_Mem.TRANS_PATRON_DISMANTLED]
+
+    def increment_patron_dismantled_this_turn(self) -> None:
+        self._buf[_Mem.TRANS_PATRON_DISMANTLED] += 1
+
+    # --- Défenseurs & Postures ---
+    def get_player_def_loc_raw(self, seat: int, def_idx: int) -> int:
+        return self._buf[_Mem.DEF_LOC + seat * 2 + def_idx]
+
+    def decode_def_loc(self, raw_loc: int) -> tuple[str, int, int]:
+        if raw_loc == 0:
+            return ("MAIN", -1, -1)
+        if 1 <= raw_loc <= 30:
+            idx = raw_loc - 1
+            return ("FORET", idx // MAX_P, (idx % MAX_P) + 1)
+        if 31 <= raw_loc <= 42:
+            return ("LISIERE", raw_loc - 31, 0)
+        if 43 <= raw_loc <= 48:
+            return ("REVE", raw_loc - 42, 0)
+        if raw_loc == 49:
+            return ("DEPOT", 0, 0)
+        return ("MAIN", -1, -1)
+
+    def is_player_def2_definitif(self, seat: int) -> bool:
+        return bool(self._buf[_Mem.DEF_FACE2_MASK] & (1 << seat))
+
+    def set_player_def2_definitif(self, seat: int, is_definitif: bool) -> None:
+        if is_definitif:
+            self._buf[_Mem.DEF_FACE2_MASK] |= 1 << seat
+        else:
+            self._buf[_Mem.DEF_FACE2_MASK] &= ~(1 << seat)
+
+    def flip_defender2_to_definitif_in_place(self, seat: int) -> None:
+        self.set_player_def2_definitif(seat, True)
+
+    def is_defender_couche(self, seat: int, def_idx: int) -> bool:
+        bit = seat * 2 + def_idx
+        mask = self._buf[_Mem.DEF_COUCHE_MASK] | (self._buf[_Mem.DEF_COUCHE_MASK + 1] << 8)
+        return bool(mask & (1 << bit))
+
+    def set_defender_couche(self, seat: int, def_idx: int, couche: bool) -> None:
+        bit = seat * 2 + def_idx
+        mask = self._buf[_Mem.DEF_COUCHE_MASK] | (self._buf[_Mem.DEF_COUCHE_MASK + 1] << 8)
+        if couche:
+            mask |= 1 << bit
+        else:
+            mask &= ~(1 << bit)
+        self._buf[_Mem.DEF_COUCHE_MASK] = mask & 0xFF
+        self._buf[_Mem.DEF_COUCHE_MASK + 1] = (mask >> 8) & 0xFF
+
+    def get_parcel_defenseurs(self, r: int, p: int) -> int:
+        return self._buf[_Mem.PARCEL_DEFENDERS + r * MAX_P + (p - 1)]
+
+    def count_standing_defenders_on_parcel(self, ray: int, p: int) -> int:
+        target = ray * MAX_P + (p - 1) + 1
+        cnt = 0
+        for s in range(self.cfg.n_players):
+            for d_idx in (0, 1):
+                if self.get_player_def_loc_raw(s, d_idx) == target and not self.is_defender_couche(
+                    s, d_idx
+                ):
+                    cnt += 1
+        return cnt
+
+    def list_defenders_on_parcel(self, ray: int, p: int) -> list[tuple[int, int]]:
+        target = ray * MAX_P + (p - 1) + 1
+        out: list[tuple[int, int]] = []
+        for s in range(self.cfg.n_players):
+            for d_idx in (0, 1):
+                if self.get_player_def_loc_raw(s, d_idx) == target:
+                    out.append((s, d_idx))
+        return out
+
+    def set_parcel_defenders_posture(self, ray: int, p: int, *, couche: bool) -> int:
+        changed = 0
+        for s, d_idx in self.list_defenders_on_parcel(ray, p):
+            if self.is_defender_couche(s, d_idx) != couche:
+                self.set_defender_couche(s, d_idx, couche)
+                changed += 1
+        return changed
+
+    def remove_player_defender(self, seat: int, def_idx: int) -> None:
+        raw = self._buf[_Mem.DEF_LOC + seat * 2 + def_idx]
+        if raw == 0:
             return
-        cur = self._buf[_Mem.DEPOT_STATE]
-        self._buf[_Mem.DEPOT_STATE] = (cur & 0x0F) | (val << 4)
+        if 1 <= raw <= 30:
+            idx = raw - 1
+            assert self._buf[_Mem.PARCEL_DEFENDERS + idx] > 0
+            self._buf[_Mem.PARCEL_DEFENDERS + idx] -= 1
+        elif 31 <= raw <= 42:
+            s_idx = raw - 31
+            st, c_cnt = self.get_lisiere_tile_state(s_idx)
+            self.set_lisiere_tile_state(s_idx, st, max(0, c_cnt - 1))
+        self._buf[_Mem.DEF_LOC + seat * 2 + def_idx] = 0
+        self.set_defender_couche(seat, def_idx, False)
+        if def_idx == 1:
+            self.set_player_def2_definitif(seat, False)
+
+    def return_one_standing_defender_from_parcel(self, ray: int, p: int) -> tuple[int, int] | None:
+        target = ray * MAX_P + (p - 1) + 1
+        # Préférer d'abord un pion du propriétaire du rayon s'il en a un debout, sinon ordre M->O
+        ordered_seats = sorted(
+            range(self.cfg.n_players),
+            key=lambda s: (0 if s == ray else 1, PEUPLE_DRAW_PRIORITY[self.cfg.peuples[s]]),
+        )
+        for s in ordered_seats:
+            for d_idx in (1, 0):
+                if self.get_player_def_loc_raw(s, d_idx) == target and not self.is_defender_couche(
+                    s, d_idx
+                ):
+                    self.remove_player_defender(s, d_idx)
+                    return (s, d_idx)
+        return None
+
+    def place_defender_foret(
+        self, seat: int, def_idx: int, r: int, p: int, face: int, *, couche: bool = False
+    ) -> None:
+        self.remove_player_defender(seat, def_idx)
+        idx = r * MAX_P + (p - 1)
+        assert not self.is_route_forestiere(r, p), "Pose interdite sur une Route Forestière"
+        self._buf[_Mem.DEF_LOC + seat * 2 + def_idx] = idx + 1
+        self._buf[_Mem.PARCEL_DEFENDERS + idx] += 1
+        self.set_defender_couche(seat, def_idx, couche)
+        if def_idx == 1:
+            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
+
+    def place_defender_lisiere_tile(
+        self, seat: int, def_idx: int, slot_idx: int, face: int
+    ) -> None:
+        self.remove_player_defender(seat, def_idx)
+        st, cnt = self.get_lisiere_tile_state(slot_idx)
+        assert st == LISIERE_UNCONSTRUCTED and cnt < 2, "Tuile non constructible ou déjà complète"
+        self.set_lisiere_tile_state(slot_idx, st, cnt + 1)
+        self._buf[_Mem.DEF_LOC + seat * 2 + def_idx] = 31 + slot_idx
+        if def_idx == 1:
+            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
+
+    def place_defender_reve(self, seat: int, def_idx: int, col_1_6: int, face: int) -> None:
+        self.remove_player_defender(seat, def_idx)
+        assert self.get_reve_num_at_col(col_1_6) > 0, f"Aucun Rêve actif en colonne {col_1_6}"
+        self._buf[_Mem.DEF_LOC + seat * 2 + def_idx] = 42 + col_1_6
+        if def_idx == 1:
+            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
+
+    def place_defender_depot(self, seat: int, def_idx: int, face: int) -> None:
+        self.remove_player_defender(seat, def_idx)
+        assert self.campement_sabotage_stock >= 1 and self.count_depot_defenders() < CAMPEMENT_CAP
+        self._buf[_Mem.DEF_LOC + seat * 2 + def_idx] = 49
+        if def_idx == 1:
+            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
 
     def list_defenders_on_depot(self) -> list[tuple[int, int]]:
-        """Retourne les `(seat, def_idx)` actuellement posés sur le Dépôt de Sabotage."""
         out: list[tuple[int, int]] = []
-        lo = _LOC_DEPOT_BASE
-        hi = _LOC_DEPOT_BASE + DEPOT_CAP
         for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                raw = self.get_player_def_loc_raw(s, d)
-                if lo <= raw < hi:
-                    out.append((s, d))
+            for d_idx in (0, 1):
+                if self.get_player_def_loc_raw(s, d_idx) == 49:
+                    out.append((s, d_idx))
         return out
 
     def count_depot_defenders(self) -> int:
         return len(self.list_defenders_on_depot())
 
     def get_depot_total_occupancy(self) -> int:
-        return min(DEPOT_CAP, self.count_depot_defenders() + self.depot_insects)
+        return self.count_depot_defenders()
 
-    def get_depot_last_placer(self) -> tuple[int, int] | None:
-        raw = self._buf[_Mem.TRANS_DEPOT_LAST_PLACER]
-        if raw == 0:
-            return None
-        idx = raw - 1
-        return idx // 2, idx % 2
-
-    def set_depot_last_placer(self, seat: int, def_idx: int) -> None:
-        self._buf[_Mem.TRANS_DEPOT_LAST_PLACER] = 1 + seat * 2 + def_idx
-
-    def clear_depot_last_placer(self) -> None:
-        self._buf[_Mem.TRANS_DEPOT_LAST_PLACER] = 0
-
-    def place_defender_depot(self, seat: int, def_idx: int, face: int) -> None:
-        """Pose un Défenseur sur une place libre du Dépôt de Sabotage (INV-04 / INV-15)."""
-        assert face in (FACE_REFLEXION, FACE_DEFINITIF)
-        assert self.depot_sabotage_stock >= 1, "Dépôt de Sabotage vide"
-        self.remove_player_defender(seat, def_idx)
-        assert self.get_depot_total_occupancy() < DEPOT_CAP, "Dépôt de Sabotage déjà plein (2/2)"
-        # Trouver un emplacement libre 0 ou 1
-        used_0 = any(
-            self.get_player_def_loc_raw(s, d) == _LOC_DEPOT_BASE
-            for s in range(self.cfg.n_players)
-            for d in (0, 1)
-        )
-        raw_slot = _LOC_DEPOT_BASE + (1 if used_0 else 0)
-        self.set_player_def_loc_raw(seat, def_idx, raw_slot)
-        self.set_defender_couche(seat, def_idx, False)
-        self.set_depot_last_placer(seat, def_idx)
-        if def_idx == 1:
-            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
-
-    # ------------------------------------------------------------------
-    # Accesseurs Parcelles Forêt & Routes Forestières
-    # ------------------------------------------------------------------
-    def _assert_active_parcel(self, r: int, p: int) -> int:
-        assert 0 <= r < self.cfg.n_players, f"rayon invalide {r}"
-        assert 1 <= p <= self.cfg.p_max, f"parcelle invalide {p}"
-        return r * MAX_P + (p - 1)
-
-    def get_parcel_arbres(self, r: int, p: int) -> int:
-        idx = self._assert_active_parcel(r, p)
-        return (self._buf[_Mem.FORET_ARBRES_SOUCHES + idx] >> 4) & 0x0F
-
-    def get_parcel_souches(self, r: int, p: int) -> int:
-        idx = self._assert_active_parcel(r, p)
-        return self._buf[_Mem.FORET_ARBRES_SOUCHES + idx] & 0x0F
-
-    def set_parcel_arbres_souches(self, r: int, p: int, arbres: int, souches: int) -> None:
-        idx = self._assert_active_parcel(r, p)
-        assert 0 <= arbres <= 15 and 0 <= souches <= 15
-        self._buf[_Mem.FORET_ARBRES_SOUCHES + idx] = (arbres << 4) | souches
-
-    def is_route_forestiere(self, r: int, p: int) -> bool:
-        idx = self._assert_active_parcel(r, p)
-        return self._buf[_Mem.FORET_ARBRES_SOUCHES + idx] == 0
-
-    def get_parcel_insectes(self, r: int, p: int) -> int:
-        idx = self._assert_active_parcel(r, p)
-        return self._buf[_Mem.FORET_INSECTES + idx]
-
-    def set_parcel_insectes(self, r: int, p: int, count: int) -> None:
-        idx = self._assert_active_parcel(r, p)
-        assert 0 <= count <= 255
-        self._buf[_Mem.FORET_INSECTES + idx] = count
-
-    def get_parcel_piege(self, r: int, p: int) -> int:
-        idx = self._assert_active_parcel(r, p)
-        return self._get_crumb(_Mem.FORET_PIEGES, idx)
-
-    def set_parcel_piege(self, r: int, p: int, state_val: int) -> None:
-        idx = self._assert_active_parcel(r, p)
-        assert state_val in (PIEGE_AUCUN, PIEGE_ACTIF)
-        self._set_crumb(_Mem.FORET_PIEGES, idx, state_val)
-
-    def ray_has_personal_trap(self, ray: int) -> bool:
-        """Vrai si l'unique Piège personnel du rayon `ray` est actuellement posé en forêt (INV-09)."""
-        assert 0 <= ray < self.cfg.n_players
-        for p in range(1, self.cfg.p_max + 1):
-            if self.get_parcel_piege(ray, p) == PIEGE_ACTIF:
-                return True
-        return False
-
-    def get_parcel_defenseurs(self, r: int, p: int) -> int:
-        idx = self._assert_active_parcel(r, p)
-        return self._get_nibble(_Mem.FORET_DEFENSEURS, idx)
-
-    def set_parcel_defenseurs(self, r: int, p: int, count: int) -> None:
-        idx = self._assert_active_parcel(r, p)
-        assert 0 <= count <= 15
-        self._set_nibble(_Mem.FORET_DEFENSEURS, idx, count)
-
-    def get_parcel_nid(self, r: int, p: int) -> tuple[int, bool]:
-        idx = self._assert_active_parcel(r, p)
-        target_loc = idx + 1
-        for m_idx in range(NUM_NIDS):
-            raw = self._buf[_Mem.NIDS_STATE + m_idx]
-            if (raw & 0x7F) == target_loc:
-                return m_idx + 1, bool(raw & 0x80)
-        return 0, False
-
-    def get_parcel_nid_encoded(self, r: int, p: int) -> int:
-        m_num, active = self.get_parcel_nid(r, p)
-        if m_num == 0:
-            return 0
-        return m_num | (0x80 if active else 0)
-
-    def set_parcel_nid(self, r: int, p: int, m_num: int, active_ce_tour: bool = False) -> None:
-        idx = self._assert_active_parcel(r, p)
-        assert 1 <= m_num <= NUM_NIDS
-        existing, _ = self.get_parcel_nid(r, p)
-        assert existing in (0, m_num), "1 seul Nid maximum par parcelle"
-        self._buf[_Mem.NIDS_STATE + (m_num - 1)] = (idx + 1) | (0x80 if active_ce_tour else 0)
-
-    def clear_nid(self, m_num: int) -> None:
-        assert 1 <= m_num <= NUM_NIDS
-        self._buf[_Mem.NIDS_STATE + (m_num - 1)] = 0
-
-    def set_nid_activated(self, m_num: int, active_ce_tour: bool) -> None:
-        assert 1 <= m_num <= NUM_NIDS
-        raw = self._buf[_Mem.NIDS_STATE + (m_num - 1)]
-        assert (raw & 0x7F) != 0, "Nid absent du plateau"
-        self._buf[_Mem.NIDS_STATE + (m_num - 1)] = (raw & 0x7F) | (0x80 if active_ce_tour else 0)
-
-    def get_nid_position(self, m_num: int) -> tuple[int, int, bool] | None:
-        assert 1 <= m_num <= NUM_NIDS
-        raw = self._buf[_Mem.NIDS_STATE + (m_num - 1)]
-        loc = raw & 0x7F
-        if loc == 0:
-            return None
-        p_idx = loc - 1
-        return p_idx // MAX_P, (p_idx % MAX_P) + 1, bool(raw & 0x80)
-
-    def count_total_insects_on_board(self) -> int:
-        """Total physique d'Insectes en jeu (parcelles + rangs 1–6 + Dépôt G13, INV-17)."""
-        if not self.cfg.has_insectes_peuple:
-            return 0
-        total = self.depot_insects
-        for r in range(self.cfg.n_players):
-            for p in range(1, self.cfg.p_max + 1):
-                total += self.get_parcel_insectes(r, p)
-        for c in range(1, TRACK_LEN + 1):
-            total += self.get_bugs_at_case(c)
-        return total
-
-    # Navigation sur rayon en sautant les Routes Forestières
-    def next_non_razed_towards_heart(self, r: int, from_p: int) -> int | None:
-        assert 0 <= r < self.cfg.n_players
-        assert 0 <= from_p <= self.cfg.p_max
-        for cand in range(from_p + 1, self.cfg.p_max + 1):
-            if not self.is_route_forestiere(r, cand):
-                return cand
-        return None
-
-    def next_non_razed_towards_border(self, r: int, from_p: int) -> int | None:
-        assert 0 <= r < self.cfg.n_players
-        assert 1 <= from_p <= self.cfg.p_max + 1
-        for cand in range(from_p - 1, 0, -1):
-            if not self.is_route_forestiere(r, cand):
-                return cand
-        return None
-
-    def first_non_razed_from_border(self, r: int) -> int | None:
-        return self.next_non_razed_towards_heart(r, 0)
-
-    def last_non_razed_parcel(self, r: int) -> int | None:
-        return self.next_non_razed_towards_border(r, self.cfg.p_max + 1)
-
-    def total_arbres_rayon(self, r: int) -> int:
-        return sum(self.get_parcel_arbres(r, p) for p in range(1, self.cfg.p_max + 1))
-
-    def total_arbres_plateau(self) -> int:
-        return sum(self.total_arbres_rayon(r) for r in range(self.cfg.n_players))
-
-    def total_arbres_communs_plateau(self) -> int:
-        parcels = self.cfg.common_4_parcels
-        return sum(
-            self.get_parcel_arbres(r, p)
-            for r in range(self.cfg.n_players)
-            for p in parcels
-        )
-
-    def total_power_tokens_plateau(self) -> int:
-        total = 0
-        for r in range(self.cfg.n_players):
-            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                pos, st, _ = self.get_machine_pos_status(r, mt)
-                if st != MACHINE_STATUS_RETIRED and pos > 0:
-                    r_tok, _ = self.get_machine_tokens(r, mt)
-                    total += r_tok
-        return total
-
-    def total_blue_tokens_plateau(self) -> int:
-        total = 0
-        for r in range(self.cfg.n_players):
-            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                pos, st, _ = self.get_machine_pos_status(r, mt)
-                if st != MACHINE_STATUS_RETIRED and pos > 0:
-                    _, b_tok = self.get_machine_tokens(r, mt)
-                    total += b_tok
-        return total
-
-    # ------------------------------------------------------------------
-    # Suivi individuel des Défenseurs 1 & 2 + Posture Debout / Couché (INV-09)
-    # ------------------------------------------------------------------
-    def get_player_def_loc_raw(self, seat: int, def_idx: int) -> int:
-        assert 0 <= seat < self.cfg.n_players
-        assert def_idx in (0, 1)
-        return self._buf[_Mem.PLAYER_DEF_LOC + seat * 2 + def_idx]
-
-    def set_player_def_loc_raw(self, seat: int, def_idx: int, raw_loc: int) -> None:
-        assert 0 <= seat < self.cfg.n_players
-        assert def_idx in (0, 1)
-        assert 0 <= raw_loc <= 255
-        self._buf[_Mem.PLAYER_DEF_LOC + seat * 2 + def_idx] = raw_loc
-
-    def is_player_def2_definitif(self, seat: int) -> bool:
-        assert 0 <= seat < self.cfg.n_players
-        return bool(self._buf[_Mem.PLAYER_DEF2_DEF_MASK] & (1 << seat))
-
-    def set_player_def2_definitif(self, seat: int, is_definitif: bool) -> None:
-        assert 0 <= seat < self.cfg.n_players
-        if is_definitif:
-            self._buf[_Mem.PLAYER_DEF2_DEF_MASK] |= 1 << seat
-        else:
-            self._buf[_Mem.PLAYER_DEF2_DEF_MASK] &= ~(1 << seat)
-
-    def is_defender_couche(self, seat: int, def_idx: int) -> bool:
-        """Vrai si le Défenseur `(seat, def_idx)` est couché à plat (FORET, ROUTE, REVE résolu ou WAITING)."""
-        assert 0 <= seat < self.cfg.n_players and def_idx in (0, 1)
-        raw = self.get_player_def_loc_raw(seat, def_idx)
-        if raw == _LOC_WAITING:
-            return True
-        if _LOC_REVE_ACTIVATION_CONSUMED_BASE <= raw < _LOC_DEPOT_BASE:
-            return True
-        mask = self._buf[_Mem.TRANS_DEF_COUCHE_MASK] | (
-            self._buf[_Mem.TRANS_DEF_COUCHE_MASK + 1] << 8
-        )
-        return bool(mask & (1 << (seat * 2 + def_idx)))
-
-    def set_defender_couche(self, seat: int, def_idx: int, couche: bool) -> None:
-        """Définit le bit de posture (0=DEBOUT, 1=COUCHE) pour `(seat, def_idx)`."""
-        assert 0 <= seat < self.cfg.n_players and def_idx in (0, 1)
-        bit = 1 << (seat * 2 + def_idx)
-        mask = self._buf[_Mem.TRANS_DEF_COUCHE_MASK] | (
-            self._buf[_Mem.TRANS_DEF_COUCHE_MASK + 1] << 8
-        )
-        if couche:
-            mask |= bit
-        else:
-            mask &= ~bit
-        self._buf[_Mem.TRANS_DEF_COUCHE_MASK] = mask & 0xFF
-        self._buf[_Mem.TRANS_DEF_COUCHE_MASK + 1] = (mask >> 8) & 0xFF
-
-    def set_parcel_defenders_posture(self, ray: int, p: int, *, couche: bool) -> int:
-        """Met tous les Défenseurs suivis de `(ray, p)` dans la posture demandée. Retourne le nombre changé."""
-        changed = 0
-        for s, d in self.list_defenders_on_parcel(ray, p):
-            if self.is_defender_couche(s, d) != couche:
-                self.set_defender_couche(s, d, couche)
-                changed += 1
-        return changed
-
-    def count_standing_defenders_on_parcel(self, ray: int, p: int) -> int:
-        """Nombre de Défenseurs encore DEBOUT sur `(ray, p)` (Piège d'accalmie, INV-09)."""
-        cnt = 0
-        for s, d in self.list_defenders_on_parcel(ray, p):
-            if not self.is_defender_couche(s, d):
-                cnt += 1
-        return cnt
-
-    def decode_def_loc(self, raw_loc: int) -> tuple[str, int, int, int]:
-        """Décode une localisation brute en (kind, a, b, c)."""
-        if raw_loc == _LOC_HAND:
-            return ("HAND", 0, 0, 0)
-        if raw_loc == _LOC_WAITING:
-            return ("WAITING", 0, 0, 0)
-        if raw_loc == _LOC_IMPASSE:
-            return ("IMPASSE", 0, 0, 0)
-        if _LOC_FORET_BASE <= raw_loc < _LOC_LISIERE_BASE:
-            p_idx = raw_loc - _LOC_FORET_BASE
-            return ("FORET", p_idx // MAX_P, (p_idx % MAX_P) + 1, 0)
-        if _LOC_LISIERE_BASE <= raw_loc < _LOC_REVE_ACTIVATION_BASE:
-            return ("LISIERE", raw_loc - _LOC_LISIERE_BASE, 0, 0)
-        if _LOC_REVE_ACTIVATION_BASE <= raw_loc < _LOC_REVE_ACTIVATION_CONSUMED_BASE:
-            return ("REVE_ACTIVATION", (raw_loc - _LOC_REVE_ACTIVATION_BASE) + 1, 0, 0)
-        if _LOC_REVE_ACTIVATION_CONSUMED_BASE <= raw_loc < _LOC_DEPOT_BASE:
-            return (
-                "REVE_ACTIVATION_CONSUMED",
-                (raw_loc - _LOC_REVE_ACTIVATION_CONSUMED_BASE) + 1,
-                0,
-                0,
-            )
-        if _LOC_DEPOT_BASE <= raw_loc < _LOC_WAITING:
-            return ("DEPOT", raw_loc - _LOC_DEPOT_BASE, 0, 0)
-        if _LOC_ROUTE_BASE <= raw_loc < _LOC_ROUTE_BASE + NUM_PARCELS:
-            p_idx = raw_loc - _LOC_ROUTE_BASE
-            return ("ROUTE", p_idx // MAX_P, (p_idx % MAX_P) + 1, 0)
-        return ("IMPASSE", 0, 0, 0)
-
-    def mark_defender_waiting(self, seat: int, def_idx: int) -> None:
-        """Couche le Défenseur `(seat, def_idx)` « en attente » devant son propriétaire (INV-15)."""
-        self.remove_player_defender(seat, def_idx)
-        self.set_player_def_loc_raw(seat, def_idx, _LOC_WAITING)
-        self.set_defender_couche(seat, def_idx, True)
-
-    def list_waiting_defenders(self) -> list[tuple[int, int]]:
+    def list_defenders_on_lisiere(self, slot_idx: int) -> list[tuple[int, int]]:
+        target = 31 + slot_idx
         out: list[tuple[int, int]] = []
         for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                if self.get_player_def_loc_raw(s, d) == _LOC_WAITING:
-                    out.append((s, d))
-        return out
-
-    def list_couche_defenders(
-        self,
-        *,
-        include_foret: bool = True,
-        include_reve: bool = True,
-        include_waiting: bool = True,
-        include_route: bool = True,
-    ) -> list[tuple[int, int]]:
-        """Retourne tous les `(seat, def_idx)` actuellement couchés selon les zones filtrées."""
-        out: list[tuple[int, int]] = []
-        for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                raw = self.get_player_def_loc_raw(s, d)
-                if raw in (_LOC_HAND, _LOC_IMPASSE):
-                    continue
-                kind, _, _, _ = self.decode_def_loc(raw)
-                if kind == "WAITING" and include_waiting or kind == "REVE_ACTIVATION_CONSUMED" and include_reve or kind == "FORET" and include_foret and self.is_defender_couche(s, d) or kind == "ROUTE" and include_route and self.is_defender_couche(s, d):
-                    out.append((s, d))
+            for d_idx in (0, 1):
+                if self.get_player_def_loc_raw(s, d_idx) == target:
+                    out.append((s, d_idx))
         return out
 
     def list_defenders_on_reve_case(
         self, case_1_6: int, *, standing_only: bool = False
     ) -> list[tuple[int, int]]:
-        assert 1 <= case_1_6 <= TRACK_LEN
-        act_raw = _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1)
-        con_raw = _LOC_REVE_ACTIVATION_CONSUMED_BASE + (case_1_6 - 1)
+        _ = standing_only
+        target = 42 + case_1_6
         out: list[tuple[int, int]] = []
         for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                raw = self.get_player_def_loc_raw(s, d)
-                if raw == act_raw or (not standing_only and raw == con_raw):
-                    out.append((s, d))
+            for d_idx in (0, 1):
+                if self.get_player_def_loc_raw(s, d_idx) == target:
+                    out.append((s, d_idx))
         return out
 
-    def list_defenders_on_parcel(self, ray: int, p: int) -> list[tuple[int, int]]:
-        target_raw = _LOC_FORET_BASE + self._parcel_idx(ray, p)
-        out: list[tuple[int, int]] = []
-        for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                if self.get_player_def_loc_raw(s, d) == target_raw:
-                    out.append((s, d))
-        return out
+    # --- Chamanes Humains ---
+    def get_humain_chaman_archetype(self, def_idx: int) -> int:
+        return (self._buf[_Mem.HUMAIN_CHAMAN] >> (def_idx * 2)) & 0x03
 
-    def list_standing_defenders_on_route(self, ray: int, p: int) -> list[tuple[int, int]]:
-        """Retourne les `(seat, def_idx)` DEBOUT sur la Route Forestière `(ray, p)` (G7 Le Tapir)."""
-        target_raw = _LOC_ROUTE_BASE + self._parcel_idx(ray, p)
-        out: list[tuple[int, int]] = []
-        for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                if self.get_player_def_loc_raw(s, d) == target_raw and not self.is_defender_couche(
-                    s, d
-                ):
-                    out.append((s, d))
-        return out
-
-    def remove_player_defender(self, seat: int, def_idx: int) -> None:
-        """Retire proprement le Défenseur `(seat, def_idx)` de sa position actuelle vers la main."""
-        raw = self.get_player_def_loc_raw(seat, def_idx)
-        if raw == _LOC_HAND:
-            return
-        kind, a, b, _ = self.decode_def_loc(raw)
-        if kind == "FORET":
-            cur = self.get_parcel_defenseurs(a, b)
-            assert cur >= 1
-            self.set_parcel_defenseurs(a, b, cur - 1)
-        elif kind == "LISIERE":
-            st, nb = self.get_lisiere_tile_state(a)
-            if nb >= 1:
-                self.set_lisiere_tile_state(a, st, nb - 1)
-        self.set_player_def_loc_raw(seat, def_idx, _LOC_HAND)
-        self.set_defender_couche(seat, def_idx, False)
-        if def_idx == 1:
-            self.set_player_def2_definitif(seat, False)
-
-    def place_defender_foret(
-        self,
-        seat: int,
-        def_idx: int,
-        r: int,
-        p: int,
-        face: int,
-        *,
-        couche: bool = False,
-    ) -> None:
-        assert not self.is_route_forestiere(r, p), "Pose interdite sur une Route Forestière"
-        assert face in (FACE_REFLEXION, FACE_DEFINITIF)
-        self.remove_player_defender(seat, def_idx)
-        self.set_parcel_defenseurs(r, p, self.get_parcel_defenseurs(r, p) + 1)
-        raw = _LOC_FORET_BASE + self._parcel_idx(r, p)
-        self.set_player_def_loc_raw(seat, def_idx, raw)
-        self.set_defender_couche(seat, def_idx, couche)
-        if def_idx == 1:
-            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
-
-    def place_defender_route_standing(self, seat: int, def_idx: int, r: int, p: int) -> None:
-        """Pose un Défenseur DEBOUT sur la Route Forestière `(r, p)` (G7 Le Tapir v7.0)."""
-        assert self.is_route_forestiere(r, p), "Un garde de Route exige une Route Forestière"
-        self.remove_player_defender(seat, def_idx)
-        raw = _LOC_ROUTE_BASE + self._parcel_idx(r, p)
-        self.set_player_def_loc_raw(seat, def_idx, raw)
-        self.set_defender_couche(seat, def_idx, False)
-        if def_idx == 1:
-            self.set_player_def2_definitif(seat, True)
-
-    def flip_defender2_to_definitif_in_place(self, seat: int) -> None:
-        raw = self.get_player_def_loc_raw(seat, 1)
-        assert raw != _LOC_HAND, "2e Défenseur non posé"
-        self.set_player_def2_definitif(seat, True)
-
-    def can_recall_lisiere_slot(self, slot_idx: int) -> bool:
-        """Vrai si la tuile construite `slot_idx` est une cible légale de rappel payant en Repousse."""
-        if (
-            self.cfg.mode < 2
-            or not (0 <= slot_idx < 2 * self.cfg.n_players)
-            or not self.cfg.enracinement_enabled
-            or self.cfg.repousse_mode != REPOUSSE_MODE_PAID_2DEF
-        ):
-            return False
-        st, _ = self.get_lisiere_tile_state(slot_idx)
-        if st != LISIERE_CONSTRUCTED:
-            return False
-        if self.cfg.is_reve_recall_rank1_only:
-            tid = self.cfg.lisiere_slots[slot_idx]
-            fam, _, num = SYNERGY_META[tid]
-            if fam == FAMILLE_REVE:
-                return self.get_tactique_at_rank(0) == TILE_R_BASE + num
-        return True
-
-    def place_defender_lisiere_tile(
-        self, seat: int, def_idx: int, lisiere_slot_idx: int, face: int
-    ) -> None:
-        assert self.cfg.mode >= 2, "Tuiles G/R/M interdites en Mode 1"
-        assert 0 <= lisiere_slot_idx < 2 * self.cfg.n_players
-        assert face in (FACE_REFLEXION, FACE_DEFINITIF)
-        self.remove_player_defender(seat, def_idx)
-        st, nb = self.get_lisiere_tile_state(lisiere_slot_idx)
-        assert self.cfg.can_place_defender_on_lisiere_status(st), (
-            "Tuile déjà enracinée ou indisponible"
+    def set_humain_chaman_archetype(self, def_idx: int, archetype: int) -> None:
+        shift = def_idx * 2
+        self._buf[_Mem.HUMAIN_CHAMAN] = (self._buf[_Mem.HUMAIN_CHAMAN] & ~(0x03 << shift)) | (
+            (archetype & 0x03) << shift
         )
-        if st == LISIERE_CONSTRUCTED:
-            assert self.can_recall_lisiere_slot(lisiere_slot_idx), (
-                "Rappel payant interdit : Rêve hors rang 1 en v7.4"
-            )
-        assert nb < 2, "Emplacement de frontière déjà plein (2 Défenseurs)"
-        self.set_lisiere_tile_state(lisiere_slot_idx, st, nb + 1)
-        self.set_player_def_loc_raw(seat, def_idx, _LOC_LISIERE_BASE + lisiere_slot_idx)
-        self.set_defender_couche(seat, def_idx, False)
-        if def_idx == 1:
-            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
 
-    def count_reve_activation_defenders_at_case(self, case_1_6: int) -> int:
-        assert 1 <= case_1_6 <= TRACK_LEN
-        target_raw = _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1)
-        cnt = 0
-        for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                if self.get_player_def_loc_raw(s, d) == target_raw:
-                    cnt += 1
-        return cnt
+    def is_chant_on_reve_case(self, case_1_6: int) -> bool:
+        seat_h = self.cfg.seat_of_peuple("H")
+        if seat_h is None:
+            return False
+        target = 42 + case_1_6
+        for d_idx in (0, 1):
+            if (
+                self.get_player_def_loc_raw(seat_h, d_idx) == target
+                and self.get_humain_chaman_archetype(d_idx) == CHAMAN_CHANT
+            ):
+                return True
+        return False
 
-    def count_reve_activation_consumed_at_case(self, case_1_6: int) -> int:
-        assert 1 <= case_1_6 <= TRACK_LEN
-        target_raw = _LOC_REVE_ACTIVATION_CONSUMED_BASE + (case_1_6 - 1)
-        cnt = 0
-        for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                if self.get_player_def_loc_raw(s, d) == target_raw:
-                    cnt += 1
-        return cnt
+    def is_tambour_on_reve_case(self, case_1_6: int) -> bool:
+        seat_h = self.cfg.seat_of_peuple("H")
+        if seat_h is None:
+            return False
+        target = 42 + case_1_6
+        for d_idx in (0, 1):
+            if (
+                self.get_player_def_loc_raw(seat_h, d_idx) == target
+                and self.get_humain_chaman_archetype(d_idx) == CHAMAN_TAMBOUR
+            ):
+                return True
+        return False
 
-    def lay_down_all_defenders_on_reve(self, case_1_6: int) -> int:
-        """Couche à plat tous les Défenseurs encore debout sur le Rêve `case_1_6` (INV-13)."""
-        assert 1 <= case_1_6 <= TRACK_LEN
-        src_raw = _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1)
-        dst_raw = _LOC_REVE_ACTIVATION_CONSUMED_BASE + (case_1_6 - 1)
-        laid = 0
-        for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                if self.get_player_def_loc_raw(s, d) == src_raw:
-                    self.set_player_def_loc_raw(s, d, dst_raw)
-                    self.set_defender_couche(s, d, True)
-                    laid += 1
-        return laid
+    def list_chamane_forest_rays(self) -> tuple[int, ...]:
+        seat_h = self.cfg.seat_of_peuple("H")
+        if seat_h is None:
+            return ()
+        rays: list[int] = []
+        for d_idx in (0, 1):
+            kind, r, _p = self.decode_def_loc(self.get_player_def_loc_raw(seat_h, d_idx))
+            if kind == "FORET" and r not in rays:
+                rays.append(r)
+        return tuple(rays)
 
-    def place_defender_reve_standing(self, seat: int, def_idx: int, case_1_6: int) -> None:
-        """Pose ou transfère un Défenseur DEBOUT sur le Rêve `case_1_6` (R1 / G11)."""
-        assert 1 <= case_1_6 <= TRACK_LEN
-        assert is_reve_code(self.get_tactique_at_rank(case_1_6 - 1)), "Aucun Rêve sur ce rang"
-        self.remove_player_defender(seat, def_idx)
-        self.set_player_def_loc_raw(seat, def_idx, _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1))
-        self.set_defender_couche(seat, def_idx, False)
-        if def_idx == 1:
-            self.set_player_def2_definitif(seat, True)
-
-    def place_defender_reve_activation(
-        self, seat: int, case_1_6: int, face: int, *, def_idx: int = 1
-    ) -> None:
-        assert self.cfg.mode >= 2, "Activation des Rêves interdite en Mode 1"
-        assert def_idx in (0, 1)
-        assert 1 <= case_1_6 <= TRACK_LEN
-        assert face in (FACE_REFLEXION, FACE_DEFINITIF)
-        assert is_reve_code(self.get_tactique_at_rank(case_1_6 - 1)), (
-            "Aucun Rêve présent sur cette case"
-        )
-        self.remove_player_defender(seat, def_idx)
-        self.set_player_def_loc_raw(seat, def_idx, _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1))
-        self.set_defender_couche(seat, def_idx, False)
-        if def_idx == 1:
-            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
-
-    def mark_defender_impasse(self, seat: int, def_idx: int, face: int) -> None:
-        assert face in (FACE_REFLEXION, FACE_DEFINITIF)
-        self.remove_player_defender(seat, def_idx)
-        self.set_player_def_loc_raw(seat, def_idx, _LOC_IMPASSE)
-        if def_idx == 1:
-            self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
-
-    # ------------------------------------------------------------------
-    # Tuiles de Synergie en frontière (2N emplacements)
-    # ------------------------------------------------------------------
+    # --- Frontières, Piste des Gardiens & Piste des Rêves ---
     def get_lisiere_tile_state(self, slot_idx: int) -> tuple[int, int]:
-        assert 0 <= slot_idx < NUM_SYNERGY_SLOTS
-        nib = self._get_nibble(_Mem.LISIERE_TILES, slot_idx)
-        return nib & 0x03, (nib >> 2) & 0x03
+        raw = self._buf[_Mem.LISIERE_STATE + slot_idx]
+        return raw & 0x0F, (raw >> 4) & 0x0F
 
     def set_lisiere_tile_state(self, slot_idx: int, status: int, constructors: int) -> None:
-        assert 0 <= slot_idx < NUM_SYNERGY_SLOTS
-        assert 0 <= status <= 3 and 0 <= constructors <= 3
-        self._set_nibble(_Mem.LISIERE_TILES, slot_idx, (constructors << 2) | status)
+        self._buf[_Mem.LISIERE_STATE + slot_idx] = (status & 0x0F) | ((constructors & 0x0F) << 4)
 
     def find_lisiere_slot_by_tile_id(self, tile_id: str) -> int | None:
         for idx, tid in enumerate(self.cfg.lisiere_slots):
@@ -2785,996 +2526,299 @@ class GameState:
                 return idx
         return None
 
-    # ------------------------------------------------------------------
-    # Piste-horloge des Gardiens 1..6 (une seule face, inclinaison 90°)
-    # ------------------------------------------------------------------
+    def is_slot_rooted(self, slot_idx: int) -> bool:
+        return (self._buf[_Mem.LISIERE_STATE + slot_idx] & 0x0F) == LISIERE_ROOTED
+
+    def is_tile_id_rooted(self, tile_id: str) -> bool:
+        idx = self.find_lisiere_slot_by_tile_id(tile_id)
+        return idx is not None and self.is_slot_rooted(idx)
+
+    def root_tile_on_frontier(self, slot_idx: int) -> None:
+        """Passe définitivement une tuile active (Gardien, Rêve ou Nid) sur son verso Repousse (§ 6.3)."""
+        tid = self.cfg.lisiere_slots[slot_idx]
+        fam, _gov, num = SYNERGY_META[tid]
+        if fam == FAMILLE_GARDIEN:
+            for c in range(1, TRACK_LEN + 1):
+                g_num, _tilted = self.get_gardien_at_case(c)
+                if g_num == num:
+                    self.set_gardien_at_case(c, 0, False)
+        elif fam == FAMILLE_REVE:
+            for c in range(1, TRACK_LEN + 1):
+                if self.get_reve_num_at_col(c) == num:
+                    self.set_reve_num_at_col(c, 0)
+        else:
+            self.clear_nid(num)
+        self.set_lisiere_tile_state(slot_idx, LISIERE_ROOTED, 0)
+
+    def dismantle_active_tile_to_recto(self, slot_idx: int) -> None:
+        """Démonte une tuile active vers sa frontière face Recto (Le Patron § 9 ou Route sur Nid § 3.2)."""
+        tid = self.cfg.lisiere_slots[slot_idx]
+        fam, _gov, num = SYNERGY_META[tid]
+        if fam == FAMILLE_GARDIEN:
+            for c in range(1, TRACK_LEN + 1):
+                g_num, _tilted = self.get_gardien_at_case(c)
+                if g_num == num:
+                    self.set_gardien_at_case(c, 0, False)
+        elif fam == FAMILLE_REVE:
+            for c in range(1, TRACK_LEN + 1):
+                if self.get_reve_num_at_col(c) == num:
+                    for s, d_idx in list(self.list_defenders_on_reve_case(c)):
+                        self.remove_player_defender(s, d_idx)
+                    self.set_reve_num_at_col(c, 0)
+        else:
+            self.clear_nid(num)
+        self.set_lisiere_tile_state(slot_idx, LISIERE_UNCONSTRUCTED, 0)
+
+    def list_rooted_tiles(self) -> tuple[tuple[int, str, str, str, str], ...]:
+        out: list[tuple[int, str, str, str, str]] = []
+        for idx, tid in enumerate(self.cfg.lisiere_slots):
+            if self.is_slot_rooted(idx):
+                motif, orig, vois = TILE_REPOUSSE_SPEC[tid]
+                out.append((idx, tid, motif, orig, vois))
+        return tuple(out)
+
+    def count_rooted_by_family(self) -> tuple[int, int, int]:
+        g_rep = 0
+        r_rep = 0
+        n_rep = 0
+        for idx, tid in enumerate(self.cfg.lisiere_slots):
+            if self.is_slot_rooted(idx):
+                fam = SYNERGY_META[tid][0]
+                if fam == FAMILLE_GARDIEN:
+                    g_rep += 1
+                elif fam == FAMILLE_REVE:
+                    r_rep += 1
+                else:
+                    n_rep += 1
+        return g_rep, r_rep, n_rep
+
+    def count_rooted_gardiens(self) -> int:
+        return self.count_rooted_by_family()[0]
+
+    def count_rooted_reves(self) -> int:
+        return self.count_rooted_by_family()[1]
+
+    def count_rooted_nids(self) -> int:
+        return self.count_rooted_by_family()[2]
+
     def get_gardien_at_case(self, case_1_6: int) -> tuple[int, bool]:
-        """Retourne `(g_num 0..15, tilted_90: bool)` sur l'icône `1..6`."""
-        assert 1 <= case_1_6 <= TRACK_LEN
-        b = self._buf[_Mem.GARDIENS_PISTE + (case_1_6 - 1)]
-        g_num = b & 0x0F
-        if g_num == 0:
-            return 0, False
-        return g_num, bool(b & 0x10)
+        raw = self._buf[_Mem.PISTE_GARDIENS + (case_1_6 - 1)]
+        g_num = raw & 0x1F
+        return g_num, (bool(raw & 0x20) if g_num != 0 else False)
 
     def set_gardien_at_case(self, case_1_6: int, g_num: int, tilted: bool = False) -> None:
-        assert 1 <= case_1_6 <= TRACK_LEN
-        assert 0 <= g_num <= 15
-        if g_num == 0:
-            self._buf[_Mem.GARDIENS_PISTE + (case_1_6 - 1)] = 0
-            return
-        self._buf[_Mem.GARDIENS_PISTE + (case_1_6 - 1)] = g_num | (0x10 if tilted else 0)
+        val = 0 if g_num == 0 else ((g_num & 0x1F) | (0x20 if tilted else 0))
+        self._buf[_Mem.PISTE_GARDIENS + (case_1_6 - 1)] = val
 
     def is_gardien_tilted(self, case_1_6: int) -> bool:
-        g_num, tilted = self.get_gardien_at_case(case_1_6)
-        return g_num > 0 and tilted
+        return self.get_gardien_at_case(case_1_6)[1]
 
     def set_gardien_tilted(self, case_1_6: int, tilted: bool) -> None:
         g_num, _ = self.get_gardien_at_case(case_1_6)
         if g_num > 0:
-            self.set_gardien_at_case(case_1_6, g_num, tilted=tilted)
+            self.set_gardien_at_case(case_1_6, g_num, tilted)
 
     def count_gardiens_on_track(self) -> int:
-        """Nombre total de Gardiens en piste (droits ou inclinés, INV-11)."""
-        if self.cfg.mode < 2:
-            return 0
-        cnt = 0
-        for c in range(1, TRACK_LEN + 1):
-            if self.get_gardien_at_case(c)[0] > 0:
-                cnt += 1
-        return cnt
+        return sum(1 for c in range(1, TRACK_LEN + 1) if self.get_gardien_at_case(c)[0] > 0)
 
-    def count_rooted_gardiens(self) -> int:
-        """Nombre total de tuiles Gardien retournées sur leur face Repousse autour de la table."""
-        if self.cfg.mode < 2:
-            return 0
-        slots = self.cfg.lisiere_slots
-        cnt = 0
-        for idx in range(2 * self.cfg.n_players):
-            if self._buf[_Mem.ROOTED_TILES + idx] != 0 and SYNERGY_META[slots[idx]][0] == FAMILLE_GARDIEN:
-                cnt += 1
-        return cnt
+    def get_reve_num_at_col(self, col_1_6: int) -> int:
+        return self._buf[_Mem.PISTE_REVES + (col_1_6 - 1)]
 
-    def count_rooted_reves(self) -> int:
-        """Nombre total de tuiles Rêve retournées sur leur face Repousse autour de la table."""
-        if self.cfg.mode < 2:
-            return 0
-        slots = self.cfg.lisiere_slots
-        cnt = 0
-        for idx in range(2 * self.cfg.n_players):
-            if self._buf[_Mem.ROOTED_TILES + idx] != 0 and SYNERGY_META[slots[idx]][0] == FAMILLE_REVE:
-                cnt += 1
-        return cnt
+    def set_reve_num_at_col(self, col_1_6: int, r_num: int) -> None:
+        assert 0 <= r_num <= 10
+        self._buf[_Mem.PISTE_REVES + (col_1_6 - 1)] = r_num
 
-    def is_eveil_attempt_eligible(self) -> bool:
-        """Vrai aux tours autorisés (`5..7` en v7.0, `1..7` en v7.3) si Mode >= 2, A >= 1 et hors post-clôture."""
-        min_t = self.cfg.early_end_min_tour()
-        return (
-            not self.post_early_victory
-            and self.cfg.mode >= 2
-            and self.cfg.nb_animaux_sauvages >= 1
-            and min_t <= self.tour <= 7
-        )
-
-    def is_eveil_gardiens_pattern_met(self) -> bool:
-        """Vrai si la condition plateau + 0 percée de l'Éveil de la Forêt est réunie à cet instant."""
-        if self.cfg.mode < 2 or self.cfg.nb_animaux_sauvages < 1:
-            return False
-        if self.tour_marker_tilted:
-            return False
-        req = self.cfg.nb_animaux_sauvages + 1
-        if is_eveil_rooted_mode(self.cfg.early_end_mode):
-            return self.count_rooted_gardiens() >= req
-        return self.count_gardiens_on_track() >= req
-
-    def is_eveil_gardiens_victory(self) -> bool:
-        """Éveil de la Forêt (v7.0 : Tours 5–7 en piste ; v7.3 : Tours 1–7 en Repousse + 0 percée)."""
-        if not self.is_eveil_attempt_eligible():
-            return False
-        return self.is_eveil_gardiens_pattern_met()
-
-    # ------------------------------------------------------------------
-    # Réglette des Tactiques / Rêves 1..6 & Insectes sur rangs 1..6
-    # ------------------------------------------------------------------
     def get_tactique_at_rank(self, rank_0_5: int) -> int:
-        assert 0 <= rank_0_5 < TRACK_LEN
-        return self._buf[_Mem.TACTIQUES_PISTE_ID + rank_0_5]
+        r_num = self._buf[_Mem.PISTE_REVES + rank_0_5]
+        return (TILE_R_BASE + r_num) if r_num > 0 else (rank_0_5 + 1)
 
-    def set_tactique_at_rank(self, rank_0_5: int, code: int) -> None:
-        assert 0 <= rank_0_5 < TRACK_LEN
-        assert is_tactique_code(code) or is_reve_code(code)
-        self._buf[_Mem.TACTIQUES_PISTE_ID + rank_0_5] = code
-
-    def find_tactique_rank(self, code: int) -> int | None:
-        for idx in range(TRACK_LEN):
-            if self._buf[_Mem.TACTIQUES_PISTE_ID + idx] == code:
-                return idx
+    def find_reve_column(self, r_num: int) -> int | None:
+        for c in range(1, TRACK_LEN + 1):
+            if self._buf[_Mem.PISTE_REVES + (c - 1)] == r_num:
+                return c
         return None
 
-    def get_bugs_at_case(self, case_1_6: int) -> int:
-        assert 1 <= case_1_6 <= TRACK_LEN
-        return self._buf[_Mem.PISTE_BUGS + (case_1_6 - 1)]
-
-    def set_bugs_at_case(self, case_1_6: int, count: int) -> None:
-        assert 1 <= case_1_6 <= TRACK_LEN
-        assert 0 <= count <= 255
-        self._buf[_Mem.PISTE_BUGS + (case_1_6 - 1)] = count
-
-    # ------------------------------------------------------------------
-    # Machines (ray 0..N-1, m_type 0=Abatteuse / 1=Bulldozer)
-    # ------------------------------------------------------------------
-    def _machine_idx(self, ray: int, m_type: int) -> int:
-        assert 0 <= ray < self.cfg.n_players
-        assert m_type in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-        return ray * 2 + m_type
-
-    def get_machine_pos_status(self, ray: int, m_type: int) -> tuple[int, int, bool]:
-        idx = self._machine_idx(ray, m_type)
-        b = self._buf[_Mem.MACHINE_POS_STATUS + idx]
-        return b & 0x07, (b >> 3) & 0x03, bool(b & 0x20)
-
-    def set_machine_pos_status(
-        self, ray: int, m_type: int, pos: int, status: int, pending_ratissage: bool = False
-    ) -> None:
-        idx = self._machine_idx(ray, m_type)
-        assert 0 <= pos <= self.cfg.p_max
-        assert status in (MACHINE_STATUS_NORMAL, MACHINE_STATUS_RATISSAGE, MACHINE_STATUS_RETIRED)
-        val = pos | (status << 3) | (0x20 if pending_ratissage else 0)
-        self._buf[_Mem.MACHINE_POS_STATUS + idx] = val
-
-    def get_machine_tokens(self, ray: int, m_type: int) -> tuple[int, int]:
-        idx = self._machine_idx(ray, m_type)
-        b = self._buf[_Mem.MACHINE_ROUGES_BLEUS + idx]
-        return (b >> 4) & 0x0F, b & 0x0F
-
-    def get_machine_effective_rouges(self, ray: int, m_type: int) -> int:
-        r_tok, _ = self.get_machine_tokens(ray, m_type)
-        return r_tok
-
-    def set_machine_tokens(self, ray: int, m_type: int, rouges: int, bleus: int) -> None:
-        idx = self._machine_idx(ray, m_type)
-        assert 0 <= rouges <= 15 and 0 <= bleus <= 15
-        self._buf[_Mem.MACHINE_ROUGES_BLEUS + idx] = (rouges << 4) | bleus
-
-    def machines_on_parcel(self, ray: int, p: int) -> list[int]:
-        out: list[int] = []
-        for m_type in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            pos, st, _ = self.get_machine_pos_status(ray, m_type)
-            if st != MACHINE_STATUS_RETIRED and pos == p:
-                out.append(m_type)
-        return out
-
-    def count_ratissage_on_ray(self, ray: int) -> int:
-        cnt = 0
-        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            pos, st, _ = self.get_machine_pos_status(ray, mt)
-            if st == MACHINE_STATUS_RATISSAGE and pos > 0:
-                cnt += 1
-        return cnt
-
-    def is_sommeil_pattern_met(self) -> bool:
-        """Vrai si la condition du Sommeil est réunie (v7.0/v7.3 : tête de piste ; v7.4 : Rêves en Repousse)."""
-        req = self.cfg.sommeil_required_reves()
-        if self.cfg.mode < 2 or req <= 0:
+    def move_reve_to_free_col(self, src_col_1_6: int, dst_col_1_6: int) -> bool:
+        """Verbe officiel 'Glisser un Rêve' : déplace le Rêve et tous ses Défenseurs vers une colonne libre."""
+        if src_col_1_6 == dst_col_1_6 or not (1 <= dst_col_1_6 <= TRACK_LEN):
             return False
-        if is_v7_4_early_end_mode(self.cfg.early_end_mode):
-            return self.count_rooted_reves() >= req
-        for i in range(req):
-            if not is_reve_code(self.get_tactique_at_rank(i)):
-                return False
+        r_num = self.get_reve_num_at_col(src_col_1_6)
+        if r_num == 0 or self.get_reve_num_at_col(dst_col_1_6) != 0:
+            return False
+        self.set_reve_num_at_col(src_col_1_6, 0)
+        self.set_reve_num_at_col(dst_col_1_6, r_num)
+        src_loc = 42 + src_col_1_6
+        dst_loc = 42 + dst_col_1_6
+        for i in range(self.cfg.n_players * 2):
+            if self._buf[_Mem.DEF_LOC + i] == src_loc:
+                self._buf[_Mem.DEF_LOC + i] = dst_loc
         return True
+
+    # --- Victoires anticipées (§ 10.1) ---
+    def is_sommeil_pattern_met(self) -> bool:
+        o = self.cfg.nb_peuples_oniriques
+        if o <= 0:
+            return False
+        _g, r_rep, n_rep = self.count_rooted_by_family()
+        target = o + 1
+        joker = 0 if (self.cfg.v81_nid_joker_min_threshold_3 and target < 3) else min(1, n_rep)
+        return (r_rep + joker) >= target
 
     def is_sommeil_victory(self) -> bool:
-        """Sommeil du Patron/Contremaître hors phase post-clôture (`5..7` en v7.0, `1..7` en v7.3/v7.4)."""
-        min_t = self.cfg.early_end_min_tour()
-        return not self.post_early_victory and min_t <= self.tour <= 7 and self.is_sommeil_pattern_met()
-
-    # ------------------------------------------------------------------
-    # Sac opaque (Machines, 4 Sabotages finis, 4 Écailles) & Mains secrètes
-    # ------------------------------------------------------------------
-    @property
-    def deck_len(self) -> int:
-        return self._buf[_Mem.DECK_LEN]
-
-    @deck_len.setter
-    def deck_len(self, val: int) -> None:
-        assert 0 <= val <= 255
-        self._buf[_Mem.DECK_LEN] = val
-
-    @property
-    def deck_cursor(self) -> int:
-        return self._buf[_Mem.DECK_CURSOR]
-
-    @deck_cursor.setter
-    def deck_cursor(self, val: int) -> None:
-        assert 0 <= val <= 255
-        self._buf[_Mem.DECK_CURSOR] = val
-
-    @property
-    def sabotage_deck_count(self) -> int:
-        return self._buf[_Mem.SABOTAGE_DECK_COUNT]
-
-    @sabotage_deck_count.setter
-    def sabotage_deck_count(self, val: int) -> None:
-        assert 0 <= val <= MAX_SABOTAGES_FINIS
-        self._buf[_Mem.SABOTAGE_DECK_COUNT] = val
-
-    @property
-    def sabotage_pending_count(self) -> int:
-        return self._buf[_Mem.SABOTAGE_PENDING_COUNT]
-
-    @sabotage_pending_count.setter
-    def sabotage_pending_count(self, val: int) -> None:
-        assert 0 <= val <= MAX_SABOTAGES_FINIS
-        self._buf[_Mem.SABOTAGE_PENDING_COUNT] = val
-
-    @property
-    def ecaille_deck_count(self) -> int:
-        return self._buf[_Mem.ECAILLE_COUNTS] & 0x0F
-
-    @ecaille_deck_count.setter
-    def ecaille_deck_count(self, val: int) -> None:
-        assert 0 <= val <= MAX_ECAILLES
-        cur = self._buf[_Mem.ECAILLE_COUNTS]
-        self._buf[_Mem.ECAILLE_COUNTS] = (cur & 0xF0) | val
-
-    @property
-    def ecaille_pending_count(self) -> int:
-        return (self._buf[_Mem.ECAILLE_COUNTS] >> 4) & 0x0F
-
-    @ecaille_pending_count.setter
-    def ecaille_pending_count(self, val: int) -> None:
-        assert 0 <= val <= MAX_ECAILLES
-        cur = self._buf[_Mem.ECAILLE_COUNTS]
-        self._buf[_Mem.ECAILLE_COUNTS] = (cur & 0x0F) | (val << 4)
-
-    def count_total_ecailles_in_play(self) -> int:
-        """Total physique d'Écailles sorties de la réserve Reptile (sac + attente <= 4)."""
-        return self.ecaille_deck_count + self.ecaille_pending_count
-
-    def add_ecaille_to_bag(self, count: int = 1) -> int:
-        assert count >= 1
-        avail = max(0, MAX_ECAILLES - self.count_total_ecailles_in_play())
-        added = min(count, avail)
-        if added > 0:
-            self.ecaille_pending_count += added
-        return added
-
-    @property
-    def reshuffle_count(self) -> int:
-        return self._buf[_Mem.RESHUFFLE_COUNT]
-
-    @reshuffle_count.setter
-    def reshuffle_count(self, val: int) -> None:
-        assert 0 <= val <= 255
-        self._buf[_Mem.RESHUFFLE_COUNT] = val
-
-    def add_permanent_sabotage(self, count: int = 1, *, from_depot: bool = True) -> int:
-        """Glisse jusqu'à `count` jetons Sabotage du Dépôt dans le sac (pile finie de 4, INV-04)."""
-        assert count >= 1
-        if from_depot:
-            moved = min(count, self.depot_sabotage_stock)
-            if moved <= 0:
-                return 0
-            self.depot_sabotage_stock -= moved
-            self.sabotage_pending_count += moved
-            return moved
-        avail = max(
-            0,
-            MAX_SABOTAGES_FINIS - (self.sabotage_deck_count + self.sabotage_pending_count),
-        )
-        added = min(count, avail)
-        if added > 0:
-            self.sabotage_pending_count += added
-            if self.depot_sabotage_stock >= added:
-                self.depot_sabotage_stock -= added
-        return added
-
-    def rebuild_and_shuffle_machine_deck(self, *, increment_reshuffle: bool) -> None:
-        """Reconstitue le sac opaque hors Ratissages/retirées + Sabotages + Écailles (+ Le Patron en v7.3)."""
-        if increment_reshuffle:
-            self.reshuffle_count += 1
-        total_sabotages = min(
-            MAX_SABOTAGES_FINIS, self.sabotage_deck_count + self.sabotage_pending_count
-        )
-        self.sabotage_deck_count = total_sabotages
-        self.sabotage_pending_count = 0
-        total_ecailles = min(MAX_ECAILLES, self.ecaille_deck_count + self.ecaille_pending_count)
-        self.ecaille_deck_count = total_ecailles
-        self.ecaille_pending_count = 0
-
-        exp_seed = self.cfg.exp_seed
-        rep_id = self.cfg.rep_id
-        reshuffle_idx = self.reshuffle_count
-        keyed_cards: list[tuple[int, int, int]] = []
-        for r in range(self.cfg.n_players):
-            for m_type in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                _, st, _ = self.get_machine_pos_status(r, m_type)
-                if st == MACHINE_STATUS_NORMAL:
-                    c_code = machine_card_code(r, m_type)
-                    k_val = rand_u64(
-                        exp_seed, rep_id, SRC_MACHINE_SHUFFLE, reshuffle_idx, c_code, 0
-                    )
-                    keyed_cards.append((k_val, c_code, 0))
-        for sab_copy in range(total_sabotages):
-            k_val = rand_u64(
-                exp_seed, rep_id, SRC_MACHINE_SHUFFLE, reshuffle_idx, CARD_SABOTAGE, sab_copy
-            )
-            keyed_cards.append((k_val, CARD_SABOTAGE, sab_copy))
-        for ec_copy in range(total_ecailles):
-            k_val = rand_u64(
-                exp_seed, rep_id, SRC_MACHINE_SHUFFLE, reshuffle_idx, CARD_ECAILLE, ec_copy
-            )
-            keyed_cards.append((k_val, CARD_ECAILLE, ec_copy))
-        if self.cfg.patron_enabled:
-            k_val = rand_u64(
-                exp_seed, rep_id, SRC_MACHINE_SHUFFLE, reshuffle_idx, CARD_PATRON, 0
-            )
-            keyed_cards.append((k_val, CARD_PATRON, 0))
-
-        keyed_cards.sort()
-        shuffled = [c_code for _, c_code, _ in keyed_cards]
-        self._store_deck_cards(shuffled)
-
-    def _store_deck_cards(self, cards: list[int]) -> None:
-        self.deck_len = len(cards)
-        self.deck_cursor = 0
-        for i in range(DECK_SLOTS_CAPACITY):
-            code = cards[i] if i < len(cards) else CARD_NONE
-            self._set_nibble(_Mem.DECK_CARDS, i, code)
-
-    def draw_next_machine_card(self) -> int:
-        if self.deck_cursor >= self.deck_len:
-            return CARD_NONE
-        assert self.deck_cursor < DECK_SLOTS_CAPACITY
-        c = self._get_nibble(_Mem.DECK_CARDS, self.deck_cursor)
-        self.deck_cursor += 1
-        return c
-
-    def draw_random_remaining_card(self, *, tour: int, entity_id: int, salt: int) -> int:
-        """Pioche uniformément 1 jeton parmi ceux restant physiquement dans le sac opaque."""
-        cur = self.deck_cursor
-        dlen = self.deck_len
-        rem = dlen - cur
-        if rem <= 0:
-            return CARD_NONE
-        pick_off = (
-            0
-            if rem == 1
-            else rand_below(
-                rem, self.cfg.exp_seed, self.cfg.rep_id, SRC_MACHINE_SHUFFLE, tour, entity_id, salt
-            )
-        )
-        pick_idx = cur + pick_off
-        c = self._get_nibble(_Mem.DECK_CARDS, pick_idx)
-        for shift in range(pick_idx, dlen - 1):
-            nxt = self._get_nibble(_Mem.DECK_CARDS, shift + 1)
-            self._set_nibble(_Mem.DECK_CARDS, shift, nxt)
-        self._set_nibble(_Mem.DECK_CARDS, dlen - 1, CARD_NONE)
-        self.deck_len = dlen - 1
-        return c
-
-    def return_card_to_deck(self, card_code: int) -> None:
-        """Remet le 2e jeton regardé par l'Oiseau dans le sac opaque (INV-04)."""
-        assert card_code != CARD_NONE
-        if self.deck_cursor > 0:
-            self.deck_cursor -= 1
-            self._set_nibble(_Mem.DECK_CARDS, self.deck_cursor, card_code)
-        elif self.deck_len < DECK_SLOTS_CAPACITY:
-            self._set_nibble(_Mem.DECK_CARDS, self.deck_len, card_code)
-            self.deck_len += 1
-
-    def remove_machine_card_from_deck_if_present(self, card_code: int) -> bool:
-        """Retire 1 occurrence de `card_code` de la partie restante du sac (déterminisation/Patron)."""
-        cur = self.deck_cursor
-        dlen = self.deck_len
-        for idx in range(cur, dlen):
-            if self._get_nibble(_Mem.DECK_CARDS, idx) == card_code:
-                for shift in range(idx, dlen - 1):
-                    nxt = self._get_nibble(_Mem.DECK_CARDS, shift + 1)
-                    self._set_nibble(_Mem.DECK_CARDS, shift, nxt)
-                self._set_nibble(_Mem.DECK_CARDS, dlen - 1, CARD_NONE)
-                self.deck_len = dlen - 1
-                return True
-        return False
-
-    def iter_hand_seats(self) -> tuple[int, ...]:
-        """Indices des mains susceptibles de porter un jeton ce tour (`0..N-1` + slots virtuels actifs)."""
-        out = list(range(self.cfg.n_players))
-        if self.cfg.bonus_draw_mode != BONUS_DRAW_NONE:
-            out.append(BONUS_SEAT)
-        if self.cfg.patron_enabled:
-            out.append(PATRON_EXTRA_SEAT)
-        return tuple(out)
-
-    def get_player_hand(self, seat: int) -> tuple[int, int, int, int, int]:
-        assert 0 <= seat < self.cfg.n_players or seat in (BONUS_SEAT, PATRON_EXTRA_SEAT)
-        pos = _Mem.PLAYER_HANDS + seat * 2
-        u16 = self._buf[pos] | (self._buf[pos + 1] << 8)
-        card = u16 & 0x0F
-        d1 = (u16 >> 4) & 0x07
-        d2 = (u16 >> 7) & 0x07
-        lecture_m = (u16 >> 10) & 0x07
-        bound_t = (u16 >> 13) & 0x07
-        return card, d1, d2, lecture_m, bound_t
-
-    def set_player_hand(
-        self,
-        seat: int,
-        card: int,
-        d1: int = 0,
-        d2: int = 0,
-        lecture_m: int = 0,
-        bound_tactique: int = 0,
-    ) -> None:
-        assert 0 <= seat < self.cfg.n_players or seat in (BONUS_SEAT, PATRON_EXTRA_SEAT)
-        assert 0 <= card <= 15
-        assert 0 <= d1 <= 6 and 0 <= d2 <= 6 and 0 <= lecture_m <= 6
-        assert 0 <= bound_tactique <= 6
-        u16 = (
-            card
-            | (d1 << 4)
-            | (d2 << 7)
-            | (lecture_m << 10)
-            | (bound_tactique << 13)
-        )
-        pos = _Mem.PLAYER_HANDS + seat * 2
-        self._buf[pos] = u16 & 0xFF
-        self._buf[pos + 1] = (u16 >> 8) & 0xFF
-
-    # ------------------------------------------------------------------
-    # Modificateurs transitoires de tour (remis à zéro systématiquement en 6.2)
-    # ------------------------------------------------------------------
-    def get_machine_turn_stats(self, ray: int, m_type: int) -> tuple[int, bool, bool]:
-        idx = self._machine_idx(ray, m_type)
-        nib = self._get_nibble(_Mem.TRANS_MACHINE_STATS, idx)
-        return nib & 0x03, bool(nib & 0x04), bool(nib & 0x08)
-
-    def set_machine_turn_stats(
-        self, ray: int, m_type: int, damaged_count: int, gained_red: bool, attacked: bool
-    ) -> None:
-        idx = self._machine_idx(ray, m_type)
-        capped_dmg = min(3, max(0, damaged_count))
-        nib = capped_dmg | (0x04 if gained_red else 0) | (0x08 if attacked else 0)
-        self._set_nibble(_Mem.TRANS_MACHINE_STATS, idx, nib)
-
-    def has_reve_opened_this_turn(self, r_num: int) -> bool:
-        assert 1 <= r_num <= 10
-        mask = self._buf[_Mem.TRANS_REVE_OPENED_MASK] | (
-            self._buf[_Mem.TRANS_REVE_OPENED_MASK + 1] << 8
-        )
-        return bool(mask & (1 << (r_num - 1)))
-
-    def mark_reve_opened_this_turn(self, r_num: int) -> None:
-        assert 1 <= r_num <= 10
-        mask = self._buf[_Mem.TRANS_REVE_OPENED_MASK] | (
-            self._buf[_Mem.TRANS_REVE_OPENED_MASK + 1] << 8
-        )
-        mask |= 1 << (r_num - 1)
-        self._buf[_Mem.TRANS_REVE_OPENED_MASK] = mask & 0xFF
-        self._buf[_Mem.TRANS_REVE_OPENED_MASK + 1] = (mask >> 8) & 0xFF
-
-    def was_seat_cancelled_by_reve_this_turn(self, seat: int) -> bool:
-        assert 0 <= seat <= PATRON_EXTRA_SEAT
-        return bool(self._buf[_Mem.TRANS_CANCELLED_SEATS_MASK] & (1 << seat))
-
-    def mark_seat_cancelled_by_reve_this_turn(self, seat: int) -> None:
-        assert 0 <= seat <= PATRON_EXTRA_SEAT
-        self._buf[_Mem.TRANS_CANCELLED_SEATS_MASK] |= 1 << seat
-
-    def get_step2_pass_state(self) -> tuple[int, bool]:
-        b = self._buf[_Mem.TRANS_STEP2_STATE]
-        return b & 0x0F, bool(b & 0x10)
-
-    def set_step2_pass_state(self, pass_idx: int, moved_in_pass: bool) -> None:
-        assert 0 <= pass_idx <= 15
-        keep_hi = self._buf[_Mem.TRANS_STEP2_STATE] & 0xE0
-        self._buf[_Mem.TRANS_STEP2_STATE] = keep_hi | pass_idx | (0x10 if moved_in_pass else 0)
-
-    def get_global_mod_seuil_turn(self) -> int:
-        raw = self._buf[_Mem.TRANS_GLOBAL_SEUIL_MOD]
-        return raw - 256 if raw >= 128 else raw
-
-    def add_global_mod_seuil_turn(self, delta: int) -> None:
-        cur = self.get_global_mod_seuil_turn() + delta
-        assert -64 <= cur <= 63
-        self._buf[_Mem.TRANS_GLOBAL_SEUIL_MOD] = cur & 0xFF
-
-    def get_machine_seuil_mod_turn(self, ray: int, m_type: int) -> int:
-        idx = self._machine_idx(ray, m_type)
-        nib = self._get_nibble(_Mem.TRANS_MACHINE_SEUIL_MOD, idx)
-        return nib - 16 if nib >= 8 else nib
-
-    def add_machine_seuil_mod_turn(self, ray: int, m_type: int, delta: int) -> None:
-        idx = self._machine_idx(ray, m_type)
-        cur = max(-8, min(7, self.get_machine_seuil_mod_turn(ray, m_type) + delta))
-        self._set_nibble(_Mem.TRANS_MACHINE_SEUIL_MOD, idx, cur & 0x0F)
-
-    def get_parcel_seuil_mod_turn(self, r: int, p: int) -> int:
-        idx = self._assert_active_parcel(r, p)
-        raw = self._buf[_Mem.TRANS_PARCEL_SEUIL_MOD + idx]
-        return raw - 256 if raw >= 128 else raw
-
-    def add_parcel_seuil_mod_turn(self, r: int, p: int, delta: int) -> None:
-        idx = self._assert_active_parcel(r, p)
-        cur = max(-64, min(63, self.get_parcel_seuil_mod_turn(r, p) + delta))
-        self._buf[_Mem.TRANS_PARCEL_SEUIL_MOD + idx] = cur & 0xFF
-
-    def get_parcel_flags_turn(self, r: int, p: int) -> int:
-        idx = self._assert_active_parcel(r, p)
-        return self._buf[_Mem.TRANS_PARCEL_FLAGS + idx]
-
-    def has_parcel_flag_turn(self, r: int, p: int, flag_mask: int) -> bool:
-        return bool(self.get_parcel_flags_turn(r, p) & flag_mask)
-
-    def set_parcel_flag_turn(self, r: int, p: int, flag_mask: int, active: bool = True) -> None:
-        idx = self._assert_active_parcel(r, p)
-        assert 0 <= flag_mask <= 0xFF
-        cur = self._buf[_Mem.TRANS_PARCEL_FLAGS + idx]
-        self._buf[_Mem.TRANS_PARCEL_FLAGS + idx] = (
-            (cur | flag_mask) if active else (cur & ~flag_mask)
-        )
-
-    def has_used_once_per_turn(self, lock_idx: int) -> bool:
-        assert 0 <= lock_idx < 64
-        byte_pos = _Mem.TRANS_ONCE_PER_TURN + (lock_idx >> 3)
-        return bool(self._buf[byte_pos] & (1 << (lock_idx & 7)))
-
-    def mark_used_once_per_turn(self, lock_idx: int) -> None:
-        assert 0 <= lock_idx < 64
-        byte_pos = _Mem.TRANS_ONCE_PER_TURN + (lock_idx >> 3)
-        self._buf[byte_pos] |= 1 << (lock_idx & 7)
-
-    def has_slot_used_once_per_turn(self, slot_id: str) -> bool:
-        return self.has_used_once_per_turn(slot_id_to_once_index(slot_id))
-
-    def mark_slot_used_once_per_turn(self, slot_id: str) -> None:
-        self.mark_used_once_per_turn(slot_id_to_once_index(slot_id))
-
-    def has_gardien_opened_this_turn(self, case_1_6: int) -> bool:
-        assert 1 <= case_1_6 <= TRACK_LEN
-        return bool(self._buf[_Mem.TRANS_GARDIEN_OPENED_MASK] & (1 << (case_1_6 - 1)))
-
-    def mark_gardien_opened_this_turn(self, case_1_6: int) -> None:
-        assert 1 <= case_1_6 <= TRACK_LEN
-        self._buf[_Mem.TRANS_GARDIEN_OPENED_MASK] |= 1 << (case_1_6 - 1)
-
-    def was_seat_deviated_by_bug_this_turn(self, seat: int) -> bool:
-        assert 0 <= seat <= PATRON_EXTRA_SEAT
-        return bool(self._buf[_Mem.TRANS_BUG_DEVIATED_MASK] & (1 << seat))
-
-    def mark_seat_deviated_by_bug_this_turn(self, seat: int) -> None:
-        assert 0 <= seat <= PATRON_EXTRA_SEAT
-        self._buf[_Mem.TRANS_BUG_DEVIATED_MASK] |= 1 << seat
-
-    def _migrate_reve_defenders(self, src_rank_0_5: int, dst_rank_0_5: int) -> None:
-        """Déplace tous les Défenseurs (debout + couchés) solidaires d'un Rêve (postures conservées)."""
-        if src_rank_0_5 == dst_rank_0_5:
-            return
-        src_act = _LOC_REVE_ACTIVATION_BASE + src_rank_0_5
-        dst_act = _LOC_REVE_ACTIVATION_BASE + dst_rank_0_5
-        src_con = _LOC_REVE_ACTIVATION_CONSUMED_BASE + src_rank_0_5
-        dst_con = _LOC_REVE_ACTIVATION_CONSUMED_BASE + dst_rank_0_5
-        for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                raw = self.get_player_def_loc_raw(s, d)
-                if raw == src_act:
-                    self.set_player_def_loc_raw(s, d, dst_act)
-                elif raw == src_con:
-                    self.set_player_def_loc_raw(s, d, dst_con)
-
-    def move_reve_to_free_rank(self, src_rank_0_5: int, dst_rank_0_5: int) -> bool:
-        """Glisse le Rêve de `src_rank_0_5` vers le rang libre (non-Rêve) `dst_rank_0_5`."""
-        assert 0 <= src_rank_0_5 < TRACK_LEN and 0 <= dst_rank_0_5 < TRACK_LEN
-        if src_rank_0_5 == dst_rank_0_5:
+        if self.tour < self.cfg.v81_min_early_victory_turn or self.tour > 7:
             return False
-        code = self.get_tactique_at_rank(src_rank_0_5)
-        if not is_reve_code(code) or is_reve_code(self.get_tactique_at_rank(dst_rank_0_5)):
+        return self.is_sommeil_pattern_met()
+
+    def is_eveil_gardiens_pattern_met(self) -> bool:
+        a = self.cfg.nb_animaux_sauvages
+        if a <= 0:
             return False
-        self.set_tactique_at_rank(dst_rank_0_5, code)
-        self.set_tactique_at_rank(src_rank_0_5, src_rank_0_5 + 1)
-        self._migrate_reve_defenders(src_rank_0_5, dst_rank_0_5)
-        return True
+        g_rep, _r, n_rep = self.count_rooted_by_family()
+        target = a + 1
+        joker = 0 if (self.cfg.v81_nid_joker_min_threshold_3 and target < 3) else min(1, n_rep)
+        return (g_rep + joker) >= target
 
-    def slide_reve_1_free_left(self, rank_0_5: int) -> int | None:
-        """Glisse le Rêve en `rank_0_5` vers `rank_0_5 - 1` UNIQUEMENT si ce rang est libre de Rêve."""
-        assert 0 <= rank_0_5 < TRACK_LEN
-        if rank_0_5 <= 0:
-            return None
-        if not is_reve_code(self.get_tactique_at_rank(rank_0_5)):
-            return None
-        if is_reve_code(self.get_tactique_at_rank(rank_0_5 - 1)):
-            return None
-        self.move_reve_to_free_rank(rank_0_5, rank_0_5 - 1)
-        return rank_0_5 - 1
+    def is_eveil_gardiens_victory(self) -> bool:
+        if self.tour < self.cfg.v81_min_early_victory_turn or self.tour > 7:
+            return False
+        return (not self.tour_marker_tilted) and self.is_eveil_gardiens_pattern_met()
 
-    def swap_tactique_ranks(self, rank_a: int, rank_b: int) -> None:
-        """Échange les Rêves aux rangs `rank_a` et `rank_b` avec leurs Défenseurs (postures conservées)."""
-        assert 0 <= rank_a < TRACK_LEN and 0 <= rank_b < TRACK_LEN
-        if rank_a == rank_b:
-            return
-        code_a = self.get_tactique_at_rank(rank_a)
-        code_b = self.get_tactique_at_rank(rank_b)
-        self.set_tactique_at_rank(rank_a, code_b if is_reve_code(code_b) else (rank_a + 1))
-        self.set_tactique_at_rank(rank_b, code_a if is_reve_code(code_a) else (rank_b + 1))
-        act_a = _LOC_REVE_ACTIVATION_BASE + rank_a
-        act_b = _LOC_REVE_ACTIVATION_BASE + rank_b
-        con_a = _LOC_REVE_ACTIVATION_CONSUMED_BASE + rank_a
-        con_b = _LOC_REVE_ACTIVATION_CONSUMED_BASE + rank_b
-        for s in range(self.cfg.n_players):
-            for d in (0, 1):
-                raw = self.get_player_def_loc_raw(s, d)
-                if raw == act_a:
-                    self.set_player_def_loc_raw(s, d, act_b)
-                elif raw == act_b:
-                    self.set_player_def_loc_raw(s, d, act_a)
-                elif raw == con_a:
-                    self.set_player_def_loc_raw(s, d, con_b)
-                elif raw == con_b:
-                    self.set_player_def_loc_raw(s, d, con_a)
+    # --- États transitoires de tour ---
+    @property
+    def triggers_lit(self) -> int:
+        return self._buf[_Mem.TRANS_TRIGGERS_LIT]
 
-    # ------------------------------------------------------------------
-    # Accessoires 3 + 3 épurés (H, M, O, E, R, I) & Repousse en frontière v7.0
-    # ------------------------------------------------------------------
-    def get_croc_parcel(self) -> tuple[int, int] | None:
-        loc = self._buf[_Mem.CROC_LOC]
-        if loc == 0:
-            return None
-        p_idx = loc - 1
-        return p_idx // MAX_P, (p_idx % MAX_P) + 1
+    def light_trigger(self, case_num: int) -> None:
+        if self.cfg.nb_animaux_sauvages >= 1:
+            self._buf[_Mem.TRANS_TRIGGERS_LIT] |= 1 << case_num
 
-    def set_croc_parcel(self, ray: int, p: int) -> None:
-        idx = self._assert_active_parcel(ray, p)
-        assert not self.is_route_forestiere(ray, p), "Croc interdit sur Route Forestière"
-        self._buf[_Mem.CROC_LOC] = idx + 1
+    def is_trigger_lit(self, case_num: int) -> bool:
+        return bool(self._buf[_Mem.TRANS_TRIGGERS_LIT] & (1 << case_num))
 
-    def clear_croc(self) -> None:
-        self._buf[_Mem.CROC_LOC] = 0
+    @property
+    def tour_marker_tilted(self) -> bool:
+        return bool(self._buf[_Mem.TRANS_TOUR_TILTED])
 
-    def has_machine_alteration(self, ray: int, m_type: int) -> bool:
-        m_idx = self._machine_idx(ray, m_type)
-        mask = self._buf[_Mem.MACHINE_ALTERATION_MASK] | (
-            self._buf[_Mem.MACHINE_ALTERATION_MASK + 1] << 8
+    def set_tour_marker_tilted(self, tilted: bool) -> None:
+        self._buf[_Mem.TRANS_TOUR_TILTED] = 1 if tilted else 0
+
+    def is_machine_harcelee_this_turn(self, ray: int, m_type: int) -> bool:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_HARCELEE_MASK] | (
+            self._buf[_Mem.TRANS_HARCELEE_MASK + 1] << 8
         )
-        return bool(mask & (1 << m_idx))
+        return bool(mask & (1 << bit))
 
-    def set_machine_alteration(self, ray: int, m_type: int, active: bool) -> None:
-        m_idx = self._machine_idx(ray, m_type)
-        mask = self._buf[_Mem.MACHINE_ALTERATION_MASK] | (
-            self._buf[_Mem.MACHINE_ALTERATION_MASK + 1] << 8
+    def mark_machine_harcelee_this_turn(self, ray: int, m_type: int) -> None:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_HARCELEE_MASK] | (
+            self._buf[_Mem.TRANS_HARCELEE_MASK + 1] << 8
         )
-        if active:
-            mask |= 1 << m_idx
-        else:
-            mask &= ~(1 << m_idx)
-        self._buf[_Mem.MACHINE_ALTERATION_MASK] = mask & 0xFF
-        self._buf[_Mem.MACHINE_ALTERATION_MASK + 1] = (mask >> 8) & 0xFF
+        mask |= 1 << bit
+        self._buf[_Mem.TRANS_HARCELEE_MASK] = mask & 0xFF
+        self._buf[_Mem.TRANS_HARCELEE_MASK + 1] = (mask >> 8) & 0xFF
+
+    def has_machine_attacked_this_turn(self, ray: int, m_type: int) -> bool:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_ATTACKED_MASK] | (
+            self._buf[_Mem.TRANS_ATTACKED_MASK + 1] << 8
+        )
+        return bool(mask & (1 << bit))
+
+    def mark_machine_attacked_this_turn(self, ray: int, m_type: int) -> None:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_ATTACKED_MASK] | (
+            self._buf[_Mem.TRANS_ATTACKED_MASK + 1] << 8
+        )
+        mask |= 1 << bit
+        self._buf[_Mem.TRANS_ATTACKED_MASK] = mask & 0xFF
+        self._buf[_Mem.TRANS_ATTACKED_MASK + 1] = (mask >> 8) & 0xFF
 
     def is_machine_etouffee_this_turn(self, ray: int, m_type: int) -> bool:
-        m_idx = self._machine_idx(ray, m_type)
-        mask = self._buf[_Mem.TRANS_MACHINE_ETOUFFEE_MASK] | (
-            self._buf[_Mem.TRANS_MACHINE_ETOUFFEE_MASK + 1] << 8
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_ETOUFFEE_MASK] | (
+            self._buf[_Mem.TRANS_ETOUFFEE_MASK + 1] << 8
         )
-        return bool(mask & (1 << m_idx))
+        return bool(mask & (1 << bit))
 
     def mark_machine_etouffee_this_turn(self, ray: int, m_type: int) -> None:
-        m_idx = self._machine_idx(ray, m_type)
-        mask = self._buf[_Mem.TRANS_MACHINE_ETOUFFEE_MASK] | (
-            self._buf[_Mem.TRANS_MACHINE_ETOUFFEE_MASK + 1] << 8
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_ETOUFFEE_MASK] | (
+            self._buf[_Mem.TRANS_ETOUFFEE_MASK + 1] << 8
         )
-        mask |= 1 << m_idx
-        self._buf[_Mem.TRANS_MACHINE_ETOUFFEE_MASK] = mask & 0xFF
-        self._buf[_Mem.TRANS_MACHINE_ETOUFFEE_MASK + 1] = (mask >> 8) & 0xFF
+        mask |= 1 << bit
+        self._buf[_Mem.TRANS_ETOUFFEE_MASK] = mask & 0xFF
+        self._buf[_Mem.TRANS_ETOUFFEE_MASK + 1] = (mask >> 8) & 0xFF
 
-    def was_seat_altered_this_turn(self, seat: int) -> bool:
-        assert 0 <= seat <= PATRON_EXTRA_SEAT
-        return bool(self._buf[_Mem.TRANS_ALTERED_SEATS_MASK] & (1 << seat))
-
-    def mark_seat_altered_this_turn(self, seat: int) -> None:
-        assert 0 <= seat <= PATRON_EXTRA_SEAT
-        self._buf[_Mem.TRANS_ALTERED_SEATS_MASK] |= 1 << seat
-
-    # Inspection du Patron (v7.3 : Cas A Visite ciblée ou Cas B Inspection générale surprise)
-    @property
-    def patron_case_this_turn(self) -> int:
-        raw = self._buf[_Mem.TRANS_PATRON_INSPECTED_RAYS]
-        if raw & 0x40:
-            return PATRON_CASE_TARGETED
-        if raw & 0x80:
-            return PATRON_CASE_GENERAL
-        return PATRON_CASE_NONE
-
-    @property
-    def inspected_rays_mask(self) -> int:
-        return self._buf[_Mem.TRANS_PATRON_INSPECTED_RAYS] & 0x3F
-
-    def is_ray_under_patron_inspection(self, ray: int) -> bool:
-        assert 0 <= ray < self.cfg.n_players
-        return bool(self.inspected_rays_mask & (1 << ray))
-
-    @property
-    def patron_drawer_seat(self) -> int | None:
-        val = self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] & 0x07
-        return (val - 1) if val > 0 else None
-
-    @property
-    def patron_extracted_count(self) -> int:
-        return (self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] >> 3) & 0x03
-
-    def set_patron_targeted_visit(
-        self, seat_p: int, *, extracted_count: int, has_min_discarded_die: bool
-    ) -> None:
-        assert 0 <= seat_p < self.cfg.n_players
-        assert 0 <= extracted_count <= 2
-        self._buf[_Mem.TRANS_PATRON_INSPECTED_RAYS] = (1 << seat_p) | 0x40
-        self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] = (
-            (seat_p + 1)
-            | ((extracted_count & 0x03) << 3)
-            | (0x20 if has_min_discarded_die else 0)
+    def was_machine_altered_intercepted_this_turn(self, ray: int, m_type: int) -> bool:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_ALTERED_INTERCEPT_MASK] | (
+            self._buf[_Mem.TRANS_ALTERED_INTERCEPT_MASK + 1] << 8
         )
+        return bool(mask & (1 << bit))
 
-    def set_patron_general_inspection(self) -> None:
-        all_rays = (1 << self.cfg.n_players) - 1
-        self._buf[_Mem.TRANS_PATRON_INSPECTED_RAYS] = all_rays | 0x80
-        self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] = 0
+    def mark_machine_altered_intercepted_this_turn(self, ray: int, m_type: int) -> None:
+        bit = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_ALTERED_INTERCEPT_MASK] | (
+            self._buf[_Mem.TRANS_ALTERED_INTERCEPT_MASK + 1] << 8
+        )
+        mask |= 1 << bit
+        self._buf[_Mem.TRANS_ALTERED_INTERCEPT_MASK] = mask & 0xFF
+        self._buf[_Mem.TRANS_ALTERED_INTERCEPT_MASK + 1] = (mask >> 8) & 0xFF
 
-    def get_duel_state(self) -> tuple[int, int, int]:
-        raw = self._buf[_Mem.DUEL_STATE]
-        st = (raw >> 5) & 0x03
-        loc = raw & 0x1F
-        if st == DUEL_NONE or loc == 0:
-            return (DUEL_NONE, 0, 0)
-        p_idx = loc - 1
-        return (st, p_idx // MAX_P, (p_idx % MAX_P) + 1)
+    def has_seat_acted_accalmie(self, seat: int) -> bool:
+        return bool(self._buf[_Mem.TRANS_ACCALMIE_DONE_MASK] & (1 << seat))
 
-    def set_duel_defi(self, ray: int, p: int) -> None:
-        idx = self._assert_active_parcel(ray, p)
-        assert not self.is_route_forestiere(ray, p), "Duel interdit sur Route Forestière"
-        self._buf[_Mem.DUEL_STATE] = (DUEL_DEFI << 5) | (idx + 1)
+    def mark_seat_acted_accalmie(self, seat: int) -> None:
+        self._buf[_Mem.TRANS_ACCALMIE_DONE_MASK] |= 1 << seat
 
-    def set_duel_state_at(self, ray: int, p: int, face: int) -> None:
-        idx = self._assert_active_parcel(ray, p)
-        assert face in (DUEL_DEFI, DUEL_TERRITOIRE_TENU)
-        assert not self.is_route_forestiere(ray, p), "Duel interdit sur Route Forestière"
-        self._buf[_Mem.DUEL_STATE] = (face << 5) | (idx + 1)
+    def mark_machine_duel_blocked_this_turn(self, ray: int, m_type: int) -> int:
+        """Marque une avancée bloquée par le Duel ce tour et retourne le compteur de tours consécutifs."""
+        idx = ray * 2 + m_type
+        mask = self._buf[_Mem.TRANS_DUEL_BLOCKED_TURN_MASK] | (
+            self._buf[_Mem.TRANS_DUEL_BLOCKED_TURN_MASK + 1] << 8
+        )
+        if not (mask & (1 << idx)):
+            mask |= 1 << idx
+            self._buf[_Mem.TRANS_DUEL_BLOCKED_TURN_MASK] = mask & 0xFF
+            self._buf[_Mem.TRANS_DUEL_BLOCKED_TURN_MASK + 1] = (mask >> 8) & 0xFF
+            self._buf[_Mem.CONSEC_DUEL_BLOCKED + idx] = min(
+                8, self._buf[_Mem.CONSEC_DUEL_BLOCKED + idx] + 1
+            )
+        return self._buf[_Mem.CONSEC_DUEL_BLOCKED + idx]
 
-    def flip_duel_to_territoire_tenu(self) -> bool:
-        raw = self._buf[_Mem.DUEL_STATE]
-        st = (raw >> 5) & 0x03
-        loc = raw & 0x1F
-        if st == DUEL_DEFI and loc != 0:
-            self._buf[_Mem.DUEL_STATE] = (DUEL_TERRITOIRE_TENU << 5) | loc
-            return True
-        return False
+    def finalize_duel_consecutive_blocks_end_of_step5(self) -> None:
+        """Réinitialise le compteur de tours consécutifs des machines non bloquées par le Duel ce tour."""
+        mask = self._buf[_Mem.TRANS_DUEL_BLOCKED_TURN_MASK] | (
+            self._buf[_Mem.TRANS_DUEL_BLOCKED_TURN_MASK + 1] << 8
+        )
+        for idx in range(self.cfg.n_players * 2):
+            if not (mask & (1 << idx)):
+                self._buf[_Mem.CONSEC_DUEL_BLOCKED + idx] = 0
 
-    def flip_duel_to_defi(self) -> bool:
-        raw = self._buf[_Mem.DUEL_STATE]
-        st = (raw >> 5) & 0x03
-        loc = raw & 0x1F
-        if st == DUEL_TERRITOIRE_TENU and loc != 0:
-            self._buf[_Mem.DUEL_STATE] = (DUEL_DEFI << 5) | loc
-            return True
-        return False
+    def get_machine_consecutive_duel_blocked_turns(self, ray: int, m_type: int) -> int:
+        return self._buf[_Mem.CONSEC_DUEL_BLOCKED + ray * 2 + m_type]
 
-    def clear_duel(self) -> None:
-        self._buf[_Mem.DUEL_STATE] = 0
+    def get_step2_pass_state(self) -> int:
+        return self._buf[_Mem.TRANS_STEP2_PASS]
 
-    def is_duel_territoire_tenu_at(self, ray: int, p: int) -> bool:
-        st, dr, dp = self.get_duel_state()
+    def set_step2_pass_state(self, val: int) -> None:
+        self._buf[_Mem.TRANS_STEP2_PASS] = val
+
+    def record_bonus_draw_info(self, b_idx: int, card: int, col: int) -> None:
+        if b_idx in (0, 1):
+            self._buf[_Mem.TRANS_BONUS_DRAWS + b_idx * 2] = card
+            self._buf[_Mem.TRANS_BONUS_DRAWS + b_idx * 2 + 1] = col
+
+    def get_bonus_draws_info(self) -> tuple[tuple[int, int], tuple[int, int]]:
         return (
-            st == DUEL_TERRITOIRE_TENU
-            and dr == ray
-            and dp == p
-            and not self.is_route_forestiere(ray, p)
+            (self._buf[_Mem.TRANS_BONUS_DRAWS], self._buf[_Mem.TRANS_BONUS_DRAWS + 1]),
+            (self._buf[_Mem.TRANS_BONUS_DRAWS + 2], self._buf[_Mem.TRANS_BONUS_DRAWS + 3]),
         )
-
-    def get_humain_chaman_archetype(self, def_idx: int) -> int:
-        assert def_idx in (0, 1)
-        b = self._buf[_Mem.TRANS_HUMAIN_CHAMAN]
-        return (b & 0x03) if def_idx == 0 else ((b >> 2) & 0x03)
-
-    def set_humain_chaman_archetype(self, def_idx: int, archetype: int) -> None:
-        assert def_idx in (0, 1)
-        assert archetype in (CHAMAN_NONE, CHAMAN_TAMBOUR, CHAMAN_CHANT)
-        if archetype == CHAMAN_NONE:
-            self._buf[_Mem.TRANS_HUMAIN_CHAMAN] = 0
-            return
-        other = CHAMAN_CHANT if archetype == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
-        if def_idx == 0:
-            self._buf[_Mem.TRANS_HUMAIN_CHAMAN] = archetype | (other << 2)
-        else:
-            self._buf[_Mem.TRANS_HUMAIN_CHAMAN] = other | (archetype << 2)
-
-    def is_chant_on_reve_case(self, case_1_6: int, *, standing_only: bool = False) -> bool:
-        seat_h = self.cfg.seat_of_peuple("H")
-        if seat_h is None or not self.cfg.accessories_enabled:
-            return False
-        act_raw = _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1)
-        con_raw = _LOC_REVE_ACTIVATION_CONSUMED_BASE + (case_1_6 - 1)
-        for d in (0, 1):
-            if self.get_humain_chaman_archetype(d) == CHAMAN_CHANT:
-                raw = self.get_player_def_loc_raw(seat_h, d)
-                if raw == act_raw or (not standing_only and raw == con_raw):
-                    return True
-        return False
-
-    def is_tambour_on_reve_case(self, case_1_6: int, *, standing_only: bool = False) -> bool:
-        seat_h = self.cfg.seat_of_peuple("H")
-        if seat_h is None or not self.cfg.accessories_enabled:
-            return False
-        act_raw = _LOC_REVE_ACTIVATION_BASE + (case_1_6 - 1)
-        con_raw = _LOC_REVE_ACTIVATION_CONSUMED_BASE + (case_1_6 - 1)
-        for d in (0, 1):
-            if self.get_humain_chaman_archetype(d) == CHAMAN_TAMBOUR:
-                raw = self.get_player_def_loc_raw(seat_h, d)
-                if raw == act_raw or (not standing_only and raw == con_raw):
-                    return True
-        return False
-
-    def get_humain_chamane_def_idx(self, archetype: int) -> int | None:
-        """Retourne l'indice `0` ou `1` du pion Chamane `TAMBOUR` ou `CHANT` de `H`."""
-        if self.cfg.seat_of_peuple("H") is None or not self.cfg.accessories_enabled:
-            return None
-        for d in (0, 1):
-            if self.get_humain_chaman_archetype(d) == archetype:
-                return d
-        return None
-
-    def list_chamane_forest_rays(self) -> tuple[int, ...]:
-        """Rayons portant actuellement au moins un Chamane (`H`) en forêt."""
-        seat_h = self.cfg.seat_of_peuple("H")
-        if seat_h is None or not self.cfg.accessories_enabled:
-            return ()
-        rays: list[int] = []
-        for d in (0, 1):
-            kind, a, _, _ = self.decode_def_loc(self.get_player_def_loc_raw(seat_h, d))
-            if kind == "FORET" and a not in rays:
-                rays.append(a)
-        return tuple(sorted(rays))
-
-    def get_humain_tambour_parcel(self) -> tuple[int, int] | None:
-        seat_h = self.cfg.seat_of_peuple("H")
-        if seat_h is None or not self.cfg.accessories_enabled:
-            return None
-        for d in (0, 1):
-            if self.get_humain_chaman_archetype(d) == CHAMAN_TAMBOUR:
-                kind, a, b, _ = self.decode_def_loc(self.get_player_def_loc_raw(seat_h, d))
-                if kind == "FORET":
-                    return (a, b)
-        return None
-
-    def get_oiseau_chose_d2(self) -> bool:
-        return bool(self._buf[_Mem.TRANS_V7_FLAGS] & 0x01)
-
-    def set_oiseau_chose_d2(self, chose_d2: bool) -> None:
-        if chose_d2:
-            self._buf[_Mem.TRANS_V7_FLAGS] |= 0x01
-        else:
-            self._buf[_Mem.TRANS_V7_FLAGS] &= ~0x01
-
-    def get_player_discarded_die(self, seat: int) -> int:
-        """Retourne le dé écarté (1..6, ou 0 si aucun dé lancé / consommé par 2 extractions Patron)."""
-        _, d1, d2, _, _ = self.get_player_hand(seat)
-        if d1 == 0 or d2 == 0:
-            return 0
-        if seat in (BONUS_SEAT, PATRON_EXTRA_SEAT):
-            return min(d1, d2)
-        if self.paravents_ouverts and seat == self.patron_drawer_seat:
-            if not (self._buf[_Mem.TRANS_PATRON_DRAWER_INFO] & 0x20):
-                return 0
-            return min(d1, d2)
-        if seat == self.cfg.seat_of_peuple("O") and self.cfg.accessories_enabled:
-            return d1 if self.get_oiseau_chose_d2() else d2
-        return max(d1, d2)
-
-    # Vigie sans polarité persistante (O, INV-16)
-    def get_vigie_signal(self) -> tuple[bool, int, int, bool]:
-        """Retourne `(active, kind, idx, locked)` de la Vigie sans polarité."""
-        raw = self._buf[_Mem.VIGIE_STATE]
-        active = bool(raw & 0x01)
-        if not active:
-            return (False, 0, 0, False)
-        return (True, (raw >> 1) & 0x01, (raw >> 2) & 0x07, bool(raw & 0x20))
-
-    def set_vigie_signal(
-        self, active: bool, kind: int = VIGIE_KIND_RAY, idx: int = 0, *, locked: bool = False
-    ) -> None:
-        if not active:
-            self._buf[_Mem.VIGIE_STATE] = 0
-            return
-        assert kind in (VIGIE_KIND_RAY, VIGIE_KIND_RANK)
-        assert 0 <= idx < TRACK_LEN
-        self._buf[_Mem.VIGIE_STATE] = 0x01 | (kind << 1) | (idx << 2) | (0x20 if locked else 0)
-
-    def lock_vigie_signal(self) -> None:
-        """Fige la Vigie lorsque O retourne son 2e pion sur Définitif (INV-03 / INV-16)."""
-        raw = self._buf[_Mem.VIGIE_STATE]
-        if raw & 0x01:
-            self._buf[_Mem.VIGIE_STATE] = raw | 0x20
-
-    # Repousse volontaire en frontière (INV-12 : verso visuel sans texte, irréversible, ne ferme jamais Sommeil)
-    def is_slot_rooted(self, slot_idx: int) -> bool:
-        assert 0 <= slot_idx < NUM_SYNERGY_SLOTS
-        return self._buf[_Mem.ROOTED_TILES + slot_idx] != 0
-
-    def is_tile_id_rooted(self, tile_id: str) -> bool:
-        slot_idx = self.find_lisiere_slot_by_tile_id(tile_id)
-        if slot_idx is None:
-            return False
-        return self.is_slot_rooted(slot_idx)
-
-    def root_tile_on_frontier(self, slot_idx: int) -> None:
-        """Retourne irréversiblement la tuile `slot_idx` sur sa frontière d'origine, face Repousse (INV-12)."""
-        assert 0 <= slot_idx < 2 * self.cfg.n_players
-        assert not self.is_slot_rooted(slot_idx), "Tuile déjà retournée en Repousse"
-        self._buf[_Mem.ROOTED_TILES + slot_idx] = 1
-        self.set_lisiere_tile_state(slot_idx, LISIERE_ROOTED, 0)
-
-    def list_rooted_tiles(self) -> list[tuple[int, str, str, str, str]]:
-        """Liste toutes les tuiles en Repousse : `(slot_idx, tile_id, motif, orig_peuple, vois_peuple)`."""
-        if self.cfg.mode < 2:
-            return []
-        out: list[tuple[int, str, str, str, str]] = []
-        for idx in range(2 * self.cfg.n_players):
-            if self._buf[_Mem.ROOTED_TILES + idx] != 0:
-                tid = self.cfg.lisiere_slots[idx]
-                motif, orig, vois = TILE_REPOUSSE_SPEC[tid]
-                out.append((idx, tid, motif, orig, vois))
-        return out
 
     def reset_transient_modifiers(self) -> None:
-        self._buf[_Mem.TRANSIENT_START : _Mem.TRANSIENT_END] = _ZERO_TRANSIENT_BYTES
-
-    def cleanup_end_of_turn_6_2(self) -> None:
-        """Ménage rapide de fin de tour 6.2 (INV-10 / INV-11) :
-        - Retour en main des Défenseurs
-        - Redressement droit des Gardiens en piste (inclinaison 90° effacée)
-        - Effacement des modificateurs transitoires (redresse aussi les Ratissages Étouffés et le marqueur de Tour)
-        - Préservation des Insectes (forêt, rangs 1..6, Dépôt 1/2), Pièges, Croc, Duel, Vigie (déverrouillée), Altérations et Repousses.
-        """
-        buf = self._buf
-        buf[_Mem.TRIGGERS_LIT] = 0
-        for c_off in range(TRACK_LEN):
-            buf[_Mem.GARDIENS_PISTE + c_off] &= 0x0F  # Redresser droit tout Gardien incliné à 90°
-        for m_off in range(NUM_NIDS):
-            buf[_Mem.NIDS_STATE + m_off] &= 0x7F  # Effacer bit activé ce tour
-        buf[_Mem.FORET_DEFENSEURS : _Mem.FORET_DEFENSEURS + 15] = _ZERO_15_BYTES
-        buf[_Mem.PLAYER_DEF_LOC : _Mem.PLAYER_DEF_LOC + MAX_N * 2] = _ZERO_12_BYTES
-        buf[_Mem.PLAYER_DEF2_DEF_MASK] = 0
-        buf[_Mem.PLAYER_HANDS : _Mem.PLAYER_HANDS + (MAX_N + 2) * 2] = _ZERO_16_BYTES
-        if self.cfg.mode >= 2:
-            for b_off in range(NUM_SYNERGY_SLOTS // 2):
-                buf[_Mem.LISIERE_TILES + b_off] &= 0x33  # Conserver statuts, RAZ constructeurs
-        buf[_Mem.VIGIE_STATE] &= ~0x20  # Conserver la position de la Vigie en la déverrouillant pour le tour suivant
-        buf[_Mem.FLAGS] &= ~(_FLAG_PARAVENTS_OUVERTS | _FLAG_STEP2_LOCKED)
-        buf[_Mem.TRANSIENT_START : _Mem.TRANSIENT_END] = _ZERO_TRANSIENT_BYTES
-
-    # ------------------------------------------------------------------
-    # Isolation stricte Public / Privé : get_observation(seat_id)
-    # ------------------------------------------------------------------
-    def get_observation(self, seat_id: int) -> PlayerObservation:
-        """Construit une vue immuable strictement isolée sur snapshot 384B assaini en O(1)."""
-        n = self.cfg.n_players
-        assert 0 <= seat_id < n
-        masked = bytearray(self._buf)
-        # Purge totale de l'ordre futur du sac opaque
-        masked[_Mem.DECK_CARDS : _Mem.DECK_CARDS + (DECK_SLOTS_CAPACITY // 2)] = _ZERO_DECK_BYTES
-        seat_o = self.cfg.seat_of_peuple("O")
-        # Purge stricte des mains et dés adverses (ainsi que des slots virtuels) tant que les paravents sont fermés
-        if not (masked[_Mem.FLAGS] & _FLAG_PARAVENTS_OUVERTS):
-            for s in range(MAX_N + 2):
-                if s == seat_id:
-                    continue
-                hp = _Mem.PLAYER_HANDS + s * 2
-                has_c = (masked[hp] & 0x0F) != CARD_NONE and (
-                    s < n or s in (BONUS_SEAT, PATRON_EXTRA_SEAT)
-                )
-                if has_c:
-                    masked[hp] = 0xFF
-                    masked[hp + 1] = 0xFF
-                else:
-                    masked[hp] = 0
-                    masked[hp + 1] = 0
-            if seat_o is not None and seat_id != seat_o:
-                masked[_Mem.TRANS_V7_FLAGS] &= ~0x01
-        return PlayerObservation(seat_id, self.cfg, bytes(masked))
+        for pos in range(_Mem.TRANSIENT_START, _Mem.TRANSIENT_END):
+            self._buf[pos] = 0
+        # Effacer aussi le flag eclos_ce_tour sur tous les Nids en forêt
+        for idx in range(NUM_PARCELS):
+            self._buf[_Mem.PARCEL_NID + idx] &= 0x07

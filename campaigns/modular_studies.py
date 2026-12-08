@@ -207,23 +207,34 @@ _CANON_META_CACHE: dict[str, Any] | None = None
 
 
 def load_tile_canon_metadata(canon_path: Path | None = None) -> dict[str, Any]:
-    """Charge `contracts/tiles_canon_v6_5.json` (ou repli embarqué vérifié en conteneur worker)."""
+    """Charge le catalogue de moteurs actif (`tiles_canon_v8_0.json` dès qu'habité, sinon `tiles_canon_v6_4.json`/repli)."""
     global _CANON_META_CACHE
     if canon_path is None and _CANON_META_CACHE is not None:
         return _CANON_META_CACHE
 
-    candidate = (
-        canon_path
-        if canon_path is not None
-        else Path(__file__).resolve().parent.parent / "contracts" / "tiles_canon_v6_5.json"
-    )
-    if candidate.is_file():
-        data = json.loads(candidate.read_text(encoding="utf-8"))
-        if canon_path is None:
-            _CANON_META_CACHE = data
-        return data
+    contracts_dir = Path(__file__).resolve().parent.parent / "contracts"
     if canon_path is not None:
-        raise FileNotFoundError(f"Contrat introuvable : {candidate}")
+        if not canon_path.is_file():
+            raise FileNotFoundError(f"Contrat introuvable : {canon_path}")
+        return json.loads(canon_path.read_text(encoding="utf-8"))
+
+    v8_file = contracts_dir / "tiles_canon_v8_0.json"
+    if v8_file.is_file():
+        v8_data = json.loads(v8_file.read_text(encoding="utf-8"))
+        v8_tiles = v8_data.get("tuiles_ciblees") or {}
+        if v8_tiles and not all(
+            isinstance(t, dict) and t.get("statut_conception") == "COEUR_BLANC_V8_0"
+            for t in v8_tiles.values()
+        ):
+            _CANON_META_CACHE = v8_data
+            return v8_data
+
+    v64_file = contracts_dir / "tiles_canon_v6_4.json"
+    if v64_file.is_file():
+        data = json.loads(v64_file.read_text(encoding="utf-8"))
+        _CANON_META_CACHE = data
+        return data
+
     _CANON_META_CACHE = _EMBEDDED_TILES_CANON_FALLBACK
     return _EMBEDDED_TILES_CANON_FALLBACK
 

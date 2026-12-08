@@ -1,13 +1,14 @@
-"""Agent B3 — Rolling Horizon / IS-MCTS léger par déterminisation sur PlayerObservation.
+"""Agent B3 — Rolling Horizon / IS-MCTS léger par déterminisation sur PlayerObservation (Cœur V8.0).
 
 100 % stdlib PyPy 3.11 / CPython 3.12, zéro dépendance tierce, zéro accès `_buf`.
 Opère strictement par déterminisation cohérente avec `PlayerObservation` sur `state.clone()` :
-aucune main adverse masquée sous paravent ni l'ordre futur du paquet Machine ne fuit.
+aucune main adverse masquée sous paravent ni l'ordre secret du sac opaque ne fuit.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from typing import Any
 
 from bots.b2_rollouts import determinize_state_from_obs, evaluate_turn_state_trees
@@ -24,38 +25,36 @@ from bots.belief_and_ticks import (
 from bots.heuristic_engine import BotB2, choose_b2, score_target_b2
 from engine.core_engine import (
     DEC_HUMAIN_CHAMAN_2_1,
-    DEC_OISEAU_CHOIX_JETON_1_1,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
     advance_step2_to_2_2,
     apply_choice,
     apply_step2_def1,
     apply_step2_def2,
-    clear_step2_pending_wait,
+    apply_step2_revision,
     finish_step2_to_3_1,
     list_legal_targets,
     step_until_decision,
 )
 from engine.primitives import (
-    CAUSE_REVE_RANG_1,
-    CAUSE_REVEIL_GARDIENS,
+    CAUSE_EVEIL_FORET,
+    CAUSE_SOMMEIL_AND_EVEIL,
+    CAUSE_SOMMEIL_PATRON,
     CAUSE_TOUR_8,
     DecisionRequest,
     GameOver,
 )
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
+    CAMPEMENT_CAP,
     CHAMAN_CHANT,
     CHAMAN_NONE,
     CHAMAN_TAMBOUR,
-    DEPOT_CAP,
-    SOMMEIL_CLOSING_ASAP,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     GameConfig,
     GameState,
     PlayerObservation,
-    is_v7_4_early_end_mode,
 )
 
 __all__ = (
@@ -66,7 +65,6 @@ __all__ = (
     "play_game_b3",
 )
 
-# Quantiles bilatéraux exacts t_{0.975, df} de Student pour m = 2..11 mondes (df = 1..10)
 _STUDENT_T_95_BY_DF: dict[int, float] = {
     1: 12.706,
     2: 4.303,
@@ -81,31 +79,18 @@ _STUDENT_T_95_BY_DF: dict[int, float] = {
 }
 
 
-def _gameover_utility(res: GameOver, cfg: GameConfig | None = None) -> float:
-    """Valeur terminale d'une fin de partie simulée, centrée sur la survie des Arbres (tie-break mineur)."""
+def _gameover_utility(res: GameOver, _cfg: GameConfig | None = None) -> float:
+    """Valeur terminale d'une fin de partie simulée, centrée sur la survie des Arbres debout."""
     val = res.ratio_arbres
-    if res.cause_fin == CAUSE_REVE_RANG_1:
-        if (
-            cfg is not None
-            and is_v7_4_early_end_mode(cfg.early_end_mode)
-            and cfg.sommeil_closing_policy == SOMMEIL_CLOSING_ASAP
-        ):
-            val += 0.015 + 0.002 * float(max(0, 8 - res.tour_fin))
-        else:
-            val += 0.001
-    elif res.cause_fin == CAUSE_REVEIL_GARDIENS:
-        val += 0.001
+    if res.cause_fin in (CAUSE_SOMMEIL_PATRON, CAUSE_EVEIL_FORET, CAUSE_SOMMEIL_AND_EVEIL):
+        val += 0.0015
     elif res.cause_fin == CAUSE_TOUR_8:
         val += 0.0003
     return val
 
 
 def evaluate_horizon_state(state: GameState) -> float:
-    """Espérance calibrée du ratio d'arbres finaux `[0, 1]` d'une feuille Rolling Horizon non terminale.
-
-    Partage la même échelle physique que `_gameover_utility` (`evaluate_turn_state_trees / total_init`),
-    éliminant tout biais de procrastination entre fin anticipée et feuille non terminale.
-    """
+    """Espérance calibrée du ratio d'arbres finaux `[0, 1]` d'une feuille Rolling Horizon non terminale."""
     cfg = state.cfg
     total_init = max(1, cfg.n_players * sum(cfg.dotation_arbres))
     return evaluate_turn_state_trees(state) / float(total_init)
@@ -115,10 +100,12 @@ def _rollout_horizon_b2(
     sim_state: GameState,
     *,
     stop_tour: int,
-    k_max_passes: int = 3,
+    k_max_passes: int = 2,
     max_steps: int = 2000,
 ) -> float:
     """Déroule `sim_state` avec B2 jusqu'à `stop_tour` (ou fin de partie) et retourne sa valeur."""
+    was_post_early = sim_state.post_early_victory
+    total_init = max(1, sim_state.cfg.n_players * sum(sim_state.cfg.dotation_arbres))
     steps = 0
     while True:
         steps += 1
@@ -127,6 +114,8 @@ def _rollout_horizon_b2(
         out = step_until_decision(sim_state, max_internal_steps=max_steps)
         if isinstance(out, GameOver):
             return _gameover_utility(out, sim_state.cfg)
+        if (not was_post_early) and sim_state.post_early_victory:
+            return float(sim_state.early_closure_arbres) / float(total_init) + 0.0015
         if sim_state.tour >= stop_tour and sim_state.step == STEP_2_1_DEF1:
             return evaluate_horizon_state(sim_state)
         if sim_state.step in (STEP_2_1_DEF1, STEP_2_2_DEF2) and out.decision_type in (
@@ -150,7 +139,6 @@ def _rollout_horizon_b2(
 
 
 def _unwrap_step2_option_target(opt: Any, is_first: bool) -> tuple[tuple[Any, ...], float]:
-    """Extrait la cible élémentaire `('FORET'|'LISIERE'|'DEPOT'|'REVE_ACTIVATION', ...)` et la pénalité de face."""
     if is_first:
         return (opt if isinstance(opt, tuple) else ("UNKNOWN",)), 0.0
     if isinstance(opt, tuple) and len(opt) >= 2 and isinstance(opt[1], tuple):
@@ -199,11 +187,10 @@ def _rank_candidates_for_b3(
         picked = [item[2] for item in scored_items[:max_candidates]]
         picked_fams = [item[3] for item in scored_items[:max_candidates]]
 
-        # Stratification : si tous les candidats retenus sont en FORET, injecter le meilleur levier hors-FORET compétitif
         if max_candidates >= 3 and all(f == "FORET" for f in picked_fams):
             top_sc = scored_items[0][0]
             for sc_alt, _tb_alt, opt_alt, fam_alt in scored_items[max_candidates:]:
-                if fam_alt in ("LISIERE", "REVE_ACTIVATION", "DEPOT") and (top_sc - sc_alt) <= 140.0:
+                if fam_alt in ("LISIERE", "REVE", "REVE_ACTIVATION", "DEPOT") and (top_sc - sc_alt) <= 140.0:
                     picked[-1] = opt_alt
                     break
 
@@ -212,7 +199,6 @@ def _rank_candidates_for_b3(
             picked[rep_slot] = b2_fav
         return tuple(picked)
 
-    # Pour les autres décisions à large éventail : inclure le favori B2 + sous-ensemble déterministe
     picked_other: list[Any] = [b2_fav]
     remaining = [o for o in opts if o != b2_fav]
     if remaining:
@@ -232,7 +218,6 @@ def _rank_candidates_for_b3(
 
 
 def _paired_margin_separated(diffs: list[float], threshold: float) -> bool:
-    """Vrai si la marge CRN appariée entre top-2 dépasse à la fois `threshold` et `t_{0.975, m-1} * SE`."""
     m = len(diffs)
     if m < 2:
         return False
@@ -245,7 +230,7 @@ def _paired_margin_separated(diffs: list[float], threshold: float) -> bool:
 
 
 class BotB3:
-    """Agent Rolling Horizon / IS-MCTS léger à conservation exacte et budget CRN adaptatif."""
+    """Agent Rolling Horizon / IS-MCTS léger V8.0 à conservation exacte et budget CRN adaptatif."""
 
     @staticmethod
     def choose_from_determinized(
@@ -259,6 +244,7 @@ class BotB3:
         horizon_turns: int = 1,
         max_candidates: int = 3,
         max_steps: int = 2000,
+        excluded_other_cards: Sequence[int] = (),
         budget_stats: dict[str, int] | None = None,
     ) -> Any:
         opts = decision.options
@@ -279,18 +265,14 @@ class BotB3:
         b2_choice = BotB2.choose(obs, decision, state.cfg)
         stop_tour = min(9, obs.tour + max(1, horizon_turns))
         min_det = max(1, n_determinizations)
-        max_det = max(min_det, max_determinizations if max_determinizations is not None else max(min_det, 6))
-
-        excl_cards = (
-            tuple(int(x) for x in opts if isinstance(x, int))
-            if decision.decision_type == DEC_OISEAU_CHOIX_JETON_1_1
-            else ()
+        max_det = max(
+            min_det,
+            max_determinizations if max_determinizations is not None else max(min_det, 6),
         )
 
-        # Phase 1 : évaluer tous les candidats sur les `min_det` premiers mondes CRN partagés
         det_worlds = [
             determinize_state_from_obs(
-                state, obs, det_idx=d_i, excluded_other_cards=excl_cards
+                state, obs, det_idx=d_i, excluded_other_cards=excluded_other_cards
             )
             for d_i in range(min_det)
         ]
@@ -305,7 +287,7 @@ class BotB3:
                     _rollout_horizon_b2(
                         sim,
                         stop_tour=stop_tour,
-                        k_max_passes=3,
+                        k_max_passes=2,
                         max_steps=max_steps,
                     )
                 )
@@ -338,7 +320,6 @@ class BotB3:
         )
         top1, top2 = ranked_idx[0], ranked_idx[1]
 
-        # Phase 2 : allocation dynamique du budget sur le duel top-2 uniquement si l'écart est incertain
         n_det_used = min_det
         while n_det_used < max_det:
             diffs_12 = [
@@ -347,7 +328,7 @@ class BotB3:
             if _paired_margin_separated(diffs_12, uncertainty_threshold):
                 break
             extra_world = determinize_state_from_obs(
-                state, obs, det_idx=n_det_used, excluded_other_cards=excl_cards
+                state, obs, det_idx=n_det_used, excluded_other_cards=excluded_other_cards
             )
             for c_idx in (top1, top2):
                 sim = extra_world.clone()
@@ -356,7 +337,7 @@ class BotB3:
                     _rollout_horizon_b2(
                         sim,
                         stop_tour=stop_tour,
-                        k_max_passes=3,
+                        k_max_passes=2,
                         max_steps=max_steps,
                     )
                 )
@@ -403,15 +384,15 @@ def _current_def2_target(state: GameState, seat: int) -> tuple[Any, ...] | None:
     raw = state.get_player_def_loc_raw(seat, 1)
     if raw == 0:
         return None
-    kind, a, b, _c = state.decode_def_loc(raw)
+    kind, a, b = state.decode_def_loc(raw)
     if kind == "FORET":
         return ("FORET", a, b)
     if kind == "LISIERE":
         return ("LISIERE", a)
     if kind == "DEPOT":
         return ("DEPOT",)
-    if kind == "REVE_ACTIVATION":
-        return ("REVE_ACTIVATION", a)
+    if kind == "REVE":
+        return ("REVE", a)
     return None
 
 
@@ -447,20 +428,10 @@ def _pick_best_b2_target(
     return best_t, best_v
 
 
-def _score_held_spot_b3(
-    obs: PlayerObservation,
-    cfg: GameConfig,
-    belief: BeliefSummary,
-    cur_spot: tuple[Any, ...],
-) -> float:
-    """Évalue la valeur marginale du poste déjà occupé par le 2e Défenseur du joueur."""
-    return score_target_b2.held_score(obs, cfg, belief, cur_spot)
-
-
 def _resolve_step2_b3(
     state: GameState,
     *,
-    k_max_passes: int = 4,
+    k_max_passes: int = 3,
     n_determinizations: int = 2,
     max_determinizations: int | None = None,
     uncertainty_threshold: float = 0.035,
@@ -484,9 +455,8 @@ def _resolve_step2_b3(
 
     cfg = state.cfg
     n = cfg.n_players
-    clear_step2_pending_wait(state)
+    state._continuation.clear()
 
-    # 1. Étape 2.1 en Ticks discrets 1..3
     if state.step == STEP_2_1_DEF1:
         rem_1 = [s for s in range(n) if state.get_player_def_loc_raw(s, 0) == 0]
         for current_tick in (1, 2, 3):
@@ -507,6 +477,8 @@ def _resolve_step2_b3(
                 bel_s = build_belief_summary(obs_s, cfg)
                 legal_1 = list_legal_targets(state, s, is_first_defender=True)
                 if not legal_1:
+                    if telemetry is not None:
+                        telemetry.record_player_decision(state, s)
                     if on_decision is not None:
                         on_decision(
                             state,
@@ -518,9 +490,7 @@ def _resolve_step2_b3(
                             ),
                             ("PASSER_IMPASSE",),
                         )
-                    apply_step2_def1(
-                        state, s, ("PASSER_IMPASSE",), check_legal=False, telemetry=telemetry
-                    )
+                    apply_step2_def1(state, s, ("PASSER_IMPASSE",), telemetry=telemetry)
                 else:
                     t_best, _ = _pick_best_b2_target(
                         obs_s, cfg, bel_s, legal_1, is_first=True, salt_base=210 + current_tick
@@ -531,7 +501,9 @@ def _resolve_step2_b3(
                         and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
                     ):
                         chosen_ch = select_humain_chaman_2_1(obs_s, cfg, t_best)
+                        other_ch = CHAMAN_CHANT if chosen_ch == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
                         state.set_humain_chaman_archetype(0, chosen_ch)
+                        state.set_humain_chaman_archetype(1, other_ch)
                         if telemetry is not None:
                             telemetry.record_player_decision(state, s)
                         if on_decision is not None:
@@ -545,6 +517,8 @@ def _resolve_step2_b3(
                                 ),
                                 chosen_ch,
                             )
+                    if telemetry is not None:
+                        telemetry.record_player_decision(state, s)
                     if on_decision is not None:
                         on_decision(
                             state,
@@ -556,7 +530,7 @@ def _resolve_step2_b3(
                             ),
                             t_best,
                         )
-                    apply_step2_def1(state, s, t_best, check_legal=False, telemetry=telemetry)
+                    apply_step2_def1(state, s, t_best, telemetry=telemetry)
                     _apply_step2_tick_accessories(
                         state,
                         s,
@@ -567,13 +541,11 @@ def _resolve_step2_b3(
                         on_decision=on_decision,
                     )
                 rem_1.remove(s)
-        advance_step2_to_2_2(state, telemetry=telemetry)
+        advance_step2_to_2_2(state)
 
     if state.step != STEP_2_2_DEF2:
         return
 
-    # 2. Pose initiale du 2e Défenseur en face réflexion (Ticks 1..3)
-    clear_step2_pending_wait(state)
     rem_2 = [s for s in range(n) if state.get_player_def_loc_raw(s, 1) == 0]
     for current_tick in (1, 2, 3):
         if not rem_2:
@@ -592,6 +564,8 @@ def _resolve_step2_b3(
             obs_s = state.get_observation(s)
             bel_s = build_belief_summary(obs_s, cfg)
             legal_2 = list_legal_targets(state, s, is_first_defender=False)
+            if telemetry is not None:
+                telemetry.record_player_decision(state, s)
             if not legal_2:
                 if on_decision is not None:
                     on_decision(
@@ -599,18 +573,13 @@ def _resolve_step2_b3(
                         DecisionRequest(
                             s,
                             DEC_POSE_DEFENSEUR_2,
-                            (("POSER_DEFINITIF", ("PASSER_IMPASSE",)),),
+                            (("PASSER_IMPASSE",),),
                             {"tour": state.tour, "step": "2.2", "phase": "init"},
                         ),
-                        ("POSER_DEFINITIF", ("PASSER_IMPASSE",)),
+                        ("PASSER_IMPASSE",),
                     )
-                apply_step2_def2(
-                    state,
-                    s,
-                    ("POSER_DEFINITIF", ("PASSER_IMPASSE",)),
-                    check_legal=False,
-                    telemetry=telemetry,
-                )
+                apply_step2_def2(state, s, ("PASSER_IMPASSE",), telemetry=telemetry)
+                state.set_player_def2_definitif(s, True)
             else:
                 t_2, _ = _pick_best_b2_target(
                     obs_s, cfg, bel_s, legal_2, is_first=False, salt_base=220 + current_tick
@@ -626,9 +595,7 @@ def _resolve_step2_b3(
                         ),
                         ("POSER_REFLEXION", t_2),
                     )
-                apply_step2_def2(
-                    state, s, ("POSER_REFLEXION", t_2), check_legal=False, telemetry=telemetry
-                )
+                apply_step2_def2(state, s, ("POSER_REFLEXION", t_2), telemetry=telemetry)
                 _apply_step2_tick_accessories(
                     state,
                     s,
@@ -640,8 +607,7 @@ def _resolve_step2_b3(
                 )
             rem_2.remove(s)
 
-    # 3. Passes rapides heuristiques B2 (convergence coopérative sur signaux de table)
-    heur_passes = max(0, min(3, k_max_passes - 1))
+    heur_passes = max(0, min(2, k_max_passes - 1))
     for pass_idx in range(1, heur_passes + 1):
         refl = [
             s
@@ -671,17 +637,16 @@ def _resolve_step2_b3(
                 if t != cur_spot
             )
             if not alts:
-                apply_step2_def2(
-                    state, s, ("GARDER_REFLEXION", None), check_legal=False, telemetry=telemetry
-                )
                 continue
             obs_s = state.get_observation(s)
             bel_s = build_belief_summary(obs_s, cfg)
-            cur_sc = _score_held_spot_b3(obs_s, cfg, bel_s, cur_spot)
+            cur_sc = score_target_b2.held_score(obs_s, cfg, bel_s, cur_spot)
             best_alt, alt_sc = _pick_best_b2_target(
                 obs_s, cfg, bel_s, alts, is_first=False, salt_base=230 + pass_idx
             )
             if alt_sc - cur_sc > eps_r:
+                if telemetry is not None:
+                    telemetry.record_player_decision(state, s)
                 if on_decision is not None:
                     on_decision(
                         state,
@@ -693,31 +658,23 @@ def _resolve_step2_b3(
                         ),
                         ("DEPLACER_REFLEXION", best_alt),
                     )
-                if apply_step2_def2(
+                apply_step2_revision(
+                    state, s, ("DEPLACER_REFLEXION", best_alt), telemetry=telemetry
+                )
+                _apply_step2_tick_accessories(
                     state,
                     s,
-                    ("DEPLACER_REFLEXION", best_alt),
-                    check_legal=False,
+                    best_alt,
+                    obs_s,
+                    bel_s,
                     telemetry=telemetry,
-                ):
-                    _apply_step2_tick_accessories(
-                        state,
-                        s,
-                        best_alt,
-                        obs_s,
-                        bel_s,
-                        telemetry=telemetry,
-                        on_decision=on_decision,
-                    )
-                    moved_cnt += 1
-            else:
-                apply_step2_def2(
-                    state, s, ("GARDER_REFLEXION", None), check_legal=False, telemetry=telemetry
+                    on_decision=on_decision,
                 )
+                moved_cnt += 1
         if moved_cnt == 0:
             break
 
-    # 4. Passe finale Rolling Horizon déterminisée par siège (strictement depuis PlayerObservation)
+    # Passe finale Rolling Horizon déterminisée par siège
     refl_final = [
         s
         for s in range(n)
@@ -733,7 +690,10 @@ def _resolve_step2_b3(
         ordered_f = order_seats_by_tick_and_urgency(f_items, cfg, state.tour, 249)
         stop_t = min(9, state.tour + max(1, horizon_turns))
         min_det = max(1, n_determinizations)
-        max_det = max(min_det, max_determinizations if max_determinizations is not None else max(min_det, 6))
+        max_det = max(
+            min_det,
+            max_determinizations if max_determinizations is not None else max(min_det, 6),
+        )
 
         for s in ordered_f:
             cur_spot = _current_def2_target(state, s)
@@ -753,8 +713,7 @@ def _resolve_step2_b3(
             best_alt, alt_sc = _pick_best_b2_target(
                 obs_s, cfg, bel_s, alts, is_first=False, salt_base=249
             )
-            cur_sc = _score_held_spot_b3(obs_s, cfg, bel_s, cur_spot)
-            # N'arbitrer par rollout déterminisé que si l'alternative heuristique est sérieuse
+            cur_sc = score_target_b2.held_score(obs_s, cfg, bel_s, cur_spot)
             if alt_sc < cur_sc - 80.0:
                 continue
 
@@ -765,16 +724,14 @@ def _resolve_step2_b3(
                 sim_keep = dw.clone()
                 finish_step2_to_3_1(sim_keep)
                 v_keep = _rollout_horizon_b2(
-                    sim_keep, stop_tour=stop_t, k_max_passes=3, max_steps=max_steps
+                    sim_keep, stop_tour=stop_t, k_max_passes=2, max_steps=max_steps
                 )
 
                 sim_move = dw.clone()
-                apply_step2_def2(
-                    sim_move, s, ("DEPLACER_REFLEXION", best_alt), check_legal=False
-                )
+                apply_step2_revision(sim_move, s, ("DEPLACER_REFLEXION", best_alt))
                 finish_step2_to_3_1(sim_move)
                 v_move = _rollout_horizon_b2(
-                    sim_move, stop_tour=stop_t, k_max_passes=3, max_steps=max_steps
+                    sim_move, stop_tour=stop_t, k_max_passes=2, max_steps=max_steps
                 )
                 diffs_km.append(v_move - v_keep)
                 d_i += 1
@@ -782,6 +739,8 @@ def _resolve_step2_b3(
                     break
 
             if (sum(diffs_km) / float(len(diffs_km))) > 0.012:
+                if telemetry is not None:
+                    telemetry.record_player_decision(state, s)
                 if on_decision is not None:
                     on_decision(
                         state,
@@ -793,12 +752,8 @@ def _resolve_step2_b3(
                         ),
                         ("DEPLACER_REFLEXION", best_alt),
                     )
-                apply_step2_def2(
-                    state,
-                    s,
-                    ("DEPLACER_REFLEXION", best_alt),
-                    check_legal=False,
-                    telemetry=telemetry,
+                apply_step2_revision(
+                    state, s, ("DEPLACER_REFLEXION", best_alt), telemetry=telemetry
                 )
                 _apply_step2_tick_accessories(
                     state,
@@ -810,7 +765,7 @@ def _resolve_step2_b3(
                     on_decision=on_decision,
                 )
 
-    # 5. Repli propre des pions restés orphelins (1/2 Dépôt/Lisière)
+    # Retrait propre des pions restés orphelins (1/2 Campement/Lisière)
     for s in range(n):
         if state.get_player_def_loc_raw(s, 1) == 0 or state.is_player_def2_definitif(s):
             continue
@@ -822,19 +777,18 @@ def _resolve_step2_b3(
         if cur_sp[0] == "DEPOT":
             need_retreat = obs_s.depot_total_occupancy == 1
         elif cur_sp[0] == "LISIERE" and obs_s.mode >= 2:
-            _, sl_o = cur_sp
-            _, st_lo, nb_co = obs_s.lisiere_tile_info(int(sl_o))
+            _, st_lo, nb_co = obs_s.lisiere_tile_info(int(cur_sp[1]))
             need_retreat = cfg.can_place_defender_on_lisiere_status(st_lo) and nb_co == 1
         if not need_retreat:
             continue
         viable = tuple(
             t
             for t in list_legal_targets(state, s, is_first_defender=False, exclude_own_def2=True)
-            if t[0] == "FORET"
+            if t[0] in ("FORET", "REVE")
             or (
                 t[0] == "DEPOT"
-                and obs_s.depot_sabotage_stock > 0
-                and obs_s.depot_total_occupancy == DEPOT_CAP - 1
+                and obs_s.campement_sabotage_stock > 0
+                and obs_s.depot_total_occupancy == CAMPEMENT_CAP - 1
             )
             or (
                 t[0] == "LISIERE"
@@ -848,6 +802,8 @@ def _resolve_step2_b3(
             fb_t, _ = _pick_best_b2_target(
                 obs_s, cfg, bel_s, viable, is_first=False, salt_base=253
             )
+            if telemetry is not None:
+                telemetry.record_player_decision(state, s)
             if on_decision is not None:
                 on_decision(
                     state,
@@ -859,9 +815,7 @@ def _resolve_step2_b3(
                     ),
                     ("DEPLACER_REFLEXION", fb_t),
                 )
-            apply_step2_def2(
-                state, s, ("DEPLACER_REFLEXION", fb_t), check_legal=False, telemetry=telemetry
-            )
+            apply_step2_revision(state, s, ("DEPLACER_REFLEXION", fb_t), telemetry=telemetry)
             _apply_step2_tick_accessories(
                 state,
                 s,
@@ -878,7 +832,7 @@ def _resolve_step2_b3(
 def play_game_b3(
     state: GameState,
     *,
-    k_max_passes: int = 4,
+    k_max_passes: int = 3,
     n_determinizations: int = 2,
     max_determinizations: int | None = None,
     uncertainty_threshold: float = 0.035,

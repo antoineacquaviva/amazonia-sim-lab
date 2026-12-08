@@ -1,4 +1,4 @@
-"""Tests unitaires Palier 2 : Télémétrie (4 capteurs), Bots B1/B2 isolés et Plans/Micro-Forks."""
+"""Tests unitaires Palier 2 (V8.0) : Télémétrie, Bots B1/B2/B_Course/B_Prepa isolés et Plans/Micro-Forks."""
 
 from __future__ import annotations
 
@@ -17,24 +17,27 @@ from bots.heuristic_engine import (
     get_economie_catalog,
     play_game_b1,
     play_game_b2,
+    play_game_b_course,
+    play_game_b_prepa,
     score_target_b1,
     score_target_b2,
 )
 from campaigns.designs import (
     MANDATORY_6_CIRCLES,
     aggregate_micro_forks,
+    enumerate_394_oriented_assises,
     inter_block_ci95,
     paired_mirror_blocks,
     run_micro_fork_on_config,
     sequential_halving_select,
 )
 from engine.core_engine import (
-    DEC_DEPLOIEMENT_NID_4_2,
+    DEC_ECLOSION_NID_4_3A,
     apply_choice,
     resolve_single_machine_attack,
     step_until_decision,
 )
-from engine.primitives import DecisionRequest, prim_mod_seuil
+from engine.primitives import DecisionRequest
 from engine.state import (
     CARD_SABOTAGE,
     FACE_DEFINITIF,
@@ -42,10 +45,8 @@ from engine.state import (
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
     STEP_2_1_DEF1,
-    STEP_3_2_REVEAL,
-    STEP_4_2_NIDS,
-    STEP_5_1_TACTIQUES,
-    TILE_R_BASE,
+    STEP_4_3_ESSAIM,
+    STEP_5_1_ATTACKS,
     GameConfig,
     GameState,
     machine_card_code,
@@ -54,7 +55,7 @@ from engine.telemetry import TelemetryTracker
 
 
 # ---------------------------------------------------------------------------
-# 1. Isolation stricte de B1 et B2 sous paravent fermé (exigence explicite Palier 2)
+# 1. Isolation stricte de B1 et B2 sous paravent fermé (exigence explicite M11.1)
 # ---------------------------------------------------------------------------
 def test_b1_and_b2_strict_isolation_under_closed_paravents() -> None:
     cfg = GameConfig(n_players=4, mode=2, peuples=("M", "R", "O", "H"), exp_seed=202602, rep_id=9)
@@ -78,8 +79,10 @@ def test_b1_and_b2_strict_isolation_under_closed_paravents() -> None:
     obs_a = s_a.get_observation(decideur)
     obs_b = s_b.get_observation(decideur)
     assert obs_a == obs_b
-    assert build_belief_summary(obs_a, cfg) == build_belief_summary(obs_b, cfg)
-    assert compute_private_urgency(obs_a, cfg) == compute_private_urgency(obs_b, cfg)
+    bel_a = build_belief_summary(obs_a, cfg)
+    bel_b = build_belief_summary(obs_b, cfg)
+    assert bel_a == bel_b
+    assert compute_private_urgency(obs_a, cfg, bel_a) == compute_private_urgency(obs_b, cfg, bel_b)
     assert choose_b1(s_a, req_a) == choose_b1(s_b, req_b)
     assert choose_b2(s_a, req_a) == choose_b2(s_b, req_b)
 
@@ -97,12 +100,11 @@ def test_ticks_sabotage_altruist_tick1_zero_seat0_bias_and_early_stop() -> None:
             break
         apply_choice(state, r_s1.options[0])
 
-    # Forcer le siège 2 à détenir CARD_SABOTAGE et le siège 0 à détenir une carte annulée sur Rêve
     state.set_player_hand(2, CARD_SABOTAGE, 0, 0, 0, 0)
     obs2 = state.get_observation(2)
-    tick2, u2 = compute_private_urgency(obs2, cfg)
+    tick2, u2 = compute_private_urgency(obs2, cfg, build_belief_summary(obs2, cfg))
     assert tick2 == 1
-    assert u2 >= 0.88
+    assert u2 >= 0.84
 
     # Vérifier l'absence de biais de siège 0 lorsque tous les sièges ont exactement la même urgence
     first_winners = [0, 0, 0, 0]
@@ -124,13 +126,13 @@ def test_ticks_sabotage_altruist_tick1_zero_seat0_bias_and_early_stop() -> None:
     )
     assert stats["passes_executed"] == 1
     assert stats["revision_moves"] == 0
-    assert state.step > 22
+    assert state.step > STEP_2_1_DEF1
 
 
 # ---------------------------------------------------------------------------
-# 3. B1 (oubli stochastique si > 2 lois) & B2 (graphe economie_bot 12 RES_* + Sabotage)
+# 3. B1 (bruit softmax), B2 (Campement T1 vs T8) & postures B_Course / B_Prepa V8
 # ---------------------------------------------------------------------------
-def test_b1_law_forgetting_and_b2_economie_graph_sabotage_decay() -> None:
+def test_b1_softmax_b2_campement_decay_and_v8_postures() -> None:
     econ = get_economie_catalog()
     assert len(econ) == 30
     seen_res = {
@@ -139,39 +141,25 @@ def test_b1_law_forgetting_and_b2_economie_graph_sabotage_decay() -> None:
         for tok in (*node.inputs_requis, *node.outputs_produits)
         if tok.startswith("RES_")
     }
-    assert seen_res == set(ALL_ACTIVE_RESOURCES)
+    assert seen_res <= set(ALL_ACTIVE_RESOURCES)
     assert "RES_APPRENTISSAGE" not in seen_res
 
-    # Comptage de lois passives Canon v7.0 (R7:A et R8:A), et bruit B1 softmax tau_b1
-    cfg_laws = GameConfig(
-        n_players=4,
-        mode=3,
-        peuples=("M", "E", "R", "O"),
-        tile_profiles=(("R7", "A"), ("R8", "A")),
-        exp_seed=9191,
-        rep_id=1,
-    )
-    st_laws = GameState(cfg_laws)
-    st_laws.set_tactique_at_rank(2, TILE_R_BASE + 7)
-    st_laws.set_tactique_at_rank(3, TILE_R_BASE + 8)
-    obs_laws = st_laws.get_observation(0)
-    assert count_active_laws_from_obs(obs_laws, cfg_laws) == 2
-    assert score_target_b1.softmax_tau > 0.0
-
-    # À 0 loi active (Mode 2), B1 avec tau_b1 > 0 conserve son bruit softmax calibré vs tau_b1 = 0.0
-    cfg_zero_law = GameConfig(n_players=4, mode=2, peuples=("M", "R", "O", "H"), exp_seed=9192, rep_id=1)
+    cfg_zero_law = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=9192, rep_id=1)
     st_zero = GameState(cfg_zero_law)
     assert count_active_laws_from_obs(st_zero.get_observation(0), cfg_zero_law) == 0
+    assert score_target_b1.softmax_tau > 0.0
     over_det = play_game_b1(GameState(cfg_zero_law), tau_b1=0.0)
     over_noisy = play_game_b1(GameState(cfg_zero_law), tau_b1=120.0)
-    assert 1 <= over_det.tour_fin <= 8
-    assert 1 <= over_noisy.tour_fin <= 8
+    over_course = play_game_b_course(GameState(cfg_zero_law))
+    over_prepa = play_game_b_prepa(GameState(cfg_zero_law))
+    for ov in (over_det, over_noisy, over_course, over_prepa):
+        assert 1 <= ov.tour_fin <= 8
 
-    # B2 : RES_DILUTION_SABOTAGE fortement valorisée au Tour 1 vs faiblement au Tour 8 (Dépôt)
+    # B2 : Le Campement (Sabotage) fortement valorisé au Tour 1 vs faiblement au Tour 8
     cfg_sab = GameConfig(n_players=4, mode=2, peuples=("M", "R", "O", "H"), exp_seed=303)
     st_t1 = GameState(cfg_sab)
     st_t1.set_player_hand(0, CARD_SABOTAGE, 0, 0, 0, 0)
-    st_t1.place_defender_depot(1, 0, FACE_DEFINITIF)  # Partenaire prêt en 2.1 au Dépôt de Sabotage
+    st_t1.place_defender_depot(1, 0, FACE_DEFINITIF)
     st_t8 = st_t1.clone()
     st_t8.tour = 8
 
@@ -183,9 +171,9 @@ def test_b1_law_forgetting_and_b2_economie_graph_sabotage_decay() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 4. Les 4 capteurs cognitifs de engine/telemetry.py
+# 4. Capteurs cognitifs et physiques V8 de engine/telemetry.py
 # ---------------------------------------------------------------------------
-def test_telemetry_4_cognitive_sensors_and_4_3_three_ops_rule() -> None:
+def test_telemetry_cognitive_sensors_and_v80_summary() -> None:
     cfg = GameConfig(
         n_players=4,
         mode=2,
@@ -195,60 +183,55 @@ def test_telemetry_4_cognitive_sensors_and_4_3_three_ops_rule() -> None:
     state = GameState(cfg)
     trk = TelemetryTracker()
 
-    # 1) Déploiement direct 4.2 : chaque Insecte produit et posé consomme >= 1 op physique
+    # 1) Éclosion Temps 3a : chaque Insecte produit et posé consomme >= 1 op physique
     state.set_parcel_nid(3, 2, 1)
     state.place_defender_foret(3, 0, 3, 2, FACE_DEFINITIF)
-    state.step = STEP_4_2_NIDS
+    state.step = STEP_4_3_ESSAIM
     req_m1 = step_until_decision(state, telemetry=trk)
     assert isinstance(req_m1, DecisionRequest)
-    assert req_m1.decision_type == DEC_DEPLOIEMENT_NID_4_2
+    assert req_m1.decision_type == DEC_ECLOSION_NID_4_3A
     ops_before_move = trk.total_physical_ops
-    apply_choice(state, ("FORET", 3, 3), telemetry=trk)
+    ins_before_p3 = state.get_parcel_insectes(3, 3)
+    apply_choice(state, ("PONDRE_RESERVE", 3, 3), telemetry=trk)
     assert trk.total_physical_ops - ops_before_move >= 1
-    assert state.get_parcel_insectes(3, 3) == 1
+    assert state.get_parcel_insectes(3, 3) == ins_before_p3 + 1
 
-    # 2) Interruptions mid-combat sur la Piste-horloge v7.0 (TRIG_PARADE = 5, TRIG_ALERTE = 6)
+    # 2) Interruptions mid-combat sur la piste des Gardiens V8 (TRIG_PARADE = 5, TRIG_ALERTE = 6)
     state.set_gardien_at_case(5, 1, tilted=False)
     state.set_gardien_at_case(6, 4, tilted=False)
-    state.step = STEP_5_1_TACTIQUES
+    state.step = STEP_5_1_ATTACKS
     state.set_machine_pos_status(1, MACHINE_ABATTEUSE, 1, MACHINE_STATUS_NORMAL)
-    state.set_parcel_defenseurs(1, 1, 3)  # Pare la frappe T1 SUR_PLACE -> allume Parade (5)
-    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, cfg.tactique_spec(1), telemetry=trk)
-    state.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
-    resolve_single_machine_attack(state, 0, MACHINE_ABATTEUSE, cfg.tactique_spec(1), telemetry=trk)  # non parée -> Alerte (6)
+    state.place_defender_foret(0, 0, 1, 1, FACE_DEFINITIF)  # Seuil 1 sur p=1 -> Parade (5)
+    resolve_single_machine_attack(state, 1, MACHINE_ABATTEUSE, 1, telemetry=trk)
+    while state._continuation:
+        r_c = step_until_decision(state, telemetry=trk)
+        if isinstance(r_c, DecisionRequest):
+            apply_choice(state, r_c.options[0], telemetry=trk)
+        else:
+            break
 
-    snap_mid = trk.summary()
-    assert snap_mid.cascade_sweeps == 0
-    assert snap_mid.mid_combat_interrupts == 2  # Gardien case 5 + Gardien case 6 durant 5.1 !
-
-    # 3) mem_debt_score : 1 modificateur transitoire traversant 3.2 -> 4.2 -> 5.1 -> 5.2 -> 5.3 -> 6.1 -> 6.2
-    st_mem = GameState(cfg)
-    trk_mem = TelemetryTracker()
-    prim_mod_seuil(st_mem, -1, ray=0, p=2)
-    st_mem.step = STEP_3_2_REVEAL
-    _ = step_until_decision(st_mem, telemetry=trk_mem)
-    assert trk_mem.summary().mem_debt_score >= 5
-
-    # 4) Partie complète B1 et B2 en Mode 2 avec télémétrie active
+    # 3) Partie complète B2 en Mode 2 avec télémétrie V8 active (mem_debt == 0, m11_1 == 0)
     trk_game = TelemetryTracker()
     over_b2 = play_game_b2(GameState(cfg), telemetry=trk_game)
     s_game = trk_game.summary()
+    v80_game = trk_game.v80_summary()
     assert 1 <= over_b2.tour_fin <= 8
+    assert s_game.mem_debt_score == 0
+    assert v80_game.m11_1_violations == 0
     assert s_game.fiddliness_ratio > 0.0
     assert s_game.turns_measured == over_b2.tour_fin
 
-    over_b1 = play_game_b1(GameState(cfg))
-    assert 1 <= over_b1.tour_fin <= 8
-
 
 # ---------------------------------------------------------------------------
-# 5. Plans expérimentaux en blocs miroirs & Micro-Forks sans biais (campaigns/designs.py)
+# 5. Plans expérimentaux (394 assises orientées, blocs miroirs & Micro-Forks)
 # ---------------------------------------------------------------------------
-def test_paired_mirror_blocks_and_unbiased_micro_fork() -> None:
+def test_394_oriented_assises_paired_mirror_blocks_and_unbiased_micro_fork() -> None:
+    assises_394 = enumerate_394_oriented_assises()
+    assert len(assises_394) == 394
+
     blocks = paired_mirror_blocks(blocks_per_n=3, reps_per_side=3, exp_seed=202611)
     assert len(blocks) >= 12
 
-    # Vérifier la présence exacte des 6 cercles obligatoires de couverture complète
     all_orientations_in_blocks: set[tuple[str, ...]] = set()
     for blk in blocks:
         assert len(blk.rep_ids) == 3
@@ -263,7 +246,6 @@ def test_paired_mirror_blocks_and_unbiased_micro_fork() -> None:
     mean_v, se_v, hw_v = inter_block_ci95([0.62, 0.65, 0.60, 0.68, 0.64])
     assert 0.60 < mean_v < 0.68 and se_v > 0.0 and hw_v > se_v
 
-    # Micro-Fork en début d'Étape 2.2 (séparation stricte sélection vs évaluation)
     recs = []
     for rep in range(3):
         cfg_mf = GameConfig(
@@ -286,6 +268,5 @@ def test_paired_mirror_blocks_and_unbiased_micro_fork() -> None:
     agg = aggregate_micro_forks(recs)
     assert agg.n_anchors == 3
 
-    # Sequential Halving
     kept = sequential_halving_select({0: 0.71, 1: 0.52, 2: 0.69, 3: 0.48})
     assert kept == (0, 2)

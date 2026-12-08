@@ -21,7 +21,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -55,21 +55,14 @@ from engine.core_engine import (
     DEC_DEPLOIEMENT_NID_4_2,
     DEC_ENRACINEMENT_6_1,
     DEC_HUMAIN_CHAMAN_2_1,
-    DEC_LIBERATION_BATISSEUR_3_1,
-    DEC_LIBERATION_DEPOT_3_1,
     DEC_MAMMIFERE_DUEL_2,
     DEC_OISEAU_CHOIX_DE_1_3,
-    DEC_OISEAU_CHOIX_JETON_1_1,
     DEC_OISEAU_VIGIE_2,
-    DEC_ORDRE_ATTAQUE_5_1,
     DEC_ORDRE_CONSTRUCTION_3_1,
     DEC_ORDRE_NID_4_2,
-    DEC_ORDRE_RATISSAGE_5_2,
-    DEC_PIEGE_ACCALMIE_5_2,
     DEC_PLACEMENT_NID_3_1,
     DEC_POSE_DEFENSEUR_1,
     DEC_POSE_DEFENSEUR_2,
-    DEC_REPTILE_POSE_CROC_3_2,
     DEC_REVISION_DEFENSEUR_2,
     DEC_SABOTAGE_CIBLE_3_2,
     apply_choice,
@@ -84,16 +77,12 @@ from engine.primitives import (
 )
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
-    BONUS_DRAW_NONE,
     CANONICAL_PROFIL_PISTE,
-    CANONICAL_REGLETTE_PROFILE,
     CARD_ECAILLE,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
-    CHARGE_MODE_V7_0,
     DUEL_TERRITOIRE_TENU,
-    EARLY_END_V7_0,
     FAMILLE_CROISSANCE,
     FAMILLE_REVE,
     LISIERE_CONSTRUCTED,
@@ -104,8 +93,7 @@ from engine.state import (
     MAX_P,
     PEUPLES_ORDER,
     PIEGE_ACTIF,
-    REPOUSSE_MODE_FREE_6_1,
-    SOMMEIL_CLOSING_ASAP,
+    RULES_PRESET_V8_0,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     SYNERGY_META,
@@ -117,16 +105,35 @@ from engine.state import (
     TRIG_PIEGEAGE,
     TRIG_REVE,
     TRIG_SABOTAGE,
-    VIGIE_KIND_RANK,
     VIGIE_KIND_RAY,
     GameConfig,
     GameState,
     PlayerObservation,
+    col_has_seuil_plus_one,
     is_reve_code,
-    is_tactique_charge,
     unpack_machine_card,
 )
 from engine.telemetry import TelemetryTracker
+
+# Sentinelles de compatibilité pour la classification des anciennes traces v7
+DEC_LIBERATION_BATISSEUR_3_1: str = "LIBERATION_BATISSEUR_3_1"
+DEC_LIBERATION_DEPOT_3_1: str = "LIBERATION_DEPOT_3_1"
+DEC_OISEAU_CHOIX_JETON_1_1: str = "OISEAU_CHOIX_JETON_1_1"
+DEC_ORDRE_ATTAQUE_5_1: str = "ORDRE_ATTAQUE_5_1"
+DEC_ORDRE_RATISSAGE_5_2: str = "ORDRE_RATISSAGE_5_2"
+DEC_PIEGE_ACCALMIE_5_2: str = "PIEGE_ACCALMIE_5_2"
+DEC_REPTILE_POSE_CROC_3_2: str = "REPTILE_POSE_CROC_3_2"
+VIGIE_KIND_RANK: int = 1
+BONUS_DRAW_NONE: str = "V8_ACT12_1_ACT3_2"
+CANONICAL_REGLETTE_PROFILE: str = "PISTE_FIXE_V8"
+REPOUSSE_MODE_FREE_6_1: str = "FREE_6_1"
+CHARGE_MODE_V7_0: str = "SEUIL_FIXE_V8"
+EARLY_END_V7_0: str = "V8_0_UNIFIED"
+SOMMEIL_CLOSING_ASAP: str = "ASAP"
+
+
+def is_tactique_charge(col_1_6: int, _tour: int) -> bool:
+    return col_has_seuil_plus_one(col_1_6)
 
 __all__ = (
     "ALL_7_COMPASS_IDS",
@@ -543,11 +550,16 @@ def classify_option_family(
             return "ETOUFFER_AUCUNE"
         rays: list[int] = []
         for s in opt:
-            c_s = obs.hand_of(int(s)).card
-            if c_s is not None and 1 <= c_s <= 2 * obs.n_players:
-                r_s, _ = unpack_machine_card(c_s)
+            if isinstance(s, tuple) and len(s) >= 2:
+                r_s = int(s[0])
                 if r_s not in rays:
                     rays.append(r_s)
+            elif isinstance(s, int):
+                c_s = obs.hand_of(s).card
+                if c_s is not None and 1 <= c_s <= 2 * obs.n_players:
+                    r_s, _ = unpack_machine_card(c_s)
+                    if r_s not in rays:
+                        rays.append(r_s)
         rays.sort()
         return f"ETOUFFER_{len(opt)}_R{'_'.join(str(r) for r in rays)}"
 
@@ -585,6 +597,8 @@ def classify_option_family(
     if dtype == DEC_ENRACINEMENT_6_1:
         if opt == "PASSER":
             return "CONSERVER_TUILES_EN_PISTE"
+        if isinstance(opt, tuple) and opt:
+            return str(opt[0])
         if isinstance(opt, int):
             tid, _, _ = obs.lisiere_tile_info(opt)
             fam, _, _ = SYNERGY_META[tid]
@@ -987,7 +1001,7 @@ class _HeterogeneousSeatScorer:
                 cfg,
                 belief,
                 target,
-                is_held=False,
+                is_held_spot=False,
                 is_first_defender=is_first_defender,
                 weights=self.weights,
             )
@@ -1019,7 +1033,7 @@ class _HeterogeneousSeatScorer:
                 cfg,
                 belief,
                 cur_spot,
-                is_held=True,
+                is_held_spot=True,
                 is_first_defender=False,
                 weights=self.weights,
             )
@@ -1380,21 +1394,10 @@ class PaletteAccumulator:
 def _reseed_state_clone(state: GameState, new_seed: int, new_rep: int) -> GameState:
     cloned = state.clone()
     old = cloned.cfg
-    cloned.cfg = GameConfig(
-        n_players=old.n_players,
-        mode=old.mode,
-        peuples=old.peuples,
-        reglette_profile=old.reglette_profile,
+    cloned.cfg = replace(
+        old,
         exp_seed=new_seed,
         rep_id=new_rep,
-        coordonnateur_initial=old.coordonnateur_initial,
-        max_revision_passes=old.max_revision_passes,
-        tile_profiles=old.tile_profiles,
-        symmetric_core_only=old.symmetric_core_only,
-        profil_piste=old.profil_piste,
-        bonus_draw_mode=old.bonus_draw_mode,
-        repousse_mode=old.repousse_mode,
-        charge_mode=old.charge_mode,
         continue_after_early_victory=(old.continue_after_early_victory and cloned.post_early_victory),
     )
     return cloned
@@ -1912,24 +1915,29 @@ def run_agency_unit_pass(
         if not obs_seats:
             continue
 
+        _ = (
+            reglette_profile,
+            bonus_draw_mode,
+            repousse_mode,
+            charge_mode,
+            patron_enabled,
+            early_end_mode,
+            reve_recall_rank1_only,
+            r7_choice_slide_or_alter,
+            sommeil_closing_policy,
+            assise_key,
+            variant_id,
+        )
         cfg = GameConfig(
             n_players=len(peuples),
             mode=mode,
             peuples=peuples,
-            reglette_profile=reglette_profile,
             exp_seed=exp_seed,
             rep_id=rep_id,
             max_revision_passes=k_max,
             tile_profiles=tile_profiles,
             profil_piste=profil_piste,
-            bonus_draw_mode=bonus_draw_mode,
-            repousse_mode=repousse_mode,
-            charge_mode=charge_mode,
-            patron_enabled=patron_enabled,
-            early_end_mode=early_end_mode,
-            reve_recall_rank1_only=reve_recall_rank1_only,
-            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
-            sommeil_closing_policy=sommeil_closing_policy,
+            rules_preset=RULES_PRESET_V8_0,
         )
 
         # 1. Partie Témoin partagée (alimente à la fois le Scanner de Palette et la branche TEMOIN)
@@ -2306,20 +2314,12 @@ def extract_remarkable_agency_twins_jsonl(
             n_players=len(peuples),
             mode=int(bm.get("mode", 4)),
             peuples=peuples,
-            reglette_profile=str(bm.get("reglette_profile", CANONICAL_REGLETTE_PROFILE)),
             exp_seed=int(bm["exp_seed"]),
             rep_id=int(bm["rep_id"]),
-            max_revision_passes=int(bm.get("k_max", 3)),
+            max_revision_passes=int(bm.get("k_max", 4)),
             tile_profiles=tile_profiles,
             profil_piste=str(bm.get("profil_piste", CANONICAL_PROFIL_PISTE)),
-            bonus_draw_mode=str(bm.get("bonus_draw_mode", BONUS_DRAW_NONE)),
-            repousse_mode=str(bm.get("repousse_mode", REPOUSSE_MODE_FREE_6_1)),
-            charge_mode=str(bm.get("charge_mode", CHARGE_MODE_V7_0)),
-            patron_enabled=bool(bm.get("patron_enabled", False)),
-            early_end_mode=str(bm.get("early_end_mode", EARLY_END_V7_0)),
-            reve_recall_rank1_only=bool(bm.get("reve_recall_rank1_only", False)),
-            r7_choice_slide_or_alter=bool(bm.get("r7_choice_slide_or_alter", False)),
-            sommeil_closing_policy=str(bm.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP)),
+            rules_preset=RULES_PRESET_V8_0,
         )
         focal_seat = int(bm["focal_seat"])
         p_code = str(bm["peuple"])

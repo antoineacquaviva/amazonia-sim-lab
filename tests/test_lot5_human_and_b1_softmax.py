@@ -45,7 +45,6 @@ from engine.state import (
     STEP_2_2_DEF2,
     GameConfig,
     GameState,
-    tile_id_to_code,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -82,7 +81,7 @@ def _prepare_step2_state(
             obs = st.get_observation(seat)
             bel = build_belief_summary(obs, cfg)
             best1 = max(legal1, key=lambda t: score_target_b2(obs, cfg, bel, t, True))
-            apply_step2_def1(st, seat, best1, check_legal=True)
+            apply_step2_def1(st, seat, best1)
         advance_step2_to_2_2(st)
         assert st.step == STEP_2_2_DEF2
     return st
@@ -173,13 +172,13 @@ def test_lot5_human_trace_jsonl_roundtrip_and_strict_validation(tmp_path: Path) 
         rep_id=2,
         step=STEP_2_2_DEF2,
     )
-    # Enrichir l'état pour vérifier le round-trip complet (Gardien, Rêve, Bugs, Dépôt)
+    # Enrichir l'état pour vérifier le round-trip complet (Gardien, Rêve, Essaim en forêt, Campement)
     st.set_gardien_at_case(2, 1, tilted=False)
-    st.set_tactique_at_rank(4, tile_id_to_code("R1"))
-    st.set_bugs_at_case(3, 2)
+    st.set_reve_num_at_col(5, 1)
+    st.set_parcel_insectes(2, 3, 2)
     if st.get_depot_total_occupancy() < 2:
         st.place_defender_depot(1, 1, FACE_REFLEXION)
-    st.place_defender_reve_activation(3, 5, FACE_REFLEXION, def_idx=1)
+    st.place_defender_reve(3, 1, 5, FACE_REFLEXION)
 
     seat = 0
     legal = list_legal_targets(st, seat, is_first_defender=False, exclude_own_def2=True)
@@ -211,9 +210,7 @@ def test_lot5_human_trace_jsonl_roundtrip_and_strict_validation(tmp_path: Path) 
     assert obs_rebuilt.piste_gardiens == obs_orig.piste_gardiens
     assert obs_rebuilt.depot_sabotage_stock == obs_orig.depot_sabotage_stock
     assert obs_rebuilt.vigie_signal == obs_orig.vigie_signal
-    assert [rebuilt.get_bugs_at_case(c) for c in range(1, 7)] == [
-        st.get_bugs_at_case(c) for c in range(1, 7)
-    ]
+    assert rebuilt.get_parcel_insectes(2, 3) == st.get_parcel_insectes(2, 3) == 2
     assert obs_rebuilt.lisieres == obs_orig.lisieres
     assert obs_rebuilt.foret == obs_orig.foret
     assert obs_rebuilt.machines == obs_orig.machines

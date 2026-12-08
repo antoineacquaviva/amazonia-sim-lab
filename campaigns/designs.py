@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations, permutations
 from typing import Any
 
@@ -19,6 +19,7 @@ from bots.heuristic_engine import (
     score_target_b2,
 )
 from engine.core_engine import (
+    DEC_ACCALMIE_6_1,
     DEC_CHOIX_CASE_GARDIEN,
     DEC_ENRACINEMENT_6_1,
     DEC_HUMAIN_CHAMAN_2_1,
@@ -30,7 +31,12 @@ from engine.core_engine import (
     apply_step2_def2,
     step_until_decision,
 )
-from engine.primitives import CAUSE_REVE_RANG_1, DEC_EFFET_TUILE, GameOver
+from engine.primitives import (
+    CAUSE_REVE_RANG_1,
+    CAUSE_SOMMEIL_PATRON,
+    DEC_EFFET_TUILE,
+    GameOver,
+)
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
     ANIMAUX_SAUVAGES,
@@ -43,6 +49,7 @@ from engine.state import (
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
     MACHINE_STATUS_RETIRED,
+    PEUPLES_ONIRIQUES,
     PEUPLES_ORDER,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
@@ -50,10 +57,10 @@ from engine.state import (
     GameConfig,
     GameState,
     is_reve_code,
-    is_tactique_charge,
 )
 
 __all__ = (
+    "ALL_394_ORIENTED_ASSISES",
     "ALL_V6_4_FORK_FAMILIES",
     "ALL_V6_5_FORK_FAMILIES",
     "BENCHMARK_ASSISE_KEYS",
@@ -69,6 +76,7 @@ __all__ = (
     "MicroForkAggregate",
     "MicroForkRecord",
     "MirrorBlock",
+    "OrientedAssiseV8",
     "aggregate_micro_forks",
     "all_canonical_mirror_pairs",
     "balanced_neighbor_mirror_pairs",
@@ -76,8 +84,11 @@ __all__ = (
     "build_paired_197_calibration_configs",
     "build_plan_canon0_197",
     "build_plan_lot0_197",
+    "build_plan_v8_blanc_394",
+    "canonicalize_cyclic_oriented_assise",
     "canonicalize_dihedral_assise",
     "enumerate_197_canonical_assises",
+    "enumerate_394_oriented_assises",
     "inter_block_ci95",
     "micro_fork",
     "mirror_peuples",
@@ -400,21 +411,10 @@ def _reseed_future_turns_clone(state: GameState, new_exp_seed: int, new_rep_id: 
     """Clone `state` en remplaçant `(exp_seed, rep_id)` pour des continuations futures indépendantes."""
     cloned = state.clone()
     old = cloned.cfg
-    new_cfg = GameConfig(
-        n_players=old.n_players,
-        mode=old.mode,
-        peuples=old.peuples,
-        reglette_profile=old.reglette_profile,
+    new_cfg = replace(
+        old,
         exp_seed=new_exp_seed,
         rep_id=new_rep_id,
-        coordonnateur_initial=old.coordonnateur_initial,
-        max_revision_passes=old.max_revision_passes,
-        tile_profiles=old.tile_profiles,
-        symmetric_core_only=old.symmetric_core_only,
-        profil_piste=old.profil_piste,
-        bonus_draw_mode=old.bonus_draw_mode,
-        repousse_mode=old.repousse_mode,
-        charge_mode=old.charge_mode,
         continue_after_early_victory=(old.continue_after_early_victory and cloned.post_early_victory),
     )
     cloned.cfg = new_cfg
@@ -439,6 +439,7 @@ def _rollout_from_post_2_2(
         if isinstance(out, GameOver):
             return out
         if state.step in (STEP_2_1_DEF1, STEP_2_2_DEF2) and out.decision_type in (
+            DEC_HUMAIN_CHAMAN_2_1,
             DEC_POSE_DEFENSEUR_1,
             DEC_POSE_DEFENSEUR_2,
         ):
@@ -475,12 +476,11 @@ def _advance_to_target_2_2_anchor(
             return None
 
         if state.tour == target_tour and state.step == STEP_2_1_DEF1:
-            # Exécuter uniquement 2.1 en Ticks 1..3 puis s'arrêter net au début de 2.2 !
-            # Pour ce faire, on résout 2.1 puis on clone immédiatement avant 2.2 :
             _resolve_only_2_1_ticks(state, scorer)
             return state.clone()
 
         if state.step in (STEP_2_1_DEF1, STEP_2_2_DEF2) and out.decision_type in (
+            DEC_HUMAIN_CHAMAN_2_1,
             DEC_POSE_DEFENSEUR_1,
             DEC_POSE_DEFENSEUR_2,
         ):
@@ -507,17 +507,17 @@ def _resolve_only_2_1_ticks(
         build_belief_summary,
         compute_private_urgency,
         order_seats_by_tick_and_urgency,
+        select_humain_chaman_2_1,
     )
     from engine.core_engine import (
         advance_step2_to_2_2,
         apply_step2_def1,
-        clear_step2_pending_wait,
         list_legal_targets,
     )
 
     cfg = state.cfg
     n = cfg.n_players
-    clear_step2_pending_wait(state)
+    state._continuation.clear()
     rem_1 = [s for s in range(n) if state.get_player_def_loc_raw(s, 0) == 0]
     for current_tick in (1, 2, 3):
         if not rem_1:
@@ -540,7 +540,7 @@ def _resolve_only_2_1_ticks(
                 fallback_if_empty=True,
             )
             if not legal_1:
-                apply_step2_def1(state, s, ("PASSER_IMPASSE",), check_legal=False)
+                t_best: tuple[Any, ...] = ("PASSER_IMPASSE",)
             else:
                 t_best, _ = _pick_best_target_isolated(
                     obs_s,
@@ -551,7 +551,12 @@ def _resolve_only_2_1_ticks(
                     is_first_defender=True,
                     sous_etape_salt=210 + current_tick,
                 )
-                apply_step2_def1(state, s, t_best, check_legal=False)
+            if cfg.accessories_enabled and cfg.peuples[s] == "H" and state.get_humain_chaman_archetype(0) == 0:
+                ch1 = select_humain_chaman_2_1(obs_s, cfg, t_best)
+                ch2 = CHAMAN_CHANT if ch1 == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
+                state.set_humain_chaman_archetype(0, ch1)
+                state.set_humain_chaman_archetype(1, ch2)
+            apply_step2_def1(state, s, t_best)
             rem_1.remove(s)
     advance_step2_to_2_2(state)
 
@@ -818,10 +823,8 @@ def run_v6_1_causal_forks_on_config(
     """Exécute la batterie complète des forks contrefactuels v6.1 (CRN apparié)."""
     from bots.bot_b0 import choose_b0
     from engine.core_engine import (
-        DEC_PIEGE_ACCALMIE_5_2,
         advance_step2_to_2_2,
         apply_step2_def1,
-        clear_step2_pending_wait,
         list_legal_targets,
     )
     from engine.primitives import DecisionRequest
@@ -848,7 +851,7 @@ def run_v6_1_causal_forks_on_config(
     rollouts = 0
 
     def _allow_no_reve_2_1(t: tuple[Any, ...], is_f: bool) -> bool:
-        return not (is_f and t[0] == "REVE_ACTIVATION")
+        return not (is_f and t[0] in ("REVE", "REVE_ACTIVATION"))
 
     def _allow_no_depot(t: tuple[Any, ...], _is_f: bool) -> bool:
         return t[0] != "DEPOT"
@@ -912,11 +915,14 @@ def run_v6_1_causal_forks_on_config(
             has_2_1 = True
             pre_2_1_clone = state.clone()
             s_b0_21 = state.clone()
-            clear_step2_pending_wait(s_b0_21)
+            s_b0_21._continuation.clear()
             for seat_i in range(cfg.n_players):
+                if cfg.accessories_enabled and cfg.peuples[seat_i] == "H" and s_b0_21.get_humain_chaman_archetype(0) == 0:
+                    s_b0_21.set_humain_chaman_archetype(0, CHAMAN_TAMBOUR)
+                    s_b0_21.set_humain_chaman_archetype(1, CHAMAN_CHANT)
                 leg_1 = list_legal_targets(s_b0_21, seat_i, is_first_defender=True)
                 if not leg_1:
-                    apply_step2_def1(s_b0_21, seat_i, ("PASSER_IMPASSE",), check_legal=False)
+                    apply_step2_def1(s_b0_21, seat_i, ("PASSER_IMPASSE",))
                 else:
                     req_1 = DecisionRequest(
                         decideur=seat_i,
@@ -924,7 +930,7 @@ def run_v6_1_causal_forks_on_config(
                         options=leg_1,
                         context={},
                     )
-                    apply_step2_def1(s_b0_21, seat_i, choose_b0(s_b0_21, req_1), check_legal=False)
+                    apply_step2_def1(s_b0_21, seat_i, choose_b0(s_b0_21, req_1))
             advance_step2_to_2_2(s_b0_21)
 
             s_noreve_21 = state.clone()
@@ -971,7 +977,6 @@ def run_v6_1_causal_forks_on_config(
                 has_2_1_reve = True
                 dv_2_1_reve = (acc_b2_21 - acc_nr_21) / n_eval_rollouts
 
-            # Fork 2.2 (K=3 vs K=0 vs Open Paravents) sur l'ancre exacte d'entrée en 2.2
             mf_rec = micro_fork(
                 state,
                 is_b2=is_b2,
@@ -981,15 +986,13 @@ def run_v6_1_causal_forks_on_config(
             )
             rollouts += n_selection_rollouts * 2 + n_eval_rollouts * 3
 
-            # Résoudre 2.2 sur l'état réel puis évaluer Rive Piège / Rive Sabotage / Éveil
             pre_2_2_clone = state.clone()
             resolve_step2_2_from_state(state, scorer, k_max_passes=k_max_future, epsilon_base=eps_b)
             _check_post_2_2_forks(state, pre_2_1_clone, pre_2_2_clone)
             continue
 
-        # Résolution normale Étape 2 sur les autres tours
-        # (+ balayage 2.1 Rêve, Rive Piège, Rive Sabotage et 5.3 Éveil)
         if state.step in (STEP_2_1_DEF1, STEP_2_2_DEF2) and out.decision_type in (
+            DEC_HUMAIN_CHAMAN_2_1,
             DEC_POSE_DEFENSEUR_1,
             DEC_POSE_DEFENSEUR_2,
         ):
@@ -1055,10 +1058,9 @@ def run_v6_1_causal_forks_on_config(
             )
             continue
 
-        # 3. Fork 5.2 : pose du Piège d'accalmie par le propriétaire du rayon (>= 2 parcelles candidates)
         if (
             not has_4_1_piege
-            and out.decision_type == DEC_PIEGE_ACCALMIE_5_2
+            and out.decision_type == DEC_ACCALMIE_6_1
             and len(out.options) >= 2
         ):
             has_4_1_piege = True
@@ -1198,10 +1200,8 @@ def run_v6_4_causal_forks_on_config(
     """Exécute la batterie causale v6.4/v6.5 (CRN apparié, zéro mutation noyau, familles à la carte)."""
     from bots.bot_b0 import choose_b0
     from engine.core_engine import (
-        DEC_PIEGE_ACCALMIE_5_2,
         advance_step2_to_2_2,
         apply_step2_def1,
-        clear_step2_pending_wait,
         list_legal_targets,
     )
     from engine.primitives import DecisionRequest
@@ -1263,7 +1263,6 @@ def run_v6_4_causal_forks_on_config(
     dv_alteration = 0.0
     has_gicon = False
     dv_gicon = 0.0
-    # Extensions v6.5
     has_v65_derriere = False
     dv_v65_derriere_pmc = 0.0
     dv_v65_derriere_ch = 0.0
@@ -1295,13 +1294,13 @@ def run_v6_4_causal_forks_on_config(
     rollouts = 0
 
     def _allow_no_reve_2_1(t: tuple[Any, ...], is_f: bool) -> bool:
-        return not (is_f and t[0] == "REVE_ACTIVATION")
+        return not (is_f and t[0] in ("REVE", "REVE_ACTIVATION"))
 
     def _allow_no_reve_any(t: tuple[Any, ...], _is_f: bool) -> bool:
-        return t[0] != "REVE_ACTIVATION"
+        return t[0] not in ("REVE", "REVE_ACTIVATION")
 
     def _allow_no_reve_rank1(t: tuple[Any, ...], _is_f: bool) -> bool:
-        return not (t[0] == "REVE_ACTIVATION" and len(t) >= 2 and int(t[1]) == 1)
+        return not (t[0] in ("REVE", "REVE_ACTIVATION") and len(t) >= 2 and int(t[1]) == 1)
 
     def _allow_no_depot(t: tuple[Any, ...], _is_f: bool) -> bool:
         return t[0] != "DEPOT"
@@ -1351,9 +1350,9 @@ def run_v6_4_causal_forks_on_config(
             )
             acc_a += ra.ratio_arbres
             acc_b += rb.ratio_arbres
-            if ra.cause_fin == CAUSE_REVE_RANG_1:
+            if ra.cause_fin in (CAUSE_REVE_RANG_1, CAUSE_SOMMEIL_PATRON) or "SOMMEIL" in ra.cause_fin:
                 som_a += 1.0
-            if rb.cause_fin == CAUSE_REVE_RANG_1:
+            if rb.cause_fin in (CAUSE_REVE_RANG_1, CAUSE_SOMMEIL_PATRON) or "SOMMEIL" in rb.cause_fin:
                 som_b += 1.0
             rollouts += 2
         return (acc_a - acc_b) / n_eval_rollouts, (som_a - som_b) / n_eval_rollouts
@@ -1385,18 +1384,16 @@ def run_v6_4_causal_forks_on_config(
             has_v65_duel_tenu = True
             dv_v65_duel_tenu = _paired_eval(s_real, s_clear, 1_020_000, 101, 109)
 
-    def _find_charge_derriere_targets(cur_state: GameState) -> list[tuple[int, int, int]]:
-        """Retourne les `(ray, p_der, lec_m)` des machines en Charge-Derrière sur cible réelle non annulée."""
+    def _find_revers_targets(cur_state: GameState) -> list[tuple[int, int, int]]:
+        """Retourne les `(ray, p_der, col_m)` des machines ciblant Revers (colonne 3) sur cible réelle non étouffée."""
         found: list[tuple[int, int, int]] = []
         n_pl = cfg.n_players
         for seat_i in range(n_pl):
-            card_i, _d1, _d2, lec_m, _bt = cur_state.get_player_hand(seat_i)
-            if not (1 <= card_i <= 2 * n_pl and 1 <= lec_m <= TRACK_LEN):
+            card_i, d1, d2, _lec_m, _bt = cur_state.get_player_hand(seat_i)
+            lec_m = min(d1, d2) if (d1 > 0 and d2 > 0) else max(d1, d2)
+            if not (1 <= card_i <= 2 * n_pl and lec_m == 3):
                 continue
-            # En v6.5, Derrière = rangs 3 et 6 ; Charge = rang 3 en Acte 1 (T1..4), rang 6 en Acte 2 (T5..8)
-            if not (is_tactique_charge(lec_m, cur_state.tour) and lec_m in (3, 6)):
-                continue
-            if cur_state.count_reve_activation_defenders_at_case(lec_m) >= 1:
+            if len(cur_state.list_defenders_on_reve_case(lec_m)) >= 1:
                 continue
             ray_m, mt_m = (card_i - 1) // 2, (card_i - 1) % 2
             pos_m, st_m, _ = cur_state.get_machine_pos_status(ray_m, mt_m)
@@ -1438,16 +1435,13 @@ def run_v6_4_causal_forks_on_config(
                 has_furt_rs = True
                 dv_furt_rs = _paired_eval(cur_state, s_no_rs, 870_000, 43, 59)
 
-        # v7.0 : plus de pari Gardien en 2.2 (Piste-horloge directe)
         _ = want_eveil
 
-        # v6.5-A : Parer ou concéder une frappe Derrière pour refuser le gain d'un Rouge en Charge
         if want_v65_derriere and not has_v65_derriere and cur_state.tour <= 7 and pre_2_1_snap is not None:
-            der_targets = _find_charge_derriere_targets(cur_state)
+            der_targets = _find_revers_targets(cur_state)
             for ray_d, p_der, _lec_m in der_targets:
                 def_cnt = cur_state.get_parcel_defenseurs(ray_d, p_der)
                 if def_cnt >= 1:
-                    # B2 a paré Derrière en Charge -> contrefactuel : concéder (bloquer (ray_d, p_der))
                     def _no_der_target(
                         t: tuple[Any, ...],
                         _is_f: bool,
@@ -1477,7 +1471,6 @@ def run_v6_4_causal_forks_on_config(
                         dv_v65_derriere_ch = dv_here
                         break
                 else:
-                    # B2 a concédé Derrière en Charge -> contrefactuel : forcer la parade du propriétaire en 2.2
                     if (
                         pre_2_2_snap.get_player_def_loc_raw(ray_d, 1) == 0
                         and ("FORET", ray_d, p_der)
@@ -1488,7 +1481,6 @@ def run_v6_4_causal_forks_on_config(
                             s_parry,
                             ray_d,
                             ("POSER_DEFINITIF", ("FORET", ray_d, p_der)),
-                            check_legal=False,
                         )
                         resolve_step2_2_from_state(
                             s_parry,
@@ -1503,21 +1495,18 @@ def run_v6_4_causal_forks_on_config(
                             dv_v65_derriere_ch = -dv_here
                             break
 
-        # v7.0 : Vigie neutre sans polarité (présence vs absence après 2.2)
         if (
             want_v65_oiseau
             and cur_state.tour <= 7
             and cfg.seat_of_peuple("O") is not None
             and not has_v65_perch_none
+            and cur_state.vigie_ray is not None
         ):
-            active_c, _k_c, _i_c, _l_c = cur_state.get_vigie_signal()
-            if active_c:
-                s_no_perch = cur_state.clone()
-                s_no_perch.set_vigie_signal(False, 0, 0, locked=False)
-                has_v65_perch_none = True
-                dv_v65_perch_none = _paired_eval(cur_state, s_no_perch, 989_000, 81, 99)
+            s_no_perch = cur_state.clone()
+            s_no_perch.set_vigie_ray(None)
+            has_v65_perch_none = True
+            dv_v65_perch_none = _paired_eval(cur_state, s_no_perch, 989_000, 81, 99)
 
-        # v6.5-E1 : Pose du Duel face DEFI (Mammifère)
         if want_v65_duel and not has_v65_duel_pose and cur_state.tour <= 7 and pre_2_1_snap is not None:
             st_now, r_now, p_now = cur_state.get_duel_state()
             st_pre, r_pre, p_pre = pre_2_1_snap.get_duel_state()
@@ -1526,16 +1515,15 @@ def run_v6_4_causal_forks_on_config(
                 if st_pre == DUEL_NONE:
                     s_no_duel.clear_duel()
                 else:
-                    s_no_duel.set_duel_state_at(r_pre, p_pre, st_pre)
+                    s_no_duel.set_duel_parcel(r_pre, p_pre)
                 has_v65_duel_pose = True
                 dv_v65_duel_pose = _paired_eval(cur_state, s_no_duel, 1_010_000, 97, 107)
 
-        # v6.5-F : Maintien d'un Rêve au rang 1 & marche complète vers le Sommeil
         if want_v65_reve1 and cur_state.tour <= 7 and pre_2_1_snap is not None:
             if (
                 not has_v65_reve1
                 and is_reve_code(cur_state.get_tactique_at_rank(0))
-                and cur_state.count_reve_activation_defenders_at_case(1) >= 1
+                and len(cur_state.list_defenders_on_reve_case(1)) >= 1
             ):
                 s_no_r1 = pre_2_1_snap.clone()
                 resolve_step2_full_with_ticks(
@@ -1551,7 +1539,7 @@ def run_v6_4_causal_forks_on_config(
                     dv_v65_reve1 = _paired_eval(cur_state, s_no_r1, 1_030_000, 103, 113)
 
             reve_engaged_cnt = sum(
-                cur_state.count_reve_activation_defenders_at_case(c_i)
+                len(cur_state.list_defenders_on_reve_case(c_i))
                 for c_i in range(1, TRACK_LEN + 1)
             )
             if not has_v65_sommeil_marche and reve_engaged_cnt >= 1:
@@ -1583,7 +1571,6 @@ def run_v6_4_causal_forks_on_config(
         if isinstance(out, GameOver):
             break
 
-        # v6.5-C1 : Choix libre du dé de l'Oiseau (DEC_OISEAU_CHOIX_DE_1_3)
         if out.decision_type == DEC_OISEAU_CHOIX_DE_1_3:
             chosen_die = chooser(state, out)
             if want_v65_oiseau and len(out.options) == 2:
@@ -1610,7 +1597,6 @@ def run_v6_4_causal_forks_on_config(
             apply_choice(state, chosen_die)
             continue
 
-        # 0. Fork Chamanes 2.1 (Tambour vs Chant) dès l'entrée en 2.1 si H siège à la table
         if out.decision_type == DEC_HUMAIN_CHAMAN_2_1:
             chosen_ch = chooser(state, out)
             if want_chaman and not has_chaman and len(out.options) >= 2:
@@ -1659,16 +1645,18 @@ def run_v6_4_causal_forks_on_config(
             state.set_humain_chaman_archetype(0, int(chosen_ch))
             state.set_humain_chaman_archetype(1, int(alt_ch))
 
-        # 1 & 2. Ancres 2.1 et 2.2 au target_tour
         if want_core and state.tour == target_tour and state.step == STEP_2_1_DEF1 and not has_2_1:
             has_2_1 = True
             pre_2_1_clone = state.clone()
             s_b0_21 = state.clone()
-            clear_step2_pending_wait(s_b0_21)
+            s_b0_21._continuation.clear()
             for seat_i in range(cfg.n_players):
+                if cfg.accessories_enabled and cfg.peuples[seat_i] == "H" and s_b0_21.get_humain_chaman_archetype(0) == 0:
+                    s_b0_21.set_humain_chaman_archetype(0, CHAMAN_TAMBOUR)
+                    s_b0_21.set_humain_chaman_archetype(1, CHAMAN_CHANT)
                 leg_1 = list_legal_targets(s_b0_21, seat_i, is_first_defender=True)
                 if not leg_1:
-                    apply_step2_def1(s_b0_21, seat_i, ("PASSER_IMPASSE",), check_legal=False)
+                    apply_step2_def1(s_b0_21, seat_i, ("PASSER_IMPASSE",))
                 else:
                     req_1 = DecisionRequest(
                         decideur=seat_i,
@@ -1676,7 +1664,7 @@ def run_v6_4_causal_forks_on_config(
                         options=leg_1,
                         context={},
                     )
-                    apply_step2_def1(s_b0_21, seat_i, choose_b0(s_b0_21, req_1), check_legal=False)
+                    apply_step2_def1(s_b0_21, seat_i, choose_b0(s_b0_21, req_1))
             advance_step2_to_2_2(s_b0_21)
 
             s_noreve_21 = state.clone()
@@ -1945,11 +1933,11 @@ def run_v6_4_causal_forks_on_config(
             apply_choice(state, chosen_c)
             continue
 
-        # 4. Fork 5.2 Pose Piège d'accalmie
+        # 4. Fork 6.1 Pose Piège / Enracinement d'Accalmie
         if (
             want_furt
             and not has_4_1_piege
-            and out.decision_type == DEC_PIEGE_ACCALMIE_5_2
+            and out.decision_type == DEC_ACCALMIE_6_1
             and len(out.options) >= 2
         ):
             has_4_1_piege = True
@@ -1964,21 +1952,22 @@ def run_v6_4_causal_forks_on_config(
             apply_choice(state, chosen_p)
             continue
 
-        # 5. Fork 6.1 Enracinement / Sentinelle volontaire (Enraciner vs PASSER)
+        # 5. Fork 6.1 Enracinement vs PASSER
         if (
             want_furt
             and not has_6_1_enrac
             and out.decision_type == DEC_ENRACINEMENT_6_1
-            and "PASSER" in out.options
+            and (("PASSER",) in out.options or "PASSER" in out.options)
             and len(out.options) >= 2
         ):
+            pass_opt: Any = ("PASSER",) if ("PASSER",) in out.options else "PASSER"
             chosen_rt = chooser(state, out)
-            if chosen_rt != "PASSER":
+            if chosen_rt != pass_opt:
                 has_6_1_enrac = True
                 s_rt_yes = state.clone()
                 apply_choice(s_rt_yes, chosen_rt)
                 s_rt_no = state.clone()
-                apply_choice(s_rt_no, "PASSER")
+                apply_choice(s_rt_no, pass_opt)
                 dv_6_1_enrac = _paired_eval(s_rt_yes, s_rt_no, 950_000, 61, 73)
                 apply_choice(state, chosen_rt)
                 continue
@@ -2048,7 +2037,7 @@ run_v6_5_causal_forks_on_config = run_v6_4_causal_forks_on_config
 
 
 # ---------------------------------------------------------------------------
-# Plans exhaustifs v6.2 sur les 197 Assises Canoniques Diédrales (Lot 0 & Canon 0)
+# Plans exhaustifs sur les 197 Assises Diédrales & les 394 Assises Orientées V8
 # ---------------------------------------------------------------------------
 
 CANONICAL_PEUPLES_ORDER_197: tuple[str, ...] = ("H", "E", "M", "R", "O", "I")
@@ -2079,13 +2068,31 @@ BENCHMARK_ASSISE_KEYS: tuple[str, ...] = (
 
 @dataclass(frozen=True, slots=True)
 class CanonicalAssise:
-    """Assise diédrale canonique v6.2 (isomorphe à `docs/explorer_v6_2.js`)."""
+    """Assise diédrale canonique (197 assises invariantes par rotation et réflexion)."""
 
     index: int  # 1..197
     n_players: int  # 3..6
     key: str  # ex. "N3-HEI", "N6-HEMROI"
     composition_key: str  # sous-ensemble non ordonné canonique (42 compositions)
     peuples: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class OrientedAssiseV8:
+    """Assise cyclique orientée V8 (394 assises groupées en 197 paires chirales DIRECT / MIROIR)."""
+
+    index: int  # 1..394
+    pair_id: int  # 1..197
+    orientation: str  # "DIRECT" | "MIROIR"
+    n_players: int  # 3..6
+    key: str  # ex. "N3-HEI" (DIRECT) / "N3-HIE" (MIROIR)
+    mirror_key: str
+    dihedral_key: str
+    composition_key: str
+    peuples: tuple[str, ...]
+    nb_animaux: int
+    nb_oniriques: int
+    has_insectes: bool
 
 
 def canonicalize_dihedral_assise(peuples: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
@@ -2101,6 +2108,22 @@ def canonicalize_dihedral_assise(peuples: tuple[str, ...]) -> tuple[str, tuple[s
             if best_rank is None or rk < best_rank:
                 best_rank = rk
                 best = rot
+    assert best is not None
+    return (f"N{n}-{''.join(best)}", best)
+
+
+def canonicalize_cyclic_oriented_assise(peuples: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
+    """Retourne `(oriented_key, oriented_seq)` invariant par rotation cyclique SEULE (respecte la chiralité V8)."""
+    n = len(peuples)
+    assert 3 <= n <= 6
+    best: tuple[str, ...] | None = None
+    best_rank: tuple[int, ...] | None = None
+    for shift in range(n):
+        rot = peuples[shift:] + peuples[:shift]
+        rk = tuple(_CANON_RANK_197[p] for p in rot)
+        if best_rank is None or rk < best_rank:
+            best_rank = rk
+            best = rot
     assert best is not None
     return (f"N{n}-{''.join(best)}", best)
 
@@ -2131,6 +2154,96 @@ def enumerate_197_canonical_assises() -> tuple[CanonicalAssise, ...]:
                 global_idx += 1
     assert len(out) == 197
     return tuple(out)
+
+
+def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
+    """Énumère exactement les 394 assises orientées V8 (40 à 3J, 90 à 4J, 144 à 5J, 120 à 6J), en 197 paires chirales."""
+    base_197 = enumerate_197_canonical_assises()
+    out: list[OrientedAssiseV8] = []
+    idx_394 = 1
+    seen_keys: set[str] = set()
+    for base in base_197:
+        d_key, d_seq = canonicalize_cyclic_oriented_assise(base.peuples)
+        m_key, m_seq = canonicalize_cyclic_oriented_assise(tuple(reversed(base.peuples)))
+        assert d_key != m_key, f"Collision chirale impossible à N >= 3 : {d_key}"
+        assert d_key not in seen_keys and m_key not in seen_keys
+        seen_keys.add(d_key)
+        seen_keys.add(m_key)
+
+        nb_a = sum(1 for p in d_seq if p in ANIMAUX_SAUVAGES)
+        nb_o = sum(1 for p in d_seq if p in PEUPLES_ONIRIQUES)
+        has_i = "I" in d_seq
+
+        out.append(
+            OrientedAssiseV8(
+                index=idx_394,
+                pair_id=base.index,
+                orientation="DIRECT",
+                n_players=base.n_players,
+                key=d_key,
+                mirror_key=m_key,
+                dihedral_key=base.key,
+                composition_key=base.composition_key,
+                peuples=d_seq,
+                nb_animaux=nb_a,
+                nb_oniriques=nb_o,
+                has_insectes=has_i,
+            )
+        )
+        idx_394 += 1
+        out.append(
+            OrientedAssiseV8(
+                index=idx_394,
+                pair_id=base.index,
+                orientation="MIROIR",
+                n_players=base.n_players,
+                key=m_key,
+                mirror_key=d_key,
+                dihedral_key=base.key,
+                composition_key=base.composition_key,
+                peuples=m_seq,
+                nb_animaux=nb_a,
+                nb_oniriques=nb_o,
+                has_insectes=has_i,
+            )
+        )
+        idx_394 += 1
+    assert len(out) == 394
+    return tuple(out)
+
+
+ALL_394_ORIENTED_ASSISES: tuple[OrientedAssiseV8, ...] = enumerate_394_oriented_assises()
+
+
+def build_plan_v8_blanc_394(
+    reps_per_assise: int = 16,
+    *,
+    exp_seed: int = 20260800,
+    max_revision_passes: int = 4,
+    continue_after_early_victory: bool = True,
+) -> tuple[tuple[OrientedAssiseV8, GameConfig], ...]:
+    """Plan exhaustif `V8-C6-Blanc` (Double Horizon T8, 30 tuiles neutres) sur les 394 assises orientées.
+
+    Les deux membres d'une paire chirale `(DIRECT, MIROIR)` partagent exactement les mêmes `rep_id`
+    par `pair_id` pour mesurer l'écart de chiralité en variables aléatoires communes (CRN).
+    """
+    assert reps_per_assise >= 1
+    plan: list[tuple[OrientedAssiseV8, GameConfig]] = []
+    for assise in ALL_394_ORIENTED_ASSISES:
+        for rep in range(reps_per_assise):
+            rep_id = assise.pair_id * 1000 + rep
+            cfg = GameConfig(
+                n_players=assise.n_players,
+                mode=4,
+                peuples=assise.peuples,
+                exp_seed=exp_seed,
+                rep_id=rep_id,
+                max_revision_passes=max_revision_passes,
+                tile_profiles=LOT0_NEUTRE_PROFILES,
+                continue_after_early_victory=continue_after_early_victory,
+            )
+            plan.append((assise, cfg))
+    return tuple(plan)
 
 
 def build_plan_lot0_197(

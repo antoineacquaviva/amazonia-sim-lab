@@ -1,5 +1,5 @@
 // =========================================================================
-// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v7.0.0 · Changelog aligné v7.0)
+// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v8.0.0 · Changelog aligné v8.0)
 // NE PAS ÉDITER À LA MAIN : exécuter `uv run python scripts/build_studio_artifacts.py`.
 // =========================================================================
 const PEUPLES = {
@@ -17,7 +17,7 @@ const PEUPLES = {
     "nom": "Reptiles",
     "famille": "Animal Sauvage (Gardien)",
     "categorie": "ANIMAL_SAUVAGE",
-    "accessoire_mode": "PROGRESSIF_TUILES",
+    "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-emerald-100 text-emerald-900 border-emerald-300",
     "icon": "🐍"
   },
@@ -41,10 +41,10 @@ const PEUPLES = {
   },
   "E": {
     "code": "E",
-    "nom": "Entités Magiques",
+    "nom": "Entités",
     "famille": "Onirique (Rêve)",
     "categorie": "ONIRIQUE",
-    "accessoire_mode": "PROGRESSIF_TUILES",
+    "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-purple-100 text-purple-900 border-purple-300",
     "icon": "✨"
   },
@@ -53,7 +53,7 @@ const PEUPLES = {
     "nom": "Insectes",
     "famille": "Symbiotique (Essaim)",
     "categorie": "ESSAIM",
-    "accessoire_mode": "PROGRESSIF_TUILES",
+    "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-lime-100 text-lime-900 border-lime-300",
     "icon": "🐜"
   }
@@ -195,55 +195,47 @@ const TOPOLOGIES_PISTE_SPEC = {
     ],
     "somme": 11,
     "arbres_par_rayon": 11,
-    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v7.0)"
+    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Dernier Rempart dynamique V8)"
   }
 };
 
 const CHASSIS_AXES_SPEC = [
   {
-    "key": "Reglette_Profile",
+    "key": "Piste_Fumee_Cigare",
     "num": 1,
-    "label": "1. Profil de Réglette des Tactiques (1–6)",
-    "defaultVal": "PROFIL_A_V7",
-    "locked": false,
+    "label": "1. Piste fixe La fumée du cigare (6 colonnes)",
+    "defaultVal": "FUMEE_CIGARE_V8_FIXE",
+    "locked": true,
     "options": [
       {
-        "val": "PROFIL_A_V7",
-        "text": "Profil A (défaut v7.0) : 1/4 Sur place · 2/5 Derrière · 3/6 Devant (+ avancée)"
-      },
-      {
-        "val": "PROFIL_B_MEDIAN",
-        "text": "Profil B (médian) : 1/4 Sur place · 2/5 Devant (+ avancée) · 3/6 Derrière"
-      },
-      {
-        "val": "PROFIL_C_V65",
-        "text": "Profil C (historique) : 1/4 Devant (+ avancée) · 2/5 Sur place · 3/6 Derrière"
+        "val": "FUMEE_CIGARE_V8_FIXE",
+        "text": "1 Enfoncement · 2 Incursion (↻) · 3 Revers (+1) · 4 Pilonnage (+1) · 5 Incursion (↺) · 6 Pilonnage (+1) (Scellé · V8.0)"
       }
     ]
   },
   {
     "key": "Profil_Piste",
     "num": 2,
-    "label": "2. Profil de Piste & Dotation Seuil Imprimé",
+    "label": "2. Topologie des Rayons & Dernier Rempart",
     "defaultVal": "P5_12233",
     "locked": true,
     "options": [
       {
         "val": "P5_12233",
-        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Standard unique v7.0)"
+        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Coupe rase sur Dernier Rempart · V8.0)"
       }
     ]
   },
   {
-    "key": "Offset_Seuil_Parade",
+    "key": "Structure_Trois_Actes",
     "num": 3,
-    "label": "3. Décalage du Seuil de Parade",
-    "defaultVal": 0,
+    "label": "3. Piste des Tours en 3 Actes & 2 Bascules",
+    "defaultVal": "TROIS_ACTES_V8",
     "locked": true,
     "options": [
       {
-        "val": 0,
-        "text": "Offset 0 — Zéro modificateur de rang, Bleus actifs en tous modes (Verrouillé · v7.0)"
+        "val": "TROIS_ACTES_V8",
+        "text": "Acte 1 Confrontation (T1) · Acte 2 Le Patron (T2–5) · Acte 3 L'Assaut (T6–8 : 1 dé + 2 bonus) (Scellé · V8.0)"
       }
     ]
   },
@@ -256,45 +248,45 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": "BULLDOZER_P2_ABATTEUSE_P3",
-        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Standard unique v7.0)"
+        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Scellé · V8.0)"
       }
     ]
   },
   {
-    "key": "Role_Abatteuse_Fin_De_Piste",
+    "key": "Mode_Catalogue_Tuiles",
     "num": 5,
-    "label": "5. Rôle de l’Abatteuse (coupe sans Souches)",
-    "defaultVal": "STANDARD_COUPE_ARBRE",
+    "label": "5. Catalogue des 30 Tuiles (Phase Cœur à blanc)",
+    "defaultVal": "V8_C6_BLANC",
     "locked": true,
     "options": [
       {
-        "val": "STANDARD_COUPE_ARBRE",
-        "text": "Coupe tous les Arbres debout en Souches, 0 Souche retirée (Verrouillé · v7.0)"
+        "val": "V8_C6_BLANC",
+        "text": "V8-C6-Blanc : 30 tuiles neutres (icônes imprimées et versos Repousse actifs, 0 texte Recto)"
       }
     ]
   }
 ];
 
 const MODULE_ESSAIM_REGLES_NATIVES = {
-  "deploiement_direct_production": {
-    "nom": "Déploiement direct à la Production",
-    "fenetre": "PRODUCTION",
-    "texte": "Chaque Nid portant ≥ 1 Défenseur (posture inchangée) produit +1 Insecte (0–1 présent) ou +2 Insectes (≥ 2 présents) ; chaque Insecte ainsi créé est immédiatement posé au choix sur ce Nid, sur une parcelle adjacente de son rayon (en sautant les Routes), ou — si ce Nid occupe la dernière parcelle survivante de son rayon (ou via M5) — sur un rang 1–6 de la Réglette ; puis le pouvoir propre du Nid s’applique et l’icône Insecte s’allume."
+  "essaim_fondateur_circuit_ferme": {
+    "nom": "Essaim fondateur en circuit fermé (5 Insectes)",
+    "fenetre": "MISE_EN_PLACE_ET_PERMANENT",
+    "texte": "2 Insectes posés sur le rayon I à la mise en place + 3 en réserve publique (en forêt + réserve = 5). Un Insecte en jeu occupe une parcelle survivante de forêt, persiste au Ménage, au passage d'une machine, au démontage ou à l'Enracinement d'un Nid, et retourne en réserve dès qu'il est défaussé ou que sa parcelle devient une Route."
   },
-  "amorcage_natif": {
-    "nom": "Amorçage natif de l’Essaim",
-    "fenetre": "PERMANENT",
-    "texte": "Si un effet de tuile déplace ou prélève un Insecte en jeu alors qu’aucun Insecte n’est sur le plateau, prenez 1 Insecte dans la réserve de l’Essaim."
+  "eclosion_autonome": {
+    "nom": "Éclosion autonome (Temps 3a)",
+    "fenetre": "OUVERTURE_TEMPS_3A",
+    "texte": "Dans l'ordre choisi par I, chaque Nid actif en forêt Pond 1 Insecte sur sa propre parcelle ou sur une parcelle survivante adjacente de son rayon (Routes sautées), résout sa fenêtre Éclosion éventuelle, puis allume Insecte."
   },
-  "demenagement_unifie_nid": {
-    "nom": "Déménagement unifié d’un Nid",
-    "fenetre": "PERMANENT",
-    "texte": "Tout Nid déplacé par une tuile emporte simultanément tous les Défenseurs et tous les Insectes de sa parcelle."
+  "harcelement_ordre_libre": {
+    "nom": "Harcèlement en ordre libre (Temps 3b)",
+    "fenetre": "OUVERTURE_TEMPS_3B",
+    "texte": "Dans l'ordre librement choisi par I, pour toute machine active non encore harcelée dont la parcelle occupée porte ≥ 1 Insecte, I peut défausser en réserve 1 Insecte de cette parcelle pour décaler le marqueur de cette machine de −1 ou +1 colonne (borné à 1..6, max 1 Harcèlement par machine active et par tour), en allumant Insecte après chaque Harcèlement."
   },
-  "deviation_reglette": {
-    "nom": "Déviation de dé (±1)",
-    "fenetre": "OUVERTURE",
-    "texte": "À l’ouverture des paravents, défaussez 1 Insecte posé sur le rang d’une machine mobile active pour décaler son dé de −1 ou +1 rang (borné à 1..6, au plus 1 déviation par machine mobile et par tour), en allumant l’icône Insecte à chaque déviation."
+  "parade_et_enracinement_nid": {
+    "nom": "Parade d'appoint & Enracinement en joker dual",
+    "fenetre": "ATTAQUES_ET_ACCALMIE",
+    "texte": "En Parade classique, l'Essaim défausse max(0, Seuil − Défenseurs) Insectes de la parcelle ciblée. À l'Accalmie (Tours 1–7), I peut Enraciner 1 Nid actif en faisant rentrer en main 1 Défenseur debout situé sur la parcelle même de ce Nid : un Nid en Repousse compte à hauteur de min(1, N_rep) à la fois dans Le Sommeil du Patron et dans L'Éveil de la Forêt."
   }
 };
 
@@ -3984,6 +3976,34 @@ const CATALOGUE_TUILES = {
 };
 
 const VERSION_CHANGELOG = [
+  {
+    "version": "v8.0",
+    "date": "2026-12-08",
+    "titre": "Refonte maîtresse Cœur V8 (Chantiers 1 à 6) : Dernier Rempart, Piste fixe chirale, 3 Actes, 6 Peuples natifs T1 & Cœur à blanc",
+    "resume": "Fusion consolidée des Chantiers 1 à 6 : piste fixe La fumée du cigare (Enfoncement, Incursions ↻/↺ créant 394 assises orientées, Revers, Pilonnages à Seuil +1), Dernier Rempart dynamique à Coupe rase, Frappe à blanc, 3 Actes (Confrontation T1, Le Patron T2–5, L'Assaut T6–8 à 1 dé + 2 tirages bonus et frappe jumelée), Le Patron plafonné à 1 tuile démontée avec figurine posée devant le paravent, Défausse du tour et zéro fouille du sac, 6 Peuples actifs dès la mise en place (Duel mono-face, Croc fondateur agile à 1 pion debout, Oiseaux à pioche commune + 2 dés T1–T8 + Vigie de Ralliement, Chamanes universels dès 2.1 Tambour(2)/Chant Passe-Muraille, 3 Altérations fermées avec Envoûtement, 5 Insectes fermés à Harcèlement libre), Inhalation / Enracinement avec joker Nid commun min(1, N_rep), 6 Verbes, 4 Fenêtres et 30 tuiles neutres (V8-C6-Blanc).",
+    "deltas": [
+      {
+        "domaine": "Piste fixe La fumée du cigare, Dernier Rempart & Chiralité (394 assises)",
+        "avant": "Piste permutée à jetons de puissance recto-verso et immobilisation de fin de rayon.",
+        "apres": "6 colonnes fixes (Enfoncement 1, Incursion 2 ↻, Revers 3, Pilonnage 4, Incursion 5 ↺, Pilonnage 6), Seuil = gravé + 1_{3,4,6}, Coupe rase sur le Dernier Rempart dynamique, Débordements orientés ↻/↺ (394 assises orientées), rabattement Sur place et Frappe à blanc."
+      },
+      {
+        "domaine": "Piste des Tours en 3 Actes, Défausse du tour & Le Patron plafonné",
+        "avant": "2 périodes de 4 tours et inspection multi-démontages avec extraction dans le sac.",
+        "apres": "Acte 1 Confrontation (T1 sans Patron), Acte 2 Le Patron (T2–5, 2 dés cachés sous paravent), Acte 3 L'Assaut (T6–8 : 1 seul dé hors O, frappe jumelée du Patron et 2 tirages bonus au max(2d6)) ; zéro fouille du sac, Défausse du tour ouverte, sanction plafonnée à 1 tuile active et figurine posée devant le paravent dès le 1er Arbre abattu."
+      },
+      {
+        "domaine": "Six Peuples natifs dès le Tour 1 & Circuits fermés sans dette mémoire",
+        "avant": "Trois accessoires progressifs dépendant des tuiles et pions retenus hors main après construction.",
+        "apres": "Duel mono-face (M), Croc fondateur agile à 1 Défenseur debout sur tout rayon (R), 2 dés T1–T8 + Vigie fin Étape 1 ouvrant le Ralliement 2.1 (O), Chamanes universels dès 2.1 avec Tambour=2 et Chant Passe-Muraille (H), 3 Altérations fermées avec fondatrice et Envoûtement (E), 5 Insectes fermés avec fondateurs, Éclosion et Harcèlement libre (I), et retour immédiat en main hors forêt."
+      },
+      {
+        "domaine": "Victoires anticipées unifiées, 4 Fenêtres & Cœur à blanc (V8-C6-Blanc)",
+        "avant": "30 tuiles textuelles de génération antérieure et conditions de clôture séparées sans joker Nid.",
+        "apres": "Inhalation en colonne 1 (Rêves) et Enracinement à l'Accalmie (Gardiens inclinés et Nids), joker Nid min(1, N_rep) commun au Sommeil (o+1) et à l'Éveil (A+1 et 0 Percée), interface stricte « une famille, une fenêtre » (Icône, Éclosion, Rêve, Loi passive), 6 Verbes officiels et catalogue V8-C6-Blanc (30 tuiles neutres conservant icônes et versos Repousse) pour calibrer le Chantier Tuiles."
+      }
+    ]
+  },
   {
     "version": "v7.0",
     "date": "2026-11-29",
