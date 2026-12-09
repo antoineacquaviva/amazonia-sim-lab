@@ -58,7 +58,7 @@ if [[ "${QUOTE_ONLY}" -eq 1 ]]; then
 fi
 
 echo "=== Synchronisation Git & Devis Campagne #2 (Audit Simplicité & Légèreté V8.1) ==="
-git pull --ff-only origin main
+git pull --rebase --autostash origin main
 
 EXTRA_ARGS=()
 if [[ -n "${RESUME_ID}" ]]; then
@@ -85,3 +85,8 @@ else
     --workers "${WORKERS}" \
     "${EXTRA_ARGS[@]}"
 fi
+
+echo ""
+echo "=== Dossier IA prêt (Campagne #2) ==="
+echo "- exports_ia/DOSSIER_IA_campagne_v8_1_audit_simplicite_legerete.md"
+echo "- exports_ia/DONNEES_COMPLETES_campagne_v8_1_audit_simplicite_legerete.json"

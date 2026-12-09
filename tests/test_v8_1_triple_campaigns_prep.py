@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 from pathlib import Path
 from typing import Any
 
+from campaigns.ai_bundle import write_ai_analysis_bundle
 from campaigns.reporting import (
     build_executive_digest,
     estimate_campaign_cost_and_duration,
@@ -29,6 +31,7 @@ from campaigns.v81_simplicity_audit import (
 )
 from campaigns.worker_main import resolve_manifest_plan
 from run_campaign import _upsert_digest_index_entry
+from scripts_cloud.publish_digest import publish_campaign_digest
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFESTS_DIR = ROOT / "campaigns" / "manifests"
@@ -261,3 +264,57 @@ def test_concurrent_digest_index_upsert_idempotent(tmp_path: Path) -> None:
     ids = [d["id"] for d in obj["digests"]]
     assert ids == ["camp_2", "camp_3", "camp_1"]
     assert obj["digests"][0]["total_games"] == 222
+
+
+def test_google_drive_disabled_by_default_and_ai_bundle_complete(tmp_path: Path) -> None:
+    sig = inspect.signature(publish_campaign_digest)
+    assert sig.parameters["upload_drive"].default is False
+
+    sample_digest = _dummy_campaign_digest(
+        "campagne_test_ai_bundle",
+        extra={
+            "active_core_rules": {"should_be_stripped": True},
+            "tested_tiles_rules": [{"slot": "G1"}],
+            "consignes_restitution_auteur": {"should_be_stripped": True},
+            "difficulty_audit": {"n_assises": 1, "n_games": 4},
+        },
+    )
+    stage_digest = _dummy_campaign_digest(
+        "stage_01_ref",
+        extra={
+            "active_core_rules": {"should_be_stripped": True},
+            "referentiel_v80": {"ok": True},
+        },
+    )
+    md_path, json_path = write_ai_analysis_bundle(
+        campaign_name="suite_test_ai_bundle",
+        manifest={"campaign_name": "suite_test_ai_bundle", "rules_preset": "V8_1"},
+        digest=sample_digest,
+        report_markdown="# Rapport Test\n\nContenu détaillé.",
+        out_dir=tmp_path,
+        stage_digests=[("01_ref", stage_digest)],
+        stage_markdowns=[("01_ref", "## Étape 01\n\nDétails étape.")],
+    )
+    assert md_path.exists() and json_path.exists()
+
+    md_raw = md_path.read_bytes()
+    json_raw = json_path.read_bytes()
+    assert not md_raw.startswith(b"\xef\xbb\xbf") and b"\r\n" not in md_raw
+    assert not json_raw.startswith(b"\xef\xbb\xbf") and b"\r\n" not in json_raw
+
+    parsed = json.loads(json_raw.decode("utf-8"))
+    assert "campaign_brief" in parsed
+    assert len(parsed["campaign_brief"]["analysis_questions"]) >= 3
+    assert "metrics_dictionary" in parsed
+    assert "manifest" in parsed
+    assert "active_core_rules" not in parsed["results"]
+    assert "tested_tiles_rules" not in parsed["results"]
+    assert "difficulty_audit" in parsed["results"]
+    assert "01_ref" in parsed["stages_full_results"]
+    assert "active_core_rules" not in parsed["stages_full_results"]["01_ref"]
+
+    md_txt = md_raw.decode("utf-8")
+    assert "DONNEES_COMPLETES_suite_test_ai_bundle.json" in md_txt
+    assert "regles_coeur_v8_1.md" in md_txt
+    assert "Détail complet par étape" in md_txt
+    assert "## Étape 01" in md_txt

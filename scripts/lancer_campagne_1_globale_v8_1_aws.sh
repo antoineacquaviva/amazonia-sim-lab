@@ -53,7 +53,7 @@ if ! command -v pypy3 >/dev/null 2>&1 && ! command -v pypy3.11 >/dev/null 2>&1; 
 fi
 
 echo "=== Synchronisation Git & Devis Campagne #1 (AWS ${WORKERS} workers PyPy 3.11) ==="
-git pull --ff-only origin main
+git pull --rebase --autostash origin main
 uv run python run_campaign.py "${MANIFEST}" --backend local --workers "${WORKERS}" --tasks 4 --quote-only
 
 EXTRA_ARGS=()
@@ -69,3 +69,8 @@ uv run python run_campaign.py "${MANIFEST}" \
   --tasks 4 \
   --workers "${WORKERS}" \
   "${EXTRA_ARGS[@]}"
+
+echo ""
+echo "=== Dossier IA prêt (Campagne #1) ==="
+echo "- exports_ia/DOSSIER_IA_suite_v8_1_evaluation_globale_multicritere.md"
+echo "- exports_ia/DONNEES_COMPLETES_suite_v8_1_evaluation_globale_multicritere.json"

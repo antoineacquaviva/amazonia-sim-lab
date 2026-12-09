@@ -31,6 +31,7 @@ ROOT: Path = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from campaigns.ai_bundle import write_ai_analysis_bundle
 from campaigns.digest_builder import write_digest_and_prompt_files
 from campaigns.modular_analytics import (
     build_assises_197_summary,
@@ -121,9 +122,11 @@ DOCS_DIGESTS_INDEX: Path = DOCS_DIGESTS_DIR / "index.json"
 DOCS_RAPPORTS_DIR: Path = ROOT / "docs" / "rapports"
 DOCS_TRACES_DIR: Path = ROOT / "docs" / "traces"
 DATA_DIGESTS_DIR: Path = ROOT / "data" / "digests"
+EXPORTS_IA_DIR: Path = ROOT / "exports_ia"
 _DEFAULT_DOCS_RAPPORTS_DIR: Path = DOCS_RAPPORTS_DIR
 _DEFAULT_DOCS_TRACES_DIR: Path = DOCS_TRACES_DIR
 _DEFAULT_DATA_DIGESTS_DIR: Path = DATA_DIGESTS_DIR
+_DEFAULT_EXPORTS_IA_DIR: Path = EXPORTS_IA_DIR
 
 
 def _resolve_rapports_dir() -> Path:
@@ -136,6 +139,10 @@ def _resolve_traces_dir() -> Path:
 
 def _resolve_data_digests_dir() -> Path | None:
     return DATA_DIGESTS_DIR if DATA_DIGESTS_DIR != _DEFAULT_DATA_DIGESTS_DIR else None
+
+
+def _resolve_exports_ia_dir() -> Path:
+    return EXPORTS_IA_DIR if EXPORTS_IA_DIR != _DEFAULT_EXPORTS_IA_DIR else ROOT / "exports_ia"
 
 
 def _run(cmd: list[str], *, check: bool = True, capture: bool = False) -> subprocess.CompletedProcess[str]:
@@ -5307,6 +5314,7 @@ def aggregate_campaign_duckdb(
         tested_tiles=tested_tiles,
         varying_tiles=varying_tiles if varying_tiles else None,
         digests_dir=_resolve_data_digests_dir(),
+        legacy_data_copy=False,
         warn_budget=False,
     )
 
@@ -5483,16 +5491,18 @@ def git_commit_and_push(
         except ValueError:
             continue
 
-    own_index_entry: dict[str, Any] | None = None
+    own_index_entries: list[dict[str, Any]] = []
     if DOCS_DIGESTS_INDEX.exists():
         try:
             idx_obj = json.loads(DOCS_DIGESTS_INDEX.read_text(encoding="utf-8"))
             for item in idx_obj.get("digests") or ():
-                if isinstance(item, dict) and item.get("id") == campaign_name:
-                    own_index_entry = dict(item)
-                    break
+                if not isinstance(item, dict):
+                    continue
+                item_id = str(item.get("id", ""))
+                if item_id == campaign_name or item_id.startswith(f"{campaign_name}__"):
+                    own_index_entries.append(dict(item))
         except (OSError, json.JSONDecodeError):
-            own_index_entry = None
+            own_index_entries = []
 
     _run(["git", "add", *rel_paths])
     diff_check = _run(["git", "diff", "--cached", "--quiet"], check=False)
@@ -5506,18 +5516,23 @@ def git_commit_and_push(
     target_branch = (branch_res.stdout or "").strip() or "main"
     idx_rel = DOCS_DIGESTS_INDEX.relative_to(ROOT).as_posix()
 
-    for attempt in range(4):
+    for attempt in range(6):
         push_res = _run(["git", "push", "origin", target_branch], check=False, capture=True)
         if push_res.returncode == 0:
             return
-        if attempt == 3:
+        if attempt == 5:
             raise RuntimeError(
                 f"Échec git push origin {target_branch} après {attempt + 1} tentatives : {push_res.stderr}"
             )
+        time.sleep(0.6 * float(attempt + 1))
         _run(["git", "fetch", "origin", target_branch])
-        reb_res = _run(["git", "rebase", f"origin/{target_branch}"], check=False, capture=True)
+        reb_res = _run(
+            ["git", "rebase", "--autostash", f"origin/{target_branch}"],
+            check=False,
+            capture=True,
+        )
         if reb_res.returncode != 0:
-            if own_index_entry is not None:
+            if own_index_entries:
                 remote_idx = _run(
                     ["git", "show", f"origin/{target_branch}:{idx_rel}"],
                     check=False,
@@ -5525,7 +5540,8 @@ def git_commit_and_push(
                 )
                 if remote_idx.returncode == 0 and remote_idx.stdout:
                     DOCS_DIGESTS_INDEX.write_text(remote_idx.stdout, encoding="utf-8", newline="\n")
-                    _upsert_digest_index_entry(DOCS_DIGESTS_INDEX, own_index_entry)
+                    for entry in reversed(own_index_entries):
+                        _upsert_digest_index_entry(DOCS_DIGESTS_INDEX, entry)
                     _run(["git", "add", idx_rel])
                     cont_res = _run(
                         ["git", "-c", "core.editor=true", "rebase", "--continue"],
@@ -5603,6 +5619,7 @@ def _execute_single_campaign(
     skip_git_push: bool | None = None,
     gcloud_state: dict[str, Any] | None = None,
     print_quote: bool = True,
+    write_ai_bundle: bool = True,
 ) -> dict[str, Any]:
     """Exécute une campagne unitaire (`local`, `cloudrun` ou `batch` Spot avec reprise) et publie ses livrables."""
     resolved_plan = plan if plan is not None else resolve_manifest_plan(manifest)
@@ -5824,6 +5841,22 @@ def _execute_single_campaign(
     ]
     if report_md_path.exists():
         paths_to_stage.append(report_md_path)
+    if write_ai_bundle:
+        report_md_text = (
+            report_md_path.read_text(encoding="utf-8") if report_md_path.exists() else ""
+        )
+        ai_md_path, ai_json_path = write_ai_analysis_bundle(
+            campaign_name=campaign_name,
+            manifest=manifest,
+            digest=final_digest,
+            report_markdown=report_md_text,
+            out_dir=_resolve_exports_ia_dir(),
+        )
+        print(
+            f"Dossier IA complet : {ai_md_path.relative_to(ROOT).as_posix()} ({ai_md_path.stat().st_size} o) "
+            f"+ {ai_json_path.relative_to(ROOT).as_posix()} ({ai_json_path.stat().st_size} o)"
+        )
+        paths_to_stage.extend([ai_md_path, ai_json_path])
     traces_rel = final_digest.get("traces_jsonl_path")
     if isinstance(traces_rel, str) and traces_rel:
         trace_p = Path(traces_rel)
@@ -5979,6 +6012,7 @@ def _execute_campaign_suite(
     gcloud_state: dict[str, Any] = {}
     stages_summary_rows: list[dict[str, Any]] = []
     stage_digests: list[tuple[str, dict[str, Any]]] = []
+    stage_markdowns: list[tuple[str, str]] = []
     all_alerts: list[dict[str, str]] = []
     seen_alert_keys: set[tuple[str, str]] = set()
     all_paths_to_stage: list[Path] = [manifest_path]
@@ -5997,6 +6031,16 @@ def _execute_campaign_suite(
             st_digest = json.loads(Path(str(prev_info["digest_path"])).read_text(encoding="utf-8"))
             st_report_rel = str(prev_info.get("report_md_rel", ""))
             st_paths: list[Path] = []
+            st_md_path = (
+                Path(st_report_rel)
+                if Path(st_report_rel).is_absolute()
+                else (ROOT / st_report_rel)
+            )
+            st_md_text = (
+                st_md_path.read_text(encoding="utf-8")
+                if (st_report_rel and st_md_path.is_file())
+                else ""
+            )
         else:
             st_run_id = f"{suite_run_id}_{_sanitize_gcp_name(st_name, max_len=24)}"
             res = _execute_single_campaign(
@@ -6008,12 +6052,15 @@ def _execute_campaign_suite(
                 skip_git_push=True,
                 gcloud_state=gcloud_state,
                 print_quote=False,
+                write_ai_bundle=False,
             )
             st_digest = res["digest"]
+            st_md_file = Path(res["report_md_path"])
+            st_md_text = st_md_file.read_text(encoding="utf-8") if st_md_file.is_file() else ""
             try:
-                st_report_rel = Path(res["report_md_path"]).resolve().relative_to(ROOT.resolve()).as_posix()
+                st_report_rel = st_md_file.resolve().relative_to(ROOT.resolve()).as_posix()
             except ValueError:
-                st_report_rel = str(res["report_md_path"])
+                st_report_rel = str(st_md_file)
             completed_map[st_name] = {
                 "campaign_name": res["campaign_name"],
                 "run_id": res["run_id"],
@@ -6026,6 +6073,7 @@ def _execute_campaign_suite(
             st_paths = [p for p in res["paths_to_stage"] if p != st_path]
 
         stage_digests.append((st_name, st_digest))
+        stage_markdowns.append((st_name, st_md_text))
         all_paths_to_stage.extend(st_paths)
         st_tot = st_digest.get("totals") or {}
         ng = int(st_tot.get("total_games", 0))
@@ -6276,6 +6324,7 @@ def _execute_campaign_suite(
         suite_name,
         master_payload,
         tested_tiles=(),
+        legacy_data_copy=False,
         warn_budget=False,
     )
     studio_master_digest, studio_index_path = publish_to_studio_digests(
@@ -6290,6 +6339,23 @@ def _execute_campaign_suite(
     )
     if master_report_path.exists():
         all_paths_to_stage.append(master_report_path)
+    master_md_text = (
+        master_report_path.read_text(encoding="utf-8") if master_report_path.exists() else ""
+    )
+    ai_md_path, ai_json_path = write_ai_analysis_bundle(
+        campaign_name=suite_name,
+        manifest=suite_manifest,
+        digest=master_digest,
+        report_markdown=master_md_text,
+        out_dir=_resolve_exports_ia_dir(),
+        stage_digests=stage_digests,
+        stage_markdowns=stage_markdowns,
+    )
+    print(
+        f"Dossier IA complet (Suite) : {ai_md_path.relative_to(ROOT).as_posix()} ({ai_md_path.stat().st_size} o) "
+        f"+ {ai_json_path.relative_to(ROOT).as_posix()} ({ai_json_path.stat().st_size} o)"
+    )
+    all_paths_to_stage.extend([ai_md_path, ai_json_path])
 
     if not args.skip_git_push:
         git_commit_and_push(

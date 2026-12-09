@@ -729,10 +729,10 @@ def publish_campaign_digest(
     tested_tiles: list[str] | tuple[tuple[str, str], ...] | None = None,
     digests_dir: Path | None = None,
     push_gcs: bool = True,
-    upload_drive: bool = True,
+    upload_drive: bool = False,
     copy_clip: bool = True,
 ) -> dict[str, Any]:
-    """Génère `digest_<nom>.json` + `PROMPT_GEMINI_<nom>.md` et exécute les 3 livraisons."""
+    """Génère `digest_<nom>.json` + `PROMPT_GEMINI_<nom>.md` (Google Drive désactivé par défaut)."""
     out_dir = digests_dir if digests_dir is not None else DEFAULT_DIGESTS_DIR
     slug = campaign_slug.strip()
     slug = slug.removeprefix("digest_")
@@ -781,6 +781,8 @@ def publish_campaign_digest(
             f"• [1/3] Google Drive  : {drive_info.get('message')}\n"
             f"        (Secours mobile 1-Tap actif ci-dessous)"
         )
+    else:
+        print("• [1/3] Google Drive  : Désactivé (économie tokens & export local).")
     print(f"• [2/3] Page Mobile   : {mobile_info['local_html']} -> {mobile_info['gcs_uri']}")
     print(f"        Lien mobile   : {mobile_info['mobile_url']}")
     print(f"        URL signée 7j : {mobile_info['sign_url_command']}")
@@ -804,7 +806,7 @@ def publish_campaign_digest(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Génère et publie un bilan de campagne auto-portant vers Gemini Mobile & PC."
+        description="Exécute un manifeste et génère un bilan auto-portant (Google Drive désactivé par défaut)."
     )
     parser.add_argument(
         "--campaign",
@@ -819,14 +821,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--no-drive",
         action="store_true",
-        help="Ne pas tenter l'upload Google Drive.",
+        help="Compatibilité ascendante : Google Drive est déjà désactivé par défaut.",
+    )
+    parser.add_argument(
+        "--upload-drive",
+        action="store_true",
+        help="Activer explicitement le téléversement vers Google Drive (désactivé par défaut).",
     )
     args = parser.parse_args(argv)
 
     publish_campaign_digest(
         args.campaign,
         push_gcs=not args.no_gcs,
-        upload_drive=not args.no_drive,
+        upload_drive=bool(args.upload_drive and not args.no_drive),
     )
     return 0
 
