@@ -496,7 +496,8 @@ def _resolve_step2_b3(
                         obs_s, cfg, bel_s, legal_1, is_first=True, salt_base=210 + current_tick
                     )
                     if (
-                        cfg.accessories_enabled
+                        not cfg.is_v81
+                        and cfg.accessories_enabled
                         and cfg.peuples[s] == "H"
                         and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
                     ):

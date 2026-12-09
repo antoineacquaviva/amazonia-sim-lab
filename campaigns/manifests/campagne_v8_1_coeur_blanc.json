@@ -1,0 +1,51 @@
+{
+  "schema_version": "8.1.0",
+  "campaign_name": "campagne_v8_1_coeur_blanc",
+  "description": "Campagne intégrale du Cœur V8.1 scellé à Tuiles Neutres (V8.1-Blanc : 30 tuiles sans texte recto, icônes imprimées et versos de Repousse préservés) sur les 394 assises orientées (197 paires chirales 3J-6J), en Double Horizon systématique T8, couvrant l'échelle B0..B3, le triptyque de postures B2 / B_COURSE / B_PREPA, les 5 ablations chirurgicales, les 3 sondes §5 (Duel entrée seule, Croc 2 Défenseurs, Sans Ralliement) et la cartographie Pré-Chantier Tuiles des 30 emplacements (G1..G15, R1..R10, M1..M5)",
+  "mode": 4,
+  "seed": 20261209,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "ALL_394_ORIENTED_ASSISES",
+  "reps_per_assise": 4,
+  "bots": ["B0", "B1", "B2", "B_COURSE", "B_PREPA", "B2_OPEN", "B3"],
+  "base_instance": {
+    "bundle_id": "ALL_NEUTRE"
+  },
+  "rules_preset": "V8_1",
+  "continue_after_early_victory": true,
+  "b3_config": {
+    "reps_cap_per_table": 1,
+    "n_determinizations": 2,
+    "max_determinizations": 2,
+    "max_candidates": 3,
+    "horizon_turns": 1
+  },
+  "referentiel_v80": {
+    "enabled": true,
+    "include_postures": true,
+    "include_surgical_ablations": true,
+    "include_b0_b1_b3_ladder": true,
+    "include_probes": true,
+    "include_dilemma_scan": true,
+    "ablation_reps_cap": 1,
+    "probe_reps_cap": 1,
+    "gardien_reve_rollouts": 0,
+    "dilemma_rollouts": 1,
+    "max_dilemmas_per_game": 1
+  },
+  "include_full_tile_metrics": true,
+  "include_v6_audit_blocks": true,
+  "include_v64_ockham_audit": true,
+  "extract_remarkable_traces": {
+    "enabled": true,
+    "max_games": 18
+  },
+  "spot_resilience": {
+    "workers": 2,
+    "tasks": 6,
+    "checkpoint_every": 30
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

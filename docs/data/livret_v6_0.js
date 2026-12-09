@@ -1,17 +1,17 @@
 // =========================================================================
-// data/livret_v6_0.js — Livret de Règles Modulaire & Synthèse Cœur (Amazonia V8.0)
+// data/livret_v6_0.js — Livret de Règles Modulaire & Synthèse Cœur (Amazonia V8.1)
 // Architecture modulaire (Tronc commun + 3 Modules + 6 Peuples actifs T1 + 6 Verbes + 18 Invariants)
 // =========================================================================
 
-const LIVRET_SCHEMA_VERSION = "8.0.0";
+const LIVRET_SCHEMA_VERSION = "8.1.0";
 
 const REGLES_COEUR_SYNTHESE = {
-  "schema_version": "8.0.0",
-  "but_et_format": "Jeu coopératif asymétrique à communication muette (3 à 6 joueurs parmi Mammifères, Reptiles, Oiseaux, Humains, Entités, Insectes ; 8 tours maximum découpés en 3 Actes : Acte 1 La Confrontation au Tour 1, Acte 2 Le Patron aux Tours 2 à 5, Acte 3 L'Assaut aux Tours 6 à 8). Objectif commun : maximiser le nombre et le pourcentage d'Arbres encore debout à la fin de la partie (après application des versos Repousse) ou remporter dès les Tours 1 à 7 l'une des deux victoires anticipées (Le Sommeil du Patron ou L'Éveil de la Forêt, voire les deux simultanément). Matériel fini recto-verso : 11 × N pions uniques Arbre debout / Souche sur 5 parcelles 1 - 2 - 2 - 3 - 3, Dernier Rempart dynamique à Coupe rase, piste fixe La fumée du cigare à 6 colonnes orientant 394 assises (197 paires chirales).",
+  "schema_version": "8.1.0",
+  "but_et_format": "Jeu coopératif asymétrique à communication muette (3 à 6 joueurs parmi Mammifères, Reptiles, Oiseaux, Humains, Entités, Insectes ; 8 tours maximum découpés en 3 Actes : Acte 1 La Confrontation au Tour 1, Acte 2 Le Patron aux Tours 2 à 5, Acte 3 L'Assaut aux Tours 6 à 8). Objectif commun : maximiser le nombre et le pourcentage d'Arbres encore debout à la fin de la partie (après application des versos Repousse) ou remporter dès les Tours 1 à 7 l'une des deux victoires anticipées (Le Sommeil du Patron ou L'Éveil de la Forêt, voire les deux simultanément). Matériel fini recto-verso : 11 × N pions uniques Arbre debout / Souche sur 5 parcelles 1 - 2 - 2 - 3 - 3, Dernier Rempart dynamique à Coupe rase, Abatteuse en miroir retirant 1 Souche hors Dernier Rempart, piste fixe La fumée du cigare à 6 colonnes orientant 394 assises (197 paires chirales).",
   "six_verbes_du_coeur": {
     "Reculer": "Déplacer 1 machine d'1 parcelle survivante vers la bordure (Routes sautées) ; sans effet s'il n'en existe aucune.",
-    "Étouffer": "Retirer le marqueur d'engagement d'1 machine active de La fumée du cigare (jeton vers la Défausse du tour, dé rendu au joueur visité par Le Patron) : elle ne frappe ni n'avance durant le tour en cours.",
-    "Altérer": "Poser 1 jeton de la Réserve d'Altération sur 1 machine en forêt qui n'en porte pas encore (ignoré si la Réserve est vide ou sans cible ; agit à son prochain Engagement au Temps 1c).",
+    "Étouffer": "Retirer le marqueur d'engagement d'1 machine active de La fumée du cigare (jeton vers la Défausse du tour, dé rendu au joueur visité par Le Patron) : elle ne frappe ni n'avance durant le tour en cours (une machine altérée étouffée conserve son jeton d'Altération).",
+    "Altérer": "Poser 1 jeton de la Réserve d'Altération sur 1 machine en forêt qui n'en porte pas encore (ignoré si la Réserve est vide ou sans cible ; déclenche la Marche arrière lors de sa prochaine attaque à l'Étape 5).",
     "Semer au sac": "Glisser dans le sac opaque 1 jeton Sabotage disponible au Campement, sans allumer d'icône.",
     "Glisser un Rêve": "Déplacer une tuile Rêve vers une colonne libre de Rêve sur La fumée du cigare, en emportant les Défenseurs présents sur elle.",
     "Pondre k": "Placer jusqu'à k Insectes de la réserve de l'Essaim sur une parcelle survivante désignée ; s'il en manque en réserve, I peut prélever chaque Insecte manquant sur une autre parcelle du plateau (sinon le surplus est ignoré)."
@@ -19,27 +19,27 @@ const REGLES_COEUR_SYNTHESE = {
   "quatre_fenetres_tuiles": {
     "Icône": "Gardiens uniquement : à l'allumage de son icône sur La Piste des Gardiens, juste avant d'incliner ce Gardien à 90°.",
     "Éclosion": "Nids uniquement : lors de l'Éclosion du Nid actif au Temps 3a de l'Ouverture (en modifiant ou prolongeant son Pondre 1, sans déplacer le Nid).",
-    "Rêve": "Rêves uniquement : à un seul point de sa fiche au Temps 4 (point 1 Étouffements, point 2 effet unique, ou point 3 Dérive — jamais avant ses Étouffements).",
+    "Rêve": "Rêves uniquement : à un seul point de sa fiche au Temps 4 (point 1 Action, point 2 Fenêtre Rêve, ou point 3 Dérive — jamais avant le point 1).",
     "Loi passive": "Rêves uniquement (max 2 sur 30 tuiles) : active tant que le Rêve occupe une colonne sur La fumée du cigare."
   },
   "principes_transverses": {
     "ordre_universel_et_gouvernance": "Ordre fixe M → R → H → E → I → O ; sur un même rayon, Abatteuse → Bulldozer. Chaque tuile est décidée exclusivement par son Peuple d'origine (gouverneur), chaque décision de rayon par son propriétaire, chaque accessoire par son seul Peuple.",
-    "zero_memoire_et_zero_fouille": "On ne fouille jamais le sac opaque : tout jeton achevé rejoint la Défausse du tour ouverte à côté du sac, et tout jeton d'un rayon rasé pioché à l'Étape 1 ou en tirage bonus est écarté définitivement dans la boîte avec repioche immédiate. Tout état actif est physiquement lisible sur la table (Défenseur couché en forêt, Gardien incliné à 90°, marqueur de Tour incliné à 90°, figurine Le Patron devant le rayon puis devant le paravent).",
-    "principe_unique_sejour_defenseurs": "Hors forêt (frontières, Le Campement, Rêves), un Défenseur n'a aucune posture et rentre immédiatement en main dès que son opération est résolue, démontée ou impossible. En forêt, une Parade classique couche les Défenseurs debout, qui continuent de compter au Seuil pour toutes les frappes suivantes du tour."
+    "zero_memoire_et_zero_fouille": "On ne fouille jamais le sac opaque : tout jeton achevé rejoint la Défausse du tour ouverte à côté du sac, et tout jeton d'un rayon rasé pioché à l'Étape 1 ou en tirage bonus est écarté définitivement dans la boîte avec repioche immédiate. Tout état actif est physiquement lisible sur la table (Gardien incliné à 90°, marqueur de Tour incliné à 90°, figurine Le Patron devant le rayon puis devant le paravent, jeton d'Altération sur machine).",
+    "principe_unique_sejour_defenseurs": "Un Défenseur n'a aucune posture : jamais allongé. Hors forêt (frontières, Le Campement, Rêves à 2 places max), un Défenseur rentre immédiatement en main dès que son opération est résolue, démontée ou impossible. En forêt, dès qu'une frappe ciblant sa parcelle n'est pas interceptée par un Piège, tous les Défenseurs présents sur cette parcelle rentrent immédiatement en main (Parade classique comme Percée) ; seul un Piège les préserve en place."
   },
   "architecture_modulaire": {
-    "tronc_commun": "Forêt finie 11 × N (5 parcelles 1 - 2 - 2 - 3 - 3, Bulldozer sur la parcelle 2 / Abatteuse sur la parcelle 3), Dernier Rempart dynamique (Coupe rase), piste fixe La fumée du cigare (1 Enfoncement · 2 Incursion horaire ↻ · 3 Revers +1 · 4 Pilonnage +1 · 5 Incursion antihoraire ↺ · 6 Pilonnage +1), Frappe à blanc, sac opaque + Défausse du tour + Le Campement (N − 1 Sabotages, 2 places), 3 Actes à 2 bascules matérielles (Case 2 jeton Le Patron, Case 6 retrait du second dé hors Oiseaux), Le Patron plafonné à max 1 tuile par tour avec figurine posée devant le paravent, unicité stricte des Pièges (≤ 1 par parcelle), Accalmie (Tours 1 à 7) et décompte final.",
-    "module_gardiens": "Actif uniquement si A ≥ 1 (au moins un Peuple Animal Sauvage M, R ou O joue ; si A = 0, aucune icône ne s'allume jamais) : La Piste des Gardiens à 6 icônes (Aube : Sabotage, Rêve, Insecte ; Bataille : Piégeage, Parade, Alerte), inclinaison à 90°, Enracinement d'un Gardien incliné à l'Accalmie, accessoires Duel (M), Croc fondateur (R), Vigie et Ralliement (O), et L'Éveil de la Forêt aux Tours 1 à 7 (G_rep + min(1, N_rep) ≥ A + 1 et 0 Percée).",
-    "module_reves": "Actif uniquement si o ≥ 1 (au moins un Peuple Onirique H ou E joue) : Rêves construits à droite sur La fumée du cigare (6, 5…), résolution du Rêve défendu le plus à gauche en 5 points (1. Étouffements avec Tambour=2 + Envoûtement de E ; 2. Fenêtre Rêve ; 3. Dérive obligatoire Passe-Muraille avec Chant ou ordinaire sur colonne dégagée ; 4. Inhalation choisie en colonne 1 ; 5. Retour en main + icône Rêve), entraide universelle des Chamanes, 3 Altérations en circuit fermé, et Le Sommeil du Patron aux Tours 1 à 7 (R_rep + min(1, N_rep) ≥ o + 1).",
-    "module_essaim": "Actif uniquement si les Insectes (I) jouent : 5 Insectes en circuit fermé (2 d'Essaim fondateur sur I + 3 en réserve), 5 Nids, Éclosion autonome (Pondre 1) au Temps 3a, Harcèlement ±1 colonne en ordre libre au Temps 3b, appoint en Parade classique, et Enracinement d'un Nid à l'Accalmie offrant le joker commun min(1, N_rep) pour les deux victoires anticipées."
+    "tronc_commun": "Forêt finie 11 × N (5 parcelles 1 - 2 - 2 - 3 - 3, Bulldozer sur la parcelle 2 / Abatteuse sur la parcelle 3), Dernier Rempart dynamique (Coupe rase), Abatteuse en miroir retirant 1 Souche hors Dernier Rempart (zéro frappe dans le vide), piste fixe La fumée du cigare (1 Enfoncement · 2 Incursion horaire ↻ · 3 Revers +1 · 4 Pilonnage +1 · 5 Incursion antihoraire ↺ · 6 Pilonnage +1), sac opaque + Défausse du tour + Le Campement (N Sabotages au départ, 0 au sac T1, 2 places), 3 Actes à 2 bascules matérielles (Case 2 jeton Le Patron, Case 6 retrait du second dé hors Oiseaux) avec tirages bonus garantis (1 aux T1–5, 2 aux T6–8), Le Patron plafonné à max 1 tuile par tour avec figurine posée devant le paravent, zéro posture des Défenseurs avec Pièges boucliers (≤ 1 par parcelle), Accalmie (Tours 1 à 7) et décompte final.",
+    "module_gardiens": "Actif uniquement si A ≥ 1 (au moins un Peuple Animal Sauvage M, R ou O joue ; si A = 0, aucune icône ne s'allume jamais) : La Piste des Gardiens à 6 icônes (Aube : Sabotage, Rêve, Insecte ; Bataille : Piégeage, Parade, Alerte), inclinaison à 90°, Enracinement d'un Gardien incliné à l'Accalmie, accessoires Duel (M), Croc fondateur (R), Vigie et Ralliement (O), et L'Éveil de la Forêt aux Tours 1 à 7 (G_rep ≥ A + 1 et 0 Percée, sans Nid).",
+    "module_reves": "Actif uniquement si o ≥ 1 (au moins un Peuple Onirique H ou E joue) : Rêves construits exclusivement sur la colonne 6, plafond universel de 2 places par Rêve actif, résolution du Rêve défendu le plus à gauche en 4 points (1. 1 pion = Mode Dérive / 2 pions = Mode Étouffement d'exactement 1 machine active sans dériver + Envoûtement si E est présent, ou bascule en Mode Dérive si 0 machine active ; 2. Fenêtre Rêve ; 3. en Mode Dérive : sortie automatique en Repousse en colonne 1 ou glissement en c − 1 libre de Rêve quelles que soient les machines ; 4. Retour des Défenseurs en main + icône Rêve), 2 Chamanes identiques à entraide universelle dès le 1er pion, 3 Altérations en circuit fermé déclenchant la Marche arrière en Étape 5, et Le Sommeil du Patron aux Tours 1 à 7 (R_rep ≥ o + 1, sans Nid).",
+    "module_essaim": "Actif uniquement si les Insectes (I) jouent : 5 Insectes en circuit fermé (2 d'Essaim fondateur sur I + 3 en réserve), 5 Nids, Éclosion autonome (Pondre 1) au Temps 3a, Harcèlement ±1 colonne en ordre libre au Temps 3b, appoint en Parade classique, et Enracinement d'un Nid à l'Accalmie pour sa face Repousse (sans compter comme joker dans les fins anticipées)."
   },
   "sequence_tour_6_etapes": {
     "etape_1": "Pioche secrète d'1 jeton au sac (jeton de rayon rasé écarté définitivement + repioche ; ordre M → O en pénurie), lancer de 2 dés cachés derrière son paravent aux Actes 1 et 2 (1 seul dé à l'Acte 3 sauf Oiseaux toujours à 2 dés), puis orientation de la Vigie par O en fin de l'Étape 1.",
-    "etape_2": "Pose muette des 2 Défenseurs : 1er pion posé directement face Définitif (son rayon, Ralliement sur le rayon de la Vigie, tuile Recto dont l'accueil est disponible sur ses 2 frontières, Rêve actif ou Le Campement ; H accède à toute la table dès ce 1er pion), puis second pion face Réflexion → Définitif partout (avec Duel de M et clôture à N − 1 + ultime ajustement).",
-    "etape_3": "Paravents encore fermés : constructions obligatoires à 2 Défenseurs dans l'ordre M → O (retour immédiat des 2 bâtisseurs en main), Le Campement à 2 Défenseurs (Sème au sac 1 Sabotage sans icône, les 2 pions rentrent en main), et retour immédiat en main de tout pion isolé (1/2) ou bloqué.",
-    "etape_4": "Ouverture des paravents en 4 Temps : Temps 1 Engagement (1a Le Patron dresse sa figurine et engage les machines disponibles du joueur visité, en frappe jumelée à l'Acte 3 ; 1b 1 tirage bonus aux Tours 1–5 ou 2 tirages bonus aux Tours 6–8 au max de 2 dés ; 1c machines altérées interceptées Reculent d'1 parcelle sans s'engager, autres machines reçoivent leur marqueur d'engagement unique) → Temps 2 Sabotages (Reculer 1 machine locale/voisine + icône Sabotage) → Temps 3 L'Essaim (3a Éclosion Pondre 1 + icône Insecte ; 3b Harcèlement ±1 colonne en ordre libre + icône Insecte) → Temps 4 Rêves défendus en 5 points.",
-    "etape_5": "Attaques des colonnes 1 à 6 (M → O, Abatteuse → Bulldozer) en 9 points : Loi passive, Cible (Débordement sur Dernier Rempart voisin en 2 ↻ / 5 ↺ ou rabattement Sur place) & Seuil = gravé + 1 en colonnes 3/4/6, Frappe à blanc, Protection (Piège → Piégeage ; Défenseurs + Insectes ≥ Seuil → Parade et Défenseurs couchés sur place), Percée (Coupe rase sur Dernier Rempart, Route Forestière, marqueur de Tour à 90°, Alerte), Avancée en 1/2/5 (bloquée entrée et sortie par le Duel), Icône, Sanction Le Patron (max 1 tuile par tour au 1er Arbre abattu + figurine posée devant le paravent), retrait du marqueur vers la Défausse du tour.",
-    "etape_6": "Accalmie (Tours 1 à 7, ≤ 1 action par Peuple : Piège personnel à ≥ 2 Défenseurs debout hors R, Croc agile de R à ≥ 1 Défenseur debout sur n'importe quel rayon, Enraciner 1 Gardien incliné ou 1 Nid actif à 1 Défenseur debout), Bilan (Tours 1–7 Le Sommeil du Patron et/ou L'Éveil de la Forêt avec joker Nid min(1, N_rep) ; Tour 8 décompte final), puis Ménage (retour des Défenseurs et retrait de la figurine Le Patron, redressement des Gardiens, remise de toute la Défausse du tour au sac, avancée du marqueur de Tour et bascules Case 2 / Case 6)."
+    "etape_2": "Pose muette des 2 Défenseurs (plafond 2 pions par emplacement hors forêt, Rêves actifs compris) : 1er pion posé directement face Définitif (son rayon, Ralliement sur le rayon de la Vigie, tuile Recto dont l'accueil est disponible sur ses 2 frontières, Rêve actif ou Le Campement ; H accède à toute la table dès ce 1er pion), puis second pion face Réflexion → Définitif partout (avec Duel de M et clôture à N − 1 + ultime ajustement).",
+    "etape_3": "Paravents encore fermés : constructions obligatoires à 2 Défenseurs dans l'ordre M → O (Rêves sur la colonne 6 libre ; retour immédiat des 2 bâtisseurs en main), Le Campement à 2 Défenseurs (Sème au sac 1 Sabotage sans icône, les 2 pions rentrent en main), et retour immédiat en main de tout pion isolé (1/2) ou bloqué.",
+    "etape_4": "Ouverture des paravents en 4 Temps : Temps 1 Engagement de toutes les machines appelées, altérées comprises (1a machines des joueurs ; 1b Le Patron dresse sa figurine et engage les machines disponibles du joueur visité, en frappe jumelée à l'Acte 3 ; 1c tirages bonus garantis jusqu'à engager 1 machine disponible aux T1–5 ou 2 aux T6–8 au max de 2 dés en défaussant sans effet Patron, Sabotage et doublons) → Temps 2 Sabotages (Reculer 1 machine locale/voisine + icône Sabotage) → Temps 3 L'Essaim (3a Éclosion Pondre 1 + icône Insecte ; 3b Harcèlement ±1 colonne en ordre libre + icône Insecte) → Temps 4 Rêves défendus en 4 points (Mode Dérive à 1 pion / Mode Étouffement à 2 pions).",
+    "etape_5": "Attaques des colonnes 1 à 6 (M → O, Abatteuse → Bulldozer) en 8 points : Cible et Seuil (si machine altérée : Marche arrière Derrière ou Sur place à Seuil +0 ; sinon cible de colonne avec Débordement ↻ / ↺ ou rabattement Sur place et Seuil = gravé + 1 en 3/4/6), Protection (Piège → Piégeage en préservant Défenseurs, Insectes et Duel ; sinon balayage de tous les Défenseurs présents en main et Parade classique si D + I ≥ Seuil), Percée (Coupe rase sur Dernier Rempart ou dégâts en miroir, Route Forestière si 0/0, marqueur de Tour à 90°, Alerte), Mouvement post-frappe (si altérée : Recul d'1 parcelle + retour du jeton d'Altération en réserve ; sinon avancée en 1/2/5 bloquée par le Duel), Icône, Sanction Le Patron (max 1 tuile démontée au 1er Arbre debout abattu + figurine devant le paravent), retrait du marqueur vers la Défausse du tour.",
+    "etape_6": "Accalmie (Tours 1 à 7, ≤ 1 action par Peuple : Piège personnel à ≥ 2 Défenseurs présents hors R, Croc agile de R à ≥ 1 Défenseur présent sur n'importe quel rayon, Enraciner 1 Gardien incliné ou 1 Nid actif à 1 Défenseur présent), Bilan (Tours 1–7 Le Sommeil du Patron et/ou L'Éveil de la Forêt sans joker de Nid ; Tour 8 décompte final), puis Ménage (retour des Défenseurs et retrait de la figurine Le Patron, redressement des Gardiens, remise de toute la Défausse du tour au sac, avancée du marqueur de Tour et bascules Case 2 / Case 6)."
   }
 };
 
@@ -306,7 +306,7 @@ function _formatV80TileForLivret(tile) {
       parts.push(_escLivretHtml(tr.face_1));
     }
   } else {
-    parts.push('<em>Tuile neutre V8-C6-Blanc (sans pouvoir Recto — Chantier Tuiles à venir)</em>');
+    parts.push('<em>Tuile neutre V8.1-Blanc (sans pouvoir Recto — Cœur V8.1 pur)</em>');
   }
   const rep = tile.verso_repousse || tp.verso_repousse;
   if (rep && (rep.label_visuel || rep.motif)) {
@@ -364,8 +364,8 @@ function renderDidacticRulebook() {
   const arbresParRayon = topoSpec.arbres_par_rayon || topoSpec.somme || 11;
   const totalArbres = n * arbresParRayon;
   const dotationSpaced = (topoSpec.dotation || [1, 2, 2, 3, 3]).join(' - ');
-  const sabotagesAuSacDepart = n === 3 ? 2 : 1;
-  const sabotagesAuCampementDepart = n - 1;
+  const sabotagesAuSacDepart = 0;
+  const sabotagesAuCampementDepart = n;
 
   const tableNbAnimaux = tablePeoples.filter(p => p === 'M' || p === 'R' || p === 'O').length;
   const tableGardiensActif = tableNbAnimaux >= 1;
@@ -422,11 +422,13 @@ function renderDidacticRulebook() {
     `;
   }).join('');
 
-  const canonTilesMap = (typeof CANON_V8_0 !== 'undefined' && CANON_V8_0 && CANON_V8_0.tuiles_ciblees)
-    ? CANON_V8_0.tuiles_ciblees
-    : ((typeof CANON_V7_0 !== 'undefined' && CANON_V7_0 && CANON_V7_0.tuiles_ciblees)
-      ? CANON_V7_0.tuiles_ciblees
-      : null);
+  const canonTilesMap = (typeof CANON_V8_1 !== 'undefined' && CANON_V8_1 && CANON_V8_1.tuiles_ciblees)
+    ? CANON_V8_1.tuiles_ciblees
+    : ((typeof CANON_V8_0 !== 'undefined' && CANON_V8_0 && CANON_V8_0.tuiles_ciblees)
+      ? CANON_V8_0.tuiles_ciblees
+      : ((typeof CANON_V7_0 !== 'undefined' && CANON_V7_0 && CANON_V7_0.tuiles_ciblees)
+        ? CANON_V7_0.tuiles_ciblees
+        : null));
 
   const lisieresRowsHtml = lisieres.map(l => (l.tuiles || []).map((tId, idx) => {
     let resolved = null;
@@ -614,7 +616,7 @@ function renderDidacticRulebook() {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div class="text-xs font-bold uppercase tracking-wider text-forest-800">
-            🧭 Configurer le livret pour ma table (Norme V8 scellée)
+            🧭 Configurer le livret pour ma table (Norme V8.1 scellée)
           </div>
           <p class="text-xs text-slate-600 mt-0.5">
             Lisez le livret complet à 6 Peuples ou adaptez-le instantanément aux Peuples présents autour de votre table (3 à 6 joueurs, 394 assises orientées) pour replier les modules absents ce soir.
@@ -652,11 +654,11 @@ function renderDidacticRulebook() {
         </div>
         <div class="livret-mod-pill ${showReves ? 'livret-mod-pill-on' : 'livret-mod-pill-off'}">
           <div class="font-bold">🌙 Module Rêves &amp; Sommeil · ${showReves ? 'Actif' : 'Masqué (sans Rêves)'}</div>
-          <div class="text-[11px] mt-0.5">${showReves ? "Tuiles Rêve sur La fumée du cigare, Dérive obligatoire, Inhalation en colonne 1 et Le Sommeil du Patron (Tours 1–7) affichés." : 'Aucun Peuple Onirique (H, E) autour de la table : aucune tuile Rêve ni Sommeil dans cette partie.'}</div>
+          <div class="text-[11px] mt-0.5">${showReves ? "Tuiles Rêve entrant en colonne 6 (Mode Dérive à 1 pion / Mode Étouffement à 2 pions), sortie en Repousse en col. 1 et Le Sommeil du Patron (Tours 1–7) affichés." : 'Aucun Peuple Onirique (H, E) autour de la table : aucune tuile Rêve ni Sommeil dans cette partie.'}</div>
         </div>
         <div class="livret-mod-pill ${showEssaim ? 'livret-mod-pill-on' : 'livret-mod-pill-off'}">
           <div class="font-bold">🐜 Module Essaim · ${showEssaim ? 'Actif' : 'Masqué (sans Insectes)'}</div>
-          <div class="text-[11px] mt-0.5">${showEssaim ? "5 Insectes en circuit fermé, 5 Nids, Éclosion (Pondre 1), Harcèlement ±1 colonne et joker commun en Repousse affichés." : 'Jetons Insecte et Nids laissés dans la boîte : Temps 3 de l’Ouverture intégralement sauté.'}</div>
+          <div class="text-[11px] mt-0.5">${showEssaim ? "5 Insectes en circuit fermé, 5 Nids, Éclosion autonome (Pondre 1), Harcèlement ±1 colonne et Parade d'appoint affichés." : 'Jetons Insecte et Nids laissés dans la boîte : Temps 3 de l’Ouverture intégralement sauté.'}</div>
         </div>
       </div>
     </div>
@@ -666,7 +668,7 @@ function renderDidacticRulebook() {
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div class="text-xs font-semibold uppercase tracking-[0.18em] text-forest-700 mb-1">
-            Livret de Règles Officiel · Règles du Cœur V8.0 (Norme Scellée)
+            Livret de Règles Officiel · Règles du Cœur V8.1 (Norme Scellée)
           </div>
           <h1 class="text-3xl sm:text-4xl font-bold text-forest-950 tracking-tight">
             AMAZONIA : DERNIER REMPART
@@ -678,7 +680,7 @@ function renderDidacticRulebook() {
         <div class="bg-forest-50 border border-forest-200 rounded-xl px-4 py-3 text-xs text-forest-900 space-y-1">
           <div><strong class="text-forest-800">Table configurée :</strong> <span class="dyn-span">Table à ${n} joueurs</span></div>
           <div><strong class="text-forest-800">Forêt initiale :</strong> <span class="dyn-span">${totalArbres} Arbres (${pMax} parcelles : ${dotationSpaced})</span></div>
-          <div><strong class="text-forest-800">Standard officiel :</strong> #${configNum} / ${totalConfigs} · Cœur V8 scellé</div>
+          <div><strong class="text-forest-800">Standard officiel :</strong> #${configNum} / ${totalConfigs} · Cœur V8.1 scellé</div>
         </div>
       </div>
 
@@ -692,7 +694,7 @@ function renderDidacticRulebook() {
             ${tableNbReves > 0 ? `🌙 ${tableNbReves} Rêves · Sommeil ≥ ${tableSommeilTarget} en Repousse` : '🌙 Sans Peuples Oniriques'}
           </span>
           <span class="px-2 py-0.5 rounded-full ${tableEssaimActif ? 'bg-lime-100 text-lime-900' : 'bg-slate-200 text-slate-600'} font-semibold">
-            ${tableEssaimActif ? '🐜 Essaim présent (joker Nid actif)' : '🐜 Sans Insectes'}
+            ${tableEssaimActif ? '🐜 Essaim présent (5 Insectes &amp; Nids)' : '🐜 Sans Insectes'}
           </span>
         </div>
       </div>
@@ -707,7 +709,7 @@ function renderDidacticRulebook() {
       </h2>
 
       <p class="text-sm text-slate-700 leading-relaxed">
-        Les engins forestiers de <strong>Le Patron</strong> encerclent la grande forêt amazonienne. Depuis la bordure de chaque rayon, Abatteuses et Bulldozers s'enfoncent vers le cœur sacré, couchant les arbres centenaires en souches puis traçant des Routes Forestières jusqu'au <strong>Dernier Rempart</strong> de chaque territoire. Face à cette offensive en trois Actes, les <strong>six Peuples de la forêt</strong> — Mammifères, Reptiles, Oiseaux, Humains, Entités et Insectes — coordonnent leurs forces dans un silence tendu.
+        Les engins forestiers de <strong>Le Patron</strong> encerclent la grande forêt amazonienne. Depuis la bordure de chaque rayon, Abatteuses et Bulldozers s'enfoncent vers le cœur sacré, abattant les arbres centenaires en souches puis traçant des Routes Forestières jusqu'au <strong>Dernier Rempart</strong> de chaque territoire. Face à cette offensive en trois Actes, les <strong>six Peuples de la forêt</strong> — Mammifères, Reptiles, Oiseaux, Humains, Entités et Insectes — coordonnent leurs forces dans un silence tendu.
       </p>
 
       <p class="text-sm text-slate-700 leading-relaxed">
@@ -725,7 +727,7 @@ function renderDidacticRulebook() {
             <div class="font-bold text-purple-900 mb-1">🌙 2. Le Sommeil du Patron (Tours 1 à 7)</div>
             <p class="text-slate-600">
               ${tableNbReves > 0
-                ? `<span class="dyn-span">Au Bilan des Tours 1 à 7, réunissez au moins <strong>${tableSommeilTarget} tuiles en Repousse</strong> côté Rêves (formule <strong>o + 1</strong>, un Nid en Repousse comptant pour <code>min(1, N_rep)</code>).</span>`
+                ? `<span class="dyn-span">Au Bilan des Tours 1 à 7, réunissez au moins <strong>${tableSommeilTarget} Rêves en Repousse</strong> (formule <strong>o + 1</strong>, exclusivement des tuiles Rêve).</span>`
                 : '<span class="dyn-span">Condition inactive dans cette partie (aucun Peuple Onirique autour de la table).</span>'}
             </p>
           </div>
@@ -733,7 +735,7 @@ function renderDidacticRulebook() {
             <div class="font-bold text-amber-900 mb-1">🌿 3. L'Éveil de la Forêt (Tours 1 à 7)</div>
             <p class="text-slate-600">
               ${tableGardiensActif
-                ? `<span class="dyn-span">Au Bilan des Tours 1 à 7, réunissez au moins <strong>${tableEveilTarget} tuiles en Repousse</strong> côté Gardiens (formule <strong>A + 1</strong> sur ${tableEveilPool}, un Nid en Repousse comptant aussi pour <code>min(1, N_rep)</code>) <strong>et 0 Percée ce tour</strong> (marqueur de Tour resté droit). Les deux victoires peuvent être remportées conjointement !</span>`
+                ? `<span class="dyn-span">Au Bilan des Tours 1 à 7, réunissez au moins <strong>${tableEveilTarget} Gardiens en Repousse</strong> (formule <strong>A + 1</strong> sur ${tableEveilPool}, exclusivement des Gardiens) <strong>et 0 Percée ce tour</strong> (marqueur de Tour resté droit). Les deux victoires peuvent être remportées conjointement !</span>`
                 : '<span class="dyn-span">Condition inactive dans cette partie (aucun Peuple Animal Sauvage autour de la table).</span>'}
             </p>
           </div>
@@ -759,13 +761,13 @@ function renderDidacticRulebook() {
                   <strong>Forêt finie de 11 × N pions (Arbre debout / Souche) sur 5 parcelles 1 - 2 - 2 - 3 - 3 &amp; Dernier Rempart :</strong> les <span class="dyn-span"><strong>${totalArbres} pions</strong></span> posés au départ constituent toute votre forêt. Toute parcelle tombant à 0 Arbre et 0 Souche devient définitivement une <strong>Route Forestière</strong>. Sur chaque rayon non rasé, la parcelle survivante la plus proche du cœur est son unique <strong>Dernier Rempart</strong>, où toute Percée d'Abatteuse ou de Bulldozer inflige une <strong>Coupe rase</strong> (retrait simultané des Arbres et des Souches).
                 </li>
                 <li data-inv="INV-02">
-                  <strong>Piste fixe La fumée du cigare (6 colonnes imprimées en dur) :</strong> les 6 colonnes opposent les trois colonnes de marche à Seuil +0 — <strong>1. Enfoncement</strong> (Sur place + avancée), <strong>2. Incursion</strong> horaire ↻ (Devant + avancée), <strong>5. Incursion</strong> antihoraire ↺ (Devant + avancée) — aux trois colonnes d'ancrage à Seuil +1 sans avancée : <strong>3. Revers</strong> (Derrière, Seuil +1) et <strong>4 &amp; 6. Pilonnage</strong> (Sur place, Seuil +1). Aucun jeton de puissance sur les machines : le Seuil vaut toujours <em>Chiffre gravé + 1 en colonnes 3, 4 et 6</em> (maximum 4).
+                  <strong>Piste fixe La fumée du cigare (6 colonnes imprimées en dur) :</strong> les 6 colonnes opposent les trois colonnes de marche à Seuil +0 — <strong>1. Enfoncement</strong> (Sur place + avancée), <strong>2. Incursion</strong> horaire ↻ (Devant + avancée), <strong>5. Incursion</strong> antihoraire ↺ (Devant + avancée) — aux trois colonnes d'ancrage à Seuil +1 sans avancée : <strong>3. Revers</strong> (Derrière, Seuil +1) et <strong>4 &amp; 6. Pilonnage</strong> (Sur place, Seuil +1). Aucun jeton de puissance sur les machines : le Seuil vaut toujours <em>Chiffre gravé + 1 en colonnes 3, 4 et 6</em> (maximum 4 ; +0 en Marche arrière).
                 </li>
                 <li data-inv="INV-04">
                   <strong>Sac opaque, Défausse du tour &amp; zéro fouille :</strong> on <strong>ne fouille jamais le sac</strong> opaque. Tout jeton révélé dont l'effet ou la frappe s'achève rejoint la <strong>Défausse du tour</strong> ouverte à côté du sac (remise au sac en un seul geste au Ménage). Tout jeton d'un rayon déjà rasé pioché à l'Étape 1 ou en tirage bonus est <strong>écarté définitivement</strong> dans la boîte et immédiatement remplacé ; toute pénurie suit l'ordre universel <strong>M → R → H → E → I → O</strong>.
                 </li>
                 <li data-inv="INV-05">
-                  <strong>Le Campement (N − 1 Sabotages, 2 places) :</strong> <strong>Le Campement</strong> débute avec <strong>N − 1</strong> jetons Sabotage (<span class="dyn-span"><strong>${sabotagesAuCampementDepart} au Campement et ${sabotagesAuSacDepart} dans le sac</strong></span> pour votre table à ${n} joueurs) et offre 2 places tant qu'il porte au moins 1 Sabotage. Lorsqu'il réunit 2 Défenseurs à l'Étape 3, on <strong>Sème au sac</strong> 1 Sabotage sans allumer d'icône et les 2 Défenseurs <strong>rentrent en main</strong>.
+                  <strong>Le Campement (N Sabotages au départ, 2 places) :</strong> <strong>Le Campement</strong> débute avec <strong>N</strong> jetons Sabotage (<span class="dyn-span"><strong>${sabotagesAuCampementDepart} au Campement et ${sabotagesAuSacDepart} dans le sac</strong></span> pour votre table à ${n} joueurs) et offre 2 places tant qu'il porte au moins 1 Sabotage. Lorsqu'il réunit 2 Défenseurs à l'Étape 3, on <strong>Sème au sac</strong> 1 Sabotage sans allumer d'icône et les 2 Défenseurs <strong>rentrent en main</strong>.
                 </li>
               </ul>
             </div>
@@ -774,16 +776,16 @@ function renderDidacticRulebook() {
               <h4 class="font-bold text-sm text-forest-900">🛡️ Trois Actes, Défenseurs &amp; Supports centraux</h4>
               <ul class="space-y-2 list-disc pl-4">
                 <li data-inv="INV-06">
-                  <strong>Piste des Tours en 3 Actes &amp; marqueur d'engagement unique :</strong> la partie traverse l'Acte 1 — <strong>La Confrontation</strong> (Tour 1, jeton Le Patron posé sur la case 2 hors sac), l'Acte 2 — Le Patron (Tours 2 à 5, chacun garde ses 2 dés <strong>cachés derrière son paravent</strong> jusqu'à l'Étape 4) et l'Acte 3 — <strong>L'Assaut</strong> (Tours 6 à 8 : second dé hors Oiseaux rangé dans la boîte sur bascule de la case 6, 2 tirages bonus). Chaque machine active reçoit au plus un unique <strong>marqueur d'engagement</strong> sur sa colonne.
+                  <strong>Piste des Tours en 3 Actes &amp; marqueur d'engagement unique :</strong> la partie traverse l'Acte 1 — <strong>La Confrontation</strong> (Tour 1, jeton Le Patron posé sur la case 2 hors sac), l'Acte 2 — Le Patron (Tours 2 à 5, chacun garde ses 2 dés <strong>cachés derrière son paravent</strong> jusqu'à l'Étape 4, 1 machine bonus garantie) et l'Acte 3 — <strong>L'Assaut</strong> (Tours 6 à 8 : second dé hors Oiseaux rangé dans la boîte sur bascule de la case 6, 2 machines bonus garanties). Chaque machine active reçoit au plus un unique <strong>marqueur d'engagement</strong> sur sa colonne.
                 </li>
                 <li data-inv="INV-08">
-                  <strong>2 Défenseurs recto-verso (Réflexion / Définitif) &amp; séjour unique :</strong> 1<sup>er</sup> pion posé face <strong>Définitif</strong>, second pion posé face <strong>Réflexion</strong> puis validé sur Définitif (à N − 1 validés, le dernier joueur dispose d'au plus 1 <strong>ultime ajustement</strong>). Hors forêt, tout Défenseur rentre immédiatement en main dès résolution ; en forêt, les Défenseurs couchés lors d'une Parade <strong>continuent de compter au Seuil</strong> pour toutes les frappes suivantes du tour.
+                  <strong>2 Défenseurs (Réflexion / Définitif), zéro posture &amp; retour au premier choc :</strong> 1<sup>er</sup> pion posé face <strong>Définitif</strong>, second pion posé face <strong>Réflexion</strong> puis validé sur Définitif (à N − 1 validés, le dernier joueur dispose d'au plus 1 <strong>ultime ajustement</strong>). Les Défenseurs n'ont aucune posture (jamais inclinés ni renversés en forêt) : hors forêt, ils rentrent en main dès résolution ; en forêt, dès qu'une frappe non interceptée par un Piège cible sa parcelle, <strong>tous les Défenseurs présents rentrent immédiatement en main</strong> (que la Parade réussisse ou que la frappe perce).
                 </li>
                 <li ${_livretModAttrs('GARDIENS', showGardiens, '')} data-inv="INV-07">
                   <strong>La Piste des Gardiens (active si A ≥ 1) :</strong> de gauche à droite : <strong>Sabotage · Rêve · Insecte</strong> <em>(Aube)</em> | <strong>Piégeage · Parade · Alerte</strong> <em>(Bataille)</em>. Lorsqu'une icône occupée par un Gardien droit s'allume, on applique son éventuelle fenêtre <em>Icône</em> puis on <strong>incline ce Gardien à 90°</strong> jusqu'au Ménage (le rendant éligible à l'Enracinement à l'Accalmie).
                 </li>
                 <li data-inv="INV-10">
-                  <strong>Cycle des tuiles en trois états &amp; 4 Fenêtres :</strong> chaque tuile traverse <strong>trois états</strong> — Recto non construite (où l'on ne pose que si son emplacement d'<strong>accueil est disponible</strong>), Construite active (une famille = une fenêtre), puis En Repousse sur sa frontière, définitive et <strong>immunisée contre Le Patron</strong>.
+                  <strong>Cycle des tuiles en trois états &amp; 4 Fenêtres :</strong> chaque tuile traverse <strong>trois états</strong> — Recto non construite à 2 places (où l'on ne pose que si son emplacement d'<strong>accueil est disponible</strong> ; colonne 6 libre pour tout Rêve), Construite active (une famille = une fenêtre), puis En Repousse sur sa frontière, définitive et <strong>immunisée contre Le Patron</strong>.
                 </li>
               </ul>
             </div>
@@ -794,15 +796,15 @@ function renderDidacticRulebook() {
             <ol class="space-y-1.5 text-sm text-slate-700 list-decimal pl-5">
               <li><strong>Orientation de la roue (394 assises orientées) :</strong> installez les <span class="dyn-span"><strong>${n} rayons</strong></span> de <strong>${pMax} parcelles</strong> gravées <span class="dyn-span"><strong>${dotationSpaced}</strong></span> (l'ordre horaire ↻ / antihoraire ↺ autour de la table compte pour les Débordements des colonnes 2 et 5 !). Garnissez chaque parcelle de ses pions <strong>Arbre debout</strong> (<span class="dyn-span"><strong>${totalArbres} Arbres</strong></span>) et placez le <strong>Bulldozer sur la parcelle 2</strong> et l'<strong>Abatteuse sur la parcelle 3</strong>.</li>
               <li><strong>Tuiles de frontière :</strong> entre chaque paire de rayons voisins, placez face Recto visible les <span class="dyn-span"><strong>${2 * n} Tuiles de Synergie</strong></span> de vos couples de Peuples (tableau ci-dessous), tout le reste demeurant dans la boîte.</li>
-              <li><strong>Supports centraux :</strong> installez <strong>La fumée du cigare</strong>, <strong>Le Campement</strong> garni de <span class="dyn-span"><strong>${sabotagesAuCampementDepart} jeton(s) Sabotage</strong></span>, la Piste des Tours (marqueur droit en case 1, jeton <strong>Le Patron</strong> posé sur la case 2, figurine Le Patron à côté)<span ${_livretModAttrs('GARDIENS', showGardiens, '')}> et <strong>La Piste des Gardiens</strong></span>.</li>
-              <li><strong>Sac opaque initial (Tour 1 sans Le Patron) :</strong> mettez dans le sac les <span class="dyn-span"><strong>${2 * n} jetons Machine</strong></span> et <span class="dyn-span"><strong>${sabotagesAuSacDepart} jeton(s) Sabotage</strong></span>, mélangez et laissez l'espace de la <strong>Défausse du tour</strong> vide à côté.</li>
-              <li><strong>Dotations personnelles :</strong> chaque joueur prend son paravent, ses 2 dés, ses 2 Défenseurs (Tambour et Chant pour H) et son <strong>Piège personnel</strong> en réserve (sauf R qui utilise son unique Croc).</li>
+              <li><strong>Supports centraux :</strong> installez <strong>La fumée du cigare</strong>, <strong>Le Campement</strong> garni de <span class="dyn-span"><strong>${sabotagesAuCampementDepart} jeton(s) Sabotage</strong></span> (1 par joueur), la Piste des Tours (marqueur droit en case 1, jeton <strong>Le Patron</strong> posé sur la case 2, figurine Le Patron à côté)<span ${_livretModAttrs('GARDIENS', showGardiens, '')}> et <strong>La Piste des Gardiens</strong></span>.</li>
+              <li><strong>Sac opaque initial (Tour 1 sans Le Patron ni Sabotage) :</strong> mettez dans le sac opaque uniquement les <span class="dyn-span"><strong>${2 * n} jetons Machine</strong></span> (${sabotagesAuSacDepart} Sabotage dans le sac au départ), mélangez et laissez l'espace de la <strong>Défausse du tour</strong> vide à côté.</li>
+              <li><strong>Dotations personnelles :</strong> chaque joueur prend son paravent, ses 2 dés, ses 2 Défenseurs (<strong>2 figurines Chamanes identiques</strong> pour H) et son <strong>Piège personnel</strong> en réserve (sauf R qui utilise son unique Croc).</li>
               <li><strong>Amorces des 6 Peuples dès la mise en place :</strong> <strong>O</strong> dresse la Vigie devant son rayon ; <strong>R</strong> pose son <strong>Croc fondateur</strong> sur une parcelle de son rayon ; <strong>E</strong> pose 1 <strong>Altération fondatrice</strong> sur l'une de ses machines (+ 2 en réserve) ; <strong>I</strong> répartit 2 Insectes d'<strong>Essaim fondateur</strong> sur son rayon (+ 3 en réserve).</li>
             </ol>
           </div>
 
           <div>
-            <h4 class="text-sm font-bold text-forest-900 uppercase tracking-wider mb-2">Vos <span class="dyn-span">${2 * n} Tuiles de Synergie</span> en frontière pour cette table (V8-C6-Blanc)</h4>
+            <h4 class="text-sm font-bold text-forest-900 uppercase tracking-wider mb-2">Vos <span class="dyn-span">${2 * n} Tuiles de Synergie</span> en frontière pour cette table (V8.1-Blanc)</h4>
             <div class="overflow-x-auto border border-slate-200 rounded-xl">
               <table class="w-full text-xs text-left border-collapse">
                 <thead class="bg-forest-900 text-white">
@@ -839,15 +841,15 @@ function renderDidacticRulebook() {
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div class="bg-white/90 border border-emerald-200 rounded-xl p-3">
             <div class="font-bold text-emerald-950 text-sm mb-1">Acte 1 · La Confrontation (Tour 1)</div>
-            <p class="text-slate-700">Sans Le Patron dans le sac. <strong>2 dés par joueur</strong> (plus petit dé sur machine hors Oiseaux) + <strong>1 tirage bonus</strong> au max de 2 dés.</p>
+            <p class="text-slate-700">Sans Le Patron ni Sabotage dans le sac. <strong>2 dés par joueur</strong> (plus petit dé sur machine hors Oiseaux) + <strong>1 machine bonus garantie</strong> engagée au max de 2 dés.</p>
           </div>
           <div class="bg-white/90 border border-amber-200 rounded-xl p-3">
             <div class="font-bold text-amber-950 text-sm mb-1">Acte 2 · Le Patron (Tours 2 à 5)</div>
-            <p class="text-slate-700"><em>Bascule Case 2 :</em> le jeton <strong>Le Patron</strong> entre au sac. Chacun garde ses <strong>2 dés cachés</strong> derrière son paravent jusqu'à l'Étape 4 + <strong>1 tirage bonus</strong>.</p>
+            <p class="text-slate-700"><em>Bascule Case 2 :</em> le jeton <strong>Le Patron</strong> entre au sac. Chacun garde ses <strong>2 dés cachés</strong> derrière son paravent jusqu'à l'Étape 4 + <strong>1 machine bonus garantie</strong>.</p>
           </div>
           <div class="bg-white/90 border border-rose-200 rounded-xl p-3">
             <div class="font-bold text-rose-950 text-sm mb-1">Acte 3 · L'Assaut (Tours 6 à 8)</div>
-            <p class="text-slate-700"><em>Bascule Case 6 :</em> chacun hors Oiseaux range son 2<sup>nd</sup> dé dans la boîte (<strong>1 seul dé</strong>, <strong>frappe jumelée</strong> du Patron) + <strong>2 tirages bonus</strong> au max de 2 dés.</p>
+            <p class="text-slate-700"><em>Bascule Case 6 :</em> chacun hors Oiseaux range son 2<sup>nd</sup> dé dans la boîte (<strong>1 seul dé</strong>, <strong>frappe jumelée</strong> du Patron) + <strong>2 machines bonus garanties</strong> au max de 2 dés.</p>
           </div>
         </div>
       </div>
@@ -868,16 +870,16 @@ function renderDidacticRulebook() {
           </div>
 
           <div class="livret-law-card space-y-1.5" data-inv="INV-03">
-            <div class="font-bold text-sm text-forest-950">Loi 2 · Débordements orientés (↻ / ↺), Rabattement &amp; Frappe à blanc</div>
+            <div class="font-bold text-sm text-forest-950">Loi 2 · Débordements orientés (↻ / ↺), Rabattement &amp; Dégâts en miroir</div>
             <p>
-              Une machine située sur son Dernier Rempart en colonne 2 (↻) ou 5 (↺) effectue un <strong>Débordement</strong> sans bouger à Seuil +0 sur le Dernier Rempart du 1<sup>er</sup> rayon voisin dans ce sens ; si la direction visée n'offre aucune parcelle survivante (Revers sans bordure ou 1<sup>er</sup> voisin rasé), la machine <strong>rabat sa frappe Sur place</strong>. Une Abatteuse ciblant 0 Arbre debout hors Dernier Rempart effectue une <strong>Frappe à blanc</strong> (choc ignoré sans <strong>Percée</strong> ni icône, avancée normale maintenue).
+              Une machine non altérée située sur son Dernier Rempart en colonne 2 (↻) ou 5 (↺) effectue un <strong>Débordement</strong> sans bouger à Seuil +0 sur le Dernier Rempart du 1<sup>er</sup> rayon voisin dans ce sens ; sans parcelle survivante dans la direction visée, la machine <strong>rabat sa frappe Sur place</strong>. Hors Dernier Rempart, l'Abatteuse renverse tous les Arbres en Souches puis <strong>retire définitivement 1 Souche</strong>, en miroir du Bulldozer qui renverse 1 Arbre puis retire toutes les Souches : <strong>toute Percée retire toujours au moins 1 pion de forêt</strong>.
             </p>
           </div>
 
           <div class="livret-law-card space-y-1.5" data-inv="INV-09">
             <div class="font-bold text-sm text-forest-950">Loi 3 · Unicité stricte des Pièges (≤ 1 par parcelle)</div>
             <p>
-              La catégorie des Pièges réunit chaque <strong>Piège personnel</strong> (hors R) et le Croc unique de R : une parcelle ne peut <strong>jamais porter plus d'1 Piège</strong>. Face à toute frappe réelle hors Frappe à blanc, le Piège <strong>pare seul la frappe</strong>, retourne dans sa réserve respective et allume <em>Piégeage</em> (Défenseurs et Insectes restent intacts) ; non déclenché, il persiste d'un tour à l'autre.
+              La catégorie des Pièges réunit chaque <strong>Piège personnel</strong> (hors R) et le Croc unique de R : une parcelle ne peut <strong>jamais porter plus d'1 Piège</strong>. Face à toute frappe, le Piège <strong>pare seul la frappe</strong>, retourne dans sa réserve respective, allume <em>Piégeage</em> et préserve intacts Défenseurs et Insectes ; non déclenché, il persiste d'un tour à l'autre.
             </p>
           </div>
 
@@ -893,7 +895,7 @@ function renderDidacticRulebook() {
       <!-- LES 6 VERBES DU CŒUR -->
       <div id="bloc-six-verbes" class="rounded-2xl border-2 border-emerald-300 bg-emerald-50/60 p-5 space-y-3">
         <div>
-          <span class="brique-badge bg-emerald-100 text-emerald-950 border-emerald-300">Vocabulaire officiel V8</span>
+          <span class="brique-badge bg-emerald-100 text-emerald-950 border-emerald-300">Vocabulaire officiel V8.1</span>
           <h3 class="text-xl font-bold text-forest-950 mt-1.5">Les 6 Verbes Officiels du Cœur</h3>
           <p class="text-xs text-slate-600 mt-0.5">Six actions atomiques invariables employées par le Cœur et les Tuiles de Synergie :</p>
         </div>
@@ -908,7 +910,7 @@ function renderDidacticRulebook() {
           </div>
           <div class="bg-white border border-emerald-200 rounded-xl p-3">
             <div class="font-bold text-purple-900 mb-1">3. 🌀 Altérer</div>
-            <p>Poser <strong>1 jeton d'Altération</strong> de la Réserve sur 1 machine en forêt qui n'en porte pas encore (agit à son prochain Engagement au Temps 1c).</p>
+            <p>Poser <strong>1 jeton d'Altération</strong> de la Réserve sur 1 machine en forêt qui n'en porte pas encore (provoque une <strong>Marche arrière</strong> lors de son attaque en Étape 5).</p>
           </div>
           <div class="bg-white border border-emerald-200 rounded-xl p-3">
             <div class="font-bold text-emerald-900 mb-1">4. 💥 Semer au sac</div>
@@ -916,7 +918,7 @@ function renderDidacticRulebook() {
           </div>
           <div class="bg-white border border-emerald-200 rounded-xl p-3">
             <div class="font-bold text-indigo-900 mb-1">5. ⬅️ Glisser un Rêve</div>
-            <p>Déplacer une tuile Rêve vers une <strong>colonne libre de Rêve</strong> sur La fumée du cigare, en emportant les Défenseurs présents sur elle.</p>
+            <p>Déplacer une tuile Rêve d'1 <strong>colonne libre de Rêve</strong> vers la gauche sur La fumée du cigare (ou la sortir automatiquement face <em>Repousse</em> depuis la colonne 1), sans emporter de marqueur machine.</p>
           </div>
           <div class="bg-white border border-emerald-200 rounded-xl p-3">
             <div class="font-bold text-lime-900 mb-1">6. 🐜 Pondre k</div>
@@ -926,9 +928,9 @@ function renderDidacticRulebook() {
       </div>
 
       <div class="callout-principe">
-        <div class="callout-title">📖 Lexique strict V8 — Un mot = un seul concept</div>
+        <div class="callout-title">📖 Lexique strict V8.1 — Un mot = un seul concept</div>
         <p>
-          <strong>Colonne (1 à 6)</strong> désigne une case de <em>La fumée du cigare</em> ; <strong>Marqueur d'engagement</strong> désigne le jeton ou dé posé sur la colonne d'une machine active ; <strong>L'Assaut</strong> désigne exclusivement l'Acte 3 (Tours 6 à 8), tandis que les colonnes s'appellent <em>Enfoncement, Incursion, Revers et Pilonnage</em>.
+          <strong>Colonne (1 à 6)</strong> désigne une case de <em>La fumée du cigare</em> ; <strong>Marqueur d'engagement</strong> désigne le jeton ou dé posé sur la colonne d'une machine active ; <strong>L'Assaut</strong> désigne exclusivement l'Acte 3 (Tours 6 à 8), tandis que les colonnes s'appellent <em>Enfoncement, Incursion, Revers et Pilonnage</em> ; un Rêve se joue en <strong>Mode Dérive</strong> (1 Défenseur) ou en <strong>Mode Étouffement</strong> (2 Défenseurs).
         </p>
       </div>
     </section>
@@ -980,10 +982,10 @@ function renderDidacticRulebook() {
             <ul class="list-disc pl-5 mt-1 space-y-0.5 text-slate-600 text-xs sm:text-sm">
               <li>une parcelle survivante de <strong>son propre rayon</strong> (ou de n'importe quel rayon si son rayon est rasé) ;</li>
               <li>une parcelle survivante du <strong>rayon de la Vigie</strong> (<strong>Ralliement</strong> ouvert par les Oiseaux) ;</li>
-              <li>une tuile Recto non construite de <strong>ses 2 frontières</strong> dont l'accueil est disponible ;</li>
-              <li ${_livretModAttrs('REVES', showReves, '')}>une tuile <strong>Rêve</strong> active sur La fumée du cigare ;</li>
-              <li>une place libre sur <strong>Le Campement</strong> (s'il porte au moins 1 Sabotage).</li>
-              <li><em>Exception des Humains :</em> H a accès à toute cible légale de la table entière dès ce 1<sup>er</sup> pion !</li>
+              <li>une tuile Recto non construite de <strong>ses 2 frontières</strong> dont l'accueil est disponible (et comptant 0 ou 1 pion) ;</li>
+              <li ${_livretModAttrs('REVES', showReves, '')}>une tuile <strong>Rêve</strong> active sur La fumée du cigare (2 places maximum par Rêve) ;</li>
+              <li>une place libre sur <strong>Le Campement</strong> (2 places maximum, s'il porte au moins 1 Sabotage).</li>
+              <li><em>Exception des Humains :</em> H (2 Chamanes identiques) a accès à toute cible légale de la table entière dès ce 1<sup>er</sup> pion !</li>
             </ul>
           </li>
           <li>
@@ -1010,12 +1012,12 @@ function renderDidacticRulebook() {
         </div>
 
         <div id="brique-depot-sabotage" class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5 space-y-2 text-xs sm:text-sm text-slate-700">
-          <div class="font-bold text-forest-950">Étape 3 (paravents encore fermés) — Constructions &amp; Le Campement</div>
+          <div class="font-bold text-forest-950">Étape 3 (paravents encore fermés) — Constructions &amp; Le Campement (2 places max)</div>
           <ul class="list-disc pl-5 space-y-1.5">
             <li>
               <strong>Constructions à 2 Défenseurs (ordre M → R → H → E → I → O des gouverneurs) :</strong>
               <span ${_livretModAttrs('GARDIENS', showGardiens, '')}><strong>Gardien</strong> posé droit sur une icône libre de La Piste des Gardiens ;</span>
-              <span ${_livretModAttrs('REVES', showReves, '')}><strong>Rêve</strong> posé sur la colonne libre de Rêve la plus à droite (<code>6, 5…</code>) ;</span>
+              <span ${_livretModAttrs('REVES', showReves, '')}><strong>Rêve</strong> posé exclusivement en <strong>colonne 6</strong> si elle est libre de Rêve ;</span>
               <span ${_livretModAttrs('ESSAIM', showEssaim, '')}><strong>Nid</strong> posé sur une parcelle survivante sans machine ni autre Nid de l'un des 2 rayons de sa frontière.</span>
               Ses 2 Défenseurs <strong>rentrent en main</strong> immédiatement !
             </li>
@@ -1034,8 +1036,8 @@ function renderDidacticRulebook() {
               <strong>Temps 1 — Engagement des machines :</strong>
               chacun retient le plus petit de ses dés sur sa machine (Oiseaux : choix libre ; tout dé non retenu quitte la table).
               <strong>(1a) Le Patron</strong> (pioché par un joueur P aux Tours 2 à 8) rejoint la Défausse du tour et dresse sa figurine devant le rayon de P : toute machine encore sur le rayon de P dont le jeton n'est révélé chez personne ce tour est engagée par ses dés (Acte 2 : dé le plus fort → Abatteuse, dé le plus faible → Bulldozer ; Acte 3 : <strong>frappe jumelée</strong> des deux machines disponibles sur la même colonne, Oiseaux choisissant librement lequel de leurs 2 dés sert).
-              <strong>(1b) Tirages bonus :</strong> piochez au sac <strong>1 jeton</strong> (Tours 1–5) ou <strong>2 jetons</strong> (Tours 6–8) ; chaque Machine tirée s'engage au <strong>plus élevé</strong> de 2 dés lancés publiquement (un Sabotage ou Le Patron tiré ici rejoint la Défausse sans effet).
-              <strong>(1c) Pose des marqueurs &amp; interception des Altérations (ordre M → O) :</strong> une machine engagée portant une Altération <strong>ne s'engage pas</strong>, <strong>Recule</strong> d'1 parcelle et rend son Altération en réserve (son jeton va à la Défausse du tour) ; chaque autre machine engagée reçoit son <strong>marqueur d'engagement</strong> unique sur sa colonne.
+              <strong>(1b) Tirages bonus à machines garanties :</strong> piochez au sac jusqu'à engager effectivement <strong>1 machine disponible</strong> (Tours 1–5) ou <strong>2 machines disponibles</strong> (Tours 6–8), ou jusqu'à épuisement du sac, chacune engagée au <strong>plus élevé</strong> de 2 dés lancés publiquement (tout jeton sans effet tiré au passage — Sabotage, Le Patron, machine déjà engagée — rejoint la Défausse du tour).
+              <strong>(1c) Pose des marqueurs (ordre M → O) :</strong> <strong>toutes</strong> les machines engagées (même celles portant une Altération !) reçoivent leur <strong>marqueur d'engagement</strong> unique sur leur colonne.
             </li>
             <li>
               <strong>Temps 2 — Sabotages des joueurs (ordre M → O) :</strong> chaque Sabotage révélé derrière un paravent fait <strong>Reculer</strong> d'1 parcelle une machine du rayon du joueur ou d'un rayon voisin, allume <strong>Sabotage</strong>, puis rejoint la Défausse du tour.
@@ -1046,12 +1048,12 @@ function renderDidacticRulebook() {
               <strong>(3b) Harcèlement</strong> en ordre libre : pour toute machine active non encore harcelée dont la parcelle porte ≥ 1 Insecte, I peut défausser en réserve 1 Insecte de cette parcelle pour décaler son marqueur de <strong>−1 ou +1 colonne</strong> (borné à 1..6, max 1 par machine/tour), puis allumer <strong>Insecte</strong>.
             </li>
             <li ${_livretModAttrs('REVES', showReves, '')}>
-              <strong>Temps 4 — Rêves défendus (toujours celui portant ≥ 1 Défenseur le plus à gauche, en 5 points) :</strong>
-              (1) <strong>Étouffements</strong> de 0 à k machines actives de sa colonne (Tambour = 2) + <strong>Envoûtement</strong> si E est présent et qu'au moins 1 machine est étouffée (Altérer 1 machine tout juste étouffée) ;
-              (2) Fenêtre <em>Rêve</em> éventuelle ;
-              (3) <strong>Dérive</strong> obligatoire vers la gauche (<strong>Passe-Muraille</strong> avec le Chant sur la 1<sup>re</sup> colonne libre de Rêve à gauche, sinon ordinaire en <code>c − 1</code> si sa colonne ne porte plus aucun marqueur et que <code>c − 1</code> est libre de Rêve) ;
-              (4) <strong>Inhalation</strong> au choix du gouverneur si le Rêve occupe désormais la colonne 1 (retour définitif sur sa frontière face <em>Repousse</em>) ;
-              (5) Tous ses Défenseurs <strong>rentrent en main</strong>, puis allumage de l'icône <strong>Rêve</strong>.
+              <strong>Temps 4 — Rêves défendus (de gauche à droite, 1 ou 2 Défenseurs max) :</strong>
+              <ul>
+                <li><strong>• Mode Dérive (1 Défenseur) :</strong> le Rêve n'étouffe rien et <strong>Glisse</strong> vers la colonne libre de Rêve immédiatement à gauche — ou sort automatiquement sur sa frontière face <em>Repousse</em> s'il occupait déjà la colonne 1 (sa place quitte la piste).</li>
+                <li><strong>• Mode Étouffement (2 Défenseurs) :</strong> s'il y a au moins 1 machine active sur sa colonne, le Rêve <strong>Étouffe 1 seule machine active</strong> (<strong>sans dériver</strong>), et déclenche <strong>Envoûtement</strong> si au moins 1 pion de E y participe (Altérer la machine étouffée) ; s'il n'y a aucune machine active sur sa colonne, il bascule en Dérive vers la gauche (ou sort en <em>Repousse</em> depuis la colonne 1).</li>
+                <li><strong>• Clôture :</strong> appliquez l'éventuelle fenêtre <em>Rêve</em>, tous les Défenseurs du Rêve <strong>rentrent en main</strong>, puis allumez l'icône <strong>Rêve</strong> (si A ≥ 1).</li>
+              </ul>
             </li>
           </ol>
         </div>
@@ -1082,25 +1084,25 @@ function renderDidacticRulebook() {
           <div class="font-bold text-amber-950">Formule unique du Seuil de Parade (sans jeton sur les machines)</div>
           <p class="font-medium">
             <strong>Seuil</strong> = <strong>chiffre gravé de la parcelle ciblée</strong> (<span class="dyn-span">${dotationSpaced}</span>)
-            <strong>+ 1 si la machine attaque depuis les colonnes 3, 4 ou 6</strong> (Revers ou Pilonnage) — soit un Seuil compris entre <strong>1 et 4 maximum</strong>.
+            <strong>+ 1 si la machine non altérée attaque depuis les colonnes 3, 4 ou 6</strong> (Revers ou Pilonnage ; toujours <strong>+0 en Marche arrière</strong>) — soit un Seuil compris entre <strong>1 et 4 maximum</strong>.
           </p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
           <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1.5 text-slate-700">
-            <div class="font-bold text-forest-900">🛡️ Points 1 à 4 — Cible, Frappe à blanc &amp; Protections</div>
+            <div class="font-bold text-forest-900">🛡️ Points 1 à 4 — Cible, Marche arrière &amp; Protections</div>
             <ol class="list-decimal pl-4 space-y-1">
               <li><strong>Loi passive préalable</strong> éventuelle sur cette colonne.</li>
-              <li><strong>Cible &amp; Seuil :</strong> Sur place (1, 4, 6), Devant (2, 5 — ou <strong>Débordement</strong> à Seuil +0 sur le Dernier Rempart du 1<sup>er</sup> voisin ↻ / ↺ si déjà sur son Dernier Rempart), Derrière (3) ; rabattement Sur place si aucune parcelle survivante dans la direction visée.</li>
-              <li><strong>Frappe à blanc :</strong> Abatteuse visant 0 Arbre debout hors Dernier Rempart → choc ignoré, passez directement à l'Avancée (point 6).</li>
-              <li><strong>Protection :</strong> s'il y a un Piège (personnel ou Croc), il <strong>pare seul la frappe</strong>, regagne sa réserve et retient <em>Piégeage</em> ; sinon, si <code>Défenseurs (debout ou couchés)${showEssaim ? ' + Insectes' : ''} ≥ Seuil</code>, défaussez <code>max(0, Seuil − Défenseurs)</code> Insectes, couchez sur place les Défenseurs debout (qui <strong>continuent de compter au Seuil</strong> ce tour) et retenez <em>Parade</em>.</li>
+              <li><strong>Cible &amp; Seuil :</strong> si la machine porte une <strong>Altération</strong>, elle frappe en <strong>Marche arrière</strong> (<em>Derrière</em>, ou rabattue <em>Sur place</em> sans bordure, toujours à <strong>Seuil +0</strong>) ; sinon : Sur place (1, 4, 6), Devant (2, 5 — ou <strong>Débordement</strong> à Seuil +0 sur le Dernier Rempart du 1<sup>er</sup> voisin ↻ / ↺ si déjà sur son Dernier Rempart), Derrière (3) ; rabattement Sur place s'il n'y a aucune parcelle survivante dans la direction visée.</li>
+              <li><strong>Zéro frappe sans dégât :</strong> toute parcelle ciblée étant survivante (≥ 1 Arbre ou 1 Souche), toute Percée retire toujours au moins 1 pion de forêt.</li>
+              <li><strong>Protection (Piège ou Parade) :</strong> s'il y a un Piège (personnel ou Croc), il <strong>pare seul la frappe</strong>, regagne sa réserve, retient <em>Piégeage</em> et préserve Défenseurs et Insectes sur place ; sinon, <strong>tous les Défenseurs présents sur la parcelle rentrent aussitôt en main</strong> et si <code>Défenseurs présents${showEssaim ? ' + Insectes' : ''} ≥ Seuil</code>, défaussez <code>max(0, Seuil − Défenseurs)</code> Insectes et retenez <em>Parade</em>.</li>
             </ol>
           </div>
           <div class="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1.5 text-slate-700">
-            <div class="font-bold text-rose-900">🪓 Points 5 à 9 — Percée, Avancée, Icône &amp; Patron</div>
+            <div class="font-bold text-rose-900">🪓 Points 5 à 9 — Percée, Mouvement, Icône &amp; Patron</div>
             <ol start="5" class="list-decimal pl-4 space-y-1">
-              <li><strong>Percée (non protégée) :</strong> retirez le Duel éventuel ; sur le <strong>Dernier Rempart</strong>, infligez une <strong>Coupe rase</strong> (tous les Arbres et toutes les Souches retirés → Route Forestière) ; ailleurs, l'Abatteuse couche tous les Arbres en Souches et le Bulldozer couche 1 Arbre puis retire toutes les Souches. Aux Tours 1–7, inclinez le <strong>marqueur de Tour à 90°</strong> et retenez <em>Alerte</em>.</li>
-              <li><strong>Avancée (colonnes 1, 2, 5 uniquement) :</strong> si la machine n'occupait pas déjà son Dernier Rempart avant la frappe, elle avance d'1 parcelle survivante vers le cœur (bloquée à l'entrée comme à la sortie par le <strong>Duel</strong>).</li>
+              <li><strong>Percée (non protégée) :</strong> retirez le Duel éventuel ; sur le <strong>Dernier Rempart</strong>, infligez une <strong>Coupe rase</strong> (tous les Arbres et toutes les Souches retirés → Route Forestière) ; ailleurs, l'Abatteuse couche tous les Arbres en Souches puis retire <strong>1 Souche</strong>, et le Bulldozer couche 1 Arbre puis retire toutes les Souches. Aux Tours 1–7, inclinez le <strong>marqueur de Tour à 90°</strong> et retenez <em>Alerte</em>.</li>
+              <li><strong>Mouvement post-frappe :</strong> en <strong>Marche arrière</strong>, la machine <strong>Recule</strong> d'1 parcelle survivante vers la bordure (le Duel ne bloque pas le Recul) puis rend son Altération en réserve ; sinon, en colonnes 1, 2, 5 hors Dernier Rempart initial, elle avance d'1 parcelle survivante vers le cœur (bloquée à l'entrée comme à la sortie par le <strong>Duel</strong>).</li>
               <li><strong>Icône (si A ≥ 1) :</strong> allumez l'icône retenue (<em>Piégeage</em>, <em>Parade</em> ou <em>Alerte</em>).</li>
               <li><strong>Sanction Le Patron :</strong> si ≥ 1 Arbre debout a été abattu sur le rayon portant la figurine, démontez au plus 1 tuile active et posez la figurine <strong>devant le paravent</strong>.</li>
               <li><strong>Fin d'activation :</strong> retirez le marqueur d'engagement (jeton vers la <strong>Défausse du tour</strong>).</li>
@@ -1121,19 +1123,19 @@ function renderDidacticRulebook() {
 
         <ol class="space-y-2.5 text-sm text-slate-700 list-decimal pl-5">
           <li>
-            <strong>Accalmie (Tours 1 à 7 uniquement — aucune Accalmie au Tour 8) :</strong> dans l'ordre <strong>M → R → H → E → I → O</strong>, chaque Peuple peut effectuer <strong>au plus 1 action</strong> :
+            <strong>Accalmie (Tours 1 à 7 uniquement — aucune Accalmie au Tour 8) :</strong> tout Défenseur encore présent en forêt est pleinement disponible ; dans l'ordre <strong>M → R → H → E → I → O</strong>, chaque Peuple peut effectuer <strong>au plus 1 action</strong> :
             <ul class="list-disc pl-5 mt-1 space-y-0.5 text-xs sm:text-sm text-slate-600">
-              <li><strong>Poser son Piège personnel</strong> (hors R, s'il est en réserve) sur une parcelle survivante de son rayon sans machine ni Piège portant <strong>≥ 2 Défenseurs debout</strong> ;</li>
-              <li><strong>Poser ou déplacer le Croc</strong> (exclusif à R, depuis sa réserve ou sa parcelle actuelle) vers une autre parcelle survivante de <strong>n'importe quel rayon</strong> sans machine ni Piège portant <strong>≥ 1 Défenseur debout</strong> ;</li>
-              <li ${_livretModAttrs('GARDIENS', showGardiens, '')}><strong>Enraciner 1 Gardien incliné</strong> (jamais un Gardien resté droit !) gouverné par son Peuple, en faisant rentrer en main <strong>1 Défenseur debout</strong> situé sur l'un des 2 rayons de sa frontière (retourné face <em>Repousse</em> sur sa frontière) ;</li>
-              <li ${_livretModAttrs('ESSAIM', showEssaim, '')}><strong>Enraciner 1 Nid actif</strong> (exclusif à I), en faisant rentrer en main <strong>1 Défenseur debout</strong> situé sur la parcelle même de ce Nid (retourné face <em>Repousse</em> sur sa frontière ; les Insectes restent sur la parcelle).</li>
+              <li><strong>Poser son Piège personnel</strong> (hors R, s'il est en réserve) sur une parcelle survivante de son rayon sans machine ni Piège portant <strong>≥ 2 Défenseurs présents</strong> ;</li>
+              <li><strong>Poser ou déplacer le Croc</strong> (exclusif à R, depuis sa réserve ou sa parcelle actuelle) vers une autre parcelle survivante de <strong>n'importe quel rayon</strong> sans machine ni Piège portant <strong>≥ 1 Défenseur présent</strong> ;</li>
+              <li ${_livretModAttrs('GARDIENS', showGardiens, '')}><strong>Enraciner 1 Gardien incliné</strong> (jamais un Gardien resté droit !) gouverné par son Peuple, en faisant rentrer en main <strong>1 Défenseur présent</strong> sur l'un des 2 rayons de sa frontière (retourné face <em>Repousse</em> sur sa frontière) ;</li>
+              <li ${_livretModAttrs('ESSAIM', showEssaim, '')}><strong>Enraciner 1 Nid actif</strong> (exclusif à I), en faisant rentrer en main <strong>1 Défenseur présent</strong> sur la parcelle même de ce Nid (retourné face <em>Repousse</em> sur sa frontière ; les Insectes restent sur la parcelle).</li>
             </ul>
           </li>
           <li>
-            <strong>Bilan (Victoires anticipées aux Tours 1 à 7 ou fin du Tour 8) :</strong> grâce à l'<strong>Inhalation</strong> des Rêves en colonne 1 et à l'Enracinement à l'Accalmie, testez aux Tours 1 à 7 <strong>Le Sommeil du Patron</strong> (<code>R_rep + min(1, N_rep) ≥ o + 1</code>) et <strong>L'Éveil de la Forêt</strong> (<code>G_rep + min(1, N_rep) ≥ A + 1</code> et marqueur de Tour resté droit) ; si au moins l'une est remplie (ou au Tour 8), passez au décompte final après application des versos Repousse !
+            <strong>Bilan (Victoires anticipées aux Tours 1 à 7 ou fin du Tour 8) :</strong> grâce aux Rêves sortis de la colonne 1 (Mode Dérive ou sans machine) au Temps 4 et à l'Enracinement à l'Accalmie, testez aux Tours 1 à 7 <strong>Le Sommeil du Patron</strong> (<code>R_rep ≥ o + 1</code>, exclusivement des Rêves) et <strong>L'Éveil de la Forêt</strong> (<code>G_rep ≥ A + 1</code> et marqueur de Tour resté droit, exclusivement des Gardiens) ; si au moins l'une est remplie (ou au Tour 8), passez au décompte final après application des versos Repousse !
           </li>
           <li>
-            <strong>Ménage (Tours 1 à 7 si la partie continue) :</strong> tous les Défenseurs en forêt rentrent en main et la figurine Le Patron quitte la table ; tous les Gardiens inclinés se redressent ; toute la <strong>Défausse du tour</strong> rentre dans le sac en un seul geste ; avancez et redressez le marqueur de Tour en exécutant les bascules éventuelles (<strong>Case 2 :</strong> glissez le jeton Le Patron au sac avant de mélanger ; <strong>Case 6 :</strong> chacun hors Oiseaux range son second dé dans la boîte) puis mélangez le sac.
+            <strong>Ménage (Tours 1 à 7 si la partie continue) :</strong> tous les Défenseurs encore en forêt rentrent en main et la figurine Le Patron quitte la table ; tous les Gardiens inclinés se redressent ; toute la <strong>Défausse du tour</strong> rentre dans le sac en un seul geste ; avancez et redressez le marqueur de Tour en exécutant les bascules éventuelles (<strong>Case 2 :</strong> glissez le jeton Le Patron au sac avant de mélanger ; <strong>Case 6 :</strong> chacun hors Oiseaux range son second dé dans la boîte) puis mélangez le sac.
           </li>
         </ol>
       </div>
@@ -1155,19 +1157,19 @@ function renderDidacticRulebook() {
             <h3 class="text-lg font-bold text-amber-950">La Piste des Gardiens &amp; L'Éveil de la Forêt (🐆 Mammifères, 🐍 Reptiles, 🦜 Oiseaux)</h3>
           </div>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${tableGardiensActif ? 'bg-amber-200 text-amber-950' : 'bg-slate-200 text-slate-600'}">
-            ${tableGardiensActif ? `Seuil d'Éveil : ≥ ${tableEveilTarget} en Repousse (A + 1) &amp; 0 Percée` : 'Inactif sur votre table'}
+            ${tableGardiensActif ? `Seuil d'Éveil : ≥ ${tableEveilTarget} Gardiens en Repousse (A + 1) &amp; 0 Percée` : 'Inactif sur votre table'}
           </span>
         </div>
 
         <p class="text-sm text-slate-700">
           ${tableGardiensActif
-            ? `<span class="dyn-span">Votre table compte <strong>${tableNbAnimaux} Peuple(s) Animal Sauvage</strong> (${tableEveilPool} Gardiens). Aux Tours 1 à 7, vous remportez <strong>L'Éveil de la Forêt</strong> dès que <code>G_rep + min(1, N_rep) ≥ ${tableEveilTarget}</code> (formule <strong>A + 1</strong>) ET que le marqueur de Tour est resté droit (0 Percée ce tour).</span>`
+            ? `<span class="dyn-span">Votre table compte <strong>${tableNbAnimaux} Peuple(s) Animal Sauvage</strong> (${tableEveilPool} Gardiens). Aux Tours 1 à 7, vous remportez <strong>L'Éveil de la Forêt</strong> dès que <code>G_rep ≥ ${tableEveilTarget}</code> (formule <strong>A + 1</strong>, exclusivement des Gardiens) ET que le marqueur de Tour est resté droit (0 Percée ce tour).</span>`
             : '<span class="dyn-span">Condition inactive dans cette partie (aucun Peuple Animal Sauvage autour de la table).</span>'}
         </p>
 
         <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700 list-disc pl-5">
           <li><strong>Une famille, une fenêtre (Icône) :</strong> 6 icônes (Aube : <em>Sabotage, Rêve, Insecte</em> | Bataille : <em>Piégeage, Parade, Alerte</em>), max 1 Gardien par icône, incliné à 90° après activation.</li>
-          <li><strong>Enracinement mérité :</strong> seul un Gardien <strong>incliné</strong> (qui a effectivement servi ce tour) peut être Enraciné à l'Accalmie grâce à 1 Défenseur debout sur l'un des 2 rayons de sa frontière.</li>
+          <li><strong>Enracinement mérité :</strong> seul un Gardien <strong>incliné</strong> (qui a effectivement servi ce tour) peut être Enraciné à l'Accalmie grâce à 1 Défenseur présent sur l'un des 2 rayons de sa frontière.</li>
         </ul>
       </div>
 
@@ -1176,21 +1178,21 @@ function renderDidacticRulebook() {
         <div class="brique-header border-purple-200">
           <div class="flex items-center gap-2.5 flex-wrap">
             <span class="brique-badge bg-purple-100 text-purple-950 border-purple-300">Module Rêves</span>
-            <h3 class="text-lg font-bold text-purple-950">Rêves, Dérive, Inhalation &amp; Le Sommeil du Patron (🏹 Humains, ✨ Entités)</h3>
+            <h3 class="text-lg font-bold text-purple-950">Rêves à 2 places, Mode Dérive / Étouffement &amp; Le Sommeil du Patron (🏹 Humains, ✨ Entités)</h3>
           </div>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${tableNbReves > 0 ? 'bg-purple-200 text-purple-950' : 'bg-slate-200 text-slate-600'}">
-            ${tableNbReves > 0 ? `${tableNbReves} Rêves · Sommeil ≥ ${tableSommeilTarget} en Repousse (o + 1)` : 'Inactif sur votre table'}
+            ${tableNbReves > 0 ? `${tableNbReves} Rêves · Sommeil ≥ ${tableSommeilTarget} Rêves en Repousse (o + 1)` : 'Inactif sur votre table'}
           </span>
         </div>
 
         <p class="text-sm text-slate-700">
           ${tableNbReves > 0
-            ? `<span class="dyn-span">Votre table compte <strong>${tableNbReves} tuiles Rêve</strong>. Aux Tours 1 à 7, vous remportez <strong>Le Sommeil du Patron</strong> dès que <code>R_rep + min(1, N_rep) ≥ ${tableSommeilTarget}</code> (formule <strong>o + 1</strong>).</span>`
+            ? `<span class="dyn-span">Votre table compte <strong>${tableNbReves} tuiles Rêve</strong>. Aux Tours 1 à 7, vous remportez <strong>Le Sommeil du Patron</strong> dès que <code>R_rep ≥ ${tableSommeilTarget}</code> (formule <strong>o + 1</strong>, exclusivement des tuiles Rêve en Repousse).</span>`
             : '<span class="dyn-span">Condition inactive dans cette partie (aucun Peuple Onirique autour de la table).</span>'}
         </p>
 
         <ul class="space-y-1.5 text-xs sm:text-sm text-slate-700 list-disc pl-5">
-          <li><strong>Entrée à droite &amp; traversée vers la colonne 1 :</strong> posé sur la colonne libre la plus à droite (<code>6, 5…</code>), chaque Rêve défendu Étouffe, dérive vers la gauche (ordinaire sur colonne dégagée ou <em>Passe-Muraille</em> avec le Chant), puis peut choisir l'<strong>Inhalation</strong> en colonne 1 pour passer définitivement en <em>Repousse</em>.</li>
+          <li><strong>Entrée en colonne 6 &amp; loi des 2 places :</strong> un Rêve ne se construit que si la <strong>colonne 6</strong> est libre de Rêve. Au Temps 4, <strong>1 Défenseur</strong> active le <strong>Mode Dérive</strong> (glissement d'1 colonne libre vers la gauche, ou sortie automatique en <em>Repousse</em> depuis la colonne 1) ; <strong>2 Défenseurs</strong> activent le <strong>Mode Étouffement</strong> (étouffe 1 seule machine active de sa colonne sans dériver, avec <em>Envoûtement</em> si E y participe — ou bascule en Dérive si aucune machine active n'occupe sa colonne).</li>
         </ul>
       </div>
 
@@ -1199,7 +1201,7 @@ function renderDidacticRulebook() {
         <div class="brique-header border-lime-200">
           <div class="flex items-center gap-2.5 flex-wrap">
             <span class="brique-badge bg-lime-100 text-lime-950 border-lime-300">Module Essaim</span>
-            <h3 class="text-lg font-bold text-lime-950">Module Essaim en circuit fermé &amp; Joker dual (🐜 Insectes)</h3>
+            <h3 class="text-lg font-bold text-lime-950">Module Essaim en circuit fermé &amp; Nids de Repousse (🐜 Insectes)</h3>
           </div>
           <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${tableEssaimActif ? 'bg-lime-200 text-lime-950' : 'bg-slate-200 text-slate-600'}">
             ${tableEssaimActif ? '5 Insectes en circuit fermé · Actif' : 'Inactif sans les Insectes'}
@@ -1207,7 +1209,7 @@ function renderDidacticRulebook() {
         </div>
 
         <p class="text-sm text-slate-700">
-          <strong>Circuit fermé de 5 Insectes :</strong> 2 Insectes d'<strong>Essaim fondateur</strong> sur le rayon I au départ + 3 en réserve publique (en forêt + réserve = 5 à tout instant). Uniquement en forêt sur les parcelles survivantes : <strong>Éclosion</strong> autonome (Pondre 1) de chaque Nid actif au Temps 3a, <strong>Harcèlement</strong> ±1 colonne en ordre libre au Temps 3b, appoint de Seuil en Parade classique, et Enracinement d'un Nid à l'Accalmie offrant le joker commun <code>min(1, N_rep)</code> aux deux victoires anticipées.
+          <strong>Circuit fermé de 5 Insectes :</strong> 2 Insectes d'<strong>Essaim fondateur</strong> sur le rayon I au départ + 3 en réserve publique (en forêt + réserve = 5 à tout instant). Uniquement en forêt sur les parcelles survivantes : <strong>Éclosion</strong> autonome (Pondre 1) de chaque Nid actif au Temps 3a, <strong>Harcèlement</strong> ±1 colonne en ordre libre au Temps 3b, appoint de Seuil en Parade classique, et Enracinement d'un Nid à l'Accalmie pour convertir ses Souches survivantes en Arbres debout au décompte final.
         </p>
       </div>
     </section>
@@ -1221,7 +1223,7 @@ function renderDidacticRulebook() {
       </h2>
 
       <p class="text-sm text-slate-700 leading-relaxed">
-        En Version 8, chacun des six Peuples entre immédiatement dans la partie dès la mise en place avec son identité matérielle complète, sans dépendre d'aucune tuile particulière :
+        En Version 8.1, chacun des six Peuples entre immédiatement dans la partie dès la mise en place avec son identité matérielle complète, sans dépendre d'aucune tuile particulière :
       </p>
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 text-xs text-slate-700">
@@ -1233,7 +1235,7 @@ function renderDidacticRulebook() {
           <p class="text-slate-600"><strong>Matériel :</strong> 1 jeton <strong>Duel</strong> <strong>mono-face</strong>.</p>
           <ul class="list-disc pl-4 space-y-1">
             <li>Posé ou déplacé à l'Étape 2 sur la parcelle d'un Défenseur de M en forêt (figé dès validation de ses 2 pions).</li>
-            <li>Lors de l'Avancée (point 6), aucune machine ne peut <strong>entrer sur la parcelle du Duel ni quitter</strong> cette parcelle pour avancer vers le cœur. Persiste jusqu'à une Percée sur sa parcelle ou une Route.</li>
+            <li>Lors de l'Avancée (point 6), aucune machine ne peut <strong>entrer sur la parcelle du Duel ni la quitter</strong> cette parcelle pour avancer vers le cœur. Persiste jusqu'à une Percée sur sa parcelle ou une Route.</li>
           </ul>
         </div>
 
@@ -1244,7 +1246,7 @@ function renderDidacticRulebook() {
           </div>
           <p class="text-slate-600"><strong>Matériel :</strong> 1 jeton Croc unique (posant son <strong>Croc fondateur</strong> sur R à la mise en place ; 0 autre Piège personnel).</p>
           <ul class="list-disc pl-4 space-y-1">
-            <li>À l'Accalmie (Tours 1 à 7), R peut poser ou déplacer le Croc (depuis sa réserve ou sa parcelle actuelle) vers toute autre parcelle survivante de <strong>n'importe quel rayon</strong> sans machine ni Piège portant <strong>au moins 1 Défenseur</strong> debout.</li>
+            <li>À l'Accalmie (Tours 1 à 7), R peut poser ou déplacer le Croc (depuis sa réserve ou sa parcelle actuelle) vers toute autre parcelle survivante de <strong>n'importe quel rayon</strong> sans machine ni Piège portant <strong>au moins 1 Défenseur présent</strong>.</li>
           </ul>
         </div>
 
@@ -1265,10 +1267,10 @@ function renderDidacticRulebook() {
             <div class="font-bold text-sm text-rose-950">🏹 Humains</div>
             <span class="px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-semibold">Onirique · Rêves</span>
           </div>
-          <p class="text-slate-600"><strong>Matériel :</strong> 2 figurines Chamanes distinctes — <strong>Tambour</strong> et <strong>Chant</strong>.</p>
+          <p class="text-slate-600"><strong>Matériel :</strong> <strong>2 figurines Chamanes identiques</strong>.</p>
           <ul class="list-disc pl-4 space-y-1">
-            <li><strong>Entraide universelle :</strong> ignore toute restriction de rayon et de frontière dès le 1<sup>er</sup> Défenseur.</li>
-            <li>Sur un Rêve : le <strong>Tambour</strong> vaut <strong>2 Étouffements</strong>, et le <strong>Chant</strong> vaut 1 Étouffement + la <strong>Dérive</strong> obligatoire <strong>Passe-Muraille</strong> vers la 1<sup>re</sup> colonne libre de Rêve à gauche !</li>
+            <li><strong>Entraide universelle :</strong> ignore toute restriction de rayon et de frontière sur toute la table dès le 1<sup>er</sup> Défenseur (parcelles, frontières, Rêves ou Campement).</li>
+            <li>Sur un Rêve, chaque Chamane compte comme 1 Défenseur standard pour déclencher le <strong>Mode Dérive</strong> (1 pion) ou le <strong>Mode Étouffement</strong> (2 pions).</li>
           </ul>
         </div>
 
@@ -1279,8 +1281,8 @@ function renderDidacticRulebook() {
           </div>
           <p class="text-slate-600"><strong>Matériel :</strong> 3 jetons d'Altération en <strong>circuit fermé</strong> (1 <strong>Altération fondatrice</strong> sur E au départ + 2 en réserve).</p>
           <ul class="list-disc pl-4 space-y-1">
-            <li>Au Temps 1c, une machine altérée ne s'engage pas, <strong>Recule</strong> d'1 parcelle et rend son Altération en réserve.</li>
-            <li><strong>Envoûtement :</strong> lorsqu'un Rêve portant un pion de E Étouffe ≥ 1 machine, E Altère aussitôt 1 des machines tout juste étouffées.</li>
+            <li><strong>Marche arrière :</strong> une machine altérée s'engage normalement au Temps 1, puis à son tour d'attaquer en Étape 5 frappe <strong>Derrière à Seuil +0</strong>, <strong>Recule</strong> d'1 parcelle et rend son Altération en réserve.</li>
+            <li><strong>Envoûtement :</strong> lorsqu'un Rêve en <em>Mode Étouffement</em> portant ≥ 1 pion de E Étouffe 1 machine, E Altère aussitôt la machine tout juste étouffée.</li>
           </ul>
         </div>
 
@@ -1291,7 +1293,7 @@ function renderDidacticRulebook() {
           </div>
           <p class="text-slate-600"><strong>Matériel :</strong> 5 jetons Insecte en circuit fermé (2 fondateurs sur I + 3 en réserve) &amp; 5 Nids.</p>
           <ul class="list-disc pl-4 space-y-1">
-            <li>Gouverne l'Éclosion autonome (Pondre 1 au Temps 3a), le Harcèlement ±1 colonne en ordre libre (Temps 3b), la Parade d'appoint et l'Enracinement de Nid en joker dual.</li>
+            <li>Gouverne l'Éclosion autonome (Pondre 1 au Temps 3a), le Harcèlement ±1 colonne en ordre libre (Temps 3b), la Parade d'appoint et l'Enracinement de Nid pour convertir ses Souches au décompte final.</li>
           </ul>
         </div>
       </div>
@@ -1302,7 +1304,7 @@ function renderDidacticRulebook() {
     <!-- =================================================================== -->
     <section id="sec-memento" class="page-break mb-4 scroll-mt-24 space-y-4">
       <h2 class="text-2xl font-bold text-forest-900 border-b-2 border-forest-200 pb-1.5">
-        6. Mémento de table &amp; Arbitrages de référence (V8.0)
+        6. Mémento de table &amp; Arbitrages de référence (V8.1)
       </h2>
 
       <div id="brique-memento" class="brique-card scroll-mt-24 space-y-4">
@@ -1316,7 +1318,7 @@ function renderDidacticRulebook() {
 
         <!-- TABLEAU LA FUMÉE DU CIGARE -->
         <div>
-          <h4 class="text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">La fumée du cigare — 6 colonnes imprimées en dur</h4>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">La fumée du cigare — 6 colonnes imprimées en dur (hors Marche arrière : Derrière / +0 puis Recul)</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-xl">
             <table class="w-full text-xs text-left border-collapse">
               <thead class="bg-forest-900 text-white">
@@ -1378,31 +1380,31 @@ function renderDidacticRulebook() {
 
         <!-- TABLEAU DES ARBITRAGES DE RÉFÉRENCE -->
         <div>
-          <h4 class="text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">⚖️ Arbitrages rapides de table (V8.0)</h4>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">⚖️ Arbitrages rapides de table (V8.1)</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-xl">
             <table class="w-full text-xs text-left border-collapse">
               <thead class="bg-slate-800 text-white">
                 <tr>
                   <th class="p-2 w-48">Situation à la table</th>
-                  <th class="p-2">Arbitrage officiel V8.0</th>
+                  <th class="p-2">Arbitrage officiel V8.1</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 text-slate-700">
                 <tr>
-                  <td class="p-2 font-semibold text-slate-900">Coupe rase sur Dernier Rempart</td>
-                  <td class="p-2">Sur la parcelle survivante la plus proche du cœur, toute Percée (Abatteuse comme Bulldozer) retire simultanément tous les Arbres debout et toutes les Souches.</td>
+                  <td class="p-2 font-semibold text-slate-900">Coupe rase &amp; Dégâts en miroir</td>
+                  <td class="p-2">Sur Dernier Rempart, toute Percée retire tous Arbres et Souches ; hors Dernier Rempart, Abatteuse (tous Arbres → Souches puis −1 Souche) et Bulldozer (1 Arbre → Souche puis toutes Souches) retirent toujours ≥ 1 pion.</td>
                 </tr>
                 <tr>
-                  <td class="p-2 font-semibold text-slate-900">Parade classique &amp; 2<sup>e</sup> frappe</td>
-                  <td class="p-2">Les Défenseurs debout se couchent sur place et continuent de compter au Seuil pour toutes les frappes suivantes du tour (seule l'Accalmie exige des Défenseurs encore debout).</td>
+                  <td class="p-2 font-semibold text-slate-900">Zéro posture &amp; Piège bouclier</td>
+                  <td class="p-2">Hors Piège, tous les Défenseurs présents sur la parcelle ciblée rentrent immédiatement en main après la frappe ; seul un Piège pare devant eux et les préserve sur place jusqu'à l'Accalmie.</td>
                 </tr>
                 <tr>
-                  <td class="p-2 font-semibold text-slate-900">Jeton d'un rayon déjà rasé</td>
-                  <td class="p-2">Pioché à l'Étape 1 ou lors d'un tirage bonus (Temps 1b), il est écarté définitivement dans la boîte et immédiatement remplacé par une nouvelle pioche.</td>
+                  <td class="p-2 font-semibold text-slate-900">Marche arrière (Altération en Étape 5)</td>
+                  <td class="p-2">La machine altérée s'engage normalement au Temps 1, puis en Étape 5 frappe <strong>Derrière à Seuil +0</strong> (ou Sur place sans bordure), <strong>Recule</strong> d'1 parcelle et rend son Altération en réserve.</td>
                 </tr>
                 <tr>
-                  <td class="p-2 font-semibold text-slate-900">Joker commun du Nid en Repousse</td>
-                  <td class="p-2">Un Nid en Repousse compte à hauteur de <code>min(1, N_rep)</code> à la fois pour Le Sommeil du Patron (<code>o + 1</code>) et pour L'Éveil de la Forêt (<code>A + 1</code> et 0 Percée).</td>
+                  <td class="p-2 font-semibold text-slate-900">Rêves à 2 places &amp; Fin anticipée</td>
+                  <td class="p-2">Entrée en colonne 6 libre ; <strong>Mode Dérive</strong> (1 pion) ou <strong>Mode Étouffement</strong> (2 pions, sans dériver sauf colonne vide) ; en col. 1, toute Dérive sort en <em>Repousse</em>. Sommeil et Éveil comptent exclusivement leur propre famille.</td>
                 </tr>
               </tbody>
             </table>

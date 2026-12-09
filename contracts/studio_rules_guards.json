@@ -1,9 +1,9 @@
 {
-  "schema_version": "8.0.0",
-  "livret_schema_target": "8.0.0",
+  "schema_version": "8.1.0",
+  "livret_schema_target": "8.1.0",
   "livret_schema_enforced": true,
-  "livret_transition_note": "Socle V8.0.0 scellé (Chantiers 1 à 6) : livret_v6_0.js modulaire (LIVRET_SCHEMA_VERSION = '8.0.0'), piste fixe La fumée du cigare à 6 colonnes orientant 394 assises (1 Enfoncement · 2 Incursion ↻ · 3 Revers +1 · 4 Pilonnage +1 · 5 Incursion ↺ · 6 Pilonnage +1), Dernier Rempart dynamique à Coupe rase, Frappe à blanc, Piste des Tours en 3 Actes (La Confrontation T1 · Le Patron T2–5 · L'Assaut T6–8), Défausse du tour et zéro fouille du sac, Le Campement (N − 1 Sabotages, 2 places), 6 Peuples actifs dès le Tour 1, Inhalation en colonne 1 et Enracinement à l'Accalmie avec joker Nid min(1, N_rep), 6 Verbes officiels du Cœur, 4 Fenêtres et ancrage bloquant data-inv='INV-01'..'INV-18'.",
-  "description": "Garde-fous sémantiques, lexicaux, anti-vestiges et éditoriaux vérifiés automatiquement sur les contrats SSOT (v6.2/v6.4/v6.5/v7.0 archivés & v8.0 actif), les contextes IA et Amazonia Doc Studio lors de chaque verify_lot.py.",
+  "livret_transition_note": "Socle V8.1.0 scellé (Cible 50 % à blanc) : livret_v6_0.js modulaire (LIVRET_SCHEMA_VERSION = '8.1.0'), zéro posture Défenseur (retour immédiat en main sur toute frappe non piégée, Pièges boucliers), Abatteuse en miroir (Arbres -> Souches puis -1 Souche, zéro frappe dans le vide), Altération engagée normalement puis Marche arrière Derrière/+0 + Recul et retour au point 5, Rêves à 2 places max entrant en colonne 6 (Mode Dérive à 1 pion / Mode Étouffement à 2 pions sans dérive, sortie auto en Repousse en col. 1), Chamanes H identiques, suppression du joker Nid en Sommeil/Éveil, N Sabotages tous posés au Campement (0 au sac T1), tirages bonus garantis (1 aux T1–5, 2 aux T6–8), 6 Verbes, 4 Fenêtres et ancrage bloquant data-inv='INV-01'..'INV-18'.",
+  "description": "Garde-fous sémantiques, lexicaux, anti-vestiges et éditoriaux vérifiés automatiquement sur les contrats SSOT (v6.2/v6.4/v6.5/v7.0/v8.0 archivés & v8.1 actif), les contextes IA et Amazonia Doc Studio lors de chaque verify_lot.py.",
   "banned_v6_4_retired_terms": [
     "Dé d'Envol",
     "Dé d’Envol",
@@ -66,6 +66,23 @@
     "Bouclier de lisière",
     "Coordonnateur",
     "passager"
+  ],
+  "banned_v8_1_retired_terms": [
+    "Tambour",
+    "le Chant",
+    "du Chant",
+    "au Chant",
+    "et Chant",
+    "Passe-Muraille",
+    "Frappe à blanc",
+    "frappe à blanc",
+    "min(1, N_rep)",
+    "joker commun",
+    "Défenseur couché",
+    "Défenseurs couchés",
+    "couchez sur place",
+    "Inhalation",
+    "V8-C6-Blanc"
   ],
   "banned_global_vestiges": [
     "en Siège",
@@ -243,7 +260,22 @@
     "Territoire tenu",
     "Dépôt de Sabotage",
     "Piste-horloge",
-    "Contremaître"
+    "Contremaître",
+    "Tambour",
+    "le Chant",
+    "du Chant",
+    "au Chant",
+    "et Chant",
+    "Passe-Muraille",
+    "Frappe à blanc",
+    "frappe à blanc",
+    "min(1, N_rep)",
+    "joker commun",
+    "Défenseur couché",
+    "Défenseurs couchés",
+    "couchez sur place",
+    "Inhalation",
+    "V8-C6-Blanc"
   ],
   "banned_in_catalogue_tuiles": [
     "en Siège",
@@ -279,7 +311,7 @@
         "3. Déroulé d'un Tour en 6 étapes fluides",
         "4. Les 3 Modules de Familles &amp; Décompte Final",
         "5. Les 6 Peuples : Identités asymétriques actives dès le Tour 1",
-        "6. Mémento de table &amp; Arbitrages de référence (V8.0)",
+        "6. Mémento de table &amp; Arbitrages de référence (V8.1)",
         "id=\"brique-mise-en-place\"",
         "id=\"brique-preparation\"",
         "id=\"brique-pose\"",
@@ -311,7 +343,8 @@
         "Incursion",
         "Revers",
         "Pilonnage",
-        "Frappe à blanc",
+        "Route Forestière",
+        "Piège",
         "1 - 2 - 2 - 3 - 3",
         "11 × N",
         "Bulldozer sur la parcelle 2",
@@ -339,6 +372,9 @@
         "Abatteuse sur la parcelle 3",
         "Dernier Rempart",
         "Coupe rase",
+        "Mode Dérive",
+        "Mode Étouffement",
+        "Marche arrière",
         "La Confrontation",
         "L'Assaut"
       ]
@@ -360,7 +396,9 @@
         "Abatteuse sur la parcelle 3",
         "Dernier Rempart",
         "Coupe rase",
-        "La fumée du cigare"
+        "La fumée du cigare",
+        "Mode Dérive",
+        "Mode Étouffement"
       ]
     },
     {
@@ -379,6 +417,7 @@
         "Abatteuse sur la parcelle 3",
         "Dernier Rempart",
         "Coupe rase",
+        "Marche arrière",
         "La Confrontation",
         "Le Patron",
         "L'Assaut"

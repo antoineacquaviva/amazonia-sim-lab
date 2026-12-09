@@ -1,0 +1,414 @@
+{
+  "schema_version": "8.1.0",
+  "date_consolidation": "2026-12-08",
+  "total_emplacements": 30,
+  "total_profils": 30,
+  "topologies": {
+    "P5_12233": {
+      "P_Max": 5,
+      "seuil_imprime_et_dotation": [
+        1,
+        2,
+        2,
+        3,
+        3
+      ],
+      "arbres_par_rayon": 11,
+      "arbres_par_joueur": 11
+    }
+  },
+  "formule_seuil_parade": "La fumée du cigare à 6 colonnes imprimées en dur : 1 Enfoncement (+0, avance), 2 Incursion ↻ (+0, avance ou Débordement horaire), 3 Revers (+1, sur place), 4 Pilonnage (+1, sur place), 5 Incursion ↺ (+0, avance ou Débordement antihoraire), 6 Pilonnage (+1, sur place) ; Seuil = gravé + 1_{3,4,6} (max 4).",
+  "verification_fin_de_partie": "Victoires anticipées aux Tours 1–7 sans joker Nid (Sommeil : R_rep ≥ o + 1 ; Éveil : G_rep ≥ A + 1 et 0 Percée ; double victoire conjointe possible) et 4 Fenêtres exclusives (« une famille, une fenêtre »).",
+  "regle_piege": "Unicité stricte des Pièges (≤ 1 Piège par parcelle, réunissant Pièges personnels hors R et Croc unique de R).",
+  "bonus_constructeur_n3": 0,
+  "regle_campement_sabotage": "Le Campement à 2 places (N Sabotages tous posés au Campement à la mise en place, 0 au sac initial) : à 2 Défenseurs en Étape 3, on Sème au sac 1 Sabotage sans icône et les 2 pions rentrent en main (de 3 à 6 joueurs).",
+  "gouvernance_autorite": "Ordre fixe M → R → H → E → I → O ; sur un même rayon, Abatteuse → Bulldozer. Toute décision de tuile appartient à son Peuple gouverneur, toute décision de rayon à son propriétaire, tout usage d'accessoire à son seul Peuple.",
+  "spec_formelle": {
+    "schema_version": "8.1.0",
+    "date_consolidation": "2026-12-08",
+    "architecture_reference": {
+      "total_emplacements_synergie": 30,
+      "total_profils": 30,
+      "topologies_validees": {
+        "P5_12233": [
+          1,
+          2,
+          2,
+          3,
+          3
+        ]
+      },
+      "reserves_materiel": "finie (11 * N pions uniques recto-verso Arbre debout/Souche ; sac opaque de jetons)",
+      "plafond_repousse_parcelle": "dotation_initiale_arbres_physique",
+      "repousse_finale_base": 0,
+      "repousse_en_frontiere": {
+        "acquisition_reves": "Sortie automatique hors de la colonne 1 au point 3 d'un Rêve résolu en Mode Dérive.",
+        "acquisition_gardiens_et_nids": "Enracinement à l'Accalmie (Tours 1 à 7) en faisant rentrer en main 1 Défenseur présent (sur l'un des 2 rayons de frontière pour un Gardien incliné ; sur la parcelle même du Nid pour un Nid actif).",
+        "immunite_patron": true,
+        "sans_joker_nid": true,
+        "motifs": {
+          "[1]": "1 Souche survivante retournée en Arbre debout sur le rayon gouverneur",
+          "[2]": "2 Souches survivantes retournées en Arbres debout sur le rayon gouverneur",
+          "[1+1]": "1 Souche survivante sur le rayon gouverneur + 1 Souche survivante sur le rayon voisin"
+        },
+        "symetrie_par_peuple": {
+          "distribution_gouvernee": [
+            "[1]",
+            "[1]",
+            "[1+1]",
+            "[1+1]",
+            "[2]"
+          ],
+          "arbres_generes_par_peuple": 8,
+          "arbres_potentiels_sur_propre_rayon": 8
+        },
+        "fins_eligibles": [
+          "TOUR_8",
+          "SOMMEIL",
+          "EVEIL",
+          "SOMMEIL_AND_EVEIL"
+        ],
+        "texte": "Une tuile passe définitivement sur son verso Repousse sur sa frontière par Dérive hors de la colonne 1 (Rêve au Temps 4) ou par Enracinement à l'Accalmie (Gardien incliné ou Nid actif). Totalement immunisée contre Le Patron, elle compte pour la victoire anticipée de sa propre famille (Rêves pour Le Sommeil du Patron, Gardiens pour L'Éveil de la Forêt) et convertit ses Souches survivantes en Arbres debout au décompte final."
+      },
+      "score_final": "arbres_debout_apres_repousse_en_frontiere"
+    },
+    "architecture_modulaire": {
+      "principe": "1 Tronc commun court suivi de 3 modules étanches actifs uniquement si au moins un Peuple de la famille participe à la partie (394 assises orientées).",
+      "tronc_commun": {
+        "id": "tronc_commun",
+        "titre": "Tronc commun (toujours actif)",
+        "perimetre": "Forêt finie 11×N sur 5 parcelles (1-2-2-3-3, Bulldozer p=2 / Abatteuse p=3), Dernier Rempart dynamique (Coupe rase), Abatteuse en miroir et zéro frappe non effective, piste fixe La fumée du cigare à 6 colonnes (Enfoncement, Incursion ↻, Revers, Pilonnage, Incursion ↺, Pilonnage), Seuil gravé + 1_{3,4,6}, sac opaque avec Défausse du tour et zéro fouille, Le Campement à 2 places (N Sabotages initiaux, 0 au sac), 3 Actes à 2 bascules matérielles (Cases 2 et 6) avec machines bonus garanties en Temps 1b, Le Patron à sanction plafonnée (max 1 tuile) et figurine posée devant le paravent, 2 Défenseurs sans posture rentrant immédiatement en main au premier choc non piégé en forêt comme hors forêt, Pièges à unicité stricte (≤ 1/parcelle) bouclier des Défenseurs, Accalmie (Tours 1–7), 6 Verbes officiels et décompte final sur versos Repousse."
+      },
+      "modules": {
+        "module_gardiens_et_eveil": {
+          "titre": "Module Gardiens & Éveil",
+          "peuples_requis": [
+            "M",
+            "R",
+            "O"
+          ],
+          "assises_actives": 392,
+          "assises_total": 394,
+          "assises_inactives": [
+            [
+              "H",
+              "E",
+              "I"
+            ],
+            [
+              "H",
+              "I",
+              "E"
+            ]
+          ],
+          "resume": "Actif uniquement si A ≥ 1 (au moins un Peuple animal M, R ou O joue ; si A = 0, aucune icône ne s'allume jamais) : La Piste des Gardiens à 6 icônes (Aube : Sabotage, Rêve, Insecte ; Bataille : Piégeage, Parade, Alerte), inclinaison à 90° après activation (1 max/tour), Enracinement d'un Gardien incliné à l'Accalmie avec 1 Défenseur présent des 2 rayons de frontière, accessoires natifs Duel (M), Croc fondateur agile (R), Vigie et Ralliement (O), et L'Éveil de la Forêt aux Tours 1–7 (G_rep ≥ A + 1 ET 0 Percée, sans Nid)."
+        },
+        "module_reves_et_sommeil": {
+          "titre": "Module Rêves & Sommeil",
+          "peuples_requis": [
+            "H",
+            "E"
+          ],
+          "assises_actives": 380,
+          "assises_total": 394,
+          "famille_inactive": [
+            "M",
+            "R",
+            "O",
+            "I"
+          ],
+          "resume": "Actif uniquement si o ≥ 1 (au moins un Peuple onirique H ou E joue) : construction des Rêves exclusivement sur la colonne 6, capacité maximale de 2 Défenseurs sur tout Rêve actif, résolution du Rêve défendu le plus à gauche en 4 points (1. 1 pion = Mode Dérive / 2 pions = Mode Étouffement d'1 machine active sans dérive + Envoûtement si E présent, ou bascule Dérive si 0 machine active ; 2. Fenêtre Rêve ; 3. Dérive en Mode Dérive : sortie auto en Repousse en col. 1 ou glissement col. c-1 libre quelle que soit la présence de machines ; 4. Retour des Défenseurs en main + icône Rêve), Chamanes H unifiés universels dès le 1er pion, 3 Altérations en circuit fermé déclenchant la Marche arrière en Étape 5, et Le Sommeil du Patron aux Tours 1–7 (R_rep ≥ o + 1, sans Nid)."
+        },
+        "module_essaim": {
+          "titre": "Module Essaim",
+          "peuples_requis": [
+            "I"
+          ],
+          "assises_actives": 320,
+          "assises_total": 394,
+          "assises_inactives_count": 74,
+          "regles_natives": {
+            "essaim_fondateur_circuit_ferme": {
+              "nom": "Essaim fondateur en circuit fermé (5 Insectes)",
+              "fenetre": "MISE_EN_PLACE_ET_PERMANENT",
+              "texte": "2 Insectes posés sur le rayon I à la mise en place + 3 en réserve publique (en forêt + réserve = 5). Un Insecte en jeu occupe une parcelle survivante de forêt, persiste au Ménage, au passage d'une machine, au démontage ou à l'Enracinement d'un Nid, et retourne en réserve dès qu'il est défaussé ou que sa parcelle devient une Route."
+            },
+            "eclosion_autonome": {
+              "nom": "Éclosion autonome (Temps 3a)",
+              "fenetre": "OUVERTURE_TEMPS_3A",
+              "texte": "Dans l'ordre choisi par I, chaque Nid actif en forêt Pond 1 Insecte sur sa propre parcelle ou sur une parcelle survivante adjacente de son rayon (Routes sautées), résout sa fenêtre Éclosion éventuelle, puis allume Insecte."
+            },
+            "harcelement_ordre_libre": {
+              "nom": "Harcèlement en ordre libre (Temps 3b)",
+              "fenetre": "OUVERTURE_TEMPS_3B",
+              "texte": "Dans l'ordre librement choisi par I, pour toute machine active non encore harcelée dont la parcelle occupée porte ≥ 1 Insecte, I peut défausser en réserve 1 Insecte de cette parcelle pour décaler le marqueur de cette machine de −1 ou +1 colonne (borné à 1..6, max 1 Harcèlement par machine active et par tour), en allumant Insecte après chaque Harcèlement."
+            },
+            "parade_et_enracinement_nid": {
+              "nom": "Parade d'appoint & Enracinement pour le bilan final",
+              "fenetre": "ATTAQUES_ET_ACCALMIE",
+              "texte": "En Parade classique, l'Essaim défausse max(0, Seuil − Défenseurs) Insectes de la parcelle ciblée (les Insectes restants demeurent en place). À l'Accalmie (Tours 1–7), I peut Enraciner 1 Nid actif en faisant rentrer en main 1 Défenseur présent sur la parcelle même de ce Nid afin de convertir ses Souches survivantes au décompte final."
+            }
+          },
+          "resume": "Actif uniquement si I joue (sauté sinon) : 5 Insectes en circuit fermé (2 fondateurs sur I + 3 en réserve), 5 Nids sur parcelles survivantes sans machine ni autre Nid, Éclosion autonome Pondre 1 au Temps 3a, Harcèlement ±1 colonne en ordre libre au Temps 3b, appoint de Seuil en Parade classique, et Enracinement à l'Accalmie pour la conversion finale des Souches."
+        }
+      }
+    },
+    "principes_transverses": {
+      "ordre_universel_et_gouvernance": "Ordre fixe M → R → H → E → I → O ; sur un même rayon, Abatteuse → Bulldozer. Toute décision de tuile appartient à son Peuple gouverneur, toute décision de rayon à son propriétaire, tout usage d'accessoire à son seul Peuple.",
+      "quatre_regles_d_or": "1. Primauté de la tuile pour sa seule portée ; 2. L'impossible s'ignore sans compensation ; 3. Une tuile n'agit que depuis son emplacement actif ; 4. Simultanéité réglée par M → O puis Abatteuse → Bulldozer.",
+      "zero_memoire_cachee": "Tout état actif est intégralement matérialisé sur la table (mem_debt == 0) : Défenseur sans posture rentré en main dès le premier choc non piégé, Gardien incliné à 90°, marqueur de Tour incliné à 90°, jeton d'Altération sur figurine en forêt, marqueur d'engagement unique par machine active, figurine Le Patron devant le rayon (menace active) puis devant le paravent (menace éteinte), Défausse du tour ouverte.",
+      "chiralite_394_assises": "La colonne 2 (Incursion horaire ↻) et la colonne 5 (Incursion antihoraire ↺) orientent le cercle des joueurs en 394 assises distinctes (197 paires chirales)."
+    },
+    "etapes_tour": [
+      {
+        "numero": 1,
+        "code": "PIOCHE_DES_SECRETS_ET_VIGIE",
+        "nom": "Étape 1 — Pioche, dés secrets et Vigie (paravents fermés)",
+        "regles": [
+          "Chaque joueur pioche 1 jeton dans le sac opaque (jeton d'un rayon rasé écarté dans la boîte avec repioche immédiate ; ordre M → O en pénurie).",
+          "Aux Actes 1 et 2 (Tours 1 à 5), tous lancent 2 dés et les gardent cachés sous paravent jusqu'à l'Étape 4. À l'Acte 3 (Tours 6 à 8), chacun hors O lance 1 seul dé (O lance toujours 2 dés).",
+          "Si O joue, il peut déplacer la Vigie devant n'importe quel rayon survivant (ou la laisser sur place)."
+        ]
+      },
+      {
+        "numero": 2,
+        "code": "POSE_MUETTE",
+        "nom": "Étape 2 — Pose muette (paravents fermés, silence complet, max 2 places hors forêt)",
+        "regles": [
+          "1er Défenseur (face Définitif) : parcelle survivante de son rayon (ou tout rayon si le sien est rasé), parcelle survivante du rayon de la Vigie (Ralliement), tuile Recto à accueil disponible (< 2 pions, Rêve uniquement si col. 6 libre) de ses 2 frontières, Rêve actif (< 2 pions), ou place libre (< 2 pions) du Campement (≥ 1 Sabotage). H accède à toute la table dès ce 1er pion.",
+          "Deuxième Défenseur (face Réflexion → Définitif) : toute cible légale de la table (< 2 pions hors forêt) ; M peut associer le Duel à l'un de ses pions en forêt. Clôture à N−1 validés + au plus 1 ultime ajustement du dernier joueur."
+        ]
+      },
+      {
+        "numero": 3,
+        "code": "CONSTRUCTIONS_ET_CAMPEMENT",
+        "nom": "Étape 3 — Constructions et Campement (paravents fermés)",
+        "regles": [
+          "Dans l'ordre M → O des gouverneurs, toute tuile Recto réunissant 2 Défenseurs est construite sur son emplacement actif (icône libre, colonne 6 libre pour un Rêve, ou parcelle survivante sans machine ni Nid des 2 rayons de frontière) et ses 2 bâtisseurs rentrent en main.",
+          "Si Le Campement réunit 2 Défenseurs, on Sème au sac 1 Sabotage du Campement (sans icône) et les 2 pions rentrent en main.",
+          "Tout Défenseur isolé (1/2) sur une frontière ou au Campement, ou dont la construction est devenue impossible, rentre immédiatement en main."
+        ]
+      },
+      {
+        "numero": 4,
+        "code": "OUVERTURE_DES_PARAVENTS",
+        "nom": "Étape 4 — Ouverture des paravents (4 Temps)",
+        "regles": [
+          "Temps 1 — Engagement (toutes les machines appelées s'engagent, Altérées comprises) : (1a) machines révélées sous paravent (min aux T1–5, dé unique T6–8, choix O T1–8) ; (1b) Le Patron dresse sa figurine devant P et engage ses machines disponibles non révélées ailleurs (Acte 2 : max → Abatteuse, min → Bulldozer ; Acte 3 : frappe jumelée) ; (1c) piocher au sac jusqu'à engager effectivement 1 machine disponible (T1–5) ou 2 machines disponibles (T6–8) au max(2d6), en mettant directement à la Défausse du tour sans effet tout jeton Le Patron, Sabotage ou machine déjà engagée.",
+          "Temps 2 — Sabotages (ordre M → O) : chaque Sabotage révélé par un joueur fait Reculer d'1 parcelle une machine de son rayon ou d'un voisin, allume Sabotage et rejoint la Défausse du tour.",
+          "Temps 3 — L'Essaim (si I joue) : (3a) Éclosion en ordre libre de chaque Nid actif (Pondre 1 sur sa parcelle ou adjacente + fenêtre Éclosion + icône Insecte) ; (3b) Harcèlement en ordre libre (défausser 1 Insecte sous une machine active non encore harcelée pour la décaler de ±1 colonne + icône Insecte).",
+          "Temps 4 — Rêves défendus (le plus à gauche en boucle, fiche en 4 points) : (1) 1 pion = Mode Dérive ; 2 pions = Mode Étouffement (si ≥ 1 machine active sur la colonne, en Étouffe exactement 1 + Envoûtement si E présent, et ne dérive pas ; sinon bascule en Mode Dérive) ; (2) Fenêtre Rêve ; (3) en Mode Dérive seul : si col. 1, sortie automatique en Repousse ; si col. 2..6, Glisse en c − 1 libre de Rêve quelles que soient les machines ; (4) Retour des Défenseurs en main + icône Rêve."
+        ]
+      },
+      {
+        "numero": 5,
+        "code": "ATTAQUES",
+        "nom": "Étape 5 — Attaques (colonnes 1 → 6, M → O, Abatteuse → Bulldozer)",
+        "regles": [
+          "Chaque machine active résout la fiche en 8 points : (1) Cible et Seuil (si altérée : Marche arrière Derrière ou Sur place à Seuil +0 ; sinon cible de colonne avec Débordement ↻/↺ ou rabattement Sur place, Seuil = gravé + 1_{3,4,6}) ; (2) Piège (consommé, allume Piégeage, préserve Défenseurs, Insectes et Duel en place) ; (3) Balayage immédiat de tous les Défenseurs en main ; si D + I_p ≥ Seuil, Parade classique (défausser max(0, Seuil − D) Insectes, icône Parade) ; (4) sinon Percée (retrait Duel, Coupe rase sur Dernier Rempart ou dégâts en miroir, Route Forestière si 0/0, inclinaison marqueur de Tour T1–7, icône Alerte) ; (5) Mouvement post-frappe (si altérée : Recul d'1 parcelle + retour Altération en réserve ; sinon avancée 1/2/5 hors Dernier Rempart initial et Duel) ; (6) Icône (si A ≥ 1) ; (7) Sanction Le Patron (max 1 tuile démontée au 1er Arbre debout abattu + figurine posée devant le paravent) ; (8) Retrait du marqueur vers la Défausse du tour."
+        ]
+      },
+      {
+        "numero": 6,
+        "code": "ACCALMIE_BILAN_ET_MENAGE",
+        "nom": "Étape 6 — Accalmie, Bilan et Ménage",
+        "regles": [
+          "Accalmie (Tours 1 à 7, ordre M → O, au plus 1 action par Peuple) : poser son Piège personnel (hors R, sans machine ni Piège, ≥ 2 Défenseurs présents), poser/déplacer le Croc (R, tout rayon sans machine ni Piège, ≥ 1 Défenseur présent), Enraciner 1 Gardien incliné (1 Défenseur présent des 2 rayons de frontière rentre en main), ou Enraciner 1 Nid actif (I, 1 Défenseur présent sur le Nid rentre en main).",
+          "Bilan : aux Tours 1 à 7, test du Sommeil du Patron (R_rep ≥ o + 1, sans Nid) et de L'Éveil de la Forêt (G_rep ≥ A + 1 et 0 Percée, sans Nid). Au Tour 8 (sans Accalmie), décompte final direct après application des versos Repousse.",
+          "Ménage (Tours 1 à 7 si la partie continue) : retour en main des Défenseurs en forêt et retrait de la figurine Le Patron, redressement des Gardiens inclinés, remise au sac de toute la Défausse du tour, avancée et redressement du marqueur de Tour avec exécution des bascules Case 2 (jeton Le Patron au sac) et Case 6 (second dé hors O rangé et 2 machines bonus garanties)."
+        ]
+      }
+    ],
+    "step_arbitrages_map": {
+      "1": [
+        "A04",
+        "A06",
+        "A13"
+      ],
+      "2": [
+        "A08",
+        "A11",
+        "A13",
+        "A14"
+      ],
+      "3": [
+        "A05",
+        "A08",
+        "A10"
+      ],
+      "4": [
+        "A04",
+        "A06",
+        "A07",
+        "A14",
+        "A15",
+        "A16",
+        "A17"
+      ],
+      "5": [
+        "A01",
+        "A02",
+        "A03",
+        "A07",
+        "A08",
+        "A09",
+        "A11",
+        "A15",
+        "A17"
+      ],
+      "6": [
+        "A06",
+        "A09",
+        "A10",
+        "A12",
+        "A18"
+      ]
+    },
+    "arbitrages_valides": {
+      "A01": "Forêt finie 11×N (1-2-2-3-3) et Dernier Rempart dynamique : la parcelle survivante la plus proche du cœur subit une Coupe rase (retrait simultané des Arbres et des Souches) sur toute Percée ; hors Dernier Rempart, Abatteuse et Bulldozer sont en miroir exact (tous Arbres → Souches puis −1 Souche vs 1 Arbre → Souche puis toutes Souches retirées) avec zéro coup à vide.",
+      "A02": "La fumée du cigare à 6 colonnes imprimées en dur : 1 Enfoncement (+0, avance), 2 Incursion ↻ (+0, avance ou Débordement horaire), 3 Revers (+1, sur place), 4 Pilonnage (+1, sur place), 5 Incursion ↺ (+0, avance ou Débordement antihoraire), 6 Pilonnage (+1, sur place) ; Seuil = gravé + 1_{3,4,6} (max 4).",
+      "A03": "Zéro frappe dans le vide ni coup nul : rabattement Sur place en Revers/Marche arrière sans bordure ou Débordement vers un 1er voisin rasé ; aucune frappe non piégée et non parée ne quitte sa cible sans retirer au moins 1 pion.",
+      "A04": "Sac opaque, Défausse du tour ouverte, zéro fouille et tirages bonus Temps 1b à machines disponibles garanties (1 aux T1–5, 2 aux T6–8, en défaussant sans effet Patron, Sabotages et doublons au passage ; tout jeton d'un rayon rasé est écarté définitivement dans la boîte).",
+      "A05": "Le Campement à 2 places (N Sabotages tous posés au Campement à la mise en place, 0 au sac initial) : à 2 Défenseurs en Étape 3, on Sème au sac 1 Sabotage sans icône et les 2 pions rentrent en main (de 3 à 6 joueurs).",
+      "A06": "Trois Actes et deux bascules matérielles : Acte 1 Confrontation (T1 sans Patron), Acte 2 Le Patron (T2–5, entrée du Patron en Case 2, 2 dés cachés sous paravent), Acte 3 L'Assaut (T6–8, second dé hors O rangé en Case 6, frappe jumelée du Patron et 2 machines bonus garanties au max(2d6)).",
+      "A07": "La Piste des Gardiens active uniquement si A ≥ 1 (6 icônes Aube/Bataille, 1 activation max/tour inclinant le Gardien droit à 90°, le rendant éligible à l'Enracinement à l'Accalmie).",
+      "A08": "Loi universelle des 2 places hors forêt & zéro posture : tout Défenseur rentre immédiatement en main hors forêt après résolution et en forêt sur toute frappe non interceptée par un Piège (Parade classique comme Percée) ; seul un Piège conserve les Défenseurs sur place.",
+      "A09": "Unicité stricte des Pièges (≤ 1 Piège par parcelle, réunissant Pièges personnels hors R et Croc unique de R).",
+      "A10": "Cycle générique à 3 états des tuiles (Recto non construite → Construite active [Rêves uniquement en col. 6] → En Repousse par Dérive hors col. 1 ou Enracinement à l'Accalmie) et étanchéité modulaire complète.",
+      "A11": "Mammifères (M) : jeton Duel mono-face posé/déplacé à l'Étape 2 avec un pion de M en forêt, bloquant l'entrée et la sortie lors de l'Avancée non altérée jusqu'à une Percée sur sa parcelle ou une Route (n'entrave jamais un Recul).",
+      "A12": "Reptiles (R) : Croc fondateur unique posé sur R à la mise en place, redéployable à l'Accalmie sur toute parcelle survivante sans machine ni Piège de tout rayon portant ≥ 1 Défenseur présent.",
+      "A13": "Oiseaux (O) : pioche commune d'1 jeton, 2 dés permanents T1–T8 au choix sur Machine et Patron Acte 3, Vigie orientée en fin d'Étape 1 ouvrant le Ralliement du 1er Défenseur en Étape 2.1.",
+      "A14": "Humains (H) : 2 figurines Chamanes identiques à entraide universelle dès le 1er Défenseur sur toute la table ; sur un Rêve à 2 places, 1 pion déclenche le Mode Dérive et 2 pions le Mode Étouffement d'exactement 1 machine active sans dériver.",
+      "A15": "Entités (E) : 3 Altérations en circuit fermé (1 fondatrice à la mise en place + Envoûtement sur un Rêve à 2 pions comptant E) : une machine altérée s'engage normalement puis exécute une Marche arrière en Étape 5 (cible Derrière/Sur place à Seuil +0, puis Recul d'1 parcelle et retour en réserve).",
+      "A16": "Insectes (I) : 5 Insectes en circuit fermé (2 fondateurs à la mise en place, Éclosion Pondre 1 au Temps 3a, Harcèlement ±1 colonne en ordre libre au Temps 3b, appoint de Parade classique, Enracinement de Nid pour le bilan final).",
+      "A17": "Le Patron : engagement sans fouille du sac des machines disponibles du joueur visité, sanction plafonnée à 1 tuile active démontée au 1er Arbre debout abattu sur son rayon, et déplacement immédiat de la figurine devant le paravent.",
+      "A18": "Victoires anticipées aux Tours 1–7 sans joker Nid (Sommeil : R_rep ≥ o + 1 ; Éveil : G_rep ≥ A + 1 et 0 Percée ; double victoire conjointe possible) et 4 Fenêtres exclusives (« une famille, une fenêtre »)."
+    },
+    "invariants_physiques_ids": [
+      "INV-01",
+      "INV-02",
+      "INV-03",
+      "INV-04",
+      "INV-05",
+      "INV-06",
+      "INV-07",
+      "INV-08",
+      "INV-09",
+      "INV-10",
+      "INV-11",
+      "INV-12",
+      "INV-13",
+      "INV-14",
+      "INV-15",
+      "INV-16",
+      "INV-17",
+      "INV-18"
+    ],
+    "six_verbes_du_coeur": {
+      "RECULER": {
+        "verbe": "Reculer",
+        "definition": "Déplacer 1 machine d'1 parcelle survivante vers la bordure (Routes sautées) ; sans effet s'il n'en existe aucune."
+      },
+      "ETOUFFER": {
+        "verbe": "Étouffer",
+        "definition": "Retirer le marqueur d'engagement d'1 machine active de La fumée du cigare (jeton vers la Défausse du tour, dé rendu au joueur visité par Le Patron) : elle ne frappe ni n'avance durant le tour en cours (une machine altérée étouffée conserve son jeton d'Altération)."
+      },
+      "ALTERER": {
+        "verbe": "Altérer",
+        "definition": "Poser 1 jeton de la Réserve d'Altération sur 1 machine en forêt qui n'en porte pas encore (ignoré si la Réserve est vide ou sans cible ; déclenche la Marche arrière lors de sa prochaine attaque à l'Étape 5)."
+      },
+      "SEMER_AU_SAC": {
+        "verbe": "Semer au sac",
+        "definition": "Glisser dans le sac opaque 1 jeton Sabotage disponible au Campement, sans allumer d'icône."
+      },
+      "GLISSER_UN_REVE": {
+        "verbe": "Glisser un Rêve",
+        "definition": "Déplacer une tuile Rêve vers une colonne libre de Rêve sur La fumée du cigare, en emportant les Défenseurs présents sur elle."
+      },
+      "PONDRE_K": {
+        "verbe": "Pondre k",
+        "definition": "Placer jusqu'à k Insectes de la réserve de l'Essaim sur une parcelle survivante désignée ; s'il en manque en réserve, I peut prélever chaque Insecte manquant sur une autre parcelle du plateau (sinon le surplus est ignoré)."
+      }
+    },
+    "quatre_fenetres_tuiles": {
+      "ICONE": {
+        "famille": "GARDIEN",
+        "fenetre": "Icône",
+        "moment": "Allumage de l'icône occupée par le Gardien droit (Étape 4 ou point 6 d'une frappe en Étape 5), juste avant son inclinaison à 90°."
+      },
+      "ECLOSION": {
+        "famille": "CROISSANCE",
+        "fenetre": "Éclosion",
+        "moment": "Éclosion du Nid actif au Temps 3a de l'Ouverture (en modifiant ou prolongeant son Pondre 1, sans jamais déplacer le Nid)."
+      },
+      "REVE": {
+        "famille": "REVE",
+        "fenetre": "Rêve",
+        "moment": "À un seul point de sa fiche en 4 points au Temps 4 (point 1 Action, point 2 Fenêtre Rêve, ou point 3 Dérive — jamais avant le point 1)."
+      },
+      "LOI_PASSIVE": {
+        "famille": "REVE",
+        "fenetre": "Loi passive",
+        "moment": "Active tant que le Rêve occupe une colonne sur La fumée du cigare (max 2 tuiles sur l'ensemble du jeu)."
+      }
+    },
+    "regles_directrices_chantier_tuiles": {
+      "U1": "Une fenêtre, une phrase, zéro clause « à défaut » (aucune branche morte < 10 %, aucun faux choix > 90 %).",
+      "U2": "Zéro doublon avec le Cœur (ni Recul simple, ni glissement simple couvert par la Dérive à 1 pion, ni Altération générique couverte par l'Envoûtement à 2 pions, ni maintien sur place après Parade, ni barrage redondant avec le Duel, ni pose du Croc équivalente à l'Accalmie).",
+      "U3": "Propriété des accessoires et ressources par leur seul Peuple (les voisins les lisent comme repères, au plus 2 exceptions sur 30 tuiles).",
+      "U4": "Synergie de frontière orientée X > Y (passerelle à 2 icônes incluant Rêve ou Insecte sur les Gardiens X > H, E ou I).",
+      "U5": "Zéro dette mémoire (aucun plafond par tour à mémoriser, état physiquement lisible avec condition propre de retour en réserve).",
+      "F1": "5 Nids (I) : fenêtre Éclosion uniquement, sans déplacer le Nid, débit plafonné à 1 seul Insecte pondu par Nid et par tour, au plus 2 tuiles hors forêt dans tout le jeu.",
+      "F2": "10 Rêves (H, E) : aucun déplacement avant le point 1, max 2 Rêves à Loi passive locale, 3 à 4 tuiles de manœuvre accélérant la Dérive des Rêves (horloge du Sommeil sans basculement T1–T4).",
+      "F3": "15 Gardiens (M, R, O) : fenêtre Icône uniquement, au moins 1 Gardien pro-Éveil par Peuple animal (jamais sur la seule icône Alerte, jamais de redressement du marqueur de Tour), aucune tuile réduisant l'Éveil de plus de 3 points."
+    },
+    "piste_fixe_fumee_du_cigare": {
+      "code": "FUMEE_CIGARE_V8_FIXE",
+      "label": "La fumée du cigare (V8.1 fixe) : 1 Enfoncement · 2 Incursion (↻) · 3 Revers (+1) · 4 Pilonnage (+1) · 5 Incursion (↺) · 6 Pilonnage (+1)",
+      "colonnes": {
+        "1": {
+          "nom": "Enfoncement",
+          "cible": "SUR_PLACE",
+          "mod_seuil": 0,
+          "avancee": 1,
+          "debordement": "AUCUN"
+        },
+        "2": {
+          "nom": "Incursion (↻)",
+          "cible": "DEVANT",
+          "mod_seuil": 0,
+          "avancee": 1,
+          "debordement": "HORAIRE"
+        },
+        "3": {
+          "nom": "Revers",
+          "cible": "DERRIERE",
+          "mod_seuil": 1,
+          "avancee": 0,
+          "debordement": "AUCUN"
+        },
+        "4": {
+          "nom": "Pilonnage",
+          "cible": "SUR_PLACE",
+          "mod_seuil": 1,
+          "avancee": 0,
+          "debordement": "AUCUN"
+        },
+        "5": {
+          "nom": "Incursion (↺)",
+          "cible": "DEVANT",
+          "mod_seuil": 0,
+          "avancee": 1,
+          "debordement": "ANTIHORAIRE"
+        },
+        "6": {
+          "nom": "Pilonnage",
+          "cible": "SUR_PLACE",
+          "mod_seuil": 1,
+          "avancee": 0,
+          "debordement": "AUCUN"
+        }
+      }
+    }
+  }
+}

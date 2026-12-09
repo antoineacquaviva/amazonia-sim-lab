@@ -30,6 +30,8 @@ V7_0_SCHEMA_PATH = CONTRACTS_DIR / "tiles_canon_v7_0.schema.json"
 V7_0_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v7_0.json"
 V8_0_SCHEMA_PATH = CONTRACTS_DIR / "tiles_canon_v8_0.schema.json"
 V8_0_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v8_0.json"
+V8_1_SCHEMA_PATH = CONTRACTS_DIR / "tiles_canon_v8_1.schema.json"
+V8_1_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v8_1.json"
 
 MURS_PORTEURS_V6_3: tuple[str, ...] = (
     "M1_TEMPS_BATAILLE",
@@ -194,6 +196,7 @@ VALID_ENGINE_SYNC_STATUSES: frozenset[str] = frozenset(
         "REFINED_V6_5",
         "CONTRAT_V7_0",
         "COEUR_BLANC_V8_0",
+        "COEUR_BLANC_V8_1",
         "ACTIVE_VERIFIED",
     }
 )
@@ -209,6 +212,8 @@ VALID_STATUTS_CONCEPTION: frozenset[str] = frozenset(
         "VALIDE_V7_0",
         "COEUR_BLANC_V8_0",
         "VALIDE_V8_0",
+        "COEUR_BLANC_V8_1",
+        "VALIDE_V8_1",
     }
 )
 
@@ -244,6 +249,21 @@ BANNED_V8_0_RETIRED_TERMS: tuple[str, ...] = (
     "Mode Assaut",
     "Territoire tenu",
     "Dépôt de Sabotage",
+)
+
+BANNED_V8_1_RETIRED_TERMS: tuple[str, ...] = (
+    "Frappe à blanc",
+    "frappe à blanc",
+    "Passe-Muraille",
+    "Nid joker",
+    "joker Nid",
+    "joker Repousse",
+    "joker commun",
+    "Tambour",
+    "Chant",
+    "posture couchée",
+    "couchés sur place",
+    "Inhalation choisie",
 )
 
 _FORBIDDEN_GARDIEN_ORGAN_GESTURE_RE = re.compile(
@@ -810,13 +830,174 @@ DEFAULT_REFERENTIEL_PICTOGRAMMES_V8_0: dict[str, dict[str, str]] = {
     },
 }
 
+DEFAULT_REFERENTIEL_PICTOGRAMMES_V8_1: dict[str, dict[str, str]] = {
+    # 1. La Piste des Gardiens (6)
+    "PIC_SABOTAGE": {
+        "code": "PIC_SABOTAGE",
+        "categorie": "PISTE_GARDIENS",
+        "libelle": "Icône Sabotage (Aube · résolution d’un Sabotage de joueur)",
+        "symbole": "💥",
+    },
+    "PIC_REVE": {
+        "code": "PIC_REVE",
+        "categorie": "PISTE_GARDIENS",
+        "libelle": "Icône Rêve (Aube · clôture d’un Rêve défendu)",
+        "symbole": "🌙",
+    },
+    "PIC_INSECTE": {
+        "code": "PIC_INSECTE",
+        "categorie": "PISTE_GARDIENS",
+        "libelle": "Icône Insecte (Aube · chaque Éclosion et chaque Harcèlement)",
+        "symbole": "🐜",
+    },
+    "PIC_PIEGEAGE": {
+        "code": "PIC_PIEGEAGE",
+        "categorie": "PISTE_GARDIENS",
+        "libelle": "Icône Piégeage (Bataille · frappe parée par un Piège, bouclier des Défenseurs)",
+        "symbole": "🪤",
+    },
+    "PIC_PARADE": {
+        "code": "PIC_PARADE",
+        "categorie": "PISTE_GARDIENS",
+        "libelle": "Icône Parade (Bataille · toute Parade classique réussie)",
+        "symbole": "🛡️",
+    },
+    "PIC_ALERTE": {
+        "code": "PIC_ALERTE",
+        "categorie": "PISTE_GARDIENS",
+        "libelle": "Icône Alerte (Bataille · toute Percée)",
+        "symbole": "🚨",
+    },
+    # 2. Marqueurs de nature & mode (2)
+    "PIC_NEUTRE": {
+        "code": "PIC_NEUTRE",
+        "categorie": "NATURE",
+        "libelle": "Tuile neutre à blanc (Cœur V8.1 pur · 0 pouvoir Recto)",
+        "symbole": "⬜",
+    },
+    "PIC_LOI_PASSIVE": {
+        "code": "PIC_LOI_PASSIVE",
+        "categorie": "NATURE",
+        "libelle": "Loi passive locale de colonne (max 2 sur 30)",
+        "symbole": "⚖️",
+    },
+    # 3. Les 6 Verbes officiels du Cœur V8.1 (6)
+    "PIC_RECUL": {
+        "code": "PIC_RECUL",
+        "categorie": "ACTIONS_COEUR",
+        "libelle": "Reculer (−1 parcelle survivante vers la bordure)",
+        "symbole": "⏪",
+    },
+    "PIC_ETOUFFER": {
+        "code": "PIC_ETOUFFER",
+        "categorie": "ACTIONS_COEUR",
+        "libelle": "Étouffer (Mode Étouffement à 2 pions : retire 1 marqueur d’engagement de la piste)",
+        "symbole": "🚫",
+    },
+    "PIC_ALTERATION": {
+        "code": "PIC_ALTERATION",
+        "categorie": "ACTIONS_COEUR",
+        "libelle": "Altérer (circuit fermé de 3 Altérations · Marche arrière en Étape 5)",
+        "symbole": "🌀",
+    },
+    "PIC_SEMER": {
+        "code": "PIC_SEMER",
+        "categorie": "ACTIONS_COEUR",
+        "libelle": "Semer au sac (1 Sabotage disponible du Campement)",
+        "symbole": "🎒",
+    },
+    "PIC_GLISSER": {
+        "code": "PIC_GLISSER",
+        "categorie": "ACTIONS_COEUR",
+        "libelle": "Glisser un Rêve vers la colonne libre à gauche (Mode Dérive à 1 pion)",
+        "symbole": "⬅️",
+    },
+    "PIC_PONDRE": {
+        "code": "PIC_PONDRE",
+        "categorie": "ACTIONS_COEUR",
+        "libelle": "Pondre k (circuit fermé de 5 Insectes · Essaim)",
+        "symbole": "🥚",
+    },
+    # 4. Topologie & supports V8.1 (5)
+    "PIC_ARBRE": {
+        "code": "PIC_ARBRE",
+        "categorie": "TOPOLOGIE_SUPPORTS",
+        "libelle": "Arbre debout & verso Repousse",
+        "symbole": "🌳",
+    },
+    "PIC_DERNIER_REMPART": {
+        "code": "PIC_DERNIER_REMPART",
+        "categorie": "TOPOLOGIE_SUPPORTS",
+        "libelle": "Dernier Rempart du rayon (Coupe rase sur Percée)",
+        "symbole": "🪵",
+    },
+    "PIC_COLONNE": {
+        "code": "PIC_COLONNE",
+        "categorie": "TOPOLOGIE_SUPPORTS",
+        "libelle": "Colonne 1–6 de La fumée du cigare (entrée exclusive Rêve en col. 6)",
+        "symbole": "🔢",
+    },
+    "PIC_CAMPEMENT": {
+        "code": "PIC_CAMPEMENT",
+        "categorie": "TOPOLOGIE_SUPPORTS",
+        "libelle": "Le Campement (2 places, N Sabotages tous posés au départ)",
+        "symbole": "🏕️",
+    },
+    "PIC_MARCHE_ARRIERE": {
+        "code": "PIC_MARCHE_ARRIERE",
+        "categorie": "TOPOLOGIE_SUPPORTS",
+        "libelle": "Marche arrière d’une machine altérée (Derrière à Seuil +0 puis Recul)",
+        "symbole": "↩️",
+    },
+    # 5. Accessoires & Nids V8.1 (5)
+    "PIC_DUEL": {
+        "code": "PIC_DUEL",
+        "categorie": "ACCESSOIRES_ET_NIDS",
+        "libelle": "Jeton Duel mono-face (Mammifères)",
+        "symbole": "⚔️",
+    },
+    "PIC_CROC": {
+        "code": "PIC_CROC",
+        "categorie": "ACCESSOIRES_ET_NIDS",
+        "libelle": "Croc fondateur et agile (Reptiles)",
+        "symbole": "🦷",
+    },
+    "PIC_VIGIE": {
+        "code": "PIC_VIGIE",
+        "categorie": "ACCESSOIRES_ET_NIDS",
+        "libelle": "Figurine Vigie & Ralliement (Oiseaux)",
+        "symbole": "🦅",
+    },
+    "PIC_CHAMANE": {
+        "code": "PIC_CHAMANE",
+        "categorie": "ACCESSOIRES_ET_NIDS",
+        "libelle": "Chamane identique à accès universel dès le 1er pion (Humains)",
+        "symbole": "🪶",
+    },
+    "PIC_NID": {
+        "code": "PIC_NID",
+        "categorie": "ACCESSOIRES_ET_NIDS",
+        "libelle": "Nid de l’Essaim (Éclosion & conversion finale de Souches)",
+        "symbole": "🪹",
+    },
+}
+
 _V8_0_RETIRED_TERMS_RE = re.compile(
     "|".join(rf"\b{re.escape(t)}\b" for t in BANNED_V8_0_RETIRED_TERMS)
+)
+_V8_1_RETIRED_TERMS_RE = re.compile(
+    "|".join(rf"\b{re.escape(t)}\b" for t in BANNED_V8_1_RETIRED_TERMS)
 )
 
 
 def _norm_apostrophe(text: str) -> str:
     return text.strip().replace("'", "’")
+
+
+def is_v8_1_tiles_contract(doc: Mapping[str, Any]) -> bool:
+    """Retourne True si `doc` suit le schéma bi-composant v8.1."""
+    meta = doc.get("_meta")
+    return isinstance(meta, Mapping) and str(meta.get("schema_version", "")).startswith("8.1.")
 
 
 def is_v8_0_tiles_contract(doc: Mapping[str, Any]) -> bool:
@@ -844,10 +1025,10 @@ def is_v6_4_tiles_contract(doc: Mapping[str, Any]) -> bool:
 
 
 def is_v6_3_tiles_contract(doc: Mapping[str, Any]) -> bool:
-    """Retourne True si `doc` suit le schéma bi-composant v6.3..v8.0."""
+    """Retourne True si `doc` suit le schéma bi-composant v6.3..v8.1."""
     meta = doc.get("_meta")
     if isinstance(meta, Mapping) and str(meta.get("schema_version", "")).startswith(
-        ("6.3.", "6.4.", "6.5.", "7.0.", "8.0.")
+        ("6.3.", "6.4.", "6.5.", "7.0.", "8.0.", "8.1.")
     ):
         return True
     tuiles = doc.get("tuiles_ciblees")
@@ -856,6 +1037,130 @@ def is_v6_3_tiles_contract(doc: Mapping[str, Any]) -> bool:
         if isinstance(first, Mapping) and "tuile_plateau" in first and "carte_joueur" in first:
             return True
     return False
+
+
+def validate_tiles_canon_v8_1(
+    doc: Mapping[str, Any],
+    *,
+    strict: bool = True,
+) -> list[str]:
+    """Valide strictement un contrat `tiles_canon_v8_1.json` (Cœur V8.1 à blanc ou tuiles V8.1 sous U1–F3)."""
+    errors: list[str] = []
+    required_root = (
+        "_meta",
+        "referentiel_pictogrammes",
+        "casting_gardiens_verrouille",
+        "carte_des_roles",
+        "rapport_audit_197",
+        "tuiles_ciblees",
+    )
+    for key in required_root:
+        if key not in doc:
+            errors.append(f"Racine v8.1 : clé obligatoire manquante {key!r}")
+
+    meta = doc.get("_meta")
+    if isinstance(meta, Mapping):
+        if not str(meta.get("schema_version", "")).startswith("8.1."):
+            errors.append(
+                f"_meta.schema_version doit commencer par '8.1.' (obtenu {meta.get('schema_version')!r})"
+            )
+        if meta.get("socle_verrouille") != "8.1.0":
+            errors.append(
+                f"_meta.socle_verrouille doit valoir '8.1.0' (obtenu {meta.get('socle_verrouille')!r})"
+            )
+        if meta.get("slots_count") != 30:
+            errors.append(f"_meta.slots_count doit valoir 30 (obtenu {meta.get('slots_count')!r})")
+        if meta.get("c02_supprime") is not True:
+            errors.append("_meta.c02_supprime doit valoir true (invariant I07)")
+    else:
+        errors.append("_meta doit être un objet JSON")
+
+    ref_pics_raw = doc.get("referentiel_pictogrammes")
+    valid_pics: set[str] = set()
+    if isinstance(ref_pics_raw, Mapping):
+        if len(ref_pics_raw) != len(DEFAULT_REFERENTIEL_PICTOGRAMMES_V8_1):
+            errors.append(
+                f"referentiel_pictogrammes v8.1 doit déclarer exactement "
+                f"{len(DEFAULT_REFERENTIEL_PICTOGRAMMES_V8_1)} pictogrammes (obtenu {len(ref_pics_raw)})"
+            )
+        for pcode, pentry in ref_pics_raw.items():
+            if not _PIC_CODE_RE.match(str(pcode)):
+                errors.append(f"referentiel_pictogrammes: code invalide {pcode!r}")
+                continue
+            if not isinstance(pentry, Mapping) or pentry.get("code") != pcode:
+                errors.append(f"referentiel_pictogrammes.{pcode}: entrée invalide")
+                continue
+            valid_pics.add(str(pcode))
+    else:
+        errors.append("referentiel_pictogrammes doit être un objet non vide")
+
+    tuiles = doc.get("tuiles_ciblees")
+    if not isinstance(tuiles, Mapping):
+        errors.append("tuiles_ciblees doit être un objet JSON")
+        return errors
+
+    expected_ids = set(SLOTS_BY_ID.keys())
+    actual_ids = set(tuiles.keys())
+    if actual_ids != expected_ids:
+        errors.append(
+            f"tuiles_ciblees : emplacements invalides "
+            f"(manquants={sorted(expected_ids - actual_ids)}, en trop={sorted(actual_ids - expected_ids)})"
+        )
+
+    for sid, (exp_fam, exp_orig, exp_vois, exp_alias) in SLOTS_BY_ID.items():
+        tile = tuiles.get(sid)
+        if not isinstance(tile, Mapping):
+            continue
+        lbl = f"tuiles_ciblees.{sid}"
+        if tile.get("id") != sid:
+            errors.append(f"{lbl}: id discordant")
+        if tile.get("famille") != exp_fam:
+            errors.append(f"{lbl}: famille attendue {exp_fam!r}")
+        if tile.get("origine") != exp_orig or tile.get("voisin") != exp_vois:
+            errors.append(f"{lbl}: couple origine/voisin discordant")
+        if tile.get("alias_oriente") != exp_alias:
+            errors.append(f"{lbl}: alias_oriente discordant")
+        icones_h = tile.get("icones_horloge")
+        cablage = tile.get("cablage")
+        if exp_fam == "GARDIEN":
+            if not isinstance(icones_h, list) or not (1 <= len(icones_h) <= 2):
+                errors.append(f"{lbl}: Gardien v8.1 doit déclarer 1 ou 2 icones_horloge")
+            else:
+                for ic in icones_h:
+                    if ic not in VALID_ICONES_HORLOGE_V7_0:
+                        errors.append(f"{lbl}: icone invalide {ic!r}")
+                expected_cab = sorted(
+                    HORLOGE_ICON_TO_CODE_V7_0[ic] for ic in icones_h if ic in HORLOGE_ICON_TO_CODE_V7_0
+                )
+                if not isinstance(cablage, list) or sorted(cablage) != expected_cab:
+                    errors.append(f"{lbl}: cablage discordant")
+        else:
+            if icones_h is not None or cablage is not None:
+                errors.append(f"{lbl}: icones_horloge/cablage doivent être null hors GARDIEN")
+        vr = tile.get("verso_repousse")
+        if not isinstance(vr, Mapping) or vr.get("motif") not in ("[1]", "[2]", "[1+1]"):
+            errors.append(f"{lbl}: verso_repousse invalide")
+        cj = tile.get("carte_joueur")
+        tp = tile.get("tuile_plateau")
+        texts_v8: list[tuple[str, str]] = []
+        if isinstance(tp, Mapping):
+            mcp_v = tp.get("mots_cles_plateau")
+            if isinstance(mcp_v, Mapping) and isinstance(mcp_v.get("face_1"), str):
+                texts_v8.append(("tuile_plateau.mots_cles_plateau.face_1", str(mcp_v["face_1"])))
+        if isinstance(cj, Mapping):
+            tr_v = cj.get("texte_regle")
+            if isinstance(tr_v, Mapping) and isinstance(tr_v.get("face_1"), str):
+                texts_v8.append(("carte_joueur.texte_regle.face_1", str(tr_v["face_1"])))
+        for fpath, fval in texts_v8:
+            hits80 = _V8_0_RETIRED_TERMS_RE.findall(fval)
+            if hits80:
+                errors.append(f"{lbl}.{fpath}: terme retiré V8.0 détecté ({hits80})")
+            hits81 = _V8_1_RETIRED_TERMS_RE.findall(fval)
+            if hits81:
+                errors.append(f"{lbl}.{fpath}: terme retiré V8.1 détecté ({hits81})")
+        if strict and tile.get("statut_conception") not in ("COEUR_BLANC_V8_1", "VALIDE_V8_1"):
+            errors.append(f"{lbl}: statut_conception v8.1 invalide {tile.get('statut_conception')!r}")
+    return errors
 
 
 def validate_tiles_canon_v8_0(
@@ -984,7 +1289,9 @@ def validate_tiles_canon_v6_3(
     *,
     strict: bool = False,
 ) -> list[str]:
-    """Valide un contrat bi-composant `v6.3` (ou délègue à `v6.4`/`v6.5`/`v7.0`/`v8.0` selon `schema_version`)."""
+    """Valide un contrat bi-composant `v6.3` (ou délègue à `v6.4`..`v8.1` selon `schema_version`)."""
+    if is_v8_1_tiles_contract(doc):
+        return validate_tiles_canon_v8_1(doc, strict=strict)
     if is_v8_0_tiles_contract(doc):
         return validate_tiles_canon_v8_0(doc, strict=strict)
     if is_v7_0_tiles_contract(doc):

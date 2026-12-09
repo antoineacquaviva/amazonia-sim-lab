@@ -1,4 +1,4 @@
-"""Fuzzer déterministe d'invariants physiques V8.0 exécuté sous PyPy 3.11 (porte [10/10] de verify_lot)."""
+"""Fuzzer déterministe d'invariants physiques V8.1 / V8.0 exécuté sous PyPy 3.11 (porte [10/10] de verify_lot)."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ _LOT0_NEUTRE_PROFILES: tuple[tuple[str, str], ...] = tuple(
 
 
 class BoundAttackInvariantTracker(TelemetryTracker):
-    """Vérifie l'invariant bout-en-bout Engagement -> Attaque -> Ménage V8."""
+    """Vérifie l'invariant bout-en-bout Engagement -> Attaque -> Ménage V8.1 / V8.0."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -95,6 +95,15 @@ class BoundAttackInvariantTracker(TelemetryTracker):
             choked_count=choked_count,
             tambour_present=tambour_present,
         )
+
+    def on_reve_v81_mode(
+        self, state: GameState, slot_id: str, col_1_6: int, *, mode: str
+    ) -> None:
+        if mode not in ("DERIVE_1DEF", "ETOUFFEMENT_2DEF", "DERIVE_2DEF_FALLBACK"):
+            msg = f"Mode Rêve V8.1 illégal : {mode!r} sur {slot_id} col={col_1_6}"
+            self.violations.append(msg)
+            raise AssertionError(msg)
+        super().on_reve_v81_mode(state, slot_id, col_1_6, mode=mode)
 
     def on_machine_strike_resolved(
         self,
@@ -200,6 +209,17 @@ def _check_board_invariants(state: GameState) -> None:
         # INV-08 : au plus 1 Piège personnel par rayon (hors Croc)
         assert traps_on_ray <= 1, f"Plus d'1 Piège personnel sur le rayon {r} : {traps_on_ray}"
 
+    if cfg.is_v81:
+        for s_i in range(n):
+            for d_i in (0, 1):
+                assert not state.is_defender_couche(s_i, d_i), (
+                    f"Invariant V8.1 violé : Défenseur ({s_i}, {d_i}) couché en V8.1"
+                )
+        assert 0 <= state.campement_sabotage_stock <= n, (
+            f"Stock Sabotage Campement invalide en V8.1 : {state.campement_sabotage_stock} > {n}"
+        )
+        assert state.sabotages_total_in_game == n
+
     # INV-15 : Le Campement à 2 places max
     assert 0 <= state.get_depot_total_occupancy() <= CAMPEMENT_CAP, (
         f"Campement surchargé : {state.get_depot_total_occupancy()}"
@@ -251,7 +271,7 @@ def _assert_end_telemetry_invariants(trk: BoundAttackInvariantTracker) -> None:
 def _fuzz_range(bounds: tuple[int, int, int]) -> int:
     start_idx, end_idx, total = bounds
 
-    # Pour total >= 1000 : 28 % Modes 1..3 et 72 % Mode 4 (couvrant les 394 assises orientées + sondes §5 + leviers §6)
+    # Pour total >= 1000 : 28 % Modes 1..3 et 72 % Mode 4 (couvrant les 394 assises orientées + 80 % V8.1 / 20 % V8.0)
     t1 = (total * 7) // 100
     t2 = (total * 14) // 100
     t3 = (total * 21) // 100
@@ -274,6 +294,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             mode = 4
             tile_profiles = _LOT0_NEUTRE_PROFILES
 
+        rules_preset = "V8_0" if (game_idx % 5) == 0 else "V8_1"
         cont_t8 = False
         probe_duel_entry = False
         probe_croc_2def = False
@@ -282,6 +303,8 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
         v81_reve_4_6 = False
         v81_nid_joker_3 = False
         v81_start_p1_p2 = False
+        v81_start_p3_p4 = False
+        v81_soft_abatteuse = False
         v81_croc_neigh = False
         v81_alt_cap = 3
         v81_essaim_cap = 5
@@ -305,11 +328,17 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
                 elif v_slot == 3:
                     probe_no_ralliement = True
                 elif v_slot == 4:
-                    v81_min_early_turn = 5
-                    v81_reve_4_6 = True
+                    if rules_preset == "V8_1":
+                        v81_start_p3_p4 = True
+                    else:
+                        v81_min_early_turn = 5
+                        v81_reve_4_6 = True
                 elif v_slot == 5:
-                    v81_nid_joker_3 = True
-                    v81_start_p1_p2 = True
+                    if rules_preset == "V8_1":
+                        v81_soft_abatteuse = True
+                    else:
+                        v81_nid_joker_3 = True
+                        v81_start_p1_p2 = True
                 elif v_slot == 6:
                     v81_croc_neigh = True
                     v81_vigie_front = True
@@ -329,6 +358,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
         cfg = GameConfig(
             n_players=n_players,
             mode=mode,
+            rules_preset=rules_preset,
             peuples=peuples,
             tile_profiles=tile_profiles,
             symmetric_core_only=symmetric_core_only,
@@ -344,6 +374,8 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             v81_reve_entry_cols_4_6=v81_reve_4_6,
             v81_nid_joker_min_threshold_3=v81_nid_joker_3,
             v81_machines_start_p1_p2=v81_start_p1_p2,
+            v81_machines_start_p3_p4=v81_start_p3_p4,
+            v81_abatteuse_soft_stump_first=v81_soft_abatteuse,
             v81_croc_neighbors_only=v81_croc_neigh,
             v81_alterations_cap=v81_alt_cap,
             v81_essaim_cap=v81_essaim_cap,

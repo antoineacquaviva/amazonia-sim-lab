@@ -275,7 +275,7 @@ def test_machine_deck_shuffle_preserves_relative_order_when_sabotage_inserted() 
         cfg = GameConfig(n_players=4, mode=2, exp_seed=5000 + seed, rep_id=seed)
         s0 = GameState(cfg)
         base_bag = list(s0.remaining_bag_cards())
-        assert len(base_bag) == 9  # 8 machines + 1 Sabotage initial à 4J
+        assert len(base_bag) == 8  # 8 machines, 0 Sabotage initial au sac en V8.1 (N=4 au Campement)
 
         # 1. Semer 1..3 Sabotages depuis Le Campement conserve tous les jetons existants + k Sabotages
         s_sab = GameState(cfg)

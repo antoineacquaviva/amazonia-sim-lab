@@ -1,4 +1,4 @@
-"""État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (Cœur V8.0 scellé)."""
+"""État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (Cœur V8.1 actif / V8.0 préservé)."""
 
 from __future__ import annotations
 
@@ -78,6 +78,7 @@ __all__ = (
     "PROFIL_PISTE_SPECS",
     "RULES_PRESETS",
     "RULES_PRESET_V8_0",
+    "RULES_PRESET_V8_1",
     "STATE_BUF_SIZE",
     "STEP_0_SETUP",
     "STEP_1_2_DEAL",
@@ -462,8 +463,9 @@ EARLY_CLOSURE_SOMMEIL: int = 1
 EARLY_CLOSURE_EVEIL: int = 2
 EARLY_CLOSURE_SOMMEIL_AND_EVEIL: int = 3
 
+RULES_PRESET_V8_1: str = "V8_1"
 RULES_PRESET_V8_0: str = "V8_0"
-RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V8_0, "NONE")
+RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V8_1, RULES_PRESET_V8_0, "NONE")
 
 # Séquence des 6 Étapes du tour V8 (§ 8)
 STEP_0_SETUP: int = 10
@@ -610,7 +612,7 @@ def get_layout_report() -> dict[str, Any]:
 
 @dataclass(frozen=True, slots=True)
 class GameConfig:
-    """Configuration immuable d'une partie d'Amazonia V8.0 (et sondes § 5 / leviers V8.1 § 6)."""
+    """Configuration immuable d'une partie d'Amazonia V8.1 (rétro-compatible V8.0 scellé & leviers § 6)."""
 
     n_players: int = 4
     mode: int = 4
@@ -624,7 +626,7 @@ class GameConfig:
     tile_profiles: tuple[tuple[str, str], ...] = ()
     symmetric_core_only: bool = False
     profil_piste: str = CANONICAL_PROFIL_PISTE
-    rules_preset: str = RULES_PRESET_V8_0
+    rules_preset: str = RULES_PRESET_V8_1
 
     # Double horizon systématique pour les victoires anticipées (§ 1.2.2 & § 4.2)
     continue_after_early_victory: bool = False
@@ -634,17 +636,19 @@ class GameConfig:
     probe_croc_2def: bool = False  # A_Croc_2Def
     probe_no_ralliement: bool = False  # A_Sans_Ralliement
 
-    # Réserve de leviers de calibrage V8.1 (§ 6, tous désactivés par défaut en V8.0 scellé)
+    # Réserve de leviers de calibrage (§ 6, tous désactivés par défaut dans le Cœur canonique)
     v81_min_early_victory_turn: int = 1  # Option 1 : 5 pour verrouiller Sommeil/Éveil aux T5–T7
-    v81_reve_entry_cols_4_6: bool = False  # Option 2a : entrée des Rêves limitée aux colonnes 4..6
-    v81_nid_joker_min_threshold_3: bool = False  # Option 2b : joker Nid réservé aux seuils >= 3
+    v81_reve_entry_cols_4_6: bool = False  # Option 2a historique V8.0 : colonnes 4..6
+    v81_nid_joker_min_threshold_3: bool = False  # Option 2b historique V8.0 : joker Nid seuils >= 3
     v81_machines_start_p1_p2: bool = False  # Départ reculé Bulldozer p=1, Abatteuse p=2
+    v81_machines_start_p3_p4: bool = False  # Levier V8.1 § 6 : départ avancé Bulldozer p=3, Abatteuse p=4
+    v81_abatteuse_soft_stump_first: bool = False  # Levier V8.1 § 6 Option A : retire 1 Souche existante avant d'abattre
     v81_croc_neighbors_only: bool = False  # Portée du Croc limitée à R et ses 2 voisins
-    v81_alterations_cap: int = DEFAULT_ALTERATIONS_CAP  # 3 (ou 2 en sonde V8.1)
-    v81_essaim_cap: int = DEFAULT_ESSAIM_CAP  # 5 (ou 4 en sonde V8.1)
+    v81_alterations_cap: int = DEFAULT_ALTERATIONS_CAP  # 3 (ou 2 en sonde)
+    v81_essaim_cap: int = DEFAULT_ESSAIM_CAP  # 5 (ou 4 en sonde)
     v81_vigie_opens_frontiers: bool = False  # Étendre le Ralliement aux 2 tuiles Recto du rayon Vigie
-    v81_ordinary_drift_jumps_reves: bool = False  # Dérive ordinaire (colonne dégagée) saute les Rêves
-    v81_auto_inhale_col1: bool = False  # Inhalation automatique en colonne 1
+    v81_ordinary_drift_jumps_reves: bool = False  # Dérive ordinaire V8.0 saute les Rêves
+    v81_auto_inhale_col1: bool = False  # Sortie auto col. 1 (natif en V8.1)
 
     # Champs dérivés immuables calculés à l'initialisation
     p_max: int = CANONICAL_P_MAX
@@ -715,11 +719,19 @@ class GameConfig:
         )
 
     @property
+    def is_v81(self) -> bool:
+        return self.rules_preset != RULES_PRESET_V8_0
+
+    @property
     def bulldozer_init_parcel(self) -> int:
+        if self.v81_machines_start_p3_p4:
+            return min(self.p_max, 3)
         return 1 if self.v81_machines_start_p1_p2 else BULLDOZER_INIT_PARCEL
 
     @property
     def abatteuse_init_parcel(self) -> int:
+        if self.v81_machines_start_p3_p4:
+            return min(self.p_max, 4)
         return 2 if self.v81_machines_start_p1_p2 else ABATTEUSE_INIT_PARCEL
 
     @property
@@ -756,11 +768,11 @@ class GameConfig:
 
     @property
     def bonus_draw_mode(self) -> str:
-        return "V8_TROIS_ACTES"
+        return "V8_1_TROIS_ACTES_GARANTIS" if self.is_v81 else "V8_TROIS_ACTES"
 
     @property
     def repousse_mode(self) -> str:
-        return "V8_INHALATION_ACCALMIE"
+        return "V8_1_DERIVE_ACCALMIE" if self.is_v81 else "V8_INHALATION_ACCALMIE"
 
     @property
     def charge_mode(self) -> str:
@@ -772,7 +784,7 @@ class GameConfig:
 
     @property
     def early_end_mode(self) -> str:
-        return "V8_NID_JOKER"
+        return "V8_1_SANS_NID_JOKER" if self.is_v81 else "V8_NID_JOKER"
 
     def tactique_spec(self, code: int) -> TactiqueSpec:
         return TACTIQUES_SPEC[code]
@@ -1303,12 +1315,18 @@ class PlayerObservation:
     def count_rooted_nids(self) -> int:
         return self.count_rooted_by_family()[2]
 
+    @property
+    def is_v81(self) -> bool:
+        return self.cfg.is_v81
+
     def is_sommeil_pattern_met(self) -> bool:
         o = self.cfg.nb_peuples_oniriques
         if o <= 0:
             return False
         _g, r_rep, n_rep = self.count_rooted_by_family()
         target = o + 1
+        if self.cfg.is_v81:
+            return r_rep >= target
         joker = 0 if (self.cfg.v81_nid_joker_min_threshold_3 and target < 3) else min(1, n_rep)
         return (r_rep + joker) >= target
 
@@ -1323,6 +1341,8 @@ class PlayerObservation:
             return False
         g_rep, _r, n_rep = self.count_rooted_by_family()
         target = a + 1
+        if self.cfg.is_v81:
+            return g_rep >= target
         joker = 0 if (self.cfg.v81_nid_joker_min_threshold_3 and target < 3) else min(1, n_rep)
         return (g_rep + joker) >= target
 
@@ -1378,6 +1398,8 @@ class PlayerObservation:
         return cnt
 
     def reve_choke_capacity(self, case_1_6: int) -> int:
+        if self.cfg.is_v81:
+            return 1 if self.reve_activation_defenders(case_1_6) >= 2 else 0
         target = 42 + case_1_6
         cap = 0
         seat_h = self.cfg.seat_of_peuple("H")
@@ -1561,9 +1583,15 @@ class GameState:
         for slot_idx in range(len(cfg.lisiere_slots)):
             buf[_Mem.LISIERE_STATE + slot_idx] = LISIERE_UNCONSTRUCTED
 
-        # 3. Campement (N − 1 Sabotages) & Sac opaque initial (2×N Machines + 1 ou 2 Sabotages, sans Le Patron au T1)
-        camp_sab = (n - 1) if not cfg.symmetric_core_only else (2 if n == 3 else 3)
-        sac_sab = 2 if n == 3 else 1
+        # 3. Campement & Sac opaque initial :
+        # - V8.1 : N Sabotages tous posés au Campement, 0 au sac (2×N Machines dans le sac, sans Patron au T1)
+        # - V8.0 : N − 1 Sabotages au Campement + 1 au sac à 4–6J (2 au sac à 3J)
+        if cfg.is_v81:
+            camp_sab = n
+            sac_sab = 0
+        else:
+            camp_sab = (n - 1) if not cfg.symmetric_core_only else (2 if n == 3 else 3)
+            sac_sab = 2 if n == 3 else 1
         buf[_Mem.CAMPEMENT_STOCK] = camp_sab
         buf[_Mem.SABOTAGES_TOTAL] = camp_sab + sac_sab
 
@@ -2360,6 +2388,13 @@ class GameState:
                 changed += 1
         return changed
 
+    def return_all_parcel_defenders_to_hand(self, ray: int, p: int) -> int:
+        """Retourne immédiatement en main tous les Défenseurs présents sur `(ray, p)` (§ 5.6 / § 8.6 pt 3)."""
+        defs = list(self.list_defenders_on_parcel(ray, p))
+        for s, d_idx in defs:
+            self.remove_player_defender(s, d_idx)
+        return len(defs)
+
     def remove_player_defender(self, seat: int, def_idx: int) -> None:
         raw = self._buf[_Mem.DEF_LOC + seat * 2 + def_idx]
         if raw == 0:
@@ -2401,7 +2436,7 @@ class GameState:
         assert not self.is_route_forestiere(r, p), "Pose interdite sur une Route Forestière"
         self._buf[_Mem.DEF_LOC + seat * 2 + def_idx] = idx + 1
         self._buf[_Mem.PARCEL_DEFENDERS + idx] += 1
-        self.set_defender_couche(seat, def_idx, couche)
+        self.set_defender_couche(seat, def_idx, couche and (not self.cfg.is_v81))
         if def_idx == 1:
             self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
 
@@ -2419,6 +2454,10 @@ class GameState:
     def place_defender_reve(self, seat: int, def_idx: int, col_1_6: int, face: int) -> None:
         self.remove_player_defender(seat, def_idx)
         assert self.get_reve_num_at_col(col_1_6) > 0, f"Aucun Rêve actif en colonne {col_1_6}"
+        if self.cfg.is_v81:
+            assert len(self.list_defenders_on_reve_case(col_1_6)) < 2, (
+                f"Loi des 2 places violée sur Rêve en colonne {col_1_6}"
+            )
         self._buf[_Mem.DEF_LOC + seat * 2 + def_idx] = 42 + col_1_6
         if def_idx == 1:
             self.set_player_def2_definitif(seat, face == FACE_DEFINITIF)
@@ -2661,6 +2700,8 @@ class GameState:
             return False
         _g, r_rep, n_rep = self.count_rooted_by_family()
         target = o + 1
+        if self.cfg.is_v81:
+            return r_rep >= target
         joker = 0 if (self.cfg.v81_nid_joker_min_threshold_3 and target < 3) else min(1, n_rep)
         return (r_rep + joker) >= target
 
@@ -2675,6 +2716,8 @@ class GameState:
             return False
         g_rep, _r, n_rep = self.count_rooted_by_family()
         target = a + 1
+        if self.cfg.is_v81:
+            return g_rep >= target
         joker = 0 if (self.cfg.v81_nid_joker_min_threshold_3 and target < 3) else min(1, n_rep)
         return (g_rep + joker) >= target
 

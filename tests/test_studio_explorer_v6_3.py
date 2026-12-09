@@ -38,13 +38,14 @@ from scripts.build_studio_artifacts import compile_panels_v6_3_js
 from scripts.tiles_v6_3_schema import (
     PANELS_DIR,
     validate_tiles_canon_v6_3,
-    validate_tiles_canon_v8_0,
+    validate_tiles_canon_v8_1,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
 STUDIO_INDEX = ROOT / "docs" / "index.html"
 STUDIO_DATA = ROOT / "docs" / "data" / "amazonia_data_v6_0.js"
 CANON_V8_0_JS = ROOT / "docs" / "data" / "canon_v8_0_data.js"
+CANON_V8_1_JS = ROOT / "docs" / "data" / "canon_v8_1_data.js"
 STUDIO_LIVRET = ROOT / "docs" / "data" / "livret_v6_0.js"
 ILLUSTRATIONS_JS = ROOT / "docs" / "tile_illustrations_v6_2.js"
 EXPLORER_V6_2_JS = ROOT / "docs" / "explorer_v6_2.js"
@@ -57,10 +58,10 @@ _NODE_V63_HARNESS = r"""
 const fs = require('fs');
 const vm = require('vm');
 
-const [indexPath, dataPath, canon80Path, livretPath, illPath, exp62Path, panels63Path, exp63Path] = process.argv.slice(1);
+const [indexPath, dataPath, canon81Path, livretPath, illPath, exp62Path, panels63Path, exp63Path] = process.argv.slice(1);
 const html = fs.readFileSync(indexPath, 'utf8');
 const dataJs = fs.readFileSync(dataPath, 'utf8');
-const canon80Js = fs.readFileSync(canon80Path, 'utf8');
+const canon81Js = fs.readFileSync(canon81Path, 'utf8');
 const livretJs = fs.readFileSync(livretPath, 'utf8');
 const illJs = fs.readFileSync(illPath, 'utf8');
 const exp62Js = fs.readFileSync(exp62Path, 'utf8');
@@ -68,7 +69,7 @@ const panels63Js = fs.readFileSync(panels63Path, 'utf8');
 const exp63Js = fs.readFileSync(exp63Path, 'utf8');
 
 // Validation syntaxique stricte via new vm.Script()
-new vm.Script(canon80Js, { filename: canon80Path });
+new vm.Script(canon81Js, { filename: canon81Path });
 new vm.Script(panels63Js, { filename: panels63Path });
 new vm.Script(exp63Js, { filename: exp63Path });
 
@@ -175,7 +176,7 @@ vm.createContext(sandbox);
 
 // Ordre exact du navigateur dans docs/index.html
 vm.runInContext(dataJs, sandbox, { filename: dataPath });
-vm.runInContext(canon80Js, sandbox, { filename: canon80Path });
+vm.runInContext(canon81Js, sandbox, { filename: canon81Path });
 vm.runInContext(livretJs, sandbox, { filename: livretPath });
 vm.runInContext(illJs, sandbox, { filename: illPath });
 vm.runInContext(exp62Js, sandbox, { filename: exp62Path });
@@ -191,6 +192,7 @@ if (sandbox.AmazoniaExplorerV64 !== exp) throw new Error('AmazoniaExplorerV64 do
 if (sandbox.AmazoniaExplorerV65 !== exp) throw new Error('AmazoniaExplorerV65 doit aliaser AmazoniaExplorerV63');
 if (sandbox.AmazoniaExplorerV70 !== exp) throw new Error('AmazoniaExplorerV70 doit aliaser AmazoniaExplorerV63');
 if (sandbox.AmazoniaExplorerV80 !== exp) throw new Error('AmazoniaExplorerV80 doit aliaser AmazoniaExplorerV63');
+if (sandbox.AmazoniaExplorerV81 !== exp) throw new Error('AmazoniaExplorerV81 doit aliaser AmazoniaExplorerV63');
 
 const badTokenRe = /\b(?:NaN|undefined)\b/;
 function stripTags(htmlStr) {
@@ -202,12 +204,13 @@ function stripTags(htmlStr) {
 
 sandbox.refreshAllUI();
 
-// 0. État initial v8.0.0 : ouverture par défaut sur Canon v8.0 (Cœur Blanc), 30 cartes, versos Repousse, tiroirs fermés
+// 0. État initial v8.1.0 : ouverture par défaut sur Canon v8.1 (Cœur Blanc), 30 cartes, versos Repousse, tiroirs fermés
 const initTb = getEl('explorer-v6-3-toolbar').innerHTML;
 const initGd = getEl('catalogue-grid').innerHTML;
 const initState = exp.getState();
 const initProse = stripTags(initTb + '\n' + initGd);
-const v80Radar = exp.computeHealthRadar('canon_v8_0');
+const v81Radar = exp.computeHealthRadar('canon_v8_1');
+const v80Radar = exp.computeHealthRadar('archive_v8_0');
 const v70Radar = exp.computeHealthRadar('archive_v7_0');
 const initCheck = {
   version: exp.VERSION,
@@ -217,7 +220,7 @@ const initCheck = {
   radarTarget: initState.radarTarget,
   activeDrawer: initState.activeDrawer,
   hasSingleHealthPill: initTb.includes('data-health-pill="true"'),
-  healthStatusOk: initTb.includes('data-health-status="ok"') || v80Radar.overallStatus === 'ok',
+  healthStatusOk: initTb.includes('data-health-status="ok"') || v81Radar.overallStatus === 'ok',
   miniCount: (initGd.match(/data-component="mini-tuile"/g) || []).length,
   grandeCount: (initGd.match(/data-component="grande-carte"/g) || []).length,
   versoRepousseCount: (initGd.match(/data-component="verso-repousse"/g) || []).length,
@@ -227,17 +230,22 @@ const initCheck = {
   hasSnake: (initTb + initGd).includes('\u{1F40D}'),
   hasRawPic: /\bPIC_[A-Z0-9_]+\b/.test(initProse),
   hasRawIcon: /\bICONE_[A-Z_]+\b/.test(initProse),
-  hasPlumbing: /\b(?:engine_sync_status|COEUR_BLANC_V8_0|REFINED_V7_0|REFINED_V6_5|REFINED_V6_4|DESIGNED_V6_3|PASSE_2_AFFINE|PASSE_1_CREATIF|A_CODER|transition_python|mots_par_face)\b/.test(initProse),
+  hasPlumbing: /\b(?:engine_sync_status|COEUR_BLANC_V8_1|COEUR_BLANC_V8_0|REFINED_V7_0|REFINED_V6_5|REFINED_V6_4|DESIGNED_V6_3|PASSE_2_AFFINE|PASSE_1_CREATIF|A_CODER|transition_python|mots_par_face)\b/.test(initProse),
 };
 
-const canonV80RadarReport = {
+const canonV81RadarReport = {
+  elected: v81Radar.electedCount,
+  overallStatus: v81Radar.overallStatus,
+  isV8Blanc: Boolean(v81Radar.isV8Blanc),
+  repousseCount: v81Radar.enrac.count,
+  repousseErrors: v81Radar.enrac.repousseErrors.length,
+  a0Status: v81Radar.a0.status,
+  orphans: v81Radar.synergies.orphans.length,
+};
+
+const archiveV80RadarReport = {
   elected: v80Radar.electedCount,
   overallStatus: v80Radar.overallStatus,
-  isV8Blanc: Boolean(v80Radar.isV8Blanc),
-  repousseCount: v80Radar.enrac.count,
-  repousseErrors: v80Radar.enrac.repousseErrors.length,
-  a0Status: v80Radar.a0.status,
-  orphans: v80Radar.synergies.orphans.length,
 };
 
 const archiveV70RadarReport = {
@@ -258,17 +266,18 @@ sandbox.switchTab('livret');
 const headerRestoredOnLivret = !getEl('header-collapsible-body').classList.contains('hidden');
 sandbox.switchTab('catalogue');
 
-// Guide des 24 pictogrammes v8.0 (PIC_VIGIE présent, zéro PIC_PLUME / PIC_PERCHOIR / PIC_ECAILLE / PIC_SURCHAUFFE)
+// Guide des 24 pictogrammes v8.1 (PIC_CHAMANE & PIC_VIGIE présents, zéro PIC_PLUME / PIC_PERCHOIR / PIC_ECAILLE / PIC_SURCHAUFFE)
 exp.openPictoGuide();
-const guideHtmlV80 = getEl('catalogue-grid').innerHTML;
-const guideV80Check = {
-  cards_count: (guideHtmlV80.match(/class="x3-picto-guide-card"/g) || []).length,
-  has_bad: badTokenRe.test(guideHtmlV80),
-  has_plume: guideHtmlV80.includes('PIC_PLUME'),
-  has_perchoir: guideHtmlV80.includes('PIC_PERCHOIR'),
-  has_ecaille: guideHtmlV80.includes('PIC_ECAILLE'),
-  has_surchauffe: guideHtmlV80.includes('PIC_SURCHAUFFE'),
-  has_vigie: guideHtmlV80.includes('PIC_VIGIE'),
+const guideHtmlV81 = getEl('catalogue-grid').innerHTML;
+const guideV81Check = {
+  cards_count: (guideHtmlV81.match(/class="x3-picto-guide-card"/g) || []).length,
+  has_bad: badTokenRe.test(guideHtmlV81),
+  has_plume: guideHtmlV81.includes('PIC_PLUME'),
+  has_perchoir: guideHtmlV81.includes('PIC_PERCHOIR'),
+  has_ecaille: guideHtmlV81.includes('PIC_ECAILLE'),
+  has_surchauffe: guideHtmlV81.includes('PIC_SURCHAUFFE'),
+  has_chamane: guideHtmlV81.includes('PIC_CHAMANE'),
+  has_vigie: guideHtmlV81.includes('PIC_VIGIE'),
 };
 exp.closePictoGuide();
 exp.resetFilters();
@@ -286,22 +295,22 @@ exp.focusResource('ICONE_PIEGEAGE', 'archive_v7_0');
 const piegIndex = exp.computeResourceIndex('ICONE_PIEGEAGE', canonV70ArchiveGlobal.tuiles_ciblees, 'archive_v7_0');
 exp.clearResourceFocus();
 
-// Édition live sur Canon v8.0 + restauration + export strict buildCandidateCanonV80()
-exp.openListView('canon_v8_0');
-exp.openEditor('G1', 'canon_v8_0');
-exp.updateEditorField('carte_joueur.titre_complet', 'Le Jaguar retouché v8.0');
+// Édition live sur Canon v8.1 + restauration + export strict buildCandidateCanonV81()
+exp.openListView('canon_v8_1');
+exp.openEditor('G1', 'canon_v8_1');
+exp.updateEditorField('carte_joueur.titre_complet', 'Le Jaguar retouché v8.1');
 exp.saveEditorToCanon();
-const v80EditedHtml = getEl('catalogue-grid').innerHTML;
-const v80EditShowsModified = v80EditedHtml.includes('Le Jaguar retouché v8.0') && v80EditedHtml.includes('Modifié');
-exp.restoreOriginalSlot('G1', 'canon_v8_0');
-const candidateCanonV80Strict = exp.buildCandidateCanonV80();
+const v81EditedHtml = getEl('catalogue-grid').innerHTML;
+const v81EditShowsModified = v81EditedHtml.includes('Le Jaguar retouché v8.1') && v81EditedHtml.includes('Modifié');
+exp.restoreOriginalSlot('G1', 'canon_v8_1');
+const candidateCanonV81Strict = exp.buildCandidateCanonV81();
 
-// Simulateur de Table 3..6 Peuples par défaut sur Canon v8.0
+// Simulateur de Table 3..6 Peuples par défaut sur Canon v8.1
 exp.setMode('simulator');
 const simResults = {};
 for (const preset of ['N3-HEI', 'N3-ERO', 'N3-MRO', 'N6-HEMROI']) {
   exp.setSimPreset(preset);
-  const s = exp.analyzeTableSimulation(exp.getState().simPeuples, 'canon_v8_0');
+  const s = exp.analyzeTableSimulation(exp.getState().simPeuples, 'canon_v8_1');
   const sHtml = getEl('catalogue-grid').innerHTML;
   simResults[preset] = {
     canonKey: s.canonKey,
@@ -318,7 +327,10 @@ for (const preset of ['N3-HEI', 'N3-ERO', 'N3-MRO', 'N6-HEMROI']) {
   };
 }
 
-// Archives lecture seule : Archive v7.0, Archive v6.5, Archive v6.4, Archive v6.3 (Passe 1) & Archive v6.2
+// Archives lecture seule : Archive v8.0, Archive v7.0, Archive v6.5, Archive v6.4, Archive v6.3 (Passe 1) & Archive v6.2
+exp.openListView('archive_v8_0');
+const archiveV80Html = getEl('catalogue-grid').innerHTML;
+const archiveV80Ok = archiveV80Html.includes('Archive v8.0') && archiveV80Html.includes('lecture seule') && !badTokenRe.test(archiveV80Html) && (archiveV80Html.match(/data-component="grande-carte"/g) || []).length === 30;
 exp.openListView('archive_v7_0');
 const archiveV70Html = getEl('catalogue-grid').innerHTML;
 const archiveV70Ok = archiveV70Html.includes('Archive v7.0') && archiveV70Html.includes('lecture seule') && !badTokenRe.test(archiveV70Html) && (archiveV70Html.match(/data-component="grande-carte"/g) || []).length === 30;
@@ -462,9 +474,9 @@ for (const sc of ['to_arbitrate', 'active_context', 'notes_and_edits', 'canon_su
   };
 }
 
-// Export & ré-import Workspace Antigravity v8.0 + Export candidat strict v6.3
+// Export & ré-import Workspace Antigravity v8.1 + Export candidat strict v6.3
 const exportedWorkspace = exp.buildAuthorWorkspaceExport();
-const storedRaw = storageMap['amazonia_atelier_v8_0_workspace_v1'] || null;
+const storedRaw = storageMap['amazonia_atelier_v8_1_workspace_v1'] || null;
 exp.restoreOriginalSlot('G1');
 const candidateCanonStrict = exp.buildCandidateCanonV63('panel_1');
 
@@ -475,9 +487,10 @@ const reimportedG1Title = exp.getWorkspace().slots.G1.custom_tile.carte_joueur.t
 console.log(JSON.stringify({
   ok: true,
   init_check: initCheck,
-  canon_v80_radar: canonV80RadarReport,
+  canon_v81_radar: canonV81RadarReport,
+  archive_v80_radar: archiveV80RadarReport,
   archive_v70_radar: archiveV70RadarReport,
-  v80_edit_shows_modified: v80EditShowsModified,
+  v81_edit_shows_modified: v81EditShowsModified,
   duel_check: duelCheck,
   header_auto_collapse: {
     collapsed_on_catalogue: headerCollapsedOnCatalogue,
@@ -496,7 +509,7 @@ console.log(JSON.stringify({
   counts_by_n: countsByN,
   panel_radars: panelRadars,
   panel_renders: panelRenders,
-  picto_guide_v80: guideV80Check,
+  picto_guide_v81: guideV81Check,
   resource_focus: {
     vigie_consumers_or_producers: vigieIndex.producers.length + vigieIndex.consumersFloor.length + vigieIndex.consumersSynergy.length,
     bleu_has_panel: bleuHasPanel,
@@ -505,6 +518,7 @@ console.log(JSON.stringify({
     piegeage_guardians: piegIndex.consumersIcon.length,
   },
   simulator: simResults,
+  archive_v80_ok: archiveV80Ok,
   archive_v70_ok: archiveV70Ok,
   archive_v65_ok: archiveV65Ok,
   archive_v64_ok: archiveV64Ok,
@@ -527,7 +541,7 @@ console.log(JSON.stringify({
   workspace_schema: exportedWorkspace.schema_version,
   workspace_reimported_g1_modified: reimportedG1Modified,
   workspace_reimported_g1_title: reimportedG1Title,
-  candidate_canon_v80_strict: candidateCanonV80Strict,
+  candidate_canon_v81_strict: candidateCanonV81Strict,
   candidate_canon_strict: candidateCanonStrict,
 }));
 """
@@ -541,7 +555,7 @@ def _run_v63_harness() -> dict[str, Any]:
             _NODE_V63_HARNESS,
             str(STUDIO_INDEX),
             str(STUDIO_DATA),
-            str(CANON_V8_0_JS),
+            str(CANON_V8_1_JS),
             str(STUDIO_LIVRET),
             str(ILLUSTRATIONS_JS),
             str(EXPLORER_V6_2_JS),
@@ -554,7 +568,7 @@ def _run_v63_harness() -> dict[str, Any]:
         check=False,
     )
     assert proc.returncode == 0, (
-        f"Échec du harnais Node vm Explorateur v8.0.0 :\n"
+        f"Échec du harnais Node vm Explorateur v8.1.0 :\n"
         f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
     )
     lines = [line for line in proc.stdout.strip().splitlines() if line.strip()]
@@ -562,8 +576,8 @@ def _run_v63_harness() -> dict[str, Any]:
 
 
 def test_v63_studio_files_utf8_lf_and_index_wiring() -> None:
-    """Vérifie UTF-8 sans BOM, fins LF et branchement propre (v8.0 + archives) dans docs/index.html."""
-    for path in (CANON_V8_0_JS, PANELS_V6_3_JS, EXPLORER_V6_3_JS, EXPLORER_V6_3_CSS, STUDIO_INDEX):
+    """Vérifie UTF-8 sans BOM, fins LF et branchement propre (v8.1 + archives sans doublon) dans docs/index.html."""
+    for path in (CANON_V8_1_JS, CANON_V8_0_JS, PANELS_V6_3_JS, EXPLORER_V6_3_JS, EXPLORER_V6_3_CSS, STUDIO_INDEX):
         assert path.is_file(), f"Fichier attendu manquant : {path}"
         raw = path.read_bytes()
         assert not raw.startswith(b"\xef\xbb\xbf"), f"BOM UTF-8 interdit dans {path.name}"
@@ -573,15 +587,17 @@ def test_v63_studio_files_utf8_lf_and_index_wiring() -> None:
     html = STUDIO_INDEX.read_text(encoding="utf-8")
     assert 'href="explorer_v6_3.css"' in html
     assert 'id="explorer-v6-3-toolbar"' in html
+    canon81_tag = '<script src="data/canon_v8_1_data.js"></script>'
     canon80_tag = '<script src="data/canon_v8_0_data.js"></script>'
     livret_tag = '<script src="data/livret_v6_0.js"></script>'
     panels_tag = '<script src="data/panels_v6_3_data.js"></script>'
     exp_tag = '<script src="explorer_v6_3.js"></script>'
-    assert canon80_tag in html
+    assert canon81_tag in html
+    assert canon80_tag not in html
     assert livret_tag in html
     assert panels_tag in html
     assert exp_tag in html
-    assert html.index(canon80_tag) < html.index(livret_tag)
+    assert html.index(canon81_tag) < html.index(livret_tag)
     assert html.index(panels_tag) < html.index(exp_tag)
     assert "AmazoniaExplorerV63" in html
 
@@ -614,17 +630,17 @@ def test_compile_panels_embeds_initial_workspace_and_audit_ignores_it(tmp_path: 
 
 
 def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() -> None:
-    """Valide l'Explorateur v8.0.0 (Canon v8.0 Cœur Blanc par défaut, 24 pictos, versos Repousse, Simulateur, Archive v7.0..v6.2, Duel & exports stricts)."""
+    """Valide l'Explorateur v8.1.0 (Canon v8.1 Cœur Blanc par défaut, 24 pictos, versos Repousse, Simulateur, Archive v8.0..v6.2, Duel & exports stricts)."""
     payload = _run_v63_harness()
     assert payload["ok"] is True
 
-    # 0. Entrée par défaut = Canon v8.0 (Cœur Blanc), 30 cartes + 30 versos Repousse, tiroirs fermés, zéro plomberie
+    # 0. Entrée par défaut = Canon v8.1 (Cœur Blanc), 30 cartes + 30 versos Repousse, tiroirs fermés, zéro plomberie
     ic = payload["init_check"]
-    assert ic["version"] == "8.0.0"
+    assert ic["version"] == "8.1.0"
     assert ic["mode"] == "list"
-    assert ic["listSource"] == "canon_v8_0"
-    assert ic["simSource"] == "canon_v8_0"
-    assert ic["radarTarget"] == "canon_v8_0"
+    assert ic["listSource"] == "canon_v8_1"
+    assert ic["simSource"] == "canon_v8_1"
+    assert ic["radarTarget"] == "canon_v8_1"
     assert ic["activeDrawer"] is None
     assert ic["hasSingleHealthPill"] is True
     assert ic["healthStatusOk"] is True
@@ -639,14 +655,18 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert ic["hasRawIcon"] is False
     assert ic["hasPlumbing"] is False
 
-    r80 = payload["canon_v80_radar"]
+    r81 = payload["canon_v81_radar"]
+    assert r81["elected"] == 30
+    assert r81["overallStatus"] == "ok"
+    assert r81["repousseCount"] == 30
+    assert r81["repousseErrors"] == 0
+    assert r81["a0Status"] == "ok"
+    assert r81["orphans"] == 0
+    assert payload["v81_edit_shows_modified"] is True
+
+    r80 = payload["archive_v80_radar"]
     assert r80["elected"] == 30
     assert r80["overallStatus"] == "ok"
-    assert r80["repousseCount"] == 30
-    assert r80["repousseErrors"] == 0
-    assert r80["a0Status"] == "ok"
-    assert r80["orphans"] == 0
-    assert payload["v80_edit_shows_modified"] is True
 
     r70 = payload["archive_v70_radar"]
     assert r70["elected"] == 30
@@ -663,14 +683,15 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert "Afficher le bandeau" in hac["btn_on_catalogue"]
     assert hac["restored_on_livret"] is True
 
-    # Guide des 24 pictogrammes v8.0 (PIC_VIGIE présent, sans PIC_PLUME/PIC_PERCHOIR/PIC_ECAILLE/PIC_SURCHAUFFE)
-    pg = payload["picto_guide_v80"]
+    # Guide des 24 pictogrammes v8.1 (PIC_CHAMANE & PIC_VIGIE présents, sans PIC_PLUME/PIC_PERCHOIR/PIC_ECAILLE/PIC_SURCHAUFFE)
+    pg = payload["picto_guide_v81"]
     assert pg["cards_count"] == 24
     assert pg["has_bad"] is False
     assert pg["has_plume"] is False
     assert pg["has_perchoir"] is False
     assert pg["has_ecaille"] is False
     assert pg["has_surchauffe"] is False
+    assert pg["has_chamane"] is True
     assert pg["has_vigie"] is True
 
     # Focus Ressource / Icône sur Archive v7.0
@@ -681,7 +702,7 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert rf["piegeage_producers"] >= 1
     assert rf["piegeage_guardians"] >= 1
 
-    # Simulateur de Table 3..6 Peuples sur Canon v8.0 (Cœur Blanc)
+    # Simulateur de Table 3..6 Peuples sur Canon v8.1 (Cœur Blanc)
     sim = payload["simulator"]
     assert sim["N3-HEI"]["tilesCount"] == 6
     assert sim["N3-HEI"]["modules"] == {"gardiens": False, "reves": True, "essaim": True}
@@ -701,7 +722,8 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert sim["N6-HEMROI"]["hasVigie"] is True
     assert sim["N6-HEMROI"]["hasBad"] is False
 
-    # Archives lecture seule (v7.0 + v6.5 + v6.4 + v6.3 Passe 1 + v6.2)
+    # Archives lecture seule (v8.0 + v7.0 + v6.5 + v6.4 + v6.3 Passe 1 + v6.2)
+    assert payload["archive_v80_ok"] is True
     assert payload["archive_v70_ok"] is True
     assert payload["archive_v65_ok"] is True
     assert payload["archive_v64_ok"] is True
@@ -769,7 +791,7 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert payload["canon_radar_mixed_twist_2k3"] is False
     assert payload["canon_shows_modified_badge"] is True
 
-    # Briefs Gemini (4 périmètres, zéro code brut) & Persistance Workspace v8.0
+    # Briefs Gemini (4 périmètres, zéro code brut) & Persistance Workspace v8.1
     gb = payload["gemini_briefs"]
     for sc in ("to_arbitrate", "active_context", "notes_and_edits", "canon_summary"):
         assert gb[sc]["words"] > 20
@@ -780,16 +802,16 @@ def test_explorer_v63_streamlined_atelier_radar_simulator_and_strict_export() ->
     assert gb["notes_and_edits"]["containsG1Note"] is True
 
     assert payload["workspace_saved_in_localstorage"] is True
-    assert payload["workspace_schema"] == "8.0.0-workspace"
+    assert payload["workspace_schema"] == "8.1.0-workspace"
     assert payload["workspace_reimported_g1_modified"] is True
     assert payload["workspace_reimported_g1_title"] == "Le Jaguar hybride des rives"
 
-    # Pont Antigravity v8.0 : export navigateur tiles_canon_v8_0.json passe strict Python + audit_394_v8 !
-    cand80 = payload["candidate_canon_v80_strict"]
-    schema80_errs = validate_tiles_canon_v8_0(cand80, strict=True)
-    assert schema80_errs == [], f"Export tiles_canon_v8_0.json invalide : {schema80_errs}"
-    audit80_rep = audit_tiles_catalog_394_v8(cand80)
-    assert audit80_rep["verdict_global"] == "OK", f"Audit 394 v8.0 échoué : {audit80_rep['errors']}"
+    # Pont Antigravity v8.1 : export navigateur tiles_canon_v8_1.json passe strict Python + audit_394_v8 !
+    cand81 = payload["candidate_canon_v81_strict"]
+    schema81_errs = validate_tiles_canon_v8_1(cand81, strict=True)
+    assert schema81_errs == [], f"Export tiles_canon_v8_1.json invalide : {schema81_errs}"
+    audit81_rep = audit_tiles_catalog_394_v8(cand81, include_nid_joker=False)
+    assert audit81_rep["verdict_global"] == "OK", f"Audit 394 v8.1 échoué : {audit81_rep['errors']}"
 
     # Pont Antigravity v6.3 archive : export navigateur tiles_canon_v6_3.json toujours strictement valide
     cand = payload["candidate_canon_strict"]

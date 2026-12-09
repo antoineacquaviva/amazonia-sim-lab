@@ -264,7 +264,8 @@ def _eval_single_machine_column_centitrees(
     pos_m, st_m = obs.machine_pos_status(m_ray, m_type)
     if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
         return 100.0
-    if obs.machine_has_alteration(m_ray, m_type):
+    is_altered = obs.machine_has_alteration(m_ray, m_type)
+    if (not cfg.is_v81) and is_altered:
         return 150.0
 
     # Si un Rêve défendu en `col_1_6` dispose encore de capacité d'étouffement libre : annulation complète !
@@ -274,7 +275,8 @@ def _eval_single_machine_column_centitrees(
             env_bonus = (
                 45.0
                 if (
-                    "E" in cfg.peuples
+                    not is_altered
+                    and "E" in cfg.peuples
                     and obs.alteration_reserve > 0
                     and cfg.seat_of_peuple("E") is not None
                     and (
@@ -286,14 +288,17 @@ def _eval_single_machine_column_centitrees(
             )
             return 220.0 + env_bonus
 
-    res = resolve_v8_strike_target_obs(obs, cfg, m_ray, pos_m, col_1_6)
+    res = resolve_v8_strike_target_obs(obs, cfg, m_ray, pos_m, col_1_6, m_type=m_type)
     if res is None:
         return 80.0
     t_ray, t_p, seuil, started_dr, t_is_dr = res
 
-    # Point 6 : avancée attendue après la frappe
+    # Mouvement post-frappe attendu : Recul (Marche arrière) ou Avancée (§ 8.6 pt 5)
     adv_cost = 0.0
-    if col_advances_towards_heart(col_1_6) and not started_dr:
+    if cfg.is_v81 and is_altered:
+        if obs.next_non_razed_towards_border(m_ray, pos_m) is not None:
+            adv_cost = -38.0
+    elif col_advances_towards_heart(col_1_6) and not started_dr:
         dst_p = obs.next_non_razed_towards_heart(m_ray, pos_m)
         duel_p = obs.duel_parcel
         duel_blocks = duel_p is not None and (
@@ -304,10 +309,10 @@ def _eval_single_machine_column_centitrees(
             dr_own = obs.dernier_rempart_of_ray(m_ray)
             adv_cost = 68.0 if (dr_own is not None and dst_p == dr_own) else 46.0
 
-    # Frappe à blanc : 0 dégât, 0 Piège/Parade consommé, mais avancée éventuelle
+    # En V8.0 uniquement : frappe à blanc possible ; zéro frappe à blanc en V8.1
     arbres = obs.parcel_arbres(t_ray, t_p)
     souches = obs.parcel_souches(t_ray, t_p)
-    if m_type == MACHINE_ABATTEUSE and arbres == 0 and not t_is_dr:
+    if (not cfg.is_v81) and m_type == MACHINE_ABATTEUSE and arbres == 0 and not t_is_dr:
         return 130.0 - adv_cost
 
     # Protection par Piège ou Parade classique
@@ -328,7 +333,16 @@ def _eval_single_machine_column_centitrees(
             + 100.0 * (weights.coupe_rase_extra_trees + weights.route_penalty_trees)
         )
     elif m_type == MACHINE_ABATTEUSE:
-        breach_cost = 75.0 * float(arbres) + 25.0
+        if cfg.is_v81:
+            stump_c = 30.0 * float(min(1, souches)) if cfg.v81_abatteuse_soft_stump_first else 30.0
+            route_c = (
+                100.0 * weights.route_penalty_trees
+                if (arbres + souches) <= 1 and (not cfg.v81_abatteuse_soft_stump_first or souches >= 1)
+                else 0.0
+            )
+            breach_cost = 75.0 * float(arbres) + stump_c + route_c + 25.0
+        else:
+            breach_cost = 75.0 * float(arbres) + 25.0
     else:
         breach_cost = (
             100.0 * float(min(1, arbres))
@@ -623,12 +637,18 @@ def score_decision_options_centitrees(
                     obs, cfg, rm, mt, col_eng, weights=eff_weights
                 )
                 # Simuler l'impact depuis `prev_p`
-                res_after = resolve_v8_strike_target_obs(obs, cfg, rm, prev_p, col_eng)
+                res_after = resolve_v8_strike_target_obs(obs, cfg, rm, prev_p, col_eng, m_type=mt)
                 if res_after is None:
                     u_after = 80.0
                 else:
                     tr_a, tp_a, s_a, sdr_a, tdr_a = res_after
-                    if mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr_a, tp_a) == 0 and not tdr_a:
+                    is_alt_sab = cfg.is_v81 and obs.machine_has_alteration(rm, mt)
+                    if (
+                        not cfg.is_v81
+                        and mt == MACHINE_ABATTEUSE
+                        and obs.parcel_arbres(tr_a, tp_a) == 0
+                        and not tdr_a
+                    ):
                         u_after = 120.0
                     elif (
                         obs.parcel_piege(tr_a, tp_a) == PIEGE_ACTIF
@@ -637,7 +657,7 @@ def score_decision_options_centitrees(
                         u_after = 95.0
                     else:
                         u_after = -(180.0 if tdr_a else 75.0 * obs.parcel_arbres(tr_a, tp_a))
-                    if col_advances_towards_heart(col_eng) and not sdr_a:
+                    if (not is_alt_sab) and col_advances_towards_heart(col_eng) and not sdr_a:
                         u_after -= 35.0
                 gain_sab = max(15.0, u_after - u_before) + 28.0 * float(pos_cur)
             else:
@@ -705,11 +725,16 @@ def score_decision_options_centitrees(
                         pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
                         if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
                             continue
-                        res_m = resolve_v8_strike_target_obs(obs, cfg, r_m, pos_m, col_m)
+                        res_m = resolve_v8_strike_target_obs(obs, cfg, r_m, pos_m, col_m, m_type=mt_m)
                         if res_m is not None and (res_m[0], res_m[1]) == (dr, dp):
                             seuil_m = res_m[2]
                             t_dr_m = res_m[4]
-                            if mt_m == MACHINE_ABATTEUSE and obs.parcel_arbres(dr, dp) == 0 and not t_dr_m:
+                            if (
+                                not cfg.is_v81
+                                and mt_m == MACHINE_ABATTEUSE
+                                and obs.parcel_arbres(dr, dp) == 0
+                                and not t_dr_m
+                            ):
                                 continue
                             if (cur_defs + cur_ins) == (seuil_m - 1):
                                 parade_val += 245.0 if t_dr_m else (85.0 * obs.parcel_arbres(dr, dp) + 55.0)
@@ -798,7 +823,7 @@ def score_decision_options_centitrees(
         rep_trees = score_tile_recall_trees(obs, cfg, belief, tid, weights=eff_weights)
         _g_rep, r_rep, n_rep = obs.count_rooted_by_family()
         som_req = cfg.sommeil_required_threshold()
-        joker = 0 if (cfg.v81_nid_joker_min_threshold_3 and som_req < 3) else min(1, n_rep)
+        joker = 0 if (cfg.is_v81 or (cfg.v81_nid_joker_min_threshold_3 and som_req < 3)) else min(1, n_rep)
         closes_sommeil_now = (
             not obs.post_early_victory
             and som_req > 0
@@ -873,6 +898,7 @@ def score_decision_options_centitrees(
             if cur_croc is not None
             else 0.0
         )
+        has_gardien_root_opt = any(o[0] == "ENRACINER_GARDIEN" for o in opts)
 
         out_acc: list[float] = []
         for opt in opts:
@@ -890,10 +916,17 @@ def score_decision_options_centitrees(
             if act == "POSER_CROC":
                 r_c, p_c = int(opt[1]), int(opt[2])
                 new_v = _parcel_future_trap_value_centitrees(obs, cfg, r_c, p_c)
-                # R protège d'abord son propre rayon si une machine y menace p >= 4 sans Défenseur/Croc,
-                # mais projette le Croc chez un allié dès que le gain net dépasse l'emplacement actuel du Croc !
-                own_bonus = 16.0 if r_c == obs.observer_seat else 6.0
-                net_v = (20.0 + (new_v - cur_croc_val) + own_bonus) if cur_croc is not None else (new_v + own_bonus)
+                if cfg.is_v81 and has_gardien_root_opt and cur_croc is not None and cur_croc_val >= 45.0:
+                    # § 5.4 V8.1 : si Croc est déjà posé sur une parcelle viable/menacée et R peut enraciner un Gardien,
+                    # ne pas déplacer le Croc par simple confort !
+                    net_v = new_v - cur_croc_val
+                else:
+                    own_bonus = 16.0 if r_c == obs.observer_seat else 6.0
+                    net_v = (
+                        (20.0 + (new_v - cur_croc_val) + own_bonus)
+                        if cur_croc is not None
+                        else (new_v + own_bonus)
+                    )
                 out_acc.append(net_v * max(0.35, eff_weights.forest_parade_mult))
                 continue
             if act in ("ENRACINER_GARDIEN", "ENRACINER_NID"):
@@ -907,8 +940,16 @@ def score_decision_options_centitrees(
 
                 new_g = g_rep + (0 if is_nid else 1)
                 new_n = n_rep + (1 if is_nid else 0)
-                jok = 0 if (cfg.v81_nid_joker_min_threshold_3 and ev_req < 3) else min(1, new_n)
-                jok_s = 0 if (cfg.v81_nid_joker_min_threshold_3 and som_req < 3) else min(1, new_n)
+                jok = (
+                    0
+                    if (cfg.is_v81 or (cfg.v81_nid_joker_min_threshold_3 and ev_req < 3))
+                    else min(1, new_n)
+                )
+                jok_s = (
+                    0
+                    if (cfg.is_v81 or (cfg.v81_nid_joker_min_threshold_3 and som_req < 3))
+                    else min(1, new_n)
+                )
 
                 wins_eveil_right_now = (
                     not obs.post_early_victory
@@ -918,7 +959,8 @@ def score_decision_options_centitrees(
                     and (new_g + jok) >= ev_req
                 )
                 wins_sommeil_right_now = (
-                    is_nid
+                    not cfg.is_v81
+                    and is_nid
                     and not obs.post_early_victory
                     and som_req > 0
                     and obs.tour >= cfg.early_end_min_tour()
@@ -931,18 +973,24 @@ def score_decision_options_centitrees(
                 root_sc = 78.0 * rep_g + (42.0 if obs.tour == 7 else 0.0)
                 if not is_nid:
                     # Un Gardien neutre n'a pas d'effet Recto résiduel : l'enraciner le met à l'abri du Patron et avance vers l'Éveil !
-                    if not obs.post_early_victory and ev_req > 0 and (g_rep + min(1, n_rep)) < ev_req:
+                    cur_jok = 0 if cfg.is_v81 else min(1, n_rep)
+                    if not obs.post_early_victory and ev_req > 0 and (g_rep + cur_jok) < ev_req:
                         root_sc += 58.0 * eff_weights.early_victory_drive
                     else:
                         root_sc += 18.0
+                    if cfg.is_v81 and cur_croc is not None and obs.observer_seat == cfg.seat_of_peuple("R"):
+                        root_sc += 55.0
                 else:
-                    # Enraciner un Nid sacrifie sa ponte de +1 Insecte/tour sur les tours restants,
-                    # mais débloque le joker universel min(1, N_rep) si n_rep == 0 !
+                    # En V8.1, zéro joker Nid (sinon débloque le joker universel min(1, N_rep) si n_rep == 0)
                     opp_nid = 46.0 * float(rem_after)
                     joker_val = (
-                        88.0 * eff_weights.early_victory_drive
-                        if (not obs.post_early_victory and n_rep == 0)
-                        else 0.0
+                        0.0
+                        if cfg.is_v81
+                        else (
+                            88.0 * eff_weights.early_victory_drive
+                            if (not obs.post_early_victory and n_rep == 0)
+                            else 0.0
+                        )
                     )
                     root_sc += joker_val - opp_nid
                 out_acc.append(root_sc)

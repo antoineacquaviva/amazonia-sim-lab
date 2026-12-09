@@ -218,16 +218,20 @@ def load_tile_canon_metadata(canon_path: Path | None = None) -> dict[str, Any]:
             raise FileNotFoundError(f"Contrat introuvable : {canon_path}")
         return json.loads(canon_path.read_text(encoding="utf-8"))
 
-    v8_file = contracts_dir / "tiles_canon_v8_0.json"
-    if v8_file.is_file():
-        v8_data = json.loads(v8_file.read_text(encoding="utf-8"))
-        v8_tiles = v8_data.get("tuiles_ciblees") or {}
-        if v8_tiles and not all(
-            isinstance(t, dict) and t.get("statut_conception") == "COEUR_BLANC_V8_0"
-            for t in v8_tiles.values()
-        ):
-            _CANON_META_CACHE = v8_data
-            return v8_data
+    for fname, blank_tag in (
+        ("tiles_canon_v8_1.json", "COEUR_BLANC_V8_1"),
+        ("tiles_canon_v8_0.json", "COEUR_BLANC_V8_0"),
+    ):
+        v8_file = contracts_dir / fname
+        if v8_file.is_file():
+            v8_data = json.loads(v8_file.read_text(encoding="utf-8"))
+            v8_tiles = v8_data.get("tuiles_ciblees") or {}
+            if v8_tiles and not all(
+                isinstance(t, dict) and t.get("statut_conception") == blank_tag
+                for t in v8_tiles.values()
+            ):
+                _CANON_META_CACHE = v8_data
+                return v8_data
 
     v64_file = contracts_dir / "tiles_canon_v6_4.json"
     if v64_file.is_file():

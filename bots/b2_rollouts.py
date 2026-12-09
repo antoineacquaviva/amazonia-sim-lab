@@ -294,7 +294,7 @@ def evaluate_turn_state_trees(state: GameState) -> float:
     assets_bonus = (
         0.55 * traps_board
         + 0.30 * insects_board
-        + 0.60 * alterations_on_m
+        + (0.42 if cfg.is_v81 else 0.60) * alterations_on_m
         + (0.35 if has_duel else 0.0)
         + 0.45 * active_nids * min(3, rem_turns)
         + 0.50 * active_reves * min(3, rem_turns)

@@ -1,5 +1,5 @@
 // =========================================================================
-// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v8.0.0 · Changelog aligné v8.0)
+// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v8.1.0 · Changelog aligné v8.1.0)
 // NE PAS ÉDITER À LA MAIN : exécuter `uv run python scripts/build_studio_artifacts.py`.
 // =========================================================================
 const PEUPLES = {
@@ -195,7 +195,7 @@ const TOPOLOGIES_PISTE_SPEC = {
     ],
     "somme": 11,
     "arbres_par_rayon": 11,
-    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Dernier Rempart dynamique V8)"
+    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Dernier Rempart dynamique V8.1)"
   }
 };
 
@@ -209,7 +209,7 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": "FUMEE_CIGARE_V8_FIXE",
-        "text": "1 Enfoncement · 2 Incursion (↻) · 3 Revers (+1) · 4 Pilonnage (+1) · 5 Incursion (↺) · 6 Pilonnage (+1) (Scellé · V8.0)"
+        "text": "1 Enfoncement · 2 Incursion (↻) · 3 Revers (+1) · 4 Pilonnage (+1) · 5 Incursion (↺) · 6 Pilonnage (+1) (Scellé · V8.1)"
       }
     ]
   },
@@ -222,20 +222,20 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": "P5_12233",
-        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Coupe rase sur Dernier Rempart · V8.0)"
+        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Coupe rase sur Dernier Rempart · V8.1)"
       }
     ]
   },
   {
     "key": "Structure_Trois_Actes",
     "num": 3,
-    "label": "3. Piste des Tours en 3 Actes & 2 Bascules",
-    "defaultVal": "TROIS_ACTES_V8",
+    "label": "3. Piste des Tours en 3 Actes & Machines Bonus Garanties",
+    "defaultVal": "TROIS_ACTES_V8_1",
     "locked": true,
     "options": [
       {
-        "val": "TROIS_ACTES_V8",
-        "text": "Acte 1 Confrontation (T1) · Acte 2 Le Patron (T2–5) · Acte 3 L'Assaut (T6–8 : 1 dé + 2 bonus) (Scellé · V8.0)"
+        "val": "TROIS_ACTES_V8_1",
+        "text": "Acte 1 Confrontation (T1) · Acte 2 Le Patron (T2–5) · Acte 3 L'Assaut (T6–8 : 1 dé + 2 bonus garantis) (Scellé · V8.1)"
       }
     ]
   },
@@ -248,7 +248,7 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": "BULLDOZER_P2_ABATTEUSE_P3",
-        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Scellé · V8.0)"
+        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Scellé · V8.1)"
       }
     ]
   },
@@ -256,12 +256,12 @@ const CHASSIS_AXES_SPEC = [
     "key": "Mode_Catalogue_Tuiles",
     "num": 5,
     "label": "5. Catalogue des 30 Tuiles (Phase Cœur à blanc)",
-    "defaultVal": "V8_C6_BLANC",
+    "defaultVal": "V8_1_BLANC",
     "locked": true,
     "options": [
       {
-        "val": "V8_C6_BLANC",
-        "text": "V8-C6-Blanc : 30 tuiles neutres (icônes imprimées et versos Repousse actifs, 0 texte Recto)"
+        "val": "V8_1_BLANC",
+        "text": "V8.1-Blanc : 30 tuiles neutres (icônes imprimées et versos Repousse actifs, 0 texte Recto)"
       }
     ]
   }
@@ -284,9 +284,9 @@ const MODULE_ESSAIM_REGLES_NATIVES = {
     "texte": "Dans l'ordre librement choisi par I, pour toute machine active non encore harcelée dont la parcelle occupée porte ≥ 1 Insecte, I peut défausser en réserve 1 Insecte de cette parcelle pour décaler le marqueur de cette machine de −1 ou +1 colonne (borné à 1..6, max 1 Harcèlement par machine active et par tour), en allumant Insecte après chaque Harcèlement."
   },
   "parade_et_enracinement_nid": {
-    "nom": "Parade d'appoint & Enracinement en joker dual",
+    "nom": "Parade d'appoint & Enracinement pour le bilan final",
     "fenetre": "ATTAQUES_ET_ACCALMIE",
-    "texte": "En Parade classique, l'Essaim défausse max(0, Seuil − Défenseurs) Insectes de la parcelle ciblée. À l'Accalmie (Tours 1–7), I peut Enraciner 1 Nid actif en faisant rentrer en main 1 Défenseur debout situé sur la parcelle même de ce Nid : un Nid en Repousse compte à hauteur de min(1, N_rep) à la fois dans Le Sommeil du Patron et dans L'Éveil de la Forêt."
+    "texte": "En Parade classique, l'Essaim défausse max(0, Seuil − Défenseurs) Insectes de la parcelle ciblée (les Insectes restants demeurent en place). À l'Accalmie (Tours 1–7), I peut Enraciner 1 Nid actif en faisant rentrer en main 1 Défenseur présent sur la parcelle même de ce Nid afin de convertir ses Souches survivantes au décompte final."
   }
 };
 
@@ -3976,6 +3976,29 @@ const CATALOGUE_TUILES = {
 };
 
 const VERSION_CHANGELOG = [
+  {
+    "version": "v8.1",
+    "date": "2026-12-08",
+    "titre": "Cœur V8.1 scellé : Zéro posture, Abatteuse en miroir, Altération en Marche arrière, Rêves à 2 places col. 6 & Bonus garantis",
+    "resume": "Recalibrage chirurgical V8.1 visant le cœur de cible 50 % de survie (45 %–55 %), une montée en péril progressive vers l'Acte 3 et une ergonomie simplifiée : disparition totale de la posture couchée (retour en main dès le 1er choc non piégé, Pièges érigés en bouclier), Abatteuse en miroir retirant 1 Souche hors Dernier Rempart (zéro frappe nulle), déraillement de l'Altération en Marche arrière à l'Étape 5, Loi universelle des 2 places étendue aux Rêves actifs (1 pion Dérive / 2 pions Étouffement d'1 machine, entrée unique en colonne 6, Chamanes identiques), suppression du joker Nid en fin anticipée, N Sabotages tous posés au Campement au départ, et machines disponibles garanties sur les tirages bonus.",
+    "deltas": [
+      {
+        "domaine": "Défenseurs sans posture, Pièges boucliers & Abatteuse en miroir",
+        "avant": "Défenseurs couchés en forêt après Parade et maintenus au Seuil ; Abatteuse à blanc sur 0 Arbre hors Dernier Rempart.",
+        "apres": "Zéro posture : tout Défenseur en forêt rentre en main après toute frappe non piégée (seul un Piège les préserve sur place) ; hors Dernier Rempart, l'Abatteuse couche tous les Arbres en Souches puis retire 1 Souche (zéro frappe nulle)."
+      },
+      {
+        "domaine": "Altération en Marche arrière & Bonus garantis en Temps 1b",
+        "avant": "Machine altérée annulée au Temps 1c ; tirage bonus pouvant tomber à blanc sur Patron, Sabotage ou doublon.",
+        "apres": "Une machine altérée s'engage normalement et attaque en Marche arrière à l'Étape 5 (Derrière à Seuil +0 puis Recul et retour en réserve) ; le Temps 1b garantit 1 machine disponible (T1–5) ou 2 (T6–8) tant que le sac en contient."
+      },
+      {
+        "domaine": "Rêves à 2 places en colonne 6, Chamanes unifiés & Sabotages au Campement",
+        "avant": "Construction de Rêve de 6 à 1, Chamanes Tambour/Chant distincts, Inhalation choisie en col. 1, joker Nid commun, N−1 Sabotages au Campement.",
+        "apres": "Entrée exclusive des Rêves en col. 6, plafond universel de 2 places (1 pion = Mode Dérive / 2 pions = Mode Étouffement d'1 machine sans dériver), sortie auto en Repousse depuis col. 1, Chamanes identiques, 0 joker Nid en T1–T7, et N Sabotages tous au Campement au départ."
+      }
+    ]
+  },
   {
     "version": "v8.0",
     "date": "2026-12-08",

@@ -94,8 +94,9 @@ def resolve_v8_strike_target_obs(
     m_ray: int,
     m_pos: int,
     col_1_6: int,
+    m_type: int | None = None,
 ) -> tuple[int, int, int, bool, bool] | None:
-    """Résout `(target_ray, target_p, seuil, started_on_own_dr, target_is_dr)` depuis `obs` (§ 4.2 & § 4.4)."""
+    """Résout `(target_ray, target_p, seuil, started_on_own_dr, target_is_dr)` depuis `obs` (§ 4.2, § 4.4 & Marche arrière V8.1)."""
     if m_pos <= 0 or not (1 <= col_1_6 <= 6):
         return None
     dr_own = obs.dernier_rempart_of_ray(m_ray)
@@ -103,6 +104,15 @@ def resolve_v8_strike_target_obs(
         return None
     started_dr = m_pos == dr_own
     n = obs.n_players
+
+    if m_type is not None and cfg.is_v81 and obs.machine_has_alteration(m_ray, m_type):
+        prev_p = obs.next_non_razed_towards_border(m_ray, m_pos)
+        t_ray, t_p = (m_ray, prev_p) if prev_p is not None else (m_ray, m_pos)
+        if obs.is_route(t_ray, t_p):
+            return None
+        seuil = cfg.seuil_base_parcel(t_p)
+        target_is_dr = obs.is_dernier_rempart(t_ray, t_p)
+        return (t_ray, t_p, seuil, started_dr, target_is_dr)
 
     if col_1_6 in (1, 4, 6):
         t_ray, t_p = m_ray, m_pos
@@ -148,6 +158,7 @@ def _compute_threat_and_machine_masks(
     threat_mask = 0
     machine_mask = 0
     n = obs.n_players
+    is_v81 = cfg.is_v81
 
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
@@ -171,15 +182,22 @@ def _compute_threat_and_machine_masks(
             if (
                 st_p != MACHINE_STATUS_RETIRED
                 and pos_p > 0
-                and not obs.machine_has_alteration(own_r, mt_p)
+                and (is_v81 or not obs.machine_has_alteration(own_r, mt_p))
                 and 1 <= col_p <= 6
             ):
                 if obs.reve_at_case(col_p) > 0 and obs.reve_choke_capacity(col_p) >= 1:
                     continue
-                res_t = resolve_v8_strike_target_obs(obs, cfg, own_r, pos_p, col_p)
+                res_t = resolve_v8_strike_target_obs(
+                    obs, cfg, own_r, pos_p, col_p, m_type=mt_p
+                )
                 if res_t is not None:
                     tr, tp, _s, _sdr, t_is_dr = res_t
-                    if mt_p == MACHINE_ABATTEUSE and obs.parcel_arbres(tr, tp) == 0 and not t_is_dr:
+                    if (
+                        not is_v81
+                        and mt_p == MACHINE_ABATTEUSE
+                        and obs.parcel_arbres(tr, tp) == 0
+                        and not t_is_dr
+                    ):
                         continue
                     threat_mask |= 1 << (tr * MAX_P + (tp - 1))
     elif own_hand.card is not None and 1 <= own_hand.card <= 12:
@@ -189,16 +207,17 @@ def _compute_threat_and_machine_masks(
         if (
             st != MACHINE_STATUS_RETIRED
             and pos > 0
-            and not obs.machine_has_alteration(ray, m_type)
+            and (is_v81 or not obs.machine_has_alteration(ray, m_type))
             and col is not None
             and 1 <= col <= 6
             and not (obs.reve_at_case(col) > 0 and obs.reve_choke_capacity(col) >= 1)
         ):
-            res_t = resolve_v8_strike_target_obs(obs, cfg, ray, pos, col)
+            res_t = resolve_v8_strike_target_obs(obs, cfg, ray, pos, col, m_type=m_type)
             if res_t is not None:
                 tr, tp, _s, _sdr, t_is_dr = res_t
                 if not (
-                    m_type == MACHINE_ABATTEUSE
+                    not is_v81
+                    and m_type == MACHINE_ABATTEUSE
                     and obs.parcel_arbres(tr, tp) == 0
                     and not t_is_dr
                 ):
@@ -290,6 +309,19 @@ def _score_defender_target(
             own_hand.card == CARD_PATRON
             and c_i in (own_hand.d1 or 0, own_hand.d2 or 0)
         )
+        if cfg.is_v81:
+            cur_r_defs = obs.reve_activation_defenders(c_i)
+            if cur_r_defs >= 2:
+                return 0
+            if cur_r_defs == 1:
+                if own_hits:
+                    return 490
+                if c_i == 1:
+                    return 65
+                return 220 if obs.player_def1_reve_case(obs.observer_seat) != c_i else 85
+            if c_i == 1:
+                return 310
+            return 240 if own_hits else 145
         if (not is_first_defender) and obs.player_def1_reve_case(obs.observer_seat) == c_i:
             return 55
         if own_hits:
@@ -327,11 +359,12 @@ def _score_oiseau_die_b0(
         pos_m, st_m = obs.machine_pos_status(rm, mt)
         if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
             continue
-        res = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, col_1_6)
+        is_alt_v81 = cfg.is_v81 and obs.machine_has_alteration(rm, mt)
+        res = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, col_1_6, m_type=mt)
         if res is None:
             continue
         tr, tp, seuil, started_dr, t_is_dr = res
-        if mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr, tp) == 0 and not t_is_dr:
+        if (not cfg.is_v81) and mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr, tp) == 0 and not t_is_dr:
             sc += 180 - (40 if col_advances_towards_heart(col_1_6) and not started_dr else 0)
             continue
         if obs.parcel_piege(tr, tp) == PIEGE_ACTIF:
@@ -340,7 +373,9 @@ def _score_oiseau_die_b0(
             sc += 110
         else:
             sc -= 220 if t_is_dr else (45 * obs.parcel_arbres(tr, tp) + 30)
-        if col_advances_towards_heart(col_1_6) and not started_dr:
+        if is_alt_v81:
+            sc += 45
+        elif col_advances_towards_heart(col_1_6) and not started_dr:
             sc -= 55
     return sc
 

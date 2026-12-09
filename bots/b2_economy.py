@@ -464,18 +464,20 @@ def is_own_hand_covered(
     if 1 <= h.card <= 12:
         rm, mt = unpack_machine_card(h.card)
         pos, st = obs.machine_pos_status(rm, mt)
-        if st == MACHINE_STATUS_RETIRED or pos <= 0 or obs.machine_has_alteration(rm, mt):
+        if st == MACHINE_STATUS_RETIRED or pos <= 0 or (
+            (not cfg.is_v81) and obs.machine_has_alteration(rm, mt)
+        ):
             return True
         col = h.lecture_m or (h.d1 or 0)
         if not (1 <= col <= 6):
             return True
         if obs.reve_at_case(col) > 0 and obs.reve_choke_capacity(col) >= 1:
             return True
-        res = resolve_v8_strike_target_obs(obs, cfg, rm, pos, col)
+        res = resolve_v8_strike_target_obs(obs, cfg, rm, pos, col, m_type=mt)
         if res is None:
             return True
         tr, tp, seuil, _sdr, t_is_dr = res
-        if mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr, tp) == 0 and not t_is_dr:
+        if (not cfg.is_v81) and mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr, tp) == 0 and not t_is_dr:
             return True
         if obs.parcel_piege(tr, tp) == PIEGE_ACTIF:
             return True
@@ -568,7 +570,20 @@ def evaluate_forest_marginal_breakdown(
         )
     else:
         p_bull_cond = min(1.0, b_prob / max(1e-6, s_prob)) if s_prob > 1e-6 else 0.45
-        abatt_cost = 0.72 * float(arbres)  # Arbres transformés en Souches (partiellement récupérables en Repousse)
+        if cfg.is_v81:
+            stump_loss = (
+                weights.souche_saved_trees * float(min(1, souches))
+                if cfg.v81_abatteuse_soft_stump_first
+                else weights.souche_saved_trees
+            )
+            route_loss = (
+                weights.route_penalty_trees
+                if (arbres + souches) <= 1 and (not cfg.v81_abatteuse_soft_stump_first or souches >= 1)
+                else 0.0
+            )
+            abatt_cost = 0.72 * float(arbres) + stump_loss + route_loss
+        else:
+            abatt_cost = 0.72 * float(arbres)  # Arbres transformés en Souches (partiellement récupérables en Repousse)
         bulldo_cost = (
             float(min(1, arbres))
             + weights.souche_saved_trees * float(souches + min(1, arbres))
@@ -588,17 +603,17 @@ def evaluate_forest_marginal_breakdown(
         if has_active_gov_tile:
             breach_trees_cost += insp_p * weights.patron_shield_trees
 
-    # Multiplicateur d'Éveil imminent : si le quota G_rep + min(1, N_rep) >= A + 1 est déjà acquis (ou à 1 Gardien incliné près)
-    # et que le marqueur de Tour est droit, empêcher toute Percée ce tour gagne immédiatement la partie !
+    # Multiplicateur d'Éveil imminent (zéro joker Nid en V8.1)
     g_rep, _r_rep, n_rep = obs.count_rooted_by_family()
     eveil_req = cfg.eveil_required_threshold()
+    eveil_jok = 0 if cfg.is_v81 else min(1, n_rep)
     eveil_imminent = (
         not obs.post_early_victory
         and eveil_req > 0
         and obs.tour >= cfg.early_end_min_tour()
         and obs.tour <= 7
         and not obs.tour_marker_tilted
-        and (g_rep + min(1, n_rep)) >= eveil_req
+        and (g_rep + eveil_jok) >= eveil_req
     )
     if eveil_imminent:
         breach_trees_cost *= weights.eveil_zero_breach_mult
@@ -612,13 +627,45 @@ def evaluate_forest_marginal_breakdown(
     coop_trees = weights.forest_base_trees + (weights.own_ray_trees if ray == obs.observer_seat else 0.0)
 
     gap = seuil_int - tot_before
+    # En V8.1 C2 : détecter l'appel muet d'un allié posant 1 Défenseur en forêt sur une parcelle à Seuil >= 2
+    if (
+        cfg.is_v81
+        and belief.infer_ally_signals
+        and not has_trap
+        and defs_before >= 1
+        and gap == 1
+        and p >= 3
+    ):
+        p0_info = obs.player_def_loc_public(obs.observer_seat, 0)
+        p1_info = obs.player_def_loc_public(obs.observer_seat, 1)
+        own_here = (
+            (p0_info[0] == "FORET" and int(p0_info[1]) == ray and int(p0_info[2]) == p)
+            or (
+                (not is_held_spot)
+                and p1_info[0] == "FORET"
+                and int(p1_info[1]) == ray
+                and int(p1_info[2]) == p
+            )
+        )
+        if not own_here:
+            eff_strike_p = max(eff_strike_p, min(1.0, 0.45 + 0.55 * eff_strike_p))
+
+    sweep_mult = 1.0
+    if cfg.is_v81 and s_prob >= 1.15:
+        if has_trap:
+            # Piège protège les Défenseurs en place pour bloquer la 2e frappe !
+            coop_trees += 0.22
+        elif cur_ins < seuil_int:
+            # Sans Piège ni buffer d'Insectes, tous les Défenseurs rentrent en main dès la 1re frappe !
+            sweep_mult = 0.76
+
     if eff_strike_p > 0.02:
         if gap == 1:
             # Ce Défenseur complète exactement le Seuil de parade !
-            imm_saved = eff_strike_p * breach_trees_cost
+            imm_saved = eff_strike_p * breach_trees_cost * sweep_mult
             if is_dr:
-                route_saved = eff_strike_p * weights.route_penalty_trees * 0.25
-                cr_saved = eff_strike_p * 0.35
+                route_saved = eff_strike_p * weights.route_penalty_trees * 0.25 * sweep_mult
+                cr_saved = eff_strike_p * 0.35 * sweep_mult
             trig_trees = eff_strike_p * trigs_val[TRIG_PARADE - 1]
             if is_held_spot:
                 coop_trees += weights.held_completion_bonus
@@ -628,9 +675,9 @@ def evaluate_forest_marginal_breakdown(
         elif gap == 2:
             # Appel coopératif 1/2 pour parer un Seuil 2, 3 ou 4 avec un allié !
             share = weights.coop_gap2_held_share if is_held_spot else weights.coop_gap2_share
-            coop_trees += eff_strike_p * breach_trees_cost * share
+            coop_trees += eff_strike_p * breach_trees_cost * share * sweep_mult
         elif gap == 3 and obs.n_players >= 4:
-            coop_trees += eff_strike_p * breach_trees_cost * weights.coop_gap3_share
+            coop_trees += eff_strike_p * breach_trees_cost * weights.coop_gap3_share * sweep_mult
 
     # Préparation d'Accalmie (Tours 1–7) : Piège personnel, Croc ou Enracinement
     nid_trees = 0.0
@@ -640,7 +687,7 @@ def evaluate_forest_marginal_breakdown(
             and obs.machine_pos_status(ray, mt)[0] == p
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
         )
-        # 1. Piège personnel d'Accalmie (2 Défenseurs debout sur parcelle sans machine ni Piège)
+        # 1. Piège personnel d'Accalmie (2 Défenseurs présents sur parcelle sans machine ni Piège)
         if (
             not has_machine_here
             and not has_trap
@@ -651,7 +698,7 @@ def evaluate_forest_marginal_breakdown(
                 coop_trees += weights.accalmie_complete_trees * (1.15 if p >= 3 else 0.75)
             elif defs_before == 0 and p >= 3:
                 coop_trees += weights.accalmie_stage_trees
-        # 2. Croc agile à l'Accalmie (1 Défenseur debout suffit en V8 scellé !)
+        # 2. Croc agile à l'Accalmie (1 Défenseur présent suffit en V8 scellé !)
         if (
             "R" in cfg.peuples
             and not cfg.probe_croc_2def
@@ -662,14 +709,19 @@ def evaluate_forest_marginal_breakdown(
             and obs.croc_parcel != (ray, p)
         ):
             coop_trees += 0.30
-        # 3. Enracinement d'un Nid actif sur sa propre parcelle (besoin d'1 Défenseur debout à l'Accalmie)
+        # 3. Enracinement d'un Nid actif sur sa propre parcelle (besoin d'1 Défenseur à l'Accalmie)
         if obs.parcel_has_nid(ray, p) and defs_before == 0:
             want_nid_root = (
-                (n_rep == 0 and not obs.post_early_victory and weights.early_victory_drive >= 1.0)
-                or obs.tour >= 6
+                obs.tour >= 6
+                if cfg.is_v81
+                else (
+                    (n_rep == 0 and not obs.post_early_victory and weights.early_victory_drive >= 1.0)
+                    or obs.tour >= 6
+                )
             )
             if want_nid_root:
-                nid_trees += weights.nid_base_trees * (1.35 if n_rep == 0 else 0.80)
+                nid_mult = 0.75 if cfg.is_v81 else (1.35 if n_rep == 0 else 0.80)
+                nid_trees += weights.nid_base_trees * nid_mult
         # 4. Protection d'un Nid contre une Coupe rase / Route Forestière (qui le renverrait Recto sur sa frontière)
         if obs.parcel_has_nid(ray, p) and is_dr and eff_strike_p > 0.10 and gap in (1, 2):
             nid_trees += 0.75 * eff_strike_p
@@ -744,18 +796,27 @@ def score_tile_construction_trees(
     active_reves = sum(1 for c in range(1, TRACK_LEN + 1) if obs.reve_at_case(c) > 0)
 
     if fam == FAMILLE_REVE:
-        # Un Rêve neutre étouffe des machines chaque tour (+ Envoûtement si E joue !), dérive vers col 1,
-        # puis s'inhale en Repousse (+1 vers Le Sommeil du Patron o + 1).
-        choke_horizon = min(3.2, 0.72 * rem_turns) * (1.20 if "E" in cfg.peuples else 1.0)
-        if "H" in cfg.peuples:
-            choke_horizon += 0.35
-        sommeil_need = (
-            not obs.post_early_victory
-            and cfg.nb_peuples_oniriques > 0
-            and obs.tour <= 7
-            and (r_rep + active_reves + min(1, n_rep)) < cfg.sommeil_required_threshold()
-        )
-        som_bonus = 1.15 * weights.early_victory_drive if sommeil_need else 0.25
+        if cfg.is_v81:
+            choke_horizon = min(2.4, 0.50 * rem_turns) * (1.20 if "E" in cfg.peuples else 1.0)
+            sommeil_need = (
+                not obs.post_early_victory
+                and cfg.nb_peuples_oniriques > 0
+                and obs.tour <= 7
+                and any_tile_text_active(cfg)
+                and (r_rep + active_reves) < cfg.sommeil_required_threshold()
+            )
+            som_bonus = 1.15 * weights.early_victory_drive if sommeil_need else 0.20
+        else:
+            choke_horizon = min(3.2, 0.72 * rem_turns) * (1.20 if "E" in cfg.peuples else 1.0)
+            if "H" in cfg.peuples:
+                choke_horizon += 0.35
+            sommeil_need = (
+                not obs.post_early_victory
+                and cfg.nb_peuples_oniriques > 0
+                and obs.tour <= 7
+                and (r_rep + active_reves + min(1, n_rep)) < cfg.sommeil_required_threshold()
+            )
+            som_bonus = 1.15 * weights.early_victory_drive if sommeil_need else 0.25
         return (
             weights.lisiere_reve_struct
             + 0.48 * choke_horizon
@@ -765,15 +826,17 @@ def score_tile_construction_trees(
         )
 
     if fam == FAMILLE_CROISSANCE:
-        # Un Nid neutre pond +1 Insecte/tour (Harcèlement ±1 col + Parade) ET offre le joker universel min(1, N_rep) !
         spawn_val = 0.46 * min(5, rem_turns) * (1.15 if active_nids == 0 else 0.82)
-        joker_need = (
-            not obs.post_early_victory
-            and obs.tour <= 7
-            and n_rep == 0
-            and active_nids == 0
-        )
-        joker_bonus = 1.10 * weights.early_victory_drive if joker_need else 0.20
+        if cfg.is_v81:
+            joker_bonus = 0.10
+        else:
+            joker_need = (
+                not obs.post_early_victory
+                and obs.tour <= 7
+                and n_rep == 0
+                and active_nids == 0
+            )
+            joker_bonus = 1.10 * weights.early_victory_drive if joker_need else 0.20
         return (
             weights.lisiere_croissance_struct
             + spawn_val
@@ -794,11 +857,12 @@ def score_tile_construction_trees(
     )
     if best_p_fire <= 0.01:
         return 0.05
+    eveil_jok_c = 0 if cfg.is_v81 else min(1, n_rep)
     eveil_need = (
         not obs.post_early_victory
         and cfg.nb_animaux_sauvages > 0
         and obs.tour <= 7
-        and (g_rep + obs.count_gardiens_on_track() + min(1, n_rep)) < cfg.eveil_required_threshold()
+        and (g_rep + obs.count_gardiens_on_track() + eveil_jok_c) < cfg.eveil_required_threshold()
     )
     ev_bonus = weights.lisiere_gardien_eveil_struct * weights.early_victory_drive if eveil_need else 0.25
     return (
@@ -845,6 +909,8 @@ def score_lisiere_marginal_trees(
         fam = SYNERGY_META[tile_id][0]
         if fam == FAMILLE_GARDIEN:
             return 0.08
+        if cfg.is_v81 and fam == FAMILLE_REVE and not is_tile_text_active(cfg, tile_id):
+            return 0.05
         if fam == FAMILLE_CROISSANCE:
             tile_val *= 0.45
 
@@ -886,6 +952,8 @@ def score_depot_marginal_trees(
     sab_val = weights.sabotage_value_for_tour(obs.tour)
     if obs.n_players == 3:
         sab_val += weights.depot_3j_bonus * (float(8 - obs.tour) / 7.0)
+    if cfg.is_v81 and obs.tour <= 3 and obs.sabotage_in_circulation <= 1:
+        sab_val += 0.38 * (float(4 - obs.tour) / 3.0)
 
     if eff_before == 1:
         return 0.55 * weights.depot_complete_base + 0.72 * sab_val
@@ -893,6 +961,8 @@ def score_depot_marginal_trees(
         return weights.depot_solo_held_base * 0.50
     covered = is_own_hand_covered(obs, cfg, belief)
     base_open = weights.depot_open_covered_base if covered else weights.depot_open_default_base
+    if cfg.is_v81 and obs.tour <= 3 and obs.sabotage_in_circulation == 0:
+        return 0.45 * base_open + 0.48 * sab_val
     return 0.45 * base_open + 0.48 * sab_val * (0.75 + 0.45 * belief.p_neighbor_sabotage)
 
 
@@ -916,7 +986,76 @@ def score_reve_marginal_trees(
     cur_defs = obs.reve_activation_defenders(col_1_6)
     cur_cap = obs.reve_choke_capacity(col_1_6)
 
-    # Quel archétype ce pion apporte-t-il sur le Rêve ?
+    exp_machines = (
+        belief.column_expected_machines[col_1_6 - 1]
+        if belief.column_expected_machines
+        else belief.reve_open_prob_by_rank[col_1_6 - 1]
+    )
+    per_choke_val = weights.reve_base_trees + (
+        weights.reve_advance_trees if col_advances_towards_heart(col_1_6) else 0.18
+    )
+    if obs.tour >= 6:
+        per_choke_val += 0.35
+
+    if cfg.is_v81:
+        defs_before = max(0, cur_defs - 1) if is_held_spot else cur_defs
+        if defs_before >= 2:
+            return 0.0
+        _, trigs_val = compute_b2_resource_and_trigger_values_trees(obs, cfg, belief, weights)
+        rep_gain = _repousse_expected_stump_gain(obs, cfg, f"R{r_num}")
+        waiting_recto_reve = any(
+            obs.lisiere_tile_info(sl_i)[1] == 0
+            and SYNERGY_META[obs.lisiere_tile_info(sl_i)[0]][0] == FAMILLE_REVE
+            for sl_i in range(len(cfg.lisiere_slots))
+        )
+        if col_1_6 == 1:
+            drift_gain = 0.85 * rep_gain + 0.35
+        elif obs.reve_at_case(col_1_6 - 1) == 0:
+            drift_gain = (
+                0.44
+                + (0.45 * rep_gain if col_1_6 == 2 else 0.14)
+                + (0.48 if (col_1_6 == 6 and waiting_recto_reve) else 0.0)
+            )
+        else:
+            drift_gain = 0.0
+
+        seat_e = cfg.seat_of_peuple("E") if "E" in cfg.peuples else None
+        e_already_here = (
+            seat_e is not None
+            and (
+                obs.player_def1_reve_case(seat_e) == col_1_6
+                or (not is_held_spot and obs.player_def2_reve_case(seat_e) == col_1_6)
+            )
+        )
+        if defs_before == 0:
+            # 1er pion -> Mode Dérive + option d'appel 2/2 si forte menace sur la colonne
+            opt_choke = 0.40 * min(1.0, exp_machines) * per_choke_val
+            if peuple == "E" and obs.alteration_reserve > 0 and exp_machines >= 0.45:
+                opt_choke += 0.35 * weights.reve_envoutement_trees
+            return drift_gain + trigs_val[TRIG_REVE - 1] + opt_choke
+
+        # defs_before == 1 : complétion 1/2 -> 2/2 (bascule Mode Dérive -> Mode Étouffement de 1 machine)
+        ally_on_reve = (
+            obs.player_def1_reve_case(seat) != col_1_6
+            and (is_held_spot or obs.player_def2_reve_case(seat) != col_1_6)
+        )
+        eff_exp_m = exp_machines
+        if (
+            ally_on_reve
+            and belief.infer_ally_signals
+            and col_1_6 > 1
+            and not (col_1_6 == 6 and waiting_recto_reve and exp_machines < 0.35)
+        ):
+            eff_exp_m = max(eff_exp_m, min(1.35, 0.78 + 0.45 * exp_machines))
+        p_has_m = min(1.0, eff_exp_m)
+        envout_val = (
+            weights.reve_envoutement_trees
+            if (obs.alteration_reserve > 0 and (peuple == "E" or e_already_here))
+            else 0.0
+        )
+        return p_has_m * (per_choke_val + envout_val - drift_gain)
+
+    # --- Branche V8.0 conservée intacte (Tambour/Chant & k places) ---
     is_tambour = False
     is_chant = False
     if peuple == "H" and cfg.accessories_enabled:
@@ -942,23 +1081,12 @@ def score_reve_marginal_trees(
     cap_before = max(0, cur_cap - added_cap) if is_held_spot else cur_cap
     defs_before = max(0, cur_defs - 1) if is_held_spot else cur_defs
 
-    exp_machines = (
-        belief.column_expected_machines[col_1_6 - 1]
-        if belief.column_expected_machines
-        else belief.reve_open_prob_by_rank[col_1_6 - 1]
-    )
     # Combien de machines supplémentaires cette capacité marginale `added_cap` va-t-elle étouffer ?
     expected_new_chokes = max(
         0.0,
         min(float(added_cap), exp_machines - float(cap_before)),
     )
 
-    # Valeur moyenne d'étouffer 1 machine sur `col_1_6` (plus élevée sur colonnes d'avancée 1, 2, 5 et en Acte 3)
-    per_choke_val = weights.reve_base_trees + (
-        weights.reve_advance_trees if col_advances_towards_heart(col_1_6) else 0.18
-    )
-    if obs.tour >= 6:
-        per_choke_val += 0.35
     choke_val = expected_new_chokes * per_choke_val
 
     # Valeur d'Envoûtement (`E` présent sur un Rêve qui étouffe >= 1 machine, avec Réserve d'Altération >= 1)

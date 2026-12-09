@@ -30,7 +30,10 @@ if str(ROOT) not in sys.path:
 from scripts.tiles_v6_3_schema import (
     SLOTS_BY_ID,
     V8_0_CONTRACT_PATH,
+    V8_1_CONTRACT_PATH,
+    is_v8_1_tiles_contract,
     validate_tiles_canon_v8_0,
+    validate_tiles_canon_v8_1,
 )
 
 UNIVERSAL_PEUPLES_V8: tuple[str, ...] = ("M", "R", "H", "E", "I", "O")
@@ -159,9 +162,16 @@ def _max_distinct_guardian_icons(icon_sets: list[set[str]]) -> int:
     return matched
 
 
-def audit_tiles_catalog_394_v8(doc: Mapping[str, Any]) -> dict[str, Any]:
-    """Exécute l'audit structurel complet V8 sur les 394 assises orientées (197 paires chirales)."""
-    errors: list[str] = list(validate_tiles_canon_v8_0(doc, strict=True))
+def audit_tiles_catalog_394_v8(
+    doc: Mapping[str, Any],
+    *,
+    include_nid_joker: bool | None = None,
+) -> dict[str, Any]:
+    """Exécute l'audit structurel complet V8/V8.1 sur les 394 assises orientées (197 paires chirales)."""
+    is_v81 = is_v8_1_tiles_contract(doc)
+    use_nid_joker = (not is_v81) if include_nid_joker is None else bool(include_nid_joker)
+    validator = validate_tiles_canon_v8_1 if is_v81 else validate_tiles_canon_v8_0
+    errors: list[str] = list(validator(doc, strict=True))
     assises = enumerate_394_oriented_assises()
     tuiles = doc.get("tuiles_ciblees") or {}
 
@@ -228,7 +238,7 @@ def audit_tiles_catalog_394_v8(doc: Mapping[str, Any]) -> dict[str, Any]:
         if not a.has_insectes and m_slots:
             errors.append(f"{a.assise_id}: sans I mais Nids présents ({m_slots})")
 
-        nid_joker = min(1, len(m_slots))
+        nid_joker = min(1, len(m_slots)) if use_nid_joker else 0
         if a.n_oniriques >= 1:
             if len(r_slots) + nid_joker >= a.n_oniriques + 1:
                 sommeil_ok_count += 1
@@ -238,7 +248,7 @@ def audit_tiles_catalog_394_v8(doc: Mapping[str, Any]) -> dict[str, Any]:
                 )
         if a.n_animaux >= 1:
             icon_sets = [set(tuiles[gs]["icones_horloge"]) for gs in g_slots if gs in tuiles]
-            # Note : en V8, un Gardien enraciné libère son icône pour un suivant ; même simultanément :
+            # En V8/V8.1, un Gardien enraciné libère son icône pour un suivant ; même simultanément :
             max_sim_icons = _max_distinct_guardian_icons(icon_sets)
             if len(g_slots) + nid_joker >= a.n_animaux + 1 and max_sim_icons + nid_joker >= a.n_animaux + 1:
                 eveil_ok_count += 1
@@ -254,13 +264,15 @@ def audit_tiles_catalog_394_v8(doc: Mapping[str, Any]) -> dict[str, Any]:
         "strates_394": counts,
         "sommeil_constructible": f"{sommeil_ok_count}/380",
         "eveil_constructible": f"{eveil_ok_count}/392",
+        "include_nid_joker": use_nid_joker,
         "passive_laws_count": len(passive_laws),
         "c02_word_count_purged": True,
     }
 
 
 def main() -> int:
-    doc = json.loads(V8_0_CONTRACT_PATH.read_text(encoding="utf-8"))
+    target = V8_1_CONTRACT_PATH if V8_1_CONTRACT_PATH.is_file() else V8_0_CONTRACT_PATH
+    doc = json.loads(target.read_text(encoding="utf-8"))
     report = audit_tiles_catalog_394_v8(doc)
     if report["verdict_global"] != "OK":
         print("ERREURS audit_394_v8 :", file=sys.stderr)
@@ -268,8 +280,9 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
     print(
-        f"audit_394_v8.py : OK (394/394 assises orientées, 197 paires chirales, "
-        f"Sommeil {report['sommeil_constructible']}, Éveil {report['eveil_constructible']}, 0 erreur)"
+        f"audit_394_v8.py : OK ({target.name}, 394/394 assises orientées, 197 paires chirales, "
+        f"Sommeil {report['sommeil_constructible']}, Éveil {report['eveil_constructible']}, "
+        f"nid_joker={report['include_nid_joker']}, 0 erreur)"
     )
     return 0
 

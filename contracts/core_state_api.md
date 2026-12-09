@@ -11,7 +11,7 @@ zéro `import random`, zéro état global mutable).
 
 *Source : `engine/state.py`*
 
-> État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (Cœur V8.0 scellé).
+> État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (Cœur V8.1 actif / V8.0 préservé).
 
 ### Constantes publiques
 
@@ -99,8 +99,9 @@ zéro `import random`, zéro état global mutable).
 - `EARLY_CLOSURE_SOMMEIL: int = 1`
 - `EARLY_CLOSURE_EVEIL: int = 2`
 - `EARLY_CLOSURE_SOMMEIL_AND_EVEIL: int = 3`
+- `RULES_PRESET_V8_1: str = 'V8_1'`
 - `RULES_PRESET_V8_0: str = 'V8_0'`
-- `RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V8_0, 'NONE')`
+- `RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V8_1, RULES_PRESET_V8_0, 'NONE')`
 - `STEP_0_SETUP: int = 10`
 - `STEP_1_2_DEAL: int = 12`
 - `STEP_1_3_DICE: int = 13`
@@ -157,7 +158,7 @@ Spécification immuable d'une colonne de La fumée du cigare (1..6, § 4.2).
 
 ### Classe `GameConfig`
 
-Configuration immuable d'une partie d'Amazonia V8.0 (et sondes § 5 / leviers V8.1 § 6).
+Configuration immuable d'une partie d'Amazonia V8.1 (rétro-compatible V8.0 scellé & leviers § 6).
 
 **Champs :**
 - `n_players: int`
@@ -179,6 +180,8 @@ Configuration immuable d'une partie d'Amazonia V8.0 (et sondes § 5 / leviers V8
 - `v81_reve_entry_cols_4_6: bool`
 - `v81_nid_joker_min_threshold_3: bool`
 - `v81_machines_start_p1_p2: bool`
+- `v81_machines_start_p3_p4: bool`
+- `v81_abatteuse_soft_stump_first: bool`
 - `v81_croc_neighbors_only: bool`
 - `v81_alterations_cap: int`
 - `v81_essaim_cap: int`
@@ -195,6 +198,7 @@ Configuration immuable d'une partie d'Amazonia V8.0 (et sondes § 5 / leviers V8
 - `nb_peuples_oniriques: int`
 
 **Propriétés :**
+- `is_v81: bool`
 - `bulldozer_init_parcel: int`
 - `abatteuse_init_parcel: int`
 - `init_trees_per_ray: int`
@@ -326,6 +330,7 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `duel_state: tuple[int, int, int]`
 - `hands: tuple[HandObs, ...]`
 - `rooted_tiles: tuple[tuple[int, str, str, str, str], ...]`
+- `is_v81: bool`
 - `depot_total_occupancy: int`
 - `foret: tuple[tuple[ParcelObs, ...], ...]`
 - `lisieres: tuple[LisiereTileObs, ...]`
@@ -529,6 +534,7 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `count_standing_defenders_on_parcel(self, ray: int, p: int) -> int`
 - `list_defenders_on_parcel(self, ray: int, p: int) -> list[tuple[int, int]]`
 - `set_parcel_defenders_posture(self, ray: int, p: int, *, couche: bool) -> int`
+- `return_all_parcel_defenders_to_hand(self, ray: int, p: int) -> int` — Retourne immédiatement en main tous les Défenseurs présents sur `(ray, p)` (§ 5.6 / § 8.6 pt 3).
 - `remove_player_defender(self, seat: int, def_idx: int) -> None`
 - `return_one_standing_defender_from_parcel(self, ray: int, p: int) -> tuple[int, int] | None`
 - `place_defender_foret(self, seat: int, def_idx: int, r: int, p: int, face: int, *, couche: bool=False) -> None`

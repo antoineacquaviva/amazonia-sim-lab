@@ -220,7 +220,7 @@ def test_inv_04_chiral_overflows_col2_col5_and_fallback() -> None:
 
 def test_inv_05_blank_strike_advances_without_consuming_trap_or_parade() -> None:
     """INV-05 : Frappe à blanc (Abatteuse sur 0 Arbre hors Dernier Rempart) n'active ni Piège ni Parade ni Alerte, mais avance."""
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=29)
+    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=29, rules_preset="V8_0")
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -431,7 +431,7 @@ def test_inv_10_oiseaux_2d6_all_acts_vigie_ralliement_and_probe() -> None:
 
 def test_inv_11_humains_tambour_and_chant_passe_muraille() -> None:
     """INV-11 : Chaman Tambour (capacité d'étouffement = 2) et Chaman Chant Passe-Muraille (saute Gardiens et Rêves)."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=59)
+    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=59, rules_preset="V8_0")
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -476,7 +476,7 @@ def test_inv_11_humains_tambour_and_chant_passe_muraille() -> None:
 
 def test_inv_12_entites_alterations_intercept_and_envoutement() -> None:
     """INV-12 : Altération intercepte l'engagement au Temps 1 (retour réserve, jeton défaussé) et Envoûtement au Temps 4."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "H", "E"), exp_seed=61)
+    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "H", "E"), exp_seed=61, rules_preset="V8_0")
     st = GameState(cfg)
     _finish_setup_default(st)
     tel = TelemetryTracker()
@@ -535,7 +535,7 @@ def test_inv_12_entites_alterations_intercept_and_envoutement() -> None:
 
 def test_inv_13_razed_ray_machine_token_boxed_without_bag_search() -> None:
     """INV-13 : Zéro fouille du sac lorsqu'un rayon est rasé ; jeton écarté dans la boîte et repioché à sa pioche naturelle."""
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=64)
+    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=64, rules_preset="V8_0")
     st = GameState(cfg)
     _finish_setup_default(st)
     pool = _return_current_hands_to_bag(st)
@@ -613,6 +613,7 @@ def test_inv_15_nid_joker_sommeil_and_eveil_and_double_horizon_t8() -> None:
         mode=4,
         peuples=("M", "H", "E", "I"),
         exp_seed=71,
+        rules_preset="V8_0",
         continue_after_early_victory=True,
     )
     st = GameState(cfg)
@@ -656,7 +657,7 @@ def test_inv_15_nid_joker_sommeil_and_eveil_and_double_horizon_t8() -> None:
 
 def test_inv_16_six_official_verbs_behave_cleanly() -> None:
     """INV-16 : Les 6 Verbes officiels (Reculer, Étouffer, Altérer, Semer au sac, Glisser un Rêve, Pondre k) respectent M11.1."""
-    cfg = GameConfig(n_players=6, mode=4, peuples=("M", "R", "O", "H", "E", "I"), exp_seed=73)
+    cfg = GameConfig(n_players=6, mode=4, peuples=("M", "R", "O", "H", "E", "I"), exp_seed=73, rules_preset="V8_0")
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)

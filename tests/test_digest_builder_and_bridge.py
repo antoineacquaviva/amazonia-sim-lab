@@ -26,9 +26,9 @@ from scripts_cloud.publish_digest import (
 
 def test_canonical_v6_2_active_core_rules() -> None:
     core = build_active_core_rules()
-    assert core["version"] == "8.0.0"
-    assert "catalog_v8_0.json" in core["studio_sha256"]
-    assert "spec_formelle_v8_0.json" in core["studio_sha256"]
+    assert core["version"] == "8.1.0"
+    assert "catalog_v8_1.json" in core["studio_sha256"]
+    assert "spec_formelle_v8_1.json" in core["studio_sha256"]
     assert "livret_v6_0.js" in core["studio_sha256"]
     cc = core["chassis_canonique"]
     assert cc["profil_piste"] == "P5_12233"
@@ -36,8 +36,8 @@ def test_canonical_v6_2_active_core_rules() -> None:
     assert cc["placement_initial_machines"] == "BULLDOZER_P2_ABATTEUSE_P3"
     assert cc["piste_tactiques_mode"] == "FUMEE_CIGARE_FIXE_6_COLONNES"
     assert cc["dernier_rempart_mode"] == "DYNAMIQUE_COUPE_RASE"
-    assert cc["frappe_a_blanc_abatteuse"] is True
-    assert cc["campement_sabotages_init_formule"] == "N - 1"
+    assert cc["abatteuse_miroir_zero_coups_nuls"] is True
+    assert cc["campement_sabotages_init_formule"] == "N"
     assert cc["assises_orientees_total"] == 394
     assert cc["piege"] == "AUTONOME_SINGLE_STRIKE"
     assert [t["id"] for t in core["tactiques"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
@@ -217,5 +217,5 @@ def test_digest_size_budget_prioritizes_varying_tiles_and_warns_without_crashing
             max_bytes=1_000,
         )
     assert d_big.exists()
-    assert big_digest["active_core_rules"]["version"] == "8.0.0"
+    assert big_digest["active_core_rules"]["version"] == "8.1.0"
     assert len(d_big.read_bytes()) >= 1_000

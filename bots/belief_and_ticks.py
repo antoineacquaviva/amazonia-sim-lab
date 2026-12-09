@@ -254,6 +254,8 @@ class BeliefSummary:
     ray_inspection_prob: tuple[float, ...] = ()
     parcel_coupe_rase_prob: tuple[float, ...] = ()
     column_expected_machines: tuple[float, ...] = ()
+    coop_reve_signals: int = 0
+    infer_ally_signals: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -338,13 +340,19 @@ def extract_open_pre_reveal_attacks(
             pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
             if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
                 continue
-            if obs.machine_has_alteration(r_m, mt_m) or obs.machine_is_etouffee(r_m, mt_m):
+            if obs.machine_is_etouffee(r_m, mt_m) or (
+                (not cfg.is_v81) and obs.machine_has_alteration(r_m, mt_m)
+            ):
                 if s == own_seat:
                     own_altered_cancelled = True
                 continue
             if s == seat_o and h.d1 is not None and h.d2 is not None:
-                # O choisira son meilleur dé à l'ouverture (préférer Rêve défendu ou colonne non-marche)
-                col_m = h.d2 if (obs.reve_at_case(h.d2) > 0 or not col_advances_towards_heart(h.d2)) else h.d1
+                # O choisira son meilleur dé à l'ouverture (préférer Rêve à capacité d'étouffement active ou colonne non-marche)
+                col_m = (
+                    h.d2
+                    if (obs.reve_choke_capacity(h.d2) > 0 or not col_advances_towards_heart(h.d2))
+                    else h.d1
+                )
             else:
                 col_m = h.lecture_m or (h.d1 or 0)
             if 1 <= col_m <= TRACK_LEN:
@@ -368,7 +376,11 @@ def extract_open_pre_reveal_attacks(
             if (patron_seat, mt_p) in revealed_machines:
                 continue
             pos_p, st_p = obs.machine_pos_status(patron_seat, mt_p)
-            if st_p == MACHINE_STATUS_RETIRED or pos_p <= 0 or obs.machine_has_alteration(patron_seat, mt_p):
+            if (
+                st_p == MACHINE_STATUS_RETIRED
+                or pos_p <= 0
+                or ((not cfg.is_v81) and obs.machine_has_alteration(patron_seat, mt_p))
+            ):
                 continue
             c_p = machine_card_code(patron_seat, mt_p)
             if c_p in remaining_bag:
@@ -457,6 +469,16 @@ def _compute_belief_summary_uncached(
         )
         else 0
     )
+    own_r1 = obs.player_def1_reve_case(own_seat)
+    own_r2 = obs.player_def2_reve_case(own_seat)
+    reve_signals = sum(
+        1
+        for c_rk in range(1, TRACK_LEN + 1)
+        if obs.reve_at_case(c_rk) > 0
+        and obs.reve_activation_defenders(c_rk) == 1
+        and own_r1 != c_rk
+        and own_r2 != c_rk
+    )
 
     def _accumulate_machine_col_strike(
         m_ray: int,
@@ -475,7 +497,9 @@ def _compute_belief_summary_uncached(
         pos_m, st_m = obs.machine_pos_status(m_ray, m_type)
         if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
             return 0.0
-        if obs.machine_has_alteration(m_ray, m_type) or obs.machine_is_etouffee(m_ray, m_type):
+        if obs.machine_is_etouffee(m_ray, m_type) or (
+            (not cfg.is_v81) and obs.machine_has_alteration(m_ray, m_type)
+        ):
             return 0.0
 
         col_idx = col_1_6 - 1
@@ -485,20 +509,24 @@ def _compute_belief_summary_uncached(
             reve_prob[col_idx] = min(1.0, reve_prob[col_idx] + prob)
             if apply_reve_choke:
                 choke_cap = obs.reve_choke_capacity(col_1_6)
-                if choke_cap >= 2:
-                    eff_prob = 0.0
-                elif choke_cap == 1:
-                    eff_prob = prob * 0.18
+                if cfg.is_v81:
+                    if choke_cap >= 1:
+                        eff_prob = prob * 0.12
+                else:
+                    if choke_cap >= 2:
+                        eff_prob = 0.0
+                    elif choke_cap == 1:
+                        eff_prob = prob * 0.18
         if eff_prob <= 1e-6:
             return 0.0
 
-        res = resolve_v8_strike_target_obs(obs, cfg, m_ray, pos_m, col_1_6)
+        res = resolve_v8_strike_target_obs(obs, cfg, m_ray, pos_m, col_1_6, m_type=m_type)
         if res is None:
             return 0.0
         t_ray, t_p, seuil, started_dr, t_is_dr = res
 
-        # Frappe à blanc : aucun dégât, aucune parade ni piège requis (mais avance en col 1, 2, 5)
-        if m_type == MACHINE_ABATTEUSE and obs.parcel_arbres(t_ray, t_p) == 0 and not t_is_dr:
+        # En V8.0 uniquement : frappe à blanc possible ; zéro frappe à blanc en V8.1
+        if (not cfg.is_v81) and m_type == MACHINE_ABATTEUSE and obs.parcel_arbres(t_ray, t_p) == 0 and not t_is_dr:
             return 0.0
 
         idx = t_ray * MAX_P + (t_p - 1)
@@ -507,10 +535,11 @@ def _compute_belief_summary_uncached(
         seuil_w[idx] += eff_prob
         if m_type == MACHINE_BULLDOZER or t_is_dr:
             bulldo_prob[idx] = min(1.5, bulldo_prob[idx] + eff_prob)
+        is_alt_v81 = cfg.is_v81 and obs.machine_has_alteration(m_ray, m_type)
         if t_is_dr:
             coupe_rase_prob[idx] = min(2.0, coupe_rase_prob[idx] + eff_prob)
             adv_or_cr_prob[idx] = min(2.0, adv_or_cr_prob[idx] + eff_prob)
-        elif col_advances_towards_heart(col_1_6) and not started_dr:
+        elif (not is_alt_v81) and col_advances_towards_heart(col_1_6) and not started_dr:
             adv_or_cr_prob[idx] = min(2.0, adv_or_cr_prob[idx] + 0.65 * eff_prob)
         return eff_prob
 
@@ -563,7 +592,15 @@ def _compute_belief_summary_uncached(
         rem_bag = open_pre.remaining_bag_after_cas_a
         n_bonus = bonus_draws_for_tour(obs.tour)
         if rem_bag and n_bonus > 0:
-            p_pick = min(1.0, float(n_bonus) / float(len(rem_bag)))
+            if cfg.is_v81:
+                avail_bag_m = [
+                    c_b
+                    for c_b in rem_bag
+                    if 1 <= c_b <= 12 and unpack_machine_card(c_b) not in engaged_open
+                ]
+                p_pick = min(1.0, float(n_bonus) / float(len(avail_bag_m))) if avail_bag_m else 0.0
+            else:
+                p_pick = min(1.0, float(n_bonus) / float(len(rem_bag)))
             for c_b in rem_bag:
                 if not (1 <= c_b <= 12):
                     continue
@@ -592,7 +629,7 @@ def _compute_belief_summary_uncached(
             if 1 <= h.card <= 12:
                 rm, mt = unpack_machine_card(h.card)
                 known_machines.add((rm, mt))
-                if obs.machine_has_alteration(rm, mt):
+                if (not cfg.is_v81) and obs.machine_has_alteration(rm, mt):
                     if s == own_seat:
                         own_cancelled = True
                         own_cancel_prob = 1.0
@@ -602,7 +639,7 @@ def _compute_belief_summary_uncached(
                     d_a, d_b = h.d1, h.d2
                     pref = (
                         d_b
-                        if (obs.reve_at_case(d_b) > 0 or (col_advances_towards_heart(d_a) and not col_advances_towards_heart(d_b)))
+                        if (obs.reve_choke_capacity(d_b) > 0 or (col_advances_towards_heart(d_a) and not col_advances_towards_heart(d_b)))
                         else d_a
                     )
                     exec_p = _accumulate_machine_col_strike(rm, mt, pref, 1.0)
@@ -677,7 +714,26 @@ def _compute_belief_summary_uncached(
         expected_non_sab_ally_draws = float(n_unk) * max(0.0, 1.0 - p_sab_post)
         p_drawn_by_ally_base = min(0.92, expected_non_sab_ally_draws / float(m_rem + patron_rem))
         rem_after_allies = max(1.0, float(denom - n_unk))
-        p_drawn_by_bonus = min(0.85, (1.0 - p_drawn_by_ally_base) * (float(n_bonus) / rem_after_allies))
+        if cfg.is_v81:
+            sum_rem_avail = max(
+                1.0,
+                sum(
+                    max(
+                        0.0,
+                        1.0
+                        - p_drawn_by_ally_base
+                        - (
+                            insp_prob[unpack_machine_card(cx)[0]] * 0.75
+                            if unpack_machine_card(cx)[0] in unknown_seats
+                            else 0.0
+                        ),
+                    )
+                    for cx in unseen_machine_codes
+                ),
+            )
+            p_bonus_per_rem = min(1.0, float(n_bonus) / sum_rem_avail)
+        else:
+            p_bonus_per_rem = min(0.85, float(n_bonus) / rem_after_allies)
 
         for c_u in unseen_machine_codes:
             r_u, mt_u = unpack_machine_card(c_u)
@@ -686,6 +742,10 @@ def _compute_belief_summary_uncached(
                 p_ally = min(0.96, p_ally * 1.35)
             # Contribution Patron allié sur `r_u`
             p_pat_u = insp_prob[r_u] * 0.75 if r_u in unknown_seats else 0.0
+            if cfg.is_v81:
+                p_drawn_by_bonus = max(0.0, 1.0 - p_ally - p_pat_u) * p_bonus_per_rem
+            else:
+                p_drawn_by_bonus = min(0.85, (1.0 - p_drawn_by_ally_base) * (float(n_bonus) / rem_after_allies))
             pat_probs = (
                 _UNIFORM_1D6_PROBS
                 if obs.tour >= 6
@@ -733,6 +793,8 @@ def _compute_belief_summary_uncached(
         ray_inspection_prob=tuple(insp_prob),
         parcel_coupe_rase_prob=tuple(coupe_rase_prob),
         column_expected_machines=tuple(col_machines),
+        coop_reve_signals=reve_signals,
+        infer_ally_signals=bool(infer_ally_signals),
     )
 
 
@@ -774,7 +836,7 @@ def compute_private_urgency(
         pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
         col_m = own_hand.lecture_m or (own_hand.d1 or 0)
         if st_m != MACHINE_STATUS_RETIRED and pos_m > 0 and 1 <= col_m <= 6:
-            res = resolve_v8_strike_target_obs(obs, cfg, r_m, pos_m, col_m)
+            res = resolve_v8_strike_target_obs(obs, cfg, r_m, pos_m, col_m, m_type=mt_m)
             if res is not None:
                 tr, tp, seuil, _sdr, t_is_dr = res
                 cur_def = obs.parcel_defenseurs(tr, tp) + obs.parcel_insectes(tr, tp)
@@ -785,7 +847,12 @@ def compute_private_urgency(
                         danger += 0.20
                     u_val = max(u_val, min(0.92, danger))
 
-    if bel.coop_lisiere_signals > 0 or bel.coop_depot_signals > 0:
+    has_coop = (
+        bel.coop_lisiere_signals > 0
+        or bel.coop_depot_signals > 0
+        or (cfg.is_v81 and bel.coop_reve_signals > 0)
+    )
+    if has_coop:
         u_val = max(u_val, 0.55)
 
     u_clamped = max(0.0, min(1.0, u_val))
@@ -1026,16 +1093,18 @@ def select_best_vigie_target(
     if emit_private_signals and own_h.card is not None and 1 <= own_h.card <= 12:
         rm, mt = unpack_machine_card(own_h.card)
         pos_m, st_m = obs.machine_pos_status(rm, mt)
-        if st_m != MACHINE_STATUS_RETIRED and pos_m > 0 and not obs.machine_has_alteration(rm, mt):
+        if st_m != MACHINE_STATUS_RETIRED and pos_m > 0 and (
+            cfg.is_v81 or not obs.machine_has_alteration(rm, mt)
+        ):
             d1 = own_h.d1 or 1
             d2 = own_h.d2 or d1
             # Même avec le meilleur des 2 dés de O, quel rayon est menacé ?
-            res1 = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, d1)
-            res2 = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, d2)
+            res1 = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, d1, m_type=mt)
+            res2 = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, d2, m_type=mt)
             for res_c in (res1, res2):
                 if res_c is not None:
                     tr_c, tp_c, seuil_c, _sdr, t_dr_c = res_c
-                    if mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr_c, tp_c) == 0 and not t_dr_c:
+                    if (not cfg.is_v81) and mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr_c, tp_c) == 0 and not t_dr_c:
                         continue
                     if obs.parcel_piege(tr_c, tp_c) != PIEGE_ACTIF and obs.parcel_insectes(tr_c, tp_c) < seuil_c:
                         private_threat_ray = tr_c
@@ -1669,7 +1738,8 @@ def resolve_step2_full_with_ticks(
                         sous_etape_salt=210 + current_tick,
                     )
                     if (
-                        cfg.accessories_enabled
+                        not cfg.is_v81
+                        and cfg.accessories_enabled
                         and cfg.peuples[s] == "H"
                         and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
                     ):

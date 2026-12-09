@@ -19,6 +19,7 @@ from engine.state import (
     MARKER_MACHINE_TOKEN,
     MARKER_PATRON_TOKEN,
     STEP_0_SETUP,
+    STEP_3_1_CONSTRUCT,
     STEP_5_1_ATTACKS,
     STEP_6_1_ACCALMIE,
     STEP_6_3_MENAGE,
@@ -391,6 +392,37 @@ def audit_physical_table_state(state: GameState) -> list[str]:
                     f"Conservation jeton Machine ({r},{mt}) violée : count={c_cnt}"
                 )
 
+    # 7. Spécificités physiques V8.1 (zéro posture, loi universelle 2 places, Campement T1)
+    if state.cfg.is_v81:
+        for s in range(n):
+            for d_idx in (0, 1):
+                if state.is_defender_couche(s, d_idx):
+                    errors.append(f"Défenseur ({s},{d_idx}) couché interdit en V8.1")
+        camp_cnt = len(state.list_defenders_on_depot())
+        if camp_cnt > 2:
+            errors.append(f"Plus de 2 Défenseurs sur Le Campement en V8.1 ({camp_cnt})")
+        for slot_idx in range(len(state.cfg.lisiere_slots)):
+            lis_cnt = len(state.list_defenders_on_lisiere(slot_idx))
+            if lis_cnt > 2:
+                errors.append(
+                    f"Plus de 2 Défenseurs sur la tuile frontière {slot_idx} en V8.1 ({lis_cnt})"
+                )
+        for c in range(1, TRACK_LEN + 1):
+            defs_c = len(state.list_defenders_on_reve_case(c))
+            if state.get_reve_num_at_col(c) == 0 and defs_c > 0:
+                errors.append(f"Défenseur sur colonne Rêve {c} vide ({defs_c})")
+            if defs_c > 2:
+                errors.append(f"Plus de 2 Défenseurs sur Rêve colonne {c} en V8.1 ({defs_c})")
+        if (
+            state.setup_done
+            and state.tour == 1
+            and state.step < STEP_3_1_CONSTRUCT
+            and state.campement_sabotage_stock != n
+        ):
+            errors.append(
+                f"Tour 1 avant Campement : {state.campement_sabotage_stock} Sabotage(s) au Campement != {n}"
+            )
+
     return errors
 
 
@@ -560,6 +592,26 @@ class V80TelemetrySummary:
     slots_built: tuple[str, ...]
     slots_rooted: tuple[str, ...]
     slots_dismantled_by_patron: tuple[str, ...]
+    # Extensions V8.1 (valeurs par défaut pour rétrocompatibilité V8.0)
+    machines_at_or_1_from_dr_end_t5: int = 0
+    effective_attacks_t2_5: int = 0
+    turns_t2_5: int = 0
+    reve_mode_derive_1def_count: int = 0
+    reve_mode_etouffement_2def_count: int = 0
+    reve_mode_derive_2def_fallback_count: int = 0
+    reve_auto_repousse_col1_count: int = 0
+    marche_arriere_count: int = 0
+    marche_arriere_parried_or_trapped: int = 0
+    marche_arriere_breaches: int = 0
+    marche_arriere_reculs_effectifs: int = 0
+    marche_arriere_sur_place_rabattements: int = 0
+    reve_col_rank_sum_end_t6: int = 0
+    reve_active_count_end_t6: int = 0
+    reve_rooted_end_t6: int = 0
+    reve_col_rank_sum_end_t7: int = 0
+    reve_active_count_end_t7: int = 0
+    reve_rooted_end_t7: int = 0
+    step5_decisions_non_patron_non_vigie: int = 0
 
 
 V74TelemetrySummary = V80TelemetrySummary
@@ -830,6 +882,27 @@ class TelemetryTracker:
     croc_accalmie_poses: int = 0
     croc_accalmie_ally_poses: int = 0
 
+    # Extensions V8.1
+    machines_at_or_1_from_dr_end_t5: int = 0
+    effective_attacks_t2_5: int = 0
+    turns_t2_5: int = 0
+    reve_mode_derive_1def_count: int = 0
+    reve_mode_etouffement_2def_count: int = 0
+    reve_mode_derive_2def_fallback_count: int = 0
+    reve_auto_repousse_col1_count: int = 0
+    marche_arriere_count: int = 0
+    marche_arriere_parried_or_trapped: int = 0
+    marche_arriere_breaches: int = 0
+    marche_arriere_reculs_effectifs: int = 0
+    marche_arriere_sur_place_rabattements: int = 0
+    reve_col_rank_sum_end_t6: int = 0
+    reve_active_count_end_t6: int = 0
+    reve_rooted_end_t6: int = 0
+    reve_col_rank_sum_end_t7: int = 0
+    reve_active_count_end_t7: int = 0
+    reve_rooted_end_t7: int = 0
+    step5_decisions_non_patron_non_vigie: int = 0
+
     # --- Hooks appelés par core_engine / primitives / bots ---
     def audit_invariants(self, state: GameState) -> None:
         if not self.check_invariants_each_step:
@@ -863,6 +936,11 @@ class TelemetryTracker:
 
     def on_decision_applied(self, state: GameState, req: Any, choice: Any) -> None:
         dtype = str(getattr(req, "decision_type", ""))
+        if state.step == STEP_5_1_ATTACKS and dtype not in (
+            "PATRON_DEMONTAGE_5_8",
+            "OISEAU_VIGIE_RAYON_RASE",
+        ):
+            self.step5_decisions_non_patron_non_vigie += 1
         if dtype == "SETUP_ESSAIM_FONDATEUR":
             self.insectes_born_total += len(choice)
         elif dtype == "ACCALMIE_6_1" and 2 <= state.tour <= 5:
@@ -1031,6 +1109,19 @@ class TelemetryTracker:
                 if choked_count >= 2:
                     self.tambour_act3_second_choke_useful += 1
 
+    def on_reve_v81_mode(
+        self, _state: GameState, _slot_id: str, _col_1_6: int, *, mode: str
+    ) -> None:
+        if mode == "DERIVE_1DEF":
+            self.reve_mode_derive_1def_count += 1
+        elif mode == "ETOUFFEMENT_2DEF":
+            self.reve_mode_etouffement_2def_count += 1
+        elif mode == "DERIVE_2DEF_FALLBACK":
+            self.reve_mode_derive_2def_fallback_count += 1
+
+    def on_reve_auto_repousse_col1(self, _state: GameState, _slot_id: str) -> None:
+        self.reve_auto_repousse_col1_count += 1
+
     def on_envoutement_attempt(self, _state: GameState, *, reserve_empty: bool) -> None:
         self.envoutement_attempts += 1
         if reserve_empty:
@@ -1181,8 +1272,34 @@ class TelemetryTracker:
         if outcome != "BLANK":
             if state.tour <= 5:
                 self.effective_attacks_t1_5 += 1
+                if state.tour >= 2:
+                    self.effective_attacks_t2_5 += 1
             else:
                 self.effective_attacks_t6_8 += 1
+
+    def on_marche_arriere_resolved(
+        self,
+        _state: GameState,
+        _mr: int,
+        _mt: int,
+        _col: int,
+        _tr: int,
+        _tp: int,
+        *,
+        outcome: str,
+        recul_moved: bool,
+        mode_cible: str,
+    ) -> None:
+        self.marche_arriere_count += 1
+        self.alterations_triggered += 1
+        if outcome in ("TRAP", "PARADE"):
+            self.marche_arriere_parried_or_trapped += 1
+        elif outcome in ("BREACH", "BREACH_COUPE_RASE"):
+            self.marche_arriere_breaches += 1
+        if recul_moved:
+            self.marche_arriere_reculs_effectifs += 1
+        if mode_cible == "MARCHE_ARRIERE_SUR_PLACE":
+            self.marche_arriere_sur_place_rabattements += 1
 
     def on_patron_dismantle(self, state: GameState, _ray: int, tid: str) -> None:
         self.patron_dismantled_total += 1
@@ -1308,18 +1425,49 @@ class TelemetryTracker:
             self.arbres_end_t5 = state.total_arbres_plateau()
             alive = 0
             deep = 0
+            at_or_1_dr = 0
             for r in range(state.cfg.n_players):
+                dr = state.dernier_rempart_of_ray(r)
                 for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
                     pos, st, _ = state.get_machine_pos_status(r, mt)
                     if st != MACHINE_STATUS_RETIRED:
                         alive += 1
                         if pos >= 4:
                             deep += 1
+                        if dr is not None and (
+                            pos == dr or state.next_non_razed_towards_heart(r, pos) == dr
+                        ):
+                            at_or_1_dr += 1
             self.machines_alive_end_t5 = alive
             self.machines_p_ge_4_end_t5 = deep
+            self.machines_at_or_1_from_dr_end_t5 = at_or_1_dr
+
+        if state.tour == 6 and (not game_over or state.step == 99):
+            rank_sum = 0
+            cnt_act = 0
+            for c in range(1, TRACK_LEN + 1):
+                if state.get_reve_num_at_col(c) > 0:
+                    rank_sum += c
+                    cnt_act += 1
+            self.reve_col_rank_sum_end_t6 = rank_sum
+            self.reve_active_count_end_t6 = cnt_act
+            self.reve_rooted_end_t6 = state.count_rooted_reves()
+
+        if state.tour == 7 and (not game_over or state.step == 99):
+            rank_sum = 0
+            cnt_act = 0
+            for c in range(1, TRACK_LEN + 1):
+                if state.get_reve_num_at_col(c) > 0:
+                    rank_sum += c
+                    cnt_act += 1
+            self.reve_col_rank_sum_end_t7 = rank_sum
+            self.reve_active_count_end_t7 = cnt_act
+            self.reve_rooted_end_t7 = state.count_rooted_reves()
 
         if state.tour <= 5:
             self.turns_t1_5 += 1
+            if state.tour >= 2:
+                self.turns_t2_5 += 1
         else:
             self.turns_t6_8 += 1
 
@@ -1450,6 +1598,25 @@ class TelemetryTracker:
             slots_built=tuple(self.slots_built),
             slots_rooted=tuple(self.slots_rooted),
             slots_dismantled_by_patron=tuple(self.slots_dismantled),
+            machines_at_or_1_from_dr_end_t5=self.machines_at_or_1_from_dr_end_t5,
+            effective_attacks_t2_5=self.effective_attacks_t2_5,
+            turns_t2_5=self.turns_t2_5,
+            reve_mode_derive_1def_count=self.reve_mode_derive_1def_count,
+            reve_mode_etouffement_2def_count=self.reve_mode_etouffement_2def_count,
+            reve_mode_derive_2def_fallback_count=self.reve_mode_derive_2def_fallback_count,
+            reve_auto_repousse_col1_count=self.reve_auto_repousse_col1_count,
+            marche_arriere_count=self.marche_arriere_count,
+            marche_arriere_parried_or_trapped=self.marche_arriere_parried_or_trapped,
+            marche_arriere_breaches=self.marche_arriere_breaches,
+            marche_arriere_reculs_effectifs=self.marche_arriere_reculs_effectifs,
+            marche_arriere_sur_place_rabattements=self.marche_arriere_sur_place_rabattements,
+            reve_col_rank_sum_end_t6=self.reve_col_rank_sum_end_t6,
+            reve_active_count_end_t6=self.reve_active_count_end_t6,
+            reve_rooted_end_t6=self.reve_rooted_end_t6,
+            reve_col_rank_sum_end_t7=self.reve_col_rank_sum_end_t7,
+            reve_active_count_end_t7=self.reve_active_count_end_t7,
+            reve_rooted_end_t7=self.reve_rooted_end_t7,
+            step5_decisions_non_patron_non_vigie=self.step5_decisions_non_patron_non_vigie,
         )
 
     def v80_summary(self, *, edited: bool = True) -> V80TelemetrySummary:

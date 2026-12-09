@@ -93,7 +93,8 @@ from engine.state import (
     MAX_P,
     PEUPLES_ORDER,
     PIEGE_ACTIF,
-    RULES_PRESET_V8_0,
+    RULES_PRESET_V8_1,
+    RULES_PRESETS,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     SYNERGY_META,
@@ -1892,8 +1893,10 @@ def run_agency_unit_pass(
     reve_recall_rank1_only: bool = False,
     r7_choice_slide_or_alter: bool = False,
     sommeil_closing_policy: str = SOMMEIL_CLOSING_ASAP,
+    rules_preset: str = RULES_PRESET_V8_1,
 ) -> dict[str, Any]:
     """Exécute l'étude complète d'Agentivité & de Palette sur une unité `(table, rep_start..+n_games)`."""
+    eff_preset = rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V8_1
     palette_acc = PaletteAccumulator(
         observed_seats=frozenset(),
         viability_band_centitrees=agency_cfg.viability_band_centitrees,
@@ -1937,7 +1940,7 @@ def run_agency_unit_pass(
             max_revision_passes=k_max,
             tile_profiles=tile_profiles,
             profil_piste=profil_piste,
-            rules_preset=RULES_PRESET_V8_0,
+            rules_preset=eff_preset,
         )
 
         # 1. Partie Témoin partagée (alimente à la fois le Scanner de Palette et la branche TEMOIN)
@@ -2319,7 +2322,7 @@ def extract_remarkable_agency_twins_jsonl(
             max_revision_passes=int(bm.get("k_max", 4)),
             tile_profiles=tile_profiles,
             profil_piste=str(bm.get("profil_piste", CANONICAL_PROFIL_PISTE)),
-            rules_preset=RULES_PRESET_V8_0,
+            rules_preset=str(bm.get("rules_preset", RULES_PRESET_V8_1)),
         )
         focal_seat = int(bm["focal_seat"])
         p_code = str(bm["peuple"])

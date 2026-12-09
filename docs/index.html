@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Amazonia : Dernier Rempart — Studio Documentaire &amp; Canon v8.0</title>
+  <title>Amazonia : Dernier Rempart — Studio Documentaire &amp; Canon v8.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -266,22 +266,23 @@
             <div class="flex items-center gap-2 flex-wrap">
               <h1 class="font-bold text-base sm:text-lg tracking-tight text-white">AMAZONIA : DERNIER REMPART</h1>
               <span class="px-2.5 py-0.5 text-xs font-mono font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                v8.0 · Cœur Scellé (Blanc)
+                v8.1 · Cœur Scellé (Blanc)
               </span>
               <span id="header-config-badge" class="px-2.5 py-0.5 text-xs font-mono rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
                 Config #1 / 1 (Châssis Standard)
               </span>
             </div>
-            <p class="text-xs text-forest-300">Studio Documentaire : Fondation SSOT v8.0 (La fumée du cigare 6 colonnes · 3 Actes · Dernier Rempart · 6 Peuples dès T1 · 30 tuiles neutres V8-C6-Blanc · P5_12233) &amp; Livret Joueur</p>
+            <p class="text-xs text-forest-300">Studio Documentaire : Fondation SSOT v8.1 (Cible 50 % à blanc · Zéro posture · Abatteuse en miroir · Marche arrière · Rêves à 2 places col. 6 · 30 tuiles neutres V8.1-Blanc · P5_12233) &amp; Livret Joueur</p>
           </div>
         </div>
 
         <!-- Contrôles rapides de traçabilité -->
         <div class="flex items-center gap-2 flex-wrap">
           <div class="flex items-center bg-forest-900 rounded-lg p-1 border border-forest-700 text-xs">
-            <span class="px-2 text-forest-300">Comparer v8.0 avec :</span>
+            <span class="px-2 text-forest-300">Comparer v8.1 avec :</span>
             <select id="diff-version-select" onchange="updateVersionDiffBadge()" class="bg-forest-800 text-white font-medium rounded px-2 py-1 border border-forest-600 focus:outline-none">
-              <option value="v7.0" selected>v7.0 (Socle précédent · Piste-horloge &amp; 3 profils)</option>
+              <option value="v8.0" selected>v8.0 (Socle précédent · Cœur Blanc 75 %)</option>
+              <option value="v7.0">v7.0 (Piste-horloge &amp; 3 profils)</option>
               <option value="v6.5">v6.5 (Tactiques Atomiques)</option>
               <option value="v6.4">v6.4 (9 Évolutions Cœur)</option>
               <option value="v6.2">v6.2 (Socle asymétrique précédent)</option>
@@ -318,7 +319,7 @@
         <div class="flex items-center gap-2 flex-wrap text-xs">
           <span class="text-forest-300 font-medium">Instance active :</span>
           <select id="preset-bundle-select" onchange="applyPresetBundle(this.value)" class="bg-forest-900 text-emerald-200 font-semibold rounded-lg px-2.5 py-1 border border-forest-700 focus:outline-none">
-            <option value="STANDARD_A">Canon v8.0 (Cœur à blanc · 30 tuiles neutres · P5_12233 · Départ décalé)</option>
+            <option value="STANDARD_A">Canon v8.1 (Cœur à blanc · 30 tuiles neutres · P5_12233 · Départ décalé)</option>
             <option value="CUSTOM">Configuration Personnalisée</option>
           </select>
 
@@ -357,7 +358,7 @@
         </div>
       </div>
 
-      <!-- TIROIR DÉPLIABLE : CONFIGURATEUR DU CERCLE DE TABLE & CHÂSSIS UNIQUE v8.0 -->
+      <!-- TIROIR DÉPLIABLE : CONFIGURATEUR DU CERCLE DE TABLE & CHÂSSIS UNIQUE v8.1 -->
       <div id="config-drawer" class="hidden mt-3 pt-3 border-t border-forest-700 bg-forest-900/95 rounded-xl p-4 shadow-2xl">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <!-- Colonne Gauche : Cercle des Peuples autour de la table -->
@@ -377,35 +378,35 @@
               <div id="cercle-lisieres-preview" class="font-mono text-[11px] text-emerald-300 leading-relaxed"></div>
             </div>
 
-            <!-- Module Essaim (règles natives v8.0) -->
+            <!-- Module Essaim (règles natives v8.1) -->
             <div class="mt-3 pt-3 border-t border-forest-800">
-              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">Module Essaim — Règles natives v8.0 (si I joue)</h4>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400 mb-2">Module Essaim — Règles natives v8.1 (si I joue)</h4>
               <div class="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <label class="block text-[11px] text-forest-300 mb-1">La fumée du cigare :</label>
                   <select id="slot-bug-select" disabled class="w-full bg-forest-900/60 border border-forest-700 rounded px-2 py-1 text-forest-200 opacity-80 cursor-not-allowed">
-                    <option value="B">Harcèlement ±1 ou ±2 colonnes (natif v8.0)</option>
+                    <option value="B">Harcèlement ±1 ou ±2 colonnes (natif v8.1)</option>
                   </select>
                 </div>
                 <div>
                   <label class="block text-[11px] text-forest-300 mb-1">Éclosion des Nids :</label>
                   <select id="slot-colonie-select" disabled class="w-full bg-forest-900/60 border border-forest-700 rounded px-2 py-1 text-forest-200 opacity-80 cursor-not-allowed">
-                    <option value="B">Pondre 1 &amp; allume l’icône Insecte (natif v8.0)</option>
+                    <option value="B">Pondre 1 &amp; allume l’icône Insecte (natif v8.1)</option>
                   </select>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- Colonne Droite : Châssis Canonique Unique v8.0 (verrouillé) -->
+          <!-- Colonne Droite : Châssis Canonique Unique v8.1 (verrouillé) -->
           <div class="lg:col-span-8 bg-forest-950/80 p-3.5 rounded-xl border border-forest-800">
             <div class="flex items-center justify-between mb-2">
               <div>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">2. Châssis Canonique Unique v8.0 (Standard Verrouillé · 0 écart)</h3>
+                <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-400">2. Châssis Canonique Unique v8.1 (Standard Verrouillé · 0 écart)</h3>
                 <p class="text-[11px] text-forest-300">La table applique le standard unique P5_12233 à départ décalé (Bulldozer p=2 / Abatteuse p=3), La fumée du cigare fixe à 6 colonnes et 3 Actes (T1 Confrontation / T2–5 Le Patron / T6–8 L’Assaut).</p>
               </div>
               <button onclick="resetChassisToDefault()" class="text-xs px-2.5 py-1 rounded bg-forest-800 hover:bg-forest-700 text-forest-200 border border-forest-600 transition">
-                ↺ Réinitialiser au standard v8.0
+                ↺ Réinitialiser au standard v8.1
               </button>
             </div>
             <div id="chassis-axes-grid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 mt-2">
@@ -425,7 +426,7 @@
           📖 1. Livret Didactique
         </button>
         <button onclick="switchTab('catalogue')" id="tab-btn-catalogue" class="tab-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-forest-200 hover:text-white">
-          🧩 2. Explorateur &amp; Canon v8.0
+          🧩 2. Explorateur &amp; Canon v8.1
         </button>
         <button onclick="switchTab('changelog')" id="tab-btn-changelog" class="tab-btn px-3 py-1 rounded-lg text-xs font-semibold transition text-forest-200 hover:text-white">
           🔍 3. Évolutions & Arbitrages
@@ -470,7 +471,7 @@
               <span>✨ Surligner dans le texte les passages qui dépendent des options & de la version</span>
             </label>
             <span class="text-xs text-slate-500 hidden sm:inline">
-              Les passages surlignés en ambre sont compilés dynamiquement selon vos réglages v8.0 et vos Peuples.
+              Les passages surlignés en ambre sont compilés dynamiquement selon vos réglages v8.1 et vos Peuples.
             </span>
           </div>
           <div class="flex items-center gap-1.5 flex-wrap text-xs">
@@ -509,18 +510,18 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- ONGLET 2 : EXPLORATEUR COMPLET DES 30 EMPLACEMENTS CANON v8.0       -->
+    <!-- ONGLET 2 : EXPLORATEUR COMPLET DES 30 EMPLACEMENTS CANON v8.1       -->
     <!-- =================================================================== -->
     <section id="view-catalogue" class="hidden space-y-5 no-print">
-      <!-- Bandeau Fondation SSOT v8.0 (masqué automatiquement par l'Explorateur v8.0) -->
+      <!-- Bandeau Fondation SSOT v8.1 (masqué automatiquement par l'Explorateur v8.1) -->
       <div id="v62-catalogue-banner" class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-950 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span class="font-bold">🌿 Fondation SSOT v8.0 (Cœur Scellé · 30 tuiles neutres V8-C6-Blanc · La fumée du cigare 6 colonnes · 3 Actes · 394 assises orientées auditées) :</span>
+          <span class="font-bold">🌿 Fondation SSOT v8.1 (Cœur Scellé · 30 tuiles neutres V8.1-Blanc · La fumée du cigare 6 colonnes · 3 Actes · 394 assises orientées auditées) :</span>
           Dernier Rempart dynamique, 6 Peuples actifs dès T1, 6 Verbes officiels, 4 Fenêtres de tuiles, 24 pictogrammes et 18 invariants.
         </div>
       </div>
 
-      <!-- Explorateur Bi-Composant & Canon v8.0 (+ Archives v7.0 / v6.5 / v6.4 / v6.3 / v6.2 / Duel P1·P2·P3) -->
+      <!-- Explorateur Bi-Composant & Canon v8.1 (+ Archives v8.0 / v7.0 / v6.5 / v6.4 / v6.3 / v6.2 / Duel P1·P2·P3) -->
       <div id="explorer-v6-3-toolbar"></div>
 
       <!-- Explorateur v6.2 (repli si explorer_v6_3.js non chargé) -->
@@ -530,7 +531,7 @@
       <div id="legacy-catalogue-filters" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">Explorateur du Catalogue Canon v8.0 (30 Emplacements)</h2>
+            <h2 class="text-lg font-bold text-slate-900">Explorateur du Catalogue Canon v8.1 (30 Emplacements)</h2>
             <p class="text-xs text-slate-500">Explorez les 30 tuiles du Canon ou filtrez par mécanique, couple de Peuples ou présence autour de la table.</p>
           </div>
           <div class="flex items-center gap-2">
@@ -604,19 +605,20 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- ONGLET 3 : DIFFÉRENTIEL DE VERSIONS & HISTORIQUE (v4.3 -> v8.0)     -->
+    <!-- ONGLET 3 : DIFFÉRENTIEL DE VERSIONS & HISTORIQUE (v4.3 -> v8.1)     -->
     <!-- =================================================================== -->
     <section id="view-changelog" class="hidden space-y-6 no-print">
       <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200">
         <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
           <div>
-            <h2 class="text-xl font-bold text-slate-900">Traçabilité &amp; Différentiel des Versions (v4.3 → v7.0 → v8.0)</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Comprenez en un coup d'œil pourquoi et comment chaque règle du Cœur ou du catalogue des 30 tuiles a évolué jusqu'en v8.0.</p>
+            <h2 class="text-xl font-bold text-slate-900">Traçabilité &amp; Différentiel des Versions (v4.3 → v8.0 → v8.1)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Comprenez en un coup d'œil pourquoi et comment chaque règle du Cœur ou du catalogue des 30 tuiles a évolué jusqu'en v8.1.</p>
           </div>
           <div class="flex items-center gap-2 text-xs">
             <span class="font-semibold text-slate-600">Filtrer le journal :</span>
             <select id="changelog-filter-select" onchange="renderChangelogView()" class="rounded-lg border border-slate-300 px-3 py-1.5 bg-slate-50 font-semibold">
-              <option value="ALL">Toutes les évolutions (v4.3 → v8.0)</option>
+              <option value="ALL">Toutes les évolutions (v4.3 → v8.1)</option>
+              <option value="v8.1">Nouveautés v8.1 (Zéro posture Défenseurs, Abatteuse miroir, Marche arrière, Rêves 2 places col. 6, N Sabotages Campement)</option>
               <option value="v8.0">Nouveautés v8.0 (La fumée du cigare, 3 Actes, Le Patron, Dernier Rempart, 6 Peuples dès T1)</option>
               <option value="v7.0">Nouveautés v7.0 (Piste-horloge 90°, Accalmie, Dépôt fini, Repousse, 8 Verbes)</option>
               <option value="v6.5">Nouveautés v6.5 (Tactiques Atomiques, P5_12233, 11×N, Corollaires)</option>
@@ -641,8 +643,8 @@
         <div class="lg:col-span-7 bg-white rounded-2xl p-6 shadow-sm border border-slate-200 flex flex-col">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Manifeste JSON de l'Instance (`schema_version: "8.0.0"`)</h2>
-              <p class="text-xs text-slate-500">Prêt pour `amazonia-sim-lab` : inclut le châssis verrouillé v8.0 (P5_12233), le cercle orienté, les 2N tuiles actives, le Module Essaim, les 4 Fenêtres et les 6 Verbes du Cœur.</p>
+              <h2 class="text-base font-bold text-slate-900">Manifeste JSON de l'Instance (`schema_version: "8.1.0"`)</h2>
+              <p class="text-xs text-slate-500">Prêt pour `amazonia-sim-lab` : inclut le châssis verrouillé v8.1 (P5_12233), le cercle orienté, les 2N tuiles actives, le Module Essaim, les 4 Fenêtres et les 6 Verbes du Cœur.</p>
             </div>
             <div class="flex items-center gap-2">
               <button onclick="copyManifestJson()" id="btn-copy-json" class="px-3 py-1.5 rounded-lg bg-forest-700 hover:bg-forest-600 text-white text-xs font-semibold transition">
@@ -656,7 +658,7 @@
           <pre id="json-manifest-output" class="mt-4 flex-1 bg-slate-950 text-emerald-300 font-mono text-xs p-4 rounded-xl overflow-x-auto max-h-[640px] leading-relaxed"></pre>
         </div>
 
-        <!-- Panneau droit : Importateur JSON & Lexique Officiel des 6 Verbes du Cœur v8.0 -->
+        <!-- Panneau droit : Importateur JSON & Lexique Officiel des 6 Verbes du Cœur v8.1 -->
         <div class="lg:col-span-5 space-y-6">
           <!-- Import JSON -->
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
@@ -668,9 +670,9 @@
             </button>
           </div>
 
-          <!-- Référence rapide des 6 Verbes du Cœur v8.0 -->
+          <!-- Référence rapide des 6 Verbes du Cœur v8.1 -->
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
-            <h3 class="text-sm font-bold text-slate-900 mb-2">Lexique Officiel v8.0 : Les 6 Verbes du Cœur</h3>
+            <h3 class="text-sm font-bold text-slate-900 mb-2">Lexique Officiel v8.1 : Les 6 Verbes du Cœur</h3>
             <div class="space-y-2 text-xs">
               <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                 <span class="font-mono font-bold text-forest-700">1. Reculer</span> — Déplacer 1 machine d’1 parcelle survivante vers la bordure (Routes sautées) ; sans effet s’il n’en existe aucune.
@@ -679,13 +681,13 @@
                 <span class="font-mono font-bold text-forest-700">2. Étouffer</span> — Retirer le marqueur d’engagement d’1 machine active de La fumée du cigare (jeton vers la Défausse du tour, dé rendu au joueur visité par Le Patron).
               </div>
               <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <span class="font-mono font-bold text-forest-700">3. Altérer</span> — Poser 1 jeton de la Réserve d’Altération sur 1 machine en forêt qui n’en porte pas encore (circuit fermé de 3 Altérations ; agit à son prochain Engagement).
+                <span class="font-mono font-bold text-forest-700">3. Altérer</span> — Poser 1 jeton de la Réserve d’Altération sur 1 machine en forêt qui n’en porte pas encore (circuit fermé de 3 Altérations ; provoque une Marche arrière en Étape 5).
               </div>
               <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                 <span class="font-mono font-bold text-forest-700">4. Semer au sac</span> — Glisser dans le sac opaque 1 jeton Sabotage disponible au Campement, sans allumer d’icône.
               </div>
               <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
-                <span class="font-mono font-bold text-forest-700">5. Glisser un Rêve</span> — Déplacer une tuile Rêve vers une colonne libre de Rêve sur La fumée du cigare, en emportant les Défenseurs présents sur elle.
+                <span class="font-mono font-bold text-forest-700">5. Glisser un Rêve</span> — Déplacer une tuile Rêve d’1 colonne libre vers la gauche sur La fumée du cigare (ou sortie en Repousse depuis la colonne 1).
               </div>
               <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                 <span class="font-mono font-bold text-forest-700">6. Pondre k</span> — Placer jusqu’à k Insectes de la réserve de l’Essaim sur une parcelle survivante désignée (ou prélevés ailleurs sur le plateau s’il en manque en réserve).
@@ -699,10 +701,10 @@
   </main>
 
   <!-- ===================================================================== -->
-  <!-- BASE DE DONNÉES COMPLÈTE v8.0 & MOTEUR D'INSTANCIATION JAVASCRIPT     -->
+  <!-- BASE DE DONNÉES COMPLÈTE v8.1 & MOTEUR D'INSTANCIATION JAVASCRIPT     -->
   <!-- ===================================================================== -->
   <script src="data/amazonia_data_v6_0.js"></script>
-  <script src="data/canon_v8_0_data.js"></script>
+  <script src="data/canon_v8_1_data.js"></script>
   <script src="data/livret_v6_0.js"></script>
   <script src="tile_illustrations_v6_2.js"></script>
   <script src="explorer_v6_2.js"></script>
@@ -1823,7 +1825,7 @@
         const badgeHtml = isMod
           ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 font-bold">Modifié</span>'
           : (isLocked
-            ? '<span class="text-[10px] text-emerald-300 font-mono">Verrouillé v8.0</span>'
+            ? '<span class="text-[10px] text-emerald-300 font-mono">Verrouillé v8.1</span>'
             : '<span class="text-[10px] text-forest-400 font-mono">Standard</span>');
         return `
           <div class="p-2.5 rounded-lg border ${isMod ? 'bg-amber-950/40 border-amber-500/70' : 'bg-forest-900/60 border-forest-800'}">
@@ -2025,8 +2027,8 @@
       const v = document.getElementById('diff-version-select').value;
       const filterEl = document.getElementById('changelog-filter-select');
       if (filterEl) {
-        const latest = (VERSION_CHANGELOG[0] && VERSION_CHANGELOG[0].version) || 'v8.0';
-        filterEl.value = (v === 'v7.0' || v === 'v6.5' || v === 'v6.4' || v === 'v6.2' || v === 'v6.1' || v === 'v5.5' || v === 'v5.4.7' || v === 'v5.3') ? latest : 'ALL';
+        const latest = (VERSION_CHANGELOG[0] && VERSION_CHANGELOG[0].version) || 'v8.1';
+        filterEl.value = (v === 'v8.0' || v === 'v7.0' || v === 'v6.5' || v === 'v6.4' || v === 'v6.2' || v === 'v6.1' || v === 'v5.5' || v === 'v5.4.7' || v === 'v5.3') ? latest : 'ALL';
         renderChangelogView();
       }
     }
@@ -2076,20 +2078,22 @@
       const topoCode = state.chassis.Profil_Piste || 'P5_12233';
       const topoSpec = (typeof TOPOLOGIES_PISTE_SPEC !== 'undefined' && TOPOLOGIES_PISTE_SPEC[topoCode]) || { code: 'P5_12233', p_max: 5, somme: 11, arbres_par_rayon: 11 };
       const arbresParRayon = topoSpec.arbres_par_rayon ?? topoSpec.somme ?? 11;
-      const essaimNatif = typeof MODULE_ESSAIM_REGLES_NATIVES_V8_0 !== 'undefined'
-        ? MODULE_ESSAIM_REGLES_NATIVES_V8_0
-        : (typeof MODULE_ESSAIM_REGLES_NATIVES_V7_0 !== 'undefined'
-          ? MODULE_ESSAIM_REGLES_NATIVES_V7_0
-          : (typeof MODULE_ESSAIM_REGLES_NATIVES !== 'undefined' ? MODULE_ESSAIM_REGLES_NATIVES : {}));
-      const sixVerbes = typeof SIX_VERBES_COEUR_V8_0 !== 'undefined'
-        ? SIX_VERBES_COEUR_V8_0
-        : undefined;
-      const quatreFenetres = typeof QUATRE_FENETRES_TUILES_V8_0 !== 'undefined'
-        ? QUATRE_FENETRES_TUILES_V8_0
-        : undefined;
+      const essaimNatif = typeof MODULE_ESSAIM_REGLES_NATIVES_V8_1 !== 'undefined'
+        ? MODULE_ESSAIM_REGLES_NATIVES_V8_1
+        : (typeof MODULE_ESSAIM_REGLES_NATIVES_V8_0 !== 'undefined'
+          ? MODULE_ESSAIM_REGLES_NATIVES_V8_0
+          : (typeof MODULE_ESSAIM_REGLES_NATIVES_V7_0 !== 'undefined'
+            ? MODULE_ESSAIM_REGLES_NATIVES_V7_0
+            : (typeof MODULE_ESSAIM_REGLES_NATIVES !== 'undefined' ? MODULE_ESSAIM_REGLES_NATIVES : {})));
+      const sixVerbes = typeof SIX_VERBES_COEUR_V8_1 !== 'undefined'
+        ? SIX_VERBES_COEUR_V8_1
+        : (typeof SIX_VERBES_COEUR_V8_0 !== 'undefined' ? SIX_VERBES_COEUR_V8_0 : undefined);
+      const quatreFenetres = typeof QUATRE_FENETRES_TUILES_V8_1 !== 'undefined'
+        ? QUATRE_FENETRES_TUILES_V8_1
+        : (typeof QUATRE_FENETRES_TUILES_V8_0 !== 'undefined' ? QUATRE_FENETRES_TUILES_V8_0 : undefined);
 
       return {
-        schema_version: '8.0.0',
+        schema_version: '8.1.0',
         bundle_id: state.bundleId,
         configuration_index: computeConfigurationIndex(),
         peuples_cercle: [...state.peuplesCercle],
@@ -2253,11 +2257,13 @@
     async function copyContextForGemini(event) {
       const forceFull = event && event.shiftKey;
       const { lisieres, activeTileIds } = getActiveLisieresAndTiles();
-      const activeCanonTiles = (typeof CANON_V8_0 !== 'undefined' && CANON_V8_0 && CANON_V8_0.tuiles_ciblees)
-        ? CANON_V8_0.tuiles_ciblees
-        : ((typeof CANON_V7_0 !== 'undefined' && CANON_V7_0 && CANON_V7_0.tuiles_ciblees)
-          ? CANON_V7_0.tuiles_ciblees
-          : ((typeof CANON_V6_5 !== 'undefined' && CANON_V6_5 && CANON_V6_5.tuiles_ciblees) ? CANON_V6_5.tuiles_ciblees : null));
+      const activeCanonTiles = (typeof CANON_V8_1 !== 'undefined' && CANON_V8_1 && CANON_V8_1.tuiles_ciblees)
+        ? CANON_V8_1.tuiles_ciblees
+        : ((typeof CANON_V8_0 !== 'undefined' && CANON_V8_0 && CANON_V8_0.tuiles_ciblees)
+          ? CANON_V8_0.tuiles_ciblees
+          : ((typeof CANON_V7_0 !== 'undefined' && CANON_V7_0 && CANON_V7_0.tuiles_ciblees)
+            ? CANON_V7_0.tuiles_ciblees
+            : ((typeof CANON_V6_5 !== 'undefined' && CANON_V6_5 && CANON_V6_5.tuiles_ciblees) ? CANON_V6_5.tuiles_ciblees : null)));
       let modeLabel = '';
       let tuilesPayload = {};
       let changelogPayload = undefined;
@@ -2312,27 +2318,27 @@
         });
       }
 
-      const latestVersion = (Array.isArray(VERSION_CHANGELOG) && VERSION_CHANGELOG[0]) ? VERSION_CHANGELOG[0].version : 'v8.0';
+      const latestVersion = (Array.isArray(VERSION_CHANGELOG) && VERSION_CHANGELOG[0]) ? VERSION_CHANGELOG[0].version : 'v8.1';
       const digestExcerpt = buildDigestExcerptForGemini(tuilesPayload);
       const topoCode = state.chassis.Profil_Piste || 'P5_12233';
 
       const payload = {
         _meta: {
           projet: 'Amazonia : Dernier Rempart — Doc Studio',
-          schema_version: latestVersion === 'v8.0' ? '8.0.0' : (latestVersion === 'v7.0' ? '7.0.0' : (latestVersion === 'v6.5' ? '6.5.0' : latestVersion.replace(/^v/, ''))),
+          schema_version: latestVersion === 'v8.1' ? '8.1.0' : (latestVersion === 'v8.0' ? '8.0.0' : (latestVersion === 'v7.0' ? '7.0.0' : (latestVersion === 'v6.5' ? '6.5.0' : latestVersion.replace(/^v/, '')))),
           mode_extraction: modeLabel,
           fichiers_source: [
-            'contracts/rules_canon_v8_0.json',
-            'contracts/physical_and_edge_invariants_v8_0.json',
-            'contracts/tiles_canon_v8_0.json',
-            'data/canon_v8_0_data.js',
+            'contracts/rules_canon_v8_1.json',
+            'contracts/physical_and_edge_invariants_v8_1.json',
+            'contracts/tiles_canon_v8_1.json',
+            'data/canon_v8_1_data.js',
             'data/amazonia_data_v6_0.js',
             'data/livret_v6_0.js',
-            'data/catalog_v8_0.json',
-            'data/spec_formelle_v8_0.json',
+            'data/catalog_v8_1.json',
+            'data/spec_formelle_v8_1.json',
             'index.html'
           ],
-          workflow_rule: 'Source unique de vérité dans contracts/*_v8_0.json ; régénérer docs/data/ via scripts/build_studio_artifacts.py.'
+          workflow_rule: 'Source unique de vérité dans contracts/*_v8_1.json ; régénérer docs/data/ via scripts/build_studio_artifacts.py.'
         },
         regles_coeur: REGLES_COEUR_SYNTHESE,
         instance: {

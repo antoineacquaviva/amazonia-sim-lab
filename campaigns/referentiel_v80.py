@@ -226,10 +226,10 @@ def run_referentiel_v80_unit_pass(
     assise_key: str = "",
     ref_cfg: ReferentielV80Config,
     profil_piste: str = "P5_12233",
-    rules_preset: str = "V8_0",
+    rules_preset: str = "V8_1",
     v8_overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Exécute la batterie d'audit V8.0 complète sur une assise orientée."""
+    """Exécute la batterie d'audit V8 (`V8.0` / `V8.1`) complète sur une assise orientée."""
     n_pl = len(peuples)
     ov = dict(v8_overrides or {})
     oriented_key, oriented_seq = canonicalize_cyclic_oriented_assise(peuples)
@@ -271,6 +271,8 @@ def run_referentiel_v80_unit_pass(
             v81_reve_entry_cols_4_6=bool(ov.get("v81_reve_entry_cols_4_6", False)),
             v81_nid_joker_min_threshold_3=bool(ov.get("v81_nid_joker_min_threshold_3", False)),
             v81_machines_start_p1_p2=bool(ov.get("v81_machines_start_p1_p2", False)),
+            v81_machines_start_p3_p4=bool(ov.get("v81_machines_start_p3_p4", False)),
+            v81_abatteuse_soft_stump_first=bool(ov.get("v81_abatteuse_soft_stump_first", False)),
             v81_croc_neighbors_only=bool(ov.get("v81_croc_neighbors_only", False)),
             v81_alterations_cap=int(ov.get("v81_alterations_cap", 3)),
             v81_essaim_cap=int(ov.get("v81_essaim_cap", 5)),
@@ -379,6 +381,30 @@ def run_referentiel_v80_unit_pass(
     sum_croc_acc_poses = 0
     sum_croc_acc_ally = 0
 
+    # Accumulateurs spécifiques V8.1 (Cible 50 % à blanc, Rêves 2 places, Marche arrière, T6/T7 Rêves)
+    cnt_collapse_0_trees = 0
+    sum_step5_interrupts = 0
+    sum_mach_at_or_1_dr_t5 = 0
+    sum_eff_att_t2_5_t8 = 0
+    sum_turns_t2_5_t8 = 0
+    sum_reve_derive_1def = 0
+    sum_reve_etouff_2def = 0
+    sum_reve_derive_2def_fb = 0
+    sum_reve_auto_repousse_col1 = 0
+    sum_marche_arriere = 0
+    sum_ma_parried_trapped = 0
+    sum_ma_breaches = 0
+    sum_ma_reculs = 0
+    sum_ma_sur_place = 0
+    sum_reve_rank_t6 = 0
+    sum_reve_cnt_t6 = 0
+    sum_reve_rooted_t6 = 0
+    cnt_t6_reached = 0
+    sum_reve_rank_t7 = 0
+    sum_reve_cnt_t7 = 0
+    sum_reve_rooted_t7 = 0
+    cnt_t7_reached = 0
+
     # Pré-Chantier Tuiles : 6 icônes & 30 slots
     icon_lit_acc = [0] * 6
     icon_tilt_acc = [0] * 6
@@ -410,6 +436,8 @@ def run_referentiel_v80_unit_pass(
         bp_k = str(round(r_ed * 10000))
         ed_bp_hist[bp_k] = ed_bp_hist.get(bp_k, 0) + 1
 
+        if int(go_ed.score_arbres) == 0:
+            cnt_collapse_0_trees += 1
         tf = max(1, min(8, int(go_ed.tour_fin)))
         b2_closures_by_turn[tf - 1] += 1
         cf = str(go_ed.cause_fin)
@@ -446,6 +474,7 @@ def run_referentiel_v80_unit_pass(
         sum_m11_1_violations += s_t8.m11_1_violations
         sum_total_strikes += s_t8.total_strikes
         sum_blank_strikes += s_t8.blank_strikes
+        sum_step5_interrupts += s_t8.step5_decisions_non_patron_non_vigie
         col_markers_all.extend(s_t8.column_markers_samples)
 
         sum_o_mixed_tot += s_ed.oiseau_mixed_rolls_total
@@ -488,17 +517,39 @@ def run_referentiel_v80_unit_pass(
             cnt_t5_reached += 1
             sum_mach_alive_t5 += s_t8.machines_alive_end_t5
             sum_mach_p_ge_4_t5 += s_t8.machines_p_ge_4_end_t5
+            sum_mach_at_or_1_dr_t5 += s_t8.machines_at_or_1_from_dr_end_t5
+        if s_t8.turns_t6_8 >= 1:
+            cnt_t6_reached += 1
+            sum_reve_rank_t6 += s_t8.reve_col_rank_sum_end_t6
+            sum_reve_cnt_t6 += s_t8.reve_active_count_end_t6
+            sum_reve_rooted_t6 += s_t8.reve_rooted_end_t6
+        if s_t8.turns_t6_8 >= 2:
+            cnt_t7_reached += 1
+            sum_reve_rank_t7 += s_t8.reve_col_rank_sum_end_t7
+            sum_reve_cnt_t7 += s_t8.reve_active_count_end_t7
+            sum_reve_rooted_t7 += s_t8.reve_rooted_end_t7
         sum_losses_act1_t8 += s_t8.losses_act1_t1
         sum_losses_act2_t8 += s_t8.losses_act2_t2_5
         sum_losses_act3_t8 += s_t8.losses_act3_t6_8
         sum_tokens_rem_act3_t8 += s_t8.tokens_removed_act3
         sum_eff_att_t1_5_t8 += s_t8.effective_attacks_t1_5
         sum_turns_t1_5_t8 += s_t8.turns_t1_5
+        sum_eff_att_t2_5_t8 += s_t8.effective_attacks_t2_5
+        sum_turns_t2_5_t8 += s_t8.turns_t2_5
         sum_eff_att_t6_8_t8 += s_t8.effective_attacks_t6_8
         sum_turns_t6_8_t8 += s_t8.turns_t6_8
         sum_repousse_cap_t8 += s_t8.repousse_capacity_end
         sum_stumps_before_t8 += s_t8.stumps_before_repousse_end
         sum_stumps_conv_t8 += s_t8.stumps_converted_end
+        sum_reve_derive_1def += s_t8.reve_mode_derive_1def_count
+        sum_reve_etouff_2def += s_t8.reve_mode_etouffement_2def_count
+        sum_reve_derive_2def_fb += s_t8.reve_mode_derive_2def_fallback_count
+        sum_reve_auto_repousse_col1 += s_t8.reve_auto_repousse_col1_count
+        sum_marche_arriere += s_t8.marche_arriere_count
+        sum_ma_parried_trapped += s_t8.marche_arriere_parried_or_trapped
+        sum_ma_breaches += s_t8.marche_arriere_breaches
+        sum_ma_reculs += s_t8.marche_arriere_reculs_effectifs
+        sum_ma_sur_place += s_t8.marche_arriere_sur_place_rabattements
 
         sum_ins_born += s_t8.insectes_born_total
         sum_ins_harc += s_t8.insectes_used_harcelement
@@ -712,6 +763,7 @@ def run_referentiel_v80_unit_pass(
         "has_o": has_o,
         "stratum": stratum,
         "n_games": n_games,
+        "rules_preset": rules_preset,
         "ab_reps": ab_reps,
         "pr_reps": pr_reps,
         "b2_ed_mean": sum(ed_ratios) / float(max(1, n_games)),
@@ -724,6 +776,7 @@ def run_referentiel_v80_unit_pass(
             "sommeil": cnt_sommeil,
             "eveil": cnt_eveil,
             "both_se": cnt_both_se,
+            "collapse_0_trees": cnt_collapse_0_trees,
             "b2_closures_by_turn": b2_closures_by_turn,
             "b2_dh_gain_sum_by_turn": b2_dh_gain_sum_by_turn,
             "b2_dh_gain_cnt_by_turn": b2_dh_gain_cnt_by_turn,
@@ -743,6 +796,7 @@ def run_referentiel_v80_unit_pass(
             "sum_m11_1_violations": sum_m11_1_violations,
             "sum_total_strikes": sum_total_strikes,
             "sum_blank_strikes": sum_blank_strikes,
+            "step5_interrupts": sum_step5_interrupts,
             "col_markers_p99": _quantile(col_markers_all, 0.99),
             "col_markers_max": max(col_markers_all) if col_markers_all else 0,
             "o_mixed_tot": sum_o_mixed_tot,
@@ -783,17 +837,37 @@ def run_referentiel_v80_unit_pass(
             "cnt_t5_reached": cnt_t5_reached,
             "mach_alive_t5": sum_mach_alive_t5,
             "mach_p_ge_4_t5": sum_mach_p_ge_4_t5,
+            "mach_at_or_1_dr_t5": sum_mach_at_or_1_dr_t5,
+            "cnt_t6_reached": cnt_t6_reached,
+            "reve_rank_t6": sum_reve_rank_t6,
+            "reve_cnt_t6": sum_reve_cnt_t6,
+            "reve_rooted_t6": sum_reve_rooted_t6,
+            "cnt_t7_reached": cnt_t7_reached,
+            "reve_rank_t7": sum_reve_rank_t7,
+            "reve_cnt_t7": sum_reve_cnt_t7,
+            "reve_rooted_t7": sum_reve_rooted_t7,
             "losses_act1_t8": sum_losses_act1_t8,
             "losses_act2_t8": sum_losses_act2_t8,
             "losses_act3_t8": sum_losses_act3_t8,
             "tokens_rem_act3_t8": sum_tokens_rem_act3_t8,
             "eff_att_t1_5_t8": sum_eff_att_t1_5_t8,
             "turns_t1_5_t8": sum_turns_t1_5_t8,
+            "eff_att_t2_5_t8": sum_eff_att_t2_5_t8,
+            "turns_t2_5_t8": sum_turns_t2_5_t8,
             "eff_att_t6_8_t8": sum_eff_att_t6_8_t8,
             "turns_t6_8_t8": sum_turns_t6_8_t8,
             "repousse_cap_t8": sum_repousse_cap_t8,
             "stumps_before_t8": sum_stumps_before_t8,
             "stumps_conv_t8": sum_stumps_conv_t8,
+            "reve_derive_1def": sum_reve_derive_1def,
+            "reve_etouff_2def": sum_reve_etouff_2def,
+            "reve_derive_2def_fb": sum_reve_derive_2def_fb,
+            "reve_auto_repousse_col1": sum_reve_auto_repousse_col1,
+            "marche_arriere": sum_marche_arriere,
+            "ma_parried_trapped": sum_ma_parried_trapped,
+            "ma_breaches": sum_ma_breaches,
+            "ma_reculs": sum_ma_reculs,
+            "ma_sur_place": sum_ma_sur_place,
             "ins_born": sum_ins_born,
             "ins_harc": sum_ins_harc,
             "ins_parade": sum_ins_parade,
@@ -1066,14 +1140,18 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
                 "gap_pts": round((own_t - tbl_t) / 11.0 * 100.0, 2),
             }
 
+    is_v81 = any(str(u.get("rules_preset") or "V8_0") == "V8_1" for u in units)
+
     # Échelle B0 < B1 < B2 <= B3 & Ablations chirurgicales CRN
     b0_pairs = [(float(u["ladder_and_surgical"]["b0_mean"]) * 100.0, float(u["b2_ab_mean"]) * 100.0) for u in units if u["ladder_and_surgical"]["b0_mean"] is not None]
     b1_pairs = [(float(u["ladder_and_surgical"]["b1_mean"]) * 100.0, float(u["b2_ab_mean"]) * 100.0) for u in units if u["ladder_and_surgical"]["b1_mean"] is not None]
+    b2_minus_b1_pairs = [(float(u["b2_ab_mean"]) * 100.0, float(u["ladder_and_surgical"]["b1_mean"]) * 100.0) for u in units if u["ladder_and_surgical"]["b1_mean"] is not None]
     b3_pairs = [(float(u["ladder_and_surgical"]["b3_mean"]) * 100.0, float(u["b2_ab_mean"]) * 100.0) for u in units if u["ladder_and_surgical"]["b3_mean"] is not None]
     open_pairs = [(float(u["ladder_and_surgical"]["b2_open_mean"]) * 100.0, float(u["b2_ab_mean"]) * 100.0) for u in units if u["ladder_and_surgical"]["b2_open_mean"] is not None]
     aveugle_pairs = [(float(u["b2_ab_mean"]) * 100.0, float(u["ladder_and_surgical"]["surgical_means"]["AVEUGLE"]) * 100.0) for u in units if u["ladder_and_surgical"]["surgical_means"].get("AVEUGLE") is not None]
     silo_pairs = [(float(u["b2_ab_mean"]) * 100.0, float(u["ladder_and_surgical"]["surgical_means"]["SILO"]) * 100.0) for u in units if u["ladder_and_surgical"]["surgical_means"].get("SILO") is not None]
 
+    b2_minus_b1 = _pairs_delta_ci95(b2_minus_b1_pairs)
     b3_minus_b2 = _pairs_delta_ci95(b3_pairs)
     open_minus_b2 = _pairs_delta_ci95(open_pairs)
     m1_1_secret = _pairs_delta_ci95(aveugle_pairs)
@@ -1097,6 +1175,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
     tot_strikes = sum(int(u["axe1"]["sum_total_strikes"]) for u in units)
     tot_blanks = sum(int(u["axe1"]["sum_blank_strikes"]) for u in units)
     blank_pct = 100.0 * tot_blanks / float(max(1, tot_strikes))
+    step5_interrupts = sum(int(u["axe1"].get("step5_interrupts", 0)) for u in units)
     p99_col_markers = max((float(u["axe1"]["col_markers_p99"]) for u in units), default=0.0)
 
     o_mix_tot = sum(int(u["axe1"]["o_mixed_tot"]) for u in units)
@@ -1119,6 +1198,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
     cross_constr_pct = 100.0 * sum(int(u["axe2"]["constr_cross"]) for u in units) / float(max(1, tot_constr))
     tot_def1 = sum(int(u["axe2"]["def1_tot"]) for u in units)
     def1_local_pct = 100.0 * sum(int(u["axe2"]["def1_loc"]) for u in units) / float(max(1, tot_def1))
+    collapse_0_pct = 100.0 * sum(int(u["endings"].get("collapse_0_trees", 0)) for u in units) / float(max(1, tot_games))
 
     u_4j_hi = [u for u in units if u["n_players"] == 4 and u["has_h"] and u["has_insectes"]]
     u_4j_noi = [u for u in units if u["n_players"] == 4 and not u["has_insectes"]]
@@ -1133,6 +1213,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
     # Axe 3 : Escalade 3 Actes, Double Horizon M9.2, 3 Postures & Tableau T1–T4 pour V8.1
     tot_mach_t5 = sum(int(u["axe3"]["mach_alive_t5"]) for u in units)
     mach_p_ge_4_t5_pct = 100.0 * sum(int(u["axe3"]["mach_p_ge_4_t5"]) for u in units) / float(max(1, tot_mach_t5))
+    mach_dr_depth_t5_pct = 100.0 * sum(int(u["axe3"].get("mach_at_or_1_dr_t5", 0)) for u in units) / float(max(1, tot_mach_t5))
     loss_a1 = sum(int(u["axe3"]["losses_act1_t8"]) for u in units)
     loss_a2 = sum(int(u["axe3"]["losses_act2_t8"]) for u in units)
     loss_a3 = sum(int(u["axe3"]["losses_act3_t8"]) for u in units)
@@ -1140,6 +1221,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
     act3_loss_share_pct = 100.0 * loss_a3 / float(tot_losses_t8)
 
     turns_1_5 = max(1, sum(int(u["axe3"]["turns_t1_5_t8"]) for u in units))
+    turns_2_5 = max(1, sum(int(u["axe3"].get("turns_t2_5_t8", 0)) for u in units))
     turns_6_8 = max(1, sum(int(u["axe3"]["turns_t6_8_t8"]) for u in units))
     loss_rate_1_5 = float(loss_a1 + loss_a2) / float(turns_1_5)
     loss_rate_6_8 = float(loss_a3) / float(turns_6_8)
@@ -1148,12 +1230,42 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
         sum(int(u["axe3"]["eff_att_t6_8_t8"]) for u in units) / float(turns_6_8)
         - sum(int(u["axe3"]["eff_att_t1_5_t8"]) for u in units) / float(turns_1_5)
     )
+    eff_att_jump_t2_5 = (
+        sum(int(u["axe3"]["eff_att_t6_8_t8"]) for u in units) / float(turns_6_8)
+        - sum(int(u["axe3"].get("eff_att_t2_5_t8", 0)) for u in units) / float(turns_2_5)
+    )
     tokens_rem_act3_per_game = sum(int(u["axe3"]["tokens_rem_act3_t8"]) for u in units) / float(max(1, tot_games))
     stump_yield_pct = (
         100.0
         * sum(int(u["axe3"]["stumps_conv_t8"]) for u in units)
         / float(max(1, min(sum(int(u["axe3"]["stumps_before_t8"]) for u in units), sum(int(u["axe3"]["repousse_cap_t8"]) for u in units))))
     )
+
+    reve_1 = sum(int(u["axe3"].get("reve_derive_1def", 0)) for u in units)
+    reve_2 = sum(int(u["axe3"].get("reve_etouff_2def", 0)) for u in units)
+    reve_fb = sum(int(u["axe3"].get("reve_derive_2def_fb", 0)) for u in units)
+    reve_modes_tot = max(1, reve_1 + reve_2 + reve_fb)
+    reve_derive_share_pct = 100.0 * (reve_1 + reve_fb) / float(reve_modes_tot)
+    reve_etouff_share_pct = 100.0 * reve_2 / float(reve_modes_tot)
+    reve_derive_fb_share_pct = 100.0 * reve_fb / float(reve_modes_tot)
+    reve_auto_repousse_per_game = sum(int(u["axe3"].get("reve_auto_repousse_col1", 0)) for u in units) / float(max(1, tot_games))
+
+    ma_tot = sum(int(u["axe3"].get("marche_arriere", 0)) for u in units)
+    ma_parried_pct = 100.0 * sum(int(u["axe3"].get("ma_parried_trapped", 0)) for u in units) / float(max(1, ma_tot))
+    ma_breach_pct = 100.0 * sum(int(u["axe3"].get("ma_breaches", 0)) for u in units) / float(max(1, ma_tot))
+    ma_recul_pct = 100.0 * sum(int(u["axe3"].get("ma_reculs", 0)) for u in units) / float(max(1, ma_tot))
+    ma_sur_place_pct = 100.0 * sum(int(u["axe3"].get("ma_sur_place", 0)) for u in units) / float(max(1, ma_tot))
+
+    cnt_t6_all = max(1, sum(int(u["axe3"].get("cnt_t6_reached", 0)) for u in units))
+    cnt_t7_all = max(1, sum(int(u["axe3"].get("cnt_t7_reached", 0)) for u in units))
+    reve_cnt_t6_sum = sum(int(u["axe3"].get("reve_cnt_t6", 0)) for u in units)
+    reve_cnt_t7_sum = sum(int(u["axe3"].get("reve_cnt_t7", 0)) for u in units)
+    reve_mean_rank_end_t6 = sum(int(u["axe3"].get("reve_rank_t6", 0)) for u in units) / float(max(1, reve_cnt_t6_sum)) if reve_cnt_t6_sum > 0 else 6.0
+    reve_mean_rank_end_t7 = sum(int(u["axe3"].get("reve_rank_t7", 0)) for u in units) / float(max(1, reve_cnt_t7_sum)) if reve_cnt_t7_sum > 0 else 6.0
+    reve_mean_active_end_t6 = reve_cnt_t6_sum / float(cnt_t6_all)
+    reve_mean_active_end_t7 = reve_cnt_t7_sum / float(cnt_t7_all)
+    reve_rooted_end_t6_pg = sum(int(u["axe3"].get("reve_rooted_t6", 0)) for u in units) / float(cnt_t6_all)
+    reve_rooted_end_t7_pg = sum(int(u["axe3"].get("reve_rooted_t7", 0)) for u in units) / float(cnt_t7_all)
 
     # Double horizon M9.2 & Distribution des fins B2
     tot_t8_end = sum(int(u["endings"]["t8"]) for u in units)
@@ -1381,83 +1493,258 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
         default=0.0,
     )
 
-    # Évaluation formelle des critères directeurs V8 avec IC95
-    criteria: list[dict[str, Any]] = [
-        {
-            "id": "C1_1_GESTES_PARTIE",
-            "axe": "AXE_1",
-            "label": "Gestes physiques par partie <= 440 (vs 669 V7.4)",
-            **_eval_v8_criterion(ops_game_ci["mean"], ops_game_ci["ci95_low"], ops_game_ci["ci95_high"], high=440.0),
-            "reduction_vs_v74_pct": round((ops_game_ci["mean"] - V74_BASELINE_GESTURES_PER_GAME) / V74_BASELINE_GESTURES_PER_GAME * 100.0, 1),
+    # Évaluation formelle des critères directeurs V8 (`V8.1-Blanc` vs `V8.0-Blanc`) avec IC95
+    if is_v81:
+        b2_t1_t4_pct = float(t1_t4_table["GLOBAL"]["b2_t1_t4_pct"])
+        course_t1_t4_pct = float(t1_t4_table["GLOBAL"]["course_t1_t4_pct"])
+        criteria = [
+            {
+                "id": "C1_1_GESTES_PARTIE",
+                "axe": "AXE_1",
+                "label": "Gestes physiques par partie <= 480 (V8.1-Blanc)",
+                **_eval_v8_criterion(ops_game_ci["mean"], ops_game_ci["ci95_low"], ops_game_ci["ci95_high"], high=480.0),
+                "reduction_vs_v74_pct": round((ops_game_ci["mean"] - V74_BASELINE_GESTURES_PER_GAME) / V74_BASELINE_GESTURES_PER_GAME * 100.0, 1),
+            },
+            {
+                "id": "C1_2_GESTES_TOUR",
+                "axe": "AXE_1",
+                "label": "Gestes physiques par tour de table <= 62",
+                **_eval_v8_criterion(ops_turn_ci["mean"], ops_turn_ci["ci95_low"], ops_turn_ci["ci95_high"], high=62.0),
+            },
+            {
+                "id": "C1_3_INTERRUPTS_ETAPE5",
+                "axe": "AXE_1",
+                "label": "Zéro interruption de choix en Étape 5 (0 Défenseur couché)",
+                **_eval_v8_criterion(float(step5_interrupts), float(step5_interrupts), float(step5_interrupts), high=0.0),
+            },
+            {
+                "id": "C1_4_PURETE_M11_1",
+                "axe": "AXE_1",
+                "label": "Zéro défaut d'invariant physique M11.1 & mem_debt == 0",
+                **_eval_v8_criterion(float(tot_m11_1), float(tot_m11_1), float(tot_m11_1), high=0.0),
+            },
+            {
+                "id": "C1_5_ZERO_FRAPPE_BLANC",
+                "axe": "AXE_1",
+                "label": "Zéro Frappe à blanc (blank_strikes_pct == 0.0 %)",
+                **_eval_v8_criterion(round(blank_pct, 4), round(blank_pct, 4), round(blank_pct, 4), high=0.0),
+            },
+            {
+                "id": "C1_6_ZERO_SOMMEIL_BLANC",
+                "axe": "AXE_1",
+                "label": "0.0 % de Sommeil du Patron sur le Cœur V8.1 à blanc",
+                **_eval_v8_criterion(round(som_end_pct, 4), round(som_end_pct, 4), round(som_end_pct, 4), high=0.0),
+            },
+            {
+                "id": "C2_1_SURVIE_B2",
+                "axe": "AXE_2",
+                "label": "Survie moyenne B2 à blanc dans [45.0 %, 55.0 %] (cible 50 %)",
+                **_eval_v8_criterion(surv_ci["mean"], surv_ci["ci95_low"], surv_ci["ci95_high"], low=45.0, high=55.0),
+            },
+            {
+                "id": "C2_2_CVAR20",
+                "axe": "AXE_2",
+                "label": "Plancher des 20 % pires parties CVaR 20 % dans [25.0 %, 40.0 %]",
+                **_eval_v8_criterion(cvar20_pct, cvar20_lo_pct, cvar20_hi_pct, low=25.0, high=40.0),
+            },
+            {
+                "id": "C2_3_EFFONDREMENT_ZERO",
+                "axe": "AXE_2",
+                "label": "Effondrement total (0 arbre debout) <= 6.0 %",
+                **_eval_v8_criterion(collapse_0_pct, collapse_0_pct, collapse_0_pct, high=6.0),
+            },
+            {
+                "id": "C2_4_CHIRALITE",
+                "axe": "AXE_2",
+                "label": "Écart moyen de chiralité |Direct - Miroir| <= 1.5 pt",
+                **_eval_v8_criterion(chiral_ci["mean"], chiral_ci["ci95_low"], chiral_ci["ci95_high"], high=1.5),
+                "max_pair_gap_pts": round(chiral_max_pts, 2),
+            },
+            {
+                "id": "C2_5_AMPLITUDE_N",
+                "axe": "AXE_2",
+                "label": "Amplitude entre tailles 3J..6J (M10.1) <= 5.0 pts",
+                **_eval_v8_criterion(amp_n_pts, max(0.0, amp_n_pts - amp_se), amp_n_pts + amp_se, high=5.0),
+            },
+            {
+                "id": "C2_6_ECART_PEUPLES_M4_1",
+                "axe": "AXE_2",
+                "label": "Écart causal max - min des 6 Peuples (M4.1) <= 4.5 pts",
+                **_eval_v8_criterion(shapley_spread_pts, shapley_spread_pts, shapley_spread_pts, high=4.5),
+            },
+            {
+                "id": "C2_7_COMPETENCE_B2_B1",
+                "axe": "AXE_2",
+                "label": "Gain de coopération B2 - B1 >= +12.0 pts",
+                **_eval_v8_criterion(b2_minus_b1["mean"], b2_minus_b1["ci95_low"], b2_minus_b1["ci95_high"], low=12.0),
+            },
+            {
+                "id": "C2_8_ALPHA_B3_B2",
+                "axe": "AXE_2",
+                "label": "Avantage du planificateur B3 - B2 <= +2.50 pts",
+                **_eval_v8_criterion(b3_minus_b2["mean"], b3_minus_b2["ci95_low"], b3_minus_b2["ci95_high"], high=2.50),
+            },
+            {
+                "id": "C3_1_TOUR8_ARRIVEE",
+                "axe": "AXE_3",
+                "label": "Parties arrivant au Tour 8 dans [80.0 %, 95.0 %]",
+                **_eval_v8_criterion(t8_end_pct, t8_end_pct, t8_end_pct, low=80.0, high=95.0),
+            },
+            {
+                "id": "C3_2_ECLAIRS_T1_T4_B2",
+                "axe": "AXE_3",
+                "label": "Victoires éclairs T1–T4 sous B2 <= 1.0 %",
+                **_eval_v8_criterion(b2_t1_t4_pct, b2_t1_t4_pct, b2_t1_t4_pct, high=1.0),
+            },
+            {
+                "id": "C3_3_ECLAIRS_T1_T4_COURSE",
+                "axe": "AXE_3",
+                "label": "Victoires éclairs T1–T4 sous B_Course <= 5.0 %",
+                **_eval_v8_criterion(course_t1_t4_pct, course_t1_t4_pct, course_t1_t4_pct, high=5.0),
+            },
+            {
+                "id": "C3_4_MACHINES_P4_T5",
+                "axe": "AXE_3",
+                "label": "Machines survivantes en p >= 4 fin Tour 5 >= 50.0 %",
+                **_eval_v8_criterion(mach_p_ge_4_t5_pct, mach_p_ge_4_t5_pct, mach_p_ge_4_t5_pct, low=50.0),
+            },
+            {
+                "id": "C3_5_PERTES_ACTE3",
+                "axe": "AXE_3",
+                "label": "Part des pertes à l'Acte 3 (T6–T8) >= 50.0 %",
+                **_eval_v8_criterion(act3_loss_share_pct, act3_share_ci["ci95_low"], act3_share_ci["ci95_high"], low=50.0),
+            },
+            {
+                "id": "C3_6_SAUT_ATTAQUES_T6",
+                "axe": "AXE_3",
+                "label": "Saut d'attaques effectives (T2–5 -> T6–8) >= +0.70 frappe/tour",
+                **_eval_v8_criterion(eff_att_jump_t2_5, eff_att_jump_t2_5, eff_att_jump_t2_5, low=0.70),
+            },
+            {
+                "id": "C3_7_PARADOXE_EVEIL",
+                "axe": "AXE_3",
+                "label": "Gain Double Horizon Éveil E[Clôture - T8] >= +3.5 pts",
+                **_eval_v8_criterion(ev_dh_mean_pts, early_dh_ci["ci95_low"], early_dh_ci["ci95_high"], low=3.5),
+            },
+            {
+                "id": "C3_8_RENDEMENT_SOUCHES_M7_2",
+                "axe": "AXE_3",
+                "label": "Rendement final des Souches M7.2 >= 55.0 %",
+                **_eval_v8_criterion(stump_yield_pct, stump_yield_pct, stump_yield_pct, low=55.0),
+            },
+        ]
+    else:
+        criteria = [
+            {
+                "id": "C1_1_GESTES_PARTIE",
+                "axe": "AXE_1",
+                "label": "Gestes physiques par partie <= 440 (vs 669 V7.4)",
+                **_eval_v8_criterion(ops_game_ci["mean"], ops_game_ci["ci95_low"], ops_game_ci["ci95_high"], high=440.0),
+                "reduction_vs_v74_pct": round((ops_game_ci["mean"] - V74_BASELINE_GESTURES_PER_GAME) / V74_BASELINE_GESTURES_PER_GAME * 100.0, 1),
+            },
+            {
+                "id": "C1_2_GESTES_TOUR",
+                "axe": "AXE_1",
+                "label": "Gestes physiques par tour de table <= 55",
+                **_eval_v8_criterion(ops_turn_ci["mean"], ops_turn_ci["ci95_low"], ops_turn_ci["ci95_high"], high=55.0),
+            },
+            {
+                "id": "C1_3_FIDDLINESS",
+                "axe": "AXE_1",
+                "label": "Ratio gestes / décision réelle <= 2.10 (vs 2.80 V7.4)",
+                **_eval_v8_criterion(fidd_ci["mean"], fidd_ci["ci95_low"], fidd_ci["ci95_high"], high=2.10),
+            },
+            {
+                "id": "C1_4_PURETE_M11_1",
+                "axe": "AXE_1",
+                "label": "Zéro défaut d'invariant physique M11.1 & mem_debt == 0",
+                **_eval_v8_criterion(float(tot_m11_1), float(tot_m11_1), float(tot_m11_1), high=0.0),
+            },
+            {
+                "id": "C2_1_SURVIE_B2",
+                "axe": "AXE_2",
+                "label": "Survie moyenne de la forêt B2 in [70.0 %, 76.0 %]",
+                **_eval_v8_criterion(surv_ci["mean"], surv_ci["ci95_low"], surv_ci["ci95_high"], low=70.0, high=76.0),
+            },
+            {
+                "id": "C2_2_CVAR20",
+                "axe": "AXE_2",
+                "label": "Plancher des pires parties CVaR 20 % >= 55.0 %",
+                **_eval_v8_criterion(cvar20_pct, cvar20_lo_pct, cvar20_hi_pct, low=55.0),
+            },
+            {
+                "id": "C2_3_CHIRALITE",
+                "axe": "AXE_2",
+                "label": "Écart moyen de chiralité |Direct - Miroir| <= 1.5 pt",
+                **_eval_v8_criterion(chiral_ci["mean"], chiral_ci["ci95_low"], chiral_ci["ci95_high"], high=1.5),
+                "max_pair_gap_pts": round(chiral_max_pts, 2),
+            },
+            {
+                "id": "C2_4_AMPLITUDE_N",
+                "axe": "AXE_2",
+                "label": "Amplitude entre tailles 3J..6J (M10.1) <= 4.0 pts",
+                **_eval_v8_criterion(amp_n_pts, max(0.0, amp_n_pts - amp_se), amp_n_pts + amp_se, high=4.0),
+            },
+            {
+                "id": "C2_5_ALPHA_B3_B2",
+                "axe": "AXE_2",
+                "label": "Avantage du planificateur B3 - B2 <= +2.50 pts",
+                **_eval_v8_criterion(b3_minus_b2["mean"], b3_minus_b2["ci95_low"], b3_minus_b2["ci95_high"], high=2.50),
+            },
+            {
+                "id": "C3_1_PERTES_ACTE3",
+                "axe": "AXE_3",
+                "label": "Concentration des pertes à l'Acte 3 (T6–T8) >= 50.0 %",
+                **_eval_v8_criterion(act3_loss_share_pct, act3_share_ci["ci95_low"], act3_share_ci["ci95_high"], low=50.0),
+            },
+            {
+                "id": "C3_2_PARADOXE_M9_2",
+                "axe": "AXE_3",
+                "label": "Gain Double Horizon E[Score_clôture - Score_T8] >= +2.5 pts",
+                **_eval_v8_criterion(early_dh_mean_pts, early_dh_ci["ci95_low"], early_dh_ci["ci95_high"], low=2.5),
+            },
+        ]
+
+    v81_diag_block = {
+        "collapse_0_trees_pct": round(collapse_0_pct, 2),
+        "step5_interrupts": step5_interrupts,
+        "b2_minus_b1_pts": {k: round(float(v), 2) for k, v in b2_minus_b1.items() if isinstance(v, (int, float))},
+        "mach_at_or_1_from_dr_end_t5_pct": round(mach_dr_depth_t5_pct, 1),
+        "act3_eff_att_jump_t2_5_to_t6_8": round(eff_att_jump_t2_5, 2),
+        "reve_modes": {
+            "derive_share_pct": round(reve_derive_share_pct, 1),
+            "etouffement_share_pct": round(reve_etouff_share_pct, 1),
+            "derive_2def_fallback_share_pct": round(reve_derive_fb_share_pct, 1),
+            "auto_repousse_col1_per_game": round(reve_auto_repousse_per_game, 3),
         },
-        {
-            "id": "C1_2_GESTES_TOUR",
-            "axe": "AXE_1",
-            "label": "Gestes physiques par tour de table <= 55",
-            **_eval_v8_criterion(ops_turn_ci["mean"], ops_turn_ci["ci95_low"], ops_turn_ci["ci95_high"], high=55.0),
+        "marche_arriere": {
+            "total": ma_tot,
+            "per_game_with_e": round(ma_tot / float(g_e), 2) if u_e else 0.0,
+            "parried_or_trapped_pct": round(ma_parried_pct, 1),
+            "breaches_pct": round(ma_breach_pct, 1),
+            "reculs_effectifs_pct": round(ma_recul_pct, 1),
+            "sur_place_pct": round(ma_sur_place_pct, 1),
         },
-        {
-            "id": "C1_3_FIDDLINESS",
-            "axe": "AXE_1",
-            "label": "Ratio gestes / décision réelle <= 2.10 (vs 2.80 V7.4)",
-            **_eval_v8_criterion(fidd_ci["mean"], fidd_ci["ci95_low"], fidd_ci["ci95_high"], high=2.10),
+        "reve_rank_clock_t6_t7": {
+            "mean_rank_end_t6": round(reve_mean_rank_end_t6, 2),
+            "mean_active_end_t6": round(reve_mean_active_end_t6, 2),
+            "rooted_per_game_end_t6": round(reve_rooted_end_t6_pg, 2),
+            "mean_rank_end_t7": round(reve_mean_rank_end_t7, 2),
+            "mean_active_end_t7": round(reve_mean_active_end_t7, 2),
+            "rooted_per_game_end_t7": round(reve_rooted_end_t7_pg, 2),
         },
-        {
-            "id": "C1_4_PURETE_M11_1",
-            "axe": "AXE_1",
-            "label": "Zéro défaut d'invariant physique M11.1 & mem_debt == 0",
-            **_eval_v8_criterion(float(tot_m11_1), float(tot_m11_1), float(tot_m11_1), high=0.0),
-        },
-        {
-            "id": "C2_1_SURVIE_B2",
-            "axe": "AXE_2",
-            "label": "Survie moyenne de la forêt B2 in [70.0 %, 76.0 %]",
-            **_eval_v8_criterion(surv_ci["mean"], surv_ci["ci95_low"], surv_ci["ci95_high"], low=70.0, high=76.0),
-        },
-        {
-            "id": "C2_2_CVAR20",
-            "axe": "AXE_2",
-            "label": "Plancher des pires parties CVaR 20 % >= 55.0 %",
-            **_eval_v8_criterion(cvar20_pct, cvar20_lo_pct, cvar20_hi_pct, low=55.0),
-        },
-        {
-            "id": "C2_3_CHIRALITE",
-            "axe": "AXE_2",
-            "label": "Écart moyen de chiralité |Direct - Miroir| <= 1.5 pt",
-            **_eval_v8_criterion(chiral_ci["mean"], chiral_ci["ci95_low"], chiral_ci["ci95_high"], high=1.5),
-            "max_pair_gap_pts": round(chiral_max_pts, 2),
-        },
-        {
-            "id": "C2_4_AMPLITUDE_N",
-            "axe": "AXE_2",
-            "label": "Amplitude entre tailles 3J..6J (M10.1) <= 4.0 pts",
-            **_eval_v8_criterion(amp_n_pts, max(0.0, amp_n_pts - amp_se), amp_n_pts + amp_se, high=4.0),
-        },
-        {
-            "id": "C2_5_ALPHA_B3_B2",
-            "axe": "AXE_2",
-            "label": "Avantage du planificateur B3 - B2 <= +2.50 pts",
-            **_eval_v8_criterion(b3_minus_b2["mean"], b3_minus_b2["ci95_low"], b3_minus_b2["ci95_high"], high=2.50),
-        },
-        {
-            "id": "C3_1_PERTES_ACTE3",
-            "axe": "AXE_3",
-            "label": "Concentration des pertes à l'Acte 3 (T6–T8) >= 50.0 %",
-            **_eval_v8_criterion(act3_loss_share_pct, act3_share_ci["ci95_low"], act3_share_ci["ci95_high"], low=50.0),
-        },
-        {
-            "id": "C3_2_PARADOXE_M9_2",
-            "axe": "AXE_3",
-            "label": "Gain Double Horizon E[Score_clôture - Score_T8] >= +2.5 pts",
-            **_eval_v8_criterion(early_dh_mean_pts, early_dh_ci["ci95_low"], early_dh_ci["ci95_high"], low=2.5),
-        },
-    ]
+        "sabotage_icon_lit_per_game": (
+            icons_dossier[0]["lit_per_game"] if icons_dossier else 0.0
+        ),
+    }
 
     return {
-        "schema": "referentiel_v80_summary_1.0",
+        "schema": "referentiel_v81_summary_1.0" if is_v81 else "referentiel_v80_summary_1.0",
+        "rules_preset": "V8_1" if is_v81 else "V8_0",
         "n_assises": n_assises,
         "total_base_games": tot_games,
         "criteria": criteria,
+        "v81_diagnostics": v81_diag_block,
         "axe1_lightness_ockham": {
             "gestures_per_game": {k: round(float(v), 2) for k, v in ops_game_ci.items() if isinstance(v, (int, float))},
             "gestures_per_turn": {k: round(float(v), 2) for k, v in ops_turn_ci.items() if isinstance(v, (int, float))},
@@ -1465,6 +1752,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
             "insect_ops_per_game_with_I": {k: round(float(v), 2) for k, v in ins_ops_ci.items() if isinstance(v, (int, float))},
             "reduction_vs_v74_pct": round((ops_game_ci["mean"] - V74_BASELINE_GESTURES_PER_GAME) / V74_BASELINE_GESTURES_PER_GAME * 100.0, 1),
             "m11_1_total_violations": tot_m11_1,
+            "step5_interrupts": step5_interrupts,
             "blank_strikes_pct": round(blank_pct, 2),
             "column_markers_p99": round(p99_col_markers, 2),
             "core_dilemmas": {
@@ -1482,6 +1770,8 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
             "survival_b2_edited": {k: round(float(v), 2) for k, v in surv_ci.items() if isinstance(v, (int, float))},
             "survival_b2_continued_t8": {k: round(float(v), 2) for k, v in surv_t8_ci.items() if isinstance(v, (int, float))},
             "cvar20_pct": round(cvar20_pct, 2),
+            "cvar20_ci95": [round(cvar20_lo_pct, 2), round(cvar20_hi_pct, 2)],
+            "collapse_0_trees_pct": round(collapse_0_pct, 2),
             "dispersion_brut_pts": round(disp_brut_pts, 2),
             "dispersion_eb_pts": round(disp_eb_pts, 2),
             "chiral_pairs_count": len(chiral_abs_diffs),
@@ -1492,6 +1782,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
             "amplitude_3j_6j_pts": round(amp_n_pts, 2),
             "b0_mean_pct": round(sum(a for a, _ in b0_pairs) / max(1, len(b0_pairs)), 2) if b0_pairs else None,
             "b1_mean_pct": round(sum(a for a, _ in b1_pairs) / max(1, len(b1_pairs)), 2) if b1_pairs else None,
+            "b2_minus_b1_pts": {k: round(float(v), 2) for k, v in b2_minus_b1.items() if isinstance(v, (int, float))},
             "b3_minus_b2_pts": {k: round(float(v), 2) for k, v in b3_minus_b2.items() if isinstance(v, (int, float))},
             "b2_open_minus_b2_pts": {k: round(float(v), 2) for k, v in open_minus_b2.items() if isinstance(v, (int, float))},
             "m1_1_secret_value_pts": {k: round(float(v), 2) for k, v in m1_1_secret.items() if isinstance(v, (int, float))},
@@ -1515,9 +1806,11 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
         },
         "axe3_acts_double_horizon_motors": {
             "machines_p_ge_4_end_t5_pct": round(mach_p_ge_4_t5_pct, 1),
+            "machines_at_or_1_from_dr_end_t5_pct": round(mach_dr_depth_t5_pct, 1),
             "act3_loss_share_pct": round(act3_loss_share_pct, 1),
             "act3_vs_act12_loss_accel_ratio": round(accel_ratio, 2),
             "act3_effective_attacks_jump_per_turn": round(eff_att_jump, 2),
+            "act3_eff_att_jump_t2_5_per_turn": round(eff_att_jump_t2_5, 2),
             "act3_tokens_removed_per_game": round(tokens_rem_act3_per_game, 2),
             "m7_2_stump_yield_pct": round(stump_yield_pct, 1),
             "endings_b2_pct": {
@@ -1565,14 +1858,16 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
 
 
 def compact_referentiel_v80_for_executive_digest(summary: dict[str, Any]) -> dict[str, Any]:
-    """Compaction exécutive `< 35 Ko` du bilan Référentiel V8.0 pour Studio & Gemini web."""
+    """Compaction exécutive `< 35 Ko` du bilan Référentiel V8 (`V8.0` / `V8.1`) pour Studio & Gemini web."""
     if not summary:
         return {}
     return {
         "schema": summary.get("schema"),
+        "rules_preset": summary.get("rules_preset", "V8_0"),
         "n_assises": summary.get("n_assises"),
         "total_base_games": summary.get("total_base_games"),
         "criteria": summary.get("criteria"),
+        "v81_diagnostics": summary.get("v81_diagnostics"),
         "axe1": summary.get("axe1_lightness_ockham"),
         "axe2": {
             k: v
@@ -1597,22 +1892,31 @@ def compact_referentiel_v80_for_executive_digest(summary: dict[str, Any]) -> dic
 
 
 def render_referentiel_v80_markdown_sections(summary: dict[str, Any]) -> list[str]:
-    """Génère le rapport Markdown complet du Référentiel V8 (C1–C6 + V8.1 + Dossier Pré-Chantier Tuiles)."""
+    """Génère le rapport Markdown complet du Référentiel V8 (`V8.1-Blanc` / `V8.0-Blanc`)."""
     if not summary:
         return []
     lines: list[str] = []
+    is_v81 = str(summary.get("rules_preset") or "V8_0") == "V8_1"
     a1 = summary["axe1_lightness_ockham"]
     a2 = summary["axe2_balance_chirality_peuples"]
     a3 = summary["axe3_acts_double_horizon_motors"]
+    v81d = summary.get("v81_diagnostics") or {}
     pct_d = summary["pre_chantier_tuiles_dossier"]
 
-    lines.append("## Référentiel d'Évaluation V8.0 (`V8-C6-Blanc` — Double Horizon T8)")
+    if is_v81:
+        lines.append("## Référentiel d'Évaluation V8.1 (`V8.1-Blanc` — Cible 50 % Double Horizon T8)")
+    else:
+        lines.append("## Référentiel d'Évaluation V8.0 (`V8-C6-Blanc` — Double Horizon T8)")
     lines.append("")
     lines.append(
         f"- **Couverture** : `{summary['n_assises']}` assises orientées · `{summary['total_base_games']}` parties de base B2 en Double Horizon T8."
     )
     lines.append("")
-    lines.append("### 1. Synthèse des Critères Directeurs V8 (avec IC95)")
+    lines.append(
+        "### 1. Synthèse des Critères Directeurs V8.1 (avec IC95)"
+        if is_v81
+        else "### 1. Synthèse des Critères Directeurs V8 (avec IC95)"
+    )
     lines.append("")
     lines.append("| ID | Axe | Critère | Observé | IC 95 % | Statut |")
     lines.append("| :--- | :---: | :--- | :---: | :---: | :---: |")
@@ -1623,7 +1927,7 @@ def render_referentiel_v80_markdown_sections(summary: dict[str, Any]) -> list[st
         )
     lines.append("")
 
-    lines.append("### 2. Axe 1 — Légèreté Physique (`M11.2`), Pureté (`M11.1`) & 5 Dilemmes du Cœur")
+    lines.append("### 2. Axe 1 — Légèreté Physique (`M11.2`), Pureté (`M11.1`) & Dilemmes du Cœur")
     lines.append("")
     g_game = a1["gestures_per_game"]
     g_turn = a1["gestures_per_turn"]
@@ -1633,19 +1937,33 @@ def render_referentiel_v80_markdown_sections(summary: dict[str, Any]) -> list[st
         f"- **Gestes/partie** : **{g_game['mean']:.1f}** (`[{g_game['ci95_low']:.1f} ; {g_game['ci95_high']:.1f}]`, soit **{a1['reduction_vs_v74_pct']:+.1f} %** vs V7.4 `669`)."
     )
     lines.append(
-        f"- **Gestes/tour** : **{g_turn['mean']:.1f}** · **Gestes/décision** : **{fidd['mean']:.2f}** · **Violations M11.1** : **{a1['m11_1_total_violations']}** · **Frappes à blanc** : `{a1['blank_strikes_pct']:.1f} %`."
+        f"- **Gestes/tour** : **{g_turn['mean']:.1f}** · **Gestes/décision** : **{fidd['mean']:.2f}** · **Interruptions Étape 5** : **{a1.get('step5_interrupts', 0)}** · **Violations M11.1** : **{a1['m11_1_total_violations']}** · **Frappes à blanc** : `{a1['blank_strikes_pct']:.1f} %`."
     )
     lines.append(
-        f"- **5 Dilemmes natifs** : Oiseau Marche `{cd['oiseau_mixed_march_pct']:.1f} %` · Vigie hors O `{cd['vigie_off_o_pct']:.1f} %` · Accalmie Acte 2 Piège `{cd['accalmie_act2_trap_pct']:.1f} %` vs Enraciner `{cd['accalmie_act2_root_pct']:.1f} %` · Éclosion sur Nid `{cd['eclosion_on_nid_pct']:.1f} %` · Maintien Rêve col. 1 Acte 2 `{cd['inhalation_col1_act2_hold_pct']:.1f} %`."
+        f"- **Dilemmes natifs** : Oiseau Marche `{cd['oiseau_mixed_march_pct']:.1f} %` · Vigie hors O `{cd['vigie_off_o_pct']:.1f} %` · Accalmie Acte 2 Piège `{cd['accalmie_act2_trap_pct']:.1f} %` vs Enraciner `{cd['accalmie_act2_root_pct']:.1f} %` · Éclosion sur Nid `{cd['eclosion_on_nid_pct']:.1f} %` · Maintien Rêve col. 1 Acte 2 `{cd['inhalation_col1_act2_hold_pct']:.1f} %`."
     )
+    if is_v81 and v81d:
+        rm = v81d.get("reve_modes") or {}
+        ma = v81d.get("marche_arriere") or {}
+        lines.append(
+            f"- **Modes des Rêves (2 places)** : Mode Dérive **`{rm.get('derive_share_pct', 0.0):.1f} %`** (dont fallback 2 pions `{rm.get('derive_2def_fallback_share_pct', 0.0):.1f} %`) vs Mode Étouffement **`{rm.get('etouffement_share_pct', 0.0):.1f} %`** · Auto-Repousse col. 1 `{rm.get('auto_repousse_col1_per_game', 0.0):.2f}/partie`."
+        )
+        lines.append(
+            f"- **Marche arrière (`E`)** : `{ma.get('per_game_with_e', 0.0):.2f}` Envoûtements/partie avec `E` (`{ma.get('total', 0)}` total) · Parés/Piégés `{ma.get('parried_or_trapped_pct', 0.0):.1f} %` · Percées arrière `{ma.get('breaches_pct', 0.0):.1f} %` · Reculs effectifs `{ma.get('reculs_effectifs_pct', 0.0):.1f} %` · Sur place `{ma.get('sur_place_pct', 0.0):.1f} %`."
+        )
     lines.append("")
 
     lines.append("### 3. Axe 2 — Équilibre sur les 394 Assises Orientées, Chiralité & Shapley des 6 Peuples")
     lines.append("")
     sv = a2["survival_b2_edited"]
+    b2b1 = a2.get("b2_minus_b1_pts") or {}
     lines.append(
-        f"- **Survie B2 (éditée)** : **{sv['mean']:.2f} %** (`[{sv['ci95_low']:.2f} ; {sv['ci95_high']:.2f}]`) · **CVaR 20 %** : **{a2['cvar20_pct']:.2f} %** · **Dispersion brute** : `{a2['dispersion_brut_pts']:.2f} pts` (`{a2['dispersion_eb_pts']:.2f} pts` EB)."
+        f"- **Survie B2 (éditée)** : **{sv['mean']:.2f} %** (`[{sv['ci95_low']:.2f} ; {sv['ci95_high']:.2f}]`) · **CVaR 20 %** : **{a2['cvar20_pct']:.2f} %** · **Effondrement 0 arbre** : **{a2.get('collapse_0_trees_pct', 0.0):.2f} %** · **Dispersion brute** : `{a2['dispersion_brut_pts']:.2f} pts` (`{a2['dispersion_eb_pts']:.2f} pts` EB)."
     )
+    if b2b1:
+        lines.append(
+            f"- **Échelle de compétence** : `B0 = {a2.get('b0_mean_pct')}` % · `B1 = {a2.get('b1_mean_pct')}` % · **`B2 − B1 = {b2b1.get('mean', 0.0):+.2f} pts`** (`[{b2b1.get('ci95_low', 0.0):.2f} ; {b2b1.get('ci95_high', 0.0):.2f}]`) · **`B3 − B2 = {a2['b3_minus_b2_pts'].get('mean', 0.0):+.2f} pts`**."
+        )
     lines.append(
         f"- **Chiralité (`{a2['chiral_pairs_count']}` paires Direct/Miroir)** : écart moyen **{a2['chiral_mean_abs_gap_pts']:.2f} pt** (max `{a2['chiral_max_abs_gap_pts']:.2f} pts`) · Débordements `col. 2 ↻` = `{a2['overflows_chirality']['horaire_col2']}` vs `col. 5 ↺` = `{a2['overflows_chirality']['antihoraire_col5']}`."
     )
@@ -1655,17 +1973,22 @@ def render_referentiel_v80_markdown_sections(summary: dict[str, Any]) -> list[st
     )
     lines.append("")
 
-    lines.append("### 4. Axe 3 — Escalade Acte 3, Double Horizon T8 & Tableau T1–T4 pour `V8.1`")
+    lines.append("### 4. Axe 3 — Escalade Acte 3, Double Horizon T8 & Dynamique T1–T7")
     lines.append("")
     dh = a3["double_horizon_m9_2_pts"]
     eb = a3["endings_b2_pct"]
     ph = a3["postures_hierarchy"]
     lines.append(
-        f"- **Acte 3** : `{a3['machines_p_ge_4_end_t5_pct']:.1f} %` machines `p >= 4` fin T5 · **{a3['act3_loss_share_pct']:.1f} %** des pertes en T6–T8 (`x{a3['act3_vs_act12_loss_accel_ratio']:.2f}`) · saut `{a3['act3_effective_attacks_jump_per_turn']:+.2f}` att. eff./tour · rendement Souches `{a3['m7_2_stump_yield_pct']:.1f} %`."
+        f"- **Acte 3** : `{a3['machines_p_ge_4_end_t5_pct']:.1f} %` machines `p >= 4` fin T5 (`{a3.get('machines_at_or_1_from_dr_end_t5_pct', 0.0):.1f} %` sur/à 1 du Dernier Rempart) · **{a3['act3_loss_share_pct']:.1f} %** des pertes en T6–T8 (`x{a3['act3_vs_act12_loss_accel_ratio']:.2f}`) · saut `T2–5 -> T6–8` **`{a3.get('act3_eff_att_jump_t2_5_per_turn', a3['act3_effective_attacks_jump_per_turn']):+.2f}`** att. eff./tour · rendement Souches `{a3['m7_2_stump_yield_pct']:.1f} %`."
     )
     lines.append(
         f"- **Fins B2** : Tour 8 `{eb['tour_8']:.1f} %` · Sommeil `{eb['sommeil']:.1f} %` · Éveil `{eb['eveil']:.1f} %` · **Gain Double Horizon M9.2** : **{dh['all_early_mean_pts']:+.2f} pts** (Sommeil `{dh['sommeil_mean_pts']:+.2f}`, Éveil `{dh['eveil_mean_pts']:+.2f}`)."
     )
+    if is_v81 and v81d:
+        rrc = v81d.get("reve_rank_clock_t6_t7") or {}
+        lines.append(
+            f"- **Horloge des Rêves (calibrage F2 Sommeil)** : Fin T6 rang moyen **{rrc.get('mean_rank_end_t6', 6.0):.2f}** (`{rrc.get('mean_active_end_t6', 0.0):.2f}` actifs, `{rrc.get('rooted_per_game_end_t6', 0.0):.2f}` enracinés) · Fin T7 rang moyen **{rrc.get('mean_rank_end_t7', 6.0):.2f}** (`{rrc.get('mean_active_end_t7', 0.0):.2f}` actifs, `{rrc.get('rooted_per_game_end_t7', 0.0):.2f}` enracinés)."
+        )
     lines.append(
         f"- **Postures** : `B_Course` fins anticipées `{ph['b_course_early_pct']:.1f} %` (réussie `{ph['b_course_success_pct']:.1f} %`, échouée T8 `{ph['b_course_failed_t8_pct']:.1f} %`) vs `B_Prepa` `{ph['b_prepa_t8_pct']:.1f} %` (anticipées `{ph['b_prepa_early_pct']:.1f} %`)."
     )

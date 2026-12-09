@@ -54,6 +54,8 @@ from engine.state import (
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
     RULES_PRESET_V8_0,
+    RULES_PRESET_V8_1,
+    RULES_PRESETS,
     GameConfig,
     GameState,
 )
@@ -305,7 +307,7 @@ class RemarkableGameBookmark:
     charge_mode: str = "SEUIL_FIXE_V8"
     patron_enabled: bool = True
     early_end_mode: str = "V8_0_UNIFIED"
-    rules_preset: str = RULES_PRESET_V8_0
+    rules_preset: str = RULES_PRESET_V8_1
     continue_after_early_victory: bool = False
     reve_recall_rank1_only: bool = True
     r7_choice_slide_or_alter: bool = False
@@ -609,7 +611,7 @@ def extract_remarkable_traces_jsonl(
     games_meta: list[dict[str, Any]] = []
 
     for g_idx, bm in enumerate(bookmarks, start=1):
-        eff_preset = bm.rules_preset if bm.rules_preset == RULES_PRESET_V8_0 else RULES_PRESET_V8_0
+        eff_preset = bm.rules_preset if bm.rules_preset in RULES_PRESETS else RULES_PRESET_V8_1
         cfg = GameConfig(
             n_players=bm.n_players,
             mode=bm.mode,

@@ -399,11 +399,14 @@ def _extract_turn_paravent_threats(
             if not (1 <= rk <= TRACK_LEN):
                 continue
             pos_m, st_m, _ = state.get_machine_pos_status(r_m, mt_m)
-            if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0 or state.has_machine_alteration(r_m, mt_m):
+            if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0 or (
+                (not cfg.is_v81) and state.has_machine_alteration(r_m, mt_m)
+            ):
                 continue
+            is_alt_v81 = cfg.is_v81 and state.has_machine_alteration(r_m, mt_m)
             on_reve = state.get_reve_num_at_col(rk) > 0
-            adv = 1 if col_advances_towards_heart(rk) else 0
-            res_strike = resolve_v8_strike_target_obs(obs_pub, cfg, r_m, pos_m, rk)
+            adv = 0 if is_alt_v81 else (1 if col_advances_towards_heart(rk) else 0)
+            res_strike = resolve_v8_strike_target_obs(obs_pub, cfg, r_m, pos_m, rk, m_type=mt_m)
             targets_info: list[tuple[int, int, int, bool]] = []
             strike_ray = r_m
             if res_strike is not None:
@@ -415,7 +418,7 @@ def _extract_turn_paravent_threats(
                         t_ray, tp
                     )
                     arbres_tp = state.get_parcel_arbres(t_ray, tp)
-                    can_hurt = target_is_dr or arbres_tp >= 1 or mt_m == MACHINE_BULLDOZER
+                    can_hurt = cfg.is_v81 or target_is_dr or arbres_tp >= 1 or mt_m == MACHINE_BULLDOZER
                     if not trapped and can_hurt:
                         gap = max(0, seuil_tp - cur_d_i)
                         targets_info.append((tp, seuil_tp, gap, arbres_tp >= 1))
@@ -641,7 +644,7 @@ def _resolve_step2_c1_silo(
         if leg_1:
             t1 = _pick_on_bubble(obs_1, bel_1, leg_1, is_first=True, salt=211)
             planned_def1[s] = t1
-            if cfg.accessories_enabled and cfg.peuples[s] == "H":
+            if (not cfg.is_v81) and cfg.accessories_enabled and cfg.peuples[s] == "H":
                 ch = select_humain_chaman_2_1(obs_1, cfg, t1)
                 planned_chaman[s] = ch
                 sim_s.set_humain_chaman_archetype(0, ch)
@@ -719,7 +722,8 @@ def _resolve_step2_c1_silo(
                 bel_fb1 = build_belief_summary(obs_fb1, cfg, infer_ally_signals=False)
                 chosen_1 = _pick_on_bubble(obs_fb1, bel_fb1, real_leg_1, is_first=True, salt=211)
             if (
-                cfg.accessories_enabled
+                not cfg.is_v81
+                and cfg.accessories_enabled
                 and cfg.peuples[s] == "H"
                 and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
             ):
@@ -1316,7 +1320,7 @@ def play_regime_game(
                 rk_m = int(th["rank"])
                 key_m = (r_m, mt_m)
 
-                # Étouffement sur Rêve par un autre joueur `j != owner_s`
+                # Étouffement sur Rêve par un autre joueur `j != owner_s` (2 Défenseurs requis en V8.1)
                 if bool(th["on_reve"]):
                     ally_reve_defs = 0
                     own_reve_defs = 0
@@ -1327,11 +1331,16 @@ def play_regime_game(
                                     own_reve_defs += 1
                                 else:
                                     ally_reve_defs += 1
-                    if ally_reve_defs >= 1:
+                    stifle_ok = (
+                        ((own_reve_defs + ally_reve_defs) >= 2 and ally_reve_defs >= 1)
+                        if cfg.is_v81
+                        else (ally_reve_defs >= 1)
+                    )
+                    if stifle_ok:
                         cur_pre_reveal_helped.add(key_m)
                         cur_reve_helped.add(key_m)
                         cross_by_kind_reve_stifle += 1
-                        if own_reve_defs == 0:
+                        if (own_reve_defs < 2) if cfg.is_v81 else (own_reve_defs == 0):
                             cur_pre_reveal_pivotal.add(key_m)
 
                 # Parade / soutien en Forêt par un autre joueur `j != owner_s`
@@ -3097,7 +3106,7 @@ def extract_twin_coordination_traces_jsonl(
             exp_seed=bm.exp_seed,
             rep_id=bm.rep_id,
             profil_piste=bm.profil_piste,
-            rules_preset=bm.rules_preset if bm.rules_preset == "V8_0" else "V8_0",
+            rules_preset=bm.rules_preset if bm.rules_preset in ("V8_0", "V8_1") else "V8_1",
             continue_after_early_victory=False,
         )
         twin_id = f"{campaign_name}__twin{g_idx:02d}_{bm.assise_key}_r{bm.rep_id}"
@@ -3845,7 +3854,7 @@ def run_coordination_unit_pass(
     charge_mode: str = "V8_FIXED_COLUMNS",
     patron_enabled: bool = True,
     early_end_mode: str = "V8_NID_JOKER",
-    rules_preset: str = "V8_0",
+    rules_preset: str = "V8_1",
     continue_after_early_victory: bool = False,
     reve_recall_rank1_only: bool = False,
     r7_choice_slide_or_alter: bool = False,
@@ -3858,7 +3867,7 @@ def run_coordination_unit_pass(
     et l'invariant d'isolation garantit une identité bit-à-bit avant toute clôture anticipée.
     """
     _ = continue_after_early_victory
-    eff_preset = rules_preset if rules_preset == "V8_0" else "V8_0"
+    eff_preset = rules_preset if rules_preset in ("V8_0", "V8_1") else "V8_1"
     paired_reps: list[dict[str, Any]] = []
     cand_bookmarks: list[CoordinationBookmark] = []
 
@@ -3925,7 +3934,7 @@ def run_coordination_unit_pass(
                 charge_mode=charge_mode,
                 patron_enabled=patron_enabled,
                 early_end_mode=early_end_mode,
-                rules_preset=rules_preset,
+                rules_preset=eff_preset,
                 continue_after_early_victory=False,
                 reve_recall_rank1_only=reve_recall_rank1_only,
                 r7_choice_slide_or_alter=r7_choice_slide_or_alter,

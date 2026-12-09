@@ -84,7 +84,7 @@ def test_forest_marginal_trees_exact_abatteuse_vs_bulldozer_and_thresholds() -> 
     bd_ab = evaluate_forest_marginal_breakdown(
         obs_ab, st_ab.cfg, build_belief_summary(obs_ab, st_ab.cfg), 0, 4
     )
-    assert bd_ab.immediate_trees_saved == pytest.approx(0.72 * 3.0)
+    assert bd_ab.immediate_trees_saved == pytest.approx(0.72 * 3.0 + DEFAULT_B2_WEIGHTS.souche_saved_trees)
 
     # Même situation avec Bulldozer au lieu d'Abatteuse -> retire 1 Arbre + 1 Souche !
     st_bu = st_ab.clone()
@@ -312,6 +312,7 @@ def test_b3_determinization_weighted_by_board_signals_and_isolated() -> None:
     """Un signal allié en Forêt + Vigie sur rayon 0 augmente la probabilité de tirage des jetons du rayon 0."""
     st = _make_state(n_players=4, mode=2, seed=909)
     st.paravents_ouverts = False
+    assert st.seed_sabotage_from_campement_into_bag(salt=1) is True
     for s in range(4):
         c, _ = st.draw_from_bag_skipping_razed()
         st.set_player_hand(s, c, 1, 3, 1, 1)

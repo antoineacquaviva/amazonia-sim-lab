@@ -239,6 +239,8 @@ def list_nid_placement_parcels(state: GameState, slot_idx: int) -> tuple[tuple[i
 
 
 def _rightmost_free_reve_column(state: GameState) -> int | None:
+    if state.cfg.is_v81:
+        return TRACK_LEN if state.get_reve_num_at_col(TRACK_LEN) == 0 else None
     min_col = 4 if state.cfg.v81_reve_entry_cols_4_6 else 1
     for c in range(TRACK_LEN, min_col - 1, -1):
         if state.get_reve_num_at_col(c) == 0:
@@ -338,10 +340,16 @@ def list_legal_targets(
             if eff_cnt < 2:
                 targets.append(("LISIERE", slot_idx))
 
-    # 3. Rêves actifs sur La fumée du cigare
+    # 3. Rêves actifs sur La fumée du cigare (plafond universel 2 places en V8.1 § 5.1)
     if state.cfg.nb_peuples_oniriques >= 1:
         for c in range(1, TRACK_LEN + 1):
             if state.get_reve_num_at_col(c) > 0:
+                if state.cfg.is_v81:
+                    occ_r = len(state.list_defenders_on_reve_case(c)) - (
+                        1 if own_def2_raw == (42 + c) else 0
+                    )
+                    if occ_r >= 2:
+                        continue
                 targets.append(("REVE", c))
 
     # 4. Le Campement (>= 1 Sabotage et < 2 Défenseurs)
@@ -547,13 +555,24 @@ def compute_attack_target_and_seuil(
 ) -> tuple[int, int, int, bool, bool, str]:
     """Calcule `(target_ray, target_p, seuil, started_on_own_dr, target_is_dr, mode_cible)`.
 
-    `mode_cible` in `{"SUR_PLACE", "DEVANT", "DERRIERE", "DEBORDEMENT_HORAIRE", "DEBORDEMENT_ANTIHORAIRE", "RABATTEMENT_SUR_PLACE"}`.
+    `mode_cible` in `{"SUR_PLACE", "DEVANT", "DERRIERE", "DEBORDEMENT_HORAIRE", "DEBORDEMENT_ANTIHORAIRE",
+    "RABATTEMENT_SUR_PLACE", "MARCHE_ARRIERE_DERRIERE", "MARCHE_ARRIERE_SUR_PLACE"}`.
     """
     m_pos, st, _ = state.get_machine_pos_status(m_ray, m_type)
     assert st != MACHINE_STATUS_RETIRED and m_pos >= 1
     dr_own = state.dernier_rempart_of_ray(m_ray)
     assert dr_own is not None, "Machine active sur rayon rasé interdite"
     started_on_own_dr = m_pos == dr_own
+
+    if state.cfg.is_v81 and state.has_machine_alteration(m_ray, m_type):
+        prev_p = state.next_non_razed_towards_border(m_ray, m_pos)
+        if prev_p is not None:
+            t_ray, t_p, mode_c = m_ray, prev_p, "MARCHE_ARRIERE_DERRIERE"
+        else:
+            t_ray, t_p, mode_c = m_ray, m_pos, "MARCHE_ARRIERE_SUR_PLACE"
+        seuil = state.cfg.seuil_base_parcel(t_p)
+        target_is_dr = state.is_dernier_rempart(t_ray, t_p)
+        return (t_ray, t_p, seuil, started_on_own_dr, target_is_dr, mode_c)
 
     if col_1_6 in (1, 4, 6):
         t_ray, t_p, mode_c = m_ray, m_pos, "SUR_PLACE"
@@ -729,8 +748,11 @@ def resolve_single_machine_attack(
     *,
     telemetry: Any | None = None,
 ) -> DecisionRequest | None:
-    """Exécute la fiche de frappe en 9 points (§ 8.5) pour la machine `(m_ray, m_type)` en colonne `col_1_6`."""
-    # Point 1 : Effets préalables éventuels (Loi passive de colonne)
+    """Exécute la fiche de frappe V8.1 (8 points) ou V8.0 (9 points) pour `(m_ray, m_type)` en `col_1_6`."""
+    is_v81 = state.cfg.is_v81
+    is_altered = is_v81 and state.has_machine_alteration(m_ray, m_type)
+
+    # Point préalable éventuel (Loi passive de colonne)
     no_advance_law = False
     r_num_col = state.get_reve_num_at_col(col_1_6)
     if r_num_col > 0 and state.cfg.mode >= 3:
@@ -747,15 +769,17 @@ def resolve_single_machine_attack(
     if m_st_now == MACHINE_STATUS_RETIRED:
         return None
 
-    # Point 2 : Cible et Seuil
+    # Cible et Seuil (Marche arrière si altérée en V8.1, sinon colonne fixe)
     t_ray, t_p, seuil, started_on_own_dr, target_is_dr, mode_c = compute_attack_target_and_seuil(
         state, m_ray, m_type, col_1_6
     )
 
-    # Point 3 : Frappe à blanc ? (§ 4.5)
     a_before = state.get_parcel_arbres(t_ray, t_p)
     s_before = state.get_parcel_souches(t_ray, t_p)
-    is_blank_strike = (m_type == MACHINE_ABATTEUSE) and (a_before == 0) and (not target_is_dr)
+    # Zéro frappe à blanc en V8.1 (§ 4.1)
+    is_blank_strike = (
+        (not is_v81) and (m_type == MACHINE_ABATTEUSE) and (a_before == 0) and (not target_is_dr)
+    )
 
     icon_to_light = 0
     trees_felled = 0
@@ -767,7 +791,7 @@ def resolve_single_machine_attack(
         if telemetry is not None and hasattr(telemetry, "on_blank_strike"):
             telemetry.on_blank_strike(state, m_ray, m_type, col_1_6, t_ray, t_p)
     else:
-        # Point 4 : Protection (Piège ou Parade classique)
+        # Interception par un Piège (préserve Défenseurs, Insectes et Duel en place)
         if state.get_parcel_piege(t_ray, t_p) == PIEGE_ACTIF:
             was_croc = state.get_croc_parcel() == (t_ray, t_p)
             if was_croc:
@@ -782,13 +806,22 @@ def resolve_single_machine_attack(
         else:
             n_defs = state.get_parcel_defenseurs(t_ray, t_p)
             n_ins = state.get_parcel_insectes(t_ray, t_p)
+            if is_v81:
+                # V8.1 § 8.6 pt 3 : tous les D Défenseurs sur la parcelle ciblée rentrent aussitôt en main
+                swept = state.return_all_parcel_defenders_to_hand(t_ray, t_p)
+                _phys_ops(state, telemetry, swept)
+
             if n_defs + n_ins >= seuil:
                 ins_used = max(0, seuil - n_defs)
                 if ins_used > 0:
                     state.set_parcel_insectes(t_ray, t_p, n_ins - ins_used)
                     state.essaim_reserve += ins_used
-                newly_laid = state.set_parcel_defenders_posture(t_ray, t_p, couche=True)
-                _phys_ops(state, telemetry, ins_used + newly_laid, insect_ops=ins_used)
+                newly_laid = 0
+                if not is_v81:
+                    newly_laid = state.set_parcel_defenders_posture(t_ray, t_p, couche=True)
+                    _phys_ops(state, telemetry, ins_used + newly_laid, insect_ops=ins_used)
+                elif ins_used > 0:
+                    _phys_ops(state, telemetry, ins_used, insect_ops=ins_used)
                 icon_to_light = TRIG_PARADE
                 outcome = "PARADE"
                 if telemetry is not None and hasattr(telemetry, "on_classical_parade"):
@@ -803,7 +836,7 @@ def resolve_single_machine_attack(
                         newly_laid=newly_laid,
                     )
             else:
-                # Point 5 : Percée
+                # Percée
                 outcome = "BREACH_COUPE_RASE" if target_is_dr else "BREACH"
                 if state.get_duel_parcel() == (t_ray, t_p):
                     state.clear_duel()
@@ -816,10 +849,31 @@ def resolve_single_machine_attack(
                     state.set_parcel_arbres_souches(t_ray, t_p, 0, 0)
                     _phys_ops(state, telemetry, a_before + s_before)
                 elif m_type == MACHINE_ABATTEUSE:
-                    trees_felled = a_before
-                    tokens_removed = 0
-                    state.set_parcel_arbres_souches(t_ray, t_p, 0, s_before + a_before)
-                    _phys_ops(state, telemetry, a_before)
+                    if is_v81:
+                        if state.cfg.v81_abatteuse_soft_stump_first:
+                            if s_before >= 1:
+                                trees_felled = a_before
+                                tokens_removed = 1
+                                state.set_parcel_arbres_souches(t_ray, t_p, 0, s_before - 1 + a_before)
+                                _phys_ops(state, telemetry, a_before + 1)
+                            else:
+                                trees_felled = a_before
+                                tokens_removed = 0
+                                state.set_parcel_arbres_souches(t_ray, t_p, 0, a_before)
+                                _phys_ops(state, telemetry, a_before)
+                        else:
+                            # V8.1 canon (§ 4.1) : tous Arbres -> Souches puis −1 Souche
+                            trees_felled = a_before
+                            tokens_removed = 1
+                            new_souches = s_before + a_before - 1
+                            assert new_souches >= 0
+                            state.set_parcel_arbres_souches(t_ray, t_p, 0, new_souches)
+                            _phys_ops(state, telemetry, a_before + 1)
+                    else:
+                        trees_felled = a_before
+                        tokens_removed = 0
+                        state.set_parcel_arbres_souches(t_ray, t_p, 0, s_before + a_before)
+                        _phys_ops(state, telemetry, a_before)
                 else:
                     # Bulldozer hors Dernier Rempart : 1 Arbre -> Souche, puis retire toutes les Souches
                     felled = 1 if a_before >= 1 else 0
@@ -831,18 +885,25 @@ def resolve_single_machine_attack(
 
                 if state.is_route_forestiere(t_ray, t_p):
                     m_pos_cur, _, _ = state.get_machine_pos_status(m_ray, m_type)
-                    will_adv = (
-                        (m_ray, m_pos_cur) == (t_ray, t_p)
-                        and not state.is_ray_razed(m_ray)
-                        and _will_attacker_advance_point_6(
-                            state, m_ray, m_pos_cur, col_1_6, started_on_own_dr, no_advance_law
+                    if is_altered:
+                        will_move_pt5 = (
+                            (m_ray, m_pos_cur) == (t_ray, t_p)
+                            and not state.is_ray_razed(m_ray)
+                            and state.next_non_razed_towards_border(m_ray, m_pos_cur) is not None
                         )
-                    )
+                    else:
+                        will_move_pt5 = (
+                            (m_ray, m_pos_cur) == (t_ray, t_p)
+                            and not state.is_ray_razed(m_ray)
+                            and _will_attacker_advance_point_6(
+                                state, m_ray, m_pos_cur, col_1_6, started_on_own_dr, no_advance_law
+                            )
+                        )
                     need_vigie_reloc = _convert_parcel_to_route(
                         state,
                         t_ray,
                         t_p,
-                        attacker_advancing=(m_ray, m_type) if will_adv else None,
+                        attacker_advancing=(m_ray, m_type) if will_move_pt5 else None,
                         telemetry=telemetry,
                     )
 
@@ -865,9 +926,29 @@ def resolve_single_machine_attack(
                         mode_cible=mode_c,
                     )
 
-    # Point 6 : Avancée (§ 8.5.6)
+    # Mouvement post-frappe : Marche arrière (Recul + retour Altération) ou Avancée (§ 8.6 pt 5)
     m_pos_6, m_st_6, _ = state.get_machine_pos_status(m_ray, m_type)
-    if (
+    if is_altered:
+        recul_moved = False
+        if m_st_6 != MACHINE_STATUS_RETIRED:
+            recul_moved = verb_reculer(state, m_ray, m_type, telemetry=telemetry)
+            if state.has_machine_alteration(m_ray, m_type):
+                state.set_machine_alteration(m_ray, m_type, False)
+                state.alteration_reserve += 1
+                _phys_ops(state, telemetry, 1)
+        if telemetry is not None and hasattr(telemetry, "on_marche_arriere_resolved"):
+            telemetry.on_marche_arriere_resolved(
+                state,
+                m_ray,
+                m_type,
+                col_1_6,
+                t_ray,
+                t_p,
+                outcome=outcome,
+                recul_moved=recul_moved,
+                mode_cible=mode_c,
+            )
+    elif (
         m_st_6 != MACHINE_STATUS_RETIRED
         and col_advances_towards_heart(col_1_6)
         and not started_on_own_dr
@@ -901,8 +982,7 @@ def resolve_single_machine_attack(
             mode_cible=mode_c,
         )
 
-    # Empilement inverse des points 9, 8, 7 (et éventuel déplacement Vigie sur rayon rasé)
-    # pour exécuter exactement : (Vigie si rasé) -> 7. Icône -> 8. Le Patron -> 9. Fin activation
+    # Empilement inverse des points finaux (Vigie si rasé -> Icône -> Le Patron -> Fin activation)
     seq_tail: list[tuple[Any, ...]] = []
     if need_vigie_reloc:
         seat_o = state.cfg.seat_of_peuple("O")
@@ -1367,6 +1447,36 @@ def _execute_apply_tag(
                 state, f"R{r_num}", col_c, choked_count=len(choked), tambour_present=is_tambour
             )
         state._continuation.append(("REVE_PT1_ENVOUTEMENT", col_c, r_num, tuple(choked)))
+        return
+
+    if tag == "APPLY_REVE_ETOUFFER_V81_4_4":
+        col_c, r_num = int(item[1]), int(item[2])
+        rm_i, mt_i = int(choice[0][0]), int(choice[0][1])
+        choked_ok = verb_etouffer(state, rm_i, mt_i, telemetry=telemetry)
+        slot_id = f"R{r_num}"
+        if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
+            telemetry.on_reve_chokes(
+                state, slot_id, col_c, choked_count=(1 if choked_ok else 0), tambour_present=False
+            )
+        if telemetry is not None and hasattr(telemetry, "on_reve_v81_mode"):
+            telemetry.on_reve_v81_mode(state, slot_id, col_c, mode="ETOUFFEMENT_2DEF")
+        seat_e = state.cfg.seat_of_peuple("E")
+        if choked_ok and seat_e is not None:
+            e_on_reve = any(s == seat_e for s, _d in state.list_defenders_on_reve_case(col_c))
+            if e_on_reve:
+                if telemetry is not None and hasattr(telemetry, "on_envoutement_attempt"):
+                    telemetry.on_envoutement_attempt(
+                        state, reserve_empty=(state.alteration_reserve <= 0)
+                    )
+                if (
+                    state.alteration_reserve > 0
+                    and not state.has_machine_alteration(rm_i, mt_i)
+                    and verb_alterer(state, rm_i, mt_i, telemetry=telemetry)
+                    and telemetry is not None
+                    and hasattr(telemetry, "on_envoutement")
+                ):
+                    telemetry.on_envoutement(state, rm_i, mt_i)
+        state._continuation.append(("REVE_V81_PT2_3_4", col_c, r_num, False))
         return
 
     if tag == "APPLY_ENVOUTEMENT_4_4":
@@ -1850,6 +1960,60 @@ def _step_continuation(
         )
         return None
 
+    if tag == "REVE_V81_PT2_3_4":
+        _init_col, r_num, mode_derive = int(item[1]), int(item[2]), bool(item[3])
+        slot_id = f"R{r_num}"
+        cur_col = state.find_reve_column(r_num)
+        if cur_col is None:
+            return None
+        # Point 2 : Fenêtre « Rêve »
+        if telemetry is not None and hasattr(telemetry, "on_tile_activated"):
+            telemetry.on_tile_activated(state, slot_id)
+        dispatch_hook(state, HOOK_REVE_PT2, {"slot_id": slot_id, "col": cur_col})
+        state._continuation.append(("REVE_V81_PT3_4", r_num, mode_derive))
+        return None
+
+    if tag == "REVE_V81_PT3_4":
+        r_num, mode_derive = int(item[1]), bool(item[2])
+        slot_id = f"R{r_num}"
+        cur_col = state.find_reve_column(r_num)
+        if cur_col is None:
+            return None
+
+        # Point 3 : Dérive (uniquement en Mode Dérive § 8.5 Temps 4 pt 3)
+        if mode_derive:
+            if cur_col == 1:
+                defs_c1 = list(state.list_defenders_on_reve_case(1))
+                for s, d_idx in defs_c1:
+                    state.remove_player_defender(s, d_idx)
+                if defs_c1:
+                    _phys_ops(state, telemetry, len(defs_c1))
+                slot_idx = state.find_lisiere_slot_by_tile_id(slot_id)
+                assert slot_idx is not None
+                state.root_tile_on_frontier(slot_idx)
+                _phys_ops(state, telemetry, 1)
+                if telemetry is not None and hasattr(telemetry, "on_inhalation_choice"):
+                    telemetry.on_inhalation_choice(state, slot_id, inhaled=True)
+                if telemetry is not None and hasattr(telemetry, "on_reve_auto_repousse_col1"):
+                    telemetry.on_reve_auto_repousse_col1(state, slot_id)
+            elif state.get_reve_num_at_col(cur_col - 1) == 0:
+                verb_glisser_reve(state, cur_col, cur_col - 1, telemetry=telemetry)
+
+        final_col = state.find_reve_column(r_num)
+        dispatch_hook(state, HOOK_REVE_PT3, {"slot_id": slot_id, "col": final_col or 0})
+
+        # Point 4 : Clôture (retour immédiat en main + icône Rêve)
+        if final_col is not None:
+            defs_rem = list(state.list_defenders_on_reve_case(final_col))
+            for s, d_idx in defs_rem:
+                state.remove_player_defender(s, d_idx)
+            if defs_rem:
+                _phys_ops(state, telemetry, len(defs_rem))
+        _schedule_light_icon(
+            state, TRIG_REVE, event_ctx={"slot_id": slot_id}, telemetry=telemetry
+        )
+        return None
+
     if tag == "ATTACK_PT7_8_9":
         m_ray, m_type, t_ray, trees_felled, icon_to_light = (
             int(item[1]),
@@ -2001,54 +2165,95 @@ def _resolve_engagement_1a_1b_1c(
                     twin_strike=(state.tour >= 6 and ab_avail and bu_avail),
                 )
 
-    # 1b. Tirage(s) bonus : 1 aux Tours 1–5, 2 aux Tours 6–8 (§ 8.4 Temps 1b)
-    n_bonus = bonus_draws_for_tour(state.tour)
-    for b_idx in range(n_bonus):
-        b_card, boxed_cnt = state.draw_from_bag_skipping_razed()
-        if boxed_cnt > 0:
-            _phys_ops(state, telemetry, boxed_cnt)
-        if b_card == CARD_NONE:
-            continue
-        _phys_ops(state, telemetry, 1)
-        if 1 <= b_card <= 12:
-            mr, mt = unpack_machine_card(b_card)
-            _pos, st, _ = state.get_machine_pos_status(mr, mt)
-            if st != MACHINE_STATUS_RETIRED and (mr, mt) not in candidates:
-                bd1 = roll_d6(
-                    state.cfg.exp_seed,
-                    state.cfg.rep_id,
-                    SRC_DICE,
-                    state.tour,
-                    BONUS_DICE_ENTITY_ID + b_idx,
-                    0,
-                )
-                bd2 = roll_d6(
-                    state.cfg.exp_seed,
-                    state.cfg.rep_id,
-                    SRC_DICE,
-                    state.tour,
-                    BONUS_DICE_ENTITY_ID + b_idx,
-                    1,
-                )
-                b_col = max(bd1, bd2)
-                _phys_ops(state, telemetry, 2)
-                candidates[(mr, mt)] = (b_col, MARKER_MACHINE_TOKEN)
-                state.record_bonus_draw_info(b_idx, b_card, b_col)
+    # 1c. Tirage(s) bonus : 1 aux Tours 1–5, 2 aux Tours 6–8 (§ 8.5 Temps 1c)
+    target_bonus = bonus_draws_for_tour(state.tour)
+    if state.cfg.is_v81:
+        engaged_bonus = 0
+        while engaged_bonus < target_bonus:
+            b_card, boxed_cnt = state.draw_from_bag_skipping_razed()
+            if boxed_cnt > 0:
+                _phys_ops(state, telemetry, boxed_cnt)
+            if b_card == CARD_NONE:
+                break
+            _phys_ops(state, telemetry, 1)
+            if 1 <= b_card <= 12:
+                mr, mt = unpack_machine_card(b_card)
+                _pos, st, _ = state.get_machine_pos_status(mr, mt)
+                if st != MACHINE_STATUS_RETIRED and (mr, mt) not in candidates:
+                    bd1 = roll_d6(
+                        state.cfg.exp_seed,
+                        state.cfg.rep_id,
+                        SRC_DICE,
+                        state.tour,
+                        BONUS_DICE_ENTITY_ID + engaged_bonus,
+                        0,
+                    )
+                    bd2 = roll_d6(
+                        state.cfg.exp_seed,
+                        state.cfg.rep_id,
+                        SRC_DICE,
+                        state.tour,
+                        BONUS_DICE_ENTITY_ID + engaged_bonus,
+                        1,
+                    )
+                    b_col = max(bd1, bd2)
+                    _phys_ops(state, telemetry, 2)
+                    candidates[(mr, mt)] = (b_col, MARKER_MACHINE_TOKEN)
+                    state.record_bonus_draw_info(engaged_bonus, b_card, b_col)
+                    engaged_bonus += 1
+                    continue
+            # Jeton Le Patron, Sabotage, ou machine déjà engagée -> Défausse du tour sans effet
+            state.push_turn_discard(b_card)
+            _phys_ops(state, telemetry, 1)
+    else:
+        for b_idx in range(target_bonus):
+            b_card, boxed_cnt = state.draw_from_bag_skipping_razed()
+            if boxed_cnt > 0:
+                _phys_ops(state, telemetry, boxed_cnt)
+            if b_card == CARD_NONE:
                 continue
-        # Jeton Le Patron, Sabotage, ou machine déjà engagée -> Défausse du tour sans effet
-        state.push_turn_discard(b_card)
-        state.record_bonus_draw_info(b_idx, b_card, 0)
-        _phys_ops(state, telemetry, 1)
+            _phys_ops(state, telemetry, 1)
+            if 1 <= b_card <= 12:
+                mr, mt = unpack_machine_card(b_card)
+                _pos, st, _ = state.get_machine_pos_status(mr, mt)
+                if st != MACHINE_STATUS_RETIRED and (mr, mt) not in candidates:
+                    bd1 = roll_d6(
+                        state.cfg.exp_seed,
+                        state.cfg.rep_id,
+                        SRC_DICE,
+                        state.tour,
+                        BONUS_DICE_ENTITY_ID + b_idx,
+                        0,
+                    )
+                    bd2 = roll_d6(
+                        state.cfg.exp_seed,
+                        state.cfg.rep_id,
+                        SRC_DICE,
+                        state.tour,
+                        BONUS_DICE_ENTITY_ID + b_idx,
+                        1,
+                    )
+                    b_col = max(bd1, bd2)
+                    _phys_ops(state, telemetry, 2)
+                    candidates[(mr, mt)] = (b_col, MARKER_MACHINE_TOKEN)
+                    state.record_bonus_draw_info(b_idx, b_card, b_col)
+                    continue
+            # Jeton Le Patron, Sabotage, ou machine déjà engagée -> Défausse du tour sans effet
+            state.push_turn_discard(b_card)
+            state.record_bonus_draw_info(b_idx, b_card, 0)
+            _phys_ops(state, telemetry, 1)
 
-    # 1c. Altérations et pose des marqueurs (ordre M -> O, puis Abatteuse -> Bulldozer)
+    # Pose des marqueurs (ordre M -> O, puis Abatteuse -> Bulldozer)
+    # V8.1 : les machines altérées s'engagent normalement (Marche arrière à l'Étape 5)
+    # V8.0 : les machines altérées sont interceptées dès ce stade
     for r in _ordered_seats_m_to_o(state):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             cand = candidates.get((r, mt))
             if cand is None:
                 continue
             col, mk = cand
-            if state.has_machine_alteration(r, mt):
-                # Ne s'engage pas : Recule d'1 parcelle, rend son Altération en réserve, jeton -> Défausse
+            if (not state.cfg.is_v81) and state.has_machine_alteration(r, mt):
+                # V8.0 uniquement : Recule d'1 parcelle, rend son Altération en réserve, jeton -> Défausse
                 verb_reculer(state, r, mt, telemetry=telemetry)
                 state.set_machine_alteration(r, mt, False)
                 state.alteration_reserve += 1
@@ -2185,12 +2390,13 @@ def _advance_main_step(
                 return req_v
         return None
 
-    # --- Étape 2 : Pose muette (§ 8.2) ---
+    # --- Étape 2 : Pose muette (§ 8.2 / § 8.3) ---
     if step == STEP_2_1_DEF1:
         for s in range(n):
             if state.get_player_def_loc_raw(s, 0) == 0:
                 if (
-                    state.cfg.accessories_enabled
+                    not state.cfg.is_v81
+                    and state.cfg.accessories_enabled
                     and state.cfg.peuples[s] == "H"
                     and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
                 ):
@@ -2207,6 +2413,8 @@ def _advance_main_step(
                 opts_1 = list_legal_targets(state, s, is_first_defender=True) or (
                     ("PASSER_IMPASSE",),
                 )
+                if opts_1 == (("PASSER_IMPASSE",),):
+                    continue
                 req_1 = DecisionRequest(
                     decideur=s,
                     decision_type=DEC_POSE_DEFENSEUR_1,
@@ -2221,7 +2429,7 @@ def _advance_main_step(
     if step == STEP_2_2_DEF2:
         # Phase 1 : pose initiale face Réflexion de tous les 2es Défenseurs
         for s in range(n):
-            if state.get_player_def_loc_raw(s, 1) == 0:
+            if state.get_player_def_loc_raw(s, 1) == 0 and not state.is_player_def2_definitif(s):
                 raw_t = list_legal_targets(state, s, is_first_defender=False)
                 opts_2 = (
                     tuple(("POSER_REFLEXION", t) for t in raw_t)
@@ -2468,7 +2676,7 @@ def _advance_main_step(
         return None
 
     if step == STEP_4_4_REVES:
-        # Sélectionner le Rêve défendu le plus à gauche (§ 8.4 Temps 4)
+        # Sélectionner le Rêve défendu le plus à gauche (§ 8.5 Temps 4)
         leftmost_col: int | None = None
         for c in range(1, TRACK_LEN + 1):
             if state.get_reve_num_at_col(c) > 0 and len(state.list_defenders_on_reve_case(c)) > 0:
@@ -2484,23 +2692,105 @@ def _advance_main_step(
         gov_seat = state.cfg.seat_of_peuple(gov)
         assert gov_seat is not None
 
-        # Capacité k = Défenseurs présents (Tambour = 2)
-        seat_h = state.cfg.seat_of_peuple("H")
-        cap_k = 0
-        for s, d_idx in state.list_defenders_on_reve_case(leftmost_col):
-            if s == seat_h and state.get_humain_chaman_archetype(d_idx) == CHAMAN_TAMBOUR:
-                cap_k += 2
-            else:
-                cap_k += 1
-
-        # Point 1 : Étouffements (0..k machines actives de la colonne)
-        dispatch_hook(state, HOOK_REVE_PT1, {"slot_id": slot_id, "col": leftmost_col})
+        defs_here = list(state.list_defenders_on_reve_case(leftmost_col))
         active_on_col: list[tuple[int, int]] = []
         for r in _ordered_seats_m_to_o(state):
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
                 if state.get_machine_engaged_col(r, mt) == leftmost_col:
                     active_on_col.append((r, mt))
 
+        dispatch_hook(state, HOOK_REVE_PT1, {"slot_id": slot_id, "col": leftmost_col})
+
+        if state.cfg.is_v81:
+            n_defs_r = len(defs_here)
+            assert n_defs_r in (1, 2), f"Occupation illégale sur Rêve V8.1 : {n_defs_r}"
+            if n_defs_r == 1:
+                if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
+                    telemetry.on_reve_chokes(
+                        state, slot_id, leftmost_col, choked_count=0, tambour_present=False
+                    )
+                if telemetry is not None and hasattr(telemetry, "on_reve_v81_mode"):
+                    telemetry.on_reve_v81_mode(state, slot_id, leftmost_col, mode="DERIVE_1DEF")
+                state._continuation.append(("REVE_V81_PT2_3_4", leftmost_col, r_num, True))
+                return None
+
+            # 2 Défenseurs présents : Mode Étouffement si >= 1 machine active, sinon bascule Mode Dérive
+            if not active_on_col:
+                if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
+                    telemetry.on_reve_chokes(
+                        state, slot_id, leftmost_col, choked_count=0, tambour_present=False
+                    )
+                if telemetry is not None and hasattr(telemetry, "on_reve_v81_mode"):
+                    telemetry.on_reve_v81_mode(
+                        state, slot_id, leftmost_col, mode="DERIVE_2DEF_FALLBACK"
+                    )
+                state._continuation.append(("REVE_V81_PT2_3_4", leftmost_col, r_num, True))
+                return None
+
+            if len(active_on_col) == 1:
+                rm, mt = active_on_col[0]
+                choked_ok = verb_etouffer(state, rm, mt, telemetry=telemetry)
+                if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
+                    telemetry.on_reve_chokes(
+                        state,
+                        slot_id,
+                        leftmost_col,
+                        choked_count=(1 if choked_ok else 0),
+                        tambour_present=False,
+                    )
+                if telemetry is not None and hasattr(telemetry, "on_reve_v81_mode"):
+                    telemetry.on_reve_v81_mode(
+                        state, slot_id, leftmost_col, mode="ETOUFFEMENT_2DEF"
+                    )
+                seat_e = state.cfg.seat_of_peuple("E")
+                if choked_ok and seat_e is not None:
+                    e_on_reve = any(s == seat_e for s, _d in defs_here)
+                    if e_on_reve:
+                        if telemetry is not None and hasattr(telemetry, "on_envoutement_attempt"):
+                            telemetry.on_envoutement_attempt(
+                                state, reserve_empty=(state.alteration_reserve <= 0)
+                            )
+                        if (
+                            state.alteration_reserve > 0
+                            and not state.has_machine_alteration(rm, mt)
+                            and verb_alterer(state, rm, mt, telemetry=telemetry)
+                            and telemetry is not None
+                            and hasattr(telemetry, "on_envoutement")
+                        ):
+                            telemetry.on_envoutement(state, rm, mt)
+                state._continuation.append(("REVE_V81_PT2_3_4", leftmost_col, r_num, False))
+                return None
+
+            # Plusieurs machines actives sur la colonne : le gouverneur en Étouffe exactement 1
+            opts_v81 = tuple(((rm, mt),) for rm, mt in active_on_col)
+            req_et = DecisionRequest(
+                decideur=gov_seat,
+                decision_type=DEC_REVE_ETOUFFER_4_4,
+                options=opts_v81,
+                context={
+                    "tour": state.tour,
+                    "col": leftmost_col,
+                    "tile_id": slot_id,
+                    "cap_k": 1,
+                },
+            )
+            _push_seq(
+                state,
+                (("WAIT_DECISION", req_et), ("APPLY_REVE_ETOUFFER_V81_4_4", leftmost_col, r_num)),
+            )
+            return req_et
+
+        # --- Branche V8.0 conservée intacte ---
+        # Capacité k = Défenseurs présents (Tambour = 2)
+        seat_h = state.cfg.seat_of_peuple("H")
+        cap_k = 0
+        for s, d_idx in defs_here:
+            if s == seat_h and state.get_humain_chaman_archetype(d_idx) == CHAMAN_TAMBOUR:
+                cap_k += 2
+            else:
+                cap_k += 1
+
+        # Point 1 : Étouffements (0..k machines actives de la colonne)
         if not active_on_col or cap_k <= 0:
             if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
                 telemetry.on_reve_chokes(

@@ -240,7 +240,8 @@ def _resolve_step2_silo_strict(
                 continue
             ch_1 = _pick_silo(s, eff_1, is_first=True, salt=311)
             if (
-                cfg.accessories_enabled
+                not cfg.is_v81
+                and cfg.accessories_enabled
                 and cfg.peuples[s] == "H"
                 and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
             ):
@@ -523,7 +524,8 @@ def play_mixed_seat_passenger_b0(
                                 ),
                             )[1]
                         if (
-                            cfg.accessories_enabled
+                            not cfg.is_v81
+                            and cfg.accessories_enabled
                             and cfg.peuples[s] == "H"
                             and st_now.get_humain_chaman_archetype(0) == CHAMAN_NONE
                         ):

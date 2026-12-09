@@ -19,8 +19,8 @@ def test_spec_bundle_structure_and_counts() -> None:
     assert BUNDLE_PATH.exists(), "data/spec_bundle_v6_0.json manquant"
     bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
 
-    assert bundle["meta"]["schema_version"] == "8.0.0"
-    assert bundle["meta"]["source_studio_version"] == "v8.0"
+    assert bundle["meta"]["schema_version"] == "8.1.0"
+    assert bundle["meta"]["source_studio_version"] == "v8.1"
     assert len(bundle["chassis_axes"]) == 5
     piste_ax = next(ax for ax in bundle["chassis_axes"] if ax["key"] == "Piste_Fumee_Cigare")
     assert piste_ax["defaultVal"] == "FUMEE_CIGARE_V8_FIXE"
@@ -34,12 +34,13 @@ def test_spec_bundle_structure_and_counts() -> None:
     assert bundle["machine_deck_rules"]["sabotage_dilution_permanente"] is True
     assert bundle["machine_deck_rules"]["support_physique"] == "SAC_OPAQUE_ET_DEFAUSSE_DU_TOUR"
 
-    # Purge des fausses constantes documentaires & vérification Dernier Rempart / Frappe à blanc V8
+    # Purge des fausses constantes documentaires & vérification Dernier Rempart / Abatteuse miroir V8.1
     assert "arbres_coupes_max" not in bundle["machine_damage_rules"]["ABATTEUSE"]
     assert bundle["machine_damage_rules"]["ABATTEUSE"]["coupe_tous_les_arbres"] is True
+    assert bundle["machine_damage_rules"]["ABATTEUSE"]["souches_retirees"] == 1
     assert bundle["machine_damage_rules"]["ABATTEUSE"]["coupe_rase_sur_dernier_rempart"] is True
     assert bundle["machine_damage_rules"]["dernier_rempart_mode"] == "DYNAMIQUE_COUPE_RASE"
-    assert bundle["machine_damage_rules"]["frappe_a_blanc_abatteuse"] is True
+    assert bundle["machine_damage_rules"]["abatteuse_miroir_zero_coups_nuls"] is True
     assert bundle["piste_gardiens"]["ordre_gauche_droite"] == [
         "SABOTAGE",
         "REVE",
