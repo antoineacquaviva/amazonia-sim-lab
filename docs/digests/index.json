@@ -2,6 +2,19 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "campagne_v8_1_audit_difficulte_coupes",
+      "label": "Campagne #3 (Sandbox Antigravity) — Audit Difficulté, Coupes d'Arbres & Le Patron V8.1 sur les 394 assises orientées : origine des machines, 6 causes racines, 7 boucliers défensifs, autopsie du Patron Acte 2 vs Acte 3, échelle B0→B3 et 5 leviers CRN. (1182 parties)",
+      "file": "digest_campagne_v8_1_audit_difficulte_coupes.json",
+      "campaign": "campagne_v8_1_audit_difficulte_coupes",
+      "generated_at_utc": "2026-12-09T09:53:11Z",
+      "total_games": 1182,
+      "verdict": "ACTION_REQUISE",
+      "alerts_danger": 4,
+      "alerts_warn": 2,
+      "report_md": "docs/rapports/rapport_campagne_v8_1_audit_difficulte_coupes.md",
+      "traces_jsonl": "docs/traces/traces_campagne_v8_1_audit_difficulte_coupes.jsonl"
+    },
+    {
       "id": "sondes_contingence_v8_1",
       "label": "Banc de sondes comparatives CRN § 6 V8.1-Blanc : Courbe P3/P4 -> Canon P2/P3 -> Abatteuse douce -> P1/P2 -> Combo vs Témoin V8.0 (17336 parties)",
       "file": "digest_sondes_contingence_v8_1.json",
