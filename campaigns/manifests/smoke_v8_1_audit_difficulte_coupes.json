@@ -1,0 +1,29 @@
+{
+  "schema_version": "8.1.0",
+  "campaign_kind": "V81_DIFFICULTY_AUDIT",
+  "campaign_name": "smoke_v8_1_audit_difficulte_coupes",
+  "description": "Smoke test rapide de l'Audit Difficulté, Coupes d'Arbres & Le Patron V8.1 (cercles 4J, 2 rép., B0/B1/B2_OPEN + 5 leviers CRN à cap 1).",
+  "mode": 4,
+  "seed": 20261212,
+  "player_counts": [4],
+  "table_selection": "BALANCED_CIRCLES",
+  "games_per_configuration": 2,
+  "bots": ["B2"],
+  "base_instance": {
+    "bundle_id": "ALL_NEUTRE"
+  },
+  "rules_preset": "V8_1",
+  "continue_after_early_victory": true,
+  "difficulty_audit": {
+    "enabled": true,
+    "include_skill_ladder": true,
+    "include_difficulty_levers": true,
+    "ladder_reps_cap": 1,
+    "b3_reps_cap": 0,
+    "lever_reps_cap": 1,
+    "gardien_reve_rollouts": 0
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

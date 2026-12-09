@@ -48,7 +48,10 @@ from campaigns.paravent_coordination import (
     summarize_coordination_study_from_db_rows,
 )
 from campaigns.referentiel_v74 import summarize_referentiel_v74_from_db_rows
-from campaigns.referentiel_v80 import summarize_referentiel_v80_from_db_rows
+from campaigns.referentiel_v80 import (
+    estimate_referentiel_v80_extra_games_for_unit,
+    summarize_referentiel_v80_from_db_rows,
+)
 from campaigns.reporting import (
     build_executive_digest,
     estimate_campaign_cost_and_duration,
@@ -73,6 +76,14 @@ from campaigns.strategic_agency import (
 )
 from campaigns.v65_comparison import build_v65_vs_v64_comparison
 from campaigns.v70_reglette_comparison import build_v70_reglette_comparison
+from campaigns.v81_difficulty_audit import (
+    estimate_difficulty_audit_extra_games_for_unit,
+    summarize_difficulty_audit_from_db_rows,
+)
+from campaigns.v81_simplicity_audit import (
+    estimate_simplicity_audit_extra_games_for_unit,
+    summarize_simplicity_audit_from_db_rows,
+)
 from campaigns.worker_main import (
     CANONICAL_32_SLOTS,
     _execute_manifest_unit,
@@ -4115,6 +4126,8 @@ def aggregate_campaign_duckdb(
         ("coordination_study_json", "NULL AS coordination_study_json"),
         ("referentiel_v74_json", "NULL AS referentiel_v74_json"),
         ("referentiel_v80_json", "NULL AS referentiel_v80_json"),
+        ("simplicity_audit_json", "NULL AS simplicity_audit_json"),
+        ("difficulty_audit_json", "NULL AS difficulty_audit_json"),
         # Colonnes diagnostiques v6.5 (parcelles intérieures 4p, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel)
         ("sum_arbres", "0 AS sum_arbres"),
         ("sum_arbres_communs", "0 AS sum_arbres_communs"),
@@ -5189,6 +5202,12 @@ def aggregate_campaign_duckdb(
     ref80_block = summarize_referentiel_v80_from_db_rows(cell_table_rows)
     if ref80_block:
         digest_payload["referentiel_v80"] = ref80_block
+    simp_block = summarize_simplicity_audit_from_db_rows(cell_table_rows)
+    if simp_block:
+        digest_payload["simplicity_audit"] = simp_block
+    diff_block = summarize_difficulty_audit_from_db_rows(cell_table_rows)
+    if diff_block:
+        digest_payload["difficulty_audit"] = diff_block
     ref74_block = summarize_referentiel_v74_from_db_rows(cell_table_rows)
     if ref74_block and "global_scorecard" in ref74_block:
         digest_payload["referentiel_v74"] = ref74_block
@@ -5396,13 +5415,6 @@ def publish_to_studio_digests(
         compact_exec = json.dumps(exec_digest, separators=(",", ":"), ensure_ascii=False) + "\n"
         target_digest_path.write_text(compact_exec, encoding="utf-8", newline="\n")
 
-    if DOCS_DIGESTS_INDEX.exists():
-        index_data = json.loads(DOCS_DIGESTS_INDEX.read_text(encoding="utf-8"))
-        existing = list(index_data.get("digests", []))
-    else:
-        index_data = {"schema_version": "1.0", "digests": []}
-        existing = []
-
     total_games = int(digest.get("totals", {}).get("total_games", 0))
     desc = str(manifest.get("description", "")).strip()
     base_label = desc if desc else campaign_name
@@ -5425,20 +5437,33 @@ def publish_to_studio_digests(
     if digest.get("traces_jsonl_path"):
         new_entry["traces_jsonl"] = str(digest["traces_jsonl_path"])
 
+    _upsert_digest_index_entry(DOCS_DIGESTS_INDEX, new_entry)
+    return target_digest_path, DOCS_DIGESTS_INDEX
+
+
+def _upsert_digest_index_entry(index_path: Path, new_entry: dict[str, Any]) -> None:
+    """Insère ou met à jour de manière idempotente `new_entry` en tête de `docs/digests/index.json`."""
+    if index_path.exists():
+        index_data = json.loads(index_path.read_text(encoding="utf-8"))
+        existing = list(index_data.get("digests", []))
+    else:
+        index_data = {"schema_version": "1.0", "digests": []}
+        existing = []
+    entry_id = str(new_entry.get("id", ""))
+    entry_file = str(new_entry.get("file", ""))
     filtered = [
         item
         for item in existing
-        if item.get("id") != campaign_name and item.get("file") != target_digest_path.name
+        if str(item.get("id", "")) != entry_id and str(item.get("file", "")) != entry_file
     ]
     index_data["schema_version"] = str(index_data.get("schema_version", "1.0"))
-    index_data["digests"] = [new_entry, *filtered]
-
-    DOCS_DIGESTS_INDEX.write_text(
+    index_data["digests"] = [dict(new_entry), *filtered]
+    index_path.parent.mkdir(parents=True, exist_ok=True)
+    index_path.write_text(
         json.dumps(index_data, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
         newline="\n",
     )
-    return target_digest_path, DOCS_DIGESTS_INDEX
 
 
 def git_commit_and_push(
@@ -5447,7 +5472,7 @@ def git_commit_and_push(
     total_games: int,
     paths_to_stage: list[Path],
 ) -> None:
-    """Exécute `git add`, `git commit` et `git push origin main` sur les livrables de campagne."""
+    """Exécute `git add`, `git commit` et `git push origin main` avec gestion de concurrence sur `index.json`."""
     rel_paths: list[str] = []
     for p in paths_to_stage:
         resolved = p.resolve()
@@ -5457,6 +5482,17 @@ def git_commit_and_push(
                 rel_paths.append(rel)
         except ValueError:
             continue
+
+    own_index_entry: dict[str, Any] | None = None
+    if DOCS_DIGESTS_INDEX.exists():
+        try:
+            idx_obj = json.loads(DOCS_DIGESTS_INDEX.read_text(encoding="utf-8"))
+            for item in idx_obj.get("digests") or ():
+                if isinstance(item, dict) and item.get("id") == campaign_name:
+                    own_index_entry = dict(item)
+                    break
+        except (OSError, json.JSONDecodeError):
+            own_index_entry = None
 
     _run(["git", "add", *rel_paths])
     diff_check = _run(["git", "diff", "--cached", "--quiet"], check=False)
@@ -5468,7 +5504,38 @@ def git_commit_and_push(
     _run(["git", "commit", "-m", commit_msg])
     branch_res = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"], capture=True)
     target_branch = (branch_res.stdout or "").strip() or "main"
-    _run(["git", "push", "origin", target_branch])
+    idx_rel = DOCS_DIGESTS_INDEX.relative_to(ROOT).as_posix()
+
+    for attempt in range(4):
+        push_res = _run(["git", "push", "origin", target_branch], check=False, capture=True)
+        if push_res.returncode == 0:
+            return
+        if attempt == 3:
+            raise RuntimeError(
+                f"Échec git push origin {target_branch} après {attempt + 1} tentatives : {push_res.stderr}"
+            )
+        _run(["git", "fetch", "origin", target_branch])
+        reb_res = _run(["git", "rebase", f"origin/{target_branch}"], check=False, capture=True)
+        if reb_res.returncode != 0:
+            if own_index_entry is not None:
+                remote_idx = _run(
+                    ["git", "show", f"origin/{target_branch}:{idx_rel}"],
+                    check=False,
+                    capture=True,
+                )
+                if remote_idx.returncode == 0 and remote_idx.stdout:
+                    DOCS_DIGESTS_INDEX.write_text(remote_idx.stdout, encoding="utf-8", newline="\n")
+                    _upsert_digest_index_entry(DOCS_DIGESTS_INDEX, own_index_entry)
+                    _run(["git", "add", idx_rel])
+                    cont_res = _run(
+                        ["git", "-c", "core.editor=true", "rebase", "--continue"],
+                        check=False,
+                        capture=True,
+                    )
+                    if cont_res.returncode == 0:
+                        continue
+            _run(["git", "rebase", "--abort"], check=False)
+            raise RuntimeError(f"Conflit git rebase origin/{target_branch} non résolu automatiquement.")
 
 
 def _resolve_suite_stage_manifest(
@@ -5499,6 +5566,9 @@ def _resolve_suite_stage_manifest(
         "schema_version",
         "seed",
         "player_counts",
+        "rules_preset",
+        "base_instance",
+        "continue_after_early_victory",
         "spot_resilience",
         "report_output",
         "b3_config",
@@ -5538,7 +5608,11 @@ def _execute_single_campaign(
     resolved_plan = plan if plan is not None else resolve_manifest_plan(manifest)
     campaign_name = str(resolved_plan["campaign_name"])
     total_games_planned = int(resolved_plan["total_games"]) + sum(
-        estimate_agency_extra_games_for_unit(u) for u in resolved_plan["units"]
+        estimate_agency_extra_games_for_unit(u)
+        + estimate_referentiel_v80_extra_games_for_unit(u)
+        + estimate_simplicity_audit_extra_games_for_unit(u)
+        + estimate_difficulty_audit_extra_games_for_unit(u)
+        for u in resolved_plan["units"]
     )
     n_units = len(resolved_plan["units"])
 
@@ -5841,7 +5915,11 @@ def _execute_campaign_suite(
         st_plan = resolve_manifest_plan(st_manifest)
         st_name = str(st_spec.get("stage_name") or st_plan["campaign_name"])
         st_eff_games = int(st_plan["total_games"]) + sum(
-            estimate_agency_extra_games_for_unit(u) for u in st_plan["units"]
+            estimate_agency_extra_games_for_unit(u)
+            + estimate_referentiel_v80_extra_games_for_unit(u)
+            + estimate_simplicity_audit_extra_games_for_unit(u)
+            + estimate_difficulty_audit_extra_games_for_unit(u)
+            for u in st_plan["units"]
         )
         st_backend = (
             ("batch" if st_eff_games > BATCH_THRESHOLD_GAMES else "cloudrun")
@@ -6062,6 +6140,26 @@ def _execute_campaign_suite(
             and "strategic_agency" not in master_extra
         ):
             master_extra["strategic_agency"] = sd["strategic_agency"]
+        if (
+            isinstance(sd.get("paravent_coordination"), dict)
+            and "paravent_coordination" not in master_extra
+        ):
+            master_extra["paravent_coordination"] = sd["paravent_coordination"]
+        if (
+            isinstance(sd.get("referentiel_v80"), dict)
+            and "referentiel_v80" not in master_extra
+        ):
+            master_extra["referentiel_v80"] = sd["referentiel_v80"]
+        if (
+            isinstance(sd.get("simplicity_audit"), dict)
+            and "simplicity_audit" not in master_extra
+        ):
+            master_extra["simplicity_audit"] = sd["simplicity_audit"]
+        if (
+            isinstance(sd.get("difficulty_audit"), dict)
+            and "difficulty_audit" not in master_extra
+        ):
+            master_extra["difficulty_audit"] = sd["difficulty_audit"]
         if isinstance(sd.get("tile_metrics"), dict):
             for tk, tv in sd["tile_metrics"].items():
                 if tk not in merged_tile_act and isinstance(tv, dict):
@@ -6342,7 +6440,11 @@ def main(argv: list[str] | None = None) -> int:
         raw_q_spot = manifest.get("spot_resilience")
         spot_cfg: dict[str, Any] = raw_q_spot if isinstance(raw_q_spot, dict) else {}
         total_games_p = int(plan["total_games"]) + sum(
-            estimate_agency_extra_games_for_unit(u) for u in plan["units"]
+            estimate_agency_extra_games_for_unit(u)
+            + estimate_referentiel_v80_extra_games_for_unit(u)
+            + estimate_simplicity_audit_extra_games_for_unit(u)
+            + estimate_difficulty_audit_extra_games_for_unit(u)
+            for u in plan["units"]
         )
         n_units_p = len(plan["units"])
         backend_q = (

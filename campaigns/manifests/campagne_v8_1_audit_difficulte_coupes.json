@@ -1,0 +1,39 @@
+{
+  "schema_version": "8.1.0",
+  "campaign_kind": "V81_DIFFICULTY_AUDIT",
+  "campaign_name": "campagne_v8_1_audit_difficulte_coupes",
+  "description": "Campagne #3 (Sandbox Antigravity) — Audit Difficulté, Coupes d'Arbres & Le Patron V8.1 sur les 394 assises orientées : origine des machines, 6 causes racines, 7 boucliers défensifs, autopsie du Patron Acte 2 vs Acte 3, échelle B0→B3 et 5 leviers CRN.",
+  "mode": 4,
+  "seed": 20261212,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "ALL_394_ORIENTED_ASSISES",
+  "reps_per_assise": 3,
+  "bots": ["B2"],
+  "base_instance": {
+    "bundle_id": "ALL_NEUTRE"
+  },
+  "rules_preset": "V8_1",
+  "continue_after_early_victory": true,
+  "difficulty_audit": {
+    "enabled": true,
+    "include_skill_ladder": true,
+    "include_difficulty_levers": true,
+    "ladder_reps_cap": 1,
+    "b3_reps_cap": 1,
+    "b3_assise_stride": 10,
+    "lever_reps_cap": 1,
+    "gardien_reve_rollouts": 0
+  },
+  "extract_remarkable_traces": {
+    "enabled": true,
+    "max_games": 10
+  },
+  "spot_resilience": {
+    "workers": 2,
+    "tasks": 4,
+    "checkpoint_every": 25
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

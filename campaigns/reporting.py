@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Mapping
 from typing import Any
 
 from campaigns.paravent_coordination import (
@@ -35,6 +36,16 @@ from campaigns.strategic_agency import (
 )
 from campaigns.v65_comparison import render_v65_vs_v64_markdown_sections
 from campaigns.v70_reglette_comparison import render_v70_reglette_markdown_sections
+from campaigns.v81_difficulty_audit import (
+    compact_difficulty_audit_for_executive_digest,
+    estimate_difficulty_audit_extra_games_for_unit,
+    render_difficulty_audit_markdown_sections,
+)
+from campaigns.v81_simplicity_audit import (
+    compact_simplicity_audit_for_executive_digest,
+    estimate_simplicity_audit_extra_games_for_unit,
+    render_simplicity_audit_markdown_sections,
+)
 
 __all__ = (
     "build_executive_digest",
@@ -66,22 +77,29 @@ def estimate_campaign_cost_and_duration(
     """Estime la durée murale et le coût GCP (en EUR) à partir du plan résolu et des débits PyPy mesurés."""
     units = list(plan.get("units", ()))
     is_forks = bool(plan.get("micro_forks", False))
+    is_v81 = str(plan.get("rules_preset", "")).upper() == "V8_1"
     total_core_sec = 0.0
     b3_games = 0
     total_games = 0
     agency_extra_games = 0
     coord_extra_games = 0
     ref74_extra_games = 0
+    simp_extra_games = 0
+    diff_extra_games = 0
     for u in units:
         g = int(u.get("n_games", 0))
         ag_extra = estimate_agency_extra_games_for_unit(u)
         c_cfg = u.get("coordination_study")
         co_extra = 5 * g if (isinstance(c_cfg, dict) and c_cfg.get("enabled")) else 0
         r74_extra = estimate_referentiel_v80_extra_games_for_unit(u) or estimate_referentiel_extra_games_for_unit(u)
+        s_extra = estimate_simplicity_audit_extra_games_for_unit(u)
+        d_extra = estimate_difficulty_audit_extra_games_for_unit(u)
         total_games += g
         agency_extra_games += ag_extra
         coord_extra_games += co_extra
         ref74_extra_games += r74_extra
+        simp_extra_games += s_extra
+        diff_extra_games += d_extra
         b = str(u.get("bot", "B2")).upper()
         if b == "B3":
             b3_games += g
@@ -89,22 +107,33 @@ def estimate_campaign_cost_and_duration(
             det_scale = max(1.0, float(b3_cfg.get("n_determinizations", 2)) / 2.0)
             gps = _GPS_PER_CORE_B3_MCTS / det_scale
         elif is_forks:
-            n_ff = max(6, len(plan.get("fork_families") or ()))
-            gps = _GPS_PER_CORE_MICRO_FORKS * (6.0 / float(n_ff))
+            if is_v81:
+                gps = 0.15
+            else:
+                n_ff = max(6, len(plan.get("fork_families") or ()))
+                gps = _GPS_PER_CORE_MICRO_FORKS * (6.0 / float(n_ff))
         elif b in ("B0", "B1"):
             gps = _GPS_PER_CORE_B0_B1_MACRO
         else:
-            gps = 12.0 if (co_extra > 0 or r74_extra > 0) else _GPS_PER_CORE_B2_MACRO
-        total_core_sec += float(g) / max(0.2, gps)
+            gps = (
+                4.4
+                if (s_extra > 0 or d_extra > 0 or co_extra > 0 or r74_extra > 0 or is_v81)
+                else _GPS_PER_CORE_B2_MACRO
+            )
+        total_core_sec += float(g) / max(0.1, gps)
         if ag_extra > 0:
-            total_core_sec += float(ag_extra) / _GPS_PER_CORE_B2_MACRO
+            total_core_sec += float(ag_extra) / (4.4 if is_v81 else _GPS_PER_CORE_B2_MACRO)
         if co_extra > 0:
-            total_core_sec += float(co_extra) / 12.0
+            total_core_sec += float(co_extra) / (4.4 if is_v81 else 12.0)
         if r74_extra > 0:
-            total_core_sec += float(r74_extra) / 16.0
+            total_core_sec += float(r74_extra) / (6.0 if is_v81 else 16.0)
+        if s_extra > 0:
+            total_core_sec += float(s_extra) / 6.0
+        if d_extra > 0:
+            total_core_sec += float(d_extra) / 5.6
 
     eff_tasks = max(1, min(tasks, max(1, len(units))))
-    eff_cores = max(1, eff_tasks * max(1, workers))
+    eff_cores = max(1, workers) if backend == "local" else max(1, eff_tasks * max(1, workers))
     # Surcoût démarrage VM Spot / téléchargement image (~75 s pour Batch, 20 s Cloud Run, 0 s local)
     startup_sec = 0.0 if backend == "local" else (75.0 if backend == "batch" else 25.0)
     compute_wall_sec = (total_core_sec / float(eff_cores)) * 1.25  # +25 % marge déséquilibre de shards
@@ -123,7 +152,16 @@ def estimate_campaign_cost_and_duration(
         "coordination_paired_games": coord_extra_games,
         "referentiel_v74_extra_games": ref74_extra_games,
         "referentiel_v80_extra_games": ref74_extra_games,
-        "effective_total_games": total_games + agency_extra_games + coord_extra_games + ref74_extra_games,
+        "simplicity_audit_extra_games": simp_extra_games,
+        "difficulty_audit_extra_games": diff_extra_games,
+        "effective_total_games": (
+            total_games
+            + agency_extra_games
+            + coord_extra_games
+            + ref74_extra_games
+            + simp_extra_games
+            + diff_extra_games
+        ),
         "b3_games": b3_games,
         "total_units": len(units),
         "effective_tasks": eff_tasks,
@@ -163,6 +201,10 @@ def format_campaign_quote_5_lines(
 
     if stage_summaries:
         total_games = sum(int(s["est"]["total_games"]) for s in stage_summaries)
+        total_eff_games = sum(
+            int(s["est"].get("effective_total_games", s["est"]["total_games"]))
+            for s in stage_summaries
+        )
         total_wall_sec = sum(float(s["est"]["est_wall_sec"]) for s in stage_summaries)
         total_cost = sum(float(s["est"]["est_cost_eur"]) for s in stage_summaries)
         n_stages = len(stage_summaries)
@@ -178,7 +220,11 @@ def format_campaign_quote_5_lines(
             f"Bots {', '.join(all_bots)}"
         )
         est_wall_str = _format_duration_fr(total_wall_sec)
-        line4 = f"4. Volume & durée: {total_games:,} parties simulées ({est_wall_str})".replace(",", " ")
+        if total_eff_games > total_games:
+            vol_suite = f"{total_games:,} parties de base / {total_eff_games:,} trajectoires simulées"
+        else:
+            vol_suite = f"{total_games:,} parties simulées"
+        line4 = f"4. Volume & durée: {vol_suite} ({est_wall_str})".replace(",", " ")
         infra_lbl = (
             "Local multi-cœurs (validation)"
             if backend == "local"
@@ -223,6 +269,12 @@ def format_campaign_quote_5_lines(
     ref80_plan = plan.get("referentiel_v80") or plan.get("referentiel_v74") or {}
     if isinstance(ref80_plan, dict) and ref80_plan.get("enabled"):
         extras.append("Référentiel d'Évaluation V8.0 (C1–C6, Pré-Chantier Tuiles)")
+    simp_plan = plan.get("simplicity_audit") or {}
+    if isinstance(simp_plan, dict) and simp_plan.get("enabled"):
+        extras.append("Audit Simplicité & Légèreté V8.1 (18 règles, 16 ablations CRN)")
+    diff_plan = plan.get("difficulty_audit") or {}
+    if isinstance(diff_plan, dict) and diff_plan.get("enabled"):
+        extras.append("Audit Difficulté, Coupes & Patron V8.1 (6 causes, B0..B3, 5 leviers)")
     if plan.get("micro_forks"):
         extras.append(f"Micro-forks ({len(plan.get('fork_families', ()))} familles)")
     if plan.get("include_v64_ockham_audit"):
@@ -259,6 +311,10 @@ def format_campaign_quote_5_lines(
     line3 = f"3. Tables & bots : {p_str} ({tbl_lbl}) | Bots {bots_str}"
     ag_twins = int(est.get("agency_twin_games", 0))
     co_twins = int(est.get("coordination_paired_games", 0))
+    s_ex = int(est.get("simplicity_audit_extra_games", 0))
+    d_ex = int(est.get("difficulty_audit_extra_games", 0))
+    r_ex = int(est.get("referentiel_v80_extra_games", 0))
+    crn_ex = s_ex + d_ex + r_ex
     if ag_twins > 0 and co_twins > 0:
         vol_str = (
             f"{est['total_games']:,} parties + {ag_twins:,} jumelles + {co_twins:,} régimes "
@@ -271,6 +327,11 @@ def format_campaign_quote_5_lines(
         )
     elif ag_twins > 0:
         vol_str = f"{est['total_games']:,} parties + {ag_twins:,} jumelles ({est['total_units']} unités)"
+    elif crn_ex > 0:
+        vol_str = (
+            f"{est['total_games']:,} parties de base + {crn_ex:,} contrefactuels CRN "
+            f"({est['effective_total_games']:,} simulées, {est['total_units']} unités)"
+        )
     else:
         vol_str = f"{est['total_games']:,} parties ({est['total_units']} unités)"
     line4 = (
@@ -1424,6 +1485,82 @@ def build_executive_digest(
             cand_r74["referentiel_v74"] = r74_slim
         exec_d = cand_r74
 
+    def _enc_bytes(obj: Mapping[str, Any]) -> int:
+        return len(json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+
+    simp_full = enriched.get("simplicity_audit")
+    if isinstance(simp_full, dict) and simp_full.get("rules_matrix"):
+        for sl in (0, 1, 2):
+            cand_s = dict(exec_d)
+            cand_s["simplicity_audit"] = compact_simplicity_audit_for_executive_digest(
+                simp_full, slim_level=sl
+            )
+            if _enc_bytes(cand_s) <= max_bytes or sl == 2:
+                exec_d = cand_s
+                break
+
+    diff_full = enriched.get("difficulty_audit")
+    if isinstance(diff_full, dict) and diff_full.get("cut_conditions"):
+        for sl in (0, 1, 2):
+            cand_d = dict(exec_d)
+            cand_d["difficulty_audit"] = compact_difficulty_audit_for_executive_digest(
+                diff_full, slim_level=sl
+            )
+            if _enc_bytes(cand_d) <= max_bytes or sl == 2:
+                exec_d = cand_d
+                break
+
+    # Filet de sécurité universel < max_bytes (suites 3 étapes, audits V8.1)
+    if _enc_bytes(exec_d) > max_bytes:
+        cand_trim = dict(exec_d)
+        for drop_k in (
+            "v70_reglette_summary",
+            "v70_reglette_comparison",
+            "v72_diagnostics",
+            "v73_diagnostics",
+            "v74_diagnostics",
+            "tile_metrics",
+            "ockham_razor",
+            "b3_degenerate_audit",
+            "assises_197_summary",
+            "dual_horizon",
+            "by_n_players",
+            "by_variant_x_n_players",
+            "paired_comparisons",
+            "forks",
+            "by_variant",
+            "by_mode",
+            "remarkable_traces",
+        ):
+            if drop_k in cand_trim:
+                cand_trim.pop(drop_k, None)
+                if _enc_bytes(cand_trim) <= max_bytes:
+                    break
+        if _enc_bytes(cand_trim) > max_bytes and isinstance(simp_full, dict):
+            cand_trim["simplicity_audit"] = compact_simplicity_audit_for_executive_digest(
+                simp_full, slim_level=2
+            )
+        if _enc_bytes(cand_trim) > max_bytes and isinstance(diff_full, dict):
+            cand_trim["difficulty_audit"] = compact_difficulty_audit_for_executive_digest(
+                diff_full, slim_level=2
+            )
+        if _enc_bytes(cand_trim) > max_bytes and isinstance(cand_trim.get("paravent_coordination"), dict):
+            co_t = dict(cand_trim["paravent_coordination"])
+            for ck in ("twin_comparative_replays", "step_profile", "assises_breakdown"):
+                co_t.pop(ck, None)
+            cand_trim["paravent_coordination"] = co_t
+        if _enc_bytes(cand_trim) > max_bytes and isinstance(cand_trim.get("strategic_agency"), dict):
+            sa_t = dict(cand_trim["strategic_agency"])
+            for sk in ("compass_tiles", "assises_breakdown", "per_peuple_compasses"):
+                sa_t.pop(sk, None)
+            cand_trim["strategic_agency"] = sa_t
+        if _enc_bytes(cand_trim) > max_bytes and isinstance(cand_trim.get("referentiel_v80"), dict):
+            r8_t = dict(cand_trim["referentiel_v80"])
+            for rk in ("slots_30_compact", "icons_dossier", "t1_t4_stratified"):
+                r8_t.pop(rk, None)
+            cand_trim["referentiel_v80"] = r8_t
+        exec_d = cand_trim
+
     return exec_d
 
 
@@ -2152,5 +2289,13 @@ def render_campaign_markdown_report(
         lines.extend(render_referentiel_v74_markdown_sections(ref74_block))
     elif isinstance(ref74_block, dict) and ref74_block.get("criteria") is not None and not ref80_block:
         lines.extend(render_referentiel_v80_markdown_sections(ref74_block))
+
+    simp_block = digest.get("simplicity_audit")
+    if isinstance(simp_block, dict) and simp_block.get("rules_matrix"):
+        lines.extend(render_simplicity_audit_markdown_sections(simp_block))
+
+    diff_block = digest.get("difficulty_audit")
+    if isinstance(diff_block, dict) and diff_block.get("cut_conditions"):
+        lines.extend(render_difficulty_audit_markdown_sections(diff_block))
 
     return "\n".join(lines).rstrip() + "\n"
