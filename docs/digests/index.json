@@ -2,6 +2,19 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "campagne_v8_1_audit_simplicite_legerete",
+      "label": "Campagne #2 (VM Google Cloud) — Audit Simplicité & Légèreté V8.1 sur les 394 assises orientées : charge par étape, matrice 18 règles (fréquence, gestes, entropie, dilemmes, rails, rollouts, 4 quadrants) et 16 ablations/simplifications causales appariées CRN. (6304 parties)",
+      "file": "digest_campagne_v8_1_audit_simplicite_legerete.json",
+      "campaign": "campagne_v8_1_audit_simplicite_legerete",
+      "generated_at_utc": "2026-12-09T10:07:10Z",
+      "total_games": 6304,
+      "verdict": "ACTION_REQUISE",
+      "alerts_danger": 4,
+      "alerts_warn": 2,
+      "report_md": "docs/rapports/rapport_campagne_v8_1_audit_simplicite_legerete.md",
+      "traces_jsonl": "docs/traces/traces_campagne_v8_1_audit_simplicite_legerete.jsonl"
+    },
+    {
       "id": "campagne_v8_1_audit_difficulte_coupes",
       "label": "Campagne #3 (Sandbox Antigravity) — Audit Difficulté, Coupes d'Arbres & Le Patron V8.1 sur les 394 assises orientées : origine des machines, 6 causes racines, 7 boucliers défensifs, autopsie du Patron Acte 2 vs Acte 3, échelle B0→B3 et 5 leviers CRN. (1182 parties)",
       "file": "digest_campagne_v8_1_audit_difficulte_coupes.json",
