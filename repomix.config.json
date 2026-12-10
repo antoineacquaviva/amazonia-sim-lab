@@ -1,0 +1,60 @@
+{
+  "output": {
+    "filePath": "repo-context.txt",
+    "style": "xml",
+    "directoryStructure": true,
+    "topFilesLength": 15
+  },
+  "security": {
+    "enableSecurityCheck": true
+  },
+  "ignore": {
+    "useGitignore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      "**/*.csv",
+      "**/*.tsv",
+      "**/*.jsonl",
+      "**/*.ndjson",
+      "**/*.parquet",
+      "**/*.db",
+      "**/*.sqlite*",
+      "**/*.duckdb*",
+      "**/*.pkl",
+      "**/*.safetensors",
+      "**/*.lock",
+      "**/*_lock.json",
+      "**/*.svg",
+      "**/*.png",
+      "**/*.jpg",
+      "**/*.jpeg",
+      "**/*.gif",
+      "**/*.webp",
+      "**/*.ico",
+      "**/*illustrations*.js",
+      "**/results/**",
+      "**/outputs/**",
+      "**/logs/**",
+      "**/benchmarks/**",
+      "**/snapshots/**",
+      "**/digests/**",
+      "**/digest_*.json",
+      "**/traces/**",
+      "**/rapports/**",
+      "**/exports_ia/**",
+      "**/PACK_ANALYSE_IA*",
+      "**/probes_*/**",
+      "**/sonde*.json",
+      "**/canon_unique_*.json",
+      "**/reference_trajectories*.json",
+      "archive/**",
+      "**/panels/panel_*.json",
+      "**/COMPARATIF_*.md",
+      "docs/panel_canon_*.md",
+      "docs/data/*_data.js",
+      "docs/data/amazonia_data_*.js",
+      "**/catalog_v*.json",
+      "**/spec_formelle_v*.json"
+    ]
+  }
+}
