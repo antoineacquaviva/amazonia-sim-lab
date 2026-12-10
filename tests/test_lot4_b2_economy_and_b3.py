@@ -45,7 +45,9 @@ from scripts_cloud.tune_b2_weights import tune_b2_weights
 
 def _make_state(n_players: int = 4, mode: int = 2, seed: int = 404) -> GameState:
     peuples = ("M", "R", "O", "H", "E", "I")[:n_players]
-    cfg = GameConfig(n_players=n_players, mode=mode, peuples=peuples, exp_seed=seed, rep_id=1)
+    cfg = GameConfig(
+        n_players=n_players, mode=mode, peuples=peuples, exp_seed=seed, rep_id=1, rules_preset="V8_1"
+    )
     st = GameState(cfg)
     st.tour = 1
     st.step = STEP_2_2_DEF2

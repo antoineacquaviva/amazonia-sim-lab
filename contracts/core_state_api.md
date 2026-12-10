@@ -11,7 +11,7 @@ zéro `import random`, zéro état global mutable).
 
 *Source : `engine/state.py`*
 
-> État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (Cœur V8.1 actif / V8.0 préservé).
+> État de jeu déterministe scellé sur bytearray(384) et vue isolée PlayerObservation (Cœur V9.0 actif / V8.1 & V8.0 préservés).
 
 ### Constantes publiques
 
@@ -56,11 +56,24 @@ zéro `import random`, zéro état global mutable).
 - `TRIG_ALERTE: int = 6`
 - `GUARDIAN_ICONS_ORDER: tuple[str, ...] = ('SABOTAGE', 'REVE', 'INSECTE', 'PIEGEAGE', 'PARADE', 'ALERTE')`
 - `GARDIEN_ALLOWED_ICONS: dict[str, tuple[int, ...]] = ...`
+- `V9_TRIG_PARADE: int = 1`
+- `V9_TRIG_FURTIVITE: int = 2`
+- `V9_TRIG_ENTRAIDE: int = 3`
+- `V9_TRIG_TO_CASES: dict[int, tuple[int, int]] = ...`
+- `V9_CASE_TO_TRIG: dict[int, int] = ...`
 - `MATRICE_PAIRES: dict[str, tuple[str, str]] = ...`
 - `SYNERGY_META: dict[str, tuple[str, str, int]] = ...`
 - `TILE_REPOUSSE_SPEC: dict[str, tuple[str, str, str]] = ...`
 - `FUMEE_CIGARE_V8_FIXE: str = 'FUMEE_CIGARE_V8_FIXE'`
 - `TACTIQUES_SPEC: dict[int, TactiqueSpec] = ...`
+- `FUMEE_CIGARE_V9_EVOLUTIVE: str = 'FUMEE_CIGARE_V9_EVOLUTIVE'`
+- `V9_TACTIC_ENFONCEMENT: str = 'ENFONCEMENT'`
+- `V9_TACTIC_INCURSION: str = 'INCURSION'`
+- `V9_TACTIC_PILONNAGE: str = 'PILONNAGE'`
+- `V9_TACTIC_REVERS: str = 'REVERS'`
+- `V9_COL_EVOLUTION: dict[int, tuple[str, str]] = ...`
+- `V9_COL_EVOLUTION_3_TACTIQUES: dict[int, tuple[str, str]] = ...`
+- `V9_GARDIEN_TRIGGER: dict[str, int] = ...`
 - `TILE_R_BASE: int = 100`
 - `MACHINE_ABATTEUSE: int = 0`
 - `MACHINE_BULLDOZER: int = 1`
@@ -92,6 +105,9 @@ zéro `import random`, zéro état global mutable).
 - `CARD_SABOTAGE: int = 13`
 - `CARD_ECAILLE: int = 14`
 - `CARD_PATRON: int = 15`
+- `CARD_SABOTEUR_BASE: int = 20`
+- `DEF_LOC_SABOTEUR_SAC: int = 50`
+- `DEF_LOC_SABOTEUR_PARAVENT: int = 51`
 - `PATRON_CASE_NONE: int = 0`
 - `PATRON_CASE_TARGETED: int = 1`
 - `PATRON_CASE_GENERAL: int = 2`
@@ -99,9 +115,10 @@ zéro `import random`, zéro état global mutable).
 - `EARLY_CLOSURE_SOMMEIL: int = 1`
 - `EARLY_CLOSURE_EVEIL: int = 2`
 - `EARLY_CLOSURE_SOMMEIL_AND_EVEIL: int = 3`
+- `RULES_PRESET_V9_0: str = 'V9_0'`
 - `RULES_PRESET_V8_1: str = 'V8_1'`
 - `RULES_PRESET_V8_0: str = 'V8_0'`
-- `RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V8_1, RULES_PRESET_V8_0, 'NONE')`
+- `RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V9_0, RULES_PRESET_V8_1, RULES_PRESET_V8_0, 'NONE')`
 - `STEP_0_SETUP: int = 10`
 - `STEP_1_2_DEAL: int = 12`
 - `STEP_1_3_DICE: int = 13`
@@ -130,6 +147,12 @@ zéro `import random`, zéro état global mutable).
 
 - `col_has_seuil_plus_one(col_1_6: int) -> bool` — Vrai en colonnes 3, 4 et 6 (Revers, Pilonnages : +1 au Seuil, § 4.3).
 - `col_advances_towards_heart(col_1_6: int) -> bool` — Vrai en colonnes 1, 2 et 5 (Enfoncement, Incursions : avancée +1 hors Dernier Rempart initial, § 4.2).
+- `v9_gardien_trigger_of_tile(tile_id: str) -> int`
+- `v9_col_tactic_at(col_1_6: int, is_flipped: bool, *, three_tactics: bool=False) -> str`
+- `v9_tactic_has_seuil_plus_one(tactic: str) -> bool`
+- `v9_tactic_advances_towards_heart(tactic: str) -> bool`
+- `v9_col_has_seuil_plus_one(col_1_6: int, is_flipped: bool=False, *, three_tactics: bool=False) -> bool`
+- `v9_col_advances_towards_heart(col_1_6: int, is_flipped: bool=False, *, three_tactics: bool=False) -> bool`
 - `act_of_tour(tour: int) -> int` — Retourne l'Acte V8 (1 = Confrontation T1 ; 2 = Le Patron T2–5 ; 3 = L'Assaut T6–8, § 5.3).
 - `bonus_draws_for_tour(tour: int) -> int` — Nombre de tirages bonus au Temps 1b : 1 aux Tours 1–5, 2 aux Tours 6–8 (§ 5.3).
 - `is_tactique_code(code: int) -> bool`
@@ -139,6 +162,9 @@ zéro `import random`, zéro état global mutable).
 - `slot_id_to_once_index(slot_id: str) -> int`
 - `machine_card_code(ray: int, m_type: int) -> int`
 - `unpack_machine_card(card: int) -> tuple[int, int]`
+- `saboteur_card_code(seat: int, def_idx: int) -> int`
+- `is_saboteur_card(card: int) -> bool`
+- `unpack_saboteur_card(card: int) -> tuple[int, int]`
 - `get_layout_report() -> dict[str, Any]` — Retourne le bilan détaillé d'allocation mémoire sur les 384 octets.
 
 ### Classe `TactiqueSpec`
@@ -158,7 +184,7 @@ Spécification immuable d'une colonne de La fumée du cigare (1..6, § 4.2).
 
 ### Classe `GameConfig`
 
-Configuration immuable d'une partie d'Amazonia V8.1 (rétro-compatible V8.0 scellé & leviers § 6).
+Configuration immuable d'une partie d'Amazonia V9.0 (rétro-compatible V8.1 & V8.0 scellés).
 
 **Champs :**
 - `n_players: int`
@@ -176,6 +202,10 @@ Configuration immuable d'une partie d'Amazonia V8.1 (rétro-compatible V8.0 scel
 - `probe_duel_entry_only: bool`
 - `probe_croc_2def: bool`
 - `probe_no_ralliement: bool`
+- `v90_piste_3_tactiques: bool`
+- `v90_reptiles_3_pieges: bool`
+- `v90_disable_sabotage_sac: bool`
+- `v90_patron_no_coupe_rase: bool`
 - `v81_min_early_victory_turn: int`
 - `v81_reve_entry_cols_4_6: bool`
 - `v81_nid_joker_min_threshold_3: bool`
@@ -198,7 +228,11 @@ Configuration immuable d'une partie d'Amazonia V8.1 (rétro-compatible V8.0 scel
 - `nb_peuples_oniriques: int`
 
 **Propriétés :**
+- `is_v90: bool`
 - `is_v81: bool`
+- `is_v81_or_v90: bool`
+- `max_turns: int`
+- `r_traps_cap: int`
 - `bulldozer_init_parcel: int`
 - `abatteuse_init_parcel: int`
 - `init_trees_per_ray: int`
@@ -330,7 +364,11 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `duel_state: tuple[int, int, int]`
 - `hands: tuple[HandObs, ...]`
 - `rooted_tiles: tuple[tuple[int, str, str, str, str], ...]`
+- `is_v90: bool`
 - `is_v81: bool`
+- `is_v81_or_v90: bool`
+- `v9_col_flipped_mask: int`
+- `r_trap_reserve: int`
 - `depot_total_occupancy: int`
 - `foret: tuple[tuple[ParcelObs, ...], ...]`
 - `lisieres: tuple[LisiereTileObs, ...]`
@@ -382,6 +420,12 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `count_rooted_gardiens(self) -> int`
 - `count_rooted_reves(self) -> int`
 - `count_rooted_nids(self) -> int`
+- `is_col_flipped(self, col_1_6: int) -> bool`
+- `v9_active_col_tactic(self, col_1_6: int) -> str`
+- `count_r_traps_on_board(self) -> int`
+- `public_saboteurs_in_cycle_count(self) -> int`
+- `player_has_defender_in_sabotage_cycle(self, seat: int) -> bool`
+- `hand_defenders_indices(self, seat: int) -> tuple[int, ...]`
 - `is_sommeil_pattern_met(self) -> bool`
 - `is_sommeil_victory(self) -> bool`
 - `is_eveil_gardiens_pattern_met(self) -> bool`
@@ -429,6 +473,8 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `depot_insects: int`
 - `alteration_reserve: int`
 - `essaim_reserve: int`
+- `v9_col_flipped_mask: int`
+- `r_trap_reserve: int`
 - `sabotages_total_in_game: int`
 - `reshuffle_count: int`
 - `early_closure_arbres: int`
@@ -447,6 +493,13 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `clone(self) -> GameState`
 - `raw_used_bytes(self) -> bytes`
 - `get_observation(self, seat_id: int) -> PlayerObservation`
+- `is_col_flipped(self, col_1_6: int) -> bool`
+- `set_col_flipped(self, col_1_6: int, flipped: bool) -> None`
+- `flip_leftmost_unflipped_col(self) -> int | None`
+- `all_cols_flipped(self) -> bool`
+- `v9_active_col_tactic(self, col_1_6: int) -> str`
+- `count_r_traps_on_board(self) -> int`
+- `list_r_traps_on_board(self) -> list[tuple[int, int]]`
 - `record_early_closure_snapshot(self, *, tour: int, cause_code: int, arbres: int, repousse_trees: int) -> None`
 - `get_early_closure_snapshot(self) -> tuple[int, int, int, int, int] | None`
 - `get_parcel_arbres(self, r: int, p: int) -> int`
@@ -480,6 +533,9 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `clear_croc(self) -> None`
 - `get_parcel_piege(self, r: int, p: int) -> int`
 - `set_parcel_piege(self, r: int, p: int, val: int) -> None`
+- `place_r_trap(self, r: int, p: int) -> None`
+- `remove_r_trap_to_reserve(self, r: int, p: int) -> bool`
+- `move_r_trap(self, src_r: int, src_p: int, dst_r: int, dst_p: int) -> None`
 - `get_parcel_nid(self, r: int, p: int) -> tuple[int, bool]`
 - `set_parcel_nid(self, r: int, p: int, m_num: int, eclos_ce_tour: bool=False) -> None`
 - `get_nid_position(self, m_num: int) -> tuple[int, int, bool] | None`
@@ -503,7 +559,8 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `get_machine_marker_kind(self, ray: int, m_type: int) -> int`
 - `engage_machine_on_column(self, ray: int, m_type: int, col_1_6: int, marker_kind: int) -> None`
 - `move_machine_marker_column(self, ray: int, m_type: int, dst_col_1_6: int) -> None`
-- `release_machine_marker_to_discard(self, ray: int, m_type: int) -> int` — Retire le marqueur de la piste : jeton Machine/Patron vers la Défausse du tour, dé rendu à P.
+- `release_machine_marker_to_discard(self, ray: int, m_type: int) -> int` — Retire le marqueur de la piste : jeton vers Défausse du tour (V8) ou directement au sac (V9).
+- `release_machine_marker_code(self, ray: int, m_type: int) -> int` — Retire le marqueur de la piste sans toucher ni au sac ni à la défausse ; retourne le code carte.
 - `count_markers_on_column(self, col_1_6: int) -> int`
 - `remaining_bag_cards(self) -> tuple[int, ...]`
 - `set_bag_cards(self, cards: Sequence[int]) -> None`
@@ -513,6 +570,7 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `is_machine_token_boxed(self, ray: int, m_type: int) -> bool`
 - `draw_from_bag_skipping_razed(self) -> tuple[int, int]` — Pioche 1 jeton sans fouille ; écarte dans la boîte et repioche si machine d'un rayon déjà rasé (§ 5.1). Retourne `(card_code, boxed_razed_count)`.
 - `seed_sabotage_from_campement_into_bag(self, *, salt: int=0) -> bool` — Verbe officiel 'Semer au sac' : glisse 1 Sabotage disponible du Campement dans le sac opaque.
+- `return_cards_directly_to_bag(self, cards: Sequence[int]) -> int` — Remet directement un ou plusieurs jetons dans le sac opaque (V9.0, 0 défausse) et mélange.
 - `return_turn_discard_and_shuffle_bag_6_3(self, *, inject_patron: bool=False) -> int` — Remet toute la Défausse du tour dans le sac en un seul geste (+ jeton Patron fin T1) et mélange.
 - `get_player_hand(self, seat: int) -> tuple[int, int, int, int, int]`
 - `set_player_hand(self, seat: int, card: int, d1: int=0, d2: int=0, _lec: int=0, _bound: int=0) -> None`
@@ -525,6 +583,16 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `increment_patron_dismantled_this_turn(self) -> None`
 - `get_player_def_loc_raw(self, seat: int, def_idx: int) -> int`
 - `decode_def_loc(self, raw_loc: int) -> tuple[str, int, int]`
+- `hand_defenders_indices(self, seat: int) -> tuple[int, ...]`
+- `next_hand_defender_idx(self, seat: int) -> int | None`
+- `player_has_defender_in_sabotage_cycle(self, seat: int) -> bool`
+- `public_saboteurs_in_cycle_count(self) -> int`
+- `infiltrate_defender_to_bag(self, seat: int, def_idx: int) -> bool` — V9 Accalmie : glisse un Défenseur présent en forêt dans le sac opaque (max 1 par joueur).
+- `set_saboteur_drawn_to_paravent(self, owner_seat: int, def_idx: int) -> None`
+- `reset_saboteur_paravent_to_sac(self) -> None` — Remet en état `SAC` (50) tout saboteur actuellement masqué sous paravent (`51`).
+- `restore_defender_saboteur_cycle(self, owner_seat: int, def_idx: int, *, in_paravent: bool=False) -> None` — Restaure directement un Défenseur dans le cycle Sabotage (`SAC` 50 ou `PARAVENT` 51).
+- `return_saboteur_to_owner_hand(self, owner_seat: int, def_idx: int) -> None`
+- `return_one_defender_from_parcel_of_seat(self, ray: int, p: int, owner_seat: int) -> int | None`
 - `is_player_def2_definitif(self, seat: int) -> bool`
 - `set_player_def2_definitif(self, seat: int, is_definitif: bool) -> None`
 - `flip_defender2_to_definitif_in_place(self, seat: int) -> None`
@@ -630,6 +698,7 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 
 ### Constantes publiques
 
+- `CAUSE_TOUR_7: str = 'TOUR_7_ATTEINT'`
 - `CAUSE_TOUR_8: str = 'TOUR_8_ATTEINT'`
 - `CAUSE_SOMMEIL_PATRON: str = 'SOMMEIL_PATRON'`
 - `CAUSE_EVEIL_FORET: str = 'EVEIL_FORET'`

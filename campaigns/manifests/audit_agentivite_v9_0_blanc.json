@@ -1,0 +1,41 @@
+{
+  "schema_version": "9.0.0",
+  "campaign_name": "audit_agentivite_v9_0_blanc",
+  "campaign_kind": "AGENCY",
+  "description": "Audit complet sur le Cœur V9.0 scellé à Tuiles Neutres (V9.0-Blanc, 394 assises orientées 3J-6J) de la Palette de Choix dans l'Instant et de l'Agentivité Stratégique par Joueur (7 boussoles compétentes sur parties jumelles à dés et partenaires B2 constants + témoin passif B0, vérification de fin de l'hégémonie Sabotage).",
+  "mode": 4,
+  "seed": 20261210,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "ALL_394_ORIENTED_ASSISES",
+  "reps_per_assise": 1,
+  "bots": ["B2"],
+  "base_instance": {
+    "bundle_id": "ALL_NEUTRE"
+  },
+  "rules_preset": "V9_0",
+  "continue_after_early_victory": true,
+  "agency_study": {
+    "enabled": true,
+    "focus_peuples": "ALL",
+    "compasses": "ALL_7",
+    "include_passive_baseline": true,
+    "viability_drop_tol": 0.03,
+    "viability_band_centitrees": 35.0,
+    "palette_rollout_checks_per_game": 1,
+    "palette_rollouts_per_branch": 2,
+    "max_seats_per_rep": 2
+  },
+  "include_v64_ockham_audit": true,
+  "extract_remarkable_traces": {
+    "enabled": true,
+    "max_games": 10
+  },
+  "spot_resilience": {
+    "workers": 2,
+    "tasks": 1,
+    "checkpoint_every": 40
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

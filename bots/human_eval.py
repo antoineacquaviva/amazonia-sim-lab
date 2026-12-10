@@ -31,6 +31,8 @@ from engine.primitives import DecisionRequest
 from engine.state import (
     CARD_PATRON,
     CARD_SABOTAGE,
+    DEF_LOC_SABOTEUR_PARAVENT,
+    DEF_LOC_SABOTEUR_SAC,
     FACE_DEFINITIF,
     FACE_REFLEXION,
     MACHINE_ABATTEUSE,
@@ -44,7 +46,10 @@ from engine.state import (
     GameConfig,
     GameState,
     PlayerObservation,
+    is_saboteur_card,
     machine_card_code,
+    saboteur_card_code,
+    unpack_saboteur_card,
 )
 
 __all__ = (
@@ -231,13 +236,28 @@ def extract_board_state_dict(state: GameState) -> dict[str, Any]:
         "lisieres": lisieres,
         "defenders": defenders,
     }
+    if cfg.is_v90:
+        out_bs["v9_col_flipped_mask"] = state.v9_col_flipped_mask
+        out_bs["patron_figurine_ray"] = state.patron_figurine_ray
+        out_bs["r_trap_reserve"] = state.r_trap_reserve
+        out_bs["saboteurs_in_cycle"] = [
+            {
+                "seat": s,
+                "def_idx": d_i,
+                "paravent": state.get_player_def_loc_raw(s, d_i) == DEF_LOC_SABOTEUR_PARAVENT,
+            }
+            for s in range(n)
+            for d_i in (0, 1)
+            if state.get_player_def_loc_raw(s, d_i)
+            in (DEF_LOC_SABOTEUR_SAC, DEF_LOC_SABOTEUR_PARAVENT)
+        ]
     if state.post_early_victory:
         out_bs["post_early_victory"] = True
     return out_bs
 
 
 def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameState:
-    """Reconstruit un `GameState` V8 fidèle depuis un `HumanDecisionRecord` via les accesseurs publics."""
+    """Reconstruit un `GameState` V8/V9 fidèle depuis un `HumanDecisionRecord` via les accesseurs publics."""
     c_raw = record.config
     tp_raw = c_raw.get("tile_profiles", [])
     tile_profiles = tuple((str(pair[0]), str(pair[1])) for pair in tp_raw)
@@ -248,8 +268,19 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         "exp_seed": int(c_raw.get("exp_seed", 42)),
         "rep_id": int(c_raw.get("rep_id", 0)),
         "tile_profiles": tile_profiles,
+        "rules_preset": str(c_raw.get("rules_preset", "V8_0")),
         "continue_after_early_victory": bool(c_raw.get("continue_after_early_victory", False)),
     }
+    for flag_k in (
+        "v90_piste_3_tactiques",
+        "v90_reptiles_3_pieges",
+        "v90_disable_sabotage_sac",
+        "v90_patron_no_coupe_rase",
+        "v81_machines_start_p3_p4",
+        "v81_machines_start_p1_p2",
+    ):
+        if flag_k in c_raw:
+            cfg_kwargs[flag_k] = bool(c_raw[flag_k])
     cfg = GameConfig(**cfg_kwargs)
     st = GameState(cfg)
     st.setup_done = True
@@ -258,14 +289,25 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
     st.tour = int(bs.get("tour", record.tour))
     st.step = int(bs.get("step", record.step))
     st.paravents_ouverts = bool(bs.get("paravents_ouverts", False))
-    st.patron_in_game = bool(bs.get("patron_in_game", st.tour >= 2))
+    st.patron_in_game = True if cfg.is_v90 else bool(bs.get("patron_in_game", st.tour >= 2))
     st.act3_second_die_boxed = bool(bs.get("act3_second_die_boxed", st.tour >= 6))
     if bs.get("post_early_victory"):
         st.post_early_victory = True
-    if "campement_sabotage_stock" in bs:
-        st.campement_sabotage_stock = int(bs["campement_sabotage_stock"])
-    elif "depot_sabotage_stock" in bs:
-        st.campement_sabotage_stock = int(bs["depot_sabotage_stock"])
+    if cfg.is_v90:
+        st.campement_sabotage_stock = 0
+        flip_mask = int(bs.get("v9_col_flipped_mask", (1 << max(0, st.tour - 1)) - 1))
+        for c_f in range(1, TRACK_LEN + 1):
+            st.set_col_flipped(c_f, bool(flip_mask & (1 << (c_f - 1))))
+        p_ray = bs.get("patron_figurine_ray")
+        if p_ray is not None:
+            st.set_patron_figurine_at_ray(int(p_ray))
+        else:
+            st.clear_patron_figurine()
+    else:
+        if "campement_sabotage_stock" in bs:
+            st.campement_sabotage_stock = int(bs["campement_sabotage_stock"])
+        elif "depot_sabotage_stock" in bs:
+            st.campement_sabotage_stock = int(bs["depot_sabotage_stock"])
     st.set_tour_marker_tilted(bool(bs.get("tour_marker_tilted", False)))
 
     if "vigie_ray" in bs:
@@ -274,25 +316,28 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
     if bs.get("duel_parcel"):
         dp = bs["duel_parcel"]
         st.set_duel_parcel(int(dp[0]), int(dp[1]))
-    if "humain_chaman" in bs:
+    if (not cfg.is_v81_or_v90) and "humain_chaman" in bs:
         hc = bs["humain_chaman"]
         st.set_humain_chaman_archetype(0, int(hc[0]))
         st.set_humain_chaman_archetype(1, int(hc[1]))
 
     st.clear_croc()
+    if cfg.is_v90:
+        st.r_trap_reserve = cfg.r_traps_cap
     for r_idx, row in enumerate(bs.get("parcels", [])):
-        st.set_ray_personal_trap_in_reserve(
-            r_idx, not (cfg.accessories_enabled and cfg.peuples[r_idx] == "R")
-        )
+        if not cfg.is_v90:
+            st.set_ray_personal_trap_in_reserve(
+                r_idx, not (cfg.accessories_enabled and cfg.peuples[r_idx] == "R")
+            )
         for p_off, cell in enumerate(row):
             p_num = p_off + 1
             st.set_parcel_arbres_souches(r_idx, p_num, int(cell["arbres"]), int(cell["souches"]))
             st.set_parcel_insectes(r_idx, p_num, int(cell.get("insectes", 0)))
             st.set_parcel_personal_trap(r_idx, p_num, 0)
-            if int(cell.get("croc", 0)) == 1:
+            if (not cfg.is_v90) and int(cell.get("croc", 0)) == 1:
                 st.set_croc_parcel(r_idx, p_num)
             elif int(cell.get("piege_perso", cell.get("piege", 0))) == PIEGE_ACTIF:
-                if cfg.accessories_enabled and cfg.peuples[r_idx] == "R":
+                if (not cfg.is_v90) and cfg.accessories_enabled and cfg.peuples[r_idx] == "R":
                     st.set_croc_parcel(r_idx, p_num)
                 else:
                     st.set_parcel_piege(r_idx, p_num, PIEGE_ACTIF)
@@ -300,6 +345,9 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
                 st.set_parcel_piege(r_idx, p_num, PIEGE_AUCUN)
             nid_id = int(cell.get("nid_id", 0))
             st.set_parcel_nid(r_idx, p_num, nid_id, bool(cell.get("nid_active", 0)))
+
+    if cfg.is_v90 and "r_trap_reserve" in bs:
+        st.r_trap_reserve = int(bs["r_trap_reserve"])
 
     if cfg.has_insectes_peuple:
         st.essaim_reserve = max(0, cfg.v81_essaim_cap - st.count_total_insects_on_board())
@@ -332,8 +380,9 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
     for l_idx, l_pair in enumerate(bs.get("lisieres", [])):
         st.set_lisiere_tile_state(l_idx, int(l_pair[0]), 0)
 
-    for c_disc in bs.get("turn_discard_cards", []):
-        st.push_turn_discard(int(c_disc))
+    if not cfg.is_v90:
+        for c_disc in bs.get("turn_discard_cards", []):
+            st.push_turn_discard(int(c_disc))
 
     # Reconstruire le sac exact par conservation fermée des jetons
     pool: list[int] = []
@@ -349,29 +398,42 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
                 disc_copy.remove(code)
                 continue
             pool.append(code)
-    sab_circ = max(0, st.sabotages_total_in_game - st.campement_sabotage_stock)
-    for _ in range(sab_circ):
-        if CARD_SABOTAGE in disc_copy:
-            disc_copy.remove(CARD_SABOTAGE)
-        else:
-            pool.append(CARD_SABOTAGE)
-    if st.patron_in_game:
-        pat_on_track = any(
-            st.get_machine_marker_kind(r, mt) == 2
-            for r in range(cfg.n_players)
-            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-        )
-        if not pat_on_track:
-            if CARD_PATRON in disc_copy:
-                disc_copy.remove(CARD_PATRON)
+    if cfg.is_v90:
+        for sab_it in bs.get("saboteurs_in_cycle", []):
+            os_s = int(sab_it["seat"])
+            od_s = int(sab_it["def_idx"])
+            in_pv = bool(sab_it.get("paravent", False))
+            st.restore_defender_saboteur_cycle(os_s, od_s, in_paravent=in_pv)
+            pool.append(saboteur_card_code(os_s, od_s))
+        if st.patron_figurine_ray is None:
+            pool.append(CARD_PATRON)
+    else:
+        sab_circ = max(0, st.sabotages_total_in_game - st.campement_sabotage_stock)
+        for _ in range(sab_circ):
+            if CARD_SABOTAGE in disc_copy:
+                disc_copy.remove(CARD_SABOTAGE)
             else:
-                pool.append(CARD_PATRON)
+                pool.append(CARD_SABOTAGE)
+        if st.patron_in_game:
+            pat_on_track = any(
+                st.get_machine_marker_kind(r, mt) == 2
+                for r in range(cfg.n_players)
+                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+            )
+            if not pat_on_track:
+                if CARD_PATRON in disc_copy:
+                    disc_copy.remove(CARD_PATRON)
+                else:
+                    pool.append(CARD_PATRON)
 
     for s_idx, h_vals in enumerate(bs.get("hands", [])):
         c_code = int(h_vals[0])
         d1 = int(h_vals[1]) if len(h_vals) > 1 else 0
         d2 = int(h_vals[2]) if len(h_vals) > 2 else 0
         st.set_player_hand(s_idx, c_code, d1, d2)
+        if cfg.is_v90 and is_saboteur_card(c_code):
+            os_h, od_h = unpack_saboteur_card(c_code)
+            st.restore_defender_saboteur_cycle(os_h, od_h, in_paravent=True)
         if c_code in pool:
             pool.remove(c_code)
 
@@ -385,7 +447,7 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         face = int(d_item.get("face", FACE_DEFINITIF))
         if kind == "FORET":
             st.place_defender_foret(s_d, d_i, a, b, face)
-        elif kind == "DEPOT":
+        elif kind == "DEPOT" and not cfg.is_v90:
             st.place_defender_depot(s_d, d_i, face)
         elif kind == "LISIERE" and cfg.lisiere_slots:
             st.place_defender_lisiere_tile(s_d, d_i, a, face)
@@ -427,6 +489,16 @@ def record_human_decision_from_state(
         "tile_profiles": [list(pair) for pair in cfg.tile_profiles],
         "rules_preset": cfg.rules_preset,
     }
+    for flag_k in (
+        "v90_piste_3_tactiques",
+        "v90_reptiles_3_pieges",
+        "v90_disable_sabotage_sac",
+        "v90_patron_no_coupe_rase",
+        "v81_machines_start_p3_p4",
+        "v81_machines_start_p1_p2",
+    ):
+        if getattr(cfg, flag_k, False):
+            cfg_serialized[flag_k] = True
     if cfg.continue_after_early_victory:
         cfg_serialized["continue_after_early_victory"] = True
     return HumanDecisionRecord(
@@ -493,10 +565,11 @@ def rank_targets_for_bot(
     b = bot_name.upper()
     if b == "B0":
         dtype = DEC_POSE_DEFENSEUR_1 if is_first_defender else DEC_POSE_DEFENSEUR_2
+        pose_act = "POSER_DEFINITIF" if cfg.max_revision_passes <= 0 else "POSER_REFLEXION"
         req_opts: tuple[Any, ...] = (
             legal_targets
             if is_first_defender
-            else tuple(("POSER_REFLEXION", t) for t in legal_targets)
+            else tuple((pose_act, t) for t in legal_targets)
         )
         req = DecisionRequest(obs.observer_seat, dtype, req_opts, {"tour": obs.tour})
         b0_raw = BotB0.choose(obs, req, cfg)

@@ -21,6 +21,7 @@ __all__ = (
     "CAUSE_REVE_RANG_1",
     "CAUSE_SOMMEIL_AND_EVEIL",
     "CAUSE_SOMMEIL_PATRON",
+    "CAUSE_TOUR_7",
     "CAUSE_TOUR_8",
     "DEC_EFFET_TUILE",
     "HOOK_ECLOSION",
@@ -48,6 +49,7 @@ __all__ = (
     "verb_semer_au_sac",
 )
 
+CAUSE_TOUR_7: str = "TOUR_7_ATTEINT"
 CAUSE_TOUR_8: str = "TOUR_8_ATTEINT"
 CAUSE_SOMMEIL_PATRON: str = "SOMMEIL_PATRON"
 CAUSE_EVEIL_FORET: str = "EVEIL_FORET"
@@ -287,6 +289,8 @@ def verb_semer_au_sac(
     telemetry: Any | None = None,
 ) -> int:
     """Semer au sac : glisser dans le sac opaque jusqu'à `count` Sabotages du Campement (sans icône)."""
+    if state.cfg.is_v90:
+        return 0
     seeded = 0
     for idx in range(count):
         if state.seed_sabotage_from_campement_into_bag(salt=salt + idx):
@@ -306,6 +310,18 @@ def verb_glisser_reve(
     telemetry: Any | None = None,
 ) -> bool:
     """Glisser un Rêve : déplacer une tuile Rêve (et ses Défenseurs) vers une colonne libre."""
+    if state.cfg.is_v90 and src_col_1_6 == 1 and dst_col_1_6 == 0:
+        r_num = state.get_reve_num_at_col(1)
+        if r_num == 0:
+            return False
+        slot_idx = state.find_lisiere_slot_by_tile_id(f"R{r_num}")
+        if slot_idx is None:
+            return False
+        for s, d_idx in list(state.list_defenders_on_reve_case(1)):
+            state.remove_player_defender(s, d_idx)
+        state.root_tile_on_frontier(slot_idx)
+        _notify_ops(state, telemetry, 1)
+        return True
     if not (1 <= src_col_1_6 <= TRACK_LEN and 1 <= dst_col_1_6 <= TRACK_LEN):
         return False
     if state.move_reve_to_free_col(src_col_1_6, dst_col_1_6):

@@ -240,7 +240,7 @@ def build_active_core_rules(
     else:
         chassis_canonique = {
             "profil_piste": CANONICAL_PROFIL_PISTE,
-            "rules_preset": str(meta.get("rules_preset", "V8_1")),
+            "rules_preset": str(meta.get("rules_preset", "V9_0")),
             "p_max": CANONICAL_P_MAX,
             "dotation_arbres": list(CANONICAL_DOTATION),
             "arbres_par_rayon": CANONICAL_ARBRES_PAR_RAYON,
@@ -248,8 +248,7 @@ def build_active_core_rules(
             "bulldozer_init_parcel": BULLDOZER_INIT_PARCEL,
             "abatteuse_init_parcel": ABATTEUSE_INIT_PARCEL,
             "depot_cap": DEPOT_CAP,
-            "campement_sabotages": "N_AU_CAMPEMENT",
-            "piege": "PERSONNEL_ACCALMIE_SINGLE_STRIKE",
+            "piege": "PERSISTENT_REPTILES_R",
         }
 
     return {

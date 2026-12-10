@@ -16,6 +16,7 @@ from bots.belief_and_ticks import (
 )
 from engine.core_engine import (
     apply_choice,
+    apply_step2_def2,
     apply_step2_revision,
     finish_step2_to_3_1,
     list_legal_targets,
@@ -44,8 +45,11 @@ from engine.state import (
     TRACK_LEN,
     GameState,
     PlayerObservation,
+    is_saboteur_card,
     machine_card_code,
+    saboteur_card_code,
     unpack_machine_card,
+    unpack_saboteur_card,
 )
 
 __all__ = (
@@ -103,6 +107,9 @@ def determinize_state_from_obs(
         rep_id=det_rep,
         continue_after_early_victory=(cfg.continue_after_early_victory and obs.post_early_victory),
     )
+    is_v90 = cfg.is_v90
+    if is_v90:
+        det.reset_saboteur_paravent_to_sac()
 
     # 1. Reconstruire depuis `obs` seul le multi-ensemble exact des jetons non encore visibles sur la piste / Défausse
     disc = list(obs.turn_discard_cards)
@@ -119,23 +126,32 @@ def determinize_state_from_obs(
                 continue
             remaining_pool.append(code)
 
-    for _ in range(obs.sabotage_in_circulation):
-        if CARD_SABOTAGE in disc:
-            disc.remove(CARD_SABOTAGE)
-        else:
-            remaining_pool.append(CARD_SABOTAGE)
-
-    if obs.patron_in_game:
-        patron_on_track = any(
-            obs.machine_marker_kind(r, mt) == 2
-            for r in range(n)
-            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-        )
-        if not patron_on_track:
-            if CARD_PATRON in disc:
-                disc.remove(CARD_PATRON)
+    patron_bag_only: list[int] = []
+    if is_v90:
+        for os_i in range(n):
+            for od_i in (0, 1):
+                if obs.player_def_loc_public(os_i, od_i)[0] == "SABOTAGE_SAC":
+                    remaining_pool.append(saboteur_card_code(os_i, od_i))
+        if obs.patron_figurine_ray is None and CARD_PATRON not in excluded_other_cards:
+            patron_bag_only.append(CARD_PATRON)
+    else:
+        for _ in range(obs.sabotage_in_circulation):
+            if CARD_SABOTAGE in disc:
+                disc.remove(CARD_SABOTAGE)
             else:
-                remaining_pool.append(CARD_PATRON)
+                remaining_pool.append(CARD_SABOTAGE)
+
+        if obs.patron_in_game:
+            patron_on_track = any(
+                obs.machine_marker_kind(r, mt) == 2
+                for r in range(n)
+                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+            )
+            if not patron_on_track:
+                if CARD_PATRON in disc:
+                    disc.remove(CARD_PATRON)
+                else:
+                    remaining_pool.append(CARD_PATRON)
 
     for c_ex in excluded_other_cards:
         if c_ex in remaining_pool:
@@ -153,6 +169,9 @@ def determinize_state_from_obs(
             unknown_seats.append(s)
             continue
         det.set_player_hand(s, h.card, h.d1 or 0, h.d2 or 0)
+        if is_v90 and is_saboteur_card(h.card):
+            os_k, od_k = unpack_saboteur_card(h.card)
+            det.set_saboteur_drawn_to_paravent(os_k, od_k)
         if h.card in remaining_pool:
             remaining_pool.remove(h.card)
 
@@ -195,6 +214,8 @@ def determinize_state_from_obs(
                 w = 1.0
             elif c_code == CARD_SABOTAGE:
                 w = sab_weight
+            elif is_saboteur_card(c_code):
+                w = 1.15 if infer_ally_signals else 1.0
             elif c_code == CARD_PATRON:
                 w = 1.0
             else:
@@ -221,13 +242,20 @@ def determinize_state_from_obs(
             c_draw = keyed_pool[cursor_k][2]
             cursor_k += 1
             d1 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2)
-            has_second_die = (not is_act3) or (cfg.accessories_enabled and cfg.peuples[s] == "O")
+            has_second_die = (
+                bool(cfg.accessories_enabled and cfg.peuples[s] == "O")
+                if is_v90
+                else ((not is_act3) or (cfg.accessories_enabled and cfg.peuples[s] == "O"))
+            )
             d2 = (
                 roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2 + 1)
                 if has_second_die
                 else 0
             )
             det.set_player_hand(s, c_draw, d1, d2)
+            if is_v90 and is_saboteur_card(c_draw):
+                os_d, od_d = unpack_saboteur_card(c_draw)
+                det.set_saboteur_drawn_to_paravent(os_d, od_d)
 
         for rem_idx in range(cursor_k, len(keyed_pool)):
             leftover_for_bag.append(keyed_pool[rem_idx][2])
@@ -235,7 +263,7 @@ def determinize_state_from_obs(
         leftover_for_bag.extend(drawable_for_hands)
 
     # 5. Mélanger déterministement le sac restant depuis `det_seed`, `det_rep` (zéro dépendance à l'ordre secret réel !)
-    bag_all = leftover_for_bag + bag_only_razed
+    bag_all = leftover_for_bag + bag_only_razed + patron_bag_only
     shuffled_bag = shuffle_deterministic(
         bag_all, det_seed, det_rep, SRC_MACHINE_SHUFFLE, obs.tour, det_idx + 17
     )
@@ -272,7 +300,7 @@ def evaluate_turn_state_trees(state: GameState) -> float:
         repousse_trees += float(min(quotas[r], state.total_souches_rayon(r)))
 
     # 2. Actifs défensifs présents sur le plateau (Nids, Rêves, Gardiens, Pièges, Insectes, Altérations, Duel)
-    rem_turns = max(0, 8 - state.tour + (1 if state.step < STEP_6_2_BILAN else 0))
+    rem_turns = max(0, cfg.max_turns - state.tour + (1 if state.step < STEP_6_2_BILAN else 0))
     if rem_turns == 0:
         return max(0.0, min(total_cap, standing_trees + repousse_trees))
 
@@ -290,20 +318,23 @@ def evaluate_turn_state_trees(state: GameState) -> float:
     insects_board = state.count_total_insects_on_board()
     alterations_on_m = state.count_alterations_on_machines()
     has_duel = state.get_duel_state()[0] != DUEL_NONE
+    sab_cycle_bonus = (0.50 * state.public_saboteurs_in_cycle_count()) if cfg.is_v90 else 0.0
 
     assets_bonus = (
         0.55 * traps_board
         + 0.30 * insects_board
-        + (0.42 if cfg.is_v81 else 0.60) * alterations_on_m
+        + (0.42 if cfg.is_v81_or_v90 else 0.60) * alterations_on_m
         + (0.35 if has_duel else 0.0)
+        + sab_cycle_bonus
         + 0.45 * active_nids * min(3, rem_turns)
         + 0.50 * active_reves * min(3, rem_turns)
         + 0.30 * active_gardiens
     )
 
-    # 3. Attrition résiduelle attendue des machines encore en jeu (plus forte si pos >= 4 et aux Tours 6–8)
+    # 3. Attrition résiduelle attendue des machines encore en jeu (plus forte si pos >= 4 et en Finale)
     expected_loss = 0.0
-    act3_turns = max(0, min(3, 8 - max(5, state.tour - 1)))
+    fin_start_prev = 4 if cfg.is_v90 else 5
+    act3_turns = max(0, min(rem_turns, cfg.max_turns - max(fin_start_prev, state.tour - 1)))
     act12_turns = max(0, rem_turns - act3_turns)
     per_machine_rate = (0.20 * act12_turns + 0.34 * act3_turns) / max(1.0, float(n) * 0.5)
     for r in range(n):
@@ -367,7 +398,10 @@ def evaluate_gardien_reve_candidates_crn(
     base_vals: list[float] = []
     for w in worlds:
         sim_b = w.clone()
-        apply_step2_revision(sim_b, seat, ("DEPLACER_DEFINITIF", norm_base))
+        if sim_b.cfg.is_v90:
+            apply_step2_def2(sim_b, seat, ("POSER_DEFINITIF", norm_base))
+        else:
+            apply_step2_revision(sim_b, seat, ("DEPLACER_DEFINITIF", norm_base))
         finish_step2_to_3_1(sim_b)
         base_vals.append(rollout_end_of_turn_trees(sim_b, chooser=chooser))
 
@@ -376,7 +410,10 @@ def evaluate_gardien_reve_candidates_crn(
         acc_diff = 0.0
         for idx_w, w in enumerate(worlds):
             sim_c = w.clone()
-            apply_step2_revision(sim_c, seat, ("DEPLACER_DEFINITIF", norm_c))
+            if sim_c.cfg.is_v90:
+                apply_step2_def2(sim_c, seat, ("POSER_DEFINITIF", norm_c))
+            else:
+                apply_step2_revision(sim_c, seat, ("DEPLACER_DEFINITIF", norm_c))
             finish_step2_to_3_1(sim_c)
             v_c = rollout_end_of_turn_trees(sim_c, chooser=chooser)
             acc_diff += v_c - base_vals[idx_w]
@@ -396,7 +433,7 @@ def arbitrate_step2_gardien_reve_crn(
     """Arbitre par courts rollouts CRN isolés un basculement Forêt <-> Rêve/Lisière compétitif en fin de 2.2."""
     from bots.b2_economy import score_target_b2_trees
 
-    if state.step != STEP_2_2_DEF2 or n_rollouts <= 0:
+    if state.step != STEP_2_2_DEF2 or n_rollouts <= 0 or state.cfg.max_revision_passes <= 0:
         return 0
     cfg = state.cfg
     moves = 0

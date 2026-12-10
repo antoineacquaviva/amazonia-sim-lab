@@ -272,7 +272,7 @@ def test_balanced_neighbor_circles_cover_all_15_edges_equitably_for_all_n() -> N
 def test_machine_deck_shuffle_preserves_relative_order_when_sabotage_inserted() -> None:
     """Semer au sac conserve le multi-ensemble exact et écarter un rayon rasé préserve l'ordre relatif."""
     for seed in range(40):
-        cfg = GameConfig(n_players=4, mode=2, exp_seed=5000 + seed, rep_id=seed)
+        cfg = GameConfig(n_players=4, mode=2, exp_seed=5000 + seed, rep_id=seed, rules_preset="V8_1")
         s0 = GameState(cfg)
         base_bag = list(s0.remaining_bag_cards())
         assert len(base_bag) == 8  # 8 machines, 0 Sabotage initial au sac en V8.1 (N=4 au Campement)

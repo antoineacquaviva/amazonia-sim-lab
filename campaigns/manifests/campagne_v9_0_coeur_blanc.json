@@ -1,0 +1,51 @@
+{
+  "schema_version": "9.0.0",
+  "campaign_name": "campagne_v9_0_coeur_blanc",
+  "description": "Campagne intégrale du Cœur V9.0 scellé à Tuiles Neutres (V9.0-Blanc : 30 tuiles sans texte recto, 7 tours sur 6 tuiles Colonne évolutives, Patron dès T1, Défenseurs saboteurs au sac, 2 Pièges R, Piste des Gardiens 3×2 Parade/Furtivité/Entraide) sur les 394 assises orientées (197 paires chirales 3J-6J), Double Horizon T7, B0..B3, postures B2 / B_COURSE / B_PREPA, ablations CRN, 6 sondes V9_S1..V9_S6 et matrice Pré-Chantier Tuiles",
+  "mode": 4,
+  "seed": 20261210,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "ALL_394_ORIENTED_ASSISES",
+  "reps_per_assise": 8,
+  "bots": ["B0", "B1", "B2", "B_COURSE", "B_PREPA", "B2_OPEN", "B3"],
+  "base_instance": {
+    "bundle_id": "ALL_NEUTRE"
+  },
+  "rules_preset": "V9_0",
+  "continue_after_early_victory": true,
+  "b3_config": {
+    "reps_cap_per_table": 1,
+    "n_determinizations": 2,
+    "max_determinizations": 2,
+    "max_candidates": 3,
+    "horizon_turns": 1
+  },
+  "referentiel_v80": {
+    "enabled": true,
+    "include_postures": true,
+    "include_surgical_ablations": true,
+    "include_b0_b1_b3_ladder": true,
+    "include_probes": true,
+    "include_dilemma_scan": true,
+    "ablation_reps_cap": 1,
+    "probe_reps_cap": 2,
+    "gardien_reve_rollouts": 0,
+    "dilemma_rollouts": 1,
+    "max_dilemmas_per_game": 2
+  },
+  "include_full_tile_metrics": true,
+  "include_v6_audit_blocks": true,
+  "include_v64_ockham_audit": true,
+  "extract_remarkable_traces": {
+    "enabled": true,
+    "max_games": 18
+  },
+  "spot_resilience": {
+    "workers": 2,
+    "tasks": 1,
+    "checkpoint_every": 30
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

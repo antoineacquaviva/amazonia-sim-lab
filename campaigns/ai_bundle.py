@@ -241,21 +241,36 @@ def write_ai_analysis_bundle(
     generated_at = str(digest.get("generated_at_utc") or "").strip()
     analysis_questions = _detect_analysis_questions(digest, stage_digests)
 
+    rules_preset_s = str(manifest.get("rules_preset") or "V9_0").upper()
+    is_v90 = rules_preset_s == "V9_0"
+    rules_ver = "9.0.0" if is_v90 else ("8.1.0" if rules_preset_s == "V8_1" else "8.0.0")
+    exp_attachments = (
+        [
+            "docs/sources_v9/regles_coeur_v9_0.md",
+            "docs/sources_v9/referentiel_evaluation_v9_0.md",
+        ]
+        if is_v90
+        else [
+            "docs/sources_v8/regles_coeur_v8_1.md",
+            "docs/sources_v8/referentiel_evaluation_v8_1.md",
+        ]
+    )
     campaign_brief: dict[str, Any] = {
         "campaign_name": slug,
         "description": description,
         "generated_at_utc": generated_at,
-        "rules_version": "8.1.0",
-        "rules_preset": str(manifest.get("rules_preset") or "V8_1"),
-        "expected_rules_attachments": [
-            "docs/sources_v8/regles_coeur_v8_1.md",
-            "docs/sources_v8/referentiel_evaluation_v8_1.md",
-        ],
+        "rules_version": rules_ver,
+        "rules_preset": rules_preset_s,
+        "expected_rules_attachments": exp_attachments,
         "experimental_protocol": {
             "chassis": "P5_12233 (1-2-2-3-3), départ Bulldozer P2 / Abatteuse P3",
             "tiles_mode": "Mode 4 ALL_NEUTRE (30 emplacements sans texte recto, icônes & Repousses conservées)",
             "tables": "394 assises orientées (197 paires chirales de 3 à 6 joueurs)",
-            "dual_horizon": "Horizon Édité (fin réelle T1–T8) vs Horizon Tour 8 (prolongation mécanique T8)",
+            "dual_horizon": (
+                "Horizon Édité (fin réelle T1–T7) vs Horizon Tour 7 (prolongation mécanique T7)"
+                if is_v90
+                else "Horizon Édité (fin réelle T1–T8) vs Horizon Tour 8 (prolongation mécanique T8)"
+            ),
             "paired_design": "CRN (graines/dés/sac appariés) & intervalles de confiance à 95 % groupés par assise (CR1)",
         },
         "analysis_questions": analysis_questions,
@@ -267,7 +282,7 @@ def write_ai_analysis_bundle(
     json_path = target_dir / json_filename
 
     json_payload: dict[str, Any] = {
-        "schema_version": "8.1.0",
+        "schema_version": rules_ver,
         "bundle_format": "amazonia_ai_analysis_bundle_v1",
         "campaign_name": slug,
         "generated_at_utc": generated_at,
@@ -283,11 +298,11 @@ def write_ai_analysis_bundle(
     json_path.write_text(json_text, encoding="utf-8", newline="\n")
 
     md_lines: list[str] = [
-        f"# Dossier d'Analyse IA — Campagne `{slug}` (`V8.1`)",
+        f"# Dossier d'Analyse IA — Campagne `{slug}` (`{rules_preset_s}`)",
         "",
         "## Pièces jointes recommandées pour l'IA analyste",
-        "- **`docs/sources_v8/regles_coeur_v8_1.md`** (règles complètes du Cœur V8.1)",
-        "- **`docs/sources_v8/referentiel_evaluation_v8_1.md`** (critères d'évaluation & cibles V8.1)",
+        f"- **`{exp_attachments[0]}`** (règles complètes du Cœur {rules_preset_s})",
+        f"- **`{exp_attachments[1]}`** (critères d'évaluation & cibles {rules_preset_s})",
         f"- **`{json_filename}`** (100 % des données brutes agrégées non tronquées de cette campagne)",
         "",
         "## 1. Objectif & Protocole de la campagne",
@@ -296,7 +311,11 @@ def write_ai_analysis_bundle(
         f"- **Généré (UTC)** : `{generated_at}`",
         f"- **Socle de règles** : `{campaign_brief['rules_preset']}` (`{campaign_brief['rules_version']}`)",
         "- **Châssis & Tuiles** : `P5_12233` (`1-2-2-3-3`, Bulldozer P2 / Abatteuse P3), `Mode 4 ALL_NEUTRE` (icônes et Repousses conservées, zéro texte recto).",
-        "- **Plan statistique** : `394` assises orientées (`197` paires chirales 3J–6J), Double Horizon (Édité vs Tour 8), appariement strict CRN et IC 95 % groupés par assise.",
+        (
+            "- **Plan statistique** : `394` assises orientées (`197` paires chirales 3J–6J), Double Horizon (Édité vs Tour 7), appariement strict CRN et IC 95 % groupés par assise."
+            if is_v90
+            else "- **Plan statistique** : `394` assises orientées (`197` paires chirales 3J–6J), Double Horizon (Édité vs Tour 8), appariement strict CRN et IC 95 % groupés par assise."
+        ),
         "",
         "## 2. Questions d'analyse attendues",
     ]

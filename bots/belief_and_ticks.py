@@ -49,8 +49,10 @@ from engine.state import (
     PlayerObservation,
     bonus_draws_for_tour,
     col_advances_towards_heart,
+    is_saboteur_card,
     machine_card_code,
     unpack_machine_card,
+    v9_tactic_advances_towards_heart,
 )
 
 __all__ = (
@@ -269,10 +271,30 @@ class OpenPreRevealSummary:
     own_altered_cancelled: bool
 
 
+def _col_advances_obs(obs: PlayerObservation, cfg: GameConfig, col_1_6: int) -> bool:
+    if cfg.is_v90:
+        return v9_tactic_advances_towards_heart(obs.v9_active_col_tactic(col_1_6))
+    return col_advances_towards_heart(col_1_6)
+
+
 def _public_unseen_bag_and_hands_pool(obs: PlayerObservation) -> list[int]:
     """Reconstruit exactement le multi-ensemble des jetons présents dans `(sac ∪ paravents fermés)`."""
     n = obs.n_players
     pool: list[int] = []
+    if obs.cfg.is_v90:
+        for r in range(n):
+            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                if obs.is_machine_token_boxed(r, mt):
+                    continue
+                if obs.machine_marker_kind(r, mt) == 1:  # MARKER_MACHINE_TOKEN sur la piste
+                    continue
+                pool.append(machine_card_code(r, mt))
+        for _ in range(obs.public_saboteurs_in_cycle_count()):
+            pool.append(CARD_SABOTAGE)
+        if obs.patron_figurine_ray is None:
+            pool.append(CARD_PATRON)
+        return pool
+
     disc = list(obs.turn_discard_cards)
 
     for r in range(n):
@@ -313,7 +335,7 @@ def _public_unseen_bag_and_hands_pool(obs: PlayerObservation) -> list[int]:
 def extract_open_pre_reveal_attacks(
     obs: PlayerObservation, cfg: GameConfig
 ) -> OpenPreRevealSummary:
-    """Résout exactement les mains ouvertes `0..N-1`, Le Patron (Acte 2 / Acte 3) et le sac restant avant Temps 1."""
+    """Résout exactement les mains ouvertes `0..N-1`, Le Patron et le sac restant avant Temps 1."""
     n = obs.n_players
     own_seat = obs.observer_seat
     remaining_bag = _public_unseen_bag_and_hands_pool(obs)
@@ -324,10 +346,15 @@ def extract_open_pre_reveal_attacks(
     own_altered_cancelled = False
     revealed_machines: set[tuple[int, int]] = set()
     seat_o = cfg.seat_of_peuple("O")
+    no_blank = cfg.is_v81_or_v90
 
     for s in range(n):
         h = obs.hand_of(s)
         if not h.has_card or h.card is None or h.card == CARD_NONE:
+            continue
+        if cfg.is_v90 and is_saboteur_card(h.card):
+            if CARD_SABOTAGE in remaining_bag:
+                remaining_bag.remove(CARD_SABOTAGE)
             continue
         if h.card in remaining_bag:
             remaining_bag.remove(h.card)
@@ -341,7 +368,7 @@ def extract_open_pre_reveal_attacks(
             if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
                 continue
             if obs.machine_is_etouffee(r_m, mt_m) or (
-                (not cfg.is_v81) and obs.machine_has_alteration(r_m, mt_m)
+                (not no_blank) and obs.machine_has_alteration(r_m, mt_m)
             ):
                 if s == own_seat:
                     own_altered_cancelled = True
@@ -350,7 +377,7 @@ def extract_open_pre_reveal_attacks(
                 # O choisira son meilleur dé à l'ouverture (préférer Rêve à capacité d'étouffement active ou colonne non-marche)
                 col_m = (
                     h.d2
-                    if (obs.reve_choke_capacity(h.d2) > 0 or not col_advances_towards_heart(h.d2))
+                    if (obs.reve_choke_capacity(h.d2) > 0 or not _col_advances_obs(obs, cfg, h.d2))
                     else h.d1
                 )
             else:
@@ -359,7 +386,10 @@ def extract_open_pre_reveal_attacks(
                 entries_by_rank[col_m - 1].append((s, h.card, r_m, mt_m, pos_m, st_m, 0))
 
     insp_prob = [0.0] * n
-    if patron_seat is not None and not obs.is_ray_razed(patron_seat):
+    if cfg.is_v90:
+        if obs.patron_figurine_ray is not None and not obs.is_ray_razed(obs.patron_figurine_ray):
+            insp_prob[obs.patron_figurine_ray] = 1.0
+    elif patron_seat is not None and not obs.is_ray_razed(patron_seat):
         insp_prob[patron_seat] = 1.0
         hp = obs.hand_of(patron_seat)
         d1_p = hp.d1 or 1
@@ -379,7 +409,7 @@ def extract_open_pre_reveal_attacks(
             if (
                 st_p == MACHINE_STATUS_RETIRED
                 or pos_p <= 0
-                or ((not cfg.is_v81) and obs.machine_has_alteration(patron_seat, mt_p))
+                or ((not no_blank) and obs.machine_has_alteration(patron_seat, mt_p))
             ):
                 continue
             c_p = machine_card_code(patron_seat, mt_p)
@@ -409,7 +439,7 @@ def build_belief_summary(
     *,
     infer_ally_signals: bool = True,
 ) -> BeliefSummary:
-    """Infère la carte bayésienne V8 des menaces et signaux uniquement depuis `obs` (mémoïsée)."""
+    """Infère la carte bayésienne V8/V9 des menaces et signaux uniquement depuis `obs` (mémoïsée)."""
     cache_key = (obs, cfg, bool(infer_ally_signals))
     cached = _BELIEF_CACHE.get(cache_key)
     if cached is not None:
@@ -431,8 +461,14 @@ def _compute_belief_summary_uncached(
     own_seat = obs.observer_seat
     own_hand = obs.hand_of(own_seat)
     seat_o = cfg.seat_of_peuple("O")
+    no_blank = cfg.is_v81_or_v90
+    is_v90 = cfg.is_v90
 
-    drew_sab = (not own_hand.has_card) or (own_hand.card == CARD_SABOTAGE)
+    drew_sab = (
+        (not own_hand.has_card)
+        or (own_hand.card == CARD_SABOTAGE)
+        or (is_v90 and own_hand.card is not None and is_saboteur_card(own_hand.card))
+    )
     own_cancelled = False
     own_cancel_prob = 0.0
 
@@ -445,6 +481,8 @@ def _compute_belief_summary_uncached(
     reve_prob = [0.0] * TRACK_LEN
     col_machines = [0.0] * TRACK_LEN
     insp_prob = [0.0] * n
+    if is_v90 and obs.patron_figurine_ray is not None and not obs.is_ray_razed(obs.patron_figurine_ray):
+        insp_prob[obs.patron_figurine_ray] = 1.0
 
     # Signaux coopératifs alliés (chantiers 1/2 et Campement 1/2 ouverts par d'autres joueurs)
     own_l1 = obs.player_def1_lisiere_slot(own_seat)
@@ -461,13 +499,17 @@ def _compute_belief_summary_uncached(
         1 if obs.player_def2_on_depot(own_seat) else 0
     )
     depot_signals = (
-        1
-        if (
-            obs.campement_sabotage_stock > 0
-            and obs.depot_total_occupancy == 1
-            and own_on_depot == 0
+        0
+        if is_v90
+        else (
+            1
+            if (
+                obs.campement_sabotage_stock > 0
+                and obs.depot_total_occupancy == 1
+                and own_on_depot == 0
+            )
+            else 0
         )
-        else 0
     )
     own_r1 = obs.player_def1_reve_case(own_seat)
     own_r2 = obs.player_def2_reve_case(own_seat)
@@ -498,7 +540,7 @@ def _compute_belief_summary_uncached(
         if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
             return 0.0
         if obs.machine_is_etouffee(m_ray, m_type) or (
-            (not cfg.is_v81) and obs.machine_has_alteration(m_ray, m_type)
+            (not no_blank) and obs.machine_has_alteration(m_ray, m_type)
         ):
             return 0.0
 
@@ -509,7 +551,7 @@ def _compute_belief_summary_uncached(
             reve_prob[col_idx] = min(1.0, reve_prob[col_idx] + prob)
             if apply_reve_choke:
                 choke_cap = obs.reve_choke_capacity(col_1_6)
-                if cfg.is_v81:
+                if no_blank:
                     if choke_cap >= 1:
                         eff_prob = prob * 0.12
                 else:
@@ -525,25 +567,31 @@ def _compute_belief_summary_uncached(
             return 0.0
         t_ray, t_p, seuil, started_dr, t_is_dr = res
 
-        # En V8.0 uniquement : frappe à blanc possible ; zéro frappe à blanc en V8.1
-        if (not cfg.is_v81) and m_type == MACHINE_ABATTEUSE and obs.parcel_arbres(t_ray, t_p) == 0 and not t_is_dr:
+        # En V8.0 uniquement : frappe à blanc possible ; zéro frappe à blanc en V8.1/V9.0
+        if (not no_blank) and m_type == MACHINE_ABATTEUSE and obs.parcel_arbres(t_ray, t_p) == 0 and not t_is_dr:
             return 0.0
 
         idx = t_ray * MAX_P + (t_p - 1)
         strike_prob[idx] = min(3.0, strike_prob[idx] + eff_prob)
         seuil_sum[idx] += eff_prob * float(seuil)
         seuil_w[idx] += eff_prob
-        if m_type == MACHINE_BULLDOZER or t_is_dr:
+        patron_coupe_rase = (
+            is_v90
+            and obs.patron_figurine_ray == t_ray
+            and obs.parcel_arbres(t_ray, t_p) >= 1
+            and not cfg.v90_patron_no_coupe_rase
+        )
+        if m_type == MACHINE_BULLDOZER or t_is_dr or patron_coupe_rase:
             bulldo_prob[idx] = min(1.5, bulldo_prob[idx] + eff_prob)
-        is_alt_v81 = cfg.is_v81 and obs.machine_has_alteration(m_ray, m_type)
-        if t_is_dr:
+        is_alt = no_blank and obs.machine_has_alteration(m_ray, m_type)
+        if t_is_dr or patron_coupe_rase:
             coupe_rase_prob[idx] = min(2.0, coupe_rase_prob[idx] + eff_prob)
             adv_or_cr_prob[idx] = min(2.0, adv_or_cr_prob[idx] + eff_prob)
-        elif (not is_alt_v81) and col_advances_towards_heart(col_1_6) and not started_dr:
+        elif (not is_alt) and _col_advances_obs(obs, cfg, col_1_6) and not started_dr:
             adv_or_cr_prob[idx] = min(2.0, adv_or_cr_prob[idx] + 0.65 * eff_prob)
         return eff_prob
 
-    # Cas 1 : Après l'Engagement (Étape 4 Temps 2..Étape 6) — lire directement les marqueurs posés sur la piste !
+    # Cas 1 : Après l'Engagement (Étape 4 Temps 2..Étape 5/6) — lire directement les marqueurs posés sur la piste !
     if obs.paravents_ouverts and obs.step > STEP_4_1_ENGAGEMENT:
         p_sab_post = 0.0
         for r_i in range(n):
@@ -590,7 +638,7 @@ def _compute_belief_summary_uncached(
                 _accumulate_machine_col_strike(r_m, mt_m, col_1_6, 1.0, apply_reve_choke=False)
 
         rem_bag = open_pre.remaining_bag_after_cas_a
-        n_bonus = bonus_draws_for_tour(obs.tour)
+        n_bonus = 0 if is_v90 else bonus_draws_for_tour(obs.tour)
         if rem_bag and n_bonus > 0:
             if cfg.is_v81:
                 avail_bag_m = [
@@ -624,12 +672,16 @@ def _compute_belief_summary_uncached(
             if h.card is None:
                 unknown_seats.append(s)
                 continue
+            if is_v90 and is_saboteur_card(h.card):
+                if CARD_SABOTAGE in pool:
+                    pool.remove(CARD_SABOTAGE)
+                continue
             if h.card in pool:
                 pool.remove(h.card)
             if 1 <= h.card <= 12:
                 rm, mt = unpack_machine_card(h.card)
                 known_machines.add((rm, mt))
-                if (not cfg.is_v81) and obs.machine_has_alteration(rm, mt):
+                if (not no_blank) and obs.machine_has_alteration(rm, mt):
                     if s == own_seat:
                         own_cancelled = True
                         own_cancel_prob = 1.0
@@ -637,9 +689,11 @@ def _compute_belief_summary_uncached(
                 if s == seat_o and h.d1 is not None and h.d2 is not None:
                     # O évalue son meilleur des 2 dés
                     d_a, d_b = h.d1, h.d2
+                    adv_a = _col_advances_obs(obs, cfg, d_a)
+                    adv_b = _col_advances_obs(obs, cfg, d_b)
                     pref = (
                         d_b
-                        if (obs.reve_choke_capacity(d_b) > 0 or (col_advances_towards_heart(d_a) and not col_advances_towards_heart(d_b)))
+                        if (obs.reve_choke_capacity(d_b) > 0 or (adv_a and not adv_b))
                         else d_a
                     )
                     exec_p = _accumulate_machine_col_strike(rm, mt, pref, 1.0)
@@ -649,7 +703,7 @@ def _compute_belief_summary_uncached(
                 if s == own_seat and exec_p < 0.25:
                     own_cancelled = exec_p <= 1e-6
                     own_cancel_prob = 1.0 - exec_p
-            elif h.card == CARD_PATRON:
+            elif (not is_v90) and h.card == CARD_PATRON:
                 # Le joueur `s` détient Le Patron sous son paravent !
                 insp_prob[s] = 1.0
                 d1_p = h.d1 or 1
@@ -665,9 +719,16 @@ def _compute_belief_summary_uncached(
                     if c_code in pool:
                         _accumulate_machine_col_strike(s, mt_p, cp, max(0.35, p_avail))
 
-        denom = max(1, len(pool))
         sab_rem = sum(1 for c in pool if c == CARD_SABOTAGE)
-        patron_rem = 1 if CARD_PATRON in pool else 0
+        unseen_machine_codes = [c for c in pool if 1 <= c <= 12]
+        if is_v90:
+            # En V9.0, Le Patron n'est JAMAIS sous un paravent fermé et il y a 0 tirage bonus :
+            # l'urne des paravents fermés ne contient que les machines et Saboteurs non vus.
+            patron_rem = 0
+            denom = max(1, len(unseen_machine_codes) + sab_rem)
+        else:
+            patron_rem = 1 if CARD_PATRON in pool else 0
+            denom = max(1, len(pool))
         p_sab_prior = float(sab_rem) / float(denom)
 
         coop_ev = min(3, lis_signals + depot_signals) if infer_ally_signals else 0
@@ -679,10 +740,10 @@ def _compute_belief_summary_uncached(
             p_sab_post = p_sab_prior
 
         n_unk = len(unknown_seats)
-        n_bonus = bonus_draws_for_tour(obs.tour)
-        # Loi des dés d'un joueur adverse inconnu (T1–T5 : min(2d6), T6–T8 : 1d6 uniforme ; O : 2d6 choisi)
+        n_bonus = 0 if is_v90 else bonus_draws_for_tour(obs.tour)
+        # Loi des dés d'un joueur adverse inconnu (V9 : 1d6 uniforme T1..T7 sauf O 2d6 ; V8 : min(2d6) T1..T5, 1d6 T6..T8)
         unk_has_o = (seat_o is not None) and (seat_o in unknown_seats)
-        base_player_probs = _UNIFORM_1D6_PROBS if obs.tour >= 6 else _MIN_2D6_PROBS
+        base_player_probs = _UNIFORM_1D6_PROBS if (is_v90 or obs.tour >= 6) else _MIN_2D6_PROBS
         if unk_has_o and n_unk >= 1:
             w_o = 1.0 / float(n_unk)
             player_col_probs = tuple(
@@ -700,55 +761,60 @@ def _compute_belief_summary_uncached(
             else None
         )
 
-        # Probabilité d'inspection Le Patron sur les sièges inconnus
-        if patron_rem > 0 and n_unk > 0:
+        # Probabilité d'inspection Le Patron sur les sièges inconnus (V8 uniquement ; V9 déjà public)
+        if (not is_v90) and patron_rem > 0 and n_unk > 0:
             p_ally_has_patron = min(1.0, float(n_unk) / float(denom))
             per_ally_pat = p_ally_has_patron / float(n_unk)
             for s_u in unknown_seats:
                 if not obs.is_ray_razed(s_u):
                     insp_prob[s_u] = per_ally_pat
 
-        # Contributions des machines encore dans `pool` (tirées par un allié inconnu OU par les tirages bonus 1b OU par Le Patron)
-        unseen_machine_codes = [c for c in pool if 1 <= c <= 12]
+        # Contributions des machines encore dans `pool`
         m_rem = max(1, len(unseen_machine_codes))
         expected_non_sab_ally_draws = float(n_unk) * max(0.0, 1.0 - p_sab_post)
-        p_drawn_by_ally_base = min(0.92, expected_non_sab_ally_draws / float(m_rem + patron_rem))
-        rem_after_allies = max(1.0, float(denom - n_unk))
-        if cfg.is_v81:
-            sum_rem_avail = max(
-                1.0,
-                sum(
-                    max(
-                        0.0,
-                        1.0
-                        - p_drawn_by_ally_base
-                        - (
-                            insp_prob[unpack_machine_card(cx)[0]] * 0.75
-                            if unpack_machine_card(cx)[0] in unknown_seats
-                            else 0.0
-                        ),
-                    )
-                    for cx in unseen_machine_codes
-                ),
-            )
-            p_bonus_per_rem = min(1.0, float(n_bonus) / sum_rem_avail)
+        if is_v90:
+            p_drawn_by_ally_base = min(1.0, expected_non_sab_ally_draws / float(m_rem))
+            p_bonus_per_rem = 0.0
+            rem_after_allies = 1.0
         else:
-            p_bonus_per_rem = min(0.85, float(n_bonus) / rem_after_allies)
+            p_drawn_by_ally_base = min(0.92, expected_non_sab_ally_draws / float(m_rem + patron_rem))
+            rem_after_allies = max(1.0, float(denom - n_unk))
+            if cfg.is_v81:
+                sum_rem_avail = max(
+                    1.0,
+                    sum(
+                        max(
+                            0.0,
+                            1.0
+                            - p_drawn_by_ally_base
+                            - (
+                                insp_prob[unpack_machine_card(cx)[0]] * 0.75
+                                if unpack_machine_card(cx)[0] in unknown_seats
+                                else 0.0
+                            ),
+                        )
+                        for cx in unseen_machine_codes
+                    ),
+                )
+                p_bonus_per_rem = min(1.0, float(n_bonus) / sum_rem_avail)
+            else:
+                p_bonus_per_rem = min(0.85, float(n_bonus) / rem_after_allies)
 
         for c_u in unseen_machine_codes:
             r_u, mt_u = unpack_machine_card(c_u)
             p_ally = p_drawn_by_ally_base
             if vigie_boost_ray == r_u:
                 p_ally = min(0.96, p_ally * 1.35)
-            # Contribution Patron allié sur `r_u`
-            p_pat_u = insp_prob[r_u] * 0.75 if r_u in unknown_seats else 0.0
-            if cfg.is_v81:
+            p_pat_u = 0.0 if is_v90 else (insp_prob[r_u] * 0.75 if r_u in unknown_seats else 0.0)
+            if is_v90:
+                p_drawn_by_bonus = 0.0
+            elif cfg.is_v81:
                 p_drawn_by_bonus = max(0.0, 1.0 - p_ally - p_pat_u) * p_bonus_per_rem
             else:
                 p_drawn_by_bonus = min(0.85, (1.0 - p_drawn_by_ally_base) * (float(n_bonus) / rem_after_allies))
             pat_probs = (
                 _UNIFORM_1D6_PROBS
-                if obs.tour >= 6
+                if (is_v90 or obs.tour >= 6)
                 else (_MAX_2D6_PROBS if mt_u == MACHINE_ABATTEUSE else _MIN_2D6_PROBS)
             )
             tot_scale = min(1.0, p_ally + p_drawn_by_bonus + p_pat_u)
@@ -809,14 +875,14 @@ def compute_private_urgency(
     own_seat = obs.observer_seat
     own_hand = obs.hand_of(own_seat)
 
-    # 1. Sabotage sous paravent : Tick 1 si ouverture ou complétion d'une tuile / Campement
+    # 1. Sabotage / Saboteur sous paravent : Tick 1 si ouverture ou complétion d'une tuile / Campement
     if bel.drew_sabotage_or_none:
         if bel.coop_lisiere_signals > 0 or bel.coop_depot_signals > 0:
             return 1, 0.94
         return 1, 0.84
 
-    # 2. Le Patron sous paravent : forte urgence de sécuriser son propre rayon (et éviter le démontage)
-    if own_hand.card == CARD_PATRON:
+    # 2. Le Patron (sous paravent en V8 ou devant son rayon en V9) : forte urgence de sécuriser son propre rayon
+    if own_hand.card == CARD_PATRON or (cfg.is_v90 and obs.patron_figurine_ray == own_seat):
         own_peuple = cfg.peuples[own_seat]
         gov_active = sum(
             1
@@ -843,14 +909,14 @@ def compute_private_urgency(
                 if obs.parcel_piege(tr, tp) != PIEGE_ACTIF and cur_def < seuil:
                     can_reach = (not is_first_defender) or (tr == own_seat) or (tr == obs.vigie_ray)
                     danger = 0.66 if can_reach else 0.54
-                    if t_is_dr or mt_m == MACHINE_BULLDOZER:
+                    if t_is_dr or mt_m == MACHINE_BULLDOZER or (cfg.is_v90 and obs.patron_figurine_ray == tr and obs.parcel_arbres(tr, tp) >= 1):
                         danger += 0.20
                     u_val = max(u_val, min(0.92, danger))
 
     has_coop = (
         bel.coop_lisiere_signals > 0
         or bel.coop_depot_signals > 0
-        or (cfg.is_v81 and bel.coop_reve_signals > 0)
+        or (cfg.is_v81_or_v90 and bel.coop_reve_signals > 0)
     )
     if has_coop:
         u_val = max(u_val, 0.55)
@@ -1094,7 +1160,7 @@ def select_best_vigie_target(
         rm, mt = unpack_machine_card(own_h.card)
         pos_m, st_m = obs.machine_pos_status(rm, mt)
         if st_m != MACHINE_STATUS_RETIRED and pos_m > 0 and (
-            cfg.is_v81 or not obs.machine_has_alteration(rm, mt)
+            cfg.is_v81_or_v90 or not obs.machine_has_alteration(rm, mt)
         ):
             d1 = own_h.d1 or 1
             d2 = own_h.d2 or d1
@@ -1104,7 +1170,7 @@ def select_best_vigie_target(
             for res_c in (res1, res2):
                 if res_c is not None:
                     tr_c, tp_c, seuil_c, _sdr, t_dr_c = res_c
-                    if (not cfg.is_v81) and mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr_c, tp_c) == 0 and not t_dr_c:
+                    if (not cfg.is_v81_or_v90) and mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr_c, tp_c) == 0 and not t_dr_c:
                         continue
                     if obs.parcel_piege(tr_c, tp_c) != PIEGE_ACTIF and obs.parcel_insectes(tr_c, tp_c) < seuil_c:
                         private_threat_ray = tr_c
@@ -1208,8 +1274,8 @@ def _choose_duel_for_m_step2(
             return -100.0
         dr = obs.dernier_rempart_of_ray(r)
         val = 0.0
-        # 1. Machine sur (r, p) empêchée de quitter (r, p) vers le cœur (sauf sous sonde probe_duel_entry_only)
-        if not state.cfg.probe_duel_entry_only and dr is not None and p < dr:
+        # 1. Machine sur (r, p) empêchée de quitter (r, p) vers le cœur (désactivé en V9.0 et sous sonde probe_duel_entry_only)
+        if not (state.cfg.probe_duel_entry_only or state.cfg.is_v90) and dr is not None and p < dr:
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
                 pos_m, st_m = obs.machine_pos_status(r, mt)
                 if st_m != MACHINE_STATUS_RETIRED and pos_m == p and not obs.machine_has_alteration(r, mt):
@@ -1307,15 +1373,28 @@ def resolve_step2_2_from_state(
     cfg = state.cfg
     n = cfg.n_players
     max_passes = (
-        min(4, max(0, k_max_passes))
-        if k_max_passes is not None
-        else min(4, max(0, cfg.max_revision_passes))
+        0
+        if cfg.is_v90
+        else (
+            min(4, max(0, k_max_passes))
+            if k_max_passes is not None
+            else min(4, max(0, cfg.max_revision_passes))
+        )
     )
     urg_provider = urgency_obs_provider if urgency_obs_provider is not None else obs_provider
     state._continuation.clear()
 
     # 1. Pose initiale du 2e Défenseur en Ticks discrets t = 1, 2, 3
-    remaining = [s for s in range(n) if state.get_player_def_loc_raw(s, 1) == 0]
+    remaining = [
+        s
+        for s in range(n)
+        if (
+            state.next_hand_defender_idx(s) is not None
+            if cfg.is_v90
+            else state.get_player_def_loc_raw(s, 1) == 0
+        )
+    ]
+    face_tag = "POSER_DEFINITIF" if cfg.is_v90 else "POSER_REFLEXION"
     for current_tick in (1, 2, 3):
         if not remaining:
             break
@@ -1375,14 +1454,14 @@ def resolve_step2_2_from_state(
                     is_first_defender=False,
                     sous_etape_salt=220 + current_tick,
                 )
-                choice_init = ("POSER_REFLEXION", target_2)
+                choice_init = (face_tag, target_2)
                 if on_decision is not None:
                     on_decision(
                         state,
                         DecisionRequest(
                             s,
                             DEC_POSE_DEFENSEUR_2,
-                            tuple(("POSER_REFLEXION", t) for t in legal_2),
+                            tuple((face_tag, t) for t in legal_2),
                             {"tour": state.tour, "step": "2.2", "phase": "init"},
                         ),
                         choice_init,
@@ -1678,7 +1757,15 @@ def resolve_step2_full_with_ticks(
     state._continuation.clear()
 
     if state.step == STEP_2_1_DEF1:
-        rem_1 = [s for s in range(n) if state.get_player_def_loc_raw(s, 0) == 0]
+        rem_1 = [
+            s
+            for s in range(n)
+            if (
+                state.next_hand_defender_idx(s) is not None
+                if cfg.is_v90
+                else state.get_player_def_loc_raw(s, 0) == 0
+            )
+        ]
         for current_tick in (1, 2, 3):
             if not rem_1:
                 break
@@ -1738,7 +1825,7 @@ def resolve_step2_full_with_ticks(
                         sous_etape_salt=210 + current_tick,
                     )
                     if (
-                        not cfg.is_v81
+                        not cfg.is_v81_or_v90
                         and cfg.accessories_enabled
                         and cfg.peuples[s] == "H"
                         and state.get_humain_chaman_archetype(0) == CHAMAN_NONE

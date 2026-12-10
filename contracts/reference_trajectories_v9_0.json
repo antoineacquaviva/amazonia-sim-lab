@@ -1,0 +1,1492 @@
+{
+  "schema_version": "9.0.0",
+  "description": "Trajectoires témoins figées bit-à-bit du Cœur V9.0 (V9_0 Blanc, 7 tours, 5 étapes, 3–6J, miroirs chiraux, Double Horizon et 6 sondes V9_S1..V9_S6) sous B0.",
+  "cases": [
+    {
+      "case_id": "v90_m1_3j_mei",
+      "era": "v9.0",
+      "config": {
+        "n_players": 3,
+        "mode": 1,
+        "peuples": [
+          "M",
+          "E",
+          "I"
+        ],
+        "exp_seed": 9001,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 9,
+        "ratio_arbres_bp": 2727,
+        "final_state_sha256": "d4d95d3f6e3bf350ce4a2915419ce14fc7725601a1498e08405cea6c2b8f750e",
+        "total_physical_ops": 220,
+        "total_player_decisions": 36,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 9,
+        "v9_trigger_lit_counts": [
+          0,
+          3,
+          0
+        ],
+        "v9_patron_draws": 1,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m1_4j_mrhi",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 1,
+        "peuples": [
+          "M",
+          "R",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9002,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 14,
+        "ratio_arbres_bp": 3182,
+        "final_state_sha256": "c3295c6990ec32e6a9b2374ded709b702a74f183b31485f3d7daaa47f57678a3",
+        "total_physical_ops": 289,
+        "total_player_decisions": 50,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 14,
+        "v9_trigger_lit_counts": [
+          1,
+          5,
+          1
+        ],
+        "v9_patron_draws": 1,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m2_3j_mro",
+      "era": "v9.0",
+      "config": {
+        "n_players": 3,
+        "mode": 2,
+        "peuples": [
+          "M",
+          "R",
+          "O"
+        ],
+        "exp_seed": 9003,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 12,
+        "ratio_arbres_bp": 3636,
+        "final_state_sha256": "827183dfdf3bea1fa54943aeab8b6fccb39d0e60da9029433449149932959621",
+        "total_physical_ops": 258,
+        "total_player_decisions": 64,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 12,
+        "v9_trigger_lit_counts": [
+          1,
+          6,
+          4
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_m2_4j_mohe",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 2,
+        "peuples": [
+          "M",
+          "O",
+          "H",
+          "E"
+        ],
+        "exp_seed": 9004,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 9,
+        "ratio_arbres_bp": 2045,
+        "final_state_sha256": "cddb208082fb90a972b1462265837602cce5e291c179195c960b300195fdeacb",
+        "total_physical_ops": 364,
+        "total_player_decisions": 79,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 9,
+        "v9_trigger_lit_counts": [
+          3,
+          1,
+          6
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_m3_4j_mrhi",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 3,
+        "peuples": [
+          "M",
+          "R",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9005,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 22,
+        "ratio_arbres_bp": 5000,
+        "final_state_sha256": "5156260c38031ed6f9a9c1a59dadac2e85c58e0d96106de07298c52e24c13d43",
+        "total_physical_ops": 320,
+        "total_player_decisions": 79,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 22,
+        "v9_trigger_lit_counts": [
+          5,
+          5,
+          7
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m3_5j_moehi",
+      "era": "v9.0",
+      "config": {
+        "n_players": 5,
+        "mode": 3,
+        "peuples": [
+          "M",
+          "O",
+          "E",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9006,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 13,
+        "ratio_arbres_bp": 2364,
+        "final_state_sha256": "a76c502879b7339e444eaf0c46f441ff98dfef943ac998c9153cabfe4a4666de",
+        "total_physical_ops": 450,
+        "total_player_decisions": 103,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 13,
+        "v9_trigger_lit_counts": [
+          7,
+          0,
+          12
+        ],
+        "v9_patron_draws": 3,
+        "v9_patron_sanctions": 3
+      }
+    },
+    {
+      "case_id": "v90_m4_3j_mei_fwd",
+      "era": "v9.0",
+      "config": {
+        "n_players": 3,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "E",
+          "I"
+        ],
+        "exp_seed": 9010,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 9,
+        "ratio_arbres_bp": 2727,
+        "final_state_sha256": "a9ec6c33e5b15d2a80f6afe8e19c2974794143bba379b0b62e14076afd778323",
+        "total_physical_ops": 288,
+        "total_player_decisions": 70,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 9,
+        "v9_trigger_lit_counts": [
+          7,
+          0,
+          9
+        ],
+        "v9_patron_draws": 4,
+        "v9_patron_sanctions": 4
+      }
+    },
+    {
+      "case_id": "v90_m4_3j_iem_rev",
+      "era": "v9.0",
+      "config": {
+        "n_players": 3,
+        "mode": 4,
+        "peuples": [
+          "I",
+          "E",
+          "M"
+        ],
+        "exp_seed": 9010,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 10,
+        "ratio_arbres_bp": 3030,
+        "final_state_sha256": "d384e09c6484fc054f15df6958b59f186901c4a4008341177eaca362594aa61f",
+        "total_physical_ops": 270,
+        "total_player_decisions": 67,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 10,
+        "v9_trigger_lit_counts": [
+          3,
+          1,
+          5
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m4_3j_hei_fwd",
+      "era": "v9.0",
+      "config": {
+        "n_players": 3,
+        "mode": 4,
+        "peuples": [
+          "H",
+          "E",
+          "I"
+        ],
+        "exp_seed": 9011,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 12,
+        "ratio_arbres_bp": 3636,
+        "final_state_sha256": "3b43272dea831ae3d4a286b463b1b9f66f1a6042004b8cc031e28073a6f239ea",
+        "total_physical_ops": 242,
+        "total_player_decisions": 50,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 12,
+        "v9_trigger_lit_counts": [
+          0,
+          0,
+          0
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m4_3j_ieh_rev",
+      "era": "v9.0",
+      "config": {
+        "n_players": 3,
+        "mode": 4,
+        "peuples": [
+          "I",
+          "E",
+          "H"
+        ],
+        "exp_seed": 9011,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 16,
+        "ratio_arbres_bp": 4848,
+        "final_state_sha256": "8cb397d8c0e12bfde1510ca485b4f810dfed8cc225af1bd86647dfea54eca7c5",
+        "total_physical_ops": 233,
+        "total_player_decisions": 50,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 16,
+        "v9_trigger_lit_counts": [
+          0,
+          0,
+          0
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m4_4j_mrhi_fwd",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9012,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 17,
+        "ratio_arbres_bp": 3864,
+        "final_state_sha256": "de343c0c42311dc52ec8e326941405e7f7b0506f852c0b084dc367e24367b2e5",
+        "total_physical_ops": 322,
+        "total_player_decisions": 78,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 17,
+        "v9_trigger_lit_counts": [
+          7,
+          3,
+          5
+        ],
+        "v9_patron_draws": 3,
+        "v9_patron_sanctions": 3
+      }
+    },
+    {
+      "case_id": "v90_m4_4j_ihrm_rev",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "I",
+          "H",
+          "R",
+          "M"
+        ],
+        "exp_seed": 9012,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 20,
+        "ratio_arbres_bp": 4545,
+        "final_state_sha256": "94ccc0b890d17347d672a721e0735238086f0d8dce1ffa9ed198f93f370ed93f",
+        "total_physical_ops": 319,
+        "total_player_decisions": 83,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 20,
+        "v9_trigger_lit_counts": [
+          6,
+          5,
+          6
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_m4_4j_mohe_dh",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "O",
+          "H",
+          "E"
+        ],
+        "exp_seed": 9013,
+        "rep_id": 2,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": true,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 12,
+        "ratio_arbres_bp": 2727,
+        "final_state_sha256": "a1264a2c381a5d93158daaf155500ef3f7c5b391b39ce1cd432fdd805a861dad",
+        "total_physical_ops": 363,
+        "total_player_decisions": 80,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 12,
+        "v9_trigger_lit_counts": [
+          10,
+          1,
+          9
+        ],
+        "v9_patron_draws": 4,
+        "v9_patron_sanctions": 4
+      }
+    },
+    {
+      "case_id": "v90_m4_4j_ehom_dh",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "E",
+          "H",
+          "O",
+          "M"
+        ],
+        "exp_seed": 9013,
+        "rep_id": 2,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": true,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 14,
+        "ratio_arbres_bp": 3182,
+        "final_state_sha256": "20742d35e02d615cd143d8a6818a8dd2309f337f2d349b4c359ad449cb0aa221",
+        "total_physical_ops": 354,
+        "total_player_decisions": 78,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 14,
+        "v9_trigger_lit_counts": [
+          10,
+          1,
+          7
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m4_5j_moehi_fwd",
+      "era": "v9.0",
+      "config": {
+        "n_players": 5,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "O",
+          "E",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9014,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 21,
+        "ratio_arbres_bp": 3818,
+        "final_state_sha256": "6f62048eb09c611c6121cf8a4e7dcb23dafee55a52b79ccfa8907d2e2f88e6f1",
+        "total_physical_ops": 440,
+        "total_player_decisions": 119,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 21,
+        "v9_trigger_lit_counts": [
+          10,
+          0,
+          10
+        ],
+        "v9_patron_draws": 1,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m4_5j_iheom_rev",
+      "era": "v9.0",
+      "config": {
+        "n_players": 5,
+        "mode": 4,
+        "peuples": [
+          "I",
+          "H",
+          "E",
+          "O",
+          "M"
+        ],
+        "exp_seed": 9014,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 22,
+        "ratio_arbres_bp": 4000,
+        "final_state_sha256": "fe32fae65b1c6ce3b00403ee4e38dfac50cf1eb07064e40def8af0fce641a5cc",
+        "total_physical_ops": 440,
+        "total_player_decisions": 117,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 22,
+        "v9_trigger_lit_counts": [
+          8,
+          1,
+          11
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m4_5j_mrohi_dh",
+      "era": "v9.0",
+      "config": {
+        "n_players": 5,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "O",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9015,
+        "rep_id": 3,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": true,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 23,
+        "ratio_arbres_bp": 4182,
+        "final_state_sha256": "60b22e50a61cd91585bc73ae62ae4bd7af345247f94c7f3b4c6cd8969ee87ed5",
+        "total_physical_ops": 442,
+        "total_player_decisions": 115,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 23,
+        "v9_trigger_lit_counts": [
+          9,
+          4,
+          13
+        ],
+        "v9_patron_draws": 4,
+        "v9_patron_sanctions": 3
+      }
+    },
+    {
+      "case_id": "v90_m4_6j_mhoire_fwd",
+      "era": "v9.0",
+      "config": {
+        "n_players": 6,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "H",
+          "O",
+          "I",
+          "R",
+          "E"
+        ],
+        "exp_seed": 9016,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 27,
+        "ratio_arbres_bp": 4091,
+        "final_state_sha256": "5d135226b2135982449924f0849a5b16e772415dfc30957435b6149aaeca70c9",
+        "total_physical_ops": 492,
+        "total_player_decisions": 133,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 27,
+        "v9_trigger_lit_counts": [
+          6,
+          8,
+          14
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_m4_6j_eriohm_rev",
+      "era": "v9.0",
+      "config": {
+        "n_players": 6,
+        "mode": 4,
+        "peuples": [
+          "E",
+          "R",
+          "I",
+          "O",
+          "H",
+          "M"
+        ],
+        "exp_seed": 9016,
+        "rep_id": 0,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 27,
+        "ratio_arbres_bp": 4091,
+        "final_state_sha256": "ea9d7af8991edea205b9da27de9121217a2feac816460acf1827e778c356ad78",
+        "total_physical_ops": 521,
+        "total_player_decisions": 138,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 27,
+        "v9_trigger_lit_counts": [
+          7,
+          6,
+          15
+        ],
+        "v9_patron_draws": 3,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_m4_6j_mroehi_dh",
+      "era": "v9.0",
+      "config": {
+        "n_players": 6,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "O",
+          "E",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9017,
+        "rep_id": 4,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": true,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 22,
+        "ratio_arbres_bp": 3333,
+        "final_state_sha256": "eeacfd3b16a3629604336c96269d1925bf88516ea1838c779914da051621cd2e",
+        "total_physical_ops": 510,
+        "total_player_decisions": 128,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 22,
+        "v9_trigger_lit_counts": [
+          7,
+          3,
+          13
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_probe_s1_start_p3_p4_4j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9020,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": true,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": true,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 15,
+        "ratio_arbres_bp": 3409,
+        "final_state_sha256": "38795b7721b43d349636b6b748c3cf8af6ce416812ba6575020a46b7c417cf29",
+        "total_physical_ops": 338,
+        "total_player_decisions": 80,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 15,
+        "v9_trigger_lit_counts": [
+          3,
+          6,
+          7
+        ],
+        "v9_patron_draws": 3,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_probe_s1_start_p3_p4_6j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 6,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "H",
+          "O",
+          "I",
+          "R",
+          "E"
+        ],
+        "exp_seed": 9021,
+        "rep_id": 2,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": true,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": true,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 26,
+        "ratio_arbres_bp": 3939,
+        "final_state_sha256": "6970a5d06b6860539d1a26453cba60090ea3fb4ff31cfec582edca4921421beb",
+        "total_physical_ops": 488,
+        "total_player_decisions": 134,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 26,
+        "v9_trigger_lit_counts": [
+          3,
+          11,
+          11
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_probe_s2_start_p1_p2_4j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9022,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": true,
+        "v81_machines_start_p1_p2": true,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 18,
+        "ratio_arbres_bp": 4091,
+        "final_state_sha256": "cc04cc41be6035ab4686739144897f5f75c3fa33c66837f4d4e5d3800afca392",
+        "total_physical_ops": 322,
+        "total_player_decisions": 71,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 18,
+        "v9_trigger_lit_counts": [
+          6,
+          3,
+          5
+        ],
+        "v9_patron_draws": 3,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_probe_s2_start_p1_p2_6j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 6,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "O",
+          "E",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9023,
+        "rep_id": 2,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": true,
+        "v81_machines_start_p1_p2": true,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 31,
+        "ratio_arbres_bp": 4697,
+        "final_state_sha256": "c6acacad4d764c4aea9a1a341d8b37cdba29a995e4ac66b594da80cc671f8932",
+        "total_physical_ops": 487,
+        "total_player_decisions": 132,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 31,
+        "v9_trigger_lit_counts": [
+          9,
+          5,
+          14
+        ],
+        "v9_patron_draws": 0,
+        "v9_patron_sanctions": 0
+      }
+    },
+    {
+      "case_id": "v90_probe_s3_piste_3_tac_4j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "O",
+          "H",
+          "E"
+        ],
+        "exp_seed": 9024,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": true,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 15,
+        "ratio_arbres_bp": 3409,
+        "final_state_sha256": "6fad3341d7e3f4afb87b2c3da428d9e2bd97feddc399b4c13518a0d530495453",
+        "total_physical_ops": 353,
+        "total_player_decisions": 81,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 15,
+        "v9_trigger_lit_counts": [
+          9,
+          0,
+          6
+        ],
+        "v9_patron_draws": 3,
+        "v9_patron_sanctions": 2
+      }
+    },
+    {
+      "case_id": "v90_probe_s3_piste_3_tac_5j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 5,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "O",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9025,
+        "rep_id": 2,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": true,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 25,
+        "ratio_arbres_bp": 4545,
+        "final_state_sha256": "4d061b239fdb252d5bfe3068e85049f8d99f0d3c93fcbeda4604a75f9970b397",
+        "total_physical_ops": 429,
+        "total_player_decisions": 112,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 25,
+        "v9_trigger_lit_counts": [
+          6,
+          4,
+          12
+        ],
+        "v9_patron_draws": 1,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_probe_s4_r_3_pieges_4j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9026,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": true,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 18,
+        "ratio_arbres_bp": 4091,
+        "final_state_sha256": "d6ab0d39a338bc07e5bad3cfdea3c698d0248c9275978e5414636ab04c29a363",
+        "total_physical_ops": 318,
+        "total_player_decisions": 78,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 18,
+        "v9_trigger_lit_counts": [
+          2,
+          4,
+          7
+        ],
+        "v9_patron_draws": 1,
+        "v9_patron_sanctions": 0
+      }
+    },
+    {
+      "case_id": "v90_probe_s4_r_3_pieges_6j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 6,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "H",
+          "O",
+          "I",
+          "R",
+          "E"
+        ],
+        "exp_seed": 9027,
+        "rep_id": 2,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": true,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 31,
+        "ratio_arbres_bp": 4697,
+        "final_state_sha256": "21857ed4366145c8c4e3feb1e44c6dbef7175d198713c6618800b9d8400b957e",
+        "total_physical_ops": 506,
+        "total_player_decisions": 137,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 31,
+        "v9_trigger_lit_counts": [
+          4,
+          11,
+          11
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    },
+    {
+      "case_id": "v90_probe_s5_no_sab_sac_4j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9028,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": true,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 11,
+        "ratio_arbres_bp": 2500,
+        "final_state_sha256": "91c88f45645b6e728a05754f0a4ac525f5e8ed1b17f5449b4fdde3009b3dc0a5",
+        "total_physical_ops": 360,
+        "total_player_decisions": 88,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 11,
+        "v9_trigger_lit_counts": [
+          6,
+          2,
+          7
+        ],
+        "v9_patron_draws": 3,
+        "v9_patron_sanctions": 3
+      }
+    },
+    {
+      "case_id": "v90_probe_s5_no_sab_sac_5j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 5,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "O",
+          "E",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9029,
+        "rep_id": 2,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": true,
+        "v90_patron_no_coupe_rase": false
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 19,
+        "ratio_arbres_bp": 3455,
+        "final_state_sha256": "d4d51e3afc8df98cb86ee8bb988fb91c624c116d392b7442bed080f0842e3009",
+        "total_physical_ops": 441,
+        "total_player_decisions": 118,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 19,
+        "v9_trigger_lit_counts": [
+          7,
+          0,
+          11
+        ],
+        "v9_patron_draws": 0,
+        "v9_patron_sanctions": 0
+      }
+    },
+    {
+      "case_id": "v90_probe_s6_patron_no_cr_4j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 4,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "O",
+          "H",
+          "E"
+        ],
+        "exp_seed": 9030,
+        "rep_id": 1,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": true
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 10,
+        "ratio_arbres_bp": 2273,
+        "final_state_sha256": "4c6e56a1b55230c14a24fe04890e62092f1e83ce8d818798ee932147fdd74dad",
+        "total_physical_ops": 349,
+        "total_player_decisions": 79,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 10,
+        "v9_trigger_lit_counts": [
+          3,
+          2,
+          3
+        ],
+        "v9_patron_draws": 3,
+        "v9_patron_sanctions": 3
+      }
+    },
+    {
+      "case_id": "v90_probe_s6_patron_no_cr_6j",
+      "era": "v9.0",
+      "config": {
+        "n_players": 6,
+        "mode": 4,
+        "peuples": [
+          "M",
+          "R",
+          "O",
+          "E",
+          "H",
+          "I"
+        ],
+        "exp_seed": 9031,
+        "rep_id": 2,
+        "max_revision_passes": 4,
+        "rules_preset": "V9_0",
+        "continue_after_early_victory": false,
+        "v81_machines_start_p1_p2": false,
+        "v81_machines_start_p3_p4": false,
+        "v90_piste_3_tactiques": false,
+        "v90_reptiles_3_pieges": false,
+        "v90_disable_sabotage_sac": false,
+        "v90_patron_no_coupe_rase": true
+      },
+      "expected": {
+        "tour_fin": 7,
+        "cause_fin": "TOUR_7_ATTEINT",
+        "score_arbres": 30,
+        "ratio_arbres_bp": 4545,
+        "final_state_sha256": "9585fdd104d2b6e5cd34f8cbae95d505c31c233a039110296dad72bfe226fc2d",
+        "total_physical_ops": 478,
+        "total_player_decisions": 120,
+        "mem_debt_score": 0,
+        "m11_1_violations": 0,
+        "edited_tour_fin": 7,
+        "edited_cause_fin": "TOUR_7_ATTEINT",
+        "edited_score_arbres": 30,
+        "v9_trigger_lit_counts": [
+          5,
+          8,
+          10
+        ],
+        "v9_patron_draws": 2,
+        "v9_patron_sanctions": 1
+      }
+    }
+  ]
+}

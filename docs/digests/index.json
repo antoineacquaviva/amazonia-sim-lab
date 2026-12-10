@@ -2,6 +2,45 @@
   "schema_version": "1.0",
   "digests": [
     {
+      "id": "audit_agentivite_v9_0_blanc",
+      "label": "Audit complet sur le Cœur V9.0 scellé à Tuiles Neutres (V9.0-Blanc, 394 assises orientées 3J-6J) de la Palette de Choix dans l'Instant et de l'Agentivité Stratégique par Joueur (7 boussoles compétentes sur parties jumelles à dés et partenaires B2 constants + témoin passif B0, vérification de fin de l'hégémonie Sabotage). (394 parties)",
+      "file": "digest_audit_agentivite_v9_0_blanc.json",
+      "campaign": "audit_agentivite_v9_0_blanc",
+      "generated_at_utc": "2026-12-10T07:53:56Z",
+      "total_games": 394,
+      "verdict": "ACTION_REQUISE",
+      "alerts_danger": 1,
+      "alerts_warn": 11,
+      "report_md": "docs/rapports/rapport_audit_agentivite_v9_0_blanc.md",
+      "traces_jsonl": "docs/traces/traces_audit_agentivite_v9_0_blanc.jsonl"
+    },
+    {
+      "id": "etude_coordination_paravent_v9_0_blanc",
+      "label": "Mesure pure du défi de coordination coopérative sous paravent sur le Cœur V9.0 scellé à Tuiles Neutres (V9.0-Blanc, 394 assises orientées 3J-6J) en 2 vagues simultanées définitives avec visibilité préalable du Patron : entonnoir 5 régimes A / C1-Silo / C1-Public / C2 / B, observables causaux et replays jumeaux. (788 parties)",
+      "file": "digest_etude_coordination_paravent_v9_0_blanc.json",
+      "campaign": "etude_coordination_paravent_v9_0_blanc",
+      "generated_at_utc": "2026-12-10T07:48:25Z",
+      "total_games": 788,
+      "verdict": "ACTION_REQUISE",
+      "alerts_danger": 2,
+      "alerts_warn": 2,
+      "report_md": "docs/rapports/rapport_etude_coordination_paravent_v9_0_blanc.md",
+      "traces_jsonl": "docs/traces/traces_etude_coordination_paravent_v9_0_blanc.jsonl"
+    },
+    {
+      "id": "campagne_v9_0_coeur_blanc",
+      "label": "Campagne intégrale du Cœur V9.0 scellé à Tuiles Neutres (V9.0-Blanc : 30 tuiles sans texte recto, 7 tours sur 6 tuiles Colonne évolutives, Patron dès T1, Défenseurs saboteurs au sac, 2 Pièges R, Piste des Gardiens 3×2 Parade/Furtivité/Entraide) sur les 394 assises orientées (197 paires chirales 3J-6J), Double Horizon T7, B0..B3, postures B2 / B_COURSE / B_PREPA, ablations CRN, 6 sondes V9_S1..V9_S6 et matrice Pré-Chantier Tuiles (19306 parties)",
+      "file": "digest_campagne_v9_0_coeur_blanc.json",
+      "campaign": "campagne_v9_0_coeur_blanc",
+      "generated_at_utc": "2026-12-10T07:44:11Z",
+      "total_games": 19306,
+      "verdict": "ACTION_REQUISE",
+      "alerts_danger": 1,
+      "alerts_warn": 3,
+      "report_md": "docs/rapports/rapport_campagne_v9_0_coeur_blanc.md",
+      "traces_jsonl": "docs/traces/traces_campagne_v9_0_coeur_blanc.jsonl"
+    },
+    {
       "id": "suite_v8_1_evaluation_globale_multicritere",
       "label": "Campagne #1 (AWS c6g.8xlarge 32 vCPUs) — Évaluation globale multicritère poussée du Cœur V8.1-Blanc : Étape 1 Référentiel haute densité 394 assises (48 rép., B0..B3, 3 postures, 5 ablations, 3 sondes §5, dilemmes) ; Étape 2 Coordination Paravent 5 régimes (20 rép.) ; Étape 3 Agentivité 7 boussoles jumelles (8 rép., 6 sièges/assise) ; Étape 4 Micro-forks causaux sans biais placebo (Tours 2 & 3). (127656 parties)",
       "file": "digest_suite_v8_1_evaluation_globale_multicritere.json",

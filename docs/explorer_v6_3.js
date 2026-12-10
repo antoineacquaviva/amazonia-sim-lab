@@ -1,22 +1,25 @@
 /* ============================================================================
- * Amazonia Doc Studio — Explorateur & Atelier Bi-Composant (v8.1.0)
- * Ouverture par défaut sur le Canon v8.1 Cœur à blanc (30 tuiles neutres,
- * versos Repousse, Piste des Gardiens 90°, 4 Fenêtres & 6 Verbes) + Simulateur de Table
- * + Archives lecture seule (v8.0, v7.0, v6.5, v6.4, v6.3 Passe 1, v6.2) & Duel P1|P2|P3.
+ * Amazonia Doc Studio — Explorateur & Atelier Bi-Composant (v9.0.0)
+ * Ouverture par défaut sur le Canon v9.0 Cœur à blanc (30 tuiles neutres,
+ * versos Repousse, 3 Déclencheurs Parade/Furtivité/Entraide × 2, 4 Fenêtres
+ * & 5 Verbes du Cœur) + Simulateur de Table + Archives lecture seule
+ * (v8.1, v8.0, v7.0, v6.5, v6.4, v6.3 Passe 1, v6.2) & Duel P1|P2|P3.
  * 100 % vanilla JS (compatible file://, GitHub Pages & Node vm).
  * ============================================================================ */
 (function (global) {
   'use strict';
 
-  const VERSION = '8.1.0';
-  const STORAGE_KEY = 'amazonia_atelier_v8_1_workspace_v1';
+  const VERSION = '9.0.0';
+  const STORAGE_KEY = 'amazonia_atelier_v9_0_workspace_v1';
   const PEUPLE_ORDER = ['H', 'E', 'M', 'R', 'O', 'I'];
   const ANIMAL_PEUPLES = new Set(['M', 'R', 'O']);
   const NON_ANIMAL_PEUPLES = new Set(['H', 'E', 'I']);
   const ONIRIQUE_PEUPLES = new Set(['H', 'E']);
   const PANEL_IDS = ['panel_1', 'panel_2', 'panel_3'];
   const PANEL_LABELS = {
-    canon_v8_1: 'Canon v8.1 (Cœur Blanc)',
+    canon_v9_0: 'Canon v9.0 (Cœur Blanc)',
+    archive_v8_1: 'Archive v8.1',
+    canon_v8_1: 'Canon v8.1 (Archive)',
     archive_v8_0: 'Archive v8.0',
     canon_v8_0: 'Canon v8.0 (Archive)',
     archive_v7_0: 'Archive v7.0',
@@ -33,6 +36,7 @@
     panel_3: 'Panel 3'
   };
   const PANEL_SHORT = {
+    canon_v9_0: 'v9.0',
     canon_v8_1: 'v8.1',
     canon_v8_0: 'v8.0',
     canon_v7_0: 'v7.0',
@@ -55,6 +59,18 @@
     ['H', 'E'], ['H', 'I'], ['E', 'I']
   ];
 
+  // Déclencheurs des Gardiens v9.0 (3 déclencheurs × 2 emplacements = 6 emplacements piste)
+  const GUARDIAN_ICONS_V9_0 = [
+    { id: 'ICONE_PARADE', code: 1, label: 'Parade', icon: '🛡️', desc: 'Toute frappe parée avec 0 Arbre abattu (Défenseurs + Parade éventuelle d’Insectes, hors Piège)' },
+    { id: 'ICONE_FURTIVITE', code: 2, label: 'Furtivité', icon: '🦊', desc: 'Toute frappe résolue sans coup porté sur un rayon où un Croc, Piège, Étouffement ou Altération a empêché le bûcheron' },
+    { id: 'ICONE_ENTRAIDE', code: 3, label: 'Entraide', icon: '🤝', desc: 'Toute construction/action mobilisant ≥ 2 Peuples distincts ou un Défenseur étranger en piste' }
+  ];
+  const V9_0_DECLENCHEUR_SLOTS = {
+    ICONE_PARADE: [1, 2],
+    ICONE_FURTIVITE: [3, 4],
+    ICONE_ENTRAIDE: [5, 6]
+  };
+
   // Piste des Gardiens v8.1 / v8.0 / Piste-horloge v7.0 (ordre exact gauche -> droite : Aube | Bataille)
   const GUARDIAN_ICONS_V7_0 = [
     { id: 'ICONE_SABOTAGE', code: 1, label: 'Sabotage', icon: '💥', desc: 'Révélation d’un jeton Sabotage du sac à l’Ouverture' },
@@ -76,7 +92,7 @@
   ];
   const GUARDIAN_ICONS = GUARDIAN_ICONS_V7_0;
   const GUARDIAN_ICON_BY_ID = Object.fromEntries(
-    GUARDIAN_ICONS_LEGACY.concat(GUARDIAN_ICONS_V7_0).map(ic => [ic.id, ic])
+    GUARDIAN_ICONS_LEGACY.concat(GUARDIAN_ICONS_V7_0).concat(GUARDIAN_ICONS_V9_0).map(ic => [ic.id, ic])
   );
 
   const PEUPLE_META = {
@@ -297,6 +313,8 @@
     ICONE_INSECTE: { icon: '🐜', label: 'Icône Insecte', kind: 'icon' },
     ICONE_PIEGEAGE: { icon: '🪤', label: 'Icône Piégeage', kind: 'icon' },
     ICONE_PARADE: { icon: '🛡️', label: 'Icône Parade', kind: 'icon' },
+    ICONE_FURTIVITE: { icon: '🦊', label: 'Déclencheur Furtivité', kind: 'icon' },
+    ICONE_ENTRAIDE: { icon: '🤝', label: 'Déclencheur Entraide', kind: 'icon' },
     ICONE_ALERTE: { icon: '🚨', label: 'Icône Alerte', kind: 'icon' },
     ICONE_RESONANCE: { icon: '🔔', label: 'Icône Archive v6.5', kind: 'icon' }
   };
@@ -413,9 +431,27 @@
     return global.PANELS_V6_3 || {};
   }
 
-  function getCanonV81Data() {
+  function getCanonV90Data() {
+    if (typeof CANON_V9_0 !== 'undefined' && CANON_V9_0) return CANON_V9_0;
+    return global.CANON_V9_0 || null;
+  }
+
+  function hasCanonV90() {
+    const c = getCanonV90Data();
+    return Boolean(c && c.tuiles_ciblees && Object.keys(c.tuiles_ciblees).length > 0);
+  }
+
+  function getArchiveV81Data() {
+    if (typeof CANON_V8_1_ARCHIVE !== 'undefined' && CANON_V8_1_ARCHIVE) return CANON_V8_1_ARCHIVE;
+    if (global.CANON_V8_1_ARCHIVE) return global.CANON_V8_1_ARCHIVE;
     if (typeof CANON_V8_1 !== 'undefined' && CANON_V8_1) return CANON_V8_1;
     return global.CANON_V8_1 || null;
+  }
+
+  function getCanonV81Data() {
+    if (typeof CANON_V8_1 !== 'undefined' && CANON_V8_1) return CANON_V8_1;
+    if (global.CANON_V8_1) return global.CANON_V8_1;
+    return getArchiveV81Data();
   }
 
   function hasCanonV81() {
@@ -496,6 +532,7 @@
   }
 
   function getPrimaryCanonSource() {
+    if (hasCanonV90()) return 'canon_v9_0';
     if (hasCanonV81()) return 'canon_v8_1';
     if (hasCanonV80()) return 'canon_v8_0';
     if (hasCanonV70()) return 'canon_v7_0';
@@ -510,15 +547,25 @@
   }
 
   function getPictosRef(src) {
-    if ((!src && hasCanonV81()) || src === 'canon_v8_1') {
+    if ((!src && hasCanonV90()) || src === 'canon_v9_0') {
+      if (typeof REFERENTIEL_PICTOGRAMMES_V9_0 !== 'undefined' && REFERENTIEL_PICTOGRAMMES_V9_0) {
+        return REFERENTIEL_PICTOGRAMMES_V9_0;
+      }
+      if (global.REFERENTIEL_PICTOGRAMMES_V9_0) {
+        return global.REFERENTIEL_PICTOGRAMMES_V9_0;
+      }
+      const c90 = getCanonV90Data();
+      if (c90 && c90.referentiel_pictogrammes) return c90.referentiel_pictogrammes;
+    }
+    if ((!src && hasCanonV81()) || src === 'canon_v8_1' || src === 'archive_v8_1') {
+      const a81 = src === 'archive_v8_1' ? getArchiveV81Data() : getCanonV81Data();
+      if (a81 && a81.referentiel_pictogrammes) return a81.referentiel_pictogrammes;
       if (typeof REFERENTIEL_PICTOGRAMMES_V8_1 !== 'undefined' && REFERENTIEL_PICTOGRAMMES_V8_1) {
         return REFERENTIEL_PICTOGRAMMES_V8_1;
       }
       if (global.REFERENTIEL_PICTOGRAMMES_V8_1) {
         return global.REFERENTIEL_PICTOGRAMMES_V8_1;
       }
-      const c81 = getCanonV81Data();
-      if (c81 && c81.referentiel_pictogrammes) return c81.referentiel_pictogrammes;
     }
     if ((!src && hasCanonV80()) || src === 'canon_v8_0' || src === 'archive_v8_0') {
       const a80 = src === 'archive_v8_0' ? getArchiveV80Data() : getCanonV80Data();
@@ -559,8 +606,12 @@
   }
 
   function getCastingRef(src) {
-    if ((!src && hasCanonV81()) || src === 'canon_v8_1') {
-      const c81 = getCanonV81Data();
+    if ((!src && hasCanonV90()) || src === 'canon_v9_0') {
+      const c90 = getCanonV90Data();
+      if (c90 && c90.casting_gardiens_verrouille) return c90.casting_gardiens_verrouille;
+    }
+    if ((!src && hasCanonV81()) || src === 'canon_v8_1' || src === 'archive_v8_1') {
+      const c81 = src === 'archive_v8_1' ? getArchiveV81Data() : getCanonV81Data();
       if (c81 && c81.casting_gardiens_verrouille) return c81.casting_gardiens_verrouille;
     }
     if ((!src && hasCanonV80()) || src === 'canon_v8_0' || src === 'archive_v8_0') {
@@ -591,6 +642,12 @@
   }
 
   function getInitialWorkspaceSeed() {
+    if (typeof AUTHOR_WORKSPACE_INITIAL_V9_0 !== 'undefined' && AUTHOR_WORKSPACE_INITIAL_V9_0) {
+      return AUTHOR_WORKSPACE_INITIAL_V9_0;
+    }
+    if (global.AUTHOR_WORKSPACE_INITIAL_V9_0) {
+      return global.AUTHOR_WORKSPACE_INITIAL_V9_0;
+    }
     if (typeof AUTHOR_WORKSPACE_INITIAL_V8_1 !== 'undefined' && AUTHOR_WORKSPACE_INITIAL_V8_1) {
       return AUTHOR_WORKSPACE_INITIAL_V8_1;
     }
@@ -895,6 +952,8 @@
         v80_custom_tile: null,
         v81_modified: false,
         v81_custom_tile: null,
+        v90_modified: false,
+        v90_custom_tile: null,
         status: '',
         comment: '',
         custom_tile: null,
@@ -902,8 +961,8 @@
       };
     });
     return {
-      schema_version: '8.1.0-workspace',
-      projet: 'Amazonia : Dernier Rempart — Atelier v8.1.0',
+      schema_version: '9.0.0-workspace',
+      projet: 'Amazonia : Dernier Rempart — Atelier v9.0.0',
       updated_at: null,
       slots
     };
@@ -918,10 +977,10 @@
       const src = rawSlots[sid];
       if (!src || typeof src !== 'object') return;
       const dst = base.slots[sid];
-      if (['canon_v8_1', 'canon_v8_0', 'canon_v7_0', 'canon_v6_5', 'canon_v6_4', 'panel_1', 'panel_2', 'panel_3', 'custom', null].includes(src.selected_source)) {
+      if (['canon_v9_0', 'canon_v8_1', 'canon_v8_0', 'canon_v7_0', 'canon_v6_5', 'canon_v6_4', 'panel_1', 'panel_2', 'panel_3', 'custom', null].includes(src.selected_source)) {
         dst.selected_source = src.selected_source;
       }
-      if (['canon_v8_1', 'canon_v8_0', 'canon_v7_0', 'canon_v6_5', 'canon_v6_4', 'panel_1', 'panel_2', 'panel_3'].includes(src.base_source)) {
+      if (['canon_v9_0', 'canon_v8_1', 'canon_v8_0', 'canon_v7_0', 'canon_v6_5', 'canon_v6_4', 'panel_1', 'panel_2', 'panel_3'].includes(src.base_source)) {
         dst.base_source = src.base_source;
       }
       dst.is_modified = Boolean(src.is_modified && src.custom_tile);
@@ -930,6 +989,7 @@
       dst.v70_modified = Boolean(src.v70_modified && src.v70_custom_tile);
       dst.v80_modified = Boolean(src.v80_modified && src.v80_custom_tile);
       dst.v81_modified = Boolean(src.v81_modified && src.v81_custom_tile);
+      dst.v90_modified = Boolean(src.v90_modified && src.v90_custom_tile);
       dst.status = typeof src.status === 'string' ? src.status : '';
       dst.comment = typeof src.comment === 'string' ? src.comment : '';
       dst.updated_at = typeof src.updated_at === 'string' ? src.updated_at : null;
@@ -950,6 +1010,9 @@
       }
       if (src.v81_custom_tile && typeof src.v81_custom_tile === 'object') {
         dst.v81_custom_tile = deepClone(src.v81_custom_tile);
+      }
+      if (src.v90_custom_tile && typeof src.v90_custom_tile === 'object') {
+        dst.v90_custom_tile = deepClone(src.v90_custom_tile);
       }
     });
     return base;
@@ -981,18 +1044,18 @@
   }
 
   // --------------------------------------------------------------------------
-  // État réactif (ouverture par défaut sur le Canon v8.1 Cœur Blanc)
+  // État réactif (ouverture par défaut sur le Canon v9.0 Cœur Blanc)
   // --------------------------------------------------------------------------
   const uiState = {
     initialized: false,
-    mode: 'list', // 'list' (Canon v8.1 par défaut) | 'simulator' | 'arbitrate' (Duel P1|P2|P3)
+    mode: 'list', // 'list' (Canon v9.0 par défaut) | 'simulator' | 'arbitrate' (Duel P1|P2|P3)
     currentSlotId: 'G1',
-    listSource: 'canon_v8_1', // 'canon_v8_1' | 'archive_v8_0' | 'archive_v7_0' | 'canon_v7_0' | 'archive_v6_5' | 'archive_v6_4' | 'archive_v6_3' | 'archive_v6_2' | 'canon' | 'panel_1' | 'panel_2' | 'panel_3'
-    simSource: 'canon_v8_1',
+    listSource: 'canon_v9_0', // 'canon_v9_0' | 'archive_v8_1' | 'archive_v8_0' | 'archive_v7_0' | 'canon_v7_0' | 'archive_v6_5' | 'archive_v6_4' | 'archive_v6_3' | 'archive_v6_2' | 'canon' | 'panel_1' | 'panel_2' | 'panel_3'
+    simSource: 'canon_v9_0',
     activeDrawer: null, // null | 'health' | 'index30' | 'browse'
     indexFilter: 'ALL', // 'ALL' | 'UNELECTED' | 'REVIEW' | 'MODIFIED'
     radarDetailKey: null,
-    radarTarget: 'canon_v8_1',
+    radarTarget: 'canon_v9_0',
     filters: {
       search: '',
       peuple: 'ALL',
@@ -1061,6 +1124,22 @@
   function getPanelTile(panelId, slotId) {
     const p = getPanelsData()[panelId];
     return p && p.tuiles_ciblees ? p.tuiles_ciblees[slotId] || null : null;
+  }
+
+  function getCanonV90SlotResolved(slotId) {
+    ensureInitialized();
+    const w = uiState.workspace.slots[slotId];
+    if (w && w.v90_modified && w.v90_custom_tile) {
+      return { tile: w.v90_custom_tile, sourceKey: 'canon_v9_0', baseSource: 'canon_v9_0', elected: true, modified: true };
+    }
+    const c = getCanonV90Data();
+    const t = c && c.tuiles_ciblees ? c.tuiles_ciblees[slotId] || null : null;
+    return { tile: t, sourceKey: 'canon_v9_0', baseSource: 'canon_v9_0', elected: Boolean(t), modified: false };
+  }
+
+  function getArchiveV81Tile(slotId) {
+    const a = getArchiveV81Data();
+    return a && a.tuiles_ciblees ? a.tuiles_ciblees[slotId] || null : null;
   }
 
   function getCanonV81SlotResolved(slotId) {
@@ -1134,6 +1213,7 @@
   }
 
   function getPrimaryCanonSlotResolved(slotId) {
+    if (hasCanonV90()) return getCanonV90SlotResolved(slotId);
     if (hasCanonV81()) return getCanonV81SlotResolved(slotId);
     if (hasCanonV80()) return getCanonV80SlotResolved(slotId);
     if (hasCanonV70()) return getCanonV70SlotResolved(slotId);
@@ -1170,6 +1250,18 @@
 
   function getTilesMapForSource(src) {
     ensureInitialized();
+    if (src === 'canon_v9_0') {
+      const out = {};
+      getSlotsSpec().forEach(sp => {
+        const res = getCanonV90SlotResolved(sp.id);
+        if (res.tile) out[sp.id] = res.tile;
+      });
+      return out;
+    }
+    if (src === 'archive_v8_1') {
+      const a = getArchiveV81Data();
+      return (a && a.tuiles_ciblees) ? a.tuiles_ciblees : {};
+    }
     if (src === 'canon_v8_1') {
       const out = {};
       getSlotsSpec().forEach(sp => {
@@ -1244,6 +1336,10 @@
   }
 
   function getEffectiveTile(slotId, src) {
+    if (src === 'canon_v9_0') return getCanonV90SlotResolved(slotId);
+    if (src === 'archive_v8_1') {
+      return { tile: getArchiveV81Tile(slotId), sourceKey: 'archive_v8_1', elected: false, modified: false };
+    }
     if (src === 'canon_v8_1') return getCanonV81SlotResolved(slotId);
     if (src === 'archive_v8_0') {
       return { tile: getArchiveV80Tile(slotId), sourceKey: 'archive_v8_0', elected: false, modified: false };
@@ -1475,12 +1571,24 @@
     return Math.min(matched, allowed.length);
   }
 
+  function computeMaxV9GuardianSlots(gardienIconLists) {
+    const counts = {};
+    (gardienIconLists || []).forEach(choices => {
+      if (Array.isArray(choices) && choices.length > 0) {
+        const trig = String(choices[0]);
+        counts[trig] = (counts[trig] || 0) + 1;
+      }
+    });
+    return Object.values(counts).reduce((acc, cnt) => acc + Math.min(2, cnt), 0);
+  }
+
   function computeHealthRadar(targetSource) {
     ensureInitialized();
     const src = targetSource || uiState.radarTarget || (getPrimaryCanonSource() || 'canon');
-    const isV81 = src === 'canon_v8_1';
+    const isV90 = src === 'canon_v9_0';
+    const isV81 = src === 'canon_v8_1' || src === 'archive_v8_1';
     const isV80 = src === 'canon_v8_0' || src === 'archive_v8_0';
-    const isV8 = isV81 || isV80;
+    const isV8 = isV90 || isV81 || isV80;
     const isV70 = src === 'canon_v7_0' || src === 'archive_v7_0';
     const isHorloge = isV8 || isV70;
     const tilesMap = getTilesMapForSource(src);
@@ -1492,7 +1600,7 @@
     const electedCount = presentIds.length;
     const isComplete = electedCount === 30;
 
-    // Twists : en v8.x (à blanc), 0 Twist par conception ; en v7.0, 6 Forts (2K3) + 6 Légers (C6)
+    // Twists : en v8.x / v9.0 (à blanc), 0 Twist par conception ; en v7.0, 6 Forts (2K3) + 6 Légers (C6)
     const allTwistTiles = presentIds.map(id => tilesMap[id]).filter(t => Boolean(t.est_twist));
     const fortTwistTiles = isV70
       ? allTwistTiles.filter(t => t.twist_niveau === 'FORT')
@@ -1529,7 +1637,7 @@
       twistsStatus = 'warn';
     }
 
-    // Lois passives (Règle F2 V8.x : max 2 sur 30 tuiles ; archives : max 5 sur 30 et max 2/assise)
+    // Lois passives (Règle F2 V8.x / V9.0 : max 2 sur 30 tuiles ; archives : max 5 sur 30 et max 2/assise)
     const loiIds = presentIds.filter(id => String(tilesMap[id].nature || '').toUpperCase() === 'LOI_PASSIVE');
     const loiSet = new Set(loiIds);
     let maxLoisPerAssise = 0;
@@ -1557,6 +1665,15 @@
       assises.forEach(a => {
         const aCount = a.peuples.filter(p => ANIMAL_PEUPLES.has(p)).length;
         if (aCount < 1) return;
+        if (isV90) {
+          const gLists = a.tileIds
+            .map(tid => tilesMap[tid])
+            .filter(t => t && t.famille === 'GARDIEN')
+            .map(t => Array.isArray(t.icones_horloge) ? t.icones_horloge : []);
+          const maxConstructible = computeMaxV9GuardianSlots(gLists);
+          if (maxConstructible < aCount + 1) uncoveredEveil.push(a.key);
+          return;
+        }
         const allowed = new Set(allClockIcons);
         if (!a.peuples.includes('I')) allowed.delete('ICONE_INSECTE');
         if (!a.peuples.includes('H') && !a.peuples.includes('E')) allowed.delete('ICONE_REVE');
@@ -1682,6 +1799,7 @@
 
     return {
       source: src,
+      isV90,
       isV81,
       isV80,
       isV8,
@@ -1722,9 +1840,10 @@
     const circle = Array.from(peuples || []);
     const n = circle.length;
     const src = sourceOverride || uiState.simSource || (getPrimaryCanonSource() || 'canon');
-    const isV81 = src === 'canon_v8_1';
+    const isV90 = src === 'canon_v9_0';
+    const isV81 = src === 'canon_v8_1' || src === 'archive_v8_1';
     const isV80 = src === 'canon_v8_0' || src === 'archive_v8_0';
-    const isV8 = isV81 || isV80;
+    const isV8 = isV90 || isV81 || isV80;
     const isV70 = src === 'canon_v7_0' || src === 'archive_v7_0';
     const isHorloge = isV8 || isV70;
     const nativeStates = getNativeStatesForSource(src);
@@ -1816,7 +1935,11 @@
 
     let eveilCount = present.filter(t => t.famille === 'GARDIEN' && (t.roles_portes || []).includes('CATALYSEUR_EVEIL')).length;
     let eveilAlert = false;
-    if (isHorloge && hasAnimaux) {
+    if (isV90 && hasAnimaux) {
+      const gLists = present.filter(t => t.famille === 'GARDIEN').map(t => Array.isArray(t.icones_horloge) ? t.icones_horloge : []);
+      eveilCount = computeMaxV9GuardianSlots(gLists);
+      eveilAlert = eveilCount < aCount + 1;
+    } else if (isHorloge && hasAnimaux) {
       const allowed = new Set(['ICONE_SABOTAGE', 'ICONE_REVE', 'ICONE_INSECTE', 'ICONE_PIEGEAGE', 'ICONE_PARADE', 'ICONE_ALERTE']);
       if (!hasEssaim) allowed.delete('ICONE_INSECTE');
       if (!hasReves) allowed.delete('ICONE_REVE');
@@ -1837,6 +1960,7 @@
     return {
       peuples: circle,
       n,
+      isV90,
       isV81,
       isV80,
       isV8,
@@ -1873,7 +1997,8 @@
   }
 
   function versionTagForSource(src) {
-    if (src === 'canon_v8_1') return 'v8.1';
+    if (src === 'canon_v9_0') return 'v9.0';
+    if (src === 'canon_v8_1' || src === 'archive_v8_1') return 'v8.1';
     if (src === 'canon_v8_0' || src === 'archive_v8_0') return 'v8.0';
     if (src === 'canon_v7_0' || src === 'archive_v7_0') return 'v7.0';
     if (src === 'canon_v6_5' || src === 'archive_v6_5') return 'v6.5';
@@ -1953,7 +2078,7 @@
         sim.tileEntries.forEach(e => {
           if (!e.tile) return;
           tileCount++;
-          lines.push(formatTileBrief(e.slotId, e.tile, PANEL_LABELS[e.sourceKey] || PANEL_LABELS[primSrc || 'canon_v8_1']));
+          lines.push(formatTileBrief(e.slotId, e.tile, PANEL_LABELS[e.sourceKey] || PANEL_LABELS[primSrc || 'canon_v9_0']));
           lines.push('');
         });
       } else if (uiState.mode === 'arbitrate') {
@@ -2059,12 +2184,13 @@
         v70_custom_tile: (w.v70_modified && w.v70_custom_tile) ? deepClone(w.v70_custom_tile) : null,
         v80_custom_tile: (w.v80_modified && w.v80_custom_tile) ? deepClone(w.v80_custom_tile) : null,
         v81_custom_tile: (w.v81_modified && w.v81_custom_tile) ? deepClone(w.v81_custom_tile) : null,
+        v90_custom_tile: (w.v90_modified && w.v90_custom_tile) ? deepClone(w.v90_custom_tile) : null,
         updated_at: w.updated_at || null
       };
     });
     return {
-      schema_version: '8.1.0-workspace',
-      projet: 'Amazonia : Dernier Rempart — Atelier v8.1.0',
+      schema_version: '9.0.0-workspace',
+      projet: 'Amazonia : Dernier Rempart — Atelier v9.0.0',
       updated_at: uiState.workspace.updated_at || new Date().toISOString(),
       radar_summary: {
         elected_count: radar.electedCount,
@@ -2083,13 +2209,14 @@
 
   function sanitizeTileForCanonExport(rawTile, spec, targetVersion) {
     const t = deepClone(rawTile);
+    const isV90 = targetVersion === 'v9.0';
     const isV81 = targetVersion === 'v8.1';
     const isV80 = targetVersion === 'v8.0';
-    const isV8 = isV81 || isV80;
+    const isV8 = isV90 || isV81 || isV80;
     const isV70 = targetVersion === 'v7.0';
     const isV65 = targetVersion === 'v6.5';
     const isV64 = targetVersion === 'v6.4';
-    const casting = getCastingRef(isV81 ? 'canon_v8_1' : (isV80 ? 'canon_v8_0' : (isV70 ? 'canon_v7_0' : 'panel_1')));
+    const casting = getCastingRef(isV90 ? 'canon_v9_0' : (isV81 ? 'canon_v8_1' : (isV80 ? 'canon_v8_0' : (isV70 ? 'canon_v7_0' : 'panel_1'))));
     t.id = spec.id;
     t.alias_oriente = spec.alias_oriente;
     t.famille = spec.famille;
@@ -2098,7 +2225,7 @@
     t.couple = [spec.origine, spec.voisin];
     if (isV81 && t.nature === 'NEUTRE_COEUR_V8_1') {
       t.nature = 'NEUTRE_COEUR_V8_1';
-    } else if (isV8 && t.nature === 'NEUTRE_COEUR_V8') {
+    } else if (!isV90 && isV8 && t.nature === 'NEUTRE_COEUR_V8') {
       t.nature = 'NEUTRE_COEUR_V8';
     } else {
       t.nature = t.nature === 'LOI_PASSIVE' ? 'LOI_PASSIVE' : 'ACTION';
@@ -2110,20 +2237,37 @@
         ? 'FACE_UNIQUE_HORLOGE'
         : (t.nature === 'LOI_PASSIVE' ? 'PASSIF_CONTINU' : 'SIMPLE_CONTINU');
       if (spec.famille === 'GARDIEN') {
-        const icList = Array.isArray(t.icones_horloge) && t.icones_horloge.length > 0
-          ? t.icones_horloge
-          : (t.tuile_plateau && t.tuile_plateau.icone_conseillee ? [t.tuile_plateau.icone_conseillee] : ['ICONE_PARADE']);
-        t.icones_horloge = icList;
-        t.cablage = icList.map(ic => HORLOGE_CODE_BY_ICON[ic]).filter(Boolean).sort((a, b) => a - b);
-        if (t.tuile_plateau) {
-          t.tuile_plateau.icone_conseillee = icList[0];
-          t.tuile_plateau.icones_autorisees = icList.slice();
+        if (isV90) {
+          const validTrigs = ['ICONE_PARADE', 'ICONE_FURTIVITE', 'ICONE_ENTRAIDE'];
+          const icHint = Array.isArray(t.icones_horloge) ? t.icones_horloge[0] : null;
+          const tpHint = t.tuile_plateau ? t.tuile_plateau.icone_conseillee : null;
+          const trig = validTrigs.includes(icHint) ? icHint : (validTrigs.includes(tpHint) ? tpHint : 'ICONE_PARADE');
+          t.icones_horloge = [trig];
+          t.cablage = (V9_0_DECLENCHEUR_SLOTS[trig] || [1, 2]).slice();
+          if (t.tuile_plateau) {
+            t.tuile_plateau.icone_conseillee = trig;
+            delete t.tuile_plateau.icones_autorisees;
+          }
+        } else {
+          const icList = Array.isArray(t.icones_horloge) && t.icones_horloge.length > 0
+            ? t.icones_horloge
+            : (t.tuile_plateau && t.tuile_plateau.icone_conseillee ? [t.tuile_plateau.icone_conseillee] : ['ICONE_PARADE']);
+          t.icones_horloge = icList;
+          t.cablage = icList.map(ic => HORLOGE_CODE_BY_ICON[ic]).filter(Boolean).sort((a, b) => a - b);
+          if (t.tuile_plateau) {
+            t.tuile_plateau.icone_conseillee = icList[0];
+            t.tuile_plateau.icones_autorisees = icList.slice();
+          }
         }
       } else {
         t.icones_horloge = null;
         t.cablage = null;
       }
-      if (isV81) {
+      if (isV90) {
+        delete t.statut;
+        t.statut_conception = t.statut_conception || 'COEUR_BLANC_V9_0';
+        t.engine_sync_status = t.engine_sync_status || 'ACTIVE_VERIFIED';
+      } else if (isV81) {
         t.statut = t.statut || 'NEUTRAL_V8_1_BLANC';
         t.statut_conception = t.statut_conception || 'COEUR_BLANC_V8_1';
         t.engine_sync_status = t.engine_sync_status || 'ACTIVE_VERIFIED';
@@ -2191,6 +2335,45 @@
     delete t._isArchiveV62;
     if (t.carte_joueur) delete t.carte_joueur.mots_par_face;
     return t;
+  }
+
+  function buildCandidateCanonV90() {
+    ensureInitialized();
+    const specs = getSlotsSpec();
+    const srcDoc = getCanonV90Data() || {};
+    const tuilesOut = {};
+    const provenance = {};
+
+    specs.forEach(sp => {
+      const res = getCanonV90SlotResolved(sp.id);
+      if (res.tile) {
+        tuilesOut[sp.id] = sanitizeTileForCanonExport(res.tile, sp, 'v9.0');
+        provenance[sp.id] = res.modified ? 'canon_v9_0_edited' : 'canon_v9_0';
+      }
+    });
+
+    const baseMeta = deepClone(srcDoc._meta || {});
+    return {
+      _meta: Object.assign({}, baseMeta, {
+        projet: 'Amazonia : Dernier Rempart — Catalogue Cœur V9.0 à Blanc (V9.0-Blanc · 30 Tuiles Neutres)',
+        schema_version: '9.0.0',
+        socle_verrouille: '9.0.0',
+        cadrage_source: 'docs/sources_v9/regles_coeur_v9_0.md',
+        etape_active: baseMeta.etape_active || 'COEUR_V9_0_BLANC',
+        statut_global: baseMeta.statut_global || 'COEUR_BLANC_ACTIVE_VERIFIED',
+        slots_count: 30,
+        c02_supprime: true,
+        panel_id: 'canon_v9_0',
+        genere_le: new Date().toISOString().slice(0, 10),
+        provenance_par_emplacement: provenance
+      }),
+      referentiel_pictogrammes: deepClone(getPictosRef('canon_v9_0')),
+      casting_gardiens_verrouille: deepClone(getCastingRef('canon_v9_0')),
+      carte_des_roles: deepClone(srcDoc.carte_des_roles || { statut: 'COEUR_V9_0_BLANC' }),
+      rapport_audit_197: deepClone(srcDoc.rapport_audit_197 || { verdict_global: 'OK', c02_word_count_purged: true, assises_verifiees: 197 }),
+      rapport_audit_394: deepClone(srcDoc.rapport_audit_394 || { verdict_global: 'OK', c02_word_count_purged: true, assises_orientees_verifiees: 394, paires_chirales_verifiees: 197 }),
+      tuiles_ciblees: tuilesOut
+    };
   }
 
   function buildCandidateCanonV81() {
@@ -2565,12 +2748,15 @@
     const roles = Array.isArray(tile.roles_portes) ? tile.roles_portes : [];
     const tags = Array.isArray(tile.tags) ? tile.tags : [];
     const pills = [];
-    if (roles.includes('NEUTRE_BLANC') || tile.nature === 'NEUTRE_COEUR_V8_1' || tile.nature === 'NEUTRE_COEUR_V8') {
-      const isTileV81 = tile.nature === 'NEUTRE_COEUR_V8_1' || tags.includes('V8_1_BLANC');
+    if (roles.includes('NEUTRE_BLANC') || tile.nature === 'NEUTRE_COEUR_V8_1' || tile.nature === 'NEUTRE_COEUR_V8' || tags.includes('V9_0_BLANC')) {
+      const isTileV90 = tags.includes('V9_0_BLANC') || tile.vecteurs === 'V9_0_COEUR_BLANC';
+      const isTileV81 = !isTileV90 && (tile.nature === 'NEUTRE_COEUR_V8_1' || tags.includes('V8_1_BLANC'));
       pills.push(
-        isTileV81
-          ? '<span class="x3-role-pill x3-role-a0" title="Tuile neutre du Cœur V8.1 à blanc (0 pouvoir Recto)">⬜ Cœur V8.1 à blanc</span>'
-          : '<span class="x3-role-pill x3-role-a0" title="Tuile neutre du Cœur V8 à blanc (0 pouvoir Recto)">⬜ Cœur V8 à blanc</span>'
+        isTileV90
+          ? '<span class="x3-role-pill x3-role-a0" title="Tuile neutre du Cœur V9.0 à blanc (0 pouvoir Recto)">⬜ Cœur V9.0 à blanc</span>'
+          : (isTileV81
+              ? '<span class="x3-role-pill x3-role-a0" title="Tuile neutre du Cœur V8.1 à blanc (0 pouvoir Recto)">⬜ Cœur V8.1 à blanc</span>'
+              : '<span class="x3-role-pill x3-role-a0" title="Tuile neutre du Cœur V8 à blanc (0 pouvoir Recto)">⬜ Cœur V8 à blanc</span>')
       );
     }
     if (tile.nature === 'LOI_PASSIVE') pills.push('<span class="x3-role-pill x3-role-loi" title="Modifie le cœur en continu">⚖️ Loi passive</span>');
@@ -2660,6 +2846,7 @@
   // --------------------------------------------------------------------------
   function isSlotModifiedForSource(wsSlot, src) {
     if (!wsSlot) return false;
+    if (src === 'canon_v9_0') return Boolean(wsSlot.v90_modified);
     if (src === 'canon_v8_1') return Boolean(wsSlot.v81_modified);
     if (src === 'canon_v8_0') return Boolean(wsSlot.v80_modified);
     if (src === 'canon_v7_0') return Boolean(wsSlot.v70_modified);
@@ -2726,9 +2913,10 @@
   }
 
   function renderHealthDrawer(radar) {
+    const isV90 = Boolean(radar.isV90);
     const isV81 = Boolean(radar.isV81);
     const isV80 = Boolean(radar.isV80);
-    const isV8 = isV81 || isV80 || Boolean(radar.isV8);
+    const isV8 = isV90 || isV81 || isV80 || Boolean(radar.isV8);
     const isV70 = Boolean(radar.isV70);
     const isHorloge = Boolean(radar.isHorloge);
     const pills = [
@@ -2736,7 +2924,7 @@
         key: 'twists',
         status: radar.twists.status,
         text: isV8
-          ? `⬜ Mode : ${isV81 ? 'Cœur V8.1' : 'Cœur V8'} à blanc (${radar.twists.count} twist)`
+          ? `⬜ Mode : ${isV90 ? 'Cœur V9.0' : (isV81 ? 'Cœur V8.1' : 'Cœur V8')} à blanc (${radar.twists.count} twist)`
           : (isV70
               ? `⚡ Twists : ${radar.twists.fortsCount}F+${radar.twists.legersCount}L${radar.twists.triangles2K3 && (!radar.twists.uncoveredAssises || radar.twists.uncoveredAssises.length === 0) ? ' · 197/197 OK' : ''}`
               : `⚡ Twists 2K3 : ${radar.twists.count}${radar.twists.triangles2K3 ? ' · 2△ OK' : ''}`)
@@ -2753,9 +2941,11 @@
         key: 'sommeil',
         status: radar.sommeil.status,
         text: isV8
-          ? (isV81
-              ? '🌙 Sommeil : Mode Dérive / Étouffement + Envoûtement OK'
-              : '🌙 Sommeil : Dérive + Envoûtement natifs OK')
+          ? (isV90
+              ? '🌙 Sommeil : Mode Dérive / Étouffement V9.0 OK'
+              : (isV81
+                  ? '🌙 Sommeil : Mode Dérive / Étouffement + Envoûtement OK'
+                  : '🌙 Sommeil : Dérive + Envoûtement natifs OK'))
           : (isV70
               ? `🌙 Sommeil : ${radar.sommeil.uncoveredAssises.length === 0 ? '≥2 leviers OK' : radar.sommeil.uncoveredAssises.length + ' alerte(s)'}`
               : `🌙 Sommeil E sans H : ${radar.sommeil.coveredEBorders.length}/4`)
@@ -2777,8 +2967,10 @@
     const k = uiState.radarDetailKey || 'twists';
     let detailHtml = '';
     if (k === 'twists') {
-      if (isV81) {
-        detailHtml = '✅ <strong>30 tuiles neutres V8.1-Blanc :</strong> icônes imprimées et versos Repousse actifs, 0 pouvoir Recto (socle de référence sur les 394 assises orientées avant l’édition des tuiles).';
+      if (isV90) {
+        detailHtml = '✅ <strong>30 tuiles neutres V9.0-Blanc :</strong> déclencheurs (Parade, Furtivité, Entraide × 2) et versos Repousse actifs, 0 pouvoir Recto (socle de référence sur les 394 assises orientées avant le Chantier Tuiles V9.0).';
+      } else if (isV81) {
+        detailHtml = '✅ <strong>30 tuiles neutres V8.1-Blanc :</strong> icônes imprimées et versos Repousse actifs, 0 pouvoir Recto (socle d’archive v8.1 sur les 394 assises orientées).';
       } else if (isV80) {
         detailHtml = '✅ <strong>30 tuiles neutres V8-C6-Blanc :</strong> icônes imprimées et versos Repousse actifs, 0 pouvoir Recto (socle d’archive v8.0 sur les 394 assises orientées).';
       } else if (isV70) {
@@ -2791,23 +2983,29 @@
           : `⚠️ Géométrie 2K3 en cours (${radar.twists.count} twists : ${esc(radar.twists.ids.join(', ') || 'aucun')}).${radar.twists.missingOrigins.length > 0 ? ' Manquent en origine : <strong>' + esc(radar.twists.missingOrigins.join(', ')) + '</strong>.' : ''}${radar.twists.doubleBorders.length > 0 ? ' ❌ Doublon sur lisière : ' + esc(radar.twists.doubleBorders.map(([b]) => b).join(', ')) + '.' : ''}`;
       }
     } else if (k === 'lois') {
-      detailHtml = `Lois passives (${radar.lois.count}${isV8 ? (isV81 ? '/2 max en V8.1' : '/2 max en V8') : ''}) : ${esc(radar.lois.ids.join(', ') || 'aucune')}. ${radar.lois.offendingAssises.length > 0 ? '❌ > 2 lois sur ' + radar.lois.offendingAssises.length + ' assise(s).' : '✅ Max ' + radar.lois.maxPerAssise + ' loi(s)/assise.'}`;
+      detailHtml = `Lois passives (${radar.lois.count}${isV8 ? (isV90 ? '/2 max en V9.0' : (isV81 ? '/2 max en V8.1' : '/2 max en V8')) : ''}) : ${esc(radar.lois.ids.join(', ') || 'aucune')}. ${radar.lois.offendingAssises.length > 0 ? '❌ > 2 lois sur ' + radar.lois.offendingAssises.length + ' assise(s).' : '✅ Max ' + radar.lois.maxPerAssise + ' loi(s)/assise.'}`;
     } else if (k === 'eveil') {
-      detailHtml = isHorloge
+      detailHtml = isV90
         ? (radar.eveil.uncoveredAssises.length === 0
-            ? `✅ <strong>≥ A + 1 icônes de Gardiens constructibles</strong> sur 196/196 paires de tables animales (6 icônes, 4 passerelles doubles).`
+            ? `✅ <strong>≥ A + 1 déclencheurs de Gardiens constructibles</strong> sur 196/196 paires de tables animales (3 × 2 emplacements : Parade, Furtivité, Entraide).`
             : `❌ ${radar.eveil.uncoveredAssises.length} table(s) animale(s) sous A+1 Gardiens constructibles.`)
-        : `Catalyseurs : ${radar.eveil.count} (cible ≥ 9) · Règle (i) M=${radar.eveil.regleI.M}/2, R=${radar.eveil.regleI.R}/2, O=${radar.eveil.regleI.O}/2 · Règle (ii) ${Object.entries(radar.eveil.regleII).map(([b, ok]) => `${b} ${ok ? '✓' : '✗'}`).join(', ')}.`;
+        : (isHorloge
+            ? (radar.eveil.uncoveredAssises.length === 0
+                ? `✅ <strong>≥ A + 1 icônes de Gardiens constructibles</strong> sur 196/196 paires de tables animales (6 icônes, 4 passerelles doubles).`
+                : `❌ ${radar.eveil.uncoveredAssises.length} table(s) animale(s) sous A+1 Gardiens constructibles.`)
+            : `Catalyseurs : ${radar.eveil.count} (cible ≥ 9) · Règle (i) M=${radar.eveil.regleI.M}/2, R=${radar.eveil.regleI.R}/2, O=${radar.eveil.regleI.O}/2 · Règle (ii) ${Object.entries(radar.eveil.regleII).map(([b, ok]) => `${b} ${ok ? '✓' : '✗'}`).join(', ')}.`);
     } else if (k === 'sommeil') {
-      detailHtml = isV81
-        ? '✅ Entrée en col. 6, Mode Dérive (1 pion) / Mode Étouffement (2 pions) et Envoûtement (E) actifs dès le Cœur V8.1 sur 100 % des tables oniriques.'
-        : (isV80
-            ? '✅ Dérive native (−1 colonne libre à gauche), Chant Passe-Muraille (H) et Envoûtement (E) actifs dès le Cœur V8 sur 100 % des tables oniriques.'
-            : (isV70
-                ? (radar.sommeil.uncoveredAssises.length === 0
-                    ? `✅ ≥ 2 leviers de Rêve sur 100 % des tables comportant un Peuple onirique (H ou E) · Lisières E–{M,R,O,I} : ${esc(radar.sommeil.coveredEBorders.join(', '))}.`
-                    : `⚠️ ${radar.sommeil.uncoveredAssises.length} table(s) onirique(s) sous 2 leviers de Rêve.`)
-                : `Lisières E–{M,R,O,I} couvertes : ${esc(radar.sommeil.coveredEBorders.join(', ') || 'aucune')} (${radar.sommeil.coveredEBorders.length}/4). ${radar.sommeil.uncoveredAssises.length > 0 ? '⚠️ ' + radar.sommeil.uncoveredAssises.length + '/30 assises (E sans H) sans levier.' : '✅ 30/30 assises couvertes.'}`));
+      detailHtml = isV90
+        ? '✅ Entrée en col. 6, Mode Dérive (1 pion) / Mode Étouffement (2 pions) et 2e Défenseur mobile actifs dès le Cœur V9.0 sur 100 % des tables oniriques.'
+        : (isV81
+            ? '✅ Entrée en col. 6, Mode Dérive (1 pion) / Mode Étouffement (2 pions) et Envoûtement (E) actifs dès le Cœur V8.1 sur 100 % des tables oniriques.'
+            : (isV80
+                ? '✅ Dérive native (−1 colonne libre à gauche), Chant Passe-Muraille (H) et Envoûtement (E) actifs dès le Cœur V8 sur 100 % des tables oniriques.'
+                : (isV70
+                    ? (radar.sommeil.uncoveredAssises.length === 0
+                        ? `✅ ≥ 2 leviers de Rêve sur 100 % des tables comportant un Peuple onirique (H ou E) · Lisières E–{M,R,O,I} : ${esc(radar.sommeil.coveredEBorders.join(', '))}.`
+                        : `⚠️ ${radar.sommeil.uncoveredAssises.length} table(s) onirique(s) sous 2 leviers de Rêve.`)
+                    : `Lisières E–{M,R,O,I} couvertes : ${esc(radar.sommeil.coveredEBorders.join(', ') || 'aucune')} (${radar.sommeil.coveredEBorders.length}/4). ${radar.sommeil.uncoveredAssises.length > 0 ? '⚠️ ' + radar.sommeil.uncoveredAssises.length + '/30 assises (E sans H) sans levier.' : '✅ 30/30 assises couvertes.'}`)));
     } else if (k === 'enrac') {
       detailHtml = isHorloge
         ? ((!radar.enrac.repousseErrors || radar.enrac.repousseErrors.length === 0)
@@ -2828,11 +3026,12 @@
       `<div class="flex items-center gap-2 flex-wrap">` +
       `<span class="x3-section-label">🩺 Radar des assises (${isV8 ? '394 orientées / 197 paires' : '197 assises'}) — ${esc(radar.scopeLabel)} (${radar.electedCount}/30)</span>` +
       `<select class="x3-select text-xs" aria-label="Cible du Radar" onchange="AmazoniaExplorerV63.setRadarTarget(this.value)">` +
-      (hasCanonV81() ? `<option value="canon_v8_1" ${uiState.radarTarget === 'canon_v8_1' ? 'selected' : ''}>★ Canon v8.1 (Cœur Blanc)</option>` : '') +
-      (getArchiveV80Data() ? `<option value="${hasCanonV81() ? 'archive_v8_0' : 'canon_v8_0'}" ${uiState.radarTarget === (hasCanonV81() ? 'archive_v8_0' : 'canon_v8_0') ? 'selected' : ''}>${hasCanonV81() ? '📦 Archive v8.0' : '★ Canon v8.0 (Cœur Blanc)'}</option>` : '') +
-      (getArchiveV70Data() ? `<option value="${(hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0'}" ${uiState.radarTarget === ((hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0') ? 'selected' : ''}>${(hasCanonV81() || hasCanonV80()) ? '📦 Archive v7.0' : '★ Canon v7.0'}</option>` : '') +
+      (hasCanonV90() ? `<option value="canon_v9_0" ${uiState.radarTarget === 'canon_v9_0' ? 'selected' : ''}>★ Canon v9.0 (Cœur Blanc)</option>` : '') +
+      (getArchiveV81Data() ? `<option value="${hasCanonV90() ? 'archive_v8_1' : 'canon_v8_1'}" ${uiState.radarTarget === (hasCanonV90() ? 'archive_v8_1' : 'canon_v8_1') ? 'selected' : ''}>${hasCanonV90() ? '📦 Archive v8.1' : '★ Canon v8.1 (Cœur Blanc)'}</option>` : '') +
+      (getArchiveV80Data() ? `<option value="${(hasCanonV90() || hasCanonV81()) ? 'archive_v8_0' : 'canon_v8_0'}" ${uiState.radarTarget === ((hasCanonV90() || hasCanonV81()) ? 'archive_v8_0' : 'canon_v8_0') ? 'selected' : ''}>${(hasCanonV90() || hasCanonV81()) ? '📦 Archive v8.0' : '★ Canon v8.0 (Cœur Blanc)'}</option>` : '') +
+      (getArchiveV70Data() ? `<option value="${(hasCanonV90() || hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0'}" ${uiState.radarTarget === ((hasCanonV90() || hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0') ? 'selected' : ''}>${(hasCanonV90() || hasCanonV81() || hasCanonV80()) ? '📦 Archive v7.0' : '★ Canon v7.0'}</option>` : '') +
       (getArchiveV65Data() ? `<option value="archive_v6_5" ${uiState.radarTarget === 'archive_v6_5' ? 'selected' : ''}>📦 Archive v6.5 (Atomique)</option>` : '') +
-      (!hasCanonV81() && !hasCanonV80() && !hasCanonV70() && hasCanonV65() ? `<option value="canon_v6_5" ${uiState.radarTarget === 'canon_v6_5' ? 'selected' : ''}>★ Canon v6.5 (Atomique)</option>` : '') +
+      (!hasCanonV90() && !hasCanonV81() && !hasCanonV80() && !hasCanonV70() && hasCanonV65() ? `<option value="canon_v6_5" ${uiState.radarTarget === 'canon_v6_5' ? 'selected' : ''}>★ Canon v6.5 (Atomique)</option>` : '') +
       (getArchiveV64Data() ? `<option value="archive_v6_4" ${uiState.radarTarget === 'archive_v6_4' ? 'selected' : ''}>📦 Archive v6.4</option>` : '') +
       (getArchiveV63Data() ? `<option value="archive_v6_3" ${uiState.radarTarget === 'archive_v6_3' ? 'selected' : ''}>📦 Archive v6.3 (Passe 1)</option>` : '') +
       `<option value="canon" ${uiState.radarTarget === 'canon' ? 'selected' : ''}>Mon Canon (Duel)</option>` +
@@ -2912,9 +3111,10 @@
   function renderBrowseDrawer() {
     const f = uiState.filters;
     const rawSources = [];
-    if (hasCanonV81()) rawSources.push({ id: 'canon_v8_1', label: '★ Canon v8.1 (Cœur Blanc)' });
-    if (getArchiveV80Data()) rawSources.push({ id: hasCanonV81() ? 'archive_v8_0' : 'canon_v8_0', label: hasCanonV81() ? '📦 Archive v8.0' : '★ Canon v8.0 (Cœur Blanc)' });
-    if (getArchiveV70Data()) rawSources.push({ id: (hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0', label: (hasCanonV81() || hasCanonV80()) ? '📦 Archive v7.0' : '★ Canon v7.0' });
+    if (hasCanonV90()) rawSources.push({ id: 'canon_v9_0', label: '★ Canon v9.0 (Cœur Blanc)' });
+    if (getArchiveV81Data()) rawSources.push({ id: hasCanonV90() ? 'archive_v8_1' : 'canon_v8_1', label: hasCanonV90() ? '📦 Archive v8.1' : '★ Canon v8.1 (Cœur Blanc)' });
+    if (getArchiveV80Data()) rawSources.push({ id: (hasCanonV90() || hasCanonV81()) ? 'archive_v8_0' : 'canon_v8_0', label: (hasCanonV90() || hasCanonV81()) ? '📦 Archive v8.0' : '★ Canon v8.0 (Cœur Blanc)' });
+    if (getArchiveV70Data()) rawSources.push({ id: (hasCanonV90() || hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0', label: (hasCanonV90() || hasCanonV81() || hasCanonV80()) ? '📦 Archive v7.0' : '★ Canon v7.0' });
     if (getArchiveV65Data()) rawSources.push({ id: 'archive_v6_5', label: '📦 Archive v6.5 (Atomique)' });
     else if (hasCanonV65()) rawSources.push({ id: 'canon_v6_5', label: '★ Canon v6.5 (Atomique)' });
     if (getArchiveV64Data()) rawSources.push({ id: 'archive_v6_4', label: '📦 Archive v6.4' });
@@ -3142,10 +3342,12 @@
     const w = uiState.workspace.slots[slotId];
     const isRev = isSlotFlaggedReview(w);
     const isLoi = tile.nature === 'LOI_PASSIVE';
-    const isNeutralV8 = tile.nature === 'NEUTRE_COEUR_V8_1' || tile.nature === 'NEUTRE_COEUR_V8' || (tile.roles_portes || []).includes('NEUTRE_BLANC');
+    const srcKey = (sourceInfo && sourceInfo.sourceKey) || getPrimaryCanonSource() || 'canon_v9_0';
+    const isPrimCanonCard = srcKey === 'canon_v9_0' || srcKey === 'canon_v8_1' || srcKey === 'canon_v8_0' || srcKey === 'canon_v7_0' || srcKey === 'canon_v6_5' || srcKey === 'canon_v6_4';
+    const cardTags = Array.isArray(tile.tags) ? tile.tags : [];
+    const isNeutralV90 = srcKey === 'canon_v9_0' || cardTags.includes('V9_0_BLANC') || tile.vecteurs === 'V9_0_COEUR_BLANC';
+    const isNeutralV8 = isNeutralV90 || tile.nature === 'NEUTRE_COEUR_V8_1' || tile.nature === 'NEUTRE_COEUR_V8' || (tile.roles_portes || []).includes('NEUTRE_BLANC');
     const isTwist = Boolean(tile.est_twist);
-    const srcKey = (sourceInfo && sourceInfo.sourceKey) || getPrimaryCanonSource() || 'canon_v8_1';
-    const isPrimCanonCard = srcKey === 'canon_v8_1' || srcKey === 'canon_v8_0' || srcKey === 'canon_v7_0' || srcKey === 'canon_v6_5' || srcKey === 'canon_v6_4';
     const cls = ['x3-tile-card'];
     if (isLoi) cls.push('is-loi');
     if (isTwist) cls.push('is-twist');
@@ -3192,12 +3394,16 @@
         `</div>`
       : '';
 
-    const face1Label = isNeutralV8
-      ? '⬜ Tuile neutre du Cœur V8 (0 pouvoir Recto)'
-      : (isLoi
-          ? '⚖️ Loi passive permanente'
-          : (isSingleFaceHorloge ? '🕒 Pouvoir (Fenêtre Icône)' : (tile.famille === 'GARDIEN' ? 'Face 1' : 'Effet')));
-    const face1Text = tr.face_1 || (isNeutralV8 ? 'Support physique V8 actif (icônes et verso Repousse conservés, zéro texte de pouvoir Recto).' : '—');
+    const face1Label = isNeutralV90
+      ? '⬜ Tuile neutre du Cœur V9.0 (0 pouvoir Recto)'
+      : (isNeutralV8
+          ? '⬜ Tuile neutre du Cœur V8 (0 pouvoir Recto)'
+          : (isLoi
+              ? '⚖️ Loi passive permanente'
+              : (isSingleFaceHorloge ? '🕒 Pouvoir (Fenêtre Icône)' : (tile.famille === 'GARDIEN' ? 'Face 1' : 'Effet'))));
+    const face1Text = tr.face_1 || (isNeutralV90
+      ? 'Support physique V9.0 actif (déclencheurs et verso Repousse conservés, zéro texte de pouvoir Recto).'
+      : (isNeutralV8 ? 'Support physique V8 actif (icônes et verso Repousse conservés, zéro texte de pouvoir Recto).' : '—'));
 
     return (
       `<article class="${cls.join(' ')}" data-slot-id="${esc(tile.id)}" data-source="${esc(srcKey)}" data-nature="${esc(tile.nature)}" data-twist="${isTwist ? 'true' : 'false'}">` +
@@ -3244,11 +3450,12 @@
     const tilesMap = getTilesMapForSource(uiState.listSource);
     const primSrc = getPrimaryCanonSource();
     const primVerTag = versionTagForSource(primSrc);
-    const isArchive = uiState.listSource === 'archive_v6_2' || uiState.listSource === 'archive_v6_3' || uiState.listSource === 'archive_v6_4' || uiState.listSource === 'archive_v6_5' || uiState.listSource === 'archive_v7_0' || uiState.listSource === 'archive_v8_0';
+    const isArchive = uiState.listSource === 'archive_v6_2' || uiState.listSource === 'archive_v6_3' || uiState.listSource === 'archive_v6_4' || uiState.listSource === 'archive_v6_5' || uiState.listSource === 'archive_v7_0' || uiState.listSource === 'archive_v8_0' || uiState.listSource === 'archive_v8_1';
     const isPrimCanon = Boolean(primSrc) && uiState.listSource === primSrc;
     const rightBtn = isPrimCanon
-      ? (hasCanonV81() && getArchiveV80Data() ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v8_0')">📦 Archive v8.0</button>` : '') +
-        ((hasCanonV81() || hasCanonV80()) && getArchiveV70Data() ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v7_0')">📦 Archive v7.0</button>` : '') +
+      ? (hasCanonV90() && getArchiveV81Data() ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v8_1')">📦 Archive v8.1</button>` : '') +
+        ((hasCanonV90() || hasCanonV81()) && getArchiveV80Data() ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v8_0')">📦 Archive v8.0</button>` : '') +
+        ((hasCanonV90() || hasCanonV81() || hasCanonV80()) && getArchiveV70Data() ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v7_0')">📦 Archive v7.0</button>` : '') +
         (getArchiveV65Data() ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v6_5')">📦 Archive v6.5</button>` : '') +
         (getArchiveV64Data() ? `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v6_4')">📦 Archive v6.4</button>` : '') +
         `<button type="button" class="x3-btn x3-btn-sm" onclick="AmazoniaExplorerV63.openListView('archive_v6_3')">📦 Archive v6.3</button>` +
@@ -3350,12 +3557,12 @@
         })
       : sim.tileEntries;
 
-    const isSimArchive = uiState.simSource === 'archive_v8_0' || uiState.simSource === 'archive_v7_0' || uiState.simSource === 'archive_v6_5' || uiState.simSource === 'archive_v6_4' || uiState.simSource === 'archive_v6_3' || uiState.simSource === 'archive_v6_2';
+    const isSimArchive = uiState.simSource === 'archive_v8_1' || uiState.simSource === 'archive_v8_0' || uiState.simSource === 'archive_v7_0' || uiState.simSource === 'archive_v6_5' || uiState.simSource === 'archive_v6_4' || uiState.simSource === 'archive_v6_3' || uiState.simSource === 'archive_v6_2';
     const primSrc = getPrimaryCanonSource();
     const primVerTag = versionTagForSource(primSrc);
-    const isSimV8 = Boolean(sim.isV8 || sim.isV81 || sim.isV80);
-    const simC6Badge = sim.isV81 ? '⬜ Cœur V8.1' : '⬜ Cœur V8';
-    const simSomBadge = sim.isV81 ? 'Sommeil V8.1' : 'Sommeil V8';
+    const isSimV8 = Boolean(sim.isV8 || sim.isV90 || sim.isV81 || sim.isV80);
+    const simC6Badge = sim.isV90 ? '⬜ Cœur V9.0' : (sim.isV81 ? '⬜ Cœur V8.1' : '⬜ Cœur V8');
+    const simSomBadge = sim.isV90 ? 'Sommeil V9.0' : (sim.isV81 ? 'Sommeil V8.1' : 'Sommeil V8');
     const cards = visibleEntries.map(e => renderBiComponentCard(e.slotId, e.tile, e, activeMap, !isSimArchive)).join('');
 
     return (
@@ -3365,11 +3572,12 @@
       `<h2 class="font-serif text-xl font-bold text-slate-900">🎡 Tester une Table — ${esc(sim.canonKey)} (${sim.n} joueurs · ${sim.n * 2} tuiles)</h2>` +
       `<div class="flex items-center gap-1.5 text-xs"><span class="font-semibold text-slate-500">Source :</span>` +
       `<select class="x3-select" onchange="AmazoniaExplorerV63.setSimSource(this.value)">` +
-      (hasCanonV81() ? `<option value="canon_v8_1" ${uiState.simSource === 'canon_v8_1' ? 'selected' : ''}>★ Canon v8.1 (Cœur Blanc)</option>` : '') +
-      (getArchiveV80Data() ? `<option value="${hasCanonV81() ? 'archive_v8_0' : 'canon_v8_0'}" ${uiState.simSource === (hasCanonV81() ? 'archive_v8_0' : 'canon_v8_0') ? 'selected' : ''}>${hasCanonV81() ? '📦 Archive v8.0' : '★ Canon v8.0 (Cœur Blanc)'}</option>` : '') +
-      (getArchiveV70Data() ? `<option value="${(hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0'}" ${uiState.simSource === ((hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0') ? 'selected' : ''}>${(hasCanonV81() || hasCanonV80()) ? '📦 Archive v7.0' : '★ Canon v7.0'}</option>` : '') +
+      (hasCanonV90() ? `<option value="canon_v9_0" ${uiState.simSource === 'canon_v9_0' ? 'selected' : ''}>★ Canon v9.0 (Cœur Blanc)</option>` : '') +
+      (getArchiveV81Data() ? `<option value="${hasCanonV90() ? 'archive_v8_1' : 'canon_v8_1'}" ${uiState.simSource === (hasCanonV90() ? 'archive_v8_1' : 'canon_v8_1') ? 'selected' : ''}>${hasCanonV90() ? '📦 Archive v8.1' : '★ Canon v8.1 (Cœur Blanc)'}</option>` : '') +
+      (getArchiveV80Data() ? `<option value="${(hasCanonV90() || hasCanonV81()) ? 'archive_v8_0' : 'canon_v8_0'}" ${uiState.simSource === ((hasCanonV90() || hasCanonV81()) ? 'archive_v8_0' : 'canon_v8_0') ? 'selected' : ''}>${(hasCanonV90() || hasCanonV81()) ? '📦 Archive v8.0' : '★ Canon v8.0 (Cœur Blanc)'}</option>` : '') +
+      (getArchiveV70Data() ? `<option value="${(hasCanonV90() || hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0'}" ${uiState.simSource === ((hasCanonV90() || hasCanonV81() || hasCanonV80()) ? 'archive_v7_0' : 'canon_v7_0') ? 'selected' : ''}>${(hasCanonV90() || hasCanonV81() || hasCanonV80()) ? '📦 Archive v7.0' : '★ Canon v7.0'}</option>` : '') +
       (getArchiveV65Data() ? `<option value="archive_v6_5" ${uiState.simSource === 'archive_v6_5' ? 'selected' : ''}>📦 Archive v6.5 (Atomique)</option>` : '') +
-      (!hasCanonV81() && !hasCanonV80() && !hasCanonV70() && hasCanonV65() ? `<option value="canon_v6_5" ${uiState.simSource === 'canon_v6_5' ? 'selected' : ''}>★ Canon v6.5 (Atomique)</option>` : '') +
+      (!hasCanonV90() && !hasCanonV81() && !hasCanonV80() && !hasCanonV70() && hasCanonV65() ? `<option value="canon_v6_5" ${uiState.simSource === 'canon_v6_5' ? 'selected' : ''}>★ Canon v6.5 (Atomique)</option>` : '') +
       (getArchiveV64Data() ? `<option value="archive_v6_4" ${uiState.simSource === 'archive_v6_4' ? 'selected' : ''}>📦 Archive v6.4</option>` : '') +
       (getArchiveV63Data() ? `<option value="archive_v6_3" ${uiState.simSource === 'archive_v6_3' ? 'selected' : ''}>📦 Archive v6.3 (Passe 1)</option>` : '') +
       `<option value="canon" ${uiState.simSource === 'canon' ? 'selected' : ''}>⚔️ Mon Canon (Duel)</option>` +
@@ -3409,13 +3617,13 @@
   }
 
   // --------------------------------------------------------------------------
-  // 5. Modales : Guide Pictos (24 v8.1 / 24 v8.0 / 28 v7.0), Éditeur/Hybrideur, Exports
+  // 5. Modales : Guide Pictos (24 v9.0 / 24 v8.1 / 24 v8.0 / 28 v7.0), Éditeur/Hybrideur, Exports
   // --------------------------------------------------------------------------
   function renderPictoGuideModal() {
     if (!uiState.pictoGuideOpen) return '';
     const refSrc = uiState.mode === 'arbitrate'
       ? 'panel_1'
-      : (uiState.mode === 'list' && uiState.listSource ? uiState.listSource : (getPrimaryCanonSource() || 'canon_v8_1'));
+      : (uiState.mode === 'list' && uiState.listSource ? uiState.listSource : (getPrimaryCanonSource() || 'canon_v9_0'));
     const ref = getPictosRef(refSrc);
     const byCat = {};
     Object.values(ref).forEach(it => {
@@ -3488,14 +3696,15 @@
     const tr = cj.texte_regle || {};
     const dr = cj.decision_et_renoncement || {};
     const isGardien = t.famille === 'GARDIEN';
+    const isV90Edit = ed.baseSource === 'canon_v9_0';
     const isV81Edit = ed.baseSource === 'canon_v8_1';
     const isV80Edit = ed.baseSource === 'canon_v8_0';
-    const isV8Edit = isV81Edit || isV80Edit;
+    const isV8Edit = isV90Edit || isV81Edit || isV80Edit;
     const isV70Edit = ed.baseSource === 'canon_v7_0';
     const isHorlogeEdit = isV8Edit || isV70Edit;
     const isPrimEdit = isV8Edit || isV70Edit || ed.baseSource === 'canon_v6_5' || ed.baseSource === 'canon_v6_4';
     const editVerTag = versionTagForSource(ed.baseSource);
-    const iconCatalog = isHorlogeEdit ? GUARDIAN_ICONS_V7_0 : GUARDIAN_ICONS;
+    const iconCatalog = isV90Edit ? GUARDIAN_ICONS_V9_0 : (isHorlogeEdit ? GUARDIAN_ICONS_V7_0 : GUARDIAN_ICONS);
     const w = uiState.workspace.slots[ed.slotId];
     const selPictos = Array.isArray(tp.pictogrammes) ? tp.pictogrammes : [];
     const roles = Array.isArray(t.roles_portes) ? t.roles_portes : [];
@@ -3531,7 +3740,7 @@
       `</div>` +
       `<div class="flex flex-wrap gap-3 items-center text-xs">` +
       `<select class="x3-select" onchange="AmazoniaExplorerV63.updateEditorField('nature', this.value)">` +
-      (isV81Edit ? `<option value="NEUTRE_COEUR_V8_1" ${t.nature === 'NEUTRE_COEUR_V8_1' || t.nature === 'NEUTRE_COEUR_V8' ? 'selected' : ''}>⬜ Neutre Cœur V8.1</option>` : (isV80Edit ? `<option value="NEUTRE_COEUR_V8" ${t.nature === 'NEUTRE_COEUR_V8' ? 'selected' : ''}>⬜ Neutre Cœur V8</option>` : '')) +
+      (!isV90Edit && isV81Edit ? `<option value="NEUTRE_COEUR_V8_1" ${t.nature === 'NEUTRE_COEUR_V8_1' || t.nature === 'NEUTRE_COEUR_V8' ? 'selected' : ''}>⬜ Neutre Cœur V8.1</option>` : (!isV90Edit && isV80Edit ? `<option value="NEUTRE_COEUR_V8" ${t.nature === 'NEUTRE_COEUR_V8' ? 'selected' : ''}>⬜ Neutre Cœur V8</option>` : '')) +
       `<option value="ACTION" ${t.nature === 'ACTION' ? 'selected' : ''}>✦ Action</option><option value="LOI_PASSIVE" ${t.nature === 'LOI_PASSIVE' ? 'selected' : ''}>⚖️ Loi passive</option></select>` +
       (isGardien ? `<select class="x3-select" onchange="AmazoniaExplorerV63.updateEditorField('tuile_plateau.icone_conseillee', this.value)">${iconCatalog.map(ic => `<option value="${ic.id}" ${tp.icone_conseillee === ic.id ? 'selected' : ''}>${ic.icon} ${esc(ic.label)}</option>`).join('')}</select>` : '') +
       (!isV8Edit ? `<label class="inline-flex items-center gap-1 font-semibold"><input type="checkbox" ${t.est_twist ? 'checked' : ''} onchange="AmazoniaExplorerV63.toggleEditorRole('TWIST_2K3', this.checked)" /> ⚡ Twist</label>` : '') +
@@ -3570,13 +3779,14 @@
     if (!uiState.exportModal) return '';
     const em = uiState.exportModal;
     const primSrc = getPrimaryCanonSource();
+    const isPrimV90 = primSrc === 'canon_v9_0';
     const isPrimV81 = primSrc === 'canon_v8_1';
     const isPrimV80 = primSrc === 'canon_v8_0';
     const isPrimV70 = primSrc === 'canon_v7_0';
     const isPrimV65 = primSrc === 'canon_v6_5';
     const primVerTag = versionTagForSource(primSrc);
-    const primFileTag = isPrimV81 ? 'v8_1' : (isPrimV80 ? 'v8_0' : (isPrimV70 ? 'v7_0' : (isPrimV65 ? 'v6_5' : 'v6_4')));
-    const primDlFn = isPrimV81 ? 'downloadCandidateCanonV81Json' : (isPrimV80 ? 'downloadCandidateCanonV80Json' : (isPrimV70 ? 'downloadCandidateCanonV70Json' : (isPrimV65 ? 'downloadCandidateCanonV65Json' : 'downloadCandidateCanonV64Json')));
+    const primFileTag = isPrimV90 ? 'v9_0' : (isPrimV81 ? 'v8_1' : (isPrimV80 ? 'v8_0' : (isPrimV70 ? 'v7_0' : (isPrimV65 ? 'v6_5' : 'v6_4'))));
+    const primDlFn = isPrimV90 ? 'downloadCandidateCanonV90Json' : (isPrimV81 ? 'downloadCandidateCanonV81Json' : (isPrimV80 ? 'downloadCandidateCanonV80Json' : (isPrimV70 ? 'downloadCandidateCanonV70Json' : (isPrimV65 ? 'downloadCandidateCanonV65Json' : 'downloadCandidateCanonV64Json'))));
     const primRadar = primSrc ? computeHealthRadar(primSrc) : null;
     const duelRadar = computeHealthRadar('canon');
     const brief = buildGeminiMarkdownBrief(em.geminiScope || 'to_arbitrate');
@@ -3713,6 +3923,7 @@
     computeTileLinks,
     buildGeminiMarkdownBrief,
     buildAuthorWorkspaceExport,
+    buildCandidateCanonV90,
     buildCandidateCanonV81,
     buildCandidateCanonV80,
     buildCandidateCanonV70,
@@ -3728,7 +3939,7 @@
       render();
     },
 
-    openCanonV81View() {
+    openCanonV90View() {
       ensureInitialized();
       uiState.mode = 'list';
       uiState.listSource = getPrimaryCanonSource() || 'canon';
@@ -3736,10 +3947,18 @@
       render();
     },
 
+    openCanonV81View() {
+      ensureInitialized();
+      uiState.mode = 'list';
+      uiState.listSource = hasCanonV90() && getArchiveV81Data() ? 'archive_v8_1' : (getPrimaryCanonSource() || 'canon');
+      uiState.activeDrawer = null;
+      render();
+    },
+
     openCanonV80View() {
       ensureInitialized();
       uiState.mode = 'list';
-      uiState.listSource = hasCanonV81() && getArchiveV80Data() ? 'archive_v8_0' : (getPrimaryCanonSource() || 'canon');
+      uiState.listSource = (hasCanonV90() || hasCanonV81()) && getArchiveV80Data() ? 'archive_v8_0' : (getPrimaryCanonSource() || 'canon');
       uiState.activeDrawer = null;
       render();
     },
@@ -3747,7 +3966,7 @@
     openCanonV70View() {
       ensureInitialized();
       uiState.mode = 'list';
-      uiState.listSource = (hasCanonV81() || hasCanonV80()) && getArchiveV70Data() ? 'archive_v7_0' : (getPrimaryCanonSource() || 'canon');
+      uiState.listSource = (hasCanonV90() || hasCanonV81() || hasCanonV80()) && getArchiveV70Data() ? 'archive_v7_0' : (getPrimaryCanonSource() || 'canon');
       uiState.activeDrawer = null;
       render();
     },
@@ -3755,7 +3974,7 @@
     openCanonV65View() {
       ensureInitialized();
       uiState.mode = 'list';
-      uiState.listSource = (hasCanonV81() || hasCanonV80() || hasCanonV70()) ? 'archive_v6_5' : (getPrimaryCanonSource() || 'canon');
+      uiState.listSource = (hasCanonV90() || hasCanonV81() || hasCanonV80() || hasCanonV70()) ? 'archive_v6_5' : (getPrimaryCanonSource() || 'canon');
       uiState.activeDrawer = null;
       render();
     },
@@ -3763,7 +3982,7 @@
     openCanonV64View() {
       ensureInitialized();
       uiState.mode = 'list';
-      uiState.listSource = hasCanonV64() ? ((hasCanonV81() || hasCanonV80() || hasCanonV70() || hasCanonV65()) ? 'archive_v6_4' : 'canon_v6_4') : 'canon';
+      uiState.listSource = hasCanonV64() ? ((hasCanonV90() || hasCanonV81() || hasCanonV80() || hasCanonV70() || hasCanonV65()) ? 'archive_v6_4' : 'canon_v6_4') : 'canon';
       uiState.activeDrawer = null;
       render();
     },
@@ -3989,11 +4208,18 @@
     openPictoGuide() { ensureInitialized(); uiState.pictoGuideOpen = true; render(); },
     closePictoGuide() { ensureInitialized(); uiState.pictoGuideOpen = false; render(); },
 
-    // Éditeur / Hybrideur (Canon v8.1, Canon v8.0, Canon v7.0, Canon v6.5, Canon v6.4 & Duel P1·P2·P3)
+    // Éditeur / Hybrideur (Canon v9.0, Canon v8.1, Canon v8.0, Canon v7.0, Canon v6.5, Canon v6.4 & Duel P1·P2·P3)
     openEditor(slotId, sourceHint) {
       ensureInitialized();
       const w = uiState.workspace.slots[slotId];
       if (!w) return;
+      if (sourceHint === 'canon_v9_0') {
+        const res = getCanonV90SlotResolved(slotId);
+        if (!res.tile) return;
+        uiState.editor = { slotId, baseSource: 'canon_v9_0', tile: deepClone(res.tile) };
+        render();
+        return;
+      }
       if (sourceHint === 'canon_v8_1') {
         const res = getCanonV81SlotResolved(slotId);
         if (!res.tile) return;
@@ -4046,7 +4272,7 @@
       const t = uiState.editor.tile;
       if (section === 'all') {
         uiState.editor.tile = deepClone(src);
-        if (uiState.editor.baseSource !== 'canon_v8_1' && uiState.editor.baseSource !== 'canon_v8_0' && uiState.editor.baseSource !== 'canon_v7_0' && uiState.editor.baseSource !== 'canon_v6_5' && uiState.editor.baseSource !== 'canon_v6_4') uiState.editor.baseSource = panelId;
+        if (uiState.editor.baseSource !== 'canon_v9_0' && uiState.editor.baseSource !== 'canon_v8_1' && uiState.editor.baseSource !== 'canon_v8_0' && uiState.editor.baseSource !== 'canon_v7_0' && uiState.editor.baseSource !== 'canon_v6_5' && uiState.editor.baseSource !== 'canon_v6_4') uiState.editor.baseSource = panelId;
       }
       else if (section === 'face_1') { t.carte_joueur.texte_regle.face_1 = src.carte_joueur.texte_regle.face_1; t.tuile_plateau.mots_cles_plateau.face_1 = src.tuile_plateau.mots_cles_plateau.face_1; }
       else if (section === 'face_2') { t.carte_joueur.texte_regle.face_2 = src.carte_joueur.texte_regle.face_2; t.tuile_plateau.mots_cles_plateau.face_2 = src.tuile_plateau.mots_cles_plateau.face_2; }
@@ -4071,6 +4297,12 @@
         if (val === 'LOI_PASSIVE') r.add('LOI_PASSIVE'); else r.delete('LOI_PASSIVE');
         if (val === 'NEUTRE_COEUR_V8_1' || val === 'NEUTRE_COEUR_V8') r.add('NEUTRE_BLANC'); else r.delete('NEUTRE_BLANC');
         uiState.editor.tile.roles_portes = Array.from(r);
+      }
+      if (path === 'tuile_plateau.icone_conseillee' && ['canon_v9_0', 'canon_v8_1', 'canon_v8_0', 'canon_v7_0'].includes(uiState.editor.baseSource)) {
+        uiState.editor.tile.icones_horloge = [val];
+        uiState.editor.tile.cablage = uiState.editor.baseSource === 'canon_v9_0'
+          ? (V9_0_DECLENCHEUR_SLOTS[val] || [1, 2]).slice()
+          : (HORLOGE_CODE_BY_ICON[val] ? [HORLOGE_CODE_BY_ICON[val]] : []);
       }
       const prev = document.getElementById('x3-editor-live-preview');
       if (prev) prev.innerHTML = renderEditorPreviewHtml(uiState.editor.tile, uiState.editor.baseSource);
@@ -4101,7 +4333,10 @@
       if (!uiState.editor) return;
       const { slotId, baseSource, tile } = uiState.editor;
       const w = uiState.workspace.slots[slotId];
-      if (baseSource === 'canon_v8_1') {
+      if (baseSource === 'canon_v9_0') {
+        w.v90_custom_tile = sanitizeTileForCanonExport(tile, getSlotSpecMap()[slotId], 'v9.0');
+        w.v90_modified = true;
+      } else if (baseSource === 'canon_v8_1') {
         w.v81_custom_tile = sanitizeTileForCanonExport(tile, getSlotSpecMap()[slotId], 'v8.1');
         w.v81_modified = true;
       } else if (baseSource === 'canon_v8_0') {
@@ -4131,7 +4366,10 @@
       ensureInitialized();
       const w = uiState.workspace.slots[slotId];
       if (!w) return;
-      if (scope === 'canon_v8_1') {
+      if (scope === 'canon_v9_0') {
+        w.v90_custom_tile = null;
+        w.v90_modified = false;
+      } else if (scope === 'canon_v8_1') {
         w.v81_custom_tile = null;
         w.v81_modified = false;
       } else if (scope === 'canon_v8_0') {
@@ -4179,7 +4417,8 @@
       }
       return b;
     },
-    downloadWorkspaceJson() { return downloadJsonFile(hasCanonV81() ? 'author_workspace_v8_1.json' : (hasCanonV80() ? 'author_workspace_v8_0.json' : (hasCanonV70() ? 'author_workspace_v7_0.json' : (hasCanonV65() ? 'author_workspace_v6_5.json' : 'author_workspace_v6_4.json'))), buildAuthorWorkspaceExport()); },
+    downloadWorkspaceJson() { return downloadJsonFile(hasCanonV90() ? 'author_workspace_v9_0.json' : (hasCanonV81() ? 'author_workspace_v8_1.json' : (hasCanonV80() ? 'author_workspace_v8_0.json' : (hasCanonV70() ? 'author_workspace_v7_0.json' : (hasCanonV65() ? 'author_workspace_v6_5.json' : 'author_workspace_v6_4.json')))), buildAuthorWorkspaceExport()); },
+    downloadCandidateCanonV90Json() { return downloadJsonFile('tiles_canon_v9_0.json', buildCandidateCanonV90()); },
     downloadCandidateCanonV81Json() { return downloadJsonFile('tiles_canon_v8_1.json', buildCandidateCanonV81()); },
     downloadCandidateCanonV80Json() { return downloadJsonFile('tiles_canon_v8_0.json', buildCandidateCanonV80()); },
     downloadCandidateCanonV70Json() { return downloadJsonFile('tiles_canon_v7_0.json', buildCandidateCanonV70()); },
@@ -4200,7 +4439,7 @@
       reader.onload = function (e) {
         try {
           api.importWorkspaceObject(JSON.parse(String(e.target.result || '')));
-          if (typeof global.showToast === 'function') global.showToast('Atelier importé', `${file.name} chargé dans l’Atelier v8.1.`);
+          if (typeof global.showToast === 'function') global.showToast('Atelier importé', `${file.name} chargé dans l’Atelier v9.0.`);
         } catch (err) {
           if (typeof global.showToast === 'function') global.showToast('Import invalide', err.message);
         } finally { event.target.value = ''; }
@@ -4231,4 +4470,5 @@
   global.AmazoniaExplorerV70 = api;
   global.AmazoniaExplorerV80 = api;
   global.AmazoniaExplorerV81 = api;
+  global.AmazoniaExplorerV90 = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -90,10 +90,12 @@ def _engage_from_bag_for_test(state: GameState, ray: int, m_type: int, col_1_6: 
 
 
 def test_v81_default_preset_and_all_n_sabotages_at_campement() -> None:
-    """V8.1 est actif par défaut et place tous les N Sabotages au Campement (0 au sac initial)."""
-    cfg_default = GameConfig(n_players=4, mode=4, peuples=("M", "R", "H", "E"), exp_seed=8101)
-    assert cfg_default.rules_preset == RULES_PRESET_V8_1
-    assert cfg_default.is_v81 is True
+    """Le socle V8.1 archivé place tous les N Sabotages au Campement (0 au sac initial)."""
+    cfg_v81 = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "H", "E"), exp_seed=8101, rules_preset=RULES_PRESET_V8_1
+    )
+    assert cfg_v81.rules_preset == RULES_PRESET_V8_1
+    assert cfg_v81.is_v81 is True
 
     for n, peup in (
         (3, ("M", "R", "O")),
@@ -101,7 +103,15 @@ def test_v81_default_preset_and_all_n_sabotages_at_campement() -> None:
         (5, ("M", "R", "O", "H", "E")),
         (6, ("M", "R", "O", "H", "E", "I")),
     ):
-        st = GameState(GameConfig(n_players=n, mode=4, peuples=peup, exp_seed=8102 + n))
+        st = GameState(
+            GameConfig(
+                n_players=n,
+                mode=4,
+                peuples=peup,
+                exp_seed=8102 + n,
+                rules_preset=RULES_PRESET_V8_1,
+            )
+        )
         assert st.campement_sabotage_stock == n
         assert CARD_SABOTAGE not in st.remaining_bag_cards()
         for s in range(n):
@@ -131,7 +141,9 @@ def test_v81_default_preset_and_all_n_sabotages_at_campement() -> None:
 def test_v81_zero_defender_posture_immediate_hand_return_and_trap_shield() -> None:
     """Zéro posture en V8.1 : tout Défenseur rentre en main après toute frappe non piégée ; seul un Piège les protège."""
     # 1. Parade réussie en forêt -> retour immédiat en main, zéro posture couchée
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=8105)
+    cfg = GameConfig(
+        n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=8105, rules_preset=RULES_PRESET_V8_1
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -216,7 +228,9 @@ def test_v81_zero_defender_posture_immediate_hand_return_and_trap_shield() -> No
 def test_v81_mirror_abatteuse_zero_blank_and_option_a() -> None:
     """Abatteuse en miroir : tous Arbres -> Souches puis -1 Souche (0 coup nul) + Option A (§ 6)."""
     # Canon V8.1 : (2, 0) -> (0, 1), puis (0, 1) -> Route (0, 0) ; zéro frappe à blanc
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=8107)
+    cfg = GameConfig(
+        n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=8107, rules_preset=RULES_PRESET_V8_1
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -248,6 +262,7 @@ def test_v81_mirror_abatteuse_zero_blank_and_option_a() -> None:
             mode=4,
             peuples=("M", "R", "O"),
             exp_seed=8108,
+            rules_preset=RULES_PRESET_V8_1,
             v81_abatteuse_soft_stump_first=True,
         )
     )
@@ -274,7 +289,9 @@ def test_v81_mirror_abatteuse_zero_blank_and_option_a() -> None:
 
 def test_v81_alteration_engages_normally_then_marche_arriere_step5() -> None:
     """Altération V8.1 : engage en Temps 1 puis déraille en Marche arrière (Seuil +0, Derrière, Recul) à l'Étape 5."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "H", "E"), exp_seed=8111)
+    cfg = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "H", "E"), exp_seed=8111, rules_preset=RULES_PRESET_V8_1
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     tel = TelemetryTracker()
@@ -357,7 +374,9 @@ def _run_step4_reves_only(
 
 def test_v81_reves_col6_entry_2slots_mode_derive_etouffement_envoutement_and_col1_auto() -> None:
     """Rêves V8.1 : col. 6 seule, max 2 places, Mode Dérive (1 pion), Mode Étouffement+Envoûtement (2 pions), sortie col. 1."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "H", "E"), exp_seed=8113)
+    cfg = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "H", "E"), exp_seed=8113, rules_preset=RULES_PRESET_V8_1
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -438,7 +457,9 @@ def test_v81_reves_col6_entry_2slots_mode_derive_etouffement_envoutement_and_col
 
 def test_v81_no_nid_joker_in_sommeil_and_eveil_t1_to_t7() -> None:
     """Suppression du joker Nid en V8.1 : Sommeil exige R_rep >= o+1 et Éveil exige G_rep >= A+1."""
-    cfg_81 = GameConfig(n_players=4, mode=4, peuples=("M", "H", "E", "I"), exp_seed=8117)
+    cfg_81 = GameConfig(
+        n_players=4, mode=4, peuples=("M", "H", "E", "I"), exp_seed=8117, rules_preset=RULES_PRESET_V8_1
+    )
     st = GameState(cfg_81)
     _finish_setup_default(st)
     for tid in ("G7", "R1", "R2", "M5", "M1"):  # G_rep=1 (A=1), R_rep=2 (o=2), N_rep=2
@@ -485,7 +506,9 @@ def test_v81_guaranteed_bonus_draws_temps_1b() -> None:
     from engine.core_engine import _resolve_engagement_1a_1b_1c
     from engine.primitives import verb_semer_au_sac
 
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=8119)
+    cfg = GameConfig(
+        n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=8119, rules_preset=RULES_PRESET_V8_1
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -522,6 +545,7 @@ def test_v81_contingency_start_p3_p4_and_full_bot_games() -> None:
         mode=4,
         peuples=("M", "R", "H", "I"),
         exp_seed=8123,
+        rules_preset=RULES_PRESET_V8_1,
         v81_machines_start_p3_p4=True,
     )
     st_p34 = GameState(cfg_p34)
@@ -537,6 +561,7 @@ def test_v81_contingency_start_p3_p4_and_full_bot_games() -> None:
                 mode=4,
                 peuples=("M", "R", "H", "I"),
                 exp_seed=8129,
+                rules_preset=RULES_PRESET_V8_1,
                 continue_after_early_victory=True,
             )
         )
@@ -556,6 +581,7 @@ def test_v81_contingency_start_p3_p4_and_full_bot_games() -> None:
             mode=4,
             peuples=("M", "R", "O"),
             exp_seed=8131,
+            rules_preset=RULES_PRESET_V8_1,
             continue_after_early_victory=True,
         )
     )

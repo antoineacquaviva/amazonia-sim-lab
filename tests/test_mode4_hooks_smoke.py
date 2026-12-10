@@ -122,7 +122,9 @@ def test_panier2_2xn_adjacency_selection_and_unitary_governance() -> None:
 
 def test_panier2_souches_and_repousse_finale_v8_0() -> None:
     """Repousse visuelle en frontière ([2] sur G1) au décompte final + `da_arbres_repousse_finale`."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7402)
+    cfg = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7402, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     st.tour = 8
     slot_g1 = st.find_lisiere_slot_by_tile_id("G1")
@@ -143,7 +145,9 @@ def test_panier2_souches_and_repousse_finale_v8_0() -> None:
 
 def test_panier2_tile_driven_reve_advance_and_sommeil_patron_v8_0() -> None:
     """Déplacement d'un Rêve (`verb_glisser_reve`) et fin Sommeil du Patron `R_rep + min(1, N_rep) >= O + 1`."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7403)
+    cfg = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7403, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     st.tour = 4
     st.set_reve_num_at_col(3, 3)
@@ -194,6 +198,7 @@ def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
             peuples=("M", "R", "O", "H"),
             tile_profiles=(("G1", "T_IC"),),
             exp_seed=7405,
+            rules_preset="V8_0",
         )
         st_g = GameState(cfg_g)
         st_g.tour = 2
@@ -219,6 +224,7 @@ def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
             peuples=("E", "I", "H", "R"),
             tile_profiles=(("M2", "T_EC"),),
             exp_seed=7406,
+            rules_preset="V8_0",
         )
         st_m = GameState(cfg_m)
         st_m.tour = 2
@@ -247,6 +253,7 @@ def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
             peuples=("H", "R", "E", "M"),
             tile_profiles=(("R4", "T_RV"),),
             exp_seed=7407,
+            rules_preset="V8_0",
         )
         st_r = GameState(cfg_r)
         st_r.tour = 2

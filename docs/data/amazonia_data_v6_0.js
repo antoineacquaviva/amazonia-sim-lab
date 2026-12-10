@@ -1,5 +1,5 @@
 // =========================================================================
-// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v8.1.0 · Changelog aligné v8.1.0)
+// data/amazonia_data_v6_0.js — Généré automatiquement depuis contracts/ (Archive v6.2.0 · 30 tuiles Canon 0 · Châssis actif v9.0.0 · Changelog aligné v9.0.0)
 // NE PAS ÉDITER À LA MAIN : exécuter `uv run python scripts/build_studio_artifacts.py`.
 // =========================================================================
 const PEUPLES = {
@@ -7,6 +7,7 @@ const PEUPLES = {
     "code": "M",
     "nom": "Mammifères",
     "famille": "Animal Sauvage (Gardien)",
+    "declencheur_esprit": "ICONE_PARADE",
     "categorie": "ANIMAL_SAUVAGE",
     "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-amber-100 text-amber-900 border-amber-300",
@@ -16,6 +17,7 @@ const PEUPLES = {
     "code": "R",
     "nom": "Reptiles",
     "famille": "Animal Sauvage (Gardien)",
+    "declencheur_esprit": "ICONE_FURTIVITE",
     "categorie": "ANIMAL_SAUVAGE",
     "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-emerald-100 text-emerald-900 border-emerald-300",
@@ -25,6 +27,7 @@ const PEUPLES = {
     "code": "O",
     "nom": "Oiseaux",
     "famille": "Animal Sauvage (Gardien)",
+    "declencheur_esprit": "ICONE_ENTRAIDE",
     "categorie": "ANIMAL_SAUVAGE",
     "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-sky-100 text-sky-900 border-sky-300",
@@ -34,6 +37,7 @@ const PEUPLES = {
     "code": "H",
     "nom": "Humains",
     "famille": "Onirique (Rêve)",
+    "declencheur_esprit": null,
     "categorie": "ONIRIQUE",
     "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-rose-100 text-rose-900 border-rose-300",
@@ -43,6 +47,7 @@ const PEUPLES = {
     "code": "E",
     "nom": "Entités",
     "famille": "Onirique (Rêve)",
+    "declencheur_esprit": null,
     "categorie": "ONIRIQUE",
     "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-purple-100 text-purple-900 border-purple-300",
@@ -52,6 +57,7 @@ const PEUPLES = {
     "code": "I",
     "nom": "Insectes",
     "famille": "Symbiotique (Essaim)",
+    "declencheur_esprit": null,
     "categorie": "ESSAIM",
     "accessoire_mode": "ACTIF_TOUR_1",
     "badge": "bg-lime-100 text-lime-900 border-lime-300",
@@ -195,7 +201,7 @@ const TOPOLOGIES_PISTE_SPEC = {
     ],
     "somme": 11,
     "arbres_par_rayon": 11,
-    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Dernier Rempart dynamique V8.1)"
+    "label": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Dernier Rempart dynamique V9.0)"
   }
 };
 
@@ -203,13 +209,13 @@ const CHASSIS_AXES_SPEC = [
   {
     "key": "Piste_Fumee_Cigare",
     "num": 1,
-    "label": "1. Piste fixe La fumée du cigare (6 colonnes)",
-    "defaultVal": "FUMEE_CIGARE_V8_FIXE",
+    "label": "1. Horloge évolutive La fumée du cigare (6 tuiles Colonne · 7 tours)",
+    "defaultVal": "FUMEE_CIGARE_V9_EVOLUTIVE",
     "locked": true,
     "options": [
       {
-        "val": "FUMEE_CIGARE_V8_FIXE",
-        "text": "1 Enfoncement · 2 Incursion (↻) · 3 Revers (+1) · 4 Pilonnage (+1) · 5 Incursion (↺) · 6 Pilonnage (+1) (Scellé · V8.1)"
+        "val": "FUMEE_CIGARE_V9_EVOLUTIVE",
+        "text": "6 tuiles Colonne recto-verso (1–2 Enfoncement→Incursion · 3–4 Incursion→Pilonnage · 5 Pilonnage→Revers · 6 Revers→Pilonnage · Scellé V9.0)"
       }
     ]
   },
@@ -222,20 +228,20 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": "P5_12233",
-        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Coupe rase sur Dernier Rempart · V8.1)"
+        "text": "P5_12233 : 5 parcelles [1,2,2,3,3] (11×N Arbres · Coupe rase sur Dernier Rempart · V9.0)"
       }
     ]
   },
   {
-    "key": "Structure_Trois_Actes",
+    "key": "Flux_Sac_Et_Des",
     "num": 3,
-    "label": "3. Piste des Tours en 3 Actes & Machines Bonus Garanties",
-    "defaultVal": "TROIS_ACTES_V8_1",
+    "label": "3. Sac sans défausse, 1 dé permanent (2 pour O) & Patron persistant T1",
+    "defaultVal": "FLUX_V9_7_TOURS_PATRON_T1",
     "locked": true,
     "options": [
       {
-        "val": "TROIS_ACTES_V8_1",
-        "text": "Acte 1 Confrontation (T1) · Acte 2 Le Patron (T2–5) · Acte 3 L'Assaut (T6–8 : 1 dé + 2 bonus garantis) (Scellé · V8.1)"
+        "val": "FLUX_V9_7_TOURS_PATRON_T1",
+        "text": "0 tirage bonus · retour direct au sac · Le Patron dès T1 à double sanction · Sabotage commun au sac · 2 Pièges R (Scellé V9.0)"
       }
     ]
   },
@@ -248,20 +254,20 @@ const CHASSIS_AXES_SPEC = [
     "options": [
       {
         "val": "BULLDOZER_P2_ABATTEUSE_P3",
-        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Scellé · V8.1)"
+        "text": "Départ décalé : Bulldozer en p=2, Abatteuse en p=3 (Scellé V9.0)"
       }
     ]
   },
   {
     "key": "Mode_Catalogue_Tuiles",
     "num": 5,
-    "label": "5. Catalogue des 30 Tuiles (Phase Cœur à blanc)",
-    "defaultVal": "V8_1_BLANC",
+    "label": "5. Catalogue des 30 Tuiles (Phase Cœur V9 à blanc)",
+    "defaultVal": "V9_0_BLANC",
     "locked": true,
     "options": [
       {
-        "val": "V8_1_BLANC",
-        "text": "V8.1-Blanc : 30 tuiles neutres (icônes imprimées et versos Repousse actifs, 0 texte Recto)"
+        "val": "V9_0_BLANC",
+        "text": "Cœur V9 à Blanc : 30 tuiles neutres (déclencheur unique Parade/Furtivité/Entraide et versos Repousse actifs, 0 texte Recto)"
       }
     ]
   }
@@ -271,22 +277,17 @@ const MODULE_ESSAIM_REGLES_NATIVES = {
   "essaim_fondateur_circuit_ferme": {
     "nom": "Essaim fondateur en circuit fermé (5 Insectes)",
     "fenetre": "MISE_EN_PLACE_ET_PERMANENT",
-    "texte": "2 Insectes posés sur le rayon I à la mise en place + 3 en réserve publique (en forêt + réserve = 5). Un Insecte en jeu occupe une parcelle survivante de forêt, persiste au Ménage, au passage d'une machine, au démontage ou à l'Enracinement d'un Nid, et retourne en réserve dès qu'il est défaussé ou que sa parcelle devient une Route."
+    "texte": "2 Insectes posés sur le rayon I à la mise en place + 3 en réserve publique (en forêt + réserve = 5). Un Insecte en jeu occupe une parcelle survivante de forêt sans plafond, survit aux Percées hors Route et au Ménage, et ne compte pas comme Défenseur."
   },
   "eclosion_autonome": {
-    "nom": "Éclosion autonome (Temps 3a)",
-    "fenetre": "OUVERTURE_TEMPS_3A",
-    "texte": "Dans l'ordre choisi par I, chaque Nid actif en forêt Pond 1 Insecte sur sa propre parcelle ou sur une parcelle survivante adjacente de son rayon (Routes sautées), résout sa fenêtre Éclosion éventuelle, puis allume Insecte."
+    "nom": "Éclosion autonome (Étape 4.A.3)",
+    "fenetre": "ENGAGEMENT_4_A_3",
+    "texte": "Dans l'ordre choisi par I, chaque Nid actif en forêt Pond 1 Insecte sur sa parcelle ou une parcelle survivante adjacente de son rayon (Routes sautées), puis applique sa fenêtre Éclosion éventuelle (sans allumer de déclencheur de Gardien et sans Harcèlement)."
   },
-  "harcelement_ordre_libre": {
-    "nom": "Harcèlement en ordre libre (Temps 3b)",
-    "fenetre": "OUVERTURE_TEMPS_3B",
-    "texte": "Dans l'ordre librement choisi par I, pour toute machine active non encore harcelée dont la parcelle occupée porte ≥ 1 Insecte, I peut défausser en réserve 1 Insecte de cette parcelle pour décaler le marqueur de cette machine de −1 ou +1 colonne (borné à 1..6, max 1 Harcèlement par machine active et par tour), en allumant Insecte après chaque Harcèlement."
-  },
-  "parade_et_enracinement_nid": {
-    "nom": "Parade d'appoint & Enracinement pour le bilan final",
-    "fenetre": "ATTAQUES_ET_ACCALMIE",
-    "texte": "En Parade classique, l'Essaim défausse max(0, Seuil − Défenseurs) Insectes de la parcelle ciblée (les Insectes restants demeurent en place). À l'Accalmie (Tours 1–7), I peut Enraciner 1 Nid actif en faisant rentrer en main 1 Défenseur présent sur la parcelle même de ce Nid afin de convertir ses Souches survivantes au décompte final."
+  "parade_entraide_et_enracinement_nid": {
+    "nom": "Parade d'appoint (+ Entraide) & Enracinement pour le décompte final",
+    "fenetre": "PASSAGE_4_B_ET_ACCALMIE_5_1",
+    "texte": "En Parade classique, l'Essaim défausse max(0, Seuil − Défenseurs) Insectes de la parcelle ciblée (allumant Parade, puis Entraide si au moins 1 Insecte défaussé complète le(s) Défenseur(s) d'au moins un autre Peuple). À l'Accalmie (Tours 1–6), I peut Enraciner 1 Nid actif en rentrant en main 1 Défenseur présent sur la parcelle du Nid."
   }
 };
 
@@ -3976,6 +3977,29 @@ const CATALOGUE_TUILES = {
 };
 
 const VERSION_CHANGELOG = [
+  {
+    "version": "v9.0",
+    "date": "2026-12-09",
+    "titre": "Cœur V9 scellé : Allègement radical (7 tours, 5 étapes, passage unique 1 → 6, 3 × 2 déclencheurs)",
+    "resume": "Refonte structurelle V9 abaissant la manipulation sous 450 gestes par partie tout en ciblant 50 % de survie à blanc (45–55 %), une égalisation stricte de la pression entre 3 et 6 joueurs et l'assainissement de toutes les boussoles stratégiques : 6 tuiles Colonne recto-verso portant l'horloge en 7 tours, 0 tirage bonus, 1 dé permanent (2 pour O), retour direct au sac sans Défausse du tour, Le Patron persistant à double sanction dès le Tour 1, Pose muette définitive en 2 vagues simultanées, Sabotage commun par infiltration d'1 Défenseur au sac, 2 Pièges répulsifs exclusifs à R, et Piste des Gardiens à 3 déclencheurs (Parade, Furtivité, Entraide).",
+    "deltas": [
+      {
+        "domaine": "Horloge évolutive sur 7 tours, 1 dé & retour direct au sac",
+        "avant": "8 tours sur Piste des Tours en 3 Actes, Défausse du tour, tirages bonus T1–5/T6–8 et 6 colonnes fixes à Débordements chiraux.",
+        "apres": "7 tours portés par le retournement des 6 tuiles Colonne recto-verso (4 tactiques sans Débordement), 1 dé permanent (2 pour O), 0 tirage bonus et retour direct des jetons résolus dans le sac."
+      },
+      {
+        "domaine": "Le Patron persistant, Pose en 2 vagues & Passage unique 1 → 6",
+        "avant": "Patron hors sac au T1 à frappe jumelée Acte 3, 2e Défenseur sur face Réflexion avec passes de révision, Harcèlement 4.3b et Étapes 4/5 séparées.",
+        "apres": "Le Patron dans le sac dès le T1 posé à découvert à l'Étape 1 jusqu'à la 1re Percée abattant ≥ 1 Arbre (Coupe rase + démontage d'1 tuile active), Pose muette définitive en 2 vagues simultanées, et passage unique de la colonne 1 à 6 sans Harcèlement."
+      },
+      {
+        "domaine": "Inversion Sabotage / Pièges & Piste des Gardiens à 3 déclencheurs",
+        "avant": "Le Campement à N Sabotages, Pièges personnels communs + Croc unique de R, et 6 icônes sur La Piste des Gardiens.",
+        "apres": "Infiltration volontaire d'1 Défenseur au sac opaque à l'Accalmie (≤ 1/joueur), 2 Pièges répulsifs exclusifs à R en circuit fermé, et 3 déclencheurs × 2 emplacements (Parade, Furtivité, Entraide) + Témoin d'Éveil."
+      }
+    ]
+  },
   {
     "version": "v8.1",
     "date": "2026-12-08",

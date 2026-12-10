@@ -44,6 +44,7 @@ from engine.primitives import (
     CAUSE_REVE_RANG_1,
     CAUSE_REVEIL_GARDIENS,
     CAUSE_SOMMEIL_PATRON,
+    CAUSE_TOUR_7,
     CAUSE_TOUR_8,
     DEC_EFFET_TUILE,
     DecisionRequest,
@@ -55,6 +56,7 @@ from engine.state import (
     CHAMAN_TAMBOUR,
     RULES_PRESET_V8_0,
     RULES_PRESET_V8_1,
+    RULES_PRESET_V9_0,
     RULES_PRESETS,
     GameConfig,
     GameState,
@@ -441,7 +443,7 @@ class RemarkableBookmarkTracker:
                 _mk("high_drama_cascade", float(cascade_max) + 0.1 * res.ratio_arbres),
                 prefer_lower=False,
             )
-        if res.cause_fin == CAUSE_TOUR_8:
+        if res.cause_fin in (CAUSE_TOUR_8, CAUSE_TOUR_7):
             clutch_dist = abs(res.ratio_arbres - 0.50)
             self._consider(_mk("tour8_clutch", clutch_dist), prefer_lower=True)
 
@@ -611,7 +613,7 @@ def extract_remarkable_traces_jsonl(
     games_meta: list[dict[str, Any]] = []
 
     for g_idx, bm in enumerate(bookmarks, start=1):
-        eff_preset = bm.rules_preset if bm.rules_preset in RULES_PRESETS else RULES_PRESET_V8_1
+        eff_preset = bm.rules_preset if bm.rules_preset in RULES_PRESETS else RULES_PRESET_V9_0
         cfg = GameConfig(
             n_players=bm.n_players,
             mode=bm.mode,

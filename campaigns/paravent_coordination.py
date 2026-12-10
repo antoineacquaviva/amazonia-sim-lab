@@ -81,6 +81,7 @@ from engine.primitives import (
     CAUSE_REVEIL_GARDIENS,
     CAUSE_SOMMEIL_AND_EVEIL,
     CAUSE_SOMMEIL_PATRON,
+    CAUSE_TOUR_7,
     CAUSE_TOUR_8,
     DEC_EFFET_TUILE,
     DecisionRequest,
@@ -116,8 +117,10 @@ from engine.state import (
     PlayerObservation,
     col_advances_towards_heart,
     is_reve_code,
+    is_saboteur_card,
     machine_card_code,
     unpack_machine_card,
+    v9_tactic_advances_towards_heart,
 )
 from engine.telemetry import TelemetryTracker
 
@@ -400,12 +403,17 @@ def _extract_turn_paravent_threats(
                 continue
             pos_m, st_m, _ = state.get_machine_pos_status(r_m, mt_m)
             if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0 or (
-                (not cfg.is_v81) and state.has_machine_alteration(r_m, mt_m)
+                (not cfg.is_v81_or_v90) and state.has_machine_alteration(r_m, mt_m)
             ):
                 continue
-            is_alt_v81 = cfg.is_v81 and state.has_machine_alteration(r_m, mt_m)
+            is_alt_v81 = cfg.is_v81_or_v90 and state.has_machine_alteration(r_m, mt_m)
             on_reve = state.get_reve_num_at_col(rk) > 0
-            adv = 0 if is_alt_v81 else (1 if col_advances_towards_heart(rk) else 0)
+            adv_col = (
+                v9_tactic_advances_towards_heart(state.v9_active_col_tactic(rk))
+                if cfg.is_v90
+                else col_advances_towards_heart(rk)
+            )
+            adv = 0 if is_alt_v81 else (1 if adv_col else 0)
             res_strike = resolve_v8_strike_target_obs(obs_pub, cfg, r_m, pos_m, rk, m_type=mt_m)
             targets_info: list[tuple[int, int, int, bool]] = []
             strike_ray = r_m
@@ -418,7 +426,12 @@ def _extract_turn_paravent_threats(
                         t_ray, tp
                     )
                     arbres_tp = state.get_parcel_arbres(t_ray, tp)
-                    can_hurt = cfg.is_v81 or target_is_dr or arbres_tp >= 1 or mt_m == MACHINE_BULLDOZER
+                    can_hurt = (
+                        cfg.is_v81_or_v90
+                        or target_is_dr
+                        or arbres_tp >= 1
+                        or mt_m == MACHINE_BULLDOZER
+                    )
                     if not trapped and can_hurt:
                         gap = max(0, seuil_tp - cur_d_i)
                         targets_info.append((tp, seuil_tp, gap, arbres_tp >= 1))
@@ -453,6 +466,7 @@ def _analyze_turn_asymmetric_interdependence(
         s
         for s in range(n)
         if state.get_player_hand(s)[0] == CARD_SABOTAGE
+        or is_saboteur_card(state.get_player_hand(s)[0])
     }
     seat_r = cfg.seat_of_peuple("R")
     croc_avail = cfg.accessories_enabled and seat_r is not None and state.get_croc_parcel() is None
@@ -644,7 +658,7 @@ def _resolve_step2_c1_silo(
         if leg_1:
             t1 = _pick_on_bubble(obs_1, bel_1, leg_1, is_first=True, salt=211)
             planned_def1[s] = t1
-            if (not cfg.is_v81) and cfg.accessories_enabled and cfg.peuples[s] == "H":
+            if (not cfg.is_v81_or_v90) and cfg.accessories_enabled and cfg.peuples[s] == "H":
                 ch = select_humain_chaman_2_1(obs_1, cfg, t1)
                 planned_chaman[s] = ch
                 sim_s.set_humain_chaman_archetype(0, ch)
@@ -666,19 +680,20 @@ def _resolve_step2_c1_silo(
             apply_step2_def1(sim_s, s, ("PASSER_IMPASSE",))
 
         sim_s.step = STEP_2_2_DEF2
-        obs_2 = sim_s.get_observation(s)
-        bel_2 = build_belief_summary(obs_2, cfg, infer_ally_signals=False)
-        leg_2 = list_legal_targets(sim_s, s, is_first_defender=False)
-        if leg_2:
-            t2 = _pick_on_bubble(obs_2, bel_2, leg_2, is_first=False, salt=221)
-            planned_def2[s] = t2
-            if cfg.accessories_enabled and cfg.peuples[s] == "M" and t2[0] == "FORET":
-                rm2, pm2 = int(t2[1]), int(t2[2])
-                idx_m2 = rm2 * MAX_P + (pm2 - 1)
-                ch_d2 = obs_2.duel_state[0] != DUEL_TERRITOIRE_TENU and (
-                    bel_2.parcel_strike_prob[idx_m2] >= 0.15 or obs_2.duel_state[0] == DUEL_NONE
-                )
-                planned_duel_22[s] = (ch_d2, rm2, pm2)
+        if not (cfg.is_v90 and sim_s.next_hand_defender_idx(s) is None):
+            obs_2 = sim_s.get_observation(s)
+            bel_2 = build_belief_summary(obs_2, cfg, infer_ally_signals=False)
+            leg_2 = list_legal_targets(sim_s, s, is_first_defender=False)
+            if leg_2:
+                t2 = _pick_on_bubble(obs_2, bel_2, leg_2, is_first=False, salt=221)
+                planned_def2[s] = t2
+                if cfg.accessories_enabled and cfg.peuples[s] == "M" and t2[0] == "FORET":
+                    rm2, pm2 = int(t2[1]), int(t2[2])
+                    idx_m2 = rm2 * MAX_P + (pm2 - 1)
+                    ch_d2 = obs_2.duel_state[0] != DUEL_TERRITOIRE_TENU and (
+                        bel_2.parcel_strike_prob[idx_m2] >= 0.15 or obs_2.duel_state[0] == DUEL_NONE
+                    )
+                    planned_duel_22[s] = (ch_d2, rm2, pm2)
 
     # Ordre physique neutre (urgence aveugle publique uniquement) et repli légal si case 2/2 déjà saturée
     pub_items_21 = [
@@ -700,6 +715,8 @@ def _resolve_step2_c1_silo(
 
     if state.step == STEP_2_1_DEF1:
         for s in order_21:
+            if cfg.is_v90 and state.next_hand_defender_idx(s) is None:
+                continue
             real_leg_1 = list_legal_targets(state, s, is_first_defender=True)
             if not real_leg_1:
                 if on_decision is not None:
@@ -722,7 +739,7 @@ def _resolve_step2_c1_silo(
                 bel_fb1 = build_belief_summary(obs_fb1, cfg, infer_ally_signals=False)
                 chosen_1 = _pick_on_bubble(obs_fb1, bel_fb1, real_leg_1, is_first=True, salt=211)
             if (
-                not cfg.is_v81
+                not cfg.is_v81_or_v90
                 and cfg.accessories_enabled
                 and cfg.peuples[s] == "H"
                 and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
@@ -793,7 +810,10 @@ def _resolve_step2_c1_silo(
             for s in range(n)
         ]
         order_22 = order_seats_by_tick_and_urgency(pub_items_22, cfg, state.tour, 221)
+        pose2_tag = "POSER_DEFINITIF" if cfg.is_v90 else "POSER_REFLEXION"
         for s in order_22:
+            if cfg.is_v90 and state.next_hand_defender_idx(s) is None:
+                continue
             real_leg_2 = list_legal_targets(state, s, is_first_defender=False)
             if not real_leg_2:
                 if on_decision is not None:
@@ -821,12 +841,12 @@ def _resolve_step2_c1_silo(
                     DecisionRequest(
                         s,
                         DEC_POSE_DEFENSEUR_2,
-                        tuple(("POSER_REFLEXION", t) for t in real_leg_2),
+                        tuple((pose2_tag, t) for t in real_leg_2),
                         {"tour": state.tour, "step": "2.2", "phase": "init"},
                     ),
-                    ("POSER_REFLEXION", chosen_2),
+                    (pose2_tag, chosen_2),
                 )
-            apply_step2_def2(state, s, ("POSER_REFLEXION", chosen_2), telemetry=telemetry)
+            apply_step2_def2(state, s, (pose2_tag, chosen_2), telemetry=telemetry)
             if cfg.accessories_enabled and cfg.peuples[s] == "M" and chosen_2[0] == "FORET":
                 rm2, pm2 = int(chosen_2[1]), int(chosen_2[2])
                 if not state.is_route_forestiere(rm2, pm2) and state.get_duel_parcel() != (rm2, pm2):
@@ -1333,14 +1353,14 @@ def play_regime_game(
                                     ally_reve_defs += 1
                     stifle_ok = (
                         ((own_reve_defs + ally_reve_defs) >= 2 and ally_reve_defs >= 1)
-                        if cfg.is_v81
+                        if cfg.is_v81_or_v90
                         else (ally_reve_defs >= 1)
                     )
                     if stifle_ok:
                         cur_pre_reveal_helped.add(key_m)
                         cur_reve_helped.add(key_m)
                         cross_by_kind_reve_stifle += 1
-                        if (own_reve_defs < 2) if cfg.is_v81 else (own_reve_defs == 0):
+                        if (own_reve_defs < 2) if cfg.is_v81_or_v90 else (own_reve_defs == 0):
                             cur_pre_reveal_pivotal.add(key_m)
 
                 # Parade / soutien en Forêt par un autre joueur `j != owner_s`
@@ -2084,7 +2104,7 @@ def _summarize_stratum_paired_records(
                 if is_col > 0.5:
                     effond_cnt += 1
                 cf_str = str(row["cause_fin"])
-                if cf_str == CAUSE_TOUR_8:
+                if cf_str in (CAUSE_TOUR_8, CAUSE_TOUR_7):
                     t8_cnt += 1
                 elif cf_str in (CAUSE_REVEIL_GARDIENS, CAUSE_EVEIL_FORET):
                     eveil_cnt += 1
@@ -3106,7 +3126,7 @@ def extract_twin_coordination_traces_jsonl(
             exp_seed=bm.exp_seed,
             rep_id=bm.rep_id,
             profil_piste=bm.profil_piste,
-            rules_preset=bm.rules_preset if bm.rules_preset in ("V8_0", "V8_1") else "V8_1",
+            rules_preset=bm.rules_preset if bm.rules_preset in ("V8_0", "V8_1", "V9_0") else "V9_0",
             continue_after_early_victory=False,
         )
         twin_id = f"{campaign_name}__twin{g_idx:02d}_{bm.assise_key}_r{bm.rep_id}"
@@ -3301,6 +3321,7 @@ def render_twin_witness_dossier_markdown(
         )
 
     cause_labels = {
+        CAUSE_TOUR_7: "Tour 7 atteint",
         CAUSE_TOUR_8: "Tour 8 atteint",
         CAUSE_REVE_RANG_1: "Sommeil du Patron (Rêves inhalés au rang 1)",
         CAUSE_REVEIL_GARDIENS: "Éveil de la Forêt (Gardiens en Repousse + 0 percée)",
@@ -3707,6 +3728,7 @@ _CAUSE_TO_INT: dict[str, int] = {
     CAUSE_SOMMEIL_PATRON: 3,
     CAUSE_EVEIL_FORET: 4,
     CAUSE_SOMMEIL_AND_EVEIL: 5,
+    CAUSE_TOUR_7: 6,
 }
 _INT_TO_CAUSE: dict[int, str] = {
     0: CAUSE_TOUR_8,
@@ -3715,6 +3737,7 @@ _INT_TO_CAUSE: dict[int, str] = {
     3: CAUSE_SOMMEIL_PATRON,
     4: CAUSE_EVEIL_FORET,
     5: CAUSE_SOMMEIL_AND_EVEIL,
+    6: CAUSE_TOUR_7,
 }
 
 _COMPACT_METRIC_KEYS: tuple[str, ...] = (
@@ -3867,7 +3890,7 @@ def run_coordination_unit_pass(
     et l'invariant d'isolation garantit une identité bit-à-bit avant toute clôture anticipée.
     """
     _ = continue_after_early_victory
-    eff_preset = rules_preset if rules_preset in ("V8_0", "V8_1") else "V8_1"
+    eff_preset = rules_preset if rules_preset in ("V8_0", "V8_1", "V9_0") else "V9_0"
     paired_reps: list[dict[str, Any]] = []
     cand_bookmarks: list[CoordinationBookmark] = []
 

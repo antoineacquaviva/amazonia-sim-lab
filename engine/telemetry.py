@@ -10,24 +10,44 @@ from engine.state import (
     CARD_NONE,
     CARD_PATRON,
     CARD_SABOTAGE,
+    DEF_LOC_SABOTEUR_PARAVENT,
+    DEF_LOC_SABOTEUR_SAC,
     FAMILLE_CROISSANCE,
     FAMILLE_GARDIEN,
     FAMILLE_REVE,
+    LISIERE_CONSTRUCTED,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_RETIRED,
     MARKER_MACHINE_TOKEN,
     MARKER_PATRON_TOKEN,
     STEP_0_SETUP,
+    STEP_1_2_DEAL,
+    STEP_1_3_DICE,
+    STEP_1_4_VIGIE,
+    STEP_2_1_DEF1,
+    STEP_2_2_DEF2,
     STEP_3_1_CONSTRUCT,
+    STEP_4_1_ENGAGEMENT,
+    STEP_4_2_SABOTAGES,
+    STEP_4_3_ESSAIM,
+    STEP_4_4_REVES,
     STEP_5_1_ATTACKS,
     STEP_6_1_ACCALMIE,
+    STEP_6_2_BILAN,
     STEP_6_3_MENAGE,
+    STEP_GAME_OVER,
     SYNERGY_META,
     TRACK_LEN,
+    V9_CASE_TO_TRIG,
+    V9_TRIG_ENTRAIDE,
     GameState,
     act_of_tour,
+    is_saboteur_card,
     machine_card_code,
+    saboteur_card_code,
+    unpack_saboteur_card,
+    v9_gardien_trigger_of_tile,
 )
 
 __all__ = (
@@ -263,7 +283,11 @@ def audit_physical_table_state(state: GameState) -> list[str]:
                 if state.get_parcel_nid(r, p)[0] != 0:
                     errors.append(f"Nid présent sur Route Forestière ({r},{p})")
 
-    # 2. Piste des tactiques & Défenseurs en Étape 5
+    # 2..7 : Branche dédiée Cœur V9.0 vs Cœur V8.0/V8.1
+    if state.cfg.is_v90:
+        return _audit_physical_table_state_v90(state, errors)
+
+    # 2. Piste des tactiques & Défenseurs en Étape 5 (V8.0 / V8.1)
     if state.step in (STEP_6_1_ACCALMIE, STEP_6_3_MENAGE):
         for r in range(n):
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
@@ -314,10 +338,12 @@ def audit_physical_table_state(state: GameState) -> list[str]:
             errors.append("Vigie présente alors que O est absent")
     else:
         any_surviving = any(not state.is_ray_razed(r) for r in range(n))
-        pending_vigie_reloc = (
-            bool(state._continuation)
-            and state._continuation[-1][0] == "WAIT_DECISION"
-            and getattr(state._continuation[-1][1], "decision_type", "") == "OISEAU_VIGIE_RAYON_RASE"
+        pending_vigie_reloc = any(
+            isinstance(it, tuple)
+            and len(it) >= 2
+            and it[0] == "WAIT_DECISION"
+            and getattr(it[1], "decision_type", "") == "OISEAU_VIGIE_RAYON_RASE"
+            for it in state._continuation
         )
         if any_surviving and not pending_vigie_reloc:
             vr = state.vigie_ray
@@ -422,6 +448,227 @@ def audit_physical_table_state(state: GameState) -> list[str]:
             errors.append(
                 f"Tour 1 avant Campement : {state.campement_sabotage_stock} Sabotage(s) au Campement != {n}"
             )
+
+    return errors
+
+
+def _audit_physical_table_state_v90(state: GameState, errors: list[str]) -> list[str]:
+    """Vérifie les invariants physiques de la Section 12 des Règles du Cœur V9.0."""
+    n = state.cfg.n_players
+    p_max = state.cfg.p_max
+
+    # 1b. Dotation finie globale (11 * N pions)
+    if state.total_arbres_plateau() + state.total_souches_plateau() > 11 * n:
+        errors.append(
+            f"Dotation globale > 11*N en V9.0 ({state.total_arbres_plateau()}+{state.total_souches_plateau()} > {11 * n})"
+        )
+
+    # 2. Horloge des 7 Tours & 6 Colonnes évolutives, zéro défausse, zéro Campement
+    if not (1 <= state.tour <= 7):
+        errors.append(f"Tour invalide en V9.0 : {state.tour}")
+    elif state.step != STEP_6_3_MENAGE:
+        exp_flipped = (1 << (state.tour - 1)) - 1
+        actual_flipped = state.v9_col_flipped_mask & 0x3F
+        if actual_flipped != exp_flipped:
+            errors.append(
+                f"Colonnes retournées incompatibles avec Tour {state.tour} : mask={actual_flipped:#x} != {exp_flipped:#x}"
+            )
+
+    disc_cards = state.turn_discard_cards()
+    if disc_cards:
+        errors.append(f"Défausse externe interdite en V9.0 : len={len(disc_cards)}")
+    if state.campement_sabotage_stock != 0:
+        errors.append(f"Stock Campement doit être nul en V9.0 ({state.campement_sabotage_stock})")
+    if state.count_depot_defenders() != 0:
+        errors.append(f"Défenseur présent sur Campement inexistant en V9.0 ({state.count_depot_defenders()})")
+
+    if state.step in (STEP_6_1_ACCALMIE, STEP_6_2_BILAN, STEP_6_3_MENAGE, STEP_GAME_OVER):
+        for r in range(n):
+            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                if state.get_machine_engaged_col(r, mt) != 0 or state.get_machine_marker_kind(r, mt) != 0:
+                    errors.append(f"Marqueur machine ({r},{mt}) non nettoyé après Étape 4.B en V9.0")
+
+    # 3. Sac opaque, Défenseurs saboteurs (50/51), loi des 2 places, zéro posture couchée
+    bag_cards = state.remaining_bag_cards()
+    hand_cards = [
+        state.get_player_hand(s)[0]
+        for s in range(n)
+        if state.get_player_hand(s)[0] != CARD_NONE
+    ]
+
+    for s in range(n):
+        sab_cycle_cnt = 0
+        for d_idx in (0, 1):
+            if state.is_defender_couche(s, d_idx):
+                errors.append(f"Défenseur ({s},{d_idx}) couché interdit en V9.0")
+            raw = state.get_player_def_loc_raw(s, d_idx)
+            sab_code = saboteur_card_code(s, d_idx)
+            if raw == DEF_LOC_SABOTEUR_SAC:
+                sab_cycle_cnt += 1
+                if bag_cards.count(sab_code) != 1:
+                    errors.append(f"Défenseur ({s},{d_idx}) en sac absent du sac (code={sab_code})")
+                if hand_cards.count(sab_code) != 0:
+                    errors.append(f"Défenseur ({s},{d_idx}) en double entre sac et paravent")
+            elif raw == DEF_LOC_SABOTEUR_PARAVENT:
+                sab_cycle_cnt += 1
+                if hand_cards.count(sab_code) != 1:
+                    errors.append(f"Défenseur ({s},{d_idx}) sous paravent absent des mains (code={sab_code})")
+                if bag_cards.count(sab_code) != 0:
+                    errors.append(f"Défenseur ({s},{d_idx}) en double entre paravent et sac")
+            else:
+                if bag_cards.count(sab_code) != 0 or hand_cards.count(sab_code) != 0:
+                    errors.append(f"Jeton Saboteur ({s},{d_idx}) encore au sac/paravent alors que raw={raw}")
+                if raw != 0 and not (1 <= raw <= 48):
+                    errors.append(f"Localisation Défenseur ({s},{d_idx}) invalide en V9.0 (raw={raw})")
+
+            if state.step == STEP_5_1_ATTACKS and raw != 0 and not (1 <= raw <= 30) and not (43 <= raw <= 48) and raw != DEF_LOC_SABOTEUR_SAC:
+                errors.append(f"Défenseur ({s},{d_idx}) invalide pendant passage 1->6 (raw={raw})")
+            elif state.step in (STEP_6_1_ACCALMIE, STEP_6_2_BILAN) and raw != 0 and not (1 <= raw <= 30) and raw != DEF_LOC_SABOTEUR_SAC:
+                errors.append(f"Défenseur ({s},{d_idx}) hors forêt/main/sac en Étape 5 (raw={raw})")
+
+        if sab_cycle_cnt > 1:
+            errors.append(f"Plus d'1 Défenseur du joueur {s} dans le cycle Sabotage ({sab_cycle_cnt})")
+        if state.cfg.v90_disable_sabotage_sac and sab_cycle_cnt > 0:
+            errors.append(f"Saboteur dans le sac alors que v90_disable_sabotage_sac=True (siège {s})")
+
+    for c in bag_cards:
+        if is_saboteur_card(c):
+            os, od = unpack_saboteur_card(c)
+            if os >= n or state.get_player_def_loc_raw(os, od) != DEF_LOC_SABOTEUR_SAC:
+                errors.append(f"Carte saboteur orpheline au sac : {c}")
+    for c in hand_cards:
+        if is_saboteur_card(c):
+            os, od = unpack_saboteur_card(c)
+            if os >= n or state.get_player_def_loc_raw(os, od) != DEF_LOC_SABOTEUR_PARAVENT:
+                errors.append(f"Carte saboteur orpheline sous paravent : {c}")
+
+    for slot_idx in range(len(state.cfg.lisiere_slots)):
+        if len(state.list_defenders_on_lisiere(slot_idx)) > 2:
+            errors.append(f"Plus de 2 Défenseurs sur tuile frontière {slot_idx} en V9.0")
+    for c in range(1, TRACK_LEN + 1):
+        defs_c = len(state.list_defenders_on_reve_case(c))
+        if state.get_reve_num_at_col(c) == 0 and defs_c > 0:
+            errors.append(f"Défenseur sur colonne Rêve {c} vide ({defs_c})")
+        if defs_c > 2:
+            errors.append(f"Plus de 2 Défenseurs sur Rêve colonne {c} en V9.0 ({defs_c})")
+
+    # 4. Le Patron & conservation des jetons Machine (0 Sabotage carte 13)
+    if state.patron_dismantled_this_turn > 1:
+        errors.append(f"Plus d'1 tuile démontée par Le Patron ce tour ({state.patron_dismantled_this_turn})")
+    if state.patron_figurine_screen_seat is not None:
+        errors.append(f"Patron sous paravent interdit en V9.0 (seat={state.patron_figurine_screen_seat})")
+
+    marker_cards: list[int] = []
+    for r in range(n):
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            mk = state.get_machine_marker_kind(r, mt)
+            if mk == MARKER_MACHINE_TOKEN:
+                marker_cards.append(machine_card_code(r, mt))
+            elif mk == MARKER_PATRON_TOKEN:
+                errors.append(f"Marqueur Patron sur colonne interdit en V9.0 ({r},{mt})")
+
+    all_bag_hand_markers = list(bag_cards) + hand_cards + marker_cards
+    if CARD_SABOTAGE in all_bag_hand_markers:
+        errors.append("Jeton Sabotage externe (13) interdit en V9.0")
+    if CARD_PATRON in hand_cards:
+        errors.append("Le Patron ne doit pas rester sous un paravent en V9.0")
+
+    p_ray = state.patron_figurine_ray
+    pending_patron_return = p_ray is not None and any(
+        isinstance(it, tuple)
+        and len(it) >= 2
+        and it[0] in ("ATTACK_V9_PATRON", "APPLY_PATRON_DEMONTAGE_5_8")
+        and it[1] == p_ray
+        for it in state._continuation
+    )
+    if p_ray is not None and state.is_ray_razed(p_ray) and not pending_patron_return:
+        errors.append(f"Figurine Le Patron devant un rayon déjà rasé ({p_ray})")
+    patron_cnt = bag_cards.count(CARD_PATRON) + (1 if p_ray is not None else 0)
+    if patron_cnt != 1:
+        errors.append(f"Conservation du Patron violée en V9.0 (sac+rayon={patron_cnt} != 1)")
+
+    for r in range(n):
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            mc = machine_card_code(r, mt)
+            c_cnt = all_bag_hand_markers.count(mc) + (1 if state.is_machine_token_boxed(r, mt) else 0)
+            if c_cnt != 1:
+                errors.append(f"Conservation jeton Machine ({r},{mt}) violée en V9.0 : count={c_cnt}")
+
+    # 5. Accessoires, Pièges R (0 Croc), Duel M, Vigie O, réserves E=3 / I=5
+    if state.get_croc_parcel() is not None:
+        errors.append("Croc présent alors qu'il est fusionné dans les Pièges de R en V9.0")
+    for r in range(n):
+        if state.ray_has_personal_trap_in_reserve(r):
+            errors.append(f"Réserve de Piège personnel V8 présente sur rayon {r} en V9.0")
+        for p in range(1, p_max + 1):
+            if state.get_parcel_personal_trap(r, p) > 1:
+                errors.append(f"Plus d'1 Piège sur parcelle ({r},{p})")
+
+    seat_m = state.cfg.seat_of_peuple("M")
+    seat_o = state.cfg.seat_of_peuple("O")
+    if (not state.cfg.accessories_enabled or seat_m is None) and state.get_duel_parcel() is not None:
+        errors.append("Duel présent alors que M est absent")
+
+    if not state.cfg.accessories_enabled or seat_o is None:
+        if state.vigie_ray is not None:
+            errors.append("Vigie présente alors que O est absent")
+    else:
+        any_surviving = any(not state.is_ray_razed(r) for r in range(n))
+        pending_vigie_reloc = any(
+            isinstance(it, tuple)
+            and len(it) >= 2
+            and it[0] == "WAIT_DECISION"
+            and getattr(it[1], "decision_type", "") == "OISEAU_VIGIE_RAYON_RASE"
+            for it in state._continuation
+        )
+        if any_surviving and not pending_vigie_reloc:
+            vr = state.vigie_ray
+            if vr is None or state.is_ray_razed(vr):
+                errors.append(f"Vigie invalide sur rayon rasé ou absente (vigie_ray={vr})")
+
+    if state.setup_done and state.step != STEP_0_SETUP:
+        r_traps_tot = state.count_r_traps_on_board() + state.r_trap_reserve
+        if r_traps_tot != state.cfg.r_traps_cap:
+            errors.append(f"Circuit fermé Pièges R violé : {r_traps_tot} != {state.cfg.r_traps_cap}")
+
+        alt_total = state.count_alterations_on_machines() + state.alteration_reserve
+        exp_alt = (
+            state.cfg.v81_alterations_cap
+            if (state.cfg.accessories_enabled and state.cfg.has_entites_peuple)
+            else 0
+        )
+        if alt_total != exp_alt:
+            errors.append(f"Circuit fermé Altérations violé : {alt_total} != {exp_alt}")
+
+        ins_total = state.count_total_insects_on_board() + state.essaim_reserve
+        exp_ins = (
+            state.cfg.v81_essaim_cap
+            if (state.cfg.accessories_enabled and state.cfg.has_insectes_peuple)
+            else 0
+        )
+        if ins_total != exp_ins:
+            errors.append(f"Circuit fermé Essaim violé : {ins_total} != {exp_ins}")
+
+    # 6. Piste des Gardiens (3 déclencheurs x 2 emplacements) & étanchéité A = 0
+    if state.cfg.nb_animaux_sauvages == 0:
+        if state.triggers_lit != 0:
+            errors.append(f"Déclencheurs allumés alors que A = 0 (triggers_lit={state.triggers_lit})")
+        if state.count_gardiens_on_track() != 0:
+            errors.append(f"Gardien présent sur piste alors que A = 0 ({state.count_gardiens_on_track()})")
+
+    for c in range(1, TRACK_LEN + 1):
+        g_num, _tilted = state.get_gardien_at_case(c)
+        if g_num > 0:
+            tid = f"G{g_num}"
+            exp_trig = V9_CASE_TO_TRIG[c]
+            actual_trig = v9_gardien_trigger_of_tile(tid)
+            if actual_trig != exp_trig:
+                errors.append(
+                    f"Gardien {tid} sur case {c} (déclencheur {exp_trig} != {actual_trig})"
+                )
+            slot_idx = state.find_lisiere_slot_by_tile_id(tid)
+            if slot_idx is None or state.get_lisiere_tile_state(slot_idx)[0] != LISIERE_CONSTRUCTED:
+                errors.append(f"Gardien {tid} sur piste alors que statut frontière != CONSTRUCTED")
 
     return errors
 
@@ -612,6 +859,24 @@ class V80TelemetrySummary:
     reve_active_count_end_t7: int = 0
     reve_rooted_end_t7: int = 0
     step5_decisions_non_patron_non_vigie: int = 0
+    # Extensions V9.0 (valeurs par défaut pour rétrocompatibilité V8.0 / V8.1)
+    v9_trigger_lit_counts: tuple[int, int, int] = (0, 0, 0)  # (Parade, Furtivité, Entraide)
+    v9_trigger_gardien_tilts: tuple[int, int, int] = (0, 0, 0)
+    v9_trigger_entraide_by_source: tuple[int, int, int] = (0, 0, 0)  # (CONSTRUCTION, REVE, PARADE)
+    v9_patron_draws: int = 0
+    v9_patron_sanctions: int = 0
+    v9_patron_dismantles: int = 0
+    v9_saboteurs_infiltrated: int = 0
+    v9_saboteurs_drawn: int = 0
+    v9_saboteurs_resolved: int = 0
+    v9_r_traps_placed: int = 0
+    v9_r_traps_moved: int = 0
+    v9_r_traps_triggered: int = 0
+    v9_losses_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0)
+    v9_trees_felled_by_turn: tuple[int, ...] = (0, 0, 0, 0, 0, 0, 0)
+    v9_machines_on_dr_end_t4: int = 0
+    v9_t4_reached: bool = False
+    v9_phys_ops_by_step: tuple[int, int, int, int, int] = (0, 0, 0, 0, 0)
 
 
 V74TelemetrySummary = V80TelemetrySummary
@@ -902,6 +1167,24 @@ class TelemetryTracker:
     reve_active_count_end_t7: int = 0
     reve_rooted_end_t7: int = 0
     step5_decisions_non_patron_non_vigie: int = 0
+    # Extensions V9.0
+    v9_trigger_lit_counts: list[int] = field(default_factory=lambda: [0, 0, 0])
+    v9_trigger_gardien_tilts: list[int] = field(default_factory=lambda: [0, 0, 0])
+    v9_trigger_entraide_by_source: list[int] = field(default_factory=lambda: [0, 0, 0])
+    v9_patron_draws: int = 0
+    v9_patron_sanctions: int = 0
+    v9_patron_dismantles: int = 0
+    v9_saboteurs_infiltrated: int = 0
+    v9_saboteurs_drawn: int = 0
+    v9_saboteurs_resolved: int = 0
+    v9_r_traps_placed: int = 0
+    v9_r_traps_moved: int = 0
+    v9_r_traps_triggered: int = 0
+    v9_losses_by_turn: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0, 0, 0])
+    v9_trees_felled_by_turn: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0, 0, 0])
+    v9_machines_on_dr_end_t4: int = 0
+    v9_t4_reached: bool = False
+    v9_phys_ops_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
 
     # --- Hooks appelés par core_engine / primitives / bots ---
     def audit_invariants(self, state: GameState) -> None:
@@ -913,10 +1196,28 @@ class TelemetryTracker:
             if len(self.m11_1_error_messages) < 10:
                 self.m11_1_error_messages.extend(errs[: 10 - len(self.m11_1_error_messages)])
 
-    def record_physical_ops(self, _state: GameState, count: int) -> None:
+    def record_physical_ops(self, state: GameState, count: int) -> None:
         if count > 0:
             self.total_physical_ops += count
             self.turn_physical_ops += count
+            if state.cfg.is_v90:
+                st = state.step
+                if st in (STEP_1_2_DEAL, STEP_1_3_DICE, STEP_1_4_VIGIE):
+                    self.v9_phys_ops_by_step[0] += count
+                elif st in (STEP_2_1_DEF1, STEP_2_2_DEF2):
+                    self.v9_phys_ops_by_step[1] += count
+                elif st == STEP_3_1_CONSTRUCT:
+                    self.v9_phys_ops_by_step[2] += count
+                elif st in (
+                    STEP_4_1_ENGAGEMENT,
+                    STEP_4_2_SABOTAGES,
+                    STEP_4_3_ESSAIM,
+                    STEP_4_4_REVES,
+                    STEP_5_1_ATTACKS,
+                ):
+                    self.v9_phys_ops_by_step[3] += count
+                elif st in (STEP_6_1_ACCALMIE, STEP_6_2_BILAN, STEP_6_3_MENAGE, STEP_GAME_OVER):
+                    self.v9_phys_ops_by_step[4] += count
 
     def record_insect_ops(self, _state: GameState, count: int) -> None:
         if count > 0:
@@ -945,11 +1246,14 @@ class TelemetryTracker:
             self.insectes_born_total += len(choice)
         elif dtype == "ACCALMIE_6_1" and 2 <= state.tour <= 5:
             opts = getattr(req, "options", ())
-            has_trap = any(o[0] in ("POSER_PIEGE_PERSO", "POSER_CROC") for o in opts)
+            has_trap = any(
+                o[0] in ("POSER_PIEGE_PERSO", "POSER_CROC", "POSER_PIEGE_R", "DEPLACER_PIEGE_R")
+                for o in opts
+            )
             has_root = any(o[0] in ("ENRACINER_GARDIEN", "ENRACINER_NID") for o in opts)
             if has_trap and has_root:
                 self.accalmie_act2_both_legal += 1
-                if choice[0] in ("POSER_PIEGE_PERSO", "POSER_CROC"):
+                if choice[0] in ("POSER_PIEGE_PERSO", "POSER_CROC", "POSER_PIEGE_R", "DEPLACER_PIEGE_R"):
                     self.accalmie_act2_chose_trap += 1
                 elif choice[0] in ("ENRACINER_GARDIEN", "ENRACINER_NID"):
                     self.accalmie_act2_chose_root += 1
@@ -1162,12 +1466,81 @@ class TelemetryTracker:
                 self.inhalation_col1_act2_kept += 1
 
     def on_icon_lit(self, state: GameState, icon_code: int) -> None:
+        if state.cfg.is_v90:
+            if 1 <= icon_code <= 3:
+                self.icon_lit_counts[icon_code - 1] += 1
+            return
         if 1 <= icon_code <= 6:
             self.icon_lit_counts[icon_code - 1] += 1
             g_num, tilted = state.get_gardien_at_case(icon_code)
             if g_num > 0 and not tilted:
                 self.icon_gardien_tilts[icon_code - 1] += 1
                 self._gardien_last_icon[g_num] = icon_code
+
+    def on_v9_trigger_lit(
+        self,
+        _state: GameState,
+        v9_trig: int,
+        *,
+        event_ctx: dict[str, Any] | None = None,
+    ) -> None:
+        if 1 <= v9_trig <= 3:
+            self.v9_trigger_lit_counts[v9_trig - 1] += 1
+            if v9_trig == V9_TRIG_ENTRAIDE and event_ctx:
+                src = str(event_ctx.get("source", ""))
+                if src == "CONSTRUCTION":
+                    self.v9_trigger_entraide_by_source[0] += 1
+                elif src == "REVE":
+                    self.v9_trigger_entraide_by_source[1] += 1
+                elif src == "PARADE":
+                    self.v9_trigger_entraide_by_source[2] += 1
+
+    def on_v9_gardien_tilted(
+        self, _state: GameState, v9_trig: int, _case_1_6: int, slot_id: str
+    ) -> None:
+        if 1 <= v9_trig <= 3:
+            self.v9_trigger_gardien_tilts[v9_trig - 1] += 1
+            self.icon_gardien_tilts[v9_trig - 1] += 1
+        meta = SYNERGY_META.get(slot_id)
+        if meta is not None:
+            self._gardien_last_icon[meta[2]] = v9_trig
+
+    def on_v9_patron_drawn(self, _state: GameState, _seat: int) -> None:
+        self.v9_patron_draws += 1
+        self.patron_visits += 1
+
+    def on_v9_patron_sanction(
+        self, _state: GameState, _ray: int, *, dismantled_tid: str | None
+    ) -> None:
+        self.v9_patron_sanctions += 1
+        if dismantled_tid is not None:
+            self.v9_patron_dismantles += 1
+
+    def on_v9_saboteur_infiltrated(
+        self, _state: GameState, _seat: int, _ray: int, _parcel: int
+    ) -> None:
+        self.v9_saboteurs_infiltrated += 1
+
+    def on_v9_saboteur_drawn(self, _state: GameState, _drawer: int, _owner: int) -> None:
+        self.v9_saboteurs_drawn += 1
+
+    def on_v9_saboteur_resolved(
+        self, _state: GameState, *, drawer: int, owner: int, moved: bool
+    ) -> None:
+        _ = (drawer, owner, moved)
+        self.v9_saboteurs_resolved += 1
+
+    def on_v9_r_trap_placed(
+        self, _state: GameState, _ray: int, _parcel: int, *, moved: bool
+    ) -> None:
+        self.ok_pieges_placed += 1
+        if moved:
+            self.v9_r_traps_moved += 1
+        else:
+            self.v9_r_traps_placed += 1
+
+    def on_v9_r_trap_triggered(self, _state: GameState, _ray: int, _parcel: int) -> None:
+        self.v9_r_traps_triggered += 1
 
     def on_blank_strike(
         self, _state: GameState, _mr: int, _mt: int, _col: int, _tr: int, _tp: int
@@ -1221,6 +1594,9 @@ class TelemetryTracker:
         # Unité de perte d'arbre : chaque Arbre debout abattu ou retiré en Coupe rase,
         # + Souches retirées qui ne pourront plus repousser (mesurées séparément dans tokens_removed)
         loss_u = trees_felled + max(0, tokens_removed - trees_felled)
+        if 1 <= state.tour <= 7:
+            self.v9_losses_by_turn[state.tour - 1] += loss_u
+            self.v9_trees_felled_by_turn[state.tour - 1] += trees_felled
         if act == 1:
             self.losses_act1_t1 += loss_u
             self.tokens_removed_act1 += tokens_removed
@@ -1332,6 +1708,8 @@ class TelemetryTracker:
             self.slots_rooted.append(tid)
             g_num = SYNERGY_META[tid][2]
             ic = self._gardien_last_icon.get(g_num, 0)
+            if state.cfg.is_v90 and not (1 <= ic <= 3):
+                ic = v9_gardien_trigger_of_tile(tid)
             if 1 <= ic <= 6:
                 self.icon_gardien_rooted[ic - 1] += 1
         elif act == "ENRACINER_NID":
@@ -1420,6 +1798,18 @@ class TelemetryTracker:
         self._init_trees_per_ray_seen = state.cfg.init_trees_per_ray
         if state.tour == 1 and not game_over:
             self.arbres_end_act1 = state.total_arbres_plateau()
+        if state.tour == 4 and (not game_over or state.step == 99):
+            self.v9_t4_reached = True
+            on_dr = 0
+            for r in range(state.cfg.n_players):
+                dr = state.dernier_rempart_of_ray(r)
+                if dr is None:
+                    continue
+                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                    pos, st, _ = state.get_machine_pos_status(r, mt)
+                    if st != MACHINE_STATUS_RETIRED and pos == dr:
+                        on_dr += 1
+            self.v9_machines_on_dr_end_t4 = on_dr
         if state.tour == 5 and (not game_over or state.step == 99):
             self.t5_reached = True
             self.arbres_end_t5 = state.total_arbres_plateau()
@@ -1617,6 +2007,41 @@ class TelemetryTracker:
             reve_active_count_end_t7=self.reve_active_count_end_t7,
             reve_rooted_end_t7=self.reve_rooted_end_t7,
             step5_decisions_non_patron_non_vigie=self.step5_decisions_non_patron_non_vigie,
+            v9_trigger_lit_counts=(
+                self.v9_trigger_lit_counts[0],
+                self.v9_trigger_lit_counts[1],
+                self.v9_trigger_lit_counts[2],
+            ),
+            v9_trigger_gardien_tilts=(
+                self.v9_trigger_gardien_tilts[0],
+                self.v9_trigger_gardien_tilts[1],
+                self.v9_trigger_gardien_tilts[2],
+            ),
+            v9_trigger_entraide_by_source=(
+                self.v9_trigger_entraide_by_source[0],
+                self.v9_trigger_entraide_by_source[1],
+                self.v9_trigger_entraide_by_source[2],
+            ),
+            v9_patron_draws=self.v9_patron_draws,
+            v9_patron_sanctions=self.v9_patron_sanctions,
+            v9_patron_dismantles=self.v9_patron_dismantles,
+            v9_saboteurs_infiltrated=self.v9_saboteurs_infiltrated,
+            v9_saboteurs_drawn=self.v9_saboteurs_drawn,
+            v9_saboteurs_resolved=self.v9_saboteurs_resolved,
+            v9_r_traps_placed=self.v9_r_traps_placed,
+            v9_r_traps_moved=self.v9_r_traps_moved,
+            v9_r_traps_triggered=self.v9_r_traps_triggered,
+            v9_losses_by_turn=tuple(self.v9_losses_by_turn),
+            v9_trees_felled_by_turn=tuple(self.v9_trees_felled_by_turn),
+            v9_machines_on_dr_end_t4=self.v9_machines_on_dr_end_t4,
+            v9_t4_reached=self.v9_t4_reached,
+            v9_phys_ops_by_step=(
+                self.v9_phys_ops_by_step[0],
+                self.v9_phys_ops_by_step[1],
+                self.v9_phys_ops_by_step[2],
+                self.v9_phys_ops_by_step[3],
+                self.v9_phys_ops_by_step[4],
+            ),
         )
 
     def v80_summary(self, *, edited: bool = True) -> V80TelemetrySummary:

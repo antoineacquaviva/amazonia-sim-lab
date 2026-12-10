@@ -77,7 +77,7 @@ def estimate_campaign_cost_and_duration(
     """Estime la durée murale et le coût GCP (en EUR) à partir du plan résolu et des débits PyPy mesurés."""
     units = list(plan.get("units", ()))
     is_forks = bool(plan.get("micro_forks", False))
-    is_v81 = str(plan.get("rules_preset", "")).upper() == "V8_1"
+    is_v81 = str(plan.get("rules_preset", "")).upper() in ("V8_1", "V9_0")
     total_core_sec = 0.0
     b3_games = 0
     total_games = 0

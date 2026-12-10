@@ -343,7 +343,7 @@ def test_local_micro_validation_manifest_end_to_end_without_gcs(
 
     # 1. Règles cœur actives complètes
     core = digest["active_core_rules"]
-    assert core["version"] in ("6.5.0", "7.0.0", "8.0.0", "8.1.0")
+    assert core["version"] in ("6.5.0", "7.0.0", "8.0.0", "8.1.0", "9.0.0")
     assert "defense_attribution" in digest
     assert {
         "parade_classique",
@@ -357,9 +357,10 @@ def test_local_micro_validation_manifest_end_to_end_without_gcs(
     assert "studio_sha256" in core and len(core["studio_sha256"]) >= 2
     assert core["chassis_canonique"]["profil_piste"] == "P5_12233"
     assert [t["id"] for t in core["tactiques"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
-    assert core["machine_deck_rules"]["sabotage_dilution_permanente"] is True
+    assert core["machine_deck_rules"]["sabotage_dilution_permanente"] is False
+    assert core["machine_deck_rules"]["defenseurs_saboteurs_infiltrables"] is True
     sf = core["spec_formelle"]
-    assert len(sf["etapes_1_a_6"]) == 6
+    assert len(sf["etapes_1_a_6"]) == 5
     for key in (
         "furtivite",
         "chaine_parades_et_pieges",

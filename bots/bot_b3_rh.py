@@ -40,6 +40,7 @@ from engine.primitives import (
     CAUSE_EVEIL_FORET,
     CAUSE_SOMMEIL_AND_EVEIL,
     CAUSE_SOMMEIL_PATRON,
+    CAUSE_TOUR_7,
     CAUSE_TOUR_8,
     DecisionRequest,
     GameOver,
@@ -84,7 +85,7 @@ def _gameover_utility(res: GameOver, _cfg: GameConfig | None = None) -> float:
     val = res.ratio_arbres
     if res.cause_fin in (CAUSE_SOMMEIL_PATRON, CAUSE_EVEIL_FORET, CAUSE_SOMMEIL_AND_EVEIL):
         val += 0.0015
-    elif res.cause_fin == CAUSE_TOUR_8:
+    elif res.cause_fin in (CAUSE_TOUR_7, CAUSE_TOUR_8):
         val += 0.0003
     return val
 
@@ -263,7 +264,7 @@ class BotB3:
             return candidates[0]
 
         b2_choice = BotB2.choose(obs, decision, state.cfg)
-        stop_tour = min(9, obs.tour + max(1, horizon_turns))
+        stop_tour = min(state.cfg.max_turns + 1, obs.tour + max(1, horizon_turns))
         min_det = max(1, n_determinizations)
         max_det = max(
             min_det,
@@ -441,7 +442,7 @@ def _resolve_step2_b3(
     on_decision: DecisionCallback | None = None,
 ) -> None:
     """Résout 2.1 + 2.2 avec passes B2 suivies d'une passe finale IS-MCTS déterminisée."""
-    if k_max_passes <= 0:
+    if k_max_passes <= 0 or state.cfg.max_revision_passes <= 0:
         resolve_step2_full_with_ticks(
             state,
             score_target_b2,
@@ -496,7 +497,7 @@ def _resolve_step2_b3(
                         obs_s, cfg, bel_s, legal_1, is_first=True, salt_base=210 + current_tick
                     )
                     if (
-                        not cfg.is_v81
+                        not cfg.is_v81_or_v90
                         and cfg.accessories_enabled
                         and cfg.peuples[s] == "H"
                         and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
@@ -689,7 +690,7 @@ def _resolve_step2_b3(
             t_s, u_s = compute_private_urgency(obs_s, cfg, bel_s, is_first_defender=False)
             f_items.append((s, t_s, u_s))
         ordered_f = order_seats_by_tick_and_urgency(f_items, cfg, state.tour, 249)
-        stop_t = min(9, state.tour + max(1, horizon_turns))
+        stop_t = min(cfg.max_turns + 1, state.tour + max(1, horizon_turns))
         min_det = max(1, n_determinizations)
         max_det = max(
             min_det,

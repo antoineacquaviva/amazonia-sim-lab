@@ -206,10 +206,22 @@ def _check_board_invariants(state: GameState) -> None:
                 if cfg.mode >= 2:
                     assert state.get_parcel_nid(r, p)[0] == 0, "Nid sur Route Forestière"
 
-        # INV-08 : au plus 1 Piège personnel par rayon (hors Croc)
-        assert traps_on_ray <= 1, f"Plus d'1 Piège personnel sur le rayon {r} : {traps_on_ray}"
+        # INV-08 : au plus 1 Piège personnel par rayon (hors Croc) en V8 ; libre (reserve globale) en V9.0
+        if not cfg.is_v90:
+            assert traps_on_ray <= 1, f"Plus d'1 Piège personnel sur le rayon {r} : {traps_on_ray}"
 
-    if cfg.is_v81:
+    if cfg.is_v90:
+        for s_i in range(n):
+            for d_i in (0, 1):
+                assert not state.is_defender_couche(s_i, d_i), (
+                    f"Invariant V9.0 violé : Défenseur ({s_i}, {d_i}) couché en V9.0"
+                )
+        assert state.campement_sabotage_stock == 0, (
+            f"Stock Sabotage Campement invalide en V9.0 : {state.campement_sabotage_stock}"
+        )
+        assert state.public_saboteurs_in_cycle_count() <= n
+        assert state.r_trap_reserve + state.count_r_traps_on_board() <= cfg.r_traps_cap
+    elif cfg.is_v81:
         for s_i in range(n):
             for d_i in (0, 1):
                 assert not state.is_defender_couche(s_i, d_i), (
@@ -294,7 +306,8 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             mode = 4
             tile_profiles = _LOT0_NEUTRE_PROFILES
 
-        rules_preset = "V8_0" if (game_idx % 5) == 0 else "V8_1"
+        mod10 = game_idx % 10
+        rules_preset = "V8_0" if mod10 == 0 else ("V8_1" if mod10 in (1, 2) else "V9_0")
         cont_t8 = False
         probe_duel_entry = False
         probe_croc_2def = False
@@ -311,6 +324,10 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
         v81_vigie_front = False
         v81_drift_jumps = False
         v81_auto_inhale = False
+        v90_piste_3_tactiques = False
+        v90_reptiles_3_pieges = False
+        v90_disable_sabotage_sac = False
+        v90_patron_no_coupe_rase = False
 
         if mode == 4:
             m4_idx = game_idx - t4
@@ -320,34 +337,49 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             if m4_idx >= len(_ALL_394_ASSISES):
                 sb_idx = m4_idx - len(_ALL_394_ASSISES)
                 cont_t8 = (sb_idx % 2) == 1
-                v_slot = sb_idx % 9
-                if v_slot == 1:
-                    probe_duel_entry = True
-                elif v_slot == 2:
-                    probe_croc_2def = True
-                elif v_slot == 3:
-                    probe_no_ralliement = True
-                elif v_slot == 4:
-                    if rules_preset == "V8_1":
+                if rules_preset == "V9_0":
+                    v9_slot = sb_idx % 7
+                    if v9_slot == 1:
                         v81_start_p3_p4 = True
-                    else:
-                        v81_min_early_turn = 5
-                        v81_reve_4_6 = True
-                elif v_slot == 5:
-                    if rules_preset == "V8_1":
-                        v81_soft_abatteuse = True
-                    else:
-                        v81_nid_joker_3 = True
+                    elif v9_slot == 2:
                         v81_start_p1_p2 = True
-                elif v_slot == 6:
-                    v81_croc_neigh = True
-                    v81_vigie_front = True
-                elif v_slot == 7:
-                    v81_essaim_cap = 4
-                    v81_alt_cap = 2
-                elif v_slot == 8:
-                    v81_drift_jumps = True
-                    v81_auto_inhale = True
+                    elif v9_slot == 3:
+                        v90_piste_3_tactiques = True
+                    elif v9_slot == 4:
+                        v90_reptiles_3_pieges = True
+                    elif v9_slot == 5:
+                        v90_disable_sabotage_sac = True
+                    elif v9_slot == 6:
+                        v90_patron_no_coupe_rase = True
+                else:
+                    v_slot = sb_idx % 9
+                    if v_slot == 1:
+                        probe_duel_entry = True
+                    elif v_slot == 2:
+                        probe_croc_2def = True
+                    elif v_slot == 3:
+                        probe_no_ralliement = True
+                    elif v_slot == 4:
+                        if rules_preset == "V8_1":
+                            v81_start_p3_p4 = True
+                        else:
+                            v81_min_early_turn = 5
+                            v81_reve_4_6 = True
+                    elif v_slot == 5:
+                        if rules_preset == "V8_1":
+                            v81_soft_abatteuse = True
+                        else:
+                            v81_nid_joker_3 = True
+                            v81_start_p1_p2 = True
+                    elif v_slot == 6:
+                        v81_croc_neigh = True
+                        v81_vigie_front = True
+                    elif v_slot == 7:
+                        v81_essaim_cap = 4
+                        v81_alt_cap = 2
+                    elif v_slot == 8:
+                        v81_drift_jumps = True
+                        v81_auto_inhale = True
         else:
             n_players = 3 + (game_idx % 4)
             tables_n = _ALL_TABLES_BY_N[n_players]
@@ -382,6 +414,10 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             v81_vigie_opens_frontiers=v81_vigie_front,
             v81_ordinary_drift_jumps_reves=v81_drift_jumps,
             v81_auto_inhale_col1=v81_auto_inhale,
+            v90_piste_3_tactiques=v90_piste_3_tactiques,
+            v90_reptiles_3_pieges=v90_reptiles_3_pieges,
+            v90_disable_sabotage_sac=v90_disable_sabotage_sac,
+            v90_patron_no_coupe_rase=v90_patron_no_coupe_rase,
         )
 
         state = GameState(cfg)
@@ -390,7 +426,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
         if bot_sel == 2:
             over = play_game_b1(state, max_steps=2000, telemetry=trk)
             _check_board_invariants(state)
-            assert 1 <= over.tour_fin <= 8 and 0.0 <= over.ratio_arbres <= 1.0
+            assert 1 <= over.tour_fin <= cfg.max_turns and 0.0 <= over.ratio_arbres <= 1.0
             _assert_end_telemetry_invariants(trk)
             continue
 
@@ -409,7 +445,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
                 gardien_reve_rollouts=gr_roll,
             )
             _check_board_invariants(state)
-            assert 1 <= over.tour_fin <= 8 and 0.0 <= over.ratio_arbres <= 1.0
+            assert 1 <= over.tour_fin <= cfg.max_turns and 0.0 <= over.ratio_arbres <= 1.0
             _assert_end_telemetry_invariants(trk)
             continue
 
@@ -435,7 +471,7 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
 
             if isinstance(out, GameOver):
                 _check_board_invariants(state)
-                assert 1 <= out.tour_fin <= 8
+                assert 1 <= out.tour_fin <= cfg.max_turns
                 assert 0.0 <= out.ratio_arbres <= 1.0
                 _assert_end_telemetry_invariants(trk)
                 break

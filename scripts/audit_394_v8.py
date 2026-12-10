@@ -31,9 +31,12 @@ from scripts.tiles_v6_3_schema import (
     SLOTS_BY_ID,
     V8_0_CONTRACT_PATH,
     V8_1_CONTRACT_PATH,
+    V9_0_CONTRACT_PATH,
     is_v8_1_tiles_contract,
+    is_v9_0_tiles_contract,
     validate_tiles_canon_v8_0,
     validate_tiles_canon_v8_1,
+    validate_tiles_canon_v9_0,
 )
 
 UNIVERSAL_PEUPLES_V8: tuple[str, ...] = ("M", "R", "H", "E", "I", "O")
@@ -162,15 +165,31 @@ def _max_distinct_guardian_icons(icon_sets: list[set[str]]) -> int:
     return matched
 
 
+def _max_v9_guardian_slots(icon_sets: list[set[str]]) -> int:
+    """Capacité simultanée en V9 (3 déclencheurs × 2 emplacements = max 2 Gardiens par déclencheur)."""
+    counts: dict[str, int] = {}
+    for s in icon_sets:
+        if s:
+            trig = next(iter(s))
+            counts[trig] = counts.get(trig, 0) + 1
+    return sum(min(2, cnt) for cnt in counts.values())
+
+
 def audit_tiles_catalog_394_v8(
     doc: Mapping[str, Any],
     *,
     include_nid_joker: bool | None = None,
 ) -> dict[str, Any]:
-    """Exécute l'audit structurel complet V8/V8.1 sur les 394 assises orientées (197 paires chirales)."""
+    """Exécute l'audit structurel complet V8/V8.1/V9.0 sur les 394 assises orientées (197 paires chirales)."""
+    is_v90 = is_v9_0_tiles_contract(doc)
     is_v81 = is_v8_1_tiles_contract(doc)
-    use_nid_joker = (not is_v81) if include_nid_joker is None else bool(include_nid_joker)
-    validator = validate_tiles_canon_v8_1 if is_v81 else validate_tiles_canon_v8_0
+    use_nid_joker = (not (is_v81 or is_v90)) if include_nid_joker is None else bool(include_nid_joker)
+    if is_v90:
+        validator = validate_tiles_canon_v9_0
+    elif is_v81:
+        validator = validate_tiles_canon_v8_1
+    else:
+        validator = validate_tiles_canon_v8_0
     errors: list[str] = list(validator(doc, strict=True))
     assises = enumerate_394_oriented_assises()
     tuiles = doc.get("tuiles_ciblees") or {}
@@ -248,13 +267,15 @@ def audit_tiles_catalog_394_v8(
                 )
         if a.n_animaux >= 1:
             icon_sets = [set(tuiles[gs]["icones_horloge"]) for gs in g_slots if gs in tuiles]
-            # En V8/V8.1, un Gardien enraciné libère son icône pour un suivant ; même simultanément :
-            max_sim_icons = _max_distinct_guardian_icons(icon_sets)
-            if len(g_slots) + nid_joker >= a.n_animaux + 1 and max_sim_icons + nid_joker >= a.n_animaux + 1:
+            if is_v90:
+                max_sim_slots = _max_v9_guardian_slots(icon_sets)
+            else:
+                max_sim_slots = _max_distinct_guardian_icons(icon_sets)
+            if len(g_slots) + nid_joker >= a.n_animaux + 1 and max_sim_slots + nid_joker >= a.n_animaux + 1:
                 eveil_ok_count += 1
             else:
                 errors.append(
-                    f"{a.assise_id}: Éveil sous-dimensionné (G={len(g_slots)}, icônes_sim={max_sim_icons}, joker={nid_joker}, cible={a.n_animaux + 1})"
+                    f"{a.assise_id}: Éveil sous-dimensionné (G={len(g_slots)}, places_sim={max_sim_slots}, joker={nid_joker}, cible={a.n_animaux + 1})"
                 )
 
     return {
@@ -271,7 +292,11 @@ def audit_tiles_catalog_394_v8(
 
 
 def main() -> int:
-    target = V8_1_CONTRACT_PATH if V8_1_CONTRACT_PATH.is_file() else V8_0_CONTRACT_PATH
+    target = (
+        V9_0_CONTRACT_PATH
+        if V9_0_CONTRACT_PATH.is_file()
+        else (V8_1_CONTRACT_PATH if V8_1_CONTRACT_PATH.is_file() else V8_0_CONTRACT_PATH)
+    )
     doc = json.loads(target.read_text(encoding="utf-8"))
     report = audit_tiles_catalog_394_v8(doc)
     if report["verdict_global"] != "OK":

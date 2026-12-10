@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://amazonia-sim-lab/contracts/tiles_canon_v9_0.schema.json",
+  "title": "Amazonia : Dernier Rempart — Contrat des 30 Tuiles de Frontière (v9.0 : Cœur V9 à Blanc & Chantier Tuiles)",
+  "description": "Schéma formel du catalogue v9.0 sur les 394 assises orientées (P5_12233, 30 emplacements orientés Origine>Voisin, 24 pictogrammes V9.0, 4 Fenêtres exclusives Déclencheur / Rêve / Loi passive / Éclosion, 5 Verbes officiels, déclencheur unique Parade / Furtivité / Entraide par Gardien, verso Repousse visuel sans texte [1]/[2]/[1+1]).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_meta",
+    "referentiel_pictogrammes",
+    "casting_gardiens_verrouille",
+    "carte_des_roles",
+    "rapport_audit_197",
+    "rapport_audit_394",
+    "tuiles_ciblees"
+  ],
+  "$defs": {
+    "verso_repousse_v9": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["motif", "arbres_origine", "arbres_voisin", "label_visuel"],
+      "properties": {
+        "motif": { "type": "string", "enum": ["[1]", "[2]", "[1+1]"] },
+        "arbres_origine": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "arbres_voisin": { "type": "integer", "minimum": 0, "maximum": 1 },
+        "label_visuel": { "type": "string", "minLength": 1 }
+      }
+    }
+  },
+  "properties": {
+    "_meta": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "projet",
+        "schema_version",
+        "socle_verrouille",
+        "cadrage_source",
+        "etape_active",
+        "statut_global",
+        "genere_le",
+        "slots_count",
+        "c02_supprime"
+      ],
+      "properties": {
+        "projet": { "type": "string", "minLength": 1 },
+        "schema_version": { "type": "string", "pattern": "^9\\.0\\." },
+        "socle_verrouille": { "type": "string", "const": "9.0.0" },
+        "cadrage_source": { "type": "string", "const": "docs/sources_v9/regles_coeur_v9_0.md" },
+        "etape_active": {
+          "type": "string",
+          "enum": ["COEUR_V9_0_BLANC", "CHANTIER_TUILES_V9_0"]
+        },
+        "statut_global": {
+          "type": "string",
+          "enum": ["COEUR_BLANC_ACTIVE_VERIFIED", "ACTIVE_VERIFIED"]
+        },
+        "genere_le": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "slots_count": { "type": "integer", "const": 30 },
+        "c02_supprime": { "type": "boolean", "const": true }
+      }
+    },
+    "referentiel_pictogrammes": {
+      "type": "object",
+      "minProperties": 24,
+      "maxProperties": 24
+    },
+    "casting_gardiens_verrouille": {
+      "type": "object"
+    },
+    "carte_des_roles": {
+      "type": "object"
+    },
+    "rapport_audit_197": {
+      "type": "object"
+    },
+    "rapport_audit_394": {
+      "type": "object"
+    },
+    "tuiles_ciblees": {
+      "type": "object",
+      "minProperties": 30,
+      "maxProperties": 30
+    }
+  }
+}

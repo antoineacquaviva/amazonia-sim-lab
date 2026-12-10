@@ -64,6 +64,7 @@ def _prepare_step2_state(
         peuples=peuples,
         exp_seed=exp_seed,
         rep_id=rep_id,
+        rules_preset="V8_1",
     )
     st = GameState(cfg)
     while st.step < STEP_2_1_DEF1:

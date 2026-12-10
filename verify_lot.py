@@ -27,6 +27,7 @@ SOCLE_V6_5_LOCKS_FILE = CONTRACTS_DIR / "v6_5_socle_locks.sha256"
 SOCLE_V7_0_LOCKS_FILE = CONTRACTS_DIR / "v7_0_socle_locks.sha256"
 SOCLE_V8_0_LOCKS_FILE = CONTRACTS_DIR / "v8_0_socle_locks.sha256"
 SOCLE_V8_1_LOCKS_FILE = CONTRACTS_DIR / "v8_1_socle_locks.sha256"
+SOCLE_V9_0_LOCKS_FILE = CONTRACTS_DIR / "v9_0_socle_locks.sha256"
 RULES_CANON_FILE = CONTRACTS_DIR / "rules_canon_v6_2.json"
 INVARIANTS_FILE = CONTRACTS_DIR / "physical_and_edge_invariants.json"
 TILES_CANON_FILE = CONTRACTS_DIR / "tiles_canon_v6_2.json"
@@ -52,6 +53,10 @@ RULES_CANON_V8_1_FILE = CONTRACTS_DIR / "rules_canon_v8_1.json"
 INVARIANTS_V8_1_FILE = CONTRACTS_DIR / "physical_and_edge_invariants_v8_1.json"
 TILES_CANON_V8_1_FILE = CONTRACTS_DIR / "tiles_canon_v8_1.json"
 TILES_CANON_V8_1_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v8_1.schema.json"
+RULES_CANON_V9_0_FILE = CONTRACTS_DIR / "rules_canon_v9_0.json"
+INVARIANTS_V9_0_FILE = CONTRACTS_DIR / "physical_and_edge_invariants_v9_0.json"
+TILES_CANON_V9_0_FILE = CONTRACTS_DIR / "tiles_canon_v9_0.json"
+TILES_CANON_V9_0_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v9_0.schema.json"
 PANELS_DIR = CONTRACTS_DIR / "panels"
 GUARDS_FILE = CONTRACTS_DIR / "studio_rules_guards.json"
 EFFECTS_DIR = ROOT / "engine" / "effects"
@@ -77,6 +82,9 @@ STUDIO_CANON_V8_0_JS_FILE = DOCS_DATA_DIR / "canon_v8_0_data.js"
 STUDIO_CATALOG_V8_1_FILE = DOCS_DATA_DIR / "catalog_v8_1.json"
 STUDIO_SPEC_V8_1_FILE = DOCS_DATA_DIR / "spec_formelle_v8_1.json"
 STUDIO_CANON_V8_1_JS_FILE = DOCS_DATA_DIR / "canon_v8_1_data.js"
+STUDIO_CATALOG_V9_0_FILE = DOCS_DATA_DIR / "catalog_v9_0.json"
+STUDIO_SPEC_V9_0_FILE = DOCS_DATA_DIR / "spec_formelle_v9_0.json"
+STUDIO_CANON_V9_0_JS_FILE = DOCS_DATA_DIR / "canon_v9_0_data.js"
 SPEC_BUNDLE_FILE = ROOT / "data" / "spec_bundle_v6_0.json"
 UPPER_CASE_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
@@ -298,7 +306,7 @@ def _verify_sha256_lock_file(lock_file: Path) -> int:
 
 
 def verify_kernel_locks() -> None:
-    """Vérifie les empreintes SHA-256 du noyau (`kernel_locks.sha256`) et des socles v6.2, v6.4, v6.5, v7.0, v8.0 & v8.1."""
+    """Vérifie les empreintes SHA-256 du noyau (`kernel_locks.sha256`) et des socles v6.2..v9.0."""
     n_kernel = _verify_sha256_lock_file(LOCKS_FILE)
     n_socle_62 = _verify_sha256_lock_file(SOCLE_V6_2_LOCKS_FILE)
     n_socle_64 = _verify_sha256_lock_file(SOCLE_V6_4_LOCKS_FILE)
@@ -306,11 +314,12 @@ def verify_kernel_locks() -> None:
     n_socle_70 = _verify_sha256_lock_file(SOCLE_V7_0_LOCKS_FILE)
     n_socle_80 = _verify_sha256_lock_file(SOCLE_V8_0_LOCKS_FILE)
     n_socle_81 = _verify_sha256_lock_file(SOCLE_V8_1_LOCKS_FILE)
+    n_socle_90 = _verify_sha256_lock_file(SOCLE_V9_0_LOCKS_FILE)
     print(
-        f"[1/10] kernel_locks.sha256 ({n_kernel} fichiers noyau v8.1) + "
+        f"[1/10] kernel_locks.sha256 ({n_kernel} fichiers noyau v9.0) + "
         f"archives intactes v6_2 ({n_socle_62}) + v6_4 ({n_socle_64}) + v6_5 ({n_socle_65}) + "
-        f"v7_0 ({n_socle_70}) + v8_0 ({n_socle_80}) + "
-        f"v8_1_socle_locks.sha256 ({n_socle_81} contrats SSOT v8.1 scellés) : OK"
+        f"v7_0 ({n_socle_70}) + v8_0 ({n_socle_80}) + v8_1 ({n_socle_81}) + "
+        f"v9_0_socle_locks.sha256 ({n_socle_90} contrats SSOT v9.0 scellés) : OK"
     )
 
 
@@ -483,7 +492,7 @@ def _is_trivial_noop_stmt(stmt: ast.stmt) -> bool:
 def check_active_tile_handlers_non_noop(
     tiles_map: Mapping[str, Mapping[str, Any]],
 ) -> tuple[int, list[str]]:
-    """Vérifie par AST que chaque profil actif (`ACTIVE_VERIFIED` / `COEUR_BLANC_V8_0`) possède un handler non-no-op."""
+    """Vérifie par AST que chaque profil actif (`ACTIVE_VERIFIED` / `COEUR_BLANC_V8..V9`) possède un handler non-no-op."""
     import engine.effects  # noqa: F401
     from engine.effects.registry import get_tile_registration
 
@@ -495,7 +504,7 @@ def check_active_tile_handlers_non_noop(
             continue
         for prof_key, prof in sorted(profils.items()):
             sync_st = prof.get("engine_sync_status")
-            if sync_st not in ("ACTIVE_VERIFIED", "COEUR_BLANC_V8_0"):
+            if sync_st not in ("ACTIVE_VERIFIED", "COEUR_BLANC_V8_0", "COEUR_BLANC_V8_1", "COEUR_BLANC_V9_0"):
                 continue
             checked += 1
             reg = get_tile_registration(str(slot_id), str(prof_key))
@@ -547,6 +556,8 @@ def verify_tiles_canon() -> None:
         (TILES_CANON_V8_0_FILE, "Contrat bi-composant v8.0"),
         (TILES_CANON_V8_1_SCHEMA_FILE, "Schéma JSON v8.1"),
         (TILES_CANON_V8_1_FILE, "Contrat bi-composant v8.1"),
+        (TILES_CANON_V9_0_SCHEMA_FILE, "Schéma JSON v9.0"),
+        (TILES_CANON_V9_0_FILE, "Contrat bi-composant v9.0"),
     ):
         if not req_file.is_file():
             raise FileNotFoundError(f"{label} manquant : {req_file}")
@@ -561,6 +572,7 @@ def verify_tiles_canon() -> None:
         validate_tiles_canon_v7_0,
         validate_tiles_canon_v8_0,
         validate_tiles_canon_v8_1,
+        validate_tiles_canon_v9_0,
     )
 
     canon_doc: dict[str, Any] = json.loads(TILES_CANON_FILE.read_text(encoding="utf-8"))
@@ -728,6 +740,40 @@ def verify_tiles_canon() -> None:
             else:
                 errors.append(f"tiles_canon_v8_1.json.{sid81}.{w.get('id')}: statut != OK")
 
+    # Validation stricte du schéma JSON v9.0 et du Canon actif V9.0-Blanc (394 assises orientées sans joker Nid)
+    schema_v90 = json.loads(TILES_CANON_V9_0_SCHEMA_FILE.read_text(encoding="utf-8"))
+    if not isinstance(schema_v90, dict) or "$defs" not in schema_v90:
+        errors.append("contracts/tiles_canon_v9_0.schema.json invalide")
+    v90_doc: dict[str, Any] = json.loads(TILES_CANON_V9_0_FILE.read_text(encoding="utf-8"))
+    errors.extend(
+        f"tiles_canon_v9_0.json: {e}"
+        for e in validate_tiles_canon_v9_0(v90_doc, strict=True)
+    )
+    audit_v90 = audit_tiles_catalog_394_v8(v90_doc, include_nid_joker=False)
+    if audit_v90["verdict_global"] != "OK":
+        errors.extend(f"audit_394_v8[v9.0]: {e}" for e in audit_v90["errors"])
+
+    v90_adapted_tiles = adapt_tiles_contract_for_studio(v90_doc)["tuiles_ciblees"]
+    v90_verified_handlers, v90_noop_errors = check_active_tile_handlers_non_noop(v90_adapted_tiles)
+    errors.extend(v90_noop_errors)
+    if v90_verified_handlers != 30:
+        errors.append(
+            f"Nombre de profils v9.0 COEUR_BLANC_V9_0 invalide : attendu 30, obtenu {v90_verified_handlers}"
+        )
+    v90_witnesses_total = 0
+    v90_witnesses_ok = 0
+    for sid90, t90 in sorted((v90_doc.get("tuiles_ciblees") or {}).items()):
+        if t90.get("statut_conception") != "COEUR_BLANC_V9_0":
+            errors.append(f"tiles_canon_v9_0.json.{sid90}: statut_conception != COEUR_BLANC_V9_0")
+        if t90.get("engine_sync_status") != "ACTIVE_VERIFIED":
+            errors.append(f"tiles_canon_v9_0.json.{sid90}: engine_sync_status != ACTIVE_VERIFIED")
+        for w in t90.get("temoins") or []:
+            v90_witnesses_total += 1
+            if w.get("statut") == "OK":
+                v90_witnesses_ok += 1
+            else:
+                errors.append(f"tiles_canon_v9_0.json.{sid90}.{w.get('id')}: statut != OK")
+
     # Répertoire multi-panels (`contracts/panels/`) : JSON bien formé requis, audit diagnostic non bloquant
     panels_summary = "0 panel"
     if not PANELS_DIR.is_dir():
@@ -748,19 +794,19 @@ def verify_tiles_canon() -> None:
 
     if errors:
         raise RuntimeError(
-            "VIOLATION Linter Tuiles / Audit 197 & 394 / Schémas v6.3..v8.1 :\n" + "\n".join(errors)
+            "VIOLATION Linter Tuiles / Audit 197 & 394 / Schémas v6.3..v9.0 :\n" + "\n".join(errors)
         )
 
     v63_mode = "DRAFT_V6_3" if v63_is_draft else "STRICT_V6_3"
     print(
-        f"[5/10] Linter Tuiles + Audit 394 assises V8.1 + Schémas v6.3..v8.1 "
-        f"({len(canon_tiles)} slots, {v81_verified_handlers}/30 v8.1 COEUR_BLANC_V8_1, "
-        f"{v81_witnesses_ok}/{v81_witnesses_total} témoins OK, 0 no-op, {v63_mode}, STRICT_V6_4..V8_1, {panels_summary}) : OK"
+        f"[5/10] Linter Tuiles + Audit 394 assises V9.0 + Schémas v6.3..v9.0 "
+        f"({len(canon_tiles)} slots, {v90_verified_handlers}/30 v9.0 COEUR_BLANC_V9_0, "
+        f"{v90_witnesses_ok}/{v90_witnesses_total} témoins OK, 0 no-op, {v63_mode}, STRICT_V6_4..V9_0, {panels_summary}) : OK"
     )
 
 
 def verify_global_anti_vestiges() -> None:
-    """Scanner global anti-vestiges + garde termes retirés v6.4, v6.5, v7.0, v8.0 & v8.1 sur les artefacts cibles."""
+    """Scanner global anti-vestiges + garde termes retirés v6.4..v9.0 sur les artefacts cibles."""
     guards: dict[str, Any] = json.loads(GUARDS_FILE.read_text(encoding="utf-8"))
     banned_patterns: list[str] = [str(p) for p in guards.get("banned_global_vestiges", [])]
     if not banned_patterns:
@@ -770,6 +816,7 @@ def verify_global_anti_vestiges() -> None:
     banned_v70_retired: list[str] = [str(p) for p in guards.get("banned_v7_0_retired_terms", [])]
     banned_v80_retired: list[str] = [str(p) for p in guards.get("banned_v8_0_retired_terms", [])]
     banned_v81_retired: list[str] = [str(p) for p in guards.get("banned_v8_1_retired_terms", [])]
+    banned_v90_retired: list[str] = [str(p) for p in guards.get("banned_v9_0_retired_terms", [])]
 
     targets: list[Path] = []
     for f in sorted(CONTRACTS_DIR.glob("*.json")):
@@ -791,7 +838,7 @@ def verify_global_anti_vestiges() -> None:
             if pat in txt:
                 errors.append(f"{rel}: vestige interdit {pat!r} détecté")
 
-    # Garde stricte des termes retirés v6.4 sur v6.4..v8.1 (archives v6.2/v6.3 isolées)
+    # Garde stricte des termes retirés v6.4 sur v6.4..v9.0 (archives v6.2/v6.3 isolées)
     v64_plus_targets: list[Path] = [
         p
         for p in (
@@ -820,6 +867,11 @@ def verify_global_anti_vestiges() -> None:
             TILES_CANON_V8_1_FILE,
             STUDIO_CATALOG_V8_1_FILE,
             STUDIO_SPEC_V8_1_FILE,
+            RULES_CANON_V9_0_FILE,
+            INVARIANTS_V9_0_FILE,
+            TILES_CANON_V9_0_FILE,
+            STUDIO_CATALOG_V9_0_FILE,
+            STUDIO_SPEC_V9_0_FILE,
             STUDIO_LIVRET_JS_FILE,
             STUDIO_CONTEXT_FILE,
         )
@@ -832,7 +884,7 @@ def verify_global_anti_vestiges() -> None:
             if pat in txt:
                 errors.append(f"{rel}: terme retiré v6.4 interdit {pat!r} détecté")
 
-    # Garde stricte des termes retirés v6.5 sur v6.5..v8.1 (archives v6.2/v6.3/v6.4 isolées)
+    # Garde stricte des termes retirés v6.5 sur v6.5..v9.0 (archives v6.2/v6.3/v6.4 isolées)
     v65_plus_targets: list[Path] = [
         p
         for p in (
@@ -856,6 +908,11 @@ def verify_global_anti_vestiges() -> None:
             TILES_CANON_V8_1_FILE,
             STUDIO_CATALOG_V8_1_FILE,
             STUDIO_SPEC_V8_1_FILE,
+            RULES_CANON_V9_0_FILE,
+            INVARIANTS_V9_0_FILE,
+            TILES_CANON_V9_0_FILE,
+            STUDIO_CATALOG_V9_0_FILE,
+            STUDIO_SPEC_V9_0_FILE,
             STUDIO_LIVRET_JS_FILE,
             STUDIO_CONTEXT_FILE,
         )
@@ -906,7 +963,7 @@ def verify_global_anti_vestiges() -> None:
                         f"contracts/tiles_canon_v7_0.json[{sid}]: terme retiré v7.0 {pat!r} dans le texte de règle"
                     )
 
-    # Garde stricte des termes retirés v8.0 sur les artefacts archive v8.0 & actifs v8.1 + Livret Studio & Contexte Studio
+    # Garde stricte des termes retirés v8.0 sur les artefacts archive v8.0 & v8.1 (V9.0 restaure officiellement "Furtivité")
     v80_active_targets: list[Path] = [
         p
         for p in (
@@ -920,8 +977,6 @@ def verify_global_anti_vestiges() -> None:
             TILES_CANON_V8_1_FILE,
             STUDIO_CATALOG_V8_1_FILE,
             STUDIO_SPEC_V8_1_FILE,
-            STUDIO_LIVRET_JS_FILE,
-            STUDIO_CONTEXT_FILE,
         )
         if p.is_file()
     ]
@@ -953,7 +1008,7 @@ def verify_global_anti_vestiges() -> None:
                             f"terme retiré v8.0 {pat!r} dans le texte de règle"
                         )
 
-    # Garde stricte des termes retirés v8.1 sur les fichiers actifs V8.1 (archives *_v8_0.* exclues)
+    # Garde stricte des termes retirés v8.1 sur les artefacts archive v8.1
     v81_active_targets: list[Path] = [
         p
         for p in (
@@ -963,8 +1018,6 @@ def verify_global_anti_vestiges() -> None:
             STUDIO_CATALOG_V8_1_FILE,
             STUDIO_SPEC_V8_1_FILE,
             STUDIO_CANON_V8_1_JS_FILE,
-            STUDIO_LIVRET_JS_FILE,
-            STUDIO_CONTEXT_FILE,
         )
         if p.is_file()
     ]
@@ -1010,13 +1063,77 @@ def verify_global_anti_vestiges() -> None:
             if hit:
                 errors.append(f"{rel}: terme retiré v8.1 interdit {pat!r} détecté")
 
+    # Garde stricte des termes retirés v9.0 (+ v8.1 + v8.0 hors "Furtivité") sur les fichiers actifs V9.0 + Livret + Contexte
+    banned_v80_no_furtivite: list[str] = [p for p in banned_v80_retired if p.lower() != "furtivité"]
+    v90_active_targets: list[Path] = [
+        p
+        for p in (
+            RULES_CANON_V9_0_FILE,
+            INVARIANTS_V9_0_FILE,
+            TILES_CANON_V9_0_FILE,
+            STUDIO_CATALOG_V9_0_FILE,
+            STUDIO_SPEC_V9_0_FILE,
+            STUDIO_CANON_V9_0_JS_FILE,
+            STUDIO_LIVRET_JS_FILE,
+            STUDIO_CONTEXT_FILE,
+        )
+        if p.is_file()
+    ]
+    for path in v90_active_targets:
+        rel = path.relative_to(ROOT).as_posix()
+        if path == RULES_CANON_V9_0_FILE:
+            r90_obj = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(r90_obj, dict):
+                r90_obj.pop("changelog_v9_0", None)
+            txt = json.dumps(r90_obj, ensure_ascii=False)
+        elif path == STUDIO_CANON_V9_0_JS_FILE:
+            js_extract_90 = (
+                "const fs = require('fs'), vm = require('vm');\n"
+                "const ctx = { window: {} }; vm.createContext(ctx);\n"
+                f"new vm.Script(fs.readFileSync({json.dumps(path.as_posix())}, 'utf8'), "
+                "{ filename: 'canon_v9_0_data.js' }).runInContext(ctx);\n"
+                "const out = vm.runInContext(`(() => {\n"
+                "  const rc = Object.assign({}, RULES_CANON_V9_0 || {}); delete rc.changelog_v9_0;\n"
+                "  return JSON.stringify({\n"
+                "    CINQ_VERBES_COEUR_V9_0, QUATRE_FENETRES_TUILES_V9_0, REGLES_DIRECTRICES_TUILES_V9_0,\n"
+                "    RULES_CANON_V9_0: rc, MODULE_ESSAIM_REGLES_NATIVES_V9_0, PHYSICAL_INVARIANTS_V9_0,\n"
+                "    SPEC_FORMELLE_V9_0, REFERENTIEL_PICTOGRAMMES_V9_0, CANON_V9_0,\n"
+                "    AUTHOR_WORKSPACE_INITIAL_V9_0\n"
+                "  });\n"
+                "})()`, ctx);\n"
+                "process.stdout.write(out);\n"
+            )
+            txt = subprocess.run(
+                ["node", "-"],
+                input=js_extract_90,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=True,
+            ).stdout
+        else:
+            txt = path.read_text(encoding="utf-8")
+        for pat in banned_v90_retired:
+            if re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt):
+                errors.append(f"{rel}: terme retiré v9.0 interdit {pat!r} détecté")
+        for pat in banned_v81_retired:
+            if pat == "frappe à blanc":
+                hit = bool(re.search(rf"(?<!\w)(?<!zéro ){re.escape(pat)}(?!\w)", txt))
+            else:
+                hit = bool(re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt))
+            if hit:
+                errors.append(f"{rel}: terme retiré v8.1 interdit {pat!r} détecté")
+        for pat in banned_v80_no_furtivite:
+            if re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt):
+                errors.append(f"{rel}: terme retiré v8.0 interdit {pat!r} détecté")
+
     if errors:
         raise RuntimeError("VIOLATION Scanner Global Anti-Vestiges :\n" + "\n".join(errors))
     print(
         f"[6/10] Scanner global anti-vestiges ({len(targets)} fichiers + "
         f"{len(v64_plus_targets)} cibles v6.4+ + {len(v65_plus_targets)} cibles v6.5+ + "
-        f"{len(v70_archive_targets)} archives v7.0 + {len(v80_active_targets)} cibles v8.0/v8.1 + "
-        f"{len(v81_active_targets)} cibles actives V8.1) : OK"
+        f"{len(v70_archive_targets)} archives v7.0 + {len(v80_active_targets)} archives v8.0/v8.1 + "
+        f"{len(v90_active_targets)} cibles actives V9.0) : OK"
     )
 
 
@@ -1172,8 +1289,42 @@ def _check_canon_v8_1_js_vm(canon_js_path: Path) -> dict[str, Any]:
     return dict(json.loads(proc.stdout))
 
 
+def _check_canon_v9_0_js_vm(canon_js_path: Path) -> dict[str, Any]:
+    """Valide `docs/data/canon_v9_0_data.js` via Node `new vm.Script()` et renvoie ses métriques clés."""
+    js_script = (
+        "const fs = require('fs');\n"
+        "const vm = require('vm');\n"
+        "const ctx = { window: {} };\n"
+        "vm.createContext(ctx);\n"
+        f"const src = fs.readFileSync({json.dumps(canon_js_path.as_posix())}, 'utf8');\n"
+        "new vm.Script(src, { filename: 'docs/data/canon_v9_0_data.js' }).runInContext(ctx);\n"
+        "const out = vm.runInContext(\n"
+        "  '({ verbes: Object.keys(CINQ_VERBES_COEUR_V9_0 || {}), '\n"
+        "  + 'fenetres: Object.keys(QUATRE_FENETRES_TUILES_V9_0 || {}), '\n"
+        "  + 'invariants: (PHYSICAL_INVARIANTS_V9_0 || []).map(x => x.id), '\n"
+        "  + 'pictos: Object.keys(REFERENTIEL_PICTOGRAMMES_V9_0 || {}), '\n"
+        "  + 'slots_v90: Object.keys((CANON_V9_0 && CANON_V9_0.tuiles_ciblees) || {}), '\n"
+        "  + 'slots_v81: Object.keys((CANON_V8_1_ARCHIVE && CANON_V8_1_ARCHIVE.tuiles_ciblees) || {}), '\n"
+        "  + 'slots_v80: Object.keys((CANON_V8_0_ARCHIVE && CANON_V8_0_ARCHIVE.tuiles_ciblees) || {}), '\n"
+        "  + 'slots_v70: Object.keys((CANON_V7_0_ARCHIVE && CANON_V7_0_ARCHIVE.tuiles_ciblees) || {}), '\n"
+        "  + 'slots_v65: Object.keys((CANON_V6_5_ARCHIVE && CANON_V6_5_ARCHIVE.tuiles_ciblees) || {}), '\n"
+        "  + 'slots_v64: Object.keys((CANON_V6_4_ARCHIVE && CANON_V6_4_ARCHIVE.tuiles_ciblees) || {}), '\n"
+        "  + 'slots_v63: Object.keys((CANON_V6_3_PASSE1 && CANON_V6_3_PASSE1.tuiles_ciblees) || {}) })', ctx);\n"
+        "process.stdout.write(JSON.stringify(out));\n"
+    )
+    proc = subprocess.run(
+        ["node", "-"],
+        input=js_script,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    return dict(json.loads(proc.stdout))
+
+
 def verify_studio_coherence() -> None:
-    """Vérifie la cohérence SSOT v8.1 (Studio & runtime PyPy actifs) + archives v8.0/v7.0/v6.5/v6.4/v6.2."""
+    """Vérifie la cohérence SSOT v9.0 (Studio & runtime PyPy actifs) + archives v8.1/v8.0/v7.0/v6.5/v6.4/v6.2."""
     studio_lock_file = ROOT / "data" / "studio_lock.json"
     for req_file in (
         RULES_CANON_FILE,
@@ -1194,6 +1345,9 @@ def verify_studio_coherence() -> None:
         RULES_CANON_V8_1_FILE,
         INVARIANTS_V8_1_FILE,
         TILES_CANON_V8_1_FILE,
+        RULES_CANON_V9_0_FILE,
+        INVARIANTS_V9_0_FILE,
+        TILES_CANON_V9_0_FILE,
         STUDIO_CATALOG_FILE,
         STUDIO_SPEC_FILE,
         STUDIO_JS_FILE,
@@ -1213,6 +1367,9 @@ def verify_studio_coherence() -> None:
         STUDIO_CATALOG_V8_1_FILE,
         STUDIO_SPEC_V8_1_FILE,
         STUDIO_CANON_V8_1_JS_FILE,
+        STUDIO_CATALOG_V9_0_FILE,
+        STUDIO_SPEC_V9_0_FILE,
+        STUDIO_CANON_V9_0_JS_FILE,
         SPEC_BUNDLE_FILE,
         studio_lock_file,
     ):
@@ -1225,6 +1382,7 @@ def verify_studio_coherence() -> None:
     invariants_v70_doc: dict[str, Any] = json.loads(INVARIANTS_V7_0_FILE.read_text(encoding="utf-8"))
     invariants_v80_doc: dict[str, Any] = json.loads(INVARIANTS_V8_0_FILE.read_text(encoding="utf-8"))
     invariants_v81_doc: dict[str, Any] = json.loads(INVARIANTS_V8_1_FILE.read_text(encoding="utf-8"))
+    invariants_v90_doc: dict[str, Any] = json.loads(INVARIANTS_V9_0_FILE.read_text(encoding="utf-8"))
     spec_doc: dict[str, Any] = json.loads(STUDIO_SPEC_FILE.read_text(encoding="utf-8"))
     spec_v64_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V6_4_FILE.read_text(encoding="utf-8"))
     catalog_v64: dict[str, Any] = json.loads(STUDIO_CATALOG_V6_4_FILE.read_text(encoding="utf-8"))
@@ -1236,6 +1394,8 @@ def verify_studio_coherence() -> None:
     catalog_v80: dict[str, Any] = json.loads(STUDIO_CATALOG_V8_0_FILE.read_text(encoding="utf-8"))
     spec_v81_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V8_1_FILE.read_text(encoding="utf-8"))
     catalog_v81: dict[str, Any] = json.loads(STUDIO_CATALOG_V8_1_FILE.read_text(encoding="utf-8"))
+    spec_v90_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V9_0_FILE.read_text(encoding="utf-8"))
+    catalog_v90: dict[str, Any] = json.loads(STUDIO_CATALOG_V9_0_FILE.read_text(encoding="utf-8"))
     bundle: dict[str, Any] = json.loads(SPEC_BUNDLE_FILE.read_text(encoding="utf-8"))
     lock_doc: dict[str, Any] = json.loads(studio_lock_file.read_text(encoding="utf-8"))
     studio_js = _load_studio_js_catalog_and_axes(STUDIO_JS_FILE)
@@ -1244,10 +1404,11 @@ def verify_studio_coherence() -> None:
     v70_js_meta = _check_canon_v7_0_js_vm(STUDIO_CANON_V7_0_JS_FILE)
     v80_js_meta = _check_canon_v8_0_js_vm(STUDIO_CANON_V8_0_JS_FILE)
     v81_js_meta = _check_canon_v8_1_js_vm(STUDIO_CANON_V8_1_JS_FILE)
+    v90_js_meta = _check_canon_v9_0_js_vm(STUDIO_CANON_V9_0_JS_FILE)
 
     errors: list[str] = []
 
-    # 0. Registres permanents d'invariants : INV-01..INV-22 (archives v6.2/v6.4/v6.5) & INV-01..INV-18 (archives v7.0/v8.0 + actif v8.1)
+    # 0. Registres permanents d'invariants : INV-01..INV-22 (archives v6.2..v6.5) & INV-01..INV-18 (archives v7.0..v8.1 + actif v9.0)
     expected_inv_ids_22 = [f"INV-{i:02d}" for i in range(1, 23)]
     expected_inv_ids_18 = [f"INV-{i:02d}" for i in range(1, 19)]
     for lbl, doc in (
@@ -1264,6 +1425,7 @@ def verify_studio_coherence() -> None:
         ("physical_and_edge_invariants_v7_0.json", invariants_v70_doc),
         ("physical_and_edge_invariants_v8_0.json", invariants_v80_doc),
         ("physical_and_edge_invariants_v8_1.json", invariants_v81_doc),
+        ("physical_and_edge_invariants_v9_0.json", invariants_v90_doc),
     ):
         inv_ids_18 = [str(item.get("id", "")) for item in doc18.get("invariants", [])]
         if inv_ids_18 != expected_inv_ids_18:
@@ -1271,7 +1433,7 @@ def verify_studio_coherence() -> None:
                 f"Registre invariants invalide ({lbl18}) : attendu INV-01..INV-18, obtenu {inv_ids_18}"
             )
 
-    # 0b. Cohérence Studio archives v6.4/v6.5/v7.0/v8.0 et actif v8.1
+    # 0b. Cohérence Studio archives v6.4..v8.1 et actif v9.0
     if str(spec_v64_doc.get("schema_version")) != "6.4.0":
         errors.append(
             f"docs/data/spec_formelle_v6_4.json schema_version attendu '6.4.0', obtenu {spec_v64_doc.get('schema_version')!r}"
@@ -1312,9 +1474,17 @@ def verify_studio_coherence() -> None:
         errors.append(
             f"docs/data/catalog_v8_1.json schema_version attendu '8.1.0', obtenu {catalog_v81.get('schema_version')!r}"
         )
-    if str(lock_doc.get("studio_version")) != "v8.1" or str(lock_doc.get("schema_version")) != "8.1.0":
+    if str(spec_v90_doc.get("schema_version")) != "9.0.0":
         errors.append(
-            f"data/studio_lock.json doit déclarer studio_version='v8.1' & schema_version='8.1.0' "
+            f"docs/data/spec_formelle_v9_0.json schema_version attendu '9.0.0', obtenu {spec_v90_doc.get('schema_version')!r}"
+        )
+    if str(catalog_v90.get("schema_version")) != "9.0.0":
+        errors.append(
+            f"docs/data/catalog_v9_0.json schema_version attendu '9.0.0', obtenu {catalog_v90.get('schema_version')!r}"
+        )
+    if str(lock_doc.get("studio_version")) != "v9.0" or str(lock_doc.get("schema_version")) != "9.0.0":
+        errors.append(
+            f"data/studio_lock.json doit déclarer studio_version='v9.0' & schema_version='9.0.0' "
             f"(obtenu {lock_doc.get('studio_version')!r} / {lock_doc.get('schema_version')!r})"
         )
     if len(v64_js_meta.get("verbes", [])) != 6 or len(v64_js_meta.get("slots_v64", [])) != 30:
@@ -1375,25 +1545,63 @@ def verify_studio_coherence() -> None:
         or len(v81_js_meta.get("slots_v63", [])) != 30
     ):
         errors.append(
-            "CANON_V8_1 / CANON_V8_0_ARCHIVE / CANON_V7_0_ARCHIVE / CANON_V6_5_ARCHIVE / CANON_V6_4_ARCHIVE / CANON_V6_3_PASSE1 "
+            "Archive canon_v8_1_data.js (CANON_V8_1 / V8_0 / V7_0 / V6_5 / V6_4 / V6_3) "
             "doivent contenir 30 tuiles chacun"
         )
 
-    # 1. Cohérence spec_formelle_v8_1.json <-> bundle (runtime PyPy v8.1 actif)
-    if bundle.get("spec_formelle_v6_0") != spec_v81_doc:
+    if len(v90_js_meta.get("verbes", [])) != 5:
+        errors.append(f"CINQ_VERBES_COEUR_V9_0 doit contenir 5 verbes, obtenu {v90_js_meta.get('verbes')}")
+    if len(v90_js_meta.get("fenetres", [])) != 4:
+        errors.append(f"QUATRE_FENETRES_TUILES_V9_0 doit contenir 4 fenêtres, obtenu {v90_js_meta.get('fenetres')}")
+    if v90_js_meta.get("invariants") != expected_inv_ids_18:
+        errors.append("PHYSICAL_INVARIANTS_V9_0 dans canon_v9_0_data.js != INV-01..INV-18")
+    pictos_v90 = list(v90_js_meta.get("pictos", []))
+    if (
+        len(pictos_v90) != 24
+        or "PIC_VIGIE" not in pictos_v90
+        or "PIC_FURTIVITE" not in pictos_v90
+        or "PIC_SABOTEUR_SAC" not in pictos_v90
+        or "PIC_ECAILLE" in pictos_v90
+        or "PIC_SURCHAUFFE" in pictos_v90
+    ):
         errors.append(
-            "Désynchronisation entre docs/data/spec_formelle_v8_1.json et "
+            f"REFERENTIEL_PICTOGRAMMES_V9_0 invalide (len={len(pictos_v90)}, PIC_FURTIVITE={'PIC_FURTIVITE' in pictos_v90})"
+        )
+    if (
+        len(v90_js_meta.get("slots_v90", [])) != 30
+        or len(v90_js_meta.get("slots_v81", [])) != 30
+        or len(v90_js_meta.get("slots_v80", [])) != 30
+        or len(v90_js_meta.get("slots_v70", [])) != 30
+        or len(v90_js_meta.get("slots_v65", [])) != 30
+        or len(v90_js_meta.get("slots_v64", [])) != 30
+        or len(v90_js_meta.get("slots_v63", [])) != 30
+    ):
+        errors.append(
+            "CANON_V9_0 / CANON_V8_1_ARCHIVE / CANON_V8_0_ARCHIVE / CANON_V7_0_ARCHIVE / "
+            "CANON_V6_5_ARCHIVE / CANON_V6_4_ARCHIVE / CANON_V6_3_PASSE1 doivent contenir 30 tuiles chacun"
+        )
+
+    # 1. Cohérence spec_formelle_v9_0.json <-> bundle (runtime PyPy v9.0 actif)
+    if bundle.get("spec_formelle_v6_0") != spec_v90_doc:
+        errors.append(
+            "Désynchronisation entre docs/data/spec_formelle_v9_0.json et "
             "data/spec_bundle_v6_0.json['spec_formelle_v6_0']"
         )
     _ = spec_doc  # Archive v6.2 toujours présente dans docs/data/spec_formelle_v6_0.json
 
-    from engine.state import CANONICAL_DOTATION, CANONICAL_PROFIL_PISTE, TACTIQUES_SPEC
+    from engine.state import (
+        CANONICAL_DOTATION,
+        CANONICAL_PROFIL_PISTE,
+        V9_COL_EVOLUTION,
+        v9_tactic_advances_towards_heart,
+        v9_tactic_has_seuil_plus_one,
+    )
 
-    # 2. Châssis canonique unique P5_12233 : docs/data/catalog_v8_1.json <-> engine.state
-    topos_cat = catalog_v81.get("topologies", {})
+    # 2. Châssis canonique unique P5_12233 : docs/data/catalog_v9_0.json <-> engine.state
+    topos_cat = catalog_v90.get("topologies", {})
     if CANONICAL_PROFIL_PISTE not in topos_cat:
         errors.append(
-            f"Topologie canonique {CANONICAL_PROFIL_PISTE!r} absente de docs/data/catalog_v8_1.json"
+            f"Topologie canonique {CANONICAL_PROFIL_PISTE!r} absente de docs/data/catalog_v9_0.json"
         )
     else:
         cat_dot = tuple(
@@ -1401,11 +1609,11 @@ def verify_studio_coherence() -> None:
         )
         if cat_dot != CANONICAL_DOTATION:
             errors.append(
-                f"Dotation {CANONICAL_PROFIL_PISTE} dans catalog_v8_1.json ({cat_dot}) != "
+                f"Dotation {CANONICAL_PROFIL_PISTE} dans catalog_v9_0.json ({cat_dot}) != "
                 f"engine.state.CANONICAL_DOTATION ({CANONICAL_DOTATION})"
             )
 
-    # 3. Cohérence Studio <-> spec_bundle & verrouillage placement initial v8.1
+    # 3. Cohérence Studio <-> spec_bundle & verrouillage placement initial v9.0
     studio_axes_raw: list[dict[str, Any]] = studio_js["CHASSIS_AXES_SPEC"]
     bundle_axes_raw: list[dict[str, Any]] = bundle["chassis_axes"]
 
@@ -1430,22 +1638,41 @@ def verify_studio_coherence() -> None:
             "Placement_Initial_Machines.defaultVal doit valoir 'BULLDOZER_P2_ABATTEUSE_P3'"
         )
 
-    # 4. Piste fixe La fumée du cigare T1..T6 : spec_bundle <-> engine.state.TACTIQUES_SPEC
+    # 4. Piste évolutive La fumée du cigare cols 1..6 (V9.0) : spec_bundle & spec_formelle_v9_0 <-> engine.state.V9_COL_EVOLUTION
     bundle_tactiques = bundle.get("tactiques", [])
     if len(bundle_tactiques) != 6:
         errors.append(f"tactiques bundle invalides (attendu 6, obtenu {len(bundle_tactiques)})")
     else:
         for idx, b_tac in enumerate(bundle_tactiques, start=1):
-            e_tac = TACTIQUES_SPEC[idx]
+            exp_init, exp_final = V9_COL_EVOLUTION[idx]
+            exp_seuil = 1 if v9_tactic_has_seuil_plus_one(exp_init) else 0
+            exp_av = 1 if v9_tactic_advances_towards_heart(exp_init) else 0
             if (
-                tuple(b_tac.get("cibles", ())) != e_tac.cibles
-                or int(b_tac.get("avancee", -99)) != e_tac.avancee
-                or int(b_tac.get("mod_seuil", -99)) != e_tac.mod_seuil
-                or int(b_tac.get("gain_rouge", -99)) != e_tac.gain_rouge
-                or str(b_tac.get("debordement", "")) != e_tac.debordement
+                int(b_tac.get("colonne", -1)) != idx
+                or str(b_tac.get("face_initiale", "")) != exp_init
+                or str(b_tac.get("face_finale", "")) != exp_final
+                or int(b_tac.get("bascule_fin_tour", -1)) != idx
+                or int(b_tac.get("avancee", -99)) != exp_av
+                or int(b_tac.get("mod_seuil", -99)) != exp_seuil
+                or str(b_tac.get("debordement", "")) != "AUCUN"
             ):
                 errors.append(
-                    f"Écart Tactique T{idx} entre spec_bundle ({b_tac}) et TACTIQUES_SPEC ({e_tac})"
+                    f"Écart Colonne V9 #{idx} entre spec_bundle ({b_tac}) et V9_COL_EVOLUTION ({exp_init}->{exp_final})"
+                )
+    piste_v9_cols = (spec_v90_doc.get("piste_evolutive_fumee_du_cigare") or {}).get("colonnes", {})
+    if len(piste_v9_cols) != 6:
+        errors.append("spec_formelle_v9_0.piste_evolutive_fumee_du_cigare.colonnes doit définir 6 colonnes")
+    else:
+        for idx in range(1, 7):
+            c_obj = piste_v9_cols.get(str(idx)) or {}
+            exp_init, exp_final = V9_COL_EVOLUTION[idx]
+            if (
+                c_obj.get("face_initiale") != exp_init
+                or c_obj.get("face_finale") != exp_final
+                or int(c_obj.get("bascule_fin_tour", -1)) != idx
+            ):
+                errors.append(
+                    f"Écart spec_formelle_v9_0 col.{idx} ({c_obj}) != V9_COL_EVOLUTION ({exp_init}->{exp_final})"
                 )
 
     # 5. Empreintes SHA-256 du Studio et des contrats verrouillées dans data/studio_lock.json
@@ -1479,8 +1706,8 @@ def verify_studio_coherence() -> None:
     if errors:
         raise RuntimeError("VIOLATION Cohérence SSOT Studio <-> Simulateur :\n" + "\n".join(errors))
     print(
-        f"[4/10] Cohérence SSOT v8.1 Studio + Runtime PyPy (contracts/ <-> docs/data/ <-> simulateur : "
-        f"18 invariants, 6 Verbes, 4 Fenêtres, 24 pictos, châssis {CANONICAL_PROFIL_PISTE}, studio_lock) : OK"
+        f"[4/10] Cohérence SSOT v9.0 Studio + Runtime PyPy (contracts/ <-> docs/data/ <-> simulateur : "
+        f"18 invariants, 5 Verbes, 4 Fenêtres, 24 pictos, châssis {CANONICAL_PROFIL_PISTE}, studio_lock) : OK"
     )
 
 
@@ -1504,9 +1731,11 @@ _HEAVY_SUITE_PRIORITY_SEC: dict[str, int] = {
     "test_lot4_b2_economy_and_b3.py": 39,
     "test_lot2_stats_and_ab.py": 33,
     "test_v7_0_strategic_agency.py": 27,
+    "test_v9_0_invariants.py": 25,
     "test_v8_1_invariants.py": 25,
     "test_v8_0_invariants.py": 25,
     "test_lot5_human_and_b1_softmax.py": 25,
+    "test_v9_0_reference_fingerprints.py": 18,
     "test_v8_1_reference_fingerprints.py": 18,
     "test_v8_0_reference_fingerprints.py": 18,
     "test_mode4_hooks_smoke.py": 16,

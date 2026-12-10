@@ -1,0 +1,247 @@
+{
+  "meta": {
+    "projet": "Amazonia : Dernier Rempart",
+    "schema_version": "9.0.0",
+    "date_consolidation": "2026-12-09",
+    "description": "Registre permanent des 18 invariants physiques, topologiques et de gouvernance du Cœur V9.0 scellé (INV-01 à INV-18, couvrant intégralement la Section 12 de docs/sources_v9/regles_coeur_v9_0.md : M11.1 à 0 défaut exigé et mem_debt == 0), ancrés dans le livret modulaire (data-inv=\"INV-01\"..\"INV-18\") et vérifiés en continu par le moteur PyPy."
+  },
+  "invariants": [
+    {
+      "id": "INV-01",
+      "categorie": "MATERIEL",
+      "titre": "Forêt finie 11 × N, Routes Forestières & Dernier Rempart",
+      "enonce_canonique": "Chaque rayon comporte 5 parcelles gravées 1-2-2-3-3 garnies de 11 pions recto-verso Arbre debout / Souche (Arbres debout + Souches + Pions retirés = 11 × N, Bulldozer en p=2 et Abatteuse en p=3 au départ). Toute parcelle tombant à 0 Arbre et 0 Souche devient définitivement une Route Forestière (0 machine sur une Route). Sur chaque rayon non rasé, la parcelle survivante la plus proche du cœur est son unique Dernier Rempart, où toute Percée inflige une Coupe rase.",
+      "assertions_livret": [
+        "11 × N",
+        "1 - 2 - 2 - 3 - 3",
+        "Dernier Rempart",
+        "Coupe rase",
+        "Route Forestière"
+      ],
+      "target_test_id": "test_v90_inv01_forest_routes_and_dernier_rempart"
+    },
+    {
+      "id": "INV-02",
+      "categorie": "MATERIEL",
+      "titre": "Horloge évolutive sur 6 tuiles Colonne (7 tours) & Formule unique du Seuil",
+      "enonce_canonique": "La fumée du cigare est composée de 6 tuiles Colonne recto-verso (4 tactiques de budget équivalent : Enfoncement, Incursion, Pilonnage, Revers ; 0 Débordement latéral). Exactement t − 1 tuiles sont sur leur face finale au début du Tour t ∈ {1..7}, avec bascule de la tuile t en fin de tour (0 compteur de tours dédié) et décompte final direct après la colonne 6 lorsque les 6 colonnes sont sur leur face finale.",
+      "assertions_livret": [
+        "La fumée du cigare",
+        "Enfoncement",
+        "Incursion",
+        "Pilonnage",
+        "Revers"
+      ],
+      "target_test_id": "test_v90_inv02_evolutive_columns_7_turns_and_seuil"
+    },
+    {
+      "id": "INV-03",
+      "categorie": "CAS_LIMITE",
+      "titre": "Dégâts hors Dernier Rempart en un seul geste & zéro frappe à blanc",
+      "enonce_canonique": "Hors Dernier Rempart et sans déclenchement du Patron, toute Percée retire d'abord 1 Arbre debout (ou 1 Souche pour l'Abatteuse s'il n'y a plus d'Arbre), puis l'Abatteuse couche en Souches les Arbres restants tandis que le Bulldozer retire toutes les Souches. En Incursion sur le Dernier Rempart ou en Revers / Marche arrière sans parcelle vers la bordure, la frappe se rabat Sur place : aucune frappe non piégée et non parée ne laisse l'attaquante sans effet.",
+      "assertions_livret": [
+        "rabat sa frappe Sur place",
+        "retire définitivement",
+        "Percée",
+        "aucune frappe sans effet"
+      ],
+      "target_test_id": "test_v90_inv03_single_gesture_damages_and_zero_blank"
+    },
+    {
+      "id": "INV-04",
+      "categorie": "MATERIEL",
+      "titre": "Sac opaque sans défausse externe, 0 fouille & 1 dé permanent",
+      "enonce_canonique": "0 défausse externe et 0 tirage bonus. Tout jeton Machine résolu ou étouffé et Le Patron après sanction retournent directement dans le sac opaque sans jamais le fouiller (tout jeton d'un rayon déjà rasé pioché à l'Étape 1 est écarté dans la boîte avec repioche immédiate ; priorité M → R → H → E → I → O en pénurie). Chaque joueur lance 1 seul dé (2 pour O).",
+      "assertions_livret": [
+        "sac opaque",
+        "ne fouille jamais le sac",
+        "écarté dans la boîte",
+        "M → R → H → E → I → O"
+      ],
+      "target_test_id": "test_v90_inv04_direct_bag_return_zero_search_and_one_die"
+    },
+    {
+      "id": "INV-05",
+      "categorie": "MATERIEL",
+      "titre": "Sabotage commun par infiltration d'un Défenseur au sac (≤ 1 par joueur)",
+      "enonce_canonique": "Pour chaque joueur j, Défenseurs_j(main) + Défenseurs_j(plateau) + Défenseurs_j(sac) = 2 avec Défenseurs_j(sac) ∈ {0, 1} à tout instant. À l'Accalmie des Tours 1 à 6, un joueur peut glisser 1 de ses Défenseurs encore présent en forêt dans le sac opaque uniquement si son autre Défenseur est visible. Pioché sous paravent, ce saboteur fait Reculer d'1 parcelle une machine de son rayon ou d'un rayon voisin, allume Furtivité et rentre dans la main de son propriétaire.",
+      "assertions_livret": [
+        "Défenseur saboteur",
+        "sac opaque",
+        "Furtivité",
+        "main de son propriétaire"
+      ],
+      "target_test_id": "test_v90_inv05_common_saboteur_bag_cycle"
+    },
+    {
+      "id": "INV-06",
+      "categorie": "MATERIEL",
+      "titre": "Le Patron dans le sac dès T1, persistant à double sanction",
+      "enonce_canonique": "À tout instant, Patron(sac) + Patron(devant un rayon survivant) = 1 (0 Patron sur les colonnes). Tiré à l'Étape 1, il est immédiatement posé à découvert devant le rayon du joueur qui repioche aussitôt pour son paravent. Tant qu'aucune Percée n'abat d'Arbre debout sur ce rayon, Le Patron y reste d'un tour sur l'autre ; dès la 1re Percée abattant ≥ 1 Arbre debout (ou si le rayon est rasé), il inflige une Coupe rase + le démontage d'1 tuile active puis retourne directement dans le sac.",
+      "assertions_livret": [
+        "Le Patron",
+        "repioche aussitôt",
+        "Coupe rase",
+        "démontage"
+      ],
+      "target_test_id": "test_v90_inv06_persistent_patron_from_t1_and_double_sanction"
+    },
+    {
+      "id": "INV-07",
+      "categorie": "MATERIEL",
+      "titre": "La Piste des Gardiens à 3 déclencheurs × 2 places & Témoin d'Éveil",
+      "enonce_canonique": "Si A = 0, la piste reste dans la boîte et aucun déclencheur ne s'allume jamais. Si A ≥ 1, la piste porte Parade (M), Furtivité (R) et Entraide (O) à 2 emplacements chacun, plus le pion Témoin d'Éveil. Chaque allumage incline au plus 1 Gardien droit à 90° (ordre M → R → O ; choix du gouverneur si même Peuple) ; Entraide s'allume lorsqu'une Construction, un Rêve défendu ou une Parade classique mobilise ≥ 2 Peuples distincts.",
+      "assertions_livret": [
+        "La Piste des Gardiens",
+        "Parade",
+        "Furtivité",
+        "Entraide",
+        "Témoin d'Éveil"
+      ],
+      "target_test_id": "test_v90_inv07_guardians_track_3_triggers_and_entraide"
+    },
+    {
+      "id": "INV-08",
+      "categorie": "GOUVERNANCE",
+      "titre": "Pose muette définitive en 2 vagues, Loi des 2 places & Retour en main",
+      "enonce_canonique": "Zéro posture couchée, zéro face Réflexion : tout pion posé à l'Étape 2 en 2 vagues simultanées est définitif. Hors forêt (tuiles Recto, Rêves actifs), max 2 Défenseurs par emplacement ; tous les pions sur frontières et Rêves non atteints sont rentrés en main dès le début du passage sur la colonne 1. En forêt, toute frappe non piégée renvoie immédiatement en main tous les Défenseurs présents sur la parcelle ciblée.",
+      "assertions_livret": [
+        "deux vagues simultanées",
+        "définitivement posé",
+        "rentrent immédiatement",
+        "aucune posture"
+      ],
+      "target_test_id": "test_v90_inv08_two_definitive_waves_and_immediate_return"
+    },
+    {
+      "id": "INV-09",
+      "categorie": "MATERIEL",
+      "titre": "Passage unique de la colonne 1 à 6 & Clôture groupée",
+      "enonce_canonique": "Après l'Engagement unique (4.A : machines révélées, Défenseurs saboteurs, Éclosion des Nids sans Harcèlement), la piste se parcourt une seule fois de la colonne 1 à la colonne 6 (Rêve puis frappes restantes de la colonne, puis remise directe en 1 geste des jetons Machine de la colonne dans le sac).",
+      "assertions_livret": [
+        "passage",
+        "1 à la colonne 6",
+        "Éclosion",
+        "sac opaque"
+      ],
+      "target_test_id": "test_v90_inv09_single_pass_col1_to_col6"
+    },
+    {
+      "id": "INV-10",
+      "categorie": "GOUVERNANCE",
+      "titre": "Cycle à 3 états, Entrée exclusive col. 6 des Rêves & Étanchéité modulaire",
+      "enonce_canonique": "Toute tuile (2 × N publiques) traverse 3 états : Recto non construite (constructible si accueil disponible ; pour un Rêve, colonne 6 libre), Construite active (Rêve toujours en col. 6, agit depuis son emplacement dans sa fenêtre Déclencheur / Rêve / Loi passive / Éclosion) et En Repousse (définitive, immunisée contre Le Patron). Aucun Nid ne compte en Sommeil ni en Éveil ; tout module d'un Peuple absent reste hors jeu.",
+      "assertions_livret": [
+        "colonne 6",
+        "trois états",
+        "immunisée contre Le Patron"
+      ],
+      "target_test_id": "test_v90_inv10_reve_col6_entry_and_modular_sealing"
+    },
+    {
+      "id": "INV-11",
+      "categorie": "MATERIEL",
+      "titre": "Mammifères (M) — Le Duel d'entrée seule",
+      "enonce_canonique": "Exactement 1 jeton Duel mono-face si M joue (0 sinon), posé ou déplacé à l'Étape 2 sur la parcelle d'un Défenseur de M en forêt. Aucune machine ne peut avancer sur la parcelle du Duel (mais une machine déjà présente peut la quitter normalement). Persiste jusqu'à une Percée sur sa parcelle ou la création d'une Route.",
+      "assertions_livret": [
+        "Duel",
+        "avancer sur la parcelle du Duel",
+        "quitter"
+      ],
+      "target_test_id": "test_v90_inv11_mammiferes_entry_only_duel"
+    },
+    {
+      "id": "INV-12",
+      "categorie": "MATERIEL",
+      "titre": "Reptiles (R) — Circuit fermé de 2 Pièges répulsifs exclusifs",
+      "enonce_canonique": "Si R joue, Pièges en forêt + Réserve = 2 (0 sinon, ≤ 1 Piège par parcelle ; 1 Piège fondateur sur R au départ). À l'Accalmie des Tours 1–6, R pose ou déplace 1 Piège sur toute parcelle survivante sans machine ni Piège portant ≥ 1 Défenseur présent (qui reste en place). Toute frappe ciblant un Piège est annulée, préserve Défenseurs, Insectes et Duel en place, fait Reculer la machine d'1 parcelle, renvoie le Piège en réserve et allume Furtivité.",
+      "assertions_livret": [
+        "Piège fondateur",
+        "Recule",
+        "Furtivité",
+        "reste sur place"
+      ],
+      "target_test_id": "test_v90_inv12_reptiles_2_repulsive_traps"
+    },
+    {
+      "id": "INV-13",
+      "categorie": "GOUVERNANCE",
+      "titre": "Oiseaux (O) — 2 dés permanents T1–T7, Vigie & Ralliement élargi",
+      "enonce_canonique": "O pioche 1 jeton comme tout joueur et lance 2 dés du Tour 1 au Tour 7 (choix libre du dé à l'Engagement). En fin d'Étape 1, O peut orienter la Vigie devant tout rayon survivant : en 1re vague de l'Étape 2, tout joueur peut poser son 1er Défenseur sur le rayon de la Vigie ainsi que sur toute tuile Recto à accueil disponible des 2 frontières encadrant ce rayon.",
+      "assertions_livret": [
+        "Vigie",
+        "2 dés",
+        "2 frontières",
+        "1re vague"
+      ],
+      "target_test_id": "test_v90_inv13_oiseaux_dice_vigie_extended_ralliement"
+    },
+    {
+      "id": "INV-14",
+      "categorie": "GOUVERNANCE",
+      "titre": "Humains (H) universels & Mode Dérive / Mode Étouffement des Rêves (4 points)",
+      "enonce_canonique": "H accède à toute la table dès la 1re vague. Lors du passage 1 → 6 sur colonne c, un Rêve défendu exécute ses 4 points : 1 pion = Mode Dérive (glisse en c − 1 libre ou sort en Repousse depuis col. 1, sans se réactiver ce tour) ; 2 pions = Mode Étouffement d'1 machine active vers le sac (ou bascule en Mode Dérive s'il n'y a aucune machine sur c) ; retour en main et Entraide si 2 Peuples distincts.",
+      "assertions_livret": [
+        "Mode Dérive",
+        "Mode Étouffement",
+        "colonne 1",
+        "Entraide"
+      ],
+      "target_test_id": "test_v90_inv14_humains_universal_and_reve_single_pass"
+    },
+    {
+      "id": "INV-15",
+      "categorie": "MATERIEL",
+      "titre": "Entités (E) — Circuit fermé de 3 Altérations, Envoûtement & Marche arrière",
+      "enonce_canonique": "Si E joue, Altérations sur machines + Réserve = 3 à tout instant (≤ 1 par machine, 1 Altération fondatrice sur E ; 0 sinon). Toute machine altérée s'engage normalement (et conserve son Altération si étouffée), puis lors de son attaque déraille en Marche arrière : cible Derrière (ou Sur place sans bordure) à Seuil +0, combat normal, puis Recul d'1 parcelle survivante (hors double Recul sur Piège) et retour de l'Altération en réserve. Envoûtement : un Rêve à 2 pions étouffant 1 machine avec ≥ 1 pion de E présent Altère cette machine.",
+      "assertions_livret": [
+        "Altération fondatrice",
+        "Envoûtement",
+        "Marche arrière",
+        "circuit fermé"
+      ],
+      "target_test_id": "test_v90_inv15_entites_closed_alterations_and_marche_arriere"
+    },
+    {
+      "id": "INV-16",
+      "categorie": "MATERIEL",
+      "titre": "Insectes (I) — Circuit fermé de 5 Insectes, Éclosion sans Harcèlement & Parade Entraide",
+      "enonce_canonique": "Si I joue, Insectes en forêt + Réserve = 5 à tout instant (2 fondateurs sur I ; 0 sinon). En 4.A.3, chaque Nid actif Pond 1 Insecte sur sa parcelle ou adjacente (sans Harcèlement et sans allumer de déclencheur de Gardien). En Parade classique, les Insectes défaussés complètent le Seuil et allument Entraide s'ils appuient au moins 1 Défenseur d'un autre Peuple.",
+      "assertions_livret": [
+        "Essaim fondateur",
+        "Éclosion",
+        "Parade",
+        "Entraide"
+      ],
+      "target_test_id": "test_v90_inv16_insectes_closed_swarm_eclosion_no_harcelement"
+    },
+    {
+      "id": "INV-17",
+      "categorie": "CAS_LIMITE",
+      "titre": "Les 5 Verbes officiels & 4 Fenêtres de tuiles (0 cascade)",
+      "enonce_canonique": "Le Cœur V9 fournit exactement 4 Fenêtres exclusives (Déclencheur, Rêve, Loi passive max 2 sur 30, Éclosion) et 5 Verbes officiels (Reculer, Étouffer, Altérer, Glisser un Rêve, Pondre k) : tout effet de tuile s'exécute sans rallumer de déclencheur en cascade.",
+      "assertions_livret": [
+        "Reculer",
+        "Étouffer",
+        "Altérer",
+        "Glisser un Rêve",
+        "Pondre"
+      ],
+      "target_test_id": "test_v90_inv17_five_verbs_and_four_windows"
+    },
+    {
+      "id": "INV-18",
+      "categorie": "CAS_LIMITE",
+      "titre": "Accalmie (Tours 1–6), Victoires anticipées sans Nid & Fin du Tour 7",
+      "enonce_canonique": "À l'Accalmie des Tours 1 à 6, chaque Peuple effectue au plus 1 action (Sabotage au sac, Piège R, Enracinement Gardien incliné ou Nid actif). Aux Bilans 1–6 (sans Nid joker), Sommeil (R_rep ≥ o + 1) et Éveil (G_rep ≥ A + 1 et Témoin d'Éveil droit) s'évaluent immédiatement. En fin du Tour 7 (6 colonnes retournées), aucune Accalmie ni bascule gratuite n'a lieu : seules les tuiles déjà en Repousse convertissent leurs Souches.",
+      "assertions_livret": [
+        "Accalmie",
+        "Enraciner",
+        "Le Sommeil du Patron",
+        "L'Éveil de la Forêt",
+        "Tour 7"
+      ],
+      "target_test_id": "test_v90_inv18_accalmie_early_victories_and_t7_scoring"
+    }
+  ]
+}

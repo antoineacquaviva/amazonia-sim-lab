@@ -93,6 +93,7 @@ from engine.primitives import (
     CAUSE_REVEIL_GARDIENS,
     CAUSE_SOMMEIL_AND_EVEIL,
     CAUSE_SOMMEIL_PATRON,
+    CAUSE_TOUR_7,
     CAUSE_TOUR_8,
 )
 from engine.state import (
@@ -105,6 +106,7 @@ from engine.state import (
     PROFIL_PISTE_SPECS,
     RULES_PRESET_V8_0,
     RULES_PRESET_V8_1,
+    RULES_PRESET_V9_0,
     RULES_PRESETS,
     STATE_BUF_SIZE,
     GameConfig,
@@ -118,7 +120,7 @@ from engine.telemetry import (
     TelemetryTracker,
 )
 
-# Constantes de compatibilité manifeste V8.1 (châssis unique scellé + acceptation des clés historiques)
+# Constantes de compatibilité manifeste V9.0 (châssis unique scellé + acceptation des clés historiques)
 CANONICAL_REGLETTE_PROFILE: str = FUMEE_CIGARE_V8_FIXE
 PROFIL_C_V65: str = "PROFIL_C_V65"
 REGLETTE_PROFILES: frozenset[str] = frozenset(
@@ -142,7 +144,7 @@ EARLY_END_V7_4_UNIFIED: str = "V8_NID_JOKER"
 EARLY_END_MODES: frozenset[str] = frozenset(
     {"V8_NID_JOKER", "V7_0", "V7_3", "V7_4_INTEGRAL", "V7_4_UNIFIED"}
 )
-RULES_PRESET_NONE: str = RULES_PRESET_V8_1
+RULES_PRESET_NONE: str = RULES_PRESET_V9_0
 RULES_PRESET_V7_3: str = "V7_3"
 RULES_PRESET_V7_4: str = "V7_4"
 RULES_PRESET_V7_4_INTEGRAL: str = "V7_4_INTEGRAL"
@@ -258,6 +260,10 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "v81_auto_inhale_col1",
         "v81_machines_start_p3_p4",
         "v81_abatteuse_soft_stump_first",
+        "v90_piste_3_tactiques",
+        "v90_reptiles_3_pieges",
+        "v90_disable_sabotage_sac",
+        "v90_patron_no_coupe_rase",
         "reference_variant_id",
         "spot_resilience",
         "report_output",
@@ -743,6 +749,10 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "v81_auto_inhale_col1",
         "v81_machines_start_p3_p4",
         "v81_abatteuse_soft_stump_first",
+        "v90_piste_3_tactiques",
+        "v90_reptiles_3_pieges",
+        "v90_disable_sabotage_sac",
+        "v90_patron_no_coupe_rase",
     ):
         if _vk in manifest:
             v8_manifest_overrides[_vk] = manifest[_vk]
@@ -1116,10 +1126,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     else:
         profil_pistes.append(CANONICAL_PROFIL_PISTE)
 
+    sv_prefix = str(manifest.get("schema_version", ""))
     default_preset = (
         RULES_PRESET_V8_0
-        if str(manifest.get("schema_version", "")).startswith(("6.", "7.", "8.0"))
-        else RULES_PRESET_V8_1
+        if sv_prefix.startswith(("6.", "7.", "8.0"))
+        else (RULES_PRESET_V8_1 if sv_prefix.startswith("8.1") else RULES_PRESET_V9_0)
     )
     raw_preset_in = str(manifest.get("rules_preset", default_preset)).strip().upper()
     if raw_preset_in not in ALLOWED_RULES_PRESETS:
@@ -1127,9 +1138,9 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             f"rules_preset invalide : {raw_preset_in!r} (attendu {sorted(ALLOWED_RULES_PRESETS)})"
         )
     raw_preset = (
-        RULES_PRESET_V8_1
-        if raw_preset_in in (RULES_PRESET_V8_1, "NONE")
-        else RULES_PRESET_V8_0
+        default_preset
+        if raw_preset_in == "NONE"
+        else (raw_preset_in if raw_preset_in in RULES_PRESETS else default_preset)
     )
 
     raw_bonus_list = manifest.get("bonus_draw_modes")
@@ -1656,7 +1667,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 ),
                                 "patron_enabled": bool(var.get("patron_enabled", True)),
                                 "early_end_mode": str(var.get("early_end_mode", EARLY_END_V7_0)),
-                                "rules_preset": str(var.get("rules_preset", RULES_PRESET_V8_1)),
+                                "rules_preset": str(var.get("rules_preset", RULES_PRESET_V9_0)),
                                 "reve_recall_rank1_only": bool(var.get("reve_recall_rank1_only", False)),
                                 "r7_choice_slide_or_alter": bool(var.get("r7_choice_slide_or_alter", False)),
                                 "sommeil_closing_policy": str(
@@ -2110,7 +2121,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
 
     for i in range(n_games):
         rep_id = rep_start + i
-        eff_preset = rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V8_1
+        eff_preset = rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V9_0
         cfg = GameConfig(
             n_players=n_pl,
             mode=mode,
@@ -2137,6 +2148,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             v81_auto_inhale_col1=bool(unit.get("v81_auto_inhale_col1", False)),
             v81_machines_start_p3_p4=bool(unit.get("v81_machines_start_p3_p4", False)),
             v81_abatteuse_soft_stump_first=bool(unit.get("v81_abatteuse_soft_stump_first", False)),
+            v90_piste_3_tactiques=bool(unit.get("v90_piste_3_tactiques", False)),
+            v90_reptiles_3_pieges=bool(unit.get("v90_reptiles_3_pieges", False)),
+            v90_disable_sabotage_sac=bool(unit.get("v90_disable_sabotage_sac", False)),
+            v90_patron_no_coupe_rase=bool(unit.get("v90_patron_no_coupe_rase", False)),
         )
 
         if is_micro_forks:
@@ -2598,7 +2613,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             cnt_end_t5 += 1
         if ed_score > 0:
             cnt_arbres_pos += 1
-        if ed_cause == CAUSE_TOUR_8:
+        if ed_cause in (CAUSE_TOUR_8, CAUSE_TOUR_7):
             cnt_t8 += 1
         elif ed_cause in (CAUSE_REVE_RANG_1, CAUSE_SOMMEIL_PATRON, CAUSE_SOMMEIL_AND_EVEIL):
             cnt_reve += 1
@@ -2767,6 +2782,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             "v81_vigie_opens_frontiers",
             "v81_ordinary_drift_jumps_reves",
             "v81_auto_inhale_col1",
+            "v90_piste_3_tactiques",
+            "v90_reptiles_3_pieges",
+            "v90_disable_sabotage_sac",
+            "v90_patron_no_coupe_rase",
         ):
             if _vk in unit:
                 v8_unit_ov[_vk] = unit[_vk]
@@ -2780,7 +2799,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             assise_key=assise_key or str(unit["table_id"]),
             ref_cfg=unit_ref80_cfg,
             profil_piste=profil_piste,
-            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V8_1,
+            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V9_0,
             v8_overrides=v8_unit_ov,
         )
 
@@ -2797,7 +2816,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             assise_key=assise_key or str(unit["table_id"]),
             simp_cfg=unit_simp_cfg,
             profil_piste=profil_piste,
-            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V8_1,
+            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V9_0,
         )
 
     unit_diff_cfg = parse_difficulty_audit_config(unit.get("difficulty_audit"))
@@ -2813,7 +2832,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             assise_key=assise_key or str(unit["table_id"]),
             diff_cfg=unit_diff_cfg,
             profil_piste=profil_piste,
-            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V8_1,
+            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V9_0,
         )
 
     ratios.sort()

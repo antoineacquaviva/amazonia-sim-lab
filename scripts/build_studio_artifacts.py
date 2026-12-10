@@ -59,6 +59,10 @@ RULES_V8_1_CONTRACT_PATH = CONTRACTS_DIR / "rules_canon_v8_1.json"
 INVARIANTS_V8_1_CONTRACT_PATH = CONTRACTS_DIR / "physical_and_edge_invariants_v8_1.json"
 TILES_V8_1_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v8_1.json"
 
+RULES_V9_0_CONTRACT_PATH = CONTRACTS_DIR / "rules_canon_v9_0.json"
+INVARIANTS_V9_0_CONTRACT_PATH = CONTRACTS_DIR / "physical_and_edge_invariants_v9_0.json"
+TILES_V9_0_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v9_0.json"
+
 PANELS_DIR = CONTRACTS_DIR / "panels"
 AUTHOR_WORKSPACE_PATH = PANELS_DIR / "author_workspace_v6_3.json"
 AUTHOR_WORKSPACE_V6_4_PATH = PANELS_DIR / "author_workspace_v6_4.json"
@@ -66,6 +70,7 @@ AUTHOR_WORKSPACE_V6_5_PATH = PANELS_DIR / "author_workspace_v6_5.json"
 AUTHOR_WORKSPACE_V7_0_PATH = PANELS_DIR / "author_workspace_v7_0.json"
 AUTHOR_WORKSPACE_V8_0_PATH = PANELS_DIR / "author_workspace_v8_0.json"
 AUTHOR_WORKSPACE_V8_1_PATH = PANELS_DIR / "author_workspace_v8_1.json"
+AUTHOR_WORKSPACE_V9_0_PATH = PANELS_DIR / "author_workspace_v9_0.json"
 PANEL_IDS_V6_3: tuple[str, ...] = ("panel_1", "panel_2", "panel_3")
 
 OUT_DOCS_SPEC = DOCS_DATA_DIR / "spec_formelle_v6_0.json"
@@ -87,6 +92,9 @@ OUT_DOCS_CANON_V8_0_JS = DOCS_DATA_DIR / "canon_v8_0_data.js"
 OUT_DOCS_SPEC_V8_1 = DOCS_DATA_DIR / "spec_formelle_v8_1.json"
 OUT_DOCS_CATALOG_V8_1 = DOCS_DATA_DIR / "catalog_v8_1.json"
 OUT_DOCS_CANON_V8_1_JS = DOCS_DATA_DIR / "canon_v8_1_data.js"
+OUT_DOCS_SPEC_V9_0 = DOCS_DATA_DIR / "spec_formelle_v9_0.json"
+OUT_DOCS_CATALOG_V9_0 = DOCS_DATA_DIR / "catalog_v9_0.json"
+OUT_DOCS_CANON_V9_0_JS = DOCS_DATA_DIR / "canon_v9_0_data.js"
 DOCS_LIVRET_JS = DOCS_DATA_DIR / "livret_v6_0.js"
 
 OUT_DATA_SPEC = DATA_DIR / "spec_formelle_v6_0.json"
@@ -350,7 +358,8 @@ def _build_spec_formelle(
     chassis = rules["chassis_canonique"]
     topos_studio = rules["topologies_studio"]
     sf_src = (
-        rules.get("spec_formelle_v8_1")
+        rules.get("spec_formelle_v9_0")
+        or rules.get("spec_formelle_v8_1")
         or rules.get("spec_formelle_v8_0")
         or rules.get("spec_formelle_v7_0")
         or rules.get("spec_formelle_v6_5")
@@ -400,6 +409,8 @@ def _build_spec_formelle(
     }
     if "huit_verbes_du_coeur" in rules:
         out["huit_verbes_du_coeur"] = copy.deepcopy(rules["huit_verbes_du_coeur"])
+    elif "cinq_verbes_du_coeur" in rules:
+        out["cinq_verbes_du_coeur"] = copy.deepcopy(rules["cinq_verbes_du_coeur"])
     elif "six_verbes_du_coeur" in rules:
         out["six_verbes_du_coeur"] = copy.deepcopy(rules["six_verbes_du_coeur"])
     if "quatre_fenetres_tuiles" in rules:
@@ -408,6 +419,8 @@ def _build_spec_formelle(
         out["regles_directrices_chantier_tuiles"] = copy.deepcopy(
             rules["regles_directrices_chantier_tuiles"]
         )
+    if "piste_evolutive_fumee_du_cigare" in rules:
+        out["piste_evolutive_fumee_du_cigare"] = copy.deepcopy(rules["piste_evolutive_fumee_du_cigare"])
     if "piste_fixe_fumee_du_cigare" in rules:
         out["piste_fixe_fumee_du_cigare"] = copy.deepcopy(rules["piste_fixe_fumee_du_cigare"])
     if "reglette_profiles" in rules:
@@ -424,7 +437,8 @@ def _build_catalog_json(
     chassis = rules["chassis_canonique"]
     arb = spec_formelle["arbitrages_valides"]
     tuiles = tiles["tuiles_ciblees"]
-    is_v8 = "piste_fixe_fumee_du_cigare" in rules
+    is_v9 = "piste_evolutive_fumee_du_cigare" in rules
+    is_v8 = ("piste_fixe_fumee_du_cigare" in rules) or is_v9
     is_v7 = ("repousse_en_frontiere" in rules) and not is_v8
 
     topos_out: dict[str, Any] = {}
@@ -450,7 +464,12 @@ def _build_catalog_json(
         "regle_piege": str(arb["A09"] if (is_v8 or is_v7) else arb["A06"]),
         "bonus_constructeur_n3": int(chassis["bonus_constructeur_n3"]),
     }
-    if is_v8:
+    if is_v9:
+        out["regle_sabotage_commun"] = str(arb["A05"])
+        out["gouvernance_autorite"] = str(
+            spec_formelle["principes_transverses"]["ordre_universel_et_gouvernance"]
+        )
+    elif is_v8:
         out["regle_campement_sabotage"] = str(arb["A05"])
         out["gouvernance_autorite"] = str(
             spec_formelle["principes_transverses"]["ordre_universel_et_gouvernance"]
@@ -1104,6 +1123,122 @@ def compile_canon_v8_1_js(
     }
 
 
+def compile_canon_v9_0_js(
+    rules_v90: dict[str, Any],
+    invariants_v90: dict[str, Any],
+    tiles_v90: dict[str, Any],
+    tiles_v81: dict[str, Any],
+    tiles_v80: dict[str, Any],
+    tiles_v70: dict[str, Any],
+    tiles_v65: dict[str, Any],
+    tiles_v64: dict[str, Any],
+    tiles_v63: dict[str, Any],
+    spec_formelle_v90: dict[str, Any],
+    workspace_v90_path: Path | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Compile `docs/data/canon_v9_0_data.js` (Cœur V9.0, 18 INV, 5 Verbes, 4 Fenêtres, 24 pictos, Canon 30 V9.0-Blanc + Archives v8.1..v6.3)."""
+    ws_file = workspace_v90_path if workspace_v90_path is not None else AUTHOR_WORKSPACE_V9_0_PATH
+    initial_ws_v90: dict[str, Any] | None = None
+    ws_used: Path | None = None
+    if ws_file.is_file():
+        loaded_ws = json.loads(ws_file.read_text(encoding="utf-8"))
+        if isinstance(loaded_ws, dict):
+            initial_ws_v90 = loaded_ws
+            ws_used = ws_file
+
+    def _pack_tiles(src: dict[str, Any]) -> dict[str, Any]:
+        out_p: dict[str, Any] = {
+            "_meta": copy.deepcopy(src.get("_meta") or {}),
+            "casting_gardiens_verrouille": copy.deepcopy(src.get("casting_gardiens_verrouille") or {}),
+            "referentiel_pictogrammes": copy.deepcopy(src.get("referentiel_pictogrammes") or {}),
+            "carte_des_roles": copy.deepcopy(src.get("carte_des_roles") or {}),
+            "tuiles_ciblees": copy.deepcopy(src.get("tuiles_ciblees") or {}),
+        }
+        if "rapport_audit_394" in src:
+            out_p["rapport_audit_394"] = copy.deepcopy(src.get("rapport_audit_394") or {})
+        if "rapport_audit_197" in src:
+            out_p["rapport_audit_197"] = copy.deepcopy(src.get("rapport_audit_197") or {})
+        return out_p
+
+    canon_v90_payload = _pack_tiles(tiles_v90)
+    canon_v81_archive_payload = _pack_tiles(tiles_v81)
+    canon_v80_archive_payload = _pack_tiles(tiles_v80)
+    canon_v70_archive_payload = _pack_tiles(tiles_v70)
+    canon_v65_archive_payload = _pack_tiles(tiles_v65)
+    canon_v64_archive_payload = _pack_tiles(tiles_v64)
+    canon_v63_payload = _pack_tiles(tiles_v63)
+    ref_pictos_v90 = copy.deepcopy(tiles_v90.get("referentiel_pictogrammes") or {})
+    essaim_natives_v90 = copy.deepcopy(
+        rules_v90["architecture_modulaire"]["modules"]["module_essaim"]["regles_natives"]
+    )
+    rules_summary_v90 = {
+        "meta": copy.deepcopy(rules_v90["meta"]),
+        "cinq_verbes_du_coeur": copy.deepcopy(rules_v90["cinq_verbes_du_coeur"]),
+        "quatre_fenetres_tuiles": copy.deepcopy(rules_v90["quatre_fenetres_tuiles"]),
+        "regles_directrices_chantier_tuiles": copy.deepcopy(
+            rules_v90["regles_directrices_chantier_tuiles"]
+        ),
+        "piste_evolutive_fumee_du_cigare": copy.deepcopy(
+            rules_v90["piste_evolutive_fumee_du_cigare"]
+        ),
+        "architecture_modulaire": copy.deepcopy(rules_v90["architecture_modulaire"]),
+        "accessoires_3_plus_3": copy.deepcopy(rules_v90["accessoires_3_plus_3"]),
+        "repousse_en_frontiere": copy.deepcopy(rules_v90["repousse_en_frontiere"]),
+        "supports_fixes": copy.deepcopy(rules_v90["supports_fixes"]),
+        "changelog_v9_0": copy.deepcopy(rules_v90["changelog_v9_0"]),
+    }
+
+    sections = [
+        "// =========================================================================",
+        (
+            "// data/canon_v9_0_data.js — Généré automatiquement depuis contracts/*_v9_0.json "
+            f"(SSOT v{rules_v90['meta']['schema_version']} · 30 tuiles neutres V9.0-Blanc · "
+            f"{len(ref_pictos_v90)} pictogrammes · Archives v8.1, v8.0, v7.0, v6.5, v6.4 & v6.3 incluses)"
+        ),
+        "// NE PAS ÉDITER À LA MAIN : exécuter `uv run python scripts/build_studio_artifacts.py`.",
+        "// =========================================================================",
+        f"const CINQ_VERBES_COEUR_V9_0 = {json.dumps(rules_v90['cinq_verbes_du_coeur'], indent=2, ensure_ascii=False)};",
+        "",
+        f"const QUATRE_FENETRES_TUILES_V9_0 = {json.dumps(rules_v90['quatre_fenetres_tuiles'], indent=2, ensure_ascii=False)};",
+        "",
+        f"const REGLES_DIRECTRICES_TUILES_V9_0 = {json.dumps(rules_v90['regles_directrices_chantier_tuiles'], indent=2, ensure_ascii=False)};",
+        "",
+        f"const RULES_CANON_V9_0 = {json.dumps(rules_summary_v90, indent=2, ensure_ascii=False)};",
+        "",
+        f"const MODULE_ESSAIM_REGLES_NATIVES_V9_0 = {json.dumps(essaim_natives_v90, indent=2, ensure_ascii=False)};",
+        "",
+        f"const PHYSICAL_INVARIANTS_V9_0 = {json.dumps(invariants_v90['invariants'], indent=2, ensure_ascii=False)};",
+        "",
+        f"const SPEC_FORMELLE_V9_0 = {json.dumps(spec_formelle_v90, indent=2, ensure_ascii=False)};",
+        "",
+        f"const REFERENTIEL_PICTOGRAMMES_V9_0 = {json.dumps(ref_pictos_v90, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V9_0 = {json.dumps(canon_v90_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V8_1_ARCHIVE = {json.dumps(canon_v81_archive_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V8_0_ARCHIVE = {json.dumps(canon_v80_archive_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V7_0_ARCHIVE = {json.dumps(canon_v70_archive_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V6_5_ARCHIVE = {json.dumps(canon_v65_archive_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V6_4_ARCHIVE = {json.dumps(canon_v64_archive_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const CANON_V6_3_PASSE1 = {json.dumps(canon_v63_payload, indent=2, ensure_ascii=False)};",
+        "",
+        f"const AUTHOR_WORKSPACE_INITIAL_V9_0 = {json.dumps(initial_ws_v90, indent=2, ensure_ascii=False)};",
+        "",
+    ]
+    js_src = "\n".join(sections)
+    _validate_js_syntax(js_src, "docs/data/canon_v9_0_data.js")
+    return js_src, {
+        "pictograms_v9_0": len(ref_pictos_v90),
+        "invariants_v9_0": len(invariants_v90["invariants"]),
+        "workspace_v9_0_file": ws_used,
+    }
+
+
 def compile_studio_payloads(
     rules: dict[str, Any],
     invariants: dict[str, Any],
@@ -1135,7 +1270,7 @@ def compile_studio_payloads(
 
 
 def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, Any]:
-    """Compile l'ensemble des artefacts dérivés Studio v8.1 actif + archives v8.0 / v7.0 / v6.5 / v6.4 / v6.3 / v6.2."""
+    """Compile l'ensemble des artefacts dérivés Studio v9.0 actif + archives v8.1 / v8.0 / v7.0 / v6.5 / v6.4 / v6.3 / v6.2."""
     active_tiles_path = tiles_contract_path or TILES_CONTRACT_PATH
     for req in (
         RULES_CONTRACT_PATH,
@@ -1157,6 +1292,9 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         RULES_V8_1_CONTRACT_PATH,
         INVARIANTS_V8_1_CONTRACT_PATH,
         TILES_V8_1_CONTRACT_PATH,
+        RULES_V9_0_CONTRACT_PATH,
+        INVARIANTS_V9_0_CONTRACT_PATH,
+        TILES_V9_0_CONTRACT_PATH,
     ):
         if not req.is_file():
             raise FileNotFoundError(f"Contrat SSOT manquant : {req}")
@@ -1186,8 +1324,14 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
     invariants_v81: dict[str, Any] = json.loads(INVARIANTS_V8_1_CONTRACT_PATH.read_text(encoding="utf-8"))
     tiles_v81: dict[str, Any] = json.loads(TILES_V8_1_CONTRACT_PATH.read_text(encoding="utf-8"))
 
+    rules_v90: dict[str, Any] = json.loads(RULES_V9_0_CONTRACT_PATH.read_text(encoding="utf-8"))
+    invariants_v90: dict[str, Any] = json.loads(INVARIANTS_V9_0_CONTRACT_PATH.read_text(encoding="utf-8"))
+    tiles_v90: dict[str, Any] = json.loads(TILES_V9_0_CONTRACT_PATH.read_text(encoding="utf-8"))
+
     existing_changelog = _extract_existing_changelog(OUT_DOCS_JS)
     top_changelogs: list[dict[str, Any]] = []
+    if isinstance(rules_v90.get("changelog_v9_0"), dict):
+        top_changelogs.append(rules_v90["changelog_v9_0"])
     if isinstance(rules_v81.get("changelog_v8_1"), dict):
         top_changelogs.append(rules_v81["changelog_v8_1"])
     if isinstance(rules_v80.get("changelog_v8_0"), dict):
@@ -1205,7 +1349,7 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         raw_tiles,
         existing_changelog,
         extra_top_changelogs=top_changelogs,
-        active_rules_for_chassis=rules_v81,
+        active_rules_for_chassis=rules_v90,
     )
     panels_v6_3_js, panels_meta = compile_panels_v6_3_js(PANELS_DIR, AUTHOR_WORKSPACE_PATH)
 
@@ -1279,6 +1423,22 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         AUTHOR_WORKSPACE_V8_1_PATH,
     )
 
+    spec_formelle_v90 = _build_spec_formelle(rules_v90, invariants_v90, tiles_v90)
+    catalog_v90 = _build_catalog_json(rules_v90, spec_formelle_v90, tiles_v90)
+    canon_v9_0_js, v90_meta = compile_canon_v9_0_js(
+        rules_v90,
+        invariants_v90,
+        tiles_v90,
+        tiles_v81,
+        tiles_v80,
+        tiles_v70,
+        tiles_v65,
+        tiles_v64,
+        tiles_v63,
+        spec_formelle_v90,
+        AUTHOR_WORKSPACE_V9_0_PATH,
+    )
+
     # 1. Écriture des artefacts Studio (docs/data/)
     _write_json(OUT_DOCS_SPEC, spec_formelle)
     _write_json(OUT_DOCS_CATALOG, catalog_doc)
@@ -1299,6 +1459,9 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
     _write_json(OUT_DOCS_SPEC_V8_1, spec_formelle_v81)
     _write_json(OUT_DOCS_CATALOG_V8_1, catalog_v81)
     _write_text_lf(OUT_DOCS_CANON_V8_1_JS, canon_v8_1_js)
+    _write_json(OUT_DOCS_SPEC_V9_0, spec_formelle_v90)
+    _write_json(OUT_DOCS_CATALOG_V9_0, catalog_v90)
+    _write_text_lf(OUT_DOCS_CANON_V9_0_JS, canon_v9_0_js)
 
     # 2. Miroirs data/ et verrou SHA-256 data/studio_lock.json
     _write_json(OUT_DATA_SPEC, spec_formelle)
@@ -1325,6 +1488,9 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         "catalog_v8_1.json": _file_lock_entry(OUT_DOCS_CATALOG_V8_1),
         "spec_formelle_v8_1.json": _file_lock_entry(OUT_DOCS_SPEC_V8_1),
         "canon_v8_1_data.js": _file_lock_entry(OUT_DOCS_CANON_V8_1_JS),
+        "catalog_v9_0.json": _file_lock_entry(OUT_DOCS_CATALOG_V9_0),
+        "spec_formelle_v9_0.json": _file_lock_entry(OUT_DOCS_SPEC_V9_0),
+        "canon_v9_0_data.js": _file_lock_entry(OUT_DOCS_CANON_V9_0_JS),
     }
     contracts_sha256: dict[str, dict[str, object]] = {
         "rules_canon_v6_2.json": _file_lock_entry(RULES_CONTRACT_PATH),
@@ -1346,6 +1512,9 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         "rules_canon_v8_1.json": _file_lock_entry(RULES_V8_1_CONTRACT_PATH),
         "physical_and_edge_invariants_v8_1.json": _file_lock_entry(INVARIANTS_V8_1_CONTRACT_PATH),
         "tiles_canon_v8_1.json": _file_lock_entry(TILES_V8_1_CONTRACT_PATH),
+        "rules_canon_v9_0.json": _file_lock_entry(RULES_V9_0_CONTRACT_PATH),
+        "physical_and_edge_invariants_v9_0.json": _file_lock_entry(INVARIANTS_V9_0_CONTRACT_PATH),
+        "tiles_canon_v9_0.json": _file_lock_entry(TILES_V9_0_CONTRACT_PATH),
     }
     for pfile in panels_meta["panel_files"]:
         rel_panel = pfile.relative_to(CONTRACTS_DIR).as_posix()
@@ -1368,65 +1537,71 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
     if v81_meta["workspace_v8_1_file"] is not None:
         ws81_rel = v81_meta["workspace_v8_1_file"].relative_to(CONTRACTS_DIR).as_posix()
         contracts_sha256[ws81_rel] = _file_lock_entry(v81_meta["workspace_v8_1_file"])
+    if v90_meta["workspace_v9_0_file"] is not None:
+        ws90_rel = v90_meta["workspace_v9_0_file"].relative_to(CONTRACTS_DIR).as_posix()
+        contracts_sha256[ws90_rel] = _file_lock_entry(v90_meta["workspace_v9_0_file"])
 
     lock_payload: dict[str, Any] = {
-        "studio_version": "v8.1",
-        "schema_version": str(rules_v81["meta"]["schema_version"]),
-        "runtime_bundle_version": str(rules_v81["meta"]["schema_version"]),
+        "studio_version": "v9.0",
+        "schema_version": str(rules_v90["meta"]["schema_version"]),
+        "runtime_bundle_version": str(rules_v90["meta"]["schema_version"]),
         "files": studio_sha256,
         "contracts": contracts_sha256,
     }
     _write_json(OUT_STUDIO_LOCK, lock_payload)
 
-    # 3. Construction de data/spec_bundle_v6_0.json (runtime PyPy v8.1 actif & graphe economie_bot 30 tuiles V8.1-Blanc)
+    # 3. Construction de data/spec_bundle_v6_0.json (runtime PyPy v9.0 actif & graphe economie_bot 30 tuiles V9.0-Blanc)
     from scripts.tiles_v6_3_schema import adapt_tiles_contract_for_studio
 
-    adapted_v81_tiles = adapt_tiles_contract_for_studio(tiles_v81)
-    trigger_codes = rules_v81["supports_fixes"]["piste_gardiens"]["codes_internes"]
-    catalogue_bundle = copy.deepcopy(adapted_v81_tiles["tuiles_ciblees"])
+    adapted_v90_tiles = adapt_tiles_contract_for_studio(tiles_v90)
+    trigger_codes = rules_v90["supports_fixes"]["piste_gardiens"]["codes_internes"]
+    catalogue_bundle = copy.deepcopy(adapted_v90_tiles["tuiles_ciblees"])
     for slot in catalogue_bundle.values():
         for prof in slot["profils"].values():
             prof["economie_bot"] = derive_economie_bot(slot, prof, trigger_codes=trigger_codes)
 
-    fumee = rules_v81["supports_fixes"]["fumee_du_cigare"]
-    sac = rules_v81["materiel_fini_reversible"]["sac_opaque_et_campement"]
-    chassis = rules_v81["chassis_canonique"]
+    fumee = rules_v90["supports_fixes"]["fumee_du_cigare"]
+    sac = rules_v90["materiel_fini_reversible"]["sac_opaque_sans_defausse"]
+    chassis = rules_v90["chassis_canonique"]
 
     bundle: dict[str, Any] = {
         "meta": {
-            "schema_version": str(rules_v81["meta"]["schema_version"]),
-            "source_studio_version": "v8.1",
-            "kernel_runtime_status": str(rules_v81["meta"]["kernel_sync_status"]),
+            "schema_version": str(rules_v90["meta"]["schema_version"]),
+            "source_studio_version": "v9.0",
+            "kernel_runtime_status": str(rules_v90["meta"]["kernel_sync_status"]),
             "studio_sha256": studio_sha256,
             "contracts_sha256": contracts_sha256,
             "total_emplacements": len(catalogue_bundle),
             "total_profils": sum(len(s["profils"]) for s in catalogue_bundle.values()),
         },
-        "peuples": copy.deepcopy(rules_v81["peuples"]),
-        "matrice_paires": copy.deepcopy(rules_v81["matrice_paires"]),
+        "peuples": copy.deepcopy(rules_v90["peuples"]),
+        "matrice_paires": copy.deepcopy(rules_v90["matrice_paires"]),
         "chassis_canonique": copy.deepcopy(chassis),
-        "chassis_axes": copy.deepcopy(rules_v81["chassis_axes_studio"]),
-        "six_verbes_du_coeur": copy.deepcopy(rules_v81["six_verbes_du_coeur"]),
-        "quatre_fenetres_tuiles": copy.deepcopy(rules_v81["quatre_fenetres_tuiles"]),
-        "piste_fixe_fumee_du_cigare": copy.deepcopy(rules_v81["piste_fixe_fumee_du_cigare"]),
+        "chassis_axes": copy.deepcopy(rules_v90["chassis_axes_studio"]),
+        "cinq_verbes_du_coeur": copy.deepcopy(rules_v90["cinq_verbes_du_coeur"]),
+        "quatre_fenetres_tuiles": copy.deepcopy(rules_v90["quatre_fenetres_tuiles"]),
+        "piste_evolutive_fumee_du_cigare": copy.deepcopy(
+            rules_v90["piste_evolutive_fumee_du_cigare"]
+        ),
         "topologies": {
-            "validees": copy.deepcopy(spec_formelle_v81["architecture_reference"]["topologies_validees"]),
-            "details_seuil_et_dotation": copy.deepcopy(catalog_v81["topologies"]),
-            "reserves_materiel": spec_formelle_v81["architecture_reference"]["reserves_materiel"],
-            "plafond_repousse_parcelle": spec_formelle_v81["architecture_reference"][
+            "validees": copy.deepcopy(spec_formelle_v90["architecture_reference"]["topologies_validees"]),
+            "details_seuil_et_dotation": copy.deepcopy(catalog_v90["topologies"]),
+            "reserves_materiel": spec_formelle_v90["architecture_reference"]["reserves_materiel"],
+            "plafond_repousse_parcelle": spec_formelle_v90["architecture_reference"][
                 "plafond_repousse_parcelle"
             ],
             "repousse_finale_base": int(chassis["repousse_finale_base"]),
         },
         "tactiques": copy.deepcopy(fumee["tactiques"]),
-        "piste_gardiens": copy.deepcopy(rules_v81["supports_fixes"]["piste_gardiens"]),
+        "piste_gardiens": copy.deepcopy(rules_v90["supports_fixes"]["piste_gardiens"]),
         "machine_damage_rules": {
             "placement_initial_canonique": str(chassis["placement_initial_machines"]),
             "dernier_rempart_mode": str(chassis["dernier_rempart_mode"]),
             "abatteuse_miroir_zero_coups_nuls": bool(chassis.get("abatteuse_miroir_zero_coups_nuls", True)),
+            "degats_hors_dr_en_un_geste": bool(chassis.get("degats_hors_dr_en_un_geste", True)),
             "alteration_marche_arriere": bool(chassis.get("alteration_marche_arriere", True)),
             "defenseurs_sans_posture": bool(chassis.get("defenseurs_sans_posture", True)),
-            "formule_seuil_parade": "seuil_grave + 1_{col in {3,4,6}}",
+            "formule_seuil_parade": "seuil_grave + 1_{tactique in {PILONNAGE, REVERS}}",
             "ABATTEUSE": {
                 "coupe_tous_les_arbres": True,
                 "souches_retirees": 1,
@@ -1439,35 +1614,38 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
                 "test_parade_unique": True,
             },
             "repousse_finale_base": int(chassis["repousse_finale_base"]),
-            "repousse_en_frontiere": copy.deepcopy(rules_v81["repousse_en_frontiere"]),
+            "repousse_en_frontiere": copy.deepcopy(rules_v90["repousse_en_frontiere"]),
         },
         "machine_deck_rules": {
-            "support_physique": str(sac["support"]),
+            "support_physique": "SAC_OPAQUE_SANS_DEFAUSSE",
             "jetons_machine_par_rayon": int(sac["jetons_machine_par_rayon"]),
-            "types_par_rayon": list(sac["types_par_rayon"]),
-            "total_initial_formula": str(sac["total_initial_machines_formula"]),
-            "sabotage_dilution_permanente": True,
-            "sabotages_campement_init_formule": str(sac["sabotages_campement_init_formule"]),
-            "sabotages_sac_init": copy.deepcopy(sac["sabotages_sac_init"]),
-            "sabotage_effet_propre": sac["sabotage_effet_propre"],
+            "types_par_rayon": ["ABATTEUSE", "BULLDOZER"],
+            "total_initial_formula": "2 * N",
+            "sabotage_dilution_permanente": False,
+            "patron_dans_sac_des_debut": bool(sac["patron_dans_sac_des_debut"]),
+            "defenseurs_saboteurs_infiltrables": bool(sac["defenseurs_saboteurs_infiltrables"]),
+            "max_saboteurs_par_joueur": int(sac["max_saboteurs_par_joueur"]),
+            "sabotages_sac_init": int(sac["sabotages_sac_init"]),
+            "sabotage_effet_propre": str(sac["sabotage_effet_propre"]),
+            "zero_defausse_du_tour": True,
             "zero_fouille_du_sac": True,
-            "remise_sac_etape": "MENAGE",
+            "remise_sac_etape": "PASSAGE_4_B_ET_RETOUR_DIRECT",
             "penurie_ordre": str(sac["penurie_ordre"]),
         },
-        "accessoires_3_plus_3": copy.deepcopy(rules_v81["accessoires_3_plus_3"]),
-        "repousse_en_frontiere": copy.deepcopy(rules_v81["repousse_en_frontiere"]),
-        "step_arbitrages_map": copy.deepcopy(spec_formelle_v81["step_arbitrages_map"]),
-        "spec_formelle_v6_0": spec_formelle_v81,
+        "accessoires_3_plus_3": copy.deepcopy(rules_v90["accessoires_3_plus_3"]),
+        "repousse_en_frontiere": copy.deepcopy(rules_v90["repousse_en_frontiere"]),
+        "step_arbitrages_map": copy.deepcopy(spec_formelle_v90["step_arbitrages_map"]),
+        "spec_formelle_v6_0": spec_formelle_v90,
         "catalogue_tuiles": catalogue_bundle,
     }
     _write_json(OUT_SPEC_BUNDLE, bundle)
 
     return {
         "schema_version": bundle["meta"]["schema_version"],
-        "studio_schema_version": str(rules_v81["meta"]["schema_version"]),
+        "studio_schema_version": str(rules_v90["meta"]["schema_version"]),
         "slots": bundle["meta"]["total_emplacements"],
         "profiles": bundle["meta"]["total_profils"],
-        "invariants": len(invariants_v81["invariants"]),
+        "invariants": len(invariants_v90["invariants"]),
         "panels_v6_3": panels_meta["panels_count"],
         "pictograms_v6_3": panels_meta["pictograms_count"],
         "pictograms_v6_4": v64_meta["pictograms_v6_4"],
@@ -1475,6 +1653,7 @@ def build_all_artifacts(tiles_contract_path: Path | None = None) -> dict[str, An
         "pictograms_v7_0": v70_meta["pictograms_v7_0"],
         "pictograms_v8_0": v80_meta["pictograms_v8_0"],
         "pictograms_v8_1": v81_meta["pictograms_v8_1"],
+        "pictograms_v9_0": v90_meta["pictograms_v9_0"],
     }
 
 
@@ -1483,8 +1662,8 @@ def main() -> int:
     print(
         f"build_studio_artifacts.py : OK (Studio v{summary['studio_schema_version']} · "
         f"Runtime PyPy v{summary['schema_version']}, {summary['slots']} slots, "
-        f"{summary['invariants']} invariants, {summary['pictograms_v8_1']} pictos v8.1, "
-        f"{summary['pictograms_v8_0']} pictos archive v8.0, {summary['pictograms_v7_0']} pictos archive v7.0, "
+        f"{summary['invariants']} invariants, {summary['pictograms_v9_0']} pictos v9.0, "
+        f"{summary['pictograms_v8_1']} pictos archive v8.1, {summary['pictograms_v8_0']} pictos archive v8.0, "
         f"{summary['panels_v6_3']} panels archive)"
     )
     return 0

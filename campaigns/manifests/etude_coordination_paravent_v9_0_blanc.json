@@ -1,0 +1,39 @@
+{
+  "schema_version": "9.0.0",
+  "campaign_name": "etude_coordination_paravent_v9_0_blanc",
+  "campaign_kind": "PARAVENT_COORDINATION",
+  "description": "Mesure pure du défi de coordination coopérative sous paravent sur le Cœur V9.0 scellé à Tuiles Neutres (V9.0-Blanc, 394 assises orientées 3J-6J) en 2 vagues simultanées définitives avec visibilité préalable du Patron : entonnoir 5 régimes A / C1-Silo / C1-Public / C2 / B, observables causaux et replays jumeaux.",
+  "mode": 4,
+  "seed": 20261210,
+  "player_counts": [3, 4, 5, 6],
+  "table_selection": "ALL_394_ORIENTED_ASSISES",
+  "reps_per_assise": 2,
+  "bots": ["B2"],
+  "base_instance": {
+    "bundle_id": "ALL_NEUTRE"
+  },
+  "rules_preset": "V9_0",
+  "continue_after_early_victory": true,
+  "coordination_study": {
+    "enabled": true,
+    "gardien_reve_rollouts": 0,
+    "compute_revision_counterfactual": true,
+    "max_bookmarks_per_unit": 3,
+    "max_twin_groups": 4
+  },
+  "include_full_tile_metrics": true,
+  "include_v6_audit_blocks": true,
+  "include_v64_ockham_audit": true,
+  "extract_remarkable_traces": {
+    "enabled": true,
+    "max_games": 12
+  },
+  "spot_resilience": {
+    "workers": 2,
+    "tasks": 1,
+    "checkpoint_every": 40
+  },
+  "report_output": {
+    "executive_max_bytes": 34000
+  }
+}

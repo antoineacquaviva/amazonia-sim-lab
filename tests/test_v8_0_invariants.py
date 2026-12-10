@@ -120,7 +120,9 @@ def test_inv_01_layout_384_bytes_and_30_neutral_tiles_registered() -> None:
     assert rep["free_bytes"] >= 32
     assert len(list_registered_tiles()) == 30
 
-    cfg = GameConfig(n_players=6, mode=4, peuples=("M", "R", "O", "H", "E", "I"), exp_seed=7)
+    cfg = GameConfig(
+        n_players=6, mode=4, peuples=("M", "R", "O", "H", "E", "I"), exp_seed=7, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     assert count_active_transient_modifiers(st) == 0
     assert audit_physical_table_state(st) == []
@@ -128,7 +130,9 @@ def test_inv_01_layout_384_bytes_and_30_neutral_tiles_registered() -> None:
 
 def test_inv_02_setup_foundations_and_screen_opacity() -> None:
     """INV-02 : Fondations de Mise en place (Croc y compris sous machine, Altération, Essaim) et opacité sac/2d6."""
-    cfg = GameConfig(n_players=6, mode=4, peuples=("M", "R", "O", "H", "E", "I"), exp_seed=11)
+    cfg = GameConfig(
+        n_players=6, mode=4, peuples=("M", "R", "O", "H", "E", "I"), exp_seed=11, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     tel = TelemetryTracker()
 
@@ -163,7 +167,9 @@ def test_inv_02_setup_foundations_and_screen_opacity() -> None:
 
 def test_inv_03_dernier_rempart_and_coupe_rase() -> None:
     """INV-03 : Dernier Rempart dynamique et Coupe rase intégrale (Abatteuse comme Bulldozer)."""
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=19)
+    cfg = GameConfig(
+        n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=19, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -183,7 +189,9 @@ def test_inv_03_dernier_rempart_and_coupe_rase() -> None:
 
 def test_inv_04_chiral_overflows_col2_col5_and_fallback() -> None:
     """INV-04 : Débordements depuis son Dernier Rempart en col. 2 (↻) et col. 5 (↺), et rabattement Sur place."""
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=23)
+    cfg = GameConfig(
+        n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=23, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -253,7 +261,9 @@ def test_inv_06_three_acts_and_menage_switches_case2_case6() -> None:
     assert [act_of_tour(t) for t in range(1, 9)] == [1, 2, 2, 2, 2, 3, 3, 3]
     assert [bonus_draws_for_tour(t) for t in range(1, 9)] == [1, 1, 1, 1, 1, 2, 2, 2]
 
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=31)
+    cfg = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=31, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -278,7 +288,9 @@ def test_inv_06_three_acts_and_menage_switches_case2_case6() -> None:
 
 def test_inv_07_patron_acte2_vs_acte3_max_one_dismantle_and_screen_figurine() -> None:
     """INV-07 : Le Patron (Acte 2 vs Acte 3 frappes jumelles), max 1 démontage/tour et figurine devant paravent."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=37)
+    cfg = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=37, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     tel = TelemetryTracker()
@@ -344,6 +356,7 @@ def test_inv_08_duel_mono_face_entry_and_exit_and_probe() -> None:
             mode=4,
             peuples=("M", "R", "O"),
             exp_seed=41,
+            rules_preset="V8_0",
             probe_duel_entry_only=probe_entry_only,
         )
         st = GameState(cfg)
@@ -371,6 +384,7 @@ def test_inv_09_croc_1def_vs_probe_2def_and_no_personal_trap_for_r() -> None:
             mode=4,
             peuples=("M", "R", "O"),
             exp_seed=43,
+            rules_preset="V8_0",
             probe_croc_2def=probe_2def,
         )
         st = GameState(cfg)
@@ -393,6 +407,7 @@ def test_inv_10_oiseaux_2d6_all_acts_vigie_ralliement_and_probe() -> None:
             mode=4,
             peuples=("M", "R", "O", "H"),
             exp_seed=47,
+            rules_preset="V8_0",
             probe_no_ralliement=no_rall,
         )
         st = GameState(cfg)
@@ -407,7 +422,9 @@ def test_inv_10_oiseaux_2d6_all_acts_vigie_ralliement_and_probe() -> None:
         rays_h = {t[1] for t in t_h if t[0] == "FORET"}
         assert rays_h == {0, 1, 2, 3}
 
-    cfg3 = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=53)
+    cfg3 = GameConfig(
+        n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=53, rules_preset="V8_0"
+    )
     st3 = GameState(cfg3)
     _finish_setup_default(st3)
     while st3.campement_sabotage_stock > 0:
@@ -566,7 +583,9 @@ def test_inv_13_razed_ray_machine_token_boxed_without_bag_search() -> None:
 
 def test_inv_14_insectes_5_closed_eclosion_and_harcelement_before_reves() -> None:
     """INV-14 : Circuit fermé de 5 Insectes, Éclosion (Pondre 1 même réserve vide par prélèvement) et Harcèlement avant Rêves."""
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "E", "I"), exp_seed=67)
+    cfg = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "E", "I"), exp_seed=67, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -686,7 +705,9 @@ def test_inv_16_six_official_verbs_behave_cleanly() -> None:
 
 def test_inv_17_accalmie_t1_to_t7_only_and_only_tilted_gardien_can_root() -> None:
     """INV-17 : Accalmie aux Tours 1–7 uniquement (absente au Tour 8) et Enracinement réservé aux Gardiens inclinés (ou Nids actifs)."""
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=79)
+    cfg = GameConfig(
+        n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=79, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -712,7 +733,9 @@ def test_inv_17_accalmie_t1_to_t7_only_and_only_tilted_gardien_can_root() -> Non
 
 def test_inv_18_repousse_finale_applies_motifs_on_surviving_stumps() -> None:
     """INV-18 : En fin de partie, chaque tuile physiquement face Repousse convertit les Souches survivantes selon [2], [1+1] ou [1]."""
-    cfg = GameConfig(n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=83)
+    cfg = GameConfig(
+        n_players=3, mode=4, peuples=("M", "R", "O"), exp_seed=83, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     _finish_setup_default(st)
     _return_current_hands_to_bag(st)
@@ -754,7 +777,14 @@ def test_19_clone_byte_independence_and_384b_memory_budget() -> None:
     assert report["free_bytes"] >= MIN_FREE_RESERVE_BYTES == 32
     assert 0 < report["used_bytes"] <= 384 - 32
 
-    cfg = GameConfig(n_players=6, mode=4, peuples=("M", "R", "O", "H", "E", "I"), exp_seed=101, rep_id=7)
+    cfg = GameConfig(
+        n_players=6,
+        mode=4,
+        peuples=("M", "R", "O", "H", "E", "I"),
+        exp_seed=101,
+        rep_id=7,
+        rules_preset="V8_0",
+    )
     s1 = GameState(cfg)
     req = step_until_decision(s1)
     assert isinstance(req, DecisionRequest)
@@ -775,7 +805,9 @@ def test_20_terminal_repousse_finale_idempotent() -> None:
     from bots.bot_b0 import play_game_b0
     from engine.core_engine import apply_repousse_finale
 
-    cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=42, rep_id=0)
+    cfg = GameConfig(
+        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=42, rep_id=0, rules_preset="V8_0"
+    )
     st = GameState(cfg)
     trk = TelemetryTracker()
     res1 = play_game_b0(st, max_steps=2000, telemetry=trk)

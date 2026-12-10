@@ -8,6 +8,7 @@ from typing import Any
 from engine.core_engine import (
     DEC_ACCALMIE_6_1,
     DEC_CHOIX_CASE_GARDIEN,
+    DEC_CHOIX_GARDIEN_DECLENCHEUR,
     DEC_ECLOSION_NID_4_3A,
     DEC_ENVOUTEMENT_4_4,
     DEC_HARCELEMENT_4_3B,
@@ -57,13 +58,18 @@ from engine.state import (
     TRIG_PIEGEAGE,
     TRIG_REVE,
     TRIG_SABOTAGE,
+    V9_TACTIC_PILONNAGE,
+    V9_TACTIC_REVERS,
     GameConfig,
     GameState,
     HandObs,
     PlayerObservation,
     col_advances_towards_heart,
     col_has_seuil_plus_one,
+    is_saboteur_card,
     unpack_machine_card,
+    v9_tactic_advances_towards_heart,
+    v9_tactic_has_seuil_plus_one,
 )
 
 __all__ = (
@@ -96,7 +102,7 @@ def resolve_v8_strike_target_obs(
     col_1_6: int,
     m_type: int | None = None,
 ) -> tuple[int, int, int, bool, bool] | None:
-    """Résout `(target_ray, target_p, seuil, started_on_own_dr, target_is_dr)` depuis `obs` (§ 4.2, § 4.4 & Marche arrière V8.1)."""
+    """Résout `(target_ray, target_p, seuil, started_on_own_dr, target_is_dr)` depuis `obs` (§ 4.2, § 4.4 & Marche arrière V8.1/V9.0)."""
     if m_pos <= 0 or not (1 <= col_1_6 <= 6):
         return None
     dr_own = obs.dernier_rempart_of_ray(m_ray)
@@ -105,12 +111,33 @@ def resolve_v8_strike_target_obs(
     started_dr = m_pos == dr_own
     n = obs.n_players
 
-    if m_type is not None and cfg.is_v81 and obs.machine_has_alteration(m_ray, m_type):
+    if m_type is not None and cfg.is_v81_or_v90 and obs.machine_has_alteration(m_ray, m_type):
         prev_p = obs.next_non_razed_towards_border(m_ray, m_pos)
         t_ray, t_p = (m_ray, prev_p) if prev_p is not None else (m_ray, m_pos)
         if obs.is_route(t_ray, t_p):
             return None
         seuil = cfg.seuil_base_parcel(t_p)
+        target_is_dr = obs.is_dernier_rempart(t_ray, t_p)
+        return (t_ray, t_p, seuil, started_dr, target_is_dr)
+
+    if cfg.is_v90:
+        tac = obs.v9_active_col_tactic(col_1_6)
+        if tac == V9_TACTIC_PILONNAGE:
+            t_ray, t_p = m_ray, m_pos
+        elif tac == V9_TACTIC_REVERS:
+            prev_p = obs.next_non_razed_towards_border(m_ray, m_pos)
+            t_ray, t_p = (m_ray, prev_p) if prev_p is not None else (m_ray, m_pos)
+        elif tac == "INCURSION":
+            if not started_dr:
+                nxt = obs.next_non_razed_towards_heart(m_ray, m_pos)
+                t_ray, t_p = (m_ray, nxt) if nxt is not None else (m_ray, m_pos)
+            else:
+                t_ray, t_p = m_ray, m_pos
+        else:  # ENFONCEMENT : Sur place (+0), avance après frappe
+            t_ray, t_p = m_ray, m_pos
+        if obs.is_route(t_ray, t_p):
+            return None
+        seuil = cfg.seuil_base_parcel(t_p) + (1 if v9_tactic_has_seuil_plus_one(tac) else 0)
         target_is_dr = obs.is_dernier_rempart(t_ray, t_p)
         return (t_ray, t_p, seuil, started_dr, target_is_dr)
 
@@ -158,7 +185,7 @@ def _compute_threat_and_machine_masks(
     threat_mask = 0
     machine_mask = 0
     n = obs.n_players
-    is_v81 = cfg.is_v81
+    no_blank = cfg.is_v81_or_v90
 
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
@@ -182,7 +209,7 @@ def _compute_threat_and_machine_masks(
             if (
                 st_p != MACHINE_STATUS_RETIRED
                 and pos_p > 0
-                and (is_v81 or not obs.machine_has_alteration(own_r, mt_p))
+                and (no_blank or not obs.machine_has_alteration(own_r, mt_p))
                 and 1 <= col_p <= 6
             ):
                 if obs.reve_at_case(col_p) > 0 and obs.reve_choke_capacity(col_p) >= 1:
@@ -193,7 +220,7 @@ def _compute_threat_and_machine_masks(
                 if res_t is not None:
                     tr, tp, _s, _sdr, t_is_dr = res_t
                     if (
-                        not is_v81
+                        not no_blank
                         and mt_p == MACHINE_ABATTEUSE
                         and obs.parcel_arbres(tr, tp) == 0
                         and not t_is_dr
@@ -207,7 +234,7 @@ def _compute_threat_and_machine_masks(
         if (
             st != MACHINE_STATUS_RETIRED
             and pos > 0
-            and (is_v81 or not obs.machine_has_alteration(ray, m_type))
+            and (no_blank or not obs.machine_has_alteration(ray, m_type))
             and col is not None
             and 1 <= col <= 6
             and not (obs.reve_at_case(col) > 0 and obs.reve_choke_capacity(col) >= 1)
@@ -216,7 +243,7 @@ def _compute_threat_and_machine_masks(
             if res_t is not None:
                 tr, tp, _s, _sdr, t_is_dr = res_t
                 if not (
-                    not is_v81
+                    not no_blank
                     and m_type == MACHINE_ABATTEUSE
                     and obs.parcel_arbres(tr, tp) == 0
                     and not t_is_dr
@@ -236,7 +263,7 @@ def _score_defender_target(
     drew_sabotage_or_none: bool,
     is_first_defender: bool,
 ) -> int:
-    """Score heuristique réflexe B0 V8.0 (entier, K_max = 0, zéro inférence bayésienne)."""
+    """Score heuristique réflexe B0 (entier, K_max = 0, zéro inférence bayésienne)."""
     kind = target[0]
 
     if kind == "FORET":
@@ -252,12 +279,29 @@ def _score_defender_target(
         if obs.parcel_piege(r_i, p_i) == PIEGE_ACTIF:
             return 55
         if (threat_mask & bit) and cur_def < seuil_base + 1:
-            score += 640 if obs.is_dernier_rempart(r_i, p_i) else 560
+            patron_threat = (
+                cfg.is_v90
+                and obs.patron_figurine_ray == r_i
+                and obs.parcel_arbres(r_i, p_i) >= 1
+                and not cfg.v90_patron_no_coupe_rase
+            )
+            score += 640 if (obs.is_dernier_rempart(r_i, p_i) or patron_threat) else 560
         if (machine_mask & bit) and cur_def < seuil_base:
             score += 180
         if obs.is_dernier_rempart(r_i, p_i) and cur_def < seuil_base:
             score += 130
-        if (
+        if cfg.is_v90:
+            if (
+                not (machine_mask & bit)
+                and not (threat_mask & bit)
+                and cfg.accessories_enabled
+                and cfg.seat_of_peuple("R") is not None
+                and obs.r_trap_reserve >= 1
+                and obs.tour <= 6
+                and defs == 0
+            ):
+                score += 165
+        elif (
             not (machine_mask & bit)
             and not (threat_mask & bit)
             and obs.ray_has_personal_trap_in_reserve(r_i)
@@ -278,6 +322,15 @@ def _score_defender_target(
         if not cfg.can_place_defender_on_lisiere_status(st_l):
             return 0
         fam, _, _ = SYNERGY_META[tile_id]
+        if cfg.is_v90:
+            if obs.tour >= 7 and fam in (FAMILLE_GARDIEN, FAMILLE_REVE):
+                return 20
+            fam_bonus = 95 if fam == FAMILLE_REVE else (85 if fam == FAMILLE_CROISSANCE else 70)
+            if constructors == 1:
+                return 590 + fam_bonus
+            if drew_sabotage_or_none and obs.tour <= 5:
+                return 410 + fam_bonus
+            return 230 + fam_bonus
         fam_bonus = 95 if fam == FAMILLE_REVE else (85 if fam == FAMILLE_CROISSANCE else 60)
         if constructors == 1:
             return 590 + fam_bonus
@@ -286,6 +339,8 @@ def _score_defender_target(
         return 230 + fam_bonus
 
     if kind == "DEPOT":
+        if cfg.is_v90:
+            return 0
         if obs.campement_sabotage_stock <= 0 or obs.depot_total_occupancy >= CAMPEMENT_CAP:
             return 0
         if obs.tour >= 8:
@@ -309,7 +364,7 @@ def _score_defender_target(
             own_hand.card == CARD_PATRON
             and c_i in (own_hand.d1 or 0, own_hand.d2 or 0)
         )
-        if cfg.is_v81:
+        if cfg.is_v81_or_v90:
             cur_r_defs = obs.reve_activation_defenders(c_i)
             if cur_r_defs >= 2:
                 return 0
@@ -321,6 +376,8 @@ def _score_defender_target(
                 return 220 if obs.player_def1_reve_case(obs.observer_seat) != c_i else 85
             if c_i == 1:
                 return 310
+            if cfg.is_v90 and c_i > (7 - obs.tour + 1):
+                return 175 if own_hits else 95
             return 240 if own_hits else 145
         if (not is_first_defender) and obs.player_def1_reve_case(obs.observer_seat) == c_i:
             return 55
@@ -354,28 +411,41 @@ def _score_oiseau_die_b0(
             if st != MACHINE_STATUS_RETIRED and pos > 0:
                 machines_to_check.append((obs.observer_seat, mt))
 
+    no_blank = cfg.is_v81_or_v90
+    advances = (
+        v9_tactic_advances_towards_heart(obs.v9_active_col_tactic(col_1_6))
+        if cfg.is_v90
+        else col_advances_towards_heart(col_1_6)
+    )
     sc = 0
     for rm, mt in machines_to_check:
         pos_m, st_m = obs.machine_pos_status(rm, mt)
         if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
             continue
-        is_alt_v81 = cfg.is_v81 and obs.machine_has_alteration(rm, mt)
+        is_alt = no_blank and obs.machine_has_alteration(rm, mt)
         res = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, col_1_6, m_type=mt)
         if res is None:
             continue
         tr, tp, seuil, started_dr, t_is_dr = res
-        if (not cfg.is_v81) and mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr, tp) == 0 and not t_is_dr:
-            sc += 180 - (40 if col_advances_towards_heart(col_1_6) and not started_dr else 0)
+        if (not no_blank) and mt == MACHINE_ABATTEUSE and obs.parcel_arbres(tr, tp) == 0 and not t_is_dr:
+            sc += 180 - (40 if advances and not started_dr else 0)
             continue
         if obs.parcel_piege(tr, tp) == PIEGE_ACTIF:
             sc += 120
         elif obs.parcel_defenseurs(tr, tp) + obs.parcel_insectes(tr, tp) >= seuil:
             sc += 110
         else:
-            sc -= 220 if t_is_dr else (45 * obs.parcel_arbres(tr, tp) + 30)
-        if is_alt_v81:
+            patron_cr = (
+                cfg.is_v90
+                and obs.patron_figurine_ray == tr
+                and obs.parcel_arbres(tr, tp) >= 1
+                and not cfg.v90_patron_no_coupe_rase
+            )
+            dr_pen = 240 if cfg.is_v90 else 220
+            sc -= dr_pen if (t_is_dr or patron_cr) else (45 * obs.parcel_arbres(tr, tp) + 30)
+        if is_alt:
             sc += 45
-        elif col_advances_towards_heart(col_1_6) and not started_dr:
+        elif advances and not started_dr:
             sc -= 55
     return sc
 
@@ -428,7 +498,11 @@ class BotB0:
 
         if dtype in (DEC_POSE_DEFENSEUR_1, DEC_POSE_DEFENSEUR_2):
             own_hand = obs.hand_of(obs.observer_seat)
-            drew_sab = (not own_hand.has_card) or (own_hand.card == CARD_SABOTAGE)
+            drew_sab = (
+                (not own_hand.has_card)
+                or (own_hand.card == CARD_SABOTAGE)
+                or (cfg.is_v90 and own_hand.card is not None and is_saboteur_card(own_hand.card))
+            )
             threat_mask, machine_mask = _compute_threat_and_machine_masks(obs, cfg, own_hand)
             is_def1 = dtype == DEC_POSE_DEFENSEUR_1
 
@@ -470,15 +544,23 @@ class BotB0:
 
         if dtype == DEC_MAMMIFERE_DUEL_2:
             if obs.duel_state[0] == DUEL_NONE:
-                for opt in opts:
-                    if isinstance(opt, tuple) and opt[0] == "POSER_DUEL":
-                        return opt
+                if cfg.is_v90:
+                    for opt in opts:
+                        if isinstance(opt, tuple) and opt[0] == "POSER_DUEL" and int(opt[2]) >= 2:
+                            return opt
+                else:
+                    for opt in opts:
+                        if isinstance(opt, tuple) and opt[0] == "POSER_DUEL":
+                            return opt
             for opt in opts:
                 if opt == ("PASSER",) or opt == "PASSER":
                     return opt
             return opts[0]
 
         if dtype == DEC_ORDRE_CONSTRUCTION_3_1:
+            return opts[0]
+
+        if dtype == DEC_CHOIX_GARDIEN_DECLENCHEUR:
             return opts[0]
 
         if dtype == DEC_CHOIX_CASE_GARDIEN:
@@ -621,22 +703,34 @@ class BotB0:
         if dtype == DEC_ACCALMIE_6_1:
             best_acc: Any = ("PASSER",)
             best_sc_a = 0
+            root_pivot = 4 if cfg.is_v90 else 5
             for opt in opts:
                 act = opt[0]
                 if act == "PASSER":
                     continue
-                if act in ("POSER_PIEGE_PERSO", "POSER_CROC"):
+                if act in ("POSER_PIEGE_PERSO", "POSER_CROC", "POSER_PIEGE_R"):
                     r_a, p_a = int(opt[1]), int(opt[2])
-                    sc_a = 120 + 25 * p_a + 20 * obs.parcel_arbres(r_a, p_a)
+                    pat_b = 60 if (cfg.is_v90 and obs.patron_figurine_ray == r_a) else 0
+                    base_trap_sc = 125 if cfg.is_v90 else 120
+                    sc_a = base_trap_sc + 25 * p_a + 20 * obs.parcel_arbres(r_a, p_a) + pat_b
+                elif act == "DEPLACER_PIEGE_R":
+                    sr_a, sp_a, dr_a, dp_a = int(opt[1]), int(opt[2]), int(opt[3]), int(opt[4])
+                    sc_src = 25 * sp_a + 20 * obs.parcel_arbres(sr_a, sp_a)
+                    sc_dst = 25 * dp_a + 20 * obs.parcel_arbres(dr_a, dp_a)
+                    sc_a = 40 + (sc_dst - sc_src) if sc_dst > sc_src + 25 else 0
                 elif act in ("ENRACINER_GARDIEN", "ENRACINER_NID"):
-                    if obs.tour < 5 and not obs.post_early_victory:
-                        sc_a = 95 if act == "ENRACINER_GARDIEN" else 40
+                    if obs.tour < root_pivot and not obs.post_early_victory:
+                        early_g_sc = 115 if cfg.is_v90 else 95
+                        sc_a = early_g_sc if act == "ENRACINER_GARDIEN" else 40
                     else:
                         sl_a = int(opt[1])
                         tid_a, _, _ = obs.lisiere_tile_info(sl_a)
                         motif, _, _ = TILE_REPOUSSE_SPEC[tid_a]
                         cap_a = 2 if motif == "[2]" or motif == "[1+1]" else 1
-                        sc_a = 150 + 40 * cap_a
+                        root_base_sc = 160 if cfg.is_v90 else 150
+                        sc_a = root_base_sc + 40 * cap_a
+                elif act == "INFILTRER_SABOTAGE":
+                    sc_a = 105 if obs.tour <= 4 else (35 if obs.tour == 5 else 0)
                 else:
                     sc_a = 10
                 if sc_a > best_sc_a:
@@ -669,7 +763,11 @@ def score_target_b0(
 ) -> float:
     """Adaptateur TargetScorer isolé exposant le score réflexe B0 d'un siège."""
     own_hand = obs.hand_of(obs.observer_seat)
-    drew_sab = (not own_hand.has_card) or (own_hand.card == CARD_SABOTAGE)
+    drew_sab = (
+        (not own_hand.has_card)
+        or (own_hand.card == CARD_SABOTAGE)
+        or (cfg.is_v90 and own_hand.card is not None and is_saboteur_card(own_hand.card))
+    )
     t_mask, m_mask = _compute_threat_and_machine_masks(obs, cfg, own_hand)
     return float(
         _score_defender_target(
