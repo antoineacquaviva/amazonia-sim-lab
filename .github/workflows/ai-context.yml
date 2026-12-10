@@ -1,0 +1,59 @@
+name: AI Context Snapshot
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ai-context
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish-ai-context:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate repo-context.txt with Repomix and prepend traceability header
+        run: |
+          npx -y repomix
+          TIMESTAMP_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          {
+            echo "<!--"
+            echo "AI Context Snapshot — Traceability Header"
+            echo "Repository : ${GITHUB_REPOSITORY}"
+            echo "Branch     : ${GITHUB_REF_NAME}"
+            echo "Commit SHA : ${GITHUB_SHA}"
+            echo "Generated  : ${TIMESTAMP_UTC}"
+            echo "-->"
+            echo ""
+            cat repo-context.txt
+          } > repo-context.txt.tmp
+          mv repo-context.txt.tmp repo-context.txt
+
+      - name: Publish repo-context.txt to fixed GitHub Release (ai-context)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TIMESTAMP_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          NOTES="Automated AI context snapshot for \`${GITHUB_REPOSITORY}\` (branch \`${GITHUB_REF_NAME}\`, commit \`${GITHUB_SHA}\`, generated at \`${TIMESTAMP_UTC}\`)."
+          if ! gh release view ai-context >/dev/null 2>&1; then
+            gh release create ai-context repo-context.txt \
+              --prerelease \
+              --title "AI Context Snapshot" \
+              --notes "${NOTES}"
+          else
+            gh release upload ai-context repo-context.txt --clobber
+            gh release edit ai-context --notes "${NOTES}"
+          fi
