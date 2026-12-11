@@ -1,5 +1,7 @@
 # GEMINI.md — Boussole Globale `amazonia-sim-lab`
 
+> Mission de nettoyage v9 en cours : la règle `.agents/rules/00-mission-nettoyage-v9.md` prime sur ce fichier, notamment sur la Loi martiale et sur les archives sanctuarisées.
+
 ## Références principales
 - Architecture & cible éditoriale : `docs/PROJECT_CHARTER_V1.md`
 - Source Unique de Vérité active `v9.0` : `docs/sources_v9/regles_coeur_v9_0.md` & `docs/sources_v9/referentiel_evaluation_v9_0.md`
