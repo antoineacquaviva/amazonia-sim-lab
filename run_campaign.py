@@ -1,6 +1,6 @@
 """Commande unique de bout en bout pour exécuter un manifeste `campaigns/<nom>.json`
 sur Cloud Run Jobs / Cloud Batch (`europe-west9`), agréger via DuckDB, publier le bilan
-dans Amazonia Doc Studio (`docs/digests/`) et pousser sur `origin main`.
+(`data/digests_executifs/`, `data/rapports/`) et pousser sur `origin main`.
 
 Usage :
     uv run python run_campaign.py campaigns/<nom>.json
@@ -98,7 +98,7 @@ from engine.telemetry import (
     OCKHAM_COUNT_FIELDS,
     REVEIL_ANATOMY_FIELDS,
 )
-from scripts_cloud.studio_paths import find_gcloud
+from scripts_cloud.tool_paths import find_gcloud
 
 REGION: str = "europe-west9"
 BUCKET_NAME: str = "amazonia-sim-runs"
@@ -117,24 +117,23 @@ _IGNORED_DIR_NAMES: frozenset[str] = frozenset({"__pycache__", ".pytest_cache", 
 _IGNORED_FILE_SUFFIXES: frozenset[str] = frozenset({".pyc", ".pyo", ".pyd"})
 CLOUD_RUN_JOB_NAME: str = "amazonia-campaign"
 BATCH_THRESHOLD_GAMES: int = 50_000
-DOCS_DIGESTS_DIR: Path = ROOT / "docs" / "digests"
-DOCS_DIGESTS_INDEX: Path = DOCS_DIGESTS_DIR / "index.json"
-DOCS_RAPPORTS_DIR: Path = ROOT / "docs" / "rapports"
-DOCS_TRACES_DIR: Path = ROOT / "docs" / "traces"
+DIGESTS_EXECUTIFS_DIR: Path = ROOT / "data" / "digests_executifs"
+RAPPORTS_DIR: Path = ROOT / "data" / "rapports"
+TRACES_DIR: Path = ROOT / "data" / "traces"
 DATA_DIGESTS_DIR: Path = ROOT / "data" / "digests"
 EXPORTS_IA_DIR: Path = ROOT / "exports_ia"
-_DEFAULT_DOCS_RAPPORTS_DIR: Path = DOCS_RAPPORTS_DIR
-_DEFAULT_DOCS_TRACES_DIR: Path = DOCS_TRACES_DIR
+_DEFAULT_RAPPORTS_DIR: Path = RAPPORTS_DIR
+_DEFAULT_TRACES_DIR: Path = TRACES_DIR
 _DEFAULT_DATA_DIGESTS_DIR: Path = DATA_DIGESTS_DIR
 _DEFAULT_EXPORTS_IA_DIR: Path = EXPORTS_IA_DIR
 
 
 def _resolve_rapports_dir() -> Path:
-    return DOCS_RAPPORTS_DIR if DOCS_RAPPORTS_DIR != _DEFAULT_DOCS_RAPPORTS_DIR else ROOT / "docs" / "rapports"
+    return RAPPORTS_DIR if RAPPORTS_DIR != _DEFAULT_RAPPORTS_DIR else ROOT / "data" / "rapports"
 
 
 def _resolve_traces_dir() -> Path:
-    return DOCS_TRACES_DIR if DOCS_TRACES_DIR != _DEFAULT_DOCS_TRACES_DIR else ROOT / "docs" / "traces"
+    return TRACES_DIR if TRACES_DIR != _DEFAULT_TRACES_DIR else ROOT / "data" / "traces"
 
 
 def _resolve_data_digests_dir() -> Path | None:
@@ -5364,7 +5363,7 @@ def publish_campaign_markdown_report(
     manifest: dict[str, Any],
     report_title: str | None = None,
 ) -> Path:
-    """Écrit le rapport Markdown lisible complet dans `docs/rapports/rapport_<nom>.md` (UTF-8 sans BOM, LF)."""
+    """Écrit le rapport Markdown lisible complet dans `data/rapports/rapport_<nom>.md` (UTF-8 sans BOM, LF)."""
     rep_cfg = manifest.get("report_output") if isinstance(manifest.get("report_output"), dict) else {}
     custom_md = rep_cfg.get("markdown_path") if isinstance(rep_cfg, dict) else None
     if custom_md:
@@ -5385,10 +5384,10 @@ def publish_to_studio_digests(
     digest_path: Path,
     digest: dict[str, Any],
     manifest: dict[str, Any],
-) -> tuple[Path, Path]:
-    """Publie le digest exécutif léger (< 35 Ko) dans `docs/digests/`, le rapport Markdown dans `docs/rapports/`, et met à jour `docs/digests/index.json`."""
-    DOCS_DIGESTS_DIR.mkdir(parents=True, exist_ok=True)
-    target_digest_path = DOCS_DIGESTS_DIR / digest_path.name
+) -> Path:
+    """Publie le digest exécutif léger (< 35 Ko) dans `data/digests_executifs/` et le rapport Markdown dans `data/rapports/`."""
+    DIGESTS_EXECUTIFS_DIR.mkdir(parents=True, exist_ok=True)
+    target_digest_path = DIGESTS_EXECUTIFS_DIR / digest_path.name
 
     try:
         full_rel = digest_path.resolve().relative_to(ROOT.resolve()).as_posix()
@@ -5423,55 +5422,7 @@ def publish_to_studio_digests(
         compact_exec = json.dumps(exec_digest, separators=(",", ":"), ensure_ascii=False) + "\n"
         target_digest_path.write_text(compact_exec, encoding="utf-8", newline="\n")
 
-    total_games = int(digest.get("totals", {}).get("total_games", 0))
-    desc = str(manifest.get("description", "")).strip()
-    base_label = desc if desc else campaign_name
-    label = f"{base_label} ({total_games} parties)"
-    exec_sum = exec_digest.get("executive_summary") or {}
-    al_counts = exec_sum.get("alerts_counts") or {}
-
-    new_entry: dict[str, Any] = {
-        "id": campaign_name,
-        "label": label,
-        "file": target_digest_path.name,
-        "campaign": campaign_name,
-        "generated_at_utc": str(digest.get("generated_at_utc", "")),
-        "total_games": total_games,
-        "verdict": str(exec_sum.get("verdict", "SAIN")),
-        "alerts_danger": int(al_counts.get("danger", 0)),
-        "alerts_warn": int(al_counts.get("warn", 0)),
-        "report_md": report_rel,
-    }
-    if digest.get("traces_jsonl_path"):
-        new_entry["traces_jsonl"] = str(digest["traces_jsonl_path"])
-
-    _upsert_digest_index_entry(DOCS_DIGESTS_INDEX, new_entry)
-    return target_digest_path, DOCS_DIGESTS_INDEX
-
-
-def _upsert_digest_index_entry(index_path: Path, new_entry: dict[str, Any]) -> None:
-    """Insère ou met à jour de manière idempotente `new_entry` en tête de `docs/digests/index.json`."""
-    if index_path.exists():
-        index_data = json.loads(index_path.read_text(encoding="utf-8"))
-        existing = list(index_data.get("digests", []))
-    else:
-        index_data = {"schema_version": "1.0", "digests": []}
-        existing = []
-    entry_id = str(new_entry.get("id", ""))
-    entry_file = str(new_entry.get("file", ""))
-    filtered = [
-        item
-        for item in existing
-        if str(item.get("id", "")) != entry_id and str(item.get("file", "")) != entry_file
-    ]
-    index_data["schema_version"] = str(index_data.get("schema_version", "1.0"))
-    index_data["digests"] = [dict(new_entry), *filtered]
-    index_path.parent.mkdir(parents=True, exist_ok=True)
-    index_path.write_text(
-        json.dumps(index_data, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+    return target_digest_path
 
 
 def git_commit_and_push(
@@ -5480,7 +5431,7 @@ def git_commit_and_push(
     total_games: int,
     paths_to_stage: list[Path],
 ) -> None:
-    """Exécute `git add`, `git commit` et `git push origin main` avec gestion de concurrence sur `index.json`."""
+    """Exécute `git add`, `git commit` et `git push origin <branche>`."""
     rel_paths: list[str] = []
     for p in paths_to_stage:
         resolved = p.resolve()
@@ -5490,19 +5441,6 @@ def git_commit_and_push(
                 rel_paths.append(rel)
         except ValueError:
             continue
-
-    own_index_entries: list[dict[str, Any]] = []
-    if DOCS_DIGESTS_INDEX.exists():
-        try:
-            idx_obj = json.loads(DOCS_DIGESTS_INDEX.read_text(encoding="utf-8"))
-            for item in idx_obj.get("digests") or ():
-                if not isinstance(item, dict):
-                    continue
-                item_id = str(item.get("id", ""))
-                if item_id == campaign_name or item_id.startswith(f"{campaign_name}__"):
-                    own_index_entries.append(dict(item))
-        except (OSError, json.JSONDecodeError):
-            own_index_entries = []
 
     _run(["git", "add", *rel_paths])
     diff_check = _run(["git", "diff", "--cached", "--quiet"], check=False)
@@ -5514,7 +5452,6 @@ def git_commit_and_push(
     _run(["git", "commit", "-m", commit_msg])
     branch_res = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"], capture=True)
     target_branch = (branch_res.stdout or "").strip() or "main"
-    idx_rel = DOCS_DIGESTS_INDEX.relative_to(ROOT).as_posix()
 
     for attempt in range(6):
         push_res = _run(["git", "push", "origin", target_branch], check=False, capture=True)
@@ -5532,24 +5469,6 @@ def git_commit_and_push(
             capture=True,
         )
         if reb_res.returncode != 0:
-            if own_index_entries:
-                remote_idx = _run(
-                    ["git", "show", f"origin/{target_branch}:{idx_rel}"],
-                    check=False,
-                    capture=True,
-                )
-                if remote_idx.returncode == 0 and remote_idx.stdout:
-                    DOCS_DIGESTS_INDEX.write_text(remote_idx.stdout, encoding="utf-8", newline="\n")
-                    for entry in reversed(own_index_entries):
-                        _upsert_digest_index_entry(DOCS_DIGESTS_INDEX, entry)
-                    _run(["git", "add", idx_rel])
-                    cont_res = _run(
-                        ["git", "-c", "core.editor=true", "rebase", "--continue"],
-                        check=False,
-                        capture=True,
-                    )
-                    if cont_res.returncode == 0:
-                        continue
             _run(["git", "rebase", "--abort"], check=False)
             raise RuntimeError(f"Conflit git rebase origin/{target_branch} non résolu automatiquement.")
 
@@ -5808,8 +5727,8 @@ def _execute_single_campaign(
     )
     print(f"Digest complet généré : {digest_path.relative_to(ROOT).as_posix()} ({digest_path.stat().st_size} octets)")
 
-    # 6. Publication digest exécutif (< 35 Ko) dans docs/digests/ + rapport Markdown dans docs/rapports/
-    studio_digest_path, studio_index_path = publish_to_studio_digests(
+    # 6. Publication digest exécutif (< 35 Ko) dans data/digests_executifs/ + rapport Markdown dans data/rapports/
+    exec_digest_path = publish_to_studio_digests(
         campaign_name=campaign_name,
         digest_path=digest_path,
         digest=final_digest,
@@ -5825,19 +5744,17 @@ def _execute_single_campaign(
         report_md_path = _resolve_rapports_dir() / f"rapport_{campaign_name}.md"
 
     print(
-        f"Digest exécutif Studio : {studio_digest_path.relative_to(ROOT).as_posix()} "
-        f"({studio_digest_path.stat().st_size} octets)"
+        f"Digest exécutif : {exec_digest_path.relative_to(ROOT).as_posix()} "
+        f"({exec_digest_path.stat().st_size} octets)"
     )
     if report_md_path.exists():
         print(f"Rapport Markdown : {report_md_path.relative_to(ROOT).as_posix()}")
-    print(f"Index Studio mis à jour : {studio_index_path.relative_to(ROOT).as_posix()}")
 
     paths_to_stage: list[Path] = [
         manifest_path,
         digest_path,
         prompt_path,
-        studio_digest_path,
-        studio_index_path,
+        exec_digest_path,
     ]
     if report_md_path.exists():
         paths_to_stage.append(report_md_path)
@@ -5881,7 +5798,7 @@ def _execute_single_campaign(
             total_games=int(final_digest["totals"]["total_games"]),
             paths_to_stage=paths_to_stage,
         )
-        print("Publication GitHub Pages poussée sur origin main.")
+        print("Résultats de campagne poussés sur origin main.")
     elif skip_git_push is None:
         print("Option --skip-git-push active : commit/push ignorés.")
 
@@ -5890,8 +5807,7 @@ def _execute_single_campaign(
         "run_id": run_id,
         "digest_path": digest_path,
         "prompt_path": prompt_path,
-        "studio_digest_path": studio_digest_path,
-        "studio_index_path": studio_index_path,
+        "exec_digest_path": exec_digest_path,
         "report_md_path": report_md_path,
         "traces_jsonl_path": traces_rel,
         "digest": final_digest,
@@ -6236,7 +6152,7 @@ def _execute_campaign_suite(
 
     if has_merged_modular:
         master_extra["modular_study"] = merged_modular
-        # Enrichir `tile_metrics` pour l'affichage direct dans Amazonia Doc Studio (cartes 30 tuiles)
+        # Enrichir `tile_metrics` (métriques synthétiques des 30 tuiles)
         sve_m = merged_modular.get("solo_vs_ecosystem") or {}
         if sve_m:
             studio_tm: dict[str, dict[str, Any]] = {}
@@ -6327,7 +6243,7 @@ def _execute_campaign_suite(
         legacy_data_copy=False,
         warn_budget=False,
     )
-    studio_master_digest, studio_index_path = publish_to_studio_digests(
+    exec_master_digest = publish_to_studio_digests(
         campaign_name=suite_name,
         digest_path=master_digest_path,
         digest=master_digest,
@@ -6335,7 +6251,7 @@ def _execute_campaign_suite(
     )
     master_report_path = _resolve_rapports_dir() / f"rapport_{suite_name}.md"
     all_paths_to_stage.extend(
-        [master_digest_path, master_prompt_path, studio_master_digest, studio_index_path]
+        [master_digest_path, master_prompt_path, exec_master_digest]
     )
     if master_report_path.exists():
         all_paths_to_stage.append(master_report_path)
@@ -6371,7 +6287,7 @@ def _execute_campaign_suite(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Exécute un manifeste campaigns/<nom>.json (ou campaign_suite) -> DuckDB -> Studio -> Rapport Markdown."
+        description="Exécute un manifeste campaigns/<nom>.json (ou campaign_suite) -> DuckDB -> Digest exécutif -> Rapport Markdown."
     )
     parser.add_argument(
         "manifest",

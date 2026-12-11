@@ -8,8 +8,7 @@ Fournit :
    des parties remarquables (effondrement, meilleur score, Sommeil éclair, Éveil, cascade,
    Tour 8 serré, écart B3 vs B2).
 3. `extract_remarkable_traces_jsonl` : rejoue déterministiquement les K parties retenues et
-   exporte un fichier JSONL `human_trace_1.0` directement ouvrable dans `docs/human_logger.html`
-   et validé par `bots/human_eval.py`.
+   exporte un fichier JSONL `human_trace_1.0` validé par `bots/human_eval.py`.
 """
 
 from __future__ import annotations

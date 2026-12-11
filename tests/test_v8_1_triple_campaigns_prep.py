@@ -30,7 +30,6 @@ from campaigns.v81_simplicity_audit import (
     summarize_simplicity_audit_from_db_rows,
 )
 from campaigns.worker_main import resolve_manifest_plan
-from run_campaign import _upsert_digest_index_entry
 from scripts_cloud.publish_digest import publish_campaign_digest
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -240,30 +239,6 @@ def test_triple_manifests_plan_and_estimates() -> None:
         plan = resolve_manifest_plan(doc)
         est = estimate_campaign_cost_and_duration(plan, backend="local", tasks=4, workers=2)
         assert est["effective_total_games"] > est["total_games"]
-
-
-def test_concurrent_digest_index_upsert_idempotent(tmp_path: Path) -> None:
-    idx_path = tmp_path / "index.json"
-    _upsert_digest_index_entry(
-        idx_path,
-        {"id": "camp_1", "file": "digest_camp_1.json", "total_games": 100},
-    )
-    _upsert_digest_index_entry(
-        idx_path,
-        {"id": "camp_2", "file": "digest_camp_2.json", "total_games": 200},
-    )
-    _upsert_digest_index_entry(
-        idx_path,
-        {"id": "camp_3", "file": "digest_camp_3.json", "total_games": 300},
-    )
-    _upsert_digest_index_entry(
-        idx_path,
-        {"id": "camp_2", "file": "digest_camp_2.json", "total_games": 222},
-    )
-    obj = json.loads(idx_path.read_text(encoding="utf-8"))
-    ids = [d["id"] for d in obj["digests"]]
-    assert ids == ["camp_2", "camp_3", "camp_1"]
-    assert obj["digests"][0]["total_games"] == 222
 
 
 def test_google_drive_disabled_by_default_and_ai_bundle_complete(tmp_path: Path) -> None:

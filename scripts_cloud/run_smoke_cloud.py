@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts_cloud.studio_paths import find_gcloud
+from scripts_cloud.tool_paths import find_gcloud
 
 REGION = "europe-west9"
 IMAGE_URI = "europe-west9-docker.pkg.dev/amazonia-sim/sim-workers/worker-pypy:latest"

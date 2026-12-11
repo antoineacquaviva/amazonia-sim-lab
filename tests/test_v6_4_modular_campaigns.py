@@ -338,7 +338,7 @@ def test_v64_ockham_recorder_zero_delta_and_false_dilemma_detection() -> None:
 
 
 def test_remarkable_traces_export_roundtrip_human_trace_1_0(tmp_path: Path) -> None:
-    """L'export des parties remarquables produit un JSONL human_trace_1.0 valide pour human_logger.html."""
+    """L'export des parties remarquables produit un JSONL human_trace_1.0 valide et relisible."""
     profs = build_tile_profiles_from_active_subset(CANONICAL_30_TILES)
     tracker = RemarkableBookmarkTracker()
     for rep in range(3):
@@ -573,16 +573,12 @@ def test_end_to_end_local_modular_study_and_campaign_suite(
     puis une campaign_suite à 2 étapes avec reprise --resume-run-id (zéro appel Cloud).
     """
     digests_dir = tmp_path / "data" / "digests"
-    docs_digests_dir = tmp_path / "docs" / "digests"
-    docs_index = docs_digests_dir / "index.json"
+    exec_digests_dir = tmp_path / "data" / "digests_executifs"
     (tmp_path / "data").mkdir(parents=True, exist_ok=True)
-    docs_digests_dir.mkdir(parents=True, exist_ok=True)
-    docs_index.write_text(json.dumps({"schema_version": "1.0", "digests": []}) + "\n", encoding="utf-8")
 
     monkeypatch.setattr(db_mod, "DEFAULT_DIGESTS_DIR", digests_dir)
     monkeypatch.setattr(db_mod, "ROOT", tmp_path)
-    monkeypatch.setattr(rc_mod, "DOCS_DIGESTS_DIR", docs_digests_dir)
-    monkeypatch.setattr(rc_mod, "DOCS_DIGESTS_INDEX", docs_index)
+    monkeypatch.setattr(rc_mod, "DIGESTS_EXECUTIFS_DIR", exec_digests_dir)
     monkeypatch.setattr(rc_mod, "ROOT", tmp_path)
 
     # A. Campagne modulaire locale combinant EDGE_2X2 (1 lisière), B2 + B3, Ockham & Traces
@@ -617,15 +613,15 @@ def test_end_to_end_local_modular_study_and_campaign_suite(
     rc1 = rc_mod.main([str(mod_path), "--backend", "local", "--skip-git-push"])
     assert rc1 == 0
 
-    studio_digest = docs_digests_dir / "digest_e2e_mod_edge_mr.json"
-    report_md = tmp_path / "docs" / "rapports" / "rapport_e2e_mod_edge_mr.md"
-    traces_jsonl = tmp_path / "docs" / "traces" / "traces_e2e_mod_edge_mr.jsonl"
-    assert studio_digest.exists()
-    assert studio_digest.stat().st_size < 35_000
+    exec_digest = exec_digests_dir / "digest_e2e_mod_edge_mr.json"
+    report_md = tmp_path / "data" / "rapports" / "rapport_e2e_mod_edge_mr.md"
+    traces_jsonl = tmp_path / "data" / "traces" / "traces_e2e_mod_edge_mr.jsonl"
+    assert exec_digest.exists()
+    assert exec_digest.stat().st_size < 35_000
     assert report_md.exists()
     assert traces_jsonl.exists()
 
-    d_exec = json.loads(studio_digest.read_text(encoding="utf-8"))
+    d_exec = json.loads(exec_digest.read_text(encoding="utf-8"))
     assert "modular_study" in d_exec
     assert "M_R" in d_exec["modular_study"]["edges_2x2"]
     assert "b3_degenerate_audit" in d_exec and d_exec["b3_degenerate_audit"]["enabled"]
@@ -675,8 +671,8 @@ def test_end_to_end_local_modular_study_and_campaign_suite(
         [str(suite_path), "--backend", "local", "--resume-run-id", "suite_fixed_id", "--skip-git-push"]
     )
     assert rc2 == 0
-    master_digest_p = docs_digests_dir / "digest_e2e_suite_v6_4.json"
-    master_report_p = tmp_path / "docs" / "rapports" / "rapport_e2e_suite_v6_4.md"
+    master_digest_p = exec_digests_dir / "digest_e2e_suite_v6_4.json"
+    master_report_p = tmp_path / "data" / "rapports" / "rapport_e2e_suite_v6_4.md"
     assert master_digest_p.exists() and master_digest_p.stat().st_size < 35_000
     assert master_report_p.exists()
     master_d = json.loads(master_digest_p.read_text(encoding="utf-8"))

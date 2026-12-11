@@ -161,8 +161,7 @@ def build_active_core_rules(
 
     Contient :
     - `version`, `source_studio_version`, `kernel_runtime_status` et `spec_bundle_sha256`,
-    - `studio_sha256` (empreintes SHA-256 des sources Studio JSON & JS),
-    - `chassis_canonique` (dérivé de `contracts/rules_canon_v6_2.json`),
+    - `chassis_canonique` (dérivé des contrats SSOT v9.0),
     - `tactiques` (`T1..T6` Réglette fixe à bandelette d'Acte réversible),
     - `machine_damage_rules` et `machine_deck_rules`,
     - `spec_formelle` (Étapes 1 à 6 issues dynamiquement de `etapes_tour` et `step_arbitrages_map`).
@@ -179,13 +178,6 @@ def build_active_core_rules(
         spec_bundle = dict(json.loads(raw_bundle.decode("utf-8")))
 
     meta = spec_bundle.get("meta", {})
-    raw_sha = meta.get("studio_sha256", {})
-    studio_sha256: dict[str, str] = {}
-    for fname, info in raw_sha.items():
-        if isinstance(info, dict) and "sha256" in info:
-            studio_sha256[str(fname)] = str(info["sha256"])
-        else:
-            studio_sha256[str(fname)] = str(info)
 
     sf = spec_bundle.get("spec_formelle_v6_0") or {}
     av: dict[str, str] = dict(sf.get("arbitrages_valides", {}))
@@ -257,7 +249,6 @@ def build_active_core_rules(
         "kernel_runtime_status": str(meta.get("kernel_runtime_status", "SEALED_V6_1_PENDING_CHANTIER_4")),
         "spec_bundle_sha256": bundle_sha256,
         "bot_code_fingerprint": compute_bots_code_fingerprint(),
-        "studio_sha256": studio_sha256,
         "chassis_canonique": chassis_canonique,
         "tactiques": list(spec_bundle.get("tactiques", [])),
         "machine_damage_rules": dict(spec_bundle.get("machine_damage_rules", {})),

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import math
-import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -37,9 +36,6 @@ from engine.telemetry import TelemetryTracker
 from run_campaign import aggregate_campaign_duckdb, run_pilot_sample_size_estimation
 
 ROOT = Path(__file__).resolve().parent.parent
-STUDIO_INDEX = ROOT / "docs" / "index.html"
-STUDIO_DATA = ROOT / "docs" / "data" / "amazonia_data_v6_0.js"
-STUDIO_LIVRET = ROOT / "docs" / "data" / "livret_v6_0.js"
 
 
 # ---------------------------------------------------------------------------
@@ -359,108 +355,3 @@ def test_pilot_sample_size_estimator_runs_locally() -> None:
     g_est = res["estimates"][0]["global"]
     assert g_est["n_pilot_pairs"] == 6
     assert g_est["required_pairs_ci95"] >= 10
-
-
-# ---------------------------------------------------------------------------
-# 4. Studio docs/index.html : affichage A/B apparié + masquage si < 1 act./partie
-# ---------------------------------------------------------------------------
-
-
-_NODE_AB_STUDIO_HARNESS = r"""
-const fs = require('fs');
-const vm = require('vm');
-
-const [indexPath, dataPath, livretPath] = process.argv.slice(1);
-const html = fs.readFileSync(indexPath, 'utf8');
-const dataJs = fs.readFileSync(dataPath, 'utf8');
-const livretJs = fs.readFileSync(livretPath, 'utf8');
-
-const m = html.match(/<script>(?!\s*tailwind)([\s\S]*?)<\/script>/g);
-if (!m || m.length === 0) throw new Error('Script principal introuvable dans docs/index.html');
-const appScript = m[m.length - 1].replace(/^<script>/, '').replace(/<\/script>$/, '');
-
-const sandbox = {
-  console,
-  window: {},
-  document: {
-    getElementById: () => null,
-    querySelector: () => null,
-    querySelectorAll: () => [],
-    addEventListener: () => {},
-    createElement: () => ({ style: {}, classList: { add() {}, remove() {}, contains: () => false } }),
-  },
-  navigator: {},
-  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-  fetch: () => Promise.reject(new Error('no fetch in unit test')),
-  setTimeout,
-  clearTimeout,
-};
-sandbox.window = sandbox;
-vm.createContext(sandbox);
-new vm.Script(dataJs).runInContext(sandbox);
-new vm.Script(livretJs).runInContext(sandbox);
-new vm.Script(appScript).runInContext(sandbox);
-
-const syntheticDigest = {
-  campaign: 'test_ab_studio',
-  totals: { total_games: 120 },
-  tile_metrics: {
-    'G1:A': {
-      slot: 'G1',
-      profile: 'A',
-      ref_profile: 'NEUTRE',
-      protocol: 'PAIRED_AB_ACTIVE_VS_NEUTRE',
-      ab_effect_estimable: true,
-      n_pairs: 80,
-      mean_delta_ratio: 0.025,
-      ci95_low: 0.011,
-      ci95_high: 0.039,
-      activations_per_game: 1.65,
-      low_activation_lt1: false,
-      significant: true,
-    },
-    'G2:A': {
-      slot: 'G2',
-      profile: 'A',
-      ref_profile: 'NEUTRE',
-      protocol: 'PAIRED_AB_ACTIVE_VS_NEUTRE',
-      ab_effect_estimable: true,
-      n_pairs: 80,
-      mean_delta_ratio: 0.018,
-      ci95_low: -0.005,
-      ci95_high: 0.041,
-      activations_per_game: 0.42,
-      low_activation_lt1: true,
-      significant: false,
-    },
-  },
-};
-
-sandbox.__D = syntheticDigest;
-vm.runInContext('state.activeDigest = __D; state.digestIndex = buildDigestIndex(__D);', sandbox);
-const htmlG1 = vm.runInContext('renderSlotDigestFooter("G1", ["A"]);', sandbox);
-const htmlG2 = vm.runInContext('renderSlotDigestFooter("G2", ["A"]);', sandbox);
-const promptPrefix = vm.runInContext('DIGEST_GEMINI_PROMPT_PREFIX;', sandbox);
-
-if (!htmlG1.includes('+2.50 pts') || !htmlG1.includes('IC95') || !htmlG1.includes('1.65 act./partie')) {
-  throw new Error('G1 (>=1 act/partie) doit afficher delta A/B et IC95 : ' + htmlG1);
-}
-if (htmlG2.includes('+1.80 pts') || !htmlG2.includes('masqué') || !htmlG2.includes('non significatif')) {
-  throw new Error('G2 (<1 act/partie) doit masquer le delta et signaler non significatif : ' + htmlG2);
-}
-if (!promptPrefix.includes('intervalles de confiance à 95 %')) {
-  throw new Error('DIGEST_GEMINI_PROMPT_PREFIX doit exiger la citation des IC95');
-}
-console.log(JSON.stringify({ ok: true }));
-"""
-
-
-def test_studio_renders_paired_ab_and_hides_low_activation_tiles() -> None:
-    proc = subprocess.run(
-        ["node", "-e", _NODE_AB_STUDIO_HARNESS, str(STUDIO_INDEX), str(STUDIO_DATA), str(STUDIO_LIVRET)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc.returncode == 0, f"Échec harness Studio A/B:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}"

@@ -25,9 +25,7 @@ from scripts_cloud.publish_digest import (
 def test_canonical_v6_2_active_core_rules() -> None:
     core = build_active_core_rules()
     assert core["version"] == "9.0.0"
-    assert "catalog_v9_0.json" in core["studio_sha256"]
-    assert "spec_formelle_v9_0.json" in core["studio_sha256"]
-    assert "livret_v6_0.js" in core["studio_sha256"]
+    assert "studio_sha256" not in core
     cc = core["chassis_canonique"]
     assert cc["profil_piste"] == "P5_12233"
     assert cc["dotation_arbres"] == [1, 2, 2, 3, 3]

@@ -2346,7 +2346,7 @@ def summarize_agency_study_from_rows(rows: Sequence[dict[str, Any]]) -> dict[str
 
 
 def compact_agency_for_executive_digest(ag_block: dict[str, Any]) -> dict[str, Any]:
-    """Produit le résumé exécutif compact (`< 5 Ko`) pour `docs/digests/digest_<nom>.json`."""
+    """Produit le résumé exécutif compact (`< 5 Ko`) pour `data/digests_executifs/digest_<nom>.json`."""
     gp = ag_block.get("global_palette") or {}
     ga = ag_block.get("global_agency") or {}
     by_p_compact: dict[str, Any] = {}
@@ -2510,7 +2510,7 @@ def extract_remarkable_agency_twins_jsonl(
 
 
 # ---------------------------------------------------------------------------
-# Rendu Markdown lisible pour `docs/rapports/rapport_<nom>.md`
+# Rendu Markdown lisible pour `data/rapports/rapport_<nom>.md`
 # ---------------------------------------------------------------------------
 
 

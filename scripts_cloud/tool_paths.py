@@ -9,38 +9,7 @@ from pathlib import Path
 __all__ = (
     "find_gcloud",
     "find_uv",
-    "resolve_studio_dir",
 )
-
-
-def resolve_studio_dir(repo_root: Path) -> Path:
-    """Localise Amazonia Doc Studio de façon portable Windows / Ubuntu.
-
-    Ordre de priorité :
-    1. Variable d'environnement `AMAZONIA_STUDIO_DIR` (si définie) ;
-    2. `docs/` intégré directement dans ce dépôt (si `docs/data/catalog_v6_0.json` existe) ;
-    3. `../amazonia-doc-studio` à côté de ce dépôt ;
-    4. `~/dev/amazonia-doc-studio` (convention Ubuntu) ;
-    5. `~/Dev/Jeu/amazonia-doc-studio` (convention Windows).
-    """
-    env_override = os.environ.get("AMAZONIA_STUDIO_DIR", "").strip()
-    if env_override:
-        return Path(env_override).expanduser().resolve()
-
-    integrated_docs = repo_root.resolve() / "docs"
-    if (integrated_docs / "data" / "catalog_v6_0.json").exists():
-        return integrated_docs
-
-    home = Path.home()
-    candidates = (
-        repo_root.resolve().parent / "amazonia-doc-studio",
-        home / "dev" / "amazonia-doc-studio",
-        home / "Dev" / "Jeu" / "amazonia-doc-studio",
-    )
-    for cand in candidates:
-        if cand.exists():
-            return cand
-    return integrated_docs
 
 
 def find_uv() -> str:

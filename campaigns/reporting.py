@@ -4,8 +4,8 @@
 Produit :
 1. `format_campaign_quote_5_lines` : devis auteur clair en 5 lignes avant lancement Cloud Batch Spot.
 2. `generate_balancing_alerts` : détection automatique d'anomalies d'équilibrage (lisible nativement par `docs/index.html`).
-3. `build_executive_digest` : digest exécutif léger (< 35 Ko) pour `docs/digests/`.
-4. `render_campaign_markdown_report` : rapport Markdown complet et lisible pour `docs/rapports/`.
+3. `build_executive_digest` : digest exécutif léger (< 35 Ko) pour `data/digests_executifs/`.
+4. `render_campaign_markdown_report` : rapport Markdown complet et lisible pour `data/rapports/`.
 """
 
 from __future__ import annotations
@@ -683,7 +683,7 @@ def build_executive_digest(
     report_markdown_path: str | None = None,
     traces_jsonl_path: str | None = None,
 ) -> dict[str, Any]:
-    """Produit le digest exécutif léger (< 35 Ko) avec alertes automatiques pour `docs/digests/`."""
+    """Produit le digest exécutif léger (< 35 Ko) avec alertes automatiques pour `data/digests_executifs/`."""
     enriched = dict(full_digest)
     alerts = generate_balancing_alerts(enriched)
     enriched["alerts"] = alerts
@@ -1167,7 +1167,7 @@ def build_executive_digest(
                 }
             exec_d["modular_study"] = ms_compact
 
-    # Inclusion prioritaire de `tile_metrics` compact pour les badges 30 tuiles dans Amazonia Doc Studio
+    # Inclusion prioritaire de `tile_metrics` compact (métriques synthétiques des 30 tuiles)
     if "tile_metrics" in enriched and isinstance(enriched["tile_metrics"], dict) and enriched["tile_metrics"]:
         compact_tm = {
             k: {
@@ -1582,7 +1582,7 @@ def render_campaign_markdown_report(
     *,
     report_title: str | None = None,
 ) -> str:
-    """Génère un rapport Markdown complet, structuré et directement lisible dans `docs/rapports/`."""
+    """Génère un rapport Markdown complet, structuré et directement lisible dans `data/rapports/`."""
     campaign = str(digest.get("campaign", "campagne_v6_4"))
     title = report_title or f"Rapport d'analyse — `{campaign}`"
     gen_at = str(digest.get("generated_at_utc", ""))
@@ -1600,7 +1600,7 @@ def render_campaign_markdown_report(
         f"- **Tables** : `{plan.get('table_selection', 'BALANCED_CIRCLES')}` (`{plan.get('player_counts', [])}`) | **Bots** : `{', '.join(plan.get('bots', ())) or plan.get('bot', '?')}`",
     ]
     if digest.get("traces_jsonl_path"):
-        lines.append(f"- **Parties remarquables (`human_trace_1.0`)** : `{digest['traces_jsonl_path']}` (ouvrable dans `docs/human_logger.html`)")
+        lines.append(f"- **Parties remarquables (`human_trace_1.0`)** : `{digest['traces_jsonl_path']}` (fichier JSONL `human_trace_1.0`)")
     if digest.get("full_digest_path"):
         lines.append(f"- **Digest complet (données brutes)** : `{digest['full_digest_path']}`")
     lines.append("")

@@ -3301,7 +3301,7 @@ def render_twin_witness_dossier_markdown(
         "- **`C2` (Coordination muette Réflexion / Définitif — Jeu réel `v7.4`)** : chacun voit son paravent et coordonne ses poses via l'ordre d'urgence et les réajustements silencieux entre *Réflexion* et *Définitif*.",
         "- **`B` (Plafond à paravents ouverts)** : toute la table voit d'emblée tous les paravents dès le début de l'Étape 2.",
         "",
-        f"- **Traces interactives (`human_trace_1.0`)** : `{twin_traces.get('path', '')}` (`{twin_traces.get('n_decisions', 0)}` décisions ouvrables dans `docs/human_logger.html`)",
+        f"- **Traces (`human_trace_1.0`)** : `{twin_traces.get('path', '')}` (`{twin_traces.get('n_decisions', 0)}` décisions exportées au format JSONL `human_trace_1.0`)",
         "",
     ]
 
@@ -3450,7 +3450,7 @@ def compact_coordination_for_executive_digest(
     *,
     twin_traces: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Version compacte (< 19 Ko) pour `docs/digests/digest_*.json` (budget strict < 35 Ko),
+    """Version compacte (< 19 Ko) pour `data/digests_executifs/digest_*.json` (budget strict < 35 Ko),
     préservant intégralement l'entonnoir, les IC 95 % (moyenne & queue CVaR 20 %), les séparations
     de variance, les contrôles scientifiques, les observables causaux et les classements de cercles."""
 

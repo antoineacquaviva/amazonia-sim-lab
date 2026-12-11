@@ -51,8 +51,6 @@
       "**/panels/panel_*.json",
       "**/COMPARATIF_*.md",
       "docs/panel_canon_*.md",
-      "docs/data/*_data.js",
-      "docs/data/amazonia_data_*.js",
       "**/catalog_v*.json",
       "**/spec_formelle_v*.json"
     ]

@@ -31,7 +31,7 @@ from campaigns.digest_builder import (
     build_mobile_one_tap_html,
     write_digest_and_prompt_files,
 )
-from scripts_cloud.studio_paths import find_gcloud
+from scripts_cloud.tool_paths import find_gcloud
 
 __all__ = (
     "DRIVE_FOLDER_NAME",

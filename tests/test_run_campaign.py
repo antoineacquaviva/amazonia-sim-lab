@@ -60,7 +60,7 @@ def test_resolve_manifest_plan_cartesian_and_totals() -> None:
     assert plan["tested_tiles"] == (("G7", "A"), ("G7", "NEUTRE"))
 
 
-def test_local_manifest_worker_duckdb_and_studio_index(
+def test_local_manifest_worker_duckdb_and_exec_digest(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     manifest = _sample_manifest()
@@ -84,33 +84,12 @@ def test_local_manifest_worker_duckdb_and_studio_index(
     import campaigns.digest_builder as db_mod
 
     digests_dir = tmp_path / "data_digests"
-    docs_digests_dir = tmp_path / "docs_digests"
-    docs_digests_dir.mkdir(parents=True, exist_ok=True)
-    docs_index = docs_digests_dir / "index.json"
-    docs_index.write_text(
-        json.dumps(
-            {
-                "schema_version": "1.0",
-                "digests": [
-                    {
-                        "id": "palier4_canon",
-                        "label": "Palier 4",
-                        "file": "digest_palier4_canon.json",
-                        "campaign": "palier4_canon",
-                        "generated_at_utc": "2026-11-19T05:30:59Z",
-                        "total_games": 16195,
-                    }
-                ],
-            }
-        ),
-        encoding="utf-8",
-    )
+    exec_digests_dir = tmp_path / "data" / "digests_executifs"
 
     (tmp_path / "data").mkdir(parents=True, exist_ok=True)
     monkeypatch.setattr(db_mod, "DEFAULT_DIGESTS_DIR", digests_dir)
     monkeypatch.setattr(db_mod, "ROOT", tmp_path)
-    monkeypatch.setattr(rc_mod, "DOCS_DIGESTS_DIR", docs_digests_dir)
-    monkeypatch.setattr(rc_mod, "DOCS_DIGESTS_INDEX", docs_index)
+    monkeypatch.setattr(rc_mod, "DIGESTS_EXECUTIFS_DIR", exec_digests_dir)
     monkeypatch.setattr(rc_mod, "ROOT", tmp_path)
 
     plan = resolve_manifest_plan(manifest)
@@ -132,17 +111,15 @@ def test_local_manifest_worker_duckdb_and_studio_index(
     assert "G7:A" in digest["tile_metrics"]
     assert "G7:NEUTRE" in digest["tile_metrics"]
 
-    studio_digest, studio_idx = publish_to_studio_digests(
+    exec_digest = publish_to_studio_digests(
         campaign_name="test_micro_unit",
         digest_path=digest_path,
         digest=digest,
         manifest=manifest,
     )
-    assert studio_digest.exists()
-    idx_data = json.loads(studio_idx.read_text(encoding="utf-8"))
-    assert len(idx_data["digests"]) == 2
-    assert idx_data["digests"][0]["id"] == "test_micro_unit"
-    assert idx_data["digests"][1]["id"] == "palier4_canon"
+    assert exec_digest.exists()
+    assert exec_digest.parent == exec_digests_dir
+    assert not (exec_digests_dir / "index.json").exists()
 
 
 def test_compute_worker_image_hash_deterministic_and_sensitive(tmp_path: Path) -> None:
@@ -354,7 +331,7 @@ def test_local_micro_validation_manifest_end_to_end_without_gcs(
         "insecte_bug_deviation",
         "arbres_repousse_finale",
     } <= set(digest["defense_attribution"].keys())
-    assert "studio_sha256" in core and len(core["studio_sha256"]) >= 2
+    assert "studio_sha256" not in core
     assert core["chassis_canonique"]["profil_piste"] == "P5_12233"
     assert [t["id"] for t in core["tactiques"]] == ["T1", "T2", "T3", "T4", "T5", "T6"]
     assert core["machine_deck_rules"]["sabotage_dilution_permanente"] is False

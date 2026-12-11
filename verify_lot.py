@@ -61,30 +61,6 @@ PANELS_DIR = CONTRACTS_DIR / "panels"
 GUARDS_FILE = CONTRACTS_DIR / "studio_rules_guards.json"
 EFFECTS_DIR = ROOT / "engine" / "effects"
 PYPROJECT_FILE = ROOT / "pyproject.toml"
-DOCS_DATA_DIR = ROOT / "docs" / "data"
-STUDIO_CONTEXT_FILE = ROOT / "docs" / "AMAZONIA_STUDIO_CONTEXT.md"
-STUDIO_CATALOG_FILE = DOCS_DATA_DIR / "catalog_v6_0.json"
-STUDIO_SPEC_FILE = DOCS_DATA_DIR / "spec_formelle_v6_0.json"
-STUDIO_JS_FILE = DOCS_DATA_DIR / "amazonia_data_v6_0.js"
-STUDIO_LIVRET_JS_FILE = DOCS_DATA_DIR / "livret_v6_0.js"
-STUDIO_CATALOG_V6_4_FILE = DOCS_DATA_DIR / "catalog_v6_4.json"
-STUDIO_SPEC_V6_4_FILE = DOCS_DATA_DIR / "spec_formelle_v6_4.json"
-STUDIO_CANON_V6_4_JS_FILE = DOCS_DATA_DIR / "canon_v6_4_data.js"
-STUDIO_CATALOG_V6_5_FILE = DOCS_DATA_DIR / "catalog_v6_5.json"
-STUDIO_SPEC_V6_5_FILE = DOCS_DATA_DIR / "spec_formelle_v6_5.json"
-STUDIO_CANON_V6_5_JS_FILE = DOCS_DATA_DIR / "canon_v6_5_data.js"
-STUDIO_CATALOG_V7_0_FILE = DOCS_DATA_DIR / "catalog_v7_0.json"
-STUDIO_SPEC_V7_0_FILE = DOCS_DATA_DIR / "spec_formelle_v7_0.json"
-STUDIO_CANON_V7_0_JS_FILE = DOCS_DATA_DIR / "canon_v7_0_data.js"
-STUDIO_CATALOG_V8_0_FILE = DOCS_DATA_DIR / "catalog_v8_0.json"
-STUDIO_SPEC_V8_0_FILE = DOCS_DATA_DIR / "spec_formelle_v8_0.json"
-STUDIO_CANON_V8_0_JS_FILE = DOCS_DATA_DIR / "canon_v8_0_data.js"
-STUDIO_CATALOG_V8_1_FILE = DOCS_DATA_DIR / "catalog_v8_1.json"
-STUDIO_SPEC_V8_1_FILE = DOCS_DATA_DIR / "spec_formelle_v8_1.json"
-STUDIO_CANON_V8_1_JS_FILE = DOCS_DATA_DIR / "canon_v8_1_data.js"
-STUDIO_CATALOG_V9_0_FILE = DOCS_DATA_DIR / "catalog_v9_0.json"
-STUDIO_SPEC_V9_0_FILE = DOCS_DATA_DIR / "spec_formelle_v9_0.json"
-STUDIO_CANON_V9_0_JS_FILE = DOCS_DATA_DIR / "canon_v9_0_data.js"
 SPEC_BUNDLE_FILE = ROOT / "data" / "spec_bundle_v6_0.json"
 UPPER_CASE_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
@@ -364,29 +340,6 @@ def verify_zero_llm_api_billing() -> None:
     print(f"[3/10] Garde Zéro-API-LLM ({scanned_py} fichiers Python) : OK")
 
 
-def _load_studio_js_catalog_and_axes(studio_js_path: Path) -> dict[str, Any]:
-    """Charge CATALOGUE_TUILES et CHASSIS_AXES_SPEC depuis docs/data/amazonia_data_v6_0.js via Node vm."""
-    js_script = (
-        "const fs = require('fs');\n"
-        "const vm = require('vm');\n"
-        "const ctx = { window: {} };\n"
-        "vm.createContext(ctx);\n"
-        f"const src = fs.readFileSync({json.dumps(studio_js_path.as_posix())}, 'utf8');\n"
-        "const res = vm.runInContext("
-        "src + '\\n;({ CATALOGUE_TUILES, CHASSIS_AXES_SPEC });', ctx);\n"
-        "process.stdout.write(JSON.stringify(res));\n"
-    )
-    proc = subprocess.run(
-        ["node", "-"],
-        input=js_script,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-    return dict(json.loads(proc.stdout))
-
-
 def lint_tiles_canon_dict(
     tiles_map: Mapping[str, Mapping[str, Any]],
     *,
@@ -540,10 +493,9 @@ def check_active_tile_handlers_non_noop(
 
 
 def verify_tiles_canon() -> None:
-    """Linter structurel, audit 197/394 assises et contrats bi-composants v6.3..v8.1."""
+    """Linter structurel, audit 197/394 assises et contrats bi-composants v6.3..v9.0."""
     for req_file, label in (
         (TILES_CANON_FILE, "Contrat tuiles Canon 0 v6.2"),
-        (STUDIO_JS_FILE, "Fichier Studio JS"),
         (TILES_CANON_V6_3_SCHEMA_FILE, "Schéma JSON v6.3"),
         (TILES_CANON_V6_3_FILE, "Contrat bi-composant v6.3"),
         (TILES_CANON_V6_4_SCHEMA_FILE, "Schéma JSON v6.4"),
@@ -577,8 +529,6 @@ def verify_tiles_canon() -> None:
 
     canon_doc: dict[str, Any] = json.loads(TILES_CANON_FILE.read_text(encoding="utf-8"))
     canon_tiles: dict[str, Any] = dict(canon_doc.get("tuiles_ciblees", {}))
-    studio_js = _load_studio_js_catalog_and_axes(STUDIO_JS_FILE)
-    studio_tiles: dict[str, Any] = dict(studio_js.get("CATALOGUE_TUILES", {}))
 
     errors: list[str] = []
     errors.extend(
@@ -588,19 +538,6 @@ def verify_tiles_canon() -> None:
             require_engine_sync_status=True,
         )
     )
-    errors.extend(
-        lint_tiles_canon_dict(
-            studio_tiles,
-            source_label="docs/data/amazonia_data_v6_0.js[CATALOGUE_TUILES]",
-            require_engine_sync_status=False,
-        )
-    )
-
-    if canon_tiles != studio_tiles:
-        errors.append(
-            "Désynchronisation entre contracts/tiles_canon_v6_2.json['tuiles_ciblees'] "
-            "et docs/data/amazonia_data_v6_0.js['CATALOGUE_TUILES']"
-        )
 
     verified_handlers, noop_errors = check_active_tile_handlers_non_noop(canon_tiles)
     errors.extend(noop_errors)
@@ -823,9 +760,6 @@ def verify_global_anti_vestiges() -> None:
         if f.name == GUARDS_FILE.name:
             continue
         targets.append(f)
-    targets.extend(sorted(DOCS_DATA_DIR.glob("*.json")))
-    if STUDIO_CONTEXT_FILE.is_file():
-        targets.append(STUDIO_CONTEXT_FILE)
     agents_dir = ROOT / ".agents"
     if agents_dir.is_dir():
         targets.extend(sorted(agents_dir.rglob("*.md")))
@@ -845,35 +779,21 @@ def verify_global_anti_vestiges() -> None:
             RULES_CANON_V6_4_FILE,
             INVARIANTS_V6_4_FILE,
             TILES_CANON_V6_4_FILE,
-            STUDIO_CATALOG_V6_4_FILE,
-            STUDIO_SPEC_V6_4_FILE,
             RULES_CANON_V6_5_FILE,
             INVARIANTS_V6_5_FILE,
             TILES_CANON_V6_5_FILE,
-            STUDIO_CATALOG_V6_5_FILE,
-            STUDIO_SPEC_V6_5_FILE,
             RULES_CANON_V7_0_FILE,
             INVARIANTS_V7_0_FILE,
             TILES_CANON_V7_0_FILE,
-            STUDIO_CATALOG_V7_0_FILE,
-            STUDIO_SPEC_V7_0_FILE,
             RULES_CANON_V8_0_FILE,
             INVARIANTS_V8_0_FILE,
             TILES_CANON_V8_0_FILE,
-            STUDIO_CATALOG_V8_0_FILE,
-            STUDIO_SPEC_V8_0_FILE,
             RULES_CANON_V8_1_FILE,
             INVARIANTS_V8_1_FILE,
             TILES_CANON_V8_1_FILE,
-            STUDIO_CATALOG_V8_1_FILE,
-            STUDIO_SPEC_V8_1_FILE,
             RULES_CANON_V9_0_FILE,
             INVARIANTS_V9_0_FILE,
             TILES_CANON_V9_0_FILE,
-            STUDIO_CATALOG_V9_0_FILE,
-            STUDIO_SPEC_V9_0_FILE,
-            STUDIO_LIVRET_JS_FILE,
-            STUDIO_CONTEXT_FILE,
         )
         if p.is_file()
     ]
@@ -891,30 +811,18 @@ def verify_global_anti_vestiges() -> None:
             RULES_CANON_V6_5_FILE,
             INVARIANTS_V6_5_FILE,
             TILES_CANON_V6_5_FILE,
-            STUDIO_CATALOG_V6_5_FILE,
-            STUDIO_SPEC_V6_5_FILE,
             RULES_CANON_V7_0_FILE,
             INVARIANTS_V7_0_FILE,
             TILES_CANON_V7_0_FILE,
-            STUDIO_CATALOG_V7_0_FILE,
-            STUDIO_SPEC_V7_0_FILE,
             RULES_CANON_V8_0_FILE,
             INVARIANTS_V8_0_FILE,
             TILES_CANON_V8_0_FILE,
-            STUDIO_CATALOG_V8_0_FILE,
-            STUDIO_SPEC_V8_0_FILE,
             RULES_CANON_V8_1_FILE,
             INVARIANTS_V8_1_FILE,
             TILES_CANON_V8_1_FILE,
-            STUDIO_CATALOG_V8_1_FILE,
-            STUDIO_SPEC_V8_1_FILE,
             RULES_CANON_V9_0_FILE,
             INVARIANTS_V9_0_FILE,
             TILES_CANON_V9_0_FILE,
-            STUDIO_CATALOG_V9_0_FILE,
-            STUDIO_SPEC_V9_0_FILE,
-            STUDIO_LIVRET_JS_FILE,
-            STUDIO_CONTEXT_FILE,
         )
         if p.is_file()
     ]
@@ -932,8 +840,6 @@ def verify_global_anti_vestiges() -> None:
             RULES_CANON_V7_0_FILE,
             INVARIANTS_V7_0_FILE,
             TILES_CANON_V7_0_FILE,
-            STUDIO_CATALOG_V7_0_FILE,
-            STUDIO_SPEC_V7_0_FILE,
         )
         if p.is_file()
     ]
@@ -970,13 +876,9 @@ def verify_global_anti_vestiges() -> None:
             RULES_CANON_V8_0_FILE,
             INVARIANTS_V8_0_FILE,
             TILES_CANON_V8_0_FILE,
-            STUDIO_CATALOG_V8_0_FILE,
-            STUDIO_SPEC_V8_0_FILE,
             RULES_CANON_V8_1_FILE,
             INVARIANTS_V8_1_FILE,
             TILES_CANON_V8_1_FILE,
-            STUDIO_CATALOG_V8_1_FILE,
-            STUDIO_SPEC_V8_1_FILE,
         )
         if p.is_file()
     ]
@@ -1015,9 +917,6 @@ def verify_global_anti_vestiges() -> None:
             RULES_CANON_V8_1_FILE,
             INVARIANTS_V8_1_FILE,
             TILES_CANON_V8_1_FILE,
-            STUDIO_CATALOG_V8_1_FILE,
-            STUDIO_SPEC_V8_1_FILE,
-            STUDIO_CANON_V8_1_JS_FILE,
         )
         if p.is_file()
     ]
@@ -1028,31 +927,6 @@ def verify_global_anti_vestiges() -> None:
             if isinstance(r81_obj, dict):
                 r81_obj.pop("changelog_v8_1", None)
             txt = json.dumps(r81_obj, ensure_ascii=False)
-        elif path == STUDIO_CANON_V8_1_JS_FILE:
-            js_extract = (
-                "const fs = require('fs'), vm = require('vm');\n"
-                "const ctx = { window: {} }; vm.createContext(ctx);\n"
-                f"new vm.Script(fs.readFileSync({json.dumps(path.as_posix())}, 'utf8'), "
-                "{ filename: 'canon_v8_1_data.js' }).runInContext(ctx);\n"
-                "const out = vm.runInContext(`(() => {\n"
-                "  const rc = Object.assign({}, RULES_CANON_V8_1 || {}); delete rc.changelog_v8_1;\n"
-                "  return JSON.stringify({\n"
-                "    SIX_VERBES_COEUR_V8_1, QUATRE_FENETRES_TUILES_V8_1, REGLES_DIRECTRICES_TUILES_V8_1,\n"
-                "    RULES_CANON_V8_1: rc, MODULE_ESSAIM_REGLES_NATIVES_V8_1, PHYSICAL_INVARIANTS_V8_1,\n"
-                "    SPEC_FORMELLE_V8_1, REFERENTIEL_PICTOGRAMMES_V8_1, CANON_V8_1,\n"
-                "    AUTHOR_WORKSPACE_INITIAL_V8_1\n"
-                "  });\n"
-                "})()`, ctx);\n"
-                "process.stdout.write(out);\n"
-            )
-            txt = subprocess.run(
-                ["node", "-"],
-                input=js_extract,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=True,
-            ).stdout
         else:
             txt = path.read_text(encoding="utf-8")
         for pat in banned_v81_retired:
@@ -1063,7 +937,7 @@ def verify_global_anti_vestiges() -> None:
             if hit:
                 errors.append(f"{rel}: terme retiré v8.1 interdit {pat!r} détecté")
 
-    # Garde stricte des termes retirés v9.0 (+ v8.1 + v8.0 hors "Furtivité") sur les fichiers actifs V9.0 + Livret + Contexte
+    # Garde stricte des termes retirés v9.0 (+ v8.1 + v8.0 hors "Furtivité") sur les contrats actifs V9.0
     banned_v80_no_furtivite: list[str] = [p for p in banned_v80_retired if p.lower() != "furtivité"]
     v90_active_targets: list[Path] = [
         p
@@ -1071,11 +945,6 @@ def verify_global_anti_vestiges() -> None:
             RULES_CANON_V9_0_FILE,
             INVARIANTS_V9_0_FILE,
             TILES_CANON_V9_0_FILE,
-            STUDIO_CATALOG_V9_0_FILE,
-            STUDIO_SPEC_V9_0_FILE,
-            STUDIO_CANON_V9_0_JS_FILE,
-            STUDIO_LIVRET_JS_FILE,
-            STUDIO_CONTEXT_FILE,
         )
         if p.is_file()
     ]
@@ -1086,31 +955,6 @@ def verify_global_anti_vestiges() -> None:
             if isinstance(r90_obj, dict):
                 r90_obj.pop("changelog_v9_0", None)
             txt = json.dumps(r90_obj, ensure_ascii=False)
-        elif path == STUDIO_CANON_V9_0_JS_FILE:
-            js_extract_90 = (
-                "const fs = require('fs'), vm = require('vm');\n"
-                "const ctx = { window: {} }; vm.createContext(ctx);\n"
-                f"new vm.Script(fs.readFileSync({json.dumps(path.as_posix())}, 'utf8'), "
-                "{ filename: 'canon_v9_0_data.js' }).runInContext(ctx);\n"
-                "const out = vm.runInContext(`(() => {\n"
-                "  const rc = Object.assign({}, RULES_CANON_V9_0 || {}); delete rc.changelog_v9_0;\n"
-                "  return JSON.stringify({\n"
-                "    CINQ_VERBES_COEUR_V9_0, QUATRE_FENETRES_TUILES_V9_0, REGLES_DIRECTRICES_TUILES_V9_0,\n"
-                "    RULES_CANON_V9_0: rc, MODULE_ESSAIM_REGLES_NATIVES_V9_0, PHYSICAL_INVARIANTS_V9_0,\n"
-                "    SPEC_FORMELLE_V9_0, REFERENTIEL_PICTOGRAMMES_V9_0, CANON_V9_0,\n"
-                "    AUTHOR_WORKSPACE_INITIAL_V9_0\n"
-                "  });\n"
-                "})()`, ctx);\n"
-                "process.stdout.write(out);\n"
-            )
-            txt = subprocess.run(
-                ["node", "-"],
-                input=js_extract_90,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                check=True,
-            ).stdout
         else:
             txt = path.read_text(encoding="utf-8")
         for pat in banned_v90_retired:
@@ -1137,457 +981,76 @@ def verify_global_anti_vestiges() -> None:
     )
 
 
-def _check_canon_v6_4_js_vm(canon_js_path: Path) -> dict[str, Any]:
-    """Valide `docs/data/canon_v6_4_data.js` via Node `new vm.Script()` et renvoie ses métriques clés."""
-    js_script = (
-        "const fs = require('fs');\n"
-        "const vm = require('vm');\n"
-        "const ctx = { window: {} };\n"
-        "vm.createContext(ctx);\n"
-        f"const src = fs.readFileSync({json.dumps(canon_js_path.as_posix())}, 'utf8');\n"
-        "new vm.Script(src, { filename: 'docs/data/canon_v6_4_data.js' }).runInContext(ctx);\n"
-        "const out = vm.runInContext(\n"
-        "  '({ verbes: Object.keys(SIX_VERBES_COEUR_V6_4 || {}), '\n"
-        "  + 'invariants: (PHYSICAL_INVARIANTS_V6_4 || []).map(x => x.id), '\n"
-        "  + 'pictos: Object.keys(REFERENTIEL_PICTOGRAMMES_V6_4 || {}), '\n"
-        "  + 'slots_v64: Object.keys((CANON_V6_4 && CANON_V6_4.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v63: Object.keys((CANON_V6_3_PASSE1 && CANON_V6_3_PASSE1.tuiles_ciblees) || {}) })', ctx);\n"
-        "process.stdout.write(JSON.stringify(out));\n"
-    )
-    proc = subprocess.run(
-        ["node", "-"],
-        input=js_script,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-    return dict(json.loads(proc.stdout))
-
-
-def _check_canon_v6_5_js_vm(canon_js_path: Path) -> dict[str, Any]:
-    """Valide `docs/data/canon_v6_5_data.js` via Node `new vm.Script()` et renvoie ses métriques clés."""
-    js_script = (
-        "const fs = require('fs');\n"
-        "const vm = require('vm');\n"
-        "const ctx = { window: {} };\n"
-        "vm.createContext(ctx);\n"
-        f"const src = fs.readFileSync({json.dumps(canon_js_path.as_posix())}, 'utf8');\n"
-        "new vm.Script(src, { filename: 'docs/data/canon_v6_5_data.js' }).runInContext(ctx);\n"
-        "const out = vm.runInContext(\n"
-        "  '({ verbes: Object.keys(SIX_VERBES_COEUR_V6_5 || {}), '\n"
-        "  + 'invariants: (PHYSICAL_INVARIANTS_V6_5 || []).map(x => x.id), '\n"
-        "  + 'pictos: Object.keys(REFERENTIEL_PICTOGRAMMES_V6_5 || {}), '\n"
-        "  + 'slots_v65: Object.keys((CANON_V6_5 && CANON_V6_5.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v64: Object.keys((CANON_V6_4_ARCHIVE && CANON_V6_4_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v63: Object.keys((CANON_V6_3_PASSE1 && CANON_V6_3_PASSE1.tuiles_ciblees) || {}) })', ctx);\n"
-        "process.stdout.write(JSON.stringify(out));\n"
-    )
-    proc = subprocess.run(
-        ["node", "-"],
-        input=js_script,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-    return dict(json.loads(proc.stdout))
-
-
-def _check_canon_v7_0_js_vm(canon_js_path: Path) -> dict[str, Any]:
-    """Valide `docs/data/canon_v7_0_data.js` via Node `new vm.Script()` et renvoie ses métriques clés."""
-    js_script = (
-        "const fs = require('fs');\n"
-        "const vm = require('vm');\n"
-        "const ctx = { window: {} };\n"
-        "vm.createContext(ctx);\n"
-        f"const src = fs.readFileSync({json.dumps(canon_js_path.as_posix())}, 'utf8');\n"
-        "new vm.Script(src, { filename: 'docs/data/canon_v7_0_data.js' }).runInContext(ctx);\n"
-        "const out = vm.runInContext(\n"
-        "  '({ verbes: Object.keys(HUIT_VERBES_COEUR_V7_0 || {}), '\n"
-        "  + 'invariants: (PHYSICAL_INVARIANTS_V7_0 || []).map(x => x.id), '\n"
-        "  + 'pictos: Object.keys(REFERENTIEL_PICTOGRAMMES_V7_0 || {}), '\n"
-        "  + 'slots_v70: Object.keys((CANON_V7_0 && CANON_V7_0.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v65: Object.keys((CANON_V6_5_ARCHIVE && CANON_V6_5_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v64: Object.keys((CANON_V6_4_ARCHIVE && CANON_V6_4_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v63: Object.keys((CANON_V6_3_PASSE1 && CANON_V6_3_PASSE1.tuiles_ciblees) || {}) })', ctx);\n"
-        "process.stdout.write(JSON.stringify(out));\n"
-    )
-    proc = subprocess.run(
-        ["node", "-"],
-        input=js_script,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-    return dict(json.loads(proc.stdout))
-
-
-def _check_canon_v8_0_js_vm(canon_js_path: Path) -> dict[str, Any]:
-    """Valide `docs/data/canon_v8_0_data.js` via Node `new vm.Script()` et renvoie ses métriques clés."""
-    js_script = (
-        "const fs = require('fs');\n"
-        "const vm = require('vm');\n"
-        "const ctx = { window: {} };\n"
-        "vm.createContext(ctx);\n"
-        f"const src = fs.readFileSync({json.dumps(canon_js_path.as_posix())}, 'utf8');\n"
-        "new vm.Script(src, { filename: 'docs/data/canon_v8_0_data.js' }).runInContext(ctx);\n"
-        "const out = vm.runInContext(\n"
-        "  '({ verbes: Object.keys(SIX_VERBES_COEUR_V8_0 || {}), '\n"
-        "  + 'fenetres: Object.keys(QUATRE_FENETRES_TUILES_V8_0 || {}), '\n"
-        "  + 'invariants: (PHYSICAL_INVARIANTS_V8_0 || []).map(x => x.id), '\n"
-        "  + 'pictos: Object.keys(REFERENTIEL_PICTOGRAMMES_V8_0 || {}), '\n"
-        "  + 'slots_v80: Object.keys((CANON_V8_0 && CANON_V8_0.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v70: Object.keys((CANON_V7_0_ARCHIVE && CANON_V7_0_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v65: Object.keys((CANON_V6_5_ARCHIVE && CANON_V6_5_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v64: Object.keys((CANON_V6_4_ARCHIVE && CANON_V6_4_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v63: Object.keys((CANON_V6_3_PASSE1 && CANON_V6_3_PASSE1.tuiles_ciblees) || {}) })', ctx);\n"
-        "process.stdout.write(JSON.stringify(out));\n"
-    )
-    proc = subprocess.run(
-        ["node", "-"],
-        input=js_script,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-    return dict(json.loads(proc.stdout))
-
-
-def _check_canon_v8_1_js_vm(canon_js_path: Path) -> dict[str, Any]:
-    """Valide `docs/data/canon_v8_1_data.js` via Node `new vm.Script()` et renvoie ses métriques clés."""
-    js_script = (
-        "const fs = require('fs');\n"
-        "const vm = require('vm');\n"
-        "const ctx = { window: {} };\n"
-        "vm.createContext(ctx);\n"
-        f"const src = fs.readFileSync({json.dumps(canon_js_path.as_posix())}, 'utf8');\n"
-        "new vm.Script(src, { filename: 'docs/data/canon_v8_1_data.js' }).runInContext(ctx);\n"
-        "const out = vm.runInContext(\n"
-        "  '({ verbes: Object.keys(SIX_VERBES_COEUR_V8_1 || {}), '\n"
-        "  + 'fenetres: Object.keys(QUATRE_FENETRES_TUILES_V8_1 || {}), '\n"
-        "  + 'invariants: (PHYSICAL_INVARIANTS_V8_1 || []).map(x => x.id), '\n"
-        "  + 'pictos: Object.keys(REFERENTIEL_PICTOGRAMMES_V8_1 || {}), '\n"
-        "  + 'slots_v81: Object.keys((CANON_V8_1 && CANON_V8_1.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v80: Object.keys((CANON_V8_0_ARCHIVE && CANON_V8_0_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v70: Object.keys((CANON_V7_0_ARCHIVE && CANON_V7_0_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v65: Object.keys((CANON_V6_5_ARCHIVE && CANON_V6_5_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v64: Object.keys((CANON_V6_4_ARCHIVE && CANON_V6_4_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v63: Object.keys((CANON_V6_3_PASSE1 && CANON_V6_3_PASSE1.tuiles_ciblees) || {}) })', ctx);\n"
-        "process.stdout.write(JSON.stringify(out));\n"
-    )
-    proc = subprocess.run(
-        ["node", "-"],
-        input=js_script,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-    return dict(json.loads(proc.stdout))
-
-
-def _check_canon_v9_0_js_vm(canon_js_path: Path) -> dict[str, Any]:
-    """Valide `docs/data/canon_v9_0_data.js` via Node `new vm.Script()` et renvoie ses métriques clés."""
-    js_script = (
-        "const fs = require('fs');\n"
-        "const vm = require('vm');\n"
-        "const ctx = { window: {} };\n"
-        "vm.createContext(ctx);\n"
-        f"const src = fs.readFileSync({json.dumps(canon_js_path.as_posix())}, 'utf8');\n"
-        "new vm.Script(src, { filename: 'docs/data/canon_v9_0_data.js' }).runInContext(ctx);\n"
-        "const out = vm.runInContext(\n"
-        "  '({ verbes: Object.keys(CINQ_VERBES_COEUR_V9_0 || {}), '\n"
-        "  + 'fenetres: Object.keys(QUATRE_FENETRES_TUILES_V9_0 || {}), '\n"
-        "  + 'invariants: (PHYSICAL_INVARIANTS_V9_0 || []).map(x => x.id), '\n"
-        "  + 'pictos: Object.keys(REFERENTIEL_PICTOGRAMMES_V9_0 || {}), '\n"
-        "  + 'slots_v90: Object.keys((CANON_V9_0 && CANON_V9_0.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v81: Object.keys((CANON_V8_1_ARCHIVE && CANON_V8_1_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v80: Object.keys((CANON_V8_0_ARCHIVE && CANON_V8_0_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v70: Object.keys((CANON_V7_0_ARCHIVE && CANON_V7_0_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v65: Object.keys((CANON_V6_5_ARCHIVE && CANON_V6_5_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v64: Object.keys((CANON_V6_4_ARCHIVE && CANON_V6_4_ARCHIVE.tuiles_ciblees) || {}), '\n"
-        "  + 'slots_v63: Object.keys((CANON_V6_3_PASSE1 && CANON_V6_3_PASSE1.tuiles_ciblees) || {}) })', ctx);\n"
-        "process.stdout.write(JSON.stringify(out));\n"
-    )
-    proc = subprocess.run(
-        ["node", "-"],
-        input=js_script,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        check=True,
-    )
-    return dict(json.loads(proc.stdout))
-
-
-def verify_studio_coherence() -> None:
-    """Vérifie la cohérence SSOT v9.0 (Studio & runtime PyPy actifs) + archives v8.1/v8.0/v7.0/v6.5/v6.4/v6.2."""
-    studio_lock_file = ROOT / "data" / "studio_lock.json"
+def verify_runtime_bundle_coherence() -> None:
+    """Vérifie la cohérence du bundle d'exécution v9 (`data/spec_bundle_v6_0.json` <-> contrats v9 <-> `engine.state`)."""
     for req_file in (
-        RULES_CANON_FILE,
-        INVARIANTS_FILE,
-        TILES_CANON_FILE,
-        RULES_CANON_V6_4_FILE,
-        INVARIANTS_V6_4_FILE,
-        TILES_CANON_V6_4_FILE,
-        RULES_CANON_V6_5_FILE,
-        INVARIANTS_V6_5_FILE,
-        TILES_CANON_V6_5_FILE,
-        RULES_CANON_V7_0_FILE,
-        INVARIANTS_V7_0_FILE,
-        TILES_CANON_V7_0_FILE,
-        RULES_CANON_V8_0_FILE,
-        INVARIANTS_V8_0_FILE,
-        TILES_CANON_V8_0_FILE,
-        RULES_CANON_V8_1_FILE,
-        INVARIANTS_V8_1_FILE,
-        TILES_CANON_V8_1_FILE,
         RULES_CANON_V9_0_FILE,
         INVARIANTS_V9_0_FILE,
         TILES_CANON_V9_0_FILE,
-        STUDIO_CATALOG_FILE,
-        STUDIO_SPEC_FILE,
-        STUDIO_JS_FILE,
-        STUDIO_LIVRET_JS_FILE,
-        STUDIO_CATALOG_V6_4_FILE,
-        STUDIO_SPEC_V6_4_FILE,
-        STUDIO_CANON_V6_4_JS_FILE,
-        STUDIO_CATALOG_V6_5_FILE,
-        STUDIO_SPEC_V6_5_FILE,
-        STUDIO_CANON_V6_5_JS_FILE,
-        STUDIO_CATALOG_V7_0_FILE,
-        STUDIO_SPEC_V7_0_FILE,
-        STUDIO_CANON_V7_0_JS_FILE,
-        STUDIO_CATALOG_V8_0_FILE,
-        STUDIO_SPEC_V8_0_FILE,
-        STUDIO_CANON_V8_0_JS_FILE,
-        STUDIO_CATALOG_V8_1_FILE,
-        STUDIO_SPEC_V8_1_FILE,
-        STUDIO_CANON_V8_1_JS_FILE,
-        STUDIO_CATALOG_V9_0_FILE,
-        STUDIO_SPEC_V9_0_FILE,
-        STUDIO_CANON_V9_0_JS_FILE,
         SPEC_BUNDLE_FILE,
-        studio_lock_file,
     ):
         if not req_file.is_file():
-            raise FileNotFoundError(f"Fichier SSOT/Studio manquant : {req_file}")
+            raise FileNotFoundError(f"Fichier requis manquant : {req_file}")
 
-    invariants_doc: dict[str, Any] = json.loads(INVARIANTS_FILE.read_text(encoding="utf-8"))
-    invariants_v64_doc: dict[str, Any] = json.loads(INVARIANTS_V6_4_FILE.read_text(encoding="utf-8"))
-    invariants_v65_doc: dict[str, Any] = json.loads(INVARIANTS_V6_5_FILE.read_text(encoding="utf-8"))
-    invariants_v70_doc: dict[str, Any] = json.loads(INVARIANTS_V7_0_FILE.read_text(encoding="utf-8"))
-    invariants_v80_doc: dict[str, Any] = json.loads(INVARIANTS_V8_0_FILE.read_text(encoding="utf-8"))
-    invariants_v81_doc: dict[str, Any] = json.loads(INVARIANTS_V8_1_FILE.read_text(encoding="utf-8"))
-    invariants_v90_doc: dict[str, Any] = json.loads(INVARIANTS_V9_0_FILE.read_text(encoding="utf-8"))
-    spec_doc: dict[str, Any] = json.loads(STUDIO_SPEC_FILE.read_text(encoding="utf-8"))
-    spec_v64_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V6_4_FILE.read_text(encoding="utf-8"))
-    catalog_v64: dict[str, Any] = json.loads(STUDIO_CATALOG_V6_4_FILE.read_text(encoding="utf-8"))
-    spec_v65_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V6_5_FILE.read_text(encoding="utf-8"))
-    catalog_v65: dict[str, Any] = json.loads(STUDIO_CATALOG_V6_5_FILE.read_text(encoding="utf-8"))
-    spec_v70_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V7_0_FILE.read_text(encoding="utf-8"))
-    catalog_v70: dict[str, Any] = json.loads(STUDIO_CATALOG_V7_0_FILE.read_text(encoding="utf-8"))
-    spec_v80_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V8_0_FILE.read_text(encoding="utf-8"))
-    catalog_v80: dict[str, Any] = json.loads(STUDIO_CATALOG_V8_0_FILE.read_text(encoding="utf-8"))
-    spec_v81_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V8_1_FILE.read_text(encoding="utf-8"))
-    catalog_v81: dict[str, Any] = json.loads(STUDIO_CATALOG_V8_1_FILE.read_text(encoding="utf-8"))
-    spec_v90_doc: dict[str, Any] = json.loads(STUDIO_SPEC_V9_0_FILE.read_text(encoding="utf-8"))
-    catalog_v90: dict[str, Any] = json.loads(STUDIO_CATALOG_V9_0_FILE.read_text(encoding="utf-8"))
+    rules_v90: dict[str, Any] = json.loads(RULES_CANON_V9_0_FILE.read_text(encoding="utf-8"))
+    invariants_v90: dict[str, Any] = json.loads(INVARIANTS_V9_0_FILE.read_text(encoding="utf-8"))
+    tiles_v90: dict[str, Any] = json.loads(TILES_CANON_V9_0_FILE.read_text(encoding="utf-8"))
     bundle: dict[str, Any] = json.loads(SPEC_BUNDLE_FILE.read_text(encoding="utf-8"))
-    lock_doc: dict[str, Any] = json.loads(studio_lock_file.read_text(encoding="utf-8"))
-    studio_js = _load_studio_js_catalog_and_axes(STUDIO_JS_FILE)
-    v64_js_meta = _check_canon_v6_4_js_vm(STUDIO_CANON_V6_4_JS_FILE)
-    v65_js_meta = _check_canon_v6_5_js_vm(STUDIO_CANON_V6_5_JS_FILE)
-    v70_js_meta = _check_canon_v7_0_js_vm(STUDIO_CANON_V7_0_JS_FILE)
-    v80_js_meta = _check_canon_v8_0_js_vm(STUDIO_CANON_V8_0_JS_FILE)
-    v81_js_meta = _check_canon_v8_1_js_vm(STUDIO_CANON_V8_1_JS_FILE)
-    v90_js_meta = _check_canon_v9_0_js_vm(STUDIO_CANON_V9_0_JS_FILE)
 
     errors: list[str] = []
 
-    # 0. Registres permanents d'invariants : INV-01..INV-22 (archives v6.2..v6.5) & INV-01..INV-18 (archives v7.0..v8.1 + actif v9.0)
-    expected_inv_ids_22 = [f"INV-{i:02d}" for i in range(1, 23)]
-    expected_inv_ids_18 = [f"INV-{i:02d}" for i in range(1, 19)]
-    for lbl, doc in (
-        ("physical_and_edge_invariants.json", invariants_doc),
-        ("physical_and_edge_invariants_v6_4.json", invariants_v64_doc),
-        ("physical_and_edge_invariants_v6_5.json", invariants_v65_doc),
-    ):
-        inv_ids = [str(item.get("id", "")) for item in doc.get("invariants", [])]
-        if inv_ids != expected_inv_ids_22:
-            errors.append(
-                f"Registre invariants archive invalide ({lbl}) : attendu INV-01..INV-22, obtenu {inv_ids}"
-            )
-    for lbl18, doc18 in (
-        ("physical_and_edge_invariants_v7_0.json", invariants_v70_doc),
-        ("physical_and_edge_invariants_v8_0.json", invariants_v80_doc),
-        ("physical_and_edge_invariants_v8_1.json", invariants_v81_doc),
-        ("physical_and_edge_invariants_v9_0.json", invariants_v90_doc),
-    ):
-        inv_ids_18 = [str(item.get("id", "")) for item in doc18.get("invariants", [])]
-        if inv_ids_18 != expected_inv_ids_18:
-            errors.append(
-                f"Registre invariants invalide ({lbl18}) : attendu INV-01..INV-18, obtenu {inv_ids_18}"
-            )
+    # 0. Invariants et versions des contrats v9.0
+    if len(invariants_v90.get("invariants", [])) != 18:
+        errors.append(
+            "physical_and_edge_invariants_v9_0.json doit définir 18 invariants "
+            f"(obtenu {len(invariants_v90.get('invariants', []))})"
+        )
+    if str((rules_v90.get("meta") or {}).get("schema_version")) != "9.0.0":
+        errors.append("rules_canon_v9_0.json meta.schema_version attendu '9.0.0'")
 
-    # 0b. Cohérence Studio archives v6.4..v8.1 et actif v9.0
-    if str(spec_v64_doc.get("schema_version")) != "6.4.0":
+    meta: dict[str, Any] = dict(bundle.get("meta") or {})
+    if str(meta.get("schema_version")) != "9.0.0":
         errors.append(
-            f"docs/data/spec_formelle_v6_4.json schema_version attendu '6.4.0', obtenu {spec_v64_doc.get('schema_version')!r}"
+            f"data/spec_bundle_v6_0.json meta.schema_version attendu '9.0.0', obtenu {meta.get('schema_version')!r}"
         )
-    if str(catalog_v64.get("schema_version")) != "6.4.0":
-        errors.append(
-            f"docs/data/catalog_v6_4.json schema_version attendu '6.4.0', obtenu {catalog_v64.get('schema_version')!r}"
-        )
-    if str(spec_v65_doc.get("schema_version")) != "6.5.0":
-        errors.append(
-            f"docs/data/spec_formelle_v6_5.json schema_version attendu '6.5.0', obtenu {spec_v65_doc.get('schema_version')!r}"
-        )
-    if str(catalog_v65.get("schema_version")) != "6.5.0":
-        errors.append(
-            f"docs/data/catalog_v6_5.json schema_version attendu '6.5.0', obtenu {catalog_v65.get('schema_version')!r}"
-        )
-    if str(spec_v70_doc.get("schema_version")) != "7.0.0":
-        errors.append(
-            f"docs/data/spec_formelle_v7_0.json schema_version attendu '7.0.0', obtenu {spec_v70_doc.get('schema_version')!r}"
-        )
-    if str(catalog_v70.get("schema_version")) != "7.0.0":
-        errors.append(
-            f"docs/data/catalog_v7_0.json schema_version attendu '7.0.0', obtenu {catalog_v70.get('schema_version')!r}"
-        )
-    if str(spec_v80_doc.get("schema_version")) != "8.0.0":
-        errors.append(
-            f"docs/data/spec_formelle_v8_0.json schema_version attendu '8.0.0', obtenu {spec_v80_doc.get('schema_version')!r}"
-        )
-    if str(catalog_v80.get("schema_version")) != "8.0.0":
-        errors.append(
-            f"docs/data/catalog_v8_0.json schema_version attendu '8.0.0', obtenu {catalog_v80.get('schema_version')!r}"
-        )
-    if str(spec_v81_doc.get("schema_version")) != "8.1.0":
-        errors.append(
-            f"docs/data/spec_formelle_v8_1.json schema_version attendu '8.1.0', obtenu {spec_v81_doc.get('schema_version')!r}"
-        )
-    if str(catalog_v81.get("schema_version")) != "8.1.0":
-        errors.append(
-            f"docs/data/catalog_v8_1.json schema_version attendu '8.1.0', obtenu {catalog_v81.get('schema_version')!r}"
-        )
-    if str(spec_v90_doc.get("schema_version")) != "9.0.0":
-        errors.append(
-            f"docs/data/spec_formelle_v9_0.json schema_version attendu '9.0.0', obtenu {spec_v90_doc.get('schema_version')!r}"
-        )
-    if str(catalog_v90.get("schema_version")) != "9.0.0":
-        errors.append(
-            f"docs/data/catalog_v9_0.json schema_version attendu '9.0.0', obtenu {catalog_v90.get('schema_version')!r}"
-        )
-    if str(lock_doc.get("studio_version")) != "v9.0" or str(lock_doc.get("schema_version")) != "9.0.0":
-        errors.append(
-            f"data/studio_lock.json doit déclarer studio_version='v9.0' & schema_version='9.0.0' "
-            f"(obtenu {lock_doc.get('studio_version')!r} / {lock_doc.get('schema_version')!r})"
-        )
-    if len(v64_js_meta.get("verbes", [])) != 6 or len(v64_js_meta.get("slots_v64", [])) != 30:
-        errors.append("Archive docs/data/canon_v6_4_data.js corrompue")
-    if len(v65_js_meta.get("verbes", [])) != 6 or len(v65_js_meta.get("slots_v65", [])) != 30:
-        errors.append("Archive docs/data/canon_v6_5_data.js corrompue")
-    if len(v70_js_meta.get("verbes", [])) != 8 or len(v70_js_meta.get("slots_v70", [])) != 30:
-        errors.append("Archive docs/data/canon_v7_0_data.js corrompue")
-    if len(v80_js_meta.get("verbes", [])) != 6:
-        errors.append(f"SIX_VERBES_COEUR_V8_0 doit contenir 6 verbes, obtenu {v80_js_meta.get('verbes')}")
-    if len(v80_js_meta.get("fenetres", [])) != 4:
-        errors.append(f"QUATRE_FENETRES_TUILES_V8_0 doit contenir 4 fenêtres, obtenu {v80_js_meta.get('fenetres')}")
-    if v80_js_meta.get("invariants") != expected_inv_ids_18:
-        errors.append("PHYSICAL_INVARIANTS_V8_0 dans canon_v8_0_data.js != INV-01..INV-18")
-    pictos_v80 = list(v80_js_meta.get("pictos", []))
-    if (
-        len(pictos_v80) != 24
-        or "PIC_VIGIE" not in pictos_v80
-        or "PIC_ECAILLE" in pictos_v80
-        or "PIC_SURCHAUFFE" in pictos_v80
-    ):
-        errors.append(
-            f"REFERENTIEL_PICTOGRAMMES_V8_0 invalide (len={len(pictos_v80)}, PIC_VIGIE={'PIC_VIGIE' in pictos_v80})"
-        )
-    if (
-        len(v80_js_meta.get("slots_v80", [])) != 30
-        or len(v80_js_meta.get("slots_v70", [])) != 30
-        or len(v80_js_meta.get("slots_v65", [])) != 30
-        or len(v80_js_meta.get("slots_v64", [])) != 30
-        or len(v80_js_meta.get("slots_v63", [])) != 30
-    ):
-        errors.append(
-            "Archive canon_v8_0_data.js (CANON_V8_0 / V7_0 / V6_5 / V6_4 / V6_3) doit contenir 30 tuiles chacun"
-        )
-    if len(v81_js_meta.get("verbes", [])) != 6:
-        errors.append(f"SIX_VERBES_COEUR_V8_1 doit contenir 6 verbes, obtenu {v81_js_meta.get('verbes')}")
-    if len(v81_js_meta.get("fenetres", [])) != 4:
-        errors.append(f"QUATRE_FENETRES_TUILES_V8_1 doit contenir 4 fenêtres, obtenu {v81_js_meta.get('fenetres')}")
-    if v81_js_meta.get("invariants") != expected_inv_ids_18:
-        errors.append("PHYSICAL_INVARIANTS_V8_1 dans canon_v8_1_data.js != INV-01..INV-18")
-    pictos_v81 = list(v81_js_meta.get("pictos", []))
-    if (
-        len(pictos_v81) != 24
-        or "PIC_VIGIE" not in pictos_v81
-        or "PIC_CHAMANE" not in pictos_v81
-        or "PIC_ECAILLE" in pictos_v81
-        or "PIC_SURCHAUFFE" in pictos_v81
-    ):
-        errors.append(
-            f"REFERENTIEL_PICTOGRAMMES_V8_1 invalide (len={len(pictos_v81)}, PIC_CHAMANE={'PIC_CHAMANE' in pictos_v81})"
-        )
-    if (
-        len(v81_js_meta.get("slots_v81", [])) != 30
-        or len(v81_js_meta.get("slots_v80", [])) != 30
-        or len(v81_js_meta.get("slots_v70", [])) != 30
-        or len(v81_js_meta.get("slots_v65", [])) != 30
-        or len(v81_js_meta.get("slots_v64", [])) != 30
-        or len(v81_js_meta.get("slots_v63", [])) != 30
-    ):
-        errors.append(
-            "Archive canon_v8_1_data.js (CANON_V8_1 / V8_0 / V7_0 / V6_5 / V6_4 / V6_3) "
-            "doivent contenir 30 tuiles chacun"
-        )
+    if "studio_sha256" in meta:
+        errors.append("data/spec_bundle_v6_0.json meta.studio_sha256 ne doit plus être présent")
 
-    if len(v90_js_meta.get("verbes", [])) != 5:
-        errors.append(f"CINQ_VERBES_COEUR_V9_0 doit contenir 5 verbes, obtenu {v90_js_meta.get('verbes')}")
-    if len(v90_js_meta.get("fenetres", [])) != 4:
-        errors.append(f"QUATRE_FENETRES_TUILES_V9_0 doit contenir 4 fenêtres, obtenu {v90_js_meta.get('fenetres')}")
-    if v90_js_meta.get("invariants") != expected_inv_ids_18:
-        errors.append("PHYSICAL_INVARIANTS_V9_0 dans canon_v9_0_data.js != INV-01..INV-18")
-    pictos_v90 = list(v90_js_meta.get("pictos", []))
-    if (
-        len(pictos_v90) != 24
-        or "PIC_VIGIE" not in pictos_v90
-        or "PIC_FURTIVITE" not in pictos_v90
-        or "PIC_SABOTEUR_SAC" not in pictos_v90
-        or "PIC_ECAILLE" in pictos_v90
-        or "PIC_SURCHAUFFE" in pictos_v90
-    ):
+    expected_contracts: dict[str, Path] = {
+        "rules_canon_v9_0.json": RULES_CANON_V9_0_FILE,
+        "physical_and_edge_invariants_v9_0.json": INVARIANTS_V9_0_FILE,
+        "tiles_canon_v9_0.json": TILES_CANON_V9_0_FILE,
+    }
+    bundle_contracts: dict[str, Any] = dict(meta.get("contracts_sha256") or {})
+    if set(bundle_contracts) != set(expected_contracts):
         errors.append(
-            f"REFERENTIEL_PICTOGRAMMES_V9_0 invalide (len={len(pictos_v90)}, PIC_FURTIVITE={'PIC_FURTIVITE' in pictos_v90})"
+            "meta.contracts_sha256 doit lister exactement les 3 contrats v9.0 "
+            f"(obtenu {sorted(bundle_contracts)})"
         )
-    if (
-        len(v90_js_meta.get("slots_v90", [])) != 30
-        or len(v90_js_meta.get("slots_v81", [])) != 30
-        or len(v90_js_meta.get("slots_v80", [])) != 30
-        or len(v90_js_meta.get("slots_v70", [])) != 30
-        or len(v90_js_meta.get("slots_v65", [])) != 30
-        or len(v90_js_meta.get("slots_v64", [])) != 30
-        or len(v90_js_meta.get("slots_v63", [])) != 30
-    ):
-        errors.append(
-            "CANON_V9_0 / CANON_V8_1_ARCHIVE / CANON_V8_0_ARCHIVE / CANON_V7_0_ARCHIVE / "
-            "CANON_V6_5_ARCHIVE / CANON_V6_4_ARCHIVE / CANON_V6_3_PASSE1 doivent contenir 30 tuiles chacun"
-        )
+    else:
+        for cname, cpath in expected_contracts.items():
+            expected_sha = str((bundle_contracts[cname] or {}).get("sha256", "")).lower()
+            actual_sha = hashlib.sha256(cpath.read_bytes()).hexdigest().lower()
+            if actual_sha != expected_sha:
+                errors.append(
+                    f"Empreinte SHA-256 du contrat {cname} divergente dans le bundle : "
+                    f"attendu {expected_sha[:12]}, obtenu {actual_sha[:12]} "
+                    "(exécuter scripts/build_runtime_bundle.py)"
+                )
 
-    # 1. Cohérence spec_formelle_v9_0.json <-> bundle (runtime PyPy v9.0 actif)
-    if bundle.get("spec_formelle_v6_0") != spec_v90_doc:
+    # 1. Cohérence spec_formelle du bundle <-> contrats v9.0
+    from scripts.build_runtime_bundle import _build_spec_formelle
+
+    bundle_sf: dict[str, Any] = dict(bundle.get("spec_formelle_v6_0") or {})
+    if bundle_sf != _build_spec_formelle(rules_v90, invariants_v90, tiles_v90):
         errors.append(
-            "Désynchronisation entre docs/data/spec_formelle_v9_0.json et "
-            "data/spec_bundle_v6_0.json['spec_formelle_v6_0']"
+            "Désynchronisation entre contracts/*_v9_0.json et "
+            "data/spec_bundle_v6_0.json['spec_formelle_v6_0'] (exécuter scripts/build_runtime_bundle.py)"
         )
-    _ = spec_doc  # Archive v6.2 toujours présente dans docs/data/spec_formelle_v6_0.json
+    if len(bundle.get("cinq_verbes_du_coeur") or {}) != 5:
+        errors.append("data/spec_bundle_v6_0.json doit définir 5 Verbes du Cœur")
+    if len(bundle.get("quatre_fenetres_tuiles") or {}) != 4:
+        errors.append("data/spec_bundle_v6_0.json doit définir 4 Fenêtres")
 
     from engine.state import (
         CANONICAL_DOTATION,
@@ -1597,48 +1060,42 @@ def verify_studio_coherence() -> None:
         v9_tactic_has_seuil_plus_one,
     )
 
-    # 2. Châssis canonique unique P5_12233 : docs/data/catalog_v9_0.json <-> engine.state
-    topos_cat = catalog_v90.get("topologies", {})
-    if CANONICAL_PROFIL_PISTE not in topos_cat:
+    # 2. Châssis canonique unique P5_12233 : spec_bundle <-> engine.state
+    topos_bundle: dict[str, Any] = dict(
+        (bundle.get("topologies") or {}).get("details_seuil_et_dotation") or {}
+    )
+    if CANONICAL_PROFIL_PISTE not in topos_bundle:
         errors.append(
-            f"Topologie canonique {CANONICAL_PROFIL_PISTE!r} absente de docs/data/catalog_v9_0.json"
+            f"Topologie canonique {CANONICAL_PROFIL_PISTE!r} absente de data/spec_bundle_v6_0.json"
         )
     else:
-        cat_dot = tuple(
-            int(x) for x in topos_cat[CANONICAL_PROFIL_PISTE]["seuil_imprime_et_dotation"]
+        b_dot = tuple(
+            int(x) for x in topos_bundle[CANONICAL_PROFIL_PISTE]["seuil_imprime_et_dotation"]
         )
-        if cat_dot != CANONICAL_DOTATION:
+        if b_dot != CANONICAL_DOTATION:
             errors.append(
-                f"Dotation {CANONICAL_PROFIL_PISTE} dans catalog_v9_0.json ({cat_dot}) != "
+                f"Dotation {CANONICAL_PROFIL_PISTE} dans spec_bundle ({b_dot}) != "
                 f"engine.state.CANONICAL_DOTATION ({CANONICAL_DOTATION})"
             )
 
-    # 3. Cohérence Studio <-> spec_bundle & verrouillage placement initial v9.0
-    studio_axes_raw: list[dict[str, Any]] = studio_js["CHASSIS_AXES_SPEC"]
-    bundle_axes_raw: list[dict[str, Any]] = bundle["chassis_axes"]
-
-    def _norm_axes(axes_list: list[dict[str, Any]]) -> list[tuple[str, Any, tuple[Any, ...]]]:
-        return [
-            (str(ax["key"]).lower(), ax.get("defaultVal"), tuple(opt["val"] for opt in ax["options"]))
-            for ax in axes_list
-        ]
-
-    if _norm_axes(studio_axes_raw) != _norm_axes(bundle_axes_raw):
-        errors.append(
-            "Désynchronisation entre docs/data/amazonia_data_v6_0.js['CHASSIS_AXES_SPEC'] "
-            "et data/spec_bundle_v6_0.json['chassis_axes']"
-        )
-
+    # 3. Verrouillage du placement initial v9.0
+    bundle_axes_raw: list[dict[str, Any]] = list(bundle.get("chassis_axes") or [])
     placement_ax = next(
-        (ax for ax in studio_axes_raw if ax.get("key") == "Placement_Initial_Machines"),
+        (ax for ax in bundle_axes_raw if ax.get("key") == "Placement_Initial_Machines"),
         None,
     )
     if placement_ax is None or placement_ax.get("defaultVal") != "BULLDOZER_P2_ABATTEUSE_P3":
         errors.append(
             "Placement_Initial_Machines.defaultVal doit valoir 'BULLDOZER_P2_ABATTEUSE_P3'"
         )
+    if (bundle.get("machine_damage_rules") or {}).get(
+        "placement_initial_canonique"
+    ) != "BULLDOZER_P2_ABATTEUSE_P3":
+        errors.append(
+            "machine_damage_rules.placement_initial_canonique doit valoir 'BULLDOZER_P2_ABATTEUSE_P3'"
+        )
 
-    # 4. Piste évolutive La fumée du cigare cols 1..6 (V9.0) : spec_bundle & spec_formelle_v9_0 <-> engine.state.V9_COL_EVOLUTION
+    # 4. Piste évolutive La fumée du cigare cols 1..6 : spec_bundle <-> engine.state.V9_COL_EVOLUTION
     bundle_tactiques = bundle.get("tactiques", [])
     if len(bundle_tactiques) != 6:
         errors.append(f"tactiques bundle invalides (attendu 6, obtenu {len(bundle_tactiques)})")
@@ -1659,9 +1116,9 @@ def verify_studio_coherence() -> None:
                 errors.append(
                     f"Écart Colonne V9 #{idx} entre spec_bundle ({b_tac}) et V9_COL_EVOLUTION ({exp_init}->{exp_final})"
                 )
-    piste_v9_cols = (spec_v90_doc.get("piste_evolutive_fumee_du_cigare") or {}).get("colonnes", {})
+    piste_v9_cols = (bundle_sf.get("piste_evolutive_fumee_du_cigare") or {}).get("colonnes", {})
     if len(piste_v9_cols) != 6:
-        errors.append("spec_formelle_v9_0.piste_evolutive_fumee_du_cigare.colonnes doit définir 6 colonnes")
+        errors.append("spec_formelle_v6_0.piste_evolutive_fumee_du_cigare.colonnes doit définir 6 colonnes")
     else:
         for idx in range(1, 7):
             c_obj = piste_v9_cols.get(str(idx)) or {}
@@ -1672,42 +1129,14 @@ def verify_studio_coherence() -> None:
                 or int(c_obj.get("bascule_fin_tour", -1)) != idx
             ):
                 errors.append(
-                    f"Écart spec_formelle_v9_0 col.{idx} ({c_obj}) != V9_COL_EVOLUTION ({exp_init}->{exp_final})"
-                )
-
-    # 5. Empreintes SHA-256 du Studio et des contrats verrouillées dans data/studio_lock.json
-    for fname, info in lock_doc.get("files", {}).items():
-        expected_sha = str(info.get("sha256", "")).lower()
-        target_f = DOCS_DATA_DIR / str(fname)
-        if not target_f.is_file():
-            errors.append(f"Fichier Studio listé dans studio_lock.json introuvable : {fname}")
-        else:
-            actual_sha = hashlib.sha256(target_f.read_bytes()).hexdigest().lower()
-            if actual_sha != expected_sha:
-                errors.append(
-                    f"Empreinte SHA-256 Studio divergente sur {fname} : "
-                    f"attendu {expected_sha[:12]}, obtenu {actual_sha[:12]}"
-                )
-
-    for cname, info in lock_doc.get("contracts", {}).items():
-        expected_sha = str(info.get("sha256", "")).lower()
-        target_c = CONTRACTS_DIR / str(cname)
-        if not target_c.is_file():
-            errors.append(f"Contrat SSOT listé dans studio_lock.json introuvable : {cname}")
-        else:
-            actual_sha = hashlib.sha256(target_c.read_bytes()).hexdigest().lower()
-            if actual_sha != expected_sha:
-                errors.append(
-                    f"Empreinte SHA-256 Contrat SSOT divergente sur {cname} : "
-                    f"attendu {expected_sha[:12]}, obtenu {actual_sha[:12]} "
-                    "(exécuter scripts/build_studio_artifacts.py)"
+                    f"Écart spec_formelle col.{idx} ({c_obj}) != V9_COL_EVOLUTION ({exp_init}->{exp_final})"
                 )
 
     if errors:
-        raise RuntimeError("VIOLATION Cohérence SSOT Studio <-> Simulateur :\n" + "\n".join(errors))
+        raise RuntimeError("VIOLATION Cohérence du bundle d'exécution v9 :\n" + "\n".join(errors))
     print(
-        f"[4/10] Cohérence SSOT v9.0 Studio + Runtime PyPy (contracts/ <-> docs/data/ <-> simulateur : "
-        f"18 invariants, 5 Verbes, 4 Fenêtres, 24 pictos, châssis {CANONICAL_PROFIL_PISTE}, studio_lock) : OK"
+        "[4/10] Cohérence du bundle d'exécution v9 (contracts/*_v9_0.json <-> data/spec_bundle_v6_0.json <-> "
+        f"engine.state : 18 invariants, 5 Verbes, 4 Fenêtres, châssis {CANONICAL_PROFIL_PISTE}) : OK"
     )
 
 
@@ -1741,7 +1170,6 @@ _HEAVY_SUITE_PRIORITY_SEC: dict[str, int] = {
     "test_mode4_hooks_smoke.py": 16,
     "test_run_campaign.py": 15,
     "test_palier2_bots_telemetry_designs.py": 13,
-    "test_studio_explorer_v6_3.py": 9,
 }
 
 
@@ -1839,7 +1267,7 @@ def main() -> int:
     verify_kernel_locks()
     verify_effects_ast()
     verify_zero_llm_api_billing()
-    verify_studio_coherence()
+    verify_runtime_bundle_coherence()
     verify_tiles_canon()
     verify_global_anti_vestiges()
     run_tool("[7/10] ruff", [sys.executable, "-m", "ruff", "check", "."])

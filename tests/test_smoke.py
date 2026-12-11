@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import os
 import subprocess
-from pathlib import Path
 
 import pytest
 
-from scripts_cloud.studio_paths import find_uv, resolve_studio_dir
+from scripts_cloud.tool_paths import find_uv
 from verify_lot import check_effect_source, check_zero_llm_api_source
 
 
@@ -53,28 +52,6 @@ def test_zero_llm_api_guard_rejects_paid_sdks_and_key() -> None:
     assert check_zero_llm_api_source(f"import {mod_vertex}\n", "bad3.py")
     assert check_zero_llm_api_source(f"import os\nk = os.environ.get('{key_tok}')\n", "bad4.py")
     assert check_zero_llm_api_source("import json\nx = 1 + 2\n", "clean.py") == []
-
-
-def test_portable_studio_dir_resolution(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    fake_repo = tmp_path / "amazonia-sim-lab"
-    fake_studio = tmp_path / "amazonia-doc-studio"
-    fake_repo.mkdir()
-    fake_studio.mkdir()
-
-    monkeypatch.delenv("AMAZONIA_STUDIO_DIR", raising=False)
-    assert resolve_studio_dir(fake_repo) == fake_studio.resolve()
-
-    integrated_data = fake_repo / "docs" / "data"
-    integrated_data.mkdir(parents=True)
-    (integrated_data / "catalog_v6_0.json").write_text("{}", encoding="utf-8")
-    assert resolve_studio_dir(fake_repo) == (fake_repo / "docs").resolve()
-
-    custom_studio = tmp_path / "custom-studio"
-    custom_studio.mkdir()
-    monkeypatch.setenv("AMAZONIA_STUDIO_DIR", str(custom_studio))
-    assert resolve_studio_dir(fake_repo) == custom_studio.resolve()
 
 
 def test_pypy_311_available_via_uv() -> None:

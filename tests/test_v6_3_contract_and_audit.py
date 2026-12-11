@@ -8,7 +8,6 @@ Couvre :
   `M3_INTEGRITE_PLATEAU_ET_ICONES`, `M4_AUTONOMIE_PLANCHER_SOLO`) + gardes anti-faux-positifs ;
 - Schéma bi-composant `v6.3.1` (`entrees_plancher` / `entrees_synergie`, casting animalier) ;
 - Staging & comparatif multi-panels (`contracts/panels/` + `audit_panels_directory`) ;
-- Rétrocompatibilité transitoire du compilateur Studio (`scripts/build_studio_artifacts.py`).
 """
 
 from __future__ import annotations
@@ -21,12 +20,6 @@ from typing import Any
 import pytest
 
 from scripts.audit_197 import audit_panels_directory, audit_tiles_catalog_197
-from scripts.build_studio_artifacts import (
-    INVARIANTS_CONTRACT_PATH,
-    RULES_CONTRACT_PATH,
-    compile_studio_payloads,
-    derive_economie_bot,
-)
 from scripts.tiles_v6_3_schema import (
     LOCKED_GARDIEN_CASTING_V6_3,
     MURS_PORTEURS_V6_3,
@@ -562,33 +555,6 @@ def test_v6_3_schema_contract_and_casting_guards() -> None:
     bad_c02["tuiles_ciblees"]["G1"]["mots_par_face"] = {"Face 1": {"mots": 42}}
     errs_c02 = validate_tiles_canon_v6_3(bad_c02, strict=True)
     assert any("mots_par_face" in e for e in errs_c02)
-
-
-def test_build_studio_artifacts_accepts_v6_3_bicomponent_catalog_without_breaking() -> None:
-    """Prouve la rétrocompatibilité transitoire du compilateur Studio avec le contrat v6.3.1."""
-    rules = json.loads(RULES_CONTRACT_PATH.read_text(encoding="utf-8"))
-    invariants = json.loads(INVARIANTS_CONTRACT_PATH.read_text(encoding="utf-8"))
-    v63_doc = _make_complete_v6_3_fixture()
-    v63_doc["tuiles_ciblees"]["G2"]["entrees_synergie"] = ["BLEU"]
-
-    spec_f, catalog_doc, amazonia_js, adapted = compile_studio_payloads(
-        rules, invariants, v63_doc, existing_changelog=[]
-    )
-    assert spec_f["architecture_reference"]["total_emplacements_synergie"] == 30
-    assert catalog_doc["total_emplacements"] == 30
-    assert "const CATALOGUE_TUILES =" in amazonia_js
-    assert '"tuile_plateau":' in amazonia_js
-    assert '"carte_joueur":' in amazonia_js
-    assert '"entrees_plancher":' in amazonia_js
-    assert '"entrees_synergie":' in amazonia_js
-    assert '"Le Jaguar"' in amazonia_js
-    assert "BLEU" in adapted["tuiles_ciblees"]["G2"]["profils"]["A"]["entrees"]
-
-    trigger_codes = rules["supports_fixes"]["piste_gardiens"]["codes_internes"]
-    for sid, slot in adapted["tuiles_ciblees"].items():
-        prof = slot["profils"]["A"]
-        eco = derive_economie_bot(slot, prof, trigger_codes=trigger_codes)
-        assert eco["outputs_produits"], f"{sid}: economie_bot vide"
 
 
 def test_v6_3_assembled_canon_passe1_contract_and_markdown() -> None:

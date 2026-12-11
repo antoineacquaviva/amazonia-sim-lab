@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scripts_cloud.build_spec_bundle import RES_VOCAB, TRIG_VOCAB
+from scripts.build_runtime_bundle import RES_VOCAB, TRIG_VOCAB
 
 ROOT = Path(__file__).resolve().parent.parent
 BUNDLE_PATH = ROOT / "data" / "spec_bundle_v6_0.json"

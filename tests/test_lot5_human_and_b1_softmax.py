@@ -47,8 +47,6 @@ from engine.state import (
     GameState,
 )
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-
 
 def _prepare_step2_state(
     *,
@@ -326,23 +324,14 @@ def test_lot5_calibrate_tau_b1_distinguishes_sharp_vs_noisy_humans() -> None:
     )
 
 
-def test_lot5_cli_and_static_html_logger_compatibility(
+def test_lot5_cli_accepts_jsonl_without_legal_targets(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Lot 5 : CLI `bots.human_eval` et journaliseur HTML statique `docs/human_logger.html` compatibles."""
-    html_path = REPO_ROOT / "docs" / "human_logger.html"
-    assert html_path.is_file()
-    raw_bytes = html_path.read_bytes()
-    assert not raw_bytes.startswith(b"\xef\xbb\xbf"), "UTF-8 sans BOM obligatoire"
-    assert b"\r" not in raw_bytes, "Fins de ligne LF uniquement"
-    html_text = raw_bytes.decode("utf-8")
-    assert HUMAN_TRACE_SCHEMA_VERSION in html_text
-    assert "() => [1, 0]" in html_text
-
-    # Simuler un enregistrement JSONL tel qu'exporté par docs/human_logger.html (legal_targets=[])
-    html_like_record: dict[str, Any] = {
+    """Lot 5 : la CLI `bots.human_eval` évalue un JSONL human_trace_1.0 saisi à la main (legal_targets=[])."""
+    # Enregistrement JSONL human_trace_1.0 sans cibles légales pré-calculées
+    manual_record: dict[str, Any] = {
         "schema_version": HUMAN_TRACE_SCHEMA_VERSION,
-        "game_id": "playtest_html_01",
+        "game_id": "playtest_manuel_01",
         "decision_id": 1,
         "config": {
             "n_players": 4,
@@ -401,9 +390,9 @@ def test_lot5_cli_and_static_html_logger_compatibility(
         "player_level": "intermediaire",
         "notes": "protège la parcelle 2 contre l'Abatteuse en main",
     }
-    jsonl_path = tmp_path / "html_export.jsonl"
+    jsonl_path = tmp_path / "manual_export.jsonl"
     jsonl_path.write_text(
-        json.dumps(html_like_record, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+        json.dumps(manual_record, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
     )
 
     rc_eval = human_eval_main(["evaluate", str(jsonl_path), "--rollouts", "2"])

@@ -25,14 +25,14 @@ BASE_URL="https://github.com/${REPO}/releases/download/ai-context"
 
 # nom_de_fichier|description|motifs --include (séparés par des virgules)
 PARTS=(
-  "repo-context.txt|Cœur V9 : moteur déterministe, règles et contrats V9, porte de validation|engine/**,docs/sources_v9/**,contracts/*v9_0*,contracts/core_state_api.md,contracts/*.sha256,verify_lot.py,README.md,GEMINI.md,USAGE.md,pyproject.toml,docs/PROJECT_CHARTER_V1.md,docs/AMAZONIA_STUDIO_CONTEXT.md"
+  "repo-context.txt|Cœur V9 : moteur déterministe, règles et contrats V9, porte de validation|engine/**,docs/sources_v9/**,contracts/*v9_0*,contracts/core_state_api.md,contracts/*.sha256,verify_lot.py,README.md,GEMINI.md,USAGE.md,pyproject.toml,docs/PROJECT_CHARTER_V1.md"
   "repo-context-2-bots-tests.txt|Bots et suite de tests|bots/**,tests/**"
   "repo-context-3-campaigns-core.txt|Campagnes (cœur) et manifestes|campaigns/paravent_coordination.py,campaigns/worker_main.py,campaigns/referentiel_v80.py,campaigns/reporting.py,campaigns/strategic_agency.py,campaigns/designs.py,campaigns/manifests/**"
   "repo-context-4-campaigns-runner.txt|Campagnes (modules complémentaires) et lanceur run_campaign.py|campaigns/**,run_campaign.py"
-  "repo-context-5-scripts.txt|Scripts de compilation SSOT/Studio et orchestration Cloud|scripts/**,scripts_cloud/**"
-  "repo-context-6-contracts-tiles-archives.txt|Contrats archivés : référentiels de tuiles v6.2 à v7.0 (encore lus par verify_lot, build_studio_artifacts, bots et tests)|contracts/tiles_canon_v6_*.json,contracts/tiles_canon_v7_*.json"
+  "repo-context-5-scripts.txt|Scripts de compilation SSOT, bundle d'exécution et orchestration Cloud|scripts/**,scripts_cloud/**"
+  "repo-context-6-contracts-tiles-archives.txt|Contrats archivés : référentiels de tuiles v6.2 à v7.0 (encore lus par verify_lot, bots et tests)|contracts/tiles_canon_v6_*.json,contracts/tiles_canon_v7_*.json"
   "repo-context-7-contracts-archives.txt|Contrats archivés : tuiles v8.0-v8.1, règles, invariants et schémas v6.2 à v8.1|contracts/**"
-  "repo-context-8-studio.txt|Amazonia Doc Studio : interface statique, livret|docs/*.html,docs/*.js,docs/*.css,docs/data/**,docs/scripts/**"
+  "repo-context-8-studio.txt|Site GitHub Pages|docs/index.html"
   "repo-context-9-docs-rest.txt|Bundle de spécification data/, documentation historique, journal STATUS.md, règles agents et fichiers restants|"
 )
 
