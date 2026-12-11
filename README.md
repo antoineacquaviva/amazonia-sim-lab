@@ -2,7 +2,7 @@
 
 Laboratoire déterministe d'évaluation mathématique, d'équilibrage multi-assises (`3` à `6` joueurs, **`394` assises orientées = `197` paires chirales**) et d'édition documentaire pour le jeu coopératif asymétrique à communication limitée **Amazonia : Dernier Rempart**.
 
-> 📄 Contexte IA complet du dépôt (mis à jour à chaque push sur `main`) : [`repo-context.txt`](https://github.com/antoineacquaviva/amazonia-sim-lab/releases/download/ai-context/repo-context.txt)
+> 📄 Contexte IA complet du dépôt (mis à jour à chaque push sur `main`) : [`repo-context.txt`](https://github.com/antoineacquaviva/amazonia-sim-lab/releases/download/ai-context/repo-context.txt) (partie 1, cœur V9 ; son en-tête liste les liens des autres parties de la [release `ai-context`](https://github.com/antoineacquaviva/amazonia-sim-lab/releases/tag/ai-context))
 
 ---
 

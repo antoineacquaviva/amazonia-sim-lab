@@ -25,35 +25,30 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Generate repo-context.txt with Repomix and prepend traceability header
-        run: |
-          npx -y repomix
-          TIMESTAMP_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-          {
-            echo "<!--"
-            echo "AI Context Snapshot — Traceability Header"
-            echo "Repository : ${GITHUB_REPOSITORY}"
-            echo "Branch     : ${GITHUB_REF_NAME}"
-            echo "Commit SHA : ${GITHUB_SHA}"
-            echo "Generated  : ${TIMESTAMP_UTC}"
-            echo "-->"
-            echo ""
-            cat repo-context.txt
-          } > repo-context.txt.tmp
-          mv repo-context.txt.tmp repo-context.txt
+      - name: Generate repo-context parts with Repomix and prepend traceability header
+        run: .github/scripts/build_ai_context.sh .
 
-      - name: Publish repo-context.txt to fixed GitHub Release (ai-context)
+      - name: Publish repo-context parts to fixed GitHub Release (ai-context)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          mapfile -t FILES < ai-context-files.txt
           TIMESTAMP_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
           NOTES="Automated AI context snapshot for \`${GITHUB_REPOSITORY}\` (branch \`${GITHUB_REF_NAME}\`, commit \`${GITHUB_SHA}\`, generated at \`${TIMESTAMP_UTC}\`)."
+          NOTES="${NOTES}"$'\n\n'"Parts (each < 1.2 MB / < 300k tokens; start with repo-context.txt):"
+          for f in "${FILES[@]}"; do NOTES="${NOTES}"$'\n'"- ${f}"; done
           if ! gh release view ai-context >/dev/null 2>&1; then
-            gh release create ai-context repo-context.txt \
+            gh release create ai-context "${FILES[@]}" \
               --prerelease \
               --title "AI Context Snapshot" \
               --notes "${NOTES}"
           else
-            gh release upload ai-context repo-context.txt --clobber
+            gh release upload ai-context "${FILES[@]}" --clobber
             gh release edit ai-context --notes "${NOTES}"
+            # Supprime les assets d'anciennes parties qui n'existent plus.
+            gh release view ai-context --json assets -q '.assets[].name' | while read -r asset; do
+              if ! printf '%s\n' "${FILES[@]}" | grep -qxF "${asset}"; then
+                gh release delete-asset ai-context "${asset}" --yes
+              fi
+            done
           fi

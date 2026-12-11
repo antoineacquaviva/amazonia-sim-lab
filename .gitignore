@@ -10,4 +10,5 @@ __pycache__/
 /dossier_ia_v7_0.zip
 !data/digests/
 !data/digests/*
-repo-context.txt
+repo-context*.txt
+ai-context-files.txt
