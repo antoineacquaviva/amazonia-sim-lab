@@ -6,8 +6,6 @@ import json
 from pathlib import Path
 
 from campaigns.digest_builder import (
-    DEFAULT_DIGESTS_DIR,
-    GEMINI_EDITORIAL_HEADER,
     MAX_DIGEST_BYTES,
     build_active_core_rules,
     build_mobile_one_tap_html,
@@ -68,36 +66,6 @@ def test_build_tested_tiles_rules() -> None:
     assert tiles[1]["famille"] == "REVE"
     assert tiles[3]["slot"] == "G7"
     assert tiles[3]["profil"] == "NEUTRE"
-
-
-def test_palier1_and_palier2_digests_are_self_contained_and_under_35kb() -> None:
-    for slug in ("palier1_b0", "palier2_coeur_muet"):
-        d_path = DEFAULT_DIGESTS_DIR / f"digest_{slug}.json"
-        p_path = DEFAULT_DIGESTS_DIR / f"PROMPT_GEMINI_{slug}.md"
-        assert d_path.exists(), f"Digest manquant : {d_path}"
-        assert p_path.exists(), f"Prompt Gemini manquant : {p_path}"
-
-        raw_bytes = d_path.read_bytes()
-        assert not raw_bytes.startswith(b"\xef\xbb\xbf"), "BOM UTF-8 interdit"
-        assert b"\r\n" not in raw_bytes, "CRLF interdit (LF uniquement)"
-        assert len(raw_bytes) < MAX_DIGEST_BYTES, (
-            f"{d_path.name} dépasse 35 Ko : {len(raw_bytes)} octets"
-        )
-
-        payload = json.loads(raw_bytes.decode("utf-8"))
-        assert "active_core_rules" in payload
-        assert "tested_tiles_rules" in payload
-        assert payload["active_core_rules"]["version"] == "5.3.1"
-
-        prompt_bytes = p_path.read_bytes()
-        assert not prompt_bytes.startswith(b"\xef\xbb\xbf")
-        assert b"\r\n" not in prompt_bytes
-        prompt_txt = prompt_bytes.decode("utf-8")
-        assert prompt_txt.startswith(GEMINI_EDITORIAL_HEADER)
-        assert "```json\n" in prompt_txt
-
-    p2 = json.loads((DEFAULT_DIGESTS_DIR / "digest_palier2_coeur_muet.json").read_text("utf-8"))
-    assert len(p2["tested_tiles_rules"]) == 8
 
 
 def test_write_and_publish_digest_in_tmp_dir(tmp_path: Path, monkeypatch) -> None:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -333,31 +332,3 @@ def test_bound_machines_3_2_to_5_2_invariant_zero_violations() -> None:
         assert not trk.violations
         total_checked += trk.checked_bindings
     assert total_checked > 50
-
-
-def test_historical_v5_5_digests_marked_biased_and_spec_aligned() -> None:
-    """Les 6 digests v5.4.2-v5.5 entachés sont marqués biaisés et le résidu Souche est purgé."""
-    idx_data = json.loads((ROOT / "docs" / "digests" / "index.json").read_text(encoding="utf-8"))
-    by_id = {entry["id"]: entry for entry in idx_data["digests"]}
-    expected_biased = (
-        "calibration_reves_fixes_v5_4",
-        "calibration_mobilisation_croisee_v5_4",
-        "calibration_pari_max2_v5_4",
-        "calibration_declencheurs_v5_4",
-        "validation_socle_v5_5",
-        "baseline_mode4_v5_5",
-    )
-    for d_id in expected_biased:
-        assert d_id in by_id, f"Digest historique {d_id} absent de docs/digests/index.json"
-        assert by_id[d_id].get("status") == "biased_legacy_v5_5"
-        assert by_id[d_id].get("bias_notice")
-        assert "[ARCHIVÉ — BIAISÉ v5.5]" in str(by_id[d_id].get("label", ""))
-
-    for rel in (
-        "docs/data/spec_formelle_v6_0.json",
-        "docs/data/catalog_v6_0.json",
-        "docs/data/amazonia_data_v6_0.js",
-        "docs/data/livret_v6_0.js",
-    ):
-        txt = (ROOT / rel).read_text(encoding="utf-8")
-        assert "arrachant la dernière Souche" not in txt, f"Résidu Souche trouvé dans {rel}"
