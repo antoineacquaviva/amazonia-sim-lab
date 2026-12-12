@@ -22,19 +22,10 @@ from engine.telemetry import TelemetryTracker
 
 ROOT = Path(__file__).resolve().parents[1]
 REF_V9_0_FILE = ROOT / "contracts" / "reference_trajectories_v9_0.json"
-REF_V8_1_ARCHIVE_FILE = ROOT / "contracts" / "reference_trajectories_v8_1.json"
-REF_V8_ARCHIVE_FILE = ROOT / "contracts" / "reference_trajectories_v8.json"
-REF_V7_ARCHIVE_FILE = ROOT / "contracts" / "reference_trajectories_v7.json"
 
 
 def test_frozen_reference_trajectories_v9_0() -> None:
-    """Vérifie bit-à-bit les 32 parties témoins figées V9.0 (et la préservation des archives V8.1/V8.0/V7)."""
-    for arch, lbl in (
-        (REF_V7_ARCHIVE_FILE, "V7"),
-        (REF_V8_ARCHIVE_FILE, "V8.0"),
-        (REF_V8_1_ARCHIVE_FILE, "V8.1"),
-    ):
-        assert arch.is_file(), f"Archive {lbl} sanctuarisée manquante : {arch}"
+    """Vérifie bit-à-bit les 32 parties témoins figées V9.0."""
     assert REF_V9_0_FILE.is_file(), f"Fichier d'empreintes V9.0 manquant : {REF_V9_0_FILE}"
 
     doc = json.loads(REF_V9_0_FILE.read_text(encoding="utf-8"))

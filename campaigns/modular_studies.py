@@ -1,9 +1,8 @@
 """Études modulaires par « Tuiles à blanc » (`NEUTRE`), lisières 2×2 et moteurs v6.4.
 
 100 % stdlib PyPy 3.11 / CPython 3.12 (zéro dépendance tierce).
-Dérive dynamiquement les regroupements de moteurs (partition disjointe 30/30 et
-moteurs fonctionnels avec tuiles-pivots) directement depuis `contracts/tiles_canon_v6_4.json`
-(avec repli embarqué vérifié identique par test pour les workers Docker isolés).
+Dérive les regroupements de moteurs (partition disjointe 30/30 et moteurs fonctionnels
+avec tuiles-pivots) du catalogue embarqué ci-dessous, hérité du contrat de tuiles v6.4.
 """
 
 from __future__ import annotations
@@ -91,9 +90,8 @@ CANONICAL_15_EDGES: dict[str, tuple[str, str]] = {
     edge_key: MATRICE_PAIRES[edge_key] for edge_key in _ORDERED_EDGE_KEYS
 }
 
-# Repli canonique minimal (identique aux champs utilisés de contracts/tiles_canon_v6_4.json)
-# pour l'exécution dans le conteneur worker-pypy qui n'embarque pas `contracts/`.
-# La parité stricte avec `contracts/tiles_canon_v6_4.json` est vérifiée par pytest.
+# Catalogue embarqué des moteurs (champs utilisés du contrat de tuiles v6.4, recopiés à l'identique),
+# seule source depuis la suppression des contrats d'avant la v9.
 _EMBEDDED_TILES_CANON_FALLBACK: dict[str, Any] = {
     "carte_des_roles": {
         "roles": {
@@ -142,7 +140,7 @@ _EMBEDDED_TILES_CANON_FALLBACK: dict[str, Any] = {
     },
 }
 
-# Partition disjointe exacte 30/30 dérivée de l'axe mécanique primaire dans tiles_canon_v6_4.json
+# Partition disjointe exacte 30/30 dérivée de l'axe mécanique primaire du catalogue embarqué
 DISJOINT_MOTOR_DEFS: dict[str, dict[str, Any]] = {
     "ESSAIM_NIDS": {
         "label": "Essaim & Nids",
@@ -203,43 +201,12 @@ PIVOT_MOTOR_PREDICATES: dict[str, tuple[str, frozenset[str]]] = {
     ),
 }
 
-_CANON_META_CACHE: dict[str, Any] | None = None
-
-
 def load_tile_canon_metadata(canon_path: Path | None = None) -> dict[str, Any]:
-    """Charge le catalogue de moteurs actif (`tiles_canon_v8_0.json` dès qu'habité, sinon `tiles_canon_v6_4.json`/repli)."""
-    global _CANON_META_CACHE
-    if canon_path is None and _CANON_META_CACHE is not None:
-        return _CANON_META_CACHE
-
-    contracts_dir = Path(__file__).resolve().parent.parent / "contracts"
+    """Renvoie le catalogue de moteurs embarqué (ou le contrat explicitement fourni par `canon_path`)."""
     if canon_path is not None:
         if not canon_path.is_file():
             raise FileNotFoundError(f"Contrat introuvable : {canon_path}")
         return json.loads(canon_path.read_text(encoding="utf-8"))
-
-    for fname, blank_tag in (
-        ("tiles_canon_v8_1.json", "COEUR_BLANC_V8_1"),
-        ("tiles_canon_v8_0.json", "COEUR_BLANC_V8_0"),
-    ):
-        v8_file = contracts_dir / fname
-        if v8_file.is_file():
-            v8_data = json.loads(v8_file.read_text(encoding="utf-8"))
-            v8_tiles = v8_data.get("tuiles_ciblees") or {}
-            if v8_tiles and not all(
-                isinstance(t, dict) and t.get("statut_conception") == blank_tag
-                for t in v8_tiles.values()
-            ):
-                _CANON_META_CACHE = v8_data
-                return v8_data
-
-    v64_file = contracts_dir / "tiles_canon_v6_4.json"
-    if v64_file.is_file():
-        data = json.loads(v64_file.read_text(encoding="utf-8"))
-        _CANON_META_CACHE = data
-        return data
-
-    _CANON_META_CACHE = _EMBEDDED_TILES_CANON_FALLBACK
     return _EMBEDDED_TILES_CANON_FALLBACK
 
 
@@ -304,7 +271,7 @@ def get_disjoint_motors(canon_meta: dict[str, Any] | None = None) -> dict[str, t
 
 
 def get_pivot_motors(canon_meta: dict[str, Any] | None = None) -> dict[str, tuple[str, ...]]:
-    """Retourne les 7 moteurs fonctionnels recouvrants (avec tuiles-pivots) dérivés de `tiles_canon_v6_4.json`."""
+    """Retourne les 7 moteurs fonctionnels recouvrants (avec tuiles-pivots) dérivés du catalogue embarqué."""
     data = canon_meta if canon_meta is not None else load_tile_canon_metadata()
     tuiles = data["tuiles_ciblees"]
     motors: dict[str, list[str]] = {k: [] for k in PIVOT_MOTOR_PREDICATES}
@@ -320,7 +287,7 @@ def get_pivot_motors(canon_meta: dict[str, Any] | None = None) -> dict[str, tupl
 
 
 def get_role_motors(canon_meta: dict[str, Any] | None = None) -> dict[str, tuple[str, ...]]:
-    """Retourne les 6 regroupements officiels `carte_des_roles` de `contracts/tiles_canon_v6_4.json`."""
+    """Retourne les 6 regroupements officiels `carte_des_roles` du catalogue embarqué."""
     data = canon_meta if canon_meta is not None else load_tile_canon_metadata()
     roles_raw = data.get("carte_des_roles", {}).get("roles", {})
     out: dict[str, tuple[str, ...]] = {}

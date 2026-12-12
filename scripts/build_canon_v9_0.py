@@ -22,12 +22,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from scripts.audit_394_v8 import audit_tiles_catalog_394_v8
-from scripts.build_canon_v8_0 import (
-    NID_THEMES_V8_BLANC,
-    REPOUSSE_MOTIFS_V8,
-    REVE_THEMES_V8_BLANC,
-    _repousse,
-)
 from scripts.tiles_v6_3_schema import (
     A0_AUTONOMOUS_SLOTS,
     DECLENCHEUR_V9_TO_SLOTS,
@@ -41,6 +35,85 @@ from scripts.tiles_v6_3_schema import (
 )
 
 OUT_MD_PATH = ROOT / "docs" / "panel_canon_v9_0.md"
+
+# Symétrie exacte des versos Repousse ([1, 1, 1+1, 1+1, 2] par Peuple = 8 arbres gouvernés / 8 potentiels)
+REPOUSSE_MOTIFS_V8: dict[str, str] = {
+    "G1": "[2]",
+    "G2": "[1]",
+    "G3": "[1+1]",
+    "G4": "[1]",
+    "G5": "[1+1]",
+    "G6": "[1+1]",
+    "G7": "[1]",
+    "G8": "[1+1]",
+    "G9": "[2]",
+    "G10": "[1]",
+    "G11": "[1+1]",
+    "G12": "[1]",
+    "G13": "[1]",
+    "G14": "[1+1]",
+    "G15": "[2]",
+    "R1": "[1+1]",
+    "R2": "[1]",
+    "R3": "[2]",
+    "R4": "[1]",
+    "R5": "[1]",
+    "R6": "[1+1]",
+    "R7": "[1+1]",
+    "R8": "[1+1]",
+    "R9": "[2]",
+    "R10": "[1]",
+    "M1": "[1+1]",
+    "M2": "[1]",
+    "M3": "[1]",
+    "M4": "[1+1]",
+    "M5": "[2]",
+}
+
+REVE_THEMES_V8_BLANC: dict[str, str] = {
+    "R1": "La Liane des Esprits",
+    "R2": "La Samaúma",
+    "R3": "Le Chamane-Jaguar",
+    "R4": "La Pirogue-Anaconda",
+    "R5": "Le Ciel à deux eaux",
+    "R6": "La Tucandeira",
+    "R7": "Le Curupira",
+    "R8": "La Boiúna",
+    "R9": "La Matinta Pereira",
+    "R10": "La Rivière des lucioles",
+}
+
+NID_THEMES_V8_BLANC: dict[str, str] = {
+    "M1": "La Castanheira",
+    "M2": "L’Entonnoir des Fourmis-lions",
+    "M3": "Le Bivouac des Légionnaires",
+    "M4": "Le Rucher des Mélipones",
+    "M5": "La Souche-lanterne",
+}
+
+
+def _repousse(motif: str, orig: str, vois: str) -> dict[str, Any]:
+    if motif == "[2]":
+        return {
+            "motif": "[2]",
+            "arbres_origine": 2,
+            "arbres_voisin": 0,
+            "label_visuel": f"🌳🌳 ({orig})",
+        }
+    if motif == "[1+1]":
+        return {
+            "motif": "[1+1]",
+            "arbres_origine": 1,
+            "arbres_voisin": 1,
+            "label_visuel": f"🌳 ({orig}) | 🌳 ({vois})",
+        }
+    return {
+        "motif": "[1]",
+        "arbres_origine": 1,
+        "arbres_voisin": 0,
+        "label_visuel": f"🌳 ({orig})",
+    }
+
 
 SPIRIT_TRIGGER_BY_GOVERNOR_V9: dict[str, str] = {
     "M": "ICONE_PARADE",

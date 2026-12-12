@@ -19,11 +19,6 @@ from campaigns.paravent_coordination import (
     compact_coordination_for_executive_digest,
     render_paravent_coordination_markdown_sections,
 )
-from campaigns.referentiel_v74 import (
-    compact_referentiel_v74_for_executive_digest,
-    estimate_referentiel_extra_games_for_unit,
-    render_referentiel_v74_markdown_sections,
-)
 from campaigns.referentiel_v80 import (
     compact_referentiel_v80_for_executive_digest,
     estimate_referentiel_v80_extra_games_for_unit,
@@ -33,18 +28,6 @@ from campaigns.strategic_agency import (
     compact_agency_for_executive_digest,
     estimate_agency_extra_games_for_unit,
     render_strategic_agency_markdown_sections,
-)
-from campaigns.v65_comparison import render_v65_vs_v64_markdown_sections
-from campaigns.v70_reglette_comparison import render_v70_reglette_markdown_sections
-from campaigns.v81_difficulty_audit import (
-    compact_difficulty_audit_for_executive_digest,
-    estimate_difficulty_audit_extra_games_for_unit,
-    render_difficulty_audit_markdown_sections,
-)
-from campaigns.v81_simplicity_audit import (
-    compact_simplicity_audit_for_executive_digest,
-    estimate_simplicity_audit_extra_games_for_unit,
-    render_simplicity_audit_markdown_sections,
 )
 
 __all__ = (
@@ -83,23 +66,17 @@ def estimate_campaign_cost_and_duration(
     total_games = 0
     agency_extra_games = 0
     coord_extra_games = 0
-    ref74_extra_games = 0
-    simp_extra_games = 0
-    diff_extra_games = 0
+    ref80_extra_games = 0
     for u in units:
         g = int(u.get("n_games", 0))
         ag_extra = estimate_agency_extra_games_for_unit(u)
         c_cfg = u.get("coordination_study")
         co_extra = 5 * g if (isinstance(c_cfg, dict) and c_cfg.get("enabled")) else 0
-        r74_extra = estimate_referentiel_v80_extra_games_for_unit(u) or estimate_referentiel_extra_games_for_unit(u)
-        s_extra = estimate_simplicity_audit_extra_games_for_unit(u)
-        d_extra = estimate_difficulty_audit_extra_games_for_unit(u)
+        r80_extra = estimate_referentiel_v80_extra_games_for_unit(u)
         total_games += g
         agency_extra_games += ag_extra
         coord_extra_games += co_extra
-        ref74_extra_games += r74_extra
-        simp_extra_games += s_extra
-        diff_extra_games += d_extra
+        ref80_extra_games += r80_extra
         b = str(u.get("bot", "B2")).upper()
         if b == "B3":
             b3_games += g
@@ -117,7 +94,7 @@ def estimate_campaign_cost_and_duration(
         else:
             gps = (
                 4.4
-                if (s_extra > 0 or d_extra > 0 or co_extra > 0 or r74_extra > 0 or is_v81)
+                if (co_extra > 0 or r80_extra > 0 or is_v81)
                 else _GPS_PER_CORE_B2_MACRO
             )
         total_core_sec += float(g) / max(0.1, gps)
@@ -125,12 +102,8 @@ def estimate_campaign_cost_and_duration(
             total_core_sec += float(ag_extra) / (4.4 if is_v81 else _GPS_PER_CORE_B2_MACRO)
         if co_extra > 0:
             total_core_sec += float(co_extra) / (4.4 if is_v81 else 12.0)
-        if r74_extra > 0:
-            total_core_sec += float(r74_extra) / (6.0 if is_v81 else 16.0)
-        if s_extra > 0:
-            total_core_sec += float(s_extra) / 6.0
-        if d_extra > 0:
-            total_core_sec += float(d_extra) / 5.6
+        if r80_extra > 0:
+            total_core_sec += float(r80_extra) / (6.0 if is_v81 else 16.0)
 
     eff_tasks = max(1, min(tasks, max(1, len(units))))
     eff_cores = max(1, workers) if backend == "local" else max(1, eff_tasks * max(1, workers))
@@ -150,17 +123,12 @@ def estimate_campaign_cost_and_duration(
         "total_games": total_games,
         "agency_twin_games": agency_extra_games,
         "coordination_paired_games": coord_extra_games,
-        "referentiel_v74_extra_games": ref74_extra_games,
-        "referentiel_v80_extra_games": ref74_extra_games,
-        "simplicity_audit_extra_games": simp_extra_games,
-        "difficulty_audit_extra_games": diff_extra_games,
+        "referentiel_v80_extra_games": ref80_extra_games,
         "effective_total_games": (
             total_games
             + agency_extra_games
             + coord_extra_games
-            + ref74_extra_games
-            + simp_extra_games
-            + diff_extra_games
+            + ref80_extra_games
         ),
         "b3_games": b3_games,
         "total_units": len(units),
@@ -266,15 +234,9 @@ def format_campaign_quote_5_lines(
     co_plan = plan.get("coordination_study") or {}
     if isinstance(co_plan, dict) and co_plan.get("enabled"):
         extras.append("Coordination Paravent (5 régimes CRN)")
-    ref80_plan = plan.get("referentiel_v80") or plan.get("referentiel_v74") or {}
+    ref80_plan = plan.get("referentiel_v80") or {}
     if isinstance(ref80_plan, dict) and ref80_plan.get("enabled"):
         extras.append("Référentiel d'Évaluation V8.0 (C1–C6, Pré-Chantier Tuiles)")
-    simp_plan = plan.get("simplicity_audit") or {}
-    if isinstance(simp_plan, dict) and simp_plan.get("enabled"):
-        extras.append("Audit Simplicité & Légèreté V8.1 (18 règles, 16 ablations CRN)")
-    diff_plan = plan.get("difficulty_audit") or {}
-    if isinstance(diff_plan, dict) and diff_plan.get("enabled"):
-        extras.append("Audit Difficulté, Coupes & Patron V8.1 (6 causes, B0..B3, 5 leviers)")
     if plan.get("micro_forks"):
         extras.append(f"Micro-forks ({len(plan.get('fork_families', ()))} familles)")
     if plan.get("include_v64_ockham_audit"):
@@ -311,10 +273,7 @@ def format_campaign_quote_5_lines(
     line3 = f"3. Tables & bots : {p_str} ({tbl_lbl}) | Bots {bots_str}"
     ag_twins = int(est.get("agency_twin_games", 0))
     co_twins = int(est.get("coordination_paired_games", 0))
-    s_ex = int(est.get("simplicity_audit_extra_games", 0))
-    d_ex = int(est.get("difficulty_audit_extra_games", 0))
-    r_ex = int(est.get("referentiel_v80_extra_games", 0))
-    crn_ex = s_ex + d_ex + r_ex
+    crn_ex = int(est.get("referentiel_v80_extra_games", 0))
     if ag_twins > 0 and co_twins > 0:
         vol_str = (
             f"{est['total_games']:,} parties + {ag_twins:,} jumelles + {co_twins:,} régimes "
@@ -726,7 +685,6 @@ def build_executive_digest(
         "forks",
         "ab_comparisons",
         "modular_study",
-        "v70_reglette_comparison",
         "remarkable_traces",
         "stages_summary",
     )
@@ -963,34 +921,6 @@ def build_executive_digest(
             exec_d["dual_horizon"] = dh_c
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
-        v70_r = exec_d.get("v70_reglette_comparison")
-        if isinstance(v70_r, dict) and isinstance(v70_r.get("profiles"), dict):
-            if len(v70_r["profiles"]) <= 1 and ("v73_diagnostics" in exec_d or "v72_diagnostics" in exec_d):
-                exec_d.pop("v70_reglette_comparison", None)
-            else:
-                v70_c = dict(v70_r)
-                profs_c: dict[str, Any] = {}
-                for pk, pv in v70_r["profiles"].items():
-                    if isinstance(pv, dict):
-                        pv_c = {
-                            k: v
-                            for k, v in pv.items()
-                            if k
-                            in (
-                                "reference_bot",
-                                "global_ref_bot",
-                                "dispersion",
-                                "gap_3j_6j_pts",
-                                "planner_advantage",
-                                "ockham_gt90",
-                                "official_heart_thresholds",
-                                "diagnostic_ergonomy_indicators",
-                                "thresholds_summary",
-                            )
-                        }
-                        profs_c[pk] = pv_c
-                v70_c["profiles"] = profs_c
-                exec_d["v70_reglette_comparison"] = v70_c
         v73_cf_parent = exec_d.get("v73_diagnostics")
         if (
             len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes
@@ -1248,63 +1178,6 @@ def build_executive_digest(
         if isinstance(exec_d.get("alerts"), list) and len(exec_d["alerts"]) > 25:
             exec_d["alerts"] = exec_d["alerts"][:25]
 
-    # Ajout opportuniste d'un résumé compact v6.5 (4 parcelles, Ratissage, Rouges Acte 1, diff Ockham) s'il tient sous `max_bytes`
-    v65_diag = enriched.get("v65_diagnostics")
-    v65_comp = enriched.get("v65_vs_v64_comparison")
-    if isinstance(v65_diag, dict) or isinstance(v65_comp, dict):
-        v65_exec: dict[str, Any] = {}
-        if isinstance(v65_diag, dict):
-            b2d = (v65_diag.get("by_bot") or {}).get("B2") or v65_diag.get("global") or {}
-            v65_exec["b2_comm4_ratio"] = b2d.get("mean_ratio_arbres_communs")
-            v65_exec["b2_cvar20_comm4"] = b2d.get("cvar20_comm4_ratio")
-            v65_exec["b2_fiddliness_ops"] = b2d.get("mean_fiddliness_ops")
-            v65_exec["b2_pct_ratissage"] = b2d.get("pct_games_with_ratissage")
-            v65_exec["b2_first_ratissage_tour"] = b2d.get("mean_first_ratissage_tour")
-            v65_exec["b2_red_end_act1"] = b2d.get("mean_red_tokens_end_act1")
-            v65_exec["gap_6j_3j_comm4_ref_bot_pts"] = v65_diag.get("gap_6j_3j_comm4_ref_bot_pts")
-        if isinstance(v65_comp, dict):
-            ock_d = v65_comp.get("ockham_diff_gt90") or {}
-            if ock_d.get("counts"):
-                v65_exec["ockham_diff_counts"] = ock_d["counts"]
-            b2c = (v65_comp.get("by_bot") or {}).get("B2")
-            if isinstance(b2c, dict):
-                v65_exec["b2_delta_global_vs_v64_pts"] = b2c.get("delta_global_pts")
-                v65_exec["b2_delta_comm4_vs_v64_pts"] = b2c.get("delta_comm4_vs_v64_pts")
-        if v65_exec:
-            cand_v65 = dict(exec_d)
-            cand_v65["v65_summary"] = v65_exec
-            if len(json.dumps(cand_v65, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
-                exec_d = cand_v65
-
-    v70_reg = enriched.get("v70_reglette_comparison")
-    if isinstance(v70_reg, dict) and v70_reg.get("profiles"):
-        v70_exec: dict[str, Any] = {
-            "reference_bot": v70_reg.get("reference_bot"),
-            "profiles": {},
-            "crn_paired_comparisons": v70_reg.get("crn_paired_comparisons") or {},
-        }
-        for p_code, p_info in (v70_reg.get("profiles") or {}).items():
-            g_ref = p_info.get("global_ref_bot") or {}
-            v70_exec["profiles"][p_code] = {
-                "pct_arbres": g_ref.get("pct_arbres"),
-                "cvar20_pct": g_ref.get("cvar20_pct"),
-                "dispersion_pts": (p_info.get("dispersion") or {}).get("dispersion_inter_assises_pts"),
-                "gap_3j_6j_pts": p_info.get("gap_3j_6j_pts"),
-                "planner_delta_pts": (p_info.get("planner_advantage") or {}).get("evaluated_delta_pts"),
-                "pct_eveil": g_ref.get("pct_eveil"),
-                "pct_end_t5": g_ref.get("pct_end_t5"),
-                "pct_blank_strikes": g_ref.get("pct_blank_strikes_total"),
-                "pct_ratissage": g_ref.get("pct_games_with_ratissage"),
-                "mean_physical_ops": g_ref.get("mean_physical_ops"),
-                "ops_per_decision": g_ref.get("ops_per_decision"),
-                "faux_dilemmes_gt90": (p_info.get("ockham_gt90") or {}).get("faux_dilemmes_gt90_count"),
-                "thresholds_summary": p_info.get("thresholds_summary"),
-            }
-        cand_v70 = dict(exec_d)
-        cand_v70["v70_reglette_summary"] = v70_exec
-        if len(json.dumps(cand_v70, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= max_bytes:
-            exec_d = cand_v70
-
     strat_ag_full = enriched.get("strategic_agency")
     if isinstance(strat_ag_full, dict) and strat_ag_full.get("global_agency"):
         ag_exec = compact_agency_for_executive_digest(strat_ag_full)
@@ -1340,8 +1213,6 @@ def build_executive_digest(
             }
         if len(json.dumps(cand_co, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
             for drop_k in (
-                "v70_reglette_summary",
-                "v70_reglette_comparison",
                 "v72_diagnostics",
                 "tile_metrics",
                 "ockham_razor",
@@ -1431,8 +1302,6 @@ def build_executive_digest(
         cand_r80["referentiel_v80"] = ref80_exec
         if len(json.dumps(cand_r80, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
             for drop_k in (
-                "v70_reglette_summary",
-                "v70_reglette_comparison",
                 "tile_metrics",
                 "ockham_razor",
                 "b3_degenerate_audit",
@@ -1453,69 +1322,13 @@ def build_executive_digest(
             cand_r80["referentiel_v80"] = r80_slim
         exec_d = cand_r80
 
-    ref74_full = enriched.get("referentiel_v74")
-    if isinstance(ref74_full, dict) and "global_scorecard" in ref74_full:
-        ref74_exec = compact_referentiel_v74_for_executive_digest(ref74_full)
-        cand_r74 = dict(exec_d)
-        cand_r74["referentiel_v74"] = ref74_exec
-        if len(json.dumps(cand_r74, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
-            for drop_k in (
-                "v70_reglette_summary",
-                "v70_reglette_comparison",
-                "v72_diagnostics",
-                "tile_metrics",
-                "ockham_razor",
-                "v73_diagnostics",
-                "v74_diagnostics",
-                "b3_degenerate_audit",
-                "assises_197_summary",
-                "dual_horizon",
-                "by_n_players",
-            ):
-                if drop_k in cand_r74:
-                    cand_r74.pop(drop_k, None)
-                    if (
-                        len(json.dumps(cand_r74, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-                        <= max_bytes
-                    ):
-                        break
-        if len(json.dumps(cand_r74, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
-            r74_slim = dict(ref74_exec)
-            r74_slim.pop("key_diagnostics", None)
-            cand_r74["referentiel_v74"] = r74_slim
-        exec_d = cand_r74
-
     def _enc_bytes(obj: Mapping[str, Any]) -> int:
         return len(json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
-    simp_full = enriched.get("simplicity_audit")
-    if isinstance(simp_full, dict) and simp_full.get("rules_matrix"):
-        for sl in (0, 1, 2):
-            cand_s = dict(exec_d)
-            cand_s["simplicity_audit"] = compact_simplicity_audit_for_executive_digest(
-                simp_full, slim_level=sl
-            )
-            if _enc_bytes(cand_s) <= max_bytes or sl == 2:
-                exec_d = cand_s
-                break
-
-    diff_full = enriched.get("difficulty_audit")
-    if isinstance(diff_full, dict) and diff_full.get("cut_conditions"):
-        for sl in (0, 1, 2):
-            cand_d = dict(exec_d)
-            cand_d["difficulty_audit"] = compact_difficulty_audit_for_executive_digest(
-                diff_full, slim_level=sl
-            )
-            if _enc_bytes(cand_d) <= max_bytes or sl == 2:
-                exec_d = cand_d
-                break
-
-    # Filet de sécurité universel < max_bytes (suites 3 étapes, audits V8.1)
+    # Filet de sécurité universel < max_bytes (suites 3 étapes)
     if _enc_bytes(exec_d) > max_bytes:
         cand_trim = dict(exec_d)
         for drop_k in (
-            "v70_reglette_summary",
-            "v70_reglette_comparison",
             "v72_diagnostics",
             "v73_diagnostics",
             "v74_diagnostics",
@@ -1536,14 +1349,6 @@ def build_executive_digest(
                 cand_trim.pop(drop_k, None)
                 if _enc_bytes(cand_trim) <= max_bytes:
                     break
-        if _enc_bytes(cand_trim) > max_bytes and isinstance(simp_full, dict):
-            cand_trim["simplicity_audit"] = compact_simplicity_audit_for_executive_digest(
-                simp_full, slim_level=2
-            )
-        if _enc_bytes(cand_trim) > max_bytes and isinstance(diff_full, dict):
-            cand_trim["difficulty_audit"] = compact_difficulty_audit_for_executive_digest(
-                diff_full, slim_level=2
-            )
         if _enc_bytes(cand_trim) > max_bytes and isinstance(cand_trim.get("paravent_coordination"), dict):
             co_t = dict(cand_trim["paravent_coordination"])
             for ck in ("twin_comparative_replays", "step_profile", "assises_breakdown"):
@@ -2260,42 +2065,19 @@ def render_campaign_markdown_report(
             )
         lines.append("")
 
-    # 10. Mise en regard systématique v6.5 vs référence archivée v6.4 (si présent)
-    v65_comp_lines = render_v65_vs_v64_markdown_sections(digest)
-    if v65_comp_lines:
-        lines.extend(v65_comp_lines)
-
-    # 11. Comparatif CRN v7.0 des profils de Réglette (si présent)
-    v70_reg_lines = render_v70_reglette_markdown_sections(digest)
-    if v70_reg_lines:
-        lines.extend(v70_reg_lines)
-
-    # 12. Étude d'Agentivité & de Palette Stratégique par Joueur (si présent)
+    # 10. Étude d'Agentivité & de Palette Stratégique par Joueur (si présent)
     strat_ag_lines = render_strategic_agency_markdown_sections(digest)
     if strat_ag_lines:
         lines.extend(strat_ag_lines)
 
-    # 13. Défi de Coordination sous Paravent v7.4 (5 régimes appariés CRN, si présent)
+    # 11. Défi de Coordination sous Paravent v7.4 (5 régimes appariés CRN, si présent)
     coord_lines = render_paravent_coordination_markdown_sections(digest)
     if coord_lines:
         lines.extend(coord_lines)
 
-    # 14. Référentiel d'Évaluation V8.0 (C1–C6, V8.1 & Pré-Chantier Tuiles) ou v7.4 historique
+    # 12. Référentiel d'Évaluation (C1–C6, Pré-Chantier Tuiles)
     ref80_block = digest.get("referentiel_v80")
     if isinstance(ref80_block, dict) and ref80_block.get("criteria") is not None:
         lines.extend(render_referentiel_v80_markdown_sections(ref80_block))
-    ref74_block = digest.get("referentiel_v74")
-    if isinstance(ref74_block, dict) and ref74_block.get("global_scorecard"):
-        lines.extend(render_referentiel_v74_markdown_sections(ref74_block))
-    elif isinstance(ref74_block, dict) and ref74_block.get("criteria") is not None and not ref80_block:
-        lines.extend(render_referentiel_v80_markdown_sections(ref74_block))
-
-    simp_block = digest.get("simplicity_audit")
-    if isinstance(simp_block, dict) and simp_block.get("rules_matrix"):
-        lines.extend(render_simplicity_audit_markdown_sections(simp_block))
-
-    diff_block = digest.get("difficulty_audit")
-    if isinstance(diff_block, dict) and diff_block.get("cut_conditions"):
-        lines.extend(render_difficulty_audit_markdown_sections(diff_block))
 
     return "\n".join(lines).rstrip() + "\n"

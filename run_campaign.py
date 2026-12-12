@@ -39,7 +39,6 @@ from campaigns.modular_analytics import (
     build_modular_study_block,
     build_v64_forks_summary,
     build_v64_ockham_from_rows,
-    build_v65_diagnostics_block,
     collect_remarkable_bookmarks_from_rows,
 )
 from campaigns.ockham_and_traces import extract_remarkable_traces_jsonl
@@ -48,7 +47,6 @@ from campaigns.paravent_coordination import (
     render_twin_witness_dossier_markdown,
     summarize_coordination_study_from_db_rows,
 )
-from campaigns.referentiel_v74 import summarize_referentiel_v74_from_db_rows
 from campaigns.referentiel_v80 import (
     estimate_referentiel_v80_extra_games_for_unit,
     summarize_referentiel_v80_from_db_rows,
@@ -74,16 +72,6 @@ from campaigns.strategic_agency import (
     estimate_agency_extra_games_for_unit,
     extract_remarkable_agency_twins_jsonl,
     summarize_agency_study_from_rows,
-)
-from campaigns.v65_comparison import build_v65_vs_v64_comparison
-from campaigns.v70_reglette_comparison import build_v70_reglette_comparison
-from campaigns.v81_difficulty_audit import (
-    estimate_difficulty_audit_extra_games_for_unit,
-    summarize_difficulty_audit_from_db_rows,
-)
-from campaigns.v81_simplicity_audit import (
-    estimate_simplicity_audit_extra_games_for_unit,
-    summarize_simplicity_audit_from_db_rows,
 )
 from campaigns.worker_main import (
     CANONICAL_32_SLOTS,
@@ -4130,10 +4118,7 @@ def aggregate_campaign_duckdb(
         ("remarkable_bookmarks_json", "NULL AS remarkable_bookmarks_json"),
         ("agency_study_json", "NULL AS agency_study_json"),
         ("coordination_study_json", "NULL AS coordination_study_json"),
-        ("referentiel_v74_json", "NULL AS referentiel_v74_json"),
         ("referentiel_v80_json", "NULL AS referentiel_v80_json"),
-        ("simplicity_audit_json", "NULL AS simplicity_audit_json"),
-        ("difficulty_audit_json", "NULL AS difficulty_audit_json"),
         # Colonnes diagnostiques v6.5 (parcelles intérieures 4p, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel)
         ("sum_arbres", "0 AS sum_arbres"),
         ("sum_arbres_communs", "0 AS sum_arbres_communs"),
@@ -5174,29 +5159,6 @@ def aggregate_campaign_duckdb(
         ock_container = digest_payload.setdefault("ockham_razor", {})
         ock_container["v64_decision_audit"] = v64_ockham_block
 
-    emit_v65_diag = (
-        str(manifest.get("schema_version", "")) == "6.5"
-        or "v6_5" in campaign_name
-        or bool(manifest.get("include_v65_diagnostics", False))
-    )
-    if emit_v65_diag:
-        v65_diag_block = build_v65_diagnostics_block(cell_table_rows, seed=campaign_seed)
-        if v65_diag_block is not None:
-            digest_payload["v65_diagnostics"] = v65_diag_block
-        v65_comp_stage = build_v65_vs_v64_comparison(digest_payload, root=ROOT)
-        if v65_comp_stage is not None:
-            digest_payload["v65_vs_v64_comparison"] = v65_comp_stage
-
-    emit_v70_reglette = (
-        len(plan.get("reglette_profiles") or ()) >= 2
-        or str(manifest.get("schema_version", "")).startswith("7.")
-        or "v7_0" in campaign_name
-    )
-    if emit_v70_reglette:
-        v70_reg_block = build_v70_reglette_comparison(cell_table_rows, seed=campaign_seed)
-        if v70_reg_block is not None:
-            digest_payload["v70_reglette_comparison"] = v70_reg_block
-
     agency_block = summarize_agency_study_from_rows(cell_table_rows)
     if agency_block is not None:
         digest_payload["strategic_agency"] = agency_block
@@ -5208,15 +5170,6 @@ def aggregate_campaign_duckdb(
     ref80_block = summarize_referentiel_v80_from_db_rows(cell_table_rows)
     if ref80_block:
         digest_payload["referentiel_v80"] = ref80_block
-    simp_block = summarize_simplicity_audit_from_db_rows(cell_table_rows)
-    if simp_block:
-        digest_payload["simplicity_audit"] = simp_block
-    diff_block = summarize_difficulty_audit_from_db_rows(cell_table_rows)
-    if diff_block:
-        digest_payload["difficulty_audit"] = diff_block
-    ref74_block = summarize_referentiel_v74_from_db_rows(cell_table_rows)
-    if ref74_block and "global_scorecard" in ref74_block:
-        digest_payload["referentiel_v74"] = ref74_block
 
     traces_cfg = plan.get("extract_remarkable_traces") or {}
     if isinstance(traces_cfg, dict) and traces_cfg.get("enabled"):
@@ -5546,8 +5499,6 @@ def _execute_single_campaign(
     total_games_planned = int(resolved_plan["total_games"]) + sum(
         estimate_agency_extra_games_for_unit(u)
         + estimate_referentiel_v80_extra_games_for_unit(u)
-        + estimate_simplicity_audit_extra_games_for_unit(u)
-        + estimate_difficulty_audit_extra_games_for_unit(u)
         for u in resolved_plan["units"]
     )
     n_units = len(resolved_plan["units"])
@@ -5866,8 +5817,6 @@ def _execute_campaign_suite(
         st_eff_games = int(st_plan["total_games"]) + sum(
             estimate_agency_extra_games_for_unit(u)
             + estimate_referentiel_v80_extra_games_for_unit(u)
-            + estimate_simplicity_audit_extra_games_for_unit(u)
-            + estimate_difficulty_audit_extra_games_for_unit(u)
             for u in st_plan["units"]
         )
         st_backend = (
@@ -6078,10 +6027,6 @@ def _execute_campaign_suite(
             master_extra["telemetry"] = sd["telemetry"]
         if "charge_assaut_metrics" in sd and "charge_assaut_metrics" not in master_extra:
             master_extra["charge_assaut_metrics"] = sd["charge_assaut_metrics"]
-        if isinstance(sd.get("v65_diagnostics"), dict):
-            cur_v65d = master_extra.get("v65_diagnostics") or {}
-            if not cur_v65d or len(sd["v65_diagnostics"].get("by_bot") or {}) > len(cur_v65d.get("by_bot") or {}):
-                master_extra["v65_diagnostics"] = sd["v65_diagnostics"]
         if "remarkable_traces" in sd and "remarkable_traces" not in master_extra:
             master_extra["remarkable_traces"] = sd["remarkable_traces"]
         if sd.get("traces_jsonl_path") and "traces_jsonl_path" not in master_extra:
@@ -6094,11 +6039,6 @@ def _execute_campaign_suite(
             and "ockham_razor" not in master_extra
         ):
             master_extra["ockham_razor"] = sd["ockham_razor"]
-        if (
-            isinstance(sd.get("v70_reglette_comparison"), dict)
-            and "v70_reglette_comparison" not in master_extra
-        ):
-            master_extra["v70_reglette_comparison"] = sd["v70_reglette_comparison"]
         if (
             isinstance(sd.get("strategic_agency"), dict)
             and "strategic_agency" not in master_extra
@@ -6114,16 +6054,6 @@ def _execute_campaign_suite(
             and "referentiel_v80" not in master_extra
         ):
             master_extra["referentiel_v80"] = sd["referentiel_v80"]
-        if (
-            isinstance(sd.get("simplicity_audit"), dict)
-            and "simplicity_audit" not in master_extra
-        ):
-            master_extra["simplicity_audit"] = sd["simplicity_audit"]
-        if (
-            isinstance(sd.get("difficulty_audit"), dict)
-            and "difficulty_audit" not in master_extra
-        ):
-            master_extra["difficulty_audit"] = sd["difficulty_audit"]
         if isinstance(sd.get("tile_metrics"), dict):
             for tk, tv in sd["tile_metrics"].items():
                 if tk not in merged_tile_act and isinstance(tv, dict):
@@ -6232,10 +6162,6 @@ def _execute_campaign_suite(
             "top_alerts": [a["text"] for a in all_alerts[:6]],
         },
     }
-    if str(suite_manifest.get("schema_version", "")) == "6.5" or "v6_5" in suite_name:
-        v65_comp_master = build_v65_vs_v64_comparison(master_payload, root=ROOT)
-        if v65_comp_master is not None:
-            master_payload["v65_vs_v64_comparison"] = v65_comp_master
     master_digest_path, master_prompt_path, master_digest = write_digest_and_prompt_files(
         suite_name,
         master_payload,
@@ -6292,7 +6218,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "manifest",
         type=str,
-        help="Chemin vers le manifeste JSON de campagne ou de suite (ex: campaigns/micro_validation.json).",
+        help="Chemin vers le manifeste JSON de campagne ou de suite (ex: campaigns/manifests/smoke_v9_0_coeur_blanc.json).",
     )
     parser.add_argument(
         "--backend",
@@ -6424,8 +6350,6 @@ def main(argv: list[str] | None = None) -> int:
         total_games_p = int(plan["total_games"]) + sum(
             estimate_agency_extra_games_for_unit(u)
             + estimate_referentiel_v80_extra_games_for_unit(u)
-            + estimate_simplicity_audit_extra_games_for_unit(u)
-            + estimate_difficulty_audit_extra_games_for_unit(u)
             for u in plan["units"]
         )
         n_units_p = len(plan["units"])

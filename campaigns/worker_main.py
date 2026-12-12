@@ -64,10 +64,6 @@ from campaigns.paravent_coordination import (
     parse_coordination_study_config,
     run_coordination_unit_pass,
 )
-from campaigns.referentiel_v74 import (
-    parse_referentiel_v74_config,
-    run_referentiel_v74_unit_pass,
-)
 from campaigns.referentiel_v80 import (
     parse_referentiel_v80_config,
     run_referentiel_v80_unit_pass,
@@ -76,14 +72,6 @@ from campaigns.stats_tools import cvar_exact_values
 from campaigns.strategic_agency import (
     parse_agency_study_config,
     run_agency_unit_pass,
-)
-from campaigns.v81_difficulty_audit import (
-    parse_difficulty_audit_config,
-    run_difficulty_audit_unit_pass,
-)
-from campaigns.v81_simplicity_audit import (
-    parse_simplicity_audit_config,
-    run_simplicity_audit_unit_pass,
 )
 from engine.core_engine import get_edited_game_over
 from engine.effects.registry import list_registered_tiles
@@ -198,10 +186,7 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "fork_families",
         "agency_study",
         "coordination_study",
-        "referentiel_v74",
         "referentiel_v80",
-        "simplicity_audit",
-        "difficulty_audit",
         "mode",
         "bot",
         "bots",
@@ -289,10 +274,7 @@ ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset(
         "MICRO_FORKS",
         "AGENCY",
         "PARAVENT_COORDINATION",
-        "REFERENTIEL_V74",
         "REFERENTIEL_V80",
-        "V81_SIMPLICITY_AUDIT",
-        "V81_DIFFICULTY_AUDIT",
     }
 )
 ALLOWED_BUNDLE_IDS: frozenset[str] = frozenset({"STANDARD_A", "ALL_NEUTRE"})
@@ -712,25 +694,10 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         raw_coord = {"enabled": True}
     coord_cfg = parse_coordination_study_config(raw_coord)
 
-    raw_ref74 = manifest.get("referentiel_v74")
-    if raw_ref74 is None and campaign_kind == "REFERENTIEL_V74":
-        raw_ref74 = {"enabled": True}
-    ref74_cfg = parse_referentiel_v74_config(raw_ref74)
-
     raw_ref80 = manifest.get("referentiel_v80")
     if raw_ref80 is None and campaign_kind == "REFERENTIEL_V80":
         raw_ref80 = {"enabled": True}
     ref80_cfg = parse_referentiel_v80_config(raw_ref80)
-
-    raw_simp = manifest.get("simplicity_audit")
-    if raw_simp is None and campaign_kind == "V81_SIMPLICITY_AUDIT":
-        raw_simp = {"enabled": True}
-    simp_cfg = parse_simplicity_audit_config(raw_simp)
-
-    raw_diff = manifest.get("difficulty_audit")
-    if raw_diff is None and campaign_kind == "V81_DIFFICULTY_AUDIT":
-        raw_diff = {"enabled": True}
-    diff_cfg = parse_difficulty_audit_config(raw_diff)
 
     v8_manifest_overrides: dict[str, Any] = {}
     for _vk in (
@@ -1698,24 +1665,9 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                     if (coord_cfg.enabled and b_name == agency_target_bot)
                                     else None
                                 ),
-                                "referentiel_v74": (
-                                    ref74_cfg.to_dict()
-                                    if (ref74_cfg.enabled and b_name == agency_target_bot)
-                                    else None
-                                ),
                                 "referentiel_v80": (
                                     ref80_cfg.to_dict()
                                     if (ref80_cfg.enabled and b_name == agency_target_bot)
-                                    else None
-                                ),
-                                "simplicity_audit": (
-                                    simp_cfg.to_dict()
-                                    if (simp_cfg.enabled and b_name == agency_target_bot)
-                                    else None
-                                ),
-                                "difficulty_audit": (
-                                    diff_cfg.to_dict()
-                                    if (diff_cfg.enabled and b_name == agency_target_bot)
                                     else None
                                 ),
                                 "b3_config": dict(b3_config),
@@ -1773,10 +1725,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "include_v64_ockham_audit": include_v64_ockham_audit,
         "agency_study": agency_cfg.to_dict(),
         "coordination_study": coord_cfg.to_dict(),
-        "referentiel_v74": ref74_cfg.to_dict(),
         "referentiel_v80": ref80_cfg.to_dict(),
-        "simplicity_audit": simp_cfg.to_dict(),
-        "difficulty_audit": diff_cfg.to_dict(),
         "extract_remarkable_traces": {
             "enabled": extract_traces_enabled,
             "max_games": extract_traces_max_games,
@@ -2737,31 +2686,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             sommeil_closing_policy=sommeil_closing_policy,
         )
 
-    unit_ref74_cfg = parse_referentiel_v74_config(unit.get("referentiel_v74"))
-    ref74_unit_payload: dict[str, Any] | None = None
-    if unit_ref74_cfg.enabled:
-        ref74_unit_payload = run_referentiel_v74_unit_pass(
-            peuples=peuples,
-            mode=mode,
-            reglette_profile=reglette_profile,
-            tile_profiles=tile_profiles,
-            exp_seed=exp_seed,
-            rep_start=rep_start,
-            n_games=n_games,
-            assise_key=assise_key or str(unit["table_id"]),
-            ref_cfg=unit_ref74_cfg,
-            profil_piste=profil_piste,
-            bonus_draw_mode=bonus_draw_mode,
-            repousse_mode=repousse_mode,
-            charge_mode=charge_mode,
-            patron_enabled=patron_enabled,
-            early_end_mode=early_end_mode,
-            rules_preset=rules_preset,
-            reve_recall_rank1_only=reve_recall_rank1_only,
-            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
-            sommeil_closing_policy=sommeil_closing_policy,
-        )
-
     unit_ref80_cfg = parse_referentiel_v80_config(unit.get("referentiel_v80"))
     ref80_unit_payload: dict[str, Any] | None = None
     if unit_ref80_cfg.enabled:
@@ -2801,38 +2725,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             profil_piste=profil_piste,
             rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V9_0,
             v8_overrides=v8_unit_ov,
-        )
-
-    unit_simp_cfg = parse_simplicity_audit_config(unit.get("simplicity_audit"))
-    simp_unit_payload: dict[str, Any] | None = None
-    if unit_simp_cfg.enabled:
-        simp_unit_payload = run_simplicity_audit_unit_pass(
-            mode=mode,
-            peuples=peuples,
-            exp_seed=exp_seed,
-            rep_start=rep_start,
-            n_games=n_games,
-            tile_profiles=tile_profiles if mode >= 3 else (),
-            assise_key=assise_key or str(unit["table_id"]),
-            simp_cfg=unit_simp_cfg,
-            profil_piste=profil_piste,
-            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V9_0,
-        )
-
-    unit_diff_cfg = parse_difficulty_audit_config(unit.get("difficulty_audit"))
-    diff_unit_payload: dict[str, Any] | None = None
-    if unit_diff_cfg.enabled:
-        diff_unit_payload = run_difficulty_audit_unit_pass(
-            mode=mode,
-            peuples=peuples,
-            exp_seed=exp_seed,
-            rep_start=rep_start,
-            n_games=n_games,
-            tile_profiles=tile_profiles if mode >= 3 else (),
-            assise_key=assise_key or str(unit["table_id"]),
-            diff_cfg=unit_diff_cfg,
-            profil_piste=profil_piste,
-            rules_preset=rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V9_0,
         )
 
     ratios.sort()
@@ -3102,21 +2994,9 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         out_row["coordination_study_json"] = json.dumps(
             coord_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         )
-    if ref74_unit_payload is not None:
-        out_row["referentiel_v74_json"] = json.dumps(
-            ref74_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        )
     if ref80_unit_payload is not None:
         out_row["referentiel_v80_json"] = json.dumps(
             ref80_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        )
-    if simp_unit_payload is not None:
-        out_row["simplicity_audit_json"] = json.dumps(
-            simp_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-        )
-    if diff_unit_payload is not None:
-        out_row["difficulty_audit_json"] = json.dumps(
-            diff_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         )
     if v64_ockham is not None:
         out_row["v64_dilemmas_json"] = json.dumps(
@@ -3429,7 +3309,7 @@ def run_campaign_manifest(
             b_u = str(u.get("bot", "B2")).upper()
             b_rank = (
                 5
-                if (u.get("referentiel_v80") or u.get("simplicity_audit") or u.get("difficulty_audit"))
+                if u.get("referentiel_v80")
                 else (
                     4
                     if b_u == "B3"

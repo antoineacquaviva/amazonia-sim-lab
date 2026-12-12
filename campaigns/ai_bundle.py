@@ -149,49 +149,6 @@ def _detect_analysis_questions(
         )
     ]
 
-    if "simplicity_audit" in keys_present:
-        questions.extend(
-            [
-                (
-                    "Charge ergonomique par étape : quelles étapes (1 à 6) concentrent le plus "
-                    "de gestes physiques et de micro-décisions par partie ?"
-                ),
-                (
-                    "Arbitrage complexité vs richesse des 18 règles : identifie les règles situées en "
-                    "`Q2_CANDIDAT_SIMPLIFICATION` (fréquentes mais lourdes / à faible taux de vrais dilemmes "
-                    "ou faible enjeu rollout) à alléger en priorité, et les règles en "
-                    "`Q4_CANDIDAT_SUPPRESSION_OU_FUSION` (rares et peu structurantes) à supprimer ou fusionner."
-                ),
-                (
-                    "Contrefactuels causaux CRN (`S01..S16`) : quelles ablations/simplifications économisent "
-                    "le plus de gestes physiques et de décisions tout en laissant intacts (ou en améliorant) "
-                    "la survie éditée, le pire quintile et l'équilibre des fins ?"
-                ),
-            ]
-        )
-
-    if "difficulty_audit" in keys_present:
-        questions.extend(
-            [
-                (
-                    "Anatomie des pertes d'arbres : quelles origines de machines (`PARAVENT_JOUEUR`, "
-                    "`BONUS_MAX2D6`, `PATRON`) et quelles causes tactiques racines (`C1..C6`), colonnes (1→6), "
-                    "parcelles (p1→p5) et Actes (1/2/3) expliquent la majorité des coupes d'arbres et coupes rases ?"
-                ),
-                (
-                    "Protection des Défenseurs : quel est l'apport réel des 7 boucliers (Parades pures, "
-                    "Parades Essaim, Piège perso, Croc et % de 2es frappes sauvées, Étouffement Rêves, "
-                    "Sabotages, Repousse), qu'est-ce qui distingue les parties `SURVIE_HAUTE` des `EFFONDREMENT_0`, "
-                    "et quelle part de difficulté relève de la compétence/information (`B0 → B1 → B2 → B2_OPEN → B3`) ?"
-                ),
-                (
-                    "Autopsie du Patron & leviers § 6 : comment se compare l'efficacité du Patron entre "
-                    "Acte 2 et Acte 3 jumelé (combos cassés par Piège/Croc/Rêve, démontages), et quel calibrage "
-                    "parmi les 5 leviers CRN (`L1..L5`) rapproche le mieux la survie de la cible 50 % à blanc ?"
-                ),
-            ]
-        )
-
     if any(
         k in keys_present
         for k in ("referentiel_v80", "paravent_coordination", "strategic_agency", "forks")
@@ -244,17 +201,10 @@ def write_ai_analysis_bundle(
     rules_preset_s = str(manifest.get("rules_preset") or "V9_0").upper()
     is_v90 = rules_preset_s == "V9_0"
     rules_ver = "9.0.0" if is_v90 else ("8.1.0" if rules_preset_s == "V8_1" else "8.0.0")
-    exp_attachments = (
-        [
-            "docs/sources_v9/regles_coeur_v9_0.md",
-            "docs/sources_v9/referentiel_evaluation_v9_0.md",
-        ]
-        if is_v90
-        else [
-            "docs/sources_v8/regles_coeur_v8_1.md",
-            "docs/sources_v8/referentiel_evaluation_v8_1.md",
-        ]
-    )
+    exp_attachments = [
+        "docs/sources_v9/regles_coeur_v9_0.md",
+        "docs/sources_v9/referentiel_evaluation_v9_0.md",
+    ]
     campaign_brief: dict[str, Any] = {
         "campaign_name": slug,
         "description": description,

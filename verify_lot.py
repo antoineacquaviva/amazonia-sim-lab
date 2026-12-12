@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import ast
+import contextlib
 import hashlib
 import inspect
+import io
 import json
 import os
 import re
@@ -21,44 +23,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent
 CONTRACTS_DIR = ROOT / "contracts"
 LOCKS_FILE = CONTRACTS_DIR / "kernel_locks.sha256"
-SOCLE_V6_2_LOCKS_FILE = CONTRACTS_DIR / "v6_2_socle_locks.sha256"
-SOCLE_V6_4_LOCKS_FILE = CONTRACTS_DIR / "v6_4_socle_locks.sha256"
-SOCLE_V6_5_LOCKS_FILE = CONTRACTS_DIR / "v6_5_socle_locks.sha256"
-SOCLE_V7_0_LOCKS_FILE = CONTRACTS_DIR / "v7_0_socle_locks.sha256"
-SOCLE_V8_0_LOCKS_FILE = CONTRACTS_DIR / "v8_0_socle_locks.sha256"
-SOCLE_V8_1_LOCKS_FILE = CONTRACTS_DIR / "v8_1_socle_locks.sha256"
 SOCLE_V9_0_LOCKS_FILE = CONTRACTS_DIR / "v9_0_socle_locks.sha256"
-RULES_CANON_FILE = CONTRACTS_DIR / "rules_canon_v6_2.json"
-INVARIANTS_FILE = CONTRACTS_DIR / "physical_and_edge_invariants.json"
-TILES_CANON_FILE = CONTRACTS_DIR / "tiles_canon_v6_2.json"
-TILES_CANON_V6_3_FILE = CONTRACTS_DIR / "tiles_canon_v6_3.json"
-TILES_CANON_V6_3_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v6_3.schema.json"
-RULES_CANON_V6_4_FILE = CONTRACTS_DIR / "rules_canon_v6_4.json"
-INVARIANTS_V6_4_FILE = CONTRACTS_DIR / "physical_and_edge_invariants_v6_4.json"
-TILES_CANON_V6_4_FILE = CONTRACTS_DIR / "tiles_canon_v6_4.json"
-TILES_CANON_V6_4_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v6_4.schema.json"
-RULES_CANON_V6_5_FILE = CONTRACTS_DIR / "rules_canon_v6_5.json"
-INVARIANTS_V6_5_FILE = CONTRACTS_DIR / "physical_and_edge_invariants_v6_5.json"
-TILES_CANON_V6_5_FILE = CONTRACTS_DIR / "tiles_canon_v6_5.json"
-TILES_CANON_V6_5_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v6_5.schema.json"
-RULES_CANON_V7_0_FILE = CONTRACTS_DIR / "rules_canon_v7_0.json"
-INVARIANTS_V7_0_FILE = CONTRACTS_DIR / "physical_and_edge_invariants_v7_0.json"
-TILES_CANON_V7_0_FILE = CONTRACTS_DIR / "tiles_canon_v7_0.json"
-TILES_CANON_V7_0_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v7_0.schema.json"
-RULES_CANON_V8_0_FILE = CONTRACTS_DIR / "rules_canon_v8_0.json"
-INVARIANTS_V8_0_FILE = CONTRACTS_DIR / "physical_and_edge_invariants_v8_0.json"
-TILES_CANON_V8_0_FILE = CONTRACTS_DIR / "tiles_canon_v8_0.json"
-TILES_CANON_V8_0_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v8_0.schema.json"
-RULES_CANON_V8_1_FILE = CONTRACTS_DIR / "rules_canon_v8_1.json"
-INVARIANTS_V8_1_FILE = CONTRACTS_DIR / "physical_and_edge_invariants_v8_1.json"
-TILES_CANON_V8_1_FILE = CONTRACTS_DIR / "tiles_canon_v8_1.json"
-TILES_CANON_V8_1_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v8_1.schema.json"
 RULES_CANON_V9_0_FILE = CONTRACTS_DIR / "rules_canon_v9_0.json"
 INVARIANTS_V9_0_FILE = CONTRACTS_DIR / "physical_and_edge_invariants_v9_0.json"
 TILES_CANON_V9_0_FILE = CONTRACTS_DIR / "tiles_canon_v9_0.json"
 TILES_CANON_V9_0_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v9_0.schema.json"
-PANELS_DIR = CONTRACTS_DIR / "panels"
-GUARDS_FILE = CONTRACTS_DIR / "studio_rules_guards.json"
+RETIRED_TERMS_FILE = CONTRACTS_DIR / "termes_retires.json"
 EFFECTS_DIR = ROOT / "engine" / "effects"
 PYPROJECT_FILE = ROOT / "pyproject.toml"
 SPEC_BUNDLE_FILE = ROOT / "data" / "spec_bundle_v6_0.json"
@@ -282,19 +252,11 @@ def _verify_sha256_lock_file(lock_file: Path) -> int:
 
 
 def verify_kernel_locks() -> None:
-    """Vérifie les empreintes SHA-256 du noyau (`kernel_locks.sha256`) et des socles v6.2..v9.0."""
+    """Vérifie les empreintes SHA-256 du noyau (`kernel_locks.sha256`) et du socle v9.0."""
     n_kernel = _verify_sha256_lock_file(LOCKS_FILE)
-    n_socle_62 = _verify_sha256_lock_file(SOCLE_V6_2_LOCKS_FILE)
-    n_socle_64 = _verify_sha256_lock_file(SOCLE_V6_4_LOCKS_FILE)
-    n_socle_65 = _verify_sha256_lock_file(SOCLE_V6_5_LOCKS_FILE)
-    n_socle_70 = _verify_sha256_lock_file(SOCLE_V7_0_LOCKS_FILE)
-    n_socle_80 = _verify_sha256_lock_file(SOCLE_V8_0_LOCKS_FILE)
-    n_socle_81 = _verify_sha256_lock_file(SOCLE_V8_1_LOCKS_FILE)
     n_socle_90 = _verify_sha256_lock_file(SOCLE_V9_0_LOCKS_FILE)
     print(
         f"[1/10] kernel_locks.sha256 ({n_kernel} fichiers noyau v9.0) + "
-        f"archives intactes v6_2 ({n_socle_62}) + v6_4 ({n_socle_64}) + v6_5 ({n_socle_65}) + "
-        f"v7_0 ({n_socle_70}) + v8_0 ({n_socle_80}) + v8_1 ({n_socle_81}) + "
         f"v9_0_socle_locks.sha256 ({n_socle_90} contrats SSOT v9.0 scellés) : OK"
     )
 
@@ -493,189 +455,21 @@ def check_active_tile_handlers_non_noop(
 
 
 def verify_tiles_canon() -> None:
-    """Linter structurel, audit 197/394 assises et contrats bi-composants v6.3..v9.0."""
+    """Linter structurel, audit 394 assises et contrat bi-composant v9.0 (seul contrat de tuiles actif)."""
     for req_file, label in (
-        (TILES_CANON_FILE, "Contrat tuiles Canon 0 v6.2"),
-        (TILES_CANON_V6_3_SCHEMA_FILE, "Schéma JSON v6.3"),
-        (TILES_CANON_V6_3_FILE, "Contrat bi-composant v6.3"),
-        (TILES_CANON_V6_4_SCHEMA_FILE, "Schéma JSON v6.4"),
-        (TILES_CANON_V6_4_FILE, "Contrat bi-composant v6.4"),
-        (TILES_CANON_V6_5_SCHEMA_FILE, "Schéma JSON v6.5"),
-        (TILES_CANON_V6_5_FILE, "Contrat bi-composant v6.5"),
-        (TILES_CANON_V7_0_SCHEMA_FILE, "Schéma JSON v7.0"),
-        (TILES_CANON_V7_0_FILE, "Contrat bi-composant v7.0"),
-        (TILES_CANON_V8_0_SCHEMA_FILE, "Schéma JSON v8.0"),
-        (TILES_CANON_V8_0_FILE, "Contrat bi-composant v8.0"),
-        (TILES_CANON_V8_1_SCHEMA_FILE, "Schéma JSON v8.1"),
-        (TILES_CANON_V8_1_FILE, "Contrat bi-composant v8.1"),
         (TILES_CANON_V9_0_SCHEMA_FILE, "Schéma JSON v9.0"),
         (TILES_CANON_V9_0_FILE, "Contrat bi-composant v9.0"),
     ):
         if not req_file.is_file():
             raise FileNotFoundError(f"{label} manquant : {req_file}")
 
-    from scripts.audit_197 import audit_panels_directory, audit_tiles_catalog_197
     from scripts.audit_394_v8 import audit_tiles_catalog_394_v8
     from scripts.tiles_v6_3_schema import (
         adapt_tiles_contract_for_studio,
-        validate_tiles_canon_v6_3,
-        validate_tiles_canon_v6_4,
-        validate_tiles_canon_v6_5,
-        validate_tiles_canon_v7_0,
-        validate_tiles_canon_v8_0,
-        validate_tiles_canon_v8_1,
         validate_tiles_canon_v9_0,
     )
 
-    canon_doc: dict[str, Any] = json.loads(TILES_CANON_FILE.read_text(encoding="utf-8"))
-    canon_tiles: dict[str, Any] = dict(canon_doc.get("tuiles_ciblees", {}))
-
     errors: list[str] = []
-    errors.extend(
-        lint_tiles_canon_dict(
-            canon_tiles,
-            source_label="contracts/tiles_canon_v6_2.json",
-            require_engine_sync_status=True,
-        )
-    )
-
-    verified_handlers, noop_errors = check_active_tile_handlers_non_noop(canon_tiles)
-    errors.extend(noop_errors)
-    if verified_handlers != 30:
-        errors.append(
-            f"Nombre de profils ACTIVE_VERIFIED invalide : attendu 30, obtenu {verified_handlers}"
-        )
-
-    # Audit structurel sur les 197 assises + 4 murs porteurs M1..M4 (zéro C02) sur l'archive v6.2
-    audit_v62 = audit_tiles_catalog_197(canon_doc, allow_draft=False)
-    if audit_v62["verdict_global"] != "OK":
-        errors.extend(f"audit_197[v6.2]: {e}" for e in audit_v62["errors"])
-
-    # Validation du schéma JSON v6.3 et du contrat bi-composant tiles_canon_v6_3.json (Archive Passe 1)
-    schema_v63 = json.loads(TILES_CANON_V6_3_SCHEMA_FILE.read_text(encoding="utf-8"))
-    if not isinstance(schema_v63, dict) or "$defs" not in schema_v63:
-        errors.append("contracts/tiles_canon_v6_3.schema.json invalide")
-    v63_doc: dict[str, Any] = json.loads(TILES_CANON_V6_3_FILE.read_text(encoding="utf-8"))
-    v63_is_draft = any(
-        isinstance(t, Mapping) and t.get("statut_conception") == "A_CONCEVOIR"
-        for t in (v63_doc.get("tuiles_ciblees") or {}).values()
-    )
-    errors.extend(
-        f"tiles_canon_v6_3.json: {e}"
-        for e in validate_tiles_canon_v6_3(v63_doc, strict=not v63_is_draft)
-    )
-    audit_v63 = audit_tiles_catalog_197(v63_doc, allow_draft=v63_is_draft)
-    if audit_v63["verdict_global"] != "OK":
-        errors.extend(f"audit_197[v6.3]: {e}" for e in audit_v63["errors"])
-
-    # Validation stricte du schéma JSON v6.4 (Archive v6.4)
-    schema_v64 = json.loads(TILES_CANON_V6_4_SCHEMA_FILE.read_text(encoding="utf-8"))
-    if not isinstance(schema_v64, dict) or "$defs" not in schema_v64:
-        errors.append("contracts/tiles_canon_v6_4.schema.json invalide")
-    v64_doc: dict[str, Any] = json.loads(TILES_CANON_V6_4_FILE.read_text(encoding="utf-8"))
-    errors.extend(
-        f"tiles_canon_v6_4.json: {e}"
-        for e in validate_tiles_canon_v6_4(v64_doc, strict=True)
-    )
-    audit_v64 = audit_tiles_catalog_197(v64_doc, allow_draft=False)
-    if audit_v64["verdict_global"] != "OK":
-        errors.extend(f"audit_197[v6.4]: {e}" for e in audit_v64["errors"])
-
-    # Validation stricte du schéma JSON v6.5 (Archive v6.5 sanctuarisée)
-    schema_v65 = json.loads(TILES_CANON_V6_5_SCHEMA_FILE.read_text(encoding="utf-8"))
-    if not isinstance(schema_v65, dict) or "$defs" not in schema_v65:
-        errors.append("contracts/tiles_canon_v6_5.schema.json invalide")
-    v65_doc: dict[str, Any] = json.loads(TILES_CANON_V6_5_FILE.read_text(encoding="utf-8"))
-    errors.extend(
-        f"tiles_canon_v6_5.json: {e}"
-        for e in validate_tiles_canon_v6_5(v65_doc, strict=True)
-    )
-    audit_v65 = audit_tiles_catalog_197(v65_doc, allow_draft=False)
-    if audit_v65["verdict_global"] != "OK":
-        errors.extend(f"audit_197[v6.5]: {e}" for e in audit_v65["errors"])
-
-    # Validation stricte du schéma JSON v7.0 (Archive v7.0 sanctuarisée)
-    schema_v70 = json.loads(TILES_CANON_V7_0_SCHEMA_FILE.read_text(encoding="utf-8"))
-    if not isinstance(schema_v70, dict) or "$defs" not in schema_v70:
-        errors.append("contracts/tiles_canon_v7_0.schema.json invalide")
-    v70_doc: dict[str, Any] = json.loads(TILES_CANON_V7_0_FILE.read_text(encoding="utf-8"))
-    errors.extend(
-        f"tiles_canon_v7_0.json: {e}"
-        for e in validate_tiles_canon_v7_0(v70_doc, strict=True)
-    )
-    audit_v70 = audit_tiles_catalog_197(v70_doc, allow_draft=False)
-    if audit_v70["verdict_global"] != "OK":
-        errors.extend(f"audit_197[v7.0]: {e}" for e in audit_v70["errors"])
-
-    for sid70, t70 in sorted((v70_doc.get("tuiles_ciblees") or {}).items()):
-        if t70.get("engine_sync_status") != "ACTIVE_VERIFIED":
-            errors.append(f"tiles_canon_v7_0.json.{sid70}: engine_sync_status != ACTIVE_VERIFIED")
-        for w in t70.get("temoins") or []:
-            if w.get("statut") != "OK":
-                errors.append(f"tiles_canon_v7_0.json.{sid70}.{w.get('id')}: statut != OK")
-
-    # Validation stricte du schéma JSON v8.0 (Archive v8.0 sanctuarisée)
-    schema_v80 = json.loads(TILES_CANON_V8_0_SCHEMA_FILE.read_text(encoding="utf-8"))
-    if not isinstance(schema_v80, dict) or "$defs" not in schema_v80:
-        errors.append("contracts/tiles_canon_v8_0.schema.json invalide")
-    v80_doc: dict[str, Any] = json.loads(TILES_CANON_V8_0_FILE.read_text(encoding="utf-8"))
-    errors.extend(
-        f"tiles_canon_v8_0.json: {e}"
-        for e in validate_tiles_canon_v8_0(v80_doc, strict=True)
-    )
-    audit_v80 = audit_tiles_catalog_394_v8(v80_doc)
-    if audit_v80["verdict_global"] != "OK":
-        errors.extend(f"audit_394_v8[v8.0]: {e}" for e in audit_v80["errors"])
-
-    v80_adapted_tiles = adapt_tiles_contract_for_studio(v80_doc)["tuiles_ciblees"]
-    v80_verified_handlers, v80_noop_errors = check_active_tile_handlers_non_noop(v80_adapted_tiles)
-    errors.extend(v80_noop_errors)
-    if v80_verified_handlers != 30:
-        errors.append(
-            f"Nombre de profils v8.0 COEUR_BLANC_V8_0 invalide : attendu 30, obtenu {v80_verified_handlers}"
-        )
-    for sid80, t80 in sorted((v80_doc.get("tuiles_ciblees") or {}).items()):
-        if t80.get("statut_conception") != "COEUR_BLANC_V8_0":
-            errors.append(f"tiles_canon_v8_0.json.{sid80}: statut_conception != COEUR_BLANC_V8_0")
-        if t80.get("engine_sync_status") != "ACTIVE_VERIFIED":
-            errors.append(f"tiles_canon_v8_0.json.{sid80}: engine_sync_status != ACTIVE_VERIFIED")
-        for w in t80.get("temoins") or []:
-            if w.get("statut") != "OK":
-                errors.append(f"tiles_canon_v8_0.json.{sid80}.{w.get('id')}: statut != OK")
-
-    # Validation stricte du schéma JSON v8.1 et du Canon actif V8.1-Blanc (394 assises orientées sans joker Nid)
-    schema_v81 = json.loads(TILES_CANON_V8_1_SCHEMA_FILE.read_text(encoding="utf-8"))
-    if not isinstance(schema_v81, dict) or "$defs" not in schema_v81:
-        errors.append("contracts/tiles_canon_v8_1.schema.json invalide")
-    v81_doc: dict[str, Any] = json.loads(TILES_CANON_V8_1_FILE.read_text(encoding="utf-8"))
-    errors.extend(
-        f"tiles_canon_v8_1.json: {e}"
-        for e in validate_tiles_canon_v8_1(v81_doc, strict=True)
-    )
-    audit_v81 = audit_tiles_catalog_394_v8(v81_doc, include_nid_joker=False)
-    if audit_v81["verdict_global"] != "OK":
-        errors.extend(f"audit_394_v8[v8.1]: {e}" for e in audit_v81["errors"])
-
-    v81_adapted_tiles = adapt_tiles_contract_for_studio(v81_doc)["tuiles_ciblees"]
-    v81_verified_handlers, v81_noop_errors = check_active_tile_handlers_non_noop(v81_adapted_tiles)
-    errors.extend(v81_noop_errors)
-    if v81_verified_handlers != 30:
-        errors.append(
-            f"Nombre de profils v8.1 COEUR_BLANC_V8_1 invalide : attendu 30, obtenu {v81_verified_handlers}"
-        )
-    v81_witnesses_total = 0
-    v81_witnesses_ok = 0
-    for sid81, t81 in sorted((v81_doc.get("tuiles_ciblees") or {}).items()):
-        if t81.get("statut_conception") != "COEUR_BLANC_V8_1":
-            errors.append(f"tiles_canon_v8_1.json.{sid81}: statut_conception != COEUR_BLANC_V8_1")
-        if t81.get("engine_sync_status") != "ACTIVE_VERIFIED":
-            errors.append(f"tiles_canon_v8_1.json.{sid81}: engine_sync_status != ACTIVE_VERIFIED")
-        for w in t81.get("temoins") or []:
-            v81_witnesses_total += 1
-            if w.get("statut") == "OK":
-                v81_witnesses_ok += 1
-            else:
-                errors.append(f"tiles_canon_v8_1.json.{sid81}.{w.get('id')}: statut != OK")
 
     # Validation stricte du schéma JSON v9.0 et du Canon actif V9.0-Blanc (394 assises orientées sans joker Nid)
     schema_v90 = json.loads(TILES_CANON_V9_0_SCHEMA_FILE.read_text(encoding="utf-8"))
@@ -691,6 +485,14 @@ def verify_tiles_canon() -> None:
         errors.extend(f"audit_394_v8[v9.0]: {e}" for e in audit_v90["errors"])
 
     v90_adapted_tiles = adapt_tiles_contract_for_studio(v90_doc)["tuiles_ciblees"]
+    # Linter structurel des 30 emplacements (I07 : zéro comptage de mots), sur les tuiles v9.0 adaptées
+    errors.extend(
+        lint_tiles_canon_dict(
+            v90_adapted_tiles,
+            source_label="contracts/tiles_canon_v9_0.json (adapté)",
+            require_engine_sync_status=True,
+        )
+    )
     v90_verified_handlers, v90_noop_errors = check_active_tile_handlers_non_noop(v90_adapted_tiles)
     errors.extend(v90_noop_errors)
     if v90_verified_handlers != 30:
@@ -711,53 +513,35 @@ def verify_tiles_canon() -> None:
             else:
                 errors.append(f"tiles_canon_v9_0.json.{sid90}.{w.get('id')}: statut != OK")
 
-    # Répertoire multi-panels (`contracts/panels/`) : JSON bien formé requis, audit diagnostic non bloquant
-    panels_summary = "0 panel"
-    if not PANELS_DIR.is_dir():
-        errors.append(f"Répertoire multi-panels manquant : {PANELS_DIR}")
-    else:
-        panel_jsons = sorted(
-            p
-            for p in PANELS_DIR.glob("*.json")
-            if p.is_file() and not p.name.startswith("author_workspace")
-        )
-        if panel_jsons:
-            try:
-                batch = audit_panels_directory(PANELS_DIR, allow_draft=False)
-                ok_cnt = sum(1 for r in batch["comparison"] if r["verdict"] == "OK")
-                panels_summary = f"{len(panel_jsons)} panels ({ok_cnt} OK)"
-            except (json.JSONDecodeError, TypeError, KeyError) as exc:
-                errors.append(f"contracts/panels/: JSON mal formé ({exc})")
-
     if errors:
-        raise RuntimeError(
-            "VIOLATION Linter Tuiles / Audit 197 & 394 / Schémas v6.3..v9.0 :\n" + "\n".join(errors)
-        )
+        raise RuntimeError("VIOLATION Linter Tuiles / Audit 394 / Schéma v9.0 :\n" + "\n".join(errors))
 
-    v63_mode = "DRAFT_V6_3" if v63_is_draft else "STRICT_V6_3"
     print(
-        f"[5/10] Linter Tuiles + Audit 394 assises V9.0 + Schémas v6.3..v9.0 "
-        f"({len(canon_tiles)} slots, {v90_verified_handlers}/30 v9.0 COEUR_BLANC_V9_0, "
-        f"{v90_witnesses_ok}/{v90_witnesses_total} témoins OK, 0 no-op, {v63_mode}, STRICT_V6_4..V9_0, {panels_summary}) : OK"
+        f"[5/10] Linter Tuiles + Audit 394 assises V9.0 + Schéma v9.0 "
+        f"({len(v90_adapted_tiles)} slots, {v90_verified_handlers}/30 v9.0 COEUR_BLANC_V9_0, "
+        f"{v90_witnesses_ok}/{v90_witnesses_total} témoins OK, 0 no-op, STRICT_V9_0) : OK"
     )
 
 
+def _retired_term_hits_whole_word(pat: str, txt: str) -> bool:
+    """Recherche en mot entier ; « frappe à blanc » reste toléré dans « zéro frappe à blanc »."""
+    if pat == "frappe à blanc":
+        return bool(re.search(rf"(?<!\w)(?<!zéro ){re.escape(pat)}(?!\w)", txt))
+    return bool(re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt))
+
+
 def verify_global_anti_vestiges() -> None:
-    """Scanner global anti-vestiges + garde termes retirés v6.4..v9.0 sur les artefacts cibles."""
-    guards: dict[str, Any] = json.loads(GUARDS_FILE.read_text(encoding="utf-8"))
-    banned_patterns: list[str] = [str(p) for p in guards.get("banned_global_vestiges", [])]
-    if not banned_patterns:
-        raise RuntimeError("Liste 'banned_global_vestiges' vide dans studio_rules_guards.json")
-    banned_v64_retired: list[str] = [str(p) for p in guards.get("banned_v6_4_retired_terms", [])]
-    banned_v65_retired: list[str] = [str(p) for p in guards.get("banned_v6_5_retired_terms", [])]
-    banned_v70_retired: list[str] = [str(p) for p in guards.get("banned_v7_0_retired_terms", [])]
-    banned_v80_retired: list[str] = [str(p) for p in guards.get("banned_v8_0_retired_terms", [])]
-    banned_v81_retired: list[str] = [str(p) for p in guards.get("banned_v8_1_retired_terms", [])]
-    banned_v90_retired: list[str] = [str(p) for p in guards.get("banned_v9_0_retired_terms", [])]
+    """Scanner global anti-vestiges + garde des termes retirés sur les contrats v9.0."""
+    guards: dict[str, Any] = json.loads(RETIRED_TERMS_FILE.read_text(encoding="utf-8"))
+    banned_everywhere: list[str] = [str(p) for p in guards.get("partout", [])]
+    if not banned_everywhere:
+        raise RuntimeError("Liste 'partout' vide dans termes_retires.json")
+    banned_v9_substring: list[str] = [str(p) for p in guards.get("contrats_v9_sous_chaine", [])]
+    banned_v9_whole_word: list[str] = [str(p) for p in guards.get("contrats_v9_mot_entier", [])]
 
     targets: list[Path] = []
     for f in sorted(CONTRACTS_DIR.glob("*.json")):
-        if f.name == GUARDS_FILE.name:
+        if f.name == RETIRED_TERMS_FILE.name:
             continue
         targets.append(f)
     agents_dir = ROOT / ".agents"
@@ -768,216 +552,35 @@ def verify_global_anti_vestiges() -> None:
     for path in targets:
         rel = path.relative_to(ROOT).as_posix()
         txt = path.read_text(encoding="utf-8")
-        for pat in banned_patterns:
+        for pat in banned_everywhere:
             if pat in txt:
                 errors.append(f"{rel}: vestige interdit {pat!r} détecté")
 
-    # Garde stricte des termes retirés v6.4 sur v6.4..v9.0 (archives v6.2/v6.3 isolées)
-    v64_plus_targets: list[Path] = [
-        p
-        for p in (
-            RULES_CANON_V6_4_FILE,
-            INVARIANTS_V6_4_FILE,
-            TILES_CANON_V6_4_FILE,
-            RULES_CANON_V6_5_FILE,
-            INVARIANTS_V6_5_FILE,
-            TILES_CANON_V6_5_FILE,
-            RULES_CANON_V7_0_FILE,
-            INVARIANTS_V7_0_FILE,
-            TILES_CANON_V7_0_FILE,
-            RULES_CANON_V8_0_FILE,
-            INVARIANTS_V8_0_FILE,
-            TILES_CANON_V8_0_FILE,
-            RULES_CANON_V8_1_FILE,
-            INVARIANTS_V8_1_FILE,
-            TILES_CANON_V8_1_FILE,
-            RULES_CANON_V9_0_FILE,
-            INVARIANTS_V9_0_FILE,
-            TILES_CANON_V9_0_FILE,
-        )
-        if p.is_file()
+    v90_targets: list[Path] = [
+        p for p in (RULES_CANON_V9_0_FILE, INVARIANTS_V9_0_FILE, TILES_CANON_V9_0_FILE) if p.is_file()
     ]
-    for path in v64_plus_targets:
+    for path in v90_targets:
         rel = path.relative_to(ROOT).as_posix()
-        txt = path.read_text(encoding="utf-8")
-        for pat in banned_v64_retired:
-            if pat in txt:
-                errors.append(f"{rel}: terme retiré v6.4 interdit {pat!r} détecté")
-
-    # Garde stricte des termes retirés v6.5 sur v6.5..v9.0 (archives v6.2/v6.3/v6.4 isolées)
-    v65_plus_targets: list[Path] = [
-        p
-        for p in (
-            RULES_CANON_V6_5_FILE,
-            INVARIANTS_V6_5_FILE,
-            TILES_CANON_V6_5_FILE,
-            RULES_CANON_V7_0_FILE,
-            INVARIANTS_V7_0_FILE,
-            TILES_CANON_V7_0_FILE,
-            RULES_CANON_V8_0_FILE,
-            INVARIANTS_V8_0_FILE,
-            TILES_CANON_V8_0_FILE,
-            RULES_CANON_V8_1_FILE,
-            INVARIANTS_V8_1_FILE,
-            TILES_CANON_V8_1_FILE,
-            RULES_CANON_V9_0_FILE,
-            INVARIANTS_V9_0_FILE,
-            TILES_CANON_V9_0_FILE,
-        )
-        if p.is_file()
-    ]
-    for path in v65_plus_targets:
-        rel = path.relative_to(ROOT).as_posix()
-        txt = path.read_text(encoding="utf-8")
-        for pat in banned_v65_retired:
-            if pat in txt:
-                errors.append(f"{rel}: terme retiré v6.5 interdit {pat!r} détecté")
-
-    # Garde stricte des termes retirés v7.0 sur les artefacts archive v7.0 (V8 restaure officiellement "Ponte")
-    v70_archive_targets: list[Path] = [
-        p
-        for p in (
-            RULES_CANON_V7_0_FILE,
-            INVARIANTS_V7_0_FILE,
-            TILES_CANON_V7_0_FILE,
-        )
-        if p.is_file()
-    ]
-    for path in v70_archive_targets:
-        rel = path.relative_to(ROOT).as_posix()
-        txt = path.read_text(encoding="utf-8")
-        for pat in banned_v70_retired:
-            if re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt):
-                errors.append(f"{rel}: terme retiré v7.0 interdit {pat!r} détecté")
-            if path != TILES_CANON_V7_0_FILE and re.search(
-                rf"(?i)(?<!\w){re.escape(pat)}s?(?!\w)", txt
-            ):
-                errors.append(f"{rel}: variante de terme retiré v7.0 interdite {pat!r} détectée")
-    if TILES_CANON_V7_0_FILE.is_file():
-        t70_doc = json.loads(TILES_CANON_V7_0_FILE.read_text(encoding="utf-8"))
-        for sid, tile in sorted((t70_doc.get("tuiles_ciblees") or {}).items()):
-            rule_txt = " ".join(
-                str(x or "")
-                for x in (
-                    (tile.get("carte_joueur") or {}).get("texte_regle", {}).get("face_1"),
-                    (tile.get("tuile_plateau") or {}).get("mots_cles_plateau", {}).get("face_1"),
-                )
-            )
-            for pat in banned_v70_retired:
-                if re.search(rf"(?i)(?<!\w){re.escape(pat)}s?(?!\w)", rule_txt):
-                    errors.append(
-                        f"contracts/tiles_canon_v7_0.json[{sid}]: terme retiré v7.0 {pat!r} dans le texte de règle"
-                    )
-
-    # Garde stricte des termes retirés v8.0 sur les artefacts archive v8.0 & v8.1 (V9.0 restaure officiellement "Furtivité")
-    v80_active_targets: list[Path] = [
-        p
-        for p in (
-            RULES_CANON_V8_0_FILE,
-            INVARIANTS_V8_0_FILE,
-            TILES_CANON_V8_0_FILE,
-            RULES_CANON_V8_1_FILE,
-            INVARIANTS_V8_1_FILE,
-            TILES_CANON_V8_1_FILE,
-        )
-        if p.is_file()
-    ]
-    for path in v80_active_targets:
-        rel = path.relative_to(ROOT).as_posix()
-        txt = path.read_text(encoding="utf-8")
-        for pat in banned_v80_retired:
-            if re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt):
-                errors.append(f"{rel}: terme retiré v8.0 interdit {pat!r} détecté")
-            if path not in (TILES_CANON_V8_0_FILE, TILES_CANON_V8_1_FILE) and re.search(
-                rf"(?i)(?<!\w){re.escape(pat)}s?(?!\w)", txt
-            ):
-                errors.append(f"{rel}: variante de terme retiré v8.0 interdite {pat!r} détectée")
-    for archive_path_8 in (TILES_CANON_V8_0_FILE, TILES_CANON_V8_1_FILE):
-        if archive_path_8.is_file():
-            t8_doc = json.loads(archive_path_8.read_text(encoding="utf-8"))
-            for sid, tile in sorted((t8_doc.get("tuiles_ciblees") or {}).items()):
-                rule_txt = " ".join(
-                    str(x or "")
-                    for x in (
-                        (tile.get("carte_joueur") or {}).get("texte_regle", {}).get("face_1"),
-                        (tile.get("tuile_plateau") or {}).get("mots_cles_plateau", {}).get("face_1"),
-                    )
-                )
-                for pat in banned_v80_retired:
-                    if re.search(rf"(?i)(?<!\w){re.escape(pat)}s?(?!\w)", rule_txt):
-                        errors.append(
-                            f"{archive_path_8.relative_to(ROOT).as_posix()}[{sid}]: "
-                            f"terme retiré v8.0 {pat!r} dans le texte de règle"
-                        )
-
-    # Garde stricte des termes retirés v8.1 sur les artefacts archive v8.1
-    v81_active_targets: list[Path] = [
-        p
-        for p in (
-            RULES_CANON_V8_1_FILE,
-            INVARIANTS_V8_1_FILE,
-            TILES_CANON_V8_1_FILE,
-        )
-        if p.is_file()
-    ]
-    for path in v81_active_targets:
-        rel = path.relative_to(ROOT).as_posix()
-        if path == RULES_CANON_V8_1_FILE:
-            r81_obj = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(r81_obj, dict):
-                r81_obj.pop("changelog_v8_1", None)
-            txt = json.dumps(r81_obj, ensure_ascii=False)
-        else:
-            txt = path.read_text(encoding="utf-8")
-        for pat in banned_v81_retired:
-            if pat == "frappe à blanc":
-                hit = bool(re.search(rf"(?<!\w)(?<!zéro ){re.escape(pat)}(?!\w)", txt))
-            else:
-                hit = bool(re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt))
-            if hit:
-                errors.append(f"{rel}: terme retiré v8.1 interdit {pat!r} détecté")
-
-    # Garde stricte des termes retirés v9.0 (+ v8.1 + v8.0 hors "Furtivité") sur les contrats actifs V9.0
-    banned_v80_no_furtivite: list[str] = [p for p in banned_v80_retired if p.lower() != "furtivité"]
-    v90_active_targets: list[Path] = [
-        p
-        for p in (
-            RULES_CANON_V9_0_FILE,
-            INVARIANTS_V9_0_FILE,
-            TILES_CANON_V9_0_FILE,
-        )
-        if p.is_file()
-    ]
-    for path in v90_active_targets:
-        rel = path.relative_to(ROOT).as_posix()
+        raw_txt = path.read_text(encoding="utf-8")
+        for pat in banned_v9_substring:
+            if pat in raw_txt:
+                errors.append(f"{rel}: terme retiré interdit {pat!r} détecté")
         if path == RULES_CANON_V9_0_FILE:
-            r90_obj = json.loads(path.read_text(encoding="utf-8"))
+            r90_obj = json.loads(raw_txt)
             if isinstance(r90_obj, dict):
                 r90_obj.pop("changelog_v9_0", None)
             txt = json.dumps(r90_obj, ensure_ascii=False)
         else:
-            txt = path.read_text(encoding="utf-8")
-        for pat in banned_v90_retired:
-            if re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt):
-                errors.append(f"{rel}: terme retiré v9.0 interdit {pat!r} détecté")
-        for pat in banned_v81_retired:
-            if pat == "frappe à blanc":
-                hit = bool(re.search(rf"(?<!\w)(?<!zéro ){re.escape(pat)}(?!\w)", txt))
-            else:
-                hit = bool(re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt))
-            if hit:
-                errors.append(f"{rel}: terme retiré v8.1 interdit {pat!r} détecté")
-        for pat in banned_v80_no_furtivite:
-            if re.search(rf"(?<!\w){re.escape(pat)}(?!\w)", txt):
-                errors.append(f"{rel}: terme retiré v8.0 interdit {pat!r} détecté")
+            txt = raw_txt
+        for pat in banned_v9_whole_word:
+            if _retired_term_hits_whole_word(pat, txt):
+                errors.append(f"{rel}: terme retiré interdit {pat!r} détecté")
 
     if errors:
         raise RuntimeError("VIOLATION Scanner Global Anti-Vestiges :\n" + "\n".join(errors))
     print(
         f"[6/10] Scanner global anti-vestiges ({len(targets)} fichiers + "
-        f"{len(v64_plus_targets)} cibles v6.4+ + {len(v65_plus_targets)} cibles v6.5+ + "
-        f"{len(v70_archive_targets)} archives v7.0 + {len(v80_active_targets)} archives v8.0/v8.1 + "
-        f"{len(v90_active_targets)} cibles actives V9.0) : OK"
+        f"{len(v90_targets)} contrats v9.0 sous garde des termes retirés) : OK"
     )
 
 
@@ -1132,11 +735,25 @@ def verify_runtime_bundle_coherence() -> None:
                     f"Écart spec_formelle col.{idx} ({c_obj}) != V9_COL_EVOLUTION ({exp_init}->{exp_final})"
                 )
 
+    # Reconstruction complète du bundle depuis les seuls contrats v9 : identité octet à octet exigée
+    import tempfile
+
+    from scripts.build_runtime_bundle import build_runtime_bundle
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        rebuilt_path = Path(tmp_dir) / SPEC_BUNDLE_FILE.name
+        with contextlib.redirect_stdout(io.StringIO()):
+            build_runtime_bundle(out_path=rebuilt_path)
+        if rebuilt_path.read_bytes() != SPEC_BUNDLE_FILE.read_bytes():
+            errors.append(
+                "data/spec_bundle_v6_0.json diffère de sa reconstruction par scripts/build_runtime_bundle.py"
+            )
+
     if errors:
         raise RuntimeError("VIOLATION Cohérence du bundle d'exécution v9 :\n" + "\n".join(errors))
     print(
         "[4/10] Cohérence du bundle d'exécution v9 (contracts/*_v9_0.json <-> data/spec_bundle_v6_0.json <-> "
-        f"engine.state : 18 invariants, 5 Verbes, 4 Fenêtres, châssis {CANONICAL_PROFIL_PISTE}) : OK"
+        f"engine.state : 18 invariants, 5 Verbes, 4 Fenêtres, châssis {CANONICAL_PROFIL_PISTE}, reconstruction identique) : OK"
     )
 
 
@@ -1161,12 +778,8 @@ _HEAVY_SUITE_PRIORITY_SEC: dict[str, int] = {
     "test_lot2_stats_and_ab.py": 33,
     "test_v7_0_strategic_agency.py": 27,
     "test_v9_0_invariants.py": 25,
-    "test_v8_1_invariants.py": 25,
-    "test_v8_0_invariants.py": 25,
     "test_lot5_human_and_b1_softmax.py": 25,
     "test_v9_0_reference_fingerprints.py": 18,
-    "test_v8_1_reference_fingerprints.py": 18,
-    "test_v8_0_reference_fingerprints.py": 18,
     "test_mode4_hooks_smoke.py": 16,
     "test_run_campaign.py": 15,
     "test_palier2_bots_telemetry_designs.py": 13,

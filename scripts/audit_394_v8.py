@@ -1,16 +1,16 @@
-"""Audit structurel et combinatoire chiral sur les 394 assises orientées (197 paires miroirs) d'Amazonia V8.
+"""Audit structurel et combinatoire chiral sur les 394 assises orientées (197 paires miroirs) d'Amazonia V9.0 (seul contrat audité).
 
 Vérifie :
 1. L'énumération exacte des 394 assises orientées (40 à 3J, 90 à 4J, 144 à 5J, 120 à 6J = 394) et des
-   sous-ensembles réglementaires du Référentiel d'évaluation V8 (§ 1.2) :
+   sous-ensembles réglementaires du Référentiel d'évaluation :
    - 380 avec o >= 1 ; 392 avec A >= 1 ; 320 avec I ; 60 E sans H ; 60 H sans E ;
    - 36 à A = 1 ; 36 tables 4J H + I ; 212 tables H + E + I ; 197 paires chirales (assise, miroir).
-2. L'étanchéité modulaire V8 (§ 1.2) sur chacune des 394 assises orientées.
+2. L'étanchéité modulaire sur chacune des 394 assises orientées.
 3. L'accessibilité matérielle des deux victoires anticipées sur 100 % des assises éligibles :
    - Le Sommeil du Patron : R_dispo + min(1, N_dispo) >= o + 1 sur 380/380 tables à o >= 1 ;
-   - L'Éveil de la Forêt : couplage icônes distinctes de Gardiens + min(1, N_dispo) >= A + 1 sur 392/392 tables à A >= 1.
+   - L'Éveil de la Forêt : capacité simultanée des Gardiens (2 par déclencheur) + min(1, N_dispo) >= A + 1 sur 392/392 tables à A >= 1.
 4. La symétrie stricte des versos Repousse ([1, 1, 1+1, 1+1, 2] = 8 arbres gouvernés / 8 potentiels par Peuple).
-5. La conformité aux règles directrices U1–U5 et F1–F3 (<= 2 Lois passives, 4 Fenêtres exclusives, 0 terme retiré V8).
+5. La conformité aux règles directrices U1–U5 et F1–F3 (<= 2 Lois passives, 4 Fenêtres exclusives, 0 terme retiré).
 """
 
 from __future__ import annotations
@@ -29,13 +29,8 @@ if str(ROOT) not in sys.path:
 
 from scripts.tiles_v6_3_schema import (
     SLOTS_BY_ID,
-    V8_0_CONTRACT_PATH,
-    V8_1_CONTRACT_PATH,
     V9_0_CONTRACT_PATH,
-    is_v8_1_tiles_contract,
     is_v9_0_tiles_contract,
-    validate_tiles_canon_v8_0,
-    validate_tiles_canon_v8_1,
     validate_tiles_canon_v9_0,
 )
 
@@ -140,31 +135,6 @@ def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
     return tuple(out)
 
 
-def _max_distinct_guardian_icons(icon_sets: list[set[str]]) -> int:
-    """Couplage biparti exact (Gardiens disponibles -> 6 icônes de La Piste des Gardiens)."""
-    all_icons = sorted({ic for s in icon_sets for ic in s})
-    match_icon: dict[str, int] = {}
-
-    def _dfs(g_idx: int, seen: set[str]) -> bool:
-        for ic in icon_sets[g_idx]:
-            if ic in seen:
-                continue
-            seen.add(ic)
-            prev = match_icon.get(ic)
-            if prev is None or _dfs(prev, seen):
-                match_icon[ic] = g_idx
-                return True
-        return False
-
-    matched = 0
-    for idx in range(len(icon_sets)):
-        if len(all_icons) == matched:
-            break
-        if _dfs(idx, set()):
-            matched += 1
-    return matched
-
-
 def _max_v9_guardian_slots(icon_sets: list[set[str]]) -> int:
     """Capacité simultanée en V9 (3 déclencheurs × 2 emplacements = max 2 Gardiens par déclencheur)."""
     counts: dict[str, int] = {}
@@ -180,17 +150,12 @@ def audit_tiles_catalog_394_v8(
     *,
     include_nid_joker: bool | None = None,
 ) -> dict[str, Any]:
-    """Exécute l'audit structurel complet V8/V8.1/V9.0 sur les 394 assises orientées (197 paires chirales)."""
-    is_v90 = is_v9_0_tiles_contract(doc)
-    is_v81 = is_v8_1_tiles_contract(doc)
-    use_nid_joker = (not (is_v81 or is_v90)) if include_nid_joker is None else bool(include_nid_joker)
-    if is_v90:
-        validator = validate_tiles_canon_v9_0
-    elif is_v81:
-        validator = validate_tiles_canon_v8_1
-    else:
-        validator = validate_tiles_canon_v8_0
-    errors: list[str] = list(validator(doc, strict=True))
+    """Exécute l'audit structurel complet V9.0 sur les 394 assises orientées (197 paires chirales)."""
+    use_nid_joker = False if include_nid_joker is None else bool(include_nid_joker)
+    errors: list[str] = []
+    if not is_v9_0_tiles_contract(doc):
+        errors.append("Contrat de tuiles non V9.0 : seul le contrat V9.0 est audité.")
+    errors.extend(validate_tiles_canon_v9_0(doc, strict=True))
     assises = enumerate_394_oriented_assises()
     tuiles = doc.get("tuiles_ciblees") or {}
 
@@ -267,10 +232,7 @@ def audit_tiles_catalog_394_v8(
                 )
         if a.n_animaux >= 1:
             icon_sets = [set(tuiles[gs]["icones_horloge"]) for gs in g_slots if gs in tuiles]
-            if is_v90:
-                max_sim_slots = _max_v9_guardian_slots(icon_sets)
-            else:
-                max_sim_slots = _max_distinct_guardian_icons(icon_sets)
+            max_sim_slots = _max_v9_guardian_slots(icon_sets)
             if len(g_slots) + nid_joker >= a.n_animaux + 1 and max_sim_slots + nid_joker >= a.n_animaux + 1:
                 eveil_ok_count += 1
             else:
@@ -292,11 +254,7 @@ def audit_tiles_catalog_394_v8(
 
 
 def main() -> int:
-    target = (
-        V9_0_CONTRACT_PATH
-        if V9_0_CONTRACT_PATH.is_file()
-        else (V8_1_CONTRACT_PATH if V8_1_CONTRACT_PATH.is_file() else V8_0_CONTRACT_PATH)
-    )
+    target = V9_0_CONTRACT_PATH
     doc = json.loads(target.read_text(encoding="utf-8"))
     report = audit_tiles_catalog_394_v8(doc)
     if report["verdict_global"] != "OK":

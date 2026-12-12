@@ -174,7 +174,7 @@ class ReferentielV80Config:
 
 
 def parse_referentiel_v80_config(raw: Any) -> ReferentielV80Config:
-    """Valide et normalise le bloc JSON `referentiel_v80` (ou `referentiel_v74`) d'un manifeste."""
+    """Valide et normalise le bloc JSON `referentiel_v80` d'un manifeste."""
     if raw is None or raw is False:
         return ReferentielV80Config(enabled=False)
     if raw is True:
@@ -201,8 +201,6 @@ def parse_referentiel_v80_config(raw: Any) -> ReferentielV80Config:
 def estimate_referentiel_v80_extra_games_for_unit(unit: dict[str, Any]) -> int:
     """Estime le volume de parties appariées additionnelles exécutées par une unité `referentiel_v80`."""
     raw = unit.get("referentiel_v80")
-    if raw is None:
-        raw = unit.get("referentiel_v74")
     cfg = parse_referentiel_v80_config(raw)
     if not cfg.enabled:
         return 0
@@ -1140,7 +1138,7 @@ def run_referentiel_v80_unit_pass(
 def _extract_v80_payloads(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     payloads: list[dict[str, Any]] = []
     for r in rows:
-        raw = r.get("referentiel_v80_json") or r.get("referentiel_v74_json") or r.get("referentiel_v80")
+        raw = r.get("referentiel_v80_json") or r.get("referentiel_v80")
         if isinstance(raw, str) and raw.strip():
             obj = json.loads(raw)
         elif isinstance(raw, dict):

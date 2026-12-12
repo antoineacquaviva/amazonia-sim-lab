@@ -32,12 +32,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_economie_catalog_docker_spec_bundle_fallback_parity(tmp_path: Path) -> None:
-    """Vérifie que le repli Docker (sans `contracts/`) produit le même graphe `economie_bot` V8."""
+    """Vérifie que le repli Docker (sans `contracts/`) produit le même graphe `economie_bot` que le contrat V9.0."""
     from_canon = load_economie_catalog_from_sources(
-        v8_canon_path=ROOT / "contracts" / "tiles_canon_v8_0.json",
+        v8_canon_path=ROOT / "contracts" / "tiles_canon_v9_0.json",
         spec_bundle_path=ROOT / "data" / "spec_bundle_v6_0.json",
     )
-    missing_canon = tmp_path / "absent_tiles_canon_v8_0.json"
+    missing_canon = tmp_path / "absent_tiles_canon_v9_0.json"
     from_bundle = load_economie_catalog_from_sources(
         v8_canon_path=missing_canon,
         spec_bundle_path=ROOT / "data" / "spec_bundle_v6_0.json",

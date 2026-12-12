@@ -175,10 +175,24 @@ def test_b2_open_ceiling_and_tile_activation_telemetry() -> None:
     assert all(v > 0 for v in acts.values())
 
 
-def test_template_calibration_panel_manifest_resolves_cleanly() -> None:
-    tpl_path = ROOT / "campaigns" / "manifests" / "template_calibration_panel_v6_1.json"
-    assert tpl_path.is_file()
-    manifest = json.loads(tpl_path.read_text(encoding="utf-8"))
+def test_calibration_panel_manifest_resolves_cleanly() -> None:
+    """Un manifeste de calibration (panel B0/B1/B2/B2_OPEN, A/B ACTIVE_VS_NEUTRE) se résout sans erreur."""
+    manifest: dict[str, Any] = {
+        "schema_version": "9.0.0",
+        "campaign_name": "calibration_panel_test",
+        "rules_preset": "V9_0",
+        "mode": 4,
+        "bots": "CALIBRATION_PANEL",
+        "k_max": 2,
+        "seed": 20261201,
+        "player_counts": [3, 4, 5, 6],
+        "table_selection": "BALANCED_CIRCLES",
+        "min_animaux_sauvages": 1,
+        "games_per_configuration": 60,
+        "ab_tile_protocol": "ACTIVE_VS_NEUTRE",
+        "ab_slots": ["G1", "G2", "R1", "M1"],
+        "base_instance": {"bundle_id": "STANDARD_A"},
+    }
     plan = resolve_manifest_plan(manifest)
     assert plan["bots"] == CALIBRATION_BOT_PANEL == ("B0", "B1", "B2", "B2_OPEN")
     assert plan["ab_tile_protocol"] == "ACTIVE_VS_NEUTRE"

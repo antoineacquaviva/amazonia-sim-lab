@@ -246,7 +246,7 @@ def test_ensure_worker_image_force_build_and_no_build_flags(
         ensure_worker_image_up_to_date("gcloud", force_build=True, no_build=True, root=tmp_path)
 
     with pytest.raises(SystemExit):
-        rc_mod.main(["campaigns/micro_validation.json", "--build", "--no-build"])
+        rc_mod.main(["campaigns/manifests/smoke_v9_0_coeur_blanc.json", "--build", "--no-build"])
 
 
 def test_ensure_worker_image_does_not_update_gcs_if_build_fails(
@@ -276,12 +276,23 @@ def test_ensure_worker_image_does_not_update_gcs_if_build_fails(
 def test_local_micro_validation_manifest_end_to_end_without_gcs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Exécute un micro-run local complet sur campaigns/micro_validation.json sans aucun appel GCS."""
+    """Exécute un micro-run local complet (micro-manifeste V9.0 écrit dans tmp_path) sans aucun appel GCS."""
     import campaigns.digest_builder as db_mod
 
-    repo_root = Path(__file__).resolve().parent.parent
-    manifest_path = repo_root / "campaigns" / "micro_validation.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = {
+        "schema_version": "9.0.0",
+        "manifest_type": "campaign_plan",
+        "campaign_name": "micro_validation",
+        "description": "Micro-tir de validation bout-en-bout V9.0 Mode 4 (G7:A vs G7:NEUTRE, N=3..4)",
+        "rules_preset": "V9_0",
+        "mode": 4,
+        "player_counts": [3, 4],
+        "games_per_configuration": 4,
+        "slot_profile_comparisons": {"G7": ["A", "NEUTRE"]},
+        "base_instance": {"bundle_id": "STANDARD_A", "peuples_cercle": ["M", "R", "O", "H"]},
+    }
+    manifest_path = tmp_path / "micro_validation.json"
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     plan = resolve_manifest_plan(manifest)
 
     shards_dir = tmp_path / "shards"
@@ -320,7 +331,7 @@ def test_local_micro_validation_manifest_end_to_end_without_gcs(
 
     # 1. Règles cœur actives complètes
     core = digest["active_core_rules"]
-    assert core["version"] in ("6.5.0", "7.0.0", "8.0.0", "8.1.0", "9.0.0")
+    assert core["version"] == "9.0.0"
     assert "defense_attribution" in digest
     assert {
         "parade_classique",

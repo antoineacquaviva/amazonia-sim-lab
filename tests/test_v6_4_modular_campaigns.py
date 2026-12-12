@@ -146,17 +146,10 @@ def test_single_active_tile_text_guard_and_plume_stability() -> None:
 
 
 def test_modular_studies_catalog_parity_motors_and_deduplication() -> None:
-    """Vérifie parité fallback vs tiles_canon_v6_4.json, partition 30/30, pivots, 2x2 et LOO."""
-    meta_live = load_tile_canon_metadata()
-    live_tiles = meta_live["tuiles_ciblees"]
+    """Vérifie le catalogue embarqué (30 emplacements), la partition 30/30, les pivots, 2x2 et LOO."""
+    assert load_tile_canon_metadata() is _EMBEDDED_TILES_CANON_FALLBACK
     fb_tiles = _EMBEDDED_TILES_CANON_FALLBACK["tuiles_ciblees"]
-    assert set(live_tiles.keys()) == set(CANONICAL_30_TILES)
     assert set(fb_tiles.keys()) == set(CANONICAL_30_TILES)
-    for tid in CANONICAL_30_TILES:
-        assert live_tiles[tid]["nature"] == fb_tiles[tid]["nature"]
-        assert set(live_tiles[tid]["entrees"]) == set(fb_tiles[tid]["entrees"])
-        assert set(live_tiles[tid]["sorties"]) == set(fb_tiles[tid]["sorties"])
-        assert set(live_tiles[tid]["roles_portes"]) == set(fb_tiles[tid]["roles_portes"])
 
     disjoint = get_disjoint_motors()
     assert len(disjoint) == 5

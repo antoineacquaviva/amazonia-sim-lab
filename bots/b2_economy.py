@@ -243,7 +243,7 @@ PREPA_B2_WEIGHTS: B2Weights = replace(
 
 @dataclass(frozen=True, slots=True)
 class EconomieNode:
-    """Nœud immuable du catalogue de tuiles V8 (`tiles_canon_v8_0.json` ou fallback embarqué)."""
+    """Nœud immuable du catalogue de tuiles (`tiles_canon_v9_0.json` ou fallback embarqué)."""
 
     slot_id: str
     profile: str
@@ -306,13 +306,13 @@ def load_economie_catalog_from_sources(
     v7_canon_path: Path | None = None,
     spec_bundle_path: Path | None = None,
 ) -> dict[tuple[str, str], EconomieNode]:
-    """Charge le catalogue `EconomieNode` depuis `tiles_canon_v8_0.json` (ou repli embarqué sans fichier)."""
+    """Charge le catalogue `EconomieNode` depuis `tiles_canon_v9_0.json` (ou repli embarqué sans fichier)."""
     _ = (v7_canon_path, spec_bundle_path)
     root_dir = Path(__file__).resolve().parent.parent
     c_path = (
         v8_canon_path
         if v8_canon_path is not None
-        else (root_dir / "contracts" / "tiles_canon_v8_0.json")
+        else (root_dir / "contracts" / "tiles_canon_v9_0.json")
     )
     if c_path.is_file():
         raw = json.loads(c_path.read_text(encoding="utf-8"))
