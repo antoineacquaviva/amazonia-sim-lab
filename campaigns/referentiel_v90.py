@@ -1,13 +1,13 @@
-"""Référentiel d'Évaluation & Protocole d'Audit d'Amazonia V8 (Cœur Complet Scellé C1–C6, 394 assises orientées).
+"""Référentiel d'Évaluation & Protocole d'Audit d'Amazonia V9.0 (`V9.0-Blanc`, 394 assises orientées).
 
 Implémente en stdlib Python 3.11 pure (compatible PyPy 3.11 Cloud Worker & CPython 3.12 local, zéro dépendance tierce, zéro API LLM) :
 1. `run_referentiel_v90_unit_pass` : exécuteur d'unité worker en Double Horizon systématique (`continue_after_early_victory=True`),
-   combinant la passe principale `B2` (avec vérification `M11.1` à chaque pas et capteur `M11.2` constant vs référence V7.4 `669`),
+   combinant la passe principale `B2` (avec vérification `M11.1` à chaque pas et capteur physique `M11.2`),
    les postures `B_Course` et `B_Prepa`, l'échelle `B0 < B1 < B2 <= B3`, les ablations chirurgicales CRN (`AVEUGLE`, `OMNISCIENT`,
-   `SILO`, `FIGE`, `MYOPE_SOUCHES`), les 3 sondes rapides § 5 (`A_Duel_EntreeSeule`, `A_Croc_2Def`, `A_Sans_Ralliement`),
-   et les capteurs d'ingénierie Pré-Chantier Tuiles (spectre des 6 icônes + bilan des 30 emplacements neutres `G1..M5`).
+   `SILO`, `FIGE`, `MYOPE_SOUCHES`), les 6 sondes `V9_S1..V9_S6`,
+   et les capteurs Pré-Chantier Tuiles (3 déclencheurs `Parade` / `Furtivité` / `Entraide` + bilan des 30 emplacements neutres `G1..M5`).
 2. `summarize_referentiel_v90_from_db_rows` : agrégateur multi-assises avec IC95 bootstrap par assise orientée (zéro `POINT_ONLY`),
-   écart chiral sur les 197 paires `(DIRECT, MIROIR)`, valeurs de Shapley exactes `M4.1` à `N` fixé, tableau T1–T4 pour `V8.1` (§ 6),
+   écart chiral sur les 197 paires `(DIRECT, MIROIR)`, valeurs de Shapley exactes `M4.1` à `N` fixé,
    et Dossier d'Ingénierie Pré-Chantier Tuiles.
 3. `compact_referentiel_v90_for_executive_digest` (`< 35 Ko`) & `render_referentiel_v90_markdown_sections`.
 """
@@ -130,7 +130,7 @@ _SURGICAL_SWITCHES: tuple[str, ...] = (
 
 @dataclass(frozen=True, slots=True)
 class ReferentielV90Config:
-    """Configuration du protocole d'audit V8.0 (`C1–C6` + 3 sondes § 5 + Pré-Chantier Tuiles)."""
+    """Configuration du protocole d'audit V9.0 (`V9_S1..V9_S6` + Pré-Chantier Tuiles)."""
 
     enabled: bool = False
     include_postures: bool = True
@@ -251,7 +251,7 @@ def run_referentiel_v90_unit_pass(
     rules_preset: str = "V9_0",
     lever_overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Exécute la batterie d'audit V8/V9 (`V8.0` / `V8.1` / `V9.0`) complète sur une assise orientée."""
+    """Exécute la batterie d'audit V9.0 complète sur une assise orientée."""
     n_pl = len(peuples)
     ov = dict(lever_overrides or {})
     oriented_key, oriented_seq = canonicalize_cyclic_oriented_assise(peuples)
@@ -2080,7 +2080,7 @@ def summarize_referentiel_v90_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
 
 
 def compact_referentiel_v90_for_executive_digest(summary: dict[str, Any]) -> dict[str, Any]:
-    """Compaction exécutive `< 35 Ko` du bilan Référentiel V8/V9 (`V9.0` / `V8.1` / `V8.0`)."""
+    """Compaction exécutive `< 35 Ko` du bilan Référentiel V9.0."""
     if not summary:
         return {}
     out: dict[str, Any] = {
@@ -2116,7 +2116,7 @@ def compact_referentiel_v90_for_executive_digest(summary: dict[str, Any]) -> dic
 
 
 def render_referentiel_v90_markdown_sections(summary: dict[str, Any]) -> list[str]:
-    """Génère le rapport Markdown complet du Référentiel (`V9.0-Blanc` / `V8.1-Blanc` / `V8.0-Blanc`)."""
+    """Génère le rapport Markdown complet du Référentiel V9.0 (`V9.0-Blanc`)."""
     if not summary:
         return []
     lines: list[str] = []
@@ -2125,7 +2125,6 @@ def render_referentiel_v90_markdown_sections(summary: dict[str, Any]) -> list[st
     a3 = summary["axe3_acts_double_horizon_motors"]
     v90d = summary.get("v90_diagnostics") or {}
     compd = summary.get("complementary_diagnostics") or {}
-    pct_d = summary["pre_chantier_tuiles_dossier"]
 
     lines.append("## Référentiel d'Évaluation V9.0 (`V9.0-Blanc` — 7 Tours, Cible <= 450 Gestes & Survie 45–55 %)")
     lines.append("")
@@ -2256,46 +2255,4 @@ def render_referentiel_v90_markdown_sections(summary: dict[str, Any]) -> list[st
         dg = v90d.get("decision_grid_s5") or {}
         lines.append(f"- **Verdict Grille de Décision § 5** : `{dg.get('verdict_code')}` · `Shapley(R) = {dg.get('shapley_r_pts')} pts`.")
         lines.append("")
-        return lines
-
-    lines.append("### 4. Axe 3 — Escalade Acte 3, Double Horizon T8 & Dynamique T1–T7")
-    lines.append("")
-    dh = a3["double_horizon_m9_2_pts"]
-    eb = a3["endings_b2_pct"]
-    ph = a3["postures_hierarchy"]
-    lines.append(
-        f"- **Acte 3** : `{a3['machines_p_ge_4_end_t5_pct']:.1f} %` machines `p >= 4` fin T5 (`{a3.get('machines_at_or_1_from_dr_end_t5_pct', 0.0):.1f} %` sur/à 1 du Dernier Rempart) · **{a3['act3_loss_share_pct']:.1f} %** des pertes en T6–T8 (`x{a3['act3_vs_act12_loss_accel_ratio']:.2f}`) · saut `T2–5 -> T6–8` **`{a3.get('act3_eff_att_jump_t2_5_per_turn', a3['act3_effective_attacks_jump_per_turn']):+.2f}`** att. eff./tour · rendement Souches `{a3['m7_2_stump_yield_pct']:.1f} %`."
-    )
-    lines.append(
-        f"- **Fins B2** : Tour 8 `{eb['tour_8']:.1f} %` · Sommeil `{eb['sommeil']:.1f} %` · Éveil `{eb['eveil']:.1f} %` · **Gain Double Horizon M9.2** : **{dh['all_early_mean_pts']:+.2f} pts** (Sommeil `{dh['sommeil_mean_pts']:+.2f}`, Éveil `{dh['eveil_mean_pts']:+.2f}`)."
-    )
-    lines.append(
-        f"- **Postures** : `B_Course` fins anticipées `{ph['b_course_early_pct']:.1f} %` (réussie `{ph['b_course_success_pct']:.1f} %`, échouée T8 `{ph['b_course_failed_t8_pct']:.1f} %`) vs `B_Prepa` `{ph['b_prepa_t8_pct']:.1f} %` (anticipées `{ph['b_prepa_early_pct']:.1f} %`)."
-    )
-    lines.append("")
-    lines.append("| Strate V8.1 | Assises | Fins T1–T4 (`B2`) | Fins T1–T4 (`B_Course`) | Répartition T1..T7 (`B2`, %) |")
-    lines.append("| :--- | :---: | :---: | :---: | :--- |")
-    for sk, row_s in a3["early_victories_t1_t4_table"].items():
-        dist_s = ", ".join(f"T{i+1}:{row_s['b2_pct_by_turn_t1_t8'][i]:.1f}" for i in range(7))
-        lines.append(
-            f"| `{sk}` | `{row_s['n_assises']}` | **{row_s['b2_t1_t4_pct']:.2f} %** | **{row_s['course_t1_t4_pct']:.2f} %** | `{dist_s}` |"
-        )
-    lines.append("")
-
-    lines.append("### 5. Dossier d'Ingénierie Pré-Chantier Tuiles (Spectre des 6 Icônes & 30 Emplacements Neutres)")
-    lines.append("")
-    lines.append("| Icône | Allumages / partie | Inclinaisons Gardien / partie | Enracinements / partie | Taux Enracinement / Inclinaison |")
-    lines.append("| :--- | :---: | :---: | :---: | :---: |")
-    for ic_d in pct_d["icons_spectrum"]:
-        lines.append(
-            f"| **{ic_d['icon_name']}** | `{ic_d['lit_per_game']:.2f}` | `{ic_d['tilts_per_game']:.2f}` | `{ic_d['rooted_per_game']:.2f}` | **{ic_d['root_given_tilt_pct']:.1f} %** |"
-        )
-    lines.append("")
-    lines.append("| Slot | Frontière `X>Y` | Famille | Motif Repousse | Taux Construction | Taux Enracinement/Inhal. | Taux Démontage Patron (si bâti) |")
-    lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: |")
-    for sl_d in pct_d["slots_30_baseline"]:
-        lines.append(
-            f"| `{sl_d['slot_id']}` | `{sl_d['edge']}` | `{sl_d['famille']}` | `{sl_d['repousse_motif']}` | **{sl_d['build_rate_pct']:.1f} %** | **{sl_d['root_rate_pct']:.1f} %** | `{sl_d['patron_dismantle_given_built_pct']:.1f} %` |"
-        )
-    lines.append("")
     return lines

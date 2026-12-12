@@ -174,7 +174,7 @@ def test_manifest_requires_explicit_mode_aligned_with_game_config() -> None:
         {"G1": ["A", "B"]},
         {"G7": ["B"]},
         {"R3": ["D"]},
-        {"SLOT_BUG_CERVEAU": ["A"]},
+        {"M9": ["A"]},
         {"G99": ["A"]},
     ],
 )

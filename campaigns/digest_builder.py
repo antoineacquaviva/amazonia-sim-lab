@@ -265,24 +265,6 @@ def build_tested_tiles_rules(
     spec_bundle = bundle if bundle is not None else load_spec_bundle(bundle_path)
     catalogue: dict[str, Any] = dict(spec_bundle.get("catalogue_tuiles", {}))
 
-    sf = spec_bundle.get("spec_formelle") or {}
-    essaim_natives = (
-        sf.get("architecture_modulaire", {})
-        .get("modules", {})
-        .get("module_essaim", {})
-        .get("regles_natives", {})
-    )
-    native_migration_map = {
-        "SLOT_BUG_CERVEAU": essaim_natives.get("deviation_reglette") or {
-            "nom": "Déviation de dé (±1)",
-            "texte": "Règle native du Module Essaim : déviation de ±1 rang sur la Réglette.",
-        },
-        "SLOT_COLONISATION_GARDIENS": essaim_natives.get("bouclier_de_lisiere") or {
-            "nom": "Bouclier de lisière (facultatif)",
-            "texte": "Règle native du Module Essaim : choix facultatif du joueur Insectes.",
-        },
-    }
-
     seen: set[tuple[str, str]] = set()
     out: list[dict[str, str]] = []
     for raw_item in tile_profiles:
@@ -291,18 +273,6 @@ def build_tested_tiles_rules(
             continue
         seen.add((slot_id, prof_key))
         if slot_id not in catalogue:
-            if slot_id in native_migration_map:
-                nat = native_migration_map[slot_id]
-                out.append(
-                    {
-                        "slot": slot_id,
-                        "profil": prof_key,
-                        "nom": str(nat.get("nom", slot_id)),
-                        "famille": "MODULE_ESSAIM_NATIF",
-                        "texte": str(nat.get("texte", "")),
-                    }
-                )
-                continue
             raise KeyError(f"Emplacement de tuile inconnu dans spec_bundle : {slot_id!r}")
         slot_obj = catalogue[slot_id]
         profils_map = slot_obj.get("profils", {})
@@ -451,7 +421,7 @@ def build_mobile_one_tap_html(
     generated_at = html.escape(str(digest.get("generated_at_utc", "")))
     camp_title = html.escape(str(digest.get("campaign", campaign_slug)))
     core_ver = html.escape(
-        str(digest.get("active_core_rules", {}).get("version", "6.1.0-alpha"))
+        str(digest.get("active_core_rules", {}).get("version", "9.0.0"))
     )
     prompt_escaped = html.escape(prompt_markdown)
     md_filename = html.escape(f"PROMPT_GEMINI_{campaign_slug}.md")

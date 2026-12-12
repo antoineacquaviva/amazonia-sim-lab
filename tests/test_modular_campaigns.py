@@ -1,5 +1,5 @@
-"""Tests de validation v6.4 Phase C : Tuiles à blanc sans biais bot, 197 assises,
-micro-forks v6.4, audit Ockham (delta == 0), traces human_trace_1.0, reprise Cloud Batch Spot
+"""Tests de validation V9.0 : Tuiles à blanc sans biais bot, 197 assises,
+audit Ockham (delta == 0), traces human_trace_1.0, reprise Cloud Batch Spot
 et publication double (digest exécutif < 35 Ko + rapport Markdown complet).
 """
 
@@ -19,17 +19,10 @@ from bots.bot_b0 import play_game_b0
 from bots.bot_b3_rh import play_game_b3
 from bots.heuristic_engine import play_game_b1, play_game_b2, play_game_b2_open
 from bots.human_eval import load_human_traces_jsonl
-from campaigns.designs import ALL_V6_4_FORK_FAMILIES, run_v6_4_causal_forks_on_config
 from campaigns.modular_studies import (
-    _EMBEDDED_TILES_CANON_FALLBACK,
     CANONICAL_15_EDGES,
     CANONICAL_30_TILES,
     build_tile_profiles_from_active_subset,
-    get_disjoint_motors,
-    get_pivot_motors,
-    get_pivot_tiles,
-    get_role_motors,
-    load_tile_canon_metadata,
     resolve_modular_study_variants,
 )
 from campaigns.ockham_and_traces import (
@@ -145,27 +138,10 @@ def test_single_active_tile_text_guard_and_plume_stability() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_modular_studies_catalog_parity_motors_and_deduplication() -> None:
-    """Vérifie le catalogue embarqué (30 emplacements), la partition 30/30, les pivots, 2x2 et LOO."""
-    assert load_tile_canon_metadata() is _EMBEDDED_TILES_CANON_FALLBACK
-    fb_tiles = _EMBEDDED_TILES_CANON_FALLBACK["tuiles_ciblees"]
-    assert set(fb_tiles.keys()) == set(CANONICAL_30_TILES)
-
-    disjoint = get_disjoint_motors()
-    assert len(disjoint) == 5
-    all_disj_slots = [s for slots in disjoint.values() for s in slots]
-    assert len(all_disj_slots) == 30
-    assert set(all_disj_slots) == set(CANONICAL_30_TILES)
-    assert get_disjoint_motors(_EMBEDDED_TILES_CANON_FALLBACK) == disjoint
-
-    pivots_m = get_pivot_motors()
-    assert len(pivots_m) == 7
-    assert get_pivot_motors(_EMBEDDED_TILES_CANON_FALLBACK) == pivots_m
-    piv_tiles = get_pivot_tiles()
-    assert len(piv_tiles) >= 15
-
-    roles_m = get_role_motors()
-    assert len(roles_m) >= 5
+def test_modular_studies_variants_and_deduplication() -> None:
+    """Vérifie les 30 emplacements, les 15 frontières, SOLO/LOO (62) et carrés 2x2 (46)."""
+    assert len(CANONICAL_30_TILES) == 30
+    assert len(CANONICAL_15_EDGES) == 15
 
     # SOLO_AND_ECOSYSTEM sur les 30 tuiles -> exactement 62 variantes uniques
     vs_se = resolve_modular_study_variants({"study_type": "SOLO_AND_ECOSYSTEM", "slots": "ALL"})
@@ -177,10 +153,6 @@ def test_modular_studies_catalog_parity_motors_and_deduplication() -> None:
     )
     assert len(CANONICAL_15_EDGES) == 15
     assert len(vs_2x2) == 46
-
-    # MOTORS_BOTH (DISJOINT) -> ALL_NEUTRE + ALL_ACTIVE + 5 solos + 5 ablations = 12 variantes
-    vs_mot = resolve_modular_study_variants({"study_type": "MOTORS_BOTH", "motor_family": "DISJOINT"})
-    assert len(vs_mot) == 12
 
     # Raccourci top-level active_slots -> 1 variante BASE avec G1/R1 actifs et les 28 autres NEUTRE
     plan_top = resolve_manifest_plan(
@@ -244,50 +216,6 @@ def test_all_197_assises_resolution_and_b3_cap() -> None:
     assert all(u["n_games"] == 2 for u in b3_units)
     assert len({u["assise_key"] for u in b2_units}) == 197
 
-
-# ---------------------------------------------------------------------------
-# 3. Micro-forks causaux v6.4
-# ---------------------------------------------------------------------------
-
-
-def test_v6_4_causal_forks_fire_and_respect_family_filter() -> None:
-    """Vérifie le déclenchement des familles de micro-forks v6.4 et le filtrage sélectif."""
-    profs = build_tile_profiles_from_active_subset(CANONICAL_30_TILES)
-    cfg = GameConfig(
-        n_players=4,
-        peuples=("M", "R", "O", "H"),
-        mode=4,
-        exp_seed=20261128,
-        rep_id=0,
-        tile_profiles=profs,
-    )
-    full_res = run_v6_4_causal_forks_on_config(
-        cfg,
-        n_eval_rollouts=2,
-        fork_families=ALL_V6_4_FORK_FAMILIES,
-    )
-    fired = (
-        int(full_res.has_2_1_anchor)
-        + int(full_res.mf_2_2 is not None)
-        + int(full_res.has_2_1_chaman_fork)
-        + int(full_res.has_alteration_fork)
-        + int(full_res.has_3_1_gardien_icone_fork)
-        + int(full_res.has_eveil_fork)
-        + int(full_res.has_furt_sentinelle_fork)
-        + int(full_res.has_6_1_enracinement_fork)
-    )
-    assert fired >= 2
-
-    # Filtrage sélectif : seule la famille CHAMANES active
-    chaman_only = run_v6_4_causal_forks_on_config(
-        cfg,
-        n_eval_rollouts=1,
-        fork_families=("CHAMANES",),
-    )
-    assert chaman_only.has_2_1_chaman_fork is True
-    assert chaman_only.mf_2_2 is None
-    assert chaman_only.has_alteration_fork is False
-    assert chaman_only.has_3_1_gardien_icone_fork is False
 
 
 # ---------------------------------------------------------------------------
@@ -646,13 +574,12 @@ def test_end_to_end_local_modular_study_and_campaign_suite(
                 "active_slots": ["G1"],
             },
             {
-                "stage_name": "st2_forks",
+                "stage_name": "st2_solo_r1",
                 "mode": 4,
                 "table_selection": "BENCHMARK_ASSISES",
                 "reps_per_assise": 1,
                 "bot": "B2",
-                "micro_forks": True,
-                "fork_families": ["CHAMANES"],
+                "tile_study": {"study_type": "SOLO_ISOLATED", "slots": ["R1"]},
             },
         ],
     }

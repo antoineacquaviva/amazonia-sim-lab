@@ -1,15 +1,15 @@
-"""Instrumentation pure du défi de coordination sous paravent (Règles v7.4 — 5 régimes appariés).
+"""Instrumentation pure du défi de coordination sous paravent (Règles V9.0 — 5 régimes appariés).
 
 100 % Python 3.11 stdlib pure (compatible PyPy 3.11 et CPython 3.12), zéro dépendance tierce,
-zéro accès direct à `_buf`, zéro modification des règles v7.4.
+zéro accès direct à `_buf`, zéro modification des règles V9.0.
 
-Compare à maîtrise tactique strictement constante (`B2` aguerri de référence v7.4) et sur tirages
+Compare à maîtrise tactique strictement constante (`B2` aguerri de référence V9.0) et sur tirages
 aléatoires strictement appariés (`CRN` : même `assise`, même `exp_seed`, même `rep_id`, même sac
 à l'entrée de l'Étape `2.1`) les 5 régimes expérimentaux :
-  - `A`         : Aveugle complet sur tous les paravents (y compris le sien) avant `3.2`.
+  - `A`         : Aveugle complet sur tous les paravents (y compris le sien) avant révélation.
   - `C1_SILO`   : Chacun son paravent, zéro coordination (bulle fermée en `2.1`/`2.2`, `0` révision).
   - `C1_PUBLIC` : Chacun son paravent, déconfliction publique seule, étanchéité totale sur les paravents.
-  - `C2`        : Mode réel muet bien coordonné (référence `B2` v7.4, bit-à-bit identique à `play_game_b2`).
+  - `C2`        : Mode réel muet bien coordonné (référence `B2` V9.0, bit-à-bit identique à `play_game_b2`).
   - `B`         : Paravents ouverts à toute la table dès l'ouverture du tour (plafond `B2_OPEN` audité).
 """
 
@@ -167,7 +167,7 @@ COORDINATION_REGIME_LABELS: dict[str, str] = {
     REGIME_A: "A — Aveugle complet sur les paravents (plancher d'information)",
     REGIME_C1_SILO: "C1-Silo — Chacun son paravent, zéro coordination (bulle fermée)",
     REGIME_C1_PUBLIC: "C1-Public — Chacun son paravent, déconfliction publique seule",
-    REGIME_C2: "C2 — Mode réel muet bien coordonné (Référence v7.4)",
+    REGIME_C2: "C2 — Mode réel muet bien coordonné (Référence V9.0)",
     REGIME_B: "B — Paravents ouverts à toute la table (plafond d'information du tour)",
 }
 
@@ -2781,18 +2781,9 @@ class CoordinationBookmark:
     peuples: tuple[str, ...]
     exp_seed: int
     rep_id: int
-    reglette_profile: str
     profil_piste: str
-    bonus_draw_mode: str
-    repousse_mode: str
-    charge_mode: str
-    patron_enabled: bool
-    early_end_mode: str
     rules_preset: str
     continue_after_early_victory: bool
-    reve_recall_rank1_only: bool
-    r7_choice_slide_or_alter: bool
-    sommeil_closing_policy: str
     ratio_a: float
     ratio_c1_public: float
     ratio_c2: float
@@ -2809,18 +2800,9 @@ class CoordinationBookmark:
             "peuples": list(self.peuples),
             "exp_seed": self.exp_seed,
             "rep_id": self.rep_id,
-            "reglette_profile": self.reglette_profile,
             "profil_piste": self.profil_piste,
-            "bonus_draw_mode": self.bonus_draw_mode,
-            "repousse_mode": self.repousse_mode,
-            "charge_mode": self.charge_mode,
-            "patron_enabled": self.patron_enabled,
-            "early_end_mode": self.early_end_mode,
             "rules_preset": self.rules_preset,
             "continue_after_early_victory": self.continue_after_early_victory,
-            "reve_recall_rank1_only": self.reve_recall_rank1_only,
-            "r7_choice_slide_or_alter": self.r7_choice_slide_or_alter,
-            "sommeil_closing_policy": self.sommeil_closing_policy,
             "ratio_a": round(self.ratio_a, 5),
             "ratio_c1_public": round(self.ratio_c1_public, 5),
             "ratio_c2": round(self.ratio_c2, 5),
@@ -2839,18 +2821,9 @@ class CoordinationBookmark:
             peuples=tuple(str(x) for x in raw["peuples"]),
             exp_seed=int(raw["exp_seed"]),
             rep_id=int(raw["rep_id"]),
-            reglette_profile=str(raw["reglette_profile"]),
-            profil_piste=str(raw["profil_piste"]),
-            bonus_draw_mode=str(raw["bonus_draw_mode"]),
-            repousse_mode=str(raw["repousse_mode"]),
-            charge_mode=str(raw["charge_mode"]),
-            patron_enabled=bool(raw["patron_enabled"]),
-            early_end_mode=str(raw["early_end_mode"]),
-            rules_preset=str(raw["rules_preset"]),
-            continue_after_early_victory=bool(raw["continue_after_early_victory"]),
-            reve_recall_rank1_only=bool(raw["reve_recall_rank1_only"]),
-            r7_choice_slide_or_alter=bool(raw["r7_choice_slide_or_alter"]),
-            sommeil_closing_policy=str(raw["sommeil_closing_policy"]),
+            profil_piste=str(raw.get("profil_piste", "P5_12233")),
+            rules_preset=str(raw.get("rules_preset", "V9_0")),
+            continue_after_early_victory=bool(raw.get("continue_after_early_victory", False)),
             ratio_a=float(raw["ratio_a"]),
             ratio_c1_public=float(raw["ratio_c1_public"]),
             ratio_c2=float(raw["ratio_c2"]),
@@ -3037,7 +3010,7 @@ def extract_twin_coordination_traces_jsonl(
     bookmarks: Sequence[Mapping[str, Any] | CoordinationBookmark],
     output_path: Path,
     *,
-    campaign_name: str = "coordination_v7_4",
+    campaign_name: str = "coordination_v9_0",
     max_groups: int = 4,
     gardien_reve_rollouts: int = 8,
     max_decisions_per_game: int = 200,
@@ -3217,18 +3190,18 @@ def render_twin_witness_dossier_markdown(
     twin_traces: Mapping[str, Any],
     study: Mapping[str, Any] | None = None,
     *,
-    campaign_name: str = "etude_coordination_paravent_v7_4",
+    campaign_name: str = "etude_coordination_paravent_v9_0_blanc",
 ) -> str:
     """Construit un dossier Markdown autonome, lisible pas à pas (Tour 1 -> Fin de partie),
     comparant côte à côte `A`, `C1-Public`, `C2` et `B` sur chacun des tirages-témoins sélectionnés."""
     vigs = list(twin_traces.get("twin_vignettes") or ())
     lines: list[str] = [
-        f"# Dossier des parties-témoins jumelles — Coordination & Paravents (`v7.4` · `{campaign_name}`)",
+        f"# Dossier des parties-témoins jumelles — Coordination & Paravents (`V9.0` · `{campaign_name}`)",
         "",
-        "Ce dossier rejoue **pas à pas, du Tour 1 à la clôture**, les tirages-témoins sélectionnés automatiquement sur la campagne intégrale des **197 cercles** (`3` à `6` joueurs), à maîtrise tactique `B2` strictement constante et sur graines aléatoires strictement identiques à l'ouverture de la partie :",
+        "Ce dossier rejoue **pas à pas, du Tour 1 à la clôture**, les tirages-témoins sélectionnés automatiquement sur la campagne (`3` à `6` joueurs), à maîtrise tactique `B2` strictement constante et sur graines aléatoires strictement identiques à l'ouverture de la partie :",
         "- **`A` (Aveugle complet)** : aucun joueur ne voit les paravents (pas même le sien) avant la révélation ; seule la déconfliction publique sur le plateau est active.",
         "- **`C1-Public` (Autosuffisance + déconfliction publique)** : chacun voit uniquement son propre paravent et évite les collisions publiques sur le plateau, sans émettre ni déduire aucun signal privé sur les paravents voisins.",
-        "- **`C2` (Coordination muette Réflexion / Définitif — Jeu réel `v7.4`)** : chacun voit son paravent et coordonne ses poses via l'ordre d'urgence et les réajustements silencieux entre *Réflexion* et *Définitif*.",
+        "- **`C2` (Coordination muette — Jeu réel `V9.0`)** : chacun voit son paravent et coordonne ses poses via les signaux publics des vagues de placement.",
         "- **`B` (Plafond à paravents ouverts)** : toute la table voit d'emblée tous les paravents dès le début de l'Étape 2.",
         "",
         f"- **Traces (`human_trace_1.0`)** : `{twin_traces.get('path', '')}` (`{twin_traces.get('n_decisions', 0)}` décisions exportées au format JSONL `human_trace_1.0`)",
@@ -3789,7 +3762,6 @@ def run_coordination_unit_pass(
     *,
     peuples: tuple[str, ...],
     mode: int,
-    reglette_profile: str = "FUMEE_CIGARE_V8_FIXE",
     tile_profiles: tuple[tuple[str, str], ...] = (),
     k_max: int = 4,
     exp_seed: int = 20260800,
@@ -3799,16 +3771,8 @@ def run_coordination_unit_pass(
     assise_id: int = -1,
     coord_cfg: CoordinationStudyConfig,
     profil_piste: str = "P5_12233",
-    bonus_draw_mode: str = "V8_TROIS_ACTES",
-    repousse_mode: str = "V8_INHALATION_ACCALMIE",
-    charge_mode: str = "V8_FIXED_COLUMNS",
-    patron_enabled: bool = True,
-    early_end_mode: str = "V8_NID_JOKER",
     rules_preset: str = "V9_0",
     continue_after_early_victory: bool = False,
-    reve_recall_rank1_only: bool = False,
-    r7_choice_slide_or_alter: bool = False,
-    sommeil_closing_policy: str = "ASAP",
 ) -> dict[str, Any]:
     """Exécute les quintuplés appariés (`A`, `C1_SILO`, `C1_PUBLIC`, `C2`, `B`) sur une unité Worker.
 
@@ -3877,18 +3841,9 @@ def run_coordination_unit_pass(
                 peuples=peuples,
                 exp_seed=exp_seed,
                 rep_id=_rep,
-                reglette_profile=reglette_profile,
                 profil_piste=profil_piste,
-                bonus_draw_mode=bonus_draw_mode,
-                repousse_mode=repousse_mode,
-                charge_mode=charge_mode,
-                patron_enabled=patron_enabled,
-                early_end_mode=early_end_mode,
                 rules_preset=eff_preset,
                 continue_after_early_victory=False,
-                reve_recall_rank1_only=reve_recall_rank1_only,
-                r7_choice_slide_or_alter=r7_choice_slide_or_alter,
-                sommeil_closing_policy=sommeil_closing_policy,
                 ratio_a=_ra,
                 ratio_c1_public=_rc1p,
                 ratio_c2=_rc2,
@@ -4046,7 +4001,7 @@ def _fmt_ci(lo: Any, hi: Any, *, signed: bool = False) -> str:
 
 
 def render_paravent_coordination_markdown_sections(digest: Mapping[str, Any]) -> list[str]:
-    """Rend la section Markdown complète de l'étude de coordination sous paravent v7.4."""
+    """Rend la section Markdown complète de l'étude de coordination sous paravent V9.0."""
     pc = digest.get("paravent_coordination")
     if not isinstance(pc, Mapping) or "global" not in pc:
         return []
@@ -4073,7 +4028,7 @@ def render_paravent_coordination_markdown_sections(digest: Mapping[str, Any]) ->
             "",
             "### A. Entonnoir global des 5 régimes (à maîtrise tactique `B2` constante)",
             "",
-            "| Régime | Survie moyenne | IC 95 % principal | Portée IC | `CVaR 20 %` (IC 95 %) | Effondrement | `< 50 %` arbres | Fin Tour 8 | Fin Éveil | Fin Sommeil |",
+            "| Régime | Survie moyenne | IC 95 % principal | Portée IC | `CVaR 20 %` (IC 95 %) | Effondrement | `< 50 %` arbres | Fin Tour 7 | Fin Éveil | Fin Sommeil |",
             "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|",
         ]
     )

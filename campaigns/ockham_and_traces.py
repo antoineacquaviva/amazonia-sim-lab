@@ -1,12 +1,12 @@
-"""Audit Ockham des choix internes v6.4 et extraction de parties remarquables (`human_trace_1.0`).
+"""Audit Ockham des choix internes V9.0 et extraction de parties remarquables (`human_trace_1.0`).
 
 100 % stdlib PyPy 3.11 / CPython 3.12 (zéro dépendance tierce, zéro mutation du noyau).
 Fournit :
 1. `DecisionAuditRecorder` : callback lecture seule (`delta == 0`) comptabilisant tous les
-   dilemmes internes v6.4 (accessoires + `DEC_EFFET_TUILE`) pour détecter les faux dilemmes (> 90 %).
+   dilemmes internes V9.0 (accessoires + `DEC_EFFET_TUILE`) pour détecter les faux dilemmes (> 90 %).
 2. `RemarkableBookmarkTracker` & `select_top_remarkable_bookmarks` : sélection légère en flux
    des parties remarquables (effondrement, meilleur score, Sommeil éclair, Éveil, cascade,
-   Tour 8 serré, écart B3 vs B2).
+   Tour 7 serré, écart B3 vs B2).
 3. `extract_remarkable_traces_jsonl` : rejoue déterministiquement les K parties retenues et
    exporte un fichier JSONL `human_trace_1.0` validé par `bots/human_eval.py`.
 """
@@ -243,7 +243,7 @@ def summarize_ockham_decision_audit(
     false_dilemma_threshold_pct: float = 90.0,
     min_samples: int = 20,
 ) -> dict[str, Any]:
-    """Synthétise les dilemmes internes v6.4 et les effets de tuiles avec détection de faux dilemmes."""
+    """Synthétise les dilemmes internes V9.0 et les effets de tuiles avec détection de faux dilemmes."""
     internal_s = _summarize_choice_bucket(
         merged.get("internal") or {},
         false_dilemma_threshold_pct=false_dilemma_threshold_pct,
@@ -293,18 +293,9 @@ class RemarkableGameBookmark:
     max_revision_passes: int = 4
     coordonnateur_initial: int = 0
     note: str = ""
-    reglette_profile: str = "PISTE_FIXE_V8"
     profil_piste: str = CANONICAL_PROFIL_PISTE
-    bonus_draw_mode: str = "V8_ACT12_1_ACT3_2"
-    repousse_mode: str = "FREE_6_1"
-    charge_mode: str = "SEUIL_FIXE_V8"
-    patron_enabled: bool = True
-    early_end_mode: str = "V8_0_UNIFIED"
     rules_preset: str = RULES_PRESET_V9_0
     continue_after_early_victory: bool = False
-    reve_recall_rank1_only: bool = True
-    r7_choice_slide_or_alter: bool = False
-    sommeil_closing_policy: str = "ASAP"
 
     def to_json_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -335,18 +326,9 @@ class RemarkableGameBookmark:
             max_revision_passes=int(raw.get("max_revision_passes", 4)),
             coordonnateur_initial=int(raw.get("coordonnateur_initial", 0)),
             note=str(raw.get("note", "")),
-            reglette_profile=str(raw.get("reglette_profile", "PISTE_FIXE_V8")),
             profil_piste=str(raw.get("profil_piste", CANONICAL_PROFIL_PISTE)),
-            bonus_draw_mode=str(raw.get("bonus_draw_mode", "V8_ACT12_1_ACT3_2")),
-            repousse_mode=str(raw.get("repousse_mode", "FREE_6_1")),
-            charge_mode=str(raw.get("charge_mode", "SEUIL_FIXE_V8")),
-            patron_enabled=bool(raw.get("patron_enabled", True)),
-            early_end_mode=str(raw.get("early_end_mode", "V8_0_UNIFIED")),
             rules_preset=str(raw.get("rules_preset", RULES_PRESET_V9_0)),
             continue_after_early_victory=bool(raw.get("continue_after_early_victory", False)),
-            reve_recall_rank1_only=bool(raw.get("reve_recall_rank1_only", True)),
-            r7_choice_slide_or_alter=bool(raw.get("r7_choice_slide_or_alter", False)),
-            sommeil_closing_policy=str(raw.get("sommeil_closing_policy", "ASAP")),
         )
 
     def replay_identity(self) -> tuple[Any, ...]:

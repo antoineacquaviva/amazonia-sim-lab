@@ -1,4 +1,4 @@
-"""Worker Cloud PyPy 3.11 stdlib pure pour amazonia-sim-lab (Socle v6.1 & Mode 4)."""
+"""Worker Cloud PyPy 3.11 stdlib pure pour amazonia-sim-lab (Cœur V9.0 & Études Modulaires)."""
 
 from __future__ import annotations
 
@@ -32,8 +32,6 @@ from bots.heuristic_engine import (
     play_game_b_prepa,
 )
 from campaigns.designs import (
-    ALL_V6_4_FORK_FAMILIES,
-    ALL_V6_5_FORK_FAMILIES,
     BENCHMARK_ASSISE_KEYS,
     balanced_neighbor_mirror_tables,
     canonicalize_cyclic_oriented_assise,
@@ -41,7 +39,6 @@ from campaigns.designs import (
     enumerate_197_canonical_assises,
     enumerate_394_oriented_assises,
     mirror_peuples,
-    run_v6_4_causal_forks_on_config,
 )
 from campaigns.digest_builder import (
     build_mobile_one_tap_html,
@@ -50,9 +47,7 @@ from campaigns.digest_builder import (
 )
 from campaigns.modular_studies import (
     CANONICAL_30_TILES,
-    get_disjoint_motors,
-    get_pivot_motors,
-    get_pivot_tiles,
+    CANONICAL_30_TILES_SET,
     resolve_modular_study_variants,
     resolve_slot_selection,
 )
@@ -98,48 +93,10 @@ from engine.state import (
 )
 from engine.telemetry import (
     DEFENSE_ATTRIBUTION_FIELDS,
-    DILEMMA_CHOICE_FIELDS,
-    OCKHAM_COUNT_FIELDS,
-    REVEIL_ANATOMY_FIELDS,
     TelemetryTracker,
 )
 
-# Constantes de compatibilité manifeste V9.0 (châssis unique scellé + acceptation des clés historiques)
-CANONICAL_REGLETTE_PROFILE: str = "FUMEE_CIGARE_V8_FIXE"
-PROFIL_C_V65: str = "PROFIL_C_V65"
-REGLETTE_PROFILES: frozenset[str] = frozenset(
-    {CANONICAL_REGLETTE_PROFILE, "PROFIL_A_V7", "PROFIL_B_MEDIAN", "PROFIL_C_V65"}
-)
-BONUS_DRAW_NONE: str = "V8_TROIS_ACTES"
-BONUS_DRAW_MAX_2D6: str = "V8_TROIS_ACTES"
-BONUS_DRAW_MODES: frozenset[str] = frozenset({"V8_TROIS_ACTES", "NONE", "MAX_2D6", "MIN_2D6", "1D6"})
-REPOUSSE_MODE_FREE_6_1: str = "V8_INHALATION_ACCALMIE"
-REPOUSSE_MODE_PAID_2DEF: str = "V8_INHALATION_ACCALMIE"
-REPOUSSE_MODES: frozenset[str] = frozenset(
-    {"V8_INHALATION_ACCALMIE", "FREE_6_1", "PAID_2DEF"}
-)
-CHARGE_MODE_V7_0: str = "V8_FIXED_COLUMNS"
-CHARGE_MODE_SYSTEMATIC: str = "V8_FIXED_COLUMNS"
-CHARGE_MODES: frozenset[str] = frozenset({"V8_FIXED_COLUMNS", "CHARGE_V7_0", "SYSTEMATIC"})
-EARLY_END_V7_0: str = "V8_NID_JOKER"
-EARLY_END_MODES: frozenset[str] = frozenset(
-    {"V8_NID_JOKER", "V7_0", "V7_3", "V7_4_INTEGRAL", "V7_4_UNIFIED"}
-)
-SOMMEIL_CLOSING_ASAP: str = "ASAP"
-SOMMEIL_CLOSING_POLICIES: frozenset[str] = frozenset({"ASAP", "PRUDENT"})
-
-# Catalogue actif Mode 4 : 30 emplacements asymétriques (G1..G15, R1..R10, M1..M5) + 2 slots historiques neutres
-CANONICAL_32_SLOTS: tuple[str, ...] = (
-    *(f"G{i}" for i in range(1, 16)),
-    *(f"R{i}" for i in range(1, 11)),
-    *(f"M{i}" for i in range(1, 6)),
-    "SLOT_BUG_CERVEAU",
-    "SLOT_COLONISATION_GARDIENS",
-)
-CANONICAL_32_SLOTS_SET: frozenset[str] = frozenset(CANONICAL_32_SLOTS)
-NATIVE_MIGRATION_SLOTS: frozenset[str] = frozenset(
-    {"SLOT_BUG_CERVEAU", "SLOT_COLONISATION_GARDIENS"}
-)
+# Catalogue actif Mode 4 : 30 emplacements asymétriques (G1..G15, R1..R10, M1..M5)
 NEUTRAL_TILE_PROFILE: str = "NEUTRE"
 CALIBRATION_BOT_PANEL: tuple[str, ...] = ("B0", "B1", "B2", "B2_OPEN")
 FULL_SPECTRUM_BOT_PANEL: tuple[str, ...] = (
@@ -165,10 +122,6 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "target_path",
         "description",
         "campaign_kind",
-        "micro_forks",
-        "fork_selection_rollouts",
-        "fork_eval_rollouts",
-        "fork_families",
         "agency_study",
         "coordination_study",
         "referentiel_v90",
@@ -194,26 +147,9 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "slot_profile_comparisons",
         "ab_tile_protocol",
         "ab_slots",
-        "reglette_profile",
-        "reglette_profiles",
         "profil_piste",
         "profil_pistes",
-        "bonus_draw_mode",
-        "bonus_draw_modes",
-        "repousse_mode",
-        "repousse_modes",
-        "charge_mode",
-        "charge_modes",
         "rules_preset",
-        "patron_enabled",
-        "patron_modes",
-        "early_end_mode",
-        "early_end_modes",
-        "reve_recall_rank1_only",
-        "r7_choice_slide_or_alter",
-        "r7_modes",
-        "sommeil_closing_policy",
-        "sommeil_closing_policies",
         "continue_after_early_victory",
         "v90_machines_start_p1_p2",
         "v90_machines_start_p3_p4",
@@ -243,7 +179,6 @@ ALLOWED_TABLE_SELECTIONS: frozenset[str] = frozenset(
 ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset(
     {
         "MACRO",
-        "MICRO_FORKS",
         "AGENCY",
         "PARAVENT_COORDINATION",
         "REFERENTIEL_V90",
@@ -442,7 +377,7 @@ def _quantile_sorted(sorted_vals: list[float], q: float) -> float:
 
 def _sanitize_slug(raw: str) -> str:
     cleaned = re.sub(r"[^a-zA-Z0-9_-]+", "_", raw.strip().lower()).strip("_")
-    return cleaned or "campagne_v6_1"
+    return cleaned or "campagne_v9_0"
 
 
 def _validate_tile_profile_executable(
@@ -452,24 +387,17 @@ def _validate_tile_profile_executable(
     mode: int,
     registered_tiles: frozenset[tuple[str, str]],
 ) -> tuple[str, str]:
-    """Vérifie qu'un couple `(slot_id, profile)` est exécutable dans le moteur (registre ou migration native)."""
+    """Vérifie qu'un couple `(slot_id, profile)` est exécutable parmi les 30 tuiles V9.0."""
     s_norm = str(slot_id).strip()
     p_norm = str(profile).strip().upper()
-    if s_norm not in CANONICAL_32_SLOTS_SET:
+    if s_norm not in CANONICAL_30_TILES_SET:
         raise ValueError(
             f"Emplacement de tuile inconnu dans le manifeste : {slot_id!r} "
-            "(attendu G1..G15, R1..R10, M1..M5, SLOT_BUG_CERVEAU ou SLOT_COLONISATION_GARDIENS)"
+            "(attendu G1..G15, R1..R10 ou M1..M5)"
         )
     if not p_norm:
         raise ValueError(f"Profil vide interdit pour l'emplacement {s_norm!r}")
     if p_norm == NEUTRAL_TILE_PROFILE:
-        return s_norm, p_norm
-    if s_norm in NATIVE_MIGRATION_SLOTS:
-        if (s_norm, p_norm) not in registered_tiles:
-            raise ValueError(
-                f"Profil de migration non implémenté dans le moteur : {s_norm}:{p_norm} "
-                "(seuls 'B' et 'NEUTRE' sont exécutables en v6.1)"
-            )
         return s_norm, p_norm
     if mode < 3:
         raise ValueError(
@@ -485,7 +413,7 @@ def _validate_tile_profile_executable(
 
 
 def _active_slots_for_peuples_tuple(peuples: tuple[str, ...]) -> frozenset[str]:
-    """Retourne les emplacements (parmi les 32) effectivement présents sur ce cercle de peuples."""
+    """Retourne les emplacements (parmi les 30) effectivement présents sur ce cercle de peuples."""
     n = len(peuples)
     active: set[str] = set()
     if n >= 3:
@@ -494,10 +422,6 @@ def _active_slots_for_peuples_tuple(peuples: tuple[str, ...]) -> frozenset[str]:
             if pair_tiles:
                 active.add(pair_tiles[0])
                 active.add(pair_tiles[1])
-    if "I" in peuples:
-        active.add("SLOT_BUG_CERVEAU")
-        if any(p in ANIMAUX_SAUVAGES for p in peuples):
-            active.add("SLOT_COLONISATION_GARDIENS")
     return frozenset(active)
 
 
@@ -522,7 +446,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
 
     default_cfg = GameConfig(mode=mode)
 
-    campaign_name = _sanitize_slug(str(manifest.get("campaign_name", "campagne_v6_4")))
+    campaign_name = _sanitize_slug(str(manifest.get("campaign_name", "campagne_v9_0")))
     raw_players = manifest.get("player_counts", [default_cfg.n_players])
     if not isinstance(raw_players, (list, tuple)) or not raw_players:
         raise ValueError(f"player_counts invalide (attendu liste non vide dans 3..6) : {raw_players!r}")
@@ -627,34 +551,6 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         raise ValueError(
             f"campaign_kind invalide : {campaign_kind!r} (attendu {sorted(ALLOWED_CAMPAIGN_KINDS)})"
         )
-    is_micro_forks = bool(manifest.get("micro_forks", False)) or (campaign_kind == "MICRO_FORKS")
-    fork_n_sel = int(manifest.get("fork_selection_rollouts", 3))
-    fork_n_eval = int(manifest.get("fork_eval_rollouts", 4))
-    if fork_n_sel < 1 or fork_n_eval < 2:
-        raise ValueError(
-            f"Rollouts de micro-forks invalides : selection={fork_n_sel} (>=1), eval={fork_n_eval} (>=2)"
-        )
-    raw_fork_fams = manifest.get("fork_families")
-    fork_families: tuple[str, ...] | None = None
-    if raw_fork_fams is not None:
-        if isinstance(raw_fork_fams, str):
-            f_up = raw_fork_fams.strip().upper()
-            if f_up in ("ALL_V65", "ALL_V6_5"):
-                fork_families = ALL_V6_5_FORK_FAMILIES
-            elif f_up == "ALL":
-                fork_families = ALL_V6_4_FORK_FAMILIES
-            else:
-                fork_families = (f_up,)
-        elif isinstance(raw_fork_fams, (list, tuple)) and raw_fork_fams:
-            fork_families = tuple(str(f).strip().upper() for f in raw_fork_fams)
-        else:
-            raise ValueError(f"fork_families invalide : {raw_fork_fams!r}")
-        unknown_ff = set(fork_families) - set(ALL_V6_5_FORK_FAMILIES)
-        if unknown_ff:
-            raise ValueError(
-                f"Famille(s) de forks inconnue(s) : {sorted(unknown_ff)} "
-                f"(attendu {list(ALL_V6_5_FORK_FAMILIES)})"
-            )
 
     raw_agency = manifest.get("agency_study")
     if raw_agency is None and campaign_kind == "AGENCY":
@@ -702,9 +598,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             f"base_instance.bundle_id invalide : {bundle_id!r} (attendu {sorted(ALLOWED_BUNDLE_IDS)})"
         )
     default_slot_prof = NEUTRAL_TILE_PROFILE if bundle_id == "ALL_NEUTRE" else "A"
-    base_map: dict[str, str] = {slot_id: default_slot_prof for slot_id in CANONICAL_32_SLOTS}
-    base_map["SLOT_BUG_CERVEAU"] = NEUTRAL_TILE_PROFILE
-    base_map["SLOT_COLONISATION_GARDIENS"] = NEUTRAL_TILE_PROFILE
+    base_map: dict[str, str] = {slot_id: default_slot_prof for slot_id in CANONICAL_30_TILES}
 
     # Raccourcis « Tuiles à blanc » : active_slots / neutral_slots (racine ou base_instance)
     top_active = manifest.get("active_slots")
@@ -782,25 +676,25 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             )
         if isinstance(raw_ab_slots, str):
             norm_s = raw_ab_slots.strip().upper()
-            if norm_s == "ALL_32":
-                ab_slots = list(CANONICAL_32_SLOTS)
-            elif norm_s == "ALL_30":
-                ab_slots = list(CANONICAL_32_SLOTS[:30])
+            if norm_s in ("ALL", "ALL_30"):
+                ab_slots = list(CANONICAL_30_TILES)
             else:
                 raise ValueError(
-                    f"ab_slots chaîne invalide : {raw_ab_slots!r} (attendu 'ALL_32', 'ALL_30' ou liste)"
+                    f"ab_slots chaîne invalide : {raw_ab_slots!r} (attendu 'ALL_30' ou liste)"
                 )
         elif isinstance(raw_ab_slots, (list, tuple)) and raw_ab_slots:
             for item in raw_ab_slots:
                 s_item = str(item).strip()
-                if s_item not in CANONICAL_32_SLOTS_SET:
+                if s_item not in CANONICAL_30_TILES_SET:
                     raise ValueError(f"Emplacement inconnu dans ab_slots : {item!r}")
                 if s_item not in ab_slots:
                     ab_slots.append(s_item)
         else:
             raise ValueError(f"ab_slots invalide : {raw_ab_slots!r}")
     elif ab_tile_protocol == "ACTIVE_VS_NEUTRE":
-        ab_slots = list(CANONICAL_32_SLOTS[:30] if mode >= 3 else NATIVE_MIGRATION_SLOTS)
+        if mode < 3:
+            raise ValueError("ab_tile_protocol='ACTIVE_VS_NEUTRE' requiert mode >= 3.")
+        ab_slots = list(CANONICAL_30_TILES)
 
     if ab_tile_protocol == "ACTIVE_VS_NEUTRE" and raw_comps:
         raise ValueError(
@@ -814,7 +708,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     validated_comps: dict[str, list[str]] = {}
     for raw_slot, raw_profs in raw_comps.items():
         slot_s = str(raw_slot).strip()
-        if slot_s not in CANONICAL_32_SLOTS_SET:
+        if slot_s not in CANONICAL_30_TILES_SET:
             raise ValueError(
                 f"Emplacement inconnu dans slot_profile_comparisons : {raw_slot!r}"
             )
@@ -831,11 +725,11 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 prof_list.append(p_ok)
         validated_comps[slot_s] = prof_list
 
-    ordered_comp_slots = [s for s in CANONICAL_32_SLOTS if s in validated_comps]
+    ordered_comp_slots = [s for s in CANONICAL_30_TILES if s in validated_comps]
     comp_lists = [validated_comps[s] for s in ordered_comp_slots]
 
-    base_slots_canonical = ",".join(f"{s}:{base_map[s]}" for s in CANONICAL_32_SLOTS)
-    resolved_32_slots_sha256 = hashlib.sha256(base_slots_canonical.encode("utf-8")).hexdigest()
+    base_slots_canonical = ",".join(f"{s}:{base_map[s]}" for s in CANONICAL_30_TILES)
+    resolved_30_slots_sha256 = hashlib.sha256(base_slots_canonical.encode("utf-8")).hexdigest()
 
     profile_variants: list[dict[str, Any]] = []
     tested_tiles_set: list[tuple[str, str]] = []
@@ -873,7 +767,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                     },
                     "required_active_slot": None,
                     "required_any_slots": mspec.required_any_slots,
-                    "tile_profiles": tuple((s, gmap[s]) for s in CANONICAL_32_SLOTS),
+                    "tile_profiles": tuple((s, gmap[s]) for s in CANONICAL_30_TILES),
                 }
             )
         for s_t in sorted(touched_slots, key=lambda x: CANONICAL_30_TILES.index(x)):
@@ -886,9 +780,6 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             "study_type": str(raw_tile_study.get("study_type", "SUBSET")).strip().upper(),
             "background": str(raw_tile_study.get("background", "ALL_NEUTRE")).strip().upper(),
             "filter_tables_by_presence": bool(raw_tile_study.get("filter_tables_by_presence", False)),
-            "disjoint_motors": {k: list(v) for k, v in get_disjoint_motors().items()},
-            "pivot_motors": {k: list(v) for k, v in get_pivot_motors().items()},
-            "pivot_tiles": {k: list(v) for k, v in get_pivot_tiles().items()},
             "variants": [
                 {
                     "variant_id": v["variant_id"],
@@ -923,7 +814,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 "compared_slots": {},
                 "required_active_slot": None,
                 "required_any_slots": (),
-                "tile_profiles": tuple((s, base_map[s]) for s in CANONICAL_32_SLOTS),
+                "tile_profiles": tuple((s, base_map[s]) for s in CANONICAL_30_TILES),
             }
         )
         for v_offset, s_ab in enumerate(ab_slots, start=1):
@@ -941,7 +832,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                     "compared_slots": {s_ab: NEUTRAL_TILE_PROFILE},
                     "required_active_slot": s_ab,
                     "required_any_slots": (),
-                    "tile_profiles": tuple((s, gmap[s]) for s in CANONICAL_32_SLOTS),
+                    "tile_profiles": tuple((s, gmap[s]) for s in CANONICAL_30_TILES),
                 }
             )
     elif ordered_comp_slots:
@@ -953,7 +844,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 if pair not in tested_tiles_set:
                     tested_tiles_set.append(pair)
         if mode >= 3:
-            for s in CANONICAL_32_SLOTS[:30]:
+            for s in CANONICAL_30_TILES:
                 if s not in ordered_comp_slots and base_map[s] != "A":
                     pair = (s, base_map[s])
                     if pair not in tested_tiles_set:
@@ -975,7 +866,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                     "compared_slots": overrides,
                     "required_active_slot": None,
                     "required_any_slots": (),
-                    "tile_profiles": tuple((s, gmap[s]) for s in CANONICAL_32_SLOTS),
+                    "tile_profiles": tuple((s, gmap[s]) for s in CANONICAL_30_TILES),
                 }
             )
     else:
@@ -991,39 +882,13 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 "compared_slots": {},
                 "required_active_slot": None,
                 "required_any_slots": (),
-                "tile_profiles": tuple((s, base_map[s]) for s in CANONICAL_32_SLOTS),
+                "tile_profiles": tuple((s, base_map[s]) for s in CANONICAL_30_TILES),
             }
         )
         if mode >= 3:
-            for s in CANONICAL_32_SLOTS[:30]:
+            for s in CANONICAL_30_TILES:
                 if base_map[s] != "A":
                     tested_tiles_set.append((s, base_map[s]))
-
-    raw_reg_profiles = manifest.get("reglette_profiles")
-    raw_reg_single = manifest.get("reglette_profile")
-    reglette_profiles: list[str] = []
-    if raw_reg_profiles is not None:
-        if not isinstance(raw_reg_profiles, list) or not raw_reg_profiles:
-            raise ValueError("reglette_profiles doit être une liste non vide de profils Réglette.")
-        for rp_item in raw_reg_profiles:
-            rp_s = str(rp_item).strip().upper()
-            if rp_s not in REGLETTE_PROFILES:
-                raise ValueError(
-                    f"Profil de Réglette invalide dans reglette_profiles : {rp_s!r} "
-                    f"(attendu {sorted(REGLETTE_PROFILES)})"
-                )
-            if rp_s not in reglette_profiles:
-                reglette_profiles.append(rp_s)
-    elif raw_reg_single is not None:
-        rp_s = str(raw_reg_single).strip().upper()
-        if rp_s not in REGLETTE_PROFILES:
-            raise ValueError(
-                f"Profil de Réglette invalide dans reglette_profile : {rp_s!r} "
-                f"(attendu {sorted(REGLETTE_PROFILES)})"
-            )
-        reglette_profiles.append(rp_s)
-    else:
-        reglette_profiles.append(CANONICAL_REGLETTE_PROFILE)
 
     raw_piste_list = manifest.get("profil_pistes")
     raw_piste_single = manifest.get("profil_piste")
@@ -1056,310 +921,37 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
     if raw_preset not in RULES_PRESETS:
         raise ValueError(f"rules_preset invalide : {raw_preset!r} (attendu {sorted(RULES_PRESETS)})")
 
-    raw_bonus_list = manifest.get("bonus_draw_modes")
-    raw_bonus_single = manifest.get("bonus_draw_mode")
-    if raw_bonus_list is not None and raw_bonus_single is not None:
-        raise ValueError("Spécifier soit 'bonus_draw_mode', soit 'bonus_draw_modes', pas les deux.")
-    bonus_draw_modes: list[str] = []
-    if raw_bonus_list is not None:
-        if not isinstance(raw_bonus_list, list) or not raw_bonus_list:
-            raise ValueError("bonus_draw_modes doit être une liste non vide.")
-        for bm_item in raw_bonus_list:
-            bm_s = str(bm_item).strip().upper()
-            if bm_s not in BONUS_DRAW_MODES:
-                raise ValueError(
-                    f"bonus_draw_mode invalide dans bonus_draw_modes : {bm_s!r} "
-                    f"(attendu {sorted(BONUS_DRAW_MODES)})"
-                )
-            if bm_s not in bonus_draw_modes:
-                bonus_draw_modes.append(bm_s)
-    elif raw_bonus_single is not None:
-        bm_s = str(raw_bonus_single).strip().upper()
-        if bm_s not in BONUS_DRAW_MODES:
-            raise ValueError(
-                f"bonus_draw_mode invalide : {bm_s!r} (attendu {sorted(BONUS_DRAW_MODES)})"
-            )
-        bonus_draw_modes.append(bm_s)
-    else:
-        bonus_draw_modes.append(BONUS_DRAW_NONE)
-
-    raw_repousse_list = manifest.get("repousse_modes")
-    raw_repousse_single = manifest.get("repousse_mode")
-    if raw_repousse_list is not None and raw_repousse_single is not None:
-        raise ValueError("Spécifier soit 'repousse_mode', soit 'repousse_modes', pas les deux.")
-    repousse_modes: list[str] = []
-    if raw_repousse_list is not None:
-        if not isinstance(raw_repousse_list, list) or not raw_repousse_list:
-            raise ValueError("repousse_modes doit être une liste non vide.")
-        for rm_item in raw_repousse_list:
-            rm_s = str(rm_item).strip().upper()
-            if rm_s not in REPOUSSE_MODES:
-                raise ValueError(
-                    f"repousse_mode invalide dans repousse_modes : {rm_s!r} "
-                    f"(attendu {sorted(REPOUSSE_MODES)})"
-                )
-            if rm_s not in repousse_modes:
-                repousse_modes.append(rm_s)
-    elif raw_repousse_single is not None:
-        rm_s = str(raw_repousse_single).strip().upper()
-        if rm_s not in REPOUSSE_MODES:
-            raise ValueError(
-                f"repousse_mode invalide : {rm_s!r} (attendu {sorted(REPOUSSE_MODES)})"
-            )
-        repousse_modes.append(rm_s)
-    else:
-        repousse_modes.append(REPOUSSE_MODE_FREE_6_1)
-
-    raw_charge_list = manifest.get("charge_modes")
-    raw_charge_single = manifest.get("charge_mode")
-    if raw_charge_list is not None and raw_charge_single is not None:
-        raise ValueError("Spécifier soit 'charge_mode', soit 'charge_modes', pas les deux.")
-    charge_modes: list[str] = []
-    if raw_charge_list is not None:
-        if not isinstance(raw_charge_list, list) or not raw_charge_list:
-            raise ValueError("charge_modes doit être une liste non vide.")
-        for cm_item in raw_charge_list:
-            cm_s = str(cm_item).strip().upper()
-            if cm_s not in CHARGE_MODES:
-                raise ValueError(
-                    f"charge_mode invalide dans charge_modes : {cm_s!r} "
-                    f"(attendu {sorted(CHARGE_MODES)})"
-                )
-            if cm_s not in charge_modes:
-                charge_modes.append(cm_s)
-    elif raw_charge_single is not None:
-        cm_s = str(raw_charge_single).strip().upper()
-        if cm_s not in CHARGE_MODES:
-            raise ValueError(
-                f"charge_mode invalide : {cm_s!r} (attendu {sorted(CHARGE_MODES)})"
-            )
-        charge_modes.append(cm_s)
-    else:
-        charge_modes.append(CHARGE_MODE_V7_0)
-
-    raw_patron_list = manifest.get("patron_modes")
-    raw_patron_single = manifest.get("patron_enabled")
-    if raw_patron_list is not None and raw_patron_single is not None:
-        raise ValueError("Spécifier soit 'patron_enabled', soit 'patron_modes', pas les deux.")
-    patron_modes: list[bool] = []
-    if raw_patron_list is not None:
-        if not isinstance(raw_patron_list, list) or not raw_patron_list:
-            raise ValueError("patron_modes doit être une liste non vide de booléens.")
-        for pm_item in raw_patron_list:
-            pm_b = bool(pm_item)
-            if pm_b not in patron_modes:
-                patron_modes.append(pm_b)
-    elif raw_patron_single is not None:
-        patron_modes.append(bool(raw_patron_single))
-    else:
-        patron_modes.append(True)
-
-    raw_eem_list = manifest.get("early_end_modes")
-    raw_eem_single = manifest.get("early_end_mode")
-    if raw_eem_list is not None and raw_eem_single is not None:
-        raise ValueError("Spécifier soit 'early_end_mode', soit 'early_end_modes', pas les deux.")
-    early_end_modes: list[str] = []
-    if raw_eem_list is not None:
-        if not isinstance(raw_eem_list, list) or not raw_eem_list:
-            raise ValueError("early_end_modes doit être une liste non vide.")
-        for em_item in raw_eem_list:
-            em_s = str(em_item).strip().upper()
-            if em_s not in EARLY_END_MODES:
-                raise ValueError(
-                    f"early_end_mode invalide dans early_end_modes : {em_s!r} "
-                    f"(attendu {sorted(EARLY_END_MODES)})"
-                )
-            if em_s not in early_end_modes:
-                early_end_modes.append(em_s)
-    elif raw_eem_single is not None:
-        em_s = str(raw_eem_single).strip().upper()
-        if em_s not in EARLY_END_MODES:
-            raise ValueError(
-                f"early_end_mode invalide : {em_s!r} (attendu {sorted(EARLY_END_MODES)})"
-            )
-        early_end_modes.append(em_s)
-    else:
-        early_end_modes.append(EARLY_END_V7_0)
-
-    raw_reve_rk1 = manifest.get("reve_recall_rank1_only")
-
-    raw_r7_list = manifest.get("r7_modes")
-    raw_r7_single = manifest.get("r7_choice_slide_or_alter")
-    if raw_r7_list is not None and raw_r7_single is not None:
-        raise ValueError("Spécifier soit 'r7_choice_slide_or_alter', soit 'r7_modes', pas les deux.")
-    r7_modes: list[bool] = []
-    if raw_r7_list is not None:
-        if not isinstance(raw_r7_list, list) or not raw_r7_list:
-            raise ValueError("r7_modes doit être une liste non vide de booléens.")
-        for r7_item in raw_r7_list:
-            r7_b = bool(r7_item)
-            if r7_b not in r7_modes:
-                r7_modes.append(r7_b)
-    elif raw_r7_single is not None:
-        r7_modes.append(bool(raw_r7_single))
-    else:
-        r7_modes.append(False)
-
-    raw_scp_list = manifest.get("sommeil_closing_policies")
-    raw_scp_single = manifest.get("sommeil_closing_policy")
-    if raw_scp_list is not None and raw_scp_single is not None:
-        raise ValueError(
-            "Spécifier soit 'sommeil_closing_policy', soit 'sommeil_closing_policies', pas les deux."
-        )
-    sommeil_closing_policies: list[str] = []
-    if raw_scp_list is not None:
-        if not isinstance(raw_scp_list, list) or not raw_scp_list:
-            raise ValueError("sommeil_closing_policies doit être une liste non vide.")
-        for sc_item in raw_scp_list:
-            sc_s = str(sc_item).strip().upper()
-            if sc_s not in SOMMEIL_CLOSING_POLICIES:
-                raise ValueError(
-                    f"sommeil_closing_policy invalide : {sc_s!r} "
-                    f"(attendu {sorted(SOMMEIL_CLOSING_POLICIES)})"
-                )
-            if sc_s not in sommeil_closing_policies:
-                sommeil_closing_policies.append(sc_s)
-    elif raw_scp_single is not None:
-        sc_s = str(raw_scp_single).strip().upper()
-        if sc_s not in SOMMEIL_CLOSING_POLICIES:
-            raise ValueError(
-                f"sommeil_closing_policy invalide : {sc_s!r} "
-                f"(attendu {sorted(SOMMEIL_CLOSING_POLICIES)})"
-            )
-        sommeil_closing_policies.append(sc_s)
-    else:
-        sommeil_closing_policies.append(SOMMEIL_CLOSING_ASAP)
-
     continue_after_early_victory = bool(
         manifest.get("continue_after_early_victory", ref80_cfg.enabled)
     )
 
-    multi_rp = len(reglette_profiles) > 1
-    multi_pp = len(profil_pistes) > 1
-    multi_bm = len(bonus_draw_modes) > 1
-    multi_rm = len(repousse_modes) > 1
-    multi_cm = len(charge_modes) > 1
-    multi_pm = len(patron_modes) > 1
-    multi_em = len(early_end_modes) > 1
-    multi_r7 = len(r7_modes) > 1
-    multi_scp = len(sommeil_closing_policies) > 1
-    if not (
-        multi_rp
-        or multi_pp
-        or multi_bm
-        or multi_rm
-        or multi_cm
-        or multi_pm
-        or multi_em
-        or multi_r7
-        or multi_scp
-    ):
-        sole_rp = reglette_profiles[0]
+    if len(profil_pistes) == 1:
         sole_pp = profil_pistes[0]
-        sole_bm = bonus_draw_modes[0]
-        sole_rm = repousse_modes[0]
-        sole_cm = charge_modes[0]
-        sole_pm = patron_modes[0]
-        sole_em = early_end_modes[0]
-        sole_r7 = r7_modes[0]
-        sole_scp = sommeil_closing_policies[0]
-        sole_rk1 = bool(raw_reve_rk1) if raw_reve_rk1 is not None else False
         for v in profile_variants:
-            v["reglette_profile"] = sole_rp
             v["profil_piste"] = sole_pp
-            v["bonus_draw_mode"] = sole_bm
-            v["repousse_mode"] = sole_rm
-            v["charge_mode"] = sole_cm
-            v["patron_enabled"] = sole_pm
-            v["early_end_mode"] = sole_em
             v["rules_preset"] = raw_preset
-            v["reve_recall_rank1_only"] = sole_rk1
-            v["r7_choice_slide_or_alter"] = sole_r7
-            v["sommeil_closing_policy"] = sole_scp
     else:
         expanded_variants: list[dict[str, Any]] = []
         new_idx = 0
         for v in profile_variants:
             base_vid = str(v["variant_id"])
-            for rp_s in reglette_profiles:
-                for pp_s in profil_pistes:
-                    for bm_s in bonus_draw_modes:
-                        for rm_s in repousse_modes:
-                            for cm_s in charge_modes:
-                                for pm_b in patron_modes:
-                                    for em_s in early_end_modes:
-                                        for r7_b in r7_modes:
-                                            for sc_s in sommeil_closing_policies:
-                                                v_copy = dict(v)
-                                                v_copy["variant_idx"] = new_idx
-                                                v_copy["reglette_profile"] = rp_s
-                                                v_copy["profil_piste"] = pp_s
-                                                v_copy["bonus_draw_mode"] = bm_s
-                                                v_copy["repousse_mode"] = rm_s
-                                                v_copy["charge_mode"] = cm_s
-                                                v_copy["patron_enabled"] = pm_b
-                                                v_copy["early_end_mode"] = em_s
-                                                eff_rk1 = (
-                                                    bool(raw_reve_rk1)
-                                                    if raw_reve_rk1 is not None
-                                                    else False
-                                                )
-                                                v_copy["reve_recall_rank1_only"] = eff_rk1
-                                                v_copy["r7_choice_slide_or_alter"] = r7_b
-                                                v_copy["sommeil_closing_policy"] = sc_s
-                                                v_copy["rules_preset"] = raw_preset
-                                                parts: list[str] = [] if base_vid == "BASE" else [base_vid]
-                                                cs_map = dict(v.get("compared_slots") or {})
-                                                if multi_rp:
-                                                    parts.append(rp_s)
-                                                    cs_map["reglette_profile"] = rp_s
-                                                if multi_pp:
-                                                    parts.append(pp_s)
-                                                    cs_map["profil_piste"] = pp_s
-                                                if multi_bm:
-                                                    parts.append(f"BONUS_{bm_s}")
-                                                    cs_map["bonus_draw_mode"] = bm_s
-                                                if multi_rm:
-                                                    parts.append(f"REPOUSSE_{rm_s}")
-                                                    cs_map["repousse_mode"] = rm_s
-                                                if multi_cm:
-                                                    parts.append(cm_s)
-                                                    cs_map["charge_mode"] = cm_s
-                                                if multi_pm:
-                                                    pm_lbl = "PATRON_ON" if pm_b else "PATRON_OFF"
-                                                    parts.append(pm_lbl)
-                                                    cs_map["patron_enabled"] = pm_lbl
-                                                if multi_em:
-                                                    parts.append(f"FINS_{em_s}")
-                                                    cs_map["early_end_mode"] = em_s
-                                                if multi_r7:
-                                                    r7_lbl = "R7_CHOIX" if r7_b else "R7_ALTER"
-                                                    parts.append(r7_lbl)
-                                                    cs_map["r7_choice_slide_or_alter"] = r7_lbl
-                                                if multi_scp:
-                                                    parts.append(f"CLOS_{sc_s}")
-                                                    cs_map["sommeil_closing_policy"] = sc_s
-                                                new_vid = "__".join(parts) if parts else base_vid
-                                                v_copy["variant_id"] = new_vid
-                                                if base_vid == "BASE":
-                                                    if multi_rp and not (
-                                                        multi_pp
-                                                        or multi_bm
-                                                        or multi_rm
-                                                        or multi_cm
-                                                        or multi_pm
-                                                        or multi_em
-                                                        or multi_r7
-                                                        or multi_scp
-                                                    ):
-                                                        v_copy["study_role"] = "reglette_compare"
-                                                        v_copy["study_group_id"] = rp_s
-                                                    else:
-                                                        v_copy["study_role"] = "chassis_compare"
-                                                        v_copy["study_group_id"] = new_vid
-                                                v_copy["compared_slots"] = cs_map
-                                                expanded_variants.append(v_copy)
-                                                new_idx += 1
+            for pp_s in profil_pistes:
+                v_copy = dict(v)
+                v_copy["variant_idx"] = new_idx
+                v_copy["profil_piste"] = pp_s
+                v_copy["rules_preset"] = raw_preset
+                parts: list[str] = [] if base_vid == "BASE" else [base_vid]
+                cs_map = dict(v.get("compared_slots") or {})
+                parts.append(pp_s)
+                cs_map["profil_piste"] = pp_s
+                new_vid = "__".join(parts)
+                v_copy["variant_id"] = new_vid
+                if base_vid == "BASE":
+                    v_copy["study_role"] = "chassis_compare"
+                    v_copy["study_group_id"] = new_vid
+                v_copy["compared_slots"] = cs_map
+                expanded_variants.append(v_copy)
+                new_idx += 1
         profile_variants = expanded_variants
 
     raw_ref_vid = manifest.get("reference_variant_id")
@@ -1372,12 +964,8 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                 f"(variantes résolues : {variant_ids})"
             )
     else:
-        if CANONICAL_REGLETTE_PROFILE in variant_ids:
-            reference_variant_id = CANONICAL_REGLETTE_PROFILE
-        elif CANONICAL_PROFIL_PISTE in variant_ids:
+        if CANONICAL_PROFIL_PISTE in variant_ids:
             reference_variant_id = CANONICAL_PROFIL_PISTE
-        elif "BONUS_NONE" in variant_ids:
-            reference_variant_id = "BONUS_NONE"
         elif "BASE" in variant_ids:
             reference_variant_id = "BASE"
         elif "ALL_NEUTRE" in variant_ids:
@@ -1566,26 +1154,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "profil_piste": str(
                                     var.get("profil_piste", CANONICAL_PROFIL_PISTE)
                                 ),
-                                "reglette_profile": str(
-                                    var.get("reglette_profile", CANONICAL_REGLETTE_PROFILE)
-                                ),
-                                "bonus_draw_mode": str(
-                                    var.get("bonus_draw_mode", BONUS_DRAW_NONE)
-                                ),
-                                "repousse_mode": str(
-                                    var.get("repousse_mode", REPOUSSE_MODE_FREE_6_1)
-                                ),
-                                "charge_mode": str(
-                                    var.get("charge_mode", CHARGE_MODE_V7_0)
-                                ),
-                                "patron_enabled": bool(var.get("patron_enabled", True)),
-                                "early_end_mode": str(var.get("early_end_mode", EARLY_END_V7_0)),
                                 "rules_preset": str(var.get("rules_preset", RULES_PRESET_V9_0)),
-                                "reve_recall_rank1_only": bool(var.get("reve_recall_rank1_only", False)),
-                                "r7_choice_slide_or_alter": bool(var.get("r7_choice_slide_or_alter", False)),
-                                "sommeil_closing_policy": str(
-                                    var.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP)
-                                ),
                                 "continue_after_early_victory": continue_after_early_victory,
                                 **manifest_lever_overrides,
                                 "variant_idx": var["variant_idx"],
@@ -1595,10 +1164,6 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "active_slots_count": len(var.get("active_slots", ())),
                                 "compared_slots": var["compared_slots"],
                                 "tile_profiles": var["tile_profiles"],
-                                "micro_forks": is_micro_forks,
-                                "fork_selection_rollouts": fork_n_sel,
-                                "fork_eval_rollouts": fork_n_eval,
-                                "fork_families": fork_families,
                                 "include_ockham_audit": include_ockham_audit,
                                 "extract_remarkable_traces": extract_traces_enabled,
                                 "agency_study": (
@@ -1646,20 +1211,12 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "player_counts": player_counts,
         "profil_piste": profil_pistes[0],
         "profil_pistes": tuple(profil_pistes),
-        "reglette_profiles": tuple(reglette_profiles),
-        "bonus_draw_modes": tuple(bonus_draw_modes),
-        "repousse_modes": tuple(repousse_modes),
-        "charge_modes": tuple(charge_modes),
         "rules_preset": raw_preset,
-        "patron_modes": tuple(patron_modes),
-        "early_end_modes": tuple(early_end_modes),
-        "r7_modes": tuple(r7_modes),
-        "sommeil_closing_policies": tuple(sommeil_closing_policies),
         "continue_after_early_victory": continue_after_early_victory,
         **manifest_lever_overrides,
         "base_bundle_id": bundle_id,
         "base_tile_profiles": dict(base_map),
-        "resolved_32_slots_sha256": resolved_32_slots_sha256,
+        "resolved_30_slots_sha256": resolved_30_slots_sha256,
         "profile_variants": profile_variants,
         "reference_variant_id": reference_variant_id,
         "ab_tile_protocol": ab_tile_protocol,
@@ -1677,8 +1234,6 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
             "max_games": extract_traces_max_games,
             "output_path": extract_traces_path,
         },
-        "micro_forks": is_micro_forks,
-        "fork_families": list(fork_families) if fork_families is not None else list(ALL_V6_4_FORK_FAMILIES),
         "b3_config": dict(b3_config),
         "b3_reps_cap": b3_reps_cap,
         "table_selection": table_selection,
@@ -1701,23 +1256,9 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     mode = int(unit["mode"])
     peuples = tuple(unit["peuples"])
     profil_piste = str(unit.get("profil_piste", CANONICAL_PROFIL_PISTE))
-    reglette_profile = str(unit.get("reglette_profile", CANONICAL_REGLETTE_PROFILE))
-    bonus_draw_mode = str(unit.get("bonus_draw_mode", BONUS_DRAW_NONE))
-    repousse_mode = str(unit.get("repousse_mode", REPOUSSE_MODE_FREE_6_1))
-    charge_mode = str(unit.get("charge_mode", CHARGE_MODE_V7_0))
-    patron_enabled = bool(unit.get("patron_enabled", False))
-    early_end_mode = str(unit.get("early_end_mode", EARLY_END_V7_0))
     rules_preset = str(unit.get("rules_preset", RULES_PRESET_V9_0))
-    reve_recall_rank1_only = bool(unit.get("reve_recall_rank1_only", False))
-    r7_choice_slide_or_alter = bool(unit.get("r7_choice_slide_or_alter", False))
-    sommeil_closing_policy = str(unit.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP))
     continue_after_early_victory = bool(unit.get("continue_after_early_victory", False))
     tile_profiles = tuple((str(s), str(p)) for s, p in unit["tile_profiles"])
-    is_micro_forks = bool(unit.get("micro_forks", False))
-    fork_n_sel = int(unit.get("fork_selection_rollouts", 3))
-    fork_n_eval = int(unit.get("fork_eval_rollouts", 4))
-    raw_ff = unit.get("fork_families")
-    fork_families = tuple(str(f) for f in raw_ff) if raw_ff is not None else None
     include_ockham = bool(unit.get("include_ockham_audit", False))
     extract_traces = bool(unit.get("extract_remarkable_traces", False))
     b3_cfg: dict[str, Any] = dict(unit.get("b3_config") or {})
@@ -1758,145 +1299,20 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     sum_t8h_repousse_arbres = 0
     sum_t8h_continued_edited_ratio = 0.0
     sum_t8h_continued_turn8_ratio = 0.0
-    sum_t8h_power_tokens_end_game = 0
-    sum_t8h_blue_tokens_end_game = 0
-    sum_t8h_trees_cut_act2 = 0
-    sum_t8h_repousse_recall_completed = 0
-    sum_t8h_repousse_recall_orphans = 0
-    t8h_recall_comp_by_t = [0] * 8
-    t8h_recall_orph_by_t = [0] * 8
-    sum_patron_case_a_total = 0
-    sum_patron_case_a_ext0 = 0
-    sum_patron_case_a_ext1 = 0
-    sum_patron_case_a_ext2 = 0
-    patron_case_a_by_t = [0] * 8
-    sum_patron_case_b_total = 0
-    patron_case_b_by_t = [0] * 8
-    sum_patron_oiseau_seen = 0
-    sum_patron_oiseau_kept = 0
-    sum_patron_oiseau_returned = 0
-    sum_patron_dismantled_total = 0
-    sum_patron_dismantled_act1 = 0
-    sum_patron_dismantled_act2 = 0
-    sum_patron_dismantled_gardiens = 0
-    sum_patron_dismantled_reves = 0
-    sum_patron_dismantled_nids = 0
-    patron_dismantled_by_t = [0] * 8
-    sum_patron_sommeil_broken = 0
-    sum_patron_head_reves_dismantled = 0
-    sum_repousse_recall_reves_rank1 = 0
-    sum_patron_rank1_reves_dismantled = 0
-    sum_sommeil_rank1_waiting_turns = 0
-    sum_g13_depot_uses = 0
-    sum_g13_parcel_uses = 0
-    sum_nid_deploy_bug = 0
-    sum_nid_deploy_foret = 0
-    sum_edited_parade_avec_insectes = 0
-    sum_edited_insectes_foret_unused_end = 0
-    sum_edited_bugs_unused_end = 0
-    sum_t8h_patron_case_a_total = 0
-    sum_t8h_patron_case_b_total = 0
-    sum_t8h_patron_dismantled_total = 0
-    sum_t8h_patron_dismantled_act2 = 0
-    sum_t8h_patron_dismantled_gardiens = 0
-    sum_t8h_patron_dismantled_reves = 0
-    sum_t8h_patron_dismantled_nids = 0
-    t8h_patron_dismantled_by_t = [0] * 8
-    sum_t8h_patron_sommeil_broken = 0
-    sum_t8h_patron_head_reves_dismantled = 0
-    sum_t8h_repousse_recall_reves_rank1 = 0
-    sum_t8h_patron_rank1_reves_dismantled = 0
-    sum_t8h_g13_depot_uses = 0
-    sum_t8h_g13_parcel_uses = 0
-    sum_t8h_nid_deploy_bug = 0
-    sum_t8h_nid_deploy_foret = 0
-    exploit_minus_t8_hist: dict[str, int] = {}
-    sommeil_exploit_minus_t8_hist: dict[str, int] = {}
-    eveil_exploit_minus_t8_hist: dict[str, int] = {}
-    exploit_minus_t8_by_turn_hist: dict[str, dict[str, int]] = {}
-    sum_sommeil_continued_ed_arbres = 0
-    sum_sommeil_continued_t8_arbres = 0
-    sum_eveil_continued_ed_arbres = 0
-    sum_eveil_continued_t8_arbres = 0
-    post_sommeil_games = 0
-    post_sommeil_turns_obs = 0
-    post_sommeil_turns_held = 0
-    post_sommeil_held_t_plus_1 = 0
-    post_sommeil_unbroken_to_t8 = 0
-    post_sommeil_broke_once = 0
-    post_sommeil_reappeared = 0
-    post_eveil_games = 0
-    post_eveil_turns_obs = 0
-    post_eveil_turns_held = 0
-    post_eveil_held_t_plus_1 = 0
-    post_eveil_unbroken_to_t8 = 0
-    post_eveil_broke_once = 0
-    post_eveil_reappeared = 0
-    post_any_window_broke_once = 0
-    post_any_window_reappeared = 0
-    sum_trees_cut_act1 = 0
-    sum_trees_cut_act2 = 0
-    sum_repousse_recall_completed = 0
-    sum_repousse_recall_orphans = 0
-    sum_repousse_recall_gardiens = 0
-    sum_repousse_recall_reves = 0
-    sum_repousse_recall_nids = 0
-    sum_repousse_recall_reve_collisions = 0
-    recall_comp_by_t = [0] * 8
-    recall_orph_by_t = [0] * 8
     tile_act_acc: dict[str, int] = {}
     sum_arbres = 0
     sum_ratio = 0.0
     sum_sq_ratio = 0.0
-    sum_arbres_end_act1 = 0
-    sum_ratio_arbres_end_act1 = 0.0
     sum_arbres_communs = 0
     sum_ratio_arbres_communs = 0.0
     sum_sq_ratio_arbres_communs = 0.0
-    sum_blue_tokens_end_act1 = 0
-    sum_blue_tokens_end_game = 0
-    games_with_ratissage = 0
-    sum_first_ratissage_tour = 0
-    sum_void_strikes = 0
-    games_void_strikes = 0
-    sum_strike_count = 0
-    sum_abatteuse_zero_tree_strikes = 0
-    games_abatteuse_zero_tree_strikes = 0
-    sum_total_machine_activations = 0
-    sum_depot_activations = 0
-    sum_piege_accalmie_placed = 0
-    sum_duel_blocks_leave = 0
-    sum_duel_blocks_enter = 0
-    games_duel_blocks_enter = 0
-    sum_bourbier_blocks = 0
-    games_bourbier_blocks = 0
-    sum_r7_turns_at_rank1 = 0
-    games_r7_turns_at_rank1 = 0
-    sum_r7_rank1_reversals = 0
-    games_r7_rank1_reversals = 0
-    sum_r7_other_reversals = 0
     sum_tours = 0
     cnt_t8 = 0
     cnt_reve = 0
     cnt_reveil = 0
-    cnt_end_t5 = 0
     sommeil_by_t = [0] * 9
-    eveil_by_t = [0] * 9
     sum_sommeil_tours = 0
     sum_sommeil_ratio = 0.0
-    sum_eveil_tours = 0
-    sum_eveil_ratio = 0.0
-    cnt_reveil_attempts = 0
-    cnt_reveil_failures = 0
-    cnt_gardien_bets_won = 0
-    cnt_gardien_bets_lost = 0
-    cnt_bouclier_lisiere_saves = 0
-    cnt_reves_activated = 0
-    cnt_machines_cancelled_by_reve = 0
-    cnt_machines_bypassed_inactive_reve = 0
-    sum_power_tokens_end_act1 = 0
-    cnt_act1_reached = 0
-    sum_power_tokens_end_game = 0
     cnt_arbres_pos = 0
 
     sum_mem_debt = 0
@@ -1907,108 +1323,11 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     sum_player_decisions = 0
     sum_cascade_sweeps = 0
     sum_mid_combat = 0
-    reveil_anat_acc: dict[str, int] = {k: 0 for k in REVEIL_ANATOMY_FIELDS}
     def_attr_acc: dict[str, int] = {k: 0 for k in DEFENSE_ATTRIBUTION_FIELDS}
-    ok_sum_acc: dict[str, int] = {f"sum_{k}": 0 for k in OCKHAM_COUNT_FIELDS}
-    ok_games_acc: dict[str, int] = {f"games_{k}": 0 for k in OCKHAM_COUNT_FIELDS}
-    dil_sum_acc: dict[str, int] = {f"sum_{k}": 0 for k in DILEMMA_CHOICE_FIELDS}
 
     ockham_decision = DecisionAuditRecorder() if include_ockham else None
     bm_tracker = RemarkableBookmarkTracker() if extract_traces else None
 
-    fork_anchors = 0
-    fork_anchors_missed = 0
-    fork_diverged = 0
-    sum_delta_v_neg = 0.0
-    sum_sq_delta_v_neg = 0.0
-    sum_c_prive = 0.0
-    sum_sq_c_prive = 0.0
-    sum_g_naive = 0.0
-    sum_g_unbiased = 0.0
-    sum_rho_delta = 0.0
-    fork_2_1_anchors = 0
-    sum_delta_v_2_1_b2_vs_b0 = 0.0
-    sum_sq_delta_v_2_1_b2_vs_b0 = 0.0
-    fork_2_1_reve_anchors = 0
-    sum_delta_v_2_1_reve = 0.0
-    sum_sq_delta_v_2_1_reve = 0.0
-    fork_furt_rp_anchors = 0
-    sum_delta_v_furt_rp = 0.0
-    sum_sq_delta_v_furt_rp = 0.0
-    fork_furt_rs_anchors = 0
-    sum_delta_v_furt_rs = 0.0
-    sum_sq_delta_v_furt_rs = 0.0
-    fork_furt_sent_anchors = 0
-    sum_delta_v_furt_sent = 0.0
-    sum_sq_delta_v_furt_sent = 0.0
-    fork_4_1_piege_anchors = 0
-    sum_delta_v_4_1_piege = 0.0
-    sum_sq_delta_v_4_1_piege = 0.0
-    fork_6_1_enrac_anchors = 0
-    sum_delta_v_6_1_enrac = 0.0
-    sum_sq_delta_v_6_1_enrac = 0.0
-    fork_eveil_anchors = 0
-    sum_delta_v_eveil_vs_survival = 0.0
-    sum_sq_delta_v_eveil_vs_survival = 0.0
-    fork_2_2_gpari_anchors = 0
-    sum_delta_v_2_2_gpari = 0.0
-    sum_sq_delta_v_2_2_gpari = 0.0
-    fork_2_1_chaman_anchors = 0
-    sum_delta_v_2_1_chaman_chosen = 0.0
-    sum_sq_delta_v_2_1_chaman_chosen = 0.0
-    sum_delta_v_2_1_chaman_tmc = 0.0
-    sum_sq_delta_v_2_1_chaman_tmc = 0.0
-    fork_alteration_anchors = 0
-    sum_delta_v_alteration = 0.0
-    sum_sq_delta_v_alteration = 0.0
-    fork_3_1_gicon_anchors = 0
-    sum_delta_v_3_1_gicon = 0.0
-    sum_sq_delta_v_3_1_gicon = 0.0
-    # Extensions micro-forks v6.5 (tactiques atomiques)
-    fork_v65_derriere_anchors = 0
-    sum_delta_v_v65_derriere_pmc = 0.0
-    sum_sq_delta_v_v65_derriere_pmc = 0.0
-    sum_delta_v_v65_derriere_ch = 0.0
-    sum_sq_delta_v_v65_derriere_ch = 0.0
-    fork_v65_sabotage_anchors = 0
-    sum_delta_v_v65_sabotage_ch = 0.0
-    sum_sq_delta_v_v65_sabotage_ch = 0.0
-    sum_delta_v_v65_sabotage_rmr = 0.0
-    sum_sq_delta_v_v65_sabotage_rmr = 0.0
-    fork_v65_oiseau_de_anchors = 0
-    sum_delta_v_v65_oiseau_de = 0.0
-    sum_sq_delta_v_v65_oiseau_de = 0.0
-    fork_v65_oiseau_de_min_anchors = 0
-    sum_delta_v_v65_oiseau_de_min = 0.0
-    sum_sq_delta_v_v65_oiseau_de_min = 0.0
-    fork_v65_perch_orient_anchors = 0
-    sum_delta_v_v65_perch_orient = 0.0
-    sum_sq_delta_v_v65_perch_orient = 0.0
-    fork_v65_perch_none_anchors = 0
-    sum_delta_v_v65_perch_none = 0.0
-    sum_sq_delta_v_v65_perch_none = 0.0
-    fork_v65_bug_devant_anchors = 0
-    sum_delta_v_v65_bug_devant_dmp = 0.0
-    sum_sq_delta_v_v65_bug_devant_dmp = 0.0
-    sum_delta_v_v65_bug_devant_ch = 0.0
-    sum_sq_delta_v_v65_bug_devant_ch = 0.0
-    fork_v65_bug_any_anchors = 0
-    sum_delta_v_v65_bug_any = 0.0
-    sum_sq_delta_v_v65_bug_any = 0.0
-    fork_v65_duel_pose_anchors = 0
-    sum_delta_v_v65_duel_pose = 0.0
-    sum_sq_delta_v_v65_duel_pose = 0.0
-    fork_v65_duel_tenu_anchors = 0
-    sum_delta_v_v65_duel_tenu = 0.0
-    sum_sq_delta_v_v65_duel_tenu = 0.0
-    fork_v65_reve1_anchors = 0
-    sum_delta_v_v65_reve1 = 0.0
-    sum_sq_delta_v_v65_reve1 = 0.0
-    fork_v65_sommeil_marche_anchors = 0
-    sum_delta_v_v65_sommeil_marche = 0.0
-    sum_sq_delta_v_v65_sommeil_marche = 0.0
-    sum_delta_som_v65_sommeil_marche = 0.0
-    sum_sq_delta_som_v65_sommeil_marche = 0.0
 
     for i in range(n_games):
         rep_id = rep_start + i
@@ -2032,136 +1351,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             v90_patron_no_coupe_rase=bool(unit.get("v90_patron_no_coupe_rase", False)),
         )
 
-        if is_micro_forks:
-            anchor_tour = 2 if (i % 2 == 0) else 3
-            cf = run_v6_4_causal_forks_on_config(
-                cfg,
-                target_tour=anchor_tour,
-                is_b2=(bot_name != "B1"),
-                n_selection_rollouts=fork_n_sel,
-                n_eval_rollouts=fork_n_eval,
-                k_max_future=max(1, k_max),
-                fork_families=fork_families,
-            )
-            if cf.mf_2_2 is None:
-                fork_anchors_missed += 1
-            else:
-                fork_anchors += 1
-                if cf.mf_2_2.diverged_in_2_2:
-                    fork_diverged += 1
-                sum_delta_v_neg += cf.mf_2_2.delta_v_negociation
-                sum_sq_delta_v_neg += cf.mf_2_2.delta_v_negociation ** 2
-                sum_c_prive += cf.mf_2_2.c_prive
-                sum_sq_c_prive += cf.mf_2_2.c_prive ** 2
-                sum_g_naive += cf.mf_2_2.g_naive_selection
-                sum_g_unbiased += cf.mf_2_2.g_unbiased_eval
-                sum_rho_delta += cf.mf_2_2.rho_delta
-            if cf.has_2_1_anchor:
-                fork_2_1_anchors += 1
-                sum_delta_v_2_1_b2_vs_b0 += cf.delta_v_2_1_b2_vs_b0
-                sum_sq_delta_v_2_1_b2_vs_b0 += cf.delta_v_2_1_b2_vs_b0 ** 2
-            if cf.has_2_1_reve_fork:
-                fork_2_1_reve_anchors += 1
-                sum_delta_v_2_1_reve += cf.delta_v_2_1_reve
-                sum_sq_delta_v_2_1_reve += cf.delta_v_2_1_reve ** 2
-            if cf.has_furt_rive_piege_fork:
-                fork_furt_rp_anchors += 1
-                sum_delta_v_furt_rp += cf.delta_v_furt_rive_piege
-                sum_sq_delta_v_furt_rp += cf.delta_v_furt_rive_piege ** 2
-            if cf.has_furt_rive_sabotage_fork:
-                fork_furt_rs_anchors += 1
-                sum_delta_v_furt_rs += cf.delta_v_furt_rive_sabotage
-                sum_sq_delta_v_furt_rs += cf.delta_v_furt_rive_sabotage ** 2
-            if cf.has_furt_sentinelle_fork:
-                fork_furt_sent_anchors += 1
-                sum_delta_v_furt_sent += cf.delta_v_furt_sentinelle
-                sum_sq_delta_v_furt_sent += cf.delta_v_furt_sentinelle ** 2
-            if cf.has_4_1_piege_fork:
-                fork_4_1_piege_anchors += 1
-                sum_delta_v_4_1_piege += cf.delta_v_4_1_pose_piege
-                sum_sq_delta_v_4_1_piege += cf.delta_v_4_1_pose_piege ** 2
-            if cf.has_6_1_enracinement_fork:
-                fork_6_1_enrac_anchors += 1
-                sum_delta_v_6_1_enrac += cf.delta_v_6_1_enracinement
-                sum_sq_delta_v_6_1_enrac += cf.delta_v_6_1_enracinement ** 2
-            if cf.has_eveil_fork:
-                fork_eveil_anchors += 1
-                sum_delta_v_eveil_vs_survival += cf.delta_v_eveil_vs_survival
-                sum_sq_delta_v_eveil_vs_survival += cf.delta_v_eveil_vs_survival ** 2
-            if cf.has_2_2_gardien_pari_fork:
-                fork_2_2_gpari_anchors += 1
-                sum_delta_v_2_2_gpari += cf.delta_v_2_2_gardien_pari
-                sum_sq_delta_v_2_2_gpari += cf.delta_v_2_2_gardien_pari ** 2
-            if cf.has_2_1_chaman_fork:
-                fork_2_1_chaman_anchors += 1
-                sum_delta_v_2_1_chaman_chosen += cf.delta_v_2_1_chaman_chosen_vs_alt
-                sum_sq_delta_v_2_1_chaman_chosen += cf.delta_v_2_1_chaman_chosen_vs_alt ** 2
-                sum_delta_v_2_1_chaman_tmc += cf.delta_v_2_1_chaman_tambour_minus_chant
-                sum_sq_delta_v_2_1_chaman_tmc += cf.delta_v_2_1_chaman_tambour_minus_chant ** 2
-            if cf.has_alteration_fork:
-                fork_alteration_anchors += 1
-                sum_delta_v_alteration += cf.delta_v_alteration
-                sum_sq_delta_v_alteration += cf.delta_v_alteration ** 2
-            if cf.has_3_1_gardien_icone_fork:
-                fork_3_1_gicon_anchors += 1
-                sum_delta_v_3_1_gicon += cf.delta_v_3_1_gardien_icone
-                sum_sq_delta_v_3_1_gicon += cf.delta_v_3_1_gardien_icone ** 2
-            if cf.has_v65_parade_derriere_charge_fork:
-                fork_v65_derriere_anchors += 1
-                sum_delta_v_v65_derriere_pmc += cf.delta_v_v65_parade_derriere_parry_minus_concede
-                sum_sq_delta_v_v65_derriere_pmc += cf.delta_v_v65_parade_derriere_parry_minus_concede ** 2
-                sum_delta_v_v65_derriere_ch += cf.delta_v_v65_parade_derriere_chosen_vs_alt
-                sum_sq_delta_v_v65_derriere_ch += cf.delta_v_v65_parade_derriere_chosen_vs_alt ** 2
-            if cf.has_v65_sabotage_fork:
-                fork_v65_sabotage_anchors += 1
-                sum_delta_v_v65_sabotage_ch += cf.delta_v_v65_sabotage_chosen_vs_alt
-                sum_sq_delta_v_v65_sabotage_ch += cf.delta_v_v65_sabotage_chosen_vs_alt ** 2
-                sum_delta_v_v65_sabotage_rmr += cf.delta_v_v65_sabotage_refroidir_minus_reculer
-                sum_sq_delta_v_v65_sabotage_rmr += cf.delta_v_v65_sabotage_refroidir_minus_reculer ** 2
-            if cf.has_v65_oiseau_de_fork:
-                fork_v65_oiseau_de_anchors += 1
-                sum_delta_v_v65_oiseau_de += cf.delta_v_v65_oiseau_de_chosen_vs_alt
-                sum_sq_delta_v_v65_oiseau_de += cf.delta_v_v65_oiseau_de_chosen_vs_alt ** 2
-            if cf.has_v65_oiseau_de_libre_vs_min_fork:
-                fork_v65_oiseau_de_min_anchors += 1
-                sum_delta_v_v65_oiseau_de_min += cf.delta_v_v65_oiseau_de_libre_vs_min
-                sum_sq_delta_v_v65_oiseau_de_min += cf.delta_v_v65_oiseau_de_libre_vs_min ** 2
-            if cf.has_v65_oiseau_perchoir_orient_fork:
-                fork_v65_perch_orient_anchors += 1
-                sum_delta_v_v65_perch_orient += cf.delta_v_v65_oiseau_perchoir_orient
-                sum_sq_delta_v_v65_perch_orient += cf.delta_v_v65_oiseau_perchoir_orient ** 2
-            if cf.has_v65_oiseau_perchoir_vs_none_fork:
-                fork_v65_perch_none_anchors += 1
-                sum_delta_v_v65_perch_none += cf.delta_v_v65_oiseau_perchoir_vs_none
-                sum_sq_delta_v_v65_perch_none += cf.delta_v_v65_oiseau_perchoir_vs_none ** 2
-            if cf.has_v65_bug_devant_fork:
-                fork_v65_bug_devant_anchors += 1
-                sum_delta_v_v65_bug_devant_dmp += cf.delta_v_v65_bug_devant_deviate_minus_pass
-                sum_sq_delta_v_v65_bug_devant_dmp += cf.delta_v_v65_bug_devant_deviate_minus_pass ** 2
-                sum_delta_v_v65_bug_devant_ch += cf.delta_v_v65_bug_devant_chosen_vs_alt
-                sum_sq_delta_v_v65_bug_devant_ch += cf.delta_v_v65_bug_devant_chosen_vs_alt ** 2
-            if cf.has_v65_bug_any_fork:
-                fork_v65_bug_any_anchors += 1
-                sum_delta_v_v65_bug_any += cf.delta_v_v65_bug_any_vs_pass
-                sum_sq_delta_v_v65_bug_any += cf.delta_v_v65_bug_any_vs_pass ** 2
-            if cf.has_v65_duel_pose_fork:
-                fork_v65_duel_pose_anchors += 1
-                sum_delta_v_v65_duel_pose += cf.delta_v_v65_duel_pose
-                sum_sq_delta_v_v65_duel_pose += cf.delta_v_v65_duel_pose ** 2
-            if cf.has_v65_duel_tenu_fork:
-                fork_v65_duel_tenu_anchors += 1
-                sum_delta_v_v65_duel_tenu += cf.delta_v_v65_duel_tenu
-                sum_sq_delta_v_v65_duel_tenu += cf.delta_v_v65_duel_tenu ** 2
-            if cf.has_v65_reve_rang1_fork:
-                fork_v65_reve1_anchors += 1
-                sum_delta_v_v65_reve1 += cf.delta_v_v65_reve_rang1
-                sum_sq_delta_v_v65_reve1 += cf.delta_v_v65_reve_rang1 ** 2
-            if cf.has_v65_sommeil_marche_fork:
-                fork_v65_sommeil_marche_anchors += 1
-                sum_delta_v_v65_sommeil_marche += cf.delta_v_v65_sommeil_marche
-                sum_sq_delta_v_v65_sommeil_marche += cf.delta_v_v65_sommeil_marche ** 2
-                sum_delta_som_v65_sommeil_marche += cf.delta_sommeil_prob_v65_sommeil_marche
-                sum_sq_delta_som_v65_sommeil_marche += cf.delta_sommeil_prob_v65_sommeil_marche ** 2
 
         trk = TelemetryTracker()
         st = GameState(cfg)
@@ -2205,52 +1394,11 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             ed_cause = str(ed.cause_fin)
             rt_c4 = float(ed.ratio_arbres_communs)
             ed_c4_arbres = int(ed.arbres_communs)
-            ed_blue_end = int(ed.blue_tokens_end_game)
-            ed_pow_end = int(ed.power_tokens_end_game)
             ed_mem_debt = int(ed.mem_debt_score)
             ed_fidd = float(ed.fiddliness_ratio)
             ed_phys_ops = int(ed.total_physical_ops)
             ed_decisions = int(ed.total_player_decisions)
             ed_repousse = int(ed.arbres_repousse_finale)
-            ed_cut_act1 = int(ed.trees_cut_act1)
-            ed_cut_act2 = int(ed.trees_cut_act2)
-            ed_rec_comp = int(ed.repousse_recall_completed)
-            ed_rec_orph = int(ed.repousse_recall_orphans)
-            ed_rec_g = int(ed.repousse_recall_gardiens)
-            ed_rec_r = int(ed.repousse_recall_reves)
-            ed_rec_m = int(ed.repousse_recall_nids)
-            ed_rec_col = int(ed.repousse_recall_reve_collisions)
-            ed_rec_comp_t = ed.repousse_recall_completed_by_turn
-            ed_rec_orph_t = ed.repousse_recall_orphans_by_turn
-            ed_pat_ca = int(ed.patron_case_a_total)
-            ed_pat_ca0 = int(ed.patron_case_a_ext0)
-            ed_pat_ca1 = int(ed.patron_case_a_ext1)
-            ed_pat_ca2 = int(ed.patron_case_a_ext2)
-            ed_pat_ca_t = ed.patron_case_a_by_turn
-            ed_pat_cb = int(ed.patron_case_b_total)
-            ed_pat_cb_t = ed.patron_case_b_by_turn
-            ed_pat_os = int(ed.patron_oiseau_seen)
-            ed_pat_ok = int(ed.patron_oiseau_kept)
-            ed_pat_or = int(ed.patron_oiseau_returned)
-            ed_pat_dis = int(ed.patron_dismantled_total)
-            ed_pat_dis1 = int(ed.patron_dismantled_act1)
-            ed_pat_dis2 = int(ed.patron_dismantled_act2)
-            ed_pat_disg = int(ed.patron_dismantled_gardiens)
-            ed_pat_disr = int(ed.patron_dismantled_reves)
-            ed_pat_dism = int(ed.patron_dismantled_nids)
-            ed_pat_dis_t = ed.patron_dismantled_by_turn
-            ed_pat_som_brk = int(ed.patron_sommeil_alignments_broken)
-            ed_pat_head_r = int(ed.patron_head_reves_dismantled)
-            ed_rec_r1 = int(ed.repousse_recall_reves_rank1)
-            ed_pat_r1_dis = int(ed.patron_rank1_reves_dismantled)
-            ed_wait_r1 = int(ed.sommeil_rank1_waiting_turns)
-            ed_g13_dep = int(ed.g13_depot_uses)
-            ed_g13_par = int(ed.g13_parcel_uses)
-            ed_nid_bug = int(ed.nid_deploy_bug)
-            ed_nid_for = int(ed.nid_deploy_foret)
-            ed_parade_ins = int(ed.da_parade_avec_insectes)
-            ed_ins_for_end = int(ed.insectes_foret_unused_end)
-            ed_bugs_end = int(ed.bugs_unused_end)
 
             rt8 = float(res.ratio_arbres)
             bp8 = round(rt8 * 10000)
@@ -2273,78 +1421,10 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             sum_t8h_player_decisions += int(ts.total_player_decisions)
             sum_t8h_fiddliness += float(ts.fiddliness_ratio)
             sum_t8h_repousse_arbres += int(ts.da_arbres_repousse_finale)
-            sum_t8h_power_tokens_end_game += int(ts.power_tokens_end_game)
-            sum_t8h_blue_tokens_end_game += int(trk.blue_tokens_end_game)
-            sum_t8h_trees_cut_act2 += int(trk.trees_cut_act2)
-            sum_t8h_repousse_recall_completed += int(trk.repousse_recall_completed)
-            sum_t8h_repousse_recall_orphans += int(trk.repousse_recall_orphans)
-            sum_t8h_patron_case_a_total += int(trk.patron_case_a_total)
-            sum_t8h_patron_case_b_total += int(trk.patron_case_b_total)
-            sum_t8h_patron_dismantled_total += int(trk.patron_dismantled_total)
-            sum_t8h_patron_dismantled_act2 += int(trk.patron_dismantled_act2)
-            sum_t8h_patron_dismantled_gardiens += int(trk.patron_dismantled_gardiens)
-            sum_t8h_patron_dismantled_reves += int(trk.patron_dismantled_reves)
-            sum_t8h_patron_dismantled_nids += int(trk.patron_dismantled_nids)
-            sum_t8h_patron_sommeil_broken += int(trk.patron_sommeil_alignments_broken)
-            sum_t8h_patron_head_reves_dismantled += int(trk.patron_head_reves_dismantled)
-            sum_t8h_repousse_recall_reves_rank1 += int(trk.repousse_recall_reves_rank1)
-            sum_t8h_patron_rank1_reves_dismantled += int(trk.patron_rank1_reves_dismantled)
-            sum_t8h_g13_depot_uses += int(trk.g13_depot_uses)
-            sum_t8h_g13_parcel_uses += int(trk.g13_parcel_uses)
-            sum_t8h_nid_deploy_bug += int(trk.nid_deploy_bug)
-            sum_t8h_nid_deploy_foret += int(trk.nid_deploy_foret)
-            for t_idx in range(8):
-                t8h_recall_comp_by_t[t_idx] += int(trk.repousse_recall_completed_by_turn[t_idx])
-                t8h_recall_orph_by_t[t_idx] += int(trk.repousse_recall_orphans_by_turn[t_idx])
-                t8h_patron_dismantled_by_t[t_idx] += int(trk.patron_dismantled_by_turn[t_idx])
             if ed.had_early_victory:
                 cnt_continued_games += 1
                 sum_t8h_continued_edited_ratio += rt
                 sum_t8h_continued_turn8_ratio += rt8
-                delta_trees = int(ed_score) - int(res.score_arbres)
-                dt_k = str(delta_trees)
-                exploit_minus_t8_hist[dt_k] = exploit_minus_t8_hist.get(dt_k, 0) + 1
-                tf_k = str(tf)
-                sub_th = exploit_minus_t8_by_turn_hist.setdefault(tf_k, {})
-                sub_th[dt_k] = sub_th.get(dt_k, 0) + 1
-                if trk.post_exploit_any_window_broke_once:
-                    post_any_window_broke_once += 1
-                if trk.post_exploit_any_window_reappeared:
-                    post_any_window_reappeared += 1
-                if ed_cause in (CAUSE_REVE_RANG_1, CAUSE_SOMMEIL_PATRON, CAUSE_SOMMEIL_AND_EVEIL):
-                    sommeil_exploit_minus_t8_hist[dt_k] = (
-                        sommeil_exploit_minus_t8_hist.get(dt_k, 0) + 1
-                    )
-                    sum_sommeil_continued_ed_arbres += int(ed_score)
-                    sum_sommeil_continued_t8_arbres += int(res.score_arbres)
-                    post_sommeil_games += 1
-                    post_sommeil_turns_obs += int(trk.post_exploit_turns_observed)
-                    post_sommeil_turns_held += int(trk.post_exploit_same_cause_turns_held)
-                    if trk.post_exploit_same_cause_held_next_turn:
-                        post_sommeil_held_t_plus_1 += 1
-                    if trk.post_exploit_same_cause_unbroken_to_t8:
-                        post_sommeil_unbroken_to_t8 += 1
-                    if trk.post_exploit_same_cause_broke_once:
-                        post_sommeil_broke_once += 1
-                    if trk.post_exploit_same_cause_reappeared:
-                        post_sommeil_reappeared += 1
-                elif ed_cause in (CAUSE_REVEIL_GARDIENS, CAUSE_EVEIL_FORET):
-                    eveil_exploit_minus_t8_hist[dt_k] = (
-                        eveil_exploit_minus_t8_hist.get(dt_k, 0) + 1
-                    )
-                    sum_eveil_continued_ed_arbres += int(ed_score)
-                    sum_eveil_continued_t8_arbres += int(res.score_arbres)
-                    post_eveil_games += 1
-                    post_eveil_turns_obs += int(trk.post_exploit_turns_observed)
-                    post_eveil_turns_held += int(trk.post_exploit_same_cause_turns_held)
-                    if trk.post_exploit_same_cause_held_next_turn:
-                        post_eveil_held_t_plus_1 += 1
-                    if trk.post_exploit_same_cause_unbroken_to_t8:
-                        post_eveil_unbroken_to_t8 += 1
-                    if trk.post_exploit_same_cause_broke_once:
-                        post_eveil_broke_once += 1
-                    if trk.post_exploit_same_cause_reappeared:
-                        post_eveil_reappeared += 1
         else:
             ed_res = res
             rt = float(res.ratio_arbres)
@@ -2353,93 +1433,11 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             ed_cause = str(res.cause_fin)
             rt_c4 = float(trk.ratio_arbres_communs)
             ed_c4_arbres = int(trk.arbres_communs_fin)
-            ed_blue_end = int(trk.blue_tokens_end_game)
-            ed_pow_end = int(ts.power_tokens_end_game)
             ed_mem_debt = int(ts.mem_debt_score)
             ed_fidd = float(ts.fiddliness_ratio)
             ed_phys_ops = int(ts.total_physical_ops)
             ed_decisions = int(ts.total_player_decisions)
             ed_repousse = int(ts.da_arbres_repousse_finale)
-            ed_cut_act1 = int(trk.trees_cut_act1)
-            ed_cut_act2 = int(trk.trees_cut_act2)
-            ed_rec_comp = int(trk.repousse_recall_completed)
-            ed_rec_orph = int(trk.repousse_recall_orphans)
-            ed_rec_g = int(trk.repousse_recall_gardiens)
-            ed_rec_r = int(trk.repousse_recall_reves)
-            ed_rec_m = int(trk.repousse_recall_nids)
-            ed_rec_col = int(trk.repousse_recall_reve_collisions)
-            ed_rec_comp_t = tuple(trk.repousse_recall_completed_by_turn)
-            ed_rec_orph_t = tuple(trk.repousse_recall_orphans_by_turn)
-            ed_pat_ca = int(trk.patron_case_a_total)
-            ed_pat_ca0 = int(trk.patron_case_a_ext0)
-            ed_pat_ca1 = int(trk.patron_case_a_ext1)
-            ed_pat_ca2 = int(trk.patron_case_a_ext2)
-            ed_pat_ca_t = tuple(trk.patron_case_a_by_turn)
-            ed_pat_cb = int(trk.patron_case_b_total)
-            ed_pat_cb_t = tuple(trk.patron_case_b_by_turn)
-            ed_pat_os = int(trk.patron_oiseau_seen)
-            ed_pat_ok = int(trk.patron_oiseau_kept)
-            ed_pat_or = int(trk.patron_oiseau_returned)
-            ed_pat_dis = int(trk.patron_dismantled_total)
-            ed_pat_dis1 = int(trk.patron_dismantled_act1)
-            ed_pat_dis2 = int(trk.patron_dismantled_act2)
-            ed_pat_disg = int(trk.patron_dismantled_gardiens)
-            ed_pat_disr = int(trk.patron_dismantled_reves)
-            ed_pat_dism = int(trk.patron_dismantled_nids)
-            ed_pat_dis_t = tuple(trk.patron_dismantled_by_turn)
-            ed_pat_som_brk = int(trk.patron_sommeil_alignments_broken)
-            ed_pat_head_r = int(trk.patron_head_reves_dismantled)
-            ed_rec_r1 = int(trk.repousse_recall_reves_rank1)
-            ed_pat_r1_dis = int(trk.patron_rank1_reves_dismantled)
-            ed_wait_r1 = int(trk.sommeil_rank1_waiting_turns)
-            ed_g13_dep = int(trk.g13_depot_uses)
-            ed_g13_par = int(trk.g13_parcel_uses)
-            ed_nid_bug = int(trk.nid_deploy_bug)
-            ed_nid_for = int(trk.nid_deploy_foret)
-            ed_parade_ins = int(ts.da_parade_avec_insectes)
-            ed_ins_for_end = int(ts.ok_insectes_foret_unused_end)
-            ed_bugs_end = int(ts.ok_bugs_unused_end)
-
-        sum_trees_cut_act1 += ed_cut_act1
-        sum_trees_cut_act2 += ed_cut_act2
-        sum_repousse_recall_completed += ed_rec_comp
-        sum_repousse_recall_orphans += ed_rec_orph
-        sum_repousse_recall_gardiens += ed_rec_g
-        sum_repousse_recall_reves += ed_rec_r
-        sum_repousse_recall_nids += ed_rec_m
-        sum_repousse_recall_reve_collisions += ed_rec_col
-        sum_patron_case_a_total += ed_pat_ca
-        sum_patron_case_a_ext0 += ed_pat_ca0
-        sum_patron_case_a_ext1 += ed_pat_ca1
-        sum_patron_case_a_ext2 += ed_pat_ca2
-        sum_patron_case_b_total += ed_pat_cb
-        sum_patron_oiseau_seen += ed_pat_os
-        sum_patron_oiseau_kept += ed_pat_ok
-        sum_patron_oiseau_returned += ed_pat_or
-        sum_patron_dismantled_total += ed_pat_dis
-        sum_patron_dismantled_act1 += ed_pat_dis1
-        sum_patron_dismantled_act2 += ed_pat_dis2
-        sum_patron_dismantled_gardiens += ed_pat_disg
-        sum_patron_dismantled_reves += ed_pat_disr
-        sum_patron_dismantled_nids += ed_pat_dism
-        sum_patron_sommeil_broken += ed_pat_som_brk
-        sum_patron_head_reves_dismantled += ed_pat_head_r
-        sum_repousse_recall_reves_rank1 += ed_rec_r1
-        sum_patron_rank1_reves_dismantled += ed_pat_r1_dis
-        sum_sommeil_rank1_waiting_turns += ed_wait_r1
-        sum_g13_depot_uses += ed_g13_dep
-        sum_g13_parcel_uses += ed_g13_par
-        sum_nid_deploy_bug += ed_nid_bug
-        sum_nid_deploy_foret += ed_nid_for
-        sum_edited_parade_avec_insectes += ed_parade_ins
-        sum_edited_insectes_foret_unused_end += ed_ins_for_end
-        sum_edited_bugs_unused_end += ed_bugs_end
-        for t_idx in range(8):
-            recall_comp_by_t[t_idx] += int(ed_rec_comp_t[t_idx])
-            recall_orph_by_t[t_idx] += int(ed_rec_orph_t[t_idx])
-            patron_case_a_by_t[t_idx] += int(ed_pat_ca_t[t_idx])
-            patron_case_b_by_t[t_idx] += int(ed_pat_cb_t[t_idx])
-            patron_dismantled_by_t[t_idx] += int(ed_pat_dis_t[t_idx])
 
         bp_int = round(rt * 10000)
         ratios.append(rt)
@@ -2449,46 +1447,12 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         sum_arbres += ed_score
         sum_ratio += rt
         sum_sq_ratio += rt * rt
-        # Diagnostics comparatifs v6.5 (4 parcelles intérieures, Ratissage, Bleus, Duel, Tapir, Curupira)
         c4_bp_key = str(round(rt_c4 * 10000))
         comm4_bp_counts[c4_bp_key] = comm4_bp_counts.get(c4_bp_key, 0) + 1
         sum_arbres_communs += ed_c4_arbres
         sum_ratio_arbres_communs += rt_c4
         sum_sq_ratio_arbres_communs += rt_c4 * rt_c4
-        sum_arbres_end_act1 += int(trk.arbres_end_act1)
-        sum_ratio_arbres_end_act1 += float(trk.ratio_arbres_end_act1)
-        sum_blue_tokens_end_act1 += int(trk.blue_tokens_end_act1)
-        sum_blue_tokens_end_game += ed_blue_end
-        if trk.first_ratissage_tour > 0:
-            games_with_ratissage += 1
-            sum_first_ratissage_tour += int(trk.first_ratissage_tour)
-        if trk.void_strikes > 0:
-            sum_void_strikes += int(trk.void_strikes)
-            games_void_strikes += 1
-        sum_strike_count += int(trk.strike_count)
-        if trk.abatteuse_zero_tree_strikes > 0:
-            sum_abatteuse_zero_tree_strikes += int(trk.abatteuse_zero_tree_strikes)
-            games_abatteuse_zero_tree_strikes += 1
-        sum_total_machine_activations += int(trk.total_machine_activations)
-        sum_depot_activations += int(trk.depot_activations)
-        sum_piege_accalmie_placed += int(trk.piege_accalmie_placed)
-        sum_duel_blocks_leave += int(trk.duel_blocks_leave)
-        if trk.duel_blocks_enter > 0:
-            sum_duel_blocks_enter += int(trk.duel_blocks_enter)
-            games_duel_blocks_enter += 1
-        if trk.bourbier_blocks > 0:
-            sum_bourbier_blocks += int(trk.bourbier_blocks)
-            games_bourbier_blocks += 1
-        if trk.r7_turns_at_rank1 > 0:
-            sum_r7_turns_at_rank1 += int(trk.r7_turns_at_rank1)
-            games_r7_turns_at_rank1 += 1
-        if trk.r7_rank1_reversals > 0:
-            sum_r7_rank1_reversals += int(trk.r7_rank1_reversals)
-            games_r7_rank1_reversals += 1
-        sum_r7_other_reversals += int(trk.r7_other_reversals)
         sum_tours += tf
-        if tf == 5:
-            cnt_end_t5 += 1
         if ed_score > 0:
             cnt_arbres_pos += 1
         if ed_cause == CAUSE_TOUR_7:
@@ -2501,10 +1465,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 sommeil_by_t[tf] += 1
         elif ed_cause in (CAUSE_REVEIL_GARDIENS, CAUSE_EVEIL_FORET):
             cnt_reveil += 1
-            sum_eveil_tours += tf
-            sum_eveil_ratio += rt
-            if 1 <= tf <= 8:
-                eveil_by_t[tf] += 1
 
         if bm_tracker is not None:
             bm_tracker.observe(
@@ -2519,17 +1479,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             )
         for slot_act, cnt_act in ts.tile_activations:
             tile_act_acc[slot_act] = tile_act_acc.get(slot_act, 0) + int(cnt_act)
-        cnt_reveil_attempts += int(ts.reveil_attempts)
-        cnt_reveil_failures += int(ts.reveil_failures)
-        cnt_gardien_bets_won += int(ts.gardien_bets_won)
-        cnt_gardien_bets_lost += int(ts.gardien_bets_lost)
-        cnt_bouclier_lisiere_saves += int(ts.bouclier_lisiere_saves)
-        cnt_reves_activated += int(ts.reves_activated)
-        cnt_machines_cancelled_by_reve += int(ts.machines_cancelled_by_reve)
-        cnt_machines_bypassed_inactive_reve += int(ts.machines_bypassed_inactive_reve)
-        sum_power_tokens_end_act1 += int(ts.power_tokens_end_act1)
-        cnt_act1_reached += int(ts.act1_reached)
-        sum_power_tokens_end_game += ed_pow_end
         sum_mem_debt += ed_mem_debt
         sum_law_mean += float(ts.law_stack_mean)
         max_law_max = max(max_law_max, int(ts.law_stack_max))
@@ -2543,18 +1492,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 def_attr_acc[k] += ed_repousse
             else:
                 def_attr_acc[k] += int(getattr(ts, k))
-        for k in OCKHAM_COUNT_FIELDS:
-            v_ok = int(getattr(ts, k))
-            if v_ok > 0:
-                ok_sum_acc[f"sum_{k}"] += v_ok
-                ok_games_acc[f"games_{k}"] += 1
-        for k in DILEMMA_CHOICE_FIELDS:
-            v_dl = int(getattr(ts, k))
-            if v_dl > 0:
-                dil_sum_acc[f"sum_{k}"] += v_dl
-        if ts.rs_count or ts.rf_count:
-            for k in REVEIL_ANATOMY_FIELDS:
-                reveil_anat_acc[k] += int(getattr(ts, k))
 
     unit_agency_cfg = parse_agency_study_config(unit.get("agency_study"))
     agency_unit_payload: dict[str, Any] | None = None
@@ -2562,7 +1499,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         agency_unit_payload = run_agency_unit_pass(
             peuples=peuples,
             mode=mode,
-            reglette_profile=reglette_profile,
             tile_profiles=tile_profiles,
             k_max=k_max if k_max > 0 else 3,
             exp_seed=exp_seed,
@@ -2572,14 +1508,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             variant_id=str(unit["variant_id"]),
             agency_cfg=unit_agency_cfg,
             profil_piste=profil_piste,
-            bonus_draw_mode=bonus_draw_mode,
-            repousse_mode=repousse_mode,
-            charge_mode=charge_mode,
-            patron_enabled=patron_enabled,
-            early_end_mode=early_end_mode,
-            reve_recall_rank1_only=reve_recall_rank1_only,
-            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
-            sommeil_closing_policy=sommeil_closing_policy,
             rules_preset=rules_preset,
         )
 
@@ -2589,7 +1517,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         coord_unit_payload = run_coordination_unit_pass(
             peuples=peuples,
             mode=mode,
-            reglette_profile=reglette_profile,
             tile_profiles=tile_profiles,
             k_max=k_max if k_max > 0 else 3,
             exp_seed=exp_seed,
@@ -2599,16 +1526,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             assise_id=int(unit.get("config_id", -1)),
             coord_cfg=unit_coord_cfg,
             profil_piste=profil_piste,
-            bonus_draw_mode=bonus_draw_mode,
-            repousse_mode=repousse_mode,
-            charge_mode=charge_mode,
-            patron_enabled=patron_enabled,
-            early_end_mode=early_end_mode,
             rules_preset=rules_preset,
             continue_after_early_victory=continue_after_early_victory,
-            reve_recall_rank1_only=reve_recall_rank1_only,
-            r7_choice_slide_or_alter=r7_choice_slide_or_alter,
-            sommeil_closing_policy=sommeil_closing_policy,
         )
 
     unit_ref80_cfg = parse_referentiel_v90_config(unit.get("referentiel_v90"))
@@ -2651,17 +1570,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "n_players": n_pl,
         "n_machines_initial": 2 * n_pl,
         "profil_piste": profil_piste,
-        "reglette_profile": reglette_profile,
-        "bonus_draw_mode": bonus_draw_mode,
-        "repousse_mode": repousse_mode,
-        "charge_mode": charge_mode,
-        "patron_enabled": int(patron_enabled),
-        "early_end_mode": early_end_mode,
         "rules_preset": rules_preset,
         "continue_after_early_victory": int(continue_after_early_victory),
-        "reve_recall_rank1_only": int(reve_recall_rank1_only),
-        "r7_choice_slide_or_alter": int(r7_choice_slide_or_alter),
-        "sommeil_closing_policy": sommeil_closing_policy,
         "p_max": p_max_eff,
         "variant_idx": int(unit["variant_idx"]),
         "variant_id": str(unit["variant_id"]),
@@ -2689,72 +1599,9 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sum_arbres": sum_arbres,
         "sum_ratio_arbres": round(sum_ratio, 6),
         "sum_sq_ratio_arbres": round(sum_sq_ratio, 6),
-        "sum_arbres_end_act1": sum_arbres_end_act1,
-        "sum_ratio_arbres_end_act1": round(sum_ratio_arbres_end_act1, 6),
         "sum_arbres_communs": sum_arbres_communs,
         "sum_ratio_arbres_communs": round(sum_ratio_arbres_communs, 6),
         "sum_sq_ratio_arbres_communs": round(sum_sq_ratio_arbres_communs, 6),
-        "sum_blue_tokens_end_act1": sum_blue_tokens_end_act1,
-        "sum_blue_tokens_end_game": sum_blue_tokens_end_game,
-        "sum_trees_cut_act1": sum_trees_cut_act1,
-        "sum_trees_cut_act2": sum_trees_cut_act2,
-        "sum_repousse_recall_completed": sum_repousse_recall_completed,
-        "sum_repousse_recall_orphans": sum_repousse_recall_orphans,
-        "sum_repousse_recall_gardiens": sum_repousse_recall_gardiens,
-        "sum_repousse_recall_reves": sum_repousse_recall_reves,
-        "sum_repousse_recall_nids": sum_repousse_recall_nids,
-        "sum_repousse_recall_reve_collisions": sum_repousse_recall_reve_collisions,
-        "repousse_recall_completed_by_turn_json": json.dumps(recall_comp_by_t, separators=(",", ":")),
-        "repousse_recall_orphans_by_turn_json": json.dumps(recall_orph_by_t, separators=(",", ":")),
-        "sum_patron_case_a_total": sum_patron_case_a_total,
-        "sum_patron_case_a_ext0": sum_patron_case_a_ext0,
-        "sum_patron_case_a_ext1": sum_patron_case_a_ext1,
-        "sum_patron_case_a_ext2": sum_patron_case_a_ext2,
-        "patron_case_a_by_turn_json": json.dumps(patron_case_a_by_t, separators=(",", ":")),
-        "sum_patron_case_b_total": sum_patron_case_b_total,
-        "patron_case_b_by_turn_json": json.dumps(patron_case_b_by_t, separators=(",", ":")),
-        "sum_patron_oiseau_seen": sum_patron_oiseau_seen,
-        "sum_patron_oiseau_kept": sum_patron_oiseau_kept,
-        "sum_patron_oiseau_returned": sum_patron_oiseau_returned,
-        "sum_patron_dismantled_total": sum_patron_dismantled_total,
-        "sum_patron_dismantled_act1": sum_patron_dismantled_act1,
-        "sum_patron_dismantled_act2": sum_patron_dismantled_act2,
-        "sum_patron_dismantled_gardiens": sum_patron_dismantled_gardiens,
-        "sum_patron_dismantled_reves": sum_patron_dismantled_reves,
-        "sum_patron_dismantled_nids": sum_patron_dismantled_nids,
-        "patron_dismantled_by_turn_json": json.dumps(patron_dismantled_by_t, separators=(",", ":")),
-        "sum_patron_sommeil_broken": sum_patron_sommeil_broken,
-        "sum_patron_head_reves_dismantled": sum_patron_head_reves_dismantled,
-        "sum_repousse_recall_reves_rank1": sum_repousse_recall_reves_rank1,
-        "sum_patron_rank1_reves_dismantled": sum_patron_rank1_reves_dismantled,
-        "sum_sommeil_rank1_waiting_turns": sum_sommeil_rank1_waiting_turns,
-        "sum_g13_depot_uses": sum_g13_depot_uses,
-        "sum_g13_parcel_uses": sum_g13_parcel_uses,
-        "sum_nid_deploy_bug": sum_nid_deploy_bug,
-        "sum_nid_deploy_foret": sum_nid_deploy_foret,
-        "sum_edited_parade_avec_insectes": sum_edited_parade_avec_insectes,
-        "sum_edited_insectes_foret_unused_end": sum_edited_insectes_foret_unused_end,
-        "sum_edited_bugs_unused_end": sum_edited_bugs_unused_end,
-        "games_with_ratissage": games_with_ratissage,
-        "sum_first_ratissage_tour": sum_first_ratissage_tour,
-        "sum_void_strikes": sum_void_strikes,
-        "games_void_strikes": games_void_strikes,
-        "sum_strike_count": sum_strike_count,
-        "sum_abatteuse_zero_tree_strikes": sum_abatteuse_zero_tree_strikes,
-        "games_abatteuse_zero_tree_strikes": games_abatteuse_zero_tree_strikes,
-        "sum_total_machine_activations": sum_total_machine_activations,
-        "sum_depot_activations": sum_depot_activations,
-        "sum_piege_accalmie_placed": sum_piege_accalmie_placed,
-        "sum_duel_blocks_leave": sum_duel_blocks_leave,
-        "sum_duel_blocks_enter": sum_duel_blocks_enter,
-        "games_duel_blocks_enter": games_duel_blocks_enter,
-        "sum_bourbier_blocks": sum_bourbier_blocks,
-        "games_bourbier_blocks": games_bourbier_blocks,
-        "sum_r7_turns_at_rank1": sum_r7_turns_at_rank1,
-        "games_r7_turns_at_rank1": games_r7_turns_at_rank1,
-        "sum_r7_rank1_reversals": sum_r7_rank1_reversals,
-        "games_r7_rank1_reversals": games_r7_rank1_reversals,
-        "sum_r7_other_reversals": sum_r7_other_reversals,
         "min_ratio_arbres": round(ratios[0], 6),
         "max_ratio_arbres": round(ratios[-1], 6),
         "p10_ratio": round(_quantile_sorted(ratios, 0.10), 6),
@@ -2767,7 +1614,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "count_tour_8": cnt_t8,
         "count_reve_rang_1": cnt_reve,
         "count_reveil_gardiens": cnt_reveil,
-        "count_end_t5": cnt_end_t5,
         "sum_sommeil_tours": sum_sommeil_tours,
         "sum_sommeil_ratio_arbres": round(sum_sommeil_ratio, 6),
         "sommeil_t1": sommeil_by_t[1],
@@ -2777,26 +1623,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sommeil_t5": sommeil_by_t[5],
         "sommeil_t6": sommeil_by_t[6],
         "sommeil_t7": sommeil_by_t[7],
-        "sum_eveil_tours": sum_eveil_tours,
-        "sum_eveil_ratio_arbres": round(sum_eveil_ratio, 6),
-        "eveil_t1": eveil_by_t[1],
-        "eveil_t2": eveil_by_t[2],
-        "eveil_t3": eveil_by_t[3],
-        "eveil_t4": eveil_by_t[4],
-        "eveil_t5": eveil_by_t[5],
-        "eveil_t6": eveil_by_t[6],
-        "eveil_t7": eveil_by_t[7],
-        "count_reveil_attempts": cnt_reveil_attempts,
-        "count_reveil_failures": cnt_reveil_failures,
-        "count_gardien_bets_won": cnt_gardien_bets_won,
-        "count_gardien_bets_lost": cnt_gardien_bets_lost,
-        "count_bouclier_lisiere_saves": cnt_bouclier_lisiere_saves,
-        "count_reves_activated": cnt_reves_activated,
-        "count_machines_cancelled_by_reve": cnt_machines_cancelled_by_reve,
-        "count_machines_bypassed_inactive_reve": cnt_machines_bypassed_inactive_reve,
-        "sum_power_tokens_end_act1": sum_power_tokens_end_act1,
-        "count_act1_reached": cnt_act1_reached,
-        "sum_power_tokens_end_game": sum_power_tokens_end_game,
         "sum_mem_debt": sum_mem_debt,
         "sum_law_mean": round(sum_law_mean, 4),
         "max_law_max": max_law_max,
@@ -2829,69 +1655,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 "sum_t8h_player_decisions": sum_t8h_player_decisions,
                 "sum_t8h_fiddliness": round(sum_t8h_fiddliness, 4),
                 "sum_t8h_repousse_arbres": sum_t8h_repousse_arbres,
-                "sum_t8h_power_tokens_end_game": sum_t8h_power_tokens_end_game,
-                "sum_t8h_blue_tokens_end_game": sum_t8h_blue_tokens_end_game,
-                "sum_t8h_trees_cut_act2": sum_t8h_trees_cut_act2,
-                "sum_t8h_repousse_recall_completed": sum_t8h_repousse_recall_completed,
-                "sum_t8h_repousse_recall_orphans": sum_t8h_repousse_recall_orphans,
-                "t8h_repousse_recall_completed_by_turn_json": json.dumps(
-                    t8h_recall_comp_by_t, separators=(",", ":")
-                ),
-                "t8h_repousse_recall_orphans_by_turn_json": json.dumps(
-                    t8h_recall_orph_by_t, separators=(",", ":")
-                ),
                 "sum_t8h_continued_edited_ratio": round(sum_t8h_continued_edited_ratio, 6),
                 "sum_t8h_continued_turn8_ratio": round(sum_t8h_continued_turn8_ratio, 6),
-                "sum_t8h_patron_case_a_total": sum_t8h_patron_case_a_total,
-                "sum_t8h_patron_case_b_total": sum_t8h_patron_case_b_total,
-                "sum_t8h_patron_dismantled_total": sum_t8h_patron_dismantled_total,
-                "sum_t8h_patron_dismantled_act2": sum_t8h_patron_dismantled_act2,
-                "sum_t8h_patron_dismantled_gardiens": sum_t8h_patron_dismantled_gardiens,
-                "sum_t8h_patron_dismantled_reves": sum_t8h_patron_dismantled_reves,
-                "sum_t8h_patron_dismantled_nids": sum_t8h_patron_dismantled_nids,
-                "t8h_patron_dismantled_by_turn_json": json.dumps(
-                    t8h_patron_dismantled_by_t, separators=(",", ":")
-                ),
-                "sum_t8h_patron_sommeil_broken": sum_t8h_patron_sommeil_broken,
-                "sum_t8h_patron_head_reves_dismantled": sum_t8h_patron_head_reves_dismantled,
-                "sum_t8h_repousse_recall_reves_rank1": sum_t8h_repousse_recall_reves_rank1,
-                "sum_t8h_patron_rank1_reves_dismantled": sum_t8h_patron_rank1_reves_dismantled,
-                "sum_t8h_g13_depot_uses": sum_t8h_g13_depot_uses,
-                "sum_t8h_g13_parcel_uses": sum_t8h_g13_parcel_uses,
-                "sum_t8h_nid_deploy_bug": sum_t8h_nid_deploy_bug,
-                "sum_t8h_nid_deploy_foret": sum_t8h_nid_deploy_foret,
-                "exploit_minus_t8_hist_json": json.dumps(
-                    exploit_minus_t8_hist, sort_keys=True, separators=(",", ":")
-                ),
-                "sommeil_exploit_minus_t8_hist_json": json.dumps(
-                    sommeil_exploit_minus_t8_hist, sort_keys=True, separators=(",", ":")
-                ),
-                "eveil_exploit_minus_t8_hist_json": json.dumps(
-                    eveil_exploit_minus_t8_hist, sort_keys=True, separators=(",", ":")
-                ),
-                "exploit_minus_t8_by_turn_hist_json": json.dumps(
-                    exploit_minus_t8_by_turn_hist, sort_keys=True, separators=(",", ":")
-                ),
-                "sum_sommeil_continued_ed_arbres": sum_sommeil_continued_ed_arbres,
-                "sum_sommeil_continued_t8_arbres": sum_sommeil_continued_t8_arbres,
-                "sum_eveil_continued_ed_arbres": sum_eveil_continued_ed_arbres,
-                "sum_eveil_continued_t8_arbres": sum_eveil_continued_t8_arbres,
-                "post_sommeil_games": post_sommeil_games,
-                "post_sommeil_turns_obs": post_sommeil_turns_obs,
-                "post_sommeil_turns_held": post_sommeil_turns_held,
-                "post_sommeil_held_t_plus_1": post_sommeil_held_t_plus_1,
-                "post_sommeil_unbroken_to_t8": post_sommeil_unbroken_to_t8,
-                "post_sommeil_broke_once": post_sommeil_broke_once,
-                "post_sommeil_reappeared": post_sommeil_reappeared,
-                "post_eveil_games": post_eveil_games,
-                "post_eveil_turns_obs": post_eveil_turns_obs,
-                "post_eveil_turns_held": post_eveil_turns_held,
-                "post_eveil_held_t_plus_1": post_eveil_held_t_plus_1,
-                "post_eveil_unbroken_to_t8": post_eveil_unbroken_to_t8,
-                "post_eveil_broke_once": post_eveil_broke_once,
-                "post_eveil_reappeared": post_eveil_reappeared,
-                "post_any_window_broke_once": post_any_window_broke_once,
-                "post_any_window_reappeared": post_any_window_reappeared,
             }
         )
     if agency_unit_payload is not None:
@@ -2914,109 +1679,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         out_row["remarkable_bookmarks_json"] = json.dumps(
             bm_tracker.to_json_list(), separators=(",", ":"), ensure_ascii=False
         )
-    if is_micro_forks:
-        out_row.update(
-            {
-                "fork_anchors": fork_anchors,
-                "fork_anchors_missed": fork_anchors_missed,
-                "fork_diverged": fork_diverged,
-                "sum_delta_v_neg": round(sum_delta_v_neg, 6),
-                "sum_sq_delta_v_neg": round(sum_sq_delta_v_neg, 6),
-                "sum_c_prive": round(sum_c_prive, 6),
-                "sum_sq_c_prive": round(sum_sq_c_prive, 6),
-                "sum_g_naive": round(sum_g_naive, 6),
-                "sum_g_unbiased": round(sum_g_unbiased, 6),
-                "sum_rho_delta": round(sum_rho_delta, 6),
-                "fork_2_1_anchors": fork_2_1_anchors,
-                "sum_delta_v_2_1_b2_vs_b0": round(sum_delta_v_2_1_b2_vs_b0, 6),
-                "sum_sq_delta_v_2_1_b2_vs_b0": round(sum_sq_delta_v_2_1_b2_vs_b0, 6),
-                "fork_2_1_reve_anchors": fork_2_1_reve_anchors,
-                "sum_delta_v_2_1_reve": round(sum_delta_v_2_1_reve, 6),
-                "sum_sq_delta_v_2_1_reve": round(sum_sq_delta_v_2_1_reve, 6),
-                "fork_furt_rp_anchors": fork_furt_rp_anchors,
-                "sum_delta_v_furt_rp": round(sum_delta_v_furt_rp, 6),
-                "sum_sq_delta_v_furt_rp": round(sum_sq_delta_v_furt_rp, 6),
-                "fork_furt_rs_anchors": fork_furt_rs_anchors,
-                "sum_delta_v_furt_rs": round(sum_delta_v_furt_rs, 6),
-                "sum_sq_delta_v_furt_rs": round(sum_sq_delta_v_furt_rs, 6),
-                "fork_furt_sent_anchors": fork_furt_sent_anchors,
-                "sum_delta_v_furt_sent": round(sum_delta_v_furt_sent, 6),
-                "sum_sq_delta_v_furt_sent": round(sum_sq_delta_v_furt_sent, 6),
-                "fork_4_1_piege_anchors": fork_4_1_piege_anchors,
-                "sum_delta_v_4_1_piege": round(sum_delta_v_4_1_piege, 6),
-                "sum_sq_delta_v_4_1_piege": round(sum_sq_delta_v_4_1_piege, 6),
-                "fork_6_1_enrac_anchors": fork_6_1_enrac_anchors,
-                "sum_delta_v_6_1_enrac": round(sum_delta_v_6_1_enrac, 6),
-                "sum_sq_delta_v_6_1_enrac": round(sum_sq_delta_v_6_1_enrac, 6),
-                "fork_eveil_anchors": fork_eveil_anchors,
-                "sum_delta_v_eveil_vs_survival": round(sum_delta_v_eveil_vs_survival, 6),
-                "sum_sq_delta_v_eveil_vs_survival": round(sum_sq_delta_v_eveil_vs_survival, 6),
-                "fork_2_2_gpari_anchors": fork_2_2_gpari_anchors,
-                "sum_delta_v_2_2_gpari": round(sum_delta_v_2_2_gpari, 6),
-                "sum_sq_delta_v_2_2_gpari": round(sum_sq_delta_v_2_2_gpari, 6),
-                "fork_2_1_chaman_anchors": fork_2_1_chaman_anchors,
-                "sum_delta_v_2_1_chaman_chosen": round(sum_delta_v_2_1_chaman_chosen, 6),
-                "sum_sq_delta_v_2_1_chaman_chosen": round(sum_sq_delta_v_2_1_chaman_chosen, 6),
-                "sum_delta_v_2_1_chaman_tmc": round(sum_delta_v_2_1_chaman_tmc, 6),
-                "sum_sq_delta_v_2_1_chaman_tmc": round(sum_sq_delta_v_2_1_chaman_tmc, 6),
-                "fork_alteration_anchors": fork_alteration_anchors,
-                "sum_delta_v_alteration": round(sum_delta_v_alteration, 6),
-                "sum_sq_delta_v_alteration": round(sum_sq_delta_v_alteration, 6),
-                "fork_3_1_gicon_anchors": fork_3_1_gicon_anchors,
-                "sum_delta_v_3_1_gicon": round(sum_delta_v_3_1_gicon, 6),
-                "sum_sq_delta_v_3_1_gicon": round(sum_sq_delta_v_3_1_gicon, 6),
-                # Extensions v6.5
-                "fork_v65_derriere_anchors": fork_v65_derriere_anchors,
-                "sum_delta_v_v65_derriere_pmc": round(sum_delta_v_v65_derriere_pmc, 6),
-                "sum_sq_delta_v_v65_derriere_pmc": round(sum_sq_delta_v_v65_derriere_pmc, 6),
-                "sum_delta_v_v65_derriere_ch": round(sum_delta_v_v65_derriere_ch, 6),
-                "sum_sq_delta_v_v65_derriere_ch": round(sum_sq_delta_v_v65_derriere_ch, 6),
-                "fork_v65_sabotage_anchors": fork_v65_sabotage_anchors,
-                "sum_delta_v_v65_sabotage_ch": round(sum_delta_v_v65_sabotage_ch, 6),
-                "sum_sq_delta_v_v65_sabotage_ch": round(sum_sq_delta_v_v65_sabotage_ch, 6),
-                "sum_delta_v_v65_sabotage_rmr": round(sum_delta_v_v65_sabotage_rmr, 6),
-                "sum_sq_delta_v_v65_sabotage_rmr": round(sum_sq_delta_v_v65_sabotage_rmr, 6),
-                "fork_v65_oiseau_de_anchors": fork_v65_oiseau_de_anchors,
-                "sum_delta_v_v65_oiseau_de": round(sum_delta_v_v65_oiseau_de, 6),
-                "sum_sq_delta_v_v65_oiseau_de": round(sum_sq_delta_v_v65_oiseau_de, 6),
-                "fork_v65_oiseau_de_min_anchors": fork_v65_oiseau_de_min_anchors,
-                "sum_delta_v_v65_oiseau_de_min": round(sum_delta_v_v65_oiseau_de_min, 6),
-                "sum_sq_delta_v_v65_oiseau_de_min": round(sum_sq_delta_v_v65_oiseau_de_min, 6),
-                "fork_v65_perch_orient_anchors": fork_v65_perch_orient_anchors,
-                "sum_delta_v_v65_perch_orient": round(sum_delta_v_v65_perch_orient, 6),
-                "sum_sq_delta_v_v65_perch_orient": round(sum_sq_delta_v_v65_perch_orient, 6),
-                "fork_v65_perch_none_anchors": fork_v65_perch_none_anchors,
-                "sum_delta_v_v65_perch_none": round(sum_delta_v_v65_perch_none, 6),
-                "sum_sq_delta_v_v65_perch_none": round(sum_sq_delta_v_v65_perch_none, 6),
-                "fork_v65_bug_devant_anchors": fork_v65_bug_devant_anchors,
-                "sum_delta_v_v65_bug_devant_dmp": round(sum_delta_v_v65_bug_devant_dmp, 6),
-                "sum_sq_delta_v_v65_bug_devant_dmp": round(sum_sq_delta_v_v65_bug_devant_dmp, 6),
-                "sum_delta_v_v65_bug_devant_ch": round(sum_delta_v_v65_bug_devant_ch, 6),
-                "sum_sq_delta_v_v65_bug_devant_ch": round(sum_sq_delta_v_v65_bug_devant_ch, 6),
-                "fork_v65_bug_any_anchors": fork_v65_bug_any_anchors,
-                "sum_delta_v_v65_bug_any": round(sum_delta_v_v65_bug_any, 6),
-                "sum_sq_delta_v_v65_bug_any": round(sum_sq_delta_v_v65_bug_any, 6),
-                "fork_v65_duel_pose_anchors": fork_v65_duel_pose_anchors,
-                "sum_delta_v_v65_duel_pose": round(sum_delta_v_v65_duel_pose, 6),
-                "sum_sq_delta_v_v65_duel_pose": round(sum_sq_delta_v_v65_duel_pose, 6),
-                "fork_v65_duel_tenu_anchors": fork_v65_duel_tenu_anchors,
-                "sum_delta_v_v65_duel_tenu": round(sum_delta_v_v65_duel_tenu, 6),
-                "sum_sq_delta_v_v65_duel_tenu": round(sum_sq_delta_v_v65_duel_tenu, 6),
-                "fork_v65_reve1_anchors": fork_v65_reve1_anchors,
-                "sum_delta_v_v65_reve1": round(sum_delta_v_v65_reve1, 6),
-                "sum_sq_delta_v_v65_reve1": round(sum_sq_delta_v_v65_reve1, 6),
-                "fork_v65_sommeil_marche_anchors": fork_v65_sommeil_marche_anchors,
-                "sum_delta_v_v65_sommeil_marche": round(sum_delta_v_v65_sommeil_marche, 6),
-                "sum_sq_delta_v_v65_sommeil_marche": round(sum_sq_delta_v_v65_sommeil_marche, 6),
-                "sum_delta_som_v65_sommeil_marche": round(sum_delta_som_v65_sommeil_marche, 6),
-                "sum_sq_delta_som_v65_sommeil_marche": round(sum_sq_delta_som_v65_sommeil_marche, 6),
-            }
-        )
+
     out_row.update(def_attr_acc)
-    out_row.update(ok_sum_acc)
-    out_row.update(ok_games_acc)
-    out_row.update(dil_sum_acc)
-    out_row.update(reveil_anat_acc)
     return out_row
 
 
@@ -3219,16 +1883,12 @@ def run_campaign_manifest(
                 5
                 if u.get("referentiel_v90")
                 else (
-                    4
+                    3
                     if b_u == "B3"
                     else (
-                        3
-                        if u.get("micro_forks")
-                        else (
-                            2
-                            if (b_u.startswith("B2") or b_u in ("B_COURSE", "B_PREPA"))
-                            else (1 if b_u == "B1" else 0)
-                        )
+                        2
+                        if (b_u.startswith("B2") or b_u in ("B_COURSE", "B_PREPA"))
+                        else (1 if b_u == "B1" else 0)
                     )
                 )
             )
@@ -3380,7 +2040,7 @@ def run_campaign_manifest(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Amazonia Sim Lab PyPy Worker (Socle v6.4 & Études Modulaires)")
+    parser = argparse.ArgumentParser(description="Amazonia Sim Lab PyPy Worker (Cœur V9.0 & Études Modulaires)")
     parser.add_argument(
         "--smoke-test",
         action="store_true",

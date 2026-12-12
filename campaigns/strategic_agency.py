@@ -1,4 +1,4 @@
-"""Étude d'Agentivité & de Palette Stratégique par Joueur (v7.0 — 100 % stdlib PyPy 3.11 / CPython 3.12).
+"""Étude d'Agentivité & de Palette Stratégique par Joueur (V9.0 — 100 % stdlib PyPy 3.11 / CPython 3.12).
 
 Mesure l'expérience stratégique individuelle d'un joueur autour de la table sans modifier le noyau scellé :
 1. Instrument A — Scanner de Palette dans l'Instant (`PaletteAccumulator`) :
@@ -86,7 +86,6 @@ from engine.primitives import (
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
     CANONICAL_PROFIL_PISTE,
-    CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
     DUEL_TERRITOIRE_TENU,
@@ -119,26 +118,6 @@ from engine.state import (
     unpack_machine_card,
 )
 from engine.telemetry import TelemetryTracker
-
-# Sentinelles de compatibilité pour la classification des anciennes traces v7
-DEC_LIBERATION_BATISSEUR_3_1: str = "LIBERATION_BATISSEUR_3_1"
-DEC_LIBERATION_DEPOT_3_1: str = "LIBERATION_DEPOT_3_1"
-DEC_OISEAU_CHOIX_JETON_1_1: str = "OISEAU_CHOIX_JETON_1_1"
-DEC_ORDRE_ATTAQUE_5_1: str = "ORDRE_ATTAQUE_5_1"
-DEC_ORDRE_RATISSAGE_5_2: str = "ORDRE_RATISSAGE_5_2"
-DEC_PIEGE_ACCALMIE_5_2: str = "PIEGE_ACCALMIE_5_2"
-DEC_REPTILE_POSE_CROC_3_2: str = "REPTILE_POSE_CROC_3_2"
-VIGIE_KIND_RANK: int = 1
-BONUS_DRAW_NONE: str = "V8_ACT12_1_ACT3_2"
-CANONICAL_REGLETTE_PROFILE: str = "PISTE_FIXE_V8"
-REPOUSSE_MODE_FREE_6_1: str = "FREE_6_1"
-CHARGE_MODE_V7_0: str = "SEUIL_FIXE_V8"
-EARLY_END_V7_0: str = "V8_0_UNIFIED"
-SOMMEIL_CLOSING_ASAP: str = "ASAP"
-
-
-def is_tactique_charge(col_1_6: int, _tour: int) -> bool:
-    return col_has_seuil_plus_one(col_1_6)
 
 __all__ = (
     "ALL_7_COMPASS_IDS",
@@ -396,7 +375,7 @@ def estimate_agency_extra_games_for_unit(unit: dict[str, Any]) -> int:
 
 def _decision_step_bucket(state_step: int, decision: DecisionRequest) -> str:
     dtype = decision.decision_type
-    if dtype in (DEC_OISEAU_CHOIX_JETON_1_1, DEC_OISEAU_CHOIX_DE_1_3):
+    if dtype in (DEC_OISEAU_CHOIX_DE_1_3, DEC_OISEAU_VIGIE_1_3):
         return "1_preparation"
     if dtype in (DEC_POSE_DEFENSEUR_1, DEC_HUMAIN_CHAMAN_2_1):
         return "2_1_pose_def1"
@@ -406,17 +385,18 @@ def _decision_step_bucket(state_step: int, decision: DecisionRequest) -> str:
         DEC_ORDRE_CONSTRUCTION_3_1,
         DEC_CHOIX_CASE_GARDIEN,
         DEC_PLACEMENT_NID_3_1,
-        DEC_LIBERATION_BATISSEUR_3_1,
-        DEC_LIBERATION_DEPOT_3_1,
     ):
         return "3_1_construction"
-    if dtype in (DEC_CHOIX_CIBLE_REVE_3_2, DEC_SABOTAGE_CIBLE_3_2, DEC_REPTILE_POSE_CROC_3_2):
+    if dtype in (
+        DEC_CHOIX_CIBLE_REVE_3_2,
+        DEC_SABOTAGE_CIBLE_3_2,
+        DEC_SABOTAGE_CIBLE_4_2,
+        DEC_OISEAU_CHOIX_DE_4_1,
+    ):
         return "3_2_revelation"
-    if dtype in (DEC_ORDRE_NID_4_2, DEC_DEPLOIEMENT_NID_4_2):
+    if dtype in (DEC_ORDRE_NID_4_2, DEC_DEPLOIEMENT_NID_4_2, DEC_ECLOSION_NID_4_3A):
         return "4_croissance"
-    if dtype in (DEC_ORDRE_ATTAQUE_5_1, DEC_ORDRE_RATISSAGE_5_2, DEC_PIEGE_ACCALMIE_5_2):
-        return "5_attaques"
-    if dtype == DEC_ENRACINEMENT_6_1:
+    if dtype in (DEC_ENRACINEMENT_6_1, DEC_ACCALMIE_6_1):
         return "6_menage_repousse"
     # DEC_EFFET_TUILE selon l'étape courante
     if state_step < 20:
@@ -499,21 +479,12 @@ def classify_option_family(
             return _classify_step2_target_family(obs, cfg, opt)
         return "AUTRE"
 
-    if dtype == DEC_OISEAU_CHOIX_JETON_1_1 and isinstance(opt, int):
-        ci = opt
-        if ci == CARD_SABOTAGE:
-            return "GARDER_SABOTAGE_ECAILLE"
-        if 1 <= ci <= 2 * obs.n_players:
-            rm, mt = unpack_machine_card(ci)
-            return f"GARDER_MACHINE_R{rm}_{'AB' if mt == MACHINE_ABATTEUSE else 'BU'}"
-        return "AUTRE"
-
     if dtype == DEC_OISEAU_CHOIX_DE_1_3 and isinstance(opt, int):
         ri = opt
         t_c, _ = obs.tactique_code_bugs(ri - 1)
         if is_reve_code(t_c):
             return "DE_SUR_REVE"
-        if is_tactique_charge(ri, obs.tour):
+        if col_has_seuil_plus_one(ri):
             return f"DE_CHARGE_RANG_{ri}"
         return f"DE_ASSAUT_RANG_{ri}"
 
@@ -526,13 +497,8 @@ def classify_option_family(
     if dtype == DEC_OISEAU_VIGIE_2:
         if opt == "PASSER":
             return "PASSER_VIGIE"
-        if isinstance(opt, tuple) and len(opt) >= 2:
-            if opt[0] == VIGIE_KIND_RAY:
-                return "VIGIE_RAYON"
-            if opt[0] == VIGIE_KIND_RANK:
-                rk_i = int(opt[1])
-                t_c, _ = obs.tactique_code_bugs(rk_i)
-                return "VIGIE_RANG_REVE" if is_reve_code(t_c) else "VIGIE_RANG_TACTIQUE"
+        if isinstance(opt, tuple) and len(opt) >= 2 and opt[0] == VIGIE_KIND_RAY:
+            return "VIGIE_RAYON"
         return "AUTRE_VIGIE"
 
     if dtype == DEC_SABOTAGE_CIBLE_3_2 and isinstance(opt, tuple) and len(opt) >= 2:
@@ -580,25 +546,6 @@ def classify_option_family(
             return "DEPLOYER_INSECTE_FORET"
         return mk
 
-    if dtype == DEC_PIEGE_ACCALMIE_5_2 and isinstance(opt, int):
-        ray = int(decision.context.get("ray", decision.decideur))
-        cand_p = opt
-        max_m_pos = max(
-            (
-                obs.machine_pos_status(ray, mt)[0]
-                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-                if obs.machine_pos_status(ray, mt)[1] != MACHINE_STATUS_RETIRED
-            ),
-            default=0,
-        )
-        return "PIEGE_FRONT_MACHINE" if cand_p >= max(1, max_m_pos) else "PIEGE_SANCTUAIRE_ARRIERE"
-
-    if dtype == DEC_REPTILE_POSE_CROC_3_2 and isinstance(opt, tuple) and len(opt) >= 2:
-        r_c, p_c = int(opt[0]), int(opt[1])
-        if obs.parcel_has_nid(r_c, p_c):
-            return "CROC_SUR_NID"
-        return f"CROC_RAYON_{r_c}"
-
     if dtype == DEC_ENRACINEMENT_6_1:
         if opt == "PASSER":
             return "CONSERVER_TUILES_EN_PISTE"
@@ -610,19 +557,9 @@ def classify_option_family(
             return f"REPOUSSE_{fam}"
         return "AUTRE_REPOUSSE"
 
-    if dtype in (DEC_LIBERATION_BATISSEUR_3_1, DEC_LIBERATION_DEPOT_3_1):
-        if isinstance(opt, tuple) and len(opt) >= 2:
-            r_l = int(opt[2]) if len(opt) >= 4 else int(opt[0])
-            p_l = int(opt[3]) if len(opt) >= 4 else int(opt[1])
-            return _classify_step2_target_family(obs, cfg, ("FORET", r_l, p_l))
-        return "RETOUR_FORET"
-
     if dtype == DEC_PLACEMENT_NID_3_1 and isinstance(opt, tuple) and len(opt) >= 2:
         p_n = int(opt[1])
         return "NID_FOND_RAYON" if p_n >= 4 else "NID_AVANT_POSTE"
-
-    if dtype in (DEC_ORDRE_ATTAQUE_5_1, DEC_ORDRE_RATISSAGE_5_2) and isinstance(opt, tuple) and len(opt) >= 2:
-        return f"ATTAQUE_RAYON_{int(opt[0])}_{'AB' if int(opt[1]) == MACHINE_ABATTEUSE else 'BU'}"
 
     if dtype == DEC_ACCALMIE_6_1:
         if opt == "PASSER" or opt == ("PASSER",):
@@ -886,18 +823,8 @@ def _compass_decision_bonus_centitrees(
         return 0.0
 
     if dtype == DEC_OISEAU_VIGIE_2 and isinstance(opt, tuple) and len(opt) >= 2:
-        if compass_id == COMPASS_REVES and opt[0] == VIGIE_KIND_RANK:
-            t_c, _ = obs.tactique_code_bugs(int(opt[1]))
-            if is_reve_code(t_c):
-                return 65.0
         if compass_id in (COMPASS_PARADE, COMPASS_PIEGES, COMPASS_EVEIL) and opt[0] == VIGIE_KIND_RAY:
             return 35.0
-        return 0.0
-
-    if dtype == DEC_OISEAU_CHOIX_JETON_1_1 and isinstance(opt, int):
-        ci = opt
-        if ci == CARD_SABOTAGE and compass_id == COMPASS_SABOTAGE:
-            return 80.0
         return 0.0
 
     if dtype == DEC_OISEAU_CHOIX_DE_1_3 and isinstance(opt, int):
@@ -935,21 +862,6 @@ def _compass_decision_bonus_centitrees(
         if compass_id == COMPASS_REVES and mk == "BUG":
             return 55.0
         if compass_id in (COMPASS_PARADE, COMPASS_PIEGES, COMPASS_REPOUSSE) and mk == "FORET":
-            return 45.0
-        return 0.0
-
-    if dtype == DEC_PIEGE_ACCALMIE_5_2 and isinstance(opt, int):
-        ray = int(decision.context.get("ray", decision.decideur))
-        cand_p = opt
-        max_m_pos = max(
-            (
-                obs.machine_pos_status(ray, mt)[0]
-                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-                if obs.machine_pos_status(ray, mt)[1] != MACHINE_STATUS_RETIRED
-            ),
-            default=0,
-        )
-        if compass_id == COMPASS_PIEGES and cand_p >= max(1, max_m_pos):
             return 45.0
         return 0.0
 
@@ -1947,7 +1859,6 @@ def run_agency_unit_pass(
     *,
     peuples: tuple[str, ...],
     mode: int,
-    reglette_profile: str,
     tile_profiles: tuple[tuple[str, str], ...],
     k_max: int,
     exp_seed: int,
@@ -1957,18 +1868,10 @@ def run_agency_unit_pass(
     variant_id: str,
     agency_cfg: AgencyStudyConfig,
     profil_piste: str = CANONICAL_PROFIL_PISTE,
-    bonus_draw_mode: str = BONUS_DRAW_NONE,
-    repousse_mode: str = REPOUSSE_MODE_FREE_6_1,
-    charge_mode: str = CHARGE_MODE_V7_0,
-    patron_enabled: bool = False,
-    early_end_mode: str = EARLY_END_V7_0,
-    reve_recall_rank1_only: bool = False,
-    r7_choice_slide_or_alter: bool = False,
-    sommeil_closing_policy: str = SOMMEIL_CLOSING_ASAP,
     rules_preset: str = RULES_PRESET_V9_0,
 ) -> dict[str, Any]:
     """Exécute l'étude complète d'Agentivité & de Palette sur une unité `(table, rep_start..+n_games)`."""
-    eff_preset = RULES_PRESET_V9_0
+    eff_preset = rules_preset or RULES_PRESET_V9_0
     palette_acc = PaletteAccumulator(
         observed_seats=frozenset(),
         viability_band_centitrees=agency_cfg.viability_band_centitrees,
@@ -1989,20 +1892,6 @@ def run_agency_unit_pass(
         )
         if not obs_seats:
             continue
-
-        _ = (
-            reglette_profile,
-            bonus_draw_mode,
-            repousse_mode,
-            charge_mode,
-            patron_enabled,
-            early_end_mode,
-            reve_recall_rank1_only,
-            r7_choice_slide_or_alter,
-            sommeil_closing_policy,
-            assise_key,
-            variant_id,
-        )
         cfg = GameConfig(
             n_players=len(peuples),
             mode=mode,
@@ -2072,16 +1961,8 @@ def run_agency_unit_pass(
                     "variant_id": variant_id,
                     "peuples": list(peuples),
                     "mode": mode,
-                    "reglette_profile": reglette_profile,
                     "profil_piste": profil_piste,
-                    "bonus_draw_mode": bonus_draw_mode,
-                    "repousse_mode": repousse_mode,
-                    "charge_mode": charge_mode,
-                    "patron_enabled": patron_enabled,
-                    "early_end_mode": early_end_mode,
-                    "reve_recall_rank1_only": reve_recall_rank1_only,
-                    "r7_choice_slide_or_alter": r7_choice_slide_or_alter,
-                    "sommeil_closing_policy": sommeil_closing_policy,
+                    "rules_preset": eff_preset,
                     "tile_profiles": [list(tp) for tp in tile_profiles],
                     "k_max": k_max,
                     "exp_seed": exp_seed,
@@ -2562,7 +2443,7 @@ def render_strategic_agency_markdown_sections(digest: dict[str, Any]) -> list[st
             [
                 "### D. Matrice d'empreinte des Boussoles Stratégiques (parties jumelles à dés fixés)",
                 "",
-                "| Orientation du joueur étudié | Survie | Taux viable | Fin Tour 8 | Sommeil | Éveil | Parade | Pièges | Sabotage | Rêves | Repousse | Insectes | Tuiles `G/R/N` |",
+                "| Orientation du joueur étudié | Survie | Taux viable | Fin Tour 7 | Sommeil | Éveil | Parade | Pièges | Sabotage | Rêves | Repousse | Insectes | Tuiles `G/R/N` |",
                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
             ]
         )

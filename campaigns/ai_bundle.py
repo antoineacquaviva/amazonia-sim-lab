@@ -2,7 +2,7 @@
 
 Module 100 % stdlib Python (compatible PyPy 3.11 / CPython 3.12), zéro appel API LLM.
 Produit deux fichiers complémentaires par campagne (ou suite multi-étapes) :
-1. `exports_ia/DOSSIER_IA_<nom>.md` : objectifs, protocole expérimental V8.1,
+1. `exports_ia/DOSSIER_IA_<nom>.md` : objectifs, protocole expérimental V9.0,
    questions d'analyse attendues, dictionnaire des métriques et rapport complet.
 2. `exports_ia/DONNEES_COMPLETES_<nom>.json` : 100 % des données statistiques et
    contrefactuelles non tronquées (y compris chaque sous-étape d'une suite),
@@ -36,10 +36,10 @@ _CORE_METRICS_DICTIONARY: dict[str, Any] = {
     "horizons_de_partie": {
         "ratio_arbres / mean_ed_pct (Horizon Édité)": (
             "Pourcentage moyen d'Arbres survivants à la fin réelle de la partie "
-            "(incluant les victoires anticipées T1–T7 par Sommeil du Patron ou Éveil de la Forêt)."
+            "(incluant les victoires anticipées T1–T6 par Éveil de la Forêt ou Sommeil du Patron)."
         ),
-        "t8h / mean_t8_pct (Horizon Tour 8)": (
-            "Pourcentage d'Arbres survivants en prolongeant la partie jusqu'au Tour 8 inclus "
+        "t8h / mean_t7_pct (Horizon Tour 7)": (
+            "Pourcentage d'Arbres survivants en prolongeant la partie jusqu'au Tour 7 inclus "
             "(indicateur structurel continu sur la résistance mécanique de la piste)."
         ),
         "cvar20_ratio": (
@@ -50,8 +50,7 @@ _CORE_METRICS_DICTIONARY: dict[str, Any] = {
             "Pourcentage de parties se terminant avec 0 Arbre debout (défaite totale de la table)."
         ),
         "fins_partie": (
-            "Répartition entre fin au Bilan du Tour 8 (`pct_tour_8`), Sommeil du Patron "
-            "(`pct_reve_rang_1` / victoires oniriques T1–T7) et Éveil de la Forêt (`pct_reveil_gardiens`)."
+            "Répartition entre fin au Bilan du Tour 7, Éveil de la Forêt et Sommeil du Patron."
         ),
     },
     "protocole_statistique": {
@@ -72,7 +71,7 @@ _CORE_METRICS_DICTIONARY: dict[str, Any] = {
         "B1": "Bot tactique local myope (optimise son propre rayon sans coordination sous paravent).",
         "B2": "Référence coopérative muette sous paravent (signalisation silencieuse réglementaire + prédiction des intentions alliées).",
         "B_COURSE": "Posture B2 orientée course rapide vers une victoire anticipée (Sommeil / Éveil).",
-        "B_PREPA": "Posture B2 orientée défense longue durée et préparation du Bilan au Tour 8.",
+        "B_PREPA": "Posture B2 orientée défense longue durée et préparation du Bilan au Tour 7.",
         "B2_OPEN": "Plafond théorique à paravents ouverts : même compétence tactique que B2 mais avec information parfaite entre joueurs (mesure le coût pur du secret sous paravent).",
         "B3": "Planificateur par recherche arborescente en information imparfaite (IS-MCTS / déterminisations) mesurant la profondeur stratégique exploitable.",
     },
@@ -108,17 +107,16 @@ _CORE_METRICS_DICTIONARY: dict[str, Any] = {
             "2es frappes sauvées grâce au Piège/Croc, Étouffement Rêves, Sabotages/Duels/Harcèlements et Repousse finale."
         ),
         "patron_autopsy": (
-            "Bilan comparé du Patron en Acte 2 (inspections T2–T5) vs Acte 3 (T6–T8 jumelé avec Abatteuse+Bulldozer sur la même colonne) : étouffements, pièges cassant les combos, percées, arbres et démontages."
+            "Bilan du Patron actif dès le Tour 1 dans le sac commun : tirages, double sanction (démontage de tuile + Coupe rase punitive) et neutralisations."
         ),
         "outcome_buckets": (
             "Profils contrastés entre parties à SURVIE_HAUTE (>= 45 % d'Arbres), ZONE_MEDIANE et EFFONDREMENT_0 (0 Arbre)."
         ),
     },
     "referentiel_multicritere": {
-        "referentiel_v90": "Audit complet des critères V8.1, postures B2/B_COURSE/B_PREPA, 5 ablations chirurgicales, 3 sondes §5 et Pré-Chantier Tuiles.",
+        "referentiel_v90": "Audit complet des critères V9.0, postures B2/B_COURSE/B_PREPA, 5 ablations chirurgicales, 6 sondes V9_S1..V9_S6 et Pré-Chantier Tuiles (Parade/Furtivité/Entraide).",
         "paravent_coordination": "Comparatif apparié CRN des 5 régimes d'information/coordination (A aveugle, C1_SILO, C1_PUBLIC, C2 référence muette, B paravents ouverts).",
         "strategic_agency": "Largeur de palette dans l'instant et influence individuelle sur parties jumelles à 7 boussoles stratégiques sur les 6 sièges.",
-        "forks": "Micro-forks causaux sans biais placebo aux Tours 2 et 3 (`C_prive`, `Delta_V`, corrélation CRN `rho_delta`).",
     },
 }
 
@@ -144,28 +142,27 @@ def _detect_analysis_questions(
     questions: list[str] = [
         (
             "Dresse d'abord une synthèse décisionnelle en français naturel de jeu de société "
-            "(avec intervalles de confiance à 95 % et distinction Horizon Édité vs Horizon Tour 8) "
-            "en croisant ces résultats avec les règles V8.1 jointes."
+            "(avec intervalles de confiance à 95 % et distinction Horizon Édité vs Horizon Tour 7) "
+            "en croisant ces résultats avec les règles V9.0 jointes."
         )
     ]
 
     if any(
         k in keys_present
-        for k in ("referentiel_v90", "paravent_coordination", "strategic_agency", "forks")
+        for k in ("referentiel_v90", "paravent_coordination", "strategic_agency")
     ):
         questions.extend(
             [
                 (
-                    "Évaluation multicritère V8.1 : évalue la tenue des critères de référence (survie éditée, "
-                    "CVaR_20 %, équilibre Sommeil/Éveil/Tour 8, taux d'effondrement, charge mentale, équité "
+                    "Évaluation multicritère V9.0 : évalue la tenue des critères de référence (survie éditée, "
+                    "CVaR_20 %, équilibre Éveil/Tour 7, taux d'effondrement, légèreté des gestes, équité "
                     "chiralité/6 Peuples), l'impact des postures (`B2`/`B_COURSE`/`B_PREPA`), les 5 ablations "
-                    "chirurgicales, les 3 sondes § 5 et les marges de manœuvre du Pré-Chantier Tuiles."
+                    "chirurgicales, les 6 sondes `V9_S1..V9_S6` et la matrice Pré-Chantier Tuiles (Parade/Furtivité/Entraide)."
                 ),
                 (
-                    "Coordination sous paravent, agentivité & micro-forks : vérifie la hiérarchie des 5 régimes "
-                    "(`A < C1_SILO < C1_PUBLIC < C2 < B`), la valeur de la signalisation silencieuse pure, la "
-                    "largeur de palette et le pouvoir d'orientation des 7 boussoles par Peuple, ainsi que "
-                    "l'intérêt décisionnel net mesuré par les micro-forks causaux Tours 2–3 (`C_prive`, `Delta_V`, `rho_delta`)."
+                    "Coordination sous paravent & agentivité : vérifie la hiérarchie des 5 régimes "
+                    "(`A < C1_SILO < C1_PUBLIC < C2 < B`), la valeur de la signalisation silencieuse pure, "
+                    "ainsi que la largeur de palette et le pouvoir d'orientation des 7 boussoles par Peuple."
                 ),
             ]
         )

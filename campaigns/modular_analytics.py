@@ -1,4 +1,4 @@
-"""Agrégateurs analytiques v6.4 : Tuiles à blanc, 2×2, Moteurs, 197 Assises, Audit B3 et Ockham.
+"""Agrégateurs analytiques V9.0 : Tuiles à blanc, carrés 2×2, Assises, Audit B3 et Ockham.
 
 100 % stdlib Python (compatible PyPy 3.11 et CPython 3.12, zéro dépendance tierce).
 Consomme directement les cellules pré-agrégées par les workers (`cell_table_rows` / DuckDB)
@@ -8,13 +8,11 @@ et produit des blocs structurés prêts pour les digests exécutifs et rapports 
 from __future__ import annotations
 
 import json
-import math
 from typing import Any
 
 from campaigns.modular_studies import (
     CANONICAL_15_EDGES,
     CANONICAL_30_TILES,
-    get_disjoint_motors,
 )
 from campaigns.ockham_and_traces import (
     RemarkableGameBookmark,
@@ -37,7 +35,6 @@ __all__ = (
     "build_b3_degenerate_audit",
     "build_modular_study_block",
     "build_ockham_decision_audit_from_rows",
-    "build_v64_forks_summary",
     "collect_remarkable_bookmarks_from_rows",
 )
 
@@ -126,7 +123,7 @@ def build_modular_study_block(
     *,
     preferred_bot: str | None = None,
 ) -> dict[str, Any] | None:
-    """Construit le bloc analytique complet d'une étude `tile_study` (Solo, LOO, L_syn, 2×2, Moteurs)."""
+    """Construit le bloc analytique complet d'une étude `tile_study` (Solo, LOO, L_syn, 2×2, Sous-ensembles)."""
     mod_meta = plan.get("modular_study_meta")
     if not isinstance(mod_meta, dict) or not cell_rows:
         return None
@@ -275,54 +272,6 @@ def build_modular_study_block(
         for ek, h_info in adj_ed.items():
             edges_2x2[ek]["p_holm_interaction"] = h_info.get("holm_adjusted_p")
 
-    # 3. Moteurs (seuls vs par ablation + synergie holistique si 5 moteurs disjoints présents)
-    motors_summary: dict[str, dict[str, Any]] = {}
-    motor_ids_seen: dict[str, list[str]] = {}
-    for vm in variants_meta:
-        role = str(vm.get("study_role", ""))
-        if role in ("motor_solo", "motor_ablation"):
-            m_id = str(vm.get("group_id", ""))
-            m_slots = list((vm.get("extra_meta") or {}).get("motor_slots") or vm.get("target_slots") or [])
-            if m_id:
-                motor_ids_seen[m_id] = m_slots
-
-    for m_id, m_slots in motor_ids_seen.items():
-        r_ms = _rows_for_active(tuple(m_slots))
-        r_ma = _rows_for_active(tuple(s for s in CANONICAL_30_TILES if s not in set(m_slots)))
-        m_entry: dict[str, Any] = {"motor_id": m_id, "slots": m_slots, "n_slots": len(m_slots)}
-        if r_ms and rows_neutre:
-            st_ms = _cluster_paired_diff(r_ms, rows_neutre)
-            if st_ms is not None:
-                m_entry["delta_solo"] = st_ms["delta"]
-                m_entry["ci95_solo"] = st_ms["ci95"]
-                m_entry["p_solo"] = st_ms["p_value"]
-        if r_ma and rows_active:
-            st_ma = _cluster_paired_diff(rows_active, r_ma)
-            if st_ma is not None:
-                m_entry["delta_ablation"] = st_ma["delta"]
-                m_entry["ci95_ablation"] = st_ma["ci95"]
-                m_entry["p_ablation"] = st_ma["p_value"]
-        if "delta_solo" in m_entry and "delta_ablation" in m_entry:
-            m_entry["synergy_inter_motors"] = round(
-                float(m_entry["delta_ablation"]) - float(m_entry["delta_solo"]), 5
-            )
-        motors_summary[m_id] = m_entry
-
-    holistic_synergy: dict[str, Any] | None = None
-    disjoint_keys = list(get_disjoint_motors().keys())
-    if (
-        rows_active
-        and rows_neutre
-        and all(k in motors_summary and "delta_solo" in motors_summary[k] for k in disjoint_keys)
-    ):
-        st_tot = _cluster_paired_diff(rows_active, rows_neutre)
-        if st_tot is not None:
-            sum_solos = sum(float(motors_summary[k]["delta_solo"]) for k in disjoint_keys)
-            holistic_synergy = {
-                "total_ecosystem_gain": st_tot["delta"],
-                "sum_5_disjoint_motors_solo": round(sum_solos, 5),
-                "holistic_interaction": round(float(st_tot["delta"]) - sum_solos, 5),
-            }
 
     # 4. Sous-ensembles / variantes personnalisées
     subsets_summary: dict[str, dict[str, Any]] = {}
@@ -360,11 +309,8 @@ def build_modular_study_block(
         "baseline_all_active_ratio": _weighted_mean_of_variant(rows_active) if rows_active else None,
         "solo_vs_ecosystem": solo_vs_eco,
         "edges_2x2": edges_2x2,
-        "motors_summary": motors_summary,
         "subsets_summary": subsets_summary,
     }
-    if holistic_synergy is not None:
-        out["holistic_synergy"] = holistic_synergy
     return out
 
 
@@ -598,7 +544,7 @@ def build_b3_degenerate_audit(
                 score_arbres=round(best_game_m3 * n_pl_b3 * trees_per_ray_b3),
                 ratio_arbres=round(best_game_m3, 4),
                 cause_fin="B3_VS_B2_OUTLIER",
-                tour_fin=8,
+                tour_fin=7,
                 assise_key=ak,
                 coordonnateur_initial=best_rep_id % n_pl_b3,
                 note=(
@@ -606,9 +552,6 @@ def build_b3_degenerate_audit(
                     f"partie rep={best_rep_id}: B3={best_game_m3*100:.1f}% vs B2={best_game_m2*100:.1f}%"
                 ),
                 profil_piste=prof_piste_b3,
-                bonus_draw_mode=str(r3.get("bonus_draw_mode") or "V8_ACT12_1_ACT3_2"),
-                repousse_mode=str(r3.get("repousse_mode") or "FREE_6_1"),
-                charge_mode=str(r3.get("charge_mode") or "CHARGE_V7_0"),
             )
 
     st_fmt = _format_cluster_ci_stats(paired_diff_cluster_ci95(diffs_by_cluster))
@@ -645,60 +588,6 @@ def build_b3_degenerate_audit(
         top_bm,
     )
 
-
-def build_v64_forks_summary(fork_row: dict[str, Any]) -> dict[str, Any]:
-    """Formate l'ensemble des métriques de micro-forks causaux v6.4 & v6.5 (moyenne, SD, IC95)."""
-    specs: tuple[tuple[str, str, str, str], ...] = (
-        ("2_1_b2_vs_b0", "fork_2_1_anchors", "sum_delta_v_2_1_b2_vs_b0", "sum_sq_delta_v_2_1_b2_vs_b0"),
-        ("2_1_reve", "fork_2_1_reve_anchors", "sum_delta_v_2_1_reve", "sum_sq_delta_v_2_1_reve"),
-        ("2_2_negociation", "fork_anchors", "sum_delta_v_neg", "sum_sq_delta_v_neg"),
-        ("furt_rive_piege", "fork_furt_rp_anchors", "sum_delta_v_furt_rp", "sum_sq_delta_v_furt_rp"),
-        ("furt_rive_sabotage", "fork_furt_rs_anchors", "sum_delta_v_furt_rs", "sum_sq_delta_v_furt_rs"),
-        ("furt_sentinelle", "fork_furt_sent_anchors", "sum_delta_v_furt_sent", "sum_sq_delta_v_furt_sent"),
-        ("4_1_pose_piege", "fork_4_1_piege_anchors", "sum_delta_v_4_1_piege", "sum_sq_delta_v_4_1_piege"),
-        ("6_1_enracinement", "fork_6_1_enrac_anchors", "sum_delta_v_6_1_enrac", "sum_sq_delta_v_6_1_enrac"),
-        ("eveil_a_plus_1", "fork_eveil_anchors", "sum_delta_v_eveil_vs_survival", "sum_sq_delta_v_eveil_vs_survival"),
-        ("2_2_gardien_pari", "fork_2_2_gpari_anchors", "sum_delta_v_2_2_gpari", "sum_sq_delta_v_2_2_gpari"),
-        ("2_1_chaman_chosen_vs_alt", "fork_2_1_chaman_anchors", "sum_delta_v_2_1_chaman_chosen", "sum_sq_delta_v_2_1_chaman_chosen"),
-        ("2_1_chaman_tambour_minus_chant", "fork_2_1_chaman_anchors", "sum_delta_v_2_1_chaman_tmc", "sum_sq_delta_v_2_1_chaman_tmc"),
-        ("alteration", "fork_alteration_anchors", "sum_delta_v_alteration", "sum_sq_delta_v_alteration"),
-        ("3_1_gardien_icone", "fork_3_1_gicon_anchors", "sum_delta_v_3_1_gicon", "sum_sq_delta_v_3_1_gicon"),
-        # Extensions v6.5 (tactiques atomiques)
-        ("v65_parade_derriere_charge_parry_minus_concede", "fork_v65_derriere_anchors", "sum_delta_v_v65_derriere_pmc", "sum_sq_delta_v_v65_derriere_pmc"),
-        ("v65_parade_derriere_charge_chosen_vs_alt", "fork_v65_derriere_anchors", "sum_delta_v_v65_derriere_ch", "sum_sq_delta_v_v65_derriere_ch"),
-        ("v65_sabotage_chosen_vs_alt", "fork_v65_sabotage_anchors", "sum_delta_v_v65_sabotage_ch", "sum_sq_delta_v_v65_sabotage_ch"),
-        ("v65_sabotage_refroidir_minus_reculer", "fork_v65_sabotage_anchors", "sum_delta_v_v65_sabotage_rmr", "sum_sq_delta_v_v65_sabotage_rmr"),
-        ("v65_oiseau_de_chosen_vs_alt", "fork_v65_oiseau_de_anchors", "sum_delta_v_v65_oiseau_de", "sum_sq_delta_v_v65_oiseau_de"),
-        ("v65_oiseau_de_libre_vs_min", "fork_v65_oiseau_de_min_anchors", "sum_delta_v_v65_oiseau_de_min", "sum_sq_delta_v_v65_oiseau_de_min"),
-        ("v65_oiseau_perchoir_orientation", "fork_v65_perch_orient_anchors", "sum_delta_v_v65_perch_orient", "sum_sq_delta_v_v65_perch_orient"),
-        ("v65_oiseau_perchoir_vs_none", "fork_v65_perch_none_anchors", "sum_delta_v_v65_perch_none", "sum_sq_delta_v_v65_perch_none"),
-        ("v65_bug_devant_deviate_minus_pass", "fork_v65_bug_devant_anchors", "sum_delta_v_v65_bug_devant_dmp", "sum_sq_delta_v_v65_bug_devant_dmp"),
-        ("v65_bug_devant_chosen_vs_alt", "fork_v65_bug_devant_anchors", "sum_delta_v_v65_bug_devant_ch", "sum_sq_delta_v_v65_bug_devant_ch"),
-        ("v65_bug_any_vs_pass", "fork_v65_bug_any_anchors", "sum_delta_v_v65_bug_any", "sum_sq_delta_v_v65_bug_any"),
-        ("v65_duel_pose_defi", "fork_v65_duel_pose_anchors", "sum_delta_v_v65_duel_pose", "sum_sq_delta_v_v65_duel_pose"),
-        ("v65_duel_territoire_tenu", "fork_v65_duel_tenu_anchors", "sum_delta_v_v65_duel_tenu", "sum_sq_delta_v_v65_duel_tenu"),
-        ("v65_reve_rang1_defend", "fork_v65_reve1_anchors", "sum_delta_v_v65_reve1", "sum_sq_delta_v_v65_reve1"),
-        ("v65_sommeil_marche_step2", "fork_v65_sommeil_marche_anchors", "sum_delta_v_v65_sommeil_marche", "sum_sq_delta_v_v65_sommeil_marche"),
-        ("v65_sommeil_marche_delta_sommeil_prob", "fork_v65_sommeil_marche_anchors", "sum_delta_som_v65_sommeil_marche", "sum_sq_delta_som_v65_sommeil_marche"),
-    )
-    out: dict[str, Any] = {}
-    for label, col_n, col_s, col_sq in specs:
-        n_a = int(fork_row.get(col_n) or 0)
-        if n_a <= 0:
-            continue
-        s_v = float(fork_row.get(col_s) or 0.0)
-        sq_v = float(fork_row.get(col_sq) or 0.0)
-        mean_v = s_v / float(n_a)
-        var = max(0.0, (sq_v - (s_v * s_v) / n_a) / (n_a - 1)) if n_a >= 2 else 0.0
-        sd_v = math.sqrt(var)
-        ci_half = round(1.96 * math.sqrt(var / n_a), 5) if n_a >= 2 else None
-        out[label] = {
-            "n_anchors": n_a,
-            "mean_delta_v": round(mean_v, 5),
-            "sd_delta_v": round(sd_v, 5),
-            "ci95_half": ci_half,
-        }
-    return out
 
 
 def _safe_json_loads(raw: Any) -> Any:

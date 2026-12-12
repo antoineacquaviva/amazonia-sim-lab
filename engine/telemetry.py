@@ -54,9 +54,6 @@ from engine.state import (
 
 __all__ = (
     "DEFENSE_ATTRIBUTION_FIELDS",
-    "DILEMMA_CHOICE_FIELDS",
-    "OCKHAM_COUNT_FIELDS",
-    "REVEIL_ANATOMY_FIELDS",
     "EditedHorizonSnapshot",
     "TelemetryProtocol",
     "TelemetrySummary",
@@ -78,153 +75,6 @@ DEFENSE_ATTRIBUTION_FIELDS: tuple[str, ...] = (
     "da_arbres_repousse_finale",
 )
 
-OCKHAM_COUNT_FIELDS: tuple[str, ...] = (
-    "ok_furt_orphan_pawns",
-    "ok_furt_failed_binomes",
-    "ok_pieges_placed",
-    "ok_pieges_triggered",
-    "ok_pieges_unused_end",
-    "ok_pont_routier_jumps",
-    "ok_routes_created",
-    "ok_repli_bordure",
-    "ok_repli_coeur_exception",
-    "ok_retrait_definitif_machine",
-    "ok_abatteuse_ratissage_0_arbre",
-    "ok_contact_nid_renvois",
-    "ok_contact_nid_insectes_perdus",
-    "ok_penurie_cartes_machine",
-    "ok_charge_activations",
-    "ok_charge_zero_gain",
-    "ok_charge_zero_gain_parried",
-    "ok_charge_zero_gain_barren",
-    "ok_ratissage_entries_6_3",
-    "ok_ratissage_activations",
-    "ok_sabotage_acquired",
-    "ok_sabotage_unrevealed_end",
-    "ok_mig_moves",
-    "ok_mig_wasted_end",
-    "ok_bugs_unused_end",
-    "ok_colonie_unused_end",
-    "ok_insectes_foret_unused_end",
-    "ok_bouclier_saves",
-    "ok_gardien_return_lisiere",
-    "ok_gardien_face2_upgrades",
-    "ok_cascade_case4_openings",
-    "ok_cascade_second_pass_sweeps",
-    "ok_tour8_blocked_sommeil",
-    "ok_tour8_blocked_eveil",
-    "ok_liberation_batisseur_3j",
-    "ok_def1_global_fallback",
-    "ok_impasse_totale",
-)
-
-DILEMMA_CHOICE_FIELDS: tuple[str, ...] = (
-    "dil_bug_passer",
-    "dil_bug_minus",
-    "dil_bug_plus",
-    "dil_mig_stay",
-    "dil_mig_foret",
-    "dil_mig_bug",
-    "dil_mig_colonie",
-    "dil_def1_foret",
-    "dil_def1_lisiere",
-    "dil_def1_furtivite",
-    "dil_def1_reve",
-    "dil_def2_foret",
-    "dil_def2_lisiere",
-    "dil_def2_furtivite",
-    "dil_def2_reve",
-    "dil_def2_gardien",
-    "dil_step2_turns_with_move",
-    "dil_step2_turns_zero_move",
-    "dil_ordre_constr_3_1",
-    "dil_ordre_nid_4_2",
-    "dil_ordre_att_5_1",
-    "dil_ordre_rat_5_2",
-    "dil_gardien_c1",
-    "dil_gardien_c2",
-    "dil_gardien_c3",
-    "dil_gardien_c4",
-    "dil_gardien_c5",
-    "dil_gardien_c6",
-)
-
-REVEIL_ANATOMY_FIELDS: tuple[str, ...] = (
-    "rs_count",
-    "rs_tour",
-    "rs_ratio_arbres_bp",
-    "rs_t1",
-    "rs_t2",
-    "rs_t3",
-    "rs_t4",
-    "rs_t5",
-    "rs_t6",
-    "rs_t7",
-    "rs_t8",
-    "rs_def_gardien",
-    "rs_def_parade",
-    "rs_def_resonance",
-    "rs_def_other_cases",
-    "rs_distinct_gardiens_bet",
-    "rs_def_reve",
-    "rs_def1_foret",
-    "rs_def2_foret",
-    "rs_def_furtivite",
-    "rs_def_lisiere",
-    "rs_cards_sabotage",
-    "rs_cards_none",
-    "rs_cards_machine",
-    "rs_cancelled_reve",
-    "rs_bound_tactique",
-    "rs_ratissage_active",
-    "rs_machines_retired",
-    "rs_machines_attacked",
-    "rs_reves_on_track",
-    "rs_reves_opened",
-    "rs_trig1_lit",
-    "rs_trig2_lit",
-    "rs_trig3_lit",
-    "rs_trig4_lit",
-    "rs_trig5_lit",
-    "rs_trig6_lit",
-    "rs_sabotage_in_deck",
-    "rs_strikes",
-    "rs_pre_insects",
-    "rs_pre_pieges",
-    "rs_insects_spent",
-    "rs_pieges_triggered",
-    "rs_cat_zero_strikes",
-    "rs_cat_piege",
-    "rs_cat_insects_no_piege",
-    "rs_cat_pure_def_or_empty",
-    "rf_count",
-    "rf_tour",
-    "rf_def_gardien",
-    "rf_def_parade",
-    "rf_def_resonance",
-    "rf_def_other_cases",
-    "rf_distinct_gardiens_bet",
-    "rf_def_reve",
-    "rf_def1_foret",
-    "rf_def2_foret",
-    "rf_cards_sabotage",
-    "rf_cancelled_reve",
-    "rf_bound_tactique",
-    "rf_ratissage_active",
-    "rf_machines_attacked",
-    "rf_strikes",
-    "rf_insects_spent",
-    "rf_pieges_triggered",
-    "rf_reves_on_track",
-    "rf_reves_opened",
-    "rf_trig1_lit",
-    "rf_trig2_lit",
-    "rf_trig3_lit",
-    "rf_trig4_lit",
-    "rf_trig5_lit",
-    "rf_trig6_lit",
-    "rf_sabotage_in_deck",
-)
 
 
 def count_active_transient_modifiers(_state: GameState) -> int:
@@ -745,78 +595,10 @@ class TelemetrySummary(NamedTuple):
     act1_reached: int = 0
     power_tokens_end_game: int = 0
     ok_furt_orphan_pawns: int = 0
-    ok_furt_failed_binomes: int = 0
     ok_pieges_placed: int = 0
     ok_pieges_triggered: int = 0
-    ok_pieges_unused_end: int = 0
-    ok_pont_routier_jumps: int = 0
-    ok_routes_created: int = 0
-    ok_repli_bordure: int = 0
-    ok_repli_coeur_exception: int = 0
-    ok_retrait_definitif_machine: int = 0
-    ok_abatteuse_ratissage_0_arbre: int = 0
-    ok_contact_nid_renvois: int = 0
-    ok_contact_nid_insectes_perdus: int = 0
-    ok_penurie_cartes_machine: int = 0
-    ok_charge_activations: int = 0
-    ok_charge_zero_gain: int = 0
-    ok_charge_zero_gain_parried: int = 0
-    ok_charge_zero_gain_barren: int = 0
-    ok_ratissage_entries_6_3: int = 0
-    ok_ratissage_activations: int = 0
-    ok_sabotage_acquired: int = 0
-    ok_sabotage_unrevealed_end: int = 0
-    ok_mig_moves: int = 0
-    ok_mig_wasted_end: int = 0
-    ok_bugs_unused_end: int = 0
-    ok_colonie_unused_end: int = 0
     ok_insectes_foret_unused_end: int = 0
-    ok_bouclier_saves: int = 0
-    ok_gardien_return_lisiere: int = 0
-    ok_gardien_face2_upgrades: int = 0
-    ok_cascade_case4_openings: int = 0
-    ok_cascade_second_pass_sweeps: int = 0
-    ok_tour8_blocked_sommeil: int = 0
-    ok_tour8_blocked_eveil: int = 0
-    ok_liberation_batisseur_3j: int = 0
-    ok_def1_global_fallback: int = 0
-    ok_impasse_totale: int = 0
-    dil_bug_passer: int = 0
-    dil_bug_minus: int = 0
-    dil_bug_plus: int = 0
-    dil_mig_stay: int = 0
-    dil_mig_foret: int = 0
-    dil_mig_bug: int = 0
-    dil_mig_colonie: int = 0
-    dil_def1_foret: int = 0
-    dil_def1_lisiere: int = 0
-    dil_def1_furtivite: int = 0
-    dil_def1_reve: int = 0
-    dil_def2_foret: int = 0
-    dil_def2_lisiere: int = 0
-    dil_def2_furtivite: int = 0
-    dil_def2_reve: int = 0
-    dil_def2_gardien: int = 0
-    dil_step2_turns_with_move: int = 0
-    dil_step2_turns_zero_move: int = 0
-    dil_ordre_constr_3_1: int = 0
-    dil_ordre_nid_4_2: int = 0
-    dil_ordre_att_5_1: int = 0
-    dil_ordre_rat_5_2: int = 0
-    dil_gardien_c1: int = 0
-    dil_gardien_c2: int = 0
-    dil_gardien_c3: int = 0
-    dil_gardien_c4: int = 0
-    dil_gardien_c5: int = 0
-    dil_gardien_c6: int = 0
     tile_activations: tuple[tuple[str, int], ...] = ()
-    rs_count: int = 0
-    rf_count: int = 0
-
-    def __getattr__(self, name: str) -> Any:
-        if name in REVEIL_ANATOMY_FIELDS:
-            return 0
-        raise AttributeError(name)
 
 
 @dataclass
