@@ -31,28 +31,20 @@
       "**/*.gif",
       "**/*.webp",
       "**/*.ico",
-      "**/*illustrations*.js",
       "**/results/**",
       "**/outputs/**",
       "**/logs/**",
       "**/benchmarks/**",
       "**/snapshots/**",
       "**/digests/**",
+      "**/digests_executifs/**",
       "**/digest_*.json",
       "**/traces/**",
       "**/rapports/**",
       "**/exports_ia/**",
-      "**/PACK_ANALYSE_IA*",
-      "**/probes_*/**",
-      "**/sonde*.json",
-      "**/canon_unique_*.json",
       "**/reference_trajectories*.json",
-      "archive/**",
-      "**/panels/panel_*.json",
-      "**/COMPARATIF_*.md",
-      "docs/panel_canon_*.md",
-      "**/catalog_v*.json",
-      "**/spec_formelle_v*.json"
+      "docs/panel_canon_v9_0.md",
+      "data/spec_bundle_v9_0.json"
     ]
   }
 }
