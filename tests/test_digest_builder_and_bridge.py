@@ -22,7 +22,7 @@ from scripts_cloud.publish_digest import (
 )
 
 
-def test_canonical_v6_2_active_core_rules() -> None:
+def test_canonical_v9_0_active_core_rules() -> None:
     core = build_active_core_rules()
     assert core["version"] == "9.0.0"
     assert "studio_sha256" not in core

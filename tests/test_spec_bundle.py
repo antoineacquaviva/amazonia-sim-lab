@@ -1,4 +1,4 @@
-"""Tests de validation du contrat exécutable spec_bundle_v6_0.json compilé depuis le SSOT v6.2."""
+"""Tests de validation du contrat exécutable spec_bundle_v9_0.json compilé depuis le SSOT v6.2."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pathlib import Path
 from scripts.build_runtime_bundle import RES_VOCAB, TRIG_VOCAB
 
 ROOT = Path(__file__).resolve().parent.parent
-BUNDLE_PATH = ROOT / "data" / "spec_bundle_v6_0.json"
+BUNDLE_PATH = ROOT / "data" / "spec_bundle_v9_0.json"
 
 VALID_ROLES = {"PRODUCTEUR", "CONSOMMATEUR", "MODULATEUR", "CONTROLE", "CATALYSEUR"}
 VALID_PORTEES = {"LOCAL_RAYON", "LISIERES_ADJACENTES", "GLOBAL_PLATEAU", "PISTE_TACTIQUES"}
@@ -16,11 +16,11 @@ ALLOWED_TOKENS = RES_VOCAB | TRIG_VOCAB
 
 
 def test_spec_bundle_structure_and_counts() -> None:
-    assert BUNDLE_PATH.exists(), "data/spec_bundle_v6_0.json manquant"
+    assert BUNDLE_PATH.exists(), "data/spec_bundle_v9_0.json manquant"
     bundle = json.loads(BUNDLE_PATH.read_text(encoding="utf-8"))
 
     assert bundle["meta"]["schema_version"] == "9.0.0"
-    assert bundle["meta"]["source_studio_version"] == "v9.0"
+    assert bundle["meta"]["source_version"] == "v9.0"
     assert len(bundle["chassis_axes"]) == 5
     piste_ax = next(ax for ax in bundle["chassis_axes"] if ax["key"] == "Piste_Fumee_Cigare")
     assert piste_ax["defaultVal"] == "FUMEE_CIGARE_V9_EVOLUTIVE"

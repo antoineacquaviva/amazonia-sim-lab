@@ -36,7 +36,7 @@ from bots.belief_and_ticks import (
     make_blind_observation,
     order_seats_by_tick_and_urgency,
     resolve_step2_full_with_ticks,
-    resolve_v8_strike_target_obs,
+    resolve_strike_target_obs,
 )
 from bots.heuristic_engine import (
     BotB2,
@@ -395,13 +395,13 @@ def _extract_turn_paravent_threats(
             pos_m, st_m, _ = state.get_machine_pos_status(r_m, mt_m)
             if st_m != MACHINE_STATUS_NORMAL or pos_m <= 0:
                 continue
-            is_alt_v81 = state.has_machine_alteration(r_m, mt_m)
+            is_altered = state.has_machine_alteration(r_m, mt_m)
             on_reve = state.get_reve_num_at_col(rk) > 0
             adv_col = (
                 v9_tactic_advances_towards_heart(state.v9_active_col_tactic(rk))
             )
-            adv = 0 if is_alt_v81 else (1 if adv_col else 0)
-            res_strike = resolve_v8_strike_target_obs(obs_pub, cfg, r_m, pos_m, rk, m_type=mt_m)
+            adv = 0 if is_altered else (1 if adv_col else 0)
+            res_strike = resolve_strike_target_obs(obs_pub, cfg, r_m, pos_m, rk, m_type=mt_m)
             targets_info: list[tuple[int, int, int, bool]] = []
             strike_ray = r_m
             if res_strike is not None:

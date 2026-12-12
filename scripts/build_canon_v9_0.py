@@ -21,13 +21,13 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.audit_394_v8 import audit_tiles_catalog_394_v8
-from scripts.tiles_v6_3_schema import (
+from scripts.audit_394 import audit_tiles_catalog_394
+from scripts.tiles_schema import (
     A0_AUTONOMOUS_SLOTS,
     DECLENCHEUR_V9_TO_SLOTS,
     DEFAULT_REFERENTIEL_PICTOGRAMMES_V9_0,
     I_LISIERE_SLOTS,
-    LOCKED_GARDIEN_CASTING_V7_0,
+    LOCKED_GARDIEN_CASTING,
     SLOTS_BY_ID,
     SLOTS_SPEC_30,
     V9_0_CONTRACT_PATH,
@@ -37,7 +37,7 @@ from scripts.tiles_v6_3_schema import (
 OUT_MD_PATH = ROOT / "docs" / "panel_canon_v9_0.md"
 
 # Symétrie exacte des versos Repousse ([1, 1, 1+1, 1+1, 2] par Peuple = 8 arbres gouvernés / 8 potentiels)
-REPOUSSE_MOTIFS_V8: dict[str, str] = {
+REPOUSSE_MOTIFS: dict[str, str] = {
     "G1": "[2]",
     "G2": "[1]",
     "G3": "[1+1]",
@@ -70,7 +70,7 @@ REPOUSSE_MOTIFS_V8: dict[str, str] = {
     "M5": "[2]",
 }
 
-REVE_THEMES_V8_BLANC: dict[str, str] = {
+REVE_THEMES_BLANC: dict[str, str] = {
     "R1": "La Liane des Esprits",
     "R2": "La Samaúma",
     "R3": "Le Chamane-Jaguar",
@@ -83,7 +83,7 @@ REVE_THEMES_V8_BLANC: dict[str, str] = {
     "R10": "La Rivière des lucioles",
 }
 
-NID_THEMES_V8_BLANC: dict[str, str] = {
+NID_THEMES_BLANC: dict[str, str] = {
     "M1": "La Castanheira",
     "M2": "L’Entonnoir des Fourmis-lions",
     "M3": "Le Bivouac des Légionnaires",
@@ -137,13 +137,13 @@ def build_canon_v9_0_blanc_document() -> dict[str, Any]:
             "origine": SLOTS_BY_ID[sid][1],
             "voisin": SLOTS_BY_ID[sid][2],
         }
-        for sid, animal in LOCKED_GARDIEN_CASTING_V7_0.items()
+        for sid, animal in LOCKED_GARDIEN_CASTING.items()
     }
 
     tuiles_out: dict[str, Any] = {}
 
     for sid, fam, orig, vois, alias in SLOTS_SPEC_30:
-        motif = REPOUSSE_MOTIFS_V8[sid]
+        motif = REPOUSSE_MOTIFS[sid]
         vr = _repousse(motif, orig, vois)
         roles: list[str] = ["NEUTRE_BLANC"]
         if sid in A0_AUTONOMOUS_SLOTS:
@@ -153,7 +153,7 @@ def build_canon_v9_0_blanc_document() -> dict[str, Any]:
             tags.append("INSECTES")
 
         if fam == "GARDIEN":
-            nom_base = LOCKED_GARDIEN_CASTING_V7_0[sid]
+            nom_base = LOCKED_GARDIEN_CASTING[sid]
             trig = GARDIEN_PRINTED_TRIGGER_V9_BLANC[sid]
             icones_h: list[str] | None = [trig]
             cablage: list[int] | None = list(DECLENCHEUR_V9_TO_SLOTS[trig])
@@ -179,7 +179,7 @@ def build_canon_v9_0_blanc_document() -> dict[str, Any]:
             entrees_plancher = ["ARBRE", "SOUCHE"]
             sorties = ["REPOUSSE"]
         elif fam == "REVE":
-            nom_base = REVE_THEMES_V8_BLANC[sid]
+            nom_base = REVE_THEMES_BLANC[sid]
             icones_h = None
             cablage = None
             cycle = "SIMPLE_CONTINU"
@@ -201,7 +201,7 @@ def build_canon_v9_0_blanc_document() -> dict[str, Any]:
             entrees_plancher = ["POSITION_REVE", "SOUCHE"]
             sorties = ["ANNULATION", "REPOUSSE"]
         else:
-            nom_base = NID_THEMES_V8_BLANC[sid]
+            nom_base = NID_THEMES_BLANC[sid]
             icones_h = None
             cablage = None
             cycle = "SIMPLE_CONTINU"
@@ -337,7 +337,7 @@ def build_canon_v9_0_blanc_document() -> dict[str, Any]:
     errs = validate_tiles_canon_v9_0(doc, strict=True)
     if errs:
         raise RuntimeError("Validation tiles_canon_v9_0 échouée :\n" + "\n".join(errs))
-    audit_rep = audit_tiles_catalog_394_v8(doc, include_nid_joker=False)
+    audit_rep = audit_tiles_catalog_394(doc, include_nid_joker=False)
     if audit_rep["verdict_global"] != "OK":
         raise RuntimeError("Audit 394 V9.0 échoué :\n" + "\n".join(audit_rep["errors"]))
     doc["rapport_audit_394"] = audit_rep

@@ -276,8 +276,8 @@ def reconstruct_state_from_trace_record(record: HumanDecisionRecord) -> GameStat
         "v90_reptiles_3_pieges",
         "v90_disable_sabotage_sac",
         "v90_patron_no_coupe_rase",
-        "v81_machines_start_p3_p4",
-        "v81_machines_start_p1_p2",
+        "v90_machines_start_p3_p4",
+        "v90_machines_start_p1_p2",
     ):
         if flag_k in c_raw:
             cfg_kwargs[flag_k] = bool(c_raw[flag_k])
@@ -450,8 +450,8 @@ def record_human_decision_from_state(
         "v90_reptiles_3_pieges",
         "v90_disable_sabotage_sac",
         "v90_patron_no_coupe_rase",
-        "v81_machines_start_p3_p4",
-        "v81_machines_start_p1_p2",
+        "v90_machines_start_p3_p4",
+        "v90_machines_start_p1_p2",
     ):
         if getattr(cfg, flag_k, False):
             cfg_serialized[flag_k] = True

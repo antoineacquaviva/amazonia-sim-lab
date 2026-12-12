@@ -1,15 +1,15 @@
 """Référentiel d'Évaluation & Protocole d'Audit d'Amazonia V8 (Cœur Complet Scellé C1–C6, 394 assises orientées).
 
 Implémente en stdlib Python 3.11 pure (compatible PyPy 3.11 Cloud Worker & CPython 3.12 local, zéro dépendance tierce, zéro API LLM) :
-1. `run_referentiel_v80_unit_pass` : exécuteur d'unité worker en Double Horizon systématique (`continue_after_early_victory=True`),
+1. `run_referentiel_v90_unit_pass` : exécuteur d'unité worker en Double Horizon systématique (`continue_after_early_victory=True`),
    combinant la passe principale `B2` (avec vérification `M11.1` à chaque pas et capteur `M11.2` constant vs référence V7.4 `669`),
    les postures `B_Course` et `B_Prepa`, l'échelle `B0 < B1 < B2 <= B3`, les ablations chirurgicales CRN (`AVEUGLE`, `OMNISCIENT`,
    `SILO`, `FIGE`, `MYOPE_SOUCHES`), les 3 sondes rapides § 5 (`A_Duel_EntreeSeule`, `A_Croc_2Def`, `A_Sans_Ralliement`),
    et les capteurs d'ingénierie Pré-Chantier Tuiles (spectre des 6 icônes + bilan des 30 emplacements neutres `G1..M5`).
-2. `summarize_referentiel_v80_from_db_rows` : agrégateur multi-assises avec IC95 bootstrap par assise orientée (zéro `POINT_ONLY`),
+2. `summarize_referentiel_v90_from_db_rows` : agrégateur multi-assises avec IC95 bootstrap par assise orientée (zéro `POINT_ONLY`),
    écart chiral sur les 197 paires `(DIRECT, MIROIR)`, valeurs de Shapley exactes `M4.1` à `N` fixé, tableau T1–T4 pour `V8.1` (§ 6),
    et Dossier d'Ingénierie Pré-Chantier Tuiles.
-3. `compact_referentiel_v80_for_executive_digest` (`< 35 Ko`) & `render_referentiel_v80_markdown_sections`.
+3. `compact_referentiel_v90_for_executive_digest` (`< 35 Ko`) & `render_referentiel_v90_markdown_sections`.
 """
 
 from __future__ import annotations
@@ -69,13 +69,13 @@ from engine.telemetry import TelemetryTracker
 
 __all__ = (
     "V74_BASELINE_GESTURES_PER_GAME",
-    "ReferentielV80Config",
-    "compact_referentiel_v80_for_executive_digest",
-    "estimate_referentiel_v80_extra_games_for_unit",
-    "parse_referentiel_v80_config",
-    "render_referentiel_v80_markdown_sections",
-    "run_referentiel_v80_unit_pass",
-    "summarize_referentiel_v80_from_db_rows",
+    "ReferentielV90Config",
+    "compact_referentiel_v90_for_executive_digest",
+    "estimate_referentiel_v90_extra_games_for_unit",
+    "parse_referentiel_v90_config",
+    "render_referentiel_v90_markdown_sections",
+    "run_referentiel_v90_unit_pass",
+    "summarize_referentiel_v90_from_db_rows",
 )
 
 V74_BASELINE_GESTURES_PER_GAME: float = 669.0
@@ -85,12 +85,12 @@ V9_TRIGGERS_ORDER: tuple[str, ...] = ("PARADE", "FURTIVITE", "ENTRAIDE")
 V9_PROBES_ORDER: tuple[tuple[str, str, str], ...] = (
     (
         "V9_S1_DEPART_AVANCE_P3_P4",
-        "v81_machines_start_p3_p4",
+        "v90_machines_start_p3_p4",
         "Départ avancé (Bulldozer p=3, Abatteuse p=4)",
     ),
     (
         "V9_S2_DEPART_RECULE_P1_P2",
-        "v81_machines_start_p1_p2",
+        "v90_machines_start_p1_p2",
         "Départ reculé (Bulldozer p=1, Abatteuse p=2)",
     ),
     (
@@ -121,7 +121,7 @@ for _ek, (_t0, _t1) in MATRICE_PAIRES.items():
     _p_l, _p_r = _ek.split("_")
     _SLOT_EDGE_PAIR[_t0] = f"{_p_l}>{_p_r}"
 
-_SURGICAL_SWITCHES_V80: tuple[str, ...] = (
+_SURGICAL_SWITCHES: tuple[str, ...] = (
     "AVEUGLE",
     "OMNISCIENT",
     "SILO",
@@ -131,7 +131,7 @@ _SURGICAL_SWITCHES_V80: tuple[str, ...] = (
 
 
 @dataclass(frozen=True, slots=True)
-class ReferentielV80Config:
+class ReferentielV90Config:
     """Configuration du protocole d'audit V8.0 (`C1–C6` + 3 sondes § 5 + Pré-Chantier Tuiles)."""
 
     enabled: bool = False
@@ -162,15 +162,15 @@ class ReferentielV80Config:
         }
 
 
-def parse_referentiel_v80_config(raw: Any) -> ReferentielV80Config:
-    """Valide et normalise le bloc JSON `referentiel_v80` d'un manifeste."""
+def parse_referentiel_v90_config(raw: Any) -> ReferentielV90Config:
+    """Valide et normalise le bloc JSON `referentiel_v90` d'un manifeste."""
     if raw is None or raw is False:
-        return ReferentielV80Config(enabled=False)
+        return ReferentielV90Config(enabled=False)
     if raw is True:
-        return ReferentielV80Config(enabled=True)
+        return ReferentielV90Config(enabled=True)
     if not isinstance(raw, dict):
-        raise TypeError("referentiel_v80 doit être un booléen ou un objet JSON.")
-    return ReferentielV80Config(
+        raise TypeError("referentiel_v90 doit être un booléen ou un objet JSON.")
+    return ReferentielV90Config(
         enabled=bool(raw.get("enabled", True)),
         include_postures=bool(raw.get("include_postures", True)),
         include_surgical_ablations=bool(raw.get("include_surgical_ablations", True)),
@@ -187,10 +187,10 @@ def parse_referentiel_v80_config(raw: Any) -> ReferentielV80Config:
     )
 
 
-def estimate_referentiel_v80_extra_games_for_unit(unit: dict[str, Any]) -> int:
-    """Estime le volume de parties appariées additionnelles exécutées par une unité `referentiel_v80`."""
-    raw = unit.get("referentiel_v80")
-    cfg = parse_referentiel_v80_config(raw)
+def estimate_referentiel_v90_extra_games_for_unit(unit: dict[str, Any]) -> int:
+    """Estime le volume de parties appariées additionnelles exécutées par une unité `referentiel_v90`."""
+    raw = unit.get("referentiel_v90")
+    cfg = parse_referentiel_v90_config(raw)
     if not cfg.enabled:
         return 0
     n_games = int(unit.get("n_games", 1))
@@ -200,7 +200,7 @@ def estimate_referentiel_v80_extra_games_for_unit(unit: dict[str, Any]) -> int:
     if cfg.include_postures:
         extra += 2 * ab_reps  # B_Course + B_Prepa
     if cfg.include_surgical_ablations:
-        extra += len(_SURGICAL_SWITCHES_V80) * ab_reps
+        extra += len(_SURGICAL_SWITCHES) * ab_reps
     if cfg.include_b0_b1_b3_ladder:
         extra += 3 * ab_reps  # B0 + B1 + B3
     if cfg.include_probes:
@@ -239,7 +239,7 @@ def _quantile(vals: list[int] | list[float], q: float) -> float:
     return sv[lo] * (1.0 - frac) + sv[hi] * frac
 
 
-def run_referentiel_v80_unit_pass(
+def run_referentiel_v90_unit_pass(
     *,
     peuples: tuple[str, ...],
     mode: int = 4,
@@ -248,14 +248,14 @@ def run_referentiel_v80_unit_pass(
     rep_start: int = 0,
     n_games: int = 4,
     assise_key: str = "",
-    ref_cfg: ReferentielV80Config,
+    ref_cfg: ReferentielV90Config,
     profil_piste: str = "P5_12233",
     rules_preset: str = "V9_0",
-    v8_overrides: dict[str, Any] | None = None,
+    lever_overrides: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Exécute la batterie d'audit V8/V9 (`V8.0` / `V8.1` / `V9.0`) complète sur une assise orientée."""
     n_pl = len(peuples)
-    ov = dict(v8_overrides or {})
+    ov = dict(lever_overrides or {})
     oriented_key, oriented_seq = canonicalize_cyclic_oriented_assise(peuples)
     mirror_key, _ = canonicalize_cyclic_oriented_assise(mirror_peuples(oriented_seq))
     dihedral_key, _ = canonicalize_dihedral_assise(peuples)
@@ -273,8 +273,8 @@ def run_referentiel_v80_unit_pass(
     def _make_cfg(
         rep_id: int,
         *,
-        v81_machines_start_p1_p2: bool = False,
-        v81_machines_start_p3_p4: bool = False,
+        v90_machines_start_p1_p2: bool = False,
+        v90_machines_start_p3_p4: bool = False,
         v90_piste_3_tactiques: bool = False,
         v90_reptiles_3_pieges: bool = False,
         v90_disable_sabotage_sac: bool = False,
@@ -291,8 +291,8 @@ def run_referentiel_v80_unit_pass(
             profil_piste=profil_piste,
             rules_preset=rules_preset,
             continue_after_early_victory=True,
-            v81_machines_start_p1_p2=v81_machines_start_p1_p2 or bool(ov.get("v81_machines_start_p1_p2", False)),
-            v81_machines_start_p3_p4=v81_machines_start_p3_p4 or bool(ov.get("v81_machines_start_p3_p4", False)),
+            v90_machines_start_p1_p2=v90_machines_start_p1_p2 or bool(ov.get("v90_machines_start_p1_p2", False)),
+            v90_machines_start_p3_p4=v90_machines_start_p3_p4 or bool(ov.get("v90_machines_start_p3_p4", False)),
             v90_piste_3_tactiques=v90_piste_3_tactiques or bool(ov.get("v90_piste_3_tactiques", False)),
             v90_reptiles_3_pieges=v90_reptiles_3_pieges or bool(ov.get("v90_reptiles_3_pieges", False)),
             v90_disable_sabotage_sac=v90_disable_sabotage_sac or bool(ov.get("v90_disable_sabotage_sac", False)),
@@ -472,8 +472,8 @@ def run_referentiel_v80_unit_pass(
             telemetry=trk,
         )
         go_ed = get_edited_game_over(st, go_t8)
-        s_ed = trk.v80_summary(edited=True)
-        s_t8 = trk.v80_summary(edited=False)
+        s_ed = trk.v90_summary(edited=True)
+        s_t8 = trk.v90_summary(edited=False)
 
         r_ed = float(go_ed.ratio_arbres)
         r_t8 = float(go_t8.ratio_arbres)
@@ -691,7 +691,7 @@ def run_referentiel_v80_unit_pass(
     b1_ratios: list[float] = []
     b3_ratios: list[float] = []
     b2_open_ratios: list[float] = []
-    surgical_ratios: dict[str, list[float]] = {sw: [] for sw in _SURGICAL_SWITCHES_V80}
+    surgical_ratios: dict[str, list[float]] = {sw: [] for sw in _SURGICAL_SWITCHES}
 
     for g_idx in range(ab_reps):
         rep_id = rep_start + g_idx
@@ -723,7 +723,7 @@ def run_referentiel_v80_unit_pass(
             prepa_t8_ratios.append(float(go_p_t8.ratio_arbres))
             if go_p_ed.cause_fin != CAUSE_TOUR_7:
                 prepa_early_cnt += 1
-            sp_t8 = trk_p.v80_summary(edited=False)
+            sp_t8 = trk_p.v90_summary(edited=False)
             prepa_stumps_before += sp_t8.stumps_before_repousse_end
             prepa_stumps_conv += sp_t8.stumps_converted_end
 
@@ -748,7 +748,7 @@ def run_referentiel_v80_unit_pass(
             b3_ratios.append(float(go3.ratio_arbres))
 
         if ref_cfg.include_surgical_ablations:
-            for sw in _SURGICAL_SWITCHES_V80:
+            for sw in _SURGICAL_SWITCHES:
                 st_sw = GameState(cfg)
                 if sw == "OMNISCIENT":
                     go_sw_t8 = play_game_b2_open(
@@ -783,10 +783,10 @@ def run_referentiel_v80_unit_pass(
             pr_ops = 0
             for g_idx in range(pr_reps):
                 rep_id = rep_start + g_idx
-                if flag_kw == "v81_machines_start_p3_p4":
-                    cfg_pr = _make_cfg(rep_id, v81_machines_start_p3_p4=True)
-                elif flag_kw == "v81_machines_start_p1_p2":
-                    cfg_pr = _make_cfg(rep_id, v81_machines_start_p1_p2=True)
+                if flag_kw == "v90_machines_start_p3_p4":
+                    cfg_pr = _make_cfg(rep_id, v90_machines_start_p3_p4=True)
+                elif flag_kw == "v90_machines_start_p1_p2":
+                    cfg_pr = _make_cfg(rep_id, v90_machines_start_p1_p2=True)
                 elif flag_kw == "v90_piste_3_tactiques":
                     cfg_pr = _make_cfg(rep_id, v90_piste_3_tactiques=True)
                 elif flag_kw == "v90_reptiles_3_pieges":
@@ -803,8 +803,8 @@ def run_referentiel_v80_unit_pass(
                     telemetry=trk_pr,
                 )
                 go_pr_ed = get_edited_game_over(st_pr, go_pr_t7)
-                s_pr_ed = trk_pr.v80_summary(edited=True)
-                s_pr_t7 = trk_pr.v80_summary(edited=False)
+                s_pr_ed = trk_pr.v90_summary(edited=True)
+                s_pr_t7 = trk_pr.v90_summary(edited=False)
                 pr_ratios.append(float(go_pr_ed.ratio_arbres))
                 if int(go_pr_ed.score_arbres) == 0:
                     pr_collapse0 += 1
@@ -842,7 +842,7 @@ def run_referentiel_v80_unit_pass(
     b2_pr_slice = ed_ratios[:pr_reps]
 
     return {
-        "schema": "referentiel_v80_unit_1.0",
+        "schema": "referentiel_v90_unit_1.0",
         "assise_key": eff_key,
         "oriented_key": oriented_key,
         "mirror_key": mirror_key,
@@ -1055,17 +1055,17 @@ def run_referentiel_v80_unit_pass(
     }
 
 
-def _extract_v80_payloads(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _extract_v90_payloads(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     payloads: list[dict[str, Any]] = []
     for r in rows:
-        raw = r.get("referentiel_v80_json") or r.get("referentiel_v80")
+        raw = r.get("referentiel_v90_json") or r.get("referentiel_v90")
         if isinstance(raw, str) and raw.strip():
             obj = json.loads(raw)
         elif isinstance(raw, dict):
             obj = raw
         else:
             continue
-        if isinstance(obj, dict) and str(obj.get("schema", "")).startswith("referentiel_v80_unit"):
+        if isinstance(obj, dict) and str(obj.get("schema", "")).startswith("referentiel_v90_unit"):
             payloads.append(obj)
     return payloads
 
@@ -1091,7 +1091,7 @@ def _pairs_delta_ci95(pairs: list[tuple[float, float]]) -> dict[str, float]:
     }
 
 
-def _eval_v8_criterion(
+def _eval_criterion(
     value: float,
     ci95_low: float,
     ci95_high: float,
@@ -1115,9 +1115,9 @@ def _eval_v8_criterion(
     }
 
 
-def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Agrège toutes les unités `referentiel_v80` avec IC95 bootstrap par assise orientée."""
-    units = _extract_v80_payloads(rows)
+def summarize_referentiel_v90_from_db_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Agrège toutes les unités `referentiel_v90` avec IC95 bootstrap par assise orientée."""
+    units = _extract_v90_payloads(rows)
     if not units:
         return {}
 
@@ -1827,7 +1827,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
             "id": "C1_1_GESTES_PARTIE",
             "axe": "AXE_1",
             "label": "Gestes physiques par partie <= 450 (plafond strict 480, V9.0-Blanc)",
-            **_eval_v8_criterion(ops_game_ci["mean"], ops_game_ci["ci95_low"], ops_game_ci["ci95_high"], high=450.0),
+            **_eval_criterion(ops_game_ci["mean"], ops_game_ci["ci95_low"], ops_game_ci["ci95_high"], high=450.0),
             "strict_cap_480_ok": ops_game_ci["ci95_high"] <= 480.0,
             "reduction_vs_v74_pct": round((ops_game_ci["mean"] - V74_BASELINE_GESTURES_PER_GAME) / V74_BASELINE_GESTURES_PER_GAME * 100.0, 1),
         },
@@ -1835,97 +1835,97 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
             "id": "C1_2_GESTES_TOUR",
             "axe": "AXE_1",
             "label": "Gestes physiques par tour de table <= 64",
-            **_eval_v8_criterion(ops_turn_ci["mean"], ops_turn_ci["ci95_low"], ops_turn_ci["ci95_high"], high=64.0),
+            **_eval_criterion(ops_turn_ci["mean"], ops_turn_ci["ci95_low"], ops_turn_ci["ci95_high"], high=64.0),
         },
         {
             "id": "C1_3_GESTES_JOUEUR_TOUR",
             "axe": "AXE_1",
             "label": "Gestes physiques par joueur et par tour <= 13",
-            **_eval_v8_criterion(ops_player_turn_ci["mean"], ops_player_turn_ci["ci95_low"], ops_player_turn_ci["ci95_high"], high=13.0),
+            **_eval_criterion(ops_player_turn_ci["mean"], ops_player_turn_ci["ci95_low"], ops_player_turn_ci["ci95_high"], high=13.0),
         },
         {
             "id": "C1_4_PURETE_M11_1",
             "axe": "AXE_1",
             "label": "Zéro défaut d'invariant physique M11.1 & mem_debt == 0",
-            **_eval_v8_criterion(float(tot_m11_1), float(tot_m11_1), float(tot_m11_1), high=0.0),
+            **_eval_criterion(float(tot_m11_1), float(tot_m11_1), float(tot_m11_1), high=0.0),
         },
         {
             "id": "C1_5_ZERO_FRAPPE_BLANC",
             "axe": "AXE_1",
             "label": "Zéro Frappe à blanc (blank_strikes_pct == 0.0 %)",
-            **_eval_v8_criterion(round(blank_pct, 4), round(blank_pct, 4), round(blank_pct, 4), high=0.0),
+            **_eval_criterion(round(blank_pct, 4), round(blank_pct, 4), round(blank_pct, 4), high=0.0),
         },
         {
             "id": "C1_6_ZERO_SOMMEIL_BLANC",
             "axe": "AXE_1",
             "label": "0.0 % de Sommeil du Patron sur le Cœur V9 à blanc",
-            **_eval_v8_criterion(round(som_end_pct, 4), round(som_end_pct, 4), round(som_end_pct, 4), high=0.0),
+            **_eval_criterion(round(som_end_pct, 4), round(som_end_pct, 4), round(som_end_pct, 4), high=0.0),
         },
         {
             "id": "C2_1_SURVIE_B2",
             "axe": "AXE_2",
             "label": "Survie moyenne B2 à blanc dans [45.0 %, 55.0 %] (cible 50 %)",
-            **_eval_v8_criterion(surv_ci["mean"], surv_ci["ci95_low"], surv_ci["ci95_high"], low=45.0, high=55.0),
+            **_eval_criterion(surv_ci["mean"], surv_ci["ci95_low"], surv_ci["ci95_high"], low=45.0, high=55.0),
         },
         {
             "id": "C2_2_CVAR20",
             "axe": "AXE_2",
             "label": "Queue basse CVaR 20 % dans [25.0 %, 38.0 %]",
-            **_eval_v8_criterion(cvar20_pct, cvar20_lo_pct, cvar20_hi_pct, low=25.0, high=38.0),
+            **_eval_criterion(cvar20_pct, cvar20_lo_pct, cvar20_hi_pct, low=25.0, high=38.0),
         },
         {
             "id": "C2_3_EFFONDREMENT_ZERO",
             "axe": "AXE_2",
             "label": "Effondrement total (0 arbre) dans [0.5 %, 5.0 %]",
-            **_eval_v8_criterion(v9_coll0_ci["mean"], v9_coll0_ci["ci95_low"], v9_coll0_ci["ci95_high"], low=0.5, high=5.0),
+            **_eval_criterion(v9_coll0_ci["mean"], v9_coll0_ci["ci95_low"], v9_coll0_ci["ci95_high"], low=0.5, high=5.0),
         },
         {
             "id": "C2_4_CHIRALITE",
             "axe": "AXE_2",
             "label": "Écart moyen de chiralité |Direct - Miroir| <= 1.5 pt",
-            **_eval_v8_criterion(chiral_ci["mean"], chiral_ci["ci95_low"], chiral_ci["ci95_high"], high=1.5),
+            **_eval_criterion(chiral_ci["mean"], chiral_ci["ci95_low"], chiral_ci["ci95_high"], high=1.5),
             "max_pair_gap_pts": round(chiral_max_pts, 2),
         },
         {
             "id": "C2_5_AMPLITUDE_N",
             "axe": "AXE_2",
             "label": "Amplitude entre tailles 3J..6J (M10.1) <= 5.5 pts",
-            **_eval_v8_criterion(amp_n_pts, max(0.0, amp_n_pts - amp_se), amp_n_pts + amp_se, high=5.5),
+            **_eval_criterion(amp_n_pts, max(0.0, amp_n_pts - amp_se), amp_n_pts + amp_se, high=5.5),
         },
         {
             "id": "C2_6_ECART_PEUPLES_M4_1",
             "axe": "AXE_2",
             "label": "Écart causal max - min des 6 Peuples (M4.1) <= 4.5 pts",
-            **_eval_v8_criterion(shapley_spread_pts, shapley_spread_pts, shapley_spread_pts, high=4.5),
+            **_eval_criterion(shapley_spread_pts, shapley_spread_pts, shapley_spread_pts, high=4.5),
         },
         {
             "id": "C3_1_TOUR7_ARRIVEE",
             "axe": "AXE_3",
             "label": "Parties arrivant au Tour 7 dans [85.0 %, 97.0 %]",
-            **_eval_v8_criterion(v9_t7_end_ci["mean"], v9_t7_end_ci["ci95_low"], v9_t7_end_ci["ci95_high"], low=85.0, high=97.0),
+            **_eval_criterion(v9_t7_end_ci["mean"], v9_t7_end_ci["ci95_low"], v9_t7_end_ci["ci95_high"], low=85.0, high=97.0),
         },
         {
             "id": "C3_2_EVEIL_TAUX",
             "axe": "AXE_3",
             "label": "Fins par Éveil de la Forêt dans [3.0 %, 15.0 %]",
-            **_eval_v8_criterion(v9_ev_end_ci["mean"], v9_ev_end_ci["ci95_low"], v9_ev_end_ci["ci95_high"], low=3.0, high=15.0),
+            **_eval_criterion(v9_ev_end_ci["mean"], v9_ev_end_ci["ci95_low"], v9_ev_end_ci["ci95_high"], low=3.0, high=15.0),
         },
         {
             "id": "C3_3_ABATTUS_T5_T7",
             "axe": "AXE_3",
             "label": "Part des arbres abattus aux Tours 5 à 7 >= 48.0 %",
-            **_eval_v8_criterion(v9_t57_share_t7_pct, v9_t57_ci["ci95_low"], v9_t57_ci["ci95_high"], low=48.0),
+            **_eval_criterion(v9_t57_share_t7_pct, v9_t57_ci["ci95_low"], v9_t57_ci["ci95_high"], low=48.0),
         },
         {
             "id": "C4_1_DECLENCHEURS_PRE_CHANTIER",
             "axe": "AXE_3",
             "label": "Min allumages/partie (Parade/Furtivité/Entraide, A>=1) >= 2.5",
-            **_eval_v8_criterion(min_trig_lit_val, min_trig_lit_val, min_trig_lit_val, low=2.5),
+            **_eval_criterion(min_trig_lit_val, min_trig_lit_val, min_trig_lit_val, low=2.5),
             "min_stratum_label": min_trig_lit_label,
         },
     ]
 
-    v81_diag_block = {
+    complementary_diag_block = {
         "collapse_0_trees_pct": round(collapse_0_pct, 2),
         "step5_interrupts": step5_interrupts,
         "b2_minus_b1_pts": {k: round(float(v), 2) for k, v in b2_minus_b1.items() if isinstance(v, (int, float))},
@@ -1970,7 +1970,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
         "total_base_games": tot_games,
         "criteria": criteria,
         "v90_diagnostics": v90_diag_block,
-        "v81_diagnostics": v81_diag_block,
+        "complementary_diagnostics": complementary_diag_block,
         "axe1_lightness_ockham": {
             "gestures_per_game": {k: round(float(v), 2) for k, v in ops_game_ci.items() if isinstance(v, (int, float))},
             "gestures_per_turn": {k: round(float(v), 2) for k, v in ops_turn_ci.items() if isinstance(v, (int, float))},
@@ -2058,7 +2058,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
                 "b_prepa_t8_pct": round(p_t8_pct, 2),
                 "b_course_failed_t8_pct": round(c_fail_pct, 2),
             },
-            "v81_early_victories_t1_t4_table": t1_t4_table,
+            "early_victories_t1_t4_table": t1_t4_table,
             "native_motors": {
                 "I_harcelement_share_pct": round(ins_harc_pct, 1),
                 "I_parade_share_pct": round(ins_parade_pct, 1),
@@ -2083,7 +2083,7 @@ def summarize_referentiel_v80_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
     }
 
 
-def compact_referentiel_v80_for_executive_digest(summary: dict[str, Any]) -> dict[str, Any]:
+def compact_referentiel_v90_for_executive_digest(summary: dict[str, Any]) -> dict[str, Any]:
     """Compaction exécutive `< 35 Ko` du bilan Référentiel V8/V9 (`V9.0` / `V8.1` / `V8.0`)."""
     if not summary:
         return {}
@@ -2093,7 +2093,7 @@ def compact_referentiel_v80_for_executive_digest(summary: dict[str, Any]) -> dic
         "n_assises": summary.get("n_assises"),
         "total_base_games": summary.get("total_base_games"),
         "criteria": summary.get("criteria"),
-        "v81_diagnostics": summary.get("v81_diagnostics"),
+        "complementary_diagnostics": summary.get("complementary_diagnostics"),
         "axe1": summary.get("axe1_lightness_ockham"),
         "axe2": {
             k: v
@@ -2119,7 +2119,7 @@ def compact_referentiel_v80_for_executive_digest(summary: dict[str, Any]) -> dic
     return out
 
 
-def render_referentiel_v80_markdown_sections(summary: dict[str, Any]) -> list[str]:
+def render_referentiel_v90_markdown_sections(summary: dict[str, Any]) -> list[str]:
     """Génère le rapport Markdown complet du Référentiel (`V9.0-Blanc` / `V8.1-Blanc` / `V8.0-Blanc`)."""
     if not summary:
         return []
@@ -2128,7 +2128,7 @@ def render_referentiel_v80_markdown_sections(summary: dict[str, Any]) -> list[st
     a2 = summary["axe2_balance_chirality_peuples"]
     a3 = summary["axe3_acts_double_horizon_motors"]
     v90d = summary.get("v90_diagnostics") or {}
-    v81d = summary.get("v81_diagnostics") or {}
+    compd = summary.get("complementary_diagnostics") or {}
     pct_d = summary["pre_chantier_tuiles_dossier"]
 
     lines.append("## Référentiel d'Évaluation V9.0 (`V9.0-Blanc` — 7 Tours, Cible <= 450 Gestes & Survie 45–55 %)")
@@ -2161,9 +2161,9 @@ def render_referentiel_v80_markdown_sections(summary: dict[str, Any]) -> list[st
     lines.append(
         f"- **Ventilation des gestes par étape** : É1=`{ops_st.get('etape_1', 0.0):.1f}` · É2=`{ops_st.get('etape_2', 0.0):.1f}` · É3=`{ops_st.get('etape_3', 0.0):.1f}` · É4=`{ops_st.get('etape_4', 0.0):.1f}` · É5=`{ops_st.get('etape_5', 0.0):.1f}` · **Gestes/décision** : **{fidd['mean']:.2f}** · **Violations M11.1** : **{a1['m11_1_total_violations']}** · **Frappes à blanc** : `{a1['blank_strikes_pct']:.1f} %`."
     )
-    if v81d:
-        rm = v81d.get("reve_modes") or {}
-        ma = v81d.get("marche_arriere") or {}
+    if compd:
+        rm = compd.get("reve_modes") or {}
+        ma = compd.get("marche_arriere") or {}
         lines.append(
             f"- **Modes des Rêves (2 places)** : Mode Dérive **`{rm.get('derive_share_pct', 0.0):.1f} %`** (dont fallback 2 pions `{rm.get('derive_2def_fallback_share_pct', 0.0):.1f} %`) vs Mode Étouffement **`{rm.get('etouffement_share_pct', 0.0):.1f} %`** · Auto-Repousse col. 1 `{rm.get('auto_repousse_col1_per_game', 0.0):.2f}/partie`."
         )
@@ -2279,7 +2279,7 @@ def render_referentiel_v80_markdown_sections(summary: dict[str, Any]) -> list[st
     lines.append("")
     lines.append("| Strate V8.1 | Assises | Fins T1–T4 (`B2`) | Fins T1–T4 (`B_Course`) | Répartition T1..T7 (`B2`, %) |")
     lines.append("| :--- | :---: | :---: | :---: | :--- |")
-    for sk, row_s in a3["v81_early_victories_t1_t4_table"].items():
+    for sk, row_s in a3["early_victories_t1_t4_table"].items():
         dist_s = ", ".join(f"T{i+1}:{row_s['b2_pct_by_turn_t1_t8'][i]:.1f}" for i in range(7))
         lines.append(
             f"| `{sk}` | `{row_s['n_assises']}` | **{row_s['b2_t1_t4_pct']:.2f} %** | **{row_s['course_t1_t4_pct']:.2f} %** | `{dist_s}` |"

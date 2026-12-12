@@ -37,8 +37,8 @@ from campaigns.modular_analytics import (
     build_assises_197_summary,
     build_b3_degenerate_audit,
     build_modular_study_block,
+    build_ockham_decision_audit_from_rows,
     build_v64_forks_summary,
-    build_v64_ockham_from_rows,
     collect_remarkable_bookmarks_from_rows,
 )
 from campaigns.ockham_and_traces import extract_remarkable_traces_jsonl
@@ -47,9 +47,9 @@ from campaigns.paravent_coordination import (
     render_twin_witness_dossier_markdown,
     summarize_coordination_study_from_db_rows,
 )
-from campaigns.referentiel_v80 import (
-    estimate_referentiel_v80_extra_games_for_unit,
-    summarize_referentiel_v80_from_db_rows,
+from campaigns.referentiel_v90 import (
+    estimate_referentiel_v90_extra_games_for_unit,
+    summarize_referentiel_v90_from_db_rows,
 )
 from campaigns.reporting import (
     build_executive_digest,
@@ -92,14 +92,14 @@ REGION: str = "europe-west9"
 BUCKET_NAME: str = "amazonia-sim-runs"
 IMAGE_URI: str = "europe-west9-docker.pkg.dev/amazonia-sim/sim-workers/worker-pypy:latest"
 WORKER_IMAGE_HASH_GCS_URI: str = f"gs://{BUCKET_NAME}/meta/worker_image_hash.txt"
-# Sources embarquées dans `Dockerfile.worker` (COPY engine/, bots/, campaigns/, data/spec_bundle_v6_0.json)
+# Sources embarquées dans `Dockerfile.worker` (COPY engine/, bots/, campaigns/, data/spec_bundle_v9_0.json)
 # ainsi que `Dockerfile.worker` lui-même (image de base PyPy et ENTRYPOINT).
 WORKER_IMAGE_SOURCE_PATHS: tuple[str, ...] = (
     "Dockerfile.worker",
     "engine",
     "bots",
     "campaigns",
-    "data/spec_bundle_v6_0.json",
+    "data/spec_bundle_v9_0.json",
 )
 _IGNORED_DIR_NAMES: frozenset[str] = frozenset({"__pycache__", ".pytest_cache", ".ruff_cache"})
 _IGNORED_FILE_SUFFIXES: frozenset[str] = frozenset({".pyc", ".pyo", ".pyd"})
@@ -147,7 +147,7 @@ def compute_worker_image_hash(root: Path = ROOT) -> str:
     """Calcule une empreinte SHA-256 déterministe des sources embarquées dans `Dockerfile.worker`.
 
     Couvre `Dockerfile.worker`, `engine/`, `bots/`, `campaigns/` (hors manifestes `*.json`
-    téléversés à la volée sur GCS) et `data/spec_bundle_v6_0.json`, en ignorant les caches
+    téléversés à la volée sur GCS) et `data/spec_bundle_v9_0.json`, en ignorant les caches
     Python (`__pycache__`, `*.pyc`, etc.) conformément à `.dockerignore`.
     """
     collected: list[tuple[str, Path]] = []
@@ -1188,7 +1188,7 @@ _DILEMMA_BRANCH_SPECS: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] 
 )
 
 
-def _build_acceptance_v6_block(
+def _build_acceptance_block(
     con: duckdb.DuckDBPyConnection,
     cell_cols: set[str],
     game_cvar20_by_vbn: dict[tuple[str, str, int], float] | None = None,
@@ -4038,21 +4038,21 @@ def aggregate_campaign_duckdb(
             0 AS count_machines_bypassed_inactive_reve,
         """
     )
-    has_v6_metrics_cols = (
+    has_audit_metrics_cols = (
         "sum_power_tokens_end_act1" in cell_cols
         and "count_act1_reached" in cell_cols
         and "sum_power_tokens_end_game" in cell_cols
         and "count_charge_gains" in cell_cols
         and "count_furtivite_1_rive_turns" in cell_cols
     )
-    v6_metrics_sql = (
+    audit_metrics_sql = (
         """
             CAST(ROUND(COALESCE(SUM(sum_power_tokens_end_act1) * 1.0 / NULLIF(SUM(count_act1_reached), 0), 0.0), 3) AS DOUBLE) AS mean_power_tokens_end_act1,
             CAST(ROUND(SUM(sum_power_tokens_end_game) * 1.0 / SUM(n_games), 3) AS DOUBLE) AS mean_power_tokens_end_game,
             CAST(SUM(count_charge_gains) AS INTEGER) AS count_charge_gains,
             CAST(SUM(count_furtivite_1_rive_turns) AS INTEGER) AS count_furtivite_1_rive_turns,
         """
-        if has_v6_metrics_cols
+        if has_audit_metrics_cols
         else """
             CAST(0.0 AS DOUBLE) AS mean_power_tokens_end_act1,
             CAST(0.0 AS DOUBLE) AS mean_power_tokens_end_game,
@@ -4079,7 +4079,7 @@ def aggregate_campaign_duckdb(
             ROUND(SUM(count_reveil_gardiens) * 100.0 / SUM(n_games), 2) AS pct_reveil_gardiens,
             {reveil_diag_sql}
             {reve_act_sql}
-            {v6_metrics_sql}
+            {audit_metrics_sql}
             ROUND(SUM(sum_mem_debt) * 1.0 / SUM(n_games), 3) AS mean_mem_debt,
             ROUND(SUM(sum_law_mean) / SUM(n_games), 3) AS mean_active_laws,
             CAST(MAX(max_law_max) AS INTEGER) AS max_active_laws,
@@ -4114,11 +4114,11 @@ def aggregate_campaign_duckdb(
         ("comm4_bp_counts_json", "NULL AS comm4_bp_counts_json"),
         ("rep_ratios_bp_json", "NULL AS rep_ratios_bp_json"),
         ("tile_activations_json", "NULL AS tile_activations_json"),
-        ("v64_dilemmas_json", "NULL AS v64_dilemmas_json"),
+        ("decision_dilemmas_json", "NULL AS decision_dilemmas_json"),
         ("remarkable_bookmarks_json", "NULL AS remarkable_bookmarks_json"),
         ("agency_study_json", "NULL AS agency_study_json"),
         ("coordination_study_json", "NULL AS coordination_study_json"),
-        ("referentiel_v80_json", "NULL AS referentiel_v80_json"),
+        ("referentiel_v90_json", "NULL AS referentiel_v90_json"),
         # Colonnes diagnostiques v6.5 (parcelles intérieures 4p, Ratissage, Rouges/Bleus, Curupira, Tapir, Duel)
         ("sum_arbres", "0 AS sum_arbres"),
         ("sum_arbres_communs", "0 AS sum_arbres_communs"),
@@ -4395,7 +4395,7 @@ def aggregate_campaign_duckdb(
             ROUND(SUM(count_tour_8) * 100.0 / SUM(n_games), 2) AS pct_tour_8,
             ROUND(SUM(count_reve_rang_1) * 100.0 / SUM(n_games), 2) AS pct_reve_rang_1,
             {reveil_diag_sql}
-            {v6_metrics_sql}
+            {audit_metrics_sql}
             ROUND(SUM(count_reveil_gardiens) * 100.0 / SUM(n_games), 2) AS pct_reveil_gardiens
         FROM cells
         GROUP BY mode, bot
@@ -4421,7 +4421,7 @@ def aggregate_campaign_duckdb(
             ROUND(SUM(count_tour_8) * 100.0 / SUM(n_games), 2) AS pct_tour_8,
             ROUND(SUM(count_reve_rang_1) * 100.0 / SUM(n_games), 2) AS pct_reve_rang_1,
             {reveil_diag_sql}
-            {v6_metrics_sql}
+            {audit_metrics_sql}
             ROUND(SUM(count_reveil_gardiens) * 100.0 / SUM(n_games), 2) AS pct_reveil_gardiens
         FROM cells
         GROUP BY n_players
@@ -4531,7 +4531,7 @@ def aggregate_campaign_duckdb(
             ROUND(SUM(count_reve_rang_1) * 100.0 / SUM(n_games), 2) AS pct_reve_rang_1,
             {reveil_diag_sql}
             {reve_act_sql}
-            {v6_metrics_sql}
+            {audit_metrics_sql}
             ROUND(SUM(count_reveil_gardiens) * 100.0 / SUM(n_games), 2) AS pct_reveil_gardiens
         FROM cells
         GROUP BY variant_id, bot, n_players
@@ -5129,18 +5129,18 @@ def aggregate_campaign_duckdb(
     if b3_audit_block.get("enabled"):
         digest_payload["b3_degenerate_audit"] = b3_audit_block
 
-    # Les 5 blocs analytiques détaillés d'audit du socle (acceptance_v6, sommeil_temporality,
+    # Les 5 blocs analytiques détaillés d'audit du socle (acceptance, sommeil_temporality,
     # charge_assaut_metrics, furtivite_metrics, ockham_razor) sont émis pour toute campagne Mode 2
-    # ou multi-bots (ou si explicitement demandé via `include_v6_audit_blocks: true`).
-    emit_v6_audit = (
+    # ou multi-bots (ou si explicitement demandé via `include_audit_blocks: true`).
+    emit_audit = (
         int(plan.get("mode", 0)) == 2
         or len(by_mode) > 1
-        or bool(manifest.get("include_v6_audit_blocks", False))
+        or bool(manifest.get("include_audit_blocks", False))
     )
-    if emit_v6_audit:
-        acceptance_v6_block = _build_acceptance_v6_block(con, cell_cols, game_cvar20_by_vbn)
-        if acceptance_v6_block is not None:
-            digest_payload["acceptance_v6"] = acceptance_v6_block
+    if emit_audit:
+        acceptance_block = _build_acceptance_block(con, cell_cols, game_cvar20_by_vbn)
+        if acceptance_block is not None:
+            digest_payload["acceptance"] = acceptance_block
         sommeil_temp_block = _build_sommeil_temporality_block(con, cell_cols)
         if sommeil_temp_block is not None:
             digest_payload["sommeil_temporality"] = sommeil_temp_block
@@ -5154,10 +5154,10 @@ def aggregate_campaign_duckdb(
         if ockham_block is not None:
             digest_payload["ockham_razor"] = ockham_block
 
-    v64_ockham_block = build_v64_ockham_from_rows(cell_table_rows)
-    if v64_ockham_block is not None:
+    ockham_decision_block = build_ockham_decision_audit_from_rows(cell_table_rows)
+    if ockham_decision_block is not None:
         ock_container = digest_payload.setdefault("ockham_razor", {})
-        ock_container["v64_decision_audit"] = v64_ockham_block
+        ock_container["decision_audit"] = ockham_decision_block
 
     agency_block = summarize_agency_study_from_rows(cell_table_rows)
     if agency_block is not None:
@@ -5167,9 +5167,9 @@ def aggregate_campaign_duckdb(
     if coord_block is not None:
         digest_payload["paravent_coordination"] = coord_block
 
-    ref80_block = summarize_referentiel_v80_from_db_rows(cell_table_rows)
+    ref80_block = summarize_referentiel_v90_from_db_rows(cell_table_rows)
     if ref80_block:
-        digest_payload["referentiel_v80"] = ref80_block
+        digest_payload["referentiel_v90"] = ref80_block
 
     traces_cfg = plan.get("extract_remarkable_traces") or {}
     if isinstance(traces_cfg, dict) and traces_cfg.get("enabled"):
@@ -5331,7 +5331,7 @@ def publish_campaign_markdown_report(
     return report_path
 
 
-def publish_to_studio_digests(
+def publish_executive_digest(
     *,
     campaign_name: str,
     digest_path: Path,
@@ -5498,7 +5498,7 @@ def _execute_single_campaign(
     campaign_name = str(resolved_plan["campaign_name"])
     total_games_planned = int(resolved_plan["total_games"]) + sum(
         estimate_agency_extra_games_for_unit(u)
-        + estimate_referentiel_v80_extra_games_for_unit(u)
+        + estimate_referentiel_v90_extra_games_for_unit(u)
         for u in resolved_plan["units"]
     )
     n_units = len(resolved_plan["units"])
@@ -5679,7 +5679,7 @@ def _execute_single_campaign(
     print(f"Digest complet généré : {digest_path.relative_to(ROOT).as_posix()} ({digest_path.stat().st_size} octets)")
 
     # 6. Publication digest exécutif (< 35 Ko) dans data/digests_executifs/ + rapport Markdown dans data/rapports/
-    exec_digest_path = publish_to_studio_digests(
+    exec_digest_path = publish_executive_digest(
         campaign_name=campaign_name,
         digest_path=digest_path,
         digest=final_digest,
@@ -5816,7 +5816,7 @@ def _execute_campaign_suite(
         st_name = str(st_spec.get("stage_name") or st_plan["campaign_name"])
         st_eff_games = int(st_plan["total_games"]) + sum(
             estimate_agency_extra_games_for_unit(u)
-            + estimate_referentiel_v80_extra_games_for_unit(u)
+            + estimate_referentiel_v90_extra_games_for_unit(u)
             for u in st_plan["units"]
         )
         st_backend = (
@@ -6050,10 +6050,10 @@ def _execute_campaign_suite(
         ):
             master_extra["paravent_coordination"] = sd["paravent_coordination"]
         if (
-            isinstance(sd.get("referentiel_v80"), dict)
-            and "referentiel_v80" not in master_extra
+            isinstance(sd.get("referentiel_v90"), dict)
+            and "referentiel_v90" not in master_extra
         ):
-            master_extra["referentiel_v80"] = sd["referentiel_v80"]
+            master_extra["referentiel_v90"] = sd["referentiel_v90"]
         if isinstance(sd.get("tile_metrics"), dict):
             for tk, tv in sd["tile_metrics"].items():
                 if tk not in merged_tile_act and isinstance(tv, dict):
@@ -6085,7 +6085,7 @@ def _execute_campaign_suite(
         # Enrichir `tile_metrics` (métriques synthétiques des 30 tuiles)
         sve_m = merged_modular.get("solo_vs_ecosystem") or {}
         if sve_m:
-            studio_tm: dict[str, dict[str, Any]] = {}
+            tile_metrics_compact: dict[str, dict[str, Any]] = {}
             for slot_id, srow in sve_m.items():
                 tok = f"{slot_id}:A"
                 act_src = merged_tile_act.get(tok, {})
@@ -6107,7 +6107,7 @@ def _execute_campaign_suite(
                     t_alerts.append(f"Éco LOO {de_v * 100:+.1f} pts")
                 if isinstance(ls_v, (int, float)) and ls_v < -0.04:
                     t_alerts.append(f"L_syn {ls_v * 100:+.1f} pts")
-                studio_tm[tok] = {
+                tile_metrics_compact[tok] = {
                     "slot": slot_id,
                     "profile": "A",
                     "ref_profile": "NEUTRE",
@@ -6125,7 +6125,7 @@ def _execute_campaign_suite(
                     "low_activation_lt1": bool(not is_sig and isinstance(act_pg, (int, float)) and act_pg < 1.0),
                     **({"alerts": t_alerts} if t_alerts else {}),
                 }
-            master_extra["tile_metrics"] = studio_tm
+            master_extra["tile_metrics"] = tile_metrics_compact
 
     master_payload: dict[str, Any] = {
         "schema_version": str(suite_manifest.get("schema_version", "6.4")),
@@ -6169,7 +6169,7 @@ def _execute_campaign_suite(
         legacy_data_copy=False,
         warn_budget=False,
     )
-    exec_master_digest = publish_to_studio_digests(
+    exec_master_digest = publish_executive_digest(
         campaign_name=suite_name,
         digest_path=master_digest_path,
         digest=master_digest,
@@ -6349,7 +6349,7 @@ def main(argv: list[str] | None = None) -> int:
         spot_cfg: dict[str, Any] = raw_q_spot if isinstance(raw_q_spot, dict) else {}
         total_games_p = int(plan["total_games"]) + sum(
             estimate_agency_extra_games_for_unit(u)
-            + estimate_referentiel_v80_extra_games_for_unit(u)
+            + estimate_referentiel_v90_extra_games_for_unit(u)
             for u in plan["units"]
         )
         n_units_p = len(plan["units"])

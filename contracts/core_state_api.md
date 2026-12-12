@@ -199,8 +199,8 @@ Configuration immuable d'une partie d'Amazonia V9.0 (rétro-compatible V8.1 & V8
 - `v90_reptiles_3_pieges: bool`
 - `v90_disable_sabotage_sac: bool`
 - `v90_patron_no_coupe_rase: bool`
-- `v81_machines_start_p1_p2: bool`
-- `v81_machines_start_p3_p4: bool`
+- `v90_machines_start_p1_p2: bool`
+- `v90_machines_start_p3_p4: bool`
 - `p_max: int`
 - `dotation_arbres: tuple[int, ...]`
 - `lisiere_slots: tuple[str, ...]`
@@ -689,7 +689,7 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `HOOK_REVE_PT3: str = 'WINDOW_REVE_PT3'`
 - `HOOK_LOI_PASSIVE: str = 'WINDOW_LOI_PASSIVE'`
 - `HOOK_EFFECT_RESUME: str = 'WINDOW_EFFECT_RESUME'`
-- `ALL_TILE_WINDOWS_V8: frozenset[str] = ...`
+- `ALL_TILE_WINDOWS: frozenset[str] = ...`
 - `EffectHandler = Callable[[GameState, str, dict[str, Any]], Any]`
 
 ### Fonctions publiques

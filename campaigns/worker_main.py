@@ -57,16 +57,16 @@ from campaigns.modular_studies import (
     resolve_slot_selection,
 )
 from campaigns.ockham_and_traces import (
+    DecisionAuditRecorder,
     RemarkableBookmarkTracker,
-    V64DecisionAuditRecorder,
 )
 from campaigns.paravent_coordination import (
     parse_coordination_study_config,
     run_coordination_unit_pass,
 )
-from campaigns.referentiel_v80 import (
-    parse_referentiel_v80_config,
-    run_referentiel_v80_unit_pass,
+from campaigns.referentiel_v90 import (
+    parse_referentiel_v90_config,
+    run_referentiel_v90_unit_pass,
 )
 from campaigns.stats_tools import cvar_exact_values
 from campaigns.strategic_agency import (
@@ -171,7 +171,7 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "fork_families",
         "agency_study",
         "coordination_study",
-        "referentiel_v80",
+        "referentiel_v90",
         "mode",
         "bot",
         "bots",
@@ -184,8 +184,8 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "games_per_configuration",
         "reps_per_assise",
         "include_full_tile_metrics",
-        "include_v6_audit_blocks",
-        "include_v64_ockham_audit",
+        "include_audit_blocks",
+        "include_ockham_audit",
         "extract_remarkable_traces",
         "base_instance",
         "active_slots",
@@ -215,8 +215,8 @@ ALLOWED_MANIFEST_KEYS: frozenset[str] = frozenset(
         "sommeil_closing_policy",
         "sommeil_closing_policies",
         "continue_after_early_victory",
-        "v81_machines_start_p1_p2",
-        "v81_machines_start_p3_p4",
+        "v90_machines_start_p1_p2",
+        "v90_machines_start_p3_p4",
         "v90_piste_3_tactiques",
         "v90_reptiles_3_pieges",
         "v90_disable_sabotage_sac",
@@ -246,7 +246,7 @@ ALLOWED_CAMPAIGN_KINDS: frozenset[str] = frozenset(
         "MICRO_FORKS",
         "AGENCY",
         "PARAVENT_COORDINATION",
-        "REFERENTIEL_V80",
+        "REFERENTIEL_V90",
     }
 )
 ALLOWED_BUNDLE_IDS: frozenset[str] = frozenset({"STANDARD_A", "ALL_NEUTRE"})
@@ -609,8 +609,8 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
 
     exp_seed = int(manifest.get("seed", 20261201))
     include_full_tile_metrics = bool(manifest.get("include_full_tile_metrics", False))
-    include_v6_audit = bool(manifest.get("include_v6_audit_blocks", False))
-    include_v64_ockham_audit = bool(manifest.get("include_v64_ockham_audit", include_v6_audit))
+    include_audit = bool(manifest.get("include_audit_blocks", False))
+    include_ockham_audit = bool(manifest.get("include_ockham_audit", include_audit))
 
     raw_traces = manifest.get("extract_remarkable_traces", False)
     if isinstance(raw_traces, dict):
@@ -666,22 +666,22 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         raw_coord = {"enabled": True}
     coord_cfg = parse_coordination_study_config(raw_coord)
 
-    raw_ref80 = manifest.get("referentiel_v80")
-    if raw_ref80 is None and campaign_kind == "REFERENTIEL_V80":
+    raw_ref80 = manifest.get("referentiel_v90")
+    if raw_ref80 is None and campaign_kind == "REFERENTIEL_V90":
         raw_ref80 = {"enabled": True}
-    ref80_cfg = parse_referentiel_v80_config(raw_ref80)
+    ref80_cfg = parse_referentiel_v90_config(raw_ref80)
 
-    v8_manifest_overrides: dict[str, Any] = {}
+    manifest_lever_overrides: dict[str, Any] = {}
     for _vk in (
-        "v81_machines_start_p1_p2",
-        "v81_machines_start_p3_p4",
+        "v90_machines_start_p1_p2",
+        "v90_machines_start_p3_p4",
         "v90_piste_3_tactiques",
         "v90_reptiles_3_pieges",
         "v90_disable_sabotage_sac",
         "v90_patron_no_coupe_rase",
     ):
         if _vk in manifest:
-            v8_manifest_overrides[_vk] = manifest[_vk]
+            manifest_lever_overrides[_vk] = manifest[_vk]
 
     # Registre réel des effets exécutables (30 tuiles Mode 4 V8.0)
     registered_tiles: frozenset[tuple[str, str]] = frozenset(list_registered_tiles())
@@ -1587,7 +1587,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                     var.get("sommeil_closing_policy", SOMMEIL_CLOSING_ASAP)
                                 ),
                                 "continue_after_early_victory": continue_after_early_victory,
-                                **v8_manifest_overrides,
+                                **manifest_lever_overrides,
                                 "variant_idx": var["variant_idx"],
                                 "variant_id": var["variant_id"],
                                 "study_role": str(var.get("study_role", "baseline")),
@@ -1599,7 +1599,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                 "fork_selection_rollouts": fork_n_sel,
                                 "fork_eval_rollouts": fork_n_eval,
                                 "fork_families": fork_families,
-                                "include_v64_ockham_audit": include_v64_ockham_audit,
+                                "include_ockham_audit": include_ockham_audit,
                                 "extract_remarkable_traces": extract_traces_enabled,
                                 "agency_study": (
                                     agency_cfg.to_dict()
@@ -1611,7 +1611,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
                                     if (coord_cfg.enabled and b_name == agency_target_bot)
                                     else None
                                 ),
-                                "referentiel_v80": (
+                                "referentiel_v90": (
                                     ref80_cfg.to_dict()
                                     if (ref80_cfg.enabled and b_name == agency_target_bot)
                                     else None
@@ -1656,7 +1656,7 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "r7_modes": tuple(r7_modes),
         "sommeil_closing_policies": tuple(sommeil_closing_policies),
         "continue_after_early_victory": continue_after_early_victory,
-        **v8_manifest_overrides,
+        **manifest_lever_overrides,
         "base_bundle_id": bundle_id,
         "base_tile_profiles": dict(base_map),
         "resolved_32_slots_sha256": resolved_32_slots_sha256,
@@ -1668,10 +1668,10 @@ def resolve_manifest_plan(manifest: dict[str, Any]) -> dict[str, Any]:
         "tested_tiles": tuple(tested_tiles_set),
         "varying_tiles": tuple(varying_tiles_set),
         "include_full_tile_metrics": include_full_tile_metrics,
-        "include_v64_ockham_audit": include_v64_ockham_audit,
+        "include_ockham_audit": include_ockham_audit,
         "agency_study": agency_cfg.to_dict(),
         "coordination_study": coord_cfg.to_dict(),
-        "referentiel_v80": ref80_cfg.to_dict(),
+        "referentiel_v90": ref80_cfg.to_dict(),
         "extract_remarkable_traces": {
             "enabled": extract_traces_enabled,
             "max_games": extract_traces_max_games,
@@ -1718,7 +1718,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     fork_n_eval = int(unit.get("fork_eval_rollouts", 4))
     raw_ff = unit.get("fork_families")
     fork_families = tuple(str(f) for f in raw_ff) if raw_ff is not None else None
-    include_v64_ockham = bool(unit.get("include_v64_ockham_audit", False))
+    include_ockham = bool(unit.get("include_ockham_audit", False))
     extract_traces = bool(unit.get("extract_remarkable_traces", False))
     b3_cfg: dict[str, Any] = dict(unit.get("b3_config") or {})
     assise_key = str(unit.get("assise_key", ""))
@@ -1917,7 +1917,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     ok_games_acc: dict[str, int] = {f"games_{k}": 0 for k in OCKHAM_COUNT_FIELDS}
     dil_sum_acc: dict[str, int] = {f"sum_{k}": 0 for k in DILEMMA_CHOICE_FIELDS}
 
-    v64_ockham = V64DecisionAuditRecorder() if include_v64_ockham else None
+    ockham_decision = DecisionAuditRecorder() if include_ockham else None
     bm_tracker = RemarkableBookmarkTracker() if extract_traces else None
 
     fork_anchors = 0
@@ -2028,8 +2028,8 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             profil_piste=profil_piste,
             rules_preset=eff_preset,
             continue_after_early_victory=continue_after_early_victory,
-            v81_machines_start_p1_p2=bool(unit.get("v81_machines_start_p1_p2", False)),
-            v81_machines_start_p3_p4=bool(unit.get("v81_machines_start_p3_p4", False)),
+            v90_machines_start_p1_p2=bool(unit.get("v90_machines_start_p1_p2", False)),
+            v90_machines_start_p3_p4=bool(unit.get("v90_machines_start_p3_p4", False)),
             v90_piste_3_tactiques=bool(unit.get("v90_piste_3_tactiques", False)),
             v90_reptiles_3_pieges=bool(unit.get("v90_reptiles_3_pieges", False)),
             v90_disable_sabotage_sac=bool(unit.get("v90_disable_sabotage_sac", False)),
@@ -2170,20 +2170,20 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         trk = TelemetryTracker()
         st = GameState(cfg)
         if bot_name == "B0":
-            res = play_game_b0(st, max_steps=2000, telemetry=trk, on_decision=v64_ockham)
+            res = play_game_b0(st, max_steps=2000, telemetry=trk, on_decision=ockham_decision)
         elif bot_name == "B1":
-            res = play_game_b1(st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham)
+            res = play_game_b1(st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=ockham_decision)
         elif bot_name == "B_COURSE":
             res = play_game_b_course(
-                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham
+                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=ockham_decision
             )
         elif bot_name == "B_PREPA":
             res = play_game_b_prepa(
-                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham
+                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=ockham_decision
             )
         elif bot_name == "B2_OPEN":
             res = play_game_b2_open(
-                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham
+                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=ockham_decision
             )
         elif bot_name == "B3":
             res = play_game_b3(
@@ -2191,12 +2191,12 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
                 k_max_passes=max(1, k_max),
                 max_steps=2000,
                 telemetry=trk,
-                on_decision=v64_ockham,
+                on_decision=ockham_decision,
                 **b3_cfg,
             )
         else:
             res = play_game_b2(
-                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=v64_ockham
+                st, k_max_passes=k_max, max_steps=2000, telemetry=trk, on_decision=ockham_decision
             )
 
         ts = trk.summary()
@@ -2619,21 +2619,21 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             sommeil_closing_policy=sommeil_closing_policy,
         )
 
-    unit_ref80_cfg = parse_referentiel_v80_config(unit.get("referentiel_v80"))
+    unit_ref80_cfg = parse_referentiel_v90_config(unit.get("referentiel_v90"))
     ref80_unit_payload: dict[str, Any] | None = None
     if unit_ref80_cfg.enabled:
-        v8_unit_ov: dict[str, Any] = {"max_revision_passes": k_max if k_max > 0 else 4}
+        unit_lever_ov: dict[str, Any] = {"max_revision_passes": k_max if k_max > 0 else 4}
         for _vk in (
-                                    "v81_machines_start_p1_p2",
-            "v81_machines_start_p3_p4",
+                                    "v90_machines_start_p1_p2",
+            "v90_machines_start_p3_p4",
                                         "v90_piste_3_tactiques",
             "v90_reptiles_3_pieges",
             "v90_disable_sabotage_sac",
             "v90_patron_no_coupe_rase",
         ):
             if _vk in unit:
-                v8_unit_ov[_vk] = unit[_vk]
-        ref80_unit_payload = run_referentiel_v80_unit_pass(
+                unit_lever_ov[_vk] = unit[_vk]
+        ref80_unit_payload = run_referentiel_v90_unit_pass(
             peuples=peuples,
             mode=mode,
             tile_profiles=tile_profiles if mode >= 3 else (),
@@ -2644,7 +2644,7 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             ref_cfg=unit_ref80_cfg,
             profil_piste=profil_piste,
             rules_preset=RULES_PRESET_V9_0,
-            v8_overrides=v8_unit_ov,
+            lever_overrides=unit_lever_ov,
         )
 
     ratios.sort()
@@ -2915,12 +2915,12 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
             coord_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         )
     if ref80_unit_payload is not None:
-        out_row["referentiel_v80_json"] = json.dumps(
+        out_row["referentiel_v90_json"] = json.dumps(
             ref80_unit_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
         )
-    if v64_ockham is not None:
-        out_row["v64_dilemmas_json"] = json.dumps(
-            v64_ockham.to_compact_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    if ockham_decision is not None:
+        out_row["decision_dilemmas_json"] = json.dumps(
+            ockham_decision.to_compact_dict(), sort_keys=True, separators=(",", ":"), ensure_ascii=False
         )
     if bm_tracker is not None:
         out_row["remarkable_bookmarks_json"] = json.dumps(
@@ -3229,7 +3229,7 @@ def run_campaign_manifest(
             b_u = str(u.get("bot", "B2")).upper()
             b_rank = (
                 5
-                if u.get("referentiel_v80")
+                if u.get("referentiel_v90")
                 else (
                     4
                     if b_u == "B3"

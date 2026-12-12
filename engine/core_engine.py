@@ -38,7 +38,6 @@ from engine.state import (
     CARD_NONE,
     CARD_PATRON,
     CARD_SABOTAGE,
-    CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
     EARLY_CLOSURE_EVEIL,
     EARLY_CLOSURE_SOMMEIL,
@@ -81,7 +80,6 @@ from engine.state import (
     TRACK_LEN,
     TRIG_INSECTE,
     TRIG_REVE,
-    TRIG_SABOTAGE,
     V9_TRIG_ENTRAIDE,
     V9_TRIG_FURTIVITE,
     V9_TRIG_PARADE,
@@ -1412,13 +1410,6 @@ def _execute_apply_tag(
             telemetry.on_vigie_choice(state, prev_ray=prev_ray, new_ray=dst_ray)
         return
 
-    if tag == "APPLY_HUMAIN_CHAMAN_2_1":
-        ch1 = int(choice)
-        ch2 = CHAMAN_CHANT if ch1 == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
-        state.set_humain_chaman_archetype(0, ch1)
-        state.set_humain_chaman_archetype(1, ch2)
-        return
-
     if tag == "APPLY_STEP2_DEF1":
         seat = int(item[1])
         apply_step2_def1(state, seat, choice, telemetry=telemetry)
@@ -1460,25 +1451,6 @@ def _execute_apply_tag(
                     _push_seq(state, (("WAIT_DECISION", req_d), ("APPLY_DUEL_2", seat)))
         return
 
-    if tag == "APPLY_STEP2_REVISION":
-        seat = int(item[1])
-        apply_step2_revision(state, seat, choice, telemetry=telemetry)
-        if (
-            state.cfg.accessories_enabled
-            and state.cfg.peuples[seat] == "M"
-            and not state.is_player_def2_definitif(seat)
-        ):
-            d_opts = list_duel_options_for_m(state, seat)
-            if d_opts:
-                req_d = DecisionRequest(
-                    decideur=seat,
-                    decision_type=DEC_MAMMIFERE_DUEL_2,
-                    options=d_opts,
-                    context={"tour": state.tour, "step": "2.2_rev"},
-                )
-                _push_seq(state, (("WAIT_DECISION", req_d), ("APPLY_DUEL_2", seat)))
-        return
-
     if tag == "APPLY_DUEL_2":
         seat_m = int(item[1])
         apply_mammifere_duel_choice(state, seat_m, choice, telemetry=telemetry)
@@ -1493,23 +1465,6 @@ def _execute_apply_tag(
                 ("CONSTRUCT_SINGLE_SLOT", s_second),
             ),
         )
-        return
-
-    if tag == "APPLY_CHOIX_CASE_GARDIEN":
-        slot_idx, g_num = int(item[1]), int(item[2])
-        chosen_ic = int(choice)
-        tid = state.cfg.lisiere_slots[slot_idx]
-        distinct_p = len({s for s, _ in state.list_defenders_on_lisiere(slot_idx)}) >= 2
-        state.set_gardien_at_case(chosen_ic, g_num, False)
-        state.set_lisiere_tile_state(slot_idx, LISIERE_CONSTRUCTED, 0)
-        _phys_ops(state, telemetry, 1)
-        _return_builders_to_hand_3_1(state, slot_idx, telemetry=telemetry)
-        if telemetry is not None and hasattr(telemetry, "on_tile_constructed"):
-            telemetry.on_tile_constructed(state, tid, loc=("ICONE", chosen_ic))
-        if distinct_p:
-            state._continuation.append(
-                ("V9_LIGHT_TRIGGER", V9_TRIG_ENTRAIDE, {"source": "CONSTRUCTION", "slot_id": tid})
-            )
         return
 
     if tag == "APPLY_PLACEMENT_NID_3_1":
@@ -1545,20 +1500,6 @@ def _execute_apply_tag(
             telemetry.on_oiseau_die_choice(state, c_o, d1_o, d2_o, chosen_d)
         # Stocker le dé choisi en d1, d2=0 pour la suite immédiate de Temps 1
         state.set_player_hand(seat_o, c_o, chosen_d, 0)
-        return
-
-    if tag == "APPLY_SABOTAGE_4_2":
-        seat = int(item[1])
-        r_m, mt_m = int(choice[0]), int(choice[1])
-        verb_reculer(state, r_m, mt_m, telemetry=telemetry)
-        state.set_player_hand(seat, CARD_NONE, 0, 0)
-        state.push_turn_discard(CARD_SABOTAGE)
-        _phys_ops(state, telemetry, 1)
-        if telemetry is not None and hasattr(telemetry, "on_sabotage_resolved"):
-            telemetry.on_sabotage_resolved(state, seat, moved=True)
-        _schedule_light_icon(
-            state, TRIG_SABOTAGE, event_ctx={"seat": seat, "ray": r_m}, telemetry=telemetry
-        )
         return
 
     if tag == "APPLY_V9_SABOTAGE_4_2":
@@ -1663,36 +1604,6 @@ def _execute_apply_tag(
         state._continuation.append(("REVE_PT1_ENVOUTEMENT", col_c, r_num, tuple(choked)))
         return
 
-    if tag == "APPLY_REVE_ETOUFFER_V81_4_4":
-        col_c, r_num = int(item[1]), int(item[2])
-        rm_i, mt_i = int(choice[0][0]), int(choice[0][1])
-        choked_ok = verb_etouffer(state, rm_i, mt_i, telemetry=telemetry)
-        slot_id = f"R{r_num}"
-        if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
-            telemetry.on_reve_chokes(
-                state, slot_id, col_c, choked_count=(1 if choked_ok else 0), tambour_present=False
-            )
-        if telemetry is not None and hasattr(telemetry, "on_reve_v81_mode"):
-            telemetry.on_reve_v81_mode(state, slot_id, col_c, mode="ETOUFFEMENT_2DEF")
-        seat_e = state.cfg.seat_of_peuple("E")
-        if choked_ok and seat_e is not None:
-            e_on_reve = any(s == seat_e for s, _d in state.list_defenders_on_reve_case(col_c))
-            if e_on_reve:
-                if telemetry is not None and hasattr(telemetry, "on_envoutement_attempt"):
-                    telemetry.on_envoutement_attempt(
-                        state, reserve_empty=(state.alteration_reserve <= 0)
-                    )
-                if (
-                    state.alteration_reserve > 0
-                    and not state.has_machine_alteration(rm_i, mt_i)
-                    and verb_alterer(state, rm_i, mt_i, telemetry=telemetry)
-                    and telemetry is not None
-                    and hasattr(telemetry, "on_envoutement")
-                ):
-                    telemetry.on_envoutement(state, rm_i, mt_i)
-        state._continuation.append(("REVE_V81_PT2_3_4", col_c, r_num, False))
-        return
-
     if tag == "APPLY_V9_REVE_ETOUFFER":
         col_c, r_num, distinct_peoples = int(item[1]), int(item[2]), bool(item[3])
         rm_i, mt_i = int(choice[0][0]), int(choice[0][1])
@@ -1703,8 +1614,8 @@ def _execute_apply_tag(
                 telemetry.on_reve_chokes(
                     state, slot_id, col_c, choked_count=(1 if choked_ok else 0), tambour_present=False
                 )
-            if hasattr(telemetry, "on_reve_v81_mode"):
-                telemetry.on_reve_v81_mode(state, slot_id, col_c, mode="ETOUFFEMENT_2DEF")
+            if hasattr(telemetry, "on_reve_mode"):
+                telemetry.on_reve_mode(state, slot_id, col_c, mode="ETOUFFEMENT_2DEF")
         seat_e = state.cfg.seat_of_peuple("E")
         if choked_ok and seat_e is not None:
             e_on_reve = any(s == seat_e for s, _d in state.list_defenders_on_reve_case(col_c))
@@ -2223,7 +2134,7 @@ def _step_continuation(
         )
         return None
 
-    if tag == "REVE_V81_PT2_3_4":
+    if tag == "REVE_PT2_3_4":
         _init_col, r_num, mode_derive = int(item[1]), int(item[2]), bool(item[3])
         slot_id = f"R{r_num}"
         cur_col = state.find_reve_column(r_num)
@@ -2233,10 +2144,10 @@ def _step_continuation(
         if telemetry is not None and hasattr(telemetry, "on_tile_activated"):
             telemetry.on_tile_activated(state, slot_id)
         dispatch_hook(state, HOOK_REVE_PT2, {"slot_id": slot_id, "col": cur_col})
-        state._continuation.append(("REVE_V81_PT3_4", r_num, mode_derive))
+        state._continuation.append(("REVE_PT3_4", r_num, mode_derive))
         return None
 
-    if tag == "REVE_V81_PT3_4":
+    if tag == "REVE_PT3_4":
         r_num, mode_derive = int(item[1]), bool(item[2])
         slot_id = f"R{r_num}"
         cur_col = state.find_reve_column(r_num)
@@ -2419,8 +2330,8 @@ def _step_continuation(
                     telemetry.on_reve_chokes(
                         state, slot_id, col_c, choked_count=0, tambour_present=False
                     )
-                if hasattr(telemetry, "on_reve_v81_mode"):
-                    telemetry.on_reve_v81_mode(state, slot_id, col_c, mode="DERIVE_1DEF")
+                if hasattr(telemetry, "on_reve_mode"):
+                    telemetry.on_reve_mode(state, slot_id, col_c, mode="DERIVE_1DEF")
             state._continuation.append(("V9_REVE_PT2_3_4", col_c, r_num, True, False))
             return None
 
@@ -2430,8 +2341,8 @@ def _step_continuation(
                     telemetry.on_reve_chokes(
                         state, slot_id, col_c, choked_count=0, tambour_present=False
                     )
-                if hasattr(telemetry, "on_reve_v81_mode"):
-                    telemetry.on_reve_v81_mode(state, slot_id, col_c, mode="DERIVE_2DEF_FALLBACK")
+                if hasattr(telemetry, "on_reve_mode"):
+                    telemetry.on_reve_mode(state, slot_id, col_c, mode="DERIVE_2DEF_FALLBACK")
             state._continuation.append(("V9_REVE_PT2_3_4", col_c, r_num, True, distinct_peoples))
             return None
 
@@ -2447,8 +2358,8 @@ def _step_continuation(
                         choked_count=(1 if choked_ok else 0),
                         tambour_present=False,
                     )
-                if hasattr(telemetry, "on_reve_v81_mode"):
-                    telemetry.on_reve_v81_mode(state, slot_id, col_c, mode="ETOUFFEMENT_2DEF")
+                if hasattr(telemetry, "on_reve_mode"):
+                    telemetry.on_reve_mode(state, slot_id, col_c, mode="ETOUFFEMENT_2DEF")
             seat_e = state.cfg.seat_of_peuple("E")
             if choked_ok and seat_e is not None and any(s == seat_e for s, _d in defs_here):
                 if telemetry is not None and hasattr(telemetry, "on_envoutement_attempt"):

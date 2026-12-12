@@ -17,9 +17,9 @@ __all__ = (
 )
 
 LOADED_LOT_MODULES: tuple[str, ...] = (
-    "engine.effects.gardiens_v8_0",
-    "engine.effects.reves_v8_0",
-    "engine.effects.nids_v8_0",
+    "engine.effects.gardiens_v9_0",
+    "engine.effects.reves_v9_0",
+    "engine.effects.nids_v9_0",
 )
 
 

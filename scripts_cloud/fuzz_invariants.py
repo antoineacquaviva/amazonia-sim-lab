@@ -97,14 +97,14 @@ class BoundAttackInvariantTracker(TelemetryTracker):
             tambour_present=tambour_present,
         )
 
-    def on_reve_v81_mode(
+    def on_reve_mode(
         self, state: GameState, slot_id: str, col_1_6: int, *, mode: str
     ) -> None:
         if mode not in ("DERIVE_1DEF", "ETOUFFEMENT_2DEF", "DERIVE_2DEF_FALLBACK"):
             msg = f"Mode Rêve V8.1 illégal : {mode!r} sur {slot_id} col={col_1_6}"
             self.violations.append(msg)
             raise AssertionError(msg)
-        super().on_reve_v81_mode(state, slot_id, col_1_6, mode=mode)
+        super().on_reve_mode(state, slot_id, col_1_6, mode=mode)
 
     def on_machine_strike_resolved(
         self,
@@ -262,9 +262,9 @@ def _check_board_invariants(state: GameState) -> None:
 def _assert_end_telemetry_invariants(trk: BoundAttackInvariantTracker) -> None:
     assert not trk.violations
     assert trk.summary().mem_debt_score == 0
-    v80 = trk.v80_summary()
-    assert v80.m11_1_violations == 0, (
-        f"Violations d'état physique de table M11.1 : {v80.m11_1_violations}"
+    summ = trk.v90_summary()
+    assert summ.m11_1_violations == 0, (
+        f"Violations d'état physique de table M11.1 : {summ.m11_1_violations}"
     )
 
 
@@ -295,8 +295,8 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             tile_profiles = _LOT0_NEUTRE_PROFILES
 
         cont_t8 = False
-        v81_start_p1_p2 = False
-        v81_start_p3_p4 = False
+        v90_start_p1_p2 = False
+        v90_start_p3_p4 = False
         v90_piste_3_tactiques = False
         v90_reptiles_3_pieges = False
         v90_disable_sabotage_sac = False
@@ -312,9 +312,9 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
                 cont_t8 = (sb_idx % 2) == 1
                 v9_slot = sb_idx % 7
                 if v9_slot == 1:
-                    v81_start_p3_p4 = True
+                    v90_start_p3_p4 = True
                 elif v9_slot == 2:
-                    v81_start_p1_p2 = True
+                    v90_start_p1_p2 = True
                 elif v9_slot == 3:
                     v90_piste_3_tactiques = True
                 elif v9_slot == 4:
@@ -342,8 +342,8 @@ def _fuzz_range(bounds: tuple[int, int, int]) -> int:
             rep_id=game_idx,
             max_revision_passes=0 if bot_sel < 2 else 3,
             continue_after_early_victory=cont_t8,
-            v81_machines_start_p1_p2=v81_start_p1_p2,
-            v81_machines_start_p3_p4=v81_start_p3_p4,
+            v90_machines_start_p1_p2=v90_start_p1_p2,
+            v90_machines_start_p3_p4=v90_start_p3_p4,
             v90_piste_3_tactiques=v90_piste_3_tactiques,
             v90_reptiles_3_pieges=v90_reptiles_3_pieges,
             v90_disable_sabotage_sac=v90_disable_sabotage_sac,

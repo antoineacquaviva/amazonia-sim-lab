@@ -18,7 +18,7 @@ from bots.belief_and_ticks import (
     BeliefSummary,
     any_tile_text_active,
     is_tile_text_active,
-    resolve_v8_strike_target_obs,
+    resolve_strike_target_obs,
 )
 from engine.state import (
     FAMILLE_CROISSANCE,
@@ -271,7 +271,7 @@ class _EconomieCache:
     last_trigs: ClassVar[tuple[float, ...]] = ()
 
 
-def _build_neutral_v8_nodes() -> dict[tuple[str, str], EconomieNode]:
+def _build_neutral_nodes() -> dict[tuple[str, str], EconomieNode]:
     nodes: dict[tuple[str, str], EconomieNode] = {}
     for slot_id, (fam, gov, _num) in SYNERGY_META.items():
         cab = GARDIEN_ALLOWED_ICONS.get(slot_id, ())
@@ -280,7 +280,7 @@ def _build_neutral_v8_nodes() -> dict[tuple[str, str], EconomieNode]:
             profile="A",
             famille=fam,
             peuple_origine=gov,
-            role="SOCLE_NEUTRE_V8",
+            role="SOCLE_NEUTRE",
             portee="FRONTIERE",
             is_law=False,
             cablage=cab,
@@ -292,16 +292,15 @@ def _build_neutral_v8_nodes() -> dict[tuple[str, str], EconomieNode]:
 
 def load_economie_catalog_from_sources(
     *,
-    v8_canon_path: Path | None = None,
-    v7_canon_path: Path | None = None,
+    tiles_canon_path: Path | None = None,
     spec_bundle_path: Path | None = None,
 ) -> dict[tuple[str, str], EconomieNode]:
     """Charge le catalogue `EconomieNode` depuis `tiles_canon_v9_0.json` (ou repli embarqué sans fichier)."""
-    _ = (v7_canon_path, spec_bundle_path)
+    _ = spec_bundle_path
     root_dir = Path(__file__).resolve().parent.parent
     c_path = (
-        v8_canon_path
-        if v8_canon_path is not None
+        tiles_canon_path
+        if tiles_canon_path is not None
         else (root_dir / "contracts" / "tiles_canon_v9_0.json")
     )
     if c_path.is_file():
@@ -316,7 +315,7 @@ def load_economie_catalog_from_sources(
                     profile="A",
                     famille=str(t_val.get("famille", fam)),
                     peuple_origine=str(t_val.get("gouverneur") or t_val.get("origine") or gov),
-                    role="SOCLE_NEUTRE_V8",
+                    role="SOCLE_NEUTRE",
                     portee="FRONTIERE",
                     is_law=str(t_val.get("fenetre_autorisee", "")) == "LOI_PASSIVE",
                     cablage=GARDIEN_ALLOWED_ICONS.get(sid, ()),
@@ -325,7 +324,7 @@ def load_economie_catalog_from_sources(
                 )
         if nodes:
             return nodes
-    return _build_neutral_v8_nodes()
+    return _build_neutral_nodes()
 
 
 def get_economie_catalog() -> dict[tuple[str, str], EconomieNode]:
@@ -456,7 +455,7 @@ def is_own_hand_covered(
             return True
         if obs.reve_at_case(col) > 0 and obs.reve_choke_capacity(col) >= 1:
             return True
-        res = resolve_v8_strike_target_obs(obs, cfg, rm, pos, col, m_type=mt)
+        res = resolve_strike_target_obs(obs, cfg, rm, pos, col, m_type=mt)
         if res is None:
             return True
         tr, tp, seuil, _sdr, t_is_dr = res

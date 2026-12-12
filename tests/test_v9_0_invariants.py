@@ -104,7 +104,7 @@ def test_v9_0_t7_horizon_and_zero_sommeil_at_blanc() -> None:
     if res.cause_fin != "EVEIL_FORET":
         assert res.cause_fin == CAUSE_TOUR_7
     assert trk.summary().mem_debt_score == 0
-    assert trk.v80_summary().m11_1_violations == 0
+    assert trk.v90_summary().m11_1_violations == 0
 
     # Même en forçant un Rêve enraciné dès le Tour 2 sans texte actif, is_sommeil_victory reste False
     st2 = GameState(GameConfig(n_players=3, mode=4, peuples=("H", "E", "I"), exp_seed=9103, rep_id=0))
@@ -220,7 +220,7 @@ def test_v9_0_patron_cycle_active_razed_a4_and_simultaneous_vigie() -> None:
         apply_choice(st_dis, req_v.options[0], telemetry=trk_dis)
         _ = step_until_decision(st_dis, telemetry=trk_dis)
     assert audit_physical_table_state(st_dis) == []
-    assert trk_dis.v80_summary().m11_1_violations == 0
+    assert trk_dis.v90_summary().m11_1_violations == 0
 
 
 def test_v9_0_razed_ray_machine_box_and_redraw() -> None:
@@ -287,7 +287,7 @@ def test_v9_0_reptiles_2_traps_persistent_and_saboteur_cycle() -> None:
     apply_choice(st_sab, inf_opt, telemetry=trk)
     assert st_sab.player_has_defender_in_sabotage_cycle(0) is True
     assert st_sab.public_saboteurs_in_cycle_count() == 1
-    assert trk.v80_summary().v9_saboteurs_infiltrated == 1
+    assert trk.v90_summary().v9_saboteurs_infiltrated == 1
 
     # Simuler la pioche de ce jeton Saboteur en Étape 4.2 -> retour en main + Furtivité allumé
     st_sab.tour = 3
@@ -304,7 +304,7 @@ def test_v9_0_reptiles_2_traps_persistent_and_saboteur_cycle() -> None:
     assert st_sab.is_trigger_lit(V9_TRIG_FURTIVITE) is True
     assert st_sab.player_has_defender_in_sabotage_cycle(0) is False
     assert st_sab.public_saboteurs_in_cycle_count() == 0
-    assert trk.v80_summary().v9_saboteurs_resolved == 1
+    assert trk.v90_summary().v9_saboteurs_resolved == 1
 
 
 def test_v9_0_triggers_entraide_and_sequential_guardian_choices() -> None:
@@ -337,8 +337,8 @@ def test_v9_0_triggers_entraide_and_sequential_guardian_choices() -> None:
 @pytest.mark.parametrize(
     ("label", "kw"),
     [
-        ("V9_S1_DEPART_AVANCE_P3_P4", {"v81_machines_start_p3_p4": True}),
-        ("V9_S2_DEPART_RECULE_P1_P2", {"v81_machines_start_p1_p2": True}),
+        ("V9_S1_DEPART_AVANCE_P3_P4", {"v90_machines_start_p3_p4": True}),
+        ("V9_S2_DEPART_RECULE_P1_P2", {"v90_machines_start_p1_p2": True}),
         ("V9_S3_PISTE_3_TACTIQUES", {"v90_piste_3_tactiques": True}),
         ("V9_S4_REPTILES_3_PIEGES", {"v90_reptiles_3_pieges": True}),
         ("V9_S5_SANS_SABOTAGE_SAC", {"v90_disable_sabotage_sac": True}),
@@ -375,7 +375,7 @@ def test_v9_0_six_probes_execute_without_violation(label: str, kw: dict[str, obj
 
     trk = TelemetryTracker(check_invariants_each_step=True)
     res = play_game_b2(st, telemetry=trk)
-    v = trk.v80_summary()
+    v = trk.v90_summary()
     assert 1 <= res.tour_fin <= 7
     assert v.m11_1_violations == 0
     assert trk.summary().mem_debt_score == 0
@@ -399,11 +399,11 @@ def test_v9_0_all_bots_zero_invariant_violations() -> None:
         res = fn(st, telemetry=trk)
         assert 1 <= res.tour_fin <= 7
         assert trk.summary().mem_debt_score == 0
-        assert trk.v80_summary().m11_1_violations == 0
+        assert trk.v90_summary().m11_1_violations == 0
 
     st3 = GameState(cfg)
     trk3 = TelemetryTracker(check_invariants_each_step=True)
     res3 = play_game_b3(st3, n_determinizations=2, max_determinizations=3, max_candidates=2, telemetry=trk3)
     assert 1 <= res3.tour_fin <= 7
     assert trk3.summary().mem_debt_score == 0
-    assert trk3.v80_summary().m11_1_violations == 0
+    assert trk3.v90_summary().m11_1_violations == 0

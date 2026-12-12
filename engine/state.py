@@ -783,8 +783,8 @@ class GameConfig:
     v90_patron_no_coupe_rase: bool = False  # V9_S6 : Le Patron démonte 1 tuile sans Coupe rase punitive
 
     # Réserve de leviers de calibrage (§ 6, tous désactivés par défaut dans le Cœur canonique)
-    v81_machines_start_p1_p2: bool = False  # Départ reculé Bulldozer p=1, Abatteuse p=2 (V9_S2)
-    v81_machines_start_p3_p4: bool = False  # Départ avancé Bulldozer p=3, Abatteuse p=4 (V9_S1)
+    v90_machines_start_p1_p2: bool = False  # Départ reculé Bulldozer p=1, Abatteuse p=2 (V9_S2)
+    v90_machines_start_p3_p4: bool = False  # Départ avancé Bulldozer p=3, Abatteuse p=4 (V9_S1)
 
     # Champs dérivés immuables calculés à l'initialisation
     p_max: int = CANONICAL_P_MAX
@@ -864,15 +864,15 @@ class GameConfig:
 
     @property
     def bulldozer_init_parcel(self) -> int:
-        if self.v81_machines_start_p3_p4:
+        if self.v90_machines_start_p3_p4:
             return min(self.p_max, 3)
-        return 1 if self.v81_machines_start_p1_p2 else BULLDOZER_INIT_PARCEL
+        return 1 if self.v90_machines_start_p1_p2 else BULLDOZER_INIT_PARCEL
 
     @property
     def abatteuse_init_parcel(self) -> int:
-        if self.v81_machines_start_p3_p4:
+        if self.v90_machines_start_p3_p4:
             return min(self.p_max, 4)
-        return 2 if self.v81_machines_start_p1_p2 else ABATTEUSE_INIT_PARCEL
+        return 2 if self.v90_machines_start_p1_p2 else ABATTEUSE_INIT_PARCEL
 
     @property
     def init_trees_per_ray(self) -> int:

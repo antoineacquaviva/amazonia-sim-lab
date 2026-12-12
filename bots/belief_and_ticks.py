@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
 
-from bots.bot_b0 import resolve_v8_strike_target_obs
+from bots.bot_b0 import resolve_strike_target_obs
 from engine.core_engine import (
     DEC_MAMMIFERE_DUEL_2,
     DEC_POSE_DEFENSEUR_1,
@@ -71,8 +71,8 @@ __all__ = (
     "order_seats_by_tick_and_urgency",
     "resolve_step2_2_from_state",
     "resolve_step2_full_with_ticks",
+    "resolve_strike_target_obs",
     "resolve_tactique_targets_obs",
-    "resolve_v8_strike_target_obs",
     "select_best_vigie_target",
     "select_humain_chaman_2_1",
     "softmax_select_index",
@@ -204,7 +204,7 @@ def resolve_tactique_targets_obs(
     t_code: int,
 ) -> tuple[int, ...]:
     """Retourne la parcelle locale visée sur `ray` si la frappe reste sur `ray`, ou `()` si Débordement voisin."""
-    res = resolve_v8_strike_target_obs(obs, cfg, ray, pos_m, t_code)
+    res = resolve_strike_target_obs(obs, cfg, ray, pos_m, t_code)
     if res is None:
         return ()
     t_ray, t_p, _s, _sdr, _tdr = res
@@ -473,7 +473,7 @@ def _compute_belief_summary_uncached(
         if eff_prob <= 1e-6:
             return 0.0
 
-        res = resolve_v8_strike_target_obs(obs, cfg, m_ray, pos_m, col_1_6, m_type=m_type)
+        res = resolve_strike_target_obs(obs, cfg, m_ray, pos_m, col_1_6, m_type=m_type)
         if res is None:
             return 0.0
         t_ray, t_p, seuil, started_dr, t_is_dr = res
@@ -743,7 +743,7 @@ def compute_private_urgency(
         pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
         col_m = own_hand.lecture_m or (own_hand.d1 or 0)
         if st_m != MACHINE_STATUS_RETIRED and pos_m > 0 and 1 <= col_m <= 6:
-            res = resolve_v8_strike_target_obs(obs, cfg, r_m, pos_m, col_m, m_type=mt_m)
+            res = resolve_strike_target_obs(obs, cfg, r_m, pos_m, col_m, m_type=mt_m)
             if res is not None:
                 tr, tp, seuil, _sdr, t_is_dr = res
                 cur_def = obs.parcel_defenseurs(tr, tp) + obs.parcel_insectes(tr, tp)
@@ -1004,8 +1004,8 @@ def select_best_vigie_target(
             d1 = own_h.d1 or 1
             d2 = own_h.d2 or d1
             # Même avec le meilleur des 2 dés de O, quel rayon est menacé ?
-            res1 = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, d1, m_type=mt)
-            res2 = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, d2, m_type=mt)
+            res1 = resolve_strike_target_obs(obs, cfg, rm, pos_m, d1, m_type=mt)
+            res2 = resolve_strike_target_obs(obs, cfg, rm, pos_m, d2, m_type=mt)
             for res_c in (res1, res2):
                 if res_c is not None:
                     tr_c, tp_c, seuil_c, _sdr, t_dr_c = res_c

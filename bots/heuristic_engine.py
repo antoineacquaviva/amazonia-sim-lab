@@ -29,7 +29,7 @@ from bots.belief_and_ticks import (
     DecisionCallback,
     build_belief_summary,
     resolve_step2_full_with_ticks,
-    resolve_v8_strike_target_obs,
+    resolve_strike_target_obs,
     select_best_vigie_target,
     select_humain_chaman_2_1,
     softmax_select_index,
@@ -293,7 +293,7 @@ def _eval_single_machine_column_centitrees(
             )
             return 220.0 + env_bonus
 
-    res = resolve_v8_strike_target_obs(obs, cfg, m_ray, pos_m, col_1_6, m_type=m_type)
+    res = resolve_strike_target_obs(obs, cfg, m_ray, pos_m, col_1_6, m_type=m_type)
     if res is None:
         return 80.0
     t_ray, t_p, seuil, started_dr, t_is_dr = res
@@ -656,7 +656,7 @@ def score_decision_options_centitrees(
                 u_before = _eval_single_machine_column_centitrees(
                     obs, cfg, rm, mt, col_eng, weights=eff_weights
                 )
-                res_after = resolve_v8_strike_target_obs(obs, cfg, rm, prev_p, col_eng, m_type=mt)
+                res_after = resolve_strike_target_obs(obs, cfg, rm, prev_p, col_eng, m_type=mt)
                 if res_after is None:
                     u_after = 80.0
                 else:
@@ -726,7 +726,7 @@ def score_decision_options_centitrees(
                         pos_m, st_m = obs.machine_pos_status(r_m, mt_m)
                         if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
                             continue
-                        res_m = resolve_v8_strike_target_obs(obs, cfg, r_m, pos_m, col_m, m_type=mt_m)
+                        res_m = resolve_strike_target_obs(obs, cfg, r_m, pos_m, col_m, m_type=mt_m)
                         if res_m is not None and (res_m[0], res_m[1]) == (dr, dp):
                             seuil_m = res_m[2]
                             t_dr_m = res_m[4]

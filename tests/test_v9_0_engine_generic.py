@@ -208,5 +208,5 @@ def test_v9_0_step2_impasse_all_rays_razed_terminates() -> None:
     tel = TelemetryTracker()
     over = play_game_b0(st, max_steps=2000, telemetry=tel)
     assert over.tour_fin == 7
-    assert tel.v80_summary().m11_1_violations == 0
+    assert tel.v90_summary().m11_1_violations == 0
     assert audit_physical_table_state(st) == []

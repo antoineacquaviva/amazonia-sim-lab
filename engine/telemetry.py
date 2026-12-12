@@ -61,7 +61,7 @@ __all__ = (
     "TelemetryProtocol",
     "TelemetrySummary",
     "TelemetryTracker",
-    "V80TelemetrySummary",
+    "V90TelemetrySummary",
     "audit_physical_table_state",
     "compute_physical_table_state_hash",
     "count_active_transient_modifiers",
@@ -563,7 +563,7 @@ class EditedHorizonSnapshot:
 
 
 @dataclass(frozen=True, slots=True)
-class V80TelemetrySummary:
+class V90TelemetrySummary:
     """Synthèse complète des métriques du Référentiel V8 (C1–C6) et d'ingénierie Pré-Chantier Tuiles."""
 
     # Axe 1 — Légèreté, Pureté & Ockham du Cœur
@@ -856,7 +856,7 @@ class TelemetryTracker:
 
     # Horizon édité (Double Horizon T8)
     edited_horizon: EditedHorizonSnapshot | None = None
-    edited_v80_snapshot: V80TelemetrySummary | None = None
+    edited_v90_snapshot: V90TelemetrySummary | None = None
 
     # Activations de tuiles & spectre des 6 icônes
     tile_activations: dict[str, int] = field(default_factory=dict)
@@ -1237,7 +1237,7 @@ class TelemetryTracker:
                 if choked_count >= 2:
                     self.tambour_act3_second_choke_useful += 1
 
-    def on_reve_v81_mode(
+    def on_reve_mode(
         self, _state: GameState, _slot_id: str, _col_1_6: int, *, mode: str
     ) -> None:
         if mode == "DERIVE_1DEF":
@@ -1593,7 +1593,7 @@ class TelemetryTracker:
             insectes_foret_unused_end=state.count_total_insects_on_board(),
             insect_token_ops=self.insect_token_ops,
         )
-        # Photographie complète de V80TelemetrySummary à l'arrêt anticipé !
+        # Photographie complète de V90TelemetrySummary à l'arrêt anticipé !
         snap_clone = state.clone()
         from engine.core_engine import apply_repousse_finale
 
@@ -1601,7 +1601,7 @@ class TelemetryTracker:
         ed_trees_by_ray = tuple(
             snap_clone.total_arbres_rayon(r) for r in range(state.cfg.n_players)
         )
-        self.edited_v80_snapshot = self._build_v80_summary(
+        self.edited_v90_snapshot = self._build_v90_summary(
             override_ops=ed_ops,
             override_turns=ed_turns,
             override_phys_by_turn=(*self.phys_ops_by_turn, self.turn_physical_ops + arbres_repousse),
@@ -1691,7 +1691,7 @@ class TelemetryTracker:
                 state.total_arbres_rayon(r) for r in range(state.cfg.n_players)
             )
 
-    def _build_v80_summary(
+    def _build_v90_summary(
         self,
         *,
         override_ops: int | None = None,
@@ -1699,8 +1699,8 @@ class TelemetryTracker:
         override_phys_by_turn: tuple[int, ...] | None = None,
         override_trees_by_ray: tuple[int, ...] | None = None,
         override_stumps_converted: int | None = None,
-    ) -> V80TelemetrySummary:
-        return V80TelemetrySummary(
+    ) -> V90TelemetrySummary:
+        return V90TelemetrySummary(
             total_physical_ops=override_ops if override_ops is not None else self.total_physical_ops,
             total_player_decisions=self.total_player_decisions,
             turns_measured=override_turns if override_turns is not None else max(1, self.turns_measured),
@@ -1860,13 +1860,13 @@ class TelemetryTracker:
             ),
         )
 
-    def v80_summary(self, *, edited: bool = True) -> V80TelemetrySummary:
-        if edited and self.edited_v80_snapshot is not None:
-            return self.edited_v80_snapshot
-        return self._build_v80_summary()
+    def v90_summary(self, *, edited: bool = True) -> V90TelemetrySummary:
+        if edited and self.edited_v90_snapshot is not None:
+            return self.edited_v90_snapshot
+        return self._build_v90_summary()
 
-    def v74_summary(self) -> V80TelemetrySummary:
-        return self.v80_summary(edited=True)
+    def v74_summary(self) -> V90TelemetrySummary:
+        return self.v90_summary(edited=True)
 
     def edited_horizon_or_final(self, final_go: Any) -> EditedHorizonSnapshot:
         if self.edited_horizon is not None:

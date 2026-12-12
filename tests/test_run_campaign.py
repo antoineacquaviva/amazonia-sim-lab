@@ -15,7 +15,7 @@ from run_campaign import (
     aggregate_campaign_duckdb,
     compute_worker_image_hash,
     ensure_worker_image_up_to_date,
-    publish_to_studio_digests,
+    publish_executive_digest,
 )
 
 
@@ -48,7 +48,7 @@ def _create_fake_worker_tree(root: Path) -> None:
     (root / "campaigns").mkdir(parents=True, exist_ok=True)
     (root / "campaigns" / "worker_main.py").write_text("WORKER_VERSION = 1\n", encoding="utf-8")
     (root / "data").mkdir(parents=True, exist_ok=True)
-    (root / "data" / "spec_bundle_v6_0.json").write_text('{"version": "6.0"}\n', encoding="utf-8")
+    (root / "data" / "spec_bundle_v9_0.json").write_text('{"version": "6.0"}\n', encoding="utf-8")
 
 
 def test_resolve_manifest_plan_cartesian_and_totals() -> None:
@@ -111,7 +111,7 @@ def test_local_manifest_worker_duckdb_and_exec_digest(
     assert "G7:A" in digest["tile_metrics"]
     assert "G7:NEUTRE" in digest["tile_metrics"]
 
-    exec_digest = publish_to_studio_digests(
+    exec_digest = publish_executive_digest(
         campaign_name="test_micro_unit",
         digest_path=digest_path,
         digest=digest,
@@ -141,7 +141,7 @@ def test_compute_worker_image_hash_deterministic_and_sensitive(tmp_path: Path) -
     h3 = compute_worker_image_hash(root=tmp_path)
     assert h3 != h1
 
-    (tmp_path / "data" / "spec_bundle_v6_0.json").write_text('{"version": "6.0.1"}\n', encoding="utf-8")
+    (tmp_path / "data" / "spec_bundle_v9_0.json").write_text('{"version": "6.0.1"}\n', encoding="utf-8")
     h4 = compute_worker_image_hash(root=tmp_path)
     assert h4 != h3
 

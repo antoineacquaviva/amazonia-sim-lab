@@ -9,11 +9,11 @@ from engine.primitives import HOOK_ECLOSION
 from engine.state import GameState
 
 __all__ = (
-    "NID_BLANC_SLOTS_V8",
-    "handle_nid_blanc_v8",
+    "NID_BLANC_SLOTS_V9",
+    "handle_nid_blanc_v9",
 )
 
-NID_BLANC_SLOTS_V8: tuple[str, ...] = (
+NID_BLANC_SLOTS_V9: tuple[str, ...] = (
     "M1",
     "M2",
     "M3",
@@ -22,7 +22,7 @@ NID_BLANC_SLOTS_V8: tuple[str, ...] = (
 )
 
 
-def handle_nid_blanc_v8(state: GameState, hook: str, ctx: dict[str, Any]) -> str | None:
+def handle_nid_blanc_v9(state: GameState, hook: str, ctx: dict[str, Any]) -> str | None:
     """Exécution à blanc sur la fenêtre Éclosion (validation sans mutation d'état)."""
     if hook != HOOK_ECLOSION or not state.cfg.has_insectes_peuple:
         return None
@@ -31,24 +31,24 @@ def handle_nid_blanc_v8(state: GameState, hook: str, ctx: dict[str, Any]) -> str
 
 @register_tile("M1", "A", (HOOK_ECLOSION,))
 def _m1(state: GameState, hook: str, ctx: dict[str, Any]) -> str | None:
-    return handle_nid_blanc_v8(state, hook, ctx)
+    return handle_nid_blanc_v9(state, hook, ctx)
 
 
 @register_tile("M2", "A", (HOOK_ECLOSION,))
 def _m2(state: GameState, hook: str, ctx: dict[str, Any]) -> str | None:
-    return handle_nid_blanc_v8(state, hook, ctx)
+    return handle_nid_blanc_v9(state, hook, ctx)
 
 
 @register_tile("M3", "A", (HOOK_ECLOSION,))
 def _m3(state: GameState, hook: str, ctx: dict[str, Any]) -> str | None:
-    return handle_nid_blanc_v8(state, hook, ctx)
+    return handle_nid_blanc_v9(state, hook, ctx)
 
 
 @register_tile("M4", "A", (HOOK_ECLOSION,))
 def _m4(state: GameState, hook: str, ctx: dict[str, Any]) -> str | None:
-    return handle_nid_blanc_v8(state, hook, ctx)
+    return handle_nid_blanc_v9(state, hook, ctx)
 
 
 @register_tile("M5", "A", (HOOK_ECLOSION,))
 def _m5(state: GameState, hook: str, ctx: dict[str, Any]) -> str | None:
-    return handle_nid_blanc_v8(state, hook, ctx)
+    return handle_nid_blanc_v9(state, hook, ctx)

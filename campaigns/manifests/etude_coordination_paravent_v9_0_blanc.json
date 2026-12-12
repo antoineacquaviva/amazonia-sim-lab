@@ -22,8 +22,8 @@
     "max_twin_groups": 4
   },
   "include_full_tile_metrics": true,
-  "include_v6_audit_blocks": true,
-  "include_v64_ockham_audit": true,
+  "include_audit_blocks": true,
+  "include_ockham_audit": true,
   "extract_remarkable_traces": {
     "enabled": true,
     "max_games": 12

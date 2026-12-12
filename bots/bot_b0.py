@@ -74,7 +74,7 @@ __all__ = (
     "BotB0",
     "choose_b0",
     "play_game_b0",
-    "resolve_v8_strike_target_obs",
+    "resolve_strike_target_obs",
     "score_target_b0",
 )
 
@@ -92,7 +92,7 @@ def _tiebreak_u64(cfg: GameConfig, obs: PlayerObservation, opt_idx: int) -> int:
     )
 
 
-def resolve_v8_strike_target_obs(
+def resolve_strike_target_obs(
     obs: PlayerObservation,
     cfg: GameConfig,
     m_ray: int,
@@ -177,7 +177,7 @@ def _compute_threat_and_machine_masks(
             ):
                 if obs.reve_at_case(col_p) > 0 and obs.reve_choke_capacity(col_p) >= 1:
                     continue
-                res_t = resolve_v8_strike_target_obs(
+                res_t = resolve_strike_target_obs(
                     obs, cfg, own_r, pos_p, col_p, m_type=mt_p
                 )
                 if res_t is not None:
@@ -202,7 +202,7 @@ def _compute_threat_and_machine_masks(
             and 1 <= col <= 6
             and not (obs.reve_at_case(col) > 0 and obs.reve_choke_capacity(col) >= 1)
         ):
-            res_t = resolve_v8_strike_target_obs(obs, cfg, ray, pos, col, m_type=m_type)
+            res_t = resolve_strike_target_obs(obs, cfg, ray, pos, col, m_type=m_type)
             if res_t is not None:
                 tr, tp, _s, _sdr, t_is_dr = res_t
                 if not (
@@ -349,7 +349,7 @@ def _score_oiseau_die_b0(
         if st_m == MACHINE_STATUS_RETIRED or pos_m <= 0:
             continue
         is_alt = no_blank and obs.machine_has_alteration(rm, mt)
-        res = resolve_v8_strike_target_obs(obs, cfg, rm, pos_m, col_1_6, m_type=mt)
+        res = resolve_strike_target_obs(obs, cfg, rm, pos_m, col_1_6, m_type=mt)
         if res is None:
             continue
         tr, tp, seuil, started_dr, t_is_dr = res

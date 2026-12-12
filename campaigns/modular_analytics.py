@@ -18,9 +18,9 @@ from campaigns.modular_studies import (
 )
 from campaigns.ockham_and_traces import (
     RemarkableGameBookmark,
-    merge_v64_ockham_audits,
+    merge_ockham_decision_audits,
     select_top_remarkable_bookmarks,
-    summarize_v64_ockham_audit,
+    summarize_ockham_decision_audit,
 )
 from campaigns.stats_tools import (
     holm_bonferroni_adjust,
@@ -36,8 +36,8 @@ __all__ = (
     "build_assises_197_summary",
     "build_b3_degenerate_audit",
     "build_modular_study_block",
+    "build_ockham_decision_audit_from_rows",
     "build_v64_forks_summary",
-    "build_v64_ockham_from_rows",
     "collect_remarkable_bookmarks_from_rows",
 )
 
@@ -710,22 +710,22 @@ def _safe_json_loads(raw: Any) -> Any:
         return None
 
 
-def build_v64_ockham_from_rows(
+def build_ockham_decision_audit_from_rows(
     cell_rows: list[dict[str, Any]],
     *,
     false_dilemma_threshold_pct: float = 90.0,
     min_samples: int = 20,
 ) -> dict[str, Any] | None:
-    """Fusionne les colonnes `v64_dilemmas_json` de tous les shards et détecte les faux dilemmes (> 90 %)."""
+    """Fusionne les colonnes `decision_dilemmas_json` de tous les shards et détecte les faux dilemmes (> 90 %)."""
     audits: list[dict[str, Any]] = []
     for r in cell_rows:
-        parsed = _safe_json_loads(r.get("v64_dilemmas_json"))
+        parsed = _safe_json_loads(r.get("decision_dilemmas_json"))
         if isinstance(parsed, dict):
             audits.append(parsed)
     if not audits:
         return None
-    merged = merge_v64_ockham_audits(audits)
-    return summarize_v64_ockham_audit(
+    merged = merge_ockham_decision_audits(audits)
+    return summarize_ockham_decision_audit(
         merged,
         false_dilemma_threshold_pct=false_dilemma_threshold_pct,
         min_samples=min_samples,

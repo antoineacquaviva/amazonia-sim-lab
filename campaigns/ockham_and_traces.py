@@ -2,7 +2,7 @@
 
 100 % stdlib PyPy 3.11 / CPython 3.12 (zéro dépendance tierce, zéro mutation du noyau).
 Fournit :
-1. `V64DecisionAuditRecorder` : callback lecture seule (`delta == 0`) comptabilisant tous les
+1. `DecisionAuditRecorder` : callback lecture seule (`delta == 0`) comptabilisant tous les
    dilemmes internes v6.4 (accessoires + `DEC_EFFET_TUILE`) pour détecter les faux dilemmes (> 90 %).
 2. `RemarkableBookmarkTracker` & `select_top_remarkable_bookmarks` : sélection légère en flux
    des parties remarquables (effondrement, meilleur score, Sommeil éclair, Éveil, cascade,
@@ -59,13 +59,13 @@ from engine.state import (
 
 __all__ = (
     "REMARKABLE_CATEGORIES",
+    "DecisionAuditRecorder",
     "RemarkableBookmarkTracker",
     "RemarkableGameBookmark",
-    "V64DecisionAuditRecorder",
     "extract_remarkable_traces_jsonl",
-    "merge_v64_ockham_audits",
+    "merge_ockham_decision_audits",
     "select_top_remarkable_bookmarks",
-    "summarize_v64_ockham_audit",
+    "summarize_ockham_decision_audit",
 )
 
 REMARKABLE_CATEGORIES: tuple[str, ...] = (
@@ -103,7 +103,7 @@ def _normalize_effect_branch(opt: Any) -> str:
     return type(opt).__name__
 
 
-class V64DecisionAuditRecorder:
+class DecisionAuditRecorder:
     """Enregistreur lecture seule (`delta == 0`) des dilemmes internes V8.0 et effets de tuiles."""
 
     __slots__ = ("internal_choices", "tile_effect_choices")
@@ -190,8 +190,8 @@ class V64DecisionAuditRecorder:
         }
 
 
-def merge_v64_ockham_audits(audits: list[dict[str, Any]]) -> dict[str, dict[str, dict[str, int]]]:
-    """Fusionne une liste de dictionnaires compacts `V64DecisionAuditRecorder`."""
+def merge_ockham_decision_audits(audits: list[dict[str, Any]]) -> dict[str, dict[str, dict[str, int]]]:
+    """Fusionne une liste de dictionnaires compacts `DecisionAuditRecorder`."""
     merged_internal: dict[str, dict[str, int]] = {}
     merged_effects: dict[str, dict[str, int]] = {}
     for item in audits:
@@ -241,7 +241,7 @@ def _summarize_choice_bucket(
     return out
 
 
-def summarize_v64_ockham_audit(
+def summarize_ockham_decision_audit(
     merged: dict[str, dict[str, dict[str, int]]],
     *,
     false_dilemma_threshold_pct: float = 90.0,
@@ -263,7 +263,7 @@ def summarize_v64_ockham_audit(
     return {
         "threshold_pct": false_dilemma_threshold_pct,
         "min_samples": min_samples,
-        "v64_internal_dilemmas": internal_s,
+        "internal_dilemmas": internal_s,
         "tile_effect_dilemmas": effects_s,
         "flagged_false_dilemmas": {
             "internal": false_internal,

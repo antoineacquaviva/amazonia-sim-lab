@@ -27,29 +27,29 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.tiles_v6_3_schema import (
+from scripts.tiles_schema import (
     SLOTS_BY_ID,
     V9_0_CONTRACT_PATH,
     is_v9_0_tiles_contract,
     validate_tiles_canon_v9_0,
 )
 
-UNIVERSAL_PEUPLES_V8: tuple[str, ...] = ("M", "R", "H", "E", "I", "O")
-ANIMAUX_V8: frozenset[str] = frozenset({"M", "R", "O"})
-ONIRIQUES_V8: frozenset[str] = frozenset({"H", "E"})
+UNIVERSAL_PEUPLES: tuple[str, ...] = ("M", "R", "H", "E", "I", "O")
+ANIMAUX: frozenset[str] = frozenset({"M", "R", "O"})
+ONIRIQUES: frozenset[str] = frozenset({"H", "E"})
 
-MATRICE_FRONTIERES_V8: dict[tuple[str, str], tuple[str, str]] = {}
+MATRICE_FRONTIERES: dict[tuple[str, str], tuple[str, str]] = {}
 for _sid, (_fam, _orig, _vois, _alias) in SLOTS_BY_ID.items():
     pass
 
-for _p1, _p2 in permutations(UNIVERSAL_PEUPLES_V8, 2):
+for _p1, _p2 in permutations(UNIVERSAL_PEUPLES, 2):
     _s1 = next(s for s, (_f, o, v, _a) in SLOTS_BY_ID.items() if o == _p1 and v == _p2)
     _s2 = next(s for s, (_f, o, v, _a) in SLOTS_BY_ID.items() if o == _p2 and v == _p1)
-    MATRICE_FRONTIERES_V8[(_p1, _p2)] = (_s1, _s2)
+    MATRICE_FRONTIERES[(_p1, _p2)] = (_s1, _s2)
 
 
 @dataclass(frozen=True, slots=True)
-class OrientedAssiseV8:
+class OrientedAssise:
     """Assise circulaire orientée (à rotation horaire près, distinguant un cercle de son reflet miroir)."""
 
     assise_id: str
@@ -66,7 +66,7 @@ class OrientedAssiseV8:
 
 def canonicalize_oriented_rotation(peuples: tuple[str, ...]) -> tuple[str, ...]:
     """Normalise un cercle orienté par rotation pure plaçant son premier Peuple selon M->R->H->E->I->O en siège 0."""
-    rank = {p: i for i, p in enumerate(UNIVERSAL_PEUPLES_V8)}
+    rank = {p: i for i, p in enumerate(UNIVERSAL_PEUPLES)}
     best_idx = min(range(len(peuples)), key=lambda idx: rank[peuples[idx]])
     return peuples[best_idx:] + peuples[:best_idx]
 
@@ -79,13 +79,13 @@ def mirror_oriented_peuples(peuples: tuple[str, ...]) -> tuple[str, ...]:
     return canonicalize_oriented_rotation(reflected)
 
 
-def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
+def enumerate_394_oriented_assises() -> tuple[OrientedAssise, ...]:
     """Énumère de manière déterministe les 394 assises orientées (197 paires chirales) de 3 à 6 joueurs."""
     seen_pairs: list[tuple[tuple[str, ...], tuple[str, ...]]] = []
     visited: set[tuple[str, ...]] = set()
 
     for n in (3, 4, 5, 6):
-        for subset in combinations(UNIVERSAL_PEUPLES_V8, n):
+        for subset in combinations(UNIVERSAL_PEUPLES, n):
             anchor = subset[0]
             for perm_rest in permutations(subset[1:]):
                 circle = canonicalize_oriented_rotation((anchor, *perm_rest))
@@ -99,7 +99,7 @@ def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
 
     assert len(seen_pairs) == 197, f"Attendu 197 paires chirales, obtenu {len(seen_pairs)}"
 
-    out: list[OrientedAssiseV8] = []
+    out: list[OrientedAssise] = []
     for p_idx, (c_a, c_b) in enumerate(seen_pairs, start=1):
         assert c_a != c_b, f"En N >= 3 à Peuples distincts, un cercle ne peut égaler son miroir : {c_a}"
         n_a = len(c_a)
@@ -114,18 +114,18 @@ def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
             for s_idx in range(n_a):
                 p_left = c_cur[s_idx]
                 p_right = c_cur[(s_idx + 1) % n_a]
-                t0, t1 = MATRICE_FRONTIERES_V8[(p_left, p_right)]
+                t0, t1 = MATRICE_FRONTIERES[(p_left, p_right)]
                 slots.extend((t0, t1))
             out.append(
-                OrientedAssiseV8(
+                OrientedAssise(
                     assise_id=cur_id,
                     mirror_id=other_id,
                     pair_id=pair_id,
                     is_mirror_second=is_second,
                     n_players=n_a,
                     peuples=c_cur,
-                    n_animaux=sum(1 for p in c_cur if p in ANIMAUX_V8),
-                    n_oniriques=sum(1 for p in c_cur if p in ONIRIQUES_V8),
+                    n_animaux=sum(1 for p in c_cur if p in ANIMAUX),
+                    n_oniriques=sum(1 for p in c_cur if p in ONIRIQUES),
                     has_insectes=("I" in c_cur),
                     active_slots=tuple(slots),
                 )
@@ -145,7 +145,7 @@ def _max_v9_guardian_slots(icon_sets: list[set[str]]) -> int:
     return sum(min(2, cnt) for cnt in counts.values())
 
 
-def audit_tiles_catalog_394_v8(
+def audit_tiles_catalog_394(
     doc: Mapping[str, Any],
     *,
     include_nid_joker: bool | None = None,
@@ -192,7 +192,7 @@ def audit_tiles_catalog_394_v8(
             errors.append(f"Comptage Référentiel V8 {k} discordant : attendu {exp_v}, obtenu {counts[k]}")
 
     expected_motifs = sorted(["[1]", "[1]", "[1+1]", "[1+1]", "[2]"])
-    for p in UNIVERSAL_PEUPLES_V8:
+    for p in UNIVERSAL_PEUPLES:
         motifs_gov = sorted(
             str(tuiles[sid]["verso_repousse"]["motif"])
             for sid, (_fam, orig, _vois, _al) in SLOTS_BY_ID.items()
@@ -256,14 +256,14 @@ def audit_tiles_catalog_394_v8(
 def main() -> int:
     target = V9_0_CONTRACT_PATH
     doc = json.loads(target.read_text(encoding="utf-8"))
-    report = audit_tiles_catalog_394_v8(doc)
+    report = audit_tiles_catalog_394(doc)
     if report["verdict_global"] != "OK":
-        print("ERREURS audit_394_v8 :", file=sys.stderr)
+        print("ERREURS audit_394 :", file=sys.stderr)
         for err in report["errors"]:
             print(f"  - {err}", file=sys.stderr)
         return 1
     print(
-        f"audit_394_v8.py : OK ({target.name}, 394/394 assises orientées, 197 paires chirales, "
+        f"audit_394.py : OK ({target.name}, 394/394 assises orientées, 197 paires chirales, "
         f"Sommeil {report['sommeil_constructible']}, Éveil {report['eveil_constructible']}, "
         f"nid_joker={report['include_nid_joker']}, 0 erreur)"
     )

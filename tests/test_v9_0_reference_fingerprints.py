@@ -54,8 +54,8 @@ def test_frozen_reference_trajectories_v9_0() -> None:
             max_revision_passes=int(raw_cfg["max_revision_passes"]),
             rules_preset=str(raw_cfg["rules_preset"]),
             continue_after_early_victory=bool(raw_cfg["continue_after_early_victory"]),
-            v81_machines_start_p1_p2=bool(raw_cfg["v81_machines_start_p1_p2"]),
-            v81_machines_start_p3_p4=bool(raw_cfg["v81_machines_start_p3_p4"]),
+            v90_machines_start_p1_p2=bool(raw_cfg["v90_machines_start_p1_p2"]),
+            v90_machines_start_p3_p4=bool(raw_cfg["v90_machines_start_p3_p4"]),
             v90_piste_3_tactiques=bool(raw_cfg["v90_piste_3_tactiques"]),
             v90_reptiles_3_pieges=bool(raw_cfg["v90_reptiles_3_pieges"]),
             v90_disable_sabotage_sac=bool(raw_cfg["v90_disable_sabotage_sac"]),
@@ -66,7 +66,7 @@ def test_frozen_reference_trajectories_v9_0() -> None:
         over = play_game_b0(st, telemetry=trk)
         ed = get_edited_game_over(st, over)
         summary = trk.summary()
-        v9_summary = trk.v80_summary()
+        v9_summary = trk.v90_summary()
         actual_sha = hashlib.sha256(st.raw_used_bytes()).hexdigest()
 
         assert over.tour_fin == int(exp["tour_fin"]), f"{cid}: tour_fin divergent"

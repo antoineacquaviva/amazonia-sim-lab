@@ -115,7 +115,7 @@ _CORE_METRICS_DICTIONARY: dict[str, Any] = {
         ),
     },
     "referentiel_multicritere": {
-        "referentiel_v80": "Audit complet des critères V8.1, postures B2/B_COURSE/B_PREPA, 5 ablations chirurgicales, 3 sondes §5 et Pré-Chantier Tuiles.",
+        "referentiel_v90": "Audit complet des critères V8.1, postures B2/B_COURSE/B_PREPA, 5 ablations chirurgicales, 3 sondes §5 et Pré-Chantier Tuiles.",
         "paravent_coordination": "Comparatif apparié CRN des 5 régimes d'information/coordination (A aveugle, C1_SILO, C1_PUBLIC, C2 référence muette, B paravents ouverts).",
         "strategic_agency": "Largeur de palette dans l'instant et influence individuelle sur parties jumelles à 7 boussoles stratégiques sur les 6 sièges.",
         "forks": "Micro-forks causaux sans biais placebo aux Tours 2 et 3 (`C_prive`, `Delta_V`, corrélation CRN `rho_delta`).",
@@ -151,7 +151,7 @@ def _detect_analysis_questions(
 
     if any(
         k in keys_present
-        for k in ("referentiel_v80", "paravent_coordination", "strategic_agency", "forks")
+        for k in ("referentiel_v90", "paravent_coordination", "strategic_agency", "forks")
     ):
         questions.extend(
             [

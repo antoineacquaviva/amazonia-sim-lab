@@ -43,10 +43,10 @@ def _case_specs() -> list[tuple[str, dict[str, Any]]]:
         ("v90_m4_6j_mhoire_fwd", {"n_players": 6, "mode": 4, "peuples": ("M", "H", "O", "I", "R", "E"), "exp_seed": 9016, "rep_id": 0}),
         ("v90_m4_6j_eriohm_rev", {"n_players": 6, "mode": 4, "peuples": ("E", "R", "I", "O", "H", "M"), "exp_seed": 9016, "rep_id": 0}),
         ("v90_m4_6j_mroehi_dh", {"n_players": 6, "mode": 4, "peuples": ("M", "R", "O", "E", "H", "I"), "exp_seed": 9017, "rep_id": 4, "continue_after_early_victory": True}),
-        ("v90_probe_s1_start_p3_p4_4j", {"n_players": 4, "mode": 4, "peuples": ("M", "R", "H", "I"), "exp_seed": 9020, "rep_id": 1, "continue_after_early_victory": True, "v81_machines_start_p3_p4": True}),
-        ("v90_probe_s1_start_p3_p4_6j", {"n_players": 6, "mode": 4, "peuples": ("M", "H", "O", "I", "R", "E"), "exp_seed": 9021, "rep_id": 2, "continue_after_early_victory": True, "v81_machines_start_p3_p4": True}),
-        ("v90_probe_s2_start_p1_p2_4j", {"n_players": 4, "mode": 4, "peuples": ("M", "R", "H", "I"), "exp_seed": 9022, "rep_id": 1, "continue_after_early_victory": True, "v81_machines_start_p1_p2": True}),
-        ("v90_probe_s2_start_p1_p2_6j", {"n_players": 6, "mode": 4, "peuples": ("M", "R", "O", "E", "H", "I"), "exp_seed": 9023, "rep_id": 2, "continue_after_early_victory": True, "v81_machines_start_p1_p2": True}),
+        ("v90_probe_s1_start_p3_p4_4j", {"n_players": 4, "mode": 4, "peuples": ("M", "R", "H", "I"), "exp_seed": 9020, "rep_id": 1, "continue_after_early_victory": True, "v90_machines_start_p3_p4": True}),
+        ("v90_probe_s1_start_p3_p4_6j", {"n_players": 6, "mode": 4, "peuples": ("M", "H", "O", "I", "R", "E"), "exp_seed": 9021, "rep_id": 2, "continue_after_early_victory": True, "v90_machines_start_p3_p4": True}),
+        ("v90_probe_s2_start_p1_p2_4j", {"n_players": 4, "mode": 4, "peuples": ("M", "R", "H", "I"), "exp_seed": 9022, "rep_id": 1, "continue_after_early_victory": True, "v90_machines_start_p1_p2": True}),
+        ("v90_probe_s2_start_p1_p2_6j", {"n_players": 6, "mode": 4, "peuples": ("M", "R", "O", "E", "H", "I"), "exp_seed": 9023, "rep_id": 2, "continue_after_early_victory": True, "v90_machines_start_p1_p2": True}),
         ("v90_probe_s3_piste_3_tac_4j", {"n_players": 4, "mode": 4, "peuples": ("M", "O", "H", "E"), "exp_seed": 9024, "rep_id": 1, "v90_piste_3_tactiques": True}),
         ("v90_probe_s3_piste_3_tac_5j", {"n_players": 5, "mode": 4, "peuples": ("M", "R", "O", "H", "I"), "exp_seed": 9025, "rep_id": 2, "v90_piste_3_tactiques": True}),
         ("v90_probe_s4_r_3_pieges_4j", {"n_players": 4, "mode": 4, "peuples": ("M", "R", "H", "I"), "exp_seed": 9026, "rep_id": 1, "v90_reptiles_3_pieges": True}),
@@ -71,8 +71,8 @@ def build_reference_trajectories_v9_0() -> dict[str, Any]:
             max_revision_passes=4,
             rules_preset=RULES_PRESET_V9_0,
             continue_after_early_victory=bool(kw.get("continue_after_early_victory", False)),
-            v81_machines_start_p1_p2=bool(kw.get("v81_machines_start_p1_p2", False)),
-            v81_machines_start_p3_p4=bool(kw.get("v81_machines_start_p3_p4", False)),
+            v90_machines_start_p1_p2=bool(kw.get("v90_machines_start_p1_p2", False)),
+            v90_machines_start_p3_p4=bool(kw.get("v90_machines_start_p3_p4", False)),
             v90_piste_3_tactiques=bool(kw.get("v90_piste_3_tactiques", False)),
             v90_reptiles_3_pieges=bool(kw.get("v90_reptiles_3_pieges", False)),
             v90_disable_sabotage_sac=bool(kw.get("v90_disable_sabotage_sac", False)),
@@ -83,7 +83,7 @@ def build_reference_trajectories_v9_0() -> dict[str, Any]:
         over = play_game_b0(st, telemetry=trk)
         ed = get_edited_game_over(st, over)
         summary = trk.summary()
-        v9_summary = trk.v80_summary()
+        v9_summary = trk.v90_summary()
         assert summary.mem_debt_score == 0
         assert v9_summary.m11_1_violations == 0
 
@@ -100,8 +100,8 @@ def build_reference_trajectories_v9_0() -> dict[str, Any]:
                     "max_revision_passes": cfg.max_revision_passes,
                     "rules_preset": cfg.rules_preset,
                     "continue_after_early_victory": cfg.continue_after_early_victory,
-                    "v81_machines_start_p1_p2": cfg.v81_machines_start_p1_p2,
-                    "v81_machines_start_p3_p4": cfg.v81_machines_start_p3_p4,
+                    "v90_machines_start_p1_p2": cfg.v90_machines_start_p1_p2,
+                    "v90_machines_start_p3_p4": cfg.v90_machines_start_p3_p4,
                     "v90_piste_3_tactiques": cfg.v90_piste_3_tactiques,
                     "v90_reptiles_3_pieges": cfg.v90_reptiles_3_pieges,
                     "v90_disable_sabotage_sac": cfg.v90_disable_sabotage_sac,

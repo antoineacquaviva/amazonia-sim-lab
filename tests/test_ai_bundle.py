@@ -94,7 +94,7 @@ def test_google_drive_disabled_by_default_and_ai_bundle_complete(tmp_path: Path)
         "stage_01_ref",
         extra={
             "active_core_rules": {"should_be_stripped": True},
-            "referentiel_v80": {"ok": True},
+            "referentiel_v90": {"ok": True},
         },
     )
     md_path, json_path = write_ai_analysis_bundle(

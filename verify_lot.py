@@ -31,7 +31,7 @@ TILES_CANON_V9_0_SCHEMA_FILE = CONTRACTS_DIR / "tiles_canon_v9_0.schema.json"
 RETIRED_TERMS_FILE = CONTRACTS_DIR / "termes_retires.json"
 EFFECTS_DIR = ROOT / "engine" / "effects"
 PYPROJECT_FILE = ROOT / "pyproject.toml"
-SPEC_BUNDLE_FILE = ROOT / "data" / "spec_bundle_v6_0.json"
+SPEC_BUNDLE_FILE = ROOT / "data" / "spec_bundle_v9_0.json"
 UPPER_CASE_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
 _SKIP_DIRS: frozenset[str] = frozenset(
@@ -407,7 +407,7 @@ def _is_trivial_noop_stmt(stmt: ast.stmt) -> bool:
 def check_active_tile_handlers_non_noop(
     tiles_map: Mapping[str, Mapping[str, Any]],
 ) -> tuple[int, list[str]]:
-    """Vérifie par AST que chaque profil actif (`ACTIVE_VERIFIED` / `COEUR_BLANC_V8..V9`) possède un handler non-no-op."""
+    """Vérifie par AST que chaque profil actif (`ACTIVE_VERIFIED` / `COEUR_BLANC_V9_0`) possède un handler non-no-op."""
     import engine.effects  # noqa: F401
     from engine.effects.registry import get_tile_registration
 
@@ -419,7 +419,7 @@ def check_active_tile_handlers_non_noop(
             continue
         for prof_key, prof in sorted(profils.items()):
             sync_st = prof.get("engine_sync_status")
-            if sync_st not in ("ACTIVE_VERIFIED", "COEUR_BLANC_V8_0", "COEUR_BLANC_V8_1", "COEUR_BLANC_V9_0"):
+            if sync_st not in ("ACTIVE_VERIFIED", "COEUR_BLANC_V9_0"):
                 continue
             checked += 1
             reg = get_tile_registration(str(slot_id), str(prof_key))
@@ -463,9 +463,9 @@ def verify_tiles_canon() -> None:
         if not req_file.is_file():
             raise FileNotFoundError(f"{label} manquant : {req_file}")
 
-    from scripts.audit_394_v8 import audit_tiles_catalog_394_v8
-    from scripts.tiles_v6_3_schema import (
-        adapt_tiles_contract_for_studio,
+    from scripts.audit_394 import audit_tiles_catalog_394
+    from scripts.tiles_schema import (
+        adapt_tiles_contract_for_bundle,
         validate_tiles_canon_v9_0,
     )
 
@@ -480,11 +480,11 @@ def verify_tiles_canon() -> None:
         f"tiles_canon_v9_0.json: {e}"
         for e in validate_tiles_canon_v9_0(v90_doc, strict=True)
     )
-    audit_v90 = audit_tiles_catalog_394_v8(v90_doc, include_nid_joker=False)
+    audit_v90 = audit_tiles_catalog_394(v90_doc, include_nid_joker=False)
     if audit_v90["verdict_global"] != "OK":
-        errors.extend(f"audit_394_v8[v9.0]: {e}" for e in audit_v90["errors"])
+        errors.extend(f"audit_394[v9.0]: {e}" for e in audit_v90["errors"])
 
-    v90_adapted_tiles = adapt_tiles_contract_for_studio(v90_doc)["tuiles_ciblees"]
+    v90_adapted_tiles = adapt_tiles_contract_for_bundle(v90_doc)["tuiles_ciblees"]
     # Linter structurel des 30 emplacements (I07 : zéro comptage de mots), sur les tuiles v9.0 adaptées
     errors.extend(
         lint_tiles_canon_dict(
@@ -585,7 +585,7 @@ def verify_global_anti_vestiges() -> None:
 
 
 def verify_runtime_bundle_coherence() -> None:
-    """Vérifie la cohérence du bundle d'exécution v9 (`data/spec_bundle_v6_0.json` <-> contrats v9 <-> `engine.state`)."""
+    """Vérifie la cohérence du bundle d'exécution v9 (`data/spec_bundle_v9_0.json` <-> contrats v9 <-> `engine.state`)."""
     for req_file in (
         RULES_CANON_V9_0_FILE,
         INVARIANTS_V9_0_FILE,
@@ -614,10 +614,10 @@ def verify_runtime_bundle_coherence() -> None:
     meta: dict[str, Any] = dict(bundle.get("meta") or {})
     if str(meta.get("schema_version")) != "9.0.0":
         errors.append(
-            f"data/spec_bundle_v6_0.json meta.schema_version attendu '9.0.0', obtenu {meta.get('schema_version')!r}"
+            f"data/spec_bundle_v9_0.json meta.schema_version attendu '9.0.0', obtenu {meta.get('schema_version')!r}"
         )
     if "studio_sha256" in meta:
-        errors.append("data/spec_bundle_v6_0.json meta.studio_sha256 ne doit plus être présent")
+        errors.append("data/spec_bundle_v9_0.json meta.studio_sha256 ne doit plus être présent")
 
     expected_contracts: dict[str, Path] = {
         "rules_canon_v9_0.json": RULES_CANON_V9_0_FILE,
@@ -644,16 +644,16 @@ def verify_runtime_bundle_coherence() -> None:
     # 1. Cohérence spec_formelle du bundle <-> contrats v9.0
     from scripts.build_runtime_bundle import _build_spec_formelle
 
-    bundle_sf: dict[str, Any] = dict(bundle.get("spec_formelle_v6_0") or {})
+    bundle_sf: dict[str, Any] = dict(bundle.get("spec_formelle") or {})
     if bundle_sf != _build_spec_formelle(rules_v90, invariants_v90, tiles_v90):
         errors.append(
             "Désynchronisation entre contracts/*_v9_0.json et "
-            "data/spec_bundle_v6_0.json['spec_formelle_v6_0'] (exécuter scripts/build_runtime_bundle.py)"
+            "data/spec_bundle_v9_0.json['spec_formelle'] (exécuter scripts/build_runtime_bundle.py)"
         )
     if len(bundle.get("cinq_verbes_du_coeur") or {}) != 5:
-        errors.append("data/spec_bundle_v6_0.json doit définir 5 Verbes du Cœur")
+        errors.append("data/spec_bundle_v9_0.json doit définir 5 Verbes du Cœur")
     if len(bundle.get("quatre_fenetres_tuiles") or {}) != 4:
-        errors.append("data/spec_bundle_v6_0.json doit définir 4 Fenêtres")
+        errors.append("data/spec_bundle_v9_0.json doit définir 4 Fenêtres")
 
     from engine.state import (
         CANONICAL_DOTATION,
@@ -669,7 +669,7 @@ def verify_runtime_bundle_coherence() -> None:
     )
     if CANONICAL_PROFIL_PISTE not in topos_bundle:
         errors.append(
-            f"Topologie canonique {CANONICAL_PROFIL_PISTE!r} absente de data/spec_bundle_v6_0.json"
+            f"Topologie canonique {CANONICAL_PROFIL_PISTE!r} absente de data/spec_bundle_v9_0.json"
         )
     else:
         b_dot = tuple(
@@ -721,7 +721,7 @@ def verify_runtime_bundle_coherence() -> None:
                 )
     piste_v9_cols = (bundle_sf.get("piste_evolutive_fumee_du_cigare") or {}).get("colonnes", {})
     if len(piste_v9_cols) != 6:
-        errors.append("spec_formelle_v6_0.piste_evolutive_fumee_du_cigare.colonnes doit définir 6 colonnes")
+        errors.append("spec_formelle.piste_evolutive_fumee_du_cigare.colonnes doit définir 6 colonnes")
     else:
         for idx in range(1, 7):
             c_obj = piste_v9_cols.get(str(idx)) or {}
@@ -746,13 +746,13 @@ def verify_runtime_bundle_coherence() -> None:
             build_runtime_bundle(out_path=rebuilt_path)
         if rebuilt_path.read_bytes() != SPEC_BUNDLE_FILE.read_bytes():
             errors.append(
-                "data/spec_bundle_v6_0.json diffère de sa reconstruction par scripts/build_runtime_bundle.py"
+                "data/spec_bundle_v9_0.json diffère de sa reconstruction par scripts/build_runtime_bundle.py"
             )
 
     if errors:
         raise RuntimeError("VIOLATION Cohérence du bundle d'exécution v9 :\n" + "\n".join(errors))
     print(
-        "[4/10] Cohérence du bundle d'exécution v9 (contracts/*_v9_0.json <-> data/spec_bundle_v6_0.json <-> "
+        "[4/10] Cohérence du bundle d'exécution v9 (contracts/*_v9_0.json <-> data/spec_bundle_v9_0.json <-> "
         f"engine.state : 18 invariants, 5 Verbes, 4 Fenêtres, châssis {CANONICAL_PROFIL_PISTE}, reconstruction identique) : OK"
     )
 

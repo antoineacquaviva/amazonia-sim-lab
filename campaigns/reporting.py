@@ -19,10 +19,10 @@ from campaigns.paravent_coordination import (
     compact_coordination_for_executive_digest,
     render_paravent_coordination_markdown_sections,
 )
-from campaigns.referentiel_v80 import (
-    compact_referentiel_v80_for_executive_digest,
-    estimate_referentiel_v80_extra_games_for_unit,
-    render_referentiel_v80_markdown_sections,
+from campaigns.referentiel_v90 import (
+    compact_referentiel_v90_for_executive_digest,
+    estimate_referentiel_v90_extra_games_for_unit,
+    render_referentiel_v90_markdown_sections,
 )
 from campaigns.strategic_agency import (
     compact_agency_for_executive_digest,
@@ -71,7 +71,7 @@ def estimate_campaign_cost_and_duration(
         ag_extra = estimate_agency_extra_games_for_unit(u)
         c_cfg = u.get("coordination_study")
         co_extra = 5 * g if (isinstance(c_cfg, dict) and c_cfg.get("enabled")) else 0
-        r80_extra = estimate_referentiel_v80_extra_games_for_unit(u)
+        r80_extra = estimate_referentiel_v90_extra_games_for_unit(u)
         total_games += g
         agency_extra_games += ag_extra
         coord_extra_games += co_extra
@@ -116,7 +116,7 @@ def estimate_campaign_cost_and_duration(
         "total_games": total_games,
         "agency_twin_games": agency_extra_games,
         "coordination_paired_games": coord_extra_games,
-        "referentiel_v80_extra_games": ref80_extra_games,
+        "referentiel_v90_extra_games": ref80_extra_games,
         "effective_total_games": (
             total_games
             + agency_extra_games
@@ -227,12 +227,12 @@ def format_campaign_quote_5_lines(
     co_plan = plan.get("coordination_study") or {}
     if isinstance(co_plan, dict) and co_plan.get("enabled"):
         extras.append("Coordination Paravent (5 régimes CRN)")
-    ref80_plan = plan.get("referentiel_v80") or {}
+    ref80_plan = plan.get("referentiel_v90") or {}
     if isinstance(ref80_plan, dict) and ref80_plan.get("enabled"):
         extras.append("Référentiel d'Évaluation V8.0 (C1–C6, Pré-Chantier Tuiles)")
     if plan.get("micro_forks"):
         extras.append(f"Micro-forks ({len(plan.get('fork_families', ()))} familles)")
-    if plan.get("include_v64_ockham_audit"):
+    if plan.get("include_ockham_audit"):
         extras.append("Audit Ockham")
     if (plan.get("extract_remarkable_traces") or {}).get("enabled"):
         extras.append("Traces remarquables")
@@ -266,7 +266,7 @@ def format_campaign_quote_5_lines(
     line3 = f"3. Tables & bots : {p_str} ({tbl_lbl}) | Bots {bots_str}"
     ag_twins = int(est.get("agency_twin_games", 0))
     co_twins = int(est.get("coordination_paired_games", 0))
-    crn_ex = int(est.get("referentiel_v80_extra_games", 0))
+    crn_ex = int(est.get("referentiel_v90_extra_games", 0))
     if ag_twins > 0 and co_twins > 0:
         vol_str = (
             f"{est['total_games']:,} parties + {ag_twins:,} jumelles + {co_twins:,} régimes "
@@ -497,18 +497,18 @@ def generate_balancing_alerts(digest: dict[str, Any]) -> list[dict[str, str]]:
 
     # Audit Ockham v6.4 (faux dilemmes > 90 %)
     ock = digest.get("ockham_razor") or {}
-    v64_ock = ock.get("v64_decision_audit") or {}
-    if isinstance(v64_ock, dict):
-        flagged = v64_ock.get("flagged_false_dilemmas") or {}
+    ockham_dec = ock.get("decision_audit") or {}
+    if isinstance(ockham_dec, dict):
+        flagged = ockham_dec.get("flagged_false_dilemmas") or {}
         for k_int in flagged.get("internal") or []:
-            info_d = (v64_ock.get("v64_internal_dilemmas") or {}).get(k_int, {})
+            info_d = (ockham_dec.get("internal_dilemmas") or {}).get(k_int, {})
             _add(
                 "warn",
                 f"FAUX_DILEMME_{k_int.upper()}",
                 f"Faux dilemme v6.4 `{k_int}` : {info_d.get('dominant_choice')} choisi {info_d.get('dominant_pct', 0):.1f} % (n={info_d.get('n_decisions', 0)}).",
             )
         for k_eff in flagged.get("tile_effects") or []:
-            info_e = (v64_ock.get("tile_effect_dilemmas") or {}).get(k_eff, {})
+            info_e = (ockham_dec.get("tile_effect_dilemmas") or {}).get(k_eff, {})
             _add(
                 "warn",
                 f"FAUX_DILEMME_EFFET_{k_eff.upper()}",
@@ -697,8 +697,8 @@ def build_executive_digest(
 
     if "ockham_razor" in enriched and isinstance(enriched["ockham_razor"], dict):
         ock = dict(enriched["ockham_razor"])
-        if "v64_decision_audit" in ock and isinstance(ock["v64_decision_audit"], dict):
-            va = dict(ock["v64_decision_audit"])
+        if "decision_audit" in ock and isinstance(ock["decision_audit"], dict):
+            va = dict(ock["decision_audit"])
             eff_d = va.get("tile_effect_dilemmas") or {}
             if len(eff_d) > 12:
                 ranked_eff = sorted(
@@ -706,7 +706,7 @@ def build_executive_digest(
                     key=lambda kv: (not kv[1].get("is_false_dilemma", False), -kv[1].get("dominant_pct", 0.0)),
                 )[:12]
                 va["tile_effect_dilemmas"] = dict(ranked_eff)
-            ock["v64_decision_audit"] = va
+            ock["decision_audit"] = va
         exec_d["ockham_razor"] = ock
 
     if "by_variant" in enriched and isinstance(enriched["by_variant"], list) and len(enriched["by_variant"]) <= 20:
@@ -735,9 +735,9 @@ def build_executive_digest(
         exec_d.pop("by_variant", None)
         exec_d.pop("ockham_razor", None)
         if "ockham_razor" in enriched and isinstance(enriched["ockham_razor"], dict):
-            v64_o = (enriched["ockham_razor"].get("v64_decision_audit") or {})
+            ockham_o = (enriched["ockham_razor"].get("decision_audit") or {})
             exec_d["ockham_razor"] = {
-                "flagged_false_dilemmas": v64_o.get("flagged_false_dilemmas", {}),
+                "flagged_false_dilemmas": ockham_o.get("flagged_false_dilemmas", {}),
             }
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
@@ -1288,11 +1288,11 @@ def build_executive_digest(
             cand_co["paravent_coordination"] = coord_s2
         exec_d = cand_co
 
-    ref80_full = enriched.get("referentiel_v80")
+    ref80_full = enriched.get("referentiel_v90")
     if isinstance(ref80_full, dict) and ref80_full.get("criteria") is not None:
-        ref80_exec = compact_referentiel_v80_for_executive_digest(ref80_full)
+        ref80_exec = compact_referentiel_v90_for_executive_digest(ref80_full)
         cand_r80 = dict(exec_d)
-        cand_r80["referentiel_v80"] = ref80_exec
+        cand_r80["referentiel_v90"] = ref80_exec
         if len(json.dumps(cand_r80, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
             for drop_k in (
                 "tile_metrics",
@@ -1312,7 +1312,7 @@ def build_executive_digest(
         if len(json.dumps(cand_r80, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
             r80_slim = dict(ref80_exec)
             r80_slim.pop("slots_30_compact", None)
-            cand_r80["referentiel_v80"] = r80_slim
+            cand_r80["referentiel_v90"] = r80_slim
         exec_d = cand_r80
 
     def _enc_bytes(obj: Mapping[str, Any]) -> int:
@@ -1352,11 +1352,11 @@ def build_executive_digest(
             for sk in ("compass_tiles", "assises_breakdown", "per_peuple_compasses"):
                 sa_t.pop(sk, None)
             cand_trim["strategic_agency"] = sa_t
-        if _enc_bytes(cand_trim) > max_bytes and isinstance(cand_trim.get("referentiel_v80"), dict):
-            r8_t = dict(cand_trim["referentiel_v80"])
+        if _enc_bytes(cand_trim) > max_bytes and isinstance(cand_trim.get("referentiel_v90"), dict):
+            r8_t = dict(cand_trim["referentiel_v90"])
             for rk in ("slots_30_compact", "icons_dossier", "t1_t4_stratified"):
                 r8_t.pop(rk, None)
-            cand_trim["referentiel_v80"] = r8_t
+            cand_trim["referentiel_v90"] = r8_t
         exec_d = cand_trim
 
     return exec_d
@@ -2008,19 +2008,19 @@ def render_campaign_markdown_report(
 
     # 7. Audit Ockham v6.4 (choix internes & faux dilemmes)
     ock = digest.get("ockham_razor") or {}
-    v64_ock = ock.get("v64_decision_audit") or {}
-    if isinstance(v64_ock, dict) and (v64_ock.get("v64_internal_dilemmas") or v64_ock.get("tile_effect_dilemmas")):
+    ockham_dec = ock.get("decision_audit") or {}
+    if isinstance(ockham_dec, dict) and (ockham_dec.get("internal_dilemmas") or ockham_dec.get("tile_effect_dilemmas")):
         lines.append("## 7. Audit Ockham — Choix internes `v6.4` et faux dilemmes (> 90 %)")
         lines.append("")
         lines.append("| Dilemme | Décisions | Choix dominant | Part dominante | Entropie norm. | Verdict |")
         lines.append("|---|---:|---|---:|---:|---|")
-        for k_i, v_i in (v64_ock.get("v64_internal_dilemmas") or {}).items():
+        for k_i, v_i in (ockham_dec.get("internal_dilemmas") or {}).items():
             verdict = "⚠️ FAUX DILEMME" if v_i.get("is_false_dilemma") else "OK"
             lines.append(
                 f"| `{k_i}` | {v_i['n_decisions']} | `{v_i['dominant_choice']}` | "
                 f"{v_i['dominant_pct']:.1f} % | {v_i['entropy_norm']:.2f} | {verdict} |"
             )
-        for k_e, v_e in (v64_ock.get("tile_effect_dilemmas") or {}).items():
+        for k_e, v_e in (ockham_dec.get("tile_effect_dilemmas") or {}).items():
             verdict = "⚠️ FAUX DILEMME" if v_e.get("is_false_dilemma") else "OK"
             lines.append(
                 f"| `effet:{k_e}` | {v_e['n_decisions']} | `{v_e['dominant_choice']}` | "
@@ -2069,8 +2069,8 @@ def render_campaign_markdown_report(
         lines.extend(coord_lines)
 
     # 12. Référentiel d'Évaluation (C1–C6, Pré-Chantier Tuiles)
-    ref80_block = digest.get("referentiel_v80")
+    ref80_block = digest.get("referentiel_v90")
     if isinstance(ref80_block, dict) and ref80_block.get("criteria") is not None:
-        lines.extend(render_referentiel_v80_markdown_sections(ref80_block))
+        lines.extend(render_referentiel_v90_markdown_sections(ref80_block))
 
     return "\n".join(lines).rstrip() + "\n"

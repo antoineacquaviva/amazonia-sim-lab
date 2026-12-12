@@ -13,7 +13,7 @@
   },
   "rules_preset": "V9_0",
   "continue_after_early_victory": true,
-  "referentiel_v80": {
+  "referentiel_v90": {
     "enabled": true,
     "include_postures": true,
     "include_surgical_ablations": true,
@@ -26,7 +26,7 @@
     "dilemma_rollouts": 1,
     "max_dilemmas_per_game": 3
   },
-  "include_v64_ockham_audit": true,
+  "include_ockham_audit": true,
   "extract_remarkable_traces": {
     "enabled": true,
     "max_games": 6

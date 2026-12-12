@@ -289,7 +289,7 @@ def test_panier2_end_to_end_mode4_all_30_tiles_b0_b1_b2() -> None:
             assert 1 <= over.tour_fin <= 7
             assert 0.0 <= over.ratio_arbres <= 1.0
             assert trk.summary().mem_debt_score == 0
-            assert trk.v80_summary().m11_1_violations == 0
+            assert trk.v90_summary().m11_1_violations == 0
     cfg_m2 = GameConfig(n_players=4, mode=2, peuples=("M", "R", "H", "I"), exp_seed=7420)
     trk_m2 = TelemetryTracker()
     over_m2 = play_game_b2(GameState(cfg_m2), telemetry=trk_m2)

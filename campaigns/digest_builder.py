@@ -42,7 +42,7 @@ __all__ = (
 
 ROOT: Path = Path(__file__).resolve().parent.parent
 _SOURCE_REPO_ROOT: Path = ROOT
-DEFAULT_BUNDLE_PATH: Path = ROOT / "data" / "spec_bundle_v6_0.json"
+DEFAULT_BUNDLE_PATH: Path = ROOT / "data" / "spec_bundle_v9_0.json"
 DEFAULT_DIGESTS_DIR: Path = ROOT / "data" / "digests"
 MAX_DIGEST_BYTES: int = 35_000
 
@@ -160,7 +160,7 @@ def build_active_core_rules(
     """Extrait dynamiquement `active_core_rules` depuis le `spec_bundle` compilé par le SSOT.
 
     Contient :
-    - `version`, `source_studio_version`, `kernel_runtime_status` et `spec_bundle_sha256`,
+    - `version`, `source_version`, `kernel_runtime_status` et `spec_bundle_sha256`,
     - `chassis_canonique` (dérivé des contrats SSOT v9.0),
     - `tactiques` (`T1..T6` Réglette fixe à bandelette d'Acte réversible),
     - `machine_damage_rules` et `machine_deck_rules`,
@@ -179,7 +179,7 @@ def build_active_core_rules(
 
     meta = spec_bundle.get("meta", {})
 
-    sf = spec_bundle.get("spec_formelle_v6_0") or {}
+    sf = spec_bundle.get("spec_formelle") or {}
     av: dict[str, str] = dict(sf.get("arbitrages_valides", {}))
     step_arb_map = _resolve_step_arbitrages_map(spec_bundle, sf)
     etapes_raw: list[dict[str, Any]] = sorted(
@@ -196,33 +196,18 @@ def build_active_core_rules(
         arb_txt = " ".join(av.get(ac, "") for ac in arb_codes if av.get(ac)).strip()
         etapes_1_a_6[f"etape_{num}_{code}"] = f"{nom} : {arb_txt}".strip(" :")
 
-    is_v7_arb = "A24" not in av and "A04" in av and "A11" in av and "A12" in av
-    if is_v7_arb:
-        spec_formelle_summary: dict[str, Any] = {
-            "schema_version": str(sf.get("schema_version", meta.get("schema_version", "7.0.0"))),
-            "etapes_1_a_6": etapes_1_a_6,
-            "furtivite": f"{av.get('A03', '')} | {av.get('A15', '')}".strip(" |"),
-            "chaine_parades_et_pieges": (
-                f"{av.get('A06', '')} | {av.get('A07', '')} | "
-                f"{av.get('A09', '')} | {av.get('A08', '')}"
-            ),
-            "sabotage_par_dilution": av.get("A04", ""),
-            "piste_tactiques_fixe_et_reves": f"{av.get('A10', '')} | {av.get('A13', '')}",
-            "fins_5_3": f"{av.get('A11', '')} | {av.get('A12', '')}",
-        }
-    else:
-        spec_formelle_summary = {
-            "schema_version": str(sf.get("schema_version", meta.get("schema_version", "6.2.0"))),
-            "etapes_1_a_6": etapes_1_a_6,
-            "furtivite": av.get("A03", ""),
-            "chaine_parades_et_pieges": (
-                f"{av.get('A23', '')} | {av.get('A06', '')} | "
-                f"{av.get('A05', '')} | {av.get('A07', '')}"
-            ),
-            "sabotage_par_dilution": av.get("A24", ""),
-            "piste_tactiques_fixe_et_reves": f"{av.get('A11', '')} | {av.get('A21', '')}",
-            "fins_5_3": f"{av.get('A14', '')} | {av.get('A15', '')}",
-        }
+    spec_formelle_summary: dict[str, Any] = {
+        "schema_version": str(sf.get("schema_version", meta.get("schema_version", "9.0.0"))),
+        "etapes_1_a_6": etapes_1_a_6,
+        "furtivite": f"{av.get('A03', '')} | {av.get('A15', '')}".strip(" |"),
+        "chaine_parades_et_pieges": (
+            f"{av.get('A06', '')} | {av.get('A07', '')} | "
+            f"{av.get('A09', '')} | {av.get('A08', '')}"
+        ),
+        "sabotage_par_dilution": av.get("A04", ""),
+        "piste_tactiques_fixe_et_reves": f"{av.get('A10', '')} | {av.get('A13', '')}",
+        "fins_5_3": f"{av.get('A11', '')} | {av.get('A12', '')}",
+    }
 
     bundle_chassis = spec_bundle.get("chassis_canonique")
     if isinstance(bundle_chassis, Mapping):
@@ -244,9 +229,9 @@ def build_active_core_rules(
         }
 
     return {
-        "version": str(meta.get("schema_version", "6.2.0")),
-        "source_studio_version": str(meta.get("source_studio_version", "v6.2")),
-        "kernel_runtime_status": str(meta.get("kernel_runtime_status", "SEALED_V6_1_PENDING_CHANTIER_4")),
+        "version": str(meta.get("schema_version", "9.0.0")),
+        "source_version": str(meta.get("source_version", "v9.0")),
+        "kernel_runtime_status": str(meta.get("kernel_runtime_status", "SEALED_V9_0_COEUR_BLANC_VERIFIED")),
         "spec_bundle_sha256": bundle_sha256,
         "bot_code_fingerprint": compute_bots_code_fingerprint(),
         "chassis_canonique": chassis_canonique,
@@ -280,7 +265,7 @@ def build_tested_tiles_rules(
     spec_bundle = bundle if bundle is not None else load_spec_bundle(bundle_path)
     catalogue: dict[str, Any] = dict(spec_bundle.get("catalogue_tuiles", {}))
 
-    sf = spec_bundle.get("spec_formelle_v6_0") or {}
+    sf = spec_bundle.get("spec_formelle") or {}
     essaim_natives = (
         sf.get("architecture_modulaire", {})
         .get("modules", {})

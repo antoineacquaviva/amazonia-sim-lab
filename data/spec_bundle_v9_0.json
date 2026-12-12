@@ -1,7 +1,7 @@
 {
   "meta": {
     "schema_version": "9.0.0",
-    "source_studio_version": "v9.0",
+    "source_version": "v9.0",
     "kernel_runtime_status": "SEALED_V9_0_COEUR_BLANC_VERIFIED",
     "contracts_sha256": {
       "rules_canon_v9_0.json": {
@@ -732,7 +732,7 @@
       "A18"
     ]
   },
-  "spec_formelle_v6_0": {
+  "spec_formelle": {
     "schema_version": "9.0.0",
     "date_consolidation": "2026-12-09",
     "architecture_reference": {
@@ -1188,7 +1188,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · PARADE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -1373,7 +1373,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · FURTIVITÉ",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -1558,7 +1558,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · PARADE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -1743,7 +1743,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · ENTRAIDE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -1928,7 +1928,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · FURTIVITÉ",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -2113,7 +2113,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · ENTRAIDE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -2298,7 +2298,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · PARADE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -2483,7 +2483,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · PARADE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -2668,7 +2668,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · FURTIVITÉ",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -2853,7 +2853,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · FURTIVITÉ",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -3038,7 +3038,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · ENTRAIDE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -3223,7 +3223,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · ENTRAIDE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -3408,7 +3408,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · PARADE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -3594,7 +3594,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · FURTIVITÉ",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -3780,7 +3780,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "DÉCLENCHEUR · ENTRAIDE",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -3962,7 +3962,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -4147,7 +4147,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -4332,7 +4332,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -4515,7 +4515,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -4698,7 +4698,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -4881,7 +4881,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -5067,7 +5067,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -5250,7 +5250,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -5433,7 +5433,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE"
@@ -5616,7 +5616,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "RÊVE · PASSAGE 1→6",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -5802,7 +5802,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "ÉCLOSION · 4.A.3",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -5989,7 +5989,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "ÉCLOSION · 4.A.3",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -6176,7 +6176,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "ÉCLOSION · 4.A.3",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -6363,7 +6363,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "ÉCLOSION · 4.A.3",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",
@@ -6552,7 +6552,7 @@
           },
           "twist_niveau": "AUCUN",
           "fenetre": "ÉCLOSION · 4.A.3",
-          "primitive": "BI_COMPOSANT_V7_0",
+          "primitive": "BI_COMPOSANT",
           "tags": [
             "V9_0_BLANC",
             "REPOUSSE_FINALE",

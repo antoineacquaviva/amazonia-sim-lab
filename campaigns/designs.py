@@ -75,7 +75,7 @@ __all__ = (
     "MicroForkAggregate",
     "MicroForkRecord",
     "MirrorBlock",
-    "OrientedAssiseV8",
+    "OrientedAssise",
     "aggregate_micro_forks",
     "all_canonical_mirror_pairs",
     "balanced_neighbor_mirror_pairs",
@@ -2069,7 +2069,7 @@ class CanonicalAssise:
 
 
 @dataclass(frozen=True, slots=True)
-class OrientedAssiseV8:
+class OrientedAssise:
     """Assise cyclique orientée V8 (394 assises groupées en 197 paires chirales DIRECT / MIROIR)."""
 
     index: int  # 1..394
@@ -2147,10 +2147,10 @@ def enumerate_197_canonical_assises() -> tuple[CanonicalAssise, ...]:
     return tuple(out)
 
 
-def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
+def enumerate_394_oriented_assises() -> tuple[OrientedAssise, ...]:
     """Énumère exactement les 394 assises orientées V8 (40 à 3J, 90 à 4J, 144 à 5J, 120 à 6J), en 197 paires chirales."""
     base_197 = enumerate_197_canonical_assises()
-    out: list[OrientedAssiseV8] = []
+    out: list[OrientedAssise] = []
     idx_394 = 1
     seen_keys: set[str] = set()
     for base in base_197:
@@ -2166,7 +2166,7 @@ def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
         has_i = "I" in d_seq
 
         out.append(
-            OrientedAssiseV8(
+            OrientedAssise(
                 index=idx_394,
                 pair_id=base.index,
                 orientation="DIRECT",
@@ -2183,7 +2183,7 @@ def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
         )
         idx_394 += 1
         out.append(
-            OrientedAssiseV8(
+            OrientedAssise(
                 index=idx_394,
                 pair_id=base.index,
                 orientation="MIROIR",
@@ -2203,7 +2203,7 @@ def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
     return tuple(out)
 
 
-ALL_394_ORIENTED_ASSISES: tuple[OrientedAssiseV8, ...] = enumerate_394_oriented_assises()
+ALL_394_ORIENTED_ASSISES: tuple[OrientedAssise, ...] = enumerate_394_oriented_assises()
 
 
 def build_plan_lot0_197(

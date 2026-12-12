@@ -15,7 +15,7 @@ from engine.state import (
 )
 
 __all__ = (
-    "ALL_TILE_WINDOWS_V8",
+    "ALL_TILE_WINDOWS",
     "CAUSE_EVEIL_FORET",
     "CAUSE_REVEIL_GARDIENS",
     "CAUSE_REVE_RANG_1",
@@ -68,7 +68,7 @@ HOOK_REVE_PT3: str = "WINDOW_REVE_PT3"
 HOOK_LOI_PASSIVE: str = "WINDOW_LOI_PASSIVE"
 HOOK_EFFECT_RESUME: str = "WINDOW_EFFECT_RESUME"
 
-ALL_TILE_WINDOWS_V8: frozenset[str] = frozenset(
+ALL_TILE_WINDOWS: frozenset[str] = frozenset(
     {
         HOOK_ICONE,
         HOOK_ECLOSION,
@@ -121,7 +121,7 @@ def register_tile(
     """Décorateur d'enregistrement stateless d'une tuile sur sa fenêtre V8."""
     hooks_tup = tuple(hooks)
     for h in hooks_tup:
-        assert h in ALL_TILE_WINDOWS_V8, f"Fenêtre V8 inconnue pour {slot_id}:{profile} : {h}"
+        assert h in ALL_TILE_WINDOWS, f"Fenêtre V8 inconnue pour {slot_id}:{profile} : {h}"
 
     def _decorator(fn: EffectHandler) -> EffectHandler:
         _TILE_REGISTRY[(slot_id, profile)] = TileRegistration(

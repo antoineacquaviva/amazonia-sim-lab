@@ -135,7 +135,7 @@ def test_b1_softmax_and_b_course_b_prepa_postures() -> None:
 # ---------------------------------------------------------------------------
 # 4. Capteurs cognitifs et physiques de engine/telemetry.py
 # ---------------------------------------------------------------------------
-def test_telemetry_cognitive_sensors_and_v80_summary() -> None:
+def test_telemetry_cognitive_sensors_and_v90_summary() -> None:
     cfg = GameConfig(
         n_players=4,
         mode=2,
@@ -176,10 +176,10 @@ def test_telemetry_cognitive_sensors_and_v80_summary() -> None:
     trk_game = TelemetryTracker()
     over_b2 = play_game_b2(GameState(cfg), telemetry=trk_game)
     s_game = trk_game.summary()
-    v80_game = trk_game.v80_summary()
+    summ_game = trk_game.v90_summary()
     assert 1 <= over_b2.tour_fin <= 8
     assert s_game.mem_debt_score == 0
-    assert v80_game.m11_1_violations == 0
+    assert summ_game.m11_1_violations == 0
     assert s_game.fiddliness_ratio > 0.0
     assert s_game.turns_measured == over_b2.tour_fin
 

@@ -33,11 +33,11 @@ from campaigns.modular_studies import (
     resolve_modular_study_variants,
 )
 from campaigns.ockham_and_traces import (
+    DecisionAuditRecorder,
     RemarkableBookmarkTracker,
-    V64DecisionAuditRecorder,
     extract_remarkable_traces_jsonl,
     select_top_remarkable_bookmarks,
-    summarize_v64_ockham_audit,
+    summarize_ockham_decision_audit,
 )
 from campaigns.reporting import (
     build_executive_digest,
@@ -295,8 +295,8 @@ def test_v6_4_causal_forks_fire_and_respect_family_filter() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_v64_ockham_recorder_zero_delta_and_false_dilemma_detection() -> None:
-    """V64DecisionAuditRecorder est strictement lecture seule (delta == 0) et signale les > 90 %."""
+def test_ockham_recorder_zero_delta_and_false_dilemma_detection() -> None:
+    """DecisionAuditRecorder est strictement lecture seule (delta == 0) et signale les > 90 %."""
     profs = build_tile_profiles_from_active_subset(CANONICAL_30_TILES)
     cfg = GameConfig(
         n_players=4,
@@ -306,7 +306,7 @@ def test_v64_ockham_recorder_zero_delta_and_false_dilemma_detection() -> None:
         rep_id=2,
         tile_profiles=profs,
     )
-    rec = V64DecisionAuditRecorder()
+    rec = DecisionAuditRecorder()
     res_plain = play_game_b2(GameState(cfg))
     res_audit = play_game_b2(GameState(cfg), on_decision=rec)
     assert (res_plain.score_arbres, res_plain.tour_fin, res_plain.cause_fin) == (
@@ -325,7 +325,7 @@ def test_v64_ockham_recorder_zero_delta_and_false_dilemma_detection() -> None:
         },
         "tile_effects": {},
     }
-    summary = summarize_v64_ockham_audit(synthetic, false_dilemma_threshold_pct=90.0, min_samples=20)
+    summary = summarize_ockham_decision_audit(synthetic, false_dilemma_threshold_pct=90.0, min_samples=20)
     assert "faux_dilemme_test" in summary["flagged_false_dilemmas"]["internal"]
     assert "vrai_dilemme_test" not in summary["flagged_false_dilemmas"]["internal"]
 
@@ -505,7 +505,7 @@ def test_quote_5_lines_alerts_executive_digest_and_markdown() -> None:
         "games_per_configuration": 4,
         "bots": ["B2", "B3"],
         "tile_study": {"study_type": "SOLO_ISOLATED", "slots": ["G1", "R1"]},
-        "include_v64_ockham_audit": True,
+        "include_ockham_audit": True,
     }
     plan = resolve_manifest_plan(manifest)
     quote = format_campaign_quote_5_lines(manifest, plan, backend="batch", tasks=4, workers=4)
@@ -586,7 +586,7 @@ def test_end_to_end_local_modular_study_and_campaign_suite(
         "reps_per_assise": 1,
         "bots": ["B2", "B3"],
         "b3_config": {"reps_cap_per_table": 1, "n_determinizations": 1, "max_candidates": 2, "horizon_turns": 1},
-        "include_v64_ockham_audit": True,
+        "include_ockham_audit": True,
         "extract_remarkable_traces": {"enabled": True, "max_games": 2},
         "tile_study": {
             "study_type": "EDGE_2X2",

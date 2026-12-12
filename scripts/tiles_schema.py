@@ -59,7 +59,7 @@ SLOTS_BY_ID: dict[str, tuple[str, str, str, str]] = {
 }
 
 
-LOCKED_GARDIEN_CASTING_V7_0: dict[str, str] = {
+LOCKED_GARDIEN_CASTING: dict[str, str] = {
     "G1": "Le Jaguar",
     "G2": "L’Anaconda vert",
     "G3": "L’Atèle",
@@ -96,7 +96,7 @@ DECLENCHEUR_V9_TO_SLOTS: dict[str, list[int]] = {
 }
 
 
-BANNED_V8_0_RETIRED_TERMS: tuple[str, ...] = (
+BANNED_RETIRED_TERMS: tuple[str, ...] = (
     "Réglette",
     "rang",
     "dé retenu",
@@ -111,9 +111,6 @@ BANNED_V8_0_RETIRED_TERMS: tuple[str, ...] = (
     "Mode Assaut",
     "Territoire tenu",
     "Dépôt de Sabotage",
-)
-
-BANNED_V8_1_RETIRED_TERMS: tuple[str, ...] = (
     "Frappe à blanc",
     "frappe à blanc",
     "Passe-Muraille",
@@ -126,9 +123,6 @@ BANNED_V8_1_RETIRED_TERMS: tuple[str, ...] = (
     "posture couchée",
     "couchés sur place",
     "Inhalation choisie",
-)
-
-BANNED_V9_0_RETIRED_TERMS: tuple[str, ...] = (
     "Le Campement",
     "Harcèlement",
     "Défausse du tour",
@@ -300,14 +294,8 @@ DEFAULT_REFERENTIEL_PICTOGRAMMES_V9_0: dict[str, dict[str, str]] = {
     },
 }
 
-_V8_0_RETIRED_TERMS_RE = re.compile(
-    "|".join(rf"\b{re.escape(t)}\b" for t in BANNED_V8_0_RETIRED_TERMS)
-)
-_V8_1_RETIRED_TERMS_RE = re.compile(
-    "|".join(rf"\b{re.escape(t)}\b" for t in BANNED_V8_1_RETIRED_TERMS)
-)
-_V9_0_RETIRED_TERMS_RE = re.compile(
-    "|".join(rf"\b{re.escape(t)}\b" for t in BANNED_V9_0_RETIRED_TERMS)
+_RETIRED_TERMS_RE = re.compile(
+    "|".join(rf"\b{re.escape(t)}\b" for t in BANNED_RETIRED_TERMS)
 )
 
 
@@ -315,21 +303,6 @@ def is_v9_0_tiles_contract(doc: Mapping[str, Any]) -> bool:
     """Retourne True si `doc` suit le schéma bi-composant v9.0."""
     meta = doc.get("_meta")
     return isinstance(meta, Mapping) and str(meta.get("schema_version", "")).startswith("9.0.")
-
-
-def is_v6_3_tiles_contract(doc: Mapping[str, Any]) -> bool:
-    """Retourne True si `doc` suit le schéma bi-composant v6.3..v9.0."""
-    meta = doc.get("_meta")
-    if isinstance(meta, Mapping) and str(meta.get("schema_version", "")).startswith(
-        ("6.3.", "6.4.", "6.5.", "7.0.", "8.0.", "8.1.", "9.0.")
-    ):
-        return True
-    tuiles = doc.get("tuiles_ciblees")
-    if isinstance(tuiles, Mapping) and tuiles:
-        first = next(iter(tuiles.values()))
-        if isinstance(first, Mapping) and "tuile_plateau" in first and "carte_joueur" in first:
-            return True
-    return False
 
 
 def validate_tiles_canon_v9_0(
@@ -440,14 +413,9 @@ def validate_tiles_canon_v9_0(
             if isinstance(tr_v, Mapping) and isinstance(tr_v.get("face_1"), str):
                 texts_v9.append(("carte_joueur.texte_regle.face_1", str(tr_v["face_1"])))
         for fpath, fval in texts_v9:
-            for label_rx, rx in (
-                ("V8.0", _V8_0_RETIRED_TERMS_RE),
-                ("V8.1", _V8_1_RETIRED_TERMS_RE),
-                ("V9.0", _V9_0_RETIRED_TERMS_RE),
-            ):
-                hits = rx.findall(fval)
-                if hits:
-                    errors.append(f"{lbl}.{fpath}: terme retiré {label_rx} détecté ({hits})")
+            hits = _RETIRED_TERMS_RE.findall(fval)
+            if hits:
+                errors.append(f"{lbl}.{fpath}: terme retiré détecté ({hits})")
         if strict and tile.get("statut_conception") not in ("COEUR_BLANC_V9_0", "VALIDE_V9_0"):
             errors.append(f"{lbl}: statut_conception v9.0 invalide {tile.get('statut_conception')!r}")
     return errors
@@ -476,13 +444,11 @@ def _render_texte_regle_html(famille: str, nature: str, texte_regle: Mapping[str
         parts.append(f"<strong>Enraciné :</strong> {enr}")
     if not parts and nature == "NEUTRE_COEUR_V9":
         return "<em>Tuile neutre Cœur V9 à Blanc (déclencheur unique et verso Repousse actifs, sans texte Recto)</em>"
-    if not parts and nature == "NEUTRE_COEUR_V8":
-        return "<em>Tuile neutre V8-C6-Blanc (icône et verso Repousse actifs, sans texte Recto)</em>"
     return "<br>".join(parts)
 
 
-def project_v6_3_tile_to_studio_compat(tile: Mapping[str, Any]) -> dict[str, Any]:
-    """Convertit une entrée bi-composant `v6.3..v7.0` vers le format slot Studio."""
+def project_tile_to_bundle_slot(tile: Mapping[str, Any]) -> dict[str, Any]:
+    """Convertit une entrée bi-composant V9.0 vers le format slot du bundle d'exécution."""
     sid = str(tile["id"])
     famille = str(tile["famille"])
     origine = str(tile["origine"])
@@ -502,17 +468,16 @@ def project_v6_3_tile_to_studio_compat(tile: Mapping[str, Any]) -> dict[str, Any
 
     nom_base = str(tp.get("nom_court") or cj.get("titre_complet") or sid)
     titre_complet = str(cj.get("titre_complet") or nom_base)
-    is_v7 = "verso_repousse" in tile or "icones_horloge" in tile
 
     profile_a: dict[str, Any] = {
         "nom": titre_complet,
-        "cycle": str(tile.get("cycle", "FACE_UNIQUE_HORLOGE" if is_v7 and famille == "GARDIEN" else ("DOUBLE_FACE_UPGRADE" if famille == "GARDIEN" else "SIMPLE_CONTINU"))),
+        "cycle": str(tile.get("cycle", "FACE_UNIQUE_HORLOGE" if famille == "GARDIEN" else "SIMPLE_CONTINU")),
         "cablage": copy.deepcopy(tile.get("cablage")),
         "icones_horloge": copy.deepcopy(tile.get("icones_horloge")),
         "verso_repousse": copy.deepcopy(tile.get("verso_repousse")),
         "twist_niveau": tile.get("twist_niveau"),
         "fenetre": str(tp.get("fenetre_badge") or ""),
-        "primitive": "BI_COMPOSANT_V7_0" if is_v7 else "BI_COMPOSANT_V6_3",
+        "primitive": "BI_COMPOSANT",
         "tags": list(tile.get("tags") or []),
         "requires_options": {},
         "texte": _render_texte_regle_html(famille, nature, tr),
@@ -552,7 +517,7 @@ def project_v6_3_tile_to_studio_compat(tile: Mapping[str, Any]) -> dict[str, Any
         "tuile_plateau": copy.deepcopy(tp),
         "carte_joueur": copy.deepcopy(cj),
         "statut_conception": str(tile.get("statut_conception", "A_CONCEVOIR")),
-        "engine_sync_status": str(tile.get("engine_sync_status", "DRAFT_V6_3")),
+        "engine_sync_status": str(tile.get("engine_sync_status", "A_SYNCHRONISER")),
     }
 
     out: dict[str, Any] = {
@@ -566,21 +531,18 @@ def project_v6_3_tile_to_studio_compat(tile: Mapping[str, Any]) -> dict[str, Any
         "carte_joueur": copy.deepcopy(cj),
         "profils": {"A": profile_a},
     }
-    if is_v7:
-        out["verso_repousse"] = copy.deepcopy(tile.get("verso_repousse"))
-        out["icones_horloge"] = copy.deepcopy(tile.get("icones_horloge"))
-        out["twist_niveau"] = tile.get("twist_niveau")
+    out["verso_repousse"] = copy.deepcopy(tile.get("verso_repousse"))
+    out["icones_horloge"] = copy.deepcopy(tile.get("icones_horloge"))
+    out["twist_niveau"] = tile.get("twist_niveau")
     return out
 
 
-def adapt_tiles_contract_for_studio(tiles_doc: Mapping[str, Any]) -> dict[str, Any]:
-    """Adapte un contrat `v6.2` ou `v6.3` vers le dictionnaire `tuiles_ciblees` attendu par Studio."""
-    if not is_v6_3_tiles_contract(tiles_doc):
-        return copy.deepcopy(dict(tiles_doc))
+def adapt_tiles_contract_for_bundle(tiles_doc: Mapping[str, Any]) -> dict[str, Any]:
+    """Adapte le contrat de tuiles V9.0 vers le dictionnaire `tuiles_ciblees` du bundle d'exécution."""
     adapted = copy.deepcopy(dict(tiles_doc))
     raw_tiles = tiles_doc.get("tuiles_ciblees") or {}
     adapted["tuiles_ciblees"] = {
-        str(sid): project_v6_3_tile_to_studio_compat(tile)
+        str(sid): project_tile_to_bundle_slot(tile)
         for sid, tile in raw_tiles.items()
     }
     return adapted
@@ -606,7 +568,7 @@ def main() -> int:
         for e in errs:
             print(f"  - {e}")
         return 1
-    print(f"tiles_v6_3_schema.py : OK ({target.as_posix()}, 30 slots V9.0, I07 sans C02)")
+    print(f"tiles_schema.py : OK ({target.as_posix()}, 30 slots V9.0, I07 sans C02)")
     return 0
 
 

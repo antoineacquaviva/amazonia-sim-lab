@@ -1,4 +1,4 @@
-"""Compilateur du bundle d'exécution `data/spec_bundle_v6_0.json` depuis les seuls contrats SSOT v9.0.
+"""Compilateur du bundle d'exécution `data/spec_bundle_v9_0.json` depuis les seuls contrats SSOT v9.0.
 
 Lit exclusivement :
 - `contracts/rules_canon_v9_0.json`
@@ -26,7 +26,7 @@ RULES_V9_0_CONTRACT_PATH = CONTRACTS_DIR / "rules_canon_v9_0.json"
 INVARIANTS_V9_0_CONTRACT_PATH = CONTRACTS_DIR / "physical_and_edge_invariants_v9_0.json"
 TILES_V9_0_CONTRACT_PATH = CONTRACTS_DIR / "tiles_canon_v9_0.json"
 
-OUT_SPEC_BUNDLE = DATA_DIR / "spec_bundle_v6_0.json"
+OUT_SPEC_BUNDLE = DATA_DIR / "spec_bundle_v9_0.json"
 
 RES_VOCAB: frozenset[str] = frozenset(
     {
@@ -249,7 +249,6 @@ def _build_spec_formelle(
         for slot in tuiles.values()
     )
     mat_arbres = rules["materiel_fini_reversible"]["arbres_et_souches"]
-    is_v7_or_v8 = "repousse_en_frontiere" in rules
 
     arch_ref: dict[str, Any] = {
         "total_emplacements_synergie": total_slots,
@@ -264,12 +263,8 @@ def _build_spec_formelle(
         "plafond_repousse_parcelle": "dotation_initiale_arbres_physique",
         "repousse_finale_base": int(chassis["repousse_finale_base"]),
     }
-    if is_v7_or_v8:
-        arch_ref["repousse_en_frontiere"] = copy.deepcopy(rules["repousse_en_frontiere"])
-        arch_ref["score_final"] = "arbres_debout_apres_repousse_en_frontiere"
-    else:
-        arch_ref["enracinement_volontaire"] = dict(rules["enracinement_volontaire"]["calibrage"])
-        arch_ref["score_final"] = "arbres_debout_apres_enracinement_volontaire"
+    arch_ref["repousse_en_frontiere"] = copy.deepcopy(rules["repousse_en_frontiere"])
+    arch_ref["score_final"] = "arbres_debout_apres_repousse_en_frontiere"
 
     out: dict[str, Any] = {
         "schema_version": str(meta["schema_version"]),
@@ -282,24 +277,10 @@ def _build_spec_formelle(
         "arbitrages_valides": copy.deepcopy(sf_src["arbitrages_valides"]),
         "invariants_physiques_ids": [str(inv["id"]) for inv in invariants["invariants"]],
     }
-    if "huit_verbes_du_coeur" in rules:
-        out["huit_verbes_du_coeur"] = copy.deepcopy(rules["huit_verbes_du_coeur"])
-    elif "cinq_verbes_du_coeur" in rules:
-        out["cinq_verbes_du_coeur"] = copy.deepcopy(rules["cinq_verbes_du_coeur"])
-    elif "six_verbes_du_coeur" in rules:
-        out["six_verbes_du_coeur"] = copy.deepcopy(rules["six_verbes_du_coeur"])
-    if "quatre_fenetres_tuiles" in rules:
-        out["quatre_fenetres_tuiles"] = copy.deepcopy(rules["quatre_fenetres_tuiles"])
-    if "regles_directrices_chantier_tuiles" in rules:
-        out["regles_directrices_chantier_tuiles"] = copy.deepcopy(
-            rules["regles_directrices_chantier_tuiles"]
-        )
-    if "piste_evolutive_fumee_du_cigare" in rules:
-        out["piste_evolutive_fumee_du_cigare"] = copy.deepcopy(rules["piste_evolutive_fumee_du_cigare"])
-    if "piste_fixe_fumee_du_cigare" in rules:
-        out["piste_fixe_fumee_du_cigare"] = copy.deepcopy(rules["piste_fixe_fumee_du_cigare"])
-    if "reglette_profiles" in rules:
-        out["reglette_profiles"] = copy.deepcopy(rules["reglette_profiles"])
+    out["cinq_verbes_du_coeur"] = copy.deepcopy(rules["cinq_verbes_du_coeur"])
+    out["quatre_fenetres_tuiles"] = copy.deepcopy(rules["quatre_fenetres_tuiles"])
+    out["regles_directrices_chantier_tuiles"] = copy.deepcopy(rules["regles_directrices_chantier_tuiles"])
+    out["piste_evolutive_fumee_du_cigare"] = copy.deepcopy(rules["piste_evolutive_fumee_du_cigare"])
     return out
 
 
@@ -312,9 +293,6 @@ def _build_catalog_json(
     chassis = rules["chassis_canonique"]
     arb = spec_formelle["arbitrages_valides"]
     tuiles = tiles["tuiles_ciblees"]
-    is_v9 = "piste_evolutive_fumee_du_cigare" in rules
-    is_v8 = ("piste_fixe_fumee_du_cigare" in rules) or is_v9
-    is_v7 = ("repousse_en_frontiere" in rules) and not is_v8
 
     topos_out: dict[str, Any] = {}
     for code, spec in rules["topologies_studio"].items():
@@ -334,34 +312,20 @@ def _build_catalog_json(
             for s in tuiles.values()
         ),
         "topologies": topos_out,
-        "formule_seuil_parade": str(arb["A02"] if is_v8 else (arb["A07"] if is_v7 else arb["A23"])),
-        "verification_fin_de_partie": str(arb["A18"] if is_v8 else (arb["A11"] if is_v7 else arb["A15"])),
-        "regle_piege": str(arb["A09"] if (is_v8 or is_v7) else arb["A06"]),
+        "formule_seuil_parade": str(arb["A02"]),
+        "verification_fin_de_partie": str(arb["A18"]),
+        "regle_piege": str(arb["A09"]),
         "bonus_constructeur_n3": int(chassis["bonus_constructeur_n3"]),
     }
-    if is_v9:
-        out["regle_sabotage_commun"] = str(arb["A05"])
-        out["gouvernance_autorite"] = str(
-            spec_formelle["principes_transverses"]["ordre_universel_et_gouvernance"]
-        )
-    elif is_v8:
-        out["regle_campement_sabotage"] = str(arb["A05"])
-        out["gouvernance_autorite"] = str(
-            spec_formelle["principes_transverses"]["ordre_universel_et_gouvernance"]
-        )
-    elif is_v7:
-        out["regle_depot_sabotage"] = str(arb["A04"])
-        out["gouvernance_autorite"] = str(arb["A18"])
-    else:
-        out["regle_furtivite"] = str(arb["A03"])
-        out["gouvernance_autorite"] = str(arb["A04"])
+    out["regle_sabotage_commun"] = str(arb["A05"])
+    out["gouvernance_autorite"] = str(spec_formelle["principes_transverses"]["ordre_universel_et_gouvernance"])
     out["spec_formelle"] = copy.deepcopy(spec_formelle)
     return out
 
 
 def build_runtime_bundle(out_path: Path | None = None) -> dict[str, Any]:
-    """Compile `data/spec_bundle_v6_0.json` depuis les trois contrats SSOT v9.0."""
-    from scripts.tiles_v6_3_schema import adapt_tiles_contract_for_studio
+    """Compile `data/spec_bundle_v9_0.json` depuis les trois contrats SSOT v9.0."""
+    from scripts.tiles_schema import adapt_tiles_contract_for_bundle
 
     rules_v90 = json.loads(RULES_V9_0_CONTRACT_PATH.read_text(encoding="utf-8"))
     invariants_v90 = json.loads(INVARIANTS_V9_0_CONTRACT_PATH.read_text(encoding="utf-8"))
@@ -370,7 +334,7 @@ def build_runtime_bundle(out_path: Path | None = None) -> dict[str, Any]:
     spec_formelle_v90 = _build_spec_formelle(rules_v90, invariants_v90, tiles_v90)
     catalog_v90 = _build_catalog_json(rules_v90, spec_formelle_v90, tiles_v90)
 
-    adapted_v90_tiles = adapt_tiles_contract_for_studio(tiles_v90)
+    adapted_v90_tiles = adapt_tiles_contract_for_bundle(tiles_v90)
     trigger_codes = rules_v90["supports_fixes"]["piste_gardiens"]["codes_internes"]
     catalogue_bundle = copy.deepcopy(adapted_v90_tiles["tuiles_ciblees"])
     for slot in catalogue_bundle.values():
@@ -390,7 +354,7 @@ def build_runtime_bundle(out_path: Path | None = None) -> dict[str, Any]:
     bundle: dict[str, Any] = {
         "meta": {
             "schema_version": str(rules_v90["meta"]["schema_version"]),
-            "source_studio_version": "v9.0",
+            "source_version": "v9.0",
             "kernel_runtime_status": str(rules_v90["meta"]["kernel_sync_status"]),
             "contracts_sha256": contracts_sha256,
             "total_emplacements": len(catalogue_bundle),
@@ -457,7 +421,7 @@ def build_runtime_bundle(out_path: Path | None = None) -> dict[str, Any]:
         "accessoires_3_plus_3": copy.deepcopy(rules_v90["accessoires_3_plus_3"]),
         "repousse_en_frontiere": copy.deepcopy(rules_v90["repousse_en_frontiere"]),
         "step_arbitrages_map": copy.deepcopy(spec_formelle_v90["step_arbitrages_map"]),
-        "spec_formelle_v6_0": spec_formelle_v90,
+        "spec_formelle": spec_formelle_v90,
         "catalogue_tuiles": catalogue_bundle,
     }
     target = out_path if out_path is not None else OUT_SPEC_BUNDLE

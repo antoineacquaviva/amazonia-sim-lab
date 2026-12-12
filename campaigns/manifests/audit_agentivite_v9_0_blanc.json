@@ -25,7 +25,7 @@
     "palette_rollouts_per_branch": 2,
     "max_seats_per_rep": 2
   },
-  "include_v64_ockham_audit": true,
+  "include_ockham_audit": true,
   "extract_remarkable_traces": {
     "enabled": true,
     "max_games": 10
