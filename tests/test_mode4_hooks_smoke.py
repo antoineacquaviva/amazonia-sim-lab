@@ -1,11 +1,11 @@
-"""Smoke-tests dédiés aux prises d'accroche du Mode 4 v8.0 (30 tuiles V8-C6-Blanc & 4 Fenêtres + 6 Verbes).
+"""Smoke-tests dédiés aux prises d'accroche du Mode 4 V9.0 (30 tuiles neutres & 4 Fenêtres).
 
-Vérifie que le socle v8.0 préserve l'intégralité du câblage Mode 4 :
+Vérifie que le socle V9.0 préserve l'intégralité du câblage Mode 4 :
 1. Sélection des 2*N tuiles actives selon le voisinage autour de la table (MATRICE_PAIRES)
    et gouvernance unitaire par peuple d'origine.
 2. Repousse visuelle en frontière (`root_tile_on_frontier` + `apply_repousse_finale` +
    comptabilité `da_arbres_repousse_finale`).
-3. Déplacement d'un Rêve (`verb_glisser_reve`) et Inhalation/Sommeil du Patron `R_rep + min(1, N_rep) >= O + 1`.
+3. Déplacement d'un Rêve (`verb_glisser_reve`) et Inhalation/Sommeil du Patron `R_rep >= O + 1`.
 4. Fenêtre `HOOK_ICONE` (allumage d'icône -> déclenchement custom + inclinaison à 90°).
 5. Fenêtres `HOOK_ECLOSION` (Nid Temps 3a) et `HOOK_REVE_PT2` (Rêve défendu Temps 4).
 6. Parties complètes Mode 4 couvrant les 30 tuiles actives (`G1..G15`, `R1..R10`, `M1..M5`)
@@ -28,7 +28,7 @@ from engine.core_engine import (
 )
 from engine.primitives import (
     CAUSE_SOMMEIL_PATRON,
-    CAUSE_TOUR_8,
+    CAUSE_TOUR_7,
     HOOK_ECLOSION,
     HOOK_ICONE,
     HOOK_REVE_PT2,
@@ -120,13 +120,16 @@ def test_panier2_2xn_adjacency_selection_and_unitary_governance() -> None:
     assert seen_all_30 == expected_30
 
 
-def test_panier2_souches_and_repousse_finale_v8_0() -> None:
+def test_panier2_souches_and_repousse_finale_v9_0() -> None:
     """Repousse visuelle en frontière ([2] sur G1) au décompte final + `da_arbres_repousse_finale`."""
     cfg = GameConfig(
-        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7402, rules_preset="V8_0"
+        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7402, rules_preset="V9_0"
     )
     st = GameState(cfg)
-    st.tour = 8
+    # Fin du Tour 7 : les 6 tuiles Colonne sont sur leur face finale (règles V9 § 8.6)
+    st.tour = 7
+    for col in range(1, 7):
+        st.set_col_flipped(col, True)
     slot_g1 = st.find_lisiere_slot_by_tile_id("G1")
     assert slot_g1 is not None
     st.set_lisiere_tile_state(slot_g1, LISIERE_CONSTRUCTED, 0)
@@ -138,15 +141,15 @@ def test_panier2_souches_and_repousse_finale_v8_0() -> None:
     st.step = STEP_6_2_BILAN
     over = step_until_decision(st, telemetry=trk)
     assert isinstance(over, GameOver)
-    assert over.cause_fin == CAUSE_TOUR_8
+    assert over.cause_fin == CAUSE_TOUR_7
     assert over.score_arbres == arbres_avant + 2
     assert trk.summary().da_arbres_repousse_finale == 2
 
 
-def test_panier2_tile_driven_reve_advance_and_sommeil_patron_v8_0() -> None:
-    """Déplacement d'un Rêve (`verb_glisser_reve`) et fin Sommeil du Patron `R_rep + min(1, N_rep) >= O + 1`."""
+def test_panier2_tile_driven_reve_advance_and_sommeil_patron_v9_0() -> None:
+    """Déplacement d'un Rêve (`verb_glisser_reve`) et fin Sommeil du Patron `R_rep >= O + 1`."""
     cfg = GameConfig(
-        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7403, rules_preset="V8_0"
+        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=7403, rules_preset="V9_0"
     )
     st = GameState(cfg)
     st.tour = 4
@@ -170,8 +173,8 @@ def test_panier2_tile_driven_reve_advance_and_sommeil_patron_v8_0() -> None:
     assert over.cause_fin == CAUSE_SOMMEIL_PATRON
 
 
-def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
-    """Vérifie les 3 fenêtres dynamiques V8 (`HOOK_ICONE`, `HOOK_ECLOSION`, `HOOK_REVE_PT2`) et les Verbes."""
+def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v9_0() -> None:
+    """Vérifie les 3 fenêtres dynamiques (`HOOK_ICONE`, `HOOK_ECLOSION`, `HOOK_REVE_PT2`) et les Verbes."""
     fired: list[str] = []
 
     def _g1_icone_handler(state: GameState, hook: str, _ctx: dict[str, Any]) -> None:
@@ -198,11 +201,10 @@ def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
             peuples=("M", "R", "O", "H"),
             tile_profiles=(("G1", "T_IC"),),
             exp_seed=7405,
-            rules_preset="V8_0",
+            rules_preset="V9_0",
         )
         st_g = GameState(cfg_g)
         st_g.tour = 2
-        camp_before = st_g.depot_sabotage_stock
         st_g.set_gardien_at_case(TRIG_PIEGEAGE, 1, tilted=False)
         st_g.set_machine_pos_status(0, MACHINE_ABATTEUSE, 2, MACHINE_STATUS_NORMAL)
         st_g.set_parcel_piege(0, 2, PIEGE_ACTIF)
@@ -215,7 +217,6 @@ def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
                 break
         assert HOOK_ICONE in fired
         assert st_g.is_gardien_tilted(TRIG_PIEGEAGE) is True
-        assert st_g.depot_sabotage_stock == camp_before - 1
 
         # 2. HOOK_ECLOSION au Temps 3a de l'Étape 4
         cfg_m = GameConfig(
@@ -224,7 +225,7 @@ def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
             peuples=("E", "I", "H", "R"),
             tile_profiles=(("M2", "T_EC"),),
             exp_seed=7406,
-            rules_preset="V8_0",
+            rules_preset="V9_0",
         )
         st_m = GameState(cfg_m)
         st_m.tour = 2
@@ -253,7 +254,7 @@ def test_panier2_window_icone_eclosion_and_reve_pt2_hooks_v8_0() -> None:
             peuples=("H", "R", "E", "M"),
             tile_profiles=(("R4", "T_RV"),),
             exp_seed=7407,
-            rules_preset="V8_0",
+            rules_preset="V9_0",
         )
         st_r = GameState(cfg_r)
         st_r.tour = 2
@@ -285,7 +286,7 @@ def test_panier2_end_to_end_mode4_all_30_tiles_b0_b1_b2() -> None:
             st = GameState(cfg)
             trk = TelemetryTracker()
             over = runner(st, telemetry=trk)
-            assert 1 <= over.tour_fin <= 8
+            assert 1 <= over.tour_fin <= 7
             assert 0.0 <= over.ratio_arbres <= 1.0
             assert trk.summary().mem_debt_score == 0
             assert trk.v80_summary().m11_1_violations == 0
@@ -296,8 +297,8 @@ def test_panier2_end_to_end_mode4_all_30_tiles_b0_b1_b2() -> None:
     assert trk_m2.summary().mem_debt_score == 0
 
 
-def test_counterfactual_dilemma_scanner_step2_revision_v8() -> None:
-    """Non-régression V8.0 : scan_game_counterfactual_dilemmas gère DEPLACER_REFLEXION en révision 2.2."""
+def test_counterfactual_dilemma_scanner_step2_revision() -> None:
+    """Non-régression : scan_game_counterfactual_dilemmas gère la révision de l'Étape 2."""
     from bots.surgical_switches import scan_game_counterfactual_dilemmas
 
     cfg = GameConfig(
@@ -315,5 +316,5 @@ def test_counterfactual_dilemma_scanner_step2_revision_v8() -> None:
         max_decisions_sampled=6,
         gardien_reve_rollouts=1,
     )
-    assert 1 <= over.tour_fin <= 8
+    assert 1 <= over.tour_fin <= 7
     assert scan.decisions_evaluated >= 1

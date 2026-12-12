@@ -86,7 +86,6 @@ from engine.primitives import (
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
     CANONICAL_PROFIL_PISTE,
-    CARD_ECAILLE,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
     CHAMAN_TAMBOUR,
@@ -101,20 +100,12 @@ from engine.state import (
     MAX_P,
     PEUPLES_ORDER,
     PIEGE_ACTIF,
-    RULES_PRESET_V8_1,
     RULES_PRESET_V9_0,
-    RULES_PRESETS,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     SYNERGY_META,
     TILE_REPOUSSE_SPEC,
     TRACK_LEN,
-    TRIG_ALERTE,
-    TRIG_INSECTE,
-    TRIG_PARADE,
-    TRIG_PIEGEAGE,
-    TRIG_REVE,
-    TRIG_SABOTAGE,
     V9_CASE_TO_TRIG,
     V9_TRIG_ENTRAIDE,
     V9_TRIG_FURTIVITE,
@@ -510,7 +501,7 @@ def classify_option_family(
 
     if dtype == DEC_OISEAU_CHOIX_JETON_1_1 and isinstance(opt, int):
         ci = opt
-        if ci in (CARD_SABOTAGE, CARD_ECAILLE):
+        if ci == CARD_SABOTAGE:
             return "GARDER_SABOTAGE_ECAILLE"
         if 1 <= ci <= 2 * obs.n_players:
             rm, mt = unpack_machine_card(ci)
@@ -736,35 +727,18 @@ def _compass_target_bonus_centitrees(
     if compass_id == COMPASS_PIEGES:
         if kind == "FORET":
             r_f, p_f = int(target[1]), int(target[2])
-            if cfg.is_v90:
-                if "R" in cfg.peuples and obs.tour <= 6:
-                    has_mach_here = any(
-                        obs.machine_pos_status(r_f, mt)[1] != MACHINE_STATUS_RETIRED
-                        and obs.machine_pos_status(r_f, mt)[0] == p_f
-                        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-                    )
-                    if (
-                        not has_mach_here
-                        and obs.parcel_piege(r_f, p_f) != PIEGE_ACTIF
-                        and obs.parcel_defenseurs(r_f, p_f) == 0
-                    ):
-                        return 80.0 if p_f >= 3 else 45.0
-                return 15.0
-            ray_zero = all(
-                obs.machine_pos_status(r_f, mt)[1] == MACHINE_STATUS_RETIRED
-                or obs.machine_pos_status(r_f, mt)[0] <= 0
-                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-            )
-            if ray_zero and not obs.ray_has_personal_trap(r_f):
-                cur_stand = sum(
-                    obs.parcel_defenseurs(r_f, pq)
-                    for pq in range(1, cfg.p_max + 1)
-                    if not obs.is_route(r_f, pq)
+            if "R" in cfg.peuples and obs.tour <= 6:
+                has_mach_here = any(
+                    obs.machine_pos_status(r_f, mt)[1] != MACHINE_STATUS_RETIRED
+                    and obs.machine_pos_status(r_f, mt)[0] == p_f
+                    for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
                 )
-                if cur_stand == 1:
-                    return 110.0
-                if cur_stand == 0:
-                    return 65.0
+                if (
+                    not has_mach_here
+                    and obs.parcel_piege(r_f, p_f) != PIEGE_ACTIF
+                    and obs.parcel_defenseurs(r_f, p_f) == 0
+                ):
+                    return 80.0 if p_f >= 3 else 45.0
             return 15.0
         if kind == "LISIERE":
             tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
@@ -774,8 +748,7 @@ def _compass_target_bonus_centitrees(
 
     if compass_id == COMPASS_SABOTAGE:
         if (
-            cfg.is_v90
-            and kind == "FORET"
+            kind == "FORET"
             and (not cfg.v90_disable_sabotage_sac)
             and obs.tour <= 5
             and not obs.player_has_defender_in_sabotage_cycle(obs.observer_seat)
@@ -818,9 +791,7 @@ def _compass_target_bonus_centitrees(
         if kind == "LISIERE":
             tid, st_l, _ = obs.lisiere_tile_info(int(target[1]))
             if st_l == LISIERE_CONSTRUCTED:
-                if cfg.is_v81_or_v90:
-                    return 85.0 if (cfg.nb_animaux_sauvages >= 1 and tid.startswith("G")) else -10.0
-                return -90.0 if (tid.startswith("G") and obs.tour <= 6) else -10.0
+                return 85.0 if (cfg.nb_animaux_sauvages >= 1 and tid.startswith("G")) else -10.0
             if tid.startswith("G"):
                 g_cnt = obs.count_gardiens_on_track()
                 req = cfg.nb_animaux_sauvages + 1
@@ -925,7 +896,7 @@ def _compass_decision_bonus_centitrees(
 
     if dtype == DEC_OISEAU_CHOIX_JETON_1_1 and isinstance(opt, int):
         ci = opt
-        if ci in (CARD_SABOTAGE, CARD_ECAILLE) and compass_id == COMPASS_SABOTAGE:
+        if ci == CARD_SABOTAGE and compass_id == COMPASS_SABOTAGE:
             return 80.0
         return 0.0
 
@@ -949,25 +920,15 @@ def _compass_decision_bonus_centitrees(
 
     if dtype == DEC_CHOIX_CASE_GARDIEN and isinstance(opt, int):
         ic = opt
-        if cfg.is_v90:
-            pref_v9 = {
-                COMPASS_PARADE: V9_TRIG_PARADE,
-                COMPASS_PIEGES: V9_TRIG_FURTIVITE,
-                COMPASS_SABOTAGE: V9_TRIG_FURTIVITE,
-                COMPASS_EVEIL: V9_TRIG_ENTRAIDE,
-                COMPASS_REVES: V9_TRIG_ENTRAIDE,
-                COMPASS_REPOUSSE: V9_TRIG_PARADE,
-            }.get(compass_id, 0)
-            return 42.0 if V9_CASE_TO_TRIG.get(ic, 0) == pref_v9 else 0.0
-        pref_ic = {
-            COMPASS_PARADE: TRIG_PARADE,
-            COMPASS_PIEGES: TRIG_PIEGEAGE,
-            COMPASS_SABOTAGE: TRIG_SABOTAGE,
-            COMPASS_REVES: TRIG_REVE,
-            COMPASS_EVEIL: TRIG_ALERTE,
-            COMPASS_REPOUSSE: TRIG_INSECTE,
+        pref_v9 = {
+            COMPASS_PARADE: V9_TRIG_PARADE,
+            COMPASS_PIEGES: V9_TRIG_FURTIVITE,
+            COMPASS_SABOTAGE: V9_TRIG_FURTIVITE,
+            COMPASS_EVEIL: V9_TRIG_ENTRAIDE,
+            COMPASS_REVES: V9_TRIG_ENTRAIDE,
+            COMPASS_REPOUSSE: V9_TRIG_PARADE,
         }.get(compass_id, 0)
-        return 42.0 if ic == pref_ic else 0.0
+        return 42.0 if V9_CASE_TO_TRIG.get(ic, 0) == pref_v9 else 0.0
 
     if dtype == DEC_DEPLOIEMENT_NID_4_2 and isinstance(opt, tuple) and opt:
         mk = str(opt[0])
@@ -2004,10 +1965,10 @@ def run_agency_unit_pass(
     reve_recall_rank1_only: bool = False,
     r7_choice_slide_or_alter: bool = False,
     sommeil_closing_policy: str = SOMMEIL_CLOSING_ASAP,
-    rules_preset: str = RULES_PRESET_V8_1,
+    rules_preset: str = RULES_PRESET_V9_0,
 ) -> dict[str, Any]:
     """Exécute l'étude complète d'Agentivité & de Palette sur une unité `(table, rep_start..+n_games)`."""
-    eff_preset = rules_preset if rules_preset in RULES_PRESETS else RULES_PRESET_V9_0
+    eff_preset = RULES_PRESET_V9_0
     palette_acc = PaletteAccumulator(
         observed_seats=frozenset(),
         viability_band_centitrees=agency_cfg.viability_band_centitrees,
@@ -2433,7 +2394,7 @@ def extract_remarkable_agency_twins_jsonl(
             max_revision_passes=int(bm.get("k_max", 4)),
             tile_profiles=tile_profiles,
             profil_piste=str(bm.get("profil_piste", CANONICAL_PROFIL_PISTE)),
-            rules_preset=str(bm.get("rules_preset", RULES_PRESET_V8_1)),
+            rules_preset=str(bm.get("rules_preset", RULES_PRESET_V9_0)),
         )
         focal_seat = int(bm["focal_seat"])
         p_code = str(bm["peuple"])

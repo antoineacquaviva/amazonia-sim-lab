@@ -40,7 +40,7 @@ from engine.core_engine import (
     step_until_decision,
 )
 from engine.state import (
-    FACE_REFLEXION,
+    FACE_DEFINITIF,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     GameConfig,
@@ -62,7 +62,7 @@ def _prepare_step2_state(
         peuples=peuples,
         exp_seed=exp_seed,
         rep_id=rep_id,
-        rules_preset="V8_1",
+        rules_preset="V9_0",
     )
     st = GameState(cfg)
     while st.step < STEP_2_1_DEF1:
@@ -171,13 +171,11 @@ def test_lot5_human_trace_jsonl_roundtrip_and_strict_validation(tmp_path: Path) 
         rep_id=2,
         step=STEP_2_2_DEF2,
     )
-    # Enrichir l'état pour vérifier le round-trip complet (Gardien, Rêve, Essaim en forêt, Campement)
+    # Enrichir l'état pour vérifier le round-trip complet (Gardien, Rêve, Essaim en forêt)
     st.set_gardien_at_case(2, 1, tilted=False)
     st.set_reve_num_at_col(5, 1)
     st.set_parcel_insectes(2, 3, 2)
-    if st.get_depot_total_occupancy() < 2:
-        st.place_defender_depot(1, 1, FACE_REFLEXION)
-    st.place_defender_reve(3, 1, 5, FACE_REFLEXION)
+    st.place_defender_reve(3, 1, 5, FACE_DEFINITIF)
 
     seat = 0
     legal = list_legal_targets(st, seat, is_first_defender=False, exclude_own_def2=True)

@@ -199,8 +199,7 @@ def write_ai_analysis_bundle(
     analysis_questions = _detect_analysis_questions(digest, stage_digests)
 
     rules_preset_s = str(manifest.get("rules_preset") or "V9_0").upper()
-    is_v90 = rules_preset_s == "V9_0"
-    rules_ver = "9.0.0" if is_v90 else ("8.1.0" if rules_preset_s == "V8_1" else "8.0.0")
+    rules_ver = "9.0.0"
     exp_attachments = [
         "docs/sources_v9/regles_coeur_v9_0.md",
         "docs/sources_v9/referentiel_evaluation_v9_0.md",
@@ -218,8 +217,6 @@ def write_ai_analysis_bundle(
             "tables": "394 assises orientées (197 paires chirales de 3 à 6 joueurs)",
             "dual_horizon": (
                 "Horizon Édité (fin réelle T1–T7) vs Horizon Tour 7 (prolongation mécanique T7)"
-                if is_v90
-                else "Horizon Édité (fin réelle T1–T8) vs Horizon Tour 8 (prolongation mécanique T8)"
             ),
             "paired_design": "CRN (graines/dés/sac appariés) & intervalles de confiance à 95 % groupés par assise (CR1)",
         },
@@ -263,8 +260,6 @@ def write_ai_analysis_bundle(
         "- **Châssis & Tuiles** : `P5_12233` (`1-2-2-3-3`, Bulldozer P2 / Abatteuse P3), `Mode 4 ALL_NEUTRE` (icônes et Repousses conservées, zéro texte recto).",
         (
             "- **Plan statistique** : `394` assises orientées (`197` paires chirales 3J–6J), Double Horizon (Édité vs Tour 7), appariement strict CRN et IC 95 % groupés par assise."
-            if is_v90
-            else "- **Plan statistique** : `394` assises orientées (`197` paires chirales 3J–6J), Double Horizon (Édité vs Tour 8), appariement strict CRN et IC 95 % groupés par assise."
         ),
         "",
         "## 2. Questions d'analyse attendues",

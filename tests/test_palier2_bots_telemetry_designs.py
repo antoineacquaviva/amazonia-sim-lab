@@ -7,7 +7,6 @@ from bots.belief_and_ticks import (
     build_belief_summary,
     compute_private_urgency,
     order_seats_by_tick_and_urgency,
-    resolve_step2_full_with_ticks,
 )
 from bots.heuristic_engine import (
     ALL_ACTIVE_RESOURCES,
@@ -20,7 +19,6 @@ from bots.heuristic_engine import (
     play_game_b_course,
     play_game_b_prepa,
     score_target_b1,
-    score_target_b2,
 )
 from campaigns.designs import (
     MANDATORY_6_CIRCLES,
@@ -44,7 +42,6 @@ from engine.state import (
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
-    STEP_2_1_DEF1,
     STEP_4_3_ESSAIM,
     STEP_5_1_ATTACKS,
     GameConfig,
@@ -88,30 +85,13 @@ def test_b1_and_b2_strict_isolation_under_closed_paravents() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. Ticks 1..3 : Émetteur Sabotage au Tick 1, zéro biais siège 0, arrêt révision 2.2
+# 2. Ticks : zéro biais siège 0 dans le bris d'égalité
 # ---------------------------------------------------------------------------
-def test_ticks_sabotage_altruist_tick1_zero_seat0_bias_and_early_stop() -> None:
-    cfg = GameConfig(
-        n_players=4, mode=2, peuples=("M", "R", "O", "H"), exp_seed=4242, rep_id=3, rules_preset="V8_1"
-    )
-    state = GameState(cfg)
-    while state.step < STEP_2_1_DEF1:
-        r_s1 = step_until_decision(state)
-        assert isinstance(r_s1, DecisionRequest)
-        if state.step >= STEP_2_1_DEF1:
-            break
-        apply_choice(state, r_s1.options[0])
-
-    state.set_player_hand(2, CARD_SABOTAGE, 0, 0, 0, 0)
-    obs2 = state.get_observation(2)
-    tick2, u2 = compute_private_urgency(obs2, cfg, build_belief_summary(obs2, cfg))
-    assert tick2 == 1
-    assert u2 >= 0.84
-
+def test_ticks_zero_seat0_bias() -> None:
     # Vérifier l'absence de biais de siège 0 lorsque tous les sièges ont exactement la même urgence
     first_winners = [0, 0, 0, 0]
     for rep in range(120):
-        c_rep = GameConfig(n_players=4, mode=1, exp_seed=777, rep_id=rep, rules_preset="V8_1")
+        c_rep = GameConfig(n_players=4, mode=1, exp_seed=777, rep_id=rep, rules_preset="V9_0")
         ordered = order_seats_by_tick_and_urgency(
             [(0, 2, 0.50), (1, 2, 0.50), (2, 2, 0.50), (3, 2, 0.50)],
             c_rep,
@@ -122,19 +102,11 @@ def test_ticks_sabotage_altruist_tick1_zero_seat0_bias_and_early_stop() -> None:
     for cnt in first_winners:
         assert 15 <= cnt <= 45, f"Biais détecté dans le bris d'égalité PRNG : {first_winners}"
 
-    # Vérifier l'arrêt immédiat en 2.2 quand epsilon_base est très élevé (0 mouvement en passe 1)
-    stats = resolve_step2_full_with_ticks(
-        state, score_target_b2, k_max_passes=4, epsilon_base=1e6
-    )
-    assert stats["passes_executed"] == 1
-    assert stats["revision_moves"] == 0
-    assert state.step > STEP_2_1_DEF1
-
 
 # ---------------------------------------------------------------------------
-# 3. B1 (bruit softmax), B2 (Campement T1 vs T8) & postures B_Course / B_Prepa V8
+# 3. B1 (bruit softmax) & postures B_Course / B_Prepa
 # ---------------------------------------------------------------------------
-def test_b1_softmax_b2_campement_decay_and_v8_postures() -> None:
+def test_b1_softmax_and_b_course_b_prepa_postures() -> None:
     econ = get_economie_catalog()
     assert len(econ) == 30
     seen_res = {
@@ -147,7 +119,7 @@ def test_b1_softmax_b2_campement_decay_and_v8_postures() -> None:
     assert "RES_APPRENTISSAGE" not in seen_res
 
     cfg_zero_law = GameConfig(
-        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=9192, rep_id=1, rules_preset="V8_1"
+        n_players=4, mode=4, peuples=("M", "R", "O", "H"), exp_seed=9192, rep_id=1, rules_preset="V9_0"
     )
     st_zero = GameState(cfg_zero_law)
     assert count_active_laws_from_obs(st_zero.get_observation(0), cfg_zero_law) == 0
@@ -157,27 +129,11 @@ def test_b1_softmax_b2_campement_decay_and_v8_postures() -> None:
     over_course = play_game_b_course(GameState(cfg_zero_law))
     over_prepa = play_game_b_prepa(GameState(cfg_zero_law))
     for ov in (over_det, over_noisy, over_course, over_prepa):
-        assert 1 <= ov.tour_fin <= 8
-
-    # B2 : Le Campement (Sabotage) fortement valorisé au Tour 1 vs faiblement au Tour 8
-    cfg_sab = GameConfig(
-        n_players=4, mode=2, peuples=("M", "R", "O", "H"), exp_seed=303, rules_preset="V8_1"
-    )
-    st_t1 = GameState(cfg_sab)
-    st_t1.set_player_hand(0, CARD_SABOTAGE, 0, 0, 0, 0)
-    st_t1.place_defender_depot(1, 0, FACE_DEFINITIF)
-    st_t8 = st_t1.clone()
-    st_t8.tour = 8
-
-    obs_t1 = st_t1.get_observation(0)
-    obs_t8 = st_t8.get_observation(0)
-    sc_sab_t1 = score_target_b2(obs_t1, cfg_sab, build_belief_summary(obs_t1, cfg_sab), ("DEPOT",), False)
-    sc_sab_t8 = score_target_b2(obs_t8, cfg_sab, build_belief_summary(obs_t8, cfg_sab), ("DEPOT",), False)
-    assert sc_sab_t1 > sc_sab_t8 + 40.0
+        assert 1 <= ov.tour_fin <= 7
 
 
 # ---------------------------------------------------------------------------
-# 4. Capteurs cognitifs et physiques V8 de engine/telemetry.py
+# 4. Capteurs cognitifs et physiques de engine/telemetry.py
 # ---------------------------------------------------------------------------
 def test_telemetry_cognitive_sensors_and_v80_summary() -> None:
     cfg = GameConfig(

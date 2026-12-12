@@ -772,11 +772,11 @@ def _find_uv() -> str:
 
 
 _HEAVY_SUITE_PRIORITY_SEC: dict[str, int] = {
-    "test_v6_4_modular_campaigns.py": 106,
+    "test_modular_campaigns.py": 106,
     "test_lot1_causal_integrity.py": 60,
     "test_lot4_b2_economy_and_b3.py": 39,
     "test_lot2_stats_and_ab.py": 33,
-    "test_v7_0_strategic_agency.py": 27,
+    "test_strategic_agency.py": 27,
     "test_v9_0_invariants.py": 25,
     "test_lot5_human_and_b1_softmax.py": 25,
     "test_v9_0_reference_fingerprints.py": 18,

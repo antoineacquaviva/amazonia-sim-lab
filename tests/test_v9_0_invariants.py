@@ -71,7 +71,6 @@ def test_v9_0_default_preset_and_buffer_headroom() -> None:
     """`RULES_PRESET_V9_0 = 'V9_0'` est le défaut actif, 7 tours, 5 étapes, et réserve mémoire >= 32 octets."""
     cfg = GameConfig(n_players=4, mode=4, peuples=("M", "R", "H", "I"), exp_seed=9101, rep_id=0)
     assert cfg.rules_preset == RULES_PRESET_V9_0 == "V9_0"
-    assert cfg.is_v90 is True
     assert cfg.max_turns == 7
     assert cfg.p_max == 5
     assert cfg.r_traps_cap == 2

@@ -40,7 +40,6 @@ from bots.belief_and_ticks import (
     resolve_step2_2_from_state,
     resolve_step2_full_with_ticks,
     select_best_vigie_target,
-    select_humain_chaman_2_1,
 )
 from bots.bot_b0 import BotB0
 from bots.heuristic_engine import (
@@ -86,7 +85,6 @@ from engine.primitives import DecisionRequest, GameOver
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
     CHAMAN_CHANT,
-    CHAMAN_NONE,
     CHAMAN_TAMBOUR,
     STEP_1_4_VIGIE,
     STEP_2_1_DEF1,
@@ -241,20 +239,6 @@ def _resolve_step2_silo_strict(
                 apply_step2_def1(state, s, ("PASSER_IMPASSE",), telemetry=telemetry)
                 continue
             ch_1 = _pick_silo(s, eff_1, is_first=True, salt=311)
-            if (
-                not cfg.is_v81_or_v90
-                and cfg.accessories_enabled
-                and cfg.peuples[s] == "H"
-                and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
-            ):
-                obs_h = state.get_observation(s)
-                ch0 = select_humain_chaman_2_1(obs_h, cfg, ch_1)
-                state.set_humain_chaman_archetype(0, ch0)
-                state.set_humain_chaman_archetype(
-                    1, CHAMAN_CHANT if ch0 == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
-                )
-                if telemetry is not None:
-                    telemetry.record_player_decision(state, s)
             if telemetry is not None:
                 telemetry.record_player_decision(state, s)
             apply_step2_def1(state, s, ch_1, telemetry=telemetry)
@@ -289,13 +273,9 @@ def _resolve_step2_silo_strict(
                 telemetry.record_player_decision(state, s)
             if not eff_2:
                 apply_step2_def2(state, s, ("PASSER_IMPASSE",), telemetry=telemetry)
-                if not cfg.is_v90:
-                    state.set_player_def2_definitif(s, True)
                 continue
             ch_2 = _pick_silo(s, eff_2, is_first=False, salt=321)
             apply_step2_def2(state, s, (pose_act, ch_2), telemetry=telemetry)
-            if not cfg.is_v90:
-                state.set_player_def2_definitif(s, True)
         finish_step2_to_3_1(state, telemetry=telemetry)
 
 
@@ -529,28 +509,6 @@ def play_mixed_seat_passenger_b0(
                                     ),
                                 ),
                             )[1]
-                        if (
-                            not cfg.is_v81_or_v90
-                            and cfg.accessories_enabled
-                            and cfg.peuples[s] == "H"
-                            and st_now.get_humain_chaman_archetype(0) == CHAMAN_NONE
-                        ):
-                            if s == passenger_seat:
-                                dec_ch = DecisionRequest(
-                                    s,
-                                    DEC_HUMAIN_CHAMAN_2_1,
-                                    (CHAMAN_TAMBOUR, CHAMAN_CHANT),
-                                    {"tour": st_now.tour},
-                                )
-                                ch_a = int(BotB0.choose(obs_s, dec_ch, cfg))
-                            else:
-                                ch_a = select_humain_chaman_2_1(obs_s, cfg, t_ch1)
-                            st_now.set_humain_chaman_archetype(0, ch_a)
-                            st_now.set_humain_chaman_archetype(
-                                1, CHAMAN_CHANT if ch_a == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
-                            )
-                            if telemetry is not None:
-                                telemetry.record_player_decision(st_now, s)
                         if telemetry is not None:
                             telemetry.record_player_decision(st_now, s)
                         apply_step2_def1(st_now, s, t_ch1, telemetry=telemetry)
@@ -594,8 +552,6 @@ def play_mixed_seat_passenger_b0(
                 )
                 ch_p2 = BotB0.choose(obs_p2, dec_p2, cfg)
                 apply_step2_def2(st_now, passenger_seat, ch_p2, telemetry=telemetry)
-            if not cfg.is_v90:
-                st_now.set_player_def2_definitif(passenger_seat, True)
 
         # Les N - 1 alliés B2 posent et révisent coopérativement (K_max=0 en V9)
         resolve_step2_2_from_state(
@@ -823,7 +779,7 @@ def scan_game_counterfactual_dilemmas(
         seen_counter += 1
         if scan.decisions_evaluated >= max_decisions_sampled:
             return
-        if seen_counter % 2 != 1 and st_now.tour < (4 if cfg.is_v90 else 5):
+        if seen_counter % 2 != 1 and st_now.tour < 4:
             return
         res_cf = _eval_decision_counterfactual_trees(st_now, dec_now, cfg, n_rollouts=n_rollouts)
         if res_cf is None:

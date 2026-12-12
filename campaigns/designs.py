@@ -72,7 +72,6 @@ __all__ = (
     "CanonicalAssise",
     "CausalForksSummary",
     "CausalForksV64Summary",
-    "CausalForksV65Summary",
     "MicroForkAggregate",
     "MicroForkRecord",
     "MirrorBlock",
@@ -84,7 +83,6 @@ __all__ = (
     "build_paired_197_calibration_configs",
     "build_plan_canon0_197",
     "build_plan_lot0_197",
-    "build_plan_v8_blanc_394",
     "canonicalize_cyclic_oriented_assise",
     "canonicalize_dihedral_assise",
     "enumerate_197_canonical_assises",
@@ -96,7 +94,6 @@ __all__ = (
     "run_micro_fork_on_config",
     "run_v6_1_causal_forks_on_config",
     "run_v6_4_causal_forks_on_config",
-    "run_v6_5_causal_forks_on_config",
     "sequential_halving_select",
 )
 
@@ -1183,9 +1180,6 @@ class CausalForksV64Summary:
     delta_sommeil_prob_v65_sommeil_marche: float = 0.0
 
 
-CausalForksV65Summary = CausalForksV64Summary
-
-
 def run_v6_4_causal_forks_on_config(
     cfg: GameConfig,
     *,
@@ -2033,9 +2027,6 @@ def run_v6_4_causal_forks_on_config(
     )
 
 
-run_v6_5_causal_forks_on_config = run_v6_4_causal_forks_on_config
-
-
 # ---------------------------------------------------------------------------
 # Plans exhaustifs sur les 197 Assises Diédrales & les 394 Assises Orientées V8
 # ---------------------------------------------------------------------------
@@ -2213,37 +2204,6 @@ def enumerate_394_oriented_assises() -> tuple[OrientedAssiseV8, ...]:
 
 
 ALL_394_ORIENTED_ASSISES: tuple[OrientedAssiseV8, ...] = enumerate_394_oriented_assises()
-
-
-def build_plan_v8_blanc_394(
-    reps_per_assise: int = 16,
-    *,
-    exp_seed: int = 20260800,
-    max_revision_passes: int = 4,
-    continue_after_early_victory: bool = True,
-) -> tuple[tuple[OrientedAssiseV8, GameConfig], ...]:
-    """Plan exhaustif `V8-C6-Blanc` (Double Horizon T8, 30 tuiles neutres) sur les 394 assises orientées.
-
-    Les deux membres d'une paire chirale `(DIRECT, MIROIR)` partagent exactement les mêmes `rep_id`
-    par `pair_id` pour mesurer l'écart de chiralité en variables aléatoires communes (CRN).
-    """
-    assert reps_per_assise >= 1
-    plan: list[tuple[OrientedAssiseV8, GameConfig]] = []
-    for assise in ALL_394_ORIENTED_ASSISES:
-        for rep in range(reps_per_assise):
-            rep_id = assise.pair_id * 1000 + rep
-            cfg = GameConfig(
-                n_players=assise.n_players,
-                mode=4,
-                peuples=assise.peuples,
-                exp_seed=exp_seed,
-                rep_id=rep_id,
-                max_revision_passes=max_revision_passes,
-                tile_profiles=LOT0_NEUTRE_PROFILES,
-                continue_after_early_victory=continue_after_early_victory,
-            )
-            plan.append((assise, cfg))
-    return tuple(plan)
 
 
 def build_plan_lot0_197(

@@ -187,10 +187,7 @@ def test_v9_0_terminal_repousse_finale_idempotent() -> None:
     res2 = step_until_decision(st, telemetry=trk)
     res3 = apply_repousse_finale(st)
     assert isinstance(res2, GameOver)
-    # TODO phase 4 : apply_repousse_finale a pour défaut CAUSE_TOUR_8, reste v8 ;
-    # rétablir l'assertion de cause de fin (res1 == res2 == res3) une fois ce défaut corrigé.
-    assert res1.score_arbres == res2.score_arbres == res3.score_arbres
-    assert res1.tour_fin == res2.tour_fin == res3.tour_fin
+    assert res1 == res2 == res3
     assert st.raw_used_bytes() == bytes_after_end
     assert trk.turns_measured == turns_measured_after_end
 

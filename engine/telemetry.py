@@ -12,6 +12,8 @@ from engine.state import (
     CARD_SABOTAGE,
     DEF_LOC_SABOTEUR_PARAVENT,
     DEF_LOC_SABOTEUR_SAC,
+    DEFAULT_ALTERATIONS_CAP,
+    DEFAULT_ESSAIM_CAP,
     FAMILLE_CROISSANCE,
     FAMILLE_GARDIEN,
     FAMILLE_REVE,
@@ -55,27 +57,16 @@ __all__ = (
     "DILEMMA_CHOICE_FIELDS",
     "OCKHAM_COUNT_FIELDS",
     "REVEIL_ANATOMY_FIELDS",
-    "V6_METRICS_FIELDS",
     "EditedHorizonSnapshot",
     "TelemetryProtocol",
     "TelemetrySummary",
     "TelemetryTracker",
-    "V74TelemetrySummary",
     "V80TelemetrySummary",
     "audit_physical_table_state",
     "compute_physical_table_state_hash",
     "count_active_transient_modifiers",
 )
 
-V6_METRICS_FIELDS: tuple[str, ...] = (
-    "power_tokens_end_act1",
-    "act1_reached",
-    "power_tokens_end_game",
-    "charge_gains",
-    "charge_gains_act1",
-    "charge_gains_act2",
-    "furtivite_1_rive_turns",
-)
 
 DEFENSE_ATTRIBUTION_FIELDS: tuple[str, ...] = (
     "da_parade_classique",
@@ -284,172 +275,9 @@ def audit_physical_table_state(state: GameState) -> list[str]:
                     errors.append(f"Nid présent sur Route Forestière ({r},{p})")
 
     # 2..7 : Branche dédiée Cœur V9.0 vs Cœur V8.0/V8.1
-    if state.cfg.is_v90:
-        return _audit_physical_table_state_v90(state, errors)
+    return _audit_physical_table_state_v90(state, errors)
 
     # 2. Piste des tactiques & Défenseurs en Étape 5 (V8.0 / V8.1)
-    if state.step in (STEP_6_1_ACCALMIE, STEP_6_3_MENAGE):
-        for r in range(n):
-            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                if state.get_machine_engaged_col(r, mt) != 0:
-                    errors.append(f"Marqueur machine ({r},{mt}) non retiré après l'Étape 5")
-
-    if state.step == STEP_5_1_ATTACKS:
-        for s in range(n):
-            for d_idx in (0, 1):
-                raw = state.get_player_def_loc_raw(s, d_idx)
-                if raw != 0 and not (1 <= raw <= 30):
-                    errors.append(
-                        f"Défenseur ({s},{d_idx}) hors forêt à l'entrée en Étape 5 (raw={raw})"
-                    )
-
-    # 3. Unicité stricte des Pièges & Accessoires animaux
-    croc_p = state.get_croc_parcel()
-    seat_r = state.cfg.seat_of_peuple("R")
-    seat_m = state.cfg.seat_of_peuple("M")
-    seat_o = state.cfg.seat_of_peuple("O")
-
-    if not state.cfg.accessories_enabled or seat_r is None:
-        if croc_p is not None:
-            errors.append("Croc présent alors que R est absent")
-    else:
-        if state.ray_has_personal_trap_in_reserve(seat_r) or state.ray_has_personal_trap(seat_r):
-            errors.append("Piège personnel distinct présent sur le rayon de R")
-
-    for r in range(n):
-        if state.cfg.accessories_enabled and state.cfg.peuples[r] == "R":
-            continue
-        in_res = 1 if state.ray_has_personal_trap_in_reserve(r) else 0
-        on_ray = sum(1 for p in range(1, p_max + 1) if state.get_parcel_personal_trap(r, p) == 1)
-        if in_res + on_ray != 1:
-            errors.append(f"Conservation Piège personnel violée sur rayon {r} ({in_res}+{on_ray}!=1)")
-
-    for r in range(n):
-        for p in range(1, p_max + 1):
-            p_traps = state.get_parcel_personal_trap(r, p) + (1 if croc_p == (r, p) else 0)
-            if p_traps > 1:
-                errors.append(f"Plus d'1 Piège sur la parcelle ({r},{p})")
-
-    if (not state.cfg.accessories_enabled or seat_m is None) and state.get_duel_parcel() is not None:
-        errors.append("Duel présent alors que M est absent")
-
-    if not state.cfg.accessories_enabled or seat_o is None:
-        if state.vigie_ray is not None:
-            errors.append("Vigie présente alors que O est absent")
-    else:
-        any_surviving = any(not state.is_ray_razed(r) for r in range(n))
-        pending_vigie_reloc = any(
-            isinstance(it, tuple)
-            and len(it) >= 2
-            and it[0] == "WAIT_DECISION"
-            and getattr(it[1], "decision_type", "") == "OISEAU_VIGIE_RAYON_RASE"
-            for it in state._continuation
-        )
-        if any_surviving and not pending_vigie_reloc:
-            vr = state.vigie_ray
-            if vr is None or state.is_ray_razed(vr):
-                errors.append(f"Vigie invalide sur rayon rasé ou absente (vigie_ray={vr})")
-
-    # 4. Circuits fermés (E = 3 Altérations, I = 5 Insectes) après STEP_0_SETUP
-    if state.setup_done and state.step != STEP_0_SETUP:
-        alt_total = state.count_alterations_on_machines() + state.alteration_reserve
-        exp_alt = (
-            state.cfg.v81_alterations_cap
-            if (state.cfg.accessories_enabled and state.cfg.has_entites_peuple)
-            else 0
-        )
-        if alt_total != exp_alt:
-            errors.append(f"Circuit fermé Altérations violé : {alt_total} != {exp_alt}")
-
-        ins_total = state.count_total_insects_on_board() + state.essaim_reserve
-        exp_ins = (
-            state.cfg.v81_essaim_cap
-            if (state.cfg.accessories_enabled and state.cfg.has_insectes_peuple)
-            else 0
-        )
-        if ins_total != exp_ins:
-            errors.append(f"Circuit fermé Essaim violé : {ins_total} != {exp_ins}")
-
-    # 5. Étanchéité A = 0
-    if state.cfg.nb_animaux_sauvages == 0 and state.triggers_lit != 0:
-        errors.append(f"Icônes allumées alors que A = 0 (triggers_lit={state.triggers_lit})")
-
-    # 6. Le Patron & conservation exacte des jetons du sac
-    if state.patron_dismantled_this_turn > 1:
-        errors.append(f"Plus d'1 tuile démontée par Le Patron ce tour ({state.patron_dismantled_this_turn})")
-
-    bag_cards = state.remaining_bag_cards()
-    disc_cards = state.turn_discard_cards()
-    hand_cards = [
-        state.get_player_hand(s)[0]
-        for s in range(n)
-        if state.get_player_hand(s)[0] != CARD_NONE
-    ]
-    marker_cards: list[int] = []
-    for r in range(n):
-        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            mk = state.get_machine_marker_kind(r, mt)
-            if mk == MARKER_MACHINE_TOKEN:
-                marker_cards.append(machine_card_code(r, mt))
-            elif mk == MARKER_PATRON_TOKEN:
-                marker_cards.append(CARD_PATRON)
-
-    all_visible_and_bag = list(bag_cards) + list(disc_cards) + hand_cards + marker_cards
-    if state.tour == 1 and CARD_PATRON in all_visible_and_bag:
-        errors.append("Jeton Le Patron présent dans le circuit dès le Tour 1")
-    if state.tour >= 2 and all_visible_and_bag.count(CARD_PATRON) != 1:
-        errors.append(
-            f"Conservation du jeton Le Patron violée au Tour {state.tour} "
-            f"(count={all_visible_and_bag.count(CARD_PATRON)})"
-        )
-
-    sab_total = state.campement_sabotage_stock + all_visible_and_bag.count(CARD_SABOTAGE)
-    if sab_total != state.sabotages_total_in_game:
-        errors.append(
-            f"Conservation Sabotages violée : {sab_total} != {state.sabotages_total_in_game}"
-        )
-
-    for r in range(n):
-        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            mc = machine_card_code(r, mt)
-            c_cnt = all_visible_and_bag.count(mc) + (1 if state.is_machine_token_boxed(r, mt) else 0)
-            if c_cnt != 1:
-                errors.append(
-                    f"Conservation jeton Machine ({r},{mt}) violée : count={c_cnt}"
-                )
-
-    # 7. Spécificités physiques V8.1 (zéro posture, loi universelle 2 places, Campement T1)
-    if state.cfg.is_v81:
-        for s in range(n):
-            for d_idx in (0, 1):
-                if state.is_defender_couche(s, d_idx):
-                    errors.append(f"Défenseur ({s},{d_idx}) couché interdit en V8.1")
-        camp_cnt = len(state.list_defenders_on_depot())
-        if camp_cnt > 2:
-            errors.append(f"Plus de 2 Défenseurs sur Le Campement en V8.1 ({camp_cnt})")
-        for slot_idx in range(len(state.cfg.lisiere_slots)):
-            lis_cnt = len(state.list_defenders_on_lisiere(slot_idx))
-            if lis_cnt > 2:
-                errors.append(
-                    f"Plus de 2 Défenseurs sur la tuile frontière {slot_idx} en V8.1 ({lis_cnt})"
-                )
-        for c in range(1, TRACK_LEN + 1):
-            defs_c = len(state.list_defenders_on_reve_case(c))
-            if state.get_reve_num_at_col(c) == 0 and defs_c > 0:
-                errors.append(f"Défenseur sur colonne Rêve {c} vide ({defs_c})")
-            if defs_c > 2:
-                errors.append(f"Plus de 2 Défenseurs sur Rêve colonne {c} en V8.1 ({defs_c})")
-        if (
-            state.setup_done
-            and state.tour == 1
-            and state.step < STEP_3_1_CONSTRUCT
-            and state.campement_sabotage_stock != n
-        ):
-            errors.append(
-                f"Tour 1 avant Campement : {state.campement_sabotage_stock} Sabotage(s) au Campement != {n}"
-            )
-
-    return errors
 
 
 def _audit_physical_table_state_v90(state: GameState, errors: list[str]) -> list[str]:
@@ -633,7 +461,7 @@ def _audit_physical_table_state_v90(state: GameState, errors: list[str]) -> list
 
         alt_total = state.count_alterations_on_machines() + state.alteration_reserve
         exp_alt = (
-            state.cfg.v81_alterations_cap
+            DEFAULT_ALTERATIONS_CAP
             if (state.cfg.accessories_enabled and state.cfg.has_entites_peuple)
             else 0
         )
@@ -642,7 +470,7 @@ def _audit_physical_table_state_v90(state: GameState, errors: list[str]) -> list
 
         ins_total = state.count_total_insects_on_board() + state.essaim_reserve
         exp_ins = (
-            state.cfg.v81_essaim_cap
+            DEFAULT_ESSAIM_CAP
             if (state.cfg.accessories_enabled and state.cfg.has_insectes_peuple)
             else 0
         )
@@ -877,9 +705,6 @@ class V80TelemetrySummary:
     v9_machines_on_dr_end_t4: int = 0
     v9_t4_reached: bool = False
     v9_phys_ops_by_step: tuple[int, int, int, int, int] = (0, 0, 0, 0, 0)
-
-
-V74TelemetrySummary = V80TelemetrySummary
 
 
 @runtime_checkable
@@ -1200,24 +1025,23 @@ class TelemetryTracker:
         if count > 0:
             self.total_physical_ops += count
             self.turn_physical_ops += count
-            if state.cfg.is_v90:
-                st = state.step
-                if st in (STEP_1_2_DEAL, STEP_1_3_DICE, STEP_1_4_VIGIE):
-                    self.v9_phys_ops_by_step[0] += count
-                elif st in (STEP_2_1_DEF1, STEP_2_2_DEF2):
-                    self.v9_phys_ops_by_step[1] += count
-                elif st == STEP_3_1_CONSTRUCT:
-                    self.v9_phys_ops_by_step[2] += count
-                elif st in (
-                    STEP_4_1_ENGAGEMENT,
-                    STEP_4_2_SABOTAGES,
-                    STEP_4_3_ESSAIM,
-                    STEP_4_4_REVES,
-                    STEP_5_1_ATTACKS,
-                ):
-                    self.v9_phys_ops_by_step[3] += count
-                elif st in (STEP_6_1_ACCALMIE, STEP_6_2_BILAN, STEP_6_3_MENAGE, STEP_GAME_OVER):
-                    self.v9_phys_ops_by_step[4] += count
+            st = state.step
+            if st in (STEP_1_2_DEAL, STEP_1_3_DICE, STEP_1_4_VIGIE):
+                self.v9_phys_ops_by_step[0] += count
+            elif st in (STEP_2_1_DEF1, STEP_2_2_DEF2):
+                self.v9_phys_ops_by_step[1] += count
+            elif st == STEP_3_1_CONSTRUCT:
+                self.v9_phys_ops_by_step[2] += count
+            elif st in (
+                STEP_4_1_ENGAGEMENT,
+                STEP_4_2_SABOTAGES,
+                STEP_4_3_ESSAIM,
+                STEP_4_4_REVES,
+                STEP_5_1_ATTACKS,
+            ):
+                self.v9_phys_ops_by_step[3] += count
+            elif st in (STEP_6_1_ACCALMIE, STEP_6_2_BILAN, STEP_6_3_MENAGE, STEP_GAME_OVER):
+                self.v9_phys_ops_by_step[4] += count
 
     def record_insect_ops(self, _state: GameState, count: int) -> None:
         if count > 0:
@@ -1466,16 +1290,8 @@ class TelemetryTracker:
                 self.inhalation_col1_act2_kept += 1
 
     def on_icon_lit(self, state: GameState, icon_code: int) -> None:
-        if state.cfg.is_v90:
-            if 1 <= icon_code <= 3:
-                self.icon_lit_counts[icon_code - 1] += 1
-            return
-        if 1 <= icon_code <= 6:
+        if 1 <= icon_code <= 3:
             self.icon_lit_counts[icon_code - 1] += 1
-            g_num, tilted = state.get_gardien_at_case(icon_code)
-            if g_num > 0 and not tilted:
-                self.icon_gardien_tilts[icon_code - 1] += 1
-                self._gardien_last_icon[g_num] = icon_code
 
     def on_v9_trigger_lit(
         self,
@@ -1708,7 +1524,7 @@ class TelemetryTracker:
             self.slots_rooted.append(tid)
             g_num = SYNERGY_META[tid][2]
             ic = self._gardien_last_icon.get(g_num, 0)
-            if state.cfg.is_v90 and not (1 <= ic <= 3):
+            if (not (1 <= ic <= 3)):
                 ic = v9_gardien_trigger_of_tile(tid)
             if 1 <= ic <= 6:
                 self.icon_gardien_rooted[ic - 1] += 1

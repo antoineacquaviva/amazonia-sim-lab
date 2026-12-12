@@ -24,7 +24,7 @@ from engine.core_engine import (
 )
 from engine.primitives import GameOver
 from engine.state import (
-    CARD_SABOTAGE,
+    CARD_PATRON,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_RETIRED,
@@ -264,26 +264,20 @@ def test_balanced_neighbor_circles_cover_all_15_edges_equitably_for_all_n() -> N
 
 
 # ---------------------------------------------------------------------------
-# 4. Stabilité et conservation du sac opaque V8 (Semer au sac & rayons rasés)
+# 4. Stabilité du sac opaque V9.0 (rayons rasés)
 # ---------------------------------------------------------------------------
 
 
-def test_machine_deck_shuffle_preserves_relative_order_when_sabotage_inserted() -> None:
-    """Semer au sac conserve le multi-ensemble exact et écarter un rayon rasé préserve l'ordre relatif."""
+def test_razed_ray_tokens_set_aside_preserving_draw_order() -> None:
+    """Sac initial = 2 Machines par rayon + Le Patron (règles V9 § 4) ; écarter un rayon rasé préserve l'ordre relatif."""
     for seed in range(40):
-        cfg = GameConfig(n_players=4, mode=2, exp_seed=5000 + seed, rep_id=seed, rules_preset="V8_1")
+        cfg = GameConfig(n_players=4, mode=2, exp_seed=5000 + seed, rep_id=seed, rules_preset="V9_0")
         s0 = GameState(cfg)
         base_bag = list(s0.remaining_bag_cards())
-        assert len(base_bag) == 8  # 8 machines, 0 Sabotage initial au sac en V8.1 (N=4 au Campement)
+        assert len(base_bag) == 2 * 4 + 1
+        assert base_bag.count(CARD_PATRON) == 1
 
-        # 1. Semer 1..3 Sabotages depuis Le Campement conserve tous les jetons existants + k Sabotages
-        s_sab = GameState(cfg)
-        for k in (1, 2, 3):
-            assert s_sab.seed_sabotage_from_campement_into_bag(salt=k) is True
-            cur_bag = list(s_sab.remaining_bag_cards())
-            assert Counter(cur_bag) == Counter(base_bag) + Counter({CARD_SABOTAGE: k})
-
-        # 2. Raser le rayon 0 fait écarter ses 2 jetons à la pioche sans altérer l'ordre relatif des autres
+        # Raser le rayon 0 fait écarter ses 2 jetons à la pioche sans altérer l'ordre relatif des autres
         s_raz = GameState(cfg)
         for p in range(1, cfg.p_max + 1):
             s_raz.set_parcel_arbres_souches(0, p, 0, 0)

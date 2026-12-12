@@ -107,9 +107,7 @@ def determinize_state_from_obs(
         rep_id=det_rep,
         continue_after_early_victory=(cfg.continue_after_early_victory and obs.post_early_victory),
     )
-    is_v90 = cfg.is_v90
-    if is_v90:
-        det.reset_saboteur_paravent_to_sac()
+    det.reset_saboteur_paravent_to_sac()
 
     # 1. Reconstruire depuis `obs` seul le multi-ensemble exact des jetons non encore visibles sur la piste / Défausse
     disc = list(obs.turn_discard_cards)
@@ -127,31 +125,12 @@ def determinize_state_from_obs(
             remaining_pool.append(code)
 
     patron_bag_only: list[int] = []
-    if is_v90:
-        for os_i in range(n):
-            for od_i in (0, 1):
-                if obs.player_def_loc_public(os_i, od_i)[0] == "SABOTAGE_SAC":
-                    remaining_pool.append(saboteur_card_code(os_i, od_i))
-        if obs.patron_figurine_ray is None and CARD_PATRON not in excluded_other_cards:
-            patron_bag_only.append(CARD_PATRON)
-    else:
-        for _ in range(obs.sabotage_in_circulation):
-            if CARD_SABOTAGE in disc:
-                disc.remove(CARD_SABOTAGE)
-            else:
-                remaining_pool.append(CARD_SABOTAGE)
-
-        if obs.patron_in_game:
-            patron_on_track = any(
-                obs.machine_marker_kind(r, mt) == 2
-                for r in range(n)
-                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-            )
-            if not patron_on_track:
-                if CARD_PATRON in disc:
-                    disc.remove(CARD_PATRON)
-                else:
-                    remaining_pool.append(CARD_PATRON)
+    for os_i in range(n):
+        for od_i in (0, 1):
+            if obs.player_def_loc_public(os_i, od_i)[0] == "SABOTAGE_SAC":
+                remaining_pool.append(saboteur_card_code(os_i, od_i))
+    if obs.patron_figurine_ray is None and CARD_PATRON not in excluded_other_cards:
+        patron_bag_only.append(CARD_PATRON)
 
     for c_ex in excluded_other_cards:
         if c_ex in remaining_pool:
@@ -169,7 +148,7 @@ def determinize_state_from_obs(
             unknown_seats.append(s)
             continue
         det.set_player_hand(s, h.card, h.d1 or 0, h.d2 or 0)
-        if is_v90 and is_saboteur_card(h.card):
+        if is_saboteur_card(h.card):
             os_k, od_k = unpack_saboteur_card(h.card)
             det.set_saboteur_drawn_to_paravent(os_k, od_k)
         if h.card in remaining_pool:
@@ -233,7 +212,6 @@ def determinize_state_from_obs(
             keyed_pool.append((exp_key, idx_p, c_code))
 
         keyed_pool.sort()
-        is_act3 = obs.tour >= 6
         cursor_k = 0
         for s in unknown_seats:
             if cursor_k >= len(keyed_pool):
@@ -244,8 +222,6 @@ def determinize_state_from_obs(
             d1 = roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2)
             has_second_die = (
                 bool(cfg.accessories_enabled and cfg.peuples[s] == "O")
-                if is_v90
-                else ((not is_act3) or (cfg.accessories_enabled and cfg.peuples[s] == "O"))
             )
             d2 = (
                 roll_d6(det_seed, det_rep, SRC_DICE, obs.tour, s, det_idx * 2 + 1)
@@ -253,7 +229,7 @@ def determinize_state_from_obs(
                 else 0
             )
             det.set_player_hand(s, c_draw, d1, d2)
-            if is_v90 and is_saboteur_card(c_draw):
+            if is_saboteur_card(c_draw):
                 os_d, od_d = unpack_saboteur_card(c_draw)
                 det.set_saboteur_drawn_to_paravent(os_d, od_d)
 
@@ -318,12 +294,12 @@ def evaluate_turn_state_trees(state: GameState) -> float:
     insects_board = state.count_total_insects_on_board()
     alterations_on_m = state.count_alterations_on_machines()
     has_duel = state.get_duel_state()[0] != DUEL_NONE
-    sab_cycle_bonus = (0.50 * state.public_saboteurs_in_cycle_count()) if cfg.is_v90 else 0.0
+    sab_cycle_bonus = (0.50 * state.public_saboteurs_in_cycle_count())
 
     assets_bonus = (
         0.55 * traps_board
         + 0.30 * insects_board
-        + (0.42 if cfg.is_v81_or_v90 else 0.60) * alterations_on_m
+        + (0.42) * alterations_on_m
         + (0.35 if has_duel else 0.0)
         + sab_cycle_bonus
         + 0.45 * active_nids * min(3, rem_turns)
@@ -333,7 +309,7 @@ def evaluate_turn_state_trees(state: GameState) -> float:
 
     # 3. Attrition résiduelle attendue des machines encore en jeu (plus forte si pos >= 4 et en Finale)
     expected_loss = 0.0
-    fin_start_prev = 4 if cfg.is_v90 else 5
+    fin_start_prev = 4
     act3_turns = max(0, min(rem_turns, cfg.max_turns - max(fin_start_prev, state.tour - 1)))
     act12_turns = max(0, rem_turns - act3_turns)
     per_machine_rate = (0.20 * act12_turns + 0.34 * act3_turns) / max(1.0, float(n) * 0.5)
@@ -398,10 +374,7 @@ def evaluate_gardien_reve_candidates_crn(
     base_vals: list[float] = []
     for w in worlds:
         sim_b = w.clone()
-        if sim_b.cfg.is_v90:
-            apply_step2_def2(sim_b, seat, ("POSER_DEFINITIF", norm_base))
-        else:
-            apply_step2_revision(sim_b, seat, ("DEPLACER_DEFINITIF", norm_base))
+        apply_step2_def2(sim_b, seat, ("POSER_DEFINITIF", norm_base))
         finish_step2_to_3_1(sim_b)
         base_vals.append(rollout_end_of_turn_trees(sim_b, chooser=chooser))
 
@@ -410,10 +383,7 @@ def evaluate_gardien_reve_candidates_crn(
         acc_diff = 0.0
         for idx_w, w in enumerate(worlds):
             sim_c = w.clone()
-            if sim_c.cfg.is_v90:
-                apply_step2_def2(sim_c, seat, ("POSER_DEFINITIF", norm_c))
-            else:
-                apply_step2_revision(sim_c, seat, ("DEPLACER_DEFINITIF", norm_c))
+            apply_step2_def2(sim_c, seat, ("POSER_DEFINITIF", norm_c))
             finish_step2_to_3_1(sim_c)
             v_c = rollout_end_of_turn_trees(sim_c, chooser=chooser)
             acc_diff += v_c - base_vals[idx_w]

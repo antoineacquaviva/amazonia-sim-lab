@@ -21,17 +21,19 @@ from bots.bot_b0 import play_game_b0
 from bots.bot_b3_rh import BotB3, play_game_b3
 from bots.heuristic_engine import choose_b2, play_game_b1, play_game_b2
 from campaigns.designs import balanced_neighbor_mirror_tables
-from engine.core_engine import DEC_DEPLOIEMENT_NID_4_2, step_until_decision
+from engine.core_engine import (
+    DEC_DEPLOIEMENT_NID_4_2,
+    apply_choice,
+    step_until_decision,
+)
 from engine.primitives import DecisionRequest
 from engine.state import (
     CARD_NONE,
-    CARD_PATRON,
     CARD_SABOTAGE,
     FACE_DEFINITIF,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     MACHINE_STATUS_NORMAL,
-    MACHINE_STATUS_RETIRED,
     PIEGE_ACTIF,
     STEP_2_2_DEF2,
     STEP_4_2_NIDS,
@@ -46,7 +48,7 @@ from scripts_cloud.tune_b2_weights import tune_b2_weights
 def _make_state(n_players: int = 4, mode: int = 2, seed: int = 404) -> GameState:
     peuples = ("M", "R", "O", "H", "E", "I")[:n_players]
     cfg = GameConfig(
-        n_players=n_players, mode=mode, peuples=peuples, exp_seed=seed, rep_id=1, rules_preset="V8_1"
+        n_players=n_players, mode=mode, peuples=peuples, exp_seed=seed, rep_id=1, rules_preset="V9_0"
     )
     st = GameState(cfg)
     st.tour = 1
@@ -251,43 +253,22 @@ def test_mode4_b2_beats_b1_and_activates_gardiens_above_legacy_floor() -> None:
 
 
 def test_b3_determinization_100pct_exact_card_conservation_240_worlds() -> None:
-    """Invariant strict M11.1 : 100 % des 240 mondes déterminisés conservent Machines + Sabotages + Patron."""
+    """Invariant strict M11.1 : 100 % des 240 mondes déterminisés conservent les jetons cachés (main + sac)."""
     checked = 0
     for n_pl in (3, 4, 5, 6):
-        for sab_extra in (0, 1, 2, 3, 4):
-            st = _make_state(n_players=n_pl, mode=2, seed=800 + n_pl * 10 + sab_extra)
-            st.tour = 2 if sab_extra >= 2 else 1
-            st.paravents_ouverts = False
-            if st.tour >= 2:
-                st.return_turn_discard_and_shuffle_bag_6_3(inject_patron=True)
-
-            for k in range(min(sab_extra, n_pl - 1)):
-                st.seed_sabotage_from_campement_into_bag(salt=k + 1)
-
-            if sab_extra % 2 == 1:
-                for p in range(1, st.cfg.p_max + 1):
-                    st.set_parcel_arbres_souches(0, p, 0, 0)
-                st.set_machine_pos_status(0, MACHINE_ABATTEUSE, 0, MACHINE_STATUS_RETIRED)
-                st.set_machine_pos_status(0, MACHINE_BULLDOZER, 0, MACHINE_STATUS_RETIRED)
-
-            for s in range(n_pl):
-                c, _ = st.draw_from_bag_skipping_razed()
-                if c != CARD_NONE:
-                    st.set_player_hand(s, c, 2, 3, 2, 2)
-                else:
-                    st.set_player_hand(s, CARD_NONE, 0, 0, 0, 0)
-
-            obs_ref = st.get_observation(0)
-            expected_pool: list[int] = []
-            for r in range(n_pl):
-                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                    if not st.is_machine_token_boxed(r, mt):
-                        expected_pool.append(machine_card_code(r, mt))
-            expected_pool.extend([CARD_SABOTAGE] * obs_ref.sabotage_in_circulation)
-            if obs_ref.patron_in_game:
-                expected_pool.append(CARD_PATRON)
-            expected_counter = Counter(expected_pool)
-
+        for g in range(5):
+            st = _make_state(n_players=n_pl, mode=2, seed=800 + n_pl * 10 + g)
+            out = step_until_decision(st)
+            # Partie réelle V9.0 (bot B0) jusqu'à une décision du Tour 2 ou plus
+            while isinstance(out, DecisionRequest) and st.tour < 2 + (g % 3):
+                apply_choice(st, out.options[0])
+                out = step_until_decision(st)
+            if not isinstance(out, DecisionRequest):
+                continue
+            real_pool = Counter(
+                [st.get_player_hand(s)[0] for s in range(n_pl) if st.get_player_hand(s)[0] != CARD_NONE]
+                + list(st.remaining_bag_cards())
+            )
             for obs_seat in (0, n_pl - 1):
                 obs = st.get_observation(obs_seat)
                 for det_idx in range(6):
@@ -299,11 +280,11 @@ def test_b3_determinization_100pct_exact_card_conservation_240_worlds() -> None:
                     ]
                     rem_bag = list(det.remaining_bag_cards())
                     assert len(rem_bag) == obs.deck_remaining_count, (
-                        f"Taille sac incohérente N={n_pl} sab={sab_extra} det={det_idx}"
+                        f"Taille sac incohérente N={n_pl} g={g} det={det_idx}"
                     )
-                    assert Counter(held + rem_bag) == expected_counter, (
-                        f"Violation conservation jetons N={n_pl} sab={sab_extra}: "
-                        f"got={Counter(held + rem_bag)} vs expected={expected_counter}"
+                    assert Counter(held + rem_bag) == real_pool, (
+                        f"Violation conservation jetons N={n_pl} g={g}: "
+                        f"got={Counter(held + rem_bag)} vs expected={real_pool}"
                     )
                     checked += 1
 
@@ -314,16 +295,9 @@ def test_b3_determinization_weighted_by_board_signals_and_isolated() -> None:
     """Un signal allié en Forêt + Vigie sur rayon 0 augmente la probabilité de tirage des jetons du rayon 0."""
     st = _make_state(n_players=4, mode=2, seed=909)
     st.paravents_ouverts = False
-    assert st.seed_sabotage_from_campement_into_bag(salt=1) is True
     for s in range(4):
         c, _ = st.draw_from_bag_skipping_razed()
         st.set_player_hand(s, c, 1, 3, 1, 1)
-    all_tokens = [st.get_player_hand(s)[0] for s in range(4)] + list(st.remaining_bag_cards())
-    all_tokens.remove(CARD_SABOTAGE)
-    st.set_player_hand(0, CARD_SABOTAGE, 0, 0, 0, 0)
-    for idx_s, s in enumerate((1, 2, 3)):
-        st.set_player_hand(s, all_tokens[idx_s], 1, 3, 1, 1)
-    st.set_bag_cards(all_tokens[3:])
     # Deux alliés (seat 1 & seat 2) posent en Forêt sur (0, 3) + Vigie de Oiseau pointée sur rayon 0
     st.place_defender_foret(1, 0, 0, 3, FACE_DEFINITIF)
     st.place_defender_foret(2, 0, 0, 3, FACE_DEFINITIF)

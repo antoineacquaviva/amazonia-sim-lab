@@ -64,7 +64,6 @@ zéro `import random`, zéro état global mutable).
 - `MATRICE_PAIRES: dict[str, tuple[str, str]] = ...`
 - `SYNERGY_META: dict[str, tuple[str, str, int]] = ...`
 - `TILE_REPOUSSE_SPEC: dict[str, tuple[str, str, str]] = ...`
-- `FUMEE_CIGARE_V8_FIXE: str = 'FUMEE_CIGARE_V8_FIXE'`
 - `TACTIQUES_SPEC: dict[int, TactiqueSpec] = ...`
 - `FUMEE_CIGARE_V9_EVOLUTIVE: str = 'FUMEE_CIGARE_V9_EVOLUTIVE'`
 - `V9_TACTIC_ENFONCEMENT: str = 'ENFONCEMENT'`
@@ -103,7 +102,6 @@ zéro `import random`, zéro état global mutable).
 - `LISIERE_ROOTED: int = 3`
 - `CARD_NONE: int = 0`
 - `CARD_SABOTAGE: int = 13`
-- `CARD_ECAILLE: int = 14`
 - `CARD_PATRON: int = 15`
 - `CARD_SABOTEUR_BASE: int = 20`
 - `DEF_LOC_SABOTEUR_SAC: int = 50`
@@ -116,9 +114,7 @@ zéro `import random`, zéro état global mutable).
 - `EARLY_CLOSURE_EVEIL: int = 2`
 - `EARLY_CLOSURE_SOMMEIL_AND_EVEIL: int = 3`
 - `RULES_PRESET_V9_0: str = 'V9_0'`
-- `RULES_PRESET_V8_1: str = 'V8_1'`
-- `RULES_PRESET_V8_0: str = 'V8_0'`
-- `RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V9_0, RULES_PRESET_V8_1, RULES_PRESET_V8_0, 'NONE')`
+- `RULES_PRESETS: tuple[str, ...] = (RULES_PRESET_V9_0,)`
 - `STEP_0_SETUP: int = 10`
 - `STEP_1_2_DEAL: int = 12`
 - `STEP_1_3_DICE: int = 13`
@@ -199,25 +195,12 @@ Configuration immuable d'une partie d'Amazonia V9.0 (rétro-compatible V8.1 & V8
 - `profil_piste: str`
 - `rules_preset: str`
 - `continue_after_early_victory: bool`
-- `probe_duel_entry_only: bool`
-- `probe_croc_2def: bool`
-- `probe_no_ralliement: bool`
 - `v90_piste_3_tactiques: bool`
 - `v90_reptiles_3_pieges: bool`
 - `v90_disable_sabotage_sac: bool`
 - `v90_patron_no_coupe_rase: bool`
-- `v81_min_early_victory_turn: int`
-- `v81_reve_entry_cols_4_6: bool`
-- `v81_nid_joker_min_threshold_3: bool`
 - `v81_machines_start_p1_p2: bool`
 - `v81_machines_start_p3_p4: bool`
-- `v81_abatteuse_soft_stump_first: bool`
-- `v81_croc_neighbors_only: bool`
-- `v81_alterations_cap: int`
-- `v81_essaim_cap: int`
-- `v81_vigie_opens_frontiers: bool`
-- `v81_ordinary_drift_jumps_reves: bool`
-- `v81_auto_inhale_col1: bool`
 - `p_max: int`
 - `dotation_arbres: tuple[int, ...]`
 - `lisiere_slots: tuple[str, ...]`
@@ -228,9 +211,6 @@ Configuration immuable d'une partie d'Amazonia V9.0 (rétro-compatible V8.1 & V8
 - `nb_peuples_oniriques: int`
 
 **Propriétés :**
-- `is_v90: bool`
-- `is_v81: bool`
-- `is_v81_or_v90: bool`
 - `max_turns: int`
 - `r_traps_cap: int`
 - `bulldozer_init_parcel: int`
@@ -364,9 +344,6 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 - `duel_state: tuple[int, int, int]`
 - `hands: tuple[HandObs, ...]`
 - `rooted_tiles: tuple[tuple[int, str, str, str, str], ...]`
-- `is_v90: bool`
-- `is_v81: bool`
-- `is_v81_or_v90: bool`
 - `v9_col_flipped_mask: int`
 - `r_trap_reserve: int`
 - `depot_total_occupancy: int`
@@ -699,7 +676,6 @@ Vue immuable strictement filtrée pour un siège donné (zéro fuite du sac ni d
 ### Constantes publiques
 
 - `CAUSE_TOUR_7: str = 'TOUR_7_ATTEINT'`
-- `CAUSE_TOUR_8: str = 'TOUR_8_ATTEINT'`
 - `CAUSE_SOMMEIL_PATRON: str = 'SOMMEIL_PATRON'`
 - `CAUSE_EVEIL_FORET: str = 'EVEIL_FORET'`
 - `CAUSE_SOMMEIL_AND_EVEIL: str = 'SOMMEIL_AND_EVEIL'`

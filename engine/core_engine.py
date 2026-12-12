@@ -12,7 +12,6 @@ from engine.primitives import (
     CAUSE_SOMMEIL_AND_EVEIL,
     CAUSE_SOMMEIL_PATRON,
     CAUSE_TOUR_7,
-    CAUSE_TOUR_8,
     DEC_EFFET_TUILE,
     HOOK_ECLOSION,
     HOOK_EFFECT_RESUME,
@@ -40,7 +39,6 @@ from engine.state import (
     CARD_PATRON,
     CARD_SABOTAGE,
     CHAMAN_CHANT,
-    CHAMAN_NONE,
     CHAMAN_TAMBOUR,
     EARLY_CLOSURE_EVEIL,
     EARLY_CLOSURE_SOMMEIL,
@@ -50,7 +48,6 @@ from engine.state import (
     FAMILLE_CROISSANCE,
     FAMILLE_GARDIEN,
     FAMILLE_REVE,
-    GARDIEN_ALLOWED_ICONS,
     LISIERE_CONSTRUCTED,
     LISIERE_UNCONSTRUCTED,
     MACHINE_ABATTEUSE,
@@ -82,10 +79,7 @@ from engine.state import (
     STEP_GAME_OVER,
     SYNERGY_META,
     TRACK_LEN,
-    TRIG_ALERTE,
     TRIG_INSECTE,
-    TRIG_PARADE,
-    TRIG_PIEGEAGE,
     TRIG_REVE,
     TRIG_SABOTAGE,
     V9_TRIG_ENTRAIDE,
@@ -95,8 +89,6 @@ from engine.state import (
     GameState,
     TactiqueSpec,
     bonus_draws_for_tour,
-    col_advances_towards_heart,
-    col_has_seuil_plus_one,
     is_saboteur_card,
     machine_card_code,
     unpack_machine_card,
@@ -251,19 +243,11 @@ def list_nid_placement_parcels(state: GameState, slot_idx: int) -> tuple[tuple[i
 
 
 def _guardian_allowed_cases(state: GameState, tile_id: str) -> tuple[int, ...]:
-    if state.cfg.is_v90:
-        return V9_TRIG_TO_CASES[v9_gardien_trigger_of_tile(tile_id)]
-    return GARDIEN_ALLOWED_ICONS[tile_id]
+    return V9_TRIG_TO_CASES[v9_gardien_trigger_of_tile(tile_id)]
 
 
 def _rightmost_free_reve_column(state: GameState) -> int | None:
-    if state.cfg.is_v81_or_v90:
-        return TRACK_LEN if state.get_reve_num_at_col(TRACK_LEN) == 0 else None
-    min_col = 4 if state.cfg.v81_reve_entry_cols_4_6 else 1
-    for c in range(TRACK_LEN, min_col - 1, -1):
-        if state.get_reve_num_at_col(c) == 0:
-            return c
-    return None
+    return TRACK_LEN if state.get_reve_num_at_col(TRACK_LEN) == 0 else None
 
 
 def is_tile_placeable(state: GameState, slot_idx: int) -> bool:
@@ -321,7 +305,6 @@ def list_legal_targets(
         rays_acc = [seat]
         if (
             state.cfg.accessories_enabled
-            and not state.cfg.probe_no_ralliement
             and state.vigie_ray is not None
             and state.vigie_ray != seat
         ):
@@ -340,9 +323,7 @@ def list_legal_targets(
         else:
             s_list = list(_own_frontier_slots(seat, n))
             if (
-                (state.cfg.is_v90 or state.cfg.v81_vigie_opens_frontiers)
-                and state.cfg.accessories_enabled
-                and not state.cfg.probe_no_ralliement
+                state.cfg.accessories_enabled
                 and state.vigie_ray is not None
             ):
                 for vs in _own_frontier_slots(state.vigie_ray, n):
@@ -362,19 +343,14 @@ def list_legal_targets(
     if state.cfg.nb_peuples_oniriques >= 1:
         for c in range(1, TRACK_LEN + 1):
             if state.get_reve_num_at_col(c) > 0:
-                if state.cfg.is_v81_or_v90:
-                    occ_r = len(state.list_defenders_on_reve_case(c)) - (
-                        1 if own_def2_raw == (42 + c) else 0
-                    )
-                    if occ_r >= 2:
-                        continue
+                occ_r = len(state.list_defenders_on_reve_case(c)) - (
+                    1 if own_def2_raw == (42 + c) else 0
+                )
+                if occ_r >= 2:
+                    continue
                 targets.append(("REVE", c))
 
     # 4. Le Campement (>= 1 Sabotage et < 2 Défenseurs ; absent en V9.0)
-    if (not state.cfg.is_v90) and state.campement_sabotage_stock >= 1:
-        occ = state.count_depot_defenders() - (1 if own_def2_raw == 49 else 0)
-        if occ < CAMPEMENT_CAP:
-            targets.append(("DEPOT",))
 
     return tuple(targets)
 
@@ -416,7 +392,7 @@ def _place_defender_on_target(
     kind = target[0]
     if kind == "PASSER_IMPASSE":
         return
-    wave1 = (state.step == STEP_2_1_DEF1) if (state.cfg.is_v90 and is_wave1 is None) else (
+    wave1 = (state.step == STEP_2_1_DEF1) if (is_wave1 is None) else (
         is_wave1 if is_wave1 is not None else (def_idx == 0)
     )
     if kind == "FORET":
@@ -427,7 +403,6 @@ def _place_defender_on_target(
             if peuple != "H" and not state.is_ray_razed(seat):
                 assert (
                     state.cfg.accessories_enabled
-                    and not state.cfg.probe_no_ralliement
                     and state.vigie_ray == r
                 ), f"Violation Ralliement 2.1 : siège {seat} ({peuple}) hors Vigie ({state.vigie_ray})"
                 if telemetry is not None and hasattr(telemetry, "on_ralliement_def1"):
@@ -457,17 +432,13 @@ def apply_step2_def1(
     *,
     telemetry: Any | None = None,
 ) -> None:
-    if state.cfg.is_v90:
-        d_idx = state.next_hand_defender_idx(seat)
-        if d_idx is None:
-            return
-        _place_defender_on_target(
-            state, seat, d_idx, target, FACE_DEFINITIF, is_wave1=True, telemetry=telemetry
-        )
+    d_idx = state.next_hand_defender_idx(seat)
+    if d_idx is None:
         return
     _place_defender_on_target(
-        state, seat, 0, target, FACE_DEFINITIF, is_wave1=True, telemetry=telemetry
+        state, seat, d_idx, target, FACE_DEFINITIF, is_wave1=True, telemetry=telemetry
     )
+    return
 
 
 def apply_step2_def2(
@@ -479,19 +450,14 @@ def apply_step2_def2(
 ) -> None:
     if choice[0] == "PASSER_IMPASSE":
         return
-    if state.cfg.is_v90:
-        d_idx = state.next_hand_defender_idx(seat)
-        if d_idx is None:
-            return
-        target = choice[1] if choice[0] in ("POSER_DEFINITIF", "POSER_REFLEXION") else choice
-        _place_defender_on_target(
-            state, seat, d_idx, target, FACE_DEFINITIF, is_wave1=False, telemetry=telemetry
-        )
+    d_idx = state.next_hand_defender_idx(seat)
+    if d_idx is None:
         return
-    target = choice[1] if choice[0] == "POSER_REFLEXION" else choice
+    target = choice[1] if choice[0] in ("POSER_DEFINITIF", "POSER_REFLEXION") else choice
     _place_defender_on_target(
-        state, seat, 1, target, FACE_REFLEXION, is_wave1=False, telemetry=telemetry
+        state, seat, d_idx, target, FACE_DEFINITIF, is_wave1=False, telemetry=telemetry
     )
+    return
 
 
 def apply_step2_revision(
@@ -543,14 +509,6 @@ def advance_step2_to_2_2(state: GameState) -> None:
 
 
 def finish_step2_to_3_1(state: GameState, *, telemetry: Any | None = None) -> None:
-    if not state.cfg.is_v90:
-        flipped = 0
-        for s in range(state.cfg.n_players):
-            if state.get_player_def_loc_raw(s, 1) != 0 and not state.is_player_def2_definitif(s):
-                state.flip_defender2_to_definitif_in_place(s)
-                flipped += 1
-        if flipped > 0:
-            _phys_ops(state, telemetry, flipped)
     state.step2_locked = True
     state.step = STEP_3_1_CONSTRUCT
 
@@ -678,40 +636,7 @@ def compute_attack_target_and_seuil(
     assert dr_own is not None, "Machine active sur rayon rasé interdite"
     started_on_own_dr = m_pos == dr_own
 
-    if state.cfg.is_v90:
-        if state.has_machine_alteration(m_ray, m_type):
-            prev_p = state.next_non_razed_towards_border(m_ray, m_pos)
-            if prev_p is not None:
-                t_ray, t_p, mode_c = m_ray, prev_p, "MARCHE_ARRIERE_DERRIERE"
-            else:
-                t_ray, t_p, mode_c = m_ray, m_pos, "MARCHE_ARRIERE_SUR_PLACE"
-            seuil = state.cfg.seuil_base_parcel(t_p)
-            target_is_dr = state.is_dernier_rempart(t_ray, t_p)
-            return (t_ray, t_p, seuil, started_on_own_dr, target_is_dr, mode_c)
-
-        tac = state.v9_active_col_tactic(col_1_6)
-        if tac in ("ENFONCEMENT", "PILONNAGE"):
-            t_ray, t_p, mode_c = m_ray, m_pos, "SUR_PLACE"
-        elif tac == "INCURSION":
-            if not started_on_own_dr:
-                nxt = state.next_non_razed_towards_heart(m_ray, m_pos)
-                assert nxt is not None
-                t_ray, t_p, mode_c = m_ray, nxt, "DEVANT"
-            else:
-                t_ray, t_p, mode_c = m_ray, m_pos, "RABATTEMENT_SUR_PLACE"
-        elif tac == "REVERS":
-            prev_p = state.next_non_razed_towards_border(m_ray, m_pos)
-            if prev_p is not None:
-                t_ray, t_p, mode_c = m_ray, prev_p, "DERRIERE"
-            else:
-                t_ray, t_p, mode_c = m_ray, m_pos, "RABATTEMENT_SUR_PLACE"
-        else:
-            raise ValueError(f"Tactique V9 inconnue : {tac}")
-        seuil = state.cfg.seuil_base_parcel(t_p) + (1 if v9_tactic_has_seuil_plus_one(tac) else 0)
-        target_is_dr = state.is_dernier_rempart(t_ray, t_p)
-        return (t_ray, t_p, seuil, started_on_own_dr, target_is_dr, mode_c)
-
-    if state.cfg.is_v81 and state.has_machine_alteration(m_ray, m_type):
+    if state.has_machine_alteration(m_ray, m_type):
         prev_p = state.next_non_razed_towards_border(m_ray, m_pos)
         if prev_p is not None:
             t_ray, t_p, mode_c = m_ray, prev_p, "MARCHE_ARRIERE_DERRIERE"
@@ -721,44 +646,28 @@ def compute_attack_target_and_seuil(
         target_is_dr = state.is_dernier_rempart(t_ray, t_p)
         return (t_ray, t_p, seuil, started_on_own_dr, target_is_dr, mode_c)
 
-    if col_1_6 in (1, 4, 6):
+    tac = state.v9_active_col_tactic(col_1_6)
+    if tac in ("ENFONCEMENT", "PILONNAGE"):
         t_ray, t_p, mode_c = m_ray, m_pos, "SUR_PLACE"
-    elif col_1_6 == 3:
+    elif tac == "INCURSION":
+        if not started_on_own_dr:
+            nxt = state.next_non_razed_towards_heart(m_ray, m_pos)
+            assert nxt is not None
+            t_ray, t_p, mode_c = m_ray, nxt, "DEVANT"
+        else:
+            t_ray, t_p, mode_c = m_ray, m_pos, "RABATTEMENT_SUR_PLACE"
+    elif tac == "REVERS":
         prev_p = state.next_non_razed_towards_border(m_ray, m_pos)
         if prev_p is not None:
             t_ray, t_p, mode_c = m_ray, prev_p, "DERRIERE"
         else:
             t_ray, t_p, mode_c = m_ray, m_pos, "RABATTEMENT_SUR_PLACE"
-    elif col_1_6 == 2:
-        if not started_on_own_dr:
-            nxt = state.next_non_razed_towards_heart(m_ray, m_pos)
-            assert nxt is not None
-            t_ray, t_p, mode_c = m_ray, nxt, "DEVANT"
-        else:
-            neigh = (m_ray + 1) % state.cfg.n_players
-            dr_n = state.dernier_rempart_of_ray(neigh)
-            if dr_n is not None:
-                t_ray, t_p, mode_c = neigh, dr_n, "DEBORDEMENT_HORAIRE"
-            else:
-                t_ray, t_p, mode_c = m_ray, m_pos, "RABATTEMENT_SUR_PLACE"
-    elif col_1_6 == 5:
-        if not started_on_own_dr:
-            nxt = state.next_non_razed_towards_heart(m_ray, m_pos)
-            assert nxt is not None
-            t_ray, t_p, mode_c = m_ray, nxt, "DEVANT"
-        else:
-            neigh = (m_ray - 1) % state.cfg.n_players
-            dr_n = state.dernier_rempart_of_ray(neigh)
-            if dr_n is not None:
-                t_ray, t_p, mode_c = neigh, dr_n, "DEBORDEMENT_ANTIHORAIRE"
-            else:
-                t_ray, t_p, mode_c = m_ray, m_pos, "RABATTEMENT_SUR_PLACE"
     else:
-        raise ValueError(f"Colonne invalide : {col_1_6}")
-
-    seuil = state.cfg.seuil_base_parcel(t_p) + (1 if col_has_seuil_plus_one(col_1_6) else 0)
+        raise ValueError(f"Tactique V9 inconnue : {tac}")
+    seuil = state.cfg.seuil_base_parcel(t_p) + (1 if v9_tactic_has_seuil_plus_one(tac) else 0)
     target_is_dr = state.is_dernier_rempart(t_ray, t_p)
     return (t_ray, t_p, seuil, started_on_own_dr, target_is_dr, mode_c)
+
 
 
 def compute_parade_seuil(
@@ -784,27 +693,14 @@ def _will_attacker_advance_point_6(
     no_advance_law: bool,
 ) -> bool:
     """Vérifie si l'attaquant en (m_ray, m_pos) avancera effectivement au point 6 (§ 3.2 & § 8.5.5)."""
-    if state.cfg.is_v90:
-        adv = v9_tactic_advances_towards_heart(state.v9_active_col_tactic(col_1_6))
-        if not adv or started_on_own_dr or no_advance_law:
-            return False
-        dst_p = state.next_non_razed_towards_heart(m_ray, m_pos)
-        if dst_p is None:
-            return False
-        duel = state.get_duel_parcel()
-        return not (duel is not None and duel == (m_ray, dst_p))
-    if not col_advances_towards_heart(col_1_6) or started_on_own_dr or no_advance_law:
+    adv = v9_tactic_advances_towards_heart(state.v9_active_col_tactic(col_1_6))
+    if not adv or started_on_own_dr or no_advance_law:
         return False
     dst_p = state.next_non_razed_towards_heart(m_ray, m_pos)
     if dst_p is None:
         return False
     duel = state.get_duel_parcel()
-    if duel is not None:
-        if duel == (m_ray, m_pos) and not state.cfg.probe_duel_entry_only:
-            return False
-        if duel == (m_ray, dst_p):
-            return False
-    return True
+    return not (duel is not None and duel == (m_ray, dst_p))
 
 
 def _convert_parcel_to_route(
@@ -864,27 +760,16 @@ def _convert_parcel_to_route(
                     state.set_machine_alteration(r, mt, False)
                     state.alteration_reserve += 1
                     ops += 1
-                if state.cfg.is_v90:
-                    if state.get_machine_engaged_col(r, mt) != 0:
-                        if state.release_machine_marker_code(r, mt) != CARD_NONE:
-                            state.mark_machine_token_boxed(r, mt)
-                        ops += 1
-                else:
-                    if state.get_machine_engaged_col(r, mt) != 0:
-                        state.release_machine_marker_to_discard(r, mt)
-                        ops += 1
+                if state.get_machine_engaged_col(r, mt) != 0:
+                    if state.release_machine_marker_code(r, mt) != CARD_NONE:
+                        state.mark_machine_token_boxed(r, mt)
+                    ops += 1
                 state.set_machine_pos_status(r, mt, 0, MACHINE_STATUS_RETIRED)
                 ops += 1
-        if state.patron_figurine_ray == r:
-            if state.cfg.is_v90:
-                if not patron_will_return_in_pt8:
-                    state.clear_patron_figurine()
-                    state.return_cards_directly_to_bag((CARD_PATRON,))
-                    ops += 1
-            else:
-                # Rayon désormais rasé : retirer la figurine devant le paravent
-                state.move_patron_figurine_to_screen(r)
-                ops += 1
+        if state.patron_figurine_ray == r and not patron_will_return_in_pt8:
+            state.clear_patron_figurine()
+            state.return_cards_directly_to_bag((CARD_PATRON,))
+            ops += 1
         if state.vigie_ray == r:
             surviving = [ry for ry in range(state.cfg.n_players) if not state.is_ray_razed(ry)]
             if not surviving:
@@ -1271,259 +1156,7 @@ def resolve_single_machine_attack(
     telemetry: Any | None = None,
 ) -> DecisionRequest | None:
     """Exécute la fiche de frappe V9.0 (6 pts), V8.1 (8 pts) ou V8.0 (9 pts) pour `(m_ray, m_type)`."""
-    if state.cfg.is_v90:
-        return _resolve_single_machine_attack_v9(state, m_ray, m_type, col_1_6, telemetry=telemetry)
-    is_v81 = state.cfg.is_v81
-    is_altered = is_v81 and state.has_machine_alteration(m_ray, m_type)
-
-    # Point préalable éventuel (Loi passive de colonne)
-    no_advance_law = False
-    r_num_col = state.get_reve_num_at_col(col_1_6)
-    if r_num_col > 0 and state.cfg.mode >= 3:
-        law_out = dispatch_hook(
-            state,
-            HOOK_LOI_PASSIVE,
-            {"slot_id": f"R{r_num_col}", "col": col_1_6, "ray": m_ray, "m_type": m_type},
-        )
-        for item in law_out:
-            if isinstance(item, dict) and item.get("no_advance"):
-                no_advance_law = True
-
-    _m_pos_now, m_st_now, _ = state.get_machine_pos_status(m_ray, m_type)
-    if m_st_now == MACHINE_STATUS_RETIRED:
-        return None
-
-    # Cible et Seuil (Marche arrière si altérée en V8.1, sinon colonne fixe)
-    t_ray, t_p, seuil, started_on_own_dr, target_is_dr, mode_c = compute_attack_target_and_seuil(
-        state, m_ray, m_type, col_1_6
-    )
-
-    a_before = state.get_parcel_arbres(t_ray, t_p)
-    s_before = state.get_parcel_souches(t_ray, t_p)
-    # Zéro frappe à blanc en V8.1 (§ 4.1)
-    is_blank_strike = (
-        (not is_v81) and (m_type == MACHINE_ABATTEUSE) and (a_before == 0) and (not target_is_dr)
-    )
-
-    icon_to_light = 0
-    trees_felled = 0
-    tokens_removed = 0
-    outcome = "BLANK"
-    need_vigie_reloc = False
-
-    if is_blank_strike:
-        if telemetry is not None and hasattr(telemetry, "on_blank_strike"):
-            telemetry.on_blank_strike(state, m_ray, m_type, col_1_6, t_ray, t_p)
-    else:
-        # Interception par un Piège (préserve Défenseurs, Insectes et Duel en place)
-        if state.get_parcel_piege(t_ray, t_p) == PIEGE_ACTIF:
-            was_croc = state.get_croc_parcel() == (t_ray, t_p)
-            if was_croc:
-                state.clear_croc()
-            else:
-                state.set_parcel_piege(t_ray, t_p, PIEGE_AUCUN)
-            _phys_ops(state, telemetry, 1)
-            icon_to_light = TRIG_PIEGEAGE
-            outcome = "TRAP_CROC" if was_croc else "TRAP_PERSO"
-            if telemetry is not None and hasattr(telemetry, "on_trap_parry"):
-                telemetry.on_trap_parry(state, t_ray, t_p, was_croc=was_croc)
-        else:
-            n_defs = state.get_parcel_defenseurs(t_ray, t_p)
-            n_ins = state.get_parcel_insectes(t_ray, t_p)
-            if is_v81:
-                # V8.1 § 8.6 pt 3 : tous les D Défenseurs sur la parcelle ciblée rentrent aussitôt en main
-                swept = state.return_all_parcel_defenders_to_hand(t_ray, t_p)
-                _phys_ops(state, telemetry, swept)
-
-            if n_defs + n_ins >= seuil:
-                ins_used = max(0, seuil - n_defs)
-                if ins_used > 0:
-                    state.set_parcel_insectes(t_ray, t_p, n_ins - ins_used)
-                    state.essaim_reserve += ins_used
-                newly_laid = 0
-                if not is_v81:
-                    newly_laid = state.set_parcel_defenders_posture(t_ray, t_p, couche=True)
-                    _phys_ops(state, telemetry, ins_used + newly_laid, insect_ops=ins_used)
-                elif ins_used > 0:
-                    _phys_ops(state, telemetry, ins_used, insect_ops=ins_used)
-                icon_to_light = TRIG_PARADE
-                outcome = "PARADE"
-                if telemetry is not None and hasattr(telemetry, "on_classical_parade"):
-                    telemetry.on_classical_parade(
-                        state,
-                        t_ray,
-                        t_p,
-                        seuil=seuil,
-                        n_defs=n_defs,
-                        n_ins=n_ins,
-                        ins_used=ins_used,
-                        newly_laid=newly_laid,
-                    )
-            else:
-                # Percée
-                outcome = "BREACH_COUPE_RASE" if target_is_dr else "BREACH"
-                if state.get_duel_parcel() == (t_ray, t_p):
-                    state.clear_duel()
-                    _phys_ops(state, telemetry, 1)
-
-                if target_is_dr:
-                    # Coupe rase (§ 4.1) : retire tous les Arbres debout et toutes les Souches
-                    trees_felled = a_before
-                    tokens_removed = a_before + s_before
-                    state.set_parcel_arbres_souches(t_ray, t_p, 0, 0)
-                    _phys_ops(state, telemetry, a_before + s_before)
-                elif m_type == MACHINE_ABATTEUSE:
-                    if is_v81:
-                        if state.cfg.v81_abatteuse_soft_stump_first:
-                            if s_before >= 1:
-                                trees_felled = a_before
-                                tokens_removed = 1
-                                state.set_parcel_arbres_souches(t_ray, t_p, 0, s_before - 1 + a_before)
-                                _phys_ops(state, telemetry, a_before + 1)
-                            else:
-                                trees_felled = a_before
-                                tokens_removed = 0
-                                state.set_parcel_arbres_souches(t_ray, t_p, 0, a_before)
-                                _phys_ops(state, telemetry, a_before)
-                        else:
-                            # V8.1 canon (§ 4.1) : tous Arbres -> Souches puis −1 Souche
-                            trees_felled = a_before
-                            tokens_removed = 1
-                            new_souches = s_before + a_before - 1
-                            assert new_souches >= 0
-                            state.set_parcel_arbres_souches(t_ray, t_p, 0, new_souches)
-                            _phys_ops(state, telemetry, a_before + 1)
-                    else:
-                        trees_felled = a_before
-                        tokens_removed = 0
-                        state.set_parcel_arbres_souches(t_ray, t_p, 0, s_before + a_before)
-                        _phys_ops(state, telemetry, a_before)
-                else:
-                    # Bulldozer hors Dernier Rempart : 1 Arbre -> Souche, puis retire toutes les Souches
-                    felled = 1 if a_before >= 1 else 0
-                    stumps_out = s_before + felled
-                    trees_felled = felled
-                    tokens_removed = stumps_out
-                    state.set_parcel_arbres_souches(t_ray, t_p, a_before - felled, 0)
-                    _phys_ops(state, telemetry, felled + stumps_out)
-
-                if state.is_route_forestiere(t_ray, t_p):
-                    m_pos_cur, _, _ = state.get_machine_pos_status(m_ray, m_type)
-                    if is_altered:
-                        will_move_pt5 = (
-                            (m_ray, m_pos_cur) == (t_ray, t_p)
-                            and not state.is_ray_razed(m_ray)
-                            and state.next_non_razed_towards_border(m_ray, m_pos_cur) is not None
-                        )
-                    else:
-                        will_move_pt5 = (
-                            (m_ray, m_pos_cur) == (t_ray, t_p)
-                            and not state.is_ray_razed(m_ray)
-                            and _will_attacker_advance_point_6(
-                                state, m_ray, m_pos_cur, col_1_6, started_on_own_dr, no_advance_law
-                            )
-                        )
-                    need_vigie_reloc = _convert_parcel_to_route(
-                        state,
-                        t_ray,
-                        t_p,
-                        attacker_advancing=(m_ray, m_type) if will_move_pt5 else None,
-                        telemetry=telemetry,
-                    )
-
-                if state.tour <= 7 and not state.tour_marker_tilted:
-                    state.set_tour_marker_tilted(True)
-                    _phys_ops(state, telemetry, 1)
-                icon_to_light = TRIG_ALERTE
-
-                if telemetry is not None and hasattr(telemetry, "on_breach"):
-                    telemetry.on_breach(
-                        state,
-                        m_ray,
-                        m_type,
-                        col_1_6,
-                        t_ray,
-                        t_p,
-                        trees_felled=trees_felled,
-                        tokens_removed=tokens_removed,
-                        coupe_rase=target_is_dr,
-                        mode_cible=mode_c,
-                    )
-
-    # Mouvement post-frappe : Marche arrière (Recul + retour Altération) ou Avancée (§ 8.6 pt 5)
-    m_pos_6, m_st_6, _ = state.get_machine_pos_status(m_ray, m_type)
-    if is_altered:
-        recul_moved = False
-        if m_st_6 != MACHINE_STATUS_RETIRED:
-            recul_moved = verb_reculer(state, m_ray, m_type, telemetry=telemetry)
-            if state.has_machine_alteration(m_ray, m_type):
-                state.set_machine_alteration(m_ray, m_type, False)
-                state.alteration_reserve += 1
-                _phys_ops(state, telemetry, 1)
-        if telemetry is not None and hasattr(telemetry, "on_marche_arriere_resolved"):
-            telemetry.on_marche_arriere_resolved(
-                state,
-                m_ray,
-                m_type,
-                col_1_6,
-                t_ray,
-                t_p,
-                outcome=outcome,
-                recul_moved=recul_moved,
-                mode_cible=mode_c,
-            )
-    elif (
-        m_st_6 != MACHINE_STATUS_RETIRED
-        and col_advances_towards_heart(col_1_6)
-        and not started_on_own_dr
-        and not no_advance_law
-    ):
-        dst_p = state.next_non_razed_towards_heart(m_ray, m_pos_6)
-        if dst_p is not None:
-            duel = state.get_duel_parcel()
-            if duel == (m_ray, m_pos_6) and not state.cfg.probe_duel_entry_only:
-                consec = state.mark_machine_duel_blocked_this_turn(m_ray, m_type)
-                if telemetry is not None and hasattr(telemetry, "on_duel_block"):
-                    telemetry.on_duel_block(state, m_ray, m_type, kind="LEAVE", consec_turns=consec)
-            elif duel == (m_ray, dst_p):
-                consec = state.mark_machine_duel_blocked_this_turn(m_ray, m_type)
-                if telemetry is not None and hasattr(telemetry, "on_duel_block"):
-                    telemetry.on_duel_block(state, m_ray, m_type, kind="ENTER", consec_turns=consec)
-            else:
-                state.set_machine_pos_status(m_ray, m_type, dst_p, m_st_6)
-                _phys_ops(state, telemetry, 1)
-
-    if telemetry is not None and hasattr(telemetry, "on_machine_strike_resolved"):
-        telemetry.on_machine_strike_resolved(
-            state,
-            m_ray,
-            m_type,
-            col_1_6,
-            t_ray,
-            t_p,
-            seuil=seuil,
-            outcome=outcome,
-            mode_cible=mode_c,
-        )
-
-    # Empilement inverse des points finaux (Vigie si rasé -> Icône -> Le Patron -> Fin activation)
-    seq_tail: list[tuple[Any, ...]] = []
-    if need_vigie_reloc:
-        seat_o = state.cfg.seat_of_peuple("O")
-        surv = tuple(ry for ry in range(state.cfg.n_players) if not state.is_ray_razed(ry))
-        if seat_o is not None and len(surv) > 1:
-            req_v = DecisionRequest(
-                decideur=seat_o,
-                decision_type=DEC_OISEAU_VIGIE_RAYON_RASE,
-                options=surv,
-                context={"tour": state.tour, "razed_ray": t_ray},
-            )
-            seq_tail.append(("WAIT_DECISION", req_v))
-            seq_tail.append(("APPLY_VIGIE_MOVE", seat_o))
-
-    seq_tail.append(("ATTACK_PT7_8_9", m_ray, m_type, t_ray, trees_felled, icon_to_light))
-    _push_seq(state, seq_tail)
-    return None
+    return _resolve_single_machine_attack_v9(state, m_ray, m_type, col_1_6, telemetry=telemetry)
 
 
 # =========================================================================
@@ -1623,92 +1256,7 @@ def _list_accalmie_options_v9(state: GameState, seat: int) -> tuple[tuple[Any, .
 
 def list_accalmie_options(state: GameState, seat: int) -> tuple[tuple[Any, ...], ...]:
     """Énumère les actions légales d'Accalmie pour le siège `seat` (§ 8.6.1)."""
-    if state.cfg.is_v90:
-        return _list_accalmie_options_v9(state, seat)
-    if state.tour >= 8:
-        return (("PASSER",),)
-    peuple = state.cfg.peuples[seat]
-    opts: list[tuple[Any, ...]] = [("PASSER",)]
-
-    # 1. Poser son Piège personnel (tout Peuple sauf R)
-    if not (
-        state.cfg.accessories_enabled and peuple == "R"
-    ) and state.ray_has_personal_trap_in_reserve(seat):
-        for p in range(1, state.cfg.p_max + 1):
-            if state.is_route_forestiere(seat, p):
-                continue
-            if state.get_parcel_piege(seat, p) != PIEGE_AUCUN:
-                continue
-            if state.machines_on_parcel(seat, p):
-                continue
-            if state.count_standing_defenders_on_parcel(seat, p) >= 2:
-                opts.append(("POSER_PIEGE_PERSO", seat, p))
-
-    # 2. Poser ou déplacer le Croc (R uniquement)
-    if state.cfg.accessories_enabled and peuple == "R":
-        cur_croc = state.get_croc_parcel()
-        min_def = 2 if state.cfg.probe_croc_2def else 1
-        if state.cfg.v81_croc_neighbors_only:
-            n = state.cfg.n_players
-            cand_rays: tuple[int, ...] = tuple(
-                dict.fromkeys((seat, (seat - 1) % n, (seat + 1) % n))
-            )
-        else:
-            cand_rays = tuple(range(state.cfg.n_players))
-        for r in cand_rays:
-            for p in range(1, state.cfg.p_max + 1):
-                if cur_croc == (r, p) or state.is_route_forestiere(r, p):
-                    continue
-                if state.get_parcel_piege(r, p) != PIEGE_AUCUN:
-                    continue
-                if state.machines_on_parcel(r, p):
-                    continue
-                if state.count_standing_defenders_on_parcel(r, p) >= min_def:
-                    opts.append(("POSER_CROC", r, p))
-
-    # 3. Enraciner 1 Gardien incliné gouverné par `seat`
-    if state.cfg.enracinement_enabled and peuple in ("M", "R", "O"):
-        for slot_idx, tid in enumerate(state.cfg.lisiere_slots):
-            st, _ = state.get_lisiere_tile_state(slot_idx)
-            if st != LISIERE_CONSTRUCTED:
-                continue
-            fam, gov, g_num = SYNERGY_META[tid]
-            if fam != FAMILLE_GARDIEN or gov != peuple:
-                continue
-            is_tilted = any(
-                state.get_gardien_at_case(c) == (g_num, True) for c in range(1, TRACK_LEN + 1)
-            )
-            if not is_tilted:
-                continue
-            r0, r1 = _frontier_rays_of_slot(slot_idx, state.cfg.n_players)
-            for r in (r0, r1):
-                for p in range(1, state.cfg.p_max + 1):
-                    if (
-                        not state.is_route_forestiere(r, p)
-                        and state.count_standing_defenders_on_parcel(r, p) >= 1
-                    ):
-                        opts.append(("ENRACINER_GARDIEN", slot_idx, r, p))
-
-    # 4. Enraciner 1 Nid actif (I uniquement)
-    if state.cfg.enracinement_enabled and peuple == "I":
-        for slot_idx, tid in enumerate(state.cfg.lisiere_slots):
-            st, _ = state.get_lisiere_tile_state(slot_idx)
-            if st != LISIERE_CONSTRUCTED:
-                continue
-            fam, gov, m_num = SYNERGY_META[tid]
-            if fam != FAMILLE_CROISSANCE or gov != "I":
-                continue
-            nid_pos = state.get_nid_position(m_num)
-            if nid_pos is None:
-                continue
-            nr, np, _ = nid_pos
-            if (
-                not state.is_route_forestiere(nr, np)
-                and state.count_standing_defenders_on_parcel(nr, np) >= 1
-            ):
-                opts.append(("ENRACINER_NID", slot_idx, nr, np))
-
-    return tuple(opts)
+    return _list_accalmie_options_v9(state, seat)
 
 
 def _compute_repousse_quotas_by_ray(state: GameState) -> list[int]:
@@ -1728,7 +1276,7 @@ def _compute_repousse_quotas_by_ray(state: GameState) -> list[int]:
 def apply_repousse_finale(
     state: GameState,
     *,
-    cause_fin: str = CAUSE_TOUR_8,
+    cause_fin: str = CAUSE_TOUR_7,
     telemetry: Any | None = None,
 ) -> GameOver:
     """Applique une unique fois les versos Repousse aux Souches survivantes et retourne `GameOver` (§ 10.2)."""
@@ -1835,10 +1383,7 @@ def _execute_apply_tag(
 
     if tag == "APPLY_SETUP_CROC":
         seat_r = int(item[1])
-        if state.cfg.is_v90:
-            state.place_r_trap(seat_r, int(choice))
-            return
-        state.set_croc_parcel(seat_r, int(choice))
+        state.place_r_trap(seat_r, int(choice))
         return
 
     if tag == "APPLY_SETUP_ALTERATION":
@@ -1877,57 +1422,39 @@ def _execute_apply_tag(
     if tag == "APPLY_STEP2_DEF1":
         seat = int(item[1])
         apply_step2_def1(state, seat, choice, telemetry=telemetry)
-        if state.cfg.accessories_enabled and state.cfg.peuples[seat] == "M":
-            if state.cfg.is_v90:
-                if choice and choice[0] == "FORET":
-                    r_d, p_d = int(choice[1]), int(choice[2])
-                    if state.get_duel_parcel() != (r_d, p_d):
-                        req_d = DecisionRequest(
-                            decideur=seat,
-                            decision_type=DEC_MAMMIFERE_DUEL_2,
-                            options=(("PASSER",), ("POSER_DUEL", r_d, p_d)),
-                            context={"tour": state.tour, "step": "2.1"},
-                        )
-                        _push_seq(state, (("WAIT_DECISION", req_d), ("APPLY_DUEL_2", seat)))
-            else:
-                d_opts = list_duel_options_for_m(state, seat)
-                if d_opts:
-                    req_d = DecisionRequest(
-                        decideur=seat,
-                        decision_type=DEC_MAMMIFERE_DUEL_2,
-                        options=d_opts,
-                        context={"tour": state.tour, "step": "2.1"},
-                    )
-                    _push_seq(state, (("WAIT_DECISION", req_d), ("APPLY_DUEL_2", seat)))
+        if (
+            state.cfg.accessories_enabled
+            and state.cfg.peuples[seat] == "M"
+            and choice
+            and choice[0] == "FORET"
+        ):
+            r_d, p_d = int(choice[1]), int(choice[2])
+            if state.get_duel_parcel() != (r_d, p_d):
+                req_d = DecisionRequest(
+                    decideur=seat,
+                    decision_type=DEC_MAMMIFERE_DUEL_2,
+                    options=(("PASSER",), ("POSER_DUEL", r_d, p_d)),
+                    context={"tour": state.tour, "step": "2.1"},
+                )
+                _push_seq(state, (("WAIT_DECISION", req_d), ("APPLY_DUEL_2", seat)))
         return
 
     if tag == "APPLY_STEP2_DEF2_INIT":
         seat = int(item[1])
         apply_step2_def2(state, seat, choice, telemetry=telemetry)
         if state.cfg.accessories_enabled and state.cfg.peuples[seat] == "M":
-            if state.cfg.is_v90:
-                tgt = (
-                    choice[1]
-                    if (choice and choice[0] in ("POSER_DEFINITIF", "POSER_REFLEXION"))
-                    else choice
-                )
-                if tgt and tgt[0] == "FORET":
-                    r_d, p_d = int(tgt[1]), int(tgt[2])
-                    if state.get_duel_parcel() != (r_d, p_d):
-                        req_d = DecisionRequest(
-                            decideur=seat,
-                            decision_type=DEC_MAMMIFERE_DUEL_2,
-                            options=(("PASSER",), ("POSER_DUEL", r_d, p_d)),
-                            context={"tour": state.tour, "step": "2.2"},
-                        )
-                        _push_seq(state, (("WAIT_DECISION", req_d), ("APPLY_DUEL_2", seat)))
-            else:
-                d_opts = list_duel_options_for_m(state, seat)
-                if d_opts:
+            tgt = (
+                choice[1]
+                if (choice and choice[0] in ("POSER_DEFINITIF", "POSER_REFLEXION"))
+                else choice
+            )
+            if tgt and tgt[0] == "FORET":
+                r_d, p_d = int(tgt[1]), int(tgt[2])
+                if state.get_duel_parcel() != (r_d, p_d):
                     req_d = DecisionRequest(
                         decideur=seat,
                         decision_type=DEC_MAMMIFERE_DUEL_2,
-                        options=d_opts,
+                        options=(("PASSER",), ("POSER_DUEL", r_d, p_d)),
                         context={"tour": state.tour, "step": "2.2"},
                     )
                     _push_seq(state, (("WAIT_DECISION", req_d), ("APPLY_DUEL_2", seat)))
@@ -1979,7 +1506,7 @@ def _execute_apply_tag(
         _return_builders_to_hand_3_1(state, slot_idx, telemetry=telemetry)
         if telemetry is not None and hasattr(telemetry, "on_tile_constructed"):
             telemetry.on_tile_constructed(state, tid, loc=("ICONE", chosen_ic))
-        if state.cfg.is_v90 and distinct_p:
+        if distinct_p:
             state._continuation.append(
                 ("V9_LIGHT_TRIGGER", V9_TRIG_ENTRAIDE, {"source": "CONSTRUCTION", "slot_id": tid})
             )
@@ -1996,7 +1523,7 @@ def _execute_apply_tag(
         _return_builders_to_hand_3_1(state, slot_idx, telemetry=telemetry)
         if telemetry is not None and hasattr(telemetry, "on_tile_constructed"):
             telemetry.on_tile_constructed(state, tid, loc=("FORET", nr, np))
-        if state.cfg.is_v90 and distinct_p:
+        if distinct_p:
             state._continuation.append(
                 ("V9_LIGHT_TRIGGER", V9_TRIG_ENTRAIDE, {"source": "CONSTRUCTION", "slot_id": tid})
             )
@@ -2229,20 +1756,14 @@ def _execute_apply_tag(
         tid = state.cfg.lisiere_slots[slot_idx]
         state.dismantle_active_tile_to_recto(slot_idx)
         state.increment_patron_dismantled_this_turn()
-        if state.cfg.is_v90:
-            state.clear_patron_figurine()
-            state.return_cards_directly_to_bag((CARD_PATRON,))
-            _phys_ops(state, telemetry, 2)
-            if telemetry is not None:
-                if hasattr(telemetry, "on_patron_dismantle"):
-                    telemetry.on_patron_dismantle(state, t_ray, tid)
-                if hasattr(telemetry, "on_v9_patron_sanction"):
-                    telemetry.on_v9_patron_sanction(state, t_ray, dismantled_tid=tid)
-            return
-        state.move_patron_figurine_to_screen(t_ray)
+        state.clear_patron_figurine()
+        state.return_cards_directly_to_bag((CARD_PATRON,))
         _phys_ops(state, telemetry, 2)
-        if telemetry is not None and hasattr(telemetry, "on_patron_dismantle"):
-            telemetry.on_patron_dismantle(state, t_ray, tid)
+        if telemetry is not None:
+            if hasattr(telemetry, "on_patron_dismantle"):
+                telemetry.on_patron_dismantle(state, t_ray, tid)
+            if hasattr(telemetry, "on_v9_patron_sanction"):
+                telemetry.on_v9_patron_sanction(state, t_ray, dismantled_tid=tid)
         return
 
     if tag == "APPLY_ACCALMIE_6_1":
@@ -2377,34 +1898,22 @@ def _step_continuation(
             free_icons = tuple(
                 ic for ic in _guardian_allowed_cases(state, tid) if state.get_gardien_at_case(ic)[0] == 0
             )
-            if state.cfg.is_v90 or len(free_icons) == 1:
-                chosen_ic = free_icons[0]
-                state.set_gardien_at_case(chosen_ic, num, False)
-                state.set_lisiere_tile_state(slot_idx, LISIERE_CONSTRUCTED, 0)
-                _phys_ops(state, telemetry, 1)
-                _return_builders_to_hand_3_1(state, slot_idx, telemetry=telemetry)
-                if telemetry is not None and hasattr(telemetry, "on_tile_constructed"):
-                    telemetry.on_tile_constructed(state, tid, loc=("ICONE", chosen_ic))
-                if state.cfg.is_v90 and distinct_p:
-                    state._continuation.append(
-                        (
-                            "V9_LIGHT_TRIGGER",
-                            V9_TRIG_ENTRAIDE,
-                            {"source": "CONSTRUCTION", "slot_id": tid},
-                        )
+            chosen_ic = free_icons[0]
+            state.set_gardien_at_case(chosen_ic, num, False)
+            state.set_lisiere_tile_state(slot_idx, LISIERE_CONSTRUCTED, 0)
+            _phys_ops(state, telemetry, 1)
+            _return_builders_to_hand_3_1(state, slot_idx, telemetry=telemetry)
+            if telemetry is not None and hasattr(telemetry, "on_tile_constructed"):
+                telemetry.on_tile_constructed(state, tid, loc=("ICONE", chosen_ic))
+            if distinct_p:
+                state._continuation.append(
+                    (
+                        "V9_LIGHT_TRIGGER",
+                        V9_TRIG_ENTRAIDE,
+                        {"source": "CONSTRUCTION", "slot_id": tid},
                     )
-                return None
-            req_g = DecisionRequest(
-                decideur=gov_seat,
-                decision_type=DEC_CHOIX_CASE_GARDIEN,
-                options=free_icons,
-                context={"tour": state.tour, "tile_id": tid, "slot_idx": slot_idx},
-            )
-            _push_seq(
-                state,
-                (("WAIT_DECISION", req_g), ("APPLY_CHOIX_CASE_GARDIEN", slot_idx, num)),
-            )
-            return req_g
+                )
+            return None
 
         if fam == FAMILLE_REVE:
             dst_col = _rightmost_free_reve_column(state)
@@ -2415,7 +1924,7 @@ def _step_continuation(
             _return_builders_to_hand_3_1(state, slot_idx, telemetry=telemetry)
             if telemetry is not None and hasattr(telemetry, "on_tile_constructed"):
                 telemetry.on_tile_constructed(state, tid, loc=("COLONNE", dst_col))
-            if state.cfg.is_v90 and distinct_p:
+            if distinct_p:
                 state._continuation.append(
                     (
                         "V9_LIGHT_TRIGGER",
@@ -2435,7 +1944,7 @@ def _step_continuation(
             _return_builders_to_hand_3_1(state, slot_idx, telemetry=telemetry)
             if telemetry is not None and hasattr(telemetry, "on_tile_constructed"):
                 telemetry.on_tile_constructed(state, tid, loc=("FORET", nr, np))
-            if state.cfg.is_v90 and distinct_p:
+            if distinct_p:
                 state._continuation.append(
                     (
                         "V9_LIGHT_TRIGGER",
@@ -2552,13 +2061,6 @@ def _step_continuation(
         dispatch_hook(
             state, HOOK_ECLOSION, {"slot_id": slot_id, "ray": nid_r, "p": nid_p}
         )
-        if not state.cfg.is_v90:
-            _schedule_light_icon(
-                state,
-                TRIG_INSECTE,
-                event_ctx={"source": "ECLOSION", "slot_id": slot_id, "ray": nid_r, "p": nid_p},
-                telemetry=telemetry,
-            )
         return None
 
     if tag == "HARCELEMENT_LOOP":
@@ -2679,16 +2181,9 @@ def _step_continuation(
                     jumped_reve=False,
                     left_occupied_col=False,
                 )
-        elif rem_markers == 0 and cur_col > 1:
-            if state.cfg.v81_ordinary_drift_jumps_reves:
-                for c_left in range(cur_col - 1, 0, -1):
-                    if state.get_reve_num_at_col(c_left) == 0:
-                        verb_glisser_reve(state, cur_col, c_left, telemetry=telemetry)
-                        new_col = c_left
-                        break
-            elif state.get_reve_num_at_col(cur_col - 1) == 0:
-                verb_glisser_reve(state, cur_col, cur_col - 1, telemetry=telemetry)
-                new_col = cur_col - 1
+        elif rem_markers == 0 and cur_col > 1 and state.get_reve_num_at_col(cur_col - 1) == 0:
+            verb_glisser_reve(state, cur_col, cur_col - 1, telemetry=telemetry)
+            new_col = cur_col - 1
 
         dispatch_hook(state, HOOK_REVE_PT3, {"slot_id": slot_id, "col": new_col})
         state._continuation.append(("REVE_PT5_CLOSE", r_num))
@@ -2697,15 +2192,6 @@ def _step_continuation(
         if new_col == 1:
             slot_idx = state.find_lisiere_slot_by_tile_id(slot_id)
             assert slot_idx is not None
-            if state.cfg.v81_auto_inhale_col1:
-                defs_c1 = list(state.list_defenders_on_reve_case(1))
-                for s, d_idx in defs_c1:
-                    state.remove_player_defender(s, d_idx)
-                if defs_c1:
-                    _phys_ops(state, telemetry, len(defs_c1))
-                state.root_tile_on_frontier(slot_idx)
-                _phys_ops(state, telemetry, 1)
-                return None
             gov = SYNERGY_META[slot_id][1]
             gov_seat = state.cfg.seat_of_peuple(gov)
             assert gov_seat is not None
@@ -3210,81 +2696,42 @@ def _resolve_engagement_1a_1b_1c(
 
     # 1c. Tirage(s) bonus : 1 aux Tours 1–5, 2 aux Tours 6–8 (§ 8.5 Temps 1c)
     target_bonus = bonus_draws_for_tour(state.tour)
-    if state.cfg.is_v81:
-        engaged_bonus = 0
-        while engaged_bonus < target_bonus:
-            b_card, boxed_cnt = state.draw_from_bag_skipping_razed()
-            if boxed_cnt > 0:
-                _phys_ops(state, telemetry, boxed_cnt)
-            if b_card == CARD_NONE:
-                break
-            _phys_ops(state, telemetry, 1)
-            if 1 <= b_card <= 12:
-                mr, mt = unpack_machine_card(b_card)
-                _pos, st, _ = state.get_machine_pos_status(mr, mt)
-                if st != MACHINE_STATUS_RETIRED and (mr, mt) not in candidates:
-                    bd1 = roll_d6(
-                        state.cfg.exp_seed,
-                        state.cfg.rep_id,
-                        SRC_DICE,
-                        state.tour,
-                        BONUS_DICE_ENTITY_ID + engaged_bonus,
-                        0,
-                    )
-                    bd2 = roll_d6(
-                        state.cfg.exp_seed,
-                        state.cfg.rep_id,
-                        SRC_DICE,
-                        state.tour,
-                        BONUS_DICE_ENTITY_ID + engaged_bonus,
-                        1,
-                    )
-                    b_col = max(bd1, bd2)
-                    _phys_ops(state, telemetry, 2)
-                    candidates[(mr, mt)] = (b_col, MARKER_MACHINE_TOKEN)
-                    state.record_bonus_draw_info(engaged_bonus, b_card, b_col)
-                    engaged_bonus += 1
-                    continue
-            # Jeton Le Patron, Sabotage, ou machine déjà engagée -> Défausse du tour sans effet
-            state.push_turn_discard(b_card)
-            _phys_ops(state, telemetry, 1)
-    else:
-        for b_idx in range(target_bonus):
-            b_card, boxed_cnt = state.draw_from_bag_skipping_razed()
-            if boxed_cnt > 0:
-                _phys_ops(state, telemetry, boxed_cnt)
-            if b_card == CARD_NONE:
+    for b_idx in range(target_bonus):
+        b_card, boxed_cnt = state.draw_from_bag_skipping_razed()
+        if boxed_cnt > 0:
+            _phys_ops(state, telemetry, boxed_cnt)
+        if b_card == CARD_NONE:
+            continue
+        _phys_ops(state, telemetry, 1)
+        if 1 <= b_card <= 12:
+            mr, mt = unpack_machine_card(b_card)
+            _pos, st, _ = state.get_machine_pos_status(mr, mt)
+            if st != MACHINE_STATUS_RETIRED and (mr, mt) not in candidates:
+                bd1 = roll_d6(
+                    state.cfg.exp_seed,
+                    state.cfg.rep_id,
+                    SRC_DICE,
+                    state.tour,
+                    BONUS_DICE_ENTITY_ID + b_idx,
+                    0,
+                )
+                bd2 = roll_d6(
+                    state.cfg.exp_seed,
+                    state.cfg.rep_id,
+                    SRC_DICE,
+                    state.tour,
+                    BONUS_DICE_ENTITY_ID + b_idx,
+                    1,
+                )
+                b_col = max(bd1, bd2)
+                _phys_ops(state, telemetry, 2)
+                candidates[(mr, mt)] = (b_col, MARKER_MACHINE_TOKEN)
+                state.record_bonus_draw_info(b_idx, b_card, b_col)
                 continue
-            _phys_ops(state, telemetry, 1)
-            if 1 <= b_card <= 12:
-                mr, mt = unpack_machine_card(b_card)
-                _pos, st, _ = state.get_machine_pos_status(mr, mt)
-                if st != MACHINE_STATUS_RETIRED and (mr, mt) not in candidates:
-                    bd1 = roll_d6(
-                        state.cfg.exp_seed,
-                        state.cfg.rep_id,
-                        SRC_DICE,
-                        state.tour,
-                        BONUS_DICE_ENTITY_ID + b_idx,
-                        0,
-                    )
-                    bd2 = roll_d6(
-                        state.cfg.exp_seed,
-                        state.cfg.rep_id,
-                        SRC_DICE,
-                        state.tour,
-                        BONUS_DICE_ENTITY_ID + b_idx,
-                        1,
-                    )
-                    b_col = max(bd1, bd2)
-                    _phys_ops(state, telemetry, 2)
-                    candidates[(mr, mt)] = (b_col, MARKER_MACHINE_TOKEN)
-                    state.record_bonus_draw_info(b_idx, b_card, b_col)
-                    continue
-            # Jeton Le Patron, Sabotage, ou machine déjà engagée -> Défausse du tour sans effet
-            state.push_turn_discard(b_card)
-            state.record_bonus_draw_info(b_idx, b_card, 0)
-            _phys_ops(state, telemetry, 1)
+        # Jeton Le Patron, Sabotage, ou machine déjà engagée -> Défausse du tour sans effet
+        state.push_turn_discard(b_card)
+        state.record_bonus_draw_info(b_idx, b_card, 0)
+        _phys_ops(state, telemetry, 1)
 
     # Pose des marqueurs (ordre M -> O, puis Abatteuse -> Bulldozer)
     # V8.1 : les machines altérées s'engagent normalement (Marche arrière à l'Étape 5)
@@ -3295,7 +2742,7 @@ def _resolve_engagement_1a_1b_1c(
             if cand is None:
                 continue
             col, mk = cand
-            if (not state.cfg.is_v81) and state.has_machine_alteration(r, mt):
+            if state.has_machine_alteration(r, mt):
                 # V8.0 uniquement : Recule d'1 parcelle, rend son Altération en réserve, jeton -> Défausse
                 verb_reculer(state, r, mt, telemetry=telemetry)
                 state.set_machine_alteration(r, mt, False)
@@ -3337,16 +2784,14 @@ def _advance_main_step(
         seq_setup: list[tuple[Any, ...]] = []
         seat_r = state.cfg.seat_of_peuple("R")
         r_needs_setup = (
-            (state.cfg.r_traps_cap > 0 and state.count_r_traps_on_board() == 0)
-            if state.cfg.is_v90
-            else (state.get_croc_parcel() is None)
+            state.cfg.r_traps_cap > 0 and state.count_r_traps_on_board() == 0
         )
         if seat_r is not None and r_needs_setup:
             req_r = DecisionRequest(
                 decideur=seat_r,
                 decision_type=DEC_SETUP_CROC_FONDATEUR,
                 options=tuple(range(1, state.cfg.p_max + 1)),
-                context={"ray": seat_r, "v9_founder_trap": state.cfg.is_v90},
+                context={"ray": seat_r, "v9_founder_trap": True},
             )
             seq_setup.extend((("WAIT_DECISION", req_r), ("APPLY_SETUP_CROC", seat_r)))
 
@@ -3362,17 +2807,12 @@ def _advance_main_step(
 
         seat_i = state.cfg.seat_of_peuple("I")
         if seat_i is not None and state.count_total_insects_on_board() == 0:
-            n_founders = 1 if state.cfg.v81_essaim_cap <= 4 else 2
-            if n_founders == 1:
-                essaim_opts: tuple[tuple[int, ...], ...] = tuple(
-                    (p,) for p in range(1, state.cfg.p_max + 1)
-                )
-            else:
-                essaim_opts = tuple(
-                    (p1, p2)
-                    for p1 in range(1, state.cfg.p_max + 1)
-                    for p2 in range(p1, state.cfg.p_max + 1)
-                )
+            n_founders = 2
+            essaim_opts: tuple[tuple[int, ...], ...] = tuple(
+                (p1, p2)
+                for p1 in range(1, state.cfg.p_max + 1)
+                for p2 in range(p1, state.cfg.p_max + 1)
+            )
             req_i = DecisionRequest(
                 decideur=seat_i,
                 decision_type=DEC_SETUP_ESSAIM_FONDATEUR,
@@ -3389,62 +2829,47 @@ def _advance_main_step(
 
     # --- Étape 1 : Pioche, dés secrets et Vigie (§ 8.1 V8 / § 8.2 V9) ---
     if step == STEP_1_2_DEAL:
-        if state.cfg.is_v90:
-            dealt_ops = 0
-            for s in _ordered_seats_m_to_o(state):
-                while True:
-                    c, boxed = state.draw_from_bag_skipping_razed()
-                    dealt_ops += boxed
-                    if c == CARD_PATRON:
-                        if not state.is_ray_razed(s):
-                            state.set_patron_figurine_at_ray(s)
-                            dealt_ops += 2  # +1 pioche du Patron +1 pose devant le rayon
-                            if telemetry is not None and hasattr(telemetry, "on_v9_patron_drawn"):
-                                telemetry.on_v9_patron_drawn(state, s)
-                            continue
-                        # Arbitrage A4 : rayon s rasé -> repiocher d'abord, puis remettre Le Patron au sac
-                        c2, boxed2 = state.draw_from_bag_skipping_razed()
-                        dealt_ops += boxed2
-                        state.return_cards_directly_to_bag((CARD_PATRON,))
-                        dealt_ops += 1
-                        c = c2
-                    if is_saboteur_card(c):
-                        owner_s, owner_d = unpack_saboteur_card(c)
-                        state.set_saboteur_drawn_to_paravent(owner_s, owner_d)
-                        if telemetry is not None and hasattr(telemetry, "on_v9_saboteur_drawn"):
-                            telemetry.on_v9_saboteur_drawn(state, s, owner_s)
-                    state.set_player_hand(s, c, 0, 0)
-                    if c != CARD_NONE:
-                        dealt_ops += 1
-                    break
-            _phys_ops(state, telemetry, dealt_ops)
-            state.step = STEP_1_3_DICE
-            return None
-
-        dealt = 0
-        boxed_total = 0
+        dealt_ops = 0
         for s in _ordered_seats_m_to_o(state):
-            c, boxed = state.draw_from_bag_skipping_razed()
-            state.set_player_hand(s, c, 0, 0)
-            boxed_total += boxed
-            if c != CARD_NONE:
-                dealt += 1
-        _phys_ops(state, telemetry, dealt + boxed_total)
+            while True:
+                c, boxed = state.draw_from_bag_skipping_razed()
+                dealt_ops += boxed
+                if c == CARD_PATRON:
+                    if not state.is_ray_razed(s):
+                        state.set_patron_figurine_at_ray(s)
+                        dealt_ops += 2  # +1 pioche du Patron +1 pose devant le rayon
+                        if telemetry is not None and hasattr(telemetry, "on_v9_patron_drawn"):
+                            telemetry.on_v9_patron_drawn(state, s)
+                        continue
+                    # Arbitrage A4 : rayon s rasé -> repiocher d'abord, puis remettre Le Patron au sac
+                    c2, boxed2 = state.draw_from_bag_skipping_razed()
+                    dealt_ops += boxed2
+                    state.return_cards_directly_to_bag((CARD_PATRON,))
+                    dealt_ops += 1
+                    c = c2
+                if is_saboteur_card(c):
+                    owner_s, owner_d = unpack_saboteur_card(c)
+                    state.set_saboteur_drawn_to_paravent(owner_s, owner_d)
+                    if telemetry is not None and hasattr(telemetry, "on_v9_saboteur_drawn"):
+                        telemetry.on_v9_saboteur_drawn(state, s, owner_s)
+                state.set_player_hand(s, c, 0, 0)
+                if c != CARD_NONE:
+                    dealt_ops += 1
+                break
+        _phys_ops(state, telemetry, dealt_ops)
         state.step = STEP_1_3_DICE
         return None
 
+
     if step == STEP_1_3_DICE:
         dice_ops = 0
-        is_act3 = state.tour >= 6
         for s in range(n):
             c, _, _, _, _ = state.get_player_hand(s)
             peuple_code = state.cfg.peuples[s]
             peuple_id = PEUPLE_TO_ID[peuple_code]
             d1 = roll_d6(state.cfg.exp_seed, state.cfg.rep_id, SRC_DICE, state.tour, peuple_id, 0)
             want_two = (
-                (state.cfg.accessories_enabled and peuple_code == "O")
-                if state.cfg.is_v90
-                else ((not is_act3) or (state.cfg.accessories_enabled and peuple_code == "O"))
+                state.cfg.accessories_enabled and peuple_code == "O"
             )
             if want_two:
                 d2 = roll_d6(
@@ -3477,48 +2902,13 @@ def _advance_main_step(
 
     # --- Étape 2 : Pose muette (§ 8.2 V8 / § 8.3 V9) ---
     if step == STEP_2_1_DEF1:
-        if state.cfg.is_v90:
-            for s in range(n):
-                hand_inds = state.hand_defenders_indices(s)
-                in_sab = state.player_has_defender_in_sabotage_cycle(s)
-                needs_wave1 = (len(hand_inds) == 2) or (len(hand_inds) == 1 and in_sab)
-                if needs_wave1:
-                    opts_1 = list_legal_targets(state, s, is_first_defender=True)
-                    if not opts_1:
-                        continue
-                    req_1 = DecisionRequest(
-                        decideur=s,
-                        decision_type=DEC_POSE_DEFENSEUR_1,
-                        options=opts_1,
-                        context={"tour": state.tour, "step": "2.1"},
-                    )
-                    _push_seq(state, (("WAIT_DECISION", req_1), ("APPLY_STEP2_DEF1", s)))
-                    return req_1
-            advance_step2_to_2_2(state)
-            return None
-
         for s in range(n):
-            if state.get_player_def_loc_raw(s, 0) == 0:
-                if (
-                    not state.cfg.is_v81_or_v90
-                    and state.cfg.accessories_enabled
-                    and state.cfg.peuples[s] == "H"
-                    and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
-                ):
-                    req_ch = DecisionRequest(
-                        decideur=s,
-                        decision_type=DEC_HUMAIN_CHAMAN_2_1,
-                        options=(CHAMAN_TAMBOUR, CHAMAN_CHANT),
-                        context={"tour": state.tour, "step": "2.1"},
-                    )
-                    _push_seq(
-                        state, (("WAIT_DECISION", req_ch), ("APPLY_HUMAIN_CHAMAN_2_1", s))
-                    )
-                    return req_ch
-                opts_1 = list_legal_targets(state, s, is_first_defender=True) or (
-                    ("PASSER_IMPASSE",),
-                )
-                if opts_1 == (("PASSER_IMPASSE",),):
+            hand_inds = state.hand_defenders_indices(s)
+            in_sab = state.player_has_defender_in_sabotage_cycle(s)
+            needs_wave1 = (len(hand_inds) == 2) or (len(hand_inds) == 1 and in_sab)
+            if needs_wave1:
+                opts_1 = list_legal_targets(state, s, is_first_defender=True)
+                if not opts_1:
                     continue
                 req_1 = DecisionRequest(
                     decideur=s,
@@ -3531,117 +2921,25 @@ def _advance_main_step(
         advance_step2_to_2_2(state)
         return None
 
-    if step == STEP_2_2_DEF2:
-        if state.cfg.is_v90:
-            # V9 : 2e vague simultanée définitive directe (0 Réflexion, 0 révision)
-            for s in range(n):
-                if state.next_hand_defender_idx(s) is not None:
-                    raw_t = list_legal_targets(state, s, is_first_defender=False)
-                    if not raw_t:
-                        continue
-                    req_2 = DecisionRequest(
-                        decideur=s,
-                        decision_type=DEC_POSE_DEFENSEUR_2,
-                        options=raw_t,
-                        context={"tour": state.tour, "step": "2.2"},
-                    )
-                    _push_seq(state, (("WAIT_DECISION", req_2), ("APPLY_STEP2_DEF2_INIT", s)))
-                    return req_2
-            finish_step2_to_3_1(state, telemetry=telemetry)
-            return None
 
-        # Phase 1 : pose initiale face Réflexion de tous les 2es Défenseurs
+    if step == STEP_2_2_DEF2:
         for s in range(n):
-            if state.get_player_def_loc_raw(s, 1) == 0 and not state.is_player_def2_definitif(s):
+            if state.next_hand_defender_idx(s) is not None:
                 raw_t = list_legal_targets(state, s, is_first_defender=False)
-                opts_2 = (
-                    tuple(("POSER_REFLEXION", t) for t in raw_t)
-                    if raw_t
-                    else (("PASSER_IMPASSE",),)
-                )
-                if opts_2 == (("PASSER_IMPASSE",),):
-                    state.set_player_def2_definitif(s, True)
+                if not raw_t:
                     continue
                 req_2 = DecisionRequest(
                     decideur=s,
                     decision_type=DEC_POSE_DEFENSEUR_2,
-                    options=opts_2,
+                    options=raw_t,
                     context={"tour": state.tour, "step": "2.2"},
                 )
                 _push_seq(state, (("WAIT_DECISION", req_2), ("APPLY_STEP2_DEF2_INIT", s)))
                 return req_2
+        finish_step2_to_3_1(state, telemetry=telemetry)
+        return None
 
-        # Phase 2 : révisions et clôture N - 1 (§ 8.2.2)
-        unlocked = [
-            s
-            for s in range(n)
-            if state.get_player_def_loc_raw(s, 1) != 0 and not state.is_player_def2_definitif(s)
-        ]
-        pass_idx = state.get_step2_pass_state()
-        if not unlocked or pass_idx >= state.cfg.max_revision_passes:
-            finish_step2_to_3_1(state, telemetry=telemetry)
-            return None
-
-        if len(unlocked) == 1:
-            # Ultime ajustement du dernier joueur (§ 8.2.2), validation immédiate sur Définitif
-            last_s = unlocked[0]
-            raw_t = list_legal_targets(
-                state, last_s, is_first_defender=False, exclude_own_def2=True
-            )
-            cur_kind, cur_a, cur_b = state.decode_def_loc(state.get_player_def_loc_raw(last_s, 1))
-            cur_tup = (
-                ("FORET", cur_a, cur_b)
-                if cur_kind == "FORET"
-                else (
-                    ("LISIERE", cur_a)
-                    if cur_kind == "LISIERE"
-                    else (("REVE", cur_a) if cur_kind == "REVE" else ("DEPOT",))
-                )
-            )
-            ult_opts: list[tuple[Any, ...]] = [("VERROUILLER_DEFINITIF",)]
-            for t in raw_t:
-                if t != cur_tup:
-                    ult_opts.append(("DEPLACER_DEFINITIF", t))
-            state.set_step2_pass_state(state.cfg.max_revision_passes)
-            req_u = DecisionRequest(
-                decideur=last_s,
-                decision_type=DEC_REVISION_DEFENSEUR_2,
-                options=tuple(ult_opts),
-                context={"tour": state.tour, "step": "2.2_ultimate"},
-            )
-            _push_seq(state, (("WAIT_DECISION", req_u), ("APPLY_STEP2_REVISION", last_s)))
-            return req_u
-
-        # Passe de révision sur les sièges encore en Réflexion
-        state.set_step2_pass_state(pass_idx + 1)
-        seq_rev: list[tuple[Any, ...]] = []
-        # Construire uniquement pour le premier siège déverrouillé puis ré-évaluer N-1 dynamiquement
-        s_rev = unlocked[pass_idx % len(unlocked)]
-        raw_t = list_legal_targets(state, s_rev, is_first_defender=False, exclude_own_def2=True)
-        cur_kind, cur_a, cur_b = state.decode_def_loc(state.get_player_def_loc_raw(s_rev, 1))
-        cur_tup = (
-            ("FORET", cur_a, cur_b)
-            if cur_kind == "FORET"
-            else (
-                ("LISIERE", cur_a)
-                if cur_kind == "LISIERE"
-                else (("REVE", cur_a) if cur_kind == "REVE" else ("DEPOT",))
-            )
-        )
-        rev_opts: list[tuple[Any, ...]] = [("GARDER_REFLEXION",), ("VERROUILLER_DEFINITIF",)]
-        for t in raw_t:
-            if t != cur_tup:
-                rev_opts.append(("DEPLACER_REFLEXION", t))
-                rev_opts.append(("DEPLACER_DEFINITIF", t))
-        req_r = DecisionRequest(
-            decideur=s_rev,
-            decision_type=DEC_REVISION_DEFENSEUR_2,
-            options=tuple(rev_opts),
-            context={"tour": state.tour, "step": "2.2_rev", "pass": pass_idx},
-        )
-        seq_rev.extend((("WAIT_DECISION", req_r), ("APPLY_STEP2_REVISION", s_rev)))
-        _push_seq(state, seq_rev)
-        return req_r
+        # Phase 1 : pose initiale face Réflexion de tous les 2es Défenseurs
 
     # --- Étape 3 : Constructions et Campement (§ 8.3) ---
     if step == STEP_3_1_CONSTRUCT:
@@ -3682,9 +2980,7 @@ def _advance_main_step(
         if seat_o is not None and state.cfg.accessories_enabled:
             c_o, d1_o, d2_o, _, _ = state.get_player_hand(seat_o)
             needs_die_choice = (
-                (1 <= c_o <= 12)
-                if state.cfg.is_v90
-                else ((1 <= c_o <= 12) or (c_o == CARD_PATRON and state.tour >= 6))
+                1 <= c_o <= 12
             )
             if needs_die_choice and d1_o > 0 and d2_o > 0 and d1_o != d2_o:
                 d_lo, d_hi = min(d1_o, d2_o), max(d1_o, d2_o)
@@ -3706,87 +3002,15 @@ def _advance_main_step(
                 )
         seq_4_1.append(
             ("V9_4A_ENGAGE_AND_DISPATCH",)
-            if state.cfg.is_v90
-            else ("FINISH_STEP_4_1_ENGAGEMENT",)
         )
         _push_seq(state, seq_4_1)
         return None
 
     if step == STEP_4_2_SABOTAGES:
-        if state.cfg.is_v90:
-            for s in _ordered_seats_m_to_o(state):
-                c_s = state.get_player_hand(s)[0]
-                if is_saboteur_card(c_s):
-                    owner_s, owner_d = unpack_saboteur_card(c_s)
-                    adj_rays = tuple(dict.fromkeys((s, (s - 1) % n, (s + 1) % n)))
-                    reculable: list[tuple[int, int]] = []
-                    for r in adj_rays:
-                        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                            pos, st, _ = state.get_machine_pos_status(r, mt)
-                            if (
-                                st != MACHINE_STATUS_RETIRED
-                                and state.next_non_razed_towards_border(r, pos) is not None
-                            ):
-                                reculable.append((r, mt))
-                    if not reculable:
-                        state.set_player_hand(s, CARD_NONE, 0, 0)
-                        state.return_saboteur_to_owner_hand(owner_s, owner_d)
-                        _phys_ops(state, telemetry, 1)
-                        if telemetry is not None:
-                            if hasattr(telemetry, "on_v9_saboteur_resolved"):
-                                telemetry.on_v9_saboteur_resolved(
-                                    state, drawer=s, owner=owner_s, moved=False
-                                )
-                            if hasattr(telemetry, "on_sabotage_resolved"):
-                                telemetry.on_sabotage_resolved(state, s, moved=False)
-                        state._continuation.append(
-                            (
-                                "V9_LIGHT_TRIGGER",
-                                V9_TRIG_FURTIVITE,
-                                {"source": "SABOTAGE", "seat": s, "owner": owner_s},
-                            )
-                        )
-                        return None
-                    if len(reculable) == 1:
-                        rm, mt = reculable[0]
-                        verb_reculer(state, rm, mt, telemetry=telemetry)
-                        state.set_player_hand(s, CARD_NONE, 0, 0)
-                        state.return_saboteur_to_owner_hand(owner_s, owner_d)
-                        _phys_ops(state, telemetry, 1)
-                        if telemetry is not None:
-                            if hasattr(telemetry, "on_v9_saboteur_resolved"):
-                                telemetry.on_v9_saboteur_resolved(
-                                    state, drawer=s, owner=owner_s, moved=True
-                                )
-                            if hasattr(telemetry, "on_sabotage_resolved"):
-                                telemetry.on_sabotage_resolved(state, s, moved=True)
-                        state._continuation.append(
-                            (
-                                "V9_LIGHT_TRIGGER",
-                                V9_TRIG_FURTIVITE,
-                                {"source": "SABOTAGE", "seat": s, "owner": owner_s, "ray": rm},
-                            )
-                        )
-                        return None
-                    req_sab = DecisionRequest(
-                        decideur=s,
-                        decision_type=DEC_SABOTAGE_CIBLE_4_2,
-                        options=tuple(reculable),
-                        context={"tour": state.tour, "seat": s},
-                    )
-                    _push_seq(state, (("WAIT_DECISION", req_sab), ("APPLY_V9_SABOTAGE_4_2", s)))
-                    return req_sab
-
-            if state.cfg.has_insectes_peuple:
-                state.step = STEP_4_3_ESSAIM
-            else:
-                state.step = STEP_5_1_ATTACKS
-                state._continuation.append(("V9_PASSAGE_COL", 1))
-            return None
-
         for s in _ordered_seats_m_to_o(state):
-            c_s, _, _, _, _ = state.get_player_hand(s)
-            if c_s == CARD_SABOTAGE:
+            c_s = state.get_player_hand(s)[0]
+            if is_saboteur_card(c_s):
+                owner_s, owner_d = unpack_saboteur_card(c_s)
                 adj_rays = tuple(dict.fromkeys((s, (s - 1) % n, (s + 1) % n)))
                 reculable: list[tuple[int, int]] = []
                 for r in adj_rays:
@@ -3798,28 +3022,43 @@ def _advance_main_step(
                         ):
                             reculable.append((r, mt))
                 if not reculable:
-                    # L'impossible s'ignore, mais Sabotage s'allume quand même (§ 5.4)
                     state.set_player_hand(s, CARD_NONE, 0, 0)
-                    state.push_turn_discard(CARD_SABOTAGE)
+                    state.return_saboteur_to_owner_hand(owner_s, owner_d)
                     _phys_ops(state, telemetry, 1)
-                    if telemetry is not None and hasattr(telemetry, "on_sabotage_resolved"):
-                        telemetry.on_sabotage_resolved(state, s, moved=False)
-                    _schedule_light_icon(
-                        state, TRIG_SABOTAGE, event_ctx={"seat": s}, telemetry=telemetry
+                    if telemetry is not None:
+                        if hasattr(telemetry, "on_v9_saboteur_resolved"):
+                            telemetry.on_v9_saboteur_resolved(
+                                state, drawer=s, owner=owner_s, moved=False
+                            )
+                        if hasattr(telemetry, "on_sabotage_resolved"):
+                            telemetry.on_sabotage_resolved(state, s, moved=False)
+                    state._continuation.append(
+                        (
+                            "V9_LIGHT_TRIGGER",
+                            V9_TRIG_FURTIVITE,
+                            {"source": "SABOTAGE", "seat": s, "owner": owner_s},
+                        )
                     )
                     return None
                 if len(reculable) == 1:
-                    verb_reculer(state, reculable[0][0], reculable[0][1], telemetry=telemetry)
+                    rm, mt = reculable[0]
+                    verb_reculer(state, rm, mt, telemetry=telemetry)
                     state.set_player_hand(s, CARD_NONE, 0, 0)
-                    state.push_turn_discard(CARD_SABOTAGE)
+                    state.return_saboteur_to_owner_hand(owner_s, owner_d)
                     _phys_ops(state, telemetry, 1)
-                    if telemetry is not None and hasattr(telemetry, "on_sabotage_resolved"):
-                        telemetry.on_sabotage_resolved(state, s, moved=True)
-                    _schedule_light_icon(
-                        state,
-                        TRIG_SABOTAGE,
-                        event_ctx={"seat": s, "ray": reculable[0][0]},
-                        telemetry=telemetry,
+                    if telemetry is not None:
+                        if hasattr(telemetry, "on_v9_saboteur_resolved"):
+                            telemetry.on_v9_saboteur_resolved(
+                                state, drawer=s, owner=owner_s, moved=True
+                            )
+                        if hasattr(telemetry, "on_sabotage_resolved"):
+                            telemetry.on_sabotage_resolved(state, s, moved=True)
+                    state._continuation.append(
+                        (
+                            "V9_LIGHT_TRIGGER",
+                            V9_TRIG_FURTIVITE,
+                            {"source": "SABOTAGE", "seat": s, "owner": owner_s, "ray": rm},
+                        )
                     )
                     return None
                 req_sab = DecisionRequest(
@@ -3828,19 +3067,21 @@ def _advance_main_step(
                     options=tuple(reculable),
                     context={"tour": state.tour, "seat": s},
                 )
-                _push_seq(state, (("WAIT_DECISION", req_sab), ("APPLY_SABOTAGE_4_2", s)))
+                _push_seq(state, (("WAIT_DECISION", req_sab), ("APPLY_V9_SABOTAGE_4_2", s)))
                 return req_sab
 
-        state.step = STEP_4_3_ESSAIM if state.cfg.has_insectes_peuple else STEP_4_4_REVES
+        if state.cfg.has_insectes_peuple:
+            state.step = STEP_4_3_ESSAIM
+        else:
+            state.step = STEP_5_1_ATTACKS
+            state._continuation.append(("V9_PASSAGE_COL", 1))
         return None
+
 
     if step == STEP_4_3_ESSAIM:
         if not state.cfg.has_insectes_peuple:
-            if state.cfg.is_v90:
-                state.step = STEP_5_1_ATTACKS
-                state._continuation.append(("V9_PASSAGE_COL", 1))
-            else:
-                state.step = STEP_4_4_REVES
+            state.step = STEP_5_1_ATTACKS
+            state._continuation.append(("V9_PASSAGE_COL", 1))
             return None
         # 3a. Éclosion de chaque Nid actif non encore éclos ce tour
         pending_nids: list[int] = []
@@ -3877,15 +3118,11 @@ def _advance_main_step(
             _push_seq(state, (("WAIT_DECISION", req_on), ("APPLY_ORDRE_NID_4_3A",)))
             return req_on
 
-        if state.cfg.is_v90:
-            # V9 : 0 Harcèlement -> passage unique des colonnes 1 -> 6
-            state.step = STEP_5_1_ATTACKS
-            state._continuation.append(("V9_PASSAGE_COL", 1))
-            return None
+        state.step = STEP_5_1_ATTACKS
+        state._continuation.append(("V9_PASSAGE_COL", 1))
+        return None
 
         # Tous les Nids actifs ont éclos -> 3b. Harcèlement en ordre libre (V8)
-        state._continuation.append(("HARCELEMENT_LOOP",))
-        return None
 
     if step == STEP_4_4_REVES:
         # Sélectionner le Rêve défendu le plus à gauche (§ 8.5 Temps 4)
@@ -3913,84 +3150,6 @@ def _advance_main_step(
 
         dispatch_hook(state, HOOK_REVE_PT1, {"slot_id": slot_id, "col": leftmost_col})
 
-        if state.cfg.is_v81:
-            n_defs_r = len(defs_here)
-            assert n_defs_r in (1, 2), f"Occupation illégale sur Rêve V8.1 : {n_defs_r}"
-            if n_defs_r == 1:
-                if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
-                    telemetry.on_reve_chokes(
-                        state, slot_id, leftmost_col, choked_count=0, tambour_present=False
-                    )
-                if telemetry is not None and hasattr(telemetry, "on_reve_v81_mode"):
-                    telemetry.on_reve_v81_mode(state, slot_id, leftmost_col, mode="DERIVE_1DEF")
-                state._continuation.append(("REVE_V81_PT2_3_4", leftmost_col, r_num, True))
-                return None
-
-            # 2 Défenseurs présents : Mode Étouffement si >= 1 machine active, sinon bascule Mode Dérive
-            if not active_on_col:
-                if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
-                    telemetry.on_reve_chokes(
-                        state, slot_id, leftmost_col, choked_count=0, tambour_present=False
-                    )
-                if telemetry is not None and hasattr(telemetry, "on_reve_v81_mode"):
-                    telemetry.on_reve_v81_mode(
-                        state, slot_id, leftmost_col, mode="DERIVE_2DEF_FALLBACK"
-                    )
-                state._continuation.append(("REVE_V81_PT2_3_4", leftmost_col, r_num, True))
-                return None
-
-            if len(active_on_col) == 1:
-                rm, mt = active_on_col[0]
-                choked_ok = verb_etouffer(state, rm, mt, telemetry=telemetry)
-                if telemetry is not None and hasattr(telemetry, "on_reve_chokes"):
-                    telemetry.on_reve_chokes(
-                        state,
-                        slot_id,
-                        leftmost_col,
-                        choked_count=(1 if choked_ok else 0),
-                        tambour_present=False,
-                    )
-                if telemetry is not None and hasattr(telemetry, "on_reve_v81_mode"):
-                    telemetry.on_reve_v81_mode(
-                        state, slot_id, leftmost_col, mode="ETOUFFEMENT_2DEF"
-                    )
-                seat_e = state.cfg.seat_of_peuple("E")
-                if choked_ok and seat_e is not None:
-                    e_on_reve = any(s == seat_e for s, _d in defs_here)
-                    if e_on_reve:
-                        if telemetry is not None and hasattr(telemetry, "on_envoutement_attempt"):
-                            telemetry.on_envoutement_attempt(
-                                state, reserve_empty=(state.alteration_reserve <= 0)
-                            )
-                        if (
-                            state.alteration_reserve > 0
-                            and not state.has_machine_alteration(rm, mt)
-                            and verb_alterer(state, rm, mt, telemetry=telemetry)
-                            and telemetry is not None
-                            and hasattr(telemetry, "on_envoutement")
-                        ):
-                            telemetry.on_envoutement(state, rm, mt)
-                state._continuation.append(("REVE_V81_PT2_3_4", leftmost_col, r_num, False))
-                return None
-
-            # Plusieurs machines actives sur la colonne : le gouverneur en Étouffe exactement 1
-            opts_v81 = tuple(((rm, mt),) for rm, mt in active_on_col)
-            req_et = DecisionRequest(
-                decideur=gov_seat,
-                decision_type=DEC_REVE_ETOUFFER_4_4,
-                options=opts_v81,
-                context={
-                    "tour": state.tour,
-                    "col": leftmost_col,
-                    "tile_id": slot_id,
-                    "cap_k": 1,
-                },
-            )
-            _push_seq(
-                state,
-                (("WAIT_DECISION", req_et), ("APPLY_REVE_ETOUFFER_V81_4_4", leftmost_col, r_num)),
-            )
-            return req_et
 
         # --- Branche V8.0 conservée intacte ---
         # Capacité k = Défenseurs présents (Tambour = 2)
@@ -4034,28 +3193,12 @@ def _advance_main_step(
 
     # --- Étape 5 : Attaques (colonnes 1 -> 6, M -> O, Abatteuse -> Bulldozer, § 8.5) ---
     if step == STEP_5_1_ATTACKS:
-        if state.cfg.is_v90:
-            state._continuation.append(("V9_PASSAGE_COL", 1))
-            return None
-        for col_c in range(1, TRACK_LEN + 1):
-            for r in _ordered_seats_m_to_o(state):
-                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-                    if (
-                        state.get_machine_engaged_col(r, mt) == col_c
-                        and not state.has_machine_attacked_this_turn(r, mt)
-                    ):
-                        resolve_single_machine_attack(
-                            state, r, mt, col_c, telemetry=telemetry
-                        )
-                        return None
-
-        state.finalize_duel_consecutive_blocks_end_of_step5()
-        state.step = STEP_6_1_ACCALMIE if state.tour <= 7 else STEP_6_2_BILAN
+        state._continuation.append(("V9_PASSAGE_COL", 1))
         return None
 
     # --- Étape 6 : Accalmie, Bilan et Ménage (§ 8.6 V8 / § 8.6 V9) ---
     if step == STEP_6_1_ACCALMIE:
-        if state.tour >= (7 if state.cfg.is_v90 else 8):
+        if state.tour >= 7:
             state.step = STEP_6_2_BILAN
             return None
         for s in _ordered_seats_m_to_o(state):
@@ -4078,7 +3221,7 @@ def _advance_main_step(
         return None
 
     if step == STEP_6_2_BILAN:
-        max_early_t = 6 if state.cfg.is_v90 else 7
+        max_early_t = 6
         if state.tour <= max_early_t and not state.post_early_victory:
             sommeil_ok = state.is_sommeil_victory()
             eveil_ok = state.is_eveil_gardiens_victory()
@@ -4118,88 +3261,34 @@ def _advance_main_step(
                     )
                 state.post_early_victory = True
 
-        if state.cfg.is_v90:
-            if state.tour >= 7 or state.all_cols_flipped():
-                return apply_repousse_finale(state, cause_fin=CAUSE_TOUR_7, telemetry=telemetry)
-        elif state.tour >= 8:
-            return apply_repousse_finale(state, cause_fin=CAUSE_TOUR_8, telemetry=telemetry)
+        if state.tour >= 7 or state.all_cols_flipped():
+            return apply_repousse_finale(state, cause_fin=CAUSE_TOUR_7, telemetry=telemetry)
 
         state.step = STEP_6_3_MENAGE
         return None
 
     if step == STEP_6_3_MENAGE:
-        if state.cfg.is_v90:
-            # 5.3 V9 : Défenseurs en forêt -> main (Le Patron reste en place),
-            # redressement groupé (Gardiens + Témoin d'Éveil), retournement colonne gauche.
-            menage_ops = 0
-            for s in range(n):
-                for d_idx in (0, 1):
-                    raw_loc = state.get_player_def_loc_raw(s, d_idx)
-                    if 1 <= raw_loc <= 30:
-                        state.remove_player_defender(s, d_idx)
-                        menage_ops += 1
-                state.clear_player_dice(s)
-
-            had_tilted = state.tour_marker_tilted
-            for c in range(1, TRACK_LEN + 1):
-                g_num, tilted = state.get_gardien_at_case(c)
-                if g_num > 0 and tilted:
-                    state.set_gardien_tilted(c, False)
-                    had_tilted = True
-            if state.cfg.nb_animaux_sauvages >= 1 and had_tilted:
-                menage_ops += 1  # Redressement groupé en 1 geste (§ 2.5)
-
-            flipped_col = state.flip_leftmost_unflipped_col()
-            if flipped_col is not None:
-                menage_ops += 1  # Retournement de la tuile Colonne la plus à gauche
-
-            _phys_ops(state, telemetry, menage_ops)
-
-            state.reset_transient_modifiers()
-            state.paravents_ouverts = False
-            state.step2_locked = False
-            if telemetry is not None and hasattr(telemetry, "on_end_turn"):
-                telemetry.on_end_turn(state, game_over=False)
-
-            state.tour = state.tour + 1
-            state.step = STEP_1_2_DEAL
-            return None
-
-        # 6.3a V8 : Tous les Défenseurs en forêt rentrent en main + retrait figurine Le Patron
         menage_ops = 0
         for s in range(n):
             for d_idx in (0, 1):
-                if state.get_player_def_loc_raw(s, d_idx) != 0:
+                raw_loc = state.get_player_def_loc_raw(s, d_idx)
+                if 1 <= raw_loc <= 30:
                     state.remove_player_defender(s, d_idx)
                     menage_ops += 1
             state.clear_player_dice(s)
-        state.set_humain_chaman_archetype(0, CHAMAN_NONE)
-        state.set_humain_chaman_archetype(1, CHAMAN_NONE)
 
-        if state.patron_figurine_ray is not None or state.patron_figurine_screen_seat is not None:
-            state.clear_patron_figurine()
-            menage_ops += 1
-
-        # 6.3b : Tous les Gardiens inclinés se redressent
+        had_tilted = state.tour_marker_tilted
         for c in range(1, TRACK_LEN + 1):
             g_num, tilted = state.get_gardien_at_case(c)
             if g_num > 0 and tilted:
                 state.set_gardien_tilted(c, False)
-                menage_ops += 1
+                had_tilted = True
+        if state.cfg.nb_animaux_sauvages >= 1 and had_tilted:
+            menage_ops += 1  # Redressement groupé en 1 geste (§ 2.5)
 
-        # 6.3c & 6.3d : Défausse du tour -> sac en un seul geste + avancée marqueur de Tour + bascules Case 2 / Case 6
-        next_tour = state.tour + 1
-        inject_patron = (next_tour == 2) and (not state.patron_in_game)
-        had_discard = state.return_turn_discard_and_shuffle_bag_6_3(inject_patron=inject_patron)
-        if had_discard > 0:
-            menage_ops += 1  # Remise de la Défausse en un seul geste
-        if inject_patron:
-            menage_ops += 1  # Bascule Case 2 : glisser le jeton Le Patron au sac
-        if next_tour == 6 and not state.act3_second_die_boxed:
-            state.act3_second_die_boxed = True
-            non_o_count = n - (1 if state.cfg.seat_of_peuple("O") is not None else 0)
-            menage_ops += non_o_count  # Bascule Case 6 : ranger le 2e dé hors O dans la boîte
-        menage_ops += 2  # Avancer/redresser le marqueur de Tour (+1) + mélanger le sac (+1)
+        flipped_col = state.flip_leftmost_unflipped_col()
+        if flipped_col is not None:
+            menage_ops += 1  # Retournement de la tuile Colonne la plus à gauche
 
         _phys_ops(state, telemetry, menage_ops)
 
@@ -4209,9 +3298,11 @@ def _advance_main_step(
         if telemetry is not None and hasattr(telemetry, "on_end_turn"):
             telemetry.on_end_turn(state, game_over=False)
 
-        state.tour = next_tour
+        state.tour = state.tour + 1
         state.step = STEP_1_2_DEAL
         return None
+
+        # 6.3a V8 : Tous les Défenseurs en forêt rentrent en main + retrait figurine Le Patron
 
     raise RuntimeError(f"Étape V8 inconnue : {step}")
 

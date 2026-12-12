@@ -20,7 +20,6 @@ from bots.belief_and_ticks import (
     compute_private_urgency,
     order_seats_by_tick_and_urgency,
     resolve_step2_full_with_ticks,
-    select_humain_chaman_2_1,
 )
 from bots.heuristic_engine import BotB2, choose_b2, score_target_b2
 from engine.core_engine import (
@@ -41,16 +40,12 @@ from engine.primitives import (
     CAUSE_SOMMEIL_AND_EVEIL,
     CAUSE_SOMMEIL_PATRON,
     CAUSE_TOUR_7,
-    CAUSE_TOUR_8,
     DecisionRequest,
     GameOver,
 )
 from engine.rng import SRC_BOT_TIEBREAK, rand_u64
 from engine.state import (
     CAMPEMENT_CAP,
-    CHAMAN_CHANT,
-    CHAMAN_NONE,
-    CHAMAN_TAMBOUR,
     STEP_2_1_DEF1,
     STEP_2_2_DEF2,
     GameConfig,
@@ -85,7 +80,7 @@ def _gameover_utility(res: GameOver, _cfg: GameConfig | None = None) -> float:
     val = res.ratio_arbres
     if res.cause_fin in (CAUSE_SOMMEIL_PATRON, CAUSE_EVEIL_FORET, CAUSE_SOMMEIL_AND_EVEIL):
         val += 0.0015
-    elif res.cause_fin in (CAUSE_TOUR_7, CAUSE_TOUR_8):
+    elif res.cause_fin == CAUSE_TOUR_7:
         val += 0.0003
     return val
 
@@ -496,29 +491,6 @@ def _resolve_step2_b3(
                     t_best, _ = _pick_best_b2_target(
                         obs_s, cfg, bel_s, legal_1, is_first=True, salt_base=210 + current_tick
                     )
-                    if (
-                        not cfg.is_v81_or_v90
-                        and cfg.accessories_enabled
-                        and cfg.peuples[s] == "H"
-                        and state.get_humain_chaman_archetype(0) == CHAMAN_NONE
-                    ):
-                        chosen_ch = select_humain_chaman_2_1(obs_s, cfg, t_best)
-                        other_ch = CHAMAN_CHANT if chosen_ch == CHAMAN_TAMBOUR else CHAMAN_TAMBOUR
-                        state.set_humain_chaman_archetype(0, chosen_ch)
-                        state.set_humain_chaman_archetype(1, other_ch)
-                        if telemetry is not None:
-                            telemetry.record_player_decision(state, s)
-                        if on_decision is not None:
-                            on_decision(
-                                state,
-                                DecisionRequest(
-                                    s,
-                                    DEC_HUMAIN_CHAMAN_2_1,
-                                    (CHAMAN_TAMBOUR, CHAMAN_CHANT),
-                                    {"tour": state.tour, "step": "2.1"},
-                                ),
-                                chosen_ch,
-                            )
                     if telemetry is not None:
                         telemetry.record_player_decision(state, s)
                     if on_decision is not None:

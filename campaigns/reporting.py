@@ -60,7 +60,6 @@ def estimate_campaign_cost_and_duration(
     """Estime la durée murale et le coût GCP (en EUR) à partir du plan résolu et des débits PyPy mesurés."""
     units = list(plan.get("units", ()))
     is_forks = bool(plan.get("micro_forks", False))
-    is_v81 = str(plan.get("rules_preset", "")).upper() in ("V8_1", "V9_0")
     total_core_sec = 0.0
     b3_games = 0
     total_games = 0
@@ -84,26 +83,20 @@ def estimate_campaign_cost_and_duration(
             det_scale = max(1.0, float(b3_cfg.get("n_determinizations", 2)) / 2.0)
             gps = _GPS_PER_CORE_B3_MCTS / det_scale
         elif is_forks:
-            if is_v81:
-                gps = 0.15
-            else:
-                n_ff = max(6, len(plan.get("fork_families") or ()))
-                gps = _GPS_PER_CORE_MICRO_FORKS * (6.0 / float(n_ff))
+            gps = 0.15
         elif b in ("B0", "B1"):
             gps = _GPS_PER_CORE_B0_B1_MACRO
         else:
             gps = (
                 4.4
-                if (co_extra > 0 or r80_extra > 0 or is_v81)
-                else _GPS_PER_CORE_B2_MACRO
             )
         total_core_sec += float(g) / max(0.1, gps)
         if ag_extra > 0:
-            total_core_sec += float(ag_extra) / (4.4 if is_v81 else _GPS_PER_CORE_B2_MACRO)
+            total_core_sec += float(ag_extra) / (4.4)
         if co_extra > 0:
-            total_core_sec += float(co_extra) / (4.4 if is_v81 else 12.0)
+            total_core_sec += float(co_extra) / (4.4)
         if r80_extra > 0:
-            total_core_sec += float(r80_extra) / (6.0 if is_v81 else 16.0)
+            total_core_sec += float(r80_extra) / (6.0)
 
     eff_tasks = max(1, min(tasks, max(1, len(units))))
     eff_cores = max(1, workers) if backend == "local" else max(1, eff_tasks * max(1, workers))
