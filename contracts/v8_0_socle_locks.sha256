@@ -1,6 +1,0 @@
-# Sanctuarisation du socle v8.0.0 Cœur complet scellé (C1–C6) & Canon V8-C6-Blanc 30 emplacements (6 Verbes, 4 Fenêtres, 18 invariants, 24 pictogrammes, 394 assises orientées)
-# Empreintes SHA-256 vérifiées automatiquement par verify_lot.py (porte [1/10]).
-840b7dd051788c9521d33147c81b1f7fdd6733aa78e1305e84443a88c9cbe11f  contracts/rules_canon_v8_0.json
-4457040e90c1b7babda9f3812d74ee4b6fb513d0e174499e8819ada6a499a2fa  contracts/physical_and_edge_invariants_v8_0.json
-276ed8152c00f42cca493b44398074fe314ca0424a9abcb0f28eec6b22d2922c  contracts/tiles_canon_v8_0.json
-8350df7735ffd897c56d3da09eed43f1ebaf129d1b8f18d2d4c835e2fe691f7c  contracts/tiles_canon_v8_0.schema.json

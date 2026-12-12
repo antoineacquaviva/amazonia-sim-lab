@@ -35,7 +35,7 @@ SPEC_BUNDLE_FILE = ROOT / "data" / "spec_bundle_v6_0.json"
 UPPER_CASE_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 
 _SKIP_DIRS: frozenset[str] = frozenset(
-    {".git", ".venv", ".tmp_runs", "__pycache__", ".pytest_cache", ".ruff_cache", "archive"}
+    {".git", ".venv", ".tmp_runs", "__pycache__", ".pytest_cache", ".ruff_cache"}
 )
 _FORBIDDEN_LLM_MODULES: tuple[str, ...] = (
     "google.genai",

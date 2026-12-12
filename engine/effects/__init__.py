@@ -3,8 +3,6 @@
 Les 30 emplacements (`G1:A..G15:A`, `R1:A..R10:A`, `M1:A..M5:A`) sont enregistrés de façon
 idempotente sur l'unique fenêtre autorisée de leur famille (`Icône`, `Rêve`, `Éclosion`).
 En phase Cœur V8 à blanc (`V8-C6-Blanc`), leur exécution n'ajoute aucun effet textuel Recto au Cœur.
-Les catalogues historiques restent sanctuarisés dans `archive/effects_v7_0/`, `archive/effects_v6_5/`,
-`archive/effects_v6_4/`, `archive/effects_v6_2/`, `archive/effects_v5_5/` et `archive/legacy_tiles_v5_3/`.
 """
 
 from __future__ import annotations

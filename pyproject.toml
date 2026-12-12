@@ -15,11 +15,8 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-norecursedirs = ["archive", ".git", ".venv", ".tmp_runs"]
-
-[tool.ruff]
-extend-exclude = ["docs/scripts", "archive"]
+norecursedirs = [".git", ".venv", ".tmp_runs"]
 
 [tool.pyright]
-exclude = ["docs/scripts", "archive", ".venv", ".tmp_runs", "**/__pycache__"]
+exclude = [".venv", ".tmp_runs", "**/__pycache__"]
 
