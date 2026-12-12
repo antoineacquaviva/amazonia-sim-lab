@@ -563,16 +563,16 @@ def generate_balancing_alerts(digest: dict[str, Any]) -> list[dict[str, str]]:
             elif isinstance(sr_c, (int, float)) and sr_c > 35.0:
                 _add("warn", f"PEUPLE_MONORAIL_{p_code}", f"Peuple {p_ag.get('label_fr', p_code)} ({p_code}) : enfermé sur une seule voie dans {sr_c:.1f} % des donnes.")
 
-    v73_d = digest.get("v73_diagnostics")
-    if isinstance(v73_d, dict) and v73_d.get("enabled"):
-        ue = (v73_d.get("unlocked_endings") or {})
+    fins_d = digest.get("endings_patron_diagnostics")
+    if isinstance(fins_d, dict) and fins_d.get("enabled"):
+        ue = (fins_d.get("unlocked_endings") or {})
         fs = ue.get("focal_summary") or {}
         act1_early = fs.get("pct_early_act1_t1_t4")
         if isinstance(act1_early, (int, float)) and act1_early > 5.0 and int(fs.get("n_games", 0)) >= 20:
             _add(
                 "warn" if act1_early <= 15.0 else "danger",
                 "V73_VICTOIRES_ACTE1",
-                f"Victoires anticipées dès l'Acte 1 (Tours 1–4) : {act1_early:.1f} % sur le périmètre focal ({v73_d.get('focal_perimeter', 'B2')}).",
+                f"Victoires anticipées dès l'Acte 1 (Tours 1–4) : {act1_early:.1f} % sur le périmètre focal ({fins_d.get('focal_perimeter', 'B2')}).",
             )
         fa1 = ue.get("focus_a1_18_assises") or {}
         ev_a1 = fa1.get("pct_eveil_act1_t1_t4")
@@ -666,9 +666,9 @@ def build_executive_digest(
         "plan",
         "totals",
         "dual_horizon",
-        "v72_diagnostics",
-        "v73_diagnostics",
-        "v74_diagnostics",
+        "repousse_erosion_diagnostics",
+        "endings_patron_diagnostics",
+        "reves_essaim_diagnostics",
         "telemetry",
         "by_bot",
         "by_mode",
@@ -741,9 +741,9 @@ def build_executive_digest(
             }
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
-        v72_raw = exec_d.get("v72_diagnostics")
-        if isinstance(v72_raw, dict):
-            def _slim_v72_var_map(vmap: Any) -> dict[str, Any]:
+        rep_ero_raw = exec_d.get("repousse_erosion_diagnostics")
+        if isinstance(rep_ero_raw, dict):
+            def _slim_rep_ero_var_map(vmap: Any) -> dict[str, Any]:
                 if not isinstance(vmap, dict):
                     return {}
                 drop_turn_vecs = {
@@ -758,23 +758,23 @@ def build_executive_digest(
                     if isinstance(vr, dict)
                 }
 
-            v72_c: dict[str, Any] = {
+            rep_ero_c: dict[str, Any] = {
                 "enabled": True,
-                "global": v72_raw.get("global"),
+                "global": rep_ero_raw.get("global"),
             }
-            if v72_raw.get("b2_by_variant"):
-                v72_c["b2_by_variant"] = _slim_v72_var_map(v72_raw["b2_by_variant"])
-            elif v72_raw.get("by_variant"):
-                v72_c["by_variant"] = _slim_v72_var_map(v72_raw["by_variant"])
-            if v72_raw.get("b3_minus_b2_by_variant"):
-                v72_c["b3_minus_b2_by_variant"] = v72_raw["b3_minus_b2_by_variant"]
-            exec_d["v72_diagnostics"] = v72_c
+            if rep_ero_raw.get("b2_by_variant"):
+                rep_ero_c["b2_by_variant"] = _slim_rep_ero_var_map(rep_ero_raw["b2_by_variant"])
+            elif rep_ero_raw.get("by_variant"):
+                rep_ero_c["by_variant"] = _slim_rep_ero_var_map(rep_ero_raw["by_variant"])
+            if rep_ero_raw.get("b3_minus_b2_by_variant"):
+                rep_ero_c["b3_minus_b2_by_variant"] = rep_ero_raw["b3_minus_b2_by_variant"]
+            exec_d["repousse_erosion_diagnostics"] = rep_ero_c
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
-        v73_raw = exec_d.get("v73_diagnostics")
-        if isinstance(v73_raw, dict):
-            v73_c = dict(v73_raw)
-            px_raw = v73_c.get("patron_xray")
+        fins_raw = exec_d.get("endings_patron_diagnostics")
+        if isinstance(fins_raw, dict):
+            fins_c = dict(fins_raw)
+            px_raw = fins_c.get("patron_xray")
             if isinstance(px_raw, dict):
                 px_c = dict(px_raw)
                 if isinstance(px_c.get("by_bot"), dict):
@@ -795,17 +795,17 @@ def build_executive_digest(
                         for bk, bv in px_c["by_bot"].items()
                         if isinstance(bv, dict)
                     }
-                v73_c["patron_xray"] = px_c
-            ue_raw = v73_c.get("unlocked_endings")
+                fins_c["patron_xray"] = px_c
+            ue_raw = fins_c.get("unlocked_endings")
             if isinstance(ue_raw, dict):
                 ue_c = dict(ue_raw)
                 ue_c.pop("all_bots_summary", None)
-                v73_c["unlocked_endings"] = ue_c
-            exec_d["v73_diagnostics"] = v73_c
-        v74_raw = exec_d.get("v74_diagnostics")
-        if isinstance(v74_raw, dict):
-            v74_c = dict(v74_raw)
-            dm_raw = v74_c.get("dream_march")
+                fins_c["unlocked_endings"] = ue_c
+            exec_d["endings_patron_diagnostics"] = fins_c
+        rev_ess_raw = exec_d.get("reves_essaim_diagnostics")
+        if isinstance(rev_ess_raw, dict):
+            rev_ess_c = dict(rev_ess_raw)
+            dm_raw = rev_ess_c.get("dream_march")
             if isinstance(dm_raw, dict) and isinstance(dm_raw.get("by_bot"), dict):
                 dm_c = dict(dm_raw)
                 dm_c["by_bot"] = {
@@ -825,8 +825,8 @@ def build_executive_digest(
                     for bk, bv in dm_raw["by_bot"].items()
                     if isinstance(bv, dict)
                 }
-                v74_c["dream_march"] = dm_c
-            es_raw = v74_c.get("essaim_efficiency")
+                rev_ess_c["dream_march"] = dm_c
+            es_raw = rev_ess_c.get("essaim_efficiency")
             if isinstance(es_raw, dict):
                 es_c = dict(es_raw)
                 es_c.pop("focal_all_tables", None)
@@ -849,8 +849,8 @@ def build_executive_digest(
                         for bk, bv in es_c["by_bot_insect_tables"].items()
                         if isinstance(bv, dict)
                     }
-                v74_c["essaim_efficiency"] = es_c
-            exec_d["v74_diagnostics"] = v74_c
+                rev_ess_c["essaim_efficiency"] = es_c
+            exec_d["reves_essaim_diagnostics"] = rev_ess_c
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         fk = exec_d.get("forks")
@@ -914,13 +914,13 @@ def build_executive_digest(
             exec_d["dual_horizon"] = dh_c
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
-        v73_cf_parent = exec_d.get("v73_diagnostics")
+        fins_cf_parent = exec_d.get("endings_patron_diagnostics")
         if (
             len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes
-            and isinstance(v73_cf_parent, dict)
+            and isinstance(fins_cf_parent, dict)
         ):
-            v73_cf_slim = dict(v73_cf_parent)
-            cf_raw = v73_cf_slim.get("counterfactual_t8")
+            fins_cf_slim = dict(fins_cf_parent)
+            cf_raw = fins_cf_slim.get("counterfactual_t8")
             if isinstance(cf_raw, dict) and isinstance(cf_raw.get("by_bot"), dict):
                 cf_c = dict(cf_raw)
                 cf_c["by_bot"] = {
@@ -932,16 +932,16 @@ def build_executive_digest(
                     for bk, bv in cf_raw["by_bot"].items()
                     if isinstance(bv, dict)
                 }
-                v73_cf_slim["counterfactual_t8"] = cf_c
-                exec_d["v73_diagnostics"] = v73_cf_slim
+                fins_cf_slim["counterfactual_t8"] = cf_c
+                exec_d["endings_patron_diagnostics"] = fins_cf_slim
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         # Compaction ciblée des blocs multi-variantes v7.3 / v7.4 (préserve 100 % des diagnostics focaux < 35 Ko)
-        v73_mv = exec_d.get("v73_diagnostics")
-        if isinstance(v73_mv, dict):
-            v73_m = dict(v73_mv)
-            if isinstance(v73_m.get("by_variant_focal"), dict):
-                v73_m["by_variant_focal"] = {
+        fins_mv = exec_d.get("endings_patron_diagnostics")
+        if isinstance(fins_mv, dict):
+            fins_m = dict(fins_mv)
+            if isinstance(fins_m.get("by_variant_focal"), dict):
+                fins_m["by_variant_focal"] = {
                     vk: {
                         "mean_ratio_arbres": (vv.get("endings") or {}).get("mean_ratio_arbres"),
                         "pct_tour_8": (vv.get("endings") or {}).get("pct_tour_8"),
@@ -950,10 +950,10 @@ def build_executive_digest(
                         "mean_dismantled_edited": (vv.get("patron") or {}).get("mean_dismantled_edited"),
                         "cf_mean_arbres": (vv.get("counterfactual") or {}).get("mean_arbres"),
                     }
-                    for vk, vv in v73_m["by_variant_focal"].items()
+                    for vk, vv in fins_m["by_variant_focal"].items()
                     if isinstance(vv, dict)
                 }
-            ue_m = v73_m.get("unlocked_endings")
+            ue_m = fins_m.get("unlocked_endings")
             if isinstance(ue_m, dict):
                 ue_s = dict(ue_m)
                 for sk in ("by_n_players", "by_n_peuples_oniriques", "by_n_animaux_sauvages"):
@@ -974,14 +974,14 @@ def build_executive_digest(
                             for k2, v2 in sub_u.items()
                             if isinstance(v2, dict)
                         }
-                v73_m["unlocked_endings"] = ue_s
-            exec_d["v73_diagnostics"] = v73_m
+                fins_m["unlocked_endings"] = ue_s
+            exec_d["endings_patron_diagnostics"] = fins_m
 
-        v74_mv = exec_d.get("v74_diagnostics")
-        if isinstance(v74_mv, dict):
-            v74_m = dict(v74_mv)
-            if isinstance(v74_m.get("by_variant_focal"), dict):
-                v74_m["by_variant_focal"] = {
+        rev_ess_mv = exec_d.get("reves_essaim_diagnostics")
+        if isinstance(rev_ess_mv, dict):
+            rev_ess_m = dict(rev_ess_mv)
+            if isinstance(rev_ess_m.get("by_variant_focal"), dict):
+                rev_ess_m["by_variant_focal"] = {
                     vk: {
                         "mean_ratio_arbres": (vv.get("dream_march") or {}).get("mean_ratio_arbres"),
                         "pct_sommeil_du_patron": (vv.get("dream_march") or {}).get("pct_sommeil_du_patron"),
@@ -992,26 +992,26 @@ def build_executive_digest(
                         "parade_ins": (vv.get("essaim") or {}).get("mean_parade_avec_insectes_edited"),
                         "r4j_hi": (vv.get("4J_H_I") or {}).get("mean_ratio_arbres"),
                     }
-                    for vk, vv in v74_m["by_variant_focal"].items()
+                    for vk, vv in rev_ess_m["by_variant_focal"].items()
                     if isinstance(vv, dict)
                 }
-            exec_d["v74_diagnostics"] = v74_m
+            exec_d["reves_essaim_diagnostics"] = rev_ess_m
 
     if (
-        "v74_diagnostics" in exec_d
+        "reves_essaim_diagnostics" in exec_d
         and len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes
     ):
         # Dernier garde-fou multi-variantes : alléger les tableaux redondants v73/v72 si v74 est présent
-        v73_f = exec_d.get("v73_diagnostics")
-        if isinstance(v73_f, dict):
-            v73_f2 = dict(v73_f)
-            v73_f2.pop("by_variant_focal", None)
-            if isinstance(v73_f2.get("patron_xray"), dict):
-                px2 = dict(v73_f2["patron_xray"])
+        fins_f = exec_d.get("endings_patron_diagnostics")
+        if isinstance(fins_f, dict):
+            fins_f2 = dict(fins_f)
+            fins_f2.pop("by_variant_focal", None)
+            if isinstance(fins_f2.get("patron_xray"), dict):
+                px2 = dict(fins_f2["patron_xray"])
                 px2.pop("by_bot", None)
-                v73_f2["patron_xray"] = px2
-            if isinstance(v73_f2.get("unlocked_endings"), dict):
-                ue2 = dict(v73_f2["unlocked_endings"])
+                fins_f2["patron_xray"] = px2
+            if isinstance(fins_f2.get("unlocked_endings"), dict):
+                ue2 = dict(fins_f2["unlocked_endings"])
                 for fk in ("focal_summary", "focus_a1_18_assises"):
                     if isinstance(ue2.get(fk), dict):
                         ue2[fk] = {
@@ -1020,32 +1020,32 @@ def build_executive_digest(
                             if k3 not in ("sommeil_by_turn_t1_t7", "eveil_by_turn_t1_t7")
                         }
                 ue2.pop("by_n_peuples_oniriques", None)
-                v73_f2["unlocked_endings"] = ue2
-            exec_d["v73_diagnostics"] = v73_f2
-        exec_d.pop("v72_diagnostics", None)
+                fins_f2["unlocked_endings"] = ue2
+            exec_d["endings_patron_diagnostics"] = fins_f2
+        exec_d.pop("repousse_erosion_diagnostics", None)
 
     if (
-        "v74_diagnostics" in exec_d
+        "reves_essaim_diagnostics" in exec_d
         and len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes
     ):
-        v74_f = exec_d.get("v74_diagnostics")
-        if isinstance(v74_f, dict):
-            v74_f2 = dict(v74_f)
-            if isinstance(v74_f2.get("endings_by_o"), dict):
-                v74_f2["endings_by_o"] = {
+        rev_ess_f = exec_d.get("reves_essaim_diagnostics")
+        if isinstance(rev_ess_f, dict):
+            rev_ess_f2 = dict(rev_ess_f)
+            if isinstance(rev_ess_f2.get("endings_by_o"), dict):
+                rev_ess_f2["endings_by_o"] = {
                     ok: {
                         k3: v3
                         for k3, v3 in ov.items()
                         if k3 not in ("sommeil_pct_by_turn_t1_t7", "eveil_pct_by_turn_t1_t7")
                     }
-                    for ok, ov in v74_f2["endings_by_o"].items()
+                    for ok, ov in rev_ess_f2["endings_by_o"].items()
                     if isinstance(ov, dict)
                 }
-            if isinstance(v74_f2.get("essaim_efficiency"), dict):
-                es2 = dict(v74_f2["essaim_efficiency"])
+            if isinstance(rev_ess_f2.get("essaim_efficiency"), dict):
+                es2 = dict(rev_ess_f2["essaim_efficiency"])
                 es2.pop("by_bot_insect_tables", None)
-                v74_f2["essaim_efficiency"] = es2
-            exec_d["v74_diagnostics"] = v74_f2
+                rev_ess_f2["essaim_efficiency"] = es2
+            exec_d["reves_essaim_diagnostics"] = rev_ess_f2
 
     if len(json.dumps(exec_d, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
         ms = exec_d.get("modular_study")
@@ -1206,11 +1206,11 @@ def build_executive_digest(
             }
         if len(json.dumps(cand_co, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > max_bytes:
             for drop_k in (
-                "v72_diagnostics",
+                "repousse_erosion_diagnostics",
                 "tile_metrics",
                 "ockham_razor",
-                "v73_diagnostics",
-                "v74_diagnostics",
+                "endings_patron_diagnostics",
+                "reves_essaim_diagnostics",
                 "b3_degenerate_audit",
                 "assises_197_summary",
                 "dual_horizon",
@@ -1322,9 +1322,9 @@ def build_executive_digest(
     if _enc_bytes(exec_d) > max_bytes:
         cand_trim = dict(exec_d)
         for drop_k in (
-            "v72_diagnostics",
-            "v73_diagnostics",
-            "v74_diagnostics",
+            "repousse_erosion_diagnostics",
+            "endings_patron_diagnostics",
+            "reves_essaim_diagnostics",
             "tile_metrics",
             "ockham_razor",
             "b3_degenerate_audit",
@@ -1491,19 +1491,19 @@ def render_campaign_markdown_report(
             lines.append("")
 
     # 2ter. Diagnostics spécifiques v7.2 (Rappels Repousse 2/2 vs 1/2, Rouges/Bleus, Érosion brute Acte 2, Paradoxe B3-B2)
-    v72 = digest.get("v72_diagnostics")
-    if isinstance(v72, dict) and v72.get("enabled") and isinstance(v72.get("global"), dict):
+    rep_ero = digest.get("repousse_erosion_diagnostics")
+    if isinstance(rep_ero, dict) and rep_ero.get("enabled") and isinstance(rep_ero.get("global"), dict):
         lines.append("## 2ter. Diagnostics v7.2 : Rappel en Repousse, Charge Rouge/Bleu & Érosion Acte 2")
         lines.append("")
-        v72_vars = v72.get("b2_by_variant") or v72.get("by_variant") or {"GLOBAL": v72["global"]}
-        src_lbl = "`B2` cœur de cible par variante" if v72.get("b2_by_variant") else "Toutes parties par variante"
+        rep_ero_vars = rep_ero.get("b2_by_variant") or rep_ero.get("by_variant") or {"GLOBAL": rep_ero["global"]}
+        src_lbl = "`B2` cœur de cible par variante" if rep_ero.get("b2_by_variant") else "Toutes parties par variante"
         lines.append(f"- **Périmètre du tableau mécanique** : {src_lbl}")
         lines.append("")
         lines.append(
             "| Variante | Rouges Acte 1→Fin | Bleus Acte 1→Fin | Érosion Acte 2 brute (Édité / T8) | Fins T5 | Rappels `2/2` (Édité / T8) | Orphelins `1/2` (Édité / T8) |"
         )
         lines.append("|---|---:|---:|---:|---:|---:|---:|")
-        for vk, vr in v72_vars.items():
+        for vk, vr in rep_ero_vars.items():
             red_end_s = f"{_fmt_num(vr.get('mean_red_end_act1'), 2)} → {_fmt_num(vr.get('mean_red_end_edited'), 2)}"
             if "mean_red_end_turn8" in vr:
                 red_end_s += f" (T8 `{_fmt_num(vr.get('mean_red_end_turn8'), 2)}`)"
@@ -1524,7 +1524,7 @@ def render_campaign_markdown_report(
                 f"{_fmt_num(vr.get('pct_end_t5'), 1)} % | {rec_c_s} | {rec_o_s} |"
             )
         lines.append("")
-        g72 = v72["global"]
+        g72 = rep_ero["global"]
         comp_by_t = g72.get("recall_completed_by_turn_edited") or []
         orph_by_t = g72.get("recall_orphans_by_turn_edited") or []
         if len(comp_by_t) == 8 and len(orph_by_t) == 8:
@@ -1537,7 +1537,7 @@ def render_campaign_markdown_report(
                 f"Rêves `{_fmt_num(g72.get('mean_recall_reves'), 2)}` · Nids `{_fmt_num(g72.get('mean_recall_nids'), 2)}`"
             )
             lines.append("")
-        b32_map = v72.get("b3_minus_b2_by_variant") or {}
+        b32_map = rep_ero.get("b3_minus_b2_by_variant") or {}
         if isinstance(b32_map, dict) and b32_map:
             lines.append("| Variante | Tables appariées | `B3 - B2` Jeu édité | `B3 - B2` Tour 8 |")
             lines.append("|---|---:|---:|---:|")
@@ -1554,9 +1554,9 @@ def render_campaign_markdown_report(
             lines.append("")
 
     # 2quater. Diagnostics v7.3 (Le Patron, Fins déverrouillées T1–T7, Contrefactuel T8 & Persistance des fenêtres)
-    v73 = digest.get("v73_diagnostics")
-    if isinstance(v73, dict) and v73.get("enabled"):
-        foc_lbl = str(v73.get("focal_perimeter", "B2"))
+    fins = digest.get("endings_patron_diagnostics")
+    if isinstance(fins, dict) and fins.get("enabled"):
+        foc_lbl = str(fins.get("focal_perimeter", "B2"))
         lines.append(
             "## 2quater. Diagnostics v7.3 : Le Patron, Fins déverrouillées (T1–T7), Contrefactuel T8 & Persistance"
         )
@@ -1566,7 +1566,7 @@ def render_campaign_markdown_report(
         )
         lines.append("")
 
-        ue = v73.get("unlocked_endings") or {}
+        ue = fins.get("unlocked_endings") or {}
         fs = ue.get("focal_summary") or {}
         if int(fs.get("n_games") or 0) > 0:
             lines.append("### A. Distribution déverrouillée des fins (Tours 1 à 8)")
@@ -1613,7 +1613,7 @@ def render_campaign_markdown_report(
                     )
                 lines.append("")
 
-        cf_blk = (v73.get("counterfactual_t8") or {}).get("focal") or {}
+        cf_blk = (fins.get("counterfactual_t8") or {}).get("focal") or {}
         if cf_blk.get("enabled"):
             lines.append("### B. Gain / Coût réel d'un arrêt anticipé (`Arbres(T_exploit) - Arbres(T8)`) & Persistance")
             lines.append("")
@@ -1659,7 +1659,7 @@ def render_campaign_markdown_report(
                 )
                 lines.append("")
 
-        px_f = (v73.get("patron_xray") or {}).get("focal") or {}
+        px_f = (fins.get("patron_xray") or {}).get("focal") or {}
         if int(px_f.get("n_games") or 0) > 0:
             lines.append("### C. Radiographie mécanique de « Le Patron »")
             lines.append("")
@@ -1688,7 +1688,7 @@ def render_campaign_markdown_report(
                 f"*Nids* `{_fmt_num(fam_p.get('nids'), 2)}` "
                 f"(alignements de Sommeil brisés : `{_fmt_num(px_f.get('mean_sommeil_alignments_broken_edited'), 3)}` / partie)."
             )
-            f4i = (v73.get("patron_xray") or {}).get("focus_4j_with_insectes") or {}
+            f4i = (fins.get("patron_xray") or {}).get("focus_4j_with_insectes") or {}
             r4_in = f4i.get("tables_4j_avec_insectes") or {}
             r4_no = f4i.get("tables_4j_sans_insectes") or {}
             if int(r4_in.get("n_games") or 0) > 0:
@@ -1700,9 +1700,9 @@ def render_campaign_markdown_report(
             lines.append("")
 
     # 2quinquies. Diagnostics v7.4 (Marche des Rêves rang 1, Stationnement Sommeil & Efficacité Essaim 4J)
-    v74 = digest.get("v74_diagnostics")
-    if isinstance(v74, dict) and v74.get("enabled"):
-        foc74 = str(v74.get("focal_perimeter", "B2"))
+    rev_ess = digest.get("reves_essaim_diagnostics")
+    if isinstance(rev_ess, dict) and rev_ess.get("enabled"):
+        foc74 = str(rev_ess.get("focal_perimeter", "B2"))
         lines.append(
             "## 2quinquies. Diagnostics v7.4 : Marche des Rêves (Rang 1), Stationnement Sommeil & Efficacité Essaim (4J)"
         )
@@ -1710,7 +1710,7 @@ def render_campaign_markdown_report(
         lines.append(f"- **Périmètre focal** : `{foc74}`")
         lines.append("")
 
-        ebo = v74.get("endings_by_o") or {}
+        ebo = rev_ess.get("endings_by_o") or {}
         if ebo:
             lines.append("### A. Stratification des fins par nombre de Peuples oniriques (`o = 0, 1, 2`)")
             lines.append("")
@@ -1736,7 +1736,7 @@ def render_campaign_markdown_report(
                 )
             lines.append("")
 
-        dm_f = (v74.get("dream_march") or {}).get("focal") or {}
+        dm_f = (rev_ess.get("dream_march") or {}).get("focal") or {}
         if int(dm_f.get("n_games") or 0) > 0:
             lines.append("### B. Marche des Rêves vers le rang 1 & Stationnement (« bouton d'attente » Sommeil)")
             lines.append("")
@@ -1755,7 +1755,7 @@ def render_campaign_markdown_report(
             )
             lines.append("")
 
-        es_blk = v74.get("essaim_efficiency") or {}
+        es_blk = rev_ess.get("essaim_efficiency") or {}
         es_ins = es_blk.get("focal_insect_tables") or {}
         es_4j = es_blk.get("subfamilies_4j") or {}
         if int(es_ins.get("n_games_with_insectes") or 0) > 0 or es_4j:

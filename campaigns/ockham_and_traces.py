@@ -74,14 +74,10 @@ REMARKABLE_CATEGORIES: tuple[str, ...] = (
     "early_sommeil",
     "eveil_success",
     "high_drama_cascade",
-    "tour8_clutch",
+    "final_turn_clutch",
     "b3_vs_b2_outlier",
-    "v73_patron_dismantle",
-    "v65_curupira_rank1",
-    "v65_duel_lock_enter_leave",
-    "v65_tapir_bourbier",
-    "v65_ratissage_rush",
-    "v65_void_strikes_p1",
+    "patron_dismantle",
+    "duel_lock_enter_leave",
 )
 
 
@@ -440,7 +436,7 @@ class RemarkableBookmarkTracker:
             )
         if res.cause_fin == CAUSE_TOUR_7:
             clutch_dist = abs(res.ratio_arbres - 0.50)
-            self._consider(_mk("tour8_clutch", clutch_dist), prefer_lower=True)
+            self._consider(_mk("final_turn_clutch", clutch_dist), prefer_lower=True)
 
         if telemetry is not None:
             bot_bonus = 2.0 if bot in ("B2", "B3") else (1.0 if bot == "B2_OPEN" else 0.0)
@@ -449,7 +445,7 @@ class RemarkableBookmarkTracker:
             if d_ent >= 1 or (d_ent + d_lv >= 2):
                 self._consider(
                     _mk(
-                        "v65_duel_lock_enter_leave",
+                        "duel_lock_enter_leave",
                         bot_bonus * 10.0 + float(d_ent) * 3.0 + float(d_lv) * 1.5,
                         note=f"Duel V8: entree={d_ent}, sortie={d_lv}",
                     ),
@@ -459,7 +455,7 @@ class RemarkableBookmarkTracker:
             if pat_dis >= 2:
                 self._consider(
                     _mk(
-                        "v73_patron_dismantle",
+                        "patron_dismantle",
                         bot_bonus * 10.0 + float(pat_dis) * 3.0 + res.ratio_arbres,
                         note=f"Le Patron: tuiles_demontees={pat_dis}",
                     ),
@@ -486,7 +482,7 @@ def select_top_remarkable_bookmarks(
         bm if isinstance(bm, RemarkableGameBookmark) else RemarkableGameBookmark.from_json_dict(bm)
         for bm in raw_bookmarks
     ]
-    prefer_lower_cats = {"collapse_worst", "early_sommeil", "tour8_clutch"}
+    prefer_lower_cats = {"collapse_worst", "early_sommeil", "final_turn_clutch"}
     by_cat: dict[str, list[RemarkableGameBookmark]] = {}
     for bm in parsed:
         by_cat.setdefault(bm.category, []).append(bm)

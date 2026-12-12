@@ -1897,10 +1897,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
     sum_power_tokens_end_act1 = 0
     cnt_act1_reached = 0
     sum_power_tokens_end_game = 0
-    cnt_charge_gains = 0
-    cnt_charge_gains_act1 = 0
-    cnt_charge_gains_act2 = 0
-    cnt_furtivite_1_rive_turns = 0
     cnt_arbres_pos = 0
 
     sum_mem_debt = 0
@@ -2534,10 +2530,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         sum_power_tokens_end_act1 += int(ts.power_tokens_end_act1)
         cnt_act1_reached += int(ts.act1_reached)
         sum_power_tokens_end_game += ed_pow_end
-        cnt_charge_gains += int(ts.charge_gains)
-        cnt_charge_gains_act1 += int(ts.charge_gains_act1)
-        cnt_charge_gains_act2 += int(ts.charge_gains_act2)
-        cnt_furtivite_1_rive_turns += int(ts.furtivite_1_rive_turns)
         sum_mem_debt += ed_mem_debt
         sum_law_mean += float(ts.law_stack_mean)
         max_law_max = max(max_law_max, int(ts.law_stack_max))
@@ -2805,10 +2797,6 @@ def _execute_manifest_unit(unit: dict[str, Any]) -> dict[str, Any]:
         "sum_power_tokens_end_act1": sum_power_tokens_end_act1,
         "count_act1_reached": cnt_act1_reached,
         "sum_power_tokens_end_game": sum_power_tokens_end_game,
-        "count_charge_gains": cnt_charge_gains,
-        "count_charge_gains_act1": cnt_charge_gains_act1,
-        "count_charge_gains_act2": cnt_charge_gains_act2,
-        "count_furtivite_1_rive_turns": cnt_furtivite_1_rive_turns,
         "sum_mem_debt": sum_mem_debt,
         "sum_law_mean": round(sum_law_mean, 4),
         "max_law_max": max_law_max,

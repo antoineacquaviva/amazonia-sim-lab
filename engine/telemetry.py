@@ -79,13 +79,8 @@ DEFENSE_ATTRIBUTION_FIELDS: tuple[str, ...] = (
 )
 
 OCKHAM_COUNT_FIELDS: tuple[str, ...] = (
-    "ok_furt_rive_piege",
-    "ok_furt_rive_sabotage",
-    "ok_furt_rive_piege_lost",
-    "ok_furt_rive_sabotage_lost",
     "ok_furt_orphan_pawns",
     "ok_furt_failed_binomes",
-    "ok_furt_multi_rive_turns",
     "ok_pieges_placed",
     "ok_pieges_triggered",
     "ok_pieges_unused_end",
@@ -749,17 +744,8 @@ class TelemetrySummary(NamedTuple):
     power_tokens_end_act1: int = 0
     act1_reached: int = 0
     power_tokens_end_game: int = 0
-    charge_gains: int = 0
-    charge_gains_act1: int = 0
-    charge_gains_act2: int = 0
-    furtivite_1_rive_turns: int = 0
-    ok_furt_rive_piege: int = 0
-    ok_furt_rive_sabotage: int = 0
-    ok_furt_rive_piege_lost: int = 0
-    ok_furt_rive_sabotage_lost: int = 0
     ok_furt_orphan_pawns: int = 0
     ok_furt_failed_binomes: int = 0
-    ok_furt_multi_rive_turns: int = 0
     ok_pieges_placed: int = 0
     ok_pieges_triggered: int = 0
     ok_pieges_unused_end: int = 0
@@ -1865,7 +1851,7 @@ class TelemetryTracker:
             return self.edited_v90_snapshot
         return self._build_v90_summary()
 
-    def v74_summary(self) -> V90TelemetrySummary:
+    def reves_essaim_summary(self) -> V90TelemetrySummary:
         return self.v90_summary(edited=True)
 
     def edited_horizon_or_final(self, final_go: Any) -> EditedHorizonSnapshot:

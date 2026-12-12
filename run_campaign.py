@@ -1075,13 +1075,8 @@ def _build_defense_attribution_block(
 
 
 _OCKHAM_RULES_CATALOG: tuple[tuple[str, str, str, float, str], ...] = (
-    ("ok_furt_rive_piege", "FURTIVITE", "4.1 Rive Piège gagnée (m(r) == 2 -> Piège autonome)", 2.0, "UTILE"),
-    ("ok_furt_rive_sabotage", "FURTIVITE", "4.1 Rive Sabotage gagnée (m(r) == 0 -> Carte Sabotage 6.3)", 1.0, "UTILE"),
-    ("ok_furt_rive_piege_lost", "FURTIVITE", "4.1 Rive Piège perdue (binôme 2/2 avec m(r) != 2)", 2.0, "STERILE_FRICTION"),
-    ("ok_furt_rive_sabotage_lost", "FURTIVITE", "4.1 Rive Sabotage perdue (binôme 2/2 avec m(r) != 0)", 2.0, "STERILE_FRICTION"),
     ("ok_furt_orphan_pawns", "FURTIVITE", "4.1 Pion Défenseur orphelin (1/2) perdu à blanc", 1.0, "STERILE_FRICTION"),
     ("ok_furt_failed_binomes", "FURTIVITE", "4.1 Binôme 2/2 perdu ou sans cible valide", 2.0, "STERILE_FRICTION"),
-    ("ok_furt_multi_rive_turns", "FURTIVITE", "4.1 Tour avec >= 2 rives Furtivité gagnées", 0.0, "EXCEPTION_RARE"),
     ("ok_pieges_placed", "FURTIVITE", "Jetons Piège autonomes posés en Forêt", 1.0, "UTILE"),
     ("ok_pieges_triggered", "FURTIVITE", "5.x Pièges autonomes déclenchés (1re frappe bloquée)", 1.0, "UTILE"),
     ("ok_pieges_unused_end", "FURTIVITE", "Fin : Pièges actifs jamais déclenchés (reliquat)", 2.0, "STERILE_FRICTION"),
@@ -1128,11 +1123,6 @@ _DILEMMA_BRANCH_SPECS: tuple[tuple[str, str, tuple[tuple[str, str], ...]], ...] 
             ("M_MOINS_1", "sum_dil_bug_minus"),
             ("M_PLUS_1", "sum_dil_bug_plus"),
         ),
-    ),
-    (
-        "4.1_furtivite_piege_vs_sabotage",
-        "4.1 Rives Furtivité gagnées (Piège vs Sabotage)",
-        (("PIEGE", "sum_ok_furt_rive_piege"), ("SABOTAGE", "sum_ok_furt_rive_sabotage")),
     ),
     (
         "4.3_migration_insecte",
@@ -1551,97 +1541,12 @@ def _build_sommeil_temporality_block(
     return out_som
 
 
-def _build_charge_assaut_block(
-    con: duckdb.DuckDBPyConnection,
-    cell_cols: set[str],
-) -> dict[str, Any] | None:
-    """Construit les métriques Charge/Assaut normalisées par machine (2*N) ventilées par bot x n_players."""
-    req = {
-        "sum_power_tokens_end_act1",
-        "count_act1_reached",
-        "sum_power_tokens_end_game",
-        "count_charge_gains",
-        "count_charge_gains_act1",
-        "count_charge_gains_act2",
-    }
-    if not req.issubset(cell_cols):
-        return None
-
-    def _fmt_charge_rows(group_cols: str) -> list[dict[str, Any]]:
-        rows = _query_dicts(
-            con,
-            f"""
-            SELECT
-                {group_cols},
-                CAST(SUM(n_games) AS INTEGER) AS n_games,
-                CAST(SUM(count_act1_reached) AS INTEGER) AS act1_reached,
-                SUM(sum_power_tokens_end_act1) AS sum_tok_act1,
-                SUM(sum_power_tokens_end_game) AS sum_tok_end,
-                SUM(count_charge_gains) AS gains_total,
-                SUM(count_charge_gains_act1) AS gains_act1,
-                SUM(count_charge_gains_act2) AS gains_act2
-            FROM cells
-            GROUP BY {group_cols}
-            ORDER BY {group_cols}
-            """,
-        )
-        out_list: list[dict[str, Any]] = []
-        for r in rows:
-            n_pl = int(r["n_players"])
-            n_mach = 2 * n_pl
-            ng = max(1, int(r["n_games"]))
-            a1_n = int(r["act1_reached"] or 0)
-            tok_m_act1 = (
-                round(float(r["sum_tok_act1"] or 0) / (a1_n * n_mach), 4) if a1_n > 0 else 0.0
-            )
-            tok_m_end = round(float(r["sum_tok_end"] or 0) / (ng * n_mach), 4)
-            g_tot = int(r["gains_total"] or 0)
-            g_a1 = int(r["gains_act1"] or 0)
-            g_a2 = int(r["gains_act2"] or 0)
-            entry: dict[str, Any] = {}
-            if "variant_id" in r:
-                entry["variant_id"] = str(r["variant_id"])
-            entry.update(
-                {
-                    "bot": str(r["bot"]),
-                    "n_players": n_pl,
-                    "n_machines": n_mach,
-                    "n_games": int(r["n_games"]),
-                    "tokens_per_machine_end_act1": tok_m_act1,
-                    "tokens_per_machine_end_game": tok_m_end,
-                    "ratio_tokens_act1_over_end_game": round(tok_m_act1 / tok_m_end, 4)
-                    if tok_m_end > 0
-                    else 0.0,
-                    "charge_gains_per_machine_act1": round(g_a1 / (ng * n_mach), 4),
-                    "charge_gains_per_machine_act2": round(g_a2 / (ng * n_mach), 4),
-                    "charge_gains_per_machine_total": round(g_tot / (ng * n_mach), 4),
-                    "share_charge_gains_act1_pct": round(g_a1 * 100.0 / g_tot, 2)
-                    if g_tot > 0
-                    else 0.0,
-                }
-            )
-            out_list.append(entry)
-        return out_list
-
-    by_bn = _fmt_charge_rows("bot, n_players")
-    out_ca: dict[str, Any] = {"by_bot_x_n_players": by_bn}
-    n_vars_ca = int(
-        _query_dicts(con, "SELECT COUNT(DISTINCT variant_id) AS nv FROM cells")[0]["nv"] or 0
-    )
-    if n_vars_ca > 1:
-        out_ca["by_variant_x_bot_x_n_players"] = _fmt_charge_rows("variant_id, bot, n_players")
-    return out_ca
-
-
 def _build_furtivite_block(
     con: duckdb.DuckDBPyConnection,
     cell_cols: set[str],
 ) -> dict[str, Any] | None:
-    """Contrôle la fréquence de Furtivité par partie (binômes Piège vs Sabotage, pions orphelins)."""
+    """Contrôle la fréquence de Furtivité par partie (pièges, pions orphelins, binômes perdus)."""
     req = {
-        "count_furtivite_1_rive_turns",
-        "sum_ok_furt_rive_piege",
-        "sum_ok_furt_rive_sabotage",
         "sum_ok_furt_orphan_pawns",
         "games_ok_furt_orphan_pawns",
         "sum_ok_furt_failed_binomes",
@@ -1650,16 +1555,6 @@ def _build_furtivite_block(
     if not req.issubset(cell_cols):
         return None
 
-    extra_piege_lost_sql = (
-        "SUM(sum_ok_furt_rive_piege_lost)"
-        if "sum_ok_furt_rive_piege_lost" in cell_cols
-        else "0"
-    )
-    extra_sab_lost_sql = (
-        "SUM(sum_ok_furt_rive_sabotage_lost)"
-        if "sum_ok_furt_rive_sabotage_lost" in cell_cols
-        else "0"
-    )
     extra_p_placed_sql = (
         "SUM(sum_ok_pieges_placed)" if "sum_ok_pieges_placed" in cell_cols else "0"
     )
@@ -1676,11 +1571,6 @@ def _build_furtivite_block(
             SELECT
                 {grp_sel}
                 CAST(SUM(n_games) AS INTEGER) AS n_games,
-                SUM(count_furtivite_1_rive_turns) AS t_1_rive,
-                SUM(sum_ok_furt_rive_piege) AS r_piege,
-                SUM(sum_ok_furt_rive_sabotage) AS r_sabotage,
-                {extra_piege_lost_sql} AS r_piege_lost,
-                {extra_sab_lost_sql} AS r_sab_lost,
                 {extra_p_placed_sql} AS p_placed,
                 {extra_p_trig_sql} AS p_trig,
                 SUM(sum_ok_furt_orphan_pawns) AS orphans,
@@ -1694,11 +1584,6 @@ def _build_furtivite_block(
         out_l: list[dict[str, Any]] = []
         for r in rows:
             ng = max(1, int(r["n_games"]))
-            rp = int(r["r_piege"] or 0)
-            rs = int(r["r_sabotage"] or 0)
-            rp_l = int(r["r_piege_lost"] or 0)
-            rs_l = int(r["r_sab_lost"] or 0)
-            rtot = rp + rs
             entry: dict[str, Any] = {}
             if group_cols:
                 for col_name in [c.strip() for c in group_cols.split(",")]:
@@ -1708,20 +1593,6 @@ def _build_furtivite_block(
             entry.update(
                 {
                     "n_games": int(r["n_games"]),
-                    "turns_1_rive_per_game": round(int(r["t_1_rive"] or 0) / ng, 4),
-                    "rives_piege_per_game": round(rp / ng, 4),
-                    "rives_piege_lost_per_game": round(rp_l / ng, 4),
-                    "win_rate_rive_piege_pct": round(rp * 100.0 / (rp + rp_l), 2)
-                    if (rp + rp_l) > 0
-                    else 0.0,
-                    "rives_sabotage_per_game": round(rs / ng, 4),
-                    "rives_sabotage_lost_per_game": round(rs_l / ng, 4),
-                    "win_rate_rive_sabotage_pct": round(rs * 100.0 / (rs + rs_l), 2)
-                    if (rs + rs_l) > 0
-                    else 0.0,
-                    "share_sabotage_of_rives_pct": round(rs * 100.0 / rtot, 2)
-                    if rtot > 0
-                    else 0.0,
                     "pieges_placed_per_game": round(int(r["p_placed"] or 0) / ng, 4),
                     "pieges_triggered_per_game": round(int(r["p_trig"] or 0) / ng, 4),
                     "orphan_pawns_per_game": round(int(r["orphans"] or 0) / ng, 4),
@@ -2502,7 +2373,7 @@ def _parse_turn_vec8(raw: Any) -> list[int]:
     return [0] * 8
 
 
-def _build_v72_diagnostics_block(
+def _build_repousse_erosion_diagnostics_block(
     cell_rows: list[dict[str, Any]],
     *,
     plan: dict[str, Any],
@@ -2514,7 +2385,7 @@ def _build_v72_diagnostics_block(
     rep_modes = tuple(plan.get("repousse_modes") or ())
     chg_modes = tuple(plan.get("charge_modes") or ())
     pistes = tuple(plan.get("profil_pistes") or ())
-    is_v72_active = (
+    is_rep_ero_active = (
         any(m != "FREE_6_1" for m in rep_modes)
         or any(m != "CHARGE_V7_0" for m in chg_modes)
         or any(p == "P5_12223" for p in pistes)
@@ -2526,12 +2397,12 @@ def _build_v72_diagnostics_block(
             for r in valid_rows
         )
     )
-    if not is_v72_active:
+    if not is_rep_ero_active:
         return None
 
     dual_h = any(int(r.get("dual_horizon_enabled") or 0) > 0 for r in valid_rows)
 
-    def _summarize_v72_slice(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
+    def _summarize_rep_ero_slice(rows_s: list[dict[str, Any]]) -> dict[str, Any]:
         ng = sum(int(r["n_games"]) for r in rows_s)
         if ng <= 0:
             return {"n_games": 0}
@@ -2584,12 +2455,6 @@ def _build_v72_diagnostics_block(
             ),
             "mean_blue_end_edited": round(
                 sum(float(r.get("sum_blue_tokens_end_game") or 0.0) for r in rows_s) / ng, 3
-            ),
-            "mean_charge_gains_act1": round(
-                sum(float(r.get("count_charge_gains_act1") or 0.0) for r in rows_s) / ng, 3
-            ),
-            "mean_charge_gains_act2": round(
-                sum(float(r.get("count_charge_gains_act2") or 0.0) for r in rows_s) / ng, 3
             ),
             "mean_trees_cut_act1": round(cut1 / ng, 3),
             "mean_trees_cut_act2_edited": round(cut2_ed / ng, 3),
@@ -2645,16 +2510,16 @@ def _build_v72_diagnostics_block(
         if b_u == "B2":
             b2_by_var_g.setdefault(v_id, []).append(r)
 
-    out_v72: dict[str, Any] = {
+    out_rep_ero: dict[str, Any] = {
         "enabled": True,
-        "global": _summarize_v72_slice(valid_rows),
-        "by_bot": {bk: _summarize_v72_slice(by_bot_g[bk]) for bk in sorted(by_bot_g)},
+        "global": _summarize_rep_ero_slice(valid_rows),
+        "by_bot": {bk: _summarize_rep_ero_slice(by_bot_g[bk]) for bk in sorted(by_bot_g)},
     }
     if by_var_g:
-        out_v72["by_variant"] = {vk: _summarize_v72_slice(by_var_g[vk]) for vk in sorted(by_var_g)}
+        out_rep_ero["by_variant"] = {vk: _summarize_rep_ero_slice(by_var_g[vk]) for vk in sorted(by_var_g)}
     if b2_by_var_g:
-        out_v72["b2_by_variant"] = {
-            vk: _summarize_v72_slice(b2_by_var_g[vk]) for vk in sorted(b2_by_var_g)
+        out_rep_ero["b2_by_variant"] = {
+            vk: _summarize_rep_ero_slice(b2_by_var_g[vk]) for vk in sorted(b2_by_var_g)
         }
 
     # Contraste direct du paradoxe de la Repousse : B3 - B2 en Jeu Édité vs B3 - B2 au Tour 8 par variante
@@ -2715,9 +2580,9 @@ def _build_v72_diagnostics_block(
                     entry_b32["ci95_turn8"] = [st_t8.get("ci95_low"), st_t8.get("ci95_high")]
                 b3_vs_b2_by_var[vk] = entry_b32
         if b3_vs_b2_by_var:
-            out_v72["b3_minus_b2_by_variant"] = b3_vs_b2_by_var
+            out_rep_ero["b3_minus_b2_by_variant"] = b3_vs_b2_by_var
 
-    return out_v72
+    return out_rep_ero
 
 
 def _merge_int_hist_json(dst: dict[int, int], raw: Any) -> None:
@@ -2793,7 +2658,7 @@ def _stats_from_int_hist(hist: dict[int, int]) -> dict[str, Any]:
     }
 
 
-def _build_v73_diagnostics_block(
+def _build_endings_patron_diagnostics_block(
     cell_rows: list[dict[str, Any]],
     *,
     plan: dict[str, Any],
@@ -2811,7 +2676,7 @@ def _build_v73_diagnostics_block(
     patron_modes = tuple(plan.get("patron_modes") or ())
     early_end_modes = tuple(plan.get("early_end_modes") or ())
     rules_preset = str(plan.get("rules_preset") or "NONE")
-    is_v73_active = (
+    is_fins_active = (
         rules_preset in ("V7_3", "V7_4", "V7_4_INTEGRAL", "V7_4_UNIFIED")
         or any(bool(pm) for pm in patron_modes)
         or any(em in ("V7_3", "V7_4_INTEGRAL", "V7_4_UNIFIED") for em in early_end_modes)
@@ -2824,7 +2689,7 @@ def _build_v73_diagnostics_block(
             for r in valid_rows
         )
     )
-    if not is_v73_active:
+    if not is_fins_active:
         return None
 
     dual_h = any(int(r.get("dual_horizon_enabled") or 0) > 0 for r in valid_rows)
@@ -3139,15 +3004,9 @@ def _build_v73_diagnostics_block(
     for r in focal_rows:
         by_var_rows.setdefault(str(r["variant_id"]), []).append(r)
 
-    out_v73: dict[str, Any] = {
+    out_fins: dict[str, Any] = {
         "enabled": True,
         "focal_perimeter": focal_label,
-        "terminologie_v7_3": {
-            "patron": "Le Patron",
-            "fumee_du_cigare": "La fumée du cigare",
-            "piste_des_gardiens": "La Piste des Gardiens",
-            "campement": "Le Campement",
-        },
         "unlocked_endings": {
             "focal_summary": _endings_profile(focal_rows),
             "all_bots_summary": _endings_profile(valid_rows),
@@ -3180,7 +3039,7 @@ def _build_v73_diagnostics_block(
         "equity_and_ergonomics": ergo_block,
     }
     if len(by_var_rows) >= 2:
-        out_v73["by_variant_focal"] = {
+        out_fins["by_variant_focal"] = {
             vk: {
                 "endings": _endings_profile(by_var_rows[vk]),
                 "patron": _patron_xray(by_var_rows[vk]),
@@ -3190,10 +3049,10 @@ def _build_v73_diagnostics_block(
             }
             for vk in sorted(by_var_rows)
         }
-    return out_v73
+    return out_fins
 
 
-def _build_v74_diagnostics_block(
+def _build_reves_essaim_diagnostics_block(
     cell_rows: list[dict[str, Any]],
     *,
     plan: dict[str, Any],
@@ -3211,7 +3070,7 @@ def _build_v74_diagnostics_block(
     early_end_modes = tuple(plan.get("early_end_modes") or ())
     r7_modes = tuple(plan.get("r7_modes") or ())
     closing_policies = tuple(plan.get("sommeil_closing_policies") or ())
-    is_v74_active = (
+    is_rev_ess_active = (
         rules_preset in ("V7_4", "V7_4_INTEGRAL", "V7_4_UNIFIED")
         or any(em in ("V7_4_INTEGRAL", "V7_4_UNIFIED") for em in early_end_modes)
         or any(bool(x) for x in r7_modes)
@@ -3229,7 +3088,7 @@ def _build_v74_diagnostics_block(
             for r in valid_rows
         )
     )
-    if not is_v74_active:
+    if not is_rev_ess_active:
         return None
 
     dual_h = any(int(r.get("dual_horizon_enabled") or 0) > 0 for r in valid_rows)
@@ -3443,7 +3302,7 @@ def _build_v74_diagnostics_block(
                     rows_4j_i_sans_h.append(r)
 
     focal_insect_rows = [r for r in focal_rows if _has_insectes(r)]
-    out_v74: dict[str, Any] = {
+    out_rev_ess: dict[str, Any] = {
         "enabled": True,
         "focal_perimeter": focal_label,
         "endings_by_o": {
@@ -3469,7 +3328,7 @@ def _build_v74_diagnostics_block(
         },
     }
     if len(by_var_rows) >= 2:
-        out_v74["by_variant_focal"] = {
+        out_rev_ess["by_variant_focal"] = {
             vk: {
                 "dream_march": _dream_march_slice(by_var_rows[vk]),
                 "essaim": _essaim_slice([r for r in by_var_rows[vk] if _has_insectes(r)]),
@@ -3483,7 +3342,7 @@ def _build_v74_diagnostics_block(
             }
             for vk in sorted(by_var_rows)
         }
-    return out_v74
+    return out_rev_ess
 
 
 def _build_paired_ab_tile_metrics(
@@ -4042,22 +3901,16 @@ def aggregate_campaign_duckdb(
         "sum_power_tokens_end_act1" in cell_cols
         and "count_act1_reached" in cell_cols
         and "sum_power_tokens_end_game" in cell_cols
-        and "count_charge_gains" in cell_cols
-        and "count_furtivite_1_rive_turns" in cell_cols
     )
     audit_metrics_sql = (
         """
             CAST(ROUND(COALESCE(SUM(sum_power_tokens_end_act1) * 1.0 / NULLIF(SUM(count_act1_reached), 0), 0.0), 3) AS DOUBLE) AS mean_power_tokens_end_act1,
             CAST(ROUND(SUM(sum_power_tokens_end_game) * 1.0 / SUM(n_games), 3) AS DOUBLE) AS mean_power_tokens_end_game,
-            CAST(SUM(count_charge_gains) AS INTEGER) AS count_charge_gains,
-            CAST(SUM(count_furtivite_1_rive_turns) AS INTEGER) AS count_furtivite_1_rive_turns,
         """
         if has_audit_metrics_cols
         else """
             CAST(0.0 AS DOUBLE) AS mean_power_tokens_end_act1,
             CAST(0.0 AS DOUBLE) AS mean_power_tokens_end_game,
-            0 AS count_charge_gains,
-            0 AS count_furtivite_1_rive_turns,
         """
     )
     has_n_animaux_col = "n_animaux_sauvages" in cell_cols
@@ -4196,9 +4049,6 @@ def aggregate_campaign_duckdb(
         ("repousse_mode", "'FREE_6_1' AS repousse_mode"),
         ("charge_mode", "'CHARGE_V7_0' AS charge_mode"),
         ("da_arbres_repousse_finale", "0 AS da_arbres_repousse_finale"),
-        ("count_charge_gains", "0 AS count_charge_gains"),
-        ("count_charge_gains_act1", "0 AS count_charge_gains_act1"),
-        ("count_charge_gains_act2", "0 AS count_charge_gains_act2"),
         ("sum_trees_cut_act1", "0 AS sum_trees_cut_act1"),
         ("sum_trees_cut_act2", "0 AS sum_trees_cut_act2"),
         ("sum_repousse_recall_completed", "0 AS sum_repousse_recall_completed"),
@@ -4973,41 +4823,10 @@ def aggregate_campaign_duckdb(
         plan_summary["profil_piste"] = str(plan["profil_piste"])
     if len(plan.get("profil_pistes") or ()) > 1:
         plan_summary["profil_pistes"] = list(plan["profil_pistes"])
-    if len(plan.get("reglette_profiles") or ()) > 1:
-        plan_summary["reglette_profiles"] = list(plan["reglette_profiles"])
-    bonus_modes_plan = tuple(plan.get("bonus_draw_modes") or ())
-    if len(bonus_modes_plan) > 1 or (len(bonus_modes_plan) == 1 and bonus_modes_plan[0] != "NONE"):
-        plan_summary["bonus_draw_modes"] = list(bonus_modes_plan)
-    repousse_modes_plan = tuple(plan.get("repousse_modes") or ())
-    if len(repousse_modes_plan) > 1 or (
-        len(repousse_modes_plan) == 1 and repousse_modes_plan[0] != "FREE_6_1"
-    ):
-        plan_summary["repousse_modes"] = list(repousse_modes_plan)
-    charge_modes_plan = tuple(plan.get("charge_modes") or ())
-    if len(charge_modes_plan) > 1 or (
-        len(charge_modes_plan) == 1 and charge_modes_plan[0] != "CHARGE_V7_0"
-    ):
-        plan_summary["charge_modes"] = list(charge_modes_plan)
-    if plan.get("rules_preset") and plan.get("rules_preset") != "NONE":
+    if plan.get("rules_preset"):
         plan_summary["rules_preset"] = str(plan["rules_preset"])
-    patron_modes_plan: tuple[Any, ...] = tuple(plan.get("patron_modes") or ())
-    if len(patron_modes_plan) > 1 or (len(patron_modes_plan) == 1 and bool(patron_modes_plan[0])):
-        plan_summary["patron_modes"] = [bool(x) for x in patron_modes_plan]
-    early_end_modes_plan: tuple[Any, ...] = tuple(plan.get("early_end_modes") or ())
-    if len(early_end_modes_plan) > 1 or (
-        len(early_end_modes_plan) == 1 and early_end_modes_plan[0] != "V7_0"
-    ):
-        plan_summary["early_end_modes"] = [str(x) for x in early_end_modes_plan]
     if plan.get("continue_after_early_victory"):
         plan_summary["continue_after_early_victory"] = True
-    r7_modes_plan: tuple[Any, ...] = tuple(plan.get("r7_modes") or ())
-    if len(r7_modes_plan) > 1 or (len(r7_modes_plan) == 1 and bool(r7_modes_plan[0])):
-        plan_summary["r7_modes"] = [bool(x) for x in r7_modes_plan]
-    sommeil_policies_plan: tuple[Any, ...] = tuple(plan.get("sommeil_closing_policies") or ())
-    if len(sommeil_policies_plan) > 1 or (
-        len(sommeil_policies_plan) == 1 and str(sommeil_policies_plan[0]) != "ASAP"
-    ):
-        plan_summary["sommeil_closing_policies"] = [str(x) for x in sommeil_policies_plan]
     if plan.get("fork_families"):
         plan_summary["fork_families"] = list(plan["fork_families"])
 
@@ -5054,8 +4873,6 @@ def aggregate_campaign_duckdb(
             ),
             "mean_power_tokens_end_act1": float(g_stats["mean_power_tokens_end_act1"] or 0.0),
             "mean_power_tokens_end_game": float(g_stats["mean_power_tokens_end_game"] or 0.0),
-            "count_charge_gains": int(g_stats["count_charge_gains"]),
-            "count_furtivite_1_rive_turns": int(g_stats["count_furtivite_1_rive_turns"]),
             "tested_tiles": [f"{s}:{p}" for s, p in tested_tiles],
             "parquet_archive": parquet_rel_str,
         },
@@ -5077,15 +4894,15 @@ def aggregate_campaign_duckdb(
     )
     if dual_horizon_block is not None:
         digest_payload["dual_horizon"] = dual_horizon_block
-    v72_diag_block = _build_v72_diagnostics_block(cell_table_rows, plan=plan)
-    if v72_diag_block is not None:
-        digest_payload["v72_diagnostics"] = v72_diag_block
-    v73_diag_block = _build_v73_diagnostics_block(cell_table_rows, plan=plan)
-    if v73_diag_block is not None:
-        digest_payload["v73_diagnostics"] = v73_diag_block
-    v74_diag_block = _build_v74_diagnostics_block(cell_table_rows, plan=plan)
-    if v74_diag_block is not None:
-        digest_payload["v74_diagnostics"] = v74_diag_block
+    rep_ero_diag_block = _build_repousse_erosion_diagnostics_block(cell_table_rows, plan=plan)
+    if rep_ero_diag_block is not None:
+        digest_payload["repousse_erosion_diagnostics"] = rep_ero_diag_block
+    fins_diag_block = _build_endings_patron_diagnostics_block(cell_table_rows, plan=plan)
+    if fins_diag_block is not None:
+        digest_payload["endings_patron_diagnostics"] = fins_diag_block
+    rev_ess_diag_block = _build_reves_essaim_diagnostics_block(cell_table_rows, plan=plan)
+    if rev_ess_diag_block is not None:
+        digest_payload["reves_essaim_diagnostics"] = rev_ess_diag_block
     if paired_comparisons is not None:
         digest_payload["paired_comparisons"] = paired_comparisons
     if int(plan.get("mode", 0)) >= 3 or varying_tiles:
@@ -5130,7 +4947,7 @@ def aggregate_campaign_duckdb(
         digest_payload["b3_degenerate_audit"] = b3_audit_block
 
     # Les 5 blocs analytiques détaillés d'audit du socle (acceptance, sommeil_temporality,
-    # charge_assaut_metrics, furtivite_metrics, ockham_razor) sont émis pour toute campagne Mode 2
+    # furtivite_metrics, ockham_razor) sont émis pour toute campagne Mode 2
     # ou multi-bots (ou si explicitement demandé via `include_audit_blocks: true`).
     emit_audit = (
         int(plan.get("mode", 0)) == 2
@@ -5144,9 +4961,6 @@ def aggregate_campaign_duckdb(
         sommeil_temp_block = _build_sommeil_temporality_block(con, cell_cols)
         if sommeil_temp_block is not None:
             digest_payload["sommeil_temporality"] = sommeil_temp_block
-        charge_assaut_block = _build_charge_assaut_block(con, cell_cols)
-        if charge_assaut_block is not None:
-            digest_payload["charge_assaut_metrics"] = charge_assaut_block
         furtivite_block = _build_furtivite_block(con, cell_cols)
         if furtivite_block is not None:
             digest_payload["furtivite_metrics"] = furtivite_block
@@ -6025,8 +5839,6 @@ def _execute_campaign_suite(
                     master_extra["by_n_players"] = sd["by_n_players"]
         if "telemetry" in sd and "telemetry" not in master_extra:
             master_extra["telemetry"] = sd["telemetry"]
-        if "charge_assaut_metrics" in sd and "charge_assaut_metrics" not in master_extra:
-            master_extra["charge_assaut_metrics"] = sd["charge_assaut_metrics"]
         if "remarkable_traces" in sd and "remarkable_traces" not in master_extra:
             master_extra["remarkable_traces"] = sd["remarkable_traces"]
         if sd.get("traces_jsonl_path") and "traces_jsonl_path" not in master_extra:

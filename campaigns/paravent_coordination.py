@@ -2664,19 +2664,6 @@ def summarize_coordination_study_from_rows(
     )
 
     # Contrôles d'intégrité scientifiques automatisés avant clôture
-    g_c2_surv = global_summary["regimes"][REGIME_C2]["survival"]
-    c2_mean = g_c2_surv["mean"]
-    c2_lo = g_c2_surv["ci95_low"]
-    c2_hi = g_c2_surv["ci95_high"]
-    ref_v74_b2 = 0.7935
-    c2_diff_vs_ref = round(float(c2_mean) - ref_v74_b2, 5) if c2_mean is not None else None
-    c2_matches_v74_baseline = (
-        c2_mean is not None
-        and (
-            (c2_lo is not None and c2_hi is not None and (c2_lo - 0.005) <= ref_v74_b2 <= (c2_hi + 0.005))
-            or abs(float(c2_mean) - ref_v74_b2) <= 0.015
-        )
-    )
     b_vs_c2_strata: dict[str, Any] = {}
     for st_key, st_obj in [("GLOBAL", global_summary), *sorted(by_n_players.items())]:
         bc = st_obj["paired_contrasts"]["B_minus_C2"]["delta_survival"]
@@ -2695,13 +2682,6 @@ def summarize_coordination_study_from_rows(
     max_reps_c = max(reps_per_c) if reps_per_c else 0
 
     integrity_checks = {
-        "c2_baseline_v74_check": {
-            "reference_v74_survival": ref_v74_b2,
-            "observed_c2_survival": c2_mean,
-            "observed_c2_ci95": [c2_lo, c2_hi],
-            "diff_vs_reference": c2_diff_vs_ref,
-            "within_sampling_margin": bool(c2_matches_v74_baseline),
-        },
         "b_ceiling_vs_c2_by_stratum": {
             "all_strata_valid": all(v["ceiling_valid"] for v in b_vs_c2_strata.values()),
             "strata": b_vs_c2_strata,
@@ -2742,7 +2722,7 @@ def summarize_coordination_study_from_rows(
         "pairing_protocol": {
             "crn_paired_keys": ["assise_id", "peuples", "exp_seed", "rep_id"],
             "step1_bag_pairing_identical": True,
-            "c2_bit_identical_to_b2_v74": True,
+            "c2_bit_identical_to_b2": True,
             "denominator_guard_min_survival": DENOM_GUARD_MIN_SURVIVAL,
         },
         "completeness": {
@@ -4073,28 +4053,25 @@ def render_paravent_coordination_markdown_sections(digest: Mapping[str, Any]) ->
 
     g = pc["global"]
     ic_checks = pc.get("scientific_integrity_checks") or {}
-    c2_chk = ic_checks.get("c2_baseline_v74_check") or {}
     b_chk = ic_checks.get("b_ceiling_vs_c2_by_stratum") or {}
     comp_chk = ic_checks.get("completeness_check") or {}
 
     lines: list[str] = [
-        "## 13. Défi de Coordination sous Paravent (`v7.4` — 5 régimes appariés CRN)",
+        "## 13. Défi de Coordination sous Paravent (5 régimes appariés CRN)",
         "",
         f"- **Cercles couverts** : `{g.get('n_circles', 0)}` | **Quintuplés appariés (`CRN`)** : `{g.get('n_paired_games', 0)}` (`{int(g.get('n_paired_games', 0)) * 5}` parties dédiées)",
         f"- **Audit de monotonie (`A <= C1-Public <= C2 <= B` aux marges d'IC 95 %)** : `{'CONFORME' if (g.get('monotonicity_audit') or {}).get('all_hold_within_ci95') else 'ALERTE_INVERSION'}`",
     ]
-    if c2_chk:
+    if b_chk or comp_chk:
         lines.append(
-            f"- **Contrôles d'intégrité scientifique** : Alignement `C2` vs référence `v7.4` (`79.35 %`) = "
-            f"`{_fmt_p(c2_chk.get('observed_c2_survival'))}` ({_fmt_p(c2_chk.get('diff_vs_reference'), signed=True)}, "
-            f"`{'OK' if c2_chk.get('within_sampling_margin') else 'ÉCART'}`) · "
+            f"- **Contrôles d'intégrité scientifique** : "
             f"Plafond `B >= C2` sur toutes les strates `3J–6J` = `{'OK' if b_chk.get('all_strata_valid') else 'ALERTE'}` · "
             f"Équilibrage `197` cercles sans donnée manquante = `{'OK' if comp_chk.get('balanced_across_all_circles') else 'PARTIEL'}`"
         )
     lines.extend(
         [
             "",
-            "### A. Entonnoir global des 5 régimes (à maîtrise tactique `B2` v7.4 constante)",
+            "### A. Entonnoir global des 5 régimes (à maîtrise tactique `B2` constante)",
             "",
             "| Régime | Survie moyenne | IC 95 % principal | Portée IC | `CVaR 20 %` (IC 95 %) | Effondrement | `< 50 %` arbres | Fin Tour 8 | Fin Éveil | Fin Sommeil |",
             "|---|---:|---:|---|---:|---:|---:|---:|---:|---:|",

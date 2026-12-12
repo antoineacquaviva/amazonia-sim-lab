@@ -68,7 +68,6 @@ from engine.state import (
 from engine.telemetry import TelemetryTracker
 
 __all__ = (
-    "V74_BASELINE_GESTURES_PER_GAME",
     "ReferentielV90Config",
     "compact_referentiel_v90_for_executive_digest",
     "estimate_referentiel_v90_extra_games_for_unit",
@@ -78,7 +77,6 @@ __all__ = (
     "summarize_referentiel_v90_from_db_rows",
 )
 
-V74_BASELINE_GESTURES_PER_GAME: float = 669.0
 
 V9_TRIGGERS_ORDER: tuple[str, ...] = ("PARADE", "FURTIVITE", "ENTRAIDE")
 
@@ -1829,7 +1827,6 @@ def summarize_referentiel_v90_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
             "label": "Gestes physiques par partie <= 450 (plafond strict 480, V9.0-Blanc)",
             **_eval_criterion(ops_game_ci["mean"], ops_game_ci["ci95_low"], ops_game_ci["ci95_high"], high=450.0),
             "strict_cap_480_ok": ops_game_ci["ci95_high"] <= 480.0,
-            "reduction_vs_v74_pct": round((ops_game_ci["mean"] - V74_BASELINE_GESTURES_PER_GAME) / V74_BASELINE_GESTURES_PER_GAME * 100.0, 1),
         },
         {
             "id": "C1_2_GESTES_TOUR",
@@ -1977,7 +1974,6 @@ def summarize_referentiel_v90_from_db_rows(rows: list[dict[str, Any]]) -> dict[s
             "gestures_per_player_turn": {k: round(float(v), 2) for k, v in ops_player_turn_ci.items() if isinstance(v, (int, float))},
             "fiddliness_ratio": {k: round(float(v), 3) for k, v in fidd_ci.items() if isinstance(v, (int, float))},
             "insect_ops_per_game_with_I": {k: round(float(v), 2) for k, v in ins_ops_ci.items() if isinstance(v, (int, float))},
-            "reduction_vs_v74_pct": round((ops_game_ci["mean"] - V74_BASELINE_GESTURES_PER_GAME) / V74_BASELINE_GESTURES_PER_GAME * 100.0, 1),
             "m11_1_total_violations": tot_m11_1,
             "step5_interrupts": step5_interrupts,
             "blank_strikes_pct": round(blank_pct, 2),
@@ -2155,7 +2151,7 @@ def render_referentiel_v90_markdown_sections(summary: dict[str, Any]) -> list[st
     fidd = a1["fiddliness_ratio"]
     g_pt = (a1.get("gestures_per_player_turn") or v90d.get("gestures_per_player_turn") or {})
     lines.append(
-        f"- **Gestes/partie** : **{g_game['mean']:.1f}** (`[{g_game['ci95_low']:.1f} ; {g_game['ci95_high']:.1f}]`, soit **{a1['reduction_vs_v74_pct']:+.1f} %** vs V7.4 `669`) · **Gestes/tour** : **{g_turn['mean']:.1f}** · **Gestes/joueur/tour** : **{g_pt.get('mean', 0.0):.2f}**."
+        f"- **Gestes/partie** : **{g_game['mean']:.1f}** (`[{g_game['ci95_low']:.1f} ; {g_game['ci95_high']:.1f}]`) · **Gestes/tour** : **{g_turn['mean']:.1f}** · **Gestes/joueur/tour** : **{g_pt.get('mean', 0.0):.2f}**."
     )
     ops_st = v90d.get("phys_ops_by_step_per_game") or {}
     lines.append(
