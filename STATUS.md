@@ -1,22 +1,16 @@
-# STATUS.md — État d'Avancement `amazonia-sim-lab`
+# STATUS.md — État d'avancement `amazonia-sim-lab`
 
-## Statut courant : `SOCLE_V9_0_COEUR_BLANC_FIGE` (Dépôt `V9.0` pur)
+## Statut courant : `COEUR_V9_ETAPE4_SCELLE` (15 décembre 2026)
 
-- **Version active unique** : Cœur `v9.0.0` (`RULES_PRESET_V9_0 = "V9_0"`), `3` à `6` joueurs, `394` assises orientées (`197` paires chirales), `7` tours et `5` étapes.
-- **Noyau & Contrats SSOT scellés** :
-  - `contracts/kernel_locks.sha256` : `engine/rng.py`, `engine/state.py` (`350/384` octets utilisés, `34 >= 32` octets libres, `mem_debt == 0`), `engine/primitives.py`, `engine/core_engine.py`.
-  - `contracts/v9_0_socle_locks.sha256` : `contracts/rules_canon_v9_0.json`, `contracts/physical_and_edge_invariants_v9_0.json` (`18` invariants `INV-01..INV-18`), `contracts/tiles_canon_v9_0.json` (`30` emplacements neutres `COEUR_BLANC_V9_0`), `contracts/tiles_canon_v9_0.schema.json`.
-  - `contracts/reference_trajectories_v9_0.json` : `32` trajectoires témoins figées bit-à-bit (`0` violation `M11.1`).
-  - `data/spec_bundle_v9_0.json` : bundle d'exécution PyPy synchronisé octet pour octet avec les `3` contrats `v9.0`.
-- **Validation qualité (`verify_lot.py`)** : `10/10` portes vertes (verrous SHA-256, AST stateless `engine/effects/`, garde Zéro-API-LLM, cohérence bundle `v9.0`, linter `30` tuiles + audit combinatoire `394` assises, garde lexicale `contracts/termes_retires.json`, `ruff`, `pyright`, `pytest`, fuzzer PyPy `1 000` parties).
+- **Branche `main` refondue et épurée** sur le Cœur définitif d'*Amazonia : Dernier Rempart* (l'ancien socle V9.0 est intégralement archivé sur `origin/archive/socle-v9-0`).
+- **Deux livrables normatifs scellés :**
+  - `docs/sources_v9/livret_regles_coeur.md` (Sections 1 à 7 + 5 règles *Board Game Arena*, zéro sous-clause restrictive d'équilibrage).
+  - `docs/sources_v9/contrat_moteur_coeur.md` (états, invariants, 8 verbes du Cœur + 2 verbes tuiles, automatismes `0 clic`).
+- **Prochaine étape :** Étape 5 — Chantier de conception et d'équilibrage des **30 tuiles** (15 Gardiens à double déclencheur incluant le déclencheur naturel du Gouverneur, 10 Rêves, 5 Nids).
 
-## Capacités d'évaluation actives (`campaigns/` & `run_campaign.py`)
-- **Référentiel d'Évaluation V9.0 (`campaigns/referentiel_v90.py`)** : Double Horizon T7 systématique, échelle `B0 < B1 < B2 <= B3`, postures `B_COURSE` et `B_PREPA`, `5` ablations chirurgicales CRN, `6` sondes causales `V9_S1..V9_S6` et dossier Pré-Chantier Tuiles (`3` déclencheurs *Parade* / *Furtivité* / *Entraide* × `2` places + bilan des `30` frontières `G1..M5`).
-- **Coordination sous paravent (`campaigns/paravent_coordination.py`)** : comparatif apparié CRN des `5` régimes (`A`, `C1_SILO`, `C1_PUBLIC`, `C2`, `B`) et dossiers de parties-témoins jumelles.
-- **Agentivité & Palette (`campaigns/strategic_agency.py`)** : scanner de palette dans l'instant (`delta == 0`) et clusters jumeaux à `7` boussoles stratégiques par siège.
-- **Outillage modulaire Pré-Chantier Tuiles (`campaigns/modular_studies.py` & `modular_analytics.py`)** : protocoles CRN `SOLO_ISOLATED`, `LEAVE_ONE_OUT`, `SOLO_AND_ECOSYSTEM`, `EDGE_2X2`, `SUBSET` et `CUSTOM_VARIANTS` sur les `30` emplacements et `15` frontières.
-- **Site statique (`docs/index.html`)** : coquille légère à deux onglets (*Livret de règles* et *Explorateur de tuiles*).
-
-## Prochaines étapes
-1. Finaliser la fusion de la branche `nettoyage/v9-only` sur `main` (Phase 7).
-2. Exploiter les bilans `V9.0-Blanc` sur les `394` assises orientées pour calibrer et ouvrir le **Chantier des 30 Tuiles V9.0**.
+## Repères étalons certifiés (10 416 parties, 394 tables, 0 défaut)
+- **Découverte** (Face 1 `2-2-2-2-3`, pos. `1-2`) : **64,06 %** étalon (`60,15 %` blanc · `2,86` arrêts BGA/tour)
+- **Normal** (Face 1 `2-2-2-2-3`, pos. `2-3`) : **59,06 %** étalon (`54,83 %` blanc · `3,05` arrêts BGA/tour)
+- **Tendu** (Face 2 `1-1-3-3-3`, pos. `1-2`) : **61,23 %** étalon (`56,11 %` blanc · `2,65` arrêts BGA/tour)
+- **Expert** (Face 2 `1-1-3-3-3`, pos. `2-3`) : **53,79 %** étalon (`47,50 %` blanc · `2,91` arrêts BGA/tour)
+- **15 Gardiens à double déclencheur (6 cases, Normal Étalon)** : **58,74 %** (`10,41` tuiles bâties · `0,72 pt` amplitude Peuples · `3,64` arrêts BGA/tour)

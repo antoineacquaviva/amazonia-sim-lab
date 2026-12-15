@@ -1,45 +1,27 @@
-"""Agents coopératifs muets d'Amazonia : Dernier Rempart V8.0 (PyPy 3.11 stdlib pure)."""
+"""Profils d'equipes simulees (B0..B4, C1..C4, S0..S6) sur le Coeur V9 scelle (100 % stdlib PyPy 3.11)."""
 
 from __future__ import annotations
 
-from bots.bot_b0 import BotB0, choose_b0, play_game_b0
-from bots.bot_b3_rh import BotB3, choose_b3, play_game_b3
-from bots.heuristic_engine import (
-    BotB1,
-    BotB2,
-    BotBCourse,
-    BotBPrepa,
-    choose_b1,
-    choose_b2,
-    choose_b2_open,
-    choose_b_course,
-    choose_b_prepa,
-    play_game_b1,
-    play_game_b2,
-    play_game_b2_open,
-    play_game_b_course,
-    play_game_b_prepa,
+from bots.agents import (
+    AGENT_KINDS,
+    AttentiveCoreAgent,
+    DoctrineCoreAgent,
+    ExpertRolloutCoreAgent,
+    MyopicCoreAgent,
+    evaluate_post_turn_state,
+    make_agent,
+    reconstruct_belief_state,
+    simulate_turn_to_step5,
 )
 
 __all__ = (
-    "BotB0",
-    "BotB1",
-    "BotB2",
-    "BotB3",
-    "BotBCourse",
-    "BotBPrepa",
-    "choose_b0",
-    "choose_b1",
-    "choose_b2",
-    "choose_b2_open",
-    "choose_b3",
-    "choose_b_course",
-    "choose_b_prepa",
-    "play_game_b0",
-    "play_game_b1",
-    "play_game_b2",
-    "play_game_b2_open",
-    "play_game_b3",
-    "play_game_b_course",
-    "play_game_b_prepa",
+    "AGENT_KINDS",
+    "AttentiveCoreAgent",
+    "DoctrineCoreAgent",
+    "ExpertRolloutCoreAgent",
+    "MyopicCoreAgent",
+    "evaluate_post_turn_state",
+    "make_agent",
+    "reconstruct_belief_state",
+    "simulate_turn_to_step5",
 )
