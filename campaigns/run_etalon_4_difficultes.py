@@ -160,7 +160,7 @@ BENCHMARK_ARMS: tuple[BenchmarkArm, ...] = (
 
 
 def _run_arm_slice(
-    task: tuple[BenchmarkArm, int, int, dict[int, int]]
+    task: tuple[BenchmarkArm, int, int, dict[int, int]],
 ) -> list[dict[str, Any]]:
     arm, i0, i1, reps_by_n = task
     cat = (
@@ -432,7 +432,9 @@ def _render_report(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    parser.add_argument(
+        "--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1)
+    )
     parser.add_argument("--fast", action="store_true")
     args = parser.parse_args()
 
@@ -491,7 +493,9 @@ def main() -> None:
     }
     dig_txt = json.dumps(digest_obj, ensure_ascii=False, indent=2) + "\n"
     if len(dig_txt.encode("utf-8")) > 33_000:
-        dig_txt = json.dumps(digest_obj, ensure_ascii=False, separators=(",", ":")) + "\n"
+        dig_txt = (
+            json.dumps(digest_obj, ensure_ascii=False, separators=(",", ":")) + "\n"
+        )
     dig_path = dig_dir / "digest_etalon_4_difficultes.json"
     dig_path.write_text(dig_txt, encoding="utf-8", newline="\n")
 
@@ -504,7 +508,9 @@ def main() -> None:
     shutil.copyfile(md_path, dl_md)
 
     print("=" * 70)
-    print(f"TIR ETALON FINAL TERMINE : {tot_games} parties en {dt_tot:.1f}s (0 defaut).")
+    print(
+        f"TIR ETALON FINAL TERMINE : {tot_games} parties en {dt_tot:.1f}s (0 defaut)."
+    )
     print(f"Digest pret : {dl_dig} ({len(dig_txt.encode('utf-8')) / 1024.0:.1f} Ko)")
     print(f"Rapport     : {dl_md}")
     print("=" * 70)

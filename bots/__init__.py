@@ -1,4 +1,4 @@
-"""Profils d'equipes simulees (B0..B4, C1..C4, S0..S6) sur le Coeur V9 scelle (100 % stdlib PyPy 3.11)."""
+"""Profils d'equipes simulees (B0..B4, occasionnels, C1..C4, S0..S6) sur le Coeur V9 scelle."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from bots.agents import (
     DoctrineCoreAgent,
     ExpertRolloutCoreAgent,
     MyopicCoreAgent,
+    OccasionalCoreAgent,
     evaluate_post_turn_state,
     make_agent,
     reconstruct_belief_state,
@@ -20,6 +21,7 @@ __all__ = (
     "DoctrineCoreAgent",
     "ExpertRolloutCoreAgent",
     "MyopicCoreAgent",
+    "OccasionalCoreAgent",
     "evaluate_post_turn_state",
     "make_agent",
     "reconstruct_belief_state",

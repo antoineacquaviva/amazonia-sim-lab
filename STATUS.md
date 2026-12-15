@@ -14,3 +14,9 @@
 - **Tendu** (Face 2 `1-1-3-3-3`, pos. `1-2`) : **61,23 %** étalon (`56,11 %` blanc · `2,65` arrêts BGA/tour)
 - **Expert** (Face 2 `1-1-3-3-3`, pos. `2-3`) : **53,79 %** étalon (`47,50 %` blanc · `2,91` arrêts BGA/tour)
 - **15 Gardiens à double déclencheur (6 cases, Normal Étalon)** : **58,74 %** (`10,41` tuiles bâties · `0,72 pt` amplitude Peuples · `3,64` arrêts BGA/tour)
+
+## Consolidation pré-Étape 5 (15 décembre 2026)
+- **Branches GitHub nettoyées** : branche unique `main` active + 5 étiquettes d'archive permanentes (`archive-*`).
+- **Hooks modulaires Étape 5 (`engine/tiles.py`)** : 4 fenêtres (`GARDIEN_TRIGGER`, `REVE_ETOUFFE`, `REVE_GLISSE`, `NID_ECLOSION`), effets continus, choix forcés à `0 clic` et Double Horizon au Tour 7.
+- **Bots optimisés (`bots/agents.py`)** : lecture locale des Gardiens, choix de cadence des doubles déclencheurs, accompagnement Rêves/Tambour (*Sommeil du Patron*), échelon `B1_5_OCCASIONNEL`, anticipation `B3/B4` normalisée par arbre et évaluateur universel d'options de tuiles, invariance stricte par Peuple (asymétrie chirale `0,000 pt`).
+- **Référentiel complet 10/10 portes (`campaigns/referentiel.py`) & Banc modulaire A/B (`campaigns/modular_tiles.py`)** opérationnels sur `main`.

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
-from typing import NamedTuple
+from dataclasses import dataclass, field
+from typing import Any, NamedTuple
 
 from engine.assises import (
     ANIMAUX_SAUVAGES,
@@ -150,6 +150,7 @@ class CoreConfig:
     rep_id: int = 0
     difficulty: str = "NORMAL"
     etalon: bool = False
+    continue_after_early_victory: bool = False
     face_override: int | None = None
     start_bull_override: int | None = None
     start_abat_override: int | None = None
@@ -236,7 +237,10 @@ class CoreConfig:
 @dataclass
 class CoreMetrics:
     phys_ops: int = 0
+    phys_ops_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
     bga_pauses: int = 0
+    bga_pre_silence_pauses: int = 0
+    bga_mid_strike_interrupts: int = 0
     _last_actor: int = -1
     oiseau_2dice_choices: int = 0
     oiseau_2dice_diff_tactic: int = 0
@@ -248,18 +252,81 @@ class CoreMetrics:
     traps_stacked: int = 0
     traps_triggered: int = 0
     dr_breaches: int = 0
+    total_strikes: int = 0
+    parades_count: int = 0
+    percees_count: int = 0
+    duel_uses: int = 0
+    tambour_uses: int = 0
+    envol_uses: int = 0
+    patron_draws: int = 0
+    patron_sanctions: int = 0
+    patron_dismantles: int = 0
     tiles_t1_t3: int = 0
     tiles_total: int = 0
     gardien_acts: int = 0
     gardien_turns: int = 0
+    trigger_events_by_type: list[int] = field(default_factory=lambda: [0, 0, 0])
+    gardien_acts_by_trig: list[int] = field(default_factory=lambda: [0, 0, 0])
+    gardien_turns_by_trig: list[int] = field(default_factory=lambda: [0, 0, 0])
+    trees_felled_by_turn: list[int] = field(default_factory=lambda: [0] * 7)
+    tile_built_by_id: dict[str, int] = field(default_factory=dict)
+    tile_acts_by_id: dict[str, int] = field(default_factory=dict)
     reve_etouff: int = 0
     reve_gliss: int = 0
     saboteurs_infiltrated: int = 0
     saboteurs_resolved: int = 0
-    patron_sanctions: int = 0
+    ed_snapshot: dict[str, Any] | None = None
+
+    def add_ops(self, etape_1_5: int, count: int = 1) -> None:
+        if count > 0:
+            self.phys_ops += count
+            self.phys_ops_by_step[etape_1_5 - 1] += count
 
     def clone(self) -> CoreMetrics:
-        return replace(self)
+        return CoreMetrics(
+            phys_ops=self.phys_ops,
+            phys_ops_by_step=list(self.phys_ops_by_step),
+            bga_pauses=self.bga_pauses,
+            bga_pre_silence_pauses=self.bga_pre_silence_pauses,
+            bga_mid_strike_interrupts=self.bga_mid_strike_interrupts,
+            _last_actor=self._last_actor,
+            oiseau_2dice_choices=self.oiseau_2dice_choices,
+            oiseau_2dice_diff_tactic=self.oiseau_2dice_diff_tactic,
+            alt_placed=self.alt_placed,
+            alt_stacked=self.alt_stacked,
+            alt_triggered=self.alt_triggered,
+            traps_laid=self.traps_laid,
+            traps_under_mach=self.traps_under_mach,
+            traps_stacked=self.traps_stacked,
+            traps_triggered=self.traps_triggered,
+            dr_breaches=self.dr_breaches,
+            total_strikes=self.total_strikes,
+            parades_count=self.parades_count,
+            percees_count=self.percees_count,
+            duel_uses=self.duel_uses,
+            tambour_uses=self.tambour_uses,
+            envol_uses=self.envol_uses,
+            patron_draws=self.patron_draws,
+            patron_sanctions=self.patron_sanctions,
+            patron_dismantles=self.patron_dismantles,
+            tiles_t1_t3=self.tiles_t1_t3,
+            tiles_total=self.tiles_total,
+            gardien_acts=self.gardien_acts,
+            gardien_turns=self.gardien_turns,
+            trigger_events_by_type=list(self.trigger_events_by_type),
+            gardien_acts_by_trig=list(self.gardien_acts_by_trig),
+            gardien_turns_by_trig=list(self.gardien_turns_by_trig),
+            trees_felled_by_turn=list(self.trees_felled_by_turn),
+            tile_built_by_id=dict(self.tile_built_by_id),
+            tile_acts_by_id=dict(self.tile_acts_by_id),
+            reve_etouff=self.reve_etouff,
+            reve_gliss=self.reve_gliss,
+            saboteurs_infiltrated=self.saboteurs_infiltrated,
+            saboteurs_resolved=self.saboteurs_resolved,
+            ed_snapshot=dict(self.ed_snapshot)
+            if self.ed_snapshot is not None
+            else None,
+        )
 
     def reset_chain(self) -> None:
         self._last_actor = -1
@@ -284,6 +351,7 @@ class CoreState:
         self.tour: int = 1
         self.etape: int = 1
         self.paravents_ouverts: bool = False
+        self.post_early_victory: bool = False
         self.repousse_applied: bool = False
         self.col_flipped: list[bool] = [False] * TRACK_LEN
         self.arbres: list[list[int]] = [list(cfg.dotation) for _ in range(n)]
@@ -302,7 +370,7 @@ class CoreState:
 
         init_bag = [
             machine_card_code(r, mt)
-            for r in range(n)
+            for r in cfg.ordered_seats()
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
         ] + [CARD_PATRON]
         self.bag: list[int] = shuffle_deterministic(
@@ -347,6 +415,7 @@ class CoreState:
         st = CoreState(self.cfg, _empty=True)
         st.tour, st.etape = self.tour, self.etape
         st.paravents_ouverts = self.paravents_ouverts
+        st.post_early_victory = self.post_early_victory
         st.repousse_applied = self.repousse_applied
         st.col_flipped = list(self.col_flipped)
         st.arbres = [list(r) for r in self.arbres]
@@ -602,6 +671,10 @@ class PlayerObs:
         return self._st.paravents_ouverts or self.open_paravents
 
     @property
+    def post_early_victory(self) -> bool:
+        return self._st.post_early_victory
+
+    @property
     def bag_count(self) -> int:
         return len(self._st.bag)
 
@@ -683,6 +756,22 @@ class PlayerObs:
 
     def gardiens_on_trig(self, trig_1_3: int) -> tuple[int, ...]:
         return tuple(self._st.gardiens_by_trig[trig_1_3 - 1])
+
+    def gardien_bandeau_of(self, g_num: int) -> int | None:
+        for ti, gl in enumerate(self._st.gardiens_by_trig):
+            if g_num in gl:
+                return ti + 1
+        return None
+
+    def continuous_defense_bonus(self, r: int, p: int) -> int:
+        from engine.tiles import query_continuous_defense_bonus
+
+        return query_continuous_defense_bonus(self._st, r, p)
+
+    def continuous_seuil_delta(self, col_1_6: int, r: int, p: int, tac: str) -> int:
+        from engine.tiles import query_continuous_seuil_delta
+
+        return query_continuous_seuil_delta(self._st, col_1_6, r, p, tac)
 
     def active_gardiens_count(self) -> int:
         return sum(len(x) for x in self._st.gardiens_by_trig)
