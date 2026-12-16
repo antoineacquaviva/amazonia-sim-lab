@@ -12,7 +12,6 @@ from engine.assises import (
     FAMILLE_REVE,
     PEUPLE_TO_ID,
     SYNERGY_META,
-    TILE_REPOUSSE_SPEC,
     TRIG_ENTRAIDE,
     TRIG_FURTIVITE,
     TRIG_PARADE,
@@ -490,7 +489,7 @@ def apply_final_repousse(st: CoreState, *, cause: str = CAUSE_TOUR_7) -> GameOve
         quotas = [0] * cfg.n_players
         for sl, st_code in enumerate(st.slot_status):
             if st_code == STATUS_REPOUSSE:
-                motif = TILE_REPOUSSE_SPEC[cfg.frontier_slots[sl]][0]
+                motif = cfg.tile_spec(cfg.frontier_slots[sl]).repousse_motif
                 r_o, r_v = cfg.frontier_rays(sl)
                 quotas[r_o] += 2 if motif == "[2]" else 1
                 if motif == "[1+1]":

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Amazonia : Dernier Rempart — Studio V9 (30 tuiles · 71 profils)</title>
+  <link rel="stylesheet" href="./studio_v9.css">
+</head>
+<body>
+  <header class="site-header no-print">
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="brand-eyebrow">Amazonia : Dernier Rempart · Étape 5 / Passe 3A</div>
+        <h1 class="brand-title">Studio Catalogue &amp; Équilibrage V9</h1>
+      </div>
+      <div class="header-meta" id="header-meta-badges">
+        <span class="meta-pill">SSOT V9.3a</span>
+        <span class="meta-pill" id="meta-counts-pill">30 tuiles · 71 profils · 85 paires</span>
+        <span class="meta-pill meta-pill-accent" id="meta-arb-pill">★ 0/30 verrouillés</span>
+      </div>
+    </div>
+    <nav class="main-nav" aria-label="Navigation principale">
+      <button type="button" class="nav-tab is-active" data-tab="explorer">
+        1. Explorateur des 15 Frontières
+      </button>
+      <button type="button" class="nav-tab" data-tab="simulator">
+        2. Simulateur de Table &amp; Planche A4
+      </button>
+      <button type="button" class="nav-tab" data-tab="workbench">
+        3. Établi d'Arbitrage d'Auteur
+      </button>
+      <button type="button" class="nav-tab" data-tab="livret">
+        4. Livret de règles Cœur V9
+      </button>
+    </nav>
+  </header>
+
+  <main class="main-container">
+    <!-- ONGLET 1 : EXPLORATEUR -->
+    <section id="tab-explorer" class="tab-panel is-active no-print" aria-label="Explorateur des 15 Frontières">
+      <div class="toolbar-card">
+        <div class="filter-row">
+          <div class="filter-group">
+            <span class="filter-label">Lot</span>
+            <div class="chip-bar" id="exp-lot-chips"></div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Peuple</span>
+            <div class="chip-bar" id="exp-peuple-chips"></div>
+          </div>
+          <div class="filter-group" id="exp-peuple-mode-group" hidden>
+            <span class="filter-label">Vue Peuple</span>
+            <div class="segmented" id="exp-peuple-mode">
+              <button type="button" class="seg-btn is-active" data-mode="frontiers">Toutes ses frontières (5)</button>
+              <button type="button" class="seg-btn" data-mode="portrait">Portrait des 5 tuiles gouvernées</button>
+            </div>
+          </div>
+        </div>
+        <div class="filter-row filter-row-secondary">
+          <div class="filter-group">
+            <label class="filter-label" for="exp-famille-select">Famille</label>
+            <select id="exp-famille-select" class="ui-select">
+              <option value="ALL">Toutes familles (30)</option>
+              <option value="GARDIEN">Gardiens (15)</option>
+              <option value="REVE">Rêves (10)</option>
+              <option value="CROISSANCE">Nids / Essaim (5)</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label class="filter-label" for="exp-nature-select">Nature</label>
+            <select id="exp-nature-select" class="ui-select">
+              <option value="ALL">Briques &amp; Twists (71)</option>
+              <option value="BRIQUE">Briques de moteur uniquement</option>
+              <option value="TWIST">Twists singuliers uniquement</option>
+            </select>
+          </div>
+          <div class="filter-group filter-search-group">
+            <label class="filter-label" for="exp-search-input">Recherche plein texte</label>
+            <input id="exp-search-input" class="ui-input" type="search" placeholder="Nom, effet, verbe, mot-clé (ex: Duel, Tambour, Souche, Altérer)...">
+          </div>
+          <div class="filter-actions">
+            <button type="button" id="exp-expand-all-btn" class="ui-btn ui-btn-secondary">
+              Déplier A/B/C côte à côte
+            </button>
+            <button type="button" id="exp-flip-all-btn" class="ui-btn ui-btn-secondary">
+              Tout voir en Verso Repousse
+            </button>
+            <button type="button" id="exp-reset-filters-btn" class="ui-btn ui-btn-ghost">
+              Réinitialiser
+            </button>
+          </div>
+        </div>
+        <div class="explorer-summary-bar" id="exp-summary-bar"></div>
+      </div>
+
+      <div id="exp-content" class="explorer-content"></div>
+    </section>
+
+    <!-- ONGLET 2 : SIMULATEUR DE TABLE & PLANCHE A4 -->
+    <section id="tab-simulator" class="tab-panel" aria-label="Simulateur de Table et Planche A4">
+      <div class="sim-controls-card no-print">
+        <div class="sim-controls-grid">
+          <div class="filter-group">
+            <span class="filter-label">Format (joueurs)</span>
+            <div class="segmented" id="sim-n-players">
+              <button type="button" class="seg-btn" data-n="3">3 J</button>
+              <button type="button" class="seg-btn is-active" data-n="4">4 J</button>
+              <button type="button" class="seg-btn" data-n="5">5 J</button>
+              <button type="button" class="seg-btn" data-n="6">6 J</button>
+            </div>
+          </div>
+          <div class="filter-group sim-assise-group">
+            <label class="filter-label" for="sim-assise-select">Assise parmi les 394 tables orientées</label>
+            <select id="sim-assise-select" class="ui-select"></select>
+          </div>
+          <div class="filter-group">
+            <label class="filter-label" for="sim-diff-select">Difficulté</label>
+            <select id="sim-diff-select" class="ui-select"></select>
+          </div>
+          <div class="sim-action-buttons">
+            <button type="button" id="sim-mirror-btn" class="ui-btn ui-btn-secondary">
+              Inverser en table miroir
+            </button>
+            <button type="button" id="sim-apply-favs-btn" class="ui-btn ui-btn-secondary">
+              Charger les ★ coups de cœur
+            </button>
+          </div>
+        </div>
+
+        <div class="sim-circle-builder" id="sim-circle-builder"></div>
+      </div>
+
+      <div class="sim-workspace no-print">
+        <div class="sim-wheel-panel">
+          <div class="panel-head">
+            <h2>Roue de la Forêt &amp; Frontières actives</h2>
+            <span class="panel-sub" id="sim-table-badge"></span>
+          </div>
+          <div class="wheel-svg-wrap" id="sim-wheel-svg-wrap"></div>
+          <div class="sim-tiles-header">
+            <h3>Sélection des profils sur les <span id="sim-slot-count">8</span> emplacements</h3>
+            <span class="panel-hint">Initialisé sur votre ★ Coup de cœur verrouillé (sinon A)</span>
+          </div>
+          <div class="sim-active-slots-grid" id="sim-active-slots-grid"></div>
+        </div>
+
+        <aside class="sim-diag-panel">
+          <div class="panel-head">
+            <h2>Diagnostic structurel instantané</h2>
+            <span class="panel-sub" id="sim-diag-assise-meta"></span>
+          </div>
+          <div id="sim-diagnostics-body" class="diag-blocks"></div>
+
+          <div class="print-box">
+            <h3>Planche d'Impression Prototype (A4)</h3>
+            <div class="print-controls">
+              <div class="segmented" id="sim-print-scope">
+                <button type="button" class="seg-btn is-active" data-scope="table">Table active (2×N tuiles)</button>
+                <button type="button" class="seg-btn" data-scope="catalog">Catalogue complet (30 tuiles)</button>
+              </div>
+              <button type="button" id="sim-print-btn" class="ui-btn ui-btn-primary">
+                Imprimer la planche prototype (A4)
+              </button>
+            </div>
+            <p class="print-note">
+              Mise en page A4 dédiée : chaque tuile imprime sa Grande Carte Joueur, sa Mini-Tuile Recto et sa Mini-Tuile Verso Repousse prêtes à découper.
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      <!-- PLANCHE A4 DEDIEE A L'IMPRESSION (et aperçu compact repliable) -->
+      <div class="print-preview-bar no-print">
+        <button type="button" id="sim-toggle-print-preview" class="ui-btn ui-btn-ghost">
+          Afficher / masquer l'aperçu de la planche A4 à l'écran
+        </button>
+      </div>
+      <div id="print-sheet-mount" class="print-sheet is-screen-hidden"></div>
+    </section>
+
+    <!-- ONGLET 3 : ETABLI D'ARBITRAGE D'AUTEUR -->
+    <section id="tab-workbench" class="tab-panel no-print" aria-label="Établi d'Arbitrage d'Auteur">
+      <div class="toolbar-card workbench-toolbar">
+        <div class="wb-top-row">
+          <div>
+            <h2>Établi d'Arbitrage d'Auteur</h2>
+            <p class="panel-sub">Sauvegarde automatique locale (<code>localStorage</code>) : verrouillez un coup de cœur par tuile, marquez les profils ouverts ou écartés et annotez vos choix.</p>
+          </div>
+          <div class="wb-actions">
+            <button type="button" id="wb-copy-gemini-btn" class="ui-btn ui-btn-primary">
+              Copier mes arbitrages pour Gemini
+            </button>
+            <button type="button" id="wb-export-json-btn" class="ui-btn ui-btn-secondary">
+              Exporter JSON
+            </button>
+            <label class="ui-btn ui-btn-secondary file-upload-btn">
+              Importer JSON
+              <input type="file" id="wb-import-json-input" accept=".json,application/json" hidden>
+            </label>
+            <button type="button" id="wb-reset-btn" class="ui-btn ui-btn-danger-ghost">
+              Réinitialiser
+            </button>
+          </div>
+        </div>
+        <div class="wb-status-row">
+          <div class="wb-stats" id="wb-stats"></div>
+          <div class="wb-filter-group">
+            <label class="filter-label" for="wb-filter-select">Afficher</label>
+            <select id="wb-filter-select" class="ui-select">
+              <option value="ALL">Toutes les 30 tuiles</option>
+              <option value="ALERTS">Alertes (tous profils écartés)</option>
+              <option value="LOCKED">Tuiles avec ★ verrouillé</option>
+              <option value="UNLOCKED">Tuiles sans ★ verrouillé</option>
+              <option value="LOT_1">Lot 1 — Le Cœur Animal</option>
+              <option value="LOT_2">Lot 2 — Terre &amp; Rêves</option>
+              <option value="LOT_3">Lot 3 — Ciel &amp; Onirisme</option>
+              <option value="LOT_4">Lot 4 — Les Frontières de l'Essaim</option>
+            </select>
+          </div>
+        </div>
+        <div id="wb-feedback" class="wb-feedback" hidden></div>
+        <div id="wb-clipboard-fallback" class="wb-clipboard-fallback" hidden>
+          <div class="wb-fallback-head">
+            <strong>Récapitulatif Markdown généré (prêt à copier) :</strong>
+            <button type="button" id="wb-close-fallback-btn" class="ui-btn ui-btn-ghost">Fermer</button>
+          </div>
+          <textarea id="wb-fallback-text" class="ui-textarea" rows="8" readonly></textarea>
+        </div>
+      </div>
+
+      <div id="wb-content" class="wb-content"></div>
+    </section>
+
+    <!-- ONGLET 4 : LIVRET DE REGLES -->
+    <section id="tab-livret" class="tab-panel no-print" aria-label="Livret de règles du Cœur V9">
+      <div class="livret-layout">
+        <aside class="livret-toc-card">
+          <h2>Sommaire du Livret</h2>
+          <nav id="livret-toc" class="livret-toc"></nav>
+        </aside>
+        <article id="livret-body" class="livret-article"></article>
+      </div>
+    </section>
+  </main>
+
+  <script src="./data/studio_bundle_v9.js"></script>
+  <script src="./studio_v9.js"></script>
+</body>
+</html>

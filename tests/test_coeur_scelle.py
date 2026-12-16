@@ -202,6 +202,8 @@ def test_bot_hierarchy_and_rollout_agent() -> None:
 def test_modular_tile_hooks_and_double_horizon() -> None:
     from engine import (
         CAUSE_EVEIL_FORET,
+        CAUSE_SOMMEIL_AND_EVEIL,
+        CAUSE_SOMMEIL_PATRON,
         CAUSE_TOUR_7,
         WINDOW_REVE_ETOUFFE,
         WINDOW_REVE_GLISSE,
@@ -273,9 +275,13 @@ def test_modular_tile_hooks_and_double_horizon() -> None:
     st.slot_status[sl_g13] = STATUS_REPOUSSE
     go_t7 = play_game(st, AttentiveCoreAgent(), check_invariants=True)
     assert go_t7.cause_fin == CAUSE_TOUR_7 and go_t7.tour_fin == 7
-    if st.metrics.ed_snapshot is not None:
-        assert st.metrics.ed_snapshot["cause_fin"] == CAUSE_EVEIL_FORET
-        assert int(st.metrics.ed_snapshot["tour_fin"]) <= 6
+    assert st.metrics.ed_snapshot is not None
+    assert st.metrics.ed_snapshot["cause_fin"] in (
+        CAUSE_EVEIL_FORET,
+        CAUSE_SOMMEIL_PATRON,
+        CAUSE_SOMMEIL_AND_EVEIL,
+    )
+    assert int(st.metrics.ed_snapshot["tour_fin"]) <= 6
     assert sum(st.metrics.phys_ops_by_step) == st.metrics.phys_ops
 
 

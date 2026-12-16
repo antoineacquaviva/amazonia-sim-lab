@@ -20,7 +20,6 @@ from engine import (
     TAC_AU_LOIN,
     TAC_DEVANT,
     TAC_SUR_PLACE,
-    TILE_REPOUSSE_SPEC,
     TRACK_LEN,
     TRIG_ENTRAIDE,
     TRIG_FURTIVITE,
@@ -529,7 +528,7 @@ class AttentiveCoreAgent:
         defs_f = obs.defenders_on_frontier(sl)
         tid = obs.cfg.frontier_slots[sl]
         fam, gov, _num = SYNERGY_META[tid]
-        motif_b = 0.18 if TILE_REPOUSSE_SPEC[tid][0] in ("[2]", "[1+1]") else 0.08
+        motif_b = 0.18 if obs.cfg.tile_spec(tid).repousse_motif in ("[2]", "[1+1]") else 0.08
         has_eff = obs.cfg.tile_spec(tid).effect_kind != "NEUTRE"
 
         if fam == FAMILLE_CROISSANCE:
@@ -1131,7 +1130,11 @@ class AttentiveCoreAgent:
                 tid_g = obs.cfg.frontier_slots[sl_g]
                 g_num = SYNERGY_META[tid_g][2]
                 has_eff = obs.cfg.tile_spec(tid_g).effect_kind != "NEUTRE"
-                arrows = 2 if TILE_REPOUSSE_SPEC[tid_g][0] in ("[2]", "[1+1]") else 1
+                arrows = (
+                    2
+                    if obs.cfg.tile_spec(tid_g).repousse_motif in ("[2]", "[1+1]")
+                    else 1
+                )
                 if (
                     not obs.post_early_victory
                     and obs.cfg.nb_animaux >= 1
@@ -1164,7 +1167,11 @@ class AttentiveCoreAgent:
             elif act == "ENRACINER_NID":
                 sl_n = int(opt[1])
                 tid_n = obs.cfg.frontier_slots[sl_n]
-                arrows_n = 2 if TILE_REPOUSSE_SPEC[tid_n][0] in ("[2]", "[1+1]") else 1
+                arrows_n = (
+                    2
+                    if obs.cfg.tile_spec(tid_n).repousse_motif in ("[2]", "[1+1]")
+                    else 1
+                )
                 if obs.tour >= 6 or obs.essaim_reserve == 0:
                     sc = 4.8 + 0.5 * arrows_n
                 elif obs.tour == 5 and obs.essaim_reserve <= 1:
@@ -1599,7 +1606,7 @@ def evaluate_post_turn_state(st: CoreState) -> float:
     quotas = [0] * cfg.n_players
     for sl, st_code in enumerate(st.slot_status):
         if st_code == STATUS_REPOUSSE:
-            motif = TILE_REPOUSSE_SPEC[cfg.frontier_slots[sl]][0]
+            motif = cfg.tile_spec(cfg.frontier_slots[sl]).repousse_motif
             r_o, r_v = cfg.frontier_rays(sl)
             quotas[r_o] += 2 if motif == "[2]" else 1
             if motif == "[1+1]":

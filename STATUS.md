@@ -1,12 +1,20 @@
 # STATUS.md — État d'avancement `amazonia-sim-lab`
 
-## Statut courant : `COEUR_V9_ETAPE4_SCELLE` (15 décembre 2026)
+## Statut courant : `ETAPE5_PASSE_3A_STUDIO_SCELLE` (16 décembre 2026)
+
+- **Passe 3A livrée :**
+  - **Alignement officiel (`engine/`, `bots/`) :** noms des 30 tuiles (`LOCKED_TILE_NAMES`), doubles bandeaux des 15 Gardiens (`LOCKED_GARDIEN_TRIGGERS`, bilan `10 PARADE / 9 FURTIVITE / 11 ENTRAIDE`, accueil sans collision sur les 197 tables), répartition des flèches de *Repousse* (`TILE_REPOUSSE_SPEC` : `2×[1], 2×[1+1], 1×[2]` par Gouverneur) et lecture dynamique via `TileSpec.repousse_motif`.
+  - **Catalogue SSOT (`contracts/tiles_candidates_v9.json`, `schema_version: "9.3a"`) :** 4 Lots, 15 frontières, **30 tuiles et 71 profils candidats** (`85` paires 2×2), avec traçabilité dans `docs/sources_v9/fichier_pont_temps_3a_studio.md`.
+  - **Compilateur & Studio visuel (`scripts/build_studio_v9.py`, `docs/`) :** bundle déterministe `docs/data/studio_bundle_v9.js` et application statique 4 onglets (Explorateur des 15 Frontières, Simulateur 394 tables & Planche A4, Établi d'Arbitrage d'Auteur `localStorage`, Livret Cœur V9), 100 % vanilla compatible `file://` et GitHub Pages.
+  - **Portique (`verify_lot.py`, `tests/test_studio_catalog_v9.py`) :** 7/7 portes vertes.
+- **Prochaine étape :** **Passe 3B** — implémentation des 71 handlers d'effets dans `engine/tiles.py`, heuristiques bots (`bots/agents.py`) et scanner d'équilibrage vers `data/studio_metrics_v9.json`.
+
+## Socle scellé Cœur V9 (15 décembre 2026)
 
 - **Branche `main` refondue et épurée** sur le Cœur définitif d'*Amazonia : Dernier Rempart* (l'ancien socle V9.0 est intégralement archivé sur `origin/archive/socle-v9-0`).
-- **Deux livrables normatifs scellés :**
+- **Deux livrables normatifs scellés (intouchables) :**
   - `docs/sources_v9/livret_regles_coeur.md` (Sections 1 à 7 + 5 règles *Board Game Arena*, zéro sous-clause restrictive d'équilibrage).
   - `docs/sources_v9/contrat_moteur_coeur.md` (états, invariants, 8 verbes du Cœur + 2 verbes tuiles, automatismes `0 clic`).
-- **Prochaine étape :** Étape 5 — Chantier de conception et d'équilibrage des **30 tuiles** (15 Gardiens à double déclencheur incluant le déclencheur naturel du Gouverneur, 10 Rêves, 5 Nids).
 
 ## Repères étalons certifiés (10 416 parties, 394 tables, 0 défaut)
 - **Découverte** (Face 1 `2-2-2-2-3`, pos. `1-2`) : **64,06 %** étalon (`60,15 %` blanc · `2,86` arrêts BGA/tour)

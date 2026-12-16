@@ -1,0 +1,1610 @@
+{
+  "schema_version": "9.3a",
+  "updated_at": "2026-12-16",
+  "scanner_protocol": {
+    "solo_background": "ETALON_DUAL15",
+    "frontier_pairs_count": 85
+  },
+  "lots": [
+    {
+      "lot": 1,
+      "title": "Le Cœur Animal",
+      "subtitle": "Frontières 1 à 3 · 6 Gardiens · 14 profils",
+      "frontier_ids": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "lot": 2,
+      "title": "Terre & Rêves",
+      "subtitle": "Frontières 4 à 7 · 4 Gardiens + 4 Rêves · 18 profils",
+      "frontier_ids": [
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "lot": 3,
+      "title": "Ciel & Onirisme",
+      "subtitle": "Frontières 8 à 10 · 2 Gardiens + 4 Rêves · 17 profils",
+      "frontier_ids": [
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "lot": 4,
+      "title": "Les Frontières de l'Essaim",
+      "subtitle": "Frontières 11 à 15 · 3 Gardiens + 2 Rêves + 5 Nids · 22 profils",
+      "frontier_ids": [
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "frontiers": [
+    {
+      "frontier_id": 1,
+      "lot": 1,
+      "peuples": [
+        "M",
+        "R"
+      ],
+      "pair_key": "M_R",
+      "tile_ids": [
+        "G1",
+        "G2"
+      ]
+    },
+    {
+      "frontier_id": 2,
+      "lot": 1,
+      "peuples": [
+        "M",
+        "O"
+      ],
+      "pair_key": "M_O",
+      "tile_ids": [
+        "G3",
+        "G4"
+      ]
+    },
+    {
+      "frontier_id": 3,
+      "lot": 1,
+      "peuples": [
+        "R",
+        "O"
+      ],
+      "pair_key": "R_O",
+      "tile_ids": [
+        "G5",
+        "G6"
+      ]
+    },
+    {
+      "frontier_id": 4,
+      "lot": 2,
+      "peuples": [
+        "M",
+        "H"
+      ],
+      "pair_key": "M_H",
+      "tile_ids": [
+        "G7",
+        "R3"
+      ]
+    },
+    {
+      "frontier_id": 5,
+      "lot": 2,
+      "peuples": [
+        "M",
+        "E"
+      ],
+      "pair_key": "M_E",
+      "tile_ids": [
+        "G8",
+        "R7"
+      ]
+    },
+    {
+      "frontier_id": 6,
+      "lot": 2,
+      "peuples": [
+        "R",
+        "H"
+      ],
+      "pair_key": "R_H",
+      "tile_ids": [
+        "G9",
+        "R4"
+      ]
+    },
+    {
+      "frontier_id": 7,
+      "lot": 2,
+      "peuples": [
+        "R",
+        "E"
+      ],
+      "pair_key": "R_E",
+      "tile_ids": [
+        "G10",
+        "R8"
+      ]
+    },
+    {
+      "frontier_id": 8,
+      "lot": 3,
+      "peuples": [
+        "O",
+        "H"
+      ],
+      "pair_key": "O_H",
+      "tile_ids": [
+        "G11",
+        "R5"
+      ]
+    },
+    {
+      "frontier_id": 9,
+      "lot": 3,
+      "peuples": [
+        "O",
+        "E"
+      ],
+      "pair_key": "O_E",
+      "tile_ids": [
+        "G12",
+        "R9"
+      ]
+    },
+    {
+      "frontier_id": 10,
+      "lot": 3,
+      "peuples": [
+        "H",
+        "E"
+      ],
+      "pair_key": "H_E",
+      "tile_ids": [
+        "R1",
+        "R2"
+      ]
+    },
+    {
+      "frontier_id": 11,
+      "lot": 4,
+      "peuples": [
+        "M",
+        "I"
+      ],
+      "pair_key": "M_I",
+      "tile_ids": [
+        "G13",
+        "M1"
+      ]
+    },
+    {
+      "frontier_id": 12,
+      "lot": 4,
+      "peuples": [
+        "R",
+        "I"
+      ],
+      "pair_key": "R_I",
+      "tile_ids": [
+        "G14",
+        "M2"
+      ]
+    },
+    {
+      "frontier_id": 13,
+      "lot": 4,
+      "peuples": [
+        "O",
+        "I"
+      ],
+      "pair_key": "O_I",
+      "tile_ids": [
+        "G15",
+        "M3"
+      ]
+    },
+    {
+      "frontier_id": 14,
+      "lot": 4,
+      "peuples": [
+        "H",
+        "I"
+      ],
+      "pair_key": "H_I",
+      "tile_ids": [
+        "R6",
+        "M4"
+      ]
+    },
+    {
+      "frontier_id": 15,
+      "lot": 4,
+      "peuples": [
+        "E",
+        "I"
+      ],
+      "pair_key": "E_I",
+      "tile_ids": [
+        "R10",
+        "M5"
+      ]
+    }
+  ],
+  "tiles": [
+    {
+      "tile_id": "G1",
+      "frontier_id": 1,
+      "lot": 1,
+      "famille": "GARDIEN",
+      "gouverneur": "M",
+      "voisin": "R",
+      "name": "Le Jaguar",
+      "repousse_motif": "[1]",
+      "triggers": [
+        "PARADE",
+        "FURTIVITE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G1_A_DETTE_DE_SANG",
+          "title": "Dette de sang",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Duel en affût : change 1 Percée en Parade",
+          "rule_text": "À chaque activation du Jaguar, vous pouvez poser le Duel de votre réserve sur sa Grande Carte : le fauve est à l'affût. Tant que le Duel s'y trouve, dès qu'une machine devrait infliger une Percée sur l'un des 2 rayons de cette frontière face à une parcelle défendue par au moins 1 Défenseur, remettez le Duel en réserve et traitez ce combat comme une Parade (qui ne déclenche aucun Gardien).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G1_B_RODEUR_INVISIBLE",
+          "title": "Rôdeur invisible dans les fourrés",
+          "nature": "TWIST",
+          "window_tag": "SAC",
+          "is_continuous": false,
+          "bag_compatible": true,
+          "active_in_repousse": false,
+          "mini_summary": "Glissé au sac : Étouffe 1 machine au tirage",
+          "rule_text": "À chaque activation du Jaguar, vous pouvez glisser sa Mini-Tuile dans le sac : piochée secrètement sans dé à l'Étape 1, elle bondit à l'Engagement (Étape 4.A) pour Étouffer 1 jeton Machine visant le piocheur ou l'un de ses 2 voisins, puis revient au choix des Mammifères Active sur son bandeau ou en Repousse sur sa frontière.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G2",
+      "frontier_id": 1,
+      "lot": 1,
+      "famille": "GARDIEN",
+      "gouverneur": "R",
+      "voisin": "M",
+      "name": "Le Caïman noir",
+      "repousse_motif": "[1]",
+      "triggers": [
+        "FURTIVITE",
+        "PARADE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G2_A_MACHOIRE_EAUX_NOIRES",
+          "title": "La Mâchoire des eaux noires",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Emprisonne 1 jeton Machine hors du sac",
+          "rule_text": "Lorsqu'une machine déclenche le Caïman noir, s'il ne retient encore aucun jeton et que le jeton de cette machine est visible sur La Piste des Tactiques (en cours d'activation ou encore en attente), gardez ce jeton Machine prisonnier sur sa Grande Carte hors du sac (rendu au sac s'il est Démonté ou Enraciné).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G2_B_TRAINE_JUSQU_A_L_ANTRE",
+          "title": "Traîné jusqu'à l'antre",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Fait Reculer jusqu'à votre Piège derrière",
+          "rule_text": "Lorsqu'une machine déclenche le Caïman noir, regardez derrière elle vers la bordure : si au moins une parcelle y porte l'un de vos Pièges, faites Reculer cette machine jusqu'à la plus proche de ces parcelles (le Piège reste tendu sous elle).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G3",
+      "frontier_id": 2,
+      "lot": 1,
+      "famille": "GARDIEN",
+      "gouverneur": "M",
+      "voisin": "O",
+      "name": "L'Atèle",
+      "repousse_motif": "[1+1]",
+      "triggers": [
+        "PARADE",
+        "ENTRAIDE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G3_A_DE_CIME_EN_CIME",
+          "title": "De cime en cime",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "1 Défenseur voltige au même rang sans vide",
+          "rule_text": "À chaque activation de l'Atèle, choisissez 1 Défenseur présent en forêt, vôtre ou allié (avec le Duel s'il s'y trouve) : il voltige de parcelle latéralement voisine en parcelle latéralement voisine, aussi loin que vous le voulez autour de la table, toujours au même rang et sans franchir aucune parcelle vide.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G3_B_LES_LONGS_BRAS",
+          "title": "Les Longs Bras",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Duel à cheval : +1 défense sur 2 parcelles",
+          "rule_text": "À chaque activation de l'Atèle, prenez le Duel dans votre réserve et posez-le à cheval sur cette frontière, entre deux parcelles boisées latéralement voisines : jusqu'au Ménage, il ajoute +1 en défense à tous les combats livrés sur ces deux parcelles.",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "G3_C_CRI_ALERTE_CANOPEE",
+          "title": "Cri d'alerte de la canopée",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Déclenche 1 autre Gardien sur autre bandeau",
+          "rule_text": "À chaque activation de l'Atèle, déclenchez immédiatement l'effet d'1 autre Gardien actif situé sur un autre bandeau de La Piste des Gardiens (un seul rebond sans réaction supplémentaire).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G4",
+      "frontier_id": 2,
+      "lot": 1,
+      "famille": "GARDIEN",
+      "gouverneur": "O",
+      "voisin": "M",
+      "name": "La Harpie féroce",
+      "repousse_motif": "[1]",
+      "triggers": [
+        "ENTRAIDE",
+        "PARADE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G4_A_SERRE_DU_SECOND_DE",
+          "title": "La Serre du second dé",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Réassigne 1 machine via le 2nd dé Oiseau",
+          "rule_text": "À l'ouverture des paravents, posez sur sa Grande Carte le dé écarté par les Oiseaux. À chaque activation de la Harpie féroce, vous pouvez dépenser ce dé : choisissez 1 jeton Machine non encore activé et envoyez-le sur la case indiquée par ce dé (à l'Étape 3, remplacez simplement son dé par celui-ci) ; s'il atterrit sur une case déjà résolue, il est Étouffé.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G4_B_SERRES_GRANDS_ARBRES",
+          "title": "Serres des grands arbres",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "1 Arbre couché : Étouffe 1 engin en attente",
+          "rule_text": "À chaque activation de la Harpie féroce, vous pouvez coucher volontairement 1 Arbre debout en Souche sur sa frontière pour Étouffer immédiatement 1 jeton Machine encore en attente sur La Piste des Tactiques et visant l'un de ces 2 rayons.",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "G4_C_LE_PIQUE",
+          "title": "Le Piqué",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Pose 1 Défenseur Oiseau sur une machine",
+          "rule_text": "À chaque activation de la Harpie féroce, posez 1 Défenseur Oiseau disponible de votre main sur la parcelle d'une machine de votre choix, sur n'importe quel rayon.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G5",
+      "frontier_id": 3,
+      "lot": 1,
+      "famille": "GARDIEN",
+      "gouverneur": "R",
+      "voisin": "O",
+      "name": "L'Iguane vert",
+      "repousse_motif": "[1+1]",
+      "triggers": [
+        "FURTIVITE",
+        "ENTRAIDE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G5_A_LE_PERCHOIR",
+          "title": "Le Perchoir",
+          "nature": "TWIST",
+          "window_tag": "POSE_MUETTE",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Emplacement libre = perchoir qui plonge",
+          "rule_text": "Tant que l'Iguane vert est actif, l'emplacement vide qu'il laisse sur sa frontière sert de perchoir : pendant la Pose muette, 1 Défenseur peut y être posé comme sur une tuile À construire, et le nettoyage de l'Étape 3 l'y laisse. À l'activation de l'Iguane vert, ce guetteur plonge sur une parcelle boisée de votre choix de sa frontière (s'il n'a pas plongé, il rentre en main au Ménage).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G5_B_GUETTEUR_PLONGE_PIEGE_RESTE",
+          "title": "Le Guetteur plonge, le Piège reste",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Relève 1 Défenseur : pose 1 Piège à la place",
+          "rule_text": "À chaque activation de l'Iguane vert, vous pouvez Tendre un Piège sans attendre l'Accalmie : rendez à son propriétaire 1 Défenseur, vôtre ou allié, présent sur n'importe quelle parcelle boisée, et posez à sa place l'un de vos 2 Pièges (pris en réserve ou déplacé d'une autre parcelle).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G6",
+      "frontier_id": 3,
+      "lot": 1,
+      "famille": "GARDIEN",
+      "gouverneur": "O",
+      "voisin": "R",
+      "name": "Le Toucan toco",
+      "repousse_motif": "[1+1]",
+      "triggers": [
+        "ENTRAIDE",
+        "FURTIVITE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G6_A_LA_MENACE_ANNONCEE",
+          "title": "La Menace annoncée",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Annonce à découvert la prochaine pioche",
+          "rule_text": "À chaque activation du Toucan toco, choisissez un joueur qui n'a aucun palet annoncé, piochez 1 palet dans le sac et posez-le à découvert devant lui : à la prochaine Étape 1, ce palet constituera sa pioche (il le résout normalement et n'a plus qu'à lancer son dé derrière son paravent).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G6_B_LE_CRI_QUI_DETOURNE",
+          "title": "Le Cri qui détourne",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Décale de ±1 case 1 machine non activée",
+          "rule_text": "À chaque activation du Toucan toco, déplacez d'1 case vers la gauche ou vers la droite 1 jeton Machine non encore activé (à l'Étape 3, tournez simplement son dé d'1 point), sans pouvoir rejoindre une case déjà résolue.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G7",
+      "frontier_id": 4,
+      "lot": 2,
+      "famille": "GARDIEN",
+      "gouverneur": "M",
+      "voisin": "H",
+      "name": "Le Tapir",
+      "repousse_motif": "[2]",
+      "triggers": [
+        "PARADE",
+        "ENTRAIDE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G7_A_JARDINIER_DES_CENDRES",
+          "title": "Le Jardinier des cendres",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Met 1 Souche à l'abri (= 1 Arbre final)",
+          "rule_text": "À chaque activation du Tapir, prélevez 1 Souche sur une parcelle boisée de sa frontière comptant au moins 2 palets (sans jamais vider la parcelle) et posez-la à l'abri sur sa Grande Carte (perdue dans la boîte uniquement s'il est Démonté) ; au Décompte final (Tapir Actif ou en Repousse), chaque Souche ainsi préservée compte directement pour 1 Arbre debout ajouté au score de l'équipe.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G7_B_COUCHE_SUR_LA_SOUCHE",
+          "title": "Couché sur la souche",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Défenseur couché protège 1 Souche intacte",
+          "rule_text": "À chaque activation du Tapir, vous pouvez coucher 1 Défenseur Mammifère disponible de votre main sur une Souche de l'un des 2 rayons de sa frontière : tant qu'il y est couché, il ne combat pas, reste en place après un combat, et cette Souche ne peut pas être retirée (même par une Coupe rase). À chaque Ménage, choisissez s'il reste couché ou rentre en main.",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "G7_C_LE_SENTIER_DES_REVES",
+          "title": "Le Sentier des Rêves",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Fait Glisser d'1 case 1 Rêve actif vide",
+          "rule_text": "À chaque activation du Tapir, faites Glisser d'1 case vers la gauche 1 Rêve actif de votre choix ne portant aucun Défenseur.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R3",
+      "frontier_id": 4,
+      "lot": 2,
+      "famille": "REVE",
+      "gouverneur": "H",
+      "voisin": "M",
+      "name": "Le Rêve de la Guerrière",
+      "repousse_motif": "[1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R3_A_ELLE_FAIT_FACE",
+          "title": "Elle fait face",
+          "nature": "TWIST",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "N'Étouffe pas ; +1 défense par pion dessus",
+          "rule_text": "Ce Rêve n'Étouffe jamais. Sur sa case, résolvez les machines avant lui : à chacun de leurs combats, sur n'importe quel rayon, ajoutez à la défense +1 par Défenseur présent sur ce Rêve (un Défenseur Mammifère peut y être posé avec le Duel, qui compte alors lui aussi pour +1). Quand il ne reste plus aucun jeton Machine sur sa case, la Guerrière agit et Glisse.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R3_B_LA_CHARGE_APRES_LE_SONGE",
+          "title": "La Charge après le songe",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Clôture : déploie ses Défenseurs en forêt",
+          "rule_text": "Quand ce Rêve agit, à sa Clôture, au lieu de rentrer en main, chacun de ses Défenseurs est déployé sur une parcelle boisée de votre choix de sa frontière (en joignant le Duel s'il est en réserve à un Défenseur Mammifère).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G8",
+      "frontier_id": 5,
+      "lot": 2,
+      "famille": "GARDIEN",
+      "gouverneur": "M",
+      "voisin": "E",
+      "name": "Le Boto",
+      "repousse_motif": "[1]",
+      "triggers": [
+        "PARADE",
+        "FURTIVITE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G8_A_LA_FORCE_EN_TROP",
+          "title": "La Force en trop",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Surplus Parade ou pions quittés : Altère",
+          "rule_text": "À chaque activation du Boto, la force restée inutile devient mirage : après une Parade, comptez les points de défense au-delà du Seuil ; après un recul (Furtivité), comptez les Défenseurs présents sur la parcelle que la machine vient de quitter. Altérez cette machine d'autant d'anneaux.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G8_B_LE_FAUX_JETON",
+          "title": "Le Faux Jeton",
+          "nature": "TWIST",
+          "window_tag": "SAC",
+          "is_continuous": false,
+          "bag_compatible": true,
+          "active_in_repousse": false,
+          "mini_summary": "Glissé au sac : faux tirage Altérant 1 engin",
+          "rule_text": "À chaque activation du Boto, vous pouvez glisser sa Mini-Tuile dans le sac. Le joueur qui la pioche la garde secrète derrière son paravent avec son dé, à la place d'un jeton Machine, et la pose à l'Étape 4 sur la case indiquée : aucune machine ne s'active pour elle. Quand l'Assaut atteint cette case, Altérez 1 machine de votre choix, puis reposez le Boto sur une case libre de l'un de ses 2 bandeaux (s'il n'en reste aucune, il est Démonté).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R7",
+      "frontier_id": 5,
+      "lot": 2,
+      "famille": "REVE",
+      "gouverneur": "E",
+      "voisin": "M",
+      "name": "Le Gardien aux Pas Inversés",
+      "repousse_motif": "[1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R7_A_LA_FORET_A_L_ENVERS",
+          "title": "La Forêt à l'envers",
+          "nature": "TWIST",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : engins sur sa case Reculent",
+          "rule_text": "Tant que ce Rêve est actif, même sans Défenseur, toute machine activée sur sa case prend sa tactique à rebours : à son Pas 2, elle Recule d'autant de parcelles boisées qu'elle aurait dû Avancer, puis attaque sa parcelle au Seuil de sa tactique (ce recul ne déclenche Furtivité qu'une fois l'activation terminée).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R7_B_COLLIERS_D_EMPREINTES",
+          "title": "Les Colliers d'empreintes",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Engins Altérés Reculent sans perdre anneau",
+          "rule_text": "Quand ce Rêve agit, toutes les machines Altérées de la forêt Reculent d'1 parcelle boisée sans perdre leur anneau.",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "R7_C_SILLAGE_MACHINES_ENVOUTEES",
+          "title": "Sillage des machines envoûtées",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Quand il Étouffe : Glisse d'1 case",
+          "rule_text": "Quand ce Rêve Étouffe un jeton Machine, faites-le également Glisser d'1 case vers la gauche (en sautant par-dessus toute case déjà occupée par un autre Rêve).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G9",
+      "frontier_id": 6,
+      "lot": 2,
+      "famille": "GARDIEN",
+      "gouverneur": "R",
+      "voisin": "H",
+      "name": "L'Anaconda vert",
+      "repousse_motif": "[1+1]",
+      "triggers": [
+        "FURTIVITE",
+        "ENTRAIDE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G9_A_L_ETREINTE_LENTE",
+          "title": "L'Étreinte lente",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "1 Piège bloque 1 jeton Machine 1 tour",
+          "rule_text": "À chaque activation de l'Anaconda vert, vous pouvez enrouler 1 Piège de votre réserve autour d'un jeton Machine non encore activé sur La Piste des Tactiques (à l'Étape 3, posez d'abord ce jeton sur la case de son dé). Un jeton étreint ne s'active pas ; au Ménage, reprenez le Piège en réserve et laissez le jeton visible sur sa case pour le tour suivant.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G9_B_SERPENT_SOUS_LE_SONGE",
+          "title": "Le Serpent sous le songe",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "1 Piège sur 1 Rêve vaut 1 Défenseur",
+          "rule_text": "À chaque activation de l'Anaconda vert, vous pouvez poser 1 Piège de votre réserve sur une place libre d'un Rêve actif : jusqu'à la Clôture de ce Rêve, ce Piège y compte comme 1 Défenseur Reptile, puis retourne en réserve.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R4",
+      "frontier_id": 6,
+      "lot": 2,
+      "famille": "REVE",
+      "gouverneur": "H",
+      "voisin": "R",
+      "name": "Le Rêve de l'Activiste",
+      "repousse_motif": "[1+1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R4_A_L_ALERTE_PUBLIQUE",
+          "title": "L'Alerte publique",
+          "nature": "TWIST",
+          "window_tag": "POSE_MUETTE",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Défendu en vague 1 : ouvre les paravents",
+          "rule_text": "Si ce Rêve porte au moins 1 Défenseur à la fin de la 1re vague de la Pose muette, ouvrez aussitôt tous les paravents (toujours en silence) : la 2e vague se joue à découvert.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R4_B_LA_CHAINE_HUMAINE",
+          "title": "La Chaîne humaine",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : bloque avant Défenseur",
+          "rule_text": "Tant que ce Rêve est actif, même sans Défenseur, aucune machine des 2 rayons de sa frontière ne peut Avancer jusqu'à une parcelle portant au moins 1 Défenseur, ni la dépasser : elle s'arrête juste avant et attaque la parcelle où elle se trouve.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G10",
+      "frontier_id": 7,
+      "lot": 2,
+      "famille": "GARDIEN",
+      "gouverneur": "R",
+      "voisin": "E",
+      "name": "La Matamata",
+      "repousse_motif": "[2]",
+      "triggers": [
+        "FURTIVITE",
+        "PARADE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G10_A_ANNEAU_SOUS_LES_FEUILLES",
+          "title": "L'Anneau sous les feuilles",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Pose 1 Altération embusquée sur 1 parcelle",
+          "rule_text": "À chaque activation de la Matamata, vous pouvez poser 1 anneau d'Altération de la réserve des Entités sur une parcelle boisée de sa frontière : la première machine qui termine son Pas 2 sur cette parcelle n'attaque pas et reçoit cet anneau autour d'elle (les anneaux encore au sol retournent en réserve si la Matamata quitte La Piste des Gardiens).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G10_B_TAS_DE_FEUILLES_MORTES",
+          "title": "Un tas de feuilles mortes",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Camoufle 1 parcelle boisée en parcelle vide",
+          "rule_text": "À l'activation de la Matamata, vous pouvez poser sa Mini-Tuile sur une parcelle boisée sans machine de sa frontière : tant qu'elle y reste (jusqu'à son Enracinement), les machines traitent cette parcelle comme une parcelle vide (elles la sautent, ne l'attaquent jamais et ne la comptent pas comme Dernier Rempart ; elle est Démontée s'il ne reste plus d'autre parcelle boisée sur ce rayon).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R8",
+      "frontier_id": 7,
+      "lot": 2,
+      "famille": "REVE",
+      "gouverneur": "E",
+      "voisin": "R",
+      "name": "La Mère des Eaux Noires",
+      "repousse_motif": "[1+1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R8_A_LE_REFLET_DES_PIEGES",
+          "title": "Le Reflet des Pièges",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : Pièges reflétés en face",
+          "rule_text": "Tant que ce Rêve est actif, même sans Défenseur, chaque Piège posé sur l'un des 2 rayons de sa frontière se reflète sur la parcelle boisée latéralement voisine de l'autre rayon : une machine qui s'arrête sur ce reflet est piégée normalement (attaque annulée, Recul, et remise du Piège en réserve).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R8_B_SOMNOLENCE_EAUX_STAGNANTES",
+          "title": "Somnolence des eaux stagnantes",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Déplace Le Patron devant E/R pour Glisser 2",
+          "rule_text": "À chaque résolution de ce Rêve, si Le Patron surveille un rayon de la table, vous pouvez le déplacer devant le rayon des Entités ou des Reptiles pour faire Glisser ce Rêve de 2 cases vers la gauche.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G11",
+      "frontier_id": 8,
+      "lot": 3,
+      "famille": "GARDIEN",
+      "gouverneur": "O",
+      "voisin": "H",
+      "name": "L'Ara rouge",
+      "repousse_motif": "[1+1]",
+      "triggers": [
+        "ENTRAIDE",
+        "PARADE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G11_A_VOIX_AUX_CENT_VISAGES",
+          "title": "Voix aux cent visages",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Copie l'effet d'1 tuile sur sa frontière",
+          "rule_text": "À chaque activation de l'Ara rouge, choisissez 1 autre tuile active sur La Piste des Gardiens ou sur La Piste des Tactiques dotée d'un effet ponctuel d'activation ou de résolution (hors effet lui faisant quitter sa case) et appliquez son texte en prenant la frontière de l'Ara rouge comme périmètre (avec au besoin les accessoires du Peuple imité).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G11_B_LA_VOIX_DU_PATRON",
+          "title": "La Voix du Patron",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Prend et place Le Patron devant 1 rayon",
+          "rule_text": "À chaque activation de l'Ara rouge, vous pouvez prendre Le Patron (devant un rayon ou dans le sac) et le placer devant le rayon de votre choix.",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "G11_C_VOLEE_VERS_LES_SONGES",
+          "title": "Volée vers les songes",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Envoie 1 Défenseur des 3 rayons sur 1 Rêve",
+          "rule_text": "À chaque activation de l'Ara rouge, déplacez 1 Défenseur présent en forêt sur l'un des 3 rayons centrés sur les Oiseaux vers une place libre d'un Rêve actif non encore résolu ce tour-ci.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R5",
+      "frontier_id": 8,
+      "lot": 3,
+      "famille": "REVE",
+      "gouverneur": "H",
+      "voisin": "O",
+      "name": "Le Rêve de la Cheffe",
+      "repousse_motif": "[1+1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R5_A_LE_GRAND_CONSEIL",
+          "title": "Le Grand Conseil",
+          "nature": "TWIST",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "1 pion/Peuple ; Glisse par pion + Entraide",
+          "rule_text": "Ce Rêve accueille jusqu'à autant de Défenseurs que de Peuples autour de la table (1 seul par Peuple). Il n'Étouffe jamais : quand il agit, il Glisse d'1 case par Défenseur présent, et à sa Clôture, si au moins 2 Peuples y siègent, Entraide se déclenche pour chacun d'eux.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R5_B_ELLE_VOIT_TOUTES_FRONTIERES",
+          "title": "Elle voit toutes les frontières",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "À 2 Défenseurs : bâtit 1 tuile de la table",
+          "rule_text": "Quand ce Rêve agit avec 2 Défenseurs, bâtissez aussitôt 1 tuile À construire de votre choix, n'importe où sur la table, comme si ces 2 Défenseurs s'y trouvaient à l'Étape 3.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G12",
+      "frontier_id": 9,
+      "lot": 3,
+      "famille": "GARDIEN",
+      "gouverneur": "O",
+      "voisin": "E",
+      "name": "L'Ibijau",
+      "repousse_motif": "[2]",
+      "triggers": [
+        "ENTRAIDE",
+        "FURTIVITE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G12_A_UN_SEUL_CRI_DANS_LA_NUIT",
+          "title": "Un seul cri dans la nuit",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Altère toute sa frontière puis Enracine",
+          "rule_text": "À l'activation de l'Ibijau, vous pouvez pousser son unique cri : Altérez 1 fois chaque machine des 2 rayons de sa frontière (dans l'ordre de votre choix), puis Enracinez aussitôt l'Ibijau.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G12_B_L_OEIL_ENTROUVERT",
+          "title": "L'Œil entrouvert",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": true,
+          "mini_summary": "Recule 1 engin sur Souche ; actif en Repousse",
+          "rule_text": "À chaque activation de l'Ibijau, faites Reculer 1 machine de votre choix (n'importe où en forêt) dont la parcelle porte au moins 1 Souche ; même Enraciné en Repousse, l'Ibijau continue de se déclencher sur Furtivité (sur les 2 rayons de sa frontière).",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "G12_C_COMPLAINTE_LUNE_PALE",
+          "title": "Complainte de la lune pâle",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Glisse d'1 case 1 Rêve actif (saute Rêve)",
+          "rule_text": "À chaque activation de l'Ibijau, faites Glisser d'1 case vers la gauche 1 Rêve actif (en sautant par-dessus toute case déjà occupée par un autre Rêve).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R9",
+      "frontier_id": 9,
+      "lot": 3,
+      "famille": "REVE",
+      "gouverneur": "E",
+      "voisin": "O",
+      "name": "Le Siffleur des Brumes",
+      "repousse_motif": "[1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R9_A_IL_SIFFLE_GARDIEN_REPOND",
+          "title": "Il siffle, un Gardien répond",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Déclenche aussitôt 1 Gardien actif au choix",
+          "rule_text": "Quand ce Rêve agit, déclenchez aussitôt 1 Gardien actif de votre choix (si son texte vise la machine qui vient d'être bloquée ou de Reculer, désignez à la place n'importe quelle machine de sa frontière).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R9_B_CHASSE_CROISE",
+          "title": "Chassé-croisé",
+          "nature": "TWIST",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Échange les places des 2 engins d'1 rayon",
+          "rule_text": "Quand ce Rêve agit, choisissez un rayon : ses 2 machines échangent leurs places (simple repositionnement sans déclencher Furtivité).",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "R9_C_BRUME_HAUTES_BRANCHES",
+          "title": "Brume des hautes branches",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Étouffe (+Altère si E/O) à 1 Défenseur",
+          "rule_text": "Même défendu par 1 seul Défenseur, lorsqu'au moins 1 jeton Machine occupe sa case, ce Rêve doit Étouffer 1 jeton Machine (et Altère cette machine si ce Défenseur appartient aux Entités ou aux Oiseaux).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R1",
+      "frontier_id": 10,
+      "lot": 3,
+      "famille": "REVE",
+      "gouverneur": "H",
+      "voisin": "E",
+      "name": "Le Rêve du Chamane",
+      "repousse_motif": "[1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R1_A_LA_TRANSE",
+          "title": "La Transe",
+          "nature": "TWIST",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tambour en fin d'Assaut : Glisse tout Rêve",
+          "rule_text": "Posé sur le Chamane, le Tambour ne le fait pas Glisser immédiatement d'1 case supplémentaire : il y résonne jusqu'à la fin de l'Assaut. Une fois la case 6 résolue, faites Glisser d'1 case chaque Rêve actif (en commençant par le plus à gauche), puis remettez le Tambour en réserve.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R1_B_L_ESPRIT_EMPORTE",
+          "title": "L'Esprit emporté",
+          "nature": "TWIST",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Garde 1 engin Altéré hors piste sur carte",
+          "rule_text": "Quand ce Rêve agit, vous pouvez poser sur sa Grande Carte la figurine d'1 machine Altérée (avec ses anneaux, 1 seule machine à la fois) : tant qu'elle s'y trouve, son jeton est remis directement dans le sac sans rien activer quand l'Assaut l'atteint. Quand le Chamane s'Enracine ou est Démonté, reposez-la (toujours Altérée) sur la parcelle boisée de son rayon la plus proche de la bordure.",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "R1_C_RESONANCE_TROIS_ANNEAUX",
+          "title": "Résonance des trois anneaux",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : Tambour -> Altère 1 engin H/E",
+          "rule_text": "Chaque fois que le pion Tambour fait Glisser un Rêve actif (ce Rêve ou un autre), Altérez immédiatement 1 machine présente sur le rayon des Humains ou des Entités.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R2",
+      "frontier_id": 10,
+      "lot": 3,
+      "famille": "REVE",
+      "gouverneur": "E",
+      "voisin": "H",
+      "name": "L'Aïeule d'Écorce",
+      "repousse_motif": "[2]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R2_A_LA_MEMOIRE_DES_SONGES",
+          "title": "La Mémoire des songes",
+          "nature": "TWIST",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Adopte le texte d'1 Rêve déjà en Repousse",
+          "rule_text": "Chaque fois que l'Aïeule d'Écorce agit, glissez d'abord sa Grande Carte sous celle d'un Rêve déjà en Repousse de votre choix : elle en porte et applique le texte comme si c'était le sien jusqu'à sa prochaine résolution.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R2_B_CARCASSES_ENVOUTEES",
+          "title": "Les Carcasses envoûtées",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : engin Altéré bloque l'autre",
+          "rule_text": "Tant que ce Rêve est actif, même sans Défenseur, toute machine Altérée barre son rayon : l'autre machine de ce rayon ne peut ni Avancer jusqu'à sa parcelle, ni la dépasser (elle s'arrête juste avant et attaque sa parcelle).",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "R2_C_DOUBLE_ECHO_DU_TAMBOUR",
+          "title": "Double écho du Tambour",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : Tambour Glisse de 2 (saute)",
+          "rule_text": "Tant que ce Rêve est actif, le pion Tambour fait Glisser le Rêve qu'il occupe de 2 cases vers la gauche au lieu d'1 (en sautant par-dessus toute case déjà occupée par un autre Rêve).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G13",
+      "frontier_id": 11,
+      "lot": 4,
+      "famille": "GARDIEN",
+      "gouverneur": "M",
+      "voisin": "I",
+      "name": "Le Tamanoir",
+      "repousse_motif": "[1+1]",
+      "triggers": [
+        "PARADE",
+        "ENTRAIDE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G13_A_UN_COUP_DE_LANGUE",
+          "title": "Un coup de langue",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Rappelle k Insectes -> Recule 1 engin de k",
+          "rule_text": "À chaque activation du Tamanoir, choisissez 1 machine sur sa frontière, puis remettez en réserve autant d'Insectes présents n'importe où en forêt que vous le voulez : faites Reculer cette machine d'1 parcelle boisée par Insecte avalé.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G13_B_EVENTRER_LE_NID",
+          "title": "Éventrer le Nid",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Démonte 1 Nid : Pond toute la réserve dessus",
+          "rule_text": "À chaque activation du Tamanoir, vous pouvez Démonter 1 Nid actif de votre choix pour Pondre aussitôt tous les Insectes de la réserve sur la parcelle qu'il occupait.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "M1",
+      "frontier_id": 11,
+      "lot": 4,
+      "famille": "CROISSANCE",
+      "gouverneur": "I",
+      "voisin": "M",
+      "name": "La Termitière-Cathédrale",
+      "repousse_motif": "[1+1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "M1_A_LE_VERROU_D_ARGILE",
+          "title": "Le Verrou d'argile",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : bloque les machines sur place",
+          "rule_text": "Tant que ce Nid est actif, aucune machine ne peut quitter ni dépasser sa parcelle : toute machine déjà dessus n'Avance plus, et toute machine qui devrait aller plus loin s'arrête sur sa parcelle et y livre combat au Seuil de sa tactique.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "M1_B_LA_TOUR_DE_GUET",
+          "title": "La Tour de guet",
+          "nature": "TWIST",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : défend parcelles voisines",
+          "rule_text": "Tant que ce Nid est actif, toutes les pièces alliées présentes sur sa parcelle (Défenseurs, Duel et Insectes) défendent aussi les parcelles boisées voisines (devant, derrière et latérales) comme si elles s'y trouvaient (après le combat, Défenseurs et Duel rentrent normalement, et les Insectes dépensés sont pris d'abord sur la parcelle attaquée).",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "M1_C_REMPART_D_ARGILE_ROUGE",
+          "title": "Rempart d'argile rouge",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : Insectes épargnés en Parade",
+          "rule_text": "Tant que ce Nid est actif, lors d'une Parade sur sa parcelle (ou sur sa parcelle boisée latéralement voisine), les Insectes présents comptent normalement en défense mais aucun Insecte n'est dépensé vers la réserve.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G14",
+      "frontier_id": 12,
+      "lot": 4,
+      "famille": "GARDIEN",
+      "gouverneur": "R",
+      "voisin": "I",
+      "name": "Le Téju",
+      "repousse_motif": "[1]",
+      "triggers": [
+        "FURTIVITE",
+        "ENTRAIDE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G14_A_FOUISSEUR_DE_GALERIES",
+          "title": "Fouisseur de galeries",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "1 Insecte sur case 1..6 : -1 Seuil au suivant",
+          "rule_text": "À chaque activation du Téju, posez 1 Insecte (pris en forêt sur sa frontière ou en réserve) sur une case (1 à 6) de La Piste des Tactiques : la prochaine machine qui s'active sur cette case voit son Seuil d'attaque réduit de 1 (minimum 1), puis rend cet Insecte en réserve.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G14_B_NIDIFICATION_TERRIERS",
+          "title": "Nidification dans les terriers",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Pond 2 Insectes sous la machine déclencheuse",
+          "rule_text": "Lorsqu'une machine déclenche le Téju, Pondez immédiatement 2 Insectes sur la parcelle boisée de cette machine.",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "G14_C_DES_OEUFS_DANS_LA_TERMITIERE",
+          "title": "Des œufs dans la termitière",
+          "nature": "TWIST",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Couve sous 1 Nid actif et partage son sort",
+          "rule_text": "À l'activation du Téju, vous pouvez glisser sa Mini-Tuile sous un Nid actif : il y couve sans plus se déclencher et partage le sort de ce Nid (s'il est Enraciné, le Téju l'est aussi ; s'il est Démonté, le Téju l'est aussi).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "M2",
+      "frontier_id": 12,
+      "lot": 4,
+      "famille": "CROISSANCE",
+      "gouverneur": "I",
+      "voisin": "R",
+      "name": "Le Bivouac des Légionnaires",
+      "repousse_motif": "[1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "M2_A_LA_FOSSE_GROUILLANTE",
+          "title": "La Fosse grouillante",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : 2 Insectes = 1 Piège",
+          "rule_text": "Tant que ce Nid est actif, sur les 2 rayons de sa frontière, 2 Insectes réunis sur une même parcelle forment une fosse : toute machine qui s'y arrête au Pas 2 est piégée comme par un Piège (attaque annulée, la machine Recule, et 2 de ces Insectes retournent en réserve).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "M2_B_LA_MAREE_EN_MARCHE",
+          "title": "La Marée en marche",
+          "nature": "BRIQUE",
+          "window_tag": "NID_ECLOSION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Éclosion : Nid migre avec tous ses Insectes",
+          "rule_text": "À l'Éclosion, avant de Pondre, vous pouvez déplacer ce Nid sur une parcelle boisée adjacente sans autre Nid (vers le cœur, vers la bordure ou latéralement) en emmenant avec lui tous les Insectes de sa parcelle.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "G15",
+      "frontier_id": 13,
+      "lot": 4,
+      "famille": "GARDIEN",
+      "gouverneur": "O",
+      "voisin": "I",
+      "name": "Le Colibri",
+      "repousse_motif": "[1]",
+      "triggers": [
+        "ENTRAIDE",
+        "PARADE"
+      ],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "G15_A_LE_POLLEN",
+          "title": "Le Pollen",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Pose 1 Insecte sur 1 Gardien : +1 effet futur",
+          "rule_text": "À chaque activation du Colibri, prenez 1 Insecte en réserve et posez-le sur un autre Gardien actif de La Piste des Gardiens : au prochain déclenchement de ce Gardien, remettez tous ses Insectes en réserve pour appliquer son effet 1 fois supplémentaire par Insecte.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "G15_B_VOL_STATIONNAIRE",
+          "title": "Vol stationnaire d'un bandeau à l'autre",
+          "nature": "BRIQUE",
+          "window_tag": "ACTIVATION_BANDEAU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Pond sur 3 rayons O, puis change de bandeau",
+          "rule_text": "À chaque activation du Colibri, Pondez 1 Insecte sur une parcelle boisée de l'un des 3 rayons centrés sur les Oiseaux, puis déplacez le Colibri sur une case libre de son autre bandeau autorisé (s'il y en a une).",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "M3",
+      "frontier_id": 13,
+      "lot": 4,
+      "famille": "CROISSANCE",
+      "gouverneur": "I",
+      "voisin": "O",
+      "name": "Le Guêpier des Hautes Cimes",
+      "repousse_motif": "[1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "M3_A_LE_NID_TOMBE",
+          "title": "Le Nid tombe",
+          "nature": "BRIQUE",
+          "window_tag": "CONTINU",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Embuscade : annule, Recule, Démonter le Nid",
+          "rule_text": "Quand une machine termine son Pas 2 sur la parcelle du Guêpier, son attaque est annulée, elle Recule d'1 parcelle boisée, et le Guêpier est Démonté (les Insectes présents restent sur la parcelle).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "M3_B_CHARGER_OU_TIRER",
+          "title": "Charger ou tirer",
+          "nature": "BRIQUE",
+          "window_tag": "NID_ECLOSION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Pond dessus ou projette ses Insectes partout",
+          "rule_text": "À l'Éclosion, choisissez : Pondez 1 Insecte sur la parcelle du Guêpier pour le charger, ou projetez tous les Insectes qui s'y trouvent sur une seule autre parcelle boisée, n'importe où sur la table.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R6",
+      "frontier_id": 14,
+      "lot": 4,
+      "famille": "REVE",
+      "gouverneur": "H",
+      "voisin": "I",
+      "name": "Le Rêve de la Petite Fille",
+      "repousse_motif": "[2]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R6_A_LES_PETITES_MAINS",
+          "title": "Les Petites Mains",
+          "nature": "BRIQUE",
+          "window_tag": "DECOMPTE_FINAL",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": true,
+          "mini_summary": "Repousse : +1 Arbre par Insecte sur Souche",
+          "rule_text": "Au Décompte final, si ce Rêve est en Repousse, chaque Insecte encore présent en forêt retourne 1 Souche de sa parcelle en Arbre debout (en plus des flèches de Repousse).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R6_B_ENCORE_UNE_MINUTE",
+          "title": "Encore une minute",
+          "nature": "TWIST",
+          "window_tag": "FIN_TOUR_7",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Fin Tour 7 : ultime Accalmie Enraciner",
+          "rule_text": "Si ce Rêve est encore actif à la fin du Tour 7, jouez une ultime Accalmie avant le Décompte final : chaque joueur peut y Enraciner 1 tuile active qu'il gouverne, même un Rêve, en reprenant comme d'habitude 1 Défenseur présent sur l'un des 2 rayons de sa frontière.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "M4",
+      "frontier_id": 14,
+      "lot": 4,
+      "famille": "CROISSANCE",
+      "gouverneur": "I",
+      "voisin": "H",
+      "name": "La Ruche des Mélipones",
+      "repousse_motif": "[2]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "M4_A_ELLES_PORTENT_LES_SONGES",
+          "title": "Elles portent les songes",
+          "nature": "BRIQUE",
+          "window_tag": "NID_ECLOSION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Éclosion : 1 Insecte Défenseur sur 1 Rêve",
+          "rule_text": "À l'Éclosion, ce Nid peut Pondre 1 Insecte sur une place libre d'un Rêve actif au lieu de la forêt : cet Insecte y compte comme 1 Défenseur Insecte, puis retourne en réserve à la Clôture de ce Rêve.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "M4_B_MIEL_DES_SONGES_PROFONDS",
+          "title": "Miel des songes profonds",
+          "nature": "TWIST",
+          "window_tag": "DECOMPTE_FINAL",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": true,
+          "mini_summary": "Repousse + ≥3 Insectes : compte pour Sommeil",
+          "rule_text": "Lors du Bilan, si ce Nid est en Repousse et qu'au moins 3 Insectes sont présents en forêt, ce Nid compte comme un Rêve en Repousse pour déclencher Le Sommeil du Patron.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "R10",
+      "frontier_id": 15,
+      "lot": 4,
+      "famille": "REVE",
+      "gouverneur": "E",
+      "voisin": "I",
+      "name": "Le Tisseur de Lucioles",
+      "repousse_motif": "[1+1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "R10_A_FIL_DE_FEUX_FOLLETS",
+          "title": "Fil de feux follets",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Rend 1-2 Insectes : Glisse d'1 ou 2 cases",
+          "rule_text": "À chaque résolution de ce Rêve (même lorsqu'il Étouffe une machine), vous pouvez remettre en réserve 1 ou 2 Insectes présents en forêt sur sa frontière pour faire Glisser ce Rêve d'autant de cases vers la gauche (en sautant par-dessus tout autre Rêve).",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "R10_B_DES_LUCIOLES_DANS_LE_MOTEUR",
+          "title": "Des lucioles dans le moteur",
+          "nature": "BRIQUE",
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Rend 1 Insecte sous engin pour l'Altérer",
+          "rule_text": "Quand ce Rêve agit, pour chaque machine dont la parcelle porte au moins 1 Insecte, remettez 1 de ces Insectes en réserve et Altérez cette machine.",
+          "metrics": null
+        }
+      ]
+    },
+    {
+      "tile_id": "M5",
+      "frontier_id": 15,
+      "lot": 4,
+      "famille": "CROISSANCE",
+      "gouverneur": "I",
+      "voisin": "E",
+      "name": "Les Jardins des Coupe-Feuilles",
+      "repousse_motif": "[1+1]",
+      "triggers": [],
+      "profiles": [
+        {
+          "profile_id": "A",
+          "effect_key": "M5_A_COUPER_POUR_CULTIVER",
+          "title": "Couper pour cultiver",
+          "nature": "BRIQUE",
+          "window_tag": "NID_ECLOSION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Couche k Arbres sur sa parcelle -> Pond k",
+          "rule_text": "À l'Éclosion, vous pouvez retourner en Souches autant d'Arbres debout que vous le voulez sur la parcelle de ce Nid pour Pondre 1 Insecte supplémentaire par Arbre ainsi coupé, sur n'importe quelles parcelles boisées du même rayon.",
+          "metrics": null
+        },
+        {
+          "profile_id": "B",
+          "effect_key": "M5_B_MYCELIUM_DES_SONGES",
+          "title": "Mycélium des songes",
+          "nature": "BRIQUE",
+          "window_tag": "NID_ECLOSION",
+          "is_continuous": false,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "1 Insecte sur case 1..6 : Rêve Glisse +1",
+          "rule_text": "À l'Éclosion, au lieu de Pondre en forêt, vous pouvez poser 1 Insecte (pris en réserve ou sur sa frontière) sur une case (1 à 6) de La Piste des Tactiques : dès qu'un Rêve actif entre sur cette case ou s'y résout, remettez cet Insecte en réserve pour le faire Glisser d'1 case supplémentaire vers la gauche (en sautant par-dessus tout autre Rêve).",
+          "metrics": null
+        }
+      ]
+    }
+  ]
+}

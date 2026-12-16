@@ -10,15 +10,13 @@ from engine.assises import (
     ANIMAUX_SAUVAGES,
     FAMILLE_GARDIEN,
     FAMILLE_REVE,
+    LOCKED_GARDIEN_TRIGGERS,
     MATRICE_PAIRES,
     NATURAL_TRIGGER_BY_PEUPLE,
     PEUPLES_ONIRIQUES,
     PRIO_FAMILIES,
     SYNERGY_META,
     TILE_REPOUSSE_SPEC,
-    TRIG_ENTRAIDE,
-    TRIG_FURTIVITE,
-    TRIG_PARADE,
 )
 from engine.rng import SRC_MACHINE_SHUFFLE, shuffle_deterministic
 
@@ -107,30 +105,19 @@ def unpack_saboteur_card(card: int) -> tuple[int, int]:
     return idx // 2, idx % 2
 
 
-def _default_second_trigger(gov: str, vois: str, num: int) -> int:
-    t_gov = NATURAL_TRIGGER_BY_PEUPLE[gov]
-    if vois in NATURAL_TRIGGER_BY_PEUPLE:
-        return NATURAL_TRIGGER_BY_PEUPLE[vois]
-    others = tuple(
-        t for t in (TRIG_PARADE, TRIG_FURTIVITE, TRIG_ENTRAIDE) if t != t_gov
-    )
-    return others[num % 2]
-
-
 def build_catalog(
     mode: str = "BLANC", *, dual_gardiens: bool = False
 ) -> dict[str, TileSpec]:
     assert mode in ("BLANC", "ETALON")
     eff = "ETALON" if mode == "ETALON" else "NEUTRE"
     cat: dict[str, TileSpec] = {}
-    for tid, (fam, gov, num) in SYNERGY_META.items():
+    for tid, (fam, gov, _num) in SYNERGY_META.items():
         motif, _g, vois = TILE_REPOUSSE_SPEC[tid]
         if fam == FAMILLE_GARDIEN:
-            t1 = NATURAL_TRIGGER_BY_PEUPLE[gov]
-            trigs = (
-                (t1, _default_second_trigger(gov, vois, num))
+            trigs: tuple[int, ...] = (
+                LOCKED_GARDIEN_TRIGGERS[tid]
                 if dual_gardiens
-                else (t1,)
+                else (NATURAL_TRIGGER_BY_PEUPLE[gov],)
             )
         else:
             trigs = ()
