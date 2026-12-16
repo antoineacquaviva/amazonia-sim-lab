@@ -453,6 +453,20 @@
     );
   }
 
+  function fmtSigned(v, suf) {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+    const num = Number(v);
+    return (num > 0 ? "+" : "") + String(v) + (suf || "");
+  }
+
+  function signClass(v) {
+    if (v === null || v === undefined || Number.isNaN(Number(v))) return "";
+    const num = Number(v);
+    if (num > 0) return " is-pos";
+    if (num < 0) return " is-neg";
+    return "";
+  }
+
   function renderMetricsCartouche(prof) {
     if (!prof.metrics) {
       return (
@@ -470,31 +484,89 @@
     const fmt = function (v, suf) {
       return v === null || v === undefined ? "—" : String(v) + (suf || "");
     };
+    const ciTxt = Array.isArray(m.ci95)
+      ? "[" + fmtSigned(m.ci95[0], "") + " ; " + fmtSigned(m.ci95[1], "") + "]"
+      : fmt(m.ci95, "");
+    const partnerTxt = m.best_partner_profile ? String(m.best_partner_profile) : "—";
     return (
       '<div class="metrics-cartouche"><div class="metrics-grid">' +
-      '<div class="metric-item"><span>Delta Étalon</span><strong>' +
-      escapeHtml(fmt(m.delta_vs_etalon_pct, " %")) +
+      '<div class="metric-item"><span>Δ vs Étalon</span><strong class="' +
+      signClass(m.delta_vs_etalon_pct) +
+      '">' +
+      escapeHtml(fmtSigned(m.delta_vs_etalon_pct, " %")) +
       "</strong></div>" +
       '<div class="metric-item"><span>IC 95 %</span><strong>' +
-      escapeHtml(Array.isArray(m.ci95) ? m.ci95.join(" .. ") : fmt(m.ci95, "")) +
+      escapeHtml(ciTxt) +
       "</strong></div>" +
-      '<div class="metric-item"><span>Taux bâti</span><strong>' +
+      '<div class="metric-item"><span>Bâtie</span><strong>' +
       escapeHtml(fmt(m.built_rate, " %")) +
       "</strong></div>" +
-      '<div class="metric-item"><span>Act. / partie</span><strong>' +
+      '<div class="metric-item"><span>Act./partie</span><strong>' +
       escapeHtml(fmt(m.acts_per_game, "")) +
       "</strong></div>" +
-      '<div class="metric-item"><span>Delta BGA/t</span><strong>' +
-      escapeHtml(fmt(m.delta_bga_pt, "")) +
+      '<div class="metric-item"><span>Δ BGA/t</span><strong class="' +
+      signClass(m.delta_bga_pt) +
+      '">' +
+      escapeHtml(fmtSigned(m.delta_bga_pt, "")) +
       "</strong></div>" +
-      '<div class="metric-item"><span>Meilleur binôme</span><strong>' +
-      escapeHtml(fmt(m.best_partner_profile, "")) +
+      '<div class="metric-item"><span>Meilleur duo</span><strong>' +
+      escapeHtml(partnerTxt) +
       "</strong></div>" +
-      '<div class="metric-item"><span>Synergie 2×2</span><strong>' +
-      escapeHtml(fmt(m.synergy_2x2_pct, " %")) +
+      '<div class="metric-item"><span>Synergie 2×2</span><strong class="' +
+      signClass(m.synergy_2x2_pct) +
+      '">' +
+      escapeHtml(fmtSigned(m.synergy_2x2_pct, " %")) +
       "</strong></div>" +
       "</div></div>"
     );
+  }
+
+  function renderFrontierDuelsMatrix(fr) {
+    const dm = fr && fr.duels_matrix;
+    if (!dm || !dm.cells || !Array.isArray(dm.p0_ids) || !Array.isArray(dm.p1_ids)) {
+      return "";
+    }
+    let out =
+      '<div class="frontier-duel-matrix">' +
+      '<div class="duel-matrix-head">Matrice de synergie 2×2 (' +
+      escapeHtml(dm.t0) +
+      " × " +
+      escapeHtml(dm.t1) +
+      " — Δ duo vs Étalon &amp; interaction pure)</div>" +
+      '<table class="duel-matrix-table"><thead><tr><th>' +
+      escapeHtml(dm.t0) +
+      " \\ " +
+      escapeHtml(dm.t1) +
+      "</th>";
+    dm.p1_ids.forEach(function (p1) {
+      out += "<th>" + escapeHtml(dm.t1 + ":" + p1) + "</th>";
+    });
+    out += "</tr></thead><tbody>";
+    dm.p0_ids.forEach(function (p0) {
+      out += "<tr><th>" + escapeHtml(dm.t0 + ":" + p0) + "</th>";
+      dm.p1_ids.forEach(function (p1) {
+        const c = dm.cells[p0 + "|" + p1];
+        if (!c) {
+          out += "<td>—</td>";
+          return;
+        }
+        const dCls = Number(c.delta_both_pct) >= 0 ? "duel-pos" : "duel-neg";
+        out +=
+          '<td><div class="duel-cell">' +
+          '<span class="duel-delta ' +
+          dCls +
+          '">' +
+          escapeHtml(fmtSigned(c.delta_both_pct, " %")) +
+          "</span>" +
+          '<span class="duel-syn">syn ' +
+          escapeHtml(fmtSigned(c.synergy_2x2_pct, " %")) +
+          "</span>" +
+          "</div></td>";
+      });
+      out += "</tr>";
+    });
+    out += "</tbody></table></div>";
+    return out;
   }
 
   function renderArbButtonsHtml(tileId, profileId) {
@@ -920,6 +992,7 @@
           totalPairs +
           " paires 2×2</span>" +
           "</div>" +
+          renderFrontierDuelsMatrix(fr) +
           '<div class="frontier-grid' +
           (singleCol ? " single-col" : "") +
           '">' +

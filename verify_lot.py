@@ -1,10 +1,11 @@
-"""Portique local de qualite d'amazonia-sim-lab (Coeur V9 scelle & Passe 3A Studio)."""
+"""Portique local de qualite d'amazonia-sim-lab (Coeur V9 scelle & Passe 3B Moteur/Studio)."""
 
 from __future__ import annotations
 
 import ast
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -91,6 +92,8 @@ def verify_studio_catalog_and_bundle() -> None:
         TRIG_FURTIVITE,
         TRIG_PARADE,
         CoreConfig,
+        list_registered_effect_kinds,
+        load_candidates_v9,
     )
     from scripts.build_studio_v9 import build_studio_bundle_js
 
@@ -196,11 +199,28 @@ def verify_studio_catalog_and_bundle() -> None:
         raise RuntimeError(
             "docs/data/studio_bundle_v9.js desynchronise : relancez scripts/build_studio_v9.py"
         )
+    cand_data = load_candidates_v9()
+    expected_keys = {
+        str(pr["effect_key"])
+        for tile in cand_data["tiles"]
+        for pr in tile["profiles"]
+    }
+    reg_keys = set(list_registered_effect_kinds())
+    missing_keys = sorted(expected_keys - reg_keys)
+    if missing_keys or len(expected_keys) != 71:
+        raise RuntimeError(
+            f"Enregistrement des 71 profils incomplet : total={len(expected_keys)}, manquants={missing_keys}"
+        )
+    vm_script = ROOT / "scripts/run_scanner_3b_vm.sh"
+    if not vm_script.is_file() or not os.access(vm_script, os.X_OK):
+        raise RuntimeError("scripts/run_scanner_3b_vm.sh absent ou non executable (+x)")
     for rel in (
         "docs/index.html",
         "docs/studio_v9.css",
         "docs/studio_v9.js",
         "docs/sources_v9/fichier_pont_temps_3a_studio.md",
+        "docs/sources_v9/fichier_pont_temps_3b_moteur_scanner.md",
+        "scripts/run_scanner_3b_vm.sh",
     ):
         b = (ROOT / rel).read_bytes()
         if b.startswith(b"\xef\xbb\xbf") or b"\r" in b:
@@ -230,7 +250,55 @@ def run_tool(label: str, cmd: list[str]) -> None:
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
 
 
-def run_fuzzer(n_games: int = 500) -> None:
+def _run_candidate_fuzzer(n_candidate_games: int) -> None:
+    if n_candidate_games <= 0:
+        return
+    from bots import AttentiveCoreAgent
+    from engine import (
+        ALL_394_ORIENTED_ASSISES,
+        CoreAgent,
+        CoreConfig,
+        CoreState,
+        RandomCoreAgent,
+        build_candidate_catalog,
+        load_candidates_v9,
+        play_game,
+    )
+
+    by_tile = {
+        str(t["tile_id"]): [str(p["profile_id"]) for p in t["profiles"]]
+        for t in load_candidates_v9()["tiles"]
+    }
+    diffs = ("DECOUVERTE", "NORMAL", "TENDU", "EXPERT")
+    rng = random.Random(20261216)
+    for idx in range(n_candidate_games):
+        a = ALL_394_ORIENTED_ASSISES[
+            (idx * 53 + 11) % len(ALL_394_ORIENTED_ASSISES)
+        ]
+        diff = diffs[idx % len(diffs)]
+        overrides = {
+            tid: pids[rng.randrange(len(pids))] for tid, pids in by_tile.items()
+        }
+        cat = build_candidate_catalog(overrides)
+        cfg = CoreConfig(
+            n_players=a.n_players,
+            peuples=a.peuples,
+            exp_seed=20261216,
+            rep_id=5000 + idx,
+            difficulty=diff,
+            etalon=True,
+            continue_after_early_victory=(idx % 3 == 0),
+            custom_catalog=cat,
+        )
+        st = CoreState(cfg)
+        ag: CoreAgent = (
+            RandomCoreAgent() if (idx % 2 == 0) else AttentiveCoreAgent()
+        )
+        go = play_game(st, ag, check_invariants=True)
+        assert 1 <= go.tour_fin <= 7 and 0.0 <= go.ratio_arbres <= 1.0
+
+
+def run_fuzzer(n_games: int = 500, n_candidate_games: int = 220) -> None:
     from bots import AttentiveCoreAgent
     from engine import (
         ALL_394_ORIENTED_ASSISES,
@@ -264,8 +332,9 @@ def run_fuzzer(n_games: int = 500) -> None:
         ag: CoreAgent = RandomCoreAgent() if (idx % 4 != 0) else AttentiveCoreAgent()
         go = play_game(st, ag, check_invariants=True)
         assert 1 <= go.tour_fin <= 7 and 0.0 <= go.ratio_arbres <= 1.0
+    _run_candidate_fuzzer(n_candidate_games)
     print(
-        f"[7/7] Fuzzer d'invariants ({n_games} parties, 4 difficultes, simple & double declencheur) : OK"
+        f"[7/7] Fuzzer d'invariants ({n_games + n_candidate_games} parties : {n_games} socle + {n_candidate_games} multi-profils V9, 4 difficultes) : OK"
     )
 
 
@@ -276,7 +345,7 @@ def main() -> int:
     run_tool("[4/7] ruff", [sys.executable, "-m", "ruff", "check", "."])
     run_tool("[5/7] pyright", [sys.executable, "-m", "pyright"])
     run_tool("[6/7] pytest", [sys.executable, "-m", "pytest", "-q"])
-    run_fuzzer(500)
+    run_fuzzer(500, 220)
     print("verify_lot.py : 7/7 PORTES 100% VERT")
     return 0
 

@@ -116,15 +116,25 @@ DIFFICULTY_LABELS: dict[str, str] = {
 }
 
 
-def _load_optional_metrics(metrics_path: Path) -> dict[str, Any]:
+def _load_optional_studio_metrics(
+    metrics_path: Path,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any] | None]:
     if not metrics_path.is_file():
-        return {}
+        return {}, {}, None
     raw = json.loads(metrics_path.read_text(encoding="utf-8"))
-    if isinstance(raw, dict):
-        if isinstance(raw.get("profiles"), dict):
-            return dict(raw["profiles"])
-        return dict(raw)
-    return {}
+    if not isinstance(raw, dict):
+        return {}, {}, None
+    profiles = (
+        dict(raw["profiles"]) if isinstance(raw.get("profiles"), dict) else dict(raw)
+    )
+    frontiers = (
+        {str(k): v for k, v in raw["frontiers"].items()}
+        if isinstance(raw.get("frontiers"), dict)
+        else {}
+    )
+    summary = raw.get("baseline_etalon_dual15")
+    summary_out = dict(summary) if isinstance(summary, dict) else None
+    return profiles, frontiers, summary_out
 
 
 def _frontier_slots_for_peuples(peuples: tuple[str, ...]) -> list[str]:
@@ -143,7 +153,9 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
 
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     livret_md = livret_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    metrics_by_key = _load_optional_metrics(metrics_path)
+    metrics_by_key, frontier_duels, baseline_summary = _load_optional_studio_metrics(
+        metrics_path
+    )
 
     tiles_out: list[dict[str, Any]] = []
     for tile in catalog["tiles"]:
@@ -160,6 +172,13 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
             prof_list.append(p_copy)
         t_copy["profiles"] = prof_list
         tiles_out.append(t_copy)
+
+    frontiers_out: list[dict[str, Any]] = []
+    for fr in catalog["frontiers"]:
+        fr_copy = dict(fr)
+        fid = str(fr["frontier_id"])
+        fr_copy["duels_matrix"] = frontier_duels.get(fid) if frontier_duels else None
+        frontiers_out.append(fr_copy)
 
     assises_out: list[dict[str, Any]] = []
     for a in ALL_394_ORIENTED_ASSISES:
@@ -204,13 +223,14 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         "updated_at": catalog["updated_at"],
         "scanner_protocol": catalog["scanner_protocol"],
         "metrics_loaded": bool(metrics_by_key),
+        "baseline_summary": baseline_summary,
         "order_families": list(ORDER_FAMILIES),
         "peuples_meta": PEUPLES_META,
         "matrice_paires": MATRICE_PAIRES,
         "difficulties": difficulties,
         "piste_tactiques": piste_tactiques,
         "lots": catalog["lots"],
-        "frontiers": catalog["frontiers"],
+        "frontiers": frontiers_out,
         "tiles": tiles_out,
         "assises_394": assises_out,
         "livret_markdown": livret_md,

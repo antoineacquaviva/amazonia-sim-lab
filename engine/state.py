@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, NamedTuple
 
 from engine.assises import (
@@ -27,6 +29,8 @@ MACHINE_BULLDOZER: int = 1
 CARD_NONE: int = 0
 CARD_PATRON: int = 15
 CARD_SABOTEUR_BASE: int = 20
+CARD_TILE_G1: int = 41
+CARD_TILE_G8: int = 48
 
 STATUS_A_CONSTRUIRE: int = 1
 STATUS_ACTIVE: int = 2
@@ -35,6 +39,7 @@ STATUS_REPOUSSE: int = 3
 TAC_AU_LOIN: str = "AU_LOIN"
 TAC_DEVANT: str = "DEVANT"
 TAC_SUR_PLACE: str = "SUR_PLACE"
+_CONT_QUERY_CACHE: list[Any] = []
 
 FACE_DOTATIONS: dict[int, tuple[int, ...]] = {
     1: (2, 2, 2, 2, 3),
@@ -105,6 +110,10 @@ def unpack_saboteur_card(card: int) -> tuple[int, int]:
     return idx // 2, idx % 2
 
 
+def is_bag_tile_card(card: int) -> bool:
+    return card in (CARD_TILE_G1, CARD_TILE_G8)
+
+
 def build_catalog(
     mode: str = "BLANC", *, dual_gardiens: bool = False
 ) -> dict[str, TileSpec]:
@@ -127,6 +136,66 @@ def build_catalog(
 
 _CAT_BLANC: dict[str, TileSpec] = build_catalog("BLANC", dual_gardiens=False)
 _CAT_ETALON: dict[str, TileSpec] = build_catalog("ETALON", dual_gardiens=False)
+_CANDIDATES_RAW_TEXT: str | None = None
+_PROFILE_EFFECT_MAP: dict[tuple[str, str], str] | None = None
+_ALL_CANDIDATE_EFFECT_KEYS: frozenset[str] | None = None
+
+
+def load_candidates_v9() -> dict[str, Any]:
+    global _CANDIDATES_RAW_TEXT
+    if _CANDIDATES_RAW_TEXT is None:
+        path = (
+            Path(__file__).resolve().parent.parent
+            / "contracts"
+            / "tiles_candidates_v9.json"
+        )
+        _CANDIDATES_RAW_TEXT = path.read_text(encoding="utf-8")
+    return json.loads(_CANDIDATES_RAW_TEXT)
+
+
+def _ensure_candidate_index() -> tuple[dict[tuple[str, str], str], frozenset[str]]:
+    global _PROFILE_EFFECT_MAP, _ALL_CANDIDATE_EFFECT_KEYS
+    if _PROFILE_EFFECT_MAP is None or _ALL_CANDIDATE_EFFECT_KEYS is None:
+        data = load_candidates_v9()
+        pmap: dict[tuple[str, str], str] = {}
+        keys: set[str] = set()
+        for tile in data["tiles"]:
+            tid = str(tile["tile_id"])
+            for prof in tile["profiles"]:
+                pid = str(prof["profile_id"])
+                ekey = str(prof["effect_key"])
+                pmap[(tid, pid)] = ekey
+                keys.add(ekey)
+        _PROFILE_EFFECT_MAP = pmap
+        _ALL_CANDIDATE_EFFECT_KEYS = frozenset(keys)
+    return _PROFILE_EFFECT_MAP, _ALL_CANDIDATE_EFFECT_KEYS
+
+
+def build_candidate_catalog(overrides: Mapping[str, str]) -> dict[str, TileSpec]:
+    pmap, valid_keys = _ensure_candidate_index()
+    cat = build_catalog("ETALON", dual_gardiens=True)
+    for tid, val in overrides.items():
+        if tid not in cat:
+            raise KeyError(f"Tuile inconnue : {tid}")
+        sp = cat[tid]
+        if val in ("A", "B", "C"):
+            if (tid, val) not in pmap:
+                raise KeyError(f"Profil {val} introuvable pour {tid}")
+            eff = pmap[(tid, val)]
+        elif val in ("ETALON", "NEUTRE") or val in valid_keys:
+            eff = val
+        else:
+            raise ValueError(f"Profil ou effect_key invalide pour {tid} : {val}")
+        cat[tid] = TileSpec(
+            sp.tile_id,
+            sp.famille,
+            sp.gouverneur,
+            sp.voisin,
+            sp.repousse_motif,
+            sp.triggers,
+            eff,
+        )
+    return cat
 
 
 @dataclass(frozen=True, slots=True)
@@ -382,6 +451,36 @@ class CoreState:
         self.alt_reserve: int = 3 if "E" in cfg.peuples else 0
         self.essaim_reserve: int = 5 if "I" in cfg.peuples else 0
 
+        # Extensions Etape 5 (Passe 3B) — clonees, auditees et cloisonnees
+        self.tile_in_bag_cycle: set[str] = set()
+        self.g1_last_bandeau: int = 0
+        self.boto_track_col: int = 0
+        self.duel_guard_slot: int | None = None
+        self.duel_bridged: tuple[int, int, int] | None = None
+        self.duel_bridged_slot: int | None = None
+        self.duel_on_reve: int = 0
+        self.mach_trapped_anaconda: list[list[int]] = [[0, 0] for _ in range(n)]
+        self.anaconda_host_slot: list[list[int]] = [[-1, -1] for _ in range(n)]
+        self.reve_trap_defs: list[int] = [0] * 11
+        self.ground_alt: list[list[int]] = [[0] * p_m for _ in range(n)]
+        self.ground_alt_host_slot: list[list[int]] = [[-1] * p_m for _ in range(n)]
+        self.reve_insect_defs: list[int] = [0] * 11
+        self.track_bug_teju: list[int] = [0] * TRACK_LEN
+        self.track_mycelium: list[int] = [0] * TRACK_LEN
+        self.gardien_pollen: list[int] = [0] * 16
+        self.caiman_prisoner_by_slot: dict[int, tuple[int, int]] = {}
+        self.captive_by_slot: dict[int, tuple[int, int]] = {}
+        self.announced_card: list[int] = [CARD_NONE] * n
+        self.hand_card_public: list[bool] = [False] * n
+        self.tapir_stumps_by_slot: list[int] = [0] * (2 * n)
+        self.matamata_pos: tuple[int, int] | None = None
+        self.teju_under_nid: int = 0
+        self.harpie_die: int = 0
+        self.aieule_memory_reve: int = 0
+        self.current_assaut_col: int = 0
+        self.mach_activated_this_turn: list[list[bool]] = [[False, False] for _ in range(n)]
+        self.reve_resolved_this_turn: set[int] = set()
+
         sr = cfg.seat_of("R")
         if sr is not None:
             self.pieges[sr][cfg.start_abat_pos] = 1
@@ -397,6 +496,60 @@ class CoreState:
             self.essaim_reserve -= 2
 
         self.metrics: CoreMetrics = CoreMetrics()
+        self._step2_cache_active: bool = False
+        self._step2_threat_cache: dict[tuple[Any, ...], Any] = {}
+
+    @property
+    def duel_on_jaguar(self) -> bool:
+        return self.duel_guard_slot is not None
+
+    @duel_on_jaguar.setter
+    def duel_on_jaguar(self, val: bool) -> None:
+        self.duel_guard_slot = self.slot_of_tile("G1") if val else None
+
+    @property
+    def caiman_prisoner(self) -> tuple[int, int] | None:
+        sl = self.slot_of_tile("G2")
+        if sl is not None and sl in self.caiman_prisoner_by_slot:
+            return self.caiman_prisoner_by_slot[sl]
+        return next(iter(self.caiman_prisoner_by_slot.values()), None)
+
+    @caiman_prisoner.setter
+    def caiman_prisoner(self, val: tuple[int, int] | None) -> None:
+        sl = self.slot_of_tile("G2")
+        if sl is None:
+            return
+        if val is None:
+            self.caiman_prisoner_by_slot.pop(sl, None)
+        else:
+            self.caiman_prisoner_by_slot[sl] = val
+
+    @property
+    def chamane_captive(self) -> tuple[int, int] | None:
+        sl = self.slot_of_tile("R1")
+        if sl is not None and sl in self.captive_by_slot:
+            return self.captive_by_slot[sl]
+        return next(iter(self.captive_by_slot.values()), None)
+
+    @chamane_captive.setter
+    def chamane_captive(self, val: tuple[int, int] | None) -> None:
+        sl = self.slot_of_tile("R1")
+        if sl is None:
+            return
+        if val is None:
+            self.captive_by_slot.pop(sl, None)
+        else:
+            self.captive_by_slot[sl] = val
+
+    @property
+    def tapir_stumps(self) -> int:
+        return sum(self.tapir_stumps_by_slot)
+
+    @tapir_stumps.setter
+    def tapir_stumps(self, val: int) -> None:
+        sl = self.slot_of_tile("G7")
+        if sl is not None:
+            self.tapir_stumps_by_slot[sl] = val
 
     def clone(self) -> CoreState:
         st = CoreState(self.cfg, _empty=True)
@@ -429,14 +582,57 @@ class CoreState:
         st.r_trap_reserve = self.r_trap_reserve
         st.alt_reserve = self.alt_reserve
         st.essaim_reserve = self.essaim_reserve
+
+        st.tile_in_bag_cycle = set(self.tile_in_bag_cycle)
+        st.g1_last_bandeau = self.g1_last_bandeau
+        st.boto_track_col = self.boto_track_col
+        st.duel_guard_slot = self.duel_guard_slot
+        st.duel_bridged = self.duel_bridged
+        st.duel_bridged_slot = self.duel_bridged_slot
+        st.duel_on_reve = self.duel_on_reve
+        st.mach_trapped_anaconda = [list(r) for r in self.mach_trapped_anaconda]
+        st.anaconda_host_slot = [list(r) for r in self.anaconda_host_slot]
+        st.reve_trap_defs = list(self.reve_trap_defs)
+        st.ground_alt = [list(r) for r in self.ground_alt]
+        st.ground_alt_host_slot = [list(r) for r in self.ground_alt_host_slot]
+        st.reve_insect_defs = list(self.reve_insect_defs)
+        st.track_bug_teju = list(self.track_bug_teju)
+        st.track_mycelium = list(self.track_mycelium)
+        st.gardien_pollen = list(self.gardien_pollen)
+        st.caiman_prisoner_by_slot = dict(self.caiman_prisoner_by_slot)
+        st.captive_by_slot = dict(self.captive_by_slot)
+        st.announced_card = list(self.announced_card)
+        st.hand_card_public = list(self.hand_card_public)
+        st.tapir_stumps_by_slot = list(self.tapir_stumps_by_slot)
+        st.matamata_pos = self.matamata_pos
+        st.teju_under_nid = self.teju_under_nid
+        st.harpie_die = self.harpie_die
+        st.aieule_memory_reve = self.aieule_memory_reve
+        st.current_assaut_col = self.current_assaut_col
+        st.mach_activated_this_turn = [list(r) for r in self.mach_activated_this_turn]
+        st.reve_resolved_this_turn = set(self.reve_resolved_this_turn)
+
         st.metrics = self.metrics.clone()
+        st._step2_cache_active = False
+        st._step2_threat_cache = {}
         return st
+
+    def has_duel_deployed(self) -> bool:
+        return (
+            self.duel_pos is not None
+            or self.duel_guard_slot is not None
+            or self.duel_bridged is not None
+            or self.duel_on_reve != 0
+        )
 
     def est_boisee(self, r: int, p: int) -> bool:
         return (
             1 <= p <= self.cfg.p_max
             and (self.arbres[r][p - 1] + self.souches[r][p - 1]) > 0
         )
+
+    def est_boisee_pour_machine(self, r: int, p: int) -> bool:
+        return self.est_boisee(r, p) and self.matamata_pos != (r, p)
 
     def is_ray_empty(self, r: int) -> bool:
         return all(
@@ -446,6 +642,12 @@ class CoreState:
     def dernier_rempart(self, r: int) -> int | None:
         for p in range(self.cfg.p_max, 0, -1):
             if self.est_boisee(r, p):
+                return p
+        return None
+
+    def dernier_rempart_machine(self, r: int) -> int | None:
+        for p in range(self.cfg.p_max, 0, -1):
+            if self.est_boisee_pour_machine(r, p):
                 return p
         return None
 
@@ -460,6 +662,100 @@ class CoreState:
             if self.est_boisee(r, p):
                 return p
         return None
+
+    def next_machine_vers_coeur(self, r: int, from_p: int) -> int | None:
+        for p in range(from_p + 1, self.cfg.p_max + 1):
+            if self.est_boisee_pour_machine(r, p):
+                return p
+        return None
+
+    def next_machine_vers_bordure(self, r: int, from_p: int) -> int | None:
+        for p in range(from_p - 1, 0, -1):
+            if self.est_boisee_pour_machine(r, p):
+                return p
+        return None
+
+    def is_machine_in_forest(self, r: int, mt: int) -> bool:
+        return not self.mach_retired[r][mt] and self.mach_pos[r][mt] > 0
+
+    def protected_souches_count(self, r: int, p: int) -> int:
+        return sum(
+            1
+            for s in range(self.cfg.n_players)
+            for d_i in (0, 1)
+            if self.def_loc[s][d_i] == ("SOUCHE_TAPIR", r, p)
+        )
+
+    def active_or_rooted_tapir_stumps(self) -> int:
+        return sum(
+            self.tapir_stumps_by_slot[sl]
+            for sl, sc in enumerate(self.slot_status)
+            if sc in (STATUS_ACTIVE, STATUS_REPOUSSE)
+        )
+
+    def effective_reve_effect(self, r_num: int) -> str:
+        eff = self.cfg.tile_spec(f"R{r_num}").effect_kind
+        if (
+            r_num == 2
+            and eff == "R2_A_LA_MEMOIRE_DES_SONGES"
+            and self.aieule_memory_reve > 0
+        ):
+            return self.cfg.tile_spec(f"R{self.aieule_memory_reve}").effect_kind
+        return eff
+
+    def reve_capacity(self, r_num: int) -> int:
+        if self.effective_reve_effect(r_num) == "R5_A_LE_GRAND_CONSEIL":
+            return self.cfg.n_players
+        return 2
+
+    def reve_all_occupant_seats(self, r_num: int) -> list[int]:
+        out = [s for s, _d in self.defenders_on_reve_tile(r_num)]
+        if self.reve_trap_defs[r_num] > 0:
+            sr = self.cfg.seat_of("R")
+            if sr is not None:
+                out.extend([sr] * self.reve_trap_defs[r_num])
+        if self.reve_insect_defs[r_num] > 0:
+            si = self.cfg.seat_of("I")
+            if si is not None:
+                out.extend([si] * self.reve_insect_defs[r_num])
+        return out
+
+    def reve_total_occupants(self, r_num: int) -> int:
+        return (
+            len(self.defenders_on_reve_tile(r_num))
+            + self.reve_trap_defs[r_num]
+            + self.reve_insect_defs[r_num]
+        )
+
+    def reve_can_accept_peuple(self, r_num: int, peuple: str) -> bool:
+        tot = self.reve_total_occupants(r_num)
+        if tot >= self.reve_capacity(r_num):
+            return False
+        if self.effective_reve_effect(r_num) == "R5_A_LE_GRAND_CONSEIL":
+            occ_peuples = {
+                self.cfg.peuples[s] for s in self.reve_all_occupant_seats(r_num)
+            }
+            return peuple not in occ_peuples
+        return True
+
+    def is_active_perchoir_slot(self, sl: int) -> bool:
+        return (
+            self.cfg.frontier_slots[sl] == "G5"
+            and self.slot_status[sl] == STATUS_ACTIVE
+            and self.cfg.tile_spec("G5").effect_kind == "G5_A_LE_PERCHOIR"
+        )
+
+    def effective_sommeil_reves_count(self) -> int:
+        _g_rep, r_rep, _n_rep = self.count_rooted_by_family()
+        sl_m4 = self.slot_of_tile("M4")
+        if (
+            sl_m4 is not None
+            and self.slot_status[sl_m4] == STATUS_REPOUSSE
+            and self.cfg.tile_spec("M4").effect_kind == "M4_B_MIEL_DES_SONGES_PROFONDS"
+            and sum(sum(row) for row in self.insectes) >= 3
+        ):
+            return r_rep + 1
+        return r_rep
 
     def active_col_tactic(self, col_1_6: int) -> str:
         return self.cfg.col_tactic(col_1_6, self.col_flipped[col_1_6 - 1])
@@ -560,31 +856,92 @@ class CoreState:
                 a, s = self.arbres[r][p - 1], self.souches[r][p - 1]
                 if a < 0 or s < 0 or (a + s) > self.cfg.dotation[p - 1]:
                     errs.append(f"Bois invalide ({r},{p})")
+                if self.protected_souches_count(r, p) > s:
+                    errs.append(f"Souches protegees Tapir > souches ({r},{p})")
                 if (a + s) == 0 and (
                     self.machines_on_cell(r, p)
                     or self.defenders_on_cell(r, p)
+                    or self.protected_souches_count(r, p) > 0
                     or self.insectes[r][p - 1] != 0
                     or self.pieges[r][p - 1] != 0
+                    or self.ground_alt[r][p - 1] != 0
                     or self.nids[r][p - 1] != 0
                     or self.duel_pos == (r, p)
+                    or self.matamata_pos == (r, p)
                 ):
                     errs.append(f"Piece sur parcelle vide ({r},{p})")
-        if sum(sum(r) for r in self.pieges) + self.r_trap_reserve != (
-            2 if "R" in self.cfg.peuples else 0
+
+        duel_places = (
+            (1 if self.duel_pos is not None else 0)
+            + (1 if self.duel_guard_slot is not None else 0)
+            + (1 if self.duel_bridged is not None else 0)
+            + (1 if self.duel_on_reve != 0 else 0)
+        )
+        if ("M" not in self.cfg.peuples and duel_places != 0) or duel_places > 1:
+            errs.append("Conservation Duel violee")
+        if self.duel_guard_slot is not None and (
+            self.slot_status[self.duel_guard_slot] != STATUS_ACTIVE
+        ):
+            errs.append("Duel Jaguar sur slot inactif")
+        if self.duel_bridged is not None:
+            br0, br1, bp = self.duel_bridged
+            if (
+                not self.est_boisee(br0, bp)
+                or not self.est_boisee(br1, bp)
+                or self.duel_bridged_slot is None
+                or self.slot_status[self.duel_bridged_slot] != STATUS_ACTIVE
+            ):
+                errs.append("Duel pont Atele invalide")
+        if self.duel_on_reve != 0 and self.reve_col(self.duel_on_reve) is None:
+            errs.append("Duel sur Reve inactif")
+
+        if (
+            self.r_trap_reserve < 0
+            or sum(sum(r) for r in self.pieges)
+            + sum(sum(r) for r in self.mach_trapped_anaconda)
+            + sum(self.reve_trap_defs)
+            + self.r_trap_reserve
+            != (2 if "R" in self.cfg.peuples else 0)
         ):
             errs.append("Conservation Pieges violee")
-        if sum(sum(r) for r in self.mach_alt) + self.alt_reserve != (
-            3 if "E" in self.cfg.peuples else 0
+
+        if (
+            self.alt_reserve < 0
+            or sum(sum(r) for r in self.mach_alt)
+            + sum(sum(r) for r in self.ground_alt)
+            + self.alt_reserve
+            != (3 if "E" in self.cfg.peuples else 0)
         ):
             errs.append("Conservation Alterations violee")
-        if sum(sum(r) for r in self.insectes) + self.essaim_reserve != (
-            5 if "I" in self.cfg.peuples else 0
+
+        if (
+            self.essaim_reserve < 0
+            or sum(sum(r) for r in self.insectes)
+            + sum(self.reve_insect_defs)
+            + sum(self.track_bug_teju)
+            + sum(self.track_mycelium)
+            + sum(self.gardien_pollen)
+            + self.essaim_reserve
+            != (5 if "I" in self.cfg.peuples else 0)
         ):
             errs.append("Conservation Insectes violee")
+
         if self.tambour_reve != 0 and (
             "H" not in self.cfg.peuples or self.reve_col(self.tambour_reve) is None
         ):
             errs.append("Tambour invalide")
+
+        for rn in range(1, 11):
+            if self.reve_col(rn) is None:
+                if (
+                    self.defenders_on_reve_tile(rn)
+                    or self.reve_trap_defs[rn] != 0
+                    or self.reve_insect_defs[rn] != 0
+                ):
+                    errs.append(f"Pieces sur Reve inactif R{rn}")
+            elif self.reve_total_occupants(rn) > self.reve_capacity(rn):
+                errs.append(f"Capacite Reve R{rn} depassee")
+
         seen_g: set[int] = set()
         for ti, gl in enumerate(self.gardiens_by_trig):
             if len(gl) > 2:
@@ -593,44 +950,150 @@ class CoreState:
                 if gn in seen_g or (ti + 1) not in self.cfg.allowed_triggers(f"G{gn}"):
                     errs.append(f"Gardien G{gn} hors bandeau autorise")
                 seen_g.add(gn)
-        if self.etape >= 4 and any(
-            self.def_loc[s][d][0] == "FRONTIERE" for s in range(n) for d in (0, 1)
-        ):
-            errs.append("Defenseur sur frontiere apres Etape 3")
+        for gn in range(1, 16):
+            if self.gardien_pollen[gn] > 0 and gn not in seen_g:
+                errs.append(f"Pollen sur Gardien G{gn} absent de la piste")
+
+        if self.matamata_pos is not None:
+            mr, mp = self.matamata_pos
+            sl10 = self.slot_of_tile("G10")
+            if (
+                10 in seen_g
+                or sl10 is None
+                or self.slot_status[sl10] != STATUS_ACTIVE
+                or not self.est_boisee(mr, mp)
+                or self.machines_on_cell(mr, mp)
+                or not any(
+                    p2 != mp and self.est_boisee(mr, p2) for p2 in range(1, p_m + 1)
+                )
+            ):
+                errs.append("Etat Matamata invalide")
+
+        if self.teju_under_nid > 0:
+            sl14 = self.slot_of_tile("G14")
+            if (
+                14 in seen_g
+                or sl14 is None
+                or self.slot_status[sl14] != STATUS_ACTIVE
+                or not any(
+                    self.nids[r][pi] == self.teju_under_nid
+                    for r in range(n)
+                    for pi in range(p_m)
+                )
+            ):
+                errs.append("Couvaison Teju sous Nid invalide")
+
+        if self.etape >= 4:
+            for sl in range(2 * n):
+                defs_sl = self.defenders_on_frontier(sl)
+                if defs_sl and not (
+                    self.is_active_perchoir_slot(sl) and len(defs_sl) <= 1
+                ):
+                    errs.append("Defenseur sur frontiere apres Etape 3")
+
         hands = [c for c in self.hand_card if c != CARD_NONE]
+        for tid_b, card_b, g_b in (("G1", CARD_TILE_G1, 1), ("G8", CARD_TILE_G8, 8)):
+            cnt_b = (
+                self.bag.count(card_b)
+                + hands.count(card_b)
+                + self.announced_card.count(card_b)
+                + (1 if (tid_b == "G8" and self.boto_track_col > 0) else 0)
+            )
+            if tid_b in self.tile_in_bag_cycle:
+                sl_b = self.slot_of_tile(tid_b)
+                if (
+                    cnt_b != 1
+                    or g_b in seen_g
+                    or sl_b is None
+                    or self.slot_status[sl_b] != STATUS_ACTIVE
+                ):
+                    errs.append(f"Cycle sac {tid_b} incoherent")
+            elif cnt_b != 0 or (tid_b == "G8" and self.boto_track_col != 0):
+                errs.append(f"Mini-Tuile {tid_b} hors cycle actif")
+
         for s in range(n):
             in_inf = 0
             for d_i in (0, 1):
-                kind = self.def_loc[s][d_i][0]
+                loc = self.def_loc[s][d_i]
+                kind = loc[0]
                 sc = saboteur_card_code(s, d_i)
                 if kind == "SAC":
                     in_inf += 1
-                    if self.bag.count(sc) != 1 or hands.count(sc) != 0:
+                    if (
+                        self.bag.count(sc) != 1
+                        or hands.count(sc) != 0
+                        or self.announced_card.count(sc) != 0
+                    ):
                         errs.append(f"Infiltre ({s},{d_i}) absent du sac")
                 elif kind == "PARAVENT":
                     in_inf += 1
-                    if hands.count(sc) != 1 or self.bag.count(sc) != 0:
+                    if (
+                        hands.count(sc) != 1
+                        or self.bag.count(sc) != 0
+                        or self.announced_card.count(sc) != 0
+                    ):
                         errs.append(f"Infiltre ({s},{d_i}) absent du paravent")
-                elif self.bag.count(sc) != 0 or hands.count(sc) != 0:
+                elif kind == "ANNONCE":
+                    in_inf += 1
+                    s_h = loc[1]
+                    if (
+                        self.announced_card[s_h] != sc
+                        or self.bag.count(sc) != 0
+                        or hands.count(sc) != 0
+                    ):
+                        errs.append(f"Infiltre ({s},{d_i}) absent d'annonce")
+                elif (
+                    self.bag.count(sc) != 0
+                    or hands.count(sc) != 0
+                    or self.announced_card.count(sc) != 0
+                ):
                     errs.append(f"Infiltre fantome ({s},{d_i})")
             if in_inf > 1:
                 errs.append(f"Plus d'1 Defenseur infiltre pour {s}")
+
         if (
-            self.bag.count(CARD_PATRON) + (1 if self.patron_ray is not None else 0) != 1
+            self.bag.count(CARD_PATRON)
+            + self.announced_card.count(CARD_PATRON)
+            + (1 if self.patron_ray is not None else 0)
+            != 1
             or CARD_PATRON in hands
         ):
             errs.append("Conservation Patron violee")
+
+        captives_set = set(self.captive_by_slot.values())
+        for sl_c, (cr, cm) in self.captive_by_slot.items():
+            if (
+                self.slot_status[sl_c] != STATUS_ACTIVE
+                or self.mach_retired[cr][cm]
+                or self.mach_pos[cr][cm] != 0
+                or self.mach_alt[cr][cm] < 1
+            ):
+                errs.append(f"Captive Chamane invalide ({cr},{cm})")
+
         for r in range(n):
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
                 mc = machine_card_code(r, mt)
+                caiman_cnt = sum(
+                    1
+                    for sl_p, v in self.caiman_prisoner_by_slot.items()
+                    if v == (r, mt) and self.slot_status[sl_p] == STATUS_ACTIVE
+                )
                 cnt = (
                     self.bag.count(mc)
                     + hands.count(mc)
+                    + self.announced_card.count(mc)
                     + (1 if self.mach_col[r][mt] > 0 else 0)
                     + (1 if self.mach_boxed[r][mt] else 0)
+                    + caiman_cnt
                 )
                 if cnt != 1:
                     errs.append(f"Conservation Machine ({r},{mt}) violee")
+                if (
+                    not self.mach_retired[r][mt]
+                    and (r, mt) not in captives_set
+                    and not self.est_boisee_pour_machine(r, self.mach_pos[r][mt])
+                ):
+                    errs.append(f"Machine ({r},{mt}) sur parcelle invalide")
         return errs
 
 
@@ -674,6 +1137,29 @@ class PlayerObs:
         return self._st.duel_pos
 
     @property
+    def duel_guard_slot(self) -> int | None:
+        return self._st.duel_guard_slot
+
+    @property
+    def duel_on_jaguar(self) -> bool:
+        return self._st.duel_on_jaguar
+
+    @property
+    def duel_bridged(self) -> tuple[int, int, int] | None:
+        return self._st.duel_bridged
+
+    @property
+    def duel_bridged_slot(self) -> int | None:
+        return self._st.duel_bridged_slot
+
+    @property
+    def duel_on_reve(self) -> int:
+        return self._st.duel_on_reve
+
+    def has_duel_deployed(self) -> bool:
+        return self._st.has_duel_deployed()
+
+    @property
     def tambour_reve(self) -> int:
         return self._st.tambour_reve
 
@@ -692,6 +1178,100 @@ class PlayerObs:
     @property
     def essaim_reserve(self) -> int:
         return self._st.essaim_reserve
+
+    @property
+    def g1_last_bandeau(self) -> int:
+        return self._st.g1_last_bandeau
+
+    @property
+    def boto_track_col(self) -> int:
+        return self._st.boto_track_col
+
+    @property
+    def matamata_pos(self) -> tuple[int, int] | None:
+        return self._st.matamata_pos
+
+    @property
+    def teju_under_nid(self) -> int:
+        return self._st.teju_under_nid
+
+    @property
+    def harpie_die(self) -> int:
+        return self._st.harpie_die
+
+    @property
+    def aieule_memory_reve(self) -> int:
+        return self._st.aieule_memory_reve
+
+    @property
+    def current_assaut_col(self) -> int:
+        return self._st.current_assaut_col
+
+    def tiles_in_bag_cycle(self) -> frozenset[str]:
+        return frozenset(self._st.tile_in_bag_cycle)
+
+    def is_mach_trapped_anaconda(self, r: int, mt: int) -> bool:
+        return self._st.mach_trapped_anaconda[r][mt] > 0
+
+    def mach_trapped_anaconda(self, r: int, mt: int) -> int:
+        return self._st.mach_trapped_anaconda[r][mt]
+
+    def anaconda_host_slot(self, r: int, mt: int) -> int:
+        return self._st.anaconda_host_slot[r][mt]
+
+    def reve_trap_defs(self, r_num: int) -> int:
+        return self._st.reve_trap_defs[r_num]
+
+    def ground_alt(self, r: int, p: int) -> int:
+        return self._st.ground_alt[r][p - 1]
+
+    def ground_alt_host_slot(self, r: int, p: int) -> int:
+        return self._st.ground_alt_host_slot[r][p - 1]
+
+    def reve_insect_defs(self, r_num: int) -> int:
+        return self._st.reve_insect_defs[r_num]
+
+    def track_bug_teju(self, col_1_6: int) -> int:
+        return self._st.track_bug_teju[col_1_6 - 1]
+
+    def track_mycelium(self, col_1_6: int) -> int:
+        return self._st.track_mycelium[col_1_6 - 1]
+
+    def gardien_pollen(self, g_num: int) -> int:
+        return self._st.gardien_pollen[g_num]
+
+    def caiman_prisoner_by_slot(self) -> dict[int, tuple[int, int]]:
+        return dict(self._st.caiman_prisoner_by_slot)
+
+    def caiman_prisoner(self) -> tuple[int, int] | None:
+        return self._st.caiman_prisoner
+
+    def captive_by_slot(self) -> dict[int, tuple[int, int]]:
+        return dict(self._st.captive_by_slot)
+
+    def chamane_captive(self) -> tuple[int, int] | None:
+        return self._st.chamane_captive
+
+    def announced_card(self, seat: int) -> int:
+        return self._st.announced_card[seat]
+
+    def is_hand_card_public(self, seat: int) -> bool:
+        return self._st.hand_card_public[seat]
+
+    def tapir_stumps_by_slot(self) -> tuple[int, ...]:
+        return tuple(self._st.tapir_stumps_by_slot)
+
+    def tapir_stumps(self) -> int:
+        return self._st.tapir_stumps
+
+    def protected_souches_count(self, r: int, p: int) -> int:
+        return self._st.protected_souches_count(r, p)
+
+    def mach_activated_this_turn(self, r: int, mt: int) -> bool:
+        return self._st.mach_activated_this_turn[r][mt]
+
+    def reve_resolved_this_turn(self) -> frozenset[int]:
+        return frozenset(self._st.reve_resolved_this_turn)
 
     def col_flipped(self, col_1_6: int) -> bool:
         return self._st.col_flipped[col_1_6 - 1]
@@ -717,17 +1297,32 @@ class PlayerObs:
     def est_boisee(self, r: int, p: int) -> bool:
         return self._st.est_boisee(r, p)
 
+    def est_boisee_pour_machine(self, r: int, p: int) -> bool:
+        return self._st.est_boisee_pour_machine(r, p)
+
     def is_ray_empty(self, r: int) -> bool:
         return self._st.is_ray_empty(r)
 
     def dernier_rempart(self, r: int) -> int | None:
         return self._st.dernier_rempart(r)
 
+    def dernier_rempart_machine(self, r: int) -> int | None:
+        return self._st.dernier_rempart_machine(r)
+
     def next_boisee_vers_coeur(self, r: int, from_p: int) -> int | None:
         return self._st.next_boisee_vers_coeur(r, from_p)
 
     def next_boisee_vers_bordure(self, r: int, from_p: int) -> int | None:
         return self._st.next_boisee_vers_bordure(r, from_p)
+
+    def next_machine_vers_coeur(self, r: int, from_p: int) -> int | None:
+        return self._st.next_machine_vers_coeur(r, from_p)
+
+    def next_machine_vers_bordure(self, r: int, from_p: int) -> int | None:
+        return self._st.next_machine_vers_bordure(r, from_p)
+
+    def is_machine_in_forest(self, r: int, mt: int) -> bool:
+        return self._st.is_machine_in_forest(r, mt)
 
     def mach_state(self, r: int, mt: int) -> tuple[int, bool, int, int, bool]:
         return (
@@ -751,14 +1346,31 @@ class PlayerObs:
         return None
 
     def continuous_defense_bonus(self, r: int, p: int) -> int:
-        from engine.tiles import query_continuous_defense_bonus
+        if not _CONT_QUERY_CACHE:
+            from engine.tiles import (
+                query_continuous_defense_bonus,
+                query_continuous_seuil_delta,
+            )
 
-        return query_continuous_defense_bonus(self._st, r, p)
+            _CONT_QUERY_CACHE.extend(
+                (query_continuous_defense_bonus, query_continuous_seuil_delta)
+            )
+        return _CONT_QUERY_CACHE[0](self._st, r, p)
 
     def continuous_seuil_delta(self, col_1_6: int, r: int, p: int, tac: str) -> int:
-        from engine.tiles import query_continuous_seuil_delta
+        if not _CONT_QUERY_CACHE:
+            from engine.tiles import (
+                query_continuous_defense_bonus,
+                query_continuous_seuil_delta,
+            )
 
-        return query_continuous_seuil_delta(self._st, col_1_6, r, p, tac)
+            _CONT_QUERY_CACHE.extend(
+                (query_continuous_defense_bonus, query_continuous_seuil_delta)
+            )
+        return _CONT_QUERY_CACHE[1](self._st, col_1_6, r, p, tac)
+
+    def step2_threat_cache(self) -> dict[tuple[Any, ...], Any] | None:
+        return self._st._step2_threat_cache if self._st._step2_cache_active else None
 
     def active_gardiens_count(self) -> int:
         return sum(len(x) for x in self._st.gardiens_by_trig)
@@ -769,11 +1381,48 @@ class PlayerObs:
     def reve_col(self, r_num: int) -> int | None:
         return self._st.reve_col(r_num)
 
+    def effective_reve_effect(self, r_num: int) -> str:
+        return self._st.effective_reve_effect(r_num)
+
+    def reve_capacity(self, r_num: int) -> int:
+        return self._st.reve_capacity(r_num)
+
+    def reve_total_occupants(self, r_num: int) -> int:
+        return self._st.reve_total_occupants(r_num)
+
+    def reve_all_occupant_seats(self, r_num: int) -> tuple[int, ...]:
+        return tuple(self._st.reve_all_occupant_seats(r_num))
+
+    def reve_can_accept_peuple(self, r_num: int, peuple: str) -> bool:
+        return self._st.reve_can_accept_peuple(r_num, peuple)
+
+    def is_active_perchoir_slot(self, sl: int) -> bool:
+        return self._st.is_active_perchoir_slot(sl)
+
+    def effective_sommeil_reves_count(self) -> int:
+        return self._st.effective_sommeil_reves_count()
+
     def count_rooted_by_family(self) -> tuple[int, int, int]:
         return self._st.count_rooted_by_family()
 
     def defenders_on_cell_count(self, r: int, p: int) -> int:
-        return len(self._st.defenders_on_cell(r, p))
+        tgt = ("FORET", r, p)
+        cnt = 0
+        for locs in self._st.def_loc:
+            if locs[0] == tgt:
+                cnt += 1
+            if locs[1] == tgt:
+                cnt += 1
+        return cnt
+
+    def frontier_occupant_counts(self) -> list[int]:
+        counts = [0] * (2 * self._st.cfg.n_players)
+        for locs in self._st.def_loc:
+            if locs[0][0] == "FRONTIERE":
+                counts[locs[0][1]] += 1
+            if locs[1][0] == "FRONTIERE":
+                counts[locs[1][1]] += 1
+        return counts
 
     def defenders_on_frontier(self, slot_idx: int) -> list[tuple[int, int]]:
         return self._st.defenders_on_frontier(slot_idx)
@@ -805,4 +1454,6 @@ class PlayerObs:
                 self._st.hand_d1[seat],
                 self._st.hand_d2[seat],
             )
+        if not self.blind_all_paravents and self._st.hand_card_public[seat]:
+            return (self._st.hand_card[seat], 0, 0)
         return (-1 if self._st.hand_card[seat] != CARD_NONE else CARD_NONE, 0, 0)

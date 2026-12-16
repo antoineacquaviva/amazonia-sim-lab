@@ -1,13 +1,18 @@
 # STATUS.md — État d'avancement `amazonia-sim-lab`
 
-## Statut courant : `ETAPE5_PASSE_3A_STUDIO_SCELLE` (16 décembre 2026)
+## Statut courant : `ETAPE5_PASSE_3B_MOTEUR_SCANNER_PRET` (16 décembre 2026)
 
 - **Passe 3A livrée :**
   - **Alignement officiel (`engine/`, `bots/`) :** noms des 30 tuiles (`LOCKED_TILE_NAMES`), doubles bandeaux des 15 Gardiens (`LOCKED_GARDIEN_TRIGGERS`, bilan `10 PARADE / 9 FURTIVITE / 11 ENTRAIDE`, accueil sans collision sur les 197 tables), répartition des flèches de *Repousse* (`TILE_REPOUSSE_SPEC` : `2×[1], 2×[1+1], 1×[2]` par Gouverneur) et lecture dynamique via `TileSpec.repousse_motif`.
   - **Catalogue SSOT (`contracts/tiles_candidates_v9.json`, `schema_version: "9.3a"`) :** 4 Lots, 15 frontières, **30 tuiles et 71 profils candidats** (`85` paires 2×2), avec traçabilité dans `docs/sources_v9/fichier_pont_temps_3a_studio.md`.
   - **Compilateur & Studio visuel (`scripts/build_studio_v9.py`, `docs/`) :** bundle déterministe `docs/data/studio_bundle_v9.js` et application statique 4 onglets (Explorateur des 15 Frontières, Simulateur 394 tables & Planche A4, Établi d'Arbitrage d'Auteur `localStorage`, Livret Cœur V9), 100 % vanilla compatible `file://` et GitHub Pages.
   - **Portique (`verify_lot.py`, `tests/test_studio_catalog_v9.py`) :** 7/7 portes vertes.
-- **Prochaine étape :** **Passe 3B** — implémentation des 71 handlers d'effets dans `engine/tiles.py`, heuristiques bots (`bots/agents.py`) et scanner d'équilibrage vers `data/studio_metrics_v9.json`.
+- **Passe 3B livrée (`ETAPE5_PASSE_3B_MOTEUR_SCANNER_PRET`) :**
+  - **Moteur & micro-règles (`engine/effects_v9.py`, `engine/core.py`, `engine/state.py`, `engine/tiles.py`) :** 71 `effect_key` V9 enregistrés et câblés, 3 micro-règles d'auteur scellées (`verb_glisser_saut`, pioche secrète `G1:B`, immunité Patron `G10:B`/`G14:C`), conservation fermée des 5 réserves, cloisonnement `PlayerObs` et `audit_invariants()`.
+  - **Bots & croyances (`bots/agents.py`) :** `evaluate_mid_turn_state`, sélecteur universel `choose_tile_effect` sur clones, réflexes tactiques Étapes 2/3/4/5 et `reconstruct_belief_state` complets (parité stricte et symétrie `0.000 pt` préservées sur `BLANC`/`ETALON`).
+  - **Scanner hybride & Studio (`campaigns/scanner_temps_3b.py`, `scripts/build_studio_v9.py`, `docs/studio_v9.js`, `scripts/run_scanner_3b_vm.sh`) :** mutualisation CRN exacte (71 profils + 85 duels / 15 frontières), rendu des métriques & matrices 2×2 dans le Studio, validation `--fast` Sandbox + lanceur PyPy VM prêt.
+  - **Tests & portique (`tests/test_71_profiles_v9.py`, `verify_lot.py`) :** 71 témoins déterministes vérifiés, fuzzer élargi à 720 parties (500 socle + 220 multi-profils V9), `verify_lot.py` 7/7 vert et `referentiel --fast` 10/10 OK.
+- **Prochaine étape :** exécuter `./scripts/run_scanner_3b_vm.sh` sous `pypy3` sur la VM dédiée (`amazonia-vm`) pour générer `data/studio_metrics_v9.json`, le digest et le rapport complet, puis préparer le Temps 4.
 
 ## Socle scellé Cœur V9 (15 décembre 2026)
 

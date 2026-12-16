@@ -969,6 +969,67 @@ code {
   font-size: 0.84rem;
 }
 
+.metric-item strong.is-pos,
+.duel-pos {
+  color: #1c6b3a;
+}
+
+.metric-item strong.is-neg,
+.duel-neg {
+  color: #9f2d20;
+}
+
+.frontier-duel-matrix {
+  margin: 0.55rem 0 0.75rem 0;
+  padding: 0.55rem 0.7rem;
+  background: #f9f6ef;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+}
+
+.duel-matrix-head {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 0.35rem;
+}
+
+.duel-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.76rem;
+}
+
+.duel-matrix-table th,
+.duel-matrix-table td {
+  border: 1px solid #e3dac8;
+  padding: 0.28rem 0.45rem;
+  text-align: center;
+}
+
+.duel-matrix-table th {
+  background: #f1eadb;
+  color: var(--ink-main);
+  font-weight: 700;
+}
+
+.duel-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  align-items: center;
+}
+
+.duel-delta {
+  font-weight: 700;
+}
+
+.duel-syn {
+  font-size: 0.71rem;
+  color: var(--ink-muted);
+}
+
 /* ONGLET 2 : SIMULATEUR */
 .sim-controls-card {
   padding: 1rem 1.15rem;

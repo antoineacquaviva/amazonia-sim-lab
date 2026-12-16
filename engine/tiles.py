@@ -43,6 +43,10 @@ class TileContext:
     reve_col: int = 0
     nid_pos: tuple[int, int] | None = None
     stifled_machine: tuple[int, int] | None = None
+    trigger_machine: tuple[int, int] | None = None
+    trigger_origin_parcel: int = 0
+    parade_excess: int = 0
+    is_rebound: bool = False
 
 
 TileWindowHandler = Callable[[CoreState, Any, TileContext, bool], None]
@@ -61,12 +65,19 @@ class TileEffectDef:
 
 
 _EFFECT_REGISTRY: dict[str, TileEffectDef] = {}
+_HAS_DEFENSE_BONUS_FN: bool = False
+_HAS_SEUIL_DELTA_FN: bool = False
 
 
 def register_tile_effect(defn: TileEffectDef) -> TileEffectDef:
+    global _HAS_DEFENSE_BONUS_FN, _HAS_SEUIL_DELTA_FN
     for w in defn.windows:
         assert w in ALL_TILE_WINDOWS, f"Fenetre tuile inconnue : {w}"
     _EFFECT_REGISTRY[defn.effect_kind] = defn
+    if defn.defense_bonus_fn is not None:
+        _HAS_DEFENSE_BONUS_FN = True
+    if defn.seuil_delta_fn is not None:
+        _HAS_SEUIL_DELTA_FN = True
     return defn
 
 
@@ -111,32 +122,77 @@ def dispatch_tile_window(
     *,
     track: bool = True,
 ) -> None:
-    spec = st.cfg.tile_spec(ctx.tile_id)
-    defn = _EFFECT_REGISTRY[spec.effect_kind]
+    if (
+        ctx.window in (WINDOW_REVE_ETOUFFE, WINDOW_REVE_GLISSE)
+        and ctx.tile_id.startswith("R")
+    ):
+        eff_kind = st.effective_reve_effect(int(ctx.tile_id[1:]))
+    else:
+        eff_kind = st.cfg.tile_spec(ctx.tile_id).effect_kind
+    defn = _EFFECT_REGISTRY[eff_kind]
     if ctx.window not in defn.windows or defn.handler is None:
         return
     if track:
-        st.metrics.tile_acts_by_id[ctx.tile_id] = (
-            st.metrics.tile_acts_by_id.get(ctx.tile_id, 0) + 1
+        act_tid = (
+            st.cfg.frontier_slots[ctx.slot_idx]
+            if 0 <= ctx.slot_idx < len(st.cfg.frontier_slots)
+            else ctx.tile_id
         )
+        st.metrics.tile_acts_by_id[act_tid] = (
+            st.metrics.tile_acts_by_id.get(act_tid, 0) + 1
+        )
+    if (
+        ctx.window == WINDOW_GARDIEN
+        and ctx.tile_id.startswith("G")
+        and ctx.slot_idx == st.slot_of_tile(ctx.tile_id)
+    ):
+        g_num = int(ctx.tile_id[1:])
+        pollen = st.gardien_pollen[g_num]
+        if pollen > 0:
+            orig_b = next(
+                (ti + 1 for ti, gl in enumerate(st.gardiens_by_trig) if g_num in gl),
+                0,
+            )
+            st.gardien_pollen[g_num] = 0
+            st.essaim_reserve += pollen
+            if track:
+                st.metrics.add_ops(min(5, max(1, st.etape)), pollen)
+            for rep in range(1 + pollen):
+                if rep > 0 and (
+                    orig_b == 0 or g_num not in st.gardiens_by_trig[orig_b - 1]
+                ):
+                    break
+                defn.handler(st, agent, ctx, track)
+            return
     defn.handler(st, agent, ctx, track)
 
 
 def query_continuous_defense_bonus(st: CoreState, r: int, p: int) -> int:
     tot = 0
-    for sl, st_code in enumerate(st.slot_status):
-        if st_code != STATUS_ACTIVE:
-            continue
-        tid = st.cfg.frontier_slots[sl]
-        defn = _EFFECT_REGISTRY[st.cfg.tile_spec(tid).effect_kind]
-        if defn.defense_bonus_fn is not None:
-            tot += defn.defense_bonus_fn(st, sl, r, p)
+    if st.duel_bridged is not None:
+        br0, br1, bp = st.duel_bridged
+        if p == bp and r in (br0, br1):
+            tot += 1
+    if st.etape == 4 and st.current_assaut_col > 0:
+        rn = st.reve_by_col[st.current_assaut_col - 1]
+        if rn > 0 and st.effective_reve_effect(rn) == "R3_A_ELLE_FAIT_FACE":
+            tot += st.reve_total_occupants(rn) + (1 if st.duel_on_reve == rn else 0)
+    if _HAS_DEFENSE_BONUS_FN:
+        for sl, st_code in enumerate(st.slot_status):
+            if st_code != STATUS_ACTIVE:
+                continue
+            tid = st.cfg.frontier_slots[sl]
+            defn = _EFFECT_REGISTRY[st.cfg.tile_spec(tid).effect_kind]
+            if defn.defense_bonus_fn is not None:
+                tot += defn.defense_bonus_fn(st, sl, r, p)
     return tot
 
 
 def query_continuous_seuil_delta(
     st: CoreState, col_c: int, r: int, p: int, tac: str
 ) -> int:
+    if not _HAS_SEUIL_DELTA_FN:
+        return 0
     tot = 0
     for sl, st_code in enumerate(st.slot_status):
         if st_code != STATUS_ACTIVE:
