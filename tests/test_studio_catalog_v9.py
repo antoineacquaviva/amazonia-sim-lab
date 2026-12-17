@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import subprocess
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -33,7 +34,12 @@ from engine import (
     apply_final_repousse,
     build_catalog,
 )
-from scripts.build_studio_v9 import build_studio_bundle_js
+from scripts.build_studio_v9 import (
+    TILE_QUESTIONS,
+    VERDICT_META,
+    build_studio_bundle_js,
+    build_studio_payload,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -225,6 +231,85 @@ def test_custom_catalog_repousse_respects_tilespec() -> None:
     assert val_eval > 0.0
 
 
+def test_boussole_auteur_questions_and_metrics_modes() -> None:
+    assert set(TILE_QUESTIONS.keys()) == set(SYNERGY_META.keys())
+    assert len(TILE_QUESTIONS) == 30
+    for tid, q in TILE_QUESTIONS.items():
+        assert isinstance(q, str) and q.endswith(" ?"), tid
+
+    # 1. Sans studio_metrics_v9.json (repertoire temporaire isole)
+    with tempfile.TemporaryDirectory() as td:
+        tmp_root = Path(td)
+        (tmp_root / "contracts").mkdir(parents=True)
+        (tmp_root / "docs" / "sources_v9").mkdir(parents=True)
+        (tmp_root / "contracts" / "tiles_candidates_v9.json").write_text(
+            (ROOT / "contracts" / "tiles_candidates_v9.json").read_text(
+                encoding="utf-8"
+            ),
+            encoding="utf-8",
+        )
+        (tmp_root / "docs" / "sources_v9" / "livret_regles_coeur.md").write_text(
+            "# Livret\n", encoding="utf-8"
+        )
+        no_metrics = build_studio_payload(tmp_root)
+        assert no_metrics["metrics_loaded"] is False
+        assert len(no_metrics["tiles"]) == 30
+        for tile in no_metrics["tiles"]:
+            assert tile["question"] == TILE_QUESTIONS[tile["tile_id"]]
+            assert tile["editorial_pile"] is None
+            assert tile["internal_contrast_pt"] is None
+            for pr in tile["profiles"]:
+                assert pr["metrics"] is None
+                assert pr["editorial"] is None
+
+    # 2. Avec data/studio_metrics_v9.json (resultats VM PyPy 61f5f86)
+    metrics_path = ROOT / "data" / "studio_metrics_v9.json"
+    assert metrics_path.is_file()
+    with_metrics = build_studio_payload(ROOT)
+    assert with_metrics["metrics_loaded"] is True
+    assert set(with_metrics["tile_questions"].keys()) == set(TILE_QUESTIONS.keys())
+
+    valid_piles = {"clair", "gouts", "table_ou_bridee", "revoir"}
+    valid_verdicts = set(VERDICT_META.keys())
+    by_key: dict[str, dict[str, object]] = {}
+    for tile in with_metrics["tiles"]:
+        assert tile["question"] == TILE_QUESTIONS[tile["tile_id"]]
+        assert tile["editorial_pile"] in valid_piles
+        assert isinstance(tile["editorial_advice"], str) and tile["editorial_advice"]
+        assert isinstance(tile["internal_contrast_pt"], float)
+        for pr in tile["profiles"]:
+            ed = pr["editorial"]
+            assert isinstance(ed, dict)
+            assert ed["verdict_key"] in valid_verdicts
+            assert ed["presence_level"] in {0, 1, 2, 3}
+            assert ed["think_level"] in {-1, 0, 1, 2, 3}
+            assert 0.0 <= float(ed["balance_pos_pct"]) <= 100.0
+            by_key[f"{tile['tile_id']}:{pr['profile_id']}"] = ed
+
+    assert len(by_key) == 74
+    # Controles cibles sur les cas de calibration du Fichier-Pont 4A
+    assert by_key["G1:A"]["verdict_key"] == "avere"
+    assert (
+        by_key["G1:A"]["alliance_text"]
+        == "Belle alliance avec : Le Rêve du Chamane (A · La Transe, +0,9 pt)"
+    )
+    assert by_key["G1:A"]["bga_warning"] is None
+    assert by_key["G2:A"]["verdict_key"] == "table"
+    assert by_key["G2:A"]["alliance_text"] is None
+    assert by_key["G7:A"]["verdict_key"] == "bridee"
+    assert by_key["G2:B"]["verdict_key"] == "bridee"
+    assert by_key["R3:B"]["verdict_key"] == "bridee"
+    assert by_key["R3:B"]["bga_warning"] is not None
+    assert by_key["G3:C"]["verdict_key"] == "bridee"
+    assert by_key["G3:C"]["bga_warning"] is not None
+    assert by_key["R10:C"]["verdict_key"] == "table"
+    assert by_key["R10:C"]["think_level"] == -1
+    assert by_key["R6:A"]["verdict_key"] == "retrait"
+    assert by_key["R6:B"]["verdict_key"] == "retrait"
+    assert by_key["M4:B"]["verdict_key"] == "direct"
+    assert by_key["M5:C"]["verdict_key"] == "bridee"
+
+
 def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
     bundle_path = ROOT / "docs" / "data" / "studio_bundle_v9.js"
     raw = bundle_path.read_bytes()
@@ -239,6 +324,7 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
         "docs/studio_v9.js",
         "docs/sources_v9/fichier_pont_temps_3a_studio.md",
         "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
+        "docs/sources_v9/fichier_pont_temps_4a_studio_trancher.md",
     ):
         b = (ROOT / rel).read_bytes()
         assert not b.startswith(b"\xef\xbb\xbf"), f"BOM UTF-8 interdit : {rel}"

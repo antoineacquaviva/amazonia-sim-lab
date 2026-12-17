@@ -10,24 +10,31 @@
   <header class="site-header no-print">
     <div class="header-inner">
       <div class="brand-block">
-        <div class="brand-eyebrow">Amazonia : Dernier Rempart · Étape 5 / Passe 3ter</div>
+        <div class="brand-eyebrow">Amazonia : Dernier Rempart · Étape 5 / Temps 4</div>
         <h1 class="brand-title">Studio Catalogue &amp; Équilibrage V9</h1>
       </div>
       <div class="header-meta" id="header-meta-badges">
         <span class="meta-pill">SSOT V9.3ter</span>
         <span class="meta-pill" id="meta-counts-pill">30 tuiles · 74 profils · 92 paires</span>
-        <span class="meta-pill meta-pill-accent" id="meta-arb-pill">★ 0/30 verrouillés</span>
+        <div class="header-progress-wrap">
+          <span class="meta-pill meta-pill-accent" id="meta-arb-pill">★ 0 retenues · 🛠 0 à retravailler · 30 ouvertes / 30</span>
+          <div class="header-progress-track" id="meta-progress-bar" aria-label="Progression sur 30 tuiles">
+            <span class="header-progress-seg seg-locked" style="width:0%"></span>
+            <span class="header-progress-seg seg-rework" style="width:0%"></span>
+            <span class="header-progress-seg seg-alert" style="width:0%"></span>
+          </div>
+        </div>
       </div>
     </div>
     <nav class="main-nav" aria-label="Navigation principale">
-      <button type="button" class="nav-tab is-active" data-tab="explorer">
-        1. Explorateur des 15 Frontières
+      <button type="button" class="nav-tab is-active" data-tab="trancher">
+        1. Trancher les 30 Tuiles
+      </button>
+      <button type="button" class="nav-tab" data-tab="explorer">
+        2. Explorateur des 15 Frontières
       </button>
       <button type="button" class="nav-tab" data-tab="simulator">
-        2. Simulateur de Table &amp; Planche A4
-      </button>
-      <button type="button" class="nav-tab" data-tab="workbench">
-        3. Établi d'Arbitrage d'Auteur
+        3. Simulateur de Table &amp; Planche A4
       </button>
       <button type="button" class="nav-tab" data-tab="livret">
         4. Livret de règles Cœur V9
@@ -36,8 +43,86 @@
   </header>
 
   <main class="main-container">
-    <!-- ONGLET 1 : EXPLORATEUR -->
-    <section id="tab-explorer" class="tab-panel is-active no-print" aria-label="Explorateur des 15 Frontières">
+    <!-- ONGLET 1 : TRANCHER LES 30 TUILES -->
+    <section id="tab-trancher" class="tab-panel is-active no-print" aria-label="Trancher les 30 Tuiles">
+      <!-- ZONE A : FICHE DE DECISION "UNE TUILE A LA FOIS" -->
+      <div id="trancher-zone-a" class="trancher-zone-a"></div>
+
+      <!-- ZONE B : CARTE CLIQUABLE DES 30 TUILES -->
+      <section id="trancher-zone-b" class="trancher-zone-b toolbar-card" aria-label="Carte cliquable des 30 tuiles">
+        <div class="tr-map-toolbar">
+          <div class="filter-group">
+            <span class="filter-label">Rangement des 30 tuiles</span>
+            <div class="segmented" id="tr-group-mode">
+              <button type="button" class="seg-btn is-active" data-tr-group="piles">Par facilité de choix (4 piles)</button>
+              <button type="button" class="seg-btn" data-tr-group="peuple">Par Peuple Gouverneur (6 × 5)</button>
+              <button type="button" class="seg-btn" data-tr-group="lot">Par Lot (1 à 4)</button>
+            </div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Filtre rapide</span>
+            <div class="chip-bar" id="tr-filter-chips"></div>
+          </div>
+        </div>
+        <div class="tr-map-legend" id="tr-map-legend">
+          <span class="legend-item"><span class="v-dot v-dot-avere"></span> Fait ses preuves</span>
+          <span class="legend-item"><span class="v-dot v-dot-direct"></span> Utile &amp; directe</span>
+          <span class="legend-item"><span class="v-dot v-dot-table"></span> À essayer à la table</span>
+          <span class="legend-item"><span class="v-dot v-dot-bridee"></span> Idée bridée</span>
+          <span class="legend-item"><span class="v-dot v-dot-retrait"></span> En retrait</span>
+          <span class="legend-sep">·</span>
+          <span class="legend-item"><strong>★</strong> Retenue</span>
+          <span class="legend-item"><strong>🛠</strong> À retravailler</span>
+          <span class="legend-item"><strong>✕</strong> Écartée</span>
+        </div>
+        <div id="tr-map-content" class="tr-map-content"></div>
+      </section>
+
+      <!-- ZONE C : TABLEAU DE BORD & PARTAGE -->
+      <section id="trancher-zone-c" class="trancher-zone-c toolbar-card" aria-label="Votre catalogue en construction et partage">
+        <div class="wb-top-row">
+          <div>
+            <h2>Votre catalogue en construction</h2>
+            <p class="panel-sub">Sauvegarde automatique locale (<code>localStorage</code>) : cliquez sur une pastille pour trancher ou laissez ouvert pour l'optimiseur du Temps 4.</p>
+          </div>
+          <div class="wb-actions">
+            <button type="button" id="tr-copy-gemini-btn" class="ui-btn ui-btn-primary">
+              Copier mes choix pour Gemini
+            </button>
+            <button type="button" id="tr-export-json-btn" class="ui-btn ui-btn-secondary">
+              Exporter JSON
+            </button>
+            <label class="ui-btn ui-btn-secondary file-upload-btn">
+              Importer JSON
+              <input type="file" id="tr-import-json-input" accept=".json,application/json" hidden>
+            </label>
+            <button type="button" id="tr-reset-btn" class="ui-btn ui-btn-danger-ghost">
+              Tout effacer
+            </button>
+          </div>
+        </div>
+        <div class="tr-dashboard-stats" id="tr-dashboard-stats"></div>
+        <div id="tr-feedback" class="wb-feedback" hidden></div>
+        <div id="tr-clipboard-fallback" class="wb-clipboard-fallback" hidden>
+          <div class="wb-fallback-head">
+            <strong>Récapitulatif Markdown généré (prêt à copier) :</strong>
+            <button type="button" id="tr-close-fallback-btn" class="ui-btn ui-btn-ghost">Fermer</button>
+          </div>
+          <textarea id="tr-fallback-text" class="ui-textarea" rows="8" readonly></textarea>
+        </div>
+        <div class="tr-methodology-box">
+          <h3>Comment lire la Boussole d'Auteur</h3>
+          <ul>
+            <li><strong>Les 5 verdicts :</strong> <span class="verdict-inline v-avere">Fait ses preuves</span> agit souvent et pose un vrai choix ; <span class="verdict-inline v-direct">Utile &amp; directe</span> remplit son rôle sans clic inutile ; <span class="verdict-inline v-table">À essayer à la table</span> demande le regard humain ; <span class="verdict-inline v-bridee">Idée bridée</span> bute sur une condition ou un coût en clics ; <span class="verdict-inline v-retrait">En retrait</span> pèse peu en l'état.</li>
+            <li><strong>Les 3 repères :</strong> <em>Agit en partie ?</em> mesure la présence réelle en jeu ; <em>Fait réfléchir ?</em> mesure la valeur de décision (ou affiche <strong class="q-inline">?</strong> quand des bots muets lisent mal la carte) ; <em>Équilibre</em> place l'écart vs tuile générique sur l'axe <code>[-5 ; +5 pt]</code> autour de la zone verte centrale <code>[-1 ; +1 pt]</code>.</li>
+            <li><strong>Les 3 boutons d'arbitrage :</strong> cliquez pour choisir <strong>★ Retenir</strong> (une par tuile), <strong>🛠 À retravailler</strong> (ouvre la note pour préciser l'idée) ou <strong>✕ Écarter</strong> ; cliquez à nouveau sur un bouton actif pour remettre la variante <em>ouverte</em>.</li>
+          </ul>
+        </div>
+      </section>
+    </section>
+
+    <!-- ONGLET 2 : EXPLORATEUR -->
+    <section id="tab-explorer" class="tab-panel no-print" aria-label="Explorateur des 15 Frontières">
       <div class="toolbar-card">
         <div class="filter-row">
           <div class="filter-group">
@@ -74,6 +159,17 @@
               <option value="TWIST">Twists singuliers uniquement</option>
             </select>
           </div>
+          <div class="filter-group">
+            <label class="filter-label" for="exp-verdict-select">Verdict éditorial</label>
+            <select id="exp-verdict-select" class="ui-select">
+              <option value="ALL">Tous les verdicts (74)</option>
+              <option value="avere">Fait ses preuves</option>
+              <option value="direct">Utile &amp; directe</option>
+              <option value="table">À essayer à la table</option>
+              <option value="bridee">Idée bridée (à ajuster)</option>
+              <option value="retrait">En retrait</option>
+            </select>
+          </div>
           <div class="filter-group filter-search-group">
             <label class="filter-label" for="exp-search-input">Recherche plein texte</label>
             <input id="exp-search-input" class="ui-input" type="search" placeholder="Nom, effet, verbe, mot-clé (ex: Duel, Tambour, Souche, Altérer)...">
@@ -96,7 +192,7 @@
       <div id="exp-content" class="explorer-content"></div>
     </section>
 
-    <!-- ONGLET 2 : SIMULATEUR DE TABLE & PLANCHE A4 -->
+    <!-- ONGLET 3 : SIMULATEUR DE TABLE & PLANCHE A4 -->
     <section id="tab-simulator" class="tab-panel" aria-label="Simulateur de Table et Planche A4">
       <div class="sim-controls-card no-print">
         <div class="sim-controls-grid">
@@ -122,7 +218,7 @@
               Inverser en table miroir
             </button>
             <button type="button" id="sim-apply-favs-btn" class="ui-btn ui-btn-secondary">
-              Charger les ★ coups de cœur
+              Charger mes choix
             </button>
           </div>
         </div>
@@ -139,7 +235,7 @@
           <div class="wheel-svg-wrap" id="sim-wheel-svg-wrap"></div>
           <div class="sim-tiles-header">
             <h3>Sélection des profils sur les <span id="sim-slot-count">8</span> emplacements</h3>
-            <span class="panel-hint">Initialisé sur votre ★ Coup de cœur verrouillé (sinon A)</span>
+            <span class="panel-hint">Initialisé sur votre choix (★ Retenue, sinon 🛠 À retravailler, sinon A)</span>
           </div>
           <div class="sim-active-slots-grid" id="sim-active-slots-grid"></div>
         </div>
@@ -176,59 +272,6 @@
         </button>
       </div>
       <div id="print-sheet-mount" class="print-sheet is-screen-hidden"></div>
-    </section>
-
-    <!-- ONGLET 3 : ETABLI D'ARBITRAGE D'AUTEUR -->
-    <section id="tab-workbench" class="tab-panel no-print" aria-label="Établi d'Arbitrage d'Auteur">
-      <div class="toolbar-card workbench-toolbar">
-        <div class="wb-top-row">
-          <div>
-            <h2>Établi d'Arbitrage d'Auteur</h2>
-            <p class="panel-sub">Sauvegarde automatique locale (<code>localStorage</code>) : verrouillez un coup de cœur par tuile, marquez les profils ouverts ou écartés et annotez vos choix.</p>
-          </div>
-          <div class="wb-actions">
-            <button type="button" id="wb-copy-gemini-btn" class="ui-btn ui-btn-primary">
-              Copier mes arbitrages pour Gemini
-            </button>
-            <button type="button" id="wb-export-json-btn" class="ui-btn ui-btn-secondary">
-              Exporter JSON
-            </button>
-            <label class="ui-btn ui-btn-secondary file-upload-btn">
-              Importer JSON
-              <input type="file" id="wb-import-json-input" accept=".json,application/json" hidden>
-            </label>
-            <button type="button" id="wb-reset-btn" class="ui-btn ui-btn-danger-ghost">
-              Réinitialiser
-            </button>
-          </div>
-        </div>
-        <div class="wb-status-row">
-          <div class="wb-stats" id="wb-stats"></div>
-          <div class="wb-filter-group">
-            <label class="filter-label" for="wb-filter-select">Afficher</label>
-            <select id="wb-filter-select" class="ui-select">
-              <option value="ALL">Toutes les 30 tuiles</option>
-              <option value="ALERTS">Alertes (tous profils écartés)</option>
-              <option value="LOCKED">Tuiles avec ★ verrouillé</option>
-              <option value="UNLOCKED">Tuiles sans ★ verrouillé</option>
-              <option value="LOT_1">Lot 1 — Le Cœur Animal</option>
-              <option value="LOT_2">Lot 2 — Terre &amp; Rêves</option>
-              <option value="LOT_3">Lot 3 — Ciel &amp; Onirisme</option>
-              <option value="LOT_4">Lot 4 — Les Frontières de l'Essaim</option>
-            </select>
-          </div>
-        </div>
-        <div id="wb-feedback" class="wb-feedback" hidden></div>
-        <div id="wb-clipboard-fallback" class="wb-clipboard-fallback" hidden>
-          <div class="wb-fallback-head">
-            <strong>Récapitulatif Markdown généré (prêt à copier) :</strong>
-            <button type="button" id="wb-close-fallback-btn" class="ui-btn ui-btn-ghost">Fermer</button>
-          </div>
-          <textarea id="wb-fallback-text" class="ui-textarea" rows="8" readonly></textarea>
-        </div>
-      </div>
-
-      <div id="wb-content" class="wb-content"></div>
     </section>
 
     <!-- ONGLET 4 : LIVRET DE REGLES -->

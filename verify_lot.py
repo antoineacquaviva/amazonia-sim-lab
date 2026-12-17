@@ -242,6 +242,7 @@ def verify_studio_catalog_and_bundle() -> None:
         "docs/sources_v9/fichier_pont_temps_3a_studio.md",
         "docs/sources_v9/fichier_pont_temps_3b_moteur_scanner.md",
         "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
+        "docs/sources_v9/fichier_pont_temps_4a_studio_trancher.md",
         "scripts/run_scanner_3b_vm.sh",
         "scripts/run_passe_3ter_vm.sh",
     ):

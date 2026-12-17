@@ -36,6 +36,12 @@
     CROISSANCE: "Nid"
   };
 
+  const VALID_ARB_STATUSES = {
+    locked: true,
+    rework: true,
+    discarded: true
+  };
+
   // Index structures
   const tileById = Object.create(null);
   DATA.tiles.forEach(function (t) {
@@ -80,6 +86,19 @@
       .replace(/[\u0300-\u036f]/g, "");
   }
 
+  function fmtFr(val, decimals, signed) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) {
+      return "—";
+    }
+    const dec = decimals === undefined ? 1 : decimals;
+    const num = Number(val);
+    let rounded = Number(num.toFixed(dec));
+    if (Object.is(rounded, -0) || rounded === 0) rounded = 0;
+    const txt = rounded.toFixed(dec).replace(".", ",");
+    if (signed && rounded > 0) return "+" + txt;
+    return txt;
+  }
+
   function formatRuleText(text) {
     const safe = escapeHtml(text);
     const verbsRe =
@@ -109,24 +128,95 @@
     return tileId + ":" + profileId;
   }
 
-  // Arbitration storage
+  // Arbitration storage (4 states: open [absent], locked, rework, discarded)
+  function normalizeArbPayload(parsed) {
+    const clean = { statuses: {}, notes: {}, currentTileId: "G1" };
+    if (!parsed || typeof parsed !== "object") return clean;
+
+    const rawStatuses =
+      parsed.statuses && typeof parsed.statuses === "object"
+        ? parsed.statuses
+        : parsed.s && typeof parsed.s === "object"
+        ? parsed.s
+        : {};
+
+    Object.keys(rawStatuses).forEach(function (rawKey) {
+      const val = rawStatuses[rawKey];
+      if (val && typeof val === "object" && !Array.isArray(val) && tileById[rawKey]) {
+        Object.keys(val).forEach(function (pid) {
+          const st = val[pid];
+          if (VALID_ARB_STATUSES[st]) {
+            clean.statuses[profileKey(rawKey, pid)] = st;
+          }
+        });
+        return;
+      }
+      let tid = null;
+      let pid = null;
+      if (rawKey.indexOf(":") !== -1) {
+        const parts = rawKey.split(":");
+        tid = parts[0];
+        pid = parts[1];
+      } else if (rawKey.indexOf("_") !== -1) {
+        const parts = rawKey.split("_");
+        tid = parts[0];
+        pid = parts[1];
+      }
+      if (tid && pid && tileById[tid] && VALID_ARB_STATUSES[val]) {
+        const hasProf = tileById[tid].profiles.some(function (pr) {
+          return pr.profile_id === pid;
+        });
+        if (hasProf) {
+          clean.statuses[profileKey(tid, pid)] = val;
+        }
+      }
+    });
+
+    // Enforce at most one "locked" per tile
+    DATA.tiles.forEach(function (tile) {
+      let seenLocked = false;
+      tile.profiles.forEach(function (pr) {
+        const k = profileKey(tile.tile_id, pr.profile_id);
+        if (clean.statuses[k] === "locked") {
+          if (seenLocked) {
+            delete clean.statuses[k];
+          } else {
+            seenLocked = true;
+          }
+        }
+      });
+    });
+
+    const rawNotes =
+      parsed.notes && typeof parsed.notes === "object"
+        ? parsed.notes
+        : parsed.n && typeof parsed.n === "object"
+        ? parsed.n
+        : {};
+
+    Object.keys(rawNotes).forEach(function (tid) {
+      if (tileById[tid] && typeof rawNotes[tid] === "string" && rawNotes[tid].trim()) {
+        clean.notes[tid] = rawNotes[tid];
+      }
+    });
+
+    const candTile =
+      typeof parsed.currentTileId === "string"
+        ? parsed.currentTileId
+        : typeof parsed.c === "string"
+        ? parsed.c
+        : "G1";
+    clean.currentTileId = tileById[candTile] ? candTile : "G1";
+    return clean;
+  }
+
   function loadArbitrations() {
-    const empty = { statuses: {}, notes: {} };
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return empty;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object") return empty;
-      return {
-        statuses:
-          parsed.statuses && typeof parsed.statuses === "object"
-            ? parsed.statuses
-            : {},
-        notes:
-          parsed.notes && typeof parsed.notes === "object" ? parsed.notes : {}
-      };
+      if (!raw) return { statuses: {}, notes: {}, currentTileId: "G1" };
+      return normalizeArbPayload(JSON.parse(raw));
     } catch (_err) {
-      return empty;
+      return { statuses: {}, notes: {}, currentTileId: "G1" };
     }
   }
 
@@ -142,31 +232,38 @@
 
   function getProfileStatus(tileId, profileId) {
     const st = arbState.statuses[profileKey(tileId, profileId)];
-    if (st === "locked" || st === "open" || st === "discarded") return st;
+    if (VALID_ARB_STATUSES[st]) return st;
     return "open";
   }
 
   function setProfileStatus(tileId, profileId, status) {
     const tile = tileById[tileId];
-    if (!tile) return;
+    if (!tile) return "open";
     if (status === "locked") {
       tile.profiles.forEach(function (pr) {
         if (pr.profile_id !== profileId) {
           const k = profileKey(tileId, pr.profile_id);
           if (arbState.statuses[k] === "locked") {
-            arbState.statuses[k] = "open";
+            delete arbState.statuses[k];
           }
         }
       });
     }
     const key = profileKey(tileId, profileId);
-    if (status === "open") {
+    if (!VALID_ARB_STATUSES[status]) {
       delete arbState.statuses[key];
     } else {
       arbState.statuses[key] = status;
     }
     saveArbitrations();
     updateHeaderCounts();
+    return getProfileStatus(tileId, profileId);
+  }
+
+  function toggleProfileStatus(tileId, profileId, targetStatus) {
+    const cur = getProfileStatus(tileId, profileId);
+    const next = cur === targetStatus ? "open" : targetStatus;
+    return setProfileStatus(tileId, profileId, next);
   }
 
   function setTileNote(tileId, note) {
@@ -189,8 +286,24 @@
     return null;
   }
 
+  function getReworkProfileIds(tileId) {
+    const tile = tileById[tileId];
+    if (!tile) return [];
+    return tile.profiles
+      .filter(function (pr) {
+        return getProfileStatus(tileId, pr.profile_id) === "rework";
+      })
+      .map(function (pr) {
+        return pr.profile_id;
+      });
+  }
+
   function getDefaultProfileId(tileId) {
-    return getLockedProfileId(tileId) || "A";
+    const locked = getLockedProfileId(tileId);
+    if (locked) return locked;
+    const reworks = getReworkProfileIds(tileId);
+    if (reworks.length > 0) return reworks[0];
+    return "A";
   }
 
   function isTileAllDiscarded(tile) {
@@ -199,63 +312,125 @@
     });
   }
 
+  function isTileUntranched(tile) {
+    const hasLock = !!getLockedProfileId(tile.tile_id);
+    const hasRework = getReworkProfileIds(tile.tile_id).length > 0;
+    return (!hasLock && !hasRework) || isTileAllDiscarded(tile);
+  }
+
   function computeArbSummary() {
-    let locked = 0;
-    let open = 0;
-    let discarded = 0;
+    let tilesLocked = 0;
+    let tilesRework = 0;
+    let tilesOpen = 0;
+    let varLocked = 0;
+    let varRework = 0;
+    let varOpen = 0;
+    let varDiscarded = 0;
     const alertTiles = [];
+
     DATA.tiles.forEach(function (tile) {
+      let hasLocked = false;
+      let hasRework = false;
       let allDisc = true;
       tile.profiles.forEach(function (pr) {
         const s = getProfileStatus(tile.tile_id, pr.profile_id);
         if (s === "locked") {
-          locked += 1;
+          varLocked += 1;
+          hasLocked = true;
+          allDisc = false;
+        } else if (s === "rework") {
+          varRework += 1;
+          hasRework = true;
           allDisc = false;
         } else if (s === "discarded") {
-          discarded += 1;
+          varDiscarded += 1;
         } else {
-          open += 1;
+          varOpen += 1;
           allDisc = false;
         }
       });
-      if (allDisc) alertTiles.push(tile.tile_id);
+      if (allDisc) {
+        alertTiles.push(tile.tile_id);
+      } else if (hasLocked) {
+        tilesLocked += 1;
+      } else if (hasRework) {
+        tilesRework += 1;
+      } else {
+        tilesOpen += 1;
+      }
     });
+
     return {
-      locked: locked,
-      open: open,
-      discarded: discarded,
+      tilesLocked: tilesLocked,
+      tilesRework: tilesRework,
+      tilesOpen: tilesOpen,
+      varLocked: varLocked,
+      varRework: varRework,
+      varOpen: varOpen,
+      varDiscarded: varDiscarded,
       alertTiles: alertTiles
     };
   }
 
   function updateHeaderCounts() {
     const s = computeArbSummary();
+    const total = Math.max(1, DATA.tiles.length);
     const arbPill = document.getElementById("meta-arb-pill");
     if (arbPill) {
+      let txt =
+        "★ " +
+        s.tilesLocked +
+        " retenue" +
+        (s.tilesLocked > 1 ? "s" : "") +
+        " · 🛠 " +
+        s.tilesRework +
+        " à retravailler · " +
+        s.tilesOpen +
+        " ouverte" +
+        (s.tilesOpen > 1 ? "s" : "") +
+        " / " +
+        DATA.tiles.length;
       if (s.alertTiles.length > 0) {
         arbPill.className = "meta-pill meta-pill-danger";
-        arbPill.textContent =
-          "★ " +
-          s.locked +
-          "/30 verrouillés · ⚠ " +
-          s.alertTiles.length +
-          " alerte(s)";
+        txt += " · ⚠ " + s.alertTiles.length + " alerte(s)";
       } else {
         arbPill.className = "meta-pill meta-pill-accent";
-        arbPill.textContent = "★ " + s.locked + "/30 verrouillés";
+      }
+      arbPill.textContent = txt;
+    }
+
+    const bar = document.getElementById("meta-progress-bar");
+    if (bar) {
+      const segL = bar.querySelector(".seg-locked");
+      const segR = bar.querySelector(".seg-rework");
+      const segA = bar.querySelector(".seg-alert");
+      if (segL) segL.style.width = ((100 * s.tilesLocked) / total).toFixed(1) + "%";
+      if (segR) segR.style.width = ((100 * s.tilesRework) / total).toFixed(1) + "%";
+      if (segA) {
+        segA.style.width = ((100 * s.alertTiles.length) / total).toFixed(1) + "%";
       }
     }
   }
 
   // App UI State
   const uiState = {
-    activeTab: "explorer",
+    activeTab: "trancher",
+    openDrawers: {},
+    trancher: {
+      groupMode: "piles",
+      filter: "ALL",
+      highlightNoteForTile: null,
+      focusNoteOnce: false,
+      confirmResetUntil: 0,
+      resetTimerId: null
+    },
     exp: {
       lot: "ALL",
       peuple: "ALL",
       peupleMode: "frontiers",
       famille: "ALL",
       nature: "ALL",
+      verdict: "ALL",
       search: "",
       expandAll: false,
       flipAll: false,
@@ -276,9 +451,6 @@
       profileByTile: {},
       printScope: "table",
       showPrintPreview: false
-    },
-    wb: {
-      filter: "ALL"
     }
   };
 
@@ -324,7 +496,6 @@
         "</text></svg>"
       );
     }
-    // [1+1]
     return (
       '<svg viewBox="0 0 132 48" width="122" height="44" aria-hidden="true">' +
       '<circle cx="20" cy="24" r="13" fill="' +
@@ -453,141 +624,829 @@
     );
   }
 
-  function fmtSigned(v, suf) {
-    if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
-    const num = Number(v);
-    return (num > 0 ? "+" : "") + String(v) + (suf || "");
-  }
-
-  function signClass(v) {
-    if (v === null || v === undefined || Number.isNaN(Number(v))) return "";
-    const num = Number(v);
-    if (num > 0) return " is-pos";
-    if (num < 0) return " is-neg";
-    return "";
-  }
-
-  const CHOICE_CLS_META = {
-    VRAI_DILEMME: { label: "Vrai dilemme", css: "choice-VRAI_DILEMME" },
-    CHOIX_NUANCE: { label: "Choix à nuance", css: "choice-CHOIX_NUANCE" },
-    RAIL_OU_TIRAGE_BOT: { label: "Rail / tirage", css: "choice-RAIL_OU_TIRAGE_BOT" },
-    EVIDENCE_TRIVIALE: { label: "Évidence", css: "choice-EVIDENCE_TRIVIALE" },
-    FAUX_CHOIX: { label: "Faux choix", css: "choice-FAUX_CHOIX" },
-    AUTOMATIQUE_SILENCIEUX: { label: "Sans clic", css: "choice-AUTOMATIQUE_SILENCIEUX" },
-  };
-
-  function renderMetricsCartouche(prof) {
-    if (!prof.metrics) {
-      return (
-        '<div class="metrics-cartouche">' +
-        "<strong>Évaluation :</strong> <em>En attente du tir complet (Passe 3ter)</em> · " +
-        "Protocole : <code>" +
-        escapeHtml(DATA.scanner_protocol.solo_background) +
-        "</code> (" +
-        DATA.scanner_protocol.frontier_pairs_count +
-        " paires 2×2 · " +
-        (DATA.scanner_protocol.ecosystem_catalogs || 300) +
-        " catalogues)" +
-        "</div>"
-      );
+  function renderGaugeBars(level) {
+    const lvl = Math.max(0, Math.min(3, Number(level || 0)));
+    let bars = "";
+    for (let i = 1; i <= 3; i += 1) {
+      bars += '<span class="gauge-bar' + (i <= lvl ? " is-on" : "") + '"></span>';
     }
+    return '<span class="gauge-bars lvl-' + lvl + '" aria-hidden="true">' + bars + "</span>";
+  }
+
+  function renderDetailedNumbersDrawer(tile, prof, drawerId) {
     const m = prof.metrics;
-    const fmt = function (v, suf) {
-      return v === null || v === undefined ? "—" : String(v) + (suf || "");
-    };
+    if (!m) return "";
+    const isOpen = !!uiState.openDrawers[drawerId];
     const ciTxt = Array.isArray(m.ci95)
-      ? "[" + fmtSigned(m.ci95[0], "") + " ; " + fmtSigned(m.ci95[1], "") + "]"
-      : fmt(m.ci95, "");
-    const t7Sub =
-      m.delta_t7_pct !== undefined && m.delta_t7_pct !== null
-        ? " · T7 " + fmtSigned(m.delta_t7_pct, " %")
-        : "";
-    const builtStr =
-      fmt(m.built_rate, " %") +
-      (m.mean_build_turn !== undefined && m.mean_build_turn !== null
-        ? " (T" + String(m.mean_build_turn) + ")"
-        : "");
+      ? "[" + fmtFr(m.ci95[0], 2, true) + " ; " + fmtFr(m.ci95[1], 2, true) + " pt]"
+      : "—";
+    const builtRate =
+      m.eco_built_rate !== undefined && m.eco_built_rate !== null
+        ? m.eco_built_rate
+        : m.built_rate;
+    const meanTurn =
+      m.eco_mean_build_turn !== undefined && m.eco_mean_build_turn !== null
+        ? m.eco_mean_build_turn
+        : m.mean_build_turn;
     const matActs =
       m.material_acts_per_game !== undefined && m.material_acts_per_game !== null
         ? m.material_acts_per_game
         : m.acts_per_game;
+    const rooted =
+      m.rooted_rate !== undefined && m.rooted_rate !== null
+        ? m.rooted_rate
+        : m.eco_rooted_rate;
 
-    const clsCode = String(m.choice_cls || (prof.is_continuous ? "AUTOMATIQUE_SILENCIEUX" : ""));
-    const clsMeta = CHOICE_CLS_META[clsCode];
-    const choiceBadge = clsMeta
-      ? '<span class="choice-badge ' + escapeHtml(clsMeta.css) + '">' + escapeHtml(clsMeta.label) + "</span>"
-      : "—";
-    let choiceDetail = "";
-    if (clsCode === "AUTOMATIQUE_SILENCIEUX") {
-      choiceDetail = "Pose muette " + fmt(m.silent_agency_pct, " %");
-    } else if (m.vlp_pt !== undefined && m.vlp_pt !== null) {
-      choiceDetail = "VLP " + String(m.vlp_pt) + " pt";
-      if (m.dom_pct !== undefined && m.dom_pct !== null) {
-        choiceDetail += " · dom " + String(m.dom_pct) + "%";
-      }
-    } else if (m.silent_agency_pct !== undefined && m.silent_agency_pct !== null) {
-      choiceDetail = "AS " + String(m.silent_agency_pct) + " %";
+    const rows = [
+      [
+        "Écart vs tuile étalon (vraie fin)",
+        fmtFr(m.delta_vs_etalon_pct, 2, true) + " pt · IC95 " + ciTxt
+      ],
+      [
+        "Écart à l'horizon Tour 7",
+        m.delta_t7_pct !== undefined && m.delta_t7_pct !== null
+          ? fmtFr(m.delta_t7_pct, 2, true) + " pt"
+          : "—"
+      ],
+      [
+        "Contraste interne entre variantes",
+        tile.internal_contrast_pt !== undefined && tile.internal_contrast_pt !== null
+          ? fmtFr(tile.internal_contrast_pt, 2) + " pt d'amplitude sur cette tuile"
+          : "—"
+      ],
+      [
+        "Construction (% et tour moyen)",
+        fmtFr(builtRate, 1) +
+          " % des parties" +
+          (meanTurn !== undefined && meanTurn !== null
+            ? " · vers le tour " + fmtFr(meanTurn, 2)
+            : "")
+      ],
+      ["Effets matériels par partie", fmtFr(matActs, 2) + " / partie"],
+      ["Taux d'enracinement", fmtFr(rooted, 1) + " %"],
+      [
+        "Valeur de décision (bifurcations)",
+        m.vlp_pt !== undefined && m.vlp_pt !== null
+          ? fmtFr(m.vlp_pt, 2) + " pt"
+          : "—"
+      ],
+      [
+        "Placements muets modifiés",
+        m.silent_agency_pct !== undefined && m.silent_agency_pct !== null
+          ? fmtFr(m.silent_agency_pct, 1) + " %"
+          : "—"
+      ]
+    ];
+
+    if (prof.nature === "TWIST") {
+      rows.push([
+        "Twist vécu à temps",
+        m.tve_profile_pct !== undefined && m.tve_profile_pct !== null
+          ? fmtFr(m.tve_profile_pct, 1) + " %"
+          : "Non mesuré"
+      ]);
     }
 
-    const synPartner =
-      m.best_any_partner || m.best_partner_profile || null;
-    const synVal =
-      m.best_any_synergy_pct !== undefined && m.best_any_synergy_pct !== null
-        ? m.best_any_synergy_pct
-        : m.synergy_2x2_pct;
-    const synTxt = synPartner
-      ? String(synPartner) + " (" + fmtSigned(synVal, " %") + ")"
-      : "—";
+    rows.push([
+      "Impact arrêts BGA / tour",
+      fmtFr(m.delta_bga_pt, 2, true) + " arrêt / tour"
+    ]);
 
-    const tveItem =
-      prof.nature === "TWIST"
-        ? '<div class="metric-item"><span>Twist vécu</span><strong>' +
-          escapeHtml(fmt(m.tve_profile_pct, " %")) +
-          "</strong></div>"
-        : "";
+    const listHtml = rows
+      .map(function (r) {
+        return (
+          "<li><span>" +
+          escapeHtml(r[0]) +
+          "</span><strong>" +
+          escapeHtml(r[1]) +
+          "</strong></li>"
+        );
+      })
+      .join("");
 
     return (
-      '<div class="metrics-cartouche">' +
-      '<div class="metrics-section-head">1. Performance &amp; Rythme</div>' +
-      '<div class="metrics-grid">' +
-      '<div class="metric-item"><span>Δ Étalon (ED)</span><strong class="' +
-      signClass(m.delta_vs_etalon_pct) +
+      '<details class="chiffres-drawer" data-drawer-id="' +
+      escapeHtml(drawerId) +
+      '"' +
+      (isOpen ? " open" : "") +
+      ">" +
+      "<summary>Chiffres détaillés de la campagne</summary>" +
+      '<ul class="chiffres-list">' +
+      listHtml +
+      "</ul></details>"
+    );
+  }
+
+  function renderBoussoleHtml(tile, prof, drawerId) {
+    const ed = prof.editorial;
+    if (!prof.metrics || !ed) {
+      return (
+        '<div class="boussole-box">' +
+        '<div class="metrics-cartouche">' +
+        "<strong>Boussole d'Auteur :</strong> <em>En attente du tir complet (Passe 3ter)</em> · " +
+        "Protocole : <code>" +
+        escapeHtml(DATA.scanner_protocol.solo_background) +
+        "</code> (" +
+        DATA.scanner_protocol.frontier_pairs_count +
+        " paires 2×2)" +
+        "</div></div>"
+      );
+    }
+
+    const thinkControl =
+      ed.think_level === -1
+        ? '<span class="gauge-question" title="À éprouver entre joueurs humains">?</span>'
+        : renderGaugeBars(ed.think_level);
+
+    const bgaWarnHtml = ed.bga_warning
+      ? '<div class="bga-warn-pill">⏱ ' + escapeHtml(ed.bga_warning) + "</div>"
+      : "";
+
+    const allianceHtml = ed.alliance_text
+      ? '<div class="alliance-pill">🤝 ' + escapeHtml(ed.alliance_text) + "</div>"
+      : "";
+
+    return (
+      '<div class="boussole-box">' +
+      '<div class="boussole-verdict-row">' +
+      '<span class="verdict-badge verdict-' +
+      escapeHtml(ed.verdict_key) +
       '">' +
-      escapeHtml(fmtSigned(m.delta_vs_etalon_pct, " %")) +
-      '</strong><span class="metric-sub">' +
-      escapeHtml(ciTxt + t7Sub) +
-      "</span></div>" +
-      '<div class="metric-item"><span>Δ Écosystème</span><strong class="' +
-      signClass(m.delta_eco_pct) +
-      '">' +
-      escapeHtml(fmtSigned(m.delta_eco_pct, " %")) +
-      "</strong></div>" +
-      '<div class="metric-item"><span>Bâtie (T moy)</span><strong>' +
-      escapeHtml(builtStr) +
-      "</strong></div>" +
-      '<div class="metric-item"><span>Effets réels/p</span><strong>' +
-      escapeHtml(fmt(matActs, "")) +
-      "</strong></div>" +
-      '<div class="metric-item"><span>Δ BGA/t</span><strong class="' +
-      signClass(m.delta_bga_pt) +
-      '">' +
-      escapeHtml(fmtSigned(m.delta_bga_pt, "")) +
-      "</strong></div>" +
+      escapeHtml(ed.verdict_label) +
+      "</span>" +
+      '<p class="boussole-why">' +
+      escapeHtml(ed.why) +
+      "</p>" +
       "</div>" +
-      '<div class="metrics-section-head metrics-section-head-sep">2. Expérience Joueur (Échelle 5)</div>' +
-      '<div class="metrics-grid">' +
-      '<div class="metric-item"><span>Nature de choix</span><div class="metric-choice-line">' +
-      choiceBadge +
-      '</div><span class="metric-sub">' +
-      escapeHtml(choiceDetail || "—") +
-      "</span></div>" +
-      tveItem +
-      '<div class="metric-item"><span>Meilleure synergie (toutes frontières)</span><strong class="' +
-      signClass(synVal) +
-      '">' +
-      escapeHtml(synTxt) +
+      '<div class="boussole-gauges">' +
+      '<div class="boussole-repere">' +
+      '<div class="repere-title">Agit en partie ?</div>' +
+      '<div class="repere-body">' +
+      '<div class="repere-top"><strong class="repere-val">' +
+      escapeHtml(ed.presence_label) +
+      "</strong>" +
+      renderGaugeBars(ed.presence_level) +
+      "</div>" +
+      '<div class="repere-sub">' +
+      escapeHtml(ed.presence_detail) +
+      "</div></div></div>" +
+      '<div class="boussole-repere">' +
+      '<div class="repere-title">Fait réfléchir ?</div>' +
+      '<div class="repere-body">' +
+      '<div class="repere-top"><strong class="repere-val">' +
+      escapeHtml(ed.think_label) +
+      "</strong>" +
+      thinkControl +
+      "</div>" +
+      '<div class="repere-sub">' +
+      escapeHtml(ed.think_detail) +
+      "</div></div></div>" +
+      '<div class="boussole-repere">' +
+      '<div class="repere-title">Équilibre</div>' +
+      '<div class="repere-body">' +
+      '<div class="repere-top"><strong class="repere-val">' +
+      escapeHtml(ed.balance_label) +
       "</strong></div>" +
-      "</div></div>"
+      '<div class="balance-track" title="Axe centré sur [-5 ; +5 pt] · plage verte centrale [-1 ; +1 pt]">' +
+      '<span class="balance-green-zone"></span>' +
+      '<span class="balance-zero-tick"></span>' +
+      '<span class="balance-thumb tone-' +
+      escapeHtml(ed.balance_tone) +
+      '" style="left:' +
+      escapeHtml(ed.balance_pos_pct) +
+      '%"></span>' +
+      "</div>" +
+      '<div class="repere-sub">' +
+      escapeHtml(ed.balance_detail) +
+      "</div></div></div>" +
+      "</div>" +
+      bgaWarnHtml +
+      allianceHtml +
+      renderDetailedNumbersDrawer(tile, prof, drawerId) +
+      "</div>"
+    );
+  }
+
+  function renderArbButtonsHtml(tileId, profileId, large) {
+    const st = getProfileStatus(tileId, profileId);
+    const clsBase = large ? "tr-arb-btn" : "arb-btn";
+    return (
+      '<div class="' +
+      (large ? "tr-var-actions" : "arb-btn-group") +
+      '">' +
+      '<button type="button" class="' +
+      clsBase +
+      (st === "locked" ? " is-locked" : "") +
+      '" data-arb-tile="' +
+      escapeHtml(tileId) +
+      '" data-arb-prof="' +
+      escapeHtml(profileId) +
+      '" data-arb-val="locked">' +
+      (st === "locked" ? "★ Retenue" : "★ Retenir") +
+      "</button>" +
+      '<button type="button" class="' +
+      clsBase +
+      (st === "rework" ? " is-rework" : "") +
+      '" data-arb-tile="' +
+      escapeHtml(tileId) +
+      '" data-arb-prof="' +
+      escapeHtml(profileId) +
+      '" data-arb-val="rework">🛠 À retravailler</button>' +
+      '<button type="button" class="' +
+      clsBase +
+      (st === "discarded" ? " is-discarded" : "") +
+      '" data-arb-tile="' +
+      escapeHtml(tileId) +
+      '" data-arb-prof="' +
+      escapeHtml(profileId) +
+      '" data-arb-val="discarded">' +
+      (st === "discarded" ? "✕ Écartée" : "✕ Écarter") +
+      "</button>" +
+      "</div>"
+    );
+  }
+
+  function renderProfileBadgesHtml(tile, prof, includeFam) {
+    const natureLabel =
+      prof.nature === "BRIQUE" ? "Brique de moteur" : "Twist singulier";
+    const winLabel = WINDOW_LABELS[prof.window_tag] || prof.window_tag;
+    let badges = includeFam
+      ? '<span class="badge badge-fam-' +
+        escapeHtml(tile.famille) +
+        '">' +
+        escapeHtml(FAM_LABELS[tile.famille] || tile.famille) +
+        "</span>"
+      : "";
+    badges +=
+      '<span class="badge badge-' +
+      escapeHtml(prof.nature) +
+      '">' +
+      escapeHtml(natureLabel) +
+      "</span>" +
+      '<span class="badge badge-window">' +
+      escapeHtml(winLabel) +
+      "</span>";
+    if (prof.is_continuous) {
+      badges += '<span class="badge badge-cont">Loi continue (Tant que…)</span>';
+    }
+    if (prof.bag_compatible) {
+      badges += '<span class="badge badge-sac">Compatible Sac</span>';
+    }
+    if (prof.active_in_repousse) {
+      badges += '<span class="badge badge-repousse">Actif en Repousse</span>';
+    }
+    return badges;
+  }
+
+  // ==================== ONGLET 1 : TRANCHER LES 30 TUILES ====================
+  function getTrancherOrderedGroups() {
+    const mode = uiState.trancher.groupMode;
+    if (mode === "peuple") {
+      return DATA.order_families.map(function (pCode) {
+        const meta = DATA.peuples_meta[pCode];
+        return {
+          key: "peuple-" + pCode,
+          title: meta.name + " (5 tuiles gouvernées)",
+          subtitle: meta.family + " · " + meta.asset,
+          tiles: DATA.tiles.filter(function (t) {
+            return t.gouverneur === pCode;
+          })
+        };
+      });
+    }
+    if (mode === "lot") {
+      return DATA.lots.map(function (lotObj) {
+        return {
+          key: "lot-" + lotObj.lot,
+          title: "Lot " + lotObj.lot + " — " + lotObj.title,
+          subtitle: lotObj.subtitle,
+          tiles: DATA.tiles.filter(function (t) {
+            return Number(t.lot) === Number(lotObj.lot);
+          })
+        };
+      });
+    }
+
+    // Mode par defaut : 4 piles par facilite de choix
+    const pilesMeta =
+      Array.isArray(DATA.editorial_piles_meta) &&
+      DATA.editorial_piles_meta.length > 0
+        ? DATA.editorial_piles_meta
+        : [
+            {
+              key: "clair",
+              title: "1. Une piste se détache",
+              subtitle: "Choix rapide à confirmer."
+            },
+            {
+              key: "gouts",
+              title: "2. À départager selon votre goût",
+              subtitle: "Au moins deux pistes solides."
+            },
+            {
+              key: "table_ou_bridee",
+              title: "3. Pistes humaines ou idées bridées à sauver",
+              subtitle: "À tester autour de la table ou assouplir."
+            },
+            {
+              key: "revoir",
+              title: "4. Variantes sobres ou en retrait",
+              subtitle: "À retoucher ou départager selon votre envie."
+            }
+          ];
+
+    const groups = pilesMeta.map(function (pm) {
+      return {
+        key: pm.key,
+        title: pm.title,
+        subtitle: pm.subtitle,
+        tiles: DATA.tiles.filter(function (t) {
+          return (t.editorial_pile || "revoir") === pm.key;
+        })
+      };
+    });
+    return groups.filter(function (g) {
+      return g.tiles.length > 0;
+    });
+  }
+
+  function getTrancherFlatOrder() {
+    const out = [];
+    getTrancherOrderedGroups().forEach(function (g) {
+      g.tiles.forEach(function (t) {
+        out.push(t);
+      });
+    });
+    return out;
+  }
+
+  function getCurrentTile() {
+    const tid = arbState.currentTileId;
+    return tileById[tid] || DATA.tiles[0];
+  }
+
+  function setCurrentTile(tileId, shouldScroll) {
+    if (!tileById[tileId]) return;
+    arbState.currentTileId = tileId;
+    uiState.trancher.highlightNoteForTile = null;
+    uiState.trancher.focusNoteOnce = false;
+    saveArbitrations();
+    renderTrancher();
+    if (shouldScroll) {
+      const zoneA = document.getElementById("trancher-zone-a");
+      if (zoneA && zoneA.scrollIntoView) {
+        zoneA.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  }
+
+  function moveCurrentTile(delta) {
+    const flat = getTrancherFlatOrder();
+    if (flat.length === 0) return;
+    const curId = getCurrentTile().tile_id;
+    let idx = flat.findIndex(function (t) {
+      return t.tile_id === curId;
+    });
+    if (idx === -1) idx = 0;
+    const nextIdx = (idx + delta + flat.length) % flat.length;
+    setCurrentTile(flat[nextIdx].tile_id, false);
+  }
+
+  function jumpToNextUntranched() {
+    const flat = getTrancherFlatOrder();
+    if (flat.length === 0) return;
+    const curId = getCurrentTile().tile_id;
+    let startIdx = flat.findIndex(function (t) {
+      return t.tile_id === curId;
+    });
+    if (startIdx === -1) startIdx = 0;
+    for (let step = 1; step <= flat.length; step += 1) {
+      const cand = flat[(startIdx + step) % flat.length];
+      if (isTileUntranched(cand)) {
+        setCurrentTile(cand.tile_id, true);
+        return;
+      }
+    }
+    showTrancherFeedback(
+      "Toutes les 30 tuiles ont déjà un choix ★ Retenue ou 🛠 À retravailler."
+    );
+  }
+
+  function renderTriggersInline(tile) {
+    if (tile.famille === "GARDIEN") {
+      return (
+        '<span class="tr-triggers-inline">' +
+        tile.triggers
+          .map(function (tr, idx) {
+            return (
+              '<span class="trig-strip trig-' +
+              escapeHtml(tr) +
+              '">' +
+              (idx === 0 ? "1er : " : "2e : ") +
+              escapeHtml(TRIG_LABELS[tr] || tr) +
+              "</span>"
+            );
+          })
+          .join("") +
+        "</span>"
+      );
+    }
+    if (tile.famille === "REVE") {
+      return '<span class="tr-triggers-inline"><span class="trig-strip trig-REVE">Piste des Tactiques 6 → 1</span></span>';
+    }
+    return '<span class="tr-triggers-inline"><span class="trig-strip trig-NID">Forêt (parcelle sans Nid)</span></span>';
+  }
+
+  function renderTrancherZoneA() {
+    const zoneA = document.getElementById("trancher-zone-a");
+    if (!zoneA) return;
+    const tile = getCurrentTile();
+    const tid = tile.tile_id;
+    const flat = getTrancherFlatOrder();
+    const flatIdx = flat.findIndex(function (t) {
+      return t.tile_id === tid;
+    });
+    const posLabel = (flatIdx >= 0 ? flatIdx + 1 : 1) + " / " + flat.length;
+    const allDisc = isTileAllDiscarded(tile);
+    const questionText =
+      tile.question || (DATA.tile_questions && DATA.tile_questions[tid]) || "";
+    const adviceText =
+      tile.editorial_advice ||
+      "Comparez le texte complet des variantes côte à côte.";
+    const noteVal = arbState.notes[tid] || "";
+    const isHighlighted = uiState.trancher.highlightNoteForTile === tid;
+
+    const alertHtml = allDisc
+      ? '<div class="wb-alert-banner">⚠ Alerte : toutes les variantes de ' +
+        escapeHtml(tid + " (" + tile.name + ")") +
+        " sont marquées ✕ Écartée ! Rétablissez au moins une piste ou utilisez 🛠 À retravailler.</div>"
+      : "";
+
+    const variantsHtml = tile.profiles
+      .map(function (pr) {
+        const st = getProfileStatus(tid, pr.profile_id);
+        const stCls =
+          st === "locked"
+            ? " is-locked"
+            : st === "rework"
+            ? " is-rework"
+            : st === "discarded"
+            ? " is-discarded"
+            : "";
+        const kickerRole =
+          pr.nature === "BRIQUE" ? "Brique de moteur" : "Twist singulier";
+        const drawerId = "tr:" + tid + ":" + pr.profile_id;
+
+        return (
+          '<article class="trancher-variant-card' +
+          stCls +
+          '">' +
+          '<div class="trancher-variant-body">' +
+          '<div class="tr-var-head">' +
+          '<div class="tr-var-kicker-row">' +
+          '<span class="tr-var-kicker">Variante ' +
+          escapeHtml(pr.profile_id) +
+          " · " +
+          escapeHtml(kickerRole) +
+          "</span>" +
+          '<span class="tile-id-tag">' +
+          escapeHtml(tid + ":" + pr.profile_id) +
+          "</span>" +
+          "</div>" +
+          '<h3 class="tr-var-title">' +
+          escapeHtml(pr.title) +
+          "</h3>" +
+          '<div class="grande-carte-badges">' +
+          renderProfileBadgesHtml(tile, pr, false) +
+          "</div>" +
+          '<div class="tr-var-minisum">' +
+          escapeHtml(pr.mini_summary) +
+          "</div>" +
+          "</div>" +
+          '<p class="tr-var-rule">' +
+          formatRuleText(pr.rule_text) +
+          "</p>" +
+          renderBoussoleHtml(tile, pr, drawerId) +
+          "</div>" +
+          renderArbButtonsHtml(tid, pr.profile_id, true) +
+          "</article>"
+        );
+      })
+      .join("");
+
+    zoneA.innerHTML =
+      alertHtml +
+      '<div class="tr-fiche-top">' +
+      '<div class="tr-fiche-main-id">' +
+      '<div class="tr-identity-line">' +
+      '<span class="tile-id-tag">' +
+      escapeHtml(tid) +
+      "</span>" +
+      "<span>Lot " +
+      escapeHtml(tile.lot) +
+      " · Frontière " +
+      escapeHtml(tile.frontier_id) +
+      "</span>" +
+      peupleBadge(tile.gouverneur, true) +
+      "<span>▸</span>" +
+      peupleBadge(tile.voisin, true) +
+      renderTriggersInline(tile) +
+      "</div>" +
+      '<div class="tr-fiche-title-row">' +
+      '<h2 class="tr-fiche-title">' +
+      escapeHtml(tile.name) +
+      "</h2>" +
+      '<div class="tr-nav-controls">' +
+      '<button type="button" class="ui-btn ui-btn-secondary" id="tr-prev-btn">← Précédente</button>' +
+      '<span class="tr-nav-counter">' +
+      escapeHtml(posLabel) +
+      "</span>" +
+      '<button type="button" class="ui-btn ui-btn-secondary" id="tr-next-btn">Suivante →</button>' +
+      '<button type="button" class="ui-btn ui-btn-primary" id="tr-next-open-btn">Suivante à trancher ⏭</button>' +
+      "</div>" +
+      "</div>" +
+      '<p class="tr-fiche-question">' +
+      escapeHtml(questionText) +
+      "</p>" +
+      "</div>" +
+      '<div class="tr-repousse-compact" title="Verso Repousse">' +
+      '<div class="repousse-motif-pill">REPOUSSE ' +
+      escapeHtml(tile.repousse_motif) +
+      "</div>" +
+      renderRepousseArrowsSvg(tile) +
+      '<div class="repousse-legend">' +
+      escapeHtml(repousseLegendText(tile)) +
+      "</div>" +
+      "</div>" +
+      "</div>" +
+      '<div class="tr-advice-banner"><strong>Conseil synthétique :</strong> ' +
+      escapeHtml(adviceText) +
+      "</div>" +
+      '<div class="tr-variants-grid">' +
+      variantsHtml +
+      "</div>" +
+      '<div class="tr-note-panel' +
+      (isHighlighted ? " is-highlighted" : "") +
+      '">' +
+      '<label class="filter-label" for="trancher-note-input">Note d\'auteur pour ' +
+      escapeHtml(tid + " · " + tile.name) +
+      "</label>" +
+      '<textarea id="trancher-note-input" class="ui-textarea" rows="2" data-tr-note="' +
+      escapeHtml(tid) +
+      '" placeholder="Précisez votre intention, le texte à retoucher ou le motif de votre choix (sauvegarde instantanée)...">' +
+      escapeHtml(noteVal) +
+      "</textarea>" +
+      "</div>";
+
+    if (uiState.trancher.focusNoteOnce) {
+      uiState.trancher.focusNoteOnce = false;
+      const ta = document.getElementById("trancher-note-input");
+      if (ta) {
+        ta.focus();
+      }
+    }
+  }
+
+  function tileMatchesMapFilter(tile) {
+    const f = uiState.trancher.filter;
+    if (f === "ALL") return true;
+    const hasLock = !!getLockedProfileId(tile.tile_id);
+    const hasRework = getReworkProfileIds(tile.tile_id).length > 0;
+    const allDisc = isTileAllDiscarded(tile);
+    if (f === "ALERTS") return allDisc;
+    if (f === "LOCKED") return hasLock;
+    if (f === "REWORK") return hasRework;
+    if (f === "TO_DECIDE") return !hasLock && !hasRework && !allDisc;
+    return true;
+  }
+
+  function renderTrancherZoneB() {
+    document
+      .querySelectorAll("#tr-group-mode [data-tr-group]")
+      .forEach(function (btn) {
+        btn.classList.toggle(
+          "is-active",
+          btn.getAttribute("data-tr-group") === uiState.trancher.groupMode
+        );
+      });
+
+    const s = computeArbSummary();
+    const filterItems = [
+      { val: "ALL", label: "Toutes (" + DATA.tiles.length + ")" },
+      { val: "TO_DECIDE", label: "À trancher (" + s.tilesOpen + ")" },
+      { val: "REWORK", label: "À retravailler (" + s.tilesRework + ")" },
+      { val: "LOCKED", label: "Retenues (" + s.tilesLocked + ")" },
+      { val: "ALERTS", label: "Alertes (" + s.alertTiles.length + ")" }
+    ];
+    const filterEl = document.getElementById("tr-filter-chips");
+    if (filterEl) {
+      filterEl.innerHTML = filterItems
+        .map(function (it) {
+          return (
+            '<button type="button" class="chip-btn' +
+            (uiState.trancher.filter === it.val ? " is-active" : "") +
+            '" data-tr-filter="' +
+            escapeHtml(it.val) +
+            '">' +
+            escapeHtml(it.label) +
+            "</button>"
+          );
+        })
+        .join("");
+    }
+
+    const groups = getTrancherOrderedGroups();
+    const curId = getCurrentTile().tile_id;
+    const mapEl = document.getElementById("tr-map-content");
+    if (!mapEl) return;
+
+    let html = "";
+    groups.forEach(function (grp) {
+      const visibleTiles = grp.tiles.filter(tileMatchesMapFilter);
+      if (visibleTiles.length === 0) return;
+
+      const rowsHtml = visibleTiles
+        .map(function (tile) {
+          const tid = tile.tile_id;
+          const isCur = tid === curId;
+          const allDisc = isTileAllDiscarded(tile);
+          const hasNote = !!(arbState.notes[tid] && arbState.notes[tid].trim());
+
+          const pillsHtml = tile.profiles
+            .map(function (pr) {
+              const st = getProfileStatus(tid, pr.profile_id);
+              const vKey =
+                pr.editorial && pr.editorial.verdict_key
+                  ? pr.editorial.verdict_key
+                  : "retrait";
+              const stCls = st !== "open" ? " st-" + st : "";
+              const mark =
+                st === "locked"
+                  ? "★"
+                  : st === "rework"
+                  ? "🛠"
+                  : st === "discarded"
+                  ? "✕"
+                  : "";
+              return (
+                '<span class="var-square-pill vp-' +
+                escapeHtml(vKey) +
+                stCls +
+                '" title="' +
+                escapeHtml(pr.profile_id + " · " + pr.title) +
+                '">' +
+                escapeHtml((mark ? mark + " " : "") + pr.profile_id) +
+                "</span>"
+              );
+            })
+            .join("");
+
+          return (
+            '<button type="button" class="tile-map-row' +
+            (isCur ? " is-current" : "") +
+            (allDisc ? " is-alert" : "") +
+            '" data-select-tile="' +
+            escapeHtml(tid) +
+            '">' +
+            '<span class="tile-map-left">' +
+            '<span class="tile-id-tag">' +
+            escapeHtml(tid) +
+            "</span>" +
+            peupleBadge(tile.gouverneur, false) +
+            peupleBadge(tile.voisin, false) +
+            '<span class="tile-map-name">' +
+            escapeHtml(tile.name) +
+            "</span>" +
+            (hasNote
+              ? '<span class="tile-map-note-flag" title="Note enregistrée">📝</span>'
+              : "") +
+            "</span>" +
+            '<span class="tile-map-pills">' +
+            pillsHtml +
+            "</span>" +
+            "</button>"
+          );
+        })
+        .join("");
+
+      html +=
+        '<div class="tr-pile-group">' +
+        '<div class="tr-pile-head">' +
+        "<h3>" +
+        escapeHtml(grp.title) +
+        " (" +
+        visibleTiles.length +
+        ")</h3>" +
+        "<span>" +
+        escapeHtml(grp.subtitle) +
+        "</span>" +
+        "</div>" +
+        '<div class="tr-pile-rows">' +
+        rowsHtml +
+        "</div></div>";
+    });
+
+    if (!html) {
+      html =
+        '<div class="panel-sub">Aucune tuile ne correspond à ce filtre rapide.</div>';
+    }
+    mapEl.innerHTML = html;
+  }
+
+  function renderTrancherZoneC() {
+    const s = computeArbSummary();
+    const el = document.getElementById("tr-dashboard-stats");
+    if (el) {
+      el.innerHTML =
+        '<span class="meta-pill meta-pill-accent">★ ' +
+        s.tilesLocked +
+        " / " +
+        DATA.tiles.length +
+        " tuiles retenues</span>" +
+        '<span class="meta-pill">🛠 ' +
+        s.tilesRework +
+        " tuiles à retravailler (" +
+        s.varRework +
+        " variantes)</span>" +
+        '<span class="meta-pill">✓ ' +
+        s.tilesOpen +
+        " tuiles ouvertes à l'optimiseur (" +
+        s.varOpen +
+        " variantes)</span>" +
+        '<span class="meta-pill">✕ ' +
+        s.varDiscarded +
+        " variantes écartées</span>" +
+        (s.alertTiles.length > 0
+          ? '<span class="meta-pill meta-pill-danger">⚠ ' +
+            s.alertTiles.length +
+            " alerte(s) : " +
+            escapeHtml(s.alertTiles.join(", ")) +
+            "</span>"
+          : '<span class="diag-badge-ok">0 alerte de tuile vide</span>');
+    }
+  }
+
+  function renderTrancher() {
+    renderTrancherZoneA();
+    renderTrancherZoneB();
+    renderTrancherZoneC();
+  }
+
+  function showTrancherFeedback(msg) {
+    const el = document.getElementById("tr-feedback");
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  // ==================== ONGLET 2 : EXPLORATEUR ====================
+  function renderGrandeCarteHtml(tile, prof, options) {
+    const opts = options || {};
+    const hideArb = !!opts.hideArb;
+    const hideMetrics = !!opts.hideMetrics;
+    const drawerId = "exp:" + tile.tile_id + ":" + prof.profile_id;
+
+    const arbRow = hideArb
+      ? ""
+      : '<div class="grande-carte-arb-row">' +
+        renderArbButtonsHtml(tile.tile_id, prof.profile_id, false) +
+        '<code class="effect-key-code">' +
+        escapeHtml(prof.effect_key) +
+        "</code>" +
+        "</div>";
+
+    const boussoleBox = hideMetrics
+      ? ""
+      : renderBoussoleHtml(tile, prof, drawerId);
+
+    return (
+      '<div class="grande-carte">' +
+      '<div class="grande-carte-top">' +
+      "<div>" +
+      '<div class="grande-carte-name">' +
+      escapeHtml(tile.name) +
+      "</div>" +
+      '<div class="grande-carte-subtitle">' +
+      escapeHtml(prof.profile_id) +
+      " · " +
+      escapeHtml(prof.title) +
+      "</div>" +
+      "</div>" +
+      '<span class="tile-id-tag">' +
+      escapeHtml(tile.tile_id) +
+      ":" +
+      escapeHtml(prof.profile_id) +
+      "</span>" +
+      "</div>" +
+      '<div class="grande-carte-badges">' +
+      renderProfileBadgesHtml(tile, prof, true) +
+      "</div>" +
+      '<p class="grande-carte-rule">' +
+      formatRuleText(prof.rule_text) +
+      "</p>" +
+      arbRow +
+      boussoleBox +
+      "</div>"
     );
   }
 
@@ -596,13 +1455,25 @@
     if (!dm || !dm.cells || !Array.isArray(dm.p0_ids) || !Array.isArray(dm.p1_ids)) {
       return "";
     }
+    const drawerId = "frontier-duel:" + fr.frontier_id;
+    const isOpen = !!uiState.openDrawers[drawerId];
     let out =
+      '<details class="frontier-duel-drawer" data-drawer-id="' +
+      escapeHtml(drawerId) +
+      '"' +
+      (isOpen ? " open" : "") +
+      ">" +
+      "<summary>Affinités chiffrées de cette frontière (" +
+      dm.p0_ids.length +
+      "×" +
+      dm.p1_ids.length +
+      ")</summary>" +
       '<div class="frontier-duel-matrix">' +
-      '<div class="duel-matrix-head">Matrice de synergie 2×2 (' +
+      '<div class="duel-matrix-head">Matrice de synergie (' +
       escapeHtml(dm.t0) +
       " × " +
       escapeHtml(dm.t1) +
-      " — Δ duo vs Étalon &amp; interaction pure)</div>" +
+      " — Écart duo vs tuile générique &amp; synergie nette)</div>" +
       '<table class="duel-matrix-table"><thead><tr><th>' +
       escapeHtml(dm.t0) +
       " \\ " +
@@ -626,127 +1497,27 @@
           '<span class="duel-delta ' +
           dCls +
           '">' +
-          escapeHtml(fmtSigned(c.delta_both_pct, " %")) +
+          escapeHtml(fmtFr(c.delta_both_pct, 2, true) + " pt") +
           "</span>" +
           '<span class="duel-syn">syn ' +
-          escapeHtml(fmtSigned(c.synergy_2x2_pct, " %")) +
+          escapeHtml(fmtFr(c.synergy_2x2_pct, 2, true) + " pt") +
           "</span>" +
           "</div></td>";
       });
       out += "</tr>";
     });
-    out += "</tbody></table></div>";
+    out += "</tbody></table></div></details>";
     return out;
   }
 
-  function renderArbButtonsHtml(tileId, profileId) {
-    const st = getProfileStatus(tileId, profileId);
-    return (
-      '<div class="arb-btn-group">' +
-      '<button type="button" class="arb-btn' +
-      (st === "locked" ? " is-locked" : "") +
-      '" data-arb-tile="' +
-      escapeHtml(tileId) +
-      '" data-arb-prof="' +
-      escapeHtml(profileId) +
-      '" data-arb-val="locked">★ Coup de cœur</button>' +
-      '<button type="button" class="arb-btn' +
-      (st === "open" ? " is-open" : "") +
-      '" data-arb-tile="' +
-      escapeHtml(tileId) +
-      '" data-arb-prof="' +
-      escapeHtml(profileId) +
-      '" data-arb-val="open">✓ Ouvert</button>' +
-      '<button type="button" class="arb-btn' +
-      (st === "discarded" ? " is-discarded" : "") +
-      '" data-arb-tile="' +
-      escapeHtml(tileId) +
-      '" data-arb-prof="' +
-      escapeHtml(profileId) +
-      '" data-arb-val="discarded">✕ Écarté</button>' +
-      "</div>"
-    );
-  }
-
-  function renderGrandeCarteHtml(tile, prof, options) {
-    const opts = options || {};
-    const hideArb = !!opts.hideArb;
-    const hideMetrics = !!opts.hideMetrics;
-    const natureLabel =
-      prof.nature === "BRIQUE" ? "Brique de moteur" : "Twist singulier";
-    const winLabel = WINDOW_LABELS[prof.window_tag] || prof.window_tag;
-
-    let badges =
-      '<span class="badge badge-fam-' +
-      escapeHtml(tile.famille) +
-      '">' +
-      escapeHtml(FAM_LABELS[tile.famille] || tile.famille) +
-      "</span>" +
-      '<span class="badge badge-' +
-      escapeHtml(prof.nature) +
-      '">' +
-      escapeHtml(natureLabel) +
-      "</span>" +
-      '<span class="badge badge-window">' +
-      escapeHtml(winLabel) +
-      "</span>";
-    if (prof.is_continuous) {
-      badges += '<span class="badge badge-cont">Loi continue (Tant que…)</span>';
-    }
-    if (prof.bag_compatible) {
-      badges += '<span class="badge badge-sac">Compatible Sac</span>';
-    }
-    if (prof.active_in_repousse) {
-      badges += '<span class="badge badge-repousse">Actif en Repousse</span>';
-    }
-
-    const arbRow = hideArb
-      ? ""
-      : '<div class="grande-carte-arb-row">' +
-        renderArbButtonsHtml(tile.tile_id, prof.profile_id) +
-        '<code class="effect-key-code">' +
-        escapeHtml(prof.effect_key) +
-        "</code>" +
-        "</div>";
-
-    const metricsBox = hideMetrics ? "" : renderMetricsCartouche(prof);
-
-    return (
-      '<div class="grande-carte">' +
-      '<div class="grande-carte-top">' +
-      "<div>" +
-      '<div class="grande-carte-name">' +
-      escapeHtml(tile.name) +
-      "</div>" +
-      '<div class="grande-carte-subtitle">' +
-      escapeHtml(prof.profile_id) +
-      " · " +
-      escapeHtml(prof.title) +
-      "</div>" +
-      "</div>" +
-      '<span class="tile-id-tag">' +
-      escapeHtml(tile.tile_id) +
-      ":" +
-      escapeHtml(prof.profile_id) +
-      "</span>" +
-      "</div>" +
-      '<div class="grande-carte-badges">' +
-      badges +
-      "</div>" +
-      '<p class="grande-carte-rule">' +
-      formatRuleText(prof.rule_text) +
-      "</p>" +
-      arbRow +
-      metricsBox +
-      "</div>"
-    );
-  }
-
-  // ==================== TAB 1 : EXPLORATEUR ====================
   function tileMatchesFilters(tile, prof) {
     const f = uiState.exp;
     if (f.famille !== "ALL" && tile.famille !== f.famille) return false;
     if (f.nature !== "ALL" && prof.nature !== f.nature) return false;
+    if (f.verdict !== "ALL") {
+      const vk = prof.editorial && prof.editorial.verdict_key;
+      if (vk !== f.verdict) return false;
+    }
     if (f.search.trim()) {
       const q = normSearch(f.search.trim());
       const blob = normSearch(
@@ -861,7 +1632,14 @@
         });
         if (!isMatch) return "";
         const st = getProfileStatus(tid, pr.profile_id);
-        const mark = st === "locked" ? "★ " : st === "discarded" ? "✕ " : "";
+        const mark =
+          st === "locked"
+            ? "★ "
+            : st === "rework"
+            ? "🛠 "
+            : st === "discarded"
+            ? "✕ "
+            : "";
         return (
           '<button type="button" class="profile-tab-btn' +
           (!expanded && pr.profile_id === activePid ? " is-active" : "") +
@@ -925,9 +1703,14 @@
       escapeHtml(tile.name) +
       "</span>" +
       "</div>" +
+      '<div class="tile-shell-right">' +
       '<span class="meta-pill">Repousse ' +
       escapeHtml(tile.repousse_motif) +
       "</span>" +
+      '<button type="button" class="mini-toggle-btn" data-open-trancher="' +
+      escapeHtml(tid) +
+      '">Trancher →</button>' +
+      "</div>" +
       "</div>" +
       '<div class="tile-controls-bar">' +
       '<div class="profile-tabs">' +
@@ -1012,7 +1795,6 @@
       return;
     }
 
-    // Frontiers mode grouped by Lot
     let html = "";
     DATA.lots.forEach(function (lotObj) {
       if (f.lot !== "ALL" && String(lotObj.lot) !== String(f.lot)) return;
@@ -1108,7 +1890,7 @@
       "</strong> profils</span>";
   }
 
-  // ==================== TAB 2 : SIMULATEUR DE TABLE & IMPRESSION A4 ====================
+  // ==================== ONGLET 3 : SIMULATEUR DE TABLE & IMPRESSION A4 ====================
   function canonCyclicKey(peuples) {
     const rankOrder = ["H", "E", "M", "R", "O", "I"];
     const n = peuples.length;
@@ -1167,7 +1949,6 @@
   }
 
   function solveGardienBandeauMatching(gardienTiles) {
-    // Backtracking on <= 6 Gardiens across 3 banners of capacity 2 each
     const caps = { PARADE: 2, FURTIVITE: 2, ENTRAIDE: 2 };
     const assign = [];
 
@@ -1222,7 +2003,6 @@
       diff.face +
       "</text>";
 
-    // Rays
     for (let i = 0; i < n; i += 1) {
       const pCode = seats[i];
       const pMeta = DATA.peuples_meta[pCode];
@@ -1231,7 +2011,6 @@
       const cosA = Math.cos(rad);
       const sinA = Math.sin(rad);
 
-      // Ray spine
       const x1 = cx + rInner * cosA;
       const y1 = cy + rInner * sinA;
       const x2 = cx + rOuter * cosA;
@@ -1249,7 +2028,6 @@
         pMeta.color +
         '" stroke-width="4" stroke-opacity="0.35"/>';
 
-      // 5 parcels (p=1 near bordure rOuter, p=5 near cœur rInner)
       for (let p = 1; p <= 5; p += 1) {
         const dist = rOuter - (p - 0.5) * stepR;
         const px = cx + dist * cosA;
@@ -1294,7 +2072,6 @@
         }
       }
 
-      // Peuple seat label outside bordure
       const lx = cx + (rOuter + 28) * cosA;
       const ly = cy + (rOuter + 28) * sinA;
       svg +=
@@ -1317,7 +2094,6 @@
         escapeHtml(pCode + " · " + pMeta.short.slice(0, 6)) +
         "</text>";
 
-      // Frontier tiles between ray i and (i+1)%n
       const fDeg = -90 + (360 * (i + 0.5)) / n;
       const fRad = (fDeg * Math.PI) / 180;
       const fDist = 156;
@@ -1367,12 +2143,10 @@
     const simTable = getActiveSimTable();
     const n = simTable.seats.length;
 
-    // Segmented nPlayers buttons
     document.querySelectorAll("#sim-n-players .seg-btn").forEach(function (btn) {
       btn.classList.toggle("is-active", Number(btn.getAttribute("data-n")) === n);
     });
 
-    // Assises select for nPlayers
     const assiseSel = document.getElementById("sim-assise-select");
     const assisesN = DATA.assises_394.filter(function (a) {
       return a.n_players === n;
@@ -1400,7 +2174,6 @@
       })
       .join("");
 
-    // Difficulty select
     const diffSel = document.getElementById("sim-diff-select");
     diffSel.innerHTML = DATA.difficulties
       .map(function (d) {
@@ -1416,7 +2189,6 @@
       })
       .join("");
 
-    // Free circle builder (N seat dropdowns)
     const builderEl = document.getElementById("sim-circle-builder");
     builderEl.innerHTML = simTable.seats
       .map(function (pCode, seatIdx) {
@@ -1451,7 +2223,6 @@
       })
       .join("");
 
-    // Table metadata & wheel
     document.getElementById("sim-table-badge").textContent =
       simTable.seats.join(" → ") +
       " · Paire " +
@@ -1463,7 +2234,6 @@
     document.getElementById("sim-wheel-svg-wrap").innerHTML =
       renderWheelSvg(simTable);
 
-    // Active slots list with A/B/C profile dropdowns
     const activeEntries = [];
     const slotsEl = document.getElementById("sim-active-slots-grid");
     slotsEl.innerHTML = simTable.slots
@@ -1478,8 +2248,9 @@
 
         const opts = tile.profiles
           .map(function (pr) {
+            const st = getProfileStatus(tid, pr.profile_id);
             const favMark =
-              getProfileStatus(tid, pr.profile_id) === "locked" ? "★ " : "";
+              st === "locked" ? "★ " : st === "rework" ? "🛠 " : "";
             return (
               '<option value="' +
               escapeHtml(pr.profile_id) +
@@ -1544,7 +2315,6 @@
       })
       .join("");
 
-    // Diagnostics
     renderSimDiagnostics(simTable, activeEntries);
     renderPrintSheet(simTable, activeEntries);
   }
@@ -1631,7 +2401,7 @@
       " % Twists singuliers.</div>" +
       "</div>";
 
-    // (c) Continuous effects counter (0-3 green, >3 amber)
+    // (c) Continuous effects counter
     const contEntries = activeEntries.filter(function (e) {
       return !!e.prof.is_continuous;
     });
@@ -1668,7 +2438,7 @@
       contList +
       "</div>";
 
-    // (d) Eveil & Sommeil levers (plus E without H indicator)
+    // (d) Eveil & Sommeil levers
     const reves = activeEntries.filter(function (e) {
       return e.tile.famille === "REVE";
     });
@@ -1802,6 +2572,7 @@
       repBars +
       "</div>";
 
+    // (f) Expérience de table en français simple (zéro sigle brut)
     const expSum = DATA.experience_summary || null;
     const baseSum = DATA.baseline_summary || null;
     const twistActive = activeEntries.filter(function (e) {
@@ -1810,12 +2581,12 @@
     const continuousCount = activeEntries.filter(function (e) {
       return e.prof.is_continuous;
     }).length;
-    let tveText = "En attente du tir Passe 3ter";
-    let tveSub =
+    let twistExpText = "En attente de campagne";
+    let twistExpSub =
       twistActive.length +
-      " Twist(s) posé(s) · " +
+      " Twist(s) sur la table · " +
       continuousCount +
-      " profil(s) continu(s) à 0 clic";
+      " effet(s) continu(s) sans clic";
     if (DATA.metrics_loaded && expSum) {
       const canonLetters = ["H", "E", "M", "R", "O", "I"]
         .filter(function (p) {
@@ -1837,28 +2608,29 @@
           measuredTwists.reduce(function (acc, e) {
             return acc + Number(e.prof.metrics.tve_profile_pct);
           }, 0) / measuredTwists.length;
-        tveText = meanTwistTve.toFixed(1) + " % (Twists actifs)";
-        tveSub =
-          (compKey ? compKey : seats.length + "J") +
-          " réf. catalogues : " +
-          compTve.toFixed(1) +
+        twistExpText = fmtFr(meanTwistTve, 1) + " % (Twists actifs)";
+        twistExpSub =
+          "Repère sur les tables à " +
+          seats.length +
+          " joueurs : " +
+          fmtFr(compTve, 1) +
           " %";
       } else {
-        tveText = compTve.toFixed(1) + " % (" + (compKey || seats.length + "J") + ")";
-        tveSub =
+        twistExpText = fmtFr(compTve, 1) + " % sur cette table";
+        twistExpSub =
           twistActive.length === 0
-            ? "Aucun Twist actif sélectionné sur cette table"
-            : twistActive.length + " Twist(s) sans sonde TVE";
+            ? "Aucun Twist sélectionné sur cette table"
+            : twistActive.length + " Twist(s) sur la table";
       }
     }
 
-    let bgaMain = "Non mesuré (pré-tir)";
+    let bgaMain = "En attente de campagne";
     let bgaSub =
       activeEntries.length -
       continuousCount +
-      " tuile(s) interactive(s) · " +
+      " tuile(s) à cliquer · " +
       continuousCount +
-      " à 0 clic";
+      " sans clic";
     if (DATA.metrics_loaded && (baseSum || expSum)) {
       const baseBga =
         baseSum && baseSum.bga_pt != null
@@ -1886,94 +2658,81 @@
           ? Number(baseSum.bga_6j_p95)
           : null;
       const shownP95 = p95TableMax > 0 ? p95TableMax : refP95;
-      bgaMain = estBga.toFixed(2) + " /tour";
+      bgaMain = fmtFr(estBga, 1) + " arrêts / tour";
       bgaSub =
-        "Δ tuiles : " +
-        (deltaBgaSum >= 0 ? "+" : "") +
-        deltaBgaSum.toFixed(2) +
-        "/t" +
-        (shownP95 != null ? " · Repère p95 6J : " + shownP95.toFixed(2) + "/t" : "");
+        "Écart dû aux tuiles : " +
+        fmtFr(deltaBgaSum, 1, true) +
+        " / tour" +
+        (shownP95 != null
+          ? " · Pic observé à 6 joueurs : " + fmtFr(shownP95, 1) + " / tour"
+          : "");
     }
 
-    const flaggedChoices = activeEntries.filter(function (e) {
-      const m = e.prof.metrics;
-      return (
-        m &&
-        (m.choice_cls === "FAUX_CHOIX" ||
-          m.choice_cls === "EVIDENCE_TRIVIALE" ||
-          m.choice_cls === "RAIL_OU_TIRAGE_BOT")
-      );
+    const reworkEntries = activeEntries.filter(function (e) {
+      return getProfileStatus(e.tile.tile_id, e.prof.profile_id) === "rework";
     });
-    let alertsHtml = "";
-    if (!DATA.metrics_loaded) {
-      alertsHtml =
-        '<div class="panel-sub">Alertes de faux choix disponibles après exécution du tir Passe 3ter.</div>';
-    } else if (flaggedChoices.length === 0) {
-      alertsHtml =
-        '<div class="panel-sub">Aucune alerte de faux choix ni de rail sur les profils mesurés de cette table.</div>';
-    } else {
-      alertsHtml = flaggedChoices
-        .map(function (e) {
-          const m = e.prof.metrics;
-          const cls = m.choice_cls;
-          const meta = CHOICE_CLS_META[cls] || { label: cls };
-          const vlpStr = m.vlp_pt != null ? "VLP " + Number(m.vlp_pt).toFixed(2) + " pt" : "";
-          const domStr = m.dom_pct != null ? " · opt dom " + Number(m.dom_pct).toFixed(0) + "%" : "";
-          return (
-            '<div class="metric-choice-line">' +
-            '<span class="choice-badge choice-' +
-            escapeHtml(cls) +
-            '">' +
-            escapeHtml(e.tile.tile_id + ":" + e.prof.profile_id + " · " + meta.label) +
-            "</span> " +
-            '<span class="panel-sub">' +
-            escapeHtml(vlpStr + domStr) +
-            "</span>" +
-            "</div>"
-          );
-        })
-        .join("");
-    }
+    const reworkBlock =
+      reworkEntries.length === 0
+        ? '<div class="panel-sub" style="margin-top:0.4rem;"><strong>Variantes marquées « À retravailler » présentes sur cette table :</strong> aucune.</div>'
+        : '<div class="panel-sub" style="margin-top:0.4rem;"><strong>Variantes marquées « À retravailler » présentes sur cette table (' +
+          reworkEntries.length +
+          ") :</strong> " +
+          escapeHtml(
+            reworkEntries
+              .map(function (e) {
+                return (
+                  e.tile.tile_id +
+                  ":" +
+                  e.prof.profile_id +
+                  " (" +
+                  e.tile.name +
+                  " — " +
+                  e.prof.title +
+                  ")"
+                );
+              })
+              .join(" · ")
+          ) +
+          "</div>";
 
     let specLine = "";
     if (DATA.metrics_loaded && expSum && expSum.spectator_rate_by_peuple) {
       const specParts = seats.map(function (p) {
         const v = expSum.spectator_rate_by_peuple[p];
-        return p + ": " + (v != null ? Number(v).toFixed(1) + "%" : "—");
+        const pName = DATA.peuples_meta[p] ? DATA.peuples_meta[p].short : p;
+        return pName + " : " + (v != null ? fmtFr(v, 1) + " %" : "—");
       });
       specLine =
-        '<div class="panel-sub" style="margin-top:0.35rem;">Taux spectateur catalogue par Peuple : ' +
+        '<div class="panel-sub" style="margin-top:0.35rem;">Risque qu\'un joueur reste peu sollicité autour de la table : ' +
         escapeHtml(specParts.join(" · ")) +
         "</div>";
     }
 
     const blockF =
       '<div class="diag-card">' +
-      '<div class="diag-card-head"><span>(f) Aperçu Expérience Joueur (Échelle 5)</span></div>' +
+      '<div class="diag-card-head"><span>(f) Ressenti de partie autour de la table</span></div>' +
       '<div class="metrics-grid">' +
-      '<div class="metric-chip">' +
-      '<span class="metric-k">Twist vécu à temps</span>' +
-      '<span class="metric-v">' +
-      escapeHtml(tveText) +
-      "</span>" +
+      '<div class="metric-item">' +
+      "<span>Probabilité de vivre un twist à temps</span>" +
+      "<strong>" +
+      escapeHtml(twistExpText) +
+      "</strong>" +
       '<span class="metric-sub">' +
-      escapeHtml(tveSub) +
+      escapeHtml(twistExpSub) +
       "</span>" +
       "</div>" +
-      '<div class="metric-chip">' +
-      '<span class="metric-k">Budget d\'arrêts BGA</span>' +
-      '<span class="metric-v">' +
+      '<div class="metric-item">' +
+      "<span>Rythme estimé sur Board Game Arena</span>" +
+      "<strong>" +
       escapeHtml(bgaMain) +
-      "</span>" +
+      "</strong>" +
       '<span class="metric-sub">' +
       escapeHtml(bgaSub) +
       "</span>" +
       "</div>" +
       "</div>" +
-      '<div style="margin-top:0.45rem;">' +
-      alertsHtml +
+      reworkBlock +
       specLine +
-      "</div>" +
       "</div>";
 
     document.getElementById("sim-diagnostics-body").innerHTML =
@@ -2053,30 +2812,68 @@
       "</div>";
   }
 
-  // ==================== TAB 3 : ETABLI D'ARBITRAGE ====================
-  function showWorkbenchFeedback(msg) {
-    const el = document.getElementById("wb-feedback");
-    if (!el) return;
-    el.textContent = msg;
-    el.hidden = false;
-  }
-
+  // ==================== EXPORT MARKDOWN POUR GEMINI ====================
   function buildGeminiMarkdown() {
     const s = computeArbSummary();
     const lines = [
       "# Arbitrages d'Auteur — Amazonia V9 (Catalogue 30 tuiles / 74 profils)",
       "",
-      "- **Coups de cœur verrouillés (★) :** " + s.locked + " / 30 tuiles",
-      "- **Candidats ouverts (✓) :** " + s.open,
-      "- **Profils écartés (✕) :** " + s.discarded,
-      "- **Alertes (tuiles sans aucun profil conservé) :** " +
+      "- **★ Retenues :** " + s.tilesLocked + "/30",
+      "- **🛠 À retravailler :** " + s.tilesRework + " tuile(s) (" + s.varRework + " variante(s))",
+      "- **Tuiles laissées ouvertes à l'optimiseur :** " + s.tilesOpen,
+      "- **✕ Variantes écartées :** " + s.varDiscarded,
+      "- **Alertes (toutes variantes écartées) :** " +
         (s.alertTiles.length > 0 ? s.alertTiles.join(", ") : "Aucune"),
+      "",
+      "## Pistes marquées 🛠 À retravailler & Notes d'auteur",
       ""
     ];
 
-    DATA.lots.forEach(function (lotObj) {
-      lines.push("## Lot " + lotObj.lot + " — " + lotObj.title);
+    const priorityTiles = DATA.tiles.filter(function (tile) {
+      const hasRework = getReworkProfileIds(tile.tile_id).length > 0;
+      const hasNote = !!(arbState.notes[tile.tile_id] && arbState.notes[tile.tile_id].trim());
+      return hasRework || hasNote;
+    });
+
+    if (priorityTiles.length === 0) {
+      lines.push("_Aucune variante marquée « 🛠 À retravailler » ni note d'auteur enregistrée._", "");
+    } else {
+      priorityTiles.forEach(function (tile) {
+        const tid = tile.tile_id;
+        const reworks = tile.profiles.filter(function (pr) {
+          return getProfileStatus(tid, pr.profile_id) === "rework";
+        });
+        const lockedPid = getLockedProfileId(tid);
+        const note = (arbState.notes[tid] || "").trim();
+        let summaryPart = "";
+        if (reworks.length > 0) {
+          summaryPart =
+            "🛠 À retravailler : " +
+            reworks
+              .map(function (pr) {
+                return pr.profile_id + " — " + pr.title;
+              })
+              .join(", ");
+        } else if (lockedPid) {
+          const lp = tile.profiles.find(function (pr) {
+            return pr.profile_id === lockedPid;
+          });
+          summaryPart = "★ Retenue (avec note) : " + lockedPid + " — " + lp.title;
+        } else {
+          summaryPart = "Note d'auteur (tuile ouverte)";
+        }
+        lines.push("- **" + tid + " — " + tile.name + "** : " + summaryPart);
+        if (note) {
+          lines.push("  - *Note :* " + note.replace(/\n+/g, " "));
+        }
+      });
       lines.push("");
+    }
+
+    lines.push("## Liste complète des 30 tuiles par Lot", "");
+
+    DATA.lots.forEach(function (lotObj) {
+      lines.push("### Lot " + lotObj.lot + " — " + lotObj.title, "");
       lotObj.frontier_ids.forEach(function (fid) {
         const fr = frontierById[fid];
         fr.tile_ids.forEach(function (tid) {
@@ -2085,11 +2882,15 @@
           const allDisc = isTileAllDiscarded(tile);
           const discPids = [];
           const openPids = [];
+          const reworkPids = [];
           tile.profiles.forEach(function (pr) {
             const st = getProfileStatus(tid, pr.profile_id);
-            if (st === "discarded") discPids.push(pr.profile_id + " (" + pr.title + ")");
-            else if (st === "open") openPids.push(pr.profile_id + " (" + pr.title + ")");
+            const lbl = pr.profile_id + " (" + pr.title + ")";
+            if (st === "discarded") discPids.push(lbl);
+            else if (st === "rework") reworkPids.push(lbl);
+            else if (st === "open") openPids.push(lbl);
           });
+
           let head =
             "- **" +
             tid +
@@ -2102,19 +2903,30 @@
             "`, " +
             tile.repousse_motif +
             ") : ";
+
           if (allDisc) {
-            head += "⚠️ **ALERTE : tous profils écartés**";
+            head += "⚠ Alerte (toutes variantes écartées)";
           } else if (lockedPid) {
             const lp = tile.profiles.find(function (pr) {
               return pr.profile_id === lockedPid;
             });
-            head += "★ **Verrouillé : " + lockedPid + " — " + lp.title + "**";
+            head += "★ Retenue : " + lockedPid + " — " + lp.title;
+            if (reworkPids.length > 0) {
+              head += " · 🛠 À retravailler : " + reworkPids.join(", ");
+            }
+          } else if (reworkPids.length > 0) {
+            head += "🛠 À retravailler : " + reworkPids.join(", ");
+            if (openPids.length > 0) {
+              head += " · Ouverte entre : " + openPids.join(", ");
+            }
           } else {
-            head += "Ouvert (" + openPids.join(", ") + ")";
+            head += "Ouverte entre : " + openPids.join(", ");
           }
+
           if (discPids.length > 0 && !allDisc) {
-            head += " · Écartés : " + discPids.join(", ");
+            head += " · ✕ Écartées : " + discPids.join(", ");
           }
+
           lines.push(head);
           const note = (arbState.notes[tid] || "").trim();
           if (note) {
@@ -2128,147 +2940,9 @@
     return lines.join("\n");
   }
 
-  function renderWorkbench() {
-    const s = computeArbSummary();
-    const statsEl = document.getElementById("wb-stats");
-    statsEl.innerHTML =
-      '<span class="meta-pill meta-pill-accent">★ ' +
-      s.locked +
-      "/30 verrouillés</span>" +
-      '<span class="meta-pill">✓ ' +
-      s.open +
-      " ouverts</span>" +
-      '<span class="meta-pill">✕ ' +
-      s.discarded +
-      " écartés</span>" +
-      (s.alertTiles.length > 0
-        ? '<span class="meta-pill meta-pill-danger">⚠ ' +
-          s.alertTiles.length +
-          " tuile(s) entièrement écartée(s) : " +
-          escapeHtml(s.alertTiles.join(", ")) +
-          "</span>"
-        : '<span class="diag-badge-ok">0 alerte de tuile vide</span>');
-
-    const filt = uiState.wb.filter;
-    const tilesFiltered = DATA.tiles.filter(function (tile) {
-      const allDisc = isTileAllDiscarded(tile);
-      const hasLock = !!getLockedProfileId(tile.tile_id);
-      if (filt === "ALERTS") return allDisc;
-      if (filt === "LOCKED") return hasLock;
-      if (filt === "UNLOCKED") return !hasLock;
-      if (filt.indexOf("LOT_") === 0) {
-        return String(tile.lot) === filt.slice(4);
-      }
-      return true;
-    });
-
-    const contentEl = document.getElementById("wb-content");
-    if (tilesFiltered.length === 0) {
-      contentEl.innerHTML =
-        '<div class="toolbar-card">Aucune tuile ne correspond à ce filtre dans l\'établi.</div>';
-      return;
-    }
-
-    contentEl.innerHTML = tilesFiltered
-      .map(function (tile) {
-        const tid = tile.tile_id;
-        const allDisc = isTileAllDiscarded(tile);
-        const noteVal = arbState.notes[tid] || "";
-
-        const alertHtml = allDisc
-          ? '<div class="wb-alert-banner">⚠ Alerte : tous les profils de ' +
-            escapeHtml(tid + " (" + tile.name + ")") +
-            " sont marqués ✕ Écarté !</div>"
-          : "";
-
-        const rowsHtml = tile.profiles
-          .map(function (pr) {
-            const st = getProfileStatus(tid, pr.profile_id);
-            return (
-              '<div class="wb-profile-item status-' +
-              escapeHtml(st) +
-              '">' +
-              '<div class="wb-profile-row status-' +
-              escapeHtml(st) +
-              '">' +
-              "<div>" +
-              "<strong>" +
-              escapeHtml(tid + ":" + pr.profile_id + " — " + pr.title) +
-              "</strong><br>" +
-              '<span class="badge badge-' +
-              escapeHtml(pr.nature) +
-              '">' +
-              (pr.nature === "BRIQUE" ? "Brique" : "Twist") +
-              "</span> " +
-              '<code class="effect-key-code">' +
-              escapeHtml(pr.effect_key) +
-              "</code>" +
-              "</div>" +
-              '<div class="panel-sub">' +
-              escapeHtml(pr.mini_summary) +
-              "</div>" +
-              renderArbButtonsHtml(tid, pr.profile_id) +
-              "</div>" +
-              '<div class="wb-profile-metrics">' +
-              renderMetricsCartouche(pr) +
-              "</div>" +
-              "</div>"
-            );
-          })
-          .join("");
-
-        return (
-          '<div class="wb-tile-card' +
-          (allDisc ? " has-all-discarded" : "") +
-          '">' +
-          '<div class="tile-shell-header">' +
-          '<div class="tile-crest">' +
-          '<span class="tile-id-tag">' +
-          escapeHtml(tid) +
-          "</span>" +
-          peupleBadge(tile.gouverneur, true) +
-          "<span>▸</span>" +
-          peupleBadge(tile.voisin, true) +
-          "<span>" +
-          escapeHtml(tile.name) +
-          "</span>" +
-          "</div>" +
-          '<span class="meta-pill">Lot ' +
-          tile.lot +
-          " · Frontière " +
-          tile.frontier_id +
-          " · Repousse " +
-          escapeHtml(tile.repousse_motif) +
-          "</span>" +
-          "</div>" +
-          alertHtml +
-          '<div class="wb-profiles-list">' +
-          rowsHtml +
-          "</div>" +
-          '<div class="wb-note-box">' +
-          '<label class="filter-label" for="wb-note-' +
-          escapeHtml(tid) +
-          '">Note d\'auteur pour ' +
-          escapeHtml(tid) +
-          "</label>" +
-          '<textarea id="wb-note-' +
-          escapeHtml(tid) +
-          '" class="ui-textarea" rows="2" data-wb-note="' +
-          escapeHtml(tid) +
-          '" placeholder="Observations d\'équilibrage, choix entre profils, idées de retouche...">' +
-          escapeHtml(noteVal) +
-          "</textarea>" +
-          "</div>" +
-          "</div>"
-        );
-      })
-      .join("");
-  }
-
-  // ==================== TAB 4 : LIVRET MARKDOWN RENDERER ====================
+  // ==================== ONGLET 4 : LIVRET MARKDOWN RENDERER ====================
   function formatInlineMd(text) {
     let s = escapeHtml(text);
-    // Allow explicit <br> tags used inside markdown tables of the livret
     s = s.replace(/&lt;br\s*\/?&gt;/gi, "<br>");
     s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
@@ -2368,7 +3042,6 @@
         continue;
       }
 
-      // Blockquote
       if (trimmed.charAt(0) === ">") {
         const qLines = [];
         while (i < lines.length && lines[i].trim().charAt(0) === ">") {
@@ -2383,14 +3056,13 @@
         continue;
       }
 
-      // Table
       if (
         isTableLine(trimmed) &&
         i + 1 < lines.length &&
         /^\|\s*[:\-| ]+\|$/.test(lines[i + 1].trim())
       ) {
         const headers = parseTableRow(trimmed);
-        i += 2; // skip header and separator
+        i += 2;
         let tbl = "<table><thead><tr>";
         headers.forEach(function (h) {
           tbl += "<th>" + formatInlineMd(h) + "</th>";
@@ -2410,7 +3082,6 @@
         continue;
       }
 
-      // Lists (supports indentation for nested bullets)
       const listRe = /^(\s*)(\*|-|\d+\.)\s+(.+)$/;
       if (listRe.test(line)) {
         const stack = [];
@@ -2451,7 +3122,6 @@
         continue;
       }
 
-      // Paragraph
       const pLines = [];
       while (
         i < lines.length &&
@@ -2496,20 +3166,103 @@
       panel.classList.toggle("is-active", panel.id === "tab-" + tabName);
     });
 
-    if (tabName === "explorer") renderExplorer();
+    if (tabName === "trancher") renderTrancher();
+    else if (tabName === "explorer") renderExplorer();
     else if (tabName === "simulator") renderSimulator();
-    else if (tabName === "workbench") renderWorkbench();
     else if (tabName === "livret") renderLivretOnce();
   }
+
+  document.addEventListener(
+    "toggle",
+    function (ev) {
+      const target = ev.target;
+      if (!(target instanceof HTMLDetailsElement)) return;
+      const did = target.getAttribute("data-drawer-id");
+      if (did) {
+        uiState.openDrawers[did] = target.open;
+      }
+    },
+    true
+  );
+
+  document.addEventListener("keydown", function (ev) {
+    if (uiState.activeTab !== "trancher") return;
+    if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    const activeEl = document.activeElement;
+    if (activeEl instanceof Element) {
+      const tag = activeEl.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        return;
+      }
+    }
+    if (ev.key === "ArrowLeft") {
+      ev.preventDefault();
+      moveCurrentTile(-1);
+    } else if (ev.key === "ArrowRight") {
+      ev.preventDefault();
+      moveCurrentTile(1);
+    }
+  });
 
   document.addEventListener("click", function (ev) {
     const target = ev.target;
     if (!(target instanceof Element)) return;
 
-    // Nav tabs
     const navBtn = target.closest("[data-tab]");
     if (navBtn) {
       switchTab(navBtn.getAttribute("data-tab"));
+      return;
+    }
+
+    // Trancher Zone A navigation buttons
+    if (target.closest("#tr-prev-btn")) {
+      moveCurrentTile(-1);
+      return;
+    }
+    if (target.closest("#tr-next-btn")) {
+      moveCurrentTile(1);
+      return;
+    }
+    if (target.closest("#tr-next-open-btn")) {
+      jumpToNextUntranched();
+      return;
+    }
+
+    // Trancher Zone B controls
+    const grpBtn = target.closest("#tr-group-mode [data-tr-group]");
+    if (grpBtn) {
+      uiState.trancher.groupMode = grpBtn.getAttribute("data-tr-group");
+      renderTrancherZoneA();
+      renderTrancherZoneB();
+      return;
+    }
+
+    const trFiltBtn = target.closest("#tr-filter-chips [data-tr-filter]");
+    if (trFiltBtn) {
+      uiState.trancher.filter = trFiltBtn.getAttribute("data-tr-filter");
+      renderTrancherZoneB();
+      return;
+    }
+
+    const selectTileBtn = target.closest("[data-select-tile]");
+    if (selectTileBtn) {
+      setCurrentTile(selectTileBtn.getAttribute("data-select-tile"), true);
+      return;
+    }
+
+    // Explorer jump to Trancher
+    const openTrBtn = target.closest("[data-open-trancher]");
+    if (openTrBtn) {
+      const tid = openTrBtn.getAttribute("data-open-trancher");
+      if (tileById[tid]) {
+        arbState.currentTileId = tid;
+        saveArbitrations();
+        switchTab("trancher");
+        const zoneA = document.getElementById("trancher-zone-a");
+        if (zoneA && zoneA.scrollIntoView) {
+          zoneA.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
       return;
     }
 
@@ -2565,19 +3318,26 @@
       return;
     }
 
-    // Arbitration button (in Tab 1 or Tab 3)
+    // Arbitration toggle button (Tab 1 Trancher or Tab 2 Explorer)
     const arbBtn = target.closest("[data-arb-tile]");
     if (arbBtn) {
       const tid = arbBtn.getAttribute("data-arb-tile");
       const pid = arbBtn.getAttribute("data-arb-prof");
       const val = arbBtn.getAttribute("data-arb-val");
-      setProfileStatus(tid, pid, val);
-      if (val === "locked") {
+      const newStatus = toggleProfileStatus(tid, pid, val);
+      if (newStatus === "locked") {
         uiState.exp.activeProfileByTile[tid] = pid;
         uiState.sim.profileByTile[tid] = pid;
       }
-      if (uiState.activeTab === "explorer") renderExplorer();
-      else if (uiState.activeTab === "workbench") renderWorkbench();
+      if (newStatus === "rework") {
+        uiState.trancher.highlightNoteForTile = tid;
+        uiState.trancher.focusNoteOnce = uiState.activeTab === "trancher";
+      } else {
+        uiState.trancher.highlightNoteForTile = null;
+        uiState.trancher.focusNoteOnce = false;
+      }
+      if (uiState.activeTab === "trancher") renderTrancher();
+      else if (uiState.activeTab === "explorer") renderExplorer();
       else if (uiState.activeTab === "simulator") renderSimulator();
       return;
     }
@@ -2605,7 +3365,18 @@
     }
   });
 
-  // Select / Input listeners
+  // Trancher live note input (updates without destroying focus/cursor in Zone A)
+  document.addEventListener("input", function (ev) {
+    const target = ev.target;
+    if (!(target instanceof HTMLTextAreaElement)) return;
+    const tid = target.getAttribute("data-tr-note");
+    if (!tid) return;
+    setTileNote(tid, target.value);
+    renderTrancherZoneB();
+    renderTrancherZoneC();
+  });
+
+  // Explorer select / input listeners
   document
     .getElementById("exp-famille-select")
     .addEventListener("change", function (ev) {
@@ -2617,6 +3388,13 @@
     .getElementById("exp-nature-select")
     .addEventListener("change", function (ev) {
       uiState.exp.nature = ev.target.value;
+      renderExplorer();
+    });
+
+  document
+    .getElementById("exp-verdict-select")
+    .addEventListener("change", function (ev) {
+      uiState.exp.verdict = ev.target.value;
       renderExplorer();
     });
 
@@ -2649,6 +3427,7 @@
       uiState.exp.peupleMode = "frontiers";
       uiState.exp.famille = "ALL";
       uiState.exp.nature = "ALL";
+      uiState.exp.verdict = "ALL";
       uiState.exp.search = "";
       uiState.exp.expandAll = false;
       uiState.exp.flipAll = false;
@@ -2656,6 +3435,7 @@
       uiState.exp.versoTiles = {};
       document.getElementById("exp-famille-select").value = "ALL";
       document.getElementById("exp-nature-select").value = "ALL";
+      document.getElementById("exp-verdict-select").value = "ALL";
       document.getElementById("exp-search-input").value = "";
       renderExplorer();
     });
@@ -2761,30 +3541,13 @@
       renderSimulator();
     });
 
-  // Workbench listeners
+  // Trancher Zone C export / import / reset listeners
   document
-    .getElementById("wb-filter-select")
-    .addEventListener("change", function (ev) {
-      uiState.wb.filter = ev.target.value;
-      renderWorkbench();
-    });
-
-  document
-    .getElementById("wb-content")
-    .addEventListener("input", function (ev) {
-      const ta = ev.target;
-      if (!(ta instanceof HTMLTextAreaElement)) return;
-      const tid = ta.getAttribute("data-wb-note");
-      if (!tid) return;
-      setTileNote(tid, ta.value);
-    });
-
-  document
-    .getElementById("wb-copy-gemini-btn")
+    .getElementById("tr-copy-gemini-btn")
     .addEventListener("click", function () {
       const md = buildGeminiMarkdown();
-      const fallbackBox = document.getElementById("wb-clipboard-fallback");
-      const fallbackTa = document.getElementById("wb-fallback-text");
+      const fallbackBox = document.getElementById("tr-clipboard-fallback");
+      const fallbackTa = document.getElementById("tr-fallback-text");
       fallbackTa.value = md;
 
       function legacyCopy() {
@@ -2796,9 +3559,9 @@
         } catch (_e) {
           copied = false;
         }
-        showWorkbenchFeedback(
+        showTrancherFeedback(
           copied
-            ? "Arbitrages copiés dans le presse-papiers (format Markdown pour Gemini)."
+            ? "Choix copiés dans le presse-papiers (format Markdown pour Gemini)."
             : "Récapitulatif Markdown prêt ci-dessous : utilisez Ctrl+C pour le copier."
         );
       }
@@ -2807,8 +3570,8 @@
         navigator.clipboard
           .writeText(md)
           .then(function () {
-            showWorkbenchFeedback(
-              "Arbitrages copiés dans le presse-papiers (format Markdown pour Gemini)."
+            showTrancherFeedback(
+              "Choix copiés dans le presse-papiers (format Markdown pour Gemini)."
             );
           })
           .catch(legacyCopy);
@@ -2818,17 +3581,18 @@
     });
 
   document
-    .getElementById("wb-close-fallback-btn")
+    .getElementById("tr-close-fallback-btn")
     .addEventListener("click", function () {
-      document.getElementById("wb-clipboard-fallback").hidden = true;
+      document.getElementById("tr-clipboard-fallback").hidden = true;
     });
 
   document
-    .getElementById("wb-export-json-btn")
+    .getElementById("tr-export-json-btn")
     .addEventListener("click", function () {
       const payload = {
         schema_version: DATA.schema_version,
         exported_at: new Date().toISOString(),
+        currentTileId: arbState.currentTileId,
         statuses: arbState.statuses,
         notes: arbState.notes
       };
@@ -2843,11 +3607,11 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showWorkbenchFeedback("Fichier JSON des arbitrages exporté.");
+      showTrancherFeedback("Fichier JSON des choix exporté.");
     });
 
   document
-    .getElementById("wb-import-json-input")
+    .getElementById("tr-import-json-input")
     .addEventListener("change", function (ev) {
       const input = ev.target;
       const file = input.files && input.files[0];
@@ -2859,16 +3623,7 @@
           if (!parsed || typeof parsed !== "object") {
             throw new Error("Format invalide");
           }
-          arbState = {
-            statuses:
-              parsed.statuses && typeof parsed.statuses === "object"
-                ? parsed.statuses
-                : {},
-            notes:
-              parsed.notes && typeof parsed.notes === "object"
-                ? parsed.notes
-                : {}
-          };
+          arbState = normalizeArbPayload(parsed);
           saveArbitrations();
           DATA.tiles.forEach(function (tile) {
             uiState.sim.profileByTile[tile.tile_id] = getDefaultProfileId(
@@ -2876,10 +3631,10 @@
             );
           });
           updateHeaderCounts();
-          renderWorkbench();
-          showWorkbenchFeedback("Arbitrages importés avec succès.");
+          renderTrancher();
+          showTrancherFeedback("Choix et notes importés avec succès.");
         } catch (_err) {
-          showWorkbenchFeedback("Erreur : fichier JSON d'arbitrages invalide.");
+          showTrancherFeedback("Erreur : fichier JSON d'arbitrages invalide.");
         } finally {
           input.value = "";
         }
@@ -2887,28 +3642,54 @@
       reader.readAsText(file, "utf-8");
     });
 
+  function disarmResetBtn() {
+    uiState.trancher.confirmResetUntil = 0;
+    if (uiState.trancher.resetTimerId) {
+      window.clearTimeout(uiState.trancher.resetTimerId);
+      uiState.trancher.resetTimerId = null;
+    }
+    const btn = document.getElementById("tr-reset-btn");
+    if (btn) {
+      btn.className = "ui-btn ui-btn-danger-ghost";
+      btn.textContent = "Tout effacer";
+    }
+  }
+
   document
-    .getElementById("wb-reset-btn")
+    .getElementById("tr-reset-btn")
     .addEventListener("click", function () {
-      if (
-        !window.confirm(
-          "Réinitialiser tous vos statuts (★ / ✓ / ✕) et toutes vos notes d'auteur ?"
-        )
-      ) {
+      const btn = document.getElementById("tr-reset-btn");
+      const now = Date.now();
+      if (uiState.trancher.confirmResetUntil <= now) {
+        uiState.trancher.confirmResetUntil = now + 4500;
+        btn.className = "ui-btn ui-btn-confirm-danger";
+        btn.textContent = "Confirmer : Tout effacer ?";
+        if (uiState.trancher.resetTimerId) {
+          window.clearTimeout(uiState.trancher.resetTimerId);
+        }
+        uiState.trancher.resetTimerId = window.setTimeout(disarmResetBtn, 4500);
         return;
       }
-      arbState = { statuses: {}, notes: {} };
+
+      disarmResetBtn();
+      arbState = {
+        statuses: {},
+        notes: {},
+        currentTileId: arbState.currentTileId || "G1"
+      };
+      uiState.trancher.highlightNoteForTile = null;
+      uiState.trancher.focusNoteOnce = false;
       saveArbitrations();
       DATA.tiles.forEach(function (tile) {
         uiState.sim.profileByTile[tile.tile_id] = "A";
         uiState.exp.activeProfileByTile[tile.tile_id] = "A";
       });
       updateHeaderCounts();
-      renderWorkbench();
-      showWorkbenchFeedback("Arbitrages et notes réinitialisés.");
+      renderTrancher();
+      showTrancherFeedback("Tous vos choix et notes ont été effacés.");
     });
 
-  // Initial mount
+  // Initial mount on Tab 1 (Trancher)
   updateHeaderCounts();
-  renderExplorer();
+  renderTrancher();
 })();
