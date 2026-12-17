@@ -19,9 +19,46 @@
     NID_ECLOSION: "Éclosion Nid",
     CONTINU: "Effet continu / contact",
     POSE_MUETTE: "Pose muette",
+    MENAGE: "Ménage (fin de tour)",
     FIN_TOUR_7: "Fin du Tour 7",
     DECOMPTE_FINAL: "Décompte final / Bilan",
     SAC: "Infiltration Sac"
+  };
+
+  const PASSE_4B_LOCKED_21 = {
+    G1: "B",
+    G2: "A",
+    G3: "A",
+    G4: "A",
+    G6: "A",
+    G7: "B",
+    R3: "A",
+    G8: "B",
+    R7: "C",
+    G9: "B",
+    R8: "B",
+    G11: "A",
+    G12: "C",
+    R9: "A",
+    R1: "C",
+    R2: "B",
+    G13: "A",
+    M2: "A",
+    G15: "A",
+    R6: "A",
+    M5: "B"
+  };
+
+  const PASSE_4B_REOPENED_9_OPTIONS = {
+    R10: ["A", "B", "C"],
+    M3: ["B", "C"],
+    M4: ["A", "B"],
+    M1: ["B", "C"],
+    R4: ["A", "B"],
+    G5: ["A", "B"],
+    G10: ["A", "B"],
+    G14: ["B", "C"],
+    R5: ["A", "B"]
   };
 
   const TRIG_LABELS = {
@@ -1386,9 +1423,246 @@
     }
   }
 
+  function getPasse4BLockedMap() {
+    if (DATA.catalogs_4b && DATA.catalogs_4b.locked_21) {
+      return DATA.catalogs_4b.locked_21;
+    }
+    return PASSE_4B_LOCKED_21;
+  }
+
+  function getPasse4BReopenedMap() {
+    if (
+      DATA.catalogs_4b &&
+      DATA.catalogs_4b.cercle_1_options &&
+      DATA.catalogs_4b.cercle_2_options
+    ) {
+      return Object.assign(
+        {},
+        DATA.catalogs_4b.cercle_1_options,
+        DATA.catalogs_4b.cercle_2_options
+      );
+    }
+    return PASSE_4B_REOPENED_9_OPTIONS;
+  }
+
+  function applyPasse4BFrame() {
+    const locked21 = getPasse4BLockedMap();
+    const reopened9 = getPasse4BReopenedMap();
+    arbState.statuses = {};
+    DATA.tiles.forEach(function (tile) {
+      const tid = tile.tile_id;
+      if (locked21[tid]) {
+        const pid = locked21[tid];
+        arbState.statuses[profileKey(tid, pid)] = "locked";
+        uiState.sim.profileByTile[tid] = pid;
+        uiState.exp.activeProfileByTile[tid] = pid;
+      } else if (reopened9[tid]) {
+        const allowed = reopened9[tid];
+        tile.profiles.forEach(function (pr) {
+          if (allowed.indexOf(pr.profile_id) === -1) {
+            arbState.statuses[profileKey(tid, pr.profile_id)] = "discarded";
+          }
+        });
+        uiState.sim.profileByTile[tid] = allowed[0];
+        uiState.exp.activeProfileByTile[tid] = allowed[0];
+      }
+    });
+    saveArbitrations();
+    updateHeaderCounts();
+    renderTrancher();
+    showTrancherFeedback(
+      "Cadre Passe 4B chargé : 21 tuiles retenues (★) et 9 tuiles réouvertes (19 variantes actives)."
+    );
+  }
+
+  function loadFinalistInSimulator(idx) {
+    const cat4b = DATA.catalogs_4b;
+    if (!cat4b || !Array.isArray(cat4b.finalists) || !cat4b.finalists[idx]) return;
+    const finalist = cat4b.finalists[idx];
+    const t30 = finalist.tiles_30 || {};
+    Object.keys(t30).forEach(function (tid) {
+      uiState.sim.profileByTile[tid] = t30[tid];
+    });
+    switchTab("simulator");
+  }
+
+  function retainFinalistInArb(idx) {
+    const cat4b = DATA.catalogs_4b;
+    if (!cat4b || !Array.isArray(cat4b.finalists) || !cat4b.finalists[idx]) return;
+    const finalist = cat4b.finalists[idx];
+    const t30 = finalist.tiles_30 || {};
+    arbState.statuses = {};
+    DATA.tiles.forEach(function (tile) {
+      const tid = tile.tile_id;
+      const pid = t30[tid];
+      if (pid) {
+        arbState.statuses[profileKey(tid, pid)] = "locked";
+        uiState.sim.profileByTile[tid] = pid;
+        uiState.exp.activeProfileByTile[tid] = pid;
+      }
+    });
+    saveArbitrations();
+    updateHeaderCounts();
+    renderTrancher();
+    showTrancherFeedback(
+      "30 variantes retenues (★) depuis « " +
+        finalist.title +
+        " ». Vous pouvez ajuster 1 ou 2 tuiles puis cliquer sur « Copier mes choix pour Gemini »."
+    );
+  }
+
+  function renderTrancherCatalogs4B() {
+    const container = document.getElementById("trancher-catalogs-4b");
+    if (!container) return;
+    const cat4b = DATA.catalogs_4b;
+    if (!cat4b || !Array.isArray(cat4b.finalists) || cat4b.finalists.length === 0) {
+      container.hidden = true;
+      container.innerHTML = "";
+      return;
+    }
+    container.hidden = false;
+
+    const cardsHtml = cat4b.finalists
+      .map(function (fin, idx) {
+        const nc = fin.normal_cert || {};
+        const d4 = fin.difficulties_4 || {};
+        const doc = fin.doctrines || {};
+        const cnt = fin.counts_nature || {};
+        const diffs = Array.isArray(fin.diffs_vs_initial) ? fin.diffs_vs_initial : [];
+        const diffHtml =
+          diffs.length === 0
+            ? '<span class="cat4b-ref-pill">0 échange · votre panel 25 + 5 de référence</span>'
+            : '<div class="cat4b-diff-pills">' +
+              diffs
+                .map(function (d) {
+                  return (
+                    '<button type="button" class="cat4b-diff-pill" data-cat4b-jump-tile="' +
+                    escapeHtml(d.tile_id) +
+                    '" title="Ouvrir la tuile ' +
+                    escapeHtml(d.tile_id) +
+                    ' en haut">' +
+                    escapeHtml(
+                      d.tile_id + " : " + d.from_profile + " → " + d.to_profile
+                    ) +
+                    "</button>"
+                  );
+                })
+                .join("") +
+              "</div>";
+
+        const dDec = (d4.DECOUVERTE && d4.DECOUVERTE.mean_ed_pct) || 0;
+        const dNor = (d4.NORMAL && d4.NORMAL.mean_ed_pct) || nc.mean_ed_pct || 0;
+        const dTen = (d4.TENDU && d4.TENDU.mean_ed_pct) || 0;
+        const dExp = (d4.EXPERT && d4.EXPERT.mean_ed_pct) || 0;
+        const rushEv = (doc.RUSH_EVEIL && doc.RUSH_EVEIL.eveil_pct) || 0;
+        const rushSom = (doc.RUSH_SOMMEIL && doc.RUSH_SOMMEIL.sommeil_pct) || 0;
+
+        return (
+          '<article class="cat4b-card is-rank-' +
+          escapeHtml(String(fin.rank || idx + 1)) +
+          '">' +
+          "<div>" +
+          '<div class="cat4b-card-top">' +
+          '<h3 class="cat4b-card-title">' +
+          escapeHtml(fin.title) +
+          "</h3>" +
+          '<span class="meta-pill">' +
+          escapeHtml(fmtFr(fin.j_score, 1) + " / 100") +
+          "</span>" +
+          "</div>" +
+          '<p class="cat4b-card-spirit">' +
+          escapeHtml(fin.editorial_spirit || fin.subtitle || "") +
+          "</p>" +
+          diffHtml +
+          '<ul class="cat4b-metrics-list">' +
+          '<li><span class="cat4b-metric-k">Arbres sauvés en mode Normal</span>' +
+          '<span class="cat4b-metric-v">Moyenne ' +
+          escapeHtml(fmtFr(nc.mean_ed_pct, 1)) +
+          " % · 20 % des parties les plus dures : " +
+          escapeHtml(fmtFr(nc.cvar20_pct, 1)) +
+          " %</span></li>" +
+          '<li><span class="cat4b-metric-k">Échelonnement des 4 difficultés</span>' +
+          '<span class="cat4b-metric-v">Découverte ' +
+          escapeHtml(fmtFr(dDec, 1)) +
+          " % → Normal " +
+          escapeHtml(fmtFr(dNor, 1)) +
+          " % → Tendu " +
+          escapeHtml(fmtFr(dTen, 1)) +
+          " % → Expert " +
+          escapeHtml(fmtFr(dExp, 1)) +
+          " %</span></li>" +
+          '<li><span class="cat4b-metric-k">Équilibre des 6 Peuples &amp; profil</span>' +
+          '<span class="cat4b-metric-v">Écart max entre Peuples : ' +
+          escapeHtml(fmtFr(nc.peuple_team_spread_pt, 2)) +
+          " pt · " +
+          escapeHtml(String(cnt.twists || 0)) +
+          " retournements / " +
+          escapeHtml(String(cnt.briques || 0)) +
+          " briques (dont " +
+          escapeHtml(String(cnt.continus || 0)) +
+          " lois continues)</span></li>" +
+          '<li><span class="cat4b-metric-k">Tables à 3 joueurs vivant un retournement à temps</span>' +
+          '<span class="cat4b-metric-v">Moyenne : ' +
+          escapeHtml(fmtFr(nc.tve_3p_mean_pct, 1)) +
+          " % des trios · table la plus sobre : " +
+          escapeHtml(fmtFr(nc.tve_3p_min_pct, 1)) +
+          " %</span></li>" +
+          '<li><span class="cat4b-metric-k">Participation autour de la table</span>' +
+          '<span class="cat4b-metric-v">' +
+          escapeHtml(fmtFr(nc.spectator_mean_pct, 1)) +
+          " % peu sollicités en moyenne (pire Peuple : " +
+          escapeHtml(fmtFr(nc.spectator_worst_peuple_pct, 1)) +
+          " %)</span></li>" +
+          '<li><span class="cat4b-metric-k">Ouverture des victoires anticipées</span>' +
+          '<span class="cat4b-metric-v">Jeu courant : Éveil ' +
+          escapeHtml(fmtFr(nc.eveil_pct, 1)) +
+          " % · Sommeil " +
+          escapeHtml(fmtFr(nc.sommeil_pct, 1)) +
+          " % — objectif ciblé : Éveil " +
+          escapeHtml(fmtFr(rushEv, 1)) +
+          " % · Sommeil " +
+          escapeHtml(fmtFr(rushSom, 1)) +
+          " %</span></li>" +
+          '<li><span class="cat4b-metric-k">Rythme sur Board Game Arena</span>' +
+          '<span class="cat4b-metric-v">' +
+          escapeHtml(fmtFr(nc.bga_pt_mean, 2)) +
+          " arrêts/tour en moyenne · à 6 joueurs : " +
+          escapeHtml(fmtFr(nc.bga_6j_mean, 2)) +
+          " arrêts/tour</span></li>" +
+          "</ul>" +
+          "</div>" +
+          '<div class="cat4b-actions">' +
+          '<button type="button" class="ui-btn ui-btn-secondary" data-cat4b-sim="' +
+          idx +
+          '">Tester sur la Roue (Onglet 3)</button>' +
+          '<button type="button" class="ui-btn ui-btn-primary" data-cat4b-lock="' +
+          idx +
+          '">Retenir ces 30 tuiles (★)</button>' +
+          "</div>" +
+          "</article>"
+        );
+      })
+      .join("");
+
+    container.innerHTML =
+      '<div class="cat4b-head">' +
+      "<div>" +
+      "<h2>Comparateur des 3 Catalogues Complets (Passe 4B)</h2>" +
+      '<p class="panel-sub">' +
+      escapeHtml(String(cat4b.total_catalogs_scanned || 768)) +
+      " catalogues complets évalués sur vos 9 emplacements réouverts : cliquez sur une pastille de variante pour l'inspecter en haut, testez la table sur la Roue ou retenez ses 30 choix." +
+      "</p>" +
+      "</div>" +
+      "</div>" +
+      '<div class="cat4b-grid">' +
+      cardsHtml +
+      "</div>";
+  }
+
   function renderTrancher() {
     renderTrancherZoneA();
     renderTrancherZoneB();
+    renderTrancherCatalogs4B();
     renderTrancherZoneC();
   }
 
@@ -3244,6 +3518,27 @@
       return;
     }
 
+    const catJumpBtn = target.closest("[data-cat4b-jump-tile]");
+    if (catJumpBtn) {
+      const jumpTid = catJumpBtn.getAttribute("data-cat4b-jump-tile");
+      if (jumpTid) setCurrentTile(jumpTid, true);
+      return;
+    }
+
+    const catSimBtn = target.closest("[data-cat4b-sim]");
+    if (catSimBtn) {
+      const simIdx = Number(catSimBtn.getAttribute("data-cat4b-sim"));
+      loadFinalistInSimulator(simIdx);
+      return;
+    }
+
+    const catLockBtn = target.closest("[data-cat4b-lock]");
+    if (catLockBtn) {
+      const lockIdx = Number(catLockBtn.getAttribute("data-cat4b-lock"));
+      retainFinalistInArb(lockIdx);
+      return;
+    }
+
     const selectTileBtn = target.closest("[data-select-tile]");
     if (selectTileBtn) {
       setCurrentTile(selectTileBtn.getAttribute("data-select-tile"), true);
@@ -3641,6 +3936,13 @@
       };
       reader.readAsText(file, "utf-8");
     });
+
+  const load4bFrameBtn = document.getElementById("tr-load-4b-frame-btn");
+  if (load4bFrameBtn) {
+    load4bFrameBtn.addEventListener("click", function () {
+      applyPasse4BFrame();
+    });
+  }
 
   function disarmResetBtn() {
     uiState.trancher.confirmResetUntil = 0;

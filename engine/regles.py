@@ -138,8 +138,6 @@ def lire_effets_continus(lecteur: LecteurPlateau) -> EffetsContinus:
             r2b_active = True
         elif eff == "R2_C_DOUBLE_ECHO_DU_TAMBOUR":
             r2c_active = True
-        elif eff == "R1_C_RESONANCE_TROIS_ANNEAUX":
-            r1c_active = True
         elif eff == "R10_C_CLAIRVOYANCE_BIOLUMINESCENTE":
             r10c_active = True
         elif eff == "R8_A_LE_REFLET_DES_PIEGES":

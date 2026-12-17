@@ -1,4 +1,4 @@
-"""Tests temoins deterministes des 74 profils candidats V9.3ter, micro-regles, invariants, etancheite et symetrie."""
+"""Tests temoins deterministes des 74 profils candidats V9.4b, micro-regles, invariants, etancheite et symetrie."""
 
 from __future__ import annotations
 
@@ -1080,24 +1080,24 @@ def test_lot2_profiles_g7a_to_r8b() -> None:
     assert str8a.mach_pos[r8_0][MACHINE_BULLDOZER] == 2
     assert str8a.audit_invariants() == []
 
-    str8b = _make_6p_state({"R8": "B"})
+    str8b = _make_6p_state({"R8": "B", "R4": "A"})
     sl_r8b = _activate_reve(str8b, "R8", 5)
+    _activate_reve(str8b, "R4", 4)
     if CARD_PATRON in str8b.bag:
         str8b.bag.remove(CARD_PATRON)
     str8b.patron_ray = 0
     s_er8b = str8b.cfg.seat_of("E")
     assert s_er8b is not None
-    str8b.def_loc[s_er8b][0] = ("REVE", 8, 0)
-    run_step4_assaut(
+    run_step5_bilan_menage(
         str8b,
         _ScriptedAgent(
             tile_picker=lambda _o, _t, _w, opts: next(
-                o for o in opts if o[0] == "R8B_DEPLACER_PATRON" and int(o[2]) == s_er8b
+                o for o in opts if o[0] == "R8B_MENAGE_PATRON" and int(o[2]) == s_er8b
             )
         ),
     )
     assert str8b.patron_ray == s_er8b
-    assert str8b.reve_col(8) == 2
+    assert str8b.reve_col(8) == 3
     assert str8b.slot_status[sl_r8b] == STATUS_ACTIVE
     assert str8b.audit_invariants() == []
 
@@ -2051,7 +2051,7 @@ def test_all_74_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
     # build_studio_payload : fonctionne avec ou sans data/studio_metrics_v9.json a la racine
     payload_root = build_studio_payload(ROOT)
     assert len(payload_root["tiles"]) == 30
-    assert payload_root["schema_version"] == "9.3ter"
+    assert payload_root["schema_version"] == "9.4b"
 
     with tempfile.TemporaryDirectory() as td:
         tmp_root = Path(td)
@@ -2077,7 +2077,7 @@ def test_all_74_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
         assert all(fr["duels_matrix"] is None for fr in payload_no_metrics["frontiers"])
 
         fake_metrics = {
-            "schema_version": "9.3ter",
+            "schema_version": "9.4b",
             "baseline_etalon_dual15": {"mean_pct": 55.5, "games": 16},
             "profiles": {
                 "G1:A": {
@@ -2340,4 +2340,201 @@ def test_no_secret_information_leakage_b2_b3() -> None:
             c1 = bot.choose_wave_target(make_obs(st, observer_seat, bot), legal, is_wave1=True)
             c2 = bot.choose_wave_target(make_obs(st_swapped, observer_seat, bot), legal, is_wave1=True)
             assert c1 == c2
+
+
+def test_passe_4b_retouches_and_off_table_locality() -> None:
+    """Verifie les 6 retouches Passe 4B et l'invariance stricte de localite hors table (3J/4J/5J)."""
+    from engine.regles import lire_effets_continus
+
+    # 1. G10:A — plafond d'1 anneau au sol par emplacement hote (independamment de G11:A)
+    st10 = _make_6p_state({"G10": "A", "G11": "A"})
+    sl10 = _activate_gardien(st10, "G10", TRIG_PARADE)
+    sl11 = _activate_gardien(st10, "G11", TRIG_ENTRAIDE)
+    r10_0, _ = st10.cfg.frontier_rays(sl10)
+    assert st10.alt_reserve == 2
+    dispatch_tile_window(
+        st10,
+        _ScriptedAgent(
+            tile_picker=lambda _o, _t, _w, opts: next(
+                o for o in opts if o[0] == "G10A_ANNEAU_SOL" and int(o[2]) == r10_0 and int(o[3]) == 3
+            )
+        ),
+        _ctx(st10, window=WINDOW_GARDIEN, slot_idx=sl10, tile_id="G10"),
+    )
+    assert st10.ground_alt[r10_0][2] == 1
+    assert st10.ground_alt_host_slot[r10_0][2] == sl10
+    assert st10.alt_reserve == 1
+    seen_opts_2: list[int] = []
+    dispatch_tile_window(
+        st10,
+        _ScriptedAgent(
+            tile_picker=lambda _o, _t, _w, opts: (seen_opts_2.append(len(opts)), opts[0])[1]
+        ),
+        _ctx(st10, window=WINDOW_GARDIEN, slot_idx=sl10, tile_id="G10"),
+    )
+    assert seen_opts_2 == []  # Aucun 2e anneau propose tant que le 1er anneau est au sol
+    # G11:A copiant G10:A dispose de son propre emplacement hote sl11
+    dispatch_tile_window(
+        st10,
+        _ScriptedAgent(
+            tile_picker=lambda _o, _t, _w, opts: next(
+                o for o in opts if o[0] == "G10A_ANNEAU_SOL"
+            )
+        ),
+        _ctx(st10, window=WINDOW_GARDIEN, slot_idx=sl11, tile_id="G11"),
+    )
+    assert st10.alt_reserve == 0
+    # Quand une machine consomme l'anneau de G10, G10 peut reposer plus tard
+    st10.mach_pos[r10_0][MACHINE_BULLDOZER] = 3
+    _put_on_track(st10, r10_0, MACHINE_BULLDOZER, 2)
+    run_step4_assaut(st10, _ScriptedAgent())
+    assert st10.ground_alt[r10_0][2] == 0
+    assert st10.mach_alt[r10_0][MACHINE_BULLDOZER] == 1
+
+    # 2. R8:B — Somnolence au Menage avec saut et maintien sur place autorise
+    str8 = _make_6p_state({"R8": "B", "R4": "A"})
+    _activate_reve(str8, "R8", 5)
+    _activate_reve(str8, "R4", 4)  # case 4 occupee -> R8 doit sauter de 5 a 3
+    if CARD_PATRON in str8.bag:
+        str8.bag.remove(CARD_PATRON)
+    s_er8 = str8.cfg.seat_of("E")
+    assert s_er8 is not None
+    str8.patron_ray = s_er8  # Deja devant E : "le laisser" reste propose et autorise
+    ops_before = str8.metrics.phys_ops
+    run_step5_bilan_menage(
+        str8,
+        _ScriptedAgent(
+            tile_picker=lambda _o, _t, _w, opts: next(
+                o for o in opts if o[0] == "R8B_MENAGE_PATRON" and int(o[2]) == s_er8
+            )
+        ),
+    )
+    assert str8.patron_ray == s_er8
+    assert str8.reve_col(8) == 3  # Saut par-dessus la case 4
+    assert str8.metrics.tile_material_acts_by_id.get("R8", 0) >= 1
+    assert str8.metrics.phys_ops >= ops_before + 1
+
+    # 3. R9:A — Pose libre case 1..6 a la construction meme si case 6 est occupee + mycelium
+    str9 = _make_6p_state({"R9": "A", "R4": "A"})
+    _activate_reve(str9, "R4", 6)
+    sl_r9 = str9.slot_of_tile("R9")
+    assert sl_r9 is not None
+    str9.track_mycelium[1] = 1  # col 2 (index 1)
+    r9_gov = str9.cfg.seat_of("E")
+    assert r9_gov is not None
+    construct_single_slot(
+        str9,
+        _ScriptedAgent(
+            tile_picker=lambda _o, _t, _w, opts: next(
+                o for o in opts if o[0] == "R9A_POSER_CASE" and int(o[2]) == 2
+            )
+        ),
+        sl_r9,
+        {r9_gov},
+    )
+    assert str9.slot_status[sl_r9] == STATUS_ACTIVE
+    assert str9.reve_col(9) == 1  # Pose en case 2 -> mycelium consomme et Glisse en case 1
+    assert str9.track_mycelium[1] == 0
+    assert str9.metrics.tile_material_acts_by_id.get("R9", 0) >= 1
+
+    # 4. R1:C — Non-continu et resonance declenchee uniquement quand Tambour glisse R1:C
+    str1 = _make_6p_state({"R1": "C", "R4": "A"})
+    _activate_reve(str1, "R1", 4)
+    _activate_reve(str1, "R4", 3)
+    assert not lire_effets_continus(str1).r1c_active
+    s_h = str1.cfg.seat_of("H")
+    assert s_h is not None
+    # Glisser R4 avec le Tambour ne doit PAS declencher R1:C
+    str1.def_loc[s_h][0] = ("REVE", 4, 0)
+    str1.tambour_reve = 4
+    alt_before = str1.alt_reserve
+    run_step4_assaut(str1, _ScriptedAgent(preferred_tags=("PASSER",)))
+    assert str1.alt_reserve == alt_before
+    # Glisser R1:C lui-meme (2->1 puis 1->REPOUSSE par le Tambour) declenche R1:C
+    str1.reve_by_col[0] = 0
+    str1.reve_by_col[1] = 1
+    str1.reve_by_col[3] = 0
+    str1.def_loc[s_h][0] = ("REVE", 1, 0)
+    str1.tambour_reve = 1
+    run_step4_assaut(str1, _ScriptedAgent())
+    assert str1.slot_status[str1.slot_of_tile("R1") or 0] == STATUS_REPOUSSE
+    assert str1.alt_reserve == alt_before - 1
+
+    # 5. M1:C — 0 insecte depense en Parade sur une parcelle != M1 de ses 2 rayons
+    stm1c = _make_6p_state({"M1": "C"})
+    sl_m1c = stm1c.slot_of_tile("M1")
+    assert sl_m1c is not None
+    r_m1_0, r_m1_1 = stm1c.cfg.frontier_rays(sl_m1c)
+    _activate_nid(stm1c, "M1", r_m1_0, 4)  # Nid sur parcelle 4 du rayon 0
+    non_m1_r = next(r for r in range(6) if r not in (r_m1_0, r_m1_1))
+    stm1c.pieges[r_m1_1][1] = 0
+    stm1c.pieges[non_m1_r][1] = 0
+    stm1c.r_trap_reserve = 2 - sum(sum(r) for r in stm1c.pieges)
+    stm1c.insectes = [[0] * 5 for _ in range(6)]
+    stm1c.essaim_reserve = 5
+    verb_pondre(stm1c, r_m1_1, 2, 2)  # Parcelle 2 du rayon 1 (!= parcelle 4 de M1)
+    verb_pondre(stm1c, non_m1_r, 2, 2)
+    stm1c.def_loc[r_m1_1][0] = ("FORET", r_m1_1, 2)
+    stm1c.def_loc[non_m1_r][0] = ("FORET", non_m1_r, 2)
+    stm1c.mach_pos[r_m1_1][MACHINE_BULLDOZER] = 2
+    _put_on_track(stm1c, r_m1_1, MACHINE_BULLDOZER, 2)
+    stm1c.mach_pos[non_m1_r][MACHINE_BULLDOZER] = 2
+    _put_on_track(stm1c, non_m1_r, MACHINE_BULLDOZER, 2)
+    ins_r1_b = stm1c.insectes[r_m1_1][1]
+    ins_nr_b = stm1c.insectes[non_m1_r][1]
+    run_step4_assaut(stm1c, _ScriptedAgent())
+    assert stm1c.metrics.parades_count == 2
+    assert stm1c.insectes[r_m1_1][1] == ins_r1_b  # Epargne sur l'autre parcelle des 2 rayons
+    assert stm1c.insectes[non_m1_r][1] == 0 and stm1c.insectes[non_m1_r][1] < ins_nr_b  # Depense hors des 2 rayons de M1
+
+    # 6. R6:A — Agit aussi en STATUS_ACTIVE et a l'echelle du rayon
+    str6a = _make_6p_state({"R6": "A"})
+    _activate_reve(str6a, "R6", 2)  # STATUS_ACTIVE
+    init_a0 = str6a.arbres[0][0]
+    str6a.arbres[0][0] = 0
+    str6a.souches[0][0] = init_a0
+    str6a.insectes[0] = [0, 0, 0, init_a0, 0]  # Insectes sur parcelle 4 vs Souches sur parcelle 1
+    str6a.essaim_reserve = 5 - sum(sum(r) for r in str6a.insectes)
+    go6 = apply_final_repousse(str6a, cause=CAUSE_TOUR_7)
+    assert go6.score_arbres >= init_a0
+    assert str6a.arbres[0][0] == init_a0  # Souches restaurees par les insectes du meme rayon
+    assert str6a.audit_invariants() == []
+
+    # 7. Invariance stricte de localite hors table sur 3J, 4J et 5J
+    all_tids = [str(t["tile_id"]) for t in load_candidates_v9()["tiles"]]
+    for nf in (3, 4, 5):
+        a_sample = next(
+            a
+            for a in ALL_394_ORIENTED_ASSISES
+            if a.n_players == nf and a.orientation == "DIRECT"
+        )
+        on_table = set(CoreConfig(n_players=nf, peuples=a_sample.peuples).frontier_slots)
+        cat_a = build_candidate_catalog({tid: "A" for tid in all_tids})
+        alt_pid = {"R10": "C", "G2": "B", "G6": "B", "R6": "B", "M4": "B"}
+        cat_b = build_candidate_catalog(
+            {
+                tid: ("A" if tid in on_table else alt_pid.get(tid, "B"))
+                for tid in all_tids
+            }
+        )
+        res_pair = []
+        states_pair = []
+        for custom_cat in (cat_a, cat_b):
+            cfg_l = CoreConfig(
+                n_players=nf,
+                peuples=a_sample.peuples,
+                exp_seed=20261219,
+                rep_id=3,
+                difficulty="NORMAL",
+                etalon=True,
+                continue_after_early_victory=True,
+                custom_catalog=custom_cat,
+            )
+            st_l = CoreState(cfg_l)
+            go_l = play_game(st_l, make_agent("B2_BONNE_MUET"), check_invariants=True)
+            res_pair.append(go_l)
+            states_pair.append((st_l.arbres, st_l.souches, st_l.metrics.phys_ops))
+        assert res_pair[0] == res_pair[1]
+        assert states_pair[0] == states_pair[1]
+
 

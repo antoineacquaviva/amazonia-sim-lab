@@ -202,7 +202,22 @@ def _semantic_option_bucket(
         return f"COPIER:{opt[2]}"
     if act == "G3C_REBONDIR":
         return f"REBOND:{opt[1]}"
-    if act in ("G7C_GLISSER_REVE", "G12C_GLISSER_SAUT", "R9A_COPIER_REVE"):
+    if act in (
+        "G7C_GLISSER_REVE",
+        "G12C_GLISSER_SAUT",
+        "R9A_COPIER_REVE",
+        "R9A_SONNER_GARDIEN",
+        "R8B_MENAGE_PATRON",
+        "R9A_POSER_CASE",
+    ):
+        if act == "R9A_SONNER_GARDIEN":
+            return f"R9A:{opt[2]}"
+        if act == "R8B_MENAGE_PATRON":
+            r_dst = int(opt[2])
+            return "R8B:" + ("LAISSER" if r_dst == obs.patron_ray else obs.cfg.peuples[r_dst])
+        if act == "R9A_POSER_CASE":
+            col = int(opt[2])
+            return "R9A_CASE:" + ("BAS" if col <= 2 else ("MIL" if col <= 4 else "HAUT"))
         return act
     opt_len = len(opt)
     if opt_len >= 2 and str(opt[opt_len - 1]) in ("GAUCHE", "DROITE"):

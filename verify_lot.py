@@ -176,7 +176,7 @@ def verify_studio_catalog_and_bundle() -> None:
 
     if n_profiles != 74:
         raise RuntimeError(f"Attendu 74 profils, trouve {n_profiles}")
-    if len(cont_keys) != 13 or not {"M3:C", "R10:C", "M5:C"}.issubset(cont_keys):
+    if len(cont_keys) != 12 or not {"M3:C", "R10:C", "M5:C"}.issubset(cont_keys):
         raise RuntimeError(
             f"Profils continus invalides ({len(cont_keys)}): {sorted(cont_keys)}"
         )
@@ -231,7 +231,11 @@ def verify_studio_catalog_and_bundle() -> None:
         raise RuntimeError(
             f"Enregistrement des 74 profils incomplet : total={len(expected_keys)}, manquants={missing_keys}"
         )
-    for vm_rel in ("scripts/run_scanner_3b_vm.sh", "scripts/run_passe_3ter_vm.sh"):
+    for vm_rel in (
+        "scripts/run_scanner_3b_vm.sh",
+        "scripts/run_passe_3ter_vm.sh",
+        "scripts/run_passe_4b_vm.sh",
+    ):
         vm_script = ROOT / vm_rel
         if not vm_script.is_file() or not os.access(vm_script, os.X_OK):
             raise RuntimeError(f"{vm_rel} absent ou non executable (+x)")
@@ -243,8 +247,10 @@ def verify_studio_catalog_and_bundle() -> None:
         "docs/sources_v9/fichier_pont_temps_3b_moteur_scanner.md",
         "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
         "docs/sources_v9/fichier_pont_temps_4a_studio_trancher.md",
+        "docs/sources_v9/fichier_pont_temps_4b_selection_catalogues.md",
         "scripts/run_scanner_3b_vm.sh",
         "scripts/run_passe_3ter_vm.sh",
+        "scripts/run_passe_4b_vm.sh",
     ):
         b = (ROOT / rel).read_bytes()
         if b.startswith(b"\xef\xbb\xbf") or b"\r" in b:
@@ -262,7 +268,7 @@ def verify_studio_catalog_and_bundle() -> None:
             check=True,
         )
     print(
-        "[3/7] Catalogue SSOT (30 tuiles / 74 profils / 92 paires / 13 continus) & Bundle Studio V9 : OK"
+        "[3/7] Catalogue SSOT (30 tuiles / 74 profils / 92 paires / 12 continus) & Bundle Studio V9 : OK"
     )
 
 

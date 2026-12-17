@@ -2524,3 +2524,146 @@ code {
     display: none !important;
   }
 }
+
+/* ==================== COMPARATEUR 3 CATALOGUES PASSE 4B ==================== */
+.trancher-catalogs-4b {
+  margin-top: 1.25rem;
+}
+
+.cat4b-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.cat4b-head h2 {
+  margin: 0;
+  font-size: 1.12rem;
+}
+
+.cat4b-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.cat4b-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #cbd5e1);
+  border-radius: 12px;
+  padding: 1rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.cat4b-card.is-rank-1 {
+  border-color: #94a3b8;
+}
+
+.cat4b-card.is-rank-2 {
+  border-color: #0284c7;
+}
+
+.cat4b-card.is-rank-3 {
+  border-color: #15803d;
+  background: linear-gradient(180deg, rgba(220, 252, 231, 0.35), rgba(255, 255, 255, 1) 140px);
+}
+
+.cat4b-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.cat4b-card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-main, #0f172a);
+}
+
+.cat4b-card-spirit {
+  margin: 0 0 0.65rem 0;
+  font-size: 0.85rem;
+  color: var(--ink-muted, #475569);
+  line-height: 1.4;
+}
+
+.cat4b-diff-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.8rem;
+}
+
+.cat4b-diff-pill {
+  appearance: none;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cat4b-diff-pill:hover {
+  border-color: #0284c7;
+  background: #e0f2fe;
+}
+
+.cat4b-ref-pill {
+  display: inline-block;
+  border: 1px dashed #94a3b8;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.77rem;
+  color: #475569;
+  margin-bottom: 0.8rem;
+}
+
+.cat4b-metrics-list {
+  list-style: none;
+  margin: 0 0 0.9rem 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+}
+
+.cat4b-metrics-list li {
+  padding-top: 0.4rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  line-height: 1.38;
+}
+
+.cat4b-metric-k {
+  display: block;
+  font-weight: 700;
+  color: var(--ink-main, #0f172a);
+}
+
+.cat4b-metric-v {
+  color: var(--ink-muted, #334155);
+}
+
+.cat4b-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+@media (max-width: 1080px) {
+  .cat4b-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

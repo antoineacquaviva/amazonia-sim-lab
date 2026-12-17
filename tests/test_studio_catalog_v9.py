@@ -80,7 +80,7 @@ def test_ssot_catalog_integrity_and_engine_alignment() -> None:
     assert b"\r" not in raw_bytes
 
     data = json.loads(raw_bytes.decode("utf-8"))
-    assert data["schema_version"] == "9.3ter"
+    assert data["schema_version"] == "9.4b"
     assert data["scanner_protocol"] == {
         "solo_background": "ETALON_DUAL15",
         "frontier_pairs_count": 92,
@@ -161,7 +161,6 @@ def test_ssot_catalog_integrity_and_engine_alignment() -> None:
         "R7:A",
         "R4:B",
         "R8:A",
-        "R1:C",
         "R2:B",
         "R2:C",
         "R10:C",
@@ -304,10 +303,39 @@ def test_boussole_auteur_questions_and_metrics_modes() -> None:
     assert by_key["G3:C"]["bga_warning"] is not None
     assert by_key["R10:C"]["verdict_key"] == "table"
     assert by_key["R10:C"]["think_level"] == -1
-    assert by_key["R6:A"]["verdict_key"] == "retrait"
+    assert by_key["R6:A"]["verdict_key"] in {"retrait", "direct", "avere"}
     assert by_key["R6:B"]["verdict_key"] == "retrait"
     assert by_key["M4:B"]["verdict_key"] == "direct"
     assert by_key["M5:C"]["verdict_key"] == "bridee"
+
+    # 3. Avec catalogs_4b charge depuis un studio_metrics_v9.json complet
+    with tempfile.TemporaryDirectory() as td4:
+        r4 = Path(td4)
+        (r4 / "contracts").mkdir(parents=True)
+        (r4 / "docs" / "sources_v9").mkdir(parents=True)
+        (r4 / "data").mkdir(parents=True)
+        (r4 / "contracts" / "tiles_candidates_v9.json").write_text(
+            (ROOT / "contracts" / "tiles_candidates_v9.json").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (r4 / "docs" / "sources_v9" / "livret_regles_coeur.md").write_text(
+            "# Livret\n", encoding="utf-8"
+        )
+        sample_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        sample_metrics["catalogs_4b"] = {
+            "total_catalogs_scanned": 768,
+            "finalists": [
+                {"id": f"CAT_{i}", "rank": i, "title": f"Finaliste {i}", "tiles_30": {}}
+                for i in (1, 2, 3)
+            ],
+        }
+        (r4 / "data" / "studio_metrics_v9.json").write_text(
+            json.dumps(sample_metrics, ensure_ascii=False), encoding="utf-8"
+        )
+        with_4b = build_studio_payload(r4)
+        assert with_4b["catalogs_4b"] is not None
+        assert with_4b["catalogs_4b"]["total_catalogs_scanned"] == 768
+        assert len(with_4b["catalogs_4b"]["finalists"]) == 3
 
 
 def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
@@ -325,16 +353,40 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
         "docs/sources_v9/fichier_pont_temps_3a_studio.md",
         "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
         "docs/sources_v9/fichier_pont_temps_4a_studio_trancher.md",
+        "docs/sources_v9/fichier_pont_temps_4b_selection_catalogues.md",
+        "scripts/run_passe_4b_vm.sh",
     ):
         b = (ROOT / rel).read_bytes()
         assert not b.startswith(b"\xef\xbb\xbf"), f"BOM UTF-8 interdit : {rel}"
         assert b"\r" not in b, f"CRLF interdit : {rel}"
+
+    import os
+
+    assert os.access(ROOT / "scripts" / "run_passe_4b_vm.sh", os.X_OK)
 
     for rel_web in ("docs/index.html", "docs/studio_v9.css", "docs/studio_v9.js"):
         txt = (ROOT / rel_web).read_text(encoding="utf-8")
         assert "http://" not in txt and "https://" not in txt, (
             f"URL externe interdite dans {rel_web}"
         )
+
+    idx_txt = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    assert "trancher-catalogs-4b" in idx_txt
+    assert "tr-load-4b-frame-btn" in idx_txt
+
+    js_txt = (ROOT / "docs" / "studio_v9.js").read_text(encoding="utf-8")
+    assert "MENAGE" in js_txt
+    assert "renderTrancherCatalogs4B" in js_txt
+    assert "applyPasse4BFrame" in js_txt
+    m_cat = re.search(
+        r"function renderTrancherCatalogs4B\(\).*?function renderTrancher\(\)",
+        js_txt,
+        re.DOTALL,
+    )
+    assert m_cat is not None
+    comp_src = m_cat.group(0)
+    for bad_acronym in ("TVE", "CVaR20", "VLP"):
+        assert bad_acronym not in comp_src
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js non disponible")

@@ -1,5 +1,5 @@
 {
-  "schema_version": "9.3ter",
+  "schema_version": "9.4b",
   "updated_at": "2026-12-17",
   "scanner_protocol": {
     "solo_background": "ETALON_DUAL15",
@@ -820,8 +820,8 @@
           "is_continuous": false,
           "bag_compatible": false,
           "active_in_repousse": false,
-          "mini_summary": "Pose 1 Altération embusquée sur 1 parcelle",
-          "rule_text": "À chaque activation de la Matamata, vous pouvez poser 1 anneau d'Altération de la réserve des Entités sur une parcelle boisée de sa frontière : la première machine qui termine son Pas 2 sur cette parcelle n'attaque pas et reçoit cet anneau autour d'elle (les anneaux encore au sol retournent en réserve si la Matamata quitte La Piste des Gardiens).",
+          "mini_summary": "Pose 1 Altération au sol (max 1 embusquée)",
+          "rule_text": "À chaque activation de la Matamata, si elle n'entretient encore aucun anneau au sol, vous pouvez poser 1 anneau d'Altération de la réserve des Entités sur une parcelle boisée de sa frontière : la première machine qui termine son Pas 2 sur cette parcelle n'attaque pas et reçoit cet anneau autour d'elle (l'anneau encore au sol retourne en réserve si la Matamata quitte La Piste des Gardiens).",
           "metrics": null
         },
         {
@@ -867,13 +867,13 @@
           "profile_id": "B",
           "effect_key": "R8_B_SOMNOLENCE_EAUX_STAGNANTES",
           "title": "Somnolence des eaux stagnantes",
-          "nature": "BRIQUE",
-          "window_tag": "REVE_RESOLUTION",
+          "nature": "TWIST",
+          "window_tag": "MENAGE",
           "is_continuous": false,
           "bag_compatible": false,
           "active_in_repousse": false,
-          "mini_summary": "Déplace Le Patron devant E/R pour Glisser 2",
-          "rule_text": "À chaque résolution de ce Rêve, si Le Patron surveille un rayon de la table, vous pouvez le déplacer devant le rayon des Entités ou des Reptiles pour faire Glisser ce Rêve de 2 cases vers la gauche.",
+          "mini_summary": "Ménage : Patron sur E/R -> Glisse 1 (saut)",
+          "rule_text": "À chaque Ménage, tant que ce Rêve est actif, si Le Patron surveille un rayon de la table, vous pouvez le placer ou le laisser devant le rayon des Entités ou des Reptiles pour faire Glisser ce Rêve d'1 case vers la gauche (en sautant par-dessus toute case déjà occupée par un autre Rêve).",
           "metrics": null
         }
       ]
@@ -1042,13 +1042,13 @@
           "profile_id": "A",
           "effect_key": "R9_A_IL_SIFFLE_GARDIEN_REPOND",
           "title": "Il siffle, un Gardien répond",
-          "nature": "BRIQUE",
+          "nature": "TWIST",
           "window_tag": "REVE_RESOLUTION",
           "is_continuous": false,
           "bag_compatible": false,
           "active_in_repousse": false,
-          "mini_summary": "Déclenche aussitôt 1 Gardien actif au choix",
-          "rule_text": "Quand ce Rêve agit, déclenchez aussitôt 1 Gardien actif de votre choix (si son texte vise la machine qui vient d'être bloquée ou de Reculer, désignez à la place n'importe quelle machine de sa frontière).",
+          "mini_summary": "Bâti case libre 1..6 ; active 1 Gardien",
+          "rule_text": "À sa construction, posez ce Rêve sur n'importe quelle case libre (1 à 6) de La Piste des Tactiques. Quand ce Rêve agit, déclenchez aussitôt 1 Gardien actif de votre choix (si son texte vise la machine qui vient d'être bloquée ou de Reculer, désignez à la place n'importe quelle machine de sa frontière).",
           "metrics": null
         },
         {
@@ -1121,12 +1121,12 @@
           "effect_key": "R1_C_RESONANCE_TROIS_ANNEAUX",
           "title": "Résonance des trois anneaux",
           "nature": "BRIQUE",
-          "window_tag": "CONTINU",
-          "is_continuous": true,
+          "window_tag": "REVE_RESOLUTION",
+          "is_continuous": false,
           "bag_compatible": false,
           "active_in_repousse": false,
-          "mini_summary": "Tant qu'actif : Tambour -> Altère 1 engin H/E",
-          "rule_text": "Chaque fois que le pion Tambour fait Glisser un Rêve actif (ce Rêve ou un autre), Altérez immédiatement 1 machine présente sur le rayon des Humains ou des Entités.",
+          "mini_summary": "Tambour sur ce Rêve : Altère 1 engin H/E",
+          "rule_text": "Chaque fois que le pion Tambour fait Glisser ce Rêve, Altérez immédiatement 1 machine présente sur le rayon des Humains ou des Entités.",
           "metrics": null
         }
       ]
@@ -1271,8 +1271,8 @@
           "is_continuous": true,
           "bag_compatible": false,
           "active_in_repousse": false,
-          "mini_summary": "Tant qu'actif : Insectes épargnés en Parade",
-          "rule_text": "Tant que ce Nid est actif, lors d'une Parade sur sa parcelle (ou sur sa parcelle boisée latéralement voisine), les Insectes présents comptent normalement en défense mais aucun Insecte n'est dépensé vers la réserve.",
+          "mini_summary": "Parade sur ses 2 rayons : 0 Insecte usé",
+          "rule_text": "Tant que ce Nid est actif, lors de toute Parade sur l'un des 2 rayons de sa frontière, les Insectes présents comptent normalement en défense mais aucun Insecte n'est dépensé vers la réserve.",
           "metrics": null
         }
       ]
@@ -1485,8 +1485,8 @@
           "is_continuous": false,
           "bag_compatible": false,
           "active_in_repousse": true,
-          "mini_summary": "Repousse : +1 Arbre par Insecte sur Souche",
-          "rule_text": "Au Décompte final, si ce Rêve est en Repousse, chaque Insecte encore présent en forêt retourne 1 Souche de sa parcelle en Arbre debout (en plus des flèches de Repousse).",
+          "mini_summary": "Fin (Actif/Repousse) : +1 Arbre / Insecte",
+          "rule_text": "Au Décompte final, si ce Rêve est Actif ou en Repousse, chaque Insecte encore présent en forêt retourne 1 Souche de son rayon en Arbre debout (en plus des flèches de Repousse).",
           "metrics": null
         },
         {

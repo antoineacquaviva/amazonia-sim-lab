@@ -911,14 +911,19 @@ def apply_final_repousse(
         sl_r6 = st.slot_of_tile("R6")
         if (
             sl_r6 is not None
-            and st.slot_status[sl_r6] == STATUS_REPOUSSE
+            and st.slot_status[sl_r6] in (STATUS_ACTIVE, STATUS_REPOUSSE)
             and cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS"
         ):
             for r in cfg.ordered_seats():
+                rem_ins = sum(st.insectes[r])
+                if rem_ins <= 0:
+                    continue
                 for p in range(cfg.p_max, 0, -1):
-                    ins_p = st.insectes[r][p - 1]
-                    if ins_p > 0 and st.souches[r][p - 1] > 0:
-                        reg = verb_regenerer(st, r, p, ins_p, track=track)
+                    if rem_ins <= 0:
+                        break
+                    if st.souches[r][p - 1] > 0:
+                        reg = verb_regenerer(st, r, p, rem_ins, track=track)
+                        rem_ins -= reg
                         if reg > 0 and track:
                             st.metrics.record_tile_material("R6", st.tour)
         quotas = quotas_repousse(st)
@@ -1051,6 +1056,8 @@ def construct_single_slot(
         return False
     builders = st.defenders_on_frontier(sl)
     entered = False
+    dst_col = TRACK_LEN
+    col6_was_busy = False
     if fam == FAMILLE_GARDIEN and cfg.nb_animaux >= 1:
         avail = tuple(
             t
@@ -1068,9 +1075,31 @@ def construct_single_slot(
                     st.metrics.record_pause(s_gov, len(avail))
             st.gardiens_by_trig[tr_ch - 1].append(num)
             entered = True
-    elif fam == FAMILLE_REVE and st.reve_by_col[TRACK_LEN - 1] == 0:
-        st.reve_by_col[TRACK_LEN - 1] = num
-        entered = True
+    elif fam == FAMILLE_REVE:
+        if cfg.tile_spec(tid).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND":
+            free_cols = tuple(
+                c for c in range(1, TRACK_LEN + 1) if st.reve_by_col[c - 1] == 0
+            )
+        else:
+            free_cols = (TRACK_LEN,) if st.reve_by_col[TRACK_LEN - 1] == 0 else ()
+        if free_cols:
+            col6_was_busy = st.reve_by_col[TRACK_LEN - 1] != 0
+            if len(free_cols) == 1:
+                dst_col = free_cols[0]
+            else:
+                ch_c = resolve_tile_choice(
+                    st,
+                    agent,
+                    s_gov,
+                    tid,
+                    WINDOW_REVE_GLISSE,
+                    tuple(("R9A_POSER_CASE", num, c) for c in free_cols),
+                    allow_pass=False,
+                    track=track,
+                )
+                dst_col = int(ch_c[2]) if ch_c is not None else free_cols[0]
+            st.reve_by_col[dst_col - 1] = num
+            entered = True
     elif fam == FAMILLE_CROISSANCE:
         ncells = list_nid_parcels(st, sl)
         if ncells:
@@ -1098,7 +1127,13 @@ def construct_single_slot(
             if st.tour <= 3:
                 st.metrics.tiles_t1_t3 += 1
         if fam == FAMILLE_REVE:
-            check_and_trigger_mycelium_on_entry(st, num, TRACK_LEN, track=track)
+            if (
+                track
+                and cfg.tile_spec(tid).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND"
+                and (dst_col != TRACK_LEN or col6_was_busy)
+            ):
+                st.metrics.record_tile_material(tid, st.tour)
+            check_and_trigger_mycelium_on_entry(st, num, dst_col, track=track)
         if len(b_seats) >= 2:
             fire_trigger(
                 st, agent, TRIG_ENTRAIDE, involved_seats=b_seats, track=track
@@ -1321,7 +1356,6 @@ def _resolve_reve_action_and_close(
             if st.tambour_reve == r_num:
                 st.tambour_reve = 0
                 _ops(st, 1, track=track)
-            r1c_before = _active_reves_with_effect(st, "R1_C_RESONANCE_TROIS_ANNEAUX")
             r2c_list = _active_reves_with_effect(st, "R2_C_DOUBLE_ECHO_DU_TAMBOUR")
             if r2c_list:
                 gl = verb_glisser_saut(st, r_num, 2, track=track)
@@ -1329,15 +1363,7 @@ def _resolve_reve_action_and_close(
                     for rn_2c, _sl_2c in r2c_list:
                         st.metrics.record_tile_material(f"R{rn_2c}", st.tour)
             else:
-                gl = verb_glisser(st, r_num, track=track)
-            if gl:
-                _trigger_r1c_resonance(
-                    st,
-                    agent,
-                    r1c_slots=r1c_before,
-                    just_slid_rn=r_num,
-                    track=track,
-                )
+                verb_glisser(st, r_num, track=track)
     else:
         act_m = [
             (rm, mt)
@@ -1412,8 +1438,10 @@ def _resolve_reve_action_and_close(
                 if st.tambour_reve == r_num:
                     st.tambour_reve = 0
                     _ops(st, 1, track=track)
-                r1c_before = _active_reves_with_effect(
-                    st, "R1_C_RESONANCE_TROIS_ANNEAUX"
+                r1c_self = (
+                    [(r_num, sl_r)]
+                    if eff_r == "R1_C_RESONANCE_TROIS_ANNEAUX"
+                    else []
                 )
                 r2c_list = _active_reves_with_effect(
                     st, "R2_C_DOUBLE_ECHO_DU_TAMBOUR"
@@ -1425,11 +1453,11 @@ def _resolve_reve_action_and_close(
                             st.metrics.record_tile_material(f"R{rn_2c}", st.tour)
                 else:
                     gl = verb_glisser(st, r_num, track=track)
-                if gl:
+                if gl and r1c_self:
                     _trigger_r1c_resonance(
                         st,
                         agent,
-                        r1c_slots=r1c_before,
+                        r1c_slots=r1c_self,
                         just_slid_rn=r_num,
                         track=track,
                     )
@@ -2006,7 +2034,6 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                     m1c_free = (
                         m1_info is not None
                         and m1_info[2] == "M1_C_REMPART_D_ARGILE_ROUGE"
-                        and p_cur == m1_info[1]
                         and sl_m1c is not None
                         and rm in cfg.frontier_rays(sl_m1c)
                     )
@@ -2159,20 +2186,8 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
             st.metrics.tambour_uses += 1
         any_transe_slid = False
         for rn_t in transe_reves:
-            if st.reve_col(rn_t) is not None:
-                r1c_before = _active_reves_with_effect(
-                    st, "R1_C_RESONANCE_TROIS_ANNEAUX"
-                )
-                gl = verb_glisser(st, rn_t, track=track)
-                if gl:
-                    any_transe_slid = True
-                    _trigger_r1c_resonance(
-                        st,
-                        agent,
-                        r1c_slots=r1c_before,
-                        just_slid_rn=rn_t,
-                        track=track,
-                    )
+            if st.reve_col(rn_t) is not None and verb_glisser(st, rn_t, track=track):
+                any_transe_slid = True
         if track and any_transe_slid:
             st.metrics.record_tile_material(f"R{tamb_r}", st.tour)
         if st.tambour_reve != 0:
@@ -2588,6 +2603,40 @@ def run_step5_bilan_menage(
     if cfg.nb_animaux >= 1 and st.temoin_eveil_couche:
         _ops(st, 1, track=track)
     st.temoin_eveil_couche = False
+    if st.patron_ray is not None:
+        r8b_reves = [
+            rn
+            for rn in st.reve_by_col
+            if rn > 0
+            and st.effective_reve_effect(rn) == "R8_B_SOMNOLENCE_EAUX_STAGNANTES"
+        ]
+        cand_rays = sorted(
+            {r for r in (cfg.seat_of("E"), cfg.seat_of("R")) if r is not None},
+            key=lambda r: cfg.peuple_prio(cfg.peuples[r]),
+        )
+        if cand_rays:
+            for rn in r8b_reves:
+                if st.reve_col(rn) is None:
+                    continue
+                s_gov = cfg.seat_of(SYNERGY_META[f"R{rn}"][1])
+                if s_gov is None:
+                    continue
+                opts_r8b = tuple(("R8B_MENAGE_PATRON", rn, dst) for dst in cand_rays)
+                ch_r8b = resolve_tile_choice(
+                    st,
+                    agent,
+                    s_gov,
+                    f"R{rn}",
+                    WINDOW_REVE_GLISSE,
+                    opts_r8b,
+                    allow_pass=True,
+                    track=track,
+                )
+                if ch_r8b is not None:
+                    ops_b = st.metrics.phys_ops
+                    apply_tile_option(st, agent, ch_r8b, track=track)
+                    if track and st.metrics.phys_ops > ops_b:
+                        st.metrics.record_tile_material(f"R{rn}", st.tour)
     for ci in range(TRACK_LEN):
         if not st.col_flipped[ci]:
             st.col_flipped[ci] = True

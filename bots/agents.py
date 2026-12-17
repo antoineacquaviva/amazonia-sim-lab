@@ -215,7 +215,11 @@ _EMPTY_THREAT_CTX: _ThreatCtx = _ThreatCtx()
 
 def _build_m1b_only_ctx(obs: PlayerObs) -> _ThreatCtx:
     c_eff = lire_effets_continus(obs)
-    if c_eff.m1_effect != "M1_B_LA_TOUR_DE_GUET" and not c_eff.m5c_active:
+    if (
+        c_eff.m1_effect
+        not in ("M1_B_LA_TOUR_DE_GUET", "M1_C_REMPART_D_ARGILE_ROUGE")
+        and not c_eff.m5c_active
+    ):
         return _EMPTY_THREAT_CTX
     ctx = _ThreatCtx()
     ctx.continus = c_eff
@@ -775,13 +779,13 @@ def _next_turn_trap_value(
 
     tctx = _build_threat_ctx(obs)
     g2b_rays: set[int] = set()
-    if obs.cfg.tile_spec("G2").effect_kind == "G2_B_PIEGE_A_MACHOIRES":
-        sl_g2 = next(
-            (i for i, tid in enumerate(obs.cfg.frontier_slots) if tid == "G2"),
-            None,
-        )
-        if sl_g2 is not None and obs.slot_status(sl_g2) == STATUS_ACTIVE:
-            g2b_rays.update(obs.cfg.frontier_rays(sl_g2))
+    sl_g2 = obs.cfg.slot_of_tile("G2")
+    if (
+        sl_g2 is not None
+        and obs.slot_status(sl_g2) == STATUS_ACTIVE
+        and obs.cfg.tile_spec("G2").effect_kind == "G2_B_PIEGE_A_MACHOIRES"
+    ):
+        g2b_rays.update(obs.cfg.frontier_rays(sl_g2))
 
     rays_eval = [r]
     for ro in tctx.r8a_mirrors.get(r, ()):
@@ -969,14 +973,16 @@ _BUILD_PRIORITY_BY_EFFECT: dict[str, float] = {
     "R9_C_BRUME_HAUTES_BRANCHES": 1.25,
     "R1_A_LA_TRANSE": 1.20,
     "M3_C_SENTINELLES_DES_CIMES": 1.20,
+    "R9_A_IL_SIFFLE_GARDIEN_REPOND": 1.15,
     "R10_C_CLAIRVOYANCE_BIOLUMINESCENTE": 1.15,
+    "R8_B_SOMNOLENCE_EAUX_STAGNANTES": 1.10,
     "R1_B_LE_TAMBOUR_LOINTAIN": 1.05,
-    "R9_A_CHUCHOTEMENT_DU_FLEUVE": 1.05,
     "M5_C_SPORES_D_ENVOUTEMENT": 1.05,
     "G10_A_ANNEAU_SOUS_LES_FEUILLES": 1.05,
     "R3_B_LES_ECLAIREUSES": 1.00,
     "M1_B_LA_TOUR_DE_GUET": 1.00,
     "M2_A_LA_FOSSE_GROUILLANTE": 1.00,
+    "M1_C_REMPART_D_ARGILE_ROUGE": 0.95,
     "R9_B_MERE_DES_REMOUS": 0.95,
     "R10_B_BOULEVERSEMENT": 0.95,
     "M3_A_LE_NID_TOMBE": 0.95,
@@ -1029,7 +1035,15 @@ class AttentiveCoreAgent:
                 len(obs.gardiens_on_trig(t)) < 2 for t in obs.cfg.allowed_triggers(tid)
             )
         if fam == FAMILLE_REVE:
-            if obs.cfg.nb_oniriques <= 0 or obs.reve_at(TRACK_LEN) != 0:
+            if obs.cfg.nb_oniriques <= 0:
+                return False
+            free_track_cnt = sum(
+                1 for ci in range(1, TRACK_LEN + 1) if obs.reve_at(ci) == 0
+            )
+            is_r9a = obs.cfg.tile_spec(tid).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND"
+            if is_r9a:
+                return free_track_cnt >= 1
+            if obs.reve_at(TRACK_LEN) != 0:
                 return False
             my_gov_p = obs.cfg.peuple_prio(SYNERGY_META[tid][1])
             for sl2, tid2 in enumerate(obs.cfg.frontier_slots):
@@ -1039,6 +1053,12 @@ class AttentiveCoreAgent:
                     and len(obs.defenders_on_frontier(sl2)) >= 2
                     and obs.cfg.peuple_prio(SYNERGY_META[tid2][1]) <= my_gov_p
                 ):
+                    if (
+                        obs.cfg.tile_spec(tid2).effect_kind
+                        == "R9_A_IL_SIFFLE_GARDIEN_REPOND"
+                        and free_track_cnt >= 2
+                    ):
+                        continue
                     return False
             return True
         if fam == FAMILLE_CROISSANCE:
@@ -1070,12 +1090,24 @@ class AttentiveCoreAgent:
         cur_f = defs_here + eff_ins
         bring = 2 if can_duel else 1
         strikes = cell_map.get((r, p), [])
+        sl_r6 = obs.cfg.slot_of_tile("R6")
         r6a_b = 0.0
-        if obs.tour >= 6 and obs.souches(r, p) > 0 and obs.insectes(r, p) > 0:
-            r6a_b = 0.25 if obs.cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS" else 0.0
+        if (
+            obs.tour >= 6
+            and sl_r6 is not None
+            and obs.slot_status(sl_r6) in (STATUS_ACTIVE, STATUS_REPOUSSE)
+            and obs.cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS"
+        ):
+            r_souches = sum(obs.souches(r, px) for px in range(1, obs.cfg.p_max + 1))
+            r_ins = sum(obs.insectes(r, px) for px in range(1, obs.cfg.p_max + 1))
+            if min(r_souches, r_ins) > 0 and (
+                obs.souches(r, p) > 0 or obs.insectes(r, p) > 0
+            ):
+                r6a_b = 0.25
         r6b_t7_b = 0.0
         if (
             obs.tour == 7
+            and sl_r6 is not None
             and obs.cfg.tile_spec("R6").effect_kind == "R6_B_ENCORE_UNE_MINUTE"
             and obs.reve_col(6) is not None
         ):
@@ -1121,19 +1153,24 @@ class AttentiveCoreAgent:
         g8_parade = 8 in obs.gardiens_on_trig(TRIG_PARADE)
         g8a_active = (
             g8_parade
+            and obs.cfg.slot_of_tile("G8") is not None
             and obs.cfg.tile_spec("G8").effect_kind == "G8_A_LA_FORCE_EN_TROP"
         )
         if g8a_active:
-            sl_g8 = next(
-                (i for i, tid in enumerate(obs.cfg.frontier_slots) if tid == "G8"),
-                None,
-            )
+            sl_g8 = obs.cfg.slot_of_tile("G8")
             g8a_covers = sl_g8 is not None and r in obs.cfg.frontier_rays(sl_g8)
         else:
             g8a_covers = False
+        sl_m4 = obs.cfg.slot_of_tile("M4")
         m4b_preserve = (
             obs.tour >= 4
+            and sl_m4 is not None
             and obs.cfg.tile_spec("M4").effect_kind == "M4_B_MIEL_DES_SONGES_PROFONDS"
+        )
+        m1c_free_here = (
+            tctx is not None
+            and tctx.continus.m1_effect == "M1_C_REMPART_D_ARGILE_ROUGE"
+            and r in tctx.continus.m1_rays
         )
         jaguar_guard = (
             obs.duel_guard_slot is not None
@@ -1144,7 +1181,7 @@ class AttentiveCoreAgent:
         for st_e in strikes:
             val = st_e.severity + local_parade_b
             if cur_f >= st_e.seuil:
-                if defs_here < st_e.seuil:
+                if defs_here < st_e.seuil and not m1c_free_here:
                     gain += st_e.prob * (1.25 if m4b_preserve else 0.85)
                 elif g8a_covers:
                     gain += st_e.prob * 0.45
@@ -1152,7 +1189,8 @@ class AttentiveCoreAgent:
                     gain += st_e.prob * 0.12
             elif cur_f + bring >= st_e.seuil:
                 surplus_b = 0.45 if (g8a_covers and cur_f + bring > st_e.seuil) else 0.0
-                gain += st_e.prob * (val + surplus_b)
+                m1c_b = 0.35 * min(2, eff_ins) if (m1c_free_here and eff_ins > 0) else 0.0
+                gain += st_e.prob * (val + surplus_b + m1c_b)
             elif jaguar_guard:
                 gain += st_e.prob * (st_e.severity + 0.4)
             elif (is_wave1 or other_main >= 1) and (cur_f + bring + 1 >= st_e.seuil):
@@ -1310,6 +1348,20 @@ class AttentiveCoreAgent:
                     1 for ci in range(1, TRACK_LEN + 1) if obs.reve_at(ci) > 0
                 )
                 tamb_b += 0.95 * max(0, n_act_rev - 1)
+            if (
+                eff_r == "R1_C_RESONANCE_TROIS_ANNEAUX"
+                and can_bring_tamb
+                and obs.alt_reserve > 0
+            ):
+                he_rays = (obs.cfg.seat_of("H"), obs.cfg.seat_of("E"))
+                if any(
+                    ry is not None
+                    and not obs.mach_state(ry, mt)[1]
+                    and obs.mach_state(ry, mt)[0] > 0
+                    for ry in he_rays
+                    for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+                ):
+                    tamb_b += 1.15
             if eff_r == "R3_A_ELLE_FAIT_FACE":
                 duel_b = (
                     1.35 if (peuple == "M" and not obs.has_duel_deployed()) else 0.0
@@ -1370,16 +1422,8 @@ class AttentiveCoreAgent:
                 )
                 else 0
             )
-            r8b_extra = (
-                2
-                if (
-                    eff_r == "R8_B_SOMNOLENCE_EAUX_STAGNANTES"
-                    and obs.patron_ray is not None
-                )
-                else 0
-            )
             r10a_saut = 0
-            if eff_r == "R10_A_LES_FEUX_FOLLETS":
+            if eff_r == "R10_A_FIL_DE_FEUX_FOLLETS":
                 tot_f_ins = sum(
                     obs.insectes(rx, px)
                     for rx in range(obs.cfg.n_players)
@@ -1389,7 +1433,7 @@ class AttentiveCoreAgent:
             dst_1p = _free_glide_reach(
                 obs,
                 col_c,
-                1 + r8b_extra + tamb_norm_with,
+                1 + tamb_norm_with,
                 saut_steps=tamb_saut_with + r10a_saut,
             )
             wins_som = (
@@ -1444,7 +1488,7 @@ class AttentiveCoreAgent:
             existing_1p_dst = _free_glide_reach(
                 obs,
                 col_c,
-                1 + r8b_extra + tamb_norm_existing,
+                1 + tamb_norm_existing,
                 saut_steps=tamb_saut_existing + r10a_saut,
             )
             etouf_saut = (
@@ -1719,6 +1763,13 @@ class AttentiveCoreAgent:
             and TRIG_ENTRAIDE not in obs.cfg.allowed_triggers(t0)
         ):
             return pairs[1]
+        if (
+            f0 == FAMILLE_REVE
+            and f1 == FAMILLE_REVE
+            and obs.cfg.tile_spec(t0).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND"
+            and obs.cfg.tile_spec(t1).effect_kind != "R9_A_IL_SIFFLE_GARDIEN_REPOND"
+        ):
+            return pairs[1]
         return pairs[0]
 
     def choose_gardien_bandeau(
@@ -1878,6 +1929,11 @@ class AttentiveCoreAgent:
             and isinstance(opt[-1], int)
         ):
             tb += 0.0005 * (7 - min(6, max(1, int(opt[-1]))))
+        if len(opt) >= 3 and opt[0] == "R9A_POSER_CASE":
+            col_r9 = int(opt[2])
+            tb += 0.004 * (7 - col_r9) + (
+                0.006 if obs.track_mycelium(col_r9) > 0 else 0.0
+            )
         return tb
 
     def choose_tile_effect(
@@ -2033,7 +2089,11 @@ class AttentiveCoreAgent:
                 oth_p = min(1.0, sum(e.prob for e in same_cell_oth))
                 safety = 11.0 - oth_p * our_sev
             elif defs + ins >= seuil:
-                ins_used = max(0, seuil - defs)
+                m1c_here = (
+                    tctx.continus.m1_effect == "M1_C_REMPART_D_ARGILE_ROUGE"
+                    and rm in tctx.continus.m1_rays
+                )
+                ins_used = 0 if m1c_here else max(0, seuil - defs)
                 rem_ins = ins - ins_used
                 oth_loss = sum(
                     e.prob * e.severity for e in same_cell_oth if rem_ins < e.seuil
@@ -2078,17 +2138,11 @@ class AttentiveCoreAgent:
         self, obs: PlayerObs, m_num: int, cells: tuple[tuple[int, int], ...]
     ) -> tuple[int, int]:
         _ = m_num
-        cfg = obs.cfg
-        n = cfg.n_players
         continus = lire_effets_continus(obs)
         has_m2a = bool(continus.m2a_rays)
         has_m3c = continus.m3c_active
         has_m5c = continus.m5c_active
-        m1_c_pos = (
-            continus.m1_pos
-            if continus.m1_effect == "M1_C_REMPART_D_ARGILE_ROUGE"
-            else None
-        )
+        has_m1c = continus.m1_effect == "M1_C_REMPART_D_ARGILE_ROUGE"
         best_c, best_sc = cells[0], -1e9
         for r, p in cells:
             ins = obs.insectes(r, p)
@@ -2111,14 +2165,8 @@ class AttentiveCoreAgent:
                 stack_term = 0.9
             elif has_m2a and ins >= 2:
                 stack_term = -1.4 * (ins - 1)
-            elif m1_c_pos is not None and (
-                (r == m1_c_pos[0] and p == m1_c_pos[1])
-                or (
-                    p == m1_c_pos[1]
-                    and (r == (m1_c_pos[0] - 1) % n or r == (m1_c_pos[0] + 1) % n)
-                )
-            ):
-                stack_term = 0.55 - 0.25 * ins
+            elif has_m1c and r in continus.m1_rays:
+                stack_term = 0.45 - 0.25 * ins
             else:
                 stack_term = -1.1 * ins
             m5c_b = 2.4 if (has_m5c and alt_on_cell and ins == 0) else 0.0
@@ -2943,9 +2991,9 @@ def evaluate_post_turn_state(st: CoreState) -> float:
         return 100.0 * go.ratio_arbres + early_b
 
     sl_r6 = st.slot_of_tile("R6")
-    has_r6a_rep = (
+    has_r6a = (
         sl_r6 is not None
-        and st.slot_status[sl_r6] == STATUS_REPOUSSE
+        and st.slot_status[sl_r6] in (STATUS_ACTIVE, STATUS_REPOUSSE)
         and cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS"
     )
     quotas = quotas_repousse(st)
@@ -2953,11 +3001,13 @@ def evaluate_post_turn_state(st: CoreState) -> float:
     proj_rep = extra_stumps = petites_m = 0
     for r in range(cfg.n_players):
         rem_q = quotas[r]
+        rem_ins = sum(st.insectes[r]) if has_r6a else 0
         for p in range(cfg.p_max, 0, -1):
             s_here = st.souches[r][p - 1]
-            if has_r6a_rep and s_here > 0 and st.insectes[r][p - 1] > 0:
-                pm = min(s_here, st.insectes[r][p - 1])
+            if has_r6a and s_here > 0 and rem_ins > 0:
+                pm = min(s_here, rem_ins)
                 petites_m += pm
+                rem_ins -= pm
                 s_here -= pm
             if s_here > 0:
                 used = min(rem_q, s_here)
@@ -3193,7 +3243,11 @@ def evaluate_mid_turn_state(st: CoreState) -> float:
             continue
         defs, eff_ins = _effective_cell_defense_obs(obs, r, p_hit, tctx=tctx)
         if defs + eff_ins >= seuil:
-            ins_dep = max(0, seuil - defs)
+            m1c_free = (
+                tctx.continus.m1_effect == "M1_C_REMPART_D_ARGILE_ROUGE"
+                and r in tctx.continus.m1_rays
+            )
+            ins_dep = 0 if m1c_free else max(0, seuil - defs)
             val -= 0.18 * ins_dep * tree_pct
             continue
         if (

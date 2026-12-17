@@ -33,23 +33,23 @@ TILE_QUESTIONS: dict[str, str] = {
     "G7": "Mettre des Souches à l'abri pour la fin (A), coucher un Défenseur pour rendre une Souche indestructible (B), ou faire avancer un Rêve vide (C) ?",
     "G8": "Convertir le surplus de défense en Altérations (A), ou glisser un faux jeton dans le sac (B) ?",
     "G9": "Enrouler un Piège pour bloquer un jeton Machine un tour (A), ou prêter un Piège comme Défenseur sur un Rêve (B) ?",
-    "G10": "Tendre un anneau d'Altération en embuscade au sol (A), ou camoufler toute une parcelle sous les feuilles mortes (B) ?",
+    "G10": "Tendre 1 anneau d'Altération au sol en embuscade (A), ou camoufler toute une parcelle sous les feuilles mortes (B) ?",
     "G11": "Imiter à la volée une autre tuile active (A), déplacer Le Patron à votre guise (B), ou envoyer un Défenseur vers un Rêve (C) ?",
     "G12": "Pousser un grand cri unique qui Altère sa frontière avant de s'Enraciner (A), repousser depuis les Souches même en Repousse (B), ou faire sauter un Rêve vers la gauche (C) ?",
     "G13": "Avaler des Insectes en forêt pour faire Reculer d'autant (A), ou éventrer un Nid pour vider d'un coup la réserve (B) ?",
     "G14": "Creuser sous une case pour réduire le prochain Seuil (A), pondre deux Insectes sous la machine (B), ou couver sous un Nid pour partager son sort (C) ?",
     "G15": "Déposer du pollen qui doublera un autre Gardien (A), ou pondre autour des Oiseaux en changeant de bandeau (B) ?",
-    "R1": "Faire résonner le Tambour en fin d'Assaut sur tous les Rêves (A), retenir captive une machine Altérée (B), ou transformer chaque coup de Tambour en Altération (C) ?",
+    "R1": "Faire résonner le Tambour en fin d'Assaut sur tous les Rêves (A), retenir captive une machine Altérée (B), ou Altérer sur H/E chaque fois que le Tambour fait Glisser ce Rêve (C) ?",
     "R2": "Adopter la mémoire d'un Rêve déjà en Repousse (A), barrer le rayon derrière chaque machine Altérée (B), ou doubler l'écho du Tambour (C) ?",
     "R3": "Faire face sans Étouffer en ajoutant sa défense à toute la case (A), ou redéployer ses rêveurs en forêt après le songe (B) ?",
     "R4": "Ouvrir tous les paravents dès la fin de la 1re vague (A), ou former une chaîne humaine qui stoppe l'avancée avant vos Défenseurs (B) ?",
     "R5": "Réunir un Grand Conseil multi-Peuples qui glisse vite et allume Entraide (A), ou bâtir à distance n'importe quelle tuile de la table (B) ?",
-    "R6": "Faire refleurir les Souches sous vos Insectes au Décompte final (A), ou offrir une ultime Accalmie à la fin du Tour 7 (B) ?",
+    "R6": "Faire refleurir les Souches du rayon par vos Insectes, Actif ou en Repousse (A), ou offrir une ultime Accalmie à la fin du Tour 7 (B) ?",
     "R7": "Inverser la marche des machines activées sur sa case (A), faire Reculer les engins Altérés sans user leur anneau (B), ou Glisser aussi en Étouffant (C) ?",
-    "R8": "Refléter chaque Piège sur le rayon voisin en face (A), ou attirer Le Patron chez soi pour Glisser de deux cases (B) ?",
-    "R9": "Siffler pour déclencher aussitôt un Gardien actif (A), échanger la position des deux machines d'un rayon (B), ou Étouffer dès un seul Défenseur (C) ?",
+    "R8": "Refléter chaque Piège sur le rayon voisin en face (A), ou laisser/placer Le Patron sur E/R au Ménage pour Glisser d'une case en sautant (B) ?",
+    "R9": "Le poser librement en case 1 à 6 puis siffler un Gardien actif (A), échanger la position des deux machines d'un rayon (B), ou Étouffer dès un seul Défenseur (C) ?",
     "R10": "Rendre 1 ou 2 Insectes pour sauter d'autant de cases (A), convertir les Insectes sous les machines en Altérations (B), ou garder ouverts les paravents des Entités et des Insectes (C) ?",
-    "M1": "Engluer les machines sur la parcelle du Nid (A), projeter la défense du Nid sur toutes les parcelles voisines (B), ou épargner les Insectes lors d'une Parade (C) ?",
+    "M1": "Engluer les machines sur la parcelle du Nid (A), projeter la défense du Nid sur toutes les parcelles voisines (B), ou épargner les Insectes en Parade sur les 2 rayons du Nid (C) ?",
     "M2": "Transformer 2 Insectes réunis en fosse-piège (A), ou faire migrer le Nid avec sa colonie avant chaque ponte (B) ?",
     "M3": "Faire tomber le Guêpier en embuscade sur l'assaillant (A), charger puis catapulter la colonie n'importe où (B), ou ouvrir dès la 1re vague toute parcelle portant un Insecte (C) ?",
     "M4": "Envoyer à l'Éclosion une abeille défendre un Rêve actif (A), ou compter la Ruche en Repousse vers Le Sommeil du Patron (B) ?",
@@ -290,7 +290,13 @@ def compute_profile_editorial(
             presence_level = 0
             presence_label = "Presque jamais"
 
-    if key in {"M4:B", "R6:A", "R6:B"}:
+    if key == "R6:A":
+        n_per_100 = round(mat_acts * 100.0)
+        presence_detail = (
+            "carte de fin de partie · active ou enracinée"
+            f" ({n_per_100} déclenchements sur 100 parties)"
+        )
+    elif key in {"M4:B", "R6:B"}:
         n_per_100 = round(mat_acts * 100.0)
         presence_detail = (
             f"carte de fin de partie · enracinée dans {_fmt_fr(rooted, 0)} % des parties"
@@ -586,12 +592,13 @@ def _load_optional_studio_metrics(
     dict[str, Any] | None,
     dict[str, Any] | None,
     list[dict[str, Any]],
+    dict[str, Any] | None,
 ]:
     if not metrics_path.is_file():
-        return {}, {}, None, None, []
+        return {}, {}, None, None, [], None
     raw = json.loads(metrics_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
-        return {}, {}, None, None, []
+        return {}, {}, None, None, [], None
     profiles = (
         dict(raw["profiles"]) if isinstance(raw.get("profiles"), dict) else dict(raw)
     )
@@ -606,7 +613,9 @@ def _load_optional_studio_metrics(
     exp_out = dict(exp_summary) if isinstance(exp_summary, dict) else None
     top_syn = raw.get("top_synergies_any_frontier")
     top_syn_out = list(top_syn) if isinstance(top_syn, list) else []
-    return profiles, frontiers, summary_out, exp_out, top_syn_out
+    cat_4b = raw.get("catalogs_4b")
+    cat_4b_out = dict(cat_4b) if isinstance(cat_4b, dict) else None
+    return profiles, frontiers, summary_out, exp_out, top_syn_out, cat_4b_out
 
 
 def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
@@ -622,6 +631,7 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         baseline_summary,
         experience_summary,
         top_synergies_any_frontier,
+        catalogs_4b,
     ) = _load_optional_studio_metrics(metrics_path)
 
     catalog_lookup: dict[str, tuple[str, str]] = {
@@ -711,6 +721,7 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         "baseline_summary": baseline_summary,
         "experience_summary": experience_summary,
         "top_synergies_any_frontier": top_synergies_any_frontier,
+        "catalogs_4b": catalogs_4b,
         "order_families": list(ORDER_FAMILIES),
         "peuples_meta": PEUPLES_META,
         "matrice_paires": MATRICE_PAIRES,

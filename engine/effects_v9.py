@@ -142,6 +142,14 @@ def _machine_hand_seat(st: CoreState, rm: int, mt: int) -> int | None:
     return None
 
 
+def _has_ground_alt_for_slot(st: CoreState, sl: int) -> bool:
+    for r in range(st.cfg.n_players):
+        for pi in range(st.cfg.p_max):
+            if st.ground_alt[r][pi] > 0 and st.ground_alt_host_slot[r][pi] == sl:
+                return True
+    return False
+
+
 def _can_construct_slot_now(st: CoreState, sl: int) -> bool:
     cfg = st.cfg
     if st.slot_status[sl] != STATUS_A_CONSTRUIRE:
@@ -155,6 +163,8 @@ def _can_construct_slot_now(st: CoreState, sl: int) -> bool:
             len(st.gardiens_by_trig[t - 1]) < 2 for t in cfg.allowed_triggers(tid)
         )
     if fam == FAMILLE_REVE:
+        if cfg.tile_spec(tid).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND":
+            return any(c == 0 for c in st.reve_by_col)
         return st.reve_by_col[TRACK_LEN - 1] == 0
     if fam == FAMILLE_CROISSANCE:
         from engine.core import list_nid_parcels
@@ -222,6 +232,7 @@ def apply_tile_option(
     """Applique directement une option retournee par resolve_tile_choice."""
     from engine.core import (
         _release_chamane_captive,
+        check_and_trigger_mycelium_on_entry,
         construct_single_slot,
         verb_alterer,
         verb_demonter,
@@ -566,7 +577,11 @@ def apply_tile_option(
         return True
     if tag == "G10A_ANNEAU_SOL":
         sl, rf, pf = int(opt[1]), int(opt[2]), int(opt[3])
-        if st.alt_reserve > 0 and st.est_boisee(rf, pf):
+        if (
+            st.alt_reserve > 0
+            and not _has_ground_alt_for_slot(st, sl)
+            and st.est_boisee(rf, pf)
+        ):
             st.alt_reserve -= 1
             st.ground_alt[rf][pf - 1] += 1
             st.ground_alt_host_slot[rf][pf - 1] = sl
@@ -719,13 +734,23 @@ def apply_tile_option(
         sl_t, b_seats = int(opt[1]), set(opt[2])
         construct_single_slot(st, agent, sl_t, b_seats, track=track)
         return True
-    if tag == "R8B_DEPLACER_PATRON":
-        rn, dst_r, glides = int(opt[1]), int(opt[2]), int(opt[3])
-        if st.patron_ray is not None:
-            st.patron_ray = dst_r
+    if tag == "R8B_MENAGE_PATRON":
+        rn, dst_r = int(opt[1]), int(opt[2])
+        if st.patron_ray is not None and st.reve_col(rn) is not None:
+            if st.patron_ray != dst_r:
+                st.patron_ray = dst_r
+                _ops(st, 1, track=track)
+            verb_glisser_saut(st, rn, 1, track=track)
+        return True
+    if tag == "R9A_POSER_CASE":
+        rn, dst_col = int(opt[1]), int(opt[2])
+        if 1 <= dst_col <= TRACK_LEN and st.reve_by_col[dst_col - 1] == 0:
+            st.reve_by_col[dst_col - 1] = rn
+            sl_r = st.slot_of_tile(f"R{rn}")
+            if sl_r is not None and st.slot_status[sl_r] == STATUS_A_CONSTRUIRE:
+                st.slot_status[sl_r] = STATUS_ACTIVE
             _ops(st, 1, track=track)
-            for _ in range(glides):
-                verb_glisser(st, rn, track=track)
+            check_and_trigger_mycelium_on_entry(st, rn, dst_col, track=track)
         return True
     if tag == "R9A_SONNER_GARDIEN":
         sl_g, tid_g, trig_b = int(opt[1]), str(opt[2]), int(opt[3])
@@ -1269,7 +1294,7 @@ def _h_g9b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
 
 
 def _h_g10a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
-    if st.alt_reserve <= 0:
+    if st.alt_reserve <= 0 or _has_ground_alt_for_slot(st, ctx.slot_idx):
         return
     opts = [
         ("G10A_ANNEAU_SOL", ctx.slot_idx, rf, pf)
@@ -1619,23 +1644,6 @@ def _h_r7c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     verb_glisser_saut(st, int(ctx.tile_id[1:]), 1, track=track)
 
 
-def _h_r8b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
-    if st.patron_ray is None or not ctx.tile_id.startswith("R"):
-        return
-    rn = int(ctx.tile_id[1:])
-    glides = 2
-    cand_rays = sorted(
-        {
-            r
-            for r in (st.cfg.seat_of("E"), st.cfg.seat_of("R"))
-            if r is not None and r != st.patron_ray
-        },
-        key=lambda r: st.cfg.peuple_prio(st.cfg.peuples[r]),
-    )
-    opts = [("R8B_DEPLACER_PATRON", rn, dst, glides) for dst in cand_rays]
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
-
-
 def _h_r9a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     if ctx.is_rebound:
         return
@@ -1869,7 +1877,7 @@ for _ek, _wins, _fn, _repl in (
     ("G10_A_ANNEAU_SOUS_LES_FEUILLES", _GARD_WINDOWS, _h_g10a, False),
     ("G10_B_TAS_DE_FEUILLES_MORTES", _GARD_WINDOWS, _h_g10b, False),
     ("R8_A_LE_REFLET_DES_PIEGES", frozenset(), None, False),
-    ("R8_B_SOMNOLENCE_EAUX_STAGNANTES", _REVE_ACT_WINDOWS, _h_r8b, False),
+    ("R8_B_SOMNOLENCE_EAUX_STAGNANTES", frozenset(), None, False),
     # Lot 3
     ("G11_A_VOIX_AUX_CENT_VISAGES", _GARD_WINDOWS, _h_g11a, False),
     ("G11_B_LA_VOIX_DU_PATRON", _GARD_WINDOWS, _h_g11b, False),
