@@ -1,0 +1,7034 @@
+{
+  "schema_version": "9.3ter",
+  "generated_at": "2026-12-17T13:31:03Z",
+  "fast_mode": false,
+  "elapsed_s": 1567.57,
+  "workers": 7,
+  "engine_bots_sha256": "49ba6b102484e9d1ae1e0073938e27f257b450f451aa71cd9632bebc8e0d9c86",
+  "invariant_violations": 0,
+  "chiral_check_max_diff": 0.0,
+  "baseline_etalon_dual15": {
+    "mean_pct": 59.68,
+    "se_197": 0.26,
+    "ci95": [
+      59.17,
+      60.19
+    ],
+    "cvar20_pct": 48.94,
+    "bga_pt": 4.158,
+    "bga_6j_p95": 6.143,
+    "ops": 418.18,
+    "eveil_pct": 2.3,
+    "sommeil_pct": 2.5,
+    "chiral_diff_pt": 0.0,
+    "games": 1704
+  },
+  "experience_summary": {
+    "tve_table_pct": 81.5,
+    "tve_by_n": {
+      "3": 70.1,
+      "4": 76.5,
+      "5": 82.5,
+      "6": 87.6
+    },
+    "tve_by_3p_comp": {
+      "N3-HEM": 61.9,
+      "N3-HER": 81.9,
+      "N3-HEO": 64.7,
+      "N3-HEI": 44.6,
+      "N3-HMR": 90.8,
+      "N3-HMO": 67.0,
+      "N3-HMI": 62.3,
+      "N3-HRO": 96.3,
+      "N3-HRI": 84.0,
+      "N3-HOI": 56.6,
+      "N3-EMR": 72.0,
+      "N3-EMO": 61.7,
+      "N3-EMI": 74.6,
+      "N3-ERO": 78.1,
+      "N3-ERI": 61.4,
+      "N3-EOI": 57.1,
+      "N3-MRO": 80.7,
+      "N3-MRI": 73.0,
+      "N3-MOI": 57.5,
+      "N3-ROI": 73.1
+    },
+    "spectator_rate_pct": 15.6,
+    "spectator_rate_by_peuple": {
+      "E": 32.3,
+      "H": 16.8,
+      "I": 13.1,
+      "M": 17.6,
+      "O": 7.6,
+      "R": 6.4
+    },
+    "mot_mean": 4.31,
+    "bga_pt_mean": 4.575,
+    "bga_6j_p95": 7.429,
+    "macro_bifurcations": {
+      "MACRO_BUILD_T1_T3": {
+        "n_decisions": 120,
+        "mu_pt": 0.244,
+        "tau_pt": 2.368,
+        "bascule_pct": 45.9,
+        "vlp_pt": 0.828,
+        "end_shift_pct": 2.4,
+        "choice_cls": "VRAI_DILEMME"
+      },
+      "MACRO_BANDEAU_GARDIEN": {
+        "n_decisions": 120,
+        "mu_pt": -0.08,
+        "tau_pt": 1.23,
+        "bascule_pct": 47.4,
+        "vlp_pt": 0.451,
+        "end_shift_pct": 6.3,
+        "choice_cls": "VRAI_DILEMME"
+      },
+      "MACRO_ROOT_T4_T6": {
+        "n_decisions": 120,
+        "mu_pt": 0.345,
+        "tau_pt": 0.747,
+        "bascule_pct": 32.2,
+        "vlp_pt": 0.157,
+        "end_shift_pct": 1.5,
+        "choice_cls": "CHOIX_NUANCE"
+      }
+    },
+    "n_catalogs": 300,
+    "games_volet2": 59116,
+    "decisions_volet3": 4826
+  },
+  "top_synergies_any_frontier": [
+    {
+      "pair": "G10:B × G12:A",
+      "p0": "G10:B",
+      "p1": "G12:A",
+      "synergy_pct": 4.13,
+      "ridge_pct": 0.83,
+      "ci95": [
+        3.08,
+        5.18
+      ],
+      "se": 0.493,
+      "n_tables": 16
+    },
+    {
+      "pair": "R3:B × R5:A",
+      "p0": "R3:B",
+      "p1": "R5:A",
+      "synergy_pct": 3.79,
+      "ridge_pct": 0.97,
+      "ci95": [
+        2.87,
+        4.71
+      ],
+      "se": 0.43,
+      "n_tables": 16
+    },
+    {
+      "pair": "R3:A × R5:B",
+      "p0": "R3:A",
+      "p1": "R5:B",
+      "synergy_pct": 3.79,
+      "ridge_pct": 0.82,
+      "ci95": [
+        2.87,
+        4.71
+      ],
+      "se": 0.43,
+      "n_tables": 16
+    },
+    {
+      "pair": "G10:A × G11:A",
+      "p0": "G10:A",
+      "p1": "G11:A",
+      "synergy_pct": 3.42,
+      "ridge_pct": 1.42,
+      "ci95": [
+        2.33,
+        4.51
+      ],
+      "se": 0.525,
+      "n_tables": 22
+    },
+    {
+      "pair": "G10:A × G12:B",
+      "p0": "G10:A",
+      "p1": "G12:B",
+      "synergy_pct": 3.19,
+      "ridge_pct": 1.02,
+      "ci95": [
+        2.23,
+        4.14
+      ],
+      "se": 0.449,
+      "n_tables": 16
+    },
+    {
+      "pair": "G9:A × R5:A",
+      "p0": "G9:A",
+      "p1": "R5:A",
+      "synergy_pct": 1.86,
+      "ridge_pct": 0.65,
+      "ci95": [
+        1.04,
+        2.68
+      ],
+      "se": 0.386,
+      "n_tables": 16
+    },
+    {
+      "pair": "R5:B × G12:C",
+      "p0": "R5:B",
+      "p1": "G12:C",
+      "synergy_pct": 1.68,
+      "ridge_pct": 0.6,
+      "ci95": [
+        0.53,
+        2.83
+      ],
+      "se": 0.54,
+      "n_tables": 16
+    },
+    {
+      "pair": "G6:B × R1:B",
+      "p0": "G6:B",
+      "p1": "R1:B",
+      "synergy_pct": 1.47,
+      "ridge_pct": 0.64,
+      "ci95": [
+        0.71,
+        2.23
+      ],
+      "se": 0.364,
+      "n_tables": 22
+    },
+    {
+      "pair": "G4:A × R1:A",
+      "p0": "G4:A",
+      "p1": "R1:A",
+      "synergy_pct": 1.33,
+      "ridge_pct": 0.54,
+      "ci95": [
+        0.4,
+        2.26
+      ],
+      "se": 0.446,
+      "n_tables": 22
+    },
+    {
+      "pair": "M1:C × M3:A",
+      "p0": "M1:C",
+      "p1": "M3:A",
+      "synergy_pct": 1.28,
+      "ridge_pct": 0.6,
+      "ci95": [
+        0.19,
+        2.36
+      ],
+      "se": 0.508,
+      "n_tables": 16
+    },
+    {
+      "pair": "R6:A × R10:A",
+      "p0": "R6:A",
+      "p1": "R10:A",
+      "synergy_pct": 1.26,
+      "ridge_pct": 0.66,
+      "ci95": [
+        0.37,
+        2.16
+      ],
+      "se": 0.42,
+      "n_tables": 16
+    },
+    {
+      "pair": "R7:C × G9:B",
+      "p0": "R7:C",
+      "p1": "G9:B",
+      "synergy_pct": 1.26,
+      "ridge_pct": 0.65,
+      "ci95": [
+        0.53,
+        1.98
+      ],
+      "se": 0.347,
+      "n_tables": 22
+    },
+    {
+      "pair": "G6:B × G11:A",
+      "p0": "G6:B",
+      "p1": "G11:A",
+      "synergy_pct": 1.19,
+      "ridge_pct": 0.67,
+      "ci95": [
+        0.11,
+        2.27
+      ],
+      "se": 0.506,
+      "n_tables": 16
+    },
+    {
+      "pair": "G13:B × R10:C",
+      "p0": "G13:B",
+      "p1": "R10:C",
+      "synergy_pct": 1.19,
+      "ridge_pct": 0.65,
+      "ci95": [
+        -0.21,
+        2.6
+      ],
+      "se": 0.658,
+      "n_tables": 16
+    },
+    {
+      "pair": "R2:A × G15:A",
+      "p0": "R2:A",
+      "p1": "G15:A",
+      "synergy_pct": 1.19,
+      "ridge_pct": 0.59,
+      "ci95": [
+        0.47,
+        1.9
+      ],
+      "se": 0.343,
+      "n_tables": 22
+    },
+    {
+      "pair": "R2:B × M3:C",
+      "p0": "R2:B",
+      "p1": "M3:C",
+      "synergy_pct": 1.19,
+      "ridge_pct": 0.54,
+      "ci95": [
+        0.51,
+        1.87
+      ],
+      "se": 0.327,
+      "n_tables": 22
+    },
+    {
+      "pair": "G6:B × M2:A",
+      "p0": "G6:B",
+      "p1": "M2:A",
+      "synergy_pct": 1.06,
+      "ridge_pct": 0.72,
+      "ci95": [
+        0.26,
+        1.86
+      ],
+      "se": 0.373,
+      "n_tables": 16
+    },
+    {
+      "pair": "R7:B × R10:C",
+      "p0": "R7:B",
+      "p1": "R10:C",
+      "synergy_pct": 1.06,
+      "ridge_pct": 0.54,
+      "ci95": [
+        0.13,
+        1.99
+      ],
+      "se": 0.435,
+      "n_tables": 16
+    },
+    {
+      "pair": "G4:B × G11:C",
+      "p0": "G4:B",
+      "p1": "G11:C",
+      "synergy_pct": 1.05,
+      "ridge_pct": 0.59,
+      "ci95": [
+        0.35,
+        1.75
+      ],
+      "se": 0.328,
+      "n_tables": 16
+    },
+    {
+      "pair": "G3:B × G10:B",
+      "p0": "G3:B",
+      "p1": "G10:B",
+      "synergy_pct": 1.04,
+      "ridge_pct": 0.53,
+      "ci95": [
+        0.41,
+        1.68
+      ],
+      "se": 0.305,
+      "n_tables": 22
+    },
+    {
+      "pair": "M2:B × M3:A",
+      "p0": "M2:B",
+      "p1": "M3:A",
+      "synergy_pct": 1.0,
+      "ridge_pct": 0.67,
+      "ci95": [
+        -0.42,
+        2.41
+      ],
+      "se": 0.663,
+      "n_tables": 16
+    },
+    {
+      "pair": "G2:B × G3:C",
+      "p0": "G2:B",
+      "p1": "G3:C",
+      "synergy_pct": 1.0,
+      "ridge_pct": 0.56,
+      "ci95": [
+        -0.16,
+        2.16
+      ],
+      "se": 0.546,
+      "n_tables": 16
+    },
+    {
+      "pair": "G3:A × G11:A",
+      "p0": "G3:A",
+      "p1": "G11:A",
+      "synergy_pct": 1.0,
+      "ridge_pct": 0.55,
+      "ci95": [
+        -0.28,
+        2.28
+      ],
+      "se": 0.601,
+      "n_tables": 16
+    },
+    {
+      "pair": "G1:B × G3:C",
+      "p0": "G1:B",
+      "p1": "G3:C",
+      "synergy_pct": 0.99,
+      "ridge_pct": 0.59,
+      "ci95": [
+        0.04,
+        1.95
+      ],
+      "se": 0.449,
+      "n_tables": 16
+    },
+    {
+      "pair": "G10:A × M3:C",
+      "p0": "G10:A",
+      "p1": "M3:C",
+      "synergy_pct": 0.95,
+      "ridge_pct": 0.62,
+      "ci95": [
+        0.2,
+        1.7
+      ],
+      "se": 0.36,
+      "n_tables": 22
+    }
+  ],
+  "profiles_count": 74,
+  "duels_count": 92,
+  "profiles": {
+    "G1:A": {
+      "delta_vs_etalon_pct": 0.74,
+      "ci95": [
+        0.4,
+        1.07
+      ],
+      "se_pct": 0.166,
+      "p_raw": 3.7e-05,
+      "p_bh": 0.0001,
+      "delta_t7_pct": 0.74,
+      "solo_pct": 60.21,
+      "cvar20_pct": 50.08,
+      "built_rate": 99.4,
+      "mean_build_turn": 2.14,
+      "acts_per_game": 1.56,
+      "material_acts_per_game": 1.56,
+      "material_turns_per_game": 1.5,
+      "rooted_rate": 29.1,
+      "eveil_pct": 2.0,
+      "sommeil_pct": 2.0,
+      "delta_bga_pt": -0.005,
+      "bga_6j_p95": 6.286,
+      "delta_ops": -1.14,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G2:A",
+      "synergy_2x2_pct": 0.12,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.79,
+      "eco_games": 9600,
+      "eco_built_rate": 98.7,
+      "eco_mean_build_turn": 2.31,
+      "eco_material_acts": 1.53,
+      "active_keep_pct": 69.9,
+      "eco_rooted_rate": 29.7,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 314301,
+      "bandeau_split": [
+        30.0,
+        70.0
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 8.5,
+      "explicit_choice_samples": 9389,
+      "delta_spectator_pct": 1.33,
+      "best_any_partner": "R1:A",
+      "best_any_synergy_pct": 0.94,
+      "best_any_ci95": [
+        0.13,
+        1.75
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.451,
+      "tau_pt": 0.796,
+      "bascule_pct": 28.6,
+      "vlp_pt": 0.142,
+      "end_shift_pct": 2.5,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "G1:B": {
+      "delta_vs_etalon_pct": 2.51,
+      "ci95": [
+        2.08,
+        2.95
+      ],
+      "se_pct": 0.216,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 2.33,
+      "solo_pct": 61.99,
+      "cvar20_pct": 51.8,
+      "built_rate": 99.4,
+      "mean_build_turn": 2.14,
+      "acts_per_game": 1.78,
+      "material_acts_per_game": 1.78,
+      "material_turns_per_game": 1.69,
+      "rooted_rate": 51.6,
+      "eveil_pct": 7.0,
+      "sommeil_pct": 2.3,
+      "delta_bga_pt": 0.165,
+      "bga_6j_p95": 6.461,
+      "delta_ops": -7.67,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G2:A",
+      "synergy_2x2_pct": 0.04,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 1.79,
+      "eco_games": 9600,
+      "eco_built_rate": 98.6,
+      "eco_mean_build_turn": 2.35,
+      "eco_material_acts": 1.91,
+      "active_keep_pct": 45.5,
+      "eco_rooted_rate": 53.7,
+      "tve_profile_pct": 62.5,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 278840,
+      "bandeau_split": [
+        29.4,
+        70.6
+      ],
+      "dom_pct": 44.3,
+      "tie_pct": 11.5,
+      "explicit_choice_samples": 23713,
+      "delta_spectator_pct": -1.33,
+      "best_any_partner": "G3:C",
+      "best_any_synergy_pct": 0.99,
+      "best_any_ci95": [
+        0.04,
+        1.95
+      ],
+      "n_decisions": 100,
+      "mu_pt": 1.2,
+      "tau_pt": 2.406,
+      "bascule_pct": 30.9,
+      "vlp_pt": 0.477,
+      "end_shift_pct": 11.5,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "G2:A": {
+      "delta_vs_etalon_pct": 0.31,
+      "ci95": [
+        0.01,
+        0.61
+      ],
+      "se_pct": 0.151,
+      "p_raw": 0.042779,
+      "p_bh": 0.0875,
+      "delta_t7_pct": 0.32,
+      "solo_pct": 59.79,
+      "cvar20_pct": 49.34,
+      "built_rate": 95.1,
+      "mean_build_turn": 3.2,
+      "acts_per_game": 0.6,
+      "material_acts_per_game": 0.6,
+      "material_turns_per_game": 0.6,
+      "rooted_rate": 8.0,
+      "eveil_pct": 2.0,
+      "sommeil_pct": 2.5,
+      "delta_bga_pt": -0.063,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -0.92,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G1:A",
+      "synergy_2x2_pct": 0.12,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.2,
+      "eco_games": 9600,
+      "eco_built_rate": 93.5,
+      "eco_mean_build_turn": 3.26,
+      "eco_material_acts": 0.7,
+      "active_keep_pct": 89.4,
+      "eco_rooted_rate": 9.9,
+      "tve_profile_pct": 40.9,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 262387,
+      "bandeau_split": [
+        74.7,
+        25.3
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 33.3,
+      "explicit_choice_samples": 114,
+      "delta_spectator_pct": -3.58,
+      "best_any_partner": "G12:B",
+      "best_any_synergy_pct": -0.83,
+      "best_any_ci95": [
+        -1.76,
+        0.1
+      ],
+      "n_decisions": 1,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "FAUX_CHOIX"
+    },
+    "G2:B": {
+      "delta_vs_etalon_pct": -0.14,
+      "ci95": [
+        -0.35,
+        0.06
+      ],
+      "se_pct": 0.103,
+      "p_raw": 0.165205,
+      "p_bh": 0.2547,
+      "delta_t7_pct": -0.11,
+      "solo_pct": 59.33,
+      "cvar20_pct": 49.0,
+      "built_rate": 95.1,
+      "mean_build_turn": 3.2,
+      "acts_per_game": 0.01,
+      "material_acts_per_game": 0.01,
+      "material_turns_per_game": 0.01,
+      "rooted_rate": 13.3,
+      "eveil_pct": 1.6,
+      "sommeil_pct": 2.3,
+      "delta_bga_pt": -0.062,
+      "bga_6j_p95": 6.22,
+      "delta_ops": -0.1,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G1:A",
+      "synergy_2x2_pct": 0.11,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.2,
+      "eco_games": 9600,
+      "eco_built_rate": 93.6,
+      "eco_mean_build_turn": 3.25,
+      "eco_material_acts": 0.02,
+      "active_keep_pct": 83.1,
+      "eco_rooted_rate": 15.8,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 252479,
+      "bandeau_split": [
+        73.9,
+        26.1
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 25.0,
+      "explicit_choice_samples": 8,
+      "delta_spectator_pct": 3.58,
+      "best_any_partner": "G3:C",
+      "best_any_synergy_pct": 1.0,
+      "best_any_ci95": [
+        -0.16,
+        2.16
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "G3:A": {
+      "delta_vs_etalon_pct": -1.15,
+      "ci95": [
+        -1.69,
+        -0.6
+      ],
+      "se_pct": 0.273,
+      "p_raw": 8.3e-05,
+      "p_bh": 0.0003,
+      "delta_t7_pct": -1.15,
+      "solo_pct": 58.78,
+      "cvar20_pct": 47.72,
+      "built_rate": 99.8,
+      "mean_build_turn": 1.46,
+      "acts_per_game": 4.56,
+      "material_acts_per_game": 4.56,
+      "material_turns_per_game": 3.14,
+      "rooted_rate": 75.8,
+      "eveil_pct": 1.0,
+      "sommeil_pct": 2.0,
+      "delta_bga_pt": 0.339,
+      "bga_6j_p95": 6.571,
+      "delta_ops": 4.17,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G4:A",
+      "synergy_2x2_pct": 0.51,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.23,
+      "eco_games": 6400,
+      "eco_built_rate": 97.6,
+      "eco_mean_build_turn": 2.13,
+      "eco_material_acts": 2.65,
+      "active_keep_pct": 27.5,
+      "eco_rooted_rate": 70.8,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 155218,
+      "bandeau_split": [
+        2.0,
+        98.0
+      ],
+      "dom_pct": 87.7,
+      "tie_pct": 82.6,
+      "explicit_choice_samples": 20067,
+      "delta_spectator_pct": -0.35,
+      "best_any_partner": "G11:A",
+      "best_any_synergy_pct": 1.0,
+      "best_any_ci95": [
+        -0.28,
+        2.28
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.095,
+      "tau_pt": 1.203,
+      "bascule_pct": 46.9,
+      "vlp_pt": 0.434,
+      "end_shift_pct": 1.8,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G3:B": {
+      "delta_vs_etalon_pct": -0.92,
+      "ci95": [
+        -1.4,
+        -0.45
+      ],
+      "se_pct": 0.236,
+      "p_raw": 0.000221,
+      "p_bh": 0.0007,
+      "delta_t7_pct": -0.87,
+      "solo_pct": 59.01,
+      "cvar20_pct": 47.95,
+      "built_rate": 99.8,
+      "mean_build_turn": 1.46,
+      "acts_per_game": 3.09,
+      "material_acts_per_game": 3.09,
+      "material_turns_per_game": 2.99,
+      "rooted_rate": 67.8,
+      "eveil_pct": 0.8,
+      "sommeil_pct": 1.4,
+      "delta_bga_pt": 0.096,
+      "bga_6j_p95": 6.0,
+      "delta_ops": 4.69,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G4:A",
+      "synergy_2x2_pct": 0.43,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.4,
+      "eco_games": 6400,
+      "eco_built_rate": 98.0,
+      "eco_mean_build_turn": 2.09,
+      "eco_material_acts": 2.05,
+      "active_keep_pct": 33.4,
+      "eco_rooted_rate": 65.2,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 170188,
+      "bandeau_split": [
+        2.1,
+        97.9
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 91.2,
+      "explicit_choice_samples": 13073,
+      "delta_spectator_pct": -0.21,
+      "best_any_partner": "G10:B",
+      "best_any_synergy_pct": 1.04,
+      "best_any_ci95": [
+        0.41,
+        1.68
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.4,
+      "tau_pt": 1.316,
+      "bascule_pct": 38.1,
+      "vlp_pt": 0.349,
+      "end_shift_pct": 0.8,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G3:C": {
+      "delta_vs_etalon_pct": -0.75,
+      "ci95": [
+        -1.2,
+        -0.29
+      ],
+      "se_pct": 0.229,
+      "p_raw": 0.001802,
+      "p_bh": 0.0046,
+      "delta_t7_pct": -0.77,
+      "solo_pct": 59.18,
+      "cvar20_pct": 48.43,
+      "built_rate": 99.8,
+      "mean_build_turn": 1.46,
+      "acts_per_game": 4.33,
+      "material_acts_per_game": 4.33,
+      "material_turns_per_game": 3.04,
+      "rooted_rate": 70.5,
+      "eveil_pct": 1.0,
+      "sommeil_pct": 1.8,
+      "delta_bga_pt": 0.6,
+      "bga_6j_p95": 7.0,
+      "delta_ops": 0.62,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G4:A",
+      "synergy_2x2_pct": 0.83,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 0.63,
+      "eco_games": 6400,
+      "eco_built_rate": 98.3,
+      "eco_mean_build_turn": 2.14,
+      "eco_material_acts": 2.01,
+      "active_keep_pct": 30.5,
+      "eco_rooted_rate": 68.3,
+      "tve_profile_pct": 43.3,
+      "silent_agency_pct": 0.5,
+      "sa_samples": 160906,
+      "bandeau_split": [
+        2.0,
+        98.0
+      ],
+      "dom_pct": 16.0,
+      "tie_pct": 39.9,
+      "explicit_choice_samples": 14042,
+      "delta_spectator_pct": 0.56,
+      "best_any_partner": "G2:B",
+      "best_any_synergy_pct": 1.0,
+      "best_any_ci95": [
+        -0.16,
+        2.16
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.104,
+      "tau_pt": 0.988,
+      "bascule_pct": 45.8,
+      "vlp_pt": 0.344,
+      "end_shift_pct": 1.3,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "G4:A": {
+      "delta_vs_etalon_pct": 0.23,
+      "ci95": [
+        -0.35,
+        0.8
+      ],
+      "se_pct": 0.289,
+      "p_raw": 0.439135,
+      "p_bh": 0.5077,
+      "delta_t7_pct": 0.22,
+      "solo_pct": 60.15,
+      "cvar20_pct": 49.83,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.01,
+      "acts_per_game": 6.01,
+      "material_acts_per_game": 6.01,
+      "material_turns_per_game": 4.84,
+      "rooted_rate": 16.0,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 0.6,
+      "delta_bga_pt": 0.195,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 4.13,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G3:C",
+      "synergy_2x2_pct": 0.83,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 0.16,
+      "eco_games": 6400,
+      "eco_built_rate": 99.9,
+      "eco_mean_build_turn": 1.07,
+      "eco_material_acts": 6.09,
+      "active_keep_pct": 85.1,
+      "eco_rooted_rate": 14.9,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.7,
+      "sa_samples": 302524,
+      "bandeau_split": [
+        99.9,
+        0.1
+      ],
+      "dom_pct": 57.9,
+      "tie_pct": 9.9,
+      "explicit_choice_samples": 21005,
+      "delta_spectator_pct": -6.62,
+      "best_any_partner": "R1:A",
+      "best_any_synergy_pct": 1.33,
+      "best_any_ci95": [
+        0.4,
+        2.26
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.622,
+      "tau_pt": 1.582,
+      "bascule_pct": 34.7,
+      "vlp_pt": 0.368,
+      "end_shift_pct": 1.8,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "G4:B": {
+      "delta_vs_etalon_pct": 0.54,
+      "ci95": [
+        -0.1,
+        1.18
+      ],
+      "se_pct": 0.32,
+      "p_raw": 0.097532,
+      "p_bh": 0.1646,
+      "delta_t7_pct": 0.46,
+      "solo_pct": 60.47,
+      "cvar20_pct": 50.12,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.01,
+      "acts_per_game": 0.83,
+      "material_acts_per_game": 0.83,
+      "material_turns_per_game": 0.83,
+      "rooted_rate": 23.4,
+      "eveil_pct": 3.5,
+      "sommeil_pct": 0.8,
+      "delta_bga_pt": 0.058,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -2.84,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G3:C",
+      "synergy_2x2_pct": 0.78,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 0.38,
+      "eco_games": 6400,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.07,
+      "eco_material_acts": 0.89,
+      "active_keep_pct": 80.4,
+      "eco_rooted_rate": 19.6,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 297365,
+      "bandeau_split": [
+        94.9,
+        5.1
+      ],
+      "dom_pct": 71.0,
+      "tie_pct": 65.4,
+      "explicit_choice_samples": 8431,
+      "delta_spectator_pct": 7.73,
+      "best_any_partner": "G11:C",
+      "best_any_synergy_pct": 1.05,
+      "best_any_ci95": [
+        0.35,
+        1.75
+      ],
+      "n_decisions": 100,
+      "mu_pt": 1.461,
+      "tau_pt": 1.802,
+      "bascule_pct": 20.9,
+      "vlp_pt": 0.213,
+      "end_shift_pct": 1.7,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "G4:C": {
+      "delta_vs_etalon_pct": 0.07,
+      "ci95": [
+        -0.16,
+        0.29
+      ],
+      "se_pct": 0.111,
+      "p_raw": 0.55847,
+      "p_bh": 0.6077,
+      "delta_t7_pct": 0.02,
+      "solo_pct": 59.99,
+      "cvar20_pct": 49.5,
+      "built_rate": 94.9,
+      "mean_build_turn": 2.94,
+      "acts_per_game": 1.31,
+      "material_acts_per_game": 1.31,
+      "material_turns_per_game": 1.19,
+      "rooted_rate": 18.6,
+      "eveil_pct": 2.1,
+      "sommeil_pct": 2.0,
+      "delta_bga_pt": 0.109,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 0.82,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G3:C",
+      "synergy_2x2_pct": 0.4,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": -0.53,
+      "eco_games": 6400,
+      "eco_built_rate": 92.8,
+      "eco_mean_build_turn": 3.03,
+      "eco_material_acts": 1.87,
+      "active_keep_pct": 82.8,
+      "eco_rooted_rate": 15.9,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.7,
+      "sa_samples": 170710,
+      "bandeau_split": [
+        97.8,
+        2.2
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 86.6,
+      "explicit_choice_samples": 12782,
+      "delta_spectator_pct": -1.1,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.183,
+      "tau_pt": 1.045,
+      "bascule_pct": 43.0,
+      "vlp_pt": 0.332,
+      "end_shift_pct": 3.5,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G5:A": {
+      "delta_vs_etalon_pct": -1.23,
+      "ci95": [
+        -1.63,
+        -0.84
+      ],
+      "se_pct": 0.198,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": -1.25,
+      "solo_pct": 57.8,
+      "cvar20_pct": 46.66,
+      "built_rate": 96.5,
+      "mean_build_turn": 3.27,
+      "acts_per_game": 1.26,
+      "material_acts_per_game": 1.26,
+      "material_turns_per_game": 1.26,
+      "rooted_rate": 40.0,
+      "eveil_pct": 0.6,
+      "sommeil_pct": 1.4,
+      "delta_bga_pt": 0.082,
+      "bga_6j_p95": 6.0,
+      "delta_ops": 1.04,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G6:B",
+      "synergy_2x2_pct": 0.66,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": -0.65,
+      "eco_games": 9600,
+      "eco_built_rate": 96.8,
+      "eco_mean_build_turn": 2.71,
+      "eco_material_acts": 1.51,
+      "active_keep_pct": 62.1,
+      "eco_rooted_rate": 36.7,
+      "tve_profile_pct": 35.3,
+      "silent_agency_pct": 11.1,
+      "sa_samples": 256290,
+      "bandeau_split": [
+        14.1,
+        85.9
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 93.7,
+      "explicit_choice_samples": 14537,
+      "delta_spectator_pct": -0.11,
+      "best_any_partner": "R1:A",
+      "best_any_synergy_pct": 0.86,
+      "best_any_ci95": [
+        -0.25,
+        1.97
+      ],
+      "n_decisions": 100,
+      "mu_pt": -0.182,
+      "tau_pt": 0.839,
+      "bascule_pct": 41.4,
+      "vlp_pt": 0.252,
+      "end_shift_pct": 0.7,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G5:B": {
+      "delta_vs_etalon_pct": -0.17,
+      "ci95": [
+        -0.56,
+        0.22
+      ],
+      "se_pct": 0.195,
+      "p_raw": 0.391858,
+      "p_bh": 0.4754,
+      "delta_t7_pct": -0.21,
+      "solo_pct": 58.87,
+      "cvar20_pct": 48.22,
+      "built_rate": 96.5,
+      "mean_build_turn": 3.27,
+      "acts_per_game": 2.79,
+      "material_acts_per_game": 2.79,
+      "material_turns_per_game": 2.22,
+      "rooted_rate": 28.9,
+      "eveil_pct": 1.0,
+      "sommeil_pct": 1.8,
+      "delta_bga_pt": 0.137,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 4.63,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G6:B",
+      "synergy_2x2_pct": 0.39,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.65,
+      "eco_games": 9600,
+      "eco_built_rate": 96.8,
+      "eco_mean_build_turn": 2.7,
+      "eco_material_acts": 3.05,
+      "active_keep_pct": 69.3,
+      "eco_rooted_rate": 29.7,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 281368,
+      "bandeau_split": [
+        15.0,
+        85.0
+      ],
+      "dom_pct": 97.2,
+      "tie_pct": 74.0,
+      "explicit_choice_samples": 31594,
+      "delta_spectator_pct": 0.11,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.27,
+      "tau_pt": 1.561,
+      "bascule_pct": 43.1,
+      "vlp_pt": 0.497,
+      "end_shift_pct": 3.0,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G6:A": {
+      "delta_vs_etalon_pct": -0.32,
+      "ci95": [
+        -0.79,
+        0.16
+      ],
+      "se_pct": 0.237,
+      "p_raw": 0.184882,
+      "p_bh": 0.2792,
+      "delta_t7_pct": -0.29,
+      "solo_pct": 58.72,
+      "cvar20_pct": 48.0,
+      "built_rate": 98.4,
+      "mean_build_turn": 1.54,
+      "acts_per_game": 3.06,
+      "material_acts_per_game": 3.06,
+      "material_turns_per_game": 2.66,
+      "rooted_rate": 39.1,
+      "eveil_pct": 1.4,
+      "sommeil_pct": 0.4,
+      "delta_bga_pt": 0.255,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 2.13,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G5:B",
+      "synergy_2x2_pct": 0.2,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.74,
+      "eco_games": 9600,
+      "eco_built_rate": 99.1,
+      "eco_mean_build_turn": 1.54,
+      "eco_material_acts": 4.45,
+      "active_keep_pct": 64.1,
+      "eco_rooted_rate": 35.6,
+      "tve_profile_pct": 80.2,
+      "silent_agency_pct": 0.5,
+      "sa_samples": 369238,
+      "bandeau_split": [
+        97.8,
+        2.2
+      ],
+      "dom_pct": 92.8,
+      "tie_pct": 92.7,
+      "explicit_choice_samples": 48384,
+      "delta_spectator_pct": -0.91,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": -0.053,
+      "tau_pt": 1.108,
+      "bascule_pct": 48.1,
+      "vlp_pt": 0.416,
+      "end_shift_pct": 1.5,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G6:B": {
+      "delta_vs_etalon_pct": 2.88,
+      "ci95": [
+        2.18,
+        3.59
+      ],
+      "se_pct": 0.353,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 2.89,
+      "solo_pct": 61.92,
+      "cvar20_pct": 51.45,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 3.37,
+      "material_acts_per_game": 3.37,
+      "material_turns_per_game": 2.98,
+      "rooted_rate": 31.1,
+      "eveil_pct": 2.0,
+      "sommeil_pct": 0.8,
+      "delta_bga_pt": 0.285,
+      "bga_6j_p95": 6.286,
+      "delta_ops": -0.25,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G5:A",
+      "synergy_2x2_pct": 0.66,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 1.74,
+      "eco_games": 9600,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.0,
+      "eco_material_acts": 4.6,
+      "active_keep_pct": 65.7,
+      "eco_rooted_rate": 34.3,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.5,
+      "sa_samples": 427386,
+      "bandeau_split": [
+        99.9,
+        0.1
+      ],
+      "dom_pct": 41.8,
+      "tie_pct": 58.1,
+      "explicit_choice_samples": 48454,
+      "delta_spectator_pct": 0.91,
+      "best_any_partner": "R1:B",
+      "best_any_synergy_pct": 1.47,
+      "best_any_ci95": [
+        0.71,
+        2.23
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.48,
+      "tau_pt": 2.23,
+      "bascule_pct": 41.5,
+      "vlp_pt": 0.67,
+      "end_shift_pct": 2.0,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "G7:A": {
+      "delta_vs_etalon_pct": -2.28,
+      "ci95": [
+        -3.05,
+        -1.51
+      ],
+      "se_pct": 0.385,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": -2.33,
+      "solo_pct": 57.15,
+      "cvar20_pct": 46.25,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 0.0,
+      "material_acts_per_game": 0.0,
+      "material_turns_per_game": 0.0,
+      "rooted_rate": 54.5,
+      "eveil_pct": 1.0,
+      "sommeil_pct": 4.7,
+      "delta_bga_pt": -0.38,
+      "bga_6j_p95": 5.571,
+      "delta_ops": -3.12,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R3:A",
+      "synergy_2x2_pct": 0.17,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.38,
+      "eco_games": 6400,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.0,
+      "eco_material_acts": 0.0,
+      "active_keep_pct": 42.6,
+      "eco_rooted_rate": 57.3,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 231086,
+      "bandeau_split": [
+        0.3,
+        99.7
+      ],
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 9.53,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "G7:B": {
+      "delta_vs_etalon_pct": -1.62,
+      "ci95": [
+        -2.11,
+        -1.13
+      ],
+      "se_pct": 0.245,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": -1.68,
+      "solo_pct": 57.81,
+      "cvar20_pct": 47.37,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.41,
+      "acts_per_game": 4.01,
+      "material_acts_per_game": 4.01,
+      "material_turns_per_game": 2.4,
+      "rooted_rate": 52.3,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 3.7,
+      "delta_bga_pt": 0.039,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -5.7,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R3:B",
+      "synergy_2x2_pct": 0.38,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.24,
+      "eco_games": 6400,
+      "eco_built_rate": 98.9,
+      "eco_mean_build_turn": 1.71,
+      "eco_material_acts": 2.94,
+      "active_keep_pct": 41.6,
+      "eco_rooted_rate": 57.8,
+      "tve_profile_pct": 57.9,
+      "silent_agency_pct": 0.5,
+      "sa_samples": 172222,
+      "bandeau_split": [
+        0.6,
+        99.4
+      ],
+      "dom_pct": 69.3,
+      "tie_pct": 4.6,
+      "explicit_choice_samples": 19192,
+      "delta_spectator_pct": -2.71,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": -0.226,
+      "tau_pt": 1.055,
+      "bascule_pct": 41.5,
+      "vlp_pt": 0.317,
+      "end_shift_pct": 1.0,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "G7:C": {
+      "delta_vs_etalon_pct": 0.42,
+      "ci95": [
+        -0.24,
+        1.08
+      ],
+      "se_pct": 0.331,
+      "p_raw": 0.21144,
+      "p_bh": 0.3129,
+      "delta_t7_pct": -1.74,
+      "solo_pct": 59.85,
+      "cvar20_pct": 48.6,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.41,
+      "acts_per_game": 3.2,
+      "material_acts_per_game": 3.2,
+      "material_turns_per_game": 2.76,
+      "rooted_rate": 48.4,
+      "eveil_pct": 1.4,
+      "sommeil_pct": 31.6,
+      "delta_bga_pt": 0.244,
+      "bga_6j_p95": 6.571,
+      "delta_ops": -17.46,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R3:A",
+      "synergy_2x2_pct": 0.18,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.62,
+      "eco_games": 6400,
+      "eco_built_rate": 98.8,
+      "eco_mean_build_turn": 1.7,
+      "eco_material_acts": 2.81,
+      "active_keep_pct": 40.9,
+      "eco_rooted_rate": 58.4,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.5,
+      "sa_samples": 182807,
+      "bandeau_split": [
+        0.8,
+        99.2
+      ],
+      "dom_pct": 98.3,
+      "tie_pct": 36.5,
+      "explicit_choice_samples": 22563,
+      "delta_spectator_pct": -6.82,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.578,
+      "tau_pt": 1.353,
+      "bascule_pct": 33.5,
+      "vlp_pt": 0.299,
+      "end_shift_pct": 9.0,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "R3:A": {
+      "delta_vs_etalon_pct": -1.33,
+      "ci95": [
+        -1.94,
+        -0.73
+      ],
+      "se_pct": 0.303,
+      "p_raw": 4.2e-05,
+      "p_bh": 0.0002,
+      "delta_t7_pct": -1.06,
+      "solo_pct": 58.1,
+      "cvar20_pct": 47.42,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.96,
+      "acts_per_game": 2.93,
+      "material_acts_per_game": 2.93,
+      "material_turns_per_game": 2.22,
+      "rooted_rate": 64.3,
+      "eveil_pct": 0.8,
+      "sommeil_pct": 0.4,
+      "delta_bga_pt": 0.015,
+      "bga_6j_p95": 6.207,
+      "delta_ops": 10.04,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G7:C",
+      "synergy_2x2_pct": 0.18,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.88,
+      "eco_games": 9600,
+      "eco_built_rate": 90.7,
+      "eco_mean_build_turn": 2.66,
+      "eco_material_acts": 1.94,
+      "active_keep_pct": 45.4,
+      "eco_rooted_rate": 49.5,
+      "tve_profile_pct": 36.0,
+      "silent_agency_pct": 7.0,
+      "sa_samples": 258482,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 2.08,
+      "best_any_partner": "R5:B",
+      "best_any_synergy_pct": 3.79,
+      "best_any_ci95": [
+        2.87,
+        4.71
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R3:B": {
+      "delta_vs_etalon_pct": 0.62,
+      "ci95": [
+        0.02,
+        1.22
+      ],
+      "se_pct": 0.302,
+      "p_raw": 0.043731,
+      "p_bh": 0.0875,
+      "delta_t7_pct": 0.74,
+      "solo_pct": 60.05,
+      "cvar20_pct": 49.8,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.96,
+      "acts_per_game": 9.01,
+      "material_acts_per_game": 9.01,
+      "material_turns_per_game": 4.54,
+      "rooted_rate": 14.8,
+      "eveil_pct": 3.7,
+      "sommeil_pct": 0.2,
+      "delta_bga_pt": 1.36,
+      "bga_6j_p95": 8.143,
+      "delta_ops": -6.47,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G7:B",
+      "synergy_2x2_pct": 0.38,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 1.88,
+      "eco_games": 9600,
+      "eco_built_rate": 92.1,
+      "eco_mean_build_turn": 2.54,
+      "eco_material_acts": 6.9,
+      "active_keep_pct": 73.7,
+      "eco_rooted_rate": 24.2,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.3,
+      "sa_samples": 288307,
+      "bandeau_split": null,
+      "dom_pct": 100.0,
+      "tie_pct": 97.8,
+      "explicit_choice_samples": 67587,
+      "delta_spectator_pct": -2.08,
+      "best_any_partner": "R5:A",
+      "best_any_synergy_pct": 3.79,
+      "best_any_ci95": [
+        2.87,
+        4.71
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.181,
+      "tau_pt": 1.018,
+      "bascule_pct": 43.0,
+      "vlp_pt": 0.322,
+      "end_shift_pct": 2.3,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G8:A": {
+      "delta_vs_etalon_pct": 0.27,
+      "ci95": [
+        -0.43,
+        0.97
+      ],
+      "se_pct": 0.349,
+      "p_raw": 0.438367,
+      "p_bh": 0.5077,
+      "delta_t7_pct": 0.31,
+      "solo_pct": 59.69,
+      "cvar20_pct": 49.26,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 0.19,
+      "material_acts_per_game": 0.19,
+      "material_turns_per_game": 0.19,
+      "rooted_rate": 55.1,
+      "eveil_pct": 1.4,
+      "sommeil_pct": 0.4,
+      "delta_bga_pt": -0.161,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 0.1,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R7:B",
+      "synergy_2x2_pct": -0.02,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.43,
+      "eco_games": 9600,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.13,
+      "eco_material_acts": 0.26,
+      "active_keep_pct": 47.4,
+      "eco_rooted_rate": 52.6,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.7,
+      "sa_samples": 334198,
+      "bandeau_split": [
+        99.8,
+        0.2
+      ],
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 8.38,
+      "best_any_partner": "G14:A",
+      "best_any_synergy_pct": -0.39,
+      "best_any_ci95": [
+        -1.17,
+        0.4
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "G8:B": {
+      "delta_vs_etalon_pct": 2.58,
+      "ci95": [
+        2.13,
+        3.04
+      ],
+      "se_pct": 0.228,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 2.56,
+      "solo_pct": 62.0,
+      "cvar20_pct": 51.04,
+      "built_rate": 99.0,
+      "mean_build_turn": 1.84,
+      "acts_per_game": 2.07,
+      "material_acts_per_game": 2.07,
+      "material_turns_per_game": 1.93,
+      "rooted_rate": 31.1,
+      "eveil_pct": 2.3,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.073,
+      "bga_6j_p95": 6.207,
+      "delta_ops": -2.53,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R7:B",
+      "synergy_2x2_pct": -0.08,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 1.43,
+      "eco_games": 9600,
+      "eco_built_rate": 98.1,
+      "eco_mean_build_turn": 2.17,
+      "eco_material_acts": 2.06,
+      "active_keep_pct": 70.2,
+      "eco_rooted_rate": 29.3,
+      "tve_profile_pct": 59.0,
+      "silent_agency_pct": 0.3,
+      "sa_samples": 316267,
+      "bandeau_split": [
+        42.0,
+        58.0
+      ],
+      "dom_pct": 61.6,
+      "tie_pct": 23.7,
+      "explicit_choice_samples": 18983,
+      "delta_spectator_pct": -8.38,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 1.043,
+      "tau_pt": 1.559,
+      "bascule_pct": 25.2,
+      "vlp_pt": 0.235,
+      "end_shift_pct": 2.2,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "R7:A": {
+      "delta_vs_etalon_pct": -0.69,
+      "ci95": [
+        -1.34,
+        -0.04
+      ],
+      "se_pct": 0.325,
+      "p_raw": 0.038821,
+      "p_bh": 0.0825,
+      "delta_t7_pct": -0.67,
+      "solo_pct": 58.73,
+      "cvar20_pct": 47.97,
+      "built_rate": 97.9,
+      "mean_build_turn": 3.66,
+      "acts_per_game": 0.82,
+      "material_acts_per_game": 0.82,
+      "material_turns_per_game": 0.65,
+      "rooted_rate": 3.5,
+      "eveil_pct": 1.2,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": -0.085,
+      "bga_6j_p95": 5.921,
+      "delta_ops": -1.4,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G8:A",
+      "synergy_2x2_pct": -0.21,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.2,
+      "eco_games": 6400,
+      "eco_built_rate": 84.2,
+      "eco_mean_build_turn": 3.02,
+      "eco_material_acts": 0.61,
+      "active_keep_pct": 88.1,
+      "eco_rooted_rate": 10.0,
+      "tve_profile_pct": 7.2,
+      "silent_agency_pct": 2.4,
+      "sa_samples": 163736,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 2.2,
+      "best_any_partner": "G14:A",
+      "best_any_synergy_pct": 0.81,
+      "best_any_ci95": [
+        0.06,
+        1.55
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R7:B": {
+      "delta_vs_etalon_pct": -0.08,
+      "ci95": [
+        -0.27,
+        0.1
+      ],
+      "se_pct": 0.091,
+      "p_raw": 0.356427,
+      "p_bh": 0.4627,
+      "delta_t7_pct": -0.09,
+      "solo_pct": 59.33,
+      "cvar20_pct": 49.31,
+      "built_rate": 80.3,
+      "mean_build_turn": 5.28,
+      "acts_per_game": 0.1,
+      "material_acts_per_game": 0.1,
+      "material_turns_per_game": 0.1,
+      "rooted_rate": 0.8,
+      "eveil_pct": 2.1,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": -0.001,
+      "bga_6j_p95": 6.0,
+      "delta_ops": -1.73,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G8:A",
+      "synergy_2x2_pct": -0.02,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.42,
+      "eco_games": 6400,
+      "eco_built_rate": 52.9,
+      "eco_mean_build_turn": 4.8,
+      "eco_material_acts": 0.43,
+      "active_keep_pct": 95.5,
+      "eco_rooted_rate": 2.4,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 1.9,
+      "sa_samples": 55284,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 0.39,
+      "best_any_partner": "R10:C",
+      "best_any_synergy_pct": 1.06,
+      "best_any_ci95": [
+        0.13,
+        1.99
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R7:C": {
+      "delta_vs_etalon_pct": -0.09,
+      "ci95": [
+        -0.28,
+        0.1
+      ],
+      "se_pct": 0.096,
+      "p_raw": 0.367229,
+      "p_bh": 0.4685,
+      "delta_t7_pct": -0.1,
+      "solo_pct": 59.33,
+      "cvar20_pct": 49.19,
+      "built_rate": 80.3,
+      "mean_build_turn": 5.28,
+      "acts_per_game": 0.68,
+      "material_acts_per_game": 0.68,
+      "material_turns_per_game": 0.68,
+      "rooted_rate": 2.9,
+      "eveil_pct": 2.1,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": -0.001,
+      "bga_6j_p95": 6.0,
+      "delta_ops": -0.57,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G8:A",
+      "synergy_2x2_pct": -0.05,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.22,
+      "eco_games": 6400,
+      "eco_built_rate": 51.6,
+      "eco_mean_build_turn": 4.77,
+      "eco_material_acts": 0.55,
+      "active_keep_pct": 85.6,
+      "eco_rooted_rate": 7.4,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.1,
+      "sa_samples": 52815,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -2.59,
+      "best_any_partner": "G9:B",
+      "best_any_synergy_pct": 1.26,
+      "best_any_ci95": [
+        0.53,
+        1.98
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "G9:A": {
+      "delta_vs_etalon_pct": 4.62,
+      "ci95": [
+        3.91,
+        5.32
+      ],
+      "se_pct": 0.354,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 4.44,
+      "solo_pct": 63.9,
+      "cvar20_pct": 53.38,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 5.79,
+      "material_acts_per_game": 5.79,
+      "material_turns_per_game": 5.06,
+      "rooted_rate": 25.8,
+      "eveil_pct": 2.3,
+      "sommeil_pct": 3.9,
+      "delta_bga_pt": 0.308,
+      "bga_6j_p95": 6.714,
+      "delta_ops": 0.66,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R4:B",
+      "synergy_2x2_pct": -0.86,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 2.67,
+      "eco_games": 9600,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.0,
+      "eco_material_acts": 4.98,
+      "active_keep_pct": 52.7,
+      "eco_rooted_rate": 47.3,
+      "tve_profile_pct": 97.9,
+      "silent_agency_pct": 0.5,
+      "sa_samples": 383253,
+      "bandeau_split": [
+        0.2,
+        99.8
+      ],
+      "dom_pct": 51.9,
+      "tie_pct": 28.4,
+      "explicit_choice_samples": 48883,
+      "delta_spectator_pct": 0.68,
+      "best_any_partner": "R5:A",
+      "best_any_synergy_pct": 1.86,
+      "best_any_ci95": [
+        1.04,
+        2.68
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.983,
+      "tau_pt": 1.473,
+      "bascule_pct": 25.2,
+      "vlp_pt": 0.222,
+      "end_shift_pct": 3.0,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "G9:B": {
+      "delta_vs_etalon_pct": 2.17,
+      "ci95": [
+        1.41,
+        2.94
+      ],
+      "se_pct": 0.382,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": -0.07,
+      "solo_pct": 61.45,
+      "cvar20_pct": 50.23,
+      "built_rate": 98.8,
+      "mean_build_turn": 1.77,
+      "acts_per_game": 3.21,
+      "material_acts_per_game": 3.21,
+      "material_turns_per_game": 2.73,
+      "rooted_rate": 18.6,
+      "eveil_pct": 1.6,
+      "sommeil_pct": 32.8,
+      "delta_bga_pt": 0.198,
+      "bga_6j_p95": 6.815,
+      "delta_ops": -16.39,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R4:A",
+      "synergy_2x2_pct": -0.67,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": -2.67,
+      "eco_games": 9600,
+      "eco_built_rate": 98.3,
+      "eco_mean_build_turn": 2.0,
+      "eco_material_acts": 3.22,
+      "active_keep_pct": 56.7,
+      "eco_rooted_rate": 42.5,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.5,
+      "sa_samples": 306910,
+      "bandeau_split": [
+        3.8,
+        96.2
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 96.4,
+      "explicit_choice_samples": 31567,
+      "delta_spectator_pct": -0.68,
+      "best_any_partner": "R7:C",
+      "best_any_synergy_pct": 1.26,
+      "best_any_ci95": [
+        0.53,
+        1.98
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.615,
+      "tau_pt": 0.455,
+      "bascule_pct": 8.8,
+      "vlp_pt": 0.019,
+      "end_shift_pct": 2.0,
+      "choice_cls": "EVIDENCE_TRIVIALE"
+    },
+    "R4:A": {
+      "delta_vs_etalon_pct": 2.39,
+      "ci95": [
+        1.72,
+        3.07
+      ],
+      "se_pct": 0.34,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 2.51,
+      "solo_pct": 61.67,
+      "cvar20_pct": 51.3,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.39,
+      "acts_per_game": 5.29,
+      "material_acts_per_game": 5.29,
+      "material_turns_per_game": 5.29,
+      "rooted_rate": 7.4,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 0.4,
+      "delta_bga_pt": -0.014,
+      "bga_6j_p95": 6.35,
+      "delta_ops": -11.47,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G9:B",
+      "synergy_2x2_pct": -0.67,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 1.13,
+      "eco_games": 9600,
+      "eco_built_rate": 97.6,
+      "eco_mean_build_turn": 2.02,
+      "eco_material_acts": 4.49,
+      "active_keep_pct": 83.1,
+      "eco_rooted_rate": 16.5,
+      "tve_profile_pct": 84.2,
+      "silent_agency_pct": 4.8,
+      "sa_samples": 378016,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -2.09,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R4:B": {
+      "delta_vs_etalon_pct": -0.28,
+      "ci95": [
+        -0.93,
+        0.37
+      ],
+      "se_pct": 0.323,
+      "p_raw": 0.38882,
+      "p_bh": 0.4754,
+      "delta_t7_pct": -0.1,
+      "solo_pct": 59.0,
+      "cvar20_pct": 49.11,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.39,
+      "acts_per_game": 1.1,
+      "material_acts_per_game": 1.1,
+      "material_turns_per_game": 0.98,
+      "rooted_rate": 15.2,
+      "eveil_pct": 1.2,
+      "sommeil_pct": 0.4,
+      "delta_bga_pt": -0.079,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -9.0,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G9:A",
+      "synergy_2x2_pct": -0.86,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": -1.13,
+      "eco_games": 9600,
+      "eco_built_rate": 97.8,
+      "eco_mean_build_turn": 1.97,
+      "eco_material_acts": 0.91,
+      "active_keep_pct": 74.9,
+      "eco_rooted_rate": 24.5,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.1,
+      "sa_samples": 364054,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 2.09,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "G10:A": {
+      "delta_vs_etalon_pct": 4.5,
+      "ci95": [
+        3.8,
+        5.2
+      ],
+      "se_pct": 0.349,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 4.44,
+      "solo_pct": 64.28,
+      "cvar20_pct": 53.68,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 4.44,
+      "material_acts_per_game": 4.44,
+      "material_turns_per_game": 2.71,
+      "rooted_rate": 36.1,
+      "eveil_pct": 2.0,
+      "sommeil_pct": 0.8,
+      "delta_bga_pt": 0.295,
+      "bga_6j_p95": 6.429,
+      "delta_ops": -2.53,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R8:A",
+      "synergy_2x2_pct": -0.03,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 2.92,
+      "eco_games": 9600,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.01,
+      "eco_material_acts": 4.57,
+      "active_keep_pct": 64.1,
+      "eco_rooted_rate": 35.9,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 388452,
+      "bandeau_split": [
+        99.8,
+        0.2
+      ],
+      "dom_pct": 66.5,
+      "tie_pct": 63.9,
+      "explicit_choice_samples": 32850,
+      "delta_spectator_pct": -8.98,
+      "best_any_partner": "G11:A",
+      "best_any_synergy_pct": 3.42,
+      "best_any_ci95": [
+        2.33,
+        4.51
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.506,
+      "tau_pt": 2.253,
+      "bascule_pct": 41.1,
+      "vlp_pt": 0.668,
+      "end_shift_pct": 3.7,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "G10:B": {
+      "delta_vs_etalon_pct": -0.2,
+      "ci95": [
+        -0.55,
+        0.14
+      ],
+      "se_pct": 0.173,
+      "p_raw": 0.245241,
+      "p_bh": 0.3361,
+      "delta_t7_pct": -0.21,
+      "solo_pct": 59.58,
+      "cvar20_pct": 48.91,
+      "built_rate": 99.4,
+      "mean_build_turn": 1.47,
+      "acts_per_game": 1.0,
+      "material_acts_per_game": 1.0,
+      "material_turns_per_game": 0.74,
+      "rooted_rate": 23.0,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 0.2,
+      "delta_bga_pt": 0.097,
+      "bga_6j_p95": 6.0,
+      "delta_ops": -1.15,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R8:A",
+      "synergy_2x2_pct": -0.12,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -2.92,
+      "eco_games": 9600,
+      "eco_built_rate": 99.1,
+      "eco_mean_build_turn": 1.96,
+      "eco_material_acts": 0.95,
+      "active_keep_pct": 78.4,
+      "eco_rooted_rate": 21.4,
+      "tve_profile_pct": 11.8,
+      "silent_agency_pct": 0.7,
+      "sa_samples": 341792,
+      "bandeau_split": [
+        94.3,
+        5.7
+      ],
+      "dom_pct": 70.0,
+      "tie_pct": 23.5,
+      "explicit_choice_samples": 20044,
+      "delta_spectator_pct": 8.98,
+      "best_any_partner": "G12:A",
+      "best_any_synergy_pct": 4.13,
+      "best_any_ci95": [
+        3.08,
+        5.18
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.253,
+      "tau_pt": 1.073,
+      "bascule_pct": 40.7,
+      "vlp_pt": 0.314,
+      "end_shift_pct": 2.3,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "R8:A": {
+      "delta_vs_etalon_pct": 0.21,
+      "ci95": [
+        -0.14,
+        0.55
+      ],
+      "se_pct": 0.171,
+      "p_raw": 0.233903,
+      "p_bh": 0.3266,
+      "delta_t7_pct": 0.11,
+      "solo_pct": 59.99,
+      "cvar20_pct": 50.08,
+      "built_rate": 93.6,
+      "mean_build_turn": 4.59,
+      "acts_per_game": 0.14,
+      "material_acts_per_game": 0.14,
+      "material_turns_per_game": 0.14,
+      "rooted_rate": 1.0,
+      "eveil_pct": 2.1,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.021,
+      "bga_6j_p95": 6.0,
+      "delta_ops": -3.54,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G10:A",
+      "synergy_2x2_pct": -0.03,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.09,
+      "eco_games": 9600,
+      "eco_built_rate": 71.0,
+      "eco_mean_build_turn": 4.25,
+      "eco_material_acts": 0.12,
+      "active_keep_pct": 93.4,
+      "eco_rooted_rate": 4.7,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.0,
+      "sa_samples": 144427,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 2.22,
+      "best_any_partner": "G11:A",
+      "best_any_synergy_pct": 0.17,
+      "best_any_ci95": [
+        -0.57,
+        0.91
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R8:B": {
+      "delta_vs_etalon_pct": 0.29,
+      "ci95": [
+        -0.06,
+        0.63
+      ],
+      "se_pct": 0.173,
+      "p_raw": 0.100074,
+      "p_bh": 0.1646,
+      "delta_t7_pct": 0.26,
+      "solo_pct": 60.07,
+      "cvar20_pct": 50.4,
+      "built_rate": 93.6,
+      "mean_build_turn": 4.59,
+      "acts_per_game": 0.79,
+      "material_acts_per_game": 0.79,
+      "material_turns_per_game": 0.79,
+      "rooted_rate": 18.8,
+      "eveil_pct": 2.0,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.167,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -0.96,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G10:B",
+      "synergy_2x2_pct": -0.13,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.09,
+      "eco_games": 9600,
+      "eco_built_rate": 70.5,
+      "eco_mean_build_turn": 4.23,
+      "eco_material_acts": 0.73,
+      "active_keep_pct": 78.1,
+      "eco_rooted_rate": 15.5,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.2,
+      "sa_samples": 133138,
+      "bandeau_split": null,
+      "dom_pct": 71.7,
+      "tie_pct": 32.7,
+      "explicit_choice_samples": 9884,
+      "delta_spectator_pct": -2.22,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.226,
+      "tau_pt": 0.555,
+      "bascule_pct": 34.2,
+      "vlp_pt": 0.126,
+      "end_shift_pct": 3.0,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "G11:A": {
+      "delta_vs_etalon_pct": -0.08,
+      "ci95": [
+        -0.18,
+        0.02
+      ],
+      "se_pct": 0.049,
+      "p_raw": 0.108817,
+      "p_bh": 0.1751,
+      "delta_t7_pct": -0.07,
+      "solo_pct": 58.17,
+      "cvar20_pct": 47.62,
+      "built_rate": 98.8,
+      "mean_build_turn": 1.62,
+      "acts_per_game": 3.49,
+      "material_acts_per_game": 3.49,
+      "material_turns_per_game": 2.87,
+      "rooted_rate": 29.5,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 2.7,
+      "delta_bga_pt": 0.089,
+      "bga_6j_p95": 6.286,
+      "delta_ops": -0.1,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R5:B",
+      "synergy_2x2_pct": 0.11,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 0.14,
+      "eco_games": 6400,
+      "eco_built_rate": 99.4,
+      "eco_mean_build_turn": 1.61,
+      "eco_material_acts": 3.32,
+      "active_keep_pct": 52.8,
+      "eco_rooted_rate": 46.9,
+      "tve_profile_pct": 57.4,
+      "silent_agency_pct": 0.5,
+      "sa_samples": 221649,
+      "bandeau_split": [
+        100.0,
+        0.0
+      ],
+      "dom_pct": 28.7,
+      "tie_pct": 41.7,
+      "explicit_choice_samples": 22328,
+      "delta_spectator_pct": -0.12,
+      "best_any_partner": "G10:A",
+      "best_any_synergy_pct": 3.42,
+      "best_any_ci95": [
+        2.33,
+        4.51
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.3,
+      "tau_pt": 1.733,
+      "bascule_pct": 43.1,
+      "vlp_pt": 0.552,
+      "end_shift_pct": 3.5,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "G11:B": {
+      "delta_vs_etalon_pct": 0.67,
+      "ci95": [
+        0.03,
+        1.31
+      ],
+      "se_pct": 0.318,
+      "p_raw": 0.039027,
+      "p_bh": 0.0825,
+      "delta_t7_pct": 0.55,
+      "solo_pct": 58.92,
+      "cvar20_pct": 48.55,
+      "built_rate": 98.8,
+      "mean_build_turn": 1.62,
+      "acts_per_game": 2.36,
+      "material_acts_per_game": 2.36,
+      "material_turns_per_game": 2.06,
+      "rooted_rate": 33.6,
+      "eveil_pct": 2.0,
+      "sommeil_pct": 3.5,
+      "delta_bga_pt": 0.19,
+      "bga_6j_p95": 6.286,
+      "delta_ops": -2.57,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R5:B",
+      "synergy_2x2_pct": -0.16,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.89,
+      "eco_games": 6400,
+      "eco_built_rate": 99.2,
+      "eco_mean_build_turn": 1.63,
+      "eco_material_acts": 2.55,
+      "active_keep_pct": 50.9,
+      "eco_rooted_rate": 48.7,
+      "tve_profile_pct": 49.4,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 222818,
+      "bandeau_split": [
+        100.0,
+        0.0
+      ],
+      "dom_pct": 52.5,
+      "tie_pct": 27.2,
+      "explicit_choice_samples": 34547,
+      "delta_spectator_pct": -2.09,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 1.121,
+      "tau_pt": 1.901,
+      "bascule_pct": 27.8,
+      "vlp_pt": 0.326,
+      "end_shift_pct": 5.8,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "G11:C": {
+      "delta_vs_etalon_pct": -0.66,
+      "ci95": [
+        -1.19,
+        -0.12
+      ],
+      "se_pct": 0.268,
+      "p_raw": 0.016816,
+      "p_bh": 0.0401,
+      "delta_t7_pct": -1.06,
+      "solo_pct": 57.59,
+      "cvar20_pct": 46.83,
+      "built_rate": 98.8,
+      "mean_build_turn": 1.62,
+      "acts_per_game": 1.0,
+      "material_acts_per_game": 1.0,
+      "material_turns_per_game": 0.93,
+      "rooted_rate": 22.5,
+      "eveil_pct": 0.6,
+      "sommeil_pct": 10.0,
+      "delta_bga_pt": -0.126,
+      "bga_6j_p95": 6.0,
+      "delta_ops": -0.55,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R5:A",
+      "synergy_2x2_pct": -0.22,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.03,
+      "eco_games": 6400,
+      "eco_built_rate": 99.2,
+      "eco_mean_build_turn": 1.6,
+      "eco_material_acts": 0.74,
+      "active_keep_pct": 60.2,
+      "eco_rooted_rate": 39.5,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 232702,
+      "bandeau_split": [
+        100.0,
+        0.0
+      ],
+      "dom_pct": 70.7,
+      "tie_pct": 68.8,
+      "explicit_choice_samples": 6709,
+      "delta_spectator_pct": 2.21,
+      "best_any_partner": "G4:B",
+      "best_any_synergy_pct": 1.05,
+      "best_any_ci95": [
+        0.35,
+        1.75
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.257,
+      "tau_pt": 0.861,
+      "bascule_pct": 38.3,
+      "vlp_pt": 0.23,
+      "end_shift_pct": 2.7,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "R5:A": {
+      "delta_vs_etalon_pct": -2.42,
+      "ci95": [
+        -2.9,
+        -1.93
+      ],
+      "se_pct": 0.245,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": -2.78,
+      "solo_pct": 55.83,
+      "cvar20_pct": 45.51,
+      "built_rate": 95.7,
+      "mean_build_turn": 4.41,
+      "acts_per_game": 4.13,
+      "material_acts_per_game": 4.13,
+      "material_turns_per_game": 1.72,
+      "rooted_rate": 69.5,
+      "eveil_pct": 0.6,
+      "sommeil_pct": 10.0,
+      "delta_bga_pt": -0.048,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 2.37,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G11:A",
+      "synergy_2x2_pct": 0.04,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.34,
+      "eco_games": 9600,
+      "eco_built_rate": 78.8,
+      "eco_mean_build_turn": 4.53,
+      "eco_material_acts": 3.15,
+      "active_keep_pct": 79.1,
+      "eco_rooted_rate": 16.5,
+      "tve_profile_pct": 25.8,
+      "silent_agency_pct": 29.9,
+      "sa_samples": 145391,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -2.5,
+      "best_any_partner": "R3:B",
+      "best_any_synergy_pct": 3.79,
+      "best_any_ci95": [
+        2.87,
+        4.71
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R5:B": {
+      "delta_vs_etalon_pct": 0.8,
+      "ci95": [
+        0.36,
+        1.25
+      ],
+      "se_pct": 0.223,
+      "p_raw": 0.000627,
+      "p_bh": 0.0017,
+      "delta_t7_pct": 0.96,
+      "solo_pct": 59.05,
+      "cvar20_pct": 48.32,
+      "built_rate": 99.2,
+      "mean_build_turn": 2.94,
+      "acts_per_game": 1.18,
+      "material_acts_per_game": 1.18,
+      "material_turns_per_game": 1.18,
+      "rooted_rate": 8.2,
+      "eveil_pct": 2.3,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.073,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -4.45,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G11:A",
+      "synergy_2x2_pct": 0.11,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 1.34,
+      "eco_games": 9600,
+      "eco_built_rate": 92.9,
+      "eco_mean_build_turn": 2.65,
+      "eco_material_acts": 1.23,
+      "active_keep_pct": 81.7,
+      "eco_rooted_rate": 17.0,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.1,
+      "sa_samples": 304418,
+      "bandeau_split": null,
+      "dom_pct": 100.0,
+      "tie_pct": 33.3,
+      "explicit_choice_samples": 5154,
+      "delta_spectator_pct": 2.5,
+      "best_any_partner": "R3:A",
+      "best_any_synergy_pct": 3.79,
+      "best_any_ci95": [
+        2.87,
+        4.71
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.167,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 4.8,
+      "choice_cls": "FAUX_CHOIX"
+    },
+    "G12:A": {
+      "delta_vs_etalon_pct": 4.62,
+      "ci95": [
+        4.05,
+        5.18
+      ],
+      "se_pct": 0.283,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 4.45,
+      "solo_pct": 64.85,
+      "cvar20_pct": 54.1,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.12,
+      "acts_per_game": 0.98,
+      "material_acts_per_game": 0.98,
+      "material_turns_per_game": 0.98,
+      "rooted_rate": 99.4,
+      "eveil_pct": 5.3,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": -0.19,
+      "bga_6j_p95": 6.064,
+      "delta_ops": -5.02,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R9:C",
+      "synergy_2x2_pct": 0.07,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 4.04,
+      "eco_games": 6400,
+      "eco_built_rate": 99.2,
+      "eco_mean_build_turn": 1.62,
+      "eco_material_acts": 0.94,
+      "active_keep_pct": 1.9,
+      "eco_rooted_rate": 97.3,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.3,
+      "sa_samples": 25986,
+      "bandeau_split": [
+        99.7,
+        0.3
+      ],
+      "dom_pct": 93.4,
+      "tie_pct": 69.7,
+      "explicit_choice_samples": 6458,
+      "delta_spectator_pct": 5.68,
+      "best_any_partner": "G10:B",
+      "best_any_synergy_pct": 4.13,
+      "best_any_ci95": [
+        3.08,
+        5.18
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.644,
+      "tau_pt": 2.276,
+      "bascule_pct": 38.9,
+      "vlp_pt": 0.622,
+      "end_shift_pct": 7.0,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G12:B": {
+      "delta_vs_etalon_pct": -0.8,
+      "ci95": [
+        -1.33,
+        -0.27
+      ],
+      "se_pct": 0.263,
+      "p_raw": 0.003406,
+      "p_bh": 0.0084,
+      "delta_t7_pct": -0.76,
+      "solo_pct": 59.43,
+      "cvar20_pct": 48.7,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.12,
+      "acts_per_game": 1.53,
+      "material_acts_per_game": 1.53,
+      "material_turns_per_game": 1.43,
+      "rooted_rate": 53.3,
+      "eveil_pct": 1.6,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": -0.106,
+      "bga_6j_p95": 6.286,
+      "delta_ops": -0.45,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R9:C",
+      "synergy_2x2_pct": 0.24,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -4.0,
+      "eco_games": 6400,
+      "eco_built_rate": 99.2,
+      "eco_mean_build_turn": 1.58,
+      "eco_material_acts": 2.02,
+      "active_keep_pct": 50.5,
+      "eco_rooted_rate": 49.1,
+      "tve_profile_pct": 52.1,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 209288,
+      "bandeau_split": [
+        95.0,
+        5.0
+      ],
+      "dom_pct": 88.7,
+      "tie_pct": 31.8,
+      "explicit_choice_samples": 15264,
+      "delta_spectator_pct": 0.58,
+      "best_any_partner": "G10:A",
+      "best_any_synergy_pct": 3.19,
+      "best_any_ci95": [
+        2.23,
+        4.14
+      ],
+      "n_decisions": 100,
+      "mu_pt": -0.081,
+      "tau_pt": 0.368,
+      "bascule_pct": 41.3,
+      "vlp_pt": 0.11,
+      "end_shift_pct": 2.2,
+      "choice_cls": "FAUX_CHOIX"
+    },
+    "G12:C": {
+      "delta_vs_etalon_pct": 2.72,
+      "ci95": [
+        1.91,
+        3.53
+      ],
+      "se_pct": 0.408,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 1.17,
+      "solo_pct": 62.95,
+      "cvar20_pct": 51.41,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.12,
+      "acts_per_game": 4.08,
+      "material_acts_per_game": 4.08,
+      "material_turns_per_game": 3.37,
+      "rooted_rate": 38.5,
+      "eveil_pct": 1.6,
+      "sommeil_pct": 23.6,
+      "delta_bga_pt": 0.327,
+      "bga_6j_p95": 6.688,
+      "delta_ops": -14.51,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R9:C",
+      "synergy_2x2_pct": -0.08,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.04,
+      "eco_games": 6400,
+      "eco_built_rate": 99.1,
+      "eco_mean_build_turn": 1.63,
+      "eco_material_acts": 4.51,
+      "active_keep_pct": 63.3,
+      "eco_rooted_rate": 36.4,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 232414,
+      "bandeau_split": [
+        99.2,
+        0.8
+      ],
+      "dom_pct": 89.3,
+      "tie_pct": 18.8,
+      "explicit_choice_samples": 34330,
+      "delta_spectator_pct": -6.26,
+      "best_any_partner": "R5:B",
+      "best_any_synergy_pct": 1.68,
+      "best_any_ci95": [
+        0.53,
+        2.83
+      ],
+      "n_decisions": 100,
+      "mu_pt": 1.426,
+      "tau_pt": 1.92,
+      "bascule_pct": 22.9,
+      "vlp_pt": 0.255,
+      "end_shift_pct": 12.0,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "R9:A": {
+      "delta_vs_etalon_pct": 0.05,
+      "ci95": [
+        -0.07,
+        0.16
+      ],
+      "se_pct": 0.056,
+      "p_raw": 0.411127,
+      "p_bh": 0.4907,
+      "delta_t7_pct": -0.0,
+      "solo_pct": 60.28,
+      "cvar20_pct": 49.72,
+      "built_rate": 73.8,
+      "mean_build_turn": 6.06,
+      "acts_per_game": 0.27,
+      "material_acts_per_game": 0.27,
+      "material_turns_per_game": 0.27,
+      "rooted_rate": 0.0,
+      "eveil_pct": 2.5,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.103,
+      "bga_6j_p95": 6.429,
+      "delta_ops": -1.03,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G12:B",
+      "synergy_2x2_pct": 0.07,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.08,
+      "eco_games": 6400,
+      "eco_built_rate": 54.9,
+      "eco_mean_build_turn": 5.14,
+      "eco_material_acts": 0.59,
+      "active_keep_pct": 89.0,
+      "eco_rooted_rate": 6.0,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.1,
+      "sa_samples": 47940,
+      "bandeau_split": null,
+      "dom_pct": 100.0,
+      "tie_pct": 48.8,
+      "explicit_choice_samples": 4925,
+      "delta_spectator_pct": -0.61,
+      "best_any_partner": "R10:B",
+      "best_any_synergy_pct": 0.81,
+      "best_any_ci95": [
+        0.13,
+        1.49
+      ],
+      "n_decisions": 86,
+      "mu_pt": 0.406,
+      "tau_pt": 1.083,
+      "bascule_pct": 35.4,
+      "vlp_pt": 0.259,
+      "end_shift_pct": 6.8,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "R9:B": {
+      "delta_vs_etalon_pct": 0.11,
+      "ci95": [
+        -0.01,
+        0.23
+      ],
+      "se_pct": 0.06,
+      "p_raw": 0.073756,
+      "p_bh": 0.1331,
+      "delta_t7_pct": 0.07,
+      "solo_pct": 60.34,
+      "cvar20_pct": 49.76,
+      "built_rate": 73.8,
+      "mean_build_turn": 6.06,
+      "acts_per_game": 0.34,
+      "material_acts_per_game": 0.34,
+      "material_turns_per_game": 0.34,
+      "rooted_rate": 0.0,
+      "eveil_pct": 2.5,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.057,
+      "bga_6j_p95": 6.376,
+      "delta_ops": -0.45,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G12:B",
+      "synergy_2x2_pct": 0.05,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.53,
+      "eco_games": 6400,
+      "eco_built_rate": 56.5,
+      "eco_mean_build_turn": 5.08,
+      "eco_material_acts": 0.89,
+      "active_keep_pct": 91.1,
+      "eco_rooted_rate": 5.0,
+      "tve_profile_pct": 6.7,
+      "silent_agency_pct": 2.2,
+      "sa_samples": 52624,
+      "bandeau_split": null,
+      "dom_pct": 98.3,
+      "tie_pct": 89.6,
+      "explicit_choice_samples": 6314,
+      "delta_spectator_pct": -1.07,
+      "best_any_partner": "G9:B",
+      "best_any_synergy_pct": 0.56,
+      "best_any_ci95": [
+        -0.12,
+        1.24
+      ],
+      "n_decisions": 90,
+      "mu_pt": 0.144,
+      "tau_pt": 0.713,
+      "bascule_pct": 42.0,
+      "vlp_pt": 0.218,
+      "end_shift_pct": 0.6,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "R9:C": {
+      "delta_vs_etalon_pct": -0.31,
+      "ci95": [
+        -1.01,
+        0.4
+      ],
+      "se_pct": 0.352,
+      "p_raw": 0.386562,
+      "p_bh": 0.4754,
+      "delta_t7_pct": -0.27,
+      "solo_pct": 59.93,
+      "cvar20_pct": 49.49,
+      "built_rate": 89.8,
+      "mean_build_turn": 3.78,
+      "acts_per_game": 0.71,
+      "material_acts_per_game": 0.71,
+      "material_turns_per_game": 0.71,
+      "rooted_rate": 1.6,
+      "eveil_pct": 2.0,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": -0.068,
+      "bga_6j_p95": 6.207,
+      "delta_ops": -1.96,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G12:B",
+      "synergy_2x2_pct": 0.24,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.61,
+      "eco_games": 6400,
+      "eco_built_rate": 77.7,
+      "eco_mean_build_turn": 3.49,
+      "eco_material_acts": 0.7,
+      "active_keep_pct": 84.8,
+      "eco_rooted_rate": 11.8,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 5.4,
+      "sa_samples": 129813,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 1.68,
+      "best_any_partner": "G3:A",
+      "best_any_synergy_pct": 0.68,
+      "best_any_ci95": [
+        -0.11,
+        1.48
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R1:A": {
+      "delta_vs_etalon_pct": 1.04,
+      "ci95": [
+        0.44,
+        1.65
+      ],
+      "se_pct": 0.304,
+      "p_raw": 0.001047,
+      "p_bh": 0.0028,
+      "delta_t7_pct": 1.06,
+      "solo_pct": 59.97,
+      "cvar20_pct": 49.85,
+      "built_rate": 100.0,
+      "mean_build_turn": 2.1,
+      "acts_per_game": 1.63,
+      "material_acts_per_game": 1.63,
+      "material_turns_per_game": 1.63,
+      "rooted_rate": 19.9,
+      "eveil_pct": 1.0,
+      "sommeil_pct": 0.2,
+      "delta_bga_pt": 0.026,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -4.66,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R2:B",
+      "synergy_2x2_pct": 0.08,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.65,
+      "eco_games": 6400,
+      "eco_built_rate": 99.5,
+      "eco_mean_build_turn": 1.3,
+      "eco_material_acts": 2.04,
+      "active_keep_pct": 62.6,
+      "eco_rooted_rate": 37.2,
+      "tve_profile_pct": 57.2,
+      "silent_agency_pct": 3.0,
+      "sa_samples": 277980,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -3.61,
+      "best_any_partner": "G4:A",
+      "best_any_synergy_pct": 1.33,
+      "best_any_ci95": [
+        0.4,
+        2.26
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R1:B": {
+      "delta_vs_etalon_pct": -0.06,
+      "ci95": [
+        -0.31,
+        0.2
+      ],
+      "se_pct": 0.128,
+      "p_raw": 0.649296,
+      "p_bh": 0.6963,
+      "delta_t7_pct": -0.07,
+      "solo_pct": 58.86,
+      "cvar20_pct": 48.18,
+      "built_rate": 92.8,
+      "mean_build_turn": 4.36,
+      "acts_per_game": 0.35,
+      "material_acts_per_game": 0.35,
+      "material_turns_per_game": 0.35,
+      "rooted_rate": 4.1,
+      "eveil_pct": 1.0,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.046,
+      "bga_6j_p95": 6.0,
+      "delta_ops": -2.66,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R2:B",
+      "synergy_2x2_pct": 0.09,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -2.02,
+      "eco_games": 6400,
+      "eco_built_rate": 78.4,
+      "eco_mean_build_turn": 3.38,
+      "eco_material_acts": 0.46,
+      "active_keep_pct": 83.8,
+      "eco_rooted_rate": 12.7,
+      "tve_profile_pct": 0.2,
+      "silent_agency_pct": 2.3,
+      "sa_samples": 145570,
+      "bandeau_split": null,
+      "dom_pct": 99.9,
+      "tie_pct": 21.5,
+      "explicit_choice_samples": 3180,
+      "delta_spectator_pct": 9.14,
+      "best_any_partner": "G6:B",
+      "best_any_synergy_pct": 1.47,
+      "best_any_ci95": [
+        0.71,
+        2.23
+      ],
+      "n_decisions": 69,
+      "mu_pt": 0.37,
+      "tau_pt": 1.118,
+      "bascule_pct": 37.0,
+      "vlp_pt": 0.285,
+      "end_shift_pct": 1.2,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "R1:C": {
+      "delta_vs_etalon_pct": 3.79,
+      "ci95": [
+        3.15,
+        4.44
+      ],
+      "se_pct": 0.324,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 3.63,
+      "solo_pct": 62.72,
+      "cvar20_pct": 51.91,
+      "built_rate": 100.0,
+      "mean_build_turn": 2.1,
+      "acts_per_game": 1.87,
+      "material_acts_per_game": 1.87,
+      "material_turns_per_game": 1.87,
+      "rooted_rate": 17.8,
+      "eveil_pct": 3.5,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.318,
+      "bga_6j_p95": 6.429,
+      "delta_ops": -7.91,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R2:C",
+      "synergy_2x2_pct": 0.3,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 3.67,
+      "eco_games": 6400,
+      "eco_built_rate": 99.7,
+      "eco_mean_build_turn": 1.29,
+      "eco_material_acts": 2.11,
+      "active_keep_pct": 62.9,
+      "eco_rooted_rate": 37.0,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.2,
+      "sa_samples": 278141,
+      "bandeau_split": null,
+      "dom_pct": 100.0,
+      "tie_pct": 78.8,
+      "explicit_choice_samples": 13657,
+      "delta_spectator_pct": -5.53,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.483,
+      "tau_pt": 0.917,
+      "bascule_pct": 29.9,
+      "vlp_pt": 0.174,
+      "end_shift_pct": 6.5,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "R2:A": {
+      "delta_vs_etalon_pct": -0.11,
+      "ci95": [
+        -0.29,
+        0.07
+      ],
+      "se_pct": 0.09,
+      "p_raw": 0.22143,
+      "p_bh": 0.3213,
+      "delta_t7_pct": -0.12,
+      "solo_pct": 58.81,
+      "cvar20_pct": 48.05,
+      "built_rate": 90.6,
+      "mean_build_turn": 4.87,
+      "acts_per_game": 2.04,
+      "material_acts_per_game": 2.04,
+      "material_turns_per_game": 1.37,
+      "rooted_rate": 18.9,
+      "eveil_pct": 1.0,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.049,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -0.05,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R1:A",
+      "synergy_2x2_pct": 0.07,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.01,
+      "eco_games": 6400,
+      "eco_built_rate": 64.5,
+      "eco_mean_build_turn": 4.9,
+      "eco_material_acts": 0.44,
+      "active_keep_pct": 92.7,
+      "eco_rooted_rate": 4.7,
+      "tve_profile_pct": 0.5,
+      "silent_agency_pct": 2.3,
+      "sa_samples": 68186,
+      "bandeau_split": null,
+      "dom_pct": 49.6,
+      "tie_pct": 72.8,
+      "explicit_choice_samples": 1296,
+      "delta_spectator_pct": 1.74,
+      "best_any_partner": "G15:A",
+      "best_any_synergy_pct": 1.19,
+      "best_any_ci95": [
+        0.47,
+        1.9
+      ],
+      "n_decisions": 20,
+      "mu_pt": 0.543,
+      "tau_pt": 1.027,
+      "bascule_pct": 29.9,
+      "vlp_pt": 0.194,
+      "end_shift_pct": 0.0,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "R2:B": {
+      "delta_vs_etalon_pct": -0.21,
+      "ci95": [
+        -0.45,
+        0.02
+      ],
+      "se_pct": 0.117,
+      "p_raw": 0.072374,
+      "p_bh": 0.1331,
+      "delta_t7_pct": -0.17,
+      "solo_pct": 58.71,
+      "cvar20_pct": 47.93,
+      "built_rate": 90.6,
+      "mean_build_turn": 4.87,
+      "acts_per_game": 0.16,
+      "material_acts_per_game": 0.16,
+      "material_turns_per_game": 0.16,
+      "rooted_rate": 2.3,
+      "eveil_pct": 0.4,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": -0.005,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -1.64,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R1:C",
+      "synergy_2x2_pct": 0.12,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.12,
+      "eco_games": 6400,
+      "eco_built_rate": 65.9,
+      "eco_mean_build_turn": 4.86,
+      "eco_material_acts": 0.12,
+      "active_keep_pct": 92.9,
+      "eco_rooted_rate": 4.7,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.2,
+      "sa_samples": 70171,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 2.78,
+      "best_any_partner": "M3:C",
+      "best_any_synergy_pct": 1.19,
+      "best_any_ci95": [
+        0.51,
+        1.87
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R2:C": {
+      "delta_vs_etalon_pct": -0.02,
+      "ci95": [
+        -0.3,
+        0.26
+      ],
+      "se_pct": 0.139,
+      "p_raw": 0.8822,
+      "p_bh": 0.9067,
+      "delta_t7_pct": 0.01,
+      "solo_pct": 58.9,
+      "cvar20_pct": 48.21,
+      "built_rate": 90.6,
+      "mean_build_turn": 4.87,
+      "acts_per_game": 1.35,
+      "material_acts_per_game": 1.35,
+      "material_turns_per_game": 1.35,
+      "rooted_rate": 14.6,
+      "eveil_pct": 0.6,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.001,
+      "bga_6j_p95": 6.064,
+      "delta_ops": -0.69,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R1:C",
+      "synergy_2x2_pct": 0.3,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 0.11,
+      "eco_games": 6400,
+      "eco_built_rate": 66.0,
+      "eco_mean_build_turn": 4.9,
+      "eco_material_acts": 1.11,
+      "active_keep_pct": 72.0,
+      "eco_rooted_rate": 18.5,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.8,
+      "sa_samples": 63007,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -4.52,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "G13:A": {
+      "delta_vs_etalon_pct": -0.33,
+      "ci95": [
+        -0.88,
+        0.21
+      ],
+      "se_pct": 0.273,
+      "p_raw": 0.227953,
+      "p_bh": 0.3244,
+      "delta_t7_pct": -0.22,
+      "solo_pct": 60.38,
+      "cvar20_pct": 49.66,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.08,
+      "acts_per_game": 2.1,
+      "material_acts_per_game": 2.1,
+      "material_turns_per_game": 1.94,
+      "rooted_rate": 88.5,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 2.7,
+      "delta_bga_pt": 0.275,
+      "bga_6j_p95": 6.532,
+      "delta_ops": 3.68,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M1:B",
+      "synergy_2x2_pct": 0.45,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.81,
+      "eco_games": 9600,
+      "eco_built_rate": 99.9,
+      "eco_mean_build_turn": 1.74,
+      "eco_material_acts": 1.51,
+      "active_keep_pct": 15.9,
+      "eco_rooted_rate": 84.0,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 233248,
+      "bandeau_split": [
+        1.0,
+        99.0
+      ],
+      "dom_pct": 66.1,
+      "tie_pct": 25.3,
+      "explicit_choice_samples": 45478,
+      "delta_spectator_pct": -2.98,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.592,
+      "tau_pt": 0.9,
+      "bascule_pct": 25.5,
+      "vlp_pt": 0.138,
+      "end_shift_pct": 3.7,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "G13:B": {
+      "delta_vs_etalon_pct": -0.29,
+      "ci95": [
+        -1.09,
+        0.52
+      ],
+      "se_pct": 0.405,
+      "p_raw": 0.483113,
+      "p_bh": 0.55,
+      "delta_t7_pct": -0.36,
+      "solo_pct": 60.43,
+      "cvar20_pct": 49.55,
+      "built_rate": 99.8,
+      "mean_build_turn": 3.61,
+      "acts_per_game": 0.46,
+      "material_acts_per_game": 0.46,
+      "material_turns_per_game": 0.42,
+      "rooted_rate": 83.8,
+      "eveil_pct": 2.9,
+      "sommeil_pct": 4.7,
+      "delta_bga_pt": 0.235,
+      "bga_6j_p95": 6.429,
+      "delta_ops": 0.49,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M1:B",
+      "synergy_2x2_pct": -0.09,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.81,
+      "eco_games": 9600,
+      "eco_built_rate": 98.4,
+      "eco_mean_build_turn": 3.46,
+      "eco_material_acts": 0.52,
+      "active_keep_pct": 23.4,
+      "eco_rooted_rate": 75.4,
+      "tve_profile_pct": 8.1,
+      "silent_agency_pct": 1.2,
+      "sa_samples": 134516,
+      "bandeau_split": [
+        5.6,
+        94.4
+      ],
+      "dom_pct": 76.7,
+      "tie_pct": 6.2,
+      "explicit_choice_samples": 22422,
+      "delta_spectator_pct": 2.98,
+      "best_any_partner": "R10:C",
+      "best_any_synergy_pct": 1.19,
+      "best_any_ci95": [
+        -0.21,
+        2.6
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.753,
+      "tau_pt": 0.73,
+      "bascule_pct": 15.1,
+      "vlp_pt": 0.057,
+      "end_shift_pct": 2.3,
+      "choice_cls": "FAUX_CHOIX"
+    },
+    "M1:A": {
+      "delta_vs_etalon_pct": 0.31,
+      "ci95": [
+        -0.29,
+        0.91
+      ],
+      "se_pct": 0.3,
+      "p_raw": 0.30362,
+      "p_bh": 0.4012,
+      "delta_t7_pct": 0.43,
+      "solo_pct": 61.02,
+      "cvar20_pct": 50.29,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 3.94,
+      "material_acts_per_game": 3.94,
+      "material_turns_per_game": 3.13,
+      "rooted_rate": 28.7,
+      "eveil_pct": 3.3,
+      "sommeil_pct": 0.2,
+      "delta_bga_pt": 0.253,
+      "bga_6j_p95": 6.207,
+      "delta_ops": 0.23,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G13:A",
+      "synergy_2x2_pct": 0.1,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.24,
+      "eco_games": 6400,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.05,
+      "eco_material_acts": 7.08,
+      "active_keep_pct": 73.1,
+      "eco_rooted_rate": 26.9,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 1.4,
+      "sa_samples": 251531,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -5.57,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "M1:B": {
+      "delta_vs_etalon_pct": 0.61,
+      "ci95": [
+        -0.03,
+        1.24
+      ],
+      "se_pct": 0.318,
+      "p_raw": 0.06101,
+      "p_bh": 0.1158,
+      "delta_t7_pct": 0.75,
+      "solo_pct": 61.32,
+      "cvar20_pct": 51.13,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 2.72,
+      "material_acts_per_game": 2.72,
+      "material_turns_per_game": 2.2,
+      "rooted_rate": 38.5,
+      "eveil_pct": 3.1,
+      "sommeil_pct": 0.4,
+      "delta_bga_pt": 0.478,
+      "bga_6j_p95": 6.571,
+      "delta_ops": 2.21,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G13:A",
+      "synergy_2x2_pct": 0.45,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.58,
+      "eco_games": 6400,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.01,
+      "eco_material_acts": 2.66,
+      "active_keep_pct": 73.0,
+      "eco_rooted_rate": 27.0,
+      "tve_profile_pct": 64.8,
+      "silent_agency_pct": 7.2,
+      "sa_samples": 255722,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -2.22,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "M1:C": {
+      "delta_vs_etalon_pct": -0.35,
+      "ci95": [
+        -0.74,
+        0.05
+      ],
+      "se_pct": 0.198,
+      "p_raw": 0.086296,
+      "p_bh": 0.152,
+      "delta_t7_pct": -0.42,
+      "solo_pct": 60.37,
+      "cvar20_pct": 49.97,
+      "built_rate": 99.6,
+      "mean_build_turn": 2.87,
+      "acts_per_game": 0.71,
+      "material_acts_per_game": 0.71,
+      "material_turns_per_game": 0.67,
+      "rooted_rate": 32.4,
+      "eveil_pct": 3.9,
+      "sommeil_pct": 3.1,
+      "delta_bga_pt": -0.033,
+      "bga_6j_p95": 6.064,
+      "delta_ops": -2.47,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G13:B",
+      "synergy_2x2_pct": -0.12,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.82,
+      "eco_games": 6400,
+      "eco_built_rate": 97.0,
+      "eco_mean_build_turn": 2.55,
+      "eco_material_acts": 0.6,
+      "active_keep_pct": 70.9,
+      "eco_rooted_rate": 28.2,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 167231,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 7.79,
+      "best_any_partner": "M3:A",
+      "best_any_synergy_pct": 1.28,
+      "best_any_ci95": [
+        0.19,
+        2.36
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "G14:A": {
+      "delta_vs_etalon_pct": -1.76,
+      "ci95": [
+        -2.66,
+        -0.87
+      ],
+      "se_pct": 0.448,
+      "p_raw": 0.000212,
+      "p_bh": 0.0007,
+      "delta_t7_pct": -1.82,
+      "solo_pct": 58.22,
+      "cvar20_pct": 46.67,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 7.61,
+      "material_acts_per_game": 7.61,
+      "material_turns_per_game": 5.21,
+      "rooted_rate": 26.8,
+      "eveil_pct": 1.2,
+      "sommeil_pct": 4.1,
+      "delta_bga_pt": 0.463,
+      "bga_6j_p95": 6.857,
+      "delta_ops": 8.84,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M2:B",
+      "synergy_2x2_pct": 0.12,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.91,
+      "eco_games": 6400,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.06,
+      "eco_material_acts": 7.96,
+      "active_keep_pct": 73.8,
+      "eco_rooted_rate": 26.2,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 285892,
+      "bandeau_split": [
+        2.1,
+        97.9
+      ],
+      "dom_pct": 86.8,
+      "tie_pct": 86.5,
+      "explicit_choice_samples": 51753,
+      "delta_spectator_pct": -0.41,
+      "best_any_partner": "R7:A",
+      "best_any_synergy_pct": 0.81,
+      "best_any_ci95": [
+        0.06,
+        1.55
+      ],
+      "n_decisions": 100,
+      "mu_pt": -0.109,
+      "tau_pt": 1.461,
+      "bascule_pct": 47.0,
+      "vlp_pt": 0.53,
+      "end_shift_pct": 4.3,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G14:B": {
+      "delta_vs_etalon_pct": -0.73,
+      "ci95": [
+        -1.45,
+        -0.01
+      ],
+      "se_pct": 0.36,
+      "p_raw": 0.048237,
+      "p_bh": 0.0939,
+      "delta_t7_pct": -0.77,
+      "solo_pct": 59.25,
+      "cvar20_pct": 48.25,
+      "built_rate": 99.8,
+      "mean_build_turn": 1.64,
+      "acts_per_game": 3.04,
+      "material_acts_per_game": 3.04,
+      "material_turns_per_game": 2.43,
+      "rooted_rate": 22.1,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 2.7,
+      "delta_bga_pt": -0.308,
+      "bga_6j_p95": 5.857,
+      "delta_ops": -1.04,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M2:A",
+      "synergy_2x2_pct": 0.7,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 1.55,
+      "eco_games": 6400,
+      "eco_built_rate": 99.7,
+      "eco_mean_build_turn": 1.96,
+      "eco_material_acts": 3.09,
+      "active_keep_pct": 72.2,
+      "eco_rooted_rate": 27.8,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 232248,
+      "bandeau_split": [
+        6.2,
+        93.8
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 84.0,
+      "explicit_choice_samples": 15406,
+      "delta_spectator_pct": -1.21,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": -0.054,
+      "tau_pt": 0.754,
+      "bascule_pct": 47.2,
+      "vlp_pt": 0.275,
+      "end_shift_pct": 4.0,
+      "choice_cls": "RAIL_OU_TIRAGE_BOT"
+    },
+    "G14:C": {
+      "delta_vs_etalon_pct": -1.05,
+      "ci95": [
+        -1.59,
+        -0.51
+      ],
+      "se_pct": 0.271,
+      "p_raw": 0.00025,
+      "p_bh": 0.0007,
+      "delta_t7_pct": -1.07,
+      "solo_pct": 58.93,
+      "cvar20_pct": 48.01,
+      "built_rate": 99.8,
+      "mean_build_turn": 1.64,
+      "acts_per_game": 1.02,
+      "material_acts_per_game": 1.02,
+      "material_turns_per_game": 1.02,
+      "rooted_rate": 41.4,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 2.7,
+      "delta_bga_pt": -0.154,
+      "bga_6j_p95": 6.0,
+      "delta_ops": 0.27,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M2:A",
+      "synergy_2x2_pct": 0.26,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.37,
+      "eco_games": 6400,
+      "eco_built_rate": 99.8,
+      "eco_mean_build_turn": 2.0,
+      "eco_material_acts": 1.02,
+      "active_keep_pct": 58.1,
+      "eco_rooted_rate": 41.8,
+      "tve_profile_pct": 76.2,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 198840,
+      "bandeau_split": [
+        9.2,
+        90.8
+      ],
+      "dom_pct": 52.6,
+      "tie_pct": 28.7,
+      "explicit_choice_samples": 13799,
+      "delta_spectator_pct": 1.63,
+      "best_any_partner": "R7:C",
+      "best_any_synergy_pct": 0.72,
+      "best_any_ci95": [
+        -0.06,
+        1.5
+      ],
+      "n_decisions": 100,
+      "mu_pt": -0.067,
+      "tau_pt": 0.569,
+      "bascule_pct": 45.3,
+      "vlp_pt": 0.195,
+      "end_shift_pct": 2.5,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "M2:A": {
+      "delta_vs_etalon_pct": 0.56,
+      "ci95": [
+        -0.15,
+        1.26
+      ],
+      "se_pct": 0.355,
+      "p_raw": 0.121994,
+      "p_bh": 0.1921,
+      "delta_t7_pct": 0.7,
+      "solo_pct": 60.53,
+      "cvar20_pct": 49.94,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 1.72,
+      "material_acts_per_game": 1.72,
+      "material_turns_per_game": 1.67,
+      "rooted_rate": 30.9,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 0.6,
+      "delta_bga_pt": 0.17,
+      "bga_6j_p95": 6.286,
+      "delta_ops": 3.79,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G14:B",
+      "synergy_2x2_pct": 0.7,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 0.53,
+      "eco_games": 9600,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.17,
+      "eco_material_acts": 1.48,
+      "active_keep_pct": 71.6,
+      "eco_rooted_rate": 28.4,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 379029,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 4.59,
+      "best_any_partner": "G6:B",
+      "best_any_synergy_pct": 1.06,
+      "best_any_ci95": [
+        0.26,
+        1.86
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "M2:B": {
+      "delta_vs_etalon_pct": 0.1,
+      "ci95": [
+        -0.23,
+        0.44
+      ],
+      "se_pct": 0.166,
+      "p_raw": 0.53245,
+      "p_bh": 0.5881,
+      "delta_t7_pct": 0.0,
+      "solo_pct": 60.08,
+      "cvar20_pct": 50.46,
+      "built_rate": 98.6,
+      "mean_build_turn": 3.24,
+      "acts_per_game": 3.89,
+      "material_acts_per_game": 3.89,
+      "material_turns_per_game": 3.89,
+      "rooted_rate": 32.2,
+      "eveil_pct": 3.7,
+      "sommeil_pct": 2.7,
+      "delta_bga_pt": 0.161,
+      "bga_6j_p95": 6.35,
+      "delta_ops": 4.45,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G14:B",
+      "synergy_2x2_pct": 0.33,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.53,
+      "eco_games": 9600,
+      "eco_built_rate": 95.6,
+      "eco_mean_build_turn": 3.06,
+      "eco_material_acts": 3.79,
+      "active_keep_pct": 67.0,
+      "eco_rooted_rate": 31.5,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 239591,
+      "bandeau_split": null,
+      "dom_pct": 92.5,
+      "tie_pct": 87.2,
+      "explicit_choice_samples": 38565,
+      "delta_spectator_pct": -4.59,
+      "best_any_partner": "M3:A",
+      "best_any_synergy_pct": 1.0,
+      "best_any_ci95": [
+        -0.42,
+        2.41
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.226,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 2.7,
+      "choice_cls": "FAUX_CHOIX"
+    },
+    "G15:A": {
+      "delta_vs_etalon_pct": -1.65,
+      "ci95": [
+        -2.22,
+        -1.09
+      ],
+      "se_pct": 0.282,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": -1.63,
+      "solo_pct": 58.99,
+      "cvar20_pct": 48.85,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.41,
+      "acts_per_game": 2.97,
+      "material_acts_per_game": 2.97,
+      "material_turns_per_game": 2.48,
+      "rooted_rate": 44.9,
+      "eveil_pct": 2.7,
+      "sommeil_pct": 2.0,
+      "delta_bga_pt": -0.087,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 4.54,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M3:A",
+      "synergy_2x2_pct": 1.11,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": -1.36,
+      "eco_games": 9600,
+      "eco_built_rate": 98.6,
+      "eco_mean_build_turn": 2.71,
+      "eco_material_acts": 2.36,
+      "active_keep_pct": 65.5,
+      "eco_rooted_rate": 34.0,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 278404,
+      "bandeau_split": [
+        99.5,
+        0.5
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 100.0,
+      "explicit_choice_samples": 17385,
+      "delta_spectator_pct": 1.26,
+      "best_any_partner": "R2:A",
+      "best_any_synergy_pct": 1.19,
+      "best_any_ci95": [
+        0.47,
+        1.9
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.026,
+      "tau_pt": 0.513,
+      "bascule_pct": 48.0,
+      "vlp_pt": 0.192,
+      "end_shift_pct": 1.7,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "G15:B": {
+      "delta_vs_etalon_pct": -0.54,
+      "ci95": [
+        -1.05,
+        -0.03
+      ],
+      "se_pct": 0.256,
+      "p_raw": 0.038889,
+      "p_bh": 0.0825,
+      "delta_t7_pct": -0.41,
+      "solo_pct": 60.1,
+      "cvar20_pct": 49.58,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.41,
+      "acts_per_game": 3.46,
+      "material_acts_per_game": 3.46,
+      "material_turns_per_game": 2.63,
+      "rooted_rate": 42.0,
+      "eveil_pct": 1.6,
+      "sommeil_pct": 2.1,
+      "delta_bga_pt": 0.088,
+      "bga_6j_p95": 6.493,
+      "delta_ops": 3.17,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M3:C",
+      "synergy_2x2_pct": 0.66,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 1.36,
+      "eco_games": 9600,
+      "eco_built_rate": 99.0,
+      "eco_mean_build_turn": 2.56,
+      "eco_material_acts": 2.78,
+      "active_keep_pct": 66.2,
+      "eco_rooted_rate": 33.5,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 293402,
+      "bandeau_split": [
+        99.6,
+        0.4
+      ],
+      "dom_pct": 100.0,
+      "tie_pct": 89.0,
+      "explicit_choice_samples": 21400,
+      "delta_spectator_pct": -1.26,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.574,
+      "tau_pt": 0.939,
+      "bascule_pct": 27.1,
+      "vlp_pt": 0.156,
+      "end_shift_pct": 3.8,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "M3:A": {
+      "delta_vs_etalon_pct": 2.84,
+      "ci95": [
+        2.24,
+        3.44
+      ],
+      "se_pct": 0.3,
+      "p_raw": 0.0,
+      "p_bh": 0.0,
+      "delta_t7_pct": 2.93,
+      "solo_pct": 63.48,
+      "cvar20_pct": 53.94,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.11,
+      "acts_per_game": 2.91,
+      "material_acts_per_game": 2.91,
+      "material_turns_per_game": 2.91,
+      "rooted_rate": 13.3,
+      "eveil_pct": 2.9,
+      "sommeil_pct": 0.8,
+      "delta_bga_pt": 0.312,
+      "bga_6j_p95": 6.429,
+      "delta_ops": -0.41,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G15:A",
+      "synergy_2x2_pct": 1.11,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 5.04,
+      "eco_games": 6400,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.14,
+      "eco_material_acts": 2.95,
+      "active_keep_pct": 88.1,
+      "eco_rooted_rate": 11.9,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 1.1,
+      "sa_samples": 122708,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 0.25,
+      "best_any_partner": "M1:C",
+      "best_any_synergy_pct": 1.28,
+      "best_any_ci95": [
+        0.19,
+        2.36
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "M3:B": {
+      "delta_vs_etalon_pct": -0.05,
+      "ci95": [
+        -0.35,
+        0.25
+      ],
+      "se_pct": 0.149,
+      "p_raw": 0.726813,
+      "p_bh": 0.7575,
+      "delta_t7_pct": 0.01,
+      "solo_pct": 60.59,
+      "cvar20_pct": 50.87,
+      "built_rate": 99.0,
+      "mean_build_turn": 3.38,
+      "acts_per_game": 2.82,
+      "material_acts_per_game": 2.82,
+      "material_turns_per_game": 2.82,
+      "rooted_rate": 17.4,
+      "eveil_pct": 1.6,
+      "sommeil_pct": 2.5,
+      "delta_bga_pt": 0.009,
+      "bga_6j_p95": 6.286,
+      "delta_ops": 2.43,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G15:B",
+      "synergy_2x2_pct": 0.27,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -2.16,
+      "eco_games": 6400,
+      "eco_built_rate": 95.8,
+      "eco_mean_build_turn": 3.18,
+      "eco_material_acts": 2.68,
+      "active_keep_pct": 80.7,
+      "eco_rooted_rate": 18.5,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 135904,
+      "bandeau_split": null,
+      "dom_pct": 66.1,
+      "tie_pct": 43.1,
+      "explicit_choice_samples": 9619,
+      "delta_spectator_pct": -2.77,
+      "best_any_partner": "R10:B",
+      "best_any_synergy_pct": 0.72,
+      "best_any_ci95": [
+        -0.69,
+        2.13
+      ],
+      "n_decisions": 100,
+      "mu_pt": 1.169,
+      "tau_pt": 1.879,
+      "bascule_pct": 26.7,
+      "vlp_pt": 0.306,
+      "end_shift_pct": 3.3,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "M3:C": {
+      "delta_vs_etalon_pct": -0.77,
+      "ci95": [
+        -1.46,
+        -0.08
+      ],
+      "se_pct": 0.344,
+      "p_raw": 0.028618,
+      "p_bh": 0.0662,
+      "delta_t7_pct": -0.7,
+      "solo_pct": 59.87,
+      "cvar20_pct": 49.52,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.1,
+      "acts_per_game": 2.32,
+      "material_acts_per_game": 2.32,
+      "material_turns_per_game": 1.87,
+      "rooted_rate": 24.6,
+      "eveil_pct": 2.7,
+      "sommeil_pct": 1.4,
+      "delta_bga_pt": 0.268,
+      "bga_6j_p95": 6.429,
+      "delta_ops": 1.23,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "G15:A",
+      "synergy_2x2_pct": 0.82,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": -2.89,
+      "eco_games": 6400,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.03,
+      "eco_material_acts": 2.76,
+      "active_keep_pct": 76.3,
+      "eco_rooted_rate": 23.7,
+      "tve_profile_pct": 50.4,
+      "silent_agency_pct": 7.4,
+      "sa_samples": 258256,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 2.53,
+      "best_any_partner": "R2:B",
+      "best_any_synergy_pct": 1.19,
+      "best_any_ci95": [
+        0.51,
+        1.87
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R6:A": {
+      "delta_vs_etalon_pct": -0.02,
+      "ci95": [
+        -0.49,
+        0.44
+      ],
+      "se_pct": 0.231,
+      "p_raw": 0.917674,
+      "p_bh": 0.9302,
+      "delta_t7_pct": 0.23,
+      "solo_pct": 59.68,
+      "cvar20_pct": 49.63,
+      "built_rate": 100.0,
+      "mean_build_turn": 2.12,
+      "acts_per_game": 0.08,
+      "material_acts_per_game": 0.08,
+      "material_turns_per_game": 0.07,
+      "rooted_rate": 18.2,
+      "eveil_pct": 1.2,
+      "sommeil_pct": 0.8,
+      "delta_bga_pt": -0.047,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -3.16,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M4:A",
+      "synergy_2x2_pct": 0.29,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.11,
+      "eco_games": 9600,
+      "eco_built_rate": 97.5,
+      "eco_mean_build_turn": 2.16,
+      "eco_material_acts": 0.09,
+      "active_keep_pct": 75.2,
+      "eco_rooted_rate": 24.2,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.5,
+      "sa_samples": 354247,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 1.62,
+      "best_any_partner": "R10:A",
+      "best_any_synergy_pct": 1.26,
+      "best_any_ci95": [
+        0.37,
+        2.16
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R6:B": {
+      "delta_vs_etalon_pct": 0.02,
+      "ci95": [
+        -0.62,
+        0.67
+      ],
+      "se_pct": 0.323,
+      "p_raw": 0.947591,
+      "p_bh": 0.9476,
+      "delta_t7_pct": 0.35,
+      "solo_pct": 59.73,
+      "cvar20_pct": 49.36,
+      "built_rate": 100.0,
+      "mean_build_turn": 3.43,
+      "acts_per_game": 0.32,
+      "material_acts_per_game": 0.32,
+      "material_turns_per_game": 0.25,
+      "rooted_rate": 10.0,
+      "eveil_pct": 1.6,
+      "sommeil_pct": 0.2,
+      "delta_bga_pt": 0.119,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 1.05,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M4:A",
+      "synergy_2x2_pct": 0.3,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.11,
+      "eco_games": 9600,
+      "eco_built_rate": 92.0,
+      "eco_mean_build_turn": 3.71,
+      "eco_material_acts": 0.24,
+      "active_keep_pct": 86.1,
+      "eco_rooted_rate": 12.8,
+      "tve_profile_pct": 19.7,
+      "silent_agency_pct": 3.9,
+      "sa_samples": 237981,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -1.62,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "M4:A": {
+      "delta_vs_etalon_pct": -0.87,
+      "ci95": [
+        -1.26,
+        -0.49
+      ],
+      "se_pct": 0.192,
+      "p_raw": 2.5e-05,
+      "p_bh": 0.0001,
+      "delta_t7_pct": -0.95,
+      "solo_pct": 58.83,
+      "cvar20_pct": 47.41,
+      "built_rate": 100.0,
+      "mean_build_turn": 2.33,
+      "acts_per_game": 2.57,
+      "material_acts_per_game": 2.57,
+      "material_turns_per_game": 2.57,
+      "rooted_rate": 32.8,
+      "eveil_pct": 1.6,
+      "sommeil_pct": 5.7,
+      "delta_bga_pt": 0.018,
+      "bga_6j_p95": 6.0,
+      "delta_ops": -0.54,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R6:B",
+      "synergy_2x2_pct": 0.3,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.42,
+      "eco_games": 9600,
+      "eco_built_rate": 96.2,
+      "eco_mean_build_turn": 2.48,
+      "eco_material_acts": 2.29,
+      "active_keep_pct": 64.0,
+      "eco_rooted_rate": 34.6,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.4,
+      "sa_samples": 221316,
+      "bandeau_split": null,
+      "dom_pct": 47.0,
+      "tie_pct": 31.3,
+      "explicit_choice_samples": 21976,
+      "delta_spectator_pct": -7.7,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.142,
+      "tau_pt": 1.542,
+      "bascule_pct": 46.3,
+      "vlp_pt": 0.547,
+      "end_shift_pct": 2.3,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "M4:B": {
+      "delta_vs_etalon_pct": 1.06,
+      "ci95": [
+        0.54,
+        1.59
+      ],
+      "se_pct": 0.262,
+      "p_raw": 0.000144,
+      "p_bh": 0.0005,
+      "delta_t7_pct": -0.53,
+      "solo_pct": 60.77,
+      "cvar20_pct": 49.04,
+      "built_rate": 99.8,
+      "mean_build_turn": 2.87,
+      "acts_per_game": 0.27,
+      "material_acts_per_game": 0.27,
+      "material_turns_per_game": 0.27,
+      "rooted_rate": 63.1,
+      "eveil_pct": 1.8,
+      "sommeil_pct": 31.8,
+      "delta_bga_pt": 0.133,
+      "bga_6j_p95": 6.307,
+      "delta_ops": -18.21,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R6:B",
+      "synergy_2x2_pct": -0.52,
+      "games": 512,
+      "synergy_significant": true,
+      "delta_eco_pct": 0.42,
+      "eco_games": 9600,
+      "eco_built_rate": 92.6,
+      "eco_mean_build_turn": 2.91,
+      "eco_material_acts": 0.03,
+      "active_keep_pct": 42.4,
+      "eco_rooted_rate": 53.4,
+      "tve_profile_pct": 2.9,
+      "silent_agency_pct": 1.2,
+      "sa_samples": 152684,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 7.7,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R10:A": {
+      "delta_vs_etalon_pct": -0.19,
+      "ci95": [
+        -0.54,
+        0.17
+      ],
+      "se_pct": 0.176,
+      "p_raw": 0.294359,
+      "p_bh": 0.396,
+      "delta_t7_pct": -0.13,
+      "solo_pct": 61.22,
+      "cvar20_pct": 50.65,
+      "built_rate": 95.9,
+      "mean_build_turn": 4.45,
+      "acts_per_game": 1.1,
+      "material_acts_per_game": 1.1,
+      "material_turns_per_game": 1.1,
+      "rooted_rate": 17.8,
+      "eveil_pct": 2.1,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.331,
+      "bga_6j_p95": 6.461,
+      "delta_ops": 2.21,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M5:B",
+      "synergy_2x2_pct": 0.16,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -1.15,
+      "eco_games": 6400,
+      "eco_built_rate": 73.3,
+      "eco_mean_build_turn": 4.24,
+      "eco_material_acts": 0.56,
+      "active_keep_pct": 76.0,
+      "eco_rooted_rate": 17.6,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.1,
+      "sa_samples": 96302,
+      "bandeau_split": null,
+      "dom_pct": 65.4,
+      "tie_pct": 32.5,
+      "explicit_choice_samples": 10715,
+      "delta_spectator_pct": 4.87,
+      "best_any_partner": "R6:A",
+      "best_any_synergy_pct": 1.26,
+      "best_any_ci95": [
+        0.37,
+        2.16
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.283,
+      "tau_pt": 1.606,
+      "bascule_pct": 43.0,
+      "vlp_pt": 0.509,
+      "end_shift_pct": 2.2,
+      "choice_cls": "VRAI_DILEMME"
+    },
+    "R10:B": {
+      "delta_vs_etalon_pct": 0.69,
+      "ci95": [
+        0.34,
+        1.04
+      ],
+      "se_pct": 0.174,
+      "p_raw": 0.000189,
+      "p_bh": 0.0006,
+      "delta_t7_pct": 0.72,
+      "solo_pct": 62.1,
+      "cvar20_pct": 51.67,
+      "built_rate": 95.9,
+      "mean_build_turn": 4.45,
+      "acts_per_game": 1.38,
+      "material_acts_per_game": 1.38,
+      "material_turns_per_game": 1.38,
+      "rooted_rate": 1.8,
+      "eveil_pct": 3.1,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.033,
+      "bga_6j_p95": 6.064,
+      "delta_ops": 1.02,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M5:B",
+      "synergy_2x2_pct": 0.06,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.54,
+      "eco_games": 6400,
+      "eco_built_rate": 73.7,
+      "eco_mean_build_turn": 4.25,
+      "eco_material_acts": 0.97,
+      "active_keep_pct": 94.1,
+      "eco_rooted_rate": 4.3,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 2.2,
+      "sa_samples": 97431,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 1.08,
+      "best_any_partner": "R9:A",
+      "best_any_synergy_pct": 0.81,
+      "best_any_ci95": [
+        0.13,
+        1.49
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "R10:C": {
+      "delta_vs_etalon_pct": 0.4,
+      "ci95": [
+        -0.08,
+        0.89
+      ],
+      "se_pct": 0.242,
+      "p_raw": 0.09919,
+      "p_bh": 0.1646,
+      "delta_t7_pct": 0.47,
+      "solo_pct": 61.81,
+      "cvar20_pct": 51.55,
+      "built_rate": 98.0,
+      "mean_build_turn": 3.87,
+      "acts_per_game": 2.92,
+      "material_acts_per_game": 2.92,
+      "material_turns_per_game": 2.92,
+      "rooted_rate": 1.2,
+      "eveil_pct": 2.0,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": -0.016,
+      "bga_6j_p95": 6.0,
+      "delta_ops": -1.53,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "M5:B",
+      "synergy_2x2_pct": 0.19,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.61,
+      "eco_games": 6400,
+      "eco_built_rate": 82.8,
+      "eco_mean_build_turn": 3.49,
+      "eco_material_acts": 2.68,
+      "active_keep_pct": 90.4,
+      "eco_rooted_rate": 8.0,
+      "tve_profile_pct": 39.6,
+      "silent_agency_pct": 2.3,
+      "sa_samples": 143895,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": -5.95,
+      "best_any_partner": "G13:B",
+      "best_any_synergy_pct": 1.19,
+      "best_any_ci95": [
+        -0.21,
+        2.6
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    },
+    "M5:A": {
+      "delta_vs_etalon_pct": -0.05,
+      "ci95": [
+        -0.3,
+        0.2
+      ],
+      "se_pct": 0.125,
+      "p_raw": 0.665916,
+      "p_bh": 0.704,
+      "delta_t7_pct": -0.04,
+      "solo_pct": 61.35,
+      "cvar20_pct": 50.85,
+      "built_rate": 100.0,
+      "mean_build_turn": 2.02,
+      "acts_per_game": 0.48,
+      "material_acts_per_game": 0.48,
+      "material_turns_per_game": 0.48,
+      "rooted_rate": 62.7,
+      "eveil_pct": 2.3,
+      "sommeil_pct": 0.4,
+      "delta_bga_pt": 0.033,
+      "bga_6j_p95": 6.143,
+      "delta_ops": 0.69,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R10:C",
+      "synergy_2x2_pct": 0.12,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.27,
+      "eco_games": 6400,
+      "eco_built_rate": 98.6,
+      "eco_mean_build_turn": 2.19,
+      "eco_material_acts": 0.4,
+      "active_keep_pct": 43.3,
+      "eco_rooted_rate": 55.9,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 153703,
+      "bandeau_split": null,
+      "dom_pct": 68.2,
+      "tie_pct": 14.3,
+      "explicit_choice_samples": 9738,
+      "delta_spectator_pct": 2.42,
+      "best_any_partner": null,
+      "best_any_synergy_pct": null,
+      "best_any_ci95": null,
+      "n_decisions": 100,
+      "mu_pt": 0.688,
+      "tau_pt": 0.148,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 2.7,
+      "choice_cls": "EVIDENCE_TRIVIALE"
+    },
+    "M5:B": {
+      "delta_vs_etalon_pct": -0.8,
+      "ci95": [
+        -1.11,
+        -0.48
+      ],
+      "se_pct": 0.158,
+      "p_raw": 4e-06,
+      "p_bh": 0.0,
+      "delta_t7_pct": -0.77,
+      "solo_pct": 60.61,
+      "cvar20_pct": 50.34,
+      "built_rate": 100.0,
+      "mean_build_turn": 2.02,
+      "acts_per_game": 2.25,
+      "material_acts_per_game": 2.25,
+      "material_turns_per_game": 2.25,
+      "rooted_rate": 58.8,
+      "eveil_pct": 2.1,
+      "sommeil_pct": 0.4,
+      "delta_bga_pt": 0.164,
+      "bga_6j_p95": 6.286,
+      "delta_ops": 0.34,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R10:C",
+      "synergy_2x2_pct": 0.19,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": -0.48,
+      "eco_games": 6400,
+      "eco_built_rate": 98.7,
+      "eco_mean_build_turn": 2.2,
+      "eco_material_acts": 2.44,
+      "active_keep_pct": 46.6,
+      "eco_rooted_rate": 52.7,
+      "tve_profile_pct": null,
+      "silent_agency_pct": 0.6,
+      "sa_samples": 148657,
+      "bandeau_split": null,
+      "dom_pct": 37.9,
+      "tie_pct": 57.8,
+      "explicit_choice_samples": 25355,
+      "delta_spectator_pct": -8.03,
+      "best_any_partner": "M3:C",
+      "best_any_synergy_pct": 0.92,
+      "best_any_ci95": [
+        -0.15,
+        1.99
+      ],
+      "n_decisions": 100,
+      "mu_pt": 0.231,
+      "tau_pt": 0.665,
+      "bascule_pct": 36.4,
+      "vlp_pt": 0.166,
+      "end_shift_pct": 5.2,
+      "choice_cls": "CHOIX_NUANCE"
+    },
+    "M5:C": {
+      "delta_vs_etalon_pct": -0.23,
+      "ci95": [
+        -0.93,
+        0.48
+      ],
+      "se_pct": 0.354,
+      "p_raw": 0.522432,
+      "p_bh": 0.5858,
+      "delta_t7_pct": -0.2,
+      "solo_pct": 61.18,
+      "cvar20_pct": 50.55,
+      "built_rate": 100.0,
+      "mean_build_turn": 1.0,
+      "acts_per_game": 0.19,
+      "material_acts_per_game": 0.19,
+      "material_turns_per_game": 0.19,
+      "rooted_rate": 67.2,
+      "eveil_pct": 2.9,
+      "sommeil_pct": 0.0,
+      "delta_bga_pt": 0.124,
+      "bga_6j_p95": 6.143,
+      "delta_ops": -0.14,
+      "chiral_diff_pt": 0.0,
+      "best_partner_profile": "R10:A",
+      "synergy_2x2_pct": 0.15,
+      "games": 512,
+      "synergy_significant": false,
+      "delta_eco_pct": 0.21,
+      "eco_games": 6400,
+      "eco_built_rate": 100.0,
+      "eco_mean_build_turn": 1.05,
+      "eco_material_acts": 0.38,
+      "active_keep_pct": 40.0,
+      "eco_rooted_rate": 60.0,
+      "tve_profile_pct": 8.5,
+      "silent_agency_pct": 2.3,
+      "sa_samples": 215179,
+      "bandeau_split": null,
+      "dom_pct": null,
+      "tie_pct": null,
+      "explicit_choice_samples": 0,
+      "delta_spectator_pct": 5.61,
+      "best_any_partner": "M3:B",
+      "best_any_synergy_pct": 0.7,
+      "best_any_ci95": [
+        -0.24,
+        1.64
+      ],
+      "n_decisions": 0,
+      "mu_pt": 0.0,
+      "tau_pt": 0.0,
+      "bascule_pct": 0.0,
+      "vlp_pt": 0.0,
+      "end_shift_pct": 0.0,
+      "choice_cls": "AUTOMATIQUE_SILENCIEUX"
+    }
+  },
+  "frontiers": {
+    "1": {
+      "t0": "G1",
+      "t1": "G2",
+      "p0_ids": [
+        "A",
+        "B"
+      ],
+      "p1_ids": [
+        "A",
+        "B"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": 1.19,
+          "both_ci95": [
+            0.78,
+            1.6
+          ],
+          "synergy_2x2_raw_pct": 0.14,
+          "synergy_2x2_pct": 0.12,
+          "ci95": [
+            -0.26,
+            0.54
+          ],
+          "eb_ci95": [
+            -0.25,
+            0.49
+          ],
+          "both_pct": 60.66,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 2.3,
+          "delta_bga_pt": -0.084,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 0.71,
+          "both_ci95": [
+            0.36,
+            1.06
+          ],
+          "synergy_2x2_raw_pct": 0.12,
+          "synergy_2x2_pct": 0.11,
+          "ci95": [
+            -0.15,
+            0.4
+          ],
+          "eb_ci95": [
+            -0.15,
+            0.37
+          ],
+          "both_pct": 60.19,
+          "eveil_pct": 1.8,
+          "sommeil_pct": 2.0,
+          "delta_bga_pt": -0.088,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": 2.86,
+          "both_ci95": [
+            2.41,
+            3.31
+          ],
+          "synergy_2x2_raw_pct": 0.04,
+          "synergy_2x2_pct": 0.04,
+          "ci95": [
+            -0.26,
+            0.33
+          ],
+          "eb_ci95": [
+            -0.25,
+            0.32
+          ],
+          "both_pct": 62.34,
+          "eveil_pct": 6.6,
+          "sommeil_pct": 2.3,
+          "delta_bga_pt": 0.097,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": 2.28,
+          "both_ci95": [
+            1.81,
+            2.75
+          ],
+          "synergy_2x2_raw_pct": -0.09,
+          "synergy_2x2_pct": -0.09,
+          "ci95": [
+            -0.32,
+            0.14
+          ],
+          "eb_ci95": [
+            -0.3,
+            0.13
+          ],
+          "both_pct": 61.75,
+          "eveil_pct": 7.0,
+          "sommeil_pct": 2.0,
+          "delta_bga_pt": 0.094,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "2": {
+      "t0": "G3",
+      "t1": "G4",
+      "p0_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "p1_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": -0.18,
+          "both_ci95": [
+            -0.82,
+            0.45
+          ],
+          "synergy_2x2_raw_pct": 0.74,
+          "synergy_2x2_pct": 0.51,
+          "ci95": [
+            0.09,
+            1.39
+          ],
+          "eb_ci95": [
+            -0.03,
+            1.05
+          ],
+          "both_pct": 59.75,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 1.0,
+          "delta_bga_pt": 0.389,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": -0.15,
+          "both_ci95": [
+            -0.83,
+            0.53
+          ],
+          "synergy_2x2_raw_pct": 0.46,
+          "synergy_2x2_pct": 0.3,
+          "ci95": [
+            -0.24,
+            1.16
+          ],
+          "eb_ci95": [
+            -0.26,
+            0.87
+          ],
+          "both_pct": 59.78,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 1.0,
+          "delta_bga_pt": 0.204,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|C": {
+          "delta_both_pct": -0.86,
+          "both_ci95": [
+            -1.41,
+            -0.31
+          ],
+          "synergy_2x2_raw_pct": 0.22,
+          "synergy_2x2_pct": 0.19,
+          "ci95": [
+            -0.15,
+            0.59
+          ],
+          "eb_ci95": [
+            -0.16,
+            0.54
+          ],
+          "both_pct": 59.07,
+          "eveil_pct": 3.1,
+          "sommeil_pct": 2.1,
+          "delta_bga_pt": 0.403,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -0.12,
+          "both_ci95": [
+            -0.71,
+            0.47
+          ],
+          "synergy_2x2_raw_pct": 0.58,
+          "synergy_2x2_pct": 0.43,
+          "ci95": [
+            -0.0,
+            1.15
+          ],
+          "eb_ci95": [
+            -0.07,
+            0.92
+          ],
+          "both_pct": 59.81,
+          "eveil_pct": 1.8,
+          "sommeil_pct": 0.8,
+          "delta_bga_pt": 0.231,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": 0.08,
+          "both_ci95": [
+            -0.55,
+            0.71
+          ],
+          "synergy_2x2_raw_pct": 0.46,
+          "synergy_2x2_pct": 0.34,
+          "ci95": [
+            -0.12,
+            1.04
+          ],
+          "eb_ci95": [
+            -0.16,
+            0.84
+          ],
+          "both_pct": 60.01,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 0.8,
+          "delta_bga_pt": 0.072,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|C": {
+          "delta_both_pct": -0.57,
+          "both_ci95": [
+            -1.06,
+            -0.08
+          ],
+          "synergy_2x2_raw_pct": 0.29,
+          "synergy_2x2_pct": 0.25,
+          "ci95": [
+            -0.08,
+            0.66
+          ],
+          "eb_ci95": [
+            -0.09,
+            0.6
+          ],
+          "both_pct": 59.36,
+          "eveil_pct": 3.3,
+          "sommeil_pct": 1.8,
+          "delta_bga_pt": 0.172,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|A": {
+          "delta_both_pct": 0.57,
+          "both_ci95": [
+            -0.08,
+            1.21
+          ],
+          "synergy_2x2_raw_pct": 1.09,
+          "synergy_2x2_pct": 0.83,
+          "ci95": [
+            0.54,
+            1.64
+          ],
+          "eb_ci95": [
+            0.35,
+            1.3
+          ],
+          "both_pct": 60.5,
+          "eveil_pct": 2.3,
+          "sommeil_pct": 0.6,
+          "delta_bga_pt": 0.526,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|B": {
+          "delta_both_pct": 0.86,
+          "both_ci95": [
+            0.24,
+            1.48
+          ],
+          "synergy_2x2_raw_pct": 1.07,
+          "synergy_2x2_pct": 0.78,
+          "ci95": [
+            0.48,
+            1.66
+          ],
+          "eb_ci95": [
+            0.27,
+            1.28
+          ],
+          "both_pct": 60.79,
+          "eveil_pct": 2.9,
+          "sommeil_pct": 1.0,
+          "delta_bga_pt": 0.344,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|C": {
+          "delta_both_pct": -0.21,
+          "both_ci95": [
+            -0.65,
+            0.24
+          ],
+          "synergy_2x2_raw_pct": 0.47,
+          "synergy_2x2_pct": 0.4,
+          "ci95": [
+            0.07,
+            0.88
+          ],
+          "eb_ci95": [
+            0.02,
+            0.78
+          ],
+          "both_pct": 59.72,
+          "eveil_pct": 1.6,
+          "sommeil_pct": 1.8,
+          "delta_bga_pt": 0.668,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "3": {
+      "t0": "G5",
+      "t1": "G6",
+      "p0_ids": [
+        "A",
+        "B"
+      ],
+      "p1_ids": [
+        "A",
+        "B"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": -1.41,
+          "both_ci95": [
+            -1.94,
+            -0.88
+          ],
+          "synergy_2x2_raw_pct": 0.14,
+          "synergy_2x2_pct": 0.12,
+          "ci95": [
+            -0.2,
+            0.48
+          ],
+          "eb_ci95": [
+            -0.2,
+            0.45
+          ],
+          "both_pct": 57.62,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 0.2,
+          "delta_bga_pt": 0.3,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 2.5,
+          "both_ci95": [
+            1.77,
+            3.22
+          ],
+          "synergy_2x2_raw_pct": 0.85,
+          "synergy_2x2_pct": 0.66,
+          "ci95": [
+            0.33,
+            1.36
+          ],
+          "eb_ci95": [
+            0.21,
+            1.12
+          ],
+          "both_pct": 61.53,
+          "eveil_pct": 2.7,
+          "sommeil_pct": 0.8,
+          "delta_bga_pt": 0.321,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -0.25,
+          "both_ci95": [
+            -0.74,
+            0.25
+          ],
+          "synergy_2x2_raw_pct": 0.24,
+          "synergy_2x2_pct": 0.2,
+          "ci95": [
+            -0.23,
+            0.7
+          ],
+          "eb_ci95": [
+            -0.22,
+            0.61
+          ],
+          "both_pct": 58.78,
+          "eveil_pct": 1.6,
+          "sommeil_pct": 1.0,
+          "delta_bga_pt": 0.36,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": 3.24,
+          "both_ci95": [
+            2.41,
+            4.06
+          ],
+          "synergy_2x2_raw_pct": 0.52,
+          "synergy_2x2_pct": 0.39,
+          "ci95": [
+            -0.05,
+            1.09
+          ],
+          "eb_ci95": [
+            -0.1,
+            0.88
+          ],
+          "both_pct": 62.27,
+          "eveil_pct": 2.1,
+          "sommeil_pct": 1.0,
+          "delta_bga_pt": 0.386,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "4": {
+      "t0": "G7",
+      "t1": "R3",
+      "p0_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "p1_ids": [
+        "A",
+        "B"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": -3.37,
+          "both_ci95": [
+            -4.21,
+            -2.53
+          ],
+          "synergy_2x2_raw_pct": 0.24,
+          "synergy_2x2_pct": 0.17,
+          "ci95": [
+            -0.39,
+            0.87
+          ],
+          "eb_ci95": [
+            -0.36,
+            0.7
+          ],
+          "both_pct": 56.06,
+          "eveil_pct": 0.8,
+          "sommeil_pct": 0.4,
+          "delta_bga_pt": -0.407,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": -1.52,
+          "both_ci95": [
+            -2.23,
+            -0.81
+          ],
+          "synergy_2x2_raw_pct": 0.14,
+          "synergy_2x2_pct": 0.09,
+          "ci95": [
+            -0.61,
+            0.89
+          ],
+          "eb_ci95": [
+            -0.51,
+            0.68
+          ],
+          "both_pct": 57.91,
+          "eveil_pct": 3.3,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.596,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -3.14,
+          "both_ci95": [
+            -3.92,
+            -2.35
+          ],
+          "synergy_2x2_raw_pct": -0.18,
+          "synergy_2x2_pct": -0.13,
+          "ci95": [
+            -0.75,
+            0.39
+          ],
+          "eb_ci95": [
+            -0.63,
+            0.36
+          ],
+          "both_pct": 56.29,
+          "eveil_pct": 0.6,
+          "sommeil_pct": 0.2,
+          "delta_bga_pt": 0.073,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": -0.51,
+          "both_ci95": [
+            -1.24,
+            0.22
+          ],
+          "synergy_2x2_raw_pct": 0.49,
+          "synergy_2x2_pct": 0.38,
+          "ci95": [
+            -0.03,
+            1.01
+          ],
+          "eb_ci95": [
+            -0.08,
+            0.84
+          ],
+          "both_pct": 58.92,
+          "eveil_pct": 2.9,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 1.336,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|A": {
+          "delta_both_pct": -0.66,
+          "both_ci95": [
+            -1.49,
+            0.17
+          ],
+          "synergy_2x2_raw_pct": 0.25,
+          "synergy_2x2_pct": 0.18,
+          "ci95": [
+            -0.38,
+            0.88
+          ],
+          "eb_ci95": [
+            -0.35,
+            0.7
+          ],
+          "both_pct": 58.77,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 27.3,
+          "delta_bga_pt": 0.254,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|B": {
+          "delta_both_pct": 1.2,
+          "both_ci95": [
+            0.52,
+            1.88
+          ],
+          "synergy_2x2_raw_pct": 0.16,
+          "synergy_2x2_pct": 0.11,
+          "ci95": [
+            -0.52,
+            0.84
+          ],
+          "eb_ci95": [
+            -0.45,
+            0.66
+          ],
+          "both_pct": 60.63,
+          "eveil_pct": 3.7,
+          "sommeil_pct": 9.6,
+          "delta_bga_pt": 1.523,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "5": {
+      "t0": "G8",
+      "t1": "R7",
+      "p0_ids": [
+        "A",
+        "B"
+      ],
+      "p1_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": -0.8,
+          "both_ci95": [
+            -1.35,
+            -0.25
+          ],
+          "synergy_2x2_raw_pct": -0.38,
+          "synergy_2x2_pct": -0.21,
+          "ci95": [
+            -1.26,
+            0.49
+          ],
+          "eb_ci95": [
+            -0.86,
+            0.44
+          ],
+          "both_pct": 58.62,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.308,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 0.17,
+          "both_ci95": [
+            -0.53,
+            0.87
+          ],
+          "synergy_2x2_raw_pct": -0.02,
+          "synergy_2x2_pct": -0.02,
+          "ci95": [
+            -0.29,
+            0.24
+          ],
+          "eb_ci95": [
+            -0.27,
+            0.24
+          ],
+          "both_pct": 59.58,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.158,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|C": {
+          "delta_both_pct": 0.13,
+          "both_ci95": [
+            -0.58,
+            0.84
+          ],
+          "synergy_2x2_raw_pct": -0.05,
+          "synergy_2x2_pct": -0.05,
+          "ci95": [
+            -0.28,
+            0.17
+          ],
+          "eb_ci95": [
+            -0.26,
+            0.17
+          ],
+          "both_pct": 59.55,
+          "eveil_pct": 1.2,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.162,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": 1.5,
+          "both_ci95": [
+            0.69,
+            2.31
+          ],
+          "synergy_2x2_raw_pct": -0.4,
+          "synergy_2x2_pct": -0.33,
+          "ci95": [
+            -0.84,
+            0.05
+          ],
+          "eb_ci95": [
+            -0.73,
+            0.07
+          ],
+          "both_pct": 60.92,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.016,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": 2.42,
+          "both_ci95": [
+            1.96,
+            2.88
+          ],
+          "synergy_2x2_raw_pct": -0.08,
+          "synergy_2x2_pct": -0.08,
+          "ci95": [
+            -0.31,
+            0.16
+          ],
+          "eb_ci95": [
+            -0.31,
+            0.15
+          ],
+          "both_pct": 61.84,
+          "eveil_pct": 2.1,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.074,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|C": {
+          "delta_both_pct": 2.4,
+          "both_ci95": [
+            1.95,
+            2.86
+          ],
+          "synergy_2x2_raw_pct": -0.09,
+          "synergy_2x2_pct": -0.08,
+          "ci95": [
+            -0.34,
+            0.16
+          ],
+          "eb_ci95": [
+            -0.32,
+            0.15
+          ],
+          "both_pct": 61.82,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.069,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "6": {
+      "t0": "G9",
+      "t1": "R4",
+      "p0_ids": [
+        "A",
+        "B"
+      ],
+      "p1_ids": [
+        "A",
+        "B"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": 4.79,
+          "both_ci95": [
+            4.09,
+            5.5
+          ],
+          "synergy_2x2_raw_pct": -2.22,
+          "synergy_2x2_pct": -1.25,
+          "ci95": [
+            -3.07,
+            -1.37
+          ],
+          "eb_ci95": [
+            -1.89,
+            -0.61
+          ],
+          "both_pct": 64.07,
+          "eveil_pct": 1.2,
+          "sommeil_pct": 0.2,
+          "delta_bga_pt": 0.198,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 2.89,
+          "both_ci95": [
+            2.2,
+            3.59
+          ],
+          "synergy_2x2_raw_pct": -1.44,
+          "synergy_2x2_pct": -0.86,
+          "ci95": [
+            -2.23,
+            -0.65
+          ],
+          "eb_ci95": [
+            -1.48,
+            -0.25
+          ],
+          "both_pct": 62.17,
+          "eveil_pct": 2.3,
+          "sommeil_pct": 0.2,
+          "delta_bga_pt": 0.173,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": 3.41,
+          "both_ci95": [
+            2.7,
+            4.13
+          ],
+          "synergy_2x2_raw_pct": -1.15,
+          "synergy_2x2_pct": -0.67,
+          "ci95": [
+            -1.98,
+            -0.33
+          ],
+          "eb_ci95": [
+            -1.29,
+            -0.04
+          ],
+          "both_pct": 62.69,
+          "eveil_pct": 1.2,
+          "sommeil_pct": 2.5,
+          "delta_bga_pt": 0.109,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": 0.49,
+          "both_ci95": [
+            -0.21,
+            1.19
+          ],
+          "synergy_2x2_raw_pct": -1.4,
+          "synergy_2x2_pct": -0.92,
+          "ci95": [
+            -2.1,
+            -0.7
+          ],
+          "eb_ci95": [
+            -1.48,
+            -0.35
+          ],
+          "both_pct": 59.77,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 3.3,
+          "delta_bga_pt": 0.095,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "7": {
+      "t0": "G10",
+      "t1": "R8",
+      "p0_ids": [
+        "A",
+        "B"
+      ],
+      "p1_ids": [
+        "A",
+        "B"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": 4.66,
+          "both_ci95": [
+            3.92,
+            5.4
+          ],
+          "synergy_2x2_raw_pct": -0.04,
+          "synergy_2x2_pct": -0.03,
+          "ci95": [
+            -0.42,
+            0.33
+          ],
+          "eb_ci95": [
+            -0.38,
+            0.31
+          ],
+          "both_pct": 64.44,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.299,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 4.58,
+          "both_ci95": [
+            3.86,
+            5.3
+          ],
+          "synergy_2x2_raw_pct": -0.21,
+          "synergy_2x2_pct": -0.19,
+          "ci95": [
+            -0.52,
+            0.11
+          ],
+          "eb_ci95": [
+            -0.49,
+            0.11
+          ],
+          "both_pct": 64.36,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.46,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -0.13,
+          "both_ci95": [
+            -0.55,
+            0.3
+          ],
+          "synergy_2x2_raw_pct": -0.13,
+          "synergy_2x2_pct": -0.12,
+          "ci95": [
+            -0.4,
+            0.14
+          ],
+          "eb_ci95": [
+            -0.38,
+            0.14
+          ],
+          "both_pct": 59.66,
+          "eveil_pct": 2.1,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.114,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": -0.06,
+          "both_ci95": [
+            -0.49,
+            0.38
+          ],
+          "synergy_2x2_raw_pct": -0.14,
+          "synergy_2x2_pct": -0.13,
+          "ci95": [
+            -0.38,
+            0.09
+          ],
+          "eb_ci95": [
+            -0.36,
+            0.1
+          ],
+          "both_pct": 59.72,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.261,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "8": {
+      "t0": "G11",
+      "t1": "R5",
+      "p0_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "p1_ids": [
+        "A",
+        "B"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": -2.45,
+          "both_ci95": [
+            -2.94,
+            -1.97
+          ],
+          "synergy_2x2_raw_pct": 0.04,
+          "synergy_2x2_pct": 0.04,
+          "ci95": [
+            -0.13,
+            0.22
+          ],
+          "eb_ci95": [
+            -0.13,
+            0.21
+          ],
+          "both_pct": 55.79,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 9.8,
+          "delta_bga_pt": 0.07,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 0.84,
+          "both_ci95": [
+            0.39,
+            1.28
+          ],
+          "synergy_2x2_raw_pct": 0.11,
+          "synergy_2x2_pct": 0.11,
+          "ci95": [
+            0.03,
+            0.2
+          ],
+          "eb_ci95": [
+            0.02,
+            0.2
+          ],
+          "both_pct": 59.08,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.162,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -2.03,
+          "both_ci95": [
+            -2.77,
+            -1.3
+          ],
+          "synergy_2x2_raw_pct": -0.29,
+          "synergy_2x2_pct": -0.21,
+          "ci95": [
+            -0.88,
+            0.31
+          ],
+          "eb_ci95": [
+            -0.72,
+            0.3
+          ],
+          "both_pct": 56.21,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 11.1,
+          "delta_bga_pt": 0.209,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": 1.28,
+          "both_ci95": [
+            0.63,
+            1.92
+          ],
+          "synergy_2x2_raw_pct": -0.2,
+          "synergy_2x2_pct": -0.16,
+          "ci95": [
+            -0.64,
+            0.25
+          ],
+          "eb_ci95": [
+            -0.57,
+            0.24
+          ],
+          "both_pct": 59.52,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.241,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|A": {
+          "delta_both_pct": -3.39,
+          "both_ci95": [
+            -4.03,
+            -2.75
+          ],
+          "synergy_2x2_raw_pct": -0.32,
+          "synergy_2x2_pct": -0.22,
+          "ci95": [
+            -0.96,
+            0.32
+          ],
+          "eb_ci95": [
+            -0.76,
+            0.31
+          ],
+          "both_pct": 54.85,
+          "eveil_pct": 0.2,
+          "sommeil_pct": 16.8,
+          "delta_bga_pt": -0.166,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|B": {
+          "delta_both_pct": -0.28,
+          "both_ci95": [
+            -0.92,
+            0.36
+          ],
+          "synergy_2x2_raw_pct": -0.42,
+          "synergy_2x2_pct": -0.3,
+          "ci95": [
+            -1.04,
+            0.2
+          ],
+          "eb_ci95": [
+            -0.82,
+            0.22
+          ],
+          "both_pct": 57.97,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.082,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "9": {
+      "t0": "G12",
+      "t1": "R9",
+      "p0_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "p1_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": 4.63,
+          "both_ci95": [
+            4.07,
+            5.2
+          ],
+          "synergy_2x2_raw_pct": -0.03,
+          "synergy_2x2_pct": -0.03,
+          "ci95": [
+            -0.2,
+            0.14
+          ],
+          "eb_ci95": [
+            -0.2,
+            0.14
+          ],
+          "both_pct": 64.87,
+          "eveil_pct": 5.5,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.087,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 4.65,
+          "both_ci95": [
+            4.09,
+            5.21
+          ],
+          "synergy_2x2_raw_pct": -0.07,
+          "synergy_2x2_pct": -0.07,
+          "ci95": [
+            -0.26,
+            0.11
+          ],
+          "eb_ci95": [
+            -0.25,
+            0.12
+          ],
+          "both_pct": 64.89,
+          "eveil_pct": 5.5,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.127,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|C": {
+          "delta_both_pct": 4.4,
+          "both_ci95": [
+            3.67,
+            5.13
+          ],
+          "synergy_2x2_raw_pct": 0.09,
+          "synergy_2x2_pct": 0.07,
+          "ci95": [
+            -0.49,
+            0.67
+          ],
+          "eb_ci95": [
+            -0.43,
+            0.56
+          ],
+          "both_pct": 64.64,
+          "eveil_pct": 2.9,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.21,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -0.68,
+          "both_ci95": [
+            -1.16,
+            -0.2
+          ],
+          "synergy_2x2_raw_pct": 0.07,
+          "synergy_2x2_pct": 0.07,
+          "ci95": [
+            -0.07,
+            0.22
+          ],
+          "eb_ci95": [
+            -0.07,
+            0.21
+          ],
+          "both_pct": 59.55,
+          "eveil_pct": 1.6,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.004,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": -0.64,
+          "both_ci95": [
+            -1.13,
+            -0.16
+          ],
+          "synergy_2x2_raw_pct": 0.05,
+          "synergy_2x2_pct": 0.05,
+          "ci95": [
+            -0.1,
+            0.19
+          ],
+          "eb_ci95": [
+            -0.1,
+            0.19
+          ],
+          "both_pct": 59.59,
+          "eveil_pct": 2.1,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.033,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|C": {
+          "delta_both_pct": -0.8,
+          "both_ci95": [
+            -1.51,
+            -0.08
+          ],
+          "synergy_2x2_raw_pct": 0.31,
+          "synergy_2x2_pct": 0.24,
+          "ci95": [
+            -0.22,
+            0.84
+          ],
+          "eb_ci95": [
+            -0.22,
+            0.7
+          ],
+          "both_pct": 59.44,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": -0.15,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|A": {
+          "delta_both_pct": 2.58,
+          "both_ci95": [
+            1.79,
+            3.37
+          ],
+          "synergy_2x2_raw_pct": -0.18,
+          "synergy_2x2_pct": -0.17,
+          "ci95": [
+            -0.44,
+            0.08
+          ],
+          "eb_ci95": [
+            -0.42,
+            0.08
+          ],
+          "both_pct": 62.82,
+          "eveil_pct": 2.1,
+          "sommeil_pct": 19.9,
+          "delta_bga_pt": 0.58,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|B": {
+          "delta_both_pct": 2.55,
+          "both_ci95": [
+            1.8,
+            3.3
+          ],
+          "synergy_2x2_raw_pct": -0.28,
+          "synergy_2x2_pct": -0.26,
+          "ci95": [
+            -0.55,
+            -0.01
+          ],
+          "eb_ci95": [
+            -0.52,
+            -0.0
+          ],
+          "both_pct": 62.79,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 17.8,
+          "delta_bga_pt": 0.459,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|C": {
+          "delta_both_pct": 2.29,
+          "both_ci95": [
+            1.43,
+            3.15
+          ],
+          "synergy_2x2_raw_pct": -0.12,
+          "synergy_2x2_pct": -0.08,
+          "ci95": [
+            -0.87,
+            0.62
+          ],
+          "eb_ci95": [
+            -0.67,
+            0.52
+          ],
+          "both_pct": 62.52,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 10.4,
+          "delta_bga_pt": 0.216,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "10": {
+      "t0": "R1",
+      "t1": "R2",
+      "p0_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "p1_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": 1.0,
+          "both_ci95": [
+            0.42,
+            1.58
+          ],
+          "synergy_2x2_raw_pct": 0.07,
+          "synergy_2x2_pct": 0.07,
+          "ci95": [
+            -0.16,
+            0.3
+          ],
+          "eb_ci95": [
+            -0.16,
+            0.29
+          ],
+          "both_pct": 59.93,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 0.6,
+          "delta_bga_pt": 0.041,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 0.92,
+          "both_ci95": [
+            0.33,
+            1.52
+          ],
+          "synergy_2x2_raw_pct": 0.09,
+          "synergy_2x2_pct": 0.08,
+          "ci95": [
+            -0.17,
+            0.35
+          ],
+          "eb_ci95": [
+            -0.17,
+            0.33
+          ],
+          "both_pct": 59.85,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 0.2,
+          "delta_bga_pt": 0.032,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|C": {
+          "delta_both_pct": 1.08,
+          "both_ci95": [
+            0.49,
+            1.67
+          ],
+          "synergy_2x2_raw_pct": 0.06,
+          "synergy_2x2_pct": 0.05,
+          "ci95": [
+            -0.25,
+            0.37
+          ],
+          "eb_ci95": [
+            -0.24,
+            0.35
+          ],
+          "both_pct": 60.01,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 0.6,
+          "delta_bga_pt": 0.027,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -0.16,
+          "both_ci95": [
+            -0.47,
+            0.14
+          ],
+          "synergy_2x2_raw_pct": 0.01,
+          "synergy_2x2_pct": 0.01,
+          "ci95": [
+            -0.08,
+            0.09
+          ],
+          "eb_ci95": [
+            -0.07,
+            0.09
+          ],
+          "both_pct": 58.76,
+          "eveil_pct": 0.8,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.062,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": -0.18,
+          "both_ci95": [
+            -0.53,
+            0.16
+          ],
+          "synergy_2x2_raw_pct": 0.09,
+          "synergy_2x2_pct": 0.09,
+          "ci95": [
+            -0.03,
+            0.21
+          ],
+          "eb_ci95": [
+            -0.03,
+            0.21
+          ],
+          "both_pct": 58.74,
+          "eveil_pct": 0.4,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.039,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|C": {
+          "delta_both_pct": -0.08,
+          "both_ci95": [
+            -0.41,
+            0.25
+          ],
+          "synergy_2x2_raw_pct": -0.0,
+          "synergy_2x2_pct": 0.0,
+          "ci95": [
+            -0.18,
+            0.17
+          ],
+          "eb_ci95": [
+            0.0,
+            0.0
+          ],
+          "both_pct": 58.84,
+          "eveil_pct": 0.6,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.052,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|A": {
+          "delta_both_pct": 3.74,
+          "both_ci95": [
+            3.1,
+            4.39
+          ],
+          "synergy_2x2_raw_pct": 0.06,
+          "synergy_2x2_pct": 0.06,
+          "ci95": [
+            -0.16,
+            0.28
+          ],
+          "eb_ci95": [
+            -0.16,
+            0.27
+          ],
+          "both_pct": 62.66,
+          "eveil_pct": 3.1,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.335,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|B": {
+          "delta_both_pct": 3.71,
+          "both_ci95": [
+            3.08,
+            4.34
+          ],
+          "synergy_2x2_raw_pct": 0.13,
+          "synergy_2x2_pct": 0.12,
+          "ci95": [
+            -0.17,
+            0.43
+          ],
+          "eb_ci95": [
+            -0.17,
+            0.41
+          ],
+          "both_pct": 62.63,
+          "eveil_pct": 3.3,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.332,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|C": {
+          "delta_both_pct": 4.11,
+          "both_ci95": [
+            3.45,
+            4.76
+          ],
+          "synergy_2x2_raw_pct": 0.33,
+          "synergy_2x2_pct": 0.3,
+          "ci95": [
+            0.02,
+            0.65
+          ],
+          "eb_ci95": [
+            0.0,
+            0.6
+          ],
+          "both_pct": 63.03,
+          "eveil_pct": 4.3,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.38,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "11": {
+      "t0": "G13",
+      "t1": "M1",
+      "p0_ids": [
+        "A",
+        "B"
+      ],
+      "p1_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": 0.13,
+          "both_ci95": [
+            -0.56,
+            0.82
+          ],
+          "synergy_2x2_raw_pct": 0.15,
+          "synergy_2x2_pct": 0.1,
+          "ci95": [
+            -0.52,
+            0.82
+          ],
+          "eb_ci95": [
+            -0.45,
+            0.65
+          ],
+          "both_pct": 60.84,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 1.0,
+          "delta_bga_pt": 0.58,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": 0.89,
+          "both_ci95": [
+            0.19,
+            1.6
+          ],
+          "synergy_2x2_raw_pct": 0.62,
+          "synergy_2x2_pct": 0.45,
+          "ci95": [
+            0.02,
+            1.22
+          ],
+          "eb_ci95": [
+            -0.06,
+            0.96
+          ],
+          "both_pct": 61.6,
+          "eveil_pct": 3.7,
+          "sommeil_pct": 1.0,
+          "delta_bga_pt": 0.762,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|C": {
+          "delta_both_pct": -1.02,
+          "both_ci95": [
+            -1.54,
+            -0.5
+          ],
+          "synergy_2x2_raw_pct": -0.35,
+          "synergy_2x2_pct": -0.26,
+          "ci95": [
+            -0.91,
+            0.21
+          ],
+          "eb_ci95": [
+            -0.75,
+            0.22
+          ],
+          "both_pct": 59.69,
+          "eveil_pct": 2.9,
+          "sommeil_pct": 2.1,
+          "delta_bga_pt": 0.261,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -0.21,
+          "both_ci95": [
+            -0.93,
+            0.51
+          ],
+          "synergy_2x2_raw_pct": -0.23,
+          "synergy_2x2_pct": -0.13,
+          "ci95": [
+            -1.06,
+            0.59
+          ],
+          "eb_ci95": [
+            -0.76,
+            0.49
+          ],
+          "both_pct": 60.5,
+          "eveil_pct": 1.6,
+          "sommeil_pct": 4.5,
+          "delta_bga_pt": 0.144,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": 0.16,
+          "both_ci95": [
+            -0.59,
+            0.9
+          ],
+          "synergy_2x2_raw_pct": -0.16,
+          "synergy_2x2_pct": -0.09,
+          "ci95": [
+            -0.99,
+            0.66
+          ],
+          "eb_ci95": [
+            -0.72,
+            0.54
+          ],
+          "both_pct": 60.87,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 3.1,
+          "delta_bga_pt": 0.37,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|C": {
+          "delta_both_pct": -0.8,
+          "both_ci95": [
+            -1.46,
+            -0.14
+          ],
+          "synergy_2x2_raw_pct": -0.17,
+          "synergy_2x2_pct": -0.12,
+          "ci95": [
+            -0.83,
+            0.49
+          ],
+          "eb_ci95": [
+            -0.66,
+            0.43
+          ],
+          "both_pct": 59.91,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 4.5,
+          "delta_bga_pt": 0.165,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "12": {
+      "t0": "G14",
+      "t1": "M2",
+      "p0_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "p1_ids": [
+        "A",
+        "B"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": -1.72,
+          "both_ci95": [
+            -2.66,
+            -0.78
+          ],
+          "synergy_2x2_raw_pct": -0.52,
+          "synergy_2x2_pct": -0.28,
+          "ci95": [
+            -1.41,
+            0.37
+          ],
+          "eb_ci95": [
+            -0.94,
+            0.37
+          ],
+          "both_pct": 58.26,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 0.4,
+          "delta_bga_pt": 0.487,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": -1.51,
+          "both_ci95": [
+            -2.35,
+            -0.67
+          ],
+          "synergy_2x2_raw_pct": 0.15,
+          "synergy_2x2_pct": 0.12,
+          "ci95": [
+            -0.3,
+            0.59
+          ],
+          "eb_ci95": [
+            -0.28,
+            0.53
+          ],
+          "both_pct": 58.47,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 4.5,
+          "delta_bga_pt": 0.662,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": 1.0,
+          "both_ci95": [
+            0.26,
+            1.75
+          ],
+          "synergy_2x2_raw_pct": 1.17,
+          "synergy_2x2_pct": 0.7,
+          "ci95": [
+            0.39,
+            1.96
+          ],
+          "eb_ci95": [
+            0.09,
+            1.31
+          ],
+          "both_pct": 60.98,
+          "eveil_pct": 2.3,
+          "sommeil_pct": 0.8,
+          "delta_bga_pt": -0.22,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": -0.23,
+          "both_ci95": [
+            -0.96,
+            0.5
+          ],
+          "synergy_2x2_raw_pct": 0.39,
+          "synergy_2x2_pct": 0.33,
+          "ci95": [
+            -0.04,
+            0.83
+          ],
+          "eb_ci95": [
+            -0.07,
+            0.72
+          ],
+          "both_pct": 59.75,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 2.7,
+          "delta_bga_pt": 0.017,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|A": {
+          "delta_both_pct": -0.09,
+          "both_ci95": [
+            -0.82,
+            0.63
+          ],
+          "synergy_2x2_raw_pct": 0.4,
+          "synergy_2x2_pct": 0.26,
+          "ci95": [
+            -0.3,
+            1.1
+          ],
+          "eb_ci95": [
+            -0.31,
+            0.83
+          ],
+          "both_pct": 59.89,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 0.6,
+          "delta_bga_pt": 0.143,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|B": {
+          "delta_both_pct": -0.82,
+          "both_ci95": [
+            -1.32,
+            -0.32
+          ],
+          "synergy_2x2_raw_pct": 0.13,
+          "synergy_2x2_pct": 0.11,
+          "ci95": [
+            -0.28,
+            0.54
+          ],
+          "eb_ci95": [
+            -0.27,
+            0.49
+          ],
+          "both_pct": 59.16,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 2.9,
+          "delta_bga_pt": -0.019,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "13": {
+      "t0": "G15",
+      "t1": "M3",
+      "p0_ids": [
+        "A",
+        "B"
+      ],
+      "p1_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": 2.74,
+          "both_ci95": [
+            2.04,
+            3.45
+          ],
+          "synergy_2x2_raw_pct": 1.56,
+          "synergy_2x2_pct": 1.11,
+          "ci95": [
+            0.94,
+            2.18
+          ],
+          "eb_ci95": [
+            0.59,
+            1.63
+          ],
+          "both_pct": 63.39,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 0.8,
+          "delta_bga_pt": 0.257,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": -1.64,
+          "both_ci95": [
+            -2.24,
+            -1.04
+          ],
+          "synergy_2x2_raw_pct": 0.06,
+          "synergy_2x2_pct": 0.05,
+          "ci95": [
+            -0.43,
+            0.56
+          ],
+          "eb_ci95": [
+            -0.39,
+            0.49
+          ],
+          "both_pct": 59.0,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 2.1,
+          "delta_bga_pt": -0.078,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|C": {
+          "delta_both_pct": -1.3,
+          "both_ci95": [
+            -1.98,
+            -0.62
+          ],
+          "synergy_2x2_raw_pct": 1.12,
+          "synergy_2x2_pct": 0.82,
+          "ci95": [
+            0.54,
+            1.7
+          ],
+          "eb_ci95": [
+            0.32,
+            1.32
+          ],
+          "both_pct": 59.34,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 1.4,
+          "delta_bga_pt": 0.191,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": 3.02,
+          "both_ci95": [
+            2.39,
+            3.64
+          ],
+          "synergy_2x2_raw_pct": 0.73,
+          "synergy_2x2_pct": 0.53,
+          "ci95": [
+            0.14,
+            1.31
+          ],
+          "eb_ci95": [
+            0.03,
+            1.04
+          ],
+          "both_pct": 63.66,
+          "eveil_pct": 2.3,
+          "sommeil_pct": 0.8,
+          "delta_bga_pt": 0.279,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": -0.27,
+          "both_ci95": [
+            -0.83,
+            0.28
+          ],
+          "synergy_2x2_raw_pct": 0.32,
+          "synergy_2x2_pct": 0.27,
+          "ci95": [
+            -0.12,
+            0.76
+          ],
+          "eb_ci95": [
+            -0.14,
+            0.67
+          ],
+          "both_pct": 60.37,
+          "eveil_pct": 0.8,
+          "sommeil_pct": 2.0,
+          "delta_bga_pt": 0.118,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|C": {
+          "delta_both_pct": -0.33,
+          "both_ci95": [
+            -1.01,
+            0.36
+          ],
+          "synergy_2x2_raw_pct": 0.98,
+          "synergy_2x2_pct": 0.66,
+          "ci95": [
+            0.31,
+            1.66
+          ],
+          "eb_ci95": [
+            0.1,
+            1.21
+          ],
+          "both_pct": 60.32,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 1.6,
+          "delta_bga_pt": 0.233,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "14": {
+      "t0": "R6",
+      "t1": "M4",
+      "p0_ids": [
+        "A",
+        "B"
+      ],
+      "p1_ids": [
+        "A",
+        "B"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": -0.56,
+          "both_ci95": [
+            -1.15,
+            0.03
+          ],
+          "synergy_2x2_raw_pct": 0.34,
+          "synergy_2x2_pct": 0.29,
+          "ci95": [
+            -0.04,
+            0.71
+          ],
+          "eb_ci95": [
+            -0.06,
+            0.65
+          ],
+          "both_pct": 59.15,
+          "eveil_pct": 1.0,
+          "sommeil_pct": 0.8,
+          "delta_bga_pt": -0.031,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": -0.22,
+          "both_ci95": [
+            -0.77,
+            0.33
+          ],
+          "synergy_2x2_raw_pct": -1.26,
+          "synergy_2x2_pct": -0.98,
+          "ci95": [
+            -1.77,
+            -0.74
+          ],
+          "eb_ci95": [
+            -1.44,
+            -0.53
+          ],
+          "both_pct": 59.49,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 7.4,
+          "delta_bga_pt": -0.035,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": -0.5,
+          "both_ci95": [
+            -1.18,
+            0.18
+          ],
+          "synergy_2x2_raw_pct": 0.35,
+          "synergy_2x2_pct": 0.3,
+          "ci95": [
+            -0.06,
+            0.76
+          ],
+          "eb_ci95": [
+            -0.08,
+            0.67
+          ],
+          "both_pct": 59.21,
+          "eveil_pct": 1.4,
+          "sommeil_pct": 0.2,
+          "delta_bga_pt": 0.128,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": 0.42,
+          "both_ci95": [
+            -0.29,
+            1.12
+          ],
+          "synergy_2x2_raw_pct": -0.67,
+          "synergy_2x2_pct": -0.52,
+          "ci95": [
+            -1.19,
+            -0.14
+          ],
+          "eb_ci95": [
+            -0.98,
+            -0.06
+          ],
+          "both_pct": 60.13,
+          "eveil_pct": 1.2,
+          "sommeil_pct": 12.5,
+          "delta_bga_pt": 0.156,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    },
+    "15": {
+      "t0": "R10",
+      "t1": "M5",
+      "p0_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "p1_ids": [
+        "A",
+        "B",
+        "C"
+      ],
+      "cells": {
+        "A|A": {
+          "delta_both_pct": -0.23,
+          "both_ci95": [
+            -0.66,
+            0.21
+          ],
+          "synergy_2x2_raw_pct": 0.01,
+          "synergy_2x2_pct": 0.01,
+          "ci95": [
+            -0.2,
+            0.23
+          ],
+          "eb_ci95": [
+            -0.2,
+            0.22
+          ],
+          "both_pct": 61.18,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.354,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|B": {
+          "delta_both_pct": -0.81,
+          "both_ci95": [
+            -1.28,
+            -0.34
+          ],
+          "synergy_2x2_raw_pct": 0.17,
+          "synergy_2x2_pct": 0.16,
+          "ci95": [
+            -0.1,
+            0.45
+          ],
+          "eb_ci95": [
+            -0.11,
+            0.42
+          ],
+          "both_pct": 60.59,
+          "eveil_pct": 1.6,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.432,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "A|C": {
+          "delta_both_pct": -0.23,
+          "both_ci95": [
+            -0.87,
+            0.4
+          ],
+          "synergy_2x2_raw_pct": 0.18,
+          "synergy_2x2_pct": 0.15,
+          "ci95": [
+            -0.23,
+            0.59
+          ],
+          "eb_ci95": [
+            -0.22,
+            0.53
+          ],
+          "both_pct": 61.17,
+          "eveil_pct": 2.0,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.395,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|A": {
+          "delta_both_pct": 0.55,
+          "both_ci95": [
+            0.13,
+            0.97
+          ],
+          "synergy_2x2_raw_pct": -0.09,
+          "synergy_2x2_pct": -0.09,
+          "ci95": [
+            -0.22,
+            0.05
+          ],
+          "eb_ci95": [
+            -0.22,
+            0.04
+          ],
+          "both_pct": 61.95,
+          "eveil_pct": 2.7,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.064,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|B": {
+          "delta_both_pct": -0.05,
+          "both_ci95": [
+            -0.5,
+            0.41
+          ],
+          "synergy_2x2_raw_pct": 0.06,
+          "synergy_2x2_pct": 0.06,
+          "ci95": [
+            -0.19,
+            0.31
+          ],
+          "eb_ci95": [
+            -0.18,
+            0.3
+          ],
+          "both_pct": 61.36,
+          "eveil_pct": 2.9,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.166,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "B|C": {
+          "delta_both_pct": 0.31,
+          "both_ci95": [
+            -0.32,
+            0.95
+          ],
+          "synergy_2x2_raw_pct": -0.15,
+          "synergy_2x2_pct": -0.12,
+          "ci95": [
+            -0.6,
+            0.3
+          ],
+          "eb_ci95": [
+            -0.53,
+            0.28
+          ],
+          "both_pct": 61.72,
+          "eveil_pct": 2.9,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.161,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|A": {
+          "delta_both_pct": 0.48,
+          "both_ci95": [
+            0.02,
+            0.95
+          ],
+          "synergy_2x2_raw_pct": 0.13,
+          "synergy_2x2_pct": 0.12,
+          "ci95": [
+            -0.18,
+            0.45
+          ],
+          "eb_ci95": [
+            -0.18,
+            0.42
+          ],
+          "both_pct": 61.89,
+          "eveil_pct": 2.7,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.018,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|B": {
+          "delta_both_pct": -0.19,
+          "both_ci95": [
+            -0.7,
+            0.32
+          ],
+          "synergy_2x2_raw_pct": 0.21,
+          "synergy_2x2_pct": 0.19,
+          "ci95": [
+            -0.14,
+            0.55
+          ],
+          "eb_ci95": [
+            -0.14,
+            0.51
+          ],
+          "both_pct": 61.22,
+          "eveil_pct": 2.5,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.142,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        },
+        "C|C": {
+          "delta_both_pct": 0.02,
+          "both_ci95": [
+            -0.62,
+            0.66
+          ],
+          "synergy_2x2_raw_pct": -0.16,
+          "synergy_2x2_pct": -0.1,
+          "ci95": [
+            -0.91,
+            0.59
+          ],
+          "eb_ci95": [
+            -0.69,
+            0.49
+          ],
+          "both_pct": 61.43,
+          "eveil_pct": 1.6,
+          "sommeil_pct": 0.0,
+          "delta_bga_pt": 0.091,
+          "chiral_diff_pt": 0.0,
+          "games": 512
+        }
+      }
+    }
+  }
+}
