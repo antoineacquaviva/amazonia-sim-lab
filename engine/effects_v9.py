@@ -1,4 +1,4 @@
-"""Implémentation modulaire des 71 profils candidats V9 et de apply_tile_option."""
+"""Implémentation modulaire des 74 profils candidats V9.3ter et de apply_tile_option."""
 
 from __future__ import annotations
 
@@ -12,6 +12,13 @@ from engine.assises import (
     SYNERGY_META,
     TRIG_FURTIVITE,
     TRIG_PARADE,
+)
+from engine.regles import (
+    cases_eclosion,
+    est_verrouillee_m1a,
+    lire_effets_continus,
+    max_pas_recul,
+    peut_machine_reculer,
 )
 from engine.state import (
     CARD_NONE,
@@ -78,10 +85,6 @@ G11_COPYABLE_EFFECTS: frozenset[str] = frozenset(
         "G14_B_NIDIFICATION_TERRIERS",
         "G15_A_LE_POLLEN",
         "R1_B_L_ESPRIT_EMPORTE",
-        # AUDIT [FID-03 | FIDELITE | MAJEUR] : effet copiable par G11:A sans aucun Défenseur sur le Rêve (voir
-        # _h_r5b) : une tuile gratuite par activation de l'Ara. Piste : retirer R5:B de cette liste, ou exiger
-        # ses 2 Défenseurs.
-        "R5_B_ELLE_VOIT_TOUTES_FRONTIERES",
         "R7_B_COLLIERS_D_EMPREINTES",
         "R9_B_CHASSE_CROISE",
         "R10_B_DES_LUCIOLES_DANS_LE_MOTEUR",
@@ -244,10 +247,6 @@ def apply_tile_option(
     if tag == "ETOUFFER":
         verb_etouffer(st, int(opt[1]), int(opt[2]), track=track)
         return True
-    # AUDIT [FACT-05 | DUPLICATION | MAJEUR] : de ALTERER à RELEVER_SOUCHE_TAPIR, ces branches recopient des
-    # mutations déjà écrites dans engine/core.py (G1:B, R2:A, R3:B, Ménage). Les bots évaluent donc une copie du
-    # moteur, pas le moteur. Piste : faire passer core.py par apply_tile_option et supprimer les versions en
-    # ligne.
     if tag == "ALTERER":
         verb_alterer(st, int(opt[1]), int(opt[2]), track=track)
         return True
@@ -273,21 +272,32 @@ def apply_tile_option(
                 crm, cmt = st.captive_by_slot.pop(sl_r2)
                 _release_chamane_captive(st, crm, cmt, track=track)
             st.aieule_memory_reve = new_mem
+            if track and new_mem > 0:
+                st.metrics.record_tile_material("R2", st.tour)
             if (
                 st.duel_on_reve == 2
                 and st.effective_reve_effect(2) != "R3_A_ELLE_FAIT_FACE"
             ):
                 st.duel_on_reve = 0
+                _ops(st, 1, track=track)
         return True
     if tag == "R3B_DEPLOYER":
         dr_t, dp_t = int(opt[1]), int(opt[2])
-        for rn_c in (3, 2):
-            defs = st.defenders_on_reve_tile(rn_c)
-            if defs:
-                sr, dr_i = defs[0]
-                st.def_loc[sr][dr_i] = ("FORET", dr_t, dp_t)
-                _ops(st, 1, track=track)
-                break
+        if len(opt) >= 5:
+            sr, dr_i = int(opt[3]), int(opt[4])
+            st.def_loc[sr][dr_i] = ("FORET", dr_t, dp_t)
+            _ops(st, 1, track=track)
+        else:
+            for rn_c in (3, 2):
+                defs = st.defenders_on_reve_tile(rn_c)
+                if defs:
+                    sr, dr_i = min(
+                        defs,
+                        key=lambda it: st.cfg.peuple_prio(st.cfg.peuples[it[0]]),
+                    )
+                    st.def_loc[sr][dr_i] = ("FORET", dr_t, dp_t)
+                    _ops(st, 1, track=track)
+                    break
         return True
     if tag == "GARDER_SOUCHE_TAPIR":
         return True
@@ -328,14 +338,31 @@ def apply_tile_option(
                 st.mach_trapped_anaconda[rm][mt] = 0
                 st.anaconda_host_slot[rm][mt] = -1
             st.mach_col[rm][mt] = 0
+            st.mach_g9_released[rm][mt] = False
             st.caiman_prisoner_by_slot[sl] = (rm, mt)
             _ops(st, 1, track=track)
         return True
     if tag == "G2B_TRAINE":
         rm, mt, dst_p = int(opt[1]), int(opt[2]), int(opt[3])
-        if st.is_machine_in_forest(rm, mt) and st.est_boisee_pour_machine(rm, dst_p):
-            st.mach_pos[rm][mt] = dst_p
-            _ops(st, 1, track=track)
+        if st.is_machine_in_forest(rm, mt):
+            continus = lire_effets_continus(st)
+            cur_p = st.mach_pos[rm][mt]
+            if est_verrouillee_m1a(rm, cur_p, continus):
+                if track:
+                    st.metrics.record_tile_material("M1", st.tour)
+                return True
+            if (
+                continus.m1_effect == "M1_A_LE_VERROU_D_ARGILE"
+                and continus.m1_pos is not None
+                and continus.m1_pos[0] == rm
+                and dst_p < continus.m1_pos[1] < cur_p
+            ):
+                dst_p = continus.m1_pos[1]
+                if track:
+                    st.metrics.record_tile_material("M1", st.tour)
+            if st.est_boisee_pour_machine(rm, dst_p):
+                st.mach_pos[rm][mt] = dst_p
+                _ops(st, 1, track=track)
         return True
     if tag == "G3A_VOLTIGER":
         sd, di, r_src, p_rank, r_dst = (
@@ -373,6 +400,7 @@ def apply_tile_option(
             int(opt[5]),
             int(opt[6]),
         )
+        orig_trig = int(opt[7]) if len(opt) >= 8 else trig_b
         r_gov_oth = st.cfg.seat_of(SYNERGY_META[tid_oth][1])
         assert r_gov_oth is not None
         if track:
@@ -386,10 +414,7 @@ def apply_tile_option(
                 tile_id=tid_oth,
                 gouverneur_seat=r_gov_oth,
                 window=WINDOW_GARDIEN,
-                # AUDIT [BUG-06 | BOGUE | MAJEUR] : le rebond transmet le bandeau du Gardien cible au lieu de
-                # l'événement d'origine. G3:C sur Parade (surplus 2) vers un Boto posé sur Furtivité : 0 anneau
-                # au lieu de 2. Piste : passer ctx.trigger_code de l'Atèle dans l'option G3C_REBONDIR.
-                trigger_code=trig_b,
+                trigger_code=orig_trig,
                 trigger_machine=tm_opt,
                 trigger_origin_parcel=orig_p,
                 parade_excess=p_exc,
@@ -528,6 +553,7 @@ def apply_tile_option(
             if st.mach_col[rm][mt] > 0:
                 st.r_trap_reserve -= 1
                 st.mach_trapped_anaconda[rm][mt] = 1
+                st.mach_g9_released[rm][mt] = False
                 st.anaconda_host_slot[rm][mt] = sl
                 _ops(st, 1, track=track)
         return True
@@ -691,12 +717,7 @@ def apply_tile_option(
         return True
     if tag == "R5B_BATIR":
         sl_t, b_seats = int(opt[1]), set(opt[2])
-        # AUDIT [BUG-03 | BOGUE | MAJEUR] : point d'entrée de la collision G5:A x R5:B x G11:A. Les bâtisseurs
-        # déjà posés sur sl_t doivent rentrer en main avant ou après la construction (voir
-        # construct_single_slot).
-        construct_single_slot(
-            st, agent, sl_t, b_seats, clear_frontier_builders=False, track=track
-        )
+        construct_single_slot(st, agent, sl_t, b_seats, track=track)
         return True
     if tag == "R8B_DEPLACER_PATRON":
         rn, dst_r, glides = int(opt[1]), int(opt[2]), int(opt[3])
@@ -845,13 +866,8 @@ def _h_g1a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
 
 
 def _h_g1b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
-    # AUDIT [FID-01 | FIDELITE | MAJEUR] : is_rebound neutralise G1:B, G8:B, G10:B, G12:A, G14:C et la moitié de
-    # G15:B quand R9:A ou G3:C les déclenche, alors que les textes ne l'excluent pas et que l'option reste
-    # proposée : le joueur choisit un Gardien qui ne fait rien. Piste : autoriser l'effet (un seul rebond suffit
-    # au pare-feu) ou filtrer ces cibles dans _h_g3c et _h_r9a.
     if (
-        ctx.is_rebound
-        or ctx.tile_id != "G1"
+        ctx.tile_id != "G1"
         or ctx.slot_idx != st.slot_of_tile("G1")
         or "G1" in st.tile_in_bag_cycle
     ):
@@ -902,6 +918,7 @@ def _h_g2b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
             for rm in rays
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
         ]
+    continus = lire_effets_continus(st)
     opts: list[tuple[Any, ...]] = []
     for rm, mt in cand:
         if not st.is_machine_in_forest(rm, mt):
@@ -916,6 +933,10 @@ def _h_g2b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
             None,
         )
         if dst is not None:
+            if est_verrouillee_m1a(rm, cur_p, continus):
+                if track:
+                    st.metrics.record_tile_material("M1", st.tour)
+                continue
             opts.append(("G2B_TRAINE", rm, mt, dst))
     _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
 
@@ -930,10 +951,7 @@ def _h_g3a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
             r_src, p_rank = int(loc[1]), int(loc[2])
             for r_dst in _laterally_reachable_rays(st, r_src, p_rank):
                 opts.append(("G3A_VOLTIGER", sd, di, r_src, p_rank, r_dst))
-    # AUDIT [FID-11 | FIDELITE | MINEUR] : effet obligatoire même s'il nuit (idem G4:C, G6:A, G6:B, G7:C, G11:C,
-    # G12:B, G12:C, R9:B). C'est conforme aux textes sans « vous pouvez », mais le joueur subit alors son propre
-    # Gardien. Piste : décider tuile par tuile si « vous pouvez » doit être écrit.
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_g3b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
@@ -956,6 +974,7 @@ def _h_g3c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
         return
     g_self = int(ctx.tile_id[1:]) if ctx.tile_id.startswith("G") else 0
     my_b = _bandeau_of_gardien(st, g_self)
+    orig_trig = ctx.trigger_code if ctx.trigger_code > 0 else my_b
     opts: list[tuple[Any, ...]] = []
     seen_oth: list[tuple[str, int, int]] = []
     for ti in range(3):
@@ -983,6 +1002,7 @@ def _h_g3c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
                 ctx.trigger_machine,
                 ctx.trigger_origin_parcel,
                 ctx.parade_excess,
+                orig_trig,
             )
         )
     _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
@@ -997,9 +1017,6 @@ def _h_g4a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             if st.mach_retired[rm][mt] or st.mach_activated_this_turn[rm][mt]:
                 continue
-            # AUDIT [BUG-04 | BOGUE | MAJEUR] : autorise d_val == current_assaut_col alors que la boucle des
-            # machines de cette case peut être terminée (Entraide d'une Clôture différée R3:A) : jeton fantôme.
-            # Piste : exiger d_val > case courante quand la case est close.
             on_track = st.mach_col[rm][mt] > 0 and (
                 st.mach_col[rm][mt] != d_val or d_val < st.current_assaut_col
             )
@@ -1051,7 +1068,7 @@ def _h_g4c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
         for p in range(1, st.cfg.p_max + 1)
         if st.machines_on_cell(rm, p)
     ]
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_g5a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
@@ -1085,19 +1102,16 @@ def _h_g5b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     if not defs:
         return
     opts: list[tuple[Any, ...]] = []
-    # AUDIT [FID-09 | FIDELITE | MINEUR] : le texte de G5:B laisse le choix « pris en réserve ou déplacé d'une
-    # autre parcelle » ; ici le déplacement n'est proposé que réserve vide, alors que l'Accalmie offre les deux.
-    # Piste : aligner sur list_accalmie_options.
     if st.r_trap_reserve > 0:
         for sd, di, dr, dp in defs:
             opts.append(("G5B_PIEGER", sd, di, dr, dp, -1, 0))
-    else:
-        srcs = [
-            (sr, sp)
-            for sr in st.cfg.ordered_seats()
-            for sp in range(1, st.cfg.p_max + 1)
-            if st.pieges[sr][sp - 1] > 0
-        ]
+    srcs = [
+        (sr, sp)
+        for sr in st.cfg.ordered_seats()
+        for sp in range(1, st.cfg.p_max + 1)
+        if st.pieges[sr][sp - 1] > 0
+    ]
+    if srcs:
         for sd, di, dr, dp in defs:
             for sr, sp in srcs:
                 if (sr, sp) != (dr, dp):
@@ -1117,7 +1131,7 @@ def _h_g6a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
         for s in st.cfg.ordered_seats()
         if st.announced_card[s] == CARD_NONE
     ]
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_g6b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
@@ -1128,9 +1142,6 @@ def _h_g6b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
                 continue
             if st.mach_col[rm][mt] > 0:
                 cur_c = st.mach_col[rm][mt]
-                # AUDIT [BUG-04 | BOGUE | MAJEUR] : la case courante reste une destination légale même après sa
-                # résolution : le jeton y reste sans s'activer. Piste : min_c = current_assaut_col + 1 dès que
-                # la boucle des machines de la case est finie.
                 min_c = max(1, st.current_assaut_col)
             elif (
                 st.etape == 3
@@ -1145,7 +1156,7 @@ def _h_g6b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
             for dst_c in (cur_c - 1, cur_c + 1):
                 if min_c <= dst_c <= TRACK_LEN:
                     opts.append(("G6B_DETOURNER", rm, mt, dst_c))
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_g7a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
@@ -1181,7 +1192,7 @@ def _h_g7c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
         for rn in st.reve_by_col
         if rn > 0 and st.reve_total_occupants(rn) == 0
     ]
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_g8a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
@@ -1193,9 +1204,6 @@ def _h_g8a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     rm, mt = ctx.trigger_machine
     if st.mach_retired[rm][mt]:
         return
-    # AUDIT [BUG-06 | BOGUE | MAJEUR] : teste le bandeau du Boto et non l'événement : après un rebond G3:C
-    # depuis une Parade, la branche Furtivité est prise et k vaut 0. Piste : distinguer code_evenement et
-    # bandeau dans TileContext.
     if ctx.trigger_code == TRIG_PARADE:
         k = max(0, ctx.parade_excess)
     elif ctx.trigger_code == TRIG_FURTIVITE and ctx.trigger_origin_parcel > 0:
@@ -1208,8 +1216,7 @@ def _h_g8a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
 
 def _h_g8b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     if (
-        ctx.is_rebound
-        or ctx.tile_id != "G8"
+        ctx.tile_id != "G8"
         or ctx.slot_idx != st.slot_of_tile("G8")
         or "G8" in st.tile_in_bag_cycle
     ):
@@ -1275,8 +1282,7 @@ def _h_g10a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
 
 def _h_g10b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     if (
-        ctx.is_rebound
-        or ctx.tile_id != "G10"
+        ctx.tile_id != "G10"
         or ctx.slot_idx != st.slot_of_tile("G10")
         or st.matamata_pos is not None
         or "G10" in st.tile_in_bag_cycle
@@ -1347,13 +1353,18 @@ def _h_g11c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
     rays_o = _ordered_o_three_rays(st)
     if not rays_o:
         return
-    # AUDIT [BUG-02 | BOGUE | CRITIQUE] : filtre les Rêves résolus, pas les cases déjà passées par l'Assaut : un
-    # Défenseur peut partir sur un Rêve qui ne sera plus résolu ce tour-ci (1 partie sur 200). Piste : exiger
-    # reve_col(rn) >= current_assaut_col pendant l'Étape 4.
     reves_avail = [
         rn
         for rn in st.reve_by_col
-        if rn > 0 and rn not in st.reve_resolved_this_turn
+        if rn > 0
+        and rn not in st.reve_resolved_this_turn
+        and (
+            st.etape != 4
+            or (
+                (col_r := st.reve_col(rn)) is not None
+                and col_r >= st.current_assaut_col
+            )
+        )
     ]
     if not reves_avail:
         return
@@ -1372,11 +1383,11 @@ def _h_g11c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
             st.reve_col(int(o[3])) or 0,
         )
     )
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_g12a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
-    if ctx.is_rebound or st.slot_status[ctx.slot_idx] != STATUS_ACTIVE:
+    if st.slot_status[ctx.slot_idx] != STATUS_ACTIVE:
         return
     rays = _ordered_frontier_rays(st, ctx.slot_idx)
     machs = [
@@ -1398,26 +1409,24 @@ def _h_g12a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
 
 
 def _h_g12b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
+    continus = lire_effets_continus(st)
     opts: list[tuple[Any, ...]] = []
     for rm in st.cfg.ordered_seats():
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             if not st.is_machine_in_forest(rm, mt):
                 continue
             pm = st.mach_pos[rm][mt]
-            if (
-                st.souches[rm][pm - 1] >= 1
-                and st.next_machine_vers_bordure(rm, pm) is not None
-            ):
-                opts.append(("G12B_RECULER_SOUCHE", rm, mt))
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+            if st.souches[rm][pm - 1] >= 1 and st.next_machine_vers_bordure(rm, pm) is not None:
+                if peut_machine_reculer(st, rm, mt, continus):
+                    opts.append(("G12B_RECULER_SOUCHE", rm, mt))
+                elif track:
+                    st.metrics.record_tile_material("M1", st.tour)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_g12c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
-    # AUDIT [BUG-02 | BOGUE | CRITIQUE] : propose aussi les Rêves défendus non résolus ; s'ils glissent sur une
-    # case déjà passée, leurs pions restent bloqués. Piste : n'offrir que les Rêves sans Défenseur (comme G7:C),
-    # ou clôturer le Rêve déplacé.
     opts = [("G12C_GLISSER_SAUT", rn) for rn in st.reve_by_col if rn > 0]
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_g13a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
@@ -1431,16 +1440,20 @@ def _h_g13a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
     total_ins = sum(c for _, _, c in ins_cells)
     if total_ins <= 0:
         return
+    continus = lire_effets_continus(st)
     opts: list[tuple[Any, ...]] = []
     for rm in rays:
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             if not st.is_machine_in_forest(rm, mt):
                 continue
             cur = st.mach_pos[rm][mt]
-            max_steps = 0
-            while (nxt := st.next_machine_vers_bordure(rm, cur)) is not None:
-                max_steps += 1
-                cur = nxt
+            max_steps = max_pas_recul(st, rm, mt, continus)
+            if (
+                max_steps == 0
+                and track
+                and st.next_machine_vers_bordure(rm, cur) is not None
+            ):
+                st.metrics.record_tile_material("M1", st.tour)
             for k in range(1, min(total_ins, max_steps) + 1):
                 for tup in _unique_cell_tuples(ins_cells, k):
                     opts.append(("G13A_LANGUE", rm, mt, tup))
@@ -1490,10 +1503,6 @@ def _h_g14b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
         if st.is_machine_in_forest(rm, mt):
             verb_pondre(st, rm, st.mach_pos[rm][mt], 2, track=track)
         return
-    # AUDIT [FID-02 | FIDELITE | MAJEUR] : « Lorsqu'une machine déclenche le Téju » : sur Entraide aucune
-    # machine ne déclenche, mais R choisit ici n'importe quelle machine de sa frontière (idem G2:A, G2:B et
-    # G14:B copiés par l'Ara sur Entraide). Piste : écrire ce cas dans les textes, ou ne rien faire sans
-    # machine.
     opts = [
         ("G14B_PONDRE_MACH", rm, mt)
         for rm in _ordered_frontier_rays(st, ctx.slot_idx)
@@ -1505,8 +1514,7 @@ def _h_g14b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
 
 def _h_g14c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     if (
-        ctx.is_rebound
-        or ctx.tile_id != "G14"
+        ctx.tile_id != "G14"
         or ctx.slot_idx != st.slot_of_tile("G14")
         or st.teju_under_nid > 0
         or "G14" in st.tile_in_bag_cycle
@@ -1547,11 +1555,7 @@ def _h_g15b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
             if st.est_boisee(r, p)
         ]
         _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
-    if (
-        not ctx.is_rebound
-        and ctx.tile_id == "G15"
-        and ctx.slot_idx == st.slot_of_tile("G15")
-    ):
+    if ctx.tile_id == "G15" and ctx.slot_idx == st.slot_of_tile("G15"):
         cur_b = _bandeau_of_gardien(st, 15)
         if cur_b > 0:
             for alt_b in st.cfg.allowed_triggers("G15"):
@@ -1581,16 +1585,9 @@ def _h_r1b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
 
 def _h_r5b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     rn = int(ctx.tile_id[1:]) if ctx.tile_id.startswith("R") else 0
-    # AUDIT [FID-03 | FIDELITE | MAJEUR] : en copie par G11:A, la condition « avec 2 Défenseurs » saute. Une
-    # construction gratuite vaut environ 2 actions de pose ; et si l'Ara est sur Entraide, R5:B le réveille et
-    # deux tuiles sortent d'affilée. Piste : supprimer l'exception is_rebound.
-    if not ctx.is_rebound and st.reve_total_occupants(rn) < 2:
+    if rn <= 0 or st.reve_total_occupants(rn) < 2:
         return
-    b_seats = (
-        tuple(sorted(set(st.reve_all_occupant_seats(rn))))
-        if (not ctx.is_rebound and rn > 0)
-        else (ctx.gouverneur_seat,)
-    )
+    b_seats = tuple(sorted(set(st.reve_all_occupant_seats(rn))))
     opts = [
         ("R5B_BATIR", sl, b_seats)
         for sl in sorted(
@@ -1670,7 +1667,7 @@ def _h_r9b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
         and st.is_machine_in_forest(rm, 1)
         and st.mach_pos[rm][0] != st.mach_pos[rm][1]
     ]
-    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
 def _h_r10a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
@@ -1703,9 +1700,6 @@ def _h_r10b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
         return
     for rm in st.cfg.ordered_seats():
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
-            # AUDIT [FID-12 | FIDELITE | MINEUR] : R10:B s'arrête dès qu'il n'y a plus d'anneau, alors que le
-            # texte remet 1 Insecte en réserve pour chaque machine concernée. Piste : continuer la boucle pour
-            # les Insectes, ou lier les deux dans le texte.
             if st.alt_reserve <= 0:
                 return
             if not st.is_machine_in_forest(rm, mt):
@@ -1750,20 +1744,14 @@ def _h_m2b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
         if ch is not None and ch[0] == "M2B_MIGRER":
             nr, np = int(ch[3]), int(ch[4])
     if st.essaim_reserve > 0:
-        d_cells: list[tuple[int, int]] = [(nr, np)]
-        pb = st.next_boisee_vers_bordure(nr, np)
-        if pb is not None:
-            d_cells.append((nr, pb))
-        ph = st.next_boisee_vers_coeur(nr, np)
-        if ph is not None:
-            d_cells.append((nr, ph))
+        d_cells = cases_eclosion(st, nr, np)
         if len(d_cells) == 1:
             dr_c, dp_c = d_cells[0]
         else:
             dr_c, dp_c = agent.choose_eclosion_cell(
                 PlayerObs(st, ctx.gouverneur_seat, agent.open_paravents, agent.blind_all_paravents),
                 2,
-                tuple(d_cells),
+                d_cells,
             )
             if track:
                 st.metrics.record_pause(ctx.gouverneur_seat, len(d_cells))
@@ -1789,13 +1777,7 @@ def _h_m4a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     if st.essaim_reserve <= 0 or ctx.nid_pos is None:
         return
     nr, np = ctx.nid_pos
-    opts: list[tuple[Any, ...]] = [("PONDRE", nr, np)]
-    pb = st.next_boisee_vers_bordure(nr, np)
-    if pb is not None:
-        opts.append(("PONDRE", nr, pb))
-    ph = st.next_boisee_vers_coeur(nr, np)
-    if ph is not None:
-        opts.append(("PONDRE", nr, ph))
+    opts: list[tuple[Any, ...]] = [("PONDRE", r, p) for r, p in cases_eclosion(st, nr, np)]
     for rn in st.reve_by_col:
         if rn > 0 and st.reve_can_accept_peuple(rn, "I"):
             opts.append(("M4A_PONDRE_REVE", rn))
@@ -1823,13 +1805,8 @@ def _h_m5b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     nr, np = ctx.nid_pos
     opts: list[tuple[Any, ...]] = []
     if st.essaim_reserve > 0:
-        opts.append(("PONDRE", nr, np))
-        pb = st.next_boisee_vers_bordure(nr, np)
-        if pb is not None:
-            opts.append(("PONDRE", nr, pb))
-        ph = st.next_boisee_vers_coeur(nr, np)
-        if ph is not None:
-            opts.append(("PONDRE", nr, ph))
+        for cr, cp in cases_eclosion(st, nr, np):
+            opts.append(("PONDRE", cr, cp))
     sources: list[tuple[int, int]] = []
     if st.essaim_reserve > 0:
         sources.append((-1, 0))
@@ -1851,7 +1828,7 @@ def _h_m5b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
 
 
 # ---------------------------------------------------------------------------
-# Enregistrement complet des 71 effect_key de contracts/tiles_candidates_v9.json
+# Enregistrement complet des 74 effect_key de contracts/tiles_candidates_v9.json
 # ---------------------------------------------------------------------------
 
 _REVE_ACT_WINDOWS = frozenset({WINDOW_REVE_ETOUFFE, WINDOW_REVE_GLISSE})
@@ -1926,14 +1903,17 @@ for _ek, _wins, _fn, _repl in (
     ("G15_B_VOL_STATIONNAIRE", _GARD_WINDOWS, _h_g15b, False),
     ("M3_A_LE_NID_TOMBE", frozenset(), None, False),
     ("M3_B_CHARGER_OU_TIRER", _NID_WINDOWS, _h_m3b, True),
+    ("M3_C_SENTINELLES_DES_CIMES", frozenset(), None, False),
     ("R6_A_LES_PETITES_MAINS", frozenset(), None, False),
     ("R6_B_ENCORE_UNE_MINUTE", frozenset(), None, False),
     ("M4_A_ELLES_PORTENT_LES_SONGES", _NID_WINDOWS, _h_m4a, True),
     ("M4_B_MIEL_DES_SONGES_PROFONDS", frozenset(), None, False),
     ("R10_A_FIL_DE_FEUX_FOLLETS", _REVE_ACT_WINDOWS, _h_r10a, False),
     ("R10_B_DES_LUCIOLES_DANS_LE_MOTEUR", _REVE_ACT_WINDOWS, _h_r10b, False),
+    ("R10_C_CLAIRVOYANCE_BIOLUMINESCENTE", frozenset(), None, False),
     ("M5_A_COUPER_POUR_CULTIVER", _NID_WINDOWS, _h_m5a, False),
     ("M5_B_MYCELIUM_DES_SONGES", _NID_WINDOWS, _h_m5b, True),
+    ("M5_C_SPORES_D_ENVOUTEMENT", frozenset(), None, False),
 ):
     register_tile_effect(
         TileEffectDef(

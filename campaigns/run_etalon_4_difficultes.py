@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from bots import make_agent
+from campaigns.stats import cvar20
 from engine import (
     ALL_394_ORIENTED_ASSISES,
     CAUSE_EVEIL_FORET,
@@ -44,10 +45,6 @@ class BenchmarkArm:
     bot_kind: str
 
 
-# AUDIT [DEAD-11 | CODE-MORT | MINEUR] : campagne entièrement couverte par referentiel.py (12 bras sur ses 23),
-# avec des graines non appariées entre miroirs (rep_id = a_idx * 100 + rep_l). STATUS.md cite encore ses
-# chiffres (59,06 et 58,74 %). Piste : archiver le script et son digest, puis pointer Dockerfile.worker vers le
-# Référentiel ou le scanner.
 BENCHMARK_ARMS: tuple[BenchmarkArm, ...] = (
     # 1. Les 4 niveaux de difficulte officiels (Coeur a blanc & 30 tuiles etalons)
     BenchmarkArm(
@@ -193,7 +190,7 @@ def _run_arm_slice(
                 n_players=n,
                 peuples=peuples,
                 exp_seed=EXP_SEED_ETALON_FINAL,
-                rep_id=a_idx * 100 + rep_l,
+                rep_id=rep_l,
                 difficulty=arm.difficulty,
                 etalon=arm.etalon,
                 custom_catalog=cat,
@@ -275,14 +272,6 @@ def _run_arm_slice(
     return out
 
 
-def _cvar20(vals: list[float]) -> float:
-    if not vals:
-        return 0.0
-    ordered = sorted(vals)
-    k = max(1, math.ceil(0.20 * len(ordered)))
-    return round(sum(ordered[:k]) / float(k), 2)
-
-
 def _summarize_arm(arm: BenchmarkArm, rows: list[dict[str, Any]]) -> dict[str, Any]:
     rows.sort(key=lambda d: int(d["a_idx"]))
     n_assises = len(rows)
@@ -295,7 +284,7 @@ def _summarize_arm(arm: BenchmarkArm, rows: list[dict[str, Any]]) -> dict[str, A
         sub_t = [table_means[i] for i, d in enumerate(rows) if int(d["n"]) == n]
         sub_g = [x for d in rows if int(d["n"]) == n for x in d["ratios"]]
         by_n[str(n)] = round(sum(sub_t) / float(len(sub_t)), 2)
-        cvar_by_n[str(n)] = _cvar20(sub_g)
+        cvar_by_n[str(n)] = round(cvar20(sub_g), 2)
 
     def _mean_table(key: str) -> float:
         return sum(float(d[key]) / float(d["g"]) for d in rows) / float(n_assises)
@@ -332,8 +321,8 @@ def _summarize_arm(arm: BenchmarkArm, rows: list[dict[str, Any]]) -> dict[str, A
         "pct_394": round(mean_394, 2),
         "se_394": round(math.sqrt(var_t / float(n_assises)), 2),
         "pct_equi": round(sum(by_n.values()) / 4.0, 2),
-        "cvar20_games": _cvar20(all_game_ratios),
-        "cvar20_tables": _cvar20(table_means),
+        "cvar20_games": round(cvar20(all_game_ratios), 2),
+        "cvar20_tables": round(cvar20(table_means), 2),
         "by_n": by_n,
         "cvar20_by_n": cvar_by_n,
         "tfin": round(_mean_table("tfin_s"), 2),
@@ -518,9 +507,8 @@ def main() -> None:
     print(f"Digest pret : {dl_dig} ({len(dig_txt.encode('utf-8')) / 1024.0:.1f} Ko)")
     print(f"Rapport     : {dl_md}")
     print("=" * 70)
-    # AUDIT [BUG-07 | BOGUE | MINEUR] : appel Windows sans garde : FileNotFoundError sous Linux et dans Docker,
-    # donc code de sortie en erreur après un tir réussi. Piste : if os.name == "nt", comme dans referentiel.py.
-    subprocess.Popen('explorer.exe /select,"' + str(dl_dig) + '"')
+    if os.name == "nt":
+        subprocess.Popen('explorer.exe /select,"' + str(dl_dig) + '"')
 
 
 if __name__ == "__main__":

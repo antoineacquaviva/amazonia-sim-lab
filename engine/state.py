@@ -13,14 +13,15 @@ from engine.assises import (
     FAMILLE_GARDIEN,
     FAMILLE_REVE,
     LOCKED_GARDIEN_TRIGGERS,
-    MATRICE_PAIRES,
     NATURAL_TRIGGER_BY_PEUPLE,
+    PEUPLE_TO_ID,
     PEUPLES_ONIRIQUES,
     PRIO_FAMILIES,
     SYNERGY_META,
     TILE_REPOUSSE_SPEC,
+    frontier_slots_of_assise,
 )
-from engine.rng import SRC_MACHINE_SHUFFLE, shuffle_deterministic
+from engine.rng import SRC_PIOCHE, rand_u64
 
 TRACK_LEN: int = 6
 MACHINE_ABATTEUSE: int = 0
@@ -110,10 +111,21 @@ def unpack_saboteur_card(card: int) -> tuple[int, int]:
     return idx // 2, idx % 2
 
 
-# AUDIT [DEAD-03 | CODE-MORT | MINEUR] : fonction exportée mais jamais appelée. Piste : supprimer, ou l'utiliser
-# là où CARD_TILE_G1 et CARD_TILE_G8 sont testés à la main.
-def is_bag_tile_card(card: int) -> bool:
-    return card in (CARD_TILE_G1, CARD_TILE_G8)
+def cle_jeton(cfg: CoreConfig, carte: int) -> int:
+    """Cle canonique d'un jeton du sac, invariante par rotation et symetrie chirale."""
+    if 1 <= carte <= 12:
+        r_m, mt_m = unpack_machine_card(carte)
+        return PEUPLE_TO_ID[cfg.peuples[r_m]] * 2 + mt_m
+    if is_saboteur_card(carte):
+        s_i, d_i = unpack_saboteur_card(carte)
+        return 40 + PEUPLE_TO_ID[cfg.peuples[s_i]] * 2 + d_i
+    if carte == CARD_TILE_G1:
+        return 101
+    if carte == CARD_TILE_G8:
+        return 108
+    if carte == CARD_PATRON:
+        return 115
+    return 200 + carte
 
 
 def build_catalog(
@@ -224,6 +236,9 @@ class CoreConfig:
     frontier_slots: tuple[str, ...] = field(init=False)
     nb_animaux: int = field(init=False)
     nb_oniriques: int = field(init=False)
+    _ordered_seats_tup: tuple[int, ...] = field(init=False)
+    _slot_by_tid: dict[str, int] = field(init=False)
+    _seat_by_peuple: dict[str, int] = field(init=False)
 
     def __post_init__(self) -> None:
         assert 3 <= self.n_players <= 6 and len(self.peuples) == self.n_players
@@ -239,12 +254,12 @@ class CoreConfig:
         dot = FACE_DOTATIONS[fc]
         p_m = len(dot)
         assert 1 <= sb < p_m and 1 <= sa < p_m
-        slots: list[str] = []
-        for s in range(self.n_players):
-            t0, t1 = MATRICE_PAIRES[
-                f"{self.peuples[s]}_{self.peuples[(s + 1) % self.n_players]}"
-            ]
-            slots.extend((t0, t1))
+        slots = frontier_slots_of_assise(self.peuples)
+        ord_tup = tuple(
+            sorted(range(self.n_players), key=lambda s: PRIO_FAMILIES[self.peuples[s]])
+        )
+        smap = {tid: idx for idx, tid in enumerate(slots)}
+        pmap = {p: idx for idx, p in enumerate(self.peuples)}
         object.__setattr__(self, "face", fc)
         object.__setattr__(self, "start_bull_pos", sb)
         object.__setattr__(self, "start_abat_pos", sa)
@@ -252,19 +267,22 @@ class CoreConfig:
         object.__setattr__(self, "p_max", p_m)
         object.__setattr__(self, "trees_per_ray", sum(dot))
         object.__setattr__(self, "total_init_trees", self.n_players * sum(dot))
-        object.__setattr__(self, "frontier_slots", tuple(slots))
+        object.__setattr__(self, "frontier_slots", slots)
         object.__setattr__(
             self, "nb_animaux", sum(1 for p in self.peuples if p in ANIMAUX_SAUVAGES)
         )
         object.__setattr__(
             self, "nb_oniriques", sum(1 for p in self.peuples if p in PEUPLES_ONIRIQUES)
         )
+        object.__setattr__(self, "_ordered_seats_tup", ord_tup)
+        object.__setattr__(self, "_slot_by_tid", smap)
+        object.__setattr__(self, "_seat_by_peuple", pmap)
 
     def seat_of(self, peuple: str) -> int | None:
-        for idx, code in enumerate(self.peuples):
-            if code == peuple:
-                return idx
-        return None
+        return self._seat_by_peuple.get(peuple)
+
+    def slot_of_tile(self, tile_id: str) -> int | None:
+        return self._slot_by_tid.get(tile_id)
 
     def frontier_rays(self, slot_idx: int) -> tuple[int, int]:
         edge_idx = slot_idx // 2
@@ -275,9 +293,10 @@ class CoreConfig:
         return PRIO_FAMILIES[peuple]
 
     def ordered_seats(self) -> list[int]:
-        return sorted(
-            range(self.n_players), key=lambda s: PRIO_FAMILIES[self.peuples[s]]
-        )
+        return list(self._ordered_seats_tup)
+
+    def ordered_seats_tuple(self) -> tuple[int, ...]:
+        return self._ordered_seats_tup
 
     def col_tactic(self, col_1_6: int, flipped: bool) -> str:
         t0, t1 = PISTE_TACTIQUES[col_1_6]
@@ -297,11 +316,10 @@ class CoreMetrics:
     phys_ops: int = 0
     phys_ops_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
     bga_pauses: int = 0
-    # AUDIT [DEAD-04 | CODE-MORT | MINEUR] : ce compteur et bga_mid_strike_interrupts ne sont jamais
-    # incrémentés : la porte 2 du Référentiel, qui les lit, ne peut pas échouer. Piste : les alimenter dans
-    # record_pause selon etape et paravents_ouverts, ou retirer la porte (REF-02).
     bga_pre_silence_pauses: int = 0
     bga_mid_strike_interrupts: int = 0
+    _in_pre_silence: bool = False
+    _in_mid_strike: bool = False
     _last_actor: int = -1
     oiseau_2dice_choices: int = 0
     oiseau_2dice_diff_tactic: int = 0
@@ -331,7 +349,10 @@ class CoreMetrics:
     gardien_turns_by_trig: list[int] = field(default_factory=lambda: [0, 0, 0])
     trees_felled_by_turn: list[int] = field(default_factory=lambda: [0] * 7)
     tile_built_by_id: dict[str, int] = field(default_factory=dict)
+    tile_first_build_turn_by_id: dict[str, int] = field(default_factory=dict)
     tile_acts_by_id: dict[str, int] = field(default_factory=dict)
+    tile_material_acts_by_id: dict[str, int] = field(default_factory=dict)
+    tile_material_turn_mask_by_id: dict[str, int] = field(default_factory=dict)
     reve_etouff: int = 0
     reve_gliss: int = 0
     saboteurs_infiltrated: int = 0
@@ -343,9 +364,16 @@ class CoreMetrics:
             self.phys_ops += count
             self.phys_ops_by_step[etape_1_5 - 1] += count
 
-    # AUDIT [PERF-05 | PERFORMANCE | MINEUR] : 40 champs recopiés à chaque CoreState.clone(), alors que les
-    # simulations internes tournent en track=False. Coût réel faible : 3 % au plus. Piste : partager un
-    # CoreMetrics inerte quand le clone sert à un bot.
+    def record_tile_material(self, tile_id: str, tour: int) -> None:
+        self.tile_material_acts_by_id[tile_id] = (
+            self.tile_material_acts_by_id.get(tile_id, 0) + 1
+        )
+        self.tile_acts_by_id[tile_id] = self.tile_acts_by_id.get(tile_id, 0) + 1
+        t_clamped = max(1, min(7, tour))
+        self.tile_material_turn_mask_by_id[tile_id] = (
+            self.tile_material_turn_mask_by_id.get(tile_id, 0) | (1 << (t_clamped - 1))
+        )
+
     def clone(self) -> CoreMetrics:
         return CoreMetrics(
             phys_ops=self.phys_ops,
@@ -353,6 +381,8 @@ class CoreMetrics:
             bga_pauses=self.bga_pauses,
             bga_pre_silence_pauses=self.bga_pre_silence_pauses,
             bga_mid_strike_interrupts=self.bga_mid_strike_interrupts,
+            _in_pre_silence=self._in_pre_silence,
+            _in_mid_strike=self._in_mid_strike,
             _last_actor=self._last_actor,
             oiseau_2dice_choices=self.oiseau_2dice_choices,
             oiseau_2dice_diff_tactic=self.oiseau_2dice_diff_tactic,
@@ -382,7 +412,10 @@ class CoreMetrics:
             gardien_turns_by_trig=list(self.gardien_turns_by_trig),
             trees_felled_by_turn=list(self.trees_felled_by_turn),
             tile_built_by_id=dict(self.tile_built_by_id),
+            tile_first_build_turn_by_id=dict(self.tile_first_build_turn_by_id),
             tile_acts_by_id=dict(self.tile_acts_by_id),
+            tile_material_acts_by_id=dict(self.tile_material_acts_by_id),
+            tile_material_turn_mask_by_id=dict(self.tile_material_turn_mask_by_id),
             reve_etouff=self.reve_etouff,
             reve_gliss=self.reve_gliss,
             saboteurs_infiltrated=self.saboteurs_infiltrated,
@@ -398,6 +431,10 @@ class CoreMetrics:
     def record_pause(self, seat: int, n_legal: int, *, count_bga: bool = True) -> None:
         if n_legal >= 2 and count_bga and seat != self._last_actor:
             self.bga_pauses += 1
+            if self._in_pre_silence:
+                self.bga_pre_silence_pauses += 1
+            if self._in_mid_strike:
+                self.bga_mid_strike_interrupts += 1
             self._last_actor = seat
 
     def record_sim_window(self, n_active: int) -> None:
@@ -406,9 +443,13 @@ class CoreMetrics:
             self._last_actor = -1
 
 
+_INERT_METRICS: CoreMetrics = CoreMetrics()
+
+
 class CoreState:
     def __init__(self, cfg: CoreConfig, *, _empty: bool = False) -> None:
         self.cfg = cfg
+        self._bag_seed: int = cfg.exp_seed
         if _empty:
             return
         n, p_m = cfg.n_players, cfg.p_max
@@ -432,15 +473,11 @@ class CoreState:
         self.mach_col: list[list[int]] = [[0, 0] for _ in range(n)]
         self.mach_boxed: list[list[bool]] = [[False, False] for _ in range(n)]
 
-        init_bag = [
+        self.bag: list[int] = [
             machine_card_code(r, mt)
-            for r in cfg.ordered_seats()
+            for r in cfg.ordered_seats_tuple()
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
         ] + [CARD_PATRON]
-        self.bag: list[int] = shuffle_deterministic(
-            init_bag, cfg.exp_seed, cfg.rep_id, SRC_MACHINE_SHUFFLE, 1, 0
-        )
-        self.reshuf_count: int = 0
         self.hand_card: list[int] = [CARD_NONE] * n
         self.hand_d1: list[int] = [0] * n
         self.hand_d2: list[int] = [0] * n
@@ -459,7 +496,6 @@ class CoreState:
         self.alt_reserve: int = 3 if "E" in cfg.peuples else 0
         self.essaim_reserve: int = 5 if "I" in cfg.peuples else 0
 
-        # Extensions Etape 5 (Passe 3B) — clonees, auditees et cloisonnees
         self.tile_in_bag_cycle: set[str] = set()
         self.g1_last_bandeau: int = 0
         self.boto_track_col: int = 0
@@ -468,6 +504,7 @@ class CoreState:
         self.duel_bridged_slot: int | None = None
         self.duel_on_reve: int = 0
         self.mach_trapped_anaconda: list[list[int]] = [[0, 0] for _ in range(n)]
+        self.mach_g9_released: list[list[bool]] = [[False, False] for _ in range(n)]
         self.anaconda_host_slot: list[list[int]] = [[-1, -1] for _ in range(n)]
         self.reve_trap_defs: list[int] = [0] * 11
         self.ground_alt: list[list[int]] = [[0] * p_m for _ in range(n)]
@@ -507,63 +544,9 @@ class CoreState:
         self._step2_cache_active: bool = False
         self._step2_threat_cache: dict[tuple[Any, ...], Any] = {}
 
-    @property
-    def duel_on_jaguar(self) -> bool:
-        return self.duel_guard_slot is not None
-
-    # AUDIT [DEAD-05 | CODE-MORT | MINEUR] : accesseurs de compatibilité (ce setter, caiman_prisoner,
-    # chamane_captive, tapir_stumps) : seuls les tests les utilisent. Piste : faire écrire les tests sur les
-    # champs *_by_slot, puis supprimer.
-    @duel_on_jaguar.setter
-    def duel_on_jaguar(self, val: bool) -> None:
-        self.duel_guard_slot = self.slot_of_tile("G1") if val else None
-
-    @property
-    def caiman_prisoner(self) -> tuple[int, int] | None:
-        sl = self.slot_of_tile("G2")
-        if sl is not None and sl in self.caiman_prisoner_by_slot:
-            return self.caiman_prisoner_by_slot[sl]
-        return next(iter(self.caiman_prisoner_by_slot.values()), None)
-
-    @caiman_prisoner.setter
-    def caiman_prisoner(self, val: tuple[int, int] | None) -> None:
-        sl = self.slot_of_tile("G2")
-        if sl is None:
-            return
-        if val is None:
-            self.caiman_prisoner_by_slot.pop(sl, None)
-        else:
-            self.caiman_prisoner_by_slot[sl] = val
-
-    @property
-    def chamane_captive(self) -> tuple[int, int] | None:
-        sl = self.slot_of_tile("R1")
-        if sl is not None and sl in self.captive_by_slot:
-            return self.captive_by_slot[sl]
-        return next(iter(self.captive_by_slot.values()), None)
-
-    @chamane_captive.setter
-    def chamane_captive(self, val: tuple[int, int] | None) -> None:
-        sl = self.slot_of_tile("R1")
-        if sl is None:
-            return
-        if val is None:
-            self.captive_by_slot.pop(sl, None)
-        else:
-            self.captive_by_slot[sl] = val
-
-    @property
-    def tapir_stumps(self) -> int:
-        return sum(self.tapir_stumps_by_slot)
-
-    @tapir_stumps.setter
-    def tapir_stumps(self, val: int) -> None:
-        sl = self.slot_of_tile("G7")
-        if sl is not None:
-            self.tapir_stumps_by_slot[sl] = val
-
-    def clone(self) -> CoreState:
+    def clone(self, *, clone_metrics: bool = True) -> CoreState:
         st = CoreState(self.cfg, _empty=True)
+        st._bag_seed = self._bag_seed
         st.tour, st.etape = self.tour, self.etape
         st.paravents_ouverts = self.paravents_ouverts
         st.post_early_victory = self.post_early_victory
@@ -579,7 +562,7 @@ class CoreState:
         st.mach_alt = [list(r) for r in self.mach_alt]
         st.mach_col = [list(r) for r in self.mach_col]
         st.mach_boxed = [list(r) for r in self.mach_boxed]
-        st.bag, st.reshuf_count = list(self.bag), self.reshuf_count
+        st.bag = list(self.bag)
         st.hand_card = list(self.hand_card)
         st.hand_d1, st.hand_d2 = list(self.hand_d1), list(self.hand_d2)
         st.def_loc = [list(r) for r in self.def_loc]
@@ -602,6 +585,7 @@ class CoreState:
         st.duel_bridged_slot = self.duel_bridged_slot
         st.duel_on_reve = self.duel_on_reve
         st.mach_trapped_anaconda = [list(r) for r in self.mach_trapped_anaconda]
+        st.mach_g9_released = [list(r) for r in self.mach_g9_released]
         st.anaconda_host_slot = [list(r) for r in self.anaconda_host_slot]
         st.reve_trap_defs = list(self.reve_trap_defs)
         st.ground_alt = [list(r) for r in self.ground_alt]
@@ -623,7 +607,7 @@ class CoreState:
         st.mach_activated_this_turn = [list(r) for r in self.mach_activated_this_turn]
         st.reve_resolved_this_turn = set(self.reve_resolved_this_turn)
 
-        st.metrics = self.metrics.clone()
+        st.metrics = self.metrics.clone() if clone_metrics else _INERT_METRICS
         st._step2_cache_active = False
         st._step2_threat_cache = {}
         return st
@@ -812,35 +796,72 @@ class CoreState:
         ]
 
     def slot_of_tile(self, tile_id: str) -> int | None:
-        for idx, tid in enumerate(self.cfg.frontier_slots):
-            if tid == tile_id:
-                return idx
-        return None
+        return self.cfg.slot_of_tile(tile_id)
 
-    # AUDIT [STAT-06 | STATISTIQUE | MAJEUR] : graine du mélange = nombre de remélanges : une seule remise au
-    # sac de plus décale toute la suite. Corrélation médiane 0,79 entre bras, mais 0,22 à 0,53 sur les profils
-    # qui touchent au flux de jetons (G6:A, G9:A, G10:A, G12:A, G12:C, R4:B). Piste : priorité de pioche par
-    # (tour, jeton) ; même moyenne, variance divisée par 1,24 en moyenne (2,09 au mieux).
+    def get_slot_status(self, slot_idx: int) -> int:
+        return self.slot_status[slot_idx]
+
+    def reve_at(self, col_1_6: int) -> int:
+        return self.reve_by_col[col_1_6 - 1]
+
+    def get_nid(self, r: int, p: int) -> int:
+        return self.nids[r][p - 1]
+
+    def defenders_count_on_cell(self, r: int, p: int) -> int:
+        tgt = ("FORET", r, p)
+        cnt = 0
+        for locs in self.def_loc:
+            if locs[0] == tgt:
+                cnt += 1
+            if locs[1] == tgt:
+                cnt += 1
+        return cnt
+
+    def mach_tuple(self, r: int, mt: int) -> tuple[int, bool, int, int, bool]:
+        return (
+            self.mach_pos[r][mt],
+            self.mach_retired[r][mt],
+            self.mach_alt[r][mt],
+            self.mach_col[r][mt],
+            self.mach_boxed[r][mt],
+        )
+
+    def track_bug_teju_at(self, col_1_6: int) -> int:
+        return self.track_bug_teju[col_1_6 - 1]
+
+    def is_seat_paravent_open_by_r10c(self, seat: int) -> bool:
+        if self.paravents_ouverts or self.cfg.peuples[seat] not in ("E", "I"):
+            return False
+        return any(
+            rn > 0
+            and self.effective_reve_effect(rn) == "R10_C_CLAIRVOYANCE_BIOLUMINESCENTE"
+            for rn in self.reve_by_col
+        )
+
     def return_to_bag(self, cards: Sequence[int]) -> None:
         valid = [c for c in cards if c != CARD_NONE]
         if not valid:
             return
         self.bag.extend(valid)
-        self.reshuf_count = min(255, self.reshuf_count + 1)
-        self.bag = shuffle_deterministic(
-            self.bag,
-            self.cfg.exp_seed,
-            self.cfg.rep_id,
-            SRC_MACHINE_SHUFFLE,
-            self.tour,
-            200 + self.reshuf_count,
-        )
         self.metrics.reset_chain()
 
     def draw_from_bag(self) -> tuple[int, int]:
         boxed = 0
+        cfg = self.cfg
+        seed = self._bag_seed
+        rep_id = cfg.rep_id
+        tour = self.tour
+        etape = self.etape
         while self.bag:
-            card = self.bag.pop(0)
+            best_idx = 0
+            best_key: tuple[int, int] | None = None
+            for idx, c in enumerate(self.bag):
+                kj = cle_jeton(cfg, c)
+                k = (rand_u64(seed, rep_id, SRC_PIOCHE, tour, kj, etape), kj)
+                if best_key is None or k < best_key:
+                    best_key = k
+                    best_idx = idx
+            card = self.bag.pop(best_idx)
             if 1 <= card <= 12:
                 r_m, mt_m = unpack_machine_card(card)
                 if self.is_ray_empty(r_m):
@@ -998,10 +1019,22 @@ class CoreState:
             ):
                 errs.append("Couvaison Teju sous Nid invalide")
 
-        # AUDIT [TEST-01 | TEST | MAJEUR] : aucun invariant de fin d'Assaut ni de Ménage : pion resté sur un
-        # Rêve, jeton sur la piste sans Étreinte, Tambour, Duel ou Boto non rendus. BUG-02 et BUG-04 passent
-        # donc tous les contrôles. Piste : exiger ces zéros après l'Étape 4 et après le Ménage (un Piège de G9:B
-        # ou un Insecte de M4:A peut rester, leur texte le permet).
+        if (
+            self.etape == 4 and self.current_assaut_col == 0 and self.paravents_ouverts
+        ) or self.etape == 5:
+            if self.boto_track_col != 0:
+                errs.append("Boto sur piste hors Assaut")
+            for r in range(n):
+                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                    if (
+                        self.mach_col[r][mt] != 0
+                        and self.mach_trapped_anaconda[r][mt] == 0
+                        and not self.mach_g9_released[r][mt]
+                    ):
+                        errs.append(
+                            f"Machine ({r},{mt}) sur piste sans Etreinte hors Assaut"
+                        )
+
         if self.etape >= 4:
             for sl in range(2 * n):
                 defs_sl = self.defenders_on_frontier(sl)
@@ -1115,6 +1148,31 @@ class CoreState:
                     errs.append(f"Machine ({r},{mt}) sur parcelle invalide")
         return errs
 
+    def audit_post_menage(self) -> list[str]:
+        errs = self.audit_invariants()
+        n = self.cfg.n_players
+        for s in range(n):
+            for d_i in (0, 1):
+                if self.def_loc[s][d_i][0] in ("FORET", "FRONTIERE", "REVE"):
+                    errs.append(
+                        f"Defenseur ({s},{d_i}) non libere apres Menage : {self.def_loc[s][d_i]}"
+                    )
+        if self.duel_pos is not None:
+            errs.append("duel_pos non rendu au Menage")
+        if self.duel_bridged is not None:
+            errs.append("duel_bridged non rendu au Menage")
+        if self.duel_on_reve != 0:
+            errs.append("duel_on_reve non rendu au Menage")
+        if self.tambour_reve != 0:
+            errs.append("tambour_reve non rendu au Menage")
+        if self.harpie_die != 0:
+            errs.append("harpie_die non remis a 0 au Menage")
+        for r in range(n):
+            for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+                if self.mach_trapped_anaconda[r][mt] != 0:
+                    errs.append(f"mach_trapped_anaconda non rendu ({r},{mt})")
+        return errs
+
 
 @dataclass(frozen=True, slots=True)
 class PlayerObs:
@@ -1158,10 +1216,6 @@ class PlayerObs:
     @property
     def duel_guard_slot(self) -> int | None:
         return self._st.duel_guard_slot
-
-    @property
-    def duel_on_jaguar(self) -> bool:
-        return self._st.duel_on_jaguar
 
     @property
     def duel_bridged(self) -> tuple[int, int, int] | None:
@@ -1232,6 +1286,9 @@ class PlayerObs:
     def is_mach_trapped_anaconda(self, r: int, mt: int) -> bool:
         return self._st.mach_trapped_anaconda[r][mt] > 0
 
+    def is_mach_g9_released(self, r: int, mt: int) -> bool:
+        return self._st.mach_g9_released[r][mt]
+
     def mach_trapped_anaconda(self, r: int, mt: int) -> int:
         return self._st.mach_trapped_anaconda[r][mt]
 
@@ -1253,6 +1310,9 @@ class PlayerObs:
     def track_bug_teju(self, col_1_6: int) -> int:
         return self._st.track_bug_teju[col_1_6 - 1]
 
+    def track_bug_teju_at(self, col_1_6: int) -> int:
+        return self._st.track_bug_teju[col_1_6 - 1]
+
     def track_mycelium(self, col_1_6: int) -> int:
         return self._st.track_mycelium[col_1_6 - 1]
 
@@ -1262,17 +1322,8 @@ class PlayerObs:
     def caiman_prisoner_by_slot(self) -> dict[int, tuple[int, int]]:
         return dict(self._st.caiman_prisoner_by_slot)
 
-    # AUDIT [DEAD-05 | CODE-MORT | MINEUR] : six accesseurs de PlayerObs jamais appelés par les bots :
-    # caiman_prisoner, chamane_captive, tapir_stumps, protected_souches_count, est_boisee_pour_machine,
-    # is_machine_in_forest. Piste : supprimer.
-    def caiman_prisoner(self) -> tuple[int, int] | None:
-        return self._st.caiman_prisoner
-
     def captive_by_slot(self) -> dict[int, tuple[int, int]]:
         return dict(self._st.captive_by_slot)
-
-    def chamane_captive(self) -> tuple[int, int] | None:
-        return self._st.chamane_captive
 
     def announced_card(self, seat: int) -> int:
         return self._st.announced_card[seat]
@@ -1280,14 +1331,11 @@ class PlayerObs:
     def is_hand_card_public(self, seat: int) -> bool:
         return self._st.hand_card_public[seat]
 
+    def is_seat_paravent_open_by_r10c(self, seat: int) -> bool:
+        return self._st.is_seat_paravent_open_by_r10c(seat)
+
     def tapir_stumps_by_slot(self) -> tuple[int, ...]:
         return tuple(self._st.tapir_stumps_by_slot)
-
-    def tapir_stumps(self) -> int:
-        return self._st.tapir_stumps
-
-    def protected_souches_count(self, r: int, p: int) -> int:
-        return self._st.protected_souches_count(r, p)
 
     def mach_activated_this_turn(self, r: int, mt: int) -> bool:
         return self._st.mach_activated_this_turn[r][mt]
@@ -1316,11 +1364,11 @@ class PlayerObs:
     def nid(self, r: int, p: int) -> int:
         return self._st.nids[r][p - 1]
 
+    def get_nid(self, r: int, p: int) -> int:
+        return self._st.nids[r][p - 1]
+
     def est_boisee(self, r: int, p: int) -> bool:
         return self._st.est_boisee(r, p)
-
-    def est_boisee_pour_machine(self, r: int, p: int) -> bool:
-        return self._st.est_boisee_pour_machine(r, p)
 
     def is_ray_empty(self, r: int) -> bool:
         return self._st.is_ray_empty(r)
@@ -1343,9 +1391,6 @@ class PlayerObs:
     def next_machine_vers_bordure(self, r: int, from_p: int) -> int | None:
         return self._st.next_machine_vers_bordure(r, from_p)
 
-    def is_machine_in_forest(self, r: int, mt: int) -> bool:
-        return self._st.is_machine_in_forest(r, mt)
-
     def mach_state(self, r: int, mt: int) -> tuple[int, bool, int, int, bool]:
         return (
             self._st.mach_pos[r][mt],
@@ -1355,7 +1400,13 @@ class PlayerObs:
             self._st.mach_boxed[r][mt],
         )
 
+    def mach_tuple(self, r: int, mt: int) -> tuple[int, bool, int, int, bool]:
+        return self.mach_state(r, mt)
+
     def slot_status(self, slot_idx: int) -> int:
+        return self._st.slot_status[slot_idx]
+
+    def get_slot_status(self, slot_idx: int) -> int:
         return self._st.slot_status[slot_idx]
 
     def gardiens_on_trig(self, trig_1_3: int) -> tuple[int, ...]:
@@ -1428,14 +1479,10 @@ class PlayerObs:
         return self._st.count_rooted_by_family()
 
     def defenders_on_cell_count(self, r: int, p: int) -> int:
-        tgt = ("FORET", r, p)
-        cnt = 0
-        for locs in self._st.def_loc:
-            if locs[0] == tgt:
-                cnt += 1
-            if locs[1] == tgt:
-                cnt += 1
-        return cnt
+        return self._st.defenders_count_on_cell(r, p)
+
+    def defenders_count_on_cell(self, r: int, p: int) -> int:
+        return self._st.defenders_count_on_cell(r, p)
 
     def frontier_occupant_counts(self) -> list[int]:
         counts = [0] * (2 * self._st.cfg.n_players)
@@ -1468,7 +1515,13 @@ class PlayerObs:
         can_see = (
             self._st.paravents_ouverts
             or self.open_paravents
-            or (not self.blind_all_paravents and seat == self.observer_seat)
+            or (
+                not self.blind_all_paravents
+                and (
+                    seat == self.observer_seat
+                    or self._st.is_seat_paravent_open_by_r10c(seat)
+                )
+            )
         )
         if can_see:
             return (

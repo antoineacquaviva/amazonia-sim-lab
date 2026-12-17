@@ -1,32 +1,34 @@
-# Commandes courantes (`amazonia-sim-lab`)
+# Mode d'emploi — `amazonia-sim-lab`
 
-## 1. Validation qualité complète (7 portes)
+## 1. Environnement
+- 100 % bibliothèque standard Python (`dependencies = []`), compatible **CPython 3.12+** (Sandbox) et **PyPy 3.11** (VM de campagne).
+- Aucun appel réseau ni SDK LLM.
 
-    uv run python verify_lot.py
+## 2. Portique de validation & Tests (`7/7` portes)
+```bash
+uv run pytest -q
+uv run python verify_lot.py
+```
 
-## 2. Certification complète du Référentiel d'évaluation (10 portes, Double Horizon, 197 paires miroirs, échelle B0..B4, coordination & 7 doctrines)
+## 3. Référentiel du Cœur V9 à 10 portes (`campaigns/referentiel.py`)
+Mode rapide Sandbox (`< 15 s`, sorties isolées sous `.tmp_runs/referentiel_fast/`) :
+```bash
+uv run python -m campaigns.referentiel --fast --assert-gates
+```
 
-    uv run python -m campaigns.referentiel
+## 4. Studio V9.3ter hors ligne (`docs/`)
+Recompile `docs/data/studio_bundle_v9.js` à partir de `contracts/tiles_candidates_v9.json` (et fusionne `data/studio_metrics_v9.json` s'il est présent) :
+```bash
+uv run python scripts/build_studio_v9.py
+```
 
-## 3. Banc modulaire A/B des 30 tuiles et 15 frontières (Étape 5)
+## 5. Passe 3ter complète (`campaigns/passe_3ter.py`)
+En Sandbox (économie stricte de CPU, sorties sous `.tmp_runs/passe_3ter_fast/`, `< 45 s`) :
+```bash
+uv run python -m campaigns.passe_3ter --fast
+```
 
-    uv run python -m campaigns.modular_tiles --protocol SOLO_ISOLATED --tiles G1,R1,M1
-    uv run python -m campaigns.modular_tiles --protocol LEAVE_ONE_OUT --tiles G1,R1,M1
-    uv run python -m campaigns.modular_tiles --protocol FRONTIER_2X2 --pair M_R
-
-## 4. Tir étalon rapide des 4 niveaux de difficulté
-
-    uv run python -m campaigns.run_etalon_4_difficultes
-
-## 5. Passe 3B — Scanner hybride des 71 profils & 85 duels (Sandbox -> VM PyPy)
-
-Test rapide en sandbox (8 paires chirales, 1 répétition, isolé dans `.tmp_runs/scanner_fast/`) :
-
-    uv run python -m campaigns.scanner_temps_3b --fast
-    uv run python scripts/build_studio_v9.py
-    uv run python verify_lot.py
-    uv run python -m campaigns.referentiel --fast --assert-gates
-
-Tir massif complet sur la VM PyPy (`amazonia-vm`, 394 tables × 3 répétitions + mise à jour Studio) :
-
-    ./scripts/run_scanner_3b_vm.sh
+Sur `amazonia-vm` sous PyPy 3.11 (Référentiel 10/10 + Volet 1 Scanner 74/92 + Volet 2 300 Catalogues & 4 Piliers + Volet 3 Bifurcations + Studio + `verify_lot.py`) :
+```bash
+./scripts/run_passe_3ter_vm.sh
+```

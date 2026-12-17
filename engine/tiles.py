@@ -42,9 +42,6 @@ class TileContext:
     trigger_code: int = 0
     reve_col: int = 0
     nid_pos: tuple[int, int] | None = None
-    # AUDIT [DEAD-06 | CODE-MORT | MINEUR] : renseigné par core.py mais lu par aucun effet. Piste : supprimer le
-    # champ.
-    stifled_machine: tuple[int, int] | None = None
     trigger_machine: tuple[int, int] | None = None
     trigger_origin_parcel: int = 0
     parade_excess: int = 0
@@ -62,9 +59,6 @@ class TileEffectDef:
     windows: frozenset[str] = frozenset()
     handler: TileWindowHandler | None = None
     replaces_base_eclosion: bool = False
-    # AUDIT [DEAD-06 | CODE-MORT | MINEUR] : les deux crochets continus (défense et Seuil), leurs drapeaux
-    # globaux et leurs boucles ne servent à aucun des 71 profils : G3:B et R3:A sont codés en dur dans
-    # query_continuous_defense_bonus. Piste : brancher ces effets sur les crochets, ou retirer les crochets.
     defense_bonus_fn: DefenseBonusFn | None = None
     seuil_delta_fn: SeuilDeltaFn | None = None
 
@@ -74,16 +68,27 @@ _HAS_DEFENSE_BONUS_FN: bool = False
 _HAS_SEUIL_DELTA_FN: bool = False
 
 
-def register_tile_effect(defn: TileEffectDef) -> TileEffectDef:
+def _refresh_hook_flags() -> None:
     global _HAS_DEFENSE_BONUS_FN, _HAS_SEUIL_DELTA_FN
+    _HAS_DEFENSE_BONUS_FN = any(
+        d.defense_bonus_fn is not None for d in _EFFECT_REGISTRY.values()
+    )
+    _HAS_SEUIL_DELTA_FN = any(
+        d.seuil_delta_fn is not None for d in _EFFECT_REGISTRY.values()
+    )
+
+
+def register_tile_effect(defn: TileEffectDef) -> TileEffectDef:
     for w in defn.windows:
         assert w in ALL_TILE_WINDOWS, f"Fenetre tuile inconnue : {w}"
     _EFFECT_REGISTRY[defn.effect_kind] = defn
-    if defn.defense_bonus_fn is not None:
-        _HAS_DEFENSE_BONUS_FN = True
-    if defn.seuil_delta_fn is not None:
-        _HAS_SEUIL_DELTA_FN = True
+    _refresh_hook_flags()
     return defn
+
+
+def unregister_tile_effect(effect_kind: str) -> None:
+    _EFFECT_REGISTRY.pop(effect_kind, None)
+    _refresh_hook_flags()
 
 
 def get_tile_effect(effect_kind: str) -> TileEffectDef:
@@ -137,19 +142,15 @@ def dispatch_tile_window(
     defn = _EFFECT_REGISTRY[eff_kind]
     if ctx.window not in defn.windows or defn.handler is None:
         return
-    if track:
-        act_tid = (
-            st.cfg.frontier_slots[ctx.slot_idx]
-            if 0 <= ctx.slot_idx < len(st.cfg.frontier_slots)
-            else ctx.tile_id
-        )
-        # AUDIT [STAT-05 | STATISTIQUE | MAJEUR] : compte les appels du gestionnaire, pas les effets : un PASSER
-        # ou une cible vide valent une activation, et les 21 profils sans gestionnaire (R4:A, M1:B, R3:A...)
-        # restent à 0. Piste : compter seulement si l'appel a produit au moins un geste physique, et poser une
-        # sonde sur chaque effet continu.
-        st.metrics.tile_acts_by_id[act_tid] = (
-            st.metrics.tile_acts_by_id.get(act_tid, 0) + 1
-        )
+
+    act_tid = (
+        st.cfg.frontier_slots[ctx.slot_idx]
+        if 0 <= ctx.slot_idx < len(st.cfg.frontier_slots)
+        else ctx.tile_id
+    )
+    # Si G11:A copie une autre tuile sur son propre emplacement, l'appel externe credite deja G11.
+    skip_inner_g11 = ctx.is_rebound and act_tid == "G11" and ctx.tile_id != "G11"
+
     if (
         ctx.window == WINDOW_GARDIEN
         and ctx.tile_id.startswith("G")
@@ -171,9 +172,16 @@ def dispatch_tile_window(
                     orig_b == 0 or g_num not in st.gardiens_by_trig[orig_b - 1]
                 ):
                     break
+                ops_before = st.metrics.phys_ops
                 defn.handler(st, agent, ctx, track)
+                if track and not skip_inner_g11 and st.metrics.phys_ops > ops_before:
+                    st.metrics.record_tile_material(act_tid, st.tour)
             return
+
+    ops_before = st.metrics.phys_ops
     defn.handler(st, agent, ctx, track)
+    if track and not skip_inner_g11 and st.metrics.phys_ops > ops_before:
+        st.metrics.record_tile_material(act_tid, st.tour)
 
 
 def query_continuous_defense_bonus(st: CoreState, r: int, p: int) -> int:
@@ -217,6 +225,7 @@ def _handle_etalon(
     st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool
 ) -> None:
     from engine.core import verb_glisser, verb_pondre, verb_reculer
+    from engine.regles import peut_machine_reculer
 
     fam = SYNERGY_META[ctx.tile_id][0]
     if fam == "GARDIEN" and ctx.window == WINDOW_GARDIEN:
@@ -226,8 +235,7 @@ def _handle_etalon(
             for rm in st.cfg.ordered_seats()
             if rm in (r0, r1)
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-            if not st.mach_retired[rm][mt]
-            and st.next_boisee_vers_bordure(rm, st.mach_pos[rm][mt]) is not None
+            if peut_machine_reculer(st, rm, mt)
         ]
         ch = resolve_tile_choice(
             st,
@@ -249,14 +257,10 @@ def _handle_etalon(
     elif fam == "CROISSANCE" and ctx.window == WINDOW_NID_ECLOSION:
         if st.essaim_reserve <= 0 or ctx.nid_pos is None:
             return
+        from engine.regles import cases_eclosion
+
         nr, np = ctx.nid_pos
-        opts: list[tuple[Any, ...]] = [("PONDRE", nr, np)]
-        pb = st.next_boisee_vers_bordure(nr, np)
-        if pb is not None:
-            opts.append(("PONDRE", nr, pb))
-        ph = st.next_boisee_vers_coeur(nr, np)
-        if ph is not None:
-            opts.append(("PONDRE", nr, ph))
+        opts: list[tuple[Any, ...]] = [("PONDRE", r, p) for r, p in cases_eclosion(st, nr, np)]
         ch = resolve_tile_choice(
             st,
             agent,

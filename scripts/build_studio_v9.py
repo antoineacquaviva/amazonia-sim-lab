@@ -18,6 +18,7 @@ from engine import (
     MATRICE_PAIRES,
     ORDER_FAMILIES,
     PISTE_TACTIQUES,
+    frontier_slots_of_assise,
     is_horaire_assise,
 )
 
@@ -118,12 +119,18 @@ DIFFICULTY_LABELS: dict[str, str] = {
 
 def _load_optional_studio_metrics(
     metrics_path: Path,
-) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any] | None]:
+) -> tuple[
+    dict[str, Any],
+    dict[str, Any],
+    dict[str, Any] | None,
+    dict[str, Any] | None,
+    list[dict[str, Any]],
+]:
     if not metrics_path.is_file():
-        return {}, {}, None
+        return {}, {}, None, None, []
     raw = json.loads(metrics_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
-        return {}, {}, None
+        return {}, {}, None, None, []
     profiles = (
         dict(raw["profiles"]) if isinstance(raw.get("profiles"), dict) else dict(raw)
     )
@@ -134,18 +141,11 @@ def _load_optional_studio_metrics(
     )
     summary = raw.get("baseline_etalon_dual15")
     summary_out = dict(summary) if isinstance(summary, dict) else None
-    return profiles, frontiers, summary_out
-
-
-# AUDIT [FACT-08 | DUPLICATION | MINEUR] : troisième copie du calcul des emplacements (voir
-# campaigns/modular_tiles.py). Piste : importer la fonction du moteur.
-def _frontier_slots_for_peuples(peuples: tuple[str, ...]) -> list[str]:
-    n = len(peuples)
-    slots: list[str] = []
-    for i in range(n):
-        t0, t1 = MATRICE_PAIRES[f"{peuples[i]}_{peuples[(i + 1) % n]}"]
-        slots.extend((t0, t1))
-    return slots
+    exp_summary = raw.get("experience_summary")
+    exp_out = dict(exp_summary) if isinstance(exp_summary, dict) else None
+    top_syn = raw.get("top_synergies_any_frontier")
+    top_syn_out = list(top_syn) if isinstance(top_syn, list) else []
+    return profiles, frontiers, summary_out, exp_out, top_syn_out
 
 
 def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
@@ -155,9 +155,13 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
 
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
     livret_md = livret_path.read_text(encoding="utf-8").replace("\r\n", "\n")
-    metrics_by_key, frontier_duels, baseline_summary = _load_optional_studio_metrics(
-        metrics_path
-    )
+    (
+        metrics_by_key,
+        frontier_duels,
+        baseline_summary,
+        experience_summary,
+        top_synergies_any_frontier,
+    ) = _load_optional_studio_metrics(metrics_path)
 
     tiles_out: list[dict[str, Any]] = []
     for tile in catalog["tiles"]:
@@ -199,7 +203,7 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
                 "nb_animaux": a.nb_animaux,
                 "nb_oniriques": a.nb_oniriques,
                 "has_insectes": a.has_insectes,
-                "frontier_slots": _frontier_slots_for_peuples(a.peuples),
+                "frontier_slots": list(frontier_slots_of_assise(a.peuples)),
             }
         )
 
@@ -226,6 +230,8 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         "scanner_protocol": catalog["scanner_protocol"],
         "metrics_loaded": bool(metrics_by_key),
         "baseline_summary": baseline_summary,
+        "experience_summary": experience_summary,
+        "top_synergies_any_frontier": top_synergies_any_frontier,
         "order_families": list(ORDER_FAMILIES),
         "peuples_meta": PEUPLES_META,
         "matrice_paires": MATRICE_PAIRES,

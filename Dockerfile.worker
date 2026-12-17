@@ -5,6 +5,7 @@ WORKDIR /app
 COPY engine/ ./engine/
 COPY bots/ ./bots/
 COPY campaigns/ ./campaigns/
+COPY contracts/ ./contracts/
 COPY docs/ ./docs/
 
-ENTRYPOINT ["pypy3", "-m", "campaigns.run_etalon_4_difficultes"]
+ENTRYPOINT ["pypy3", "-m", "campaigns.passe_3ter"]

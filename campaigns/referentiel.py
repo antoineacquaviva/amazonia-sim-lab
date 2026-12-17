@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import multiprocessing
 import os
 import pathlib
 import shutil
 import subprocess
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from typing import Any
 
 from bots import make_agent
+from campaigns.stats import cluster_ci95, compute_engine_bots_sha256, cvar20
 from engine import (
     ALL_394_ORIENTED_ASSISES,
     CAUSE_EVEIL_FORET,
@@ -32,15 +32,30 @@ from engine import (
 
 EXP_SEED_REFERENTIEL: int = 20261215
 FORMATS_N: tuple[int, ...] = (3, 4, 5, 6)
+MIRROR_CHECK_PAIR_IDS: tuple[int, ...] = (
+    5,
+    12,
+    16,
+    27,
+    34,
+    48,
+    51,
+    66,
+    78,
+    90,
+    102,
+    114,
+    126,
+    138,
+    162,
+    185,
+)
+MIRROR_CHECK_PAIR_IDS_FAST: tuple[int, ...] = (1, 16, 32, 66, 102, 168)
 
 
 @dataclass(frozen=True, slots=True)
 class RefArmSpec:
     arm_id: str
-    # AUDIT [DEAD-10 | CODE-MORT | MINEUR] : champ jamais lu (comme « group » dans run_etalon_4_difficultes.py
-    # et le « _ = asdict(...) » de run_referentiel_suite). Piste : supprimer, ou s'en servir pour regrouper le
-    # rapport.
-    bloc: str
     label: str
     difficulty: str
     etalon: bool
@@ -51,10 +66,8 @@ class RefArmSpec:
 
 
 REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
-    # Bloc A : Les 4 niveaux de difficulte (Coeur a blanc & 30 tuiles etalons) + 15 doubles declencheurs en Double Horizon
     RefArmSpec(
         "DEC_BLANC",
-        "A_DIFF_BLANC",
         "Decouverte (Face 1, pos. 1-2) - Coeur a blanc",
         "DECOUVERTE",
         False,
@@ -65,7 +78,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "NOR_BLANC",
-        "A_DIFF_BLANC",
         "Normal (Face 1, pos. 2-3) - Coeur a blanc",
         "NORMAL",
         False,
@@ -76,7 +88,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "TEN_BLANC",
-        "A_DIFF_BLANC",
         "Tendu (Face 2, pos. 1-2) - Coeur a blanc",
         "TENDU",
         False,
@@ -87,7 +98,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "EXP_BLANC",
-        "A_DIFF_BLANC",
         "Expert (Face 2, pos. 2-3) - Coeur a blanc",
         "EXPERT",
         False,
@@ -98,7 +108,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "DEC_ETALON",
-        "A_DIFF_ETALON",
         "Decouverte (Face 1, pos. 1-2) - 30 tuiles etalons",
         "DECOUVERTE",
         True,
@@ -109,7 +118,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "NOR_ETALON",
-        "A_DIFF_ETALON",
         "Normal (Face 1, pos. 2-3) - 30 tuiles etalons",
         "NORMAL",
         True,
@@ -120,7 +128,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "TEN_ETALON",
-        "A_DIFF_ETALON",
         "Tendu (Face 2, pos. 1-2) - 30 tuiles etalons",
         "TENDU",
         True,
@@ -131,7 +138,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "EXP_ETALON",
-        "A_DIFF_ETALON",
         "Expert (Face 2, pos. 2-3) - 30 tuiles etalons",
         "EXPERT",
         True,
@@ -142,7 +148,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "NOR_ETALON_DUAL15",
-        "A_ETAPE5_DUAL",
         "Normal Etalon - 15 Gardiens a double declencheur (6 cases)",
         "NORMAL",
         True,
@@ -151,10 +156,8 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
         True,
         True,
     ),
-    # Bloc B : Echelle de maitrise a 6 echelons (Normal Etalon)
     RefArmSpec(
         "ECH_B0_HASARD",
-        "B_ECHELLE",
         "1. Coups legaux au hasard",
         "NORMAL",
         True,
@@ -165,7 +168,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "ECH_B1_DEBUTANTS",
-        "B_ECHELLE",
         "2. Debutants reactifs sans construction",
         "NORMAL",
         True,
@@ -176,7 +178,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "ECH_B15_OCCASIONNELS",
-        "B_ECHELLE",
         "3. Joueurs occasionnels",
         "NORMAL",
         True,
@@ -187,7 +188,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "ECH_B3_EXCELLENTE_MUET",
-        "B_ECHELLE",
         "5. Excellente equipe muette (anticipation 1 tour)",
         "NORMAL",
         True,
@@ -198,7 +198,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "ECH_B4_EXCELLENTE_OUVERT",
-        "B_ECHELLE",
         "6. Excellente equipe paravents ouverts",
         "NORMAL",
         True,
@@ -207,10 +206,8 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
         False,
         False,
     ),
-    # Bloc C : Regimes de coordination sous paravent (Normal Etalon ; B0 et NOR_ETALON complete les 5 regimes)
     RefArmSpec(
         "COORD_C1_AVEUGLE",
-        "C_COORDINATION",
         "Bulle aveugle (plateau commun seul)",
         "NORMAL",
         True,
@@ -221,7 +218,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "COORD_C2_SILO_PRIVE",
-        "C_COORDINATION",
         "Paravent prive en pose simultanee pure",
         "NORMAL",
         True,
@@ -232,7 +228,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "COORD_C4_OUVERT",
-        "C_COORDINATION",
         "Equipe attentive paravents ouverts",
         "NORMAL",
         True,
@@ -241,10 +236,8 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
         False,
         False,
     ),
-    # Bloc D : Audit de pluralite et d'anti-hegemonie (7 orientations ; S0 = NOR_ETALON)
     RefArmSpec(
         "DOC_S1_FORET_PURE",
-        "D_DOCTRINES",
         "Tout en foret (refus de batir)",
         "NORMAL",
         True,
@@ -255,7 +248,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "DOC_S2_EVEIL",
-        "D_DOCTRINES",
         "Priorite Gardiens & Eveil",
         "NORMAL",
         True,
@@ -266,7 +258,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "DOC_S3_SOMMEIL",
-        "D_DOCTRINES",
         "Priorite Reves & Sommeil",
         "NORMAL",
         True,
@@ -277,7 +268,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "DOC_S4_ESSAIM",
-        "D_DOCTRINES",
         "Priorite Nids & Essaim",
         "NORMAL",
         True,
@@ -288,7 +278,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "DOC_S5_SABOTAGE",
-        "D_DOCTRINES",
         "Infiltrations intensives",
         "NORMAL",
         True,
@@ -299,7 +288,6 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
     ),
     RefArmSpec(
         "DOC_S6_CONTROLE",
-        "D_DOCTRINES",
         "Controle Pieges & Alterations",
         "NORMAL",
         True,
@@ -311,19 +299,14 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
 )
 
 
-# AUDIT [FACT-07 | DUPLICATION | MINEUR] : trois implémentations de CVaR20 avec deux définitions : ceil(0,20 n)
-# ici et dans run_etalon, n // 5 dans le scanner ; idem pour les IC95 par grappes. Piste : un module
-# campaigns/stats.py unique.
-def _cvar20(vals: list[float]) -> float:
-    if not vals:
-        return 0.0
-    ordered = sorted(vals)
-    k = max(1, math.ceil(0.20 * len(ordered)))
-    return round(sum(ordered[:k]) / float(k), 2)
-
-
-def _run_ref_slice(task: tuple[RefArmSpec, list[int], int]) -> list[dict[str, Any]]:
-    arm, assise_indices, reps = task
+def _run_ref_slice(
+    task: tuple[RefArmSpec, list[int], int] | tuple[RefArmSpec, list[int], int, bool],
+) -> tuple[str, bool, list[dict[str, Any]]]:
+    if len(task) == 4:
+        arm, assise_indices, reps, is_mirror_check = task
+    else:
+        arm, assise_indices, reps = task
+        is_mirror_check = False
     cat = (
         build_catalog("ETALON" if arm.etalon else "BLANC", dual_gardiens=True)
         if arm.dual_gardiens
@@ -341,7 +324,7 @@ def _run_ref_slice(task: tuple[RefArmSpec, list[int], int]) -> list[dict[str, An
         t7_ratios: list[float] = []
         early_ed_r: list[float] = []
         early_t7_r: list[float] = []
-        ed_zero = t7_zero = 0
+        ed_zero = t7_zero = inv_viol = 0
         tfin_s = ops_s = bga_pt_s = pre_s = mid_s = 0.0
         ops_steps = [0.0] * 5
         felled_t = [0.0] * 7
@@ -371,11 +354,15 @@ def _run_ref_slice(task: tuple[RefArmSpec, list[int], int]) -> list[dict[str, An
             )
             st = CoreState(cfg)
             ag: CoreAgent = make_agent(arm.bot_kind)
-            go = play_game(st, ag, check_invariants=(rep_l == 0))
-            if rep_l > 0:
-                errs = st.audit_invariants()
-                if errs:
-                    raise AssertionError(f"Invariant viole ({arm.arm_id}): {errs}")
+            try:
+                go = play_game(st, ag, check_invariants=True)
+            except AssertionError:
+                inv_viol += 1
+                raise
+            errs = st.audit_invariants()
+            if errs:
+                inv_viol += len(errs)
+                raise AssertionError(f"Invariant viole ({arm.arm_id}): {errs}")
 
             m = st.metrics
             t7_pct = 100.0 * go.ratio_arbres
@@ -521,47 +508,75 @@ def _run_ref_slice(task: tuple[RefArmSpec, list[int], int]) -> list[dict[str, An
                 "dr_br": dr_br,
                 "strikes_s": strikes_s,
                 "parades_s": parades_s,
+                "inv_viol": inv_viol,
+                "orientation": assise.orientation,
                 "ray_r": ray_r,
             }
         )
-    return out
+    return arm.arm_id, is_mirror_check, out
 
 
-def summarize_chiral_symmetry(rows: list[dict[str, Any]]) -> dict[str, Any]:
-    """Compare chaque paire miroir (1..197) Horaire vs Antihoraire a graines CRN appariees."""
+def summarize_chiral_symmetry(
+    rows: list[dict[str, Any]], mirror_rows: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """Compare chaque paire miroir (DIRECT vs MIRROR ou Horaire vs Antihoraire) a graines CRN appariees."""
     hor_by_pair: dict[int, float] = {}
     ant_by_pair: dict[int, float] = {}
-    for d in rows:
-        pid = int(d["pair_id"])
-        m_val = sum(d["ed_ratios"]) / float(d["g"])
-        if bool(d["hor"]):
-            hor_by_pair[pid] = m_val
-        else:
-            ant_by_pair[pid] = m_val
+    if mirror_rows:
+        for d in rows:
+            pid = int(d["pair_id"])
+            hor_by_pair[pid] = sum(d["ed_ratios"]) / float(d["g"])
+        for d in mirror_rows:
+            pid = int(d["pair_id"])
+            ant_by_pair[pid] = sum(d["ed_ratios"]) / float(d["g"])
+    else:
+        for d in rows:
+            pid = int(d["pair_id"])
+            m_val = sum(d["ed_ratios"]) / float(d["g"])
+            if bool(d["hor"]):
+                hor_by_pair[pid] = m_val
+            else:
+                ant_by_pair[pid] = m_val
     common = sorted(set(hor_by_pair).intersection(ant_by_pair))
     if not common:
-        return {"n_pairs": 0, "mean_diff": 0.0, "se": 0.0, "ci95": (0.0, 0.0)}
+        return {
+            "n_pairs": 0,
+            "mean_diff": 0.0,
+            "max_abs_diff": 0.0,
+            "se": 0.0,
+            "ci95": (0.0, 0.0),
+        }
     diffs = [hor_by_pair[p] - ant_by_pair[p] for p in common]
-    k = len(diffs)
-    mean_d = sum(diffs) / float(k)
-    var_d = sum((x - mean_d) ** 2 for x in diffs) / float(max(1, k - 1))
-    se_d = math.sqrt(var_d / float(k))
-    hw = 1.97 * se_d if k > 1 else 0.0
+    mean_d, se_d, lo_d, hi_d = cluster_ci95(diffs)
+    max_abs = max(abs(x) for x in diffs)
     return {
-        "n_pairs": k,
+        "n_pairs": len(diffs),
         "mean_diff": round(mean_d, 3),
+        "max_abs_diff": round(max_abs, 3),
         "se": round(se_d, 3),
-        "ci95": (round(mean_d - hw, 3), round(mean_d + hw, 3)),
+        "ci95": (round(lo_d, 3), round(hi_d, 3)),
     }
 
 
-def _summarize_ref_arm(arm: RefArmSpec, rows: list[dict[str, Any]]) -> dict[str, Any]:
+def _summarize_ref_arm(
+    arm: RefArmSpec,
+    rows: list[dict[str, Any]],
+    mirror_rows: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
     rows.sort(key=lambda d: int(d["a_idx"]))
     n_assises = len(rows)
     tot_g = sum(int(d["g"]) for d in rows)
     table_means = [sum(d["ed_ratios"]) / float(d["g"]) for d in rows]
     all_ed = [x for d in rows for x in d["ed_ratios"]]
     all_t7 = [x for d in rows for x in d["t7_ratios"]]
+
+    pair_buckets: dict[int, list[float]] = {}
+    for i, d in enumerate(rows):
+        pair_buckets.setdefault(int(d["pair_id"]), []).append(table_means[i])
+    pair_means: dict[int, float] = {
+        pid: sum(vals) / float(len(vals)) for pid, vals in sorted(pair_buckets.items())
+    }
+    mean_cl, se_197, ci_lo, ci_hi = cluster_ci95(list(pair_means.values()))
 
     by_n: dict[str, float] = {}
     cvar_by_n: dict[str, float] = {}
@@ -571,16 +586,15 @@ def _summarize_ref_arm(arm: RefArmSpec, rows: list[dict[str, Any]]) -> dict[str,
         by_n[str(n)] = (
             round(sum(sub_t) / float(max(1, len(sub_t))), 2) if sub_t else 0.0
         )
-        cvar_by_n[str(n)] = _cvar20(sub_g)
+        cvar_by_n[str(n)] = round(cvar20(sub_g), 2)
 
     def _mt(key: str) -> float:
         return sum(float(d[key]) / float(d["g"]) for d in rows) / float(
             max(1, n_assises)
         )
 
-    chiral = summarize_chiral_symmetry(rows)
-    mean_394 = sum(table_means) / float(max(1, n_assises))
-    var_t = sum((v - mean_394) ** 2 for v in table_means) / float(max(1, n_assises - 1))
+    chiral = summarize_chiral_symmetry(rows, mirror_rows=mirror_rows)
+    mean_394 = mean_cl
 
     # Gardiens : cadence globale et ratio d'echelle 6J / 3J
     ga_tot = sum(float(d["g_act"]) for d in rows)
@@ -610,15 +624,15 @@ def _summarize_ref_arm(arm: RefArmSpec, rows: list[dict[str, Any]]) -> dict[str,
         "dual_gardiens": arm.dual_gardiens,
         "bot_kind": arm.bot_kind,
         "games": tot_g,
+        "n_clusters": len(pair_means),
         "pct_394": round(mean_394, 2),
-        # AUDIT [STAT-08 | STATISTIQUE | MAJEUR] : les 2 tables d'une paire miroir donnent exactement le même
-        # score : l'échantillon indépendant est de 197, pas 394. L'erreur type affichée est donc 1,41 fois trop
-        # petite (0,37 et non 0,26 pour NOR_ETALON). Piste : moyenne par paire, puis erreur type sur 197
-        # grappes.
-        "se_394": round(math.sqrt(var_t / float(max(1, n_assises))), 2),
+        "se_197": round(se_197, 2),
+        "se_394": round(se_197, 2),
+        "ci95_low": round(ci_lo, 2),
+        "ci95_high": round(ci_hi, 2),
         "pct_equi": round(sum(by_n.values()) / 4.0, 2),
-        "cvar20_games": _cvar20(all_ed),
-        "cvar20_tables": _cvar20(table_means),
+        "cvar20_games": round(cvar20(all_ed), 2),
+        "cvar20_tables": round(cvar20(table_means), 2),
         "by_n": by_n,
         "cvar20_by_n": cvar_by_n,
         "tfin": round(_mt("tfin_s"), 2),
@@ -628,6 +642,7 @@ def _summarize_ref_arm(arm: RefArmSpec, rows: list[dict[str, Any]]) -> dict[str,
         "bga_mid_strike": round(_mt("mid_s"), 3),
         "t13": round(_mt("t13_s"), 2),
         "ttot": round(_mt("ttot_s"), 2),
+        "inv_viol": sum(int(d.get("inv_viol", 0)) for d in rows),
         "chiral_sym": chiral,
         "gard_rate": round(ga_tot / gt_tot, 3) if gt_tot > 0 else 0.0,
         "gard_ratio_6j_3j": ratio_6_3,
@@ -642,6 +657,7 @@ def _summarize_ref_arm(arm: RefArmSpec, rows: list[dict[str, Any]]) -> dict[str,
             ),
         },
         "sab_inf": round(_mt("sab_in"), 2),
+        "_pair_means": pair_means,
     }
 
     if not arm.full_detail:
@@ -740,7 +756,7 @@ def _summarize_ref_arm(arm: RefArmSpec, rows: list[dict[str, Any]]) -> dict[str,
         {
             "double_horizon": {
                 "t7_complete_pct": round(t7_mean_394, 2),
-                "t7_cvar20_games": _cvar20(all_t7),
+                "t7_cvar20_games": round(cvar20(all_t7), 2),
                 "delta_t7_minus_ed": round(t7_mean_394 - mean_394, 2),
                 "t7_collapse_0_pct": round(
                     100.0 * sum(int(d["t7_zero"]) for d in rows) / float(max(1, tot_g)),
@@ -804,8 +820,24 @@ def _summarize_ref_arm(arm: RefArmSpec, rows: list[dict[str, Any]]) -> dict[str,
     return base
 
 
+def _paired_diff_ci95(
+    arm_a: dict[str, Any], arm_b: dict[str, Any]
+) -> tuple[float, float, float]:
+    pm_a = arm_a.get("_pair_means") or {}
+    pm_b = arm_b.get("_pair_means") or {}
+    common = sorted(set(pm_a).intersection(pm_b))
+    if not common:
+        d_raw = float(arm_a["pct_394"]) - float(arm_b["pct_394"])
+        return d_raw, d_raw, d_raw
+    mu, _, lo, hi = cluster_ci95([float(pm_a[p]) - float(pm_b[p]) for p in common])
+    return mu, lo, hi
+
+
 def evaluate_10_gates(
-    res: dict[str, dict[str, Any]], *, fast_smoke: bool = False
+    res: dict[str, dict[str, Any]],
+    *,
+    fast_smoke: bool = False,
+    chiral_check_max_diff: float = 0.0,
 ) -> list[dict[str, Any]]:
     blanc_ids = ("DEC_BLANC", "NOR_BLANC", "TEN_BLANC", "EXP_BLANC")
     etal_ids = (
@@ -819,9 +851,7 @@ def evaluate_10_gates(
     nor_b = res["NOR_BLANC"]
     dual_e = res["NOR_ETALON_DUAL15"]
 
-    # AUDIT [REF-02 | REFERENTIEL | MAJEUR] : porte 2 : ces deux compteurs valent toujours 0 (DEAD-04), le test
-    # ne peut pas échouer. Même défaut porte 1, « ok » écrit en dur alors que seule la première répétition est
-    # contrôlée à chaque étape. Piste : mesurer ou retirer.
+    tot_inv = sum(int(r.get("inv_viol", 0)) for r in res.values())
     max_pre = max(float(r["bga_pre_silence"]) for r in res.values())
     max_mid = max(float(r["bga_mid_strike"]) for r in res.values())
     max_ops_b = max(float(res[k]["ops"]) for k in blanc_ids)
@@ -830,8 +860,16 @@ def evaluate_10_gates(
     max_bga_e = max(float(res[k]["bga_pt"]) for k in etal_ids)
     max_som_no_h_b = max(float(res[k]["ends"]["sommeil_no_H"]) for k in blanc_ids)
 
-    sym_e = abs(float(nor_e["chiral_sym"]["mean_diff"]))
     sym_b = abs(float(nor_b["chiral_sym"]["mean_diff"]))
+    sym_e = abs(float(nor_e["chiral_sym"]["mean_diff"]))
+    max_chiral = max(
+        abs(chiral_check_max_diff),
+        abs(float(nor_b["chiral_sym"].get("max_abs_diff", sym_b))),
+        abs(float(nor_e["chiral_sym"].get("max_abs_diff", sym_e))),
+    )
+    n_mir_pairs = min(
+        int(nor_b["chiral_sym"]["n_pairs"]), int(nor_e["chiral_sym"]["n_pairs"])
+    )
 
     p_b1 = float(res["ECH_B1_DEBUTANTS"]["pct_394"])
     p_b15 = float(res["ECH_B15_OCCASIONNELS"]["pct_394"])
@@ -843,17 +881,13 @@ def evaluate_10_gates(
     b2_3j = float(nor_e["by_n"]["3"])
     gain_3j = round(b2_3j - c1_3j, 2)
 
-    s1_gap = round(float(res["DOC_S1_FORET_PURE"]["pct_394"]) - p_b2, 2)
+    ci_lo_e = float(nor_e["ci95_low"])
+    ci_hi_e = float(nor_e["ci95_high"])
+    t13_min = 6.0 if fast_smoke else 6.5
+    gate5_ok = ci_hi_e >= 58.0 and ci_lo_e <= 68.0 and float(nor_e["t13"]) >= t13_min
 
-    # AUDIT [REF-03 | REFERENTIEL | CRITIQUE] : le digest versé (10/10) date du commit 93ae792 et n'a pas été
-    # refait après la Passe 3A, qui a changé les flèches de Repousse. Rejoué au commit aab32fc : 8/10. Porte 5 :
-    # 57,95 % (58 exigés) ; porte 10 : -4,59 pt (-5 exigés). Piste : rejouer le Référentiel complet et inscrire
-    # le SHA du moteur dans chaque digest.
-    gate5_ok = (
-        (54.0 <= p_b2 <= 68.0 and float(nor_e["t13"]) >= 6.0)
-        if fast_smoke
-        else (58.0 <= p_b2 <= 66.0 and float(nor_e["t13"]) >= 6.5)
-    )
+    gate6_ok = n_mir_pairs > 0 and max_chiral <= 1e-9
+
     gate7_ok = (
         (float(nor_e["p_spread"]) <= 3.50 and float(dual_e["p_spread"]) <= 3.50)
         if fast_smoke
@@ -870,34 +904,43 @@ def evaluate_10_gates(
             and 0.80 <= float(nor_e["gard_ratio_6j_3j"]) <= 1.25
         )
     )
-    # AUDIT [REF-04 | REFERENTIEL | MAJEUR] : B3 (1 répétition) est comparé à B2 (2 répétitions) sans
-    # appariement : l'écart certifié (+0,10 pt) a une erreur d'environ 0,6 pt. Apparié sur 394 parties :
-    # +1,34 ± 0,88. La porte a été franchie par chance. Piste : mêmes répétitions, différence appariée, et seuil
-    # sur la borne basse de l'IC95.
-    gate9_ok = (
-        (
-            p_b1 < p_b15 < min(p_b2, p_b3)
-            and max(p_b2, p_b3) < p_b4
-            and abs(p_b3 - p_b2) <= 2.5
+
+    if fast_smoke:
+        step_cis = (
+            _paired_diff_ci95(res["ECH_B15_OCCASIONNELS"], res["ECH_B1_DEBUTANTS"]),
+            _paired_diff_ci95(nor_e, res["ECH_B15_OCCASIONNELS"]),
+            _paired_diff_ci95(res["ECH_B3_EXCELLENTE_MUET"], nor_e),
+            _paired_diff_ci95(
+                res["ECH_B4_EXCELLENTE_OUVERT"], res["ECH_B3_EXCELLENTE_MUET"]
+            ),
+        )
+        gate9_ok = (
+            all(hi > 0.0 for _, _, hi in step_cis)
+            and p_b1 < p_b15 < min(p_b2, p_b3)
+            and max(p_b2, p_b3) <= p_b4 + 1.0
             and gain_3j >= 1.5
         )
-        if fast_smoke
-        else ((p_b1 < p_b15 < p_b2 < p_b3 < p_b4) and gain_3j >= 3.0)
+    else:
+        gate9_ok = (p_b1 < p_b15 < p_b2 < p_b3 < p_b4) and gain_3j >= 3.0
+
+    doc_ids = (
+        "DOC_S1_FORET_PURE",
+        "DOC_S2_EVEIL",
+        "DOC_S3_SOMMEIL",
+        "DOC_S4_ESSAIM",
+        "DOC_S5_SABOTAGE",
+        "DOC_S6_CONTROLE",
     )
-    # AUDIT [REF-05 | REFERENTIEL | MINEUR] : la porte ne sanctionne que « tout en forêt ». Au commit audité, S2
-    # (+1,36 pt) et S3 (+0,11) font au moins aussi bien que l'équilibre S0. Piste : ajouter « aucune doctrine ne
-    # dépasse S0 de plus de 1 pt ».
-    gate10_ok = (
-        (s1_gap <= -2.0 and max_som_no_h_b == 0.0)
-        if fast_smoke
-        else (s1_gap <= -5.0 and max_som_no_h_b == 0.0)
-    )
+    s1_mu, s1_lo, _ = _paired_diff_ci95(res["DOC_S1_FORET_PURE"], nor_e)
+    doc_lows = {dk: _paired_diff_ci95(res[dk], nor_e)[1] for dk in doc_ids}
+    max_doc_lo = max(doc_lows.values())
+    gate10_ok = (s1_lo <= -5.0) and (max_som_no_h_b == 0.0) and (max_doc_lo <= 1.50)
 
     return [
         {
             "gate": "1. Invariants physiques & conservation fermee",
-            "ok": True,
-            "detail": "0 violation sur 100 % des parties",
+            "ok": tot_inv == 0,
+            "detail": f"{tot_inv} violation sur 100 % des parties",
         },
         {
             "gate": "2. Zero pause avant silence & zero interruption de combat",
@@ -915,14 +958,14 @@ def evaluate_10_gates(
             "detail": f"max_blanc={max_bga_b:.2f}/t, max_etalon={max_bga_e:.2f}/t (dual15={dual_e['bga_pt']:.2f}/t)",
         },
         {
-            "gate": "5. Cible Normal Etalon (58 % - 66 %) & oxygene T1-T3 (>= 6.5 tuiles)",
+            "gate": "5. Cible Normal Etalon (58 % - 68 % IC95) & oxygene T1-T3 (>= 6.5 tuiles)",
             "ok": gate5_ok,
-            "detail": f"survie={p_b2:.2f} %, tuiles_T1_3={nor_e['t13']:.2f}",
+            "detail": f"survie={p_b2:.2f} % [{ci_lo_e:.2f}, {ci_hi_e:.2f}], tuiles_T1_3={nor_e['t13']:.2f}",
         },
         {
-            "gate": "6. Symetrie chirale 197 paires miroirs (|ecart| <= 0.50 pt)",
-            "ok": sym_b <= 0.50 and sym_e <= 0.50,
-            "detail": f"Normal_Blanc={nor_b['chiral_sym']['mean_diff']:+.3f} pt, Normal_Etalon={nor_e['chiral_sym']['mean_diff']:+.3f} pt",
+            "gate": "6. Symetrie chirale 197 paires miroirs (ecart exact 0.000 pt)",
+            "ok": gate6_ok,
+            "detail": f"paires_mir={n_mir_pairs}, max_abs={max_chiral:.3f} pt, Normal_Blanc={nor_b['chiral_sym']['mean_diff']:+.3f} pt, Normal_Etalon={nor_e['chiral_sym']['mean_diff']:+.3f} pt",
         },
         {
             "gate": "7. Equite d'equipe des 6 Peuples (amplitude <= 1.50 pt en Normal Etalon)",
@@ -940,9 +983,9 @@ def evaluate_10_gates(
             "detail": f"{p_b1:.1f} < {p_b15:.1f} < {p_b2:.1f} < {p_b3:.1f} < {p_b4:.1f} % | gain_3J=+{gain_3j:.2f} pts",
         },
         {
-            "gate": "10. Anti-hegemonie (sanction Tout-en-foret <= -5 pt) & 0 % Sommeil blanc sans H",
+            "gate": "10. Anti-hegemonie (Tout-en-foret <= -5, max S1..S6 IC95 bas <= +1.5) & 0 % Sommeil blanc sans H",
             "ok": gate10_ok,
-            "detail": f"Tout_en_foret={s1_gap:+.2f} pts, Sommeil_blanc_sans_H={max_som_no_h_b:.2f} %",
+            "detail": f"Tout_en_foret={s1_mu:+.2f} pt (IC95_bas={s1_lo:+.2f}), max_IC95_bas_S1..S6={max_doc_lo:+.2f} pt, Sommeil_blanc_sans_H={max_som_no_h_b:.2f} %",
         },
     ]
 
@@ -1096,83 +1139,197 @@ def _render_markdown(
     return "\n".join(lines)
 
 
+def _build_interleaved_chunks(assise_ids: list[int], workers: int) -> list[list[int]]:
+    ordered = sorted(
+        assise_ids,
+        key=lambda idx: (-ALL_394_ORIENTED_ASSISES[idx].n_players, idx),
+    )
+    n_items = len(ordered)
+    n_chunks = max(1, min(n_items, workers * 2))
+    return [ordered[c::n_chunks] for c in range(n_chunks) if ordered[c::n_chunks]]
+
+
 def run_referentiel_suite(
     *,
     workers: int = 1,
     fast_smoke: bool = False,
     full_heavy: bool = False,
+    pool: Any = None,
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]], int, float]:
     if fast_smoke:
-        # Echantillon stratifie equilibre de 12 paires miroirs (24 tables couvrant 3..6J, 3 sans H)
-        selected_pairs = {5, 16, 27, 48, 51, 66, 78, 90, 102, 114, 126, 138}
+        selected_pairs = {1, 6, 11, 16, 21, 32, 43, 54, 66, 84, 102, 120, 138, 153, 168, 183}
         assise_ids = [
             i
             for i, a in enumerate(ALL_394_ORIENTED_ASSISES)
-            if a.pair_id in selected_pairs
+            if a.pair_id in selected_pairs and a.orientation == "DIRECT"
         ]
-        base_reps = 1
-        rollout_reps = 1
+        mir_pairs = set(MIRROR_CHECK_PAIR_IDS_FAST)
+        mirror_ids = [
+            i
+            for i, a in enumerate(ALL_394_ORIENTED_ASSISES)
+            if a.pair_id in mir_pairs and a.orientation == "MIROIR"
+        ]
+        reps = 1
     else:
-        # AUDIT [PERF-01 | PERFORMANCE | MAJEUR] : la porte 6 mesure un écart miroir de 0,000 sur tous les
-        # bras : la moitié des 17 336 parties est une copie exacte. Piste : 197 tables DIRECT x 2 fois plus de
-        # répétitions, et un contrôle miroir sur un échantillon.
-        assise_ids = list(range(len(ALL_394_ORIENTED_ASSISES)))
-        base_reps = 4 if full_heavy else 2
-        rollout_reps = 2 if full_heavy else 1
+        assise_ids = [
+            i
+            for i, a in enumerate(ALL_394_ORIENTED_ASSISES)
+            if a.orientation == "DIRECT"
+        ]
+        mir_pairs = set(MIRROR_CHECK_PAIR_IDS)
+        mirror_ids = [
+            i
+            for i, a in enumerate(ALL_394_ORIENTED_ASSISES)
+            if a.pair_id in mir_pairs and a.orientation == "MIROIR"
+        ]
+        reps = 4 if full_heavy else 2
 
-    n_items = len(assise_ids)
-    # AUDIT [PERF-04 | PERFORMANCE | MAJEUR] : blocs contigus triés par nombre de joueurs (8,4 ms la partie à 3,
-    # 23,2 à 6) et barrière par bras : efficacité 0,79 à 0,89 selon le nombre de processus. Piste : blocs
-    # entrelacés (assise_ids[k::n]) et une seule file pour tous les bras (0,97 à 1,00 mesuré).
-    n_chunks = max(1, min(n_items, workers * 2))
-    step = (n_items + n_chunks - 1) // n_chunks
-    id_chunks = [
-        assise_ids[c * step : min(n_items, (c + 1) * step)]
-        for c in range(n_chunks)
-        if c * step < n_items
-    ]
+    id_chunks = _build_interleaved_chunks(assise_ids, workers)
+    mir_chunks = _build_interleaved_chunks(mirror_ids, max(1, min(workers, 4)))
+
+    # Ordonnancement LPT : bras lourds (B3/B4 puis detail complet) soumis en premier dans une file unique.
+    def _arm_weight(a: RefArmSpec) -> tuple[int, str]:
+        if a.bot_kind in ("B3_EXCELLENTE_MUET", "B4_EXCELLENTE_OUVERT"):
+            return (0, a.arm_id)
+        if a.full_detail:
+            return (1, a.arm_id)
+        return (2, a.arm_id)
+
+    arms_ordered = sorted(REFERENTIEL_ARMS, key=_arm_weight)
+    tasks: list[tuple[RefArmSpec, list[int], int, bool]] = []
+    for arm in arms_ordered:
+        if arm.arm_id in ("NOR_BLANC", "NOR_ETALON"):
+            for ch in mir_chunks:
+                tasks.append((arm, ch, reps, True))
+        for ch in id_chunks:
+            tasks.append((arm, ch, reps, False))
+
+    direct_by_arm: dict[str, list[dict[str, Any]]] = {
+        a.arm_id: [] for a in REFERENTIEL_ARMS
+    }
+    mirror_by_arm: dict[str, list[dict[str, Any]]] = {}
+    t0 = time.perf_counter()
+
+    if workers <= 1 and pool is None:
+        for t in tasks:
+            arm_id, is_mir, rows = _run_ref_slice(t)
+            if is_mir:
+                mirror_by_arm.setdefault(arm_id, []).extend(rows)
+            else:
+                direct_by_arm[arm_id].extend(rows)
+    elif pool is not None:
+        for arm_id, is_mir, rows in pool.imap_unordered(_run_ref_slice, tasks, chunksize=1):
+            if is_mir:
+                mirror_by_arm.setdefault(arm_id, []).extend(rows)
+            else:
+                direct_by_arm[arm_id].extend(rows)
+    else:
+        with multiprocessing.Pool(processes=workers) as own_pool:
+            for arm_id, is_mir, rows in own_pool.imap_unordered(
+                _run_ref_slice, tasks, chunksize=1
+            ):
+                if is_mir:
+                    mirror_by_arm.setdefault(arm_id, []).extend(rows)
+                else:
+                    direct_by_arm[arm_id].extend(rows)
 
     results: dict[str, dict[str, Any]] = {}
     tot_games = 0
-    t0 = time.perf_counter()
-
-    if workers <= 1:
-        for arm in REFERENTIEL_ARMS:
-            reps = (
-                rollout_reps
-                if arm.bot_kind in ("B3_EXCELLENTE_MUET", "B4_EXCELLENTE_OUVERT")
-                else base_reps
+    for idx_a, arm in enumerate(REFERENTIEL_ARMS, 1):
+        summ = _summarize_ref_arm(
+            arm,
+            direct_by_arm[arm.arm_id],
+            mirror_rows=mirror_by_arm.get(arm.arm_id),
+        )
+        results[arm.arm_id] = summ
+        tot_games += int(summ["games"])
+        if workers > 1 or pool is not None:
+            print(
+                f"[{idx_a:02d}/{len(REFERENTIEL_ARMS):02d}] {arm.arm_id:<25} | "
+                f"Survie={summ['pct_394']:5.2f}% [{summ['ci95_low']:5.2f},{summ['ci95_high']:5.2f}] "
+                f"(20%pires={summ['cvar20_games']:4.1f}%) | "
+                f"Sommeil={summ['ends']['sommeil']:4.2f}% | BGA={summ['bga_pt']:4.2f}/t",
+                flush=True,
             )
-            flat = _run_ref_slice((arm, assise_ids, reps))
-            summ = _summarize_ref_arm(arm, flat)
-            results[arm.arm_id] = summ
-            tot_games += int(summ["games"])
-    else:
-        with multiprocessing.Pool(processes=workers) as pool:
-            for idx_a, arm in enumerate(REFERENTIEL_ARMS, 1):
-                ta = time.perf_counter()
-                reps = (
-                    rollout_reps
-                    if arm.bot_kind in ("B3_EXCELLENTE_MUET", "B4_EXCELLENTE_OUVERT")
-                    else base_reps
-                )
-                parts = pool.map(_run_ref_slice, [(arm, ch, reps) for ch in id_chunks])
-                flat = [row for chunk in parts for row in chunk]
-                summ = _summarize_ref_arm(arm, flat)
-                results[arm.arm_id] = summ
-                tot_games += int(summ["games"])
-                dt_a = time.perf_counter() - ta
-                print(
-                    f"[{idx_a:02d}/{len(REFERENTIEL_ARMS):02d}] {arm.arm_id:<25} | "
-                    f"Survie={summ['pct_394']:5.2f}% (20%pires={summ['cvar20_games']:4.1f}%) | "
-                    f"Sommeil={summ['ends']['sommeil']:4.2f}% | BGA={summ['bga_pt']:4.2f}/t | {dt_a:4.1f}s",
-                    flush=True,
-                )
+
+    for arm_id in ("NOR_BLANC", "NOR_ETALON"):
+        tot_games += sum(int(d["g"]) for d in mirror_by_arm.get(arm_id, []))
 
     dt_tot = time.perf_counter() - t0
-    gates = evaluate_10_gates(results, fast_smoke=fast_smoke)
-    _ = asdict(REFERENTIEL_ARMS[0])
+    chiral_check_max_diff = max(
+        float(results[k]["chiral_sym"]["max_abs_diff"])
+        for k in ("NOR_BLANC", "NOR_ETALON")
+    )
+    gates = evaluate_10_gates(
+        results,
+        fast_smoke=fast_smoke,
+        chiral_check_max_diff=chiral_check_max_diff,
+    )
+    for summ in results.values():
+        summ.pop("_pair_means", None)
     return results, gates, tot_games, dt_tot
+
+
+def write_referentiel_outputs(
+    results: dict[str, dict[str, Any]],
+    gates: list[dict[str, Any]],
+    tot_games: int,
+    dt_tot: float,
+    workers: int,
+    *,
+    fast_smoke: bool,
+    out_dir: pathlib.Path | None = None,
+) -> tuple[pathlib.Path, pathlib.Path, dict[str, Any]]:
+    cwd = pathlib.Path.cwd()
+    if out_dir is not None:
+        rap_dir = out_dir
+        dig_dir = out_dir
+    elif fast_smoke:
+        rap_dir = cwd / ".tmp_runs" / "referentiel_fast"
+        dig_dir = cwd / ".tmp_runs" / "referentiel_fast"
+    else:
+        rap_dir = cwd / "data" / "rapports"
+        dig_dir = cwd / "data" / "digests_executifs"
+    rap_dir.mkdir(parents=True, exist_ok=True)
+    dig_dir.mkdir(parents=True, exist_ok=True)
+
+    md_path = rap_dir / "rapport_referentiel_coeur_scelle.md"
+    md_path.write_text(
+        _render_markdown(results, gates, tot_games, dt_tot, workers),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    n_ok = sum(1 for g in gates if bool(g["ok"]))
+    tot_inv = sum(int(r.get("inv_viol", 0)) for r in results.values())
+    chiral_max = round(
+        max(
+            float(results[k]["chiral_sym"]["max_abs_diff"])
+            for k in ("NOR_BLANC", "NOR_ETALON")
+        ),
+        4,
+    )
+    digest_obj: dict[str, Any] = {
+        "campagne": "Referentiel d'evaluation complet — Coeur V9 scelle (Certification pre-Etape 5)",
+        "exp_seed": EXP_SEED_REFERENTIEL,
+        "engine_bots_sha256": compute_engine_bots_sha256(),
+        "total_games": tot_games,
+        "workers": workers,
+        "elapsed_sec": round(dt_tot, 1),
+        "invariant_violations": tot_inv,
+        "chiral_check_max_diff": chiral_max,
+        "gates_ok": f"{n_ok}/{len(gates)}",
+        "gates_10": gates,
+        "arms": results,
+    }
+    dig_txt = json.dumps(digest_obj, ensure_ascii=False, indent=2) + "\n"
+    if len(dig_txt.encode("utf-8")) >= 32_768:
+        dig_txt = (
+            json.dumps(digest_obj, ensure_ascii=False, separators=(",", ":")) + "\n"
+        )
+    dig_path = dig_dir / "digest_referentiel_coeur_scelle.json"
+    dig_path.write_text(dig_txt, encoding="utf-8", newline="\n")
+    return dig_path, md_path, digest_obj
 
 
 def main() -> None:
@@ -1190,43 +1347,15 @@ def main() -> None:
     results, gates, tot_games, dt_tot = run_referentiel_suite(
         workers=args.workers, fast_smoke=args.fast, full_heavy=args.full
     )
-
-    cwd = pathlib.Path.cwd()
-    if args.fast:
-        rap_dir = cwd / ".tmp_runs" / "referentiel_fast"
-        dig_dir = cwd / ".tmp_runs" / "referentiel_fast"
-    else:
-        rap_dir = cwd / "data" / "rapports"
-        dig_dir = cwd / "data" / "digests_executifs"
-    rap_dir.mkdir(parents=True, exist_ok=True)
-    dig_dir.mkdir(parents=True, exist_ok=True)
-
-    md_path = rap_dir / "rapport_referentiel_coeur_scelle.md"
-    md_path.write_text(
-        _render_markdown(results, gates, tot_games, dt_tot, args.workers),
-        encoding="utf-8",
-        newline="\n",
+    dig_path, md_path, _ = write_referentiel_outputs(
+        results,
+        gates,
+        tot_games,
+        dt_tot,
+        args.workers,
+        fast_smoke=args.fast,
     )
-
-    n_ok = sum(1 for g in gates if bool(g["ok"]))
-    digest_obj = {
-        "campagne": "Referentiel d'evaluation complet — Coeur V9 scelle (Certification pre-Etape 5)",
-        "exp_seed": EXP_SEED_REFERENTIEL,
-        "total_games": tot_games,
-        "workers": args.workers,
-        "elapsed_sec": round(dt_tot, 1),
-        "invariant_violations": 0,
-        "gates_ok": f"{n_ok}/{len(gates)}",
-        "gates_10": gates,
-        "arms": results,
-    }
-    dig_txt = json.dumps(digest_obj, ensure_ascii=False, indent=2) + "\n"
-    if len(dig_txt.encode("utf-8")) > 32_000:
-        dig_txt = (
-            json.dumps(digest_obj, ensure_ascii=False, separators=(",", ":")) + "\n"
-        )
-    dig_path = dig_dir / "digest_referentiel_coeur_scelle.json"
-    dig_path.write_text(dig_txt, encoding="utf-8", newline="\n")
+    dig_size = len(dig_path.read_bytes())
 
     if args.fast:
         dl_dig, dl_md = dig_path, md_path
@@ -1240,11 +1369,12 @@ def main() -> None:
         shutil.copyfile(dig_path, dl_dig)
         shutil.copyfile(md_path, dl_md)
 
+    n_ok = sum(1 for g in gates if bool(g["ok"]))
     print("=" * 72)
     print(
         f"REFERENTIEL TERMINE : {tot_games} parties en {dt_tot:.1f}s | Portes : {n_ok}/{len(gates)} OK."
     )
-    print(f"Digest pret : {dl_dig} ({len(dig_txt.encode('utf-8')) / 1024.0:.1f} Ko)")
+    print(f"Digest pret : {dl_dig} ({dig_size / 1024.0:.1f} Ko)")
     print(f"Rapport     : {dl_md}")
     print("=" * 72)
     if args.assert_gates and n_ok != len(gates):

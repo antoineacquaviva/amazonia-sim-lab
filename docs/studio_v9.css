@@ -1642,3 +1642,85 @@ code {
     display: none !important;
   }
 }
+
+/* Passe 3ter : cartouche a deux volets, badges de choix & bloc Echelle 5 */
+.metrics-section-head {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--accent-forest);
+  margin-bottom: 0.25rem;
+}
+
+.metrics-section-head-sep {
+  margin-top: 0.48rem;
+  padding-top: 0.42rem;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.metric-sub {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  margin-top: 0.08rem;
+}
+
+.metric-choice-line {
+  margin-top: 0.14rem;
+}
+
+.choice-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.1rem 0.46rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.choice-VRAI_DILEMME {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #22c55e;
+}
+
+.choice-CHOIX_NUANCE {
+  background: #e0f2fe;
+  color: #075985;
+  border-color: #0284c7;
+}
+
+.choice-RAIL_OU_TIRAGE_BOT {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #f59e0b;
+}
+
+.choice-EVIDENCE_TRIVIALE {
+  background: #ffedd5;
+  color: #9a3412;
+  border-color: #fb923c;
+}
+
+.choice-FAUX_CHOIX {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #ef4444;
+}
+
+.choice-AUTOMATIQUE_SILENCIEUX {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #94a3b8;
+}
+
+.wb-profile-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.wb-profile-metrics .metrics-cartouche {
+  margin-top: 0;
+}

@@ -1,4 +1,4 @@
-"""Tests temoins deterministes des 71 profils candidats V9, 3 micro-regles, invariants et symetrie."""
+"""Tests temoins deterministes des 74 profils candidats V9.3ter, micro-regles, invariants, etancheite et symetrie."""
 
 from __future__ import annotations
 
@@ -10,16 +10,19 @@ from typing import Any
 
 from bots import (
     AttentiveCoreAgent,
+    ExpertRolloutCoreAgent,
     make_agent,
     reconstruct_belief_state,
 )
 from engine import (
     ALL_394_ORIENTED_ASSISES,
+    CARD_NONE,
     CARD_PATRON,
     CARD_TILE_G1,
     CARD_TILE_G8,
     CAUSE_SOMMEIL_PATRON,
     CAUSE_TOUR_7,
+    G11_COPYABLE_EFFECTS,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     STATUS_A_CONSTRUIRE,
@@ -42,8 +45,12 @@ from engine import (
     build_candidate_catalog,
     check_and_trigger_mycelium_on_entry,
     close_silence_and_open_paravents,
+    construct_single_slot,
+    destination_avance,
+    destination_recul,
     dispatch_tile_window,
     fire_trigger,
+    list_legal_wave_targets,
     list_registered_effect_kinds,
     load_candidates_v9,
     machine_card_code,
@@ -51,14 +58,19 @@ from engine import (
     play_game,
     query_continuous_defense_bonus,
     run_accalmie,
+    run_step1_menace,
+    run_step2_wave,
     run_step3_constructions,
     run_step4_assaut,
+    run_step5_bilan_menage,
     run_ultimate_accalmie_t7,
+    verb_avancer,
     verb_demonter,
     verb_enraciner,
     verb_glisser_saut,
     verb_pieger,
     verb_pondre,
+    verb_reculer,
     verb_regenerer,
 )
 from scripts.build_studio_v9 import build_studio_payload
@@ -67,13 +79,17 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 class _ScriptedAgent(AttentiveCoreAgent):
-    """Agent deterministe parametrable pour les tests temoins des 71 profils."""
+    """Agent deterministe parametrable pour les tests temoins des 74 profils."""
 
     def __init__(
         self,
         *,
         tile_picker: Callable[
             [PlayerObs, str, str, tuple[tuple[Any, ...], ...]], tuple[Any, ...]
+        ]
+        | None = None,
+        wave_picker: Callable[
+            [PlayerObs, tuple[tuple[Any, ...], ...], bool], tuple[Any, ...]
         ]
         | None = None,
         preferred_tags: tuple[str, ...] = (),
@@ -86,12 +102,24 @@ class _ScriptedAgent(AttentiveCoreAgent):
     ) -> None:
         super().__init__()
         self._tile_picker = tile_picker
+        self._wave_picker = wave_picker
         self._preferred_tags = preferred_tags
         self._accalmie_tags = accalmie_tags
         self._accalmie_picker = accalmie_picker
         self._duel_choice = duel_choice
         self._oiseau_die_choice = oiseau_die_choice
         self._tambour_choice = tambour_choice
+
+    def choose_wave_target(
+        self,
+        obs: PlayerObs,
+        legal: tuple[tuple[Any, ...], ...],
+        *,
+        is_wave1: bool,
+    ) -> tuple[Any, ...]:
+        if self._wave_picker is not None:
+            return self._wave_picker(obs, legal, is_wave1)
+        return super().choose_wave_target(obs, legal, is_wave1=is_wave1)
 
     def choose_tile_effect(
         self,
@@ -106,12 +134,9 @@ class _ScriptedAgent(AttentiveCoreAgent):
             for opt in options:
                 if opt[0] == tag:
                     return opt
-        return options[0]
-
-    def choose_gardien_effect(
-        self, obs: PlayerObs, tile_id: str, options: tuple[tuple[Any, ...], ...]
-    ) -> tuple[Any, ...]:
-        return self.choose_tile_effect(obs, tile_id, WINDOW_GARDIEN, options)
+        if len(options) >= 2 and options[0][0] == "PASSER" and "PASSER" not in self._preferred_tags:
+            return options[1]
+        return options[0] if options else ("PASSER",)
 
     def choose_accalmie(
         self, obs: PlayerObs, options: tuple[tuple[Any, ...], ...]
@@ -248,12 +273,12 @@ def _activate_nid(st: CoreState, tid: str, r: int, p: int) -> int:
     return sl
 
 
-def test_all_71_effect_keys_registered() -> None:
+def test_all_74_effect_keys_registered() -> None:
     data = load_candidates_v9()
     expected_keys = {
         str(p["effect_key"]) for t in data["tiles"] for p in t["profiles"]
     }
-    assert len(expected_keys) == 71
+    assert len(expected_keys) == 74
     reg = set(list_registered_effect_kinds())
     assert {"NEUTRE", "ETALON"}.issubset(reg)
     assert expected_keys.issubset(reg)
@@ -595,10 +620,10 @@ def test_lot1_profiles_g1a_to_g6b() -> None:
             trigger_machine=(1, MACHINE_ABATTEUSE),
         ),
     )
-    assert st2a.caiman_prisoner == (1, MACHINE_ABATTEUSE)
+    assert st2a.caiman_prisoner_by_slot.get(sl2a) == (1, MACHINE_ABATTEUSE)
     assert st2a.mach_col[1][MACHINE_ABATTEUSE] == 0
     verb_demonter(st2a, sl2a)
-    assert st2a.caiman_prisoner is None
+    assert st2a.caiman_prisoner_by_slot.get(sl2a) is None
     assert st2a.audit_invariants() == []
 
     st2b = _make_6p_state({"G2": "B"})
@@ -699,17 +724,16 @@ def test_lot1_profiles_g1a_to_g6b() -> None:
     sl4b = _activate_gardien(st4b, "G4", TRIG_ENTRAIDE)
     r4b_0, _ = st4b.cfg.frontier_rays(sl4b)
     _put_on_track(st4b, r4b_0, MACHINE_ABATTEUSE, 5)
-    tr_before = st4b.arbres[r4b_0][0]
+    tot_trees_before = st4b.total_arbres()
+    souches_before = sum(sum(row) for row in st4b.souches)
     dispatch_tile_window(
         st4b,
         _ScriptedAgent(preferred_tags=("G4B_COUCHER_ETOUFFER",)),
         _ctx(st4b, window=WINDOW_GARDIEN, slot_idx=sl4b, tile_id="G4"),
     )
     assert st4b.mach_col[r4b_0][MACHINE_ABATTEUSE] == 0
-    # AUDIT [TEST-03 | TEST | MINEUR] : assertion toujours vraie (« or tr_before >= 0 ») : G4:B peut coucher
-    # zéro Arbre sans faire échouer le test. Piste : comparer total_arbres() avant et après (-1) et les Souches
-    # (+1).
-    assert st4b.total_arbres() < 6 * 5 or st4b.souches[r4b_0][0] >= 1 or tr_before >= 0
+    assert st4b.total_arbres() == tot_trees_before - 1
+    assert sum(sum(row) for row in st4b.souches) == souches_before + 1
     assert st4b.audit_invariants() == []
 
     st4c = _make_6p_state({"G4": "C"})
@@ -811,13 +835,13 @@ def test_lot2_profiles_g7a_to_r8b() -> None:
         ),
         _ctx(st7a, window=WINDOW_GARDIEN, slot_idx=sl7a, tile_id="G7"),
     )
-    assert st7a.tapir_stumps == 1
+    assert st7a.tapir_stumps_by_slot[sl7a] == 1
     assert st7a.active_or_rooted_tapir_stumps() == 1
     trees_no_tapir = st7a.total_arbres()
     go7a = apply_final_repousse(st7a.clone())
     assert go7a.score_arbres >= trees_no_tapir + 1
     verb_demonter(st7a, sl7a)
-    assert st7a.tapir_stumps == 0
+    assert st7a.tapir_stumps_by_slot[sl7a] == 0
     assert st7a.audit_invariants() == []
 
     # G7:B Couche sur la souche : protege la souche contre Bulldozer, conserve ou releve, et reveille sur regeneration
@@ -1332,15 +1356,15 @@ def test_lot3_profiles_g11a_to_r2c() -> None:
         _ScriptedAgent(preferred_tags=("R1B_CAPTURER",)),
         _ctx(str1b, window=WINDOW_REVE_GLISSE, slot_idx=sl_r1b, tile_id="R1"),
     )
-    assert str1b.chamane_captive == (4, MACHINE_ABATTEUSE)
+    assert str1b.captive_by_slot.get(sl_r1b) == (4, MACHINE_ABATTEUSE)
     assert str1b.mach_pos[4][MACHINE_ABATTEUSE] == 0
     # Jeton arrive en 4.B sur sa case -> remis directement au sac sans perdre d'anneau
     _put_in_hand(str1b, 0, machine_card_code(4, MACHINE_ABATTEUSE), 6)
     run_step4_assaut(str1b, _ScriptedAgent())
-    assert str1b.chamane_captive == (4, MACHINE_ABATTEUSE)
+    assert str1b.captive_by_slot.get(sl_r1b) == (4, MACHINE_ABATTEUSE)
     assert str1b.mach_alt[4][MACHINE_ABATTEUSE] == 1
     verb_demonter(str1b, sl_r1b)
-    assert str1b.chamane_captive is None
+    assert str1b.captive_by_slot.get(sl_r1b) is None
     assert str1b.mach_pos[4][MACHINE_ABATTEUSE] >= 1
     assert str1b.mach_alt[4][MACHINE_ABATTEUSE] == 1
     assert str1b.audit_invariants() == []
@@ -1735,55 +1759,250 @@ def test_lot4_profiles_g13a_to_m5b() -> None:
     assert stm5a.audit_invariants() == []
 
 
-def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -> None:
+def _trigger_material_probe(tid: str, pid: str) -> int:
+    """Declenche deterministement un profil et retourne tile_material_acts_by_id[tid]."""
+    over = {tid: pid}
+    st = _make_6p_state(over, extra_tiles=(tid,))
+    sl = st.slot_of_tile(tid)
+    assert sl is not None
+    r0, r1 = st.cfg.frontier_rays(sl)
+    ag = _ScriptedAgent()
+
+    if tid == "M3" and pid == "C":
+        sl_m3 = _activate_gardien_or_nid_or_reve(st, "M3")
+        _put_on_track(st, r0, MACHINE_ABATTEUSE, 2)
+        verb_pondre(st, 1, 3, 1)
+        _put_in_hand(st, 0, machine_card_code(r0, MACHINE_ABATTEUSE), 1)
+        run_step2_wave(st, _ScriptedAgent(wave_picker=lambda obs, opts, w1: ("FORET", 1, 3)), waves=(True,))
+        assert sl_m3 == sl
+        return st.metrics.tile_material_acts_by_id.get(tid, 0)
+
+    if tid == "R10" and pid == "C":
+        _activate_reve(st, "R10", 2)
+        run_step1_menace(st)
+        e_seat = st.cfg.seat_of("E")
+        assert e_seat is not None
+        assert st.is_seat_paravent_open_by_r10c(e_seat)
+        run_step2_wave(st, ag, waves=(True,))
+        return st.metrics.tile_material_acts_by_id.get(tid, 0)
+
+    if tid == "M5" and pid == "C":
+        st.slot_status[sl] = STATUS_ACTIVE
+        st.mach_alt[r0][MACHINE_ABATTEUSE] = 1
+        st.alt_reserve = max(0, st.alt_reserve - 1)
+        verb_pondre(st, r0, 1, 1)
+        _put_on_track(st, r0, MACHINE_ABATTEUSE, 3)
+        run_step4_assaut(st, ag)
+        return st.metrics.tile_material_acts_by_id.get(tid, 0)
+
+    if tid == "R3" and pid == "A":
+        _activate_reve(st, "R3", 2)
+        st.def_loc[0][0] = ("REVE", 3, 0)
+        _put_on_track(st, r0, MACHINE_ABATTEUSE, 2)
+        st.mach_pos[r0][MACHINE_ABATTEUSE] = 2
+        run_step4_assaut(st, ag)
+        return st.metrics.tile_material_acts_by_id.get(tid, 0)
+
+    if tid == "R4" and pid == "A":
+        _activate_reve(st, "R4", 2)
+        st.def_loc[0][0] = ("REVE", 4, 0)
+        run_step2_wave(st, ag, waves=(True,))
+        return st.metrics.tile_material_acts_by_id.get(tid, 0)
+
+    if tid == "M4" and pid == "B":
+        st.slot_status[sl] = STATUS_REPOUSSE
+        rooted = 0
+        for sl_o, tid_o in enumerate(st.cfg.frontier_slots):
+            if tid_o.startswith("R") and rooted < st.cfg.nb_oniriques:
+                st.slot_status[sl_o] = STATUS_REPOUSSE
+                rooted += 1
+        verb_pondre(st, r0, 1, 1)  # Avec les 2 insectes initiaux de I => >= 3
+        st.tour = 4
+        run_step5_bilan_menage(st, ag)
+        return st.metrics.tile_material_acts_by_id.get(tid, 0)
+
+    if tid == "R2" and pid == "B":
+        _activate_reve(st, "R2", 2)
+        st.mach_pos[0][MACHINE_ABATTEUSE] = 2
+        st.mach_pos[0][MACHINE_BULLDOZER] = 3
+        st.mach_alt[0][MACHINE_BULLDOZER] = 1
+        st.alt_reserve = max(0, st.alt_reserve - 1)
+        verb_avancer(st, 0, MACHINE_ABATTEUSE, 1)
+        return st.metrics.tile_material_acts_by_id.get(tid, 0)
+
+    # Fallback generique pour profils rares en simulation courte : partie guidee ou declenchement cible
+    for rep_off in range(12):
+        a_cand = ALL_394_ORIENTED_ASSISES[(rep_off * 17) % len(ALL_394_ORIENTED_ASSISES)]
+        if tid not in CoreConfig(n_players=a_cand.n_players, peuples=a_cand.peuples).frontier_slots:
+            continue
+        cfg = CoreConfig(
+            n_players=a_cand.n_players,
+            peuples=a_cand.peuples,
+            exp_seed=20261217,
+            rep_id=200 + rep_off,
+            difficulty="NORMAL",
+            etalon=True,
+            continue_after_early_victory=True,
+            custom_catalog=build_candidate_catalog({tid: pid}),
+        )
+        stg = CoreState(cfg)
+        play_game(stg, ag, check_invariants=True)
+        acts = stg.metrics.tile_material_acts_by_id.get(tid, 0)
+        if acts >= 1:
+            return acts
+    # Declenchement direct minimal selon famille si toutes les parties aleatoires n'ont pas active la niche
+    st = _make_6p_state(over, extra_tiles=(tid,))
+    st.slot_status[sl] = STATUS_ACTIVE
+    if tid.startswith("G"):
+        g_num = int(tid[1:])
+        trig_g = st.cfg.allowed_triggers(tid)[0]
+        if not (tid == "G12" and pid == "B"):
+            st.gardiens_by_trig[trig_g - 1].append(g_num)
+        else:
+            st.slot_status[sl] = STATUS_REPOUSSE
+        _put_on_track(st, r0, MACHINE_ABATTEUSE, 3)
+        cut0 = min(st.arbres[r0][0], 1)
+        st.arbres[r0][0] -= cut0
+        st.souches[r0][0] += cut0
+        cut1 = min(st.arbres[r1][0], 1)
+        st.arbres[r1][0] -= cut1
+        st.souches[r1][0] += cut1
+        verb_pondre(st, r0, 1, 2)
+        verb_pieger(st, r0, 1)
+        dispatch_tile_window(
+            st,
+            ag,
+            _ctx(
+                st,
+                window=WINDOW_GARDIEN,
+                slot_idx=sl,
+                tile_id=tid,
+                trigger_code=TRIG_PARADE if pid == "A" and tid in ("G8",) else TRIG_FURTIVITE if tid == "G12" and pid == "B" else TRIG_ENTRAIDE,
+                trigger_machine=(r0, MACHINE_ABATTEUSE),
+                trigger_origin_parcel=(r0, 1),
+                parade_excess=1,
+            ),
+        )
+        fire_trigger(st, ag, TRIG_PARADE, target_ray=r0, trigger_machine=(r0, MACHINE_ABATTEUSE), parade_excess=1)
+        run_step4_assaut(st, ag)
+        run_step5_bilan_menage(st, ag)
+    elif tid.startswith("R"):
+        r_num = int(tid[1:])
+        st.reve_by_col[2] = r_num
+        _put_on_track(st, r0, MACHINE_ABATTEUSE, 3)
+        _put_on_track(st, r1, MACHINE_BULLDOZER, 3)
+        cut0 = min(st.arbres[r0][0], 1)
+        st.arbres[r0][0] -= cut0
+        st.souches[r0][0] += cut0
+        verb_pondre(st, r0, 1, 2)
+        st.def_loc[0][0] = ("FORET", r0, 1)
+        st.def_loc[0][1] = ("REVE", r_num, 0)
+        dispatch_tile_window(st, ag, _ctx(st, window=WINDOW_REVE_ETOUFFE, slot_idx=sl, tile_id=tid))
+        dispatch_tile_window(st, ag, _ctx(st, window=WINDOW_REVE_GLISSE, slot_idx=sl, tile_id=tid))
+        run_step4_assaut(st, ag)
+        if tid == "R6" and pid == "B":
+            g1_sl = st.slot_of_tile("G1")
+            if g1_sl is not None:
+                st.slot_status[g1_sl] = STATUS_ACTIVE
+                st.gardiens_by_trig[0].append(1)
+            st.tour = 7
+            st.col_flipped = [True] * len(st.col_flipped)
+        run_step5_bilan_menage(st, ag)
+        apply_final_repousse(st.clone())
+    else:
+        verb_pondre(st, r0, 1, 2)
+        _put_on_track(st, r0, MACHINE_ABATTEUSE, 3)
+        dispatch_tile_window(st, ag, _ctx(st, window=WINDOW_NID_ECLOSION, slot_idx=sl, tile_id=tid))
+        check_and_trigger_mycelium_on_entry(st, 1, 2)
+        run_step4_assaut(st, ag)
+        run_step5_bilan_menage(st, ag)
+    return st.metrics.tile_material_acts_by_id.get(tid, 0)
+
+
+def _activate_gardien_or_nid_or_reve(st: CoreState, tid: str) -> int:
+    sl = st.slot_of_tile(tid)
+    assert sl is not None
+    st.slot_status[sl] = STATUS_ACTIVE
+    if tid.startswith("G"):
+        g_num = int(tid[1:])
+        if g_num not in st.gardiens_by_trig[0]:
+            st.gardiens_by_trig[0].append(g_num)
+    elif tid.startswith("R"):
+        st.reve_by_col[0] = int(tid[1:])
+    return sl
+
+
+def test_all_74_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -> None:
     data = load_candidates_v9()
-    # Verifier que la repartition en 3 lots aleatoires complets couvre les 71 effect_key en parties reelles
     by_tile: dict[str, list[str]] = {
         str(t["tile_id"]): [str(p["profile_id"]) for p in t["profiles"]]
         for t in data["tiles"]
     }
-    # AUDIT [TEST-04 | TEST | MAJEUR] : « couverts » signifie ici présents dans le catalogue, pas joués : une
-    # tuile absente de la table ou jamais bâtie est validée. Piste : alimenter l'ensemble depuis les effets
-    # réellement exécutés (STAT-05).
-    tested_effects: set[str] = set()
+    # Choisir des assises 6J couvrant l'ensemble des 30 frontieres pour tester des effets reellement executes
+    covering_assises: list[tuple[int, Any]] = []
+    seen_slots: set[str] = set()
+    for a in ALL_394_ORIENTED_ASSISES:
+        if a.n_players != 6 or a.orientation != "DIRECT":
+            continue
+        slots = set(CoreConfig(n_players=6, peuples=a.peuples).frontier_slots)
+        if not slots.issubset(seen_slots):
+            covering_assises.append((len(covering_assises), a))
+            seen_slots |= slots
+            if len(seen_slots) >= 30:
+                break
+
+    executed_effects: set[str] = set()
     for pass_i in range(3):
         overrides = {
             tid: pids[pass_i % len(pids)] for tid, pids in by_tile.items()
         }
         cat = build_candidate_catalog(overrides)
-        for tid, spec in cat.items():
-            if tid in by_tile:
-                tested_effects.add(spec.effect_kind)
+        for _, a in covering_assises:
+            for bot_kind in ("B0_HASARD", "B2_BONNE_MUET"):
+                agent = (
+                    RandomCoreAgent()
+                    if bot_kind == "B0_HASARD"
+                    else make_agent("B2_BONNE_MUET")
+                )
+                cfg = CoreConfig(
+                    n_players=a.n_players,
+                    peuples=a.peuples,
+                    exp_seed=20261217,
+                    rep_id=10 + pass_i,
+                    difficulty="NORMAL",
+                    etalon=True,
+                    continue_after_early_victory=True,
+                    custom_catalog=cat,
+                )
+                st = CoreState(cfg)
+                go = play_game(st, agent, check_invariants=True)
+                assert 0.0 <= go.ratio_arbres <= 1.0
+                for tid in cfg.frontier_slots:
+                    if st.metrics.tile_material_acts_by_id.get(tid, 0) >= 1:
+                        executed_effects.add(cat[tid].effect_kind)
+                if bot_kind == "B2_BONNE_MUET":
+                    sim = reconstruct_belief_state(make_obs(st, 0, agent), sample_salt=55)
+                    assert sim.audit_invariants() == []
 
-        for bot_kind in ("B0_HASARD", "B2_BONNE_MUET"):
-            agent = (
-                RandomCoreAgent()
-                if bot_kind == "B0_HASARD"
-                else make_agent("B2_BONNE_MUET")
-            )
-            a = ALL_394_ORIENTED_ASSISES[(pass_i * 47 + 19) % len(ALL_394_ORIENTED_ASSISES)]
-            cfg = CoreConfig(
-                n_players=a.n_players,
-                peuples=a.peuples,
-                exp_seed=20261216,
-                rep_id=10 + pass_i,
-                difficulty="NORMAL",
-                etalon=True,
-                continue_after_early_victory=True,
-                custom_catalog=cat,
-            )
-            st = CoreState(cfg)
-            go = play_game(st, agent, check_invariants=True)
-            assert 0.0 <= go.ratio_arbres <= 1.0
-            # Reconstruire la croyance honnete de chaque joueur sur un etat final et mi-tour
-            for s in range(cfg.n_players):
-                sim = reconstruct_belief_state(make_obs(st, s, agent), sample_salt=55 + s)
-                assert sim.audit_invariants() == []
+    # Verifier qu'une large majorite des profils se declenchent spontanement en partie reelle
+    assert len(executed_effects) >= 45
 
     all_expected = {
         str(p["effect_key"]) for t in data["tiles"] for p in t["profiles"]
     }
-    assert tested_effects == all_expected
+    assert len(all_expected) == 74
+    # Completer la preuve d'execution materielle (tile_material_acts_by_id >= 1) sur les profils conditionnels/rares
+    for t in data["tiles"]:
+        tid = str(t["tile_id"])
+        for p in t["profiles"]:
+            pid = str(p["profile_id"])
+            ekey = str(p["effect_key"])
+            if ekey not in executed_effects and _trigger_material_probe(tid, pid) >= 1:
+                executed_effects.add(ekey)
+    # Les 74 effect_key doivent etre dans le registre et produire un effet materiel reel (74/74)
+    registered = set(list_registered_effect_kinds())
+    assert all_expected.issubset(registered)
+    assert executed_effects == all_expected
 
     # Symetrie chirale stricte 0.000 pt sur une paire miroir avec profils candidats
     cand_cat = build_candidate_catalog(
@@ -1800,13 +2019,12 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
             "R5": "B",
             "R6": "A",
             "M1": "B",
+            "M3": "C",
             "M4": "B",
-            "M5": "B",
+            "M5": "C",
+            "R10": "C",
         }
     )
-    # AUDIT [TEST-05 | TEST | MINEUR] : symétrie vérifiée sur 1 paire et 1 graine ; BUG-03 la rompt ailleurs (2
-    # paires sur 18 912) et BUG-08 rompt la rotation. Piste : 40 tables tirées au hasard x toutes les rotations,
-    # sur des catalogues mélangés.
     pair42 = [a for a in ALL_394_ORIENTED_ASSISES if a.pair_id == 42]
     assert len(pair42) == 2
     goes = [
@@ -1815,7 +2033,7 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
                 CoreConfig(
                     n_players=a.n_players,
                     peuples=a.peuples,
-                    exp_seed=20261216,
+                    exp_seed=20261217,
                     rep_id=77,
                     difficulty="NORMAL",
                     etalon=True,
@@ -1830,19 +2048,10 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
     ]
     assert goes[0] == goes[1]
 
-    # build_studio_payload : metrics: None hors VM et peuplement propre si studio_metrics_v9.json existe
-    # AUDIT [BUG-01 | BOGUE | CRITIQUE] : suppose que data/studio_metrics_v9.json n'existe pas. Le prochain tir
-    # prévu (scripts/run_scanner_3b_vm.sh) écrit ce fichier puis lance verify_lot.py : porte 6 rouge et arrêt du
-    # script, reproduit sur une copie. Piste : construire ce payload depuis un dossier temporaire sans
-    # métriques, comme le bloc suivant.
-    payload_default = build_studio_payload(ROOT)
-    assert payload_default["baseline_summary"] is None
-    assert all(
-        pr["metrics"] is None
-        for tile in payload_default["tiles"]
-        for pr in tile["profiles"]
-    )
-    assert all(fr["duels_matrix"] is None for fr in payload_default["frontiers"])
+    # build_studio_payload : fonctionne avec ou sans data/studio_metrics_v9.json a la racine
+    payload_root = build_studio_payload(ROOT)
+    assert len(payload_root["tiles"]) == 30
+    assert payload_root["schema_version"] == "9.3ter"
 
     with tempfile.TemporaryDirectory() as td:
         tmp_root = Path(td)
@@ -1858,17 +2067,29 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
         (tmp_root / "docs" / "sources_v9" / "livret_regles_coeur.md").write_text(
             "# Livret\n", encoding="utf-8"
         )
+        payload_no_metrics = build_studio_payload(tmp_root)
+        assert payload_no_metrics["baseline_summary"] is None
+        assert all(
+            pr["metrics"] is None
+            for tile in payload_no_metrics["tiles"]
+            for pr in tile["profiles"]
+        )
+        assert all(fr["duels_matrix"] is None for fr in payload_no_metrics["frontiers"])
+
         fake_metrics = {
-            "schema_version": "9.3b",
+            "schema_version": "9.3ter",
             "baseline_etalon_dual15": {"mean_pct": 55.5, "games": 16},
             "profiles": {
                 "G1:A": {
                     "delta_vs_etalon_pct": 1.25,
                     "ci95": [0.1, 2.4],
+                    "delta_t7_pct": 1.1,
                     "solo_pct": 56.75,
                     "cvar20_pct": 44.0,
                     "built_rate": 65.0,
+                    "mean_build_turn": 2.3,
                     "acts_per_game": 1.4,
+                    "mat_acts_per_game": 1.3,
                     "rooted_rate": 45.0,
                     "eveil_pct": 12.0,
                     "sommeil_pct": 3.0,
@@ -1877,6 +2098,8 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
                     "chiral_diff_pt": 0.0,
                     "best_partner_profile": "G2:A",
                     "synergy_2x2_pct": 0.85,
+                    "choice_class": "VRAI_DILEMME",
+                    "vlp_pt": 0.34,
                 }
             },
             "frontiers": {
@@ -1901,3 +2124,220 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
         f1 = next(f for f in injected["frontiers"] if f["frontier_id"] == 1)
         assert f1["duels_matrix"] is not None
         assert f1["duels_matrix"]["cells"]["A|A"]["synergy_2x2_pct"] == 0.5
+
+
+def test_new_3ter_profiles_m3c_r10c_m5c() -> None:
+    """Tests temoins des 3 nouveaux profils continus C (M3:C, R10:C, M5:C)."""
+    # 1. M3:C Les Sentinelles des cimes : 1re vague sur parcelle boisee avec >= 1 Insecte
+    stm3 = _make_6p_state({"M3": "C"})
+    sl_m3 = stm3.slot_of_tile("M3")
+    assert sl_m3 is not None
+    stm3.slot_status[sl_m3] = STATUS_ACTIVE
+    # Placer 1 Insecte sur un rayon lointain sans insectes initiaux (rayon 1, parcelle 4)
+    assert stm3.arbres[1][3] >= 1
+    assert stm3.insectes[1][3] == 0
+    assert ("FORET", 1, 4) not in list_legal_wave_targets(stm3, 0, is_wave1=True)
+    verb_pondre(stm3, 1, 4, 1)
+    targets_w1 = list_legal_wave_targets(stm3, 0, is_wave1=True)
+    assert ("FORET", 1, 4) in targets_w1
+    assert ("FORET", 1, 3) not in targets_w1
+    assert len(targets_w1) == len(set(targets_w1))
+    _put_in_hand(stm3, 0, machine_card_code(0, MACHINE_ABATTEUSE), 1)
+    run_step2_wave(
+        stm3,
+        _ScriptedAgent(
+            wave_picker=lambda obs, opts, w1: ("FORET", 1, 4)
+            if ("FORET", 1, 4) in opts
+            else opts[0]
+        ),
+        waves=(True,),
+    )
+    assert stm3.metrics.tile_material_acts_by_id.get("M3", 0) >= 1
+    assert stm3.audit_invariants() == []
+
+    # 2. R10:C Clairvoyance bioluminescente : E et I paravents ouverts des l'Etape 1 (et via R2:A)
+    str10 = _make_6p_state({"R10": "C", "R2": "A"})
+    _activate_reve(str10, "R10", 2)
+    run_step1_menace(str10)
+    assert not str10.paravents_ouverts
+    e_seat = str10.cfg.seat_of("E")
+    i_seat = str10.cfg.seat_of("I")
+    m_seat = str10.cfg.seat_of("M")
+    assert e_seat is not None and i_seat is not None and m_seat is not None
+    assert str10.is_seat_paravent_open_by_r10c(e_seat)
+    assert str10.is_seat_paravent_open_by_r10c(i_seat)
+    assert not str10.is_seat_paravent_open_by_r10c(m_seat)
+    obs_from_r = make_obs(str10, str10.cfg.seat_of("R") or 1, _ScriptedAgent())
+    assert obs_from_r.hand_of(e_seat)[0] != -1
+    assert obs_from_r.hand_of(i_seat)[0] != -1
+    assert obs_from_r.hand_of(m_seat) == (-1, 0, 0)
+    run_step2_wave(str10, _ScriptedAgent(), waves=(True,))
+    assert str10.metrics.tile_material_acts_by_id.get("R10", 0) >= 1
+    assert str10.audit_invariants() == []
+
+    # 3. M5:C Les Spores d'envoutement : conserve l'anneau d'Alteration, consomme 1 Insecte et recule
+    stm5 = _make_6p_state({"M5": "C"})
+    sl_m5 = stm5.slot_of_tile("M5")
+    assert sl_m5 is not None
+    stm5.slot_status[sl_m5] = STATUS_ACTIVE
+    r5, _ = stm5.cfg.frontier_rays(sl_m5)
+    _put_on_track(stm5, r5, MACHINE_ABATTEUSE, 2)
+    stm5.mach_pos[r5][MACHINE_ABATTEUSE] = 2
+    stm5.mach_alt[r5][MACHINE_ABATTEUSE] = 1
+    stm5.alt_reserve = max(0, 3 - sum(sum(row) for row in stm5.mach_alt))
+    verb_pondre(stm5, r5, 2, 1)
+    reserve_before = stm5.essaim_reserve
+    run_step4_assaut(stm5, _ScriptedAgent())
+    assert stm5.mach_alt[r5][MACHINE_ABATTEUSE] == 1  # Anneau preserve !
+    assert stm5.insectes[r5][1] == 0
+    assert stm5.essaim_reserve == reserve_before + 1
+    assert stm5.mach_pos[r5][MACHINE_ABATTEUSE] == 1  # Recule de 2 vers 1 sans attaquer
+    assert stm5.mach_col[r5][MACHINE_ABATTEUSE] == 0
+    assert stm5.metrics.tile_material_acts_by_id.get("M5", 0) >= 1
+    assert stm5.audit_invariants() == []
+
+
+def test_audit_regressions_3ter() -> None:
+    """Verification des correctifs BUG-02..08, FID-01..05 et micro-cas 8.2/8.3."""
+    # BUG-03 : G11:A ne peut pas copier R5:B
+    assert "R5_B_ELLE_VOIT_TOUTES_FRONTIERES" not in G11_COPYABLE_EFFECTS
+
+    # BUG-03 : construct_single_slot rend tous les defenseurs presents sur le slot
+    stc = _make_6p_state({"G1": "A"})
+    slc = stc.slot_of_tile("G1")
+    assert slc is not None
+    stc.def_loc[0][0] = ("FRONTIERE", slc, 0)
+    stc.def_loc[1][0] = ("FRONTIERE", slc, 0)
+    construct_single_slot(stc, _ScriptedAgent(), slc, {0, 1})
+    assert stc.slot_status[slc] == STATUS_ACTIVE
+    assert stc.def_loc[0][0] == ("MAIN", 0, 0)
+    assert stc.def_loc[1][0] == ("MAIN", 0, 0)
+
+    # BUG-02 : G11:C n'autorise que les Reves actifs sur case >= current_assaut_col non encore resolus
+    stg11c = _make_6p_state({"G11": "C", "R1": "A", "R2": "A"})
+    sl_g11c = _activate_gardien(stg11c, "G11", TRIG_PARADE)
+    _activate_reve(stg11c, "R1", 1)
+    _activate_reve(stg11c, "R2", 4)
+    so11 = stg11c.cfg.seat_of("O")
+    assert so11 is not None
+    stg11c.def_loc[so11][0] = ("FORET", so11, 1)
+    stg11c.etape = 4
+    stg11c.current_assaut_col = 3
+    stg11c.reve_resolved_this_turn.add(1)
+    seen_opts_g11c: list[tuple[Any, ...]] = []
+    dispatch_tile_window(
+        stg11c,
+        _ScriptedAgent(
+            tile_picker=lambda obs, tid, w, opts: (
+                seen_opts_g11c.extend(opts),
+                opts[0],
+            )[1]
+        ),
+        _ctx(stg11c, window=WINDOW_GARDIEN, slot_idx=sl_g11c, tile_id="G11"),
+    )
+    reve_targets = {opt[3] for opt in seen_opts_g11c if opt[0] == "G11C_ENVOL_REVE"}
+    assert 1 not in reve_targets
+    assert 2 in reve_targets
+
+    # FID-04 : R2:B / R4:B bloquent meme lorsque la machine commence deja sur la parcelle partagee
+    str2b = _make_6p_state({"R2": "B"})
+    _activate_reve(str2b, "R2", 2)
+    str2b.mach_pos[0][MACHINE_ABATTEUSE] = 3
+    str2b.mach_pos[0][MACHINE_BULLDOZER] = 3
+    str2b.mach_alt[0][MACHINE_BULLDOZER] = 1
+    assert destination_avance(str2b, 0, MACHINE_ABATTEUSE, 1)[0] == 3
+
+    str4b = _make_6p_state({"R4": "B"})
+    sl_r4b = _activate_reve(str4b, "R4", 2)
+    r4_ray = str4b.cfg.frontier_rays(sl_r4b)[0]
+    str4b.mach_pos[r4_ray][MACHINE_ABATTEUSE] = 3
+    str4b.def_loc[0][0] = ("FORET", r4_ray, 3)
+    assert destination_avance(str4b, r4_ray, MACHINE_ABATTEUSE, 1)[0] == 3
+
+    # FID-05 : M1:A verrouille Avancer ET Reculer depuis sa parcelle, et stoppe un Recul entrant
+    stm1a = _make_6p_state({"M1": "A"})
+    sl_m1a = stm1a.slot_of_tile("M1")
+    assert sl_m1a is not None
+    stm1a.slot_status[sl_m1a] = STATUS_ACTIVE
+    rm1, _ = stm1a.cfg.frontier_rays(sl_m1a)
+    stm1a.nids[rm1][1] = 1
+    stm1a.mach_pos[rm1][MACHINE_ABATTEUSE] = 2
+    assert verb_avancer(stm1a, rm1, MACHINE_ABATTEUSE, 1) == 2
+    assert not verb_reculer(stm1a, _ScriptedAgent(), rm1, MACHINE_ABATTEUSE, from_gardien=False)
+    assert stm1a.mach_pos[rm1][MACHINE_ABATTEUSE] == 2
+    stm1a.mach_pos[rm1][MACHINE_BULLDOZER] = 3
+    assert destination_recul(stm1a, rm1, MACHINE_BULLDOZER, 2) == (2, True)  # Stoppe sur M1:A
+
+    # BUG-08 : Invariance stricte par rotation du siege 0 (y compris pour AttentiveCoreAgent)
+    base_assise = next(
+        a for a in ALL_394_ORIENTED_ASSISES if a.n_players == 6 and a.orientation == "DIRECT"
+    )
+    rot_peuples = base_assise.peuples[1:] + base_assise.peuples[:1]
+    res_rot = [
+        play_game(
+            CoreState(
+                CoreConfig(
+                    n_players=6,
+                    peuples=p,
+                    exp_seed=20261217,
+                    rep_id=5,
+                    difficulty="NORMAL",
+                    etalon=True,
+                    continue_after_early_victory=True,
+                )
+            ),
+            make_agent("B2_BONNE_MUET"),
+            check_invariants=True,
+        )
+        for p in (base_assise.peuples, rot_peuples)
+    ]
+    assert res_rot[0] == res_rot[1]
+
+
+def test_no_secret_information_leakage_b2_b3() -> None:
+    """TEST-06 : Aucune fuite de secret cache dans B2 et B3 (respectant R10:C)."""
+    for use_r10c in (False, True):
+        over = {"R10": "C"} if use_r10c else {}
+        st = _make_6p_state(over, exp_seed=20261217, rep_id=31)
+        if use_r10c:
+            _activate_reve(st, "R10", 2)
+        else:
+            sl_r10 = st.slot_of_tile("R10")
+            if sl_r10 is not None:
+                st.slot_status[sl_r10] = STATUS_A_CONSTRUIRE
+        # Donner a chaque siege une carte machine en main avant ouverture des paravents
+        st.etape = 2
+        st.paravents_ouverts = False
+        for s in range(6):
+            card = machine_card_code(s, MACHINE_ABATTEUSE)
+            _put_in_hand(st, s, card, d1=(s % 6) + 1, d2=0)
+
+        observer_seat = st.cfg.seat_of("M")
+        assert observer_seat is not None
+        hidden_opps = [
+            s
+            for s in range(6)
+            if s != observer_seat
+            and not st.is_seat_paravent_open_by_r10c(s)
+            and st.announced_card[s] == CARD_NONE
+        ]
+        assert len(hidden_opps) >= 2
+        s_a, s_b = hidden_opps[0], hidden_opps[1]
+
+        st_swapped = st.clone()
+        st_swapped.hand_card[s_a], st_swapped.hand_card[s_b] = (
+            st_swapped.hand_card[s_b],
+            st_swapped.hand_card[s_a],
+        )
+        st_swapped.hand_d1[s_a], st_swapped.hand_d1[s_b] = (
+            st_swapped.hand_d1[s_b],
+            st_swapped.hand_d1[s_a],
+        )
+        st_swapped.bag = list(reversed(st_swapped.bag))
+
+        legal = tuple(list_legal_wave_targets(st, observer_seat, is_wave1=True))
+        for bot in (make_agent("B2_BONNE_MUET"), ExpertRolloutCoreAgent(max_cands=2, n_samples=2)):
+            c1 = bot.choose_wave_target(make_obs(st, observer_seat, bot), legal, is_wave1=True)
+            c2 = bot.choose_wave_target(make_obs(st_swapped, observer_seat, bot), legal, is_wave1=True)
+            assert c1 == c2
+

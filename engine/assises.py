@@ -308,4 +308,13 @@ def is_horaire_assise(peuples: tuple[str, ...]) -> bool:
     )
 
 
+def frontier_slots_of_assise(peuples: tuple[str, ...]) -> tuple[str, ...]:
+    n = len(peuples)
+    slots: list[str] = []
+    for s in range(n):
+        t0, t1 = MATRICE_PAIRES[f"{peuples[s]}_{peuples[(s + 1) % n]}"]
+        slots.extend((t0, t1))
+    return tuple(slots)
+
+
 ALL_394_ORIENTED_ASSISES: tuple[OrientedAssise, ...] = enumerate_394_oriented_assises()

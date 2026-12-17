@@ -2,9 +2,7 @@
 name = "amazonia-sim-lab"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = [
-    "duckdb>=2.0.0 ; implementation_name == 'cpython'",
-]
+dependencies = []
 
 [dependency-groups]
 dev = [
@@ -18,5 +16,7 @@ pythonpath = ["."]
 norecursedirs = [".git", ".venv", ".tmp_runs"]
 
 [tool.pyright]
+venvPath = "."
+venv = ".venv"
 exclude = [".venv", ".tmp_runs", "**/__pycache__"]
 

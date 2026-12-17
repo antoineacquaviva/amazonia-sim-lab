@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import pathlib
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 from bots import make_agent
+from campaigns.stats import cluster_ci95
 from engine import (
     ALL_394_ORIENTED_ASSISES,
     MATRICE_PAIRES,
@@ -18,20 +18,11 @@ from engine import (
     CoreState,
     OrientedAssise,
     TileSpec,
+    build_candidate_catalog,
     build_catalog,
+    frontier_slots_of_assise,
     play_game,
 )
-
-
-# AUDIT [FACT-08 | DUPLICATION | MINEUR] : emplacements de frontières calculés trois fois (ici,
-# CoreConfig.__post_init__ et scripts/build_studio_v9.py). Piste : une fonction publique dans engine/assises.py.
-def frontier_slots_of_assise(peuples: tuple[str, ...]) -> tuple[str, ...]:
-    n = len(peuples)
-    out: list[str] = []
-    for i in range(n):
-        t0, t1 = MATRICE_PAIRES[f"{peuples[i]}_{peuples[(i + 1) % n]}"]
-        out.extend((t0, t1))
-    return tuple(out)
 
 
 def assises_with_tile(tile_id: str) -> list[OrientedAssise]:
@@ -67,16 +58,13 @@ def paired_cluster_ci95(
             "ci95_low": 0.0,
             "ci95_high": 0.0,
         }
-    mean_d = sum(cluster_means) / float(k)
-    var_d = sum((x - mean_d) ** 2 for x in cluster_means) / float(max(1, k - 1))
-    se_d = math.sqrt(var_d / float(k))
-    t_crit = (1.96 + 2.4 / float(max(1, k - 1))) if k > 1 else 0.0
+    mean_d, se_d, lo, hi = cluster_ci95(cluster_means)
     return {
         "n_clusters": float(k),
         "mean_delta": round(mean_d, 3),
         "se": round(se_d, 3),
-        "ci95_low": round(mean_d - t_crit * se_d, 3),
-        "ci95_high": round(mean_d + t_crit * se_d, 3),
+        "ci95_low": round(lo, 3),
+        "ci95_high": round(hi, 3),
     }
 
 
@@ -362,12 +350,23 @@ def main() -> None:
     parser.add_argument("--pair", type=str, default="M_R")
     parser.add_argument("--difficulty", type=str, default="NORMAL")
     parser.add_argument("--reps", type=int, default=2)
+    parser.add_argument(
+        "--profiles",
+        type=str,
+        default="",
+        help="Surcharges profils candidats, ex: G1=A,R2=C",
+    )
     args = parser.parse_args()
 
-    # AUDIT [DEAD-12 | CODE-MORT | MINEUR] : la ligne de commande ne charge que l'étalon : elle ne peut tester
-    # aucun des 71 profils. Le scanner a repris les protocoles SOLO et 2x2 ; seul LEAVE_ONE_OUT reste utile.
-    # Piste : accepter un catalogue candidat, ou fondre ce module dans le scanner.
-    cat = build_catalog("ETALON", dual_gardiens=True)
+    if args.profiles.strip():
+        overrides: dict[str, str] = {}
+        for part in args.profiles.split(","):
+            if "=" in part:
+                k_t, v_p = part.split("=", 1)
+                overrides[k_t.strip()] = v_p.strip()
+        cat = build_candidate_catalog(overrides)
+    else:
+        cat = build_catalog("ETALON", dual_gardiens=True)
     if args.protocol == "FRONTIER_2X2":
         pa, pb = args.pair.split("_", 1)
         res: Any = run_frontier_2x2_study(

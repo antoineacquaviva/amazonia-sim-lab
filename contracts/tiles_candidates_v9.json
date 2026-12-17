@@ -1,9 +1,11 @@
 {
-  "schema_version": "9.3a",
-  "updated_at": "2026-12-16",
+  "schema_version": "9.3ter",
+  "updated_at": "2026-12-17",
   "scanner_protocol": {
     "solo_background": "ETALON_DUAL15",
-    "frontier_pairs_count": 85
+    "frontier_pairs_count": 92,
+    "ecosystem_catalogs": 300,
+    "bifurcation_rollouts": 6
   },
   "lots": [
     {
@@ -40,7 +42,7 @@
     {
       "lot": 4,
       "title": "Les Frontières de l'Essaim",
-      "subtitle": "Frontières 11 à 15 · 3 Gardiens + 2 Rêves + 5 Nids · 22 profils",
+      "subtitle": "Frontières 11 à 15 · 3 Gardiens + 2 Rêves + 5 Nids · 25 profils",
       "frontier_ids": [
         11,
         12,
@@ -314,7 +316,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Emprisonne 1 jeton Machine hors du sac",
-          "rule_text": "Lorsqu'une machine déclenche le Caïman noir, s'il ne retient encore aucun jeton et que le jeton de cette machine est visible sur La Piste des Tactiques (en cours d'activation ou encore en attente), gardez ce jeton Machine prisonnier sur sa Grande Carte hors du sac (rendu au sac s'il est Démonté ou Enraciné).",
+          "rule_text": "À chaque activation du Caïman noir, s'il ne retient encore aucun jeton, ciblez la machine qui l'a déclenché (ou 1 machine de votre choix sur sa frontière si aucune machine ne l'a déclenché) : si son jeton est visible sur La Piste des Tactiques (en cours d'activation ou encore en attente), gardez ce jeton Machine prisonnier sur sa Grande Carte hors du sac (rendu au sac s'il est Démonté ou Enraciné).",
           "metrics": null
         },
         {
@@ -327,7 +329,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Fait Reculer jusqu'à votre Piège derrière",
-          "rule_text": "Lorsqu'une machine déclenche le Caïman noir, regardez derrière elle vers la bordure : si au moins une parcelle y porte l'un de vos Pièges, faites Reculer cette machine jusqu'à la plus proche de ces parcelles (le Piège reste tendu sous elle).",
+          "rule_text": "À chaque activation du Caïman noir, ciblez la machine qui l'a déclenché (ou 1 machine de votre choix sur sa frontière si aucune machine ne l'a déclenché) et regardez derrière elle vers la bordure : si au moins une parcelle y porte l'un de vos Pièges, faites Reculer cette machine jusqu'à la plus proche de ces parcelles (le Piège reste tendu sous elle).",
           "metrics": null
         }
       ]
@@ -356,7 +358,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "1 Défenseur voltige au même rang sans vide",
-          "rule_text": "À chaque activation de l'Atèle, choisissez 1 Défenseur présent en forêt, vôtre ou allié (avec le Duel s'il s'y trouve) : il voltige de parcelle latéralement voisine en parcelle latéralement voisine, aussi loin que vous le voulez autour de la table, toujours au même rang et sans franchir aucune parcelle vide.",
+          "rule_text": "À chaque activation de l'Atèle, vous pouvez choisir 1 Défenseur présent en forêt, vôtre ou allié (avec le Duel s'il s'y trouve) : il voltige de parcelle latéralement voisine en parcelle latéralement voisine, aussi loin que vous le voulez autour de la table, toujours au même rang et sans franchir aucune parcelle vide.",
           "metrics": null
         },
         {
@@ -437,7 +439,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Pose 1 Défenseur Oiseau sur une machine",
-          "rule_text": "À chaque activation de la Harpie féroce, posez 1 Défenseur Oiseau disponible de votre main sur la parcelle d'une machine de votre choix, sur n'importe quel rayon.",
+          "rule_text": "À chaque activation de la Harpie féroce, vous pouvez poser 1 Défenseur Oiseau disponible de votre main sur la parcelle d'une machine de votre choix, sur n'importe quel rayon.",
           "metrics": null
         }
       ]
@@ -508,7 +510,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Annonce à découvert la prochaine pioche",
-          "rule_text": "À chaque activation du Toucan toco, choisissez un joueur qui n'a aucun palet annoncé, piochez 1 palet dans le sac et posez-le à découvert devant lui : à la prochaine Étape 1, ce palet constituera sa pioche (il le résout normalement et n'a plus qu'à lancer son dé derrière son paravent).",
+          "rule_text": "À chaque activation du Toucan toco, vous pouvez choisir un joueur qui n'a aucun palet annoncé, piocher 1 palet dans le sac et le poser à découvert devant lui : à la prochaine Étape 1, ce palet constituera sa pioche (il le résout normalement et n'a plus qu'à lancer son dé derrière son paravent).",
           "metrics": null
         },
         {
@@ -521,7 +523,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Décale de ±1 case 1 machine non activée",
-          "rule_text": "À chaque activation du Toucan toco, déplacez d'1 case vers la gauche ou vers la droite 1 jeton Machine non encore activé (à l'Étape 3, tournez simplement son dé d'1 point), sans pouvoir rejoindre une case déjà résolue.",
+          "rule_text": "À chaque activation du Toucan toco, vous pouvez déplacer d'1 case vers la gauche ou vers la droite 1 jeton Machine non encore activé (à l'Étape 3, tournez simplement son dé d'1 point), sans pouvoir rejoindre une case déjà résolue.",
           "metrics": null
         }
       ]
@@ -576,7 +578,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Fait Glisser d'1 case 1 Rêve actif vide",
-          "rule_text": "À chaque activation du Tapir, faites Glisser d'1 case vers la gauche 1 Rêve actif de votre choix ne portant aucun Défenseur.",
+          "rule_text": "À chaque activation du Tapir, vous pouvez faire Glisser d'1 case vers la gauche 1 Rêve actif de votre choix ne portant aucun Défenseur.",
           "metrics": null
         }
       ]
@@ -926,7 +928,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Envoie 1 Défenseur des 3 rayons sur 1 Rêve",
-          "rule_text": "À chaque activation de l'Ara rouge, déplacez 1 Défenseur présent en forêt sur l'un des 3 rayons centrés sur les Oiseaux vers une place libre d'un Rêve actif non encore résolu ce tour-ci.",
+          "rule_text": "À chaque activation de l'Ara rouge, vous pouvez déplacer 1 Défenseur présent en forêt sur l'un des 3 rayons centrés sur les Oiseaux vers une place libre d'un Rêve actif situé sur une case non encore résolue ce tour-ci.",
           "metrics": null
         }
       ]
@@ -1007,7 +1009,7 @@
           "bag_compatible": false,
           "active_in_repousse": true,
           "mini_summary": "Recule 1 engin sur Souche ; actif en Repousse",
-          "rule_text": "À chaque activation de l'Ibijau, faites Reculer 1 machine de votre choix (n'importe où en forêt) dont la parcelle porte au moins 1 Souche ; même Enraciné en Repousse, l'Ibijau continue de se déclencher sur Furtivité (sur les 2 rayons de sa frontière).",
+          "rule_text": "À chaque activation de l'Ibijau, vous pouvez faire Reculer 1 machine de votre choix (n'importe où en forêt) dont la parcelle porte au moins 1 Souche ; même Enraciné en Repousse, l'Ibijau continue de se déclencher sur Furtivité (sur les 2 rayons de sa frontière).",
           "metrics": null
         },
         {
@@ -1020,7 +1022,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Glisse d'1 case 1 Rêve actif (saute Rêve)",
-          "rule_text": "À chaque activation de l'Ibijau, faites Glisser d'1 case vers la gauche 1 Rêve actif (en sautant par-dessus toute case déjà occupée par un autre Rêve).",
+          "rule_text": "À chaque activation de l'Ibijau, vous pouvez faire Glisser d'1 case vers la gauche 1 Rêve actif (en sautant par-dessus toute case déjà occupée par un autre Rêve).",
           "metrics": null
         }
       ]
@@ -1059,7 +1061,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Échange les places des 2 engins d'1 rayon",
-          "rule_text": "Quand ce Rêve agit, choisissez un rayon : ses 2 machines échangent leurs places (simple repositionnement sans déclencher Furtivité).",
+          "rule_text": "Quand ce Rêve agit, vous pouvez choisir un rayon : ses 2 machines échangent leurs places (simple repositionnement sans déclencher Furtivité).",
           "metrics": null
         },
         {
@@ -1072,7 +1074,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Étouffe (+Altère si E/O) à 1 Défenseur",
-          "rule_text": "Même défendu par 1 seul Défenseur, lorsqu'au moins 1 jeton Machine occupe sa case, ce Rêve doit Étouffer 1 jeton Machine (et Altère cette machine si ce Défenseur appartient aux Entités ou aux Oiseaux).",
+          "rule_text": "Même défendu par 1 seul Défenseur, lorsqu'au moins 1 jeton Machine occupe sa case, ce Rêve doit Étouffer 1 jeton Machine (et Altère cette machine si au moins 1 Défenseur des Entités ou des Oiseaux y participe).",
           "metrics": null
         }
       ]
@@ -1299,7 +1301,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "1 Insecte sur case 1..6 : -1 Seuil au suivant",
-          "rule_text": "À chaque activation du Téju, posez 1 Insecte (pris en forêt sur sa frontière ou en réserve) sur une case (1 à 6) de La Piste des Tactiques : la prochaine machine qui s'active sur cette case voit son Seuil d'attaque réduit de 1 (minimum 1), puis rend cet Insecte en réserve.",
+          "rule_text": "À chaque activation du Téju, posez 1 Insecte (pris en forêt sur sa frontière ou en réserve) sur une case (1 à 6) de La Piste des Tactiques : la prochaine machine qui livre combat sur cette case voit son Seuil d'attaque réduit de 1 (minimum 1), puis rend cet Insecte en réserve.",
           "metrics": null
         },
         {
@@ -1312,7 +1314,7 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Pond 2 Insectes sous la machine déclencheuse",
-          "rule_text": "Lorsqu'une machine déclenche le Téju, Pondez immédiatement 2 Insectes sur la parcelle boisée de cette machine.",
+          "rule_text": "À chaque activation du Téju, Pondez immédiatement 2 Insectes sur la parcelle boisée de la machine qui l'a déclenché (ou d'1 machine de votre choix sur sa frontière si aucune machine ne l'a déclenché).",
           "metrics": null
         },
         {
@@ -1447,6 +1449,19 @@
           "mini_summary": "Pond dessus ou projette ses Insectes partout",
           "rule_text": "À l'Éclosion, choisissez : Pondez 1 Insecte sur la parcelle du Guêpier pour le charger, ou projetez tous les Insectes qui s'y trouvent sur une seule autre parcelle boisée, n'importe où sur la table.",
           "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "M3_C_SENTINELLES_DES_CIMES",
+          "title": "Les Sentinelles des cimes",
+          "nature": "TWIST",
+          "window_tag": "POSE_MUETTE",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "1re vague : tout joueur pose sur 1 Insecte",
+          "rule_text": "Tant que ce Nid est actif, dès la 1re vague de la Pose muette, tout joueur peut poser son premier Défenseur sur n'importe quelle parcelle boisée portant au moins 1 Insecte (sur n'importe quel rayon de la table).",
+          "metrics": null
         }
       ]
     },
@@ -1562,7 +1577,20 @@
           "bag_compatible": false,
           "active_in_repousse": false,
           "mini_summary": "Rend 1 Insecte sous engin pour l'Altérer",
-          "rule_text": "Quand ce Rêve agit, pour chaque machine dont la parcelle porte au moins 1 Insecte, remettez 1 de ces Insectes en réserve et Altérez cette machine.",
+          "rule_text": "Quand ce Rêve agit, pour chaque machine dont la parcelle porte au moins 1 Insecte (tant qu'il reste au moins 1 anneau d'Altération en réserve), remettez 1 de ces Insectes en réserve pour Altérer cette machine.",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "R10_C_CLAIRVOYANCE_BIOLUMINESCENTE",
+          "title": "Clairvoyance bioluminescente",
+          "nature": "TWIST",
+          "window_tag": "POSE_MUETTE",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : paravents E et I ouverts",
+          "rule_text": "Tant que ce Rêve est actif, même sans Défenseur, les lucioles éclairent l'assaut : dès l'Étape 1, les Entités et les Insectes gardent leur paravent ouvert et laissent leur palet pioché ainsi que leur dé visibles de toute la table (toujours en silence pendant la Pose muette).",
           "metrics": null
         }
       ]
@@ -1602,6 +1630,19 @@
           "active_in_repousse": false,
           "mini_summary": "1 Insecte sur case 1..6 : Rêve Glisse +1",
           "rule_text": "À l'Éclosion, au lieu de Pondre en forêt, vous pouvez poser 1 Insecte (pris en réserve ou sur sa frontière) sur une case (1 à 6) de La Piste des Tactiques : dès qu'un Rêve actif entre sur cette case ou s'y résout, remettez cet Insecte en réserve pour le faire Glisser d'1 case supplémentaire vers la gauche (en sautant par-dessus tout autre Rêve).",
+          "metrics": null
+        },
+        {
+          "profile_id": "C",
+          "effect_key": "M5_C_SPORES_D_ENVOUTEMENT",
+          "title": "Les Spores d'envoûtement",
+          "nature": "TWIST",
+          "window_tag": "CONTINU",
+          "is_continuous": true,
+          "bag_compatible": false,
+          "active_in_repousse": false,
+          "mini_summary": "Tant qu'actif : 1 Insecte préserve l'anneau",
+          "rule_text": "Tant que ce Nid est actif, lorsqu'une machine Altérée s'active au Pas 1 sur une parcelle portant au moins 1 Insecte (sur n'importe quel rayon), elle conserve tous ses anneaux d'Altération : remettez 1 Insecte de cette parcelle en réserve à la place d'un anneau, puis faites-la Reculer d'1 parcelle boisée sans attaquer.",
           "metrics": null
         }
       ]

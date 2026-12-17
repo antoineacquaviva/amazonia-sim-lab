@@ -467,16 +467,27 @@
     return "";
   }
 
+  const CHOICE_CLS_META = {
+    VRAI_DILEMME: { label: "Vrai dilemme", css: "choice-VRAI_DILEMME" },
+    CHOIX_NUANCE: { label: "Choix à nuance", css: "choice-CHOIX_NUANCE" },
+    RAIL_OU_TIRAGE_BOT: { label: "Rail / tirage", css: "choice-RAIL_OU_TIRAGE_BOT" },
+    EVIDENCE_TRIVIALE: { label: "Évidence", css: "choice-EVIDENCE_TRIVIALE" },
+    FAUX_CHOIX: { label: "Faux choix", css: "choice-FAUX_CHOIX" },
+    AUTOMATIQUE_SILENCIEUX: { label: "Sans clic", css: "choice-AUTOMATIQUE_SILENCIEUX" },
+  };
+
   function renderMetricsCartouche(prof) {
     if (!prof.metrics) {
       return (
         '<div class="metrics-cartouche">' +
-        "<strong>Évaluation :</strong> <em>En attente du scanner (Passe 3B)</em> · " +
+        "<strong>Évaluation :</strong> <em>En attente du tir complet (Passe 3ter)</em> · " +
         "Protocole : <code>" +
         escapeHtml(DATA.scanner_protocol.solo_background) +
         "</code> (" +
         DATA.scanner_protocol.frontier_pairs_count +
-        " paires 2×2)" +
+        " paires 2×2 · " +
+        (DATA.scanner_protocol.ecosystem_catalogs || 300) +
+        " catalogues)" +
         "</div>"
       );
     }
@@ -487,35 +498,94 @@
     const ciTxt = Array.isArray(m.ci95)
       ? "[" + fmtSigned(m.ci95[0], "") + " ; " + fmtSigned(m.ci95[1], "") + "]"
       : fmt(m.ci95, "");
-    const partnerTxt = m.best_partner_profile ? String(m.best_partner_profile) : "—";
+    const t7Sub =
+      m.delta_t7_pct !== undefined && m.delta_t7_pct !== null
+        ? " · T7 " + fmtSigned(m.delta_t7_pct, " %")
+        : "";
+    const builtStr =
+      fmt(m.built_rate, " %") +
+      (m.mean_build_turn !== undefined && m.mean_build_turn !== null
+        ? " (T" + String(m.mean_build_turn) + ")"
+        : "");
+    const matActs =
+      m.material_acts_per_game !== undefined && m.material_acts_per_game !== null
+        ? m.material_acts_per_game
+        : m.acts_per_game;
+
+    const clsCode = String(m.choice_cls || (prof.is_continuous ? "AUTOMATIQUE_SILENCIEUX" : ""));
+    const clsMeta = CHOICE_CLS_META[clsCode];
+    const choiceBadge = clsMeta
+      ? '<span class="choice-badge ' + escapeHtml(clsMeta.css) + '">' + escapeHtml(clsMeta.label) + "</span>"
+      : "—";
+    let choiceDetail = "";
+    if (clsCode === "AUTOMATIQUE_SILENCIEUX") {
+      choiceDetail = "Pose muette " + fmt(m.silent_agency_pct, " %");
+    } else if (m.vlp_pt !== undefined && m.vlp_pt !== null) {
+      choiceDetail = "VLP " + String(m.vlp_pt) + " pt";
+      if (m.dom_pct !== undefined && m.dom_pct !== null) {
+        choiceDetail += " · dom " + String(m.dom_pct) + "%";
+      }
+    } else if (m.silent_agency_pct !== undefined && m.silent_agency_pct !== null) {
+      choiceDetail = "AS " + String(m.silent_agency_pct) + " %";
+    }
+
+    const synPartner =
+      m.best_any_partner || m.best_partner_profile || null;
+    const synVal =
+      m.best_any_synergy_pct !== undefined && m.best_any_synergy_pct !== null
+        ? m.best_any_synergy_pct
+        : m.synergy_2x2_pct;
+    const synTxt = synPartner
+      ? String(synPartner) + " (" + fmtSigned(synVal, " %") + ")"
+      : "—";
+
+    const tveItem =
+      prof.nature === "TWIST"
+        ? '<div class="metric-item"><span>Twist vécu</span><strong>' +
+          escapeHtml(fmt(m.tve_profile_pct, " %")) +
+          "</strong></div>"
+        : "";
+
     return (
-      '<div class="metrics-cartouche"><div class="metrics-grid">' +
-      '<div class="metric-item"><span>Δ vs Étalon</span><strong class="' +
+      '<div class="metrics-cartouche">' +
+      '<div class="metrics-section-head">1. Performance &amp; Rythme</div>' +
+      '<div class="metrics-grid">' +
+      '<div class="metric-item"><span>Δ Étalon (ED)</span><strong class="' +
       signClass(m.delta_vs_etalon_pct) +
       '">' +
       escapeHtml(fmtSigned(m.delta_vs_etalon_pct, " %")) +
+      '</strong><span class="metric-sub">' +
+      escapeHtml(ciTxt + t7Sub) +
+      "</span></div>" +
+      '<div class="metric-item"><span>Δ Écosystème</span><strong class="' +
+      signClass(m.delta_eco_pct) +
+      '">' +
+      escapeHtml(fmtSigned(m.delta_eco_pct, " %")) +
       "</strong></div>" +
-      '<div class="metric-item"><span>IC 95 %</span><strong>' +
-      escapeHtml(ciTxt) +
+      '<div class="metric-item"><span>Bâtie (T moy)</span><strong>' +
+      escapeHtml(builtStr) +
       "</strong></div>" +
-      '<div class="metric-item"><span>Bâtie</span><strong>' +
-      escapeHtml(fmt(m.built_rate, " %")) +
-      "</strong></div>" +
-      '<div class="metric-item"><span>Act./partie</span><strong>' +
-      escapeHtml(fmt(m.acts_per_game, "")) +
+      '<div class="metric-item"><span>Effets réels/p</span><strong>' +
+      escapeHtml(fmt(matActs, "")) +
       "</strong></div>" +
       '<div class="metric-item"><span>Δ BGA/t</span><strong class="' +
       signClass(m.delta_bga_pt) +
       '">' +
       escapeHtml(fmtSigned(m.delta_bga_pt, "")) +
       "</strong></div>" +
-      '<div class="metric-item"><span>Meilleur duo</span><strong>' +
-      escapeHtml(partnerTxt) +
-      "</strong></div>" +
-      '<div class="metric-item"><span>Synergie 2×2</span><strong class="' +
-      signClass(m.synergy_2x2_pct) +
+      "</div>" +
+      '<div class="metrics-section-head metrics-section-head-sep">2. Expérience Joueur (Échelle 5)</div>' +
+      '<div class="metrics-grid">' +
+      '<div class="metric-item"><span>Nature de choix</span><div class="metric-choice-line">' +
+      choiceBadge +
+      '</div><span class="metric-sub">' +
+      escapeHtml(choiceDetail || "—") +
+      "</span></div>" +
+      tveItem +
+      '<div class="metric-item"><span>Meilleure synergie (toutes frontières)</span><strong class="' +
+      signClass(synVal) +
       '">' +
-      escapeHtml(fmtSigned(m.synergy_2x2_pct, " %")) +
+      escapeHtml(synTxt) +
       "</strong></div>" +
       "</div></div>"
     );
@@ -1023,12 +1093,19 @@
         '<div class="toolbar-card">Aucune frontière ou profil ne correspond à vos filtres actuels.</div>';
     }
     container.innerHTML = html;
+    const totalProfiles = DATA.tiles.reduce(function (acc, t) {
+      return acc + t.profiles.length;
+    }, 0);
     summaryBar.innerHTML =
       "<span>Affichage : <strong>" +
       shownTiles +
-      " / 30</strong> tuiles · <strong>" +
+      " / " +
+      DATA.tiles.length +
+      "</strong> tuiles · <strong>" +
       shownProfiles +
-      " / 71</strong> profils</span>";
+      " / " +
+      totalProfiles +
+      "</strong> profils</span>";
   }
 
   // ==================== TAB 2 : SIMULATEUR DE TABLE & IMPRESSION A4 ====================
@@ -1725,8 +1802,182 @@
       repBars +
       "</div>";
 
+    const expSum = DATA.experience_summary || null;
+    const baseSum = DATA.baseline_summary || null;
+    const twistActive = activeEntries.filter(function (e) {
+      return e.prof.nature === "TWIST";
+    });
+    const continuousCount = activeEntries.filter(function (e) {
+      return e.prof.is_continuous;
+    }).length;
+    let tveText = "En attente du tir Passe 3ter";
+    let tveSub =
+      twistActive.length +
+      " Twist(s) posé(s) · " +
+      continuousCount +
+      " profil(s) continu(s) à 0 clic";
+    if (DATA.metrics_loaded && expSum) {
+      const canonLetters = ["H", "E", "M", "R", "O", "I"]
+        .filter(function (p) {
+          return seats.indexOf(p) !== -1;
+        })
+        .join("");
+      const compKey = seats.length === 3 ? "N3-" + canonLetters : null;
+      const compTve =
+        compKey && expSum.tve_by_3p_comp && expSum.tve_by_3p_comp[compKey] != null
+          ? Number(expSum.tve_by_3p_comp[compKey])
+          : expSum.tve_by_n && expSum.tve_by_n[String(seats.length)] != null
+          ? Number(expSum.tve_by_n[String(seats.length)])
+          : Number(expSum.tve_table_pct || 0);
+      const measuredTwists = twistActive.filter(function (e) {
+        return e.prof.metrics && e.prof.metrics.tve_profile_pct != null;
+      });
+      if (measuredTwists.length > 0) {
+        const meanTwistTve =
+          measuredTwists.reduce(function (acc, e) {
+            return acc + Number(e.prof.metrics.tve_profile_pct);
+          }, 0) / measuredTwists.length;
+        tveText = meanTwistTve.toFixed(1) + " % (Twists actifs)";
+        tveSub =
+          (compKey ? compKey : seats.length + "J") +
+          " réf. catalogues : " +
+          compTve.toFixed(1) +
+          " %";
+      } else {
+        tveText = compTve.toFixed(1) + " % (" + (compKey || seats.length + "J") + ")";
+        tveSub =
+          twistActive.length === 0
+            ? "Aucun Twist actif sélectionné sur cette table"
+            : twistActive.length + " Twist(s) sans sonde TVE";
+      }
+    }
+
+    let bgaMain = "Non mesuré (pré-tir)";
+    let bgaSub =
+      activeEntries.length -
+      continuousCount +
+      " tuile(s) interactive(s) · " +
+      continuousCount +
+      " à 0 clic";
+    if (DATA.metrics_loaded && (baseSum || expSum)) {
+      const baseBga =
+        baseSum && baseSum.bga_pt != null
+          ? Number(baseSum.bga_pt)
+          : expSum && expSum.bga_pt_mean != null
+          ? Number(expSum.bga_pt_mean)
+          : 0;
+      let deltaBgaSum = 0;
+      let p95TableMax = 0;
+      activeEntries.forEach(function (e) {
+        if (e.prof.metrics) {
+          if (e.prof.metrics.delta_bga_pt != null) {
+            deltaBgaSum += Number(e.prof.metrics.delta_bga_pt);
+          }
+          if (e.prof.metrics.bga_6j_p95 != null) {
+            p95TableMax = Math.max(p95TableMax, Number(e.prof.metrics.bga_6j_p95));
+          }
+        }
+      });
+      const estBga = Math.max(0, baseBga + deltaBgaSum);
+      const refP95 =
+        expSum && expSum.bga_6j_p95 != null
+          ? Number(expSum.bga_6j_p95)
+          : baseSum && baseSum.bga_6j_p95 != null
+          ? Number(baseSum.bga_6j_p95)
+          : null;
+      const shownP95 = p95TableMax > 0 ? p95TableMax : refP95;
+      bgaMain = estBga.toFixed(2) + " /tour";
+      bgaSub =
+        "Δ tuiles : " +
+        (deltaBgaSum >= 0 ? "+" : "") +
+        deltaBgaSum.toFixed(2) +
+        "/t" +
+        (shownP95 != null ? " · Repère p95 6J : " + shownP95.toFixed(2) + "/t" : "");
+    }
+
+    const flaggedChoices = activeEntries.filter(function (e) {
+      const m = e.prof.metrics;
+      return (
+        m &&
+        (m.choice_cls === "FAUX_CHOIX" ||
+          m.choice_cls === "EVIDENCE_TRIVIALE" ||
+          m.choice_cls === "RAIL_OU_TIRAGE_BOT")
+      );
+    });
+    let alertsHtml = "";
+    if (!DATA.metrics_loaded) {
+      alertsHtml =
+        '<div class="panel-sub">Alertes de faux choix disponibles après exécution du tir Passe 3ter.</div>';
+    } else if (flaggedChoices.length === 0) {
+      alertsHtml =
+        '<div class="panel-sub">Aucune alerte de faux choix ni de rail sur les profils mesurés de cette table.</div>';
+    } else {
+      alertsHtml = flaggedChoices
+        .map(function (e) {
+          const m = e.prof.metrics;
+          const cls = m.choice_cls;
+          const meta = CHOICE_CLS_META[cls] || { label: cls };
+          const vlpStr = m.vlp_pt != null ? "VLP " + Number(m.vlp_pt).toFixed(2) + " pt" : "";
+          const domStr = m.dom_pct != null ? " · opt dom " + Number(m.dom_pct).toFixed(0) + "%" : "";
+          return (
+            '<div class="metric-choice-line">' +
+            '<span class="choice-badge choice-' +
+            escapeHtml(cls) +
+            '">' +
+            escapeHtml(e.tile.tile_id + ":" + e.prof.profile_id + " · " + meta.label) +
+            "</span> " +
+            '<span class="panel-sub">' +
+            escapeHtml(vlpStr + domStr) +
+            "</span>" +
+            "</div>"
+          );
+        })
+        .join("");
+    }
+
+    let specLine = "";
+    if (DATA.metrics_loaded && expSum && expSum.spectator_rate_by_peuple) {
+      const specParts = seats.map(function (p) {
+        const v = expSum.spectator_rate_by_peuple[p];
+        return p + ": " + (v != null ? Number(v).toFixed(1) + "%" : "—");
+      });
+      specLine =
+        '<div class="panel-sub" style="margin-top:0.35rem;">Taux spectateur catalogue par Peuple : ' +
+        escapeHtml(specParts.join(" · ")) +
+        "</div>";
+    }
+
+    const blockF =
+      '<div class="diag-card">' +
+      '<div class="diag-card-head"><span>(f) Aperçu Expérience Joueur (Échelle 5)</span></div>' +
+      '<div class="metrics-grid">' +
+      '<div class="metric-chip">' +
+      '<span class="metric-k">Twist vécu à temps</span>' +
+      '<span class="metric-v">' +
+      escapeHtml(tveText) +
+      "</span>" +
+      '<span class="metric-sub">' +
+      escapeHtml(tveSub) +
+      "</span>" +
+      "</div>" +
+      '<div class="metric-chip">' +
+      '<span class="metric-k">Budget d\'arrêts BGA</span>' +
+      '<span class="metric-v">' +
+      escapeHtml(bgaMain) +
+      "</span>" +
+      '<span class="metric-sub">' +
+      escapeHtml(bgaSub) +
+      "</span>" +
+      "</div>" +
+      "</div>" +
+      '<div style="margin-top:0.45rem;">' +
+      alertsHtml +
+      specLine +
+      "</div>" +
+      "</div>";
+
     document.getElementById("sim-diagnostics-body").innerHTML =
-      blockA + blockB + blockC + blockD + blockE;
+      blockA + blockB + blockC + blockD + blockE + blockF;
   }
 
   function renderPrintSheet(simTable, activeEntries) {
@@ -1813,7 +2064,7 @@
   function buildGeminiMarkdown() {
     const s = computeArbSummary();
     const lines = [
-      "# Arbitrages d'Auteur — Amazonia V9 (Catalogue 30 tuiles / 71 profils)",
+      "# Arbitrages d'Auteur — Amazonia V9 (Catalogue 30 tuiles / 74 profils)",
       "",
       "- **Coups de cœur verrouillés (★) :** " + s.locked + " / 30 tuiles",
       "- **Candidats ouverts (✓) :** " + s.open,
@@ -1934,6 +2185,9 @@
           .map(function (pr) {
             const st = getProfileStatus(tid, pr.profile_id);
             return (
+              '<div class="wb-profile-item status-' +
+              escapeHtml(st) +
+              '">' +
               '<div class="wb-profile-row status-' +
               escapeHtml(st) +
               '">' +
@@ -1954,6 +2208,10 @@
               escapeHtml(pr.mini_summary) +
               "</div>" +
               renderArbButtonsHtml(tid, pr.profile_id) +
+              "</div>" +
+              '<div class="wb-profile-metrics">' +
+              renderMetricsCartouche(pr) +
+              "</div>" +
               "</div>"
             );
           })

@@ -1,12 +1,15 @@
-"""Tests d'integrite du catalogue SSOT des 71 profils V9 et du bundle Studio."""
+"""Tests d'integrite du catalogue SSOT des 74 profils V9 et du bundle Studio."""
 
 from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 from collections import Counter
 from pathlib import Path
+
+import pytest
 
 from bots import evaluate_post_turn_state
 from engine import (
@@ -71,10 +74,12 @@ def test_ssot_catalog_integrity_and_engine_alignment() -> None:
     assert b"\r" not in raw_bytes
 
     data = json.loads(raw_bytes.decode("utf-8"))
-    assert data["schema_version"] == "9.3a"
+    assert data["schema_version"] == "9.3ter"
     assert data["scanner_protocol"] == {
         "solo_background": "ETALON_DUAL15",
-        "frontier_pairs_count": 85,
+        "frontier_pairs_count": 92,
+        "ecosystem_catalogs": 300,
+        "bifurcation_rollouts": 6,
     }
     assert len(data["lots"]) == 4
     assert len(data["frontiers"]) == 15
@@ -83,7 +88,7 @@ def test_ssot_catalog_integrity_and_engine_alignment() -> None:
     tiles_by_id = {t["tile_id"]: t for t in data["tiles"]}
     assert set(tiles_by_id.keys()) == set(SYNERGY_META.keys())
 
-    # Alignement exact des frontieres et somme des 85 paires 2x2
+    # Alignement exact des frontieres et somme des 92 paires 2x2
     pair_sum = 0
     for fr in data["frontiers"]:
         p0, p1 = fr["peuples"]
@@ -91,9 +96,9 @@ def test_ssot_catalog_integrity_and_engine_alignment() -> None:
         assert MATRICE_PAIRES[fr["pair_key"]] == tuple(fr["tile_ids"])
         t0, t1 = fr["tile_ids"]
         pair_sum += len(tiles_by_id[t0]["profiles"]) * len(tiles_by_id[t1]["profiles"])
-    assert pair_sum == 85
+    assert pair_sum == 92
 
-    # 71 profils, drapeaux exacts, mini_summary <= 45, zero vestige lexical banni
+    # 74 profils, drapeaux exacts, mini_summary <= 45, zero vestige lexical banni
     all_profiles: list[tuple[str, dict[str, object]]] = []
     repousse_by_gov: dict[str, list[str]] = {p: [] for p in ORDER_FAMILIES}
     trig_counts: Counter[int] = Counter()
@@ -136,8 +141,8 @@ def test_ssot_catalog_integrity_and_engine_alignment() -> None:
                 assert "*" not in val, f"Asterisque residuel dans {tid}:{pid}.{txt_field}"
         assert seen_pids == ["A", "B", "C"][: len(seen_pids)]
 
-    assert len(all_profiles) == 71
-    assert len({str(p["effect_key"]) for _, p in all_profiles}) == 71
+    assert len(all_profiles) == 74
+    assert len({str(p["effect_key"]) for _, p in all_profiles}) == 74
 
     for gov, motifs in repousse_by_gov.items():
         assert Counter(motifs) == {"[1]": 2, "[1+1]": 2, "[2]": 1}, (gov, motifs)
@@ -153,10 +158,13 @@ def test_ssot_catalog_integrity_and_engine_alignment() -> None:
         "R1:C",
         "R2:B",
         "R2:C",
+        "R10:C",
         "M1:A",
         "M1:B",
         "M1:C",
         "M2:A",
+        "M3:C",
+        "M5:C",
     }
     assert {k for k, p in all_profiles if p["bag_compatible"]} == {"G1:B", "G8:B"}
     assert {k for k, p in all_profiles if p["active_in_repousse"]} == {
@@ -173,7 +181,6 @@ def test_ssot_catalog_integrity_and_engine_alignment() -> None:
 
 def test_custom_catalog_repousse_respects_tilespec() -> None:
     cat = build_catalog("ETALON", dual_gardiens=True)
-    # Remplacer G1 ("[1]") par "[2]" et G2 ("[1]") par "[1+1]" uniquement dans custom_catalog
     g1 = cat["G1"]
     g2 = cat["G2"]
     cat["G1"] = TileSpec(
@@ -214,7 +221,6 @@ def test_custom_catalog_repousse_respects_tilespec() -> None:
     # G1=[2] -> +2 sur M (ray 0) ; G2=[1+1] -> +1 sur R (ray 1) et +1 sur M (ray 0) => +3 M, +1 R
     val_eval = evaluate_post_turn_state(st.clone())
     go = apply_final_repousse(st)
-    # Initial trees = 3 (1 per ray) + 3 on M + 1 on R = 7 trees
     assert go.score_arbres == 7
     assert val_eval > 0.0
 
@@ -227,25 +233,12 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
     expected = build_studio_bundle_js(ROOT)
     assert raw.decode("utf-8") == expected
 
-    # Verifier la validite syntaxique JS de la sortie compilee
-    # AUDIT [TEST-07 | TEST | MINEUR] : Node.js exigé sans garde, alors que verify_lot.py le rend facultatif
-    # (shutil.which) : échec sur une VM sans Node. Piste : pytest.mark.skipif(shutil.which("node") is None).
-    subprocess.run(
-        ["node", "--check", str(bundle_path)],
-        cwd=ROOT,
-        check=True,
-    )
-    subprocess.run(
-        ["node", "--check", str(ROOT / "docs" / "studio_v9.js")],
-        cwd=ROOT,
-        check=True,
-    )
-
     for rel in (
         "docs/index.html",
         "docs/studio_v9.css",
         "docs/studio_v9.js",
         "docs/sources_v9/fichier_pont_temps_3a_studio.md",
+        "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
     ):
         b = (ROOT / rel).read_bytes()
         assert not b.startswith(b"\xef\xbb\xbf"), f"BOM UTF-8 interdit : {rel}"
@@ -256,3 +249,14 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
         assert "http://" not in txt and "https://" not in txt, (
             f"URL externe interdite dans {rel_web}"
         )
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js non disponible")
+def test_studio_bundle_js_syntax_with_node() -> None:
+    bundle_path = ROOT / "docs" / "data" / "studio_bundle_v9.js"
+    subprocess.run(["node", "--check", str(bundle_path)], cwd=ROOT, check=True)
+    subprocess.run(
+        ["node", "--check", str(ROOT / "docs" / "studio_v9.js")],
+        cwd=ROOT,
+        check=True,
+    )

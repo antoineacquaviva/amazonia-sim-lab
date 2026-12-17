@@ -200,6 +200,7 @@ def test_bot_hierarchy_and_rollout_agent() -> None:
 
 
 def test_modular_tile_hooks_and_double_horizon() -> None:
+    import engine.tiles as tiles_mod
     from engine import (
         CAUSE_EVEIL_FORET,
         CAUSE_SOMMEIL_AND_EVEIL,
@@ -213,6 +214,7 @@ def test_modular_tile_hooks_and_double_horizon() -> None:
         query_continuous_defense_bonus,
         query_continuous_seuil_delta,
         register_tile_effect,
+        unregister_tile_effect,
     )
 
     def _custom_reve_handler(
@@ -224,9 +226,6 @@ def test_modular_tile_hooks_and_double_horizon() -> None:
         elif ctx.window == WINDOW_REVE_GLISSE:
             verb_pondre(st, r0, 1, 1, track=track)
 
-    # AUDIT [TEST-02 | TEST | MINEUR] : enregistre un effet global jamais retiré : _HAS_SEUIL_DELTA_FN reste
-    # vrai et coupe le cache de l'Étape 2 pour tous les tests suivants. Piste : sauvegarder puis restaurer le
-    # registre et ses deux drapeaux.
     register_tile_effect(
         TileEffectDef(
             "TEST_CUSTOM_REVE",
@@ -240,91 +239,103 @@ def test_modular_tile_hooks_and_double_horizon() -> None:
             ),
         )
     )
+    try:
+        cat = build_catalog("ETALON", dual_gardiens=True)
+        r3_old = cat["R3"]
+        cat["R3"] = TileSpec(
+            r3_old.tile_id,
+            r3_old.famille,
+            r3_old.gouverneur,
+            r3_old.voisin,
+            r3_old.repousse_motif,
+            r3_old.triggers,
+            "TEST_CUSTOM_REVE",
+        )
+        cfg = CoreConfig(
+            n_players=4,
+            peuples=("M", "H", "R", "I"),
+            difficulty="DECOUVERTE",
+            etalon=True,
+            continue_after_early_victory=True,
+            custom_catalog=cat,
+        )
+        st = CoreState(cfg)
+        sl_r3 = st.slot_of_tile("R3")
+        assert sl_r3 is not None
+        st.reve_by_col[5] = 3
+        st.slot_status[sl_r3] = STATUS_ACTIVE
+        assert query_continuous_defense_bonus(st, 0, 2) == 1
+        assert query_continuous_seuil_delta(st, 6, 0, 2, "DEVANT") == -1
 
-    cat = build_catalog("ETALON", dual_gardiens=True)
-    r3_old = cat["R3"]
-    cat["R3"] = TileSpec(
-        r3_old.tile_id,
-        r3_old.famille,
-        r3_old.gouverneur,
-        r3_old.voisin,
-        r3_old.repousse_motif,
-        r3_old.triggers,
-        "TEST_CUSTOM_REVE",
-    )
-    cfg = CoreConfig(
-        n_players=4,
-        peuples=("M", "H", "R", "I"),
-        difficulty="DECOUVERTE",
-        etalon=True,
-        continue_after_early_victory=True,
-        custom_catalog=cat,
-    )
-    st = CoreState(cfg)
-    sl_r3 = st.slot_of_tile("R3")
-    assert sl_r3 is not None
-    st.reve_by_col[5] = 3
-    st.slot_status[sl_r3] = STATUS_ACTIVE
-    assert query_continuous_defense_bonus(st, 0, 2) == 1
-    assert query_continuous_seuil_delta(st, 6, 0, 2, "DEVANT") == -1
-
-    # Verifier le Double Horizon : victoire anticipee photographiee puis poursuite jusqu'au Tour 7
-    sl_g7 = st.slot_of_tile("G7")
-    sl_g9 = st.slot_of_tile("G9")
-    sl_g13 = st.slot_of_tile("G13")
-    assert sl_g7 is not None and sl_g9 is not None and sl_g13 is not None
-    st.slot_status[sl_g7] = STATUS_REPOUSSE
-    st.slot_status[sl_g9] = STATUS_REPOUSSE
-    st.slot_status[sl_g13] = STATUS_REPOUSSE
-    go_t7 = play_game(st, AttentiveCoreAgent(), check_invariants=True)
-    assert go_t7.cause_fin == CAUSE_TOUR_7 and go_t7.tour_fin == 7
-    assert st.metrics.ed_snapshot is not None
-    assert st.metrics.ed_snapshot["cause_fin"] in (
-        CAUSE_EVEIL_FORET,
-        CAUSE_SOMMEIL_PATRON,
-        CAUSE_SOMMEIL_AND_EVEIL,
-    )
-    assert int(st.metrics.ed_snapshot["tour_fin"]) <= 6
-    assert sum(st.metrics.phys_ops_by_step) == st.metrics.phys_ops
+        # Verifier le Double Horizon : victoire anticipee photographiee puis poursuite jusqu'au Tour 7
+        sl_g7 = st.slot_of_tile("G7")
+        sl_g9 = st.slot_of_tile("G9")
+        sl_g13 = st.slot_of_tile("G13")
+        assert sl_g7 is not None and sl_g9 is not None and sl_g13 is not None
+        st.slot_status[sl_g7] = STATUS_REPOUSSE
+        st.slot_status[sl_g9] = STATUS_REPOUSSE
+        st.slot_status[sl_g13] = STATUS_REPOUSSE
+        go_t7 = play_game(st, AttentiveCoreAgent(), check_invariants=True)
+        assert go_t7.cause_fin == CAUSE_TOUR_7 and go_t7.tour_fin == 7
+        assert st.metrics.ed_snapshot is not None
+        assert st.metrics.ed_snapshot["cause_fin"] in (
+            CAUSE_EVEIL_FORET,
+            CAUSE_SOMMEIL_PATRON,
+            CAUSE_SOMMEIL_AND_EVEIL,
+        )
+        assert int(st.metrics.ed_snapshot["tour_fin"]) <= 6
+        assert sum(st.metrics.phys_ops_by_step) == st.metrics.phys_ops
+    finally:
+        unregister_tile_effect("TEST_CUSTOM_REVE")
+        assert not tiles_mod._HAS_DEFENSE_BONUS_FN
+        assert not tiles_mod._HAS_SEUIL_DELTA_FN
 
 
 def test_chiral_pairing_and_modular_tiles_bench() -> None:
     from campaigns.modular_tiles import run_frontier_2x2_study, run_solo_isolated_study
+    from engine import build_candidate_catalog
 
-    # Symetrie chirale exacte sur une paire miroir a meme rep_id
-    cfg_dir = CoreConfig(
-        n_players=4,
-        peuples=("M", "R", "H", "I"),
-        exp_seed=20261215,
-        rep_id=42,
-        difficulty="NORMAL",
-        etalon=True,
+    by_pair: dict[int, list[object]] = {}
+    for a in ALL_394_ORIENTED_ASSISES:
+        by_pair.setdefault(a.pair_id, []).append(a)
+
+    # 20 paires variees (3..6J, siege 0 = M ou R inclus pour couvrir BUG-08) + catalogues candidats
+    cand_a = build_candidate_catalog(
+        {"G3": "A", "G6": "B", "G10": "A", "R2": "C", "M3": "C", "R10": "C", "M5": "C"}
     )
-    cfg_mir = CoreConfig(
-        n_players=4,
-        peuples=("M", "I", "H", "R"),
-        exp_seed=20261215,
-        rep_id=42,
-        difficulty="NORMAL",
-        etalon=True,
+    cand_b = build_candidate_catalog(
+        {"G2": "A", "G8": "B", "G11": "A", "R3": "A", "R8": "A", "M1": "B", "M4": "B"}
     )
-    go_dir = play_game(CoreState(cfg_dir), AttentiveCoreAgent(), check_invariants=True)
-    go_mir = play_game(CoreState(cfg_mir), AttentiveCoreAgent(), check_invariants=True)
-    assert go_dir == go_mir
-    # AUDIT [TEST-05 | TEST | MINEUR] : une seule rotation testée, sur une table où BUG-08 ne se déclenche pas.
-    # Sur 197 tables x 4 graines, 16 % des parties changent avec la rotation.
-    cfg_rot = CoreConfig(
-        n_players=4,
-        peuples=("H", "I", "M", "R"),
-        exp_seed=20261215,
-        rep_id=42,
-        difficulty="NORMAL",
-        etalon=True,
-    )
-    assert (
-        play_game(CoreState(cfg_rot), AttentiveCoreAgent(), check_invariants=True)
-        == go_dir
-    )
+    sample_pids = sorted(by_pair.keys())[::9][:20]
+    assert len(sample_pids) == 20
+    for idx, pid in enumerate(sample_pids):
+        pair = by_pair[pid]
+        assert len(pair) == 2
+        a_dir = pair[0]
+        a_mir = pair[1]
+        cat_use = None if idx % 3 == 0 else (cand_a if idx % 3 == 1 else cand_b)
+        peup_dir = a_dir.peuples  # type: ignore[attr-defined]
+        peup_mir = a_mir.peuples  # type: ignore[attr-defined]
+        peup_rot = peup_dir[1:] + peup_dir[:1]
+        goes = [
+            play_game(
+                CoreState(
+                    CoreConfig(
+                        n_players=len(peup_dir),
+                        peuples=p_tup,
+                        exp_seed=20261215,
+                        rep_id=300 + idx,
+                        difficulty="NORMAL",
+                        etalon=True,
+                        custom_catalog=cat_use,
+                    )
+                ),
+                AttentiveCoreAgent(),
+                check_invariants=True,
+            )
+            for p_tup in (peup_dir, peup_mir, peup_rot)
+        ]
+        assert goes[0] == goes[1] == goes[2], (pid, peup_dir, goes)
 
     # Banc modulaire Etape 5 : SOLO_ISOLATED & FRONTIER_2X2 sur un mini-echantillon
     cat = build_catalog("ETALON", dual_gardiens=True)

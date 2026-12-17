@@ -34,8 +34,11 @@ BANNED_LEXICON_RE = re.compile(
 
 
 def verify_zero_paid_llm_api() -> None:
+    import tomllib
+
     scanned = 0
     self_path = Path(__file__).resolve()
+    audit_marker = "# " + "AUDIT"
     for py_file in sorted(ROOT.rglob("*.py")):
         if (
             any(part in SKIP_DIRS for part in py_file.parts)
@@ -45,16 +48,20 @@ def verify_zero_paid_llm_api() -> None:
         scanned += 1
         src = py_file.read_text(encoding="utf-8")
         ast.parse(src, filename=py_file.as_posix())
+        if audit_marker in src:
+            raise RuntimeError(f"Commentaire {audit_marker} residuel dans {py_file}")
         for tok in FORBIDDEN_LLM_TOKENS:
             if tok in src:
                 raise RuntimeError(f"Token API LLM interdit ({tok}) dans {py_file}")
-    pyproj = (ROOT / "pyproject.toml").read_text(encoding="utf-8").lower()
-    for pkg in ("google-genai", "google-generativeai", "google-cloud-aiplatform"):
-        if pkg in pyproj:
-            raise RuntimeError(
-                f"Dependance LLM payante interdite dans pyproject.toml : {pkg}"
-            )
-    print(f"[1/7] Garde Zero-API-LLM ({scanned} fichiers Python) : OK")
+    pyproj_data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    deps = pyproj_data.get("project", {}).get("dependencies", [])
+    if deps:
+        raise RuntimeError(
+            f"Dependances externes interdites dans pyproject.toml : {deps}"
+        )
+    print(
+        f"[1/7] Garde Zero-API-LLM, Zero-#AUDIT & deps=[] ({scanned} fichiers Python) : OK"
+    )
 
 
 def verify_sealed_etape4_docs() -> None:
@@ -114,13 +121,18 @@ def verify_studio_catalog_and_bundle() -> None:
         * len(tiles_by_id[f["tile_ids"][1]]["profiles"])
         for f in frontiers
     )
-    if pair_sum != 85:
-        raise RuntimeError(f"Somme paires 2x2 invalide : {pair_sum} != 85")
+    if pair_sum != 92:
+        raise RuntimeError(f"Somme paires 2x2 invalide : {pair_sum} != 92")
 
-    trig_map = {"PARADE": TRIG_PARADE, "FURTIVITE": TRIG_FURTIVITE, "ENTRAIDE": TRIG_ENTRAIDE}
+    trig_map = {
+        "PARADE": TRIG_PARADE,
+        "FURTIVITE": TRIG_FURTIVITE,
+        "ENTRAIDE": TRIG_ENTRAIDE,
+    }
     repousse_by_gov: dict[str, list[str]] = {p: [] for p in ORDER_FAMILIES}
     trig_counts: Counter[int] = Counter()
     n_profiles = 0
+    cont_keys: set[str] = set()
 
     for f in frontiers:
         if MATRICE_PAIRES[f["pair_key"]] != tuple(f["tile_ids"]):
@@ -153,6 +165,8 @@ def verify_studio_catalog_and_bundle() -> None:
                 trig_counts[t] += 1
         for pr in tile["profiles"]:
             n_profiles += 1
+            if bool(pr["is_continuous"]):
+                cont_keys.add(f"{tid}:{pr['profile_id']}")
             if len(str(pr["mini_summary"])) > 45:
                 raise RuntimeError(f"mini_summary > 45 sur {tid}:{pr['profile_id']}")
             for k_txt in ("title", "mini_summary", "rule_text"):
@@ -160,8 +174,12 @@ def verify_studio_catalog_and_bundle() -> None:
                 if BANNED_LEXICON_RE.search(val) or "*" in val:
                     raise RuntimeError(f"Lexique interdit sur {tid}:{pr['profile_id']}")
 
-    if n_profiles != 71:
-        raise RuntimeError(f"Attendu 71 profils, trouve {n_profiles}")
+    if n_profiles != 74:
+        raise RuntimeError(f"Attendu 74 profils, trouve {n_profiles}")
+    if len(cont_keys) != 13 or not {"M3:C", "R10:C", "M5:C"}.issubset(cont_keys):
+        raise RuntimeError(
+            f"Profils continus invalides ({len(cont_keys)}): {sorted(cont_keys)}"
+        )
     for gov, motifs in repousse_by_gov.items():
         if Counter(motifs) != {"[1]": 2, "[1+1]": 2, "[2]": 1}:
             raise RuntimeError(f"Motifs Repousse invalides pour {gov} : {motifs}")
@@ -174,7 +192,9 @@ def verify_studio_catalog_and_bundle() -> None:
 
     for a in ALL_394_ORIENTED_ASSISES:
         cfg = CoreConfig(n_players=a.n_players, peuples=a.peuples)
-        g_list = [tid for tid in cfg.frontier_slots if SYNERGY_META[tid][0] == FAMILLE_GARDIEN]
+        g_list = [
+            tid for tid in cfg.frontier_slots if SYNERGY_META[tid][0] == FAMILLE_GARDIEN
+        ]
         caps = {TRIG_PARADE: 2, TRIG_FURTIVITE: 2, TRIG_ENTRAIDE: 2}
 
         def _ok(idx: int, gl: list[str] = g_list, c: dict[int, int] = caps) -> bool:
@@ -207,20 +227,23 @@ def verify_studio_catalog_and_bundle() -> None:
     }
     reg_keys = set(list_registered_effect_kinds())
     missing_keys = sorted(expected_keys - reg_keys)
-    if missing_keys or len(expected_keys) != 71:
+    if missing_keys or len(expected_keys) != 74:
         raise RuntimeError(
-            f"Enregistrement des 71 profils incomplet : total={len(expected_keys)}, manquants={missing_keys}"
+            f"Enregistrement des 74 profils incomplet : total={len(expected_keys)}, manquants={missing_keys}"
         )
-    vm_script = ROOT / "scripts/run_scanner_3b_vm.sh"
-    if not vm_script.is_file() or not os.access(vm_script, os.X_OK):
-        raise RuntimeError("scripts/run_scanner_3b_vm.sh absent ou non executable (+x)")
+    for vm_rel in ("scripts/run_scanner_3b_vm.sh", "scripts/run_passe_3ter_vm.sh"):
+        vm_script = ROOT / vm_rel
+        if not vm_script.is_file() or not os.access(vm_script, os.X_OK):
+            raise RuntimeError(f"{vm_rel} absent ou non executable (+x)")
     for rel in (
         "docs/index.html",
         "docs/studio_v9.css",
         "docs/studio_v9.js",
         "docs/sources_v9/fichier_pont_temps_3a_studio.md",
         "docs/sources_v9/fichier_pont_temps_3b_moteur_scanner.md",
+        "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
         "scripts/run_scanner_3b_vm.sh",
+        "scripts/run_passe_3ter_vm.sh",
     ):
         b = (ROOT / rel).read_bytes()
         if b.startswith(b"\xef\xbb\xbf") or b"\r" in b:
@@ -238,7 +261,7 @@ def verify_studio_catalog_and_bundle() -> None:
             check=True,
         )
     print(
-        "[3/7] Catalogue SSOT (30 tuiles / 71 profils / 85 paires) & Bundle Studio V9 : OK"
+        "[3/7] Catalogue SSOT (30 tuiles / 74 profils / 92 paires / 13 continus) & Bundle Studio V9 : OK"
     )
 
 
@@ -250,9 +273,7 @@ def run_tool(label: str, cmd: list[str]) -> None:
     subprocess.run(cmd, cwd=ROOT, env=env, check=True)
 
 
-def _run_candidate_fuzzer(n_candidate_games: int) -> None:
-    if n_candidate_games <= 0:
-        return
+def _run_candidate_fuzzer(n_candidate_games: int, n_exploratory_games: int = 300) -> None:
     from bots import AttentiveCoreAgent
     from engine import (
         ALL_394_ORIENTED_ASSISES,
@@ -265,17 +286,35 @@ def _run_candidate_fuzzer(n_candidate_games: int) -> None:
         play_game,
     )
 
+    class _ExploratoryFuzzAgent(AttentiveCoreAgent):
+        def __init__(self, seed: int) -> None:
+            super().__init__()
+            self._frng = random.Random(seed)
+
+        def choose_gardien_bandeau(self, obs, slot_idx, triggers):
+            return triggers[self._frng.randrange(len(triggers))]
+
+        def choose_nid_parcel(self, obs, slot_idx, cells):
+            return cells[self._frng.randrange(len(cells))]
+
+        def choose_construction_order(self, obs, pairs):
+            return pairs[self._frng.randrange(len(pairs))]
+
+        def choose_tile_effect(self, obs, tile_id, window, options):
+            return options[self._frng.randrange(len(options))] if options else ("PASSER",)
+
+        def choose_accalmie(self, obs, options):
+            return options[self._frng.randrange(len(options))] if options else ("PASSER",)
+
     by_tile = {
         str(t["tile_id"]): [str(p["profile_id"]) for p in t["profiles"]]
         for t in load_candidates_v9()["tiles"]
     }
     diffs = ("DECOUVERTE", "NORMAL", "TENDU", "EXPERT")
-    rng = random.Random(20261216)
+    rng = random.Random(20261217)
     for idx in range(n_candidate_games):
-        a = ALL_394_ORIENTED_ASSISES[
-            (idx * 53 + 11) % len(ALL_394_ORIENTED_ASSISES)
-        ]
-        diff = diffs[idx % len(diffs)]
+        a = ALL_394_ORIENTED_ASSISES[rng.randrange(len(ALL_394_ORIENTED_ASSISES))]
+        diff = diffs[rng.randrange(len(diffs))]
         overrides = {
             tid: pids[rng.randrange(len(pids))] for tid, pids in by_tile.items()
         }
@@ -284,21 +323,44 @@ def _run_candidate_fuzzer(n_candidate_games: int) -> None:
             n_players=a.n_players,
             peuples=a.peuples,
             exp_seed=20261216,
-            rep_id=5000 + idx,
+            rep_id=5000 + rng.randrange(100_000),
             difficulty=diff,
             etalon=True,
-            continue_after_early_victory=(idx % 3 == 0),
+            continue_after_early_victory=bool(rng.randrange(3) == 0),
             custom_catalog=cat,
         )
         st = CoreState(cfg)
         ag: CoreAgent = (
-            RandomCoreAgent() if (idx % 2 == 0) else AttentiveCoreAgent()
+            RandomCoreAgent() if (rng.randrange(2) == 0) else AttentiveCoreAgent()
         )
         go = play_game(st, ag, check_invariants=True)
         assert 1 <= go.tour_fin <= 7 and 0.0 <= go.ratio_arbres <= 1.0
 
+    for idx in range(n_exploratory_games):
+        a = ALL_394_ORIENTED_ASSISES[rng.randrange(len(ALL_394_ORIENTED_ASSISES))]
+        diff = diffs[rng.randrange(len(diffs))]
+        overrides = {
+            tid: pids[rng.randrange(len(pids))] for tid, pids in by_tile.items()
+        }
+        cat = build_candidate_catalog(overrides)
+        cfg = CoreConfig(
+            n_players=a.n_players,
+            peuples=a.peuples,
+            exp_seed=20261217,
+            rep_id=70000 + idx,
+            difficulty=diff,
+            etalon=True,
+            continue_after_early_victory=bool(rng.randrange(2) == 0),
+            custom_catalog=cat,
+        )
+        st = CoreState(cfg)
+        go = play_game(st, _ExploratoryFuzzAgent(90000 + idx), check_invariants=True)
+        assert 1 <= go.tour_fin <= 7 and 0.0 <= go.ratio_arbres <= 1.0
 
-def run_fuzzer(n_games: int = 500, n_candidate_games: int = 220) -> None:
+
+def run_fuzzer(
+    n_games: int = 300, n_candidate_games: int = 120, n_exploratory_games: int = 300
+) -> None:
     from bots import AttentiveCoreAgent
     from engine import (
         ALL_394_ORIENTED_ASSISES,
@@ -314,27 +376,31 @@ def run_fuzzer(n_games: int = 500, n_candidate_games: int = 220) -> None:
     diffs = tuple(DIFFICULTY_SPECS.keys())
     dual_blanc = build_catalog("BLANC", dual_gardiens=True)
     dual_etalon = build_catalog("ETALON", dual_gardiens=True)
+    rng = random.Random(20261215)
     for idx in range(n_games):
-        a = ALL_394_ORIENTED_ASSISES[idx % len(ALL_394_ORIENTED_ASSISES)]
-        etal = (idx % 2) == 1
-        use_dual = (idx % 3) == 0
+        a = ALL_394_ORIENTED_ASSISES[rng.randrange(len(ALL_394_ORIENTED_ASSISES))]
+        etal = bool(rng.randrange(2))
+        use_dual = rng.randrange(3) == 0
         cat = (dual_etalon if etal else dual_blanc) if use_dual else None
         cfg = CoreConfig(
             n_players=a.n_players,
             peuples=a.peuples,
             exp_seed=20261215,
-            rep_id=idx,
-            difficulty=diffs[idx % 4],
+            rep_id=rng.randrange(100_000),
+            difficulty=diffs[rng.randrange(4)],
             etalon=etal,
             custom_catalog=cat,
         )
         st = CoreState(cfg)
-        ag: CoreAgent = RandomCoreAgent() if (idx % 4 != 0) else AttentiveCoreAgent()
+        ag: CoreAgent = (
+            RandomCoreAgent() if (rng.randrange(4) != 0) else AttentiveCoreAgent()
+        )
         go = play_game(st, ag, check_invariants=True)
         assert 1 <= go.tour_fin <= 7 and 0.0 <= go.ratio_arbres <= 1.0
-    _run_candidate_fuzzer(n_candidate_games)
+    _run_candidate_fuzzer(n_candidate_games, n_exploratory_games)
+    tot = n_games + n_candidate_games + n_exploratory_games
     print(
-        f"[7/7] Fuzzer d'invariants ({n_games + n_candidate_games} parties : {n_games} socle + {n_candidate_games} multi-profils V9, 4 difficultes) : OK"
+        f"[7/7] Fuzzer d'invariants ({tot} parties : {n_games} socle + {n_candidate_games} multi-profils + {n_exploratory_games} exploratoires, 4 difficultes) : OK"
     )
 
 
@@ -345,7 +411,7 @@ def main() -> int:
     run_tool("[4/7] ruff", [sys.executable, "-m", "ruff", "check", "."])
     run_tool("[5/7] pyright", [sys.executable, "-m", "pyright"])
     run_tool("[6/7] pytest", [sys.executable, "-m", "pytest", "-q"])
-    run_fuzzer(500, 220)
+    run_fuzzer(300, 120, 300)
     print("verify_lot.py : 7/7 PORTES 100% VERT")
     return 0
 

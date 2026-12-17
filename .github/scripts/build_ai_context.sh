@@ -17,18 +17,18 @@ set -euo pipefail
 OUT_DIR="${1:-.}"
 mkdir -p "${OUT_DIR}"
 
-REPO="${GITHUB_REPOSITORY:-$(git config --get remote.origin.url | sed -E 's#(git@github.com:|[https://github.com/)##](https://github.com/)##); s#\.git$##')}"
+REPO="${GITHUB_REPOSITORY:-$(git config --get remote.origin.url | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')}"
 BRANCH="${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}"
 SHA="${GITHUB_SHA:-$(git rev-parse HEAD)}"
 TIMESTAMP_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
-BASE_URL="[https://github.com/$](https://github.com/$){REPO}/releases/download/ai-context"
+BASE_URL="https://github.com/${REPO}/releases/download/ai-context"
 
 # nom_de_fichier|description|motifs --include (séparés par des virgules)
 PARTS=(
-  "repo-context.txt|Cœur V9 : moteur déterministe, sources éditoriales, contrats SSOT V9 et porte verify_lot|engine/**,docs/sources_v9/**,contracts/*v9_0*,contracts/termes_retires.json,contracts/core_state_api.md,contracts/*.sha256,verify_lot.py,README.md,GEMINI.md,USAGE.md,STATUS.md,pyproject.toml"
+  "repo-context.txt|Cœur V9 : moteur déterministe, sources éditoriales, contrats SSOT V9 et porte verify_lot|engine/**,docs/sources_v9/**,contracts/**,verify_lot.py,README.md,GEMINI.md,USAGE.md,STATUS.md,pyproject.toml"
   "repo-context-2-bots-tests.txt|Bots coopératifs muets et suite de tests V9|bots/**,tests/**"
-  "repo-context-3-campaigns-core.txt|Campagnes V9 (Référentiel, Coordination, Agentivité, Worker) et manifestes|campaigns/referentiel_v90.py,campaigns/paravent_coordination.py,campaigns/strategic_agency.py,campaigns/worker_main.py,campaigns/manifests/**"
-  "repo-context-4-runner-scripts-rest.txt|Orchestrateur run_campaign, reporting, études modulaires, scripts et fichiers restants|"
+  "repo-context-3-campaigns-core.txt|Campagnes V9 (Référentiel, Passe 3ter, Scanner, Expérience, Bifurcations, Stats)|campaigns/referentiel.py,campaigns/passe_3ter.py,campaigns/scanner_temps_3b.py,campaigns/experience_joueur_3ter.py,campaigns/bifurcations.py,campaigns/stats.py"
+  "repo-context-4-runner-scripts-rest.txt|Scripts Studio/VM, Application Studio docs/ et fichiers restants|"
 )
 
 NAMES=()
