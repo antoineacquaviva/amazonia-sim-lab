@@ -23,6 +23,8 @@ from engine import (
 )
 
 
+# AUDIT [FACT-08 | DUPLICATION | MINEUR] : emplacements de frontières calculés trois fois (ici,
+# CoreConfig.__post_init__ et scripts/build_studio_v9.py). Piste : une fonction publique dans engine/assises.py.
 def frontier_slots_of_assise(peuples: tuple[str, ...]) -> tuple[str, ...]:
     n = len(peuples)
     out: list[str] = []
@@ -362,6 +364,9 @@ def main() -> None:
     parser.add_argument("--reps", type=int, default=2)
     args = parser.parse_args()
 
+    # AUDIT [DEAD-12 | CODE-MORT | MINEUR] : la ligne de commande ne charge que l'étalon : elle ne peut tester
+    # aucun des 71 profils. Le scanner a repris les protocoles SOLO et 2x2 ; seul LEAVE_ONE_OUT reste utile.
+    # Piste : accepter un catalogue candidat, ou fondre ce module dans le scanner.
     cat = build_catalog("ETALON", dual_gardiens=True)
     if args.protocol == "FRONTIER_2X2":
         pa, pb = args.pair.split("_", 1)

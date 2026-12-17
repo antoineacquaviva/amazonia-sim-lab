@@ -78,6 +78,9 @@ G11_COPYABLE_EFFECTS: frozenset[str] = frozenset(
         "G14_B_NIDIFICATION_TERRIERS",
         "G15_A_LE_POLLEN",
         "R1_B_L_ESPRIT_EMPORTE",
+        # AUDIT [FID-03 | FIDELITE | MAJEUR] : effet copiable par G11:A sans aucun Défenseur sur le Rêve (voir
+        # _h_r5b) : une tuile gratuite par activation de l'Ara. Piste : retirer R5:B de cette liste, ou exiger
+        # ses 2 Défenseurs.
         "R5_B_ELLE_VOIT_TOUTES_FRONTIERES",
         "R7_B_COLLIERS_D_EMPREINTES",
         "R9_B_CHASSE_CROISE",
@@ -241,6 +244,10 @@ def apply_tile_option(
     if tag == "ETOUFFER":
         verb_etouffer(st, int(opt[1]), int(opt[2]), track=track)
         return True
+    # AUDIT [FACT-05 | DUPLICATION | MAJEUR] : de ALTERER à RELEVER_SOUCHE_TAPIR, ces branches recopient des
+    # mutations déjà écrites dans engine/core.py (G1:B, R2:A, R3:B, Ménage). Les bots évaluent donc une copie du
+    # moteur, pas le moteur. Piste : faire passer core.py par apply_tile_option et supprimer les versions en
+    # ligne.
     if tag == "ALTERER":
         verb_alterer(st, int(opt[1]), int(opt[2]), track=track)
         return True
@@ -379,6 +386,9 @@ def apply_tile_option(
                 tile_id=tid_oth,
                 gouverneur_seat=r_gov_oth,
                 window=WINDOW_GARDIEN,
+                # AUDIT [BUG-06 | BOGUE | MAJEUR] : le rebond transmet le bandeau du Gardien cible au lieu de
+                # l'événement d'origine. G3:C sur Parade (surplus 2) vers un Boto posé sur Furtivité : 0 anneau
+                # au lieu de 2. Piste : passer ctx.trigger_code de l'Atèle dans l'option G3C_REBONDIR.
                 trigger_code=trig_b,
                 trigger_machine=tm_opt,
                 trigger_origin_parcel=orig_p,
@@ -681,6 +691,9 @@ def apply_tile_option(
         return True
     if tag == "R5B_BATIR":
         sl_t, b_seats = int(opt[1]), set(opt[2])
+        # AUDIT [BUG-03 | BOGUE | MAJEUR] : point d'entrée de la collision G5:A x R5:B x G11:A. Les bâtisseurs
+        # déjà posés sur sl_t doivent rentrer en main avant ou après la construction (voir
+        # construct_single_slot).
         construct_single_slot(
             st, agent, sl_t, b_seats, clear_frontier_builders=False, track=track
         )
@@ -832,6 +845,10 @@ def _h_g1a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
 
 
 def _h_g1b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
+    # AUDIT [FID-01 | FIDELITE | MAJEUR] : is_rebound neutralise G1:B, G8:B, G10:B, G12:A, G14:C et la moitié de
+    # G15:B quand R9:A ou G3:C les déclenche, alors que les textes ne l'excluent pas et que l'option reste
+    # proposée : le joueur choisit un Gardien qui ne fait rien. Piste : autoriser l'effet (un seul rebond suffit
+    # au pare-feu) ou filtrer ces cibles dans _h_g3c et _h_r9a.
     if (
         ctx.is_rebound
         or ctx.tile_id != "G1"
@@ -913,6 +930,9 @@ def _h_g3a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
             r_src, p_rank = int(loc[1]), int(loc[2])
             for r_dst in _laterally_reachable_rays(st, r_src, p_rank):
                 opts.append(("G3A_VOLTIGER", sd, di, r_src, p_rank, r_dst))
+    # AUDIT [FID-11 | FIDELITE | MINEUR] : effet obligatoire même s'il nuit (idem G4:C, G6:A, G6:B, G7:C, G11:C,
+    # G12:B, G12:C, R9:B). C'est conforme aux textes sans « vous pouvez », mais le joueur subit alors son propre
+    # Gardien. Piste : décider tuile par tuile si « vous pouvez » doit être écrit.
     _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
 
 
@@ -977,6 +997,9 @@ def _h_g4a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             if st.mach_retired[rm][mt] or st.mach_activated_this_turn[rm][mt]:
                 continue
+            # AUDIT [BUG-04 | BOGUE | MAJEUR] : autorise d_val == current_assaut_col alors que la boucle des
+            # machines de cette case peut être terminée (Entraide d'une Clôture différée R3:A) : jeton fantôme.
+            # Piste : exiger d_val > case courante quand la case est close.
             on_track = st.mach_col[rm][mt] > 0 and (
                 st.mach_col[rm][mt] != d_val or d_val < st.current_assaut_col
             )
@@ -1062,6 +1085,9 @@ def _h_g5b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     if not defs:
         return
     opts: list[tuple[Any, ...]] = []
+    # AUDIT [FID-09 | FIDELITE | MINEUR] : le texte de G5:B laisse le choix « pris en réserve ou déplacé d'une
+    # autre parcelle » ; ici le déplacement n'est proposé que réserve vide, alors que l'Accalmie offre les deux.
+    # Piste : aligner sur list_accalmie_options.
     if st.r_trap_reserve > 0:
         for sd, di, dr, dp in defs:
             opts.append(("G5B_PIEGER", sd, di, dr, dp, -1, 0))
@@ -1102,6 +1128,9 @@ def _h_g6b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
                 continue
             if st.mach_col[rm][mt] > 0:
                 cur_c = st.mach_col[rm][mt]
+                # AUDIT [BUG-04 | BOGUE | MAJEUR] : la case courante reste une destination légale même après sa
+                # résolution : le jeton y reste sans s'activer. Piste : min_c = current_assaut_col + 1 dès que
+                # la boucle des machines de la case est finie.
                 min_c = max(1, st.current_assaut_col)
             elif (
                 st.etape == 3
@@ -1164,6 +1193,9 @@ def _h_g8a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     rm, mt = ctx.trigger_machine
     if st.mach_retired[rm][mt]:
         return
+    # AUDIT [BUG-06 | BOGUE | MAJEUR] : teste le bandeau du Boto et non l'événement : après un rebond G3:C
+    # depuis une Parade, la branche Furtivité est prise et k vaut 0. Piste : distinguer code_evenement et
+    # bandeau dans TileContext.
     if ctx.trigger_code == TRIG_PARADE:
         k = max(0, ctx.parade_excess)
     elif ctx.trigger_code == TRIG_FURTIVITE and ctx.trigger_origin_parcel > 0:
@@ -1315,6 +1347,9 @@ def _h_g11c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
     rays_o = _ordered_o_three_rays(st)
     if not rays_o:
         return
+    # AUDIT [BUG-02 | BOGUE | CRITIQUE] : filtre les Rêves résolus, pas les cases déjà passées par l'Assaut : un
+    # Défenseur peut partir sur un Rêve qui ne sera plus résolu ce tour-ci (1 partie sur 200). Piste : exiger
+    # reve_col(rn) >= current_assaut_col pendant l'Étape 4.
     reves_avail = [
         rn
         for rn in st.reve_by_col
@@ -1378,6 +1413,9 @@ def _h_g12b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
 
 
 def _h_g12c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
+    # AUDIT [BUG-02 | BOGUE | CRITIQUE] : propose aussi les Rêves défendus non résolus ; s'ils glissent sur une
+    # case déjà passée, leurs pions restent bloqués. Piste : n'offrir que les Rêves sans Défenseur (comme G7:C),
+    # ou clôturer le Rêve déplacé.
     opts = [("G12C_GLISSER_SAUT", rn) for rn in st.reve_by_col if rn > 0]
     _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
 
@@ -1452,6 +1490,10 @@ def _h_g14b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
         if st.is_machine_in_forest(rm, mt):
             verb_pondre(st, rm, st.mach_pos[rm][mt], 2, track=track)
         return
+    # AUDIT [FID-02 | FIDELITE | MAJEUR] : « Lorsqu'une machine déclenche le Téju » : sur Entraide aucune
+    # machine ne déclenche, mais R choisit ici n'importe quelle machine de sa frontière (idem G2:A, G2:B et
+    # G14:B copiés par l'Ara sur Entraide). Piste : écrire ce cas dans les textes, ou ne rien faire sans
+    # machine.
     opts = [
         ("G14B_PONDRE_MACH", rm, mt)
         for rm in _ordered_frontier_rays(st, ctx.slot_idx)
@@ -1539,6 +1581,9 @@ def _h_r1b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
 
 def _h_r5b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     rn = int(ctx.tile_id[1:]) if ctx.tile_id.startswith("R") else 0
+    # AUDIT [FID-03 | FIDELITE | MAJEUR] : en copie par G11:A, la condition « avec 2 Défenseurs » saute. Une
+    # construction gratuite vaut environ 2 actions de pose ; et si l'Ara est sur Entraide, R5:B le réveille et
+    # deux tuiles sortent d'affilée. Piste : supprimer l'exception is_rebound.
     if not ctx.is_rebound and st.reve_total_occupants(rn) < 2:
         return
     b_seats = (
@@ -1658,6 +1703,9 @@ def _h_r10b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
         return
     for rm in st.cfg.ordered_seats():
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
+            # AUDIT [FID-12 | FIDELITE | MINEUR] : R10:B s'arrête dès qu'il n'y a plus d'anneau, alors que le
+            # texte remet 1 Insecte en réserve pour chaque machine concernée. Piste : continuer la boucle pour
+            # les Insectes, ou lier les deux dans le texte.
             if st.alt_reserve <= 0:
                 return
             if not st.is_machine_in_forest(rm, mt):

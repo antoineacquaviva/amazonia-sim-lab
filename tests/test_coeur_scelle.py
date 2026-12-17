@@ -224,6 +224,9 @@ def test_modular_tile_hooks_and_double_horizon() -> None:
         elif ctx.window == WINDOW_REVE_GLISSE:
             verb_pondre(st, r0, 1, 1, track=track)
 
+    # AUDIT [TEST-02 | TEST | MINEUR] : enregistre un effet global jamais retiré : _HAS_SEUIL_DELTA_FN reste
+    # vrai et coupe le cache de l'Étape 2 pour tous les tests suivants. Piste : sauvegarder puis restaurer le
+    # registre et ses deux drapeaux.
     register_tile_effect(
         TileEffectDef(
             "TEST_CUSTOM_REVE",
@@ -308,6 +311,8 @@ def test_chiral_pairing_and_modular_tiles_bench() -> None:
     go_dir = play_game(CoreState(cfg_dir), AttentiveCoreAgent(), check_invariants=True)
     go_mir = play_game(CoreState(cfg_mir), AttentiveCoreAgent(), check_invariants=True)
     assert go_dir == go_mir
+    # AUDIT [TEST-05 | TEST | MINEUR] : une seule rotation testée, sur une table où BUG-08 ne se déclenche pas.
+    # Sur 197 tables x 4 graines, 16 % des parties changent avec la rotation.
     cfg_rot = CoreConfig(
         n_players=4,
         peuples=("H", "I", "M", "R"),

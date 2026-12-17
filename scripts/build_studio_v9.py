@@ -137,6 +137,8 @@ def _load_optional_studio_metrics(
     return profiles, frontiers, summary_out
 
 
+# AUDIT [FACT-08 | DUPLICATION | MINEUR] : troisième copie du calcul des emplacements (voir
+# campaigns/modular_tiles.py). Piste : importer la fonction du moteur.
 def _frontier_slots_for_peuples(peuples: tuple[str, ...]) -> list[str]:
     n = len(peuples)
     slots: list[str] = []

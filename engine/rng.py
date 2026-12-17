@@ -10,6 +10,8 @@ T = TypeVar("T")
 MASK64: int = 0xFFFFFFFFFFFFFFFF
 SRC_DICE: int = 1
 SRC_MACHINE_SHUFFLE: int = 2
+# AUDIT [DEAD-03 | CODE-MORT | MINEUR] : constante jamais lue (comme l'alias rand_event plus bas) : vestige de
+# la piste des Tactiques tirée au sort. Piste : supprimer.
 SRC_TACTICS_SETUP: int = 3
 SRC_BOT_TIEBREAK: int = 4
 
@@ -27,6 +29,9 @@ def _mix64(z: int) -> int:
     return (z ^ (z >> 31)) & MASK64
 
 
+# AUDIT [PERF-03 | PERFORMANCE | MAJEUR] : six multiplications 64 x 64 bits passent par des entiers longs, que
+# PyPy ne sait pas garder en registre. Chaque départage de bot (_jitter) en paie une série complète. Piste :
+# départage sur 62 bits, ou table de graines par tour ; gain mesuré x1,06 sous CPython, environ x1,35 sous PyPy.
 def rand_u64(
     exp_seed: int,
     rep_id: int,

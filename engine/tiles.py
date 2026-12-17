@@ -42,6 +42,8 @@ class TileContext:
     trigger_code: int = 0
     reve_col: int = 0
     nid_pos: tuple[int, int] | None = None
+    # AUDIT [DEAD-06 | CODE-MORT | MINEUR] : renseigné par core.py mais lu par aucun effet. Piste : supprimer le
+    # champ.
     stifled_machine: tuple[int, int] | None = None
     trigger_machine: tuple[int, int] | None = None
     trigger_origin_parcel: int = 0
@@ -60,6 +62,9 @@ class TileEffectDef:
     windows: frozenset[str] = frozenset()
     handler: TileWindowHandler | None = None
     replaces_base_eclosion: bool = False
+    # AUDIT [DEAD-06 | CODE-MORT | MINEUR] : les deux crochets continus (défense et Seuil), leurs drapeaux
+    # globaux et leurs boucles ne servent à aucun des 71 profils : G3:B et R3:A sont codés en dur dans
+    # query_continuous_defense_bonus. Piste : brancher ces effets sur les crochets, ou retirer les crochets.
     defense_bonus_fn: DefenseBonusFn | None = None
     seuil_delta_fn: SeuilDeltaFn | None = None
 
@@ -138,6 +143,10 @@ def dispatch_tile_window(
             if 0 <= ctx.slot_idx < len(st.cfg.frontier_slots)
             else ctx.tile_id
         )
+        # AUDIT [STAT-05 | STATISTIQUE | MAJEUR] : compte les appels du gestionnaire, pas les effets : un PASSER
+        # ou une cible vide valent une activation, et les 21 profils sans gestionnaire (R4:A, M1:B, R3:A...)
+        # restent à 0. Piste : compter seulement si l'appel a produit au moins un geste physique, et poser une
+        # sonde sur chaque effet continu.
         st.metrics.tile_acts_by_id[act_tid] = (
             st.metrics.tile_acts_by_id.get(act_tid, 0) + 1
         )

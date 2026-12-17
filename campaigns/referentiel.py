@@ -37,6 +37,9 @@ FORMATS_N: tuple[int, ...] = (3, 4, 5, 6)
 @dataclass(frozen=True, slots=True)
 class RefArmSpec:
     arm_id: str
+    # AUDIT [DEAD-10 | CODE-MORT | MINEUR] : champ jamais lu (comme « group » dans run_etalon_4_difficultes.py
+    # et le « _ = asdict(...) » de run_referentiel_suite). Piste : supprimer, ou s'en servir pour regrouper le
+    # rapport.
     bloc: str
     label: str
     difficulty: str
@@ -308,6 +311,9 @@ REFERENTIEL_ARMS: tuple[RefArmSpec, ...] = (
 )
 
 
+# AUDIT [FACT-07 | DUPLICATION | MINEUR] : trois implémentations de CVaR20 avec deux définitions : ceil(0,20 n)
+# ici et dans run_etalon, n // 5 dans le scanner ; idem pour les IC95 par grappes. Piste : un module
+# campaigns/stats.py unique.
 def _cvar20(vals: list[float]) -> float:
     if not vals:
         return 0.0
@@ -605,6 +611,10 @@ def _summarize_ref_arm(arm: RefArmSpec, rows: list[dict[str, Any]]) -> dict[str,
         "bot_kind": arm.bot_kind,
         "games": tot_g,
         "pct_394": round(mean_394, 2),
+        # AUDIT [STAT-08 | STATISTIQUE | MAJEUR] : les 2 tables d'une paire miroir donnent exactement le même
+        # score : l'échantillon indépendant est de 197, pas 394. L'erreur type affichée est donc 1,41 fois trop
+        # petite (0,37 et non 0,26 pour NOR_ETALON). Piste : moyenne par paire, puis erreur type sur 197
+        # grappes.
         "se_394": round(math.sqrt(var_t / float(max(1, n_assises))), 2),
         "pct_equi": round(sum(by_n.values()) / 4.0, 2),
         "cvar20_games": _cvar20(all_ed),
@@ -809,6 +819,9 @@ def evaluate_10_gates(
     nor_b = res["NOR_BLANC"]
     dual_e = res["NOR_ETALON_DUAL15"]
 
+    # AUDIT [REF-02 | REFERENTIEL | MAJEUR] : porte 2 : ces deux compteurs valent toujours 0 (DEAD-04), le test
+    # ne peut pas échouer. Même défaut porte 1, « ok » écrit en dur alors que seule la première répétition est
+    # contrôlée à chaque étape. Piste : mesurer ou retirer.
     max_pre = max(float(r["bga_pre_silence"]) for r in res.values())
     max_mid = max(float(r["bga_mid_strike"]) for r in res.values())
     max_ops_b = max(float(res[k]["ops"]) for k in blanc_ids)
@@ -832,6 +845,10 @@ def evaluate_10_gates(
 
     s1_gap = round(float(res["DOC_S1_FORET_PURE"]["pct_394"]) - p_b2, 2)
 
+    # AUDIT [REF-03 | REFERENTIEL | CRITIQUE] : le digest versé (10/10) date du commit 93ae792 et n'a pas été
+    # refait après la Passe 3A, qui a changé les flèches de Repousse. Rejoué au commit aab32fc : 8/10. Porte 5 :
+    # 57,95 % (58 exigés) ; porte 10 : -4,59 pt (-5 exigés). Piste : rejouer le Référentiel complet et inscrire
+    # le SHA du moteur dans chaque digest.
     gate5_ok = (
         (54.0 <= p_b2 <= 68.0 and float(nor_e["t13"]) >= 6.0)
         if fast_smoke
@@ -853,6 +870,10 @@ def evaluate_10_gates(
             and 0.80 <= float(nor_e["gard_ratio_6j_3j"]) <= 1.25
         )
     )
+    # AUDIT [REF-04 | REFERENTIEL | MAJEUR] : B3 (1 répétition) est comparé à B2 (2 répétitions) sans
+    # appariement : l'écart certifié (+0,10 pt) a une erreur d'environ 0,6 pt. Apparié sur 394 parties :
+    # +1,34 ± 0,88. La porte a été franchie par chance. Piste : mêmes répétitions, différence appariée, et seuil
+    # sur la borne basse de l'IC95.
     gate9_ok = (
         (
             p_b1 < p_b15 < min(p_b2, p_b3)
@@ -863,6 +884,9 @@ def evaluate_10_gates(
         if fast_smoke
         else ((p_b1 < p_b15 < p_b2 < p_b3 < p_b4) and gain_3j >= 3.0)
     )
+    # AUDIT [REF-05 | REFERENTIEL | MINEUR] : la porte ne sanctionne que « tout en forêt ». Au commit audité, S2
+    # (+1,36 pt) et S3 (+0,11) font au moins aussi bien que l'équilibre S0. Piste : ajouter « aucune doctrine ne
+    # dépasse S0 de plus de 1 pt ».
     gate10_ok = (
         (s1_gap <= -2.0 and max_som_no_h_b == 0.0)
         if fast_smoke
@@ -1089,11 +1113,17 @@ def run_referentiel_suite(
         base_reps = 1
         rollout_reps = 1
     else:
+        # AUDIT [PERF-01 | PERFORMANCE | MAJEUR] : la porte 6 mesure un écart miroir de 0,000 sur tous les
+        # bras : la moitié des 17 336 parties est une copie exacte. Piste : 197 tables DIRECT x 2 fois plus de
+        # répétitions, et un contrôle miroir sur un échantillon.
         assise_ids = list(range(len(ALL_394_ORIENTED_ASSISES)))
         base_reps = 4 if full_heavy else 2
         rollout_reps = 2 if full_heavy else 1
 
     n_items = len(assise_ids)
+    # AUDIT [PERF-04 | PERFORMANCE | MAJEUR] : blocs contigus triés par nombre de joueurs (8,4 ms la partie à 3,
+    # 23,2 à 6) et barrière par bras : efficacité 0,79 à 0,89 selon le nombre de processus. Piste : blocs
+    # entrelacés (assise_ids[k::n]) et une seule file pour tous les bras (0,97 à 1,00 mesuré).
     n_chunks = max(1, min(n_items, workers * 2))
     step = (n_items + n_chunks - 1) // n_chunks
     id_chunks = [

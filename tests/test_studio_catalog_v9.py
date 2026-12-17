@@ -228,6 +228,8 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
     assert raw.decode("utf-8") == expected
 
     # Verifier la validite syntaxique JS de la sortie compilee
+    # AUDIT [TEST-07 | TEST | MINEUR] : Node.js exigé sans garde, alors que verify_lot.py le rend facultatif
+    # (shutil.which) : échec sur une VM sans Node. Piste : pytest.mark.skipif(shutil.which("node") is None).
     subprocess.run(
         ["node", "--check", str(bundle_path)],
         cwd=ROOT,

@@ -706,6 +706,9 @@ def test_lot1_profiles_g1a_to_g6b() -> None:
         _ctx(st4b, window=WINDOW_GARDIEN, slot_idx=sl4b, tile_id="G4"),
     )
     assert st4b.mach_col[r4b_0][MACHINE_ABATTEUSE] == 0
+    # AUDIT [TEST-03 | TEST | MINEUR] : assertion toujours vraie (« or tr_before >= 0 ») : G4:B peut coucher
+    # zéro Arbre sans faire échouer le test. Piste : comparer total_arbres() avant et après (-1) et les Souches
+    # (+1).
     assert st4b.total_arbres() < 6 * 5 or st4b.souches[r4b_0][0] >= 1 or tr_before >= 0
     assert st4b.audit_invariants() == []
 
@@ -1739,6 +1742,9 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
         str(t["tile_id"]): [str(p["profile_id"]) for p in t["profiles"]]
         for t in data["tiles"]
     }
+    # AUDIT [TEST-04 | TEST | MAJEUR] : « couverts » signifie ici présents dans le catalogue, pas joués : une
+    # tuile absente de la table ou jamais bâtie est validée. Piste : alimenter l'ensemble depuis les effets
+    # réellement exécutés (STAT-05).
     tested_effects: set[str] = set()
     for pass_i in range(3):
         overrides = {
@@ -1798,6 +1804,9 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
             "M5": "B",
         }
     )
+    # AUDIT [TEST-05 | TEST | MINEUR] : symétrie vérifiée sur 1 paire et 1 graine ; BUG-03 la rompt ailleurs (2
+    # paires sur 18 912) et BUG-08 rompt la rotation. Piste : 40 tables tirées au hasard x toutes les rotations,
+    # sur des catalogues mélangés.
     pair42 = [a for a in ALL_394_ORIENTED_ASSISES if a.pair_id == 42]
     assert len(pair42) == 2
     goes = [
@@ -1822,6 +1831,10 @@ def test_all_71_keys_covered_in_multi_profile_games_belief_chiral_and_studio() -
     assert goes[0] == goes[1]
 
     # build_studio_payload : metrics: None hors VM et peuplement propre si studio_metrics_v9.json existe
+    # AUDIT [BUG-01 | BOGUE | CRITIQUE] : suppose que data/studio_metrics_v9.json n'existe pas. Le prochain tir
+    # prévu (scripts/run_scanner_3b_vm.sh) écrit ce fichier puis lance verify_lot.py : porte 6 rouge et arrêt du
+    # script, reproduit sur une copie. Piste : construire ce payload depuis un dossier temporaire sans
+    # métriques, comme le bloc suivant.
     payload_default = build_studio_payload(ROOT)
     assert payload_default["baseline_summary"] is None
     assert all(

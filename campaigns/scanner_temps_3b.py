@@ -113,6 +113,9 @@ def _frontier_presence_pairs(
     return full_pairs, fast_pairs
 
 
+# AUDIT [PERF-01 | PERFORMANCE | MAJEUR] : chaque paire est jouée dans ses deux orientations, qui donnent la
+# même partie au bit près : la moitié du tir est redondante. Piste : ne jouer que l'orientation DIRECT (x2
+# immédiat) et garder un échantillon miroir de 5 % comme test de symétrie.
 def _assises_for_pairs(pair_ids: list[int]) -> list[int]:
     pset = set(pair_ids)
     return [i for i, a in enumerate(ALL_394_ORIENTED_ASSISES) if a.pair_id in pset]
@@ -134,6 +137,10 @@ def _run_chunk(
     if overrides_tup:
         cat = build_candidate_catalog(dict(overrides_tup))
     else:
+        # AUDIT [STAT-09 | STATISTIQUE | MAJEUR] : fond étalon uniforme : muet pour les méta-profils (G11:A,
+        # R9:A, R2:A n'ont que des étalons à copier, aucun de leurs choix n'y change le score). Les écarts entre
+        # profils d'une même tuile corrèlent à 0,87 avec un écosystème complet, et le meilleur profil change sur
+        # 9 tuiles sur 30. Piste : ajouter un volet sur catalogues complets tirés au hasard.
         cat = build_catalog("ETALON", dual_gardiens=True)
 
     rows: list[dict[str, Any]] = []
@@ -163,10 +170,21 @@ def _run_chunk(
             go = play_game(
                 st,
                 ag,
+                # AUDIT [TEST-06 | TEST | MINEUR] : une partie sur 48 est auditée, et aucun duel. Piste :
+                # auditer au moins l'état final de chaque partie, comme le Référentiel, et compter les
+                # violations dans le digest.
                 check_invariants=(check_inv and rep_l == 0 and a_idx == a_indices[0]),
             )
             m = st.metrics
+            # AUDIT [STAT-01 | STATISTIQUE | CRITIQUE] : score lu au Tour 7 d'une partie prolongée après la
+            # victoire : le gain d'un Éveil ou d'un Sommeil anticipé disparaît. G12:C vaut +2,7 pt en jeu réel
+            # et +0,3 ici ; M4:B +2,5 contre 0,0 ; G11:C 0,0 contre -1,5. Pauses et gestes incluent aussi ces
+            # tours fantômes. Piste : score principal = ed_snapshot["ratio_arbres"] s'il existe, T7 en colonne
+            # secondaire.
             score_pct = 100.0 * go.ratio_arbres
+            # AUDIT [STAT-07 | STATISTIQUE | MINEUR] : seule la moyenne des pauses est gardée. Sur 96 catalogues
+            # complets elle reste sous 5 par tour (3,5 à 4,4), mais à 6 joueurs le 95e centile vaut 6,0 et le
+            # maximum 7,6. Piste : publier moyenne, 95e centile et valeur par format.
             bga_pt = float(m.bga_pauses) / float(max(1, go.tour_fin))
             ops = float(m.phys_ops)
 
@@ -211,6 +229,8 @@ def _cluster_ci95(pair_diffs: list[float]) -> tuple[float, float, float]:
     return mu, mu - half, mu + half
 
 
+# AUDIT [FACT-07 | DUPLICATION | MINEUR] : définition différente de referentiel.py (n // 5 contre ceil(0,20 n)).
+# Piste : module statistique commun.
 def _cvar20(scores: list[float]) -> float:
     if not scores:
         return 0.0
@@ -494,6 +514,10 @@ def run_scanner(
                     (arm_key, ((tid, pid),), ch, reps, difficulty, bot_kind, (tid,), True)
                 )
 
+    # AUDIT [STAT-02 | STATISTIQUE | MAJEUR] : les 85 duels de même frontière portent environ 1 % de la variance
+    # d'interaction (écart-type 0,22 pt, contre 1,68 entre frontières voisines). Aucune des synergies confirmées
+    # (G10:A x G11:A +2,7 ; G12:A x M5:B +1,9 ; G12:A x R10:A +1,5) n'y figure. Piste : remplacer ce volet par
+    # des catalogues complets et une régression profils + paires.
     for fr in candidates["frontiers"]:
         fid = str(fr["frontier_id"])
         t0, t1 = str(fr["tile_ids"][0]), str(fr["tile_ids"][1])
@@ -526,6 +550,10 @@ def run_scanner(
             grouped_rows[arm_id].extend(res)
     else:
         with multiprocessing.Pool(processes=workers) as pool:
+            # AUDIT [PERF-08 | PERFORMANCE | MINEUR] : sous PyPy, chaque processus met environ 3 000 parties à
+            # chauffer : le gain se perd sur les tirs courts. Plateau mesuré avec PyPy 7.3.15 : 1,15 à 1,35 fois
+            # CPython 3.13 seulement. Piste : peu de processus longs, un seul Pool pour toute la campagne,
+            # --fast sous CPython.
             for arm_id, res in pool.imap_unordered(_run_chunk, tasks, chunksize=1):
                 grouped_rows[arm_id].extend(res)
 
@@ -591,6 +619,10 @@ def run_scanner(
     for k, m in profiles_out.items():
         partners = duels_by_profile.get(k, [])
         if partners:
+            # AUDIT [STAT-03 | STATISTIQUE | MAJEUR] : « meilleur binôme » = maximum de 2 à 3 estimations
+            # bruitées : biais de sélection systématique, sans intervalle de confiance ni correction pour 156
+            # comparaisons. Piste : rétrécir vers 0 (Bayes empirique) et n'afficher que les binômes dont l'IC95
+            # corrigé exclut 0.
             best_p, best_s = max(partners, key=lambda it: (it[1], it[0]))
             m["best_partner_profile"] = best_p
             m["synergy_2x2_pct"] = round(best_s, 2)
@@ -676,6 +708,9 @@ def main() -> int:
     parser.add_argument(
         "--reps",
         type=int,
+        # AUDIT [STAT-04 | STATISTIQUE | MAJEUR] : 3 répétitions : IC95 médian de ± 0,74 pt et écart détectable
+        # de 1,05 pt, alors que 47 profils sur 71 sont à moins de 0,6 pt de l'étalon. Piste : 10 répétitions,
+        # pour le coût de 5 une fois les miroirs retirés (PERF-01).
         default=3,
         help="Repetitions par assise orientee (defaut: 3).",
     )

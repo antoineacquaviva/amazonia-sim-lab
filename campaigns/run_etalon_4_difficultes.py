@@ -44,6 +44,10 @@ class BenchmarkArm:
     bot_kind: str
 
 
+# AUDIT [DEAD-11 | CODE-MORT | MINEUR] : campagne entièrement couverte par referentiel.py (12 bras sur ses 23),
+# avec des graines non appariées entre miroirs (rep_id = a_idx * 100 + rep_l). STATUS.md cite encore ses
+# chiffres (59,06 et 58,74 %). Piste : archiver le script et son digest, puis pointer Dockerfile.worker vers le
+# Référentiel ou le scanner.
 BENCHMARK_ARMS: tuple[BenchmarkArm, ...] = (
     # 1. Les 4 niveaux de difficulte officiels (Coeur a blanc & 30 tuiles etalons)
     BenchmarkArm(
@@ -514,6 +518,8 @@ def main() -> None:
     print(f"Digest pret : {dl_dig} ({len(dig_txt.encode('utf-8')) / 1024.0:.1f} Ko)")
     print(f"Rapport     : {dl_md}")
     print("=" * 70)
+    # AUDIT [BUG-07 | BOGUE | MINEUR] : appel Windows sans garde : FileNotFoundError sous Linux et dans Docker,
+    # donc code de sortie en erreur après un tir réussi. Piste : if os.name == "nt", comme dans referentiel.py.
     subprocess.Popen('explorer.exe /select,"' + str(dl_dig) + '"')
 
 

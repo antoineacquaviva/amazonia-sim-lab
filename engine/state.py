@@ -110,6 +110,8 @@ def unpack_saboteur_card(card: int) -> tuple[int, int]:
     return idx // 2, idx % 2
 
 
+# AUDIT [DEAD-03 | CODE-MORT | MINEUR] : fonction exportée mais jamais appelée. Piste : supprimer, ou l'utiliser
+# là où CARD_TILE_G1 et CARD_TILE_G8 sont testés à la main.
 def is_bag_tile_card(card: int) -> bool:
     return card in (CARD_TILE_G1, CARD_TILE_G8)
 
@@ -295,6 +297,9 @@ class CoreMetrics:
     phys_ops: int = 0
     phys_ops_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
     bga_pauses: int = 0
+    # AUDIT [DEAD-04 | CODE-MORT | MINEUR] : ce compteur et bga_mid_strike_interrupts ne sont jamais
+    # incrémentés : la porte 2 du Référentiel, qui les lit, ne peut pas échouer. Piste : les alimenter dans
+    # record_pause selon etape et paravents_ouverts, ou retirer la porte (REF-02).
     bga_pre_silence_pauses: int = 0
     bga_mid_strike_interrupts: int = 0
     _last_actor: int = -1
@@ -338,6 +343,9 @@ class CoreMetrics:
             self.phys_ops += count
             self.phys_ops_by_step[etape_1_5 - 1] += count
 
+    # AUDIT [PERF-05 | PERFORMANCE | MINEUR] : 40 champs recopiés à chaque CoreState.clone(), alors que les
+    # simulations internes tournent en track=False. Coût réel faible : 3 % au plus. Piste : partager un
+    # CoreMetrics inerte quand le clone sert à un bot.
     def clone(self) -> CoreMetrics:
         return CoreMetrics(
             phys_ops=self.phys_ops,
@@ -503,6 +511,9 @@ class CoreState:
     def duel_on_jaguar(self) -> bool:
         return self.duel_guard_slot is not None
 
+    # AUDIT [DEAD-05 | CODE-MORT | MINEUR] : accesseurs de compatibilité (ce setter, caiman_prisoner,
+    # chamane_captive, tapir_stumps) : seuls les tests les utilisent. Piste : faire écrire les tests sur les
+    # champs *_by_slot, puis supprimer.
     @duel_on_jaguar.setter
     def duel_on_jaguar(self, val: bool) -> None:
         self.duel_guard_slot = self.slot_of_tile("G1") if val else None
@@ -806,6 +817,10 @@ class CoreState:
                 return idx
         return None
 
+    # AUDIT [STAT-06 | STATISTIQUE | MAJEUR] : graine du mélange = nombre de remélanges : une seule remise au
+    # sac de plus décale toute la suite. Corrélation médiane 0,79 entre bras, mais 0,22 à 0,53 sur les profils
+    # qui touchent au flux de jetons (G6:A, G9:A, G10:A, G12:A, G12:C, R4:B). Piste : priorité de pioche par
+    # (tour, jeton) ; même moyenne, variance divisée par 1,24 en moyenne (2,09 au mieux).
     def return_to_bag(self, cards: Sequence[int]) -> None:
         valid = [c for c in cards if c != CARD_NONE]
         if not valid:
@@ -983,6 +998,10 @@ class CoreState:
             ):
                 errs.append("Couvaison Teju sous Nid invalide")
 
+        # AUDIT [TEST-01 | TEST | MAJEUR] : aucun invariant de fin d'Assaut ni de Ménage : pion resté sur un
+        # Rêve, jeton sur la piste sans Étreinte, Tambour, Duel ou Boto non rendus. BUG-02 et BUG-04 passent
+        # donc tous les contrôles. Piste : exiger ces zéros après l'Étape 4 et après le Ménage (un Piège de G9:B
+        # ou un Insecte de M4:A peut rester, leur texte le permet).
         if self.etape >= 4:
             for sl in range(2 * n):
                 defs_sl = self.defenders_on_frontier(sl)
@@ -1243,6 +1262,9 @@ class PlayerObs:
     def caiman_prisoner_by_slot(self) -> dict[int, tuple[int, int]]:
         return dict(self._st.caiman_prisoner_by_slot)
 
+    # AUDIT [DEAD-05 | CODE-MORT | MINEUR] : six accesseurs de PlayerObs jamais appelés par les bots :
+    # caiman_prisoner, chamane_captive, tapir_stumps, protected_souches_count, est_boisee_pour_machine,
+    # is_machine_in_forest. Piste : supprimer.
     def caiman_prisoner(self) -> tuple[int, int] | None:
         return self._st.caiman_prisoner
 

@@ -71,6 +71,8 @@ from engine.rng import (
     shuffle_deterministic,
 )
 
+# AUDIT [DEAD-07 | CODE-MORT | MINEUR] : liste exportée mais lue par personne ; make_agent accepte même tout nom
+# commençant par « S ». Piste : en faire la source unique de make_agent et refuser les noms inconnus.
 AGENT_KINDS: tuple[str, ...] = (
     "B0_HASARD",
     "B1_MYOPE",
@@ -99,6 +101,9 @@ class _StrikeEst:
     col_1_6: int
 
 
+# AUDIT [FACT-02 | DUPLICATION | MAJEUR] : détection de M1, M2:A, M3:A, R4:B, R2:B et R8:A réécrite trois à
+# quatre fois (moteur, fonctions *_obs, _build_threat_ctx, _build_m1b_only_ctx). Piste : un seul module de
+# lecture des effets continus, construit sur un protocole commun à CoreState et PlayerObs.
 def _has_active_m1_verrou_obs(obs: PlayerObs, r: int, p: int) -> bool:
     if obs.nid(r, p) != 1:
         return False
@@ -159,6 +164,8 @@ def _is_m1b_neighbor_obs(
     return p_cur == m1_p and rm in ((m1_r - 1) % n, (m1_r + 1) % n)
 
 
+# AUDIT [DEAD-08 | CODE-MORT | MINEUR] : fonction jamais appelée, comme _is_m2a_fosse_obs et _is_m3a_nid_obs
+# juste après : les versions _ctx les ont remplacées. Piste : supprimer les trois.
 def _has_r8a_mirror_trap_obs(obs: PlayerObs, rm: int, p_cur: int) -> bool:
     for ci in range(1, TRACK_LEN + 1):
         rn = obs.reve_at(ci)
@@ -404,6 +411,8 @@ def _effective_cell_defense_obs(
     return defs, ins
 
 
+# AUDIT [FACT-01 | DUPLICATION | MAJEUR] : deuxième écriture de verb_avancer et _reverse_pas2_r7a (la troisième
+# est _landing_on_tactic, plus bas). Piste : fusionner avec la fonction du moteur.
 def _landing_raw_pos_ctx(
     obs: PlayerObs,
     r: int,
@@ -790,6 +799,9 @@ def _local_gardien_trigger_bonus(obs: PlayerObs, trig_1_3: int, ray: int) -> flo
             for rm in (r0, r1)
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
         )
+        # AUDIT [BOT-14 | BIAIS-BOT | MINEUR] : valeur unique par Gardien actif, quel que soit son texte, et
+        # « cible » définie comme une machine pouvant Reculer : sans objet pour G1:A, G6:A, G7:A, G14:A,
+        # G15:A... Piste : table de valeurs par effect_kind, calée par bifurcation.
         bon += 0.95 if has_target else 0.25
     return bon
 
@@ -800,9 +812,17 @@ def _expected_bandeau_cadence(obs: PlayerObs, slot_idx: int, trig_1_3: int) -> f
     p0, p1 = obs.cfg.peuples[r0], obs.cfg.peuples[r1]
     tid = obs.cfg.frontier_slots[slot_idx]
     gov = SYNERGY_META[tid][1]
+    # AUDIT [BUG-08 | BOGUE | MAJEUR] : « 0 or x » : quand le Gouverneur occupe le siège 0, la cadence est lue
+    # sur le siège de l'observateur. Faire tourner la même table change le résultat de 129 parties sur 788
+    # (jusqu'à 16,7 pt), 0 après correction. 14 des 394 tables sont concernées (siège 0 = M ou R) ; moyenne
+    # inchangée. Piste : tester « is None ».
     s_gov = obs.cfg.seat_of(gov) or obs.observer_seat
     crowd_pen = 0.28 * len(obs.gardiens_on_trig(trig_1_3))
 
+    # AUDIT [BOT-05 | BIAIS-BOT | MAJEUR] : cadences inversées : le bot annonce en moyenne 1,99 (Parade), 1,96
+    # (Furtivité) et 1,72 (Entraide), alors qu'un Gardien s'active 0,37, 0,43 et 1,10 fois par tour. Il fuit
+    # donc le bandeau le plus actif (G3 et G13 sur Parade dans 100 % des cas). Piste : recaler sur les taux
+    # observés ; une prime de +1 à Entraide rapporte +0,65 ± 0,54 pt sur fond étalon.
     if trig_1_3 == TRIG_PARADE:
         active_m = sum(
             1
@@ -920,6 +940,9 @@ def _next_turn_trap_value(
     return -1.5
 
 
+# AUDIT [DEAD-08 | CODE-MORT | MINEUR] : jamais exécutée : choose_tile_effect traite les options étalon avant
+# d'arriver à la branche is_etalon. Piste : supprimer la fonction, la branche et les imports de verbes devenus
+# inutiles.
 def _apply_standard_tile_option(
     st: CoreState, bot: CoreAgent, opt: tuple[Any, ...]
 ) -> bool:
@@ -1015,6 +1038,10 @@ class _LookaheadSubAgent:
             ),
         )
 
+    # AUDIT [BOT-08 | BIAIS-BOT | MAJEUR] : le sous-agent prend la première option (ou la première après
+    # PASSER) : tout effet à deux étages est évalué sur un coup arbitraire. Profils touchés : G3:C, G11:A, R9:A,
+    # R2:A, R5:B. Piste : déléguer au choix glouton à un niveau (evaluate_mid_turn_state), avec profondeur
+    # bornée à 1.
     def choose_tile_effect(
         self,
         obs: PlayerObs,
@@ -1082,6 +1109,8 @@ class AttentiveCoreAgent:
     silo_wave_snapshot: bool = False
     _salts: list[int] = field(default_factory=lambda: [0] * 6)
 
+    # AUDIT [PERF-03 | PERFORMANCE | MAJEUR] : un tirage 64 bits par option évaluée : 8 % du temps de B2. Le
+    # départage ne sert qu'aux égalités. Piste : ne tirer qu'en cas d'égalité stricte.
     def _jitter(self, obs: PlayerObs, scale: float = 1e-7) -> float:
         pid = PEUPLE_TO_ID[obs.cfg.peuples[obs.observer_seat]]
         self._salts[pid] = (self._salts[pid] + 1) & 0xFFFF
@@ -1204,6 +1233,9 @@ class AttentiveCoreAgent:
             return -12.0
         tid = obs.cfg.frontier_slots[sl]
         fam, gov, _num = SYNERGY_META[tid]
+        # AUDIT [BOT-12 | BIAIS-BOT | MINEUR] : G5:A : valeur fixe de 3,85 sans regarder si l'Iguane a une
+        # chance de s'activer ; le pion est perdu pour le tour sinon. Profil sur-joué (-1,2 ± 0,6 pt). Piste :
+        # probabilité d'activation du bandeau x gain d'une parcelle défendue.
         if obs.is_active_perchoir_slot(sl):
             r0, r1 = obs.cfg.frontier_rays(sl)
             machs = sum(
@@ -1217,6 +1249,10 @@ class AttentiveCoreAgent:
         motif_b = 0.18 if obs.cfg.tile_spec(tid).repousse_motif in ("[2]", "[1+1]") else 0.08
         has_eff = obs.cfg.tile_spec(tid).effect_kind != "NEUTRE"
 
+        # AUDIT [BOT-04 | BIAIS-BOT | MAJEUR] : la valeur de construction dépend de la famille et du tour,
+        # jamais du profil : les textes d'une même tuile sont bâtis au même tour (G4 : T2,70 trois fois). Le
+        # bonus « témoin debout » est toujours vrai à l'Étape 2. Les tuiles tardives (R1 T4,65, R7 T5,55, R9
+        # T6,14) paraissent donc neutres. Piste : ajouter une valeur par effect_kind x tours restants.
         if fam == FAMILLE_CROISSANCE:
             fam_v = (4.6 if has_eff else 3.9) if obs.tour <= 4 else 2.6
         elif fam == FAMILLE_GARDIEN:
@@ -1258,6 +1294,10 @@ class AttentiveCoreAgent:
                 2.1 + fam_v + early_b + dist_b + motif_b + self._p_bonus(obs.cfg, gov)
             )
 
+        # AUDIT [BOT-06 | BIAIS-BOT | MAJEUR] : freins propres aux 3 joueurs : une seule frontière ouverte par
+        # vague et aucune en vague 2. Les retirer ne coûte rien (+0,5 ± 0,8 pt), rend 1,4 tuile de plus aux
+        # Tours 1 à 3 (3,5 -> 4,9) et porte le twist vécu à temps de 25 à 33 % des tables à 3 joueurs (52 % avec
+        # BOT-01, 02, 05 et 07). Piste : supprimer ces gardes.
         if not is_wave1:
             if (
                 other_main < 2
@@ -1343,6 +1383,10 @@ class AttentiveCoreAgent:
                 if tot_occ == 0 and is_wave1 and not obs.paravents_ouverts:
                     base_r3 += 0.25
                 return base_r3 + self._p_bonus(obs.cfg, gov)
+            # AUDIT [BOT-11 | BIAIS-BOT | MINEUR] : R5:A attire les pions (jusqu'à 2,8 + 1,65 + 0,55 par
+            # Gardien) alors qu'il n'Étouffe jamais et ne glisse que d'une case par Défenseur : -3,6 pt face à
+            # l'étalon, -5,8 pt si on le bâtit plus tôt. Piste : compter le Glissement réel par pion ajouté et
+            # retirer la prime fixe.
             if eff_r == "R5_A_LE_GRAND_CONSEIL":
                 extra_s = len(set(obs.reve_all_occupant_seats(r_num)))
                 if tot_occ == 0:
@@ -1362,6 +1406,10 @@ class AttentiveCoreAgent:
                 brume_v = 3.2 + 1.05 * press + alt_b + tamb_b
                 return brume_v + self._p_bonus(obs.cfg, gov)
 
+            # AUDIT [BOT-10 | BIAIS-BOT | MAJEUR] : horizon de Glissement incomplet : R8:B compte +1 pas au lieu
+            # de +2, R2:C (Tambour x2 avec saut), R10:A et M5:B sont ignorés, et _free_glide_reach ne sait pas
+            # sauter. Une sortie gagnante (score 24) peut donc être manquée. Piste : simuler le Glissement sur
+            # un clone avec les verbes du moteur.
             steps_1p = (
                 1
                 + (1 if eff_r == "R8_B_SOMNOLENCE_EAUX_STAGNANTES" and obs.patron_ray is not None else 0)
@@ -1619,6 +1667,9 @@ class AttentiveCoreAgent:
                 best_sc, best_t, comp = sc, tgt, is_c
         return best_t, best_sc, comp
 
+    # AUDIT [PERF-02 | PERFORMANCE | MAJEUR] : refait _eval_wave en entier pour estimer une urgence, puis
+    # choose_wave_target recommence. Le gain de coordination vient de la lecture des pions déjà posés, pas de
+    # cet ordre. Piste : renvoyer (2, 0.5), ou mémoriser l'évaluation pour la réutiliser au choix.
     def seat_wave_priority(
         self, obs: PlayerObs, *, is_wave1: bool
     ) -> tuple[int, float]:
@@ -1737,6 +1788,11 @@ class AttentiveCoreAgent:
             dr = obs.dernier_rempart(r)
             vital = obs.arbres(r, p) + obs.souches(r, p)
             risk = sum(st_e.prob * st_e.severity for st_e in cell_map.get((r, p), []))
+            # AUDIT [BOT-07 | BIAIS-BOT | MAJEUR] : signe inversé : le Nid fuit les machines, alors que son
+            # Éclosion défend autour de lui et que M3:A ou M1:A exigent qu'une machine s'y arrête. Viser la
+            # parcelle menacée rapporte +0,7 ± 0,2 pt en moyenne sur les 5 Nids étalons et +1,4 ± 0,3 pt pour
+            # M3:A. Piste : +0.9 * risk, bonus si une machine est à 0 ou 1 parcelle, plus de malus Dernier
+            # Rempart.
             sc = (
                 1.2 * vital
                 - 0.9 * risk
@@ -1787,12 +1843,17 @@ class AttentiveCoreAgent:
             rc, pc = self.choose_eclosion_cell(obs, int(tile_id[1:]), cells)
             return ("PONDRE", rc, pc)
         pid = PEUPLE_TO_ID[obs.cfg.peuples[obs.observer_seat]]
+        # AUDIT [BOT-09 | BIAIS-BOT | MAJEUR] : une seule croyance tirée au sort, puis départage par bruit :
+        # 90 % et plus des décisions de G15:A, G6:A, R2:A, G3:B, G9:B, M4:A, G5:A, R3:B, G4:B, M2:B, G4:C,
+        # G15:B, G11:B et G3:A ont au moins deux options à égalité parfaite. Piste : 4 à 8 croyances, et un
+        # évaluateur qui distingue les cibles (BOT-01 à BOT-03).
         base_sim = reconstruct_belief_state(obs, 700 + (self._salts[pid] & 0x3F))
         eff_kind = obs.cfg.tile_spec(tile_id).effect_kind
         is_etalon = eff_kind == "ETALON"
         best_opt, best_val = options[0], -1e9
         for opt in options:
             sim_o = base_sim.clone()
+            # AUDIT [DEAD-08 | CODE-MORT | MINEUR] : branche jamais prise (voir _apply_standard_tile_option).
             if is_etalon:
                 ok = _apply_standard_tile_option(sim_o, self, opt)
                 score_fn = evaluate_post_turn_state
@@ -1830,6 +1891,8 @@ class AttentiveCoreAgent:
                 if sc > best_sc:
                     best_sc, best_d = sc, d
             return best_d
+        # AUDIT [BOT-16 | BIAIS-BOT | MINEUR] : G4:A : le dé écarté part sur la Harpie, mais sa valeur n'entre
+        # pas dans le choix. Piste : ajouter l'intérêt du dé écarté quand G4:A est actif.
         rm, mt = unpack_machine_card(card)
         pos, ret, alt_cnt, _cp, _bx = obs.mach_state(rm, mt)
         if ret or alt_cnt > 0:
@@ -1942,6 +2005,9 @@ class AttentiveCoreAgent:
                         near += 3.5
                 elif pos in (p, p - 1):
                     near += 1.6
+            # AUDIT [BOT-15 | BIAIS-BOT | MINEUR] : empiler est toujours puni (-1,1 par Insecte), alors que M2:A
+            # exige 2 Insectes réunis et que M1:C ne les dépense pas. La correction locale testée sur M2:A ne
+            # change rien (+0,01 ± 0,08) : à reprendre après BOT-07.
             sc = near + 0.35 * p - 1.1 * ins
             if sc > best_sc:
                 best_sc, best_c = sc, (r, p)
@@ -1996,6 +2062,9 @@ class AttentiveCoreAgent:
             elif fam == FAMILLE_CROISSANCE:
                 loss = 4.5 if obs.essaim_reserve > 0 else 2.2
             else:
+                # AUDIT [BOT-13 | BIAIS-BOT | MINEUR] : la sanction du Patron ignore ce que le Gardien porte :
+                # Souches à l'abri de G7:A, jeton prisonnier de G2:A, Duel armé de G1:A. Piste : différence
+                # d'evaluate_post_turn_state avant et après le Démontage.
                 loss = 3.6 if obs.cfg.tile_spec(tid).effect_kind != "NEUTRE" else 2.0
             if loss < best_loss:
                 best_loss, best_sl = loss, sl
@@ -2033,6 +2102,8 @@ class AttentiveCoreAgent:
                 q_o = 2 if m_t == "[2]" else 1
                 q_v = 1 if m_t == "[1+1]" else 0
                 extra_t = min(q_o, rem_o) + min(q_v, rem_v)
+                # AUDIT [DEAD-08 | CODE-MORT | MINEUR] : inatteignable : l'ultime Accalmie n'existe qu'avec
+                # R6:B, donc R6:A ne peut pas être en jeu. Piste : supprimer.
                 if eff_t == "R6_A_LES_PETITES_MAINS":
                     extra_t += sum(
                         min(obs.insectes(rx, px), obs.souches(rx, px))
@@ -2075,6 +2146,12 @@ class AttentiveCoreAgent:
                     sc = 4.9 + 0.3 * arrows
                 elif keep_protect:
                     sc = -1.5 if obs.tour < 6 else 1.2
+                # AUDIT [BOT-03 | BIAIS-BOT | MAJEUR] : réflexe d'horloge : 5,3 dès le Tour 5 (et 3,7 au Tour 4)
+                # écrase toute autre action, sans lire la valeur restante du pouvoir. Dès T4, les bots
+                # Enracinent dans 93 à 100 % des cas possibles. Or les deux choix se valent en moyenne (écart de
+                # -0,14 à +0,15 pt) et le meilleur dépend du plateau (écart-type 0,9 à 1,1 pt sur les profils).
+                # Piste : Enraciner si flèches utiles > valeur du pouvoir x tours restants, avec valeur par
+                # profil (à garder surtout : G10:A, G14:C et G7:A).
                 elif not has_eff or obs.tour >= 5:
                     sc = 5.3 + 0.3 * arrows
                 elif obs.tour == 4:
@@ -2126,6 +2203,10 @@ class AttentiveCoreAgent:
                         sc = 4.8 + 0.5 * arrows_n
                     else:
                         sc = 0.2
+                # AUDIT [BOT-03 | BIAIS-BOT | MAJEUR] : même horloge pour les Nids, déclenchée en plus par une
+                # réserve vide : M1:A, M1:B, M1:C et M2:A, dont l'effet continu ne dépense aucun Insecte, sont
+                # Enracinés sans que cet effet soit regardé. Coût moyen non mesurable, mais le choix disparaît.
+                # Piste : ne lire la réserve que pour les Nids d'Éclosion.
                 elif obs.tour >= 6 or obs.essaim_reserve == 0:
                     sc = 4.8 + 0.5 * arrows_n
                 elif obs.tour == 5 and obs.essaim_reserve <= 1:
@@ -2431,6 +2512,9 @@ def reconstruct_belief_state(obs: PlayerObs, sample_salt: int) -> CoreState:
     """Reconstruit un etat CoreState honnete depuis les seules methodes publiques de PlayerObs."""
     cfg = obs.cfg
     n = cfg.n_players
+    # AUDIT [PERF-06 | PERFORMANCE | MINEUR] : constructeur complet (mélange du sac compris) dont chaque champ
+    # est aussitôt écrasé. Coût réel faible : environ 1 % du temps. Piste : CoreState(cfg, _empty=True) puis
+    # copie directe.
     sim = CoreState(cfg)
     sim.tour = obs.tour
     sim.etape = obs.etape
@@ -2691,6 +2775,12 @@ def evaluate_post_turn_state(st: CoreState) -> float:
         if cfg.tile_spec(f"G{gn}").effect_kind != "NEUTRE"
     )
     act_g_neutre = sum(len(x) for x in st.gardiens_by_trig) - act_g_with_eff
+    # AUDIT [BOT-01 | BIAIS-BOT | CRITIQUE] : valeurs des tuiles en jeu 2 à 5 fois trop hautes. Mesuré par
+    # bifurcation (en arbres) : Gardien actif 0,45 au lieu de 2,15 ; l'Enraciner vaut +0,19 au lieu de -1,89 ;
+    # Rêve 0,6 à 1,0 au lieu de 1,2 à 3,2 ; un Glissement 0,00 au lieu de +0,45 ; Nid 0,40 au lieu de 1,04. Les
+    # bots refusent donc tout effet qui retire une tuile de la piste (G1:B, G8:B, G10:B, G14:C). Piste : 0.30 +
+    # 0.05 * rem_t par Gardien, 0.25 + 0.06 * rem_t par Nid, 0.60 + 0.06 * rem_t par Rêve, plus le coût des 2
+    # poses à refaire après un Démontage (sans lui, G13:B devient sur-joué).
     val += (
         act_g_with_eff * (0.48 * rem_t + 0.65) + act_g_neutre * (0.18 * rem_t + 0.55)
     ) * tree_pct
@@ -2751,6 +2841,11 @@ def evaluate_post_turn_state(st: CoreState) -> float:
         val -= 1.1 * tree_pct
 
     # Extensions d'etat Passe 3B (nulles sur BLANC / ETALON)
+    # AUDIT [BOT-02 | BIAIS-BOT | CRITIQUE] : bonus de profil à recaler (annoncé -> mesuré, en arbres) : G1:B au
+    # sac -1,65 -> +1,44 ; G8:B -1,73 -> +1,32 ; G14:C -1,93 -> +0,16 ; G2:A +1,85 -> +0,06 ; R1:B
+    # +2,08 -> +0,13 ; G1:A +1,05 -> +0,19 ; G10:A +0,92 -> +0,16 ; G7:B +0,35 -> négatif. Une fois BOT-01 et
+    # BOT-02 recalés, G1:B passe de -0,2 à +3,0 pt et G8:B de -0,6 à +2,7 pt face à l'étalon. Piste : table par
+    # effect_kind, calée par bifurcation.
     extra_v9 = 0.0
     ga_sum = sum(sum(row) for row in st.ground_alt)
     if ga_sum > 0:
@@ -2795,6 +2890,9 @@ def evaluate_post_turn_state(st: CoreState) -> float:
 
 
 def evaluate_mid_turn_state(st: CoreState) -> float:
+    # AUDIT [BOT-02 | BIAIS-BOT | CRITIQUE] : termes absents : position du Patron (vaut 0,43 arbre, donc G11:B
+    # et R8:B jugés au hasard), palet annoncé (G6:A), texte mémorisé par R2:A. Piste : ajouter ces trois termes
+    # à evaluate_post_turn_state.
     """Evalue un clone en cours de tour en combinant l'issue attendue des machines encore en attente."""
     val = evaluate_post_turn_state(st)
     cfg = st.cfg
@@ -2901,6 +2999,8 @@ def simulate_turn_to_step5(
                     for s in seats_ord
                     if any(st.def_loc[s][i][0] == "MAIN" for i in (0, 1))
                 ]
+            # AUDIT [FACT-04 | DUPLICATION | MAJEUR] : copie de l'ordonnanceur de vague de play_game ;
+            # l'ouverture anticipée R4:A y est aussi réécrite. Piste : appeler la même fonction que le moteur.
             for tick in (1, 2, 3):
                 if not rem:
                     break
@@ -2965,6 +3065,9 @@ def simulate_turn_to_step5(
 class ExpertRolloutCoreAgent(AttentiveCoreAgent):
     """Excellente equipe (B3/B4) avec anticipation honnete d'1 tour sans fuite d'information."""
 
+    # AUDIT [BOT-17 | BIAIS-BOT | MINEUR] : B3 ne compare que 2 candidats sur 2 croyances, avec l'évaluateur
+    # faussé de BOT-01. Il gagne +1,3 à +2,2 pt sur B2 pour environ 16 fois plus de calcul ; les constantes
+    # recalées en rapportent autant (+2,4) sans calcul supplémentaire. Piste : recaler d'abord, élargir ensuite.
     n_samples: int = 2
     max_cands: int = 2
     cand_margin: float = 2.2

@@ -80,6 +80,9 @@ class CoreAgent(Protocol):
     def choose_nid_parcel(
         self, obs: PlayerObs, slot_idx: int, cells: tuple[tuple[int, int], ...]
     ) -> tuple[int, int]: ...
+    # AUDIT [DEAD-13 | CODE-MORT | MINEUR] : méthode du protocole jamais appelée par le moteur, qui passe
+    # toujours par choose_tile_effect ; seuls les bots s'en servent en interne. Piste : la retirer de CoreAgent
+    # et de RandomCoreAgent.
     def choose_gardien_effect(
         self, obs: PlayerObs, tile_id: str, options: tuple[tuple[Any, ...], ...]
     ) -> tuple[Any, ...]: ...
@@ -227,6 +230,10 @@ def check_and_trigger_mycelium_on_entry(
         verb_glisser_saut(st, r_num, 1, track=track)
 
 
+# AUDIT [FACT-01 | DUPLICATION | MAJEUR] : règle d'arrêt (verrou M1:A, barrages R4:B et R2:B) réécrite deux fois
+# dans bots/agents.py (_landing_raw_pos_ctx et _landing_on_tactic). Aucun désaccord mesuré sur 14 464
+# activations, mais chaque retouche doit être recopiée à la main. Piste : une fonction pure trajectoire(lecteur,
+# r, p, mt, case) dans engine/regles.py, appelée par le moteur et les bots.
 def verb_avancer(
     st: CoreState, rm: int, mt: int, steps: int, *, track: bool = True
 ) -> int:
@@ -245,6 +252,10 @@ def verb_avancer(
             break
         if rm in r4b_rays and st.defenders_on_cell(rm, nxt):
             break
+        # AUDIT [FID-04 | FIDELITE | MINEUR] : R2:B ne teste que la parcelle suivante (mach_pos == nxt). Quand
+        # la machine Altérée est sur la même parcelle que l'autre, celle-ci repart et la dépasse (Bulldozer
+        # 2 -> 4 reproduit), alors que le texte dit « ni la dépasser ». Piste : tester aussi mach_pos == cur
+        # avant la boucle, ou préciser le texte.
         if (
             r2b_active
             and not st.mach_retired[rm][other_mt]
@@ -266,6 +277,9 @@ def _reverse_pas2_r7a(
     st: CoreState, rm: int, mt: int, steps: int, *, track: bool = True
 ) -> tuple[int, bool]:
     cur = st.mach_pos[rm][mt]
+    # AUDIT [FID-05 | FIDELITE | MINEUR] : M1:A (« aucune machine ne peut quitter sa parcelle ») bloque ici le
+    # recul de R7:A, mais pas verb_reculer (Piège, Gardien, infiltré). Deux lectures du même verbe : arbitrer,
+    # puis appliquer la même règle aux deux fonctions.
     if cur <= 0 or _has_active_m1_verrou(st, rm, cur):
         return cur, False
     moved = False
@@ -493,6 +507,11 @@ def verb_glisser(st: CoreState, r_num: int, *, track: bool = True) -> bool:
     return False
 
 
+# AUDIT [BUG-02 | BOGUE | CRITIQUE] : glisser un Rêve défendu hors de sa propre résolution peut le placer sur
+# une case déjà traversée par l'Assaut : sa Clôture n'a plus lieu et ses Défenseurs (Tambour et Duel compris)
+# restent dessus au tour suivant. Mesuré : 26 parties sur 200 avec G12:C (54 pions bloqués), 28 sur 200 avec
+# R3:A + G12:C. Piste : clôturer aussitôt un Rêve défendu déplacé sur une case déjà passée, ou rendre ses pions
+# au Ménage (choix d'auteur).
 def verb_glisser_saut(
     st: CoreState, r_num: int, steps: int = 1, *, track: bool = True
 ) -> bool:
@@ -719,6 +738,9 @@ def _vider_parcelle(st: CoreState, r: int, p: int, *, track: bool = True) -> Non
         sl = st.slot_of_tile(f"M{m_num}")
         assert sl is not None
         verb_demonter(st, sl, track=track)
+    # AUDIT [DEAD-09 | CODE-MORT | MINEUR] : cinq blocs jamais atteints (Défenseurs, Souches couchées, Pièges,
+    # anneaux au sol, Duel simple) : le combat a déjà renvoyé ces pièces avant la Percée. Piste : les remplacer
+    # par un assert, pour qu'une régression se voie au lieu d'être réparée en silence.
     for s, d_i in st.defenders_on_cell(r, p):
         st.def_loc[s][d_i] = ("MAIN", 0, 0)
         _ops(st, 1, track=track)
@@ -851,6 +873,10 @@ def fire_trigger(
                 matches.append(
                     (cfg.peuple_prio(cfg.peuples[r_gov12]), 99, 12, r_gov12, sl12)
                 )
+    # AUDIT [FID-13 | FIDELITE | MINEUR] : contrat §1 : un même joueur ordonne librement ses propres effets
+    # simultanés. Ici deux Gardiens d'un même Gouverneur s'activent dans l'ordre de pose, et les Nids (Étape
+    # 4.A.3) dans l'ordre M1..M5. Piste : proposer l'ordre quand les effets interagissent, ou écrire « ordre de
+    # la piste » dans le livret des tuiles.
     matches.sort()
     for _pr, _ig, g_num, r_gov, sl in matches:
         if track:
@@ -884,6 +910,8 @@ def apply_final_repousse(st: CoreState, *, cause: str = CAUSE_TOUR_7) -> GameOve
                     ins_p = st.insectes[r][p - 1]
                     if ins_p > 0 and st.souches[r][p - 1] > 0:
                         verb_regenerer(st, r, p, ins_p, track=True)
+        # AUDIT [FACT-03 | DUPLICATION | MINEUR] : quotas de Repousse calculés trois fois (ici, choose_accalmie
+        # / ENRACINER_T7 et evaluate_post_turn_state). Piste : une méthode unique CoreState.quotas_repousse().
         quotas = [0] * cfg.n_players
         for sl, st_code in enumerate(st.slot_status):
             if st_code == STATUS_REPOUSSE:
@@ -1012,6 +1040,11 @@ def construct_single_slot(
     s_gov = cfg.seat_of(gov)
     if s_gov is None:
         return False
+    # AUDIT [BUG-03 | BOGUE | MAJEUR] : avec clear_frontier_builders=False (R5:B copié par G11:A pendant l'Étape
+    # 3), la tuile se bâtit alors que 2 bâtisseurs attendent dessus et ne sont pas rendus. Sur l'Iguane G5:A, 2
+    # pions restent au perchoir : AssertionError « Defenseur sur frontiere apres Etape 3 » et symétrie chirale
+    # rompue (2 paires sur 18 912, jusqu'à 4,55 pt). Piste : rendre les bâtisseurs présents quel que soit le
+    # mode de construction.
     builders = st.defenders_on_frontier(sl) if clear_frontier_builders else []
     entered = False
     if fam == FAMILLE_GARDIEN and cfg.nb_animaux >= 1:
@@ -1088,6 +1121,10 @@ def run_step3_constructions(
             ],
             key=lambda sl_i: cfg.frontier_slots[sl_i],
         )
+        # AUDIT [STAT-10 | STATISTIQUE | MINEUR] : le contrat (§4, Étape 3.1) décrit ici un vrai choix du
+        # Gouverneur, mais aucun record_pause ne le compte ; même oubli pour le Duel joint par R3:B. Les pauses
+        # BGA sont donc sous-estimées d'environ 0,16 par tour. Piste : record_pause(s_gov, 2) quand les deux
+        # tuiles partagent un accueil ou que le bandeau Entraide est occupé.
         if len(comp) == 2:
             s0, s1 = agent.choose_construction_order(
                 make_obs(st, s_gov, agent), ((comp[0], comp[1]), (comp[1], comp[0]))
@@ -1099,6 +1136,8 @@ def run_step3_constructions(
             construct_single_slot(
                 st, agent, sl, b_seats, clear_frontier_builders=True, track=track
             )
+    # AUDIT [BUG-03 | BOGUE | MAJEUR] : second verrou manquant : le perchoir est exempté de nettoyage même s'il
+    # porte 2 pions. Piste : garder un seul guetteur (le premier selon l'ordre universel) et rendre l'autre.
     for sl in range(2 * n):
         if st.is_active_perchoir_slot(sl):
             continue
@@ -1209,6 +1248,9 @@ def _resolve_reve_action_and_close(
 ) -> None:
     cfg = st.cfg
     tot_occ = st.reve_total_occupants(r_num)
+    # AUDIT [BUG-02 | BOGUE | CRITIQUE] : sortie anticipée sans Clôture : si le Rêve a quitté col_c (G12:C,
+    # G11:A, ou R3:A différé), Défenseurs, Piège, Insecte, Duel et Tambour restent posés sur lui. Piste :
+    # exécuter la Clôture systématique (contrat §4.B.1) même sans action.
     if tot_occ <= 0 or st.reve_col(r_num) != col_c:
         return
     tid_r = f"R{r_num}"
@@ -1217,6 +1259,8 @@ def _resolve_reve_action_and_close(
     s_gov = cfg.seat_of(SYNERGY_META[tid_r][1])
     assert s_gov is not None
 
+    # AUDIT [DEAD-02 | CODE-MORT | MINEUR] : variable calculée puis jetée par « _ = real_defs_r » en fin de
+    # fonction. Piste : supprimer les deux lignes.
     real_defs_r = list(st.defenders_on_reve_tile(r_num))
     r_seats = set(st.reve_all_occupant_seats(r_num))
     has_tamb = st.tambour_reve == r_num
@@ -1277,6 +1321,9 @@ def _resolve_reve_action_and_close(
                     st.metrics.record_pause(s_gov, len(act_m))
             verb_etouffer(st, rm, mt, track=track)
             so = cfg.seat_of("O")
+            # AUDIT [FID-10 | FIDELITE | MINEUR] : R9:C n'annonce l'Altération que pour son Défenseur unique
+            # (« si ce Défenseur appartient aux Entités ou aux Oiseaux ») ; ici un Oiseau altère aussi quand 2
+            # Défenseurs étouffent. Piste : exiger tot_occ == 1 pour la branche O, ou élargir le texte.
             alter_by_occ = (se is not None and se in r_seats) or (
                 eff_r == "R9_C_BRUME_HAUTES_BRANCHES"
                 and so is not None
@@ -1328,6 +1375,9 @@ def _resolve_reve_action_and_close(
                     gl = verb_glisser_saut(st, r_num, 2, track=track)
                 else:
                     gl = verb_glisser(st, r_num, track=track)
+                # AUDIT [FID-08 | FIDELITE | MINEUR] : R1:C (« ce Rêve ou un autre ») ne résonne pas quand le
+                # Tambour fait sortir R1 lui-même : la liste des Rêves actifs est lue après son Enracinement.
+                # Piste : calculer la résonance avant le Glissement.
                 if gl:
                     _trigger_r1c_resonance(st, agent, track=track)
 
@@ -1335,6 +1385,9 @@ def _resolve_reve_action_and_close(
         check_and_trigger_mycelium_on_entry(st, r_num, col_c, track=track)
 
     # Cloture systematique
+    # AUDIT [FID-07 | FIDELITE | MINEUR] : R3:B promet un déploiement « à sa Clôture », mais si R3 vient de
+    # s'Enraciner (case 1 ou Tambour) verb_demonter a déjà renvoyé ses Défenseurs en main : rem_defs est vide.
+    # Piste : mémoriser les Défenseurs avant le Glissement.
     rem_defs = st.defenders_on_reve_tile(r_num)
     if eff_r == "R3_B_LA_CHARGE_APRES_LE_SONGE" and rem_defs:
         r0, r1 = cfg.frontier_rays(sl_r)
@@ -1391,6 +1444,9 @@ def _resolve_reve_action_and_close(
         _ops(st, 1, track=track)
 
     _ = real_defs_r
+    # AUDIT [FID-14 | FIDELITE | MINEUR] : quand R3:A différé n'a pas agi (jeton étreint par G9:A encore sur sa
+    # case), la Clôture déclenche tout de même Entraide. Piste : confirmer que la Clôture sans action allume le
+    # bandeau, sinon conditionner l'appel.
     if tot_occ >= 2 and len(r_seats) >= 2:
         fire_trigger(st, agent, TRIG_ENTRAIDE, involved_seats=r_seats, track=track)
 
@@ -1536,6 +1592,9 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
             sl_m = st.slot_of_tile(tid_m)
             assert sl_m is not None
             defn_m = get_tile_effect(cfg.tile_spec(tid_m).effect_kind)
+            # AUDIT [FACT-06 | DUPLICATION | MINEUR] : les 3 cases d'Éclosion (Nid, vers la bordure, vers le
+            # cœur) sont recalculées cinq fois (ici, engine/tiles.py et M2:B, M4:A, M5:B dans
+            # engine/effects_v9.py). Piste : une méthode CoreState.cases_eclosion(r, p).
             if not defn_m.replaces_base_eclosion and st.essaim_reserve > 0:
                 d_cells: list[tuple[int, int]] = [(nr, np)]
                 pb = st.next_boisee_vers_bordure(nr, np)
@@ -1689,6 +1748,10 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                 elif tac == TAC_AU_LOIN:
                     verb_avancer(st, rm, mt, 2, track=track)
 
+            # AUDIT [PERF-07 | PERFORMANCE | MINEUR] : fermeture recréée à chaque activation de machine alors
+            # qu'elle ne sert qu'à R7:A. Même famille : emplacements en tuples de chaînes, ordered_seats()
+            # retrié et slot_of_tile() rebalayé à chaque appel. Mis en cache ensemble : x1,00 à x1,03 seulement.
+            # À traiter pour la lisibilité, pas pour la vitesse.
             def _finish_r7a(
                 _moved: bool = r7a_moved,
                 _rm: int = rm,
@@ -1707,6 +1770,9 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                     )
 
             p_cur = st.mach_pos[rm][mt]
+            # AUDIT [FID-15 | FIDELITE | MINEUR] : priorité codée au Pas 3 : anneau au sol (G10:A), Guêpier
+            # (M3:A), Piège, reflet (R8:A), fosse (M2:A). Aucun texte ne la fixe, alors que l'ordre change la
+            # pièce dépensée. Piste : l'écrire dans le livret des tuiles.
             if st.ground_alt[rm][p_cur - 1] > 0:
                 st.ground_alt[rm][p_cur - 1] -= 1
                 if st.ground_alt[rm][p_cur - 1] == 0:
@@ -1768,6 +1834,10 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                 else (max(1, base_s - 1) if tac == TAC_AU_LOIN else base_s)
             )
             teju_delta = 0
+            # AUDIT [FID-06 | FIDELITE | MINEUR] : l'Insecte de G14:A reste en place si la prochaine machine
+            # activée est Altérée ou arrêtée avant le combat, alors que le texte le rend à « la prochaine
+            # machine qui s'active sur cette case ». Piste : arbitrer, puis consommer au Pas 1 si le texte est
+            # confirmé.
             if st.track_bug_teju[col_c - 1] > 0:
                 st.track_bug_teju[col_c - 1] -= 1
                 st.essaim_reserve += 1
@@ -1935,6 +2005,10 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                 verb_etouffer(st, rm, mt, track=track)
             _finish_r7a()
 
+        # AUDIT [BUG-04 | BOGUE | MAJEUR] : l'Entraide déclenchée par cette Clôture différée arrive après la
+        # boucle des machines de la case. G6:B ou G4:A peuvent alors ramener un jeton sur col_c : il n'est
+        # jamais activé et reste sur la piste au tour suivant. Piste : rejouer la boucle while après la Clôture,
+        # ou interdire col_c comme destination (voir _h_g6b et _h_g4a).
         if deferred_r3a > 0:
             _resolve_reve_action_and_close(
                 st,
@@ -2000,6 +2074,10 @@ def run_accalmie(st: CoreState, agent: CoreAgent, *, track: bool = True) -> None
         ch = planned.get(s)
         if ch is None or ch[0] in ("PASSER", "INFILTRER_SABOTAGE"):
             continue
+        # AUDIT [BUG-05 | BOGUE | MAJEUR] : après un conflit, le bot peut rechoisir INFILTRER_SABOTAGE, mais
+        # aucune branche ci-dessous ne l'exécute : l'action est perdue en silence (15 fois en 14 parties sur
+        # 400, y compris sur le Cœur étalon). Piste : ajouter la branche, ou retirer l'option de cur_opts si la
+        # règle l'interdit au second choix.
         cur_opts = list_accalmie_options(st, s)
         if ch not in cur_opts:
             if len(cur_opts) <= 1:
@@ -2071,6 +2149,10 @@ def run_ultimate_accalmie_t7(
             verb_enraciner(st, sl_a, track=track)
 
 
+# AUDIT [REF-01 | REFERENTIEL | MAJEUR] : boucle monolithique : la position dans le tour (vague, case, machine)
+# n'est pas dans CoreState, donc clone() ne permet pas de bifurquer en cours d'Étape 2 ou 4. Piste : découper en
+# phases reprenables (menace, pose, construction, assaut, accalmie, bilan) ; un pilote par phases écrit hors
+# dépôt redonne 300 parties sur 300 à l'identique.
 def play_game(
     st: CoreState, agent: CoreAgent, *, check_invariants: bool = True
 ) -> GameOver:
@@ -2120,6 +2202,9 @@ def play_game(
             else:
                 p_code = cfg.peuples[s]
                 p_id = PEUPLE_TO_ID[p_code]
+                # AUDIT [STAT-06 | STATISTIQUE | MAJEUR] : le dé est attaché au siège et non au jeton pioché :
+                # dès qu'une tuile change l'ordre du sac, les mêmes dés tombent sur d'autres machines et
+                # l'appariement se perd. Piste : indexer le tirage par (tour, jeton). Voir return_to_bag.
                 st.hand_d1[s] = roll_d6(
                     cfg.exp_seed, cfg.rep_id, SRC_DICE, st.tour, p_id, 0
                 )
@@ -2171,11 +2256,19 @@ def play_game(
                             )
                 else:
                     rem = list(active)
+                    # AUDIT [FACT-04 | DUPLICATION | MAJEUR] : ordonnanceur de vague recopié dans bots/agents.py
+                    # (simulate_turn_to_step5). Piste : extraire jouer_vague(st, agent, ...) et l'appeler des
+                    # deux côtés.
                     for tick in (1, 2, 3):
                         if not rem:
                             break
                         ready: list[tuple[int, int, int, int]] = []
                         for s in rem:
+                            # AUDIT [PERF-02 | PERFORMANCE | MAJEUR] : cet appel évalue toute la pose une
+                            # première fois pour chaque siège, puis le choix recommence : plus du quart du temps
+                            # de B2, pour une force égale à un ordre fixe (+1,81 contre +1,78 pt face à la pose
+                            # simultanée). Piste : ordre fixe ou urgence en O(1) ; gain mesuré x1,38 sous
+                            # CPython, x1,35 sous PyPy.
                             tk, urg = agent.seat_wave_priority(
                                 make_obs(st, s, agent), is_wave1=is_w1
                             )
@@ -2276,6 +2369,9 @@ def play_game(
             st.post_early_victory = True
 
         # 5.3 Menage
+        # AUDIT [BUG-02 | BOGUE | CRITIQUE] : le Ménage ne rend ni les pions « REVE », ni duel_on_reve, ni
+        # tambour_reve : un Rêve oublié par l'Assaut garde ses occupants. Piste : les libérer ici et l'ajouter à
+        # audit_invariants (TEST-01).
         for s in range(n):
             for d_i in (0, 1):
                 loc = st.def_loc[s][d_i]
@@ -2328,6 +2424,8 @@ def play_game(
         st.tour += 1
         if check_invariants:
             assert st.audit_invariants() == []
+    # AUDIT [DEAD-01 | CODE-MORT | MINEUR] : ligne inatteignable (la boucle while True ne sort que par return).
+    # Piste : supprimer.
     _ = resolve_tile_choice
 
 
