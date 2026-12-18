@@ -1,7 +1,7 @@
 # État d'avancement — `amazonia-sim-lab`
 
-- **Statut courant :** `ETAPE5_PASSE_4B_PRET_POUR_TIR_VM`
-- **Date :** 17 décembre 2026
+- **Statut courant :** `ETAPE5_PASSE_4C_CATALOGUE_SCELLE_PRET_POUR_TIR_VM`
+- **Date :** 18 décembre 2026
 - **Branche :** `main`
 
 ## Jalons scellés
@@ -15,9 +15,12 @@
    - Correctif d'invariance stricte de localité hors table sur 3J/4J/5J dans `bots/agents.py`.
    - Pipeline `campaigns/passe_4b.py` + `./scripts/run_passe_4b_vm.sh` (scan dédupliqué exact des **768 catalogues** du panel réouvert 21 + 9, sélection par `J` des **3 catalogues finalistes contrastés** et certification multi-doctrines / 4 difficultés).
    - Comparateur des 3 Catalogues Complets intégré dans l'Onglet 1 du Studio (`docs/` + `scripts/build_studio_v9.py`) avec bouton `Charger le cadre 4B (21 ★ + 9 ouvertes)`.
+5. **Passe 4C — Catalogue Scellé V9 & Vérification Complète pré-Temps 5 (`9.4c-scelle`) :**
+   - Contrat officiel `contracts/catalog_scelle_v9.json` (**30 tuiles**, **14 Twists**, **16 Briques**, **5 lois continues**, arbitrages d'auteur `M1:C` & `M4:A`) et Fichier-Pont `docs/sources_v9/fichier_pont_temps_4c_verif_catalogue_scelle.md`.
+   - Campagne `campaigns/verif_catalogue_scelle.py` + `./scripts/run_verif_catalogue_vm.sh` (4 difficultés, 20 tables 3J, échelle B0..B4 / C1..C4 / doctrines S1..S6, horlogerie Temps 5 & bilan Souches/Flèches par Peuple, ablation Leave-One-Out des 30 tuiles).
+   - Mise à jour Studio (`scripts/build_studio_v9.py`, `docs/`) : exposition de `sealed_catalog_v9` & `verif_catalogue_scelle`, boutons `Charger le Catalogue Scellé V9 (30 ★)` (Onglets 1 & 3) et encart vert forêt `Catalogue Scellé V9 — Bilan de Vérification Complet`.
 
 ## Commande de tir complet sur `amazonia-vm` (PyPy 3.11)
 ```bash
-git pull --ff-only origin main && ./scripts/run_passe_4b_vm.sh
+git pull --ff-only origin main && ./scripts/run_verif_catalogue_vm.sh
 ```
-

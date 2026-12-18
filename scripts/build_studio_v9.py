@@ -584,6 +584,15 @@ def compute_tile_editorial(
     return pile, advice, contrast_pt
 
 
+def _load_optional_sealed_catalog(sealed_path: Path) -> dict[str, Any] | None:
+    if not sealed_path.is_file():
+        return None
+    raw = json.loads(sealed_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or not isinstance(raw.get("tiles"), dict):
+        return None
+    return dict(raw)
+
+
 def _load_optional_studio_metrics(
     metrics_path: Path,
 ) -> tuple[
@@ -593,12 +602,13 @@ def _load_optional_studio_metrics(
     dict[str, Any] | None,
     list[dict[str, Any]],
     dict[str, Any] | None,
+    dict[str, Any] | None,
 ]:
     if not metrics_path.is_file():
-        return {}, {}, None, None, [], None
+        return {}, {}, None, None, [], None, None
     raw = json.loads(metrics_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
-        return {}, {}, None, None, [], None
+        return {}, {}, None, None, [], None, None
     profiles = (
         dict(raw["profiles"]) if isinstance(raw.get("profiles"), dict) else dict(raw)
     )
@@ -615,15 +625,27 @@ def _load_optional_studio_metrics(
     top_syn_out = list(top_syn) if isinstance(top_syn, list) else []
     cat_4b = raw.get("catalogs_4b")
     cat_4b_out = dict(cat_4b) if isinstance(cat_4b, dict) else None
-    return profiles, frontiers, summary_out, exp_out, top_syn_out, cat_4b_out
+    verif_sc = raw.get("verif_catalogue_scelle")
+    verif_sc_out = dict(verif_sc) if isinstance(verif_sc, dict) else None
+    return (
+        profiles,
+        frontiers,
+        summary_out,
+        exp_out,
+        top_syn_out,
+        cat_4b_out,
+        verif_sc_out,
+    )
 
 
 def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
     catalog_path = root / "contracts" / "tiles_candidates_v9.json"
+    sealed_path = root / "contracts" / "catalog_scelle_v9.json"
     livret_path = root / "docs" / "sources_v9" / "livret_regles_coeur.md"
     metrics_path = root / "data" / "studio_metrics_v9.json"
 
     catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    sealed_catalog_v9 = _load_optional_sealed_catalog(sealed_path)
     livret_md = livret_path.read_text(encoding="utf-8").replace("\r\n", "\n")
     (
         metrics_by_key,
@@ -632,6 +654,7 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         experience_summary,
         top_synergies_any_frontier,
         catalogs_4b,
+        verif_catalogue_scelle,
     ) = _load_optional_studio_metrics(metrics_path)
 
     catalog_lookup: dict[str, tuple[str, str]] = {
@@ -722,6 +745,8 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         "experience_summary": experience_summary,
         "top_synergies_any_frontier": top_synergies_any_frontier,
         "catalogs_4b": catalogs_4b,
+        "sealed_catalog_v9": sealed_catalog_v9,
+        "verif_catalogue_scelle": verif_catalogue_scelle,
         "order_families": list(ORDER_FAMILIES),
         "peuples_meta": PEUPLES_META,
         "matrice_paires": MATRICE_PAIRES,

@@ -354,7 +354,9 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
         "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
         "docs/sources_v9/fichier_pont_temps_4a_studio_trancher.md",
         "docs/sources_v9/fichier_pont_temps_4b_selection_catalogues.md",
+        "docs/sources_v9/fichier_pont_temps_4c_verif_catalogue_scelle.md",
         "scripts/run_passe_4b_vm.sh",
+        "scripts/run_verif_catalogue_vm.sh",
     ):
         b = (ROOT / rel).read_bytes()
         assert not b.startswith(b"\xef\xbb\xbf"), f"BOM UTF-8 interdit : {rel}"
@@ -363,6 +365,7 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
     import os
 
     assert os.access(ROOT / "scripts" / "run_passe_4b_vm.sh", os.X_OK)
+    assert os.access(ROOT / "scripts" / "run_verif_catalogue_vm.sh", os.X_OK)
 
     for rel_web in ("docs/index.html", "docs/studio_v9.css", "docs/studio_v9.js"):
         txt = (ROOT / rel_web).read_text(encoding="utf-8")
@@ -373,11 +376,15 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
     idx_txt = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
     assert "trancher-catalogs-4b" in idx_txt
     assert "tr-load-4b-frame-btn" in idx_txt
+    assert "tr-load-sealed-btn" in idx_txt
+    assert "sim-load-sealed-btn" in idx_txt
 
     js_txt = (ROOT / "docs" / "studio_v9.js").read_text(encoding="utf-8")
     assert "MENAGE" in js_txt
     assert "renderTrancherCatalogs4B" in js_txt
     assert "applyPasse4BFrame" in js_txt
+    assert "applySealedCatalogV9" in js_txt
+    assert "verif-scelle-banner" in js_txt
     m_cat = re.search(
         r"function renderTrancherCatalogs4B\(\).*?function renderTrancher\(\)",
         js_txt,
@@ -387,6 +394,153 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
     comp_src = m_cat.group(0)
     for bad_acronym in ("TVE", "CVaR20", "VLP"):
         assert bad_acronym not in comp_src
+
+
+def test_sealed_catalog_v9_and_optional_studio_payload() -> None:
+    sealed_path = ROOT / "contracts" / "catalog_scelle_v9.json"
+    raw_bytes = sealed_path.read_bytes()
+    assert not raw_bytes.startswith(b"\xef\xbb\xbf")
+    assert b"\r" not in raw_bytes
+    sealed_obj = json.loads(raw_bytes.decode("utf-8"))
+    assert sealed_obj["schema_version"] == "9.4c-scelle"
+    sealed_tiles = sealed_obj["tiles"]
+    assert isinstance(sealed_tiles, dict) and len(sealed_tiles) == 30
+
+    cand = json.loads(
+        (ROOT / "contracts" / "tiles_candidates_v9.json").read_text(encoding="utf-8")
+    )
+    by_id = {t["tile_id"]: t for t in cand["tiles"]}
+    assert set(sealed_tiles.keys()) == set(by_id.keys())
+    tw, br, cont = 0, 0, 0
+    for tid, pid in sealed_tiles.items():
+        pr = next(p for p in by_id[tid]["profiles"] if p["profile_id"] == pid)
+        if pr["nature"] == "TWIST":
+            tw += 1
+        else:
+            br += 1
+        if pr["is_continuous"]:
+            cont += 1
+    assert tw == 14 and br == 16 and cont == 5
+
+    # build_studio_payload fonctionne sans catalog_scelle_v9.json ni verif_catalogue_scelle
+    with tempfile.TemporaryDirectory() as td_min:
+        r_min = Path(td_min)
+        (r_min / "contracts").mkdir(parents=True)
+        (r_min / "docs" / "sources_v9").mkdir(parents=True)
+        (r_min / "contracts" / "tiles_candidates_v9.json").write_text(
+            (ROOT / "contracts" / "tiles_candidates_v9.json").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (r_min / "docs" / "sources_v9" / "livret_regles_coeur.md").write_text(
+            "# Livret\n", encoding="utf-8"
+        )
+        pl_min = build_studio_payload(r_min)
+        assert pl_min["sealed_catalog_v9"] is None
+        assert pl_min["verif_catalogue_scelle"] is None
+
+    # build_studio_payload fonctionne avec catalog_scelle_v9.json et verif_catalogue_scelle
+    with tempfile.TemporaryDirectory() as td_full:
+        r_full = Path(td_full)
+        (r_full / "contracts").mkdir(parents=True)
+        (r_full / "docs" / "sources_v9").mkdir(parents=True)
+        (r_full / "data").mkdir(parents=True)
+        (r_full / "contracts" / "tiles_candidates_v9.json").write_text(
+            (ROOT / "contracts" / "tiles_candidates_v9.json").read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (r_full / "contracts" / "catalog_scelle_v9.json").write_text(
+            sealed_path.read_text(encoding="utf-8"),
+            encoding="utf-8",
+        )
+        (r_full / "docs" / "sources_v9" / "livret_regles_coeur.md").write_text(
+            "# Livret\n", encoding="utf-8"
+        )
+        (r_full / "data" / "studio_metrics_v9.json").write_text(
+            json.dumps(
+                {
+                    "profiles": {},
+                    "frontiers": {},
+                    "verif_catalogue_scelle": {
+                        "schema_version": "9.4c-scelle",
+                        "fast_mode": True,
+                        "difficulties": {"NORMAL": {"mean_ed_pct": 60.0}},
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        pl_full = build_studio_payload(r_full)
+        assert pl_full["sealed_catalog_v9"] is not None
+        assert len(pl_full["sealed_catalog_v9"]["tiles"]) == 30
+        assert pl_full["verif_catalogue_scelle"] is not None
+        assert pl_full["verif_catalogue_scelle"]["schema_version"] == "9.4c-scelle"
+
+
+def test_verif_stepwise_driver_matches_play_game_exactly() -> None:
+    from bots import AttentiveCoreAgent
+    from campaigns.verif_catalogue_scelle import (
+        load_sealed_catalog_v9,
+        play_game_stepwise,
+    )
+    from engine import build_candidate_catalog, play_game
+
+    sealed_map = load_sealed_catalog_v9(ROOT)["tiles"]
+    cat = build_candidate_catalog(sealed_map)
+    cont_tids = frozenset({"R2", "M1", "M2", "M3", "R10"})
+
+    # Inclut 3J avec R6:A + I (N3-EOI), 3J avec victoire anticipee (N3-MOI), 4J, 5J, 6J
+    sample_pair_ids = (16, 19, 32, 79, 138)
+    by_pair = {
+        a.pair_id: a for a in ALL_394_ORIENTED_ASSISES if a.orientation == "DIRECT"
+    }
+    for pid in sample_pair_ids:
+        a = by_pair[pid]
+        for cont_early in (True, False):
+            cfg1 = CoreConfig(
+                n_players=a.n_players,
+                peuples=a.peuples,
+                exp_seed=20261218,
+                rep_id=pid * 100,
+                difficulty="NORMAL",
+                etalon=True,
+                continue_after_early_victory=cont_early,
+                custom_catalog=cat,
+            )
+            cfg2 = CoreConfig(
+                n_players=a.n_players,
+                peuples=a.peuples,
+                exp_seed=20261218,
+                rep_id=pid * 100,
+                difficulty="NORMAL",
+                etalon=True,
+                continue_after_early_victory=cont_early,
+                custom_catalog=cat,
+            )
+            st1 = CoreState(cfg1)
+            st2 = CoreState(cfg2)
+            go1 = play_game(st1, AttentiveCoreAgent(), check_invariants=True)
+            go2, ed_rep = play_game_stepwise(
+                st2,
+                AttentiveCoreAgent(),
+                check_invariants=True,
+                continuous_tids=cont_tids,
+            )
+            assert go1 == go2, (a.key, cont_early)
+            assert st1.metrics == st2.metrics, (a.key, cont_early)
+            assert st1.arbres == st2.arbres, (a.key, cont_early)
+            assert st1.souches == st2.souches, (a.key, cont_early)
+            assert 0 <= int(ed_rep["max_cont_active"]) <= 3
+            for r in range(a.n_players):
+                assert (
+                    int(ed_rep["arbres_convertis"][r])
+                    + int(ed_rep["fleches_perdues"][r])
+                    == int(ed_rep["fleches_quota"][r])
+                )
+                assert (
+                    int(ed_rep["arbres_convertis"][r])
+                    + int(ed_rep["souches_orphelines"][r])
+                    == int(ed_rep["souches_dispo"][r])
+                )
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js non disponible")

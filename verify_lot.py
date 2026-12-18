@@ -231,10 +231,45 @@ def verify_studio_catalog_and_bundle() -> None:
         raise RuntimeError(
             f"Enregistrement des 74 profils incomplet : total={len(expected_keys)}, manquants={missing_keys}"
         )
+    sealed_path = ROOT / "contracts" / "catalog_scelle_v9.json"
+    sealed_bytes = sealed_path.read_bytes()
+    if sealed_bytes.startswith(b"\xef\xbb\xbf") or b"\r" in sealed_bytes:
+        raise RuntimeError(f"Encodage invalide (BOM ou CRLF) dans {sealed_path}")
+    sealed_obj = json.loads(sealed_bytes.decode("utf-8"))
+    if sealed_obj.get("schema_version") != "9.4c-scelle":
+        raise RuntimeError(f"schema_version invalide dans {sealed_path}")
+    sealed_tiles = sealed_obj.get("tiles")
+    if not isinstance(sealed_tiles, dict) or set(sealed_tiles.keys()) != set(
+        tiles_by_id.keys()
+    ):
+        raise RuntimeError("Attendu exactement 30 tuiles SSOT dans catalog_scelle_v9.json")
+    s_twists = 0
+    s_briques = 0
+    s_cont = 0
+    for s_tid, s_pid in sealed_tiles.items():
+        pr_match = [
+            p for p in tiles_by_id[s_tid]["profiles"] if p["profile_id"] == s_pid
+        ]
+        if len(pr_match) != 1:
+            raise RuntimeError(
+                f"Profil invalide dans catalog_scelle_v9.json : {s_tid}:{s_pid}"
+            )
+        if pr_match[0]["nature"] == "TWIST":
+            s_twists += 1
+        else:
+            s_briques += 1
+        if bool(pr_match[0]["is_continuous"]):
+            s_cont += 1
+    if s_twists != 14 or s_briques != 16 or s_cont != 5:
+        raise RuntimeError(
+            f"Bilan catalog_scelle_v9 invalide : twists={s_twists}, briques={s_briques}, continus={s_cont}"
+        )
+
     for vm_rel in (
         "scripts/run_scanner_3b_vm.sh",
         "scripts/run_passe_3ter_vm.sh",
         "scripts/run_passe_4b_vm.sh",
+        "scripts/run_verif_catalogue_vm.sh",
     ):
         vm_script = ROOT / vm_rel
         if not vm_script.is_file() or not os.access(vm_script, os.X_OK):
@@ -248,9 +283,11 @@ def verify_studio_catalog_and_bundle() -> None:
         "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
         "docs/sources_v9/fichier_pont_temps_4a_studio_trancher.md",
         "docs/sources_v9/fichier_pont_temps_4b_selection_catalogues.md",
+        "docs/sources_v9/fichier_pont_temps_4c_verif_catalogue_scelle.md",
         "scripts/run_scanner_3b_vm.sh",
         "scripts/run_passe_3ter_vm.sh",
         "scripts/run_passe_4b_vm.sh",
+        "scripts/run_verif_catalogue_vm.sh",
     ):
         b = (ROOT / rel).read_bytes()
         if b.startswith(b"\xef\xbb\xbf") or b"\r" in b:
