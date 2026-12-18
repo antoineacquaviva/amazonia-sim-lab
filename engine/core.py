@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from engine.assises import (
+    ANIMAUX_SAUVAGES,
     FAMILLE_CROISSANCE,
     FAMILLE_GARDIEN,
     FAMILLE_REVE,
@@ -36,6 +37,9 @@ from engine.state import (
     CAUSE_TOUR_7,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
+    SOCLE_GARDE,
+    SOCLE_RENFORT,
+    SOCLE_RIPOSTE,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIVE,
     STATUS_REPOUSSE,
@@ -319,7 +323,7 @@ def verb_reculer(
     _credit_matamata_bypass(st, rm, orig_p, dst, track=track)
     st.mach_pos[rm][mt] = dst
     _ops(st, 1, track=track)
-    if not from_gardien:
+    if not from_gardien and not st.cfg.is_95a:
         fire_trigger(
             st,
             agent,
@@ -503,6 +507,8 @@ def verb_enraciner(st: CoreState, slot_idx: int, *, track: bool = True) -> None:
 
 
 def verb_glisser(st: CoreState, r_num: int, *, track: bool = True) -> bool:
+    if st.cfg.is_95a:
+        return verb_glisser_saut(st, r_num, 1, track=track)
     col_c = st.reve_col(r_num)
     if col_c is None:
         return False
@@ -566,6 +572,9 @@ def verb_regenerer(
     st.souches[r][p - 1] -= k
     st.arbres[r][p - 1] += k
     _ops(st, k, track=track)
+    if st.duel_cuirasse_pos == (r, p) and st.souches[r][p - 1] == 0:
+        st.duel_cuirasse_pos = None
+        _ops(st, 1, track=track)
     excess = st.protected_souches_count(r, p) - st.souches[r][p - 1]
     if excess > 0:
         for s in st.cfg.ordered_seats():
@@ -773,6 +782,7 @@ def _vider_parcelle(st: CoreState, r: int, p: int, *, track: bool = True) -> Non
     assert st.pieges[r][p - 1] == 0
     assert st.ground_alt[r][p - 1] == 0
     assert st.duel_pos != (r, p)
+    assert st.duel_cuirasse_pos != (r, p)
     if st.duel_bridged is not None:
         br0, br1, bp = st.duel_bridged
         if p == bp and r in (br0, br1):
@@ -840,10 +850,12 @@ def fire_trigger(
     trig_code: int,
     *,
     target_ray: int | None = None,
+    target_rays: set[int] | None = None,
     involved_seats: set[int] | None = None,
     trigger_machine: tuple[int, int] | None = None,
     trigger_origin_parcel: int = 0,
     parade_excess: int = 0,
+    just_etouffed: bool = False,
     track: bool = True,
 ) -> None:
     cfg = st.cfg
@@ -852,6 +864,45 @@ def fire_trigger(
     if track:
         st.metrics.trigger_events_by_type[trig_code - 1] += 1
     matches: list[tuple[int, int, int, int, int]] = []
+    if cfg.is_95a:
+        for idx_g, g_num in enumerate(st.gardiens_by_trig[trig_code - 1]):
+            tid = f"G{g_num}"
+            sl = st.slot_of_tile(tid)
+            if sl is None:
+                continue
+            r_gov, r_part = cfg.frontier_rays(sl)
+            ok_gr = trig_code in (SOCLE_GARDE, SOCLE_RIPOSTE) and target_ray in (
+                r_gov,
+                r_part,
+            )
+            ok_ren = (
+                trig_code == SOCLE_RENFORT
+                and target_rays is not None
+                and bool({r_gov, r_part} & target_rays)
+            )
+            if ok_gr or ok_ren:
+                # Tri canonique invariant chiralement : priorite Peuple gouverneur puis numero tuile
+                matches.append(
+                    (cfg.peuple_prio(cfg.peuples[r_gov]), g_num, g_num, r_gov, sl)
+                )
+        matches.sort()
+        for _pr, _gn_k, g_num, r_gov, sl in matches:
+            if track:
+                st.metrics.gardien_acts += 1
+                st.metrics.gardien_acts_by_trig[trig_code - 1] += 1
+            ctx = TileContext(
+                slot_idx=sl,
+                tile_id=f"G{g_num}",
+                gouverneur_seat=r_gov,
+                window=WINDOW_GARDIEN,
+                trigger_code=trig_code,
+                trigger_machine=trigger_machine,
+                trigger_origin_parcel=trigger_origin_parcel,
+                parade_excess=parade_excess,
+                just_etouffed=just_etouffed,
+            )
+            dispatch_tile_window(st, agent, ctx, track=track)
+        return
     for idx_g, g_num in enumerate(st.gardiens_by_trig[trig_code - 1]):
         tid = f"G{g_num}"
         sl = st.slot_of_tile(tid)
@@ -902,39 +953,109 @@ def fire_trigger(
         dispatch_tile_window(st, agent, ctx, track=track)
 
 
+def _restaurer_arbres_rayon(
+    st: CoreState,
+    r: int,
+    count: int,
+    *,
+    count_stumps_as_palets: bool,
+    track: bool = True,
+) -> int:
+    if count <= 0 or st.is_ray_empty(r):
+        return 0
+    rem = count
+    restored = 0
+    cfg = st.cfg
+    if not count_stumps_as_palets:
+        for p in range(cfg.p_max, 0, -1):
+            if rem <= 0:
+                break
+            if st.souches[r][p - 1] > 0:
+                reg = verb_regenerer(st, r, p, rem, track=track)
+                rem -= reg
+                restored += reg
+    for p in range(cfg.p_max, 0, -1):
+        if rem <= 0:
+            break
+        cap = cfg.dotation[p - 1] - st.arbres[r][p - 1] - st.souches[r][p - 1]
+        if cap > 0:
+            k = min(rem, cap)
+            st.arbres[r][p - 1] += k
+            _ops(st, k, track=track)
+            rem -= k
+            restored += k
+    return restored
+
+
 def apply_final_repousse(
     st: CoreState, *, cause: str = CAUSE_TOUR_7, track: bool = True
 ) -> GameOver:
     cfg = st.cfg
     if not st.repousse_applied:
         st.etape = 5
-        sl_r6 = st.slot_of_tile("R6")
-        if (
-            sl_r6 is not None
-            and st.slot_status[sl_r6] in (STATUS_ACTIVE, STATUS_REPOUSSE)
-            and cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS"
-        ):
-            for r in cfg.ordered_seats():
-                rem_ins = sum(st.insectes[r])
-                if rem_ins <= 0:
-                    continue
-                for p in range(cfg.p_max, 0, -1):
-                    if rem_ins <= 0:
-                        break
-                    if st.souches[r][p - 1] > 0:
-                        reg = verb_regenerer(st, r, p, rem_ins, track=track)
-                        rem_ins -= reg
-                        if reg > 0 and track:
+        if cfg.is_95a:
+            sl_r6 = st.slot_of_tile("R6")
+            if (
+                sl_r6 is not None
+                and st.slot_status[sl_r6] in (STATUS_ACTIVE, STATUS_REPOUSSE)
+                and cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS"
+            ):
+                for r in cfg.ordered_seats():
+                    if not st.is_ray_empty(r) and sum(st.insectes[r]) >= 1:
+                        got = _restaurer_arbres_rayon(
+                            st,
+                            r,
+                            1,
+                            count_stumps_as_palets=cfg.stumps_count_as_points,
+                            track=track,
+                        )
+                        if got > 0 and track:
                             st.metrics.record_tile_material("R6", st.tour)
-        quotas = quotas_repousse(st)
-        for r in range(cfg.n_players):
-            rem = quotas[r]
-            for p in range(cfg.p_max, 0, -1):
-                if rem <= 0:
-                    break
-                rem -= verb_regenerer(st, r, p, rem, track=track)
-        st.repousse_applied = True
-    tot = st.total_arbres() + st.active_or_rooted_tapir_stumps()
+            quotas = quotas_repousse(st)
+            for r in range(cfg.n_players):
+                _restaurer_arbres_rayon(
+                    st,
+                    r,
+                    quotas[r],
+                    count_stumps_as_palets=cfg.stumps_count_as_points,
+                    track=track,
+                )
+            st.repousse_applied = True
+        else:
+            sl_r6 = st.slot_of_tile("R6")
+            if (
+                sl_r6 is not None
+                and st.slot_status[sl_r6] in (STATUS_ACTIVE, STATUS_REPOUSSE)
+                and cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS"
+            ):
+                for r in cfg.ordered_seats():
+                    rem_ins = sum(st.insectes[r])
+                    if rem_ins <= 0:
+                        continue
+                    for p in range(cfg.p_max, 0, -1):
+                        if rem_ins <= 0:
+                            break
+                        if st.souches[r][p - 1] > 0:
+                            reg = verb_regenerer(st, r, p, rem_ins, track=track)
+                            rem_ins -= reg
+                            if reg > 0 and track:
+                                st.metrics.record_tile_material("R6", st.tour)
+            quotas = quotas_repousse(st)
+            for r in range(cfg.n_players):
+                rem = quotas[r]
+                for p in range(cfg.p_max, 0, -1):
+                    if rem <= 0:
+                        break
+                    rem -= verb_regenerer(st, r, p, rem, track=track)
+            st.repousse_applied = True
+    if cfg.is_95a:
+        tot = (
+            st.total_arbres() + st.total_souches()
+            if cfg.stumps_count_as_points
+            else st.total_arbres()
+        )
+    else:
+        tot = st.total_arbres() + st.active_or_rooted_tapir_stumps()
     return GameOver(st.tour, cause, tot, tot / float(cfg.total_init_trees))
 
 
@@ -992,48 +1113,112 @@ def place_wave_pawn(
         elif (
             peuple == "H"
             and st.tambour_reve == 0
+            and (
+                not st.cfg.is_95a
+                or (
+                    st.reve_total_occupants(rn) == 1
+                    and st.reve_capacity(rn) >= 2
+                )
+            )
             and agent.choose_tambour(make_obs(st, seat, agent), rn)
         ):
             st.tambour_reve = rn
             _ops(st, 1, track=track)
 
 
+def _apply_harpie_discard(st: CoreState, discarded_d: int, *, track: bool = True) -> None:
+    sl_g4 = st.slot_of_tile("G4")
+    if (
+        discarded_d > 0
+        and sl_g4 is not None
+        and st.slot_status[sl_g4] == STATUS_ACTIVE
+        and st.cfg.tile_spec("G4").effect_kind == "G4_A_SERRE_DU_SECOND_DE"
+    ):
+        st.harpie_die = discarded_d
+        _ops(st, 1, track=track)
+        if track:
+            st.metrics.record_tile_material("G4", st.tour)
+
+
+def _resolve_oiseau_die_choice(
+    st: CoreState,
+    agent: CoreAgent,
+    *,
+    obs_state: CoreState | None = None,
+    defer_harpie: bool = False,
+    track: bool = True,
+) -> None:
+    so = st.cfg.seat_of("O")
+    if so is None:
+        return
+    co, d1o, d2o = st.hand_card[so], st.hand_d1[so], st.hand_d2[so]
+    if not ((1 <= co <= 12 or co == CARD_TILE_G8) and d1o > 0 and d2o > 0):
+        return
+    if d1o != d2o:
+        d_lo, d_hi = min(d1o, d2o), max(d1o, d2o)
+        if track:
+            st.metrics.oiseau_2dice_choices += 1
+            if st.active_col_tactic(d_lo) != st.active_col_tactic(d_hi):
+                st.metrics.oiseau_2dice_diff_tactic += 1
+        src_obs = make_obs(obs_state if obs_state is not None else st, so, agent)
+        ch = agent.choose_oiseau_die(src_obs, co, (d_lo, d_hi))
+        discarded_d = d_hi if ch == d_lo else d_lo
+        st.hand_d1[so], st.hand_d2[so] = ch, 0
+    else:
+        discarded_d = d2o
+        st.hand_d2[so] = 0
+    if defer_harpie:
+        st._secret_oiseau_discard = discarded_d
+    else:
+        _apply_harpie_discard(st, discarded_d, track=track)
+
+
+def _engage_machine_and_boto_tokens(st: CoreState, *, track: bool = True) -> None:
+    for s in st.cfg.ordered_seats():
+        c = st.hand_card[s]
+        if 1 <= c <= 12:
+            mr, mt = unpack_machine_card(c)
+            if not st.mach_retired[mr][mt]:
+                st.mach_col[mr][mt] = st.hand_d1[s]
+            else:
+                st.mach_boxed[mr][mt] = True
+            _ops(st, 1, track=track)
+            st.hand_card[s] = CARD_NONE
+            st.hand_d1[s] = st.hand_d2[s] = 0
+            st.hand_card_public[s] = False
+        elif c == CARD_TILE_G8:
+            st.boto_track_col = st.hand_d1[s]
+            _ops(st, 1, track=track)
+            st.hand_card[s] = CARD_NONE
+            st.hand_d1[s] = st.hand_d2[s] = 0
+            st.hand_card_public[s] = False
+
+
 def close_silence_and_open_paravents(
-    st: CoreState, agent: CoreAgent, *, track: bool = True
+    st: CoreState,
+    agent: CoreAgent,
+    *,
+    end_of_step2: bool = False,
+    track: bool = True,
 ) -> None:
     if track:
         st.metrics._in_pre_silence = False
     if st.paravents_ouverts:
+        if end_of_step2 and st.cfg.engage_tokens_end_step2:
+            _engage_machine_and_boto_tokens(st, track=track)
         st._step2_cache_active = False
         st._step2_threat_cache.clear()
         return
-    so = st.cfg.seat_of("O")
-    if so is not None:
-        co, d1o, d2o = st.hand_card[so], st.hand_d1[so], st.hand_d2[so]
-        if (1 <= co <= 12 or co == CARD_TILE_G8) and d1o > 0 and d2o > 0:
-            if d1o != d2o:
-                d_lo, d_hi = min(d1o, d2o), max(d1o, d2o)
-                if track:
-                    st.metrics.oiseau_2dice_choices += 1
-                    if st.active_col_tactic(d_lo) != st.active_col_tactic(d_hi):
-                        st.metrics.oiseau_2dice_diff_tactic += 1
-                ch = agent.choose_oiseau_die(make_obs(st, so, agent), co, (d_lo, d_hi))
-                discarded_d = d_hi if ch == d_lo else d_lo
-                st.hand_d1[so], st.hand_d2[so] = ch, 0
-            else:
-                discarded_d = d2o
-                st.hand_d2[so] = 0
-            sl_g4 = st.slot_of_tile("G4")
-            if (
-                sl_g4 is not None
-                and st.slot_status[sl_g4] == STATUS_ACTIVE
-                and st.cfg.tile_spec("G4").effect_kind == "G4_A_SERRE_DU_SECOND_DE"
-            ):
-                st.harpie_die = discarded_d
-                _ops(st, 1, track=track)
-                if track:
-                    st.metrics.record_tile_material("G4", st.tour)
+    if st.cfg.is_95a:
+        _resolve_oiseau_die_choice(st, agent, defer_harpie=True, track=track)
+        if st._secret_oiseau_discard > 0:
+            _apply_harpie_discard(st, st._secret_oiseau_discard, track=track)
+            st._secret_oiseau_discard = 0
+    else:
+        _resolve_oiseau_die_choice(st, agent, defer_harpie=False, track=track)
     st.paravents_ouverts = True
+    if end_of_step2 and st.cfg.engage_tokens_end_step2:
+        _engage_machine_and_boto_tokens(st, track=track)
     st._step2_cache_active = False
     st._step2_threat_cache.clear()
 
@@ -1074,12 +1259,20 @@ def construct_single_slot(
                 if track:
                     st.metrics.record_pause(s_gov, len(avail))
             st.gardiens_by_trig[tr_ch - 1].append(num)
+            if track:
+                st.metrics.record_socle_pick(tid, tr_ch)
             entered = True
     elif fam == FAMILLE_REVE:
         if cfg.tile_spec(tid).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND":
             free_cols = tuple(
                 c for c in range(1, TRACK_LEN + 1) if st.reve_by_col[c - 1] == 0
             )
+        elif cfg.is_95a:
+            rm_col = next(
+                (c for c in range(TRACK_LEN, 0, -1) if st.reve_by_col[c - 1] == 0),
+                None,
+            )
+            free_cols = (rm_col,) if rm_col is not None else ()
         else:
             free_cols = (TRACK_LEN,) if st.reve_by_col[TRACK_LEN - 1] == 0 else ()
         if free_cols:
@@ -1134,7 +1327,15 @@ def construct_single_slot(
             ):
                 st.metrics.record_tile_material(tid, st.tour)
             check_and_trigger_mycelium_on_entry(st, num, dst_col, track=track)
-        if len(b_seats) >= 2:
+        if cfg.is_95a:
+            fire_trigger(
+                st,
+                agent,
+                SOCLE_RENFORT,
+                target_rays=set(cfg.frontier_rays(sl)),
+                track=track,
+            )
+        elif len(b_seats) >= 2:
             fire_trigger(
                 st, agent, TRIG_ENTRAIDE, involved_seats=b_seats, track=track
             )
@@ -1172,10 +1373,21 @@ def run_step3_constructions(
                     set(cfg.allowed_triggers(tid0)) & set(cfg.allowed_triggers(tid1))
                 )
             )
-            potential_entraide = any(
-                len({sb for sb, _ in st.defenders_on_frontier(sl_x)}) >= 2
-                for sl_x in (sl0, sl1)
-            )
+            if cfg.is_95a:
+                rays_pair = set(cfg.frontier_rays(sl0)) | set(cfg.frontier_rays(sl1))
+                has_adj_renfort = any(
+                    (sl_g := cfg.slot_of_tile(f"G{g_n}")) is not None
+                    and bool(set(cfg.frontier_rays(sl_g)) & rays_pair)
+                    for g_n in st.gardiens_by_trig[SOCLE_RENFORT - 1]
+                )
+                potential_entraide = (
+                    FAMILLE_GARDIEN in (fam0, fam1) or has_adj_renfort
+                )
+            else:
+                potential_entraide = any(
+                    len({sb for sb, _ in st.defenders_on_frontier(sl_x)}) >= 2
+                    for sl_x in (sl0, sl1)
+                )
             if track and (shared_host or potential_entraide):
                 st.metrics.record_pause(s_gov, 2)
             s0, s1 = agent.choose_construction_order(
@@ -1199,6 +1411,36 @@ def run_step3_constructions(
         for sb, db in st.defenders_on_frontier(sl):
             st.def_loc[sb][db] = ("MAIN", 0, 0)
             _ops(st, 1, track=track)
+
+
+def _return_gardien_to_free_socle_95a(
+    st: CoreState,
+    agent: CoreAgent,
+    sm: int,
+    sl_g: int,
+    tid_g: str,
+    g_num: int,
+    *,
+    track: bool = True,
+) -> None:
+    avail_s = tuple(
+        t
+        for t in (SOCLE_GARDE, SOCLE_RIPOSTE, SOCLE_RENFORT)
+        if len(st.gardiens_by_trig[t - 1]) < 2
+    )
+    if not avail_s:
+        verb_demonter(st, sl_g, track=track)
+        return
+    if len(avail_s) == 1:
+        tr_ch = avail_s[0]
+    else:
+        tr_ch = agent.choose_gardien_bandeau(make_obs(st, sm, agent), sl_g, avail_s)
+        if track:
+            st.metrics.record_pause(sm, len(avail_s))
+    st.gardiens_by_trig[tr_ch - 1].append(g_num)
+    if track:
+        st.metrics.record_socle_pick(tid_g, tr_ch)
+    _ops(st, 1, track=track)
 
 
 def _resolve_g1b_ambush(
@@ -1234,7 +1476,9 @@ def _resolve_g1b_ambush(
     b_idx = st.g1_last_bandeau or 1
     st.g1_last_bandeau = 0
     if sl_g1 is not None:
-        if len(st.gardiens_by_trig[b_idx - 1]) < 2:
+        if cfg.is_95a:
+            _return_gardien_to_free_socle_95a(st, agent, sm, sl_g1, "G1", 1, track=track)
+        elif len(st.gardiens_by_trig[b_idx - 1]) < 2:
             ret_opts = (("RETOUR_G1_ACTIF", b_idx), ("RETOUR_G1_REPOUSSE", sl_g1))
             ch_r = resolve_tile_choice(
                 st,
@@ -1279,6 +1523,9 @@ def _resolve_g8b_boto(st: CoreState, agent: CoreAgent, *, track: bool = True) ->
             apply_tile_option(st, agent, ch_a, track=track)
     sl_g8 = st.slot_of_tile("G8")
     if sl_g8 is not None:
+        if cfg.is_95a:
+            _return_gardien_to_free_socle_95a(st, agent, sm, sl_g8, "G8", 8, track=track)
+            return
         avail_b = tuple(
             t for t in cfg.allowed_triggers("G8") if len(st.gardiens_by_trig[t - 1]) < 2
         )
@@ -1338,6 +1585,7 @@ def _resolve_reve_action_and_close(
         for rm in seats_ord
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
     )
+    did_etouffer: tuple[int, int] | None = None
     if is_deferred_r3a and any_token_left:
         if st.tambour_reve == r_num:
             st.tambour_reve = 0
@@ -1350,20 +1598,21 @@ def _resolve_reve_action_and_close(
             if st.reve_col(r_num) is None:
                 break
             verb_glisser(st, r_num, track=track)
-        if has_tamb and st.reve_col(r_num) is not None:
+        if has_tamb and (cfg.is_95a or st.reve_col(r_num) is not None):
             if track:
                 st.metrics.tambour_uses += 1
             if st.tambour_reve == r_num:
                 st.tambour_reve = 0
                 _ops(st, 1, track=track)
-            r2c_list = _active_reves_with_effect(st, "R2_C_DOUBLE_ECHO_DU_TAMBOUR")
-            if r2c_list:
-                gl = verb_glisser_saut(st, r_num, 2, track=track)
-                if gl and track:
-                    for rn_2c, _sl_2c in r2c_list:
-                        st.metrics.record_tile_material(f"R{rn_2c}", st.tour)
-            else:
-                verb_glisser(st, r_num, track=track)
+            if not cfg.is_95a and st.reve_col(r_num) is not None:
+                r2c_list = _active_reves_with_effect(st, "R2_C_DOUBLE_ECHO_DU_TAMBOUR")
+                if r2c_list:
+                    gl = verb_glisser_saut(st, r_num, 2, track=track)
+                    if gl and track:
+                        for rn_2c, _sl_2c in r2c_list:
+                            st.metrics.record_tile_material(f"R{rn_2c}", st.tour)
+                else:
+                    verb_glisser(st, r_num, track=track)
     else:
         act_m = [
             (rm, mt)
@@ -1388,6 +1637,7 @@ def _resolve_reve_action_and_close(
                 if track:
                     st.metrics.record_pause(s_gov, len(act_m))
             verb_etouffer(st, rm, mt, track=track)
+            did_etouffer = (rm, mt)
             so = cfg.seat_of("O")
             if track and eff_r == "R9_C_BRUME_HAUTES_BRANCHES" and (
                 tot_occ == 1 or (so is not None and so in r_seats)
@@ -1398,8 +1648,16 @@ def _resolve_reve_action_and_close(
                 and so is not None
                 and so in r_seats
             )
+            r2a_seve_list = (
+                _active_reves_with_effect(st, "R2_A_SEVE")
+                if cfg.is_95a
+                else []
+            )
             if alter_by_occ:
                 verb_alterer(st, rm, mt, track=track)
+            elif r2a_seve_list and verb_alterer(st, rm, mt, track=track) and track:
+                for rn_s, _sl_s in r2a_seve_list:
+                    st.metrics.record_tile_material(f"R{rn_s}", st.tour)
             dispatch_tile_window(
                 st,
                 agent,
@@ -1409,6 +1667,8 @@ def _resolve_reve_action_and_close(
                     gouverneur_seat=s_gov,
                     window=WINDOW_REVE_ETOUFFE,
                     reve_col=col_c,
+                    trigger_machine=(rm, mt),
+                    just_etouffed=True,
                 ),
                 track=track,
             )
@@ -1427,10 +1687,30 @@ def _resolve_reve_action_and_close(
                 ),
                 track=track,
             )
-            verb_glisser(st, r_num, track=track)
+            if cfg.is_95a:
+                for _ in range(tot_occ):
+                    if st.reve_col(r_num) is None:
+                        break
+                    verb_glisser(st, r_num, track=track)
+            else:
+                verb_glisser(st, r_num, track=track)
 
         if has_tamb:
-            if eff_r == "R1_A_LA_TRANSE":
+            if cfg.is_95a:
+                if track:
+                    st.metrics.tambour_uses += 1
+                if st.tambour_reve == r_num:
+                    st.tambour_reve = 0
+                    _ops(st, 1, track=track)
+                if eff_r == "R1_C_RESONANCE_TROIS_ANNEAUX":
+                    _trigger_r1c_resonance(
+                        st,
+                        agent,
+                        r1c_slots=[(r_num, sl_r)],
+                        just_slid_rn=r_num,
+                        track=track,
+                    )
+            elif eff_r == "R1_A_LA_TRANSE":
                 pass
             else:
                 if track:
@@ -1521,8 +1801,22 @@ def _resolve_reve_action_and_close(
     if st.duel_on_reve == r_num:
         st.duel_on_reve = 0
         _ops(st, 1, track=track)
+    if cfg.is_95a and st.tambour_reve == r_num:
+        st.tambour_reve = 0
+        _ops(st, 1, track=track)
 
-    if tot_occ >= 2 and len(r_seats) >= 2:
+    if cfg.is_95a:
+        if did_etouffer is not None:
+            fire_trigger(
+                st,
+                agent,
+                SOCLE_GARDE,
+                target_ray=did_etouffer[0],
+                trigger_machine=did_etouffer,
+                just_etouffed=True,
+                track=track,
+            )
+    elif tot_occ >= 2 and len(r_seats) >= 2:
         fire_trigger(st, agent, TRIG_ENTRAIDE, involved_seats=r_seats, track=track)
 
 
@@ -1583,7 +1877,7 @@ def _fire_r7a_furtivite(
     *,
     track: bool,
 ) -> None:
-    if moved and st.is_machine_in_forest(rm, mt):
+    if moved and st.is_machine_in_forest(rm, mt) and not st.cfg.is_95a:
         fire_trigger(
             st,
             agent,
@@ -1611,25 +1905,12 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
         st.metrics._in_mid_strike = False
     _ops(st, n, track=track)
 
-    # 4.A.1 Jetons Machine + Faux Jeton G8:B
-    for s in seats_ord:
-        c = st.hand_card[s]
-        if 1 <= c <= 12:
-            mr, mt = unpack_machine_card(c)
-            if not st.mach_retired[mr][mt]:
-                st.mach_col[mr][mt] = st.hand_d1[s]
-            else:
-                st.mach_boxed[mr][mt] = True
-            _ops(st, 1, track=track)
-            st.hand_card[s] = CARD_NONE
-            st.hand_d1[s] = st.hand_d2[s] = 0
-            st.hand_card_public[s] = False
-        elif c == CARD_TILE_G8:
-            st.boto_track_col = st.hand_d1[s]
-            _ops(st, 1, track=track)
-            st.hand_card[s] = CARD_NONE
-            st.hand_d1[s] = st.hand_d2[s] = 0
-            st.hand_card_public[s] = False
+    # 4.A.1 Jetons Machine + Faux Jeton G8:B (sauf si deja engages fin E2 par SONDE_M1)
+    if not cfg.engage_tokens_end_step2 or any(
+        st.hand_card[s] == CARD_TILE_G8 or (1 <= st.hand_card[s] <= 12)
+        for s in seats_ord
+    ):
+        _engage_machine_and_boto_tokens(st, track=track)
 
     # 4.A.1b G1:B Rodeur invisible dans les fourrets
     for s in seats_ord:
@@ -1835,8 +2116,22 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                         _ops(st, 1, track=track)
                     if track:
                         st.metrics._in_mid_strike = False
-                    verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
-                    verb_etouffer(st, rm, mt, track=track)
+                    if cfg.is_95a:
+                        verb_reculer(st, agent, rm, mt, from_gardien=True, track=track)
+                        fire_trigger(
+                            st,
+                            agent,
+                            SOCLE_GARDE,
+                            target_ray=rm,
+                            trigger_machine=(rm, mt),
+                            trigger_origin_parcel=p_alt,
+                            track=track,
+                        )
+                        if st.mach_col[rm][mt] == col_c:
+                            verb_etouffer(st, rm, mt, track=track)
+                    else:
+                        verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
+                        verb_etouffer(st, rm, mt, track=track)
                     continue
 
                 tac = st.active_col_tactic(col_c)
@@ -1896,9 +2191,22 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                     if track:
                         st.metrics.record_tile_material("M3", st.tour)
                         st.metrics._in_mid_strike = False
-                    verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
+                    verb_reculer(st, agent, rm, mt, from_gardien=cfg.is_95a, track=track)
                     verb_demonter(st, sl_m3, track=track)
-                    verb_etouffer(st, rm, mt, track=track)
+                    if cfg.is_95a:
+                        fire_trigger(
+                            st,
+                            agent,
+                            SOCLE_GARDE,
+                            target_ray=rm,
+                            trigger_machine=(rm, mt),
+                            trigger_origin_parcel=p_cur,
+                            track=track,
+                        )
+                        if st.mach_col[rm][mt] == col_c:
+                            verb_etouffer(st, rm, mt, track=track)
+                    else:
+                        verb_etouffer(st, rm, mt, track=track)
                     _fire_r7a_furtivite(
                         st, agent, r7a_moved, rm, mt, orig_p_r7a, track=track
                     )
@@ -1911,8 +2219,22 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                         st.metrics.traps_triggered += 1
                         st.metrics._in_mid_strike = False
                     _ops(st, 1, track=track)
-                    verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
-                    verb_etouffer(st, rm, mt, track=track)
+                    if cfg.is_95a:
+                        verb_reculer(st, agent, rm, mt, from_gardien=True, track=track)
+                        fire_trigger(
+                            st,
+                            agent,
+                            SOCLE_GARDE,
+                            target_ray=rm,
+                            trigger_machine=(rm, mt),
+                            trigger_origin_parcel=p_cur,
+                            track=track,
+                        )
+                        if st.mach_col[rm][mt] == col_c:
+                            verb_etouffer(st, rm, mt, track=track)
+                    else:
+                        verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
+                        verb_etouffer(st, rm, mt, track=track)
                     _fire_r7a_furtivite(
                         st, agent, r7a_moved, rm, mt, orig_p_r7a, track=track
                     )
@@ -1934,8 +2256,22 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                                 )
                         st.metrics._in_mid_strike = False
                     _ops(st, 1, track=track)
-                    verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
-                    verb_etouffer(st, rm, mt, track=track)
+                    if cfg.is_95a:
+                        verb_reculer(st, agent, rm, mt, from_gardien=True, track=track)
+                        fire_trigger(
+                            st,
+                            agent,
+                            SOCLE_GARDE,
+                            target_ray=rm,
+                            trigger_machine=(rm, mt),
+                            trigger_origin_parcel=p_cur,
+                            track=track,
+                        )
+                        if st.mach_col[rm][mt] == col_c:
+                            verb_etouffer(st, rm, mt, track=track)
+                    else:
+                        verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
+                        verb_etouffer(st, rm, mt, track=track)
                     _fire_r7a_furtivite(
                         st, agent, r7a_moved, rm, mt, orig_p_r7a, track=track
                     )
@@ -1949,8 +2285,22 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                         st.metrics.record_tile_material("M2", st.tour)
                         st.metrics._in_mid_strike = False
                     _ops(st, 2, track=track)
-                    verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
-                    verb_etouffer(st, rm, mt, track=track)
+                    if cfg.is_95a:
+                        verb_reculer(st, agent, rm, mt, from_gardien=True, track=track)
+                        fire_trigger(
+                            st,
+                            agent,
+                            SOCLE_GARDE,
+                            target_ray=rm,
+                            trigger_machine=(rm, mt),
+                            trigger_origin_parcel=p_cur,
+                            track=track,
+                        )
+                        if st.mach_col[rm][mt] == col_c:
+                            verb_etouffer(st, rm, mt, track=track)
+                    else:
+                        verb_reculer(st, agent, rm, mt, from_gardien=False, track=track)
+                        verb_etouffer(st, rm, mt, track=track)
                     _fire_r7a_furtivite(
                         st, agent, r7a_moved, rm, mt, orig_p_r7a, track=track
                     )
@@ -1994,6 +2344,7 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                 for sd, di in all_defs:
                     st.def_loc[sd][di] = ("MAIN", 0, 0)
                 b_duel = 0
+                cuirasse_used = False
                 if st.duel_pos == (rm, p_cur) or (
                     use_m1b
                     and m1_info is not None
@@ -2003,6 +2354,13 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                     st.duel_pos = None
                     if track:
                         st.metrics.duel_uses += 1
+                if st.duel_cuirasse_pos == (rm, p_cur):
+                    b_duel += 1
+                    cuirasse_used = True
+                    st.duel_cuirasse_pos = None
+                    if track:
+                        st.metrics.duel_uses += 1
+                        st.metrics.record_tile_material("G7", st.tour)
                 _ops(st, d_cnt + b_duel, track=track)
                 ins_local = st.insectes[rm][p_cur - 1]
                 ins_m1b = (
@@ -2018,6 +2376,10 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                     st.metrics.record_tile_material("M1", st.tour)
                 ins_p = ins_local + ins_m1b
                 c_bon = query_continuous_defense_bonus(st, rm, p_cur)
+                if track and st.souches[rm][p_cur - 1] > 0:
+                    for rn_r8, sl_r8 in _active_reves_with_effect(st, "R8_A_RACINES"):
+                        if rm in cfg.frontier_rays(sl_r8):
+                            st.metrics.record_tile_material(f"R{rn_r8}", st.tour)
                 if (
                     track
                     and rn_col > 0
@@ -2054,13 +2416,14 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                     fire_trigger(
                         st,
                         agent,
-                        TRIG_PARADE,
+                        SOCLE_GARDE if cfg.is_95a else TRIG_PARADE,
                         target_ray=rm,
                         trigger_machine=(rm, mt),
                         parade_excess=total_f - seuil,
                         track=track,
                     )
-                    verb_etouffer(st, rm, mt, track=track)
+                    if st.mach_col[rm][mt] == col_c:
+                        verb_etouffer(st, rm, mt, track=track)
                     _fire_r7a_furtivite(
                         st, agent, r7a_moved, rm, mt, orig_p_r7a, track=track
                     )
@@ -2079,7 +2442,18 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                         st.metrics._in_mid_strike = False
                     st.duel_guard_slot = None
                     _ops(st, 1, track=track)
-                    verb_etouffer(st, rm, mt, track=track)
+                    if cfg.is_95a:
+                        fire_trigger(
+                            st,
+                            agent,
+                            SOCLE_GARDE,
+                            target_ray=rm,
+                            trigger_machine=(rm, mt),
+                            parade_excess=0,
+                            track=track,
+                        )
+                    if st.mach_col[rm][mt] == col_c:
+                        verb_etouffer(st, rm, mt, track=track)
                     _fire_r7a_furtivite(
                         st, agent, r7a_moved, rm, mt, orig_p_r7a, track=track
                     )
@@ -2087,13 +2461,14 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
 
                 if track:
                     st.metrics.percees_count += 1
+                    st.metrics.percees_by_mtype[mt] += 1
                 patron_hit = st.patron_ray == rm
                 dr_rm = st.dernier_rempart_machine(rm)
                 is_dr = dr_rm is not None and p_cur == dr_rm
                 if track and is_dr:
                     st.metrics.dr_breaches += 1
                 a_b, s_b = st.arbres[rm][p_cur - 1], st.souches[rm][p_cur - 1]
-                prot = st.protected_souches_count(rm, p_cur)
+                prot = s_b if cuirasse_used else st.protected_souches_count(rm, p_cur)
                 if is_dr or patron_hit:
                     felled = a_b
                     st.arbres[rm][p_cur - 1] = 0
@@ -2101,18 +2476,34 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                 elif mt == MACHINE_ABATTEUSE:
                     felled = a_b
                     st.arbres[rm][p_cur - 1] = 0
-                    st.souches[rm][p_cur - 1] = max(prot, s_b + a_b - 1)
+                    st.souches[rm][p_cur - 1] = (
+                        s_b if (cuirasse_used and a_b == 0) else max(prot, s_b + a_b - 1)
+                    )
                 else:
                     felled = 1 if a_b >= 1 else 0
                     st.arbres[rm][p_cur - 1] = a_b - felled
                     st.souches[rm][p_cur - 1] = prot
+                a_after, s_after = st.arbres[rm][p_cur - 1], st.souches[rm][p_cur - 1]
                 _ops(st, 1, track=track)
                 if track:
                     st.metrics.trees_felled_by_turn[st.tour - 1] += felled
+                    st.metrics.trees_felled_by_mtype[mt] += felled
+                    st.metrics.palets_lost_by_mtype[mt] += (a_b + s_b) - (a_after + s_after)
+                    if s_after > s_b:
+                        d_st = s_after - s_b
+                        st.metrics.stumps_created_total += d_st
+                        if p_cur == 4:
+                            st.metrics.stumps_created_p4 += d_st
+                    if mt == MACHINE_BULLDOZER and s_b > s_after:
+                        st.metrics.stumps_cleared_by_bull += s_b - s_after
 
                 if not st.est_boisee(rm, p_cur):
                     _vider_parcelle(st, rm, p_cur, track=track)
-                if cfg.nb_animaux >= 1 and not st.temoin_eveil_couche:
+                if (
+                    cfg.nb_animaux >= 1
+                    and not st.temoin_eveil_couche
+                    and (not cfg.is_95a or cfg.peuples[rm] in ANIMAUX_SAUVAGES)
+                ):
                     st.temoin_eveil_couche = True
                     _ops(st, 1, track=track)
 
@@ -2152,6 +2543,16 @@ def run_step4_assaut(st: CoreState, agent: CoreAgent, *, track: bool = True) -> 
                     st.patron_ray = None
                     st.return_to_bag((CARD_PATRON,))
                     _ops(st, 1, track=track)
+
+                if cfg.is_95a:
+                    fire_trigger(
+                        st,
+                        agent,
+                        SOCLE_RIPOSTE,
+                        target_ray=rm,
+                        trigger_machine=(rm, mt),
+                        track=track,
+                    )
 
                 if st.mach_col[rm][mt] == col_c:
                     verb_etouffer(st, rm, mt, track=track)
@@ -2470,11 +2871,21 @@ def run_step2_wave(
                 if track:
                     for rn_a in triggered_r4a:
                         st.metrics.record_tile_material(f"R{rn_a}", st.tour)
-                close_silence_and_open_paravents(st, agent, track=track)
+                close_silence_and_open_paravents(
+                    st, agent, end_of_step2=False, track=track
+                )
                 if agent.silo_wave_snapshot:
                     silo_snap = st.clone(clone_metrics=False)
+        elif not is_w1 and cfg.is_95a and not st.paravents_ouverts:
+            _resolve_oiseau_die_choice(
+                st,
+                agent,
+                obs_state=(silo_snap if silo_snap is not None else st),
+                defer_harpie=True,
+                track=track,
+            )
 
-    close_silence_and_open_paravents(st, agent, track=track)
+    close_silence_and_open_paravents(st, agent, end_of_step2=True, track=track)
 
 
 def run_step5_bilan_menage(
@@ -2504,8 +2915,12 @@ def run_step5_bilan_menage(
     g_rep, r_rep, _n_rep = st.count_rooted_by_family()
     ev_ok = not st.temoin_eveil_couche and g_rep >= cfg.nb_animaux + 1
     eff_r_rep = st.effective_sommeil_reves_count()
-    som_ok = eff_r_rep >= cfg.nb_oniriques + 1
-    if track and som_ok and r_rep < cfg.nb_oniriques + 1 <= eff_r_rep:
+    som_ok = (
+        (cfg.nb_oniriques >= 1 and eff_r_rep >= cfg.sommeil_threshold)
+        if cfg.is_95a
+        else (eff_r_rep >= cfg.nb_oniriques + 1)
+    )
+    if track and som_ok and r_rep < (cfg.sommeil_threshold if cfg.is_95a else cfg.nb_oniriques + 1) <= eff_r_rep:
         st.metrics.record_tile_material("M4", st.tour)
     if (ev_ok or som_ok) and not st.post_early_victory:
         cause = (
@@ -2529,11 +2944,29 @@ def run_step5_bilan_menage(
                 "phys_ops": snap.metrics.phys_ops,
                 "phys_ops_by_step": list(snap.metrics.phys_ops_by_step),
                 "bga_pauses": snap.metrics.bga_pauses,
+                "bga_gardien_assaut_pauses": snap.metrics.bga_gardien_assaut_pauses,
                 "gardien_acts": snap.metrics.gardien_acts,
                 "gardien_turns": snap.metrics.gardien_turns,
                 "gardien_acts_by_trig": list(snap.metrics.gardien_acts_by_trig),
                 "gardien_turns_by_trig": list(snap.metrics.gardien_turns_by_trig),
+                "gardien_socle_picks_by_id": {
+                    k: list(v)
+                    for k, v in snap.metrics.gardien_socle_picks_by_id.items()
+                },
+                "percees_by_mtype": list(snap.metrics.percees_by_mtype),
+                "palets_lost_by_mtype": list(snap.metrics.palets_lost_by_mtype),
+                "trees_felled_by_mtype": list(snap.metrics.trees_felled_by_mtype),
+                "stumps_created_total": snap.metrics.stumps_created_total,
+                "stumps_created_p4": snap.metrics.stumps_created_p4,
+                "stumps_cleared_by_bull": snap.metrics.stumps_cleared_by_bull,
+                "temoin_eveil_couche": bool(snap.temoin_eveil_couche),
                 "trees_by_ray": [sum(row) for row in snap.arbres],
+                "souches_by_ray": [sum(row) for row in snap.souches],
+                "points_by_ray": [
+                    sum(snap.arbres[ri])
+                    + (sum(snap.souches[ri]) if cfg.stumps_count_as_points else 0)
+                    for ri in range(n)
+                ],
                 "tile_built_by_id": dict(snap.metrics.tile_built_by_id),
                 "tile_first_build_turn_by_id": dict(
                     snap.metrics.tile_first_build_turn_by_id
@@ -2587,6 +3020,7 @@ def run_step5_bilan_menage(
     if st.tambour_reve != 0:
         st.tambour_reve = 0
         _ops(st, 1, track=track)
+    st._secret_oiseau_discard = 0
     for r in range(n):
         for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER):
             if st.mach_trapped_anaconda[r][mt] > 0:

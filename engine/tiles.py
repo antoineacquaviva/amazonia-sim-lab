@@ -46,6 +46,7 @@ class TileContext:
     trigger_origin_parcel: int = 0
     parade_excess: int = 0
     is_rebound: bool = False
+    just_etouffed: bool = False
 
 
 TileWindowHandler = Callable[[CoreState, Any, TileContext, bool], None]
@@ -151,37 +152,45 @@ def dispatch_tile_window(
     # Si G11:A copie une autre tuile sur son propre emplacement, l'appel externe credite deja G11.
     skip_inner_g11 = ctx.is_rebound and act_tid == "G11" and ctx.tile_id != "G11"
 
-    if (
-        ctx.window == WINDOW_GARDIEN
-        and ctx.tile_id.startswith("G")
-        and ctx.slot_idx == st.slot_of_tile(ctx.tile_id)
-    ):
-        g_num = int(ctx.tile_id[1:])
-        pollen = st.gardien_pollen[g_num]
-        if pollen > 0:
-            orig_b = next(
-                (ti + 1 for ti, gl in enumerate(st.gardiens_by_trig) if g_num in gl),
-                0,
-            )
-            st.gardien_pollen[g_num] = 0
-            st.essaim_reserve += pollen
-            if track:
-                st.metrics.add_ops(min(5, max(1, st.etape)), pollen)
-            for rep in range(1 + pollen):
-                if rep > 0 and (
-                    orig_b == 0 or g_num not in st.gardiens_by_trig[orig_b - 1]
-                ):
-                    break
-                ops_before = st.metrics.phys_ops
-                defn.handler(st, agent, ctx, track)
-                if track and not skip_inner_g11 and st.metrics.phys_ops > ops_before:
-                    st.metrics.record_tile_material(act_tid, st.tour)
-            return
+    enter_gard_assaut = track and ctx.window == WINDOW_GARDIEN and st.etape == 4
+    prev_gard_assaut = st.metrics._in_gardien_assaut_window
+    if enter_gard_assaut:
+        st.metrics._in_gardien_assaut_window = True
+    try:
+        if (
+            ctx.window == WINDOW_GARDIEN
+            and ctx.tile_id.startswith("G")
+            and ctx.slot_idx == st.slot_of_tile(ctx.tile_id)
+        ):
+            g_num = int(ctx.tile_id[1:])
+            pollen = st.gardien_pollen[g_num]
+            if pollen > 0:
+                orig_b = next(
+                    (ti + 1 for ti, gl in enumerate(st.gardiens_by_trig) if g_num in gl),
+                    0,
+                )
+                st.gardien_pollen[g_num] = 0
+                st.essaim_reserve += pollen
+                if track:
+                    st.metrics.add_ops(min(5, max(1, st.etape)), pollen)
+                for rep in range(1 + pollen):
+                    if rep > 0 and (
+                        orig_b == 0 or g_num not in st.gardiens_by_trig[orig_b - 1]
+                    ):
+                        break
+                    ops_before = st.metrics.phys_ops
+                    defn.handler(st, agent, ctx, track)
+                    if track and not skip_inner_g11 and st.metrics.phys_ops > ops_before:
+                        st.metrics.record_tile_material(act_tid, st.tour)
+                return
 
-    ops_before = st.metrics.phys_ops
-    defn.handler(st, agent, ctx, track)
-    if track and not skip_inner_g11 and st.metrics.phys_ops > ops_before:
-        st.metrics.record_tile_material(act_tid, st.tour)
+        ops_before = st.metrics.phys_ops
+        defn.handler(st, agent, ctx, track)
+        if track and not skip_inner_g11 and st.metrics.phys_ops > ops_before:
+            st.metrics.record_tile_material(act_tid, st.tour)
+    finally:
+        if enter_gard_assaut:
+            st.metrics._in_gardien_assaut_window = prev_gard_assaut
 
 
 def query_continuous_defense_bonus(st: CoreState, r: int, p: int) -> int:
@@ -194,6 +203,13 @@ def query_continuous_defense_bonus(st: CoreState, r: int, p: int) -> int:
         rn = st.reve_by_col[st.current_assaut_col - 1]
         if rn > 0 and st.effective_reve_effect(rn) == "R3_A_ELLE_FAIT_FACE":
             tot += st.reve_total_occupants(rn) + (1 if st.duel_on_reve == rn else 0)
+    souches_here = st.souches[r][p - 1]
+    if souches_here > 0:
+        for rn_8 in st.reve_by_col:
+            if rn_8 > 0 and st.effective_reve_effect(rn_8) == "R8_A_RACINES":
+                sl_r8 = st.slot_of_tile(f"R{rn_8}")
+                if sl_r8 is not None and r in st.cfg.frontier_rays(sl_r8):
+                    tot += souches_here
     if _HAS_DEFENSE_BONUS_FN:
         for sl, st_code in enumerate(st.slot_status):
             if st_code != STATUS_ACTIVE:
@@ -229,6 +245,35 @@ def _handle_etalon(
 
     fam = SYNERGY_META[ctx.tile_id][0]
     if fam == "GARDIEN" and ctx.window == WINDOW_GARDIEN:
+        if st.cfg.is_95a:
+            if ctx.trigger_machine is not None:
+                rm, mt = ctx.trigger_machine
+                if peut_machine_reculer(st, rm, mt):
+                    verb_reculer(st, agent, rm, mt, from_gardien=True, track=track)
+                return
+            r0, r1 = st.cfg.frontier_rays(ctx.slot_idx)
+            rec = [
+                ("RECULER", rm, mt)
+                for rm in st.cfg.ordered_seats()
+                if rm in (r0, r1)
+                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+                if peut_machine_reculer(st, rm, mt)
+            ]
+            ch = resolve_tile_choice(
+                st,
+                agent,
+                ctx.gouverneur_seat,
+                ctx.tile_id,
+                ctx.window,
+                rec,
+                allow_pass=False,
+                track=track,
+            )
+            if ch is not None and ch[0] == "RECULER":
+                verb_reculer(
+                    st, agent, int(ch[1]), int(ch[2]), from_gardien=True, track=track
+                )
+            return
         r0, r1 = st.cfg.frontier_rays(ctx.slot_idx)
         rec = [
             ("RECULER", rm, mt)

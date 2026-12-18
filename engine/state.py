@@ -42,9 +42,30 @@ TAC_DEVANT: str = "DEVANT"
 TAC_SUR_PLACE: str = "SUR_PLACE"
 _CONT_QUERY_CACHE: list[Any] = []
 
+RULESET_94C_SCELLE: str = "9.4c_scelle"
+RULESET_95A_CANDIDAT: str = "9.5a_candidat"
+
+SOCLE_GARDE: int = 1
+SOCLE_RIPOSTE: int = 2
+SOCLE_RENFORT: int = 3
+
+PROBE_P0_RAYON_22223: str = "SONDE_P0_RAYON_22223"
+PROBE_M1_ENGAGEMENT_FIN_E2: str = "SONDE_M1_ENGAGEMENT_FIN_E2"
+PROBE_F2_VERSOS_GRADUES: str = "SONDE_F2_VERSOS_GRADUES"
+PROBE_M2_ARBRES_SEULS_F1: str = "SONDE_M2_ARBRES_SEULS_F1"
+VALID_PROBE_IDS: frozenset[str] = frozenset(
+    {
+        PROBE_P0_RAYON_22223,
+        PROBE_M1_ENGAGEMENT_FIN_E2,
+        PROBE_F2_VERSOS_GRADUES,
+        PROBE_M2_ARBRES_SEULS_F1,
+    }
+)
+
 FACE_DOTATIONS: dict[int, tuple[int, ...]] = {
     1: (2, 2, 2, 2, 3),
     2: (1, 1, 3, 3, 3),
+    3: (1, 2, 2, 3, 3),
 }
 
 DIFFICULTY_SPECS: dict[str, tuple[int, int, int]] = {
@@ -52,6 +73,13 @@ DIFFICULTY_SPECS: dict[str, tuple[int, int, int]] = {
     "NORMAL": (1, 2, 3),
     "TENDU": (2, 1, 2),
     "EXPERT": (2, 2, 3),
+}
+
+DIFFICULTY_SPECS_95A: dict[str, tuple[int, int, int]] = {
+    "DECOUVERTE": (3, 1, 2),
+    "NORMAL": (3, 2, 3),
+    "TENDU": (3, 2, 4),
+    "EXPERT": (3, 3, 4),
 }
 
 PISTE_TACTIQUES: dict[int, tuple[str, str]] = {
@@ -185,6 +213,50 @@ def _ensure_candidate_index() -> tuple[dict[tuple[str, str], str], frozenset[str
     return _PROFILE_EFFECT_MAP, _ALL_CANDIDATE_EFFECT_KEYS
 
 
+_EXTRA_95A_EFFECT_KEYS: frozenset[str] = frozenset(
+    {
+        "G7_A_CUIRASSE",
+        "R8_A_RACINES",
+        "G12_A_CRI",
+        "R2_A_SEVE",
+        "G13_A_LOCAL",
+    }
+)
+
+CATALOG_95A_MAP: dict[str, str] = {
+    "G1": "B",
+    "G2": "A",
+    "G3": "A",
+    "G4": "A",
+    "G5": "A",
+    "G6": "A",
+    "G7": "G7_A_CUIRASSE",
+    "R3": "A",
+    "G8": "B",
+    "R7": "C",
+    "G9": "B",
+    "R4": "A",
+    "G10": "B",
+    "R8": "R8_A_RACINES",
+    "G11": "A",
+    "R5": "B",
+    "G12": "G12_A_CRI",
+    "R9": "A",
+    "R1": "C",
+    "R2": "R2_A_SEVE",
+    "G13": "G13_A_LOCAL",
+    "M1": "C",
+    "G14": "B",
+    "M2": "A",
+    "G15": "A",
+    "M3": "C",
+    "R6": "A",
+    "M4": "A",
+    "R10": "C",
+    "M5": "B",
+}
+
+
 def build_candidate_catalog(overrides: Mapping[str, str]) -> dict[str, TileSpec]:
     pmap, valid_keys = _ensure_candidate_index()
     cat = build_catalog("ETALON", dual_gardiens=True)
@@ -196,7 +268,11 @@ def build_candidate_catalog(overrides: Mapping[str, str]) -> dict[str, TileSpec]
             if (tid, val) not in pmap:
                 raise KeyError(f"Profil {val} introuvable pour {tid}")
             eff = pmap[(tid, val)]
-        elif val in ("ETALON", "NEUTRE") or val in valid_keys:
+        elif (
+            val in ("ETALON", "NEUTRE")
+            or val in valid_keys
+            or val in _EXTRA_95A_EFFECT_KEYS
+        ):
             eff = val
         else:
             raise ValueError(f"Profil ou effect_key invalide pour {tid} : {val}")
@@ -212,6 +288,13 @@ def build_candidate_catalog(overrides: Mapping[str, str]) -> dict[str, TileSpec]
     return cat
 
 
+def build_95a_catalog(overrides: Mapping[str, str] | None = None) -> dict[str, TileSpec]:
+    merged = dict(CATALOG_95A_MAP)
+    if overrides:
+        merged.update(overrides)
+    return build_candidate_catalog(merged)
+
+
 @dataclass(frozen=True, slots=True)
 class CoreConfig:
     n_players: int = 4
@@ -225,6 +308,8 @@ class CoreConfig:
     start_bull_override: int | None = None
     start_abat_override: int | None = None
     custom_catalog: Mapping[str, TileSpec] | None = None
+    ruleset_variant: str = RULESET_94C_SCELLE
+    probe_id: str = ""
 
     face: int = field(init=False)
     start_bull_pos: int = field(init=False)
@@ -236,6 +321,13 @@ class CoreConfig:
     frontier_slots: tuple[str, ...] = field(init=False)
     nb_animaux: int = field(init=False)
     nb_oniriques: int = field(init=False)
+    is_95a: bool = field(init=False)
+    sonde_p0_rayon_22223: bool = field(init=False)
+    engage_tokens_end_step2: bool = field(init=False)
+    sonde_f2_versos_gradues: bool = field(init=False)
+    stumps_count_as_points: bool = field(init=False)
+    patron_in_game: bool = field(init=False)
+    sommeil_threshold: int = field(init=False)
     _ordered_seats_tup: tuple[int, ...] = field(init=False)
     _slot_by_tid: dict[str, int] = field(init=False)
     _seat_by_peuple: dict[str, int] = field(init=False)
@@ -243,7 +335,26 @@ class CoreConfig:
     def __post_init__(self) -> None:
         assert 3 <= self.n_players <= 6 and len(self.peuples) == self.n_players
         assert len(set(self.peuples)) == self.n_players
-        f_def, sb_def, sa_def = DIFFICULTY_SPECS[self.difficulty]
+        norm_rs = self.ruleset_variant.replace("-", "_")
+        if norm_rs not in (RULESET_94C_SCELLE, RULESET_95A_CANDIDAT):
+            raise ValueError(f"ruleset_variant invalide : {self.ruleset_variant}")
+        is_95a = norm_rs == RULESET_95A_CANDIDAT
+        if self.probe_id:
+            if not is_95a:
+                raise ValueError(f"probe_id={self.probe_id} exige ruleset_variant='9.5a_candidat'")
+            if self.probe_id not in VALID_PROBE_IDS:
+                raise ValueError(f"probe_id invalide : {self.probe_id}")
+        s_p0 = is_95a and self.probe_id == PROBE_P0_RAYON_22223
+        s_m1 = is_95a and self.probe_id == PROBE_M1_ENGAGEMENT_FIN_E2
+        s_f2 = is_95a and self.probe_id == PROBE_F2_VERSOS_GRADUES
+        stumps_pts = is_95a and self.probe_id != PROBE_M2_ARBRES_SEULS_F1
+        patron_on = not (is_95a and self.n_players == 3)
+        if is_95a:
+            f_def, sb_def, sa_def = DIFFICULTY_SPECS_95A[self.difficulty]
+            if s_p0:
+                f_def = 1
+        else:
+            f_def, sb_def, sa_def = DIFFICULTY_SPECS[self.difficulty]
         fc = self.face_override if self.face_override is not None else f_def
         sb = (
             self.start_bull_override if self.start_bull_override is not None else sb_def
@@ -260,6 +371,10 @@ class CoreConfig:
         )
         smap = {tid: idx for idx, tid in enumerate(slots)}
         pmap = {p: idx for idx, p in enumerate(self.peuples)}
+        nb_a = sum(1 for p in self.peuples if p in ANIMAUX_SAUVAGES)
+        nb_o = sum(1 for p in self.peuples if p in PEUPLES_ONIRIQUES)
+        som_th = ((2 * nb_o) if nb_o >= 1 else 99) if is_95a else (nb_o + 1)
+        object.__setattr__(self, "ruleset_variant", norm_rs)
         object.__setattr__(self, "face", fc)
         object.__setattr__(self, "start_bull_pos", sb)
         object.__setattr__(self, "start_abat_pos", sa)
@@ -268,12 +383,15 @@ class CoreConfig:
         object.__setattr__(self, "trees_per_ray", sum(dot))
         object.__setattr__(self, "total_init_trees", self.n_players * sum(dot))
         object.__setattr__(self, "frontier_slots", slots)
-        object.__setattr__(
-            self, "nb_animaux", sum(1 for p in self.peuples if p in ANIMAUX_SAUVAGES)
-        )
-        object.__setattr__(
-            self, "nb_oniriques", sum(1 for p in self.peuples if p in PEUPLES_ONIRIQUES)
-        )
+        object.__setattr__(self, "nb_animaux", nb_a)
+        object.__setattr__(self, "nb_oniriques", nb_o)
+        object.__setattr__(self, "is_95a", is_95a)
+        object.__setattr__(self, "sonde_p0_rayon_22223", s_p0)
+        object.__setattr__(self, "engage_tokens_end_step2", s_m1)
+        object.__setattr__(self, "sonde_f2_versos_gradues", s_f2)
+        object.__setattr__(self, "stumps_count_as_points", stumps_pts)
+        object.__setattr__(self, "patron_in_game", patron_on)
+        object.__setattr__(self, "sommeil_threshold", som_th)
         object.__setattr__(self, "_ordered_seats_tup", ord_tup)
         object.__setattr__(self, "_slot_by_tid", smap)
         object.__setattr__(self, "_seat_by_peuple", pmap)
@@ -308,6 +426,8 @@ class CoreConfig:
         return _CAT_ETALON[tile_id] if self.etalon else _CAT_BLANC[tile_id]
 
     def allowed_triggers(self, tile_id: str) -> tuple[int, ...]:
+        if self.is_95a and SYNERGY_META[tile_id][0] == FAMILLE_GARDIEN:
+            return (SOCLE_GARDE, SOCLE_RIPOSTE, SOCLE_RENFORT)
         return self.tile_spec(tile_id).triggers
 
 
@@ -318,8 +438,10 @@ class CoreMetrics:
     bga_pauses: int = 0
     bga_pre_silence_pauses: int = 0
     bga_mid_strike_interrupts: int = 0
+    bga_gardien_assaut_pauses: int = 0
     _in_pre_silence: bool = False
     _in_mid_strike: bool = False
+    _in_gardien_assaut_window: bool = False
     _last_actor: int = -1
     oiseau_2dice_choices: int = 0
     oiseau_2dice_diff_tactic: int = 0
@@ -347,6 +469,13 @@ class CoreMetrics:
     trigger_events_by_type: list[int] = field(default_factory=lambda: [0, 0, 0])
     gardien_acts_by_trig: list[int] = field(default_factory=lambda: [0, 0, 0])
     gardien_turns_by_trig: list[int] = field(default_factory=lambda: [0, 0, 0])
+    gardien_socle_picks_by_id: dict[str, list[int]] = field(default_factory=dict)
+    percees_by_mtype: list[int] = field(default_factory=lambda: [0, 0])
+    palets_lost_by_mtype: list[int] = field(default_factory=lambda: [0, 0])
+    trees_felled_by_mtype: list[int] = field(default_factory=lambda: [0, 0])
+    stumps_created_total: int = 0
+    stumps_created_p4: int = 0
+    stumps_cleared_by_bull: int = 0
     trees_felled_by_turn: list[int] = field(default_factory=lambda: [0] * 7)
     tile_built_by_id: dict[str, int] = field(default_factory=dict)
     tile_first_build_turn_by_id: dict[str, int] = field(default_factory=dict)
@@ -374,6 +503,14 @@ class CoreMetrics:
             self.tile_material_turn_mask_by_id.get(tile_id, 0) | (1 << (t_clamped - 1))
         )
 
+    def record_socle_pick(self, tile_id: str, socle_1_3: int) -> None:
+        if 1 <= socle_1_3 <= 3:
+            cnts = self.gardien_socle_picks_by_id.get(tile_id)
+            if cnts is None:
+                cnts = [0, 0, 0]
+                self.gardien_socle_picks_by_id[tile_id] = cnts
+            cnts[socle_1_3 - 1] += 1
+
     def clone(self) -> CoreMetrics:
         return CoreMetrics(
             phys_ops=self.phys_ops,
@@ -381,8 +518,10 @@ class CoreMetrics:
             bga_pauses=self.bga_pauses,
             bga_pre_silence_pauses=self.bga_pre_silence_pauses,
             bga_mid_strike_interrupts=self.bga_mid_strike_interrupts,
+            bga_gardien_assaut_pauses=self.bga_gardien_assaut_pauses,
             _in_pre_silence=self._in_pre_silence,
             _in_mid_strike=self._in_mid_strike,
+            _in_gardien_assaut_window=self._in_gardien_assaut_window,
             _last_actor=self._last_actor,
             oiseau_2dice_choices=self.oiseau_2dice_choices,
             oiseau_2dice_diff_tactic=self.oiseau_2dice_diff_tactic,
@@ -410,6 +549,15 @@ class CoreMetrics:
             trigger_events_by_type=list(self.trigger_events_by_type),
             gardien_acts_by_trig=list(self.gardien_acts_by_trig),
             gardien_turns_by_trig=list(self.gardien_turns_by_trig),
+            gardien_socle_picks_by_id={
+                k: list(v) for k, v in self.gardien_socle_picks_by_id.items()
+            },
+            percees_by_mtype=list(self.percees_by_mtype),
+            palets_lost_by_mtype=list(self.palets_lost_by_mtype),
+            trees_felled_by_mtype=list(self.trees_felled_by_mtype),
+            stumps_created_total=self.stumps_created_total,
+            stumps_created_p4=self.stumps_created_p4,
+            stumps_cleared_by_bull=self.stumps_cleared_by_bull,
             trees_felled_by_turn=list(self.trees_felled_by_turn),
             tile_built_by_id=dict(self.tile_built_by_id),
             tile_first_build_turn_by_id=dict(self.tile_first_build_turn_by_id),
@@ -435,6 +583,8 @@ class CoreMetrics:
                 self.bga_pre_silence_pauses += 1
             if self._in_mid_strike:
                 self.bga_mid_strike_interrupts += 1
+            if self._in_gardien_assaut_window:
+                self.bga_gardien_assaut_pauses += 1
             self._last_actor = seat
 
     def record_sim_window(self, n_active: int) -> None:
@@ -477,7 +627,9 @@ class CoreState:
             machine_card_code(r, mt)
             for r in cfg.ordered_seats_tuple()
             for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
-        ] + [CARD_PATRON]
+        ]
+        if cfg.patron_in_game:
+            self.bag.append(CARD_PATRON)
         self.hand_card: list[int] = [CARD_NONE] * n
         self.hand_d1: list[int] = [0] * n
         self.hand_d2: list[int] = [0] * n
@@ -490,7 +642,9 @@ class CoreState:
         self.temoin_eveil_couche: bool = False
         self.patron_ray: int | None = None
         self.duel_pos: tuple[int, int] | None = None
+        self.duel_cuirasse_pos: tuple[int, int] | None = None
         self.tambour_reve: int = 0
+        self._secret_oiseau_discard: int = 0
 
         self.r_trap_reserve: int = 2 if "R" in cfg.peuples else 0
         self.alt_reserve: int = 3 if "E" in cfg.peuples else 0
@@ -572,7 +726,9 @@ class CoreState:
         st.temoin_eveil_couche = self.temoin_eveil_couche
         st.patron_ray = self.patron_ray
         st.duel_pos = self.duel_pos
+        st.duel_cuirasse_pos = self.duel_cuirasse_pos
         st.tambour_reve = self.tambour_reve
+        st._secret_oiseau_discard = self._secret_oiseau_discard
         st.r_trap_reserve = self.r_trap_reserve
         st.alt_reserve = self.alt_reserve
         st.essaim_reserve = self.essaim_reserve
@@ -615,6 +771,7 @@ class CoreState:
     def has_duel_deployed(self) -> bool:
         return (
             self.duel_pos is not None
+            or self.duel_cuirasse_pos is not None
             or self.duel_guard_slot is not None
             or self.duel_bridged is not None
             or self.duel_on_reve != 0
@@ -713,6 +870,10 @@ class CoreState:
             si = self.cfg.seat_of("I")
             if si is not None:
                 out.extend([si] * self.reve_insect_defs[r_num])
+        if self.cfg.is_95a and self.tambour_reve == r_num:
+            sh = self.cfg.seat_of("H")
+            if sh is not None:
+                out.append(sh)
         return out
 
     def reve_total_occupants(self, r_num: int) -> int:
@@ -720,6 +881,7 @@ class CoreState:
             len(self.defenders_on_reve_tile(r_num))
             + self.reve_trap_defs[r_num]
             + self.reve_insect_defs[r_num]
+            + (1 if (self.cfg.is_95a and self.tambour_reve == r_num) else 0)
         )
 
     def reve_can_accept_peuple(self, r_num: int, peuple: str) -> bool:
@@ -757,6 +919,9 @@ class CoreState:
 
     def total_arbres(self) -> int:
         return sum(sum(row) for row in self.arbres)
+
+    def total_souches(self) -> int:
+        return sum(sum(row) for row in self.souches)
 
     def reve_col(self, r_num: int) -> int | None:
         for ci, rn in enumerate(self.reve_by_col):
@@ -903,18 +1068,24 @@ class CoreState:
                     or self.ground_alt[r][p - 1] != 0
                     or self.nids[r][p - 1] != 0
                     or self.duel_pos == (r, p)
+                    or self.duel_cuirasse_pos == (r, p)
                     or self.matamata_pos == (r, p)
                 ):
                     errs.append(f"Piece sur parcelle vide ({r},{p})")
 
         duel_places = (
             (1 if self.duel_pos is not None else 0)
+            + (1 if self.duel_cuirasse_pos is not None else 0)
             + (1 if self.duel_guard_slot is not None else 0)
             + (1 if self.duel_bridged is not None else 0)
             + (1 if self.duel_on_reve != 0 else 0)
         )
         if ("M" not in self.cfg.peuples and duel_places != 0) or duel_places > 1:
             errs.append("Conservation Duel violee")
+        if self.duel_cuirasse_pos is not None:
+            cr_d, cp_d = self.duel_cuirasse_pos
+            if not self.est_boisee(cr_d, cp_d) or self.souches[cr_d][cp_d - 1] < 1:
+                errs.append("Duel cuirasse Tapir hors parcelle avec Souche")
         if self.duel_guard_slot is not None and (
             self.slot_status[self.duel_guard_slot] != STATUS_ACTIVE
         ):
@@ -1107,7 +1278,7 @@ class CoreState:
             self.bag.count(CARD_PATRON)
             + self.announced_card.count(CARD_PATRON)
             + (1 if self.patron_ray is not None else 0)
-            != 1
+            != (1 if self.cfg.patron_in_game else 0)
             or CARD_PATRON in hands
         ):
             errs.append("Conservation Patron violee")
@@ -1165,6 +1336,8 @@ class CoreState:
             errs.append("duel_on_reve non rendu au Menage")
         if self.tambour_reve != 0:
             errs.append("tambour_reve non rendu au Menage")
+        if self._secret_oiseau_discard != 0:
+            errs.append("_secret_oiseau_discard non remis a 0 au Menage")
         if self.harpie_die != 0:
             errs.append("harpie_die non remis a 0 au Menage")
         for r in range(n):
@@ -1212,6 +1385,10 @@ class PlayerObs:
     @property
     def duel_pos(self) -> tuple[int, int] | None:
         return self._st.duel_pos
+
+    @property
+    def duel_cuirasse_pos(self) -> tuple[int, int] | None:
+        return self._st.duel_cuirasse_pos
 
     @property
     def duel_guard_slot(self) -> int | None:

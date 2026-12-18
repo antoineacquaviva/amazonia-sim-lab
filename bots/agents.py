@@ -7,6 +7,7 @@ from typing import Any
 
 import engine.tiles as _tiles_mod
 from engine import (
+    ANIMAUX_SAUVAGES,
     CARD_NONE,
     CARD_PATRON,
     CARD_TILE_G1,
@@ -16,6 +17,9 @@ from engine import (
     FAMILLE_REVE,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
+    SOCLE_GARDE,
+    SOCLE_RENFORT,
+    SOCLE_RIPOSTE,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIVE,
     SYNERGY_META,
@@ -35,6 +39,7 @@ from engine import (
     RandomCoreAgent,
     apply_final_repousse,
     apply_tile_option,
+    close_silence_and_open_paravents,
     get_tile_effect,
     is_saboteur_card,
     machine_card_code,
@@ -47,6 +52,7 @@ from engine import (
     run_step4_assaut,
     run_ultimate_accalmie_t7,
     saboteur_card_code,
+    tile_verso_trees_95a,
     unpack_machine_card,
     unpack_saboteur_card,
     verb_demonter,
@@ -244,7 +250,14 @@ def _effective_cell_defense_obs(
     obs: PlayerObs, rm: int, p_cur: int, tctx: _ThreatCtx | None = None
 ) -> tuple[int, int]:
     """Retourne (defenses + duel + bonus_continu, insectes_utilisables) incluant M1:B."""
-    b_duel = 1 if obs.duel_pos == (rm, p_cur) else 0
+    b_duel = (
+        1
+        if (
+            obs.duel_pos == (rm, p_cur)
+            or (obs.cfg.is_95a and obs.duel_cuirasse_pos == (rm, p_cur))
+        )
+        else 0
+    )
     defs = obs.defenders_on_cell_count(rm, p_cur) + b_duel + obs.continuous_defense_bonus(rm, p_cur)
     ins = obs.insectes(rm, p_cur)
     if tctx is not None:
@@ -341,6 +354,65 @@ def _breakthrough_severity(
     a, s = obs.arbres(r, p_hit), obs.souches(r, p_hit)
     patron_hit = (tctx.patron_ray if tctx is not None else obs.patron_ray) == r
     is_dr = p_hit == dr
+    if obs.cfg.is_95a:
+        cuir_here = obs.duel_cuirasse_pos == (r, p_hit)
+        s_vuln = 0 if cuir_here else s
+        if is_dr or patron_hit:
+            if obs.cfg.stumps_count_as_points:
+                trees_cost = float(a)
+                stumps_cost = float(s_vuln)
+                sev = 2.35 * (trees_cost + stumps_cost)
+            else:
+                trees_cost = float(a)
+                stumps_cost = float(s_vuln)
+                sev = 2.35 * trees_cost + 0.55 * stumps_cost
+            empties = not cuir_here or a == 0
+        elif mt == MACHINE_ABATTEUSE:
+            if obs.cfg.stumps_count_as_points:
+                # L'Abatteuse couche des arbres en souches (0 palet perdu net immediatement, exposition accrue).
+                trees_cost = (0.45 + 0.25 * max(0, a - 1)) if a >= 1 else 0.0
+                stumps_cost = 0.0
+                sev = 2.25 * trees_cost
+            else:
+                trees_cost = (1.0 + 0.65 * max(0, a - 1)) if a >= 1 else 0.0
+                stumps_cost = 0.0
+                sev = 2.25 * trees_cost
+            empties = a == 0 and s_vuln == 0
+        else:
+            if obs.cfg.stumps_count_as_points:
+                # Le Bulldozer couche 1 arbre (souche si a>=1) et deblaie 1 souche non protegee.
+                trees_cost = 0.35 if a >= 1 else 0.0
+                stumps_cost = 1.0 if s_vuln >= 1 else 0.0
+                sev = 2.30 * (trees_cost + stumps_cost)
+            else:
+                trees_cost = 1.0 if a >= 1 else 0.0
+                stumps_cost = float(s_vuln)
+                sev = 2.25 * trees_cost + 0.55 * stumps_cost
+            empties = a <= 1 and s_vuln == 0
+        if is_dr:
+            sev += 2.2 + (2.8 if obs.next_boisee_vers_bordure(r, dr) is None else 0.0)
+        if patron_hit:
+            if tctx is not None:
+                sev += tctx.patron_sev_bonus
+            else:
+                p_code = obs.cfg.peuples[r]
+                act_t = sum(
+                    1
+                    for sl, tid in enumerate(obs.cfg.frontier_slots)
+                    if SYNERGY_META[tid][1] == p_code
+                    and obs.slot_status(sl) == STATUS_ACTIVE
+                )
+                sev += 2.7 + 2.2 * min(1, act_t)
+        if empties and obs.nid(r, p_hit) > 0:
+            sev += 2.8
+        if obs.cfg.peuples[r] in ANIMAUX_SAUVAGES:
+            if tctx is not None:
+                if tctx.g_rep_sev_bonus > 0.0:
+                    sev += tctx.g_rep_sev_bonus
+            elif obs.cfg.nb_animaux >= 1 and not obs.temoin_eveil_couche:
+                g_rep, _r_rep, _n_rep = obs.count_rooted_by_family()
+                sev += 0.55 + 0.65 * g_rep
+        return sev
     if is_dr or patron_hit:
         trees_cost, stumps_cost, empties = float(a), float(s), True
     elif mt == MACHINE_ABATTEUSE:
@@ -425,7 +497,7 @@ def _collect_board_threats(
         obs.bag_count
         + n_hidden
         + extra_bag_cycle
-        - (1 if tctx.patron_ray is None else 0),
+        - (1 if (obs.cfg.patron_in_game and tctx.patron_ray is None) else 0),
     )
     p_unk = min(1.0, n_hidden / float(pool)) if n_hidden > 0 else 0.0
 
@@ -580,6 +652,12 @@ _LOCAL_GARDIEN_BONUS: dict[str, float] = {
     "G7_B_LE_GRAND_REPOS": 0.65,
     "G12_A_UN_SEUL_CRI_DANS_LA_NUIT": 0.55,
     "G13_B_EVENTRER_LE_NID": 0.45,
+    # Retouches 9.5a
+    "G7_A_CUIRASSE": 1.15,
+    "R8_A_RACINES": 1.00,
+    "G12_A_CRI": 0.85,
+    "R2_A_SEVE": 0.95,
+    "G13_A_LOCAL": 1.10,
 }
 _RECOIL_GARDIEN_EFFECTS: frozenset[str] = frozenset(
     {
@@ -625,8 +703,141 @@ def _local_gardien_trigger_bonus(obs: PlayerObs, trig_1_3: int, ray: int) -> flo
     return bon
 
 
+def _expected_socle_cadence_95a(obs: PlayerObs, slot_idx: int, trig_1_3: int) -> float:
+    """Estime la cadence et l'affinite d'un socle libre GARDE/RIPOSTE/RENFORT en 9.5a."""
+    cfg = obs.cfg
+    r0, r1 = cfg.frontier_rays(slot_idx)
+    p0, p1 = cfg.peuples[r0], cfg.peuples[r1]
+    tid = cfg.frontier_slots[slot_idx]
+    eff_k = cfg.tile_spec(tid).effect_kind
+    crowd_pen = 0.24 * len(obs.gardiens_on_trig(trig_1_3))
+    c_eff = lire_effets_continus(obs)
+    souches_here = sum(
+        obs.souches(rm, p) for rm in (r0, r1) for p in range(1, cfg.p_max + 1)
+    )
+    traps_here = sum(
+        obs.pieges(rm, p) for rm in (r0, r1) for p in range(1, cfg.p_max + 1)
+    )
+    mach_in_forest = any(
+        not obs.mach_state(rm, mt)[1] and obs.mach_state(rm, mt)[0] > 0
+        for rm in (r0, r1)
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+    )
+    active_m = sum(
+        1
+        for rm in (r0, r1)
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+        if not obs.mach_state(rm, mt)[1] and obs.mach_state(rm, mt)[2] == 0
+    )
+
+    if trig_1_3 == SOCLE_GARDE:
+        # Declenche sur Alteration (Pas 1), Piege/Fosse (Pas 3), Parade (Pas 4), Etouffement (Reve Cloture).
+        def_here = sum(
+            obs.defenders_on_cell_count(rm, p)
+            for rm in (r0, r1)
+            for p in range(1, cfg.p_max + 1)
+        )
+        alt_sig = 0.22 if ("E" in cfg.peuples or c_eff.r2a_seve_active or c_eff.r1c_active) else 0.0
+        etouf_sig = 0.16 * sum(
+            1 for ci in range(1, TRACK_LEN + 1) if obs.reve_at(ci) > 0
+        )
+        if eff_k == "G8_A_LA_FORCE_EN_TROP":
+            aff = 0.85
+        elif eff_k in ("G2_A_MACHOIRE_EAUX_NOIRES", "G4_B_SERRES_GRANDS_ARBRES"):
+            aff = 0.45
+        elif eff_k == "G13_A_LOCAL":
+            aff = 0.40 if mach_in_forest else 0.15
+        elif eff_k == "G12_B_L_OEIL_ENTROUVERT":
+            aff = 0.35
+        else:
+            aff = 0.0
+        cad = (
+            0.42
+            + 0.12 * active_m
+            + 0.08 * min(3, traps_here)
+            + 0.06 * min(3, def_here)
+            + (0.08 if "R" in (p0, p1) else 0.0)
+            + alt_sig
+            + etouf_sig
+            + aff
+        )
+        return cad - crowd_pen
+
+    if trig_1_3 == SOCLE_RIPOSTE:
+        # Declenche sur Percee (Pas 4, apres vidage) et demontage Patron (4.B).
+        low_def_rays = sum(
+            1
+            for rm in (r0, r1)
+            if sum(obs.defenders_on_cell_count(rm, p) for p in range(1, cfg.p_max + 1))
+            == 0
+        )
+        patron_b = (
+            0.55
+            if (cfg.patron_in_game and obs.patron_ray in (r0, r1))
+            else (0.12 if cfg.patron_in_game else 0.0)
+        )
+        if eff_k in ("G13_A_LOCAL", "G12_B_L_OEIL_ENTROUVERT", "G2_B_TRAINE_JUSQU_A_L_ANTRE"):
+            aff = 0.40 if mach_in_forest else 0.15
+        elif eff_k in ("G5_B_GUETTEUR_PLONGE_PIEGE_RESTE", "G14_B_NIDIFICATION_TERRIERS"):
+            aff = 0.30
+        elif eff_k == "G8_A_LA_FORCE_EN_TROP":
+            aff = -0.85
+        else:
+            aff = 0.0
+        cad = (
+            0.22
+            + 0.14 * active_m
+            + 0.16 * low_def_rays
+            + patron_b
+            + aff
+        )
+        return cad - crowd_pen
+
+    # SOCLE_RENFORT: declenche immediatement a sa propre construction + chaque construction touchant r0/r1.
+    unbuilt_adj = sum(
+        1
+        for sl in range(2 * cfg.n_players)
+        if sl != slot_idx
+        and obs.slot_status(sl) == STATUS_A_CONSTRUIRE
+        and (
+            cfg.frontier_rays(sl)[0] in (r0, r1)
+            or cfg.frontier_rays(sl)[1] in (r0, r1)
+        )
+    )
+    time_mult = 1.0 if obs.tour <= 3 else (0.85 if obs.tour == 4 else 0.65)
+    # Valeur de la premiere salve gratuite a la construction (Etape 3).
+    if eff_k in (
+        "G12_A_CRI",
+        "G6_A_LA_MENACE_ANNONCEE",
+        "G1_B_RODEUR_INVISIBLE",
+        "G8_B_LE_FAUX_JETON",
+        "G10_B_TAS_DE_FEUILLES_MORTES",
+        "G15_A_LE_POLLEN",
+        "G14_A_FOUISSEUR_DE_GALERIES",
+    ):
+        self_fire = 0.90
+    elif eff_k == "G7_A_CUIRASSE":
+        self_fire = 0.85 if (souches_here > 0 and not obs.has_duel_deployed()) else -0.20
+    elif eff_k in ("G13_A_LOCAL", "ETALON"):
+        self_fire = 0.70 if mach_in_forest else -0.15
+    elif eff_k == "G4_A_SERRE_DU_SECOND_DE":
+        self_fire = 0.75 if obs.harpie_die > 0 else -0.45
+    elif eff_k == "G5_A_LE_PERCHOIR":
+        self_fire = 0.55 if obs.defenders_on_frontier(slot_idx) else -0.45
+    elif eff_k == "G2_B_TRAINE_JUSQU_A_L_ANTRE":
+        self_fire = 0.65 if (mach_in_forest and traps_here > 0) else -0.45
+    elif eff_k == "G8_A_LA_FORCE_EN_TROP":
+        self_fire = -1.10
+    else:
+        self_fire = 0.35
+    cad = time_mult * (0.45 + 0.24 * unbuilt_adj) + self_fire
+    return cad - crowd_pen
+
+
 def _expected_bandeau_cadence(obs: PlayerObs, slot_idx: int, trig_1_3: int) -> float:
     """Estime la cadence locale d'allumage d'un bandeau sur les taux reels et affinites."""
+    if obs.cfg.is_95a:
+        return _expected_socle_cadence_95a(obs, slot_idx, trig_1_3)
     r0, r1 = obs.cfg.frontier_rays(slot_idx)
     p0, p1 = obs.cfg.peuples[r0], obs.cfg.peuples[r1]
     tid = obs.cfg.frontier_slots[slot_idx]
@@ -730,6 +941,9 @@ def _free_glide_reach(
     """Retourne la case atteinte (0 = Repousse) apres glissements normaux, sauts et Mycelium."""
     if start_col <= 0:
         return 0
+    if obs.cfg.is_95a:
+        saut_steps = steps + saut_steps
+        steps = 0
     cols = [obs.reve_at(ci + 1) for ci in range(TRACK_LEN)]
     myc = [obs.track_mycelium(ci + 1) for ci in range(TRACK_LEN)]
     cur = start_col
@@ -809,8 +1023,9 @@ def _next_turn_trap_value(
             )
             if cols_hitting > 0:
                 p_m = draw_p * act_mult * (cols_hitting / 6.0)
+                trap_trig = SOCLE_GARDE if obs.cfg.is_95a else TRIG_FURTIVITE
                 recul_b = 0.9 + 0.5 * _local_gardien_trigger_bonus(
-                    obs, TRIG_FURTIVITE, rx
+                    obs, trap_trig, rx
                 )
                 if obs.next_boisee_vers_bordure(rx, p) is None:
                     recul_b = 0.2
@@ -998,6 +1213,12 @@ _BUILD_PRIORITY_BY_EFFECT: dict[str, float] = {
     "R5_A_LE_GRAND_CONSEIL": -0.35,
     "M4_B_MIEL_DES_SONGES_PROFONDS": -0.45,
     "G13_B_EVENTRER_LE_NID": -0.50,
+    # Retouches 9.5a
+    "G7_A_CUIRASSE": 1.15,
+    "R8_A_RACINES": 1.10,
+    "G12_A_CRI": 0.90,
+    "R2_A_SEVE": 1.05,
+    "G13_A_LOCAL": 1.05,
 }
 
 
@@ -1031,6 +1252,11 @@ class AttentiveCoreAgent:
         tid = obs.cfg.frontier_slots[sl]
         fam = SYNERGY_META[tid][0]
         if fam == FAMILLE_GARDIEN:
+            if obs.cfg.is_95a:
+                return (
+                    obs.cfg.nb_animaux >= 1
+                    and sum(len(obs.gardiens_on_trig(t)) for t in (1, 2, 3)) < 6
+                )
             return obs.cfg.nb_animaux >= 1 and any(
                 len(obs.gardiens_on_trig(t)) < 2 for t in obs.cfg.allowed_triggers(tid)
             )
@@ -1040,6 +1266,8 @@ class AttentiveCoreAgent:
             free_track_cnt = sum(
                 1 for ci in range(1, TRACK_LEN + 1) if obs.reve_at(ci) == 0
             )
+            if obs.cfg.is_95a:
+                return free_track_cnt >= 1
             is_r9a = obs.cfg.tile_spec(tid).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND"
             if is_r9a:
                 return free_track_cnt >= 1
@@ -1277,7 +1505,16 @@ class AttentiveCoreAgent:
             p_other = defs_f[0][0]
             is_distinct = p_other != obs.observer_seat
             entraide_b = 0.0
-            if is_distinct:
+            if obs.cfg.is_95a:
+                r0_s, r1_s = obs.cfg.frontier_rays(sl)
+                for g_num in obs.gardiens_on_trig(SOCLE_RENFORT):
+                    sl_g = obs.cfg.slot_of_tile(f"G{g_num}")
+                    if sl_g is None:
+                        continue
+                    gr0, gr1 = obs.cfg.frontier_rays(sl_g)
+                    if r0_s in (gr0, gr1) or r1_s in (gr0, gr1):
+                        entraide_b += 0.65
+            elif is_distinct:
                 for g_num in obs.gardiens_on_trig(TRIG_ENTRAIDE):
                     g_gov = SYNERGY_META[f"G{g_num}"][1]
                     if g_gov in (
@@ -1285,7 +1522,7 @@ class AttentiveCoreAgent:
                         obs.cfg.peuples[p_other],
                     ):
                         entraide_b += 0.55
-            dist_b = (0.75 + entraide_b) if is_distinct else 0.15
+            dist_b = (0.75 + entraide_b) if is_distinct else (0.15 + entraide_b)
             return (
                 2.1 + fam_v + early_b + dist_b + motif_b + self._p_bonus(obs.cfg, gov)
             )
@@ -1336,7 +1573,143 @@ class AttentiveCoreAgent:
         eff_def = get_tile_effect(eff_r)
         has_glisse_eff = WINDOW_REVE_GLISSE in eff_def.windows
         has_etouf_eff = WINDOW_REVE_ETOUFFE in eff_def.windows
+        som_th = obs.cfg.sommeil_threshold if obs.cfg.is_95a else (obs.cfg.nb_oniriques + 1)
+        som_enabled = som_th > 0
         tamb_already = obs.tambour_reve == r_num
+        if obs.cfg.is_95a:
+            can_bring_tamb = (
+                peuple == "H" and obs.tambour_reve == 0 and tot_occ == 0
+            )
+            c_eff_r = lire_effets_continus(obs)
+            r2a_seve_b = (
+                0.85
+                if (c_eff_r.r2a_seve_active and obs.alt_reserve > 0 and press >= 1.2)
+                else 0.0
+            )
+            if can_bring_tamb:
+                tamb_b = 0.90 if press >= 1.2 else 0.70
+                if c_eff_r.r1c_active and obs.alt_reserve > 0:
+                    tamb_b += 0.95
+                if r2a_seve_b > 0.0:
+                    tamb_b += 0.55
+            else:
+                tamb_b = 0.0
+            # En 9.5a, sans etouffement un Reve glisse de 1 saut par occupant (Tambour = 1 place).
+            if tot_occ == 0:
+                if eff_r == "R3_A_ELLE_FAIT_FACE":
+                    duel_b = (
+                        1.35 if (peuple == "M" and not obs.has_duel_deployed()) else 0.0
+                    )
+                    return 2.6 + 1.15 * press + duel_b + tamb_b + self._p_bonus(obs.cfg, gov)
+                r_som = obs.effective_sommeil_reves_count()
+                steps_no_etouf = 2 if can_bring_tamb else 1
+                dst_no_etouf = _free_glide_reach(obs, col_c, steps_no_etouf)
+                wins_som = (
+                    not obs.post_early_victory
+                    and obs.tour <= 6
+                    and som_enabled
+                    and dst_no_etouf == 0
+                    and (r_som + 1) >= som_th
+                )
+                if (
+                    eff_r == "R6_B_ENCORE_UNE_MINUTE"
+                    and dst_no_etouf == 0
+                    and not wins_som
+                    and obs.tour <= 6
+                ):
+                    return -3.5
+                if wins_som:
+                    return 24.0 + tamb_b + self._p_bonus(obs.cfg, gov)
+                if can_bring_tamb and press >= 1.2:
+                    ent_b = (
+                        1.15
+                        if (
+                            "E" in obs.cfg.peuples
+                            and obs.alt_reserve > 0
+                            and peuple == "E"
+                        )
+                        else 0.0
+                    )
+                    return (
+                        3.1
+                        + 1.0 * press
+                        + ent_b
+                        + r2a_seve_b
+                        + tamb_b
+                        + self._p_bonus(obs.cfg, gov)
+                    )
+                if eff_r == "R4_A_L_ALERTE_PUBLIQUE" and is_wave1 and not obs.paravents_ouverts:
+                    extra_alert = 2.45
+                else:
+                    extra_alert = 0.0
+                if eff_r == "R9_C_BRUME_HAUTES_BRANCHES":
+                    alt_b = 1.15 if (peuple in ("E", "O") and obs.alt_reserve > 0) else 0.0
+                    return 3.2 + 1.05 * press + alt_b + tamb_b + self._p_bonus(obs.cfg, gov)
+                roots_b = 2.1 if dst_no_etouf == 0 else (7 - dst_no_etouf) * 0.34
+                som_prog = 0.65 if (som_enabled and r_som >= 1) else 0.25
+                etouf_pot = (
+                    0.50 * press
+                    if (press >= 1.8 and (is_wave1 or other_main >= 1))
+                    else 0.0
+                )
+                return (
+                    3.15
+                    + roots_b
+                    + som_prog
+                    + tamb_b
+                    + etouf_pot
+                    + extra_alert
+                    + self._p_bonus(obs.cfg, gov)
+                )
+            # tot_occ >= 1: le 2e occupant debloque l'etouffement ou un glissement de 2 sauts.
+            if eff_r == "R3_A_ELLE_FAIT_FACE":
+                duel_b = 1.35 if (peuple == "M" and not obs.has_duel_deployed()) else 0.0
+                return 2.4 + 1.1 * press + duel_b + self._p_bonus(obs.cfg, gov)
+            r_som = obs.effective_sommeil_reves_count()
+            existing_dst = _free_glide_reach(obs, col_c, 1)
+            existing_wins_som = (
+                not obs.post_early_victory
+                and obs.tour <= 6
+                and som_enabled
+                and existing_dst == 0
+                and (r_som + 1) >= som_th
+            )
+            dst_2 = _free_glide_reach(obs, col_c, 2)
+            wins_2 = (
+                not obs.post_early_victory
+                and obs.tour <= 6
+                and som_enabled
+                and dst_2 == 0
+                and (r_som + 1) >= som_th
+            )
+            if existing_wins_som and press >= 0.35:
+                return -6.0
+            occ_seats = obs.reve_all_occupant_seats(r_num)
+            is_distinct = bool(occ_seats) and any(s != obs.observer_seat for s in occ_seats)
+            dist_b = 0.65 if is_distinct else 0.1
+            ent_b = (
+                1.15
+                if (
+                    "E" in obs.cfg.peuples
+                    and obs.alt_reserve > 0
+                    and (peuple == "E" or any(obs.cfg.peuples[s] == "E" for s in occ_seats))
+                )
+                else 0.0
+            )
+            if wins_2 and press < 0.35:
+                return 20.0 + dist_b + self._p_bonus(obs.cfg, gov)
+            if press >= 1.2:
+                return (
+                    2.5
+                    + 0.96 * press
+                    + ent_b
+                    + r2a_seve_b
+                    + dist_b
+                    + self._p_bonus(obs.cfg, gov)
+                )
+            if dst_2 == 0 and existing_dst > 0 and not (eff_r == "R6_B_ENCORE_UNE_MINUTE" and not wins_2):
+                return 3.5 + dist_b + self._p_bonus(obs.cfg, gov)
+            return 1.05 + dist_b + self._p_bonus(obs.cfg, gov)
         can_bring_tamb = peuple == "H" and obs.tambour_reve == 0
         tamb_b = 0.95 if can_bring_tamb else 0.0
 
@@ -1378,9 +1751,9 @@ class AttentiveCoreAgent:
                 wins_r5 = (
                     not obs.post_early_victory
                     and obs.tour <= 6
-                    and obs.cfg.nb_oniriques >= 1
+                    and som_enabled
                     and dst_r5 == 0
-                    and (r_som + 1) >= (obs.cfg.nb_oniriques + 1)
+                    and (r_som + 1) >= som_th
                 )
                 if wins_r5:
                     return 24.0 + tamb_b + self._p_bonus(obs.cfg, gov)
@@ -1439,9 +1812,9 @@ class AttentiveCoreAgent:
             wins_som = (
                 not obs.post_early_victory
                 and obs.tour <= 6
-                and obs.cfg.nb_oniriques >= 1
+                and som_enabled
                 and dst_1p == 0
-                and (r_som + 1) >= (obs.cfg.nb_oniriques + 1)
+                and (r_som + 1) >= som_th
             )
             if tot_occ == 0:
                 if (
@@ -1455,7 +1828,7 @@ class AttentiveCoreAgent:
                     return 24.0 + tamb_b + extra_alert + self._p_bonus(obs.cfg, gov)
                 roots_b = 2.1 if dst_1p == 0 else (7 - dst_1p) * 0.32
                 som_prog = (
-                    0.65 if (obs.cfg.nb_oniriques >= 1 and r_som >= 1) else 0.25
+                    0.65 if (som_enabled and r_som >= 1) else 0.25
                 )
                 etouf = (
                     0.50 * press
@@ -1504,9 +1877,9 @@ class AttentiveCoreAgent:
             existing_wins_sommeil = (
                 not obs.post_early_victory
                 and obs.tour <= 6
-                and obs.cfg.nb_oniriques >= 1
+                and som_enabled
                 and existing_1p_dst == 0
-                and (r_som + 1) >= (obs.cfg.nb_oniriques + 1)
+                and (r_som + 1) >= som_th
             )
             if existing_wins_sommeil and dst_etouf > 0 and press >= 0.35:
                 return -6.0
@@ -1559,16 +1932,16 @@ class AttentiveCoreAgent:
         wins_sommeil = (
             not obs.post_early_victory
             and obs.tour <= 6
-            and obs.cfg.nb_oniriques >= 1
+            and som_enabled
             and dst_1p == 0
-            and (r_rep + 1) >= (obs.cfg.nb_oniriques + 1)
+            and (r_rep + 1) >= som_th
         )
 
         if len(defs_r) == 0:
             if wins_sommeil:
                 return 24.0 + tamb_b + self._p_bonus(obs.cfg, gov)
             roots_b = 2.1 if dst_1p == 0 else (7 - dst_1p) * 0.32
-            som_prog = 0.65 if (obs.cfg.nb_oniriques >= 1 and r_rep >= 1) else 0.25
+            som_prog = 0.65 if (som_enabled and r_rep >= 1) else 0.25
             etouf = (
                 0.42 * press
                 if (press >= 2.2 and (is_wave1 or other_main >= 1))
@@ -1588,9 +1961,9 @@ class AttentiveCoreAgent:
         existing_wins_sommeil = (
             not obs.post_early_victory
             and obs.tour <= 6
-            and obs.cfg.nb_oniriques >= 1
+            and som_enabled
             and existing_1p_dst == 0
-            and (r_rep + 1) >= (obs.cfg.nb_oniriques + 1)
+            and (r_rep + 1) >= som_th
         )
         if existing_wins_sommeil and dst_etouf > 0 and press >= 0.35:
             return -6.0
@@ -1745,7 +2118,44 @@ class AttentiveCoreAgent:
         return sc > thresh
 
     def choose_tambour(self, obs: PlayerObs, r_num: int) -> bool:
-        _ = (obs, r_num)
+        if not obs.cfg.is_95a:
+            return True
+        col_c = obs.reve_col(r_num)
+        if col_c is None:
+            return False
+        # En 9.5a, Tambour occupe la 2e place du Reve (donc Reve vide uniquement).
+        if obs.reve_total_occupants(r_num) > 0:
+            return False
+        eff_r = obs.effective_reve_effect(r_num)
+        c_eff = lire_effets_continus(obs)
+        if c_eff.r1c_active and obs.alt_reserve > 0:
+            return True
+        # Ne pas precipiter R6:B hors T7/Sommeil si 1 saut s'arrete avant et 2 sauts renversent.
+        if eff_r == "R6_B_ENCORE_UNE_MINUTE" and obs.tour <= 6:
+            dst1 = _free_glide_reach(obs, col_c, 1)
+            dst2 = _free_glide_reach(obs, col_c, 2)
+            r_som = obs.effective_sommeil_reves_count()
+            wins = (
+                not obs.post_early_victory
+                and obs.cfg.sommeil_threshold > 0
+                and (r_som + 1) >= obs.cfg.sommeil_threshold
+            )
+            if dst2 == 0 and dst1 > 0 and not wins:
+                return False
+        # Si 1 saut gagne deja le Sommeil sans pression machine, garder le Tambour.
+        dst1 = _free_glide_reach(obs, col_c, 1)
+        r_som = obs.effective_sommeil_reves_count()
+        wins_1 = (
+            not obs.post_early_victory
+            and obs.tour <= 6
+            and obs.cfg.sommeil_threshold > 0
+            and dst1 == 0
+            and (r_som + 1) >= obs.cfg.sommeil_threshold
+        )
+        if wins_1:
+            _cm, col_p = _collect_board_threats(obs)
+            if col_p[col_c] < 1.0:
+                return False
         return True
 
     def choose_construction_order(
@@ -1756,6 +2166,8 @@ class AttentiveCoreAgent:
         f0, f1 = SYNERGY_META[t0][0], SYNERGY_META[t1][0]
         if f1 == FAMILLE_GARDIEN and f0 != FAMILLE_GARDIEN:
             return pairs[1]
+        if obs.cfg.is_95a:
+            return pairs[0]
         if (
             f0 == FAMILLE_GARDIEN
             and f1 == FAMILLE_GARDIEN
@@ -1929,6 +2341,10 @@ class AttentiveCoreAgent:
             and isinstance(opt[-1], int)
         ):
             tb += 0.0005 * (7 - min(6, max(1, int(opt[-1]))))
+        if sim_o.duel_cuirasse_pos != base_sim.duel_cuirasse_pos:
+            tb += 0.008
+        if sim_o.hand_d1 != base_sim.hand_d1:
+            tb += 0.004
         if len(opt) >= 3 and opt[0] == "R9A_POSER_CASE":
             col_r9 = int(opt[2])
             tb += 0.004 * (7 - col_r9) + (
@@ -2120,7 +2536,11 @@ class AttentiveCoreAgent:
             active_b = (
                 1.4 if (col_m > 0 and alt_cnt == 0) else (-0.8 if alt_cnt > 0 else 0.0)
             )
-            furt_b = _local_gardien_trigger_bonus(obs, TRIG_FURTIVITE, rm)
+            furt_b = (
+                0.0
+                if obs.cfg.is_95a
+                else _local_gardien_trigger_bonus(obs, TRIG_FURTIVITE, rm)
+            )
             sc = (
                 1.0 * pos
                 + active_b
@@ -2202,6 +2622,11 @@ class AttentiveCoreAgent:
                 force = (
                     obs.defenders_on_cell_count(rm, p_hit)
                     + (1 if obs.duel_pos == (rm, p_hit) else 0)
+                    + (
+                        1
+                        if (obs.cfg.is_95a and obs.duel_cuirasse_pos == (rm, p_hit))
+                        else 0
+                    )
                     + obs.continuous_defense_bonus(rm, p_hit)
                     + obs.insectes(rm, p_hit)
                 )
@@ -2244,8 +2669,48 @@ class AttentiveCoreAgent:
         rem_t = max(0, 7 - obs.tour)
         best_opt, best_sc = options[0], 0.25
 
+        sl_r6 = cfg.slot_of_tile("R6")
+        has_r6a_acc = (
+            cfg.is_95a
+            and sl_r6 is not None
+            and obs.slot_status(sl_r6) in (STATUS_ACTIVE, STATUS_REPOUSSE)
+            and cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS"
+        )
+
+        def _r6a_bonus_ray(rx: int) -> int:
+            if not has_r6a_acc or obs.is_ray_empty(rx):
+                return 0
+            return (
+                1
+                if sum(obs.insectes(rx, px) for px in range(1, cfg.p_max + 1)) >= 1
+                else 0
+            )
+
         def _useful_arrows_value(sl_u: int) -> float:
             r_o, r_v = cfg.frontier_rays(sl_u)
+            if cfg.is_95a:
+                qx = tile_verso_trees_95a(cfg, cfg.frontier_slots[sl_u])
+                if qx <= 0 or obs.is_ray_empty(r_o):
+                    return 0.0
+                a_cur = sum(obs.arbres(r_o, px) for px in range(1, cfg.p_max + 1))
+                s_cur = sum(obs.souches(r_o, px) for px in range(1, cfg.p_max + 1))
+                base_cur = a_cur + (s_cur if cfg.stumps_count_as_points else 0)
+                lost_cur = max(
+                    0, cfg.trees_per_ray - base_cur - _r6a_bonus_ray(r_o)
+                )
+                q_cur = quotas[r_o]
+                imm = min(qx, max(0, lost_cur - q_cur))
+                unalt_m = sum(
+                    1
+                    for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+                    if not obs.mach_state(r_o, mt)[1] and obs.mach_state(r_o, mt)[2] == 0
+                )
+                rate_fut = 0.25 if cfg.stumps_count_as_points else 0.42
+                fut_est = rate_fut * rem_t * (1.0 if unalt_m > 0 else 0.2)
+                fut_fill = min(qx - imm, max(0.0, lost_cur + fut_est - q_cur - imm))
+                return (imm + 0.65 * fut_fill) * (
+                    1.0 + 0.15 * float(obs.post_early_victory)
+                )
             motif = cfg.tile_spec(cfg.frontier_slots[sl_u]).repousse_motif
             targets_r = ((r_o, 2),) if motif == "[2]" else (((r_o, 1), (r_v, 1)) if motif == "[1+1]" else ((r_o, 1),))
             gain = 0.0
@@ -2272,14 +2737,27 @@ class AttentiveCoreAgent:
                 sl_t = int(opt[1])
                 tid_t = cfg.frontier_slots[sl_t]
                 r_o, r_v = cfg.frontier_rays(sl_t)
-                s_tot_o = sum(obs.souches(r_o, px) for px in range(1, cfg.p_max + 1))
-                s_tot_v = sum(obs.souches(r_v, px) for px in range(1, cfg.p_max + 1))
-                rem_o = max(0, s_tot_o - quotas[r_o])
-                rem_v = max(0, s_tot_v - quotas[r_v])
-                m_t = cfg.tile_spec(tid_t).repousse_motif
-                q_o = 2 if m_t == "[2]" else 1
-                q_v = 1 if m_t == "[1+1]" else 0
-                extra_t = min(q_o, rem_o) + min(q_v, rem_v)
+                if cfg.is_95a:
+                    qx_t = tile_verso_trees_95a(cfg, tid_t)
+                    if qx_t <= 0 or obs.is_ray_empty(r_o):
+                        extra_t = 0
+                    else:
+                        a_o = sum(obs.arbres(r_o, px) for px in range(1, cfg.p_max + 1))
+                        s_o = sum(obs.souches(r_o, px) for px in range(1, cfg.p_max + 1))
+                        base_o = a_o + (s_o if cfg.stumps_count_as_points else 0)
+                        lost_o = max(
+                            0, cfg.trees_per_ray - base_o - _r6a_bonus_ray(r_o)
+                        )
+                        extra_t = min(qx_t, max(0, lost_o - quotas[r_o]))
+                else:
+                    s_tot_o = sum(obs.souches(r_o, px) for px in range(1, cfg.p_max + 1))
+                    s_tot_v = sum(obs.souches(r_v, px) for px in range(1, cfg.p_max + 1))
+                    rem_o = max(0, s_tot_o - quotas[r_o])
+                    rem_v = max(0, s_tot_v - quotas[r_v])
+                    m_t = cfg.tile_spec(tid_t).repousse_motif
+                    q_o = 2 if m_t == "[2]" else 1
+                    q_v = 1 if m_t == "[1+1]" else 0
+                    extra_t = min(q_o, rem_o) + min(q_v, rem_v)
                 sc = (
                     (
                         2.0
@@ -2336,6 +2814,7 @@ class AttentiveCoreAgent:
                 b_m, s_m = ACTIVE_VALUE_BY_EFFECT.get(eff_n, (0.28, 0.06))
                 arrows_gain = _useful_arrows_value(sl_n)
                 early_vic_gain = 0.0
+                som_th = cfg.sommeil_threshold if cfg.is_95a else (cfg.nb_oniriques + 1)
                 if eff_n == "M4_B_MIEL_DES_SONGES_PROFONDS":
                     tot_ins = sum(
                         obs.insectes(rx, px)
@@ -2344,13 +2823,12 @@ class AttentiveCoreAgent:
                     )
                     if (
                         not obs.post_early_victory
-                        and cfg.nb_oniriques >= 1
+                        and som_th > 0
                         and tot_ins >= 3
-                        and (obs.effective_sommeil_reves_count() + 1)
-                        >= (cfg.nb_oniriques + 1)
+                        and (obs.effective_sommeil_reves_count() + 1) >= som_th
                     ):
                         early_vic_gain = 40.0
-                    elif cfg.nb_oniriques >= 1 and tot_ins >= 3:
+                    elif som_th > 0 and tot_ins >= 3:
                         early_vic_gain = 1.8
                     val_act = (
                         (0.45 * b_m + s_m * rem_t)
@@ -2605,6 +3083,7 @@ class DoctrineCoreAgent(AttentiveCoreAgent):
             self.doctrine == "S2_RUSH_EVEIL"
             and not obs.temoin_eveil_couche
             and (r, p) in cell_map
+            and (not obs.cfg.is_95a or obs.cfg.peuples[r] in ANIMAUX_SAUVAGES)
         ):
             return base + 2.2
         return base
@@ -2658,8 +3137,18 @@ class DoctrineCoreAgent(AttentiveCoreAgent):
             return base
         if self.doctrine == "S1_FORET_PURE":
             return -12.0
-        n_defs = len(obs.defenders_on_reve_tile(r_num))
+        n_defs = (
+            obs.reve_total_occupants(r_num)
+            if obs.cfg.is_95a
+            else len(obs.defenders_on_reve_tile(r_num))
+        )
         if self.doctrine == "S3_RUSH_SOMMEIL":
+            if obs.cfg.is_95a:
+                return (
+                    (base + 3.6)
+                    if n_defs == 0
+                    else ((base + 1.6) if press < 0.35 else (base - 3.2))
+                )
             return (base + 3.6) if n_defs == 0 else (base - 3.2)
         if self.doctrine == "S6_CONTROLE_PIEGES_ALT" and n_defs == 1:
             return base + 2.8
@@ -2700,6 +3189,8 @@ def reconstruct_belief_state(obs: PlayerObs, sample_salt: int) -> CoreState:
     sim.repousse_applied = False
     sim.patron_ray = obs.patron_ray
     sim.duel_pos = obs.duel_pos
+    sim.duel_cuirasse_pos = obs.duel_cuirasse_pos
+    sim._secret_oiseau_discard = 0
     sim.tambour_reve = obs.tambour_reve
     sim.temoin_eveil_couche = obs.temoin_eveil_couche
     sim.r_trap_reserve = obs.r_trap_reserve
@@ -2899,7 +3390,11 @@ def reconstruct_belief_state(obs: PlayerObs, sample_salt: int) -> CoreState:
             )
 
     rem_bag = list(shuf_unseen[len(hidden_seats) :]) + bag_only_cards
-    if obs.patron_ray is None and CARD_PATRON not in sim.announced_card:
+    if (
+        cfg.patron_in_game
+        and obs.patron_ray is None
+        and CARD_PATRON not in sim.announced_card
+    ):
         rem_bag.append(CARD_PATRON)
     sim.bag = shuffle_deterministic(
         rem_bag, seed_b, cfg.rep_id, SRC_MACHINE_SHUFFLE, obs.tour, 140 + sample_salt
@@ -2925,6 +3420,12 @@ ACTIVE_VALUE_BY_EFFECT: dict[str, tuple[float, float]] = {
     "G12_B_L_OEIL_ENTROUVERT": (0.34, 0.05),
     "G12_A_UN_SEUL_CRI_DANS_LA_NUIT": (0.24, 0.03),
     "G13_B_EVENTRER_LE_NID": (0.22, 0.04),
+    # Retouches 9.5a
+    "G7_A_CUIRASSE": (0.48, 0.07),
+    "G13_A_LOCAL": (0.46, 0.07),
+    "G12_A_CRI": (0.30, 0.04),
+    "R8_A_RACINES": (0.72, 0.07),
+    "R2_A_SEVE": (0.70, 0.07),
     "M2_A_LA_FOSSE_GROUILLANTE": (0.42, 0.07),
     "M3_A_LE_NID_TOMBE": (0.40, 0.07),
     "M1_A_LE_VERROU_D_ARGILE": (0.38, 0.07),
@@ -2983,7 +3484,8 @@ def evaluate_post_turn_state(st: CoreState) -> float:
         and not st.temoin_eveil_couche
         and g_rep >= cfg.nb_animaux + 1
     )
-    som_ok = not st.post_early_victory and eff_r_rep >= cfg.nb_oniriques + 1
+    som_th = cfg.sommeil_threshold if cfg.is_95a else (cfg.nb_oniriques + 1)
+    som_ok = not st.post_early_victory and som_th > 0 and eff_r_rep >= som_th
     if ev_ok or som_ok or st.tour >= 7 or all(st.col_flipped):
         snap = st.clone(clone_metrics=False)
         go = apply_final_repousse(snap, track=False)
@@ -2997,28 +3499,46 @@ def evaluate_post_turn_state(st: CoreState) -> float:
         and cfg.tile_spec("R6").effect_kind == "R6_A_LES_PETITES_MAINS"
     )
     quotas = quotas_repousse(st)
-
-    proj_rep = extra_stumps = petites_m = 0
-    for r in range(cfg.n_players):
-        rem_q = quotas[r]
-        rem_ins = sum(st.insectes[r]) if has_r6a else 0
-        for p in range(cfg.p_max, 0, -1):
-            s_here = st.souches[r][p - 1]
-            if has_r6a and s_here > 0 and rem_ins > 0:
-                pm = min(s_here, rem_ins)
-                petites_m += pm
-                rem_ins -= pm
-                s_here -= pm
-            if s_here > 0:
-                used = min(rem_q, s_here)
-                proj_rep += used
-                rem_q -= used
-                extra_stumps += s_here - used
-
     rem_t = 7 - st.tour
-    tapir_s = st.active_or_rooted_tapir_stumps()
-    eff_pct = (st.total_arbres() + proj_rep + petites_m + tapir_s) * tree_pct
-    val = eff_pct - 1.65 * rem_t + 0.14 * extra_stumps * tree_pct
+    if cfg.is_95a:
+        eff_palets = 0
+        stump_adj = 0.0
+        for r in range(cfg.n_players):
+            if st.is_ray_empty(r):
+                continue
+            a_r = sum(st.arbres[r])
+            s_r = sum(st.souches[r])
+            base_r = a_r + (s_r if cfg.stumps_count_as_points else 0)
+            r6a_r = 1 if (has_r6a and sum(st.insectes[r]) >= 1) else 0
+            restored_r = min(max(0, cfg.trees_per_ray - base_r), r6a_r + quotas[r])
+            eff_palets += base_r + restored_r
+            if cfg.stumps_count_as_points:
+                stump_adj -= 0.08 * s_r
+            else:
+                stump_adj += 0.10 * s_r
+        eff_pct = eff_palets * tree_pct
+        val = eff_pct - 1.65 * rem_t + stump_adj * tree_pct
+    else:
+        proj_rep = extra_stumps = petites_m = 0
+        for r in range(cfg.n_players):
+            rem_q = quotas[r]
+            rem_ins = sum(st.insectes[r]) if has_r6a else 0
+            for p in range(cfg.p_max, 0, -1):
+                s_here = st.souches[r][p - 1]
+                if has_r6a and s_here > 0 and rem_ins > 0:
+                    pm = min(s_here, rem_ins)
+                    petites_m += pm
+                    rem_ins -= pm
+                    s_here -= pm
+                if s_here > 0:
+                    used = min(rem_q, s_here)
+                    proj_rep += used
+                    rem_q -= used
+                    extra_stumps += s_here - used
+
+        tapir_s = st.active_or_rooted_tapir_stumps()
+        eff_pct = (st.total_arbres() + proj_rep + petites_m + tapir_s) * tree_pct
+        val = eff_pct - 1.65 * rem_t + 0.14 * extra_stumps * tree_pct
 
     act_g_cnt = 0
     g_trees = 0.0
@@ -3076,16 +3596,16 @@ def evaluate_post_turn_state(st: CoreState) -> float:
         if g_rep + act_g_cnt + unbuilt_g >= cfg.nb_animaux + 1:
             val += (0.75 * g_rep + 0.14 * act_g_cnt) * tree_pct
 
-    if cfg.nb_oniriques >= 1:
+    if som_th > 0:
         unbuilt_r = sum(
             1
             for sl, sc in enumerate(st.slot_status)
             if sc == STATUS_A_CONSTRUIRE
             and SYNERGY_META[cfg.frontier_slots[sl]][0] == FAMILLE_REVE
         )
-        if r_rep + act_r_cnt + unbuilt_r >= cfg.nb_oniriques + 1:
+        if r_rep + act_r_cnt + unbuilt_r >= som_th:
             val += (
-                0.65 * eff_r_rep + (1.20 if eff_r_rep >= cfg.nb_oniriques else 0.0)
+                0.65 * eff_r_rep + (1.20 if eff_r_rep >= som_th - 1 else 0.0)
             ) * tree_pct
 
     val += 0.45 * tot_forest_ins * tree_pct
@@ -3141,6 +3661,8 @@ def evaluate_post_turn_state(st: CoreState) -> float:
         extra_v9 += 0.22
     if st.duel_bridged is not None:
         extra_v9 += 0.35
+    if st.duel_cuirasse_pos is not None:
+        extra_v9 += 0.65
     if st.matamata_pos is not None:
         extra_v9 += 0.50
     if st.teju_under_nid > 0:
@@ -3374,8 +3896,24 @@ class ExpertRolloutCoreAgent(AttentiveCoreAgent):
                 sim_d.hand_card[obs.observer_seat] = card
                 sim_d.hand_d1[obs.observer_seat] = d
                 sim_d.hand_d2[obs.observer_seat] = 0
-                sim_d.paravents_ouverts = True
-                sim_d.etape = 3
+                if obs.cfg.is_95a:
+                    other_d = dice[1] if d == dice[0] else dice[0]
+                    sim_d._secret_oiseau_discard = other_d
+                    any_main = any(
+                        sim_d.def_loc[s][i][0] == "MAIN"
+                        for s in range(obs.cfg.n_players)
+                        for i in (0, 1)
+                    )
+                    close_silence_and_open_paravents(
+                        sim_d, f_bot, end_of_step2=not any_main, track=False
+                    )
+                    if any_main:
+                        run_step2_wave(sim_d, f_bot, waves=(False,), track=False)
+                    else:
+                        sim_d.etape = 3
+                else:
+                    sim_d.paravents_ouverts = True
+                    sim_d.etape = 3
                 totals[d_idx] += simulate_turn_to_step5(
                     sim_d, f_bot, currently_in_wave1=False
                 )

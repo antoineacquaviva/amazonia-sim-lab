@@ -5,7 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-from engine.assises import FAMILLE_GARDIEN, SYNERGY_META
+from engine.assises import (
+    FAMILLE_CROISSANCE,
+    FAMILLE_GARDIEN,
+    FAMILLE_REVE,
+    SYNERGY_META,
+)
 from engine.state import (
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
@@ -17,6 +22,52 @@ from engine.state import (
     TRACK_LEN,
     CoreConfig,
 )
+
+# Versos gradues SONDE_F2 (Oniriques: 0,0,0,+1,+1 ; Animaux: 0,+1,+1,+1,+2 ; Essaim: +1,+1,+2,+2,+2)
+F2_VERSO_BY_TILE: dict[str, int] = {
+    "R1": 0,
+    "R3": 0,
+    "R4": 0,
+    "R5": 1,
+    "R6": 1,
+    "R7": 0,
+    "R9": 0,
+    "R8": 0,
+    "R10": 1,
+    "R2": 1,
+    "G1": 0,
+    "G8": 1,
+    "G3": 1,
+    "G13": 1,
+    "G7": 2,
+    "G2": 0,
+    "G14": 1,
+    "G5": 1,
+    "G9": 1,
+    "G10": 2,
+    "G4": 0,
+    "G15": 1,
+    "G6": 1,
+    "G11": 1,
+    "G12": 2,
+    "M2": 1,
+    "M3": 1,
+    "M1": 2,
+    "M5": 2,
+    "M4": 2,
+}
+
+
+def tile_verso_trees_95a(cfg: CoreConfig, tile_id: str) -> int:
+    if cfg.sonde_f2_versos_gradues:
+        return F2_VERSO_BY_TILE[tile_id]
+    fam = SYNERGY_META[tile_id][0]
+    if fam == FAMILLE_REVE:
+        return 0
+    if fam == FAMILLE_GARDIEN:
+        return 1
+    assert fam == FAMILLE_CROISSANCE
+    return 2
 
 # Les 7 Nids conservant une utilite continue en foret meme quand essaim_reserve == 0
 PASSIVE_NID_EFFECTS: frozenset[str] = frozenset(
@@ -67,6 +118,8 @@ class EffetsContinus:
     r1c_active: bool
     r10c_active: bool
     r8a_mirrors_by_ray: dict[int, int]
+    r2a_seve_active: bool = False
+    r8a_racines_rays: frozenset[int] = frozenset()
 
 
 def _find_nid_pos(lecteur: LecteurPlateau, m_num: int) -> tuple[int, int] | None:
@@ -122,6 +175,8 @@ def lire_effets_continus(lecteur: LecteurPlateau) -> EffetsContinus:
     r1c_active = False
     r10c_active = False
     r8a_mirrors: dict[int, int] = {}
+    r2a_seve_active = False
+    r8a_racines_rays: set[int] = set()
 
     for col in range(1, TRACK_LEN + 1):
         rn = lecteur.reve_at(col)
@@ -136,6 +191,8 @@ def lire_effets_continus(lecteur: LecteurPlateau) -> EffetsContinus:
                 r4b_rays.update(cfg.frontier_rays(sl_r))
         elif eff == "R2_B_CARCASSES_ENVOUTEES":
             r2b_active = True
+        elif eff == "R2_A_SEVE":
+            r2a_seve_active = True
         elif eff == "R2_C_DOUBLE_ECHO_DU_TAMBOUR":
             r2c_active = True
         elif eff == "R10_C_CLAIRVOYANCE_BIOLUMINESCENTE":
@@ -146,6 +203,10 @@ def lire_effets_continus(lecteur: LecteurPlateau) -> EffetsContinus:
                 r0, r1 = cfg.frontier_rays(sl_r)
                 r8a_mirrors[r0] = r1
                 r8a_mirrors[r1] = r0
+        elif eff == "R8_A_RACINES":
+            sl_r = cfg.slot_of_tile(f"R{rn}")
+            if sl_r is not None:
+                r8a_racines_rays.update(cfg.frontier_rays(sl_r))
 
     return EffetsContinus(
         m1_effect=m1_eff,
@@ -162,6 +223,8 @@ def lire_effets_continus(lecteur: LecteurPlateau) -> EffetsContinus:
         r1c_active=r1c_active,
         r10c_active=r10c_active,
         r8a_mirrors_by_ray=r8a_mirrors,
+        r2a_seve_active=r2a_seve_active,
+        r8a_racines_rays=frozenset(r8a_racines_rays),
     )
 
 
@@ -317,6 +380,12 @@ def trajectoire_machine(
 def quotas_repousse(lecteur: LecteurPlateau) -> list[int]:
     cfg = lecteur.cfg
     quotas = [0] * cfg.n_players
+    if cfg.is_95a:
+        for sl in range(2 * cfg.n_players):
+            if lecteur.get_slot_status(sl) == STATUS_REPOUSSE:
+                r_o, _r_v = cfg.frontier_rays(sl)
+                quotas[r_o] += tile_verso_trees_95a(cfg, cfg.frontier_slots[sl])
+        return quotas
     for sl in range(2 * cfg.n_players):
         if lecteur.get_slot_status(sl) == STATUS_REPOUSSE:
             motif = cfg.tile_spec(cfg.frontier_slots[sl]).repousse_motif
@@ -328,6 +397,8 @@ def quotas_repousse(lecteur: LecteurPlateau) -> list[int]:
 
 
 def cases_eclosion(lecteur: LecteurPlateau, r: int, p: int) -> tuple[tuple[int, int], ...]:
+    if lecteur.cfg.is_95a:
+        return ((r, p),)
     cells: list[tuple[int, int]] = [(r, p)]
     pb = lecteur.next_boisee_vers_bordure(r, p)
     if pb is not None:

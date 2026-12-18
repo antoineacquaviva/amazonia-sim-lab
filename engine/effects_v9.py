@@ -68,6 +68,7 @@ G11_COPYABLE_EFFECTS: frozenset[str] = frozenset(
         "G5_B_GUETTEUR_PLONGE_PIEGE_RESTE",
         "G6_A_LA_MENACE_ANNONCEE",
         "G6_B_LE_CRI_QUI_DETOURNE",
+        "G7_A_CUIRASSE",
         "G7_A_JARDINIER_DES_CENDRES",
         "G7_B_COUCHE_SUR_LA_SOUCHE",
         "G7_C_LE_SENTIER_DES_REVES",
@@ -79,6 +80,7 @@ G11_COPYABLE_EFFECTS: frozenset[str] = frozenset(
         "G11_C_VOLEE_VERS_LES_SONGES",
         "G12_B_L_OEIL_ENTROUVERT",
         "G12_C_COMPLAINTE_LUNE_PALE",
+        "G13_A_LOCAL",
         "G13_A_UN_COUP_DE_LANGUE",
         "G13_B_EVENTRER_LE_NID",
         "G14_A_FOUISSEUR_DE_GALERIES",
@@ -150,6 +152,23 @@ def _has_ground_alt_for_slot(st: CoreState, sl: int) -> bool:
     return False
 
 
+def _can_caiman_capture_95a(
+    st: CoreState, rm: int, mt: int, *, allow_just_etouffed: bool
+) -> bool:
+    """Vérifie si G2:A peut capturer (rm, mt) en 9.5a."""
+    if st.mach_retired[rm][mt] or (rm, mt) in st.caiman_prisoner_by_slot.values():
+        return False
+    if st.mach_col[rm][mt] > 0:
+        return True
+    sh = _machine_hand_seat(st, rm, mt)
+    if sh is not None and (st.paravents_ouverts or st.hand_card_public[sh]):
+        return True
+    mc = machine_card_code(rm, mt)
+    if mc in st.announced_card:
+        return True
+    return allow_just_etouffed and mc in st.bag
+
+
 def _can_construct_slot_now(st: CoreState, sl: int) -> bool:
     cfg = st.cfg
     if st.slot_status[sl] != STATUS_A_CONSTRUIRE:
@@ -163,7 +182,10 @@ def _can_construct_slot_now(st: CoreState, sl: int) -> bool:
             len(st.gardiens_by_trig[t - 1]) < 2 for t in cfg.allowed_triggers(tid)
         )
     if fam == FAMILLE_REVE:
-        if cfg.tile_spec(tid).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND":
+        if (
+            cfg.is_95a
+            or cfg.tile_spec(tid).effect_kind == "R9_A_IL_SIFFLE_GARDIEN_REPOND"
+        ):
             return any(c == 0 for c in st.reve_by_col)
         return st.reve_by_col[TRACK_LEN - 1] == 0
     if fam == FAMILLE_CROISSANCE:
@@ -343,7 +365,46 @@ def apply_tile_option(
         return True
     if tag == "G2A_CAPTURER":
         sl, rm, mt = int(opt[1]), int(opt[2]), int(opt[3])
-        if sl not in st.caiman_prisoner_by_slot and st.mach_col[rm][mt] > 0:
+        if sl in st.caiman_prisoner_by_slot:
+            return True
+        if st.cfg.is_95a:
+            if (rm, mt) in st.caiman_prisoner_by_slot.values() or st.mach_retired[rm][
+                mt
+            ]:
+                return True
+            allow_je = bool(opt[4]) if len(opt) >= 5 else False
+            mc = machine_card_code(rm, mt)
+            captured = False
+            if st.mach_col[rm][mt] > 0:
+                if st.mach_trapped_anaconda[rm][mt] > 0:
+                    st.r_trap_reserve += st.mach_trapped_anaconda[rm][mt]
+                    st.mach_trapped_anaconda[rm][mt] = 0
+                    st.anaconda_host_slot[rm][mt] = -1
+                st.mach_col[rm][mt] = 0
+                st.mach_g9_released[rm][mt] = False
+                captured = True
+            elif (sh := _machine_hand_seat(st, rm, mt)) is not None and (
+                st.paravents_ouverts or st.hand_card_public[sh]
+            ):
+                st.hand_card[sh] = CARD_NONE
+                st.hand_d1[sh] = 0
+                st.hand_d2[sh] = 0
+                st.hand_card_public[sh] = False
+                captured = True
+            elif mc in st.announced_card:
+                for idx_a, c_a in enumerate(st.announced_card):
+                    if c_a == mc:
+                        st.announced_card[idx_a] = CARD_NONE
+                        captured = True
+                        break
+            elif allow_je and mc in st.bag:
+                st.bag.remove(mc)
+                captured = True
+            if captured:
+                st.caiman_prisoner_by_slot[sl] = (rm, mt)
+                _ops(st, 1, track=track)
+            return True
+        if st.mach_col[rm][mt] > 0:
             if st.mach_trapped_anaconda[rm][mt] > 0:
                 st.r_trap_reserve += st.mach_trapped_anaconda[rm][mt]
                 st.mach_trapped_anaconda[rm][mt] = 0
@@ -412,6 +473,7 @@ def apply_tile_option(
             int(opt[6]),
         )
         orig_trig = int(opt[7]) if len(opt) >= 8 else trig_b
+        just_etouffed = bool(opt[8]) if len(opt) >= 9 else False
         r_gov_oth = st.cfg.seat_of(SYNERGY_META[tid_oth][1])
         assert r_gov_oth is not None
         if track:
@@ -430,6 +492,7 @@ def apply_tile_option(
                 trigger_origin_parcel=orig_p,
                 parade_excess=p_exc,
                 is_rebound=True,
+                just_etouffed=just_etouffed,
             ),
             track=track,
         )
@@ -538,6 +601,16 @@ def apply_tile_option(
             st.tapir_stumps_by_slot[sl] += 1
             _ops(st, 1, track=track)
         return True
+    if tag == "G7A_CUIRASSE_POSER":
+        rf, pf = int(opt[1]), int(opt[2])
+        if (
+            not st.has_duel_deployed()
+            and "M" in st.cfg.peuples
+            and st.souches[rf][pf - 1] >= 1
+        ):
+            st.duel_cuirasse_pos = (rf, pf)
+            _ops(st, 1, track=track)
+        return True
     if tag == "G7B_COUCHER_SOUCHE":
         sm, di, rf, pf = int(opt[1]), int(opt[2]), int(opt[3]), int(opt[4])
         if (
@@ -613,6 +686,7 @@ def apply_tile_option(
             int(opt[7]),
             int(opt[8]),
         )
+        just_etouffed = bool(opt[9]) if len(opt) >= 10 else False
         eff_tid = tid_t
         if tid_t == "R2" and st.effective_reve_effect(2) != "R2_A_LA_MEMOIRE_DES_SONGES":
             eff_tid = f"R{st.aieule_memory_reve}"
@@ -629,11 +703,14 @@ def apply_tile_option(
                 trigger_origin_parcel=orig_p,
                 parade_excess=p_exc,
                 is_rebound=True,
+                just_etouffed=just_etouffed,
             ),
             track=track,
         )
         return True
     if tag == "G11B_PLACER_PATRON":
+        if not st.cfg.patron_in_game:
+            return True
         dst_r = int(opt[1])
         if CARD_PATRON not in st.announced_card:
             if st.patron_ray is None and CARD_PATRON in st.bag:
@@ -650,6 +727,15 @@ def apply_tile_option(
             _ops(st, 1, track=track)
         return True
     if tag == "G12A_CRI_UNI":
+        sl, targets = int(opt[1]), tuple(opt[2])
+        for rm, mt in targets:
+            if st.alt_reserve <= 0:
+                break
+            verb_alterer(st, int(rm), int(mt), track=track)
+        if st.slot_status[sl] == STATUS_ACTIVE:
+            verb_enraciner(st, sl, track=track)
+        return True
+    if tag == "G12A_CRI_ABAT":
         sl, targets = int(opt[1]), tuple(opt[2])
         for rm, mt in targets:
             if st.alt_reserve <= 0:
@@ -675,6 +761,9 @@ def apply_tile_option(
         _ops(st, swallowed, track=track)
         for _ in range(swallowed):
             verb_reculer(st, agent, rm, mt, from_gardien=True, track=track)
+        return True
+    if tag == "G13A_LOCAL":
+        _exec_g13a_local(st, agent, int(opt[1]), int(opt[2]), track=track)
         return True
     if tag == "G13B_EVENTRER":
         sl_m, nr, np = int(opt[1]), int(opt[2]), int(opt[3])
@@ -914,6 +1003,36 @@ def _h_g2a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     sl = ctx.slot_idx
     if sl in st.caiman_prisoner_by_slot:
         return
+    if st.cfg.is_95a:
+        if ctx.trigger_machine is not None:
+            rm, mt = ctx.trigger_machine
+            cand = (
+                [(rm, mt)]
+                if _can_caiman_capture_95a(
+                    st, rm, mt, allow_just_etouffed=ctx.just_etouffed
+                )
+                else []
+            )
+        else:
+            rays = _ordered_frontier_rays(st, sl)
+            cand = [
+                (rm, mt)
+                for rm in rays
+                for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+                if _can_caiman_capture_95a(st, rm, mt, allow_just_etouffed=False)
+            ]
+        opts = [
+            (
+                "G2A_CAPTURER",
+                sl,
+                rm,
+                mt,
+                1 if (ctx.just_etouffed and ctx.trigger_machine == (rm, mt)) else 0,
+            )
+            for rm, mt in cand
+        ]
+        _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
+        return
     if ctx.trigger_machine is not None:
         rm, mt = ctx.trigger_machine
         cand = (
@@ -1028,6 +1147,7 @@ def _h_g3c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
                 ctx.trigger_origin_parcel,
                 ctx.parade_excess,
                 orig_trig,
+                1 if ctx.just_etouffed else 0,
             )
         )
     _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
@@ -1195,6 +1315,20 @@ def _h_g7a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> No
     _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
 
 
+def _h_g7a_cuirasse(
+    st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool
+) -> None:
+    if st.has_duel_deployed() or "M" not in st.cfg.peuples:
+        return
+    opts = [
+        ("G7A_CUIRASSE_POSER", rf, pf)
+        for rf in _ordered_frontier_rays(st, ctx.slot_idx)
+        for pf in range(1, st.cfg.p_max + 1)
+        if st.souches[rf][pf - 1] >= 1
+    ]
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
+
+
 def _h_g7b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     sm = st.cfg.seat_of("M")
     if sm is None:
@@ -1357,6 +1491,7 @@ def _h_g11a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
             ctx.trigger_machine,
             ctx.trigger_origin_parcel,
             ctx.parade_excess,
+            1 if ctx.just_etouffed else 0,
         )
         for tid_t, win_t in targets
     ]
@@ -1364,7 +1499,7 @@ def _h_g11a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
 
 
 def _h_g11b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
-    if CARD_PATRON in st.announced_card:
+    if not st.cfg.patron_in_game or CARD_PATRON in st.announced_card:
         return
     opts = [
         ("G11B_PLACER_PATRON", r)
@@ -1433,6 +1568,27 @@ def _h_g12a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
     _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
 
 
+def _h_g12a_cri(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
+    if st.slot_status[ctx.slot_idx] != STATUS_ACTIVE:
+        return
+    rays = _ordered_frontier_rays(st, ctx.slot_idx)
+    abats = [
+        (rm, MACHINE_ABATTEUSE)
+        for rm in rays
+        if not st.mach_retired[rm][MACHINE_ABATTEUSE]
+    ]
+    k_alt = min(st.alt_reserve, len(abats))
+    opts: list[tuple[Any, ...]] = []
+    if k_alt == len(abats):
+        opts.append(("G12A_CRI_ABAT", ctx.slot_idx, tuple(abats)))
+    elif k_alt == 0:
+        opts.append(("G12A_CRI_ABAT", ctx.slot_idx, ()))
+    else:
+        for sub in _unique_cell_tuples(((m[0], m[1], 1) for m in abats), k_alt):
+            opts.append(("G12A_CRI_ABAT", ctx.slot_idx, sub))
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
+
+
 def _h_g12b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     continus = lire_effets_continus(st)
     opts: list[tuple[Any, ...]] = []
@@ -1452,6 +1608,39 @@ def _h_g12b(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> N
 def _h_g12c(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
     opts = [("G12C_GLISSER_SAUT", rn) for rn in st.reve_by_col if rn > 0]
     _choose_and_apply(st, agent, ctx, opts, allow_pass=True, track=track)
+
+
+def _exec_g13a_local(
+    st: CoreState, agent: CoreAgent, rm: int, mt: int, track: bool
+) -> None:
+    from engine.core import verb_reculer
+
+    if not st.is_machine_in_forest(rm, mt):
+        return
+    pm = st.mach_pos[rm][mt]
+    nb_ins = st.insectes[rm][pm - 1]
+    if nb_ins > 0:
+        st.insectes[rm][pm - 1] = 0
+        st.essaim_reserve += nb_ins
+        _ops(st, nb_ins, track=track)
+    for _ in range(1 + nb_ins):
+        verb_reculer(st, agent, rm, mt, from_gardien=True, track=track)
+
+
+def _h_g13a_local(
+    st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool
+) -> None:
+    if ctx.trigger_machine is not None:
+        rm, mt = ctx.trigger_machine
+        _exec_g13a_local(st, agent, rm, mt, track)
+        return
+    opts = [
+        ("G13A_LOCAL", rm, mt)
+        for rm in _ordered_frontier_rays(st, ctx.slot_idx)
+        for mt in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+        if st.is_machine_in_forest(rm, mt)
+    ]
+    _choose_and_apply(st, agent, ctx, opts, allow_pass=False, track=track)
 
 
 def _h_g13a(st: CoreState, agent: CoreAgent, ctx: TileContext, track: bool) -> None:
@@ -1922,6 +2111,12 @@ for _ek, _wins, _fn, _repl in (
     ("M5_A_COUPER_POUR_CULTIVER", _NID_WINDOWS, _h_m5a, False),
     ("M5_B_MYCELIUM_DES_SONGES", _NID_WINDOWS, _h_m5b, True),
     ("M5_C_SPORES_D_ENVOUTEMENT", frozenset(), None, False),
+    # Retouches 9.5a
+    ("G7_A_CUIRASSE", _GARD_WINDOWS, _h_g7a_cuirasse, False),
+    ("R8_A_RACINES", frozenset(), None, False),
+    ("G12_A_CRI", _GARD_WINDOWS, _h_g12a_cri, False),
+    ("R2_A_SEVE", frozenset(), None, False),
+    ("G13_A_LOCAL", _GARD_WINDOWS, _h_g13a_local, False),
 ):
     register_tile_effect(
         TileEffectDef(
