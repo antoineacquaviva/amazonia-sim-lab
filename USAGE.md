@@ -22,13 +22,13 @@ Recompile `docs/data/studio_bundle_v9.js` à partir de `contracts/tiles_candidat
 uv run python scripts/build_studio_v9.py
 ```
 
-## 5. Passe 4B — Retouches scellées, 768 catalogues & 3 finalistes (`campaigns/passe_4b.py`)
-En Sandbox (économie stricte de CPU, sorties sous `.tmp_runs/passe_4b_fast/`, `< 35 s`) :
+## 5. Campagne pré-v1.0 Temps 4bis (`scripts/run_campagne_temps_4bis.py`)
+En Sandbox (fumée rapide, sorties sous `.tmp_runs/temps_4bis_quick/`) :
 ```bash
-./scripts/run_passe_4b_vm.sh --fast
+uv run python scripts/run_campagne_temps_4bis.py --quick --workers 4
 ```
 
-Sur `amazonia-vm` sous PyPy 3.11 (Référentiel 10/10 + rafraîchissement des 6 profils retouchés + scan exact des 768 catalogues + certification des 3 finalistes + Studio + `verify_lot.py`) :
+Sur `amazonia-vm` sous PyPy 3.11 (campagne complète 62 026 parties vers `data/`) :
 ```bash
-./scripts/run_passe_4b_vm.sh
+pypy3 scripts/run_campagne_temps_4bis.py --full --workers 8
 ```

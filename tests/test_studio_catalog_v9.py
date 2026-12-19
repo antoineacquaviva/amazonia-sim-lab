@@ -347,15 +347,11 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
     assert raw.decode("utf-8") == expected
 
     for rel in (
+        "AI_GUIDE.md",
+        "docs/HISTORIQUE_DEPUIS_V9_0.md",
         "docs/index.html",
         "docs/studio_v9.css",
         "docs/studio_v9.js",
-        "docs/sources_v9/fichier_pont_temps_3a_studio.md",
-        "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
-        "docs/sources_v9/fichier_pont_temps_4a_studio_trancher.md",
-        "docs/sources_v9/fichier_pont_temps_4b_selection_catalogues.md",
-        "docs/sources_v9/fichier_pont_temps_4c_verif_catalogue_scelle.md",
-        "scripts/run_passe_4b_vm.sh",
         "scripts/run_verif_catalogue_vm.sh",
     ):
         b = (ROOT / rel).read_bytes()
@@ -364,7 +360,6 @@ def test_studio_bundle_determinism_utf8_and_zero_cdn() -> None:
 
     import os
 
-    assert os.access(ROOT / "scripts" / "run_passe_4b_vm.sh", os.X_OK)
     assert os.access(ROOT / "scripts" / "run_verif_catalogue_vm.sh", os.X_OK)
 
     for rel_web in ("docs/index.html", "docs/studio_v9.css", "docs/studio_v9.js"):

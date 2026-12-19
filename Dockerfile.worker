@@ -6,6 +6,7 @@ COPY engine/ ./engine/
 COPY bots/ ./bots/
 COPY campaigns/ ./campaigns/
 COPY contracts/ ./contracts/
+COPY scripts/ ./scripts/
 COPY docs/ ./docs/
 
-ENTRYPOINT ["pypy3", "-m", "campaigns.passe_3ter"]
+ENTRYPOINT ["pypy3", "scripts/run_campagne_temps_4bis.py"]

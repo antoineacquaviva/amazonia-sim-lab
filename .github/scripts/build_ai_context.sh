@@ -25,10 +25,10 @@ BASE_URL="https://github.com/${REPO}/releases/download/ai-context"
 
 # nom_de_fichier|description|motifs --include (séparés par des virgules)
 PARTS=(
-  "repo-context.txt|Cœur V9 : moteur déterministe, sources éditoriales, contrats SSOT V9 et porte verify_lot|engine/**,docs/sources_v9/**,contracts/**,verify_lot.py,README.md,GEMINI.md,USAGE.md,STATUS.md,pyproject.toml"
-  "repo-context-2-bots-tests.txt|Bots coopératifs muets et suite de tests V9|bots/**,tests/**"
-  "repo-context-3-campaigns-core.txt|Campagnes V9 (Référentiel, Passe 3ter, Scanner, Expérience, Bifurcations, Stats)|campaigns/referentiel.py,campaigns/passe_3ter.py,campaigns/scanner_temps_3b.py,campaigns/experience_joueur_3ter.py,campaigns/bifurcations.py,campaigns/stats.py"
-  "repo-context-4-runner-scripts-rest.txt|Scripts Studio/VM, Application Studio docs/ et fichiers restants|"
+  "repo-context.txt|Guide IA, historique post-v9.0, Cœur V9, sources normatives, contrats SSOT et verify_lot|AI_GUIDE.md,README.md,GEMINI.md,USAGE.md,STATUS.md,docs/HISTORIQUE_DEPUIS_V9_0.md,docs/sources_v9/**,contracts/**,engine/**,verify_lot.py,pyproject.toml"
+  "repo-context-2-bots-tests.txt|Bots coopératifs muets et suite de tests|bots/**,tests/**"
+  "repo-context-3-campaigns-core.txt|Campagnes actives et vérifications pré-v1.0|campaigns/**,scripts/run_campagne_temps_4bis.py"
+  "repo-context-4-runner-scripts-rest.txt|Scripts Studio/VM, sources Studio docs/ et fichiers restants|"
 )
 
 NAMES=()

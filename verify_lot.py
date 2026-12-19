@@ -266,28 +266,20 @@ def verify_studio_catalog_and_bundle() -> None:
         )
 
     for vm_rel in (
-        "scripts/run_scanner_3b_vm.sh",
-        "scripts/run_passe_3ter_vm.sh",
-        "scripts/run_passe_4b_vm.sh",
         "scripts/run_verif_catalogue_vm.sh",
+        ".github/scripts/build_ai_context.sh",
     ):
         vm_script = ROOT / vm_rel
         if not vm_script.is_file() or not os.access(vm_script, os.X_OK):
             raise RuntimeError(f"{vm_rel} absent ou non executable (+x)")
     for rel in (
+        "AI_GUIDE.md",
+        "docs/HISTORIQUE_DEPUIS_V9_0.md",
         "docs/index.html",
         "docs/studio_v9.css",
         "docs/studio_v9.js",
-        "docs/sources_v9/fichier_pont_temps_3a_studio.md",
-        "docs/sources_v9/fichier_pont_temps_3b_moteur_scanner.md",
-        "docs/sources_v9/fichier_pont_temps_3ter_audit_experience.md",
-        "docs/sources_v9/fichier_pont_temps_4a_studio_trancher.md",
-        "docs/sources_v9/fichier_pont_temps_4b_selection_catalogues.md",
-        "docs/sources_v9/fichier_pont_temps_4c_verif_catalogue_scelle.md",
-        "scripts/run_scanner_3b_vm.sh",
-        "scripts/run_passe_3ter_vm.sh",
-        "scripts/run_passe_4b_vm.sh",
         "scripts/run_verif_catalogue_vm.sh",
+        ".github/scripts/build_ai_context.sh",
     ):
         b = (ROOT / rel).read_bytes()
         if b.startswith(b"\xef\xbb\xbf") or b"\r" in b:
