@@ -27,7 +27,7 @@ BASE_URL="https://github.com/${REPO}/releases/download/ai-context"
 PARTS=(
   "repo-context.txt|Guide IA, historique post-v9.0, Cœur V9, sources normatives, contrats SSOT et verify_lot|AI_GUIDE.md,README.md,GEMINI.md,USAGE.md,STATUS.md,docs/HISTORIQUE_DEPUIS_V9_0.md,docs/sources_v9/**,contracts/**,engine/**,verify_lot.py,pyproject.toml"
   "repo-context-2-bots-tests.txt|Bots coopératifs muets et suite de tests|bots/**,tests/**"
-  "repo-context-3-campaigns-core.txt|Campagnes actives et vérifications pré-v1.0|campaigns/**,scripts/run_campagne_temps_4bis.py"
+  "repo-context-3-campaigns-core.txt|Utilitaires statistiques et campagnes actives|campaigns/**"
   "repo-context-4-runner-scripts-rest.txt|Scripts Studio/VM, sources Studio docs/ et fichiers restants|"
 )
 

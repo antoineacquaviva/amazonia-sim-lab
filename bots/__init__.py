@@ -1,4 +1,4 @@
-"""Profils d'equipes simulees (B0..B4, occasionnels, C1..C4, S0..S6) sur le Coeur V9 scelle."""
+"""Agents simulés étanches v1.0-rc1 S1."""
 
 from __future__ import annotations
 
@@ -7,12 +7,12 @@ from bots.agents import (
     AttentiveCoreAgent,
     DoctrineCoreAgent,
     ExpertRolloutCoreAgent,
+    FamilyRandomAgent,
     MyopicCoreAgent,
     OccasionalCoreAgent,
+    UniformRandomAgent,
     evaluate_post_turn_state,
     make_agent,
-    reconstruct_belief_state,
-    simulate_turn_to_step5,
 )
 
 __all__ = (
@@ -20,10 +20,10 @@ __all__ = (
     "AttentiveCoreAgent",
     "DoctrineCoreAgent",
     "ExpertRolloutCoreAgent",
+    "FamilyRandomAgent",
     "MyopicCoreAgent",
     "OccasionalCoreAgent",
+    "UniformRandomAgent",
     "evaluate_post_turn_state",
     "make_agent",
-    "reconstruct_belief_state",
-    "simulate_turn_to_step5",
 )

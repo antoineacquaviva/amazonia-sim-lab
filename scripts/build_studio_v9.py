@@ -13,15 +13,56 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from engine import (
-    ALL_394_ORIENTED_ASSISES,
-    DIFFICULTY_SPECS,
-    FACE_DOTATIONS,
-    MATRICE_PAIRES,
-    ORDER_FAMILIES,
-    PISTE_TACTIQUES,
-    frontier_slots_of_assise,
-    is_horaire_assise,
+    ALL_394_ORIENTED_CIRCLES,
+    DEFAULT_CHIFFRES_GRAVES,
+    DIFFICULTY_POSITIONS,
+    PEUPLE_SHORT_CODE,
+    PISTE_TACTIQUES_HORLOGE,
+    is_horaire_circle,
 )
+
+ORDER_FAMILIES: tuple[str, ...] = ("M", "R", "O", "H", "E", "I")
+MATRICE_PAIRES: dict[str, tuple[str, str]] = {
+    "M_R": ("G1", "G2"),
+    "R_M": ("G2", "G1"),
+    "M_O": ("G3", "G4"),
+    "O_M": ("G4", "G3"),
+    "R_O": ("G5", "G6"),
+    "O_R": ("G6", "G5"),
+    "M_H": ("G7", "R3"),
+    "H_M": ("R3", "G7"),
+    "M_E": ("G8", "R7"),
+    "E_M": ("R7", "G8"),
+    "R_H": ("G9", "R4"),
+    "H_R": ("R4", "G9"),
+    "R_E": ("G10", "R8"),
+    "E_R": ("R8", "G10"),
+    "O_H": ("G11", "R5"),
+    "H_O": ("R5", "G11"),
+    "O_E": ("G12", "R9"),
+    "E_O": ("R9", "G12"),
+    "M_I": ("G13", "M1"),
+    "I_M": ("M1", "G13"),
+    "R_I": ("G14", "M2"),
+    "I_R": ("M2", "G14"),
+    "O_I": ("G15", "M3"),
+    "I_O": ("M3", "G15"),
+    "H_E": ("R1", "R2"),
+    "E_H": ("R2", "R1"),
+    "H_I": ("R6", "M4"),
+    "I_H": ("M4", "R6"),
+    "E_I": ("R10", "M5"),
+    "I_E": ("M5", "R10"),
+}
+
+
+def _studio_v9_frontier_slots(short_peuples: tuple[str, ...]) -> list[str]:
+    n = len(short_peuples)
+    out: list[str] = []
+    for s in range(n):
+        t0, t1 = MATRICE_PAIRES[f"{short_peuples[s]}_{short_peuples[(s + 1) % n]}"]
+        out.extend((t0, t1))
+    return out
 
 TILE_QUESTIONS: dict[str, str] = {
     "G1": "Le fauve reste-t-il à l'affût pour sauver un combat (A), ou se cache-t-il dans le sac pour frapper par surprise (B) ?",
@@ -179,10 +220,9 @@ PEUPLES_META: dict[str, dict[str, Any]] = {
 }
 
 DIFFICULTY_LABELS: dict[str, str] = {
-    "DECOUVERTE": "Découverte (Face 1, pos. 1-2)",
-    "NORMAL": "Normal (Face 1, pos. 2-3)",
-    "TENDU": "Tendu (Face 2, pos. 1-2)",
-    "EXPERT": "Expert (Face 2, pos. 2-3)",
+    "DECOUVERTE": "Découverte (1-1-2-3-4, pos. 1-2)",
+    "NORMAL": "Normal (1-1-2-3-4, pos. 2-4)",
+    "TENDU": "Tendu (1-1-2-3-4, pos. 3-4)",
 }
 
 
@@ -699,23 +739,26 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         frontiers_out.append(fr_copy)
 
     assises_out: list[dict[str, Any]] = []
-    for a in ALL_394_ORIENTED_ASSISES:
+    for a in ALL_394_ORIENTED_CIRCLES:
+        short_p = tuple(PEUPLE_SHORT_CODE[p] for p in a.peuples)
         assises_out.append(
             {
                 "index": a.index,
-                "pair_id": a.pair_id,
+                "pair_id": a.circle_id,
                 "orientation": a.orientation,
-                "is_horaire": is_horaire_assise(a.peuples),
+                "is_horaire": is_horaire_circle(a.peuples),
                 "n_players": a.n_players,
                 "key": a.key,
                 "mirror_key": a.mirror_key,
                 "dihedral_key": a.dihedral_key,
                 "composition_key": a.composition_key,
-                "peuples": list(a.peuples),
+                "peuples": list(short_p),
+                "peuples_v1": list(a.peuples),
                 "nb_animaux": a.nb_animaux,
                 "nb_oniriques": a.nb_oniriques,
                 "has_insectes": a.has_insectes,
-                "frontier_slots": list(frontier_slots_of_assise(a.peuples)),
+                "frontier_slots": _studio_v9_frontier_slots(short_p),
+                "active_tiles_v1": list(a.active_tiles),
             }
         )
 
@@ -723,18 +766,25 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         {
             "id": diff_id,
             "label": DIFFICULTY_LABELS[diff_id],
-            "face": face,
-            "dotation": list(FACE_DOTATIONS[face]),
+            "face": 1,
+            "dotation": list(DEFAULT_CHIFFRES_GRAVES),
             "start_bull_pos": sb,
             "start_abat_pos": sa,
         }
-        for diff_id, (face, sb, sa) in DIFFICULTY_SPECS.items()
+        for diff_id, (sb, sa) in DIFFICULTY_POSITIONS.items()
     ]
 
     piste_tactiques = [
-        {"col": col, "recto": tac0, "verso": tac1}
-        for col, (tac0, tac1) in sorted(PISTE_TACTIQUES.items())
+        {"col": col, "recto": clair.name, "verso": sombre.name}
+        for col, (clair, sombre) in sorted(PISTE_TACTIQUES_HORLOGE.items())
     ]
+
+    v1_cat_path = root / "contracts" / "tiles_v1_0_rc1.json"
+    catalog_v1_0_rc1 = (
+        json.loads(v1_cat_path.read_text(encoding="utf-8"))
+        if v1_cat_path.is_file()
+        else None
+    )
 
     return {
         "schema_version": catalog["schema_version"],
@@ -746,6 +796,7 @@ def build_studio_payload(root: Path = ROOT) -> dict[str, Any]:
         "top_synergies_any_frontier": top_synergies_any_frontier,
         "catalogs_4b": catalogs_4b,
         "sealed_catalog_v9": sealed_catalog_v9,
+        "catalog_v1_0_rc1": catalog_v1_0_rc1,
         "verif_catalogue_scelle": verif_catalogue_scelle,
         "order_families": list(ORDER_FAMILIES),
         "peuples_meta": PEUPLES_META,
