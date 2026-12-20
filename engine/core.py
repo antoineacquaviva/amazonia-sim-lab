@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from dataclasses import replace as dataclass_replace
 from typing import Any, Protocol
 
 from engine.assises import (
@@ -159,10 +160,13 @@ def avancer_machine(state: GameState, seat: int, mtype: str, pas: int) -> int:
     return dst
 
 
-def demonter_tuile(state: GameState, tile_id: str) -> None:
+def demonter_tuile(
+    state: GameState, tile_id: str, *, for_rooting: bool = False
+) -> None:
     """Démonte une tuile active (retour à A_CONSTRUIRE, libération de ses occupants/effets)."""
     ts = state.tiles[tile_id]
     td = CATALOG_30_TILES[tile_id]
+    was_active = ts.status == STATUS_ACTIF
     if ts.occupants:
         for s in ts.occupants:
             state.hands[s] += 1
@@ -192,6 +196,14 @@ def demonter_tuile(state: GameState, tile_id: str) -> None:
             state.reserve_pieges += 1
             ts.anaconda_has_piege = False
     ts.status = STATUS_A_CONSTRUIRE
+    if (
+        not for_rooting
+        and was_active
+        and not state._fast_sim
+        and state.config.track_metrics
+    ):
+        d = state.metrics.tile_demount_count
+        d[tile_id] = d.get(tile_id, 0) + 1
 
 
 def enraciner_tuile(state: GameState, tile_id: str) -> None:
@@ -199,7 +211,7 @@ def enraciner_tuile(state: GameState, tile_id: str) -> None:
     ts = state.tiles[tile_id]
     if tile_id == "#09" and ts.anaconda_captive_piece is not None:
         state.inc_clause("anaconda_liberation_enracinement")
-    demonter_tuile(state, tile_id)
+    demonter_tuile(state, tile_id, for_rooting=True)
     ts.status = STATUS_EN_REPOUSSE
     state.record_tile_rooted(tile_id)
 
@@ -317,6 +329,12 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
         state.inc_clause("tisseur_visibilite_active")
         state.record_tile_activation("#30")
 
+    track_m = not state._fast_sim and cfg.track_metrics
+    if track_m:
+        ts9 = state.tiles.get("#09")
+        if ts9 is not None and ts9.anaconda_captive_piece is not None:
+            state.metrics.anaconda_captive_turns += 1
+
     priorities = scenario.bag_priorities[tour]
     present_set = set(cfg.peuples)
     seat_order_peuples = [
@@ -332,6 +350,8 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
             piece = _extract_from_bag_by_priority(state.bag, priorities)
             state.add_phys_op(0, 1)
             if piece == PATRON_PIECE:
+                if track_m:
+                    state.metrics.draws_patron += 1
                 state.patron_ray = seat
                 sd.patron_drawn_this_turn = True
                 state.inc_clause("patron_pioche_repioche")
@@ -339,6 +359,8 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
                 state.record_event(f"T{tour} PATRON -> {peuple}", public=True)
                 continue
             if piece.kind == PIECE_KIND_INFILTRE:
+                if track_m:
+                    state.metrics.draws_infiltre += 1
                 assert piece.peuple is not None
                 owner = cfg.seat_of(piece.peuple)
                 assert owner is not None
@@ -355,6 +377,8 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
                 )
                 break
             if piece.kind == PIECE_KIND_MINI_TUILE:
+                if track_m:
+                    state.metrics.draws_mini_tuile += 1
                 sd.drawn_piece = piece
                 sd.dice = ()
                 tid = "#02" if piece == JAGUAR_BAG_PIECE else "#08"
@@ -362,6 +386,8 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
                 break
             # Jeton Machine
             assert piece.kind == PIECE_KIND_MACHINE
+            if track_m:
+                state.metrics.draws_machine += 1
             sd.drawn_piece = piece
             d1, d2 = dice_tour[peuple]
             sd.dice = (d1, d2) if peuple == PEUPLE_OISEAUX else (d1,)
@@ -481,6 +507,8 @@ def resolve_wave_simultaneous(
             _, tid, with_tambour = act
             by_tile.setdefault(str(tid), []).append((seat, bool(with_tambour)))
 
+    track_m = not state._fast_sim and state.config.track_metrics
+    w_idx = 0 if wave == 1 else 1
     for tid in sorted(by_tile.keys()):
         ts = state.tiles[tid]
         free = state.tile_free_places(tid)
@@ -490,6 +518,11 @@ def resolve_wave_simultaneous(
         )
         winners = cands[:free]
         losers = cands[free:]
+        if track_m:
+            if len(cands) > free:
+                state.metrics.wave_tile_collisions[w_idx] += 1
+            if losers:
+                state.metrics.wave_evicted_pawns[w_idx] += len(losers)
         tambour_req = any(wt for _, wt in cands)
         if tambour_req and free == 2 and len(cands) == 1:
             # Seuls les Humains ont visé ce Rêve à 2 places libres : le Tambour prend la 2e place
@@ -502,6 +535,8 @@ def resolve_wave_simultaneous(
         else:
             if tambour_req and len(cands) >= 2:
                 state.inc_clause("tambour_evince_simultane")
+                if track_m:
+                    state.metrics.wave_tambour_evictions[w_idx] += 1
             for ws, _ in winners:
                 state.hands[ws] -= 1
                 ts.occupants.append(ws)
@@ -521,6 +556,7 @@ def resolve_wave_simultaneous(
 def _reveal_and_apply_toucan(state: GameState) -> None:
     """Étape 2.D : ouverture des paravents, pose des jetons Machine et écho du Toucan toco."""
     cfg = state.config
+    track_m = not state._fast_sim and cfg.track_metrics
     state.paravents_ouverts = True
 
     # Mémoriser si OISEAUX a pioché un jeton Machine avant effacement des paravents
@@ -545,6 +581,8 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
             if ray_m.est_rase:
                 state.bag.append(piece)
                 state.inc_clause("jeton_rayon_rase_remis_sac")
+                if track_m:
+                    state.metrics.m_fate_rayon_rase += 1
                 state.add_phys_op(1, 1)
             else:
                 ray_m.machine(piece.subtype or "").track_col = kept
@@ -566,6 +604,8 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
                         mach.track_col = 0
                         state.bag.append(machine_piece(mach.peuple, mt))
                         state.inc_clause("toucan_etouffement")
+                        if track_m:
+                            state.metrics.m_fate_etouffe_toucan += 1
                         state.record_tile_activation("#05")
                         state.add_phys_op(1, 1)
                         etouffed = True
@@ -589,6 +629,7 @@ def run_step2_pose_et_revelation(
     """Exécute l'Étape 2 complète (Vague 1, Vague 2 + choix dé Oiseaux, Révélation)."""
     cfg = state.config
     n = cfg.n_players
+    track_m = not state._fast_sim and cfg.track_metrics
     state.etape = "2_POSE"
 
     # Allocation figée à l'entrée de l'Étape 2 (zéro rattrapage V1 -> V2)
@@ -634,12 +675,14 @@ def run_step2_pose_et_revelation(
     w2_obs_by_seat = (
         state.make_observations_for_seats(w2_seats) if w2_seats else {}
     )
+    w2_legal: dict[int, tuple[Action, ...]] = {}
     w2_subs: dict[int, Action] = {}
     w2_has_choice = False
     for seat in cfg.universal_seats:
         if not state.wave2_available[seat]:
             continue
         legal = list_legal_wave_actions(state, seat, wave=2)
+        w2_legal[seat] = legal
         if len(legal) >= 2:
             w2_has_choice = True
         act = agent.choose_wave_action(w2_obs_by_seat[seat], legal, wave=2)
@@ -647,24 +690,88 @@ def run_step2_pose_et_revelation(
             raise ValueError(f"Action Vague 2 illégale pour siège {seat} : {act!r}")
         w2_subs[seat] = act
 
-    # Choix secret du dé Oiseaux même si Oiseaux n'a pas de 2e Défenseur
     ois_has_choice = False
     if need_ois_obs and so is not None:
         sd_o = state.seat_draws[so]
-        assert sd_o.drawn_piece is not None
         if sd_o.dice[0] != sd_o.dice[1]:
             ois_has_choice = True
+
+    if w2_has_choice or ois_has_choice:
+        state.add_bga_simul_pause(1, 1)
+
+    # Sonde P3c : pose révisable du 2e Défenseur (En réflexion / Choix définitif)
+    if cfg.revisable_wave2:
+        rev_seats = [
+            s
+            for s in cfg.universal_seats
+            if state.wave2_available[s] and len(w2_legal[s]) >= 2
+        ]
+        if len(rev_seats) >= 2:
+            for _ in range(cfg.max_wave2_revisions):
+                changed = 0
+                for seat in rev_seats:
+                    tent_tup = tuple(
+                        (s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs
+                    )
+                    obs_rev = dataclass_replace(
+                        w2_obs_by_seat[seat], tentative_wave2=tent_tup
+                    )
+                    new_act = agent.choose_wave_action(
+                        obs_rev, w2_legal[seat], wave=2
+                    )
+                    if new_act not in w2_legal[seat]:
+                        raise ValueError(
+                            f"Action révisée Vague 2 illégale pour siège {seat} : {new_act!r}"
+                        )
+                    if new_act != w2_subs[seat]:
+                        w2_subs[seat] = new_act
+                        changed += 1
+                        if track_m:
+                            state.metrics.w2_revised_moves += 1
+                        state.add_phys_op(1, 1)
+                if track_m:
+                    state.metrics.w2_revision_rounds += 1
+                if changed > 0:
+                    state.add_bga_simul_pause(1, 1)
+                else:
+                    break
+            state.add_bga_simul_pause(1, 1)
+            state.add_phys_op(1, len(w2_subs))
+
+    # Choix secret du dé Oiseaux même si Oiseaux n'a pas de 2e Défenseur
+    if need_ois_obs and so is not None:
+        sd_o = state.seat_draws[so]
+        assert sd_o.drawn_piece is not None
+        ois_obs = (
+            dataclass_replace(
+                w2_obs_by_seat[so],
+                tentative_wave2=tuple(
+                    (s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs
+                ),
+            )
+            if cfg.revisable_wave2
+            else w2_obs_by_seat[so]
+        )
         idx = agent.choose_oiseaux_die(
-            w2_obs_by_seat[so], sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
+            ois_obs, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
         )
         if idx not in (0, 1):
             raise ValueError(f"Index de dé Oiseaux invalide : {idx!r}")
         sd_o.kept_die = sd_o.dice[idx]
         sd_o.discarded_die = sd_o.dice[1 - idx]
-    if w2_has_choice or ois_has_choice:
-        state.add_bga_simul_pause(1, 1)
 
     resolve_wave_simultaneous(state, w2_subs, wave=2)
+    if track_m:
+        m = state.metrics
+        for tid in cfg.active_tiles:
+            ts = state.tiles[tid]
+            if ts.status == STATUS_A_CONSTRUIRE:
+                occ = len(ts.occupants) + (1 if ts.tambour else 0)
+                if occ >= 1:
+                    m.tile_first_invest_turn.setdefault(tid, state.tour)
+                    m.tile_invest_pawns_total[tid] = (
+                        m.tile_invest_pawns_total.get(tid, 0) + occ
+                    )
     _assert_invariants(state, invariant_hook, "2.V2")
 
     # --- Ouverture des paravents & Révélation ---
@@ -717,7 +824,7 @@ def _construct_tile(state: GameState, agent: Agent, tile_id: str) -> bool:
             and len(free_cols) > 1
         ):
             opts = tuple(("COL", c) for c in free_cols)
-            state.add_bga_seq_pause(2, gov_seat, len(opts))
+            state.add_bga_seq_pause(2, gov_seat, len(opts), "#28")
             ch = agent.choose_option(
                 state.make_observation(gov_seat), "STEP3_SIFFLEUR_COL", "#28", opts
             )
@@ -749,7 +856,7 @@ def _construct_tile(state: GameState, agent: Agent, tile_id: str) -> bool:
         nr, np = eligible[0]
     else:
         opts = tuple(("PARCELLE", r, p) for r, p in eligible)
-        state.add_bga_seq_pause(2, gov_seat, len(opts))
+        state.add_bga_seq_pause(2, gov_seat, len(opts), tile_id)
         ch = agent.choose_option(
             state.make_observation(gov_seat), "STEP3_NID_PARCEL", tile_id, opts
         )
@@ -778,7 +885,7 @@ def _run_stepper_segment(
         if dec is None:
             return
         if dec.callback_kind == "ORDER":
-            state.add_bga_seq_pause(step_idx, dec.seat, 2)
+            state.add_bga_seq_pause(step_idx, dec.seat, 2, dec.tile_id)
             order = agent.choose_order(
                 state.make_observation(dec.seat), dec.context, dec.order_items
             )
@@ -786,7 +893,7 @@ def _run_stepper_segment(
                 raise ValueError(f"Ordre invalide pour {dec.context} : {order!r}")
             _apply_stepper_choice_raw(state, dec, order)
         else:
-            state.add_bga_seq_pause(step_idx, dec.seat, len(dec.choices))
+            state.add_bga_seq_pause(step_idx, dec.seat, len(dec.choices), dec.tile_id)
             ch = agent.choose_option(
                 state.make_observation(dec.seat),
                 dec.context,
@@ -810,6 +917,12 @@ def run_step3_constructions(
     state.concertation_cursor = ConcertationCursor(phase="3_GOV", idx=0)
     _run_stepper_segment(state, agent, step_idx=2, stop_at_4a_sub="4A1_INIT")
     state.concertation_cursor = None
+    if not state._fast_sim and state.config.track_metrics:
+        orphan = 0
+        for ts in state.tiles.values():
+            if ts.status == STATUS_A_CONSTRUIRE:
+                orphan += len(ts.occupants) + (1 if ts.tambour else 0)
+        state.metrics.orphan_build_pawns += orphan
     _assert_invariants(state, invariant_hook, "3")
 
 
@@ -872,6 +985,7 @@ def run_step4b_assaut(
 ) -> None:
     """Résout intégralement l'Étape 4.B sans jamais solliciter d'agent."""
     cfg = state.config
+    track_m = not state._fast_sim and cfg.track_metrics
     state.etape = "4B_ASSAUT"
     se = cfg.seat_of(PEUPLE_ENTITES)
 
@@ -902,6 +1016,8 @@ def run_step4b_assaut(
                             mach.track_col = 0
                             state.bag.append(machine_piece(mach.peuple, mt))
                             state.inc_clause("jeton_rayon_rase_remis_sac")
+                            if track_m:
+                                state.metrics.m_fate_rayon_rase += 1
                             state.add_phys_op(3, 1)
 
                 tokens = [
@@ -915,6 +1031,8 @@ def run_step4b_assaut(
                     t_mach = state.machine_of(tm_s, tm_t)
                     t_mach.track_col = 0
                     state.bag.append(machine_piece(t_mach.peuple, tm_t))
+                    if track_m:
+                        state.metrics.m_fate_etouffe_reve += 1
                     state.add_phys_op(3, 1)
                     # Bonus Entités
                     if (
@@ -967,6 +1085,8 @@ def run_step4b_assaut(
                 mach.track_col = 0
                 state.bag.append(machine_piece(mach.peuple, mt))
                 state.inc_clause("jeton_rayon_rase_remis_sac")
+                if track_m:
+                    state.metrics.m_fate_rayon_rase += 1
                 state.add_phys_op(3, 1)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.rase")
                 continue
@@ -980,6 +1100,8 @@ def run_step4b_assaut(
                 reculer_machine(state, ms, mt)
                 mach.track_col = 0
                 state.bag.append(machine_piece(mach.peuple, mt))
+                if track_m:
+                    state.metrics.m_fate_alteree += 1
                 state.add_phys_op(3, 2)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.alt")
                 continue
@@ -999,6 +1121,8 @@ def run_step4b_assaut(
                 reculer_machine(state, ms, mt)
                 mach.track_col = 0
                 state.bag.append(machine_piece(mach.peuple, mt))
+                if track_m:
+                    state.metrics.m_fate_piegee += 1
                 state.add_phys_op(3, 2)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.piege")
                 continue
@@ -1023,6 +1147,8 @@ def run_step4b_assaut(
 
             if defense >= seuil:
                 # PARADE
+                if track_m:
+                    state.metrics.m_fate_parade += 1
                 atele_active = state.is_tile_power_active_on_ray("#03", ms)
                 if atele_active and p.defenseurs:
                     kept_owner = min(
@@ -1083,6 +1209,10 @@ def run_step4b_assaut(
 
                 if is_dr or has_patron:
                     # Cas A — Coupe rase
+                    if track_m:
+                        state.metrics.m_fate_percee_coupe_rase += 1
+                        state.metrics.arbres_retires_coupe_rase += p.arbres_debout
+                        state.metrics.souches_retirees_coupe_rase += p.souches
                     if is_dr:
                         state.inc_clause("coupe_rase_dernier_rempart")
                     if has_patron:
@@ -1099,8 +1229,12 @@ def run_step4b_assaut(
                         state.add_phys_op(3, 1)
                 else:
                     # Cas B — Percée ordinaire
-                    if mt == MACHINE_ABATTEUSE:
+                    if track_m:
+                        state.metrics.m_fate_percee_ordinaire += 1
+                    if mt == MACHINE_ABATTEUSE or cfg.undifferentiated_machines_probe:
                         if p.arbres_debout >= 1:
+                            if track_m:
+                                state.metrics.arbres_couches_en_souches += p.arbres_debout
                             p.souches += p.arbres_debout
                             p.arbres_debout = 0
                             state.add_phys_op(3, 1)
@@ -1108,6 +1242,8 @@ def run_step4b_assaut(
                             if not prot_ruche:
                                 p.souches -= 1
                                 state.palets_retires += 1
+                                if track_m:
+                                    state.metrics.souches_retirees_ordinaire += 1
                                 state.add_phys_op(3, 1)
                                 if p.souches == 0:
                                     _vider_parcelle(state, ms, p.rang)
@@ -1117,6 +1253,8 @@ def run_step4b_assaut(
                     else:
                         if p.souches >= 1:
                             if not prot_ruche:
+                                if track_m:
+                                    state.metrics.souches_retirees_ordinaire += p.souches
                                 state.palets_retires += p.souches
                                 p.souches = 0
                                 state.add_phys_op(3, 1)
@@ -1128,6 +1266,8 @@ def run_step4b_assaut(
                         elif p.arbres_debout >= 1:
                             p.arbres_debout -= 1
                             state.palets_retires += 1
+                            if track_m:
+                                state.metrics.arbres_retires_ordinaire += 1
                             state.add_phys_op(3, 1)
                             if p.arbres_debout == 0:
                                 _vider_parcelle(state, ms, p.rang)
@@ -1180,7 +1320,7 @@ def list_accalmie_actions(state: GameState, seat: int) -> tuple[Action, ...]:
                     actions.append(("ENRACINER", tid, "FORET", rs, p.rang))
 
     # 2) INFILTRER(seat_ray, rang)
-    if not state.infiltre_in_bag[seat]:
+    if not cfg.forbid_infiltrer and not state.infiltre_in_bag[seat]:
         for rs in cfg.universal_seats:
             for p in state.rayons[rs].parcelles:
                 if p.est_boisee and seat in p.defenseurs:
@@ -1217,9 +1357,14 @@ def list_accalmie_actions(state: GameState, seat: int) -> tuple[Action, ...]:
 
 
 def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
-    if act[0] == "PASSER":
+    track_m = not state._fast_sim and state.config.track_metrics
+    kind = str(act[0])
+    if kind == "PASSER":
+        if track_m:
+            ac = state.metrics.accalmie_counts
+            ac["PASSER"] = ac.get("PASSER", 0) + 1
         return
-    if act[0] == "ENRACINER":
+    if kind == "ENRACINER":
         _, tid, loc_type, rs, rang = act
         if loc_type == "TUILE":
             state.tiles[str(tid)].occupants.remove(seat)
@@ -1228,14 +1373,20 @@ def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
             state.rayons[int(rs)].parcel(int(rang)).defenseurs.remove(seat)
             state.hands[seat] += 1
         enraciner_tuile(state, str(tid))
+        if track_m:
+            ac = state.metrics.accalmie_counts
+            ac["ENRACINER"] = ac.get("ENRACINER", 0) + 1
         return
-    if act[0] == "INFILTRER":
+    if kind == "INFILTRER":
         _, rs, rang = act
         state.rayons[int(rs)].parcel(int(rang)).defenseurs.remove(seat)
         state.infiltre_in_bag[seat] = True
         state.bag.append(infiltre_piece(state.config.peuples[seat]))
+        if track_m:
+            ac = state.metrics.accalmie_counts
+            ac["INFILTRER"] = ac.get("INFILTRER", 0) + 1
         return
-    if act[0] == "TENDRE_PIEGE":
+    if kind == "TENDRE_PIEGE":
         _, pr, pp, src, dr, dp = act
         state.rayons[int(pr)].parcel(int(pp)).defenseurs.remove(seat)
         state.hands[seat] += 1
@@ -1245,6 +1396,9 @@ def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
             sr, sp = src
             state.rayons[int(sr)].parcel(int(sp)).piege = False
         state.rayons[int(dr)].parcel(int(dp)).piege = True
+        if track_m:
+            ac = state.metrics.accalmie_counts
+            ac["TENDRE_PIEGE"] = ac.get("TENDRE_PIEGE", 0) + 1
         return
     raise ValueError(f"Action d'Accalmie inconnue : {act!r}")
 
@@ -1256,6 +1410,10 @@ def _finalize_5a_triomphe(state: GameState) -> GameResult | None:
             state.inc_clause("triomphe_tour_7")
         tri_res = build_triomphe_result(state, triomphe)
         state.triomphe_snapshot = tri_res
+        state.potential_repousse_score_at_triomphe = compute_final_scoring(
+            state
+        ).score_final
+        state.ray_trees_at_triomphe = tuple(r.total_arbres() for r in state.rayons)
         if state.config.track_metrics and not state._fast_sim:
             state.metrics_at_triomphe = state.metrics.clone()
         if not state.config.continue_after_triomphe:
@@ -1492,6 +1650,8 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
         if obs.post_triomphe
         else None
     )
+    st.potential_repousse_score_at_triomphe = None
+    st.ray_trees_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
     st.metrics = GameMetrics()
     st.metrics_at_triomphe = None
@@ -1731,6 +1891,8 @@ def _apply_4a1_effect(state: GameState, tid: str, ch: Action) -> None:
         mach = state.machine_of(ms, mt)
         mach.track_col = 0
         state.bag.append(machine_piece(mach.peuple, mt))
+        if not state._fast_sim and state.config.track_metrics:
+            state.metrics.m_fate_etouffe_engagement += 1
         state.record_tile_activation("#02")
         state.add_phys_op(3, 1)
     else:
@@ -1899,6 +2061,8 @@ def _apply_stepper_choice_raw(
         mach = state.machine_of(ms, mt)
         mach.track_col = 0
         state.bag.append(machine_piece(mach.peuple, mt))
+        if not state._fast_sim and state.config.track_metrics:
+            state.metrics.m_fate_etouffe_engagement += 1
         state.record_tile_activation("#04")
         state.add_phys_op(3, 1)
         state.concertation_cursor = ConcertationCursor(
@@ -1948,6 +2112,8 @@ def _apply_stepper_choice_raw(
         mach = state.machine_of(ms, mt)
         mach.track_col = 0
         state.bag.append(machine_piece(mach.peuple, mt))
+        if not state._fast_sim and state.config.track_metrics:
+            state.metrics.m_fate_etouffe_engagement += 1
         state.record_tile_activation("#07")
         state.add_phys_op(3, 1)
         state.concertation_cursor = ConcertationCursor(
@@ -1974,6 +2140,8 @@ def _apply_stepper_choice_raw(
         ts.anaconda_captive_piece = machine_piece(mach.peuple, str(mt))
         ts.anaconda_has_piege = True
         state.inc_clause("anaconda_capture")
+        if not state._fast_sim and state.config.track_metrics:
+            state.metrics.m_fate_captif_anaconda += 1
         state.record_tile_activation("#09")
         state.add_phys_op(3, 1)
         _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
@@ -2192,6 +2360,8 @@ def _apply_stepper_choice_raw(
             mach = state.machine_of(ms, mt)
             mach.track_col = 0
             state.bag.append(machine_piece(mach.peuple, mt))
+            if not state._fast_sim and state.config.track_metrics:
+                state.metrics.m_fate_etouffe_engagement += 1
             state.record_tile_activation("#17")
             state.add_phys_op(3, 2)
             if not mach.retiree:
@@ -2669,7 +2839,7 @@ def _advance_stepper(
                     state.bag.append(
                         JAGUAR_BAG_PIECE if tid == "#02" else BOTO_BAG_PIECE
                     )
-                    state.record_tile_activation(tid)
+                    state.record_tile_bag_entry(tid)
                     state.add_phys_op(3, 1)
                     _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
                     continue
@@ -3159,6 +3329,9 @@ def _advance_stepper(
             seat = cfg.universal_seats[cur.idx]
             legal = list_accalmie_actions(state, seat)
             if len(legal) <= 1:
+                if not state._fast_sim and cfg.track_metrics:
+                    ac = state.metrics.accalmie_counts
+                    ac["PASSER"] = ac.get("PASSER", 0) + 1
                 state.concertation_cursor = ConcertationCursor(
                     phase="5A_SEAT", idx=cur.idx + 1
                 )

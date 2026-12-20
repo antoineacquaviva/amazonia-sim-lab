@@ -19,8 +19,13 @@
    - Contrat officiel `contracts/catalog_scelle_v9.json` (**30 tuiles**, **14 Twists**, **16 Briques**, **5 lois continues**, arbitrages d'auteur `M1:C` & `M4:A`) et Fichier-Pont `docs/sources_v9/fichier_pont_temps_4c_verif_catalogue_scelle.md`.
    - Campagne `campaigns/verif_catalogue_scelle.py` + `./scripts/run_verif_catalogue_vm.sh` (4 difficultés, 20 tables 3J, échelle B0..B4 / C1..C4 / doctrines S1..S6, horlogerie Temps 5 & bilan Souches/Flèches par Peuple, ablation Leave-One-Out des 30 tuiles).
    - Mise à jour Studio (`scripts/build_studio_v9.py`, `docs/`) : exposition de `sealed_catalog_v9` & `verif_catalogue_scelle`, boutons `Charger le Catalogue Scellé V9 (30 ★)` (Onglets 1 & 3) et encart vert forêt `Catalogue Scellé V9 — Bilan de Vérification Complet`.
+6. **Lots 1 à 3 — Moteur v1.0-rc1 consolidé, Bots S2 & Campagne S3-S4-S5 :**
+   - Micro-correctifs S2-E (`tile_bag_entries` vs `tile_activations`, `for_rooting`, pondération S2-E.2 Gardiens volontaires, `contracts/tiles_v1_0_rc1.json`).
+   - Compteurs causaux exacts (`draws_*`, 10 issues Machine, grand livre palets, cycle de vie des projets, collisions/orphelins, `bga_pauses_by_tile`, `potential_repousse_score_at_triomphe`).
+   - Sondes d'arbitrage `P1..P6`, pose révisable `revisable_wave2`, modules `campaigns/metrics_s3.py`, `campaigns/metrics_s4.py`, `campaigns/runner_s5.py` et runner VM `scripts/run_campagne_v1_0_rc1.py` (rapport brut JSON `< 200 Ko`, déterministe multi-workers).
 
-## Commande de tir complet sur `amazonia-vm` (PyPy 3.11)
+## Commande de tir sur `amazonia-vm` (PyPy 3.11)
 ```bash
-git pull --ff-only origin main && ./scripts/run_verif_catalogue_vm.sh
+git pull --ff-only origin main && ./scripts/run_campagne_v1_0_rc1_vm.sh --agile --workers 8
 ```
+

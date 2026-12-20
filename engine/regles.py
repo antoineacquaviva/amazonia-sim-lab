@@ -51,10 +51,6 @@ def compute_recul_dest(ray: RayonState, from_rang: int) -> int:
 
 def check_triomphe_outcome(state: GameState) -> str | None:
     """Vérifie la condition unique de victoire anticipée en fin de 5.A (Tours 1 à 7)."""
-    if any(r.total_arbres() < 1 for r in state.rayons):
-        return None
-    if any(len(r.jetons_percee) > 0 for r in state.rayons):
-        return None
     cfg = state.config
     g_rep, r_rep, _n_rep = state.count_rooted_by_family()
     g_tot = sum(
@@ -65,8 +61,26 @@ def check_triomphe_outcome(state: GameState) -> str | None:
     )
     has_animal = any(p in PEUPLES_ANIMAUX for p in cfg.peuples)
     has_onirique = any(p in PEUPLES_ONIRIQUES for p in cfg.peuples)
-    eveil = has_animal and (g_rep == g_tot)
-    sommeil = has_onirique and (r_rep == r_tot)
+    if cfg.triomphe_family_rays_only:
+        animal_ok = all(
+            r.total_arbres() >= 1 and len(r.jetons_percee) == 0
+            for r in state.rayons
+            if r.peuple in PEUPLES_ANIMAUX
+        )
+        onirique_ok = all(
+            r.total_arbres() >= 1 and len(r.jetons_percee) == 0
+            for r in state.rayons
+            if r.peuple in PEUPLES_ONIRIQUES
+        )
+        eveil = has_animal and animal_ok and (g_rep == g_tot)
+        sommeil = has_onirique and onirique_ok and (r_rep == r_tot)
+    else:
+        if any(r.total_arbres() < 1 for r in state.rayons):
+            return None
+        if any(len(r.jetons_percee) > 0 for r in state.rayons):
+            return None
+        eveil = has_animal and (g_rep == g_tot)
+        sommeil = has_onirique and (r_rep == r_tot)
     if eveil and sommeil:
         return OUTCOME_TRIOMPHE_DOUBLE
     if eveil:

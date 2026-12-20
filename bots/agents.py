@@ -629,6 +629,8 @@ class HeuristicParameterizedAgent:
         tile_map: dict[str, TileObs],
         humains_seat: int | None,
         weakest_seat: int | None,
+        ally_tent_forest: dict[tuple[int, int], int] | None = None,
+        ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None,
     ) -> float:
         if act[0] == "PASSER":
             return -1e9
@@ -636,6 +638,11 @@ class HeuristicParameterizedAgent:
         hor_f = min(1.0, float(self.horizon) / 5.0)
         rem_turns = max(0, 7 - obs.tour)
         build_f = hor_f * (1.0 if rem_turns >= 2 else 0.45)
+        has_tent = (
+            wave == 2
+            and self.partner_reasoning >= 1
+            and bool(obs.tentative_wave2)
+        )
 
         if act[0] == "FORET":
             _, r_seat_raw, rang_raw, with_duel_raw = act
@@ -649,6 +656,12 @@ class HeuristicParameterizedAgent:
             sev, t_rang, gap = ray_threats[r_seat]
             h_sev = hidden_threats.get((r_seat, rang), 0.0)
             score = self.forest_bonus
+            ally_def = (
+                ally_tent_forest.get((r_seat, rang), 0)
+                if (has_tent and ally_tent_forest is not None)
+                else 0
+            )
+            eff_gap = max(0, gap - ally_def)
 
             if self.egoiste_only_local and r_seat != obs.observer_seat:
                 score -= 25.0
@@ -657,20 +670,22 @@ class HeuristicParameterizedAgent:
 
             if sev > 0.0 and rang == t_rang:
                 max_team_add = sum(obs.hands) + (1 if obs.duel_en_reserve else 0)
-                if gap > max_team_add:
+                if eff_gap == 0 and ally_def > 0:
+                    score += (sev * 0.18 if gap > 0 else sev) - 18.0
+                elif eff_gap > max_team_add:
                     score += 4.0
                 else:
                     score += sev
-                    if gap == 1:
+                    if eff_gap == 1:
                         score += 36.0
-                    elif gap == 2 and with_duel:
+                    elif eff_gap == 2 and with_duel:
                         score += 42.0
-                    elif gap == 2:
+                    elif eff_gap == 2:
                         score += 8.0
-                    elif gap >= 3:
+                    elif eff_gap >= 3:
                         score += 4.0
-                if self.partner_reasoning >= 2 and wave == 2 and gap == 0:
-                    score -= 18.0
+                    if self.partner_reasoning >= 2 and wave == 2 and gap == 0:
+                        score -= 18.0
             else:
                 score += h_sev
                 if obs.patron_ray == r_seat:
@@ -682,6 +697,10 @@ class HeuristicParameterizedAgent:
                 score += p.arbres_debout * 2.5 + p.souches * 0.5
                 if p.insectes > 0 and self.jardinier_bonus > 0.0:
                     score += self.jardinier_bonus * 0.5
+                if has_tent and ally_def > 0:
+                    cur_d = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                    if cur_d + ally_def >= p.chiffre_grave + 1:
+                        score -= 18.0
 
             if with_duel:
                 max_team_add = sum(obs.hands) + (1 if obs.duel_en_reserve else 0)
@@ -690,8 +709,8 @@ class HeuristicParameterizedAgent:
                     if (
                         sev > 0.0
                         and rang == t_rang
-                        and gap == 2
-                        and gap <= max_team_add
+                        and eff_gap == 2
+                        and eff_gap <= max_team_add
                     )
                     else -10.0
                 )
@@ -705,6 +724,11 @@ class HeuristicParameterizedAgent:
         with_tamb = bool(with_tamb_raw)
         to = tile_map[tid]
         td = CATALOG_30_TILES[tid]
+        ally_on_tile = (
+            ally_tent_tiles.get(tid, [])
+            if (has_tent and ally_tent_tiles is not None)
+            else []
+        )
 
         if self.forbid_build and to.status == STATUS_A_CONSTRUIRE:
             return -50.0
@@ -727,6 +751,12 @@ class HeuristicParameterizedAgent:
                     score += self.sabotage_bonus
                 if self.partner_reasoning >= 1 and wave == 2 and len(to.occupants) == 1:
                     score += 6.0
+                if has_tent:
+                    other_occ = len(to.occupants) + len(ally_on_tile)
+                    if other_occ == 1:
+                        score += 18.0
+                    elif other_occ == 0:
+                        score -= 22.0
         elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
             # Mécanique commune de Rêve (Glissement / Étouffement) même si neutralisé
             occ_n = len(to.occupants) + (1 if to.tambour else 0)
@@ -752,6 +782,29 @@ class HeuristicParameterizedAgent:
         if with_tamb:
             score += 9.0 if (to.status == STATUS_ACTIF and obs.tour <= 5) else 2.5
 
+        if has_tent and ally_on_tile:
+            def _prio(seat_i: int) -> tuple[int, int]:
+                peup = obs.config.peuples[seat_i]
+                if peup == td.gouverneur:
+                    return (0, UNIVERSAL_RANK[peup])
+                if peup == td.voisin:
+                    return (1, UNIVERSAL_RANK[peup])
+                return (2, UNIVERSAL_RANK[peup])
+
+            my_prio = _prio(obs.observer_seat)
+            higher_prio = sum(1 for a_s, _ in ally_on_tile if _prio(a_s) < my_prio)
+            if len(to.occupants) + higher_prio >= 2:
+                score -= 45.0
+            if (
+                td.famille == FAMILLE_REVE
+                and to.free_places == 2
+                and any(
+                    obs.config.peuples[a_s] == PEUPLE_HUMAINS and a_wt
+                    for a_s, a_wt in ally_on_tile
+                )
+            ):
+                score -= 30.0
+
         # Coopération Tambour (partner_reasoning >= 1) : ne pas évincer le Tambour des Humains
         if (
             self.partner_reasoning >= 1
@@ -761,6 +814,7 @@ class HeuristicParameterizedAgent:
             and obs.observer_peuple != PEUPLE_HUMAINS
             and humains_seat is not None
             and obs.hands[humains_seat] >= 1
+            and not has_tent
         ):
             score -= 6.0
 
@@ -791,6 +845,23 @@ class HeuristicParameterizedAgent:
         weakest_seat = (
             self._weakest_ray_seat(obs) if self.sacrifice_weakest_ray else None
         )
+        ally_tent_forest: dict[tuple[int, int], int] | None = None
+        ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None
+        if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
+            ally_tent_forest = {}
+            ally_tent_tiles = {}
+            for s_t, t_act in obs.tentative_wave2:
+                if s_t == obs.observer_seat or not t_act:
+                    continue
+                if t_act[0] == "FORET":
+                    key_f = (int(t_act[1]), int(t_act[2]))
+                    ally_tent_forest[key_f] = ally_tent_forest.get(key_f, 0) + (
+                        2 if bool(t_act[3]) else 1
+                    )
+                elif t_act[0] == "TUILE":
+                    ally_tent_tiles.setdefault(str(t_act[1]), []).append(
+                        (s_t, bool(t_act[2]))
+                    )
         scored = [
             (
                 act,
@@ -803,6 +874,8 @@ class HeuristicParameterizedAgent:
                     tile_map=tile_map,
                     humains_seat=humains_seat,
                     weakest_seat=weakest_seat,
+                    ally_tent_forest=ally_tent_forest,
+                    ally_tent_tiles=ally_tent_tiles,
                 ),
             )
             for act in legal_actions
@@ -834,6 +907,14 @@ class HeuristicParameterizedAgent:
                 else ray.bulldozer
             )
             dr = ray.dernier_rempart or 0
+            tent_bonus: dict[int, int] = {}
+            if obs.tentative_wave2:
+                for _st, t_act in obs.tentative_wave2:
+                    if t_act and t_act[0] == "FORET" and int(t_act[1]) == t_seat:
+                        rg_t = int(t_act[2])
+                        tent_bonus[rg_t] = tent_bonus.get(rg_t, 0) + (
+                            2 if bool(t_act[3]) else 1
+                        )
 
             def _die_cost(d: int) -> tuple[float, int]:
                 if mach.retiree or mach.anneaux >= 1:
@@ -844,7 +925,12 @@ class HeuristicParameterizedAgent:
                 if p.piege:
                     return (-10.0, -d)
                 seuil = max(1, p.chiffre_grave + tac.mod_seuil)
-                cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                cur_def = (
+                    len(p.defenseurs)
+                    + p.insectes
+                    + (1 if p.duel else 0)
+                    + tent_bonus.get(pos, 0)
+                )
                 if cur_def >= seuil:
                     return (-5.0, -d)
                 is_crit = (obs.patron_ray == t_seat) or (pos == dr)
@@ -1096,10 +1182,14 @@ class HeuristicParameterizedAgent:
                     keep_pen = (0.75 + 0.35 * min(4, rem_turns)) * (
                         float(self.horizon) / 5.0
                     )
-                    if CATALOG_30_TILES[tid].famille == FAMILLE_NID:
+                    td_act = CATALOG_30_TILES[tid]
+                    if td_act.famille == FAMILLE_NID:
                         keep_pen *= 1.4
-                    elif CATALOG_30_TILES[tid].bag_piece is not None:
+                    elif td_act.bag_piece is not None:
                         keep_pen *= 1.5
+                    if td_act.is_voluntary_gardien:
+                        probe_v = self._probe_tile_special_value(obs, tid)
+                        keep_pen *= 0.30 + 0.85 * min(1.2, probe_v)
                     v -= keep_pen
             elif act[0] == "INFILTRER" and obs.tour == 7:
                 v -= 0.01

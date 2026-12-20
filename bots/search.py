@@ -1021,6 +1021,12 @@ class SearchReferenceAgent:
 
         ray_threats = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
         tile_map = {t.tile_id: t for t in obs.tiles}
+        ally_tent_tile_cnt: dict[str, int] = {}
+        if wave == 2 and obs.tentative_wave2:
+            for s_t, t_act in obs.tentative_wave2:
+                if s_t != obs.observer_seat and t_act and t_act[0] == "TUILE":
+                    tid_t = str(t_act[1])
+                    ally_tent_tile_cnt[tid_t] = ally_tent_tile_cnt.get(tid_t, 0) + 1
         scored: list[tuple[float, tuple[Any, ...], Action]] = []
         forest_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         build_cands: list[tuple[float, tuple[Any, ...], Action]] = []
@@ -1056,7 +1062,8 @@ class SearchReferenceAgent:
                 to = tile_map[tid]
                 td = CATALOG_30_TILES[tid]
                 if to.status == STATUS_A_CONSTRUIRE:
-                    sc = 30.0 if len(to.occupants) == 1 else 16.0
+                    other_occ = len(to.occupants) + ally_tent_tile_cnt.get(tid, 0)
+                    sc = 34.0 if (wave == 2 and obs.tentative_wave2 and other_occ == 1) else (30.0 if len(to.occupants) == 1 else 16.0)
                     entry = (sc, tk, act)
                     build_cands.append(entry)
                     scored.append(entry)
@@ -1244,11 +1251,18 @@ class SearchReferenceAgent:
                     and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
                     and len(sd_o.dice) == 2
                 )
-            base_subs = {
-                s: self._fast_partner_wave_action(w, s, wave=wave)
-                for s in cfg.universal_seats
-                if s != observer_seat and w.hands[s] >= 1
-            }
+            if wave == 2 and obs.tentative_wave2:
+                base_subs = {
+                    s_t: act_t
+                    for s_t, act_t in obs.tentative_wave2
+                    if s_t != observer_seat and w.hands[s_t] >= 1
+                }
+            else:
+                base_subs = {
+                    s: self._fast_partner_wave_action(w, s, wave=wave)
+                    for s in cfg.universal_seats
+                    if s != observer_seat and w.hands[s] >= 1
+                }
             o_idx: int | None = None
             if need_o and so is not None:
                 sd_o = w.seat_draws[so]
@@ -1370,6 +1384,14 @@ class SearchReferenceAgent:
                 sd_o = sim.seat_draws[obs.observer_seat]
                 sd_o.kept_die = dice[idx]
                 sd_o.discarded_die = dice[1 - idx]
+                if obs.tentative_wave2:
+                    t_subs = {
+                        s_t: act_t
+                        for s_t, act_t in obs.tentative_wave2
+                        if sim.hands[s_t] >= 1
+                    }
+                    if t_subs:
+                        resolve_wave_simultaneous(sim, t_subs, wave=2)
                 sim.wave = 0
                 _reveal_and_apply_toucan(sim)
                 scores[idx] += (alpha / tot_alpha) * self._fast_rollout_concertation_and_5a(sim)

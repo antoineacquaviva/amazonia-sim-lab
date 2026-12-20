@@ -139,6 +139,25 @@ def _compute_world_likelihood_w2(
         ):
             for owner in to.occupants:
                 reve_defs_by_seat.setdefault(owner, set()).add(to.reve_col)
+    if obs.tentative_wave2:
+        tile_by_id = {t.tile_id: t for t in obs.tiles}
+        for s_t, t_act in obs.tentative_wave2:
+            if s_t == obs.observer_seat or not t_act:
+                continue
+            if t_act[0] == "FORET":
+                parcel_defs_by_seat.setdefault(s_t, set()).add(
+                    (int(t_act[1]), int(t_act[2]))
+                )
+            elif t_act[0] == "TUILE":
+                tid_t = str(t_act[1])
+                to_t = tile_by_id.get(tid_t)
+                if (
+                    to_t is not None
+                    and to_t.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[tid_t].famille == FAMILLE_REVE
+                    and to_t.reve_col > 0
+                ):
+                    reve_defs_by_seat.setdefault(s_t, set()).add(to_t.reve_col)
 
     log_w = 0.0
     for s, (piece, dice) in assignment.items():
@@ -316,6 +335,8 @@ def _build_fast_world_state(
     )
     st.result = None
     st.triomphe_snapshot = None
+    st.potential_repousse_score_at_triomphe = None
+    st.ray_trees_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
     st.metrics = GameMetrics()
     st.metrics_at_triomphe = None

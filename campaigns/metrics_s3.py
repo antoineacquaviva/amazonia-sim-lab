@@ -1,0 +1,1303 @@
+"""Métriques S3 : Double Horizon, équité des Peuples, entonnoir, crédit contrefactuel & 30 tuiles."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from bots import make_agent
+from campaigns.stats import (
+    benjamini_hochberg,
+    cluster_stats,
+    cvar20,
+    empirical_bayes_shrink,
+    percentile,
+    student_two_sided_p,
+    t_crit_975,
+)
+from engine.assises import (
+    DIFFICULTIES,
+    PEUPLE_ENTITES,
+    PEUPLE_HUMAINS,
+    PEUPLE_INSECTES,
+    PEUPLE_MAMMIFERES,
+    PEUPLE_OISEAUX,
+    PEUPLE_REPTILES,
+    UNIVERSAL_ORDER,
+    CircleSpec,
+)
+from engine.catalog import (
+    ALL_TILE_IDS,
+    CATALOG_30_TILES,
+    FAMILLE_REVE,
+    FRONTIER_DEFS,
+)
+from engine.core import (
+    Action,
+    Agent,
+    apply_accalmie_action,
+    apply_concertation_choice,
+    init_concertation_stepper,
+    list_accalmie_actions,
+    query_concertation_decision,
+    reconstruct_open_state,
+    run_step1_ecoute,
+    run_step2_pose_et_revelation,
+    run_step3_constructions,
+    run_step4a_engagement,
+    run_step4b_assaut,
+    run_step5a_accalmie,
+    run_step5b_menage_ou_decompte,
+)
+from engine.core import play_game as _engine_play_game
+from engine.rng import (
+    MACHINE_ABATTEUSE,
+    MACHINE_TYPES,
+    BagPiece,
+    GameScenario,
+    machine_piece,
+)
+from engine.state import (
+    OUTCOME_TRIOMPHE_DOUBLE,
+    OUTCOME_TRIOMPHE_EVEIL,
+    OUTCOME_TRIOMPHE_SOMMEIL,
+    STATUS_A_CONSTRUIRE,
+    STATUS_ACTIF,
+    STATUS_EN_REPOUSSE,
+    TRACK_LEN,
+    TRIOMPHE_OUTCOMES,
+    GameConfig,
+    GameMetrics,
+    GameState,
+    PlayerObservation,
+)
+
+SUCCESS_THRESHOLDS: tuple[int, ...] = (50, 55, 60, 65, 70, 75, 80, 85, 90)
+KEY_CLAUSES: tuple[str, ...] = (
+    "repli_abatteuse",
+    "repli_main_rayon_rase",
+    "tambour_evince_simultane",
+    "abstention_forcee_vague1",
+    "toucan_etouffement",
+    "nid_demonte_vidage",
+    "coupe_rase_dernier_rempart",
+    "coupe_rase_patron",
+    "ruche_protection_souches_percee_zero",
+    "alteration_prioritaire_sur_piege",
+    "piege_declenche",
+    "anaconda_capture",
+    "anaconda_liberation_enracinement",
+    "triomphe_tour_7",
+)
+
+
+def _r4(x: float) -> float:
+    return round(float(x), 4)
+
+
+def _round_ci(mean: float, se: float, lo: float, hi: float, p_val: float) -> dict[str, float]:
+    return {
+        "mean": _r4(mean),
+        "se": _r4(se),
+        "ci95_low": _r4(lo),
+        "ci95_high": _r4(hi),
+        "p_value": _r4(p_val),
+    }
+
+
+def _dict_delta_int(d: Mapping[str, int]) -> dict[str, int]:
+    return {k: int(v) for k, v in d.items() if v != 0}
+
+
+@dataclass(frozen=True, slots=True)
+class GameSample:
+    """Résumé immuable compact d'une partie (compatible pickling multiprocessing)."""
+
+    circle_id: int
+    n_players: int
+    peuples: tuple[str, ...]
+    difficulty: str
+    rep_idx: int
+    total_palets: int
+    official_outcome: str
+    official_tour_fin: int
+    official_score_final: int
+    official_arbres_debout: int
+    official_souches: int
+    official_ratio_score: float
+    potential_repousse_score_at_triomphe: int | None
+    t7_score_final: int
+    t7_arbres_debout: int
+    t7_souches: int
+    t7_palets_retires: int
+    t7_symboles: int
+    t7_conversions_effectives: int
+    t7_symboles_excedentaires: int
+    t7_ratio_score: float
+    t7_min_arbres_par_rayon: int
+    ray_trees_official: tuple[int, ...]
+    ray_trees_t7: tuple[int, ...]
+    ray_razed_t7: tuple[bool, ...]
+    bga_pauses: int
+    bga_pauses_by_step: tuple[int, int, int, int, int]
+    bga_assaut_pauses: int
+    phys_ops: int
+    phys_ops_by_step: tuple[int, int, int, int, int]
+    tiles_built: int
+    tile_built_turn: tuple[tuple[str, int], ...]
+    tile_rooted_turn: tuple[tuple[str, int], ...]
+    tile_activations: tuple[tuple[str, int], ...]
+    tile_bag_entries: tuple[tuple[str, int], ...]
+    tile_demount_count: tuple[tuple[str, int], ...]
+    tile_first_invest_turn: tuple[tuple[str, int], ...]
+    tile_invest_pawns_total: tuple[tuple[str, int], ...]
+    bga_pauses_by_tile: tuple[tuple[str, int], ...]
+    draws_patron: int
+    draws_infiltre: int
+    draws_mini_tuile: int
+    draws_machine: int
+    anaconda_captive_turns: int
+    machine_fates: tuple[int, ...]
+    palet_ledger: tuple[int, int, int, int, int]
+    wave_tile_collisions: tuple[int, int]
+    wave_evicted_pawns: tuple[int, int]
+    wave_tambour_evictions: tuple[int, int]
+    orphan_build_pawns: int
+    w2_revision_rounds: int
+    w2_revised_moves: int
+    accalmie_counts: tuple[int, int, int, int]
+    clauses: tuple[tuple[str, int], ...]
+    # Méta-données de suivi pour agrégations rapides
+    is_triomphe: bool
+    strict_trees_saved_pct: float
+    t7_score_pct: float
+    official_turns: int
+    bga_pauses_per_turn: float
+    phys_ops_per_turn: float
+    tambour_used_count: int
+
+
+def extract_game_sample(
+    state: GameState,
+    circle_id: int,
+    rep_idx: int,
+    *,
+    use_t7_metrics: bool = False,
+) -> GameSample:
+    """Extrait un GameSample compact depuis un GameState terminé."""
+    cfg = state.config
+    res_t7 = state.result
+    assert res_t7 is not None
+    tri = state.triomphe_snapshot
+    off = tri if tri is not None else res_t7
+    m_src: GameMetrics = (
+        state.metrics
+        if (use_t7_metrics or state.metrics_at_triomphe is None)
+        else state.metrics_at_triomphe
+    )
+    m_t7 = state.metrics
+    tot_p = cfg.total_initial_palets
+    is_tri = off.outcome in TRIOMPHE_OUTCOMES
+    pot_rep = state.potential_repousse_score_at_triomphe
+    if is_tri and pot_rep is not None:
+        strict_pct = (100.0 * float(pot_rep)) / float(tot_p)
+    else:
+        strict_pct = 100.0 * res_t7.ratio_score
+
+    ray_t7 = tuple(r.total_arbres() for r in state.rayons)
+    ray_off = (
+        state.ray_trees_at_triomphe
+        if (is_tri and state.ray_trees_at_triomphe is not None)
+        else ray_t7
+    )
+    ray_razed = tuple(r.est_rase for r in state.rayons)
+    off_turns = max(1, off.tour_fin)
+    ac = m_t7.accalmie_counts
+    fates = (
+        m_t7.m_fate_rayon_rase,
+        m_t7.m_fate_etouffe_toucan,
+        m_t7.m_fate_captif_anaconda,
+        m_t7.m_fate_etouffe_engagement,
+        m_t7.m_fate_etouffe_reve,
+        m_t7.m_fate_alteree,
+        m_t7.m_fate_piegee,
+        m_t7.m_fate_parade,
+        m_t7.m_fate_percee_ordinaire,
+        m_t7.m_fate_percee_coupe_rase,
+    )
+    ledger = (
+        m_t7.arbres_couches_en_souches,
+        m_t7.souches_retirees_ordinaire,
+        m_t7.arbres_retires_ordinaire,
+        m_t7.arbres_retires_coupe_rase,
+        m_t7.souches_retirees_coupe_rase,
+    )
+    clauses_t = tuple(
+        (k, int(state.clause_counters.get(k, 0)))
+        for k in KEY_CLAUSES
+        if state.clause_counters.get(k, 0) > 0
+    )
+    tamb_used = int(state.clause_counters.get("tambour_evince_simultane", 0))
+    return GameSample(
+        circle_id=circle_id,
+        n_players=cfg.n_players,
+        peuples=cfg.peuples,
+        difficulty=cfg.difficulty,
+        rep_idx=rep_idx,
+        total_palets=tot_p,
+        official_outcome=off.outcome,
+        official_tour_fin=off.tour_fin,
+        official_score_final=off.score_final,
+        official_arbres_debout=off.arbres_debout,
+        official_souches=off.souches,
+        official_ratio_score=off.ratio_score,
+        potential_repousse_score_at_triomphe=pot_rep,
+        t7_score_final=res_t7.score_final,
+        t7_arbres_debout=res_t7.arbres_debout,
+        t7_souches=res_t7.souches,
+        t7_palets_retires=res_t7.palets_retires,
+        t7_symboles=res_t7.symboles,
+        t7_conversions_effectives=res_t7.conversions_effectives,
+        t7_symboles_excedentaires=res_t7.symboles_excedentaires,
+        t7_ratio_score=res_t7.ratio_score,
+        t7_min_arbres_par_rayon=res_t7.min_arbres_par_rayon,
+        ray_trees_official=ray_off,
+        ray_trees_t7=ray_t7,
+        ray_razed_t7=ray_razed,
+        bga_pauses=m_src.bga_pauses,
+        bga_pauses_by_step=(
+            m_src.bga_pauses_by_step[0],
+            m_src.bga_pauses_by_step[1],
+            m_src.bga_pauses_by_step[2],
+            m_src.bga_pauses_by_step[3],
+            m_src.bga_pauses_by_step[4],
+        ),
+        bga_assaut_pauses=m_src.bga_assaut_pauses,
+        phys_ops=m_src.phys_ops,
+        phys_ops_by_step=(
+            m_src.phys_ops_by_step[0],
+            m_src.phys_ops_by_step[1],
+            m_src.phys_ops_by_step[2],
+            m_src.phys_ops_by_step[3],
+            m_src.phys_ops_by_step[4],
+        ),
+        tiles_built=m_t7.tiles_built,
+        tile_built_turn=tuple(sorted(m_t7.tile_built_turn.items())),
+        tile_rooted_turn=tuple(sorted(m_t7.tile_rooted_turn.items())),
+        tile_activations=tuple(sorted(m_t7.tile_activations.items())),
+        tile_bag_entries=tuple(sorted(m_t7.tile_bag_entries.items())),
+        tile_demount_count=tuple(sorted(m_t7.tile_demount_count.items())),
+        tile_first_invest_turn=tuple(sorted(m_t7.tile_first_invest_turn.items())),
+        tile_invest_pawns_total=tuple(sorted(m_t7.tile_invest_pawns_total.items())),
+        bga_pauses_by_tile=tuple(sorted(m_t7.bga_pauses_by_tile.items())),
+        draws_patron=m_t7.draws_patron,
+        draws_infiltre=m_t7.draws_infiltre,
+        draws_mini_tuile=m_t7.draws_mini_tuile,
+        draws_machine=m_t7.draws_machine,
+        anaconda_captive_turns=m_t7.anaconda_captive_turns,
+        machine_fates=fates,
+        palet_ledger=ledger,
+        wave_tile_collisions=(
+            m_t7.wave_tile_collisions[0],
+            m_t7.wave_tile_collisions[1],
+        ),
+        wave_evicted_pawns=(
+            m_t7.wave_evicted_pawns[0],
+            m_t7.wave_evicted_pawns[1],
+        ),
+        wave_tambour_evictions=(
+            m_t7.wave_tambour_evictions[0],
+            m_t7.wave_tambour_evictions[1],
+        ),
+        orphan_build_pawns=m_t7.orphan_build_pawns,
+        w2_revision_rounds=m_t7.w2_revision_rounds,
+        w2_revised_moves=m_t7.w2_revised_moves,
+        accalmie_counts=(
+            int(ac.get("PASSER", 0)),
+            int(ac.get("ENRACINER", 0)),
+            int(ac.get("INFILTRER", 0)),
+            int(ac.get("TENDRE_PIEGE", 0)),
+        ),
+        clauses=clauses_t,
+        is_triomphe=is_tri,
+        strict_trees_saved_pct=strict_pct,
+        t7_score_pct=100.0 * res_t7.ratio_score,
+        official_turns=off_turns,
+        bga_pauses_per_turn=float(m_src.bga_pauses) / float(off_turns),
+        phys_ops_per_turn=float(m_src.phys_ops) / float(off_turns),
+        tambour_used_count=tamb_used,
+    )
+
+
+def simulate_game_sample(
+    circle: CircleSpec,
+    difficulty: str,
+    agent_factory: Callable[[int], Agent],
+    *,
+    scenario_seed: int,
+    bot_seed: int,
+    rep_idx: int = 0,
+    neutralized_tiles: frozenset[str] = frozenset(),
+    continue_after_triomphe: bool = True,
+    no_defenders_mode: bool = False,
+    open_paravents_bound: bool = False,
+    start_bulldozer_override: int | None = None,
+    start_abatteuse_override: int | None = None,
+    revisable_wave2: bool = False,
+    max_wave2_revisions: int = 3,
+    triomphe_family_rays_only: bool = False,
+    forbid_infiltrer: bool = False,
+    undifferentiated_machines_probe: bool = False,
+) -> GameSample:
+    """Exécute une partie complète et retourne son GameSample compact."""
+    cfg = GameConfig(
+        peuples=circle.peuples,
+        difficulty=difficulty,
+        neutralized_tiles=neutralized_tiles,
+        continue_after_triomphe=continue_after_triomphe,
+        no_defenders_mode=no_defenders_mode,
+        open_paravents_bound=open_paravents_bound,
+        start_bulldozer_override=start_bulldozer_override,
+        start_abatteuse_override=start_abatteuse_override,
+        revisable_wave2=revisable_wave2,
+        max_wave2_revisions=max_wave2_revisions,
+        triomphe_family_rays_only=triomphe_family_rays_only,
+        forbid_infiltrer=forbid_infiltrer,
+        undifferentiated_machines_probe=undifferentiated_machines_probe,
+    )
+    st = GameState(cfg)
+    sc = GameScenario.generate(scenario_seed)
+    ag = agent_factory(bot_seed)
+    _engine_play_game(st, sc, ag, check_invariants=False)
+    return extract_game_sample(st, circle.circle_id, rep_idx)
+
+
+def stratified_cluster_stats(
+    samples: Sequence[GameSample],
+    value_fn: Callable[[GameSample], float],
+    *,
+    by_keys: Callable[[GameSample], tuple[Any, ...]],
+) -> tuple[float, float, float, float, float]:
+    """Moyenne équipondérée par strate (ex. 1/12 sur (N, diff) ou 1/4 sur N) avec SE par grappes circle_id."""
+    strata: dict[tuple[Any, ...], dict[int, list[float]]] = {}
+    for smp in samples:
+        sk = by_keys(smp)
+        strata.setdefault(sk, {}).setdefault(smp.circle_id, []).append(
+            float(value_fn(smp))
+        )
+    if not strata:
+        return (0.0, 0.0, 0.0, 0.0, 1.0)
+    k_strata = float(len(strata))
+    w_s = 1.0 / k_strata
+    mean_tot = 0.0
+    var_tot = 0.0
+    df_eff_num = 0.0
+    df_eff_den = 0.0
+    for c_map in strata.values():
+        c_means = [sum(vs) / float(len(vs)) for vs in c_map.values()]
+        m_s, se_s, _, _, _ = cluster_stats(c_means)
+        mean_tot += w_s * m_s
+        v_s = (w_s * se_s) ** 2
+        var_tot += v_s
+        if len(c_means) >= 2 and v_s > 0.0:
+            df_eff_num += v_s
+            df_eff_den += (v_s * v_s) / float(len(c_means) - 1)
+    se_tot = math.sqrt(max(0.0, var_tot))
+    df_eff = max(1, round((df_eff_num * df_eff_num) / df_eff_den)) if df_eff_den > 0.0 else 1
+    half = t_crit_975(df_eff) * se_tot
+    p_val = (
+        student_two_sided_p(abs(mean_tot) / se_tot, df_eff)
+        if se_tot > 1e-15
+        else (0.0 if abs(mean_tot) > 1e-15 else 1.0)
+    )
+    return (mean_tot, se_tot, mean_tot - half, mean_tot + half, p_val)
+
+
+def success_curve_for_samples(samples: Sequence[GameSample]) -> dict[str, dict[str, float]]:
+    """Courbe commune de réussite X in (50..90) : Triomphe-OU-X% vs strict_trees_saved>=X%."""
+    n = len(samples)
+    if n == 0:
+        return {"rule_triomphe_or_x_pct": {}, "strict_trees_saved_x_pct": {}}
+    inv = 100.0 / float(n)
+    rule_d: dict[str, float] = {}
+    strict_d: dict[str, float] = {}
+    for x in SUCCESS_THRESHOLDS:
+        xf = float(x)
+        r_hits = sum(
+            1 for s in samples if s.is_triomphe or (s.t7_score_pct >= xf)
+        )
+        s_hits = sum(1 for s in samples if s.strict_trees_saved_pct >= xf)
+        rule_d[str(x)] = _r4(r_hits * inv)
+        strict_d[str(x)] = _r4(s_hits * inv)
+    return {
+        "rule_triomphe_or_x_pct": rule_d,
+        "strict_trees_saved_x_pct": strict_d,
+    }
+
+
+def aggregate_double_horizon_block(
+    samples: Sequence[GameSample],
+    *,
+    stratify_by_difficulty: bool = True,
+) -> dict[str, Any]:
+    """Agrège un ensemble de GameSample Double Horizon (S3-A)."""
+    n = len(samples)
+    if n == 0:
+        return {"n_games": 0}
+    key_fn: Callable[[GameSample], tuple[Any, ...]] = (
+        (lambda s: (s.n_players, s.difficulty))
+        if stratify_by_difficulty
+        else (lambda s: (s.n_players,))
+    )
+    t7_stats = stratified_cluster_stats(samples, lambda s: s.t7_score_pct, by_keys=key_fn)
+    tri_stats = stratified_cluster_stats(
+        samples, lambda s: 100.0 if s.is_triomphe else 0.0, by_keys=key_fn
+    )
+    strict65_stats = stratified_cluster_stats(
+        samples,
+        lambda s: 100.0 if s.strict_trees_saved_pct >= 65.0 else 0.0,
+        by_keys=key_fn,
+    )
+
+    n_eveil = sum(1 for s in samples if s.official_outcome == OUTCOME_TRIOMPHE_EVEIL)
+    n_som = sum(1 for s in samples if s.official_outcome == OUTCOME_TRIOMPHE_SOMMEIL)
+    n_dbl = sum(1 for s in samples if s.official_outcome == OUTCOME_TRIOMPHE_DOUBLE)
+    inv = 100.0 / float(n)
+    t7_scores = [s.t7_score_pct for s in samples]
+    bga_pt = [s.bga_pauses_per_turn for s in samples]
+    phys_pt = [s.phys_ops_per_turn for s in samples]
+    bga_by_n: dict[str, float] = {}
+    bga_6j: list[float] = []
+    for n_p in (3, 4, 5, 6):
+        sub = [s.bga_pauses_per_turn for s in samples if s.n_players == n_p]
+        if sub:
+            bga_by_n[str(n_p)] = _r4(sum(sub) / float(len(sub)))
+            if n_p == 6:
+                bga_6j = sub
+    bga_steps = [
+        _r4(sum(s.bga_pauses_by_step[i] / float(s.official_turns) for s in samples) / float(n))
+        for i in range(5)
+    ]
+
+    tri_samples = [
+        s
+        for s in samples
+        if s.is_triomphe and s.potential_repousse_score_at_triomphe is not None
+    ]
+    if tri_samples:
+        nt = float(len(tri_samples))
+        raw_tri_pcts = [
+            100.0 * float(s.official_arbres_debout) / float(s.total_palets)
+            for s in tri_samples
+        ]
+        rep_tri_pcts = [
+            100.0
+            * float(s.potential_repousse_score_at_triomphe or 0)
+            / float(s.total_palets)
+            for s in tri_samples
+        ]
+        cont_t7_score_pcts = [s.t7_score_pct for s in tri_samples]
+        cont_t7_raw_pcts = [
+            100.0 * float(s.t7_arbres_debout) / float(s.total_palets)
+            for s in tri_samples
+        ]
+        m_raw_tri = sum(raw_tri_pcts) / nt
+        m_rep_tri = sum(rep_tri_pcts) / nt
+        m_t7_sc = sum(cont_t7_score_pcts) / nt
+        m_t7_raw = sum(cont_t7_raw_pcts) / nt
+        dividend: dict[str, Any] = {
+            "n_triomphes": len(tri_samples),
+            "mean_raw_trees_at_triomphe_pct": _r4(m_raw_tri),
+            "mean_repousse_adj_at_triomphe_pct": _r4(m_rep_tri),
+            "mean_continued_t7_score_pct": _r4(m_t7_sc),
+            "mean_continued_t7_raw_trees_pct": _r4(m_t7_raw),
+            "dividend_repousse_vs_t7_score_pt": _r4(m_rep_tri - m_t7_sc),
+            "dividend_raw_vs_t7_raw_pt": _r4(m_raw_tri - m_t7_raw),
+            "dividend_raw_vs_t7_score_pt": _r4(m_raw_tri - m_t7_sc),
+            "share_triomphe_saves_trees_repousse_adj": _r4(
+                100.0
+                * sum(
+                    1
+                    for s in tri_samples
+                    if (s.potential_repousse_score_at_triomphe or 0) >= s.t7_score_final
+                )
+                / nt
+            ),
+            "share_triomphe_saves_trees_raw": _r4(
+                100.0
+                * sum(
+                    1
+                    for s in tri_samples
+                    if s.official_arbres_debout >= s.t7_score_final
+                )
+                / nt
+            ),
+        }
+    else:
+        dividend = {
+            "n_triomphes": 0,
+            "mean_raw_trees_at_triomphe_pct": 0.0,
+            "mean_repousse_adj_at_triomphe_pct": 0.0,
+            "mean_continued_t7_score_pct": 0.0,
+            "mean_continued_t7_raw_trees_pct": 0.0,
+            "dividend_repousse_vs_t7_score_pt": 0.0,
+            "dividend_raw_vs_t7_raw_pt": 0.0,
+            "dividend_raw_vs_t7_score_pt": 0.0,
+            "share_triomphe_saves_trees_repousse_adj": 0.0,
+            "share_triomphe_saves_trees_raw": 0.0,
+        }
+
+    return {
+        "n_games": n,
+        "triomphe_rate_pct": _round_ci(*tri_stats),
+        "triomphe_by_way_pct": {
+            "EVEIL": _r4(n_eveil * inv),
+            "SOMMEIL": _r4(n_som * inv),
+            "DOUBLE": _r4(n_dbl * inv),
+        },
+        "mean_official_tour_fin": _r4(
+            sum(s.official_tour_fin for s in samples) / float(n)
+        ),
+        "t7_score_pct": _round_ci(*t7_stats),
+        "t7_cvar20_pct": _r4(cvar20(t7_scores)),
+        "t7_p50_pct": _r4(percentile(t7_scores, 50.0)),
+        "strict_trees_saved_65_pct": _round_ci(*strict65_stats),
+        "bga_pauses_per_turn": _r4(sum(bga_pt) / float(n)),
+        "bga_pauses_per_turn_by_n": bga_by_n,
+        "bga_pauses_per_turn_p95_6j": _r4(percentile(bga_6j, 95.0)) if bga_6j else 0.0,
+        "bga_pauses_per_turn_by_step": bga_steps,
+        "bga_assaut_pauses_total": sum(s.bga_assaut_pauses for s in samples),
+        "phys_ops_per_turn": _r4(sum(phys_pt) / float(n)),
+        "dividend_triomphe_vs_t7": dividend,
+        "success_curve": success_curve_for_samples(samples),
+    }
+
+
+def aggregate_equity_by_strata_and_peuples(
+    samples: Sequence[GameSample],
+) -> dict[str, Any]:
+    """Double équité S3-B : par strate (N, diff) et par Peuple (marginal + survie personnelle)."""
+    by_diff: dict[str, Any] = {}
+    for diff in DIFFICULTIES:
+        sub = [s for s in samples if s.difficulty == diff]
+        if sub:
+            by_diff[diff] = aggregate_double_horizon_block(
+                sub, stratify_by_difficulty=False
+            )
+
+    by_n: dict[str, Any] = {}
+    for n_p in (3, 4, 5, 6):
+        sub = [s for s in samples if s.n_players == n_p]
+        if sub:
+            by_n[str(n_p)] = {
+                "n_games": len(sub),
+                "t7_score_pct": _r4(sum(s.t7_score_pct for s in sub) / float(len(sub))),
+                "triomphe_rate_pct": _r4(
+                    100.0 * sum(1 for s in sub if s.is_triomphe) / float(len(sub))
+                ),
+                "strict_65_pct": _r4(
+                    100.0
+                    * sum(1 for s in sub if s.strict_trees_saved_pct >= 65.0)
+                    / float(len(sub))
+                ),
+                "bga_pauses_per_turn": _r4(
+                    sum(s.bga_pauses_per_turn for s in sub) / float(len(sub))
+                ),
+            }
+
+    by_peuple: dict[str, Any] = {}
+    for peup in UNIVERSAL_ORDER:
+        marg_by_n: dict[str, float] = {}
+        marg_vals: list[float] = []
+        for n_p in (3, 4, 5):
+            with_p = [
+                s.t7_score_pct
+                for s in samples
+                if s.n_players == n_p and peup in s.peuples
+            ]
+            without_p = [
+                s.t7_score_pct
+                for s in samples
+                if s.n_players == n_p and peup not in s.peuples
+            ]
+            if with_p and without_p:
+                diff_m = (sum(with_p) / float(len(with_p))) - (
+                    sum(without_p) / float(len(without_p))
+                )
+                marg_by_n[str(n_p)] = _r4(diff_m)
+                marg_vals.append(diff_m)
+        surv_pcts: list[float] = []
+        zero_cnt = 0
+        le1_cnt = 0
+        razed_cnt = 0
+        for s in samples:
+            if peup in s.peuples:
+                seat = s.peuples.index(peup)
+                tr = s.ray_trees_t7[seat]
+                surv_pcts.append(100.0 * float(tr) / 11.0)
+                if tr == 0:
+                    zero_cnt += 1
+                if tr <= 1:
+                    le1_cnt += 1
+                if s.ray_razed_t7[seat]:
+                    razed_cnt += 1
+        ns = float(len(surv_pcts)) if surv_pcts else 1.0
+        by_peuple[peup] = {
+            "marginal_team_score_pt": _r4(
+                sum(marg_vals) / float(len(marg_vals)) if marg_vals else 0.0
+            ),
+            "marginal_by_n_pt": marg_by_n,
+            "n_ray_appearances": len(surv_pcts),
+            "personal_survival_pct": _r4(sum(surv_pcts) / ns) if surv_pcts else 0.0,
+            "zero_tree_ray_pct": _r4(100.0 * zero_cnt / ns) if surv_pcts else 0.0,
+            "le_one_tree_ray_pct": _r4(100.0 * le1_cnt / ns) if surv_pcts else 0.0,
+            "razed_ray_pct": _r4(100.0 * razed_cnt / ns) if surv_pcts else 0.0,
+        }
+
+    return {
+        "by_difficulty": by_diff,
+        "by_n_players": by_n,
+        "by_peuple": by_peuple,
+    }
+
+
+def aggregate_funnel_and_ledger(samples: Sequence[GameSample]) -> dict[str, Any]:
+    """Agrège l'entonnoir exact Step 1, les 10 issues Machine, le grand livre et #02/#08."""
+    n = len(samples)
+    if n == 0:
+        return {"n_games": 0}
+    inv = 1.0 / float(n)
+    fate_names = (
+        "rayon_rase",
+        "etouffe_toucan",
+        "captif_anaconda",
+        "etouffe_engagement",
+        "etouffe_reve",
+        "alteree",
+        "piegee",
+        "parade",
+        "percee_ordinaire",
+        "percee_coupe_rase",
+    )
+    fate_sums = [sum(s.machine_fates[i] for s in samples) for i in range(len(fate_names))]
+    tot_dm = sum(s.draws_machine for s in samples)
+    tot_fates = sum(fate_sums)
+    fate_pct = {
+        nm: _r4(100.0 * float(val) / float(tot_dm)) if tot_dm > 0 else 0.0
+        for nm, val in zip(fate_names, fate_sums, strict=True)
+    }
+
+    led_names = (
+        "arbres_couches_en_souches",
+        "souches_retirees_ordinaire",
+        "arbres_retires_ordinaire",
+        "arbres_retires_coupe_rase",
+        "souches_retirees_coupe_rase",
+    )
+    led_sums = [sum(s.palet_ledger[i] for s in samples) for i in range(5)]
+    tot_pal_ret = sum(s.t7_palets_retires for s in samples)
+    tot_led_ret = sum(led_sums[1:])
+
+    bag_yield: dict[str, Any] = {}
+    for tid in ("#02", "#08"):
+        entries = sum(dict(s.tile_bag_entries).get(tid, 0) for s in samples)
+        acts = sum(dict(s.tile_activations).get(tid, 0) for s in samples)
+        bag_yield[tid] = {
+            "bag_entries_per_game": _r4(entries * inv),
+            "activations_per_game": _r4(acts * inv),
+            "yield_ratio": _r4(float(acts) / float(entries)) if entries > 0 else 0.0,
+        }
+
+    clause_totals: dict[str, float] = {}
+    for k in KEY_CLAUSES:
+        val = sum(dict(s.clauses).get(k, 0) for s in samples)
+        clause_totals[k] = _r4(val * inv)
+
+    return {
+        "n_games": n,
+        "draws_per_game": {
+            "patron": _r4(sum(s.draws_patron for s in samples) * inv),
+            "infiltre": _r4(sum(s.draws_infiltre for s in samples) * inv),
+            "mini_tuile": _r4(sum(s.draws_mini_tuile for s in samples) * inv),
+            "machine": _r4(tot_dm * inv),
+            "anaconda_captive_turns": _r4(
+                sum(s.anaconda_captive_turns for s in samples) * inv
+            ),
+        },
+        "machine_fates_per_game": {
+            nm: _r4(val * inv) for nm, val in zip(fate_names, fate_sums, strict=True)
+        },
+        "machine_fates_share_pct": fate_pct,
+        "conservation_check_machines_ok": (tot_fates == tot_dm),
+        "palet_ledger_per_game": {
+            nm: _r4(val * inv) for nm, val in zip(led_names, led_sums, strict=True)
+        },
+        "conservation_check_palets_ok": (tot_led_ret == tot_pal_ret),
+        "mini_tile_bag_yield": bag_yield,
+        "clause_rates_per_game": clause_totals,
+    }
+
+
+def _complete_from_etape(
+    st: GameState,
+    sc: GameScenario,
+    ag: Agent,
+    *,
+    skip_4a: bool = False,
+) -> None:
+    if not skip_4a:
+        run_step4a_engagement(st, ag)
+    run_step4b_assaut(st)
+    res_5a = run_step5a_accalmie(st, ag)
+    if res_5a is not None:
+        return
+    res_5b = run_step5b_menage_ou_decompte(st)
+    if res_5b is not None:
+        return
+    _engine_play_game(st, sc, ag, check_invariants=False)
+
+
+def _strip_one_parade(st: GameState) -> bool:
+    """Retourne les défenseurs/insectes/duel de la première parcelle menacée sur le point d'être parée."""
+    cfg = st.config
+    for col in range(1, TRACK_LEN + 1):
+        tac = st.tactic_at(col)
+        for ms in cfg.universal_seats:
+            ray = st.rayons[ms]
+            if ray.est_rase:
+                continue
+            for mt in MACHINE_TYPES:
+                mach = ray.machine(mt)
+                if mach.track_col != col or mach.anneaux >= 1:
+                    continue
+                pos = mach.pos
+                for _ in range(max(0, tac.avance)):
+                    nxt = next(
+                        (
+                            r
+                            for r in range(pos + 1, 6)
+                            if ray.parcel(r).est_boisee_non_couverte
+                        ),
+                        None,
+                    )
+                    if nxt is None:
+                        break
+                    pos = nxt
+                p = ray.parcel(pos)
+                if p.piege:
+                    continue
+                seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                b_g = 0
+                if st.is_tile_power_active_on_ray("#21", ms):
+                    ts21 = st.tiles["#21"]
+                    b_g = len(ts21.occupants) + (1 if ts21.tambour else 0)
+                cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0) + b_g
+                if cur_def >= seuil and (p.defenseurs or p.insectes > 0 or p.duel):
+                    for owner in p.defenseurs:
+                        st.hands[owner] += 1
+                    p.defenseurs.clear()
+                    if p.duel:
+                        p.duel = False
+                        st.duel_en_reserve = True
+                    if p.insectes > 0:
+                        st.reserve_insectes += p.insectes
+                        p.insectes = 0
+                    return True
+    return False
+
+
+def _strip_one_alteration(st: GameState) -> bool:
+    for ms in st.config.universal_seats:
+        ray = st.rayons[ms]
+        for mt in MACHINE_TYPES:
+            mach = ray.machine(mt)
+            if mach.track_col > 0 and mach.anneaux >= 1:
+                mach.anneaux -= 1
+                st.reserve_anneaux += 1
+                return True
+    return False
+
+
+def _strip_one_piege(st: GameState) -> bool:
+    cfg = st.config
+    for col in range(1, TRACK_LEN + 1):
+        tac = st.tactic_at(col)
+        for ms in cfg.universal_seats:
+            ray = st.rayons[ms]
+            if ray.est_rase:
+                continue
+            for mt in MACHINE_TYPES:
+                mach = ray.machine(mt)
+                if mach.track_col != col or mach.anneaux >= 1:
+                    continue
+                pos = mach.pos
+                for _ in range(max(0, tac.avance)):
+                    nxt = next(
+                        (
+                            r
+                            for r in range(pos + 1, 6)
+                            if ray.parcel(r).est_boisee_non_couverte
+                        ),
+                        None,
+                    )
+                    if nxt is None:
+                        break
+                    pos = nxt
+                p = ray.parcel(pos)
+                if p.piege:
+                    p.piege = False
+                    st.reserve_pieges += 1
+                    return True
+    return False
+
+
+def run_counterfactual_credit_probe(
+    circles: Sequence[CircleSpec],
+    *,
+    difficulties: Sequence[str],
+    agent_kind: str = "B3_ATTENTIF",
+    base_seed: int = 310000,
+    max_events_per_family: int = 8,
+) -> dict[str, Any]:
+    """Mesure le gain net contrefactuel réel en arbres finaux et Triomphes des 4 familles."""
+    families = ("PARADE", "ALTERATION", "PIEGE", "ETOUFFEMENT")
+    tree_gains: dict[str, list[float]] = {f: [] for f in families}
+    tri_gains: dict[str, list[float]] = {f: [] for f in families}
+
+    idx = 0
+    for circle in circles:
+        for diff in difficulties:
+            if all(len(tree_gains[f]) >= max_events_per_family for f in families):
+                break
+            sc = GameScenario.generate(base_seed + idx * 17)
+            bot_seed = base_seed + idx * 31
+            cfg = GameConfig(
+                peuples=circle.peuples,
+                difficulty=diff,
+                continue_after_triomphe=True,
+            )
+            st = GameState(cfg)
+            ag = make_agent(agent_kind, bot_seed=bot_seed)
+            idx += 1
+
+            while st.result is None:
+                run_step1_ecoute(st, sc)
+                run_step2_pose_et_revelation(st, ag)
+                run_step3_constructions(st, ag)
+
+                # Capturer les machines sur la piste avant 4.A pour tester ETOUFFEMENT en conservant tous les autres effets de 4.A
+                pre_4a_on_track = [
+                    (ms, mt, st.machine_of(ms, mt).track_col)
+                    for ms in cfg.universal_seats
+                    for mt in MACHINE_TYPES
+                    if st.machine_of(ms, mt).track_col > 0
+                ]
+                etouffe_before = st.metrics.m_fate_etouffe_engagement
+                run_step4a_engagement(st, ag)
+                etouffe_after = st.metrics.m_fate_etouffe_engagement
+
+                # Capturer l'état juste avant 4.B pour tester PARADE / ALTERATION / PIEGE / ETOUFFEMENT
+                st_pre_4b = st.clone()
+                run_step4b_assaut(st)
+                res_5a = run_step5a_accalmie(st, ag)
+                if res_5a is not None:
+                    break
+                res_5b = run_step5b_menage_ou_decompte(st)
+                if res_5b is not None:
+                    break
+
+                # Tester les contrefactuels après avoir laissé la partie continuer
+                st_nom_end = st.clone()
+                ag_nom_rest = make_agent(agent_kind, bot_seed=bot_seed + 9000)
+                _engine_play_game(st_nom_end, sc, ag_nom_rest, check_invariants=False)
+                assert st_nom_end.result is not None
+                nom_trees = float(st_nom_end.result.score_final)
+                nom_tri = 1.0 if st_nom_end.triomphe_snapshot is not None else 0.0
+
+                if (
+                    len(tree_gains["ETOUFFEMENT"]) < max_events_per_family
+                    and etouffe_after > etouffe_before
+                ):
+                    st_cf_e = st_pre_4b.clone()
+                    restored = False
+                    for ms_e, mt_e, col_e in pre_4a_on_track:
+                        mach_e = st_cf_e.machine_of(ms_e, mt_e)
+                        if mach_e.track_col == 0 and not mach_e.captive_anaconda:
+                            bp_e = machine_piece(mach_e.peuple, mt_e)
+                            if bp_e in st_cf_e.bag:
+                                st_cf_e.bag.remove(bp_e)
+                                mach_e.track_col = col_e
+                                restored = True
+                                break
+                    if restored:
+                        ag_cf_e = make_agent(agent_kind, bot_seed=bot_seed + 9000)
+                        _complete_from_etape(st_cf_e, sc, ag_cf_e, skip_4a=True)
+                        if st_cf_e.result is not None:
+                            tree_gains["ETOUFFEMENT"].append(
+                                nom_trees - float(st_cf_e.result.score_final)
+                            )
+                            tri_gains["ETOUFFEMENT"].append(
+                                nom_tri
+                                - (1.0 if st_cf_e.triomphe_snapshot is not None else 0.0)
+                            )
+
+                for fam, fn in (
+                    ("PARADE", _strip_one_parade),
+                    ("ALTERATION", _strip_one_alteration),
+                    ("PIEGE", _strip_one_piege),
+                ):
+                    if len(tree_gains[fam]) >= max_events_per_family:
+                        continue
+                    st_cf = st_pre_4b.clone()
+                    if fn(st_cf):
+                        ag_cf = make_agent(agent_kind, bot_seed=bot_seed + 9000)
+                        _complete_from_etape(st_cf, sc, ag_cf, skip_4a=True)
+                        if st_cf.result is not None:
+                            tree_gains[fam].append(
+                                nom_trees - float(st_cf.result.score_final)
+                            )
+                            tri_gains[fam].append(
+                                nom_tri - (1.0 if st_cf.triomphe_snapshot is not None else 0.0)
+                            )
+
+                # Reprendre la partie nominale avec le même reste pour rester cohérent
+                st = st_nom_end
+                break
+
+    out: dict[str, Any] = {}
+    for fam in families:
+        tg = tree_gains[fam]
+        trg = tri_gains[fam]
+        if tg:
+            out[fam] = {
+                "n_events": len(tg),
+                "mean_net_trees_saved": _r4(sum(tg) / float(len(tg))),
+                "mean_net_triomphe_gain_pct": _r4(100.0 * sum(trg) / float(len(trg))),
+            }
+        else:
+            out[fam] = {
+                "n_events": 0,
+                "mean_net_trees_saved": 0.0,
+                "mean_net_triomphe_gain_pct": 0.0,
+            }
+    return out
+
+
+class TilePolicyOverrideAgent:
+    """Wrapper hors bots/ imposant une politique contrefactuelle sur une tuile unique (S3-D)."""
+
+    def __init__(
+        self,
+        inner: Agent,
+        *,
+        forbid_build_tile: str | None = None,
+        root_asap_tile: str | None = None,
+    ) -> None:
+        self.inner = inner
+        self.forbid_build_tile = forbid_build_tile
+        self.root_asap_tile = root_asap_tile
+
+    def choose_wave_action(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+        *,
+        wave: int,
+    ) -> Action:
+        if self.forbid_build_tile is not None:
+            to = obs.tile(self.forbid_build_tile)
+            if to.status == STATUS_A_CONSTRUIRE:
+                filtered = tuple(
+                    a
+                    for a in legal_actions
+                    if not (a[0] == "TUILE" and str(a[1]) == self.forbid_build_tile)
+                )
+                if filtered:
+                    return self.inner.choose_wave_action(obs, filtered, wave=wave)
+        return self.inner.choose_wave_action(obs, legal_actions, wave=wave)
+
+    def choose_oiseaux_die(
+        self,
+        obs: PlayerObservation,
+        piece: BagPiece,
+        dice: tuple[int, int],
+    ) -> int:
+        return self.inner.choose_oiseaux_die(obs, piece, dice)
+
+    def choose_order(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        items: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        return self.inner.choose_order(obs, context, items)
+
+    def choose_option(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        tile_id: str,
+        options: tuple[Action, ...],
+    ) -> Action:
+        if self.forbid_build_tile is not None and context == "STEP4A2_CHEFFE":
+            filtered = tuple(
+                o
+                for o in options
+                if not (o[0] == "BATIR" and str(o[1]) == self.forbid_build_tile)
+            )
+            if filtered:
+                return self.inner.choose_option(obs, context, tile_id, filtered)
+        return self.inner.choose_option(obs, context, tile_id, options)
+
+    def choose_accalmie_action(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+    ) -> Action:
+        if self.root_asap_tile is not None:
+            for a in legal_actions:
+                if a[0] == "ENRACINER" and str(a[1]) == self.root_asap_tile:
+                    return a
+        return self.inner.choose_accalmie_action(obs, legal_actions)
+
+
+def _paired_n_stratified_delta(
+    by_n_pairs: Mapping[int, Mapping[int, list[float]]],
+) -> tuple[float, float, float, float, float]:
+    """Écart apparié équipondéré 1/K par N in {3,4,5,6} avec SE par grappes circle_id."""
+    valid_ns = [n_p for n_p in (3, 4, 5, 6) if by_n_pairs.get(n_p)]
+    if not valid_ns:
+        return (0.0, 0.0, 0.0, 0.0, 1.0)
+    w = 1.0 / float(len(valid_ns))
+    mean_tot = 0.0
+    var_tot = 0.0
+    df_num = 0.0
+    df_den = 0.0
+    for n_p in valid_ns:
+        c_map = by_n_pairs[n_p]
+        c_vals = [sum(vs) / float(len(vs)) for vs in c_map.values()]
+        m_n, se_n, _, _, _ = cluster_stats(c_vals)
+        mean_tot += w * m_n
+        v_n = (w * se_n) ** 2
+        var_tot += v_n
+        if len(c_vals) >= 2 and v_n > 0.0:
+            df_num += v_n
+            df_den += (v_n * v_n) / float(len(c_vals) - 1)
+    se_tot = math.sqrt(max(0.0, var_tot))
+    df_eff = max(1, round((df_num * df_num) / df_den)) if df_den > 0.0 else 1
+    half = t_crit_975(df_eff) * se_tot
+    p_val = (
+        student_two_sided_p(abs(mean_tot) / se_tot, df_eff)
+        if se_tot > 1e-15
+        else (0.0 if abs(mean_tot) > 1e-15 else 1.0)
+    )
+    return (mean_tot, se_tot, mean_tot - half, mean_tot + half, p_val)
+
+
+def aggregate_tile_portraits(
+    normal_map: Mapping[tuple[int, int], GameSample],
+    neutral_map: Mapping[tuple[str, int, int], GameSample],
+    never_build_map: Mapping[tuple[str, int, int], GameSample],
+    root_asap_map: Mapping[tuple[str, int, int], GameSample],
+    *,
+    b4_normal_map: Mapping[tuple[int, int], GameSample] | None = None,
+    b4_neutral_map: Mapping[tuple[str, int, int], GameSample] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Construit le portrait multicritère des 30 tuiles avec FDR Benjamini-Hochberg & EB shrink."""
+    raw_rows: dict[str, dict[str, Any]] = {}
+    tids = list(ALL_TILE_IDS)
+    raw_ests: list[float] = []
+    raw_vars: list[float] = []
+    p_vals: list[float] = []
+
+    for tid in tids:
+        d_text_t7: dict[int, dict[int, list[float]]] = {}
+        d_text_s65: dict[int, dict[int, list[float]]] = {}
+        d_text_tri: dict[int, dict[int, list[float]]] = {}
+        d_build_t7: dict[int, dict[int, list[float]]] = {}
+        d_keep_t7: dict[int, dict[int, list[float]]] = {}
+        d_bga: dict[int, dict[int, list[float]]] = {}
+        matched_norm: list[GameSample] = []
+
+        for (cid, rep), s_norm in normal_map.items():
+            s_neut = neutral_map.get((tid, cid, rep))
+            if s_neut is None:
+                continue
+            matched_norm.append(s_norm)
+            n_p = s_norm.n_players
+            d_text_t7.setdefault(n_p, {}).setdefault(cid, []).append(
+                s_norm.t7_score_pct - s_neut.t7_score_pct
+            )
+            d_text_s65.setdefault(n_p, {}).setdefault(cid, []).append(
+                (100.0 if s_norm.strict_trees_saved_pct >= 65.0 else 0.0)
+                - (100.0 if s_neut.strict_trees_saved_pct >= 65.0 else 0.0)
+            )
+            d_text_tri.setdefault(n_p, {}).setdefault(cid, []).append(
+                (100.0 if s_norm.is_triomphe else 0.0)
+                - (100.0 if s_neut.is_triomphe else 0.0)
+            )
+            d_bga.setdefault(n_p, {}).setdefault(cid, []).append(
+                s_norm.bga_pauses_per_turn - s_neut.bga_pauses_per_turn
+            )
+            s_nb = never_build_map.get((tid, cid, rep))
+            if s_nb is not None:
+                d_build_t7.setdefault(n_p, {}).setdefault(cid, []).append(
+                    s_norm.t7_score_pct - s_nb.t7_score_pct
+                )
+            s_ra = root_asap_map.get((tid, cid, rep))
+            if s_ra is not None:
+                d_keep_t7.setdefault(n_p, {}).setdefault(cid, []).append(
+                    s_norm.t7_score_pct - s_ra.t7_score_pct
+                )
+
+        m_t7, se_t7, lo_t7, hi_t7, p_t7 = _paired_n_stratified_delta(d_text_t7)
+        m_s65, _, _, _, _ = _paired_n_stratified_delta(d_text_s65)
+        m_tri, _, _, _, _ = _paired_n_stratified_delta(d_text_tri)
+        m_bld, _, _, _, _ = _paired_n_stratified_delta(d_build_t7)
+        m_kp, _, _, _, _ = _paired_n_stratified_delta(d_keep_t7)
+        m_bga, _, _, _, _ = _paired_n_stratified_delta(d_bga)
+
+        raw_ests.append(m_t7)
+        raw_vars.append(se_t7 * se_t7)
+        p_vals.append(p_t7)
+
+        nm = float(len(matched_norm)) if matched_norm else 1.0
+        invested = sum(1 for s in matched_norm if tid in dict(s.tile_first_invest_turn))
+        built_turns = [
+            dict(s.tile_built_turn)[tid]
+            for s in matched_norm
+            if tid in dict(s.tile_built_turn)
+        ]
+        orphan_abandoned = sum(
+            1
+            for s in matched_norm
+            if (tid in dict(s.tile_first_invest_turn)) and (tid not in dict(s.tile_built_turn))
+        )
+        rooted_cnt = sum(1 for s in matched_norm if tid in dict(s.tile_rooted_turn))
+        acts_tot = sum(dict(s.tile_activations).get(tid, 0) for s in matched_norm)
+        bag_tot = sum(dict(s.tile_bag_entries).get(tid, 0) for s in matched_norm)
+
+        row: dict[str, Any] = {
+            "famille": CATALOG_30_TILES[tid].famille,
+            "n_paired": len(matched_norm),
+            "delta_text_vs_neutral_pt": _r4(m_t7),
+            "delta_text_vs_neutral_ci95": [_r4(lo_t7), _r4(hi_t7)],
+            "delta_text_p_raw": _r4(p_t7),
+            "delta_text_strict65_pt": _r4(m_s65),
+            "delta_text_triomphe_pt": _r4(m_tri),
+            "delta_build_decision_pt": _r4(m_bld),
+            "delta_keep_active_vs_root_asap_pt": _r4(m_kp),
+            "delta_bga_pauses_per_turn": _r4(m_bga),
+            "invest_rate_pct": _r4(100.0 * invested / nm) if matched_norm else 0.0,
+            "built_rate_pct": _r4(100.0 * len(built_turns) / nm) if matched_norm else 0.0,
+            "mean_build_turn": _r4(sum(built_turns) / float(len(built_turns))) if built_turns else 0.0,
+            "orphan_abandon_rate_pct": _r4(100.0 * orphan_abandoned / float(invested)) if invested else 0.0,
+            "activations_per_game": _r4(acts_tot / nm) if matched_norm else 0.0,
+            "bag_entries_per_game": _r4(bag_tot / nm) if matched_norm else 0.0,
+            "rooted_rate_pct": _r4(100.0 * rooted_cnt / nm) if matched_norm else 0.0,
+        }
+
+        if b4_normal_map is not None and b4_neutral_map is not None:
+            b4_d: dict[int, dict[int, list[float]]] = {}
+            b4_cnt = 0
+            for (cid, rep), sn4 in b4_normal_map.items():
+                snt4 = b4_neutral_map.get((tid, cid, rep))
+                if snt4 is None:
+                    continue
+                b4_cnt += 1
+                b4_d.setdefault(sn4.n_players, {}).setdefault(cid, []).append(
+                    sn4.t7_score_pct - snt4.t7_score_pct
+                )
+            if b4_cnt > 0:
+                b4_m, _, _, _, _ = _paired_n_stratified_delta(b4_d)
+                row["b4_delta_text_vs_neutral_pt"] = _r4(b4_m)
+                row["b4_n_paired"] = b4_cnt
+            else:
+                row["b4_delta_text_vs_neutral_pt"] = None
+                row["b4_n_paired"] = 0
+
+        raw_rows[tid] = row
+
+    q_vals = benjamini_hochberg(p_vals)
+    eb_vals = empirical_bayes_shrink(raw_ests, raw_vars, prior_mean=0.0)
+    for tid, qv, ebv in zip(tids, q_vals, eb_vals, strict=True):
+        raw_rows[tid]["delta_text_q_fdr"] = _r4(qv)
+        raw_rows[tid]["delta_text_eb_pt"] = _r4(ebv)
+
+    return raw_rows
+
+
+def aggregate_frontier_matrices(
+    normal_map: Mapping[tuple[int, int], GameSample],
+    neutral_map: Mapping[tuple[str, int, int], GameSample],
+    both_neutral_map: Mapping[tuple[str, str, int, int], GameSample],
+) -> dict[str, dict[str, Any]]:
+    """Matrices factorielles 2x2 des 15 frontières (00, 10, 01, 11)."""
+    out: dict[str, dict[str, Any]] = {}
+    for fdef in FRONTIER_DEFS:
+        ta, tb = fdef.tile_a_to_b, fdef.tile_b_to_a
+        fkey = f"{ta}_{tb}"
+        d_a: dict[int, dict[int, list[float]]] = {}
+        d_b: dict[int, dict[int, list[float]]] = {}
+        d_both: dict[int, dict[int, list[float]]] = {}
+        d_syn: dict[int, dict[int, list[float]]] = {}
+        n_pairs = 0
+        for (cid, rep), y11_s in normal_map.items():
+            y00_s = both_neutral_map.get((ta, tb, cid, rep))
+            y01_s = neutral_map.get((ta, cid, rep))
+            y10_s = neutral_map.get((tb, cid, rep))
+            if y00_s is None or y01_s is None or y10_s is None:
+                continue
+            n_pairs += 1
+            n_p = y11_s.n_players
+            y00 = y00_s.t7_score_pct
+            y01 = y01_s.t7_score_pct
+            y10 = y10_s.t7_score_pct
+            y11 = y11_s.t7_score_pct
+            d_a.setdefault(n_p, {}).setdefault(cid, []).append(y10 - y00)
+            d_b.setdefault(n_p, {}).setdefault(cid, []).append(y01 - y00)
+            d_both.setdefault(n_p, {}).setdefault(cid, []).append(y11 - y00)
+            d_syn.setdefault(n_p, {}).setdefault(cid, []).append(y11 - y10 - y01 + y00)
+        ma, _, _, _, _ = _paired_n_stratified_delta(d_a)
+        mb, _, _, _, _ = _paired_n_stratified_delta(d_b)
+        mboth, _, _, _, _ = _paired_n_stratified_delta(d_both)
+        msyn, _, losyn, hisyn, psyn = _paired_n_stratified_delta(d_syn)
+        out[fkey] = {
+            "peuples": [fdef.peuple_a, fdef.peuple_b],
+            "tiles": [ta, tb],
+            "n_paired": n_pairs,
+            "main_a_pt": _r4(ma),
+            "main_b_pt": _r4(mb),
+            "both_pt": _r4(mboth),
+            "synergy_2x2_pt": _r4(msyn),
+            "synergy_2x2_ci95": [_r4(losyn), _r4(hisyn)],
+            "synergy_p_raw": _r4(psyn),
+        }
+    return out
+
+
+_ = (
+    PEUPLE_ENTITES,
+    PEUPLE_HUMAINS,
+    PEUPLE_INSECTES,
+    PEUPLE_MAMMIFERES,
+    PEUPLE_OISEAUX,
+    PEUPLE_REPTILES,
+    FAMILLE_REVE,
+    STATUS_A_CONSTRUIRE,
+    STATUS_ACTIF,
+    STATUS_EN_REPOUSSE,
+    apply_accalmie_action,
+    apply_concertation_choice,
+    init_concertation_stepper,
+    list_accalmie_actions,
+    machine_piece,
+    query_concertation_decision,
+    reconstruct_open_state,
+    run_step2_pose_et_revelation,
+    run_step3_constructions,
+    _dict_delta_int,
+    MACHINE_ABATTEUSE,
+)

@@ -198,14 +198,14 @@ def empirical_bayes_shrink(
 
 
 def compute_engine_bots_sha256(root: Path | None = None) -> str:
-    """Empreinte SHA-256 determinee de engine/*.py + bots/*.py + contracts/tiles_candidates_v9.json."""
+    """Empreinte SHA-256 determinee de engine/*.py + bots/*.py + contracts/tiles_v1_0_rc1.json."""
     base = ROOT_DEFAULT if root is None else Path(root)
     rel_paths: list[Path] = []
     for sub in ("engine", "bots"):
         sub_dir = base / sub
         if sub_dir.is_dir():
             rel_paths.extend(sorted(p for p in sub_dir.glob("*.py") if p.is_file()))
-    ssot = base / "contracts" / "tiles_candidates_v9.json"
+    ssot = base / "contracts" / "tiles_v1_0_rc1.json"
     if ssot.is_file():
         rel_paths.append(ssot)
     h = hashlib.sha256()

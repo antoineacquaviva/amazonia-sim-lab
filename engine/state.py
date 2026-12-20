@@ -143,6 +143,11 @@ class GameConfig:
     no_defenders_mode: bool = False
     open_paravents_bound: bool = False
     track_metrics: bool = True
+    revisable_wave2: bool = False
+    max_wave2_revisions: int = 3
+    triomphe_family_rays_only: bool = False
+    forbid_infiltrer: bool = False
+    undifferentiated_machines_probe: bool = False
 
     _active_tiles: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _active_tiles_set: frozenset[str] = field(init=False, repr=False, compare=False)
@@ -178,6 +183,10 @@ class GameConfig:
             )
         if len(self.chiffres_graves) != 5 or any(c < 1 for c in self.chiffres_graves):
             raise ValueError(f"chiffres_graves invalide : {self.chiffres_graves!r}")
+        if int(self.max_wave2_revisions) < 0:
+            raise ValueError(
+                f"max_wave2_revisions doit être >= 0, reçu {self.max_wave2_revisions!r}"
+            )
         if isinstance(self.neutralized_tiles, (str, bytes)):
             raise TypeError(
                 f"neutralized_tiles doit être une collection d'IDs, reçu {self.neutralized_tiles!r}"
@@ -249,6 +258,7 @@ class GameConfig:
         object.__setattr__(self, "neutralized_tiles", neut)
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
+        object.__setattr__(self, "max_wave2_revisions", int(self.max_wave2_revisions))
         object.__setattr__(self, "_active_tiles", act_tiles)
         object.__setattr__(self, "_active_tiles_set", act_tiles_set)
         object.__setattr__(self, "_universal_seats", univ_seats)
@@ -488,7 +498,7 @@ class GameResult:
 
 @dataclass(slots=True)
 class GameMetrics:
-    """Compteurs ergonomiques Niveau 2 (pauses BGA, gestes physiques, cycle des tuiles)."""
+    """Compteurs ergonomiques Niveau 2 & causaux S3/S4 (pauses BGA, gestes, entonnoirs, projets)."""
 
     bga_pauses: int = 0
     bga_pauses_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
@@ -499,7 +509,68 @@ class GameMetrics:
     tile_built_turn: dict[str, int] = field(default_factory=dict)
     tile_rooted_turn: dict[str, int] = field(default_factory=dict)
     tile_activations: dict[str, int] = field(default_factory=dict)
+    tile_bag_entries: dict[str, int] = field(default_factory=dict)
+    tile_demount_count: dict[str, int] = field(default_factory=dict)
+    draws_patron: int = 0
+    draws_infiltre: int = 0
+    draws_mini_tuile: int = 0
+    draws_machine: int = 0
+    anaconda_captive_turns: int = 0
+    m_fate_rayon_rase: int = 0
+    m_fate_etouffe_toucan: int = 0
+    m_fate_captif_anaconda: int = 0
+    m_fate_etouffe_engagement: int = 0
+    m_fate_etouffe_reve: int = 0
+    m_fate_alteree: int = 0
+    m_fate_piegee: int = 0
+    m_fate_parade: int = 0
+    m_fate_percee_ordinaire: int = 0
+    m_fate_percee_coupe_rase: int = 0
+    arbres_couches_en_souches: int = 0
+    souches_retirees_ordinaire: int = 0
+    arbres_retires_ordinaire: int = 0
+    arbres_retires_coupe_rase: int = 0
+    souches_retirees_coupe_rase: int = 0
+    wave_tile_collisions: list[int] = field(default_factory=lambda: [0, 0])
+    wave_evicted_pawns: list[int] = field(default_factory=lambda: [0, 0])
+    wave_tambour_evictions: list[int] = field(default_factory=lambda: [0, 0])
+    orphan_build_pawns: int = 0
+    w2_revision_rounds: int = 0
+    w2_revised_moves: int = 0
+    accalmie_counts: dict[str, int] = field(
+        default_factory=lambda: {
+            "PASSER": 0,
+            "ENRACINER": 0,
+            "INFILTRER": 0,
+            "TENDRE_PIEGE": 0,
+        }
+    )
+    bga_pauses_by_tile: dict[str, int] = field(default_factory=dict)
+    tile_first_invest_turn: dict[str, int] = field(default_factory=dict)
+    tile_invest_pawns_total: dict[str, int] = field(default_factory=dict)
     _last_seq_actor: int | None = None
+
+    def total_machine_fates(self) -> int:
+        return (
+            self.m_fate_rayon_rase
+            + self.m_fate_etouffe_toucan
+            + self.m_fate_captif_anaconda
+            + self.m_fate_etouffe_engagement
+            + self.m_fate_etouffe_reve
+            + self.m_fate_alteree
+            + self.m_fate_piegee
+            + self.m_fate_parade
+            + self.m_fate_percee_ordinaire
+            + self.m_fate_percee_coupe_rase
+        )
+
+    def total_palet_removals(self) -> int:
+        return (
+            self.souches_retirees_ordinaire
+            + self.arbres_retires_ordinaire
+            + self.arbres_retires_coupe_rase
+            + self.souches_retirees_coupe_rase
+        )
 
     def clone(self) -> GameMetrics:
         return GameMetrics(
@@ -512,6 +583,38 @@ class GameMetrics:
             tile_built_turn=dict(self.tile_built_turn),
             tile_rooted_turn=dict(self.tile_rooted_turn),
             tile_activations=dict(self.tile_activations),
+            tile_bag_entries=dict(self.tile_bag_entries),
+            tile_demount_count=dict(self.tile_demount_count),
+            draws_patron=self.draws_patron,
+            draws_infiltre=self.draws_infiltre,
+            draws_mini_tuile=self.draws_mini_tuile,
+            draws_machine=self.draws_machine,
+            anaconda_captive_turns=self.anaconda_captive_turns,
+            m_fate_rayon_rase=self.m_fate_rayon_rase,
+            m_fate_etouffe_toucan=self.m_fate_etouffe_toucan,
+            m_fate_captif_anaconda=self.m_fate_captif_anaconda,
+            m_fate_etouffe_engagement=self.m_fate_etouffe_engagement,
+            m_fate_etouffe_reve=self.m_fate_etouffe_reve,
+            m_fate_alteree=self.m_fate_alteree,
+            m_fate_piegee=self.m_fate_piegee,
+            m_fate_parade=self.m_fate_parade,
+            m_fate_percee_ordinaire=self.m_fate_percee_ordinaire,
+            m_fate_percee_coupe_rase=self.m_fate_percee_coupe_rase,
+            arbres_couches_en_souches=self.arbres_couches_en_souches,
+            souches_retirees_ordinaire=self.souches_retirees_ordinaire,
+            arbres_retires_ordinaire=self.arbres_retires_ordinaire,
+            arbres_retires_coupe_rase=self.arbres_retires_coupe_rase,
+            souches_retirees_coupe_rase=self.souches_retirees_coupe_rase,
+            wave_tile_collisions=list(self.wave_tile_collisions),
+            wave_evicted_pawns=list(self.wave_evicted_pawns),
+            wave_tambour_evictions=list(self.wave_tambour_evictions),
+            orphan_build_pawns=self.orphan_build_pawns,
+            w2_revision_rounds=self.w2_revision_rounds,
+            w2_revised_moves=self.w2_revised_moves,
+            accalmie_counts=dict(self.accalmie_counts),
+            bga_pauses_by_tile=dict(self.bga_pauses_by_tile),
+            tile_first_invest_turn=dict(self.tile_first_invest_turn),
+            tile_invest_pawns_total=dict(self.tile_invest_pawns_total),
             _last_seq_actor=self._last_seq_actor,
         )
 
@@ -652,6 +755,7 @@ class PlayerObservation:
     public_history: tuple[str, ...]
     post_triomphe: bool = False
     concertation_cursor: ConcertationCursor | None = None
+    tentative_wave2: tuple[tuple[int, Any], ...] = ()
 
     def rayon(self, seat: int) -> RayonObs:
         return self.rayons[seat]
@@ -751,6 +855,8 @@ class GameState:
         self.palets_retires: int = 0
         self.result: GameResult | None = None
         self.triomphe_snapshot: GameResult | None = None
+        self.potential_repousse_score_at_triomphe: int | None = None
+        self.ray_trees_at_triomphe: tuple[int, ...] | None = None
         self.metrics: GameMetrics = GameMetrics()
         self.metrics_at_triomphe: GameMetrics | None = None
         self.concertation_cursor: ConcertationCursor | None = None
@@ -789,7 +895,9 @@ class GameState:
             return
         self.metrics._last_seq_actor = None
 
-    def add_bga_seq_pause(self, step_idx: int, actor_seat: int, n_options: int) -> None:
+    def add_bga_seq_pause(
+        self, step_idx: int, actor_seat: int, n_options: int, tile_id: str = ""
+    ) -> None:
         if self._fast_sim or not self.config.track_metrics or n_options < 2:
             return
         m = self.metrics
@@ -797,6 +905,8 @@ class GameState:
             m.bga_pauses += 1
             m.bga_pauses_by_step[step_idx] += 1
             m._last_seq_actor = actor_seat
+            if tile_id:
+                m.bga_pauses_by_tile[tile_id] = m.bga_pauses_by_tile.get(tile_id, 0) + 1
 
     def record_tile_built(self, tile_id: str) -> None:
         if self._fast_sim or not self.config.track_metrics:
@@ -818,6 +928,12 @@ class GameState:
             return
         m = self.metrics
         m.tile_activations[tile_id] = m.tile_activations.get(tile_id, 0) + count
+
+    def record_tile_bag_entry(self, tile_id: str, count: int = 1) -> None:
+        if self._fast_sim or not self.config.track_metrics or count == 0:
+            return
+        m = self.metrics
+        m.tile_bag_entries[tile_id] = m.tile_bag_entries.get(tile_id, 0) + count
 
     def tactic_at(self, col_1_6: int) -> TacticFace:
         clair, sombre = PISTE_TACTIQUES_HORLOGE[col_1_6]
@@ -1152,6 +1268,10 @@ class GameState:
         st.palets_retires = self.palets_retires
         st.result = self.result
         st.triomphe_snapshot = self.triomphe_snapshot
+        st.potential_repousse_score_at_triomphe = (
+            self.potential_repousse_score_at_triomphe
+        )
+        st.ray_trees_at_triomphe = self.ray_trees_at_triomphe
         st.concertation_cursor = self.concertation_cursor
         if self._fast_sim:
             st.metrics = _INERT_METRICS
@@ -1198,6 +1318,10 @@ class GameState:
         st.palets_retires = self.palets_retires
         st.result = self.result
         st.triomphe_snapshot = self.triomphe_snapshot
+        st.potential_repousse_score_at_triomphe = (
+            self.potential_repousse_score_at_triomphe
+        )
+        st.ray_trees_at_triomphe = self.ray_trees_at_triomphe
         st.concertation_cursor = self.concertation_cursor
         st.metrics = _INERT_METRICS
         st.metrics_at_triomphe = None

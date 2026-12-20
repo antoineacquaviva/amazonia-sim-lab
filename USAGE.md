@@ -32,3 +32,16 @@ Sur `amazonia-vm` sous PyPy 3.11 (campagne complète 62 026 parties vers `data/`
 ```bash
 pypy3 scripts/run_campagne_temps_4bis.py --full --workers 8
 ```
+
+## 6. Campagne v1.0-rc1 Lot 3 — Dossiers S3/S4/S5 (`scripts/run_campagne_v1_0_rc1.py`)
+En Sandbox (fumée rapide `< 5 s`, sortie isolée sous `.tmp_runs/s5_smoke/digest_v1_0_rc1_smoke.json`) :
+```bash
+uv run python scripts/run_campagne_v1_0_rc1.py --smoke --workers 2
+```
+
+Sur `amazonia-vm` sous PyPy 3.11 (rapport brut JSON sous `data/digests/`) :
+```bash
+./scripts/run_campagne_v1_0_rc1_vm.sh --agile --workers 8
+./scripts/run_campagne_v1_0_rc1_vm.sh --full --workers 8
+```
+
