@@ -112,7 +112,7 @@ def test_s2_02_double_horizon_compteurs_bga_gestes_et_supports_neutres() -> None
     def _run_dh(cont: bool) -> GameState:
         cfg = GameConfig(
             peuples=("M", "R", "O"),
-            difficulty="DECOUVERTE",
+            difficulty="NORMAL",
             continue_after_triomphe=cont,
         )
         st = GameState(cfg)
@@ -261,7 +261,7 @@ def test_s2_02_double_horizon_compteurs_bga_gestes_et_supports_neutres() -> None
     assert st_n26.rayons[0].abatteuse.track_col == 0
     assert st_n26.rayons[0].abatteuse.pos == 4  # Pas de recul bonus !
 
-    # #25 et #29 neutralisés : +0 symbole bonus au Décompte final
+    # #25 et #29 neutralisés : les 2 Rêves en Repousse donnent quand même leur verso commun (+1 chacun = 2)
     cfg_25_29 = GameConfig(
         peuples=("H", "E", "I"),
         difficulty="NORMAL",
@@ -274,7 +274,7 @@ def test_s2_02_double_horizon_compteurs_bga_gestes_et_supports_neutres() -> None
     st_ns.tiles["#29"].status = STATUS_EN_REPOUSSE
     res_ns = run_step5b_menage_ou_decompte(st_ns)
     assert res_ns is not None
-    assert res_ns.symboles == 0
+    assert res_ns.symboles == 2
 
     # 4) Adaptation sans script : B3_ATTENTIF et B4_EXPERT occupent #04 actif mais pas #04 neutralisé
     def _make_harpie_state(neutralized: bool) -> GameState:
@@ -291,6 +291,7 @@ def test_s2_02_double_horizon_compteurs_bga_gestes_et_supports_neutres() -> None
         for tid in cfg_h.active_tiles:
             if tid != "#04":
                 st_h.tiles[tid].status = STATUS_EN_REPOUSSE
+        st_h.rayons[0].abatteuse.pos = 4
         st_h.rayons[0].abatteuse.anneaux = 0
         st_h.patron_ray = 0
         st_h.seat_draws[0].drawn_piece = machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE)
@@ -386,8 +387,10 @@ def test_s2_03_etancheite_jumeaux_invisibles_et_reaction_tisseur() -> None:
             obs_ob, st_b.seat_draws[2].drawn_piece, (1, 5)
         )
 
-    # Cas témoin #30 Tisseur de Lucioles
+    # Cas témoin #30 Tisseur de Lucioles (menaces cachées symétriques sur les 3 rayons)
     st_off = GameState(GameConfig(peuples=("M", "E", "I"), difficulty="NORMAL"))
+    for rs_t in (0, 1, 2):
+        st_off.rayons[rs_t].abatteuse.pos = 4
     st_off.rayons[1].abatteuse.anneaux = 0
     st_off.reserve_anneaux = 3
     st_off.seat_draws[1].drawn_piece = machine_piece(PEUPLE_ENTITES, MACHINE_ABATTEUSE)
@@ -432,6 +435,7 @@ def test_s2_04_deduction_exacte_du_sac_et_score_de_brier() -> None:
     # Repondération Niveau 1 en Vague 2 sur cible défendue en Vague 1 par un partenaire
     st_w2 = GameState(GameConfig(peuples=("M", "R", "O", "H"), difficulty="NORMAL"))
     st_w2.wave = 2
+    st_w2.rayons[1].abatteuse.pos = 4
     st_w2.seat_draws[1].drawn_piece = machine_piece(PEUPLE_REPTILES, MACHINE_ABATTEUSE)
     st_w2.seat_draws[1].dice = (5,)  # SUR_PLACE -> menace rang 4 de R (seat 1)
     st_w2.seat_draws[2].drawn_piece = machine_piece(PEUPLE_OISEAUX, MACHINE_BULLDOZER)
@@ -715,11 +719,13 @@ def test_s2_07_quatre_tests_de_competence_a_solution_connue() -> None:
         )
         assert act_k == ("PASSER",), (kind, act_k)
 
-    # Triomphe immédiat
+    # Triomphe immédiat (seuil Famille + 1 = 4 sur ("M", "R", "O"))
     st_tri = st_keep.clone()
     for tid in st_tri.config.active_tiles:
-        if tid != "#02":
+        if tid in ("#01", "#03", "#05"):
             st_tri.tiles[tid].status = STATUS_EN_REPOUSSE
+        elif tid in ("#04", "#06"):
+            st_tri.tiles[tid].status = STATUS_A_CONSTRUIRE
     st_tri.tiles["#02"].status = STATUS_ACTIF
     st_tri.rayons[0].parcel(2).defenseurs = [0]
     leg_tri = list_accalmie_actions(st_tri, 0)
@@ -750,8 +756,10 @@ def test_s2_07_quatre_tests_de_competence_a_solution_connue() -> None:
     st_cb.etape = "4A_ENGAGEMENT"
     st_cb.paravents_ouverts = True
     for tid in st_cb.config.active_tiles:
-        if tid != "#04":
+        if tid in ("#01", "#02", "#03"):
             st_cb.tiles[tid].status = STATUS_EN_REPOUSSE
+        elif tid in ("#05", "#06"):
+            st_cb.tiles[tid].status = STATUS_A_CONSTRUIRE
     st_cb.tiles["#04"].status = STATUS_ACTIF
     st_cb.tiles["#04"].occupants = [2]
     st_cb.hands[2] = 1
@@ -827,7 +835,7 @@ def test_s2_08_monotonie_echelle_bornee_sur_tirages_couples() -> None:
         circle = ALL_197_CIRCLES[i % 20]
         sc = GameScenario.generate(88000 + i)
         for kind in totals:
-            st, ag = make_game_setup(circle.peuples, "TENDU", kind, bot_seed=100 + i)
+            st, ag = make_game_setup(circle.peuples, "DIFFICILE", kind, bot_seed=100 + i)
             res = play_game(st, sc, ag, check_invariants=False)
             totals[kind] += res.ratio_score
 
@@ -848,14 +856,16 @@ def test_s2_09_convergence_b4_b5_et_jeu_croise() -> None:
     b4 = make_agent("B4_EXPERT", bot_seed=5)
     b5 = make_agent("B5_QUASI_OPTIMAL", bot_seed=5)
 
-    # 1a) Concordance B4 vs B5 : Accalmie 5.A (Triomphe immédiat)
+    # 1a) Concordance B4 vs B5 : Accalmie 5.A (Triomphe immédiat, seuil Famille + 1 = 4)
     st_t = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
     st_t.tour = 4
     st_t.etape = "5A_ACCALMIE"
     st_t.paravents_ouverts = True
     for tid in st_t.config.active_tiles:
-        if tid != "#02":
+        if tid in ("#01", "#03", "#05"):
             st_t.tiles[tid].status = STATUS_EN_REPOUSSE
+        elif tid in ("#04", "#06"):
+            st_t.tiles[tid].status = STATUS_A_CONSTRUIRE
     st_t.tiles["#02"].status = STATUS_ACTIF
     st_t.rayons[0].parcel(2).defenseurs = [0]
     st_t.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
@@ -887,6 +897,7 @@ def test_s2_09_convergence_b4_b5_et_jeu_croise() -> None:
     st_w1 = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
     st_w1.tour = 3
     st_w1.wave = 1
+    st_w1.rayons[0].abatteuse.pos = 4
     st_w1.seat_draws[0].drawn_piece = machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE)
     st_w1.seat_draws[0].dice = (5,)
     st_w1.bag.remove(st_w1.seat_draws[0].drawn_piece)
@@ -901,6 +912,7 @@ def test_s2_09_convergence_b4_b5_et_jeu_croise() -> None:
     st_oi = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
     st_oi.tour = 4
     st_oi.wave = 2
+    st_oi.rayons[0].abatteuse.pos = 4
     mp_o = machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE)
     st_oi.seat_draws[2].drawn_piece = mp_o
     st_oi.seat_draws[2].dice = (1, 5)
@@ -941,11 +953,11 @@ def test_s2_09_convergence_b4_b5_et_jeu_croise() -> None:
     for i in range(3):
         circle = ALL_197_CIRCLES[(i * 7) % 20]
         sc = GameScenario.generate(95000 + i)
-        st_xp = GameState(GameConfig(peuples=circle.peuples, difficulty="TENDU"))
+        st_xp = GameState(GameConfig(peuples=circle.peuples, difficulty="DIFFICILE"))
         ag_xp = make_cross_play_team(circle.peuples, "B4_EXPERT", "B3_ATTENTIF", bot_seed=200 + i)
         xp_sum += play_game(st_xp, sc, ag_xp, check_invariants=True).ratio_score
 
-        st_b1, ag_b1 = make_game_setup(circle.peuples, "TENDU", "B1_DEBUTANT", bot_seed=200 + i)
+        st_b1, ag_b1 = make_game_setup(circle.peuples, "DIFFICILE", "B1_DEBUTANT", bot_seed=200 + i)
         b1_sum += play_game(st_b1, sc, ag_b1, check_invariants=True).ratio_score
     assert xp_sum > b1_sum
 

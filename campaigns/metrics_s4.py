@@ -87,6 +87,7 @@ MYOPIC_WEIGHTS: ValueWeights = ValueWeights(
     triomphe_bonus_base=0.0,
     seuil_hit_bonus=0.0,
     excess_symbol_bonus=0.0,
+    vigil_extra_pawn_bonus=0.0,
 )
 
 
@@ -282,13 +283,32 @@ def run_decision_flavor_probe(
                             cls, sp, d12, reg = classify_decision_flavor(qf, qm)
                             _record_flavor(by_stage["2.V1"], cls, sp, d12, reg)
                             sampled_this_game += 1
-                # Jouer Vague 1 normalement
+                # Jouer Vague 1 normalement (y compris éventuelle Mini-Tuile supplémentaire)
                 w1_obs = st.make_observations_for_seats(w1_seats)
                 w1_subs = {
                     s: ag.choose_wave_action(w1_obs[s], list_legal_wave_actions(st, s, wave=1), wave=1)
                     for s in w1_seats
                 }
-                resolve_wave_simultaneous(st, w1_subs, wave=1)
+                extra_sub_w1: tuple[str, int, Action] | None = None
+                for tid_l in cfg.active_tiles:
+                    ts_l = st.tiles[tid_l]
+                    if ts_l.lent_mini_to_seat is not None and ts_l.lent_mini_in_hand:
+                        h_s = ts_l.lent_mini_to_seat
+                        leg_ex = list_legal_wave_actions(st, h_s, wave=1)
+                        prev_a = w1_subs.get(h_s)
+                        if prev_a is not None:
+                            if prev_a[0] == "FORET" and bool(prev_a[3]):
+                                leg_ex = tuple(a for a in leg_ex if not (a[0] == "FORET" and bool(a[3])))
+                            elif prev_a[0] == "TUILE" and bool(prev_a[2]):
+                                leg_ex = tuple(a for a in leg_ex if not (a[0] == "TUILE" and bool(a[2])))
+                        if leg_ex:
+                            extra_sub_w1 = (
+                                tid_l,
+                                h_s,
+                                ag.choose_wave_action(st.make_observation(h_s), leg_ex, wave=1),
+                            )
+                        break
+                resolve_wave_simultaneous(st, w1_subs, wave=1, extra_mini_submission=extra_sub_w1)
 
                 # 2.V2
                 st.wave = 2
@@ -740,7 +760,7 @@ def _has_uncovered_critical_threat_after_2d(st: GameState) -> bool:
                 continue
             seuil = max(1, p.chiffre_grave + tac.mod_seuil)
             cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
-            if (pat or pos == dr) and cur_def < seuil:
+            if (pat or pos == 5) and cur_def < seuil:
                 return True
     return False
 
@@ -959,7 +979,26 @@ def run_silence_anatomy_probe(
                         tile_w1_tot[tid] += 1
                         if a1_n != a1:
                             tile_w1_chg[tid] += 1
-        resolve_wave_simultaneous(st, w1_subs, wave=1)
+        extra_sub_sil: tuple[str, int, Action] | None = None
+        for tid_l in cfg.active_tiles:
+            ts_l = st.tiles[tid_l]
+            if ts_l.lent_mini_to_seat is not None and ts_l.lent_mini_in_hand:
+                h_s = ts_l.lent_mini_to_seat
+                leg_ex = list_legal_wave_actions(st, h_s, wave=1)
+                prev_a = w1_subs.get(h_s)
+                if prev_a is not None:
+                    if prev_a[0] == "FORET" and bool(prev_a[3]):
+                        leg_ex = tuple(a for a in leg_ex if not (a[0] == "FORET" and bool(a[3])))
+                    elif prev_a[0] == "TUILE" and bool(prev_a[2]):
+                        leg_ex = tuple(a for a in leg_ex if not (a[0] == "TUILE" and bool(a[2])))
+                if leg_ex:
+                    extra_sub_sil = (
+                        tid_l,
+                        h_s,
+                        ag_b3.choose_wave_action(st.make_observation(h_s), leg_ex, wave=1),
+                    )
+                break
+        resolve_wave_simultaneous(st, w1_subs, wave=1, extra_mini_submission=extra_sub_sil)
 
         st.wave = 2
         w2_seats = [s for s in cfg.universal_seats if st.hands[s] >= 1]

@@ -42,10 +42,11 @@ from campaigns.metrics_s4 import (
 from campaigns.stats import compute_engine_bots_sha256, cvar20
 from engine.assises import (
     ALL_197_CIRCLES,
-    ALL_591_STARTS,
+    ALL_394_STARTS,
     DIFFICULTIES,
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
+    PEUPLE_OISEAUX,
     PEUPLES_ONIRIQUES,
     CircleSpec,
 )
@@ -55,7 +56,7 @@ from engine.rng import BagPiece
 from engine.state import GameState, ParcelObs, PlayerObservation, RayonObs
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_VERSION = "1.0-rc1-lot3-json-v1"
+SCHEMA_VERSION = "1.0-rc2-etape4-json-v1"
 
 SCHEMA_LEGEND: dict[str, str] = {
     "t7_score_pct": "Score final au Tour 7 (arbres + conversions) en % des palets initiaux.",
@@ -103,6 +104,11 @@ class _BlindWave2Agent:
             dataclass_replace(
                 t,
                 occupants=tuple(o for o in t.occupants if o == me),
+                lent_mini_loc=(
+                    t.lent_mini_loc
+                    if t.lent_mini_to_seat == me
+                    else None
+                ),
                 free_places=(
                     0
                     if t.free_places == 0
@@ -121,6 +127,7 @@ class _BlindWave2Agent:
             rayons=tuple(new_rayons),
             tiles=new_tiles,
             tentative_wave2=(),
+            wave2_locked_seats=(),
         )
 
     def choose_wave_action(
@@ -132,10 +139,23 @@ class _BlindWave2Agent:
             )
         return self.inner.choose_wave_action(obs, legal_actions, wave=wave)
 
+    def choose_wave2_lock(
+        self,
+        obs: PlayerObservation,
+        chosen_action: Action,
+        legal_actions: tuple[Action, ...],
+    ) -> bool:
+        lock_fn = getattr(self.inner, "choose_wave2_lock", None)
+        if lock_fn is None:
+            return True
+        return bool(lock_fn(self._mask_ally_w1_poses(obs), chosen_action, legal_actions))
+
     def choose_oiseaux_die(
         self, obs: PlayerObservation, piece: BagPiece, dice: tuple[int, int]
     ) -> int:
-        return self.inner.choose_oiseaux_die(obs, piece, dice)
+        return self.inner.choose_oiseaux_die(
+            self._mask_ally_w1_poses(obs), piece, dice
+        )
 
     def choose_order(
         self, obs: PlayerObservation, context: str, items: tuple[str, ...]
@@ -172,6 +192,17 @@ class _ForbidTambourAgent:
         return self.inner.choose_wave_action(
             obs, filtered if filtered else legal_actions, wave=wave
         )
+
+    def choose_wave2_lock(
+        self,
+        obs: PlayerObservation,
+        chosen_action: Action,
+        legal_actions: tuple[Action, ...],
+    ) -> bool:
+        lock_fn = getattr(self.inner, "choose_wave2_lock", None)
+        if lock_fn is None:
+            return True
+        return bool(lock_fn(obs, chosen_action, legal_actions))
 
     def choose_oiseaux_die(
         self, obs: PlayerObservation, piece: BagPiece, dice: tuple[int, int]
@@ -241,7 +272,7 @@ def get_mode_config(mode: str) -> ModeConfig:
     if mode == "agile":
         return ModeConfig(
             mode="agile",
-            b3_reps=4,
+            b3_reps=6,
             b4_starts=144,
             b4_reps=2,
             ladder_circles=48,
@@ -261,7 +292,7 @@ def get_mode_config(mode: str) -> ModeConfig:
         return ModeConfig(
             mode="full",
             b3_reps=12,
-            b4_starts=591,
+            b4_starts=394,
             b4_reps=2,
             ladder_circles=96,
             tile_b3_reps=8,
@@ -302,10 +333,10 @@ def _stratified_circles(count: int) -> list[CircleSpec]:
 
 
 def _stratified_starts(count: int) -> list[tuple[CircleSpec, str]]:
-    if count >= len(ALL_591_STARTS):
-        return [(s.circle, s.difficulty) for s in ALL_591_STARTS]
+    if count >= len(ALL_394_STARTS):
+        return [(s.circle, s.difficulty) for s in ALL_394_STARTS]
     by_stratum: dict[tuple[int, str], list[CircleSpec]] = {}
-    for s in ALL_591_STARTS:
+    for s in ALL_394_STARTS:
         by_stratum.setdefault((s.circle.n_players, s.difficulty), []).append(s.circle)
     keys = sorted(by_stratum.keys())
     picked: list[tuple[CircleSpec, str]] = []
@@ -358,6 +389,8 @@ def _build_agent_for_tag(tag: str, bot_seed: int, circle: CircleSpec) -> Agent:
         return _BlindWave2Agent(make_agent("B4_EXPERT", bot_seed=bot_seed))
     if tag == "NO_TAMBOUR_B3":
         return _ForbidTambourAgent(make_agent("B3_ATTENTIF", bot_seed=bot_seed))
+    if tag == "NO_TAMBOUR_B4":
+        return _ForbidTambourAgent(make_agent("B4_EXPERT", bot_seed=bot_seed))
     if tag.startswith("FORBID_BUILD:"):
         tid = tag.split(":", 1)[1]
         return TilePolicyOverrideAgent(
@@ -382,7 +415,7 @@ TaskSpec = tuple[
     str,
     int,
     int,
-    tuple[tuple[str, ...], bool, bool, bool, int | None, bool, bool, bool],
+    tuple[tuple[str, ...], bool, bool, bool, int | None, bool, str, bool, bool],
 ]
 
 _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
@@ -406,7 +439,8 @@ def _execute_task(task: TaskSpec) -> tuple[str, Any, GameSample]:
         no_def,
         open_p,
         ab_ovr,
-        rev_w2,
+        confirm_w2,
+        envol_probe,
         fam_rays,
         no_inf,
     ) = flags
@@ -427,7 +461,8 @@ def _execute_task(task: TaskSpec) -> tuple[str, Any, GameSample]:
         no_defenders_mode=no_def,
         open_paravents_bound=open_p,
         start_abatteuse_override=ab_ovr,
-        revisable_wave2=rev_w2,
+        wave2_confirm_pass=confirm_w2,
+        oiseaux_envol_probe=envol_probe,
         triomphe_family_rays_only=fam_rays,
         forbid_infiltrer=no_inf,
         undifferentiated_machines_probe=undiff,
@@ -499,11 +534,12 @@ def _flags(
     no_def: bool = False,
     open_p: bool = False,
     ab_ovr: int | None = None,
-    rev_w2: bool = False,
+    confirm_w2: bool = True,
+    envol_probe: str = "NONE",
     fam_rays: bool = False,
     no_inf: bool = False,
-) -> tuple[tuple[str, ...], bool, bool, bool, int | None, bool, bool, bool]:
-    return (neut, cont, no_def, open_p, ab_ovr, rev_w2, fam_rays, no_inf)
+) -> tuple[tuple[str, ...], bool, bool, bool, int | None, bool, str, bool, bool]:
+    return (neut, cont, no_def, open_p, ab_ovr, confirm_w2, envol_probe, fam_rays, no_inf)
 
 
 def _summarize_samples_pair(samples: Sequence[GameSample]) -> dict[str, Any]:
@@ -644,7 +680,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
             for i, c in enumerate(_stratified_circles(4))
         ]
         if mode == "smoke"
-        else [(s.circle, s.difficulty) for s in ALL_591_STARTS]
+        else [(s.circle, s.difficulty) for s in ALL_394_STARTS]
     )
     for idx, (c, diff) in enumerate(b3_starts):
         for rep in range(cfg.b3_reps):
@@ -760,33 +796,37 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
                 for tid in tids_b4:
                     tasks.append(("TILE_B4_NEUT", (tid, c.circle_id, rep), c.circle_id, "NORMAL", rep, "B4_EXPERT", sc_seed, b_seed, _flags((tid,))))
 
-    # 4) Sondes d'arbitrage P1..P6
+    # 4) Sondes d'arbitrage P1..P7
     if mode == "smoke":
-        c_3j_h = next(c for c in ALL_197_CIRCLES if c.n_players == 3 and PEUPLE_HUMAINS in c.peuples)
-        probe_circles: list[CircleSpec] = [c_3j_h]
+        c_3j_ho = next(
+            c
+            for c in ALL_197_CIRCLES
+            if c.n_players == 3 and PEUPLE_HUMAINS in c.peuples and PEUPLE_OISEAUX in c.peuples
+        )
+        probe_circles: list[CircleSpec] = [c_3j_ho]
     else:
         probe_circles = _stratified_circles(cfg.probe_circles)
     for idx, c in enumerate(probe_circles):
         sc_seed = 700000 + idx * 17
         b_seed = 750000 + idx * 29
-        # P1 : NORMAL 2-3 vs 2-4, DECOUVERTE, TENDU, bare forest
-        tasks.append(("P1", "DECOUVERTE_1_2", c.circle_id, "DECOUVERTE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
-        tasks.append(("P1", "NORMAL_2_3", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ab_ovr=3)))
-        tasks.append(("P1", "NORMAL_2_4", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
-        tasks.append(("P1", "TENDU_3_4", c.circle_id, "TENDU", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
-        tasks.append(("P1", "BARE_FOREST", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
+        # P1 : NORMAL (1-2) vs DIFFICILE (2-3) & bare forest
+        tasks.append(("P1", "NORMAL_1_2", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
+        tasks.append(("P1", "DIFFICILE_2_3", c.circle_id, "DIFFICILE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
+        tasks.append(("P1", "BARE_FOREST_NORMAL", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
+        tasks.append(("P1", "BARE_FOREST_DIFFICILE", c.circle_id, "DIFFICILE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
         # P2 : triomphe_family_rays_only False vs True
-        for ag_p2 in ("B3_ATTENTIF", "STYLE_SPRINTEUR"):
+        p2_agents = ("B3_ATTENTIF", "STYLE_SPRINTEUR") if mode == "smoke" else ("B3_ATTENTIF", "STYLE_SPRINTEUR", "B4_EXPERT")
+        for ag_p2 in p2_agents:
             tasks.append(("P2", f"{ag_p2}_ALL_RAYS", c.circle_id, "NORMAL", idx, ag_p2, sc_seed, b_seed, _flags(fam_rays=False)))
             tasks.append(("P2", f"{ag_p2}_FAMILY_RAYS", c.circle_id, "NORMAL", idx, ag_p2, sc_seed, b_seed, _flags(fam_rays=True)))
-        # P3 : W2 blind vs standard vs revisable
-        tasks.append(("P3", "B3_BLIND_W2", c.circle_id, "NORMAL", idx, "W2_BLIND_B3", sc_seed, b_seed, _flags()))
-        tasks.append(("P3", "B3_STANDARD_W2", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(rev_w2=False)))
-        tasks.append(("P3", "B3_REVISABLE_W2", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(rev_w2=True)))
+        # P3 : W2 blind vs direct-only vs single-confirm
+        tasks.append(("P3", "B3_BLIND_W2", c.circle_id, "NORMAL", idx, "W2_BLIND_B3", sc_seed, b_seed, _flags(confirm_w2=False)))
+        tasks.append(("P3", "B3_DIRECT_ONLY_W2", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(confirm_w2=False)))
+        tasks.append(("P3", "B3_SINGLE_CONFIRM_W2", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(confirm_w2=True)))
         if mode != "smoke":
-            tasks.append(("P3", "B4_BLIND_W2", c.circle_id, "NORMAL", idx, "W2_BLIND_B4", sc_seed, b_seed, _flags()))
-            tasks.append(("P3", "B4_STANDARD_W2", c.circle_id, "NORMAL", idx, "B4_EXPERT", sc_seed, b_seed, _flags(rev_w2=False)))
-            tasks.append(("P3", "B4_REVISABLE_W2", c.circle_id, "NORMAL", idx, "B4_EXPERT", sc_seed, b_seed, _flags(rev_w2=True)))
+            tasks.append(("P3", "B4_BLIND_W2", c.circle_id, "NORMAL", idx, "W2_BLIND_B4", sc_seed, b_seed, _flags(confirm_w2=False)))
+            tasks.append(("P3", "B4_DIRECT_ONLY_W2", c.circle_id, "NORMAL", idx, "B4_EXPERT", sc_seed, b_seed, _flags(confirm_w2=False)))
+            tasks.append(("P3", "B4_SINGLE_CONFIRM_W2", c.circle_id, "NORMAL", idx, "B4_EXPERT", sc_seed, b_seed, _flags(confirm_w2=True)))
         # P4 : forbid_infiltrer False vs True
         tasks.append(("P4", "ALLOW_INFILTRER", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(no_inf=False)))
         tasks.append(("P4", "FORBID_INFILTRER", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(no_inf=True)))
@@ -794,9 +834,18 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         if PEUPLE_HUMAINS in c.peuples:
             tasks.append(("P5", "WITH_TAMBOUR", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
             tasks.append(("P5", "NO_TAMBOUR", c.circle_id, "NORMAL", idx, "NO_TAMBOUR_B3", sc_seed, b_seed, _flags()))
+            if mode != "smoke":
+                tasks.append(("P5", "B4_WITH_TAMBOUR", c.circle_id, "NORMAL", idx, "B4_EXPERT", sc_seed, b_seed, _flags()))
+                tasks.append(("P5", "B4_NO_TAMBOUR", c.circle_id, "NORMAL", idx, "NO_TAMBOUR_B4", sc_seed, b_seed, _flags()))
         # P6 : Machine differentiation
         tasks.append(("P6", "DIFF_MACHINES", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
         tasks.append(("P6", "UNDIFF_MACHINES", c.circle_id, "NORMAL", idx, "B3_ATTENTIF|UNDIFF", sc_seed, b_seed, _flags()))
+        # P7 : L'Envol (Oiseaux en 1re vague)
+        if PEUPLE_OISEAUX in c.peuples:
+            p7_agents = ("B3_ATTENTIF",) if mode == "smoke" else ("B3_ATTENTIF", "B4_EXPERT")
+            for ag_p7 in p7_agents:
+                for ev_mode in ("NONE", "PARCELLES", "INTEGRAL"):
+                    tasks.append(("P7", f"{ag_p7}_ENVOL_{ev_mode}", c.circle_id, "NORMAL", idx, ag_p7, sc_seed, b_seed, _flags(envol_probe=ev_mode)))
 
     # 5) Descripteurs fixes des sous-sondes (exécutés dans le même Pool si workers > 1)
     if mode == "smoke":
@@ -804,16 +853,16 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
             ("CF_B3", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "max_events": 1}),
             ("FLAVOR", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "n_worlds": 1, "max_wave_cands": 3, "samples_per_game_cap": 3}),
             ("HORIZON", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True}),
-            ("FLEX", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL", "TENDU"], "max_events": 1}),
+            ("FLEX", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": 1}),
             ("SILENCE", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True}),
         ]
     else:
         subprobe_specs = [
-            ("CF_B3", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles))], "difficulties": ["NORMAL", "TENDU"], "max_events": cfg.cf_events_per_fam}),
-            ("CF_B4", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles // 2))], "difficulties": ["NORMAL", "TENDU"], "max_events": max(4, cfg.cf_events_per_fam // 2)}),
-            ("FLAVOR", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.flavor_circles)], "difficulties": ["NORMAL", "TENDU"], "n_worlds": 3, "max_wave_cands": 6, "samples_per_game_cap": 10}),
-            ("HORIZON", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.horizon_circles)], "difficulties": ["NORMAL", "TENDU"], "fast_smoke": False}),
-            ("FLEX", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.horizon_circles))], "difficulties": ["NORMAL", "TENDU"], "max_events": cfg.flex_events}),
+            ("CF_B3", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.cf_events_per_fam}),
+            ("CF_B4", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles // 2))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": max(4, cfg.cf_events_per_fam // 2)}),
+            ("FLAVOR", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.flavor_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "n_worlds": 3, "max_wave_cands": 6, "samples_per_game_cap": 10}),
+            ("HORIZON", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.horizon_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "fast_smoke": False}),
+            ("FLEX", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.horizon_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.flex_events}),
             ("SILENCE", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.silence_circles)], "difficulties": list(DIFFICULTIES), "fast_smoke": False}),
         ]
 
@@ -842,7 +891,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
     tile_b4_norm: dict[tuple[int, int], GameSample] = {}
     tile_b4_neut: dict[tuple[str, int, int], GameSample] = {}
     p_buckets: dict[str, dict[str, list[GameSample]]] = {
-        p: {} for p in ("P1", "P2", "P3", "P4", "P5", "P6")
+        p: {} for p in ("P1", "P2", "P3", "P4", "P5", "P6", "P7")
     }
 
     for bucket, key, smp in results:
@@ -967,10 +1016,66 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         for k, v in onirique_groups.items()
     }
 
+    def _summarize_p2_arm(smps: Sequence[GameSample]) -> dict[str, Any]:
+        base = _summarize_samples_pair(smps)
+        if not smps:
+            return base
+        n_f = float(len(smps))
+        tri_smps = [s for s in smps if s.is_triomphe]
+        base["eveil_rate_pct"] = _r4(
+            100.0 * sum(1 for s in smps if s.official_outcome == "TRIOMPHE_EVEIL") / n_f
+        )
+        base["sommeil_rate_pct"] = _r4(
+            100.0 * sum(1 for s in smps if s.official_outcome == "TRIOMPHE_SOMMEIL") / n_f
+        )
+        base["double_rate_pct"] = _r4(
+            100.0 * sum(1 for s in smps if s.official_outcome == "TRIOMPHE_DOUBLE") / n_f
+        )
+        if tri_smps:
+            nt = float(len(tri_smps))
+            base["mean_raw_trees_at_triomphe"] = _r4(
+                sum(s.official_arbres_debout for s in tri_smps) / nt
+            )
+            base["mean_raw_trees_at_triomphe_pct"] = _r4(
+                sum(
+                    100.0 * float(s.official_arbres_debout) / float(s.total_palets)
+                    for s in tri_smps
+                )
+                / nt
+            )
+        else:
+            base["mean_raw_trees_at_triomphe"] = 0.0
+            base["mean_raw_trees_at_triomphe_pct"] = 0.0
+        return base
+
+    def _summarize_p7_arm(smps: Sequence[GameSample]) -> dict[str, Any]:
+        base = _summarize_samples_pair(smps)
+        o_smps = [s for s in smps if PEUPLE_OISEAUX in s.peuples]
+        if o_smps:
+            no = float(len(o_smps))
+            base["oiseaux_personal_survival_pct"] = _r4(
+                sum(
+                    100.0 * s.ray_trees_t7[s.peuples.index(PEUPLE_OISEAUX)] / 11.0
+                    for s in o_smps
+                )
+                / no
+            )
+            base["oiseaux_razed_ray_pct"] = _r4(
+                100.0
+                * sum(
+                    1 for s in o_smps if s.ray_razed_t7[s.peuples.index(PEUPLE_OISEAUX)]
+                )
+                / no
+            )
+        else:
+            base["oiseaux_personal_survival_pct"] = 0.0
+            base["oiseaux_razed_ray_pct"] = 0.0
+        return base
+
     p2_by_n: dict[str, dict[str, Any]] = {}
     for arm, smps in p_buckets["P2"].items():
         p2_by_n[arm] = {
-            str(n_p): _summarize_samples_pair([s for s in smps if s.n_players == n_p])
+            str(n_p): _summarize_p2_arm([s for s in smps if s.n_players == n_p])
             for n_p in (3, 4, 5, 6)
             if any(s.n_players == n_p for s in smps)
         }
@@ -984,16 +1089,16 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         }
 
     sondes_p1_p6: dict[str, Any] = {
-        "P1_normal_2_4_vs_2_3_and_bare_forest": {
+        "P1_normal_1_2_vs_difficile_2_3_and_bare_forest": {
             arm: _summarize_samples_pair(smps) for arm, smps in p_buckets["P1"].items()
         },
         "P2_triomphe_all_rays_vs_family_rays": {
             "summary": {
-                arm: _summarize_samples_pair(smps) for arm, smps in p_buckets["P2"].items()
+                arm: _summarize_p2_arm(smps) for arm, smps in p_buckets["P2"].items()
             },
             "by_n_players": p2_by_n,
         },
-        "P3_wave2_blind_vs_standard_vs_revisable": {
+        "P3_wave2_blind_vs_direct_only_vs_single_confirm": {
             "summary": {
                 arm: _summarize_samples_pair(smps) for arm, smps in p_buckets["P3"].items()
             },
@@ -1022,6 +1127,9 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
                 "#03": portraits_30.get("#03", {}).get("delta_text_vs_neutral_pt", 0.0),
                 "#16": portraits_30.get("#16", {}).get("delta_text_vs_neutral_pt", 0.0),
             },
+        },
+        "P7_oiseaux_envol_wave1": {
+            arm: _summarize_p7_arm(smps) for arm, smps in p_buckets["P7"].items()
         },
     }
 

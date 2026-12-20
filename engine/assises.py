@@ -1,4 +1,4 @@
-"""Ordre universel des 6 Peuples, topologie circulaire et énumérateur des 197 cercles (591 départs)."""
+"""Ordre universel des 6 Peuples, topologie circulaire et énumérateur des 197 cercles (394 départs)."""
 
 from __future__ import annotations
 
@@ -67,7 +67,7 @@ _CODE_TO_PEUPLE: MappingProxyType[str, str] = MappingProxyType(
     }
 )
 
-DIFFICULTIES: tuple[str, ...] = ("DECOUVERTE", "NORMAL", "TENDU")
+DIFFICULTIES: tuple[str, ...] = ("NORMAL", "DIFFICILE")
 
 
 def normalize_peuple(code_or_name: str) -> str:
@@ -196,17 +196,20 @@ def enumerate_197_circles() -> tuple[CircleSpec, ...]:
     return tuple(out)
 
 
-def enumerate_591_starts() -> tuple[StartCellSpec, ...]:
-    """Énumère les 591 départs (197 cercles x 3 niveaux de difficulté)."""
+def enumerate_394_starts() -> tuple[StartCellSpec, ...]:
+    """Énumère les 394 départs (197 cercles x 2 niveaux de difficulté)."""
     out: list[StartCellSpec] = []
     cell_id = 1
     for circle in ALL_197_CIRCLES:
         for diff in DIFFICULTIES:
             out.append(StartCellSpec(cell_id=cell_id, circle=circle, difficulty=diff))
             cell_id += 1
-    if len(out) != 591:
-        raise AssertionError(f"Attendu 591 départs, obtenu {len(out)}")
+    if len(out) != 394:
+        raise AssertionError(f"Attendu 394 départs, obtenu {len(out)}")
     return tuple(out)
+
+
+enumerate_591_starts = enumerate_394_starts
 
 
 def enumerate_394_oriented_circles() -> tuple[OrientedCircleSpec, ...]:
@@ -262,7 +265,8 @@ def enumerate_394_oriented_circles() -> tuple[OrientedCircleSpec, ...]:
 
 
 ALL_197_CIRCLES: tuple[CircleSpec, ...] = enumerate_197_circles()
-ALL_591_STARTS: tuple[StartCellSpec, ...] = enumerate_591_starts()
+ALL_394_STARTS: tuple[StartCellSpec, ...] = enumerate_394_starts()
+ALL_591_STARTS: tuple[StartCellSpec, ...] = ALL_394_STARTS
 ALL_394_ORIENTED_CIRCLES: tuple[OrientedCircleSpec, ...] = (
     enumerate_394_oriented_circles()
 )

@@ -54,6 +54,7 @@ class ValueWeights:
     triomphe_bonus_base: float = 18.0
     seuil_hit_bonus: float = 20.0
     excess_symbol_bonus: float = 0.05
+    vigil_extra_pawn_bonus: float = 1.15
 
 
 DEFAULT_WEIGHTS: ValueWeights = ValueWeights()
@@ -153,7 +154,10 @@ def evaluate_state(
             if m.anneaux > 0:
                 val += weights.anneau_on_active_machine * float(m.anneaux) * combat_f
             if dr is not None:
-                if m.pos == dr:
+                p_here = r.parcelles[m.pos - 1]
+                if (m.pos == 5 and p_here.est_boisee_non_couverte) or (
+                    ta > 0 and ta <= p_here.arbres_debout
+                ):
                     val -= weights.machine_on_dr_penalty * combat_f
                 else:
                     dist = _wooded_distance_to_dr(r.parcelles, m.pos, dr)
@@ -182,17 +186,12 @@ def evaluate_state(
         if n_inf > 0:
             val += weights.infiltre_in_bag * float(n_inf) * rem_f
 
-    # Tuiles (0 code par carte : uniquement famille, statut, in_bag, is_neutralized, reve_col)
+    # Tuiles (0 code par carte : uniquement famille, statut, in_bag, is_neutralized, reve_col, vigil/lent_mini)
     g_rep = r_rep = n_rep = 0
-    g_tot = r_tot = 0
     for tid in cfg.active_tiles:
         ts = state.tiles[tid]
         td = CATALOG_30_TILES[tid]
         fam = td.famille
-        if fam == FAMILLE_GARDIEN:
-            g_tot += 1
-        elif fam == FAMILLE_REVE:
-            r_tot += 1
 
         if ts.anaconda_captive_piece is not None:
             val += weights.captif_out_of_bag * rem_f
@@ -201,6 +200,8 @@ def evaluate_state(
 
         is_neut = cfg.is_tile_neutralized(tid)
         if ts.status == STATUS_ACTIF:
+            if (ts.vigil_pawn or ts.lent_mini_in_hand) and rem_f > 0.0:
+                val += weights.vigil_extra_pawn_bonus * (0.45 + 0.55 * rem_f)
             if fam == FAMILLE_REVE and ts.reve_col > 0:
                 val += weights.reve_progress * float(7 - ts.reve_col) * combat_f
                 if not is_neut:
@@ -224,7 +225,7 @@ def evaluate_state(
                 n_rep += 1
                 val += weights.rooted_nid_bonus
 
-    # Proximité de Triomphe par famille selon ObjectiveMode
+    # Proximité de Triomphe par famille selon ObjectiveMode (Tours 1 à 6 uniquement)
     tri_mult = {
         ObjectiveMode.CONSERVATION_PURE: 0.0,
         ObjectiveMode.SEUIL: 0.5,
@@ -232,14 +233,19 @@ def evaluate_state(
         ObjectiveMode.TRIOMPHE_PRIORITAIRE: 2.8,
     }[objective]
 
-    if tri_mult > 0.0 and all_have_tree:
-        has_animal = any(p in PEUPLES_ANIMAUX for p in cfg.peuples)
-        has_onirique = any(p in PEUPLES_ONIRIQUES for p in cfg.peuples)
-        if has_animal and g_tot > 0:
-            frac_g = float(g_rep) / float(g_tot)
+    if (
+        tri_mult > 0.0
+        and all_have_tree
+        and state.tour <= 6
+        and not all(state.col_sombre)
+    ):
+        nb_animaux = sum(1 for p in cfg.peuples if p in PEUPLES_ANIMAUX)
+        nb_oniriques = sum(1 for p in cfg.peuples if p in PEUPLES_ONIRIQUES)
+        if nb_animaux >= 1:
+            frac_g = min(1.0, float(g_rep) / float(nb_animaux + 1))
             val += tri_mult * weights.triomphe_progress_family * (frac_g * frac_g)
-        if has_onirique and r_tot > 0:
-            frac_r = float(r_rep) / float(r_tot)
+        if nb_oniriques >= 1:
+            frac_r = min(1.0, float(r_rep) / float(nb_oniriques + 1))
             val += tri_mult * weights.triomphe_progress_family * (frac_r * frac_r)
         if total_percees > 0:
             val -= tri_mult * weights.percee_trace_penalty * float(total_percees)

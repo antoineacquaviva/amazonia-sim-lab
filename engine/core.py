@@ -160,6 +160,46 @@ def avancer_machine(state: GameState, seat: int, mtype: str, pas: int) -> int:
     return dst
 
 
+def _return_pawn_from_loc(
+    state: GameState, owner: int, loc: tuple[Any, ...]
+) -> None:
+    """Rend un pion à la main de son propriétaire, ou ramène la Mini-Tuile active sur sa frontière."""
+    for ts_lent in state.tiles.values():
+        if (
+            ts_lent.status == STATUS_ACTIF
+            and ts_lent.lent_mini_to_seat == owner
+            and not ts_lent.lent_mini_in_hand
+            and ts_lent.lent_mini_loc == loc
+        ):
+            ts_lent.lent_mini_to_seat = None
+            ts_lent.lent_mini_in_hand = False
+            ts_lent.lent_mini_loc = None
+            return
+    state.hands[owner] += 1
+
+
+def _transfer_pawn_loc(
+    state: GameState,
+    owner: int,
+    src_loc: tuple[Any, ...],
+    dst_loc: tuple[Any, ...],
+    *,
+    remaining_same_owner_at_src: int,
+) -> None:
+    """Met à jour lent_mini_loc lorsque la Mini-Tuile quitte src_loc vers dst_loc."""
+    if remaining_same_owner_at_src != 0:
+        return
+    for ts_lent in state.tiles.values():
+        if (
+            ts_lent.status == STATUS_ACTIF
+            and ts_lent.lent_mini_to_seat == owner
+            and not ts_lent.lent_mini_in_hand
+            and ts_lent.lent_mini_loc == src_loc
+        ):
+            ts_lent.lent_mini_loc = dst_loc
+            return
+
+
 def demonter_tuile(
     state: GameState, tile_id: str, *, for_rooting: bool = False
 ) -> None:
@@ -169,8 +209,9 @@ def demonter_tuile(
     was_active = ts.status == STATUS_ACTIF
     if ts.occupants:
         for s in ts.occupants:
-            state.hands[s] += 1
+            _return_pawn_from_loc(state, s, ("TUILE", tile_id))
         ts.occupants.clear()
+    ts.vigil_pawn = False
     if ts.tambour:
         ts.tambour = False
         state.tambour_en_reserve = True
@@ -240,10 +281,10 @@ def _vider_parcelle(state: GameState, seat: int, rang: int) -> None:
     if p.est_boisee:
         return
 
-    # 1) Défenseurs -> main de leur propriétaire
+    # 1) Défenseurs -> main de leur propriétaire (ou Mini-Tuile active sur sa frontière)
     if p.defenseurs:
         for owner in p.defenseurs:
-            state.hands[owner] += 1
+            _return_pawn_from_loc(state, owner, ("FORET", seat, rang))
         p.defenseurs.clear()
 
     # 2) Accessoires -> réserves respectives
@@ -406,15 +447,27 @@ def list_legal_wave_actions(
     peuple = cfg.peuples[seat]
     actions: list[Action] = []
 
-    if wave == 1:
-        # 1) Parcelle boisée non couverte de SON PROPRE rayon
-        ray = state.rayons[seat]
-        if not ray.est_rase:
+    use_full_wave2_domain = (wave != 1) or (
+        peuple == PEUPLE_OISEAUX and cfg.oiseaux_envol_probe == "INTEGRAL"
+    )
+    use_all_parcels = (not use_full_wave2_domain) and (
+        peuple == PEUPLE_OISEAUX and cfg.oiseaux_envol_probe == "PARCELLES"
+    )
+
+    if not use_full_wave2_domain:
+        # 1) Parcelle boisée non couverte (son propre rayon, ou toute la table si sonde PARCELLES)
+        forest_seats: tuple[int, ...] = (
+            cfg.universal_seats if use_all_parcels else (seat,)
+        )
+        for r_seat in forest_seats:
+            ray = state.rayons[r_seat]
+            if ray.est_rase:
+                continue
             for p in ray.parcelles:
                 if p.est_boisee_non_couverte:
-                    actions.append(("FORET", seat, p.rang, False))
+                    actions.append(("FORET", r_seat, p.rang, False))
                     if peuple == PEUPLE_MAMMIFERES and state.duel_en_reserve:
-                        actions.append(("FORET", seat, p.rang, True))
+                        actions.append(("FORET", r_seat, p.rang, True))
         # 2) Tuiles autorisées (frontières adjacentes + tout Rêve ACTIF) dans l'ordre canonique
         own_set = set(cfg.own_frontier_tiles(seat))
         for tid in cfg.active_tiles:
@@ -436,7 +489,7 @@ def list_legal_wave_actions(
                 ):
                     actions.append(("TUILE", tid, True))
     else:
-        # Vague 2 : toute parcelle boisée non couverte de la table
+        # Domaine complet (Vague 2 ou sonde INTEGRAL des Oiseaux en Vague 1)
         for r_seat in cfg.universal_seats:
             ray = state.rayons[r_seat]
             if ray.est_rase:
@@ -479,9 +532,10 @@ def resolve_wave_simultaneous(
     submissions: Mapping[int, Action],
     *,
     wave: int,
+    extra_mini_submission: tuple[str, int, Action] | None = None,
 ) -> None:
     """Résout simultanément une vague de poses indépendamment de l'ordre des soumissions."""
-    # 1) Poses directes sur parcelles boisées
+    # 1) Poses directes sur parcelles boisées (vrais Défenseurs)
     for seat in sorted(submissions.keys()):
         act = submissions[seat]
         if act[0] == "PASSER":
@@ -500,12 +554,44 @@ def resolve_wave_simultaneous(
                 state.duel_en_reserve = False
                 state.add_phys_op(1, 1)
 
+    # 1bis) Mini-Tuile supplémentaire (#07 Le Tapir) si posée en forêt ou PASSER
+    extra_tile_entry: tuple[str, int, bool] | None = None
+    extra_tid_lent: str | None = None
+    if extra_mini_submission is not None:
+        tid_lent, lent_seat, act_extra = extra_mini_submission
+        ts_lent = state.tiles[tid_lent]
+        ts_lent.lent_mini_in_hand = False
+        extra_tid_lent = tid_lent
+        if act_extra[0] == "PASSER":
+            state.inc_clause("abstention_forcee_vague1")
+            ts_lent.lent_mini_to_seat = None
+            ts_lent.lent_mini_loc = None
+        elif act_extra[0] == "FORET":
+            _, r_seat, rang, with_duel = act_extra
+            r_i, rg_i = int(r_seat), int(rang)
+            p = state.rayons[r_i].parcel(rg_i)
+            p.defenseurs.append(lent_seat)
+            ts_lent.lent_mini_loc = ("FORET", r_i, rg_i)
+            state.add_phys_op(1, 1)
+            if with_duel:
+                assert state.duel_en_reserve
+                p.duel = True
+                state.duel_en_reserve = False
+                state.add_phys_op(1, 1)
+        elif act_extra[0] == "TUILE":
+            _, tid_e, with_tamb_e = act_extra
+            extra_tile_entry = (str(tid_e), lent_seat, bool(with_tamb_e))
+
     # 2) Collisions sur tuiles : groupement canonique indépendant de l'ordre d'itération
-    by_tile: dict[str, list[tuple[int, bool]]] = {}
+    # Tuple (seat, with_tambour, is_mini)
+    by_tile: dict[str, list[tuple[int, bool, bool]]] = {}
     for seat, act in submissions.items():
         if act[0] == "TUILE":
             _, tid, with_tambour = act
-            by_tile.setdefault(str(tid), []).append((seat, bool(with_tambour)))
+            by_tile.setdefault(str(tid), []).append((seat, bool(with_tambour), False))
+    if extra_tile_entry is not None:
+        e_tid, e_seat, e_tamb = extra_tile_entry
+        by_tile.setdefault(e_tid, []).append((e_seat, e_tamb, True))
 
     track_m = not state._fast_sim and state.config.track_metrics
     w_idx = 0 if wave == 1 else 1
@@ -514,7 +600,10 @@ def resolve_wave_simultaneous(
         free = state.tile_free_places(tid)
         cands = sorted(
             by_tile[tid],
-            key=lambda item: _tile_priority_key(state, tid, item[0]),
+            key=lambda item: (
+                *_tile_priority_key(state, tid, item[0]),
+                1 if item[2] else 0,
+            ),
         )
         winners = cands[:free]
         losers = cands[free:]
@@ -523,11 +612,15 @@ def resolve_wave_simultaneous(
                 state.metrics.wave_tile_collisions[w_idx] += 1
             if losers:
                 state.metrics.wave_evicted_pawns[w_idx] += len(losers)
-        tambour_req = any(wt for _, wt in cands)
+        tambour_req = any(wt for _, wt, _ in cands)
         if tambour_req and free == 2 and len(cands) == 1:
             # Seuls les Humains ont visé ce Rêve à 2 places libres : le Tambour prend la 2e place
-            ws, _ = winners[0]
-            state.hands[ws] -= 1
+            ws, _, is_mini = winners[0]
+            if is_mini:
+                assert extra_tid_lent is not None
+                state.tiles[extra_tid_lent].lent_mini_loc = ("TUILE", tid)
+            else:
+                state.hands[ws] -= 1
             ts.occupants.append(ws)
             ts.tambour = True
             state.tambour_en_reserve = False
@@ -537,18 +630,33 @@ def resolve_wave_simultaneous(
                 state.inc_clause("tambour_evince_simultane")
                 if track_m:
                     state.metrics.wave_tambour_evictions[w_idx] += 1
-            for ws, _ in winners:
-                state.hands[ws] -= 1
+            for ws, _, is_mini in winners:
+                if is_mini:
+                    assert extra_tid_lent is not None
+                    state.tiles[extra_tid_lent].lent_mini_loc = ("TUILE", tid)
+                else:
+                    state.hands[ws] -= 1
                 ts.occupants.append(ws)
                 state.add_phys_op(1, 1)
-        for ls, _ in losers:
+        for ls, _, is_mini in losers:
             ray_l = state.rayons[ls]
             if ray_l.est_rase:
-                # Reste en main
+                if is_mini:
+                    assert extra_tid_lent is not None
+                    ts_lent = state.tiles[extra_tid_lent]
+                    ts_lent.lent_mini_to_seat = None
+                    ts_lent.lent_mini_in_hand = False
+                    ts_lent.lent_mini_loc = None
+                # Reste en main (ou Mini-Tuile active sur sa frontière)
                 state.inc_clause("repli_main_rayon_rase")
             else:
-                state.hands[ls] -= 1
-                ray_l.parcel(ray_l.abatteuse.pos).defenseurs.append(ls)
+                ab_pos = ray_l.abatteuse.pos
+                if is_mini:
+                    assert extra_tid_lent is not None
+                    state.tiles[extra_tid_lent].lent_mini_loc = ("FORET", ls, ab_pos)
+                else:
+                    state.hands[ls] -= 1
+                ray_l.parcel(ab_pos).defenseurs.append(ls)
                 state.inc_clause("repli_abatteuse")
                 state.add_phys_op(1, 1)
 
@@ -620,6 +728,104 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
         sd.discarded_die = 0
 
 
+def _build_obs_after_own_act1(
+    obs: PlayerObservation,
+    act_1: Action,
+    legal_w1: tuple[Action, ...],
+) -> tuple[PlayerObservation, tuple[Action, ...]]:
+    """Construit l'observation locale après la 1re pose V1 d'un siège détenant la Mini-Tuile."""
+    me = obs.observer_seat
+    new_hands = list(obs.hands)
+    if new_hands[me] > 0:
+        new_hands[me] -= 1
+    new_rayons = obs.rayons
+    new_tiles = obs.tiles
+    new_duel = obs.duel_en_reserve
+    new_tamb = obs.tambour_en_reserve
+
+    used_duel = False
+    used_tamb = False
+    used_tid: str | None = None
+    rem_fp_used_tid: int | None = None
+
+    if act_1[0] == "FORET":
+        r_seat, rang, with_duel = int(act_1[1]), int(act_1[2]), bool(act_1[3])
+        r_old = obs.rayons[r_seat]
+        p_old = r_old.parcelles[rang - 1]
+        p_new = dataclass_replace(
+            p_old,
+            defenseurs=(*p_old.defenseurs, me),
+            duel=(True if with_duel else p_old.duel),
+        )
+        new_parcs = tuple(
+            p_new if idx == rang - 1 else pp for idx, pp in enumerate(r_old.parcelles)
+        )
+        r_new = dataclass_replace(r_old, parcelles=new_parcs)
+        new_rayons = tuple(
+            r_new if idx == r_seat else rr for idx, rr in enumerate(obs.rayons)
+        )
+        if with_duel:
+            new_duel = False
+            used_duel = True
+    elif act_1[0] == "TUILE":
+        tid_1 = str(act_1[1])
+        with_tamb_1 = bool(act_1[2])
+        used_tid = tid_1
+        tiles_l = []
+        for to in obs.tiles:
+            if to.tile_id == tid_1:
+                used_spaces = 2 if with_tamb_1 else 1
+                new_fp = max(0, to.free_places - used_spaces)
+                rem_fp_used_tid = new_fp
+                tiles_l.append(
+                    dataclass_replace(
+                        to,
+                        occupants=(*to.occupants, me),
+                        tambour=(True if with_tamb_1 else to.tambour),
+                        free_places=new_fp,
+                        eligible_for_defender=(new_fp >= 1),
+                    )
+                )
+            else:
+                tiles_l.append(to)
+        new_tiles = tuple(tiles_l)
+        if with_tamb_1:
+            new_tamb = False
+            used_tamb = True
+
+    filtered: list[Action] = []
+    for a in legal_w1:
+        if a[0] == "PASSER":
+            continue
+        if a[0] == "FORET":
+            if used_duel and bool(a[3]):
+                continue
+            filtered.append(a)
+        elif a[0] == "TUILE":
+            tid_a = str(a[1])
+            with_tamb_a = bool(a[2])
+            if used_tamb and with_tamb_a:
+                continue
+            if used_tid is not None and tid_a == used_tid:
+                assert rem_fp_used_tid is not None
+                if rem_fp_used_tid < (2 if with_tamb_a else 1):
+                    continue
+            filtered.append(a)
+
+    legal_extra: tuple[Action, ...] = tuple(filtered) if filtered else (("PASSER",),)
+    obs_after = dataclass_replace(
+        obs,
+        rayons=new_rayons,
+        tiles=new_tiles,
+        hands=tuple(new_hands),
+        duel_en_reserve=new_duel,
+        tambour_en_reserve=new_tamb,
+        own_wave1_playable=False,
+        own_extra_wave1_pawn=True,
+    )
+    return obs_after, legal_extra
+
+
 def run_step2_pose_et_revelation(
     state: GameState,
     agent: Agent,
@@ -636,11 +842,27 @@ def run_step2_pose_et_revelation(
     state.wave1_available = [state.hands[s] >= 1 for s in range(n)]
     state.wave2_available = [state.hands[s] >= 2 for s in range(n)]
 
+    # Repérer une éventuelle Mini-Tuile supplémentaire en main (#07 Le Tapir)
+    lent_info: tuple[str, int] | None = None
+    for tid_l in cfg.active_tiles:
+        ts_l = state.tiles[tid_l]
+        if ts_l.lent_mini_to_seat is not None and ts_l.lent_mini_in_hand:
+            lent_info = (tid_l, ts_l.lent_mini_to_seat)
+            break
+
     # --- Vague 1 muette simultanée ---
     state.wave = 1
     w1_seats = [seat for seat in cfg.universal_seats if state.wave1_available[seat]]
-    w1_obs_by_seat = state.make_observations_for_seats(w1_seats)
+    if lent_info is not None and lent_info[1] not in w1_seats:
+        w1_obs_seats = sorted(
+            (*w1_seats, lent_info[1]),
+            key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]],
+        )
+    else:
+        w1_obs_seats = w1_seats
+    w1_obs_by_seat = state.make_observations_for_seats(w1_obs_seats)
     w1_subs: dict[int, Action] = {}
+    extra_mini_sub: tuple[str, int, Action] | None = None
     w1_has_choice = False
     for seat in w1_seats:
         legal = list_legal_wave_actions(state, seat, wave=1)
@@ -650,15 +872,48 @@ def run_step2_pose_et_revelation(
         if act not in legal:
             raise ValueError(f"Action Vague 1 illégale pour siège {seat} : {act!r}")
         w1_subs[seat] = act
+        if lent_info is not None and lent_info[1] == seat:
+            obs_after, legal_extra = _build_obs_after_own_act1(
+                w1_obs_by_seat[seat], act, legal
+            )
+            if len(legal_extra) >= 2:
+                w1_has_choice = True
+            act_extra = agent.choose_wave_action(obs_after, legal_extra, wave=1)
+            if act_extra not in legal_extra:
+                raise ValueError(
+                    f"Action Vague 1 Mini-Tuile illégale pour siège {seat} : {act_extra!r}"
+                )
+            extra_mini_sub = (lent_info[0], seat, act_extra)
+
+    if lent_info is not None and extra_mini_sub is None:
+        # Cas limite : le détenteur de la Mini-Tuile n'avait aucun vrai Défenseur en main
+        tid_l, l_seat = lent_info
+        legal_extra_only = list_legal_wave_actions(state, l_seat, wave=1)
+        if len(legal_extra_only) >= 2:
+            w1_has_choice = True
+        act_extra = agent.choose_wave_action(
+            w1_obs_by_seat[l_seat], legal_extra_only, wave=1
+        )
+        if act_extra not in legal_extra_only:
+            raise ValueError(
+                f"Action Vague 1 Mini-Tuile illégale pour siège {l_seat} : {act_extra!r}"
+            )
+        extra_mini_sub = (tid_l, l_seat, act_extra)
+
     if w1_has_choice:
         state.add_bga_simul_pause(1, 1)
 
-    resolve_wave_simultaneous(state, w1_subs, wave=1)
+    resolve_wave_simultaneous(
+        state, w1_subs, wave=1, extra_mini_submission=extra_mini_sub
+    )
     _assert_invariants(state, invariant_hook, "2.V1")
 
-    # --- Vague 2 muette simultanée (+ choix secret dé Oiseaux) ---
+    # --- Vague 2 muette simultanée (+ au plus 1 passe de confirmation + choix secret dé Oiseaux) ---
     state.wave = 2
-    w2_seats = [seat for seat in cfg.universal_seats if state.wave2_available[seat]]
+    w2_active_seats = [
+        seat for seat in cfg.universal_seats if state.wave2_available[seat]
+    ]
+    w2_obs_seats = list(w2_active_seats)
     so = cfg.seat_of(PEUPLE_OISEAUX)
     need_ois_obs = False
     if so is not None:
@@ -669,26 +924,34 @@ def run_step2_pose_et_revelation(
             and len(sd_o.dice) == 2
         ):
             need_ois_obs = True
-            if so not in w2_seats:
-                w2_seats.append(so)
+            if so not in w2_obs_seats:
+                w2_obs_seats.append(so)
     # Snapshot d'observations gelées APRÈS résolution de la Vague 1
     w2_obs_by_seat = (
-        state.make_observations_for_seats(w2_seats) if w2_seats else {}
+        state.make_observations_for_seats(w2_obs_seats) if w2_obs_seats else {}
     )
     w2_legal: dict[int, tuple[Action, ...]] = {}
     w2_subs: dict[int, Action] = {}
+    w2_locked: dict[int, bool] = {}
     w2_has_choice = False
-    for seat in cfg.universal_seats:
-        if not state.wave2_available[seat]:
-            continue
+    lock_fn = getattr(agent, "choose_wave2_lock", None)
+
+    for seat in w2_active_seats:
         legal = list_legal_wave_actions(state, seat, wave=2)
         w2_legal[seat] = legal
         if len(legal) >= 2:
             w2_has_choice = True
-        act = agent.choose_wave_action(w2_obs_by_seat[seat], legal, wave=2)
+        obs_s = w2_obs_by_seat[seat]
+        act = agent.choose_wave_action(obs_s, legal, wave=2)
         if act not in legal:
             raise ValueError(f"Action Vague 2 illégale pour siège {seat} : {act!r}")
         w2_subs[seat] = act
+        if not cfg.wave2_confirm_pass or len(legal) <= 1:
+            w2_locked[seat] = True
+        elif lock_fn is not None:
+            w2_locked[seat] = bool(lock_fn(obs_s, act, legal))
+        else:
+            w2_locked[seat] = True
 
     ois_has_choice = False
     if need_ois_obs and so is not None:
@@ -696,60 +959,55 @@ def run_step2_pose_et_revelation(
         if sd_o.dice[0] != sd_o.dice[1]:
             ois_has_choice = True
 
-    if w2_has_choice or ois_has_choice:
+    refl_seats = [s for s in w2_active_seats if not w2_locked[s]]
+    if w2_has_choice:
         state.add_bga_simul_pause(1, 1)
 
-    # Sonde P3c : pose révisable du 2e Défenseur (En réflexion / Choix définitif)
-    if cfg.revisable_wave2:
-        rev_seats = [
-            s
-            for s in cfg.universal_seats
-            if state.wave2_available[s] and len(w2_legal[s]) >= 2
-        ]
-        if len(rev_seats) >= 2:
-            for _ in range(cfg.max_wave2_revisions):
-                changed = 0
-                for seat in rev_seats:
-                    tent_tup = tuple(
-                        (s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs
-                    )
-                    obs_rev = dataclass_replace(
-                        w2_obs_by_seat[seat], tentative_wave2=tent_tup
-                    )
-                    new_act = agent.choose_wave_action(
-                        obs_rev, w2_legal[seat], wave=2
-                    )
-                    if new_act not in w2_legal[seat]:
-                        raise ValueError(
-                            f"Action révisée Vague 2 illégale pour siège {seat} : {new_act!r}"
-                        )
-                    if new_act != w2_subs[seat]:
-                        w2_subs[seat] = new_act
-                        changed += 1
-                        if track_m:
-                            state.metrics.w2_revised_moves += 1
-                        state.add_phys_op(1, 1)
-                if track_m:
-                    state.metrics.w2_revision_rounds += 1
-                if changed > 0:
-                    state.add_bga_simul_pause(1, 1)
-                else:
-                    break
-            state.add_bga_simul_pause(1, 1)
-            state.add_phys_op(1, len(w2_subs))
+    w2_final_subs = dict(w2_subs)
+    locked_tup = tuple(s for s in cfg.universal_seats if w2_locked.get(s, False))
+
+    if cfg.wave2_confirm_pass and refl_seats:
+        # Une seule passe simultanée de confirmation sur les observations gelées de fin de passe 1
+        tent_tup = tuple((s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs)
+        changed = 0
+        for seat in refl_seats:
+            obs_rev = dataclass_replace(
+                w2_obs_by_seat[seat],
+                tentative_wave2=tent_tup,
+                wave2_locked_seats=locked_tup,
+            )
+            final_act = agent.choose_wave_action(obs_rev, w2_legal[seat], wave=2)
+            if final_act not in w2_legal[seat]:
+                raise ValueError(
+                    f"Action confirmée Vague 2 illégale pour siège {seat} : {final_act!r}"
+                )
+            w2_final_subs[seat] = final_act
+            if final_act != w2_subs[seat]:
+                changed += 1
+        if track_m:
+            state.metrics.w2_revision_rounds += 1
+            state.metrics.w2_revised_moves += changed
+        state.add_phys_op(1, len(refl_seats))
+        state.add_bga_simul_pause(1, 1)
+    elif (not w2_has_choice and ois_has_choice) or (
+        w2_has_choice and ois_has_choice and any(s != so for s in w2_subs)
+    ):
+        state.add_bga_simul_pause(1, 1)
 
     # Choix secret du dé Oiseaux même si Oiseaux n'a pas de 2e Défenseur
     if need_ois_obs and so is not None:
         sd_o = state.seat_draws[so]
         assert sd_o.drawn_piece is not None
+        final_tent_tup = tuple(
+            (s, w2_final_subs[s]) for s in cfg.universal_seats if s in w2_final_subs
+        )
         ois_obs = (
             dataclass_replace(
                 w2_obs_by_seat[so],
-                tentative_wave2=tuple(
-                    (s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs
-                ),
+                tentative_wave2=final_tent_tup,
+                wave2_locked_seats=locked_tup,
             )
-            if cfg.revisable_wave2
+            if final_tent_tup
             else w2_obs_by_seat[so]
         )
         idx = agent.choose_oiseaux_die(
@@ -760,7 +1018,7 @@ def run_step2_pose_et_revelation(
         sd_o.kept_die = sd_o.dice[idx]
         sd_o.discarded_die = sd_o.dice[1 - idx]
 
-    resolve_wave_simultaneous(state, w2_subs, wave=2)
+    resolve_wave_simultaneous(state, w2_final_subs, wave=2)
     if track_m:
         m = state.metrics
         for tid in cfg.active_tiles:
@@ -789,9 +1047,9 @@ def _construct_tile(state: GameState, agent: Agent, tile_id: str) -> bool:
     td = CATALOG_30_TILES[tile_id]
     if ts.status != STATUS_A_CONSTRUIRE:
         return False
-    # 1) Rend les bâtisseurs en main (et Tambour en réserve)
+    # 1) Rend les bâtisseurs en main (ou Mini-Tuile active sur sa frontière) et Tambour en réserve
     for s in ts.occupants:
-        state.hands[s] += 1
+        _return_pawn_from_loc(state, s, ("TUILE", tile_id))
         state.add_phys_op(2, 1)
     ts.occupants.clear()
     if ts.tambour:
@@ -995,71 +1253,75 @@ def run_step4b_assaut(
         if r_tid is not None:
             ts = state.tiles[r_tid]
             occ = len(ts.occupants) + (1 if ts.tambour else 0)
-            if occ == 1:
-                glisser_reve(state, r_tid)
-                state.add_phys_op(3, 1)
-                for s in ts.occupants:
-                    state.hands[s] += 1
-                    state.add_phys_op(3, 1)
-                ts.occupants.clear()
-                if ts.tambour:
-                    ts.tambour = False
-                    state.tambour_en_reserve = True
-                    state.add_phys_op(3, 1)
-            elif occ == 2:
-                # Nettoyage préalable des jetons dont le rayon a été rasé
-                for ms in cfg.universal_seats:
-                    ray_m = state.rayons[ms]
-                    for mt in MACHINE_TYPES:
-                        mach = ray_m.machine(mt)
-                        if mach.track_col == col and ray_m.est_rase:
-                            mach.track_col = 0
-                            state.bag.append(machine_piece(mach.peuple, mt))
-                            state.inc_clause("jeton_rayon_rase_remis_sac")
-                            if track_m:
-                                state.metrics.m_fate_rayon_rase += 1
-                            state.add_phys_op(3, 1)
+            if occ >= 1:
+                if occ == 2:
+                    # Nettoyage préalable sur col..6 des jetons dont le rayon est déjà rasé
+                    for c in range(col, TRACK_LEN + 1):
+                        for ms in cfg.universal_seats:
+                            ray_m = state.rayons[ms]
+                            for mt in MACHINE_TYPES:
+                                mach = ray_m.machine(mt)
+                                if mach.track_col == c and ray_m.est_rase:
+                                    mach.track_col = 0
+                                    state.bag.append(machine_piece(mach.peuple, mt))
+                                    state.inc_clause("jeton_rayon_rase_remis_sac")
+                                    if track_m:
+                                        state.metrics.m_fate_rayon_rase += 1
+                                    state.add_phys_op(3, 1)
 
-                tokens = [
-                    (ms, mt)
-                    for ms in cfg.universal_seats
-                    for mt in MACHINE_TYPES
-                    if state.machine_of(ms, mt).track_col == col
-                ]
-                if tokens:
-                    tm_s, tm_t = tokens[0]
-                    t_mach = state.machine_of(tm_s, tm_t)
-                    t_mach.track_col = 0
-                    state.bag.append(machine_piece(t_mach.peuple, tm_t))
-                    if track_m:
-                        state.metrics.m_fate_etouffe_reve += 1
-                    state.add_phys_op(3, 1)
-                    # Bonus Entités
-                    if (
-                        se is not None
-                        and se in ts.occupants
-                        and state.reserve_anneaux >= 1
-                        and not t_mach.retiree
-                    ):
-                        t_mach.anneaux += 1
-                        state.reserve_anneaux -= 1
+                    # Veille de frontière : première machine de la frontière sur col..6
+                    f0, f1 = cfg.tile_frontier_seats(r_tid)
+                    f_seats = sorted(
+                        (f0, f1), key=lambda rs: UNIVERSAL_RANK[cfg.peuples[rs]]
+                    )
+                    target: tuple[int, str] | None = None
+                    for c in range(col, TRACK_LEN + 1):
+                        for ms in f_seats:
+                            for mt in MACHINE_TYPES:
+                                if state.machine_of(ms, mt).track_col == c:
+                                    target = (ms, mt)
+                                    break
+                            if target is not None:
+                                break
+                        if target is not None:
+                            break
+                    if target is not None:
+                        tm_s, tm_t = target
+                        t_mach = state.machine_of(tm_s, tm_t)
+                        t_mach.track_col = 0
+                        state.bag.append(machine_piece(t_mach.peuple, tm_t))
+                        if track_m:
+                            state.metrics.m_fate_etouffe_reve += 1
                         state.add_phys_op(3, 1)
-                    # #26 L'Esprit aux Pas Inversés
-                    if (
-                        r_tid == "#26"
-                        and not cfg.is_tile_neutralized("#26")
-                        and not t_mach.retiree
-                    ):
-                        if reculer_machine(state, tm_s, tm_t):
+                        # Bonus Entités
+                        if (
+                            se is not None
+                            and se in ts.occupants
+                            and state.reserve_anneaux >= 1
+                            and not t_mach.retiree
+                        ):
+                            t_mach.anneaux += 1
+                            state.reserve_anneaux -= 1
                             state.add_phys_op(3, 1)
-                        state.record_tile_activation("#26")
-                else:
-                    glisser_reve(state, r_tid)
-                    state.add_phys_op(3, 1)
+                        # #26 L'Esprit aux Pas Inversés
+                        if (
+                            r_tid == "#26"
+                            and not cfg.is_tile_neutralized("#26")
+                            and not t_mach.retiree
+                        ):
+                            if reculer_machine(state, tm_s, tm_t):
+                                state.add_phys_op(3, 1)
+                            state.record_tile_activation("#26")
 
-                # Retour des 2 occupants AVANT le Temps 2 de la même case
+                # Glissement systématique : `occ` fois (1 si 1 occupant, 2 si 2 occupants)
+                for _ in range(occ):
+                    if ts.status == STATUS_ACTIF:
+                        glisser_reve(state, r_tid)
+                        state.add_phys_op(3, 1)
+
+                # Retour des éventuels occupants restants AVANT le Temps 2 de la même case
                 for s in ts.occupants:
-                    state.hands[s] += 1
+                    _return_pawn_from_loc(state, s, ("TUILE", r_tid))
                     state.add_phys_op(3, 1)
                 ts.occupants.clear()
                 if ts.tambour:
@@ -1154,12 +1416,12 @@ def run_step4b_assaut(
                     kept_owner = min(
                         p.defenseurs, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
                     )
-                    returned_all = False
+                    kept_one = False
                     for owner in p.defenseurs:
-                        if owner == kept_owner and not returned_all:
-                            returned_all = True
+                        if owner == kept_owner and not kept_one:
+                            kept_one = True
                         else:
-                            state.hands[owner] += 1
+                            _return_pawn_from_loc(state, owner, ("FORET", ms, p.rang))
                             state.add_phys_op(3, 1)
                     p.defenseurs = [kept_owner]
                     if p.duel and cfg.peuples[kept_owner] != PEUPLE_MAMMIFERES:
@@ -1169,7 +1431,7 @@ def run_step4b_assaut(
                     state.record_tile_activation("#03")
                 else:
                     for owner in p.defenseurs:
-                        state.hands[owner] += 1
+                        _return_pawn_from_loc(state, owner, ("FORET", ms, p.rang))
                         state.add_phys_op(3, 1)
                     p.defenseurs.clear()
                     if p.duel:
@@ -1204,17 +1466,17 @@ def run_step4b_assaut(
                 prot_ruche = state.is_tile_power_active_on_ray("#19", ms) and (
                     p.insectes >= 1
                 )
-                is_dr = ray.dernier_rempart() == p.rang
+                is_coeur = p.rang == 5
                 has_patron = state.patron_ray == ms
 
-                if is_dr or has_patron:
-                    # Cas A — Coupe rase
+                if is_coeur or has_patron:
+                    # Cas A — Coupe rase (fixe sur la 5e parcelle « Le Cœur » ou devant Le Patron)
                     if track_m:
                         state.metrics.m_fate_percee_coupe_rase += 1
                         state.metrics.arbres_retires_coupe_rase += p.arbres_debout
                         state.metrics.souches_retirees_coupe_rase += p.souches
-                    if is_dr:
-                        state.inc_clause("coupe_rase_dernier_rempart")
+                    if is_coeur:
+                        state.inc_clause("coupe_rase_coeur")
                     if has_patron:
                         state.inc_clause("coupe_rase_patron")
                     lost = p.arbres_debout + p.souches
@@ -1308,7 +1570,7 @@ def list_accalmie_actions(state: GameState, seat: int) -> tuple[Action, ...]:
             continue
         if td.famille == FAMILLE_REVE:
             continue
-        if tid in ("#02", "#08") and ts.in_bag:
+        if ts.in_bag or ts.lent_mini_to_seat is not None:
             continue
         # Chercher un Défenseur propre sur la tuile ou sur un rayon de sa frontière
         if seat in ts.occupants:
@@ -1319,12 +1581,24 @@ def list_accalmie_actions(state: GameState, seat: int) -> tuple[Action, ...]:
                 if p.est_boisee and seat in p.defenseurs:
                     actions.append(("ENRACINER", tid, "FORET", rs, p.rang))
 
-    # 2) INFILTRER(seat_ray, rang)
+    # 2) INFILTRER(seat_ray, rang) — interdit pour une Mini-Tuile seule
     if not cfg.forbid_infiltrer and not state.infiltre_in_bag[seat]:
         for rs in cfg.universal_seats:
             for p in state.rayons[rs].parcelles:
                 if p.est_boisee and seat in p.defenseurs:
-                    actions.append(("INFILTRER", rs, p.rang))
+                    mini_here = (
+                        1
+                        if any(
+                            t.status == STATUS_ACTIF
+                            and t.lent_mini_to_seat == seat
+                            and not t.lent_mini_in_hand
+                            and t.lent_mini_loc == ("FORET", rs, p.rang)
+                            for t in state.tiles.values()
+                        )
+                        else 0
+                    )
+                    if p.defenseurs.count(seat) > mini_here:
+                        actions.append(("INFILTRER", rs, p.rang))
 
     # 3) TENDRE_PIEGE(pawn_r, pawn_p, src_piege, dst_r, dst_p) (REPTILES uniquement)
     if peuple == PEUPLE_REPTILES:
@@ -1367,11 +1641,14 @@ def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
     if kind == "ENRACINER":
         _, tid, loc_type, rs, rang = act
         if loc_type == "TUILE":
-            state.tiles[str(tid)].occupants.remove(seat)
-            state.hands[seat] += 1
+            ts_src = state.tiles[str(tid)]
+            ts_src.occupants.remove(seat)
+            if not ts_src.occupants:
+                ts_src.vigil_pawn = False
+            _return_pawn_from_loc(state, seat, ("TUILE", str(tid)))
         else:
             state.rayons[int(rs)].parcel(int(rang)).defenseurs.remove(seat)
-            state.hands[seat] += 1
+            _return_pawn_from_loc(state, seat, ("FORET", int(rs), int(rang)))
         enraciner_tuile(state, str(tid))
         if track_m:
             ac = state.metrics.accalmie_counts
@@ -1389,7 +1666,7 @@ def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
     if kind == "TENDRE_PIEGE":
         _, pr, pp, src, dr, dp = act
         state.rayons[int(pr)].parcel(int(pp)).defenseurs.remove(seat)
-        state.hands[seat] += 1
+        _return_pawn_from_loc(state, seat, ("FORET", int(pr), int(pp)))
         if src == "RESERVE":
             state.reserve_pieges -= 1
         else:
@@ -1428,7 +1705,7 @@ def run_step5a_accalmie(
     *,
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> GameResult | None:
-    """Exécute 5.A (concertation ouverte) et vérifie les Victoires anticipées (Tours 1 à 7)."""
+    """Exécute 5.A (concertation ouverte) et vérifie les Victoires anticipées (Tours 1 à 6)."""
     state.etape = "5A_ACCALMIE"
     state.paravents_ouverts = True
     state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
@@ -1473,38 +1750,50 @@ def run_step5b_menage_ou_decompte(
             ):
                 state.record_tile_activation("#25")
             ts29 = state.tiles.get("#29")
-            _, r_rep, _ = state.count_rooted_by_family()
             if (
                 ts29 is not None
                 and not state.config.is_tile_neutralized("#29")
                 and ts29.status in (STATUS_ACTIF, STATUS_EN_REPOUSSE)
-                and r_rep > 0
             ):
                 state.record_tile_activation("#29")
         state.result = res
         _assert_invariants(state, invariant_hook, "5B_FINAL")
         return res
 
-    # 1) Retour de tous les Défenseurs (parcelles et tuiles), Duel et Tambour
+    # 1) Retour de tous les Défenseurs en forêt (toute Mini-Tuile encore déployée revient Active sur sa frontière)
     for r in state.rayons:
         for p in r.parcelles:
             for owner in p.defenseurs:
-                state.hands[owner] += 1
+                _return_pawn_from_loc(state, owner, ("FORET", r.seat, p.rang))
                 state.add_phys_op(4, 1)
             p.defenseurs.clear()
             if p.duel:
                 p.duel = False
                 state.duel_en_reserve = True
                 state.add_phys_op(4, 1)
-    for ts in state.tiles.values():
+    # 1bis) Retour des occupants sur les tuiles non en veille, puis prêt de la Mini-Tuile en veille (#07 Le Tapir)
+    vigil_tiles: list[TileState] = []
+    for tid, ts in state.tiles.items():
+        if ts.status == STATUS_ACTIF and ts.vigil_pawn and len(ts.occupants) == 1:
+            vigil_tiles.append(ts)
+            continue
         for owner in ts.occupants:
-            state.hands[owner] += 1
+            _return_pawn_from_loc(state, owner, ("TUILE", tid))
             state.add_phys_op(4, 1)
         ts.occupants.clear()
+        ts.vigil_pawn = False
         if ts.tambour:
             ts.tambour = False
             state.tambour_en_reserve = True
             state.add_phys_op(4, 1)
+    for ts in vigil_tiles:
+        holder = ts.occupants.pop()
+        state.hands[holder] += 1
+        ts.vigil_pawn = False
+        ts.lent_mini_to_seat = holder
+        ts.lent_mini_in_hand = True
+        ts.lent_mini_loc = None
+        state.add_phys_op(4, 2)
 
     # 2) Retour au sac des jetons de Percée et du Patron (s'il est devant un rayon)
     for r in state.rayons:
@@ -1610,6 +1899,10 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
             drawn_by_seat=to.drawn_by_seat,
             anaconda_captive_piece=to.anaconda_captive_piece,
             anaconda_has_piege=to.anaconda_has_piege,
+            vigil_pawn=to.vigil_pawn,
+            lent_mini_to_seat=to.lent_mini_to_seat,
+            lent_mini_in_hand=to.lent_mini_in_hand,
+            lent_mini_loc=to.lent_mini_loc,
         )
     st.tiles = tiles
 
@@ -1719,7 +2012,7 @@ def _build_init_or_auto(
         return _finish_build_tile(state, pending, return_phase, idx, did_build=False)
 
     for s in ts.occupants:
-        state.hands[s] += 1
+        _return_pawn_from_loc(state, s, ("TUILE", tile_id))
         state.add_phys_op(2, 1)
     ts.occupants.clear()
     if ts.tambour:
@@ -1993,8 +2286,16 @@ def _apply_stepper_choice_raw(
         if choice[0] == "TRANSFERER":
             ts28 = state.tiles["#28"]
             _, os_i, g_tid = choice
-            ts28.occupants.remove(int(os_i))
-            state.tiles[str(g_tid)].occupants.append(int(os_i))
+            os_seat = int(os_i)
+            ts28.occupants.remove(os_seat)
+            state.tiles[str(g_tid)].occupants.append(os_seat)
+            _transfer_pawn_loc(
+                state,
+                os_seat,
+                ("TUILE", "#28"),
+                ("TUILE", str(g_tid)),
+                remaining_same_owner_at_src=ts28.occupants.count(os_seat),
+            )
             state.record_tile_activation("#28")
             state.add_phys_op(3, 1)
             if not ts28.occupants and ts28.tambour:
@@ -2094,8 +2395,16 @@ def _apply_stepper_choice_raw(
     if ctx == "STEP4A3_IGUANE_POS":
         def_owner = cur.pending_occ[0]
         ms = cur.target_seat
+        dst_rang = int(choice[2])
         state.tiles["#06"].occupants.remove(def_owner)
-        state.rayons[ms].parcel(int(choice[2])).defenseurs.append(def_owner)
+        state.rayons[ms].parcel(dst_rang).defenseurs.append(def_owner)
+        _transfer_pawn_loc(
+            state,
+            def_owner,
+            ("TUILE", "#06"),
+            ("FORET", ms, dst_rang),
+            remaining_same_owner_at_src=state.tiles["#06"].occupants.count(def_owner),
+        )
         state.add_phys_op(3, 1)
         state.concertation_cursor = ConcertationCursor(
             phase="4A3_TILE",
@@ -2103,25 +2412,6 @@ def _apply_stepper_choice_raw(
             active_tile="#06",
             pending_tiles=cur.pending_tiles,
             pending_occ=cur.pending_occ[1:],
-            sub_step=1,
-        )
-        return
-
-    if ctx == "STEP4A3_TAPIR":
-        ms, mt = int(choice[1]), str(choice[2])
-        mach = state.machine_of(ms, mt)
-        mach.track_col = 0
-        state.bag.append(machine_piece(mach.peuple, mt))
-        if not state._fast_sim and state.config.track_metrics:
-            state.metrics.m_fate_etouffe_engagement += 1
-        state.record_tile_activation("#07")
-        state.add_phys_op(3, 1)
-        state.concertation_cursor = ConcertationCursor(
-            phase="4A3_TILE",
-            idx=cur.idx,
-            active_tile="#07",
-            pending_tiles=cur.pending_tiles,
-            rem_k=cur.rem_k - 1,
             sub_step=1,
         )
         return
@@ -2151,12 +2441,12 @@ def _apply_stepper_choice_raw(
         ts = state.tiles["#10"]
         mr, mp = int(choice[1]), int(choice[2])
         for s in ts.occupants:
-            state.hands[s] += 1
+            _return_pawn_from_loc(state, s, ("TUILE", "#10"))
             state.add_phys_op(3, 1)
         ts.occupants.clear()
         target_p = state.rayons[mr].parcel(mp)
         for s in target_p.defenseurs:
-            state.hands[s] += 1
+            _return_pawn_from_loc(state, s, ("FORET", mr, mp))
             state.add_phys_op(3, 1)
         target_p.defenseurs.clear()
         if target_p.duel:
@@ -2178,11 +2468,20 @@ def _apply_stepper_choice_raw(
         def_owner = cur.pending_occ[0]
         state.tiles["#11"].occupants.remove(def_owner)
         if choice[0] == "ARA_REVE":
-            state.tiles[str(choice[1])].occupants.append(def_owner)
+            dst_tid = str(choice[1])
+            state.tiles[dst_tid].occupants.append(def_owner)
+            dst_loc: tuple[Any, ...] = ("TUILE", dst_tid)
         else:
-            state.rayons[int(choice[1])].parcel(int(choice[2])).defenseurs.append(
-                def_owner
-            )
+            dst_r, dst_p = int(choice[1]), int(choice[2])
+            state.rayons[dst_r].parcel(dst_p).defenseurs.append(def_owner)
+            dst_loc = ("FORET", dst_r, dst_p)
+        _transfer_pawn_loc(
+            state,
+            def_owner,
+            ("TUILE", "#11"),
+            dst_loc,
+            remaining_same_owner_at_src=state.tiles["#11"].occupants.count(def_owner),
+        )
         state.record_tile_activation("#11")
         state.add_phys_op(3, 1)
         state.concertation_cursor = ConcertationCursor(
@@ -2214,6 +2513,13 @@ def _apply_stepper_choice_raw(
         dr, dp = int(choice[1]), int(choice[2])
         state.tiles["#13"].occupants.remove(def_owner)
         state.rayons[dr].parcel(dp).defenseurs.append(def_owner)
+        _transfer_pawn_loc(
+            state,
+            def_owner,
+            ("TUILE", "#13"),
+            ("FORET", dr, dp),
+            remaining_same_owner_at_src=state.tiles["#13"].occupants.count(def_owner),
+        )
         state.record_tile_activation("#13")
         state.add_phys_op(3, 1)
         state.concertation_cursor = ConcertationCursor(
@@ -2572,12 +2878,9 @@ def _advance_stepper(
             drawer = ts.drawn_by_seat
             assert drawer is not None
             if tid == "#02":
-                l_nb, r_nb = cfg.neighbor_seats(drawer)
-                adj = {drawer, l_nb, r_nb}
                 targets = [
                     (ms, mt)
                     for ms in cfg.universal_seats
-                    if ms in adj
                     for mt in MACHINE_TYPES
                     if state.machine_of(ms, mt).track_col > 0
                 ]
@@ -2753,14 +3056,15 @@ def _advance_stepper(
                     tile_id="#23",
                     choices=tuple(("BATIR", bt) for bt in to_build),
                 )
-            # #24 Chamane
+            # #24 Chamane : fait Glisser uniquement l'autre Rêve actif le plus à droite
             moved_any = False
-            for col in range(1, TRACK_LEN + 1):
+            for col in range(TRACK_LEN, 0, -1):
                 other_tid = state.reve_at(col)
                 if other_tid is not None and other_tid != "#24":
                     glisser_reve(state, other_tid)
                     moved_any = True
                     state.add_phys_op(3, 1)
+                    break
             if moved_any:
                 state.inc_clause("chamane_glissement_cascade")
                 state.record_tile_activation("#24")
@@ -2791,6 +3095,7 @@ def _advance_stepper(
                 and not cfg.is_tile_neutralized(tid)
                 and state.tiles[tid].status == STATUS_ACTIF
                 and not state.tiles[tid].in_bag
+                and not state.tiles[tid].vigil_pawn
                 and len(state.tiles[tid].occupants) >= 1
             )
             if not ready_g:
@@ -2831,7 +3136,7 @@ def _advance_stepper(
                     continue
                 if tid in ("#02", "#08"):
                     for s in ts.occupants:
-                        state.hands[s] += 1
+                        _return_pawn_from_loc(state, s, ("TUILE", tid))
                         state.add_phys_op(3, 1)
                     ts.occupants.clear()
                     ts.in_bag = True
@@ -2841,6 +3146,20 @@ def _advance_stepper(
                     )
                     state.record_tile_bag_entry(tid)
                     state.add_phys_op(3, 1)
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                if tid == "#07":
+                    # #07 Le Tapir : 0 clic BGA — le 1er selon priorité reste en veille, un 2e rentre en main
+                    ord_occ7 = sorted(
+                        ts.occupants, key=lambda s: _tile_priority_key(state, "#07", s)
+                    )
+                    w_seat = ord_occ7[0]
+                    for l_seat in ord_occ7[1:]:
+                        _return_pawn_from_loc(state, l_seat, ("TUILE", "#07"))
+                        state.add_phys_op(3, 1)
+                    ts.occupants = [w_seat]
+                    ts.vigil_pawn = True
+                    state.record_tile_activation("#07")
                     _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
                     continue
                 ord_occ = tuple(
@@ -2937,33 +3256,6 @@ def _advance_stepper(
                     continue
                 return ConcertationDecision(
                     gov_seat, "OPTION", "STEP4A3_IGUANE_POS", "#06", p_opts
-                )
-
-            if tid == "#07":
-                if cur.rem_k <= 0:
-                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
-                    continue
-                opts7 = tuple(
-                    ("ETOUFFER", ms, mt)
-                    for ms in frontier_rays
-                    if state.rayons[ms].total_souches() >= 2
-                    for mt in MACHINE_TYPES
-                    if state.machine_of(ms, mt).track_col > 0
-                )
-                if not opts7:
-                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
-                    continue
-                if len(opts7) == 1:
-                    _apply_stepper_choice_raw(
-                        state,
-                        ConcertationDecision(
-                            gov_seat, "OPTION", "STEP4A3_TAPIR", "#07", opts7
-                        ),
-                        opts7[0],
-                    )
-                    continue
-                return ConcertationDecision(
-                    gov_seat, "OPTION", "STEP4A3_TAPIR", "#07", opts7
                 )
 
             if tid == "#09":

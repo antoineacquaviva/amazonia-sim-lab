@@ -11,14 +11,13 @@ from typing import Any
 from bots import AttentiveCoreAgent, UniformRandomAgent
 from engine import (
     ALL_197_CIRCLES,
-    ALL_591_STARTS,
+    ALL_394_STARTS,
     ALL_TILE_IDS,
     BOTO_BAG_PIECE,
     JAGUAR_BAG_PIECE,
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     OUTCOME_DECOMPTE_FINAL,
-    OUTCOME_TRIOMPHE_EVEIL,
     OUTCOME_TRIOMPHE_SOMMEIL,
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
@@ -258,8 +257,8 @@ def test_defi_02_simultaneite_pure_et_departages() -> None:
         resolve_wave_simultaneous(st, ordered, wave=2)
         snapshots.append(st.canonical_snapshot())
         assert sorted(st.tiles["#07"].occupants) == [0, 1]
-        # O (3) se replie sur sa propre Abatteuse (pos 4 en NORMAL)
-        assert st.rayons[3].parcel(4).defenseurs == [3]
+        # O (3) se replie sur sa propre Abatteuse (pos 2 en NORMAL)
+        assert st.rayons[3].parcel(2).defenseurs == [3]
         assert st.clause_counters["repli_abatteuse"] == 1
         assert audit_invariants(st) == []
     assert all(s == snapshots[0] for s in snapshots)
@@ -274,7 +273,7 @@ def test_defi_02_simultaneite_pure_et_departages() -> None:
         wave=2,
     )
     assert sorted(st_w.tiles["#07"].occupants) == [0, 3]
-    assert st_w.rayons[1].parcel(4).defenseurs == [1]
+    assert st_w.rayons[1].parcel(2).defenseurs == [1]
 
     # 3) Effacement du Tambour face à un Défenseur réel visant le même Rêve dans la même vague
     st_t = GameState(cfg)
@@ -434,7 +433,7 @@ def test_defi_03_chronologie_fine_des_etapes() -> None:
     assert st_ap.clause_counters["piege_declenche"] == 0
 
     # 4) #21 Le Rêve de la Guerrière : bonus sur cases < col(#21), mais +0 sur sa propre case
-    st_g = GameState(GameConfig(peuples=("M", "H", "O"), difficulty="DECOUVERTE"))
+    st_g = GameState(GameConfig(peuples=("M", "H", "O"), difficulty="NORMAL"))
     st_g.tiles["#21"].status = STATUS_ACTIF
     st_g.tiles["#21"].reve_col = 4
     st_g.tiles["#21"].occupants = [0, 1]  # 2 occupants -> +2 défense
@@ -470,12 +469,12 @@ def test_defi_03_chronologie_fine_des_etapes() -> None:
 
 
 def test_defi_04_comptabilite_exacte_et_invariants_pas_a_pas() -> None:
-    diffs = ("DECOUVERTE", "NORMAL", "TENDU")
-    # 504 parties (42 * 12) couvrant N in {3,4,5,6} et les 3 difficultés avec hook d'invariants
+    diffs = ("NORMAL", "DIFFICILE")
+    # 504 parties couvrant N in {3,4,5,6} et les 2 difficultés avec hook d'invariants
     n_games = 0
     for idx in range(504):
         circle = ALL_197_CIRCLES[(idx * 7) % len(ALL_197_CIRCLES)]
-        diff = diffs[idx % 3]
+        diff = diffs[idx % 2]
         sc = GameScenario.generate(70000 + idx)
         st = GameState(GameConfig(peuples=circle.peuples, difficulty=diff))
         ag = (
@@ -490,17 +489,18 @@ def test_defi_04_comptabilite_exacte_et_invariants_pas_a_pas() -> None:
         n_games += 1
     assert n_games == 504
 
-    # Vérifier qu'un Triomphe à l'Accalmie du Tour 7 l'emporte sur le Décompte final
+    # Vérifier qu'aucun Triomphe anticipé n'est proclamé au Tour 7 (6 tuiles sombres -> Décompte final)
     st_t7 = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
     st_t7.tour = 7
     st_t7.col_sombre = [True] * 6
     for tid in st_t7.config.active_tiles:
         st_t7.tiles[tid].status = STATUS_EN_REPOUSSE
-    res_7 = run_step5a_accalmie(st_t7, _ScriptedAgent())
+    assert run_step5a_accalmie(st_t7, _ScriptedAgent()) is None
+    assert st_t7.clause_counters["triomphe_tour_7"] == 0
+    res_7 = run_step5b_menage_ou_decompte(st_t7)
     assert res_7 is not None
-    assert res_7.outcome == OUTCOME_TRIOMPHE_EVEIL
+    assert res_7.outcome == OUTCOME_DECOMPTE_FINAL
     assert res_7.tour_fin == 7
-    assert st_t7.clause_counters["triomphe_tour_7"] == 1
 
 
 # =====================================================================
@@ -687,22 +687,22 @@ def test_defi_06_choix_sans_effet_tour_7() -> None:
 
 
 def test_defi_07_credit_contrefactuel_elementaire() -> None:
-    # Cas témoin 1 : Abatteuse T7 couche 2 arbres (parcelle rang 3, pas DR, pas Patron)
+    # Cas témoin 1 : Abatteuse T7 couche 2 arbres (parcelle rang 3 ordinaire, ou rang 5 Coupe rase)
     def _t7_scenario(*, defend: bool, n_symbols: int, is_dr: bool) -> int:
         st = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
         st.tour = 7
         st.col_sombre = [True] * 6
-        # Isoler une seule parcelle à 2 arbres (rang 3) + cœur rang 5 = 4 arbres pour éviter DR sauf si voulu
-        st.rayons[0].parcel(3).arbres_debout = 2
-        st.rayons[0].parcel(3).souches = 0
+        target_rang = 5 if is_dr else 3
         if is_dr:
-            st.palets_retires += (
-                st.rayons[0].parcel(4).arbres_debout
-                + st.rayons[0].parcel(5).arbres_debout
-            )
-            st.rayons[0].parcel(4).arbres_debout = 0
-            st.rayons[0].parcel(5).arbres_debout = 0
-        st.rayons[0].abatteuse.pos = 3
+            st.palets_retires += st.rayons[0].parcel(5).arbres_debout - 2
+            st.rayons[0].parcel(5).arbres_debout = 2
+            st.rayons[0].parcel(5).souches = 0
+            st.rayons[0].parcel(5).chiffre_grave = 2
+            st.rayons[0].abatteuse.pos = 5
+        else:
+            st.rayons[0].parcel(3).arbres_debout = 2
+            st.rayons[0].parcel(3).souches = 0
+            st.rayons[0].abatteuse.pos = 3
         st.rayons[0].abatteuse.track_col = 1  # SUR_PLACE face sombre -> avance 0, seuil = 2+1 = 3
         st.bag = [
             bp
@@ -713,8 +713,8 @@ def test_defi_07_credit_contrefactuel_elementaire() -> None:
         for tid in ("#01", "#02")[:n_symbols]:
             st.tiles[tid].status = STATUS_EN_REPOUSSE
         if defend:
-            st.rayons[0].parcel(3).defenseurs = [0, 1]
-            st.rayons[0].parcel(3).duel = True
+            st.rayons[0].parcel(target_rang).defenseurs = [0, 1]
+            st.rayons[0].parcel(target_rang).duel = True
             st.hands[0] -= 1
             st.hands[1] -= 1
             st.duel_en_reserve = False
@@ -731,7 +731,7 @@ def test_defi_07_credit_contrefactuel_elementaire() -> None:
     assert _t7_scenario(defend=True, n_symbols=1, is_dr=False) - _t7_scenario(
         defend=False, n_symbols=1, is_dr=False
     ) == 1
-    # Coupe rase (DR), 2 symboles : gain net de la Parade = +2
+    # Coupe rase (rang 5 Le Cœur), 2 symboles : gain net de la Parade = +2
     assert _t7_scenario(defend=True, n_symbols=2, is_dr=True) - _t7_scenario(
         defend=False, n_symbols=2, is_dr=True
     ) == 2
@@ -770,7 +770,7 @@ def test_defi_07_credit_contrefactuel_elementaire() -> None:
 
 
 def test_defi_08_quatre_micro_arbitrages_s1() -> None:
-    # (a) #24 Chamane (Cham-A) : glissement 1 -> 6 de deux Rêves consécutifs en cases 2 et 3
+    # (a) #24 Chamane (Dossier 3C) : ne fait Glisser que l'autre Rêve actif le plus à droite (#26 : 3->1)
     st_c = GameState(GameConfig(peuples=("H", "E", "M"), difficulty="NORMAL"))
     st_c.tiles["#24"].status = STATUS_ACTIF
     st_c.tiles["#24"].reve_col = 5
@@ -781,8 +781,8 @@ def test_defi_08_quatre_micro_arbitrages_s1() -> None:
     st_c.tiles["#26"].status = STATUS_ACTIF
     st_c.tiles["#26"].reve_col = 3
     run_step4a_engagement(st_c, _ScriptedAgent())
-    assert st_c.tiles["#21"].status == STATUS_ACTIF and st_c.tiles["#21"].reve_col == 1
-    assert st_c.tiles["#26"].status == STATUS_ACTIF and st_c.tiles["#26"].reve_col == 2
+    assert st_c.tiles["#21"].status == STATUS_ACTIF and st_c.tiles["#21"].reve_col == 2
+    assert st_c.tiles["#26"].status == STATUS_ACTIF and st_c.tiles["#26"].reve_col == 1
     assert st_c.clause_counters["chamane_glissement_cascade"] == 1
 
     # (b) #10 Matamata (Mat-A) : nettoie Défenseurs/Duel/Insectes et démonte si dernière parcelle
@@ -791,6 +791,7 @@ def test_defi_08_quatre_micro_arbitrages_s1() -> None:
     st_m.tiles["#10"].occupants = [1]
     st_m.hands[1] -= 1
     # Parcelle (R=1, rang 1) porte 1 Défenseur, le Duel et 1 Insecte, sans machine/Nid/Piège
+    st_m.rayons[1].bulldozer.pos = 2
     p1 = st_m.rayons[1].parcel(1)
     p1.defenseurs = [0]
     st_m.hands[0] -= 1
@@ -897,7 +898,7 @@ def test_defi_08_quatre_micro_arbitrages_s1() -> None:
     # (d) Éclosion Nid par Nid : #17 recycle 2 Insectes (réserve=0 -> 2), #16 pond 1 Insecte !
     st_e = GameState(GameConfig(peuples=("R", "I", "M"), difficulty="NORMAL"))
     st_e.reserve_insectes = 0
-    st_e.rayons[1].parcel(4).insectes = 0
+    st_e.rayons[1].parcel(2).insectes = 0
     st_e.tiles["#17"].status = STATUS_ACTIF
     st_e.tiles["#17"].nid_pos = (1, 1)
     st_e.rayons[1].parcel(1).nid_id = "#17"
@@ -939,7 +940,7 @@ def test_defi_09_enumeration_exacte_espace_des_tables() -> None:
     by_n = Counter(c.n_players for c in ALL_197_CIRCLES)
     assert by_n == {3: 20, 4: 45, 5: 72, 6: 60}
     assert len(ALL_197_CIRCLES) == 197
-    assert len(ALL_591_STARTS) == 591
+    assert len(ALL_394_STARTS) == 394
     tile_by_n: dict[str, Counter[int]] = {tid: Counter() for tid in ALL_TILE_IDS}
     for c in ALL_197_CIRCLES:
         for tid in c.active_tiles:
@@ -961,7 +962,7 @@ def test_defi_10_registre_clause_counters() -> None:
     st.tiles["#16"].nid_pos = (1, 5)
     st.rayons[1].parcel(5).nid_id = "#16"
     st.rayons[1].abatteuse.pos = 5
-    st.rayons[1].abatteuse.track_col = 5  # Coupe rase Dernier Rempart rang 5
+    st.rayons[1].abatteuse.track_col = 5  # Coupe rase Le Cœur rang 5
     st.bag = [
         bp
         for bp in st.bag
@@ -969,7 +970,7 @@ def test_defi_10_registre_clause_counters() -> None:
     ]
     run_step4b_assaut(st)
     assert st.clause_counters["nid_demonte_vidage"] == 1
-    assert st.clause_counters["coupe_rase_dernier_rempart"] == 1
+    assert st.clause_counters["coupe_rase_coeur"] == 1
 
     # Nid non posable faute de parcelle libre
     st_np = GameState(GameConfig(peuples=("M", "I", "O"), difficulty="NORMAL"))
@@ -1162,10 +1163,10 @@ def test_additional_tiles_spot_checks() -> None:
     st_sc.rayons[2].parcel(1).souches = 1
     res_sc = run_step5b_menage_ou_decompte(st_sc)
     assert res_sc is not None
-    # symboles = 0 G + 0 N + 1 insecte (#25) + 3 rêves en repousse (#29) = 4
-    assert res_sc.symboles == 4
+    # symboles = 3 versos Rêves (#24, #25, #29) + 1 insecte (#25) + 2 fixe (#29) = 6
+    assert res_sc.symboles == 6
     assert res_sc.conversions_effectives == 3
-    assert res_sc.symboles_excedentaires == 1
+    assert res_sc.symboles_excedentaires == 3
 
     # #02 Jaguar (M->R) & #08 Boto (M->E) en 4.A.1 et Enracinement libérant #09 Anaconda
     st_jb = GameState(GameConfig(peuples=("M", "E", "H", "R"), difficulty="NORMAL"))

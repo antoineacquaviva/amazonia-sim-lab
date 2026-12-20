@@ -71,9 +71,8 @@ def test_studio_bundle_sync_and_v1_payload() -> None:
     assert payload["catalog_v1_0_rc1"] is not None
     assert len(payload["catalog_v1_0_rc1"]["tiles"]) == 30
     assert [d["id"] for d in payload["difficulties"]] == [
-        "DECOUVERTE",
         "NORMAL",
-        "TENDU",
+        "DIFFICILE",
     ]
     assert len(payload["assises_394"]) == 394
 

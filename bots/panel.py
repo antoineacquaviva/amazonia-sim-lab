@@ -132,6 +132,18 @@ class MixedTeamAgent:
     ) -> Action:
         return self._agent_for(obs).choose_accalmie_action(obs, legal_actions)
 
+    def choose_wave2_lock(
+        self,
+        obs: PlayerObservation,
+        chosen_action: Action,
+        legal_actions: tuple[Action, ...],
+    ) -> bool:
+        ag = self._agent_for(obs)
+        lock_fn = getattr(ag, "choose_wave2_lock", None)
+        if lock_fn is None:
+            return True
+        return bool(lock_fn(obs, chosen_action, legal_actions))
+
 
 class PhaseSplitAgent:
     """Délègue la phase muette (Étape 2) à silence_agent et la Concertation à concertation_agent."""
@@ -180,6 +192,17 @@ class PhaseSplitAgent:
         legal_actions: tuple[Action, ...],
     ) -> Action:
         return self.concertation_agent.choose_accalmie_action(obs, legal_actions)
+
+    def choose_wave2_lock(
+        self,
+        obs: PlayerObservation,
+        chosen_action: Action,
+        legal_actions: tuple[Action, ...],
+    ) -> bool:
+        lock_fn = getattr(self.silence_agent, "choose_wave2_lock", None)
+        if lock_fn is None:
+            return True
+        return bool(lock_fn(obs, chosen_action, legal_actions))
 
 
 def make_agent(

@@ -48,9 +48,8 @@ DEFAULT_CHIFFRES_GRAVES: tuple[int, int, int, int, int] = (1, 1, 2, 3, 4)
 
 DIFFICULTY_POSITIONS: MappingProxyType[str, tuple[int, int]] = MappingProxyType(
     {
-        "DECOUVERTE": (1, 2),
-        "NORMAL": (2, 4),
-        "TENDU": (3, 4),
+        "NORMAL": (1, 2),
+        "DIFFICILE": (2, 3),
     }
 )
 
@@ -84,7 +83,7 @@ CLAUSE_KEYS: tuple[str, ...] = (
     "piste_reves_pleine_repousse_directe",
     "glissement_repositionnement_machine",
     "rayon_rase",
-    "coupe_rase_dernier_rempart",
+    "coupe_rase_coeur",
     "coupe_rase_patron",
     "ruche_protection_souches_percee_zero",
     "alteration_prioritaire_sur_piege",
@@ -143,8 +142,8 @@ class GameConfig:
     no_defenders_mode: bool = False
     open_paravents_bound: bool = False
     track_metrics: bool = True
-    revisable_wave2: bool = False
-    max_wave2_revisions: int = 3
+    wave2_confirm_pass: bool = True
+    oiseaux_envol_probe: str = "NONE"
     triomphe_family_rays_only: bool = False
     forbid_infiltrer: bool = False
     undifferentiated_machines_probe: bool = False
@@ -183,9 +182,9 @@ class GameConfig:
             )
         if len(self.chiffres_graves) != 5 or any(c < 1 for c in self.chiffres_graves):
             raise ValueError(f"chiffres_graves invalide : {self.chiffres_graves!r}")
-        if int(self.max_wave2_revisions) < 0:
+        if self.oiseaux_envol_probe not in ("NONE", "PARCELLES", "INTEGRAL"):
             raise ValueError(
-                f"max_wave2_revisions doit être >= 0, reçu {self.max_wave2_revisions!r}"
+                f"oiseaux_envol_probe invalide : {self.oiseaux_envol_probe!r}"
             )
         if isinstance(self.neutralized_tiles, (str, bytes)):
             raise TypeError(
@@ -258,7 +257,7 @@ class GameConfig:
         object.__setattr__(self, "neutralized_tiles", neut)
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
-        object.__setattr__(self, "max_wave2_revisions", int(self.max_wave2_revisions))
+        object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
         object.__setattr__(self, "_active_tiles", act_tiles)
         object.__setattr__(self, "_active_tiles_set", act_tiles_set)
         object.__setattr__(self, "_universal_seats", univ_seats)
@@ -440,6 +439,10 @@ class TileState:
     drawn_by_seat: int | None = None
     anaconda_captive_piece: BagPiece | None = None
     anaconda_has_piege: bool = False
+    vigil_pawn: bool = False
+    lent_mini_to_seat: int | None = None
+    lent_mini_in_hand: bool = False
+    lent_mini_loc: tuple[Any, ...] | None = None
 
     def __post_init__(self) -> None:
         if self.occupants is None:
@@ -458,6 +461,10 @@ class TileState:
             drawn_by_seat=self.drawn_by_seat,
             anaconda_captive_piece=self.anaconda_captive_piece,
             anaconda_has_piege=self.anaconda_has_piege,
+            vigil_pawn=self.vigil_pawn,
+            lent_mini_to_seat=self.lent_mini_to_seat,
+            lent_mini_in_hand=self.lent_mini_in_hand,
+            lent_mini_loc=self.lent_mini_loc,
         )
 
 
@@ -708,6 +715,10 @@ class TileObs:
     eligible_for_defender: bool
     is_neutralized: bool = False
     drawn_by_seat: int | None = None
+    vigil_pawn: bool = False
+    lent_mini_to_seat: int | None = None
+    lent_mini_in_hand: bool = False
+    lent_mini_loc: tuple[Any, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -756,6 +767,8 @@ class PlayerObservation:
     post_triomphe: bool = False
     concertation_cursor: ConcertationCursor | None = None
     tentative_wave2: tuple[tuple[int, Any], ...] = ()
+    own_extra_wave1_pawn: bool = False
+    wave2_locked_seats: tuple[int, ...] = ()
 
     def rayon(self, seat: int) -> RayonObs:
         return self.rayons[seat]
@@ -840,7 +853,7 @@ class GameState:
         # Dotations et fondations initiales (§1.6 — zéro Tour 0)
         sr = config.seat_of(PEUPLE_REPTILES)
         if sr is not None:
-            self.rayons[sr].parcel(3).piege = True
+            self.rayons[sr].parcel(min(5, config.start_abatteuse + 1)).piege = True
             self.reserve_pieges -= 1
         se = config.seat_of(PEUPLE_ENTITES)
         if se is not None:
@@ -944,15 +957,19 @@ class GameState:
         td = CATALOG_30_TILES[tile_id]
         if ts.status == STATUS_EN_REPOUSSE:
             return 0
-        if td.famille == FAMILLE_NID:
+        if ts.status == STATUS_A_CONSTRUIRE:
+            cap = 2
+        elif td.famille == FAMILLE_NID:
             return 0
-        if ts.status == STATUS_A_CONSTRUIRE or td.famille == FAMILLE_REVE:
+        elif td.famille == FAMILLE_REVE:
             cap = 2
         else:
             # Gardien ACTIF
             if td.is_reflex_gardien:
                 return 0
             if ts.in_bag:
+                return 0
+            if ts.lent_mini_to_seat is not None:
                 return 0
             if tile_id == "#10" and ts.matamata_pos is not None:
                 return 0
@@ -1117,6 +1134,10 @@ class GameState:
                     eligible_for_defender=(fp >= 1),
                     is_neutralized=(tid in cfg.neutralized_tiles),
                     drawn_by_seat=(ts.drawn_by_seat if self.paravents_ouverts else None),
+                    vigil_pawn=ts.vigil_pawn,
+                    lent_mini_to_seat=ts.lent_mini_to_seat,
+                    lent_mini_in_hand=ts.lent_mini_in_hand,
+                    lent_mini_loc=ts.lent_mini_loc,
                 )
             )
         tiles_tup = tuple(tiles_list)
@@ -1235,6 +1256,10 @@ class GameState:
                 public_history=history_tup,
                 post_triomphe=post_triomphe,
                 concertation_cursor=cursor,
+                own_extra_wave1_pawn=any(
+                    ts.lent_mini_to_seat == observer_seat and ts.lent_mini_in_hand
+                    for ts in tiles_dict.values()
+                ),
             )
         return out
 
@@ -1391,6 +1416,10 @@ class GameState:
                         else -1
                     ),
                     tiles[tid].anaconda_has_piege,
+                    tiles[tid].vigil_pawn,
+                    tiles[tid].lent_mini_to_seat,
+                    tiles[tid].lent_mini_in_hand,
+                    tiles[tid].lent_mini_loc,
                 )
                 for tid in self.config._active_tiles
             ),
@@ -1452,6 +1481,10 @@ class GameState:
                     self.tiles[tid].drawn_by_seat,
                     self.tiles[tid].anaconda_captive_piece,
                     self.tiles[tid].anaconda_has_piege,
+                    self.tiles[tid].vigil_pawn,
+                    self.tiles[tid].lent_mini_to_seat,
+                    self.tiles[tid].lent_mini_in_hand,
+                    self.tiles[tid].lent_mini_loc,
                 )
                 for tid in self.config.active_tiles
             ),
@@ -1661,6 +1694,7 @@ def audit_invariants(state: GameState) -> list[str]:
     reve_cols_seen: dict[int, str] = {}
     piege_anaconda = 0
     tamb_tiles = 0
+    extra_board_defs = [0] * n
     for tid, ts in tiles.items():
         if tid not in active_tiles_set:
             errs.append("Ensemble des tuiles actives incohérent")
@@ -1686,6 +1720,63 @@ def audit_invariants(state: GameState) -> list[str]:
         td = catalog[tid]
         fam = td.famille
         st_tile = ts.status
+        if ts.vigil_pawn and (
+            st_tile != STATUS_ACTIF
+            or fam != FAMILLE_GARDIEN
+            or td.is_reflex_gardien
+            or ts.in_bag
+            or len(occ) != 1
+            or ts.lent_mini_to_seat is not None
+            or ts.lent_mini_in_hand
+            or ts.lent_mini_loc is not None
+        ):
+            errs.append(f"État vigil_pawn incohérent sur {tid}")
+        if ts.lent_mini_to_seat is not None:
+            l_seat = ts.lent_mini_to_seat
+            if (
+                not (0 <= l_seat < n)
+                or st_tile != STATUS_ACTIF
+                or ts.vigil_pawn
+                or occ
+                or ts.in_bag
+            ):
+                errs.append(f"État lent_mini incohérent sur {tid}")
+            elif ts.lent_mini_in_hand and ts.lent_mini_loc is None:
+                pass
+            elif not ts.lent_mini_in_hand and ts.lent_mini_loc is not None:
+                extra_board_defs[l_seat] += 1
+                lloc = ts.lent_mini_loc
+                if (
+                    len(lloc) == 3
+                    and lloc[0] == "FORET"
+                    and isinstance(lloc[1], int)
+                    and isinstance(lloc[2], int)
+                    and 0 <= lloc[1] < n
+                    and 1 <= lloc[2] <= 5
+                ):
+                    if l_seat not in rayons[lloc[1]].parcelles[lloc[2] - 1].defenseurs:
+                        errs.append(
+                            f"Mini-Tuile {tid} absente de sa parcelle {lloc}"
+                        )
+                elif (
+                    len(lloc) == 2
+                    and lloc[0] == "TUILE"
+                    and isinstance(lloc[1], str)
+                    and lloc[1] in tiles
+                ):
+                    if l_seat not in tiles[lloc[1]].occupants:
+                        errs.append(
+                            f"Mini-Tuile {tid} absente de sa tuile {lloc}"
+                        )
+                else:
+                    errs.append(f"lent_mini_loc invalide sur {tid}: {lloc!r}")
+            else:
+                errs.append(
+                    f"Combinaison lent_mini_in_hand/lent_mini_loc invalide sur {tid}"
+                )
+        elif ts.lent_mini_in_hand or ts.lent_mini_loc is not None:
+            errs.append(f"lent_mini résiduel sans lent_mini_to_seat sur {tid}")
+
         if fam == FAMILLE_REVE:
             if st_tile == STATUS_ACTIF:
                 rc = ts.reve_col
@@ -1703,8 +1794,10 @@ def audit_invariants(state: GameState) -> list[str]:
                 if st_tile == STATUS_EN_REPOUSSE and (occ or ts_tamb):
                     errs.append(f"Rêve en Repousse {tid} avec occupants résiduels")
         elif fam == FAMILLE_NID:
-            if occ or ts_tamb:
-                errs.append(f"Occupants interdits sur Nid {tid}")
+            if ts_tamb:
+                errs.append(f"Tambour interdit sur Nid {tid}")
+            if st_tile != STATUS_A_CONSTRUIRE and occ:
+                errs.append(f"Occupants interdits sur Nid non à construire {tid}")
             if st_tile == STATUS_ACTIF:
                 if ts.nid_pos is None:
                     errs.append(f"Nid actif {tid} sans nid_pos")
@@ -1725,9 +1818,10 @@ def audit_invariants(state: GameState) -> list[str]:
     # 3) Vérifications de conservation des Défenseurs, machines, PATRON, infiltrés et Jaguar/Boto
     exp_defs = 0 if cfg.no_defenders_mode else 2
     for s in range(n):
-        if def_counts[s] != exp_defs:
+        expected_s = exp_defs + extra_board_defs[s]
+        if def_counts[s] != expected_s:
             errs.append(
-                f"Conservation Défenseurs violée siège {s} : {def_counts[s]} != {exp_defs}"
+                f"Conservation Défenseurs violée siège {s} : {def_counts[s]} != {expected_s}"
             )
         ab_id, bu_id = ray_m_ids[s]
         if bag_set_counts[ab_id] != 1:

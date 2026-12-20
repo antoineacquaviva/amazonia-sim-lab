@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0-rc1-s1",
   "sealed_at": "2026-12-20",
-  "label": "Amazonia : Dernier Rempart — v1.0-rc1 consolidé S1 (Cœur & 30 Tuiles)",
+  "label": "Amazonia : Dernier Rempart — v1.0-rc2 Étape 4 consolidée (Cœur & 30 Tuiles)",
   "universal_order": [
     "MAMMIFERES",
     "REPTILES",
@@ -52,7 +52,7 @@
       "places": 2,
       "bag_piece": "TUILES_SAC_JAGUAR",
       "window": "4.A.3_ET_4.A.1",
-      "summary": "Entre au sac ; pioché, Étouffe 1 jeton (piocheur ou voisins) puis revient Actif."
+      "summary": "Entre au sac ; pioché, Étouffe 1 jeton Machine au choix puis revient Actif."
     },
     {
       "tile_id": "#03",
@@ -116,8 +116,8 @@
       "mode": "VOLONTAIRE",
       "places": 2,
       "bag_piece": null,
-      "window": "4.A.3",
-      "summary": "k fois : Étouffe 1 jeton frontière visant un rayon ayant >= 2 Souches."
+      "window": "4.A.3_ET_5.B_ET_2.V1",
+      "summary": "1 Défenseur reste en veille (un 2e rentre en main) ; au Ménage son propriétaire prend aussi la Mini-Tuile pour la poser en 1re vague au tour suivant comme Défenseur supplémentaire (hors sac), qui revient Actif dès qu'il devrait rentrer en main."
     },
     {
       "tile_id": "#08",
@@ -299,7 +299,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.B_COMBAT",
-      "summary": "Ajoute son nombre d'occupants à la défense sur sa frontière (résolu avant le Temps 2 de sa propre case)."
+      "summary": "Ajoute son nombre d'occupants à la défense lors des Combats sur sa frontière avant la résolution de sa case."
     },
     {
       "tile_id": "#22",
@@ -338,7 +338,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.2",
-      "summary": "Si Tambour (Cham-A) : balayage 1 -> 6, chaque autre Rêve actif Glisse d'1 case à gauche."
+      "summary": "Si Tambour : fait Glisser d'1 case vers la gauche l'autre Rêve actif le plus à droite."
     },
     {
       "tile_id": "#25",
@@ -403,7 +403,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "5.B_DECOMPTE",
-      "summary": "Actif ou en Repousse au Décompte final : +1 symbole par Rêve en Repousse."
+      "summary": "Actif ou en Repousse au Décompte final : +2 symboles de Repousse."
     },
     {
       "tile_id": "#30",

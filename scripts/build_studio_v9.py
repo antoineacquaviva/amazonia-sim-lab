@@ -220,9 +220,8 @@ PEUPLES_META: dict[str, dict[str, Any]] = {
 }
 
 DIFFICULTY_LABELS: dict[str, str] = {
-    "DECOUVERTE": "Découverte (1-1-2-3-4, pos. 1-2)",
-    "NORMAL": "Normal (1-1-2-3-4, pos. 2-4)",
-    "TENDU": "Tendu (1-1-2-3-4, pos. 3-4)",
+    "NORMAL": "Normal (1-1-2-3-4, pos. 1-2)",
+    "DIFFICILE": "Difficile (1-1-2-3-4, pos. 2-3)",
 }
 
 

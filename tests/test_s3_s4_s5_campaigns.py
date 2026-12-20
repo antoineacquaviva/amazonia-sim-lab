@@ -97,7 +97,7 @@ def test_s3_comptabilite_entonnoirs_60_parties_et_separations() -> None:
 
 
 # =====================================================================
-# 2. Sonde revisable_wave2=True : étanchéité, symétrie 0.000 et coordination
+# 2. Passe simultanée de confirmation wave2_confirm_pass=True : étanchéité, symétrie 0.000 et coordination
 # =====================================================================
 
 
@@ -120,6 +120,11 @@ def test_s5_revisable_wave2_etancheite_symetrie_et_coordination() -> None:
                 self.saw_tentative = True
             return self.inner.choose_wave_action(obs, legal_actions, wave=wave)
 
+        def choose_wave2_lock(
+            self, obs: PlayerObservation, chosen_action: Action, legal_actions: tuple[Action, ...]
+        ) -> bool:
+            return bool(self.inner.choose_wave2_lock(obs, chosen_action, legal_actions))
+
         def choose_oiseaux_die(self, obs: PlayerObservation, piece: Any, dice: tuple[int, int]) -> int:
             return self.inner.choose_oiseaux_die(obs, piece, dice)
 
@@ -134,9 +139,9 @@ def test_s5_revisable_wave2_etancheite_symetrie_et_coordination() -> None:
         def choose_accalmie_action(self, obs: PlayerObservation, legal_actions: tuple[Action, ...]) -> Action:
             return self.inner.choose_accalmie_action(obs, legal_actions)
 
-    # 2) Cas synthétique de coordination : un allié abandonne un pion orphelin 1/2 en révision
+    # 2) Cas synthétique de coordination : un allié abandonne un pion orphelin 1/2 en confirmation
     st_coord = GameState(
-        GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL", revisable_wave2=True)
+        GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL", wave2_confirm_pass=True)
     )
     st_coord.tour = 2
     # Aucune machine tirée (infiltrés dans les mains) pour isoler le choix tuile vs forêt
@@ -164,6 +169,11 @@ def test_s5_revisable_wave2_etancheite_symetrie_et_coordination() -> None:
                 return ("TUILE", "#01", False)
             return ("TUILE", "#01", False) if ("TUILE", "#01", False) in legal_actions else legal_actions[0]
 
+        def choose_wave2_lock(
+            self, obs: PlayerObservation, chosen_action: Action, legal_actions: tuple[Action, ...]
+        ) -> bool:
+            return False
+
         def choose_oiseaux_die(self, obs: PlayerObservation, piece: Any, dice: tuple[int, int]) -> int:
             return 0
 
@@ -180,12 +190,12 @@ def test_s5_revisable_wave2_etancheite_symetrie_et_coordination() -> None:
 
     bga_before = st_coord.metrics.bga_pauses
     run_step2_pose_et_revelation(st_coord, _OrphanFixAgent())
-    assert st_coord.metrics.w2_revision_rounds >= 1
+    assert st_coord.metrics.w2_revision_rounds == 1
     assert st_coord.metrics.w2_revised_moves >= 1
     assert st_coord.metrics.bga_pauses >= bga_before + 3
     assert len(st_coord.tiles["#01"].occupants) == 2
 
-    # 3) Symétrie chirale et rotationnelle stricte (0.000) pour B3_ATTENTIF (7 tours) et B4_EXPERT (1 tour complet) avec revisable_wave2=True
+    # 3) Symétrie chirale et rotationnelle stricte (0.000) pour B3_ATTENTIF (7 tours) et B4_EXPERT (1 tour complet) avec wave2_confirm_pass=True
     from engine import compute_final_scoring, run_step1_ecoute
 
     by_cid: dict[int, list[Any]] = {}
@@ -199,7 +209,7 @@ def test_s5_revisable_wave2_etancheite_symetrie_et_coordination() -> None:
         results: list[Any] = []
         for idx_p, p_tup in enumerate((p_dir, p_mir, p_rot)):
             st_r = GameState(
-                GameConfig(peuples=p_tup, difficulty="NORMAL", revisable_wave2=True)
+                GameConfig(peuples=p_tup, difficulty="NORMAL", wave2_confirm_pass=True)
             )
             ag_r: Any = make_agent(kind, bot_seed=33)
             if idx_p == 0 and kind == "B3_ATTENTIF":
@@ -236,7 +246,7 @@ def test_s3_double_horizon_courbe_et_drapeaux_sondes_p2_p4_p6() -> None:
     # 1) potential_repousse_score_at_triomphe >= triomphe_snapshot.arbres_debout & courbe monotone
     cfg = GameConfig(
         peuples=("M", "R", "O"),
-        difficulty="DECOUVERTE",
+        difficulty="NORMAL",
         continue_after_triomphe=True,
     )
     st = GameState(cfg)
@@ -390,6 +400,8 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
         assert d1.get(sec), sec
     assert len(d1["portraits_30_tuiles"]) == 30
     assert len(d1["matrices_15_frontieres_2x2"]) == 15
+    assert d1["schema_version"] == "1.0-rc2-etape4-json-v1"
+    assert "P7_oiseaux_envol_wave1" in d1["sondes_arbitrage_p1_p6"]
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_machines_ok"] is True
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_palets_ok"] is True
 

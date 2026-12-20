@@ -37,6 +37,7 @@ from engine.catalog import (
 from engine.core import (
     Action,
     Agent,
+    _return_pawn_from_loc,
     apply_accalmie_action,
     apply_concertation_choice,
     init_concertation_stepper,
@@ -82,7 +83,7 @@ KEY_CLAUSES: tuple[str, ...] = (
     "abstention_forcee_vague1",
     "toucan_etouffement",
     "nid_demonte_vidage",
-    "coupe_rase_dernier_rempart",
+    "coupe_rase_coeur",
     "coupe_rase_patron",
     "ruche_protection_souches_percee_zero",
     "alteration_prioritaire_sur_piege",
@@ -345,8 +346,8 @@ def simulate_game_sample(
     open_paravents_bound: bool = False,
     start_bulldozer_override: int | None = None,
     start_abatteuse_override: int | None = None,
-    revisable_wave2: bool = False,
-    max_wave2_revisions: int = 3,
+    wave2_confirm_pass: bool = True,
+    oiseaux_envol_probe: str = "NONE",
     triomphe_family_rays_only: bool = False,
     forbid_infiltrer: bool = False,
     undifferentiated_machines_probe: bool = False,
@@ -361,8 +362,8 @@ def simulate_game_sample(
         open_paravents_bound=open_paravents_bound,
         start_bulldozer_override=start_bulldozer_override,
         start_abatteuse_override=start_abatteuse_override,
-        revisable_wave2=revisable_wave2,
-        max_wave2_revisions=max_wave2_revisions,
+        wave2_confirm_pass=wave2_confirm_pass,
+        oiseaux_envol_probe=oiseaux_envol_probe,
         triomphe_family_rays_only=triomphe_family_rays_only,
         forbid_infiltrer=forbid_infiltrer,
         undifferentiated_machines_probe=undifferentiated_machines_probe,
@@ -796,7 +797,7 @@ def _strip_one_parade(st: GameState) -> bool:
                 cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0) + b_g
                 if cur_def >= seuil and (p.defenseurs or p.insectes > 0 or p.duel):
                     for owner in p.defenseurs:
-                        st.hands[owner] += 1
+                        _return_pawn_from_loc(st, owner, ("FORET", ms, pos))
                     p.defenseurs.clear()
                     if p.duel:
                         p.duel = False
@@ -853,6 +854,36 @@ def _strip_one_piege(st: GameState) -> bool:
     return False
 
 
+def _strip_one_reve_watch(st: GameState) -> bool:
+    """Retire 1 occupant ou le Tambour d'un Rêve actif à 2 occupants surveillant sa frontière."""
+    cfg = st.config
+    for col in range(1, TRACK_LEN + 1):
+        r_tid = st.reve_at(col)
+        if r_tid is None:
+            continue
+        ts = st.tiles[r_tid]
+        occ = len(ts.occupants) + (1 if ts.tambour else 0)
+        if occ < 2:
+            continue
+        f0, f1 = cfg.tile_frontier_seats(r_tid)
+        has_target = any(
+            st.machine_of(ms, mt).track_col >= col
+            for ms in (f0, f1)
+            for mt in MACHINE_TYPES
+        )
+        if not has_target:
+            continue
+        if ts.tambour:
+            ts.tambour = False
+            st.tambour_en_reserve = True
+            return True
+        if ts.occupants:
+            owner = ts.occupants.pop()
+            _return_pawn_from_loc(st, owner, ("TUILE", r_tid))
+            return True
+    return False
+
+
 def run_counterfactual_credit_probe(
     circles: Sequence[CircleSpec],
     *,
@@ -883,88 +914,131 @@ def run_counterfactual_credit_probe(
             idx += 1
 
             while st.result is None:
+                if all(len(tree_gains[f]) >= max_events_per_family for f in families):
+                    break
                 run_step1_ecoute(st, sc)
                 run_step2_pose_et_revelation(st, ag)
                 run_step3_constructions(st, ag)
 
-                # Capturer les machines sur la piste avant 4.A pour tester ETOUFFEMENT en conservant tous les autres effets de 4.A
+                # Capturer les machines sur la piste avant 4.A pour tester ETOUFFEMENT
                 pre_4a_on_track = [
                     (ms, mt, st.machine_of(ms, mt).track_col)
                     for ms in cfg.universal_seats
                     for mt in MACHINE_TYPES
                     if st.machine_of(ms, mt).track_col > 0
                 ]
-                etouffe_before = st.metrics.m_fate_etouffe_engagement
+                etouffe_4a_before = st.metrics.m_fate_etouffe_engagement
                 run_step4a_engagement(st, ag)
-                etouffe_after = st.metrics.m_fate_etouffe_engagement
+                etouffe_4a_after = st.metrics.m_fate_etouffe_engagement
 
-                # Capturer l'état juste avant 4.B pour tester PARADE / ALTERATION / PIEGE / ETOUFFEMENT
+                # Capturer l'état juste avant 4.B pour tester PARADE / ALTERATION / PIEGE / ETOUFFEMENT (4.A et Rêve 4.B)
                 st_pre_4b = st.clone()
+                etouffe_reve_before = st.metrics.m_fate_etouffe_reve
                 run_step4b_assaut(st)
+                etouffe_reve_after = st.metrics.m_fate_etouffe_reve
+
                 res_5a = run_step5a_accalmie(st, ag)
-                if res_5a is not None:
-                    break
-                res_5b = run_step5b_menage_ou_decompte(st)
-                if res_5b is not None:
-                    break
+                res_5b = None if res_5a is not None else run_step5b_menage_ou_decompte(st)
 
-                # Tester les contrefactuels après avoir laissé la partie continuer
-                st_nom_end = st.clone()
-                ag_nom_rest = make_agent(agent_kind, bot_seed=bot_seed + 9000)
-                _engine_play_game(st_nom_end, sc, ag_nom_rest, check_invariants=False)
-                assert st_nom_end.result is not None
-                nom_trees = float(st_nom_end.result.score_final)
-                nom_tri = 1.0 if st_nom_end.triomphe_snapshot is not None else 0.0
-
-                if (
+                # Déterminer quelles familles peuvent être testées sur ce tour
+                need_etouffe_4a = (
                     len(tree_gains["ETOUFFEMENT"]) < max_events_per_family
-                    and etouffe_after > etouffe_before
-                ):
-                    st_cf_e = st_pre_4b.clone()
-                    restored = False
-                    for ms_e, mt_e, col_e in pre_4a_on_track:
-                        mach_e = st_cf_e.machine_of(ms_e, mt_e)
-                        if mach_e.track_col == 0 and not mach_e.captive_anaconda:
-                            bp_e = machine_piece(mach_e.peuple, mt_e)
-                            if bp_e in st_cf_e.bag:
-                                st_cf_e.bag.remove(bp_e)
-                                mach_e.track_col = col_e
-                                restored = True
-                                break
-                    if restored:
-                        ag_cf_e = make_agent(agent_kind, bot_seed=bot_seed + 9000)
-                        _complete_from_etape(st_cf_e, sc, ag_cf_e, skip_4a=True)
-                        if st_cf_e.result is not None:
-                            tree_gains["ETOUFFEMENT"].append(
-                                nom_trees - float(st_cf_e.result.score_final)
-                            )
-                            tri_gains["ETOUFFEMENT"].append(
-                                nom_tri
-                                - (1.0 if st_cf_e.triomphe_snapshot is not None else 0.0)
-                            )
-
+                    and etouffe_4a_after > etouffe_4a_before
+                )
+                need_etouffe_reve = (
+                    len(tree_gains["ETOUFFEMENT"]) < max_events_per_family
+                    and not need_etouffe_4a
+                    and etouffe_reve_after > etouffe_reve_before
+                )
+                cf_candidates: list[tuple[str, Callable[[GameState], bool]]] = []
                 for fam, fn in (
                     ("PARADE", _strip_one_parade),
                     ("ALTERATION", _strip_one_alteration),
                     ("PIEGE", _strip_one_piege),
                 ):
-                    if len(tree_gains[fam]) >= max_events_per_family:
-                        continue
-                    st_cf = st_pre_4b.clone()
-                    if fn(st_cf):
-                        ag_cf = make_agent(agent_kind, bot_seed=bot_seed + 9000)
-                        _complete_from_etape(st_cf, sc, ag_cf, skip_4a=True)
-                        if st_cf.result is not None:
-                            tree_gains[fam].append(
-                                nom_trees - float(st_cf.result.score_final)
-                            )
-                            tri_gains[fam].append(
-                                nom_tri - (1.0 if st_cf.triomphe_snapshot is not None else 0.0)
-                            )
+                    if len(tree_gains[fam]) < max_events_per_family:
+                        cf_candidates.append((fam, fn))
 
-                # Reprendre la partie nominale avec le même reste pour rester cohérent
-                st = st_nom_end
-                break
+                if need_etouffe_4a or need_etouffe_reve or cf_candidates:
+                    # Calculer le score nominal de fin de partie sur un clone sans écraser `st`
+                    st_nom_end = st.clone()
+                    if st_nom_end.result is None:
+                        ag_nom_rest = make_agent(
+                            agent_kind, bot_seed=bot_seed + 9000 + st.tour * 13
+                        )
+                        _engine_play_game(st_nom_end, sc, ag_nom_rest, check_invariants=False)
+                    if st_nom_end.result is not None:
+                        nom_trees = float(st_nom_end.result.score_final)
+                        nom_tri = 1.0 if st_nom_end.triomphe_snapshot is not None else 0.0
+                        cont_seed = bot_seed + 9000 + st.tour * 13
+
+                        if need_etouffe_4a:
+                            st_cf_e = st_pre_4b.clone()
+                            restored = False
+                            for ms_e, mt_e, col_e in pre_4a_on_track:
+                                mach_e = st_cf_e.machine_of(ms_e, mt_e)
+                                if mach_e.track_col == 0 and not mach_e.captive_anaconda:
+                                    bp_e = machine_piece(mach_e.peuple, mt_e)
+                                    if bp_e in st_cf_e.bag:
+                                        st_cf_e.bag.remove(bp_e)
+                                        mach_e.track_col = col_e
+                                        restored = True
+                                        break
+                            if restored:
+                                ag_cf_e = make_agent(agent_kind, bot_seed=cont_seed)
+                                _complete_from_etape(st_cf_e, sc, ag_cf_e, skip_4a=True)
+                                if st_cf_e.result is not None:
+                                    tree_gains["ETOUFFEMENT"].append(
+                                        nom_trees - float(st_cf_e.result.score_final)
+                                    )
+                                    tri_gains["ETOUFFEMENT"].append(
+                                        nom_tri
+                                        - (
+                                            1.0
+                                            if st_cf_e.triomphe_snapshot is not None
+                                            else 0.0
+                                        )
+                                    )
+                        elif need_etouffe_reve:
+                            st_cf_er = st_pre_4b.clone()
+                            if _strip_one_reve_watch(st_cf_er):
+                                ag_cf_er = make_agent(agent_kind, bot_seed=cont_seed)
+                                _complete_from_etape(st_cf_er, sc, ag_cf_er, skip_4a=True)
+                                if st_cf_er.result is not None:
+                                    tree_gains["ETOUFFEMENT"].append(
+                                        nom_trees - float(st_cf_er.result.score_final)
+                                    )
+                                    tri_gains["ETOUFFEMENT"].append(
+                                        nom_tri
+                                        - (
+                                            1.0
+                                            if st_cf_er.triomphe_snapshot is not None
+                                            else 0.0
+                                        )
+                                    )
+
+                        for fam, fn in cf_candidates:
+                            if len(tree_gains[fam]) >= max_events_per_family:
+                                continue
+                            st_cf = st_pre_4b.clone()
+                            if fn(st_cf):
+                                ag_cf = make_agent(agent_kind, bot_seed=cont_seed)
+                                _complete_from_etape(st_cf, sc, ag_cf, skip_4a=True)
+                                if st_cf.result is not None:
+                                    tree_gains[fam].append(
+                                        nom_trees - float(st_cf.result.score_final)
+                                    )
+                                    tri_gains[fam].append(
+                                        nom_tri
+                                        - (
+                                            1.0
+                                            if st_cf.triomphe_snapshot is not None
+                                            else 0.0
+                                        )
+                                    )
+
+                if res_5a is not None or res_5b is not None:
+                    break
 
     out: dict[str, Any] = {}
     for fam in families:
@@ -1017,6 +1091,27 @@ class TilePolicyOverrideAgent:
                 if filtered:
                     return self.inner.choose_wave_action(obs, filtered, wave=wave)
         return self.inner.choose_wave_action(obs, legal_actions, wave=wave)
+
+    def choose_wave2_lock(
+        self,
+        obs: PlayerObservation,
+        chosen_action: Action,
+        legal_actions: tuple[Action, ...],
+    ) -> bool:
+        lock_fn = getattr(self.inner, "choose_wave2_lock", None)
+        if lock_fn is None:
+            return True
+        if self.forbid_build_tile is not None:
+            to = obs.tile(self.forbid_build_tile)
+            if to.status == STATUS_A_CONSTRUIRE:
+                filtered = tuple(
+                    a
+                    for a in legal_actions
+                    if not (a[0] == "TUILE" and str(a[1]) == self.forbid_build_tile)
+                )
+                if filtered:
+                    return bool(lock_fn(obs, chosen_action, filtered))
+        return bool(lock_fn(obs, chosen_action, legal_actions))
 
     def choose_oiseaux_die(
         self,

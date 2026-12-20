@@ -5,6 +5,7 @@ from __future__ import annotations
 from engine.assises import (
     ALL_197_CIRCLES,
     ALL_394_ORIENTED_CIRCLES,
+    ALL_394_STARTS,
     ALL_591_STARTS,
     DIFFICULTIES,
     PEUPLE_ENTITES,
@@ -25,6 +26,7 @@ from engine.assises import (
     active_tiles_for_circle,
     enumerate_197_circles,
     enumerate_394_oriented_circles,
+    enumerate_394_starts,
     enumerate_591_starts,
     is_horaire_circle,
     normalize_peuple,
@@ -142,6 +144,7 @@ from engine.state import (
 __all__ = (
     "ALL_197_CIRCLES",
     "ALL_394_ORIENTED_CIRCLES",
+    "ALL_394_STARTS",
     "ALL_591_STARTS",
     "ALL_TILE_IDS",
     "BOTO_BAG_PIECE",
@@ -240,6 +243,7 @@ __all__ = (
     "enraciner_tuile",
     "enumerate_197_circles",
     "enumerate_394_oriented_circles",
+    "enumerate_394_starts",
     "enumerate_591_starts",
     "glisser_reve",
     "infiltre_piece",

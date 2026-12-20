@@ -110,7 +110,11 @@ def _threatened_parcel_for_machine(
     p = ray.parcelles[pos - 1]
     if p.piege:
         return (0, False)
-    is_crit = (obs.patron_ray == seat) or (pos == dr)
+    is_crit = (
+        (obs.patron_ray == seat)
+        or (pos == 5)
+        or (ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout)
+    )
     return (pos, is_crit)
 
 
@@ -277,6 +281,10 @@ def _build_fast_world_state(
             drawn_by_seat=to.drawn_by_seat,
             anaconda_captive_piece=to.anaconda_captive_piece,
             anaconda_has_piege=to.anaconda_has_piege,
+            vigil_pawn=to.vigil_pawn,
+            lent_mini_to_seat=to.lent_mini_to_seat,
+            lent_mini_in_hand=to.lent_mini_in_hand,
+            lent_mini_loc=to.lent_mini_loc,
         )
         for to in obs.tiles
     }

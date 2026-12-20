@@ -57,7 +57,7 @@ def test_setup_3_difficulties_and_initial_endowments() -> None:
         # Fondations initiales (§1.6)
         assert st.duel_en_reserve is True
         assert st.tambour_en_reserve is True
-        assert st.rayons[1].parcel(3).piege is True and st.reserve_pieges == 1
+        assert st.rayons[1].parcel(min(5, sa + 1)).piege is True and st.reserve_pieges == 1
         assert st.rayons[4].abatteuse.anneaux == 1 and st.reserve_anneaux == 2
         assert st.rayons[5].parcel(sa).insectes == 1 and st.reserve_insectes == 4
         assert audit_invariants(st) == []
@@ -83,7 +83,7 @@ def test_tactics_clock_flipping_order() -> None:
 
 
 def test_movement_verbs_skip_empty_and_covered() -> None:
-    cfg = GameConfig(peuples=("M", "R", "E"), difficulty="DECOUVERTE")
+    cfg = GameConfig(peuples=("M", "R", "E"), difficulty="NORMAL")
     st = GameState(cfg)
     # Raser parcelle 3 et couvrir parcelle 4 avec Matamata
     st.rayons[0].parcel(3).arbres_debout = 0
@@ -133,7 +133,7 @@ def test_bots_compatibility_and_mirror_rotation_invariance() -> None:
         )
         results = [
             play_game(
-                GameState(GameConfig(peuples=p_tup, difficulty=("DECOUVERTE", "NORMAL", "TENDU")[idx % 3])),
+                GameState(GameConfig(peuples=p_tup, difficulty=("NORMAL", "DIFFICILE")[idx % 2])),
                 sc,
                 agent_cls(bot_seed=500 + idx),
                 check_invariants=True,

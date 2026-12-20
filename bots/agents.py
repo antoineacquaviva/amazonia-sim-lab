@@ -194,9 +194,15 @@ def _visible_threat_for_ray(
         seuil = max(1, p.chiffre_grave + tac.mod_seuil)
         cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
         gap = max(0, seuil - cur_def)
-        is_crit = patron_here or (pos == dr)
+        is_crit = (
+            patron_here
+            or (pos == 5)
+            or (ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout)
+        )
         sev = float(
-            (105 if is_crit else 32) + p.arbres_debout * 8 + p.souches * 3
+            (105 if (patron_here or pos == 5) else (78 if is_crit else 32))
+            + p.arbres_debout * 8
+            + p.souches * 3
         )
         if piece.subtype == MACHINE_ABATTEUSE:
             sev += 10.0
@@ -250,7 +256,6 @@ def _expected_hidden_threat_map(
         mach = ray.abatteuse if bp.subtype == MACHINE_ABATTEUSE else ray.bulldozer
         if mach.retiree or mach.anneaux >= 1:
             continue
-        dr = ray.dernier_rempart or 0
         patron_here = obs.patron_ray == rs
         ab_bonus = 5.0 if bp.subtype == MACHINE_ABATTEUSE else 0.0
         for (avance, mod_seuil), cnt in tac_items:
@@ -263,9 +268,12 @@ def _expected_hidden_threat_map(
             gap = max(0, seuil - cur_def)
             if gap == 0:
                 continue
-            is_crit = patron_here or (pos == dr)
+            is_crit = patron_here or (pos == 5)
+            is_last_tree_alert = (
+                ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout
+            )
             base_sev = (
-                (48.0 if is_crit else 14.0)
+                (48.0 if is_crit else (34.0 if is_last_tree_alert else 14.0))
                 + p.arbres_debout * 4.0
                 + p.souches * 1.5
                 + ab_bonus
@@ -691,6 +699,8 @@ class HeuristicParameterizedAgent:
                 if obs.patron_ray == r_seat:
                     score += 22.0
                 if ray.dernier_rempart == rang:
+                    score += 12.0
+                if rang == 5:
                     score += 16.0
                 if ray.abatteuse.pos == rang and not ray.abatteuse.retiree:
                     score += 10.0
@@ -756,11 +766,98 @@ class HeuristicParameterizedAgent:
                     if other_occ == 1:
                         score += 18.0
                     elif other_occ == 0:
-                        score -= 22.0
+                        # Vérifier s'il existe un autre siège encore En réflexion pouvant rejoindre
+                        locked_set = set(obs.wave2_locked_seats)
+                        other_refl_seats = [
+                            s_t
+                            for s_t, _ in obs.tentative_wave2
+                            if s_t != obs.observer_seat and s_t not in locked_set
+                        ]
+                        my_tent_act = next(
+                            (
+                                t_act
+                                for s_t, t_act in obs.tentative_wave2
+                                if s_t == obs.observer_seat
+                            ),
+                            None,
+                        )
+                        i_solo_opened_here = (
+                            my_tent_act is not None
+                            and my_tent_act[0] == "TUILE"
+                            and str(my_tent_act[1]) == tid
+                        )
+                        if i_solo_opened_here and not other_refl_seats:
+                            # Aucun autre allié En réflexion : abandonner ce pion orphelin
+                            score -= 30.0
+                        else:
+                            score -= 22.0
+                    # Anti-oscillation simultanée entre >= 2 ouvertures solo En réflexion
+                    if len(to.occupants) == 0:
+                        locked_set = set(obs.wave2_locked_seats)
+                        by_solo_tid: dict[str, list[int]] = {}
+                        for s_t, t_act in obs.tentative_wave2:
+                            if t_act and t_act[0] == "TUILE":
+                                tid_t = str(t_act[1])
+                                to_t = tile_map.get(tid_t)
+                                if (
+                                    to_t is not None
+                                    and to_t.status == STATUS_A_CONSTRUIRE
+                                    and len(to_t.occupants) == 0
+                                ):
+                                    by_solo_tid.setdefault(tid_t, []).append(s_t)
+                        solo_refl = {
+                            k: v[0]
+                            for k, v in by_solo_tid.items()
+                            if len(v) == 1 and v[0] not in locked_set
+                        }
+                        if len(solo_refl) >= 2:
+                            anchor_tid = min(
+                                solo_refl.keys(),
+                                key=lambda k: (
+                                    UNIVERSAL_RANK[obs.config.peuples[solo_refl[k]]],
+                                    k,
+                                ),
+                            )
+                            if tid == anchor_tid:
+                                score += 50.0
+                            elif tid in solo_refl:
+                                score -= 30.0
         elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
-            # Mécanique commune de Rêve (Glissement / Étouffement) même si neutralisé
+            # Mécanique commune de Rêve (veille frontière col..6 + Glissement) même si neutralisé
             occ_n = len(to.occupants) + (1 if to.tambour else 0)
-            score = 20.0 + (18.0 if occ_n == 1 else 10.0)
+            span_f = float(max(0, 7 - to.reve_col)) / 6.0 if to.reve_col > 0 else 0.0
+            f0, f1 = obs.config.tile_frontier_seats(tid)
+            frontier_mach_in_range = False
+            if to.reve_col > 0:
+                for sd_obs in obs.seat_draws:
+                    dp_obs = sd_obs.revealed_piece
+                    if (
+                        dp_obs is None
+                        or dp_obs.kind != PIECE_KIND_MACHINE
+                        or not sd_obs.dice
+                    ):
+                        continue
+                    ms_obs = obs.config.seat_of(dp_obs.peuple or "")
+                    if ms_obs in (f0, f1) and sd_obs.dice[0] >= to.reve_col:
+                        frontier_mach_in_range = True
+                        break
+                if not frontier_mach_in_range:
+                    for ms_obs in (f0, f1):
+                        r_obs = obs.rayons[ms_obs]
+                        if (
+                            r_obs.abatteuse.track_col >= to.reve_col
+                            or r_obs.bulldozer.track_col >= to.reve_col
+                        ):
+                            frontier_mach_in_range = True
+                            break
+            score = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
+            if frontier_mach_in_range:
+                if occ_n == 1:
+                    score += 18.0
+                elif occ_n == 0 and with_tamb:
+                    score += 22.0
+                elif occ_n == 0:
+                    score += 8.0
             if not to.is_neutralized:
                 score += self._probe_tile_special_value(obs, tid) * 3.0
             if self.etouffeur_bonus > 0.0:
@@ -819,6 +916,60 @@ class HeuristicParameterizedAgent:
             score -= 6.0
 
         return score
+
+    def choose_wave2_lock(
+        self,
+        obs: PlayerObservation,
+        chosen_action: Action,
+        legal_actions: tuple[Action, ...],
+    ) -> bool:
+        """Choix définitif (True) vs En réflexion (False) lors de la pose initiale de Vague 2."""
+        if self.partner_reasoning == 0 or len(legal_actions) <= 1:
+            return True
+        if not any(
+            s != obs.observer_seat and h >= 1 for s, h in enumerate(obs.hands)
+        ):
+            return True
+        if chosen_action[0] == "PASSER":
+            return True
+        if chosen_action[0] == "TUILE":
+            tid = str(chosen_action[1])
+            with_tamb = bool(chosen_action[2])
+            to = obs.tile(tid)
+            td = CATALOG_30_TILES[tid]
+            if (
+                to.status == STATUS_A_CONSTRUIRE
+                and len(to.occupants) == 1
+                and td.gouverneur == obs.observer_peuple
+            ):
+                return True
+            return bool(
+                td.famille == FAMILLE_REVE and to.free_places == 2 and with_tamb
+            )
+        # Action FORET
+        r_seat, rang, with_duel = (
+            int(chosen_action[1]),
+            int(chosen_action[2]),
+            bool(chosen_action[3]),
+        )
+        ray = obs.rayons[r_seat]
+        sev, t_rang, gap = _visible_threat_for_ray(
+            obs, ray, blind_own_draw=self.blind_own_draw
+        )
+        is_crit = (
+            obs.patron_ray == r_seat
+            or rang == 5
+            or (
+                ray.total_arbres > 0
+                and ray.total_arbres == ray.parcelles[rang - 1].arbres_debout
+            )
+        )
+        return bool(
+            sev > 0.0
+            and rang == t_rang
+            and is_crit
+            and (gap == 1 or (gap == 2 and with_duel))
+        )
 
     def choose_wave_action(
         self,
@@ -906,7 +1057,6 @@ class HeuristicParameterizedAgent:
                 if piece.subtype == MACHINE_ABATTEUSE
                 else ray.bulldozer
             )
-            dr = ray.dernier_rempart or 0
             tent_bonus: dict[int, int] = {}
             if obs.tentative_wave2:
                 for _st, t_act in obs.tentative_wave2:
@@ -933,9 +1083,14 @@ class HeuristicParameterizedAgent:
                 )
                 if cur_def >= seuil:
                     return (-5.0, -d)
-                is_crit = (obs.patron_ray == t_seat) or (pos == dr)
-                cost = (100.0 if is_crit else 20.0) + p.arbres_debout * 4.0 + p.souches
-                if pos == dr:
+                is_crit = (obs.patron_ray == t_seat) or (pos == 5)
+                is_last = ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout
+                cost = (
+                    (100.0 if is_crit else (70.0 if is_last else 20.0))
+                    + p.arbres_debout * 4.0
+                    + p.souches
+                )
+                if pos == 5:
                     cost += 20.0
                 return (cost, -d)
 

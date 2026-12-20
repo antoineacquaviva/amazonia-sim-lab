@@ -94,7 +94,7 @@ def verify_sealed_etape4_docs() -> None:
 def verify_v1_catalog_and_studio_bundle() -> None:
     from engine import (
         ALL_197_CIRCLES,
-        ALL_591_STARTS,
+        ALL_394_STARTS,
         ALL_TILE_IDS,
         CATALOG_30_TILES,
         FRONTIER_DEFS,
@@ -113,8 +113,8 @@ def verify_v1_catalog_and_studio_bundle() -> None:
         raise RuntimeError("Ordre universel désaligné dans tiles_v1_0_rc1.json")
     if len(CATALOG_30_TILES) != 30 or len(FRONTIER_DEFS) != 15:
         raise RuntimeError("Attendu 30 tuiles et 15 frontières dans tiles_v1_0_rc1.json")
-    if len(ALL_197_CIRCLES) != 197 or len(ALL_591_STARTS) != 591:
-        raise RuntimeError("Attendu 197 cercles et 591 départs")
+    if len(ALL_197_CIRCLES) != 197 or len(ALL_394_STARTS) != 394:
+        raise RuntimeError("Attendu 197 cercles et 394 départs")
     freq = Counter(tid for c in ALL_197_CIRCLES for tid in c.active_tiles)
     if any(freq[tid] != 64 for tid in ALL_TILE_IDS):
         raise RuntimeError("Chaque tuile doit apparaître dans exactement 64 cercles")
