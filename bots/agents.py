@@ -1,18 +1,36 @@
-"""Agents compatibles v1.0-rc1 S1 (100 % stdlib PyPy/CPython, zéro heuristique spécifique aux tuiles)."""
+"""Famille B (HeuristicParameterizedAgent) et bots aléatoires 100 % stdlib (zéro code par tuile)."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any
 
+from bots.beliefs import _build_fast_world_state, deduce_unseen_pieces
+from bots.valuation import (
+    DEFAULT_WEIGHTS,
+    ObjectiveMode,
+    ValueWeights,
+    evaluate_post_turn_state,
+    evaluate_state,
+)
 from engine.assises import (
-    PEUPLE_INSECTES,
+    PEUPLE_HUMAINS,
     PEUPLE_MAMMIFERES,
-    PEUPLE_REPTILES,
     UNIVERSAL_RANK,
 )
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
-from engine.core import Action
+from engine.core import (
+    Action,
+    apply_accalmie_action,
+    apply_concertation_choice,
+    query_concertation_decision,
+    reconstruct_open_state,
+    resolve_wave_simultaneous,
+    run_step4a_engagement,
+    run_step4b_assaut,
+)
+from engine.regles import check_triomphe_outcome, compute_final_scoring
 from engine.rng import (
     MACHINE_ABATTEUSE,
     PIECE_KIND_MACHINE,
@@ -22,63 +40,154 @@ from engine.rng import (
 from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
-    STATUS_EN_REPOUSSE,
     GameState,
     PlayerObservation,
     RayonObs,
     TileObs,
 )
 
-AGENT_KINDS: tuple[str, ...] = (
-    "B0_HASARD",
-    "B0_UNIFORME",
-    "B0_FAMILLES",
-    "B1_MYOPE",
-    "B1_5_OCCASIONNEL",
-    "B2_BONNE_MUET",
-    "B3_EXCELLENTE_MUET",
-    "B4_EXCELLENTE_OUVERT",
-    "C4_ATTENTIF_OUVERT",
-)
+# --- Helpers canoniques & calcul analytique des menaces ---
 
 
-def _visible_threat_for_ray(obs: PlayerObservation, ray: RayonObs) -> tuple[int, int, int]:
-    """Score (sévérité_par_défenseur_absent, parcelle_cible, défaut) basé UNIQUEMENT sur obs."""
+def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, ...]:
+    """Clé canonique 100 % invariante par permutation/rotation des sièges."""
+    if not isinstance(choice, tuple) or not choice:
+        return ("RAW", str(choice))
+    first = choice[0]
+    if isinstance(first, str) and first.startswith("#"):
+        return ("ORDER", tuple(str(x) for x in choice))
+    kind = str(first)
+    if kind == "FORET":
+        return (
+            "FORET",
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            int(choice[2]),
+            1 if choice[3] else 0,
+        )
+    if kind == "TUILE":
+        return ("TUILE", str(choice[1]), 1 if choice[2] else 0)
+    if kind == "ENRACINER":
+        return (
+            "ENRACINER",
+            str(choice[1]),
+            str(choice[2]),
+            UNIVERSAL_RANK[peuples[int(choice[3])]] if str(choice[2]) == "FORET" else -1,
+            int(choice[4]),
+        )
+    if kind == "INFILTRER":
+        return ("INFILTRER", UNIVERSAL_RANK[peuples[int(choice[1])]], int(choice[2]))
+    if kind == "TENDRE_PIEGE":
+        src = choice[3]
+        src_k = (
+            (-1, -1)
+            if src == "RESERVE"
+            else (UNIVERSAL_RANK[peuples[int(src[0])]], int(src[1]))
+        )
+        return (
+            "TENDRE_PIEGE",
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            int(choice[2]),
+            src_k,
+            UNIVERSAL_RANK[peuples[int(choice[4])]],
+            int(choice[5]),
+        )
+    if kind in ("PASSER", "ARRETER", "SOURCE_RESERVE"):
+        return (kind,)
+    if kind == "COL":
+        return ("COL", int(choice[1]))
+    if kind in ("CHOISIR", "BATIR", "ARA_REVE", "GLISSER"):
+        return (kind, str(choice[1]))
+    if kind == "TRANSFERER":
+        return ("TRANSFERER", UNIVERSAL_RANK[peuples[int(choice[1])]], str(choice[2]))
+    if kind in (
+        "PARCELLE",
+        "ACTIVISTE_RESERVE",
+        "IGUANE_DEPLOYER",
+        "MATAMATA_COUVRIR",
+        "ARA_FORET",
+        "TAMANOIR_POS",
+        "TEJU_POS",
+        "SOURCE_FORET",
+        "COLIBRI_RESERVE",
+    ):
+        return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], int(choice[2]))
+    if kind in ("ACTIVISTE_DEPLACER", "COLIBRI_DEPLACER"):
+        return (
+            kind,
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            int(choice[2]),
+            UNIVERSAL_RANK[peuples[int(choice[3])]],
+            int(choice[4]),
+        )
+    if kind in ("ETOUFFER", "IGUANE_RECULER", "BIVOUAC_ETOUFFER", "JARDINS_ALTERER"):
+        return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], str(choice[2]))
+    if kind == "ANACONDA_CAPTURER":
+        src = choice[1]
+        src_k = (
+            (-1, -1)
+            if src == "RESERVE"
+            else (UNIVERSAL_RANK[peuples[int(src[0])]], int(src[1]))
+        )
+        return (
+            "ANACONDA_CAPTURER",
+            src_k,
+            UNIVERSAL_RANK[peuples[int(choice[2])]],
+            str(choice[3]),
+        )
+    return (kind, tuple(str(x) for x in choice[1:]))
+
+
+def _action_tie_key(obs: PlayerObservation, act: Action) -> tuple[Any, ...]:
+    return _canonical_choice_key(obs.config.peuples, act)
+
+
+def _advance_obs_pos(ray: RayonObs, start_pos: int, avance: int) -> int:
+    dr = ray.dernier_rempart or 0
+    pos = start_pos
+    parcelles = ray.parcelles
+    for _ in range(max(0, avance)):
+        nxt = 0
+        for r in range(pos + 1, 6):
+            p = parcelles[r - 1]
+            if (p.arbres_debout + p.souches) >= 1 and not p.matamata_couvre:
+                nxt = r
+                break
+        if nxt == 0 or (dr and nxt > dr):
+            break
+        pos = nxt
+    return pos
+
+
+def _visible_threat_for_ray(
+    obs: PlayerObservation,
+    ray: RayonObs,
+    *,
+    blind_own_draw: bool = False,
+) -> tuple[float, int, int]:
+    """Score (sévérité, parcelle_cible, défaut_defense) basé uniquement sur les tirages visibles."""
     if ray.est_rase:
-        return (0, 0, 0)
+        return (0.0, 0, 0)
     dr = ray.dernier_rempart or 0
     patron_here = obs.patron_ray == ray.seat
-    best_sev = 0
+    best_sev = 0.0
     best_rang = dr
     best_def_gap = 0
 
     for sd in obs.seat_draws:
+        if blind_own_draw and sd.seat == obs.observer_seat and not sd.is_public:
+            continue
         piece = sd.revealed_piece
         if piece is None or piece.kind != PIECE_KIND_MACHINE:
             continue
-        if piece.peuple != ray.peuple:
-            continue
-        if not sd.dice:
+        if piece.peuple != ray.peuple or not sd.dice:
             continue
         mach = ray.abatteuse if piece.subtype == MACHINE_ABATTEUSE else ray.bulldozer
         if mach.retiree or mach.anneaux >= 1:
             continue
-        # Utiliser le dé conservé si connu (ou le plus menaçant si Oiseaux visible sous Tisseur)
+        # Prendre le dé conservé si connu, ou le plus menaçant sous visibilité publique
         col = sd.dice[0]
         tac = obs.tactic_at(col)
-        pos = mach.pos
-        for _ in range(tac.avance):
-            nxt = next(
-                (
-                    r
-                    for r in range(pos + 1, 6)
-                    if ray.parcelles[r - 1].est_boisee_non_couverte
-                ),
-                None,
-            )
-            if nxt is None or (dr and nxt > dr):
-                break
-            pos = nxt
+        pos = _advance_obs_pos(ray, mach.pos, tac.avance)
         p = ray.parcelles[pos - 1]
         if p.piege:
             continue
@@ -86,17 +195,136 @@ def _visible_threat_for_ray(obs: PlayerObservation, ray: RayonObs) -> tuple[int,
         cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
         gap = max(0, seuil - cur_def)
         is_crit = patron_here or (pos == dr)
-        sev = (100 if is_crit else 30) + p.arbres_debout * 8 + p.souches * 3
+        sev = float(
+            (105 if is_crit else 32) + p.arbres_debout * 8 + p.souches * 3
+        )
         if piece.subtype == MACHINE_ABATTEUSE:
-            sev += 10
+            sev += 10.0
         if gap == 0:
-            sev = sev // 5
+            sev *= 0.18
         if sev > best_sev:
             best_sev = sev
             best_rang = pos
             best_def_gap = gap
 
     return (best_sev, best_rang, best_def_gap)
+
+
+def _expected_hidden_threat_map(
+    obs: PlayerObservation,
+    *,
+    partner_reasoning: int,
+    wave: int,
+) -> dict[tuple[int, int], float]:
+    """Espérance analytique des menaces adverses cachées sur (seat, rang)."""
+    out: dict[tuple[int, int], float] = {}
+    cfg = obs.config
+    n_secret = sum(
+        1
+        for sd in obs.seat_draws
+        if sd.seat != obs.observer_seat and not sd.is_public and sd.has_secret_draw
+    )
+    if n_secret == 0:
+        return out
+    u_secret, _ = deduce_unseen_pieces(obs)
+    if not u_secret:
+        return out
+    p_drawn = min(1.0, float(n_secret) / float(len(u_secret)))
+    per_col_w = p_drawn / 6.0
+    tac_counts: dict[tuple[int, int], int] = {}
+    for tac in obs.tactics:
+        tk = (tac.avance, tac.mod_seuil)
+        tac_counts[tk] = tac_counts.get(tk, 0) + 1
+    tac_items = tuple(tac_counts.items())
+
+    # En Vague 2 (partner_reasoning >= 1), réduire le poids sur les cibles déjà défendues en Vague 1
+    for bp in u_secret:
+        if bp.kind != PIECE_KIND_MACHINE or bp.peuple is None or bp.subtype is None:
+            continue
+        rs = cfg.seat_of(bp.peuple)
+        if rs is None:
+            continue
+        ray = obs.rayons[rs]
+        if ray.est_rase:
+            continue
+        mach = ray.abatteuse if bp.subtype == MACHINE_ABATTEUSE else ray.bulldozer
+        if mach.retiree or mach.anneaux >= 1:
+            continue
+        dr = ray.dernier_rempart or 0
+        patron_here = obs.patron_ray == rs
+        ab_bonus = 5.0 if bp.subtype == MACHINE_ABATTEUSE else 0.0
+        for (avance, mod_seuil), cnt in tac_items:
+            pos = _advance_obs_pos(ray, mach.pos, avance)
+            p = ray.parcelles[pos - 1]
+            if p.piege:
+                continue
+            seuil = max(1, p.chiffre_grave + mod_seuil)
+            cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+            gap = max(0, seuil - cur_def)
+            if gap == 0:
+                continue
+            is_crit = patron_here or (pos == dr)
+            base_sev = (
+                (48.0 if is_crit else 14.0)
+                + p.arbres_debout * 4.0
+                + p.souches * 1.5
+                + ab_bonus
+            )
+            mult = 1.0
+            if wave == 2 and partner_reasoning >= 1 and p.defenseurs:
+                # Signal implicite de Vague 1 : un partenaire s'est déjà placé ici
+                mult = 1.35 if gap == 1 else 1.15
+            elif wave == 2 and partner_reasoning >= 2 and cur_def >= seuil:
+                mult = 0.0
+            out[(rs, pos)] = out.get((rs, pos), 0.0) + (per_col_w * cnt) * base_sev * mult
+    return out
+
+
+class _FastGreedyConcertation:
+    """Mini-politique déterministe rapide utilisée uniquement pour sonder une tuile via le moteur."""
+
+    def choose_wave_action(
+        self, obs: PlayerObservation, legal_actions: tuple[Action, ...], *, wave: int
+    ) -> Action:
+        _ = (obs, wave)
+        return legal_actions[0]
+
+    def choose_oiseaux_die(
+        self, obs: PlayerObservation, piece: BagPiece, dice: tuple[int, int]
+    ) -> int:
+        _ = (obs, piece, dice)
+        return 0
+
+    def choose_order(
+        self, obs: PlayerObservation, context: str, items: tuple[str, ...]
+    ) -> tuple[str, ...]:
+        _ = (obs, context)
+        return tuple(sorted(items))
+
+    def choose_option(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        tile_id: str,
+        options: tuple[Action, ...],
+    ) -> Action:
+        _ = (obs, context, tile_id)
+        if len(options) == 1:
+            return options[0]
+        non_pass = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
+        return non_pass[0] if non_pass else options[0]
+
+    def choose_accalmie_action(
+        self, obs: PlayerObservation, legal_actions: tuple[Action, ...]
+    ) -> Action:
+        _ = (obs, legal_actions)
+        return ("PASSER",)
+
+
+_PROBE_AGENT = _FastGreedyConcertation()
+
+
+# --- Bots aléatoires de référence ---
 
 
 class UniformRandomAgent:
@@ -159,7 +387,7 @@ class UniformRandomAgent:
 
 
 class FamilyRandomAgent(UniformRandomAgent):
-    """Bot aléatoire légal uniforme par famille d'action (`action[0]`), puis uniforme dans la famille."""
+    """Bot aléatoire légal uniforme par famille d'action, puis uniforme dans la famille."""
 
     def _pick_by_family(
         self, obs: PlayerObservation, options: Sequence[Action]
@@ -200,14 +428,195 @@ class FamilyRandomAgent(UniformRandomAgent):
         return self._pick_by_family(obs, legal_actions)
 
 
-class AttentiveCoreAgent:
-    """Agent agnostique des tuiles v1.0-rc1 : lit uniquement PlayerObservation (zéro fuite)."""
+# --- Famille B : HeuristicParameterizedAgent (4 curseurs continus, 0 code par tuile) ---
 
-    def __init__(self, bot_seed: int = 0) -> None:
+
+class HeuristicParameterizedAgent:
+    """Famille B : heuristique analytique paramétrée par 4 curseurs et mode d'objectif."""
+
+    def __init__(
+        self,
+        bot_seed: int = 0,
+        *,
+        horizon: int = 5,
+        partner_reasoning: int = 2,
+        temperature: float = 0.0,
+        tile_knowledge: float = 1.0,
+        objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
+        weights: ValueWeights = DEFAULT_WEIGHTS,
+        target_ratio: float = 0.65,
+        blind_own_draw: bool = False,
+        egoiste_only_local: bool = False,
+        forbid_build: bool = False,
+        sacrifice_weakest_ray: bool = False,
+        tile_build_bonus: float = 0.0,
+        forest_bonus: float = 0.0,
+        sprint_mode: bool = False,
+        sabotage_bonus: float = 0.0,
+        control_bonus: float = 0.0,
+        etouffeur_bonus: float = 0.0,
+        jardinier_bonus: float = 0.0,
+        _skip_hidden_map: bool = False,
+    ) -> None:
         self.rng = BotRng(bot_seed)
+        self.horizon = max(0, min(7, int(horizon)))
+        self.partner_reasoning = max(0, min(2, int(partner_reasoning)))
+        self.temperature = max(0.0, float(temperature))
+        self.tile_knowledge = max(0.0, min(1.0, float(tile_knowledge)))
+        self.objective = objective
+        self.weights = weights
+        self.target_ratio = float(target_ratio)
+        self.blind_own_draw = bool(blind_own_draw)
+        self.egoiste_only_local = bool(egoiste_only_local)
+        self.forbid_build = bool(forbid_build)
+        self.sacrifice_weakest_ray = bool(sacrifice_weakest_ray)
+        self.tile_build_bonus = float(tile_build_bonus)
+        self.forest_bonus = float(forest_bonus)
+        self.sprint_mode = bool(sprint_mode)
+        self.sabotage_bonus = float(sabotage_bonus)
+        self.control_bonus = float(control_bonus)
+        self.etouffeur_bonus = float(etouffeur_bonus)
+        self.jardinier_bonus = float(jardinier_bonus)
+        self._skip_hidden_map = bool(_skip_hidden_map)
+        self._tile_probe_cache: dict[tuple[int, int, str, str], float] = {}
 
-    def _tie(self, obs: PlayerObservation) -> float:
-        return self.rng.random(obs.observer_peuple)
+    def _select_scored(
+        self,
+        obs: PlayerObservation,
+        scored: list[tuple[Action, float]],
+    ) -> Action:
+        if len(scored) == 1:
+            return scored[0][0]
+        if self.temperature <= 0.0:
+            max_sc = max(sc for _, sc in scored)
+            ties = [act for act, sc in scored if abs(sc - max_sc) <= 1e-12]
+            if len(ties) == 1:
+                return ties[0]
+            return min(ties, key=lambda act: _action_tie_key(obs, act))
+        # Tri canonique indépendant du numéro de siège (garantit symétrie 0.000)
+        ordered = sorted(
+            scored,
+            key=lambda item: _action_tie_key(obs, item[0]),
+        )
+
+        max_s = max(sc for _, sc in ordered)
+        inv_t = 1.0 / max(1e-6, self.temperature)
+        exps = [math.exp(max(-40.0, (sc - max_s) * inv_t)) for _, sc in ordered]
+        tot = sum(exps)
+        if tot <= 0.0:
+            return ordered[0][0]
+        u = self.rng.random(obs.observer_peuple) * tot
+        acc = 0.0
+        for (act, _), e in zip(ordered, exps, strict=True):
+            acc += e
+            if u <= acc:
+                return act
+        return ordered[-1][0]
+
+    def _probe_tile_special_value(
+        self, obs: PlayerObservation, tile_id: str
+    ) -> float:
+        """Sonde marginale générique (sans dictionnaire par carte) du pouvoir spécial d'une tuile."""
+        to = obs.tile(tile_id)
+        if to.is_neutralized or self.tile_knowledge <= 0.0:
+            return 0.0
+        key = (obs.tour, obs.wave, obs.etape, tile_id)
+        cached = self._tile_probe_cache.get(key)
+        if cached is not None:
+            return cached
+
+        td = CATALOG_30_TILES[tile_id]
+        val = 0.0
+        if td.is_voluntary_gardien and to.status == STATUS_ACTIF:
+            f0, f1 = obs.config.tile_frontier_seats(tile_id)
+            has_visible_frontier = False
+            for sd_obs in obs.seat_draws:
+                dp_obs = sd_obs.revealed_piece
+                if (
+                    dp_obs is None
+                    or dp_obs.kind != PIECE_KIND_MACHINE
+                    or not sd_obs.dice
+                ):
+                    continue
+                ms_obs = obs.config.seat_of(dp_obs.peuple or "")
+                if ms_obs in (f0, f1):
+                    has_visible_frontier = True
+                    break
+            has_any_on_track = any(
+                r.abatteuse.track_col > 0 or r.bulldozer.track_col > 0
+                for r in obs.rayons
+            )
+            if not has_visible_frontier and not has_any_on_track:
+                if self.horizon >= 1 and obs.tour <= 6:
+                    val = 0.55 if td.bag_piece is not None else 0.45
+                else:
+                    val = 0.0
+                scaled = val * self.tile_knowledge
+                self._tile_probe_cache[key] = scaled
+                return scaled
+
+            # Construire un état représentatif rapide à partir des seules infos connues
+            u_secret, u_bag = deduce_unseen_pieces(obs)
+            base_st = _build_fast_world_state(obs, {}, list(u_secret) + list(u_bag))
+            base_st.paravents_ouverts = True
+            # S'assurer que la tuile a un effet visible si des machines sont sur sa frontière
+            has_threat_on_frontier = False
+            for sd in base_st.seat_draws:
+                dp = sd.drawn_piece
+                if dp is None or dp.kind != PIECE_KIND_MACHINE or not sd.dice:
+                    continue
+                ms = obs.config.seat_of(dp.peuple or "")
+                if ms in (f0, f1):
+                    col = sd.dice[0]
+                    base_st.machine_of(ms, dp.subtype or "").track_col = col
+                    has_threat_on_frontier = True
+
+            # Comparer 4.A -> 4.B avec un occupant sur la tuile vs sans occupant
+            st_off = base_st.clone_fast()
+            run_step4a_engagement(st_off, _PROBE_AGENT)
+            run_step4b_assaut(st_off)
+            v_off = evaluate_state(
+                st_off, self.objective, self.weights, self.target_ratio
+            )
+
+            st_on = base_st.clone_fast()
+            st_on.tiles[tile_id].occupants.append(obs.observer_seat)
+            run_step4a_engagement(st_on, _PROBE_AGENT)
+            run_step4b_assaut(st_on)
+            v_on = evaluate_state(
+                st_on, self.objective, self.weights, self.target_ratio
+            )
+            delta = max(0.0, v_on - v_off)
+            # Potentiel générique pour un Gardien volontaire non neutralisé même hors menace visible
+            if delta > 0.0:
+                val = delta
+            elif has_threat_on_frontier:
+                val = 0.8
+            elif self.horizon >= 1 and obs.tour <= 6:
+                val = 0.55 if td.bag_piece is not None else 0.4
+        elif td.famille == FAMILLE_NID:
+            # Sonde générique : valeur de pouvoir spécial si non neutralisé
+            val = 0.9 if obs.tour <= 5 else 0.35
+        elif td.famille == FAMILLE_REVE:
+            val = 0.7 if obs.tour <= 5 else 0.3
+        elif td.is_reflex_gardien:
+            val = 0.65 if obs.tour <= 5 else 0.25
+
+        scaled = val * self.tile_knowledge
+        self._tile_probe_cache[key] = scaled
+        return scaled
+
+    def _weakest_ray_seat(self, obs: PlayerObservation) -> int:
+        best_seat = obs.observer_seat
+        best_key = (999, 999)
+        for r in obs.rayons:
+            if r.est_rase:
+                continue
+            k = (r.total_arbres, UNIVERSAL_RANK[r.peuple])
+            if k < best_key:
+                best_key = k
+                best_seat = r.seat
+        return best_seat
 
     def _score_wave_action(
         self,
@@ -215,32 +624,55 @@ class AttentiveCoreAgent:
         act: Action,
         *,
         wave: int,
-        ray_threats: tuple[tuple[int, int, int], ...] | None = None,
-        tile_map: dict[str, TileObs] | None = None,
+        ray_threats: tuple[tuple[float, int, int], ...],
+        hidden_threats: dict[tuple[int, int], float],
+        tile_map: dict[str, TileObs],
+        humains_seat: int | None,
+        weakest_seat: int | None,
     ) -> float:
         if act[0] == "PASSER":
             return -1e9
+
+        hor_f = min(1.0, float(self.horizon) / 5.0)
+        rem_turns = max(0, 7 - obs.tour)
+        build_f = hor_f * (1.0 if rem_turns >= 2 else 0.45)
+
         if act[0] == "FORET":
             _, r_seat_raw, rang_raw, with_duel_raw = act
-            r_seat, rang, with_duel = int(r_seat_raw), int(rang_raw), bool(with_duel_raw)
+            r_seat, rang, with_duel = (
+                int(r_seat_raw),
+                int(rang_raw),
+                bool(with_duel_raw),
+            )
             ray = obs.rayons[r_seat]
             p = ray.parcelles[rang - 1]
-            sev, t_rang, gap = (
-                ray_threats[r_seat]
-                if ray_threats is not None
-                else _visible_threat_for_ray(obs, ray)
-            )
-            score = 0.0
-            if sev > 0 and rang == t_rang:
-                score += float(sev)
-                if gap == 1:
-                    score += 35.0
-                elif gap == 2 and with_duel:
-                    score += 40.0
-                elif gap >= 2:
-                    score += 15.0
+            sev, t_rang, gap = ray_threats[r_seat]
+            h_sev = hidden_threats.get((r_seat, rang), 0.0)
+            score = self.forest_bonus
+
+            if self.egoiste_only_local and r_seat != obs.observer_seat:
+                score -= 25.0
+            if self.sacrifice_weakest_ray and r_seat == weakest_seat:
+                score -= 60.0
+
+            if sev > 0.0 and rang == t_rang:
+                max_team_add = sum(obs.hands) + (1 if obs.duel_en_reserve else 0)
+                if gap > max_team_add:
+                    score += 4.0
+                else:
+                    score += sev
+                    if gap == 1:
+                        score += 36.0
+                    elif gap == 2 and with_duel:
+                        score += 42.0
+                    elif gap == 2:
+                        score += 8.0
+                    elif gap >= 3:
+                        score += 4.0
+                if self.partner_reasoning >= 2 and wave == 2 and gap == 0:
+                    score -= 18.0
             else:
-                # Protection générique de base (Dernier Rempart / Patron / Abatteuse)
+                score += h_sev
                 if obs.patron_ray == r_seat:
                     score += 22.0
                 if ray.dernier_rempart == rang:
@@ -248,37 +680,91 @@ class AttentiveCoreAgent:
                 if ray.abatteuse.pos == rang and not ray.abatteuse.retiree:
                     score += 10.0
                 score += p.arbres_debout * 2.5 + p.souches * 0.5
+                if p.insectes > 0 and self.jardinier_bonus > 0.0:
+                    score += self.jardinier_bonus * 0.5
+
             if with_duel:
-                # Préserver le Duel si le combat n'est pas critique
-                score += 6.0 if (sev > 0 and rang == t_rang and gap >= 2) else -10.0
-            # Légère préférence pour son propre rayon en vague 1
+                max_team_add = sum(obs.hands) + (1 if obs.duel_en_reserve else 0)
+                score += (
+                    6.0
+                    if (
+                        sev > 0.0
+                        and rang == t_rang
+                        and gap == 2
+                        and gap <= max_team_add
+                    )
+                    else -10.0
+                )
             if wave == 1 and r_seat == obs.observer_seat:
                 score += 4.0
-            return score + 1e-4 * self._tie(obs)
+            return score
 
         # Action ("TUILE", tid, with_tambour)
         _, tid_raw, with_tamb_raw = act
         tid = str(tid_raw)
         with_tamb = bool(with_tamb_raw)
-        to = tile_map[tid] if tile_map is not None else obs.tile(tid)
+        to = tile_map[tid]
         td = CATALOG_30_TILES[tid]
-        score = 18.0
+
+        if self.forbid_build and to.status == STATUS_A_CONSTRUIRE:
+            return -50.0
+
+        score = 8.0 + self.tile_build_bonus * 0.4
         if to.status == STATUS_A_CONSTRUIRE:
-            if len(to.occupants) == 1:
-                score += 26.0  # Compléter une construction
+            if self.horizon == 0 and not self.sprint_mode:
+                score = 4.0
             else:
-                score += 12.0 if obs.tour <= 3 else 4.0
+                base_c = (28.0 if len(to.occupants) == 1 else 14.0) * (
+                    0.5 + 0.5 * build_f
+                )
+                spec = 0.0 if to.is_neutralized else self._probe_tile_special_value(obs, tid)
+                score = 18.0 + base_c + spec * 4.0 + self.tile_build_bonus
+                if self.sprint_mode:
+                    score += 22.0 if td.famille in (FAMILLE_GARDIEN, FAMILLE_REVE) else 6.0
+                if self.jardinier_bonus > 0.0 and td.famille == FAMILLE_NID:
+                    score += self.jardinier_bonus
+                if self.sabotage_bonus > 0.0 and td.bag_piece is not None:
+                    score += self.sabotage_bonus
+                if self.partner_reasoning >= 1 and wave == 2 and len(to.occupants) == 1:
+                    score += 6.0
         elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
-            # Défense générique d'un Rêve sur la piste
-            if len(to.occupants) == 1:
-                score += 20.0
-            else:
-                score += 10.0
+            # Mécanique commune de Rêve (Glissement / Étouffement) même si neutralisé
+            occ_n = len(to.occupants) + (1 if to.tambour else 0)
+            score = 20.0 + (18.0 if occ_n == 1 else 10.0)
+            if not to.is_neutralized:
+                score += self._probe_tile_special_value(obs, tid) * 3.0
+            if self.etouffeur_bonus > 0.0:
+                score += self.etouffeur_bonus
+            if self.sprint_mode:
+                score += 14.0
         elif td.famille == FAMILLE_GARDIEN and to.status == STATUS_ACTIF:
-            score += 14.0
+            if to.is_neutralized:
+                # Support neutre : aucun pouvoir spécial en 4.A.3 -> ne pas y gaspiller de Défenseur
+                score = -15.0
+            else:
+                probe_v = self._probe_tile_special_value(obs, tid)
+                score = 14.0 + probe_v * 32.0
+                if td.bag_piece is not None and self.sabotage_bonus > 0.0:
+                    score += self.sabotage_bonus
+                if self.control_bonus > 0.0:
+                    score += self.control_bonus * 0.6
+
         if with_tamb:
-            score += 8.0 if (to.status == STATUS_ACTIF and obs.tour <= 5) else 2.0
-        return score + 1e-4 * self._tie(obs)
+            score += 9.0 if (to.status == STATUS_ACTIF and obs.tour <= 5) else 2.5
+
+        # Coopération Tambour (partner_reasoning >= 1) : ne pas évincer le Tambour des Humains
+        if (
+            self.partner_reasoning >= 1
+            and td.famille == FAMILLE_REVE
+            and to.free_places == 2
+            and obs.tambour_en_reserve
+            and obs.observer_peuple != PEUPLE_HUMAINS
+            and humains_seat is not None
+            and obs.hands[humains_seat] >= 1
+        ):
+            score -= 6.0
+
+        return score
 
     def choose_wave_action(
         self,
@@ -289,33 +775,39 @@ class AttentiveCoreAgent:
     ) -> Action:
         if len(legal_actions) == 1:
             return legal_actions[0]
-        ray_threats = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
-        tile_map = {t.tile_id: t for t in obs.tiles}
-        # Clé secondaire canonique sans dépendance à l'indice de siège
-        best_act = legal_actions[0]
-        best_key: tuple[float, tuple[Any, ...]] | None = None
-        for act in legal_actions:
-            sc = self._score_wave_action(
-                obs, act, wave=wave, ray_threats=ray_threats, tile_map=tile_map
+        ray_threats = tuple(
+            _visible_threat_for_ray(obs, r, blind_own_draw=self.blind_own_draw)
+            for r in obs.rayons
+        )
+        hidden_threats = (
+            _expected_hidden_threat_map(
+                obs, partner_reasoning=self.partner_reasoning, wave=wave
             )
-            if act[0] == "FORET":
-                tie_k: tuple[Any, ...] = (
-                    "FORET",
-                    UNIVERSAL_RANK[obs.config.peuples[int(act[1])]],
-                    int(act[2]),
-                    1 if act[3] else 0,
-                )
-            elif act[0] == "TUILE":
-                tie_k = ("TUILE", str(act[1]), 1 if act[2] else 0)
-            else:
-                tie_k = ("PASSER",)
-            key = (sc, tie_k)
-            if best_key is None or key[0] > best_key[0] or (
-                key[0] == best_key[0] and key[1] < best_key[1]
-            ):
-                best_key = key
-                best_act = act
-        return best_act
+            if (self.horizon >= 1 and not self._skip_hidden_map)
+            else {}
+        )
+        tile_map = {t.tile_id: t for t in obs.tiles}
+        humains_seat = obs.config.seat_of(PEUPLE_HUMAINS)
+        weakest_seat = (
+            self._weakest_ray_seat(obs) if self.sacrifice_weakest_ray else None
+        )
+        scored = [
+            (
+                act,
+                self._score_wave_action(
+                    obs,
+                    act,
+                    wave=wave,
+                    ray_threats=ray_threats,
+                    hidden_threats=hidden_threats,
+                    tile_map=tile_map,
+                    humains_seat=humains_seat,
+                    weakest_seat=weakest_seat,
+                ),
+            )
+            for act in legal_actions
+        ]
+        return self._select_scored(obs, scored)
 
     def choose_oiseaux_die(
         self,
@@ -323,13 +815,48 @@ class AttentiveCoreAgent:
         piece: BagPiece,
         dice: tuple[int, int],
     ) -> int:
-        # Préférer la tactique la plus douce (SUR_PLACE > DEVANT > AU_LOIN), sans règle de tuile
+        if dice[0] == dice[1]:
+            return 0
         target_peuple = piece.peuple
         if target_peuple is None:
             return 0
         t_seat = obs.config.seat_of(target_peuple)
         if t_seat is not None and obs.rayons[t_seat].est_rase:
             return 0
+        if self.blind_own_draw:
+            return 0
+        # Évaluation analytique directe de la dangerosité de chaque dé
+        if t_seat is not None:
+            ray = obs.rayons[t_seat]
+            mach = (
+                ray.abatteuse
+                if piece.subtype == MACHINE_ABATTEUSE
+                else ray.bulldozer
+            )
+            dr = ray.dernier_rempart or 0
+
+            def _die_cost(d: int) -> tuple[float, int]:
+                if mach.retiree or mach.anneaux >= 1:
+                    return (0.0, -d)
+                tac = obs.tactic_at(d)
+                pos = _advance_obs_pos(ray, mach.pos, tac.avance)
+                p = ray.parcelles[pos - 1]
+                if p.piege:
+                    return (-10.0, -d)
+                seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                if cur_def >= seuil:
+                    return (-5.0, -d)
+                is_crit = (obs.patron_ray == t_seat) or (pos == dr)
+                cost = (100.0 if is_crit else 20.0) + p.arbres_debout * 4.0 + p.souches
+                if pos == dr:
+                    cost += 20.0
+                return (cost, -d)
+
+            c0 = _die_cost(dice[0])
+            c1 = _die_cost(dice[1])
+            return 0 if c0 <= c1 else 1
+
         order_pref = {"SUR_PLACE": 3, "DEVANT": 2, "AU_LOIN": 1}
         s0 = (order_pref.get(obs.tactic_at(dice[0]).name, 0), dice[0])
         s1 = (order_pref.get(obs.tactic_at(dice[1]).name, 0), dice[1])
@@ -341,7 +868,30 @@ class AttentiveCoreAgent:
         context: str,
         items: tuple[str, ...],
     ) -> tuple[str, ...]:
-        _ = (obs, context)
+        if len(items) <= 1:
+            return items
+        if obs.paravents_ouverts and self.horizon >= 1:
+            orders = (tuple(items), tuple(reversed(items)))
+            best_ord = orders[0]
+            best_val = -1e9
+            for ord_cand in orders:
+                sim = reconstruct_open_state(obs)
+                nxt = apply_concertation_choice(sim, ord_cand)
+                for _ in range(12):
+                    if nxt is None:
+                        break
+                    ch = (
+                        nxt.order_items
+                        if nxt.callback_kind == "ORDER"
+                        else nxt.choices[0]
+                    )
+                    nxt = apply_concertation_choice(sim, ch)
+                v = evaluate_state(sim, self.objective, self.weights, self.target_ratio)
+                if v > best_val:
+                    best_val = v
+                    best_ord = ord_cand
+            return best_ord
+        _ = context
         return tuple(sorted(items))
 
     def choose_option(
@@ -351,14 +901,47 @@ class AttentiveCoreAgent:
         tile_id: str,
         options: tuple[Action, ...],
     ) -> Action:
-        _ = (context, tile_id)
         if len(options) == 1:
             return options[0]
-        # Préférence générique pour agir plutôt que PASSER/ARRETER, tri canonique par Peuple
+        if (
+            obs.paravents_ouverts
+            and self.horizon >= 1
+            and len(options) <= 24
+            and context
+            not in (
+                "STEP3_NID_PARCEL",
+                "STEP3_SIFFLEUR_COL",
+                "STEP4A3_INSECTE_1",
+                "STEP4A3_INSECTE_2",
+            )
+        ):
+            scored: list[tuple[Action, float]] = []
+            for opt in options:
+                sim = reconstruct_open_state(obs)
+                nxt = apply_concertation_choice(sim, opt)
+                # Compléter rapidement jusqu'à fin 4.B pour mesurer le gain marginal à 1 coup
+                for _ in range(14):
+                    if nxt is None or sim.etape == "5A_ACCALMIE":
+                        break
+                    if nxt.callback_kind == "ORDER":
+                        nxt = apply_concertation_choice(sim, nxt.order_items)
+                    else:
+                        non_p = [
+                            c for c in nxt.choices if c[0] not in ("PASSER", "ARRETER")
+                        ]
+                        nxt = apply_concertation_choice(
+                            sim, non_p[0] if non_p else nxt.choices[0]
+                        )
+                v = evaluate_state(sim, self.objective, self.weights, self.target_ratio)
+                scored.append((opt, v))
+            return self._select_scored(obs, scored)
+
+        _ = tile_id
+        if not options:
+            raise ValueError(f"Aucune option légale pour {context}")
         non_pass = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
         pool = non_pass if non_pass else list(options)
         if context == "STEP3_NID_PARCEL":
-            # Poser le Nid sur la parcelle de rang maximal proche d'une machine / Dernier Rempart
             return max(
                 pool,
                 key=lambda o: (
@@ -372,7 +955,7 @@ class AttentiveCoreAgent:
             for o in pool:
                 if o[0] == "SOURCE_RESERVE":
                     return o
-            return options[0]  # Ne pas dépouiller la forêt au hasard
+            return options[0]
         if context in ("STEP4A3_COLIBRI_1", "STEP4A3_COLIBRI_2"):
             res_opts = [o for o in pool if o[0] == "COLIBRI_RESERVE"]
             if res_opts:
@@ -395,7 +978,6 @@ class AttentiveCoreAgent:
                     ),
                 )
             return options[0]
-        # Les options moteur sont déjà ordonnées canoniquement (Peuples universels, rang, tile_id)
         return pool[0]
 
     def choose_accalmie_action(
@@ -405,137 +987,200 @@ class AttentiveCoreAgent:
     ) -> Action:
         if len(legal_actions) == 1:
             return legal_actions[0]
-        # Priorité générique : ENRACINER (progresse vers Triomphe / conversions) > TENDRE_PIEGE > INFILTRER > PASSER
-        enr = [a for a in legal_actions if a[0] == "ENRACINER"]
-        if enr:
-            return min(enr, key=lambda a: (str(a[1]), str(a[2])))
-        if obs.tour < 7:
-            piege = [
-                a
-                for a in legal_actions
-                if a[0] == "TENDRE_PIEGE" and a[3] == "RESERVE"
-            ]
-            if piege:
-                return max(
-                    piege,
-                    key=lambda a: (
-                        obs.rayons[int(a[4])].parcelles[int(a[5]) - 1].arbres_debout,
-                        int(a[5]),
-                        -UNIVERSAL_RANK[obs.config.peuples[int(a[4])]],
-                    ),
+
+        if not obs.paravents_ouverts:
+            return ("PASSER",)
+
+        # Déduplication canonique des variantes de pion équivalentes après Ménage
+        seen_keys: set[tuple[Any, ...]] = set()
+        candidates: list[Action] = []
+        for act in sorted(legal_actions, key=lambda a: _action_tie_key(obs, a)):
+            if act[0] == "ENRACINER":
+                dk: tuple[Any, ...] = ("ENRACINER", str(act[1]))
+            elif act[0] == "INFILTRER":
+                dk = ("INFILTRER",)
+            elif act[0] == "TENDRE_PIEGE":
+                dk = ("TENDRE_PIEGE", act[3], int(act[4]), int(act[5]))
+            else:
+                dk = (str(act[0]),)
+            if dk in seen_keys:
+                continue
+            seen_keys.add(dk)
+            candidates.append(act)
+
+        # Chemin rapide O(1) : aucune tuile à enraciner -> éviter reconstruct_open_state / clone_fast
+        if not any(act[0] == "ENRACINER" for act in candidates):
+            hor_f = float(self.horizon) / 5.0
+            rem_f = max(0.0, (7.0 - float(obs.tour)) / 6.0)
+            scored_fast: list[tuple[Action, float]] = []
+            for act in candidates:
+                kind = act[0]
+                if kind == "PASSER":
+                    v = 0.0
+                elif kind == "INFILTRER":
+                    if obs.tour >= 7 or self.horizon == 0:
+                        v = -0.1
+                    else:
+                        v = (
+                            self.weights.infiltre_in_bag * rem_f * hor_f
+                            - 0.35
+                            + self.sabotage_bonus * 0.4
+                        )
+                elif kind == "TENDRE_PIEGE":
+                    if obs.tour >= 7 or self.horizon == 0:
+                        v = -0.2
+                    else:
+                        src = act[3]
+                        dr, dp = int(act[4]), int(act[5])
+                        d_ray = obs.rayons[dr]
+                        d_ab = d_ray.abatteuse
+                        d_bu = d_ray.bulldozer
+                        ahead = (
+                            (not d_ab.retiree and dp > d_ab.pos)
+                            or (not d_bu.retiree and dp > d_bu.pos)
+                        )
+                        gain = (
+                            self.weights.piege_ahead_machine
+                            if ahead
+                            else self.weights.piege_behind_machine
+                        )
+                        loss = 0.0
+                        if src != "RESERVE":
+                            sr, sp = int(src[0]), int(src[1])
+                            s_ray = obs.rayons[sr]
+                            s_ab = s_ray.abatteuse
+                            s_bu = s_ray.bulldozer
+                            s_ahead = (
+                                (not s_ab.retiree and sp > s_ab.pos)
+                                or (not s_bu.retiree and sp > s_bu.pos)
+                            )
+                            loss = (
+                                self.weights.piege_ahead_machine
+                                if s_ahead
+                                else self.weights.piege_behind_machine
+                            )
+                        v = (gain - loss) * rem_f * hor_f + self.control_bonus * 0.4
+                else:
+                    v = -0.05
+                scored_fast.append((act, v))
+            return self._select_scored(obs, scored_fast)
+
+        base_st = reconstruct_open_state(obs)
+        rem_turns = max(0, 7 - obs.tour)
+        scored: list[tuple[Action, float]] = []
+        for act in candidates:
+            sim = base_st.clone_fast()
+            apply_accalmie_action(sim, obs.observer_seat, act)
+            v = evaluate_state(sim, self.objective, self.weights, self.target_ratio)
+
+            if act[0] == "ENRACINER":
+                tid = str(act[1])
+                to = obs.tile(tid)
+                triggers_tri = (
+                    not obs.post_triomphe
+                    and self.objective != ObjectiveMode.CONSERVATION_PURE
+                    and check_triomphe_outcome(sim) is not None
                 )
-            inf = [a for a in legal_actions if a[0] == "INFILTRER"]
-            if inf and obs.tour <= 5:
-                return inf[0]
-        return ("PASSER",)
+                if triggers_tri:
+                    v += 40.0
+                elif obs.tour == 7:
+                    # En Tour 7, seul le gain réel de conversion compte (evaluate_state exact)
+                    pass
+                elif self.sprint_mode:
+                    v += 12.0
+                elif to.is_neutralized:
+                    # Support neutre : aucun pouvoir actif perdu -> enraciner dès que possible
+                    v += 2.5
+                elif self.horizon >= 1 and rem_turns >= 2:
+                    # Préserver les tuiles actives productives au lieu d'enraciner aveuglément
+                    keep_pen = (0.75 + 0.35 * min(4, rem_turns)) * (
+                        float(self.horizon) / 5.0
+                    )
+                    if CATALOG_30_TILES[tid].famille == FAMILLE_NID:
+                        keep_pen *= 1.4
+                    elif CATALOG_30_TILES[tid].bag_piece is not None:
+                        keep_pen *= 1.5
+                    v -= keep_pen
+            elif act[0] == "INFILTRER" and obs.tour == 7:
+                v -= 0.01
+            elif act[0] == "INFILTRER" and self.sabotage_bonus > 0.0 and obs.tour <= 6:
+                v += self.sabotage_bonus * 0.4
+            elif act[0] == "TENDRE_PIEGE" and self.control_bonus > 0.0 and obs.tour <= 6:
+                v += self.control_bonus * 0.4
+
+            scored.append((act, v))
+
+        return self._select_scored(obs, scored)
 
 
-class MyopicCoreAgent(AttentiveCoreAgent):
-    """Profil myope : ignore la planification de construction au profit de la défense directe."""
+class AttentiveCoreAgent(HeuristicParameterizedAgent):
+    """Profil attentif de référence (B3_ATTENTIF, Famille B, 100 % rétrocompatible S1)."""
 
-    def _score_wave_action(
-        self,
-        obs: PlayerObservation,
-        act: Action,
-        *,
-        wave: int,
-        ray_threats: tuple[tuple[int, int, int], ...] | None = None,
-        tile_map: dict[str, TileObs] | None = None,
-    ) -> float:
-        base = super()._score_wave_action(
-            obs, act, wave=wave, ray_threats=ray_threats, tile_map=tile_map
+    def __init__(self, bot_seed: int = 0) -> None:
+        super().__init__(
+            bot_seed=bot_seed,
+            horizon=5,
+            partner_reasoning=2,
+            temperature=0.0,
+            tile_knowledge=1.0,
         )
-        if act[0] == "FORET":
-            return base + 20.0
-        return base - 10.0
 
 
-class OccasionalCoreAgent(AttentiveCoreAgent):
-    """Profil occasionnel : bruit modéré dans le choix de pose."""
+class MyopicCoreAgent(HeuristicParameterizedAgent):
+    """Profil débutant / myope (B1_DEBUTANT / B1_MYOPE)."""
 
-    def _score_wave_action(
-        self,
-        obs: PlayerObservation,
-        act: Action,
-        *,
-        wave: int,
-        ray_threats: tuple[tuple[int, int, int], ...] | None = None,
-        tile_map: dict[str, TileObs] | None = None,
-    ) -> float:
-        return (
-            super()._score_wave_action(
-                obs, act, wave=wave, ray_threats=ray_threats, tile_map=tile_map
-            )
-            + 12.0 * self._tie(obs)
+    def __init__(self, bot_seed: int = 0) -> None:
+        super().__init__(
+            bot_seed=bot_seed,
+            horizon=0,
+            partner_reasoning=0,
+            temperature=0.5,
+            tile_knowledge=0.0,
+            forest_bonus=18.0,
         )
 
 
-class DoctrineCoreAgent(AttentiveCoreAgent):
+class OccasionalCoreAgent(HeuristicParameterizedAgent):
+    """Profil familial (B2_FAMILIAL / B1_5_OCCASIONNEL)."""
+
+    def __init__(self, bot_seed: int = 0) -> None:
+        super().__init__(
+            bot_seed=bot_seed,
+            horizon=2,
+            partner_reasoning=1,
+            temperature=1.2,
+            tile_knowledge=0.6,
+        )
+
+
+class DoctrineCoreAgent(HeuristicParameterizedAgent):
     """Profil orienté construction / Enracinement."""
 
-    def _score_wave_action(
-        self,
-        obs: PlayerObservation,
-        act: Action,
-        *,
-        wave: int,
-        ray_threats: tuple[tuple[int, int, int], ...] | None = None,
-        tile_map: dict[str, TileObs] | None = None,
-    ) -> float:
-        base = super()._score_wave_action(
-            obs, act, wave=wave, ray_threats=ray_threats, tile_map=tile_map
+    def __init__(self, bot_seed: int = 0) -> None:
+        super().__init__(
+            bot_seed=bot_seed,
+            horizon=5,
+            partner_reasoning=2,
+            temperature=0.0,
+            tile_knowledge=1.0,
+            tile_build_bonus=14.0,
         )
-        if act[0] == "TUILE":
-            return base + 14.0
-        return base
 
 
 class ExpertRolloutCoreAgent(AttentiveCoreAgent):
-    """Compatibilité interface : hérite du profil attentif sans accès à l'état caché."""
+    """Compatibilité interface S1 (redirigé vers B4_EXPERT via panel.make_agent)."""
 
     def __init__(self, bot_seed: int = 0, n_samples: int = 1) -> None:
         super().__init__(bot_seed=bot_seed)
         self.n_samples = n_samples
 
 
-def evaluate_post_turn_state(state: GameState) -> float:
-    """Évaluation rapide d'état v1.0-rc1 (arbres, souches, symboles de Repousse)."""
-    g_rep, r_rep, n_rep = state.count_rooted_by_family()
-    symboles = g_rep + 2 * n_rep
-    if state.tiles.get("#25") is not None and state.tiles["#25"].status in (
-        STATUS_ACTIF,
-        STATUS_EN_REPOUSSE,
-    ):
-        symboles += state.total_insectes_en_foret()
-    if state.tiles.get("#29") is not None and state.tiles["#29"].status in (
-        STATUS_ACTIF,
-        STATUS_EN_REPOUSSE,
-    ):
-        symboles += r_rep
-    arbres = state.total_arbres()
-    souches = state.total_souches()
-    score_est = arbres + min(souches, symboles)
-    return float(score_est) + 0.1 * float(g_rep + r_rep + n_rep)
-
-
-def make_agent(kind: str, *, bot_seed: int = 0) -> AttentiveCoreAgent | UniformRandomAgent:
-    if kind in ("B0_HASARD", "B0_UNIFORME"):
-        return UniformRandomAgent(bot_seed=bot_seed)
-    if kind == "B0_FAMILLES":
-        return FamilyRandomAgent(bot_seed=bot_seed)
-    if kind == "B1_MYOPE":
-        return MyopicCoreAgent(bot_seed=bot_seed)
-    if kind == "B1_5_OCCASIONNEL":
-        return OccasionalCoreAgent(bot_seed=bot_seed)
-    if kind in ("B2_BONNE_MUET", "B3_EXCELLENTE_MUET", "B4_EXCELLENTE_OUVERT", "C4_ATTENTIF_OUVERT"):
-        return AttentiveCoreAgent(bot_seed=bot_seed)
-    raise ValueError(f"Profil d'agent inconnu : {kind!r}")
-
-
 _ = (
-    FAMILLE_GARDIEN,
-    FAMILLE_NID,
-    PEUPLE_INSECTES,
     PEUPLE_MAMMIFERES,
-    PEUPLE_REPTILES,
+    STATUS_A_CONSTRUIRE,
+    GameState,
+    compute_final_scoring,
+    evaluate_post_turn_state,
+    query_concertation_decision,
+    resolve_wave_simultaneous,
 )

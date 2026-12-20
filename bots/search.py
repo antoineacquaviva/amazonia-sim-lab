@@ -1,0 +1,1402 @@
+"""Famille A : SearchReferenceAgent (faisceau en Concertation + mondes de croyance en Silence)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
+
+from bots.agents import (
+    HeuristicParameterizedAgent,
+    _action_tie_key,
+    _canonical_choice_key,
+    _visible_threat_for_ray,
+)
+from bots.beliefs import sample_belief_worlds
+from bots.valuation import (
+    DEFAULT_WEIGHTS,
+    ObjectiveMode,
+    ValueWeights,
+    evaluate_state,
+)
+from engine.assises import (
+    PEUPLE_ENTITES,
+    PEUPLE_HUMAINS,
+    PEUPLE_INSECTES,
+    PEUPLE_MAMMIFERES,
+    PEUPLE_OISEAUX,
+    UNIVERSAL_RANK,
+)
+from engine.catalog import (
+    CATALOG_30_TILES,
+    FAMILLE_GARDIEN,
+    FAMILLE_NID,
+    FAMILLE_REVE,
+)
+from engine.core import (
+    Action,
+    ConcertationDecision,
+    _reveal_and_apply_toucan,
+    apply_accalmie_action,
+    apply_concertation_choice,
+    init_concertation_stepper,
+    query_concertation_decision,
+    reconstruct_open_state,
+    resolve_wave_simultaneous,
+    run_step1_ecoute,
+    run_step3_constructions,
+    run_step4a_engagement,
+    run_step4b_assaut,
+    run_step5b_menage_ou_decompte,
+)
+from engine.regles import check_triomphe_outcome
+from engine.rng import (
+    MACHINE_ABATTEUSE,
+    PIECE_KIND_MACHINE,
+    BagPiece,
+    GameScenario,
+    _derive_seed,
+)
+from engine.state import (
+    STATUS_A_CONSTRUIRE,
+    STATUS_ACTIF,
+    STATUS_EN_REPOUSSE,
+    GameState,
+    PlayerObservation,
+)
+
+
+class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
+    """Politique partenaire rapide (Niveau 1, sans recherche récursive) pour les simulations internes."""
+
+    def __init__(
+        self,
+        bot_seed: int = 0,
+        *,
+        objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
+        weights: ValueWeights = DEFAULT_WEIGHTS,
+        target_ratio: float = 0.65,
+    ) -> None:
+        super().__init__(
+            bot_seed=bot_seed,
+            horizon=3,
+            partner_reasoning=1,
+            temperature=0.0,
+            tile_knowledge=1.0,
+            objective=objective,
+            weights=weights,
+            target_ratio=target_ratio,
+            _skip_hidden_map=True,
+        )
+
+    def _probe_tile_special_value(
+        self, obs: PlayerObservation, tile_id: str
+    ) -> float:
+        """Version O(1) pour éviter la récursion coûteuse dans les rollouts."""
+        to = obs.tile(tile_id)
+        if to.is_neutralized:
+            return 0.0
+        td = CATALOG_30_TILES[tile_id]
+        if td.is_voluntary_gardien and to.status == STATUS_ACTIF:
+            return 0.9
+        if td.famille == FAMILLE_REVE:
+            return 0.65
+        return 0.5
+
+    def choose_option(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        tile_id: str,
+        options: tuple[Action, ...],
+    ) -> Action:
+        if len(options) == 1:
+            return options[0]
+        _ = tile_id
+        non_pass = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
+        pool = non_pass if non_pass else list(options)
+        if context == "STEP3_NID_PARCEL":
+            return max(
+                pool,
+                key=lambda o: (
+                    int(o[2]),
+                    -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
+                ),
+            )
+        if context == "STEP3_SIFFLEUR_COL":
+            return max(pool, key=lambda o: int(o[1]))
+        if context in ("STEP4A3_INSECTE_1", "STEP4A3_INSECTE_2"):
+            for o in pool:
+                if o[0] == "SOURCE_RESERVE":
+                    return o
+            return options[0]
+        if context in ("STEP4A3_COLIBRI_1", "STEP4A3_COLIBRI_2"):
+            res_opts = [o for o in pool if o[0] == "COLIBRI_RESERVE"]
+            if res_opts:
+                return max(
+                    res_opts,
+                    key=lambda o: (
+                        int(o[2]),
+                        -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
+                    ),
+                )
+            return options[0]
+        if context == "STEP4A2_ACTIVISTE":
+            res_opts = [o for o in pool if o[0] == "ACTIVISTE_RESERVE"]
+            if res_opts:
+                return max(
+                    res_opts,
+                    key=lambda o: (
+                        int(o[2]),
+                        -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
+                    ),
+                )
+            return options[0]
+        return pool[0]
+
+    def choose_order(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        items: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        _ = (obs, context)
+        return tuple(sorted(items))
+
+    def choose_accalmie_action(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+    ) -> Action:
+        if len(legal_actions) <= 1 or not obs.paravents_ouverts:
+            return ("PASSER",)
+        enr_acts = [a for a in legal_actions if a[0] == "ENRACINER"]
+        if not enr_acts:
+            return ("PASSER",)
+        can_tri = (
+            not obs.post_triomphe
+            and self.objective != ObjectiveMode.CONSERVATION_PURE
+        )
+        g_tot = 0
+        g_rep = 0
+        cur_syms = 0
+        for to in obs.tiles:
+            fam = CATALOG_30_TILES[to.tile_id].famille
+            if fam == "GARDIEN":
+                g_tot += 1
+                if to.status == "EN_REPOUSSE":
+                    g_rep += 1
+                    cur_syms += 1
+            elif fam == "NID" and to.status == "EN_REPOUSSE":
+                cur_syms += 2
+        tot_souches = sum(r.total_souches for r in obs.rayons)
+        seen_tids: set[str] = set()
+        for act in enr_acts:
+            tid = str(act[1])
+            if tid in seen_tids:
+                continue
+            seen_tids.add(tid)
+            if obs.tile(tid).is_neutralized and obs.tour < 7:
+                return act
+            fam = CATALOG_30_TILES[tid].famille
+            if can_tri and fam == "GARDIEN" and g_tot > 0 and g_rep + 1 == g_tot:
+                return act
+            if obs.tour >= 7 and tot_souches > cur_syms:
+                return act
+        return ("PASSER",)
+
+
+def _hist_canon_key(
+    peuples: tuple[str, ...], hist: tuple[tuple[tuple[Any, ...], Any], ...]
+) -> tuple[tuple[Any, ...], ...]:
+    return tuple(_canonical_choice_key(peuples, ch) for _, ch in hist)
+
+
+def _dedup_decision_choices(
+    state: GameState, dec: ConcertationDecision, max_children: int
+) -> list[Any]:
+    """Réduit les variantes redondantes et borne le branchement de chaque nœud du faisceau."""
+    if dec.callback_kind == "ORDER":
+        return [dec.order_items, tuple(reversed(dec.order_items))]
+
+    peuples = state.config.peuples
+    choices = sorted(
+        dec.choices, key=lambda c: _canonical_choice_key(peuples, c)
+    )
+    if dec.callback_kind == "ACCALMIE":
+        seen: set[tuple[Any, ...]] = set()
+        deduped: list[Any] = []
+        for act in choices:
+            if act[0] == "ENRACINER":
+                dk: tuple[Any, ...] = ("ENRACINER", str(act[1]))
+            elif act[0] == "INFILTRER":
+                dk = ("INFILTRER",)
+            elif act[0] == "TENDRE_PIEGE":
+                src = act[3]
+                src_k = (
+                    (-1, -1)
+                    if src == "RESERVE"
+                    else (UNIVERSAL_RANK[peuples[int(src[0])]], int(src[1]))
+                )
+                dk = (
+                    "TENDRE_PIEGE",
+                    src_k,
+                    UNIVERSAL_RANK[peuples[int(act[4])]],
+                    int(act[5]),
+                )
+            else:
+                dk = (str(act[0]),)
+            if dk not in seen:
+                seen.add(dk)
+                deduped.append(act)
+        choices = deduped
+
+    if len(choices) <= max_children:
+        return choices
+
+    # Pré-filtrage rapide en gardant toujours PASSER/ARRETER et les choix canoniques depuis la réserve
+    keep_first = [c for c in choices if c[0] in ("PASSER", "ARRETER")]
+    res_pref = [
+        c
+        for c in choices
+        if c[0] in ("SOURCE_RESERVE", "COLIBRI_RESERVE", "ACTIVISTE_RESERVE")
+        or (c[0] == "TENDRE_PIEGE" and c[3] == "RESERVE")
+        or (c[0] == "ENRACINER")
+    ]
+    others = [
+        c
+        for c in choices
+        if c not in keep_first and c not in res_pref
+    ]
+
+    def _fast_opt_rank(opt: Any) -> tuple[int, int, int, int, tuple[Any, ...]]:
+        kind = str(opt[0])
+        # Favoriser les parcelles avec arbres debout / rangs élevés / ordre universel
+        if kind in ("COLIBRI_RESERVE", "ACTIVISTE_RESERVE", "IGUANE_DEPLOYER", "ARA_FORET", "TAMANOIR_POS", "TEJU_POS"):
+            rs = int(opt[1])
+            rg = int(opt[2])
+            p = state.rayons[rs].parcelles[rg - 1]
+            return (0, -p.arbres_debout, -rg, UNIVERSAL_RANK[peuples[rs]], _canonical_choice_key(peuples, opt))
+        if kind == "TENDRE_PIEGE":
+            rs = int(opt[4])
+            rg = int(opt[5])
+            p = state.rayons[rs].parcelles[rg - 1]
+            return (0, -p.arbres_debout, -rg, UNIVERSAL_RANK[peuples[rs]], _canonical_choice_key(peuples, opt))
+        return (1, 0, 0, 0, _canonical_choice_key(peuples, opt))
+
+    res_pref.sort(key=_fast_opt_rank)
+    others.sort(key=_fast_opt_rank)
+    out = keep_first + res_pref + others
+    return out[:max_children]
+
+
+class SearchReferenceAgent:
+    """Famille A : juge de paix par recherche en faisceau (Concertation) et mondes pondérés (Silence)."""
+
+    is_benchmark_bound: bool = False
+
+    def __init__(
+        self,
+        bot_seed: int = 0,
+        *,
+        n_worlds: int = 4,
+        max_wave_cands: int = 6,
+        beam_width: int = 6,
+        n_next_scenarios: int = 1,
+        partner_reasoning: int = 1,
+        objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
+        weights: ValueWeights = DEFAULT_WEIGHTS,
+        target_ratio: float = 0.65,
+    ) -> None:
+        self.bot_seed = int(bot_seed)
+        self.n_worlds = max(1, int(n_worlds))
+        self.max_wave_cands = max(1, int(max_wave_cands))
+        self.beam_width = max(1, int(beam_width))
+        self.n_next_scenarios = max(0, int(n_next_scenarios))
+        self.partner_reasoning = max(0, min(2, int(partner_reasoning)))
+        self.objective = objective
+        self.weights = weights
+        self.target_ratio = float(target_ratio)
+        self._partner = _RolloutPartnerPolicy(
+            bot_seed=self.bot_seed,
+            objective=self.objective,
+            weights=self.weights,
+            target_ratio=self.target_ratio,
+        )
+        self._plan_tour: int = -1
+        self._plan_cache: dict[tuple[Any, ...], Any] = {}
+
+    def _eval(self, state: GameState) -> float:
+        return evaluate_state(state, self.objective, self.weights, self.target_ratio)
+
+    def _fast_rollout_concertation_and_5a(self, sim: GameState) -> float:
+        """Exécute 3 -> 4.A -> 4.B -> 5.A rapide sur un clone _fast_sim sans créer d'observations 5.A."""
+        cfg = sim.config
+        if any(
+            ts.status == STATUS_A_CONSTRUIRE
+            and (len(ts.occupants) + (1 if ts.tambour else 0)) == 2
+            for ts in sim.tiles.values()
+        ):
+            sim.etape = "3_CONSTRUCTIONS"
+            init_concertation_stepper(sim, "3_CONSTRUCTIONS")
+            run_step3_constructions(sim, self._partner)
+        has_4a = any(
+            (
+                ts.status == STATUS_ACTIF
+                and (
+                    len(ts.occupants) > 0
+                    or ts.tambour
+                    or CATALOG_30_TILES[tid].famille == FAMILLE_NID
+                )
+            )
+            or (ts.in_bag and ts.drawn_by_seat is not None)
+            for tid, ts in sim.tiles.items()
+        )
+        if has_4a:
+            sim.etape = "4A_ENGAGEMENT"
+            init_concertation_stepper(sim, "4A_ENGAGEMENT")
+            run_step4a_engagement(sim, self._partner)
+        run_step4b_assaut(sim)
+
+        # 5.A rapide fidèle à _RolloutPartnerPolicy (n'effectue que ENRACINER ou PASSER)
+        sim.etape = "5A_ACCALMIE"
+        sim.paravents_ouverts = True
+        can_tri = (
+            sim.triomphe_snapshot is None
+            and self.objective != ObjectiveMode.CONSERVATION_PURE
+        )
+        g_tot = 0
+        g_rep = 0
+        cur_syms = 0
+        for tid in cfg.active_tiles:
+            fam = CATALOG_30_TILES[tid].famille
+            st_t = sim.tiles[tid].status
+            if fam == FAMILLE_GARDIEN:
+                g_tot += 1
+                if st_t == STATUS_EN_REPOUSSE:
+                    g_rep += 1
+                    cur_syms += 1
+            elif fam == FAMILLE_NID and st_t == STATUS_EN_REPOUSSE:
+                cur_syms += 2
+        tot_souches = (
+            sum(r.total_souches() for r in sim.rayons) if sim.tour >= 7 else 0
+        )
+        for seat in cfg.universal_seats:
+            peuple = cfg.peuples[seat]
+            for tid in cfg.active_tiles:
+                td = CATALOG_30_TILES[tid]
+                if td.gouverneur != peuple or td.famille == FAMILLE_REVE:
+                    continue
+                ts = sim.tiles[tid]
+                if ts.status != STATUS_ACTIF or ts.in_bag:
+                    continue
+                should_root = (
+                    (cfg.is_tile_neutralized(tid) and sim.tour < 7)
+                    or (
+                        can_tri
+                        and td.famille == FAMILLE_GARDIEN
+                        and g_tot > 0
+                        and g_rep + 1 == g_tot
+                    )
+                    or (sim.tour >= 7 and tot_souches > cur_syms)
+                )
+                if not should_root:
+                    continue
+                enr_act: Action | None = None
+                if seat in ts.occupants:
+                    enr_act = ("ENRACINER", tid, "TUILE", 0, 0)
+                else:
+                    f0, f1 = cfg.tile_frontier_seats(tid)
+                    for rs in sorted(
+                        (f0, f1), key=lambda x: UNIVERSAL_RANK[cfg.peuples[x]]
+                    ):
+                        for p in sim.rayons[rs].parcelles:
+                            if p.est_boisee and seat in p.defenseurs:
+                                enr_act = ("ENRACINER", tid, "FORET", rs, p.rang)
+                                break
+                        if enr_act is not None:
+                            break
+                if enr_act is not None:
+                    apply_accalmie_action(sim, seat, enr_act)
+                    if td.famille == FAMILLE_GARDIEN:
+                        g_rep += 1
+                        cur_syms += 1
+                    elif td.famille == FAMILLE_NID:
+                        cur_syms += 2
+                    break
+        return self._eval(sim)
+
+    def _fast_partner_oiseaux_die(
+        self,
+        sim: GameState,
+        seat: int,
+        piece: BagPiece,
+        dice: tuple[int, int],
+    ) -> int:
+        """Choix analytique direct du dé Oiseaux sans allouer PlayerObservation."""
+        _ = seat
+        if dice[0] == dice[1]:
+            return 0
+        target_peuple = piece.peuple
+        if target_peuple is None:
+            return 0
+        cfg = sim.config
+        t_seat = cfg.seat_of(target_peuple)
+        if t_seat is not None and sim.rayons[t_seat].est_rase:
+            return 0
+        if t_seat is not None:
+            ray = sim.rayons[t_seat]
+            mach = (
+                ray.abatteuse
+                if piece.subtype == MACHINE_ABATTEUSE
+                else ray.bulldozer
+            )
+            dr = ray.dernier_rempart() or 0
+            parcelles = ray.parcelles
+            patron_here = sim.patron_ray == t_seat
+
+            def _die_cost(d: int) -> tuple[float, int]:
+                if mach.retiree or mach.anneaux >= 1:
+                    return (0.0, -d)
+                tac = sim.tactic_at(d)
+                pos = mach.pos
+                for _ in range(max(0, tac.avance)):
+                    nxt = 0
+                    for r in range(pos + 1, 6):
+                        pp = parcelles[r - 1]
+                        if (pp.arbres_debout + pp.souches) >= 1 and not pp.matamata_couvre:
+                            nxt = r
+                            break
+                    if nxt == 0 or (dr and nxt > dr):
+                        break
+                    pos = nxt
+                p = parcelles[pos - 1]
+                if p.piege:
+                    return (-10.0, -d)
+                seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                if cur_def >= seuil:
+                    return (-5.0, -d)
+                is_crit = patron_here or (pos == dr)
+                cost = (100.0 if is_crit else 20.0) + p.arbres_debout * 4.0 + p.souches
+                if pos == dr:
+                    cost += 20.0
+                return (cost, -d)
+
+            c0 = _die_cost(dice[0])
+            c1 = _die_cost(dice[1])
+            return 0 if c0 <= c1 else 1
+
+        order_pref = {"SUR_PLACE": 3, "DEVANT": 2, "AU_LOIN": 1}
+        s0 = (order_pref.get(sim.tactic_at(dice[0]).name, 0), dice[0])
+        s1 = (order_pref.get(sim.tactic_at(dice[1]).name, 0), dice[1])
+        return 0 if s0 >= s1 else 1
+
+    def _fast_partner_wave_action(
+        self,
+        sim: GameState,
+        seat: int,
+        *,
+        wave: int,
+    ) -> Action:
+        """Décision partenaire analytique O(K) sur GameState, strictement cloisonnée à la vue de seat."""
+        cfg = sim.config
+        peuples = cfg.peuples
+        peuple_s = peuples[seat]
+        parav_open = sim.paravents_ouverts or cfg.open_paravents_bound
+        tisseur = sim.tisseur_actif_debut_tour
+        seat_draws = sim.seat_draws
+        n = cfg.n_players
+        patron_ray = sim.patron_ray
+        max_team_add = sum(sim.hands) + (1 if sim.duel_en_reserve else 0)
+
+        # Menaces visibles uniquement par `seat` (exactement le même filtre que make_observations_for_seats)
+        visible_draws: list[tuple[BagPiece, int]] = []
+        for sd_s in range(n):
+            sd = seat_draws[sd_s]
+            dp = sd.drawn_piece
+            if dp is None or dp.kind != PIECE_KIND_MACHINE or not sd.dice:
+                continue
+            can_see = (
+                sd_s == seat
+                or parav_open
+                or (
+                    tisseur
+                    and (
+                        peuples[sd_s] == PEUPLE_ENTITES
+                        or peuples[sd_s] == PEUPLE_INSECTES
+                    )
+                )
+            )
+            if can_see:
+                visible_draws.append((dp, sd.dice[0]))
+
+        ray_threats: list[tuple[float, int, int]] = []
+        ray_drs: list[int] = []
+        for rs in range(n):
+            ray = sim.rayons[rs]
+            dr = ray.dernier_rempart() or 0
+            ray_drs.append(dr)
+            if ray.est_rase:
+                ray_threats.append((0.0, 0, 0))
+                continue
+            patron_here = patron_ray == rs
+            best_sev = 0.0
+            best_rang = dr
+            best_gap = 0
+            r_peuple = ray.peuple
+            parcelles = ray.parcelles
+            for dp, col in visible_draws:
+                if dp.peuple != r_peuple:
+                    continue
+                mach = (
+                    ray.abatteuse
+                    if dp.subtype == MACHINE_ABATTEUSE
+                    else ray.bulldozer
+                )
+                if mach.retiree or mach.anneaux >= 1:
+                    continue
+                tac = sim.tactic_at(col)
+                pos = mach.pos
+                for _ in range(max(0, tac.avance)):
+                    nxt = 0
+                    for r_idx in range(pos + 1, 6):
+                        pp = parcelles[r_idx - 1]
+                        if (pp.arbres_debout + pp.souches) >= 1 and not pp.matamata_couvre:
+                            nxt = r_idx
+                            break
+                    if nxt == 0 or (dr and nxt > dr):
+                        break
+                    pos = nxt
+                p = parcelles[pos - 1]
+                if p.piege:
+                    continue
+                seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                gap = max(0, seuil - cur_def)
+                is_crit = patron_here or (pos == dr)
+                sev = float(
+                    (105 if is_crit else 32) + p.arbres_debout * 8 + p.souches * 3
+                )
+                if dp.subtype == MACHINE_ABATTEUSE:
+                    sev += 10.0
+                if gap == 0:
+                    sev *= 0.18
+                if sev > best_sev:
+                    best_sev = sev
+                    best_rang = pos
+                    best_gap = gap
+            ray_threats.append((best_sev, best_rang, best_gap))
+
+        rem_turns = max(0, 7 - sim.tour)
+        build_f = 0.6 * (1.0 if rem_turns >= 2 else 0.45)
+        can_duel = peuple_s == PEUPLE_MAMMIFERES and sim.duel_en_reserve
+        can_tamb = peuple_s == PEUPLE_HUMAINS and sim.tambour_en_reserve
+        humains_seat = cfg.seat_of(PEUPLE_HUMAINS)
+        humains_has_pawn = (
+            peuple_s != PEUPLE_HUMAINS
+            and sim.tambour_en_reserve
+            and humains_seat is not None
+            and sim.hands[humains_seat] >= 1
+        )
+        wave1_own = wave == 1
+
+        best_act: Action = ("PASSER",)
+        best_sc = -1e18
+        best_tk: tuple[Any, ...] = ("PASSER",)
+
+        # 1) Poses en forêt (Vague 1 : son propre rayon ; Vague 2 : toute la table)
+        forest_seats: tuple[int, ...] = (seat,) if wave == 1 else cfg.universal_seats
+        for rs in forest_seats:
+            ray = sim.rayons[rs]
+            if ray.est_rase:
+                continue
+            sev, t_rang, gap = ray_threats[rs]
+            dr = ray_drs[rs]
+            is_pat = patron_ray == rs
+            ab = ray.abatteuse
+            ab_pos = 0 if ab.retiree else ab.pos
+            own_b = 4.0 if (wave1_own and rs == seat) else 0.0
+            for p in ray.parcelles:
+                if (p.arbres_debout + p.souches) < 1 or p.matamata_couvre:
+                    continue
+                rg = p.rang
+                if sev > 0.0 and rg == t_rang:
+                    if gap > max_team_add:
+                        base_s = 4.0
+                    else:
+                        base_s = sev + (
+                            36.0 if gap == 1 else (8.0 if gap == 2 else (4.0 if gap >= 3 else 0.0))
+                        )
+                    if wave == 2 and gap == 0:
+                        base_s -= 18.0
+                else:
+                    base_s = p.arbres_debout * 2.5 + p.souches * 0.5
+                    if is_pat:
+                        base_s += 22.0
+                    if dr == rg:
+                        base_s += 16.0
+                    if ab_pos == rg:
+                        base_s += 10.0
+                base_s += own_b
+                # Variante sans Duel
+                if base_s > best_sc + 1e-12:
+                    best_sc = base_s
+                    best_act = ("FORET", rs, rg, False)
+                    best_tk = _canonical_choice_key(peuples, best_act)
+                elif abs(base_s - best_sc) <= 1e-12:
+                    cand_a: Action = ("FORET", rs, rg, False)
+                    tk = _canonical_choice_key(peuples, cand_a)
+                    if tk < best_tk:
+                        best_act = cand_a
+                        best_tk = tk
+                # Variante avec Duel (MAMMIFERES)
+                if can_duel:
+                    d_sc = (
+                        base_s + 34.0 + 6.0
+                        if (sev > 0.0 and rg == t_rang and gap == 2 and gap <= max_team_add)
+                        else base_s - 10.0
+                    )
+                    if d_sc > best_sc + 1e-12:
+                        best_sc = d_sc
+                        best_act = ("FORET", rs, rg, True)
+                        best_tk = _canonical_choice_key(peuples, best_act)
+                    elif abs(d_sc - best_sc) <= 1e-12:
+                        cand_d: Action = ("FORET", rs, rg, True)
+                        tk = _canonical_choice_key(peuples, cand_d)
+                        if tk < best_tk:
+                            best_act = cand_d
+                            best_tk = tk
+
+        # 2) Poses sur tuiles éligibles (exactement les règles de list_legal_wave_actions)
+        own_set = set(cfg.own_frontier_tiles(seat)) if wave == 1 else set()
+        for tid in cfg.active_tiles:
+            ts = sim.tiles[tid]
+            td = CATALOG_30_TILES[tid]
+            st_t = ts.status
+            fam = td.famille
+            if wave == 1:
+                if tid in own_set:
+                    allowed = st_t == STATUS_A_CONSTRUIRE or (
+                        td.is_voluntary_gardien and st_t == STATUS_ACTIF
+                    )
+                else:
+                    allowed = fam == FAMILLE_REVE and st_t == STATUS_ACTIF
+                if not allowed:
+                    continue
+                fp = sim.tile_free_places(tid)
+                if fp < 1:
+                    continue
+            else:
+                if not sim.is_tile_eligible_for_defender(tid):
+                    continue
+                fp = sim.tile_free_places(tid)
+
+            is_neut = cfg.is_tile_neutralized(tid)
+            sc_t = 8.0
+            if st_t == STATUS_A_CONSTRUIRE:
+                base_c = (28.0 if len(ts.occupants) == 1 else 14.0) * (0.5 + 0.5 * build_f)
+                if is_neut:
+                    spec = 0.0
+                elif td.is_voluntary_gardien:
+                    spec = 0.9
+                elif fam == FAMILLE_REVE:
+                    spec = 0.65
+                else:
+                    spec = 0.5
+                sc_t = 18.0 + base_c + spec * 4.0
+                if wave == 2 and len(ts.occupants) == 1:
+                    sc_t += 6.0
+            elif fam == FAMILLE_REVE and st_t == STATUS_ACTIF:
+                occ_n = len(ts.occupants) + (1 if ts.tambour else 0)
+                sc_t = 20.0 + (18.0 if occ_n == 1 else 10.0)
+                if not is_neut:
+                    sc_t += 0.65 * 3.0
+            elif fam == FAMILLE_GARDIEN and st_t == STATUS_ACTIF:
+                sc_t = -15.0 if is_neut else (14.0 + 0.9 * 32.0)
+
+            if humains_has_pawn and fam == FAMILLE_REVE and fp == 2:
+                sc_t -= 6.0
+
+            if sc_t > best_sc + 1e-12:
+                best_sc = sc_t
+                best_act = ("TUILE", tid, False)
+                best_tk = _canonical_choice_key(peuples, best_act)
+            elif abs(sc_t - best_sc) <= 1e-12:
+                cand_t: Action = ("TUILE", tid, False)
+                tk = _canonical_choice_key(peuples, cand_t)
+                if tk < best_tk:
+                    best_act = cand_t
+                    best_tk = tk
+
+            if can_tamb and fam == FAMILLE_REVE and fp == 2:
+                t_sc = sc_t + (9.0 if (st_t == STATUS_ACTIF and sim.tour <= 5) else 2.5)
+                if t_sc > best_sc + 1e-12:
+                    best_sc = t_sc
+                    best_act = ("TUILE", tid, True)
+                    best_tk = _canonical_choice_key(peuples, best_act)
+                elif abs(t_sc - best_sc) <= 1e-12:
+                    cand_tb: Action = ("TUILE", tid, True)
+                    tk = _canonical_choice_key(peuples, cand_tb)
+                    if tk < best_tk:
+                        best_act = cand_tb
+                        best_tk = tk
+
+        return best_act
+
+    def _next_turn_projection(self, state_5a: GameState) -> float:
+        """Projection rapide d'1 tour après 5.A pour arbitrer maintien actif vs Enracinement."""
+        if self.n_next_scenarios <= 0 or state_5a.tour >= 7:
+            return self._eval(state_5a)
+        if (
+            state_5a.triomphe_snapshot is None
+            and self.objective != ObjectiveMode.CONSERVATION_PURE
+            and check_triomphe_outcome(state_5a) is not None
+        ):
+            return self._eval(state_5a)
+
+        total = 0.0
+        for idx in range(self.n_next_scenarios):
+            sc_seed = _derive_seed(self.bot_seed, state_5a.tour + 1, 777, idx)
+            sc = GameScenario.generate(sc_seed, _max_tour=state_5a.tour + 1)
+            sim = state_5a.clone_fast()
+            res_5b = run_step5b_menage_ou_decompte(sim)
+            if res_5b is not None:
+                total += self._eval(sim)
+                continue
+            run_step1_ecoute(sim, sc)
+            cfg = sim.config
+            n = cfg.n_players
+            sim.etape = "2_POSE"
+            sim.wave1_available = [sim.hands[s] >= 1 for s in range(n)]
+            sim.wave2_available = [sim.hands[s] >= 2 for s in range(n)]
+            sim.wave = 1
+            w1_subs = {
+                s: self._fast_partner_wave_action(sim, s, wave=1)
+                for s in cfg.universal_seats
+                if sim.wave1_available[s]
+            }
+            resolve_wave_simultaneous(sim, w1_subs, wave=1)
+            sim.wave = 2
+            w2_subs = {
+                s: self._fast_partner_wave_action(sim, s, wave=2)
+                for s in cfg.universal_seats
+                if sim.wave2_available[s]
+            }
+            so = cfg.seat_of(PEUPLE_OISEAUX)
+            if so is not None:
+                sd_o = sim.seat_draws[so]
+                if (
+                    sd_o.drawn_piece is not None
+                    and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
+                    and len(sd_o.dice) == 2
+                ):
+                    o_i = self._fast_partner_oiseaux_die(
+                        sim, so, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
+                    )
+                    sd_o.kept_die = sd_o.dice[o_i]
+                    sd_o.discarded_die = sd_o.dice[1 - o_i]
+            resolve_wave_simultaneous(sim, w2_subs, wave=2)
+            sim.wave = 0
+            _reveal_and_apply_toucan(sim)
+            total += self._fast_rollout_concertation_and_5a(sim)
+        return total / float(self.n_next_scenarios)
+
+    def _beam_plan_from_obs(self, obs: PlayerObservation) -> tuple[Any, dict[tuple[Any, ...], Any]]:
+        """Planifie par faisceau de obs.concertation_cursor jusqu'à fin de 5.A."""
+        sim0 = reconstruct_open_state(obs)
+        dec0 = query_concertation_decision(sim0)
+        if dec0 is None:
+            return (None, {})
+
+        peuples = sim0.config.peuples
+        key0 = sim0.fast_board_key()
+        max_children = 8 if self.beam_width <= 6 else 14
+        beam: list[tuple[GameState, ConcertationDecision | None, tuple[tuple[tuple[Any, ...], Any], ...]]] = [
+            (sim0, dec0, ())
+        ]
+        completed: list[tuple[GameState, tuple[tuple[tuple[Any, ...], Any], ...]]] = []
+
+        max_depth = 20
+        for _ in range(max_depth):
+            if not beam:
+                break
+            next_candidates: list[
+                tuple[float, GameState, ConcertationDecision | None, tuple[tuple[tuple[Any, ...], Any], ...]]
+            ] = []
+            seen_keys: set[tuple[Any, ...]] = set()
+            for st, dec, hist in beam:
+                if dec is None:
+                    completed.append((st, hist))
+                    continue
+                b_key = st.fast_board_key()
+                choices = _dedup_decision_choices(st, dec, max_children)
+                for ch in choices:
+                    nxt_st = st.clone_fast()
+                    nxt_dec = apply_concertation_choice(nxt_st, ch)
+                    n_key = nxt_st.fast_board_key()
+                    if n_key in seen_keys:
+                        continue
+                    seen_keys.add(n_key)
+                    new_hist = (*hist, (b_key, ch))
+                    if nxt_dec is None:
+                        completed.append((nxt_st, new_hist))
+                    else:
+                        sc = self._eval(nxt_st)
+                        if nxt_st.etape in ("3_CONSTRUCTIONS", "4A_ENGAGEMENT"):
+                            # Bonus O(1) favorisant l'étouffement / la capture avant 4.B sans cloner 4.B
+                            track_pen = 0.0
+                            for rs in nxt_st.config.universal_seats:
+                                r = nxt_st.rayons[rs]
+                                for m in (r.abatteuse, r.bulldozer):
+                                    if m.track_col > 0:
+                                        track_pen += 2.5 if m.anneaux == 0 else 0.2
+                            sc -= track_pen
+                        next_candidates.append((round(sc, 9), nxt_st, nxt_dec, new_hist))
+
+            if not next_candidates:
+                break
+            next_candidates.sort(
+                key=lambda item: (-item[0], _hist_canon_key(peuples, item[3]))
+            )
+            beam = [
+                (st, dec, hist)
+                for _, st, dec, hist in next_candidates[: self.beam_width]
+            ]
+
+        # Tout état encore actif au bout de max_depth est complété gloutonnement (ordre canonique)
+        for st, dec, hist in beam:
+            sim_end = st.clone_fast()
+            d_cur = dec
+            for _ in range(16):
+                if d_cur is None:
+                    break
+                ch = (
+                    d_cur.order_items
+                    if d_cur.callback_kind == "ORDER"
+                    else min(
+                        d_cur.choices,
+                        key=lambda c: _canonical_choice_key(peuples, c),
+                    )
+                )
+                d_cur = apply_concertation_choice(sim_end, ch)
+            completed.append((sim_end, hist))
+
+        if not completed:
+            fallback = (
+                dec0.order_items
+                if dec0.callback_kind == "ORDER"
+                else min(
+                    dec0.choices, key=lambda c: _canonical_choice_key(peuples, c)
+                )
+            )
+            return (fallback, {})
+
+        # Scoring final + projection d'1 tour sur les meilleurs finalistes en 5.A (départage canonique)
+        prelim = sorted(
+            (
+                (round(self._eval(st), 9), _hist_canon_key(peuples, hist), st, hist)
+                for st, hist in completed
+            ),
+            key=lambda x: (-x[0], x[1]),
+        )
+        proj_k = min(len(prelim), 2 if self.beam_width <= 6 else 4)
+        best_score = -1e18
+        best_hkey: tuple[tuple[Any, ...], ...] = prelim[0][1]
+        best_hist: tuple[tuple[tuple[Any, ...], Any], ...] = prelim[0][3]
+
+        def _intertemp_sig(s_ref: GameState) -> tuple[Any, ...]:
+            cfg_r = s_ref.config
+            return (
+                tuple(s_ref.tiles[tid].status for tid in cfg_r.active_tiles),
+                tuple(s_ref.infiltre_in_bag[rs] for rs in cfg_r.universal_seats),
+                tuple(
+                    (UNIVERSAL_RANK[cfg_r.peuples[rs]], p.rang)
+                    for rs in cfg_r.universal_seats
+                    for p in s_ref.rayons[rs].parcelles
+                    if p.piege
+                ),
+            )
+
+        need_proj = (
+            obs.tour <= 6
+            and self.n_next_scenarios > 0
+            and proj_k >= 2
+            and len({_intertemp_sig(st) for _, _, st, _ in prelim[:proj_k]}) >= 2
+        )
+        if need_proj:
+            for p_sc, hkey, st, hist in prelim[:proj_k]:
+                proj = self._next_turn_projection(st)
+                tot_sc = round(0.55 * p_sc + 0.45 * proj, 9)
+                if tot_sc > best_score or (
+                    tot_sc == best_score and hkey < best_hkey
+                ):
+                    best_score = tot_sc
+                    best_hkey = hkey
+                    best_hist = hist
+        else:
+            best_score, best_hkey, _st, best_hist = prelim[0]
+
+        cache = {bk: ch for bk, ch in best_hist}
+        chosen = cache.get(key0)
+        if chosen is None:
+            chosen = (
+                dec0.order_items
+                if dec0.callback_kind == "ORDER"
+                else min(
+                    dec0.choices, key=lambda c: _canonical_choice_key(peuples, c)
+                )
+            )
+        return (chosen, cache)
+
+    def _query_plan(self, obs: PlayerObservation) -> Any:
+        if obs.tour != self._plan_tour:
+            self._plan_tour = obs.tour
+            self._plan_cache.clear()
+        if obs.paravents_ouverts and obs.concertation_cursor is not None:
+            sim_check = reconstruct_open_state(obs)
+            bk = sim_check.fast_board_key()
+            if bk in self._plan_cache:
+                return self._plan_cache[bk]
+            chosen, new_cache = self._beam_plan_from_obs(obs)
+            self._plan_cache.update(new_cache)
+            return chosen
+        return None
+
+    def choose_order(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        items: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        if len(items) <= 1:
+            return items
+        planned = self._query_plan(obs)
+        if (
+            isinstance(planned, tuple)
+            and len(planned) == len(items)
+            and set(planned) == set(items)
+        ):
+            return tuple(str(x) for x in planned)
+        return self._partner.choose_order(obs, context, items)
+
+    def choose_option(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        tile_id: str,
+        options: tuple[Action, ...],
+    ) -> Action:
+        if len(options) == 1:
+            return options[0]
+        planned = self._query_plan(obs)
+        if planned in options:
+            return planned
+        return self._partner.choose_option(obs, context, tile_id, options)
+
+    def choose_accalmie_action(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+    ) -> Action:
+        if len(legal_actions) == 1:
+            return legal_actions[0]
+        planned = self._query_plan(obs)
+        if planned in legal_actions:
+            return planned
+        return self._partner.choose_accalmie_action(obs, legal_actions)
+
+    # --- Phase de Silence : pré-sélection diversifiée + moyenne sur mondes pondérés ---
+
+    def _preselect_wave_candidates(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+        *,
+        wave: int,
+    ) -> tuple[Action, ...]:
+        if len(legal_actions) <= self.max_wave_cands:
+            return tuple(
+                sorted(legal_actions, key=lambda a: _action_tie_key(obs, a))
+            )
+
+        ray_threats = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
+        tile_map = {t.tile_id: t for t in obs.tiles}
+        scored: list[tuple[float, tuple[Any, ...], Action]] = []
+        forest_cands: list[tuple[float, tuple[Any, ...], Action]] = []
+        build_cands: list[tuple[float, tuple[Any, ...], Action]] = []
+        active_reve_cands: list[tuple[float, tuple[Any, ...], Action]] = []
+        active_gard_cands: list[tuple[float, tuple[Any, ...], Action]] = []
+
+        for act in legal_actions:
+            tk = _action_tie_key(obs, act)
+            if act[0] == "FORET":
+                rs, rg, wd = int(act[1]), int(act[2]), bool(act[3])
+                ray = obs.rayons[rs]
+                p = ray.parcelles[rg - 1]
+                sev, t_rg, gap = ray_threats[rs]
+                sc = p.arbres_debout * 2.5 + p.souches * 0.5
+                if sev > 0.0 and rg == t_rg:
+                    sc += sev + (36.0 if gap == 1 else (42.0 if gap == 2 and wd else 15.0))
+                if obs.patron_ray == rs:
+                    sc += 22.0
+                if ray.dernier_rempart == rg:
+                    sc += 16.0
+                if ray.abatteuse.pos == rg and not ray.abatteuse.retiree:
+                    sc += 10.0
+                if wd:
+                    sc += 5.0 if (sev > 0.0 and rg == t_rg and gap >= 2) else -10.0
+                if wave == 1 and rs == obs.observer_seat:
+                    sc += 3.0
+                entry = (sc, tk, act)
+                forest_cands.append(entry)
+                scored.append(entry)
+            elif act[0] == "TUILE":
+                tid = str(act[1])
+                wt = bool(act[2])
+                to = tile_map[tid]
+                td = CATALOG_30_TILES[tid]
+                if to.status == STATUS_A_CONSTRUIRE:
+                    sc = 30.0 if len(to.occupants) == 1 else 16.0
+                    entry = (sc, tk, act)
+                    build_cands.append(entry)
+                    scored.append(entry)
+                elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
+                    occ = len(to.occupants) + (1 if to.tambour else 0)
+                    sc = 28.0 + (12.0 if occ == 1 else 6.0) + (8.0 if wt else 0.0)
+                    entry = (sc, tk, act)
+                    active_reve_cands.append(entry)
+                    scored.append(entry)
+                elif td.famille == "GARDIEN" and to.status == STATUS_ACTIF:
+                    sc = -5.0 if to.is_neutralized else 24.0
+                    entry = (sc, tk, act)
+                    active_gard_cands.append(entry)
+                    scored.append(entry)
+
+        for lst in (
+            forest_cands,
+            build_cands,
+            active_reve_cands,
+            active_gard_cands,
+            scored,
+        ):
+            lst.sort(key=lambda x: (-x[0], x[1]))
+
+        picked: list[Action] = []
+        seen: set[Action] = set()
+
+        def _take(lst: list[tuple[float, tuple[Any, ...], Action]], count: int) -> None:
+            for _, _, a in lst[:count]:
+                if len(picked) >= self.max_wave_cands:
+                    return
+                if a not in seen:
+                    seen.add(a)
+                    picked.append(a)
+
+        _take(forest_cands, 2)
+        _take(build_cands, 2)
+        _take(active_reve_cands, 1)
+        _take(active_gard_cands, 1)
+        _take(scored, self.max_wave_cands)
+        return tuple(picked)
+
+    def _rollout_world_with_action(
+        self,
+        world: GameState,
+        observer_seat: int,
+        action: Action,
+        *,
+        wave: int,
+        base_subs: dict[int, Action] | None = None,
+        oiseaux_idx: int | None = None,
+        w2_cache: dict[tuple[Any, ...], tuple[dict[int, Action], int | None]]
+        | None = None,
+    ) -> float:
+        """Déroule la fin du tour dans un monde unique en isolant la vue de chaque partenaire."""
+        sim = world.clone_fast()
+        cfg = sim.config
+
+        if base_subs is not None:
+            subs = dict(base_subs)
+            subs[observer_seat] = action
+        else:
+            subs = {observer_seat: action}
+            for s in cfg.universal_seats:
+                if s == observer_seat or sim.hands[s] < 1:
+                    continue
+                subs[s] = self._fast_partner_wave_action(sim, s, wave=wave)
+            if wave == 2:
+                so = cfg.seat_of(PEUPLE_OISEAUX)
+                if so is not None:
+                    sd_o = sim.seat_draws[so]
+                    if (
+                        sd_o.drawn_piece is not None
+                        and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
+                        and len(sd_o.dice) == 2
+                    ):
+                        oiseaux_idx = self._fast_partner_oiseaux_die(
+                            sim, so, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
+                        )
+
+        if wave == 2 and oiseaux_idx is not None:
+            so = cfg.seat_of(PEUPLE_OISEAUX)
+            if so is not None:
+                sd_o = sim.seat_draws[so]
+                if len(sd_o.dice) == 2:
+                    sd_o.kept_die = sd_o.dice[oiseaux_idx]
+                    sd_o.discarded_die = sd_o.dice[1 - oiseaux_idx]
+
+        resolve_wave_simultaneous(sim, subs, wave=wave)
+
+        if wave == 1:
+            sim.wave = 2
+            so = cfg.seat_of(PEUPLE_OISEAUX)
+            need_o = False
+            if so is not None:
+                sd_o = sim.seat_draws[so]
+                need_o = (
+                    sd_o.drawn_piece is not None
+                    and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
+                    and len(sd_o.dice) == 2
+                )
+            active_w2 = [s for s in cfg.universal_seats if sim.hands[s] >= 1]
+            if active_w2 or need_o:
+                w2_sig: tuple[Any, ...] | None = None
+                cached_w2: tuple[dict[int, Action], int | None] | None = None
+                if w2_cache is not None:
+                    w2_sig = (
+                        tuple(sim.hands),
+                        sim.duel_en_reserve,
+                        sim.tambour_en_reserve,
+                        tuple(
+                            tuple((tuple(p.defenseurs), p.duel) for p in r.parcelles)
+                            for r in sim.rayons
+                        ),
+                        tuple(
+                            (tuple(sim.tiles[tid].occupants), sim.tiles[tid].tambour)
+                            for tid in cfg.active_tiles
+                        ),
+                    )
+                    cached_w2 = w2_cache.get(w2_sig)
+                if cached_w2 is not None:
+                    w2_subs, o_idx_w2 = cached_w2
+                    if need_o and so is not None and o_idx_w2 is not None:
+                        sd_o = sim.seat_draws[so]
+                        sd_o.kept_die = sd_o.dice[o_idx_w2]
+                        sd_o.discarded_die = sd_o.dice[1 - o_idx_w2]
+                else:
+                    w2_subs = {
+                        s: self._fast_partner_wave_action(sim, s, wave=2)
+                        for s in active_w2
+                    }
+                    o_idx_w2 = None
+                    if need_o and so is not None:
+                        sd_o = sim.seat_draws[so]
+                        assert sd_o.drawn_piece is not None
+                        o_idx_w2 = self._fast_partner_oiseaux_die(
+                            sim,
+                            so,
+                            sd_o.drawn_piece,
+                            (sd_o.dice[0], sd_o.dice[1]),
+                        )
+                        sd_o.kept_die = sd_o.dice[o_idx_w2]
+                        sd_o.discarded_die = sd_o.dice[1 - o_idx_w2]
+                    if w2_cache is not None and w2_sig is not None:
+                        w2_cache[w2_sig] = (w2_subs, o_idx_w2)
+                resolve_wave_simultaneous(sim, w2_subs, wave=2)
+
+        sim.wave = 0
+        _reveal_and_apply_toucan(sim)
+        return self._fast_rollout_concertation_and_5a(sim)
+
+    def choose_wave_action_from_worlds(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+        worlds: Sequence[tuple[GameState, float]],
+        *,
+        wave: int,
+    ) -> Action:
+        """Choisit argmax_a E_w[V(w, a)] (moyenne AVANT argmax, anti-triche temporelle)."""
+        if len(legal_actions) == 1:
+            return legal_actions[0]
+        cands = self._preselect_wave_candidates(obs, legal_actions, wave=wave)
+        tot_alpha = sum(wt for _, wt in worlds) or 1.0
+        observer_seat = obs.observer_seat
+
+        # Précalcul unique par monde des décisions des partenaires (sans allouer PlayerObservation)
+        world_prep: list[
+            tuple[
+                GameState,
+                float,
+                dict[int, Action],
+                int | None,
+                dict[tuple[Any, ...], tuple[dict[int, Action], int | None]],
+            ]
+        ] = []
+        for w, alpha in worlds:
+            cfg = w.config
+            so = cfg.seat_of(PEUPLE_OISEAUX) if wave == 2 else None
+            need_o = False
+            if so is not None and so != observer_seat:
+                sd_o = w.seat_draws[so]
+                need_o = (
+                    sd_o.drawn_piece is not None
+                    and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
+                    and len(sd_o.dice) == 2
+                )
+            base_subs = {
+                s: self._fast_partner_wave_action(w, s, wave=wave)
+                for s in cfg.universal_seats
+                if s != observer_seat and w.hands[s] >= 1
+            }
+            o_idx: int | None = None
+            if need_o and so is not None:
+                sd_o = w.seat_draws[so]
+                assert sd_o.drawn_piece is not None
+                o_idx = self._fast_partner_oiseaux_die(
+                    w,
+                    so,
+                    sd_o.drawn_piece,
+                    (sd_o.dice[0], sd_o.dice[1]),
+                )
+            world_prep.append((w, alpha / tot_alpha, base_subs, o_idx, {}))
+
+        best_act = cands[0]
+        best_q = -1e18
+        best_tk = _action_tie_key(obs, best_act)
+
+        if len(world_prep) >= 4 and len(cands) > 3:
+            first_k = max(1, len(world_prep) // 3)
+            first_slice = world_prep[:first_k]
+            rest_slice = world_prep[first_k:]
+            partial_entries: list[tuple[float, tuple[Any, ...], Action]] = []
+            for act in cands:
+                pq = 0.0
+                for w, norm_alpha, base_subs, o_idx, w2_c in first_slice:
+                    pq += norm_alpha * self._rollout_world_with_action(
+                        w,
+                        observer_seat,
+                        act,
+                        wave=wave,
+                        base_subs=base_subs,
+                        oiseaux_idx=o_idx,
+                        w2_cache=w2_c,
+                    )
+                partial_entries.append((round(pq, 9), _action_tie_key(obs, act), act))
+            partial_entries.sort(key=lambda x: (-x[0], x[1]))
+            keep_k = (
+                2
+                if len(partial_entries) >= 3
+                and partial_entries[0][0] >= partial_entries[2][0] + 1.5
+                else min(len(cands), 3)
+            )
+            for pq, tk, act in partial_entries[:keep_k]:
+                q_val = pq
+                for w, norm_alpha, base_subs, o_idx, w2_c in rest_slice:
+                    q_val += norm_alpha * self._rollout_world_with_action(
+                        w,
+                        observer_seat,
+                        act,
+                        wave=wave,
+                        base_subs=base_subs,
+                        oiseaux_idx=o_idx,
+                        w2_cache=w2_c,
+                    )
+                q_r = round(q_val, 9)
+                if q_r > best_q or (q_r == best_q and tk < best_tk):
+                    best_q = q_r
+                    best_act = act
+                    best_tk = tk
+            return best_act
+
+        for act in cands:
+            q_val = 0.0
+            for w, norm_alpha, base_subs, o_idx, w2_c in world_prep:
+                q_val += norm_alpha * self._rollout_world_with_action(
+                    w,
+                    observer_seat,
+                    act,
+                    wave=wave,
+                    base_subs=base_subs,
+                    oiseaux_idx=o_idx,
+                    w2_cache=w2_c,
+                )
+            q_r = round(q_val, 9)
+            tk = _action_tie_key(obs, act)
+            if q_r > best_q or (q_r == best_q and tk < best_tk):
+                best_q = q_r
+                best_act = act
+                best_tk = tk
+        return best_act
+
+    def choose_wave_action(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+        *,
+        wave: int,
+    ) -> Action:
+        if len(legal_actions) == 1:
+            return legal_actions[0]
+        worlds = sample_belief_worlds(
+            obs,
+            n_worlds=self.n_worlds,
+            bot_seed=self.bot_seed,
+            partner_reasoning=self.partner_reasoning,
+        )
+        return self.choose_wave_action_from_worlds(
+            obs, legal_actions, worlds, wave=wave
+        )
+
+    def choose_oiseaux_die(
+        self,
+        obs: PlayerObservation,
+        piece: BagPiece,
+        dice: tuple[int, int],
+    ) -> int:
+        if dice[0] == dice[1]:
+            return 0
+        worlds = sample_belief_worlds(
+            obs,
+            n_worlds=min(4, self.n_worlds),
+            bot_seed=self.bot_seed,
+            partner_reasoning=self.partner_reasoning,
+        )
+        tot_alpha = sum(wt for _, wt in worlds) or 1.0
+        scores = [0.0, 0.0]
+        for idx in (0, 1):
+            for w, alpha in worlds:
+                sim = w.clone_fast()
+                sd_o = sim.seat_draws[obs.observer_seat]
+                sd_o.kept_die = dice[idx]
+                sd_o.discarded_die = dice[1 - idx]
+                sim.wave = 0
+                _reveal_and_apply_toucan(sim)
+                scores[idx] += (alpha / tot_alpha) * self._fast_rollout_concertation_and_5a(sim)
+        return 0 if scores[0] >= scores[1] else 1
+
+
+class ProphetBenchmarkAgent(SearchReferenceAgent):
+    """Borne supérieure théorique H2_PROPHETE (non réaliste, à utiliser avec open_paravents_bound=True)."""
+
+    is_benchmark_bound: bool = True
+
+    def __init__(
+        self,
+        bot_seed: int = 0,
+        *,
+        objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
+        weights: ValueWeights = DEFAULT_WEIGHTS,
+        target_ratio: float = 0.65,
+    ) -> None:
+        super().__init__(
+            bot_seed=bot_seed,
+            n_worlds=1,
+            max_wave_cands=12,
+            beam_width=12,
+            n_next_scenarios=2,
+            partner_reasoning=2,
+            objective=objective,
+            weights=weights,
+            target_ratio=target_ratio,
+        )

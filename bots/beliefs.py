@@ -1,0 +1,455 @@
+"""Déduction exacte du sac, échantillonnage invariant des mondes de croyance et Score de Brier."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+
+from engine.assises import PEUPLE_OISEAUX, UNIVERSAL_RANK
+from engine.catalog import CATALOG_30_TILES, FAMILLE_REVE
+from engine.rng import (
+    CANONICAL_21_BAG_PIECES,
+    MACHINE_ABATTEUSE,
+    MACHINE_TYPES,
+    PATRON_PIECE,
+    PIECE_KIND_INFILTRE,
+    PIECE_KIND_MACHINE,
+    PIECE_KIND_MINI_TUILE,
+    BagPiece,
+    _derive_seed,
+    _SplitMix64,
+    machine_piece,
+)
+from engine.state import (
+    STATUS_ACTIF,
+    GameMetrics,
+    GameState,
+    MachineState,
+    ParcelState,
+    PlayerObservation,
+    RayonState,
+    SeatDrawState,
+    TileState,
+)
+
+
+def deduce_unseen_pieces(
+    obs: PlayerObservation,
+) -> tuple[tuple[BagPiece, ...], tuple[BagPiece, ...]]:
+    """Retourne (U_secret, U_bag_only) triés par piece_id, déduits strictement de obs."""
+    cfg = obs.config
+    present_set = set(cfg.peuples)
+    active_bag_subtypes = {
+        CATALOG_30_TILES[t.tile_id].bag_piece
+        for t in obs.tiles
+        if t.in_bag and CATALOG_30_TILES[t.tile_id].bag_piece is not None
+    }
+    in_bag_inf_peuples = {
+        cfg.peuples[s] for s, absent in enumerate(obs.infiltre_absent_seats) if absent
+    }
+
+    visible_ids: set[int] = set()
+    for ro in obs.rayons:
+        for jp in ro.jetons_percee:
+            visible_ids.add(jp.piece_id)
+        for m in (ro.abatteuse, ro.bulldozer):
+            if m.track_col > 0 or m.captive_anaconda:
+                visible_ids.add(machine_piece(m.peuple, m.mtype).piece_id)
+    for sd in obs.seat_draws:
+        if sd.is_public and sd.revealed_piece is not None:
+            visible_ids.add(sd.revealed_piece.piece_id)
+        elif sd.seat == obs.observer_seat and obs.own_drawn_piece is not None:
+            visible_ids.add(obs.own_drawn_piece.piece_id)
+
+    u_secret: list[BagPiece] = []
+    u_bag_only: list[BagPiece] = []
+    for bp in CANONICAL_21_BAG_PIECES:
+        if bp.piece_id in visible_ids:
+            continue
+        if bp.kind == PIECE_KIND_MACHINE:
+            if bp.peuple in present_set:
+                u_secret.append(bp)
+        elif bp.kind == PIECE_KIND_MINI_TUILE:
+            if bp.subtype in active_bag_subtypes:
+                u_secret.append(bp)
+        elif bp == PATRON_PIECE:
+            if obs.patron_ray is None:
+                u_bag_only.append(bp)
+        elif bp.kind == PIECE_KIND_INFILTRE and bp.peuple in in_bag_inf_peuples:
+            u_bag_only.append(bp)
+
+    u_secret.sort(key=lambda p: p.piece_id)
+    u_bag_only.sort(key=lambda p: p.piece_id)
+    return (tuple(u_secret), tuple(u_bag_only))
+
+
+def _threatened_parcel_for_machine(
+    obs: PlayerObservation, seat: int, mtype: str, col: int
+) -> tuple[int, bool]:
+    ray = obs.rayons[seat]
+    if ray.est_rase:
+        return (0, False)
+    mach = ray.abatteuse if mtype == MACHINE_ABATTEUSE else ray.bulldozer
+    if mach.retiree or mach.anneaux >= 1:
+        return (0, False)
+    dr = ray.dernier_rempart or 0
+    tac = obs.tactic_at(col)
+    pos = mach.pos
+    for _ in range(max(0, tac.avance)):
+        nxt = next(
+            (
+                r
+                for r in range(pos + 1, 6)
+                if ray.parcelles[r - 1].est_boisee_non_couverte
+            ),
+            None,
+        )
+        if nxt is None or (dr and nxt > dr):
+            break
+        pos = nxt
+    p = ray.parcelles[pos - 1]
+    if p.piege:
+        return (0, False)
+    is_crit = (obs.patron_ray == seat) or (pos == dr)
+    return (pos, is_crit)
+
+
+def _compute_world_likelihood_w2(
+    obs: PlayerObservation,
+    assignment: Mapping[int, tuple[BagPiece, tuple[int, ...]]],
+    *,
+    partner_reasoning: int,
+) -> float:
+    """Repondération Niveau 1 en Vague 2 selon les poses observées en Vague 1 des partenaires."""
+    if obs.wave != 2 or partner_reasoning < 1:
+        return 1.0
+    cfg = obs.config
+    # Recenser toutes les défenses actuellement sur le plateau par propriétaire
+    parcel_defs_by_seat: dict[int, set[tuple[int, int]]] = {}
+    reve_defs_by_seat: dict[int, set[int]] = {}
+    for r in obs.rayons:
+        for p in r.parcelles:
+            for owner in p.defenseurs:
+                parcel_defs_by_seat.setdefault(owner, set()).add((r.seat, p.rang))
+    for to in obs.tiles:
+        if (
+            to.status == STATUS_ACTIF
+            and CATALOG_30_TILES[to.tile_id].famille == FAMILLE_REVE
+            and to.reve_col > 0
+        ):
+            for owner in to.occupants:
+                reve_defs_by_seat.setdefault(owner, set()).add(to.reve_col)
+
+    log_w = 0.0
+    for s, (piece, dice) in assignment.items():
+        if piece.kind != PIECE_KIND_MACHINE or not dice:
+            continue
+        m_seat = cfg.seat_of(piece.peuple or "")
+        if m_seat is None:
+            continue
+        own_pdefs = parcel_defs_by_seat.get(s, set())
+        own_rdefs = reve_defs_by_seat.get(s, set())
+        if not own_pdefs and not own_rdefs:
+            continue
+        matched_threat = False
+        matched_crit = False
+        matched_reve = False
+        for d in dice:
+            if d in own_rdefs:
+                matched_reve = True
+            t_pos, is_crit = _threatened_parcel_for_machine(
+                obs, m_seat, piece.subtype or "", d
+            )
+            if t_pos > 0 and (m_seat, t_pos) in own_pdefs:
+                matched_threat = True
+                if is_crit:
+                    matched_crit = True
+        if matched_crit:
+            log_w += 1.45
+        elif matched_threat:
+            log_w += 0.95
+        if matched_reve:
+            log_w += 0.65
+        if (
+            m_seat == s
+            and not matched_threat
+            and not matched_reve
+            and any(rs == s for rs, _ in own_pdefs)
+        ):
+            # Si le partenaire n'a pas défendu la cible de sa propre machine alors qu'il a posé sur son rayon
+            log_w -= 0.45
+
+    return math.exp(max(-6.0, min(6.0, log_w)))
+
+
+def _build_fast_world_state(
+    obs: PlayerObservation,
+    assignment: Mapping[int, tuple[BagPiece, tuple[int, ...]]],
+    bag_pieces: list[BagPiece],
+) -> GameState:
+    cfg = obs.config
+    st = GameState(cfg, _empty=True)
+    st._fast_sim = True
+    st.tour = obs.tour
+    st.etape = obs.etape
+    st.wave = obs.wave
+    st.paravents_ouverts = obs.paravents_ouverts
+    st.tisseur_actif_debut_tour = obs.tisseur_actif_debut_tour
+    st.col_sombre = list(obs.col_sombre)
+
+    rayons: list[RayonState] = []
+    for ro in obs.rayons:
+        parcelles = [
+            ParcelState(
+                rang=po.rang,
+                chiffre_grave=po.chiffre_grave,
+                arbres_debout=po.arbres_debout,
+                souches=po.souches,
+                defenseurs=list(po.defenseurs),
+                duel=po.duel,
+                piege=po.piege,
+                insectes=po.insectes,
+                nid_id=po.nid_id,
+                matamata_couvre=po.matamata_couvre,
+            )
+            for po in ro.parcelles
+        ]
+        ab = ro.abatteuse
+        bu = ro.bulldozer
+        rayons.append(
+            RayonState(
+                seat=ro.seat,
+                peuple=ro.peuple,
+                parcelles=parcelles,
+                abatteuse=MachineState(
+                    peuple=ab.peuple,
+                    mtype=ab.mtype,
+                    pos=ab.pos,
+                    retiree=ab.retiree,
+                    anneaux=ab.anneaux,
+                    track_col=ab.track_col,
+                    captive_anaconda=ab.captive_anaconda,
+                ),
+                bulldozer=MachineState(
+                    peuple=bu.peuple,
+                    mtype=bu.mtype,
+                    pos=bu.pos,
+                    retiree=bu.retiree,
+                    anneaux=bu.anneaux,
+                    track_col=bu.track_col,
+                    captive_anaconda=bu.captive_anaconda,
+                ),
+                est_rase=ro.est_rase,
+                jetons_percee=list(ro.jetons_percee),
+            )
+        )
+    st.rayons = rayons
+
+    tiles: dict[str, TileState] = {
+        to.tile_id: TileState(
+            tile_id=to.tile_id,
+            status=to.status,
+            occupants=list(to.occupants),
+            tambour=to.tambour,
+            reve_col=to.reve_col,
+            nid_pos=to.nid_pos,
+            matamata_pos=to.matamata_pos,
+            in_bag=to.in_bag,
+            drawn_by_seat=to.drawn_by_seat,
+            anaconda_captive_piece=to.anaconda_captive_piece,
+            anaconda_has_piege=to.anaconda_has_piege,
+        )
+        for to in obs.tiles
+    }
+    st.tiles = tiles
+
+    seat_draws: list[SeatDrawState] = []
+    for s, sd_obs in enumerate(obs.seat_draws):
+        if s in assignment:
+            piece, dice = assignment[s]
+            sd = SeatDrawState(
+                drawn_piece=piece,
+                dice=dice,
+                infiltre_returned_owner=sd_obs.infiltre_returned_owner,
+                patron_drawn_this_turn=sd_obs.patron_drawn_this_turn,
+            )
+        elif sd_obs.is_public:
+            sd = SeatDrawState(
+                drawn_piece=sd_obs.revealed_piece,
+                dice=sd_obs.dice,
+                infiltre_returned_owner=sd_obs.infiltre_returned_owner,
+                patron_drawn_this_turn=sd_obs.patron_drawn_this_turn,
+            )
+        elif s == obs.observer_seat:
+            sd = SeatDrawState(
+                drawn_piece=obs.own_drawn_piece,
+                dice=obs.own_dice,
+                infiltre_returned_owner=sd_obs.infiltre_returned_owner,
+                patron_drawn_this_turn=sd_obs.patron_drawn_this_turn,
+            )
+        else:
+            sd = SeatDrawState(
+                infiltre_returned_owner=sd_obs.infiltre_returned_owner,
+                patron_drawn_this_turn=sd_obs.patron_drawn_this_turn,
+            )
+        if sd.drawn_piece is not None and sd.drawn_piece.kind == PIECE_KIND_MINI_TUILE:
+            for tid, ts in tiles.items():
+                if CATALOG_30_TILES[tid].bag_piece == sd.drawn_piece.subtype:
+                    ts.drawn_by_seat = s
+                    break
+        seat_draws.append(sd)
+    st.seat_draws = seat_draws
+
+    st.bag = list(bag_pieces)
+    st.hands = list(obs.hands)
+    st.infiltre_in_bag = list(obs.infiltre_absent_seats)
+    st.wave1_available = [h >= 1 for h in obs.hands]
+    st.wave2_available = [h >= 1 for h in obs.hands]
+    st.patron_ray = obs.patron_ray
+    st.duel_en_reserve = obs.duel_en_reserve
+    st.tambour_en_reserve = obs.tambour_en_reserve
+    st.reserve_pieges = obs.reserve_pieges
+    st.reserve_anneaux = obs.reserve_anneaux
+    st.reserve_insectes = obs.reserve_insectes
+    st.palets_retires = (
+        cfg.total_initial_palets - st.total_arbres() - st.total_souches()
+    )
+    st.result = None
+    st.triomphe_snapshot = None
+    st.concertation_cursor = obs.concertation_cursor
+    st.metrics = GameMetrics()
+    st.metrics_at_triomphe = None
+    st.clause_counters = {}
+    st.public_history = []
+    st.log = []
+    return st
+
+
+def sample_belief_worlds(
+    obs: PlayerObservation,
+    *,
+    n_worlds: int = 8,
+    bot_seed: int = 0,
+    partner_reasoning: int = 1,
+) -> list[tuple[GameState, float]]:
+    """Échantillonne des mondes de croyance invariants par Peuple et repondérés en Vague 2."""
+    cfg = obs.config
+    u_secret, u_bag_only = deduce_unseen_pieces(obs)
+    secret_seats = sorted(
+        (
+            s
+            for s, sd in enumerate(obs.seat_draws)
+            if s != obs.observer_seat and not sd.is_public and sd.has_secret_draw
+        ),
+        key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]],
+    )
+
+    if not secret_seats:
+        w = _build_fast_world_state(obs, {}, list(u_secret) + list(u_bag_only))
+        return [(w, 1.0)]
+
+    n_w = max(1, int(n_worlds))
+    stream_seed = _derive_seed(
+        bot_seed,
+        obs.tour,
+        1000 + obs.wave * 17,
+        UNIVERSAL_RANK[obs.observer_peuple],
+    )
+    prng = _SplitMix64(stream_seed)
+
+    raw_worlds: list[tuple[GameState, float]] = []
+    for _ in range(n_w):
+        pool = prng.shuffle(u_secret)
+        assignment: dict[int, tuple[BagPiece, tuple[int, ...]]] = {}
+        assigned_cnt = 0
+        for s in secret_seats:
+            if assigned_cnt >= len(pool):
+                break
+            piece = pool[assigned_cnt]
+            assigned_cnt += 1
+            if piece.kind == PIECE_KIND_MACHINE:
+                if cfg.peuples[s] == PEUPLE_OISEAUX:
+                    dice: tuple[int, ...] = (
+                        prng.randbelow(6) + 1,
+                        prng.randbelow(6) + 1,
+                    )
+                else:
+                    dice = (prng.randbelow(6) + 1,)
+            else:
+                dice = ()
+            assignment[s] = (piece, dice)
+
+        bag_rem = pool[assigned_cnt:] + list(u_bag_only)
+        weight = _compute_world_likelihood_w2(
+            obs, assignment, partner_reasoning=partner_reasoning
+        )
+        raw_worlds.append((_build_fast_world_state(obs, assignment, bag_rem), weight))
+
+    tot_w = sum(wt for _, wt in raw_worlds)
+    if tot_w <= 0.0:
+        inv = 1.0 / float(len(raw_worlds))
+        return [(w, inv) for w, _ in raw_worlds]
+    return [(w, wt / tot_w) for w, wt in raw_worlds]
+
+
+def predict_machine_column_probs(
+    obs: PlayerObservation,
+    *,
+    partner_reasoning: int = 1,
+    n_worlds: int = 16,
+    seed: int = 0,
+) -> dict[tuple[str, str, int], float]:
+    """Estime la probabilité p((peuple, mtype, col)) que la machine soit posée sur `col`."""
+    worlds = sample_belief_worlds(
+        obs, n_worlds=n_worlds, bot_seed=seed, partner_reasoning=partner_reasoning
+    )
+    probs: dict[tuple[str, str, int], float] = {}
+    for p in obs.config.peuples:
+        for mt in MACHINE_TYPES:
+            for col in range(1, 7):
+                probs[(p, mt, col)] = 0.0
+
+    for w, alpha in worlds:
+        for s, sd in enumerate(w.seat_draws):
+            dp = sd.drawn_piece
+            if dp is None or dp.kind != PIECE_KIND_MACHINE or not sd.dice:
+                continue
+            assert dp.peuple is not None and dp.subtype is not None
+            if len(sd.dice) == 2:
+                # Distribution uniforme sur les 2 dés tant que le choix Oiseaux est inconnu
+                if s == obs.observer_seat and w.config.peuples[s] == PEUPLE_OISEAUX:
+                    probs[(dp.peuple, dp.subtype, sd.dice[0])] += 0.5 * alpha
+                    probs[(dp.peuple, dp.subtype, sd.dice[1])] += 0.5 * alpha
+                else:
+                    probs[(dp.peuple, dp.subtype, sd.dice[0])] += 0.5 * alpha
+                    probs[(dp.peuple, dp.subtype, sd.dice[1])] += 0.5 * alpha
+            else:
+                probs[(dp.peuple, dp.subtype, sd.dice[0])] += alpha
+
+    return probs
+
+
+def brier_score(
+    predicted: Mapping[tuple[str, str, int], float], actual_state: GameState
+) -> float:
+    """Calcule le score de Brier moyen sum((p - y)^2) / K sur toutes les entrées prédites."""
+    if not predicted:
+        return 0.0
+    actual_set: set[tuple[str, str, int]] = set()
+    for r in actual_state.rayons:
+        for m in (r.abatteuse, r.bulldozer):
+            if m.track_col > 0:
+                actual_set.add((r.peuple, m.mtype, m.track_col))
+    for sd in actual_state.seat_draws:
+        dp = sd.drawn_piece
+        if dp is not None and dp.kind == PIECE_KIND_MACHINE and sd.dice:
+            col = sd.kept_die if sd.kept_die > 0 else sd.dice[0]
+            assert dp.peuple is not None and dp.subtype is not None
+            actual_set.add((dp.peuple, dp.subtype, col))
+
+    total = 0.0
+    for key, p in predicted.items():
+        y = 1.0 if key in actual_set else 0.0
+        diff = float(p) - y
+        total += diff * diff
+    return total / float(len(predicted))

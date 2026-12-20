@@ -53,8 +53,22 @@ def verify_zero_paid_llm_api() -> None:
         raise RuntimeError(
             f"Dépendances externes interdites dans pyproject.toml : {deps}"
         )
+    import re
+
+    tile_id_re = re.compile(r"#\d\d")
+    for bot_file in sorted((ROOT / "bots").glob("*.py")):
+        bot_tree = ast.parse(
+            bot_file.read_text(encoding="utf-8"), filename=bot_file.as_posix()
+        )
+        for node in ast.walk(bot_tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                m = tile_id_re.search(node.value)
+                if m is not None:
+                    raise RuntimeError(
+                        f"Identifiant de tuile interdit ({m.group(0)!r}) dans {bot_file}:{node.lineno}"
+                    )
     print(
-        f"[1/7] Garde Zero-API-LLM, Zero-#AUDIT & deps=[] ({scanned} fichiers Python) : OK"
+        f"[1/7] Garde Zero-API-LLM, Zero-#AUDIT, Zero-tile-ID dans bots/ & deps=[] ({scanned} fichiers Python) : OK"
     )
 
 
@@ -152,7 +166,12 @@ def run_tool(label: str, cmd: list[str]) -> None:
 
 
 def run_fuzzer(n_games: int = 300) -> None:
-    from bots import AttentiveCoreAgent, FamilyRandomAgent, UniformRandomAgent
+    from bots import (
+        AttentiveCoreAgent,
+        FamilyRandomAgent,
+        UniformRandomAgent,
+        make_agent,
+    )
     from engine import (
         ALL_197_CIRCLES,
         DIFFICULTIES,
@@ -166,18 +185,33 @@ def run_fuzzer(n_games: int = 300) -> None:
         circle = ALL_197_CIRCLES[(idx * 11) % len(ALL_197_CIRCLES)]
         diff = DIFFICULTIES[idx % len(DIFFICULTIES)]
         sc = GameScenario.generate(20261220 + idx)
-        st = GameState(GameConfig(peuples=circle.peuples, difficulty=diff))
-        mod = idx % 3
-        if mod == 0:
-            ag = AttentiveCoreAgent(bot_seed=100 + idx)
-        elif mod == 1:
-            ag = UniformRandomAgent(bot_seed=200 + idx)
+        neut = (
+            frozenset({circle.active_tiles[0]}) if (idx % 10 == 0) else frozenset()
+        )
+        cont = idx % 15 == 0
+        st = GameState(
+            GameConfig(
+                peuples=circle.peuples,
+                difficulty=diff,
+                neutralized_tiles=neut,
+                continue_after_triomphe=cont,
+            )
+        )
+        if idx < 8:
+            ag = make_agent("B4_EXPERT", bot_seed=400 + idx)
         else:
-            ag = FamilyRandomAgent(bot_seed=300 + idx)
+            mod = idx % 3
+            if mod == 0:
+                ag = AttentiveCoreAgent(bot_seed=100 + idx)
+            elif mod == 1:
+                ag = UniformRandomAgent(bot_seed=200 + idx)
+            else:
+                ag = FamilyRandomAgent(bot_seed=300 + idx)
         res = play_game(st, sc, ag, check_invariants=True)
+        assert st.metrics.bga_assaut_pauses == 0
         assert 1 <= res.tour_fin <= 7 and 0.0 <= res.ratio_score <= 1.0
     print(
-        f"[7/7] Fuzzer d'invariants v1.0-rc1 pas-à-pas ({n_games} parties, 3..6J, 3 difficultés, 3 bots) : OK"
+        f"[7/7] Fuzzer d'invariants v1.0-rc1 S1/S2 pas-à-pas ({n_games} parties, 3..6J, supports neutres, B3/B4) : OK"
     )
 
 

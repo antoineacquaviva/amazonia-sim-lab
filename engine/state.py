@@ -22,6 +22,7 @@ from engine.assises import (
     normalize_peuple,
 )
 from engine.catalog import (
+    ALL_TILE_IDS,
     CATALOG_30_TILES,
     FAMILLE_GARDIEN,
     FAMILLE_NID,
@@ -128,7 +129,7 @@ PISTE_TACTIQUES_HORLOGE: MappingProxyType[int, tuple[TacticFace, TacticFace]] = 
 
 @dataclass(frozen=True, slots=True)
 class GameConfig:
-    """Configuration immuable d'une partie v1.0-rc1 S1."""
+    """Configuration immuable d'une partie v1.0-rc1 S1/S2."""
 
     peuples: tuple[str, ...]
     difficulty: str = "NORMAL"
@@ -137,6 +138,11 @@ class GameConfig:
     start_abatteuse_override: int | None = None
     track_clauses: bool = True
     record_log: bool = False
+    neutralized_tiles: frozenset[str] = frozenset()
+    continue_after_triomphe: bool = False
+    no_defenders_mode: bool = False
+    open_paravents_bound: bool = False
+    track_metrics: bool = True
 
     _active_tiles: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _active_tiles_set: frozenset[str] = field(init=False, repr=False, compare=False)
@@ -172,6 +178,17 @@ class GameConfig:
             )
         if len(self.chiffres_graves) != 5 or any(c < 1 for c in self.chiffres_graves):
             raise ValueError(f"chiffres_graves invalide : {self.chiffres_graves!r}")
+        if isinstance(self.neutralized_tiles, (str, bytes)):
+            raise TypeError(
+                f"neutralized_tiles doit être une collection d'IDs, reçu {self.neutralized_tiles!r}"
+            )
+        neut = frozenset(str(x) for x in self.neutralized_tiles)
+        valid_ids = frozenset(ALL_TILE_IDS)
+        unknown_neut = neut - valid_ids
+        if unknown_neut:
+            raise ValueError(
+                f"Identifiants de tuiles inconnus dans neutralized_tiles : {sorted(unknown_neut)}"
+            )
         sb_def, sa_def = DIFFICULTY_POSITIONS[self.difficulty]
         sb = (
             sb_def
@@ -229,6 +246,7 @@ class GameConfig:
 
         object.__setattr__(self, "peuples", norm)
         object.__setattr__(self, "chiffres_graves", grav)
+        object.__setattr__(self, "neutralized_tiles", neut)
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "_active_tiles", act_tiles)
@@ -246,6 +264,9 @@ class GameConfig:
         object.__setattr__(self, "_expected_insectes", exp_ins)
         object.__setattr__(self, "_palets_per_ray", pal_per_ray)
         object.__setattr__(self, "_total_initial_palets", n * pal_per_ray)
+
+    def is_tile_neutralized(self, tile_id: str) -> bool:
+        return tile_id in self.neutralized_tiles
 
     @property
     def n_players(self) -> int:
@@ -465,6 +486,59 @@ class GameResult:
     ratio_score: float
 
 
+@dataclass(slots=True)
+class GameMetrics:
+    """Compteurs ergonomiques Niveau 2 (pauses BGA, gestes physiques, cycle des tuiles)."""
+
+    bga_pauses: int = 0
+    bga_pauses_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
+    bga_assaut_pauses: int = 0
+    phys_ops: int = 0
+    phys_ops_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
+    tiles_built: int = 0
+    tile_built_turn: dict[str, int] = field(default_factory=dict)
+    tile_rooted_turn: dict[str, int] = field(default_factory=dict)
+    tile_activations: dict[str, int] = field(default_factory=dict)
+    _last_seq_actor: int | None = None
+
+    def clone(self) -> GameMetrics:
+        return GameMetrics(
+            bga_pauses=self.bga_pauses,
+            bga_pauses_by_step=list(self.bga_pauses_by_step),
+            bga_assaut_pauses=self.bga_assaut_pauses,
+            phys_ops=self.phys_ops,
+            phys_ops_by_step=list(self.phys_ops_by_step),
+            tiles_built=self.tiles_built,
+            tile_built_turn=dict(self.tile_built_turn),
+            tile_rooted_turn=dict(self.tile_rooted_turn),
+            tile_activations=dict(self.tile_activations),
+            _last_seq_actor=self._last_seq_actor,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ConcertationCursor:
+    """Curseur public immuable de progression exacte dans les Étapes 3, 4.A et 5.A."""
+
+    phase: str
+    idx: int = 0
+    pending_tiles: tuple[str, ...] = ()
+    resolved_tiles: tuple[str, ...] = ()
+    active_tile: str | None = None
+    rem_k: int = 0
+    pending_occ: tuple[int, ...] = ()
+    sub_step: int = 0
+    target_seat: int = -1
+    target_rang: int = 0
+    return_phase: str = ""
+    recycled_when_zero: bool = False
+
+
+_EMPTY_DICT_STR_INT: dict[str, int] = {}
+_EMPTY_LIST_STR: list[str] = []
+_INERT_METRICS: GameMetrics = GameMetrics()
+
+
 # --- Vues gelées 100 % étanches pour PlayerObservation ---
 
 
@@ -529,6 +603,8 @@ class TileObs:
     anaconda_has_piege: bool
     free_places: int
     eligible_for_defender: bool
+    is_neutralized: bool = False
+    drawn_by_seat: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -574,6 +650,8 @@ class PlayerObservation:
     own_wave1_playable: bool
     own_wave2_playable: bool
     public_history: tuple[str, ...]
+    post_triomphe: bool = False
+    concertation_cursor: ConcertationCursor | None = None
 
     def rayon(self, seat: int) -> RayonObs:
         return self.rayons[seat]
@@ -643,7 +721,8 @@ class GameState:
             self.bag.append(machine_piece(p, MACHINE_BULLDOZER))
         self.bag.append(PATRON_PIECE)
 
-        self.hands: list[int] = [2] * n
+        self._fast_sim: bool = False
+        self.hands: list[int] = [0] * n if config.no_defenders_mode else [2] * n
         self.infiltre_in_bag: list[bool] = [False] * n
         self.wave1_available: list[bool] = [False] * n
         self.wave2_available: list[bool] = [False] * n
@@ -671,19 +750,74 @@ class GameState:
         self.seat_draws: list[SeatDrawState] = [SeatDrawState() for _ in range(n)]
         self.palets_retires: int = 0
         self.result: GameResult | None = None
+        self.triomphe_snapshot: GameResult | None = None
+        self.metrics: GameMetrics = GameMetrics()
+        self.metrics_at_triomphe: GameMetrics | None = None
+        self.concertation_cursor: ConcertationCursor | None = None
         self.clause_counters: dict[str, int] = {k: 0 for k in CLAUSE_KEYS}
         self.public_history: list[str] = []
         self.log: list[str] = []
 
     def inc_clause(self, key: str, delta: int = 1) -> None:
-        if self.config.track_clauses:
+        if not self._fast_sim and self.config.track_clauses:
             self.clause_counters[key] = self.clause_counters.get(key, 0) + delta
 
     def record_event(self, msg: str, *, public: bool = False) -> None:
+        if self._fast_sim:
+            return
         if self.config.record_log:
             self.log.append(msg)
         if public:
             self.public_history.append(msg)
+
+    def add_phys_op(self, step_idx: int, count: int = 1) -> None:
+        if self._fast_sim or not self.config.track_metrics or count == 0:
+            return
+        m = self.metrics
+        m.phys_ops += count
+        m.phys_ops_by_step[step_idx] += count
+
+    def add_bga_simul_pause(self, step_idx: int, count: int = 1) -> None:
+        if self._fast_sim or not self.config.track_metrics or count == 0:
+            return
+        m = self.metrics
+        m.bga_pauses += count
+        m.bga_pauses_by_step[step_idx] += count
+
+    def reset_bga_seq_actor(self) -> None:
+        if self._fast_sim or not self.config.track_metrics:
+            return
+        self.metrics._last_seq_actor = None
+
+    def add_bga_seq_pause(self, step_idx: int, actor_seat: int, n_options: int) -> None:
+        if self._fast_sim or not self.config.track_metrics or n_options < 2:
+            return
+        m = self.metrics
+        if m._last_seq_actor != actor_seat:
+            m.bga_pauses += 1
+            m.bga_pauses_by_step[step_idx] += 1
+            m._last_seq_actor = actor_seat
+
+    def record_tile_built(self, tile_id: str) -> None:
+        if self._fast_sim or not self.config.track_metrics:
+            return
+        m = self.metrics
+        m.tiles_built += 1
+        if tile_id not in m.tile_built_turn:
+            m.tile_built_turn[tile_id] = self.tour
+
+    def record_tile_rooted(self, tile_id: str) -> None:
+        if self._fast_sim or not self.config.track_metrics:
+            return
+        m = self.metrics
+        if tile_id not in m.tile_rooted_turn:
+            m.tile_rooted_turn[tile_id] = self.tour
+
+    def record_tile_activation(self, tile_id: str, count: int = 1) -> None:
+        if self._fast_sim or not self.config.track_metrics or count == 0:
+            return
+        m = self.metrics
+        m.tile_activations[tile_id] = m.tile_activations.get(tile_id, 0) + count
 
     def tactic_at(self, col_1_6: int) -> TacticFace:
         clair, sombre = PISTE_TACTIQUES_HORLOGE[col_1_6]
@@ -729,6 +863,16 @@ class GameState:
         if not self.is_tile_active(tile_id):
             return False
         return seat in self.config.tile_frontier_seats(tile_id)
+
+    def is_tile_power_active(self, tile_id: str) -> bool:
+        return self.is_tile_active(tile_id) and not self.config.is_tile_neutralized(
+            tile_id
+        )
+
+    def is_tile_power_active_on_ray(self, tile_id: str, seat: int) -> bool:
+        return self.is_tile_active_on_ray(
+            tile_id, seat
+        ) and not self.config.is_tile_neutralized(tile_id)
 
     def total_arbres(self) -> int:
         return sum(r.total_arbres() for r in self.rayons)
@@ -855,11 +999,14 @@ class GameState:
                     anaconda_has_piege=ts.anaconda_has_piege,
                     free_places=fp,
                     eligible_for_defender=(fp >= 1),
+                    is_neutralized=(tid in cfg.neutralized_tiles),
+                    drawn_by_seat=(ts.drawn_by_seat if self.paravents_ouverts else None),
                 )
             )
         tiles_tup = tuple(tiles_list)
 
         parav_open = self.paravents_ouverts
+        open_bound = cfg.open_paravents_bound
         tisseur = self.tisseur_actif_debut_tour
         seat_draws = self.seat_draws
         full_draw_obs: list[SeatDrawObs] = []
@@ -878,8 +1025,12 @@ class GameState:
                 patron_drawn_this_turn=sd.patron_drawn_this_turn,
             )
             full_draw_obs.append(full_obs)
-            if parav_open or (
-                tisseur and (peuple_s == PEUPLE_ENTITES or peuple_s == PEUPLE_INSECTES)
+            if (
+                parav_open
+                or open_bound
+                or (
+                    tisseur and (peuple_s == PEUPLE_ENTITES or peuple_s == PEUPLE_INSECTES)
+                )
             ):
                 public_draw_obs.append(full_obs)
             else:
@@ -922,6 +1073,8 @@ class GameState:
         res_insectes = self.reserve_insectes
         w1_avail = self.wave1_available
         w2_avail = self.wave2_available
+        post_triomphe = self.triomphe_snapshot is not None
+        cursor = self.concertation_cursor
 
         out: dict[int, PlayerObservation] = {}
         shared_public_tup = tuple(public_draw_obs)
@@ -964,6 +1117,8 @@ class GameState:
                 own_wave1_playable=w1_avail[observer_seat],
                 own_wave2_playable=w2_avail[observer_seat],
                 public_history=history_tup,
+                post_triomphe=post_triomphe,
+                concertation_cursor=cursor,
             )
         return out
 
@@ -973,6 +1128,7 @@ class GameState:
 
     def clone(self) -> GameState:
         st = GameState(self.config, _empty=True)
+        st._fast_sim = self._fast_sim
         st.tour = self.tour
         st.etape = self.etape
         st.wave = self.wave
@@ -995,10 +1151,126 @@ class GameState:
         st.seat_draws = [sd.clone() for sd in self.seat_draws]
         st.palets_retires = self.palets_retires
         st.result = self.result
-        st.clause_counters = dict(self.clause_counters)
-        st.public_history = list(self.public_history)
-        st.log = list(self.log)
+        st.triomphe_snapshot = self.triomphe_snapshot
+        st.concertation_cursor = self.concertation_cursor
+        if self._fast_sim:
+            st.metrics = _INERT_METRICS
+            st.metrics_at_triomphe = None
+            st.clause_counters = _EMPTY_DICT_STR_INT
+            st.public_history = _EMPTY_LIST_STR
+            st.log = _EMPTY_LIST_STR
+        else:
+            st.metrics = self.metrics.clone()
+            st.metrics_at_triomphe = (
+                self.metrics_at_triomphe.clone()
+                if self.metrics_at_triomphe is not None
+                else None
+            )
+            st.clause_counters = dict(self.clause_counters)
+            st.public_history = list(self.public_history)
+            st.log = list(self.log)
         return st
+
+    def clone_fast(self) -> GameState:
+        """Clone ultra-léger réservé aux simulations internes (désactive journaux, clauses et métriques)."""
+        st = GameState(self.config, _empty=True)
+        st._fast_sim = True
+        st.tour = self.tour
+        st.etape = self.etape
+        st.wave = self.wave
+        st.paravents_ouverts = self.paravents_ouverts
+        st.tisseur_actif_debut_tour = self.tisseur_actif_debut_tour
+        st.col_sombre = list(self.col_sombre)
+        st.rayons = [r.clone() for r in self.rayons]
+        st.tiles = {tid: ts.clone() for tid, ts in self.tiles.items()}
+        st.bag = list(self.bag)
+        st.hands = list(self.hands)
+        st.infiltre_in_bag = list(self.infiltre_in_bag)
+        st.wave1_available = list(self.wave1_available)
+        st.wave2_available = list(self.wave2_available)
+        st.patron_ray = self.patron_ray
+        st.duel_en_reserve = self.duel_en_reserve
+        st.tambour_en_reserve = self.tambour_en_reserve
+        st.reserve_pieges = self.reserve_pieges
+        st.reserve_anneaux = self.reserve_anneaux
+        st.reserve_insectes = self.reserve_insectes
+        st.seat_draws = [sd.clone() for sd in self.seat_draws]
+        st.palets_retires = self.palets_retires
+        st.result = self.result
+        st.triomphe_snapshot = self.triomphe_snapshot
+        st.concertation_cursor = self.concertation_cursor
+        st.metrics = _INERT_METRICS
+        st.metrics_at_triomphe = None
+        st.clause_counters = _EMPTY_DICT_STR_INT
+        st.public_history = _EMPTY_LIST_STR
+        st.log = _EMPTY_LIST_STR
+        return st
+
+    def fast_board_key(self) -> tuple[Any, ...]:
+        """Clé immuable rapide du plateau mécanique et du curseur pour déduplication en recherche."""
+        tiles = self.tiles
+        return (
+            self.tour,
+            self.etape,
+            self.concertation_cursor,
+            tuple(self.hands),
+            tuple(self.infiltre_in_bag),
+            self.patron_ray,
+            self.duel_en_reserve,
+            self.tambour_en_reserve,
+            self.reserve_pieges,
+            self.reserve_anneaux,
+            self.reserve_insectes,
+            self.palets_retires,
+            tuple(
+                (
+                    r.abatteuse.pos,
+                    r.abatteuse.retiree,
+                    r.abatteuse.anneaux,
+                    r.abatteuse.track_col,
+                    r.abatteuse.captive_anaconda,
+                    r.bulldozer.pos,
+                    r.bulldozer.retiree,
+                    r.bulldozer.anneaux,
+                    r.bulldozer.track_col,
+                    r.bulldozer.captive_anaconda,
+                    len(r.jetons_percee),
+                    tuple(
+                        (
+                            p.arbres_debout,
+                            p.souches,
+                            tuple(sorted(p.defenseurs)),
+                            p.duel,
+                            p.piege,
+                            p.insectes,
+                            p.nid_id,
+                            p.matamata_couvre,
+                        )
+                        for p in r.parcelles
+                    ),
+                )
+                for r in self.rayons
+            ),
+            tuple(
+                (
+                    tiles[tid].status,
+                    tuple(sorted(tiles[tid].occupants)),
+                    tiles[tid].tambour,
+                    tiles[tid].reve_col,
+                    tiles[tid].nid_pos,
+                    tiles[tid].matamata_pos,
+                    tiles[tid].in_bag,
+                    tiles[tid].drawn_by_seat,
+                    (
+                        cp.piece_id
+                        if (cp := tiles[tid].anaconda_captive_piece) is not None
+                        else -1
+                    ),
+                    tiles[tid].anaconda_has_piege,
+                )
+                for tid in self.config._active_tiles
+            ),
+        )
 
     def canonical_snapshot(self) -> tuple[Any, ...]:
         """Représentation immuable complète pour comparaison stricte bit-à-bit."""
@@ -1327,9 +1599,12 @@ def audit_invariants(state: GameState) -> list[str]:
                 errs.append(f"Occupants interdits sur tuile en Repousse {tid}")
 
     # 3) Vérifications de conservation des Défenseurs, machines, PATRON, infiltrés et Jaguar/Boto
+    exp_defs = 0 if cfg.no_defenders_mode else 2
     for s in range(n):
-        if def_counts[s] != 2:
-            errs.append(f"Conservation Défenseurs violée siège {s} : {def_counts[s]} != 2")
+        if def_counts[s] != exp_defs:
+            errs.append(
+                f"Conservation Défenseurs violée siège {s} : {def_counts[s]} != {exp_defs}"
+            )
         ab_id, bu_id = ray_m_ids[s]
         if bag_set_counts[ab_id] != 1:
             mp = machine_piece(cfg.peuples[s], MACHINE_ABATTEUSE)

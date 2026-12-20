@@ -82,10 +82,18 @@ def compute_final_scoring(state: GameState) -> GameResult:
     g_rep, r_rep, n_rep = state.count_rooted_by_family()
     symboles = g_rep + 2 * n_rep
     ts25 = state.tiles.get("#25")
-    if ts25 is not None and ts25.status in (STATUS_ACTIF, STATUS_EN_REPOUSSE):
+    if (
+        ts25 is not None
+        and not cfg.is_tile_neutralized("#25")
+        and ts25.status in (STATUS_ACTIF, STATUS_EN_REPOUSSE)
+    ):
         symboles += state.total_insectes_en_foret()
     ts29 = state.tiles.get("#29")
-    if ts29 is not None and ts29.status in (STATUS_ACTIF, STATUS_EN_REPOUSSE):
+    if (
+        ts29 is not None
+        and not cfg.is_tile_neutralized("#29")
+        and ts29.status in (STATUS_ACTIF, STATUS_EN_REPOUSSE)
+    ):
         symboles += r_rep
     arbres_avant = state.total_arbres()
     souches = state.total_souches()

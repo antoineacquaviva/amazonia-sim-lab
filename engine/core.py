@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 from engine.assises import (
@@ -31,6 +32,7 @@ from engine.regles import (
 )
 from engine.rng import (
     BOTO_BAG_PIECE,
+    CANONICAL_21_BAG_PIECES,
     JAGUAR_BAG_PIECE,
     MACHINE_ABATTEUSE,
     MACHINE_TYPES,
@@ -44,17 +46,37 @@ from engine.rng import (
     machine_piece,
 )
 from engine.state import (
+    OUTCOME_TRIOMPHE_EVEIL,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
     TRACK_LEN,
+    ConcertationCursor,
+    GameMetrics,
     GameResult,
     GameState,
+    MachineState,
+    ParcelState,
     PlayerObservation,
+    RayonState,
+    SeatDrawState,
+    TileState,
     audit_invariants,
 )
 
 Action = tuple[Any, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ConcertationDecision:
+    """Décision interactive non forcée exposée par le stepper de Concertation."""
+
+    seat: int
+    callback_kind: str  # "ORDER" | "OPTION" | "ACCALMIE"
+    context: str
+    tile_id: str
+    choices: tuple[Any, ...]
+    order_items: tuple[str, ...] = ()
 
 
 class Agent(Protocol):
@@ -179,6 +201,7 @@ def enraciner_tuile(state: GameState, tile_id: str) -> None:
         state.inc_clause("anaconda_liberation_enracinement")
     demonter_tuile(state, tile_id)
     ts.status = STATUS_EN_REPOUSSE
+    state.record_tile_rooted(tile_id)
 
 
 def glisser_reve(state: GameState, tile_id: str) -> bool:
@@ -289,9 +312,10 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
     state.wave2_available = [False] * n
 
     # Visibilité #30 Le Tisseur de Lucioles au début du tour
-    state.tisseur_actif_debut_tour = state.is_tile_active("#30")
+    state.tisseur_actif_debut_tour = state.is_tile_power_active("#30")
     if state.tisseur_actif_debut_tour:
         state.inc_clause("tisseur_visibilite_active")
+        state.record_tile_activation("#30")
 
     priorities = scenario.bag_priorities[tour]
     present_set = set(cfg.peuples)
@@ -306,10 +330,12 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
         sd = state.seat_draws[seat]
         while state.bag:
             piece = _extract_from_bag_by_priority(state.bag, priorities)
+            state.add_phys_op(0, 1)
             if piece == PATRON_PIECE:
                 state.patron_ray = seat
                 sd.patron_drawn_this_turn = True
                 state.inc_clause("patron_pioche_repioche")
+                state.add_phys_op(0, 1)
                 state.record_event(f"T{tour} PATRON -> {peuple}", public=True)
                 continue
             if piece.kind == PIECE_KIND_INFILTRE:
@@ -322,6 +348,7 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
                 sd.drawn_piece = None
                 sd.dice = ()
                 state.inc_clause("infiltre_retour_public")
+                state.add_phys_op(0, 1)
                 state.record_event(
                     f"T{tour} INFILTRE rendu à {piece.peuple} par {peuple}",
                     public=True,
@@ -338,6 +365,7 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
             sd.drawn_piece = piece
             d1, d2 = dice_tour[peuple]
             sd.dice = (d1, d2) if peuple == PEUPLE_OISEAUX else (d1,)
+            state.add_phys_op(0, 1)
             break
 
 
@@ -439,10 +467,12 @@ def resolve_wave_simultaneous(
             state.hands[seat] -= 1
             p = state.rayons[int(r_seat)].parcel(int(rang))
             p.defenseurs.append(seat)
+            state.add_phys_op(1, 1)
             if with_duel:
                 assert state.duel_en_reserve
                 p.duel = True
                 state.duel_en_reserve = False
+                state.add_phys_op(1, 1)
 
     # 2) Collisions sur tuiles : groupement canonique indépendant de l'ordre d'itération
     by_tile: dict[str, list[tuple[int, bool]]] = {}
@@ -468,12 +498,14 @@ def resolve_wave_simultaneous(
             ts.occupants.append(ws)
             ts.tambour = True
             state.tambour_en_reserve = False
+            state.add_phys_op(1, 2)
         else:
             if tambour_req and len(cands) >= 2:
                 state.inc_clause("tambour_evince_simultane")
             for ws, _ in winners:
                 state.hands[ws] -= 1
                 ts.occupants.append(ws)
+                state.add_phys_op(1, 1)
         for ls, _ in losers:
             ray_l = state.rayons[ls]
             if ray_l.est_rase:
@@ -483,6 +515,7 @@ def resolve_wave_simultaneous(
                 state.hands[ls] -= 1
                 ray_l.parcel(ray_l.abatteuse.pos).defenseurs.append(ls)
                 state.inc_clause("repli_abatteuse")
+                state.add_phys_op(1, 1)
 
 
 def _reveal_and_apply_toucan(state: GameState) -> None:
@@ -512,12 +545,14 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
             if ray_m.est_rase:
                 state.bag.append(piece)
                 state.inc_clause("jeton_rayon_rase_remis_sac")
+                state.add_phys_op(1, 1)
             else:
                 ray_m.machine(piece.subtype or "").track_col = kept
+                state.add_phys_op(1, 1)
             sd.drawn_piece = None
 
-    # Vérification #05 Le Toucan toco (doit déjà être ACTIF avant l'Étape 3)
-    if so is not None and state.is_tile_active("#05") and oiseaux_drew_machine:
+    # Vérification #05 Le Toucan toco (doit déjà être ACTIF avant l'Étape 3 et non neutralisé)
+    if so is not None and state.is_tile_power_active("#05") and oiseaux_drew_machine:
         disc = oiseaux_disc_die
         if 1 <= disc <= TRACK_LEN:
             # Ordre universel : REPTILES avant OISEAUX, ABATTEUSE avant BULLDOZER
@@ -531,6 +566,8 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
                         mach.track_col = 0
                         state.bag.append(machine_piece(mach.peuple, mt))
                         state.inc_clause("toucan_etouffement")
+                        state.record_tile_activation("#05")
+                        state.add_phys_op(1, 1)
                         etouffed = True
                         break
                 if etouffed:
@@ -563,32 +600,26 @@ def run_step2_pose_et_revelation(
     w1_seats = [seat for seat in cfg.universal_seats if state.wave1_available[seat]]
     w1_obs_by_seat = state.make_observations_for_seats(w1_seats)
     w1_subs: dict[int, Action] = {}
+    w1_has_choice = False
     for seat in w1_seats:
         legal = list_legal_wave_actions(state, seat, wave=1)
+        if len(legal) >= 2:
+            w1_has_choice = True
         act = agent.choose_wave_action(w1_obs_by_seat[seat], legal, wave=1)
         if act not in legal:
             raise ValueError(f"Action Vague 1 illégale pour siège {seat} : {act!r}")
         w1_subs[seat] = act
+    if w1_has_choice:
+        state.add_bga_simul_pause(1, 1)
 
     resolve_wave_simultaneous(state, w1_subs, wave=1)
     _assert_invariants(state, invariant_hook, "2.V1")
 
     # --- Vague 2 muette simultanée (+ choix secret dé Oiseaux) ---
     state.wave = 2
-    # Snapshot d'observations gelées APRÈS résolution de la Vague 1
-    w2_obs_by_seat = state.make_observations_for_seats(range(n))
-    w2_subs: dict[int, Action] = {}
-    for seat in cfg.universal_seats:
-        if not state.wave2_available[seat]:
-            continue
-        legal = list_legal_wave_actions(state, seat, wave=2)
-        act = agent.choose_wave_action(w2_obs_by_seat[seat], legal, wave=2)
-        if act not in legal:
-            raise ValueError(f"Action Vague 2 illégale pour siège {seat} : {act!r}")
-        w2_subs[seat] = act
-
-    # Choix secret du dé Oiseaux même si Oiseaux n'a pas de 2e Défenseur
+    w2_seats = [seat for seat in cfg.universal_seats if state.wave2_available[seat]]
     so = cfg.seat_of(PEUPLE_OISEAUX)
+    need_ois_obs = False
     if so is not None:
         sd_o = state.seat_draws[so]
         if (
@@ -596,13 +627,42 @@ def run_step2_pose_et_revelation(
             and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
             and len(sd_o.dice) == 2
         ):
-            idx = agent.choose_oiseaux_die(
-                w2_obs_by_seat[so], sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
-            )
-            if idx not in (0, 1):
-                raise ValueError(f"Index de dé Oiseaux invalide : {idx!r}")
-            sd_o.kept_die = sd_o.dice[idx]
-            sd_o.discarded_die = sd_o.dice[1 - idx]
+            need_ois_obs = True
+            if so not in w2_seats:
+                w2_seats.append(so)
+    # Snapshot d'observations gelées APRÈS résolution de la Vague 1
+    w2_obs_by_seat = (
+        state.make_observations_for_seats(w2_seats) if w2_seats else {}
+    )
+    w2_subs: dict[int, Action] = {}
+    w2_has_choice = False
+    for seat in cfg.universal_seats:
+        if not state.wave2_available[seat]:
+            continue
+        legal = list_legal_wave_actions(state, seat, wave=2)
+        if len(legal) >= 2:
+            w2_has_choice = True
+        act = agent.choose_wave_action(w2_obs_by_seat[seat], legal, wave=2)
+        if act not in legal:
+            raise ValueError(f"Action Vague 2 illégale pour siège {seat} : {act!r}")
+        w2_subs[seat] = act
+
+    # Choix secret du dé Oiseaux même si Oiseaux n'a pas de 2e Défenseur
+    ois_has_choice = False
+    if need_ois_obs and so is not None:
+        sd_o = state.seat_draws[so]
+        assert sd_o.drawn_piece is not None
+        if sd_o.dice[0] != sd_o.dice[1]:
+            ois_has_choice = True
+        idx = agent.choose_oiseaux_die(
+            w2_obs_by_seat[so], sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
+        )
+        if idx not in (0, 1):
+            raise ValueError(f"Index de dé Oiseaux invalide : {idx!r}")
+        sd_o.kept_die = sd_o.dice[idx]
+        sd_o.discarded_die = sd_o.dice[1 - idx]
+    if w2_has_choice or ois_has_choice:
+        state.add_bga_simul_pause(1, 1)
 
     resolve_wave_simultaneous(state, w2_subs, wave=2)
     _assert_invariants(state, invariant_hook, "2.V2")
@@ -625,16 +685,20 @@ def _construct_tile(state: GameState, agent: Agent, tile_id: str) -> bool:
     # 1) Rend les bâtisseurs en main (et Tambour en réserve)
     for s in ts.occupants:
         state.hands[s] += 1
+        state.add_phys_op(2, 1)
     ts.occupants.clear()
     if ts.tambour:
         ts.tambour = False
         state.tambour_en_reserve = True
+        state.add_phys_op(2, 1)
 
     gov_seat = state.config.seat_of(td.gouverneur)
     assert gov_seat is not None
 
     if td.famille == FAMILLE_GARDIEN:
         ts.status = STATUS_ACTIF
+        state.record_tile_built(tile_id)
+        state.add_phys_op(2, 1)
         return True
 
     if td.famille == FAMILLE_REVE:
@@ -643,19 +707,30 @@ def _construct_tile(state: GameState, agent: Agent, tile_id: str) -> bool:
             ts.status = STATUS_EN_REPOUSSE
             ts.reve_col = 0
             state.inc_clause("piste_reves_pleine_repousse_directe")
+            state.record_tile_built(tile_id)
+            state.record_tile_rooted(tile_id)
+            state.add_phys_op(2, 1)
             return True
-        if tile_id == "#28" and len(free_cols) > 1:
+        if (
+            tile_id == "#28"
+            and not state.config.is_tile_neutralized("#28")
+            and len(free_cols) > 1
+        ):
             opts = tuple(("COL", c) for c in free_cols)
+            state.add_bga_seq_pause(2, gov_seat, len(opts))
             ch = agent.choose_option(
                 state.make_observation(gov_seat), "STEP3_SIFFLEUR_COL", "#28", opts
             )
             if ch not in opts:
                 raise ValueError(f"Case invalide pour #28 : {ch!r}")
             dst_col = int(ch[1])
+            state.record_tile_activation("#28")
         else:
             dst_col = max(free_cols)
         ts.status = STATUS_ACTIF
         ts.reve_col = dst_col
+        state.record_tile_built(tile_id)
+        state.add_phys_op(2, 1)
         return True
 
     # FAMILLE_NID
@@ -674,6 +749,7 @@ def _construct_tile(state: GameState, agent: Agent, tile_id: str) -> bool:
         nr, np = eligible[0]
     else:
         opts = tuple(("PARCELLE", r, p) for r, p in eligible)
+        state.add_bga_seq_pause(2, gov_seat, len(opts))
         ch = agent.choose_option(
             state.make_observation(gov_seat), "STEP3_NID_PARCEL", tile_id, opts
         )
@@ -683,7 +759,43 @@ def _construct_tile(state: GameState, agent: Agent, tile_id: str) -> bool:
     ts.status = STATUS_ACTIF
     ts.nid_pos = (nr, np)
     state.rayons[nr].parcel(np).nid_id = tile_id
+    state.record_tile_built(tile_id)
+    state.add_phys_op(2, 1)
     return True
+
+
+def _run_stepper_segment(
+    state: GameState,
+    agent: Agent,
+    *,
+    step_idx: int,
+    stop_at_4a_sub: str | None,
+) -> None:
+    while True:
+        dec = _advance_stepper(
+            state, stop_at_4a_sub=stop_at_4a_sub, auto_run_4b=False
+        )
+        if dec is None:
+            return
+        if dec.callback_kind == "ORDER":
+            state.add_bga_seq_pause(step_idx, dec.seat, 2)
+            order = agent.choose_order(
+                state.make_observation(dec.seat), dec.context, dec.order_items
+            )
+            if set(order) != set(dec.order_items) or len(order) != len(dec.order_items):
+                raise ValueError(f"Ordre invalide pour {dec.context} : {order!r}")
+            _apply_stepper_choice_raw(state, dec, order)
+        else:
+            state.add_bga_seq_pause(step_idx, dec.seat, len(dec.choices))
+            ch = agent.choose_option(
+                state.make_observation(dec.seat),
+                dec.context,
+                dec.tile_id,
+                dec.choices,
+            )
+            if ch not in dec.choices:
+                raise ValueError(f"Option invalide pour {dec.context} : {ch!r}")
+            _apply_stepper_choice_raw(state, dec, ch)
 
 
 def run_step3_constructions(
@@ -692,208 +804,20 @@ def run_step3_constructions(
     *,
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> None:
-    cfg = state.config
     state.etape = "3_CONSTRUCTIONS"
-    for s_gov in cfg.universal_seats:
-        peuple = cfg.peuples[s_gov]
-        ready = sorted(
-            tid
-            for tid in cfg.active_tiles
-            if CATALOG_30_TILES[tid].gouverneur == peuple
-            and state.tiles[tid].status == STATUS_A_CONSTRUIRE
-            and (
-                len(state.tiles[tid].occupants)
-                + (1 if state.tiles[tid].tambour else 0)
-            )
-            == 2
-        )
-        if len(ready) == 2:
-            order = agent.choose_order(
-                state.make_observation(s_gov),
-                "STEP3_CONSTRUCTIONS",
-                (ready[0], ready[1]),
-            )
-            if set(order) != set(ready) or len(order) != 2:
-                raise ValueError(f"Ordre de construction invalide : {order!r}")
-            ready = list(order)
-        for tid in ready:
-            _construct_tile(state, agent, tid)
+    state.paravents_ouverts = True
+    state.reset_bga_seq_actor()
+    state.concertation_cursor = ConcertationCursor(phase="3_GOV", idx=0)
+    _run_stepper_segment(state, agent, step_idx=2, stop_at_4a_sub="4A1_INIT")
+    state.concertation_cursor = None
     _assert_invariants(state, invariant_hook, "3")
 
 
 # --- Étape 4.A — L'Engagement ---
 
 
-def _gather_insectes_to_parcel(
-    state: GameState,
-    agent: Agent,
-    actor_seat: int,
-    tile_id: str,
-    dst_seat: int,
-    dst_rang: int,
-) -> None:
-    """Rassemble 0, 1 ou 2 Insectes (réserve ou autre parcelle boisée non couverte) sur (dst_seat, dst_rang)."""
-    for step_idx in range(2):
-        opts: list[Action] = [("ARRETER",)]
-        if state.reserve_insectes >= 1:
-            opts.append(("SOURCE_RESERVE",))
-        for r_seat in state.config.universal_seats:
-            for p in state.rayons[r_seat].parcelles:
-                if (
-                    (r_seat, p.rang) != (dst_seat, dst_rang)
-                    and p.est_boisee_non_couverte
-                    and p.insectes >= 1
-                ):
-                    opts.append(("SOURCE_PARCELLE", r_seat, p.rang))
-        if len(opts) == 1:
-            break
-        ch = agent.choose_option(
-            state.make_observation(actor_seat),
-            f"STEP4A3_INSECTE_{step_idx + 1}",
-            tile_id,
-            tuple(opts),
-        )
-        if ch not in opts:
-            raise ValueError(f"Option Insecte invalide pour {tile_id} : {ch!r}")
-        if ch[0] == "ARRETER":
-            break
-        if ch[0] == "SOURCE_RESERVE":
-            state.reserve_insectes -= 1
-            state.rayons[dst_seat].parcel(dst_rang).insectes += 1
-        else:
-            _, sr, sp = ch
-            state.rayons[int(sr)].parcel(int(sp)).insectes -= 1
-            state.rayons[dst_seat].parcel(dst_rang).insectes += 1
-
-
-def _resolve_colibri(
-    state: GameState, agent: Agent, actor_seat: int
-) -> None:
-    """#15 Le Colibri : pose 0, 1 ou 2 Insectes sur des parcelles boisées non couvertes au choix."""
-    for step_idx in range(2):
-        dsts = [
-            (r_seat, p.rang)
-            for r_seat in state.config.universal_seats
-            for p in state.rayons[r_seat].parcelles
-            if p.est_boisee_non_couverte
-        ]
-        if not dsts:
-            break
-        opts: list[Action] = [("ARRETER",)]
-        for dr, dp in dsts:
-            if state.reserve_insectes >= 1:
-                opts.append(("COLIBRI_RESERVE", dr, dp))
-            for sr in state.config.universal_seats:
-                for sp in state.rayons[sr].parcelles:
-                    if (
-                        (sr, sp.rang) != (dr, dp)
-                        and sp.est_boisee_non_couverte
-                        and sp.insectes >= 1
-                    ):
-                        opts.append(("COLIBRI_DEPLACER", sr, sp.rang, dr, dp))
-        if len(opts) == 1:
-            break
-        ch = agent.choose_option(
-            state.make_observation(actor_seat),
-            f"STEP4A3_COLIBRI_{step_idx + 1}",
-            "#15",
-            tuple(opts),
-        )
-        if ch not in opts:
-            raise ValueError(f"Option Colibri invalide : {ch!r}")
-        if ch[0] == "ARRETER":
-            break
-        if ch[0] == "COLIBRI_RESERVE":
-            _, dr, dp = ch
-            state.reserve_insectes -= 1
-            state.rayons[int(dr)].parcel(int(dp)).insectes += 1
-        else:
-            _, sr, sp, dr, dp = ch
-            state.rayons[int(sr)].parcel(int(sp)).insectes -= 1
-            state.rayons[int(dr)].parcel(int(dp)).insectes += 1
-
-
-def _resolve_4a1_bag_returns(state: GameState, agent: Agent) -> None:
-    cfg = state.config
-    returning = [
-        tid
-        for tid in ("#02", "#08")
-        if tid in state.tiles
-        and state.tiles[tid].in_bag
-        and state.tiles[tid].drawn_by_seat is not None
-    ]
-    if len(returning) == 2:
-        sm = cfg.seat_of(PEUPLE_MAMMIFERES)
-        assert sm is not None
-        order = agent.choose_order(
-            state.make_observation(sm), "STEP4A1_SAC_ORDER", ("#02", "#08")
-        )
-        if set(order) != {"#02", "#08"}:
-            raise ValueError(f"Ordre retour sac invalide : {order!r}")
-        returning = list(order)
-
-    for tid in returning:
-        ts = state.tiles[tid]
-        drawer = ts.drawn_by_seat
-        assert drawer is not None
-        if tid == "#02":
-            l_nb, r_nb = cfg.neighbor_seats(drawer)
-            adj = {drawer, l_nb, r_nb}
-            targets = [
-                (ms, mt)
-                for ms in cfg.universal_seats
-                if ms in adj
-                for mt in MACHINE_TYPES
-                if state.machine_of(ms, mt).track_col > 0
-            ]
-            if targets:
-                opts = tuple(("ETOUFFER", ms, mt) for ms, mt in targets)
-                ch = (
-                    opts[0]
-                    if len(opts) == 1
-                    else agent.choose_option(
-                        state.make_observation(drawer), "STEP4A1_JAGUAR", "#02", opts
-                    )
-                )
-                if ch not in opts:
-                    raise ValueError(f"Option Jaguar invalide : {ch!r}")
-                ms, mt = int(ch[1]), str(ch[2])
-                mach = state.machine_of(ms, mt)
-                mach.track_col = 0
-                state.bag.append(machine_piece(mach.peuple, mt))
-            ts.in_bag = False
-            ts.drawn_by_seat = None
-            state.seat_draws[drawer].drawn_piece = None
-        else:
-            # #08 Le Boto
-            if state.reserve_anneaux >= 1:
-                targets = [
-                    (ms, mt)
-                    for ms in cfg.universal_seats
-                    for mt in MACHINE_TYPES
-                    if not state.machine_of(ms, mt).retiree
-                ]
-                if targets:
-                    opts = tuple(("ALTERER", ms, mt) for ms, mt in targets)
-                    ch = (
-                        opts[0]
-                        if len(opts) == 1
-                        else agent.choose_option(
-                            state.make_observation(drawer), "STEP4A1_BOTO", "#08", opts
-                        )
-                    )
-                    if ch not in opts:
-                        raise ValueError(f"Option Boto invalide : {ch!r}")
-                    ms, mt = int(ch[1]), str(ch[2])
-                    state.machine_of(ms, mt).anneaux += 1
-                    state.reserve_anneaux -= 1
-            ts.in_bag = False
-            ts.drawn_by_seat = None
-            state.seat_draws[drawer].drawn_piece = None
-
-
 def _is_reve_4a2_ready(state: GameState, tid: str) -> bool:
-    if not state.is_tile_active(tid):
+    if not state.is_tile_power_active(tid):
         return False
     ts = state.tiles[tid]
     occ = len(ts.occupants) + (1 if ts.tambour else 0)
@@ -917,619 +841,6 @@ def _is_reve_4a2_ready(state: GameState, tid: str) -> bool:
     return False
 
 
-def _resolve_4a2_reves(state: GameState, agent: Agent) -> None:
-    cfg = state.config
-    # 1) En premier : #28 Le Siffleur des Brumes
-    if state.is_tile_active("#28") and len(state.tiles["#28"].occupants) >= 1:
-        ts28 = state.tiles["#28"]
-        se = cfg.seat_of(PEUPLE_ENTITES)
-        assert se is not None
-        elig_g = [
-            tid
-            for tid in cfg.active_tiles
-            if CATALOG_30_TILES[tid].is_voluntary_gardien
-            and state.tiles[tid].status == STATUS_ACTIF
-            and state.tile_free_places(tid) >= 1
-        ]
-        if elig_g:
-            distinct_owners = sorted(
-                set(ts28.occupants), key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
-            )
-            opts: list[Action] = [("PASSER",)]
-            for os_i in distinct_owners:
-                for g_tid in elig_g:
-                    opts.append(("TRANSFERER", os_i, g_tid))
-            ch = agent.choose_option(
-                state.make_observation(se), "STEP4A2_SIFFLEUR", "#28", tuple(opts)
-            )
-            if ch not in opts:
-                raise ValueError(f"Option Siffleur invalide : {ch!r}")
-            if ch[0] == "TRANSFERER":
-                _, os_i, g_tid = ch
-                ts28.occupants.remove(int(os_i))
-                state.tiles[str(g_tid)].occupants.append(int(os_i))
-                if not ts28.occupants and ts28.tambour:
-                    state.inc_clause("siffleur_transfert_tambour_seul")
-
-    # 2) #22, #23, #24 (ordre choisi par HUMAINS)
-    sh = cfg.seat_of(PEUPLE_HUMAINS)
-    if sh is None:
-        return
-    resolved: set[str] = set()
-    while True:
-        ready = [
-            tid
-            for tid in ("#22", "#23", "#24")
-            if tid not in resolved and _is_reve_4a2_ready(state, tid)
-        ]
-        if not ready:
-            break
-        if len(ready) == 1:
-            tid = ready[0]
-        else:
-            ord_opts = tuple(("CHOISIR", t) for t in ready)
-            ch_o = agent.choose_option(
-                state.make_observation(sh), "STEP4A2_REVE_ORDER", ready[0], ord_opts
-            )
-            if ch_o not in ord_opts:
-                raise ValueError(f"Ordre Rêve 4.A.2 invalide : {ch_o!r}")
-            tid = str(ch_o[1])
-        resolved.add(tid)
-
-        if tid == "#22":
-            f0, f1 = cfg.tile_frontier_seats("#22")
-            dsts = [
-                (rs, p.rang)
-                for rs in sorted((f0, f1), key=lambda x: UNIVERSAL_RANK[cfg.peuples[x]])
-                for p in state.rayons[rs].parcelles
-                if p.est_boisee_non_couverte and not p.piege
-            ]
-            opts22: list[Action] = [("PASSER",)]
-            for dr, dp in dsts:
-                if state.reserve_pieges >= 1:
-                    opts22.append(("ACTIVISTE_RESERVE", dr, dp))
-                for sr in cfg.universal_seats:
-                    for sp in state.rayons[sr].parcelles:
-                        if sp.piege:
-                            opts22.append(("ACTIVISTE_DEPLACER", sr, sp.rang, dr, dp))
-            if len(opts22) > 1:
-                ch22 = agent.choose_option(
-                    state.make_observation(sh), "STEP4A2_ACTIVISTE", "#22", tuple(opts22)
-                )
-                if ch22 not in opts22:
-                    raise ValueError(f"Option Activiste invalide : {ch22!r}")
-                if ch22[0] == "ACTIVISTE_RESERVE":
-                    _, dr, dp = ch22
-                    state.reserve_pieges -= 1
-                    state.rayons[int(dr)].parcel(int(dp)).piege = True
-                elif ch22[0] == "ACTIVISTE_DEPLACER":
-                    _, sr, sp, dr, dp = ch22
-                    state.rayons[int(sr)].parcel(int(sp)).piege = False
-                    state.rayons[int(dr)].parcel(int(dp)).piege = True
-        elif tid == "#23":
-            to_build = sorted(
-                t_id
-                for t_id, t_st in state.tiles.items()
-                if t_st.status == STATUS_A_CONSTRUIRE
-            )
-            if to_build:
-                opts23 = tuple(("BATIR", bt) for bt in to_build)
-                ch23 = (
-                    opts23[0]
-                    if len(opts23) == 1
-                    else agent.choose_option(
-                        state.make_observation(sh), "STEP4A2_CHEFFE", "#23", opts23
-                    )
-                )
-                if ch23 not in opts23:
-                    raise ValueError(f"Option Cheffe invalide : {ch23!r}")
-                _construct_tile(state, agent, str(ch23[1]))
-                state.inc_clause("cheffe_construction_forcee")
-        elif tid == "#24":
-            # Arbitrage S1-1 Cham-A : parcours croissant des cases 1 -> 6
-            moved_any = False
-            for col in range(1, TRACK_LEN + 1):
-                other_tid = state.reve_at(col)
-                if other_tid is not None and other_tid != "#24":
-                    glisser_reve(state, other_tid)
-                    moved_any = True
-            if moved_any:
-                state.inc_clause("chamane_glissement_cascade")
-
-
-def _resolve_single_gardien_4a3(
-    state: GameState, agent: Agent, tid: str, gov_seat: int
-) -> None:
-    cfg = state.config
-    ts = state.tiles[tid]
-    k = len(ts.occupants)
-    if k <= 0:
-        return
-
-    if tid == "#02":
-        for s in ts.occupants:
-            state.hands[s] += 1
-        ts.occupants.clear()
-        ts.in_bag = True
-        ts.drawn_by_seat = None
-        state.bag.append(JAGUAR_BAG_PIECE)
-        return
-
-    if tid == "#08":
-        for s in ts.occupants:
-            state.hands[s] += 1
-        ts.occupants.clear()
-        ts.in_bag = True
-        ts.drawn_by_seat = None
-        state.bag.append(BOTO_BAG_PIECE)
-        return
-
-    f0, f1 = cfg.tile_frontier_seats(tid)
-    frontier_rays = sorted((f0, f1), key=lambda rs: UNIVERSAL_RANK[cfg.peuples[rs]])
-
-    if tid == "#04":
-        # Harpie féroce : k fois, Étouffer 1 jeton frontière seul sur sa case
-        for _ in range(k):
-            col_counts: dict[int, int] = {}
-            for r in state.rayons:
-                for m in (r.abatteuse, r.bulldozer):
-                    if m.track_col > 0:
-                        col_counts[m.track_col] = col_counts.get(m.track_col, 0) + 1
-            opts: list[Action] = []
-            for ms in frontier_rays:
-                for mt in MACHINE_TYPES:
-                    mc = state.machine_of(ms, mt).track_col
-                    if mc > 0 and col_counts.get(mc, 0) == 1:
-                        opts.append(("ETOUFFER", ms, mt))
-            if not opts:
-                break
-            ch = (
-                opts[0]
-                if len(opts) == 1
-                else agent.choose_option(
-                    state.make_observation(gov_seat), "STEP4A3_HARPIE", "#04", tuple(opts)
-                )
-            )
-            if ch not in opts:
-                raise ValueError(f"Option Harpie invalide : {ch!r}")
-            ms, mt = int(ch[1]), str(ch[2])
-            mach = state.machine_of(ms, mt)
-            mach.track_col = 0
-            state.bag.append(machine_piece(mach.peuple, mt))
-        return
-
-    if tid == "#06":
-        # Iguane vert : pour chacun des k Défenseurs, Reculer 1 machine frontière et déployer sur ce même rayon
-        ordered_occ = sorted(
-            ts.occupants, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
-        )
-        for def_owner in ordered_occ:
-            m_opts = [
-                ("IGUANE_RECULER", ms, mt)
-                for ms in frontier_rays
-                for mt in MACHINE_TYPES
-                if not state.machine_of(ms, mt).retiree
-            ]
-            if not m_opts:
-                break
-            ch_m = (
-                m_opts[0]
-                if len(m_opts) == 1
-                else agent.choose_option(
-                    state.make_observation(gov_seat),
-                    "STEP4A3_IGUANE_MACH",
-                    "#06",
-                    tuple(m_opts),
-                )
-            )
-            if ch_m not in m_opts:
-                raise ValueError(f"Option Iguane invalide : {ch_m!r}")
-            ms, mt = int(ch_m[1]), str(ch_m[2])
-            reculer_machine(state, ms, mt)
-            p_opts = [
-                ("IGUANE_DEPLOYER", ms, p.rang)
-                for p in state.rayons[ms].parcelles
-                if p.est_boisee_non_couverte
-            ]
-            ch_p = (
-                p_opts[0]
-                if len(p_opts) == 1
-                else agent.choose_option(
-                    state.make_observation(gov_seat),
-                    "STEP4A3_IGUANE_POS",
-                    "#06",
-                    tuple(p_opts),
-                )
-            )
-            if ch_p not in p_opts:
-                raise ValueError(f"Position Iguane invalide : {ch_p!r}")
-            ts.occupants.remove(def_owner)
-            state.rayons[ms].parcel(int(ch_p[2])).defenseurs.append(def_owner)
-        return
-
-    if tid == "#07":
-        # Tapir : k fois, Étouffer 1 jeton frontière visant un rayon ayant >= 2 Souches
-        for _ in range(k):
-            opts = [
-                ("ETOUFFER", ms, mt)
-                for ms in frontier_rays
-                if state.rayons[ms].total_souches() >= 2
-                for mt in MACHINE_TYPES
-                if state.machine_of(ms, mt).track_col > 0
-            ]
-            if not opts:
-                break
-            ch = (
-                opts[0]
-                if len(opts) == 1
-                else agent.choose_option(
-                    state.make_observation(gov_seat), "STEP4A3_TAPIR", "#07", tuple(opts)
-                )
-            )
-            if ch not in opts:
-                raise ValueError(f"Option Tapir invalide : {ch!r}")
-            ms, mt = int(ch[1]), str(ch[2])
-            mach = state.machine_of(ms, mt)
-            mach.track_col = 0
-            state.bag.append(machine_piece(mach.peuple, mt))
-        return
-
-    if tid == "#09":
-        # Anaconda vert : 1 fois s'il ne retient aucun captif
-        if ts.anaconda_captive_piece is not None:
-            return
-        m_list = [
-            (ms, mt)
-            for ms in frontier_rays
-            for mt in MACHINE_TYPES
-            if state.machine_of(ms, mt).track_col > 0
-        ]
-        if not m_list:
-            return
-        sources: list[Any] = []
-        if state.reserve_pieges >= 1:
-            sources.append("RESERVE")
-        for sr in cfg.universal_seats:
-            for sp in state.rayons[sr].parcelles:
-                if sp.piege:
-                    sources.append((sr, sp.rang))
-        if not sources:
-            return
-        opts9 = tuple(
-            ("ANACONDA_CAPTURER", src, ms, mt) for src in sources for ms, mt in m_list
-        )
-        ch9 = (
-            opts9[0]
-            if len(opts9) == 1
-            else agent.choose_option(
-                state.make_observation(gov_seat), "STEP4A3_ANACONDA", "#09", opts9
-            )
-        )
-        if ch9 not in opts9:
-            raise ValueError(f"Option Anaconda invalide : {ch9!r}")
-        _, src, ms, mt = ch9
-        if src == "RESERVE":
-            state.reserve_pieges -= 1
-        else:
-            sr, sp = src
-            state.rayons[int(sr)].parcel(int(sp)).piege = False
-        mach = state.machine_of(int(ms), str(mt))
-        mach.track_col = 0
-        mach.captive_anaconda = True
-        ts.anaconda_captive_piece = machine_piece(mach.peuple, str(mt))
-        ts.anaconda_has_piege = True
-        state.inc_clause("anaconda_capture")
-        return
-
-    if tid == "#10":
-        # Matamata (Arbitrage S1-2 Mat-A)
-        elig_m = [
-            (ms, p.rang)
-            for ms in frontier_rays
-            for p in state.rayons[ms].parcelles
-            if p.est_boisee_non_couverte
-            and p.nid_id is None
-            and not p.piege
-            and state.rayons[ms].abatteuse.pos != p.rang
-            and state.rayons[ms].bulldozer.pos != p.rang
-        ]
-        if not elig_m:
-            return
-        opts10 = tuple(("MATAMATA_COUVRIR", ms, mp) for ms, mp in elig_m)
-        ch10 = (
-            opts10[0]
-            if len(opts10) == 1
-            else agent.choose_option(
-                state.make_observation(gov_seat), "STEP4A3_MATAMATA", "#10", opts10
-            )
-        )
-        if ch10 not in opts10:
-            raise ValueError(f"Option Matamata invalide : {ch10!r}")
-        mr, mp = int(ch10[1]), int(ch10[2])
-        # 1) Défenseurs sur la Matamata -> main
-        for s in ts.occupants:
-            state.hands[s] += 1
-        ts.occupants.clear()
-        # 2) Défenseurs, Duel, Insectes déjà présents sur la parcelle -> main / réserve
-        target_p = state.rayons[mr].parcel(mp)
-        for s in target_p.defenseurs:
-            state.hands[s] += 1
-        target_p.defenseurs.clear()
-        if target_p.duel:
-            target_p.duel = False
-            state.duel_en_reserve = True
-        if target_p.insectes > 0:
-            state.reserve_insectes += target_p.insectes
-            target_p.insectes = 0
-        # 3) Couvrir la parcelle
-        target_p.matamata_couvre = True
-        ts.matamata_pos = (mr, mp)
-        return
-
-    if tid == "#11":
-        # Ara rouge : pour chaque Défenseur, vers Rêve ACTIF libre OU parcelle boisée non couverte frontière
-        ordered_occ = sorted(
-            ts.occupants, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
-        )
-        for def_owner in ordered_occ:
-            opts11: list[Action] = []
-            for r_tid in cfg.active_tiles:
-                if (
-                    CATALOG_30_TILES[r_tid].famille == FAMILLE_REVE
-                    and state.tiles[r_tid].status == STATUS_ACTIF
-                    and state.tile_free_places(r_tid) >= 1
-                ):
-                    opts11.append(("ARA_REVE", r_tid))
-            for ms in frontier_rays:
-                for p in state.rayons[ms].parcelles:
-                    if p.est_boisee_non_couverte:
-                        opts11.append(("ARA_FORET", ms, p.rang))
-            if not opts11:
-                break
-            ch11 = (
-                opts11[0]
-                if len(opts11) == 1
-                else agent.choose_option(
-                    state.make_observation(gov_seat),
-                    "STEP4A3_ARA",
-                    "#11",
-                    tuple(opts11),
-                )
-            )
-            if ch11 not in opts11:
-                raise ValueError(f"Option Ara invalide : {ch11!r}")
-            ts.occupants.remove(def_owner)
-            if ch11[0] == "ARA_REVE":
-                state.tiles[str(ch11[1])].occupants.append(def_owner)
-            else:
-                state.rayons[int(ch11[1])].parcel(int(ch11[2])).defenseurs.append(
-                    def_owner
-                )
-        return
-
-    if tid == "#12":
-        # Ibijau : k fois, Glisser 1 Rêve ACTIF d'1 case vers la gauche
-        for _ in range(k):
-            act_reves = [
-                r_tid
-                for r_tid in cfg.active_tiles
-                if CATALOG_30_TILES[r_tid].famille == FAMILLE_REVE
-                and state.tiles[r_tid].status == STATUS_ACTIF
-            ]
-            if not act_reves:
-                break
-            opts12 = tuple(("GLISSER", r_tid) for r_tid in act_reves)
-            ch12 = (
-                opts12[0]
-                if len(opts12) == 1
-                else agent.choose_option(
-                    state.make_observation(gov_seat), "STEP4A3_IBIJAU", "#12", opts12
-                )
-            )
-            if ch12 not in opts12:
-                raise ValueError(f"Option Ibijau invalide : {ch12!r}")
-            glisser_reve(state, str(ch12[1]))
-        return
-
-    if tid == "#13":
-        # Tamanoir : pour chaque Défenseur, déploie sur parcelle frontière et y rassemble 0, 1 ou 2 Insectes
-        ordered_occ = sorted(
-            ts.occupants, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
-        )
-        for def_owner in ordered_occ:
-            p_opts = [
-                ("TAMANOIR_POS", ms, p.rang)
-                for ms in frontier_rays
-                for p in state.rayons[ms].parcelles
-                if p.est_boisee_non_couverte
-            ]
-            if not p_opts:
-                break
-            ch_p = (
-                p_opts[0]
-                if len(p_opts) == 1
-                else agent.choose_option(
-                    state.make_observation(gov_seat),
-                    "STEP4A3_TAMANOIR_POS",
-                    "#13",
-                    tuple(p_opts),
-                )
-            )
-            if ch_p not in p_opts:
-                raise ValueError(f"Option Tamanoir invalide : {ch_p!r}")
-            dr, dp = int(ch_p[1]), int(ch_p[2])
-            ts.occupants.remove(def_owner)
-            state.rayons[dr].parcel(dp).defenseurs.append(def_owner)
-            _gather_insectes_to_parcel(state, agent, gov_seat, "#13", dr, dp)
-        return
-
-    if tid == "#14":
-        # Téju : k fois, choisit 1 parcelle frontière et y pose 0, 1 ou 2 Insectes
-        for _ in range(k):
-            p_opts = [
-                ("TEJU_POS", ms, p.rang)
-                for ms in frontier_rays
-                for p in state.rayons[ms].parcelles
-                if p.est_boisee_non_couverte
-            ]
-            if not p_opts:
-                break
-            ch_p = (
-                p_opts[0]
-                if len(p_opts) == 1
-                else agent.choose_option(
-                    state.make_observation(gov_seat),
-                    "STEP4A3_TEJU_POS",
-                    "#14",
-                    tuple(p_opts),
-                )
-            )
-            if ch_p not in p_opts:
-                raise ValueError(f"Option Téju invalide : {ch_p!r}")
-            dr, dp = int(ch_p[1]), int(ch_p[2])
-            _gather_insectes_to_parcel(state, agent, gov_seat, "#14", dr, dp)
-        return
-
-    if tid == "#15":
-        # Colibri : k fois, pose 0, 1 ou 2 Insectes n'importe où sur la table
-        for _ in range(k):
-            _resolve_colibri(state, agent, gov_seat)
-
-
-def _resolve_4a3_gardiens(state: GameState, agent: Agent) -> None:
-    cfg = state.config
-    for peuple in (PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX):
-        s_gov = cfg.seat_of(peuple)
-        if s_gov is None:
-            continue
-        ready = sorted(
-            tid
-            for tid in cfg.active_tiles
-            if CATALOG_30_TILES[tid].gouverneur == peuple
-            and CATALOG_30_TILES[tid].is_voluntary_gardien
-            and state.tiles[tid].status == STATUS_ACTIF
-            and not state.tiles[tid].in_bag
-            and len(state.tiles[tid].occupants) >= 1
-        )
-        if len(ready) == 2:
-            order = agent.choose_order(
-                state.make_observation(s_gov),
-                "STEP4A3_GARDIEN_ORDER",
-                (ready[0], ready[1]),
-            )
-            if set(order) != set(ready) or len(order) != 2:
-                raise ValueError(f"Ordre Gardiens 4.A.3 invalide : {order!r}")
-            ready = list(order)
-        for tid in ready:
-            _resolve_single_gardien_4a3(state, agent, tid, s_gov)
-
-
-def _resolve_4a4_nids(state: GameState, agent: Agent) -> None:
-    cfg = state.config
-    si = cfg.seat_of(PEUPLE_INSECTES)
-    if si is None:
-        return
-    resolved: set[str] = set()
-    recycled_when_zero = False
-    while True:
-        ready = sorted(
-            tid
-            for tid in cfg.active_tiles
-            if CATALOG_30_TILES[tid].famille == FAMILLE_NID
-            and state.tiles[tid].status == STATUS_ACTIF
-            and tid not in resolved
-        )
-        if not ready:
-            break
-        if len(ready) == 1:
-            tid = ready[0]
-        else:
-            opts_o = tuple(("CHOISIR", t) for t in ready)
-            ch_o = agent.choose_option(
-                state.make_observation(si), "STEP4A4_NID_ORDER", ready[0], opts_o
-            )
-            if ch_o not in opts_o:
-                raise ValueError(f"Ordre Nids 4.A.4 invalide : {ch_o!r}")
-            tid = str(ch_o[1])
-        resolved.add(tid)
-
-        ts = state.tiles[tid]
-        assert ts.nid_pos is not None
-        nr, np = ts.nid_pos
-        parcel = state.rayons[nr].parcel(np)
-
-        # 1) Ponte automatique
-        if state.reserve_insectes >= 1:
-            state.reserve_insectes -= 1
-            parcel.insectes += 1
-            if recycled_when_zero:
-                state.inc_clause("eclosion_recyclage_chaine")
-                recycled_when_zero = False
-
-        # 2) Effet « À l'Éclosion » immédiat avant le Nid suivant
-        f0, f1 = cfg.tile_frontier_seats(tid)
-        frontier_rays = sorted((f0, f1), key=lambda rs: UNIVERSAL_RANK[cfg.peuples[rs]])
-        if tid == "#17" and parcel.insectes >= 2:
-            # Bivouac des Légionnaires (Arbitrage S1-3 Biv-A)
-            m_opts = [
-                ("BIVOUAC_ETOUFFER", ms, mt)
-                for ms in frontier_rays
-                for mt in MACHINE_TYPES
-                if state.machine_of(ms, mt).track_col > 0
-            ]
-            if m_opts:
-                opts17: list[Action] = [("PASSER",), *m_opts]
-                ch17 = agent.choose_option(
-                    state.make_observation(si), "STEP4A4_BIVOUAC", "#17", tuple(opts17)
-                )
-                if ch17 not in opts17:
-                    raise ValueError(f"Option Bivouac invalide : {ch17!r}")
-                if ch17[0] == "BIVOUAC_ETOUFFER":
-                    was_zero = state.reserve_insectes == 0
-                    parcel.insectes -= 2
-                    state.reserve_insectes += 2
-                    if was_zero:
-                        recycled_when_zero = True
-                    ms, mt = int(ch17[1]), str(ch17[2])
-                    mach = state.machine_of(ms, mt)
-                    mach.track_col = 0
-                    state.bag.append(machine_piece(mach.peuple, mt))
-                    if not mach.retiree:
-                        dst_p = mach.pos
-                        if (ms, dst_p) != (nr, np):
-                            if state.rayons[ms].parcel(dst_p).nid_id is None:
-                                parcel.nid_id = None
-                                state.rayons[ms].parcel(dst_p).nid_id = "#17"
-                                ts.nid_pos = (ms, dst_p)
-                                state.inc_clause("bivouac_deplacement_auto")
-                            else:
-                                state.inc_clause("bivouac_bloque_autre_nid")
-        elif tid == "#20" and parcel.insectes >= 2 and state.reserve_anneaux >= 1:
-            # Jardins des Coupe-Feuilles
-            m_opts = [
-                ("JARDINS_ALTERER", ms, mt)
-                for ms in frontier_rays
-                for mt in MACHINE_TYPES
-                if not state.machine_of(ms, mt).retiree
-            ]
-            if m_opts:
-                opts20: list[Action] = [("PASSER",), *m_opts]
-                ch20 = agent.choose_option(
-                    state.make_observation(si), "STEP4A4_JARDINS", "#20", tuple(opts20)
-                )
-                if ch20 not in opts20:
-                    raise ValueError(f"Option Jardins invalide : {ch20!r}")
-                if ch20[0] == "JARDINS_ALTERER":
-                    was_zero = state.reserve_insectes == 0
-                    parcel.insectes -= 2
-                    state.reserve_insectes += 2
-                    if was_zero:
-                        recycled_when_zero = True
-                    ms, mt = int(ch20[1]), str(ch20[2])
-                    state.machine_of(ms, mt).anneaux += 1
-                    state.reserve_anneaux -= 1
-
-
 def run_step4a_engagement(
     state: GameState,
     agent: Agent,
@@ -1537,13 +848,17 @@ def run_step4a_engagement(
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> None:
     state.etape = "4A_ENGAGEMENT"
-    _resolve_4a1_bag_returns(state, agent)
+    state.paravents_ouverts = True
+    state.reset_bga_seq_actor()
+    state.concertation_cursor = ConcertationCursor(phase="4A1_INIT")
+    _run_stepper_segment(state, agent, step_idx=3, stop_at_4a_sub="4A2_SIFFLEUR")
     _assert_invariants(state, invariant_hook, "4A.1")
-    _resolve_4a2_reves(state, agent)
+    _run_stepper_segment(state, agent, step_idx=3, stop_at_4a_sub="4A3_GOV")
     _assert_invariants(state, invariant_hook, "4A.2")
-    _resolve_4a3_gardiens(state, agent)
+    _run_stepper_segment(state, agent, step_idx=3, stop_at_4a_sub="4A4_LOOP")
     _assert_invariants(state, invariant_hook, "4A.3")
-    _resolve_4a4_nids(state, agent)
+    _run_stepper_segment(state, agent, step_idx=3, stop_at_4a_sub="4A_DONE")
+    state.concertation_cursor = None
     _assert_invariants(state, invariant_hook, "4A.4")
 
 
@@ -1568,12 +883,15 @@ def run_step4b_assaut(
             occ = len(ts.occupants) + (1 if ts.tambour else 0)
             if occ == 1:
                 glisser_reve(state, r_tid)
+                state.add_phys_op(3, 1)
                 for s in ts.occupants:
                     state.hands[s] += 1
+                    state.add_phys_op(3, 1)
                 ts.occupants.clear()
                 if ts.tambour:
                     ts.tambour = False
                     state.tambour_en_reserve = True
+                    state.add_phys_op(3, 1)
             elif occ == 2:
                 # Nettoyage préalable des jetons dont le rayon a été rasé
                 for ms in cfg.universal_seats:
@@ -1584,6 +902,7 @@ def run_step4b_assaut(
                             mach.track_col = 0
                             state.bag.append(machine_piece(mach.peuple, mt))
                             state.inc_clause("jeton_rayon_rase_remis_sac")
+                            state.add_phys_op(3, 1)
 
                 tokens = [
                     (ms, mt)
@@ -1596,6 +915,7 @@ def run_step4b_assaut(
                     t_mach = state.machine_of(tm_s, tm_t)
                     t_mach.track_col = 0
                     state.bag.append(machine_piece(t_mach.peuple, tm_t))
+                    state.add_phys_op(3, 1)
                     # Bonus Entités
                     if (
                         se is not None
@@ -1605,19 +925,29 @@ def run_step4b_assaut(
                     ):
                         t_mach.anneaux += 1
                         state.reserve_anneaux -= 1
+                        state.add_phys_op(3, 1)
                     # #26 L'Esprit aux Pas Inversés
-                    if r_tid == "#26" and not t_mach.retiree:
-                        reculer_machine(state, tm_s, tm_t)
+                    if (
+                        r_tid == "#26"
+                        and not cfg.is_tile_neutralized("#26")
+                        and not t_mach.retiree
+                    ):
+                        if reculer_machine(state, tm_s, tm_t):
+                            state.add_phys_op(3, 1)
+                        state.record_tile_activation("#26")
                 else:
                     glisser_reve(state, r_tid)
+                    state.add_phys_op(3, 1)
 
                 # Retour des 2 occupants AVANT le Temps 2 de la même case
                 for s in ts.occupants:
                     state.hands[s] += 1
+                    state.add_phys_op(3, 1)
                 ts.occupants.clear()
                 if ts.tambour:
                     ts.tambour = False
                     state.tambour_en_reserve = True
+                    state.add_phys_op(3, 1)
             _assert_invariants(state, invariant_hook, f"4B.c{col}.T1")
 
         # Temps 2 — Jetons Machine restants sur `col`
@@ -1637,6 +967,7 @@ def run_step4b_assaut(
                 mach.track_col = 0
                 state.bag.append(machine_piece(mach.peuple, mt))
                 state.inc_clause("jeton_rayon_rase_remis_sac")
+                state.add_phys_op(3, 1)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.rase")
                 continue
 
@@ -1649,11 +980,15 @@ def run_step4b_assaut(
                 reculer_machine(state, ms, mt)
                 mach.track_col = 0
                 state.bag.append(machine_piece(mach.peuple, mt))
+                state.add_phys_op(3, 2)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.alt")
                 continue
 
             # Pas 2 — Déplacement
+            prev_pos = mach.pos
             avancer_machine(state, ms, mt, tac.avance)
+            if mach.pos != prev_pos:
+                state.add_phys_op(3, 1)
             p = ray.parcel(mach.pos)
 
             # Pas 3 — Piégée ?
@@ -1664,19 +999,23 @@ def run_step4b_assaut(
                 reculer_machine(state, ms, mt)
                 mach.track_col = 0
                 state.bag.append(machine_piece(mach.peuple, mt))
+                state.add_phys_op(3, 2)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.piege")
                 continue
 
             # Pas 4 — Combat
             mod = tac.mod_seuil
-            if mod == 1 and state.is_tile_active("#18") and p.insectes >= 1:
+            if mod == 1 and state.is_tile_power_active("#18") and p.insectes >= 1:
                 mod = 0
+                state.record_tile_activation("#18")
             seuil = max(1, p.chiffre_grave + mod)
 
             bonus_guerriere = 0
-            if state.is_tile_active_on_ray("#21", ms):
+            if state.is_tile_power_active_on_ray("#21", ms):
                 ts21 = state.tiles["#21"]
                 bonus_guerriere = len(ts21.occupants) + (1 if ts21.tambour else 0)
+                if bonus_guerriere > 0:
+                    state.record_tile_activation("#21")
 
             defense = (
                 len(p.defenseurs) + p.insectes + (1 if p.duel else 0) + bonus_guerriere
@@ -1684,7 +1023,7 @@ def run_step4b_assaut(
 
             if defense >= seuil:
                 # PARADE
-                atele_active = state.is_tile_active_on_ray("#03", ms)
+                atele_active = state.is_tile_power_active_on_ray("#03", ms)
                 if atele_active and p.defenseurs:
                     kept_owner = min(
                         p.defenseurs, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
@@ -1695,36 +1034,50 @@ def run_step4b_assaut(
                             returned_all = True
                         else:
                             state.hands[owner] += 1
+                            state.add_phys_op(3, 1)
                     p.defenseurs = [kept_owner]
                     if p.duel and cfg.peuples[kept_owner] != PEUPLE_MAMMIFERES:
                         p.duel = False
                         state.duel_en_reserve = True
+                        state.add_phys_op(3, 1)
+                    state.record_tile_activation("#03")
                 else:
                     for owner in p.defenseurs:
                         state.hands[owner] += 1
+                        state.add_phys_op(3, 1)
                     p.defenseurs.clear()
                     if p.duel:
                         p.duel = False
                         state.duel_en_reserve = True
+                        state.add_phys_op(3, 1)
 
-                term_active = state.is_tile_active_on_ray("#16", ms)
+                term_active = state.is_tile_power_active_on_ray("#16", ms)
                 if p.insectes >= 1:
                     if term_active:
+                        if p.insectes > 1:
+                            state.add_phys_op(3, 1)
                         state.reserve_insectes += p.insectes - 1
                         p.insectes = 1
+                        state.record_tile_activation("#16")
                     else:
                         state.reserve_insectes += p.insectes
                         p.insectes = 0
+                        state.add_phys_op(3, 1)
 
-                if state.is_tile_active_on_ray("#01", ms):
-                    reculer_machine(state, ms, mt)
+                if state.is_tile_power_active_on_ray("#01", ms):
+                    if reculer_machine(state, ms, mt):
+                        state.add_phys_op(3, 1)
+                    state.record_tile_activation("#01")
 
                 mach.track_col = 0
                 state.bag.append(machine_piece(mach.peuple, mt))
+                state.add_phys_op(3, 1)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.parade")
             else:
                 # PERCÉE
-                prot_ruche = state.is_tile_active_on_ray("#19", ms) and (p.insectes >= 1)
+                prot_ruche = state.is_tile_power_active_on_ray("#19", ms) and (
+                    p.insectes >= 1
+                )
                 is_dr = ray.dernier_rempart() == p.rang
                 has_patron = state.patron_ray == ms
 
@@ -1738,52 +1091,63 @@ def run_step4b_assaut(
                     p.arbres_debout = 0
                     p.souches = 0
                     state.palets_retires += lost
+                    state.add_phys_op(3, max(1, lost))
                     _vider_parcelle(state, ms, p.rang)
                     if has_patron:
                         state.patron_ray = None
                         state.bag.append(PATRON_PIECE)
+                        state.add_phys_op(3, 1)
                 else:
                     # Cas B — Percée ordinaire
                     if mt == MACHINE_ABATTEUSE:
                         if p.arbres_debout >= 1:
                             p.souches += p.arbres_debout
                             p.arbres_debout = 0
+                            state.add_phys_op(3, 1)
                         elif p.souches >= 1:
                             if not prot_ruche:
                                 p.souches -= 1
                                 state.palets_retires += 1
+                                state.add_phys_op(3, 1)
                                 if p.souches == 0:
                                     _vider_parcelle(state, ms, p.rang)
                             else:
                                 state.inc_clause("ruche_protection_souches_percee_zero")
+                                state.record_tile_activation("#19")
                     else:
                         if p.souches >= 1:
                             if not prot_ruche:
                                 state.palets_retires += p.souches
                                 p.souches = 0
+                                state.add_phys_op(3, 1)
                                 if p.arbres_debout == 0:
                                     _vider_parcelle(state, ms, p.rang)
                             else:
                                 state.inc_clause("ruche_protection_souches_percee_zero")
+                                state.record_tile_activation("#19")
                         elif p.arbres_debout >= 1:
                             p.arbres_debout -= 1
                             state.palets_retires += 1
+                            state.add_phys_op(3, 1)
                             if p.arbres_debout == 0:
                                 _vider_parcelle(state, ms, p.rang)
 
                     # #27 La Mère des Eaux Noires
                     if (
-                        state.is_tile_active_on_ray("#27", ms)
+                        state.is_tile_power_active_on_ray("#27", ms)
                         and not ray.est_rase
                         and p.souches >= 1
                         and state.reserve_anneaux >= 1
                     ):
                         mach.anneaux += 1
                         state.reserve_anneaux -= 1
+                        state.record_tile_activation("#27")
+                        state.add_phys_op(3, 1)
 
                 # Trace publique de Percée (toujours posée jusqu'au Ménage)
                 mach.track_col = 0
                 ray.jetons_percee.append(machine_piece(mach.peuple, mt))
+                state.add_phys_op(3, 1)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.percee")
 
 
@@ -1885,6 +1249,21 @@ def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
     raise ValueError(f"Action d'Accalmie inconnue : {act!r}")
 
 
+def _finalize_5a_triomphe(state: GameState) -> GameResult | None:
+    triomphe = check_triomphe_outcome(state)
+    if triomphe is not None and state.triomphe_snapshot is None:
+        if state.tour == 7:
+            state.inc_clause("triomphe_tour_7")
+        tri_res = build_triomphe_result(state, triomphe)
+        state.triomphe_snapshot = tri_res
+        if state.config.track_metrics and not state._fast_sim:
+            state.metrics_at_triomphe = state.metrics.clone()
+        if not state.config.continue_after_triomphe:
+            state.result = tri_res
+            return tri_res
+    return None
+
+
 def run_step5a_accalmie(
     state: GameState,
     agent: Agent,
@@ -1893,24 +1272,28 @@ def run_step5a_accalmie(
 ) -> GameResult | None:
     """Exécute 5.A (concertation ouverte) et vérifie les Victoires anticipées (Tours 1 à 7)."""
     state.etape = "5A_ACCALMIE"
-    for seat in state.config.universal_seats:
-        legal = list_accalmie_actions(state, seat)
-        if len(legal) <= 1:
-            continue
-        act = agent.choose_accalmie_action(state.make_observation(seat), legal)
-        if act not in legal:
-            raise ValueError(f"Action d'Accalmie illégale pour siège {seat} : {act!r}")
-        apply_accalmie_action(state, seat, act)
+    state.paravents_ouverts = True
+    state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
+    had_choice = False
+    while True:
+        dec = _advance_stepper(state, stop_at_4a_sub=None, auto_run_4b=False)
+        if dec is None:
+            break
+        had_choice = True
+        act = agent.choose_accalmie_action(
+            state.make_observation(dec.seat), dec.choices
+        )
+        if act not in dec.choices:
+            raise ValueError(
+                f"Action d'Accalmie illégale pour siège {dec.seat} : {act!r}"
+            )
+        _apply_stepper_choice_raw(state, dec, act)
 
+    if had_choice:
+        state.add_bga_simul_pause(4, 1)
+    state.concertation_cursor = None
     _assert_invariants(state, invariant_hook, "5A")
-    triomphe = check_triomphe_outcome(state)
-    if triomphe is not None:
-        if state.tour == 7:
-            state.inc_clause("triomphe_tour_7")
-        res = build_triomphe_result(state, triomphe)
-        state.result = res
-        return res
-    return None
+    return _finalize_5a_triomphe(state)
 
 
 def run_step5b_menage_ou_decompte(
@@ -1922,6 +1305,24 @@ def run_step5b_menage_ou_decompte(
     state.etape = "5B_MENAGE"
     if all(state.col_sombre):
         res = compute_final_scoring(state)
+        if state.config.track_metrics and not state._fast_sim:
+            ts25 = state.tiles.get("#25")
+            if (
+                ts25 is not None
+                and not state.config.is_tile_neutralized("#25")
+                and ts25.status in (STATUS_ACTIF, STATUS_EN_REPOUSSE)
+                and state.total_insectes_en_foret() > 0
+            ):
+                state.record_tile_activation("#25")
+            ts29 = state.tiles.get("#29")
+            _, r_rep, _ = state.count_rooted_by_family()
+            if (
+                ts29 is not None
+                and not state.config.is_tile_neutralized("#29")
+                and ts29.status in (STATUS_ACTIF, STATUS_EN_REPOUSSE)
+                and r_rep > 0
+            ):
+                state.record_tile_activation("#29")
         state.result = res
         _assert_invariants(state, invariant_hook, "5B_FINAL")
         return res
@@ -1931,38 +1332,1884 @@ def run_step5b_menage_ou_decompte(
         for p in r.parcelles:
             for owner in p.defenseurs:
                 state.hands[owner] += 1
+                state.add_phys_op(4, 1)
             p.defenseurs.clear()
             if p.duel:
                 p.duel = False
                 state.duel_en_reserve = True
+                state.add_phys_op(4, 1)
     for ts in state.tiles.values():
         for owner in ts.occupants:
             state.hands[owner] += 1
+            state.add_phys_op(4, 1)
         ts.occupants.clear()
         if ts.tambour:
             ts.tambour = False
             state.tambour_en_reserve = True
+            state.add_phys_op(4, 1)
 
     # 2) Retour au sac des jetons de Percée et du Patron (s'il est devant un rayon)
     for r in state.rayons:
         if r.jetons_percee:
+            state.add_phys_op(4, len(r.jetons_percee))
             state.bag.extend(r.jetons_percee)
             r.jetons_percee.clear()
     if state.patron_ray is not None:
         state.patron_ray = None
         state.bag.append(PATRON_PIECE)
+        state.add_phys_op(4, 1)
 
     # 3) Horloge : retourner sur face sombre la case claire la plus à droite
     for idx in range(TRACK_LEN - 1, -1, -1):
         if not state.col_sombre[idx]:
             state.col_sombre[idx] = True
+            state.add_phys_op(4, 1)
             break
 
     state.paravents_ouverts = False
     state.tisseur_actif_debut_tour = False
+    state.concertation_cursor = None
     state.tour += 1
     _assert_invariants(state, invariant_hook, "5B")
     return None
+
+
+def reconstruct_open_state(obs: PlayerObservation) -> GameState:
+    """Reconstruit un GameState rapide exact à partir d'une PlayerObservation à paravents ouverts."""
+    if not obs.paravents_ouverts:
+        raise ValueError(
+            "reconstruct_open_state exige une observation à paravents ouverts"
+        )
+    cfg = obs.config
+    st = GameState(cfg, _empty=True)
+    st._fast_sim = True
+    st.tour = obs.tour
+    st.etape = obs.etape
+    st.wave = obs.wave
+    st.paravents_ouverts = True
+    st.tisseur_actif_debut_tour = obs.tisseur_actif_debut_tour
+    st.col_sombre = list(obs.col_sombre)
+
+    rayons: list[RayonState] = []
+    for ro in obs.rayons:
+        parcelles = [
+            ParcelState(
+                rang=po.rang,
+                chiffre_grave=po.chiffre_grave,
+                arbres_debout=po.arbres_debout,
+                souches=po.souches,
+                defenseurs=list(po.defenseurs),
+                duel=po.duel,
+                piege=po.piege,
+                insectes=po.insectes,
+                nid_id=po.nid_id,
+                matamata_couvre=po.matamata_couvre,
+            )
+            for po in ro.parcelles
+        ]
+        ab = ro.abatteuse
+        bu = ro.bulldozer
+        rayons.append(
+            RayonState(
+                seat=ro.seat,
+                peuple=ro.peuple,
+                parcelles=parcelles,
+                abatteuse=MachineState(
+                    peuple=ab.peuple,
+                    mtype=ab.mtype,
+                    pos=ab.pos,
+                    retiree=ab.retiree,
+                    anneaux=ab.anneaux,
+                    track_col=ab.track_col,
+                    captive_anaconda=ab.captive_anaconda,
+                ),
+                bulldozer=MachineState(
+                    peuple=bu.peuple,
+                    mtype=bu.mtype,
+                    pos=bu.pos,
+                    retiree=bu.retiree,
+                    anneaux=bu.anneaux,
+                    track_col=bu.track_col,
+                    captive_anaconda=bu.captive_anaconda,
+                ),
+                est_rase=ro.est_rase,
+                jetons_percee=list(ro.jetons_percee),
+            )
+        )
+    st.rayons = rayons
+
+    tiles: dict[str, TileState] = {}
+    for to in obs.tiles:
+        tiles[to.tile_id] = TileState(
+            tile_id=to.tile_id,
+            status=to.status,
+            occupants=list(to.occupants),
+            tambour=to.tambour,
+            reve_col=to.reve_col,
+            nid_pos=to.nid_pos,
+            matamata_pos=to.matamata_pos,
+            in_bag=to.in_bag,
+            drawn_by_seat=to.drawn_by_seat,
+            anaconda_captive_piece=to.anaconda_captive_piece,
+            anaconda_has_piege=to.anaconda_has_piege,
+        )
+    st.tiles = tiles
+
+    seat_draws: list[SeatDrawState] = []
+    for sd_obs in obs.seat_draws:
+        seat_draws.append(
+            SeatDrawState(
+                drawn_piece=sd_obs.revealed_piece,
+                dice=sd_obs.dice,
+                infiltre_returned_owner=sd_obs.infiltre_returned_owner,
+                patron_drawn_this_turn=sd_obs.patron_drawn_this_turn,
+            )
+        )
+        dp = sd_obs.revealed_piece
+        if dp is not None and dp.kind == PIECE_KIND_MINI_TUILE:
+            for tid, ts in tiles.items():
+                if CATALOG_30_TILES[tid].bag_piece == dp.subtype:
+                    ts.drawn_by_seat = sd_obs.seat
+                    break
+    st.seat_draws = seat_draws
+
+    st.hands = list(obs.hands)
+    st.infiltre_in_bag = list(obs.infiltre_absent_seats)
+    st.wave1_available = [False] * cfg.n_players
+    st.wave2_available = [False] * cfg.n_players
+    st.patron_ray = obs.patron_ray
+    st.duel_en_reserve = obs.duel_en_reserve
+    st.tambour_en_reserve = obs.tambour_en_reserve
+    st.reserve_pieges = obs.reserve_pieges
+    st.reserve_anneaux = obs.reserve_anneaux
+    st.reserve_insectes = obs.reserve_insectes
+    st.palets_retires = (
+        cfg.total_initial_palets - st.total_arbres() - st.total_souches()
+    )
+    st.result = None
+    st.triomphe_snapshot = (
+        build_triomphe_result(st, OUTCOME_TRIOMPHE_EVEIL)
+        if obs.post_triomphe
+        else None
+    )
+    st.concertation_cursor = obs.concertation_cursor
+    st.metrics = GameMetrics()
+    st.metrics_at_triomphe = None
+    st.clause_counters = {}
+    st.public_history = []
+    st.log = []
+
+    # Reconstitution exacte du sac (aucune pioche entre 2.D et 5.B)
+    present_set = set(cfg.peuples)
+    active_bag_subtypes = {
+        CATALOG_30_TILES[tid].bag_piece
+        for tid, ts in tiles.items()
+        if ts.in_bag and CATALOG_30_TILES[tid].bag_piece is not None
+    }
+    in_bag_inf_peuples = {
+        cfg.peuples[s] for s, absent in enumerate(st.infiltre_in_bag) if absent
+    }
+    used_ids: set[int] = set()
+    for ro in obs.rayons:
+        for jp in ro.jetons_percee:
+            used_ids.add(jp.piece_id)
+        for m in (ro.abatteuse, ro.bulldozer):
+            if m.track_col > 0 or m.captive_anaconda:
+                used_ids.add(machine_piece(m.peuple, m.mtype).piece_id)
+    for sd in seat_draws:
+        if sd.drawn_piece is not None:
+            used_ids.add(sd.drawn_piece.piece_id)
+
+    bag: list[BagPiece] = []
+    for bp in CANONICAL_21_BAG_PIECES:
+        if bp.piece_id in used_ids:
+            continue
+        if bp.kind == PIECE_KIND_MACHINE:
+            if bp.peuple in present_set:
+                bag.append(bp)
+        elif bp == PATRON_PIECE:
+            if st.patron_ray is None:
+                bag.append(bp)
+        elif bp.kind == PIECE_KIND_INFILTRE:
+            if bp.peuple in in_bag_inf_peuples:
+                bag.append(bp)
+        elif (
+            bp.kind == PIECE_KIND_MINI_TUILE
+            and bp.subtype in active_bag_subtypes
+        ):
+            bag.append(bp)
+    st.bag = bag
+    return st
+
+
+# --- Stepper déterministe de Concertation (3 -> 4.A -> 4.B auto -> 5.A) ---
+
+
+def _build_init_or_auto(
+    state: GameState,
+    tile_id: str,
+    pending: tuple[str, ...],
+    return_phase: str,
+    idx: int,
+) -> ConcertationDecision | None:
+    cfg = state.config
+    ts = state.tiles[tile_id]
+    td = CATALOG_30_TILES[tile_id]
+    if ts.status != STATUS_A_CONSTRUIRE:
+        return _finish_build_tile(state, pending, return_phase, idx, did_build=False)
+
+    for s in ts.occupants:
+        state.hands[s] += 1
+        state.add_phys_op(2, 1)
+    ts.occupants.clear()
+    if ts.tambour:
+        ts.tambour = False
+        state.tambour_en_reserve = True
+        state.add_phys_op(2, 1)
+
+    gov_seat = cfg.seat_of(td.gouverneur)
+    assert gov_seat is not None
+
+    if td.famille == FAMILLE_GARDIEN:
+        ts.status = STATUS_ACTIF
+        state.record_tile_built(tile_id)
+        state.add_phys_op(2, 1)
+        return _finish_build_tile(state, pending, return_phase, idx, did_build=True)
+
+    if td.famille == FAMILLE_REVE:
+        free_cols = [c for c in range(1, TRACK_LEN + 1) if state.reve_at(c) is None]
+        if not free_cols:
+            ts.status = STATUS_EN_REPOUSSE
+            ts.reve_col = 0
+            state.inc_clause("piste_reves_pleine_repousse_directe")
+            state.record_tile_built(tile_id)
+            state.record_tile_rooted(tile_id)
+            state.add_phys_op(2, 1)
+            return _finish_build_tile(state, pending, return_phase, idx, did_build=True)
+        if (
+            tile_id == "#28"
+            and not cfg.is_tile_neutralized("#28")
+            and len(free_cols) > 1
+        ):
+            opts = tuple(("COL", c) for c in free_cols)
+            state.concertation_cursor = ConcertationCursor(
+                phase="BUILD_TILE",
+                idx=idx,
+                pending_tiles=pending,
+                active_tile=tile_id,
+                sub_step=1,
+                return_phase=return_phase,
+            )
+            return ConcertationDecision(
+                seat=gov_seat,
+                callback_kind="OPTION",
+                context="STEP3_SIFFLEUR_COL",
+                tile_id="#28",
+                choices=opts,
+            )
+        ts.status = STATUS_ACTIF
+        ts.reve_col = max(free_cols)
+        state.record_tile_built(tile_id)
+        state.add_phys_op(2, 1)
+        return _finish_build_tile(state, pending, return_phase, idx, did_build=True)
+
+    # FAMILLE_NID
+    f0, f1 = cfg.tile_frontier_seats(tile_id)
+    eligible = [
+        (r_seat, p.rang)
+        for r_seat in sorted((f0, f1), key=lambda rs: UNIVERSAL_RANK[cfg.peuples[rs]])
+        for p in state.rayons[r_seat].parcelles
+        if p.est_boisee_non_couverte and p.nid_id is None
+    ]
+    if not eligible:
+        ts.status = STATUS_A_CONSTRUIRE
+        state.inc_clause("nid_non_posable_faute_parcelle")
+        return _finish_build_tile(state, pending, return_phase, idx, did_build=False)
+    if len(eligible) == 1:
+        nr, np = eligible[0]
+        ts.status = STATUS_ACTIF
+        ts.nid_pos = (nr, np)
+        state.rayons[nr].parcel(np).nid_id = tile_id
+        state.record_tile_built(tile_id)
+        state.add_phys_op(2, 1)
+        return _finish_build_tile(state, pending, return_phase, idx, did_build=True)
+    opts = tuple(("PARCELLE", r, p) for r, p in eligible)
+    state.concertation_cursor = ConcertationCursor(
+        phase="BUILD_TILE",
+        idx=idx,
+        pending_tiles=pending,
+        active_tile=tile_id,
+        sub_step=1,
+        return_phase=return_phase,
+    )
+    return ConcertationDecision(
+        seat=gov_seat,
+        callback_kind="OPTION",
+        context="STEP3_NID_PARCEL",
+        tile_id=tile_id,
+        choices=opts,
+    )
+
+
+def _finish_build_tile(
+    state: GameState,
+    pending: tuple[str, ...],
+    return_phase: str,
+    idx: int,
+    *,
+    did_build: bool,
+) -> ConcertationDecision | None:
+    if return_phase == "4A2_HUM_LOOP":
+        if did_build:
+            state.inc_clause("cheffe_construction_forcee")
+        # Conserver resolved_tiles via le champ pending_tiles? On passe via return_phase encodé ou resolved
+        resolved = tuple(t for t in pending if t.startswith("RES:"))
+        clean_res = tuple(t[4:] for t in resolved)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A2_HUM_LOOP", resolved_tiles=clean_res
+        )
+        return None
+    if pending:
+        state.concertation_cursor = ConcertationCursor(
+            phase="BUILD_TILE",
+            idx=idx,
+            pending_tiles=pending[1:],
+            active_tile=pending[0],
+            sub_step=0,
+            return_phase=return_phase,
+        )
+        return None
+    state.concertation_cursor = ConcertationCursor(phase="3_GOV", idx=idx + 1)
+    return None
+
+
+def _gather_opts(state: GameState, dst_seat: int, dst_rang: int) -> tuple[Action, ...]:
+    opts: list[Action] = [("ARRETER",)]
+    if state.reserve_insectes >= 1:
+        opts.append(("SOURCE_RESERVE",))
+    for r_seat in state.config.universal_seats:
+        for p in state.rayons[r_seat].parcelles:
+            if (
+                (r_seat, p.rang) != (dst_seat, dst_rang)
+                and p.est_boisee_non_couverte
+                and p.insectes >= 1
+            ):
+                opts.append(("SOURCE_PARCELLE", r_seat, p.rang))
+    return tuple(opts)
+
+
+def _colibri_opts(state: GameState) -> tuple[Action, ...]:
+    dsts = [
+        (r_seat, p.rang)
+        for r_seat in state.config.universal_seats
+        for p in state.rayons[r_seat].parcelles
+        if p.est_boisee_non_couverte
+    ]
+    if not dsts:
+        return (("ARRETER",),)
+    opts: list[Action] = [("ARRETER",)]
+    for dr, dp in dsts:
+        if state.reserve_insectes >= 1:
+            opts.append(("COLIBRI_RESERVE", dr, dp))
+        for sr in state.config.universal_seats:
+            for sp in state.rayons[sr].parcelles:
+                if (
+                    (sr, sp.rang) != (dr, dp)
+                    and sp.est_boisee_non_couverte
+                    and sp.insectes >= 1
+                ):
+                    opts.append(("COLIBRI_DEPLACER", sr, sp.rang, dr, dp))
+    return tuple(opts)
+
+
+def _apply_4a1_effect(state: GameState, tid: str, ch: Action) -> None:
+    ts = state.tiles[tid]
+    drawer = ts.drawn_by_seat
+    assert drawer is not None
+    if tid == "#02":
+        ms, mt = int(ch[1]), str(ch[2])
+        mach = state.machine_of(ms, mt)
+        mach.track_col = 0
+        state.bag.append(machine_piece(mach.peuple, mt))
+        state.record_tile_activation("#02")
+        state.add_phys_op(3, 1)
+    else:
+        ms, mt = int(ch[1]), str(ch[2])
+        state.machine_of(ms, mt).anneaux += 1
+        state.reserve_anneaux -= 1
+        state.record_tile_activation("#08")
+        state.add_phys_op(3, 1)
+    ts.in_bag = False
+    ts.drawn_by_seat = None
+    state.seat_draws[drawer].drawn_piece = None
+
+
+def _finish_4a1_tile(state: GameState, pending: tuple[str, ...]) -> None:
+    if pending:
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A1_TILE", active_tile=pending[0], pending_tiles=pending[1:]
+        )
+    else:
+        state.concertation_cursor = ConcertationCursor(phase="4A2_SIFFLEUR")
+
+
+def _finish_4a3_tile(state: GameState, idx: int, pending: tuple[str, ...]) -> None:
+    if pending:
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_TILE",
+            idx=idx,
+            active_tile=pending[0],
+            pending_tiles=pending[1:],
+            sub_step=0,
+        )
+    else:
+        state.concertation_cursor = ConcertationCursor(phase="4A3_GOV", idx=idx + 1)
+
+
+def _apply_stepper_choice_raw(
+    state: GameState, dec: ConcertationDecision, choice: Any
+) -> None:
+    cfg = state.config
+    cur = state.concertation_cursor
+    assert cur is not None
+    ctx = dec.context
+
+    if ctx == "STEP3_CONSTRUCTIONS":
+        order = tuple(str(x) for x in choice)
+        state.concertation_cursor = ConcertationCursor(
+            phase="BUILD_TILE",
+            idx=cur.idx,
+            pending_tiles=order[1:],
+            active_tile=order[0],
+            sub_step=0,
+            return_phase="3_GOV",
+        )
+        return
+
+    if ctx == "STEP3_SIFFLEUR_COL":
+        assert cur.active_tile == "#28"
+        ts = state.tiles["#28"]
+        ts.status = STATUS_ACTIF
+        ts.reve_col = int(choice[1])
+        state.record_tile_built("#28")
+        state.record_tile_activation("#28")
+        state.add_phys_op(2, 1)
+        _finish_build_tile(
+            state, cur.pending_tiles, cur.return_phase, cur.idx, did_build=True
+        )
+        return
+
+    if ctx == "STEP3_NID_PARCEL":
+        tid = cur.active_tile
+        assert tid is not None
+        nr, np = int(choice[1]), int(choice[2])
+        ts = state.tiles[tid]
+        ts.status = STATUS_ACTIF
+        ts.nid_pos = (nr, np)
+        state.rayons[nr].parcel(np).nid_id = tid
+        state.record_tile_built(tid)
+        state.add_phys_op(2, 1)
+        _finish_build_tile(
+            state, cur.pending_tiles, cur.return_phase, cur.idx, did_build=True
+        )
+        return
+
+    if ctx == "STEP4A1_SAC_ORDER":
+        order = tuple(str(x) for x in choice)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A1_TILE", active_tile=order[0], pending_tiles=order[1:]
+        )
+        return
+
+    if ctx in ("STEP4A1_JAGUAR", "STEP4A1_BOTO"):
+        assert cur.active_tile is not None
+        _apply_4a1_effect(state, cur.active_tile, choice)
+        _finish_4a1_tile(state, cur.pending_tiles)
+        return
+
+    if ctx == "STEP4A2_SIFFLEUR":
+        if choice[0] == "TRANSFERER":
+            ts28 = state.tiles["#28"]
+            _, os_i, g_tid = choice
+            ts28.occupants.remove(int(os_i))
+            state.tiles[str(g_tid)].occupants.append(int(os_i))
+            state.record_tile_activation("#28")
+            state.add_phys_op(3, 1)
+            if not ts28.occupants and ts28.tambour:
+                state.inc_clause("siffleur_transfert_tambour_seul")
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A2_HUM_LOOP", resolved_tiles=()
+        )
+        return
+
+    if ctx == "STEP4A2_REVE_ORDER":
+        tid = str(choice[1])
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A2_TILE",
+            active_tile=tid,
+            resolved_tiles=(*cur.resolved_tiles, tid),
+        )
+        return
+
+    if ctx == "STEP4A2_ACTIVISTE":
+        if choice[0] == "ACTIVISTE_RESERVE":
+            _, dr, dp = choice
+            state.reserve_pieges -= 1
+            state.rayons[int(dr)].parcel(int(dp)).piege = True
+            state.record_tile_activation("#22")
+            state.add_phys_op(3, 1)
+        elif choice[0] == "ACTIVISTE_DEPLACER":
+            _, sr, sp, dr, dp = choice
+            state.rayons[int(sr)].parcel(int(sp)).piege = False
+            state.rayons[int(dr)].parcel(int(dp)).piege = True
+            state.record_tile_activation("#22")
+            state.add_phys_op(3, 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A2_HUM_LOOP", resolved_tiles=cur.resolved_tiles
+        )
+        return
+
+    if ctx == "STEP4A2_CHEFFE":
+        bt = str(choice[1])
+        state.record_tile_activation("#23")
+        res_tags = tuple(f"RES:{t}" for t in cur.resolved_tiles)
+        state.concertation_cursor = ConcertationCursor(
+            phase="BUILD_TILE",
+            idx=0,
+            pending_tiles=res_tags,
+            active_tile=bt,
+            sub_step=0,
+            return_phase="4A2_HUM_LOOP",
+        )
+        return
+
+    if ctx == "STEP4A3_GARDIEN_ORDER":
+        order = tuple(str(x) for x in choice)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_TILE",
+            idx=cur.idx,
+            active_tile=order[0],
+            pending_tiles=order[1:],
+            sub_step=0,
+        )
+        return
+
+    if ctx == "STEP4A3_HARPIE":
+        ms, mt = int(choice[1]), str(choice[2])
+        mach = state.machine_of(ms, mt)
+        mach.track_col = 0
+        state.bag.append(machine_piece(mach.peuple, mt))
+        state.record_tile_activation("#04")
+        state.add_phys_op(3, 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_TILE",
+            idx=cur.idx,
+            active_tile="#04",
+            pending_tiles=cur.pending_tiles,
+            rem_k=cur.rem_k - 1,
+            sub_step=1,
+        )
+        return
+
+    if ctx == "STEP4A3_IGUANE_MACH":
+        ms, mt = int(choice[1]), str(choice[2])
+        reculer_machine(state, ms, mt)
+        state.record_tile_activation("#06")
+        state.add_phys_op(3, 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_TILE",
+            idx=cur.idx,
+            active_tile="#06",
+            pending_tiles=cur.pending_tiles,
+            pending_occ=cur.pending_occ,
+            sub_step=2,
+            target_seat=ms,
+        )
+        return
+
+    if ctx == "STEP4A3_IGUANE_POS":
+        def_owner = cur.pending_occ[0]
+        ms = cur.target_seat
+        state.tiles["#06"].occupants.remove(def_owner)
+        state.rayons[ms].parcel(int(choice[2])).defenseurs.append(def_owner)
+        state.add_phys_op(3, 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_TILE",
+            idx=cur.idx,
+            active_tile="#06",
+            pending_tiles=cur.pending_tiles,
+            pending_occ=cur.pending_occ[1:],
+            sub_step=1,
+        )
+        return
+
+    if ctx == "STEP4A3_TAPIR":
+        ms, mt = int(choice[1]), str(choice[2])
+        mach = state.machine_of(ms, mt)
+        mach.track_col = 0
+        state.bag.append(machine_piece(mach.peuple, mt))
+        state.record_tile_activation("#07")
+        state.add_phys_op(3, 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_TILE",
+            idx=cur.idx,
+            active_tile="#07",
+            pending_tiles=cur.pending_tiles,
+            rem_k=cur.rem_k - 1,
+            sub_step=1,
+        )
+        return
+
+    if ctx == "STEP4A3_ANACONDA":
+        ts = state.tiles["#09"]
+        _, src, ms, mt = choice
+        if src == "RESERVE":
+            state.reserve_pieges -= 1
+        else:
+            sr, sp = src
+            state.rayons[int(sr)].parcel(int(sp)).piege = False
+        mach = state.machine_of(int(ms), str(mt))
+        mach.track_col = 0
+        mach.captive_anaconda = True
+        ts.anaconda_captive_piece = machine_piece(mach.peuple, str(mt))
+        ts.anaconda_has_piege = True
+        state.inc_clause("anaconda_capture")
+        state.record_tile_activation("#09")
+        state.add_phys_op(3, 1)
+        _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+        return
+
+    if ctx == "STEP4A3_MATAMATA":
+        ts = state.tiles["#10"]
+        mr, mp = int(choice[1]), int(choice[2])
+        for s in ts.occupants:
+            state.hands[s] += 1
+            state.add_phys_op(3, 1)
+        ts.occupants.clear()
+        target_p = state.rayons[mr].parcel(mp)
+        for s in target_p.defenseurs:
+            state.hands[s] += 1
+            state.add_phys_op(3, 1)
+        target_p.defenseurs.clear()
+        if target_p.duel:
+            target_p.duel = False
+            state.duel_en_reserve = True
+            state.add_phys_op(3, 1)
+        if target_p.insectes > 0:
+            state.reserve_insectes += target_p.insectes
+            target_p.insectes = 0
+            state.add_phys_op(3, 1)
+        target_p.matamata_couvre = True
+        ts.matamata_pos = (mr, mp)
+        state.record_tile_activation("#10")
+        state.add_phys_op(3, 1)
+        _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+        return
+
+    if ctx == "STEP4A3_ARA":
+        def_owner = cur.pending_occ[0]
+        state.tiles["#11"].occupants.remove(def_owner)
+        if choice[0] == "ARA_REVE":
+            state.tiles[str(choice[1])].occupants.append(def_owner)
+        else:
+            state.rayons[int(choice[1])].parcel(int(choice[2])).defenseurs.append(
+                def_owner
+            )
+        state.record_tile_activation("#11")
+        state.add_phys_op(3, 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_TILE",
+            idx=cur.idx,
+            active_tile="#11",
+            pending_tiles=cur.pending_tiles,
+            pending_occ=cur.pending_occ[1:],
+            sub_step=1,
+        )
+        return
+
+    if ctx == "STEP4A3_IBIJAU":
+        glisser_reve(state, str(choice[1]))
+        state.record_tile_activation("#12")
+        state.add_phys_op(3, 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_TILE",
+            idx=cur.idx,
+            active_tile="#12",
+            pending_tiles=cur.pending_tiles,
+            rem_k=cur.rem_k - 1,
+            sub_step=1,
+        )
+        return
+
+    if ctx == "STEP4A3_TAMANOIR_POS":
+        def_owner = cur.pending_occ[0]
+        dr, dp = int(choice[1]), int(choice[2])
+        state.tiles["#13"].occupants.remove(def_owner)
+        state.rayons[dr].parcel(dp).defenseurs.append(def_owner)
+        state.record_tile_activation("#13")
+        state.add_phys_op(3, 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_GATHER",
+            idx=cur.idx,
+            active_tile="#13",
+            pending_tiles=cur.pending_tiles,
+            pending_occ=cur.pending_occ[1:],
+            rem_k=0,
+            sub_step=0,
+            target_seat=dr,
+            target_rang=dp,
+        )
+        return
+
+    if ctx == "STEP4A3_TEJU_POS":
+        dr, dp = int(choice[1]), int(choice[2])
+        state.record_tile_activation("#14")
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A3_GATHER",
+            idx=cur.idx,
+            active_tile="#14",
+            pending_tiles=cur.pending_tiles,
+            rem_k=cur.rem_k - 1,
+            sub_step=0,
+            target_seat=dr,
+            target_rang=dp,
+        )
+        return
+
+    if ctx in ("STEP4A3_INSECTE_1", "STEP4A3_INSECTE_2"):
+        if choice[0] == "ARRETER":
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A3_TILE",
+                idx=cur.idx,
+                active_tile=cur.active_tile,
+                pending_tiles=cur.pending_tiles,
+                pending_occ=cur.pending_occ,
+                rem_k=cur.rem_k,
+                sub_step=1,
+            )
+            return
+        if choice[0] == "SOURCE_RESERVE":
+            state.reserve_insectes -= 1
+            state.rayons[cur.target_seat].parcel(cur.target_rang).insectes += 1
+            state.add_phys_op(3, 1)
+        else:
+            _, sr, sp = choice
+            state.rayons[int(sr)].parcel(int(sp)).insectes -= 1
+            state.rayons[cur.target_seat].parcel(cur.target_rang).insectes += 1
+            state.add_phys_op(3, 1)
+        nxt_sub = cur.sub_step + 1
+        if nxt_sub >= 2:
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A3_TILE",
+                idx=cur.idx,
+                active_tile=cur.active_tile,
+                pending_tiles=cur.pending_tiles,
+                pending_occ=cur.pending_occ,
+                rem_k=cur.rem_k,
+                sub_step=1,
+            )
+        else:
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A3_GATHER",
+                idx=cur.idx,
+                active_tile=cur.active_tile,
+                pending_tiles=cur.pending_tiles,
+                pending_occ=cur.pending_occ,
+                rem_k=cur.rem_k,
+                sub_step=nxt_sub,
+                target_seat=cur.target_seat,
+                target_rang=cur.target_rang,
+            )
+        return
+
+    if ctx in ("STEP4A3_COLIBRI_1", "STEP4A3_COLIBRI_2"):
+        if choice[0] == "ARRETER":
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A3_TILE",
+                idx=cur.idx,
+                active_tile="#15",
+                pending_tiles=cur.pending_tiles,
+                rem_k=cur.rem_k,
+                sub_step=1,
+            )
+            return
+        state.record_tile_activation("#15")
+        if choice[0] == "COLIBRI_RESERVE":
+            _, dr, dp = choice
+            state.reserve_insectes -= 1
+            state.rayons[int(dr)].parcel(int(dp)).insectes += 1
+            state.add_phys_op(3, 1)
+        else:
+            _, sr, sp, dr, dp = choice
+            state.rayons[int(sr)].parcel(int(sp)).insectes -= 1
+            state.rayons[int(dr)].parcel(int(dp)).insectes += 1
+            state.add_phys_op(3, 1)
+        nxt_sub = cur.sub_step + 1
+        if nxt_sub >= 2:
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A3_TILE",
+                idx=cur.idx,
+                active_tile="#15",
+                pending_tiles=cur.pending_tiles,
+                rem_k=cur.rem_k,
+                sub_step=1,
+            )
+        else:
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A3_COLIBRI",
+                idx=cur.idx,
+                active_tile="#15",
+                pending_tiles=cur.pending_tiles,
+                rem_k=cur.rem_k,
+                sub_step=nxt_sub,
+            )
+        return
+
+    if ctx == "STEP4A4_NID_ORDER":
+        tid = str(choice[1])
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A4_ECLOSION",
+            active_tile=tid,
+            resolved_tiles=(*cur.resolved_tiles, tid),
+            sub_step=0,
+            recycled_when_zero=cur.recycled_when_zero,
+        )
+        return
+
+    if ctx == "STEP4A4_BIVOUAC":
+        recycled = cur.recycled_when_zero
+        if choice[0] == "BIVOUAC_ETOUFFER":
+            ts = state.tiles["#17"]
+            assert ts.nid_pos is not None
+            nr, np = ts.nid_pos
+            parcel = state.rayons[nr].parcel(np)
+            was_zero = state.reserve_insectes == 0
+            parcel.insectes -= 2
+            state.reserve_insectes += 2
+            if was_zero:
+                recycled = True
+            ms, mt = int(choice[1]), str(choice[2])
+            mach = state.machine_of(ms, mt)
+            mach.track_col = 0
+            state.bag.append(machine_piece(mach.peuple, mt))
+            state.record_tile_activation("#17")
+            state.add_phys_op(3, 2)
+            if not mach.retiree:
+                dst_p = mach.pos
+                if (ms, dst_p) != (nr, np):
+                    if state.rayons[ms].parcel(dst_p).nid_id is None:
+                        parcel.nid_id = None
+                        state.rayons[ms].parcel(dst_p).nid_id = "#17"
+                        ts.nid_pos = (ms, dst_p)
+                        state.inc_clause("bivouac_deplacement_auto")
+                        state.add_phys_op(3, 1)
+                    else:
+                        state.inc_clause("bivouac_bloque_autre_nid")
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A4_LOOP",
+            resolved_tiles=cur.resolved_tiles,
+            recycled_when_zero=recycled,
+        )
+        return
+
+    if ctx == "STEP4A4_JARDINS":
+        recycled = cur.recycled_when_zero
+        if choice[0] == "JARDINS_ALTERER":
+            ts = state.tiles["#20"]
+            assert ts.nid_pos is not None
+            nr, np = ts.nid_pos
+            parcel = state.rayons[nr].parcel(np)
+            was_zero = state.reserve_insectes == 0
+            parcel.insectes -= 2
+            state.reserve_insectes += 2
+            if was_zero:
+                recycled = True
+            ms, mt = int(choice[1]), str(choice[2])
+            state.machine_of(ms, mt).anneaux += 1
+            state.reserve_anneaux -= 1
+            state.record_tile_activation("#20")
+            state.add_phys_op(3, 2)
+        state.concertation_cursor = ConcertationCursor(
+            phase="4A4_LOOP",
+            resolved_tiles=cur.resolved_tiles,
+            recycled_when_zero=recycled,
+        )
+        return
+
+    if ctx == "STEP5A_ACCALMIE":
+        apply_accalmie_action(state, dec.seat, choice)
+        state.add_phys_op(4, 0 if choice[0] == "PASSER" else 1)
+        state.concertation_cursor = ConcertationCursor(
+            phase="5A_SEAT", idx=cur.idx + 1
+        )
+        return
+
+    raise ValueError(f"Contexte de Concertation inconnu : {ctx!r} (cfg={cfg.peuples})")
+
+
+def _advance_stepper(
+    state: GameState,
+    *,
+    stop_at_4a_sub: str | None,
+    auto_run_4b: bool,
+) -> ConcertationDecision | None:
+    cfg = state.config
+    if state.concertation_cursor is None:
+        init_concertation_stepper(state)
+    while True:
+        cur = state.concertation_cursor
+        assert cur is not None
+        ph = cur.phase
+
+        if ph == "5A_DONE":
+            return None
+
+        if stop_at_4a_sub is not None and ph == stop_at_4a_sub:
+            return None
+
+        if ph == "3_GOV":
+            state.etape = "3_CONSTRUCTIONS"
+            if cur.idx >= cfg.n_players:
+                state.concertation_cursor = ConcertationCursor(phase="4A1_INIT")
+                if stop_at_4a_sub == "4A1_INIT":
+                    return None
+                continue
+            s_gov = cfg.universal_seats[cur.idx]
+            peuple = cfg.peuples[s_gov]
+            ready = sorted(
+                tid
+                for tid in cfg.active_tiles
+                if CATALOG_30_TILES[tid].gouverneur == peuple
+                and state.tiles[tid].status == STATUS_A_CONSTRUIRE
+                and (
+                    len(state.tiles[tid].occupants)
+                    + (1 if state.tiles[tid].tambour else 0)
+                )
+                == 2
+            )
+            if not ready:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="3_GOV", idx=cur.idx + 1
+                )
+                continue
+            if len(ready) == 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="BUILD_TILE",
+                    idx=cur.idx,
+                    pending_tiles=(),
+                    active_tile=ready[0],
+                    sub_step=0,
+                    return_phase="3_GOV",
+                )
+                continue
+            pair = (ready[0], ready[1])
+            return ConcertationDecision(
+                seat=s_gov,
+                callback_kind="ORDER",
+                context="STEP3_CONSTRUCTIONS",
+                tile_id="",
+                choices=(pair, (pair[1], pair[0])),
+                order_items=pair,
+            )
+
+        if ph == "BUILD_TILE":
+            assert cur.active_tile is not None
+            if cur.sub_step == 0:
+                dec = _build_init_or_auto(
+                    state,
+                    cur.active_tile,
+                    cur.pending_tiles,
+                    cur.return_phase,
+                    cur.idx,
+                )
+                if dec is not None:
+                    return dec
+                continue
+            # sub_step == 1 (resume from mid-build cursor)
+            tid = cur.active_tile
+            td = CATALOG_30_TILES[tid]
+            gov_seat = cfg.seat_of(td.gouverneur)
+            assert gov_seat is not None
+            if td.famille == FAMILLE_REVE:
+                free_cols = [
+                    c for c in range(1, TRACK_LEN + 1) if state.reve_at(c) is None
+                ]
+                return ConcertationDecision(
+                    seat=gov_seat,
+                    callback_kind="OPTION",
+                    context="STEP3_SIFFLEUR_COL",
+                    tile_id="#28",
+                    choices=tuple(("COL", c) for c in free_cols),
+                )
+            f0, f1 = cfg.tile_frontier_seats(tid)
+            eligible = [
+                (r_seat, p.rang)
+                for r_seat in sorted(
+                    (f0, f1), key=lambda rs: UNIVERSAL_RANK[cfg.peuples[rs]]
+                )
+                for p in state.rayons[r_seat].parcelles
+                if p.est_boisee_non_couverte and p.nid_id is None
+            ]
+            return ConcertationDecision(
+                seat=gov_seat,
+                callback_kind="OPTION",
+                context="STEP3_NID_PARCEL",
+                tile_id=tid,
+                choices=tuple(("PARCELLE", r, p) for r, p in eligible),
+            )
+
+        if ph == "4A1_INIT":
+            state.etape = "4A_ENGAGEMENT"
+            returning: list[str] = []
+            for tid in ("#02", "#08"):
+                if (
+                    tid in state.tiles
+                    and state.tiles[tid].in_bag
+                    and state.tiles[tid].drawn_by_seat is not None
+                ):
+                    if cfg.is_tile_neutralized(tid):
+                        ts_n = state.tiles[tid]
+                        dr_n = ts_n.drawn_by_seat
+                        assert dr_n is not None
+                        ts_n.in_bag = False
+                        ts_n.drawn_by_seat = None
+                        state.seat_draws[dr_n].drawn_piece = None
+                    else:
+                        returning.append(tid)
+            if not returning:
+                state.concertation_cursor = ConcertationCursor(phase="4A2_SIFFLEUR")
+                continue
+            if len(returning) == 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A1_TILE", active_tile=returning[0], pending_tiles=()
+                )
+                continue
+            sm = cfg.seat_of(PEUPLE_MAMMIFERES)
+            assert sm is not None
+            return ConcertationDecision(
+                seat=sm,
+                callback_kind="ORDER",
+                context="STEP4A1_SAC_ORDER",
+                tile_id="",
+                choices=(("#02", "#08"), ("#08", "#02")),
+                order_items=("#02", "#08"),
+            )
+
+        if ph == "4A1_TILE":
+            tid = cur.active_tile
+            assert tid is not None
+            ts = state.tiles[tid]
+            drawer = ts.drawn_by_seat
+            assert drawer is not None
+            if tid == "#02":
+                l_nb, r_nb = cfg.neighbor_seats(drawer)
+                adj = {drawer, l_nb, r_nb}
+                targets = [
+                    (ms, mt)
+                    for ms in cfg.universal_seats
+                    if ms in adj
+                    for mt in MACHINE_TYPES
+                    if state.machine_of(ms, mt).track_col > 0
+                ]
+                if not targets:
+                    ts.in_bag = False
+                    ts.drawn_by_seat = None
+                    state.seat_draws[drawer].drawn_piece = None
+                    _finish_4a1_tile(state, cur.pending_tiles)
+                    continue
+                opts = tuple(("ETOUFFER", ms, mt) for ms, mt in targets)
+                if len(opts) == 1:
+                    _apply_4a1_effect(state, "#02", opts[0])
+                    _finish_4a1_tile(state, cur.pending_tiles)
+                    continue
+                return ConcertationDecision(
+                    seat=drawer,
+                    callback_kind="OPTION",
+                    context="STEP4A1_JAGUAR",
+                    tile_id="#02",
+                    choices=opts,
+                )
+            # #08 Boto
+            if state.reserve_anneaux >= 1:
+                targets = [
+                    (ms, mt)
+                    for ms in cfg.universal_seats
+                    for mt in MACHINE_TYPES
+                    if not state.machine_of(ms, mt).retiree
+                ]
+                if targets:
+                    opts = tuple(("ALTERER", ms, mt) for ms, mt in targets)
+                    if len(opts) == 1:
+                        _apply_4a1_effect(state, "#08", opts[0])
+                        _finish_4a1_tile(state, cur.pending_tiles)
+                        continue
+                    return ConcertationDecision(
+                        seat=drawer,
+                        callback_kind="OPTION",
+                        context="STEP4A1_BOTO",
+                        tile_id="#08",
+                        choices=opts,
+                    )
+            ts.in_bag = False
+            ts.drawn_by_seat = None
+            state.seat_draws[drawer].drawn_piece = None
+            _finish_4a1_tile(state, cur.pending_tiles)
+            continue
+
+        if ph == "4A2_SIFFLEUR":
+            if (
+                state.is_tile_power_active("#28")
+                and len(state.tiles["#28"].occupants) >= 1
+            ):
+                ts28 = state.tiles["#28"]
+                se = cfg.seat_of(PEUPLE_ENTITES)
+                assert se is not None
+                elig_g = [
+                    tid
+                    for tid in cfg.active_tiles
+                    if CATALOG_30_TILES[tid].is_voluntary_gardien
+                    and state.tiles[tid].status == STATUS_ACTIF
+                    and state.tile_free_places(tid) >= 1
+                ]
+                if elig_g:
+                    distinct_owners = sorted(
+                        set(ts28.occupants),
+                        key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]],
+                    )
+                    opts_s: list[Action] = [("PASSER",)]
+                    for os_i in distinct_owners:
+                        for g_tid in elig_g:
+                            opts_s.append(("TRANSFERER", os_i, g_tid))
+                    return ConcertationDecision(
+                        seat=se,
+                        callback_kind="OPTION",
+                        context="STEP4A2_SIFFLEUR",
+                        tile_id="#28",
+                        choices=tuple(opts_s),
+                    )
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A2_HUM_LOOP", resolved_tiles=()
+            )
+            continue
+
+        if ph == "4A2_HUM_LOOP":
+            sh = cfg.seat_of(PEUPLE_HUMAINS)
+            if sh is None:
+                state.concertation_cursor = ConcertationCursor(phase="4A3_GOV", idx=0)
+                continue
+            ready_r = [
+                tid
+                for tid in ("#22", "#23", "#24")
+                if tid not in cur.resolved_tiles and _is_reve_4a2_ready(state, tid)
+            ]
+            if not ready_r:
+                state.concertation_cursor = ConcertationCursor(phase="4A3_GOV", idx=0)
+                continue
+            if len(ready_r) == 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A2_TILE",
+                    active_tile=ready_r[0],
+                    resolved_tiles=(*cur.resolved_tiles, ready_r[0]),
+                )
+                continue
+            return ConcertationDecision(
+                seat=sh,
+                callback_kind="OPTION",
+                context="STEP4A2_REVE_ORDER",
+                tile_id=ready_r[0],
+                choices=tuple(("CHOISIR", t) for t in ready_r),
+            )
+
+        if ph == "4A2_TILE":
+            tid = cur.active_tile
+            assert tid is not None
+            sh = cfg.seat_of(PEUPLE_HUMAINS)
+            assert sh is not None
+            if tid == "#22":
+                f0, f1 = cfg.tile_frontier_seats("#22")
+                dsts = [
+                    (rs, p.rang)
+                    for rs in sorted((f0, f1), key=lambda x: UNIVERSAL_RANK[cfg.peuples[x]])
+                    for p in state.rayons[rs].parcelles
+                    if p.est_boisee_non_couverte and not p.piege
+                ]
+                opts22: list[Action] = [("PASSER",)]
+                for dr, dp in dsts:
+                    if state.reserve_pieges >= 1:
+                        opts22.append(("ACTIVISTE_RESERVE", dr, dp))
+                    for sr in cfg.universal_seats:
+                        for sp in state.rayons[sr].parcelles:
+                            if sp.piege:
+                                opts22.append(("ACTIVISTE_DEPLACER", sr, sp.rang, dr, dp))
+                if len(opts22) > 1:
+                    return ConcertationDecision(
+                        seat=sh,
+                        callback_kind="OPTION",
+                        context="STEP4A2_ACTIVISTE",
+                        tile_id="#22",
+                        choices=tuple(opts22),
+                    )
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A2_HUM_LOOP", resolved_tiles=cur.resolved_tiles
+                )
+                continue
+            if tid == "#23":
+                to_build = sorted(
+                    t_id
+                    for t_id, t_st in state.tiles.items()
+                    if t_st.status == STATUS_A_CONSTRUIRE
+                )
+                if not to_build:
+                    state.concertation_cursor = ConcertationCursor(
+                        phase="4A2_HUM_LOOP", resolved_tiles=cur.resolved_tiles
+                    )
+                    continue
+                if len(to_build) == 1:
+                    state.record_tile_activation("#23")
+                    res_tags = tuple(f"RES:{t}" for t in cur.resolved_tiles)
+                    state.concertation_cursor = ConcertationCursor(
+                        phase="BUILD_TILE",
+                        idx=0,
+                        pending_tiles=res_tags,
+                        active_tile=to_build[0],
+                        sub_step=0,
+                        return_phase="4A2_HUM_LOOP",
+                    )
+                    continue
+                return ConcertationDecision(
+                    seat=sh,
+                    callback_kind="OPTION",
+                    context="STEP4A2_CHEFFE",
+                    tile_id="#23",
+                    choices=tuple(("BATIR", bt) for bt in to_build),
+                )
+            # #24 Chamane
+            moved_any = False
+            for col in range(1, TRACK_LEN + 1):
+                other_tid = state.reve_at(col)
+                if other_tid is not None and other_tid != "#24":
+                    glisser_reve(state, other_tid)
+                    moved_any = True
+                    state.add_phys_op(3, 1)
+            if moved_any:
+                state.inc_clause("chamane_glissement_cascade")
+                state.record_tile_activation("#24")
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A2_HUM_LOOP", resolved_tiles=cur.resolved_tiles
+            )
+            continue
+
+        if ph == "4A3_GOV":
+            animal_order = (PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX)
+            if cur.idx >= 3:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A4_LOOP", resolved_tiles=(), recycled_when_zero=False
+                )
+                continue
+            peuple = animal_order[cur.idx]
+            s_gov = cfg.seat_of(peuple)
+            if s_gov is None:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A3_GOV", idx=cur.idx + 1
+                )
+                continue
+            ready_g = sorted(
+                tid
+                for tid in cfg.active_tiles
+                if CATALOG_30_TILES[tid].gouverneur == peuple
+                and CATALOG_30_TILES[tid].is_voluntary_gardien
+                and not cfg.is_tile_neutralized(tid)
+                and state.tiles[tid].status == STATUS_ACTIF
+                and not state.tiles[tid].in_bag
+                and len(state.tiles[tid].occupants) >= 1
+            )
+            if not ready_g:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A3_GOV", idx=cur.idx + 1
+                )
+                continue
+            if len(ready_g) == 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A3_TILE",
+                    idx=cur.idx,
+                    active_tile=ready_g[0],
+                    pending_tiles=(),
+                    sub_step=0,
+                )
+                continue
+            pair = (ready_g[0], ready_g[1])
+            return ConcertationDecision(
+                seat=s_gov,
+                callback_kind="ORDER",
+                context="STEP4A3_GARDIEN_ORDER",
+                tile_id="",
+                choices=(pair, (pair[1], pair[0])),
+                order_items=pair,
+            )
+
+        if ph == "4A3_TILE":
+            tid = cur.active_tile
+            assert tid is not None
+            ts = state.tiles[tid]
+            td = CATALOG_30_TILES[tid]
+            gov_seat = cfg.seat_of(td.gouverneur)
+            assert gov_seat is not None
+            if cur.sub_step == 0:
+                k = len(ts.occupants)
+                if k <= 0 or cfg.is_tile_neutralized(tid):
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                if tid in ("#02", "#08"):
+                    for s in ts.occupants:
+                        state.hands[s] += 1
+                        state.add_phys_op(3, 1)
+                    ts.occupants.clear()
+                    ts.in_bag = True
+                    ts.drawn_by_seat = None
+                    state.bag.append(
+                        JAGUAR_BAG_PIECE if tid == "#02" else BOTO_BAG_PIECE
+                    )
+                    state.record_tile_activation(tid)
+                    state.add_phys_op(3, 1)
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                ord_occ = tuple(
+                    sorted(ts.occupants, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]])
+                )
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A3_TILE",
+                    idx=cur.idx,
+                    active_tile=tid,
+                    pending_tiles=cur.pending_tiles,
+                    rem_k=k,
+                    pending_occ=ord_occ,
+                    sub_step=1,
+                )
+                continue
+
+            f0, f1 = cfg.tile_frontier_seats(tid)
+            frontier_rays = sorted(
+                (f0, f1), key=lambda rs: UNIVERSAL_RANK[cfg.peuples[rs]]
+            )
+
+            if tid == "#04":
+                if cur.rem_k <= 0:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                col_counts: dict[int, int] = {}
+                for r in state.rayons:
+                    for m in (r.abatteuse, r.bulldozer):
+                        if m.track_col > 0:
+                            col_counts[m.track_col] = col_counts.get(m.track_col, 0) + 1
+                opts4 = tuple(
+                    ("ETOUFFER", ms, mt)
+                    for ms in frontier_rays
+                    for mt in MACHINE_TYPES
+                    if state.machine_of(ms, mt).track_col > 0
+                    and col_counts.get(state.machine_of(ms, mt).track_col, 0) == 1
+                )
+                if not opts4:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                if len(opts4) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_HARPIE", "#04", opts4
+                        ),
+                        opts4[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_HARPIE", "#04", opts4
+                )
+
+            if tid == "#06":
+                if not cur.pending_occ:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                if cur.sub_step == 1:
+                    m_opts = tuple(
+                        ("IGUANE_RECULER", ms, mt)
+                        for ms in frontier_rays
+                        for mt in MACHINE_TYPES
+                        if not state.machine_of(ms, mt).retiree
+                    )
+                    if not m_opts:
+                        _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                        continue
+                    if len(m_opts) == 1:
+                        _apply_stepper_choice_raw(
+                            state,
+                            ConcertationDecision(
+                                gov_seat, "OPTION", "STEP4A3_IGUANE_MACH", "#06", m_opts
+                            ),
+                            m_opts[0],
+                        )
+                        continue
+                    return ConcertationDecision(
+                        gov_seat, "OPTION", "STEP4A3_IGUANE_MACH", "#06", m_opts
+                    )
+                ms = cur.target_seat
+                p_opts = tuple(
+                    ("IGUANE_DEPLOYER", ms, p.rang)
+                    for p in state.rayons[ms].parcelles
+                    if p.est_boisee_non_couverte
+                )
+                if len(p_opts) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_IGUANE_POS", "#06", p_opts
+                        ),
+                        p_opts[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_IGUANE_POS", "#06", p_opts
+                )
+
+            if tid == "#07":
+                if cur.rem_k <= 0:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                opts7 = tuple(
+                    ("ETOUFFER", ms, mt)
+                    for ms in frontier_rays
+                    if state.rayons[ms].total_souches() >= 2
+                    for mt in MACHINE_TYPES
+                    if state.machine_of(ms, mt).track_col > 0
+                )
+                if not opts7:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                if len(opts7) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_TAPIR", "#07", opts7
+                        ),
+                        opts7[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_TAPIR", "#07", opts7
+                )
+
+            if tid == "#09":
+                if ts.anaconda_captive_piece is not None:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                m_list = [
+                    (ms, mt)
+                    for ms in frontier_rays
+                    for mt in MACHINE_TYPES
+                    if state.machine_of(ms, mt).track_col > 0
+                ]
+                sources: list[Any] = []
+                if state.reserve_pieges >= 1:
+                    sources.append("RESERVE")
+                for sr in cfg.universal_seats:
+                    for sp in state.rayons[sr].parcelles:
+                        if sp.piege:
+                            sources.append((sr, sp.rang))
+                if not m_list or not sources:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                opts9 = tuple(
+                    ("ANACONDA_CAPTURER", src, ms, mt)
+                    for src in sources
+                    for ms, mt in m_list
+                )
+                if len(opts9) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_ANACONDA", "#09", opts9
+                        ),
+                        opts9[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_ANACONDA", "#09", opts9
+                )
+
+            if tid == "#10":
+                elig_m = [
+                    (ms, p.rang)
+                    for ms in frontier_rays
+                    for p in state.rayons[ms].parcelles
+                    if p.est_boisee_non_couverte
+                    and p.nid_id is None
+                    and not p.piege
+                    and state.rayons[ms].abatteuse.pos != p.rang
+                    and state.rayons[ms].bulldozer.pos != p.rang
+                ]
+                if not elig_m:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                opts10 = tuple(("MATAMATA_COUVRIR", ms, mp) for ms, mp in elig_m)
+                if len(opts10) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_MATAMATA", "#10", opts10
+                        ),
+                        opts10[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_MATAMATA", "#10", opts10
+                )
+
+            if tid == "#11":
+                if not cur.pending_occ:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                opts11_l: list[Action] = []
+                for r_tid in cfg.active_tiles:
+                    if (
+                        CATALOG_30_TILES[r_tid].famille == FAMILLE_REVE
+                        and state.tiles[r_tid].status == STATUS_ACTIF
+                        and state.tile_free_places(r_tid) >= 1
+                    ):
+                        opts11_l.append(("ARA_REVE", r_tid))
+                for ms in frontier_rays:
+                    for p in state.rayons[ms].parcelles:
+                        if p.est_boisee_non_couverte:
+                            opts11_l.append(("ARA_FORET", ms, p.rang))
+                if not opts11_l:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                opts11 = tuple(opts11_l)
+                if len(opts11) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_ARA", "#11", opts11
+                        ),
+                        opts11[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_ARA", "#11", opts11
+                )
+
+            if tid == "#12":
+                if cur.rem_k <= 0:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                act_reves = [
+                    r_tid
+                    for r_tid in cfg.active_tiles
+                    if CATALOG_30_TILES[r_tid].famille == FAMILLE_REVE
+                    and state.tiles[r_tid].status == STATUS_ACTIF
+                ]
+                if not act_reves:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                opts12 = tuple(("GLISSER", r_tid) for r_tid in act_reves)
+                if len(opts12) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_IBIJAU", "#12", opts12
+                        ),
+                        opts12[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_IBIJAU", "#12", opts12
+                )
+
+            if tid == "#13":
+                if not cur.pending_occ:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                p_opts = tuple(
+                    ("TAMANOIR_POS", ms, p.rang)
+                    for ms in frontier_rays
+                    for p in state.rayons[ms].parcelles
+                    if p.est_boisee_non_couverte
+                )
+                if not p_opts:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                if len(p_opts) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_TAMANOIR_POS", "#13", p_opts
+                        ),
+                        p_opts[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_TAMANOIR_POS", "#13", p_opts
+                )
+
+            if tid == "#14":
+                if cur.rem_k <= 0:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                p_opts = tuple(
+                    ("TEJU_POS", ms, p.rang)
+                    for ms in frontier_rays
+                    for p in state.rayons[ms].parcelles
+                    if p.est_boisee_non_couverte
+                )
+                if not p_opts:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                if len(p_opts) == 1:
+                    _apply_stepper_choice_raw(
+                        state,
+                        ConcertationDecision(
+                            gov_seat, "OPTION", "STEP4A3_TEJU_POS", "#14", p_opts
+                        ),
+                        p_opts[0],
+                    )
+                    continue
+                return ConcertationDecision(
+                    gov_seat, "OPTION", "STEP4A3_TEJU_POS", "#14", p_opts
+                )
+
+            if tid == "#15":
+                if cur.rem_k <= 0:
+                    _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
+                    continue
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A3_COLIBRI",
+                    idx=cur.idx,
+                    active_tile="#15",
+                    pending_tiles=cur.pending_tiles,
+                    rem_k=cur.rem_k - 1,
+                    sub_step=0,
+                )
+                continue
+
+        if ph == "4A3_GATHER":
+            assert cur.active_tile is not None
+            gov_seat = cfg.seat_of(CATALOG_30_TILES[cur.active_tile].gouverneur)
+            assert gov_seat is not None
+            opts_g = _gather_opts(state, cur.target_seat, cur.target_rang)
+            if len(opts_g) <= 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A3_TILE",
+                    idx=cur.idx,
+                    active_tile=cur.active_tile,
+                    pending_tiles=cur.pending_tiles,
+                    pending_occ=cur.pending_occ,
+                    rem_k=cur.rem_k,
+                    sub_step=1,
+                )
+                continue
+            return ConcertationDecision(
+                gov_seat,
+                "OPTION",
+                f"STEP4A3_INSECTE_{cur.sub_step + 1}",
+                cur.active_tile,
+                opts_g,
+            )
+
+        if ph == "4A3_COLIBRI":
+            gov_seat = cfg.seat_of(PEUPLE_OISEAUX)
+            assert gov_seat is not None
+            opts_c = _colibri_opts(state)
+            if len(opts_c) <= 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A3_TILE",
+                    idx=cur.idx,
+                    active_tile="#15",
+                    pending_tiles=cur.pending_tiles,
+                    rem_k=cur.rem_k,
+                    sub_step=1,
+                )
+                continue
+            return ConcertationDecision(
+                gov_seat,
+                "OPTION",
+                f"STEP4A3_COLIBRI_{cur.sub_step + 1}",
+                "#15",
+                opts_c,
+            )
+
+        if ph == "4A4_LOOP":
+            si = cfg.seat_of(PEUPLE_INSECTES)
+            if si is None:
+                state.concertation_cursor = ConcertationCursor(phase="4A_DONE")
+                continue
+            ready_n = sorted(
+                tid
+                for tid in cfg.active_tiles
+                if CATALOG_30_TILES[tid].famille == FAMILLE_NID
+                and state.tiles[tid].status == STATUS_ACTIF
+                and tid not in cur.resolved_tiles
+            )
+            if not ready_n:
+                state.concertation_cursor = ConcertationCursor(phase="4A_DONE")
+                continue
+            if len(ready_n) == 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A4_ECLOSION",
+                    active_tile=ready_n[0],
+                    resolved_tiles=(*cur.resolved_tiles, ready_n[0]),
+                    sub_step=0,
+                    recycled_when_zero=cur.recycled_when_zero,
+                )
+                continue
+            return ConcertationDecision(
+                si,
+                "OPTION",
+                "STEP4A4_NID_ORDER",
+                ready_n[0],
+                tuple(("CHOISIR", t) for t in ready_n),
+            )
+
+        if ph == "4A4_ECLOSION":
+            tid = cur.active_tile
+            assert tid is not None
+            si = cfg.seat_of(PEUPLE_INSECTES)
+            assert si is not None
+            ts = state.tiles[tid]
+            assert ts.nid_pos is not None
+            nr, np = ts.nid_pos
+            parcel = state.rayons[nr].parcel(np)
+            recycled = cur.recycled_when_zero
+            if cur.sub_step == 0 and state.reserve_insectes >= 1:
+                state.reserve_insectes -= 1
+                parcel.insectes += 1
+                state.add_phys_op(3, 1)
+                if recycled:
+                    state.inc_clause("eclosion_recyclage_chaine")
+                    recycled = False
+            if not cfg.is_tile_neutralized(tid):
+                f0, f1 = cfg.tile_frontier_seats(tid)
+                frontier_rays = sorted(
+                    (f0, f1), key=lambda rs: UNIVERSAL_RANK[cfg.peuples[rs]]
+                )
+                if tid == "#17" and parcel.insectes >= 2:
+                    m_opts = [
+                        ("BIVOUAC_ETOUFFER", ms, mt)
+                        for ms in frontier_rays
+                        for mt in MACHINE_TYPES
+                        if state.machine_of(ms, mt).track_col > 0
+                    ]
+                    if m_opts:
+                        state.concertation_cursor = ConcertationCursor(
+                            phase="4A4_ECLOSION",
+                            active_tile="#17",
+                            resolved_tiles=cur.resolved_tiles,
+                            sub_step=1,
+                            recycled_when_zero=recycled,
+                        )
+                        return ConcertationDecision(
+                            si,
+                            "OPTION",
+                            "STEP4A4_BIVOUAC",
+                            "#17",
+                            (("PASSER",), *m_opts),
+                        )
+                elif (
+                    tid == "#20"
+                    and parcel.insectes >= 2
+                    and state.reserve_anneaux >= 1
+                ):
+                    m_opts = [
+                        ("JARDINS_ALTERER", ms, mt)
+                        for ms in frontier_rays
+                        for mt in MACHINE_TYPES
+                        if not state.machine_of(ms, mt).retiree
+                    ]
+                    if m_opts:
+                        state.concertation_cursor = ConcertationCursor(
+                            phase="4A4_ECLOSION",
+                            active_tile="#20",
+                            resolved_tiles=cur.resolved_tiles,
+                            sub_step=1,
+                            recycled_when_zero=recycled,
+                        )
+                        return ConcertationDecision(
+                            si,
+                            "OPTION",
+                            "STEP4A4_JARDINS",
+                            "#20",
+                            (("PASSER",), *m_opts),
+                        )
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A4_LOOP",
+                resolved_tiles=cur.resolved_tiles,
+                recycled_when_zero=recycled,
+            )
+            continue
+
+        if ph == "4A_DONE":
+            if not auto_run_4b:
+                return None
+            run_step4b_assaut(state)
+            state.etape = "5A_ACCALMIE"
+            state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
+            continue
+
+        if ph == "5A_SEAT":
+            state.etape = "5A_ACCALMIE"
+            if cur.idx >= cfg.n_players:
+                state.concertation_cursor = ConcertationCursor(phase="5A_DONE")
+                continue
+            seat = cfg.universal_seats[cur.idx]
+            legal = list_accalmie_actions(state, seat)
+            if len(legal) <= 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="5A_SEAT", idx=cur.idx + 1
+                )
+                continue
+            return ConcertationDecision(
+                seat=seat,
+                callback_kind="ACCALMIE",
+                context="STEP5A_ACCALMIE",
+                tile_id="",
+                choices=legal,
+            )
+
+        raise RuntimeError(f"Phase de Concertation inconnue : {ph!r}")
+
+
+def init_concertation_stepper(state: GameState, start_etape: str | None = None) -> None:
+    """Initialise le curseur déterministe de Concertation sur l'étape demandée (ou state.etape)."""
+    et = state.etape if start_etape is None else start_etape
+    state.paravents_ouverts = True
+    if et == "3_CONSTRUCTIONS":
+        state.concertation_cursor = ConcertationCursor(phase="3_GOV", idx=0)
+    elif et == "4A_ENGAGEMENT":
+        state.concertation_cursor = ConcertationCursor(phase="4A1_INIT")
+    elif et == "5A_ACCALMIE":
+        state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
+    else:
+        state.concertation_cursor = ConcertationCursor(phase="3_GOV", idx=0)
+
+
+def query_concertation_decision(state: GameState) -> ConcertationDecision | None:
+    """Avance automatiquement jusqu'à la prochaine décision non forcée (traverse 4.B automatiquement)."""
+    return _advance_stepper(state, stop_at_4a_sub=None, auto_run_4b=True)
+
+
+def apply_concertation_choice(
+    state: GameState, choice: Any
+) -> ConcertationDecision | None:
+    """Applique `choice` à la décision courante puis avance jusqu'à la suivante (ou fin de 5.A)."""
+    dec = query_concertation_decision(state)
+    if dec is None:
+        return None
+    if dec.callback_kind == "ORDER":
+        ch_t = tuple(str(x) for x in choice)
+        if set(ch_t) != set(dec.order_items) or len(ch_t) != len(dec.order_items):
+            raise ValueError(f"Ordre invalide pour {dec.context} : {choice!r}")
+        _apply_stepper_choice_raw(state, dec, ch_t)
+    else:
+        if choice not in dec.choices:
+            raise ValueError(f"Choix invalide pour {dec.context} : {choice!r}")
+        _apply_stepper_choice_raw(state, dec, choice)
+    return _advance_stepper(state, stop_at_4a_sub=None, auto_run_4b=True)
 
 
 def play_game(
@@ -1973,7 +3220,7 @@ def play_game(
     check_invariants: bool = True,
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> GameResult:
-    """Exécute une partie complète v1.0-rc1 S1 du Tour 1 jusqu'au Triomphe ou Décompte final."""
+    """Exécute une partie complète v1.0-rc1 S1/S2 du Tour 1 jusqu'au Triomphe ou Décompte final."""
     if check_invariants:
         if invariant_hook is None:
             hook: Callable[[str, GameState], None] | None = _default_invariant_hook
@@ -2015,14 +3262,19 @@ __all__ = (
     "PIECE_KIND_MINI_TUILE",
     "Action",
     "Agent",
+    "ConcertationDecision",
     "Sequence",
+    "apply_concertation_choice",
     "avancer_machine",
     "demonter_tuile",
     "enraciner_tuile",
     "glisser_reve",
+    "init_concertation_stepper",
     "list_accalmie_actions",
     "list_legal_wave_actions",
     "play_game",
+    "query_concertation_decision",
+    "reconstruct_open_state",
     "reculer_machine",
     "resolve_wave_simultaneous",
     "run_step1_ecoute",
