@@ -359,6 +359,7 @@ def test_s4_saveur_decisions_et_rupture_projet_abandonne() -> None:
     ag_o = _SingleOrphanAgent()
     run_step2_pose_et_revelation(st_ab, ag_o)
     run_step3_constructions(st_ab, ag_o)
+    run_step5a_accalmie(st_ab, ag_o)
     assert st_ab.tiles["#01"].status == STATUS_A_CONSTRUIRE
     assert st_ab.metrics.tile_first_invest_turn["#01"] == 2
     assert st_ab.metrics.tile_invest_pawns_total["#01"] == 1
@@ -388,7 +389,7 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
     # Vérifier les 9 sections exigées
     required = (
         "baseline_double_horizon",
-        "sonde_architecture_constructions_2x2",
+        "photographie_plateau_t1_t7",
         "equite_strates_et_peuples",
         "echelle_bots_et_equipes_mixtes",
         "s3_entonnoir_et_credit_contrefactuel",
@@ -401,21 +402,24 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
         assert d1.get(sec), sec
     assert len(d1["portraits_30_tuiles"]) == 30
     assert len(d1["matrices_15_frontieres_2x2"]) == 15
-    assert d1["schema_version"] == "1.0-rc3-sonde-constructions-json-v1"
+    assert d1["schema_version"] == "1.0-rc4-amont-duo-json-v1"
     assert d1["baseline_double_horizon"]["B3_ATTENTIF"]["triomphe_rate_pct"]["mean"] == 0.0
-    arch = d1["sonde_architecture_constructions_2x2"]
+    photo = d1["photographie_plateau_t1_t7"]
+    for ag_k in ("B3_ATTENTIF", "B4_EXPERT"):
+        ov = photo[ag_k]["overall"]
+        assert set(ov.keys()) == {f"T{i}" for i in range(1, 8)}
+        for t_k in ov:
+            assert len(ov[t_k]) == 33
+    p2 = d1["sondes_arbitrage_p1_p6"]["P2_reference_ancien_triomphe_sous_duo"]
     for arm in (
-        "TEMOIN_W12_AVANT_ASSAUT",
-        "PISTE1_SEULE_FIN_TOUR",
-        "PISTE3_SEULE_VAGUE2",
-        "DUO_PISTE1_ET_PISTE3",
+        "B3_ALL_RAYS",
+        "B3_FAMILY_RAYS",
+        "SPRINTEUR_ALL_RAYS",
+        "SPRINTEUR_FAMILY_RAYS",
     ):
-        b3_arm = arch["B3_ATTENTIF"]["overall_stratified"][arm]
-        b4_arm = arch["B4_EXPERT"]["overall"][arm]
-        assert b3_arm["n_games"] > 0
-        assert b4_arm["n_games"] > 0
-        assert set(b3_arm["builds_per_game_by_turn"].keys()) == {f"T{i}" for i in range(1, 8)}
-        assert set(b4_arm["builds_per_game_by_turn"].keys()) == {f"T{i}" for i in range(1, 8)}
+        assert arm in p2
+        assert p2[arm]["n_games"] > 0
+        assert set(p2[arm]["triomphe_by_turn_pct"].keys()) == {f"T{i}" for i in range(1, 7)}
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_machines_ok"] is True
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_palets_ok"] is True
 

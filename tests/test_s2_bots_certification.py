@@ -62,10 +62,10 @@ from engine import (
     reconstruct_open_state,
     run_step1_ecoute,
     run_step2_pose_et_revelation,
-    run_step3_constructions,
     run_step4a_engagement,
     run_step4b_assaut,
     run_step5a_accalmie,
+    run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
 )
 
@@ -215,7 +215,7 @@ def test_s2_02_double_horizon_compteurs_bga_gestes_et_supports_neutres() -> None
     st_n28.tiles["#28"].occupants = [0, 1]
     st_n28.hands[0] -= 1
     st_n28.hands[1] -= 1
-    run_step3_constructions(st_n28, _SilentPassAgent())
+    run_step5b_end_of_turn_constructions(st_n28, _SilentPassAgent())
     assert st_n28.tiles["#28"].status == STATUS_ACTIF
     assert st_n28.tiles["#28"].reve_col == 5
 

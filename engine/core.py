@@ -14,6 +14,8 @@ from engine.assises import (
     PEUPLE_MAMMIFERES,
     PEUPLE_OISEAUX,
     PEUPLE_REPTILES,
+    PEUPLES_ANIMAUX,
+    PEUPLES_ONIRIQUES,
     UNIVERSAL_RANK,
 )
 from engine.catalog import (
@@ -231,7 +233,12 @@ def demonter_tuile(
         if cs is not None:
             cm = state.machine_of(cs, cap.subtype or "")
             cm.captive_anaconda = False
-        state.bag.append(cap)
+            if state.rayons[cs].est_rase:
+                cm.jeton_boite = True
+            else:
+                state.bag.append(cap)
+        else:
+            state.bag.append(cap)
         ts.anaconda_captive_piece = None
         if ts.anaconda_has_piege:
             state.reserve_pieges += 1
@@ -334,6 +341,13 @@ def _vider_parcelle(state: GameState, seat: int, rang: int) -> None:
                 mach.pos = 0
                 if mach.anneaux > 0:
                     state.inc_clause("machine_retiree_avec_anneau")
+            if mach.track_col > 0:
+                mach.track_col = 0
+                mach.jeton_boite = True
+                state.inc_clause("jeton_rayon_rase_remis_sac")
+                state.add_phys_op(3, 1)
+                if not state._fast_sim and state.config.track_metrics:
+                    state.metrics.m_fate_rayon_rase += 1
 
 
 def _extract_from_bag_by_priority(
@@ -427,6 +441,12 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
                 break
             # Jeton Machine
             assert piece.kind == PIECE_KIND_MACHINE
+            m_seat = cfg.seat_of(piece.peuple or "")
+            if m_seat is not None and state.rayons[m_seat].est_rase:
+                state.rayons[m_seat].machine(piece.subtype or "").jeton_boite = True
+                state.inc_clause("jeton_rayon_rase_remis_sac")
+                state.add_phys_op(0, 1)
+                continue
             if track_m:
                 state.metrics.draws_machine += 1
             sd.drawn_piece = piece
@@ -693,7 +713,9 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
             assert m_seat is not None
             ray_m = state.rayons[m_seat]
             if ray_m.est_rase:
-                state.bag.append(piece)
+                mach_m = ray_m.machine(piece.subtype or "")
+                mach_m.track_col = 0
+                mach_m.jeton_boite = True
                 state.inc_clause("jeton_rayon_rase_remis_sac")
                 if track_m:
                     state.metrics.m_fate_rayon_rase += 1
@@ -1275,7 +1297,7 @@ def run_step4b_assaut(
                                 mach = ray_m.machine(mt)
                                 if mach.track_col == c and ray_m.est_rase:
                                     mach.track_col = 0
-                                    state.bag.append(machine_piece(mach.peuple, mt))
+                                    mach.jeton_boite = True
                                     state.inc_clause("jeton_rayon_rase_remis_sac")
                                     if track_m:
                                         state.metrics.m_fate_rayon_rase += 1
@@ -1357,7 +1379,7 @@ def run_step4b_assaut(
                 continue
             if ray.est_rase:
                 mach.track_col = 0
-                state.bag.append(machine_piece(mach.peuple, mt))
+                mach.jeton_boite = True
                 state.inc_clause("jeton_rayon_rase_remis_sac")
                 if track_m:
                     state.metrics.m_fate_rayon_rase += 1
@@ -1475,6 +1497,7 @@ def run_step4b_assaut(
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.parade")
             else:
                 # PERCÉE
+                mach.track_col = 0
                 prot_ruche = state.is_tile_power_active_on_ray("#19", ms) and (
                     p.insectes >= 1
                 )
@@ -1737,6 +1760,142 @@ def run_step5b_end_of_turn_constructions(state: GameState, agent: Agent) -> None
         state.metrics.orphan_build_pawns += orphan
 
 
+def _capture_turn_snapshot(state: GameState, defs_before_5a: int) -> tuple[float, ...]:
+    """Photographie neutre de 34 grandeurs physiques du plateau en fin de tour."""
+    cfg = state.config
+    n = cfg.n_players
+    rayons = state.rayons
+    tot_init = float(cfg.total_initial_palets)
+    tot_arbres = state.total_arbres()
+    pot_score = compute_final_scoring(state).score_final
+    tot_souches = state.total_souches()
+    empty_parcels = sum(
+        1
+        for r in rayons
+        for p in r.parcelles
+        if (p.arbres_debout + p.souches) == 0
+    )
+    ray_trees = [r.total_arbres() for r in rayons]
+    min_trees = min(ray_trees)
+    all_ge1 = 1.0 if all(t >= 1 for t in ray_trees) else 0.0
+    all_ge3 = 1.0 if all(t >= 3 for t in ray_trees) else 0.0
+
+    non_razed = [r for r in rayons if not r.est_rase]
+    if non_razed:
+        inv_nr = 1.0 / float(len(non_razed))
+        mean_ab = sum(r.abatteuse.pos for r in non_razed) * inv_nr
+        mean_bu = sum(r.bulldozer.pos for r in non_razed) * inv_nr
+    else:
+        mean_ab = 0.0
+        mean_bu = 0.0
+
+    m_p4_p5 = 0
+    m_at_p5 = 0
+    altered_cnt = 0
+    anneaux_board = 0
+    for r in rayons:
+        for m in (r.abatteuse, r.bulldozer):
+            if not m.retiree:
+                if m.pos >= 4:
+                    m_p4_p5 += 1
+                if m.pos == 5:
+                    m_at_p5 += 1
+                if m.anneaux >= 1:
+                    altered_cnt += 1
+                    anneaux_board += m.anneaux
+
+    percees_tot = sum(len(r.jetons_percee) for r in rayons)
+    zero_percee_table = 1.0 if percees_tot == 0 else 0.0
+    zero_percee_animal = (
+        1.0
+        if all(len(r.jetons_percee) == 0 for r in rayons if r.peuple in PEUPLES_ANIMAUX)
+        else 0.0
+    )
+    zero_percee_onirique = (
+        1.0
+        if all(len(r.jetons_percee) == 0 for r in rayons if r.peuple in PEUPLES_ONIRIQUES)
+        else 0.0
+    )
+    pat_r = state.patron_ray
+    pat_unb = (
+        1.0 if (pat_r is not None and len(rayons[pat_r].jetons_percee) == 0) else 0.0
+    )
+    pat_neigh_unb = (
+        1.0
+        if (
+            pat_r is not None
+            and len(rayons[pat_r].jetons_percee) == 0
+            and len(rayons[(pat_r - 1) % n].jetons_percee) == 0
+            and len(rayons[(pat_r + 1) % n].jetons_percee) == 0
+        )
+        else 0.0
+    )
+
+    g_act = g_rep = r_act = r_rep = n_act = n_rep = 0
+    reves_prog = 0
+    for tid in cfg.active_tiles:
+        ts = state.tiles[tid]
+        st_t = ts.status
+        if st_t not in (STATUS_ACTIF, STATUS_EN_REPOUSSE):
+            continue
+        fam = CATALOG_30_TILES[tid].famille
+        if fam == FAMILLE_GARDIEN:
+            if st_t == STATUS_ACTIF:
+                g_act += 1
+            else:
+                g_rep += 1
+        elif fam == FAMILLE_REVE:
+            if st_t == STATUS_ACTIF:
+                r_act += 1
+                if ts.reve_col > 0:
+                    reves_prog += 7 - ts.reve_col
+            else:
+                r_rep += 1
+        else:
+            if st_t == STATUS_ACTIF:
+                n_act += 1
+            else:
+                n_rep += 1
+    built_cum = g_act + g_rep + r_act + r_rep + n_act + n_rep
+
+    return (
+        float(state.tour),
+        100.0 * float(tot_arbres) / tot_init,
+        100.0 * float(pot_score) / tot_init,
+        float(tot_souches),
+        float(empty_parcels),
+        float(min_trees),
+        all_ge1,
+        all_ge3,
+        mean_ab,
+        mean_bu,
+        float(m_p4_p5),
+        1.0 if m_at_p5 == 0 else 0.0,
+        1.0 if m_p4_p5 == 0 else 0.0,
+        float(altered_cnt),
+        float(anneaux_board),
+        float(percees_tot),
+        zero_percee_table,
+        zero_percee_animal,
+        zero_percee_onirique,
+        pat_unb,
+        pat_neigh_unb,
+        float(state.total_pieges_en_foret()),
+        float(state.total_insectes_en_foret()),
+        float(defs_before_5a),
+        float(len(state.bag)),
+        float(sum(1 for x in state.infiltre_in_bag if x)),
+        100.0 * float(built_cum) / float(2 * n),
+        float(g_act),
+        float(g_rep),
+        float(r_act),
+        float(r_rep),
+        float(reves_prog),
+        float(n_act),
+        float(n_rep),
+    )
+
+
 def run_step5a_accalmie(
     state: GameState,
     agent: Agent,
@@ -1744,6 +1903,17 @@ def run_step5a_accalmie(
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> GameResult | None:
     """Exécute 5.A (concertation ouverte) et vérifie les Victoires anticipées (Tours 1 à 6)."""
+    track_m = not state._fast_sim and state.config.track_metrics
+    defs_before_5a = 0
+    if track_m:
+        defs_before_5a = sum(
+            len(p.defenseurs) for r in state.rayons for p in r.parcelles
+        ) + sum(
+            len(ts.occupants)
+            for tid, ts in state.tiles.items()
+            if ts.status == STATUS_ACTIF
+            and CATALOG_30_TILES[tid].famille == FAMILLE_GARDIEN
+        )
     state.etape = "5A_ACCALMIE"
     state.paravents_ouverts = True
     state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
@@ -1770,10 +1940,18 @@ def run_step5a_accalmie(
     _assert_invariants(state, invariant_hook, "5A")
     tri_res = _finalize_5a_triomphe(state)
     if tri_res is not None:
+        if track_m:
+            state.metrics.turn_snapshots.append(
+                _capture_turn_snapshot(state, defs_before_5a)
+            )
         return tri_res
     if state.config.build_end_of_turn:
         run_step5b_end_of_turn_constructions(state, agent)
         _assert_invariants(state, invariant_hook, "5B_BUILD")
+    if track_m:
+        state.metrics.turn_snapshots.append(
+            _capture_turn_snapshot(state, defs_before_5a)
+        )
     return None
 
 
@@ -1841,11 +2019,15 @@ def run_step5b_menage_ou_decompte(
         ts.lent_mini_loc = None
         state.add_phys_op(4, 2)
 
-    # 2) Retour au sac des jetons de Percée et du Patron (s'il est devant un rayon)
+    # 2) Retour au sac (ou boîte si rayon rasé) des jetons de Percée et du Patron
     for r in state.rayons:
         if r.jetons_percee:
             state.add_phys_op(4, len(r.jetons_percee))
-            state.bag.extend(r.jetons_percee)
+            if r.est_rase:
+                for jp in r.jetons_percee:
+                    r.machine(jp.subtype or "").jeton_boite = True
+            else:
+                state.bag.extend(r.jetons_percee)
             r.jetons_percee.clear()
     if state.patron_ray is not None:
         state.patron_ray = None
@@ -1915,6 +2097,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
                     anneaux=ab.anneaux,
                     track_col=ab.track_col,
                     captive_anaconda=ab.captive_anaconda,
+                    jeton_boite=ab.jeton_boite,
                 ),
                 bulldozer=MachineState(
                     peuple=bu.peuple,
@@ -1924,6 +2107,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
                     anneaux=bu.anneaux,
                     track_col=bu.track_col,
                     captive_anaconda=bu.captive_anaconda,
+                    jeton_boite=bu.jeton_boite,
                 ),
                 est_rase=ro.est_rase,
                 jetons_percee=list(ro.jetons_percee),
@@ -2013,7 +2197,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
         for jp in ro.jetons_percee:
             used_ids.add(jp.piece_id)
         for m in (ro.abatteuse, ro.bulldozer):
-            if m.track_col > 0 or m.captive_anaconda:
+            if m.track_col > 0 or m.captive_anaconda or m.jeton_boite:
                 used_ids.add(machine_piece(m.peuple, m.mtype).piece_id)
     for sd in seat_draws:
         if sd.drawn_piece is not None:
@@ -2318,13 +2502,6 @@ def _apply_stepper_choice_raw(
         state.add_phys_op(2, 1)
         _finish_build_tile(
             state, cur.pending_tiles, cur.return_phase, cur.idx, did_build=True
-        )
-        return
-
-    if ctx == "STEP4A1_SAC_ORDER":
-        order = tuple(str(x) for x in choice)
-        state.concertation_cursor = ConcertationCursor(
-            phase="4A1_TILE", active_tile=order[0], pending_tiles=order[1:]
         )
         return
 
@@ -2907,21 +3084,12 @@ def _advance_stepper(
             if not returning:
                 state.concertation_cursor = ConcertationCursor(phase="4A2_SIFFLEUR")
                 continue
-            if len(returning) == 1:
-                state.concertation_cursor = ConcertationCursor(
-                    phase="4A1_TILE", active_tile=returning[0], pending_tiles=()
-                )
-                continue
-            sm = cfg.seat_of(PEUPLE_MAMMIFERES)
-            assert sm is not None
-            return ConcertationDecision(
-                seat=sm,
-                callback_kind="ORDER",
-                context="STEP4A1_SAC_ORDER",
-                tile_id="",
-                choices=(("#02", "#08"), ("#08", "#02")),
-                order_items=("#02", "#08"),
+            state.concertation_cursor = ConcertationCursor(
+                phase="4A1_TILE",
+                active_tile=returning[0],
+                pending_tiles=tuple(returning[1:]),
             )
+            continue
 
         if ph == "4A1_TILE":
             tid = cur.active_tile

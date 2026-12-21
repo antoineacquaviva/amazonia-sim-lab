@@ -179,6 +179,7 @@ class GameSample:
     bga_pauses_per_turn: float
     phys_ops_per_turn: float
     tambour_used_count: int
+    turn_snapshots: tuple[tuple[float, ...], ...] = ()
 
 
 def extract_game_sample(
@@ -339,6 +340,7 @@ def extract_game_sample(
         bga_pauses_per_turn=float(m_src.bga_pauses) / float(off_turns),
         phys_ops_per_turn=float(m_src.phys_ops) / float(off_turns),
         tambour_used_count=tamb_used,
+        turn_snapshots=tuple(m_t7.turn_snapshots),
     )
 
 
@@ -362,8 +364,8 @@ def simulate_game_sample(
     forbid_infiltrer: bool = False,
     undifferentiated_machines_probe: bool = False,
     disable_triomphe: bool = False,
-    build_wave2_only: bool = False,
-    build_end_of_turn: bool = False,
+    build_wave2_only: bool = True,
+    build_end_of_turn: bool = True,
 ) -> GameSample:
     """Exécute une partie complète et retourne son GameSample compact."""
     cfg = GameConfig(
@@ -755,6 +757,71 @@ def aggregate_funnel_and_ledger(samples: Sequence[GameSample]) -> dict[str, Any]
         "mini_tile_bag_yield": bag_yield,
         "clause_rates_per_game": clause_totals,
     }
+
+
+TURN_SNAPSHOT_FIELDS: tuple[tuple[int, str, bool], ...] = (
+    (1, "arbres_debout_pct", False),
+    (2, "potential_repousse_score_pct", False),
+    (3, "souches_total", False),
+    (4, "empty_parcels_total", False),
+    (5, "min_trees_any_ray", False),
+    (6, "all_rays_ge1_tree_pct", True),
+    (7, "all_rays_ge3_trees_pct", True),
+    (8, "mean_abatteuse_pos", False),
+    (9, "mean_bulldozer_pos", False),
+    (10, "machines_at_p4_p5", False),
+    (11, "no_machine_at_p5_pct", True),
+    (12, "no_machine_at_p4_p5_pct", True),
+    (13, "altered_machines_count", False),
+    (14, "anneaux_on_board", False),
+    (15, "percees_this_turn", False),
+    (16, "zero_percee_table_pct", True),
+    (17, "zero_percee_animal_rays_pct", True),
+    (18, "zero_percee_onirique_rays_pct", True),
+    (19, "patron_present_unbreached_pct", True),
+    (20, "patron_and_neighbors_unbreached_pct", True),
+    (21, "pieges_in_forest", False),
+    (22, "insectes_in_forest", False),
+    (23, "defs_standing_before_5a", False),
+    (24, "bag_size_end_5a", False),
+    (25, "infiltres_in_bag_end_5a", False),
+    (26, "tiles_built_cum_pct", False),
+    (27, "gardiens_actifs", False),
+    (28, "gardiens_repousse", False),
+    (29, "reves_actifs", False),
+    (30, "reves_repousse", False),
+    (31, "reves_progress_sum", False),
+    (32, "nids_actifs", False),
+    (33, "nids_repousse", False),
+)
+
+
+def aggregate_turn_trajectories(
+    samples: Sequence[GameSample],
+) -> dict[str, dict[str, float]]:
+    """Agrège les photographies neutres du plateau par tour T1..T7."""
+    by_turn: dict[int, list[tuple[float, ...]]] = {t: [] for t in range(1, 8)}
+    for s in samples:
+        for snap in s.turn_snapshots:
+            if len(snap) == 34:
+                t_i = round(snap[0])
+                if 1 <= t_i <= 7:
+                    by_turn[t_i].append(snap)
+    out: dict[str, dict[str, float]] = {}
+    for t_i in range(1, 8):
+        snaps = by_turn[t_i]
+        if not snaps:
+            out[f"T{t_i}"] = {}
+            continue
+        inv = 1.0 / float(len(snaps))
+        out[f"T{t_i}"] = {
+            name: round(
+                (100.0 if is_bin else 1.0) * sum(sn[idx] for sn in snaps) * inv,
+                2,
+            )
+            for idx, name, is_bin in TURN_SNAPSHOT_FIELDS
+        }
+    return out
 
 
 def _complete_from_etape(

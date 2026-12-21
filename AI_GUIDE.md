@@ -8,6 +8,11 @@ Le projet sépare et synchronise trois couches sur l'ensemble du jeu :
 - **Niveau 2 — Procédure physique & BGA :** ergonomie matérielle sur table, fenêtres simultanées et automatismes à zéro clic sur *Board Game Arena* (compteurs de gestes et d'arrêts BGA dans `engine/`, interface du Studio GitHub Pages).
 - **Niveau 3 — Formulation éditoriale :** Livret de règles humain et textes des 30 Grandes Cartes Joueur (`docs/sources_v9/` et textes du catalogue).
 
+> **État actif du Cœur par défaut (`GameConfig`) :**
+> - Le **Duo de construction** est activé par défaut (`build_wave2_only=True`, `build_end_of_turn=True`) : les tuiles `A_CONSTRUIRE` ne sont accessibles qu'en Vague 2 (hors `#23`) et s'achèvent en fin de tour après `5.A` aux Tours 1 à 6.
+> - Tout arrêt anticipé applique le **Décompte final avec Repousse** (`build_triomphe_result` délègue à `compute_final_scoring`) ; `disable_triomphe=False` reste le défaut sur `GameConfig`, tandis que `campaigns/runner_s5.py` force `disable_triomphe=True` sur la campagne amont 7 tours (hors sonde de référence `P2`).
+> - **Points d'entrée CRN (tirages couplés) :** condition d'arrêt dans `check_triomphe_outcome(state)` (`engine/regles.py`), catalogue/effets dans `contracts/tiles_v1_0_rc1.json` + `engine/core.py`, et exécution appariée via `simulate_game_sample` (`campaigns/metrics_s3.py`) — sans jamais introduire d'identifiant `#\d\d` dans `bots/`.
+
 ## 2. Règles strictes de gouvernance & de sobriété (Économie de jetons)
 1. **Rôle de l'agent codeur = uniquement le « Comment » :** les décisions de game design (*Quoi & Pourquoi*) sont intégralement tranchées en amont avec l'auteur. Implémente exactement la spécification demandée sans inventer de règles ni de variantes non demandées.
 2. **Zéro campagne massive dans la sandbox :** ne lance **jamais** de tir complet multi-milliers de parties dans l'environnement de développement (les campagnes PyPy tournent exclusivement sur la VM externe `amazonia-vm`). Pour valider ton travail, exécute uniquement :

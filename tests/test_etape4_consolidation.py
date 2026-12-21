@@ -38,6 +38,7 @@ from engine import (
     run_step4a_engagement,
     run_step4b_assaut,
     run_step5a_accalmie,
+    run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
 )
 from engine.core import apply_accalmie_action
@@ -122,15 +123,12 @@ def test_3_0_1_pose_et_construction_nid_a_construire() -> None:
     assert st.tile_free_places("#16") == 2
 
     leg_w1 = list_legal_wave_actions(st, 0, wave=1)
-    assert ("TUILE", "#16", False) in leg_w1
-    resolve_wave_simultaneous(st, {0: ("TUILE", "#16", False)}, wave=1)
-    assert st.tiles["#16"].occupants == [0]
-    assert st.tile_free_places("#16") == 1
-    assert audit_invariants(st) == []
-
-    leg_w2 = list_legal_wave_actions(st, 1, wave=2)
-    assert ("TUILE", "#16", False) in leg_w2
-    resolve_wave_simultaneous(st, {1: ("TUILE", "#16", False)}, wave=2)
+    assert ("TUILE", "#16", False) not in leg_w1
+    assert ("TUILE", "#16", False) in list_legal_wave_actions(st, 0, wave=2)
+    assert ("TUILE", "#16", False) in list_legal_wave_actions(st, 1, wave=2)
+    resolve_wave_simultaneous(
+        st, {0: ("TUILE", "#16", False), 1: ("TUILE", "#16", False)}, wave=2
+    )
     assert sorted(st.tiles["#16"].occupants) == [0, 1]
     assert st.tile_free_places("#16") == 0
     assert audit_invariants(st) == []
@@ -141,8 +139,10 @@ def test_3_0_1_pose_et_construction_nid_a_construire() -> None:
     st_bad.tambour_en_reserve = False
     assert any("Tambour interdit sur Nid" in e for e in audit_invariants(st_bad))
 
-    # Étape 3 : construction du Nid -> 0 place libre et invariants valides
+    # Sous le Cœur Duo, l'Étape 3 ne construit pas encore ; construction en fin de tour
     run_step3_constructions(st, _SimpleAgent())
+    assert st.tiles["#16"].status == STATUS_A_CONSTRUIRE
+    run_step5b_end_of_turn_constructions(st, _SimpleAgent())
     assert st.tiles["#16"].status == STATUS_ACTIF
     assert st.tiles["#16"].nid_pos is not None
     assert st.tile_free_places("#16") == 0
@@ -379,7 +379,7 @@ def test_dossiers_3_reves_triomphe_chamane_et_envol() -> None:
     # 4) Sonde oiseaux_envol_probe : NONE / PARCELLES / INTEGRAL
     st_ev_n = GameState(GameConfig(peuples=("M", "O", "R"), difficulty="NORMAL", oiseaux_envol_probe="NONE"))
     st_ev_p = GameState(GameConfig(peuples=("M", "O", "R"), difficulty="NORMAL", oiseaux_envol_probe="PARCELLES"))
-    st_ev_i = GameState(GameConfig(peuples=("M", "O", "R"), difficulty="NORMAL", oiseaux_envol_probe="INTEGRAL"))
+    st_ev_i = GameState(GameConfig(peuples=("M", "O", "R"), difficulty="NORMAL", oiseaux_envol_probe="INTEGRAL", build_wave2_only=False))
     # #01 est sur frontière M-R (non adjacente à O=1), éligible à la construction (A_CONSTRUIRE)
     leg_n = list_legal_wave_actions(st_ev_n, 1, wave=1)
     leg_p = list_legal_wave_actions(st_ev_p, 1, wave=1)
@@ -523,7 +523,7 @@ def test_dossiers_4bc_jaguar_aieule_et_cycle_complet_tapir() -> None:
     st_tr28.tiles["#28"].occupants = [0, 1]
     st_tr28.hands = [2, 1, 2, 2]
     assert audit_invariants(st_tr28) == []
-    run_step3_constructions(st_tr28, _SimpleAgent())
+    run_step5b_end_of_turn_constructions(st_tr28, _SimpleAgent())
     assert st_tr28.tiles["#28"].status == STATUS_ACTIF
     assert st_tr28.tiles["#07"].lent_mini_to_seat is None
     assert st_tr28.tiles["#07"].lent_mini_loc is None

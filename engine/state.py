@@ -148,8 +148,8 @@ class GameConfig:
     forbid_infiltrer: bool = False
     undifferentiated_machines_probe: bool = False
     disable_triomphe: bool = False
-    build_wave2_only: bool = False
-    build_end_of_turn: bool = False
+    build_wave2_only: bool = True
+    build_end_of_turn: bool = True
 
     _active_tiles: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _active_tiles_set: frozenset[str] = field(init=False, repr=False, compare=False)
@@ -375,6 +375,7 @@ class MachineState:
     anneaux: int = 0
     track_col: int = 0  # 1..6 si posé sur la Piste des Tactiques
     captive_anaconda: bool = False
+    jeton_boite: bool = False
 
     def clone(self) -> MachineState:
         return MachineState(
@@ -385,6 +386,7 @@ class MachineState:
             anneaux=self.anneaux,
             track_col=self.track_col,
             captive_anaconda=self.captive_anaconda,
+            jeton_boite=self.jeton_boite,
         )
 
 
@@ -562,6 +564,7 @@ class GameMetrics:
     bga_pauses_by_tile: dict[str, int] = field(default_factory=dict)
     tile_first_invest_turn: dict[str, int] = field(default_factory=dict)
     tile_invest_pawns_total: dict[str, int] = field(default_factory=dict)
+    turn_snapshots: list[tuple[float, ...]] = field(default_factory=list)
     _last_seq_actor: int | None = None
 
     def total_machine_fates(self) -> int:
@@ -630,6 +633,7 @@ class GameMetrics:
             bga_pauses_by_tile=dict(self.bga_pauses_by_tile),
             tile_first_invest_turn=dict(self.tile_first_invest_turn),
             tile_invest_pawns_total=dict(self.tile_invest_pawns_total),
+            turn_snapshots=list(self.turn_snapshots),
             _last_seq_actor=self._last_seq_actor,
         )
 
@@ -691,6 +695,7 @@ class MachineObs:
     anneaux: int
     track_col: int
     captive_anaconda: bool
+    jeton_boite: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -1102,6 +1107,7 @@ class GameState:
                         anneaux=ab.anneaux,
                         track_col=ab.track_col,
                         captive_anaconda=ab.captive_anaconda,
+                        jeton_boite=ab.jeton_boite,
                     ),
                     bulldozer=MachineObs(
                         peuple=bu.peuple,
@@ -1111,6 +1117,7 @@ class GameState:
                         anneaux=bu.anneaux,
                         track_col=bu.track_col,
                         captive_anaconda=bu.captive_anaconda,
+                        jeton_boite=bu.jeton_boite,
                     ),
                     est_rase=r.est_rase,
                     jetons_percee=tuple(r.jetons_percee),
@@ -1387,11 +1394,13 @@ class GameState:
                     r.abatteuse.anneaux,
                     r.abatteuse.track_col,
                     r.abatteuse.captive_anaconda,
+                    r.abatteuse.jeton_boite,
                     r.bulldozer.pos,
                     r.bulldozer.retiree,
                     r.bulldozer.anneaux,
                     r.bulldozer.track_col,
                     r.bulldozer.captive_anaconda,
+                    r.bulldozer.jeton_boite,
                     len(r.jetons_percee),
                     tuple(
                         (
@@ -1453,6 +1462,7 @@ class GameState:
                         r.abatteuse.anneaux,
                         r.abatteuse.track_col,
                         r.abatteuse.captive_anaconda,
+                        r.abatteuse.jeton_boite,
                     ),
                     (
                         r.bulldozer.pos,
@@ -1460,6 +1470,7 @@ class GameState:
                         r.bulldozer.anneaux,
                         r.bulldozer.track_col,
                         r.bulldozer.captive_anaconda,
+                        r.bulldozer.jeton_boite,
                     ),
                     tuple(
                         (
@@ -1832,17 +1843,15 @@ def audit_invariants(state: GameState) -> list[str]:
             errs.append(
                 f"Conservation Défenseurs violée siège {s} : {def_counts[s]} != {expected_s}"
             )
+        r_s = rayons[s]
         ab_id, bu_id = ray_m_ids[s]
-        if bag_set_counts[ab_id] != 1:
-            mp = machine_piece(cfg.peuples[s], MACHINE_ABATTEUSE)
-            errs.append(
-                f"Conservation machine {mp.label()} violée : {bag_set_counts[ab_id]}"
-            )
-        if bag_set_counts[bu_id] != 1:
-            mp = machine_piece(cfg.peuples[s], MACHINE_BULLDOZER)
-            errs.append(
-                f"Conservation machine {mp.label()} violée : {bag_set_counts[bu_id]}"
-            )
+        for m, m_id in ((r_s.abatteuse, ab_id), (r_s.bulldozer, bu_id)):
+            if m.jeton_boite and not r_s.est_rase:
+                errs.append(f"jeton_boite actif sur rayon non rasé {r_s.peuple}/{m.mtype}")
+            total_m = bag_set_counts[m_id] + (1 if m.jeton_boite else 0)
+            if total_m != 1:
+                mp = machine_piece(cfg.peuples[s], m.mtype)
+                errs.append(f"Conservation machine {mp.label()} violée : {total_m}")
         inf_id = inf_ids[s]
         in_bag_cnt = bag_only_counts[inf_id]
         if infiltre_in_bag[s] and in_bag_cnt != 1:

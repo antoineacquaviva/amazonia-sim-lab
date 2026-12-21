@@ -48,6 +48,7 @@ from engine import (
     run_step4a_engagement,
     run_step4b_assaut,
     run_step5a_accalmie,
+    run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
 )
 
@@ -375,6 +376,7 @@ def test_defi_03_chronologie_fine_des_etapes() -> None:
     run_step2_pose_et_revelation(st, _ScriptedAgent(oiseaux_die_idx=0))
     assert st.rayons[1].abatteuse.track_col == 5
     run_step3_constructions(st, _ScriptedAgent())
+    run_step5a_accalmie(st, _ScriptedAgent())
     assert st.tiles["#05"].status == STATUS_ACTIF
     # Le jeton de R en case 5 est toujours là (Toucan a manqué la fenêtre!)
     assert st.rayons[1].abatteuse.track_col == 5
@@ -993,7 +995,7 @@ def test_defi_10_registre_clause_counters() -> None:
     st_np.tiles["#16"].occupants = [0, 1]
     st_np.hands[0] -= 1
     st_np.hands[1] -= 1
-    run_step3_constructions(st_np, _ScriptedAgent())
+    run_step5b_end_of_turn_constructions(st_np, _ScriptedAgent())
     assert st_np.tiles["#16"].status == STATUS_A_CONSTRUIRE
     assert st_np.clause_counters["nid_non_posable_faute_parcelle"] == 1
 

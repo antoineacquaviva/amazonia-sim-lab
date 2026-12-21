@@ -1362,9 +1362,6 @@ class SearchReferenceAgent:
             solo_map.keys(),
             key=lambda tid_k: (UNIVERSAL_RANK[peuples[solo_map[tid_k]]], tid_k),
         )
-        t_anchor = solo_tids[0]
-        s_open = solo_map[t_anchor]
-        td_anchor = CATALOG_30_TILES[t_anchor]
         solo_seats = set(solo_map.values())
 
         def _has_visible_crit_at(seat_v: int, r_seat: int, rang: int) -> bool:
@@ -1424,47 +1421,38 @@ class SearchReferenceAgent:
                     return True
             return False
 
-        partner_cands: list[int] = []
-        for s_c, act_c in subs.items():
-            if s_c == s_open:
+        paired_seats: set[int] = set()
+        for tid_s in solo_tids:
+            s_open = solo_map[tid_s]
+            if s_open in paired_seats:
                 continue
-            if s_c in solo_seats:
-                partner_cands.append(s_c)
-            elif act_c and act_c[0] == "FORET":
-                r_c, rg_c = int(act_c[1]), int(act_c[2])
-                if not _has_visible_crit_at(s_c, r_c, rg_c):
+            td_s = CATALOG_30_TILES[tid_s]
+            partner_cands: list[int] = []
+            for s_c, act_c in subs.items():
+                if s_c == s_open or s_c in paired_seats:
+                    continue
+                if s_c in solo_seats:
                     partner_cands.append(s_c)
+                elif act_c and act_c[0] == "FORET":
+                    r_c, rg_c = int(act_c[1]), int(act_c[2])
+                    if not _has_visible_crit_at(s_c, r_c, rg_c):
+                        partner_cands.append(s_c)
+            if partner_cands:
+                s_partner = min(
+                    partner_cands,
+                    key=lambda s: (
+                        0 if peuples[s] in (td_s.gouverneur, td_s.voisin) else 1,
+                        UNIVERSAL_RANK[peuples[s]],
+                    ),
+                )
+                subs[s_partner] = ("TUILE", tid_s, False)
+                paired_seats.add(s_open)
+                paired_seats.add(s_partner)
 
-        paired_tids: set[str] = set()
-        if partner_cands:
-            s_partner = min(
-                partner_cands,
-                key=lambda s: (
-                    0 if peuples[s] in (td_anchor.gouverneur, td_anchor.voisin) else 1,
-                    UNIVERSAL_RANK[peuples[s]],
-                ),
-            )
-            subs[s_partner] = ("TUILE", t_anchor, False)
-            paired_tids.add(t_anchor)
-
-        # Recalculer les solos restants et replier tout orphelin 0/2 en forêt
-        by_zero_after: dict[str, list[tuple[int, bool]]] = {}
-        for s_t, act_t in subs.items():
-            if act_t and act_t[0] == "TUILE":
-                tid_t = str(act_t[1])
-                ts_t = sim.tiles.get(tid_t)
-                if (
-                    ts_t is not None
-                    and ts_t.status == STATUS_A_CONSTRUIRE
-                    and len(ts_t.occupants) == 0
-                ):
-                    by_zero_after.setdefault(tid_t, []).append((s_t, bool(act_t[2])))
-        for tid_t, entries in by_zero_after.items():
-            if tid_t in paired_tids or len(entries) != 1:
-                continue
-            s_orphan, wt_o = entries[0]
-            td_t = CATALOG_30_TILES[tid_t]
-            if td_t.famille == FAMILLE_REVE and peuples[s_orphan] == PEUPLE_HUMAINS and wt_o:
+        # Replier en forêt tout ouvreur solo 0/2 resté sans partenaire libre
+        for tid_s in solo_tids:
+            s_orphan = solo_map[tid_s]
+            if s_orphan in paired_seats:
                 continue
             ray_o = sim.rayons[s_orphan]
             if not ray_o.est_rase:

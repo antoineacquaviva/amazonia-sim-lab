@@ -53,7 +53,7 @@ def deduce_unseen_pieces(
         for jp in ro.jetons_percee:
             visible_ids.add(jp.piece_id)
         for m in (ro.abatteuse, ro.bulldozer):
-            if m.track_col > 0 or m.captive_anaconda:
+            if m.track_col > 0 or m.captive_anaconda or m.jeton_boite:
                 visible_ids.add(machine_piece(m.peuple, m.mtype).piece_id)
     for sd in obs.seat_draws:
         if sd.is_public and sd.revealed_piece is not None:
@@ -252,6 +252,7 @@ def _build_fast_world_state(
                     anneaux=ab.anneaux,
                     track_col=ab.track_col,
                     captive_anaconda=ab.captive_anaconda,
+                    jeton_boite=ab.jeton_boite,
                 ),
                 bulldozer=MachineState(
                     peuple=bu.peuple,
@@ -261,6 +262,7 @@ def _build_fast_world_state(
                     anneaux=bu.anneaux,
                     track_col=bu.track_col,
                     captive_anaconda=bu.captive_anaconda,
+                    jeton_boite=bu.jeton_boite,
                 ),
                 est_rase=ro.est_rase,
                 jetons_percee=list(ro.jetons_percee),

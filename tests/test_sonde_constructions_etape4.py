@@ -390,3 +390,189 @@ def test_coordination_vague2_sans_chasse_croise_et_symetrie_duo_0_000() -> None:
                     )
                 )
         assert outcomes[0] == outcomes[1] == outcomes[2], (kind, outcomes)
+
+
+def test_jetons_machine_rayon_rase_en_boite() -> None:
+    from engine import (
+        MACHINE_BULLDOZER,
+        PEUPLE_MAMMIFERES,
+    )
+
+    # (a) Percée qui rase le rayon 0 alors que le 2e jeton Machine attend sur une case ultérieure
+    st = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
+    for rg in (1, 2, 3, 4):
+        p = st.rayons[0].parcel(rg)
+        st.palets_retires += p.arbres_debout + p.souches
+        p.arbres_debout = 0
+        p.souches = 0
+    st.rayons[0].abatteuse.pos = 5
+    st.rayons[0].bulldozer.pos = 5
+    # Abatteuse perce en case 3 (coupe rase rang 5), Bulldozer attend en case 5
+    st.rayons[0].abatteuse.track_col = 3
+    st.rayons[0].bulldozer.track_col = 5
+    st.bag.remove(machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE))
+    st.bag.remove(machine_piece(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER))
+    st.metrics.draws_machine = 2
+    assert audit_invariants(st) == []
+
+    run_step4b_assaut(st)
+    assert st.rayons[0].est_rase is True
+    # 2e jeton (Bulldozer) immédiatement rangé en boîte dès le rasage
+    assert st.rayons[0].bulldozer.track_col == 0
+    assert st.rayons[0].bulldozer.jeton_boite is True
+    assert st.metrics.m_fate_rayon_rase == 1
+    assert st.metrics.total_machine_fates() == st.metrics.draws_machine == 2
+    # 1er jeton (Abatteuse) reste en jetons_percee jusqu'au Ménage
+    assert st.rayons[0].abatteuse.jeton_boite is False
+    assert st.rayons[0].jetons_percee == [machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE)]
+    assert audit_invariants(st) == []
+
+    # Au Ménage 5.B, le jeton de Percée du rayon rasé va dans la boîte (pas dans le sac)
+    bag_before = list(st.bag)
+    res_5b = run_step5b_menage_ou_decompte(st)
+    assert res_5b is None
+    assert st.rayons[0].jetons_percee == []
+    assert st.rayons[0].abatteuse.jeton_boite is True
+    assert machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE) not in st.bag
+    assert machine_piece(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER) not in st.bag
+    assert st.bag == bag_before
+    assert audit_invariants(st) == []
+
+    # (b) Jeton Machine d'un rayon déjà rasé présent dans le sac lors de l'Écoute (run_step1_ecoute)
+    st_b = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
+    for rg in range(1, 6):
+        p = st_b.rayons[0].parcel(rg)
+        st_b.palets_retires += p.arbres_debout + p.souches
+        p.arbres_debout = 0
+        p.souches = 0
+    st_b.rayons[0].est_rase = True
+    st_b.rayons[0].abatteuse.retiree = True
+    st_b.rayons[0].abatteuse.pos = 0
+    st_b.rayons[0].bulldozer.retiree = True
+    st_b.rayons[0].bulldozer.pos = 0
+    target_bp = machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE)
+    assert target_bp in st_b.bag
+    assert audit_invariants(st_b) == []
+
+    # Chercher une graine déterministe où target_bp est pioché en premier au Tour 1
+    chosen_sc: GameScenario | None = None
+    for seed in range(1, 500):
+        sc_try = GameScenario.generate(seed)
+        prios = sc_try.bag_priorities[1]
+        first_bp = min(st_b.bag, key=lambda bp: prios[bp])
+        if first_bp == target_bp:
+            chosen_sc = sc_try
+            break
+    assert chosen_sc is not None
+
+    draws_before = st_b.metrics.draws_machine
+    run_step1_ecoute(st_b, chosen_sc)
+    assert st_b.rayons[0].abatteuse.jeton_boite is True
+    assert target_bp not in st_b.bag
+    # Le jeton mis en boîte n'est pas compté dans draws_machine et le joueur a repioché
+    assert st_b.clause_counters["jeton_rayon_rase_remis_sac"] >= 1
+    assert all(
+        sd.drawn_piece != target_bp for sd in st_b.seat_draws
+    )
+    assert st_b.metrics.draws_machine >= draws_before + 1
+    assert audit_invariants(st_b) == []
+
+
+def test_ordre_fixe_jaguar_puis_boto_sans_arret_bga() -> None:
+    from engine import (
+        BOTO_BAG_PIECE,
+        JAGUAR_BAG_PIECE,
+        PEUPLE_REPTILES,
+    )
+
+    st = GameState(GameConfig(peuples=("M", "R", "E"), difficulty="NORMAL"))
+    st.tiles["#02"].status = STATUS_ACTIF
+    st.tiles["#02"].in_bag = True
+    st.tiles["#02"].drawn_by_seat = 0
+    st.tiles["#08"].status = STATUS_ACTIF
+    st.tiles["#08"].in_bag = True
+    st.tiles["#08"].drawn_by_seat = 1
+    st.seat_draws[0].drawn_piece = JAGUAR_BAG_PIECE
+    st.seat_draws[1].drawn_piece = BOTO_BAG_PIECE
+    # 2 machines sur la piste pour que #02 ait un choix non trivial
+    st.rayons[0].abatteuse.track_col = 2
+    st.rayons[1].abatteuse.track_col = 4
+    st.bag.remove(machine_piece("MAMMIFERES", MACHINE_ABATTEUSE))
+    st.bag.remove(machine_piece(PEUPLE_REPTILES, MACHINE_ABATTEUSE))
+    assert audit_invariants(st) == []
+
+    order_calls: list[str] = []
+    option_order: list[str] = []
+
+    class _Spy4A1Agent(_PassAgent):
+        def choose_order(
+            self, obs: PlayerObservation, context: str, items: tuple[str, ...]
+        ) -> tuple[str, ...]:
+            order_calls.append(context)
+            return items
+
+        def choose_option(
+            self,
+            obs: PlayerObservation,
+            context: str,
+            tile_id: str,
+            options: tuple[Action, ...],
+        ) -> Action:
+            option_order.append(context)
+            return options[0]
+
+    run_step4a_engagement(st, _Spy4A1Agent())
+    assert order_calls == []
+    assert option_order[:2] == ["STEP4A1_JAGUAR", "STEP4A1_BOTO"]
+    assert st.tiles["#02"].in_bag is False
+    assert st.tiles["#08"].in_bag is False
+    assert audit_invariants(st) == []
+
+
+def test_double_binome_vague2_et_photographie_t1_t7() -> None:
+    from bots import SearchReferenceAgent
+
+    # 1) Double binôme simulé en Vague 2 par SearchReferenceAgent
+    cfg4 = GameConfig(
+        peuples=("M", "R", "O", "E"),
+        difficulty="NORMAL",
+        disable_triomphe=True,
+    )
+    st4 = GameState(cfg4)
+    st4.tour = 2
+    st4.wave = 2
+    subs: dict[int, Action] = {
+        0: ("TUILE", "#01", False),
+        1: ("TUILE", "#05", False),
+        2: ("TUILE", "#06", False),
+        3: ("TUILE", "#08", False),
+    }
+    agent_s = SearchReferenceAgent(bot_seed=12)
+    agent_s._simulate_w2_confirm_on_subs(st4, subs)
+    by_tile: dict[str, list[int]] = {}
+    for s, act in subs.items():
+        if act[0] == "TUILE":
+            by_tile.setdefault(str(act[1]), []).append(s)
+    assert len(by_tile) == 2
+    assert all(len(v) == 2 for v in by_tile.values())
+
+    # 2) Partie complète 7 tours à 6 joueurs : 7 snapshots de longueur 34 et zéro invariant violé
+    cfg6 = GameConfig(
+        peuples=("M", "R", "O", "H", "E", "I"),
+        difficulty="NORMAL",
+        disable_triomphe=True,
+    )
+    st6 = GameState(cfg6)
+    res6 = play_game(
+        st6,
+        GameScenario.generate(20261221),
+        make_agent("B3_ATTENTIF", bot_seed=99),
+        check_invariants=True,
+    )
+    assert res6.outcome == OUTCOME_DECOMPTE_FINAL
+    assert res6.tour_fin == 7
+    assert len(st6.metrics.turn_snapshots) == 7
+    assert [int(sn[0]) for sn in st6.metrics.turn_snapshots] == [1, 2, 3, 4, 5, 6, 7]
+    assert all(len(sn) == 34 for sn in st6.metrics.turn_snapshots)
+    assert audit_invariants(st6) == []
+
