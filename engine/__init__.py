@@ -73,6 +73,7 @@ from engine.core import (
     run_step4a_engagement,
     run_step4b_assaut,
     run_step5a_accalmie,
+    run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
 )
 from engine.regles import (
@@ -267,5 +268,6 @@ __all__ = (
     "run_step4a_engagement",
     "run_step4b_assaut",
     "run_step5a_accalmie",
+    "run_step5b_end_of_turn_constructions",
     "run_step5b_menage_ou_decompte",
 )

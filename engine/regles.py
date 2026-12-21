@@ -50,7 +50,7 @@ def compute_recul_dest(ray: RayonState, from_rang: int) -> int:
 
 def check_triomphe_outcome(state: GameState) -> str | None:
     """Vérifie la condition unique de victoire anticipée en fin de 5.A (Tours 1 à 6)."""
-    if all(state.col_sombre):
+    if state.config.disable_triomphe or all(state.col_sombre):
         return None
     if any(r.total_arbres() < 1 for r in state.rayons):
         return None
@@ -129,21 +129,17 @@ def compute_final_scoring(state: GameState) -> GameResult:
 
 
 def build_triomphe_result(state: GameState, outcome: str) -> GameResult:
-    cfg = state.config
-    arbres = state.total_arbres()
-    souches = state.total_souches()
-    retraits = cfg.total_initial_palets - arbres - souches
-    min_a = min(r.total_arbres() for r in state.rayons)
+    fin = compute_final_scoring(state)
     return GameResult(
         outcome=outcome,
         tour_fin=state.tour,
-        score_final=arbres,
-        arbres_debout=arbres,
-        souches=souches,
-        palets_retires=retraits,
-        min_arbres_par_rayon=min_a,
-        symboles=0,
-        conversions_effectives=0,
-        symboles_excedentaires=0,
-        ratio_score=arbres / float(cfg.total_initial_palets),
+        score_final=fin.score_final,
+        arbres_debout=fin.arbres_debout,
+        souches=fin.souches,
+        palets_retires=fin.palets_retires,
+        min_arbres_par_rayon=fin.min_arbres_par_rayon,
+        symboles=fin.symboles,
+        conversions_effectives=fin.conversions_effectives,
+        symboles_excedentaires=fin.symboles_excedentaires,
+        ratio_score=fin.ratio_score,
     )

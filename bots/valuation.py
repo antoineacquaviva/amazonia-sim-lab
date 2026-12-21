@@ -55,6 +55,9 @@ class ValueWeights:
     seuil_hit_bonus: float = 20.0
     excess_symbol_bonus: float = 0.05
     vigil_extra_pawn_bonus: float = 1.15
+    active_backed_souche_weight: float = 0.65
+    early_souche_buffer_weight: float = 0.45
+    residual_souche_weight: float = 0.12
 
 
 DEFAULT_WEIGHTS: ValueWeights = ValueWeights()
@@ -86,23 +89,23 @@ def evaluate_state(
     )
 
     triomphe_now: str | None = None
-    if post_combat and state.triomphe_snapshot is None:
+    if not cfg.disable_triomphe and post_combat and state.triomphe_snapshot is None:
         triomphe_now = check_triomphe_outcome(state)
 
     # Fin de Tour 7 après combat : valeur exacte de fin de partie (ressources futures = 0)
     if state.tour >= 7 and post_combat:
         if triomphe_now is not None and objective != ObjectiveMode.CONSERVATION_PURE:
-            arbres = float(final_res.arbres_debout)
+            base_trees = float(final_res.score_final)
             if objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE:
-                return arbres + weights.triomphe_bonus_base * 3.0
+                return base_trees + weights.triomphe_bonus_base * 3.0
             if objective == ObjectiveMode.SEUIL:
-                hit = (arbres / total_p) >= target_ratio
-                return arbres + (
+                hit = (base_trees / total_p) >= target_ratio
+                return base_trees + (
                     weights.seuil_hit_bonus
                     if hit
                     else weights.triomphe_bonus_base * 0.25
                 )
-            return arbres + weights.triomphe_bonus_base * 0.35
+            return base_trees + weights.triomphe_bonus_base * 0.35
 
         score = float(final_res.score_final)
         if objective == ObjectiveMode.SEUIL and final_res.ratio_score >= target_ratio:
@@ -113,19 +116,38 @@ def evaluate_state(
     combat_f = 0.0 if (state.tour >= 7 and post_combat) else (0.35 + 0.65 * rem_f)
 
     if triomphe_now is not None and objective != ObjectiveMode.CONSERVATION_PURE:
-        arbres = float(final_res.arbres_debout)
+        base_trees = float(final_res.score_final)
         if objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE:
-            return arbres + weights.triomphe_bonus_base * 3.0 + 8.0 * rem_f
+            return base_trees + weights.triomphe_bonus_base * 3.0 + 8.0 * rem_f
         if objective == ObjectiveMode.SEUIL:
-            hit = (arbres / total_p) >= target_ratio
+            hit = (base_trees / total_p) >= target_ratio
             return (
-                arbres
+                base_trees
                 + (weights.seuil_hit_bonus if hit else 0.0)
                 + weights.triomphe_bonus_base * (0.4 + 0.6 * rem_f)
             )
-        return arbres + weights.triomphe_bonus_base * (0.35 + 0.65 * rem_f)
+        return base_trees + weights.triomphe_bonus_base * (0.35 + 0.65 * rem_f)
 
     val = float(final_res.score_final)
+    if rem_f > 0.0:
+        rem_souches = max(0, final_res.souches - final_res.conversions_effectives)
+        if rem_souches > 0:
+            active_syms = sum(
+                (2 if CATALOG_30_TILES[tid].famille == FAMILLE_NID else 1)
+                for tid in cfg.active_tiles
+                if state.tiles[tid].status == STATUS_ACTIF
+            )
+            backed = min(rem_souches, active_syms)
+            early_cap = round(float(cfg.n_players) * rem_f)
+            early_unbacked = min(rem_souches - backed, early_cap)
+            residual = max(0, rem_souches - backed - early_unbacked)
+            val += (
+                weights.active_backed_souche_weight
+                * float(backed)
+                * (0.4 + 0.6 * rem_f)
+                + weights.early_souche_buffer_weight * float(early_unbacked) * rem_f
+                + weights.residual_souche_weight * float(residual) * combat_f
+            )
     if final_res.symboles_excedentaires > 0 and rem_f > 0.0:
         val += weights.excess_symbol_bonus * float(final_res.symboles_excedentaires) * rem_f
 
@@ -226,12 +248,16 @@ def evaluate_state(
                 val += weights.rooted_nid_bonus
 
     # Proximité de Triomphe par famille selon ObjectiveMode (Tours 1 à 6 uniquement)
-    tri_mult = {
-        ObjectiveMode.CONSERVATION_PURE: 0.0,
-        ObjectiveMode.SEUIL: 0.5,
-        ObjectiveMode.EQUILIBRE: 1.0,
-        ObjectiveMode.TRIOMPHE_PRIORITAIRE: 2.8,
-    }[objective]
+    tri_mult = (
+        0.0
+        if cfg.disable_triomphe
+        else {
+            ObjectiveMode.CONSERVATION_PURE: 0.0,
+            ObjectiveMode.SEUIL: 0.5,
+            ObjectiveMode.EQUILIBRE: 1.0,
+            ObjectiveMode.TRIOMPHE_PRIORITAIRE: 2.8,
+        }[objective]
+    )
 
     if (
         tri_mult > 0.0

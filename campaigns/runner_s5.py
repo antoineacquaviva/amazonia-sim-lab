@@ -24,6 +24,7 @@ from campaigns.metrics_s3 import (
     GameSample,
     TilePolicyOverrideAgent,
     _r4,
+    _round_ci,
     aggregate_double_horizon_block,
     aggregate_equity_by_strata_and_peuples,
     aggregate_frontier_matrices,
@@ -31,6 +32,7 @@ from campaigns.metrics_s3 import (
     aggregate_tile_portraits,
     run_counterfactual_credit_probe,
     simulate_game_sample,
+    stratified_cluster_stats,
 )
 from campaigns.metrics_s4 import (
     aggregate_rupture_lifecycle,
@@ -56,7 +58,7 @@ from engine.rng import BagPiece
 from engine.state import GameState, ParcelObs, PlayerObservation, RayonObs
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_VERSION = "1.0-rc2-etape4-json-v1"
+SCHEMA_VERSION = "1.0-rc3-sonde-constructions-json-v1"
 
 SCHEMA_LEGEND: dict[str, str] = {
     "t7_score_pct": "Score final au Tour 7 (arbres + conversions) en % des palets initiaux.",
@@ -81,6 +83,10 @@ SCHEMA_LEGEND: dict[str, str] = {
     "VRAI_DILEMME": "Décision restante : écart significatif sans évidence ni piège myope.",
     "silent_shift_w1_pct": "Part (%) des choix muets Vague 1 modifiés quand la tuile devient neutre.",
     "orphan_build_pawns": "Pions moyens restés bloqués (1/2) sur des tuiles A_CONSTRUIRE après l'Étape 3.",
+    "mean_tiles_built": "Nombre moyen de tuiles construites par partie sur les 7 tours.",
+    "share_available_tiles_built_pct": "Part moyenne (%) des 2*N tuiles de la table construites sur la partie.",
+    "builds_per_game_by_turn": "Constructions moyennes par partie ventilées sur T1..T7.",
+    "sonde_architecture_constructions_2x2": "Comparaison appariée CRN des 4 bras (Témoin, Piste 1 fin de tour, Piste 3 Vague 2 seule, Duo Piste 1 + Piste 3).",
 }
 
 
@@ -415,7 +421,20 @@ TaskSpec = tuple[
     str,
     int,
     int,
-    tuple[tuple[str, ...], bool, bool, bool, int | None, bool, str, bool, bool],
+    tuple[
+        tuple[str, ...],
+        bool,
+        bool,
+        bool,
+        int | None,
+        bool,
+        str,
+        bool,
+        bool,
+        bool,
+        bool,
+        bool,
+    ],
 ]
 
 _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
@@ -443,6 +462,9 @@ def _execute_task(task: TaskSpec) -> tuple[str, Any, GameSample]:
         envol_probe,
         fam_rays,
         no_inf,
+        disable_tri,
+        w2_only,
+        eot_build,
     ) = flags
     undiff = False
     if agent_tag.endswith("|UNDIFF"):
@@ -466,6 +488,9 @@ def _execute_task(task: TaskSpec) -> tuple[str, Any, GameSample]:
         triomphe_family_rays_only=fam_rays,
         forbid_infiltrer=no_inf,
         undifferentiated_machines_probe=undiff,
+        disable_triomphe=disable_tri,
+        build_wave2_only=w2_only,
+        build_end_of_turn=eot_build,
     )
     return (bucket, key, smp)
 
@@ -538,8 +563,140 @@ def _flags(
     envol_probe: str = "NONE",
     fam_rays: bool = False,
     no_inf: bool = False,
-) -> tuple[tuple[str, ...], bool, bool, bool, int | None, bool, str, bool, bool]:
-    return (neut, cont, no_def, open_p, ab_ovr, confirm_w2, envol_probe, fam_rays, no_inf)
+    disable_tri: bool = True,
+    w2_only: bool = False,
+    eot_build: bool = False,
+) -> tuple[
+    tuple[str, ...],
+    bool,
+    bool,
+    bool,
+    int | None,
+    bool,
+    str,
+    bool,
+    bool,
+    bool,
+    bool,
+    bool,
+]:
+    return (
+        neut,
+        cont,
+        no_def,
+        open_p,
+        ab_ovr,
+        confirm_w2,
+        envol_probe,
+        fam_rays,
+        no_inf,
+        disable_tri,
+        w2_only,
+        eot_build,
+    )
+
+
+ARCH_ARMS: tuple[tuple[str, bool, bool], ...] = (
+    ("TEMOIN_W12_AVANT_ASSAUT", False, False),
+    ("PISTE1_SEULE_FIN_TOUR", False, True),
+    ("PISTE3_SEULE_VAGUE2", True, False),
+    ("DUO_PISTE1_ET_PISTE3", True, True),
+)
+
+
+def _construction_dynamics_dict(samples: Sequence[GameSample]) -> dict[str, Any]:
+    if not samples:
+        zeros = {f"T{t}": 0.0 for t in range(1, 8)}
+        return {
+            "mean_tiles_built": 0.0,
+            "share_available_tiles_built_pct": 0.0,
+            "mean_rooted_tiles_t7": 0.0,
+            "mean_build_turn_all": 0.0,
+            "builds_per_game_by_turn": dict(zeros),
+            "builds_share_by_turn_pct": dict(zeros),
+        }
+    n = float(len(samples))
+    by_turn_sums = [sum(s.builds_by_turn[i] for s in samples) for i in range(7)]
+    tot_builds = sum(by_turn_sums)
+    weighted_turn = sum((i + 1) * by_turn_sums[i] for i in range(7))
+    return {
+        "mean_tiles_built": _r4(sum(s.tiles_built for s in samples) / n),
+        "share_available_tiles_built_pct": _r4(
+            sum(100.0 * float(s.tiles_built) / float(2 * s.n_players) for s in samples)
+            / n
+        ),
+        "mean_rooted_tiles_t7": _r4(sum(len(s.tile_rooted_turn) for s in samples) / n),
+        "mean_build_turn_all": (
+            _r4(float(weighted_turn) / float(tot_builds)) if tot_builds > 0 else 0.0
+        ),
+        "builds_per_game_by_turn": {
+            f"T{i + 1}": _r4(float(by_turn_sums[i]) / n) for i in range(7)
+        },
+        "builds_share_by_turn_pct": {
+            f"T{i + 1}": (
+                _r4(100.0 * float(by_turn_sums[i]) / float(tot_builds))
+                if tot_builds > 0
+                else 0.0
+            )
+            for i in range(7)
+        },
+    }
+
+
+def _summarize_construction_arm(
+    samples: Sequence[GameSample],
+    *,
+    include_stratified_ci: bool = False,
+) -> dict[str, Any]:
+    base = _summarize_samples_pair(samples)
+    base.update(_construction_dynamics_dict(samples))
+    if not samples:
+        return base
+    n = float(len(samples))
+    base["mean_arbres_debout_t7"] = _r4(sum(s.t7_arbres_debout for s in samples) / n)
+    base["mean_souches_t7"] = _r4(sum(s.t7_souches for s in samples) / n)
+    base["mean_symboles_t7"] = _r4(sum(s.t7_symboles for s in samples) / n)
+    base["mean_conversions_t7"] = _r4(
+        sum(s.t7_conversions_effectives for s in samples) / n
+    )
+    base["collisions_w1_per_game"] = _r4(
+        sum(s.wave_tile_collisions[0] for s in samples) / n
+    )
+    if include_stratified_ci:
+        base["stratified_t7_score_ci95"] = _round_ci(
+            *stratified_cluster_stats(
+                samples,
+                lambda s: s.t7_score_pct,
+                by_keys=lambda s: (s.n_players, s.difficulty),
+            )
+        )
+    return base
+
+
+def _stratified_arch_b4_starts(
+    per_stratum: int, n3_no_hum: int
+) -> list[tuple[CircleSpec, str]]:
+    picked: list[tuple[CircleSpec, str]] = []
+    for diff in DIFFICULTIES:
+        c3_no_h = [
+            c
+            for c in ALL_197_CIRCLES
+            if c.n_players == 3 and PEUPLE_HUMAINS not in c.peuples
+        ]
+        c3_with_h = [
+            c
+            for c in ALL_197_CIRCLES
+            if c.n_players == 3 and PEUPLE_HUMAINS in c.peuples
+        ]
+        for c in c3_no_h[:n3_no_hum]:
+            picked.append((c, diff))
+        for c in c3_with_h[: max(0, per_stratum - n3_no_hum)]:
+            picked.append((c, diff))
+        for n_p in (4, 5, 6):
+            cn = [c for c in ALL_197_CIRCLES if c.n_players == n_p]
+            for c in cn[:per_stratum]:
+                picked.append((c, diff))
+    return picked
 
 
 def _summarize_samples_pair(samples: Sequence[GameSample]) -> dict[str, Any]:
@@ -577,6 +734,7 @@ def _summarize_samples_pair(samples: Sequence[GameSample]) -> dict[str, Any]:
 def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
     kind, kw = spec
     circles = [_CIRCLES_BY_ID[cid] for cid in kw["circle_ids"]]
+    disable_tri = bool(kw.get("disable_triomphe", True))
     if kind == "CF_B3":
         return (
             kind,
@@ -585,6 +743,7 @@ def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
                 difficulties=tuple(kw["difficulties"]),
                 agent_kind="B3_ATTENTIF",
                 max_events_per_family=int(kw["max_events"]),
+                disable_triomphe=disable_tri,
             ),
         )
     if kind == "CF_B4":
@@ -596,6 +755,7 @@ def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
                 agent_kind="B4_EXPERT",
                 base_seed=320000,
                 max_events_per_family=int(kw["max_events"]),
+                disable_triomphe=disable_tri,
             ),
         )
     if kind == "FLAVOR":
@@ -608,6 +768,7 @@ def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
                 max_wave_cands=int(kw["max_wave_cands"]),
                 samples_per_game_cap=int(kw["samples_per_game_cap"]),
                 bga_pauses_by_tile_ref=None,
+                disable_triomphe=disable_tri,
             ),
         )
     if kind == "HORIZON":
@@ -617,6 +778,7 @@ def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
                 circles,
                 difficulties=tuple(kw["difficulties"]),
                 fast_smoke=bool(kw.get("fast_smoke", False)),
+                disable_triomphe=disable_tri,
             ),
         )
     if kind == "FLEX":
@@ -626,6 +788,7 @@ def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
                 circles,
                 difficulties=tuple(kw["difficulties"]),
                 max_events=int(kw["max_events"]),
+                disable_triomphe=disable_tri,
             ),
         )
     if kind == "SILENCE":
@@ -636,6 +799,7 @@ def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
                 (),
                 difficulties=tuple(kw["difficulties"]),
                 fast_smoke=bool(kw.get("fast_smoke", False)),
+                disable_triomphe=disable_tri,
             ),
         )
     raise ValueError(f"Sous-sonde inconnue : {kind!r}")
@@ -796,7 +960,75 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
                 for tid in tids_b4:
                     tasks.append(("TILE_B4_NEUT", (tid, c.circle_id, rep), c.circle_id, "NORMAL", rep, "B4_EXPERT", sc_seed, b_seed, _flags((tid,))))
 
-    # 4) Sondes d'arbitrage P1..P7
+    # 4) Sonde architecturale 2x2 sur les constructions (4 bras CRN en 7 tours complets)
+    if mode == "smoke":
+        c3_with_h = next(
+            c
+            for c in ALL_197_CIRCLES
+            if c.n_players == 3 and PEUPLE_HUMAINS in c.peuples
+        )
+        c3_no_h = next(
+            c
+            for c in ALL_197_CIRCLES
+            if c.n_players == 3 and PEUPLE_HUMAINS not in c.peuples
+        )
+        arch_b3_starts: list[tuple[CircleSpec, str]] = [
+            (c3_with_h, "NORMAL"),
+            (c3_no_h, "NORMAL"),
+        ]
+        arch_b3_reps = 1
+        arch_b4_starts: list[tuple[CircleSpec, str]] = [(c3_no_h, "NORMAL")]
+        arch_b4_reps = 1
+    elif mode == "agile":
+        arch_b3_starts = [(s.circle, s.difficulty) for s in ALL_394_STARTS]
+        arch_b3_reps = 2
+        arch_b4_starts = _stratified_arch_b4_starts(8, 4)
+        arch_b4_reps = 1
+    else:
+        arch_b3_starts = [(s.circle, s.difficulty) for s in ALL_394_STARTS]
+        arch_b3_reps = 4
+        arch_b4_starts = _stratified_arch_b4_starts(16, 10)
+        arch_b4_reps = 1
+
+    for idx, (c, diff) in enumerate(arch_b3_starts):
+        for rep in range(arch_b3_reps):
+            sc_seed = 810000 + idx * 17 + rep * 10111
+            b_seed = 850000 + idx * 29 + rep * 10133
+            for arm_name, w2_only, eot_build in ARCH_ARMS:
+                tasks.append(
+                    (
+                        "ARCH_B3",
+                        arm_name,
+                        c.circle_id,
+                        diff,
+                        rep,
+                        "B3_ATTENTIF",
+                        sc_seed,
+                        b_seed,
+                        _flags(disable_tri=True, w2_only=w2_only, eot_build=eot_build),
+                    )
+                )
+
+    for idx, (c, diff) in enumerate(arch_b4_starts):
+        for rep in range(arch_b4_reps):
+            sc_seed = 910000 + idx * 19 + rep * 10139
+            b_seed = 950000 + idx * 31 + rep * 10141
+            for arm_name, w2_only, eot_build in ARCH_ARMS:
+                tasks.append(
+                    (
+                        "ARCH_B4",
+                        arm_name,
+                        c.circle_id,
+                        diff,
+                        rep,
+                        "B4_EXPERT",
+                        sc_seed,
+                        b_seed,
+                        _flags(disable_tri=True, w2_only=w2_only, eot_build=eot_build),
+                    )
+                )
+
+    # 5) Sondes d'arbitrage P1, P3, P4, P5, P6 (P2 et P7 retirées)
     if mode == "smoke":
         c_3j_ho = next(
             c
@@ -814,11 +1046,6 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         tasks.append(("P1", "DIFFICILE_2_3", c.circle_id, "DIFFICILE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
         tasks.append(("P1", "BARE_FOREST_NORMAL", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
         tasks.append(("P1", "BARE_FOREST_DIFFICILE", c.circle_id, "DIFFICILE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
-        # P2 : triomphe_family_rays_only False vs True
-        p2_agents = ("B3_ATTENTIF", "STYLE_SPRINTEUR") if mode == "smoke" else ("B3_ATTENTIF", "STYLE_SPRINTEUR", "B4_EXPERT")
-        for ag_p2 in p2_agents:
-            tasks.append(("P2", f"{ag_p2}_ALL_RAYS", c.circle_id, "NORMAL", idx, ag_p2, sc_seed, b_seed, _flags(fam_rays=False)))
-            tasks.append(("P2", f"{ag_p2}_FAMILY_RAYS", c.circle_id, "NORMAL", idx, ag_p2, sc_seed, b_seed, _flags(fam_rays=True)))
         # P3 : W2 blind vs direct-only vs single-confirm
         tasks.append(("P3", "B3_BLIND_W2", c.circle_id, "NORMAL", idx, "W2_BLIND_B3", sc_seed, b_seed, _flags(confirm_w2=False)))
         tasks.append(("P3", "B3_DIRECT_ONLY_W2", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(confirm_w2=False)))
@@ -840,30 +1067,24 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         # P6 : Machine differentiation
         tasks.append(("P6", "DIFF_MACHINES", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
         tasks.append(("P6", "UNDIFF_MACHINES", c.circle_id, "NORMAL", idx, "B3_ATTENTIF|UNDIFF", sc_seed, b_seed, _flags()))
-        # P7 : L'Envol (Oiseaux en 1re vague)
-        if PEUPLE_OISEAUX in c.peuples:
-            p7_agents = ("B3_ATTENTIF",) if mode == "smoke" else ("B3_ATTENTIF", "B4_EXPERT")
-            for ag_p7 in p7_agents:
-                for ev_mode in ("NONE", "PARCELLES", "INTEGRAL"):
-                    tasks.append(("P7", f"{ag_p7}_ENVOL_{ev_mode}", c.circle_id, "NORMAL", idx, ag_p7, sc_seed, b_seed, _flags(envol_probe=ev_mode)))
 
-    # 5) Descripteurs fixes des sous-sondes (exécutés dans le même Pool si workers > 1)
+    # 6) Descripteurs fixes des sous-sondes (exécutés dans le même Pool si workers > 1)
     if mode == "smoke":
         subprobe_specs: list[tuple[str, dict[str, Any]]] = [
-            ("CF_B3", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "max_events": 1}),
-            ("FLAVOR", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "n_worlds": 1, "max_wave_cands": 3, "samples_per_game_cap": 3}),
-            ("HORIZON", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True}),
-            ("FLEX", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": 1}),
-            ("SILENCE", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True}),
+            ("CF_B3", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "max_events": 1, "disable_triomphe": True}),
+            ("FLAVOR", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "n_worlds": 1, "max_wave_cands": 3, "samples_per_game_cap": 3, "disable_triomphe": True}),
+            ("HORIZON", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True, "disable_triomphe": True}),
+            ("FLEX", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": 1, "disable_triomphe": True}),
+            ("SILENCE", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True, "disable_triomphe": True}),
         ]
     else:
         subprobe_specs = [
-            ("CF_B3", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.cf_events_per_fam}),
-            ("CF_B4", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles // 2))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": max(4, cfg.cf_events_per_fam // 2)}),
-            ("FLAVOR", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.flavor_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "n_worlds": 3, "max_wave_cands": 6, "samples_per_game_cap": 10}),
-            ("HORIZON", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.horizon_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "fast_smoke": False}),
-            ("FLEX", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.horizon_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.flex_events}),
-            ("SILENCE", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.silence_circles)], "difficulties": list(DIFFICULTIES), "fast_smoke": False}),
+            ("CF_B3", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.cf_events_per_fam, "disable_triomphe": True}),
+            ("CF_B4", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles // 2))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": max(4, cfg.cf_events_per_fam // 2), "disable_triomphe": True}),
+            ("FLAVOR", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.flavor_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "n_worlds": 3, "max_wave_cands": 6, "samples_per_game_cap": 10, "disable_triomphe": True}),
+            ("HORIZON", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.horizon_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "fast_smoke": False, "disable_triomphe": True}),
+            ("FLEX", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.horizon_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.flex_events, "disable_triomphe": True}),
+            ("SILENCE", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.silence_circles)], "difficulties": list(DIFFICULTIES), "fast_smoke": False, "disable_triomphe": True}),
         ]
 
     # Exécution ordonnée (Pool unique si workers > 1)
@@ -890,8 +1111,10 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
     tile_00: dict[tuple[str, str, int, int], GameSample] = {}
     tile_b4_norm: dict[tuple[int, int], GameSample] = {}
     tile_b4_neut: dict[tuple[str, int, int], GameSample] = {}
+    arch_b3: dict[str, list[GameSample]] = {arm: [] for arm, _, _ in ARCH_ARMS}
+    arch_b4: dict[str, list[GameSample]] = {arm: [] for arm, _, _ in ARCH_ARMS}
     p_buckets: dict[str, dict[str, list[GameSample]]] = {
-        p: {} for p in ("P1", "P2", "P3", "P4", "P5", "P6", "P7")
+        p: {} for p in ("P1", "P3", "P4", "P5", "P6")
     }
 
     for bucket, key, smp in results:
@@ -915,6 +1138,10 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
             tile_b4_norm[key] = smp
         elif bucket == "TILE_B4_NEUT":
             tile_b4_neut[key] = smp
+        elif bucket == "ARCH_B3":
+            arch_b3[str(key)].append(smp)
+        elif bucket == "ARCH_B4":
+            arch_b4[str(key)].append(smp)
         elif bucket in p_buckets:
             p_buckets[bucket].setdefault(str(key), []).append(smp)
 
@@ -923,9 +1150,13 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         ladder_map["B4_EXPERT"] = list(b4_samples)
 
     # S3 : Baseline Double Horizon, Équité, Entonnoir & Crédit contrefactuel
+    b3_dh = aggregate_double_horizon_block(b3_samples)
+    b3_dh["construction_dynamics"] = _construction_dynamics_dict(b3_samples)
+    b4_dh = aggregate_double_horizon_block(b4_samples)
+    b4_dh["construction_dynamics"] = _construction_dynamics_dict(b4_samples)
     baseline_dh = {
-        "B3_ATTENTIF": aggregate_double_horizon_block(b3_samples),
-        "B4_EXPERT": aggregate_double_horizon_block(b4_samples),
+        "B3_ATTENTIF": b3_dh,
+        "B4_EXPERT": b4_dh,
     }
     equity = aggregate_equity_by_strata_and_peuples(b3_samples)
     funnel = aggregate_funnel_and_ledger(b3_samples)
@@ -972,6 +1203,118 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
     )
     frontiers_15 = aggregate_frontier_matrices(tile_norm, tile_neut, tile_00)
 
+    # Sonde architecturale constructions 2x2
+    def _build_arch_block(
+        arm_map: dict[str, list[GameSample]], *, overall_key: str, include_ci: bool
+    ) -> dict[str, Any]:
+        return {
+            overall_key: {
+                arm: _summarize_construction_arm(
+                    arm_map[arm], include_stratified_ci=include_ci
+                )
+                for arm, _, _ in ARCH_ARMS
+            },
+            "by_difficulty": {
+                diff: {
+                    arm: _summarize_construction_arm(
+                        [s for s in arm_map[arm] if s.difficulty == diff]
+                    )
+                    for arm, _, _ in ARCH_ARMS
+                }
+                for diff in DIFFICULTIES
+            },
+            "by_n_players": {
+                str(n_p): {
+                    arm: _summarize_construction_arm(
+                        [s for s in arm_map[arm] if s.n_players == n_p]
+                    )
+                    for arm, _, _ in ARCH_ARMS
+                }
+                for n_p in (3, 4, 5, 6)
+            },
+            "focus_3j_sans_humains": {
+                "global": {
+                    arm: _summarize_construction_arm(
+                        [
+                            s
+                            for s in arm_map[arm]
+                            if s.n_players == 3 and PEUPLE_HUMAINS not in s.peuples
+                        ]
+                    )
+                    for arm, _, _ in ARCH_ARMS
+                },
+                "NORMAL": {
+                    arm: _summarize_construction_arm(
+                        [
+                            s
+                            for s in arm_map[arm]
+                            if s.n_players == 3
+                            and PEUPLE_HUMAINS not in s.peuples
+                            and s.difficulty == "NORMAL"
+                        ]
+                    )
+                    for arm, _, _ in ARCH_ARMS
+                },
+                "DIFFICILE": {
+                    arm: _summarize_construction_arm(
+                        [
+                            s
+                            for s in arm_map[arm]
+                            if s.n_players == 3
+                            and PEUPLE_HUMAINS not in s.peuples
+                            and s.difficulty == "DIFFICILE"
+                        ]
+                    )
+                    for arm, _, _ in ARCH_ARMS
+                },
+            },
+            "focus_3j_avec_humains": {
+                "global": {
+                    arm: _summarize_construction_arm(
+                        [
+                            s
+                            for s in arm_map[arm]
+                            if s.n_players == 3 and PEUPLE_HUMAINS in s.peuples
+                        ]
+                    )
+                    for arm, _, _ in ARCH_ARMS
+                },
+                "NORMAL": {
+                    arm: _summarize_construction_arm(
+                        [
+                            s
+                            for s in arm_map[arm]
+                            if s.n_players == 3
+                            and PEUPLE_HUMAINS in s.peuples
+                            and s.difficulty == "NORMAL"
+                        ]
+                    )
+                    for arm, _, _ in ARCH_ARMS
+                },
+                "DIFFICILE": {
+                    arm: _summarize_construction_arm(
+                        [
+                            s
+                            for s in arm_map[arm]
+                            if s.n_players == 3
+                            and PEUPLE_HUMAINS in s.peuples
+                            and s.difficulty == "DIFFICILE"
+                        ]
+                    )
+                    for arm, _, _ in ARCH_ARMS
+                },
+            },
+        }
+
+    sonde_arch_2x2: dict[str, Any] = {
+        "B3_ATTENTIF": _build_arch_block(
+            arch_b3, overall_key="overall_stratified", include_ci=True
+        ),
+        "B4_EXPERT": _build_arch_block(
+            arch_b4, overall_key="overall", include_ci=False
+        ),
+    }
+
     # Synthèse P5 par nombre de Peuples Oniriques (0 / 1H / 1E / 2 H+E) sur b3_samples
     onirique_groups: dict[str, list[GameSample]] = {
         "0_ONIRIQUE": [],
@@ -1016,70 +1359,6 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         for k, v in onirique_groups.items()
     }
 
-    def _summarize_p2_arm(smps: Sequence[GameSample]) -> dict[str, Any]:
-        base = _summarize_samples_pair(smps)
-        if not smps:
-            return base
-        n_f = float(len(smps))
-        tri_smps = [s for s in smps if s.is_triomphe]
-        base["eveil_rate_pct"] = _r4(
-            100.0 * sum(1 for s in smps if s.official_outcome == "TRIOMPHE_EVEIL") / n_f
-        )
-        base["sommeil_rate_pct"] = _r4(
-            100.0 * sum(1 for s in smps if s.official_outcome == "TRIOMPHE_SOMMEIL") / n_f
-        )
-        base["double_rate_pct"] = _r4(
-            100.0 * sum(1 for s in smps if s.official_outcome == "TRIOMPHE_DOUBLE") / n_f
-        )
-        if tri_smps:
-            nt = float(len(tri_smps))
-            base["mean_raw_trees_at_triomphe"] = _r4(
-                sum(s.official_arbres_debout for s in tri_smps) / nt
-            )
-            base["mean_raw_trees_at_triomphe_pct"] = _r4(
-                sum(
-                    100.0 * float(s.official_arbres_debout) / float(s.total_palets)
-                    for s in tri_smps
-                )
-                / nt
-            )
-        else:
-            base["mean_raw_trees_at_triomphe"] = 0.0
-            base["mean_raw_trees_at_triomphe_pct"] = 0.0
-        return base
-
-    def _summarize_p7_arm(smps: Sequence[GameSample]) -> dict[str, Any]:
-        base = _summarize_samples_pair(smps)
-        o_smps = [s for s in smps if PEUPLE_OISEAUX in s.peuples]
-        if o_smps:
-            no = float(len(o_smps))
-            base["oiseaux_personal_survival_pct"] = _r4(
-                sum(
-                    100.0 * s.ray_trees_t7[s.peuples.index(PEUPLE_OISEAUX)] / 11.0
-                    for s in o_smps
-                )
-                / no
-            )
-            base["oiseaux_razed_ray_pct"] = _r4(
-                100.0
-                * sum(
-                    1 for s in o_smps if s.ray_razed_t7[s.peuples.index(PEUPLE_OISEAUX)]
-                )
-                / no
-            )
-        else:
-            base["oiseaux_personal_survival_pct"] = 0.0
-            base["oiseaux_razed_ray_pct"] = 0.0
-        return base
-
-    p2_by_n: dict[str, dict[str, Any]] = {}
-    for arm, smps in p_buckets["P2"].items():
-        p2_by_n[arm] = {
-            str(n_p): _summarize_p2_arm([s for s in smps if s.n_players == n_p])
-            for n_p in (3, 4, 5, 6)
-            if any(s.n_players == n_p for s in smps)
-        }
-
     p3_by_n: dict[str, dict[str, Any]] = {}
     for arm, smps in p_buckets["P3"].items():
         p3_by_n[arm] = {
@@ -1091,12 +1370,6 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
     sondes_p1_p6: dict[str, Any] = {
         "P1_normal_1_2_vs_difficile_2_3_and_bare_forest": {
             arm: _summarize_samples_pair(smps) for arm, smps in p_buckets["P1"].items()
-        },
-        "P2_triomphe_all_rays_vs_family_rays": {
-            "summary": {
-                arm: _summarize_p2_arm(smps) for arm, smps in p_buckets["P2"].items()
-            },
-            "by_n_players": p2_by_n,
         },
         "P3_wave2_blind_vs_direct_only_vs_single_confirm": {
             "summary": {
@@ -1128,9 +1401,6 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
                 "#16": portraits_30.get("#16", {}).get("delta_text_vs_neutral_pt", 0.0),
             },
         },
-        "P7_oiseaux_envol_wave1": {
-            arm: _summarize_p7_arm(smps) for arm, smps in p_buckets["P7"].items()
-        },
     }
 
     ladder_summary = {
@@ -1155,6 +1425,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         },
         "schema_legend": SCHEMA_LEGEND,
         "baseline_double_horizon": baseline_dh,
+        "sonde_architecture_constructions_2x2": sonde_arch_2x2,
         "equite_strates_et_peuples": equity,
         "echelle_bots_et_equipes_mixtes": ladder_summary,
         "s3_entonnoir_et_credit_contrefactuel": {

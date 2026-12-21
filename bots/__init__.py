@@ -11,6 +11,7 @@ from bots.agents import (
     MyopicCoreAgent,
     OccasionalCoreAgent,
     UniformRandomAgent,
+    compute_wave2_confirm_assignments,
 )
 from bots.beliefs import (
     brier_score,
@@ -56,6 +57,7 @@ __all__ = (
     "UniformRandomAgent",
     "ValueWeights",
     "brier_score",
+    "compute_wave2_confirm_assignments",
     "deduce_unseen_pieces",
     "evaluate_post_turn_state",
     "evaluate_state",

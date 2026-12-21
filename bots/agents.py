@@ -158,6 +158,113 @@ def _advance_obs_pos(ray: RayonObs, start_pos: int, avance: int) -> int:
     return pos
 
 
+def _tile_build_eff_turns(
+    tour: int,
+    col_sombre: Sequence[bool],
+    build_end_of_turn: bool,
+    td: Any,
+) -> int:
+    is_last_turn = tour >= 7 or all(col_sombre)
+    if build_end_of_turn:
+        return 0 if is_last_turn else max(0, 7 - tour)
+    if is_last_turn:
+        if (
+            td.famille == FAMILLE_NID
+            or td.is_reflex_gardien
+            or td.mode == "DECOMPTE"
+        ):
+            return 1
+        return 0
+    if td.famille == FAMILLE_NID or td.is_reflex_gardien:
+        return 8 - tour
+    return 7 - tour
+
+
+def compute_wave2_confirm_assignments(
+    obs: PlayerObservation,
+) -> dict[int, str | None]:
+    """Appariement canonique sans chassé-croisé des ouvertures en passe 2 de Vague 2."""
+    if not obs.tentative_wave2:
+        return {}
+    peuples = obs.config.peuples
+    locked_set = set(obs.wave2_locked_seats)
+    tile_map = {t.tile_id: t for t in obs.tiles}
+    assigned: dict[int, str | None] = {}
+    by_zero_tid: dict[str, list[tuple[int, bool]]] = {}
+    for s_t, t_act in obs.tentative_wave2:
+        if t_act and t_act[0] == "TUILE":
+            tid_t = str(t_act[1])
+            to_t = tile_map.get(tid_t)
+            if (
+                to_t is not None
+                and to_t.status == STATUS_A_CONSTRUIRE
+                and len(to_t.occupants) == 0
+            ):
+                by_zero_tid.setdefault(tid_t, []).append((s_t, bool(t_act[2])))
+
+    solo_raw: list[tuple[str, int]] = []
+    for tid in sorted(by_zero_tid.keys()):
+        subs_t = by_zero_tid[tid]
+        td_t = CATALOG_30_TILES[tid]
+        if (
+            len(subs_t) == 1
+            and td_t.famille == FAMILLE_REVE
+            and peuples[subs_t[0][0]] == PEUPLE_HUMAINS
+            and subs_t[0][1]
+        ):
+            assigned[subs_t[0][0]] = tid
+        elif len(subs_t) >= 2:
+            ordered_s = sorted(
+                (s for s, _ in subs_t),
+                key=lambda s: (
+                    0
+                    if peuples[s] == td_t.gouverneur
+                    else (1 if peuples[s] == td_t.voisin else 2),
+                    UNIVERSAL_RANK[peuples[s]],
+                ),
+            )
+            assigned[ordered_s[0]] = tid
+            assigned[ordered_s[1]] = tid
+        elif len(subs_t) == 1:
+            solo_raw.append((tid, subs_t[0][0]))
+
+    free_refl: set[int] = {
+        s_t
+        for s_t, _ in obs.tentative_wave2
+        if s_t not in locked_set and s_t not in assigned
+    }
+    solo_openers = sorted(
+        solo_raw,
+        key=lambda item: (
+            0 if item[1] in locked_set else 1,
+            UNIVERSAL_RANK[peuples[item[1]]],
+            item[0],
+        ),
+    )
+    for tid, s_open in solo_openers:
+        if s_open in assigned:
+            continue
+        cands = [s_cand for s_cand in free_refl if s_cand != s_open]
+        if cands:
+            td_t = CATALOG_30_TILES[tid]
+            s_partner = min(
+                cands,
+                key=lambda s: (
+                    0 if peuples[s] in (td_t.gouverneur, td_t.voisin) else 1,
+                    UNIVERSAL_RANK[peuples[s]],
+                ),
+            )
+            assigned[s_open] = tid
+            assigned[s_partner] = tid
+            free_refl.discard(s_open)
+            free_refl.discard(s_partner)
+
+    for _tid, s_open in solo_openers:
+        if s_open not in assigned and s_open not in locked_set:
+            assigned[s_open] = None
+    return assigned
+
+
 def _visible_threat_for_ray(
     obs: PlayerObservation,
     ray: RayonObs,
@@ -169,11 +276,13 @@ def _visible_threat_for_ray(
         return (0.0, 0, 0)
     dr = ray.dernier_rempart or 0
     patron_here = obs.patron_ray == ray.seat
+    rem_f = max(0.0, (7.0 - float(obs.tour)) / 6.0)
     best_sev = 0.0
     best_rang = dr
     best_def_gap = 0
 
-    for sd in obs.seat_draws:
+    for s_d in obs.config.universal_seats:
+        sd = obs.seat_draws[s_d]
         if blind_own_draw and sd.seat == obs.observer_seat and not sd.is_public:
             continue
         piece = sd.revealed_piece
@@ -194,18 +303,30 @@ def _visible_threat_for_ray(
         seuil = max(1, p.chiffre_grave + tac.mod_seuil)
         cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
         gap = max(0, seuil - cur_def)
-        is_crit = (
-            patron_here
-            or (pos == 5)
-            or (ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout)
-        )
-        sev = float(
-            (105 if (patron_here or pos == 5) else (78 if is_crit else 32))
-            + p.arbres_debout * 8
-            + p.souches * 3
-        )
-        if piece.subtype == MACHINE_ABATTEUSE:
-            sev += 10.0
+        if patron_here or (pos == 5):
+            sev = float(
+                108.0 + p.arbres_debout * 8.0 + p.souches * 5.0
+            ) + (10.0 if piece.subtype == MACHINE_ABATTEUSE else 0.0)
+        elif ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout:
+            sev = float(78.0 + p.arbres_debout * 7.0 + p.souches * 3.0)
+        elif piece.subtype == MACHINE_ABATTEUSE:
+            if p.arbres_debout >= 1:
+                sev = 18.0 + float(p.arbres_debout) * (7.0 - 3.5 * rem_f)
+            else:
+                sev = 22.0 + (
+                    14.0 if p.nid_id is not None and p.souches == 1 else 0.0
+                )
+        else:
+            if p.souches >= 1:
+                sev = (
+                    24.0
+                    + float(p.souches) * 7.5
+                    + (14.0 if p.nid_id is not None and p.arbres_debout == 0 else 0.0)
+                )
+            else:
+                sev = 31.5 + (
+                    14.0 if p.nid_id is not None and p.arbres_debout == 1 else 0.0
+                )
         if gap == 0:
             sev *= 0.18
         if sev > best_sev:
@@ -237,6 +358,7 @@ def _expected_hidden_threat_map(
         return out
     p_drawn = min(1.0, float(n_secret) / float(len(u_secret)))
     per_col_w = p_drawn / 6.0
+    rem_f = max(0.0, (7.0 - float(obs.tour)) / 6.0)
     tac_counts: dict[tuple[int, int], int] = {}
     for tac in obs.tactics:
         tk = (tac.avance, tac.mod_seuil)
@@ -272,12 +394,17 @@ def _expected_hidden_threat_map(
             is_last_tree_alert = (
                 ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout
             )
-            base_sev = (
-                (48.0 if is_crit else (34.0 if is_last_tree_alert else 14.0))
-                + p.arbres_debout * 4.0
-                + p.souches * 1.5
-                + ab_bonus
-            )
+            if is_crit:
+                base_sev = 48.0 + p.arbres_debout * 4.0 + p.souches * 1.5 + ab_bonus
+            elif is_last_tree_alert:
+                base_sev = 34.0 + p.arbres_debout * 4.0 + p.souches * 1.5 + ab_bonus
+            else:
+                base_sev = (
+                    8.0
+                    + float(p.arbres_debout) * (3.0 - 1.3 * rem_f)
+                    + float(p.souches) * 2.0
+                    + (2.5 if bp.subtype == MACHINE_ABATTEUSE else 3.5)
+                )
             mult = 1.0
             if wave == 2 and partner_reasoning >= 1 and p.defenseurs:
                 # Signal implicite de Vague 1 : un partenaire s'est déjà placé ici
@@ -639,13 +766,12 @@ class HeuristicParameterizedAgent:
         weakest_seat: int | None,
         ally_tent_forest: dict[tuple[int, int], int] | None = None,
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None,
+        confirm_assignments: dict[int, str | None] | None = None,
     ) -> float:
         if act[0] == "PASSER":
             return -1e9
 
         hor_f = min(1.0, float(self.horizon) / 5.0)
-        rem_turns = max(0, 7 - obs.tour)
-        build_f = hor_f * (1.0 if rem_turns >= 2 else 0.45)
         has_tent = (
             wave == 2
             and self.partner_reasoning >= 1
@@ -683,13 +809,21 @@ class HeuristicParameterizedAgent:
                 elif eff_gap > max_team_add:
                     score += 4.0
                 else:
+                    is_crit_hit = (
+                        (obs.patron_ray == r_seat)
+                        or (rang == 5)
+                        or (
+                            ray.total_arbres > 0
+                            and ray.total_arbres == p.arbres_debout
+                        )
+                    )
                     score += sev
                     if eff_gap == 1:
-                        score += 36.0
+                        score += 36.0 if is_crit_hit else 20.0
                     elif eff_gap == 2 and with_duel:
-                        score += 42.0
+                        score += 42.0 if is_crit_hit else 26.0
                     elif eff_gap == 2:
-                        score += 8.0
+                        score += 10.0 if is_crit_hit else 6.0
                     elif eff_gap >= 3:
                         score += 4.0
                     if self.partner_reasoning >= 2 and wave == 2 and gap == 0:
@@ -745,15 +879,43 @@ class HeuristicParameterizedAgent:
 
         score = 8.0 + self.tile_build_bonus * 0.4
         if to.status == STATUS_A_CONSTRUIRE:
+            eff_turns = _tile_build_eff_turns(
+                obs.tour, obs.col_sombre, obs.config.build_end_of_turn, td
+            )
+            if eff_turns <= 0:
+                return -60.0
             if self.horizon == 0 and not self.sprint_mode:
                 score = 4.0
             else:
-                base_c = (28.0 if len(to.occupants) == 1 else 14.0) * (
-                    0.5 + 0.5 * build_f
-                )
+                life_f = min(1.0, float(eff_turns) / 5.0)
                 spec = 0.0 if to.is_neutralized else self._probe_tile_special_value(obs, tid)
-                score = 18.0 + base_c + spec * 4.0 + self.tile_build_bonus
-                if self.sprint_mode:
+                if len(to.occupants) == 1:
+                    score = (
+                        20.0
+                        + 30.0 * hor_f * (0.35 + 0.65 * life_f)
+                        + spec * 5.0
+                        + self.tile_build_bonus
+                    )
+                else:
+                    score = (
+                        16.0
+                        + 20.0 * hor_f * (0.30 + 0.70 * life_f)
+                        + spec * 5.0
+                        + self.tile_build_bonus
+                    )
+                    if wave == 2 and not has_tent:
+                        n_other_w2 = sum(
+                            1
+                            for s_i, h_i in enumerate(obs.hands)
+                            if s_i != obs.observer_seat and h_i >= 1
+                        )
+                        if with_tamb:
+                            score += 14.0
+                        elif not obs.config.wave2_confirm_pass or n_other_w2 == 0:
+                            score -= 25.0
+                        elif obs.config.build_wave2_only:
+                            score += 4.5
+                if self.sprint_mode and not obs.config.disable_triomphe:
                     score += 22.0 if td.famille in (FAMILLE_GARDIEN, FAMILLE_REVE) else 6.0
                 if self.jardinier_bonus > 0.0 and td.famille == FAMILLE_NID:
                     score += self.jardinier_bonus
@@ -762,66 +924,20 @@ class HeuristicParameterizedAgent:
                 if self.partner_reasoning >= 1 and wave == 2 and len(to.occupants) == 1:
                     score += 6.0
                 if has_tent:
-                    other_occ = len(to.occupants) + len(ally_on_tile)
-                    if other_occ == 1:
-                        score += 18.0
-                    elif other_occ == 0:
-                        # Vérifier s'il existe un autre siège encore En réflexion pouvant rejoindre
-                        locked_set = set(obs.wave2_locked_seats)
-                        other_refl_seats = [
-                            s_t
-                            for s_t, _ in obs.tentative_wave2
-                            if s_t != obs.observer_seat and s_t not in locked_set
-                        ]
-                        my_tent_act = next(
-                            (
-                                t_act
-                                for s_t, t_act in obs.tentative_wave2
-                                if s_t == obs.observer_seat
-                            ),
-                            None,
+                    if len(to.occupants) == 1:
+                        if len(ally_on_tile) == 0:
+                            score += 18.0
+                    elif len(to.occupants) == 0:
+                        assignments = (
+                            confirm_assignments
+                            if confirm_assignments is not None
+                            else compute_wave2_confirm_assignments(obs)
                         )
-                        i_solo_opened_here = (
-                            my_tent_act is not None
-                            and my_tent_act[0] == "TUILE"
-                            and str(my_tent_act[1]) == tid
-                        )
-                        if i_solo_opened_here and not other_refl_seats:
-                            # Aucun autre allié En réflexion : abandonner ce pion orphelin
-                            score -= 30.0
+                        my_target = assignments.get(obs.observer_seat, "")
+                        if my_target == tid:
+                            score += 48.0
                         else:
-                            score -= 22.0
-                    # Anti-oscillation simultanée entre >= 2 ouvertures solo En réflexion
-                    if len(to.occupants) == 0:
-                        locked_set = set(obs.wave2_locked_seats)
-                        by_solo_tid: dict[str, list[int]] = {}
-                        for s_t, t_act in obs.tentative_wave2:
-                            if t_act and t_act[0] == "TUILE":
-                                tid_t = str(t_act[1])
-                                to_t = tile_map.get(tid_t)
-                                if (
-                                    to_t is not None
-                                    and to_t.status == STATUS_A_CONSTRUIRE
-                                    and len(to_t.occupants) == 0
-                                ):
-                                    by_solo_tid.setdefault(tid_t, []).append(s_t)
-                        solo_refl = {
-                            k: v[0]
-                            for k, v in by_solo_tid.items()
-                            if len(v) == 1 and v[0] not in locked_set
-                        }
-                        if len(solo_refl) >= 2:
-                            anchor_tid = min(
-                                solo_refl.keys(),
-                                key=lambda k: (
-                                    UNIVERSAL_RANK[obs.config.peuples[solo_refl[k]]],
-                                    k,
-                                ),
-                            )
-                            if tid == anchor_tid:
-                                score += 50.0
-                            elif tid in solo_refl:
-                                score -= 30.0
+                            score -= 35.0
         elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
             # Mécanique commune de Rêve (veille frontière col..6 + Glissement) même si neutralisé
             occ_n = len(to.occupants) + (1 if to.tambour else 0)
@@ -998,7 +1114,9 @@ class HeuristicParameterizedAgent:
         )
         ally_tent_forest: dict[tuple[int, int], int] | None = None
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None
+        confirm_assignments: dict[int, str | None] | None = None
         if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
+            confirm_assignments = compute_wave2_confirm_assignments(obs)
             ally_tent_forest = {}
             ally_tent_tiles = {}
             for s_t, t_act in obs.tentative_wave2:
@@ -1027,6 +1145,7 @@ class HeuristicParameterizedAgent:
                     weakest_seat=weakest_seat,
                     ally_tent_forest=ally_tent_forest,
                     ally_tent_tiles=ally_tent_tiles,
+                    confirm_assignments=confirm_assignments,
                 ),
             )
             for act in legal_actions
@@ -1318,7 +1437,8 @@ class HeuristicParameterizedAgent:
                 tid = str(act[1])
                 to = obs.tile(tid)
                 triggers_tri = (
-                    not obs.post_triomphe
+                    not obs.config.disable_triomphe
+                    and not obs.post_triomphe
                     and self.objective != ObjectiveMode.CONSERVATION_PURE
                     and check_triomphe_outcome(sim) is not None
                 )
@@ -1327,7 +1447,7 @@ class HeuristicParameterizedAgent:
                 elif obs.tour == 7:
                     # En Tour 7, seul le gain réel de conversion compte (evaluate_state exact)
                     pass
-                elif self.sprint_mode:
+                elif self.sprint_mode and not obs.config.disable_triomphe:
                     v += 12.0
                 elif to.is_neutralized:
                     # Support neutre : aucun pouvoir actif perdu -> enraciner dès que possible

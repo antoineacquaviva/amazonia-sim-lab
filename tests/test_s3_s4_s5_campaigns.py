@@ -385,9 +385,10 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
     d1 = json.loads(out1.read_text(encoding="utf-8"))
     d2 = json.loads(out2.read_text(encoding="utf-8"))
 
-    # Vérifier les 8 sections exigées
+    # Vérifier les 9 sections exigées
     required = (
         "baseline_double_horizon",
+        "sonde_architecture_constructions_2x2",
         "equite_strates_et_peuples",
         "echelle_bots_et_equipes_mixtes",
         "s3_entonnoir_et_credit_contrefactuel",
@@ -400,8 +401,21 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
         assert d1.get(sec), sec
     assert len(d1["portraits_30_tuiles"]) == 30
     assert len(d1["matrices_15_frontieres_2x2"]) == 15
-    assert d1["schema_version"] == "1.0-rc2-etape4-json-v1"
-    assert "P7_oiseaux_envol_wave1" in d1["sondes_arbitrage_p1_p6"]
+    assert d1["schema_version"] == "1.0-rc3-sonde-constructions-json-v1"
+    assert d1["baseline_double_horizon"]["B3_ATTENTIF"]["triomphe_rate_pct"]["mean"] == 0.0
+    arch = d1["sonde_architecture_constructions_2x2"]
+    for arm in (
+        "TEMOIN_W12_AVANT_ASSAUT",
+        "PISTE1_SEULE_FIN_TOUR",
+        "PISTE3_SEULE_VAGUE2",
+        "DUO_PISTE1_ET_PISTE3",
+    ):
+        b3_arm = arch["B3_ATTENTIF"]["overall_stratified"][arm]
+        b4_arm = arch["B4_EXPERT"]["overall"][arm]
+        assert b3_arm["n_games"] > 0
+        assert b4_arm["n_games"] > 0
+        assert set(b3_arm["builds_per_game_by_turn"].keys()) == {f"T{i}" for i in range(1, 8)}
+        assert set(b4_arm["builds_per_game_by_turn"].keys()) == {f"T{i}" for i in range(1, 8)}
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_machines_ok"] is True
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_palets_ok"] is True
 

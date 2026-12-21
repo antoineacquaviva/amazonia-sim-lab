@@ -88,6 +88,9 @@ MYOPIC_WEIGHTS: ValueWeights = ValueWeights(
     seuil_hit_bonus=0.0,
     excess_symbol_bonus=0.0,
     vigil_extra_pawn_bonus=0.0,
+    active_backed_souche_weight=0.0,
+    early_souche_buffer_weight=0.0,
+    residual_souche_weight=0.0,
 )
 
 
@@ -211,6 +214,7 @@ def run_decision_flavor_probe(
     max_wave_cands: int = 6,
     samples_per_game_cap: int = 12,
     bga_pauses_by_tile_ref: Mapping[str, float] | None = None,
+    disable_triomphe: bool = False,
 ) -> dict[str, Any]:
     """Qualification à information constante de la saveur des choix par étape et par tuile (S4-A)."""
     stages = ("2.V1", "2.V2", "2.DE_OISEAUX", "3_CONSTRUCTIONS", "4A_ENGAGEMENT", "5A_ACCALMIE")
@@ -230,7 +234,13 @@ def run_decision_flavor_probe(
     for circle in circles:
         for diff in difficulties:
             sc = GameScenario.generate(base_seed + g_idx * 19)
-            st = GameState(GameConfig(peuples=circle.peuples, difficulty=diff))
+            st = GameState(
+                GameConfig(
+                    peuples=circle.peuples,
+                    difficulty=diff,
+                    disable_triomphe=disable_triomphe,
+                )
+            )
             ag = make_agent("B3_ATTENTIF", bot_seed=base_seed + g_idx * 29)
             g_idx += 1
             sampled_this_game = 0
@@ -417,7 +427,7 @@ def run_decision_flavor_probe(
                 while dec is not None:
                     stage_key = (
                         "3_CONSTRUCTIONS"
-                        if st.etape == "3_CONSTRUCTIONS"
+                        if st.etape in ("3_CONSTRUCTIONS", "5B_MENAGE")
                         else ("4A_ENGAGEMENT" if st.etape == "4A_ENGAGEMENT" else "5A_ACCALMIE")
                     )
                     choices_eval: Sequence[Any]
@@ -435,7 +445,10 @@ def run_decision_flavor_probe(
                             sim = st.clone_fast()
                             nxt = apply_concertation_choice(sim, ch_ev)
                             for _ in range(16):
-                                if nxt is None or sim.etape == "5A_ACCALMIE":
+                                if nxt is None or (
+                                    st.etape not in ("5A_ACCALMIE", "5B_MENAGE")
+                                    and sim.etape in ("5A_ACCALMIE", "5B_MENAGE")
+                                ):
                                     break
                                 pick = (
                                     nxt.order_items
@@ -443,7 +456,7 @@ def run_decision_flavor_probe(
                                     else nxt.choices[0]
                                 )
                                 nxt = apply_concertation_choice(sim, pick)
-                            if sim.etape != "5A_ACCALMIE":
+                            if sim.etape not in ("5A_ACCALMIE", "5B_MENAGE"):
                                 run_step4b_assaut(sim)
                             ef, em = _eval_open_state_pair(sim)
                             qf_d[ch_ev] = ef
@@ -489,6 +502,7 @@ def run_horizon_comparison_probe(
     difficulties: Sequence[str],
     base_seed: int = 420000,
     fast_smoke: bool = False,
+    disable_triomphe: bool = False,
 ) -> dict[str, Any]:
     """Prime à la prévoyance (S4-B Horizon) sur Famille B et Famille A à tirages couplés."""
     b_full: list[float] = []
@@ -514,6 +528,7 @@ def run_horizon_comparison_probe(
                 ),
                 scenario_seed=sc_seed,
                 bot_seed=b_seed,
+                disable_triomphe=disable_triomphe,
             )
             sb_m = simulate_game_sample(
                 circle,
@@ -523,6 +538,7 @@ def run_horizon_comparison_probe(
                 ),
                 scenario_seed=sc_seed,
                 bot_seed=b_seed,
+                disable_triomphe=disable_triomphe,
             )
             b_full.append(sb_f.t7_score_pct)
             b_myop.append(sb_m.t7_score_pct)
@@ -535,6 +551,7 @@ def run_horizon_comparison_probe(
                 ),
                 scenario_seed=sc_seed,
                 bot_seed=b_seed,
+                disable_triomphe=disable_triomphe,
             )
             sa_m = simulate_game_sample(
                 circle,
@@ -549,6 +566,7 @@ def run_horizon_comparison_probe(
                 ),
                 scenario_seed=sc_seed,
                 bot_seed=b_seed,
+                disable_triomphe=disable_triomphe,
             )
             a_full.append(sa_f.t7_score_pct)
             a_myop.append(sa_m.t7_score_pct)
@@ -771,6 +789,7 @@ def run_flexibility_probe(
     difficulties: Sequence[str],
     base_seed: int = 430000,
     max_events: int = 24,
+    disable_triomphe: bool = False,
 ) -> dict[str, Any]:
     """Rebond à l'ouverture des paravents (S4-B Flexibilité) : flexible vs rigid_pre_reveal."""
     tree_deltas: list[float] = []
@@ -789,6 +808,7 @@ def run_flexibility_probe(
                     peuples=circle.peuples,
                     difficulty=diff,
                     continue_after_triomphe=True,
+                    disable_triomphe=disable_triomphe,
                 )
             )
             ag_norm = make_agent("B3_ATTENTIF", bot_seed=b_seed)
@@ -888,6 +908,7 @@ def run_silence_anatomy_probe(
     difficulties: Sequence[str],
     base_seed: int = 440000,
     fast_smoke: bool = False,
+    disable_triomphe: bool = False,
 ) -> dict[str, Any]:
     """Anatomie du Silence (S4-C) : PhaseSplit, Brier W2, empreinte silencieuse par tuile et collisions."""
     # 1) Décomposition Silence vs Concertation via PhaseSplitAgent + H1_PARAVENTS_OUVERTS
@@ -929,6 +950,7 @@ def run_silence_anatomy_probe(
                 scenario_seed=sc_seed,
                 bot_seed=b_seed,
                 open_paravents_bound=(k == "H1_OPEN"),
+                disable_triomphe=disable_triomphe,
             )
             split_scores[k].append(smp.t7_score_pct)
 
@@ -944,7 +966,13 @@ def run_silence_anatomy_probe(
     ag_b3 = make_agent("B3_ATTENTIF", bot_seed=base_seed + 7)
     for i, circle in enumerate(circles):
         sc = GameScenario.generate(base_seed + 900 + i * 17)
-        st = GameState(GameConfig(peuples=circle.peuples, difficulty=difficulties[i % len(difficulties)]))
+        st = GameState(
+            GameConfig(
+                peuples=circle.peuples,
+                difficulty=difficulties[i % len(difficulties)],
+                disable_triomphe=disable_triomphe,
+            )
+        )
         # Tour 2 après avoir construit quelques tuiles en Tour 1
         run_step1_ecoute(st, sc)
         run_step2_pose_et_revelation(st, ag_b3)

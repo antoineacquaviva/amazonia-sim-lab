@@ -9,7 +9,9 @@ from bots.agents import (
     HeuristicParameterizedAgent,
     _action_tie_key,
     _canonical_choice_key,
+    _tile_build_eff_turns,
     _visible_threat_for_ray,
+    compute_wave2_confirm_assignments,
 )
 from bots.beliefs import sample_belief_worlds
 from bots.valuation import (
@@ -47,6 +49,7 @@ from engine.core import (
     run_step3_constructions,
     run_step4a_engagement,
     run_step4b_assaut,
+    run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
 )
 from engine.regles import check_triomphe_outcome
@@ -174,7 +177,8 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         if not enr_acts:
             return ("PASSER",)
         can_tri = (
-            not obs.post_triomphe
+            not obs.config.disable_triomphe
+            and not obs.post_triomphe
             and self.objective != ObjectiveMode.CONSERVATION_PURE
             and obs.tour <= 6
             and not all(obs.col_sombre)
@@ -352,7 +356,7 @@ class SearchReferenceAgent:
     def _fast_rollout_concertation_and_5a(self, sim: GameState) -> float:
         """Exécute 3 -> 4.A -> 4.B -> 5.A rapide sur un clone _fast_sim sans créer d'observations 5.A."""
         cfg = sim.config
-        if any(
+        if not cfg.build_end_of_turn and any(
             ts.status == STATUS_A_CONSTRUIRE
             and (len(ts.occupants) + (1 if ts.tambour else 0)) == 2
             for ts in sim.tiles.values()
@@ -382,7 +386,8 @@ class SearchReferenceAgent:
         sim.etape = "5A_ACCALMIE"
         sim.paravents_ouverts = True
         can_tri = (
-            sim.triomphe_snapshot is None
+            not cfg.disable_triomphe
+            and sim.triomphe_snapshot is None
             and self.objective != ObjectiveMode.CONSERVATION_PURE
             and sim.tour <= 6
             and not all(sim.col_sombre)
@@ -460,6 +465,16 @@ class SearchReferenceAgent:
                     elif td.famille == FAMILLE_NID:
                         cur_syms += 2
                     break
+        if (
+            cfg.build_end_of_turn
+            and not all(sim.col_sombre)
+            and any(
+                ts.status == STATUS_A_CONSTRUIRE
+                and (len(ts.occupants) + (1 if ts.tambour else 0)) == 2
+                for ts in sim.tiles.values()
+            )
+        ):
+            run_step5b_end_of_turn_constructions(sim, self._partner)
         return self._eval(sim)
 
     def _fast_partner_oiseaux_die(
@@ -540,6 +555,7 @@ class SearchReferenceAgent:
         seat: int,
         *,
         wave: int,
+        forest_only: bool = False,
     ) -> Action:
         """Décision partenaire analytique O(K) sur GameState, strictement cloisonnée à la vue de seat."""
         cfg = sim.config
@@ -551,10 +567,11 @@ class SearchReferenceAgent:
         n = cfg.n_players
         patron_ray = sim.patron_ray
         max_team_add = sum(sim.hands) + (1 if sim.duel_en_reserve else 0)
+        rem_f = max(0.0, (7.0 - float(sim.tour)) / 6.0)
 
         # Menaces visibles uniquement par `seat` (exactement le même filtre que make_observations_for_seats)
         visible_draws: list[tuple[BagPiece, int]] = []
-        for sd_s in range(n):
+        for sd_s in cfg.universal_seats:
             sd = seat_draws[sd_s]
             dp = sd.drawn_piece
             if dp is None or dp.kind != PIECE_KIND_MACHINE or not sd.dice:
@@ -573,19 +590,20 @@ class SearchReferenceAgent:
             if can_see:
                 visible_draws.append((dp, sd.dice[0]))
 
-        ray_threats: list[tuple[float, int, int]] = []
+        ray_threats: list[tuple[float, int, int, bool]] = []
         ray_drs: list[int] = []
         for rs in range(n):
             ray = sim.rayons[rs]
             dr = ray.dernier_rempart() or 0
             ray_drs.append(dr)
             if ray.est_rase:
-                ray_threats.append((0.0, 0, 0))
+                ray_threats.append((0.0, 0, 0, False))
                 continue
             patron_here = patron_ray == rs
             best_sev = 0.0
             best_rang = dr
             best_gap = 0
+            best_crit = False
             r_peuple = ray.peuple
             parcelles = ray.parcelles
             tot_a = ray.total_arbres()
@@ -619,23 +637,46 @@ class SearchReferenceAgent:
                 gap = max(0, seuil - cur_def)
                 is_crit = patron_here or (pos == 5)
                 is_last = tot_a > 0 and tot_a == p.arbres_debout
-                sev = float(
-                    (105 if is_crit else (78 if is_last else 32))
-                    + p.arbres_debout * 8
-                    + p.souches * 3
-                )
-                if dp.subtype == MACHINE_ABATTEUSE:
-                    sev += 10.0
+                is_crit_hit = is_crit or is_last
+                if is_crit:
+                    sev = float(
+                        108.0 + p.arbres_debout * 8.0 + p.souches * 5.0
+                    ) + (10.0 if dp.subtype == MACHINE_ABATTEUSE else 0.0)
+                elif is_last:
+                    sev = float(78.0 + p.arbres_debout * 7.0 + p.souches * 3.0)
+                elif dp.subtype == MACHINE_ABATTEUSE:
+                    if p.arbres_debout >= 1:
+                        sev = 18.0 + float(p.arbres_debout) * (7.0 - 3.5 * rem_f)
+                    else:
+                        sev = 22.0 + (
+                            14.0 if p.nid_id is not None and p.souches == 1 else 0.0
+                        )
+                else:
+                    if p.souches >= 1:
+                        sev = (
+                            24.0
+                            + float(p.souches) * 7.5
+                            + (
+                                14.0
+                                if p.nid_id is not None and p.arbres_debout == 0
+                                else 0.0
+                            )
+                        )
+                    else:
+                        sev = 31.5 + (
+                            14.0
+                            if p.nid_id is not None and p.arbres_debout == 1
+                            else 0.0
+                        )
                 if gap == 0:
                     sev *= 0.18
                 if sev > best_sev:
                     best_sev = sev
                     best_rang = pos
                     best_gap = gap
-            ray_threats.append((best_sev, best_rang, best_gap))
+                    best_crit = is_crit_hit
+            ray_threats.append((best_sev, best_rang, best_gap, best_crit))
 
-        rem_turns = max(0, 7 - sim.tour)
-        build_f = 0.6 * (1.0 if rem_turns >= 2 else 0.45)
         can_duel = peuple_s == PEUPLE_MAMMIFERES and sim.duel_en_reserve
         can_tamb = peuple_s == PEUPLE_HUMAINS and sim.tambour_en_reserve
         humains_seat = cfg.seat_of(PEUPLE_HUMAINS)
@@ -666,7 +707,7 @@ class SearchReferenceAgent:
             ray = sim.rayons[rs]
             if ray.est_rase:
                 continue
-            sev, t_rang, gap = ray_threats[rs]
+            sev, t_rang, gap, is_crit_hit = ray_threats[rs]
             dr = ray_drs[rs]
             is_pat = patron_ray == rs
             ab = ray.abatteuse
@@ -680,9 +721,15 @@ class SearchReferenceAgent:
                     if gap > max_team_add:
                         base_s = 4.0
                     else:
-                        base_s = sev + (
-                            36.0 if gap == 1 else (8.0 if gap == 2 else (4.0 if gap >= 3 else 0.0))
-                        )
+                        if gap == 1:
+                            hit_b = 36.0 if is_crit_hit else 20.0
+                        elif gap == 2:
+                            hit_b = 10.0 if is_crit_hit else 6.0
+                        elif gap >= 3:
+                            hit_b = 4.0
+                        else:
+                            hit_b = 0.0
+                        base_s = sev + hit_b
                     if wave == 2 and gap == 0:
                         base_s -= 18.0
                 else:
@@ -710,7 +757,7 @@ class SearchReferenceAgent:
                 # Variante avec Duel (MAMMIFERES)
                 if can_duel:
                     d_sc = (
-                        base_s + 34.0 + 6.0
+                        base_s + (32.0 if is_crit_hit else 20.0) + 6.0
                         if (sev > 0.0 and rg == t_rang and gap == 2 and gap <= max_team_add)
                         else base_s - 10.0
                     )
@@ -725,13 +772,23 @@ class SearchReferenceAgent:
                             best_act = cand_d
                             best_tk = tk
 
+        if forest_only and best_act[0] == "FORET":
+            return best_act
+
         # 2) Poses sur tuiles éligibles (exactement les règles de list_legal_wave_actions)
         own_set = set(cfg.own_frontier_tiles(seat)) if not use_full_w2 else set()
+        n_other_w2 = sum(1 for s_i in range(n) if s_i != seat and sim.hands[s_i] >= 1)
         for tid in cfg.active_tiles:
             ts = sim.tiles[tid]
             td = CATALOG_30_TILES[tid]
             st_t = ts.status
             fam = td.famille
+            if (
+                wave == 1
+                and cfg.build_wave2_only
+                and st_t == STATUS_A_CONSTRUIRE
+            ):
+                continue
             if not use_full_w2:
                 if tid in own_set:
                     allowed = st_t == STATUS_A_CONSTRUIRE or (
@@ -751,19 +808,43 @@ class SearchReferenceAgent:
 
             is_neut = cfg.is_tile_neutralized(tid)
             sc_t = 8.0
+            eff_turns = 1
             if st_t == STATUS_A_CONSTRUIRE:
-                base_c = (28.0 if len(ts.occupants) == 1 else 14.0) * (0.5 + 0.5 * build_f)
-                if is_neut:
-                    spec = 0.0
-                elif td.is_voluntary_gardien:
-                    spec = 0.9
-                elif fam == FAMILLE_REVE:
-                    spec = 0.65
+                eff_turns = _tile_build_eff_turns(
+                    sim.tour, sim.col_sombre, cfg.build_end_of_turn, td
+                )
+                if eff_turns <= 0:
+                    sc_t = -60.0
                 else:
-                    spec = 0.5
-                sc_t = 18.0 + base_c + spec * 4.0
-                if wave == 2 and len(ts.occupants) == 1:
-                    sc_t += 6.0
+                    life_f = min(1.0, float(eff_turns) / 5.0)
+                    hor_f_p = 0.6
+                    if is_neut:
+                        spec = 0.0
+                    elif td.is_voluntary_gardien:
+                        spec = 0.9
+                    elif fam == FAMILLE_REVE:
+                        spec = 0.65
+                    else:
+                        spec = 0.5
+                    if len(ts.occupants) == 1:
+                        sc_t = (
+                            20.0
+                            + 30.0 * hor_f_p * (0.35 + 0.65 * life_f)
+                            + spec * 5.0
+                        )
+                        if wave == 2:
+                            sc_t += 6.0
+                    else:
+                        sc_t = (
+                            16.0
+                            + 20.0 * hor_f_p * (0.30 + 0.70 * life_f)
+                            + spec * 5.0
+                        )
+                        if wave == 2:
+                            if not cfg.wave2_confirm_pass or n_other_w2 == 0:
+                                sc_t -= 25.0
+                            elif cfg.build_wave2_only:
+                                sc_t += 4.5
             elif fam == FAMILLE_REVE and st_t == STATUS_ACTIF:
                 occ_n = len(ts.occupants) + (1 if ts.tambour else 0)
                 span_f = float(max(0, 7 - ts.reve_col)) / 6.0 if ts.reve_col > 0 else 0.0
@@ -788,7 +869,16 @@ class SearchReferenceAgent:
                     best_tk = tk
 
             if can_tamb and fam == FAMILLE_REVE and fp == 2:
-                t_sc = sc_t + (9.0 if (st_t == STATUS_ACTIF and sim.tour <= 5) else 2.5)
+                if st_t == STATUS_A_CONSTRUIRE and eff_turns <= 0:
+                    t_sc = -60.0
+                elif st_t == STATUS_A_CONSTRUIRE:
+                    t_sc = (
+                        sc_t
+                        + (25.0 if (wave == 2 and (not cfg.wave2_confirm_pass or n_other_w2 == 0)) else 0.0)
+                        + (14.0 if wave == 2 else 2.5)
+                    )
+                else:
+                    t_sc = sc_t + (9.0 if sim.tour <= 5 else 2.5)
                 if t_sc > best_sc + 1e-12:
                     best_sc = t_sc
                     best_act = ("TUILE", tid, True)
@@ -1098,58 +1188,44 @@ class SearchReferenceAgent:
         *,
         wave: int,
     ) -> tuple[Action, ...]:
-        if len(legal_actions) <= self.max_wave_cands:
+        tile_map = {t.tile_id: t for t in obs.tiles}
+        live_actions = [
+            a
+            for a in legal_actions
+            if not (
+                a[0] == "TUILE"
+                and tile_map[str(a[1])].status == STATUS_A_CONSTRUIRE
+                and _tile_build_eff_turns(
+                    obs.tour,
+                    obs.col_sombre,
+                    obs.config.build_end_of_turn,
+                    CATALOG_30_TILES[str(a[1])],
+                )
+                <= 0
+            )
+        ]
+        pool_actions = tuple(live_actions) if live_actions else legal_actions
+        if len(pool_actions) <= self.max_wave_cands:
             return tuple(
-                sorted(legal_actions, key=lambda a: _action_tie_key(obs, a))
+                sorted(pool_actions, key=lambda a: _action_tie_key(obs, a))
             )
 
         ray_threats = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
-        tile_map = {t.tile_id: t for t in obs.tiles}
         ally_tent_tile_cnt: dict[str, int] = {}
-        locked_set: set[int] = set(obs.wave2_locked_seats)
-        other_refl_seats: list[int] = []
-        solo_refl: dict[str, int] = {}
-        anchor_tid: str | None = None
-        my_tent_act: Action | None = None
+        confirm_assignments: dict[int, str | None] = {}
         if wave == 2 and obs.tentative_wave2:
-            by_solo_tid: dict[str, list[int]] = {}
+            confirm_assignments = compute_wave2_confirm_assignments(obs)
             for s_t, t_act in obs.tentative_wave2:
-                if s_t == obs.observer_seat:
-                    my_tent_act = t_act
-                elif s_t not in locked_set:
-                    other_refl_seats.append(s_t)
                 if s_t != obs.observer_seat and t_act and t_act[0] == "TUILE":
                     tid_t = str(t_act[1])
                     ally_tent_tile_cnt[tid_t] = ally_tent_tile_cnt.get(tid_t, 0) + 1
-                if t_act and t_act[0] == "TUILE":
-                    tid_t = str(t_act[1])
-                    to_t = tile_map.get(tid_t)
-                    if (
-                        to_t is not None
-                        and to_t.status == STATUS_A_CONSTRUIRE
-                        and len(to_t.occupants) == 0
-                    ):
-                        by_solo_tid.setdefault(tid_t, []).append(s_t)
-            solo_refl = {
-                k: v[0]
-                for k, v in by_solo_tid.items()
-                if len(v) == 1 and v[0] not in locked_set
-            }
-            if len(solo_refl) >= 2:
-                anchor_tid = min(
-                    solo_refl.keys(),
-                    key=lambda k: (
-                        UNIVERSAL_RANK[obs.config.peuples[solo_refl[k]]],
-                        k,
-                    ),
-                )
         scored: list[tuple[float, tuple[Any, ...], Action]] = []
         forest_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         build_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         active_reve_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         active_gard_cands: list[tuple[float, tuple[Any, ...], Action]] = []
 
-        for act in legal_actions:
+        for act in pool_actions:
             tk = _action_tie_key(obs, act)
             if act[0] == "FORET":
                 rs, rg, wd = int(act[1]), int(act[2]), bool(act[3])
@@ -1180,26 +1256,34 @@ class SearchReferenceAgent:
                 to = tile_map[tid]
                 td = CATALOG_30_TILES[tid]
                 if to.status == STATUS_A_CONSTRUIRE:
-                    other_occ = len(to.occupants) + ally_tent_tile_cnt.get(tid, 0)
+                    eff_turns = _tile_build_eff_turns(
+                        obs.tour, obs.col_sombre, obs.config.build_end_of_turn, td
+                    )
+                    if eff_turns <= 0:
+                        scored.append((-60.0, tk, act))
+                        continue
                     if wave == 2 and obs.tentative_wave2:
-                        if other_occ == 1:
-                            sc = 34.0
-                        elif other_occ == 0:
-                            i_solo_here = (
-                                my_tent_act is not None
-                                and my_tent_act[0] == "TUILE"
-                                and str(my_tent_act[1]) == tid
+                        if len(to.occupants) == 0:
+                            sc = (
+                                64.0
+                                if confirm_assignments.get(obs.observer_seat) == tid
+                                else -25.0
                             )
-                            sc = -14.0 if (i_solo_here and not other_refl_seats) else 10.0
+                        elif len(to.occupants) == 1:
+                            sc = (
+                                34.0
+                                if ally_tent_tile_cnt.get(tid, 0) == 0
+                                else 16.0
+                            )
                         else:
                             sc = 16.0
-                        if anchor_tid is not None:
-                            if tid == anchor_tid:
-                                sc += 50.0
-                            elif tid in solo_refl:
-                                sc -= 30.0
                     else:
-                        sc = 30.0 if len(to.occupants) == 1 else 16.0
+                        life_f = min(1.0, float(eff_turns) / 5.0)
+                        sc = (
+                            (24.0 + 10.0 * life_f)
+                            if len(to.occupants) == 1
+                            else (14.0 + 6.0 * life_f)
+                        )
                     entry = (sc, tk, act)
                     build_cands.append(entry)
                     scored.append(entry)
@@ -1243,6 +1327,149 @@ class SearchReferenceAgent:
         _take(scored, self.max_wave_cands)
         return tuple(picked)
 
+    def _simulate_w2_confirm_on_subs(
+        self, sim: GameState, subs: dict[int, Action]
+    ) -> None:
+        cfg = sim.config
+        peuples = cfg.peuples
+        parav_open = sim.paravents_ouverts or cfg.open_paravents_bound
+        tisseur = sim.tisseur_actif_debut_tour
+        by_zero: dict[str, list[tuple[int, bool]]] = {}
+        for s_t, act_t in subs.items():
+            if act_t and act_t[0] == "TUILE":
+                tid_t = str(act_t[1])
+                ts_t = sim.tiles.get(tid_t)
+                if (
+                    ts_t is not None
+                    and ts_t.status == STATUS_A_CONSTRUIRE
+                    and len(ts_t.occupants) == 0
+                ):
+                    by_zero.setdefault(tid_t, []).append((s_t, bool(act_t[2])))
+
+        solo_map: dict[str, int] = {}
+        for tid_t, entries in by_zero.items():
+            td_t = CATALOG_30_TILES[tid_t]
+            if len(entries) == 1:
+                s_e, wt_e = entries[0]
+                if td_t.famille == FAMILLE_REVE and peuples[s_e] == PEUPLE_HUMAINS and wt_e:
+                    continue
+                solo_map[tid_t] = s_e
+
+        if not solo_map:
+            return
+
+        solo_tids = sorted(
+            solo_map.keys(),
+            key=lambda tid_k: (UNIVERSAL_RANK[peuples[solo_map[tid_k]]], tid_k),
+        )
+        t_anchor = solo_tids[0]
+        s_open = solo_map[t_anchor]
+        td_anchor = CATALOG_30_TILES[t_anchor]
+        solo_seats = set(solo_map.values())
+
+        def _has_visible_crit_at(seat_v: int, r_seat: int, rang: int) -> bool:
+            if not (rang == 5 or sim.patron_ray == r_seat):
+                return False
+            ray_v = sim.rayons[r_seat]
+            if ray_v.est_rase:
+                return False
+            p_v = ray_v.parcelles[rang - 1]
+            if p_v.piege:
+                return False
+            dr_v = ray_v.dernier_rempart() or 0
+            for sd_s in cfg.universal_seats:
+                sd = sim.seat_draws[sd_s]
+                dp = sd.drawn_piece
+                if dp is None or dp.kind != PIECE_KIND_MACHINE or not sd.dice:
+                    continue
+                if dp.peuple != ray_v.peuple:
+                    continue
+                can_see = (
+                    sd_s == seat_v
+                    or parav_open
+                    or (
+                        tisseur
+                        and (
+                            peuples[sd_s] == PEUPLE_ENTITES
+                            or peuples[sd_s] == PEUPLE_INSECTES
+                        )
+                    )
+                )
+                if not can_see:
+                    continue
+                mach = (
+                    ray_v.abatteuse
+                    if dp.subtype == MACHINE_ABATTEUSE
+                    else ray_v.bulldozer
+                )
+                if mach.retiree or mach.anneaux >= 1:
+                    continue
+                tac = sim.tactic_at(sd.dice[0])
+                pos = mach.pos
+                for _ in range(max(0, tac.avance)):
+                    nxt = 0
+                    for r_idx in range(pos + 1, 6):
+                        pp = ray_v.parcelles[r_idx - 1]
+                        if (pp.arbres_debout + pp.souches) >= 1 and not pp.matamata_couvre:
+                            nxt = r_idx
+                            break
+                    if nxt == 0 or (dr_v and nxt > dr_v):
+                        break
+                    pos = nxt
+                if pos != rang:
+                    continue
+                seuil = max(1, p_v.chiffre_grave + tac.mod_seuil)
+                cur_def = len(p_v.defenseurs) + p_v.insectes + (1 if p_v.duel else 0)
+                if cur_def < seuil:
+                    return True
+            return False
+
+        partner_cands: list[int] = []
+        for s_c, act_c in subs.items():
+            if s_c == s_open:
+                continue
+            if s_c in solo_seats:
+                partner_cands.append(s_c)
+            elif act_c and act_c[0] == "FORET":
+                r_c, rg_c = int(act_c[1]), int(act_c[2])
+                if not _has_visible_crit_at(s_c, r_c, rg_c):
+                    partner_cands.append(s_c)
+
+        paired_tids: set[str] = set()
+        if partner_cands:
+            s_partner = min(
+                partner_cands,
+                key=lambda s: (
+                    0 if peuples[s] in (td_anchor.gouverneur, td_anchor.voisin) else 1,
+                    UNIVERSAL_RANK[peuples[s]],
+                ),
+            )
+            subs[s_partner] = ("TUILE", t_anchor, False)
+            paired_tids.add(t_anchor)
+
+        # Recalculer les solos restants et replier tout orphelin 0/2 en forêt
+        by_zero_after: dict[str, list[tuple[int, bool]]] = {}
+        for s_t, act_t in subs.items():
+            if act_t and act_t[0] == "TUILE":
+                tid_t = str(act_t[1])
+                ts_t = sim.tiles.get(tid_t)
+                if (
+                    ts_t is not None
+                    and ts_t.status == STATUS_A_CONSTRUIRE
+                    and len(ts_t.occupants) == 0
+                ):
+                    by_zero_after.setdefault(tid_t, []).append((s_t, bool(act_t[2])))
+        for tid_t, entries in by_zero_after.items():
+            if tid_t in paired_tids or len(entries) != 1:
+                continue
+            s_orphan, wt_o = entries[0]
+            td_t = CATALOG_30_TILES[tid_t]
+            if td_t.famille == FAMILLE_REVE and peuples[s_orphan] == PEUPLE_HUMAINS and wt_o:
+                continue
+            ray_o = sim.rayons[s_orphan]
+            if not ray_o.est_rase:
+                subs[s_orphan] = ("FORET", s_orphan, ray_o.abatteuse.pos, False)
+
     def _rollout_world_with_action(
         self,
         world: GameState,
@@ -1253,6 +1480,7 @@ class SearchReferenceAgent:
         base_subs: dict[int, Action] | None = None,
         oiseaux_idx: int | None = None,
         is_extra_w1: bool = False,
+        is_confirm_pass: bool = False,
         w2_cache: dict[tuple[Any, ...], tuple[dict[int, Action], int | None]]
         | None = None,
     ) -> float:
@@ -1313,6 +1541,9 @@ class SearchReferenceAgent:
                     sd_o.kept_die = sd_o.dice[oiseaux_idx]
                     sd_o.discarded_die = sd_o.dice[1 - oiseaux_idx]
 
+        if wave == 2 and not is_confirm_pass and cfg.wave2_confirm_pass:
+            self._simulate_w2_confirm_on_subs(sim, subs)
+
         resolve_wave_simultaneous(
             sim, subs, wave=wave, extra_mini_submission=extra_sub
         )
@@ -1372,7 +1603,10 @@ class SearchReferenceAgent:
                         sd_o.discarded_die = sd_o.dice[1 - o_idx_w2]
                     if w2_cache is not None and w2_sig is not None:
                         w2_cache[w2_sig] = (w2_subs, o_idx_w2)
-                resolve_wave_simultaneous(sim, w2_subs, wave=2)
+                w2_run = dict(w2_subs)
+                if cfg.wave2_confirm_pass:
+                    self._simulate_w2_confirm_on_subs(sim, w2_run)
+                resolve_wave_simultaneous(sim, w2_run, wave=2)
 
         sim.wave = 0
         _reveal_and_apply_toucan(sim)
@@ -1395,6 +1629,11 @@ class SearchReferenceAgent:
         is_extra_w1 = (
             wave == 1 and not obs.own_wave1_playable and obs.own_extra_wave1_pawn
         )
+        is_confirm_pass = bool(wave == 2 and obs.tentative_wave2)
+        confirm_assignments = (
+            compute_wave2_confirm_assignments(obs) if is_confirm_pass else {}
+        )
+        locked_set = set(obs.wave2_locked_seats) if is_confirm_pass else set()
 
         # Précalcul unique par monde des décisions des partenaires (sans allouer PlayerObservation)
         world_prep: list[
@@ -1417,12 +1656,26 @@ class SearchReferenceAgent:
                     and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
                     and len(sd_o.dice) == 2
                 )
-            if wave == 2 and obs.tentative_wave2:
-                base_subs = {
-                    s_t: act_t
-                    for s_t, act_t in obs.tentative_wave2
-                    if s_t != observer_seat and w.hands[s_t] >= 1
-                }
+            if is_confirm_pass:
+                base_subs = {}
+                for s_t, act_t in obs.tentative_wave2:
+                    if s_t == observer_seat or w.hands[s_t] < 1:
+                        continue
+                    if s_t in locked_set:
+                        base_subs[s_t] = act_t
+                    elif (tid_p := confirm_assignments.get(s_t)) is not None:
+                        wt_p = (
+                            bool(act_t[2])
+                            if (act_t and act_t[0] == "TUILE" and str(act_t[1]) == tid_p)
+                            else False
+                        )
+                        base_subs[s_t] = ("TUILE", tid_p, wt_p)
+                    elif s_t in confirm_assignments and confirm_assignments[s_t] is None:
+                        base_subs[s_t] = self._fast_partner_wave_action(
+                            w, s_t, wave=2, forest_only=True
+                        )
+                    else:
+                        base_subs[s_t] = act_t
             else:
                 base_subs = {
                     s: self._fast_partner_wave_action(w, s, wave=wave)
@@ -1461,6 +1714,7 @@ class SearchReferenceAgent:
                         base_subs=base_subs,
                         oiseaux_idx=o_idx,
                         is_extra_w1=is_extra_w1,
+                        is_confirm_pass=is_confirm_pass,
                         w2_cache=w2_c,
                     )
                 partial_entries.append((round(pq, 9), _action_tie_key(obs, act), act))
@@ -1482,6 +1736,7 @@ class SearchReferenceAgent:
                         base_subs=base_subs,
                         oiseaux_idx=o_idx,
                         is_extra_w1=is_extra_w1,
+                        is_confirm_pass=is_confirm_pass,
                         w2_cache=w2_c,
                     )
                 q_r = round(q_val, 9)
@@ -1502,6 +1757,7 @@ class SearchReferenceAgent:
                     base_subs=base_subs,
                     oiseaux_idx=o_idx,
                     is_extra_w1=is_extra_w1,
+                    is_confirm_pass=is_confirm_pass,
                     w2_cache=w2_c,
                 )
             q_r = round(q_val, 9)

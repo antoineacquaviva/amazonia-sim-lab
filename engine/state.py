@@ -147,6 +147,9 @@ class GameConfig:
     triomphe_family_rays_only: bool = False
     forbid_infiltrer: bool = False
     undifferentiated_machines_probe: bool = False
+    disable_triomphe: bool = False
+    build_wave2_only: bool = False
+    build_end_of_turn: bool = False
 
     _active_tiles: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _active_tiles_set: frozenset[str] = field(init=False, repr=False, compare=False)
@@ -258,6 +261,9 @@ class GameConfig:
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
+        object.__setattr__(self, "disable_triomphe", bool(self.disable_triomphe))
+        object.__setattr__(self, "build_wave2_only", bool(self.build_wave2_only))
+        object.__setattr__(self, "build_end_of_turn", bool(self.build_end_of_turn))
         object.__setattr__(self, "_active_tiles", act_tiles)
         object.__setattr__(self, "_active_tiles_set", act_tiles_set)
         object.__setattr__(self, "_universal_seats", univ_seats)
@@ -513,6 +519,7 @@ class GameMetrics:
     phys_ops: int = 0
     phys_ops_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
     tiles_built: int = 0
+    builds_by_turn: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0, 0, 0])
     tile_built_turn: dict[str, int] = field(default_factory=dict)
     tile_rooted_turn: dict[str, int] = field(default_factory=dict)
     tile_activations: dict[str, int] = field(default_factory=dict)
@@ -587,6 +594,7 @@ class GameMetrics:
             phys_ops=self.phys_ops,
             phys_ops_by_step=list(self.phys_ops_by_step),
             tiles_built=self.tiles_built,
+            builds_by_turn=list(self.builds_by_turn),
             tile_built_turn=dict(self.tile_built_turn),
             tile_rooted_turn=dict(self.tile_rooted_turn),
             tile_activations=dict(self.tile_activations),
@@ -926,8 +934,9 @@ class GameState:
             return
         m = self.metrics
         m.tiles_built += 1
-        if tile_id not in m.tile_built_turn:
-            m.tile_built_turn[tile_id] = self.tour
+        m.tile_built_turn.setdefault(tile_id, self.tour)
+        if 1 <= self.tour <= 7:
+            m.builds_by_turn[self.tour - 1] += 1
 
     def record_tile_rooted(self, tile_id: str) -> None:
         if self._fast_sim or not self.config.track_metrics:

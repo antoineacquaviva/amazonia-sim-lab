@@ -232,7 +232,10 @@ def test_defi_01_etancheite_information_jumeaux_et_tisseur() -> None:
     act_on = AttentiveCoreAgent(bot_seed=1).choose_wave_action(
         st_on.make_observation(0), leg_t, wave=2
     )
-    assert act_on[0] == "FORET" and act_on[1] == 1  # Protège ENTITES menacé en case 1
+    assert act_on[0] == "FORET" and act_on[1] in (
+        1,
+        2,
+    )  # Protège le rayon menacé révélé par #30
     assert act_off != act_on
 
 

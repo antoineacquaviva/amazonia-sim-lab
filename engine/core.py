@@ -474,9 +474,9 @@ def list_legal_wave_actions(
             ts = state.tiles[tid]
             td = CATALOG_30_TILES[tid]
             if tid in own_set:
-                allowed = ts.status == STATUS_A_CONSTRUIRE or (
-                    td.is_voluntary_gardien and ts.status == STATUS_ACTIF
-                )
+                allowed = (
+                    not cfg.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE
+                ) or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
             else:
                 allowed = td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF
             if allowed and state.tile_free_places(tid) >= 1:
@@ -501,6 +501,12 @@ def list_legal_wave_actions(
                         actions.append(("FORET", r_seat, p.rang, True))
         # Toute tuile éligible (A_CONSTRUIRE, Gardien volontaire ACTIF éligible, Rêve ACTIF)
         for tid in cfg.active_tiles:
+            if (
+                wave == 1
+                and cfg.build_wave2_only
+                and state.tiles[tid].status == STATUS_A_CONSTRUIRE
+            ):
+                continue
             if state.is_tile_eligible_for_defender(tid):
                 td = CATALOG_30_TILES[tid]
                 actions.append(("TUILE", tid, False))
@@ -1169,6 +1175,12 @@ def run_step3_constructions(
     *,
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> None:
+    if state.config.build_end_of_turn:
+        state.etape = "3_CONSTRUCTIONS"
+        state.paravents_ouverts = True
+        state.concertation_cursor = None
+        _assert_invariants(state, invariant_hook, "3")
+        return
     state.etape = "3_CONSTRUCTIONS"
     state.paravents_ouverts = True
     state.reset_bga_seq_actor()
@@ -1699,6 +1711,32 @@ def _finalize_5a_triomphe(state: GameState) -> GameResult | None:
     return None
 
 
+def run_step5b_end_of_turn_constructions(state: GameState, agent: Agent) -> None:
+    """Exécute les constructions de fin de tour (Piste 1, Tours 1 à 6 uniquement)."""
+    if not state.config.build_end_of_turn:
+        return
+    if all(state.col_sombre):
+        if not state._fast_sim and state.config.track_metrics:
+            orphan = 0
+            for ts in state.tiles.values():
+                if ts.status == STATUS_A_CONSTRUIRE:
+                    orphan += len(ts.occupants) + (1 if ts.tambour else 0)
+            state.metrics.orphan_build_pawns += orphan
+        return
+    state.etape = "5B_MENAGE"
+    state.paravents_ouverts = True
+    state.reset_bga_seq_actor()
+    state.concertation_cursor = ConcertationCursor(phase="5B_BUILD_GOV", idx=0)
+    _run_stepper_segment(state, agent, step_idx=2, stop_at_4a_sub=None)
+    state.concertation_cursor = None
+    if not state._fast_sim and state.config.track_metrics:
+        orphan = 0
+        for ts in state.tiles.values():
+            if ts.status == STATUS_A_CONSTRUIRE:
+                orphan += len(ts.occupants) + (1 if ts.tambour else 0)
+        state.metrics.orphan_build_pawns += orphan
+
+
 def run_step5a_accalmie(
     state: GameState,
     agent: Agent,
@@ -1711,7 +1749,9 @@ def run_step5a_accalmie(
     state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
     had_choice = False
     while True:
-        dec = _advance_stepper(state, stop_at_4a_sub=None, auto_run_4b=False)
+        dec = _advance_stepper(
+            state, stop_at_4a_sub="5B_BUILD_INIT", auto_run_4b=False
+        )
         if dec is None:
             break
         had_choice = True
@@ -1728,7 +1768,13 @@ def run_step5a_accalmie(
         state.add_bga_simul_pause(4, 1)
     state.concertation_cursor = None
     _assert_invariants(state, invariant_hook, "5A")
-    return _finalize_5a_triomphe(state)
+    tri_res = _finalize_5a_triomphe(state)
+    if tri_res is not None:
+        return tri_res
+    if state.config.build_end_of_turn:
+        run_step5b_end_of_turn_constructions(state, agent)
+        _assert_invariants(state, invariant_hook, "5B_BUILD")
+    return None
 
 
 def run_step5b_menage_ou_decompte(
@@ -2132,6 +2178,11 @@ def _finish_build_tile(
             return_phase=return_phase,
         )
         return None
+    if return_phase == "5B_BUILD_GOV":
+        state.concertation_cursor = ConcertationCursor(
+            phase="5B_BUILD_GOV", idx=idx + 1
+        )
+        return None
     state.concertation_cursor = ConcertationCursor(phase="3_GOV", idx=idx + 1)
     return None
 
@@ -2229,15 +2280,16 @@ def _apply_stepper_choice_raw(
     assert cur is not None
     ctx = dec.context
 
-    if ctx == "STEP3_CONSTRUCTIONS":
+    if ctx in ("STEP3_CONSTRUCTIONS", "STEP5B_CONSTRUCTIONS"):
         order = tuple(str(x) for x in choice)
+        ret_ph = "5B_BUILD_GOV" if ctx == "STEP5B_CONSTRUCTIONS" else "3_GOV"
         state.concertation_cursor = ConcertationCursor(
             phase="BUILD_TILE",
             idx=cur.idx,
             pending_tiles=order[1:],
             active_tile=order[0],
             sub_step=0,
-            return_phase="3_GOV",
+            return_phase=ret_ph,
         )
         return
 
@@ -2745,7 +2797,7 @@ def _advance_stepper(
 
         if ph == "3_GOV":
             state.etape = "3_CONSTRUCTIONS"
-            if cur.idx >= cfg.n_players:
+            if cfg.build_end_of_turn or cur.idx >= cfg.n_players:
                 state.concertation_cursor = ConcertationCursor(phase="4A1_INIT")
                 if stop_at_4a_sub == "4A1_INIT":
                     return None
@@ -3616,6 +3668,13 @@ def _advance_stepper(
         if ph == "5A_SEAT":
             state.etape = "5A_ACCALMIE"
             if cur.idx >= cfg.n_players:
+                if cfg.build_end_of_turn and not all(state.col_sombre):
+                    state.concertation_cursor = ConcertationCursor(
+                        phase="5B_BUILD_GOV", idx=0
+                    )
+                    if stop_at_4a_sub == "5B_BUILD_INIT":
+                        return None
+                    continue
                 state.concertation_cursor = ConcertationCursor(phase="5A_DONE")
                 continue
             seat = cfg.universal_seats[cur.idx]
@@ -3636,6 +3695,49 @@ def _advance_stepper(
                 choices=legal,
             )
 
+        if ph == "5B_BUILD_GOV":
+            state.etape = "5B_MENAGE"
+            if cur.idx >= cfg.n_players:
+                state.concertation_cursor = ConcertationCursor(phase="5A_DONE")
+                continue
+            s_gov = cfg.universal_seats[cur.idx]
+            peuple = cfg.peuples[s_gov]
+            ready = sorted(
+                tid
+                for tid in cfg.active_tiles
+                if CATALOG_30_TILES[tid].gouverneur == peuple
+                and state.tiles[tid].status == STATUS_A_CONSTRUIRE
+                and (
+                    len(state.tiles[tid].occupants)
+                    + (1 if state.tiles[tid].tambour else 0)
+                )
+                == 2
+            )
+            if not ready:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="5B_BUILD_GOV", idx=cur.idx + 1
+                )
+                continue
+            if len(ready) == 1:
+                state.concertation_cursor = ConcertationCursor(
+                    phase="BUILD_TILE",
+                    idx=cur.idx,
+                    pending_tiles=(),
+                    active_tile=ready[0],
+                    sub_step=0,
+                    return_phase="5B_BUILD_GOV",
+                )
+                continue
+            pair = (ready[0], ready[1])
+            return ConcertationDecision(
+                seat=s_gov,
+                callback_kind="ORDER",
+                context="STEP5B_CONSTRUCTIONS",
+                tile_id="",
+                choices=(pair, (pair[1], pair[0])),
+                order_items=pair,
+            )
+
         raise RuntimeError(f"Phase de Concertation inconnue : {ph!r}")
 
 
@@ -3649,6 +3751,12 @@ def init_concertation_stepper(state: GameState, start_etape: str | None = None) 
         state.concertation_cursor = ConcertationCursor(phase="4A1_INIT")
     elif et == "5A_ACCALMIE":
         state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
+    elif (
+        et == "5B_MENAGE"
+        and state.config.build_end_of_turn
+        and not all(state.col_sombre)
+    ):
+        state.concertation_cursor = ConcertationCursor(phase="5B_BUILD_GOV", idx=0)
     else:
         state.concertation_cursor = ConcertationCursor(phase="3_GOV", idx=0)
 
@@ -3748,5 +3856,6 @@ __all__ = (
     "run_step4a_engagement",
     "run_step4b_assaut",
     "run_step5a_accalmie",
+    "run_step5b_end_of_turn_constructions",
     "run_step5b_menage_ou_decompte",
 )

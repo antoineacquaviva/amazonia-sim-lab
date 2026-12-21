@@ -181,6 +181,12 @@ def run_fuzzer(n_games: int = 300) -> None:
         play_game,
     )
 
+    arch_combos = (
+        (False, False),
+        (False, True),
+        (True, False),
+        (True, True),
+    )
     for idx in range(n_games):
         circle = ALL_197_CIRCLES[(idx * 11) % len(ALL_197_CIRCLES)]
         diff = DIFFICULTIES[idx % len(DIFFICULTIES)]
@@ -189,12 +195,21 @@ def run_fuzzer(n_games: int = 300) -> None:
             frozenset({circle.active_tiles[0]}) if (idx % 10 == 0) else frozenset()
         )
         cont = idx % 15 == 0
+        disable_tri = idx % 2 == 0
+        if idx < 8:
+            w2_only, eot_build = arch_combos[idx % 4]
+        else:
+            m5 = idx % 5
+            w2_only, eot_build = (False, False) if m5 < 2 else arch_combos[m5 - 1]
         st = GameState(
             GameConfig(
                 peuples=circle.peuples,
                 difficulty=diff,
                 neutralized_tiles=neut,
                 continue_after_triomphe=cont,
+                disable_triomphe=disable_tri,
+                build_wave2_only=w2_only,
+                build_end_of_turn=eot_build,
             )
         )
         if idx < 8:
@@ -211,7 +226,7 @@ def run_fuzzer(n_games: int = 300) -> None:
         assert st.metrics.bga_assaut_pauses == 0
         assert 1 <= res.tour_fin <= 7 and 0.0 <= res.ratio_score <= 1.0
     print(
-        f"[7/7] Fuzzer d'invariants v1.0-rc1 S1/S2 pas-à-pas ({n_games} parties, 3..6J, supports neutres, B3/B4) : OK"
+        f"[7/7] Fuzzer d'invariants v1.0-rc3 pas-à-pas ({n_games} parties, 3..6J, 4 archis construction, supports neutres, B3/B4) : OK"
     )
 
 

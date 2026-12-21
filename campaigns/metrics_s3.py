@@ -147,6 +147,7 @@ class GameSample:
     phys_ops: int
     phys_ops_by_step: tuple[int, int, int, int, int]
     tiles_built: int
+    builds_by_turn: tuple[int, int, int, int, int, int, int]
     tile_built_turn: tuple[tuple[str, int], ...]
     tile_rooted_turn: tuple[tuple[str, int], ...]
     tile_activations: tuple[tuple[str, int], ...]
@@ -285,6 +286,15 @@ def extract_game_sample(
             m_src.phys_ops_by_step[4],
         ),
         tiles_built=m_t7.tiles_built,
+        builds_by_turn=(
+            m_t7.builds_by_turn[0],
+            m_t7.builds_by_turn[1],
+            m_t7.builds_by_turn[2],
+            m_t7.builds_by_turn[3],
+            m_t7.builds_by_turn[4],
+            m_t7.builds_by_turn[5],
+            m_t7.builds_by_turn[6],
+        ),
         tile_built_turn=tuple(sorted(m_t7.tile_built_turn.items())),
         tile_rooted_turn=tuple(sorted(m_t7.tile_rooted_turn.items())),
         tile_activations=tuple(sorted(m_t7.tile_activations.items())),
@@ -351,6 +361,9 @@ def simulate_game_sample(
     triomphe_family_rays_only: bool = False,
     forbid_infiltrer: bool = False,
     undifferentiated_machines_probe: bool = False,
+    disable_triomphe: bool = False,
+    build_wave2_only: bool = False,
+    build_end_of_turn: bool = False,
 ) -> GameSample:
     """Exécute une partie complète et retourne son GameSample compact."""
     cfg = GameConfig(
@@ -367,6 +380,9 @@ def simulate_game_sample(
         triomphe_family_rays_only=triomphe_family_rays_only,
         forbid_infiltrer=forbid_infiltrer,
         undifferentiated_machines_probe=undifferentiated_machines_probe,
+        disable_triomphe=disable_triomphe,
+        build_wave2_only=build_wave2_only,
+        build_end_of_turn=build_end_of_turn,
     )
     st = GameState(cfg)
     sc = GameScenario.generate(scenario_seed)
@@ -891,6 +907,7 @@ def run_counterfactual_credit_probe(
     agent_kind: str = "B3_ATTENTIF",
     base_seed: int = 310000,
     max_events_per_family: int = 8,
+    disable_triomphe: bool = False,
 ) -> dict[str, Any]:
     """Mesure le gain net contrefactuel réel en arbres finaux et Triomphes des 4 familles."""
     families = ("PARADE", "ALTERATION", "PIEGE", "ETOUFFEMENT")
@@ -908,6 +925,7 @@ def run_counterfactual_credit_probe(
                 peuples=circle.peuples,
                 difficulty=diff,
                 continue_after_triomphe=True,
+                disable_triomphe=disable_triomphe,
             )
             st = GameState(cfg)
             ag = make_agent(agent_kind, bot_seed=bot_seed)
