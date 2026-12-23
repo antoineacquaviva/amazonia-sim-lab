@@ -16,7 +16,7 @@ uv run python scripts/temoins.py
 uv run python scripts/temoins.py --update
 ```
 
-## 3. Labo de mesure (`scripts/labo.py`)
+## 3. Labo de mesure (`scripts/labo.py`) et pré-tir (`scripts/pre_tir.py`)
 Compare une variante au jeu de référence sur les mêmes tables et les mêmes tirages, et rend un constat de quelques lignes : écart en arbres, intervalle à 95 %, verdict. Budget local plafonné à 180 s (`--vm` sur la VM) ; le premier regard de 24 paires par cellule est toujours joué.
 ```bash
 uv run python scripts/labo.py options
@@ -27,6 +27,14 @@ uv run python scripts/labo.py examen --bots B3_ATTENTIF
 ```
 `chance` dit d'où vient la variance du score (pioche, dés, composition de la table) et ce qu'elle laisse voir du niveau des joueurs (`uv run python scripts/labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF`, 40 s). `synergies` mesure si deux pouvoirs valent plus, ou moins, ensemble que séparément (`uv run python scripts/labo.py synergies --paire "#02,#06"`, 15 s ; les 435 paires en tir à la demande). `apport` dit ce que la table perd quand un Peuple joue de façon neutre, et partage le gain d'une bonne équipe entre ses Peuples (`uv run python scripts/labo.py apport`, 2 min). `enjeux` dit ce que coûte de jouer au hasard chaque type de décision, puis chaque tour (`uv run python scripts/labo.py enjeux`, 80 s). `causes` dit où passent les arbres et ce que devient chaque machine piochée, pour plusieurs niveaux ou pour une variante de règle (`uv run python scripts/labo.py causes --bots B3_ATTENTIF --variante forbid_infiltrer=true`, 25 s). `epreuve` mesure, position par position, ce que rapporte chaque première pose et si le bot choisit la bonne (`uv run python scripts/labo.py epreuve --candidats B3_ATTENTIF --positions 24`). `examen` passe les 30 tuiles en revue : part des parties où le bot la bâtit, et valeur de son pouvoir (38 s pour B3 ; B4 en tir à la demande, 10 min).
 Sur la VM (PyPy), le plafond se lève avec `--vm` : `pypy3 scripts/labo.py comparer --variante forbid_infiltrer=true --robuste --vm --budget-s 1800 --max-paires 3072 --workers 8`.
+
+Le pré-tir joue toutes les mesures de la branche en une commande et écrit un rapport Markdown et un rapport JSON : la campagne d'origine, le banc commun, l'état des lieux des 30 tuiles, la convention d'appariement, vingt réglages du jeu un par un, la part de la chance, les synergies, l'apport de chaque Peuple, l'enjeu des décisions, la cause des défaites et l'épreuve de la première pose.
+
+```bash
+uv run python scripts/pre_tir.py --smoke                      # une minute, partout : vérifie que tout tourne
+pypy3 scripts/pre_tir.py --agile --vm --workers 8             # répétition, sur la VM de campagne
+pypy3 scripts/pre_tir.py --full --vm --workers 8 --reprendre  # tir complet ; reprend les étapes déjà jouées
+```
 
 Sans la VM, un **tir à la demande** fait jouer la commande par GitHub Actions sous PyPy (dépôt public : gratuit, 4 cœurs, 5 h 50 au plus). Le tir vit sur une branche `tir/NOM`, où le résultat est versé :
 ```bash

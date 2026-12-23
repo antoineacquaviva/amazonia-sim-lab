@@ -15,7 +15,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux, épreuve de la première pose, bot attentif recalé, bot expert retouché, réglage avec ou sans convention d'appariement. Restent la valeur des positions apprise et la borne « prophète », à décider après le pré-tir |
 | 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | Les cinq mesures prévues sont livrées (chance, synergies, apport de chaque Peuple, enjeu des décisions, cause des défaites). Restent hors lot : la valeur des accessoires, l'évitabilité des pertes, le journal causal événement par événement |
-| 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
+| 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | Programme du pré-tir prêt et vérifié à la plus petite taille ; la répétition et le tir complet se lancent sur la VM |
 
 ## Lot 1 — ce qui a été livré
 
@@ -557,6 +557,31 @@ Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,
 
 **Limites.** Les issues sont comptées, pas les dégâts évités : la mesure ne dit pas ce qu'une Parade a sauvé. Le classement de chaque Percée (inévitable, évitable avec l'information disponible, évitable seulement paravents ouverts) reste à faire, de même que la géographie des pertes par rang de parcelle, qui demande de nouveaux compteurs dans le moteur.
 
+## Lot 5 — programme du pré-tir (23 déc. 2026)
+
+`scripts/pre_tir.py` (module `campaigns/programme.py`, fichier neuf) joue en une commande tout ce que la branche sait mesurer, et écrit un seul rapport : un fichier Markdown fait des constats de chaque mesure, et un fichier JSON avec les résultats complets.
+
+| Étape | Contenu à la taille `full` |
+| --- | --- |
+| 1. Campagne d'origine | La campagne du dépôt, corrigée au lot 1 (rapport à part, dans `data/digests/`) |
+| 2. Banc commun | Taille `complet` : échelle B0 à B5, tuiles bâties, épreuve, parties témoins |
+| 3. État des lieux | Les 30 tuiles, pour le bot attentif et le bot expert, 384 paires par tuile |
+| 4. Appariement | Chaque bot avec et sans la convention d'appariement |
+| 5. Réglages | Vingt réglages du jeu, un par un, avec les deux bots, et pour chacun le grand livre des arbres |
+| 6. Chance | 160 tables, quatre niveaux |
+| 7. Synergies | Les 435 paires avec le bot attentif (1 728 blocs), puis avec le bot expert (576 blocs) ; confirmations sur tirages neufs |
+| 8. Apport des Peuples | Quatre couples de bots (fort / neutre) |
+| 9. Enjeux | Bot attentif et bot expert |
+| 10. Causes | Quatre niveaux, 768 parties chacun |
+| 11. Épreuve | 800 positions de vraies parties |
+
+- **Trois tailles.** `--smoke` tourne partout en une minute et sert de test ; `--agile` est la répétition ; `--full` le tir. Hors VM, seule `--smoke` est acceptée.
+- **Sans budget de temps.** Chaque étape joue une taille fixe : le rapport ne dépend ni de la machine ni du nombre de processus.
+- **Reprise.** Chaque étape finie est écrite aussitôt ; `--reprendre` ne rejoue que ce qui manque, pour la même taille et le même code. `--etapes` joue une partie du programme.
+- **Les réglages** sont des options que le moteur a déjà : le programme mesure leur effet et n'en propose aucune (liste dans `campaigns/programme.py`).
+
+Durées attendues sous PyPy avec 8 processus, d'après les tirs à la demande déjà faits : une demi-heure environ pour `--agile`, quatre à cinq heures pour `--full`. Elles sont à confirmer par la répétition.
+
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
 Le grand tir de campagne est un pré-tir : chaque branche prépare et lance le sien, à sa façon, avant la fusion. La comparaison des deux guide celui qui fusionne, qui pourra aussi retenir le simulateur capable de la campagne la plus vaste et la plus complète. Les mesures du lot 4 viennent donc avant le pré-tir, dans cet ordre : part de la chance, synergies entre tuiles, apport de chaque Peuple, enjeu de chaque type de décision, cause des défaites.
@@ -565,7 +590,7 @@ Les deux branches ayant réécrit la campagne chacune à sa façon, leurs rappor
 
 Vérifié le 23 déc. : le banc tourne sans modification sur `feat/simulation-research` (commit `8613e70`), dans une copie jetable. À la taille `essai` (24 parties par niveau, trop peu pour conclure) : même jeu des deux côtés ; B0, B1 et B2 identiques ; B3 quasi identique ; le B4 de l'autre branche marque 2,0 arbres de plus (de +0,5 à +3,4) et finit plus souvent avant le Tour 7 (50 % contre 29 %).
 
-Avant le pré-tir, il reste ici : les mesures du lot 4, la composition de la campagne (avec et sans convention d'appariement, bot attentif recalé en bot principal, bot expert en seconde famille), puis une répétition courte sur la VM.
+Les mesures du lot 4 et le programme du pré-tir sont livrés. Il reste la répétition (`--agile`) puis le tir complet (`--full`), à lancer sur la VM.
 
 ## Contexte : deux branches, plusieurs IA (23 déc. 2026)
 

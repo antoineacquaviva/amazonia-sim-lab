@@ -10,3 +10,5 @@ __pycache__/
 !data/digests/*
 repo-context*.txt
 ai-context-files.txt
+# Étapes intermédiaires du pré-tir : le rapport final les contient déjà
+data/digests/pre_tir/etapes_*/

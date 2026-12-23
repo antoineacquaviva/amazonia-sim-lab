@@ -58,3 +58,6 @@ jobs:
 
       - name: Labo de mesure sous PyPy (effet connu retrouvé)
         run: python scripts/labo.py comparer --variante forbid_infiltrer=true --bots B3_ATTENTIF --max-paires 96 --workers 2
+
+      - name: Programme du pré-tir sous PyPy (onze étapes, plus petite taille)
+        run: python scripts/pre_tir.py --smoke --workers 2
