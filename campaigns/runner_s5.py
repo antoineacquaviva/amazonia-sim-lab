@@ -48,7 +48,6 @@ from engine.assises import (
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
     PEUPLE_OISEAUX,
-    PEUPLES_ONIRIQUES,
     CircleSpec,
 )
 from engine.catalog import ALL_TILE_IDS, FRONTIER_DEFS
@@ -58,7 +57,6 @@ from engine.state import (
     OUTCOME_TRIOMPHE_DOUBLE,
     OUTCOME_TRIOMPHE_EVEIL,
     OUTCOME_TRIOMPHE_SOMMEIL,
-    GameState,
     ParcelObs,
     PlayerObservation,
     RayonObs,
@@ -438,8 +436,6 @@ TaskSpec = tuple[
         bool,
         int | None,
         bool,
-        str,
-        bool,
         bool,
         bool,
         bool,
@@ -469,8 +465,6 @@ def _execute_task(task: TaskSpec) -> tuple[str, Any, GameSample]:
         open_p,
         ab_ovr,
         confirm_w2,
-        envol_probe,
-        fam_rays,
         no_inf,
         disable_tri,
         w2_only,
@@ -494,8 +488,6 @@ def _execute_task(task: TaskSpec) -> tuple[str, Any, GameSample]:
         open_paravents_bound=open_p,
         start_abatteuse_override=ab_ovr,
         wave2_confirm_pass=confirm_w2,
-        oiseaux_envol_probe=envol_probe,
-        triomphe_family_rays_only=fam_rays,
         forbid_infiltrer=no_inf,
         undifferentiated_machines_probe=undiff,
         disable_triomphe=disable_tri,
@@ -570,8 +562,6 @@ def _flags(
     open_p: bool = False,
     ab_ovr: int | None = None,
     confirm_w2: bool = True,
-    envol_probe: str = "NONE",
-    fam_rays: bool = False,
     no_inf: bool = False,
     disable_tri: bool = False,
     w2_only: bool = True,
@@ -582,8 +572,6 @@ def _flags(
     bool,
     bool,
     int | None,
-    bool,
-    str,
     bool,
     bool,
     bool,
@@ -597,8 +585,6 @@ def _flags(
         open_p,
         ab_ovr,
         confirm_w2,
-        envol_probe,
-        fam_rays,
         no_inf,
         disable_tri,
         w2_only,
@@ -861,7 +847,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
     tile_circles = list(ALL_197_CIRCLES) if cfg.all_197_for_tiles else _minimal_tile_cover_circles()
     seen_smoke_tids: set[str] = set()
     seen_smoke_frontiers: set[int] = set()
-    for c_idx, c in enumerate(tile_circles):
+    for c in tile_circles:
         for rep in range(cfg.tile_b3_reps):
             sc_seed = 500000 + c.circle_id * 37 + rep * 10061
             b_seed = 550000 + c.circle_id * 41 + rep * 10067
@@ -888,7 +874,6 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
                             ta, tb = fdef.tile_a_to_b, fdef.tile_b_to_a
                             tasks.append(("TILE_00", (ta, tb, c.circle_id, rep), c.circle_id, "NORMAL", rep, "B3_ATTENTIF", sc_seed, b_seed, _flags((ta, tb))))
                             break
-        _ = c_idx
 
     if mode == "smoke":
         c0 = ALL_197_CIRCLES[0]
@@ -906,7 +891,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
                 for tid in tids_b4:
                     tasks.append(("TILE_B4_NEUT", (tid, c.circle_id, rep), c.circle_id, "NORMAL", rep, "B4_EXPERT", sc_seed, b_seed, _flags((tid,))))
 
-    # 4) Sondes d'arbitrage P1, P2 (référence ancien Triomphe sous Duo), P3, P4, P5, P6
+    # 4) Sondes d'arbitrage P1..P6
     if mode == "smoke":
         c_3j_ho = next(
             c
@@ -1265,6 +1250,3 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     output_path.write_text(text + "\n", encoding="utf-8", newline="\n")
     return payload
-
-
-_ = (GameState, PEUPLES_ONIRIQUES)

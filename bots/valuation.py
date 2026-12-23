@@ -333,8 +333,3 @@ def evaluate_state(
             val += 6.0 * margin
 
     return round(val, 10)
-
-
-def evaluate_post_turn_state(state: GameState) -> float:
-    """Évaluation rapide rétrocompatible S1/S2 via evaluate_state."""
-    return evaluate_state(state)

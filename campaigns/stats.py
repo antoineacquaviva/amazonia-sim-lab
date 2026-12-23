@@ -1,4 +1,4 @@
-"""Statistiques communes des campagnes Amazonia V9.3ter (100 % Python stdlib, PyPy 3.11)."""
+"""Statistiques communes des campagnes Amazonia v1.0-rc5 (100 % Python stdlib, PyPy 3.11)."""
 
 from __future__ import annotations
 
@@ -145,12 +145,6 @@ def cluster_stats(cluster_vals: Sequence[float]) -> tuple[float, float, float, f
     return (mean, se, mean - half, mean + half, p_val)
 
 
-def cluster_ci95(cluster_vals: Sequence[float]) -> tuple[float, float, float, float]:
-    """Retourne (moyenne, SE, ci95_low, ci95_high) sur grappes independantes."""
-    mean, se, lo, hi, _ = cluster_stats(cluster_vals)
-    return (mean, se, lo, hi)
-
-
 def benjamini_hochberg(p_values: Sequence[float]) -> list[float]:
     """Ajustement FDR de Benjamini-Hochberg conservant l'ordre initial."""
     m = len(p_values)
@@ -188,7 +182,7 @@ def empirical_bayes_shrink(
     mean_sq = sum((x - prior_mean) ** 2 for x in ests) / max(1, m)
     tau2 = max(0.0, mean_sq - mean_v)
     out: list[float] = []
-    for x, v in zip(ests, vars_):
+    for x, v in zip(ests, vars_, strict=True):
         if v <= 0.0:
             w = 1.0 if tau2 > 0.0 and v == 0.0 else 0.0
         else:
@@ -220,7 +214,6 @@ def compute_engine_bots_sha256(root: Path | None = None) -> str:
 
 __all__ = [
     "benjamini_hochberg",
-    "cluster_ci95",
     "cluster_stats",
     "compute_engine_bots_sha256",
     "cvar20",

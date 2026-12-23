@@ -18,7 +18,6 @@ from engine import (
     MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     OUTCOME_DECOMPTE_FINAL,
-    OUTCOME_TRIOMPHE_SOMMEIL,
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
     PEUPLE_INSECTES,
@@ -37,7 +36,6 @@ from engine import (
     audit_invariants,
     enraciner_tuile,
     infiltre_piece,
-    list_accalmie_actions,
     list_legal_wave_actions,
     machine_piece,
     play_game,
@@ -1016,15 +1014,13 @@ def test_defi_10_registre_clause_counters() -> None:
 
     from engine import TileState
 
-    st_6r = GameState(GameConfig(peuples=("M", "H", "E", "O", "R", "I"), difficulty="NORMAL"))
+    st_6r = GameState(GameConfig(peuples=("M", "H", "E", "R", "O", "I"), difficulty="NORMAL"))
     for col, tid in zip(range(1, 7), ("#21", "#22", "#23", "#24", "#25", "#26"), strict=True):
         st_6r.tiles[tid] = TileState(tile_id=tid, status=STATUS_ACTIF, reve_col=col)
-    st_6r.tiles["#27"] = TileState(tile_id="#27", status=STATUS_A_CONSTRUIRE, occupants=[2, 1])
+    st_6r.tiles["#27"] = TileState(tile_id="#27", status=STATUS_A_CONSTRUIRE, occupants=[2, 3])
     st_6r.hands[2] -= 1
-    st_6r.hands[1] -= 1
-    from engine.core import _construct_tile
-
-    _construct_tile(st_6r, _ScriptedAgent(), "#27")
+    st_6r.hands[3] -= 1
+    run_step5b_end_of_turn_constructions(st_6r, _ScriptedAgent())
     assert st_6r.tiles["#27"].status == STATUS_EN_REPOUSSE
     assert st_6r.clause_counters["piste_reves_pleine_repousse_directe"] == 1
 
@@ -1217,6 +1213,3 @@ def test_additional_tiles_spot_checks() -> None:
     assert st_an.tiles["#09"].status == STATUS_EN_REPOUSSE
     assert st_an.clause_counters["anaconda_liberation_enracinement"] == 1
     assert audit_invariants(st_an) == []
-
-    # Vérifier la liste des actions d'Accalmie inclut #09 libérable
-    _ = (OUTCOME_TRIOMPHE_SOMMEIL, list_accalmie_actions)

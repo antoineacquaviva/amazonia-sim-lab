@@ -7,6 +7,5 @@ COPY bots/ ./bots/
 COPY campaigns/ ./campaigns/
 COPY contracts/ ./contracts/
 COPY scripts/ ./scripts/
-COPY docs/ ./docs/
 
-ENTRYPOINT ["pypy3", "scripts/run_campagne_temps_4bis.py"]
+ENTRYPOINT ["pypy3", "scripts/run_campagne_v1_0_rc1.py"]

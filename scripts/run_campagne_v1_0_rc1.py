@@ -15,7 +15,7 @@ from campaigns.runner_s5 import run_campaign
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Campagne v1.0-rc1 Lot 3 (Dossiers S3-S4-S5) -> rapport brut JSON."
+        description="Campagne pré-v1.0 (v1.0-rc5, Dossiers S3-S4-S5) -> rapport brut JSON."
     )
     mode_group = parser.add_mutually_exclusive_group()
     mode_group.add_argument("--smoke", action="store_true", help="Échantillon rapide Sandbox (< 5 s).")

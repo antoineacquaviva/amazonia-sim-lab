@@ -304,8 +304,6 @@ def _dedup_decision_choices(
 class SearchReferenceAgent:
     """Famille A : juge de paix par recherche en faisceau (Concertation) et mondes pondérés (Silence)."""
 
-    is_benchmark_bound: bool = False
-
     def __init__(
         self,
         bot_seed: int = 0,
@@ -663,21 +661,14 @@ class SearchReferenceAgent:
         )
         wave1_own = wave == 1
 
-        use_full_w2 = (wave != 1) or (
-            peuple_s == PEUPLE_OISEAUX and cfg.oiseaux_envol_probe == "INTEGRAL"
-        )
-        use_all_parcels = (not use_full_w2) and (
-            peuple_s == PEUPLE_OISEAUX and cfg.oiseaux_envol_probe == "PARCELLES"
-        )
+        use_full_w2 = wave != 1
 
         best_act: Action = ("PASSER",)
         best_sc = -1e18
         best_tk: tuple[Any, ...] = ("PASSER",)
 
-        # 1) Poses en forêt (Vague 1 : son propre rayon ou toute la table si sonde Envol)
-        forest_seats: tuple[int, ...] = (
-            cfg.universal_seats if (use_full_w2 or use_all_parcels) else (seat,)
-        )
+        # 1) Poses en forêt (Vague 1 : son propre rayon ; Vague 2 : toute la table)
+        forest_seats: tuple[int, ...] = cfg.universal_seats if use_full_w2 else (seat,)
         for rs in forest_seats:
             ray = sim.rayons[rs]
             if ray.est_rase:
@@ -1990,29 +1981,3 @@ class SearchReferenceAgent:
                 _reveal_and_apply_toucan(sim)
                 scores[idx] += (alpha / tot_alpha) * self._fast_rollout_concertation_and_5a(sim)
         return 0 if scores[0] >= scores[1] else 1
-
-
-class ProphetBenchmarkAgent(SearchReferenceAgent):
-    """Borne supérieure théorique H2_PROPHETE (non réaliste, à utiliser avec open_paravents_bound=True)."""
-
-    is_benchmark_bound: bool = True
-
-    def __init__(
-        self,
-        bot_seed: int = 0,
-        *,
-        objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
-        weights: ValueWeights = DEFAULT_WEIGHTS,
-        target_ratio: float = 0.65,
-    ) -> None:
-        super().__init__(
-            bot_seed=bot_seed,
-            n_worlds=1,
-            max_wave_cands=12,
-            beam_width=12,
-            n_next_scenarios=2,
-            partner_reasoning=2,
-            objective=objective,
-            weights=weights,
-            target_ratio=target_ratio,
-        )

@@ -28,17 +28,6 @@ UNIVERSAL_RANK: MappingProxyType[str, int] = MappingProxyType(
     {p: idx for idx, p in enumerate(UNIVERSAL_ORDER)}
 )
 
-PEUPLE_FAMILY: MappingProxyType[str, str] = MappingProxyType(
-    {
-        PEUPLE_MAMMIFERES: "ANIMALE",
-        PEUPLE_REPTILES: "ANIMALE",
-        PEUPLE_OISEAUX: "ANIMALE",
-        PEUPLE_HUMAINS: "ONIRIQUE",
-        PEUPLE_ENTITES: "ONIRIQUE",
-        PEUPLE_INSECTES: "ESSAIM",
-    }
-)
-
 PEUPLES_ANIMAUX: frozenset[str] = frozenset(
     (PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX)
 )
@@ -122,16 +111,6 @@ def _canon_cyclic(peuples: tuple[str, ...]) -> tuple[str, tuple[str, ...]]:
     return f"N{n}-{short}", best_seq
 
 
-def is_horaire_circle(peuples: tuple[str, ...]) -> bool:
-    norm = tuple(normalize_peuple(p) for p in peuples)
-    n = len(norm)
-    i_min = min(range(n), key=lambda i: UNIVERSAL_RANK[norm[i]])
-    return (
-        UNIVERSAL_RANK[norm[(i_min + 1) % n]]
-        < UNIVERSAL_RANK[norm[(i_min - 1) % n]]
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class CircleSpec:
     circle_id: int
@@ -209,9 +188,6 @@ def enumerate_394_starts() -> tuple[StartCellSpec, ...]:
     return tuple(out)
 
 
-enumerate_591_starts = enumerate_394_starts
-
-
 def enumerate_394_oriented_circles() -> tuple[OrientedCircleSpec, ...]:
     """Énumère les 394 dispositions orientées (197 paires direct/miroir)."""
     out: list[OrientedCircleSpec] = []
@@ -266,7 +242,6 @@ def enumerate_394_oriented_circles() -> tuple[OrientedCircleSpec, ...]:
 
 ALL_197_CIRCLES: tuple[CircleSpec, ...] = enumerate_197_circles()
 ALL_394_STARTS: tuple[StartCellSpec, ...] = enumerate_394_starts()
-ALL_591_STARTS: tuple[StartCellSpec, ...] = ALL_394_STARTS
 ALL_394_ORIENTED_CIRCLES: tuple[OrientedCircleSpec, ...] = (
     enumerate_394_oriented_circles()
 )

@@ -467,27 +467,15 @@ def list_legal_wave_actions(
     peuple = cfg.peuples[seat]
     actions: list[Action] = []
 
-    use_full_wave2_domain = (wave != 1) or (
-        peuple == PEUPLE_OISEAUX and cfg.oiseaux_envol_probe == "INTEGRAL"
-    )
-    use_all_parcels = (not use_full_wave2_domain) and (
-        peuple == PEUPLE_OISEAUX and cfg.oiseaux_envol_probe == "PARCELLES"
-    )
-
-    if not use_full_wave2_domain:
-        # 1) Parcelle boisée non couverte (son propre rayon, ou toute la table si sonde PARCELLES)
-        forest_seats: tuple[int, ...] = (
-            cfg.universal_seats if use_all_parcels else (seat,)
-        )
-        for r_seat in forest_seats:
-            ray = state.rayons[r_seat]
-            if ray.est_rase:
-                continue
+    if wave == 1:
+        # 1) Parcelle boisée non couverte sur son propre rayon
+        ray = state.rayons[seat]
+        if not ray.est_rase:
             for p in ray.parcelles:
                 if p.est_boisee_non_couverte:
-                    actions.append(("FORET", r_seat, p.rang, False))
+                    actions.append(("FORET", seat, p.rang, False))
                     if peuple == PEUPLE_MAMMIFERES and state.duel_en_reserve:
-                        actions.append(("FORET", r_seat, p.rang, True))
+                        actions.append(("FORET", seat, p.rang, True))
         # 2) Tuiles autorisées (frontières adjacentes + tout Rêve ACTIF) dans l'ordre canonique
         own_set = set(cfg.own_frontier_tiles(seat))
         for tid in cfg.active_tiles:
@@ -515,8 +503,7 @@ def list_legal_wave_actions(
                 ):
                     actions.append(("TUILE", tid, True))
     else:
-        # Domaine complet (Vague 2 ou sonde INTEGRAL des Oiseaux en Vague 1)
-        own_set_full = set(cfg.own_frontier_tiles(seat)) if wave == 1 else set()
+        # Domaine complet (Vague 2)
         for r_seat in cfg.universal_seats:
             ray = state.rayons[r_seat]
             if ray.est_rase:
@@ -528,18 +515,6 @@ def list_legal_wave_actions(
                         actions.append(("FORET", r_seat, p.rang, True))
         # Toute tuile éligible (A_CONSTRUIRE, Gardien volontaire ACTIF éligible, Rêve ACTIF, sanctuaire Repousse)
         for tid in cfg.active_tiles:
-            if (
-                wave == 1
-                and cfg.build_wave2_only
-                and state.tiles[tid].status == STATUS_A_CONSTRUIRE
-            ):
-                continue
-            if (
-                wave == 1
-                and state.tiles[tid].status == STATUS_EN_REPOUSSE
-                and tid not in own_set_full
-            ):
-                continue
             if state.is_tile_eligible_for_defender(tid):
                 td = CATALOG_30_TILES[tid]
                 actions.append(("TUILE", tid, False))
@@ -1095,94 +1070,6 @@ def run_step2_pose_et_revelation(
 
 
 # --- Étape 3 — Les Constructions ---
-
-
-def _construct_tile(state: GameState, agent: Agent, tile_id: str) -> bool:
-    """Construit une tuile A_CONSTRUIRE (rend ses bâtisseurs puis la passe ACTIF)."""
-    ts = state.tiles[tile_id]
-    td = CATALOG_30_TILES[tile_id]
-    if ts.status != STATUS_A_CONSTRUIRE:
-        return False
-    # 1) Rend les bâtisseurs en main (ou Mini-Tuile active sur sa frontière) et Tambour en réserve
-    for s in ts.occupants:
-        _return_pawn_from_loc(state, s, ("TUILE", tile_id))
-        state.add_phys_op(2, 1)
-    ts.occupants.clear()
-    if ts.tambour:
-        ts.tambour = False
-        state.tambour_en_reserve = True
-        state.add_phys_op(2, 1)
-
-    gov_seat = state.config.seat_of(td.gouverneur)
-    assert gov_seat is not None
-
-    if td.famille == FAMILLE_GARDIEN:
-        ts.status = STATUS_ACTIF
-        state.record_tile_built(tile_id)
-        state.add_phys_op(2, 1)
-        return True
-
-    if td.famille == FAMILLE_REVE:
-        free_cols = [c for c in range(1, TRACK_LEN + 1) if state.reve_at(c) is None]
-        if not free_cols:
-            ts.status = STATUS_EN_REPOUSSE
-            ts.reve_col = 0
-            state.inc_clause("piste_reves_pleine_repousse_directe")
-            state.record_tile_built(tile_id)
-            state.record_tile_rooted(tile_id)
-            state.add_phys_op(2, 1)
-            return True
-        if (
-            tile_id == "#28"
-            and not state.config.is_tile_neutralized("#28")
-            and len(free_cols) > 1
-        ):
-            opts = tuple(("COL", c) for c in free_cols)
-            state.add_bga_seq_pause(2, gov_seat, len(opts), "#28")
-            ch = agent.choose_option(
-                state.make_observation(gov_seat), "STEP3_SIFFLEUR_COL", "#28", opts
-            )
-            if ch not in opts:
-                raise ValueError(f"Case invalide pour #28 : {ch!r}")
-            dst_col = int(ch[1])
-            state.record_tile_activation("#28")
-        else:
-            dst_col = max(free_cols)
-        ts.status = STATUS_ACTIF
-        ts.reve_col = dst_col
-        state.record_tile_built(tile_id)
-        state.add_phys_op(2, 1)
-        return True
-
-    # FAMILLE_NID
-    f0, f1 = state.config.tile_frontier_seats(tile_id)
-    eligible: list[tuple[int, int]] = []
-    for r_seat in sorted((f0, f1), key=lambda rs: UNIVERSAL_RANK[state.config.peuples[rs]]):
-        ray = state.rayons[r_seat]
-        for p in ray.parcelles:
-            if p.est_boisee_non_couverte and p.nid_id is None:
-                eligible.append((r_seat, p.rang))
-    if not eligible:
-        ts.status = STATUS_A_CONSTRUIRE
-        state.inc_clause("nid_non_posable_faute_parcelle")
-        return False
-    if len(eligible) == 1:
-        nr, np = eligible[0]
-    else:
-        opts = tuple(("PARCELLE", r, p) for r, p in eligible)
-        state.add_bga_seq_pause(2, gov_seat, len(opts), tile_id)
-        ch = agent.choose_option(
-            state.make_observation(gov_seat), "STEP3_NID_PARCEL", tile_id, opts
-        )
-        if ch not in opts:
-            raise ValueError(f"Parcelle invalide pour {tile_id} : {ch!r}")
-        nr, np = int(ch[1]), int(ch[2])
-    ts.status = STATUS_ACTIF
-    ts.nid_pos = (nr, np)
-    state.rayons[nr].parcel(np).nid_id = tile_id
-    state.record_tile_built(tile_id)
-    state.add_phys_op(2, 1)
-    return True
 
 
 def _run_stepper_segment(

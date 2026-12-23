@@ -1,11 +1,10 @@
-"""Portique local de qualité d'amazonia-sim-lab (v1.0-rc1 consolidé S1 — 7/7 portes)."""
+"""Portique local de qualité d'amazonia-sim-lab (v1.0-rc5 — 7/7 portes)."""
 
 from __future__ import annotations
 
 import ast
 import json
 import os
-import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -21,9 +20,20 @@ FORBIDDEN_LLM_TOKENS: tuple[str, ...] = (
     "google_genai",
     "vertexai",
     "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
     "google-genai",
     "google-generativeai",
     "google-cloud-aiplatform",
+    "openai",
+    "OPENAI_API_KEY",
+    "anthropic",
+    "ANTHROPIC_API_KEY",
+    "mistralai",
+    "MISTRAL_API_KEY",
+    "cohere",
+    "COHERE_API_KEY",
+    "litellm",
+    "langchain",
 )
 
 
@@ -91,7 +101,7 @@ def verify_sealed_etape4_docs() -> None:
     )
 
 
-def verify_v1_catalog_and_studio_bundle() -> None:
+def verify_v1_catalog_and_docs() -> None:
     from engine import (
         ALL_197_CIRCLES,
         ALL_394_STARTS,
@@ -100,7 +110,6 @@ def verify_v1_catalog_and_studio_bundle() -> None:
         FRONTIER_DEFS,
         UNIVERSAL_ORDER,
     )
-    from scripts.build_studio_v9 import build_studio_bundle_js
 
     cat_path = ROOT / "contracts" / "tiles_v1_0_rc1.json"
     cat_bytes = cat_path.read_bytes()
@@ -119,41 +128,25 @@ def verify_v1_catalog_and_studio_bundle() -> None:
     if any(freq[tid] != 64 for tid in ALL_TILE_IDS):
         raise RuntimeError("Chaque tuile doit apparaître dans exactement 64 cercles")
 
-    bundle_path = ROOT / "docs" / "data" / "studio_bundle_v9.js"
-    bundle_bytes = bundle_path.read_bytes()
-    if bundle_bytes.startswith(b"\xef\xbb\xbf") or b"\r" in bundle_bytes:
-        raise RuntimeError("BOM ou CRLF interdit dans docs/data/studio_bundle_v9.js")
-    if bundle_bytes.decode("utf-8") != build_studio_bundle_js(ROOT):
-        raise RuntimeError(
-            "docs/data/studio_bundle_v9.js désynchronisé : relancez scripts/build_studio_v9.py"
-        )
-
     for rel in (
-        "AI_GUIDE.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md",
+        "README.md",
+        "USAGE.md",
+        "STATUS.md",
         "docs/HISTORIQUE_DEPUIS_V9_0.md",
-        "docs/index.html",
-        "docs/studio_v9.css",
-        "docs/studio_v9.js",
         ".github/scripts/build_ai_context.sh",
     ):
         b = (ROOT / rel).read_bytes()
         if b.startswith(b"\xef\xbb\xbf") or b"\r" in b:
             raise RuntimeError(f"BOM ou CRLF interdit dans {rel}")
-    for rel_web in ("docs/index.html", "docs/studio_v9.css", "docs/studio_v9.js"):
-        txt = (ROOT / rel_web).read_text(encoding="utf-8")
-        if "http://" in txt or "https://" in txt:
-            raise RuntimeError(f"CDN ou URL externe interdit dans {rel_web}")
-
-    node_bin = shutil.which("node")
-    if node_bin is not None:
-        subprocess.run([node_bin, "--check", str(bundle_path)], cwd=ROOT, check=True)
-        subprocess.run(
-            [node_bin, "--check", str(ROOT / "docs" / "studio_v9.js")],
-            cwd=ROOT,
-            check=True,
-        )
+    for relay in ("CLAUDE.md", "GEMINI.md"):
+        relay_txt = (ROOT / relay).read_text(encoding="utf-8")
+        if "@AGENTS.md" not in relay_txt:
+            raise RuntimeError(f"Redirection '@AGENTS.md' manquante dans {relay}")
     print(
-        "[3/7] Catalogue SSOT v1.0-rc1 (30 tuiles / 15 frontières / 197 cercles) & Bundle Studio : OK"
+        "[3/7] Catalogue SSOT v1.0-rc1 (30 tuiles / 15 frontières / 197 cercles) & Docs/Relais AGENTS.md UTF-8/LF : OK"
     )
 
 
@@ -226,14 +219,14 @@ def run_fuzzer(n_games: int = 300) -> None:
         assert st.metrics.bga_assaut_pauses == 0
         assert 1 <= res.tour_fin <= 7 and 0.0 <= res.ratio_score <= 1.0
     print(
-        f"[7/7] Fuzzer d'invariants v1.0-rc3 pas-à-pas ({n_games} parties, 3..6J, 4 archis construction, supports neutres, B3/B4) : OK"
+        f"[7/7] Fuzzer d'invariants v1.0-rc5 pas-à-pas ({n_games} parties, 3..6J, 4 archis construction, supports neutres, B3/B4) : OK"
     )
 
 
 def main() -> int:
     verify_zero_paid_llm_api()
     verify_sealed_etape4_docs()
-    verify_v1_catalog_and_studio_bundle()
+    verify_v1_catalog_and_docs()
     run_tool("[4/7] ruff", [sys.executable, "-m", "ruff", "check", "."])
     run_tool("[5/7] pyright", [sys.executable, "-m", "pyright"])
     run_tool("[6/7] pytest", [sys.executable, "-m", "pytest", "-q"])

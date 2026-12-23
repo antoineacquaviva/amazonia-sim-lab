@@ -1,4 +1,4 @@
-"""Tests de non-régression du Cœur v1.0-rc1 S1 (dotations, horloge, verbes, bots et symétrie)."""
+"""Tests de non-régression du Cœur v1.0-rc5 (dotations, horloge, verbes, bots et symétrie)."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ from engine import (
 )
 
 
-def test_setup_3_difficulties_and_initial_endowments() -> None:
+def test_setup_difficulties_and_initial_endowments() -> None:
     all_6 = (
         PEUPLE_MAMMIFERES,
         PEUPLE_REPTILES,
@@ -109,8 +109,8 @@ def test_bots_compatibility_and_mirror_rotation_invariance() -> None:
     for oc in ALL_394_ORIENTED_CIRCLES:
         by_cid.setdefault(oc.circle_id, []).append(oc)
 
-    # Tester B0 uniforme, B0 par familles, B1, B1.5, B2
-    for kind in ("B0_UNIFORME", "B0_FAMILLES", "B1_MYOPE", "B1_5_OCCASIONNEL", "B2_BONNE_MUET"):
+    # Tester B0 uniforme, B0 par familles, B1, B2, B3
+    for kind in ("B0_UNIFORME", "B0_FAMILLES", "B1_DEBUTANT", "B2_FAMILIAL", "B3_ATTENTIF"):
         c = ALL_197_CIRCLES[10]
         sc = GameScenario.generate(20261220)
         st = GameState(GameConfig(peuples=c.peuples, difficulty="NORMAL"))

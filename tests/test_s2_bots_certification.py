@@ -10,7 +10,6 @@ from bots import (
     AttentiveCoreAgent,
     HeuristicParameterizedAgent,
     MixedTeamAgent,
-    ObjectiveMode,
     PhaseSplitAgent,
     SearchReferenceAgent,
     brier_score,
@@ -1024,4 +1023,3 @@ def test_s2_10_chercheurs_de_failles_sprinteur_et_sacrificateur() -> None:
         st_t = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
         res_t = play_game(st_t, GameScenario.generate(44403), team_ag, check_invariants=True)
         assert 1 <= res_t.tour_fin <= 7
-    _ = ObjectiveMode.EQUILIBRE

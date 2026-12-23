@@ -376,19 +376,6 @@ def test_dossiers_3_reves_triomphe_chamane_et_envol() -> None:
     assert st_ch.tiles["#21"].reve_col == 2  # Inchangé
     assert st_ch.tiles["#26"].reve_col == 3  # Seul le plus à droite a glissé
 
-    # 4) Sonde oiseaux_envol_probe : NONE / PARCELLES / INTEGRAL
-    st_ev_n = GameState(GameConfig(peuples=("M", "O", "R"), difficulty="NORMAL", oiseaux_envol_probe="NONE"))
-    st_ev_p = GameState(GameConfig(peuples=("M", "O", "R"), difficulty="NORMAL", oiseaux_envol_probe="PARCELLES"))
-    st_ev_i = GameState(GameConfig(peuples=("M", "O", "R"), difficulty="NORMAL", oiseaux_envol_probe="INTEGRAL", build_wave2_only=False))
-    # #01 est sur frontière M-R (non adjacente à O=1), éligible à la construction (A_CONSTRUIRE)
-    leg_n = list_legal_wave_actions(st_ev_n, 1, wave=1)
-    leg_p = list_legal_wave_actions(st_ev_p, 1, wave=1)
-    leg_i = list_legal_wave_actions(st_ev_i, 1, wave=1)
-    assert all(a[1] == 1 for a in leg_n if a[0] == "FORET")
-    assert {a[1] for a in leg_p if a[0] == "FORET"} == {0, 1, 2}
-    assert ("TUILE", "#01", False) not in leg_p
-    assert ("TUILE", "#01", False) in leg_i
-
 
 # =====================================================================
 # Dossiers 4B, 4C & Correctif 3-0.3 — #02 Jaguar, #29 Aïeule, #07 Tapir

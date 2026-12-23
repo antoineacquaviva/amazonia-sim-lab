@@ -1,4 +1,4 @@
-"""Portique de tests S3/S4/S5 — comptabilité causale, revisable_wave2, sondes P1-P6 et déterminisme smoke."""
+"""Portique de tests S3/S4/S5 — comptabilité causale, wave2_confirm_pass, sondes P1-P6 et déterminisme smoke."""
 
 from __future__ import annotations
 

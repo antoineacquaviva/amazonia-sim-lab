@@ -144,18 +144,3 @@ def load_tiles_catalog_v1(
 
 CATALOG_30_TILES, FRONTIER_TILES, FRONTIER_DEFS = load_tiles_catalog_v1()
 ALL_TILE_IDS: tuple[str, ...] = tuple(f"#{i:02d}" for i in range(1, 31))
-VOLUNTARY_GARDIEN_IDS: frozenset[str] = frozenset(
-    tid for tid, td in CATALOG_30_TILES.items() if td.is_voluntary_gardien
-)
-REFLEX_GARDIEN_IDS: frozenset[str] = frozenset(
-    tid for tid, td in CATALOG_30_TILES.items() if td.is_reflex_gardien
-)
-GARDIEN_IDS: frozenset[str] = frozenset(
-    tid for tid, td in CATALOG_30_TILES.items() if td.famille == FAMILLE_GARDIEN
-)
-REVE_IDS: frozenset[str] = frozenset(
-    tid for tid, td in CATALOG_30_TILES.items() if td.famille == FAMILLE_REVE
-)
-NID_IDS: frozenset[str] = frozenset(
-    tid for tid, td in CATALOG_30_TILES.items() if td.famille == FAMILLE_NID
-)

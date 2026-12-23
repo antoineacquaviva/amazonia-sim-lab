@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Génère le contexte IA du dépôt en 4 fichiers Repomix V9.0, chacun < 1,2 Mo
-# et < 300 000 tokens, pour que Gemini puisse les lire en entier.
+# Génère le contexte IA du dépôt en 4 fichiers Repomix, chacun < 1,2 Mo
+# et < 300 000 tokens, pour tenir dans la fenêtre de contexte de tout agent ou modèle IA.
 #
 # - Le périmètre global (exclusions données/sorties) vient de repomix.config.json.
 # - Chaque partie restreint ce périmètre avec --include.
@@ -25,10 +25,10 @@ BASE_URL="https://github.com/${REPO}/releases/download/ai-context"
 
 # nom_de_fichier|description|motifs --include (séparés par des virgules)
 PARTS=(
-  "repo-context.txt|Guide IA, historique post-v9.0, Cœur V9, sources normatives, contrats SSOT et verify_lot|AI_GUIDE.md,README.md,GEMINI.md,USAGE.md,STATUS.md,docs/HISTORIQUE_DEPUIS_V9_0.md,docs/sources_v9/**,contracts/**,engine/**,verify_lot.py,pyproject.toml"
-  "repo-context-2-bots-tests.txt|Bots coopératifs muets et suite de tests|bots/**,tests/**"
-  "repo-context-3-campaigns-core.txt|Utilitaires statistiques et campagnes actives|campaigns/**"
-  "repo-context-4-runner-scripts-rest.txt|Scripts Studio/VM, sources Studio docs/ et fichiers restants|"
+  "repo-context.txt|Guide IA, historique post-v9.0, Cœur v1.0-rc5, sources normatives, contrat SSOT et verify_lot|AGENTS.md,CLAUDE.md,GEMINI.md,README.md,USAGE.md,STATUS.md,docs/HISTORIQUE_DEPUIS_V9_0.md,docs/sources_v9/**,contracts/**,engine/**,verify_lot.py,pyproject.toml"
+  "repo-context-2-bots-tests.txt|Bots coopératifs étanches et suite de tests|bots/**,tests/**"
+  "repo-context-3-campaigns-core.txt|Utilitaires statistiques et campagnes actives S3-S4-S5|campaigns/**"
+  "repo-context-4-runner-scripts-rest.txt|Scripts de campagne VM et fichiers restants|"
 )
 
 NAMES=()

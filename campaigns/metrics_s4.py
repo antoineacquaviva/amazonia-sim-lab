@@ -33,7 +33,6 @@ from engine.core import (
     Agent,
     apply_concertation_choice,
     init_concertation_stepper,
-    list_accalmie_actions,
     list_legal_wave_actions,
     play_game,
     query_concertation_decision,
@@ -626,7 +625,6 @@ def aggregate_rupture_lifecycle(samples: Sequence[GameSample]) -> dict[str, Any]
 
     for tid in ALL_TILE_IDS:
         fam = CATALOG_30_TILES[tid].famille
-        games_with_tid = [s for s in samples if tid in s.peuples or tid in dict(s.tile_first_invest_turn) or tid in dict(s.tile_built_turn)]
         # Nombre exact de parties où la tuile était présente sur la table
         present_games = [
             s
@@ -641,7 +639,6 @@ def aggregate_rupture_lifecycle(samples: Sequence[GameSample]) -> dict[str, Any]
                 in (1, s.n_players - 1)
             )
         ]
-        _ = games_with_tid
         n_pres = len(present_games)
         opened = 0
         same_turn = 0
@@ -1142,6 +1139,3 @@ def run_silence_anatomy_probe(
         },
         "tile_silent_footprint": silent_footprint,
     }
-
-
-_ = list_accalmie_actions

@@ -6,14 +6,13 @@ from collections.abc import Mapping
 
 from bots.agents import (
     AttentiveCoreAgent,
-    DoctrineCoreAgent,
     FamilyRandomAgent,
     HeuristicParameterizedAgent,
     MyopicCoreAgent,
     OccasionalCoreAgent,
     UniformRandomAgent,
 )
-from bots.search import ProphetBenchmarkAgent, SearchReferenceAgent
+from bots.search import SearchReferenceAgent
 from bots.valuation import DEFAULT_WEIGHTS, ObjectiveMode, ValueWeights
 from engine.assises import UNIVERSAL_RANK, normalize_peuple
 from engine.core import Action, Agent
@@ -23,37 +22,22 @@ from engine.state import GameConfig, GameState, PlayerObservation
 AGENT_KINDS: tuple[str, ...] = (
     # Bornes & aléatoires
     "B0_FORET_SANS_DEFENSE",
-    "B0_HASARD",
     "B0_UNIFORME",
     "B0_FAMILLES",
     "C1_BULLE_AVEUGLE",
     "H1_PARAVENTS_OUVERTS",
-    "B4_EXCELLENTE_OUVERT",
-    "C4_ATTENTIF_OUVERT",
-    "H2_PROPHETE",
     # Échelle réaliste
     "B1_DEBUTANT",
-    "B1_MYOPE",
     "B2_FAMILIAL",
-    "B1_5_OCCASIONNEL",
     "B3_ATTENTIF",
-    "B2_BONNE_MUET",
     "B4_EXPERT",
-    "B3_EXCELLENTE_MUET",
     "B5_QUASI_OPTIMAL",
     # Styles stratégiques & chercheurs de failles
     "STYLE_REMPART",
-    "S1_FORET_PURE",
-    "STYLE_BATISSEUR",
     "STYLE_SPRINTEUR",
-    "S2_RUSH_EVEIL",
-    "S3_RUSH_SOMMEIL",
     "STYLE_JARDINIER",
-    "S4_CROISSANCE_ESSAIM",
     "STYLE_SABOTEUR",
-    "S5_SABOTAGE_INTENSIF",
     "STYLE_CONTROLEUR",
-    "S6_CONTROLE_PIEGES_ALT",
     "STYLE_ETOUFFEUR",
     "STYLE_EGOISTE",
     "STYLE_SACRIFICATEUR",
@@ -213,9 +197,9 @@ def make_agent(
     target_ratio: float = 0.65,
     weights: ValueWeights = DEFAULT_WEIGHTS,
 ) -> Agent:
-    """Instancie un agent du panel S1/S2 par son nom canonique ou alias."""
+    """Instancie un agent du panel par son nom canonique."""
     # Bornes & aléatoires
-    if kind in ("B0_FORET_SANS_DEFENSE", "B0_HASARD", "B0_UNIFORME"):
+    if kind in ("B0_FORET_SANS_DEFENSE", "B0_UNIFORME"):
         return UniformRandomAgent(bot_seed=bot_seed)
     if kind == "B0_FAMILLES":
         return FamilyRandomAgent(bot_seed=bot_seed)
@@ -231,18 +215,7 @@ def make_agent(
             target_ratio=target_ratio,
             blind_own_draw=True,
         )
-    if kind in ("H1_PARAVENTS_OUVERTS", "B4_EXCELLENTE_OUVERT", "C4_ATTENTIF_OUVERT"):
-        if kind == "C4_ATTENTIF_OUVERT":
-            return HeuristicParameterizedAgent(
-                bot_seed=bot_seed,
-                horizon=5,
-                partner_reasoning=2,
-                temperature=0.0,
-                tile_knowledge=1.0,
-                objective=objective,
-                weights=weights,
-                target_ratio=target_ratio,
-            )
+    if kind == "H1_PARAVENTS_OUVERTS":
         return SearchReferenceAgent(
             bot_seed=bot_seed,
             n_worlds=1,
@@ -254,20 +227,13 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
         )
-    if kind == "H2_PROPHETE":
-        return ProphetBenchmarkAgent(
-            bot_seed=bot_seed,
-            objective=objective,
-            weights=weights,
-            target_ratio=target_ratio,
-        )
 
     # Échelle réaliste
-    if kind in ("B1_DEBUTANT", "B1_MYOPE"):
+    if kind == "B1_DEBUTANT":
         return MyopicCoreAgent(bot_seed=bot_seed)
-    if kind in ("B2_FAMILIAL", "B1_5_OCCASIONNEL"):
+    if kind == "B2_FAMILIAL":
         return OccasionalCoreAgent(bot_seed=bot_seed)
-    if kind in ("B3_ATTENTIF", "B2_BONNE_MUET"):
+    if kind == "B3_ATTENTIF":
         return HeuristicParameterizedAgent(
             bot_seed=bot_seed,
             horizon=5,
@@ -278,7 +244,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
         )
-    if kind in ("B4_EXPERT", "B3_EXCELLENTE_MUET"):
+    if kind == "B4_EXPERT":
         return SearchReferenceAgent(
             bot_seed=bot_seed,
             n_worlds=4,
@@ -304,7 +270,7 @@ def make_agent(
         )
 
     # Styles stratégiques & chercheurs de failles
-    if kind in ("STYLE_REMPART", "S1_FORET_PURE"):
+    if kind == "STYLE_REMPART":
         return HeuristicParameterizedAgent(
             bot_seed=bot_seed,
             horizon=4,
@@ -317,9 +283,7 @@ def make_agent(
             forbid_build=True,
             forest_bonus=20.0,
         )
-    if kind == "STYLE_BATISSEUR":
-        return DoctrineCoreAgent(bot_seed=bot_seed)
-    if kind in ("STYLE_SPRINTEUR", "S2_RUSH_EVEIL", "S3_RUSH_SOMMEIL"):
+    if kind == "STYLE_SPRINTEUR":
         return HeuristicParameterizedAgent(
             bot_seed=bot_seed,
             horizon=6,
@@ -332,7 +296,7 @@ def make_agent(
             sprint_mode=True,
             tile_build_bonus=24.0,
         )
-    if kind in ("STYLE_JARDINIER", "S4_CROISSANCE_ESSAIM"):
+    if kind == "STYLE_JARDINIER":
         return HeuristicParameterizedAgent(
             bot_seed=bot_seed,
             horizon=5,
@@ -344,7 +308,7 @@ def make_agent(
             target_ratio=target_ratio,
             jardinier_bonus=20.0,
         )
-    if kind in ("STYLE_SABOTEUR", "S5_SABOTAGE_INTENSIF"):
+    if kind == "STYLE_SABOTEUR":
         return HeuristicParameterizedAgent(
             bot_seed=bot_seed,
             horizon=5,
@@ -356,7 +320,7 @@ def make_agent(
             target_ratio=target_ratio,
             sabotage_bonus=20.0,
         )
-    if kind in ("STYLE_CONTROLEUR", "S6_CONTROLE_PIEGES_ALT"):
+    if kind == "STYLE_CONTROLEUR":
         return HeuristicParameterizedAgent(
             bot_seed=bot_seed,
             horizon=5,
@@ -421,12 +385,7 @@ def make_game_setup(
 ) -> tuple[GameState, Agent]:
     """Crée (GameState, Agent) en activant automatiquement les drapeaux des bornes spéciales."""
     no_def = kind == "B0_FORET_SANS_DEFENSE"
-    open_parav = kind in (
-        "H1_PARAVENTS_OUVERTS",
-        "B4_EXCELLENTE_OUVERT",
-        "C4_ATTENTIF_OUVERT",
-        "H2_PROPHETE",
-    )
+    open_parav = kind == "H1_PARAVENTS_OUVERTS"
     cfg = GameConfig(
         peuples=circle_peuples,
         difficulty=difficulty,

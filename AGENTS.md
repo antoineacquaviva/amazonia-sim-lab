@@ -1,0 +1,68 @@
+# AGENTS.md — Guide universel des agents IA (`amazonia-sim-lab`)
+
+> **Source d'autorité unique pour tous les agents IA** (OpenAI Codex, Claude Code, Antigravity, Gemini CLI, Cursor, GitHub Copilot, Windsurf, Cline, Aider…). Ce fichier remplace `AI_GUIDE.md` et `GEMINI.md` (conservé avec `CLAUDE.md` comme simple relais `@AGENTS.md`). Il évite toute exploration coûteuse du dépôt et fixe les invariants vers la **v1.0** d'*Amazonia : Dernier Rempart*.
+
+## 1. Sources d'autorité & intangibilité
+
+1. **Documents normatifs scellés (Étape 4 — intangibles) :**
+   - `docs/sources_v9/livret_regles_coeur.md` (Livret humain)
+   - `docs/sources_v9/contrat_moteur_coeur.md` (Contrat moteur formel)
+   - **Règle absolue :** ne jamais les modifier (`git diff -- docs/sources_v9/` doit toujours rester vide).
+2. **Catalogue canonique (SSOT) :** `contracts/tiles_v1_0_rc1.json` — **30 tuiles** (`#01`..`#30`), **15 frontières** et ordre universel (`MAMMIFERES`, `REPTILES`, `OISEAUX`, `HUMAINS`, `ENTITES`, `INSECTES`).
+3. **Historique synthétique post-v9.0 :** `docs/HISTORIQUE_DEPUIS_V9_0.md` (archives Git : `origin/archive/socle-v9-0`, `origin/archive/etape3-sim-v92`, `origin/archive/etape4-tir-controle`, `archive-pre-v1-menage`).
+4. **État courant & commande VM :** `STATUS.md`.
+
+## 2. Architecture en 3 niveaux & État actif du Cœur (`v1.0-rc5`)
+
+Le projet sépare et synchronise trois couches sur l'ensemble du jeu :
+- **Niveau 1 — Contrat moteur pur :** lois d'état, règles du Cœur, effets des 30 tuiles et équilibre mathématique (`engine/`, `contracts/tiles_v1_0_rc1.json`).
+- **Niveau 2 — Procédure physique & BGA :** ergonomie matérielle sur table, fenêtres simultanées et automatismes à zéro clic sur *Board Game Arena* (compteurs de gestes et d'arrêts BGA dans `engine/`).
+- **Niveau 3 — Formulation éditoriale :** Livret de règles humain et textes des 30 Grandes Cartes Joueur (`docs/sources_v9/` et textes du catalogue).
+
+> **État actif du Cœur par défaut (`GameConfig` — `v1.0-rc5`) :**
+> - Le **Duo de construction** (`build_wave2_only=True`, `build_end_of_turn=True`) et l'**ordre automatique par numéro croissant** (`auto_order_same_player=True`) sont activés par défaut ; en fin de Tour 7, tout Enracinement de formalité utile s'exécute automatiquement à 0 pause BGA.
+> - Les deux fins anticipées actives aux Tours 1 à 6 (`disable_triomphe=False` sur `GameConfig` et dans `campaigns/runner_s5.py` avec `continue_after_triomphe=True`) sont *La Veillée des Racines* (Veilleurs sur sanctuaires `Gardien`/`Nid` `EN_REPOUSSE` à cartouche unique, hors Mini-Tuile du Tapir) et *Le Sommeil du Patron* (`patron_ray is not None` et Rêves devant la Nuit `> nb_percees`). Tout arrêt anticipé applique le **Décompte final avec Repousse** (`build_triomphe_result` délègue à `compute_final_scoring`).
+> - **Points d'entrée CRN (tirages couplés) :** condition d'arrêt dans `check_triomphe_outcome(state)` (`engine/regles.py`), catalogue/effets dans `contracts/tiles_v1_0_rc1.json` + `engine/core.py`, et exécution appariée via `simulate_game_sample` (`campaigns/metrics_s3.py`) — sans jamais introduire d'identifiant `#\d\d` dans `bots/`.
+
+## 3. Garde-fous techniques & invariants bloquants
+
+Tous les garde-fous ci-dessous sont vérifiés automatiquement par `verify_lot.py` et `pytest` :
+
+1. **100 % bibliothèque standard Python :** `dependencies = []` dans `pyproject.toml`. Le code de simulation (`engine/`, `bots/`, `campaigns/`) doit rester compatible **CPython 3.12+** (dev/tests) et **PyPy 3.11** (VM de campagne). Zéro dépendance externe C/NumPy.
+2. **Zéro SDK / API LLM payante :** aucun import, SDK ou variable d'environnement d'API LLM (Google/Gemini, OpenAI, Anthropic, Mistral, Cohere, LiteLLM, LangChain…) dans le code, et zéro commentaire `# AUDIT` résiduel.
+3. **Étanchéité stricte `bots/` vs `engine/` :**
+   - Un `Agent` ne reçoit **jamais** `GameState` ni `GameScenario` — uniquement `PlayerObservation` immuable et le tuple d'actions légales. L'Étape `4.B` (Assaut) est 100 % automatique (`bga_assaut_pauses == 0`, sans paramètre `agent`).
+   - **Zéro identifiant de tuile dans `bots/` :** un contrôle AST bloque toute constante chaîne contenant `#\d\d` dans `bots/*.py`. Les bots raisonnent exclusivement sur les propriétés génériques du catalogue et de `PlayerObservation`.
+   - **Invariance chirale et rotationnelle stricte (`0.000`) :** résultats identiques sur cercle direct, cercle miroir et toute rotation à graines appariées (`BotRng` à flux indépendants par Peuple, clés de départage canoniques via `UNIVERSAL_RANK`, jamais par indice de siège brut `seat`).
+4. **Déterminisme CRN & multiprocessing :** aléa moteur `GameScenario` (SplitMix64 64 bits pur Python, identique bit-à-bit entre CPython et PyPy) séparé de `BotRng` ; réduction de campagne déterministe quel que soit `--workers`.
+5. **Hygiène du code & encodage :** encodage **UTF-8 sans BOM** et fins de ligne **LF (`\n`)** partout ; aucun code mort ni bloc `_ = (...)` masquant des imports inutilisés.
+
+## 4. Gouvernance, sobriété de jetons & table de routage
+
+1. **Rôle de l'agent codeur = uniquement le « Comment » :** les décisions de game design (*Quoi & Pourquoi*) sont intégralement tranchées en amont avec l'auteur. Implémente exactement la spécification demandée sans inventer de règles ni de variantes non demandées.
+2. **Zéro campagne massive en local / sandbox :** ne lance **jamais** `--agile` ni `--full` hors de la VM externe `amazonia-vm` (PyPy 3.11). En local, utilise uniquement `--smoke` (`< 5 s`, sortie dans `.tmp_runs/`).
+3. **Interdiction de lecture inutile :** ne lis jamais en entier les gros fichiers JSON de résultats générés sous `data/` ou `.tmp_runs/` dans la fenêtre de contexte ; inspecte uniquement le script Python qui les génère ou les 30 premières lignes.
+
+| Mission demandée | Fichiers à lire en priorité | Fichiers à IGNORER systématiquement |
+| :--- | :--- | :--- |
+| **Comprendre l'état actuel du jeu** | `AGENTS.md`, `STATUS.md`, `docs/HISTORIQUE_DEPUIS_V9_0.md`, `docs/sources_v9/` | `data/`, `.tmp_runs/` |
+| **Modifier une règle du Cœur (Niveau 1/2)** | `engine/` (état, résolution d'un tour, invariants), `tests/`, `verify_lot.py` | `data/`, `.tmp_runs/` |
+| **Modifier une ou plusieurs des 30 Tuiles** | `contracts/tiles_v1_0_rc1.json`, handlers d'effets dans `engine/`, réflexes génériques dans `bots/` | `data/`, `.tmp_runs/` |
+| **Faire évoluer les joueurs simulés / métriques** | `bots/`, capteurs dans `engine/`, modules de campagne actifs dans `campaigns/` | `data/`, `.tmp_runs/` |
+
+## 5. Protocole de validation obligatoire avant tout commit
+
+```bash
+uv run ruff check .
+uv run pyright
+uv run pytest -q
+uv run python verify_lot.py
+```
+
+Si `campaigns/` ou `scripts/` a été modifié, exécute également le smoke test :
+
+```bash
+uv run python scripts/run_campagne_v1_0_rc1.py --smoke --workers 2
+```
+
+**Critères de validation :** `verify_lot.py : 7/7 PORTES 100% VERT` et `git diff -- docs/sources_v9/` strictement vide.

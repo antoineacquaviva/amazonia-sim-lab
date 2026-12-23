@@ -15,8 +15,6 @@ from engine.assises import (
     PEUPLE_INSECTES,
     PEUPLE_MAMMIFERES,
     PEUPLE_REPTILES,
-    PEUPLES_ANIMAUX,
-    PEUPLES_ONIRIQUES,
     UNIVERSAL_RANK,
     active_tiles_for_circle,
     normalize_peuple,
@@ -143,8 +141,6 @@ class GameConfig:
     open_paravents_bound: bool = False
     track_metrics: bool = True
     wave2_confirm_pass: bool = True
-    oiseaux_envol_probe: str = "NONE"
-    triomphe_family_rays_only: bool = False
     forbid_infiltrer: bool = False
     undifferentiated_machines_probe: bool = False
     disable_triomphe: bool = False
@@ -186,10 +182,6 @@ class GameConfig:
             )
         if len(self.chiffres_graves) != 5 or any(c < 1 for c in self.chiffres_graves):
             raise ValueError(f"chiffres_graves invalide : {self.chiffres_graves!r}")
-        if self.oiseaux_envol_probe not in ("NONE", "PARCELLES", "INTEGRAL"):
-            raise ValueError(
-                f"oiseaux_envol_probe invalide : {self.oiseaux_envol_probe!r}"
-            )
         if isinstance(self.neutralized_tiles, (str, bytes)):
             raise TypeError(
                 f"neutralized_tiles doit être une collection d'IDs, reçu {self.neutralized_tiles!r}"
@@ -319,10 +311,6 @@ class GameConfig:
 
     def seat_of(self, peuple: str) -> int | None:
         return self._seat_by_key.get(peuple)
-
-    def neighbor_seats(self, seat: int) -> tuple[int, int]:
-        n = len(self.peuples)
-        return ((seat - 1) % n, (seat + 1) % n)
 
     def tile_frontier_seats(self, tile_id: str) -> tuple[int, int]:
         res = self._tile_frontier_seats.get(tile_id)
@@ -792,9 +780,6 @@ class PlayerObservation:
     own_extra_wave1_pawn: bool = False
     wave2_locked_seats: tuple[int, ...] = ()
 
-    def rayon(self, seat: int) -> RayonObs:
-        return self.rayons[seat]
-
     def tile(self, tile_id: str) -> TileObs:
         for t in self.tiles:
             if t.tile_id == tile_id:
@@ -1060,13 +1045,6 @@ class GameState:
     def machine_of(self, seat: int, mtype: str) -> MachineState:
         return self.rayons[seat].machine(mtype)
 
-    def find_duel_pos(self) -> tuple[int, int] | None:
-        for r in self.rayons:
-            for p in r.parcelles:
-                if p.duel:
-                    return (r.seat, p.rang)
-        return None
-
     def make_observations_for_seats(
         self, seats: Sequence[int]
     ) -> dict[int, PlayerObservation]:
@@ -1194,7 +1172,7 @@ class GameState:
                 parav_open
                 or open_bound
                 or (
-                    tisseur and (peuple_s == PEUPLE_ENTITES or peuple_s == PEUPLE_INSECTES)
+                    tisseur and peuple_s in (PEUPLE_ENTITES, PEUPLE_INSECTES)
                 )
             ):
                 public_draw_obs.append(full_obs)
@@ -1936,5 +1914,4 @@ def audit_invariants(state: GameState) -> list[str]:
             f"Conservation Insectes violée : {insectes_cnt} != {cfg._expected_insectes}"
         )
 
-    _ = (PEUPLES_ANIMAUX, PEUPLES_ONIRIQUES)
     return errs

@@ -45,10 +45,6 @@
       "**/traces/**",
       "**/rapports/**",
       "**/exports_ia/**",
-      "**/studio_metrics*.json",
-      "docs/data/**",
-      "**/studio_bundle*.js",
-      "**/studio_bundle*.json",
       "**/__pycache__/**",
       "**/.pytest_cache/**",
       "**/.ruff_cache/**",
@@ -56,9 +52,7 @@
       "**/.tmp_runs/**",
       "repo-context*.txt",
       "ai-context-files.txt",
-      "**/reference_trajectories*.json",
-      "docs/panel_canon_v9_0.md",
-      "data/spec_bundle_v9_0.json"
+      "**/reference_trajectories*.json"
     ]
   }
 }

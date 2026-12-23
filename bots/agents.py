@@ -11,12 +11,10 @@ from bots.valuation import (
     DEFAULT_WEIGHTS,
     ObjectiveMode,
     ValueWeights,
-    evaluate_post_turn_state,
     evaluate_state,
 )
 from engine.assises import (
     PEUPLE_HUMAINS,
-    PEUPLE_MAMMIFERES,
     UNIVERSAL_RANK,
 )
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
@@ -24,13 +22,11 @@ from engine.core import (
     Action,
     apply_accalmie_action,
     apply_concertation_choice,
-    query_concertation_decision,
     reconstruct_open_state,
-    resolve_wave_simultaneous,
     run_step4a_engagement,
     run_step4b_assaut,
 )
-from engine.regles import check_triomphe_outcome, compute_final_scoring
+from engine.regles import check_triomphe_outcome
 from engine.rng import (
     MACHINE_ABATTEUSE,
     PIECE_KIND_MACHINE,
@@ -41,7 +37,6 @@ from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
-    GameState,
     PlayerObservation,
     RayonObs,
     TileObs,
@@ -1651,7 +1646,7 @@ class HeuristicParameterizedAgent:
 
 
 class AttentiveCoreAgent(HeuristicParameterizedAgent):
-    """Profil attentif de référence (B3_ATTENTIF, Famille B, 100 % rétrocompatible S1)."""
+    """Profil attentif de référence (B3_ATTENTIF, Famille B)."""
 
     def __init__(self, bot_seed: int = 0) -> None:
         super().__init__(
@@ -1664,7 +1659,7 @@ class AttentiveCoreAgent(HeuristicParameterizedAgent):
 
 
 class MyopicCoreAgent(HeuristicParameterizedAgent):
-    """Profil débutant / myope (B1_DEBUTANT / B1_MYOPE)."""
+    """Profil débutant / myope (B1_DEBUTANT)."""
 
     def __init__(self, bot_seed: int = 0) -> None:
         super().__init__(
@@ -1678,7 +1673,7 @@ class MyopicCoreAgent(HeuristicParameterizedAgent):
 
 
 class OccasionalCoreAgent(HeuristicParameterizedAgent):
-    """Profil familial (B2_FAMILIAL / B1_5_OCCASIONNEL)."""
+    """Profil familial (B2_FAMILIAL)."""
 
     def __init__(self, bot_seed: int = 0) -> None:
         super().__init__(
@@ -1688,36 +1683,3 @@ class OccasionalCoreAgent(HeuristicParameterizedAgent):
             temperature=1.2,
             tile_knowledge=0.6,
         )
-
-
-class DoctrineCoreAgent(HeuristicParameterizedAgent):
-    """Profil orienté construction / Enracinement."""
-
-    def __init__(self, bot_seed: int = 0) -> None:
-        super().__init__(
-            bot_seed=bot_seed,
-            horizon=5,
-            partner_reasoning=2,
-            temperature=0.0,
-            tile_knowledge=1.0,
-            tile_build_bonus=14.0,
-        )
-
-
-class ExpertRolloutCoreAgent(AttentiveCoreAgent):
-    """Compatibilité interface S1 (redirigé vers B4_EXPERT via panel.make_agent)."""
-
-    def __init__(self, bot_seed: int = 0, n_samples: int = 1) -> None:
-        super().__init__(bot_seed=bot_seed)
-        self.n_samples = n_samples
-
-
-_ = (
-    PEUPLE_MAMMIFERES,
-    STATUS_A_CONSTRUIRE,
-    GameState,
-    compute_final_scoring,
-    evaluate_post_turn_state,
-    query_concertation_decision,
-    resolve_wave_simultaneous,
-)

@@ -1,11 +1,9 @@
-"""Agents simulés étanches v1.0-rc1 S1/S2 (100 % stdlib PyPy/CPython, zéro code par tuile)."""
+"""Agents simulés étanches v1.0-rc5 (100 % stdlib PyPy/CPython, zéro code par tuile)."""
 
 from __future__ import annotations
 
 from bots.agents import (
     AttentiveCoreAgent,
-    DoctrineCoreAgent,
-    ExpertRolloutCoreAgent,
     FamilyRandomAgent,
     HeuristicParameterizedAgent,
     MyopicCoreAgent,
@@ -30,12 +28,11 @@ from bots.panel import (
     make_shapley_coalition_team,
     make_weak_link_team,
 )
-from bots.search import ProphetBenchmarkAgent, SearchReferenceAgent
+from bots.search import SearchReferenceAgent
 from bots.valuation import (
     DEFAULT_WEIGHTS,
     ObjectiveMode,
     ValueWeights,
-    evaluate_post_turn_state,
     evaluate_state,
 )
 
@@ -43,8 +40,6 @@ __all__ = (
     "AGENT_KINDS",
     "DEFAULT_WEIGHTS",
     "AttentiveCoreAgent",
-    "DoctrineCoreAgent",
-    "ExpertRolloutCoreAgent",
     "FamilyRandomAgent",
     "HeuristicParameterizedAgent",
     "MixedTeamAgent",
@@ -52,14 +47,12 @@ __all__ = (
     "ObjectiveMode",
     "OccasionalCoreAgent",
     "PhaseSplitAgent",
-    "ProphetBenchmarkAgent",
     "SearchReferenceAgent",
     "UniformRandomAgent",
     "ValueWeights",
     "brier_score",
     "compute_wave2_confirm_assignments",
     "deduce_unseen_pieces",
-    "evaluate_post_turn_state",
     "evaluate_state",
     "make_agent",
     "make_cross_play_team",

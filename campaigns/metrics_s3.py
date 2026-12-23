@@ -19,31 +19,18 @@ from campaigns.stats import (
 )
 from engine.assises import (
     DIFFICULTIES,
-    PEUPLE_ENTITES,
-    PEUPLE_HUMAINS,
-    PEUPLE_INSECTES,
-    PEUPLE_MAMMIFERES,
-    PEUPLE_OISEAUX,
-    PEUPLE_REPTILES,
     UNIVERSAL_ORDER,
     CircleSpec,
 )
 from engine.catalog import (
     ALL_TILE_IDS,
     CATALOG_30_TILES,
-    FAMILLE_REVE,
     FRONTIER_DEFS,
 )
 from engine.core import (
     Action,
     Agent,
     _return_pawn_from_loc,
-    apply_accalmie_action,
-    apply_concertation_choice,
-    init_concertation_stepper,
-    list_accalmie_actions,
-    query_concertation_decision,
-    reconstruct_open_state,
     run_step1_ecoute,
     run_step2_pose_et_revelation,
     run_step3_constructions,
@@ -54,7 +41,6 @@ from engine.core import (
 )
 from engine.core import play_game as _engine_play_game
 from engine.rng import (
-    MACHINE_ABATTEUSE,
     MACHINE_TYPES,
     BagPiece,
     GameScenario,
@@ -65,8 +51,6 @@ from engine.state import (
     OUTCOME_TRIOMPHE_EVEIL,
     OUTCOME_TRIOMPHE_SOMMEIL,
     STATUS_A_CONSTRUIRE,
-    STATUS_ACTIF,
-    STATUS_EN_REPOUSSE,
     TRACK_LEN,
     TRIOMPHE_OUTCOMES,
     GameConfig,
@@ -106,10 +90,6 @@ def _round_ci(mean: float, se: float, lo: float, hi: float, p_val: float) -> dic
         "ci95_high": _r4(hi),
         "p_value": _r4(p_val),
     }
-
-
-def _dict_delta_int(d: Mapping[str, int]) -> dict[str, int]:
-    return {k: int(v) for k, v in d.items() if v != 0}
 
 
 @dataclass(frozen=True, slots=True)
@@ -363,8 +343,6 @@ def simulate_game_sample(
     start_bulldozer_override: int | None = None,
     start_abatteuse_override: int | None = None,
     wave2_confirm_pass: bool = True,
-    oiseaux_envol_probe: str = "NONE",
-    triomphe_family_rays_only: bool = False,
     forbid_infiltrer: bool = False,
     undifferentiated_machines_probe: bool = False,
     disable_triomphe: bool = False,
@@ -382,8 +360,6 @@ def simulate_game_sample(
         start_bulldozer_override=start_bulldozer_override,
         start_abatteuse_override=start_abatteuse_override,
         wave2_confirm_pass=wave2_confirm_pass,
-        oiseaux_envol_probe=oiseaux_envol_probe,
-        triomphe_family_rays_only=triomphe_family_rays_only,
         forbid_infiltrer=forbid_infiltrer,
         undifferentiated_machines_probe=undifferentiated_machines_probe,
         disable_triomphe=disable_triomphe,
@@ -1500,28 +1476,3 @@ def aggregate_frontier_matrices(
             "synergy_p_raw": _r4(psyn),
         }
     return out
-
-
-_ = (
-    PEUPLE_ENTITES,
-    PEUPLE_HUMAINS,
-    PEUPLE_INSECTES,
-    PEUPLE_MAMMIFERES,
-    PEUPLE_OISEAUX,
-    PEUPLE_REPTILES,
-    FAMILLE_REVE,
-    STATUS_A_CONSTRUIRE,
-    STATUS_ACTIF,
-    STATUS_EN_REPOUSSE,
-    apply_accalmie_action,
-    apply_concertation_choice,
-    init_concertation_stepper,
-    list_accalmie_actions,
-    machine_piece,
-    query_concertation_decision,
-    reconstruct_open_state,
-    run_step2_pose_et_revelation,
-    run_step3_constructions,
-    _dict_delta_int,
-    MACHINE_ABATTEUSE,
-)
