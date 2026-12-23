@@ -6,6 +6,7 @@ Exemples :
     labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B4_EXPERT
     labo.py tuile "#17"
     labo.py examen --bots B3_ATTENTIF
+    labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT --positions 24
     labo.py options
 """
 
@@ -178,8 +179,46 @@ def build_parser() -> argparse.ArgumentParser:
     p_exam.add_argument("--json", action="store_true", help="Affiche l'état des lieux complet en JSON.")
     p_exam.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_epr = subs.add_parser(
+        "epreuve", help="Épreuve de la première pose : quelle pose rapporte le plus, et le bot la choisit-il ?"
+    )
+    p_epr.add_argument("--candidats", default="B3_ATTENTIF", help="Bots interrogés, séparés par des virgules.")
+    p_epr.add_argument("--suite", default="B3_ATTENTIF", help="Bot qui joue la suite de la partie.")
+    p_epr.add_argument("--tuiles", default="toutes", help="« toutes », ou des identifiants séparés par des virgules.")
+    p_epr.add_argument("--positions", type=int, default=24, help="Positions de jeu étudiées.")
+    p_epr.add_argument("--mondes", type=int, default=12, help="Tirages cachés rejoués par cas (nombre pair).")
+    p_epr.add_argument("--max-essais", type=int, default=6000, help="Tirages essayés par position pour retrouver la vue du joueur.")
+    p_epr.add_argument("--tours", default="2,3,4,5,6,7", help="Tours étudiés, séparés par des virgules.")
+    p_epr.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes.")
+    p_epr.add_argument("--workers", type=int, default=2)
+    p_epr.add_argument("--graine", type=int, default=20261223)
+    p_epr.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_epr.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_epr.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
     return parser
+
+
+def _run_epreuve(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.competence import epreuve_premiere_pose, render_epreuve
+
+    result = epreuve_premiere_pose(
+        candidats=[b.strip() for b in args.candidats.split(",") if b.strip()],
+        suite=args.suite,
+        tuiles=[] if args.tuiles == "toutes" else [t.strip() for t in args.tuiles.split(",") if t.strip()],
+        positions=args.positions,
+        mondes=args.mondes,
+        max_essais=args.max_essais,
+        tours=[int(t) for t in args.tours.split(",") if t.strip()],
+        budget_s=args.budget_s,
+        workers=args.workers,
+        base_seed=args.graine,
+    )
+    _emit(args, result, render_epreuve(result))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -191,6 +230,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.commande == "examen":
             return _run_examen(args)
+        if args.commande == "epreuve":
+            return _run_epreuve(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())

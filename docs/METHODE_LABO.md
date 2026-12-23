@@ -39,6 +39,9 @@ uv run python scripts/labo.py tuile "#17" --robuste
 # État des lieux des 30 tuiles pour un bot : bâtie ou non, et valeur du pouvoir (38 s pour B3 ; B4 en tir à la demande, 10 min)
 uv run python scripts/labo.py examen --bots B3_ATTENTIF
 
+# Épreuve de la première pose : quelle pose rapporte le plus, et le bot la choisit-il ?
+uv run python scripts/labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT --positions 24
+
 # Deux niveaux de joueurs sur le même jeu
 uv run python scripts/labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B4_EXPERT
 ```
