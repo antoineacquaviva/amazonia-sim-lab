@@ -40,7 +40,7 @@ Tous les garde-fous ci-dessous sont vérifiés automatiquement par `verify_lot.p
 ## 4. Gouvernance, sobriété de jetons & table de routage
 
 1. **Rôle de l'agent codeur = uniquement le « Comment » :** les décisions de game design (*Quoi & Pourquoi*) sont intégralement tranchées en amont avec l'auteur. Implémente exactement la spécification demandée sans inventer de règles ni de variantes non demandées.
-2. **Zéro campagne massive en local / sandbox :** ne lance **jamais** `--agile` ni `--full` hors de la VM externe `amazonia-vm` (PyPy 3.11). En local, utilise uniquement `--smoke` (`< 5 s`, sortie dans `.tmp_runs/`).
+2. **Zéro campagne massive en local / sandbox :** ne lance **jamais** `--agile` ni `--full` hors de la VM externe `amazonia-vm` (PyPy 3.11). Pour les campagnes en local, utilise uniquement `--smoke` (`< 5 s`, sortie dans `.tmp_runs/`).
 3. **Interdiction de lecture inutile :** ne lis jamais en entier les gros fichiers JSON de résultats générés sous `data/` ou `.tmp_runs/` dans la fenêtre de contexte ; inspecte uniquement le script Python qui les génère ou les 30 premières lignes.
 
 | Mission demandée | Fichiers à lire en priorité | Fichiers à IGNORER systématiquement |
@@ -49,6 +49,14 @@ Tous les garde-fous ci-dessous sont vérifiés automatiquement par `verify_lot.p
 | **Modifier une règle du Cœur (Niveau 1/2)** | `engine/` (état, résolution d'un tour, invariants), `tests/`, `verify_lot.py` | `data/`, `.tmp_runs/` |
 | **Modifier une ou plusieurs des 30 Tuiles** | `contracts/tiles_v1_0_rc1.json`, handlers d'effets dans `engine/`, réflexes génériques dans `bots/` | `data/`, `.tmp_runs/` |
 | **Faire évoluer les joueurs simulés / métriques** | `bots/`, capteurs dans `engine/`, modules de campagne actifs dans `campaigns/` | `data/`, `.tmp_runs/` |
+
+### Conseils de conception
+
+Pour une question sur Amazonia, suivre le protocole de la section 4 de `USAGE.md`.
+Les modes `--study` et `--replay` permettent de petits essais locaux appariés.
+Ils ne modifient aucune règle de référence. Réserver les campagnes de masse à la VM.
+Communiquer les résultats compacts et les limites, sans charger le rapport complet.
+Séparer les décisions de conception des corrections du simulateur.
 
 ## 5. Protocole de validation obligatoire avant tout commit
 

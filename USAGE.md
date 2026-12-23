@@ -21,3 +21,45 @@ Sur `amazonia-vm` sous PyPy 3.11 (rapport brut JSON sous `data/digests/`) :
 ./scripts/run_campagne_v1_0_rc1_vm.sh --agile --workers 8
 ./scripts/run_campagne_v1_0_rc1_vm.sh --full --workers 8
 ```
+
+## 4. Une question de conception dans ChatGPT
+
+À la racine du dépôt, un essai ciblé utilise uniquement la bibliothèque standard.
+Aucun abonnement ou jeton d’API supplémentaire n’est requis par les parties.
+
+```bash
+python3 scripts/run_campagne_v1_0_rc1.py --study confirmation --circle N4-MROH --bot B3 --pairs 4 --seed 100000
+python3 scripts/run_campagne_v1_0_rc1.py --study tuile --circle N4-MROH --tile 21 --difficulty DIFFICILE
+```
+
+| Question | Valeur de `--study` | Variante comparée au jeu de référence |
+|---|---|---|
+| Que change le droit de réviser sa seconde pose ? | `confirmation` | Aucune confirmation |
+| Combien vaut la possibilité d’infiltrer ? | `infiltration` | Infiltration interdite |
+| Que change la possibilité du triomphe ? | `triomphe` | Triomphe désactivé |
+| Que change la distinction des machines ? | `machines` | Machines indifférenciées |
+| Que vaut le texte d’une tuile offerte ? | `tuile` | Support conservé avec texte neutralisé, numéro via `--tile` |
+
+### Protocole de conseil
+
+1. Si la question se résout par les règles, consulter la [référence rc5](docs/REFERENCE_RC5.md).
+   Pour une hypothèse mesurable, dire quelle comparaison pourrait modifier le conseil.
+   Conserver les règles de référence. Isoler tout arbitrage d’auteur dans un changement dédié.
+2. Choisir un cercle canonique adapté, le niveau et la difficulté. Commencer avec quatre
+   paires B3 à hasard commun. Le lanceur permet de 1 à 32 paires par essai court.
+   L'appel identique réutilise le cache local dans `.tmp_runs/studies/`.
+3. Lire uniquement la synthèse. Les écarts valent **variante moins référence**.
+   `official_score_pt` mesure le score avec Repousse à l’arrêt officiel, `t7_score_pt`
+   la poursuite au tour 7. Les intervalles inconnus valent `null`. Les compteurs de
+   constructions, révisions et collisions sont des totaux sur les parties prolongées.
+   Les pauses par tour concernent le parcours officiel. Les deux horizons peuvent différer.
+4. Si nécessaire, reprendre la valeur `replay` dans `--replay IDENTIFIANT` pour recalculer
+   sans lecture du cache ou ajouter `--case 2` pour rejouer uniquement la deuxième paire.
+   Les identifiants incluent le protocole, les paramètres et une empreinte du moteur, des
+   bots, du catalogue, des campagnes, du lanceur et du Python utilisé. Garder la révision
+   Git avec l’identifiant. Le cache peut disparaître entre deux espaces de travail.
+5. Pour une conclusion sensible, fixer la marge et la taille de confirmation avant
+   l’essai sur des graines disjointes. Vérifier plusieurs cercles, difficultés et B4.
+   Réserver B5 aux désaccords. Rapporter effet, incertitude, limites et exemple rejouable.
+   Une petite expérience peut réfuter une affirmation universelle. Elle ne démontre
+   pas l’équilibre global ni la qualité ressentie à table.
