@@ -94,7 +94,7 @@ Un relecteur sans lien avec l'écriture du lot a trouvé cinq défauts important
 
 ### Limites connues du labo
 
-- Le labo dit ce que des bots font d'une règle. B3 joue peu les Gardiens et ne réagit pas au barème de Repousse ; B4 planifie comme si les joueurs se concertaient (lot 3).
+- Le labo dit ce que des bots font d'une règle. B3 ne réagit pas au barème de Repousse ; B4 planifie comme si les joueurs se concertaient (lot 3). Avant le recalage du 23 déc., B3 jouait peu les tuiles : les constats antérieurs tirés de B3 sont à refaire.
 - Sous une piste ou des Tactiques modifiées, les bots gardent une préférence d'ordre entre Tactiques écrite pour le jeu par défaut (lot 3).
 - B4 joue 2,4 parties par seconde et par cœur. En 180 s sur deux cœurs, une cellule B4 seule atteint environ ± 1 arbre (192 paires), et ± 1,5 arbre quand `--robuste` partage le temps entre trois cellules B4. Les écarts plus fins demandent la VM.
 - Les cellules d'une même commande jouent les mêmes tables et les mêmes tirages, et les deux familles de bots partagent une partie de leur évaluation. Six cellules d'accord ne valent pas six preuves indépendantes. Aucune correction n'est appliquée pour le nombre de cellules : sur six cellules sans effet réel, une fausse alerte reste possible jusqu'à une fois sur quatre.
@@ -173,6 +173,8 @@ L'auteur veut deux versions complètes des bots, une par branche, pour que la fu
 - **Positions.** Par défaut elles viennent du bot témoin bâtisseur : identiques sur toute branche qui joue le même jeu, mais peu réalistes. `--positions-par` les fait produire par un bot du panel.
 - **Limites.** Seule la 1re pose est jugée (la 2e pose et la construction des tuiles ne le sont pas). Les vues rares, qu'on ne retrouve pas assez souvent, sont écartées. Les cas d'une même position partagent des mondes : les intervalles sont un peu trop étroits.
 
+> **Résultats à refaire.** Jusqu'au commit `8157871`, l'enveloppe de l'épreuve ne relayait pas un crochet facultatif du moteur (la confirmation de 2e vague). La suite des parties n'était donc pas jouée exactement comme le bot de référence : 17 parties sur 60 changeaient pour B3, 10 sur 12 pour B4. Les chiffres des trois tirs ci-dessous, et de la partie « épreuve » du premier banc, sont conservés pour mémoire mais ne doivent pas servir de preuve. L'échelle du banc, l'état des lieux et les comparaisons du labo ne sont pas touchés.
+
 **Premier tir (`tir/epreuve-pose-1`, 23 déc. 2026) :** positions du bot témoin, suite jouée par B3, 16 mondes par cas, 800 positions, 879 cas, 628 s sous PyPy.
 
 | Verdict | Tuiles (avantage sur la meilleure autre pose, en arbre ; part des cas où c'est la meilleure pose) |
@@ -214,6 +216,34 @@ Ce que ces tirs établissent :
 - **Le Rêve de l'Activiste** est souvent la meilleure première pose (+0,46 arbre avec B3 pour partenaire).
 
 Conséquence pour la correction des bots : étendre d'abord l'épreuve à la seconde pose et à l'Accalmie, pour savoir où sont les arbres perdus, puis corriger là où l'enjeu est le plus fort.
+
+## Lot 3 — première correction des bots : le bot attentif (23 déc. 2026)
+
+**Le défaut.** Le barème du bot attentif notait la forêt beaucoup trop haut face aux tuiles : sur des positions de vraies parties, sa meilleure pose en forêt recevait 61 points et valait 0,6 arbre de moins que la meilleure pose ; un Rêve actif recevait 36 points et était le plus souvent la meilleure pose. D'où un bot qui ne bâtissait presque jamais 22 tuiles sur 30.
+
+**La correction.** Un seul réglage, `tile_calibration` : les poses sur tuile que le barème juge déjà bonnes (note positive) sont remontées de 100 points ; les poses déconseillées (tuile au pouvoir éteint, par exemple) restent sous la forêt. Il s'applique au profil attentif (B3) et aux quatre styles bâtis sur lui (Jardinier, Saboteur, Contrôleur, Étouffeur). B1 et B2 sont inchangés : un débutant qui défend sa forêt est voulu.
+
+**Le choix de la valeur.** Balayage sur les 394 départs, tirages appariés, écart au bot d'origine :
+
+| Recalage | 20 | 40 | 60 | 90 | 120 | 200 | 1000 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Écart en arbres | +7,1 | +8,5 | +9,2 | +9,8 | +10,0 | +9,6 | +9,6 |
+
+Le gain plafonne entre 90 et 120 ; la valeur 100 est au milieu du plateau. La validation se fait sur d'autres tirages (banc commun).
+
+**Un défaut de symétrie découvert au passage.** Deux options du moteur (`ALTERER`, `SOURCE_PARCELLE`) échappaient à la clé de départage canonique : à égalité de note, le choix dépendait du numéro de siège, donc de l'orientation de la table. Le défaut existait déjà, pour tous les bots, mais ne se voyait pas tant que ces options étaient rarement jouées. Corrigé dans `_canonical_choice_key` ; un test couvre dix tables et leurs rotations.
+
+**Résultats après correction** (labo, tirages appariés) :
+
+- Face au bot expert : +0,45 arbre (de −0,01 à +0,92) sur 768 paires. Le bot attentif recalé fait jeu égal avec B4, pour environ dix fois moins de calcul. Il finit moins souvent avant le Tour 7 (22 % contre 34 %).
+- État des lieux des tuiles : 29 tuiles sur 30 sont bâties dans plus d'un quart des parties (contre 8 avant). Seul le Toucan reste rare (22 %).
+- Les pouvoirs deviennent mesurables avec ce bot. Utiles : Harpie (+1,6), Cheffe (+1,6), Activiste (+1,5), Bivouac (+1,4), Iguane, Jardins (+1,0), Petite Fille (+0,7). Nuisibles : Termitière (−1,7), Guêpier (−1,0), Ruche (−1,0), Tapir (−0,6).
+
+**Ce que cela dit du jeu, à vérifier par l'auteur.** Sur les 394 départs, le bot attentif recalé, qui joue les tuiles avant la forêt, garde plus d'arbres debout que le bot d'origine (31,0 contre 24,4) et en fait repousser davantage (4,7 contre 1,4). Même en ne posant jamais en forêt quand une bonne tuile s'offre (recalage de 1000), il perd à peine (+9,6 arbres au lieu de +10,0). Pour ces bots, jouer les tuiles domine la défense directe. Trois Nids et le Tapir coûtent des arbres quand leur pouvoir est actif, avec B3 comme avec B4 (signe identique, ampleur moindre chez B4).
+
+**Tests existants ajustés**, parce qu'ils fixaient l'ancienne préférence pour la forêt : `test_defi_01` (lecture des menaces : le barème y est pris sans recalage), `test_coordination_vague2` (le repli de l'ouvreur seul peut viser une autre tuile). Les parties témoins de la famille « bots » changent pour B3 et les quatre styles (16 sur 55) ; la famille « moteur » est identique.
+
+**Reste à faire sur les bots :** B4 (qui ne fait pas mieux que le bot attentif recalé, et planifie comme si les joueurs se parlaient), puis l'épreuve à refaire avec l'enveloppe corrigée.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 

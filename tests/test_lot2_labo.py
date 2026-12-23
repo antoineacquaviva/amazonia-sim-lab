@@ -376,12 +376,18 @@ def test_diagnostic_d_une_tuile() -> None:
 
 
 def test_etat_des_lieux_par_tuile(capsys: pytest.CaptureFixture[str]) -> None:
-    res = examen_tuiles(bots=("B3_ATTENTIF",), tiles=("#12", "#21"), pairs=24, workers=1)
-    jamais, reve = res["lignes"]
-    assert (jamais["tuile"], jamais["batie_pct"], jamais["diagnostic"]) == ("#12", 0.0, "JAMAIS_BATIE")
+    # Le bot débutant ne bâtit aucune tuile ; le bot attentif bâtit ce Rêve presque toujours
+    res = examen_tuiles(bots=("B1_DEBUTANT", "B3_ATTENTIF"), tiles=("#12", "#21"), pairs=24, workers=1)
+    jamais, _, _, reve = res["lignes"]
+    assert (jamais["bot"], jamais["tuile"], jamais["batie_pct"], jamais["diagnostic"]) == (
+        "B1_DEBUTANT",
+        "#12",
+        0.0,
+        "JAMAIS_BATIE",
+    )
     assert jamais["tour_moyen_de_construction"] is None
     assert jamais["parties_changees_pct"] == 0.0
-    assert reve["tuile"] == "#21" and reve["famille"] == "REVE" and reve["n_paires"] == 24
+    assert (reve["bot"], reve["tuile"], reve["famille"], reve["n_paires"]) == ("B3_ATTENTIF", "#21", "REVE", 24)
     assert reve["batie_pct"] > 80.0 and reve["parties_changees_pct"] > 50.0
     assert 1.0 <= reve["tour_moyen_de_construction"] <= 7.0
     assert reve["declenchements_par_partie_batie"] > 0.0
@@ -391,8 +397,8 @@ def test_etat_des_lieux_par_tuile(capsys: pytest.CaptureFixture[str]) -> None:
     for bad in ({"tiles": ("#99",)}, {"bots": ("B9",)}, {"pairs": 8}, {"tiles": ()}):
         with pytest.raises(ValueError):
             examen_tuiles(workers=1, **bad)  # type: ignore[arg-type]
-    court = ["examen", "--tuiles", "#12", "--paires", "24", "--workers", "1"]
+    court = ["examen", "--bots", "B1_DEBUTANT", "--tuiles", "#12", "--paires", "24", "--workers", "1"]
     assert labo_main(court) == 0
-    assert "Bilan B3_ATTENTIF : JAMAIS_BATIE 1" in capsys.readouterr().out
+    assert "Bilan B1_DEBUTANT : JAMAIS_BATIE 1" in capsys.readouterr().out
     assert labo_main(["examen", "--budget-s", "999"]) == 2
     assert labo_main(["examen", "--tuiles", "#99"]) == 2

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from bots.agents import (
+    ATTENTIVE_TILE_CALIBRATION,
     AttentiveCoreAgent,
     FamilyRandomAgent,
     HeuristicParameterizedAgent,
@@ -243,6 +244,7 @@ def make_agent(
             objective=objective,
             weights=weights,
             target_ratio=target_ratio,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "B4_EXPERT":
         return SearchReferenceAgent(
@@ -307,6 +309,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             jardinier_bonus=20.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "STYLE_SABOTEUR":
         return HeuristicParameterizedAgent(
@@ -319,6 +322,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             sabotage_bonus=20.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "STYLE_CONTROLEUR":
         return HeuristicParameterizedAgent(
@@ -331,6 +335,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             control_bonus=20.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "STYLE_ETOUFFEUR":
         return HeuristicParameterizedAgent(
@@ -343,6 +348,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             etouffeur_bonus=22.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "STYLE_EGOISTE":
         return HeuristicParameterizedAgent(

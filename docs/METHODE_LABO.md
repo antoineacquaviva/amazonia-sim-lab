@@ -112,7 +112,7 @@ Sépare toujours ce qui est mesuré de ce qui est ton avis.
 ## Limites à rappeler
 
 - Le labo dit ce que des bots font d'une règle, pas ce que feront des joueurs. Il ne mesure ni le plaisir ni la clarté.
-- B3 ne bâtit presque jamais 22 tuiles sur 30, dont tous les Gardiens (`examen` le montre) : un constat tiré de B3 seul ne dit rien de ces tuiles. B4 planifie comme si les joueurs se concertaient, alors que le jeu doit se suffire sans discussion (décision 14 de l'auteur).
+- Depuis son recalage (23 déc. 2026), B3 bâtit 29 tuiles sur 30 et fait jeu égal avec B4 : c'est un bon bot de dégrossissage. B4 planifie comme si les joueurs se concertaient, alors que le jeu doit se suffire sans discussion (décision 14 de l'auteur).
 - Les cellules d'une commande jouent les mêmes tables et les mêmes tirages, et les deux familles de bots partagent une partie de leur évaluation : six cellules d'accord ne sont pas six preuves.
 - Sous des Tactiques ou une piste modifiées, les bots gardent des réflexes écrits pour le jeu par défaut.
 - Un écart de moins d'un arbre demande en général la VM.

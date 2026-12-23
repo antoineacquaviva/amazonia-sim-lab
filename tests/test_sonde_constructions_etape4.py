@@ -345,7 +345,10 @@ def test_coordination_vague2_sans_chasse_croise_et_symetrie_duo_0_000() -> None:
     retreat = make_agent("B3_ATTENTIF", bot_seed=77).choose_wave_action(
         obs_alone, leg_alone, wave=2
     )
-    assert retreat[0] == "FORET", retreat
+    # Repli : l'ouvreur ne reste pas seul sur la tuile qu'il ne peut pas bâtir. Depuis le
+    # recalage des tuiles du profil attentif (lot 3 du labo), le repli peut viser une autre
+    # tuile utile plutôt que la forêt.
+    assert retreat[:2] != ("TUILE", "#06"), retreat
 
     # 3) Symétrie chirale et rotationnelle stricte (0.000) sur le Duo Piste 1 + Piste 3
     by_cid: dict[int, list[Any]] = {}

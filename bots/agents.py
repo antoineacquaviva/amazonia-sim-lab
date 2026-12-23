@@ -104,6 +104,7 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
         "TAMANOIR_POS",
         "TEJU_POS",
         "SOURCE_FORET",
+        "SOURCE_PARCELLE",
         "COLIBRI_RESERVE",
     ):
         return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], int(choice[2]))
@@ -115,7 +116,7 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
             UNIVERSAL_RANK[peuples[int(choice[3])]],
             int(choice[4]),
         )
-    if kind in ("ETOUFFER", "IGUANE_RECULER", "BIVOUAC_ETOUFFER", "JARDINS_ALTERER"):
+    if kind in ("ETOUFFER", "ALTERER", "IGUANE_RECULER", "BIVOUAC_ETOUFFER", "JARDINS_ALTERER"):
         return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], str(choice[2]))
     if kind == "ANACONDA_CAPTURER":
         src = choice[1]
@@ -642,6 +643,7 @@ class HeuristicParameterizedAgent:
         control_bonus: float = 0.0,
         etouffeur_bonus: float = 0.0,
         jardinier_bonus: float = 0.0,
+        tile_calibration: float = 0.0,
         _skip_hidden_map: bool = False,
     ) -> None:
         self.rng = BotRng(bot_seed)
@@ -663,6 +665,7 @@ class HeuristicParameterizedAgent:
         self.control_bonus = float(control_bonus)
         self.etouffeur_bonus = float(etouffeur_bonus)
         self.jardinier_bonus = float(jardinier_bonus)
+        self.tile_calibration = float(tile_calibration)
         self._skip_hidden_map = bool(_skip_hidden_map)
         self._tile_probe_cache: dict[tuple[int, int, str, str], float] = {}
 
@@ -1308,6 +1311,13 @@ class HeuristicParameterizedAgent:
             )
             for act in legal_actions
         ]
+        if self.tile_calibration != 0.0:
+            # Recalage des poses sur tuile que le barème juge déjà bonnes (note > 0) face aux
+            # poses en forêt ; les poses déconseillées (note <= 0) restent sous la forêt.
+            scored = [
+                (act, sc + self.tile_calibration if (act[0] == "TUILE" and sc > 0.0) else sc)
+                for act, sc in scored
+            ]
         return self._select_scored(obs, scored)
 
     def choose_oiseaux_die(
@@ -1645,6 +1655,13 @@ class HeuristicParameterizedAgent:
         return self._select_scored(obs, scored)
 
 
+# Recalage du profil attentif : son barème notait la forêt trop haut face aux tuiles, au point de
+# ne presque jamais jouer 22 tuiles sur 30. Mesuré sur les 394 départs à tirages appariés : avec
+# un recalage de 90 à 120, le score officiel gagne 9,8 à 10 arbres (IC95 de +9,2 à +10,6), puis
+# plafonne. La valeur retenue est au milieu du plateau. Voir docs/PLAN_LABO_MESURE.md.
+ATTENTIVE_TILE_CALIBRATION = 100.0
+
+
 class AttentiveCoreAgent(HeuristicParameterizedAgent):
     """Profil attentif de référence (B3_ATTENTIF, Famille B)."""
 
@@ -1655,6 +1672,7 @@ class AttentiveCoreAgent(HeuristicParameterizedAgent):
             partner_reasoning=2,
             temperature=0.0,
             tile_knowledge=1.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
 
 
