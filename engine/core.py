@@ -851,6 +851,37 @@ def _build_obs_after_own_act1(
     return obs_after, legal_extra
 
 
+def _prepare_wave2(
+    state: GameState,
+    agent: Agent,
+    first: Mapping[int, Action],
+    mini: tuple[str, int, Action] | None,
+) -> dict[int, tuple[Action, ...]]:
+    """P3. Geler choix et replis avant toute résolution collective de V1."""
+    plans: dict[int, tuple[Action, ...]] = {}
+    for seat in state.config.universal_seats:
+        if not state.wave2_available[seat]:
+            continue
+        # Le pilote connaît uniquement ses propres intentions. Le moteur vérifie
+        # ensuite la disponibilité réelle, sans redemander une décision au bot.
+        sim = state.clone_fast()
+        resolve_wave_simultaneous(
+            sim, {seat: first[seat]}, wave=1,
+            extra_mini_submission=mini if mini and mini[1] == seat else None,
+        )
+        sim.wave = 2
+        legal = list_legal_wave_actions(sim, seat, wave=2)
+        choice = agent.choose_wave_action(sim.make_observation(seat), legal, wave=2)
+        if choice not in legal:
+            raise ValueError("Intention anticipée illégale")
+        # Même cible sans Tambour, puis poses canoniques. Inclure les possibilités
+        # d’avant sa pose si une collision restitue son accessoire.
+        same = (("TUILE", choice[1], False),) if choice[0] == "TUILE" and choice[2] else ()
+        initial = list_legal_wave_actions(state, seat, wave=2)
+        plans[seat] = tuple(dict.fromkeys((choice, *same, *legal, *initial, ("PASSER",))))
+    return plans
+
+
 def run_step2_pose_et_revelation(
     state: GameState,
     agent: Agent,
@@ -939,18 +970,34 @@ def run_step2_pose_et_revelation(
     if w1_has_choice:
         state.add_bga_simul_pause(1, 1)
 
+    plans = _prepare_wave2(state, agent, w1_subs, extra_mini_sub) if cfg.preplan_wave2 else None
+    early_die = None
+    if cfg.early_oiseaux_die:
+        so = cfg.seat_of(PEUPLE_OISEAUX)
+        if so is not None:
+            draw = state.seat_draws[so]
+            if draw.drawn_piece is not None and len(draw.dice) == 2:
+                early_die = agent.choose_oiseaux_die(
+                    state.make_observation(so), draw.drawn_piece, (draw.dice[0], draw.dice[1])
+                )
+                if not state._fast_sim and cfg.track_metrics and draw.dice[0] != draw.dice[1]:
+                    state.metrics.early_dice += 1
     resolve_wave_simultaneous(
         state, w1_subs, wave=1, extra_mini_submission=extra_mini_sub
     )
     _assert_invariants(state, invariant_hook, "2.V1")
 
-    run_wave2_and_reveal(state, agent, invariant_hook=invariant_hook)
+    run_wave2_and_reveal(
+        state, agent, invariant_hook=invariant_hook, plans=plans, early_die=early_die
+    )
 
 
 def run_wave2_and_reveal(
     state: GameState,
     agent: Agent,
     *,
+    plans: Mapping[int, tuple[Action, ...]] | None = None,
+    early_die: int | None = None,
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> None:
     """Reprise après la première vague, en conservant les droits initiaux."""
@@ -990,7 +1037,14 @@ def run_wave2_and_reveal(
         if len(legal) >= 2:
             w2_has_choice = True
         obs_s = w2_obs_by_seat[seat]
-        act = agent.choose_wave_action(obs_s, legal, wave=2)
+        if plans is None:
+            act = agent.choose_wave_action(obs_s, legal, wave=2)
+        else:
+            plan = plans[seat]
+            act = next((candidate for candidate in plan if candidate in legal), ())
+            if track_m:
+                state.metrics.preplanned_moves += 1
+                state.metrics.fallback_moves += int(act != plan[0])
         if act not in legal:
             raise ValueError(f"Action Vague 2 illégale pour siège {seat} : {act!r}")
         w2_subs[seat] = act
@@ -1058,7 +1112,7 @@ def run_wave2_and_reveal(
             if final_tent_tup
             else w2_obs_by_seat[so]
         )
-        idx = agent.choose_oiseaux_die(
+        idx = early_die if early_die is not None else agent.choose_oiseaux_die(
             ois_obs, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
         )
         if idx not in (0, 1):

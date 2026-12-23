@@ -172,6 +172,9 @@ class GameSample:
     official_exhausted_sanctuaries: int = 0
     t7_exhausted_sanctuaries: int = 0
     automatic_roots: int = 0
+    preplanned_moves: int = 0
+    fallback_moves: int = 0
+    early_dice: int = 0
     scenario_seed: int | None = None
     bot_seed: int | None = None
 
@@ -321,6 +324,9 @@ def extract_game_sample(
         w2_revision_rounds=m_t7.w2_revision_rounds,
         w2_revised_moves=m_t7.w2_revised_moves,
         automatic_roots=m_t7.automatic_roots,
+        preplanned_moves=m_t7.preplanned_moves,
+        fallback_moves=m_t7.fallback_moves,
+        early_dice=m_t7.early_dice,
         accalmie_counts=(
             int(ac.get("PASSER", 0)),
             int(ac.get("ENRACINER", 0)),
@@ -361,6 +367,8 @@ def simulate_game_sample(
     disable_triomphe: bool = False,
     build_wave2_only: bool = True,
     build_end_of_turn: bool = True,
+    preplan_wave2: bool = False,
+    early_oiseaux_die: bool = False,
 ) -> GameSample:
     """Exécute une partie complète et retourne son GameSample compact."""
     cfg = GameConfig(
@@ -378,6 +386,8 @@ def simulate_game_sample(
         disable_triomphe=disable_triomphe,
         build_wave2_only=build_wave2_only,
         build_end_of_turn=build_end_of_turn,
+        preplan_wave2=preplan_wave2,
+        early_oiseaux_die=early_oiseaux_die,
     )
     st = GameState(cfg)
     sc = GameScenario.generate(scenario_seed)

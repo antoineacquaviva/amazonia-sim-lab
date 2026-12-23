@@ -63,3 +63,30 @@ python3 scripts/run_campagne_v1_0_rc1.py --study tuile --circle N4-MROH --tile 2
    Réserver B5 aux désaccords. Rapporter effet, incertitude, limites et exemple rejouable.
    Une petite expérience peut réfuter une affirmation universelle. Elle ne démontre
    pas l’équilibre global ni la qualité ressentie à table.
+
+### Expérience pilote sur la seconde vague
+
+Chaque ligne constitue un contraste à tirages couplés. Utiliser les mêmes graines
+entre les lignes. Le dé tardif est choisi après les intentions finales. Le dé
+anticipé est choisi avec la vue antérieure à la résolution de la première vague.
+
+| `--study` | Référence | Variante |
+|---|---|---|
+| `confirmation` | Pose informée avec confirmation | Pose informée directe |
+| `information` | Pose informée directe | Pose préparée sans voir les poses alliées |
+| `information-sans-tisseur` | Pose informée directe sans texte du Tisseur | Pose préparée sans texte du Tisseur |
+| `de-oiseaux` | Pose informée directe, dé tardif | Pose informée directe, dé anticipé |
+| `de-oiseaux-prepare` | Pose préparée, dé tardif | Pose préparée, dé anticipé |
+
+Une pose préparée conserve les deux vagues et les droits initiaux. Le moteur
+résout seulement les propres intentions du joueur sur une copie, y compris
+son éventuelle Mini-Tuile, avant de lui demander la seconde pose. Si la
+place est ensuite perdue, il essaie la même tuile sans Tambour, puis les
+poses dans l’ordre canonique préétabli. Le bot ne reçoit aucun nouvel appel
+pour choisir ce repli. Ce traitement mesure le coût de la préparation
+**avec cette convention de repli**. Le bloc P3 de campagne conserve le libellé
+historique `BLIND_W2` pour cette méthode.
+
+Essayer `N4-MOEI` pour croiser Tisseur et Oiseaux. Vérifier `tisseur_turns`,
+`prepared`, `fallbacks`, `w2_revisions` et `early_dice` avant d’interpréter un
+écart. Zéro occasion observée laisse la question ouverte.

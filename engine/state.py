@@ -147,6 +147,9 @@ class GameConfig:
     build_wave2_only: bool = True
     build_end_of_turn: bool = True
     auto_order_same_player: bool = True
+    # Sondes P3 uniquement. Les règles de référence restent inchangées.
+    preplan_wave2: bool = False
+    early_oiseaux_die: bool = False
 
     _active_tiles: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _active_tiles_set: frozenset[str] = field(init=False, repr=False, compare=False)
@@ -171,6 +174,8 @@ class GameConfig:
     _total_initial_palets: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        if self.preplan_wave2 and self.wave2_confirm_pass:
+            raise ValueError("La préparation aveugle exclut la confirmation informée")
         norm = tuple(normalize_peuple(p) for p in self.peuples)
         if not (3 <= len(norm) <= 6) or len(set(norm)) != len(norm):
             raise ValueError(
@@ -548,6 +553,9 @@ class GameMetrics:
     w2_revision_rounds: int = 0
     w2_revised_moves: int = 0
     automatic_roots: int = 0
+    preplanned_moves: int = 0
+    fallback_moves: int = 0
+    early_dice: int = 0
     accalmie_counts: dict[str, int] = field(
         default_factory=lambda: {
             "PASSER": 0,
@@ -626,6 +634,9 @@ class GameMetrics:
             w2_revision_rounds=self.w2_revision_rounds,
             w2_revised_moves=self.w2_revised_moves,
             automatic_roots=self.automatic_roots,
+            preplanned_moves=self.preplanned_moves,
+            fallback_moves=self.fallback_moves,
+            early_dice=self.early_dice,
             accalmie_counts=dict(self.accalmie_counts),
             bga_pauses_by_tile=dict(self.bga_pauses_by_tile),
             tile_first_invest_turn=dict(self.tile_first_invest_turn),

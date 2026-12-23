@@ -10,12 +10,10 @@ import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
-from dataclasses import replace as dataclass_replace
 from pathlib import Path
 from typing import Any
 
 from bots import (
-    HeuristicParameterizedAgent,
     make_agent,
     make_cross_play_team,
     make_leader_team,
@@ -60,9 +58,7 @@ from engine.state import (
     OUTCOME_TRIOMPHE_DOUBLE,
     OUTCOME_TRIOMPHE_EVEIL,
     OUTCOME_TRIOMPHE_SOMMEIL,
-    ParcelObs,
     PlayerObservation,
-    RayonObs,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,99 +101,6 @@ SCHEMA_LEGEND: dict[str, str] = {
     "photographie_plateau_t1_t7": "Trajectoires neutres moyennes (33 grandeurs physiques, indicateurs binaires en %) par tour T1..T7 sous le Cœur Duo v1.0-rc5.",
     "P2_eveil_sommeil_ablation": "Sonde CRN comparant BOTH_ENABLED (Veillée + Sommeil), NO_TRIOMPHE_7T (étalon 7 tours) et SPRINTEUR_BOTH.",
 }
-
-
-class _BlindWave2Agent:
-    """Sonde P3a : masque les poses alliées (autres sièges) en Vague 2."""
-
-    def __init__(self, inner: Agent) -> None:
-        self.inner = inner
-
-    @staticmethod
-    def _mask_ally_w1_poses(obs: PlayerObservation) -> PlayerObservation:
-        me = obs.observer_seat
-        new_rayons: list[RayonObs] = []
-        for r in obs.rayons:
-            new_parcelles: list[ParcelObs] = []
-            for p in r.parcelles:
-                kept_defs = tuple(d for d in p.defenseurs if d == me)
-                new_parcelles.append(dataclass_replace(p, defenseurs=kept_defs))
-            new_rayons.append(dataclass_replace(r, parcelles=tuple(new_parcelles)))
-        new_tiles = tuple(
-            dataclass_replace(
-                t,
-                occupants=tuple(o for o in t.occupants if o == me),
-                lent_mini_loc=(
-                    t.lent_mini_loc
-                    if t.lent_mini_to_seat == me
-                    else None
-                ),
-                free_places=(
-                    0
-                    if t.free_places == 0
-                    else min(
-                        2,
-                        t.free_places
-                        + len(t.occupants)
-                        - sum(1 for o in t.occupants if o == me),
-                    )
-                ),
-            )
-            for t in obs.tiles
-        )
-        return dataclass_replace(
-            obs,
-            rayons=tuple(new_rayons),
-            tiles=new_tiles,
-            tentative_wave2=(),
-            wave2_locked_seats=(),
-        )
-
-    def choose_wave_action(
-        self, obs: PlayerObservation, legal_actions: tuple[Action, ...], *, wave: int
-    ) -> Action:
-        if wave == 2:
-            return self.inner.choose_wave_action(
-                self._mask_ally_w1_poses(obs), legal_actions, wave=wave
-            )
-        return self.inner.choose_wave_action(obs, legal_actions, wave=wave)
-
-    def choose_wave2_lock(
-        self,
-        obs: PlayerObservation,
-        chosen_action: Action,
-        legal_actions: tuple[Action, ...],
-    ) -> bool:
-        lock_fn = getattr(self.inner, "choose_wave2_lock", None)
-        if lock_fn is None:
-            return True
-        return bool(lock_fn(self._mask_ally_w1_poses(obs), chosen_action, legal_actions))
-
-    def choose_oiseaux_die(
-        self, obs: PlayerObservation, piece: BagPiece, dice: tuple[int, int]
-    ) -> int:
-        return self.inner.choose_oiseaux_die(
-            self._mask_ally_w1_poses(obs), piece, dice
-        )
-
-    def choose_order(
-        self, obs: PlayerObservation, context: str, items: tuple[str, ...]
-    ) -> tuple[str, ...]:
-        return self.inner.choose_order(obs, context, items)
-
-    def choose_option(
-        self,
-        obs: PlayerObservation,
-        context: str,
-        tile_id: str,
-        options: tuple[Action, ...],
-    ) -> Action:
-        return self.inner.choose_option(obs, context, tile_id, options)
-
-    def choose_accalmie_action(
-        self, obs: PlayerObservation, legal_actions: tuple[Action, ...]
-    ) -> Action:
-        return self.inner.choose_accalmie_action(obs, legal_actions)
 
 
 class _ForbidTambourAgent:
@@ -441,14 +344,6 @@ def _build_agent_for_tag(tag: str, bot_seed: int, circle: CircleSpec) -> Agent:
         return make_cross_play_team(
             circle.peuples, "B3_ATTENTIF", "B2_FAMILIAL", bot_seed=bot_seed
         )
-    if tag == "W2_BLIND_B3":
-        return _BlindWave2Agent(
-            HeuristicParameterizedAgent(
-                bot_seed=bot_seed, horizon=5, partner_reasoning=2, tile_knowledge=1.0
-            )
-        )
-    if tag == "W2_BLIND_B4":
-        return _BlindWave2Agent(make_agent("B4_EXPERT", bot_seed=bot_seed))
     if tag == "NO_TAMBOUR_B3":
         return _ForbidTambourAgent(make_agent("B3_ATTENTIF", bot_seed=bot_seed))
     if tag == "NO_TAMBOUR_B4":
@@ -522,6 +417,9 @@ def _execute_task(task: TaskSpec) -> tuple[str, Any, GameSample]:
     if agent_tag.endswith("|UNDIFF"):
         agent_tag = agent_tag[:-7]
         undiff = True
+    preplan = agent_tag.startswith("W2_BLIND_")
+    if preplan:
+        agent_tag = {"W2_BLIND_B3": "B3_ATTENTIF", "W2_BLIND_B4": "B4_EXPERT"}[agent_tag]
     circle = _CIRCLES_BY_ID[cid]
     smp = simulate_game_sample(
         circle,
@@ -536,6 +434,7 @@ def _execute_task(task: TaskSpec) -> tuple[str, Any, GameSample]:
         open_paravents_bound=open_p,
         start_abatteuse_override=ab_ovr,
         wave2_confirm_pass=confirm_w2,
+        preplan_wave2=preplan,
         forbid_infiltrer=no_inf,
         undifferentiated_machines_probe=undiff,
         disable_triomphe=disable_tri,
@@ -704,6 +603,8 @@ def _summarize_samples_pair(samples: Sequence[GameSample]) -> dict[str, Any]:
         ),
         "w2_revision_rounds_per_game": _r4(sum(s.w2_revision_rounds for s in samples) / n),
         "w2_revised_moves_per_game": _r4(sum(s.w2_revised_moves for s in samples) / n),
+        "preplanned_moves": sum(s.preplanned_moves for s in samples),
+        "fallback_moves": sum(s.fallback_moves for s in samples),
         "automatic_roots_per_game": _r4(sum(s.automatic_roots for s in samples) / n),
         "accalmie_shares_pct": {
             nm: _r4(

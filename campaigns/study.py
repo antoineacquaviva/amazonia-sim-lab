@@ -21,6 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CIRCLES = {c.key: c for c in ALL_197_CIRCLES}
 BOTS = {"B3": "B3_ATTENTIF", "B4": "B4_EXPERT", "B5": "B5_QUASI_OPTIMAL"}
 STUDIES = {
+    "information": "Pose 2 préparée avant résolution de V1, sans confirmation dans les deux bras",
+    "information-sans-tisseur": "Même comparaison avec Tisseur neutralisé dans les deux bras",
+    "de-oiseaux": "Dé choisi avant V1, poses informées sans confirmation dans les deux bras",
+    "de-oiseaux-prepare": "Dé choisi avant V1, poses préparées sans confirmation dans les deux bras",
     "confirmation": "Sans confirmation de la deuxième vague",
     "infiltration": "Infiltration interdite",
     "triomphe": "Sans arrêt anticipé",
@@ -61,6 +65,10 @@ class Study:
                 "Essai court de 1 à 32 paires, graine positive ou nulle sur 63 bits"
             )
         circle = CIRCLES[self.circle]
+        if self.study.startswith("de-oiseaux") and "OISEAUX" not in circle.peuples:
+            raise ValueError("Choisir un cercle avec les Oiseaux")
+        if self.study == "information-sans-tisseur" and "#30" not in circle.active_tiles:
+            raise ValueError("Choisir un cercle avec le Tisseur")
         if self.study == "tuile":
             if f"#{self.tile:02}" not in circle.active_tiles:
                 raise ValueError(
@@ -99,6 +107,13 @@ class Study:
 
 def _play(spec: Study, circle: CircleSpec, index: int, variant: bool) -> GameSample:
     change = spec.study if variant else ""
+    information = spec.study.startswith("information")
+    dice = spec.study.startswith("de-oiseaux")
+    neutral = set()
+    if change == "tuile":
+        neutral.add(f"#{spec.tile:02}")
+    if spec.study == "information-sans-tisseur":
+        neutral.add("#30")
     return simulate_game_sample(
         circle,
         spec.difficulty,
@@ -106,13 +121,13 @@ def _play(spec: Study, circle: CircleSpec, index: int, variant: bool) -> GameSam
         scenario_seed=spec.seed + index,
         bot_seed=spec.seed + 100000 + index,
         rep_idx=index,
-        wave2_confirm_pass=change != "confirmation",
+        wave2_confirm_pass=not (information or dice or change == "confirmation"),
+        preplan_wave2=(information and variant) or spec.study == "de-oiseaux-prepare",
+        early_oiseaux_die=dice and variant,
         forbid_infiltrer=change == "infiltration",
         disable_triomphe=change == "triomphe",
         undifferentiated_machines_probe=change == "machines",
-        neutralized_tiles=frozenset({f"#{spec.tile:02}"})
-        if change == "tuile"
-        else frozenset(),
+        neutralized_tiles=frozenset(neutral),
     )
 
 
@@ -122,6 +137,10 @@ def _summary(rows: list[GameSample]) -> dict[str, Any]:
         "official_score_pct": round(sum(r.strict_trees_saved_pct for r in rows) / n, 4),
         "t7_score_pct": round(sum(r.t7_score_pct for r in rows) / n, 4),
         "triomphes": sum(r.is_triomphe for r in rows),
+        "prepared": sum(r.preplanned_moves for r in rows),
+        "fallbacks": sum(r.fallback_moves for r in rows),
+        "early_dice": sum(r.early_dice for r in rows),
+        "tisseur_turns": sum(dict(r.tile_activations).get("#30", 0) for r in rows),
         "w2_revisions": sum(r.w2_revised_moves for r in rows),
         "w2_collisions": sum(r.wave_tile_collisions[1] for r in rows),
         "tiles_built": sum(r.tiles_built for r in rows),
