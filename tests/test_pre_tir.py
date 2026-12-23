@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from campaigns.labo import parse_overrides
-from campaigns.programme import ETAPES, NOMS, REGLAGES, SCHEMA, pre_tir
+from campaigns.programme import ETAPES, NOMS, REGLAGES, SCHEMA, assembler, pre_tir
 from engine.state import GameConfig
 from scripts.labo import main as labo_main
 from scripts.pre_tir import main as pre_tir_main
@@ -89,11 +89,12 @@ def test_une_etape_en_echec_n_arrete_pas_les_autres(tmp_path: Path, monkeypatch:
     assert sum("en cours" in ligne for ligne in lignes) == 1 and sum("reprise" in ligne for ligne in lignes) == 1
 
 
-def test_la_repetition_se_joue_en_tir_a_la_demande_pas_le_tir_complet(capsys: pytest.CaptureFixture[str]) -> None:
+def test_le_pre_tir_se_joue_en_tir_a_la_demande(capsys: pytest.CaptureFixture[str]) -> None:
     assert valider_commande(["pretir", "--taille", "agile", "--etiquette", "labo-mesure"])[0] == "pretir"
-    for complet in (["pretir", "--taille", "full"], ["pretir", "--taille=full"]):
-        with pytest.raises(ValueError, match="accord de l'auteur"):
-            valider_commande(complet)
+    # Le tir complet aussi, depuis l'accord de l'auteur du 24 déc. 2026 ; les options du tir restent réservées
+    assert valider_commande(["pretir", "--taille", "full", "--etapes", "campagne,chance"])[0] == "pretir"
+    with pytest.raises(ValueError, match="Options ajoutées par le tir"):
+        valider_commande(["pretir", "--taille", "full", "--vm"])
     # Par le labo : la plus petite taille partout, les autres seulement avec --vm
     assert labo_main(["pretir", "--taille", "agile"]) == 2
     assert "refusé hors VM" in capsys.readouterr().err
@@ -150,3 +151,36 @@ def test_une_fiche_tronquee_est_rejouee_et_une_etape_seule_garde_les_autres(tmp_
     )
     assert repris["echecs"] == [] and repris["etapes"]["chance"]["resultat"]
     assert sum("en cours" in ligne for ligne in lignes) == 1 and sum("reprise" in ligne for ligne in lignes) == 1
+
+
+def test_plusieurs_tirs_partiels_se_reunissent_en_un_rapport(tmp_path: Path) -> None:
+    """Le tir complet se joue en plusieurs tirs à la fois : leurs rapports partiels n'en font qu'un."""
+    un = pre_tir(taille="smoke", workers=1, etapes=("campagne", "causes"), dossier=tmp_path / "a", etiquette="a")
+    deux = pre_tir(taille="smoke", workers=1, etapes=("chance",), dossier=tmp_path / "b", etiquette="b")
+    # Le rapport complet de la campagne voyage dans l'étape, et s'écrit à part
+    assert un["etapes"]["campagne"]["resultat"]["digest"]["traceability"]["total_games_simulated"] > 0
+    ecrit = json.loads((tmp_path / "a" / "pre_tir_a_smoke.json").read_text(encoding="utf-8"))
+    assert "digest" not in ecrit["etapes"]["campagne"]["resultat"]
+    assert ecrit["etapes"]["campagne"]["resultat"]["rapport_complet"] == "campagne_a_smoke.json"
+    assert (tmp_path / "a" / "campagne_a_smoke.json").stat().st_size > 10_000
+
+    reuni = assembler([deux, un], etiquette="ensemble", dossier=tmp_path / "c")
+    assert list(reuni["etapes"]) == ["campagne", "chance", "causes"]  # ordre du programme, pas celui des tirs
+    assert reuni["echecs"] == [] and "banc" in reuni["etapes_manquantes"] and len(reuni["etapes_manquantes"]) == 9
+    assert reuni["tracabilite"]["rapports_reunis"] == 2
+    assert reuni["tracabilite"]["secondes_de_jeu"] == pytest.approx(
+        un["tracabilite"]["secondes_de_jeu"] + deux["tracabilite"]["secondes_de_jeu"], abs=0.11
+    )
+    markdown = (tmp_path / "c" / "pre_tir_ensemble_smoke.md").read_text(encoding="utf-8")
+    assert "Rapport réuni à partir de 2 tirs" in markdown and "Étapes absentes de ce rapport" in markdown
+    assert (tmp_path / "c" / "campagne_ensemble_smoke.json").exists()
+
+    with pytest.raises(ValueError, match="figure dans deux rapports"):
+        assembler([un, un], dossier=tmp_path / "d")
+    autre_code = {**deux, "tracabilite": {**deux["tracabilite"], "code_de_mesure_sha256": "0" * 16}}
+    with pytest.raises(ValueError, match="même code de mesure"):
+        assembler([un, autre_code], dossier=tmp_path / "d")
+    with pytest.raises(ValueError, match="même taille"):
+        assembler([un, {**deux, "taille": "agile"}], dossier=tmp_path / "d")
+    with pytest.raises(ValueError, match="Aucun rapport"):
+        assembler([], dossier=tmp_path / "d")

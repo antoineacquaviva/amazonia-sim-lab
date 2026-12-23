@@ -67,10 +67,6 @@ def valider_commande(argv: list[str]) -> list[str]:
     reservees = [a for a in argv if a.split("=", 1)[0] in OPTIONS_RESERVEES]
     if reservees:
         raise ValueError(f"Options ajoutées par le tir, à retirer de la demande : {reservees}")
-    if argv[0] == "pretir" and any(a == "full" or a.endswith("=full") for a in argv):
-        raise ValueError(
-            "Le tir complet du pré-tir attend l'accord de l'auteur : seule la répétition (--taille agile) se joue en tir à la demande"
-        )
     with contextlib.redirect_stderr(io.StringIO()) as err:
         try:
             build_parser().parse_args(argv)
@@ -114,12 +110,12 @@ def demander(nom: str, argv: list[str], depot: Path = ROOT) -> str:
     return branche
 
 
-def lire(nom: str, depot: Path = ROOT) -> str | None:
-    """Retourne le constat d'un tir, ou None s'il n'est pas encore versé."""
+def lire(nom: str, depot: Path = ROOT, fichier: str = RESULTAT_TXT) -> str | None:
+    """Retourne le constat d'un tir (ou son résultat complet, avec `fichier`), ou None s'il n'est pas encore versé."""
     branche = f"tir/{valider_nom(nom)}"
     _git("fetch", "--quiet", "origin", f"+refs/heads/{branche}:refs/remotes/origin/{branche}", cwd=depot)
     try:
-        return _git("show", f"origin/{branche}:{RESULTAT_TXT}", cwd=depot)
+        return _git("show", f"origin/{branche}:{fichier}", cwd=depot)
     except subprocess.CalledProcessError:
         return None
 

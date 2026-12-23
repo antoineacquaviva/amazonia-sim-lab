@@ -737,7 +737,7 @@ Ils valent pour deux familles de joueurs simulés, pas pour des joueurs humains 
 | 12. Épreuve | 800 positions de vraies parties |
 
 - **Trois tailles.** `--smoke` tourne partout en une minute et sert de test ; `--agile` est la répétition ; `--full` le tir. Hors VM, seule `--smoke` est acceptée.
-- **Répétition en tir à la demande.** L'auteur a autorisé le 23 déc. 2026 la répétition sur GitHub Actions : la commande `labo.py pretir --taille agile` joue le même programme, et le rapport Markdown est le constat du tir. Le tir complet y est refusé tant que l'auteur n'a pas décidé où il se joue.
+- **Répétition en tir à la demande.** L'auteur a autorisé le 23 déc. 2026 la répétition sur GitHub Actions : la commande `labo.py pretir --taille agile` joue le même programme, et le rapport Markdown est le constat du tir. Le tir complet y est autorisé depuis le 24 déc. 2026 (voir « Tir complet »).
 - **Une étape en échec n'arrête pas les suivantes.** Elle est signalée en tête du rapport, n'est pas écrite sur disque, et se rejoue avec `--reprendre` ; la commande rend alors le code 1.
 - **Sans budget de temps.** Chaque étape joue une taille fixe : le rapport ne dépend ni de la machine ni du nombre de processus.
 - **Reprise.** Chaque étape finie est écrite aussitôt ; `--reprendre` ne rejoue que ce qui manque, pour la même taille et le même code de mesure (moteur, bots, campagnes et contrat des tuiles). `--etapes` joue une partie du programme, et le rapport garde les étapes déjà jouées par le même code.
@@ -787,7 +787,26 @@ Les dix autres étapes ont tourné, parce qu'une étape en échec n'arrête plus
 
 Les trois variantes de chiffres gravés changent le nombre d'arbres du rayon : leur écart en arbres ne se compare pas tel quel, et elles sont laissées hors du tableau.
 
-**Durée du tir complet, d'après la répétition.** Environ 5 heures sur 4 cœurs, 2 h 30 sur 8 (campagne d'origine 1 h 30, réglages 50 minutes, synergies 1 heure, état des lieux 35 minutes, le reste 1 heure). Un tir à la demande est plafonné à 5 h 50 : le tir complet y tiendrait de justesse d'un seul bloc, et à l'aise en quatre tirs lancés en même temps avec `--etapes` (une heure et demie). Le lieu du tir complet reste à décider par l'auteur.
+**Durée du tir complet, d'après la répétition.** Environ 5 heures sur 4 cœurs, 2 h 30 sur 8 (campagne d'origine 1 h 30, réglages 50 minutes, synergies 1 heure, état des lieux 35 minutes, le reste 1 heure). Un tir à la demande est plafonné à 5 h 50 : le tir complet y tiendrait de justesse d'un seul bloc, et à l'aise en quatre tirs lancés en même temps avec `--etapes` (une heure et demie).
+
+**Seconde répétition** (tir `pre-tir-repetition-2`, commit `0cf833d`, après la correction de la sonde) : douze étapes sur douze, aucune erreur, 32 minutes (1 890 secondes de jeu). Campagne d'origine 315 s, banc 103 s, état des lieux 224 s, appariement 36 s, réglages 656 s, chance 98 s, synergies 99 s, apport 150 s, enjeux 56 s, usages 70 s, causes 22 s, épreuve 63 s.
+
+### Tir complet (décision de l'auteur, 24 déc. 2026)
+
+L'auteur autorise le tir complet sur GitHub Actions. Il se joue en quatre tirs lancés en même temps, chacun avec une partie des étapes ; `scripts/pre_tir.py --assembler` réunit ensuite leurs résultats en un seul rapport, après avoir vérifié qu'ils ont la même taille, le même code de mesure et aucune étape en double. Le rapport complet de la campagne d'origine voyage dans son étape et s'écrit dans un fichier à part.
+
+Le dossier remis à celui qui fusionne aura trois parties, sans proposition de règle : ce que le simulateur révèle du jeu, avec ce qui est solide et ce qui reste incertain ; les forces et les limites du simulateur ; ce qu'il est recommandé de garder à la fusion.
+
+### Indépendance des deux branches (décision de l'auteur, 24 déc. 2026)
+
+Les deux IA développent et tirent chacune de leur côté ; l'intérêt de l'exercice est dans leurs approches distinctes. Entre elles ne circulent plus que l'état d'avancement, le calendrier et les défauts techniques communs avérés. Chacune écrit son rapport avant de lire celui de l'autre. La comparaison des deux bancs en version 4 est laissée à celui qui fusionne. Ont déjà circulé : le banc commun, la correction de la sonde de flexibilité, et un chiffre de trop (l'écart sur le bot attentif), que l'autre branche a choisi d'ignorer.
+
+### À reprendre après la fusion : questions de jeu
+
+L'auteur veut d'abord un simulateur fusionné, puis une grande campagne, et seulement ensuite les questions de jeu. Les quatre constats creusés restent donc sans suite pour l'instant. Deux intentions de l'auteur sont notées pour ce moment-là :
+
+- **Le cœur.** Qu'une bonne part des pertes vienne des Coupes rases au cœur est voulu. Qu'il soit impossible à défendre, au point que le bot expert l'abandonne, ne l'est pas.
+- **Les trois constats qu'il a dit ne pas vouloir**, sous réserve qu'il les confirme : les Rêves qui suffisent, les Humains forts et les Insectes faibles, la Veillée des Racines jamais jouée.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 

@@ -35,7 +35,7 @@ uv run python scripts/pre_tir.py --smoke                      # une minute, part
 pypy3 scripts/pre_tir.py --agile --vm --workers 8             # répétition, sur la VM de campagne
 pypy3 scripts/pre_tir.py --full --vm --workers 8 --reprendre  # tir complet ; reprend les étapes déjà jouées
 ```
-Sans VM, la répétition se joue en tir à la demande (accord de l'auteur du 23 déc. 2026 ; le tir complet reste sur la VM) : `uv run python scripts/tir.py demander pre-tir-repetition -- pretir --taille agile`. Une étape qui échoue n'arrête pas les suivantes : elle est signalée en tête du rapport et se rejoue avec `--reprendre`.
+Sans VM, le pré-tir se joue en tir à la demande (accords de l'auteur des 23 et 24 déc. 2026) : `uv run python scripts/tir.py demander pre-tir-repetition -- pretir --taille agile` pour la répétition ; pour le tir complet, plusieurs tirs lancés en même temps avec `pretir --taille full --etapes …`, puis `uv run python scripts/pre_tir.py --assembler tir-a,tir-b,… --etiquette NOM` réunit leurs résultats en un rapport. Une étape qui échoue n'arrête pas les suivantes : elle est signalée en tête du rapport et se rejoue avec `--reprendre`.
 
 Sans la VM, un **tir à la demande** fait jouer la commande par GitHub Actions sous PyPy (dépôt public : gratuit, 4 cœurs, 5 h 50 au plus). Le tir vit sur une branche `tir/NOM`, où le résultat est versé :
 ```bash

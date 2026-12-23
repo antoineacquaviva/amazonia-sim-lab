@@ -360,7 +360,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pt.add_argument("--etapes", default="", help="Étapes à jouer, séparées par des virgules (défaut : toutes).")
     p_pt.add_argument("--etiquette", default="", help="Nom de la version mesurée (défaut : le commit).")
     p_pt.add_argument("--workers", type=int, default=2)
-    p_pt.add_argument("--vm", action="store_true", help="Autorise les tailles agile et full (VM, ou tir à la demande pour agile).")
+    p_pt.add_argument("--vm", action="store_true", help="Autorise les tailles agile et full (VM, ou tir à la demande).")
     p_pt.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
     p_pt.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
 
@@ -379,7 +379,7 @@ def _run_pretir(args: argparse.Namespace) -> int:
     if args.taille != "smoke" and not args.vm:
         print(
             f"Pré-tir {args.taille} refusé hors VM : il dure de une à plusieurs heures. "
-            "Lance la répétition en tir à la demande, ou ajoute --vm sur la VM de campagne.",
+            "Lance-le en tir à la demande, ou ajoute --vm sur la VM de campagne.",
             file=sys.stderr,
         )
         return 2

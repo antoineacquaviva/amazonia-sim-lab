@@ -112,6 +112,9 @@ def _campagne(taille: str, workers: int) -> tuple[dict[str, Any], str]:
         "fichier": str(chemin.relative_to(ROOT)),
         "parties": tr["total_games_simulated"],
         "secondes": round(float(tr["wall_seconds"]), 1),
+        # Le rapport complet de la campagne voyage avec l'étape : sur une machine jetable (tir à la
+        # demande), le fichier écrit par la campagne est perdu avec elle.
+        "digest": payload,
     }
     texte = (
         f"Campagne d'origine ({taille}) : {resume['parties']} parties, {resume['secondes']} s. "
@@ -494,12 +497,84 @@ def pre_tir(
             "secondes_de_jeu": round(sum(float(f["secondes"]) for f in fiches.values()), 1),
         },
     }
-    racine = base / f"pre_tir_{nom}_{taille}"
+    rapport["fichiers"] = ecrire_rapport(rapport, base)
+    return rapport
+
+
+def ecrire_rapport(rapport: dict[str, Any], dossier: Path) -> list[str]:
+    """Écrit le rapport Markdown et le rapport JSON ; rend les fichiers écrits.
+
+    Le rapport complet de la campagne d'origine est écrit dans un fichier à part, pour que le rapport
+    JSON du pré-tir reste lisible. Le rapport passé en argument n'est pas modifié.
+    """
+    dossier.mkdir(parents=True, exist_ok=True)
+    suffixe = f"{rapport['etiquette']}_{rapport['taille']}"
+    racine = dossier / f"pre_tir_{suffixe}"
+    fichiers = [str(racine.with_suffix(".md")), str(racine.with_suffix(".json"))]
+    etapes = dict(rapport["etapes"])
+    campagne = etapes.get("campagne")
+    if campagne is not None and isinstance(campagne.get("resultat"), dict) and "digest" in campagne["resultat"]:
+        a_part = dossier / f"campagne_{suffixe}.json"
+        a_part.write_text(
+            json.dumps(campagne["resultat"]["digest"], ensure_ascii=False, separators=(",", ":")) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        resume = {k: v for k, v in campagne["resultat"].items() if k != "digest"}
+        etapes["campagne"] = {**campagne, "resultat": {**resume, "rapport_complet": a_part.name}}
+        fichiers.append(str(a_part))
+    allege = {**rapport, "etapes": etapes}
     racine.with_suffix(".json").write_text(
-        json.dumps(rapport, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+        json.dumps(allege, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
     )
     racine.with_suffix(".md").write_text(rendre_rapport(rapport), encoding="utf-8", newline="\n")
-    rapport["fichiers"] = [str(racine.with_suffix(".md")), str(racine.with_suffix(".json"))]
+    return fichiers
+
+
+def assembler(rapports: Sequence[dict[str, Any]], *, etiquette: str = "", dossier: Path | None = None) -> dict[str, Any]:
+    """Réunit plusieurs rapports partiels du pré-tir (joués avec `--etapes`) en un seul, et l'écrit.
+
+    Sert au tir complet joué en plusieurs tirs à la demande lancés en même temps. Les rapports
+    doivent avoir la même taille et le même code de mesure, et aucune étape en double.
+    """
+    if not rapports:
+        raise ValueError("Aucun rapport à réunir")
+    if any(r.get("schema") != SCHEMA for r in rapports):
+        raise ValueError(f"Chaque rapport doit être un rapport de pré-tir ({SCHEMA})")
+    tailles = sorted({str(r["taille"]) for r in rapports})
+    codes = sorted({str(r["tracabilite"].get("code_de_mesure_sha256")) for r in rapports})
+    if len(tailles) != 1:
+        raise ValueError(f"Les rapports n'ont pas la même taille : {tailles}")
+    if len(codes) != 1:
+        raise ValueError(f"Les rapports n'ont pas été joués par le même code de mesure : {codes}")
+    fiches: dict[str, Any] = {}
+    for r in rapports:
+        for nom, fiche in r["etapes"].items():
+            if nom in fiches:
+                raise ValueError(f"L'étape {nom!r} figure dans deux rapports")
+            fiches[nom] = fiche
+    etapes = {e.nom: fiches[e.nom] for e in ETAPES if e.nom in fiches}
+    traces = [r["tracabilite"] for r in rapports]
+    rapport: dict[str, Any] = {
+        "schema": SCHEMA,
+        "etiquette": etiquette or str(rapports[0]["etiquette"]),
+        "taille": tailles[0],
+        "etapes": etapes,
+        "echecs": [nom for nom, fiche in etapes.items() if fiche.get("echec")],
+        "etapes_manquantes": [e.nom for e in ETAPES if e.nom not in fiches],
+        "tracabilite": {
+            "commit": ", ".join(sorted({str(t["commit"]) for t in traces})),
+            "engine_bots_sha256": ", ".join(sorted({str(t["engine_bots_sha256"]) for t in traces})),
+            "code_de_mesure_sha256": codes[0],
+            "python": ", ".join(sorted({str(t["python"]) for t in traces})),
+            "workers": max(int(t["workers"]) for t in traces),
+            "secondes": round(sum(float(t["secondes"]) for t in traces), 1),
+            "secondes_de_jeu": round(sum(float(t["secondes_de_jeu"]) for t in traces), 1),
+            "rapports_reunis": len(rapports),
+        },
+    }
+    base = dossier if dossier is not None else ROOT / "data/digests/pre_tir"
+    rapport["fichiers"] = ecrire_rapport(rapport, base)
     return rapport
 
 
@@ -515,6 +590,10 @@ def rendre_rapport(rapport: dict[str, Any]) -> str:
         "intervalle à 95 %. Mode d'emploi et limites de chaque mesure : `docs/METHODE_LABO.md`."
     )
     lines = [f"# Pré-tir « {rapport['etiquette']} », taille {rapport['taille']}", "", origine, "", lecture, ""]
+    if tr.get("rapports_reunis"):
+        lines.extend([f"Rapport réuni à partir de {tr['rapports_reunis']} tirs joués en même temps, par le même code de mesure.", ""])
+    if rapport.get("etapes_manquantes"):
+        lines.extend([f"**Étapes absentes de ce rapport : {', '.join(rapport['etapes_manquantes'])}.**", ""])
     if rapport["echecs"]:
         lines.extend([f"**Étapes en échec, à rejouer avec `--reprendre` : {', '.join(rapport['echecs'])}.**", ""])
     for fiche in rapport["etapes"].values():
@@ -522,4 +601,16 @@ def rendre_rapport(rapport: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["ETAPES", "NOMS", "REGLAGES", "SCHEMA", "TAILLES", "Etape", "pre_tir", "rendre_rapport"]
+__all__ = [
+    "ETAPES",
+    "NOMS",
+    "REGLAGES",
+    "SCHEMA",
+    "TAILLES",
+    "Etape",
+    "assembler",
+    "ecrire_rapport",
+    "empreinte_de_mesure",
+    "pre_tir",
+    "rendre_rapport",
+]
