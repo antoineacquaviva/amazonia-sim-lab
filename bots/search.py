@@ -335,7 +335,7 @@ class SearchReferenceAgent:
             target_ratio=self.target_ratio,
         )
         self._plan_tour: int = -1
-        self._plan_cache: dict[tuple[Any, ...], Any] = {}
+        self._plans_by_seat: dict[int, dict[tuple[Any, ...], Any]] = {}
 
     def _eval(self, state: GameState) -> float:
         return evaluate_state(state, self.objective, self.weights, self.target_ratio)
@@ -1132,14 +1132,17 @@ class SearchReferenceAgent:
     def _query_plan(self, obs: PlayerObservation) -> Any:
         if obs.tour != self._plan_tour:
             self._plan_tour = obs.tour
-            self._plan_cache.clear()
+            self._plans_by_seat.clear()
         if obs.paravents_ouverts and obs.concertation_cursor is not None:
+            # Anticiper les réactions des partenaires ne leur transmet pas
+            # le plan. Chacun recalcule à partir des actions rendues publiques.
+            cache = self._plans_by_seat.setdefault(obs.observer_seat, {})
             sim_check = reconstruct_open_state(obs)
             bk = sim_check.fast_board_key()
-            if bk in self._plan_cache:
-                return self._plan_cache[bk]
+            if bk in cache:
+                return cache[bk]
             chosen, new_cache = self._beam_plan_from_obs(obs)
-            self._plan_cache.update(new_cache)
+            cache.update(new_cache)
             return chosen
         return None
 

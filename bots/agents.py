@@ -664,7 +664,6 @@ class HeuristicParameterizedAgent:
         self.etouffeur_bonus = float(etouffeur_bonus)
         self.jardinier_bonus = float(jardinier_bonus)
         self._skip_hidden_map = bool(_skip_hidden_map)
-        self._tile_probe_cache: dict[tuple[int, int, str, str], float] = {}
 
     def _select_scored(
         self,
@@ -706,11 +705,8 @@ class HeuristicParameterizedAgent:
         to = obs.tile(tile_id)
         if to.is_neutralized or self.tile_knowledge <= 0.0:
             return 0.0
-        key = (obs.tour, obs.wave, obs.etape, tile_id)
-        cached = self._tile_probe_cache.get(key)
-        if cached is not None:
-            return cached
-
+        # Une même instance peut jouer tous les sièges. Le calcul dépend de
+        # la pioche privée et du plateau visible au moment de cette décision.
         td = CATALOG_30_TILES[tile_id]
         val = 0.0
         if td.is_voluntary_gardien and to.status == STATUS_ACTIF:
@@ -737,9 +733,7 @@ class HeuristicParameterizedAgent:
                     val = 0.55 if td.bag_piece is not None else 0.45
                 else:
                     val = 0.0
-                scaled = val * self.tile_knowledge
-                self._tile_probe_cache[key] = scaled
-                return scaled
+                return val * self.tile_knowledge
 
             # Construire un état représentatif rapide à partir des seules infos connues
             u_secret, u_bag = deduce_unseen_pieces(obs)
@@ -790,9 +784,7 @@ class HeuristicParameterizedAgent:
         elif td.is_reflex_gardien:
             val = 0.65 if obs.tour <= 5 else 0.25
 
-        scaled = val * self.tile_knowledge
-        self._tile_probe_cache[key] = scaled
-        return scaled
+        return val * self.tile_knowledge
 
     def _weakest_ray_seat(self, obs: PlayerObservation) -> int:
         best_seat = obs.observer_seat
