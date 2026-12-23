@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import multiprocessing as mp
 import platform
@@ -30,6 +31,8 @@ from campaigns.metrics_s3 import (
     aggregate_funnel_and_ledger,
     aggregate_tile_portraits,
     aggregate_turn_trajectories,
+    alternating_difficulties,
+    paired_score_block,
     run_counterfactual_credit_probe,
     simulate_game_sample,
 )
@@ -48,6 +51,8 @@ from engine.assises import (
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
     PEUPLE_OISEAUX,
+    UNIVERSAL_ORDER,
+    UNIVERSAL_RANK,
     CircleSpec,
 )
 from engine.catalog import ALL_TILE_IDS, FRONTIER_DEFS
@@ -63,7 +68,7 @@ from engine.state import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_VERSION = "1.0-rc5-pre-v1-validation-json-v1"
+SCHEMA_VERSION = "1.0-rc5-pre-v1-validation-json-v2"
 
 SCHEMA_LEGEND: dict[str, str] = {
     "t7_score_pct": "Score final au Tour 7 (arbres + conversions) en % des palets initiaux.",
@@ -78,8 +83,8 @@ SCHEMA_LEGEND: dict[str, str] = {
     "marginal_team_score_pt": "Écart moyen de score collectif (pt %) avec vs sans le Peuple à N in {3,4,5}.",
     "personal_survival_pct": "Arbres debout moyens restants sur le rayon propre du Peuple / 11 (en %).",
     "delta_text_vs_neutral_pt": "Écart apparié CRN (pt % T7) entre tuile normale et support neutre.",
-    "delta_text_q_fdr": "q-value ajustée Benjamini-Hochberg (FDR) sur les 30 tuiles.",
-    "delta_text_eb_pt": "Estimation réduite par Bayes empirique vers 0 (pt %).",
+    "delta_text_q_fdr": "q-value ajustée Benjamini-Hochberg (FDR) sur les tuiles réellement jouées ; null si measure_status = NON_JOUEE.",
+    "delta_text_eb_pt": "Estimation réduite par Bayes empirique vers 0 (pt %) ; null si measure_status = NON_JOUEE.",
     "delta_build_decision_pt": "Écart apparié (pt % T7) normal - interdiction de bâtir la tuile.",
     "delta_keep_active_vs_root_asap_pt": "Écart apparié (pt % T7) normal - enracinement immédiat.",
     "synergy_2x2_pt": "Terme d'interaction factorielle Y_11 - Y_10 - Y_01 + Y_00 (pt % T7).",
@@ -95,7 +100,70 @@ SCHEMA_LEGEND: dict[str, str] = {
     "builds_per_game_by_turn": "Constructions moyennes par partie ventilées sur T1..T7.",
     "photographie_plateau_t1_t7": "Trajectoires neutres moyennes (33 grandeurs physiques, indicateurs binaires en %) par tour T1..T7 sous le Cœur Duo v1.0-rc5.",
     "P2_eveil_sommeil_ablation": "Sonde CRN comparant BOTH_ENABLED (Veillée + Sommeil), NO_TRIOMPHE_7T (étalon 7 tours) et SPRINTEUR_BOTH.",
+    "measure_status": "Qualité de mesure d'une tuile : NON_JOUEE (< 5 % des parties appariées où le bot la bâtit ; écart non interprétable, exclu du FDR), PEU_JOUEE (< 25 %), JOUEE.",
+    "echelle_ecarts_apparies": "Écarts de score T7 sur tables et tirages identiques : entre barreaux consécutifs (steps), face à B3_ATTENTIF, et coût d'un maillon faible / gain d'un meneur par Peuple.",
+    "ecarts_apparies": "Écart apparié (bras - bras de référence) de chaque sonde P1..P6, en points de % et en arbres, avec IC 95 % (null sous 2 paires). Signe : BARE_FOREST - NORMAL est l'opposé de la valeur des tuiles.",
+    "prob_superiority_pct": "Part (%) des paires où la variante fait mieux que la référence (égalités comptées 1/2).",
+    "maillon_faible_par_focus_peuple": "Écart du score quand un seul siège (le Peuple indiqué) joue en débutant parmi des experts ; le siège singulier est réparti entre Peuples au sein de chaque strate (taille de table, difficulté).",
+    "meneur_par_focus_peuple": "Écart du score quand un seul siège (le Peuple indiqué) joue en expert parmi des débutants.",
 }
+
+LADDER_RUNGS: tuple[str, ...] = (
+    "B0_FORET_SANS_DEFENSE",
+    "B0_UNIFORME",
+    "B1_DEBUTANT",
+    "B2_FAMILIAL",
+    "B3_ATTENTIF",
+    "B4_EXPERT",
+    "B5_QUASI_OPTIMAL",
+    "H1_PARAVENTS_OUVERTS",
+)
+LADDER_REFERENCE = "B3_ATTENTIF"
+FOCUS_TEAM_TAGS: tuple[str, ...] = ("WEAK_LINK", "LEADER")
+
+# Bras de référence de chaque sonde : (sonde, référence, bras comparés)
+PROBE_PAIRINGS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("P1", "NORMAL_1_2", ("DIFFICILE_2_3", "BARE_FOREST_NORMAL")),
+    ("P1", "DIFFICILE_2_3", ("BARE_FOREST_DIFFICILE",)),
+    ("P2", "BOTH_ENABLED", ("NO_TRIOMPHE_7T", "SPRINTEUR_BOTH")),
+    ("P3", "B3_DIRECT_ONLY_W2", ("B3_BLIND_W2", "B3_SINGLE_CONFIRM_W2")),
+    ("P3", "B4_DIRECT_ONLY_W2", ("B4_BLIND_W2", "B4_SINGLE_CONFIRM_W2")),
+    ("P4", "ALLOW_INFILTRER", ("FORBID_INFILTRER",)),
+    ("P5", "WITH_TAMBOUR", ("NO_TAMBOUR",)),
+    ("P5", "B4_WITH_TAMBOUR", ("B4_NO_TAMBOUR",)),
+    ("P6", "DIFF_MACHINES", ("UNDIFF_MACHINES",)),
+)
+
+
+def balanced_focus_peuples(
+    circles: Sequence[CircleSpec], difficulties: Sequence[str]
+) -> list[str]:
+    """Attribue à chaque table un Peuple « singulier », équilibré dans chaque strate (N, difficulté).
+
+    Sans cela, le maillon faible et le meneur tombent presque toujours sur le premier Peuple de
+    l'ordre universel, et la mesure confond l'effet du niveau avec celui du Peuple. L'équilibre par
+    strate évite de comparer un Peuple singulier à 3 joueurs avec un autre à 6 joueurs.
+    """
+    by_stratum: dict[tuple[int, str, str], int] = {}
+    by_size: dict[tuple[int, str], int] = {}
+    overall: dict[str, int] = {p: 0 for p in UNIVERSAL_ORDER}
+    out: list[str] = []
+    for c, diff in zip(circles, difficulties, strict=True):
+        n = c.n_players
+        pick = min(
+            c.peuples,
+            key=lambda p: (
+                by_stratum.get((n, diff, p), 0),
+                by_size.get((n, p), 0),
+                overall[p],
+                UNIVERSAL_RANK[p],
+            ),
+        )
+        by_stratum[(n, diff, pick)] = by_stratum.get((n, diff, pick), 0) + 1
+        by_size[(n, pick)] = by_size.get((n, pick), 0) + 1
+        overall[pick] += 1
+        out.append(pick)
+    return out
 
 
 class _BlindWave2Agent:
@@ -324,13 +392,43 @@ def get_mode_config(mode: str) -> ModeConfig:
     raise ValueError(f"Mode inconnu : {mode!r} (attendu: smoke, agile, full)")
 
 
+def _tile_balanced_order(circles: Sequence[CircleSpec]) -> list[CircleSpec]:
+    """Réordonne des tables pour que tout préfixe couvre les tuiles (donc les Peuples) au plus égal.
+
+    L'ordre d'énumération canonique commence toujours par les tables contenant Mammifères et
+    Reptiles : en prendre les premières donnait des échantillons « représentatifs » où les
+    Mammifères siégeaient à toutes les tables et les Insectes à une sur trois.
+    """
+    remaining = list(circles)
+    counts: dict[str, int] = {}
+    out: list[CircleSpec] = []
+    while remaining:
+        best = min(
+            remaining,
+            key=lambda c: (
+                sum(counts.get(t, 0) for t in c.active_tiles),
+                max(counts.get(t, 0) for t in c.active_tiles),
+                c.circle_id,
+            ),
+        )
+        remaining.remove(best)
+        for t in best.active_tiles:
+            counts[t] = counts.get(t, 0) + 1
+        out.append(best)
+    return out
+
+
+_BALANCED_BY_N: dict[int, list[CircleSpec]] = {
+    n: _tile_balanced_order([c for c in ALL_197_CIRCLES if c.n_players == n])
+    for n in (3, 4, 5, 6)
+}
+
+
 def _stratified_circles(count: int) -> list[CircleSpec]:
-    """Sélectionne un sous-ensemble déterministe stratifié équilibrant 3J, 4J, 5J, 6J."""
+    """Sélectionne un sous-ensemble déterministe équilibrant 3J, 4J, 5J, 6J, puis les tuiles."""
     if count >= len(ALL_197_CIRCLES):
         return list(ALL_197_CIRCLES)
-    by_n: dict[int, list[CircleSpec]] = {n: [] for n in (3, 4, 5, 6)}
-    for c in ALL_197_CIRCLES:
-        by_n[c.n_players].append(c)
+    by_n: dict[int, list[CircleSpec]] = {n: list(_BALANCED_BY_N[n]) for n in (3, 4, 5, 6)}
     picked: list[CircleSpec] = []
     idx = 0
     while len(picked) < count:
@@ -349,9 +447,9 @@ def _stratified_circles(count: int) -> list[CircleSpec]:
 def _stratified_starts(count: int) -> list[tuple[CircleSpec, str]]:
     if count >= len(ALL_394_STARTS):
         return [(s.circle, s.difficulty) for s in ALL_394_STARTS]
-    by_stratum: dict[tuple[int, str], list[CircleSpec]] = {}
-    for s in ALL_394_STARTS:
-        by_stratum.setdefault((s.circle.n_players, s.difficulty), []).append(s.circle)
+    by_stratum: dict[tuple[int, str], list[CircleSpec]] = {
+        (n, diff): list(_BALANCED_BY_N[n]) for n in (3, 4, 5, 6) for diff in DIFFICULTIES
+    }
     keys = sorted(by_stratum.keys())
     picked: list[tuple[CircleSpec, str]] = []
     idx = 0
@@ -369,13 +467,15 @@ def _stratified_starts(count: int) -> list[tuple[CircleSpec, str]]:
 
 
 def _build_agent_for_tag(tag: str, bot_seed: int, circle: CircleSpec) -> Agent:
+    tag, _, focus = tag.partition("@")
+    focus_peuple = focus if focus else circle.peuples[0]
     if tag == "WEAK_LINK":
         return make_weak_link_team(
-            circle.peuples[0], "B4_EXPERT", "B1_DEBUTANT", bot_seed=bot_seed
+            focus_peuple, "B4_EXPERT", "B1_DEBUTANT", bot_seed=bot_seed
         )
     if tag == "LEADER":
         return make_leader_team(
-            circle.peuples[0], "B4_EXPERT", "B1_DEBUTANT", bot_seed=bot_seed
+            focus_peuple, "B4_EXPERT", "B1_DEBUTANT", bot_seed=bot_seed
         )
     if tag == "CROSS_PLAY":
         return make_cross_play_team(
@@ -383,11 +483,11 @@ def _build_agent_for_tag(tag: str, bot_seed: int, circle: CircleSpec) -> Agent:
         )
     if tag == "SMOKE_WEAK_LINK":
         return make_weak_link_team(
-            circle.peuples[0], "B3_ATTENTIF", "B1_DEBUTANT", bot_seed=bot_seed
+            focus_peuple, "B3_ATTENTIF", "B1_DEBUTANT", bot_seed=bot_seed
         )
     if tag == "SMOKE_LEADER":
         return make_leader_team(
-            circle.peuples[0], "B3_ATTENTIF", "B1_DEBUTANT", bot_seed=bot_seed
+            focus_peuple, "B3_ATTENTIF", "B1_DEBUTANT", bot_seed=bot_seed
         )
     if tag == "SMOKE_CROSS_PLAY":
         return make_cross_play_team(
@@ -663,6 +763,46 @@ def _summarize_samples_pair(samples: Sequence[GameSample]) -> dict[str, Any]:
     }
 
 
+def _ladder_paired_section(
+    ladder_map: dict[str, list[GameSample]],
+    focus_by_pair_key: dict[tuple[int, int, int], str],
+) -> dict[str, Any]:
+    """Écarts appariés de l'échelle : barreaux consécutifs, référence B3, joueur singulier par Peuple."""
+    present = [k for k in LADDER_RUNGS if ladder_map.get(k)]
+    steps = [
+        {"from": lo, "to": hi, **paired_score_block(ladder_map[hi], ladder_map[lo])}
+        for lo, hi in itertools.pairwise(present)
+    ]
+    ref = ladder_map.get(LADDER_REFERENCE, [])
+    vs_ref = {
+        ag_k: paired_score_block(smps, ref)
+        for ag_k, smps in ladder_map.items()
+        if ag_k != LADDER_REFERENCE and smps and ref
+    }
+
+    def _by_focus(team_tag: str, homogeneous_tag: str) -> dict[str, Any]:
+        team = ladder_map.get(team_tag, [])
+        homog = ladder_map.get(homogeneous_tag, [])
+        out: dict[str, Any] = {}
+        for peuple in UNIVERSAL_ORDER:
+            sub = [s for s in team if focus_by_pair_key.get(s.pair_key) == peuple]
+            if sub:
+                out[peuple] = {
+                    "n_games": len(sub),
+                    "t7_score_pct": _r4(sum(s.t7_score_pct for s in sub) / float(len(sub))),
+                    f"paired_vs_{homogeneous_tag}": paired_score_block(sub, homog),
+                }
+        return out
+
+    return {
+        "rungs": present,
+        "steps": steps,
+        f"vs_{LADDER_REFERENCE}": vs_ref,
+        "maillon_faible_par_focus_peuple": _by_focus("WEAK_LINK", "B4_EXPERT"),
+        "meneur_par_focus_peuple": _by_focus("LEADER", "B1_DEBUTANT"),
+    }
+
+
 def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
     kind, kw = spec
     circles = [_CIRCLES_BY_ID[cid] for cid in kw["circle_ids"]]
@@ -829,16 +969,22 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
             ("STYLE_EGOISTE", False, False),
             ("STYLE_SACRIFICATEUR", False, False),
         )
+    ladder_diffs = alternating_difficulties(ladder_circles)
+    ladder_focus = balanced_focus_peuples(ladder_circles, ladder_diffs)
+    focus_by_pair_key: dict[tuple[int, int, int], str] = {}
     for idx, c in enumerate(ladder_circles):
-        diff = DIFFICULTIES[idx % len(DIFFICULTIES)]
+        diff = ladder_diffs[idx]
         sc_seed = 300000 + idx * 13
         b_seed = 350000 + idx * 23
+        focus_by_pair_key[(c.circle_id, sc_seed, b_seed)] = ladder_focus[idx]
         for ag_tag, no_def, open_p in ladder_agents:
             exec_tag = (
                 f"SMOKE_{ag_tag}"
                 if mode == "smoke" and ag_tag in ("WEAK_LINK", "LEADER", "CROSS_PLAY")
                 else ag_tag
             )
+            if ag_tag in FOCUS_TEAM_TAGS:
+                exec_tag = f"{exec_tag}@{ladder_focus[idx]}"
             tasks.append(
                 ("LADDER", ag_tag, c.circle_id, diff, idx, exec_tag, sc_seed, b_seed, _flags(no_def=no_def, open_p=open_p))
             )
@@ -1006,6 +1152,10 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         elif bucket in p_buckets:
             p_buckets[bucket].setdefault(str(key), []).append(smp)
 
+    # Écarts appariés de l'échelle : calculés avant la substitution smoke ci-dessous, sur les seules
+    # parties partageant table, tirages et graine de bot.
+    ladder_paired = _ladder_paired_section(ladder_map, focus_by_pair_key)
+
     if mode == "smoke" and b4_samples:
         tile_b4_norm[(ALL_197_CIRCLES[0].circle_id, 0)] = b4_samples[0]
         ladder_map["B4_EXPERT"] = list(b4_samples)
@@ -1162,7 +1312,20 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
             if any(s.n_players == n_p for s in smps)
         }
 
+    probes_paired: dict[str, dict[str, Any]] = {}
+    for probe, ref_arm, arms in PROBE_PAIRINGS:
+        ref_smps = p_buckets[probe].get(ref_arm)
+        if not ref_smps:
+            continue
+        for arm in arms:
+            arm_smps = p_buckets[probe].get(arm)
+            if arm_smps:
+                probes_paired.setdefault(probe, {})[f"{arm}__moins__{ref_arm}"] = (
+                    paired_score_block(arm_smps, ref_smps)
+                )
+
     sondes_p1_p6: dict[str, Any] = {
+        "ecarts_apparies": probes_paired,
         "P1_normal_1_2_vs_difficile_2_3_and_bare_forest": {
             arm: _summarize_samples_pair(smps) for arm, smps in p_buckets["P1"].items()
         },
@@ -1224,6 +1387,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         "photographie_plateau_t1_t7": photographie_t1_t7,
         "equite_strates_et_peuples": equity,
         "echelle_bots_et_equipes_mixtes": ladder_summary,
+        "echelle_ecarts_apparies": ladder_paired,
         "s3_entonnoir_et_credit_contrefactuel": {
             "funnel_and_ledger": funnel,
             "counterfactual_credit": cf_probe,

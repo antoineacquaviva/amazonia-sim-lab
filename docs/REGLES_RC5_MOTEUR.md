@@ -1,0 +1,272 @@
+# Amazonia : Dernier Rempart — ce que joue le moteur `v1.0-rc5`
+
+**Statut : brouillon à valider par l'auteur.** Cette fiche décrit le jeu tel que le moteur le simule (`engine/`, commit `36d6d93`). Elle est tirée du code, pas du livret. Elle ne remplace pas les documents scellés de `docs/sources_v9/` : elle sert à vérifier que le simulateur mesure bien le jeu voulu.
+
+Trois usages :
+
+- **Référence de mesure.** Tout chiffre produit par le simulateur porte sur ces règles, pas sur celles du livret v9. Une précision : les campagnes prolongent chaque partie jusqu'au Tour 7 même après une fin anticipée, et mesurent le score de cette partie prolongée (voir section 5).
+- **Liste des écarts.** La section 6 compare le moteur au livret scellé, point par point.
+- **Questions à trancher.** La section 7 liste les 17 points où je ne sais pas si le moteur traduit une décision de l'auteur ou une simplification.
+
+Les règles propres à chacune des 30 tuiles restent dans `contracts/tiles_v1_0_rc1.json` (champ `summary`). Cette fiche ne décrit que leurs règles communes.
+
+## 1. Matériel et mise en place
+
+| Élément | Dans le moteur |
+| --- | --- |
+| Joueurs | 3 à 6, un Peuple chacun, en cercle. 197 tables distinctes. |
+| Rayon | 5 parcelles, de la bordure (rang 1) au cœur (rang 5), gravées `1 - 1 - 2 - 3 - 4`. 11 Arbres debout par rayon. |
+| Difficulté | Deux niveaux. `NORMAL` : Bulldozer au rang 1, Abatteuse au rang 2. `DIFFICILE` : Bulldozer au rang 2, Abatteuse au rang 3. Attention aux noms : le `NORMAL` du moteur a les positions du niveau « Découverte » du livret, et son `DIFFICILE` celles du « Normal » du livret. |
+| Frontières | 2 tuiles par frontière, toutes À construire. Soit 2 × N tuiles en jeu. |
+| Sac | 2 jetons Machine par Peuple présent, plus Le Patron. |
+| Défenseurs | 2 par joueur, en main. |
+| Mammifères | Duel en réserve. |
+| Reptiles | 1 Piège sur la parcelle juste devant leur Abatteuse (rang 3 en Normal, rang 4 en Difficile). 1 Piège en réserve. |
+| Oiseaux | 2 dés. |
+| Humains | Tambour en réserve. |
+| Entités | 1 anneau sur leur Abatteuse. 2 anneaux en réserve. |
+| Insectes | 1 Insecte sur la parcelle de leur Abatteuse. 4 Insectes en réserve. |
+
+### La Piste des Tactiques
+
+| Case | Face claire | Face sombre |
+| --- | --- | --- |
+| 1 et 2 | Au loin (avance 2, Seuil − 1, minimum 1) | Sur place (immobile, Seuil + 1) |
+| 3 et 4 | Devant (avance 1, Seuil normal) | Sur place |
+| 5 et 6 | Sur place | Devant |
+
+L'horloge retourne une case par fin de tour, **de la droite vers la gauche** : case 6 en fin de Tour 1, case 1 en fin de Tour 6. Au Tour 7, les six cases sont sombres.
+
+## 2. Déroulement d'un tour
+
+### Étape 1 — Menace (paravents fermés)
+
+Les joueurs piochent dans un ordre tiré au hasard à chaque tour. Si le sac est vide, le joueur n'a pas de tirage. Selon la pièce piochée :
+
+- **Jeton Machine.** Le joueur le garde en secret avec son dé (2 dés pour les Oiseaux).
+- **Jeton d'un rayon rasé.** Il part dans la boîte, le joueur repioche.
+- **Le Patron.** Il se pose devant le rayon du piocheur, qui repioche.
+- **Défenseur infiltré.** Le pion rentre aussitôt, face visible, dans la main de son propriétaire. Le piocheur n'a pas de tirage ce tour-ci. Aucune machine ne recule.
+- **Mini-Tuile du Jaguar ou du Boto.** Le joueur la garde en secret, sans dé.
+
+Si Le Tisseur de Lucioles est actif au début du tour, les tirages des Entités et des Insectes sont publics.
+
+### Étape 2 — Pose muette en deux vagues
+
+La pose est obligatoire dès qu'un emplacement légal existe.
+
+**1re vague** (tout joueur ayant au moins 1 Défenseur en main) :
+
+- une parcelle boisée de son propre rayon ;
+- un Gardien volontaire actif, ou un sanctuaire (voir 4.3), sur l'une de ses 2 frontières ;
+- un Rêve actif **qui n'est pas sur l'une de ses 2 frontières**. Un joueur ne peut donc pas rejoindre en 1re vague les Rêves qu'il gouverne, ni ceux de ses voisins immédiats (voir question 15).
+
+On ne pose pas sur une tuile À construire en 1re vague. Un joueur au rayon rasé n'a pas accès à la forêt en 1re vague.
+
+**2e vague** (tout joueur qui avait 2 Défenseurs en main au début de l'étape) : toute parcelle boisée de la table, toute tuile ayant une place libre, y compris les tuiles À construire.
+
+**Confirmation.** Après la première pose de 2e vague, chaque joueur resté « en réflexion » voit les poses provisoires des autres et confirme ou change la sienne, une seule fois, tous en même temps.
+
+**Accessoires.** Les Mammifères peuvent joindre le Duel à une pose en forêt. Les Humains peuvent joindre le Tambour à une pose sur un Rêve dont les 2 places sont libres : le Tambour prend la seconde place. En 2e vague, cela vaut aussi pour un Rêve À construire. Le Tambour compte alors comme un occupant à part entière : un Défenseur des Humains et le Tambour suffisent à construire un Rêve, et à le faire Étouffer.
+
+**Collisions.** Si trop de pions visent la même tuile, la priorité va au Gouverneur, puis au Voisin, puis à l'ordre universel. Un pion évincé se replie sur la parcelle de l'Abatteuse de son propre rayon, ou reste en main si ce rayon est rasé. Un Tambour disputé est évincé.
+
+**Fin du silence.** Les Oiseaux choisissent leur dé, puis les paravents s'ouvrent. Chaque jeton Machine se pose sur la case de son dé.
+
+### Étape 3 — Constructions
+
+Par défaut, les constructions ont lieu **en fin de tour** (voir Étape 5). Les pions posés sur une tuile À construire y restent immobilisés jusque-là.
+
+### Étape 4.A — Engagement
+
+Dans cet ordre :
+
+1. Effets du Jaguar et du Boto s'ils ont été piochés.
+2. Effets d'Engagement des Rêves occupés (Siffleur, Activiste, Cheffe, Chamane).
+3. Effets des Gardiens volontaires occupés, par Gouverneur : Mammifères, Reptiles, Oiseaux.
+4. Éclosion : chaque Nid actif pond 1 Insecte de la réserve **sur sa propre parcelle**, puis applique son effet éventuel.
+
+### Étape 4.B — Assaut (automatique)
+
+Les cases sont résolues de 1 à 6.
+
+**Le Rêve de la case, s'il porte au moins 1 occupant (le Tambour compte) :**
+
+- Avec 2 occupants, il Étouffe le premier jeton Machine **de sa frontière** situé sur sa case ou une case plus à droite. Si l'un des occupants est un Défenseur des Entités, la machine reçoit 1 anneau.
+- Il Glisse ensuite d'autant de cases libres vers la gauche qu'il a d'occupants (1 ou 2). Glisser saute les cases occupées. S'il n'y a plus de case libre à gauche, le Rêve passe En Repousse.
+- Ses occupants rentrent en main.
+
+**Chaque machine de la case, dans l'ordre universel, Abatteuse avant Bulldozer :**
+
+1. **Altérée.** Elle rend 1 anneau, Recule, et son jeton retourne au sac.
+2. **Déplacement** selon la tactique, sans dépasser la dernière parcelle boisée du rayon.
+3. **Piégée.** Si sa parcelle porte un Piège, il retourne en réserve, la machine Recule, son jeton retourne au sac.
+4. **Combat.** Seuil = chiffre gravé + modificateur de la tactique, minimum 1. Défense = Défenseurs + Insectes + Duel de la parcelle.
+
+**Parade** (défense ≥ Seuil) : les Défenseurs rentrent en main, le Duel et **tous** les Insectes de la parcelle retournent en réserve. Le jeton retourne au sac.
+
+**Percée** (défense < Seuil) : les Défenseurs, le Duel et les Insectes restent sur la parcelle. Dégâts :
+
+| Cas | Dégât |
+| --- | --- |
+| Parcelle de rang 5, ou rayon devant lequel se tient Le Patron | Coupe rase : tout le bois de la parcelle est retiré. Le Patron retourne au sac. |
+| Abatteuse, ailleurs | S'il y a des Arbres debout, ils deviennent tous des Souches. Sinon, 1 Souche est retirée. |
+| Bulldozer, ailleurs | S'il y a des Souches, elles sont toutes retirées. Sinon, 1 Arbre debout est retiré. |
+
+Le jeton de la machine reste devant le rayon jusqu'au Ménage : c'est la trace de la Percée.
+
+**Parcelle vidée.** Ses pions rentrent en main, ses accessoires en réserve, son Nid est Démonté. Ses machines se placent sur la parcelle boisée la plus proche vers la bordure, sinon vers le cœur. Si le rayon n'a plus de bois, il est rasé et ses machines quittent le jeu.
+
+### Étape 5 — Accalmie, Bilan, constructions, Ménage
+
+**Accalmie.** Dans l'ordre universel, chaque joueur fait au plus une action, avec **l'un de ses propres Défenseurs** encore sur le plateau :
+
+- **Enraciner** un Gardien ou un Nid actif qu'il gouverne. Le pion utilisé est sur la tuile elle-même ou sur une parcelle de l'un des 2 rayons de sa frontière.
+- **S'infiltrer** : glisser dans le sac un pion posé en forêt. Un seul pion infiltré par joueur à la fois.
+- **Tendre un Piège** (Reptiles) : reprendre un pion posé en forêt et placer un Piège, pris en réserve ou déplacé, sur n'importe quelle parcelle boisée sans Piège.
+
+Les Défenseurs d'une Parade sont déjà rentrés en main : ils ne servent pas à l'Accalmie. Ceux d'une parcelle percée ou non attaquée le peuvent.
+
+L'Accalmie se joue aussi au Tour 7. En fin de Tour 7, le moteur enracine en plus, sans décision et sans limite d'une action par joueur, les tuiles qui convertissent encore une Souche. Il faut pour chacune un pion de son Gouverneur encore posé sur la tuile ou sur un rayon de sa frontière.
+
+**Bilan (Tours 1 à 6).** Voir section 3.
+
+**Constructions de fin de tour (Tours 1 à 6).** Toute tuile À construire qui réunit 2 pions est mise en jeu, par Gouverneur dans l'ordre universel :
+
+- **Gardien** : il devient Actif. Il n'y a ni piste, ni bandeau, ni limite au nombre de Gardiens actifs.
+- **Rêve** : il entre sur la case libre la plus à droite. Si la piste est pleine, il passe directement En Repousse.
+- **Nid** : les Insectes choisissent une parcelle boisée sans Nid de l'un des 2 rayons de sa frontière. S'il n'y en a pas, le Nid reste À construire.
+
+**Ménage.** Tous les pions rentrent en main. Le Duel et le Tambour retournent en réserve. Les jetons de Percée retournent au sac. **Le Patron retourne au sac**, qu'il y ait eu Percée ou non. L'horloge avance.
+
+## 3. Fins de partie et décompte
+
+### Deux fins anticipées (Bilan des Tours 1 à 6)
+
+On compte les Percées du tour sur toute la table.
+
+- **La Veillée des Racines.** Des Défenseurs « veillent » sur des sanctuaires (voir 4.3). Il faut des Veilleurs de plus de la moitié des joueurs, et strictement plus de Veilleurs que de Percées.
+- **Le Sommeil du Patron.** Le Patron a été pioché ce tour-ci, son rayon n'a subi aucune Percée, et il y a strictement plus de Rêves « devant la Nuit » que de Percées sur la table. Un Rêve est devant la Nuit s'il est En Repousse, ou Actif sur une case encore claire.
+
+### Décompte final
+
+- Symboles de Repousse : 1 par Gardien En Repousse, 1 par Rêve En Repousse, 2 par Nid En Repousse. La Petite Fille et L'Aïeule en ajoutent.
+- Chaque symbole convertit 1 Souche en Arbre debout, **sur toute la table**, dans la limite des Souches restantes.
+- Score = Arbres debout + conversions. Une fin anticipée applique ce même décompte, sans bonus.
+
+## 4. Règles communes des tuiles
+
+### 4.1 Trois états
+
+À construire → Active → En Repousse. L'état En Repousse est définitif. Une tuile Démontée revient À construire.
+
+### 4.2 Places
+
+| Tuile | Places pour des Défenseurs |
+| --- | --- |
+| À construire | 2 (sur un Rêve, le Tambour peut en occuper une) |
+| Rêve actif | 2 (le Tambour peut en occuper une) |
+| Gardien volontaire actif (12 tuiles) | 2, sauf cas propres à une tuile (Jaguar ou Boto dans le sac, Tapir prêté, Matamata posée, Anaconda occupé) |
+| Gardien réflexe actif (Caïman, Atèle, Toucan) | 0 |
+| Nid actif | 0 |
+| Gardien ou Nid En Repousse, non épuisé | 1 (sanctuaire) |
+
+### 4.3 Sanctuaires
+
+Un Gardien ou un Nid En Repousse offre 1 place de Veilleur, utilisable **un seul tour** dans la partie. Après le Ménage d'un tour où il a été occupé, il est épuisé. La Mini-Tuile du Tapir ne peut pas veiller.
+
+### 4.4 Démontage
+
+Un Nid est Démonté quand sa parcelle se vide. La Matamata est démontée si elle couvre la dernière parcelle boisée d'un rayon. Le Patron ne démonte rien.
+
+## 5. Réglages du moteur
+
+Ces options de `GameConfig` existent déjà. Les valeurs par défaut sont celles décrites ci-dessus.
+
+| Option | Défaut | Effet |
+| --- | --- | --- |
+| `difficulty` | `NORMAL` | Position de départ des machines. |
+| `chiffres_graves` | `(1, 1, 2, 3, 4)` | Chiffres gravés des 5 parcelles. |
+| `start_bulldozer_override`, `start_abatteuse_override` | aucun | Positions de départ libres. |
+| `build_wave2_only` | oui | Pas de pose sur tuile À construire en 1re vague. |
+| `build_end_of_turn` | oui | Constructions en fin de tour plutôt qu'à l'Étape 3. |
+| `wave2_confirm_pass` | oui | Passe de confirmation en 2e vague. |
+| `auto_order_same_player` | oui | Ordre automatique par numéro de tuile. |
+| `disable_triomphe` | non | Supprime les deux fins anticipées. |
+| `continue_after_triomphe` | non dans le moteur, **oui dans toutes les campagnes** | La partie continue jusqu'au Tour 7 après une fin anticipée. Les campagnes notent la fin anticipée, mais comparent les variantes sur le score de la partie prolongée (`t7_score_pct`). |
+| `forbid_infiltrer` | non | Interdit l'Infiltration. |
+| `undifferentiated_machines_probe` | non | Le Bulldozer frappe comme une Abatteuse. |
+| `neutralized_tiles` | aucune | Tuiles sans pouvoir (elles se bâtissent et repoussent quand même). |
+| `no_defenders_mode`, `open_paravents_bound` | non | Bornes : forêt sans défense, paravents ouverts. |
+
+Le nombre de tours, la piste des Tactiques, les Seuils, les dotations et le barème de Repousse sont figés dans le code. Le lot 2 les rendra réglables.
+
+## 6. Écarts avec le livret scellé (v9)
+
+| Sujet | Livret scellé | Moteur rc5 |
+| --- | --- | --- |
+| Parcelles | `2-2-2-2-3` ou `1-1-3-3-3` | `1-1-2-3-4` |
+| Difficulté | 4 niveaux | 2 niveaux |
+| Nom des niveaux | « Normal » = machines aux rangs 2 et 3 | `NORMAL` = machines aux rangs 1 et 2 |
+| Cases des Tactiques | 1 et 3 Au loin, 2 et 5 Sur place, 4 et 6 Devant | 1 et 2 Au loin, 3 et 4 Devant, 5 et 6 Sur place |
+| Sens de l'horloge | de la gauche vers la droite | de la droite vers la gauche |
+| Dotation des Insectes | 2 Insectes posés, 3 en réserve | 1 posé, 4 en réserve |
+| Ordre de pioche | simultané, ordre universel si le sac est court | ordre tiré au hasard à chaque tour |
+| Défenseur infiltré pioché | fait Reculer une machine à l'Engagement | rentre en main à la pioche, sans Recul |
+| Constructions | Étape 3, dès la 1re vague | fin de tour, 2e vague seulement |
+| Envol des Oiseaux | toute frontière dès la 1re vague | absent |
+| Rayon rasé, 1re vague | accès à tous les rayons | pas d'accès à la forêt |
+| 2e vague | pose définitive | une passe de confirmation |
+| Collision sur une tuile | ordre universel | Gouverneur, puis Voisin, puis ordre universel ; l'évincé se replie devant son Abatteuse |
+| Tambour | sur un Rêve actif seulement ; ajoute un glissement | aussi sur un Rêve À construire en 2e vague ; compte comme un occupant pour construire, Étouffer et Glisser |
+| Gardiens | Piste des Gardiens, bandeaux Parade, Furtivité, Entraide ; aucun pion ne se pose sur un Gardien actif | actifs sans piste ni bandeau ; 12 Gardiens « volontaires » reçoivent des Défenseurs et agissent à l'Engagement |
+| Entrée d'un Rêve | case 6 seulement | case libre la plus à droite |
+| Étouffement par un Rêve | un jeton de sa case | premier jeton de sa frontière, sur sa case ou à droite |
+| Glissement d'un Rêve | 1 case, seulement s'il n'a pas Étouffé ; 1 de plus avec le Tambour ; bloqué si la case de gauche est occupée | toujours, 1 case par occupant, en sautant les cases occupées |
+| Ponte d'un Nid | sa parcelle ou une voisine | sa parcelle |
+| Parade et Insectes | seuls les Insectes nécessaires repartent | tous repartent |
+| Coupe rase | sur le Dernier Rempart, qui recule | sur le rang 5 seulement |
+| Percée de l'Abatteuse | Arbres en Souches, puis 1 Souche retirée | Arbres en Souches, ou 1 Souche retirée |
+| Percée du Bulldozer | toutes les Souches et 1 Arbre | toutes les Souches, ou 1 Arbre |
+| Défenseurs et Duel après une Percée | rentrent en main et en réserve | restent jusqu'au Ménage, et défendent contre une seconde machine |
+| Le Patron | reste tant qu'il n'y a pas de Percée, démonte une tuile | retourne au sac à chaque Ménage, ne démonte rien |
+| Accalmie | pion à soi ou d'un allié, pas au Tour 7 | pion à soi seulement, jouée au Tour 7 |
+| Enraciner | avec un pion posé en forêt | aussi avec un pion posé sur la tuile |
+| Tendre un Piège | sur la parcelle du pion repris | sur n'importe quelle parcelle boisée sans Piège |
+| Pièges | cumulables sur une parcelle | 1 par parcelle |
+| Victoires anticipées | Éveil de la Forêt (Témoin d'Éveil), Sommeil du Patron (Rêves en Repousse) | Veillée des Racines, Sommeil du Patron (Rêves devant la Nuit) |
+| Repousse | flèches vers un rayon | symboles valables sur toute la table |
+
+`docs/HISTORIQUE_DEPUIS_V9_0.md` diffère lui aussi du moteur, notamment sur ces points :
+
+- une piste `1-2-2-3-3` et quatre difficultés ;
+- un barème de Repousse à 0 pour un Rêve, plafonné à 11 par rayon ;
+- un score de 1 point par palet survivant, Arbre ou Souche ;
+- un Sommeil du Patron atteint quand tous les Rêves de la table sont En Repousse ;
+- un Rêve qui ne Glisse pas quand il Étouffe ;
+- le retrait du Patron à 3 joueurs (le moteur le met toujours dans le sac) ;
+- six socles de Gardiens et un Témoin d'Éveil (absents du moteur).
+
+## 7. Points à trancher par l'auteur
+
+Pour chacun, la question est la même : le moteur traduit-il ta décision ?
+
+1. **Forêt et difficulté.** La piste `1-1-2-3-4` et les deux niveaux sont-ils le jeu visé, alors que l'historique annonce `1-2-2-3-3` et quatre niveaux ?
+2. **Repousse d'un Rêve.** Un Rêve En Repousse vaut 1 symbole dans le moteur, 0 dans l'historique. Lequel est juste ?
+3. **Repousse globale.** Les symboles convertissent des Souches n'importe où sur la table. Est-ce voulu, ou les flèches vers un rayon existent-elles encore ?
+4. **Infiltration.** Piocher un infiltré ne fait plus Reculer de machine. Son seul effet est qu'un joueur ne pioche pas de menace ce tour-là. Est-ce voulu ?
+5. **Le Patron.** Il ne reste jamais plus d'un tour et ne démonte rien. Est-ce voulu ?
+6. **Coupe rase.** Elle ne touche que le rang 5 (et le rayon du Patron). Une fois le rang 5 vidé, un rayon ne subit plus que des Percées ordinaires. Est-ce voulu ?
+7. **Dégâts ordinaires.** Une Percée ordinaire fait un seul des deux effets, pas les deux. Est-ce voulu ?
+8. **Insectes à la Parade.** Tous les Insectes de la parcelle repartent en réserve, même en surplus. Est-ce voulu ?
+9. **Défenseurs percés.** Ils restent en forêt, défendent encore si une seconde machine attaque la parcelle, et peuvent agir à l'Accalmie, contrairement à ceux qui ont paré. Est-ce voulu ?
+10. **Accalmie au Tour 7.** Elle est jouée. Est-ce voulu ?
+11. **Rayon rasé.** Son joueur ne pose rien en forêt en 1re vague. Est-ce voulu ?
+12. **Passe de confirmation.** Fait-elle partie du jeu sur table, ou est-ce un modèle des regards échangés ?
+13. **Valeur d'une fin anticipée.** Le moteur ne lui donne aucun bonus en arbres. Les bots lui en donnent un, variable selon leur réglage. Quelle valeur veux-tu que les bots visent ?
+14. **Conventions.** Les joueurs ont-ils le droit de convenir d'un code de pose avant la partie ? D'annoncer en concertation ce qu'ils feront au tour suivant ?
+15. **Rêves de ses propres frontières en 1re vague.** Un joueur ne peut pas poser en 1re vague sur un Rêve actif de l'une de ses 2 frontières, alors qu'il le peut sur tous les autres. Le commentaire du code annonce « tout Rêve actif » : c'est peut-être un défaut du moteur. Il pèse sur la mesure des 10 Rêves.
+16. **Tambour bâtisseur.** Un Défenseur des Humains et le Tambour suffisent à construire un Rêve. Est-ce voulu ?
+17. **Nom des niveaux.** Faut-il renommer `NORMAL` et `DIFFICILE` pour éviter la confusion avec le « Normal » du livret ?
+
+Une fois ces points tranchés, cette fiche devient la référence des mesures, et chaque écart restant devient soit une correction du moteur, soit une ligne du registre des interprétations.

@@ -19,7 +19,13 @@ from bots import (
     predict_machine_column_probs,
     sample_belief_worlds,
 )
-from campaigns.metrics_s3 import GameSample, _r4, simulate_game_sample
+from campaigns.metrics_s3 import (
+    GameSample,
+    _r4,
+    alternating_difficulties,
+    simulate_game_sample,
+)
+from campaigns.stats import paired_delta_stats
 from engine.assises import CircleSpec
 from engine.catalog import (
     ALL_TILE_IDS,
@@ -588,14 +594,28 @@ def run_horizon_comparison_probe(
     def _pack(full_v: list[float], myop_v: list[float]) -> dict[str, Any]:
         n = len(full_v)
         if n == 0:
-            return {"n_pairs": 0, "full_mean_pct": 0.0, "myopic_mean_pct": 0.0, "delta_pt": 0.0}
+            return {
+                "n_pairs": 0,
+                "full_mean_pct": 0.0,
+                "myopic_mean_pct": 0.0,
+                "delta_pt": 0.0,
+                "delta_ci95_pt": None,
+                "p_value": None,
+                "prob_superiority_pct": None,
+            }
         mf = sum(full_v) / float(n)
         mm = sum(myop_v) / float(n)
+        paired = paired_delta_stats(
+            [f - m for f, m in zip(full_v, myop_v, strict=True)]
+        )
         return {
             "n_pairs": n,
             "full_mean_pct": _r4(mf),
             "myopic_mean_pct": _r4(mm),
             "delta_pt": _r4(mf - mm),
+            "delta_ci95_pt": paired["ci95"],
+            "p_value": paired["p_value"],
+            "prob_superiority_pct": paired["prob_superiority_pct"],
         }
 
     return {
@@ -934,8 +954,9 @@ def run_silence_anatomy_probe(
     )
     split_scores: dict[str, list[float]] = {k: [] for k in split_keys}
     nw_brier = 4 if fast_smoke else 12
+    diffs_by_idx = alternating_difficulties(circles, difficulties)
     for i, circle in enumerate(circles):
-        diff = difficulties[i % len(difficulties)]
+        diff = diffs_by_idx[i]
         sc_seed = base_seed + i * 11
         b_seed = base_seed + i * 23
         factories: dict[str, Any] = {
@@ -981,7 +1002,7 @@ def run_silence_anatomy_probe(
         st = GameState(
             GameConfig(
                 peuples=circle.peuples,
-                difficulty=difficulties[i % len(difficulties)],
+                difficulty=diffs_by_idx[i],
                 disable_triomphe=disable_triomphe,
             )
         )

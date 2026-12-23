@@ -136,6 +136,9 @@ def verify_v1_catalog_and_docs() -> None:
         "USAGE.md",
         "STATUS.md",
         "docs/HISTORIQUE_DEPUIS_V9_0.md",
+        "docs/REGLES_RC5_MOTEUR.md",
+        "docs/PLAN_LABO_MESURE.md",
+        "tests/temoins_rc5.json",
         ".github/scripts/build_ai_context.sh",
     ):
         b = (ROOT / rel).read_bytes()

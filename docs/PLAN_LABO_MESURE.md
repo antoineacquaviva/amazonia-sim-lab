@@ -1,0 +1,130 @@
+# Labo de mesure — plan des lots et état d'avancement
+
+Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est mis à jour à chaque lot.
+
+- **Branche :** `labo-mesure`, destinée à être fusionnée dans `main`, lot par lot.
+- **But :** obtenir des mesures plus justes et plus complètes du jeu, sans refondre le simulateur ni changer une règle.
+- **Référentiel :** la note « Théorie d'un bon simulateur » (20 déc. 2026) et sa grille de 18 questions.
+- **Règle de conduite :** l'outil de mesure passe avant les bots, car c'est lui qui dira s'ils progressent.
+
+## Les cinq lots
+
+| Lot | Contenu | Terminé quand | État |
+| --- | --- | --- | --- |
+| 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | Livré, fiche à valider |
+| 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | À faire |
+| 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | À faire |
+| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | À faire |
+| 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
+
+## Lot 1 — ce qui a été livré
+
+| Fichier | Rôle |
+| --- | --- |
+| `docs/REGLES_RC5_MOTEUR.md` | Ce que joue le moteur, ses écarts avec le livret scellé, 17 points à trancher. |
+| `tests/test_fiche_regles_rc5.py` | 16 tests qui ancrent dans le moteur les affirmations de la fiche qui s'écartent du livret. Ils ne couvrent pas toute la fiche. |
+| `campaigns/temoins.py`, `scripts/temoins.py`, `tests/temoins_rc5.json` | 646 parties témoins, rejouées en 7 secondes à chaque passage du portique. |
+| `campaigns/stats.py`, `campaigns/metrics_s3.py`, `campaigns/metrics_s4.py`, `campaigns/runner_s5.py` | Mesures corrigées (voir ci-dessous). |
+| `tests/test_lot1_mesures.py` | Tests des mesures corrigées. |
+| `.github/workflows/portique.yml` | Les 7 portes et le test rapide rejoués à chaque envoi. |
+
+### Les parties témoins
+
+Chaque empreinte chaîne l'état complet du plateau en fin de chaque tour.
+
+- **Famille « moteur » (591 parties).** Les 394 départs joués au hasard, puis les 197 tables jouées par un bâtisseur aléatoire qui exerce les 30 pouvoirs. Cette famille ne bouge que si une règle, la légalité d'un coup, les tirages ou ces joueurs aléatoires changent. Les compteurs de clauses sont exclus de l'empreinte.
+- **Limite connue.** Sur 646 parties, 640 finissent au Décompte et 6 par un Sommeil du Patron. Aucune ne finit par une Veillée des Racines : cette condition est couverte par des tests dédiés, pas par les témoins.
+- **Famille « bots » (55 parties).** Chaque profil du panel sur quelques tables. Elle bouge dès qu'un bot décide autrement.
+
+Si un changement est voulu : `uv run python scripts/temoins.py --update`, puis l'expliquer dans le message de commit. Lancée sous PyPy sur la VM, la commande sans option vérifie aussi que CPython et PyPy jouent les mêmes parties.
+
+### Les mesures corrigées
+
+| Défaut constaté | Correction |
+| --- | --- |
+| Les échantillons « représentatifs » de tables prenaient les premières de l'énumération. Sur 32 tables, les Mammifères siégeaient à 32 et les Insectes à 12. Cela touche l'échelle, les sondes P1 à P6, les sous-sondes et la base B4. | Les tables sont tirées dans un ordre qui équilibre les tuiles : sur 32 tables, chaque Peuple siège à 22 à 26. La première table de chaque taille est inchangée. |
+| Dans l'échelle et la sonde du Silence, la difficulté alternait avec la taille de table : 3 et 5 joueurs toujours en Normal, 4 et 6 toujours en Difficile. | La difficulté alterne au sein de chaque taille de table. |
+| Le maillon faible et le meneur étaient presque toujours le Mammifère (46 tables sur 48). | Le joueur singulier est réparti entre les Peuples dans chaque strate (taille de table, difficulté), et le résultat est donné par Peuple. En agile, cela fait 8 paires par Peuple : l'intervalle sera large. |
+| L'échelle des bots et les sondes P1 à P6 sortaient sans marge d'erreur. | Nouvelle section `echelle_ecarts_apparies` et clé `ecarts_apparies` des sondes : écart sur tirages identiques, en points et en arbres, avec intervalle à 95 %. |
+| Une tuile jamais bâtie affichait un effet de 0,00, comme si elle avait été mesurée. | Champ `measure_status` (`NON_JOUEE`, `PEU_JOUEE`, `JOUEE`). Une tuile non jouée n'a plus de q-value et ne pèse plus dans la correction des comparaisons multiples. |
+| L'effet d'une tuile chez B4 sortait sans intervalle ni taux de construction. | Champs `b4_delta_text_vs_neutral_ci95`, `b4_built_rate_pct`, `b4_measure_status`. |
+| La prime à la prévoyance sortait sans marge d'erreur. | Intervalle, p-value et probabilité de supériorité ajoutés. |
+
+Le schéma du rapport ne perd aucun champ, mais `delta_text_q_fdr` et `delta_text_eb_pt` peuvent désormais valoir `null`, et un intervalle vaut `null` sous 2 paires. La version de schéma passe à `1.0-rc5-pre-v1-validation-json-v2`.
+
+Conséquence : les chiffres de l'échelle, des sondes et de la base B4 d'un tir sur cette branche ne sont pas comparables un à un à ceux des tirs rc1 à rc4, dont les tables étaient biaisées.
+
+## Où en est le simulateur face à la grille de la note
+
+Bilan avant le lot 1 : 6 « oui », 9 « en partie », 3 « non ».
+
+| # | Question | Réponse | Lot |
+| --- | --- | --- | --- |
+| 1 | Chaque clause a un test et un compteur | En partie : 30 compteurs, pas un par clause | 2 |
+| 2 | Invariants vérifiés sous jeu aléatoire massif | Oui | — |
+| 3 | Registre des interprétations | Non. Amorcé par la fiche de règles | 1 |
+| 4 | Information cloisonnée | Oui | — |
+| 5 | Bot de référence sans code propre à une tuile | En partie : aucun identifiant, mais des contextes nommés par tuile sont traités par des règles écrites à la main | 3 |
+| 6 | Chaque tuile réellement jouée par les meilleurs bots | Non | 3 |
+| 7 | Bots réadaptés après une ablation | En partie : la recherche s'adapte, les poids de la valeur sont fixes | 3 |
+| 8 | Bornes | En partie : forêt sans défense et paravents ouverts, pas de prophète | 3 |
+| 9 | Signaux en phase muette | En partie : lecture des poses alliées, pas de signal volontaire | 3 |
+| 10 | Ce que maximisent les bots | En partie : quatre objectifs existent, jamais comparés en campagne | 2 |
+| 11 | Bot chercheur de failles | Oui | — |
+| 12 | Comparaisons appariées | Oui | — |
+| 13 | Effectif, intervalle, comparaisons multiples | En partie. Corrigé pour l'échelle et les sondes | 1 |
+| 14 | Les 197 tables couvertes | Oui | — |
+| 15 | Valeurs de tuile par ablation | Oui | — |
+| 16 | Mesures contrefactuelles | En partie : quatre familles d'actions, petits effectifs | 4 |
+| 17 | Reproductibilité et budget doublé | En partie : déterministe, convergence non testée | 3 |
+| 18 | Calage sur des parties humaines | Non | 5 |
+
+## Mesures de départ (23 déc. 2026)
+
+Environ 4 000 parties jouées sous CPython 3.12 sur 2 cœurs, hors dépôt. Ce sont des ordres de grandeur, pas des résultats de campagne.
+
+**Échelle, 96 parties par bot, mêmes tables et mêmes tirages :**
+
+| Bot | Score moyen | Écart avec le précédent | Fins anticipées |
+| --- | --- | --- | --- |
+| `B0_FORET_SANS_DEFENSE` | 16,0 % | — | 0 % |
+| `B0_UNIFORME` | 31,7 % | +15,7 ± 1,8 | 0 % |
+| `B1_DEBUTANT` | 38,0 % | +6,3 ± 1,8 | 0 % |
+| `B2_FAMILIAL` | 39,6 % | +1,6 ± 1,6 | 0 % |
+| `B3_ATTENTIF` | 45,7 % | +6,1 ± 2,2 | 0 % |
+| `B4_EXPERT` | 59,7 % | +14,0 ± 2,5 | 30 % |
+| `B5_QUASI_OPTIMAL` | 61,6 % | +1,9 ± 1,9 | 35 % |
+| `H1_PARAVENTS_OUVERTS` | 65,4 % | +3,8 ± 2,0 | 30 % |
+
+**Débit par cœur :** B3 55 parties par seconde, B4 2,4, B5 1,2, H1 6,5.
+
+**Bruit d'une comparaison appariée (B4) :** écart-type des différences de 3 arbres pour l'ablation d'une tuile, de 5 à 7 arbres pour un changement de règle global.
+
+**Usage des tuiles (197 tables, Normal) :** B3 bâtit 2,5 tuiles par partie et les Gardiens dans 0 à 17 % des parties. B4 en bâtit 5,7. En 2e vague, B4 examine 6 coups sur 34 en moyenne ; quand un Gardien actif est jouable, il n'est examiné qu'une fois sur deux.
+
+**Clauses jamais déclenchées**, y compris par le bâtisseur aléatoire : `repli_main_rayon_rase`, `nid_non_posable_faute_parcelle`, `piste_reves_pleine_repousse_directe`, `machine_retiree_avec_anneau`, `triomphe_tour_7`. La troisième et la cinquième semblent impossibles par construction.
+
+## Défauts connus, non corrigés au lot 1
+
+- 93 % des parties d'une campagne agile sont jouées par B3 ou un bot plus faible, qui ne joue presque pas les Gardiens (lot 3).
+- `GameSample.tambour_used_count` compte les Tambours évincés, pas les Tambours joués (lot 4).
+- L'équité par Peuple compare des tables différentes, sans appariement (lot 4).
+- Le crédit contrefactuel et la saveur des décisions prolongent les parties avec un bot glouton (lot 4).
+- Le job PyPy du portique GitHub est informatif : une divergence entre CPython et PyPy ne bloque pas la fusion tant qu'il n'a pas tourné une première fois.
+- La prime à la prévoyance traite les deux difficultés d'une même table comme deux paires indépendantes (lot 4).
+- `H1` joue avec le budget de calcul de B4. Au budget de B5, son score ne change pas (−0,3 ± 1,9 point).
+- La campagne exclut B5 des sondes, faute de débit (lot 2 : arrêt dès que le résultat est clair).
+
+## Écarts entre la note et le dépôt
+
+- La note compte trois niveaux de difficulté. Le moteur en a deux : le plan complet fait 394 cellules, pas 591.
+- Barreaux de la note → profils du dépôt : B0 → `B0_FORET_SANS_DEFENSE`, B1 → `B0_UNIFORME`, B2 → `B1_DEBUTANT`, B3 → `B2_FAMILIAL`, B4 → `B4_EXPERT`, B5 → `B5_QUASI_OPTIMAL`, H1 → `H1_PARAVENTS_OUVERTS`. `B3_ATTENTIF` n'a pas d'équivalent dans la note. H2 (prophète) n'existe pas encore.
+- La note cite L'Éveil de la Forêt. Le moteur joue La Veillée des Racines.
+
+## Contraintes à respecter (rappel d'`AGENTS.md`)
+
+- Bibliothèque standard seulement, compatible CPython 3.12 et PyPy 3.11.
+- Aucun identifiant de tuile dans `bots/`. Invariance par miroir et rotation.
+- `docs/sources_v9/` ne se modifie jamais.
+- Hors VM, seul le test rapide est autorisé. Le lot 2 proposera une règle de budget pour les sondes courtes.
+- Avant chaque commit : `ruff`, `pyright`, `pytest`, `verify_lot.py`, puis le test rapide si `campaigns/` ou `scripts/` a changé.

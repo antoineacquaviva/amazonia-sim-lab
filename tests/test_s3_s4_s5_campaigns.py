@@ -402,7 +402,7 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
         assert d1.get(sec), sec
     assert len(d1["portraits_30_tuiles"]) == 30
     assert len(d1["matrices_15_frontieres_2x2"]) == 15
-    assert d1["schema_version"] == "1.0-rc5-pre-v1-validation-json-v1"
+    assert d1["schema_version"] == "1.0-rc5-pre-v1-validation-json-v2"
     for ag_k in ("B3_ATTENTIF", "B4_EXPERT"):
         dh_ag = d1["baseline_double_horizon"][ag_k]
         assert set(dh_ag["triomphe_by_turn_pct"].keys()) == {f"T{i}" for i in range(1, 7)}

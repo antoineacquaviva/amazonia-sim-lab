@@ -13,6 +13,7 @@ from campaigns.stats import (
     cluster_stats,
     cvar20,
     empirical_bayes_shrink,
+    paired_delta_stats,
     percentile,
     student_two_sided_p,
     t_crit_975,
@@ -162,6 +163,70 @@ class GameSample:
     turn_snapshots: tuple[tuple[float, ...], ...] = ()
     official_exhausted_sanctuaries: int = 0
     t7_exhausted_sanctuaries: int = 0
+    scenario_seed: int = -1
+    bot_seed: int = -1
+
+    @property
+    def pair_key(self) -> tuple[int, int, int]:
+        """Clé d'appariement : même table, mêmes tirages, même graine de bot."""
+        return (self.circle_id, self.scenario_seed, self.bot_seed)
+
+
+def paired_score_deltas(
+    variant: Sequence[GameSample], reference: Sequence[GameSample]
+) -> tuple[list[float], list[float]]:
+    """Écarts (variante - référence) en points de % et en arbres, sur les seules paires communes."""
+    ref_by_key: dict[tuple[int, int, int], GameSample] = {}
+    for r_s in reference:
+        if r_s.scenario_seed < 0:
+            continue
+        if r_s.pair_key in ref_by_key:
+            raise ValueError(f"Référence en double pour la paire {r_s.pair_key}")
+        ref_by_key[r_s.pair_key] = r_s
+    d_pct: list[float] = []
+    d_trees: list[float] = []
+    for s in variant:
+        r = ref_by_key.get(s.pair_key)
+        if r is None or s.scenario_seed < 0:
+            continue
+        d_pct.append(s.t7_score_pct - r.t7_score_pct)
+        d_trees.append(float(s.t7_score_final - r.t7_score_final))
+    return (d_pct, d_trees)
+
+
+def alternating_difficulties(
+    circles: Sequence[CircleSpec], difficulties: Sequence[str] = DIFFICULTIES
+) -> list[str]:
+    """Alterne les difficultés au sein de chaque taille de table.
+
+    Alterner sur l'indice brut d'une liste rangée 3J, 4J, 5J, 6J lie la difficulté à la taille de
+    table (3J et 5J toujours dans l'une, 4J et 6J toujours dans l'autre).
+    """
+    seen: dict[int, int] = {}
+    out: list[str] = []
+    for c in circles:
+        k = seen.get(c.n_players, 0)
+        seen[c.n_players] = k + 1
+        out.append(difficulties[k % len(difficulties)])
+    return out
+
+
+def paired_score_block(
+    variant: Sequence[GameSample], reference: Sequence[GameSample]
+) -> dict[str, Any]:
+    """Bloc compact d'écart apparié (score T7) : points de %, arbres, IC 95 %, p, supériorité."""
+    d_pct, d_trees = paired_score_deltas(variant, reference)
+    st_pct = paired_delta_stats(d_pct)
+    st_trees = paired_delta_stats(d_trees)
+    return {
+        "n_pairs": st_pct["n_pairs"],
+        "delta_pt": st_pct["delta"],
+        "ci95_pt": st_pct["ci95"],
+        "delta_arbres": st_trees["delta"],
+        "ci95_arbres": st_trees["ci95"],
+        "p_value": st_pct["p_value"],
+        "prob_superiority_pct": st_pct["prob_superiority_pct"],
+    }
 
 
 def extract_game_sample(
@@ -170,6 +235,8 @@ def extract_game_sample(
     rep_idx: int,
     *,
     use_t7_metrics: bool = False,
+    scenario_seed: int = -1,
+    bot_seed: int = -1,
 ) -> GameSample:
     """Extrait un GameSample compact depuis un GameState terminé."""
     cfg = state.config
@@ -325,6 +392,8 @@ def extract_game_sample(
         turn_snapshots=tuple(m_t7.turn_snapshots),
         official_exhausted_sanctuaries=m_src.exhausted_sanctuaries,
         t7_exhausted_sanctuaries=m_t7.exhausted_sanctuaries,
+        scenario_seed=scenario_seed,
+        bot_seed=bot_seed,
     )
 
 
@@ -370,7 +439,9 @@ def simulate_game_sample(
     sc = GameScenario.generate(scenario_seed)
     ag = agent_factory(bot_seed)
     _engine_play_game(st, sc, ag, check_invariants=False)
-    return extract_game_sample(st, circle.circle_id, rep_idx)
+    return extract_game_sample(
+        st, circle.circle_id, rep_idx, scenario_seed=scenario_seed, bot_seed=bot_seed
+    )
 
 
 def stratified_cluster_stats(
@@ -1296,6 +1367,28 @@ def _paired_n_stratified_delta(
     return (mean_tot, se_tot, mean_tot - half, mean_tot + half, p_val)
 
 
+MEASURE_NON_JOUEE = "NON_JOUEE"
+MEASURE_PEU_JOUEE = "PEU_JOUEE"
+MEASURE_JOUEE = "JOUEE"
+MEASURE_MIN_BUILT_PCT = 5.0
+MEASURE_OK_BUILT_PCT = 25.0
+
+
+def tile_measure_status(n_built: int, n_paired: int) -> str:
+    """Qualifie la mesure d'une tuile selon la part des parties où le bot l'a réellement bâtie.
+
+    Sous 5 %, la tuile n'est pas jouée : son écart mesure le bot, pas la tuile.
+    """
+    if n_paired <= 0:
+        return MEASURE_NON_JOUEE
+    rate = 100.0 * float(n_built) / float(n_paired)
+    if rate < MEASURE_MIN_BUILT_PCT:
+        return MEASURE_NON_JOUEE
+    if rate < MEASURE_OK_BUILT_PCT:
+        return MEASURE_PEU_JOUEE
+    return MEASURE_JOUEE
+
+
 def aggregate_tile_portraits(
     normal_map: Mapping[tuple[int, int], GameSample],
     neutral_map: Mapping[tuple[str, int, int], GameSample],
@@ -1308,6 +1401,7 @@ def aggregate_tile_portraits(
     """Construit le portrait multicritère des 30 tuiles avec FDR Benjamini-Hochberg & EB shrink."""
     raw_rows: dict[str, dict[str, Any]] = {}
     tids = list(ALL_TILE_IDS)
+    tested_tids: list[str] = []
     raw_ests: list[float] = []
     raw_vars: list[float] = []
     p_vals: list[float] = []
@@ -1359,10 +1453,6 @@ def aggregate_tile_portraits(
         m_kp, _, _, _, _ = _paired_n_stratified_delta(d_keep_t7)
         m_bga, _, _, _, _ = _paired_n_stratified_delta(d_bga)
 
-        raw_ests.append(m_t7)
-        raw_vars.append(se_t7 * se_t7)
-        p_vals.append(p_t7)
-
         nm = float(len(matched_norm)) if matched_norm else 1.0
         invested = sum(1 for s in matched_norm if tid in dict(s.tile_first_invest_turn))
         built_turns = [
@@ -1370,6 +1460,12 @@ def aggregate_tile_portraits(
             for s in matched_norm
             if tid in dict(s.tile_built_turn)
         ]
+        status = tile_measure_status(len(built_turns), len(matched_norm))
+        if status != MEASURE_NON_JOUEE:
+            tested_tids.append(tid)
+            raw_ests.append(m_t7)
+            raw_vars.append(se_t7 * se_t7)
+            p_vals.append(p_t7)
         orphan_abandoned = sum(
             1
             for s in matched_norm
@@ -1382,6 +1478,7 @@ def aggregate_tile_portraits(
         row: dict[str, Any] = {
             "famille": CATALOG_30_TILES[tid].famille,
             "n_paired": len(matched_norm),
+            "measure_status": status,
             "delta_text_vs_neutral_pt": _r4(m_t7),
             "delta_text_vs_neutral_ci95": [_r4(lo_t7), _r4(hi_t7)],
             "delta_text_p_raw": _r4(p_t7),
@@ -1402,27 +1499,41 @@ def aggregate_tile_portraits(
         if b4_normal_map is not None and b4_neutral_map is not None:
             b4_d: dict[int, dict[int, list[float]]] = {}
             b4_cnt = 0
+            b4_built = 0
             for (cid, rep), sn4 in b4_normal_map.items():
                 snt4 = b4_neutral_map.get((tid, cid, rep))
                 if snt4 is None:
                     continue
                 b4_cnt += 1
+                if tid in dict(sn4.tile_built_turn):
+                    b4_built += 1
                 b4_d.setdefault(sn4.n_players, {}).setdefault(cid, []).append(
                     sn4.t7_score_pct - snt4.t7_score_pct
                 )
             if b4_cnt > 0:
-                b4_m, _, _, _, _ = _paired_n_stratified_delta(b4_d)
+                b4_m, _, b4_lo, b4_hi, _ = _paired_n_stratified_delta(b4_d)
                 row["b4_delta_text_vs_neutral_pt"] = _r4(b4_m)
+                row["b4_delta_text_vs_neutral_ci95"] = [_r4(b4_lo), _r4(b4_hi)]
                 row["b4_n_paired"] = b4_cnt
+                row["b4_built_rate_pct"] = _r4(100.0 * b4_built / float(b4_cnt))
+                row["b4_measure_status"] = tile_measure_status(b4_built, b4_cnt)
             else:
                 row["b4_delta_text_vs_neutral_pt"] = None
+                row["b4_delta_text_vs_neutral_ci95"] = None
                 row["b4_n_paired"] = 0
+                row["b4_built_rate_pct"] = None
+                row["b4_measure_status"] = MEASURE_NON_JOUEE
 
         raw_rows[tid] = row
 
+    # FDR et réduction bayésienne sur les seules tuiles réellement jouées : une tuile jamais bâtie
+    # n'a pas été testée, son écart nul n'est pas une mesure.
+    for tid in tids:
+        raw_rows[tid]["delta_text_q_fdr"] = None
+        raw_rows[tid]["delta_text_eb_pt"] = None
     q_vals = benjamini_hochberg(p_vals)
     eb_vals = empirical_bayes_shrink(raw_ests, raw_vars, prior_mean=0.0)
-    for tid, qv, ebv in zip(tids, q_vals, eb_vals, strict=True):
+    for tid, qv, ebv in zip(tested_tids, q_vals, eb_vals, strict=True):
         raw_rows[tid]["delta_text_q_fdr"] = _r4(qv)
         raw_rows[tid]["delta_text_eb_pt"] = _r4(ebv)
 

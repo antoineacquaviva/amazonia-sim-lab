@@ -145,6 +145,35 @@ def cluster_stats(cluster_vals: Sequence[float]) -> tuple[float, float, float, f
     return (mean, se, mean - half, mean + half, p_val)
 
 
+def paired_delta_stats(
+    deltas: Sequence[float],
+) -> dict[str, float | int | list[float] | None]:
+    """Écart apparié (variante - référence) sur tirages identiques : moyenne, IC 95 %, p et supériorité.
+
+    `prob_superiority_pct` est la part des paires où la variante fait mieux (les égalités comptent 1/2).
+    Avec moins de 2 paires, aucun intervalle n'est calculable : `ci95` vaut None.
+    """
+    n = len(deltas)
+    if n == 0:
+        return {
+            "n_pairs": 0,
+            "delta": None,
+            "ci95": None,
+            "p_value": None,
+            "prob_superiority_pct": None,
+        }
+    vals = [float(d) for d in deltas]
+    mean, _se, lo, hi, p_val = cluster_stats(vals)
+    wins = sum(1.0 if d > 0.0 else (0.5 if d == 0.0 else 0.0) for d in vals)
+    return {
+        "n_pairs": n,
+        "delta": mean,
+        "ci95": [lo, hi] if n >= 2 else None,
+        "p_value": p_val if n >= 2 else None,
+        "prob_superiority_pct": 100.0 * wins / float(n),
+    }
+
+
 def benjamini_hochberg(p_values: Sequence[float]) -> list[float]:
     """Ajustement FDR de Benjamini-Hochberg conservant l'ordre initial."""
     m = len(p_values)
@@ -218,6 +247,7 @@ __all__ = [
     "compute_engine_bots_sha256",
     "cvar20",
     "empirical_bayes_shrink",
+    "paired_delta_stats",
     "percentile",
     "student_two_sided_p",
     "t_crit_975",

@@ -19,6 +19,11 @@
    - Réalignement de `Dockerfile.worker`, `repomix.config.json`, `.github/scripts/build_ai_context.sh` et de la documentation racine.
    - Unification multi-agents : source unique `AGENTS.md` (remplace `AI_GUIDE.md`), relais minimaux `CLAUDE.md` / `GEMINI.md` (`@AGENTS.md`) et garde anti-API-LLM multi-fournisseurs dans `verify_lot.py`.
 
+5. **Labo de mesure, lot 1 (branche `labo-mesure`) :**
+   - Fiche `docs/REGLES_RC5_MOTEUR.md` (ce que joue le moteur, écarts avec le livret scellé, 17 points à trancher) — **en attente de validation par l'auteur**.
+   - 646 parties témoins (`tests/temoins_rc5.json`), écarts appariés avec intervalle pour l'échelle et les sondes, statut de mesure des tuiles (`measure_status`), échantillons de tables rééquilibrés entre Peuples, schéma de rapport `…-json-v2`.
+   - Plan et suite du chantier : `docs/PLAN_LABO_MESURE.md`.
+
 ## Commande de tir sur `amazonia-vm` (PyPy 3.11)
 ```bash
 git pull --ff-only origin main && ./scripts/run_campagne_v1_0_rc1_vm.sh --agile --workers 8
