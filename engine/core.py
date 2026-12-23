@@ -481,8 +481,10 @@ def list_legal_wave_actions(
         for tid in cfg.active_tiles:
             ts = state.tiles[tid]
             td = CATALOG_30_TILES[tid]
-            if tid in own_set:
-                allowed = (
+            # Tout Rêve ACTIF est accessible, y compris sur ses propres frontières (décision 15)
+            allowed = (td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF) or (
+                tid in own_set
+                and (
                     (not cfg.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE)
                     or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
                     or (
@@ -491,8 +493,7 @@ def list_legal_wave_actions(
                         and td.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
                     )
                 )
-            else:
-                allowed = td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF
+            )
             if allowed and state.tile_free_places(tid) >= 1:
                 actions.append(("TUILE", tid, False))
                 if (

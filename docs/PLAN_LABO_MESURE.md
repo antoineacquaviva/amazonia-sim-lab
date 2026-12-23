@@ -11,7 +11,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 
 | Lot | Contenu | Terminé quand | État |
 | --- | --- | --- | --- |
-| 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | Fiche validée le 23 déc. 2026. Reste un défaut du moteur à corriger (décision 15) |
+| 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | À faire |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | À faire |
 | 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | À faire |
@@ -56,7 +56,7 @@ Conséquence : les chiffres de l'échelle, des sondes et de la base B4 d'un tir 
 
 ## Ce que les décisions de l'auteur changent pour la suite
 
-- **Décision 15 (défaut).** Tout Rêve actif doit être accessible en 1re vague. La correction touche `list_legal_wave_actions` et la copie de cette règle dans `bots/search.py`. Elle change les parties témoins des deux familles et toutes les mesures des Rêves.
+- **Décision 15 (défaut, corrigé).** Tout Rêve actif est accessible en 1re vague. La correction a touché `list_legal_wave_actions` et la copie de cette règle dans `bots/search.py`. Elle a changé 309 témoins « moteur » sur 591 et 25 témoins « bots » sur 55.
 - **Décision 13.** Le labo du lot 2 rejoue chaque comparaison sous trois valeurs d'une fin anticipée. Un constat qui change de signe d'un réglage à l'autre est signalé comme tel.
 - **Décision 14.** Le jeu doit tenir sur BGA sans chat. Au lot 3, les bots n'apprennent aucun code de pose : ils n'émettent que des signaux qu'un inconnu lirait. Point à examiner : en concertation, le bot expert planifie aujourd'hui pour toute la table comme un seul joueur, ce qui suppose une entente parfaite.
 - **Décision 12.** La passe de confirmation est une règle. Elle reste active dans toutes les mesures.

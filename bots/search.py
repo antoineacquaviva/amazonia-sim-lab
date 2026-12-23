@@ -782,8 +782,9 @@ class SearchReferenceAgent:
             if wave == 1 and st_t == STATUS_EN_REPOUSSE and tid not in own_set_w1:
                 continue
             if not use_full_w2:
-                if tid in own_set:
-                    allowed = (
+                allowed = (fam == FAMILLE_REVE and st_t == STATUS_ACTIF) or (
+                    tid in own_set
+                    and (
                         st_t == STATUS_A_CONSTRUIRE
                         or (td.is_voluntary_gardien and st_t == STATUS_ACTIF)
                         or (
@@ -792,8 +793,7 @@ class SearchReferenceAgent:
                             and fam in (FAMILLE_GARDIEN, FAMILLE_NID)
                         )
                     )
-                else:
-                    allowed = fam == FAMILLE_REVE and st_t == STATUS_ACTIF
+                )
                 if not allowed:
                     continue
                 fp = sim.tile_free_places(tid)

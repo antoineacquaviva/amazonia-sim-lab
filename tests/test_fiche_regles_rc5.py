@@ -236,19 +236,23 @@ def test_fiche_accalmie_avec_ses_propres_pions_et_un_piege_par_parcelle() -> Non
     assert {a[3] if a[3] == "RESERVE" else "FORET" for a in pieges} == {"RESERVE", "FORET"}
 
 
-def test_fiche_vague_1_reve_actif_interdit_sur_ses_propres_frontieres() -> None:
+def test_fiche_vague_1_tout_reve_actif_accessible_decision_15() -> None:
     reve = "#21"  # frontière Humains-Mammifères
     st = GameState(GameConfig(peuples=("M", "H", "O")))
     st.tiles[reve].status = STATUS_ACTIF
     st.tiles[reve].reve_col = 6
-    par_siege = {
-        seat: (("TUILE", reve, False) in list_legal_wave_actions(st, seat, wave=1))
+    for wave in (1, 2):
+        assert all(
+            ("TUILE", reve, False) in list_legal_wave_actions(st, seat, wave=wave)
+            for seat in range(3)
+        ), wave
+    # Les Humains peuvent y joindre le Tambour dès la 1re vague, y compris sur leur propre Rêve
+    assert ("TUILE", reve, True) in list_legal_wave_actions(st, 1, wave=1)
+    # Une tuile À construire reste inaccessible en 1re vague
+    assert not any(
+        a[0] == "TUILE" and st.tiles[str(a[1])].status != STATUS_ACTIF
         for seat in range(3)
-    }
-    assert par_siege == {0: False, 1: False, 2: True}
-    assert all(
-        ("TUILE", reve, False) in list_legal_wave_actions(st, seat, wave=2)
-        for seat in range(3)
+        for a in list_legal_wave_actions(st, seat, wave=1)
     )
 
 
