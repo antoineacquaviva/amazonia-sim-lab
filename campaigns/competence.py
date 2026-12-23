@@ -95,6 +95,13 @@ class _PoseForcee:
     def choose_accalmie_action(self, obs: PlayerObservation, legal_actions: tuple[Action, ...]) -> Action:
         return self.base.choose_accalmie_action(obs, legal_actions)
 
+    def choose_wave2_lock(
+        self, obs: PlayerObservation, chosen_action: Action, legal_actions: tuple[Action, ...]
+    ) -> bool:
+        """Crochet facultatif du moteur (pose définitive ou en réflexion) : à relayer tel quel."""
+        lock_fn = getattr(self.base, "choose_wave2_lock", None)
+        return True if lock_fn is None else bool(lock_fn(obs, chosen_action, legal_actions))
+
 
 def _finir_le_tour(state: GameState, scenario: GameScenario, agent: Agent) -> None:
     """Étapes 2 à 5 du tour courant (l'Étape 1 est déjà jouée)."""

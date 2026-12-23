@@ -40,26 +40,25 @@ def test_verdict_de_pose() -> None:
 
 
 def test_pose_forcee_ne_change_que_la_premiere_pose_du_siege() -> None:
-    def partie(action_forcee: bool) -> tuple[int, _PoseForcee]:
-        st = GameState(GameConfig(peuples=("M", "R", "O")))
-        ag = _PoseForcee(make_agent("B3_ATTENTIF", bot_seed=3), 1)
-        if action_forcee:
-            ag.action = ("FORET", 1, 5, False)
-        res = play_game(st, GameScenario.generate(11), ag, check_invariants=False)
-        return (res.score_final, ag)
+    def partie(kind: str, graine: int, enveloppe: bool, forcee: bool = False) -> tuple[int, _PoseForcee | None]:
+        st = GameState(GameConfig(peuples=("M", "R", "O", "H")))
+        base = make_agent(kind, bot_seed=graine)
+        sonde = _PoseForcee(base, 1, ("FORET", 1, 5, False) if forcee else None) if enveloppe else None
+        res = play_game(st, GameScenario.generate(graine), sonde or base, check_invariants=False)
+        return (res.score_final, sonde)
 
-    libre, sonde = partie(False)
-    assert sonde.legal is not None and sonde.obs is not None and sonde.obs.observer_seat == 1
-    assert ("FORET", 1, 5, False) in sonde.legal
-    reference = play_game(
-        GameState(GameConfig(peuples=("M", "R", "O"))),
-        GameScenario.generate(11),
-        make_agent("B3_ATTENTIF", bot_seed=3),
-        check_invariants=False,
-    ).score_final
-    assert libre == reference  # relever sans imposer ne change rien
-    force, _ = partie(True)
-    assert 0 <= force <= 33
+    # Relever sans imposer ne change rien, y compris pour la confirmation de 2e vague
+    # (crochet facultatif choose_wave2_lock, que l'enveloppe doit relayer)
+    for kind, graines in (("B3_ATTENTIF", range(11, 23)), ("B2_FAMILIAL", range(11, 17)), ("B4_EXPERT", (11, 12))):
+        for graine in graines:
+            libre, sonde = partie(kind, graine, True)
+            assert libre == partie(kind, graine, False)[0], (kind, graine)
+            assert sonde is not None and sonde.legal is not None and sonde.obs is not None
+            assert sonde.obs.observer_seat == 1
+    _, sonde = partie("B3_ATTENTIF", 11, True)
+    assert sonde is not None and sonde.legal is not None and ("FORET", 1, 5, False) in sonde.legal
+    force, _ = partie("B3_ATTENTIF", 11, True, forcee=True)
+    assert 0 <= force <= 44
 
 
 def test_epreuve_deterministe_et_bien_formee() -> None:
