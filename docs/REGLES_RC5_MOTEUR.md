@@ -199,7 +199,7 @@ Ces options de `GameConfig` existent déjà. Les valeurs par défaut sont celles
 | `neutralized_tiles` | aucune | Tuiles sans pouvoir (elles se bâtissent et repoussent quand même). |
 | `no_defenders_mode`, `open_paravents_bound` | non | Bornes : forêt sans défense, paravents ouverts. |
 
-Depuis le lot 2 du labo, six réglages chiffrés s'y ajoutent. Leurs valeurs par défaut sont le jeu décrit ci-dessus : les 646 parties témoins sont inchangées.
+Depuis le lot 2 du labo, six réglages chiffrés s'y ajoutent. Leurs valeurs par défaut sont le jeu décrit ci-dessus : les parties témoins sont inchangées.
 
 | Option | Défaut | Effet |
 | --- | --- | --- |

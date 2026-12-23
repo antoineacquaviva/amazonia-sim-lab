@@ -179,8 +179,16 @@ def _tile_build_eff_turns(
 
 def compute_wave2_confirm_assignments(
     obs: PlayerObservation,
+    *,
+    pairing_convention: bool = True,
 ) -> dict[int, str | None]:
-    """Appariement canonique sans chassé-croisé des ouvertures en passe 2 de Vague 2."""
+    """Appariement canonique sans chassé-croisé des ouvertures en passe 2 de Vague 2.
+
+    Désigner le partenaire d'un ouvreur seul est une convention commune aux bots, pas une règle du
+    jeu. Avec `pairing_convention=False`, seules restent les déductions que chacun tire des règles :
+    deux ouvreurs sur la même tuile restent, la priorité des collisions désigne ceux qui restent
+    au-delà de deux, et un ouvreur seul se replie puisque personne n'est désigné pour le rejoindre.
+    """
     if not obs.tentative_wave2:
         return {}
     peuples = obs.config.peuples
@@ -239,7 +247,7 @@ def compute_wave2_confirm_assignments(
         ),
     )
     for tid, s_open in solo_openers:
-        if s_open in assigned:
+        if s_open in assigned or not pairing_convention:
             continue
         cands = [s_cand for s_cand in free_refl if s_cand != s_open]
         if cands:
@@ -644,6 +652,7 @@ class HeuristicParameterizedAgent:
         etouffeur_bonus: float = 0.0,
         jardinier_bonus: float = 0.0,
         tile_calibration: float = 0.0,
+        pairing_convention: bool = True,
         _skip_hidden_map: bool = False,
     ) -> None:
         self.rng = BotRng(bot_seed)
@@ -666,6 +675,7 @@ class HeuristicParameterizedAgent:
         self.etouffeur_bonus = float(etouffeur_bonus)
         self.jardinier_bonus = float(jardinier_bonus)
         self.tile_calibration = float(tile_calibration)
+        self.pairing_convention = bool(pairing_convention)
         self._skip_hidden_map = bool(_skip_hidden_map)
         self._tile_probe_cache: dict[tuple[int, int, int, str, str], float] = {}
 
@@ -1007,7 +1017,9 @@ class HeuristicParameterizedAgent:
                         assignments = (
                             confirm_assignments
                             if confirm_assignments is not None
-                            else compute_wave2_confirm_assignments(obs)
+                            else compute_wave2_confirm_assignments(
+                                obs, pairing_convention=self.pairing_convention
+                            )
                         )
                         my_target = assignments.get(obs.observer_seat, "")
                         if my_target == tid:
@@ -1059,7 +1071,9 @@ class HeuristicParameterizedAgent:
                 assignments = (
                     confirm_assignments
                     if confirm_assignments is not None
-                    else compute_wave2_confirm_assignments(obs)
+                    else compute_wave2_confirm_assignments(
+                        obs, pairing_convention=self.pairing_convention
+                    )
                 )
                 my_target = assignments.get(obs.observer_seat, "")
                 if my_target == tid:
@@ -1280,7 +1294,9 @@ class HeuristicParameterizedAgent:
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None
         confirm_assignments: dict[int, str | None] | None = None
         if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
-            confirm_assignments = compute_wave2_confirm_assignments(obs)
+            confirm_assignments = compute_wave2_confirm_assignments(
+                obs, pairing_convention=self.pairing_convention
+            )
             ally_tent_forest = {}
             ally_tent_tiles = {}
             for s_t, t_act in obs.tentative_wave2:

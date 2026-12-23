@@ -10,7 +10,7 @@ uv run pytest -q
 uv run python verify_lot.py
 ```
 
-Parties témoins (646 parties de référence, environ 7 s) : vérification seule, ou mise à jour volontaire de la référence.
+Parties témoins (648 parties de référence, environ 7 s) : vérification seule, ou mise à jour volontaire de la référence.
 ```bash
 uv run python scripts/temoins.py
 uv run python scripts/temoins.py --update

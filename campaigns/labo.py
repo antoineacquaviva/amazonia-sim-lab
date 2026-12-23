@@ -89,6 +89,8 @@ _KINDS_WITH_OBJECTIVE: frozenset[str] = frozenset(
         "B3_ATTENTIF",
         "B4_EXPERT",
         "B5_QUASI_OPTIMAL",
+        "B3_SANS_APPARIEMENT",
+        "B4_SANS_APPARIEMENT",
         "STYLE_JARDINIER",
         "STYLE_SABOTEUR",
         "STYLE_CONTROLEUR",
@@ -97,7 +99,7 @@ _KINDS_WITH_OBJECTIVE: frozenset[str] = frozenset(
     )
 )
 _SEARCH_KINDS: frozenset[str] = frozenset(
-    ("B4_EXPERT", "B5_QUASI_OPTIMAL", "H1_PARAVENTS_OUVERTS")
+    ("B4_EXPERT", "B5_QUASI_OPTIMAL", "H1_PARAVENTS_OUVERTS", "B4_SANS_APPARIEMENT")
 )
 
 LOOKS: tuple[int, ...] = (24, 48, 96, 192, 384, 768, 1536, 3072, 6144)

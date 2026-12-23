@@ -42,6 +42,9 @@ AGENT_KINDS: tuple[str, ...] = (
     "STYLE_ETOUFFEUR",
     "STYLE_EGOISTE",
     "STYLE_SACRIFICATEUR",
+    # Sondes de comportement : le même bot, sans la convention d'appariement pour bâtir à deux
+    "B3_SANS_APPARIEMENT",
+    "B4_SANS_APPARIEMENT",
 )
 
 
@@ -234,7 +237,7 @@ def make_agent(
         return MyopicCoreAgent(bot_seed=bot_seed)
     if kind == "B2_FAMILIAL":
         return OccasionalCoreAgent(bot_seed=bot_seed)
-    if kind == "B3_ATTENTIF":
+    if kind in ("B3_ATTENTIF", "B3_SANS_APPARIEMENT"):
         return HeuristicParameterizedAgent(
             bot_seed=bot_seed,
             horizon=5,
@@ -245,8 +248,9 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             tile_calibration=ATTENTIVE_TILE_CALIBRATION,
+            pairing_convention=kind == "B3_ATTENTIF",
         )
-    if kind == "B4_EXPERT":
+    if kind in ("B4_EXPERT", "B4_SANS_APPARIEMENT"):
         return SearchReferenceAgent(
             bot_seed=bot_seed,
             n_worlds=4,
@@ -257,6 +261,7 @@ def make_agent(
             objective=objective,
             weights=weights,
             target_ratio=target_ratio,
+            pairing_convention=kind == "B4_EXPERT",
         )
     if kind == "B5_QUASI_OPTIMAL":
         return SearchReferenceAgent(

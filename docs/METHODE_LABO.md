@@ -14,7 +14,7 @@ Le dépôt `antoineacquaviva/amazonia-sim-lab` contient un labo qui compare deux
 
 1. **Formuler.** Une question fermée, une référence, une variante, et le plus petit écart qui compterait pour l'auteur (par défaut 1 arbre sur 33 à 66).
 2. **Vérifier que c'est mesurable.** La variante s'écrit-elle avec les options ? Sinon, dis-le : ajouter une règle au moteur est une décision d'auteur, à lui demander avant tout code.
-3. **Dégrossir.** Une commande courte avec `--bots B3_ATTENTIF` (55 parties par seconde) donne le signe en quelques secondes.
+3. **Dégrossir.** Une commande courte avec `--bots B3_ATTENTIF` (environ 30 parties par seconde et par cœur) donne le signe en quelques secondes.
 4. **Confirmer.** `--robuste --budget-s 180` rejoue la question avec deux familles de bots et trois valeurs d'une fin anticipée.
 5. **Conclure** par un constat en cinq champs (plus bas), puis seulement le conseil.
 
@@ -44,6 +44,9 @@ uv run python scripts/labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT --positi
 
 # Deux niveaux de joueurs sur le même jeu
 uv run python scripts/labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B4_EXPERT
+
+# Le même bot, avec et sans la convention d'appariement (qui rejoint l'ouvreur seul d'une tuile)
+uv run python scripts/labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B3_SANS_APPARIEMENT
 ```
 
 Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur visée, par défaut la moitié du seuil), `--bots`, `--objectifs trois`, `--difficulte NORMAL`, `--joueurs 3,4`, `--max-paires`. Les valeurs sont au format JSON (`true`, `2`, `[1,1,2]`) ; une valeur mal typée est refusée. `--robuste` ne se combine pas avec `--bots` ni `--objectifs`.
@@ -53,7 +56,7 @@ Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur 
 - Une commande locale est plafonnée à 180 s (`--budget-s`, 120 par défaut ; le premier regard de 24 paires par cellule est toujours joué, soit environ 35 s pour `--robuste`). Au-delà, lance un tir à la demande (ci-dessous). Ne lance jamais `--agile` ni `--full` hors de la VM `amazonia-vm` : ces campagnes complètes restent à la main de l'auteur.
 - Lis le constat texte. N'affiche pas `--json` et n'ouvre pas les fichiers de `data/` ou `.tmp_runs/` ; `--sortie fichier.json` garde la trace complète sans la lire.
 - Une question, une commande. Si le constat est `INDETERMINE`, il donne un repère : le nombre de paires qui détecterait un écart égal au seuil quatre fois sur cinq. Décide alors entre accepter l'incertitude et passer à la VM, plutôt que de relancer à l'aveugle.
-- Débits par cœur : B3 environ 55 parties par seconde, B4 2,4, B5 environ 1.
+- Débits par cœur : B3 environ 30 parties par seconde, B4 2 à 3, B5 1,5 à 2.
 
 ## Tir à la demande, pour les mesures longues
 
@@ -112,7 +115,8 @@ Sépare toujours ce qui est mesuré de ce qui est ton avis.
 ## Limites à rappeler
 
 - Le labo dit ce que des bots font d'une règle, pas ce que feront des joueurs. Il ne mesure ni le plaisir ni la clarté.
-- Depuis son recalage (23 déc. 2026), B3 bâtit 29 tuiles sur 30 et fait jeu égal avec B4 : c'est un bon bot de dégrossissage. B4 planifie comme si les joueurs se concertaient, alors que le jeu doit se suffire sans discussion (décision 14 de l'auteur).
+- Depuis son recalage (23 déc. 2026), B3 bâtit 29 tuiles sur 30 et fait jeu égal avec B4 : c'est un bon bot de dégrossissage.
+- Pour bâtir à deux, les bots appliquent une convention commune : le joueur libre le mieux placé rejoint celui qui a ouvert seul une tuile. Ce n'est pas une règle du jeu, et le jeu doit se suffire sans discussion (décision 14 de l'auteur). L'auteur a choisi de la garder et de mesurer les deux : rejoue une conclusion importante avec `B3_SANS_APPARIEMENT` et `B4_SANS_APPARIEMENT` (réglages `--bots` ou `--reference-bot` / `--variante-bot`). Sans elle, le bot attentif marque autant et le bot expert nettement moins (chiffres dans `docs/PLAN_LABO_MESURE.md`).
 - Les cellules d'une commande jouent les mêmes tables et les mêmes tirages, et les deux familles de bots partagent une partie de leur évaluation : six cellules d'accord ne sont pas six preuves.
 - Sous des Tactiques ou une piste modifiées, les bots gardent des réflexes écrits pour le jeu par défaut.
 - Un écart de moins d'un arbre demande en général la VM.

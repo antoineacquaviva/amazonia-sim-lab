@@ -13,7 +13,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | --- | --- | --- | --- |
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
-| 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux et épreuve de la première pose livrés ; bots à corriger |
+| 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux, épreuve de la première pose, bot attentif recalé, bot expert retouché, réglage avec ou sans convention d'appariement. Restent la valeur des positions apprise et la borne « prophète », à décider après le pré-tir |
 | 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | À faire |
 | 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
 
@@ -23,7 +23,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | --- | --- |
 | `docs/REGLES_RC5_MOTEUR.md` | Ce que joue le moteur, ses écarts avec le livret scellé, les 17 décisions de l'auteur. |
 | `tests/test_fiche_regles_rc5.py` | 16 tests qui ancrent dans le moteur les affirmations de la fiche qui s'écartent du livret. Ils ne couvrent pas toute la fiche. |
-| `campaigns/temoins.py`, `scripts/temoins.py`, `tests/temoins_rc5.json` | 646 parties témoins, rejouées en 7 secondes à chaque passage du portique. |
+| `campaigns/temoins.py`, `scripts/temoins.py`, `tests/temoins_rc5.json` | 648 parties témoins, rejouées en 7 secondes à chaque passage du portique. |
 | `campaigns/stats.py`, `campaigns/metrics_s3.py`, `campaigns/metrics_s4.py`, `campaigns/runner_s5.py` | Mesures corrigées (voir ci-dessous). |
 | `tests/test_lot1_mesures.py` | Tests des mesures corrigées. |
 | `.github/workflows/portique.yml` | Les 7 portes et le test rapide rejoués à chaque envoi, plus les parties témoins sous PyPy 3.11. |
@@ -33,10 +33,10 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 Chaque empreinte chaîne l'état complet du plateau en fin de chaque tour.
 
 - **Famille « moteur » (591 parties).** Les 394 départs joués au hasard, puis les 197 tables jouées par un bâtisseur aléatoire qui exerce les 30 pouvoirs. Cette famille ne bouge que si une règle, la légalité d'un coup, les tirages ou ces joueurs aléatoires changent. Les compteurs de clauses sont exclus de l'empreinte.
-- **Limite connue.** Sur 646 parties, 640 finissent au Décompte et 6 par un Sommeil du Patron. Aucune ne finit par une Veillée des Racines : cette condition est couverte par des tests dédiés, pas par les témoins.
-- **Famille « bots » (55 parties).** Chaque profil du panel sur quelques tables. Elle bouge dès qu'un bot décide autrement.
+- **Limite connue.** Sur 648 parties, 636 finissent au Décompte, 11 par un Sommeil du Patron et une seule par une Veillée des Racines : les fins anticipées sont couvertes par des tests dédiés plus que par les témoins.
+- **Famille « bots » (57 parties).** Chaque profil du panel sur quelques tables. Elle bouge dès qu'un bot décide autrement.
 
-Si un changement est voulu : `uv run python scripts/temoins.py --update`, puis l'expliquer dans le message de commit. Le portique GitHub rejoue aussi ces parties sous PyPy : le 23 déc. 2026, PyPy 3.11.17 a rejoué les 646 parties à l'identique de CPython 3.12.
+Si un changement est voulu : `uv run python scripts/temoins.py --update`, puis l'expliquer dans le message de commit. Le portique GitHub rejoue aussi ces parties sous PyPy : le 23 déc. 2026, PyPy 3.11.17 a rejoué toutes les parties témoins à l'identique de CPython 3.12.
 
 ### Les mesures corrigées
 
@@ -59,7 +59,7 @@ Conséquence : les chiffres de l'échelle, des sondes et de la base B4 d'un tir 
 | Fichier | Rôle |
 | --- | --- |
 | `campaigns/labo.py`, `scripts/labo.py` | Le labo : une commande, un constat de quelques lignes. |
-| `engine/state.py`, `engine/regles.py`, `engine/core.py` | Six réglages chiffrés dans `GameConfig` : piste et paramètres des Tactiques, barème de Repousse, trois dotations de départ. Le jeu par défaut est inchangé (646 parties témoins identiques). |
+| `engine/state.py`, `engine/regles.py`, `engine/core.py` | Six réglages chiffrés dans `GameConfig` : piste et paramètres des Tactiques, barème de Repousse, trois dotations de départ. Le jeu par défaut est inchangé (parties témoins identiques). |
 | `bots/valuation.py`, `bots/search.py` | Les bots à recherche lisent le barème de Repousse dans la configuration, au lieu d'un chiffre recopié. |
 | `campaigns/stats.py` | Quantile de Student pour tout niveau de confiance. |
 | `tests/test_lot2_labo.py` | 16 tests : zéro exact d'une version contre elle-même, effet connu retrouvé et de signe inversé si on échange les bras, règle d'arrêt, résultat identique quel que soit le nombre de processus, validation des réglages et des valeurs saisies. |
@@ -217,6 +217,20 @@ Ce que ces tirs établissent :
 
 Conséquence pour la correction des bots : étendre d'abord l'épreuve à la seconde pose et à l'Accalmie, pour savoir où sont les arbres perdus, puis corriger là où l'enjeu est le plus fort.
 
+### Épreuve refaite avec l'outil corrigé (banc commun version 3, 23 déc. 2026)
+
+Tir `banc-v3-labo-mesure` : positions du bot témoin, suite jouée par le bot attentif recalé, 800 positions à parts égales entre les tailles de table, 919 cas, 16 mondes par cas.
+
+| Bot | Regret par première pose |
+| --- | --- |
+| B0 (hasard) | 0,17 arbre (0,13 à 0,20) |
+| B3 recalé | 0,16 arbre (0,12 à 0,20) |
+| B4 | 0,10 arbre (0,06 à 0,13) |
+
+- Ces chiffres ne se comparent pas à ceux des tirs précédents : l'enveloppe est corrigée, la suite est jouée par le bot attentif recalé, et les positions sont réparties par taille de table.
+- Le constat principal tient : la première pose du bot attentif ne vaut pas mieux que le hasard ; celle du bot expert vaut un peu mieux (0,06 arbre par pose).
+- Ce petit avantage ne se retrouve pas en partie entière. Un bot attentif recalé dont un seul type de décision est confié au bot expert ne marque pas plus (96 parties, tirages appariés) : première pose +0,2 arbre (de −0,9 à +1,3), Accalmie −0,4 (de −1,3 à +0,4), choix d'un pouvoir 0,0 (de −0,8 à +0,7).
+
 ## Lot 3 — première correction des bots : le bot attentif (23 déc. 2026)
 
 **Le défaut.** Le barème du bot attentif notait la forêt beaucoup trop haut face aux tuiles : sur des positions de vraies parties, sa meilleure pose en forêt recevait 61 points et valait 0,6 arbre de moins que la meilleure pose ; un Rêve actif recevait 36 points et était le plus souvent la meilleure pose. D'où un bot qui ne bâtissait presque jamais 22 tuiles sur 30.
@@ -261,14 +275,24 @@ B3 passe de 2,2 à 7,2 tuiles bâties par partie, et de 2 % à 23 % de fins avan
 
 **Le bot expert « planifiait-il comme si les joueurs se parlaient » ? Mesuré : non.** Après l'ouverture des paravents, B4 calculait un plan pour toute la table et le suivait siège après siège. Chaque joueur calcule désormais son propre plan et ne suit que le sien. Sur 96 parties, aucune ne change : à information publique, chaque joueur retrouvait seul le même plan. Le défaut annoncé dans ce plan n'existait donc pas à cet endroit ; la séparation par joueur est gardée, parce qu'elle rend la propriété vraie par construction.
 
-**Ce qui reste une entente possible : l'appariement en passe de confirmation.** Pour bâtir à deux sans chassé-croisé, tous les bots appliquent la même règle d'appariement, fondée sur la priorité des collisions (Gouverneur, Voisin, ordre universel). C'est une convention commune, pas une règle du jeu. Mesuré à tirages appariés :
+**Ce qui reste une entente possible : l'appariement en passe de confirmation.** Pour bâtir à deux sans chassé-croisé, tous les bots appliquent la même règle : quand un joueur a ouvert seul une tuile, le joueur libre le mieux placé dans la priorité des collisions (Gouverneur, Voisin, ordre universel) le rejoint. C'est une convention commune, pas une règle du jeu.
 
-| | B3 recalé (394 parties) | B4 (96 parties) |
+**Décision de l'auteur (23 déc. 2026) : garder la convention et mesurer les deux.** Elle reste le comportement par défaut de tous les bots. Un réglage, `pairing_convention`, permet de jouer sans elle ; le labo l'expose par deux profils, `B3_SANS_APPARIEMENT` et `B4_SANS_APPARIEMENT`, identiques à B3 et B4 pour tout le reste.
+
+Sans la convention, il ne reste que ce que chacun déduit des règles : deux joueurs qui ont ouvert la même tuile restent ; au-delà de deux, la priorité des collisions dit qui reste ; les Humains bâtissent seuls un Rêve au Tambour ; un joueur resté seul sur une tuile se replie, puisque personne n'est désigné pour le rejoindre. Le bot expert imagine ses partenaires avec le même réglage que lui.
+
+| Sans la convention, tirages appariés | Bot attentif recalé | Bot expert |
 | --- | --- | --- |
-| Sans cette convention | −0,10 arbre (de −0,48 à +0,29) ; 5,4 tuiles bâties au lieu de 7,5 | −1,41 (de −2,53 à −0,28) ; 3,5 tuiles au lieu de 4,9 |
-| Sans passe de confirmation du tout | −1,17 (de −1,62 à −0,71) | −2,40 (de −3,83 à −0,96) |
+| Écart au labo (tailles de table à parts égales) | −0,03 arbre (de −0,17 à +0,11), 768 paires | À COMPLETER |
+| Écart sur les départs du banc | +0,25 (de +0,05 à +0,46), 394 parties | −3,2 (de −5,1 à −1,2), 48 parties |
+| Tuiles bâties par partie | 7,5 → 7,0 | 4,7 → 2,5 |
+| Fins avant le Tour 7 | 21 % → 23 % | 38 % → 19 % |
 
-« Sans convention » est ici une version naïve (l'ouvreur seul se replie) : c'est une borne haute de ce que la convention rapporte. **Question posée à l'auteur :** cette convention est-elle une entente au sens de sa décision 14 ?
+- **Bot attentif : la convention ne rapporte rien.** Ses joueurs notent le plateau de la même façon et ouvrent souvent la même tuile sans se concerter : il perd une demi-tuile par partie, pas d'arbre.
+- **Bot expert : la convention vaut plusieurs arbres.** Sachant que personne ne viendra le rejoindre, il n'ouvre presque plus de tuile : il en bâtit moitié moins.
+- **Ce que « sans » veut dire.** C'est une borne basse : personne ne rejoint jamais un joueur resté seul. Une table humaine sans discussion se situe entre les deux chiffres.
+- **Limite.** Des bots identiques ouvrent la même tuile plus souvent que des joueurs différents : la coordination spontanée mesurée ici est flattée, surtout pour le bot attentif.
+- **Mesure précédente, remplacée.** Une première version coupait toute la règle d'appariement, y compris pour deux joueurs ayant ouvert la même tuile, mais laissait le bot expert imaginer que ses partenaires s'appariaient encore : −0,10 arbre pour le bot attentif (5,4 tuiles) et −1,41 pour le bot expert. Elle sous-estimait l'effet pour le bot expert. Sans passe de confirmation du tout (hors règle, décision 12) : −1,17 et −2,40.
 
 **Où le bot expert perdait des arbres.** Des bots hybrides (B4 partout, sauf un type de décision confié au bot attentif recalé) montrent que B4 ne jouait mieux que lui nulle part, et moins bien sur un point :
 
@@ -293,13 +317,16 @@ Cause, pour les pouvoirs : B4 n'examinait que 8 options au plus (l'Activiste en 
 - Donner à B4 plus de candidats de pose (8 au lieu de 6) : −0,5 (non établi). Grossir les poids des tuiles dans sa note des positions : −0,9 à −1,6.
 - Faire croire à B4 que ses partenaires jouent comme le bot attentif recalé : −4,4 arbres (de −6,5 à −2,2) sur 48 parties, et 2,4 tuiles bâties au lieu de 4,9. Chaque joueur compte alors sur les autres pour jouer les tuiles, et personne ne le fait. Sans échange, un joueur qui suppose ses partenaires habiles se décharge sur eux : c'est un effet du jeu sans entente, pas seulement des bots.
 
-**État des bots à recherche** (banc commun, 394 parties, mêmes tirages pour tous, tir `banc-v2-labo-mesure`) :
+**État des bots à recherche** (banc commun, 394 parties, mêmes tirages pour tous, tirs `banc-v2-labo-mesure` et `banc-v3-labo-mesure`, échelles identiques) :
 
 | Niveau | Score | Fins avant le Tour 7 | Tuiles bâties | Parties par seconde et par cœur |
 | --- | --- | --- | --- | --- |
-| B3 recalé | 35,6 arbres | 22 % | 7,3 | 13,0 |
-| B4 | 34,9 | 29 % | 5,4 | 2,1 |
-| B5 | 34,9 | 27 % | 5,1 | 1,4 |
+| B0, B1, B2 | 17,9 / 19,9 / 21,6 arbres | 0,5 / 0 / 1,3 % | 0,6 / 0 / 1,3 | 256 / 79 / 38 |
+| B3 recalé | 35,6 | 22 % | 7,3 | 13 à 22 |
+| B4 | 34,9 | 29 % | 5,4 | 2,1 à 3,2 |
+| B5 | 34,9 | 27 % | 5,1 | 1,4 à 2,3 |
+
+Le débit varie d'un tir à l'autre avec la machine que GitHub attribue ; les scores, eux, sont identiques.
 
 - B3 recalé fait un peu mieux que B4 : +0,72 arbre (de +0,10 à +1,35), partie par partie.
 - B5 ne fait pas mieux que B4 : −0,03 (de −0,62 à +0,56), pour un tiers de calcul en plus.
@@ -310,13 +337,13 @@ La recherche n'ajoute donc rien au barème recalé, à ces budgets de calcul. La
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
-Le grand tir de campagne est un pré-tir : chaque branche fait le sien avant la fusion, et la comparaison des deux guide celui qui fusionne. Les mesures du lot 4 peuvent donc venir après la fusion.
+Le grand tir de campagne est un pré-tir : chaque branche prépare et lance le sien, à sa façon, avant la fusion. La comparaison des deux guide celui qui fusionne, qui pourra aussi retenir le simulateur capable de la campagne la plus vaste et la plus complète. Les mesures du lot 4 viennent donc avant le pré-tir, dans cet ordre : part de la chance, synergies entre tuiles, apport de chaque Peuple, enjeu de chaque type de décision, cause des défaites.
 
 Les deux branches ayant réécrit la campagne chacune à sa façon, leurs rapports ne se comparent pas ligne à ligne. `scripts/banc.py` fournit le socle commun : cinq fichiers qui ne dépendent que du moteur et des bots, à lancer tels quels sur chaque branche (mode d'emploi : `docs/BANC_COMMUN.md`). Un test vérifie que ces fichiers n'importent aucun module de campagne.
 
 Vérifié le 23 déc. : le banc tourne sans modification sur `feat/simulation-research` (commit `8613e70`), dans une copie jetable. À la taille `essai` (24 parties par niveau, trop peu pour conclure) : même jeu des deux côtés ; B0, B1 et B2 identiques ; B3 quasi identique ; le B4 de l'autre branche marque 2,0 arbres de plus (de +0,5 à +3,4) et finit plus souvent avant le Tour 7 (50 % contre 29 %).
 
-Avant le pré-tir, il reste ici : corriger les bots, puis une répétition courte sur la VM.
+Avant le pré-tir, il reste ici : les mesures du lot 4, la composition de la campagne (avec et sans convention d'appariement, bot attentif recalé en bot principal, bot expert en seconde famille), puis une répétition courte sur la VM.
 
 ## Contexte : deux branches, plusieurs IA (23 déc. 2026)
 
@@ -339,7 +366,8 @@ Conduite retenue ici jusqu'à la fusion : ajouter dans des fichiers neufs plutô
 
 - **Décision 15 (défaut, corrigé).** Tout Rêve actif est accessible en 1re vague. La correction a touché `list_legal_wave_actions` et la copie de cette règle dans `bots/search.py`. Elle a changé 309 témoins « moteur » sur 591 et 25 témoins « bots » sur 55.
 - **Décision 13.** Le labo rejoue chaque comparaison sous trois valeurs d'une fin anticipée (`--objectifs trois` ou `--robuste`). Un constat qui change de signe d'un réglage à l'autre est signalé comme tel.
-- **Décision 14.** Le jeu doit tenir sur BGA sans chat. Au lot 3, les bots n'apprennent aucun code de pose : ils n'émettent que des signaux qu'un inconnu lirait. Point à examiner : en concertation, le bot expert planifie aujourd'hui pour toute la table comme un seul joueur, ce qui suppose une entente parfaite.
+- **Décision 14.** Le jeu doit tenir sur BGA sans chat. Au lot 3, les bots n'apprennent aucun code de pose : ils n'émettent que des signaux qu'un inconnu lirait. Examiné : le bot expert ne planifie pas pour toute la table (chaque joueur retrouve seul le même plan à information publique). Reste la convention d'appariement pour bâtir à deux.
+- **Convention d'appariement (décision du 23 déc. 2026).** Elle est gardée, et chaque mesure importante se donne avec et sans elle (`B3_SANS_APPARIEMENT`, `B4_SANS_APPARIEMENT`).
 - **Décision 12.** La passe de confirmation est une règle. Elle reste active dans toutes les mesures.
 
 ## Où en est le simulateur face à la grille de la note
@@ -394,7 +422,7 @@ Environ 4 000 parties jouées sous CPython 3.12 sur 2 cœurs, hors dépôt. Ce s
 
 ## Défauts connus, non corrigés
 
-- 93 % des parties d'une campagne agile sont jouées par B3 ou un bot plus faible, qui ne joue presque pas les Gardiens (lot 3).
+- 93 % des parties d'une campagne agile sont jouées par B3 ou un bot plus faible. Corrigé au lot 3 pour B3 et les quatre styles bâtis sur lui, qui bâtissent maintenant 29 tuiles sur 30 ; B1 et B2 restent volontairement des défenseurs de forêt qui ne jouent presque pas les tuiles.
 - `GameSample.tambour_used_count` compte les Tambours évincés, pas les Tambours joués (lot 4).
 - L'équité par Peuple compare des tables différentes, sans appariement (lot 4).
 - Le crédit contrefactuel et la saveur des décisions prolongent les parties avec un bot glouton (lot 4).

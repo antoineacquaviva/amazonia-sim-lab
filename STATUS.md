@@ -21,7 +21,7 @@
 
 5. **Labo de mesure, lot 1 (branche `labo-mesure`) :**
    - Fiche `docs/REGLES_RC5_MOTEUR.md` (ce que joue le moteur, écarts avec le livret scellé, 17 décisions de l'auteur) — **validée le 23 déc. 2026**. Le défaut qu'elle a révélé est corrigé : tout Rêve actif est accessible en 1re vague.
-   - 646 parties témoins (`tests/temoins_rc5.json`), écarts appariés avec intervalle pour l'échelle et les sondes, statut de mesure des tuiles (`measure_status`), échantillons de tables rééquilibrés entre Peuples, schéma de rapport `…-json-v2`.
+   - 648 parties témoins (`tests/temoins_rc5.json`), écarts appariés avec intervalle pour l'échelle et les sondes, statut de mesure des tuiles (`measure_status`), échantillons de tables rééquilibrés entre Peuples, schéma de rapport `…-json-v2`.
    - Plan et suite du chantier : `docs/PLAN_LABO_MESURE.md`.
 6. **Labo de mesure, lot 2 (branche `labo-mesure`) :**
    - `scripts/labo.py` : écart apparié entre deux variantes, intervalle à 95 %, verdict, robustesse sur deux familles de bots et trois valeurs d'une fin anticipée. Une version comparée à elle-même donne exactement zéro ; la relecture indépendante du lot a été intégrée.
@@ -30,7 +30,8 @@
 7. **Tir à la demande :** `scripts/tir.py demander NOM -- <commande du labo>` fait jouer une mesure longue par GitHub Actions sous PyPy ; le résultat revient sur la branche `tir/NOM` (`scripts/tir.py lire NOM`).
 8. **Banc commun aux branches :** `scripts/banc.py` joue les mêmes mesures sur les mêmes parties, quelle que soit la branche, et compare deux résultats (`docs/BANC_COMMUN.md`). Il sert à comparer les pré-tirs des deux branches avant la fusion.
 9. **Labo de mesure, lot 3 en cours (branche `labo-mesure`) :**
-   - `scripts/labo.py examen` : état des lieux tuile par tuile (bâtie ou non, valeur du pouvoir). Le bot attentif est recalé (il notait la forêt trop haut) : +10 arbres, 29 tuiles sur 30 bâties, jeu égal avec B4. Un défaut de symétrie de la clé de départage est corrigé. Reste B4 (détail dans `docs/PLAN_LABO_MESURE.md`).
+   - `scripts/labo.py examen` : état des lieux tuile par tuile (bâtie ou non, valeur du pouvoir). Le bot attentif est recalé (il notait la forêt trop haut) : +10 arbres, 29 tuiles sur 30 bâties, jeu égal avec B4. Un défaut de symétrie de la clé de départage est corrigé. Le bot expert est retouché (choix des pouvoirs, tri des poses) sans gain net établi.
+   - Convention d'appariement des bots (qui rejoint l'ouvreur seul d'une tuile) : gardée par décision de l'auteur, et mesurable avec ou sans elle (`B3_SANS_APPARIEMENT`, `B4_SANS_APPARIEMENT`). Détail dans `docs/PLAN_LABO_MESURE.md`.
 
 ## Commande de tir sur `amazonia-vm` (PyPy 3.11)
 ```bash

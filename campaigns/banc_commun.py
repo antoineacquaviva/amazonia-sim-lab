@@ -188,8 +188,15 @@ def temoins() -> dict[str, Any]:
     out: dict[str, Any] = {}
     for famille in ("moteur", "bots"):
         ref, cur = attendu.get(famille, {}), obtenu.get(famille, {})
-        out[famille] = {"parties": len(ref), "differentes": sum(1 for k, v in ref.items() if cur.get(k) != v)}
-    out["meme_jeu"] = out["moteur"]["differentes"] == 0
+        # Une partie de la référence jouée par un bot que cette branche n'a pas est « absente » :
+        # elle ne dit rien de ce que les bots communs décident, et ne compte pas comme différente.
+        communes = [k for k in ref if k in cur]
+        out[famille] = {
+            "parties": len(ref),
+            "differentes": sum(1 for k in communes if cur[k] != ref[k]),
+            "absentes": len(ref) - len(communes),
+        }
+    out["meme_jeu"] = out["moteur"]["differentes"] == 0 and out["moteur"]["absentes"] == 0
     return out
 
 
@@ -253,10 +260,12 @@ def rendre(result: dict[str, Any]) -> str:
     if tm.get("reference_absente"):
         lines.append("Parties témoins : référence absente (tests/temoins_rc5.json)")
     else:
+        absentes = int(tm["bots"].get("absentes", 0))
         lines.append(
             f"Parties témoins : moteur {tm['moteur']['differentes']} différente(s) sur {tm['moteur']['parties']}"
             f" ({'même jeu' if tm['meme_jeu'] else 'JEU DIFFÉRENT'}) ; bots {tm['bots']['differentes']}"
-            f" différente(s) sur {tm['bots']['parties']}"
+            f" différente(s) sur {tm['bots']['parties'] - absentes}"
+            + (f", {absentes} non rejouée(s) (bot absent de cette branche)" if absentes else "")
         )
     lines.append("niveau | score officiel en arbres [IC95] | % de forêt | fins anticipées % | tuiles bâties | parties/s/cœur")
     for kind, e in result["echelle"].items():

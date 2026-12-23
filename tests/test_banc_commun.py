@@ -80,7 +80,8 @@ def test_echelle_identique_quel_que_soit_le_nombre_de_processus() -> None:
 def test_banc_complet_en_petit_puis_comparaison(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     a = tirer(taille="essai", niveaux=("B1_DEBUTANT", "B3_ATTENTIF"), candidats=("B3_ATTENTIF",), workers=2, etiquette="A")
     assert a["schema"] == SCHEMA and a["temoins"]["meme_jeu"] is True
-    assert a["temoins"]["moteur"] == {"parties": 591, "differentes": 0}
+    assert a["temoins"]["moteur"] == {"parties": 591, "differentes": 0, "absentes": 0}
+    assert a["temoins"]["bots"]["differentes"] == 0 and a["temoins"]["bots"]["absentes"] == 0
     assert a["echelle"]["B3_ATTENTIF"]["parties"] == TAILLES["essai"][0]
     # L'épreuve joue toutes ses positions : aucun arrêt au temps, qui dépendrait de la machine
     assert a["epreuve"]["positions_jouees"] == a["epreuve"]["positions_demandees"] == TAILLES["essai"][1]
@@ -132,3 +133,31 @@ def test_le_banc_ne_borne_pas_l_epreuve_dans_le_temps(monkeypatch: pytest.Monkey
     tirer(taille="essai", niveaux=("B1_DEBUTANT",), candidats=("B3_ATTENTIF",), workers=1)
     assert recu["budget_s"] == float("inf")
     assert (recu["positions"], recu["mondes"], recu["max_essais"]) == TAILLES["essai"][1:]
+
+
+def test_temoins_d_un_bot_absent_de_la_branche_ne_comptent_pas_comme_differents(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Sur une branche qui n'a pas un bot de la référence, ses parties sont « non rejouées », pas différentes."""
+    from campaigns import banc_commun
+    from campaigns.temoins import load_temoins
+
+    reference = load_temoins()
+    sans_sondes = {
+        "moteur": dict(reference["moteur"]),
+        "bots": {k: v for k, v in reference["bots"].items() if "SANS_APPARIEMENT" not in k},
+    }
+    assert len(sans_sondes["bots"]) == len(reference["bots"]) - 2
+    monkeypatch.setattr("campaigns.temoins.compute_temoins", lambda: sans_sondes)
+    tm = banc_commun.temoins()
+    assert tm["meme_jeu"] is True
+    assert tm["bots"] == {"parties": len(reference["bots"]), "differentes": 0, "absentes": 2}
+    texte = rendre(
+        {
+            "etiquette": "x",
+            "taille": "essai",
+            "temoins": tm,
+            "echelle": {},
+            "epreuve": {"cas": 0, "positions_jouees": 0, "suite_jouee_par": "B3_ATTENTIF", "bots": {}},
+            "tracabilite": {"commit": "x", "empreinte_moteur_et_bots": "x", "python": "x", "secondes": 0.0},
+        }
+    )
+    assert "2 non rejouée(s)" in texte and f"sur {len(reference['bots']) - 2}" in texte

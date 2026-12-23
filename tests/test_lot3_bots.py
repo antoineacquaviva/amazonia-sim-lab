@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace as dataclass_replace
 from typing import Any
 
-from bots import make_agent
+from bots import AGENT_KINDS, compute_wave2_confirm_assignments, make_agent
 from bots.agents import (
     ATTENTIVE_TILE_CALIBRATION,
     HeuristicParameterizedAgent,
@@ -212,3 +213,62 @@ def test_bot_expert_premier_tri_des_poses_sur_deux_mondes() -> None:
     assert set(par_candidat) == set(candidats)
     assert comptes[0] == 2  # chaque candidat écarté a été joué sur 2 mondes, pas 1
     assert comptes[-1] == 4 and comptes.count(4) in (2, 3)  # les finalistes sur les 4
+
+
+def test_sans_convention_d_appariement_seules_restent_les_deductions_des_regles() -> None:
+    """Décision de l'auteur (23 déc. 2026) : garder la convention, et pouvoir jouer sans pour la mesurer."""
+    st = GameState(GameConfig(peuples=("M", "R", "O", "E"), disable_triomphe=True))
+    st.tour = 2
+    vue = dataclass_replace(
+        st.make_observation(2),
+        tentative_wave2=(
+            (0, ("TUILE", "#01", False)),
+            (1, ("TUILE", "#01", False)),
+            (2, ("TUILE", "#06", False)),
+            (3, ("TUILE", "#08", False)),
+        ),
+        wave2_locked_seats=(),
+    )
+    avec = compute_wave2_confirm_assignments(vue)
+    sans = compute_wave2_confirm_assignments(vue, pairing_convention=False)
+    # Deux ouvreurs sur la même tuile se voient : ils restent, avec ou sans convention
+    assert avec[0] == avec[1] == sans[0] == sans[1] == "#01"
+    # Les deux ouvreurs seuls : la convention les réunit sur une tuile ; sans elle, chacun se replie
+    assert avec[2] is not None and avec[2] == avec[3]
+    assert sans[2] is None and sans[3] is None
+
+    assert {"B3_SANS_APPARIEMENT", "B4_SANS_APPARIEMENT"} <= set(AGENT_KINDS)
+    for kind, attendu in (("B3_ATTENTIF", True), ("B3_SANS_APPARIEMENT", False), ("B4_EXPERT", True), ("B4_SANS_APPARIEMENT", False)):
+        agent: Any = make_agent(kind, bot_seed=1)
+        assert agent.pairing_convention is attendu, kind
+    expert: Any = make_agent("B4_SANS_APPARIEMENT", bot_seed=1)
+    assert expert._partner.pairing_convention is False  # le modèle de partenaires suit le même réglage
+    # Le reste du profil est identique : même recalage des tuiles pour le bot attentif
+    b3: Any = make_agent("B3_ATTENTIF", bot_seed=1)
+    b3_sans: Any = make_agent("B3_SANS_APPARIEMENT", bot_seed=1)
+    assert b3.tile_calibration == b3_sans.tile_calibration == ATTENTIVE_TILE_CALIBRATION
+
+
+def test_le_bot_expert_simule_ses_partenaires_avec_le_meme_reglage_d_appariement() -> None:
+    """La passe de confirmation que le bot expert imagine pour ses partenaires suit son propre réglage."""
+
+    def confirmer(kind: str) -> dict[int, Any]:
+        st = GameState(GameConfig(peuples=("M", "R", "O", "E"), disable_triomphe=True))
+        st.tour = 2
+        poses: dict[int, Any] = {
+            0: ("TUILE", "#01", False),
+            1: ("TUILE", "#01", False),
+            2: ("TUILE", "#06", False),
+            3: ("FORET", 3, st.rayons[3].abatteuse.pos, False),
+        }
+        expert: Any = make_agent(kind, bot_seed=5)
+        expert._simulate_w2_confirm_on_subs(st, poses)
+        return poses
+
+    avec, sans = confirmer("B4_EXPERT"), confirmer("B4_SANS_APPARIEMENT")
+    # Deux ouvreurs sur la même tuile restent dans les deux cas
+    for poses in (avec, sans):
+        assert poses[0][:2] == poses[1][:2] == ("TUILE", "#01")
+    # L'ouvreur seul : rejoint par le joueur libre avec la convention, replié en forêt sans elle
+    assert avec[2][:2] == avec[3][:2] == ("TUILE", "#06")
+    assert sans[2][0] == "FORET" and sans[3][0] == "FORET"

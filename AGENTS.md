@@ -72,7 +72,7 @@ uv run python scripts/run_campagne_v1_0_rc1.py --smoke --workers 2
 
 **Critères de validation :** `verify_lot.py : 7/7 PORTES 100% VERT` et `git diff -- docs/sources_v9/` strictement vide.
 
-**Parties témoins :** `pytest` rejoue 646 parties de référence (`tests/temoins_rc5.json`). La famille « moteur » ne doit changer que si une règle change ; la famille « bots » change dès qu'un bot décide autrement. Si l'écart est voulu, régénère la référence et explique-le dans le message de commit :
+**Parties témoins :** `pytest` rejoue 648 parties de référence (`tests/temoins_rc5.json`). La famille « moteur » ne doit changer que si une règle change ; la famille « bots » change dès qu'un bot décide autrement. Si l'écart est voulu, régénère la référence et explique-le dans le message de commit :
 
 ```bash
 uv run python scripts/temoins.py --update

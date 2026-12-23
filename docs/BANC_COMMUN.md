@@ -6,7 +6,7 @@
 
 Sur les mêmes tables et les mêmes tirages, quelle que soit la branche :
 
-1. **Parties témoins.** Les 591 parties de référence du moteur sont-elles rejouées à l'identique ? Si oui, la branche joue le même jeu.
+1. **Parties témoins.** Les 591 parties de référence du moteur sont-elles rejouées à l'identique ? Si oui, la branche joue le même jeu. Les parties d'un bot que la branche n'a pas sont comptées à part (« non rejouées »), pas comme des différences.
 2. **Échelle.** Score officiel de chaque niveau de bot (B0 à B5), fins anticipées, tuiles bâties par partie, débit.
 3. **Tuiles.** Part des parties où chaque tuile est bâtie, par niveau.
 4. **Épreuve de la première pose.** Regret de chaque bot : ce que la meilleure pose aurait rapporté de plus.
@@ -40,6 +40,6 @@ La sortie donne, niveau par niveau, le score de A, celui de B et l'écart B moin
 ## Lire le résultat avec prudence
 
 - Le banc compare des bots, pas des règles : si la ligne « parties témoins » annonce un jeu différent, la comparaison des scores ne veut plus rien dire.
-- Un score plus haut n'est pas toujours un bot meilleur au sens voulu. Un bot qui planifie comme si les joueurs se parlaient marque plus, alors que le jeu doit se suffire sans discussion.
+- Un score plus haut n'est pas toujours un bot meilleur au sens voulu. Les niveaux du banc jouent avec la convention d'appariement commune aux bots (le joueur libre le mieux placé rejoint celui qui a ouvert seul une tuile), qui n'est pas une règle du jeu. Sur `labo-mesure`, les profils `B3_SANS_APPARIEMENT` et `B4_SANS_APPARIEMENT` jouent sans elle.
 - L'épreuve fait jouer la suite des parties par le B3 de la branche mesurée. Deux branches dont le B3 diffère n'ont donc pas tout à fait le même barème.
 - Le banc ne remplace pas la campagne propre à chaque branche : il donne le socle commun.

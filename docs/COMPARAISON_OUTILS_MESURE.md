@@ -31,7 +31,7 @@ Sur la même question (interdire l'Infiltration, bot attentif), les deux outils 
 | Règle | Rêves actifs accessibles en 1re vague (décision 15) | La même correction |
 | Moteur | Six réglages chiffrés (Tactiques, Repousse, dotations) ; le Guêpier suit la Tactique Sur place | Deux sondes (`preplan_wave2`, `early_oiseaux_die`), compteurs, droits de 2e vague dans l'observation, clôture de l'Accalmie partagée avec les bots |
 | Bots | Inchangés, sauf la lecture du barème de Repousse | Recherche modifiée : plans tenus joueur par joueur (jeu sans chat) |
-| Référence | `docs/REGLES_RC5_MOTEUR.md`, 16 tests, 646 parties témoins | `docs/REFERENCE_RC5.md`, `tests/test_reference_rc5.py` |
+| Référence | `docs/REGLES_RC5_MOTEUR.md`, 16 tests, 648 parties témoins | `docs/REFERENCE_RC5.md`, `tests/test_reference_rc5.py` |
 | Campagne | Tables rééquilibrées, écarts appariés, `measure_status` | `metrics_s3.py` et `metrics_s4.py` largement réécrits, estimation stratifiée |
 | Méthode | `docs/METHODE_LABO.md` | Section 4 de `USAGE.md` |
 

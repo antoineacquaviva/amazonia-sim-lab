@@ -78,6 +78,7 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
         weights: ValueWeights = DEFAULT_WEIGHTS,
         target_ratio: float = 0.65,
+        pairing_convention: bool = True,
     ) -> None:
         super().__init__(
             bot_seed=bot_seed,
@@ -88,6 +89,7 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
             objective=objective,
             weights=weights,
             target_ratio=target_ratio,
+            pairing_convention=pairing_convention,
             _skip_hidden_map=True,
         )
 
@@ -321,7 +323,9 @@ class SearchReferenceAgent:
         objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
         weights: ValueWeights = DEFAULT_WEIGHTS,
         target_ratio: float = 0.65,
+        pairing_convention: bool = True,
     ) -> None:
+        self.pairing_convention = bool(pairing_convention)
         self.bot_seed = int(bot_seed)
         self.n_worlds = max(1, int(n_worlds))
         self.max_wave_cands = max(1, int(max_wave_cands))
@@ -336,6 +340,7 @@ class SearchReferenceAgent:
             objective=self.objective,
             weights=self.weights,
             target_ratio=self.target_ratio,
+            pairing_convention=self.pairing_convention,
         )
         self._plan_tour: int = -1
         # Un plan par joueur : chacun planifie seul, à partir de ce qu'il voit, et ne suit que son
@@ -1269,7 +1274,9 @@ class SearchReferenceAgent:
         ally_tent_tile_cnt: dict[str, int] = {}
         confirm_assignments: dict[int, str | None] = {}
         if wave == 2 and obs.tentative_wave2:
-            confirm_assignments = compute_wave2_confirm_assignments(obs)
+            confirm_assignments = compute_wave2_confirm_assignments(
+                obs, pairing_convention=self.pairing_convention
+            )
             for s_t, t_act in obs.tentative_wave2:
                 if s_t != obs.observer_seat and t_act and t_act[0] == "TUILE":
                     tid_t = str(t_act[1])
@@ -1610,7 +1617,8 @@ class SearchReferenceAgent:
         paired_seats: set[int] = set()
         for tid_s in solo_tids:
             s_open = solo_map[tid_s]
-            if s_open in paired_seats:
+            # Sans la convention d'appariement, personne n'est désigné pour rejoindre un ouvreur seul
+            if s_open in paired_seats or not self.pairing_convention:
                 continue
             td_s = CATALOG_30_TILES[tid_s]
             partner_cands: list[int] = []
@@ -1807,7 +1815,9 @@ class SearchReferenceAgent:
         )
         is_confirm_pass = bool(wave == 2 and obs.tentative_wave2)
         confirm_assignments = (
-            compute_wave2_confirm_assignments(obs) if is_confirm_pass else {}
+            compute_wave2_confirm_assignments(obs, pairing_convention=self.pairing_convention)
+            if is_confirm_pass
+            else {}
         )
         locked_set = set(obs.wave2_locked_seats) if is_confirm_pass else set()
 
