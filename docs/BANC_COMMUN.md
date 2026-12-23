@@ -7,11 +7,13 @@
 Sur les mêmes tables et les mêmes tirages, quelle que soit la branche :
 
 1. **Parties témoins.** Les 591 parties de référence du moteur sont-elles rejouées à l'identique ? Si oui, la branche joue le même jeu.
-2. **Échelle.** Score officiel de chaque niveau de bot (B0 à B4), fins anticipées, tuiles bâties par partie, débit.
+2. **Échelle.** Score officiel de chaque niveau de bot (B0 à B5), fins anticipées, tuiles bâties par partie, débit.
 3. **Tuiles.** Part des parties où chaque tuile est bâtie, par niveau.
 4. **Épreuve de la première pose.** Regret de chaque bot : ce que la meilleure pose aurait rapporté de plus.
 
 Le banc n'a pas de budget de temps. Ses tailles sont fixes, pour que deux branches jouent exactement les mêmes parties : `essai` (15 s, pour vérifier que tout tourne), `court`, `complet` (394 parties par niveau, 800 positions).
+
+**Version du banc : 2** (23 déc. 2026). Deux résultats ne se comparent que s'ils viennent de la même version ; la commande de comparaison le vérifie. La version 1 avait un défaut dans l'épreuve (la suite des parties n'était pas jouée exactement comme le bot) : ses résultats ne doivent plus servir.
 
 ## Le lancer sur une branche
 

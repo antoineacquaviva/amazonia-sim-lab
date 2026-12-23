@@ -1875,7 +1875,9 @@ class SearchReferenceAgent:
         best_tk = _action_tie_key(obs, best_act)
 
         if len(world_prep) >= 4 and len(cands) > 3:
-            first_k = max(1, len(world_prep) // 3)
+            # Premier tri sur 2 mondes au moins : écarter un candidat sur la foi d'un seul tirage
+            # possible coûtait 0,45 arbre par partie (de +0,18 à +0,73, 768 paires).
+            first_k = min(len(world_prep) - 1, max(2, len(world_prep) // 3))
             first_slice = world_prep[:first_k]
             rest_slice = world_prep[first_k:]
             partial_entries: list[tuple[float, tuple[Any, ...], Action]] = []

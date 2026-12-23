@@ -10,6 +10,7 @@ from bots.agents import (
     HeuristicParameterizedAgent,
     _canonical_choice_key,
 )
+from bots.beliefs import sample_belief_worlds
 from bots.search import (
     MAX_OPTION_CHILDREN,
     SearchReferenceAgent,
@@ -112,8 +113,12 @@ class _Guetteur:
         self.base = base
         self.vue: PlayerObservation | None = None
         self.options: tuple[Action, ...] = ()
+        self.vue_pose: PlayerObservation | None = None
+        self.poses: tuple[Action, ...] = ()
 
     def choose_wave_action(self, obs: PlayerObservation, legal_actions: tuple[Action, ...], *, wave: int) -> Action:
+        if self.vue_pose is None and wave == 2 and obs.tour >= 3 and len(legal_actions) > 12:
+            self.vue_pose, self.poses = obs, legal_actions
         return self.base.choose_wave_action(obs, legal_actions, wave=wave)
 
     def choose_wave2_lock(self, obs: PlayerObservation, chosen: Action, legal: tuple[Action, ...]) -> bool:
@@ -179,3 +184,31 @@ def test_bot_expert_un_plan_par_joueur() -> None:
     assert expert._query_plan(vue) == premier
     autre = (vue.observer_seat + 1) % vue.config.n_players
     assert autre not in expert._plans_by_seat
+
+
+def test_bot_expert_premier_tri_des_poses_sur_deux_mondes() -> None:
+    """Un candidat n'est plus écarté sur la foi d'un seul tirage possible."""
+    guet = _Guetteur(make_agent("B3_ATTENTIF", bot_seed=3))
+    play_game(GameState(GameConfig(peuples=DIRECT)), GameScenario.generate(3), guet, check_invariants=False)
+    assert guet.vue_pose is not None
+    vue, poses = guet.vue_pose, guet.poses
+
+    expert = SearchReferenceAgent(bot_seed=1, n_worlds=4, max_wave_cands=6)
+    candidats = expert._preselect_wave_candidates(vue, poses, wave=2)
+    mondes = sample_belief_worlds(vue, n_worlds=4, bot_seed=1, partner_reasoning=1)
+    assert len(candidats) == 6 and len(mondes) == 4
+
+    par_candidat: dict[Action, int] = {}
+    origine = expert._rollout_world_with_action
+
+    def _espion(world: GameState, seat: int, act: Action, **kw: Any) -> float:
+        par_candidat[act] = par_candidat.get(act, 0) + 1
+        return origine(world, seat, act, **kw)
+
+    expert._rollout_world_with_action = _espion  # type: ignore[method-assign]
+    choix = expert.choose_wave_action_from_worlds(vue, poses, mondes, wave=2)
+    assert choix in candidats
+    comptes = sorted(par_candidat.values())
+    assert set(par_candidat) == set(candidats)
+    assert comptes[0] == 2  # chaque candidat écarté a été joué sur 2 mondes, pas 1
+    assert comptes[-1] == 4 and comptes.count(4) in (2, 3)  # les finalistes sur les 4

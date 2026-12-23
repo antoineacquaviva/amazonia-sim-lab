@@ -102,6 +102,8 @@ def test_banc_complet_en_petit_puis_comparaison(tmp_path: Path, capsys: pytest.C
         comparer(a, autre)
     with pytest.raises(ValueError):
         comparer(a, {"schema": "autre"})
+    with pytest.raises(ValueError, match="banc commun"):
+        comparer(a, {**a, "schema": "banc-commun-v1"})  # une version antérieure du banc ne se compare pas
     with pytest.raises(ValueError):
         tirer(taille="immense")
 

@@ -26,9 +26,18 @@ from engine import GameConfig, GameScenario, GameState, play_game
 from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
 from engine.catalog import ALL_TILE_IDS
 
-SCHEMA = "banc-commun-v1"
+# v2 : l'épreuve relaie la confirmation de 2e vague et prend autant de positions par taille de
+# table ; l'échelle compte B5. Deux bancs de versions différentes ne se comparent pas.
+SCHEMA = "banc-commun-v2"
 ROOT = Path(__file__).resolve().parent.parent
-NIVEAUX: tuple[str, ...] = ("B0_UNIFORME", "B1_DEBUTANT", "B2_FAMILIAL", "B3_ATTENTIF", "B4_EXPERT")
+NIVEAUX: tuple[str, ...] = (
+    "B0_UNIFORME",
+    "B1_DEBUTANT",
+    "B2_FAMILIAL",
+    "B3_ATTENTIF",
+    "B4_EXPERT",
+    "B5_QUASI_OPTIMAL",
+)
 CANDIDATS: tuple[str, ...] = ("B0_UNIFORME", "B3_ATTENTIF", "B4_EXPERT")
 # (parties par niveau, positions de l'épreuve, mondes par cas, tirages essayés par position)
 TAILLES: dict[str, tuple[int, int, int, int]] = {

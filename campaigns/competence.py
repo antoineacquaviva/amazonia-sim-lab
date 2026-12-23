@@ -47,7 +47,7 @@ from engine.core import (
 from engine.rng import BagPiece
 from engine.state import PlayerObservation
 
-SCHEMA = "epreuve-pose-v1"
+SCHEMA = "epreuve-pose-v2"
 TOURS_EPREUVE: tuple[int, ...] = (2, 3, 4, 5, 6, 7)
 TEMOIN = "TEMOIN_BATISSEUR"
 _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
@@ -284,17 +284,24 @@ def epreuve_premiere_pose(
     starts = departs(tuiles)
     if not starts:
         raise ValueError(f"Aucune table ne contient {sorted(tuiles)}")
+    # Chaque taille de table fournit autant de positions : la vue d'un joueur se retrouve plus
+    # rarement aux grandes tables, qui sinon domineraient les positions sans donner de cas.
+    par_taille: dict[int, list[tuple[CircleSpec, str]]] = {}
+    for circle, diff in starts:
+        par_taille.setdefault(circle.n_players, []).append((circle, diff))
+    pools = [par_taille[n] for n in sorted(par_taille)]
     t0 = time.perf_counter()
     tasks: list[_Task] = []
     for i in range(positions):
-        circle, diff = starts[i % len(starts)]
+        pool = pools[i % len(pools)]
+        circle, diff = pool[(i // len(pools)) % len(pool)]
         tasks.append(
             (
                 circle.circle_id,
                 diff,
                 base_seed + i,
                 base_seed * 31 + i * 7919,
-                tours[(i // 4) % len(tours)],
+                tours[(i // len(pools)) % len(tours)],
                 mondes,
                 max_essais,
                 suite,
