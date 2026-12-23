@@ -32,7 +32,7 @@ if str(ROOT) not in sys.path:
 from scripts.labo import build_parser
 from scripts.labo import main as labo_main
 
-COMMANDES_PERMISES: tuple[str, ...] = ("comparer", "tuile", "examen", "epreuve", "banc", "chance")
+COMMANDES_PERMISES: tuple[str, ...] = ("comparer", "tuile", "examen", "epreuve", "banc", "chance", "synergies")
 # Ajoutées par le tir lui-même : la demande ne doit pas les fixer
 OPTIONS_RESERVEES: tuple[str, ...] = ("--vm", "--json", "--sortie")
 DEMANDE = "tirs/demande.json"

@@ -51,6 +51,10 @@ uv run python scripts/labo.py comparer --reference-bot B3_ATTENTIF --variante-bo
 # Part de la chance : d'où vient la variance du score, et ce qu'elle laisse voir du niveau des joueurs
 uv run python scripts/labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF
 uv run python scripts/labo.py chance --bots B3_ATTENTIF --jeu forbid_infiltrer=true
+
+# Synergies : deux pouvoirs valent-ils plus, ou moins, ensemble que séparément ?
+uv run python scripts/labo.py synergies --paire "#02,#06"          # une paire, en plan 2 × 2
+uv run python scripts/labo.py synergies --tuiles "#17" --confirmer 2  # toutes les paires d'une tuile
 ```
 
 Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur visée, par défaut la moitié du seuil), `--bots`, `--objectifs trois`, `--difficulte NORMAL`, `--joueurs 3,4`, `--max-paires`. Les valeurs sont au format JSON (`true`, `2`, `[1,1,2]`) ; une valeur mal typée est refusée. `--robuste` ne se combine pas avec `--bots` ni `--objectifs`.
@@ -103,6 +107,15 @@ Sur chaque table (un cercle de Peuples et une difficulté), 4 pioches et 4 lance
 - **La part de chance sur l'échelle** : variance due au tirage, rapportée à la somme tirage + niveau. Elle dépend des niveaux choisis : donne toujours l'échelle avec le chiffre.
 
 `--jeu CLE=VALEUR …` mesure une variante de règle ; pour comparer deux variantes, lance deux commandes avec la même graine. `--tables` va jusqu'à 160 ; les 16 premières sont toujours jouées. B4 demande un tir à la demande.
+
+## Lire le constat de `synergies`
+
+L'indice d'une paire est le score avec les deux pouvoirs, moins chacun seul, plus aucun des deux, sur tirages identiques. Positif : synergie. Négatif : redondance (l'un fait en partie le travail de l'autre).
+
+- `--paire "#A,#B"` mesure une paire en plan 2 × 2 dans le jeu complet : une vingtaine de secondes pour ±1 arbre avec B3.
+- Sans `--paire`, la commande dépiste : dans chaque bloc (une table, un tirage) elle joue le jeu complet, chaque tuile éteinte, chaque paire éteinte et tous les pouvoirs éteints. Les 435 paires demandent un tir à la demande (`--blocs 1728 --budget-s 3000`, environ 90 000 parties) ; en local, `--tuiles "#17"` limite la mesure aux paires d'une tuile.
+- Le dépistage tient le taux de fausses découvertes à 10 %, puis rejoue les paires les plus fortes sur des tirages neufs (`--confirmer`). Ne retiens que ce que la seconde mesure confirme : les candidats d'un dépistage sont toujours choisis en partie par chance.
+- La ligne « Tous les pouvoirs d'une table » compare ce que valent tous les pouvoirs ensemble et ce qu'ils coûtent retirés un par un. Un écart négatif dit que les pouvoirs se remplacent : quand l'un manque, les pions vont ailleurs.
 
 ## Lire le constat
 

@@ -8,6 +8,7 @@ Exemples :
     labo.py examen --bots B3_ATTENTIF
     labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT --positions 24
     labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF
+    labo.py synergies --paire "#02,#06"
     labo.py options
 """
 
@@ -237,8 +238,59 @@ def build_parser() -> argparse.ArgumentParser:
     p_ch.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
     p_ch.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_sy = subs.add_parser(
+        "synergies",
+        help="Synergies entre tuiles : deux pouvoirs valent-ils plus, ou moins, ensemble que séparément ?",
+    )
+    p_sy.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot qui joue toutes les parties.")
+    p_sy.add_argument("--paire", default="", help="Deux tuiles, « #02,#06 » : mesure directe en plan 2 × 2, sans dépistage.")
+    p_sy.add_argument(
+        "--tuiles",
+        default="",
+        help="Tuiles imposées, « #17 » : seules les tables qui les contiennent sont jouées, et seules leurs paires sont mesurées.",
+    )
+    p_sy.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_sy.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_sy.add_argument("--blocs", type=int, default=96, help="Blocs du dépistage (une table, un tirage), ou blocs du plan 2 × 2 avec --paire.")
+    p_sy.add_argument("--confirmer", type=int, default=3, help="Paires les plus fortes rejouées en plan 2 × 2 sur des tirages neufs.")
+    p_sy.add_argument("--blocs-confirmation", type=int, default=96, help="Blocs du plan 2 × 2 de chaque paire confirmée.")
+    p_sy.add_argument("--seuil", type=float, default=1.0, help="Plus petit indice qui compte, en arbres.")
+    p_sy.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premiers blocs sont toujours joués).")
+    p_sy.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_sy.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_sy.add_argument("--workers", type=int, default=2)
+    p_sy.add_argument("--graine", type=int, default=20261223)
+    p_sy.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_sy.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_sy.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
     return parser
+
+
+def _run_synergies(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.synergies import render_synergies, synergies
+
+    result = synergies(
+        bot=args.bot,
+        options=parse_overrides(args.jeu),
+        tuiles=[t.strip() for t in args.tuiles.split(",") if t.strip()],
+        paire=[t.strip() for t in args.paire.split(",") if t.strip()],
+        blocs=args.blocs,
+        confirmer=args.confirmer,
+        blocs_confirmation=args.blocs_confirmation,
+        seuil_arbres=args.seuil,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_synergies(result))
+    return 0
 
 
 def _run_chance(args: argparse.Namespace) -> int:
@@ -316,6 +368,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_banc(args)
         if args.commande == "chance":
             return _run_chance(args)
+        if args.commande == "synergies":
+            return _run_synergies(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())

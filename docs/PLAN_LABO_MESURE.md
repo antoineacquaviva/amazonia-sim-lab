@@ -14,7 +14,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux, épreuve de la première pose, bot attentif recalé, bot expert retouché, réglage avec ou sans convention d'appariement. Restent la valeur des positions apprise et la borne « prophète », à décider après le pré-tir |
-| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | En cours : part de la chance livrée ; restent les synergies, l'apport de chaque Peuple, l'enjeu des décisions, la cause des défaites |
+| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | En cours : part de la chance et synergies livrées ; restent l'apport de chaque Peuple, l'enjeu des décisions, la cause des défaites |
 | 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
 
 ## Lot 1 — ce qui a été livré
@@ -115,7 +115,7 @@ But : qu'un agent puisse lancer lui-même une mesure longue depuis une conversat
 
 Premier tir réel : `tir/examen-b4-rc5`, 11 520 parties en 548 s sur quatre cœurs sous PyPy 3.11, résultat identique au calcul local sous CPython. Pour le bot expert, c'est un peu plus de deux fois le débit d'une session locale.
 
-Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
+Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
 
 ## Lot 3 — état des lieux tuile par tuile (en cours)
 
@@ -305,6 +305,7 @@ Sans la convention, il ne reste que ce que chacun déduit des règles : deux jou
 - **Bot expert : la convention vaut 2,5 arbres.** Sachant que personne ne viendra le rejoindre, il n'ouvre presque plus de tuile : il en bâtit moitié moins. Sans la convention, il marque environ 30,3 arbres au labo, contre 32,5 pour le bot attentif : l'écart entre les deux familles passe de presque rien à 2 arbres.
 - **Ce que « sans » veut dire.** C'est une borne basse : personne ne rejoint jamais un joueur resté seul. Une table humaine sans discussion se situe entre les deux chiffres.
 - **Limite.** Des bots identiques ouvrent la même tuile plus souvent que des joueurs différents : la coordination spontanée mesurée ici est flattée, surtout pour le bot attentif.
+- **Essayé et abandonné pour le bot attentif :** un recalage des tuiles différent en 1re vague (de 40 à 150 au lieu de 100 : de +0,04 à +0,10 arbre, non établi ; à 0 : −3,0 arbres). La valeur unique de 100 est sur un plateau dans les deux vagues.
 - **Mesure précédente, remplacée.** Une première version coupait toute la règle d'appariement, y compris pour deux joueurs ayant ouvert la même tuile, mais laissait le bot expert imaginer que ses partenaires s'appariaient encore : −0,10 arbre pour le bot attentif (5,4 tuiles) et −1,41 pour le bot expert. Elle sous-estimait l'effet pour le bot expert. Sans passe de confirmation du tout (hors règle, décision 12) : −1,17 et −2,40.
 
 **Où le bot expert perdait des arbres.** Des bots hybrides (B4 partout, sauf un type de décision confié au bot attentif recalé) montrent que B4 ne jouait mieux que lui nulle part, et moins bien sur un point :
@@ -361,36 +362,54 @@ La recherche n'ajoute donc rien au barème recalé, à ces budgets de calcul. La
 - L'écart entre compositions, corrigé du bruit de tirage.
 - Entre deux niveaux : l'écart, la probabilité que le plus fort fasse mieux, le nombre de parties pour le voir.
 
-**Premiers résultats** (48 tables, 4 608 parties, CPython, 79 s ; scores en points de forêt, c'est-à-dire en % des arbres du départ) :
+**Résultats** (tir `chance-b2-b3-b4` : 96 tables, 9 216 parties sous PyPy, 403 s ; B1 vient d'une mesure locale sur 48 tables ; scores en points de forêt, c'est-à-dire en % des arbres du départ) :
 
-| | B1 débutant | B2 familial | B3 attentif recalé |
-| --- | --- | --- | --- |
-| Score moyen | 38,0 % | 40,7 % | 65,2 % |
-| Chance d'une partie, à table fixée | ±5,6 points | ±6,4 | ±11,5 (de 10,6 à 12,5) |
-| soit, à 4 joueurs | ±2,7 arbres | ±2,9 | ±5,2 |
-| Pioche / dés / rencontre | 49 / 9 / 42 % | 53 / 15 / 32 % | 34 / 9 / 57 % |
-| Si toute partie allait au Tour 7 | ±5,6 | ±6,4 | ±10,2 |
-| Bruit propre au bot | ±6,3 | ±7,3 | 0 |
-| Écart entre compositions | ±1,1 (de 0 à 2,5) | ±1,4 (de 0 à 3,1) | ±5,7 (de 4,0 à 8,1) |
-| Normal / Difficile | 41,8 / 34,1 % | 45,5 / 35,9 % | 71,3 / 59,1 % |
-| 3 / 4 / 5 / 6 joueurs | 37,5 / 38,0 / 37,8 / 38,6 % | 38,5 / 40,8 / 41,7 / 41,9 % | 64,2 / 65,1 / 65,4 / 66,2 % |
+| | B1 débutant | B2 familial | B3 attentif recalé | B4 expert |
+| --- | --- | --- | --- | --- |
+| Score moyen | 38,0 % | 41,2 % | 66,0 % | 65,4 % |
+| Chance d'une partie, à table fixée | ±5,6 points | ±6,6 (de 6,1 à 7,1) | ±11,4 (de 10,8 à 12,0) | ±8,7 (de 8,1 à 9,4) |
+| soit, à 4 joueurs | ±2,7 arbres | ±3,1 | ±5,3 | ±3,9 |
+| Pioche / dés / rencontre | 49 / 9 / 42 % | 46 / 14 / 41 % | 36 / 6 / 58 % | 50 / 10 / 40 % |
+| Si toute partie allait au Tour 7 | ±5,6 | ±6,4 | ±10,1 | ±7,8 |
+| Bruit propre au bot | ±6,3 | ±7,4 | 0 | ±8,3 (de 7,9 à 8,7) |
+| Écart entre compositions | ±1,1 (de 0 à 2,5) | ±2,2 (de 1,2 à 3,2) | ±5,8 (de 4,6 à 7,3) | ±5,7 (de 4,6 à 7,1) |
+| Normal / Difficile | 41,8 / 34,1 % | 46,0 / 36,3 % | 71,6 / 60,5 % | 72,3 / 58,5 % |
+| 3 / 4 / 5 / 6 joueurs | 37,5 / 38,0 / 37,8 / 38,6 % | 39,6 / 41,2 / 42,1 / 41,8 % | 64,4 / 66,6 / 67,0 / 66,0 % | 64,1 / 66,6 / 65,5 / 65,3 % |
 
 | Entre niveaux | Écart | Rapporté à la chance | Le plus fort fait mieux | Parties par équipe pour le voir |
 | --- | --- | --- | --- | --- |
 | B1 → B2 | +2,7 points (+1,5 arbre) | 0,45 fois | 58 % des parties | 175 |
-| B2 → B3 | +24,5 points (+12,1 arbres) | 2,6 fois | 94 % | 3 |
+| B2 → B3 | +24,8 points (+12,3 arbres) | 2,7 fois | 94 % | 3 |
+| B3 → B4 | −0,6 point (de −1,8 à +0,3) | 0 | 47 % | plus de 5 000 |
 
-Part de chance sur l'échelle B1, B2, B3 : 31 % (de 28 à 34) de la variance du score ; le reste est le niveau des joueurs.
+Part de chance sur l'échelle B2, B3, B4 : 38 % (de 36 à 41) de la variance du score ; le reste est le niveau des joueurs. Sous CPython et sous PyPy, les chiffres de B2 et B3 concordent (±11,5 puis ±11,4 points pour B3).
 
 **Lecture, à vérifier par l'auteur.**
 
-- Pour une équipe qui joue bien, la chance déplace le score d'environ 5 arbres à 4 joueurs. Elle vient surtout de la rencontre entre la machine piochée et le dé, peu des dés seuls.
-- La difficulté coûte 12 points de forêt à une bonne équipe. La taille de table ne change presque rien (64 à 66 %).
-- À taille et difficulté égales, les compositions de Peuples s'écartent de 6 points pour une bonne équipe : la moitié de ce que fait la chance d'une partie.
-- Les fins anticipées ajoutent peu de variance (11,5 contre 10,2 points).
-- L'échelle des bots n'a qu'une vraie marche : B1 et B2 ne se distinguent qu'en 175 parties, B2 et B3 en 3. Entre les deux, il manque des niveaux intermédiaires pour dire si le jeu récompense les progrès pas à pas.
+- Pour une équipe qui joue bien, la chance déplace le score d'environ 5 arbres à 4 joueurs. Elle vient surtout de la rencontre entre la machine piochée et le dé, très peu des dés seuls.
+- La difficulté coûte 11 à 14 points de forêt à une bonne équipe. La taille de table ne change presque rien (64 à 67 %).
+- À taille et difficulté égales, les compositions de Peuples s'écartent de 6 points pour une bonne équipe, avec le bot attentif comme avec le bot expert : la moitié de ce que fait la chance d'une partie.
+- Les fins anticipées ajoutent peu de variance (11,4 contre 10,1 points).
+- Le bot expert ne rejoue pas deux fois la même partie : sur un même tirage, son score varie de ±8 points, autant que sous l'effet de la chance. Ses mesures demandent donc plus de parties que celles du bot attentif, qui est entièrement déterministe.
+- L'échelle des bots n'a qu'une vraie marche : B1 et B2 ne se distinguent qu'en 175 parties, B2 et B3 en 3, B3 et B4 jamais. Il manque des niveaux intermédiaires pour dire si le jeu récompense les progrès pas à pas.
 
 **Limites.** La chance est mesurée avec des bots : un joueur humain a aussi son propre « bruit ». La part de chance dépend de l'échelle choisie. Le plan croise la pioche et les dés de toute la partie, pas tour par tour : il ne dit pas encore à quel tour le sort se joue.
+
+## Lot 4 — synergies entre tuiles (23 déc. 2026)
+
+`uv run python scripts/labo.py synergies` (module `campaigns/synergies.py`, fichier neuf).
+
+**L'indice.** Pour deux tuiles A et B, sur tirages identiques : score avec les deux pouvoirs, moins score avec A seul, moins score avec B seul, plus score sans aucun des deux. Positif : synergie. Négatif : redondance. « Sans » veut dire pouvoir éteint (la tuile se bâtit et repousse toujours).
+
+**Le plan retenu : ordre 2 autour du jeu complet.** Dans chaque bloc (une table, un tirage) on joue le jeu complet, chaque tuile éteinte, chaque paire éteinte, et tous les pouvoirs éteints. Le jeu complet et les parties à une tuile éteinte servent à toutes les paires de la table : 80 parties donnent les 66 indices d'une table à 6 joueurs. Chaque indice est mesuré dans le jeu complet, sans modèle. Le même bloc donne la valeur de chaque pouvoir et celle de tous les pouvoirs ensemble.
+
+**Écart avec la note.** La note proposait un dépistage par masques aléatoires (chaque tuile éteinte une fois sur deux), puis un plan 2 × 2 sur les paires fortes. Essayé d'abord : à coût égal, la précision est du même ordre, mais les masques mesurent l'interaction moyenne quand les autres tuiles sont éteintes une fois sur deux, pas celle du jeu réel, et demandent un modèle. Le plan d'ordre 2 mesure directement la bonne quantité. La seconde étape de la note est gardée : les paires les plus fortes sont rejouées en plan 2 × 2 sur des tirages neufs.
+
+**Garde-fous statistiques.** Intervalles tirés de la dispersion entre blocs ; taux de fausses découvertes tenu à 10 % sur les paires jugées (Benjamini-Hochberg) ; une paire vue dans moins de 6 blocs n'est pas jugée ; confirmation sur d'autres tirages. Une tuile déjà éteinte par le jeu a un indice exactement nul (test).
+
+**Coût.** Un passage sur toutes les tables coûte environ 14 000 parties (288 blocs). Les paires rares ne partagent que 16 tables : pour les connaître à ±0,5 arbre il faut six passages, soit un tir à la demande d'un quart d'heure avec le bot attentif. En local, la commande sert à une paire (`--paire`) ou aux paires d'une tuile (`--tuiles`).
+
+**Premier regard local** (40 blocs, trop peu pour dépister) : la paire Jaguar × Iguane, sortie en tête, est confirmée redondante sur des tirages neufs (−1,9 arbre, de −2,9 à −0,8, 96 blocs), puis mesurée à −0,7 (de −2,0 à +0,6) sur 64 autres blocs : une redondance d'un arbre environ, à préciser. Tous les pouvoirs d'une table valent ensemble 5 arbres environ, alors que retirés un par un ils ne coûtent presque rien : les pouvoirs se remplacent. Résultats du dépistage complet : à consigner ici après le tir `synergies-b3`.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
