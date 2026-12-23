@@ -7,6 +7,7 @@ import multiprocessing as mp
 import platform
 import subprocess
 import time
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import replace as dataclass_replace
@@ -20,6 +21,7 @@ from bots import (
     make_leader_team,
     make_weak_link_team,
 )
+from campaigns.comparisons import paired_effects
 from campaigns.metrics_s3 import (
     GameSample,
     TilePolicyOverrideAgent,
@@ -48,11 +50,12 @@ from engine.assises import (
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
     PEUPLE_OISEAUX,
+    UNIVERSAL_ORDER,
     CircleSpec,
 )
 from engine.catalog import ALL_TILE_IDS, FRONTIER_DEFS
 from engine.core import Action, Agent
-from engine.rng import BagPiece
+from engine.rng import BagPiece, _derive_seed
 from engine.state import (
     OUTCOME_TRIOMPHE_DOUBLE,
     OUTCOME_TRIOMPHE_EVEIL,
@@ -63,9 +66,15 @@ from engine.state import (
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_VERSION = "1.0-rc5-pre-v1-validation-json-v1"
+SCHEMA_VERSION = "1.0-rc5-pre-v1-validation-json-v2"
 
 SCHEMA_LEGEND: dict[str, str] = {
+    "inference": "Intervalle t de Welch approché. Panel fixe si chaque cellule est répliquée, sinon grappes de cercles. Null si précision inconnue.",
+    "weights": "Double horizon et écarts appariés, poids égaux par taille × difficulté puis cercle. Distributions, bilans descriptifs et dividendes bruts par partie.",
+    "paired_contrasts": "Variante moins référence à cercle, scénario et graine de bot identiques. Les unités pt sont des points de pourcentage.",
+    "automatic_roots_per_game": "Enracinements automatiques exclus des parts de choix en Accalmie.",
+    "total_games_simulated": "Tâches principales uniquement, hors évaluations internes et sous-sondes.",
+
     "t7_score_pct": "Score final au Tour 7 (arbres + conversions) en % des palets initiaux.",
     "triomphe_rate_pct": "Part (%) des parties gagnées par Triomphe anticipé (Eveil, Sommeil ou Double).",
     "triomphe_by_turn_pct": "Ventilation (%) des fins anticipées par tour T1..T6 et par voie (EVEIL, SOMMEIL, DOUBLE, TOTAL).",
@@ -78,7 +87,7 @@ SCHEMA_LEGEND: dict[str, str] = {
     "marginal_team_score_pt": "Écart moyen de score collectif (pt %) avec vs sans le Peuple à N in {3,4,5}.",
     "personal_survival_pct": "Arbres debout moyens restants sur le rayon propre du Peuple / 11 (en %).",
     "delta_text_vs_neutral_pt": "Écart apparié CRN (pt % T7) entre tuile normale et support neutre.",
-    "delta_text_q_fdr": "q-value ajustée Benjamini-Hochberg (FDR) sur les 30 tuiles.",
+    "delta_text_q_fdr": "q-value ajustée Benjamini-Hochberg (FDR) sur les seules tuiles estimables.",
     "delta_text_eb_pt": "Estimation réduite par Bayes empirique vers 0 (pt %).",
     "delta_build_decision_pt": "Écart apparié (pt % T7) normal - interdiction de bâtir la tuile.",
     "delta_keep_active_vs_root_asap_pt": "Écart apparié (pt % T7) normal - enracinement immédiat.",
@@ -324,12 +333,46 @@ def get_mode_config(mode: str) -> ModeConfig:
     raise ValueError(f"Mode inconnu : {mode!r} (attendu: smoke, agile, full)")
 
 
+PANEL_SEED = 20261223
+
+
+def _panel_order(c: CircleSpec) -> int:
+    return _derive_seed(PANEL_SEED, c.n_players, c.circle_id)
+
+
+def _ladder_plan(count: int) -> list[tuple[CircleSpec, str, str]]:
+    """Six rôles par bloc taille × difficulté, sans doublon dans la strate."""
+    pool = sorted(ALL_197_CIRCLES, key=_panel_order)
+    plan: list[tuple[CircleSpec, str, str]] = []
+    used: set[tuple[int, str]] = set()
+    exposure: Counter[str] = Counter()
+    frontier: Counter[str] = Counter()
+    for i in range(count):
+        n = 3 + i % 4
+        diff = DIFFICULTIES[(i // 4) % 2]
+        pilot = UNIVERSAL_ORDER[(i // 8 + i % 8) % 6]
+        candidates = [
+            c for c in pool if c.n_players == n and pilot in c.peuples
+            and (c.circle_id, diff) not in used
+        ]
+        # Couvrir d'abord les peuples et frontières les moins vus. La graine départage.
+        def cost(c: CircleSpec) -> tuple[int, int]:
+            return sum(exposure[p] for p in c.peuples), sum(frontier[t] for t in c.active_tiles)
+
+        circle = min(candidates, key=cost)
+        plan.append((circle, diff, pilot))
+        exposure.update(circle.peuples)
+        frontier.update(circle.active_tiles)
+        used.add((circle.circle_id, diff))
+    return plan
+
+
 def _stratified_circles(count: int) -> list[CircleSpec]:
     """Sélectionne un sous-ensemble déterministe stratifié équilibrant 3J, 4J, 5J, 6J."""
     if count >= len(ALL_197_CIRCLES):
         return list(ALL_197_CIRCLES)
     by_n: dict[int, list[CircleSpec]] = {n: [] for n in (3, 4, 5, 6)}
-    for c in ALL_197_CIRCLES:
+    for c in sorted(ALL_197_CIRCLES, key=_panel_order):
         by_n[c.n_players].append(c)
     picked: list[CircleSpec] = []
     idx = 0
@@ -352,6 +395,8 @@ def _stratified_starts(count: int) -> list[tuple[CircleSpec, str]]:
     by_stratum: dict[tuple[int, str], list[CircleSpec]] = {}
     for s in ALL_394_STARTS:
         by_stratum.setdefault((s.circle.n_players, s.difficulty), []).append(s.circle)
+    for group in by_stratum.values():
+        group.sort(key=_panel_order)
     keys = sorted(by_stratum.keys())
     picked: list[tuple[CircleSpec, str]] = []
     idx = 0
@@ -369,13 +414,16 @@ def _stratified_starts(count: int) -> list[tuple[CircleSpec, str]]:
 
 
 def _build_agent_for_tag(tag: str, bot_seed: int, circle: CircleSpec) -> Agent:
+    tag, _, pilot = tag.partition("@")
+    if tag in {"LEADER", "SMOKE_LEADER", "WEAK_LINK", "SMOKE_WEAK_LINK"} and pilot not in circle.peuples:
+        raise ValueError(f"Pilote absent du cercle {circle.key}")
     if tag == "WEAK_LINK":
         return make_weak_link_team(
-            circle.peuples[0], "B4_EXPERT", "B1_DEBUTANT", bot_seed=bot_seed
+            pilot, "B4_EXPERT", "B1_DEBUTANT", bot_seed=bot_seed
         )
     if tag == "LEADER":
         return make_leader_team(
-            circle.peuples[0], "B4_EXPERT", "B1_DEBUTANT", bot_seed=bot_seed
+            pilot, "B4_EXPERT", "B1_DEBUTANT", bot_seed=bot_seed
         )
     if tag == "CROSS_PLAY":
         return make_cross_play_team(
@@ -383,11 +431,11 @@ def _build_agent_for_tag(tag: str, bot_seed: int, circle: CircleSpec) -> Agent:
         )
     if tag == "SMOKE_WEAK_LINK":
         return make_weak_link_team(
-            circle.peuples[0], "B3_ATTENTIF", "B1_DEBUTANT", bot_seed=bot_seed
+            pilot, "B3_ATTENTIF", "B1_DEBUTANT", bot_seed=bot_seed
         )
     if tag == "SMOKE_LEADER":
         return make_leader_team(
-            circle.peuples[0], "B3_ATTENTIF", "B1_DEBUTANT", bot_seed=bot_seed
+            pilot, "B3_ATTENTIF", "B1_DEBUTANT", bot_seed=bot_seed
         )
     if tag == "SMOKE_CROSS_PLAY":
         return make_cross_play_team(
@@ -501,7 +549,11 @@ def _round_deep(obj: Any) -> Any:
     if isinstance(obj, float):
         return round(obj, 4)
     if isinstance(obj, dict):
-        return {k: _round_deep(v) for k, v in obj.items()}
+        return {
+            k: v if k in {"delta_text_p_raw", "delta_text_q_fdr", "synergy_p_raw", "p_value"}
+            else _round_deep(v)
+            for k, v in obj.items()
+        }
     if isinstance(obj, list):
         return [_round_deep(x) for x in obj]
     if isinstance(obj, tuple):
@@ -748,7 +800,7 @@ def _b4_circles_per_tile_stratified(count_per_tile: int) -> dict[int, set[str]]:
     per_n = max(1, count_per_tile // 4)
     for tid in ALL_TILE_IDS:
         by_n: dict[int, list[CircleSpec]] = {n: [] for n in (3, 4, 5, 6)}
-        for c in ALL_197_CIRCLES:
+        for c in sorted(ALL_197_CIRCLES, key=_panel_order):
             if tid in c.active_tiles:
                 by_n[c.n_players].append(c)
         picked: list[CircleSpec] = []
@@ -798,10 +850,10 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
             tasks.append(("BASE_B4", (c.circle_id, diff, rep), c.circle_id, diff, rep, "B4_EXPERT", sc_seed, b_seed, _flags()))
 
     # 2) Échelle des bots & équipes mixtes
-    ladder_circles = (
-        [ALL_197_CIRCLES[0]]
+    ladder_plan = (
+        [(ALL_197_CIRCLES[0], "NORMAL", ALL_197_CIRCLES[0].peuples[0])]
         if mode == "smoke"
-        else _stratified_circles(cfg.ladder_circles)
+        else _ladder_plan(cfg.ladder_circles)
     )
     ladder_agents = (
         ("B0_FORET_SANS_DEFENSE", True, False),
@@ -830,8 +882,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
             ("STYLE_EGOISTE", False, False),
             ("STYLE_SACRIFICATEUR", False, False),
         )
-    for idx, c in enumerate(ladder_circles):
-        diff = DIFFICULTIES[idx % len(DIFFICULTIES)]
+    for idx, (c, diff, pilot) in enumerate(ladder_plan):
         sc_seed = 300000 + idx * 13
         b_seed = 350000 + idx * 23
         for ag_tag, no_def, open_p in ladder_agents:
@@ -840,6 +891,8 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
                 if mode == "smoke" and ag_tag in ("WEAK_LINK", "LEADER", "CROSS_PLAY")
                 else ag_tag
             )
+            if ag_tag in ("WEAK_LINK", "LEADER"):
+                exec_tag += "@" + pilot
             tasks.append(
                 ("LADDER", ag_tag, c.circle_id, diff, idx, exec_tag, sc_seed, b_seed, _flags(no_def=no_def, open_p=open_p))
             )
@@ -1204,6 +1257,29 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         ag_k: _summarize_samples_pair(smps) for ag_k, smps in ladder_map.items()
     }
 
+    contrasts: dict[str, Any] = {}
+    for family, ref, variant in (
+        ("P1", "NORMAL_1_2", "DIFFICILE_2_3"),
+        ("P1", "NORMAL_1_2", "BARE_FOREST_NORMAL"),
+        ("P1", "DIFFICILE_2_3", "BARE_FOREST_DIFFICILE"),
+        ("P2", "BOTH_ENABLED", "NO_TRIOMPHE_7T"),
+        ("P2", "BOTH_ENABLED", "SPRINTEUR_BOTH"),
+        ("P3", "B3_DIRECT_ONLY_W2", "B3_BLIND_W2"),
+        ("P3", "B3_DIRECT_ONLY_W2", "B3_SINGLE_CONFIRM_W2"),
+        ("P3", "B4_DIRECT_ONLY_W2", "B4_BLIND_W2"),
+        ("P3", "B4_DIRECT_ONLY_W2", "B4_SINGLE_CONFIRM_W2"),
+        ("P4", "ALLOW_INFILTRER", "FORBID_INFILTRER"),
+        ("P5", "WITH_TAMBOUR", "NO_TAMBOUR"),
+        ("P5", "B4_WITH_TAMBOUR", "B4_NO_TAMBOUR"),
+        ("P6", "DIFF_MACHINES", "UNDIFF_MACHINES"),
+    ):
+        arms = p_buckets[family]
+        if variant in arms:
+            contrasts[f"{family}_{variant}"] = {
+                "reference": ref, "variant": variant,
+                **paired_effects(arms[ref], arms[variant], cross_difficulty=variant == "DIFFICILE_2_3"),
+            }
+
     wall_s = time.perf_counter() - t0
     py_impl = platform.python_implementation()
     py_ver = platform.python_version()
@@ -1221,6 +1297,16 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
             "total_games_simulated": total_games,
         },
         "schema_legend": SCHEMA_LEGEND,
+        "sampling": {
+            "seed": PANEL_SEED,
+            "ladder_strata": dict(Counter(f"{c.n_players}_{d}" for c, d, _ in ladder_plan)),
+            "ladder_pilots": dict(Counter(p for _, _, p in ladder_plan)),
+            "ladder": [[c.circle_id, d, p] for c, d, p in ladder_plan],
+            "probe_peoples": dict(Counter(p for c in probe_circles for p in c.peuples)),
+            "probe_tiles": dict(Counter(t for c in probe_circles for t in c.active_tiles)),
+            "probe_seeds": [[c.circle_id, 700000 + i * 17, 750000 + i * 29] for i, c in enumerate(probe_circles)],
+        },
+        "paired_contrasts": contrasts,
         "baseline_double_horizon": baseline_dh,
         "photographie_plateau_t1_t7": photographie_t1_t7,
         "equite_strates_et_peuples": equity,

@@ -125,24 +125,52 @@ def t_crit_975(df: int) -> float:
     return 0.5 * (lo + hi)
 
 
-def cluster_stats(cluster_vals: Sequence[float]) -> tuple[float, float, float, float, float]:
-    """Retourne (moyenne, SE, ci95_low, ci95_high, p_value) sur grappes independantes."""
-    k = len(cluster_vals)
-    if k == 0:
-        return (0.0, 0.0, 0.0, 0.0, 1.0)
-    vals = [float(v) for v in cluster_vals]
-    mean = sum(vals) / k
-    if k == 1:
-        return (mean, 0.0, mean, mean, 1.0)
-    var = sum((x - mean) ** 2 for x in vals) / (k - 1)
-    se = math.sqrt(max(0.0, var) / k)
-    df = k - 1
-    half = t_crit_975(df) * se
-    if se <= 1e-15:
-        p_val = 0.0 if abs(mean) > 1e-15 else 1.0
+Estimate = tuple[float, float | None, float | None, float | None, float | None]
+
+
+def _mean(values: Sequence[float]) -> float:
+    return math.fsum(values) / len(values)
+
+
+def stratified_estimate(strata: Sequence[Sequence[Sequence[float]]]) -> Estimate:
+    """Poids égaux par strate puis cercle, intervalle t de Welch approximatif.
+
+    Si chaque cercle est répliqué, le panel est fixe et la variance vient des
+    scénarios indépendants de chaque cellule. Sinon, utiliser les moyennes des
+    cercles indépendants par strate. Une strate isolée sans répétition ne permet
+    aucune inférence. Une variance empirique totale nulle reste indéterminée.
+    """
+    if not strata or any(not group or any(not cell for cell in group) for group in strata):
+        return 0.0, None, None, None, None
+    means = [[_mean(cell) for cell in group] for group in strata]
+    mean = _mean([_mean(group) for group in means])
+    components: list[tuple[Sequence[float], float]] = []
+    if all(len(cell) > 1 for group in strata for cell in group):
+        for group in strata:
+            weight = 1.0 / (len(strata) * len(group))
+            components.extend((cell, weight) for cell in group)
     else:
-        p_val = student_two_sided_p(abs(mean) / se, df)
-    return (mean, se, mean - half, mean + half, p_val)
+        components = [(group, 1.0 / len(strata)) for group in means]
+    variance = denominator = 0.0
+    for values, weight in components:
+        n = len(values)
+        if n < 2:
+            return mean, None, None, None, None
+        m = _mean(values)
+        v = weight**2 * math.fsum((x - m) ** 2 for x in values) / (n * (n - 1))
+        variance += v
+        denominator += v**2 / (n - 1)
+    if variance <= 1e-30 or denominator == 0:
+        return mean, None, None, None, None
+    se = math.sqrt(variance)
+    df = max(1, math.floor(variance**2 / denominator))
+    half = t_crit_975(df) * se
+    return mean, se, mean - half, mean + half, student_two_sided_p(abs(mean) / se, df)
+
+
+def cluster_stats(cluster_vals: Sequence[float]) -> Estimate:
+    """Moyenne, erreur-type, bornes à 95 % et p bilatéral sur grappes indépendantes."""
+    return stratified_estimate([[cluster_vals]])
 
 
 def benjamini_hochberg(p_values: Sequence[float]) -> list[float]:

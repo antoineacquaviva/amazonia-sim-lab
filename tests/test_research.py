@@ -1,13 +1,17 @@
 """Cas reproductibles de la révision 36d6d931, sans dépendance de simulation."""
 
+from collections import Counter
 from dataclasses import replace
 from unittest.mock import patch
 
 import pytest
 
 from bots import make_agent
+from bots.panel import MixedTeamAgent
 from campaigns import metrics_s3 as s3
 from campaigns import metrics_s4 as s4
+from campaigns import runner_s5 as s5
+from campaigns.comparisons import paired_effects
 from engine import ALL_197_CIRCLES, GameConfig, GameScenario, GameState, core
 
 
@@ -93,7 +97,6 @@ def test_s4_reveals_only_after_die_choice() -> None:
     assert all(kept in dice for _, kept, dice in observed)
 
 
-@pytest.mark.xfail(strict=True, reason="Lot 3, variance non estimable")
 def test_single_pair_has_no_inference() -> None:
     assert s3._paired_n_stratified_delta({4: {21: [4.0]}}) == (
         4.0,
@@ -104,9 +107,6 @@ def test_single_pair_has_no_inference() -> None:
     )
 
 
-@pytest.mark.xfail(
-    strict=True, reason="Lot 3, même pondération pour chaque ventilation"
-)
 def test_weighted_totals_agree_with_breakdowns() -> None:
     sample = s3.simulate_game_sample(
         ALL_197_CIRCLES[0],
@@ -164,3 +164,71 @@ def test_cursor_records_official_victory_before_building(continue_game: bool) ->
         st.potential_repousse_score_at_triomphe
         == expected.potential_repousse_score_at_triomphe
     )
+
+
+@pytest.mark.parametrize("count", [48, 96])
+def test_mixed_teams_balanced_by_size_and_difficulty(count: int) -> None:
+    plan = s5._ladder_plan(count)
+    assert plan == s5._ladder_plan(count)
+    assert len({(c.circle_id, d) for c, d, _ in plan}) == count
+    assert {t for c, _, _ in plan for t in c.active_tiles} == set(s5.ALL_TILE_IDS)
+    for n in range(3, 7):
+        for difficulty in s5.DIFFICULTIES:
+            roles = Counter(
+                p for c, d, p in plan if c.n_players == n and d == difficulty
+            )
+            assert roles == {p: count // 48 for p in s5.UNIVERSAL_ORDER}
+    for c, _, pilot in plan:
+        assert pilot in c.peuples
+    c, _, pilot = next(row for row in plan if row[2] != row[0].peuples[0])
+    for role in ("LEADER", "WEAK_LINK"):
+        team = s5._build_agent_for_tag(f"{role}@{pilot}", 8, c)
+        assert isinstance(team, MixedTeamAgent)
+        assert set(team._by_peuple) == {pilot}
+
+
+def test_paired_inference_and_seed_guard() -> None:
+    x = s3.simulate_game_sample(
+        ALL_197_CIRCLES[0],
+        "NORMAL",
+        lambda seed: make_agent("B3_ATTENTIF", bot_seed=seed),
+        scenario_seed=100000,
+        bot_seed=200000,
+    )
+    left = [replace(x, rep_idx=i, scenario_seed=i) for i in range(3)]
+    right = [
+        replace(row, t7_score_pct=row.t7_score_pct + 2 * i)
+        for i, row in enumerate(left)
+    ]
+    effects = paired_effects(left, right[::-1])
+    assert effects["n_pairs"] == 3
+    assert effects["t7_score_pt"]["mean"] == 2.0
+    assert effects["t7_score_pt"]["se"] == pytest.approx(1.1547)
+    assert effects["triomphe_pt"]["p_value"] is None
+    assert paired_effects(left[:1], right[:1])["t7_score_pt"]["ci95_low"] is None
+    with pytest.raises(ValueError):
+        paired_effects(left, [replace(row, bot_seed=42) for row in right])
+    with pytest.raises(ValueError):
+        paired_effects(left, [*right, right[-1]])
+    with pytest.raises(ValueError):
+        paired_effects(left, right[:-1])
+
+
+def test_fdr_excludes_unestimable_tiles() -> None:
+    x = s3.simulate_game_sample(
+        ALL_197_CIRCLES[0],
+        "NORMAL",
+        lambda seed: make_agent("B3_ATTENTIF", bot_seed=seed),
+        scenario_seed=1,
+        bot_seed=2,
+    )
+    a, b = ALL_197_CIRCLES[0].active_tiles[:2]
+    base = {(x.circle_id, i): replace(x, rep_idx=i, scenario_seed=i) for i in (0, 1, 2)}
+    neutral = {
+        (a, cid, i): replace(y, t7_score_pct=40.0 + i) for (cid, i), y in base.items()
+    }
+    neutral[(b, x.circle_id, 0)] = replace(base[x.circle_id, 0], t7_score_pct=38.0)
+    out = s3.aggregate_tile_portraits(base, neutral, {}, {})
+    assert out[b]["delta_text_q_fdr"] is out[b]["delta_text_vs_neutral_ci95"] is None
+    assert out[b]["delta_text_eb_pt"] is None
+    assert out[a]["delta_text_p_raw"] == out[a]["delta_text_q_fdr"] is not None
