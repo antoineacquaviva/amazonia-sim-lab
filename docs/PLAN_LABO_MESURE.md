@@ -103,6 +103,18 @@ Un relecteur sans lien avec l'écriture du lot a trouvé cinq défauts important
 - Le « repère » affiché sous un verdict `INDETERMINE` est le nombre de paires qui détecterait un écart égal au seuil quatre fois sur cinq. C'est une aide pour dimensionner un tir, pas une promesse.
 - Les premières tables jouées sont les mêmes d'une graine à l'autre : seuls les tirages changent.
 
+## Tir à la demande (ajout au lot 2, 23 déc. 2026)
+
+But : qu'un agent puisse lancer lui-même une mesure longue depuis une conversation, sans la VM de l'auteur.
+
+| Fichier | Rôle |
+| --- | --- |
+| `.github/workflows/tir.yml` | Joue une commande du labo sous PyPy 3.11 sur une machine de GitHub, puis verse `tirs/resultat.txt` et `tirs/resultat.json` sur la branche du tir. |
+| `scripts/tir.py` | `demander NOM -- commande` pousse une branche `tir/NOM` avec la demande ; `lire NOM` affiche le constat ; `executer` est la partie jouée par GitHub. |
+| `tests/test_tir_a_la_demande.py` | Demandes refusées, exécution, aller-retour complet par une branche sur un dépôt de test. |
+
+Garde-fous : un tir ne joue que `comparer`, `tuile` ou `examen` ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
+
 ## Lot 3 — état des lieux tuile par tuile (en cours)
 
 Première pièce du lot 3 : `uv run python scripts/labo.py examen`. Pour chaque tuile, le jeu normal est comparé au même jeu où son pouvoir est éteint, sur les tables qui la contiennent, avec un nombre de paires fixe. La commande dit si le bot bâtit la tuile, à quel tour, combien de fois son pouvoir se déclenche, quelle part des parties il change et ce qu'il vaut en arbres.

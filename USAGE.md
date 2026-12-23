@@ -28,6 +28,13 @@ uv run python scripts/labo.py examen --bots B3_ATTENTIF
 `examen` passe les 30 tuiles en revue : part des parties où le bot la bâtit, et valeur de son pouvoir (38 s pour B3 ; B4 sur la VM).
 Sur la VM (PyPy), le plafond se lève avec `--vm` : `pypy3 scripts/labo.py comparer --variante forbid_infiltrer=true --robuste --vm --budget-s 1800 --max-paires 3072 --workers 8`.
 
+Sans la VM, un **tir à la demande** fait jouer la commande par GitHub Actions sous PyPy (dépôt public : gratuit, 4 cœurs, 5 h 50 au plus). Le tir vit sur une branche `tir/NOM`, où le résultat est versé :
+```bash
+uv run python scripts/tir.py demander examen-b4 -- examen --bots B4_EXPERT --paires 96 --budget-s 3000
+uv run python scripts/tir.py lire examen-b4
+```
+Le même tir se lance à la main depuis l'onglet Actions de GitHub (« Tir à la demande », bouton « Run workflow »).
+
 `--robuste` rejoue la question avec deux familles de bots et trois valeurs d'une fin anticipée. Méthode complète et lecture des verdicts : `.claude/skills/labo-amazonia/SKILL.md`.
 
 ## 4. Campagne pré-v1.0 `v1.0-rc5` — Dossiers S3/S4/S5 (`scripts/run_campagne_v1_0_rc1.py`)

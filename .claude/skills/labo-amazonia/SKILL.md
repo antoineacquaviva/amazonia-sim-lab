@@ -50,10 +50,27 @@ Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur 
 
 ## Budget de calcul et de jetons
 
-- Une commande locale est plafonnée à 180 s (`--budget-s`, 120 par défaut ; le premier regard de 24 paires par cellule est toujours joué, soit environ 35 s pour `--robuste`). Au-delà, prépare la commande avec `--vm` et demande à l'auteur de la lancer sur `amazonia-vm`. Ne lance jamais `--agile` ni `--full` hors de la VM.
+- Une commande locale est plafonnée à 180 s (`--budget-s`, 120 par défaut ; le premier regard de 24 paires par cellule est toujours joué, soit environ 35 s pour `--robuste`). Au-delà, lance un tir à la demande (ci-dessous). Ne lance jamais `--agile` ni `--full` hors de la VM `amazonia-vm` : ces campagnes complètes restent à la main de l'auteur.
 - Lis le constat texte. N'affiche pas `--json` et n'ouvre pas les fichiers de `data/` ou `.tmp_runs/` ; `--sortie fichier.json` garde la trace complète sans la lire.
 - Une question, une commande. Si le constat est `INDETERMINE`, il donne un repère : le nombre de paires qui détecterait un écart égal au seuil quatre fois sur cinq. Décide alors entre accepter l'incertitude et passer à la VM, plutôt que de relancer à l'aveugle.
 - Débits par cœur : B3 environ 55 parties par seconde, B4 2,4, B5 environ 1.
+
+## Tir à la demande, pour les mesures longues
+
+GitHub joue la commande sous PyPy (4 cœurs, gratuit sur ce dépôt public, 5 h 50 au plus) et verse le résultat sur une branche `tir/NOM`. Il faut un accès en écriture au dépôt.
+
+```bash
+# Demander : NOM en minuscules, chiffres et tirets ; après « -- », une commande du labo sans --vm, --json ni --sortie
+uv run python scripts/tir.py demander examen-b4 -- examen --bots B4_EXPERT --paires 96 --budget-s 3000
+
+# Lire : le constat texte s'il est versé, sinon « pas encore de résultat » (code 3)
+uv run python scripts/tir.py lire examen-b4
+```
+
+- Donne au tir un `--budget-s` à la mesure de la question : c'est lui qui borne la durée.
+- Le tir part du commit courant : valide et pousse ton travail d'abord si la mesure en dépend.
+- N'attends pas en boucle serrée : relis après quelques minutes, ou dis à l'auteur que le tir est parti et donne-lui le nom.
+- Un tir par question. Les branches `tir/*` peuvent être supprimées une fois le constat consigné.
 
 ## Lire le constat
 

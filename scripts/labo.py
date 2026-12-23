@@ -144,7 +144,7 @@ def _run_examen(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Labo de mesure : écart apparié entre deux variantes, avec intervalle et verdict."
     )
@@ -179,8 +179,11 @@ def main(argv: list[str] | None = None) -> int:
     p_exam.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
+    return parser
 
-    args = parser.parse_args(argv)
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
     if args.commande == "options":
         for key, default in config_defaults().items():
             print(f"{key} = {json.dumps(default, ensure_ascii=False)}")
