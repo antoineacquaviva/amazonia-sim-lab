@@ -459,6 +459,23 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
 # --- Étape 2 — Pose des Défenseurs (2 vagues simultanées muettes) & Révélation ---
 
 
+def wave1_tile_allowed(state: GameState, tid: str, on_frontier: bool) -> bool:
+    """Droit de pose hors capacité. Un Rêve actif est commun à toute la table."""
+    ts = state.tiles[tid]
+    td = CATALOG_30_TILES[tid]
+    if td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF:
+        return True
+    return on_frontier and (
+        (not state.config.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE)
+        or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
+        or (
+            ts.status == STATUS_EN_REPOUSSE
+            and not ts.repousse_epuisee
+            and td.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+        )
+    )
+
+
 def list_legal_wave_actions(
     state: GameState, seat: int, *, wave: int
 ) -> tuple[Action, ...]:
@@ -479,21 +496,8 @@ def list_legal_wave_actions(
         # 2) Tuiles autorisées (frontières adjacentes + tout Rêve ACTIF) dans l'ordre canonique
         own_set = set(cfg.own_frontier_tiles(seat))
         for tid in cfg.active_tiles:
-            ts = state.tiles[tid]
             td = CATALOG_30_TILES[tid]
-            if tid in own_set:
-                allowed = (
-                    (not cfg.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE)
-                    or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
-                    or (
-                        ts.status == STATUS_EN_REPOUSSE
-                        and not ts.repousse_epuisee
-                        and td.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
-                    )
-                )
-            else:
-                allowed = td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF
-            if allowed and state.tile_free_places(tid) >= 1:
+            if wave1_tile_allowed(state, tid, tid in own_set) and state.tile_free_places(tid) >= 1:
                 actions.append(("TUILE", tid, False))
                 if (
                     peuple == PEUPLE_HUMAINS

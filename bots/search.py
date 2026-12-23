@@ -50,6 +50,7 @@ from engine.core import (
     run_step4b_assaut,
     run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
+    wave1_tile_allowed,
 )
 from engine.regles import check_triomphe_outcome
 from engine.rng import (
@@ -743,7 +744,6 @@ class SearchReferenceAgent:
 
         # 2) Poses sur tuiles éligibles (exactement les règles de list_legal_wave_actions)
         own_set = set(cfg.own_frontier_tiles(seat)) if not use_full_w2 else set()
-        own_set_w1 = set(cfg.own_frontier_tiles(seat)) if wave == 1 else set()
         n_other_w2 = sum(1 for s_i in range(n) if s_i != seat and sim.hands[s_i] >= 1)
         quorum = n // 2 + 1
         total_sanc = sum(
@@ -773,36 +773,11 @@ class SearchReferenceAgent:
             fam = td.famille
             if is_extra_mini and st_t == STATUS_EN_REPOUSSE:
                 continue
-            if (
-                wave == 1
-                and cfg.build_wave2_only
-                and st_t == STATUS_A_CONSTRUIRE
-            ):
+            if wave == 1 and not wave1_tile_allowed(sim, tid, tid in own_set):
                 continue
-            if wave == 1 and st_t == STATUS_EN_REPOUSSE and tid not in own_set_w1:
+            fp = sim.tile_free_places(tid)
+            if fp < 1:
                 continue
-            if not use_full_w2:
-                if tid in own_set:
-                    allowed = (
-                        st_t == STATUS_A_CONSTRUIRE
-                        or (td.is_voluntary_gardien and st_t == STATUS_ACTIF)
-                        or (
-                            st_t == STATUS_EN_REPOUSSE
-                            and not ts.repousse_epuisee
-                            and fam in (FAMILLE_GARDIEN, FAMILLE_NID)
-                        )
-                    )
-                else:
-                    allowed = fam == FAMILLE_REVE and st_t == STATUS_ACTIF
-                if not allowed:
-                    continue
-                fp = sim.tile_free_places(tid)
-                if fp < 1:
-                    continue
-            else:
-                if not sim.is_tile_eligible_for_defender(tid):
-                    continue
-                fp = sim.tile_free_places(tid)
 
             is_neut = cfg.is_tile_neutralized(tid)
             sc_t = 8.0
