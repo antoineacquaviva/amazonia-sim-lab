@@ -162,6 +162,7 @@ class GameSample:
     turn_snapshots: tuple[tuple[float, ...], ...] = ()
     official_exhausted_sanctuaries: int = 0
     t7_exhausted_sanctuaries: int = 0
+    automatic_roots: int = 0
 
 
 def extract_game_sample(
@@ -308,6 +309,7 @@ def extract_game_sample(
         orphan_build_pawns=m_t7.orphan_build_pawns,
         w2_revision_rounds=m_t7.w2_revision_rounds,
         w2_revised_moves=m_t7.w2_revised_moves,
+        automatic_roots=m_t7.automatic_roots,
         accalmie_counts=(
             int(ac.get("PASSER", 0)),
             int(ac.get("ENRACINER", 0)),

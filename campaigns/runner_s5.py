@@ -652,6 +652,7 @@ def _summarize_samples_pair(samples: Sequence[GameSample]) -> dict[str, Any]:
         ),
         "w2_revision_rounds_per_game": _r4(sum(s.w2_revision_rounds for s in samples) / n),
         "w2_revised_moves_per_game": _r4(sum(s.w2_revised_moves for s in samples) / n),
+        "automatic_roots_per_game": _r4(sum(s.automatic_roots for s in samples) / n),
         "accalmie_shares_pct": {
             nm: _r4(
                 100.0

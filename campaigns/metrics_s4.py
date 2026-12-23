@@ -32,11 +32,10 @@ from engine.core import (
     Action,
     Agent,
     apply_concertation_choice,
+    finish_wave2,
     init_concertation_stepper,
-    list_legal_wave_actions,
     play_game,
     query_concertation_decision,
-    resolve_wave_simultaneous,
     run_step1_ecoute,
     run_step2_pose_et_revelation,
     run_step3_constructions,
@@ -44,11 +43,11 @@ from engine.core import (
     run_step4b_assaut,
     run_step5a_accalmie,
     run_step5b_menage_ou_decompte,
+    run_wave2_and_reveal,
 )
 from engine.regles import compute_final_scoring
-from engine.rng import PIECE_KIND_MACHINE, BagPiece, GameScenario
+from engine.rng import BagPiece, GameScenario
 from engine.state import (
-    STATUS_EN_REPOUSSE,
     GameConfig,
     GameState,
     PlayerObservation,
@@ -212,6 +211,85 @@ def _dedup_accalmie_choices(choices: Sequence[Action]) -> list[Action]:
     return out
 
 
+class _WaveTrace:
+    """Observations légales des premières intentions, puis vue exacte au choix du dé."""
+
+    def __init__(self, inner: Agent, force: tuple[int, int, Action] | None = None) -> None:
+        self.inner = inner
+        self.force = force
+        self.calls: dict[int, dict[int, tuple[PlayerObservation, tuple[Action, ...], Action]]] = {1: {}, 2: {}}
+        self.die: PlayerObservation | None = None
+        self.choose_option = inner.choose_option
+        self.choose_order = inner.choose_order
+        self.choose_accalmie_action = inner.choose_accalmie_action
+
+    def choose_wave_action(
+        self, obs: PlayerObservation, legal_actions: tuple[Action, ...], *, wave: int
+    ) -> Action:
+        seat = obs.observer_seat
+        if self.force is not None and self.force[:2] == (wave, seat):
+            action = self.force[2]
+            self.force = None  # Les mini-poses et confirmations restent libres.
+        else:
+            action = self.inner.choose_wave_action(obs, legal_actions, wave=wave)
+        self.calls[wave].setdefault(seat, (obs, legal_actions, action))
+        return action
+
+    def choose_wave2_lock(
+        self, obs: PlayerObservation, chosen_action: Action, legal_actions: tuple[Action, ...]
+    ) -> bool:
+        lock = getattr(self.inner, "choose_wave2_lock", None)
+        return True if lock is None else lock(obs, chosen_action, legal_actions)
+
+    def choose_oiseaux_die(
+        self, obs: PlayerObservation, piece: BagPiece, dice: tuple[int, int]
+    ) -> int:
+        self.die = obs
+        return self.inner.choose_oiseaux_die(obs, piece, dice)
+
+
+def _score_wave_options(
+    obs: PlayerObservation,
+    choices: Sequence[Any],
+    partner: Agent,
+    *,
+    die: bool,
+    n_worlds: int,
+    seed: int,
+) -> tuple[str, float, float, float]:
+    worlds = sample_belief_worlds(obs, n_worlds=n_worlds, bot_seed=seed, partner_reasoning=1)
+    total = sum(weight for _, weight in worlds)
+    full: dict[Any, float] = {}
+    near: dict[Any, float] = {}
+    for action in choices:
+        vf = vm = 0.0
+        for world, weight in worlds:
+            sim = world.clone_fast()
+            if die:
+                # Les Oiseaux voient les intentions finales, avant leur résolution.
+                draw = sim.seat_draws[obs.observer_seat]
+                draw.kept_die = draw.dice[action]
+                draw.discarded_die = draw.dice[1 - action]
+                finish_wave2(sim, dict(obs.tentative_wave2))
+            else:
+                trial = _WaveTrace(partner, (obs.wave, obs.observer_seat, action))
+                if obs.wave == 1:
+                    run_step2_pose_et_revelation(sim, trial)
+                else:
+                    run_wave2_and_reveal(sim, trial)
+                if trial.force is not None:
+                    raise RuntimeError("Intention alternative non appliquée")
+            run_step3_constructions(sim, partner)
+            run_step4a_engagement(sim, partner)
+            run_step4b_assaut(sim)
+            run_step5a_accalmie(sim, partner)
+            ef, em = _eval_open_state_pair(sim)
+            vf += weight * ef
+            vm += weight * em
+        full[action], near[action] = vf / total, vm / total
+    return classify_decision_flavor(full, near)
+
+
 def run_decision_flavor_probe(
     circles: Sequence[CircleSpec],
     *,
@@ -254,185 +332,27 @@ def run_decision_flavor_probe(
 
             while st.result is None and sampled_this_game < samples_per_game_cap:
                 run_step1_ecoute(st, sc)
-                cfg = st.config
-                n = cfg.n_players
-                st.etape = "2_POSE"
-                st.wave1_available = [st.hands[s] >= 1 for s in range(n)]
-                st.wave2_available = [st.hands[s] >= 2 for s in range(n)]
-
-                # 2.V1
-                st.wave = 1
-                w1_seats = [s for s in cfg.universal_seats if st.wave1_available[s]]
-                if w1_seats and sampled_this_game < samples_per_game_cap:
-                    seat = w1_seats[st.tour % len(w1_seats)]
-                    leg = list_legal_wave_actions(st, seat, wave=1)
-                    if len(leg) >= 2:
-                        obs = st.make_observation(seat)
-                        cands = search_helper._preselect_wave_candidates(obs, leg, wave=1)
-                        if len(cands) >= 2:
-                            worlds = sample_belief_worlds(
-                                obs, n_worlds=n_worlds, bot_seed=base_seed + g_idx, partner_reasoning=1
-                            )
-                            tot_a = sum(wt for _, wt in worlds) or 1.0
-                            qf: dict[Action, float] = {}
-                            qm: dict[Action, float] = {}
-                            for act in cands:
-                                vf = vm = 0.0
-                                for w, alpha in worlds:
-                                    sim = w.clone_fast()
-                                    subs = {seat: act}
-                                    for os_i in cfg.universal_seats:
-                                        if os_i != seat and sim.hands[os_i] >= 1:
-                                            subs[os_i] = search_helper._fast_partner_wave_action(sim, os_i, wave=1)
-                                    resolve_wave_simultaneous(sim, subs, wave=1)
-                                    sim.wave = 0
-                                    from engine.core import _reveal_and_apply_toucan
-
-                                    _reveal_and_apply_toucan(sim)
-                                    run_step3_constructions(sim, fast_ag)
-                                    run_step4a_engagement(sim, fast_ag)
-                                    run_step4b_assaut(sim)
-                                    ef, em = _eval_open_state_pair(sim)
-                                    vf += (alpha / tot_a) * ef
-                                    vm += (alpha / tot_a) * em
-                                qf[act] = vf
-                                qm[act] = vm
-                            cls, sp, d12, reg = classify_decision_flavor(qf, qm)
-                            _record_flavor(by_stage["2.V1"], cls, sp, d12, reg)
-                            sampled_this_game += 1
-                # Jouer Vague 1 normalement (y compris éventuelle Mini-Tuile supplémentaire)
-                w1_obs = st.make_observations_for_seats(w1_seats)
-                w1_subs = {
-                    s: ag.choose_wave_action(w1_obs[s], list_legal_wave_actions(st, s, wave=1), wave=1)
-                    for s in w1_seats
-                }
-                extra_sub_w1: tuple[str, int, Action] | None = None
-                for tid_l in cfg.active_tiles:
-                    ts_l = st.tiles[tid_l]
-                    if ts_l.lent_mini_to_seat is not None and ts_l.lent_mini_in_hand:
-                        h_s = ts_l.lent_mini_to_seat
-                        leg_ex = tuple(
-                            a
-                            for a in list_legal_wave_actions(st, h_s, wave=1)
-                            if not (
-                                a[0] == "TUILE"
-                                and st.tiles[str(a[1])].status == STATUS_EN_REPOUSSE
-                            )
+                trace = _WaveTrace(ag)
+                run_step2_pose_et_revelation(st, trace)
+                for wave in (1, 2):
+                    calls = list(trace.calls[wave].values())
+                    if not calls or sampled_this_game >= samples_per_game_cap:
+                        continue
+                    obs, legal, _ = calls[st.tour % len(calls)]
+                    cands = search_helper._preselect_wave_candidates(obs, legal, wave=wave)
+                    if len(cands) >= 2:
+                        scores = _score_wave_options(
+                            obs, cands, fast_ag, die=False, n_worlds=n_worlds, seed=base_seed + g_idx
                         )
-                        prev_a = w1_subs.get(h_s)
-                        if prev_a is not None:
-                            if prev_a[0] == "FORET" and bool(prev_a[3]):
-                                leg_ex = tuple(a for a in leg_ex if not (a[0] == "FORET" and bool(a[3])))
-                            elif prev_a[0] == "TUILE" and bool(prev_a[2]):
-                                leg_ex = tuple(a for a in leg_ex if not (a[0] == "TUILE" and bool(a[2])))
-                        if leg_ex:
-                            extra_sub_w1 = (
-                                tid_l,
-                                h_s,
-                                ag.choose_wave_action(st.make_observation(h_s), leg_ex, wave=1),
-                            )
-                        break
-                resolve_wave_simultaneous(st, w1_subs, wave=1, extra_mini_submission=extra_sub_w1)
-
-                # 2.V2
-                st.wave = 2
-                w2_seats = [s for s in cfg.universal_seats if st.wave2_available[s]]
-                if w2_seats and sampled_this_game < samples_per_game_cap:
-                    seat = w2_seats[st.tour % len(w2_seats)]
-                    leg2 = list_legal_wave_actions(st, seat, wave=2)
-                    if len(leg2) >= 2:
-                        obs2 = st.make_observation(seat)
-                        cands2 = search_helper._preselect_wave_candidates(obs2, leg2, wave=2)
-                        if len(cands2) >= 2:
-                            worlds2 = sample_belief_worlds(
-                                obs2, n_worlds=n_worlds, bot_seed=base_seed + g_idx, partner_reasoning=1
-                            )
-                            tot_a2 = sum(wt for _, wt in worlds2) or 1.0
-                            qf2: dict[Action, float] = {}
-                            qm2: dict[Action, float] = {}
-                            for act in cands2:
-                                vf = vm = 0.0
-                                for w, alpha in worlds2:
-                                    sim = w.clone_fast()
-                                    subs = {seat: act}
-                                    for os_i in cfg.universal_seats:
-                                        if os_i != seat and sim.hands[os_i] >= 1:
-                                            subs[os_i] = search_helper._fast_partner_wave_action(sim, os_i, wave=2)
-                                    resolve_wave_simultaneous(sim, subs, wave=2)
-                                    sim.wave = 0
-                                    from engine.core import _reveal_and_apply_toucan
-
-                                    _reveal_and_apply_toucan(sim)
-                                    run_step3_constructions(sim, fast_ag)
-                                    run_step4a_engagement(sim, fast_ag)
-                                    run_step4b_assaut(sim)
-                                    ef, em = _eval_open_state_pair(sim)
-                                    vf += (alpha / tot_a2) * ef
-                                    vm += (alpha / tot_a2) * em
-                                qf2[act] = vf
-                                qm2[act] = vm
-                            cls, sp, d12, reg = classify_decision_flavor(qf2, qm2)
-                            _record_flavor(by_stage["2.V2"], cls, sp, d12, reg)
-                            sampled_this_game += 1
-                # Jouer Vague 2 + dé Oiseaux normalement
-                so = cfg.seat_of("OISEAUX")
-                w2_all_obs = list(w2_seats)
-                need_o = False
-                if so is not None:
-                    sd_o = st.seat_draws[so]
-                    if (
-                        sd_o.drawn_piece is not None
-                        and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
-                        and len(sd_o.dice) == 2
-                    ):
-                        need_o = True
-                        if so not in w2_all_obs:
-                            w2_all_obs.append(so)
-                obs_map2 = st.make_observations_for_seats(w2_all_obs)
-                w2_subs = {
-                    s: ag.choose_wave_action(obs_map2[s], list_legal_wave_actions(st, s, wave=2), wave=2)
-                    for s in w2_seats
-                }
-                if need_o and so is not None:
-                    sd_o = st.seat_draws[so]
-                    assert sd_o.drawn_piece is not None
-                    if sd_o.dice[0] != sd_o.dice[1] and sampled_this_game < samples_per_game_cap:
-                        worlds_o = sample_belief_worlds(
-                            obs_map2[so], n_worlds=min(2, n_worlds), bot_seed=base_seed + g_idx, partner_reasoning=1
-                        )
-                        tot_ao = sum(wt for _, wt in worlds_o) or 1.0
-                        qfo: dict[int, float] = {}
-                        qmo: dict[int, float] = {}
-                        for idx_d in (0, 1):
-                            vf = vm = 0.0
-                            for w, alpha in worlds_o:
-                                sim = w.clone_fast()
-                                sim_o = sim.seat_draws[so]
-                                sim_o.kept_die = sd_o.dice[idx_d]
-                                sim_o.discarded_die = sd_o.dice[1 - idx_d]
-                                sim.wave = 0
-                                from engine.core import _reveal_and_apply_toucan
-
-                                _reveal_and_apply_toucan(sim)
-                                run_step3_constructions(sim, fast_ag)
-                                run_step4a_engagement(sim, fast_ag)
-                                run_step4b_assaut(sim)
-                                ef, em = _eval_open_state_pair(sim)
-                                vf += (alpha / tot_ao) * ef
-                                vm += (alpha / tot_ao) * em
-                            qfo[idx_d] = vf
-                            qmo[idx_d] = vm
-                        cls, sp, d12, reg = classify_decision_flavor(qfo, qmo)
-                        _record_flavor(by_stage["2.DE_OISEAUX"], cls, sp, d12, reg)
+                        _record_flavor(by_stage[f"2.V{wave}"], *scores)
                         sampled_this_game += 1
-                    pick_i = ag.choose_oiseaux_die(obs_map2[so], sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1]))
-                    sd_o.kept_die = sd_o.dice[pick_i]
-                    sd_o.discarded_die = sd_o.dice[1 - pick_i]
-                resolve_wave_simultaneous(st, w2_subs, wave=2)
-                st.wave = 0
-                from engine.core import _reveal_and_apply_toucan
-
-                _reveal_and_apply_toucan(st)
+                die_obs = trace.die
+                if die_obs and len(set(die_obs.own_dice)) == 2 and sampled_this_game < samples_per_game_cap:
+                    scores = _score_wave_options(
+                        die_obs, (0, 1), fast_ag, die=True, n_worlds=min(2, n_worlds), seed=base_seed + g_idx
+                    )
+                    _record_flavor(by_stage["2.DE_OISEAUX"], *scores)
+                    sampled_this_game += 1
 
                 # Étapes 3, 4.A et 5.A via stepper
                 st.etape = "3_CONSTRUCTIONS"
@@ -458,20 +378,16 @@ def run_decision_flavor_probe(
                         for ch_ev in choices_eval:
                             sim = st.clone_fast()
                             nxt = apply_concertation_choice(sim, ch_ev)
-                            for _ in range(16):
-                                if nxt is None or (
-                                    st.etape not in ("5A_ACCALMIE", "5B_MENAGE")
-                                    and sim.etape in ("5A_ACCALMIE", "5B_MENAGE")
-                                ):
-                                    break
-                                pick = (
-                                    nxt.order_items
-                                    if nxt.callback_kind == "ORDER"
-                                    else nxt.choices[0]
-                                )
+                            # Le curseur gère lui-même l’Assaut et la clôture 5.A.
+                            while nxt is not None:
+                                view = sim.make_observation(nxt.seat)
+                                if nxt.callback_kind == "ORDER":
+                                    pick: Any = fast_ag.choose_order(view, nxt.context, nxt.order_items)
+                                elif nxt.callback_kind == "OPTION":
+                                    pick = fast_ag.choose_option(view, nxt.context, nxt.tile_id, nxt.choices)
+                                else:
+                                    pick = fast_ag.choose_accalmie_action(view, nxt.choices)
                                 nxt = apply_concertation_choice(sim, pick)
-                            if sim.etape not in ("5A_ACCALMIE", "5B_MENAGE"):
-                                run_step4b_assaut(sim)
                             ef, em = _eval_open_state_pair(sim)
                             qf_d[ch_ev] = ef
                             qm_d[ch_ev] = em
@@ -490,11 +406,8 @@ def run_decision_flavor_probe(
                         chosen = ag.choose_accalmie_action(obs_d, dec.choices)
                     dec = apply_concertation_choice(st, chosen)
 
-                res_5a = st.triomphe_snapshot
-                if res_5a is None:
+                if st.result is None:
                     run_step5b_menage_ou_decompte(st)
-                else:
-                    break
 
     by_stage_out = {s: _finalize_flavor_bucket(b) for s, b in by_stage.items()}
     by_tile_out: dict[str, Any] = {}
@@ -996,104 +909,43 @@ def run_silence_anatomy_probe(
         if run_step5b_menage_ou_decompte(st) is not None:
             continue
         run_step1_ecoute(st, sc)
-        cfg = st.config
-        st.wave = 1
-        w1_subs: dict[int, Action] = {}
-        for s in cfg.universal_seats:
-            if st.hands[s] >= 1:
-                leg1 = list_legal_wave_actions(st, s, wave=1)
-                obs1 = st.make_observation(s)
-                a1 = ag_b3.choose_wave_action(obs1, leg1, wave=1)
-                w1_subs[s] = a1
-                # Empreinte silencieuse W1 pour chaque tuile active non neutralisée
-                if len(leg1) >= 2:
-                    for tid in cfg.active_tiles:
-                        obs1_n = dataclass_replace(
-                            obs1,
-                            tiles=tuple(
-                                dataclass_replace(t, is_neutralized=True) if t.tile_id == tid else t
-                                for t in obs1.tiles
-                            ),
-                        )
-                        a1_n = ag_b3.choose_wave_action(obs1_n, leg1, wave=1)
-                        tile_w1_tot[tid] += 1
-                        if a1_n != a1:
-                            tile_w1_chg[tid] += 1
-        extra_sub_sil: tuple[str, int, Action] | None = None
-        for tid_l in cfg.active_tiles:
-            ts_l = st.tiles[tid_l]
-            if ts_l.lent_mini_to_seat is not None and ts_l.lent_mini_in_hand:
-                h_s = ts_l.lent_mini_to_seat
-                leg_ex = tuple(
-                    a
-                    for a in list_legal_wave_actions(st, h_s, wave=1)
-                    if not (
-                        a[0] == "TUILE"
-                        and st.tiles[str(a[1])].status == STATUS_EN_REPOUSSE
-                    )
-                )
-                prev_a = w1_subs.get(h_s)
-                if prev_a is not None:
-                    if prev_a[0] == "FORET" and bool(prev_a[3]):
-                        leg_ex = tuple(a for a in leg_ex if not (a[0] == "FORET" and bool(a[3])))
-                    elif prev_a[0] == "TUILE" and bool(prev_a[2]):
-                        leg_ex = tuple(a for a in leg_ex if not (a[0] == "TUILE" and bool(a[2])))
-                if leg_ex:
-                    extra_sub_sil = (
-                        tid_l,
-                        h_s,
-                        ag_b3.choose_wave_action(st.make_observation(h_s), leg_ex, wave=1),
-                    )
-                break
-        resolve_wave_simultaneous(st, w1_subs, wave=1, extra_mini_submission=extra_sub_sil)
+        trace = _WaveTrace(ag_b3)
+        actual: list[GameState] = []
 
-        st.wave = 2
-        w2_seats = [s for s in cfg.universal_seats if st.hands[s] >= 1]
-        if w2_seats:
-            obs2_map = st.make_observations_for_seats(w2_seats)
-            w2_subs = {
-                s: ag_b3.choose_wave_action(obs2_map[s], list_legal_wave_actions(st, s, wave=2), wave=2)
-                for s in w2_seats
-            }
-            seat0 = w2_seats[0]
-            obs0 = obs2_map[seat0]
-            brier_p0.append(
-                brier_score(
-                    predict_machine_column_probs(obs0, partner_reasoning=0, n_worlds=nw_brier, seed=base_seed + i),
-                    st,
+        def capture(label: str, state: GameState, target: list[GameState] = actual) -> None:
+            if label == "2.V2":
+                target.append(state.clone_fast())
+
+        run_step2_pose_et_revelation(st, trace, invariant_hook=capture)
+        for wave, totals, changes in (
+            (1, tile_w1_tot, tile_w1_chg), (2, tile_w2_tot, tile_w2_chg)
+        ):
+            for obs, legal, act in trace.calls[wave].values():
+                if len(legal) < 2:
+                    continue
+                for tid in obs.config.active_tiles:
+                    neutral = dataclass_replace(
+                        obs, tiles=tuple(
+                            dataclass_replace(t, is_neutralized=True) if t.tile_id == tid else t
+                            for t in obs.tiles
+                        ),
+                    )
+                    alt = ag_b3.choose_wave_action(neutral, legal, wave=wave)
+                    totals[tid] += 1
+                    changes[tid] += int(alt != act)
+
+        # Prédictions sur les vues gelées, notation avec le vrai dé avant le Toucan.
+        tentative = tuple((seat, call[2]) for seat, call in trace.calls[2].items())
+        for obs, _, _ in trace.calls[2].values():
+            for view, level, bucket in (
+                (obs, 0, brier_p0),
+                (obs, 1, brier_p1),
+                (dataclass_replace(obs, tentative_wave2=tentative), 1, brier_tent),
+            ):
+                probs = predict_machine_column_probs(
+                    view, partner_reasoning=level, n_worlds=nw_brier, seed=base_seed + i
                 )
-            )
-            brier_p1.append(
-                brier_score(
-                    predict_machine_column_probs(obs0, partner_reasoning=1, n_worlds=nw_brier, seed=base_seed + i),
-                    st,
-                )
-            )
-            tent_tup = tuple((s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs)
-            obs0_tent = dataclass_replace(obs0, tentative_wave2=tent_tup)
-            brier_tent.append(
-                brier_score(
-                    predict_machine_column_probs(obs0_tent, partner_reasoning=1, n_worlds=nw_brier, seed=base_seed + i),
-                    st,
-                )
-            )
-            for s in w2_seats:
-                leg2 = list_legal_wave_actions(st, s, wave=2)
-                if len(leg2) >= 2:
-                    obs2 = obs2_map[s]
-                    a2 = w2_subs[s]
-                    for tid in cfg.active_tiles:
-                        obs2_n = dataclass_replace(
-                            obs2,
-                            tiles=tuple(
-                                dataclass_replace(t, is_neutralized=True) if t.tile_id == tid else t
-                                for t in obs2.tiles
-                            ),
-                        )
-                        a2_n = ag_b3.choose_wave_action(obs2_n, leg2, wave=2)
-                        tile_w2_tot[tid] += 1
-                        if a2_n != a2:
-                            tile_w2_chg[tid] += 1
+                bucket.append(brier_score(probs, actual[0]))
 
     # 3) Bilan collisions / replis / Tambour / orphelins sur baseline_samples
     nb = float(len(baseline_samples)) if baseline_samples else 1.0

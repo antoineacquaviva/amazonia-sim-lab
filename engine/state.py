@@ -547,6 +547,7 @@ class GameMetrics:
     orphan_build_pawns: int = 0
     w2_revision_rounds: int = 0
     w2_revised_moves: int = 0
+    automatic_roots: int = 0
     accalmie_counts: dict[str, int] = field(
         default_factory=lambda: {
             "PASSER": 0,
@@ -624,6 +625,7 @@ class GameMetrics:
             orphan_build_pawns=self.orphan_build_pawns,
             w2_revision_rounds=self.w2_revision_rounds,
             w2_revised_moves=self.w2_revised_moves,
+            automatic_roots=self.automatic_roots,
             accalmie_counts=dict(self.accalmie_counts),
             bga_pauses_by_tile=dict(self.bga_pauses_by_tile),
             tile_first_invest_turn=dict(self.tile_first_invest_turn),
@@ -779,6 +781,7 @@ class PlayerObservation:
     tentative_wave2: tuple[tuple[int, Any], ...] = ()
     own_extra_wave1_pawn: bool = False
     wave2_locked_seats: tuple[int, ...] = ()
+    wave2_rights: tuple[bool, ...] = ()
 
     def tile(self, tile_id: str) -> TileObs:
         for t in self.tiles:
@@ -1259,6 +1262,7 @@ class GameState:
                 own_dice=sd_own.dice,
                 own_wave1_playable=w1_avail[observer_seat],
                 own_wave2_playable=w2_avail[observer_seat],
+                wave2_rights=tuple(w2_avail) if etape == "2_POSE" else (),
                 public_history=history_tup,
                 post_triomphe=post_triomphe,
                 concertation_cursor=cursor,

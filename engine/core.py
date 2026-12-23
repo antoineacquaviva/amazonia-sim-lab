@@ -692,6 +692,8 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
     if so is not None:
         sd_o = state.seat_draws[so]
         if sd_o.drawn_piece is not None and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE:
+            if sd_o.kept_die == 0 or sd_o.kept_die not in sd_o.dice:
+                raise ValueError("Révélation sans dé des Oiseaux valide")
             oiseaux_drew_machine = True
             oiseaux_disc_die = sd_o.discarded_die
 
@@ -858,7 +860,6 @@ def run_step2_pose_et_revelation(
     """Exécute l'Étape 2 complète (Vague 1, Vague 2 + choix dé Oiseaux, Révélation)."""
     cfg = state.config
     n = cfg.n_players
-    track_m = not state._fast_sim and cfg.track_metrics
     state.etape = "2_POSE"
 
     # Allocation figée à l'entrée de l'Étape 2 (zéro rattrapage V1 -> V2)
@@ -943,6 +944,18 @@ def run_step2_pose_et_revelation(
     )
     _assert_invariants(state, invariant_hook, "2.V1")
 
+    run_wave2_and_reveal(state, agent, invariant_hook=invariant_hook)
+
+
+def run_wave2_and_reveal(
+    state: GameState,
+    agent: Agent,
+    *,
+    invariant_hook: Callable[[str, GameState], None] | None = None,
+) -> None:
+    """Reprise après la première vague, en conservant les droits initiaux."""
+    cfg = state.config
+    track_m = not state._fast_sim and cfg.track_metrics
     # --- Vague 2 muette simultanée (+ au plus 1 passe de confirmation + choix secret dé Oiseaux) ---
     state.wave = 2
     w2_active_seats = [
@@ -1053,6 +1066,18 @@ def run_step2_pose_et_revelation(
         sd_o.kept_die = sd_o.dice[idx]
         sd_o.discarded_die = sd_o.dice[1 - idx]
 
+    finish_wave2(state, w2_final_subs, invariant_hook=invariant_hook)
+
+
+def finish_wave2(
+    state: GameState,
+    w2_final_subs: dict[int, Action],
+    *,
+    invariant_hook: Callable[[str, GameState], None] | None = None,
+) -> None:
+    """Résoudre les intentions gelées une fois le dé des Oiseaux choisi."""
+    cfg = state.config
+    track_m = not state._fast_sim and cfg.track_metrics
     resolve_wave_simultaneous(state, w2_final_subs, wave=2)
     if track_m:
         m = state.metrics
@@ -1584,7 +1609,9 @@ def list_accalmie_actions(state: GameState, seat: int) -> tuple[Action, ...]:
     return tuple(actions)
 
 
-def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
+def apply_accalmie_action(
+    state: GameState, seat: int, act: Action, *, automatic: bool = False
+) -> None:
     track_m = not state._fast_sim and state.config.track_metrics
     kind = str(act[0])
     if kind == "PASSER":
@@ -1604,7 +1631,9 @@ def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
             state.rayons[int(rs)].parcel(int(rang)).defenseurs.remove(seat)
             _return_pawn_from_loc(state, seat, ("FORET", int(rs), int(rang)))
         enraciner_tuile(state, str(tid))
-        if track_m:
+        if track_m and automatic:
+            state.metrics.automatic_roots += 1
+        elif track_m:
             ac = state.metrics.accalmie_counts
             ac["ENRACINER"] = ac.get("ENRACINER", 0) + 1
         return
@@ -1862,13 +1891,25 @@ def _auto_enraciner_end_of_tour7(state: GameState) -> None:
                         if enr_act is not None:
                             break
                 if enr_act is not None:
-                    apply_accalmie_action(state, seat, enr_act)
+                    apply_accalmie_action(state, seat, enr_act, automatic=True)
                     state.add_phys_op(4, 1)
                     did_any = True
                     if state.total_souches() <= compute_final_scoring(state).symboles:
                         return
         if not did_any:
             return
+
+
+def finish_accalmie(
+    state: GameState,
+    *,
+    invariant_hook: Callable[[str, GameState], None] | None = None,
+) -> GameResult | None:
+    """Point de passage commun avant la construction tardive ou le décompte."""
+    if all(state.col_sombre):
+        _auto_enraciner_end_of_tour7(state)
+    _assert_invariants(state, invariant_hook, "5A")
+    return _finalize_5a_triomphe(state)
 
 
 def run_step5a_accalmie(
@@ -1911,11 +1952,8 @@ def run_step5a_accalmie(
 
     if had_choice:
         state.add_bga_simul_pause(4, 1)
-    if all(state.col_sombre):
-        _auto_enraciner_end_of_tour7(state)
     state.concertation_cursor = None
-    _assert_invariants(state, invariant_hook, "5A")
-    tri_res = _finalize_5a_triomphe(state)
+    tri_res = finish_accalmie(state, invariant_hook=invariant_hook)
     if tri_res is not None:
         if track_m:
             state.metrics.turn_snapshots.append(
@@ -3823,6 +3861,10 @@ def _advance_stepper(
         if ph == "5A_SEAT":
             state.etape = "5A_ACCALMIE"
             if cur.idx >= cfg.n_players:
+                # Le parcours segmenté clôt lui-même 5.A après sa dernière pause.
+                if auto_run_4b and finish_accalmie(state) is not None:
+                    state.concertation_cursor = ConcertationCursor(phase="5A_DONE")
+                    return None
                 if cfg.build_end_of_turn and not all(state.col_sombre):
                     state.concertation_cursor = ConcertationCursor(
                         phase="5B_BUILD_GOV", idx=0

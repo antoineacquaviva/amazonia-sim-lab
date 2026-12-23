@@ -30,7 +30,6 @@ def _last_accalmie() -> GameState:
     raise AssertionError("Tour 7 manquant")
 
 
-@pytest.mark.xfail(strict=True, reason="Lot 2, clôture automatique du curseur")
 def test_cursor_matches_standard_at_t7() -> None:
     base = _last_accalmie()
     for action, score in [
@@ -59,10 +58,19 @@ def test_cursor_matches_standard_at_t7() -> None:
         assert core.run_step5b_menage_ou_decompte(replay) == expected
         assert replay.tiles == standard.tiles
         assert replay.hands == standard.hands
+        assert (
+            replay.metrics.automatic_roots
+            == standard.metrics.automatic_roots
+            == int(action == ("PASSER",))
+        )
+        assert (
+            sum(replay.metrics.accalmie_counts.values())
+            - sum(base.metrics.accalmie_counts.values())
+            == 5
+        )
         assert not core.audit_invariants(replay)
 
 
-@pytest.mark.xfail(strict=True, reason="Lot 2, dé requis dans les mondes alternatifs")
 def test_s4_reveals_only_after_die_choice() -> None:
     observed = []
     original = core._reveal_and_apply_toucan
@@ -130,4 +138,29 @@ def test_weighted_totals_agree_with_breakdowns() -> None:
         report["strict_trees_saved_65_pct"]["mean"]
         == report["success_curve"]["strict_trees_saved_x_pct"]["65"]
         == 50.0
+    )
+
+
+@pytest.mark.parametrize("continue_game", [False, True])
+def test_cursor_records_official_victory_before_building(continue_game: bool) -> None:
+    st = GameState(
+        GameConfig(peuples=("M", "R", "H"), continue_after_triomphe=continue_game)
+    )
+    for seat, tid in enumerate(("#01", "#02")):
+        st.tiles[tid].status = core.STATUS_EN_REPOUSSE
+        st.tiles[tid].occupants = [seat]
+        st.hands[seat] -= 1
+    st.tour = 2
+    expected = st.clone()
+    core.run_step5a_accalmie(expected, make_agent("B3_ATTENTIF", bot_seed=1))
+    core.init_concertation_stepper(st, "5A_ACCALMIE")
+    decision = core.query_concertation_decision(st)
+    while decision:
+        decision = core.apply_concertation_choice(st, ("PASSER",))
+    assert st.triomphe_snapshot == expected.triomphe_snapshot is not None
+    assert st.result == expected.result
+    assert (st.result is None) == continue_game
+    assert (
+        st.potential_repousse_score_at_triomphe
+        == expected.potential_repousse_score_at_triomphe
     )

@@ -40,6 +40,7 @@ from engine.core import (
     _reveal_and_apply_toucan,
     apply_accalmie_action,
     apply_concertation_choice,
+    finish_accalmie,
     init_concertation_stepper,
     query_concertation_decision,
     reconstruct_open_state,
@@ -438,6 +439,8 @@ class SearchReferenceAgent:
                         sanc_dispo += 1
                         cur_syms += 2
                     break
+        if finish_accalmie(sim) is not None:
+            return self._eval(sim)
         if (
             cfg.build_end_of_turn
             and not all(sim.col_sombre)
@@ -896,7 +899,7 @@ class SearchReferenceAgent:
 
     def _next_turn_projection(self, state_5a: GameState) -> float:
         """Projection rapide d'1 tour après 5.A pour arbitrer maintien actif vs Enracinement."""
-        if self.n_next_scenarios <= 0 or state_5a.tour >= 7:
+        if self.n_next_scenarios <= 0 or state_5a.tour >= 7 or state_5a.result is not None:
             return self._eval(state_5a)
         if (
             state_5a.triomphe_snapshot is None
@@ -1684,7 +1687,7 @@ class SearchReferenceAgent:
                     and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
                     and len(sd_o.dice) == 2
                 )
-            active_w2 = [s for s in cfg.universal_seats if sim.hands[s] >= 1]
+            active_w2 = [s for s in cfg.universal_seats if sim.hands[s] >= 1 and sim.wave2_available[s]]
             if active_w2 or need_o:
                 w2_sig: tuple[Any, ...] | None = None
                 cached_w2: tuple[dict[int, Action], int | None] | None = None
@@ -1774,7 +1777,7 @@ class SearchReferenceAgent:
             cfg = w.config
             so = cfg.seat_of(PEUPLE_OISEAUX) if wave == 2 else None
             need_o = False
-            if so is not None and so != observer_seat:
+            if so is not None:
                 sd_o = w.seat_draws[so]
                 need_o = (
                     sd_o.drawn_piece is not None
@@ -1805,7 +1808,7 @@ class SearchReferenceAgent:
                 base_subs = {
                     s: self._fast_partner_wave_action(w, s, wave=wave)
                     for s in cfg.universal_seats
-                    if s != observer_seat and w.hands[s] >= 1
+                    if s != observer_seat and w.hands[s] >= 1 and (wave == 1 or w.wave2_available[s])
                 }
             o_idx: int | None = None
             if need_o and so is not None:
