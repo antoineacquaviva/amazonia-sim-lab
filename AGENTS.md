@@ -13,6 +13,7 @@
 4. **État courant & commande VM :** `STATUS.md`.
 5. **Ce que joue réellement le moteur :** `docs/REGLES_RC5_MOTEUR.md` (fiche descriptive tirée du code, validée par l'auteur le 23 déc. 2026 ; elle liste les écarts avec le livret scellé et les 17 décisions de l'auteur). Toute modification d'une règle dans `engine/` met cette fiche à jour dans le même commit.
 6. **Chantier « labo de mesure » :** `docs/PLAN_LABO_MESURE.md` (lots, état d'avancement, défauts connus).
+7. **Comparer deux branches du simulateur :** `docs/BANC_COMMUN.md` (mêmes mesures, mêmes parties, sur toute branche).
 
 ## 2. Architecture en 3 niveaux & État actif du Cœur (`v1.0-rc5`)
 
@@ -43,7 +44,7 @@ Tous les garde-fous ci-dessous sont vérifiés automatiquement par `verify_lot.p
 
 1. **Rôle de l'agent codeur = uniquement le « Comment » :** les décisions de game design (*Quoi & Pourquoi*) sont intégralement tranchées en amont avec l'auteur. Implémente exactement la spécification demandée sans inventer de règles ni de variantes non demandées.
 2. **Zéro campagne massive en local / sandbox :** ne lance **jamais** `--agile` ni `--full` hors de la VM externe `amazonia-vm` (PyPy 3.11). En local, utilise uniquement `--smoke` (`< 5 s`, sortie dans `.tmp_runs/`).
-3. **Labo de mesure (`scripts/labo.py`) :** c'est l'outil pour tester une hypothèse de conception. En local, son budget est plafonné à **180 s** par commande (`--budget-s`, 120 s par défaut ; le premier regard de 24 paires par cellule est toujours joué) ; au-delà, la commande se lance sur la VM avec `--vm`, ou en **tir à la demande** sur GitHub Actions sous PyPy (`scripts/tir.py demander NOM -- <commande du labo>`, puis `scripts/tir.py lire NOM`). Un tir à la demande ne joue que les commandes du labo (`comparer`, `tuile`, `examen`, `epreuve`) ; les campagnes `--agile` et `--full` restent réservées à la VM. Lis son constat texte (quelques lignes), jamais son JSON complet. Méthode : `docs/METHODE_LABO.md`.
+3. **Labo de mesure (`scripts/labo.py`) :** c'est l'outil pour tester une hypothèse de conception. En local, son budget est plafonné à **180 s** par commande (`--budget-s`, 120 s par défaut ; le premier regard de 24 paires par cellule est toujours joué) ; au-delà, la commande se lance sur la VM avec `--vm`, ou en **tir à la demande** sur GitHub Actions sous PyPy (`scripts/tir.py demander NOM -- <commande du labo>`, puis `scripts/tir.py lire NOM`). Un tir à la demande ne joue que les commandes du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`) ; les campagnes `--agile` et `--full` restent réservées à la VM. Lis son constat texte (quelques lignes), jamais son JSON complet. Méthode : `docs/METHODE_LABO.md`.
 4. **Interdiction de lecture inutile :** ne lis jamais en entier les gros fichiers JSON de résultats générés sous `data/` ou `.tmp_runs/` dans la fenêtre de contexte ; inspecte uniquement le script Python qui les génère ou les 30 premières lignes.
 
 | Mission demandée | Fichiers à lire en priorité | Fichiers à IGNORER systématiquement |

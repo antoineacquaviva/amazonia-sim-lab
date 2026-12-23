@@ -14,6 +14,9 @@ Par défaut, les positions sont produites par le bot témoin bâtisseur, qui ne 
 du panel : elles sont identiques sur toute branche qui joue le même jeu, mais peu réalistes.
 `positions_par` permet de les faire produire par un bot du panel, pour des positions plus proches
 de vraies parties ; elles dépendent alors de ce bot.
+
+Ce module fait partie du banc commun : il ne dépend que du moteur, des bots, de
+`campaigns/banc_commun.py` et de `campaigns/temoins.py`.
 """
 
 from __future__ import annotations
@@ -25,13 +28,10 @@ from collections.abc import Sequence
 from typing import Any
 
 from bots import AGENT_KINDS, make_agent
-from campaigns.labo import pair_table, table_pools
-from campaigns.metrics_s3 import extract_game_sample
-from campaigns.runner_s5 import _git_head_sha
-from campaigns.stats import compute_engine_bots_sha256, t_crit_two_sided
+from campaigns.banc_commun import commit_courant, departs, empreinte_du_code, moyenne_ic
 from campaigns.temoins import BatisseurAleatoire
 from engine import GameConfig, GameScenario, GameState
-from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
+from engine.assises import ALL_197_CIRCLES, CircleSpec
 from engine.catalog import ALL_TILE_IDS, CATALOG_30_TILES
 from engine.core import (
     Action,
@@ -112,7 +112,8 @@ def _finir_la_partie(state: GameState, scenario: GameScenario, agent: Agent) -> 
     while state.result is None:
         run_step1_ecoute(state, scenario)
         _finir_le_tour(state, scenario, agent)
-    return extract_game_sample(state, 0, 0).t7_score_final
+    assert state.result is not None
+    return state.result.score_final
 
 
 def _cible(action: Action) -> str:
@@ -236,16 +237,6 @@ def _position(task: _Task) -> list[dict[str, Any]]:
     return out
 
 
-def _moyenne_ic(values: Sequence[float]) -> dict[str, Any]:
-    n = len(values)
-    mean = sum(values) / float(n)
-    if n < 2:
-        return {"moyenne": round(mean, 3), "ic95": None}
-    var = sum((v - mean) ** 2 for v in values) / float(n - 1)
-    half = t_crit_two_sided(n - 1, 0.05) * (var / float(n)) ** 0.5
-    return {"moyenne": round(mean, 3), "ic95": [round(mean - half, 3), round(mean + half, 3)]}
-
-
 def verdict_de_pose(n: int, stat: dict[str, Any], part_meilleure_pct: float) -> str:
     """Classe une tuile d'après son avantage moyen sur la meilleure autre pose."""
     if n < MIN_CAS_PAR_TUILE or stat["ic95"] is None:
@@ -283,22 +274,20 @@ def epreuve_premiere_pose(
         raise ValueError("Il faut un candidat, une position, et un nombre pair de mondes (4 au moins)")
     if not tours or any(t < 2 or t > 7 for t in tours):
         raise ValueError("Tours de l'épreuve : de 2 à 7")
-    pools = [
-        pool
-        for pool in ([c for c in p if not tuiles or set(tuiles) & set(c.active_tiles)] for p in table_pools())
-        if pool
-    ]
+    starts = departs(tuiles)
+    if not starts:
+        raise ValueError(f"Aucune table ne contient {sorted(tuiles)}")
     t0 = time.perf_counter()
     tasks: list[_Task] = []
     for i in range(positions):
-        circle, diff = pair_table(pools, DIFFICULTIES, i)
+        circle, diff = starts[i % len(starts)]
         tasks.append(
             (
                 circle.circle_id,
                 diff,
                 base_seed + i,
                 base_seed * 31 + i * 7919,
-                tours[(i // len(pools)) % len(tours)],
+                tours[(i // 4) % len(tours)],
                 mondes,
                 max_essais,
                 suite,
@@ -332,7 +321,7 @@ def epreuve_premiere_pose(
             continue
         avantages = [float(it["tuiles"][tid]["avantage"]) for it in cas]
         part = 100.0 * sum(float(it["tuiles"][tid]["meilleure"]) for it in cas) / float(len(cas))
-        stat = _moyenne_ic(avantages)
+        stat = moyenne_ic(avantages)
         ligne: dict[str, Any] = {
             "tuile": tid,
             "nom": CATALOG_30_TILES[tid].name,
@@ -351,7 +340,7 @@ def epreuve_premiere_pose(
     for kind in candidats:
         if items:
             regrets = [float(it["choix"][kind]["regret"]) for it in items]
-            par_bot[kind] = {"n_cas": len(items), "regret_arbres": _moyenne_ic(regrets)}
+            par_bot[kind] = {"n_cas": len(items), "regret_arbres": moyenne_ic(regrets)}
     return {
         "schema": SCHEMA,
         "sens": (
@@ -367,8 +356,8 @@ def epreuve_premiere_pose(
         "tuiles": par_tuile,
         "bots": par_bot,
         "tracabilite": {
-            "commit": _git_head_sha(),
-            "engine_bots_sha256": compute_engine_bots_sha256()[:16],
+            "commit": commit_courant(),
+            "empreinte_moteur_et_bots": empreinte_du_code(),
             "python": f"{platform.python_implementation()} {platform.python_version()}",
             "workers": n_workers,
             "graine": base_seed,

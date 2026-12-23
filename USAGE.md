@@ -37,6 +37,13 @@ Sans terminal, le même tir se lance depuis le site de GitHub en créant le fich
 
 `--robuste` rejoue la question avec deux familles de bots et trois valeurs d'une fin anticipée. Méthode complète et lecture des verdicts : `docs/METHODE_LABO.md`.
 
+### Banc commun aux branches
+Mêmes mesures et mêmes parties sur n'importe quelle branche, pour comparer deux versions des bots (`docs/BANC_COMMUN.md`) :
+```bash
+python3 scripts/banc.py tirer --taille essai
+python3 scripts/banc.py comparer banc_A.json banc_B.json
+```
+
 ## 4. Campagne pré-v1.0 `v1.0-rc5` — Dossiers S3/S4/S5 (`scripts/run_campagne_v1_0_rc1.py`)
 En Sandbox (fumée rapide `< 5 s`, sortie isolée sous `.tmp_runs/s5_smoke/digest_v1_0_rc5_pre_v1_smoke.json`) :
 ```bash

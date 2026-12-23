@@ -195,6 +195,16 @@ Ce que ce tir établit, et ce qu'il n'établit pas :
 - Les positions du bot témoin sont inhabituelles, et B4 y répond hors de son équipe. Le regret de B3 et de B4 doit être remesuré sur des positions de vraies parties (`--positions-par`) avant de conclure sur les bots.
 - B1, B2 et B3 choisissent la même première pose dans tous les cas observés : l'échelle de niveaux ne les distingue pas sur cette décision.
 
+## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
+
+Le grand tir de campagne est un pré-tir : chaque branche fait le sien avant la fusion, et la comparaison des deux guide celui qui fusionne. Les mesures du lot 4 peuvent donc venir après la fusion.
+
+Les deux branches ayant réécrit la campagne chacune à sa façon, leurs rapports ne se comparent pas ligne à ligne. `scripts/banc.py` fournit le socle commun : cinq fichiers qui ne dépendent que du moteur et des bots, à lancer tels quels sur chaque branche (mode d'emploi : `docs/BANC_COMMUN.md`). Un test vérifie que ces fichiers n'importent aucun module de campagne.
+
+Vérifié le 23 déc. : le banc tourne sans modification sur `feat/simulation-research` (commit `8613e70`), dans une copie jetable. À la taille `essai` (24 parties par niveau, trop peu pour conclure) : même jeu des deux côtés ; B0, B1 et B2 identiques ; B3 quasi identique ; le B4 de l'autre branche marque 2,0 arbres de plus (de +0,5 à +3,4) et finit plus souvent avant le Tour 7 (50 % contre 29 %).
+
+Avant le pré-tir, il reste ici : corriger les bots, puis une répétition courte sur la VM.
+
 ## Contexte : deux branches, plusieurs IA (23 déc. 2026)
 
 Le simulateur a été écrit avec Antigravity (Gemini). Deux chantiers d'amélioration avancent en parallèle : `labo-mesure` (ce plan) et `feat/simulation-research` (ChatGPT). Antigravity fusionnera les deux dans `main` en gardant le meilleur de chacun, pour que plusieurs IA puissent se servir du simulateur.

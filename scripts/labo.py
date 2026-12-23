@@ -201,6 +201,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_epr.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
     p_epr.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_banc = subs.add_parser(
+        "banc", help="Banc commun aux branches (voir scripts/banc.py) : échelle, tuiles bâties, épreuve, témoins."
+    )
+    p_banc.add_argument("--taille", default="court", choices=("essai", "court", "complet"))
+    p_banc.add_argument("--etiquette", default="", help="Nom de la version mesurée (défaut : le commit).")
+    p_banc.add_argument("--workers", type=int, default=2)
+    p_banc.add_argument("--graine", type=int, default=20261223)
+    p_banc.add_argument("--vm", action="store_true", help="Autorise les tailles court et complet (VM ou tir à la demande).")
+    p_banc.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_banc.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
     return parser
 
@@ -227,6 +238,21 @@ def _run_epreuve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_banc(args: argparse.Namespace) -> int:
+    if args.taille != "essai" and not args.vm:
+        print(
+            f"Banc de taille {args.taille} refusé hors VM : il dépasse {BUDGET_LOCAL_MAX_S:.0f} s. "
+            "Lance-le en tir à la demande, ou ajoute --vm sur la VM de campagne.",
+            file=sys.stderr,
+        )
+        return 2
+    from campaigns.banc_commun import rendre, tirer
+
+    result = tirer(taille=args.taille, workers=args.workers, graine=args.graine, etiquette=args.etiquette)
+    _emit(args, result, rendre(result))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.commande == "options":
@@ -238,6 +264,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_examen(args)
         if args.commande == "epreuve":
             return _run_epreuve(args)
+        if args.commande == "banc":
+            return _run_banc(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())
