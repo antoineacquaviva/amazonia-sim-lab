@@ -161,6 +161,21 @@ Lecture, à prendre comme un état des bots et non comme un verdict sur les tuil
 
 Cet état des lieux ne remplace pas les tests de compétence de la note (des situations dont la meilleure réponse est connue). Il dit où les écrire d'abord : les Gardiens.
 
+## Contexte : deux branches, plusieurs IA (23 déc. 2026)
+
+Le simulateur a été écrit avec Antigravity (Gemini). Deux chantiers d'amélioration avancent en parallèle : `labo-mesure` (ce plan) et `feat/simulation-research` (ChatGPT). Antigravity fusionnera les deux dans `main` en gardant le meilleur de chacun, pour que plusieurs IA puissent se servir du simulateur.
+
+Relevé fait le 23 déc. sur `feat/simulation-research` (commit `8613e70`), sans rien y modifier :
+
+- **Même jeu des deux côtés.** Les 591 parties témoins de la famille « moteur » de `labo-mesure`, rejouées sur le moteur de l'autre branche, sont identiques. Les deux branches ont corrigé de la même façon l'accès aux Rêves actifs en 1re vague (décision 15).
+- **Bots différents.** 8 des 55 parties témoins de la famille « bots » diffèrent (B4, H1, un style) : l'autre branche a modifié la recherche des bots.
+- **Dix fichiers modifiés des deux côtés :** `AGENTS.md`, `USAGE.md`, `bots/search.py`, `campaigns/metrics_s3.py`, `campaigns/metrics_s4.py`, `campaigns/runner_s5.py`, `campaigns/stats.py`, `engine/core.py`, `engine/state.py`, `tests/test_s3_s4_s5_campaigns.py`. L'autre branche réécrit largement `metrics_s3.py` et `metrics_s4.py`.
+- **Même besoin, deux outils.** L'autre branche a son propre outil d'essais appariés (`campaigns/study.py`) ; ici c'est `campaigns/labo.py`. La fusion devra choisir ou réunir.
+
+Conduite retenue ici jusqu'à la fusion : ajouter dans des fichiers neufs plutôt que réécrire les fichiers partagés, et garder les parties témoins comme arbitre (une branche qui les rejoue à l'identique joue le même jeu).
+
+**Décision de l'auteur (23 déc.) :** aucune variante de règle hors réglages chiffrés n'est ajoutée au labo pour l'instant ; les dégâts restent ceux du moteur actuel.
+
 ## Ce que les décisions de l'auteur changent pour la suite
 
 - **Décision 15 (défaut, corrigé).** Tout Rêve actif est accessible en 1re vague. La correction a touché `list_legal_wave_actions` et la copie de cette règle dans `bots/search.py`. Elle a changé 309 témoins « moteur » sur 591 et 25 témoins « bots » sur 55.
