@@ -195,6 +195,26 @@ Ce que ce tir établit, et ce qu'il n'établit pas :
 - Les positions du bot témoin sont inhabituelles, et B4 y répond hors de son équipe. Le regret de B3 et de B4 doit être remesuré sur des positions de vraies parties (`--positions-par`) avant de conclure sur les bots.
 - B1, B2 et B3 choisissent la même première pose dans tous les cas observés : l'échelle de niveaux ne les distingue pas sur cette décision.
 
+### Deux tirs sur des positions de vraies parties (23 déc. 2026)
+
+Positions jouées par B4, pour corriger la réserve du premier tir.
+
+| Tir | Suite jouée par | Cas | Regret du hasard | Regret de B3 | Regret de B4 |
+| --- | --- | --- | --- | --- | --- |
+| `tir/epreuve-pose-1` (positions du témoin) | B3 | 879 | 0,37 | 0,38 | 0,26 |
+| `tir/epreuve-pose-2-positions-b4` | B3 | 812 | 0,31 (0,26 à 0,36) | 0,33 (0,27 à 0,38) | 0,12 (0,08 à 0,16) |
+| `tir/epreuve-pose-3-suite-b4` | B4 | 283 | 0,14 (0,06 à 0,22) | 0,10 (0,02 à 0,18) | 0,10 (0,03 à 0,18) |
+
+Ce que ces tirs établissent :
+
+- **La première pose de B3 ne vaut pas mieux que le hasard**, y compris sur des positions de vraies parties (0,33 contre 0,31 arbre de regret).
+- **L'enjeu de la première pose dépend de ce qui la suit.** Avec des partenaires qui jouent comme B3, une pose au hasard coûte 0,3 arbre. Avec des partenaires qui jouent comme B4, elle ne coûte plus que 0,14 arbre : la suite rattrape presque tout.
+- **L'écart entre B3 et B4 ne vient donc pas de la première pose.** B4 marque environ 9 arbres de plus que B3 par partie ; la première pose n'en explique qu'une petite part. Le reste se joue dans la seconde pose (construction comprise) et à l'Accalmie, que l'épreuve ne juge pas encore.
+- **Les Gardiens, sur des positions réalistes.** Aucun n'est « souvent la meilleure pose ». Le Jaguar et l'Iguane le sont dans 37 à 50 % des cas, sans avantage établi. Le Tapir reste une mauvaise pose (−0,44 arbre, de −0,74 à −0,15). Les bonnes poses du premier tir (Jaguar, Matamata, Boto) tenaient en partie aux positions du bot témoin.
+- **Le Rêve de l'Activiste** est souvent la meilleure première pose (+0,46 arbre avec B3 pour partenaire).
+
+Conséquence pour la correction des bots : étendre d'abord l'épreuve à la seconde pose et à l'Accalmie, pour savoir où sont les arbres perdus, puis corriger là où l'enjeu est le plus fort.
+
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
 Le grand tir de campagne est un pré-tir : chaque branche fait le sien avant la fusion, et la comparaison des deux guide celui qui fusionne. Les mesures du lot 4 peuvent donc venir après la fusion.
