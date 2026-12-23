@@ -327,8 +327,49 @@ def build_parser() -> argparse.ArgumentParser:
     p_ca.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
     p_ca.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_pt = subs.add_parser(
+        "pretir",
+        help="Pré-tir : la campagne d'origine et toutes les mesures du labo, en un seul rapport (voir scripts/pre_tir.py).",
+    )
+    p_pt.add_argument("--taille", default="smoke", choices=("smoke", "agile", "full"), help="smoke partout ; agile et full sur la VM.")
+    p_pt.add_argument("--etapes", default="", help="Étapes à jouer, séparées par des virgules (défaut : toutes).")
+    p_pt.add_argument("--etiquette", default="", help="Nom de la version mesurée (défaut : le commit).")
+    p_pt.add_argument("--workers", type=int, default=2)
+    p_pt.add_argument("--vm", action="store_true", help="Autorise les tailles agile et full (VM, ou tir à la demande pour agile).")
+    p_pt.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
+    p_pt.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
+
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
     return parser
+
+
+def _avancement(ligne: str) -> None:
+    """Écrit sur la vraie sortie d'erreur : l'avancement se lit en direct, hors du constat qu'un tir capture."""
+    flux = sys.__stderr__
+    if flux is not None:
+        print(ligne, file=flux, flush=True)
+
+
+def _run_pretir(args: argparse.Namespace) -> int:
+    if args.taille != "smoke" and not args.vm:
+        print(
+            f"Pré-tir {args.taille} refusé hors VM : il dure de une à plusieurs heures. "
+            "Lance la répétition en tir à la demande, ou ajoute --vm sur la VM de campagne.",
+            file=sys.stderr,
+        )
+        return 2
+    from campaigns.programme import pre_tir, rendre_rapport
+
+    rapport = pre_tir(
+        taille=args.taille,
+        workers=args.workers,
+        etapes=[e.strip() for e in args.etapes.split(",") if e.strip()],
+        etiquette=args.etiquette,
+        journal=_avancement,
+    )
+    rapport.pop("fichiers", None)
+    _emit(args, rapport, rendre_rapport(rapport))
+    return 1 if rapport["echecs"] else 0
 
 
 def _run_causes(args: argparse.Namespace) -> int:
@@ -509,6 +550,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_enjeux(args)
         if args.commande == "causes":
             return _run_causes(args)
+        if args.commande == "pretir":
+            return _run_pretir(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())

@@ -10,7 +10,9 @@ import pytest
 from campaigns.labo import parse_overrides
 from campaigns.programme import ETAPES, NOMS, REGLAGES, SCHEMA, pre_tir
 from engine.state import GameConfig
+from scripts.labo import main as labo_main
 from scripts.pre_tir import main as pre_tir_main
+from scripts.tir import valider_commande
 
 
 def test_les_reglages_du_programme_sont_des_options_que_le_moteur_accepte() -> None:
@@ -62,3 +64,38 @@ def test_etapes_choisies_garde_fous_et_commande(tmp_path: Path, capsys: pytest.C
     sortie = capsys.readouterr().out
     assert "Cause des défaites : finie" in sortie and "Rapport :" in sortie
     assert pre_tir_main(["--smoke", "--etapes", "inconnue"]) == 2
+
+
+def test_une_etape_en_echec_n_arrete_pas_les_autres(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from campaigns import programme
+
+    def casse(taille: str, workers: int) -> tuple[dict[str, object], str]:
+        raise RuntimeError("panne simulée")
+
+    etapes = tuple(programme.Etape(e.nom, e.titre, casse) if e.nom == "chance" else e for e in programme.ETAPES)
+    monkeypatch.setattr(programme, "ETAPES", etapes)
+    rapport = pre_tir(taille="smoke", workers=1, etapes=("chance", "causes"), dossier=tmp_path)
+    assert rapport["echecs"] == ["chance"] and rapport["etapes"]["chance"]["echec"] is True
+    assert "panne simulée" in rapport["etapes"]["chance"]["texte"]
+    assert rapport["etapes"]["causes"]["resultat"] and "echec" not in rapport["etapes"]["causes"]
+    # L'étape en échec n'est pas écrite : une reprise la rejoue, sans rejouer l'autre
+    assert not (tmp_path / "etapes_smoke" / "chance.json").exists() and (tmp_path / "etapes_smoke" / "causes.json").exists()
+    assert "Étapes en échec" in (tmp_path / f"pre_tir_{rapport['etiquette']}_smoke.md").read_text(encoding="utf-8")
+    monkeypatch.undo()
+    lignes: list[str] = []
+    repris = pre_tir(taille="smoke", workers=1, etapes=("chance", "causes"), dossier=tmp_path, reprendre=True, journal=lignes.append)
+    assert repris["echecs"] == [] and repris["etapes"]["chance"]["resultat"]
+    assert sum("en cours" in ligne for ligne in lignes) == 1 and sum("reprise" in ligne for ligne in lignes) == 1
+
+
+def test_la_repetition_se_joue_en_tir_a_la_demande_pas_le_tir_complet(capsys: pytest.CaptureFixture[str]) -> None:
+    assert valider_commande(["pretir", "--taille", "agile", "--etiquette", "labo-mesure"])[0] == "pretir"
+    for complet in (["pretir", "--taille", "full"], ["pretir", "--taille=full"]):
+        with pytest.raises(ValueError, match="accord de l'auteur"):
+            valider_commande(complet)
+    # Par le labo : la plus petite taille partout, les autres seulement avec --vm
+    assert labo_main(["pretir", "--taille", "agile"]) == 2
+    assert "refusé hors VM" in capsys.readouterr().err
+    assert labo_main(["pretir", "--etapes", "causes", "--workers", "1"]) == 0
+    sortie = capsys.readouterr().out
+    assert sortie.startswith("# Pré-tir") and "## Cause des défaites" in sortie

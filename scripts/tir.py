@@ -43,6 +43,7 @@ COMMANDES_PERMISES: tuple[str, ...] = (
     "apport",
     "enjeux",
     "causes",
+    "pretir",
 )
 # Ajoutées par le tir lui-même : la demande ne doit pas les fixer
 OPTIONS_RESERVEES: tuple[str, ...] = ("--vm", "--json", "--sortie")
@@ -65,6 +66,10 @@ def valider_commande(argv: list[str]) -> list[str]:
     reservees = [a for a in argv if a.split("=", 1)[0] in OPTIONS_RESERVEES]
     if reservees:
         raise ValueError(f"Options ajoutées par le tir, à retirer de la demande : {reservees}")
+    if argv[0] == "pretir" and any(a == "full" or a.endswith("=full") for a in argv):
+        raise ValueError(
+            "Le tir complet du pré-tir attend l'accord de l'auteur : seule la répétition (--taille agile) se joue en tir à la demande"
+        )
     with contextlib.redirect_stderr(io.StringIO()) as err:
         try:
             build_parser().parse_args(argv)

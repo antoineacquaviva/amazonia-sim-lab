@@ -58,6 +58,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"[pré-tir:{mode}] {len(rapport['etapes'])} étapes, {tr['secondes_de_jeu']} s de jeu, {tr['workers']} processus")
     for fichier in rapport["fichiers"]:
         print(f"Rapport : {fichier}")
+    if rapport["echecs"]:
+        print(f"Étapes en échec, à rejouer avec --reprendre : {', '.join(rapport['echecs'])}", file=sys.stderr)
+        return 1
     return 0
 
 

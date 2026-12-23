@@ -115,7 +115,7 @@ But : qu'un agent puisse lancer lui-même une mesure longue depuis une conversat
 
 Premier tir réel : `tir/examen-b4-rc5`, 11 520 parties en 548 s sur quatre cœurs sous PyPy 3.11, résultat identique au calcul local sous CPython. Pour le bot expert, c'est un peu plus de deux fois le débit d'une session locale.
 
-Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`, `enjeux`, `causes`) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
+Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`, `enjeux`, `causes`), ou la répétition du pré-tir (`pretir --taille agile`, accord de l'auteur du 23 déc. 2026 ; `--taille full` est refusé) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Le tir complet du pré-tir et les campagnes `--agile` et `--full` restent réservés à la VM.
 
 ## Lot 3 — état des lieux tuile par tuile (en cours)
 
@@ -591,6 +591,8 @@ Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,
 | 11. Épreuve | 800 positions de vraies parties |
 
 - **Trois tailles.** `--smoke` tourne partout en une minute et sert de test ; `--agile` est la répétition ; `--full` le tir. Hors VM, seule `--smoke` est acceptée.
+- **Répétition en tir à la demande.** L'auteur a autorisé le 23 déc. 2026 la répétition sur GitHub Actions : la commande `labo.py pretir --taille agile` joue le même programme, et le rapport Markdown est le constat du tir. Le tir complet y est refusé tant que l'auteur n'a pas décidé où il se joue.
+- **Une étape en échec n'arrête pas les suivantes.** Elle est signalée en tête du rapport, n'est pas écrite sur disque, et se rejoue avec `--reprendre` ; la commande rend alors le code 1.
 - **Sans budget de temps.** Chaque étape joue une taille fixe : le rapport ne dépend ni de la machine ni du nombre de processus.
 - **Reprise.** Chaque étape finie est écrite aussitôt ; `--reprendre` ne rejoue que ce qui manque, pour la même taille et le même code. `--etapes` joue une partie du programme.
 - **Les réglages** sont des options que le moteur a déjà : le programme mesure leur effet et n'en propose aucune (liste dans `campaigns/programme.py`).

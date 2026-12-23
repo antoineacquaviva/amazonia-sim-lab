@@ -40,7 +40,7 @@
    - `scripts/labo.py causes` : cause des défaites. Grand livre des arbres et entonnoir des machines, exacts, comparés entre niveaux ou entre le jeu de base et une variante.
    - `scripts/labo.py chance` : part de la chance. Plan croisé pioches × dés par table ; variance du score à table fixée et son origine, bruit propre au bot, écart entre compositions, écart entre niveaux (probabilité de faire mieux, parties pour le voir).
 
-11. **Pré-tir (branche `labo-mesure`) :** `scripts/pre_tir.py` enchaîne la campagne d'origine et les mesures du labo (11 étapes) et écrit un rapport unique, à trois tailles (`--smoke`, `--agile`, `--full`). Chaque étape finie est écrite aussitôt ; `--reprendre` repart de là.
+11. **Pré-tir (branche `labo-mesure`) :** `scripts/pre_tir.py` enchaîne la campagne d'origine et les mesures du labo (11 étapes) et écrit un rapport unique, à trois tailles (`--smoke`, `--agile`, `--full`). Chaque étape finie est écrite aussitôt ; `--reprendre` repart de là. La répétition (`--agile`) se joue aussi en tir à la demande sur GitHub (`labo.py pretir --taille agile`, accord de l'auteur du 23 déc. 2026) ; le lieu du tir complet reste à décider.
 
 ## Commande de tir sur `amazonia-vm` (PyPy 3.11)
 ```bash

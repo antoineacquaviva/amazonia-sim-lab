@@ -46,6 +46,8 @@ SCHEMA = "pre-tir-v1"
 TAILLES: tuple[str, ...] = ("smoke", "agile", "full")
 ROOT = Path(__file__).resolve().parent.parent
 _SANS_LIMITE = math.inf
+# Ce qu'une étape peut lever sans que le programme s'arrête (une interruption au clavier, elle, l'arrête)
+_PANNES = (ArithmeticError, AssertionError, AttributeError, LookupError, OSError, RuntimeError, TypeError, ValueError)
 
 # Réglages mesurés un par un : (nom, libellé, options de la référence, options de la variante).
 # Ce sont des options que le moteur a déjà ; le programme mesure leur effet, il n'en propose aucune.
@@ -375,6 +377,7 @@ def pre_tir(
     dire = journal if journal is not None else (lambda _ligne: None)
     t0 = time.perf_counter()
     fiches: dict[str, Any] = {}
+    echecs: list[str] = []
     for rang, etape in enumerate(choisies, start=1):
         fichier = etapes_dir / f"{etape.nom}.json"
         fiche: dict[str, Any] | None = None
@@ -386,24 +389,33 @@ def pre_tir(
         if fiche is None:
             dire(f"[{rang}/{len(choisies)}] {etape.titre} : en cours")
             t1 = time.perf_counter()
-            resultat, texte = etape.jouer(taille, max(1, int(workers)))
-            fiche = {
-                "etape": etape.nom,
-                "titre": etape.titre,
-                "taille": taille,
-                "empreinte": empreinte,
-                "secondes": round(time.perf_counter() - t1, 1),
-                "texte": texte,
-                "resultat": resultat,
-            }
-            fichier.write_text(json.dumps(fiche, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
-            dire(f"[{rang}/{len(choisies)}] {etape.titre} : finie en {fiche['secondes']} s")
+            fiche = {"etape": etape.nom, "titre": etape.titre, "taille": taille, "empreinte": empreinte}
+            try:
+                resultat, texte = etape.jouer(taille, max(1, int(workers)))
+            except _PANNES as exc:
+                # Une étape en échec ne doit pas faire perdre les heures de jeu des autres : elle est
+                # consignée, n'est pas écrite sur disque, et sera rejouée à la reprise.
+                fiche.update(
+                    secondes=round(time.perf_counter() - t1, 1),
+                    texte=f"Étape en échec : {type(exc).__name__} : {exc}",
+                    resultat=None,
+                    echec=True,
+                )
+                echecs.append(etape.nom)
+                dire(f"[{rang}/{len(choisies)}] {etape.titre} : ÉCHEC ({type(exc).__name__} : {exc})")
+            else:
+                fiche.update(secondes=round(time.perf_counter() - t1, 1), texte=texte, resultat=resultat)
+                fichier.write_text(
+                    json.dumps(fiche, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+                )
+                dire(f"[{rang}/{len(choisies)}] {etape.titre} : finie en {fiche['secondes']} s")
         fiches[etape.nom] = fiche
     rapport = {
         "schema": SCHEMA,
         "etiquette": nom,
         "taille": taille,
         "etapes": fiches,
+        "echecs": echecs,
         "tracabilite": {
             "commit": _git_head_sha(),
             "engine_bots_sha256": empreinte,
@@ -434,6 +446,8 @@ def rendre_rapport(rapport: dict[str, Any]) -> str:
         "intervalle à 95 %. Mode d'emploi et limites de chaque mesure : `docs/METHODE_LABO.md`."
     )
     lines = [f"# Pré-tir « {rapport['etiquette']} », taille {rapport['taille']}", "", origine, "", lecture, ""]
+    if rapport["echecs"]:
+        lines.extend([f"**Étapes en échec, à rejouer avec `--reprendre` : {', '.join(rapport['echecs'])}.**", ""])
     for fiche in rapport["etapes"].values():
         lines.extend([f"## {fiche['titre']}", "", f"Durée : {fiche['secondes']} s.", "", "```text", fiche["texte"], "```", ""])
     return "\n".join(lines)
