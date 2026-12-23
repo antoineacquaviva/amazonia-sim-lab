@@ -14,7 +14,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux, épreuve de la première pose, bot attentif recalé, bot expert retouché, réglage avec ou sans convention d'appariement. Restent la valeur des positions apprise et la borne « prophète », à décider après le pré-tir |
-| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | En cours : part de la chance et synergies livrées ; restent l'apport de chaque Peuple, l'enjeu des décisions, la cause des défaites |
+| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | En cours : part de la chance, synergies et apport de chaque Peuple livrés ; restent l'enjeu des décisions et la cause des défaites |
 | 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
 
 ## Lot 1 — ce qui a été livré
@@ -115,7 +115,7 @@ But : qu'un agent puisse lancer lui-même une mesure longue depuis une conversat
 
 Premier tir réel : `tir/examen-b4-rc5`, 11 520 parties en 548 s sur quatre cœurs sous PyPy 3.11, résultat identique au calcul local sous CPython. Pour le bot expert, c'est un peu plus de deux fois le débit d'une session locale.
 
-Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
+Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
 
 ## Lot 3 — état des lieux tuile par tuile (en cours)
 
@@ -409,7 +409,61 @@ Part de chance sur l'échelle B2, B3, B4 : 38 % (de 36 à 41) de la variance du 
 
 **Coût.** Un passage sur toutes les tables coûte environ 14 000 parties (288 blocs). Les paires rares ne partagent que 16 tables : pour les connaître à ±0,5 arbre il faut six passages, soit un tir à la demande d'un quart d'heure avec le bot attentif. En local, la commande sert à une paire (`--paire`) ou aux paires d'une tuile (`--tuiles`).
 
-**Premier regard local** (40 blocs, trop peu pour dépister) : la paire Jaguar × Iguane, sortie en tête, est confirmée redondante sur des tirages neufs (−1,9 arbre, de −2,9 à −0,8, 96 blocs), puis mesurée à −0,7 (de −2,0 à +0,6) sur 64 autres blocs : une redondance d'un arbre environ, à préciser. Tous les pouvoirs d'une table valent ensemble 5 arbres environ, alors que retirés un par un ils ne coûtent presque rien : les pouvoirs se remplacent. Résultats du dépistage complet : à consigner ici après le tir `synergies-b3`.
+**Dépistage complet** (tir `synergies-b3` : bot attentif recalé, 1 728 blocs, 91 680 parties sous PyPy, 11 min ; les 435 paires jugées, précision médiane ±0,4 arbre) :
+
+| Paire | Dépistage | Plan 2 × 2 sur tirages neufs (192 blocs) | Verdict |
+| --- | --- | --- | --- |
+| Rêve de l'Activiste × Rêve de la Cheffe | −2,9 arbres | −2,2 (de −2,9 à −1,4) | Redondance |
+| Harpie × Iguane | −2,2 | −1,2 (de −1,9 à −0,5) | Redondance |
+| Iguane × Bivouac | −2,2 | −1,1 (de −1,7 à −0,4) | Redondance |
+| Iguane × Termitière | −1,6 | −1,1 (de −1,8 à −0,3) | Redondance |
+| Tapir × Boto | −1,6 | −0,3 (de −0,9 à +0,3) | Non confirmée |
+| Anaconda × Activiste | −0,6 | −0,3 (de −0,9 à +0,2) | Non confirmée |
+| Boto × Ibijau | +0,9 | +0,4 (de −0,1 à +0,9) | Non confirmée |
+| Téju × Bivouac | +0,5 | +0,2 (de −0,2 à +0,5) | Non confirmée |
+
+Le dépistage établissait 8 redondances et 4 synergies au taux de fausses découvertes de 10 %. Les huit paires les plus fortes ont été rejouées : quatre redondances tiennent, aucune synergie. Restent à rejouer : Termitière × Bivouac (−1,8), Matamata × Activiste (−0,6), Téju × Termitière (+0,4), Boto × Colibri (+0,5).
+
+**Lecture, à vérifier par l'auteur.**
+
+- **Aucune synergie entre deux pouvoirs n'est établie** pour le bot attentif. Les interactions confirmées sont toutes des redondances.
+- **L'Iguane fait double emploi** avec trois tuiles (Harpie, Bivouac, Termitière), d'un arbre environ chaque fois ; un premier regard local l'avait aussi sorti avec le Jaguar. Les deux Rêves de l'Activiste et de la Cheffe se recouvrent de deux arbres.
+- **Les pouvoirs se remplacent.** Tous les pouvoirs d'une table valent ensemble 7,0 arbres (de 6,7 à 7,2). Retirés un par un du jeu complet, ils ne coûtent au total que 2,5 arbres (de 1,8 à 3,2) : quand un pouvoir manque, les pions vont sur un autre. L'écart (−4,4 arbres, de −5,0 à −3,8) est la redondance d'ensemble.
+- **Valeur de chaque pouvoir dans le jeu complet** (même signe et même ordre que l'état des lieux) : Harpie +1,8, Cheffe +1,7, Bivouac +1,6 en tête ; Guêpier −0,6, Tapir −0,9, Termitière −1,1 en queue.
+- **Leçon de méthode.** Entre le dépistage et la seconde mesure, tous les indices retenus ont fondu d'un quart à quatre cinquièmes : la confirmation sur d'autres tirages n'est pas une précaution de forme.
+
+**Limites.** Un seul bot (le bot expert, plus lent et plus bruité, demande un tir de plusieurs heures). Les indices sont des moyennes sur les tables où la paire est présente : une paire peut se renforcer sur une table et se gêner sur une autre.
+
+## Lot 4 — apport de chaque Peuple (23 déc. 2026)
+
+`uv run python scripts/labo.py apport` (module `campaigns/apport.py`, fichier neuf).
+
+**Le plan.** Dans chaque bloc (une table, un tirage), toutes les équipes mixtes sont jouées : chaque Peuple est tenu par le bot fort ou par le bot neutre, soit 8 à 64 parties selon la taille de la table. La valeur de Shapley d'un Peuple est le gain moyen de la table quand ce Peuple passe du jeu neutre au jeu fort, toutes les compositions du reste de l'équipe étant pesées équitablement. Les valeurs d'une table ont pour somme exacte l'écart entre l'équipe toute forte et l'équipe toute neutre. Le « poids » rapporte l'apport d'un Peuple à la part équitable (le gain de la table divisé par le nombre de joueurs).
+
+Le même bloc donne, dans le jeu fort : ce que valent les pouvoirs des tuiles que le Peuple gouverne, et les arbres restés debout sur son rayon.
+
+**Résultats** (bot fort : bot attentif recalé ; trois bots neutres ; CPython ; 288, 192 et 192 blocs, soit 23 000 parties) :
+
+| Peuple | Poids, neutre B1 | Poids, neutre B2 | Poids, neutre B0 (hasard) | Pouvoirs de ses tuiles | Arbres debout sur son rayon |
+| --- | --- | --- | --- | --- | --- |
+| Humains | 2,35 (+7,8 arbres) | 1,44 (+4,3) | 1,84 (+6,8) | +2,0 arbres (de +1,3 à +2,7) | 6,7 sur 11 |
+| Reptiles | 1,00 (+3,2) | 1,11 (+3,2) | 1,13 (+4,1) | +0,3 (non établi) | 7,7 |
+| Insectes | 0,85 (+2,4) | 0,99 (+2,6) | 0,82 (+2,7) | 0 | 5,2 |
+| Entités | 0,65 (+1,9) | 0,97 (+2,6) | 0,64 (+2,1) | +0,3 (non établi) | 6,7 |
+| Oiseaux | 0,61 (+1,8) | 0,77 (+2,1) | 0,73 (+2,5) | +0,4 (non établi) | 5,0 |
+| Mammifères | 0,35 (+1,0) | 0,67 (+1,8) | 0,75 (+2,5) | −0,3 (non établi) | 6,6 |
+
+Gain à partager par table : 13,6 arbres (neutre B1), 12,4 (B2), 15,6 (hasard).
+
+**Lecture, à vérifier par l'auteur.**
+
+- **Le jeu des Humains pèse 1,4 à 2,4 fois sa part**, quel que soit le bot neutre. C'est le seul Peuple nettement au-dessus de sa part, et le seul dont les tuiles gouvernées (les Rêves) valent quelque chose d'établi dans le jeu complet (+2 arbres).
+- **Les Reptiles sont à leur part.** Les Insectes en sont proches.
+- **Mammifères et Oiseaux sont sous leur part** dans les trois mesures (0,35 à 0,77) ; les Entités aussi dans deux mesures sur trois. Leur classement entre eux dépend du bot neutre.
+- **Rayons les plus exposés :** Oiseaux et Insectes gardent 5 arbres sur 11, les Reptiles 7,7.
+- **Jouer bien à deux.** L'indice d'interaction entre deux Peuples change de signe avec le bot neutre (positif avec B1, négatif avec B2 et le hasard) : il mesure surtout ce qu'un bon joueur rattrape des erreurs des autres. Il n'établit pas une coopération propre aux voisins.
+
+**Limites.** L'apport mesure ce que le bot fort fait de mieux que le bot neutre avec chaque Peuple : il dépend des deux bots, d'où les trois colonnes. Il ne sépare pas encore l'accessoire du Peuple (Duel, Pièges, second dé, Tambour, anneaux, Insectes) de ses décisions : le moteur n'a pas de réglage pour retirer un accessoire, et en ajouter un est une décision d'auteur. À refaire avec le bot expert comme bot fort (tir à la demande).
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 

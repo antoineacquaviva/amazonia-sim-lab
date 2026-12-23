@@ -55,6 +55,10 @@ uv run python scripts/labo.py chance --bots B3_ATTENTIF --jeu forbid_infiltrer=t
 # Synergies : deux pouvoirs valent-ils plus, ou moins, ensemble que séparément ?
 uv run python scripts/labo.py synergies --paire "#02,#06"          # une paire, en plan 2 × 2
 uv run python scripts/labo.py synergies --tuiles "#17" --confirmer 2  # toutes les paires d'une tuile
+
+# Apport de chaque Peuple : ce que la table perd quand son siège joue de façon neutre
+uv run python scripts/labo.py apport
+uv run python scripts/labo.py apport --neutre B2_FAMILIAL --jeu forbid_infiltrer=true
 ```
 
 Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur visée, par défaut la moitié du seuil), `--bots`, `--objectifs trois`, `--difficulte NORMAL`, `--joueurs 3,4`, `--max-paires`. Les valeurs sont au format JSON (`true`, `2`, `[1,1,2]`) ; une valeur mal typée est refusée. `--robuste` ne se combine pas avec `--bots` ni `--objectifs`.
@@ -116,6 +120,17 @@ L'indice d'une paire est le score avec les deux pouvoirs, moins chacun seul, plu
 - Sans `--paire`, la commande dépiste : dans chaque bloc (une table, un tirage) elle joue le jeu complet, chaque tuile éteinte, chaque paire éteinte et tous les pouvoirs éteints. Les 435 paires demandent un tir à la demande (`--blocs 1728 --budget-s 3000`, environ 90 000 parties) ; en local, `--tuiles "#17"` limite la mesure aux paires d'une tuile.
 - Le dépistage tient le taux de fausses découvertes à 10 %, puis rejoue les paires les plus fortes sur des tirages neufs (`--confirmer`). Ne retiens que ce que la seconde mesure confirme : les candidats d'un dépistage sont toujours choisis en partie par chance.
 - La ligne « Tous les pouvoirs d'une table » compare ce que valent tous les pouvoirs ensemble et ce qu'ils coûtent retirés un par un. Un écart négatif dit que les pouvoirs se remplacent : quand l'un manque, les pions vont ailleurs.
+
+## Lire le constat de `apport`
+
+Dans chaque bloc, toutes les équipes mixtes sont jouées sur le même tirage : chaque Peuple est tenu par le bot fort (`--fort`, B3 par défaut) ou par le bot neutre (`--neutre`, B1 par défaut).
+
+- **Apport de son jeu** : valeur de Shapley, en arbres. La somme des apports d'une table est exactement l'écart entre l'équipe toute forte et l'équipe toute neutre.
+- **Poids** : 1 = la part équitable (le gain de la table divisé par le nombre de joueurs). Au-dessus, le Peuple porte la table ; nettement en dessous, bien ou mal le jouer change peu.
+- **Pouvoirs de ses tuiles** : jeu complet moins jeu où les tuiles qu'il gouverne sont éteintes, toute l'équipe jouant fort.
+- **Arbres debout sur son rayon** : sur 11, en fin de partie, toute l'équipe jouant fort.
+
+L'apport dépend des deux bots. Avant de conclure sur un Peuple, rejoue avec un autre bot neutre (`--neutre B2_FAMILIAL`, `--neutre B0_UNIFORME`) : ne retiens que ce qui tient dans les trois cas. La dernière ligne (bien jouer à deux) change de signe avec le bot neutre : ne la lis pas comme une mesure de coopération.
 
 ## Lire le constat
 

@@ -9,6 +9,7 @@ Exemples :
     labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT --positions 24
     labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF
     labo.py synergies --paire "#02,#06"
+    labo.py apport
     labo.py options
 """
 
@@ -264,8 +265,47 @@ def build_parser() -> argparse.ArgumentParser:
     p_sy.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
     p_sy.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_ap = subs.add_parser(
+        "apport",
+        help="Apport de chaque Peuple : ce que la table perd quand son siège joue de façon neutre.",
+    )
+    p_ap.add_argument("--fort", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot du jeu fort.")
+    p_ap.add_argument("--neutre", default="B1_DEBUTANT", choices=AGENT_KINDS, help="Bot du jeu neutre.")
+    p_ap.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_ap.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_ap.add_argument("--blocs", type=int, default=96, help="Blocs joués (une table, un tirage, toutes les équipes mixtes).")
+    p_ap.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premiers blocs sont toujours joués).")
+    p_ap.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_ap.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_ap.add_argument("--workers", type=int, default=2)
+    p_ap.add_argument("--graine", type=int, default=20261223)
+    p_ap.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_ap.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_ap.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
     return parser
+
+
+def _run_apport(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.apport import apport_des_peuples, render_apport
+
+    result = apport_des_peuples(
+        fort=args.fort,
+        neutre=args.neutre,
+        options=parse_overrides(args.jeu),
+        blocs=args.blocs,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_apport(result))
+    return 0
 
 
 def _run_synergies(args: argparse.Namespace) -> int:
@@ -370,6 +410,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_chance(args)
         if args.commande == "synergies":
             return _run_synergies(args)
+        if args.commande == "apport":
+            return _run_apport(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())
