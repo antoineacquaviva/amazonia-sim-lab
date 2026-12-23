@@ -15,10 +15,13 @@ from campaigns.labo import (
     _robustness,
     compare,
     config_defaults,
+    examen_tuiles,
     pair_table,
     parse_overrides,
+    render_examen,
     render_text,
     table_pools,
+    tile_diagnosis,
 )
 from campaigns.stats import t_crit_two_sided
 from engine import (
@@ -358,3 +361,38 @@ def test_cli_options_et_plafond_de_budget_local(capsys: pytest.CaptureFixture[st
     assert "NON_MESURABLE" in capsys.readouterr().out
     assert labo_main(["comparer", "--bots", "B3_ATTENTIF", "--max-paires", "24", "--workers", "1"]) == 0
     assert "IDENTIQUE" in capsys.readouterr().out
+
+
+def test_diagnostic_d_une_tuile() -> None:
+    assert tile_diagnosis(2.1, 1.0, "IDENTIQUE") == "JAMAIS_BATIE"
+    assert tile_diagnosis(4.9, 40.0, "EFFET_POSITIF") == "JAMAIS_BATIE"
+    assert tile_diagnosis(16.7, 15.6, "NEGLIGEABLE") == "RAREMENT_BATIE"
+    assert tile_diagnosis(60.0, 2.0, "NEGLIGEABLE") == "POUVOIR_MUET"
+    assert tile_diagnosis(60.0, 0.0, "IDENTIQUE") == "POUVOIR_MUET"
+    assert tile_diagnosis(75.0, 71.9, "EFFET_POSITIF") == "POUVOIR_UTILE"
+    assert tile_diagnosis(75.0, 71.9, "EFFET_NEGATIF") == "POUVOIR_NUISIBLE"
+    assert tile_diagnosis(35.4, 35.4, "NEGLIGEABLE") == "SANS_EFFET_NET"
+    assert tile_diagnosis(35.4, 35.4, "INDETERMINE") == "A_PRECISER"
+
+
+def test_etat_des_lieux_par_tuile(capsys: pytest.CaptureFixture[str]) -> None:
+    res = examen_tuiles(bots=("B3_ATTENTIF",), tiles=("#12", "#21"), pairs=24, workers=1)
+    jamais, reve = res["lignes"]
+    assert (jamais["tuile"], jamais["batie_pct"], jamais["diagnostic"]) == ("#12", 0.0, "JAMAIS_BATIE")
+    assert jamais["tour_moyen_de_construction"] is None
+    assert jamais["parties_changees_pct"] == 0.0
+    assert reve["tuile"] == "#21" and reve["famille"] == "REVE" and reve["n_paires"] == 24
+    assert reve["batie_pct"] > 80.0 and reve["parties_changees_pct"] > 50.0
+    assert 1.0 <= reve["tour_moyen_de_construction"] <= 7.0
+    assert reve["declenchements_par_partie_batie"] > 0.0
+    assert sum(res["bilan_par_bot"]["B3_ATTENTIF"].values()) == 2
+    texte = render_examen(res)
+    assert "#12 L'Ibijau" in texte and "JAMAIS_BATIE" in texte
+    for bad in ({"tiles": ("#99",)}, {"bots": ("B9",)}, {"pairs": 8}, {"tiles": ()}):
+        with pytest.raises(ValueError):
+            examen_tuiles(workers=1, **bad)  # type: ignore[arg-type]
+    court = ["examen", "--tuiles", "#12", "--paires", "24", "--workers", "1"]
+    assert labo_main(court) == 0
+    assert "Bilan B3_ATTENTIF : JAMAIS_BATIE 1" in capsys.readouterr().out
+    assert labo_main(["examen", "--budget-s", "999"]) == 2
+    assert labo_main(["examen", "--tuiles", "#99"]) == 2

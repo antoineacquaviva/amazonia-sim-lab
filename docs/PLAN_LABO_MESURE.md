@@ -13,7 +13,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | --- | --- | --- | --- |
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
-| 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | À faire |
+| 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux tuile par tuile livré |
 | 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | À faire |
 | 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
 
@@ -102,6 +102,36 @@ Un relecteur sans lien avec l'écriture du lot a trouvé cinq défauts important
 - Un constat n'est reproductible au chiffre près que si le temps ne l'a pas arrêté : le nombre de paires jouées dépend alors de la machine.
 - Le « repère » affiché sous un verdict `INDETERMINE` est le nombre de paires qui détecterait un écart égal au seuil quatre fois sur cinq. C'est une aide pour dimensionner un tir, pas une promesse.
 - Les premières tables jouées sont les mêmes d'une graine à l'autre : seuls les tirages changent.
+
+## Lot 3 — état des lieux tuile par tuile (en cours)
+
+Première pièce du lot 3 : `uv run python scripts/labo.py examen`. Pour chaque tuile, le jeu normal est comparé au même jeu où son pouvoir est éteint, sur les tables qui la contiennent, avec un nombre de paires fixe. La commande dit si le bot bâtit la tuile, à quel tour, combien de fois son pouvoir se déclenche, quelle part des parties il change et ce qu'il vaut en arbres.
+
+| Diagnostic | Sens |
+| --- | --- |
+| `JAMAIS_BATIE` | Bâtie dans moins de 5 % des parties. |
+| `RAREMENT_BATIE` | Bâtie dans moins de 25 % des parties. |
+| `POUVOIR_MUET` | Bâtie, mais éteindre son pouvoir change moins de 5 % des parties. |
+| `POUVOIR_UTILE`, `POUVOIR_NUISIBLE` | Bâtie, et son pouvoir a un effet établi : l'intervalle à 95 % exclut zéro et dépasse le seuil. |
+| `SANS_EFFET_NET` | Bâtie, et son pouvoir vaut moins que le seuil (1 arbre), de façon établie. |
+| `A_PRECISER` | Bâtie, mais la mesure ne tranche pas. |
+
+**B3 (bot attentif), 96 paires par tuile, 5 760 parties, 38 s, 23 déc. 2026 :**
+
+| Diagnostic | Tuiles |
+| --- | --- |
+| Jamais bâties (11) | #01, #03, #05, #08, #10, #11, #12, #13, #14, #15, #30 |
+| Rarement bâties (11) | #02, #04, #06, #07, #09, #18, #19, #20, #26, #27, #28 |
+| Bâties, sans effet net (7) | #16, #17, #21, #22, #24, #25, #29 |
+| Pouvoir utile (1) | #23 Le Rêve de la Cheffe : +1,2 arbre (+0,5 à +1,9) |
+
+Lecture : B3 ne bâtit presque aucun des 15 Gardiens (cinq d'entre eux entre 5 et 17 % des parties, les dix autres sous 5 %). Il bâtit surtout les cinq Rêves #21 à #25 (71 à 98 %) et deux Nids (34 et 35 %). Tant que ce défaut tient, une statistique tirée de B3 ne dit rien de 22 tuiles sur 30 : c'est le premier travail du lot 3. L'état des lieux de B4 demande la VM :
+
+```bash
+pypy3 scripts/labo.py examen --bots B3_ATTENTIF,B4_EXPERT --paires 96 --vm --budget-s 3600 --workers 8 --sortie data/digests/examen_tuiles_rc5.json
+```
+
+Cet état des lieux ne remplace pas les tests de compétence de la note (des situations dont la meilleure réponse est connue). Il dit où les écrire d'abord.
 
 ## Ce que les décisions de l'auteur changent pour la suite
 

@@ -25,6 +25,7 @@ from typing import Any
 
 from bots import AGENT_KINDS, ObjectiveMode, make_agent
 from campaigns.metrics_s3 import (
+    MEASURE_JOUEE,
     MEASURE_NON_JOUEE,
     extract_game_sample,
     tile_measure_status,
@@ -36,7 +37,7 @@ from campaigns.stats import (
     t_crit_two_sided,
 )
 from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
-from engine.catalog import ALL_TILE_IDS
+from engine.catalog import ALL_TILE_IDS, CATALOG_30_TILES
 from engine.core import play_game
 from engine.rng import GameScenario
 from engine.state import GameConfig, GameState
@@ -264,8 +265,10 @@ def pair_table(
 # Tâche picklable : (circle_id, difficulté, graine tirages, graine bot, bot, objectif, options, tuiles suivies)
 _Task = tuple[int, str, int, int, str, str, ConfigItems, tuple[str, ...]]
 # Résultat : (score officiel, score T7, palets initiaux, fin anticipée, tuiles suivies bâties,
-# empreinte de l'état final)
-_Outcome = tuple[int, int, int, bool, int, str]
+# empreinte de l'état final, somme des tours de construction des tuiles suivies, déclenchements
+# de leurs pouvoirs). Les six premiers champs disent si deux parties sont les mêmes.
+_Outcome = tuple[int, int, int, bool, int, str, int, int]
+_N_IDENTITY = 6
 
 _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
 
@@ -300,6 +303,8 @@ def _play(task: _Task) -> _Outcome:
         smp.is_triomphe,
         sum(1 for t in watch if t in built),
         hashlib.sha256(repr(st.canonical_snapshot()[:-1]).encode("utf-8")).hexdigest()[:12],
+        sum(built[t] for t in watch if t in built),
+        sum(dict(smp.tile_activations).get(t, 0) for t in watch),
     )
 
 
@@ -445,7 +450,11 @@ class _Cell:
 
     def _n_changed(self) -> int:
         """Paires dont le score, la fin ou l'état final diffère entre les deux bras."""
-        return sum(1 for r, v in zip(self.refs, self.vars, strict=True) if r != v)
+        return sum(
+            1
+            for r, v in zip(self.refs, self.vars, strict=True)
+            if r[:_N_IDENTITY] != v[:_N_IDENTITY]
+        )
 
     def _deltas(self, idx: int) -> list[float]:
         return [float(int(v[idx]) - int(r[idx])) for r, v in zip(self.refs, self.vars, strict=True)]
@@ -493,6 +502,12 @@ class _Cell:
             status = tile_measure_status(n_built, n)
             cell["tuiles_suivies_baties_pct"] = _r(100.0 * n_built / float(n), 1)
             cell["measure_status"] = status
+            if len(self.watch) == 1 and n_built > 0:
+                built_games = [o for o in src if o[4] == 1]
+                cell["tour_moyen_de_construction"] = _r(sum(o[6] for o in built_games) / float(n_built), 1)
+                cell["declenchements_par_partie_batie"] = _r(
+                    sum(o[7] for o in built_games) / float(n_built), 2
+                )
             if status == MEASURE_NON_JOUEE:
                 # Le bot ne bâtit pas la tuile : l'écart mesure le bot, pas la tuile
                 cell["verdict"] = VERDICT_NON_MESURABLE
@@ -654,6 +669,165 @@ def compare(
     }
 
 
+# Diagnostics de l'état des lieux par tuile
+DIAG_JAMAIS_BATIE = "JAMAIS_BATIE"
+DIAG_RAREMENT_BATIE = "RAREMENT_BATIE"
+DIAG_POUVOIR_MUET = "POUVOIR_MUET"
+DIAG_POUVOIR_UTILE = "POUVOIR_UTILE"
+DIAG_POUVOIR_NUISIBLE = "POUVOIR_NUISIBLE"
+DIAG_SANS_EFFET_NET = "SANS_EFFET_NET"
+DIAG_A_PRECISER = "A_PRECISER"
+# Sous cette part de parties changées, une tuile bâtie est dite muette
+SEUIL_POUVOIR_MUET_PCT = 5.0
+
+
+def tile_diagnosis(built_pct: float, changed_pct: float, verdict: str) -> str:
+    """Classe l'usage d'une tuile par un bot : d'abord la pose, puis l'effet de son pouvoir."""
+    status = tile_measure_status(round(built_pct * 10.0), 1000)
+    if status == MEASURE_NON_JOUEE:
+        return DIAG_JAMAIS_BATIE
+    if status != MEASURE_JOUEE:
+        return DIAG_RAREMENT_BATIE
+    if changed_pct < SEUIL_POUVOIR_MUET_PCT:
+        return DIAG_POUVOIR_MUET
+    return {
+        VERDICT_POSITIF: DIAG_POUVOIR_UTILE,
+        VERDICT_NEGATIF: DIAG_POUVOIR_NUISIBLE,
+        VERDICT_NEGLIGEABLE: DIAG_SANS_EFFET_NET,
+        VERDICT_IDENTIQUE: DIAG_POUVOIR_MUET,
+    }.get(verdict, DIAG_A_PRECISER)
+
+
+def examen_tuiles(
+    *,
+    bots: Sequence[str] = ("B3_ATTENTIF",),
+    tiles: Sequence[str] = ALL_TILE_IDS,
+    pairs: int = 96,
+    seuil_arbres: float = 1.0,
+    budget_s: float = 120.0,
+    difficulties: Sequence[str] = DIFFICULTIES,
+    workers: int = 2,
+    base_seed: int = 20261223,
+) -> dict[str, Any]:
+    """État des lieux : pour chaque tuile et chaque bot, la tuile est-elle bâtie, et que vaut son pouvoir ?
+
+    Chaque ligne compare le jeu normal au même jeu où la tuile est neutralisée (elle se bâtit et
+    repousse, mais son pouvoir est éteint), sur les tables qui la contiennent. Le nombre de paires
+    est fixe : il n'y a pas d'arrêt anticipé, donc pas de regard répété sur les données.
+    """
+    for kind in bots:
+        if kind not in AGENT_KINDS:
+            raise ValueError(f"Bot inconnu : {kind!r}. Bots : {', '.join(AGENT_KINDS)}")
+    unknown = [t for t in tiles if t not in ALL_TILE_IDS]
+    if unknown or not tiles or not bots:
+        raise ValueError(f"Tuiles inconnues ou liste vide : {unknown}")
+    if pairs < 24:
+        raise ValueError("Il faut au moins 24 paires par tuile")
+    t0 = time.perf_counter()
+    n_workers = max(1, int(workers))
+    pool = mp.Pool(processes=n_workers) if n_workers > 1 else None
+    rows: list[dict[str, Any]] = []
+    try:
+
+        def _run_map(tasks: list[_Task]) -> list[_Outcome]:
+            if pool is None:
+                return [_play(t) for t in tasks]
+            return pool.map(_play, tasks, chunksize=max(1, len(tasks) // (n_workers * 8)))
+
+        plan = [(kind, tid) for kind in sorted(bots, key=lambda k: _KIND_COST.get(k, 0)) for tid in tiles]
+        for idx, (kind, tid) in enumerate(plan):
+            cell = _Cell(
+                kind,
+                ObjectiveMode.EQUILIBRE.value if kind in _KINDS_WITH_OBJECTIVE else "FIXE",
+                Bras(config=(("neutralized_tiles", (tid,)),)),
+                Bras(),
+                table_pools(frozenset({tid})),
+                list(difficulties),
+                seuil=seuil_arbres,
+                precision=1e-9,
+                max_pairs=pairs,
+                base_seed=base_seed,
+                watch=(tid,),
+                watch_in_reference=False,
+            )
+            remaining = budget_s - (time.perf_counter() - t0)
+            cell.advance(time.perf_counter() + max(0.0, remaining) / float(len(plan) - idx), _run_map)
+            rep = cell.report()
+            verdict = str(rep["verdict"])
+            tdef = CATALOG_30_TILES[tid]
+            rows.append(
+                {
+                    "tuile": tid,
+                    "nom": tdef.name,
+                    "famille": tdef.famille,
+                    "bot": kind,
+                    "n_paires": rep["n_paires"],
+                    "batie_pct": rep["tuiles_suivies_baties_pct"],
+                    "tour_moyen_de_construction": rep.get("tour_moyen_de_construction"),
+                    "declenchements_par_partie_batie": rep.get("declenchements_par_partie_batie"),
+                    "parties_changees_pct": rep["parties_changees_pct"],
+                    "valeur_arbres": rep["score_officiel_arbres"],
+                    "verdict": verdict,
+                    "diagnostic": tile_diagnosis(
+                        float(rep["tuiles_suivies_baties_pct"]),
+                        float(rep["parties_changees_pct"]),
+                        verdict,
+                    ),
+                }
+            )
+    finally:
+        if pool is not None:
+            pool.close()
+            pool.join()
+    counts: dict[str, dict[str, int]] = {}
+    for row in rows:
+        by_bot = counts.setdefault(str(row["bot"]), {})
+        by_bot[str(row["diagnostic"])] = by_bot.get(str(row["diagnostic"]), 0) + 1
+    return {
+        "schema": SCHEMA,
+        "examen": "tuiles",
+        "sens": "valeur = jeu normal - même jeu avec le pouvoir de la tuile éteint, en arbres",
+        "paires_visees": pairs,
+        "seuil_arbres": seuil_arbres,
+        "lignes": rows,
+        "bilan_par_bot": {bot: dict(sorted(c.items())) for bot, c in counts.items()},
+        "tracabilite": {
+            "commit": _git_head_sha(),
+            "engine_bots_sha256": compute_engine_bots_sha256()[:16],
+            "python": f"{platform.python_implementation()} {platform.python_version()}",
+            "workers": n_workers,
+            "graine": base_seed,
+            "parties": 2 * sum(int(r["n_paires"]) for r in rows),
+            "secondes": _r(time.perf_counter() - t0, 1),
+        },
+    }
+
+
+def render_examen(result: dict[str, Any]) -> str:
+    """Une ligne par tuile et par bot."""
+    lines = [
+        f"Valeur = jeu normal - même jeu avec le pouvoir de la tuile éteint, en arbres ({result['paires_visees']} paires visées par tuile)",
+        "tuile | bot | bâtie % | tour | déclench. | parties changées % | valeur [IC95] | diagnostic",
+    ]
+    for r in result["lignes"]:
+        val = r["valeur_arbres"]
+        ic = "" if val["ic95"] is None else f" [{val['ic95'][0]:+.1f} ; {val['ic95'][1]:+.1f}]"
+        tour = "-" if r["tour_moyen_de_construction"] is None else r["tour_moyen_de_construction"]
+        decl = "-" if r["declenchements_par_partie_batie"] is None else r["declenchements_par_partie_batie"]
+        court = "" if r["n_paires"] >= result["paires_visees"] else f" ({r['n_paires']} paires)"
+        lines.append(
+            f"{r['tuile']} {r['nom']} | {r['bot']} | {r['batie_pct']} | {tour} | {decl} | "
+            f"{r['parties_changees_pct']} | {val['ecart']:+.2f}{ic} | {r['diagnostic']}{court}"
+        )
+    for bot, counts in result["bilan_par_bot"].items():
+        lines.append(f"Bilan {bot} : " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+    tr = result["tracabilite"]
+    lines.append(
+        f"Traçabilité : commit {tr['commit']}, {tr['python']}, {tr['parties']} parties, {tr['secondes']} s"
+    )
+    return "\n".join(lines)
+
+
 def render_text(result: dict[str, Any]) -> str:
     """Résumé lisible d'un constat (une ligne par cellule)."""
     lines: list[str] = []
@@ -703,8 +877,11 @@ __all__ = [
     "Bras",
     "compare",
     "config_defaults",
+    "examen_tuiles",
     "pair_table",
     "parse_overrides",
+    "render_examen",
     "render_text",
     "table_pools",
+    "tile_diagnosis",
 ]

@@ -23,7 +23,9 @@ uv run python scripts/labo.py options
 uv run python scripts/labo.py comparer --variante forbid_infiltrer=true --question "L'Infiltration sert-elle ?"
 uv run python scripts/labo.py comparer --variante 'repousse_symbols=[1,1,1]' --robuste --budget-s 180
 uv run python scripts/labo.py tuile "#17"
+uv run python scripts/labo.py examen --bots B3_ATTENTIF
 ```
+`examen` passe les 30 tuiles en revue : part des parties où le bot la bâtit, et valeur de son pouvoir (38 s pour B3 ; B4 sur la VM).
 Sur la VM (PyPy), le plafond se lève avec `--vm` : `pypy3 scripts/labo.py comparer --variante forbid_infiltrer=true --robuste --vm --budget-s 1800 --max-paires 3072 --workers 8`.
 
 `--robuste` rejoue la question avec deux familles de bots et trois valeurs d'une fin anticipée. Méthode complète et lecture des verdicts : `.claude/skills/labo-amazonia/SKILL.md`.

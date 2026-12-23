@@ -5,6 +5,7 @@ Exemples :
     labo.py comparer --variante 'chiffres_graves=[1,2,2,3,3]' --robuste --budget-s 180
     labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B4_EXPERT
     labo.py tuile "#17"
+    labo.py examen --bots B3_ATTENTIF
     labo.py options
 """
 
@@ -14,6 +15,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -25,7 +27,9 @@ from campaigns.labo import (
     Bras,
     compare,
     config_defaults,
+    examen_tuiles,
     parse_overrides,
+    render_examen,
     render_text,
 )
 from engine.assises import DIFFICULTIES
@@ -62,12 +66,7 @@ def _add_common(sub: argparse.ArgumentParser) -> None:
 
 
 def _run(args: argparse.Namespace, reference: Bras, variante: Bras) -> int:
-    if args.budget_s > BUDGET_LOCAL_MAX_S and not args.vm:
-        print(
-            f"Budget de {args.budget_s:.0f} s refusé hors VM (plafond {BUDGET_LOCAL_MAX_S:.0f} s). "
-            "Sur la VM de campagne, ajoute --vm.",
-            file=sys.stderr,
-        )
+    if _budget_refuse(args):
         return 2
     if args.robuste and (args.bots is not None or args.objectifs is not None):
         raise ValueError("--robuste fixe déjà les bots et les objectifs : retire --bots et --objectifs")
@@ -98,11 +97,50 @@ def _run(args: argparse.Namespace, reference: Bras, variante: Bras) -> int:
         base_seed=args.graine,
         question=args.question,
     )
-    text = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    _emit(args, result, render_text(result))
+    return 0
+
+
+def _budget_refuse(args: argparse.Namespace) -> bool:
+    if args.budget_s > BUDGET_LOCAL_MAX_S and not args.vm:
+        print(
+            f"Budget de {args.budget_s:.0f} s refusé hors VM (plafond {BUDGET_LOCAL_MAX_S:.0f} s). "
+            "Sur la VM de campagne, ajoute --vm.",
+            file=sys.stderr,
+        )
+        return True
+    return False
+
+
+def _emit(args: argparse.Namespace, result: dict[str, Any], text: str) -> None:
+    raw = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
     if args.sortie is not None:
         args.sortie.parent.mkdir(parents=True, exist_ok=True)
-        args.sortie.write_text(text + "\n", encoding="utf-8", newline="\n")
-    print(text if args.json else render_text(result))
+        args.sortie.write_text(raw + "\n", encoding="utf-8", newline="\n")
+    print(raw if args.json else text)
+
+
+def _run_examen(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from engine.catalog import ALL_TILE_IDS
+
+    tiles = (
+        list(ALL_TILE_IDS)
+        if args.tuiles == "toutes"
+        else [t.strip() for t in args.tuiles.split(",") if t.strip()]
+    )
+    result = examen_tuiles(
+        bots=[b.strip() for b in args.bots.split(",") if b.strip()],
+        tiles=tiles,
+        pairs=args.paires,
+        seuil_arbres=args.seuil,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        workers=args.workers,
+        base_seed=args.graine,
+    )
+    _emit(args, result, render_examen(result))
     return 0
 
 
@@ -125,6 +163,21 @@ def main(argv: list[str] | None = None) -> int:
     p_tile.add_argument("tuile", help="Identifiant de la tuile, par exemple \"#17\".")
     _add_common(p_tile)
 
+    p_exam = subs.add_parser(
+        "examen", help="État des lieux : chaque tuile est-elle bâtie, et que vaut son pouvoir ?"
+    )
+    p_exam.add_argument("--bots", default="B3_ATTENTIF", help="Bots, séparés par des virgules.")
+    p_exam.add_argument("--tuiles", default="toutes", help="« toutes », ou des identifiants séparés par des virgules.")
+    p_exam.add_argument("--paires", type=int, default=96, help="Paires par tuile (fixe, sans arrêt anticipé).")
+    p_exam.add_argument("--seuil", type=float, default=1.0, help="Plus petit écart qui compte, en arbres.")
+    p_exam.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes.")
+    p_exam.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_exam.add_argument("--workers", type=int, default=2)
+    p_exam.add_argument("--graine", type=int, default=20261223)
+    p_exam.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_exam.add_argument("--json", action="store_true", help="Affiche l'état des lieux complet en JSON.")
+    p_exam.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
 
     args = parser.parse_args(argv)
@@ -133,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{key} = {json.dumps(default, ensure_ascii=False)}")
         return 0
     try:
+        if args.commande == "examen":
+            return _run_examen(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())

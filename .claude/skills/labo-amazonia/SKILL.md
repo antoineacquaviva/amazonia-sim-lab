@@ -39,6 +39,9 @@ uv run python scripts/labo.py comparer --reference difficulty=NORMAL --variante 
 # Le pouvoir d'une tuile : jeu normal moins tuile neutralisée, sur les tables qui la contiennent
 uv run python scripts/labo.py tuile "#17" --robuste
 
+# État des lieux des 30 tuiles pour un bot : bâtie ou non, et valeur du pouvoir (38 s pour B3 ; B4 sur la VM)
+uv run python scripts/labo.py examen --bots B3_ATTENTIF
+
 # Deux niveaux de joueurs sur le même jeu
 uv run python scripts/labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B4_EXPERT
 ```
@@ -79,7 +82,7 @@ Sépare toujours ce qui est mesuré de ce qui est ton avis.
 ## Limites à rappeler
 
 - Le labo dit ce que des bots font d'une règle, pas ce que feront des joueurs. Il ne mesure ni le plaisir ni la clarté.
-- B3 joue peu les Gardiens. B4 planifie comme si les joueurs se concertaient, alors que le jeu doit se suffire sans discussion (décision 14 de l'auteur).
+- B3 ne bâtit presque jamais 22 tuiles sur 30, dont tous les Gardiens (`examen` le montre) : un constat tiré de B3 seul ne dit rien de ces tuiles. B4 planifie comme si les joueurs se concertaient, alors que le jeu doit se suffire sans discussion (décision 14 de l'auteur).
 - Les cellules d'une commande jouent les mêmes tables et les mêmes tirages, et les deux familles de bots partagent une partie de leur évaluation : six cellules d'accord ne sont pas six preuves.
 - Sous des Tactiques ou une piste modifiées, les bots gardent des réflexes écrits pour le jeu par défaut.
 - Un écart de moins d'un arbre demande en général la VM.
