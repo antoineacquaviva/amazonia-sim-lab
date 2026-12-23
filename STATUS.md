@@ -26,7 +26,7 @@
 6. **Labo de mesure, lot 2 (branche `labo-mesure`) :**
    - `scripts/labo.py` : écart apparié entre deux variantes, intervalle à 95 %, verdict, robustesse sur deux familles de bots et trois valeurs d'une fin anticipée. Une version comparée à elle-même donne exactement zéro ; la relecture indépendante du lot a été intégrée.
    - Six réglages chiffrés ajoutés à `GameConfig` (piste et paramètres des Tactiques, barème de Repousse, dotations de départ), sans effet sur le jeu par défaut.
-   - Méthode d'usage pour un agent : `.claude/skills/labo-amazonia/SKILL.md`. Budget local plafonné à 180 s.
+   - Méthode d'usage pour un agent : `docs/METHODE_LABO.md`. Budget local plafonné à 180 s.
 7. **Tir à la demande :** `scripts/tir.py demander NOM -- <commande du labo>` fait jouer une mesure longue par GitHub Actions sous PyPy ; le résultat revient sur la branche `tir/NOM` (`scripts/tir.py lire NOM`).
 8. **Labo de mesure, lot 3 en cours (branche `labo-mesure`) :**
    - `scripts/labo.py examen` : état des lieux tuile par tuile (bâtie ou non, valeur du pouvoir). B3 ne bâtit presque jamais 22 tuiles sur 30. B4 bâtit presque tout, mais aucun pouvoir de Gardien ne lui rapporte : tuiles faibles ou bot qui les joue mal, c'est la suite du lot 3 (détail dans `docs/PLAN_LABO_MESURE.md`).

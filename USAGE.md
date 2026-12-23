@@ -33,9 +33,9 @@ Sans la VM, un **tir à la demande** fait jouer la commande par GitHub Actions s
 uv run python scripts/tir.py demander examen-b4 -- examen --bots B4_EXPERT --paires 96 --budget-s 3000
 uv run python scripts/tir.py lire examen-b4
 ```
-Le même tir se lance à la main depuis l'onglet Actions de GitHub (« Tir à la demande », bouton « Run workflow »).
+Sans terminal, le même tir se lance depuis le site de GitHub en créant le fichier `tirs/demande.json` sur une nouvelle branche `tir/NOM` (pas à pas dans `docs/METHODE_LABO.md`). Le bouton « Run workflow » de l'onglet Actions n'apparaîtra qu'une fois `tir.yml` présent sur `main`.
 
-`--robuste` rejoue la question avec deux familles de bots et trois valeurs d'une fin anticipée. Méthode complète et lecture des verdicts : `.claude/skills/labo-amazonia/SKILL.md`.
+`--robuste` rejoue la question avec deux familles de bots et trois valeurs d'une fin anticipée. Méthode complète et lecture des verdicts : `docs/METHODE_LABO.md`.
 
 ## 4. Campagne pré-v1.0 `v1.0-rc5` — Dossiers S3/S4/S5 (`scripts/run_campagne_v1_0_rc1.py`)
 En Sandbox (fumée rapide `< 5 s`, sortie isolée sous `.tmp_runs/s5_smoke/digest_v1_0_rc5_pre_v1_smoke.json`) :

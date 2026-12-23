@@ -43,7 +43,7 @@ Tous les garde-fous ci-dessous sont vérifiés automatiquement par `verify_lot.p
 
 1. **Rôle de l'agent codeur = uniquement le « Comment » :** les décisions de game design (*Quoi & Pourquoi*) sont intégralement tranchées en amont avec l'auteur. Implémente exactement la spécification demandée sans inventer de règles ni de variantes non demandées.
 2. **Zéro campagne massive en local / sandbox :** ne lance **jamais** `--agile` ni `--full` hors de la VM externe `amazonia-vm` (PyPy 3.11). En local, utilise uniquement `--smoke` (`< 5 s`, sortie dans `.tmp_runs/`).
-3. **Labo de mesure (`scripts/labo.py`) :** c'est l'outil pour tester une hypothèse de conception. En local, son budget est plafonné à **180 s** par commande (`--budget-s`, 120 s par défaut ; le premier regard de 24 paires par cellule est toujours joué) ; au-delà, la commande se lance sur la VM avec `--vm`, ou en **tir à la demande** sur GitHub Actions sous PyPy (`scripts/tir.py demander NOM -- <commande du labo>`, puis `scripts/tir.py lire NOM`). Un tir à la demande ne joue que `comparer`, `tuile` ou `examen` ; les campagnes `--agile` et `--full` restent réservées à la VM. Lis son constat texte (quelques lignes), jamais son JSON complet. Méthode : `.claude/skills/labo-amazonia/SKILL.md`.
+3. **Labo de mesure (`scripts/labo.py`) :** c'est l'outil pour tester une hypothèse de conception. En local, son budget est plafonné à **180 s** par commande (`--budget-s`, 120 s par défaut ; le premier regard de 24 paires par cellule est toujours joué) ; au-delà, la commande se lance sur la VM avec `--vm`, ou en **tir à la demande** sur GitHub Actions sous PyPy (`scripts/tir.py demander NOM -- <commande du labo>`, puis `scripts/tir.py lire NOM`). Un tir à la demande ne joue que `comparer`, `tuile` ou `examen` ; les campagnes `--agile` et `--full` restent réservées à la VM. Lis son constat texte (quelques lignes), jamais son JSON complet. Méthode : `docs/METHODE_LABO.md`.
 4. **Interdiction de lecture inutile :** ne lis jamais en entier les gros fichiers JSON de résultats générés sous `data/` ou `.tmp_runs/` dans la fenêtre de contexte ; inspecte uniquement le script Python qui les génère ou les 30 premières lignes.
 
 | Mission demandée | Fichiers à lire en priorité | Fichiers à IGNORER systématiquement |
@@ -51,7 +51,7 @@ Tous les garde-fous ci-dessous sont vérifiés automatiquement par `verify_lot.p
 | **Comprendre l'état actuel du jeu** | `AGENTS.md`, `STATUS.md`, `docs/HISTORIQUE_DEPUIS_V9_0.md`, `docs/sources_v9/` | `data/`, `.tmp_runs/` |
 | **Modifier une règle du Cœur (Niveau 1/2)** | `engine/` (état, résolution d'un tour, invariants), `tests/`, `verify_lot.py` | `data/`, `.tmp_runs/` |
 | **Modifier une ou plusieurs des 30 Tuiles** | `contracts/tiles_v1_0_rc1.json`, handlers d'effets dans `engine/`, réflexes génériques dans `bots/` | `data/`, `.tmp_runs/` |
-| **Tester une hypothèse de conception** | `.claude/skills/labo-amazonia/SKILL.md`, `docs/REGLES_RC5_MOTEUR.md`, puis `scripts/labo.py` | `data/`, `.tmp_runs/`, le code du moteur tant que le labo répond |
+| **Tester une hypothèse de conception** | `docs/METHODE_LABO.md`, `docs/REGLES_RC5_MOTEUR.md`, puis `scripts/labo.py` | `data/`, `.tmp_runs/`, le code du moteur tant que le labo répond |
 | **Faire évoluer les joueurs simulés / métriques** | `bots/`, capteurs dans `engine/`, modules de campagne actifs dans `campaigns/` | `data/`, `.tmp_runs/` |
 
 ## 5. Protocole de validation obligatoire avant tout commit

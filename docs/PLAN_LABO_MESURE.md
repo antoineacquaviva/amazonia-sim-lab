@@ -63,7 +63,7 @@ Conséquence : les chiffres de l'échelle, des sondes et de la base B4 d'un tir 
 | `bots/valuation.py`, `bots/search.py` | Les bots à recherche lisent le barème de Repousse dans la configuration, au lieu d'un chiffre recopié. |
 | `campaigns/stats.py` | Quantile de Student pour tout niveau de confiance. |
 | `tests/test_lot2_labo.py` | 16 tests : zéro exact d'une version contre elle-même, effet connu retrouvé et de signe inversé si on échange les bras, règle d'arrêt, résultat identique quel que soit le nombre de processus, validation des réglages et des valeurs saisies. |
-| `.claude/skills/labo-amazonia/SKILL.md` | La méthode d'usage, pour qu'un agent mesure avant de conseiller. |
+| `docs/METHODE_LABO.md` | La méthode d'usage, pour qu'un agent mesure avant de conseiller. Écrite pour toutes les IA ; `.claude/skills/labo-amazonia/SKILL.md` n'est qu'un renvoi. |
 
 ### Comment le labo mesure
 
@@ -171,6 +171,8 @@ Relevé fait le 23 déc. sur `feat/simulation-research` (commit `8613e70`), sans
 - **Bots différents.** 8 des 55 parties témoins de la famille « bots » diffèrent (B4, H1, un style) : l'autre branche a modifié la recherche des bots.
 - **Dix fichiers modifiés des deux côtés :** `AGENTS.md`, `USAGE.md`, `bots/search.py`, `campaigns/metrics_s3.py`, `campaigns/metrics_s4.py`, `campaigns/runner_s5.py`, `campaigns/stats.py`, `engine/core.py`, `engine/state.py`, `tests/test_s3_s4_s5_campaigns.py`. L'autre branche réécrit largement `metrics_s3.py` et `metrics_s4.py`.
 - **Même besoin, deux outils.** L'autre branche a son propre outil d'essais appariés (`campaigns/study.py`) ; ici c'est `campaigns/labo.py`. La fusion devra choisir ou réunir.
+
+Comparaison détaillée des deux outils et points de couture : `docs/COMPARAISON_OUTILS_MESURE.md`.
 
 Conduite retenue ici jusqu'à la fusion : ajouter dans des fichiers neufs plutôt que réécrire les fichiers partagés, et garder les parties témoins comme arbitre (une branche qui les rejoue à l'identique joue le même jeu).
 
