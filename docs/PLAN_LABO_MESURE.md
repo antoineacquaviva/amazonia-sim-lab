@@ -11,7 +11,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 
 | Lot | Contenu | Terminé quand | État |
 | --- | --- | --- | --- |
-| 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | Livré, fiche à valider |
+| 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | Fiche validée le 23 déc. 2026. Reste un défaut du moteur à corriger (décision 15) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | À faire |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | À faire |
 | 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | À faire |
@@ -21,7 +21,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 
 | Fichier | Rôle |
 | --- | --- |
-| `docs/REGLES_RC5_MOTEUR.md` | Ce que joue le moteur, ses écarts avec le livret scellé, 17 points à trancher. |
+| `docs/REGLES_RC5_MOTEUR.md` | Ce que joue le moteur, ses écarts avec le livret scellé, les 17 décisions de l'auteur. |
 | `tests/test_fiche_regles_rc5.py` | 16 tests qui ancrent dans le moteur les affirmations de la fiche qui s'écartent du livret. Ils ne couvrent pas toute la fiche. |
 | `campaigns/temoins.py`, `scripts/temoins.py`, `tests/temoins_rc5.json` | 646 parties témoins, rejouées en 7 secondes à chaque passage du portique. |
 | `campaigns/stats.py`, `campaigns/metrics_s3.py`, `campaigns/metrics_s4.py`, `campaigns/runner_s5.py` | Mesures corrigées (voir ci-dessous). |
@@ -54,6 +54,13 @@ Le schéma du rapport ne perd aucun champ, mais `delta_text_q_fdr` et `delta_tex
 
 Conséquence : les chiffres de l'échelle, des sondes et de la base B4 d'un tir sur cette branche ne sont pas comparables un à un à ceux des tirs rc1 à rc4, dont les tables étaient biaisées.
 
+## Ce que les décisions de l'auteur changent pour la suite
+
+- **Décision 15 (défaut).** Tout Rêve actif doit être accessible en 1re vague. La correction touche `list_legal_wave_actions` et la copie de cette règle dans `bots/search.py`. Elle change les parties témoins des deux familles et toutes les mesures des Rêves.
+- **Décision 13.** Le labo du lot 2 rejoue chaque comparaison sous trois valeurs d'une fin anticipée. Un constat qui change de signe d'un réglage à l'autre est signalé comme tel.
+- **Décision 14.** Le jeu doit tenir sur BGA sans chat. Au lot 3, les bots n'apprennent aucun code de pose : ils n'émettent que des signaux qu'un inconnu lirait. Point à examiner : en concertation, le bot expert planifie aujourd'hui pour toute la table comme un seul joueur, ce qui suppose une entente parfaite.
+- **Décision 12.** La passe de confirmation est une règle. Elle reste active dans toutes les mesures.
+
 ## Où en est le simulateur face à la grille de la note
 
 Bilan avant le lot 1 : 6 « oui », 9 « en partie », 3 « non ».
@@ -62,7 +69,7 @@ Bilan avant le lot 1 : 6 « oui », 9 « en partie », 3 « non ».
 | --- | --- | --- | --- |
 | 1 | Chaque clause a un test et un compteur | En partie : 30 compteurs, pas un par clause | 2 |
 | 2 | Invariants vérifiés sous jeu aléatoire massif | Oui | — |
-| 3 | Registre des interprétations | Non. Amorcé par la fiche de règles | 1 |
+| 3 | Registre des interprétations | Non. Fait au lot 1 : 17 décisions consignées dans la fiche | 1 |
 | 4 | Information cloisonnée | Oui | — |
 | 5 | Bot de référence sans code propre à une tuile | En partie : aucun identifiant, mais des contextes nommés par tuile sont traités par des règles écrites à la main | 3 |
 | 6 | Chaque tuile réellement jouée par les meilleurs bots | Non | 3 |

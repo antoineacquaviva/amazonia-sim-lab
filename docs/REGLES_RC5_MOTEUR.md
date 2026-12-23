@@ -1,12 +1,12 @@
 # Amazonia : Dernier Rempart — ce que joue le moteur `v1.0-rc5`
 
-**Statut : brouillon à valider par l'auteur.** Cette fiche décrit le jeu tel que le moteur le simule (`engine/`, commit `36d6d93`). Elle est tirée du code, pas du livret. Elle ne remplace pas les documents scellés de `docs/sources_v9/` : elle sert à vérifier que le simulateur mesure bien le jeu voulu.
+**Statut : validée par l'auteur le 23 déc. 2026, avec un défaut du moteur à corriger (décision 15).** Cette fiche décrit le jeu tel que le moteur le simule (`engine/`, commit `36d6d93`). Elle est tirée du code, pas du livret. Elle ne remplace pas les documents scellés de `docs/sources_v9/` : elle sert à vérifier que le simulateur mesure bien le jeu voulu.
 
 Trois usages :
 
 - **Référence de mesure.** Tout chiffre produit par le simulateur porte sur ces règles, pas sur celles du livret v9. Une précision : les campagnes prolongent chaque partie jusqu'au Tour 7 même après une fin anticipée, et mesurent le score de cette partie prolongée (voir section 5).
 - **Liste des écarts.** La section 6 compare le moteur au livret scellé, point par point.
-- **Questions à trancher.** La section 7 liste les 17 points où je ne sais pas si le moteur traduit une décision de l'auteur ou une simplification.
+- **Décisions de l'auteur.** La section 7 consigne ses réponses aux 17 points où le code ne disait pas si le moteur traduisait une décision ou une simplification.
 
 Les règles propres à chacune des 30 tuiles restent dans `contracts/tiles_v1_0_rc1.json` (champ `summary`). Cette fiche ne décrit que leurs règles communes.
 
@@ -59,7 +59,7 @@ La pose est obligatoire dès qu'un emplacement légal existe.
 
 - une parcelle boisée de son propre rayon ;
 - un Gardien volontaire actif, ou un sanctuaire (voir 4.3), sur l'une de ses 2 frontières ;
-- un Rêve actif **qui n'est pas sur l'une de ses 2 frontières**. Un joueur ne peut donc pas rejoindre en 1re vague les Rêves qu'il gouverne, ni ceux de ses voisins immédiats (voir question 15).
+- un Rêve actif **qui n'est pas sur l'une de ses 2 frontières**. Un joueur ne peut donc pas rejoindre en 1re vague les Rêves qu'il gouverne, ni ceux de ses voisins immédiats. C'est un défaut reconnu par l'auteur (décision 15), pas encore corrigé.
 
 On ne pose pas sur une tuile À construire en 1re vague. Un joueur au rayon rasé n'a pas accès à la forêt en 1re vague.
 
@@ -247,26 +247,28 @@ Le nombre de tours, la piste des Tactiques, les Seuils, les dotations et le bar�
 - le retrait du Patron à 3 joueurs (le moteur le met toujours dans le sac) ;
 - six socles de Gardiens et un Témoin d'Éveil (absents du moteur).
 
-## 7. Points à trancher par l'auteur
+## 7. Décisions de l'auteur (23 déc. 2026)
 
-Pour chacun, la question est la même : le moteur traduit-il ta décision ?
+Les 17 points soumis à l'auteur ont été tranchés. Quatorze confirment le moteur, un révèle un défaut à corriger, deux fixent un cadre pour la suite du chantier.
 
-1. **Forêt et difficulté.** La piste `1-1-2-3-4` et les deux niveaux sont-ils le jeu visé, alors que l'historique annonce `1-2-2-3-3` et quatre niveaux ?
-2. **Repousse d'un Rêve.** Un Rêve En Repousse vaut 1 symbole dans le moteur, 0 dans l'historique. Lequel est juste ?
-3. **Repousse globale.** Les symboles convertissent des Souches n'importe où sur la table. Est-ce voulu, ou les flèches vers un rayon existent-elles encore ?
-4. **Infiltration.** Piocher un infiltré ne fait plus Reculer de machine. Son seul effet est qu'un joueur ne pioche pas de menace ce tour-là. Est-ce voulu ?
-5. **Le Patron.** Il ne reste jamais plus d'un tour et ne démonte rien. Est-ce voulu ?
-6. **Coupe rase.** Elle ne touche que le rang 5 (et le rayon du Patron). Une fois le rang 5 vidé, un rayon ne subit plus que des Percées ordinaires. Est-ce voulu ?
-7. **Dégâts ordinaires.** Une Percée ordinaire fait un seul des deux effets, pas les deux. Est-ce voulu ?
-8. **Insectes à la Parade.** Tous les Insectes de la parcelle repartent en réserve, même en surplus. Est-ce voulu ?
-9. **Défenseurs percés.** Ils restent en forêt, défendent encore si une seconde machine attaque la parcelle, et peuvent agir à l'Accalmie, contrairement à ceux qui ont paré. Est-ce voulu ?
-10. **Accalmie au Tour 7.** Elle est jouée. Est-ce voulu ?
-11. **Rayon rasé.** Son joueur ne pose rien en forêt en 1re vague. Est-ce voulu ?
-12. **Passe de confirmation.** Fait-elle partie du jeu sur table, ou est-ce un modèle des regards échangés ?
-13. **Valeur d'une fin anticipée.** Le moteur ne lui donne aucun bonus en arbres. Les bots lui en donnent un, variable selon leur réglage. Quelle valeur veux-tu que les bots visent ?
-14. **Conventions.** Les joueurs ont-ils le droit de convenir d'un code de pose avant la partie ? D'annoncer en concertation ce qu'ils feront au tour suivant ?
-15. **Rêves de ses propres frontières en 1re vague.** Un joueur ne peut pas poser en 1re vague sur un Rêve actif de l'une de ses 2 frontières, alors qu'il le peut sur tous les autres. Le commentaire du code annonce « tout Rêve actif » : c'est peut-être un défaut du moteur. Il pèse sur la mesure des 10 Rêves.
-16. **Tambour bâtisseur.** Un Défenseur des Humains et le Tambour suffisent à construire un Rêve. Est-ce voulu ?
-17. **Nom des niveaux.** Faut-il renommer `NORMAL` et `DIFFICILE` pour éviter la confusion avec le « Normal » du livret ?
+| # | Sujet | Décision | Conséquence |
+| --- | --- | --- | --- |
+| 1 | Forêt et difficulté | Parcelles `1-1-2-3-4` et deux niveaux. | Moteur conforme. L'historique est périmé sur ce point. |
+| 2 | Repousse d'un Rêve | 1 symbole. | Moteur conforme. |
+| 3 | Portée de la Repousse | Les symboles valent pour toute la table. | Moteur conforme. |
+| 4 | Infiltré pioché | Il rentre en main sans faire Reculer de machine. | Moteur conforme. |
+| 5 | Le Patron | Il retourne au sac à chaque Ménage et ne démonte rien. | Moteur conforme. |
+| 6 | Coupe rase | Au rang 5 seulement, et devant Le Patron. | Moteur conforme. |
+| 7 | Percée ordinaire | Un seul effet par Percée. | Moteur conforme. |
+| 8 | Insectes à la Parade | Tous repartent en réserve. | Moteur conforme. |
+| 9 | Défenseurs et Duel percés | Ils restent en forêt jusqu'au Ménage. | Moteur conforme. |
+| 10 | Accalmie au Tour 7 | Elle est jouée. | Moteur conforme. |
+| 11 | Rayon rasé en 1re vague | Aucune pose en forêt. | Moteur conforme. |
+| 12 | Passe de confirmation | C'est une règle du jeu sur table. | Moteur conforme. À écrire dans le futur livret. |
+| 13 | Valeur d'une fin anticipée | Mesurer avec trois réglages : aucun bonus, bonus en arbres, priorité absolue. | Lot 2 : toute comparaison de variantes est rejouée sous les trois réglages. |
+| 14 | Conventions entre joueurs | Aucune entente hors de l'application des règles. Le jeu doit garder tout son intérêt sur BGA sans chat. | Lot 3 : pas de code de pose appris par les bots, seulement des signaux lisibles par un inconnu ; la mesure en jeu croisé devient un critère. |
+| 15 | Rêves de ses frontières en 1re vague | **Défaut du moteur.** Tout Rêve actif doit être accessible en 1re vague. | À corriger dans `engine/` et dans la copie de cette règle chez les bots. Les mesures des 10 Rêves faites avant la correction sont à refaire. |
+| 16 | Tambour bâtisseur | Un Défenseur des Humains et le Tambour suffisent à construire un Rêve. | Moteur conforme. |
+| 17 | Nom des niveaux | `NORMAL` et `DIFFICILE` sont conservés. | Moteur conforme. Ne pas les confondre avec les niveaux du livret v9. |
 
-Une fois ces points tranchés, cette fiche devient la référence des mesures, et chaque écart restant devient soit une correction du moteur, soit une ligne du registre des interprétations.
+Tant que le point 15 n'est pas corrigé, la section 2 décrit le comportement actuel du moteur, défaut compris. Chaque écart de la section 6 qui n'est pas un défaut est désormais une règle voulue : le livret scellé de `docs/sources_v9/` ne décrit plus le jeu simulé.

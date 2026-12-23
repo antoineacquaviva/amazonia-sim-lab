@@ -11,7 +11,7 @@
 2. **Catalogue canonique (SSOT) :** `contracts/tiles_v1_0_rc1.json` — **30 tuiles** (`#01`..`#30`), **15 frontières** et ordre universel (`MAMMIFERES`, `REPTILES`, `OISEAUX`, `HUMAINS`, `ENTITES`, `INSECTES`).
 3. **Historique synthétique post-v9.0 :** `docs/HISTORIQUE_DEPUIS_V9_0.md` (archives Git : `origin/archive/socle-v9-0`, `origin/archive/etape3-sim-v92`, `origin/archive/etape4-tir-controle`, `archive-pre-v1-menage`).
 4. **État courant & commande VM :** `STATUS.md`.
-5. **Ce que joue réellement le moteur :** `docs/REGLES_RC5_MOTEUR.md` (fiche descriptive tirée du code, en attente de validation par l'auteur ; elle liste les écarts avec le livret scellé et ne le remplace pas). Toute modification d'une règle dans `engine/` met cette fiche à jour dans le même commit.
+5. **Ce que joue réellement le moteur :** `docs/REGLES_RC5_MOTEUR.md` (fiche descriptive tirée du code, validée par l'auteur le 23 déc. 2026 ; elle liste les écarts avec le livret scellé, les 17 décisions de l'auteur et un défaut du moteur restant à corriger). Toute modification d'une règle dans `engine/` met cette fiche à jour dans le même commit.
 6. **Chantier « labo de mesure » :** `docs/PLAN_LABO_MESURE.md` (lots, état d'avancement, défauts connus).
 
 ## 2. Architecture en 3 niveaux & État actif du Cœur (`v1.0-rc5`)
