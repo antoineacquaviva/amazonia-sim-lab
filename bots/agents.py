@@ -667,7 +667,7 @@ class HeuristicParameterizedAgent:
         self.jardinier_bonus = float(jardinier_bonus)
         self.tile_calibration = float(tile_calibration)
         self._skip_hidden_map = bool(_skip_hidden_map)
-        self._tile_probe_cache: dict[tuple[int, int, str, str], float] = {}
+        self._tile_probe_cache: dict[tuple[int, int, int, str, str], float] = {}
 
     def _select_scored(
         self,
@@ -709,7 +709,10 @@ class HeuristicParameterizedAgent:
         to = obs.tile(tile_id)
         if to.is_neutralized or self.tile_knowledge <= 0.0:
             return 0.0
-        key = (obs.tour, obs.wave, obs.etape, tile_id)
+        # La valeur dépend du joueur (son siège, son tirage secret) : un même objet sert tous les
+        # sièges, donc la clé porte le siège, faute de quoi le premier joueur interrogé du tour
+        # transmettrait aux suivants une valeur tirée de son propre tirage.
+        key = (obs.observer_seat, obs.tour, obs.wave, obs.etape, tile_id)
         cached = self._tile_probe_cache.get(key)
         if cached is not None:
             return cached

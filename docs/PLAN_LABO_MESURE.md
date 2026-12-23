@@ -253,7 +253,43 @@ B3 passe de 2,2 à 7,2 tuiles bâties par partie, et de 2 % à 23 % de fins avan
 
 **Tests existants ajustés**, parce qu'ils fixaient l'ancienne préférence pour la forêt : `test_defi_01` (lecture des menaces : le barème y est pris sans recalage), `test_coordination_vague2` (le repli de l'ouvreur seul peut viser une autre tuile). Les parties témoins de la famille « bots » changent pour B3 et les quatre styles (16 sur 55) ; la famille « moteur » est identique.
 
-**Reste à faire sur les bots :** B4 (qui ne fait pas mieux que le bot attentif recalé, et planifie comme si les joueurs se parlaient), puis l'épreuve à refaire avec l'enveloppe corrigée.
+**Reste à faire sur les bots :** voir la section suivante pour le bot expert ; puis l'épreuve à refaire avec l'enveloppe corrigée.
+
+## Lot 3 — deuxième correction des bots : cloisonnement et bot expert (23 déc. 2026)
+
+**Une fuite d'information entre joueurs, corrigée.** Un même objet joue tous les sièges. Le barème des bots heuristiques gardait en mémoire la valeur d'une tuile sans noter pour quel joueur elle avait été calculée. Or cette valeur dépend du tirage secret du joueur. Le premier joueur interrogé à chaque vague transmettait donc aux suivants une valeur tirée de son propre tirage : exactement l'échange que le jeu interdit pendant la pose muette. La mémoire est maintenant tenue par siège. Effet sur le score de B3 : nul (−0,04 arbre, de −0,24 à +0,16, sur 394 parties), mais 38 % des parties changent. B3 y perd un peu de débit.
+
+**Le bot expert « planifiait-il comme si les joueurs se parlaient » ? Mesuré : non.** Après l'ouverture des paravents, B4 calculait un plan pour toute la table et le suivait siège après siège. Chaque joueur calcule désormais son propre plan et ne suit que le sien. Sur 96 parties, aucune ne change : à information publique, chaque joueur retrouvait seul le même plan. Le défaut annoncé dans ce plan n'existait donc pas à cet endroit ; la séparation par joueur est gardée, parce qu'elle rend la propriété vraie par construction.
+
+**Ce qui reste une entente possible : l'appariement en passe de confirmation.** Pour bâtir à deux sans chassé-croisé, tous les bots appliquent la même règle d'appariement, fondée sur la priorité des collisions (Gouverneur, Voisin, ordre universel). C'est une convention commune, pas une règle du jeu. Mesuré à tirages appariés :
+
+| | B3 recalé (394 parties) | B4 (96 parties) |
+| --- | --- | --- |
+| Sans cette convention | −0,10 arbre (de −0,48 à +0,29) ; 5,4 tuiles bâties au lieu de 7,5 | −1,41 (de −2,53 à −0,28) ; 3,5 tuiles au lieu de 4,9 |
+| Sans passe de confirmation du tout | −1,17 (de −1,62 à −0,71) | −2,40 (de −3,83 à −0,96) |
+
+« Sans convention » est ici une version naïve (l'ouvreur seul se replie) : c'est une borne haute de ce que la convention rapporte. **Question posée à l'auteur :** cette convention est-elle une entente au sens de sa décision 14 ?
+
+**Où le bot expert perdait des arbres.** Des bots hybrides (B4 partout, sauf un type de décision confié au bot attentif recalé) montrent que B4 ne jouait mieux que lui nulle part, et moins bien sur un point :
+
+| Décision confiée au bot attentif recalé | Écart au B4 pur (96 parties) |
+| --- | --- |
+| Première pose | +0,4 (de −0,9 à +1,7) |
+| Seconde pose | −0,2 (de −1,4 à +1,1) |
+| Accalmie | 0,0 (de −0,8 à +0,8) |
+| Choix d'un pouvoir | +1,0 (de −0,0 à +2,1) |
+| Dé des Oiseaux | +0,4 (de −0,1 à +0,8) |
+
+Cause, pour les pouvoirs : B4 n'examinait que 8 options au plus (l'Activiste en offre jusqu'à 19) et les triait sur l'état d'avant le combat, qui ne dit pas ce que le choix va sauver.
+
+**La correction.** Pour un choix de pouvoir, B4 examine toutes les options (24 au plus) et note chacune après avoir joué la fin de l'Engagement et l'Assaut. Résultat : +0,73 arbre (de +0,17 à +1,29) sur 96 parties à tirages appariés, pour environ 20 % de calcul en plus.
+
+**Ce qui n'a pas marché, et pourquoi c'est instructif.**
+
+- Donner à B4 plus de candidats de pose (8 au lieu de 6) : −0,5 (non établi). Grossir les poids des tuiles dans sa note des positions : −0,9 à −1,6.
+- Faire croire à B4 que ses partenaires jouent comme le bot attentif recalé : −4,4 arbres (de −6,5 à −2,2) sur 48 parties, et 2,4 tuiles bâties au lieu de 4,9. Chaque joueur compte alors sur les autres pour jouer les tuiles, et personne ne le fait. Sans échange, un joueur qui suppose ses partenaires habiles se décharge sur eux : c'est un effet du jeu sans entente, pas seulement des bots.
+
+**État du bot expert.** Il fait jeu égal avec le bot attentif recalé, sans le dépasser nettement. Sa recherche n'ajoute presque rien au barème recalé à ce budget de calcul : la limite est la qualité de sa note des positions et de son modèle de partenaires, pas le nombre de coups examinés.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 

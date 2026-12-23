@@ -302,6 +302,10 @@ def _dedup_decision_choices(
     return out[:max_children]
 
 
+# Nombre maximal d'options examinées pour un choix de pouvoir (avant le combat)
+MAX_OPTION_CHILDREN = 24
+
+
 class SearchReferenceAgent:
     """Famille A : juge de paix par recherche en faisceau (Concertation) et mondes pondérés (Silence)."""
 
@@ -334,7 +338,9 @@ class SearchReferenceAgent:
             target_ratio=self.target_ratio,
         )
         self._plan_tour: int = -1
-        self._plan_cache: dict[tuple[Any, ...], Any] = {}
+        # Un plan par joueur : chacun planifie seul, à partir de ce qu'il voit, et ne suit que son
+        # propre plan. Aucun joueur ne reçoit le plan d'un autre (jeu sans échange entre joueurs).
+        self._plans_by_seat: dict[int, dict[tuple[Any, ...], Any]] = {}
 
     def _eval(self, state: GameState) -> float:
         return evaluate_state(state, self.objective, self.weights, self.target_ratio)
@@ -1006,6 +1012,23 @@ class SearchReferenceAgent:
             total += self._fast_rollout_concertation_and_5a(sim)
         return total / float(self.n_next_scenarios)
 
+    def _post_combat_value(self, state: GameState, dec: ConcertationDecision) -> float:
+        """Valeur d'un état d'avant combat : fin de l'Engagement par choix canoniques, Assaut, puis note."""
+        sim = state.clone_fast()
+        peuples = sim.config.peuples
+        cur: ConcertationDecision | None = dec
+        for _ in range(16):
+            if cur is None or sim.etape == "5A_ACCALMIE":
+                break
+            if cur.callback_kind == "ORDER":
+                cur = apply_concertation_choice(sim, cur.order_items)
+                continue
+            actives = [c for c in cur.choices if c[0] not in ("PASSER", "ARRETER")]
+            cur = apply_concertation_choice(
+                sim, min(actives or cur.choices, key=lambda c: _canonical_choice_key(peuples, c))
+            )
+        return self._eval(sim)
+
     def _beam_plan_from_obs(self, obs: PlayerObservation) -> tuple[Any, dict[tuple[Any, ...], Any]]:
         """Planifie par faisceau de obs.concertation_cursor jusqu'à fin de 5.A."""
         sim0 = reconstruct_open_state(obs)
@@ -1034,7 +1057,11 @@ class SearchReferenceAgent:
                     completed.append((st, hist))
                     continue
                 b_key = st.fast_board_key()
-                choices = _dedup_decision_choices(st, dec, max_children)
+                # Un choix de pouvoir (avant le combat) n'est pas tronqué : ses options sont peu
+                # nombreuses, et la bonne peut être n'importe laquelle.
+                choices = _dedup_decision_choices(
+                    st, dec, MAX_OPTION_CHILDREN if dec.callback_kind == "OPTION" else max_children
+                )
                 for ch in choices:
                     nxt_st = st.clone_fast()
                     nxt_dec = apply_concertation_choice(nxt_st, ch)
@@ -1046,16 +1073,12 @@ class SearchReferenceAgent:
                     if nxt_dec is None:
                         completed.append((nxt_st, new_hist))
                     else:
-                        sc = self._eval(nxt_st)
                         if nxt_st.etape in ("3_CONSTRUCTIONS", "4A_ENGAGEMENT"):
-                            # Bonus O(1) favorisant l'étouffement / la capture avant 4.B sans cloner 4.B
-                            track_pen = 0.0
-                            for rs in nxt_st.config.universal_seats:
-                                r = nxt_st.rayons[rs]
-                                for m in (r.abatteuse, r.bulldozer):
-                                    if m.track_col > 0:
-                                        track_pen += 2.5 if m.anneaux == 0 else 0.2
-                            sc -= track_pen
+                            # Avant le combat, l'état ne dit pas ce que le choix va sauver : on joue
+                            # la fin de l'Engagement et l'Assaut, puis on note l'état obtenu.
+                            sc = self._post_combat_value(nxt_st, nxt_dec)
+                        else:
+                            sc = self._eval(nxt_st)
                         next_candidates.append((round(sc, 9), nxt_st, nxt_dec, new_hist))
 
             if not next_candidates:
@@ -1156,14 +1179,15 @@ class SearchReferenceAgent:
     def _query_plan(self, obs: PlayerObservation) -> Any:
         if obs.tour != self._plan_tour:
             self._plan_tour = obs.tour
-            self._plan_cache.clear()
+            self._plans_by_seat.clear()
         if obs.paravents_ouverts and obs.concertation_cursor is not None:
+            own_plan = self._plans_by_seat.setdefault(obs.observer_seat, {})
             sim_check = reconstruct_open_state(obs)
             bk = sim_check.fast_board_key()
-            if bk in self._plan_cache:
-                return self._plan_cache[bk]
+            if bk in own_plan:
+                return own_plan[bk]
             chosen, new_cache = self._beam_plan_from_obs(obs)
-            self._plan_cache.update(new_cache)
+            own_plan.update(new_cache)
             return chosen
         return None
 
