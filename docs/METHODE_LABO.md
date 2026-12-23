@@ -59,6 +59,13 @@ uv run python scripts/labo.py synergies --tuiles "#17" --confirmer 2  # toutes l
 # Apport de chaque Peuple : ce que la table perd quand son siège joue de façon neutre
 uv run python scripts/labo.py apport
 uv run python scripts/labo.py apport --neutre B2_FAMILIAL --jeu forbid_infiltrer=true
+
+# Enjeu des décisions : ce que coûte de jouer au hasard chaque type de décision, puis chaque tour
+uv run python scripts/labo.py enjeux
+
+# Cause des défaites : où passent les arbres, ce que devient chaque machine piochée
+uv run python scripts/labo.py causes --bots B1_DEBUTANT,B3_ATTENTIF
+uv run python scripts/labo.py causes --bots B3_ATTENTIF --variante forbid_infiltrer=true
 ```
 
 Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur visée, par défaut la moitié du seuil), `--bots`, `--objectifs trois`, `--difficulte NORMAL`, `--joueurs 3,4`, `--max-paires`. Les valeurs sont au format JSON (`true`, `2`, `[1,1,2]`) ; une valeur mal typée est refusée. `--robuste` ne se combine pas avec `--bots` ni `--objectifs`.
@@ -131,6 +138,14 @@ Dans chaque bloc, toutes les équipes mixtes sont jouées sur le même tirage : 
 - **Arbres debout sur son rayon** : sur 11, en fin de partie, toute l'équipe jouant fort.
 
 L'apport dépend des deux bots. Avant de conclure sur un Peuple, rejoue avec un autre bot neutre (`--neutre B2_FAMILIAL`, `--neutre B0_UNIFORME`) : ne retiens que ce qui tient dans les trois cas. La dernière ligne (bien jouer à deux) change de signe avec le bot neutre : ne la lis pas comme une mesure de coopération.
+
+## Lire les constats de `enjeux` et de `causes`
+
+`enjeux` rejoue chaque partie en remplaçant un type de décision par un coup légal tiré au hasard, pour toute la table et toute la partie, puis toutes les décisions d'un seul tour. La perte dit où la partie se joue. « Décisions réelles » compte les décisions où il y avait au moins deux choix ; « perte par décision » divise l'une par l'autre et suppose que les pertes s'ajoutent : c'est un ordre de grandeur.
+
+`causes` tient deux comptabilités exactes, à la fin officielle de la partie : sur 100 arbres au départ (debout, repoussés au Décompte, restés souches, retirés par une Percée, retirés par une Coupe rase) et sur 100 machines piochées (parée, piégée, altérée, étouffée, captive, Percée, Coupe rase). Chaque ligne somme à 100. Les écarts entre bras sont mesurés partie par partie, et seuls ceux dont l'intervalle exclut zéro sont listés. Avec `--variante`, c'est l'outil qui répond à « par où cette règle gagne-t-elle ou perd-elle ses arbres ? ».
+
+Un écart sur une issue n'est pas une cause à lui seul : une bonne équipe pare moins, parce qu'elle étouffe plus de machines avant l'Assaut.
 
 ## Lire le constat
 

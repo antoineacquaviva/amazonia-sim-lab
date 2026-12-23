@@ -10,6 +10,8 @@ Exemples :
     labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF
     labo.py synergies --paire "#02,#06"
     labo.py apport
+    labo.py enjeux
+    labo.py causes --bots B1_DEBUTANT,B3_ATTENTIF
     labo.py options
 """
 
@@ -283,8 +285,88 @@ def build_parser() -> argparse.ArgumentParser:
     p_ap.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
     p_ap.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_en = subs.add_parser(
+        "enjeux",
+        help="Enjeu des décisions : ce que coûte de jouer au hasard chaque type de décision, puis chaque tour.",
+    )
+    p_en.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot qui joue la partie de base.")
+    p_en.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_en.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_en.add_argument("--blocs", type=int, default=96, help="Blocs joués (une table, un tirage, 15 parties).")
+    p_en.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premiers blocs sont toujours joués).")
+    p_en.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_en.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_en.add_argument("--workers", type=int, default=2)
+    p_en.add_argument("--graine", type=int, default=20261223)
+    p_en.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_en.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_en.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_ca = subs.add_parser(
+        "causes",
+        help="Cause des défaites : où passent les arbres, et ce que devient chaque machine piochée.",
+    )
+    p_ca.add_argument(
+        "--bots",
+        default="B1_DEBUTANT,B3_ATTENTIF",
+        help="Bots comparés, séparés par des virgules (écarts entre voisins ; avec --variante, écart variante moins base pour chacun).",
+    )
+    p_ca.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu de base (voir « options »).")
+    p_ca.add_argument("--variante", nargs="*", default=[], metavar="CLE=VALEUR", help="Options ajoutées au jeu de base pour le second bras.")
+    p_ca.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_ca.add_argument("--parties", type=int, default=192, help="Parties par bras.")
+    p_ca.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 24 premières parties sont toujours jouées).")
+    p_ca.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_ca.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_ca.add_argument("--workers", type=int, default=2)
+    p_ca.add_argument("--graine", type=int, default=20261223)
+    p_ca.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_ca.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_ca.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
     return parser
+
+
+def _run_causes(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.causes import causes_des_defaites, render_causes
+
+    result = causes_des_defaites(
+        bots=[b.strip() for b in args.bots.split(",") if b.strip()],
+        options=parse_overrides(args.jeu),
+        variante=parse_overrides(args.variante),
+        parties=args.parties,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_causes(result))
+    return 0
+
+
+def _run_enjeux(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.enjeux import enjeux_des_decisions, render_enjeux
+
+    result = enjeux_des_decisions(
+        bot=args.bot,
+        options=parse_overrides(args.jeu),
+        blocs=args.blocs,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_enjeux(result))
+    return 0
 
 
 def _run_apport(args: argparse.Namespace) -> int:
@@ -412,6 +494,10 @@ def main(argv: list[str] | None = None) -> int:
             return _run_synergies(args)
         if args.commande == "apport":
             return _run_apport(args)
+        if args.commande == "enjeux":
+            return _run_enjeux(args)
+        if args.commande == "causes":
+            return _run_causes(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())

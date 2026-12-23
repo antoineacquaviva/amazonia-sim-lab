@@ -36,6 +36,8 @@
 10. **Labo de mesure, lot 4 en cours (branche `labo-mesure`) :**
    - `scripts/labo.py synergies` : interactions entre tuiles. Plan d'ordre 2 autour du jeu complet (chaque tuile et chaque paire éteintes tour à tour), taux de fausses découvertes tenu, paires fortes rejouées sur des tirages neufs ; donne aussi la valeur de chaque pouvoir et celle de tous les pouvoirs ensemble.
    - `scripts/labo.py apport` : apport de chaque Peuple. Toutes les équipes mixtes (bot fort ou neutre à chaque siège) sur le même tirage, valeur de Shapley par Peuple, pouvoirs de ses tuiles, arbres debout sur son rayon.
+   - `scripts/labo.py enjeux` : enjeu des décisions. Chaque type de décision, puis chaque tour, rejoué au hasard sur le même tirage.
+   - `scripts/labo.py causes` : cause des défaites. Grand livre des arbres et entonnoir des machines, exacts, comparés entre niveaux ou entre le jeu de base et une variante.
    - `scripts/labo.py chance` : part de la chance. Plan croisé pioches × dés par table ; variance du score à table fixée et son origine, bruit propre au bot, écart entre compositions, écart entre niveaux (probabilité de faire mieux, parties pour le voir).
 
 ## Commande de tir sur `amazonia-vm` (PyPy 3.11)

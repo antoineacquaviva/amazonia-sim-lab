@@ -41,6 +41,8 @@ COMMANDES_PERMISES: tuple[str, ...] = (
     "chance",
     "synergies",
     "apport",
+    "enjeux",
+    "causes",
 )
 # Ajoutées par le tir lui-même : la demande ne doit pas les fixer
 OPTIONS_RESERVEES: tuple[str, ...] = ("--vm", "--json", "--sortie")

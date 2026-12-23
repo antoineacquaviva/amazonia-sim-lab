@@ -14,7 +14,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux, épreuve de la première pose, bot attentif recalé, bot expert retouché, réglage avec ou sans convention d'appariement. Restent la valeur des positions apprise et la borne « prophète », à décider après le pré-tir |
-| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | En cours : part de la chance, synergies et apport de chaque Peuple livrés ; restent l'enjeu des décisions et la cause des défaites |
+| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | Les cinq mesures prévues sont livrées (chance, synergies, apport de chaque Peuple, enjeu des décisions, cause des défaites). Restent hors lot : la valeur des accessoires, l'évitabilité des pertes, le journal causal événement par événement |
 | 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
 
 ## Lot 1 — ce qui a été livré
@@ -115,7 +115,7 @@ But : qu'un agent puisse lancer lui-même une mesure longue depuis une conversat
 
 Premier tir réel : `tir/examen-b4-rc5`, 11 520 parties en 548 s sur quatre cœurs sous PyPy 3.11, résultat identique au calcul local sous CPython. Pour le bot expert, c'est un peu plus de deux fois le débit d'une session locale.
 
-Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
+Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`, `enjeux`, `causes`) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
 
 ## Lot 3 — état des lieux tuile par tuile (en cours)
 
@@ -442,28 +442,95 @@ Le dépistage établissait 8 redondances et 4 synergies au taux de fausses déco
 
 Le même bloc donne, dans le jeu fort : ce que valent les pouvoirs des tuiles que le Peuple gouverne, et les arbres restés debout sur son rayon.
 
-**Résultats** (bot fort : bot attentif recalé ; trois bots neutres ; CPython ; 288, 192 et 192 blocs, soit 23 000 parties) :
+**Résultats** (quatre mesures, 30 000 parties : bot attentif recalé contre trois bots neutres, puis bot expert contre B1 en tir à la demande `apport-b4`) :
 
-| Peuple | Poids, neutre B1 | Poids, neutre B2 | Poids, neutre B0 (hasard) | Pouvoirs de ses tuiles | Arbres debout sur son rayon |
-| --- | --- | --- | --- | --- | --- |
-| Humains | 2,35 (+7,8 arbres) | 1,44 (+4,3) | 1,84 (+6,8) | +2,0 arbres (de +1,3 à +2,7) | 6,7 sur 11 |
-| Reptiles | 1,00 (+3,2) | 1,11 (+3,2) | 1,13 (+4,1) | +0,3 (non établi) | 7,7 |
-| Insectes | 0,85 (+2,4) | 0,99 (+2,6) | 0,82 (+2,7) | 0 | 5,2 |
-| Entités | 0,65 (+1,9) | 0,97 (+2,6) | 0,64 (+2,1) | +0,3 (non établi) | 6,7 |
-| Oiseaux | 0,61 (+1,8) | 0,77 (+2,1) | 0,73 (+2,5) | +0,4 (non établi) | 5,0 |
-| Mammifères | 0,35 (+1,0) | 0,67 (+1,8) | 0,75 (+2,5) | −0,3 (non établi) | 6,6 |
+| Peuple | B3 / B1 | B3 / B2 | B3 / hasard | B4 / B1 | Pouvoirs de ses tuiles (B3 ; B4) | Arbres debout sur son rayon |
+| --- | --- | --- | --- | --- | --- | --- |
+| Humains | 2,35 (+7,8 arbres) | 1,44 (+4,3) | 1,84 (+6,8) | 2,12 (+6,9) | +2,0 ; +3,7 arbres | 6,7 sur 11 |
+| Reptiles | 1,00 (+3,2) | 1,11 (+3,2) | 1,13 (+4,1) | 1,29 (+3,8) | non établi | 7,7 |
+| Insectes | 0,85 (+2,4) | 0,99 (+2,6) | 0,82 (+2,7) | 0,65 (+1,8) | non établi | 5,2 |
+| Entités | 0,65 (+1,9) | 0,97 (+2,6) | 0,64 (+2,1) | 0,84 (+2,6) | non établi ; +1,9 | 6,7 |
+| Oiseaux | 0,61 (+1,8) | 0,77 (+2,1) | 0,73 (+2,5) | 0,48 (+1,4) | non établi | 5,0 |
+| Mammifères | 0,35 (+1,0) | 0,67 (+1,8) | 0,75 (+2,5) | 0,47 (+1,4) | non établi ; −0,8 | 6,6 |
 
-Gain à partager par table : 13,6 arbres (neutre B1), 12,4 (B2), 15,6 (hasard).
+Le chiffre est le poids du Peuple (1 = part équitable), suivi de son apport en arbres. Gain à partager par table : 13,6 arbres (B3 / B1), 12,4 (B3 / B2), 15,6 (B3 / hasard), 13,4 (B4 / B1).
 
 **Lecture, à vérifier par l'auteur.**
 
-- **Le jeu des Humains pèse 1,4 à 2,4 fois sa part**, quel que soit le bot neutre. C'est le seul Peuple nettement au-dessus de sa part, et le seul dont les tuiles gouvernées (les Rêves) valent quelque chose d'établi dans le jeu complet (+2 arbres).
-- **Les Reptiles sont à leur part.** Les Insectes en sont proches.
-- **Mammifères et Oiseaux sont sous leur part** dans les trois mesures (0,35 à 0,77) ; les Entités aussi dans deux mesures sur trois. Leur classement entre eux dépend du bot neutre.
+- **Le jeu des Humains pèse 1,4 à 2,4 fois sa part**, dans les quatre mesures. C'est le seul Peuple nettement au-dessus de sa part, et celui dont les tuiles gouvernées (les Rêves) valent le plus dans le jeu complet (+2,0 arbres avec le bot attentif, +3,7 avec le bot expert).
+- **Les Reptiles sont à leur part ou un peu au-dessus** (1,0 à 1,3).
+- **Mammifères et Oiseaux sont sous leur part** dans les quatre mesures (0,35 à 0,77). Insectes et Entités sont entre 0,65 et 1.
 - **Rayons les plus exposés :** Oiseaux et Insectes gardent 5 arbres sur 11, les Reptiles 7,7.
 - **Jouer bien à deux.** L'indice d'interaction entre deux Peuples change de signe avec le bot neutre (positif avec B1, négatif avec B2 et le hasard) : il mesure surtout ce qu'un bon joueur rattrape des erreurs des autres. Il n'établit pas une coopération propre aux voisins.
 
-**Limites.** L'apport mesure ce que le bot fort fait de mieux que le bot neutre avec chaque Peuple : il dépend des deux bots, d'où les trois colonnes. Il ne sépare pas encore l'accessoire du Peuple (Duel, Pièges, second dé, Tambour, anneaux, Insectes) de ses décisions : le moteur n'a pas de réglage pour retirer un accessoire, et en ajouter un est une décision d'auteur. À refaire avec le bot expert comme bot fort (tir à la demande).
+**Limites.** L'apport mesure ce que le bot fort fait de mieux que le bot neutre avec chaque Peuple : il dépend des deux bots, d'où les trois colonnes. Il ne sépare pas encore l'accessoire du Peuple (Duel, Pièges, second dé, Tambour, anneaux, Insectes) de ses décisions : le moteur n'a pas de réglage pour retirer un accessoire, et en ajouter un est une décision d'auteur. 
+
+## Lot 4 — enjeu des décisions (23 déc. 2026)
+
+`uv run python scripts/labo.py enjeux` (module `campaigns/enjeux.py`, fichier neuf).
+
+**Le plan.** Test de perturbation. Dans chaque bloc (une table, un tirage), la partie est jouée par le bot, puis rejouée 14 fois : un type de décision tiré au hasard parmi les coups légaux, pour toute la table et toute la partie (six types) ; toutes les décisions d'un seul tour au hasard (sept tours) ; tout au hasard. Le bot est interrogé à chaque décision même quand son choix est remplacé, pour que son état reste celui de la partie de base. Deux identités sont testées : sans perturbation, la partie est exactement celle du bot ; tout au hasard, c'est exactement celle du bot uniforme.
+
+**Résultats** (bot attentif recalé, 192 blocs, 2 880 parties, 77 s ; score de base 32,4 arbres) :
+
+| Type de décision | Décisions réelles par partie | Perte quand il est joué au hasard | Par décision |
+| --- | --- | --- | --- |
+| 2e pose | 20 | 14,1 arbres (de 13,0 à 15,1) | 0,70 |
+| 1re pose | 29 | 2,7 (de 2,0 à 3,4) | 0,09 |
+| Choix d'un pouvoir ou d'une cible | 10 | 2,4 (de 1,8 à 3,0) | 0,25 |
+| Accalmie | 15 | 1,6 (de 0,8 à 2,4) | 0,11 |
+| Dé des Oiseaux | 3 | 0,6 (de 0,3 à 0,9) | 0,17 |
+| Ordre de résolution | 0 | 0 | — |
+
+Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,0 ; Tour 3, 3,0 ; Tour 4, 1,9 ; Tour 5, 1,6 ; Tour 6, 1,1 ; Tour 7, 0,9. Tout au hasard : 16,0 arbres.
+
+**Lecture, à vérifier par l'auteur.**
+
+- **La partie se joue à la 2e pose.** La jouer au hasard coûte 14 arbres, presque tout l'écart entre le bot et le hasard (16). C'est là que se bâtissent les tuiles et que la table se coordonne.
+- **La 1re pose pèse peu** : 2,7 arbres pour 29 décisions, soit 0,09 arbre par pose. L'épreuve de la première pose, par une autre voie, donne 0,13 : les deux outils concordent.
+- **Le début de partie pèse six fois plus que la fin** : 5,4 arbres pour le Tour 1, 0,9 pour le Tour 7.
+- **L'ordre de résolution n'est jamais une décision** dans le jeu par défaut : l'ordre automatique ne laisse aucun choix.
+- Le dé des Oiseaux est une décision rare (3 par partie) mais qui compte quand elle se présente (0,17 arbre).
+
+**Limites.** Un seul bot pour l'instant. « Au hasard » est une borne : un joueur médiocre fait mieux. Les pertes par type ne s'ajoutent pas exactement (leur somme fait 21 arbres pour 16 perdus quand tout est au hasard).
+
+## Lot 4 — cause des défaites (23 déc. 2026)
+
+`uv run python scripts/labo.py causes` (module `campaigns/causes.py`, fichier neuf).
+
+**Deux comptabilités exactes**, tirées des compteurs que le moteur tient déjà, à la fin officielle de la partie. Sur 100 arbres au départ : debout, repoussés au Décompte, restés souches, retirés par une Percée, retirés par une Coupe rase. Sur 100 machines piochées : parée, piégée, altérée, étouffée (Engagement, Rêve, Toucan), captive, arrivée sur un rayon rasé, Percée, Coupe rase. Les identités sont testées : chaque arbre et chaque machine a une issue et une seule, et les deux premières lignes font le score.
+
+**Résultats** (384 parties par bras, mêmes tables et mêmes tirages) :
+
+| Sur 100 arbres au départ | B1 débutant | B3 attentif recalé | Écart |
+| --- | --- | --- | --- |
+| Debout | 38,5 | 58,9 | +20,4 |
+| Repoussés au Décompte | 0 | 8,1 | +8,1 |
+| Restés souches | 9,9 | 1,5 | −8,4 |
+| Retirés par une Percée | 23,0 | 15,2 | −7,8 |
+| Retirés par une Coupe rase | 28,5 | 16,2 | −12,3 |
+
+| Sur 100 machines piochées | B1 débutant | B3 attentif recalé | Écart |
+| --- | --- | --- | --- |
+| Parées | 21,1 | 11,5 | −9,6 |
+| Piégées | 5,5 | 8,2 | +2,7 |
+| Altérées | 2,8 | 6,0 | +3,2 |
+| Étouffées à l'Engagement | 0 | 6,0 | +6,0 |
+| Étouffées par un Rêve | 0 | 12,4 | +12,4 |
+| Captives de l'Anaconda | 0 | 1,0 | +1,0 |
+| Percées ordinaires | 55,3 | 44,7 | −10,7 |
+| Coupes rases | 15,2 | 10,0 | −5,2 |
+
+**Lecture, à vérifier par l'auteur.**
+
+- **La Coupe rase coûte autant que les Percées ordinaires** : 16 arbres sur 100 pour une bonne équipe, 28 pour des débutants. C'est la première cause de perte chez les débutants.
+- **Une bonne équipe gagne ses arbres avant l'Assaut** : elle étouffe 18 machines sur 100 (12 par un Rêve, 6 à l'Engagement) là où les débutants n'en étouffent aucune. Elle pare deux fois moins : compter les Parades ne dit rien de la qualité de la défense.
+- **La Repousse vaut 8 arbres sur 100** pour une bonne équipe et rien pour des débutants, qui laissent 10 arbres à l'état de souches.
+- Près d'une machine sur deux perce encore, même contre une bonne équipe.
+
+**Exemple sur une règle** (bot attentif recalé, 576 parties par bras) : sans l'Infiltration, le score perd 4,4 points de forêt (de 3,4 à 5,5). La cause est dans le sac : 4,9 Infiltrés de moins sont piochés par partie et 4,4 machines de plus. L'Infiltration sauve des arbres en prenant la place des machines dans le sac, plus qu'en changeant le sort de celles qui sortent.
+
+**Limites.** Les issues sont comptées, pas les dégâts évités : la mesure ne dit pas ce qu'une Parade a sauvé. Le classement de chaque Percée (inévitable, évitable avec l'information disponible, évitable seulement paravents ouverts) reste à faire, de même que la géographie des pertes par rang de parcelle, qui demande de nouveaux compteurs dans le moteur.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
