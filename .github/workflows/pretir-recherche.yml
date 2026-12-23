@@ -1,0 +1,78 @@
+name: Pré-tir de recherche rc5
+# Déclenchement délibéré sur cette branche avec le préfixe [pretir] dans le commit.
+# Une livraison de rapports ou une fusion dans main ne relance aucun calcul.
+on:
+  push:
+    branches: [feat/simulation-research]
+    paths:
+      - .github/workflows/pretir-recherche.yml
+      - .github/pretir-recherche.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pretir-recherche-rc5
+  cancel-in-progress: false
+
+jobs:
+  qualification-et-tir:
+    if: startsWith(github.event.head_commit.message, '[pretir]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      PYTHONHASHSEED: "0"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "pypy3.11"
+      - name: Vérifier la révision, le moteur et la machine
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          python -VV
+          python - <<'PY'
+          import os, sys
+          from campaigns.stats import compute_engine_bots_sha256
+          assert sys.implementation.name == "pypy" and sys.version_info[:2] == (3, 11)
+          assert len(os.sched_getaffinity(0)) >= 4
+          assert compute_engine_bots_sha256() == "2286203dd1f46df5280c92009712779368dc88c506182bd20f80296a305c638b"
+          PY
+      - name: Vérifier le lancement à quatre processus
+        run: |
+          python scripts/run_campagne_v1_0_rc1.py --smoke --workers 4 --output .tmp_runs/smoke.json
+          python scripts/valider_pretir.py smoke .tmp_runs/smoke.json --workers 4
+      - name: Répétition technique Agile
+        run: |
+          python scripts/run_campagne_v1_0_rc1.py --agile --workers 4 --output .tmp_runs/agile.json
+          python scripts/valider_pretir.py agile .tmp_runs/agile.json --workers 4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: repetition-${{ github.sha }}
+          path: .tmp_runs/agile.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+      - name: Pré-tir complet
+        run: |
+          python scripts/run_campagne_v1_0_rc1.py --full --workers 4 --output .tmp_runs/full.json
+          python scripts/valider_pretir.py full .tmp_runs/full.json --workers 4
+          git diff --exit-code HEAD
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: pretir-${{ github.sha }}
+          path: .tmp_runs/full.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+      - name: Copie de secours pour les clients qui ne peuvent lire que les journaux
+        run: |
+          for mode in agile full; do
+            echo "::group::Rapport $mode (gzip + base64)"
+            gzip -n -9 -c ".tmp_runs/$mode.json" | base64 -w 2048 | sed "s/^/rapport-$mode /"
+            echo "::endgroup::"
+          done
