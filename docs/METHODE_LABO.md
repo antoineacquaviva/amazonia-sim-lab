@@ -126,7 +126,11 @@ Sur chaque table (un cercle de Peuples et une difficulté), 4 pioches et 4 lance
 - **Entre niveaux** (dans l'ordre donné à `--bots`, du plus faible au plus fort) : l'écart en points et en arbres, rapporté à la chance d'une partie ; la part des parties où l'équipe la plus forte fait mieux, jouées séparément ou sur le même tirage ; le nombre de parties par équipe pour voir l'écart quatre fois sur cinq.
 - **La part de chance sur l'échelle** : variance due au tirage, rapportée à la somme tirage + niveau. Elle dépend des niveaux choisis : donne toujours l'échelle avec le chiffre.
 
-`--jeu CLE=VALEUR …` mesure une variante de règle ; pour comparer deux variantes, lance deux commandes avec la même graine. `--tables` va jusqu'à 160 ; les 16 premières sont toujours jouées. B4 demande un tir à la demande.
+- **La présence d'un Peuple** : score des tables où il siège moins celui des autres, à taille et difficulté égales (de 3 à 5 joueurs). C'est un contraste entre Peuples, pas une valeur absolue : les six écarts se compensent à peu près. Il demande beaucoup de tables (`--tables 160 --repliques 1`).
+
+Les intervalles viennent d'un rééchantillonnage des tables, corrigé pour les petits plans. Ils couvrent la vraie valeur 94 à 96 fois sur 100 pour les moyennes et les écarts entre niveaux ; pour l'écart-type de la chance et pour les chiffres d'une seule taille de table, compte 9 fois sur 10 en dessous de 48 tables.
+
+`--jeu CLE=VALEUR …` mesure une variante de règle ; pour comparer deux variantes, lance deux commandes avec la même graine. `--tables` va jusqu'à 160 ; les 16 premières sont toujours jouées, et un plan de plus de 64 parties par table est refusé hors VM. B4 demande un tir à la demande.
 
 ## Lire le constat de `synergies`
 
@@ -150,11 +154,26 @@ L'apport dépend des deux bots. Avant de conclure sur un Peuple, rejoue avec un 
 
 ## Lire les constats de `enjeux` et de `causes`
 
-`enjeux` rejoue chaque partie en remplaçant un type de décision par un coup légal tiré au hasard, pour toute la table et toute la partie, puis toutes les décisions d'un seul tour. La perte dit où la partie se joue. « Décisions réelles » compte les décisions où il y avait au moins deux choix ; « perte par décision » divise l'une par l'autre et suppose que les pertes s'ajoutent : c'est un ordre de grandeur.
+`enjeux` rejoue chaque partie en remplaçant un type de décision par un coup légal tiré au hasard, pour toute la table et toute la partie, puis toutes les décisions d'un seul tour. La perte dit où la partie se joue ; elle s'écrit sans signe (14.05 arbres perdus). La perte d'un tour se lit parmi les parties qui atteignent ce tour, avec leur part entre parenthèses : une partie finie plus tôt n'y perd rien par construction. « Décisions réelles » compte les décisions où il y avait au moins deux choix ; « perte par décision » divise l'une par l'autre et suppose que les pertes s'ajoutent : c'est un ordre de grandeur.
 
-`causes` tient deux comptabilités exactes, à la fin officielle de la partie : sur 100 arbres au départ (debout, repoussés au Décompte, restés souches, retirés par une Percée, retirés par une Coupe rase) et sur 100 machines piochées (parée, piégée, altérée, étouffée, captive, Percée, Coupe rase). Chaque ligne somme à 100. Les écarts entre bras sont mesurés partie par partie, et seuls ceux dont l'intervalle exclut zéro sont listés. Avec `--variante`, c'est l'outil qui répond à « par où cette règle gagne-t-elle ou perd-elle ses arbres ? ».
+`causes` tient trois comptabilités exactes, à la fin officielle de la partie : sur 100 arbres au départ (debout, repoussés au Décompte, restés souches, retirés par une Percée, retirés par une Coupe rase), sur 100 machines piochées (parée, piégée, altérée, étouffée, captive, Percée, Coupe rase), et la géographie des pertes (bois retiré par la Coupe rase au cœur, par celle devant Le Patron, par le Bulldozer, par l'Abatteuse ; par rang, du bord au cœur ; par tour ; part des cœurs tombés ; défense présente au moment de la Percée). Chaque ligne des deux premières somme à 100. Les écarts entre bras sont mesurés partie par partie ; ne sont listés, du plus grand au plus petit et quatorze au plus, que ceux dont l'intervalle exclut zéro et qui passent le contrôle des fausses découvertes (10 % par contraste).
+
+« Sans aucune défense » et « à un point de défense près » comptent les pions présents sur la parcelle percée. Ils ne disent pas si la Percée était évitable. Avec `--variante`, c'est l'outil qui répond à « par où cette règle gagne-t-elle ou perd-elle ses arbres ? ».
 
 Un écart sur une issue n'est pas une cause à lui seul : une bonne équipe pare moins, parce qu'elle étouffe plus de machines avant l'Assaut.
+
+## Lire le constat de `usages`
+
+`usages` répond à « à quoi servent les pions, et que vaut chaque usage ? ». Il donne d'abord la répartition des poses de la partie de base : lieux de la 1re vague, de la 2e vague, gestes d'Accalmie, pour la table et par Peuple. Puis une ligne par privation : la même partie rejouée par le même bot privé d'un usage (ses coups sont retirés de sa liste avant qu'il choisisse).
+
+- **La perte** est en arbres au score officiel, positive si l'usage sert. C'est la valeur de l'usage face au meilleur autre usage des mêmes pions : un usage peut être très joué et ne rien valoir, si un autre le remplace.
+- **Tuiles bâties** et **fins anticipées** disent où vont les pions libérés.
+- Pour le Tambour, le Duel et les Pièges, une seconde valeur est donnée sur les seules tables où siège le Peuple concerné.
+- `--usages a,b` choisit les privations (liste : `construction`, `chantier_gardien`, `chantier_reve`, `chantier_nid`, `seulement_gardiens`, `seulement_reves`, `seulement_nids`, `entraide`, `renfort_chez_soi`, `tuiles_v1`, `reve`, `gardien`, `sanctuaire`, `tambour`, `duel`, `enracinement`, `infiltration`, `piege`). `--peuple HUMAINS` ne prive que ce Peuple, sur les tables où il siège.
+
+Trois précautions. Une privation n'est pas une variante de règle : les autres joueurs simulés ne savent pas que le coup est retiré. La valeur mesurée est celle que le bot tire de l'usage : s'il le joue mal, elle est sous-estimée ; confirme avec un second bot avant de conclure. Les privations ne s'ajoutent pas. Le bot attentif tient en 50 secondes (192 blocs) ; le bot expert demande un tir à la demande.
+
+Pour les synergies, garde en tête que le dépistage et la confirmation ne pèsent pas les tailles de table de la même façon (le dépistage pèse davantage les grandes tables) : un écart entre les deux peut venir de là.
 
 ## Lire le constat
 

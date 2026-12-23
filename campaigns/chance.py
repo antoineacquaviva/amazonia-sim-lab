@@ -32,7 +32,7 @@ from bots import AGENT_KINDS, make_agent
 from campaigns.labo import ConfigItems, _jsonable, pair_table, table_pools
 from campaigns.runner_s5 import _git_head_sha
 from campaigns.stats import compute_engine_bots_sha256, t_crit_975
-from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
+from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, UNIVERSAL_ORDER, CircleSpec
 from engine.core import play_game
 from engine.rng import GameScenario
 from engine.state import GameConfig, GameState
@@ -261,6 +261,18 @@ def resumer(tables: Sequence[dict[str, Any]], kinds: Sequence[str]) -> dict[str,
             ddl += len(idx) - 1
         out[f"{k}|var_moyennes_de_table"] = somme / ddl if ddl else 0.0
         out[f"{k}|bruit_moyennes_de_table"] = bruit / ddl if ddl else 0.0
+        # Présence d'un Peuple : score des tables où il siège moins celui des autres, à taille et
+        # difficulté égales. Les strates sans les deux groupes (6 joueurs, par exemple) ne comptent pas.
+        for peuple in UNIVERSAL_ORDER:
+            ecarts: list[float] = []
+            for s in sorted(set(strates)):
+                idx = [i for i, st in enumerate(strates) if st == s and "peuples" in tables[i]]
+                avec = [fiches[i]["moyenne"] for i in idx if peuple in tables[i]["peuples"]]
+                sans = [fiches[i]["moyenne"] for i in idx if peuple not in tables[i]["peuples"]]
+                if avec and sans:
+                    ecarts.append(sum(avec) / len(avec) - sum(sans) / len(sans))
+            if ecarts:
+                out[f"{k}|presence_{peuple}_pct"] = sum(ecarts) / len(ecarts)
     out["ddl_tables"] = float(
         sum(n - 1 for n in (sum(1 for st in strates if st == s) for s in set(strates)) if n >= 2)
     )
@@ -373,6 +385,8 @@ def intervalles(
         vs.sort()
         bas = vs[math.floor(0.025 * (len(vs) - 1))]
         haut = vs[math.ceil(0.975 * (len(vs) - 1))]
+        if cle not in centre:
+            continue  # grandeur absente du plan entier (un Peuple toujours présent, par exemple)
         c = centre[cle]
         if math.isfinite(c) and math.isfinite(bas) and math.isfinite(haut):
             facteur = elargir(cle)
@@ -428,7 +442,13 @@ def _fiche_de_table(
             "sup_separees": separees,
             "sup_meme": meme,
         }
-    return {"n": cercle.n_players, "difficulte": difficulte, "niveaux": niveaux, "paires": paires}
+    return {
+        "n": cercle.n_players,
+        "difficulte": difficulte,
+        "peuples": list(cercle.peuples),
+        "niveaux": niveaux,
+        "paires": paires,
+    }
 
 
 def part_de_chance(
@@ -550,6 +570,9 @@ def part_de_chance(
                 "score_pct_par_taille": {str(n): mesure(f"{k}|moyenne_pct_N{n}") for n in tailles},
                 "score_pct_par_difficulte": {d: mesure(f"{k}|moyenne_pct_{d}") for d in diffs},
                 "ecart_type_entre_compositions_pct": compositions(k),
+                "presence_d_un_peuple_pct": {
+                    p: mesure(f"{k}|presence_{p}_pct") for p in UNIVERSAL_ORDER if f"{k}|presence_{p}_pct" in points
+                },
             },
         }
     entre: dict[str, Any] = {}
@@ -591,6 +614,11 @@ def part_de_chance(
             "secondes": round(time.perf_counter() - t0, 1),
         },
     }
+
+
+def _txt_signe(m: dict[str, Any]) -> str:
+    v, (bas, haut) = m["valeur"], m["ic95"]
+    return f"{v:+.1f}" if bas is None or haut is None else f"{v:+.1f} [{bas:+.1f} ; {haut:+.1f}]"
 
 
 def _txt(m: dict[str, Any], unite: str = "", nd: int = 0) -> str:
@@ -651,6 +679,11 @@ def render_chance(result: dict[str, Any]) -> str:
             + ", ".join(f"{d} {m['valeur']} %" for d, m in et["score_pct_par_difficulte"].items())
             + f" ; à taille et difficulté égales, les compositions s'écartent de ±{_txt(et['ecart_type_entre_compositions_pct'], nd=1)} points"
         )
+        if et["presence_d_un_peuple_pct"]:
+            lines.append(
+                "- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : "
+                + ", ".join(f"{p} {_txt_signe(m)}" for p, m in et["presence_d_un_peuple_pct"].items())
+            )
     if result["entre_niveaux"]:
         lines.append("Entre niveaux, sur les mêmes tables et les mêmes tirages :")
         for cle, e in result["entre_niveaux"].items():

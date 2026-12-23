@@ -14,8 +14,8 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux, épreuve de la première pose, bot attentif recalé, bot expert retouché, réglage avec ou sans convention d'appariement. Restent la valeur des positions apprise et la borne « prophète », à décider après le pré-tir |
-| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | Les cinq mesures prévues sont livrées (chance, synergies, apport de chaque Peuple, enjeu des décisions, cause des défaites). Restent hors lot : la valeur des accessoires, l'évitabilité des pertes, le journal causal événement par événement |
-| 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | Programme du pré-tir prêt et vérifié à la plus petite taille ; la répétition et le tir complet se lancent sur la VM |
+| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | Les cinq mesures prévues sont livrées et relues par un second agent (chance, synergies, apport de chaque Peuple, enjeu des décisions, cause des défaites), plus deux mesures nées des constats : la géographie des pertes et l'usage des pions, qui donne la valeur du Tambour, du Duel et des Pièges tels que les bots les jouent. Restent hors lot : l'évitabilité des pertes, le journal causal événement par événement |
+| 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | Programme du pré-tir prêt (douze étapes). Répétition jouée sur GitHub le 23 déc. : 37 minutes, un défaut de la campagne d'origine trouvé et corrigé. Reste le tir complet, dont l'auteur choisit le lieu |
 
 ## Lot 1 — ce qui a été livré
 
@@ -115,7 +115,7 @@ But : qu'un agent puisse lancer lui-même une mesure longue depuis une conversat
 
 Premier tir réel : `tir/examen-b4-rc5`, 11 520 parties en 548 s sur quatre cœurs sous PyPy 3.11, résultat identique au calcul local sous CPython. Pour le bot expert, c'est un peu plus de deux fois le débit d'une session locale.
 
-Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`, `enjeux`, `causes`), ou la répétition du pré-tir (`pretir --taille agile`, accord de l'auteur du 23 déc. 2026 ; `--taille full` est refusé) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Le tir complet du pré-tir et les campagnes `--agile` et `--full` restent réservés à la VM.
+Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`, `enjeux`, `usages`, `causes`), ou la répétition du pré-tir (`pretir --taille agile`, accord de l'auteur du 23 déc. 2026 ; `--taille full` est refusé) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Le tir complet du pré-tir et les campagnes `--agile` et `--full` restent réservés à la VM.
 
 ## Lot 3 — état des lieux tuile par tuile (en cours)
 
@@ -389,7 +389,7 @@ Un pion perdu de plus a été regardé au passage : le bot attentif ouvre parfoi
 
 `uv run python scripts/labo.py chance` (module `campaigns/chance.py`, fichier neuf).
 
-**Le plan.** Une table est un cercle de Peuples et une difficulté. Sur chaque table, 4 pioches et 4 lancers de dés sont croisés, et chaque rencontre est jouée 2 fois avec des graines de bot différentes : 32 parties par table et par niveau. Le moteur lit la pioche (ordre du sac et des mains) et les dés séparément ; la même pioche se rejoue donc avec d'autres dés sans toucher au moteur. Les tailles de table et les difficultés pèsent autant. Les intervalles viennent d'un rééchantillonnage des tables ; celui de l'écart entre compositions vient d'une loi du khi-deux.
+**Le plan.** Une table est un cercle de Peuples et une difficulté. Sur chaque table, 4 pioches et 4 lancers de dés sont croisés, et chaque rencontre est jouée 2 fois avec des graines de bot différentes : 32 parties par table et par niveau. Le moteur lit la pioche (ordre du sac et des mains) et les dés séparément ; la même pioche se rejoue donc avec d'autres dés sans toucher au moteur. Les tailles de table et les difficultés pèsent autant. Les intervalles viennent d'un rééchantillonnage des tables, corrigé pour les petits plans après la relecture du lot 4 (voir plus bas) ; celui de l'écart entre compositions vient d'une loi du khi-deux.
 
 **Ce que la mesure sépare.**
 
@@ -412,24 +412,26 @@ Un pion perdu de plus a été regardé au passage : le bot attentif ouvre parfoi
 | Normal / Difficile | 41,8 / 34,1 % | 46,0 / 36,3 % | 71,6 / 60,5 % | 72,3 / 58,5 % |
 | 3 / 4 / 5 / 6 joueurs | 37,5 / 38,0 / 37,8 / 38,6 % | 39,6 / 41,2 / 42,1 / 41,8 % | 64,4 / 66,6 / 67,0 / 66,0 % | 64,1 / 66,6 / 65,5 / 65,3 % |
 
-| Entre niveaux | Écart | Rapporté à la chance | Le plus fort fait mieux | Parties par équipe pour le voir |
+| Entre niveaux | Écart | Rapporté à la chance | Le plus fort fait mieux | Parties par équipe pour le voir, à table fixée |
 | --- | --- | --- | --- | --- |
 | B1 → B2 | +2,7 points (+1,5 arbre) | 0,45 fois | 58 % des parties | 175 |
 | B2 → B3 | +24,8 points (+12,3 arbres) | 2,7 fois | 94 % | 3 |
 | B3 → B4 | −0,6 point (de −1,8 à +0,3) | 0 | 47 % | plus de 5 000 |
 
-Part de chance sur l'échelle B2, B3, B4 : 38 % (de 36 à 41) de la variance du score ; le reste est le niveau des joueurs. Sous CPython et sous PyPy, les chiffres de B2 et B3 concordent (±11,5 puis ±11,4 points pour B3).
+Part de chance sur l'échelle B2, B3, B4 : 38 % (de 36 à 41). C'est la variance due au tirage, rapportée à la somme de ce tirage et de l'écart entre les niveaux moyens de l'échelle : le bruit propre aux bots, la composition et la difficulté n'y entrent pas, et l'intervalle ne reflète que le tirage des tables. Sous CPython et sous PyPy, les chiffres de B2 et B3 concordent (±11,5 puis ±11,4 points pour B3).
 
 **Lecture, à vérifier par l'auteur.**
 
-- Pour une équipe qui joue bien, la chance déplace le score d'environ 5 arbres à 4 joueurs. Elle vient surtout de la rencontre entre la machine piochée et le dé, très peu des dés seuls.
+- Pour le bot attentif, la chance déplace le score d'environ 5 arbres à 4 joueurs (3,9 pour le bot expert). Elle vient surtout de la rencontre entre la machine piochée et le dé pour le bot attentif (58 %) ; pour le bot expert, la pioche seule en fait la moitié. Les dés seuls pèsent très peu dans les deux cas.
 - La difficulté coûte 11 à 14 points de forêt à une bonne équipe. La taille de table ne change presque rien (64 à 67 %).
 - À taille et difficulté égales, les compositions de Peuples s'écartent de 6 points pour une bonne équipe, avec le bot attentif comme avec le bot expert : la moitié de ce que fait la chance d'une partie.
-- Les fins anticipées ajoutent peu de variance (11,4 contre 10,1 points).
+- Les fins anticipées ajoutent un quart de variance : 11,4 points d'écart-type contre 10,1 sans elles, soit 130 contre 102 en variance.
 - Le bot expert ne rejoue pas deux fois la même partie : sur un même tirage, son score varie de ±8 points, autant que sous l'effet de la chance. Ses mesures demandent donc plus de parties que celles du bot attentif, qui est entièrement déterministe.
 - L'échelle des bots n'a qu'une vraie marche : B1 et B2 ne se distinguent qu'en 175 parties, B2 et B3 en 3, B3 et B4 jamais. Il manque des niveaux intermédiaires pour dire si le jeu récompense les progrès pas à pas.
 
 **Limites.** La chance est mesurée avec des bots : un joueur humain a aussi son propre « bruit ». La part de chance dépend de l'échelle choisie. Le plan croise la pioche et les dés de toute la partie, pas tour par tour : il ne dit pas encore à quel tour le sort se joue.
+
+**Présence d'un Peuple (ajout du 23 déc. 2026).** `chance` donne aussi, pour chaque Peuple, le score des tables où il siège moins celui des autres, à taille et difficulté égales (de 3 à 5 joueurs : à 6, tous siègent). Bot attentif, 160 tables, 2 560 parties, mesure locale : Humains +6,4 points de forêt (de +3,7 à +9,2), Reptiles +5,6 (de +2,6 à +9,1), Insectes −6,5 (de −9,3 à −4,0), Mammifères −4,1 (de −6,7 à −1,4) ; Oiseaux −1,6 et Entités +0,1, non établis. C'est un contraste : les six écarts se compensent à peu près. Une mesure d'appoint, hors du labo, donne le même tableau pour le bot expert (Humains +8,5 ± 2,3 ; Insectes −7,1 ± 2,7), et aucun écart de plus de 2 points pour les débutants.
 
 ## Lot 4 — synergies entre tuiles (23 déc. 2026)
 
@@ -453,7 +455,7 @@ Part de chance sur l'échelle B2, B3, B4 : 38 % (de 36 à 41) de la variance du 
 | Harpie × Iguane | −2,2 | −1,2 (de −1,9 à −0,5) | Redondance |
 | Iguane × Bivouac | −2,2 | −1,1 (de −1,7 à −0,4) | Redondance |
 | Iguane × Termitière | −1,6 | −1,1 (de −1,8 à −0,3) | Redondance |
-| Tapir × Boto | −1,6 | −0,3 (de −0,9 à +0,3) | Non confirmée |
+| Tapir × Boto | −1,6 | −0,3 (de −0,9 à +0,3) | Non confirmée, ce qui ne veut pas dire absente : sur d'autres tirages, le relecteur trouve −0,8 (de −1,5 à −0,2) |
 | Anaconda × Activiste | −0,6 | −0,3 (de −0,9 à +0,2) | Non confirmée |
 | Boto × Ibijau | +0,9 | +0,4 (de −0,1 à +0,9) | Non confirmée |
 | Téju × Bivouac | +0,5 | +0,2 (de −0,2 à +0,5) | Non confirmée |
@@ -464,7 +466,7 @@ Le dépistage établissait 8 redondances et 4 synergies au taux de fausses déco
 
 - **Aucune synergie entre deux pouvoirs n'est établie** pour le bot attentif. Les interactions confirmées sont toutes des redondances.
 - **L'Iguane fait double emploi** avec trois tuiles (Harpie, Bivouac, Termitière), d'un arbre environ chaque fois ; un premier regard local l'avait aussi sorti avec le Jaguar. Les deux Rêves de l'Activiste et de la Cheffe se recouvrent de deux arbres.
-- **Les pouvoirs se remplacent.** Tous les pouvoirs d'une table valent ensemble 7,0 arbres (de 6,7 à 7,2). Retirés un par un du jeu complet, ils ne coûtent au total que 2,5 arbres (de 1,8 à 3,2) : quand un pouvoir manque, les pions vont sur un autre. L'écart (−4,4 arbres, de −5,0 à −3,8) est la redondance d'ensemble.
+- **Les pouvoirs se remplacent.** Tous les pouvoirs d'une table valent ensemble 7,0 arbres (de 6,7 à 7,2). Retirés un par un du jeu complet, ils ne coûtent au total que 2,5 arbres (de 1,8 à 3,2). L'écart (−4,4 arbres, de −5,0 à −3,8) est la redondance d'ensemble. Cette mesure dit que la valeur est sous-additive, pas où vont les pions ; la mesure `usages` (plus bas) le dit : privée d'une famille de tuiles, la table bâtit les autres.
 - **Valeur de chaque pouvoir dans le jeu complet** (même signe et même ordre que l'état des lieux) : Harpie +1,8, Cheffe +1,7, Bivouac +1,6 en tête ; Guêpier −0,6, Tapir −0,9, Termitière −1,1 en queue.
 - **Leçon de méthode.** Entre le dépistage et la seconde mesure, tous les indices retenus ont fondu d'un quart à quatre cinquièmes : la confirmation sur d'autres tirages n'est pas une précaution de forme.
 
@@ -518,17 +520,17 @@ Le chiffre est le poids du Peuple (1 = part équitable), suivi de son apport en 
 | Dé des Oiseaux | 3 | 0,6 (de 0,3 à 0,9) | 0,17 |
 | Ordre de résolution | 0 | 0 | — |
 
-Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,0 ; Tour 3, 3,0 ; Tour 4, 1,9 ; Tour 5, 1,6 ; Tour 6, 1,1 ; Tour 7, 0,9. Tout au hasard : 16,0 arbres.
+Toutes les décisions d'un seul tour au hasard, parmi les parties qui atteignent ce tour : Tour 1, 5,4 arbres ; Tour 2, 3,0 ; Tour 3, 3,1 ; Tour 4, 2,0 ; Tour 5, 1,9 ; Tour 6, 1,4 ; Tour 7, 1,1 (77 % des parties vont jusqu'au Tour 7). En comptant pour zéro les parties finies plus tôt, comme le faisait la première version : 5,4 ; 3,0 ; 3,0 ; 1,9 ; 1,6 ; 1,1 ; 0,9. Tout au hasard : 16,0 arbres.
 
 **Lecture, à vérifier par l'auteur.**
 
 - **La partie se joue à la 2e pose.** La jouer au hasard coûte 14 arbres, presque tout l'écart entre le bot et le hasard (16). C'est là que se bâtissent les tuiles et que la table se coordonne.
-- **La 1re pose pèse peu** : 2,7 arbres pour 29 décisions, soit 0,09 arbre par pose. L'épreuve de la première pose, par une autre voie, donne 0,13 : les deux outils concordent.
-- **Le début de partie pèse six fois plus que la fin** : 5,4 arbres pour le Tour 1, 0,9 pour le Tour 7.
+- **La 1re pose pèse peu** : 2,7 arbres pour 29 décisions, soit 0,09 arbre par pose. Ce chiffre vaut quand toute la table tire sa 1re pose au hasard toute la partie, la 2e pose du bot réparant ensuite ce qu'elle peut. L'épreuve de la première pose mesure autre chose : la pose d'un seul siège, les autres jouant normalement. Elle trouve de 0,13 à 0,33 arbre entre la meilleure pose et une pose au hasard, et aucun avantage du bot attentif sur le hasard. Les deux outils s'accordent sur l'ordre de grandeur, pas sur la question « le bot attentif pose-t-il mieux que le hasard ? » : oui quand toute la table est perturbée, non siège par siège. La mesure `usages` explique l'écart : l'enjeu de la 1re pose est d'aller ou non sur une tuile, à plusieurs (4,0 arbres perdus si elle reste en forêt), pas le choix de la parcelle par un joueur seul.
+- **Le début de partie pèse cinq fois plus que la fin** : 5,4 arbres pour le Tour 1, 1,1 pour le Tour 7 parmi les parties qui y arrivent. Le « six fois » donné d'abord comptait pour zéro les parties déjà finies et grossissait l'écart.
 - **L'ordre de résolution n'est jamais une décision** dans le jeu par défaut : l'ordre automatique ne laisse aucun choix.
 - Le dé des Oiseaux est une décision rare (3 par partie) mais qui compte quand elle se présente (0,17 arbre).
 
-**Avec le bot expert** (tir `enjeux-b4`, 192 blocs, 2 880 parties) : 2e pose 11,0 arbres (de 10,1 à 12,0), 1re pose 2,8, Accalmie 1,8, choix d'un pouvoir 1,0, dé des Oiseaux 0,8, ordre 0 ; Tour 1, 5,9 arbres, puis 2,6, 2,4, 1,4, 0,8, 0,6 et 0,3 au Tour 7 ; tout au hasard, 16,0. Les deux familles de bots donnent la même carte.
+**Avec le bot expert** (tir `enjeux-b4`, 192 blocs, 2 880 parties) : 2e pose 11,0 arbres (de 10,1 à 12,0), 1re pose 2,8, Accalmie 1,8, choix d'un pouvoir 1,0, dé des Oiseaux 0,8, ordre 0 ; Tour 1, 5,9 arbres, puis 2,6, 2,4, 1,4, 0,8, 0,6 et 0,3 au Tour 7 (moyennes sur toutes les parties, celles finies plus tôt comptant pour zéro : ce tir date d'avant la correction) ; tout au hasard, 16,0. Les deux familles de bots donnent la même carte.
 
 **Limites.** « Au hasard » est une borne : un joueur médiocre fait mieux. Les pertes par type ne s'ajoutent pas exactement (leur somme fait 21 arbres pour 16 perdus quand tout est au hasard).
 
@@ -564,13 +566,156 @@ Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,
 - **La Coupe rase coûte autant que les Percées ordinaires** : 16 arbres sur 100 pour une bonne équipe, 28 pour des débutants. C'est la première cause de perte chez les débutants.
 - **Une bonne équipe gagne ses arbres avant l'Assaut** : elle étouffe 18 machines sur 100 (12 par un Rêve, 6 à l'Engagement) là où les débutants n'en étouffent aucune. Elle pare deux fois moins : compter les Parades ne dit rien de la qualité de la défense.
 - **La Repousse vaut 8 arbres sur 100** pour une bonne équipe et rien pour des débutants, qui laissent 10 arbres à l'état de souches.
-- Près d'une machine sur deux perce encore, même contre une bonne équipe.
+- Plus d'une machine sur deux perce encore, même contre une bonne équipe : 44,7 Percées ordinaires et 10,0 Coupes rases sur 100.
 
 **Les deux familles de bots arrivent au même score par deux chemins** (tir `causes-b3-b4`, 576 parties par bras ; les chiffres du bot attentif sont identiques sous CPython et sous PyPy). Le bot expert n'étouffe presque rien à l'Engagement (0,6 machine sur 100 contre 6,1), pare davantage (15,9 contre 11,2), bâtit moins (4,9 tuiles contre 6,7), subit plus de Coupes rases (+1,7 arbre sur 100) et finit plus souvent avant le Tour 7 (34 % contre 25 %). Un constat qui tient avec les deux bots tient donc pour deux façons de jouer.
 
 **Exemple sur une règle** (bot attentif recalé, 576 parties par bras) : sans l'Infiltration, le score perd 4,4 points de forêt (de 3,4 à 5,5). La cause est dans le sac : 4,9 Infiltrés de moins sont piochés par partie et 4,4 machines de plus. L'Infiltration sauve des arbres en prenant la place des machines dans le sac, plus qu'en changeant le sort de celles qui sortent.
 
-**Limites.** Les issues sont comptées, pas les dégâts évités : la mesure ne dit pas ce qu'une Parade a sauvé. Le classement de chaque Percée (inévitable, évitable avec l'information disponible, évitable seulement paravents ouverts) reste à faire, de même que la géographie des pertes par rang de parcelle, qui demande de nouveaux compteurs dans le moteur.
+**Limites.** Les issues sont comptées, pas les dégâts évités : la mesure ne dit pas ce qu'une Parade a sauvé. Le classement de chaque Percée (inévitable, évitable avec l'information disponible, évitable seulement paravents ouverts) reste à faire, ce classement reste à faire. La géographie des pertes est livrée depuis (section suivante), sans nouveau compteur dans le moteur.
+
+### Géographie des pertes (ajout du 23 déc. 2026)
+
+`causes` tient une troisième comptabilité : le bois retiré par cause, par rang et par tour, la part des cœurs tombés et la défense présente au moment de chaque Percée. Elle vient d'un observateur (`Geographe`) branché sur le crochet d'invariants que le moteur appelle après chaque machine résolue : il compare la forêt avant et après, sans rien changer au moteur. Ses totaux retrouvent les compteurs du moteur, et le Seuil qu'il reconstitue n'a contredit le moteur sur aucune des 8 484 Percées observées (testé).
+
+**Résultats** (tir `causes-geo-b3-b4`, 768 parties par bras, mêmes tables et mêmes tirages) :
+
+| Sur 100 arbres au départ | B1 débutant | B3 attentif | B4 expert |
+| --- | --- | --- | --- |
+| Retirés par une Coupe rase au cœur (rang 5) | 24,2 | 13,0 | 14,9 |
+| Retirés par une Coupe rase devant Le Patron, hors du cœur | 4,3 | 3,0 | 2,9 |
+| Retirés par le Bulldozer | 19,2 | 13,5 | 12,3 |
+| Retirés par l'Abatteuse | 3,9 | 1,9 | 1,9 |
+| Cœurs tombés, en % des rayons | 66,6 | 35,9 | 41,1 |
+| … dont sans aucune défense | 7 % | 25 % | 83 % |
+| … dont à un point de défense près | 40 % | 31 % | 6 % |
+| Percées hors du cœur sur une parcelle sans défense | 66 % | 80 % | 77 % |
+
+Par rang, du bord au cœur (bot attentif) : 1,6 / 2,8 / 5,9 / 8,1 / 13,0. Par tour : 5,8 / 5,3 / 5,0 / 4,5 / 4,1 / 3,7 / 3,0.
+
+Par difficulté (bot attentif, 768 parties chacune, mesure locale) : en Normal, 26 % des cœurs tombent et la Coupe rase au cœur retire 9,5 arbres sur 100 ; en Difficile, 47 % et 17,2. L'écart de score entre les deux niveaux est de 8,9 points de forêt (71,0 contre 62,1) : la Coupe rase au cœur en fait 7,7. En Difficile, 8,1 arbres sur 100 partent dès le Tour 1 (3,6 en Normal), et deux cœurs tombés sur trois le sont sous la Tactique Au loin (un sur deux en Normal).
+
+Paravents ouverts (borne `H1`, 384 parties) : 34 % des cœurs tombent encore, dont 80 % sans défense.
+
+**Lecture, à vérifier par l'auteur.**
+
+- **La Coupe rase est d'abord celle du cœur** : 13 des 16 arbres qu'elle retire sur 100. Le Patron en retire 3.
+- **Un cœur sur trois tombe dès que l'équipe sait jouer**, et même paravents ouverts. Ce qui change avec le niveau, c'est la façon : les débutants défendent le cœur et échouent d'un point ; le bot expert l'abandonne et marque autant.
+- **La difficulté se joue au cœur** : presque tout l'écart entre Normal et Difficile vient de là.
+- **Hors du cœur, quatre Percées sur cinq frappent une parcelle que personne ne défend.**
+
+**Limites.** La défense présente ne dit pas si la Percée était évitable : il faudrait savoir ce que les joueurs pouvaient encore poser. « À un point près » compte les pions présents, pas ceux qu'un allié aurait pu ajouter. Les « écarts établis » entre bras passent maintenant un contrôle des fausses découvertes (Benjamini-Hochberg, 10 %) : un contraste compare une quarantaine de lignes.
+
+## Lot 4 — usage des pions (23 déc. 2026)
+
+`uv run python scripts/labo.py usages` (module `campaigns/usages.py`, fichier neuf).
+
+**Le plan.** Deux lectures sur les mêmes tables et les mêmes tirages. La répartition : dans la partie de base, où vont les pions à la 1re vague, à la 2e vague et à l'Accalmie, pour la table et Peuple par Peuple. La privation : la même partie est rejouée par le même bot privé d'un usage ; les coups de cet usage sont retirés de sa liste avant qu'il choisisse, et s'il ne reste rien la liste entière lui est rendue. La perte dit ce que vaut l'usage pour ce bot, qui reporte ses pions sur le meilleur usage restant. `enjeux` tire la décision au hasard ; `usages` laisse le bot jouer de son mieux sans une famille de coups. Le moteur n'est pas modifié. Dix-huit privations sont prévues ; `--usages` en choisit, `--peuple` ne prive qu'un Peuple.
+
+**Répartition** (bot attentif, tir `usages-b3`, 960 blocs, 15 360 parties ; bot expert, tir `usages-b4`, 192 blocs, 3 072 parties) :
+
+| Où vont les poses | B3, 1re vague | B3, 2e vague | B4, 1re vague | B4, 2e vague |
+| --- | --- | --- | --- | --- |
+| Son propre rayon | 32 % | 4 % | 55 % | 8 % |
+| Le rayon d'un autre | — | 15 % | — | 32 % |
+| Un Rêve actif | 51 % | 12 % | 42 % | 10 % |
+| Un Gardien actif | 18 % | 10 % | 1 % | 2 % |
+| Un chantier de Gardien | — | 29 % | — | 18 % |
+| Un chantier de Nid | — | 20 % | — | 15 % |
+| Un chantier de Rêve | — | 12 % | — | 16 % |
+| Un sanctuaire | 0 % | 0 % | 2 % | 0 % |
+
+Les Humains du bot attentif posent 73 % de leurs premiers pions sur un Rêve actif, avec le Tambour, et 56 % de leurs seconds sur un chantier de Rêve. À l'Accalmie, le bot attentif s'infiltre 38 fois sur 100, ne fait rien 33 fois, enracine 18 fois et tend un Piège 11 fois ; le bot expert s'infiltre 62 fois sur 100.
+
+**Privations** (perte en arbres au score officiel ; positive si l'usage sert) :
+
+| Usage retiré | B3 attentif | B4 expert |
+| --- | --- | --- |
+| Aucun chantier : plus rien ne se construit | 11,7 (de 11,2 à 12,1) | 9,5 (de 8,5 à 10,5) |
+| Aucun Rêve construit | 4,5 (de 4,2 à 4,9) | 6,2 (de 5,3 à 7,1) |
+| Personne sur un Rêve actif | 4,5 (de 4,2 à 4,9) | 6,2 (de 5,3 à 7,1) |
+| Sans le Tambour | 4,4 (de 4,0 à 4,7) ; 5,8 sur les tables avec les Humains | 2,5 (de 1,8 à 3,3) ; 3,4 avec les Humains |
+| 1re pose en forêt seulement | 4,0 (de 3,6 à 4,4) | 4,9 (de 4,0 à 5,8) |
+| Aucune Infiltration | 2,0 (de 1,6 à 2,4) | 3,0 (de 1,9 à 4,1) |
+| Personne sur un Gardien actif | 1,9 (de 1,6 à 2,2) | 0,3, non établi |
+| Aucun Piège tendu | 0,9 ; 1,1 avec les Reptiles | 1,6 ; 2,1 avec les Reptiles |
+| Aucun Nid construit | 0,6 (de 0,3 à 0,9) | 0,2, non établi |
+| Aucun Enracinement choisi | 0,5 (de 0,4 à 0,7) | 0,2, non établi |
+| 2e pose jamais dans la forêt d'un autre | 0,3 (de 0,2 à 0,5) | 1,5 (de 0,7 à 2,2) |
+| Sans le Duel | 0,3 ; 0,5 avec les Mammifères | 0,5 ; 0,7 avec les Mammifères |
+| 2e pose jamais sur son propre rayon | 0,2 (de 0,1 à 0,3) | 0,6 (de 0,2 à 1,0) |
+| Aucun Gardien construit | 0,1, non établi (de −0,2 à +0,4) | −0,2, non établi (de −1,1 à +0,6) |
+| Personne sur un sanctuaire | 0,0 (0,8 % des parties changent) | 0,2, non établi |
+
+Une seule famille à construire (bot attentif, 480 blocs, mesure locale) : avec les Rêves seuls, la table perd 0,5 arbre, non établi (de 0,0 à 1,1) ; avec les Gardiens seuls, 5,8 ; avec les Nids seuls, 7,7.
+
+L'Infiltration se recoupe : privée d'Infiltration par cette mesure, la table perd 2,0 arbres ; avec l'option du moteur `forbid_infiltrer`, 1,8 arbre dans la répétition du pré-tir.
+
+**Lecture, à vérifier par l'auteur.** Voir « Quatre constats creusés ».
+
+**Limites.** Une privation n'est pas une variante de règle : les autres joueurs simulés ne savent pas que le coup est retiré, et le bot expert l'imagine encore chez ses partenaires. La valeur d'un usage est celle que ce bot en tire, face à son meilleur autre usage : un usage que le bot joue mal paraît valoir moins qu'il ne vaut. Les privations ne s'ajoutent pas.
+
+## Relecture indépendante du lot 4 (23 déc. 2026)
+
+Un second agent, qui n'avait pas écrit le lot, a relu les cinq mesures et le programme du pré-tir sur une copie jetable. **Rien de bloquant** : les plans, les appariements et les estimations sont justes, et chaque chiffre de tête rejoué à petite taille se retrouve. Treize constats, tous traités :
+
+| # | Constat | Suite |
+| --- | --- | --- |
+| 1 | Les intervalles de `chance` étaient trop étroits pour les petits plans : à 16 tables, l'intervalle « à 95 % » couvrait la vraie valeur trois fois sur quatre. | Corrigé : chaque strate est rééchantillonnée à une table de moins (Rao et Wu) et l'intervalle est élargi au quantile de Student. Couverture vérifiée sur des tables de synthèse : de 94 à 96 % dès 16 tables pour les moyennes et les écarts entre niveaux ; pour l'écart-type de la chance, 88 % à 16 tables, 93 % à 48, 94 % à 96 ; par taille de table, 88 % à 16 tables, 94 % à 32. Les intervalles publiés plus haut (96 à 160 tables) sont ceux d'avant la correction : ils s'élargissent d'un vingtième au plus. |
+| 2 | `--reprendre` reprenait une étape jouée par un autre code de mesure. | Corrigé : la clé de reprise couvre `campaigns/`. |
+| 3 | « Les deux outils concordent » (1re pose) n'était pas établi. | Phrase réécrite (section des enjeux). |
+| 4 | 13 bogues silencieux sur 15, injectés dans une copie, laissaient les tests au vert. | Tests renforcés : 37 bogues injectés, 37 détectés. |
+| 5 | `synergies` disait « négligeable » sur la demi-largeur de l'intervalle. | Corrigé : tout l'intervalle doit tenir dans ± le seuil. Les paires publiées ne changent pas. |
+| 6 | La perte par tour comptait pour zéro les parties déjà finies. | Corrigé : elle se lit parmi les parties qui atteignent le tour ; « six fois » devient « cinq fois ». |
+| 7 | Les « écarts établis » de `causes` n'avaient pas de contrôle des fausses découvertes. | Corrigé : contrôle de Benjamini-Hochberg par contraste. |
+| 8 | Dépistage et confirmation des synergies ne pèsent pas les tailles de table de la même façon. | Noté dans la méthode ; sans effet visible à la précision atteinte. |
+| 9 | Un budget « nan » passait le plafond local ; le premier regard de `chance` n'avait pas de borne. | Corrigé : budget non fini refusé ; plan de plus de 64 parties par table refusé hors VM. |
+| 10 | Une étape rejouée seule écrasait le rapport ; une fiche tronquée bloquait la reprise. | Corrigé : le rapport garde les étapes déjà jouées par le même code ; écriture en deux temps ; une fiche illisible est rejouée. |
+| 11 | Les sommes de nombres à virgule diffèrent au dernier chiffre entre CPython 3.12 et PyPy. | `cluster_stats`, par où passent les verdicts, somme maintenant avec `math.fsum`. Les autres sommes restent ; l'effet ne se voit qu'à un arrondi près. |
+| 12 | À 3 joueurs tout le monde est voisin : « voisins » et « éloignés » moyennaient des tables différentes. | Corrigé : la comparaison se fait sur les tables de 4 à 6 joueurs. |
+| 13 | Dix phrases de ce plan disaient plus que les chiffres. | Corrigées une à une (chance, synergies, enjeux, causes, programme). |
+
+Trois remarques restent des limites : l'intervalle de l'écart entre compositions suppose des écarts à peu près normaux ; « parties pour voir un écart » vaut à table fixée ; le bot neutre par défaut de `apport` (le débutant) ne bâtit aucune tuile, si bien que sa colonne mêle la qualité du jeu et le fait de bâtir.
+
+## Quatre constats creusés (23 déc. 2026)
+
+L'auteur a demandé de creuser quatre constats du lot 4. Les chiffres viennent des mesures `causes`, `usages`, `chance`, `synergies` et de la répétition du pré-tir ; chaque lecture reste à vérifier par l'auteur. Aucune variante de règle n'est proposée.
+
+### 1. La Coupe rase
+
+- Elle retire 16 arbres sur 100 au bot attentif : 13 au cœur, 3 devant Le Patron (« Géographie des pertes »).
+- Un cœur sur trois tombe, pour le bot attentif (36 %), le bot expert (41 %) et paravents ouverts (34 %). Chaque cœur tombé emporte ses 4 arbres, soit 36 % de son rayon.
+- En Normal, un cœur sur quatre tombe ; en Difficile, un sur deux. Presque tout l'écart entre les deux niveaux est là (7,7 points de forêt sur 8,9).
+- La moitié des cœurs tombés en Normal, et les deux tiers en Difficile, le sont sous la Tactique Au loin : la machine avance de 2 rangs et le Seuil baisse de 1.
+- Parmi les vingt réglages existants, un seul la déplace vraiment : avec une avance de 1 pour Au loin, elle passe de 17,4 à 9,5 arbres sur 100 et le score gagne 3,7 arbres (3,5 pour le bot expert). Sans anneau au départ, ou sans Infiltration, elle monte de 2 arbres.
+- Le niveau de jeu change la façon de perdre le cœur, pas sa fréquence : les débutants le défendent et échouent d'un point (40 % des cas) ; le bot expert l'abandonne (83 % sans défense) et marque autant que le bot attentif.
+
+### 2. La 2e pose
+
+- Elle pèse parce qu'on ne construit qu'à la 2e pose. Jouée au hasard, elle coûte 14,1 arbres au bot attentif ; sans chantier, il en perd 11,7. Pour le bot expert : 11,0 et 9,5.
+- Six secondes poses sur dix du bot attentif vont sur un chantier, une sur six dans la forêt d'un autre. Le bot expert en met la moitié sur un chantier et un tiers dans la forêt d'un autre.
+- L'entraide en forêt vaut peu : 0,3 arbre pour le bot attentif, 1,5 pour le bot expert. Renforcer son propre rayon : 0,2 et 0,6.
+- La passe de confirmation vaut 1,1 arbre au bot attentif et 2,9 au bot expert (répétition du pré-tir).
+- La 1re pose vaut par les tuiles : la moitié des premières poses vont sur un Rêve actif ; tenue en forêt, la table perd 4,0 arbres (4,9 pour le bot expert). Le choix de la parcelle ne pèse presque rien (épreuve de la première pose).
+
+### 3. Les pouvoirs qui se remplacent
+
+- Les Rêves portent la valeur de la construction. Sans Rêve construit, la table perd 4,5 arbres (6,2 pour le bot expert). Sans Nid : 0,6 (non établi pour le bot expert). Sans Gardien : rien d'établi, avec aucun des deux bots.
+- Les Gardiens et les Nids valent quand ils sont seuls, pas en plus des Rêves : seuls à pouvoir être construits, les Gardiens rapportent 5,8 des 11,6 arbres de la construction, les Nids 3,9, les Rêves 11,1 (bot attentif).
+- Deux raisons se lisent dans les mesures. Les pions sont comptés : la table fait 21 secondes poses par partie et bâtit 6,7 tuiles ; privée d'une famille, elle bâtit les autres. Et une machine étouffée une fois n'a pas besoin de l'être deux fois.
+- Par paires (bot attentif) : redondances confirmées entre l'Activiste et la Cheffe (−2,2), la Termitière et le Bivouac (−1,2, puis −1,5 sur des tirages neufs), la Harpie et l'Iguane (−1,2), l'Iguane et le Bivouac (−1,1), l'Iguane et la Termitière (−1,1). Une seule synergie, petite : le Boto et le Colibri (+0,2, puis +0,4 sur des tirages neufs). Matamata × Activiste et Téju × Termitière : négligeables.
+- La Veillée des Racines n'est pas jouée : aucun pion du bot attentif ne va sur un sanctuaire, 2 % des premières poses du bot expert. L'Enracinement choisi vaut 0,5 arbre (non établi pour le bot expert).
+
+### 4. Le poids des Humains
+
+- Une table où siègent les Humains marque 6,4 points de forêt de plus que les autres (de 3,7 à 9,2, bot attentif). Avec les Reptiles : 5,6 de plus. Avec les Insectes : 6,5 de moins. Avec les Mammifères : 4,1 de moins. Chez les débutants, aucun écart ne dépasse 2 points (mesure d'appoint).
+- Ce poids est celui du Tambour : sans lui, la table perd 4,4 arbres, et 5,8 quand les Humains siègent (2,5 et 3,4 pour le bot expert). Les fins anticipées tombent de 22 % à moins de 2 % (bot attentif).
+- Le Tambour pèse parce qu'il sert les Rêves : trois premières poses des Humains sur quatre vont sur un Rêve actif avec le Tambour, et plus d'une seconde sur deux sur un chantier de Rêve. Un pion et le Tambour suffisent à bâtir un Rêve, ou à le faire Étouffer.
+- Les Humains gouvernent cinq des dix Rêves. Les Entités gouvernent les cinq autres, sans accessoire qui compte comme un occupant.
+
+### Ce que ces constats ne disent pas
+
+Ils valent pour deux familles de joueurs simulés, pas pour des joueurs humains : un usage que les bots jouent mal paraît valoir moins qu'il ne vaut. Les Gardiens, la Veillée des Racines et l'entraide en forêt sont les premiers à vérifier sur table. Quand les deux bots, bâtis différemment, donnent la même lecture, elle est plus solide : c'est le cas des Rêves, du Tambour, du cœur et de la 2e pose.
 
 ## Lot 5 — programme du pré-tir (23 déc. 2026)
 
@@ -582,22 +727,67 @@ Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,
 | 2. Banc commun | Taille `complet` : échelle B0 à B5, tuiles bâties, épreuve, parties témoins |
 | 3. État des lieux | Les 30 tuiles, pour le bot attentif et le bot expert, 384 paires par tuile |
 | 4. Appariement | Chaque bot avec et sans la convention d'appariement |
-| 5. Réglages | Vingt réglages du jeu, un par un, avec les deux bots, et pour chacun le grand livre des arbres |
+| 5. Réglages | Vingt réglages du jeu, un par un, avec les deux bots, et pour dix-neuf d'entre eux le grand livre des arbres (la difficulté se compare sans lui) |
 | 6. Chance | 160 tables, quatre niveaux |
 | 7. Synergies | Les 435 paires avec le bot attentif (1 728 blocs), puis avec le bot expert (576 blocs) ; confirmations sur tirages neufs |
 | 8. Apport des Peuples | Quatre couples de bots (fort / neutre) |
 | 9. Enjeux | Bot attentif et bot expert |
-| 10. Causes | Quatre niveaux, 768 parties chacun |
-| 11. Épreuve | 800 positions de vraies parties |
+| 10. Usages | Répartition des poses et dix-huit privations, bot attentif (384 blocs) et bot expert (192 blocs) |
+| 11. Causes | Quatre niveaux, 768 parties chacun, avec la géographie des pertes |
+| 12. Épreuve | 800 positions de vraies parties |
 
 - **Trois tailles.** `--smoke` tourne partout en une minute et sert de test ; `--agile` est la répétition ; `--full` le tir. Hors VM, seule `--smoke` est acceptée.
 - **Répétition en tir à la demande.** L'auteur a autorisé le 23 déc. 2026 la répétition sur GitHub Actions : la commande `labo.py pretir --taille agile` joue le même programme, et le rapport Markdown est le constat du tir. Le tir complet y est refusé tant que l'auteur n'a pas décidé où il se joue.
 - **Une étape en échec n'arrête pas les suivantes.** Elle est signalée en tête du rapport, n'est pas écrite sur disque, et se rejoue avec `--reprendre` ; la commande rend alors le code 1.
 - **Sans budget de temps.** Chaque étape joue une taille fixe : le rapport ne dépend ni de la machine ni du nombre de processus.
-- **Reprise.** Chaque étape finie est écrite aussitôt ; `--reprendre` ne rejoue que ce qui manque, pour la même taille et le même code. `--etapes` joue une partie du programme.
+- **Reprise.** Chaque étape finie est écrite aussitôt ; `--reprendre` ne rejoue que ce qui manque, pour la même taille et le même code de mesure (moteur, bots, campagnes et contrat des tuiles). `--etapes` joue une partie du programme, et le rapport garde les étapes déjà jouées par le même code.
 - **Les réglages** sont des options que le moteur a déjà : le programme mesure leur effet et n'en propose aucune (liste dans `campaigns/programme.py`).
 
-Durées attendues sous PyPy avec 8 processus, d'après les débits mesurés dans les tirs à la demande : une demi-heure environ pour `--agile` (dont 10 à 20 minutes de campagne d'origine), trois heures environ pour `--full` (dont 35 à 55 minutes de campagne d'origine ; les synergies du bot expert, l'état des lieux et les réglages font l'essentiel du reste). Elles sont à confirmer par la répétition.
+Durées attendues avant la répétition : une demi-heure pour `--agile` et trois heures pour `--full`, sous PyPy avec 8 processus.
+
+### Répétition (23 déc. 2026)
+
+Tir à la demande `pre-tir-repetition` (commit `e934a8b`, PyPy 3.11, 4 cœurs) : 37 minutes, 2 219 secondes de jeu, onze étapes (l'étape des usages est venue ensuite).
+
+| Étape | Durée | |
+| --- | --- | --- |
+| Campagne d'origine | 412 s | **échec**, voir ci-dessous |
+| Banc commun | 124 s | |
+| État des lieux des 30 tuiles | 259 s | |
+| Appariement | 41 s | |
+| Réglages, un par un | 773 s | |
+| Part de la chance | 119 s | |
+| Synergies | 132 s | |
+| Apport des Peuples | 179 s | |
+| Enjeux | 70 s | |
+| Causes | 29 s | |
+| Épreuve | 82 s | |
+
+**Ce que la répétition a trouvé.** La campagne d'origine s'arrête à la taille `agile` : `Choix invalide pour STEP5A_ACCALMIE : ('ANACONDA_CAPTURER', …)`. Le défaut est dans la sonde de flexibilité de la campagne (`campaigns/metrics_s4.py`), antérieure à ce chantier. Son joueur « rigide » masque les jetons révélés ; le bot qu'il interroge simule alors une option qui n'existe que grâce à ces jetons (capture de l'Anaconda, Étouffement de l'Activiste…) et n'y retrouve pas la décision posée. Le défaut dormait tant que les bots ne bâtissaient pas ces tuiles ; depuis le recalage du lot 3, la sonde s'arrête sur 10 des 64 tables qui ont l'Anaconda, pour une seule graine. Le `--smoke` ne le voyait pas. Corrigé le 23 déc. : le joueur rigide prend alors la première option qui agit, à l'aveugle. Aucun chiffre obtenu avant la correction ne change, puisque ces cas arrêtaient la sonde. Deux tests le gardent, et 1 182 passages de la sonde sur les 197 tables ne lèvent plus rien.
+
+Les dix autres étapes ont tourné, parce qu'une étape en échec n'arrête plus le programme. Sa trace est maintenant gardée dans le rapport : c'est elle qui a désigné la sonde.
+
+**Réglages : ce qui déplace le score** (bot attentif, 384 paires ; bot expert, 96 paires ; écart en arbres au score officiel) :
+
+| Réglage | B3 attentif | B4 expert | Coupe rase, sur 100 arbres (B3) |
+| --- | --- | --- | --- |
+| Niveau difficile plutôt que normal | −4,5 (de −5,0 à −4,0) | −4,9 (de −6,3 à −3,6) | |
+| Au loin : avance de 1 au lieu de 2 | +3,7 (de +3,2 à +4,2) | +3,5 (de +2,2 à +4,7) | de 17,4 à 9,5 |
+| Sans l'Infiltration | −1,8 (de −2,4 à −1,2) | −2,4 (de −3,9 à −0,9) | de 17,4 à 19,0 |
+| Aucun anneau posé au départ | −1,5 (de −1,7 à −1,2) | −1,3 (de −2,2 à −0,5) | de 17,4 à 19,3 |
+| 2e vague sans passe de confirmation | −1,1 (de −1,5 à −0,7) | −2,9 (de −4,0 à −1,7) | de 17,4 à 17,6 |
+| Sans fin anticipée | −0,5 (de −0,8 à −0,2) | −2,5 (de −3,8 à −1,2) | de 17,4 à 17,9 |
+| Machines indifférenciées | +1,3 (de +0,9 à +1,6) | 0,0 (de −1,0 à +1,1) | de 17,4 à 16,8 |
+| Deux anneaux posés au départ | +0,7 (de +0,5 à +0,9) | +0,6, non établi | de 17,4 à 16,8 |
+| Aucun Piège / deux Pièges au départ | −0,7 / +0,5 | −0,3 / +0,3, non établis | 17,7 / 16,2 |
+| Trois barèmes de Repousse | de −0,2 à +0,2 | de −0,7 à +0,1 | inchangée |
+| Aucun Insecte / deux Insectes au départ | −0,1 / −0,1, non établis | −0,7, non établi / +0,8 | 17,2 / 18,0 |
+| Tactiques sans modificateur de Seuil | −0,1, non établi | +0,9, non établi | de 17,4 à 18,2 |
+| Ordre de résolution au choix | 0,0 | 0,0 | inchangée |
+
+Les trois variantes de chiffres gravés changent le nombre d'arbres du rayon : leur écart en arbres ne se compare pas tel quel, et elles sont laissées hors du tableau.
+
+**Durée du tir complet, d'après la répétition.** Environ 5 heures sur 4 cœurs, 2 h 30 sur 8 (campagne d'origine 1 h 30, réglages 50 minutes, synergies 1 heure, état des lieux 35 minutes, le reste 1 heure). Un tir à la demande est plafonné à 5 h 50 : le tir complet y tiendrait de justesse d'un seul bloc, et à l'aise en quatre tirs lancés en même temps avec `--etapes` (une heure et demie). Le lieu du tir complet reste à décider par l'auteur.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
@@ -607,7 +797,7 @@ Les deux branches ayant réécrit la campagne chacune à sa façon, leurs rappor
 
 Vérifié le 23 déc. : le banc tourne sans modification sur `feat/simulation-research` (commit `8613e70`), dans une copie jetable. À la taille `essai` (24 parties par niveau, trop peu pour conclure) : même jeu des deux côtés ; B0, B1 et B2 identiques ; B3 quasi identique ; le B4 de l'autre branche marque 2,0 arbres de plus (de +0,5 à +3,4) et finit plus souvent avant le Tour 7 (50 % contre 29 %).
 
-Les mesures du lot 4 et le programme du pré-tir sont livrés. Il reste la répétition (`--agile`) puis le tir complet (`--full`), à lancer sur la VM.
+Les mesures du lot 4 et le programme du pré-tir sont livrés, la répétition est faite (section « Répétition »). Il reste le tir complet (`--full`), dont l'auteur doit choisir le lieu.
 
 ## Contexte : deux branches, plusieurs IA (23 déc. 2026)
 
@@ -691,6 +881,8 @@ Environ 4 000 parties jouées sous CPython 3.12 sur 2 cœurs, hors dépôt. Ce s
 - L'équité par Peuple compare des tables différentes, sans appariement (lot 4).
 - Le crédit contrefactuel et la saveur des décisions prolongent les parties avec un bot glouton (lot 4).
 - La prime à la prévoyance traite les deux difficultés d'une même table comme deux paires indépendantes (lot 4).
+- La sonde de flexibilité de la campagne d'origine s'arrêtait dès qu'un bot bâtissait certaines tuiles. Corrigé le 23 déc. (section « Répétition »).
+- La Veillée des Racines n'est presque jamais jouée par les bots (aucune pose du bot attentif sur un sanctuaire, 2 % des premières poses du bot expert) : les mesures ne disent rien de cette fin anticipée.
 - `H1` joue avec le budget de calcul de B4. Au budget de B5, son score ne change pas (−0,3 ± 1,9 point).
 - La campagne exclut B5 des sondes, faute de débit. Le labo accepte B5 (`--bots B5_QUASI_OPTIMAL`), mais à 1,2 partie par seconde il relève de la VM.
 

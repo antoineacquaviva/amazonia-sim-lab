@@ -43,7 +43,7 @@ from campaigns.stats import (
 from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
 from engine.core import play_game
 from engine.rng import MACHINE_ABATTEUSE, GameScenario
-from engine.state import TAC_SUR_PLACE, GameConfig, GameState
+from engine.state import TAC_AU_LOIN, TAC_SUR_PLACE, GameConfig, GameState
 
 SCHEMA = "causes-v2"
 FDR = 0.10  # part tolérée de fausses découvertes parmi les écarts dits « établis » d'un contraste
@@ -90,6 +90,7 @@ DEFENSE: tuple[tuple[str, str], ...] = (
     ("n_coeur", "Coupes rases au cœur par partie"),
     ("n_coeur_sans_defense", "Coupes rases au cœur sans aucune défense, par partie"),
     ("n_coeur_a_un_point", "Coupes rases au cœur à un point de défense près, par partie"),
+    ("n_coeur_au_loin", "Coupes rases au cœur sous la Tactique Au loin, par partie"),
     ("n_ordinaires", "Percées hors du cœur par partie"),
     ("n_ordinaires_sans_defense", "Percées hors du cœur sans aucune défense, par partie"),
 )
@@ -123,6 +124,7 @@ class Geographe:
         self.n_coeur = 0
         self.n_coeur_sans_defense = 0
         self.n_coeur_a_un_point = 0
+        self.n_coeur_au_loin = 0
         self.n_ordinaires = 0
         self.n_ordinaires_sans_defense = 0
         self.desaccords = 0
@@ -182,6 +184,7 @@ class Geographe:
             self.n_coeur += 1
             self.n_coeur_sans_defense += defense == 0
             self.n_coeur_a_un_point += seuil - defense == 1
+            self.n_coeur_au_loin += tactique.name == TAC_AU_LOIN
         else:
             cause = "cr_patron" if patron == siege else ("retires_abatteuse" if machine == MACHINE_ABATTEUSE else "retires_bulldozer")
             self.n_ordinaires += 1
@@ -202,6 +205,7 @@ class Geographe:
             "n_coeur": float(self.n_coeur),
             "n_coeur_sans_defense": float(self.n_coeur_sans_defense),
             "n_coeur_a_un_point": float(self.n_coeur_a_un_point),
+            "n_coeur_au_loin": float(self.n_coeur_au_loin),
             "n_ordinaires": float(self.n_ordinaires),
             "n_ordinaires_sans_defense": float(self.n_ordinaires_sans_defense),
         }
@@ -280,6 +284,7 @@ def _defense(bras: dict[str, Any]) -> dict[str, float | None]:
     return {
         "coeur_sans_defense_pct": part("n_coeur_sans_defense", "n_coeur"),
         "coeur_a_un_point_pct": part("n_coeur_a_un_point", "n_coeur"),
+        "coeur_au_loin_pct": part("n_coeur_au_loin", "n_coeur"),
         "ordinaires_sans_defense_pct": part("n_ordinaires_sans_defense", "n_ordinaires"),
     }
 
@@ -448,7 +453,8 @@ def render_causes(result: dict[str, Any]) -> str:
             + (
                 ""
                 if d["coeur_sans_defense_pct"] is None
-                else f", dont {d['coeur_sans_defense_pct']:.0f} % sans aucune défense et {d['coeur_a_un_point_pct']:.0f} % à un point de défense près"
+                else f", dont {d['coeur_sans_defense_pct']:.0f} % sans aucune défense, {d['coeur_a_un_point_pct']:.0f} % à un point de défense près, "
+                f"et {d['coeur_au_loin_pct']:.0f} % sous la Tactique Au loin"
             )
             + (
                 ""

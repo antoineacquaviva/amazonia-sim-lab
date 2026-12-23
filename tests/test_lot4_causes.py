@@ -152,7 +152,7 @@ def test_chaque_compteur_du_moteur_va_dans_sa_ligne() -> None:
 
 def test_la_geographie_retrouve_les_compteurs_du_moteur() -> None:
     """L'observateur, branché hors du moteur, redonne ses totaux, et reconstitue le Seuil sans erreur."""
-    percees = 0
+    percees = coeurs = au_loin = 0
     for i, cercle in enumerate(ALL_197_CIRCLES[2::11]):
         diff = ("NORMAL", "DIFFICILE")[i % 2]
         for kind in ("B0_UNIFORME", "B1_DEBUTANT", "B3_ATTENTIF"):
@@ -175,9 +175,13 @@ def test_la_geographie_retrouve_les_compteurs_du_moteur() -> None:
             assert f["retires_bulldozer"] * foret / 100.0 >= m.arbres_retires_ordinaire - 1e-9
             assert f["couches"] == pytest.approx(100.0 * m.arbres_couches_en_souches / foret)
             assert geo.n_coeur + geo.n_ordinaires <= m.m_fate_percee_ordinaire + m.m_fate_percee_coupe_rase
-            assert geo.n_coeur_sans_defense + geo.n_coeur_a_un_point <= geo.n_coeur
+            assert geo.n_coeur_sans_defense + geo.n_coeur_a_un_point <= geo.n_coeur and geo.n_coeur_au_loin <= geo.n_coeur
+            coeurs += geo.n_coeur
+            au_loin += geo.n_coeur_au_loin
             percees += geo.n_coeur + geo.n_ordinaires
     assert percees > 500
+    # Au loin est la première cause de chute d'un cœur, sans être la seule
+    assert 0.4 * coeurs < au_loin < coeurs
 
 
 def test_un_ecart_etabli_passe_le_controle_des_fausses_decouvertes() -> None:

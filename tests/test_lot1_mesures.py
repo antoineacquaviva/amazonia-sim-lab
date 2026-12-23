@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from typing import Any
 
 from bots import MixedTeamAgent, MyopicCoreAgent, SearchReferenceAgent, make_agent
 from campaigns.metrics_s3 import (
@@ -16,6 +17,7 @@ from campaigns.metrics_s3 import (
     simulate_game_sample,
     tile_measure_status,
 )
+from campaigns.metrics_s4 import _RigidPreRevealAgent, run_flexibility_probe
 from campaigns.runner_s5 import (
     _build_agent_for_tag,
     _ladder_paired_section,
@@ -157,3 +159,49 @@ def test_portrait_tuile_non_jouee_sans_verdict_statistique() -> None:
     absente = next(t for t in ALL_TILE_IDS if t not in circle.active_tiles)
     assert portraits[absente]["n_paired"] == 0
     assert portraits[absente]["delta_text_q_fdr"] is None
+
+
+def test_la_sonde_de_flexibilite_survit_aux_options_nees_des_jetons_reveles() -> None:
+    """Le joueur rigide ne voit pas les jetons révélés : une option qui n'existe que grâce à eux n'arrête plus la sonde.
+
+    Sur ces trois tables et ces graines, la sonde levait « Choix invalide » avant la correction
+    (Étouffement de l'Activiste, capture de l'Anaconda) : la répétition du pré-tir s'y est arrêtée.
+    """
+    cercles = [c for c in ALL_197_CIRCLES if c.circle_id in (2, 23, 52)]
+    assert len(cercles) == 3
+    res = run_flexibility_probe(cercles, difficulties=("NORMAL", "DIFFICILE"), base_seed=430000, max_events=10_000)
+    assert res["n_events"] > 0 and res["total_concertation_decisions"] > 0
+    assert 0.0 <= res["pivot_rate_pct"] <= 100.0
+
+
+def test_le_joueur_rigide_choisit_a_l_aveugle_quand_la_simulation_echoue() -> None:
+    class Bute:
+        def choose_option(self, obs: Any, context: str, tile_id: str, options: Any) -> Any:
+            raise ValueError("Choix invalide")
+
+        def choose_order(self, obs: Any, context: str, items: Any) -> Any:
+            raise ValueError("Ordre invalide")
+
+    class Docile:
+        def choose_option(self, obs: Any, context: str, tile_id: str, options: Any) -> Any:
+            return options[-1]
+
+        def choose_order(self, obs: Any, context: str, items: Any) -> Any:
+            return tuple(reversed(items))
+
+    class Observation:  # le masque ne lit que les rayons
+        rayons: tuple[Any, ...] = ()
+
+    masque = _RigidPreRevealAgent._mask_obs
+    _RigidPreRevealAgent._mask_obs = staticmethod(lambda obs: obs)  # type: ignore[method-assign]
+    try:
+        options = (("PASSER",), ("ETOUFFER", 1, "BULLDOZER"), ("ETOUFFER", 0, "ABATTEUSE"))
+        rigide = _RigidPreRevealAgent(Bute())  # type: ignore[arg-type]
+        assert rigide.choose_option(Observation(), "STEP4A2_ACTIVISTE", "#22", options) == ("ETOUFFER", 1, "BULLDOZER")  # type: ignore[arg-type]
+        assert rigide.choose_option(Observation(), "X", "#22", (("PASSER",),)) == ("PASSER",)  # type: ignore[arg-type]
+        assert rigide.choose_order(Observation(), "X", ("#09", "#06")) == ("#09", "#06")  # type: ignore[arg-type]
+        docile = _RigidPreRevealAgent(Docile())  # type: ignore[arg-type]
+        assert docile.choose_option(Observation(), "X", "#22", options) == ("ETOUFFER", 0, "ABATTEUSE")  # type: ignore[arg-type]
+        assert docile.choose_order(Observation(), "X", ("#09", "#06")) == ("#06", "#09")  # type: ignore[arg-type]
+    finally:
+        _RigidPreRevealAgent._mask_obs = masque  # type: ignore[method-assign]

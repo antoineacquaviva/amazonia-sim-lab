@@ -740,7 +740,15 @@ def aggregate_rupture_lifecycle(samples: Sequence[GameSample]) -> dict[str, Any]
 
 
 class _RigidPreRevealAgent:
-    """Évalue les décisions de Concertation en masquant les track_col fraîchement révélés en 2.D."""
+    """Évalue les décisions de Concertation en masquant les track_col fraîchement révélés en 2.D.
+
+    Certaines décisions n'existent que grâce aux jetons révélés (capture de l'Anaconda, Étouffement
+    du Jaguar ou de l'Activiste…). Le bot qui les simule à partir de l'observation masquée n'y
+    retrouve pas la décision qu'on lui pose, et sa simulation lève une erreur. Le joueur rigide,
+    qui ne voit pas ces jetons, prend alors la première option qui agit, ou l'ordre tel quel :
+    c'est un choix à l'aveugle. Sans cette reprise, la sonde s'arrêtait dès qu'un bot bâtissait ces
+    tuiles (répétition du pré-tir, 23 déc. 2026).
+    """
 
     def __init__(self, inner: Agent) -> None:
         self.inner = inner
@@ -767,7 +775,10 @@ class _RigidPreRevealAgent:
     def choose_order(
         self, obs: PlayerObservation, context: str, items: tuple[str, ...]
     ) -> tuple[str, ...]:
-        return self.inner.choose_order(self._mask_obs(obs), context, items)
+        try:
+            return self.inner.choose_order(self._mask_obs(obs), context, items)
+        except ValueError:
+            return items
 
     def choose_option(
         self,
@@ -776,7 +787,11 @@ class _RigidPreRevealAgent:
         tile_id: str,
         options: tuple[Action, ...],
     ) -> Action:
-        return self.inner.choose_option(self._mask_obs(obs), context, tile_id, options)
+        try:
+            return self.inner.choose_option(self._mask_obs(obs), context, tile_id, options)
+        except ValueError:
+            agissent = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
+            return agissent[0] if agissent else options[0]
 
     def choose_accalmie_action(
         self, obs: PlayerObservation, legal_actions: tuple[Action, ...]

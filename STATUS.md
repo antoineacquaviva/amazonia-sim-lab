@@ -33,14 +33,16 @@
    - `scripts/labo.py examen` : état des lieux tuile par tuile (bâtie ou non, valeur du pouvoir). Le bot attentif est recalé (il notait la forêt trop haut) : +10 arbres, 29 tuiles sur 30 bâties, jeu égal avec B4. Un défaut de symétrie de la clé de départage est corrigé. Le bot expert est retouché (choix des pouvoirs, tri des poses) sans gain net établi.
    - Convention d'appariement des bots (qui rejoint l'ouvreur seul d'une tuile) : gardée par décision de l'auteur, et mesurable avec ou sans elle (`B3_SANS_APPARIEMENT`, `B4_SANS_APPARIEMENT`). Détail dans `docs/PLAN_LABO_MESURE.md`.
 
-10. **Labo de mesure, lot 4 en cours (branche `labo-mesure`) :**
+10. **Labo de mesure, lot 4 livré et relu (branche `labo-mesure`) :**
    - `scripts/labo.py synergies` : interactions entre tuiles. Plan d'ordre 2 autour du jeu complet (chaque tuile et chaque paire éteintes tour à tour), taux de fausses découvertes tenu, paires fortes rejouées sur des tirages neufs ; donne aussi la valeur de chaque pouvoir et celle de tous les pouvoirs ensemble.
    - `scripts/labo.py apport` : apport de chaque Peuple. Toutes les équipes mixtes (bot fort ou neutre à chaque siège) sur le même tirage, valeur de Shapley par Peuple, pouvoirs de ses tuiles, arbres debout sur son rayon.
    - `scripts/labo.py enjeux` : enjeu des décisions. Chaque type de décision, puis chaque tour, rejoué au hasard sur le même tirage.
+   - `scripts/labo.py usages` : usage des pions. Où vont les poses, et ce que perd la table quand le bot est privé d'un usage (construction, Rêves, Tambour, entraide…).
+   - `scripts/labo.py causes` tient aussi la géographie des pertes : bois retiré par cause, par rang et par tour, cœurs tombés, défense présente. `scripts/labo.py chance` donne aussi la présence de chaque Peuple.
    - `scripts/labo.py causes` : cause des défaites. Grand livre des arbres et entonnoir des machines, exacts, comparés entre niveaux ou entre le jeu de base et une variante.
    - `scripts/labo.py chance` : part de la chance. Plan croisé pioches × dés par table ; variance du score à table fixée et son origine, bruit propre au bot, écart entre compositions, écart entre niveaux (probabilité de faire mieux, parties pour le voir).
 
-11. **Pré-tir (branche `labo-mesure`) :** `scripts/pre_tir.py` enchaîne la campagne d'origine et les mesures du labo (11 étapes) et écrit un rapport unique, à trois tailles (`--smoke`, `--agile`, `--full`). Chaque étape finie est écrite aussitôt ; `--reprendre` repart de là. La répétition (`--agile`) se joue aussi en tir à la demande sur GitHub (`labo.py pretir --taille agile`, accord de l'auteur du 23 déc. 2026) ; le lieu du tir complet reste à décider.
+11. **Pré-tir (branche `labo-mesure`) :** `scripts/pre_tir.py` enchaîne la campagne d'origine et les mesures du labo (12 étapes) et écrit un rapport unique, à trois tailles (`--smoke`, `--agile`, `--full`). Chaque étape finie est écrite aussitôt ; `--reprendre` repart de là. La répétition (`--agile`) se joue aussi en tir à la demande sur GitHub (`labo.py pretir --taille agile`, accord de l'auteur du 23 déc. 2026) ; le lieu du tir complet reste à décider. Répétition jouée le 23 déc. 2026 (37 minutes sur 4 cœurs) : elle a révélé un défaut de la sonde de flexibilité de la campagne d'origine, corrigé depuis ; le tir complet demanderait 5 heures sur 4 cœurs, 2 h 30 sur 8.
 
 ## Commande de tir sur `amazonia-vm` (PyPy 3.11)
 ```bash

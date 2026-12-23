@@ -299,3 +299,28 @@ def test_budget_invalide_et_plan_trop_gros_refuses(capsys: pytest.CaptureFixture
     assert "Budget invalide" in capsys.readouterr().err
     assert labo_main(["chance", "--pioches", "16", "--des", "16"]) == 2
     assert "parties par table" in capsys.readouterr().err
+
+
+def test_presence_d_un_peuple_a_taille_et_difficulte_egales() -> None:
+    """Tables de synthèse : les Humains valent 8 points, les Insectes en coûtent 6, à chaque taille."""
+    tables: list[dict[str, Any]] = []
+    for n, compositions in ((3, [("HUMAINS", "REPTILES", "OISEAUX"), ("INSECTES", "REPTILES", "OISEAUX"), ("MAMMIFERES", "REPTILES", "OISEAUX")]),
+                            (4, [("HUMAINS", "INSECTES", "REPTILES", "OISEAUX"), ("MAMMIFERES", "ENTITES", "REPTILES", "OISEAUX")])):  # fmt: skip
+        for peuples in compositions:
+            # Le niveau de base diffère d'une taille à l'autre : il ne doit pas entrer dans l'écart
+            moyenne = 10.0 * n + (8.0 if "HUMAINS" in peuples else 0.0) - (6.0 if "INSECTES" in peuples else 0.0)
+            for _ in range(2):
+                tables.append(
+                    {"n": n, "difficulte": "NORMAL", "peuples": list(peuples), "niveaux": {"X": _fiche_de_synthese(50.0, 0.0, moyenne)}, "paires": {}}
+                )
+    points = resumer(tables, ["X"])
+    # À 3 joueurs : Humains 38 contre (24 + 30) / 2 ; à 4 joueurs : 42 contre 40
+    assert points["X|presence_HUMAINS_pct"] == pytest.approx(((38.0 - 27.0) + (42.0 - 40.0)) / 2.0)
+    assert points["X|presence_INSECTES_pct"] == pytest.approx(((24.0 - 34.0) + (42.0 - 40.0)) / 2.0)
+    # Présents partout : aucun groupe « sans », la grandeur n'existe pas
+    assert "X|presence_REPTILES_pct" not in points and "X|presence_OISEAUX_pct" not in points
+    ic = intervalles(tables, ["X"], graine=5)
+    assert "X|presence_HUMAINS_pct" in ic and "X|presence_REPTILES_pct" not in ic
+    # Sans la composition des tables (anciens résultats), la grandeur est simplement absente
+    sans = [{k: v for k, v in t.items() if k != "peuples"} for t in tables]
+    assert not any("presence" in cle for cle in resumer(sans, ["X"]))
