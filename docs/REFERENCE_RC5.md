@@ -50,10 +50,18 @@ comportement des joueurs simulés. Les variantes des études restent séparées.
   [Coupe rase et confirmation](../tests/test_etape4_consolidation.py),
   [pouvoirs et rayon rasé](../tests/test_s1_engine_certification.py),
   [Accalmie finale](../tests/test_research.py) et [capacité des Rêves](../tests/test_dream_access.py).
-- Pour le point 13, lancer `--study conservation` et `--study priorite-triomphe`
-  avec le même cercle, les mêmes graines, le même profil et la même difficulté.
-  La référence commune est l’équilibre. Ne la compter qu’une fois.
-  L’étude `triomphe` désactive les fins anticipées et répond à une autre question.
+- Pour le point 13, la sonde P2 compare les trois objectifs du B3 Attentif à
+  cercle et graines identiques, séparément en NORMAL et en DIFFICILE. Les parties
+  de référence de P1 servent aussi à P2, sans les rejouer. Dans
+  `P2_eveil_sommeil_ablation`, l’équilibre correspond à `BOTH_ENABLED` en NORMAL
+  et à `BOTH_ENABLED_DIFFICILE` en DIFFICILE. Les variantes `B3_CONSERVATION`
+  et `B3_PRIORITE_TRIOMPHE` portent le suffixe du niveau.
+  Dans `paired_contrasts`, lire les écarts en points (variante moins équilibre)
+  du taux de triomphe, du score officiel avec Repousse et du score projeté au tour 7.
+  `SPRINTEUR_BOTH` modifie aussi l’horizon et les préférences de construction.
+  `NO_TRIOMPHE_7T` désactive les fins anticipées. Ces deux comparaisons restent
+  distinctes. Pour un essai court, lancer `--study conservation` et
+  `--study priorite-triomphe` avec les mêmes paramètres et compter le témoin une fois.
 - Pour le point 14, chaque joueur doit décider à partir de sa vue. Les bots
   peuvent anticiper les actions des autres. Deux bots identiques peuvent aussi
   converger plus facilement que deux humains. Pour une conclusion sur BGA,

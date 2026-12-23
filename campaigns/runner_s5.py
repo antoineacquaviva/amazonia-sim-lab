@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from bots import (
+    ObjectiveMode,
     make_agent,
     make_cross_play_team,
     make_leader_team,
@@ -64,6 +65,17 @@ from engine.state import (
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_VERSION = "1.0-rc5-pre-v1-validation-json-v2"
 
+# Même profil et mêmes règles que dans P1. Seule la valeur des fins change.
+_P2_OBJECTIVES = {
+    "B3_CONSERVATION": ObjectiveMode.CONSERVATION_PURE,
+    "B3_PRIORITE_TRIOMPHE": ObjectiveMode.TRIOMPHE_PRIORITAIRE,
+}
+# Nom de la référence B3 équilibrée dans P1, puis dans P2.
+_P2_REFERENCES = {
+    "NORMAL": ("NORMAL_1_2", "BOTH_ENABLED"),
+    "DIFFICILE": ("DIFFICILE_2_3", "BOTH_ENABLED_DIFFICILE"),
+}
+
 SCHEMA_LEGEND: dict[str, str] = {
     "inference": "Intervalle t de Welch approché. Panel fixe si chaque cellule est répliquée, sinon grappes de cercles. Null si précision inconnue.",
     "weights": "Double horizon et écarts appariés, poids égaux par taille × difficulté puis cercle. Distributions, bilans descriptifs et dividendes bruts par partie.",
@@ -99,7 +111,11 @@ SCHEMA_LEGEND: dict[str, str] = {
     "share_available_tiles_built_pct": "Part moyenne (%) des 2*N tuiles de la table construites sur la partie.",
     "builds_per_game_by_turn": "Constructions moyennes par partie ventilées sur T1..T7.",
     "photographie_plateau_t1_t7": "Trajectoires neutres moyennes (33 grandeurs physiques, indicateurs binaires en %) par tour T1..T7 sous le Cœur Duo v1.0-rc5.",
-    "P2_eveil_sommeil_ablation": "Sonde CRN comparant BOTH_ENABLED (Veillée + Sommeil), NO_TRIOMPHE_7T (étalon 7 tours) et SPRINTEUR_BOTH.",
+    "P2_eveil_sommeil_ablation": (
+        "B3 à tirages identiques dans chaque difficulté. Conservation et priorité au triomphe "
+        "sont comparées à l’équilibre (BOTH_ENABLED en NORMAL, BOTH_ENABLED_DIFFICILE en DIFFICILE). "
+        "En NORMAL, NO_TRIOMPHE_7T désactive les fins anticipées et SPRINTEUR_BOTH change aussi de profil."
+    ),
 }
 
 
@@ -318,6 +334,8 @@ def _stratified_starts(count: int) -> list[tuple[CircleSpec, str]]:
 
 def _build_agent_for_tag(tag: str, bot_seed: int, circle: CircleSpec) -> Agent:
     tag, _, pilot = tag.partition("@")
+    if tag in _P2_OBJECTIVES:
+        return make_agent("B3_ATTENTIF", bot_seed=bot_seed, objective=_P2_OBJECTIVES[tag])
     if tag in {"LEADER", "SMOKE_LEADER", "WEAK_LINK", "SMOKE_WEAK_LINK"} and pilot not in circle.peuples:
         raise ValueError(f"Pilote absent du cercle {circle.key}")
     if tag == "WEAK_LINK":
@@ -860,12 +878,14 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         sc_seed = 700000 + idx * 17
         b_seed = 750000 + idx * 29
         # P1 : NORMAL (1-2) vs DIFFICILE (2-3) & bare forest
-        tasks.append(("P1", "NORMAL_1_2", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
-        tasks.append(("P1", "DIFFICILE_2_3", c.circle_id, "DIFFICILE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
+        for difficulty, (baseline, _) in _P2_REFERENCES.items():
+            tasks.append(("P1", baseline, c.circle_id, difficulty, idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
+            for tag in _P2_OBJECTIVES:
+                arm = f"{tag}_{difficulty}"
+                tasks.append(("P2", arm, c.circle_id, difficulty, idx, tag, sc_seed, b_seed, _flags()))
         tasks.append(("P1", "BARE_FOREST_NORMAL", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
         tasks.append(("P1", "BARE_FOREST_DIFFICILE", c.circle_id, "DIFFICILE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
-        # P2 : ablation Veillée + Sommeil (BOTH_ENABLED vs NO_TRIOMPHE_7T vs SPRINTEUR_BOTH)
-        tasks.append(("P2", "BOTH_ENABLED", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(disable_tri=False)))
+        # P2 : conserver les deux autres comparaisons historiques en NORMAL.
         tasks.append(("P2", "NO_TRIOMPHE_7T", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(disable_tri=True)))
         tasks.append(("P2", "SPRINTEUR_BOTH", c.circle_id, "NORMAL", idx, "STYLE_SPRINTEUR", sc_seed, b_seed, _flags(disable_tri=False)))
         # P3 : W2 blind vs direct-only vs single-confirm
@@ -1086,10 +1106,14 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         for k, v in onirique_groups.items()
     }
 
+    # Les témoins P1 ont déjà joué avec les deux fins actives. Ne pas les rejouer.
+    for baseline, reference in _P2_REFERENCES.values():
+        p_buckets["P2"][reference] = p_buckets["P1"][baseline]
     p2_summary: dict[str, Any] = {}
     for arm, smps in p_buckets["P2"].items():
         row_p2 = _summarize_samples_pair(smps)
         n_arm = float(len(smps)) if smps else 1.0
+        row_p2["official_score_pct"] = _r4(sum(s.strict_trees_saved_pct for s in smps) / n_arm)
         row_p2["mean_exhausted_sanctuaries_per_game"] = _r4(
             sum(s.official_exhausted_sanctuaries for s in smps) / n_arm
         ) if smps else 0.0
@@ -1165,6 +1189,9 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         ("P1", "DIFFICILE_2_3", "BARE_FOREST_DIFFICILE"),
         ("P2", "BOTH_ENABLED", "NO_TRIOMPHE_7T"),
         ("P2", "BOTH_ENABLED", "SPRINTEUR_BOTH"),
+        *(("P2", reference, f"{tag}_{difficulty}")
+          for difficulty, (_, reference) in _P2_REFERENCES.items()
+          for tag in _P2_OBJECTIVES),
         ("P3", "B3_DIRECT_ONLY_W2", "B3_BLIND_W2"),
         ("P3", "B3_DIRECT_ONLY_W2", "B3_SINGLE_CONFIRM_W2"),
         ("P3", "B4_DIRECT_ONLY_W2", "B4_BLIND_W2"),

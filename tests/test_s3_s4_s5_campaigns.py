@@ -7,7 +7,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from bots import make_agent
+from bots import HeuristicParameterizedAgent, ObjectiveMode, make_agent
 from campaigns.metrics_s3 import (
     aggregate_double_horizon_block,
     extract_game_sample,
@@ -19,7 +19,7 @@ from campaigns.metrics_s4 import (
     FLAVOR_TENTATION,
     classify_decision_flavor,
 )
-from campaigns.runner_s5 import run_campaign
+from campaigns.runner_s5 import _build_agent_for_tag, run_campaign
 from engine import (
     ALL_197_CIRCLES,
     DIFFICULTIES,
@@ -376,6 +376,24 @@ def test_s4_saveur_decisions_et_rupture_projet_abandonne() -> None:
 # =====================================================================
 
 
+def test_s5_p2_seul_objectif_du_b3_change() -> None:
+    circle = ALL_197_CIRCLES[0]
+    reference = _build_agent_for_tag("B3_ATTENTIF", 750000, circle)
+    assert isinstance(reference, HeuristicParameterizedAgent)
+    assert reference.objective == ObjectiveMode.EQUILIBRE
+    for tag, objective in (
+        ("B3_CONSERVATION", ObjectiveMode.CONSERVATION_PURE),
+        ("B3_PRIORITE_TRIOMPHE", ObjectiveMode.TRIOMPHE_PRIORITAIRE),
+    ):
+        agent = _build_agent_for_tag(tag, 750000, circle)
+        assert isinstance(agent, HeuristicParameterizedAgent)
+        assert agent.objective == objective
+        assert agent.horizon == reference.horizon
+        assert agent.sprint_mode == reference.sprint_mode
+        assert agent.tile_build_bonus == reference.tile_build_bonus
+        assert agent.weights == reference.weights
+
+
 def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
     out1 = tmp_path / "smoke_w1.json"
     out2 = tmp_path / "smoke_w2.json"
@@ -429,6 +447,27 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
         assert set(p2[arm]["triomphe_by_turn_pct"].keys()) == {f"T{i}" for i in range(1, 7)}
         assert "mean_exhausted_sanctuaries_per_game" in p2[arm]
     assert p2["NO_TRIOMPHE_7T"]["triomphe_rate_pct"] == 0.0
+    p1 = d1["sondes_arbitrage_p1_p6"]["P1_normal_1_2_vs_difficile_2_3_and_bare_forest"]
+    for difficulty, baseline, ref in (
+        ("NORMAL", "NORMAL_1_2", "BOTH_ENABLED"),
+        ("DIFFICILE", "DIFFICILE_2_3", "BOTH_ENABLED_DIFFICILE"),
+    ):
+        assert all(p2[ref][key] == value for key, value in p1[baseline].items())
+        for objective in ("B3_CONSERVATION", "B3_PRIORITE_TRIOMPHE"):
+            arm = f"{objective}_{difficulty}"
+            contrast = d1["paired_contrasts"][f"P2_{arm}"]
+            assert contrast["reference"] == ref
+            assert contrast["variant"] == arm
+            assert contrast["n_pairs"] == p2[ref]["n_games"] == p2[arm]["n_games"] > 0
+            # Un seul cercle en smoke, avec valeurs de sortie arrondies à quatre décimales.
+            for metric, effect in (
+                ("official_score_pct", "official_score_pt"),
+                ("triomphe_rate_pct", "triomphe_pt"),
+                ("t7_score_pct", "t7_score_pt"),
+            ):
+                delta = p2[arm][metric] - p2[ref][metric]
+                assert abs(contrast[effect]["mean"] - delta) < 0.0002
+                assert contrast[effect]["ci95_low"] is None
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_machines_ok"] is True
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_palets_ok"] is True
 
