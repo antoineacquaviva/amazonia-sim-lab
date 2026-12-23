@@ -63,9 +63,18 @@ uv run python scripts/labo.py apport --neutre B2_FAMILIAL --jeu forbid_infiltrer
 # Enjeu des décisions : ce que coûte de jouer au hasard chaque type de décision, puis chaque tour
 uv run python scripts/labo.py enjeux
 
-# Cause des défaites : où passent les arbres, ce que devient chaque machine piochée
+# Usage des pions : où vont les poses, et ce que perd la table privée d'un usage
+uv run python scripts/labo.py usages
+uv run python scripts/labo.py usages --usages construction,entraide,tambour
+uv run python scripts/labo.py usages --usages tambour --peuple HUMAINS
+
+# Cause des défaites : où passent les arbres (cause, rang, tour, cœurs tombés), ce que devient chaque machine piochée
 uv run python scripts/labo.py causes --bots B1_DEBUTANT,B3_ATTENTIF
 uv run python scripts/labo.py causes --bots B3_ATTENTIF --variante forbid_infiltrer=true
+uv run python scripts/labo.py causes --bots B3_ATTENTIF --difficulte DIFFICILE
+
+# Présence de chaque Peuple : ce que marque une table où il siège, moins les autres
+uv run python scripts/labo.py chance --bots B3_ATTENTIF --tables 160 --repliques 1
 ```
 
 Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur visée, par défaut la moitié du seuil), `--bots`, `--objectifs trois`, `--difficulte NORMAL`, `--joueurs 3,4`, `--max-paires`. Les valeurs sont au format JSON (`true`, `2`, `[1,1,2]`) ; une valeur mal typée est refusée. `--robuste` ne se combine pas avec `--bots` ni `--objectifs`.
