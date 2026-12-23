@@ -239,6 +239,16 @@ Le gain plafonne entre 90 et 120 ; la valeur 100 est au milieu du plateau. La va
 - État des lieux des tuiles : 29 tuiles sur 30 sont bâties dans plus d'un quart des parties (contre 8 avant). Seul le Toucan reste rare (22 %).
 - Les pouvoirs deviennent mesurables avec ce bot. Utiles : Harpie (+1,6), Cheffe (+1,6), Activiste (+1,5), Bivouac (+1,4), Iguane, Jardins (+1,0), Petite Fille (+0,7). Nuisibles : Termitière (−1,7), Guêpier (−1,0), Ruche (−1,0), Tapir (−0,6).
 
+**Validation sur d'autres tirages** (banc commun, taille complète, avant `tir/banc-avant-correction-2` et après `tir/banc-apres-recalage-b3`, mêmes parties) :
+
+| Niveau | Avant | Après | Écart, partie par partie |
+| --- | --- | --- | --- |
+| B0, B1, B2 | 17,9 / 19,9 / 21,6 | identiques | 0 |
+| B3 | 25,2 arbres | 35,8 | +10,6 (de +9,9 à +11,3) |
+| B4 | 34,7 | 34,7 | −0,01 (une partie sur 394 change, par la clé de départage) |
+
+B3 passe de 2,2 à 7,2 tuiles bâties par partie, et de 2 % à 23 % de fins avant le Tour 7. Il coûte un peu plus de calcul qu'avant (14 parties par seconde et par cœur contre 23), et reste environ sept fois plus rapide que B4.
+
 **Ce que cela dit du jeu, à vérifier par l'auteur.** Sur les 394 départs, le bot attentif recalé, qui joue les tuiles avant la forêt, garde plus d'arbres debout que le bot d'origine (31,0 contre 24,4) et en fait repousser davantage (4,7 contre 1,4). Même en ne posant jamais en forêt quand une bonne tuile s'offre (recalage de 1000), il perd à peine (+9,6 arbres au lieu de +10,0). Pour ces bots, jouer les tuiles domine la défense directe. Trois Nids et le Tapir coûtent des arbres quand leur pouvoir est actif, avec B3 comme avec B4 (signe identique, ampleur moindre chez B4).
 
 **Tests existants ajustés**, parce qu'ils fixaient l'ancienne préférence pour la forêt : `test_defi_01` (lecture des menaces : le barème y est pris sans recalage), `test_coordination_vague2` (le repli de l'ouvreur seul peut viser une autre tuile). Les parties témoins de la famille « bots » changent pour B3 et les quatre styles (16 sur 55) ; la famille « moteur » est identique.
