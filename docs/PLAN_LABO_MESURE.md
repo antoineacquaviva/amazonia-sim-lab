@@ -13,7 +13,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | --- | --- | --- | --- |
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
-| 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux tuile par tuile livré |
+| 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux et épreuve de la première pose livrés ; bots à corriger |
 | 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | À faire |
 | 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
 
@@ -160,6 +160,40 @@ Lecture, à prendre comme un état des bots et non comme un verdict sur les tuil
 - La valeur mesurée est celle du pouvoir seul. Une tuile au pouvoir éteint se bâtit et repousse encore : ses symboles de Repousse ne sont pas comptés ici.
 
 Cet état des lieux ne remplace pas les tests de compétence de la note (des situations dont la meilleure réponse est connue). Il dit où les écrire d'abord : les Gardiens.
+
+## Lot 3 — épreuve de la première pose
+
+L'auteur veut deux versions complètes des bots, une par branche, pour que la fusion choisisse et enrichisse. Ce lot comprend donc ici les deux moitiés : l'épreuve, puis la correction des bots.
+
+`uv run python scripts/labo.py epreuve` prend une position de jeu et un joueur, et calcule ce que rapporte chacune de ses poses légales de 1re vague, en arbres au Décompte du Tour 7.
+
+- **Tirages cachés.** Le joueur ne voit pas les tirages des autres. L'épreuve rejoue le tirage du tour jusqu'à retrouver des « mondes » qui donnent au joueur exactement la même vue, et évalue chaque pose sur tous ces mondes. La meilleure pose n'est donc pas celle d'un devin.
+- **Suite de la partie.** Elle est jouée par un bot de référence (B3 par défaut). La « meilleure pose » est la meilleure réponse à des partenaires qui jouent comme lui.
+- **Pas d'avantage fabriqué.** La meilleure pose est choisie sur une moitié des mondes et mesurée sur l'autre.
+- **Positions.** Par défaut elles viennent du bot témoin bâtisseur : identiques sur toute branche qui joue le même jeu, mais peu réalistes. `--positions-par` les fait produire par un bot du panel.
+- **Limites.** Seule la 1re pose est jugée (la 2e pose et la construction des tuiles ne le sont pas). Les vues rares, qu'on ne retrouve pas assez souvent, sont écartées. Les cas d'une même position partagent des mondes : les intervalles sont un peu trop étroits.
+
+**Premier tir (`tir/epreuve-pose-1`, 23 déc. 2026) :** positions du bot témoin, suite jouée par B3, 16 mondes par cas, 800 positions, 879 cas, 628 s sous PyPy.
+
+| Verdict | Tuiles (avantage sur la meilleure autre pose, en arbre ; part des cas où c'est la meilleure pose) |
+| --- | --- |
+| Souvent la meilleure pose | #02 Jaguar (+0,76 ; 68 %), #10 Matamata (+0,46 ; 54 %), #22 Activiste (+0,38 ; 57 %), #08 Boto (+0,36 ; 52 %) |
+| Rarement la meilleure pose | #07 Tapir (−0,44 ; 10 %), #03 Atèle (−0,38 ; 5 %), #11 Ara (−0,26 ; 14 %), #12 Ibijau (−0,26 ; 5 %), #26 Esprit (−0,26 ; 22 %), #27 Mère des Eaux (−0,24 ; 22 %) |
+| Partagé | #04, #06, #09, #13, #14, #15, #21, #23, #24, #25, #28, #29 |
+| Trop peu de cas | #01, #05, #16, #17, #18, #19, #30 ; #20 n'apparaît pas |
+
+| Bot | Regret par première pose | Lecture |
+| --- | --- | --- |
+| B0 (hasard) | 0,37 arbre (0,32 à 0,42) | Le plancher. |
+| B3 | 0,38 arbre (0,33 à 0,43) | Dans ces positions, sa première pose ne vaut pas mieux que le hasard. |
+| B4 | 0,26 arbre (0,22 à 0,30) | Meilleur, mais loin de zéro. |
+
+Ce que ce tir établit, et ce qu'il n'établit pas :
+
+- Le Jaguar, la Matamata et le Boto sont de bonnes poses que les bots ne prennent presque jamais (1 à 15 % des cas) : c'est un défaut des bots, pas des tuiles.
+- Poser sur le Tapir, l'Atèle, l'Ara ou l'Ibijau fait perdre en moyenne : dans ces positions, leur pouvoir ne vaut pas le pion qu'il immobilise.
+- Les positions du bot témoin sont inhabituelles, et B4 y répond hors de son équipe. Le regret de B3 et de B4 doit être remesuré sur des positions de vraies parties (`--positions-par`) avant de conclure sur les bots.
+- B1, B2 et B3 choisissent la même première pose dans tous les cas observés : l'échelle de niveaux ne les distingue pas sur cette décision.
 
 ## Contexte : deux branches, plusieurs IA (23 déc. 2026)
 

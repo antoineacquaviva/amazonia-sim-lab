@@ -84,6 +84,7 @@ def test_epreuve_arguments_refuses(capsys: pytest.CaptureFixture[str]) -> None:
     for bad in (
         {"candidats": ("B9",)},
         {"suite": "B9"},
+        {"positions_par": "B9"},
         {"tuiles": ("#99",)},
         {"mondes": 5},
         {"mondes": 2},
@@ -95,3 +96,11 @@ def test_epreuve_arguments_refuses(capsys: pytest.CaptureFixture[str]) -> None:
     assert labo_main(["epreuve", "--budget-s", "999"]) == 2
     assert labo_main(["epreuve", "--candidats", "B9"]) == 2
     assert "Erreur" in capsys.readouterr().err
+
+
+def test_positions_produites_par_un_bot_du_panel() -> None:
+    res = epreuve_premiere_pose(
+        candidats=("B3_ATTENTIF",), positions_par="B3_ATTENTIF", positions=4, mondes=4, max_essais=1500, workers=1
+    )
+    assert res["positions_produites_par"] == "B3_ATTENTIF" and res["positions_jouees"] == 4
+    assert "positions de B3_ATTENTIF" in render_epreuve(res)

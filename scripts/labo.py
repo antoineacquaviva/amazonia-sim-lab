@@ -184,6 +184,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_epr.add_argument("--candidats", default="B3_ATTENTIF", help="Bots interrogés, séparés par des virgules.")
     p_epr.add_argument("--suite", default="B3_ATTENTIF", help="Bot qui joue la suite de la partie.")
+    p_epr.add_argument(
+        "--positions-par",
+        default="TEMOIN_BATISSEUR",
+        help="Qui produit les positions : le bot témoin (identique sur toute branche) ou un bot du panel.",
+    )
     p_epr.add_argument("--tuiles", default="toutes", help="« toutes », ou des identifiants séparés par des virgules.")
     p_epr.add_argument("--positions", type=int, default=24, help="Positions de jeu étudiées.")
     p_epr.add_argument("--mondes", type=int, default=12, help="Tirages cachés rejoués par cas (nombre pair).")
@@ -208,6 +213,7 @@ def _run_epreuve(args: argparse.Namespace) -> int:
     result = epreuve_premiere_pose(
         candidats=[b.strip() for b in args.candidats.split(",") if b.strip()],
         suite=args.suite,
+        positions_par=args.positions_par,
         tuiles=[] if args.tuiles == "toutes" else [t.strip() for t in args.tuiles.split(",") if t.strip()],
         positions=args.positions,
         mondes=args.mondes,

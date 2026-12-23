@@ -10,8 +10,10 @@ L'épreuve répond à deux questions :
   sur la meilleure autre pose, moyenné sur les positions où elle est accessible) ;
 - un bot choisit-il la bonne pose ? (regret : ce que la meilleure pose aurait rapporté de plus).
 
-Les positions sont produites par le bot témoin bâtisseur, qui ne dépend d'aucun bot du panel :
-elles sont identiques sur toute branche qui joue le même jeu.
+Par défaut, les positions sont produites par le bot témoin bâtisseur, qui ne dépend d'aucun bot
+du panel : elles sont identiques sur toute branche qui joue le même jeu, mais peu réalistes.
+`positions_par` permet de les faire produire par un bot du panel, pour des positions plus proches
+de vraies parties ; elles dépendent alors de ce bot.
 """
 
 from __future__ import annotations
@@ -47,6 +49,7 @@ from engine.state import PlayerObservation
 
 SCHEMA = "epreuve-pose-v1"
 TOURS_EPREUVE: tuple[int, ...] = (2, 3, 4, 5, 6, 7)
+TEMOIN = "TEMOIN_BATISSEUR"
 _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
 
 # Verdicts par tuile
@@ -137,17 +140,19 @@ def avantage_croise(valeurs: Sequence[Sequence[float]], groupe_a: Sequence[int],
     return total / 2.0
 
 
-_Task = tuple[int, str, int, int, int, int, int, str, tuple[str, ...], tuple[str, ...]]
+_Task = tuple[int, str, int, int, int, int, int, str, tuple[str, ...], tuple[str, ...], str]
 
 
 def _position(task: _Task) -> list[dict[str, Any]]:
     """Une position : tous les joueurs dont la vue a pu être reproduite assez de fois."""
-    cid, difficulty, gen_seed, sc_seed, tour, n_mondes, max_essais, suite, candidats, cibles = task
+    cid, difficulty, gen_seed, sc_seed, tour, n_mondes, max_essais, suite, candidats, cibles, par = task
     circle = _CIRCLES_BY_ID[cid]
     cfg = GameConfig(peuples=circle.peuples, difficulty=difficulty, continue_after_triomphe=True)
     state = GameState(cfg)
     scenario = GameScenario.generate(sc_seed)
-    temoin = BatisseurAleatoire(bot_seed=gen_seed)
+    temoin: Agent = (
+        BatisseurAleatoire(bot_seed=gen_seed) if par == TEMOIN else make_agent(par, bot_seed=gen_seed)
+    )
     while state.result is None and state.tour < tour:
         run_step1_ecoute(state, scenario)
         _finir_le_tour(state, scenario, temoin)
@@ -258,6 +263,7 @@ def epreuve_premiere_pose(
     candidats: Sequence[str] = ("B3_ATTENTIF",),
     suite: str = "B3_ATTENTIF",
     tuiles: Sequence[str] = (),
+    positions_par: str = TEMOIN,
     positions: int = 24,
     mondes: int = 12,
     max_essais: int = 6000,
@@ -267,7 +273,7 @@ def epreuve_premiere_pose(
     base_seed: int = 20261223,
 ) -> dict[str, Any]:
     """Joue l'épreuve sur `positions` positions et rend le bilan par tuile et par bot."""
-    for kind in (*candidats, suite):
+    for kind in (*candidats, suite, *(() if positions_par == TEMOIN else (positions_par,))):
         if kind not in AGENT_KINDS:
             raise ValueError(f"Bot inconnu : {kind!r}. Bots : {', '.join(AGENT_KINDS)}")
     unknown = [t for t in tuiles if t not in ALL_TILE_IDS]
@@ -298,6 +304,7 @@ def epreuve_premiere_pose(
                 suite,
                 tuple(candidats),
                 tuple(tuiles),
+                positions_par,
             )
         )
     items: list[dict[str, Any]] = []
@@ -352,6 +359,7 @@ def epreuve_premiere_pose(
             "meilleure autre pose ; regret = ce que la meilleure pose aurait rapporté de plus"
         ),
         "suite_jouee_par": suite,
+        "positions_produites_par": positions_par,
         "mondes_par_cas": mondes,
         "positions_demandees": positions,
         "positions_jouees": done,
@@ -373,8 +381,8 @@ def render_epreuve(result: dict[str, Any]) -> str:
     lines = [
         (
             "Épreuve de la première pose. Avantage = arbres gagnés en posant sur la tuile plutôt que "
-            f"sur la meilleure autre pose (suite jouée par {result['suite_jouee_par']}, "
-            f"{result['mondes_par_cas']} mondes par cas)"
+            f"sur la meilleure autre pose (positions de {result['positions_produites_par']}, "
+            f"suite jouée par {result['suite_jouee_par']}, {result['mondes_par_cas']} mondes par cas)"
         ),
         "tuile | cas | avantage [IC95] | meilleure pose % | choisie % par bot | verdict",
     ]
@@ -401,6 +409,7 @@ def render_epreuve(result: dict[str, Any]) -> str:
 __all__ = [
     "MIN_CAS_PAR_TUILE",
     "SCHEMA",
+    "TEMOIN",
     "TOURS_EPREUVE",
     "avantage_croise",
     "epreuve_premiere_pose",
