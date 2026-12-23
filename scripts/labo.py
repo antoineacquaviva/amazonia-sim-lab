@@ -7,6 +7,7 @@ Exemples :
     labo.py tuile "#17"
     labo.py examen --bots B3_ATTENTIF
     labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT --positions 24
+    labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF
     labo.py options
 """
 
@@ -212,8 +213,55 @@ def build_parser() -> argparse.ArgumentParser:
     p_banc.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
     p_banc.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_ch = subs.add_parser(
+        "chance",
+        help="Part de la chance : d'où vient la variance du score, et ce qu'elle laisse voir du niveau des joueurs.",
+    )
+    p_ch.add_argument(
+        "--bots",
+        default="B2_FAMILIAL,B3_ATTENTIF",
+        help="Niveaux de joueurs, du plus faible au plus fort, séparés par des virgules.",
+    )
+    p_ch.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_ch.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_ch.add_argument("--tables", type=int, default=48, help="Tables jouées (un cercle de Peuples et une difficulté).")
+    p_ch.add_argument("--pioches", type=int, default=4, help="Pioches croisées avec les dés, par table.")
+    p_ch.add_argument("--des", type=int, default=4, help="Lancers de dés croisés avec les pioches, par table.")
+    p_ch.add_argument("--repliques", type=int, default=2, help="Parties par rencontre, graines de bot différentes.")
+    p_ch.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premières tables sont toujours jouées).")
+    p_ch.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_ch.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_ch.add_argument("--workers", type=int, default=2)
+    p_ch.add_argument("--graine", type=int, default=20261223)
+    p_ch.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_ch.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_ch.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
     return parser
+
+
+def _run_chance(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.chance import part_de_chance, render_chance
+
+    result = part_de_chance(
+        bots=[b.strip() for b in args.bots.split(",") if b.strip()],
+        options=parse_overrides(args.jeu),
+        tables=args.tables,
+        pioches=args.pioches,
+        des=args.des,
+        repliques=args.repliques,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_chance(result))
+    return 0
 
 
 def _run_epreuve(args: argparse.Namespace) -> int:
@@ -266,6 +314,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_epreuve(args)
         if args.commande == "banc":
             return _run_banc(args)
+        if args.commande == "chance":
+            return _run_chance(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())

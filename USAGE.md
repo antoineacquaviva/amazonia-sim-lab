@@ -25,7 +25,7 @@ uv run python scripts/labo.py comparer --variante 'repousse_symbols=[1,1,1]' --r
 uv run python scripts/labo.py tuile "#17"
 uv run python scripts/labo.py examen --bots B3_ATTENTIF
 ```
-`epreuve` mesure, position par position, ce que rapporte chaque première pose et si le bot choisit la bonne (`uv run python scripts/labo.py epreuve --candidats B3_ATTENTIF --positions 24`). `examen` passe les 30 tuiles en revue : part des parties où le bot la bâtit, et valeur de son pouvoir (38 s pour B3 ; B4 en tir à la demande, 10 min).
+`chance` dit d'où vient la variance du score (pioche, dés, composition de la table) et ce qu'elle laisse voir du niveau des joueurs (`uv run python scripts/labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF`, 40 s). `epreuve` mesure, position par position, ce que rapporte chaque première pose et si le bot choisit la bonne (`uv run python scripts/labo.py epreuve --candidats B3_ATTENTIF --positions 24`). `examen` passe les 30 tuiles en revue : part des parties où le bot la bâtit, et valeur de son pouvoir (38 s pour B3 ; B4 en tir à la demande, 10 min).
 Sur la VM (PyPy), le plafond se lève avec `--vm` : `pypy3 scripts/labo.py comparer --variante forbid_infiltrer=true --robuste --vm --budget-s 1800 --max-paires 3072 --workers 8`.
 
 Sans la VM, un **tir à la demande** fait jouer la commande par GitHub Actions sous PyPy (dépôt public : gratuit, 4 cœurs, 5 h 50 au plus). Le tir vit sur une branche `tir/NOM`, où le résultat est versé :

@@ -47,6 +47,10 @@ uv run python scripts/labo.py comparer --reference-bot B3_ATTENTIF --variante-bo
 
 # Le même bot, avec et sans la convention d'appariement (qui rejoint l'ouvreur seul d'une tuile)
 uv run python scripts/labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B3_SANS_APPARIEMENT
+
+# Part de la chance : d'où vient la variance du score, et ce qu'elle laisse voir du niveau des joueurs
+uv run python scripts/labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF
+uv run python scripts/labo.py chance --bots B3_ATTENTIF --jeu forbid_infiltrer=true
 ```
 
 Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur visée, par défaut la moitié du seuil), `--bots`, `--objectifs trois`, `--difficulte NORMAL`, `--joueurs 3,4`, `--max-paires`. Les valeurs sont au format JSON (`true`, `2`, `[1,1,2]`) ; une valeur mal typée est refusée. `--robuste` ne se combine pas avec `--bots` ni `--objectifs`.
@@ -87,6 +91,18 @@ uv run python scripts/tir.py lire examen-b4
 5. Onglet « Actions » → « Tir à la demande » → le tir en cours. Une fois terminé, le constat est sur sa page de résumé, et dans `tirs/resultat.txt` sur la branche du tir.
 
 Le bouton « Run workflow » de l'onglet Actions n'apparaîtra qu'une fois `tir.yml` présent sur `main`.
+
+## Lire le constat de `chance`
+
+Sur chaque table (un cercle de Peuples et une difficulté), 4 pioches et 4 lancers de dés sont croisés, et chaque rencontre est jouée deux fois avec des graines de bot différentes. Le constat donne, par niveau de joueurs :
+
+- **La chance, à table fixée** : de combien le score s'écarte d'une partie à l'autre, en points de forêt (score en % des arbres du départ) et en arbres par taille de table. Elle se partage entre la pioche seule, les dés seuls et la rencontre des deux (les dés ne pèsent que selon la machine piochée).
+- **Le bruit propre au bot** : ce qui change quand on rejoue exactement le même tirage. Ce n'est pas de la chance du jeu ; il est nul pour B3, fort pour B1 et B2, qui jouent avec une part de hasard.
+- **Entre tables** : le score par taille et par difficulté, et l'écart entre compositions à taille et difficulté égales, une fois retiré ce que le tirage seul y met.
+- **Entre niveaux** (dans l'ordre donné à `--bots`, du plus faible au plus fort) : l'écart en points et en arbres, rapporté à la chance d'une partie ; la part des parties où l'équipe la plus forte fait mieux, jouées séparément ou sur le même tirage ; le nombre de parties par équipe pour voir l'écart quatre fois sur cinq.
+- **La part de chance sur l'échelle** : variance due au tirage, rapportée à la somme tirage + niveau. Elle dépend des niveaux choisis : donne toujours l'échelle avec le chiffre.
+
+`--jeu CLE=VALEUR …` mesure une variante de règle ; pour comparer deux variantes, lance deux commandes avec la même graine. `--tables` va jusqu'à 160 ; les 16 premières sont toujours jouées. B4 demande un tir à la demande.
 
 ## Lire le constat
 

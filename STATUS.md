@@ -33,6 +33,9 @@
    - `scripts/labo.py examen` : état des lieux tuile par tuile (bâtie ou non, valeur du pouvoir). Le bot attentif est recalé (il notait la forêt trop haut) : +10 arbres, 29 tuiles sur 30 bâties, jeu égal avec B4. Un défaut de symétrie de la clé de départage est corrigé. Le bot expert est retouché (choix des pouvoirs, tri des poses) sans gain net établi.
    - Convention d'appariement des bots (qui rejoint l'ouvreur seul d'une tuile) : gardée par décision de l'auteur, et mesurable avec ou sans elle (`B3_SANS_APPARIEMENT`, `B4_SANS_APPARIEMENT`). Détail dans `docs/PLAN_LABO_MESURE.md`.
 
+10. **Labo de mesure, lot 4 en cours (branche `labo-mesure`) :**
+   - `scripts/labo.py chance` : part de la chance. Plan croisé pioches × dés par table ; variance du score à table fixée et son origine, bruit propre au bot, écart entre compositions, écart entre niveaux (probabilité de faire mieux, parties pour le voir).
+
 ## Commande de tir sur `amazonia-vm` (PyPy 3.11)
 ```bash
 git pull --ff-only origin main && ./scripts/run_campagne_v1_0_rc1_vm.sh --agile --workers 8

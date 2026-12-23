@@ -14,7 +14,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux, épreuve de la première pose, bot attentif recalé, bot expert retouché, réglage avec ou sans convention d'appariement. Restent la valeur des positions apprise et la borne « prophète », à décider après le pré-tir |
-| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | À faire |
+| 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | En cours : part de la chance livrée ; restent les synergies, l'apport de chaque Peuple, l'enjeu des décisions, la cause des défaites |
 | 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
 
 ## Lot 1 — ce qui a été livré
@@ -115,7 +115,7 @@ But : qu'un agent puisse lancer lui-même une mesure longue depuis une conversat
 
 Premier tir réel : `tir/examen-b4-rc5`, 11 520 parties en 548 s sur quatre cœurs sous PyPy 3.11, résultat identique au calcul local sous CPython. Pour le bot expert, c'est un peu plus de deux fois le débit d'une session locale.
 
-Garde-fous : un tir ne joue que `comparer`, `tuile` ou `examen` ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
+Garde-fous : un tir ne joue qu'une commande du labo (`comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`) ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
 
 ## Lot 3 — état des lieux tuile par tuile (en cours)
 
@@ -173,7 +173,7 @@ L'auteur veut deux versions complètes des bots, une par branche, pour que la fu
 - **Positions.** Par défaut elles viennent du bot témoin bâtisseur : identiques sur toute branche qui joue le même jeu, mais peu réalistes. `--positions-par` les fait produire par un bot du panel.
 - **Limites.** Seule la 1re pose est jugée (la 2e pose et la construction des tuiles ne le sont pas). Les vues rares, qu'on ne retrouve pas assez souvent, sont écartées. Les cas d'une même position partagent des mondes : les intervalles sont un peu trop étroits.
 
-> **Résultats à refaire.** Jusqu'au commit `8157871`, l'enveloppe de l'épreuve ne relayait pas un crochet facultatif du moteur (la confirmation de 2e vague). La suite des parties n'était donc pas jouée exactement comme le bot de référence : 17 parties sur 60 changeaient pour B3, 10 sur 12 pour B4. Les chiffres des trois tirs ci-dessous, et de la partie « épreuve » du premier banc, sont conservés pour mémoire mais ne doivent pas servir de preuve. L'échelle du banc, l'état des lieux et les comparaisons du labo ne sont pas touchés.
+> **Résultats refaits plus bas.** Jusqu'au commit `8157871`, l'enveloppe de l'épreuve ne relayait pas un crochet facultatif du moteur (la confirmation de 2e vague). La suite des parties n'était donc pas jouée exactement comme le bot de référence : 17 parties sur 60 changeaient pour B3, 10 sur 12 pour B4. Les chiffres des trois tirs ci-dessous, et de la partie « épreuve » du premier banc, sont conservés pour mémoire mais ne doivent pas servir de preuve. L'échelle du banc, l'état des lieux et les comparaisons du labo ne sont pas touchés.
 
 **Premier tir (`tir/epreuve-pose-1`, 23 déc. 2026) :** positions du bot témoin, suite jouée par B3, 16 mondes par cas, 800 positions, 879 cas, 628 s sous PyPy.
 
@@ -231,6 +231,19 @@ Tir `banc-v3-labo-mesure` : positions du bot témoin, suite jouée par le bot at
 - Le constat principal tient : la première pose du bot attentif ne vaut pas mieux que le hasard ; celle du bot expert vaut un peu mieux (0,06 arbre par pose).
 - Ce petit avantage ne se retrouve pas en partie entière. Un bot attentif recalé dont un seul type de décision est confié au bot expert ne marque pas plus (96 parties, tirages appariés) : première pose +0,2 arbre (de −0,9 à +1,3), Accalmie −0,4 (de −1,3 à +0,4), choix d'un pouvoir 0,0 (de −0,8 à +0,7).
 
+**Sur des positions de vraies parties** (tir `epreuve-positions-b3` : positions et suite jouées par le bot attentif recalé, 800 positions, 1 078 cas) :
+
+| Bot | Regret par première pose |
+| --- | --- |
+| B0 (hasard) | 0,13 arbre (0,10 à 0,16) |
+| B3 recalé | 0,12 arbre (0,09 à 0,15) |
+| B4 | 0,10 arbre (0,08 à 0,13) |
+
+- **L'enjeu de la première pose est faible** quand la suite est bien jouée : une pose prise au hasard ne coûte que 0,13 arbre. Les trois bots sont au même niveau sur cette décision.
+- **Le bot attentif recalé pose trop souvent sur une tuile active en 1re vague.** Il choisit le Jaguar, le Boto, le Tamanoir ou le Rêve de la Guerrière dans 70 à 75 % des cas où c'est permis, alors que c'est la meilleure pose dans 14 à 25 % des cas. Le coût reste faible (0,1 à 0,2 arbre par pose).
+- **Tuiles, en première pose.** Souvent la meilleure pose : l'Iguane seulement (+0,18 arbre, de +0,07 à +0,28). Rarement : la Harpie, le Tapir, l'Anaconda (−0,36), l'Ibijau, le Tamanoir, la Termitière (−0,38), le Bivouac, trois Rêves (Activiste, Cheffe, Petite Fille), l'Esprit et l'Aïeule. Les autres sont partagées ; six tuiles ont trop peu de cas.
+- Ce classement juge la pose de 1re vague sur une tuile déjà bâtie, pas l'intérêt de la bâtir : l'état des lieux (`examen`) reste la mesure de la valeur d'un pouvoir.
+
 ## Lot 3 — première correction des bots : le bot attentif (23 déc. 2026)
 
 **Le défaut.** Le barème du bot attentif notait la forêt beaucoup trop haut face aux tuiles : sur des positions de vraies parties, sa meilleure pose en forêt recevait 61 points et valait 0,6 arbre de moins que la meilleure pose ; un Rêve actif recevait 36 points et était le plus souvent la meilleure pose. D'où un bot qui ne bâtissait presque jamais 22 tuiles sur 30.
@@ -283,13 +296,13 @@ Sans la convention, il ne reste que ce que chacun déduit des règles : deux jou
 
 | Sans la convention, tirages appariés | Bot attentif recalé | Bot expert |
 | --- | --- | --- |
-| Écart au labo (tailles de table à parts égales) | −0,03 arbre (de −0,17 à +0,11), 768 paires | À COMPLETER |
+| Écart au labo (tailles de table à parts égales) | −0,03 arbre (de −0,17 à +0,11), 768 paires | −2,46 arbres (de −2,75 à −2,17), 1 536 paires, tir `appariement-b4` |
 | Écart sur les départs du banc | +0,25 (de +0,05 à +0,46), 394 parties | −3,2 (de −5,1 à −1,2), 48 parties |
 | Tuiles bâties par partie | 7,5 → 7,0 | 4,7 → 2,5 |
-| Fins avant le Tour 7 | 21 % → 23 % | 38 % → 19 % |
+| Fins avant le Tour 7 | 21 % → 23 % | 35 % → 22 % (labo) |
 
 - **Bot attentif : la convention ne rapporte rien.** Ses joueurs notent le plateau de la même façon et ouvrent souvent la même tuile sans se concerter : il perd une demi-tuile par partie, pas d'arbre.
-- **Bot expert : la convention vaut plusieurs arbres.** Sachant que personne ne viendra le rejoindre, il n'ouvre presque plus de tuile : il en bâtit moitié moins.
+- **Bot expert : la convention vaut 2,5 arbres.** Sachant que personne ne viendra le rejoindre, il n'ouvre presque plus de tuile : il en bâtit moitié moins. Sans la convention, il marque environ 30,3 arbres au labo, contre 32,5 pour le bot attentif : l'écart entre les deux familles passe de presque rien à 2 arbres.
 - **Ce que « sans » veut dire.** C'est une borne basse : personne ne rejoint jamais un joueur resté seul. Une table humaine sans discussion se situe entre les deux chiffres.
 - **Limite.** Des bots identiques ouvrent la même tuile plus souvent que des joueurs différents : la coordination spontanée mesurée ici est flattée, surtout pour le bot attentif.
 - **Mesure précédente, remplacée.** Une première version coupait toute la règle d'appariement, y compris pour deux joueurs ayant ouvert la même tuile, mais laissait le bot expert imaginer que ses partenaires s'appariaient encore : −0,10 arbre pour le bot attentif (5,4 tuiles) et −1,41 pour le bot expert. Elle sous-estimait l'effet pour le bot expert. Sans passe de confirmation du tout (hors règle, décision 12) : −1,17 et −2,40.
@@ -334,6 +347,50 @@ Le débit varie d'un tir à l'autre avec la machine que GitHub attribue ; les sc
 La recherche n'ajoute donc rien au barème recalé, à ces budgets de calcul. La limite est la qualité de la note des positions et du modèle de partenaires, pas le nombre de coups examinés. Les bots à recherche restent utiles comme seconde famille, qui joue autrement (moins de tuiles, plus de fins anticipées) : deux familles d'accord valent mieux qu'une. Les rendre réellement plus forts demande une note des positions apprise et un modèle de partenaires cohérent : c'est un chantier à part, à décider après le pré-tir.
 
 **Défaut du banc commun corrigé (version 3).** Dans les versions 1 et 2, l'épreuve s'arrêtait au bout de 120 secondes : 80 positions jouées sur 800 dans le dernier tir. Le nombre de cas dépendait donc de la machine, ce qui contredit le principe du banc. L'échelle des niveaux n'était pas touchée.
+
+## Lot 4 — part de la chance (23 déc. 2026)
+
+`uv run python scripts/labo.py chance` (module `campaigns/chance.py`, fichier neuf).
+
+**Le plan.** Une table est un cercle de Peuples et une difficulté. Sur chaque table, 4 pioches et 4 lancers de dés sont croisés, et chaque rencontre est jouée 2 fois avec des graines de bot différentes : 32 parties par table et par niveau. Le moteur lit la pioche (ordre du sac et des mains) et les dés séparément ; la même pioche se rejoue donc avec d'autres dés sans toucher au moteur. Les tailles de table et les difficultés pèsent autant. Les intervalles viennent d'un rééchantillonnage des tables ; celui de l'écart entre compositions vient d'une loi du khi-deux.
+
+**Ce que la mesure sépare.**
+
+- La chance du jeu, à table fixée, partagée entre la pioche seule, les dés seuls et leur rencontre.
+- Le bruit propre au bot : ce qui change quand on rejoue le même tirage. Sans cette séparation, plus de la moitié de la « chance » de B1 et B2 serait en réalité leur propre hasard.
+- L'écart entre compositions, corrigé du bruit de tirage.
+- Entre deux niveaux : l'écart, la probabilité que le plus fort fasse mieux, le nombre de parties pour le voir.
+
+**Premiers résultats** (48 tables, 4 608 parties, CPython, 79 s ; scores en points de forêt, c'est-à-dire en % des arbres du départ) :
+
+| | B1 débutant | B2 familial | B3 attentif recalé |
+| --- | --- | --- | --- |
+| Score moyen | 38,0 % | 40,7 % | 65,2 % |
+| Chance d'une partie, à table fixée | ±5,6 points | ±6,4 | ±11,5 (de 10,6 à 12,5) |
+| soit, à 4 joueurs | ±2,7 arbres | ±2,9 | ±5,2 |
+| Pioche / dés / rencontre | 49 / 9 / 42 % | 53 / 15 / 32 % | 34 / 9 / 57 % |
+| Si toute partie allait au Tour 7 | ±5,6 | ±6,4 | ±10,2 |
+| Bruit propre au bot | ±6,3 | ±7,3 | 0 |
+| Écart entre compositions | ±1,1 (de 0 à 2,5) | ±1,4 (de 0 à 3,1) | ±5,7 (de 4,0 à 8,1) |
+| Normal / Difficile | 41,8 / 34,1 % | 45,5 / 35,9 % | 71,3 / 59,1 % |
+| 3 / 4 / 5 / 6 joueurs | 37,5 / 38,0 / 37,8 / 38,6 % | 38,5 / 40,8 / 41,7 / 41,9 % | 64,2 / 65,1 / 65,4 / 66,2 % |
+
+| Entre niveaux | Écart | Rapporté à la chance | Le plus fort fait mieux | Parties par équipe pour le voir |
+| --- | --- | --- | --- | --- |
+| B1 → B2 | +2,7 points (+1,5 arbre) | 0,45 fois | 58 % des parties | 175 |
+| B2 → B3 | +24,5 points (+12,1 arbres) | 2,6 fois | 94 % | 3 |
+
+Part de chance sur l'échelle B1, B2, B3 : 31 % (de 28 à 34) de la variance du score ; le reste est le niveau des joueurs.
+
+**Lecture, à vérifier par l'auteur.**
+
+- Pour une équipe qui joue bien, la chance déplace le score d'environ 5 arbres à 4 joueurs. Elle vient surtout de la rencontre entre la machine piochée et le dé, peu des dés seuls.
+- La difficulté coûte 12 points de forêt à une bonne équipe. La taille de table ne change presque rien (64 à 66 %).
+- À taille et difficulté égales, les compositions de Peuples s'écartent de 6 points pour une bonne équipe : la moitié de ce que fait la chance d'une partie.
+- Les fins anticipées ajoutent peu de variance (11,5 contre 10,2 points).
+- L'échelle des bots n'a qu'une vraie marche : B1 et B2 ne se distinguent qu'en 175 parties, B2 et B3 en 3. Entre les deux, il manque des niveaux intermédiaires pour dire si le jeu récompense les progrès pas à pas.
+
+**Limites.** La chance est mesurée avec des bots : un joueur humain a aussi son propre « bruit ». La part de chance dépend de l'échelle choisie. Le plan croise la pioche et les dés de toute la partie, pas tour par tour : il ne dit pas encore à quel tour le sort se joue.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
