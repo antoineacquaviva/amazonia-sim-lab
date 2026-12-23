@@ -10,6 +10,19 @@ L'épreuve répond à deux questions :
   sur la meilleure autre pose, moyenné sur les positions où elle est accessible) ;
 - un bot choisit-il la bonne pose ? (regret : ce que la meilleure pose aurait rapporté de plus).
 
+Ce que valent les chiffres. La « meilleure pose » n'est jamais connue : elle est estimée sur les
+mêmes mondes. Deux estimations l'encadrent. Choisie sur une moitié des mondes et mesurée sur l'autre,
+elle est en moyenne un peu moins bonne que la vraie : le regret ainsi calculé est un plancher, et
+l'avantage d'une tuile un plafond. Choisie et mesurée sur tous les mondes, elle est flattée : le
+regret est un plafond, l'avantage un plancher. La vérité est entre les deux. L'écart de regret entre
+deux bots, lui, est sans biais dans les deux cas. Les verdicts par tuile prennent chaque fois la
+borne qui leur est défavorable.
+
+Les cas ne sont pas un échantillon neutre des situations de jeu : un cas n'est retenu que si la vue
+du joueur a été retrouvée assez souvent parmi les tirages rejoués, ce qui écarte surtout les grandes
+tables et les tours où plusieurs événements publics se produisent. Le résultat dit combien de
+sièges étaient à étudier et combien l'ont été, par taille de table.
+
 Par défaut, les positions sont produites par le bot témoin bâtisseur, qui ne dépend d'aucun bot
 du panel : elles sont identiques sur toute branche qui joue le même jeu, mais peu réalistes.
 `positions_par` permet de les faire produire par un bot du panel, pour des positions plus proches
@@ -47,7 +60,7 @@ from engine.core import (
 from engine.rng import BagPiece
 from engine.state import PlayerObservation
 
-SCHEMA = "epreuve-pose-v2"
+SCHEMA = "epreuve-pose-v3"
 TOURS_EPREUVE: tuple[int, ...] = (2, 3, 4, 5, 6, 7)
 TEMOIN = "TEMOIN_BATISSEUR"
 _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
@@ -103,7 +116,7 @@ class _PoseForcee:
         return True if lock_fn is None else bool(lock_fn(obs, chosen_action, legal_actions))
 
 
-def _finir_le_tour(state: GameState, scenario: GameScenario, agent: Agent) -> None:
+def _finir_le_tour(state: GameState, agent: Agent) -> None:
     """Étapes 2 à 5 du tour courant (l'Étape 1 est déjà jouée)."""
     run_step2_pose_et_revelation(state, agent)
     run_step3_constructions(state, agent)
@@ -115,10 +128,10 @@ def _finir_le_tour(state: GameState, scenario: GameScenario, agent: Agent) -> No
 
 def _finir_la_partie(state: GameState, scenario: GameScenario, agent: Agent) -> int:
     """Termine la partie depuis l'Étape 2 du tour courant ; rend les arbres au Décompte du Tour 7."""
-    _finir_le_tour(state, scenario, agent)
+    _finir_le_tour(state, agent)
     while state.result is None:
         run_step1_ecoute(state, scenario)
-        _finir_le_tour(state, scenario, agent)
+        _finir_le_tour(state, agent)
     assert state.result is not None
     return state.result.score_final
 
@@ -129,11 +142,12 @@ def _cible(action: Action) -> str:
 
 
 def avantage_croise(valeurs: Sequence[Sequence[float]], groupe_a: Sequence[int], groupe_b: Sequence[int]) -> float:
-    """Avantage du meilleur du groupe A sur le meilleur du groupe B, sans biais de sélection.
+    """Avantage du meilleur du groupe A sur le meilleur du groupe B, choisis hors des mondes de mesure.
 
-    `valeurs[i][w]` est la valeur de l'action i dans le monde w. Choisir le meilleur de chaque
-    groupe et mesurer l'écart sur les mêmes mondes favoriserait le groupe le plus nombreux : ici
-    le choix se fait sur une moitié des mondes et la mesure sur l'autre, dans les deux sens.
+    `valeurs[i][w]` est la valeur de l'action i dans le monde w. Le choix se fait sur une moitié
+    des mondes et la mesure sur l'autre, dans les deux sens. Un meilleur choisi ainsi est en moyenne
+    un peu moins bon que le vrai meilleur, d'autant plus que son groupe est nombreux : le résultat
+    penche donc vers le groupe le moins nombreux. Voir `avantage_direct` pour l'autre borne.
     """
     n_w = len(valeurs[0])
     halves = (range(0, n_w, 2), range(1, n_w, 2))
@@ -148,11 +162,85 @@ def avantage_croise(valeurs: Sequence[Sequence[float]], groupe_a: Sequence[int],
     return total / 2.0
 
 
+def avantage_direct(valeurs: Sequence[Sequence[float]], groupe_a: Sequence[int], groupe_b: Sequence[int]) -> float:
+    """Meilleure moyenne du groupe A moins meilleure moyenne du groupe B, sur tous les mondes.
+
+    Le meilleur d'un groupe nombreux est ici flatté par le choix : le résultat penche vers le groupe
+    le plus nombreux, à l'inverse de `avantage_croise`.
+    """
+
+    def meilleure(groupe: Sequence[int]) -> float:
+        return max(sum(valeurs[i]) / float(len(valeurs[i])) for i in groupe)
+
+    return meilleure(groupe_a) - meilleure(groupe_b)
+
+
+def regret_de_la_pose(valeurs: Sequence[Sequence[float]], choisie: int) -> tuple[float, float]:
+    """Ce que la meilleure pose aurait rapporté de plus que la pose choisie : (plancher, plafond).
+
+    Positif quand la pose choisie est moins bonne que la meilleure, nul quand c'est elle.
+    """
+    toutes = list(range(len(valeurs)))
+    return (avantage_croise(valeurs, toutes, [choisie]), avantage_direct(valeurs, toutes, [choisie]))
+
+
+def bilan_des_tuiles(actions: Sequence[Action], valeurs: Sequence[Sequence[float]]) -> dict[str, dict[str, float]]:
+    """Pour chaque tuile accessible : avantage sur la meilleure autre pose, et rang parmi les poses.
+
+    `avantage` est le plafond, `avantage_plancher` le plancher (voir l'en-tête du module).
+    `meilleure` vaut 1 quand aucune autre pose ne fait mieux en moyenne : à égalité avec la
+    meilleure pose, la tuile compte parmi les meilleures.
+    """
+    idx = list(range(len(actions)))
+    moyennes = [sum(v) / float(len(v)) for v in valeurs]
+    sommet = max(moyennes)
+    out: dict[str, dict[str, float]] = {}
+    for tid in sorted({_cible(a) for a in actions} - {"FORET"}):
+        dedans = [i for i in idx if _cible(actions[i]) == tid]
+        dehors = [i for i in idx if _cible(actions[i]) != tid]
+        if dehors:
+            out[tid] = {
+                "avantage": avantage_croise(valeurs, dedans, dehors),
+                "avantage_plancher": avantage_direct(valeurs, dedans, dehors),
+                "meilleure": float(max(moyennes[i] for i in dedans) >= sommet - 1e-9),
+            }
+    return out
+
+
+def chercher_les_mondes(
+    base: GameState, scenario: GameScenario, graine: int, sieges: Sequence[int], n_mondes: int, max_essais: int
+) -> dict[int, list[tuple[GameState, GameScenario]]]:
+    """Pour chaque siège, des tirages du tour qui lui donnent exactement la même vue que le vrai.
+
+    `base` est l'état au début du tour, avant l'Écoute. Le premier monde de chaque siège est le
+    vrai tirage ; les autres sont des tirages rejoués, gardés seulement si la vue du siège après
+    l'Écoute est identique. Un siège dont la vue est trop rare garde moins de `n_mondes` mondes.
+    """
+    vrai = base.clone()
+    run_step1_ecoute(vrai, scenario)
+    vues = {s: vrai.make_observation(s) for s in sieges}
+    mondes: dict[int, list[tuple[GameState, GameScenario]]] = {s: [(vrai, scenario)] for s in sieges}
+    essais = 0
+    while essais < max_essais and any(len(m) < n_mondes for m in mondes.values()):
+        essais += 1
+        alt = GameScenario.generate(graine * 1_000_003 + essais)
+        monde = base.clone()
+        run_step1_ecoute(monde, alt)
+        for s, found in mondes.items():
+            if len(found) < n_mondes and monde.make_observation(s) == vues[s]:
+                found.append((monde, alt))
+    return mondes
+
+
 _Task = tuple[int, str, int, int, int, int, int, str, tuple[str, ...], tuple[str, ...], str]
 
 
-def _position(task: _Task) -> list[dict[str, Any]]:
-    """Une position : tous les joueurs dont la vue a pu être reproduite assez de fois."""
+def _position(task: _Task) -> tuple[list[dict[str, Any]], int, int]:
+    """Une position : les cas retenus, le nombre de sièges à étudier, la taille de la table.
+
+    Un siège est à étudier s'il a au moins deux poses légales dont une tuile visée. Il est retenu
+    si sa vue a été retrouvée assez de fois parmi les tirages rejoués.
+    """
     cid, difficulty, gen_seed, sc_seed, tour, n_mondes, max_essais, suite, candidats, cibles, par = task
     circle = _CIRCLES_BY_ID[cid]
     cfg = GameConfig(peuples=circle.peuples, difficulty=difficulty, continue_after_triomphe=True)
@@ -163,39 +251,31 @@ def _position(task: _Task) -> list[dict[str, Any]]:
     )
     while state.result is None and state.tour < tour:
         run_step1_ecoute(state, scenario)
-        _finir_le_tour(state, scenario, temoin)
-    if state.result is not None or state.tour != tour:
-        return []
+        _finir_le_tour(state, temoin)
+    # Une position située après une fin anticipée n'appartient plus à la partie officielle
+    if state.result is not None or state.tour != tour or state.triomphe_snapshot is not None:
+        return ([], 0, circle.n_players)
     base = state.clone()
     vrai = base.clone()
     run_step1_ecoute(vrai, scenario)
     seats = range(circle.n_players)
-    vues = [vrai.make_observation(s) for s in seats]
 
     # Quels joueurs ont une pose à étudier ? (au moins 2 poses légales, dont une tuile ciblée)
     legales: dict[int, tuple[Action, ...]] = {}
+    vues_de_pose: dict[int, PlayerObservation] = {}
     for s in seats:
         sonde = _PoseForcee(make_agent(suite, bot_seed=gen_seed), s)
-        _finir_le_tour(vrai.clone(), scenario, sonde)
-        if sonde.legal is None or len(sonde.legal) < 2:
+        _finir_le_tour(vrai.clone(), sonde)
+        if sonde.legal is None or sonde.obs is None or len(sonde.legal) < 2:
             continue
         tuiles = {_cible(a) for a in sonde.legal} - {"FORET"}
         if tuiles and (not cibles or tuiles & set(cibles)):
             legales[s] = sonde.legal
+            vues_de_pose[s] = sonde.obs
     if not legales:
-        return []
+        return ([], 0, circle.n_players)
 
-    # Mondes : autres tirages du même tour qui donnent au joueur exactement la même vue
-    mondes: dict[int, list[tuple[GameState, GameScenario]]] = {s: [(vrai, scenario)] for s in legales}
-    essais = 0
-    while essais < max_essais and any(len(m) < n_mondes for m in mondes.values()):
-        essais += 1
-        alt = GameScenario.generate(sc_seed * 1_000_003 + essais)
-        monde = base.clone()
-        run_step1_ecoute(monde, alt)
-        for s, found in mondes.items():
-            if len(found) < n_mondes and monde.make_observation(s) == vues[s]:
-                found.append((monde, alt))
+    mondes = chercher_les_mondes(base, scenario, sc_seed, sorted(legales), n_mondes, max_essais)
 
     out: list[dict[str, Any]] = []
     for s, actions in legales.items():
@@ -210,26 +290,13 @@ def _position(task: _Task) -> list[dict[str, Any]]:
                 agent = _PoseForcee(make_agent(suite, bot_seed=gen_seed * 7919 + w), s, action)
                 ligne.append(float(_finir_la_partie(monde.clone(), alt, agent)))
             valeurs.append(ligne)
-        idx = list(range(len(actions)))
-        moyennes = [sum(v) / float(len(v)) for v in valeurs]
-        par_tuile: dict[str, dict[str, float]] = {}
-        for tid in sorted({_cible(a) for a in actions} - {"FORET"}):
-            dedans = [i for i in idx if _cible(actions[i]) == tid]
-            dehors = [i for i in idx if _cible(actions[i]) != tid]
-            if dehors:
-                par_tuile[tid] = {
-                    "avantage": avantage_croise(valeurs, dedans, dehors),
-                    "meilleure": float(max(idx, key=lambda i: (moyennes[i], -i)) in dedans),
-                }
+        par_tuile = bilan_des_tuiles(actions, valeurs)
         choix: dict[str, dict[str, Any]] = {}
         for kind in candidats:
-            reponse = make_agent(kind, bot_seed=gen_seed).choose_wave_action(vues[s], actions, wave=1)
-            k = actions.index(reponse)
-            choix[kind] = {
-                "cible": _cible(reponse),
-                # Regret sans biais : la « meilleure pose » est choisie sur une moitié des mondes
-                "regret": avantage_croise(valeurs, idx, [k]),
-            }
+            # La question est posée avec la vue exacte que le moteur donne au moment de la pose
+            reponse = make_agent(kind, bot_seed=gen_seed).choose_wave_action(vues_de_pose[s], actions, wave=1)
+            plancher, plafond = regret_de_la_pose(valeurs, actions.index(reponse))
+            choix[kind] = {"cible": _cible(reponse), "regret": plancher, "regret_plafond": plafond}
         out.append(
             {
                 "table": circle.key,
@@ -241,17 +308,20 @@ def _position(task: _Task) -> list[dict[str, Any]]:
                 "choix": choix,
             }
         )
-    return out
+    return (out, len(legales), circle.n_players)
 
 
-def verdict_de_pose(n: int, stat: dict[str, Any], part_meilleure_pct: float) -> str:
-    """Classe une tuile d'après son avantage moyen sur la meilleure autre pose."""
-    if n < MIN_CAS_PAR_TUILE or stat["ic95"] is None:
+def verdict_de_pose(n: int, plafond: dict[str, Any], plancher: dict[str, Any], part_meilleure_pct: float) -> str:
+    """Classe une tuile d'après son avantage sur la meilleure autre pose, borne défavorable à l'appui.
+
+    « Souvent la meilleure » demande que même le plancher de l'avantage soit positif ; « rarement »
+    demande que même son plafond soit négatif, et que la tuile soit rarement parmi les meilleures.
+    """
+    if n < MIN_CAS_PAR_TUILE or plafond["ic95"] is None or plancher["ic95"] is None:
         return POSE_TROP_PEU_DE_CAS
-    lo, hi = stat["ic95"]
-    if lo > 0.0:
+    if plancher["ic95"][0] > 0.0:
         return POSE_SOUVENT_LA_MEILLEURE
-    if hi < 0.0 and part_meilleure_pct < 25.0:
+    if plafond["ic95"][1] < 0.0 and part_meilleure_pct < 25.0:
         return POSE_RAREMENT_LA_MEILLEURE
     return POSE_PARTAGEE
 
@@ -311,6 +381,8 @@ def epreuve_premiere_pose(
             )
         )
     items: list[dict[str, Any]] = []
+    a_etudier: dict[int, int] = {}
+    retenus: dict[int, int] = {}
     done = 0
     n_workers = max(1, int(workers))
     lot = 2 * n_workers
@@ -320,8 +392,10 @@ def epreuve_premiere_pose(
         while done < len(tasks) and (done == 0 or time.perf_counter() - t0 < budget_s):
             chunk = tasks[done : done + lot]
             results = [_position(t) for t in chunk] if pool is None else pool.map(_position, chunk, chunksize=1)
-            for res in results:
-                items.extend(res)
+            for cas_retenus, n_sieges, taille in results:
+                items.extend(cas_retenus)
+                a_etudier[taille] = a_etudier.get(taille, 0) + n_sieges
+                retenus[taille] = retenus.get(taille, 0) + len(cas_retenus)
             done += len(chunk)
     finally:
         if pool is not None:
@@ -333,17 +407,18 @@ def epreuve_premiere_pose(
         cas = [it for it in items if tid in it["tuiles"]]
         if not cas or (tuiles and tid not in tuiles):
             continue
-        avantages = [float(it["tuiles"][tid]["avantage"]) for it in cas]
         part = 100.0 * sum(float(it["tuiles"][tid]["meilleure"]) for it in cas) / float(len(cas))
-        stat = moyenne_ic(avantages)
+        stat = moyenne_ic([float(it["tuiles"][tid]["avantage"]) for it in cas])
+        plancher = moyenne_ic([float(it["tuiles"][tid]["avantage_plancher"]) for it in cas])
         ligne: dict[str, Any] = {
             "tuile": tid,
             "nom": CATALOG_30_TILES[tid].name,
             "famille": CATALOG_30_TILES[tid].famille,
             "n_cas": len(cas),
             "avantage_arbres": stat,
-            "meilleure_pose_pct": round(part, 1),
-            "verdict": verdict_de_pose(len(cas), stat, part),
+            "avantage_plancher_arbres": plancher,
+            "parmi_les_meilleures_pct": round(part, 1),
+            "verdict": verdict_de_pose(len(cas), stat, plancher, part),
             "choisie_pct": {
                 kind: round(100.0 * sum(it["choix"][kind]["cible"] == tid for it in cas) / float(len(cas)), 1)
                 for kind in candidats
@@ -353,13 +428,17 @@ def epreuve_premiere_pose(
     par_bot: dict[str, Any] = {}
     for kind in candidats:
         if items:
-            regrets = [float(it["choix"][kind]["regret"]) for it in items]
-            par_bot[kind] = {"n_cas": len(items), "regret_arbres": moyenne_ic(regrets)}
+            par_bot[kind] = {
+                "n_cas": len(items),
+                "regret_arbres": moyenne_ic([float(it["choix"][kind]["regret"]) for it in items]),
+                "regret_plafond_arbres": moyenne_ic([float(it["choix"][kind]["regret_plafond"]) for it in items]),
+            }
     return {
         "schema": SCHEMA,
         "sens": (
             "avantage = arbres au Décompte du Tour 7 si le joueur pose sur la tuile, moins la "
-            "meilleure autre pose ; regret = ce que la meilleure pose aurait rapporté de plus"
+            "meilleure autre pose ; regret = ce que la meilleure pose aurait rapporté de plus ; "
+            "chacun est donné entre un plancher et un plafond"
         ),
         "suite_jouee_par": suite,
         "positions_produites_par": positions_par,
@@ -367,6 +446,10 @@ def epreuve_premiere_pose(
         "positions_demandees": positions,
         "positions_jouees": done,
         "cas": len(items),
+        "sieges_a_etudier": sum(a_etudier.values()),
+        "sieges_retenus_par_taille": {
+            str(n): {"a_etudier": a_etudier[n], "retenus": retenus.get(n, 0)} for n in sorted(a_etudier)
+        },
         "tuiles": par_tuile,
         "bots": par_bot,
         "tracabilite": {
@@ -387,20 +470,31 @@ def render_epreuve(result: dict[str, Any]) -> str:
             f"sur la meilleure autre pose (positions de {result['positions_produites_par']}, "
             f"suite jouée par {result['suite_jouee_par']}, {result['mondes_par_cas']} mondes par cas)"
         ),
-        "tuile | cas | avantage [IC95] | meilleure pose % | choisie % par bot | verdict",
+        "tuile | cas | avantage, du plancher au plafond [IC95 du plafond] | parmi les meilleures poses % | choisie % par bot | verdict",
     ]
     for r in result["tuiles"]:
         st = r["avantage_arbres"]
         ic = "" if st["ic95"] is None else f" [{st['ic95'][0]:+.2f} ; {st['ic95'][1]:+.2f}]"
         choisie = ", ".join(f"{k} {v}" for k, v in r["choisie_pct"].items())
         lines.append(
-            f"{r['tuile']} {r['nom']} | {r['n_cas']} | {st['moyenne']:+.2f}{ic} | "
-            f"{r['meilleure_pose_pct']} | {choisie} | {r['verdict']}"
+            f"{r['tuile']} {r['nom']} | {r['n_cas']} | de {r['avantage_plancher_arbres']['moyenne']:+.2f} à {st['moyenne']:+.2f}{ic} | "
+            f"{r['parmi_les_meilleures_pct']} | {choisie} | {r['verdict']}"
         )
     for kind, b in result["bots"].items():
         st = b["regret_arbres"]
         ic = "" if st["ic95"] is None else f" [{st['ic95'][0]:+.2f} ; {st['ic95'][1]:+.2f}]"
-        lines.append(f"Regret de {kind} : {st['moyenne']:+.2f} arbre par pose{ic}, sur {b['n_cas']} cas")
+        lines.append(
+            f"Regret de {kind} : entre {st['moyenne']:+.2f}{ic} et {b['regret_plafond_arbres']['moyenne']:+.2f} "
+            f"arbre par pose (plancher et plafond), sur {b['n_cas']} cas"
+        )
+    if result["sieges_a_etudier"]:
+        lines.append(
+            f"Cas retenus : {result['cas']} sur {result['sieges_a_etudier']} sièges à étudier ("
+            + ", ".join(
+                f"{n} joueurs {v['retenus']} sur {v['a_etudier']}" for n, v in result["sieges_retenus_par_taille"].items()
+            )
+            + ") ; les vues rares sont écartées"
+        )
     tr = result["tracabilite"]
     lines.append(
         f"Traçabilité : commit {tr['commit']}, {tr['python']}, {result['positions_jouees']} positions "
@@ -415,7 +509,11 @@ __all__ = [
     "TEMOIN",
     "TOURS_EPREUVE",
     "avantage_croise",
+    "avantage_direct",
+    "bilan_des_tuiles",
+    "chercher_les_mondes",
     "epreuve_premiere_pose",
+    "regret_de_la_pose",
     "render_epreuve",
     "verdict_de_pose",
 ]

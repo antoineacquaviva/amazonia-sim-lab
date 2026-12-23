@@ -128,6 +128,9 @@ def apport_des_peuples(
             raise ValueError(f"Bot inconnu : {kind!r}. Bots : {', '.join(AGENT_KINDS)}")
     if fort == neutre:
         raise ValueError("Le bot fort et le bot neutre doivent être deux bots différents")
+    for kind in (fort, neutre):
+        if kind in ("B0_FORET_SANS_DEFENSE", "H1_PARAVENTS_OUVERTS"):
+            raise ValueError(f"{kind} est un réglage de toute la table : il ne peut pas tenir un seul siège")
     if "difficulty" in dict(options):
         raise ValueError("La difficulté se choisit avec --difficulte, pas dans les options")
     if blocs < 2:

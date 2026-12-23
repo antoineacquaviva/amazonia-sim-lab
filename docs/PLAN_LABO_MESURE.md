@@ -248,7 +248,7 @@ Tir `banc-v3-labo-mesure` : positions du bot témoin, suite jouée par le bot at
 
 **Le défaut.** Le barème du bot attentif notait la forêt beaucoup trop haut face aux tuiles : sur des positions de vraies parties, sa meilleure pose en forêt recevait 61 points et valait 0,6 arbre de moins que la meilleure pose ; un Rêve actif recevait 36 points et était le plus souvent la meilleure pose. D'où un bot qui ne bâtissait presque jamais 22 tuiles sur 30.
 
-**La correction.** Un seul réglage, `tile_calibration` : les poses sur tuile que le barème juge déjà bonnes (note positive) sont remontées de 100 points ; les poses déconseillées (tuile au pouvoir éteint, par exemple) restent sous la forêt. Il s'applique au profil attentif (B3) et aux quatre styles bâtis sur lui (Jardinier, Saboteur, Contrôleur, Étouffeur). B1 et B2 sont inchangés : un débutant qui défend sa forêt est voulu.
+**La correction.** Un seul réglage, `tile_calibration` : les poses sur tuile dont la note reste positive sont remontées de 100 points ; une pose notée zéro ou moins (tuile au pouvoir éteint, par exemple) reste sous la forêt. Une pose pénalisée mais encore positive est remontée aussi : c'est ce qui laisse le bot ouvrir une tuile au dernier moment. Il s'applique au profil attentif (B3) et aux quatre styles bâtis sur lui (Jardinier, Saboteur, Contrôleur, Étouffeur). B1 et B2 sont inchangés : un débutant qui défend sa forêt est voulu.
 
 **Le choix de la valeur.** Balayage sur les 394 départs, tirages appariés, écart au bot d'origine :
 
@@ -292,7 +292,7 @@ B3 passe de 2,2 à 7,2 tuiles bâties par partie, et de 2 % à 23 % de fins avan
 
 **Décision de l'auteur (23 déc. 2026) : garder la convention et mesurer les deux.** Elle reste le comportement par défaut de tous les bots. Un réglage, `pairing_convention`, permet de jouer sans elle ; le labo l'expose par deux profils, `B3_SANS_APPARIEMENT` et `B4_SANS_APPARIEMENT`, identiques à B3 et B4 pour tout le reste.
 
-Sans la convention, il ne reste que ce que chacun déduit des règles : deux joueurs qui ont ouvert la même tuile restent ; au-delà de deux, la priorité des collisions dit qui reste ; les Humains bâtissent seuls un Rêve au Tambour ; un joueur resté seul sur une tuile se replie, puisque personne n'est désigné pour le rejoindre. Le bot expert imagine ses partenaires avec le même réglage que lui.
+Sans la convention, il ne reste que ce que chacun déduit des règles : deux joueurs qui ont ouvert la même tuile restent ; au-delà de deux, la priorité des collisions dit qui reste ; les Humains bâtissent seuls un Rêve au Tambour ; un joueur resté seul sur une tuile reçoit la consigne de se replier, puisque personne n'est désigné pour le rejoindre. Le bot expert suit toujours cette consigne et imagine ses partenaires avec le même réglage que lui. Le bot attentif recalé ne la suit qu'à moitié aux trois premiers tours : la tuile garde une note positive, que le recalage fait passer devant la forêt (voir la relecture indépendante).
 
 | Sans la convention, tirages appariés | Bot attentif recalé | Bot expert |
 | --- | --- | --- |
@@ -301,7 +301,7 @@ Sans la convention, il ne reste que ce que chacun déduit des règles : deux jou
 | Tuiles bâties par partie | 7,5 → 7,0 | 4,7 → 2,5 |
 | Fins avant le Tour 7 | 21 % → 23 % | 35 % → 22 % (labo) |
 
-- **Bot attentif : la convention ne rapporte rien.** Ses joueurs notent le plateau de la même façon et ouvrent souvent la même tuile sans se concerter : il perd une demi-tuile par partie, pas d'arbre.
+- **Bot attentif : la convention ne rapporte rien.** Ses joueurs notent le plateau de la même façon et visent souvent la même tuile sans se concerter, y compris au dernier moment : il perd une demi-tuile par partie, pas d'arbre. Sur les tirages du banc, le relecteur trouve +0,04 arbre (de −0,20 à +0,27).
 - **Bot expert : la convention vaut 2,5 arbres.** Sachant que personne ne viendra le rejoindre, il n'ouvre presque plus de tuile : il en bâtit moitié moins. Sans la convention, il marque environ 30,3 arbres au labo, contre 32,5 pour le bot attentif : l'écart entre les deux familles passe de presque rien à 2 arbres.
 - **Ce que « sans » veut dire.** C'est une borne basse : personne ne rejoint jamais un joueur resté seul. Une table humaine sans discussion se situe entre les deux chiffres.
 - **Limite.** Des bots identiques ouvrent la même tuile plus souvent que des joueurs différents : la coordination spontanée mesurée ici est flattée, surtout pour le bot attentif.
@@ -348,6 +348,27 @@ Le débit varie d'un tir à l'autre avec la machine que GitHub attribue ; les sc
 La recherche n'ajoute donc rien au barème recalé, à ces budgets de calcul. La limite est la qualité de la note des positions et du modèle de partenaires, pas le nombre de coups examinés. Les bots à recherche restent utiles comme seconde famille, qui joue autrement (moins de tuiles, plus de fins anticipées) : deux familles d'accord valent mieux qu'une. Les rendre réellement plus forts demande une note des positions apprise et un modèle de partenaires cohérent : c'est un chantier à part, à décider après le pré-tir.
 
 **Défaut du banc commun corrigé (version 3).** Dans les versions 1 et 2, l'épreuve s'arrêtait au bout de 120 secondes : 80 positions jouées sur 800 dans le dernier tir. Le nombre de cas dépendait donc de la machine, ce qui contredit le principe du banc. L'échelle des niveaux n'était pas touchée.
+
+## Relecture indépendante du lot 3 (23 déc. 2026)
+
+Un relecteur qui n'avait pas vu le travail se faire a cherché les défauts du lot 3 par des essais (161 commandes, copie jetable du dépôt). Rien de bloquant : les bots par défaut jouent comme avant, l'enveloppe de l'épreuve est exacte (984 mondes vérifiés), le banc est déterministe et se porte sur une autre branche, les symétries tiennent. Douze défauts ont été relevés ; voici ce qu'il en est fait.
+
+| Défaut relevé | Suite donnée |
+| --- | --- |
+| Le recalage de 100 points passe par-dessus les pénalités du barème. Aux trois premiers tours, un joueur resté seul sur une tuile, à qui la consigne dit de se replier, reste une fois sur deux ; des tuiles que personne n'avait ouvertes sont ouvertes au dernier moment. Le profil « sans appariement » du bot attentif ne faisait donc pas ce que ce plan disait. | Comportement gardé : le corriger coûte 0,8 arbre (de 0,5 à 1,2), parce que deux joueurs qui visent la même tuile au dernier moment la bâtissent une fois sur deux. Le plan et le code décrivent maintenant ce que fait le bot. La conclusion ne change pas : avec ou sans convention, même score. |
+| L'épreuve ne retient qu'un tiers des sièges à étudier, et pas au hasard : 2 sièges sur 31 pour les Oiseaux à deux dés, aucun quand deux événements publics ou plus se produisent, 16 sur 96 aux tables de 6. | Dit dans le résultat (sièges retenus par taille de table) et dans la méthode. Le biais sur les regrets n'est pas établi. Élargir l'échantillon demande de tirer les mondes sous condition, ce qui reste à faire. |
+| Le regret « sans biais » ne l'était pas : la meilleure pose, choisie sur la moitié des mondes, est en moyenne moins bonne que la vraie. Regret du hasard affiché 0,19 pour 0,28 de vrai sur un échantillon. | Le regret et l'avantage d'une tuile sont donnés entre un plancher et un plafond ; les verdicts prennent la borne défavorable. Les écarts entre bots étaient et restent sans biais. |
+| « Meilleure pose % » comptait les égalités contre la tuile (20 % au lieu de 35 %). | Corrigé : à égalité avec la meilleure pose, la tuile compte parmi les meilleures. |
+| Sept défauts introduits exprès dans une copie ne faisaient échouer aucun test. | Tests renforcés ; neuf défauts introduits exprès font maintenant chacun échouer un test. |
+| La comparaison de deux bancs acceptait des épreuves aux réglages différents, taisait un niveau absent d'un côté, plantait sur un fichier tronqué. | Corrigé. |
+| Les bots étaient interrogés avec la vue d'après l'Écoute, pas celle du moment de la pose (réponse différente du bot expert dans un cas sur trois, équivalente en moyenne). | Corrigé : la vue exacte est utilisée. |
+| L'épreuve dépassait le budget local avec une suite jouée par le bot expert ; le script du banc lançait la taille `court` par défaut. | L'épreuve refuse une suite lente hors VM ; le banc lance `essai` par défaut. |
+| Les tailles `essai` et `court` du banc confondaient taille de table et difficulté. | Corrigé : les deux difficultés alternent dans chaque taille. |
+| La mémoire du bot attentif n'était jamais vidée : un même objet rejouant une seconde partie changeait 29 parties sur 120. Aucun outil ne le faisait. | Vidée au début de chaque partie ; parties témoins inchangées. |
+| Le banc mesurait mal les deux bornes (forêt sans défense, paravents ouverts), hors de son échelle par défaut. | Corrigé. |
+| Empreinte du code sans le catalogue, paramètre inutile, positions situées après une fin anticipée (8 à 17 % avec un bot du panel). | Corrigé : ces positions sont écartées. |
+
+Le banc commun passe en **version 4**. Un pion perdu de plus a été regardé au passage : le bot attentif ouvre parfois une tuile que personne ne peut rejoindre (0,9 pion par partie) ; l'en empêcher ne change pas le score (−0,03 arbre, de −0,07 à +0,02), le comportement est laissé.
 
 ## Lot 4 — part de la chance (23 déc. 2026)
 
@@ -492,7 +513,9 @@ Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,
 - **L'ordre de résolution n'est jamais une décision** dans le jeu par défaut : l'ordre automatique ne laisse aucun choix.
 - Le dé des Oiseaux est une décision rare (3 par partie) mais qui compte quand elle se présente (0,17 arbre).
 
-**Limites.** Un seul bot pour l'instant. « Au hasard » est une borne : un joueur médiocre fait mieux. Les pertes par type ne s'ajoutent pas exactement (leur somme fait 21 arbres pour 16 perdus quand tout est au hasard).
+**Avec le bot expert** (tir `enjeux-b4`, 192 blocs, 2 880 parties) : 2e pose 11,0 arbres (de 10,1 à 12,0), 1re pose 2,8, Accalmie 1,8, choix d'un pouvoir 1,0, dé des Oiseaux 0,8, ordre 0 ; Tour 1, 5,9 arbres, puis 2,6, 2,4, 1,4, 0,8, 0,6 et 0,3 au Tour 7 ; tout au hasard, 16,0. Les deux familles de bots donnent la même carte.
+
+**Limites.** « Au hasard » est une borne : un joueur médiocre fait mieux. Les pertes par type ne s'ajoutent pas exactement (leur somme fait 21 arbres pour 16 perdus quand tout est au hasard).
 
 ## Lot 4 — cause des défaites (23 déc. 2026)
 
@@ -527,6 +550,8 @@ Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,
 - **Une bonne équipe gagne ses arbres avant l'Assaut** : elle étouffe 18 machines sur 100 (12 par un Rêve, 6 à l'Engagement) là où les débutants n'en étouffent aucune. Elle pare deux fois moins : compter les Parades ne dit rien de la qualité de la défense.
 - **La Repousse vaut 8 arbres sur 100** pour une bonne équipe et rien pour des débutants, qui laissent 10 arbres à l'état de souches.
 - Près d'une machine sur deux perce encore, même contre une bonne équipe.
+
+**Les deux familles de bots arrivent au même score par deux chemins** (tir `causes-b3-b4`, 576 parties par bras ; les chiffres du bot attentif sont identiques sous CPython et sous PyPy). Le bot expert n'étouffe presque rien à l'Engagement (0,6 machine sur 100 contre 6,1), pare davantage (15,9 contre 11,2), bâtit moins (4,9 tuiles contre 6,7), subit plus de Coupes rases (+1,7 arbre sur 100) et finit plus souvent avant le Tour 7 (34 % contre 25 %). Un constat qui tient avec les deux bots tient donc pour deux façons de jouer.
 
 **Exemple sur une règle** (bot attentif recalé, 576 parties par bras) : sans l'Infiltration, le score perd 4,4 points de forêt (de 3,4 à 5,5). La cause est dans le sac : 4,9 Infiltrés de moins sont piochés par partie et 4,4 machines de plus. L'Infiltration sauve des arbres en prenant la place des machines dans le sac, plus qu'en changeant le sort de celles qui sortent.
 

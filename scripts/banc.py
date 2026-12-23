@@ -34,7 +34,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Banc commun aux branches du simulateur.")
     subs = parser.add_subparsers(dest="action", required=True)
     p_tir = subs.add_parser("tirer", help="Joue le banc sur la branche courante.")
-    p_tir.add_argument("--taille", default="court", choices=tuple(TAILLES))
+    p_tir.add_argument(
+        "--taille",
+        default="essai",
+        choices=tuple(TAILLES),
+        help="essai : quelques secondes, pour vérifier que tout tourne. court et complet demandent une machine de calcul.",
+    )
     p_tir.add_argument("--etiquette", default="", help="Nom de la version mesurée (défaut : le commit).")
     p_tir.add_argument("--niveaux", default=",".join(NIVEAUX), help="Bots de l'échelle, séparés par des virgules.")
     p_tir.add_argument("--candidats", default=",".join(CANDIDATS), help="Bots interrogés par l'épreuve.")
@@ -50,7 +55,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "comparer":
             a = json.loads(args.a.read_text(encoding="utf-8"))
             b = json.loads(args.b.read_text(encoding="utf-8"))
-            print(rendre_comparaison(comparer(a, b)))
+            try:
+                print(rendre_comparaison(comparer(a, b)))
+            except (KeyError, TypeError) as exc:
+                raise ValueError(f"Un des deux fichiers n'est pas un résultat complet du banc commun ({exc!r})") from exc
             return 0
         result = tirer(
             taille=args.taille,

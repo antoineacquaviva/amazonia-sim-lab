@@ -55,6 +55,13 @@ def test_departs_complets_et_equilibres() -> None:
     assert {c.circle_id for c, _ in starts[:197]} == {c.circle_id for c in ALL_197_CIRCLES}
     for n in (8, 24, 96, 197):
         assert abs(sum(d == "NORMAL" for _, d in starts[:n]) - n / 2) <= 1
+        # Dans chaque taille de table aussi, tout début mêle les deux difficultés
+        for taille in (3, 4, 5, 6):
+            diffs = [d for c, d in starts[:n] if c.n_players == taille]
+            assert abs(sum(d == "NORMAL" for d in diffs) - len(diffs) / 2) <= 1, (n, taille)
+    # Le second passage reprend chaque table avec l'autre difficulté
+    premier = {c.circle_id: d for c, d in starts[:197]}
+    assert all(premier[c.circle_id] != d for c, d in starts[197:])
     avec = departs(("#17",))
     assert len(avec) == 128 and all("#17" in c.active_tiles for c, _ in avec)
     assert departs(("#17", "#02")) != avec
@@ -85,10 +92,14 @@ def test_banc_complet_en_petit_puis_comparaison(tmp_path: Path, capsys: pytest.C
     assert a["echelle"]["B3_ATTENTIF"]["parties"] == TAILLES["essai"][0]
     # L'épreuve joue toutes ses positions : aucun arrêt au temps, qui dépendrait de la machine
     assert a["epreuve"]["positions_jouees"] == a["epreuve"]["positions_demandees"] == TAILLES["essai"][1]
-    assert "même jeu" in rendre(a) and "regret de B3_ATTENTIF" in rendre(a)
+    assert "même jeu" in rendre(a) and "regret de B3_ATTENTIF : entre" in rendre(a)
+    assert a["epreuve"]["sieges_a_etudier"] >= a["epreuve"]["cas"]
 
     meme = comparer(a, a)
-    assert all(e["ecart_arbres"]["moyenne"] == 0.0 and e["parties_changees_pct"] == 0.0 for e in meme["echelle"].values())
+    assert all(
+        e["ecart_arbres"]["moyenne"] == 0.0 and e["parties_au_score_change_pct"] == 0.0 for e in meme["echelle"].values()
+    )
+    assert meme["niveaux_absents_d_un_cote"] == [] and meme["cas_de_l_epreuve"][0] == meme["cas_de_l_epreuve"][1]
 
     b = copy.deepcopy(a)
     b["etiquette"] = "B"
@@ -98,6 +109,22 @@ def test_banc_complet_en_petit_puis_comparaison(tmp_path: Path, capsys: pytest.C
     assert cmp["echelle"]["B3_ATTENTIF"]["ecart_arbres"] == {"moyenne": 2.0, "ic95": [2.0, 2.0]}
     assert cmp["echelle"]["B1_DEBUTANT"]["ecart_arbres"]["moyenne"] == 0.0
     assert "B3_ATTENTIF" in rendre_comparaison(cmp)
+
+    # Un niveau présent d'un seul côté est signalé, pas passé sous silence
+    sans_b1 = copy.deepcopy(a)
+    del sans_b1["echelle"]["B1_DEBUTANT"]
+    manque = comparer(a, sans_b1)
+    assert manque["niveaux_absents_d_un_cote"] == ["B1_DEBUTANT"] and "B1_DEBUTANT" not in manque["echelle"]
+    assert "Niveaux absents d'un côté" in rendre_comparaison(manque)
+    # Deux épreuves aux réglages différents ne se comparent pas
+    autre_suite = copy.deepcopy(a)
+    autre_suite["epreuve"]["suite_jouee_par"] = "B4_EXPERT"
+    with pytest.raises(ValueError, match="mêmes réglages"):
+        comparer(a, autre_suite)
+    # Des cas différents sont signalés dans le constat
+    moins_de_cas = copy.deepcopy(a)
+    moins_de_cas["epreuve"]["cas"] += 1
+    assert "ne se comparent pas un à un" in rendre_comparaison(comparer(a, moins_de_cas))
 
     autre = copy.deepcopy(a)
     autre["graine"] += 1
@@ -109,6 +136,8 @@ def test_banc_complet_en_petit_puis_comparaison(tmp_path: Path, capsys: pytest.C
         comparer(a, {**a, "schema": "banc-commun-v1"})  # une version antérieure du banc ne se compare pas
     with pytest.raises(ValueError):
         tirer(taille="immense")
+    with pytest.raises(ValueError, match="suite"):
+        tirer(taille="essai", suite="B9_ABSENT")  # refusé avant de jouer quoi que ce soit
 
     fa, fb = tmp_path / "a.json", tmp_path / "b.json"
     fa.write_text(json.dumps(a), encoding="utf-8")
@@ -116,6 +145,12 @@ def test_banc_complet_en_petit_puis_comparaison(tmp_path: Path, capsys: pytest.C
     assert banc_main(["comparer", str(fa), str(fb)]) == 0
     assert "A = A ; B = B" in capsys.readouterr().out
     assert banc_main(["comparer", str(fa), str(tmp_path / "absent.json")]) == 2
+    # Un fichier tronqué donne une erreur lisible, pas une trace
+    tronque = tmp_path / "tronque.json"
+    tronque.write_text(json.dumps({k: v for k, v in a.items() if k != "epreuve"}), encoding="utf-8")
+    capsys.readouterr()
+    assert banc_main(["comparer", str(fa), str(tronque)]) == 2
+    assert "résultat complet du banc commun" in capsys.readouterr().err
 
 
 def test_le_banc_ne_borne_pas_l_epreuve_dans_le_temps(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -156,8 +191,33 @@ def test_temoins_d_un_bot_absent_de_la_branche_ne_comptent_pas_comme_differents(
             "taille": "essai",
             "temoins": tm,
             "echelle": {},
-            "epreuve": {"cas": 0, "positions_jouees": 0, "suite_jouee_par": "B3_ATTENTIF", "bots": {}},
+            "epreuve": {
+                "cas": 0,
+                "positions_jouees": 0,
+                "suite_jouee_par": "B3_ATTENTIF",
+                "bots": {},
+                "sieges_a_etudier": 0,
+                "sieges_retenus_par_taille": {},
+            },
             "tracabilite": {"commit": "x", "empreinte_moteur_et_bots": "x", "python": "x", "secondes": 0.0},
         }
     )
     assert "2 non rejouée(s)" in texte and f"sur {len(reference['bots']) - 2}" in texte
+
+
+def test_les_deux_bornes_jouent_avec_leur_reglage_et_l_empreinte_couvre_le_catalogue(tmp_path: Path) -> None:
+    from campaigns.banc_commun import empreinte_du_code
+
+    res = echelle(("B0_UNIFORME", "B0_FORET_SANS_DEFENSE"), 8, workers=1, graine=7)
+    # Sans défenseurs, la forêt tombe : ce n'est pas le bot uniforme sous un autre nom
+    assert res["B0_FORET_SANS_DEFENSE"]["scores"] != res["B0_UNIFORME"]["scores"]
+    assert sum(res["B0_FORET_SANS_DEFENSE"]["scores"]) < sum(res["B0_UNIFORME"]["scores"])
+    assert res["B0_FORET_SANS_DEFENSE"]["tuiles_baties_par_partie"] == 0.0
+
+    for dossier in ("engine", "bots", "contracts"):
+        (tmp_path / dossier).mkdir()
+    (tmp_path / "engine" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "contracts" / "tuiles.json").write_text("{}\n", encoding="utf-8")
+    avant = empreinte_du_code(tmp_path)
+    (tmp_path / "contracts" / "tuiles.json").write_text('{"#01": 1}\n', encoding="utf-8")
+    assert empreinte_du_code(tmp_path) != avant

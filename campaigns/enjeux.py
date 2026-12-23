@@ -113,6 +113,8 @@ def _jouer(tache: _Tache) -> _Issue:
     cercle = _CIRCLES_BY_ID[cid]
     kw: dict[str, Any] = dict(options)
     neutralisees = frozenset(kw.pop("neutralized_tiles", ()))
+    if kind == "H1_PARAVENTS_OUVERTS":
+        kw.setdefault("open_paravents_bound", True)
     etat = GameState(
         GameConfig(peuples=cercle.peuples, difficulty=difficulte, neutralized_tiles=neutralisees, **kw)
     )
@@ -143,6 +145,8 @@ def enjeux_des_decisions(
     """Joue le test de perturbation et rend un constat compact (schéma enjeux-v1)."""
     if bot not in AGENT_KINDS:
         raise ValueError(f"Bot inconnu : {bot!r}. Bots : {', '.join(AGENT_KINDS)}")
+    if bot == "B0_FORET_SANS_DEFENSE":
+        raise ValueError("La forêt sans défense ne prend aucune décision : rien à perturber")
     if "difficulty" in dict(options):
         raise ValueError("La difficulté se choisit avec --difficulte, pas dans les options")
     if blocs < 2:

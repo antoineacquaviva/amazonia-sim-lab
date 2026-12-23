@@ -187,7 +187,13 @@ def compute_wave2_confirm_assignments(
     Désigner le partenaire d'un ouvreur seul est une convention commune aux bots, pas une règle du
     jeu. Avec `pairing_convention=False`, seules restent les déductions que chacun tire des règles :
     deux ouvreurs sur la même tuile restent, la priorité des collisions désigne ceux qui restent
-    au-delà de deux, et un ouvreur seul se replie puisque personne n'est désigné pour le rejoindre.
+    au-delà de deux, et un ouvreur seul reçoit la consigne de se replier (None) puisque personne
+    n'est désigné pour le rejoindre.
+
+    Ce que les bots font de la consigne. Le bot à recherche la suit toujours. Le bot heuristique
+    la traduit en pénalité sur la note de la tuile : s'il est recalé (`tile_calibration`) et que
+    la tuile garde une note positive, ce qui arrive surtout aux trois premiers tours, il reste sur
+    sa tuile ou en ouvre une autre au dernier moment. Avec ou sans convention, son score est le même.
     """
     if not obs.tentative_wave2:
         return {}
@@ -1272,6 +1278,9 @@ class HeuristicParameterizedAgent:
         *,
         wave: int,
     ) -> Action:
+        if wave == 1 and obs.tour == 1:
+            # Un même objet peut jouer plusieurs parties : chacune repart d'une mémoire vide
+            self._tile_probe_cache.clear()
         if len(legal_actions) == 1:
             return legal_actions[0]
         ray_threats = tuple(

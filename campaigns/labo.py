@@ -107,7 +107,12 @@ LOOKS: tuple[int, ...] = (24, 48, 96, 192, 384, 768, 1536, 3072, 6144)
 # à 24 paires, un écart rare passe inaperçu et l'intervalle de Student couvre mal.
 MIN_STOP_PAIRS = 96
 # Ordre de passage des cellules : les bots rapides d'abord, pour qu'ils concluent à coup sûr
-_KIND_COST: dict[str, int] = {"B4_EXPERT": 1, "H1_PARAVENTS_OUVERTS": 1, "B5_QUASI_OPTIMAL": 2}
+_KIND_COST: dict[str, int] = {
+    "B4_EXPERT": 1,
+    "B4_SANS_APPARIEMENT": 1,
+    "H1_PARAVENTS_OUVERTS": 1,
+    "B5_QUASI_OPTIMAL": 2,
+}
 
 VERDICT_IDENTIQUE = "IDENTIQUE"
 VERDICT_POSITIF = "EFFET_POSITIF"

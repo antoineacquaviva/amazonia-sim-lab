@@ -29,8 +29,13 @@ from engine.catalog import ALL_TILE_IDS
 # v2 : l'épreuve relaie la confirmation de 2e vague et prend autant de positions par taille de
 # table ; l'échelle compte B5. v3 : l'épreuve joue toutes ses positions (les versions 1 et 2
 # l'arrêtaient au bout de 120 s, donc plus ou moins tôt selon la machine).
+# v4, après relecture indépendante : chaque taille de table alterne les deux difficultés dans tout
+# début de la liste des départs ; l'épreuve interroge les bots avec la vue exacte du moment de la
+# pose, écarte les positions situées après une fin anticipée, donne un plancher et un plafond, et
+# dit combien de sièges elle a retenus ; l'empreinte couvre le catalogue ; les deux bornes
+# (forêt sans défense, paravents ouverts) jouent avec leur réglage.
 # Deux bancs de versions différentes ne se comparent pas.
-SCHEMA = "banc-commun-v3"
+SCHEMA = "banc-commun-v4"
 ROOT = Path(__file__).resolve().parent.parent
 NIVEAUX: tuple[str, ...] = (
     "B0_UNIFORME",
@@ -81,21 +86,29 @@ def departs(tuiles: Sequence[str] = ()) -> list[tuple[CircleSpec, str]]:
     """Les 394 départs (table, difficulté), dans un ordre dont tout début est équilibré.
 
     Les tailles de table alternent et, dans chaque taille, les tables sont prises à pas régulier.
-    Premier passage : difficultés alternées ; second passage : l'autre difficulté. Avec `tuiles`,
-    seules les tables qui contiennent au moins une de ces tuiles sont gardées.
+    La difficulté alterne d'une table à la suivante dans chaque taille, avec un décalage d'une
+    taille à l'autre : tout début de la liste mêle les deux difficultés à chaque taille. Le second
+    passage reprend chaque table avec l'autre difficulté. Avec `tuiles`, seules les tables qui
+    contiennent au moins une de ces tuiles sont gardées.
     """
     par_taille: list[list[CircleSpec]] = []
     for n in sorted({c.n_players for c in ALL_197_CIRCLES}):
         pool = sorted((c for c in ALL_197_CIRCLES if c.n_players == n), key=lambda c: c.circle_id)
         pas = next(p for p in range(max(1, round(len(pool) * 0.618)), len(pool) + 1) if _premiers(p, len(pool)))
         par_taille.append([pool[(i * pas) % len(pool)] for i in range(len(pool))])
-    tables: list[CircleSpec] = []
-    for rang in range(max(len(p) for p in par_taille)):
-        tables.extend(p[rang] for p in par_taille if rang < len(p))
     if tuiles:
-        tables = [c for c in tables if set(tuiles) & set(c.active_tiles)]
+        par_taille = [[c for c in p if set(tuiles) & set(c.active_tiles)] for p in par_taille]
+        par_taille = [p for p in par_taille if p]
     n_diff = len(DIFFICULTIES)
-    return [(c, DIFFICULTIES[(j + passe) % n_diff]) for passe in range(n_diff) for j, c in enumerate(tables)]
+    out: list[tuple[CircleSpec, str]] = []
+    for passe in range(n_diff):
+        for rang in range(max((len(p) for p in par_taille), default=0)):
+            out.extend(
+                (p[rang], DIFFICULTIES[(rang + slot + passe) % n_diff])
+                for slot, p in enumerate(par_taille)
+                if rang < len(p)
+            )
+    return out
 
 
 def _premiers(a: int, b: int) -> bool:
@@ -107,7 +120,11 @@ def _premiers(a: int, b: int) -> bool:
 def empreinte_du_code(root: Path = ROOT) -> str:
     """Empreinte du moteur, des bots et du catalogue de la branche mesurée."""
     h = hashlib.sha256()
-    for path in [*sorted((root / "engine").glob("*.py")), *sorted((root / "bots").glob("*.py"))]:
+    for path in [
+        *sorted((root / "engine").glob("*.py")),
+        *sorted((root / "bots").glob("*.py")),
+        *sorted((root / "contracts").glob("*.json")),
+    ]:
         h.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
     return h.hexdigest()[:16]
 
@@ -128,7 +145,15 @@ _Partie = tuple[int, str, str, int, int]
 def _jouer(task: _Partie) -> tuple[int, bool, tuple[str, ...], float]:
     cid, difficulty, kind, sc_seed, bot_seed = task
     circle = _CIRCLES_BY_ID[cid]
-    state = GameState(GameConfig(peuples=circle.peuples, difficulty=difficulty))
+    # Les deux bornes du panel sont des réglages de la table, pas seulement des bots
+    state = GameState(
+        GameConfig(
+            peuples=circle.peuples,
+            difficulty=difficulty,
+            no_defenders_mode=kind == "B0_FORET_SANS_DEFENSE",
+            open_paravents_bound=kind == "H1_PARAVENTS_OUVERTS",
+        )
+    )
     t0 = time.perf_counter()
     res = play_game(state, GameScenario.generate(sc_seed), make_agent(kind, bot_seed=bot_seed), check_invariants=False)
     return (
@@ -215,6 +240,8 @@ def tirer(
 
     if taille not in TAILLES:
         raise ValueError(f"Taille inconnue : {taille!r}. Tailles : {', '.join(TAILLES)}")
+    if suite not in AGENT_KINDS:
+        raise ValueError(f"Bot inconnu pour la suite de l'épreuve : {suite!r}")
     parties, positions, mondes, max_essais = TAILLES[taille]
     n_workers = max(1, int(workers))
     t0 = time.perf_counter()
@@ -282,7 +309,16 @@ def rendre(result: dict[str, Any]) -> str:
         f"suite jouée par {ep['suite_jouee_par']}"
     )
     for kind, b in ep["bots"].items():
-        lines.append(f"  regret de {kind} : {_fmt(b['regret_arbres'])} arbre par pose")
+        lines.append(
+            f"  regret de {kind} : entre {_fmt(b['regret_arbres'])} et {b['regret_plafond_arbres']['moyenne']:+.2f} "
+            "arbre par pose (plancher et plafond)"
+        )
+    if ep["sieges_a_etudier"]:
+        lines.append(
+            f"  cas retenus : {ep['cas']} sur {ep['sieges_a_etudier']} sièges à étudier ("
+            + ", ".join(f"{n} joueurs {v['retenus']} sur {v['a_etudier']}" for n, v in ep["sieges_retenus_par_taille"].items())
+            + ")"
+        )
     tr = result["tracabilite"]
     lines.append(f"Traçabilité : commit {tr['commit']}, code {tr['empreinte_moteur_et_bots']}, {tr['python']}, {tr['secondes']} s")
     return "\n".join(lines)
@@ -295,17 +331,22 @@ def comparer(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
             raise ValueError("Ce fichier n'est pas un résultat du banc commun")
     if (a["taille"], a["graine"]) != (b["taille"], b["graine"]):
         raise ValueError("Les deux bancs n'ont pas la même taille ou la même graine : parties différentes")
+    reglages = ("suite_jouee_par", "positions_produites_par", "mondes_par_cas", "positions_jouees")
+    if any(a["epreuve"][k] != b["epreuve"][k] for k in reglages):
+        raise ValueError("Les deux bancs n'ont pas joué l'épreuve avec les mêmes réglages")
     echelle_cmp: dict[str, Any] = {}
-    for kind, ea in a["echelle"].items():
-        eb = b["echelle"].get(kind)
-        if eb is None or ea.get("absent") or eb.get("absent"):
+    manquants: list[str] = []
+    for kind in dict.fromkeys((*a["echelle"], *b["echelle"])):
+        ea, eb = a["echelle"].get(kind), b["echelle"].get(kind)
+        if ea is None or eb is None or ea.get("absent") or eb.get("absent"):
+            manquants.append(kind)
             continue
         deltas = [float(y - x) for x, y in zip(ea["scores"], eb["scores"], strict=True)]
         echelle_cmp[kind] = {
             "a": ea["score_arbres"]["moyenne"],
             "b": eb["score_arbres"]["moyenne"],
             "ecart_arbres": moyenne_ic(deltas),
-            "parties_changees_pct": round(100.0 * sum(d != 0.0 for d in deltas) / float(len(deltas)), 1),
+            "parties_au_score_change_pct": round(100.0 * sum(d != 0.0 for d in deltas) / float(len(deltas)), 1),
             "tuiles_baties_par_partie": [ea["tuiles_baties_par_partie"], eb["tuiles_baties_par_partie"]],
             "parties_par_seconde_et_par_coeur": [
                 ea["parties_par_seconde_et_par_coeur"],
@@ -328,6 +369,8 @@ def comparer(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
         "b": b["etiquette"],
         "meme_jeu": [a["temoins"].get("meme_jeu"), b["temoins"].get("meme_jeu")],
         "echelle": echelle_cmp,
+        "niveaux_absents_d_un_cote": manquants,
+        "cas_de_l_epreuve": [a["epreuve"]["cas"], b["epreuve"]["cas"]],
         "regret_premiere_pose": regrets,
     }
 
@@ -336,19 +379,26 @@ def rendre_comparaison(cmp: dict[str, Any]) -> str:
     lines = [
         f"A = {cmp['a']} ; B = {cmp['b']}. Écarts = B moins A, sur les mêmes parties.",
         f"Même jeu que la référence : A {cmp['meme_jeu'][0]}, B {cmp['meme_jeu'][1]}",
-        "niveau | score A | score B | écart en arbres [IC95] | parties changées % | tuiles bâties A/B | débit A/B",
+        "niveau | score A | score B | écart en arbres [IC95] | parties au score changé % | tuiles bâties A/B | débit A/B",
     ]
     for kind, e in cmp["echelle"].items():
         tb, dv = e["tuiles_baties_par_partie"], e["parties_par_seconde_et_par_coeur"]
         lines.append(
-            f"{kind} | {e['a']:.2f} | {e['b']:.2f} | {_fmt(e['ecart_arbres'])} | {e['parties_changees_pct']} | "
+            f"{kind} | {e['a']:.2f} | {e['b']:.2f} | {_fmt(e['ecart_arbres'])} | {e['parties_au_score_change_pct']} | "
             f"{tb[0]}/{tb[1]} | {dv[0]}/{dv[1]}"
         )
         for t, (pa, pb) in e["tuiles_au_bati_different"].items():
             lines.append(f"    {t} bâtie dans {pa} % des parties chez A, {pb} % chez B")
-    lines.append("Regret à la première pose, en arbre par pose (plus bas = mieux) :")
+    if cmp["niveaux_absents_d_un_cote"]:
+        lines.append("Niveaux absents d'un côté, non comparés : " + ", ".join(cmp["niveaux_absents_d_un_cote"]))
+    ca, cb = cmp["cas_de_l_epreuve"]
+    lines.append(
+        f"Regret à la première pose, plancher en arbre par pose (plus bas = mieux ; {ca} cas chez A, {cb} chez B) :"
+    )
     for kind, (ra, rb) in cmp["regret_premiere_pose"].items():
         lines.append(f"  {kind} : A {_fmt(ra)} ; B {_fmt(rb)}")
+    if ca != cb:
+        lines.append("  Les deux côtés n'ont pas retenu les mêmes cas : ces regrets ne se comparent pas un à un.")
     return "\n".join(lines)
 
 

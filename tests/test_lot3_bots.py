@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import replace as dataclass_replace
 from typing import Any
 
+import pytest
+
 from bots import AGENT_KINDS, compute_wave2_confirm_assignments, make_agent
 from bots.agents import (
     ATTENTIVE_TILE_CALIBRATION,
@@ -38,22 +40,29 @@ def test_cle_de_departage_invariante_pour_toutes_les_options_a_siege() -> None:
         assert _canonical_choice_key(DIRECT, (kind, 0, *suite)) != _canonical_choice_key(DIRECT, (kind, 1, *suite))
 
 
-def test_symetrie_du_bot_attentif_recale_sur_dix_tables() -> None:
+def test_symetrie_des_bots_recales_et_sans_appariement() -> None:
+    """Miroir et rotation de la table : même partie, pour le bot attentif recalé et les deux profils sans appariement."""
     by_cid: dict[int, list[tuple[str, ...]]] = {}
     for oc in ALL_394_ORIENTED_CIRCLES:
         by_cid.setdefault(oc.circle_id, []).append(oc.peuples)
-    for idx, cid in enumerate((1, 12, 30, 50, 70, 90, 110, 150, 170, 190)):
-        p_dir, p_mir = by_cid[cid][0], by_cid[cid][1]
-        scores = [
-            play_game(
-                GameState(GameConfig(peuples=p, difficulty="DIFFICILE")),
-                GameScenario.generate(9000 + idx),
-                make_agent("B3_ATTENTIF", bot_seed=idx),
-                check_invariants=False,
-            )
-            for p in (p_dir, p_mir, p_dir[1:] + p_dir[:1])
-        ]
-        assert scores[0] == scores[1] == scores[2], cid
+    plan = (
+        ("B3_ATTENTIF", (1, 12, 30, 50, 70, 90, 110, 150, 170, 190)),
+        ("B3_SANS_APPARIEMENT", (1, 12, 30, 50, 70, 90, 110, 150, 170, 190)),
+        ("B4_SANS_APPARIEMENT", (12, 50)),
+    )
+    for kind, cercles in plan:
+        for idx, cid in enumerate(cercles):
+            p_dir, p_mir = by_cid[cid][0], by_cid[cid][1]
+            scores = [
+                play_game(
+                    GameState(GameConfig(peuples=p, difficulty="DIFFICILE")),
+                    GameScenario.generate(9000 + idx),
+                    make_agent(kind, bot_seed=idx),
+                    check_invariants=False,
+                )
+                for p in (p_dir, p_mir, p_dir[1:] + p_dir[:1])
+            ]
+            assert scores[0] == scores[1] == scores[2], (kind, cid)
 
 
 def test_recalage_des_tuiles_du_bot_attentif() -> None:
@@ -77,14 +86,26 @@ def test_recalage_des_tuiles_du_bot_attentif() -> None:
     assert (res.score_final, len(st.metrics.tile_built_turn)) == apres[0]
 
 
-def test_tuile_au_pouvoir_eteint_reste_sous_la_foret() -> None:
-    """Le recalage ne touche que les poses déjà jugées bonnes : une pose déconseillée le reste."""
-    ag = HeuristicParameterizedAgent(bot_seed=1, tile_calibration=ATTENTIVE_TILE_CALIBRATION)
-    assert ag.tile_calibration == 100.0
-    notes = [(("TUILE", "#04", False), -15.0), (("FORET", 0, 2, False), 3.0), (("TUILE", "#21", False), 36.0)]
-    recale = [(a, s + ag.tile_calibration if (a[0] == "TUILE" and s > 0.0) else s) for a, s in notes]
-    assert max(recale, key=lambda x: x[1])[0] == ("TUILE", "#21", False)
-    assert dict(recale)[("TUILE", "#04", False)] < dict(recale)[("FORET", 0, 2, False)]
+def test_le_recalage_ne_releve_que_les_poses_notees_positivement(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Le choix du bot, notes imposées : une tuile notée zéro ou moins reste sous la forêt."""
+    st = GameState(GameConfig(peuples=DIRECT))
+    vue = st.make_observation(0)
+    foret, eteinte, bonne = ("FORET", 0, 2, False), ("TUILE", "#04", False), ("TUILE", "#21", False)
+
+    def choix(notes: dict[Action, float], recalage: float) -> Action:
+        ag = HeuristicParameterizedAgent(bot_seed=1, temperature=0.0, tile_calibration=recalage)
+        monkeypatch.setattr(ag, "_score_wave_action", lambda obs, act, **kw: notes[act])
+        return ag.choose_wave_action(vue, tuple(notes), wave=1)
+
+    assert ATTENTIVE_TILE_CALIBRATION == 100.0
+    # Une tuile déjà jugée bonne passe devant une forêt mieux notée
+    assert choix({foret: 60.0, eteinte: -15.0, bonne: 36.0}, ATTENTIVE_TILE_CALIBRATION) == bonne
+    assert choix({foret: 60.0, eteinte: -15.0, bonne: 36.0}, 0.0) == foret
+    # Une tuile notée zéro ou moins n'est pas relevée, même si la forêt est mal notée
+    assert choix({foret: 3.0, eteinte: -15.0}, ATTENTIVE_TILE_CALIBRATION) == foret
+    assert choix({foret: 3.0, eteinte: 0.0}, ATTENTIVE_TILE_CALIBRATION) == foret
+    # Une pose en forêt n'est jamais relevée
+    assert choix({foret: 3.0, ("FORET", 0, 3, False): 5.0, eteinte: -1.0}, ATTENTIVE_TILE_CALIBRATION) == ("FORET", 0, 3, False)
 
 
 def test_sonde_de_tuile_cloisonnee_par_joueur() -> None:

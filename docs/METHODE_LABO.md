@@ -107,6 +107,15 @@ uv run python scripts/tir.py lire examen-b4
 
 Le bouton « Run workflow » de l'onglet Actions n'apparaîtra qu'une fois `tir.yml` présent sur `main`.
 
+## Lire le constat de `epreuve`
+
+L'épreuve prend une position et un joueur, rejoue le tirage du tour jusqu'à retrouver des « mondes » qui lui donnent la même vue, et joue chaque pose légale de 1re vague sur tous ces mondes.
+
+- **Le regret est donné entre deux bornes.** La meilleure pose n'est pas connue, elle est estimée. Choisie sur une moitié des mondes et mesurée sur l'autre, elle est un peu sous-estimée : c'est le plancher du regret. Choisie et mesurée sur tous les mondes, elle est flattée : c'est le plafond. La vérité est entre les deux. L'écart entre deux bots est sans biais dans les deux cas.
+- **L'avantage d'une tuile** est donné de même, du plancher au plafond. « Souvent la meilleure pose » demande que même le plancher soit positif ; « rarement » que même le plafond soit négatif.
+- **Les cas retenus ne sont pas un échantillon neutre.** Un siège n'est gardé que si sa vue se retrouve assez souvent : un tiers des sièges environ, presque aucun aux tours où deux événements publics ou plus se produisent, peu aux grandes tables. La dernière ligne du constat donne le compte par taille de table.
+- Hors VM, la suite des parties ne peut pas être jouée par un bot à recherche : une seule position dépasse le plafond de temps.
+
 ## Lire le constat de `chance`
 
 Sur chaque table (un cercle de Peuples et une difficulté), 4 pioches et 4 lancers de dés sont croisés, et chaque rencontre est jouée deux fois avec des graines de bot différentes. Le constat donne, par niveau de joueurs :

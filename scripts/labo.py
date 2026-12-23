@@ -41,6 +41,9 @@ from campaigns.labo import (
 from engine.assises import DIFFICULTIES
 
 BUDGET_LOCAL_MAX_S = 180.0
+_SUITES_LENTES: frozenset[str] = frozenset(
+    ("B4_EXPERT", "B4_SANS_APPARIEMENT", "B5_QUASI_OPTIMAL", "H1_PARAVENTS_OUVERTS")
+)
 
 
 def _add_common(sub: argparse.ArgumentParser) -> None:
@@ -440,6 +443,14 @@ def _run_chance(args: argparse.Namespace) -> int:
 
 def _run_epreuve(args: argparse.Namespace) -> int:
     if _budget_refuse(args):
+        return 2
+    if not args.vm and args.suite in _SUITES_LENTES:
+        # Une seule position, suite jouée par un bot à recherche, dépasse déjà le plafond local
+        print(
+            f"Épreuve refusée hors VM avec la suite {args.suite} : une position dure plusieurs minutes. "
+            "Lance-la en tir à la demande, ou ajoute --vm sur la VM de campagne.",
+            file=sys.stderr,
+        )
         return 2
     from campaigns.competence import epreuve_premiere_pose, render_epreuve
 
