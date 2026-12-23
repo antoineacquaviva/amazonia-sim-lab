@@ -113,6 +113,8 @@ But : qu'un agent puisse lancer lui-même une mesure longue depuis une conversat
 | `scripts/tir.py` | `demander NOM -- commande` pousse une branche `tir/NOM` avec la demande ; `lire NOM` affiche le constat ; `executer` est la partie jouée par GitHub. |
 | `tests/test_tir_a_la_demande.py` | Demandes refusées, exécution, aller-retour complet par une branche sur un dépôt de test. |
 
+Premier tir réel : `tir/examen-b4-rc5`, 11 520 parties en 548 s sur quatre cœurs sous PyPy 3.11, résultat identique au calcul local sous CPython. Pour le bot expert, c'est un peu plus de deux fois le débit d'une session locale.
+
 Garde-fous : un tir ne joue que `comparer`, `tuile` ou `examen` ; la commande est vérifiée avant d'être poussée, puis de nouveau avant d'être jouée ; elle n'est jamais passée à un interpréteur de commandes ; rien n'est écrit hors de la branche `tir/NOM`. Les campagnes `--agile` et `--full` restent réservées à la VM.
 
 ## Lot 3 — état des lieux tuile par tuile (en cours)
@@ -124,7 +126,7 @@ Première pièce du lot 3 : `uv run python scripts/labo.py examen`. Pour chaque 
 | `JAMAIS_BATIE` | Bâtie dans moins de 5 % des parties. |
 | `RAREMENT_BATIE` | Bâtie dans moins de 25 % des parties. |
 | `POUVOIR_MUET` | Bâtie, mais éteindre son pouvoir change moins de 5 % des parties. |
-| `POUVOIR_UTILE`, `POUVOIR_NUISIBLE` | Bâtie, et son pouvoir a un effet établi : l'intervalle à 95 % exclut zéro et dépasse le seuil. |
+| `POUVOIR_UTILE`, `POUVOIR_NUISIBLE` | Bâtie, et son pouvoir a un effet de signe établi : l'intervalle à 95 % exclut zéro et ne tient pas tout entier sous le seuil. L'estimation elle-même peut rester sous 1 arbre. |
 | `SANS_EFFET_NET` | Bâtie, et son pouvoir vaut moins que le seuil (1 arbre), de façon établie. |
 | `A_PRECISER` | Bâtie, mais la mesure ne tranche pas. |
 
@@ -137,13 +139,27 @@ Première pièce du lot 3 : `uv run python scripts/labo.py examen`. Pour chaque 
 | Bâties, sans effet net (7) | #16, #17, #21, #22, #24, #25, #29 |
 | Pouvoir utile (1) | #23 Le Rêve de la Cheffe : +1,2 arbre (+0,5 à +1,9) |
 
-Lecture : B3 ne bâtit presque aucun des 15 Gardiens (cinq d'entre eux entre 5 et 17 % des parties, les dix autres sous 5 %). Il bâtit surtout les cinq Rêves #21 à #25 (71 à 98 %) et deux Nids (34 et 35 %). Tant que ce défaut tient, une statistique tirée de B3 ne dit rien de 22 tuiles sur 30 : c'est le premier travail du lot 3. L'état des lieux de B4 demande la VM :
+Lecture : B3 ne bâtit presque aucun des 15 Gardiens (cinq d'entre eux entre 5 et 17 % des parties, les dix autres sous 5 %). Il bâtit surtout les cinq Rêves #21 à #25 (71 à 98 %) et deux Nids (34 et 35 %). Tant que ce défaut tient, une statistique tirée de B3 ne dit rien de 22 tuiles sur 30.
 
-```bash
-pypy3 scripts/labo.py examen --bots B3_ATTENTIF,B4_EXPERT --paires 96 --vm --budget-s 3600 --workers 8 --sortie data/digests/examen_tuiles_rc5.json
-```
+**B4 (bot expert), 96 paires par tuile, 5 760 parties, 23 déc. 2026.** Joué deux fois : ici sous CPython (1 210 s, deux cœurs) et en tir à la demande sous PyPy (branche `tir/examen-b4-rc5`, 548 s pour B3 et B4 ensemble, quatre cœurs). Les trente lignes sont identiques au chiffre près.
 
-Cet état des lieux ne remplace pas les tests de compétence de la note (des situations dont la meilleure réponse est connue). Il dit où les écrire d'abord.
+| Diagnostic | Tuiles (part des parties où B4 la bâtit ; valeur du pouvoir en arbres) |
+| --- | --- |
+| Pouvoir utile (9) | #21 Guerrière (96 % ; +2,0), #22 Activiste (93 % ; +2,0), #23 Cheffe (92 % ; +1,4), #28 Siffleur (79 % ; +1,4), #26 Esprit aux Pas Inversés (57 % ; +1,1), #29 Aïeule (90 % ; +1,0), #20 Jardins (74 % ; +1,0), #25 Petite Fille (95 % ; +0,9), #30 Tisseur (37 % ; +0,7) |
+| Sans effet net (9) | #03, #04, #05, #06, #08, #09, #10, #11 (Gardiens bâtis dans 31 à 54 % des parties), #24 Chamane (70 %) |
+| À préciser (7) | #01 Caïman (75 % ; −0,6), #02 Jaguar (58 % ; −0,6), #16, #17, #18, #19 (Nids bâtis dans 80 à 97 % des parties ; entre −0,8 et 0), #27 Mère des Eaux Noires (68 % ; +0,3) |
+| Rarement bâties (4) | #12 Ibijau (24 %), #14 Téju (19 %), #13 Tamanoir (13 %), #15 Colibri (7 %) |
+| Pouvoir nuisible (1) | #07 Tapir (35 % ; −0,6, de −1,0 à −0,1) |
+
+Lecture, à prendre comme un état des bots et non comme un verdict sur les tuiles :
+
+- B4 bâtit presque tout, sauf quatre Gardiens. Le défaut de B3 ne le touche pas.
+- Les pouvoirs qui rapportent sont ceux des Rêves et d'un Nid : +0,7 à +2,0 arbres chacun.
+- Aucun pouvoir de Gardien ne rapporte entre les mains de B4 : huit valent moins d'un arbre de façon établie, trois penchent du côté négatif, quatre sont rarement bâtis. Soit ces pouvoirs sont faibles, soit B4 les joue mal. Le lot 3 doit trancher, par des situations dont la meilleure réponse est connue.
+- Sur trente lignes à 95 %, une ou deux fausses alertes sont attendues : #07 et #30, proches de zéro, sont à confirmer avant toute conclusion.
+- La valeur mesurée est celle du pouvoir seul. Une tuile au pouvoir éteint se bâtit et repousse encore : ses symboles de Repousse ne sont pas comptés ici.
+
+Cet état des lieux ne remplace pas les tests de compétence de la note (des situations dont la meilleure réponse est connue). Il dit où les écrire d'abord : les Gardiens.
 
 ## Ce que les décisions de l'auteur changent pour la suite
 

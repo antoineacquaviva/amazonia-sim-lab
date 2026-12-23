@@ -29,7 +29,7 @@
    - Méthode d'usage pour un agent : `.claude/skills/labo-amazonia/SKILL.md`. Budget local plafonné à 180 s.
 7. **Tir à la demande :** `scripts/tir.py demander NOM -- <commande du labo>` fait jouer une mesure longue par GitHub Actions sous PyPy ; le résultat revient sur la branche `tir/NOM` (`scripts/tir.py lire NOM`).
 8. **Labo de mesure, lot 3 en cours (branche `labo-mesure`) :**
-   - `scripts/labo.py examen` : état des lieux tuile par tuile (bâtie ou non, valeur du pouvoir). B3 ne bâtit presque jamais 22 tuiles sur 30 ; l'état des lieux de B4 attend un tir sur la VM (commande dans `docs/PLAN_LABO_MESURE.md`).
+   - `scripts/labo.py examen` : état des lieux tuile par tuile (bâtie ou non, valeur du pouvoir). B3 ne bâtit presque jamais 22 tuiles sur 30. B4 bâtit presque tout, mais aucun pouvoir de Gardien ne lui rapporte : tuiles faibles ou bot qui les joue mal, c'est la suite du lot 3 (détail dans `docs/PLAN_LABO_MESURE.md`).
 
 ## Commande de tir sur `amazonia-vm` (PyPy 3.11)
 ```bash

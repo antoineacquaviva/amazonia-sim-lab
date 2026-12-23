@@ -39,7 +39,7 @@ uv run python scripts/labo.py comparer --reference difficulty=NORMAL --variante 
 # Le pouvoir d'une tuile : jeu normal moins tuile neutralisée, sur les tables qui la contiennent
 uv run python scripts/labo.py tuile "#17" --robuste
 
-# État des lieux des 30 tuiles pour un bot : bâtie ou non, et valeur du pouvoir (38 s pour B3 ; B4 sur la VM)
+# État des lieux des 30 tuiles pour un bot : bâtie ou non, et valeur du pouvoir (38 s pour B3 ; B4 en tir à la demande, 10 min)
 uv run python scripts/labo.py examen --bots B3_ATTENTIF
 
 # Deux niveaux de joueurs sur le même jeu
