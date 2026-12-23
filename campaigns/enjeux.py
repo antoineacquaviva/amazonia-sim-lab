@@ -28,7 +28,7 @@ from engine.core import Action, Agent, play_game
 from engine.rng import BagPiece, GameScenario
 from engine.state import GameConfig, GameState, PlayerObservation
 
-SCHEMA = "enjeux-v1"
+SCHEMA = "enjeux-v2"
 BLOCS_MIN = 16  # premier regard, toujours joué
 TYPES: tuple[str, ...] = ("VAGUE1", "VAGUE2", "DE", "OPTION", "ORDRE", "ACCALMIE")
 LIBELLES: dict[str, str] = {
@@ -46,8 +46,8 @@ _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES
 
 # Tâche picklable : (cercle, difficulté, graine de tirage, graine de bot, bot, types visés, tours visés, options)
 _Tache = tuple[int, str, int, int, str, tuple[str, ...], tuple[int, ...], ConfigItems]
-# Résultat : (score officiel en arbres, décisions réelles par type dans l'ordre de TYPES)
-_Issue = tuple[int, tuple[int, ...]]
+# Résultat : (score officiel en arbres, décisions réelles par type dans l'ordre de TYPES, dernier tour joué)
+_Issue = tuple[int, tuple[int, ...], int]
 
 
 class Perturbe:
@@ -120,7 +120,7 @@ def _jouer(tache: _Tache) -> _Issue:
     )
     agent = Perturbe(make_agent(kind, bot_seed=g_bot), make_agent(_HASARD, bot_seed=g_bot), types, tours)
     fin = play_game(etat, GameScenario.generate(g_tirage), agent, check_invariants=False)
-    return (int(fin.score_final), tuple(agent.decisions[t] for t in TYPES))
+    return (int(fin.score_final), tuple(agent.decisions[t] for t in TYPES), int(fin.tour_fin))
 
 
 def _mesure(valeurs: Sequence[float], nd: int = 2) -> dict[str, Any]:
@@ -168,6 +168,7 @@ def enjeux_des_decisions(
     n_workers = max(1, int(workers))
     pool = mp.Pool(processes=n_workers) if n_workers > 1 else None
     bases: list[float] = []
+    fins: list[int] = []
     pertes: list[list[float]] = [[] for _ in variantes[1:]]
     comptes: list[list[float]] = [[] for _ in TYPES]
     joues = 0
@@ -191,8 +192,9 @@ def enjeux_des_decisions(
             else:
                 issues = pool.map(_jouer, taches, chunksize=max(1, len(taches) // (n_workers * 8)))
             for q in range(0, len(issues), len(variantes)):
-                base, decisions = issues[q]
+                base, decisions, dernier_tour = issues[q]
                 bases.append(float(base))
+                fins.append(dernier_tour)
                 for k, n in enumerate(decisions):
                     comptes[k].append(float(n))
                 for k in range(1, len(variantes)):
@@ -220,7 +222,16 @@ def enjeux_des_decisions(
             **fiche(k),
             "perte_par_decision_arbres": round(perte / n_moy, 3) if n_moy > 0.0 else None,
         }
-    par_tour = {str(tour): fiche(len(TYPES) + k) for k, tour in enumerate(TOURS)}
+    # Une partie finie avant le tour visé n'y perd rien, par construction : la perte d'un tour se
+    # lit parmi les parties qui l'atteignent (la moyenne sur tous les blocs est gardée à côté).
+    par_tour: dict[str, Any] = {}
+    for k, tour in enumerate(TOURS):
+        atteint = [v for v, fin in zip(pertes[len(TYPES) + k], fins, strict=True) if fin >= tour]
+        par_tour[str(tour)] = {
+            **fiche(len(TYPES) + k),
+            "parties_qui_atteignent_ce_tour_pct": round(100.0 * len(atteint) / len(fins), 1),
+            "perte_si_atteint_arbres": _mesure(atteint) if atteint else None,
+        }
     return {
         "schema": SCHEMA,
         "question": question,
@@ -251,8 +262,9 @@ def enjeux_des_decisions(
 
 
 def _txt(m: dict[str, Any]) -> str:
+    """Une perte s'écrit sans signe : 14.05 arbres perdus. Un nombre négatif est un gain."""
     v, (bas, haut) = m["valeur"], m["ic95"]
-    return f"{v:+.2f}" if bas is None else f"{v:+.2f} [{bas:+.2f} ; {haut:+.2f}]"
+    return f"{v:.2f}" if bas is None else f"{v:.2f} [{bas:.2f} ; {haut:.2f}]"
 
 
 def render_enjeux(result: dict[str, Any]) -> str:
@@ -274,11 +286,15 @@ def render_enjeux(result: dict[str, Any]) -> str:
     for f in sorted(result["par_type"].values(), key=lambda f: -f["perte_arbres"]["valeur"]):
         lines.append(
             f"{f['libelle']} | {f['decisions_par_partie']} | {_txt(f['perte_arbres'])} | {f['parties_changees_pct']} | "
-            + ("—" if f["perte_par_decision_arbres"] is None else f"{f['perte_par_decision_arbres']:+.3f}")
+            + ("—" if f["perte_par_decision_arbres"] is None else f"{f['perte_par_decision_arbres']:.3f}")
         )
     lines.append(
-        "Toutes les décisions d'un seul tour au hasard : "
-        + ", ".join(f"T{tour} {f['perte_arbres']['valeur']:+.1f}" for tour, f in result["par_tour"].items())
+        "Toutes les décisions d'un seul tour au hasard, parmi les parties qui atteignent ce tour (leur part) : "
+        + ", ".join(
+            f"T{tour} —" if f["perte_si_atteint_arbres"] is None
+            else f"T{tour} {f['perte_si_atteint_arbres']['valeur']:.1f} ({f['parties_qui_atteignent_ce_tour_pct']:.0f} %)"
+            for tour, f in result["par_tour"].items()
+        )
     )
     lines.append(f"Tout au hasard, toute la partie : {_txt(result['tout_au_hasard']['perte_arbres'])} arbres")
     tr = result["tracabilite"]

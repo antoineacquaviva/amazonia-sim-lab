@@ -13,10 +13,13 @@ complets dans un fichier JSON.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import os
 import platform
 import time
+import traceback
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,12 +43,14 @@ from campaigns.labo import (
 from campaigns.runner_s5 import _git_head_sha, run_campaign
 from campaigns.stats import compute_engine_bots_sha256
 from campaigns.synergies import render_synergies, synergies
+from campaigns.usages import render_usages, usages_des_poses
 from engine.catalog import ALL_TILE_IDS
 
 SCHEMA = "pre-tir-v1"
 TAILLES: tuple[str, ...] = ("smoke", "agile", "full")
 ROOT = Path(__file__).resolve().parent.parent
 _SANS_LIMITE = math.inf
+TRACE_MAX = 4000  # caractères gardés de la trace d'une étape en échec
 # Ce qu'une étape peut lever sans que le programme s'arrête (une interruption au clavier, elle, l'arrête)
 _PANNES = (ArithmeticError, AssertionError, AttributeError, LookupError, OSError, RuntimeError, TypeError, ValueError)
 
@@ -303,6 +308,27 @@ def _enjeux(taille: str, workers: int) -> tuple[dict[str, Any], str]:
     return out, "\n\n".join(textes)
 
 
+def _usages(taille: str, workers: int) -> tuple[dict[str, Any], str]:
+    if taille == "smoke":
+        res = usages_des_poses(
+            blocs=16,
+            usages=("construction", "entraide", "tambour"),
+            n_players=(3,),
+            difficulties=("NORMAL",),
+            budget_s=_SANS_LIMITE,
+            workers=workers,
+        )
+        return {"B3_ATTENTIF": res}, render_usages(res)
+    plan = _par_taille(taille, (), (("B3_ATTENTIF", 96), ("B4_EXPERT", 48)), (("B3_ATTENTIF", 384), ("B4_EXPERT", 192)))
+    out: dict[str, Any] = {}
+    textes: list[str] = []
+    for bot, blocs in plan:
+        res = usages_des_poses(bot=bot, blocs=blocs, budget_s=_SANS_LIMITE, workers=workers)
+        out[bot] = res
+        textes.append(render_usages(res))
+    return out, "\n\n".join(textes)
+
+
 def _causes(taille: str, workers: int) -> tuple[dict[str, Any], str]:
     if taille == "smoke":
         res = causes_des_defaites(
@@ -346,10 +372,38 @@ ETAPES: tuple[Etape, ...] = (
     Etape("synergies", "Synergies entre tuiles", _synergies),
     Etape("apport", "Apport de chaque Peuple", _apport),
     Etape("enjeux", "Enjeu des décisions", _enjeux),
+    Etape("usages", "Usage des pions", _usages),
     Etape("causes", "Cause des défaites", _causes),
     Etape("epreuve", "Épreuve de la première pose", _epreuve),
 )
 NOMS: tuple[str, ...] = tuple(e.nom for e in ETAPES)
+
+
+def empreinte_de_mesure(racine: Path = ROOT) -> str:
+    """Empreinte du code qui produit une mesure : moteur, bots, campagnes et contrat des tuiles.
+
+    C'est la clé de la reprise. L'empreinte du moteur et des bots ne suffit pas : une mesure corrigée
+    dans `campaigns/` doit faire rejouer l'étape, sans quoi un ancien résultat passerait pour neuf.
+    """
+    fichiers = sorted(
+        f for dossier, motif in (("engine", "*.py"), ("bots", "*.py"), ("campaigns", "*.py"), ("contracts", "*.json"))
+        for f in (racine / dossier).glob(motif)
+    )
+    h = hashlib.sha256()
+    for f in fichiers:
+        h.update(f.relative_to(racine).as_posix().encode("utf-8") + b"\0" + f.read_bytes() + b"\0")
+    return h.hexdigest()
+
+
+def _lire_etape(fichier: Path, taille: str, empreinte: str) -> dict[str, Any] | None:
+    """La fiche d'une étape déjà jouée à cette taille par ce code, sinon None (fichier absent, tronqué ou périmé)."""
+    try:
+        lue = json.loads(fichier.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(lue, dict) or lue.get("taille") != taille or lue.get("empreinte") != empreinte:
+        return None
+    return lue
 
 
 def pre_tir(
@@ -362,7 +416,11 @@ def pre_tir(
     reprendre: bool = False,
     journal: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
-    """Joue les étapes demandées (toutes par défaut) et écrit le rapport dans `dossier`."""
+    """Joue les étapes demandées (toutes par défaut) et écrit le rapport dans `dossier`.
+
+    Le rapport réunit les étapes jouées cette fois et celles déjà écrites dans le dossier à la même
+    taille par le même code : rejouer une seule étape ne fait pas perdre les autres.
+    """
     if taille not in TAILLES:
         raise ValueError(f"Taille inconnue : {taille!r}. Tailles : {', '.join(TAILLES)}")
     inconnues = [e for e in etapes if e not in NOMS]
@@ -373,20 +431,18 @@ def pre_tir(
     base = dossier if dossier is not None else ROOT / (".tmp_runs/pre_tir" if taille == "smoke" else "data/digests/pre_tir")
     etapes_dir = base / f"etapes_{taille}"
     etapes_dir.mkdir(parents=True, exist_ok=True)
-    empreinte = compute_engine_bots_sha256()[:16]
+    empreinte = empreinte_de_mesure()[:16]
     dire = journal if journal is not None else (lambda _ligne: None)
     t0 = time.perf_counter()
     fiches: dict[str, Any] = {}
     echecs: list[str] = []
     for rang, etape in enumerate(choisies, start=1):
         fichier = etapes_dir / f"{etape.nom}.json"
-        fiche: dict[str, Any] | None = None
-        if reprendre and fichier.exists():
-            lue = json.loads(fichier.read_text(encoding="utf-8"))
-            if lue.get("taille") == taille and lue.get("empreinte") == empreinte:
-                fiche = lue
-                dire(f"[{rang}/{len(choisies)}] {etape.titre} : déjà jouée ({lue['secondes']} s), reprise")
-        if fiche is None:
+        deja = _lire_etape(fichier, taille, empreinte) if reprendre else None
+        if deja is not None:
+            fiche: dict[str, Any] = deja
+            dire(f"[{rang}/{len(choisies)}] {etape.titre} : déjà jouée ({fiche['secondes']} s), reprise")
+        else:
             dire(f"[{rang}/{len(choisies)}] {etape.titre} : en cours")
             t1 = time.perf_counter()
             fiche = {"etape": etape.nom, "titre": etape.titre, "taille": taille, "empreinte": empreinte}
@@ -395,9 +451,11 @@ def pre_tir(
             except _PANNES as exc:
                 # Une étape en échec ne doit pas faire perdre les heures de jeu des autres : elle est
                 # consignée, n'est pas écrite sur disque, et sera rejouée à la reprise.
+                # La fin de la trace dit où chercher ; celle d'un processus de travail y est jointe par Python
+                trace = "".join(traceback.format_exception(exc))[-TRACE_MAX:]
                 fiche.update(
                     secondes=round(time.perf_counter() - t1, 1),
-                    texte=f"Étape en échec : {type(exc).__name__} : {exc}",
+                    texte=f"Étape en échec : {type(exc).__name__} : {exc}\n{trace}",
                     resultat=None,
                     echec=True,
                 )
@@ -405,11 +463,21 @@ def pre_tir(
                 dire(f"[{rang}/{len(choisies)}] {etape.titre} : ÉCHEC ({type(exc).__name__} : {exc})")
             else:
                 fiche.update(secondes=round(time.perf_counter() - t1, 1), texte=texte, resultat=resultat)
-                fichier.write_text(
+                # Écriture en deux temps : une coupure ne laisse jamais une fiche tronquée
+                provisoire = fichier.with_suffix(".json.tmp")
+                provisoire.write_text(
                     json.dumps(fiche, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
                 )
+                os.replace(provisoire, fichier)
                 dire(f"[{rang}/{len(choisies)}] {etape.titre} : finie en {fiche['secondes']} s")
         fiches[etape.nom] = fiche
+    # Les étapes non demandées cette fois, mais déjà jouées à cette taille par ce code, restent au rapport
+    for etape in ETAPES:
+        if etape.nom not in fiches:
+            ancienne = _lire_etape(etapes_dir / f"{etape.nom}.json", taille, empreinte)
+            if ancienne is not None:
+                fiches[etape.nom] = ancienne
+    fiches = {e.nom: fiches[e.nom] for e in ETAPES if e.nom in fiches}
     rapport = {
         "schema": SCHEMA,
         "etiquette": nom,
@@ -418,7 +486,8 @@ def pre_tir(
         "echecs": echecs,
         "tracabilite": {
             "commit": _git_head_sha(),
-            "engine_bots_sha256": empreinte,
+            "engine_bots_sha256": compute_engine_bots_sha256()[:16],
+            "code_de_mesure_sha256": empreinte,
             "python": f"{platform.python_implementation()} {platform.python_version()}",
             "workers": max(1, int(workers)),
             "secondes": round(time.perf_counter() - t0, 1),

@@ -148,6 +148,7 @@ def apport_des_peuples(
         p: {"shapley": [], "part_equitable": [], "tuiles": [], "debout": [], "seul": [], "sans": []} for p in UNIVERSAL_ORDER
     }
     voisins: list[float] = []
+    voisins_des_grandes: list[float] = []
     eloignes: list[float] = []
     par_paire: dict[tuple[str, str], list[float]] = {}
     totaux: list[float] = []
@@ -206,6 +207,8 @@ def apport_des_peuples(
                 for (a, b), val in interactions(v, n).items():
                     adjacents = (b - a) in (1, n - 1)
                     (voisins if adjacents else eloignes).append(val)
+                    if adjacents and n >= 4:
+                        voisins_des_grandes.append(val)
                     if adjacents:
                         cle = tuple(sorted((cercle.peuples[a], cercle.peuples[b]), key=UNIVERSAL_ORDER.index))
                         par_paire.setdefault((cle[0], cle[1]), []).append(val)
@@ -253,6 +256,8 @@ def apport_des_peuples(
         "peuples": peuples,
         "interaction_de_jeu": {
             "entre_voisins_arbres": _mesure(voisins) if voisins else None,
+            # À 3 joueurs tout le monde est voisin : la comparaison avec les éloignés se fait de 4 à 6 joueurs
+            "entre_voisins_tables_de_4_a_6_arbres": _mesure(voisins_des_grandes) if voisins_des_grandes else None,
             "entre_eloignes_arbres": _mesure(eloignes) if eloignes else None,
             "par_frontiere": {
                 f"{a}×{b}": {**_mesure(vals), "blocs": len(vals)}
@@ -311,11 +316,13 @@ def render_apport(result: dict[str, Any]) -> str:
         )
     inter = result["interaction_de_jeu"]
     if inter["entre_voisins_arbres"] is not None:
-        lines.append(
-            f"Bien jouer à deux, moins la somme des deux : entre voisins {_txt(inter['entre_voisins_arbres'])} arbre(s) ; "
-            f"entre joueurs éloignés {_txt(inter['entre_eloignes_arbres'])} "
-            "(positif : les deux se renforcent ; négatif : l'un compense l'autre)"
-        )
+        ligne = f"Bien jouer à deux, moins la somme des deux : entre voisins {_txt(inter['entre_voisins_arbres'])} arbre(s)"
+        if inter["entre_eloignes_arbres"] is not None and inter["entre_voisins_tables_de_4_a_6_arbres"] is not None:
+            ligne += (
+                f" ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins "
+                f"{_txt(inter['entre_voisins_tables_de_4_a_6_arbres'])}, entre éloignés {_txt(inter['entre_eloignes_arbres'])}"
+            )
+        lines.append(ligne + " (positif : les deux se renforcent ; négatif : l'un compense l'autre)")
     tr = result["tracabilite"]
     lines.append(f"Traçabilité : commit {tr['commit']}, {tr['python']}, {tr['parties']} parties, {tr['secondes']} s")
     return "\n".join(lines)

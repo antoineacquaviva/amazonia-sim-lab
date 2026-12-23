@@ -10,10 +10,14 @@ import pytest
 
 from campaigns import labo
 from campaigns.chance import (
+    _FACTEUR_PUISSANCE,
     SCHEMA,
     TABLES_MIN,
+    _fiche_de_table,
     _jouer,
+    _moyenne_strates,
     composantes,
+    ecart_entre_compositions,
     graines,
     intervalles,
     khi2_quantile,
@@ -212,3 +216,86 @@ def test_commande_du_labo_et_tir_a_la_demande(capsys: pytest.CaptureFixture[str]
     assert labo_main(["chance", "--budget-s", "500"]) == 2  # plafond local, comme les autres commandes
     assert labo_main(["chance", "--bots", "B9_ABSENT", "--tables", "4", "--joueurs", "3", "--difficulte", "NORMAL"]) == 2
     assert valider_commande(["chance", "--bots", "B4_EXPERT", "--tables", "48", "--budget-s", "3000"])[0] == "chance"
+
+
+def test_le_score_officiel_alimente_les_statistiques_pas_celui_du_tour_7() -> None:
+    cercle = ALL_197_CIRCLES[0]
+    # Score officiel 10, 20, 30, 40 ; score au Tour 7 toujours 22 : aucune chance au Tour 7
+    issues = {"X": [(10, 22, True), (20, 22, False), (30, 22, False), (40, 22, False)]}
+    f = _fiche_de_table(cercle, "NORMAL", issues, ["X"], 2, 2, 1)["niveaux"]["X"]
+    assert f["moyenne_arbres"] == 25.0 and f["chance"] > 0.0 and f["chance_tour7"] == 0.0 and f["fins"] == 0.25
+    assert f["moyenne"] == pytest.approx(100.0 * 25.0 / (11.0 * cercle.n_players))
+
+
+def test_superiorite_separees_ecarte_les_parties_de_meme_pioche() -> None:
+    # Le niveau haut gagne toutes les rencontres sans pioche ni dés communs, et en perd à pioche commune
+    haut = [[[5.0], [1.0]], [[1.0], [5.0]]]
+    bas = [[[4.0], [0.0]], [[0.0], [4.0]]]
+    assert superiorite(haut, bas) == (1.0, 1.0)
+
+
+def test_moyenne_des_strates_et_ecart_entre_compositions() -> None:
+    assert _moyenne_strates([1.0, 1.0, 1.0, 10.0], ["a", "a", "a", "b"]) == 5.5
+    # Le bruit du tirage est retiré de la variance des moyennes de table : racine de 30 − 5
+    assert ecart_entre_compositions(30.0, 5.0, 10)["valeur"] == 5.0
+    assert ecart_entre_compositions(4.0, 5.0, 10)["valeur"] == 0.0
+    bas, haut = ecart_entre_compositions(30.0, 5.0, 10)["ic95"]
+    assert bas < 5.0 < haut
+    assert ecart_entre_compositions(30.0, 5.0, 2)["ic95"] == [None, None]
+
+
+def _fiche_de_synthese(chance: float, bot: float, moyenne: float) -> dict[str, float]:
+    return {
+        "pioche": chance, "des": 0.0, "rencontre": 0.0, "bot": bot, "chance": chance, "total": chance + bot,
+        "moyenne": moyenne, "moyenne_arbres": 0.44 * moyenne, "chance_tour7": chance, "fins": 0.0, "var_moyenne": 1.0,
+    }  # fmt: skip
+
+
+def test_parties_pour_voir_un_ecart_compte_la_variance_des_deux_niveaux() -> None:
+    paire = {"ecart_pct": 5.0, "ecart_arbres": 2.2, "sup_separees": 0.6, "sup_meme": 0.7}
+    tables = [
+        {
+            "n": 3 + i % 2,
+            "difficulte": "NORMAL",
+            "niveaux": {"X": _fiche_de_synthese(80.0, 20.0, 50.0), "Y": _fiche_de_synthese(50.0, 0.0, 55.0)},
+            "paires": {"X>Y": paire},
+        }
+        for i in range(4)
+    ]
+    points = resumer(tables, ["X", "Y"])
+    # Variance totale des deux niveaux (chance et bruit du bot) : 100 + 50, pour un écart de 5 points
+    assert points["X>Y|parties_pour_voir"] == pytest.approx(_FACTEUR_PUISSANCE * 150.0 / 25.0)
+    assert points["X>Y|ecart_en_ecarts_types"] == pytest.approx(5.0 / math.sqrt(65.0))
+
+
+def test_intervalle_d_un_petit_plan_a_la_largeur_de_student() -> None:
+    """Deux tables par strate : l'intervalle de la moyenne vaut celui de Student, pas ses six dixièmes."""
+    rng = random.Random(8)
+    rapports: list[float] = []
+    for essai in range(12):
+        tables: list[dict[str, Any]] = []
+        variance = 0.0
+        for n in (3, 4, 5, 6):
+            for difficulte in ("NORMAL", "DIFFICILE"):
+                a, b = 60.0 + rng.gauss(0.0, 6.0), 60.0 + rng.gauss(0.0, 6.0)
+                variance += (a - b) ** 2 / 4.0  # variance de la moyenne d'une strate de deux tables
+                tables.extend(
+                    {"n": n, "difficulte": difficulte, "niveaux": {"X": _fiche_de_synthese(100.0, 0.0, m)}, "paires": {}}
+                    for m in (a, b)
+                )
+        bas, haut = intervalles(tables, ["X"], graine=essai + 1)["X|moyenne_pct"]
+        # 8 strates, 8 degrés de liberté : quantile de Student 2,306
+        rapports.append((haut - bas) / (2.0 * 2.306 * math.sqrt(variance) / 8.0))
+        # Une seule taille : 2 degrés de liberté, l'intervalle s'élargit d'autant
+        bas3, haut3 = intervalles(tables, ["X"], graine=essai + 1)["X|moyenne_pct_N3"]
+        assert haut3 - bas3 > haut - bas
+    assert 0.85 < sum(rapports) / len(rapports) < 1.15
+
+
+def test_budget_invalide_et_plan_trop_gros_refuses(capsys: pytest.CaptureFixture[str]) -> None:
+    assert labo_main(["chance", "--budget-s", "nan"]) == 2
+    assert "Budget invalide" in capsys.readouterr().err
+    assert labo_main(["causes", "--budget-s", "-1"]) == 2
+    assert "Budget invalide" in capsys.readouterr().err
+    assert labo_main(["chance", "--pioches", "16", "--des", "16"]) == 2
+    assert "parties par table" in capsys.readouterr().err

@@ -148,10 +148,12 @@ def cluster_stats(cluster_vals: Sequence[float]) -> tuple[float, float, float, f
     if k == 0:
         return (0.0, 0.0, 0.0, 0.0, 1.0)
     vals = [float(v) for v in cluster_vals]
-    mean = sum(vals) / k
+    # math.fsum arrondit la somme exacte : même résultat sous CPython 3.12, dont le sum() est
+    # compensé, et sous PyPy 3.11, dont le sum() ne l'est pas (relecture du lot 4).
+    mean = math.fsum(vals) / k
     if k == 1:
         return (mean, 0.0, mean, mean, 1.0)
-    var = sum((x - mean) ** 2 for x in vals) / (k - 1)
+    var = math.fsum((x - mean) ** 2 for x in vals) / (k - 1)
     se = math.sqrt(max(0.0, var) / k)
     df = k - 1
     half = t_crit_975(df) * se

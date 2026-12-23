@@ -27,11 +27,11 @@ def test_les_reglages_du_programme_sont_des_options_que_le_moteur_accepte() -> N
 
 
 def test_programme_complet_a_la_plus_petite_taille(tmp_path: Path) -> None:
-    """Les onze étapes tournent, le rapport est écrit, et une reprise ne rejoue rien."""
+    """Les douze étapes tournent, le rapport est écrit, et une reprise ne rejoue rien."""
     lignes: list[str] = []
     rapport = pre_tir(taille="smoke", workers=2, dossier=tmp_path, etiquette="essai", journal=lignes.append)
     assert rapport["schema"] == SCHEMA and rapport["taille"] == "smoke"
-    assert list(rapport["etapes"]) == list(NOMS) and len(NOMS) == len(ETAPES) == 11
+    assert list(rapport["etapes"]) == list(NOMS) and len(NOMS) == len(ETAPES) == 12
     for nom, fiche in rapport["etapes"].items():
         assert fiche["texte"].strip() and fiche["resultat"], nom
         assert json.loads((tmp_path / "etapes_smoke" / f"{nom}.json").read_text(encoding="utf-8"))["texte"] == fiche["texte"]
@@ -41,12 +41,12 @@ def test_programme_complet_a_la_plus_petite_taille(tmp_path: Path) -> None:
     for attendu in ("Part de la chance", "Synergies entre tuiles", "sur 100 arbres au départ", "Regret de B3_ATTENTIF"):
         assert attendu in md, attendu
     assert json.loads((tmp_path / "pre_tir_essai_smoke.json").read_text(encoding="utf-8"))["etapes"].keys() == rapport["etapes"].keys()
-    assert sum("en cours" in ligne for ligne in lignes) == 11
+    assert sum("en cours" in ligne for ligne in lignes) == 12
 
     # Reprise : tout est relu, rien n'est rejoué, et les constats sont les mêmes
     lignes.clear()
     repris = pre_tir(taille="smoke", workers=2, dossier=tmp_path, etiquette="essai", reprendre=True, journal=lignes.append)
-    assert not any("en cours" in ligne for ligne in lignes) and sum("reprise" in ligne for ligne in lignes) == 11
+    assert not any("en cours" in ligne for ligne in lignes) and sum("reprise" in ligne for ligne in lignes) == 12
     assert {n: f["texte"] for n, f in repris["etapes"].items()} == {n: f["texte"] for n, f in rapport["etapes"].items()}
 
 
@@ -76,7 +76,8 @@ def test_une_etape_en_echec_n_arrete_pas_les_autres(tmp_path: Path, monkeypatch:
     monkeypatch.setattr(programme, "ETAPES", etapes)
     rapport = pre_tir(taille="smoke", workers=1, etapes=("chance", "causes"), dossier=tmp_path)
     assert rapport["echecs"] == ["chance"] and rapport["etapes"]["chance"]["echec"] is True
-    assert "panne simulée" in rapport["etapes"]["chance"]["texte"]
+    # Le message, puis la fin de la trace : elle dit où chercher
+    assert "panne simulée" in rapport["etapes"]["chance"]["texte"] and "in casse" in rapport["etapes"]["chance"]["texte"]
     assert rapport["etapes"]["causes"]["resultat"] and "echec" not in rapport["etapes"]["causes"]
     # L'étape en échec n'est pas écrite : une reprise la rejoue, sans rejouer l'autre
     assert not (tmp_path / "etapes_smoke" / "chance.json").exists() and (tmp_path / "etapes_smoke" / "causes.json").exists()
@@ -99,3 +100,53 @@ def test_la_repetition_se_joue_en_tir_a_la_demande_pas_le_tir_complet(capsys: py
     assert labo_main(["pretir", "--etapes", "causes", "--workers", "1"]) == 0
     sortie = capsys.readouterr().out
     assert sortie.startswith("# Pré-tir") and "## Cause des défaites" in sortie
+
+
+def test_la_reprise_rejoue_une_etape_dont_le_code_de_mesure_a_change(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """La clé de la reprise couvre campaigns/ : une mesure corrigée ne passe pas pour déjà jouée."""
+    from campaigns import programme
+
+    assert programme.empreinte_de_mesure() != programme.compute_engine_bots_sha256()
+    pre_tir(taille="smoke", workers=1, etapes=("causes",), dossier=tmp_path)
+    lignes: list[str] = []
+    pre_tir(taille="smoke", workers=1, etapes=("causes",), dossier=tmp_path, reprendre=True, journal=lignes.append)
+    assert sum("reprise" in ligne for ligne in lignes) == 1
+    monkeypatch.setattr(programme, "empreinte_de_mesure", lambda: "0" * 64)
+    lignes.clear()
+    rapport = pre_tir(taille="smoke", workers=1, etapes=("causes",), dossier=tmp_path, reprendre=True, journal=lignes.append)
+    assert sum("en cours" in ligne for ligne in lignes) == 1 and not any("reprise" in ligne for ligne in lignes)
+    assert rapport["tracabilite"]["code_de_mesure_sha256"] == "0" * 16
+
+
+def test_l_empreinte_de_mesure_suit_les_fichiers_de_campagne(tmp_path: Path) -> None:
+    from campaigns.programme import empreinte_de_mesure
+
+    for dossier, fichier in (("engine", "a.py"), ("bots", "b.py"), ("campaigns", "c.py"), ("contracts", "t.json")):
+        (tmp_path / dossier).mkdir()
+        (tmp_path / dossier / fichier).write_text("x = 1\n", encoding="utf-8")
+    avant = empreinte_de_mesure(tmp_path)
+    assert avant == empreinte_de_mesure(tmp_path)
+    for dossier, fichier in (("engine", "a.py"), ("bots", "b.py"), ("campaigns", "c.py"), ("contracts", "t.json")):
+        (tmp_path / dossier / fichier).write_text("x = 2\n", encoding="utf-8")
+        apres = empreinte_de_mesure(tmp_path)
+        assert apres != avant, dossier
+        avant = apres
+
+
+def test_une_fiche_tronquee_est_rejouee_et_une_etape_seule_garde_les_autres(tmp_path: Path) -> None:
+    pre_tir(taille="smoke", workers=1, etapes=("chance", "causes"), dossier=tmp_path, etiquette="essai")
+    fichier = tmp_path / "etapes_smoke" / "chance.json"
+    assert not list((tmp_path / "etapes_smoke").glob("*.tmp"))
+    # Une seule étape rejouée : le rapport garde l'autre, lue sur le disque, dans l'ordre du programme
+    rapport = pre_tir(taille="smoke", workers=1, etapes=("causes",), dossier=tmp_path, etiquette="essai")
+    assert list(rapport["etapes"]) == ["chance", "causes"]
+    markdown = (tmp_path / "pre_tir_essai_smoke.md").read_text(encoding="utf-8")
+    assert "## Part de la chance" in markdown and "## Cause des défaites" in markdown
+    # Une fiche coupée en cours d'écriture ne bloque pas la reprise : l'étape est rejouée
+    fichier.write_text(fichier.read_text(encoding="utf-8")[:200], encoding="utf-8")
+    lignes: list[str] = []
+    repris = pre_tir(
+        taille="smoke", workers=1, etapes=("chance", "causes"), dossier=tmp_path, etiquette="essai", reprendre=True, journal=lignes.append
+    )
+    assert repris["echecs"] == [] and repris["etapes"]["chance"]["resultat"]
+    assert sum("en cours" in ligne for ligne in lignes) == 1 and sum("reprise" in ligne for ligne in lignes) == 1

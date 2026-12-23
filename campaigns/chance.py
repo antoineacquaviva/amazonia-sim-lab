@@ -31,7 +31,7 @@ from typing import Any
 from bots import AGENT_KINDS, make_agent
 from campaigns.labo import ConfigItems, _jsonable, pair_table, table_pools
 from campaigns.runner_s5 import _git_head_sha
-from campaigns.stats import compute_engine_bots_sha256
+from campaigns.stats import compute_engine_bots_sha256, t_crit_975
 from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
 from engine.core import play_game
 from engine.rng import GameScenario
@@ -288,6 +288,25 @@ def resumer(tables: Sequence[dict[str, Any]], kinds: Sequence[str]) -> dict[str,
     return out
 
 
+def ecart_entre_compositions(brut: float, bruit: float, ddl: int) -> dict[str, Any]:
+    """Écart-type entre compositions, à taille et difficulté égales.
+
+    `brut` est la variance des moyennes de table ; `bruit` est ce que le tirage seul y met, et il en
+    est retiré. L'intervalle est celui du khi-deux sur `brut`, dont le même bruit est retiré : il
+    suppose des écarts entre compositions à peu près normaux (avec des queues lourdes, il couvre
+    moins de 95 % : 88 % pour une loi de Laplace dans l'essai de la relecture du lot 4).
+    """
+    if ddl < 3:
+        return {"valeur": round(_racine(brut - bruit), 1), "ic95": [None, None]}
+    return {
+        "valeur": round(_racine(brut - bruit), 1),
+        "ic95": [
+            round(_racine(ddl * brut / khi2_quantile(0.975, ddl) - bruit), 1),
+            round(_racine(ddl * brut / khi2_quantile(0.025, ddl) - bruit), 1),
+        ],
+    }
+
+
 class _SplitMix:
     """Générateur déterministe et identique sous CPython et PyPy, pour le rééchantillonnage."""
 
@@ -302,10 +321,29 @@ class _SplitMix:
         return ((z ^ (z >> 31)) & _MASK64) % borne
 
 
+# Grandeurs qui ne peuvent pas être négatives, et celles qui ne dépassent pas 100
+_POSITIVES: tuple[str, ...] = ("chance", "bruit", "part_", "superiorite", "fins_pct", "moyenne", "parties_pour_voir")
+_SUR_CENT: tuple[str, ...] = ("part_", "superiorite", "fins_pct", "moyenne_pct")
+
+
 def intervalles(
     tables: Sequence[dict[str, Any]], kinds: Sequence[str], *, graine: int, tirages: int = REECHANTILLONNAGES
 ) -> dict[str, tuple[float, float]]:
-    """Intervalles à 95 % par rééchantillonnage des tables dans chaque strate (taille, difficulté)."""
+    """Intervalles à 95 % par rééchantillonnage des tables dans chaque strate (taille, difficulté).
+
+    Deux corrections pour les petits plans (relecture du lot 4 : sans elles, l'intervalle « à 95 % »
+    d'un plan de 16 tables ne couvrait la vraie valeur que trois fois sur quatre) :
+
+    - chaque strate de m tables est rééchantillonnée à m − 1 tables (Rao et Wu) : tirer m tables
+      parmi m sous-estime la variance d'un facteur (m − 1) / m ;
+    - l'intervalle des centiles est élargi autour de l'estimation du rapport entre le quantile de
+      Student et celui de la loi normale. Les degrés de liberté sont ceux des strates dont la
+      grandeur dépend (tables − strates) : tout le plan, ou une seule taille, ou une seule difficulté.
+
+    Vérifié sur des tables de synthèse à vérité connue : de 94 à 96 % de couverture dès 16 tables
+    pour les moyennes et les écarts entre niveaux ; pour l'écart-type de la chance, 88 % à 16
+    tables, 93 % à 48 et 94 % à 96 (une variance s'estime moins bien qu'une moyenne).
+    """
     par_strate: dict[Any, list[int]] = {}
     for i, t in enumerate(tables):
         par_strate.setdefault((t["n"], t["difficulte"]), []).append(i)
@@ -315,14 +353,35 @@ def intervalles(
         choisies: list[dict[str, Any]] = []
         for s in sorted(par_strate):
             idx = par_strate[s]
-            choisies.extend(tables[idx[rng.sous(len(idx))]] for _ in idx)
+            choisies.extend(tables[idx[rng.sous(len(idx))]] for _ in range(max(1, len(idx) - 1)))
         for cle, v in resumer(choisies, kinds).items():
             echantillons.setdefault(cle, []).append(v)
+
+    def elargir(cle: str) -> float:
+        """Student sur normale, aux degrés de liberté des strates dont la grandeur dépend."""
+        fin = cle.rsplit("_", 1)[-1]
+        ddl = sum(
+            len(idx) - 1
+            for (n, difficulte), idx in par_strate.items()
+            if fin not in {f"N{m}" for m, _ in par_strate} | {d for _, d in par_strate} or fin in (f"N{n}", difficulte)
+        )
+        return t_crit_975(ddl) / 1.959964 if ddl >= 1 else 1.0
+
+    centre = resumer(tables, kinds)
     out: dict[str, tuple[float, float]] = {}
     for cle, vs in echantillons.items():
         vs.sort()
         bas = vs[math.floor(0.025 * (len(vs) - 1))]
         haut = vs[math.ceil(0.975 * (len(vs) - 1))]
+        c = centre[cle]
+        if math.isfinite(c) and math.isfinite(bas) and math.isfinite(haut):
+            facteur = elargir(cle)
+            bas, haut = c - facteur * (c - bas), c + facteur * (haut - c)
+        nature = cle.split("|", 1)[-1]
+        if any(p in nature for p in _POSITIVES):
+            bas = max(0.0, bas)
+        if any(p in nature for p in _SUR_CENT):
+            haut = min(100.0, haut)
         out[cle] = (bas, haut)
     return out
 
@@ -467,17 +526,9 @@ def part_de_chance(
         }
 
     def compositions(k: str) -> dict[str, Any]:
-        # Intervalle du khi-deux sur la variance des moyennes de table, puis retrait du bruit de tirage
-        brut, bruit, ddl = points[f"{k}|var_moyennes_de_table"], points[f"{k}|bruit_moyennes_de_table"], int(points["ddl_tables"])
-        if ddl < 3:
-            return {"valeur": round(_racine(brut - bruit), 1), "ic95": [None, None]}
-        return {
-            "valeur": round(_racine(brut - bruit), 1),
-            "ic95": [
-                round(_racine(ddl * brut / khi2_quantile(0.975, ddl) - bruit), 1),
-                round(_racine(ddl * brut / khi2_quantile(0.025, ddl) - bruit), 1),
-            ],
-        }
+        return ecart_entre_compositions(
+            points[f"{k}|var_moyennes_de_table"], points[f"{k}|bruit_moyennes_de_table"], int(points["ddl_tables"])
+        )
 
     tailles = sorted({f["n"] for f in fiches})
     niveaux: dict[str, Any] = {}
@@ -633,6 +684,7 @@ __all__ = [
     "SCHEMA",
     "TABLES_MIN",
     "composantes",
+    "ecart_entre_compositions",
     "graines",
     "intervalles",
     "khi2_quantile",

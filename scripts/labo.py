@@ -11,6 +11,7 @@ Exemples :
     labo.py synergies --paire "#02,#06"
     labo.py apport
     labo.py enjeux
+    labo.py usages --usages construction,entraide,tambour
     labo.py causes --bots B1_DEBUTANT,B3_ATTENTIF
     labo.py options
 """
@@ -19,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -41,6 +43,7 @@ from campaigns.labo import (
 from engine.assises import DIFFICULTIES
 
 BUDGET_LOCAL_MAX_S = 180.0
+_CHANCE_PARTIES_PAR_TABLE_MAX = 64  # pioches × dés × répliques, hors VM (32 par défaut)
 _SUITES_LENTES: frozenset[str] = frozenset(
     ("B4_EXPERT", "B4_SANS_APPARIEMENT", "B5_QUASI_OPTIMAL", "H1_PARAVENTS_OUVERTS")
 )
@@ -111,6 +114,9 @@ def _run(args: argparse.Namespace, reference: Bras, variante: Bras) -> int:
 
 
 def _budget_refuse(args: argparse.Namespace) -> bool:
+    if not math.isfinite(args.budget_s) or args.budget_s < 0.0:
+        print(f"Budget invalide : {args.budget_s}. Donne un nombre de secondes, zéro ou plus.", file=sys.stderr)
+        return True
     if args.budget_s > BUDGET_LOCAL_MAX_S and not args.vm:
         print(
             f"Budget de {args.budget_s:.0f} s refusé hors VM (plafond {BUDGET_LOCAL_MAX_S:.0f} s). "
@@ -327,6 +333,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_ca.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
     p_ca.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_us = subs.add_parser(
+        "usages",
+        help="Usage des pions : où vont les poses, et ce que perd la table privée de chaque usage.",
+    )
+    p_us.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot qui joue la partie de base.")
+    p_us.add_argument("--usages", default="", help="Privations à jouer, séparées par des virgules (défaut : toutes).")
+    p_us.add_argument("--peuple", default="", help="Ne priver que ce Peuple, sur les tables où il siège.")
+    p_us.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_us.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_us.add_argument("--blocs", type=int, default=96, help="Blocs joués (une table, un tirage, une partie par privation).")
+    p_us.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premiers blocs sont toujours joués).")
+    p_us.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_us.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_us.add_argument("--workers", type=int, default=2)
+    p_us.add_argument("--graine", type=int, default=20261223)
+    p_us.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_us.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_us.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     p_pt = subs.add_parser(
         "pretir",
         help="Pré-tir : la campagne d'origine et toutes les mesures du labo, en un seul rapport (voir scripts/pre_tir.py).",
@@ -413,6 +438,28 @@ def _run_enjeux(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_usages(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.usages import render_usages, usages_des_poses
+
+    result = usages_des_poses(
+        bot=args.bot,
+        options=parse_overrides(args.jeu),
+        usages=[u.strip() for u in args.usages.split(",") if u.strip()],
+        peuple=args.peuple.strip().upper(),
+        blocs=args.blocs,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_usages(result))
+    return 0
+
+
 def _run_apport(args: argparse.Namespace) -> int:
     if _budget_refuse(args):
         return 2
@@ -461,6 +508,15 @@ def _run_synergies(args: argparse.Namespace) -> int:
 
 def _run_chance(args: argparse.Namespace) -> int:
     if _budget_refuse(args):
+        return 2
+    par_table = args.pioches * args.des * args.repliques
+    if not args.vm and par_table > _CHANCE_PARTIES_PAR_TABLE_MAX:
+        # Le premier regard joue 16 tables quel que soit le budget : il faut borner la taille d'une table
+        print(
+            f"{par_table} parties par table et par bot refusées hors VM (plafond {_CHANCE_PARTIES_PAR_TABLE_MAX} : "
+            "le premier regard de 16 tables est joué quel que soit le budget). Sur la VM de campagne, ajoute --vm.",
+            file=sys.stderr,
+        )
         return 2
     from campaigns.chance import part_de_chance, render_chance
 
@@ -548,6 +604,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_apport(args)
         if args.commande == "enjeux":
             return _run_enjeux(args)
+        if args.commande == "usages":
+            return _run_usages(args)
         if args.commande == "causes":
             return _run_causes(args)
         if args.commande == "pretir":

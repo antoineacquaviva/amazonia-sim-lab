@@ -42,6 +42,7 @@ COMMANDES_PERMISES: tuple[str, ...] = (
     "synergies",
     "apport",
     "enjeux",
+    "usages",
     "causes",
     "pretir",
 )

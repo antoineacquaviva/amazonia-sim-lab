@@ -8,8 +8,11 @@ from typing import Any
 import pytest
 
 from campaigns import labo
+from campaigns.stats import cluster_stats
 from campaigns.synergies import (
     SCHEMA,
+    _controler,
+    _verdict,
     lire_bloc,
     plan_du_bloc,
     render_synergies,
@@ -135,6 +138,12 @@ def test_depistage_cible_puis_confirmation_sur_tirages_neufs() -> None:
     assert len(un["confirmations"]) == 1 and un["confirmations"][0]["blocs"] == 8
     deux = synergies(**{**args, "workers": 2})
     assert deux["depistage"] == dep and deux["confirmations"] == un["confirmations"]
+    # « Tirages neufs » : la confirmation est le plan 2 × 2 de la paire joué sur la graine suivante, pas sur celle du dépistage
+    confirmee = un["confirmations"][0]
+    commun = {k: v for k, v in args.items() if k not in ("tuiles", "blocs", "confirmer", "blocs_confirmation")}
+    seule = {graine: synergies(paire=confirmee["tuiles"], blocs=8, base_seed=graine, **commun)["confirmations"][0] for graine in (20261223, 20261224)}
+    assert confirmee["interaction_arbres"] == seule[20261224]["interaction_arbres"]
+    assert seule[20261223]["interaction_arbres"] != seule[20261224]["interaction_arbres"]
     texte = render_synergies(un)
     for attendu in ("Dépistage dans le jeu complet : 16 blocs", "tables contenant #01", "Plan 2 × 2 dans le jeu complet, sur des tirages neufs"):
         assert attendu in texte, attendu
@@ -171,3 +180,21 @@ def test_garde_fous_et_commande(capsys: pytest.CaptureFixture[str]) -> None:
     assert labo_main(["synergies", "--budget-s", "500"]) == 2
     assert labo_main(["synergies", "--paire", "#02,#99"]) == 2
     assert valider_commande(["synergies", "--blocs", "1728", "--confirmer", "8", "--budget-s", "3000"])[0] == "synergies"
+
+
+def test_valeurs_q_de_benjamini_hochberg() -> None:
+    lignes: list[dict[str, Any]] = [{"p": 0.01}, {"p": 0.04}, {"p": 0.03}]
+    _controler(lignes)
+    assert [ln["q"] for ln in lignes] == pytest.approx([0.03, 0.04, 0.04])
+
+
+def test_negligeable_demande_tout_l_intervalle_dans_le_seuil() -> None:
+    # Zéro est dans l'intervalle, sa demi-largeur tient dans le seuil, mais une redondance de 1,4 arbre n'est pas exclue
+    large = [-0.7 - 2.3] * 20 + [-0.7 + 2.3] * 20
+    moy, _se, bas, haut, _p = cluster_stats(large)
+    assert bas < -1.0 < 0.0 < haut and max(haut - moy, moy - bas) <= 1.0
+    assert _verdict(large, 1.0) == "INDETERMINE"
+    serre = [-0.2 - 1.0] * 20 + [-0.2 + 1.0] * 20
+    assert _verdict(serre, 1.0) == "NEGLIGEABLE"
+    assert _verdict([-1.5 - 1.0] * 20 + [-1.5 + 1.0] * 20, 1.0) == "REDONDANCE"
+    assert _verdict([1.5 - 1.0] * 20 + [1.5 + 1.0] * 20, 1.0) == "SYNERGIE"

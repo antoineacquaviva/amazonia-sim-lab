@@ -106,14 +106,21 @@ def _mesure(valeurs: Sequence[float], nd: int = 2) -> dict[str, Any]:
 
 
 def _verdict(valeurs: Sequence[float], seuil: float) -> str:
-    moy, _se, bas, haut, _p = cluster_stats(valeurs)
+    _moy, _se, bas, haut, _p = cluster_stats(valeurs)
     if len(valeurs) < 2:
         return "INDETERMINE"
     if bas > 0.0:
         return "SYNERGIE"
     if haut < 0.0:
         return "REDONDANCE"
-    return "NEGLIGEABLE" if max(haut - moy, moy - bas) <= seuil else "INDETERMINE"
+    # Même règle que `labo.py comparer` : négligeable si tout l'intervalle tient dans ± le seuil
+    return "NEGLIGEABLE" if -seuil <= bas and haut <= seuil else "INDETERMINE"
+
+
+def _controler(lignes: list[dict[str, Any]]) -> None:
+    """Ajoute à chaque paire dépistée sa valeur q de Benjamini-Hochberg, calculée sur toutes les paires."""
+    for ln, q_val in zip(lignes, benjamini_hochberg([ln["p"] for ln in lignes]), strict=True):
+        ln["q"] = q_val
 
 
 def synergies(
@@ -267,8 +274,7 @@ def _depister(
             continue
         moy, se, bas, haut, p = cluster_stats(vals)
         lignes.append({"paire": cle, "valeur": moy, "se": se, "bas": bas, "haut": haut, "blocs": len(vals), "p": p})
-    for ln, q_val in zip(lignes, benjamini_hochberg([ln["p"] for ln in lignes]), strict=True):
-        ln["q"] = q_val
+    _controler(lignes)
 
     def force(ln: dict[str, Any]) -> float:
         if ln["se"] > 0.0:
