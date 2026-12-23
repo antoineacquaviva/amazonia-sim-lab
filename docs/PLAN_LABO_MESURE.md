@@ -342,7 +342,7 @@ Cause, pour les pouvoirs : B4 n'examinait que 8 options au plus (l'Activiste en 
 
 Le débit varie d'un tir à l'autre avec la machine que GitHub attribue ; les scores, eux, sont identiques.
 
-- B3 recalé fait un peu mieux que B4 : +0,72 arbre (de +0,10 à +1,35), partie par partie.
+- B3 recalé et B4 font jeu égal : +0,72 arbre pour B3 sur ces tirages (de +0,10 à +1,35), mais −0,3 sur ceux de la version 4 du banc (voir la relecture indépendante).
 - B5 ne fait pas mieux que B4 : −0,03 (de −0,62 à +0,56), pour un tiers de calcul en plus.
 
 La recherche n'ajoute donc rien au barème recalé, à ces budgets de calcul. La limite est la qualité de la note des positions et du modèle de partenaires, pas le nombre de coups examinés. Les bots à recherche restent utiles comme seconde famille, qui joue autrement (moins de tuiles, plus de fins anticipées) : deux familles d'accord valent mieux qu'une. Les rendre réellement plus forts demande une note des positions apprise et un modèle de partenaires cohérent : c'est un chantier à part, à décider après le pré-tir.
@@ -368,7 +368,22 @@ Un relecteur qui n'avait pas vu le travail se faire a cherché les défauts du l
 | Le banc mesurait mal les deux bornes (forêt sans défense, paravents ouverts), hors de son échelle par défaut. | Corrigé. |
 | Empreinte du code sans le catalogue, paramètre inutile, positions situées après une fin anticipée (8 à 17 % avec un bot du panel). | Corrigé : ces positions sont écartées. |
 
-Le banc commun passe en **version 4**. Un pion perdu de plus a été regardé au passage : le bot attentif ouvre parfois une tuile que personne ne peut rejoindre (0,9 pion par partie) ; l'en empêcher ne change pas le score (−0,03 arbre, de −0,07 à +0,02), le comportement est laissé.
+**Banc commun, version 4 : la référence de la branche** (tir `banc-v4-labo-mesure`, taille `complet`, PyPy, 995 s sur 4 cœurs ; résultat versionné dans `data/digests/banc_labo-mesure.json`) :
+
+| Niveau | Score | Fins avant le Tour 7 | Tuiles bâties |
+| --- | --- | --- | --- |
+| B0 hasard | 17,9 arbres | 1 % | 0,6 |
+| B1 débutant | 20,3 | 0 % | 0 |
+| B2 familial | 22,0 | 1 % | 1,2 |
+| B3 attentif recalé | 35,4 (de 34,5 à 36,3) | 23 % | 7,4 |
+| B4 expert | 35,7 (de 34,7 à 36,7) | 34 % | 5,2 |
+| B5 quasi optimal | 34,6 (de 33,7 à 35,6) | 27 % | 5,1 |
+
+- **B3 et B4 font jeu égal.** Sur les tirages de la version 3, B3 était devant de 0,7 arbre ; sur ceux de la version 4, B4 est devant de 0,3. La part de la chance (9 216 parties) donne −0,6 point de forêt pour B4, non établi. L'écart « établi de justesse » noté plus haut tenait aux tirages : il est retiré.
+- **Épreuve de la première pose** (positions du bot témoin, 911 cas retenus sur 2 716 sièges à étudier : 72 % des sièges à 3 joueurs, 45 % à 4, 28 % à 5, 17 % à 6). Regret par pose, du plancher au plafond : hasard de 0,17 à 0,37 arbre ; B3 de 0,16 à 0,35 ; B4 de 0,10 à 0,29.
+- **Sur des positions de vraies parties** (tir `epreuve-v3-positions-b3`, 900 cas sur 2 866 sièges) : hasard de 0,13 à 0,33 ; B3 de 0,13 à 0,32 ; B4 de 0,11 à 0,31. Les trois bots sont au même niveau sur la 1re pose ; son enjeu est de 0,1 à 0,3 arbre. Avec les verdicts durcis, deux tuiles seulement sont « rarement la meilleure pose » (le Tamanoir et la Termitière), aucune n'est « souvent la meilleure », 19 sont partagées et 8 ont trop peu de cas : la liste plus longue donnée plus haut venait de l'ancien comptage des égalités.
+
+Un pion perdu de plus a été regardé au passage : le bot attentif ouvre parfois une tuile que personne ne peut rejoindre (0,9 pion par partie) ; l'en empêcher ne change pas le score (−0,03 arbre, de −0,07 à +0,02), le comportement est laissé.
 
 ## Lot 4 — part de la chance (23 déc. 2026)
 
@@ -580,7 +595,7 @@ Toutes les décisions d'un seul tour au hasard : Tour 1, 5,4 arbres ; Tour 2, 3,
 - **Reprise.** Chaque étape finie est écrite aussitôt ; `--reprendre` ne rejoue que ce qui manque, pour la même taille et le même code. `--etapes` joue une partie du programme.
 - **Les réglages** sont des options que le moteur a déjà : le programme mesure leur effet et n'en propose aucune (liste dans `campaigns/programme.py`).
 
-Durées attendues sous PyPy avec 8 processus, d'après les tirs à la demande déjà faits : une demi-heure environ pour `--agile`, quatre à cinq heures pour `--full`. Elles sont à confirmer par la répétition.
+Durées attendues sous PyPy avec 8 processus, d'après les débits mesurés dans les tirs à la demande : une demi-heure environ pour `--agile` (dont 10 à 20 minutes de campagne d'origine), trois heures environ pour `--full` (dont 35 à 55 minutes de campagne d'origine ; les synergies du bot expert, l'état des lieux et les réglages font l'essentiel du reste). Elles sont à confirmer par la répétition.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
