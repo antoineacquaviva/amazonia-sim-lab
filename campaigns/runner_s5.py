@@ -54,14 +54,24 @@ from engine.assises import (
 from engine.catalog import ALL_TILE_IDS, FRONTIER_DEFS
 from engine.core import Action, Agent
 from engine.rng import BagPiece
-from engine.state import GameState, ParcelObs, PlayerObservation, RayonObs
+from engine.state import (
+    OUTCOME_TRIOMPHE_DOUBLE,
+    OUTCOME_TRIOMPHE_EVEIL,
+    OUTCOME_TRIOMPHE_SOMMEIL,
+    GameState,
+    ParcelObs,
+    PlayerObservation,
+    RayonObs,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
-SCHEMA_VERSION = "1.0-rc4-amont-duo-json-v1"
+SCHEMA_VERSION = "1.0-rc5-pre-v1-validation-json-v1"
 
 SCHEMA_LEGEND: dict[str, str] = {
     "t7_score_pct": "Score final au Tour 7 (arbres + conversions) en % des palets initiaux.",
     "triomphe_rate_pct": "Part (%) des parties gagnées par Triomphe anticipé (Eveil, Sommeil ou Double).",
+    "triomphe_by_turn_pct": "Ventilation (%) des fins anticipées par tour T1..T6 et par voie (EVEIL, SOMMEIL, DOUBLE, TOTAL).",
+    "mean_exhausted_sanctuaries_per_game": "Nombre moyen de sanctuaires (Gardien/Nid en Repousse) épuisés par partie.",
     "strict_trees_saved_65_pct": "Part (%) >= 65% avec score potentiel Repousse au Triomphe ou score T7 sinon.",
     "dividend_repousse_vs_t7_score_pt": "Points de % gagnés par arrêt au Triomphe (avec Repousse) vs poursuite T7.",
     "t7_cvar20_pct": "Moyenne des 20% pires scores finaux T7 (en % des palets initiaux).",
@@ -85,8 +95,8 @@ SCHEMA_LEGEND: dict[str, str] = {
     "mean_tiles_built": "Nombre moyen de tuiles construites par partie sur les 7 tours.",
     "share_available_tiles_built_pct": "Part moyenne (%) des 2*N tuiles de la table construites sur la partie.",
     "builds_per_game_by_turn": "Constructions moyennes par partie ventilées sur T1..T7.",
-    "photographie_plateau_t1_t7": "Trajectoires neutres moyennes (33 grandeurs physiques, indicateurs binaires en %) par tour T1..T7 sous le Cœur Duo.",
-    "P2_reference_ancien_triomphe_sous_duo": "Sonde de référence (disable_triomphe=False) comparant ALL_RAYS vs FAMILY_RAYS sous le Cœur Duo avec ventilation triomphe_by_turn_pct (T1..T6).",
+    "photographie_plateau_t1_t7": "Trajectoires neutres moyennes (33 grandeurs physiques, indicateurs binaires en %) par tour T1..T7 sous le Cœur Duo v1.0-rc5.",
+    "P2_eveil_sommeil_ablation": "Sonde CRN comparant BOTH_ENABLED (Veillée + Sommeil), NO_TRIOMPHE_7T (étalon 7 tours) et SPRINTEUR_BOTH.",
 }
 
 
@@ -563,7 +573,7 @@ def _flags(
     envol_probe: str = "NONE",
     fam_rays: bool = False,
     no_inf: bool = False,
-    disable_tri: bool = True,
+    disable_tri: bool = False,
     w2_only: bool = True,
     eot_build: bool = True,
 ) -> tuple[
@@ -670,7 +680,7 @@ def _summarize_samples_pair(samples: Sequence[GameSample]) -> dict[str, Any]:
 def _execute_subprobe(spec: tuple[str, dict[str, Any]]) -> tuple[str, Any]:
     kind, kw = spec
     circles = [_CIRCLES_BY_ID[cid] for cid in kw["circle_ids"]]
-    disable_tri = bool(kw.get("disable_triomphe", True))
+    disable_tri = bool(kw.get("disable_triomphe", False))
     if kind == "CF_B3":
         return (
             kind,
@@ -914,14 +924,10 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         tasks.append(("P1", "DIFFICILE_2_3", c.circle_id, "DIFFICILE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags()))
         tasks.append(("P1", "BARE_FOREST_NORMAL", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
         tasks.append(("P1", "BARE_FOREST_DIFFICILE", c.circle_id, "DIFFICILE", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(ALL_TILE_IDS)))
-        # P2 : référence ancien Triomphe (disable_triomphe=False) sous le Cœur Duo
-        tasks.append(("P2", "B3_ALL_RAYS", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(disable_tri=False, fam_rays=False)))
-        tasks.append(("P2", "B3_FAMILY_RAYS", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(disable_tri=False, fam_rays=True)))
-        tasks.append(("P2", "SPRINTEUR_ALL_RAYS", c.circle_id, "NORMAL", idx, "STYLE_SPRINTEUR", sc_seed, b_seed, _flags(disable_tri=False, fam_rays=False)))
-        tasks.append(("P2", "SPRINTEUR_FAMILY_RAYS", c.circle_id, "NORMAL", idx, "STYLE_SPRINTEUR", sc_seed, b_seed, _flags(disable_tri=False, fam_rays=True)))
-        if mode != "smoke":
-            tasks.append(("P2", "B4_ALL_RAYS", c.circle_id, "NORMAL", idx, "B4_EXPERT", sc_seed, b_seed, _flags(disable_tri=False, fam_rays=False)))
-            tasks.append(("P2", "B4_FAMILY_RAYS", c.circle_id, "NORMAL", idx, "B4_EXPERT", sc_seed, b_seed, _flags(disable_tri=False, fam_rays=True)))
+        # P2 : ablation Veillée + Sommeil (BOTH_ENABLED vs NO_TRIOMPHE_7T vs SPRINTEUR_BOTH)
+        tasks.append(("P2", "BOTH_ENABLED", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(disable_tri=False)))
+        tasks.append(("P2", "NO_TRIOMPHE_7T", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(disable_tri=True)))
+        tasks.append(("P2", "SPRINTEUR_BOTH", c.circle_id, "NORMAL", idx, "STYLE_SPRINTEUR", sc_seed, b_seed, _flags(disable_tri=False)))
         # P3 : W2 blind vs direct-only vs single-confirm
         tasks.append(("P3", "B3_BLIND_W2", c.circle_id, "NORMAL", idx, "W2_BLIND_B3", sc_seed, b_seed, _flags(confirm_w2=False)))
         tasks.append(("P3", "B3_DIRECT_ONLY_W2", c.circle_id, "NORMAL", idx, "B3_ATTENTIF", sc_seed, b_seed, _flags(confirm_w2=False)))
@@ -947,20 +953,20 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
     # 5) Descripteurs fixes des sous-sondes (exécutés dans le même Pool si workers > 1)
     if mode == "smoke":
         subprobe_specs: list[tuple[str, dict[str, Any]]] = [
-            ("CF_B3", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "max_events": 1, "disable_triomphe": True}),
-            ("FLAVOR", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "n_worlds": 1, "max_wave_cands": 3, "samples_per_game_cap": 3, "disable_triomphe": True}),
-            ("HORIZON", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True, "disable_triomphe": True}),
-            ("FLEX", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": 1, "disable_triomphe": True}),
-            ("SILENCE", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True, "disable_triomphe": True}),
+            ("CF_B3", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "max_events": 1, "disable_triomphe": False}),
+            ("FLAVOR", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "n_worlds": 1, "max_wave_cands": 3, "samples_per_game_cap": 3, "disable_triomphe": False}),
+            ("HORIZON", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True, "disable_triomphe": False}),
+            ("FLEX", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": 1, "disable_triomphe": False}),
+            ("SILENCE", {"circle_ids": [ALL_197_CIRCLES[0].circle_id], "difficulties": ["NORMAL"], "fast_smoke": True, "disable_triomphe": False}),
         ]
     else:
         subprobe_specs = [
-            ("CF_B3", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.cf_events_per_fam, "disable_triomphe": True}),
-            ("CF_B4", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles // 2))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": max(4, cfg.cf_events_per_fam // 2), "disable_triomphe": True}),
-            ("FLAVOR", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.flavor_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "n_worlds": 3, "max_wave_cands": 6, "samples_per_game_cap": 10, "disable_triomphe": True}),
-            ("HORIZON", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.horizon_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "fast_smoke": False, "disable_triomphe": True}),
-            ("FLEX", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.horizon_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.flex_events, "disable_triomphe": True}),
-            ("SILENCE", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.silence_circles)], "difficulties": list(DIFFICULTIES), "fast_smoke": False, "disable_triomphe": True}),
+            ("CF_B3", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.cf_events_per_fam, "disable_triomphe": False}),
+            ("CF_B4", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.flavor_circles // 2))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": max(4, cfg.cf_events_per_fam // 2), "disable_triomphe": False}),
+            ("FLAVOR", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.flavor_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "n_worlds": 3, "max_wave_cands": 6, "samples_per_game_cap": 10, "disable_triomphe": False}),
+            ("HORIZON", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.horizon_circles)], "difficulties": ["NORMAL", "DIFFICILE"], "fast_smoke": False, "disable_triomphe": False}),
+            ("FLEX", {"circle_ids": [c.circle_id for c in _stratified_circles(max(2, cfg.horizon_circles))], "difficulties": ["NORMAL", "DIFFICILE"], "max_events": cfg.flex_events, "disable_triomphe": False}),
+            ("SILENCE", {"circle_ids": [c.circle_id for c in _stratified_circles(cfg.silence_circles)], "difficulties": list(DIFFICULTIES), "fast_smoke": False, "disable_triomphe": False}),
         ]
 
     # Exécution ordonnée (Pool unique si workers > 1)
@@ -1028,7 +1034,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         "B3_ATTENTIF": b3_dh,
         "B4_EXPERT": b4_dh,
     }
-    equity = aggregate_equity_by_strata_and_peuples(b3_samples)
+    equity = aggregate_equity_by_strata_and_peuples(b3_samples, b4_samples=b4_samples)
     funnel = aggregate_funnel_and_ledger(b3_samples)
     cf_probe: dict[str, Any] = {"B3_ATTENTIF": sub_map["CF_B3"]}
     if "CF_B4" in sub_map:
@@ -1143,16 +1149,22 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
     p2_summary: dict[str, Any] = {}
     for arm, smps in p_buckets["P2"].items():
         row_p2 = _summarize_samples_pair(smps)
+        n_arm = float(len(smps)) if smps else 1.0
+        row_p2["mean_exhausted_sanctuaries_per_game"] = _r4(
+            sum(s.official_exhausted_sanctuaries for s in smps) / n_arm
+        ) if smps else 0.0
+        row_p2["triomphe_by_way_pct"] = {
+            "EVEIL": _r4(100.0 * sum(1 for s in smps if s.official_outcome == OUTCOME_TRIOMPHE_EVEIL) / n_arm) if smps else 0.0,
+            "SOMMEIL": _r4(100.0 * sum(1 for s in smps if s.official_outcome == OUTCOME_TRIOMPHE_SOMMEIL) / n_arm) if smps else 0.0,
+            "DOUBLE": _r4(100.0 * sum(1 for s in smps if s.official_outcome == OUTCOME_TRIOMPHE_DOUBLE) / n_arm) if smps else 0.0,
+        }
         row_p2["triomphe_by_turn_pct"] = {
-            f"T{t}": (
-                _r4(
-                    100.0
-                    * sum(1 for s in smps if s.is_triomphe and s.official_tour_fin == t)
-                    / float(len(smps))
-                )
-                if smps
-                else 0.0
-            )
+            f"T{t}": {
+                "EVEIL": _r4(100.0 * sum(1 for s in smps if s.official_outcome == OUTCOME_TRIOMPHE_EVEIL and s.official_tour_fin == t) / n_arm) if smps else 0.0,
+                "SOMMEIL": _r4(100.0 * sum(1 for s in smps if s.official_outcome == OUTCOME_TRIOMPHE_SOMMEIL and s.official_tour_fin == t) / n_arm) if smps else 0.0,
+                "DOUBLE": _r4(100.0 * sum(1 for s in smps if s.official_outcome == OUTCOME_TRIOMPHE_DOUBLE and s.official_tour_fin == t) / n_arm) if smps else 0.0,
+                "TOTAL": _r4(100.0 * sum(1 for s in smps if s.is_triomphe and s.official_tour_fin == t) / n_arm) if smps else 0.0,
+            }
             for t in range(1, 7)
         }
         p2_summary[arm] = row_p2
@@ -1169,7 +1181,7 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
         "P1_normal_1_2_vs_difficile_2_3_and_bare_forest": {
             arm: _summarize_samples_pair(smps) for arm, smps in p_buckets["P1"].items()
         },
-        "P2_reference_ancien_triomphe_sous_duo": p2_summary,
+        "P2_eveil_sommeil_ablation": p2_summary,
         "P3_wave2_blind_vs_direct_only_vs_single_confirm": {
             "summary": {
                 arm: _summarize_samples_pair(smps) for arm, smps in p_buckets["P3"].items()
@@ -1246,9 +1258,9 @@ def run_campaign(mode: str, *, workers: int = 1, output_path: Path | None = None
 
     if output_path is None:
         if mode == "smoke":
-            output_path = ROOT / ".tmp_runs" / "s5_smoke" / "digest_v1_0_rc4_amont_duo_smoke.json"
+            output_path = ROOT / ".tmp_runs" / "s5_smoke" / "digest_v1_0_rc5_pre_v1_smoke.json"
         else:
-            output_path = ROOT / "data" / "digests" / f"digest_v1_0_rc4_amont_duo_{mode}.json"
+            output_path = ROOT / "data" / "digests" / f"digest_v1_0_rc5_pre_v1_{mode}.json"
     output_path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     output_path.write_text(text + "\n", encoding="utf-8", newline="\n")

@@ -23,6 +23,7 @@ from campaigns.runner_s5 import run_campaign
 from engine import (
     ALL_197_CIRCLES,
     DIFFICULTIES,
+    MACHINE_ABATTEUSE,
     MACHINE_BULLDOZER,
     OUTCOME_TRIOMPHE_EVEIL,
     PEUPLE_MAMMIFERES,
@@ -254,6 +255,10 @@ def test_s3_double_horizon_courbe_et_drapeaux_sondes_p2_p4_p6() -> None:
     st.col_sombre = [False, False, False, False, False, True]
     for tid in cfg.active_tiles:
         st.tiles[tid].status = STATUS_EN_REPOUSSE
+    st.tiles["#01"].occupants = [0]
+    st.tiles["#03"].occupants = [1]
+    st.hands[0] -= 1
+    st.hands[1] -= 1
     st.rayons[0].parcel(2).arbres_debout = 0
     st.rayons[0].parcel(2).souches = 1
     run_step5a_accalmie(st, make_agent("B3_ATTENTIF", bot_seed=1))
@@ -270,26 +275,21 @@ def test_s3_double_horizon_courbe_et_drapeaux_sondes_p2_p4_p6() -> None:
         assert curve_strict[k] <= curve_rule[k]
     for k1, k2 in pairwise(keys):
         assert curve_strict[k1] >= curve_strict[k2]
+    assert set(dh["triomphe_by_turn_pct"].keys()) == {f"T{i}" for i in range(1, 7)}
+    assert "mean_exhausted_sanctuaries_per_game" in dh
 
-    # 2) Drapeau P2 : triomphe_family_rays_only
-    for flag, expected in ((False, None), (True, OUTCOME_TRIOMPHE_EVEIL)):
-        st_p2 = GameState(
-            GameConfig(
-                peuples=("M", "R", "H"),
-                difficulty="NORMAL",
-                triomphe_family_rays_only=flag,
-            )
-        )
-        for tid in st_p2.config.active_tiles:
-            if tid in ("#01", "#02", "#03", "#04"):
-                st_p2.tiles[tid].status = STATUS_EN_REPOUSSE
-        st_p2.tiles["#01"].status = STATUS_EN_REPOUSSE
-        # Mettre tous les Gardiens en Repousse et une percée sur le rayon HUMAINS (onirique)
-        for tid in st_p2.config.active_tiles:
-            if tid not in ("#21", "#22", "#23", "#24", "#25", "#26", "#27", "#28", "#29", "#30"):
-                st_p2.tiles[tid].status = STATUS_EN_REPOUSSE
-        st_p2.rayons[2].jetons_percee.append(machine_piece(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER))
-        assert check_triomphe_outcome(st_p2) == expected
+    # 2) Nouvelle règle canonique v1.0-rc5 : Veilleurs vs Percées (0 clause d'arbres par rayon)
+    st_p2 = GameState(GameConfig(peuples=("M", "R", "H"), difficulty="NORMAL"))
+    st_p2.tiles["#01"].status = STATUS_EN_REPOUSSE
+    st_p2.tiles["#02"].status = STATUS_EN_REPOUSSE
+    st_p2.tiles["#01"].occupants = [0]
+    st_p2.tiles["#02"].occupants = [1]
+    st_p2.hands[0] -= 1
+    st_p2.hands[1] -= 1
+    assert check_triomphe_outcome(st_p2) == OUTCOME_TRIOMPHE_EVEIL
+    st_p2.rayons[2].jetons_percee.append(machine_piece(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER))
+    st_p2.rayons[2].jetons_percee.append(machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE))
+    assert check_triomphe_outcome(st_p2) is None
 
     # 3) Drapeau P4 : forbid_infiltrer
     st_p4 = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL", forbid_infiltrer=True))
@@ -382,7 +382,7 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
     run_campaign("smoke", workers=1, output_path=out1)
     run_campaign("smoke", workers=2, output_path=out2)
 
-    assert out1.stat().st_size < 200_000
+    assert out1.stat().st_size < 220_000
     d1 = json.loads(out1.read_text(encoding="utf-8"))
     d2 = json.loads(out2.read_text(encoding="utf-8"))
 
@@ -402,24 +402,33 @@ def test_s5_smoke_determinisme_multi_workers_et_schema(tmp_path: Path) -> None:
         assert d1.get(sec), sec
     assert len(d1["portraits_30_tuiles"]) == 30
     assert len(d1["matrices_15_frontieres_2x2"]) == 15
-    assert d1["schema_version"] == "1.0-rc4-amont-duo-json-v1"
-    assert d1["baseline_double_horizon"]["B3_ATTENTIF"]["triomphe_rate_pct"]["mean"] == 0.0
+    assert d1["schema_version"] == "1.0-rc5-pre-v1-validation-json-v1"
+    for ag_k in ("B3_ATTENTIF", "B4_EXPERT"):
+        dh_ag = d1["baseline_double_horizon"][ag_k]
+        assert set(dh_ag["triomphe_by_turn_pct"].keys()) == {f"T{i}" for i in range(1, 7)}
+        for t_k in dh_ag["triomphe_by_turn_pct"]:
+            assert set(dh_ag["triomphe_by_turn_pct"][t_k].keys()) == {
+                "EVEIL",
+                "SOMMEIL",
+                "DOUBLE",
+                "TOTAL",
+            }
+        assert "mean_exhausted_sanctuaries_per_game" in dh_ag
+    assert "B4_EXPERT_by_peuple" in d1["equite_strates_et_peuples"]
+    assert len(d1["equite_strates_et_peuples"]["B4_EXPERT_by_peuple"]) == 6
     photo = d1["photographie_plateau_t1_t7"]
     for ag_k in ("B3_ATTENTIF", "B4_EXPERT"):
         ov = photo[ag_k]["overall"]
         assert set(ov.keys()) == {f"T{i}" for i in range(1, 8)}
         for t_k in ov:
             assert len(ov[t_k]) == 33
-    p2 = d1["sondes_arbitrage_p1_p6"]["P2_reference_ancien_triomphe_sous_duo"]
-    for arm in (
-        "B3_ALL_RAYS",
-        "B3_FAMILY_RAYS",
-        "SPRINTEUR_ALL_RAYS",
-        "SPRINTEUR_FAMILY_RAYS",
-    ):
+    p2 = d1["sondes_arbitrage_p1_p6"]["P2_eveil_sommeil_ablation"]
+    for arm in ("BOTH_ENABLED", "NO_TRIOMPHE_7T", "SPRINTEUR_BOTH"):
         assert arm in p2
         assert p2[arm]["n_games"] > 0
         assert set(p2[arm]["triomphe_by_turn_pct"].keys()) == {f"T{i}" for i in range(1, 7)}
+        assert "mean_exhausted_sanctuaries_per_game" in p2[arm]
+    assert p2["NO_TRIOMPHE_7T"]["triomphe_rate_pct"] == 0.0
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_machines_ok"] is True
     assert d1["s3_entonnoir_et_credit_contrefactuel"]["funnel_and_ledger"]["conservation_check_palets_ok"] is True
 

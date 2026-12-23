@@ -8,9 +8,9 @@ Le projet sépare et synchronise trois couches sur l'ensemble du jeu :
 - **Niveau 2 — Procédure physique & BGA :** ergonomie matérielle sur table, fenêtres simultanées et automatismes à zéro clic sur *Board Game Arena* (compteurs de gestes et d'arrêts BGA dans `engine/`, interface du Studio GitHub Pages).
 - **Niveau 3 — Formulation éditoriale :** Livret de règles humain et textes des 30 Grandes Cartes Joueur (`docs/sources_v9/` et textes du catalogue).
 
-> **État actif du Cœur par défaut (`GameConfig`) :**
-> - Le **Duo de construction** est activé par défaut (`build_wave2_only=True`, `build_end_of_turn=True`) : les tuiles `A_CONSTRUIRE` ne sont accessibles qu'en Vague 2 (hors `#23`) et s'achèvent en fin de tour après `5.A` aux Tours 1 à 6.
-> - Tout arrêt anticipé applique le **Décompte final avec Repousse** (`build_triomphe_result` délègue à `compute_final_scoring`) ; `disable_triomphe=False` reste le défaut sur `GameConfig`, tandis que `campaigns/runner_s5.py` force `disable_triomphe=True` sur la campagne amont 7 tours (hors sonde de référence `P2`).
+> **État actif du Cœur par défaut (`GameConfig` — `v1.0-rc5`) :**
+> - Le **Duo de construction** (`build_wave2_only=True`, `build_end_of_turn=True`) et l'**ordre automatique par numéro croissant** (`auto_order_same_player=True`) sont activés par défaut ; en fin de Tour 7, tout Enracinement de formalité utile s'exécute automatiquement à 0 pause BGA.
+> - Les deux fins anticipées actives aux Tours 1 à 6 (`disable_triomphe=False` sur `GameConfig` et dans `campaigns/runner_s5.py` avec `continue_after_triomphe=True`) sont *La Veillée des Racines* (Veilleurs sur sanctuaires `Gardien`/`Nid` `EN_REPOUSSE` à cartouche unique, hors Mini-Tuile du Tapir) et *Le Sommeil du Patron* (`patron_ray is not None` et Rêves devant la Nuit `> nb_percees`). Tout arrêt anticipé applique le **Décompte final avec Repousse** (`build_triomphe_result` délègue à `compute_final_scoring`).
 > - **Points d'entrée CRN (tirages couplés) :** condition d'arrêt dans `check_triomphe_outcome(state)` (`engine/regles.py`), catalogue/effets dans `contracts/tiles_v1_0_rc1.json` + `engine/core.py`, et exécution appariée via `simulate_game_sample` (`campaigns/metrics_s3.py`) — sans jamais introduire d'identifiant `#\d\d` dans `bots/`.
 
 ## 2. Règles strictes de gouvernance & de sobriété (Économie de jetons)

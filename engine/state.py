@@ -150,6 +150,7 @@ class GameConfig:
     disable_triomphe: bool = False
     build_wave2_only: bool = True
     build_end_of_turn: bool = True
+    auto_order_same_player: bool = True
 
     _active_tiles: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _active_tiles_set: frozenset[str] = field(init=False, repr=False, compare=False)
@@ -264,6 +265,9 @@ class GameConfig:
         object.__setattr__(self, "disable_triomphe", bool(self.disable_triomphe))
         object.__setattr__(self, "build_wave2_only", bool(self.build_wave2_only))
         object.__setattr__(self, "build_end_of_turn", bool(self.build_end_of_turn))
+        object.__setattr__(
+            self, "auto_order_same_player", bool(self.auto_order_same_player)
+        )
         object.__setattr__(self, "_active_tiles", act_tiles)
         object.__setattr__(self, "_active_tiles_set", act_tiles_set)
         object.__setattr__(self, "_universal_seats", univ_seats)
@@ -451,6 +455,7 @@ class TileState:
     lent_mini_to_seat: int | None = None
     lent_mini_in_hand: bool = False
     lent_mini_loc: tuple[Any, ...] | None = None
+    repousse_epuisee: bool = False
 
     def __post_init__(self) -> None:
         if self.occupants is None:
@@ -473,6 +478,7 @@ class TileState:
             lent_mini_to_seat=self.lent_mini_to_seat,
             lent_mini_in_hand=self.lent_mini_in_hand,
             lent_mini_loc=self.lent_mini_loc,
+            repousse_epuisee=self.repousse_epuisee,
         )
 
 
@@ -565,6 +571,7 @@ class GameMetrics:
     tile_first_invest_turn: dict[str, int] = field(default_factory=dict)
     tile_invest_pawns_total: dict[str, int] = field(default_factory=dict)
     turn_snapshots: list[tuple[float, ...]] = field(default_factory=list)
+    exhausted_sanctuaries: int = 0
     _last_seq_actor: int | None = None
 
     def total_machine_fates(self) -> int:
@@ -634,6 +641,7 @@ class GameMetrics:
             tile_first_invest_turn=dict(self.tile_first_invest_turn),
             tile_invest_pawns_total=dict(self.tile_invest_pawns_total),
             turn_snapshots=list(self.turn_snapshots),
+            exhausted_sanctuaries=self.exhausted_sanctuaries,
             _last_seq_actor=self._last_seq_actor,
         )
 
@@ -732,6 +740,7 @@ class TileObs:
     lent_mini_to_seat: int | None = None
     lent_mini_in_hand: bool = False
     lent_mini_loc: tuple[Any, ...] | None = None
+    repousse_epuisee: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -970,7 +979,9 @@ class GameState:
         ts = self.tiles[tile_id]
         td = CATALOG_30_TILES[tile_id]
         if ts.status == STATUS_EN_REPOUSSE:
-            return 0
+            if td.famille == FAMILLE_REVE or ts.repousse_epuisee:
+                return 0
+            return max(0, 1 - len(ts.occupants))
         if ts.status == STATUS_A_CONSTRUIRE:
             cap = 2
         elif td.famille == FAMILLE_NID:
@@ -1154,6 +1165,7 @@ class GameState:
                     lent_mini_to_seat=ts.lent_mini_to_seat,
                     lent_mini_in_hand=ts.lent_mini_in_hand,
                     lent_mini_loc=ts.lent_mini_loc,
+                    repousse_epuisee=ts.repousse_epuisee,
                 )
             )
         tiles_tup = tuple(tiles_list)
@@ -1438,6 +1450,7 @@ class GameState:
                     tiles[tid].lent_mini_to_seat,
                     tiles[tid].lent_mini_in_hand,
                     tiles[tid].lent_mini_loc,
+                    tiles[tid].repousse_epuisee,
                 )
                 for tid in self.config._active_tiles
             ),
@@ -1505,6 +1518,7 @@ class GameState:
                     self.tiles[tid].lent_mini_to_seat,
                     self.tiles[tid].lent_mini_in_hand,
                     self.tiles[tid].lent_mini_loc,
+                    self.tiles[tid].repousse_epuisee,
                 )
                 for tid in self.config.active_tiles
             ),
@@ -1784,6 +1798,10 @@ def audit_invariants(state: GameState) -> list[str]:
                     and isinstance(lloc[1], str)
                     and lloc[1] in tiles
                 ):
+                    if tiles[lloc[1]].status == STATUS_EN_REPOUSSE:
+                        errs.append(
+                            f"Mini-Tuile {tid} interdite sur tuile en Repousse {lloc[1]}"
+                        )
                     if l_seat not in tiles[lloc[1]].occupants:
                         errs.append(
                             f"Mini-Tuile {tid} absente de sa tuile {lloc}"
@@ -1796,6 +1814,11 @@ def audit_invariants(state: GameState) -> list[str]:
                 )
         elif ts.lent_mini_in_hand or ts.lent_mini_loc is not None:
             errs.append(f"lent_mini résiduel sans lent_mini_to_seat sur {tid}")
+
+        if ts.repousse_epuisee and (
+            st_tile != STATUS_EN_REPOUSSE or fam == FAMILLE_REVE
+        ):
+            errs.append(f"repousse_epuisee invalide sur {tid} (status={st_tile})")
 
         if fam == FAMILLE_REVE:
             if st_tile == STATUS_ACTIF:
@@ -1816,8 +1839,13 @@ def audit_invariants(state: GameState) -> list[str]:
         elif fam == FAMILLE_NID:
             if ts_tamb:
                 errs.append(f"Tambour interdit sur Nid {tid}")
-            if st_tile != STATUS_A_CONSTRUIRE and occ:
+            if st_tile == STATUS_ACTIF and occ:
                 errs.append(f"Occupants interdits sur Nid non à construire {tid}")
+            if st_tile == STATUS_EN_REPOUSSE:
+                if ts.repousse_epuisee and occ:
+                    errs.append(f"Occupants interdits sur Nid en Repousse épuisé {tid}")
+                elif len(occ) > 1:
+                    errs.append(f"Capacité de veille dépassée sur Nid {tid}")
             if st_tile == STATUS_ACTIF:
                 if ts.nid_pos is None:
                     errs.append(f"Nid actif {tid} sans nid_pos")
@@ -1832,8 +1860,13 @@ def audit_invariants(state: GameState) -> list[str]:
                 errs.append(f"Tambour interdit sur Gardien {tid}")
             if st_tile == STATUS_ACTIF and td.is_reflex_gardien and occ:
                 errs.append(f"Occupants interdits sur Gardien réflexe actif {tid}")
-            if st_tile == STATUS_EN_REPOUSSE and occ:
-                errs.append(f"Occupants interdits sur tuile en Repousse {tid}")
+            if st_tile == STATUS_EN_REPOUSSE:
+                if ts.repousse_epuisee and occ:
+                    errs.append(
+                        f"Occupants interdits sur Gardien en Repousse épuisé {tid}"
+                    )
+                elif len(occ) > 1:
+                    errs.append(f"Capacité de veille dépassée sur Gardien {tid}")
 
     # 3) Vérifications de conservation des Défenseurs, machines, PATRON, infiltrés et Jaguar/Boto
     exp_defs = 0 if cfg.no_defenders_mode else 2

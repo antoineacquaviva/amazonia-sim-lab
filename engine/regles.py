@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from engine.assises import PEUPLES_ANIMAUX, PEUPLES_ONIRIQUES
+from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.state import (
     OUTCOME_DECOMPTE_FINAL,
     OUTCOME_TRIOMPHE_DOUBLE,
@@ -49,35 +49,37 @@ def compute_recul_dest(ray: RayonState, from_rang: int) -> int:
 
 
 def check_triomphe_outcome(state: GameState) -> str | None:
-    """Vérifie la condition unique de victoire anticipée en fin de 5.A (Tours 1 à 6)."""
+    """Vérifie les deux fins anticipées en fin de 5.A (Tours 1 à 6) : Veillée & Sommeil."""
     if state.config.disable_triomphe or all(state.col_sombre):
         return None
-    if any(r.total_arbres() < 1 for r in state.rayons):
-        return None
     cfg = state.config
-    g_rep, r_rep, _n_rep = state.count_rooted_by_family()
-    nb_animaux = sum(1 for p in cfg.peuples if p in PEUPLES_ANIMAUX)
-    nb_oniriques = sum(1 for p in cfg.peuples if p in PEUPLES_ONIRIQUES)
-    if cfg.triomphe_family_rays_only:
-        animal_no_percee = all(
-            len(r.jetons_percee) == 0
-            for r in state.rayons
-            if r.peuple in PEUPLES_ANIMAUX
+    nb_percees = sum(len(r.jetons_percee) for r in state.rayons)
+    veilleurs_pawns = [
+        s
+        for tid, ts in state.tiles.items()
+        if ts.status == STATUS_EN_REPOUSSE
+        and CATALOG_30_TILES[tid].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+        for s in ts.occupants
+    ]
+    nb_veilleurs = len(veilleurs_pawns)
+    nb_joueurs_veilleurs = len(set(veilleurs_pawns))
+    eveil = (nb_joueurs_veilleurs > cfg.n_players // 2) and (nb_veilleurs > nb_percees)
+
+    nb_reves_devant_nuit = sum(
+        1
+        for tid, ts in state.tiles.items()
+        if CATALOG_30_TILES[tid].famille == FAMILLE_REVE
+        and (
+            ts.status == STATUS_EN_REPOUSSE
+            or (
+                ts.status == STATUS_ACTIF
+                and 1 <= ts.reve_col <= 6
+                and not state.col_sombre[ts.reve_col - 1]
+            )
         )
-        onirique_no_percee = all(
-            len(r.jetons_percee) == 0
-            for r in state.rayons
-            if r.peuple in PEUPLES_ONIRIQUES
-        )
-        eveil = (nb_animaux >= 1) and animal_no_percee and (g_rep >= nb_animaux + 1)
-        sommeil = (
-            (nb_oniriques >= 1) and onirique_no_percee and (r_rep >= nb_oniriques + 1)
-        )
-    else:
-        if any(len(r.jetons_percee) > 0 for r in state.rayons):
-            return None
-        eveil = (nb_animaux >= 1) and (g_rep >= nb_animaux + 1)
-        sommeil = (nb_oniriques >= 1) and (r_rep >= nb_oniriques + 1)
+    )
+    sommeil = (state.patron_ray is not None) and (nb_reves_devant_nuit > nb_percees)
+
     if eveil and sommeil:
         return OUTCOME_TRIOMPHE_DOUBLE
     if eveil:

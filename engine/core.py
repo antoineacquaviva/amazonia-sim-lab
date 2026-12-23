@@ -495,8 +495,14 @@ def list_legal_wave_actions(
             td = CATALOG_30_TILES[tid]
             if tid in own_set:
                 allowed = (
-                    not cfg.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE
-                ) or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
+                    (not cfg.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE)
+                    or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
+                    or (
+                        ts.status == STATUS_EN_REPOUSSE
+                        and not ts.repousse_epuisee
+                        and td.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+                    )
+                )
             else:
                 allowed = td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF
             if allowed and state.tile_free_places(tid) >= 1:
@@ -510,6 +516,7 @@ def list_legal_wave_actions(
                     actions.append(("TUILE", tid, True))
     else:
         # Domaine complet (Vague 2 ou sonde INTEGRAL des Oiseaux en Vague 1)
+        own_set_full = set(cfg.own_frontier_tiles(seat)) if wave == 1 else set()
         for r_seat in cfg.universal_seats:
             ray = state.rayons[r_seat]
             if ray.est_rase:
@@ -519,12 +526,18 @@ def list_legal_wave_actions(
                     actions.append(("FORET", r_seat, p.rang, False))
                     if peuple == PEUPLE_MAMMIFERES and state.duel_en_reserve:
                         actions.append(("FORET", r_seat, p.rang, True))
-        # Toute tuile éligible (A_CONSTRUIRE, Gardien volontaire ACTIF éligible, Rêve ACTIF)
+        # Toute tuile éligible (A_CONSTRUIRE, Gardien volontaire ACTIF éligible, Rêve ACTIF, sanctuaire Repousse)
         for tid in cfg.active_tiles:
             if (
                 wave == 1
                 and cfg.build_wave2_only
                 and state.tiles[tid].status == STATUS_A_CONSTRUIRE
+            ):
+                continue
+            if (
+                wave == 1
+                and state.tiles[tid].status == STATUS_EN_REPOUSSE
+                and tid not in own_set_full
             ):
                 continue
             if state.is_tile_eligible_for_defender(tid):
@@ -821,6 +834,7 @@ def _build_obs_after_own_act1(
             new_tamb = False
             used_tamb = True
 
+    tile_by_id = {to.tile_id: to for to in obs.tiles}
     filtered: list[Action] = []
     for a in legal_w1:
         if a[0] == "PASSER":
@@ -832,6 +846,8 @@ def _build_obs_after_own_act1(
         elif a[0] == "TUILE":
             tid_a = str(a[1])
             with_tamb_a = bool(a[2])
+            if tile_by_id[tid_a].status == STATUS_EN_REPOUSSE:
+                continue
             if used_tamb and with_tamb_a:
                 continue
             if used_tid is not None and tid_a == used_tid:
@@ -916,7 +932,19 @@ def run_step2_pose_et_revelation(
     if lent_info is not None and extra_mini_sub is None:
         # Cas limite : le détenteur de la Mini-Tuile n'avait aucun vrai Défenseur en main
         tid_l, l_seat = lent_info
-        legal_extra_only = list_legal_wave_actions(state, l_seat, wave=1)
+        raw_extra = list_legal_wave_actions(state, l_seat, wave=1)
+        filtered_extra = tuple(
+            a
+            for a in raw_extra
+            if a[0] != "PASSER"
+            and not (
+                a[0] == "TUILE"
+                and state.tiles[str(a[1])].status == STATUS_EN_REPOUSSE
+            )
+        )
+        legal_extra_only: tuple[Action, ...] = (
+            filtered_extra if filtered_extra else (("PASSER",),)
+        )
         if len(legal_extra_only) >= 2:
             w1_has_choice = True
         act_extra = agent.choose_wave_action(
@@ -1896,6 +1924,62 @@ def _capture_turn_snapshot(state: GameState, defs_before_5a: int) -> tuple[float
     )
 
 
+def _auto_enraciner_end_of_tour7(state: GameState) -> None:
+    """Enracinement automatique de formalité en fin de Tour 7 (0 pause BGA)."""
+    cfg = state.config
+    while state.total_souches() > compute_final_scoring(state).symboles:
+        did_any = False
+        for seat in cfg.universal_seats:
+            if state.total_souches() <= compute_final_scoring(state).symboles:
+                return
+            peuple = cfg.peuples[seat]
+            for tid in cfg.active_tiles:
+                td = CATALOG_30_TILES[tid]
+                if td.gouverneur != peuple or td.famille == FAMILLE_REVE:
+                    continue
+                ts = state.tiles[tid]
+                if (
+                    ts.status != STATUS_ACTIF
+                    or ts.in_bag
+                    or ts.lent_mini_to_seat is not None
+                ):
+                    continue
+                enr_act: Action | None = None
+                if seat in ts.occupants:
+                    enr_act = ("ENRACINER", tid, "TUILE", 0, 0)
+                else:
+                    f0, f1 = cfg.tile_frontier_seats(tid)
+                    for rs in sorted(
+                        (f0, f1), key=lambda x: UNIVERSAL_RANK[cfg.peuples[x]]
+                    ):
+                        for p in state.rayons[rs].parcelles:
+                            if p.est_boisee and seat in p.defenseurs:
+                                mini_here = (
+                                    1
+                                    if any(
+                                        t.status == STATUS_ACTIF
+                                        and t.lent_mini_to_seat == seat
+                                        and not t.lent_mini_in_hand
+                                        and t.lent_mini_loc == ("FORET", rs, p.rang)
+                                        for t in state.tiles.values()
+                                    )
+                                    else 0
+                                )
+                                if p.defenseurs.count(seat) > mini_here:
+                                    enr_act = ("ENRACINER", tid, "FORET", rs, p.rang)
+                                    break
+                        if enr_act is not None:
+                            break
+                if enr_act is not None:
+                    apply_accalmie_action(state, seat, enr_act)
+                    state.add_phys_op(4, 1)
+                    did_any = True
+                    if state.total_souches() <= compute_final_scoring(state).symboles:
+                        return
+        if not did_any:
+            return
+
+
 def run_step5a_accalmie(
     state: GameState,
     agent: Agent,
@@ -1936,6 +2020,8 @@ def run_step5a_accalmie(
 
     if had_choice:
         state.add_bga_simul_pause(4, 1)
+    if all(state.col_sombre):
+        _auto_enraciner_end_of_tour7(state)
     state.concertation_cursor = None
     _assert_invariants(state, invariant_hook, "5A")
     tri_res = _finalize_5a_triomphe(state)
@@ -2001,10 +2087,19 @@ def run_step5b_menage_ou_decompte(
         if ts.status == STATUS_ACTIF and ts.vigil_pawn and len(ts.occupants) == 1:
             vigil_tiles.append(ts)
             continue
-        for owner in ts.occupants:
-            _return_pawn_from_loc(state, owner, ("TUILE", tid))
-            state.add_phys_op(4, 1)
-        ts.occupants.clear()
+        if ts.status == STATUS_EN_REPOUSSE and ts.occupants:
+            for owner in ts.occupants:
+                _return_pawn_from_loc(state, owner, ("TUILE", tid))
+                state.add_phys_op(4, 1)
+            ts.occupants.clear()
+            ts.repousse_epuisee = True
+            if not state._fast_sim and state.config.track_metrics:
+                state.metrics.exhausted_sanctuaries += 1
+        else:
+            for owner in ts.occupants:
+                _return_pawn_from_loc(state, owner, ("TUILE", tid))
+                state.add_phys_op(4, 1)
+            ts.occupants.clear()
         ts.vigil_pawn = False
         if ts.tambour:
             ts.tambour = False
@@ -2133,6 +2228,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
             lent_mini_to_seat=to.lent_mini_to_seat,
             lent_mini_in_hand=to.lent_mini_in_hand,
             lent_mini_loc=to.lent_mini_loc,
+            repousse_epuisee=to.repousse_epuisee,
         )
     st.tiles = tiles
 
@@ -2997,11 +3093,11 @@ def _advance_stepper(
                     phase="3_GOV", idx=cur.idx + 1
                 )
                 continue
-            if len(ready) == 1:
+            if len(ready) == 1 or cfg.auto_order_same_player:
                 state.concertation_cursor = ConcertationCursor(
                     phase="BUILD_TILE",
                     idx=cur.idx,
-                    pending_tiles=(),
+                    pending_tiles=tuple(ready[1:]),
                     active_tile=ready[0],
                     sub_step=0,
                     return_phase="3_GOV",
@@ -3198,7 +3294,7 @@ def _advance_stepper(
             if not ready_r:
                 state.concertation_cursor = ConcertationCursor(phase="4A3_GOV", idx=0)
                 continue
-            if len(ready_r) == 1:
+            if len(ready_r) == 1 or cfg.auto_order_same_player:
                 state.concertation_cursor = ConcertationCursor(
                     phase="4A2_TILE",
                     active_tile=ready_r[0],
@@ -3323,12 +3419,12 @@ def _advance_stepper(
                     phase="4A3_GOV", idx=cur.idx + 1
                 )
                 continue
-            if len(ready_g) == 1:
+            if len(ready_g) == 1 or cfg.auto_order_same_player:
                 state.concertation_cursor = ConcertationCursor(
                     phase="4A3_TILE",
                     idx=cur.idx,
                     active_tile=ready_g[0],
-                    pending_tiles=(),
+                    pending_tiles=tuple(ready_g[1:]),
                     sub_step=0,
                 )
                 continue
@@ -3731,7 +3827,7 @@ def _advance_stepper(
             if not ready_n:
                 state.concertation_cursor = ConcertationCursor(phase="4A_DONE")
                 continue
-            if len(ready_n) == 1:
+            if len(ready_n) == 1 or cfg.auto_order_same_player:
                 state.concertation_cursor = ConcertationCursor(
                     phase="4A4_ECLOSION",
                     active_tile=ready_n[0],
@@ -3886,11 +3982,11 @@ def _advance_stepper(
                     phase="5B_BUILD_GOV", idx=cur.idx + 1
                 )
                 continue
-            if len(ready) == 1:
+            if len(ready) == 1 or cfg.auto_order_same_player:
                 state.concertation_cursor = ConcertationCursor(
                     phase="BUILD_TILE",
                     idx=cur.idx,
-                    pending_tiles=(),
+                    pending_tiles=tuple(ready[1:]),
                     active_tile=ready[0],
                     sub_step=0,
                     return_phase="5B_BUILD_GOV",

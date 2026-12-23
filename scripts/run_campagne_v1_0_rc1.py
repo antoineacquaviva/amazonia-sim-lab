@@ -29,9 +29,9 @@ def main(argv: list[str] | None = None) -> int:
     out_path = args.output
     if out_path is None:
         if mode == "smoke":
-            out_path = ROOT / ".tmp_runs" / "s5_smoke" / "digest_v1_0_rc4_amont_duo_smoke.json"
+            out_path = ROOT / ".tmp_runs" / "s5_smoke" / "digest_v1_0_rc5_pre_v1_smoke.json"
         else:
-            out_path = ROOT / "data" / "digests" / f"digest_v1_0_rc4_amont_duo_{mode}.json"
+            out_path = ROOT / "data" / "digests" / f"digest_v1_0_rc5_pre_v1_{mode}.json"
 
     payload = run_campaign(mode, workers=args.workers, output_path=out_path)
     tr = payload["traceability"]

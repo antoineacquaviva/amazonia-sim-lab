@@ -120,6 +120,11 @@ def test_s2_02_double_horizon_compteurs_bga_gestes_et_supports_neutres() -> None
         st.col_sombre = [False, False, False, False, False, True]
         for tid in cfg.active_tiles:
             st.tiles[tid].status = STATUS_EN_REPOUSSE
+        # 2 Veilleurs distincts (quorum 3J = 2) sur sanctuaires EN_REPOUSSE -> TRIOMPHE_EVEIL
+        st.tiles["#01"].occupants = [0]
+        st.tiles["#03"].occupants = [1]
+        st.hands[0] -= 1
+        st.hands[1] -= 1
         sc = GameScenario.generate(99100)
         # Lancer juste 5.A puis poursuivre si cont=True
         r5a = run_step5a_accalmie(st, _SilentPassAgent())
@@ -291,6 +296,7 @@ def test_s2_02_double_horizon_compteurs_bga_gestes_et_supports_neutres() -> None
         for tid in cfg_h.active_tiles:
             if tid != "#04":
                 st_h.tiles[tid].status = STATUS_EN_REPOUSSE
+                st_h.tiles[tid].repousse_epuisee = True
         st_h.rayons[0].abatteuse.pos = 4
         st_h.rayons[0].abatteuse.anneaux = 0
         st_h.patron_ray = 0
@@ -719,21 +725,39 @@ def test_s2_07_quatre_tests_de_competence_a_solution_connue() -> None:
         )
         assert act_k == ("PASSER",), (kind, act_k)
 
-    # Triomphe immédiat (seuil Famille + 1 = 4 sur ("M", "R", "O"))
+    # Ouverture du 2e sanctuaire de Veille (quorum 3J = 2) au Tour 6 quand #01 est disponible et #05 épuisé
     st_tri = st_keep.clone()
+    st_tri.tour = 6
+    st_tri.col_sombre = [True, True, True, True, True, False]
     for tid in st_tri.config.active_tiles:
-        if tid in ("#01", "#03", "#05"):
+        if tid == "#01":
             st_tri.tiles[tid].status = STATUS_EN_REPOUSSE
-        elif tid in ("#04", "#06"):
+            st_tri.tiles[tid].repousse_epuisee = False
+            st_tri.tiles[tid].occupants = []
+        elif tid == "#05":
+            st_tri.tiles[tid].status = STATUS_EN_REPOUSSE
+            st_tri.tiles[tid].repousse_epuisee = True
+        elif tid in ("#02", "#04", "#06"):
             st_tri.tiles[tid].status = STATUS_A_CONSTRUIRE
-    st_tri.tiles["#02"].status = STATUS_ACTIF
+    st_tri.tiles["#03"].status = STATUS_ACTIF
+    st_tri.rayons[0].parcel(1).arbres_debout = 0
+    st_tri.rayons[0].parcel(1).souches = 2
     st_tri.rayons[0].parcel(2).defenseurs = [0]
     leg_tri = list_accalmie_actions(st_tri, 0)
     for kind in ("B3_ATTENTIF", "B4_EXPERT"):
         act_t = make_agent(kind, bot_seed=1).choose_accalmie_action(
             st_tri.make_observation(0), leg_tri
         )
-        assert act_t[0] == "ENRACINER" and act_t[1] == "#02", (kind, act_t)
+        assert act_t[0] == "ENRACINER" and act_t[1] == "#03", (kind, act_t)
+    st_sp = st_tri.clone()
+    st_sp.tour = 3
+    st_sp.col_sombre = [True, True, False, False, False, False]
+    st_sp.rayons[0].parcel(1).arbres_debout = 2
+    st_sp.rayons[0].parcel(1).souches = 0
+    act_sp = make_agent("STYLE_SPRINTEUR", bot_seed=1).choose_accalmie_action(
+        st_sp.make_observation(0), list_accalmie_actions(st_sp, 0)
+    )
+    assert act_sp[0] == "ENRACINER" and act_sp[1] == "#03", act_sp
 
     # Conversion d'une Souche au Tour 7
     st_t7 = st_keep.clone()
@@ -750,7 +774,7 @@ def test_s2_07_quatre_tests_de_competence_a_solution_connue() -> None:
         )
         assert act_7[0] == "ENRACINER" and act_7[1] == "#02", (kind, act_7)
 
-    # 3) Combo de Concertation : SearchReferenceAgent trouve en faisceau 4.A -> 4.B -> 5.A empêchant une Percée pour Triomphe
+    # 3) Combo de Concertation : SearchReferenceAgent étouffe M Abatteuse via Harpie #04 pour préserver la Veillée
     st_cb = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL"))
     st_cb.tour = 3
     st_cb.etape = "4A_ENGAGEMENT"
@@ -760,6 +784,12 @@ def test_s2_07_quatre_tests_de_competence_a_solution_connue() -> None:
             st_cb.tiles[tid].status = STATUS_EN_REPOUSSE
         elif tid in ("#05", "#06"):
             st_cb.tiles[tid].status = STATUS_A_CONSTRUIRE
+    st_cb.tiles["#01"].occupants = [0]
+    st_cb.tiles["#03"].occupants = [1]
+    st_cb.hands[0] -= 1
+    st_cb.hands[1] -= 1
+    st_cb.rayons[1].jetons_percee.append(machine_piece(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER))
+    st_cb.bag.remove(machine_piece(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER))
     st_cb.tiles["#04"].status = STATUS_ACTIF
     st_cb.tiles["#04"].occupants = [2]
     st_cb.hands[2] = 1
@@ -784,9 +814,8 @@ def test_s2_07_quatre_tests_de_competence_a_solution_connue() -> None:
         else:
             ch = ag_exp.choose_accalmie_action(obs_d, dec.choices)
         dec = apply_concertation_choice(st_sim, ch)
-    # Doit avoir étouffé M Abatteuse (frontière de #04), évité la percée, et enraciné #04 pour Triomphe !
+    # Doit avoir étouffé M Abatteuse (frontière de #04), évité la 2e percée, et validé TRIOMPHE_EVEIL (2 > 1) !
     assert len(st_sim.rayons[0].jetons_percee) == 0
-    assert st_sim.tiles["#04"].status == STATUS_EN_REPOUSSE
     assert check_triomphe_outcome(st_sim) == OUTCOME_TRIOMPHE_EVEIL
 
     # 4) Coopération Tambour : allié partner_reasoning >= 1 évite d'évincer le Tambour des Humains

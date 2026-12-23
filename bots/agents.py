@@ -40,6 +40,7 @@ from engine.rng import (
 from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
+    STATUS_EN_REPOUSSE,
     GameState,
     PlayerObservation,
     RayonObs,
@@ -262,6 +263,61 @@ def compute_wave2_confirm_assignments(
     for _tid, s_open in solo_openers:
         if s_open not in assigned and s_open not in locked_set:
             assigned[s_open] = None
+
+    # Veillée des Racines (v1.0-rc5) : vérifier le quorum de joueurs distincts en passe 1 de V2
+    quorum = obs.config.n_players // 2 + 1
+    w1_vigil_seats: set[int] = {
+        occ_s
+        for to_v in obs.tiles
+        if to_v.status == STATUS_EN_REPOUSSE
+        and not to_v.repousse_epuisee
+        and CATALOG_30_TILES[to_v.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+        for occ_s in to_v.occupants
+    }
+    by_vigil_tid: dict[str, list[int]] = {}
+    for s_t, t_act in obs.tentative_wave2:
+        if t_act and t_act[0] == "TUILE":
+            tid_t = str(t_act[1])
+            to_t = tile_map.get(tid_t)
+            if (
+                to_t is not None
+                and to_t.status == STATUS_EN_REPOUSSE
+                and not to_t.repousse_epuisee
+                and not to_t.occupants
+                and CATALOG_30_TILES[tid_t].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            ):
+                by_vigil_tid.setdefault(tid_t, []).append(s_t)
+
+    if by_vigil_tid:
+        vigil_winners: list[tuple[str, int]] = []
+        vigil_losers: list[int] = []
+        for tid_v in sorted(by_vigil_tid.keys()):
+            td_v = CATALOG_30_TILES[tid_v]
+            ordered_v = sorted(
+                by_vigil_tid[tid_v],
+                key=lambda s: (
+                    0
+                    if peuples[s] == td_v.gouverneur
+                    else (1 if peuples[s] == td_v.voisin else 2),
+                    UNIVERSAL_RANK[peuples[s]],
+                ),
+            )
+            vigil_winners.append((tid_v, ordered_v[0]))
+            vigil_losers.extend(ordered_v[1:])
+        distinct_after = w1_vigil_seats | {sw for _, sw in vigil_winners}
+        if len(distinct_after) < quorum:
+            for _tid_v, sw in vigil_winners:
+                if sw not in locked_set:
+                    assigned[sw] = None
+            for sl in vigil_losers:
+                if sl not in locked_set:
+                    assigned[sl] = None
+        else:
+            for tid_v, sw in vigil_winners:
+                assigned[sw] = tid_v
+            for sl in vigil_losers:
+                if sl not in locked_set:
+                    assigned[sl] = None
     return assigned
 
 
@@ -729,6 +785,8 @@ class HeuristicParameterizedAgent:
                 val = 0.8
             elif self.horizon >= 1 and obs.tour <= 6:
                 val = 0.55 if td.bag_piece is not None else 0.4
+        elif td.is_voluntary_gardien and to.status == STATUS_A_CONSTRUIRE:
+            val = 0.8 if obs.tour <= 5 else (0.3 if obs.tour == 6 else 0.0)
         elif td.famille == FAMILLE_NID:
             # Sonde générique : valeur de pouvoir spécial si non neutralisé
             val = 0.9 if obs.tour <= 5 else 0.35
@@ -889,7 +947,9 @@ class HeuristicParameterizedAgent:
             else:
                 life_f = min(1.0, float(eff_turns) / 5.0)
                 spec = 0.0 if to.is_neutralized else self._probe_tile_special_value(obs, tid)
-                if len(to.occupants) == 1:
+                if len(to.occupants) == 1 or (
+                    with_tamb and td.famille == FAMILLE_REVE and to.free_places == 2
+                ):
                     score = (
                         20.0
                         + 30.0 * hor_f * (0.35 + 0.65 * life_f)
@@ -909,22 +969,37 @@ class HeuristicParameterizedAgent:
                             for s_i, h_i in enumerate(obs.hands)
                             if s_i != obs.observer_seat and h_i >= 1
                         )
-                        if with_tamb:
-                            score += 14.0
-                        elif not obs.config.wave2_confirm_pass or n_other_w2 == 0:
+                        if not obs.config.wave2_confirm_pass or n_other_w2 == 0:
                             score -= 25.0
                         elif obs.config.build_wave2_only:
                             score += 4.5
                 if self.sprint_mode and not obs.config.disable_triomphe:
-                    score += 22.0 if td.famille in (FAMILLE_GARDIEN, FAMILLE_REVE) else 6.0
+                    quorum_sp = obs.config.n_players // 2 + 1
+                    sanc_sp = sum(
+                        1
+                        for tv in obs.tiles
+                        if tv.status == STATUS_EN_REPOUSSE
+                        and not tv.repousse_epuisee
+                        and CATALOG_30_TILES[tv.tile_id].famille
+                        in (FAMILLE_GARDIEN, FAMILLE_NID)
+                    )
+                    if td.famille in (FAMILLE_GARDIEN, FAMILLE_NID):
+                        score += 24.0 if sanc_sp < quorum_sp + 1 else 10.0
+                    else:
+                        score += 26.0 if obs.patron_ray is not None else 20.0
                 if self.jardinier_bonus > 0.0 and td.famille == FAMILLE_NID:
                     score += self.jardinier_bonus
                 if self.sabotage_bonus > 0.0 and td.bag_piece is not None:
                     score += self.sabotage_bonus
-                if self.partner_reasoning >= 1 and wave == 2 and len(to.occupants) == 1:
+                if self.partner_reasoning >= 1 and wave == 2 and (
+                    len(to.occupants) == 1
+                    or (with_tamb and td.famille == FAMILLE_REVE and to.free_places == 2)
+                ):
                     score += 6.0
                 if has_tent:
-                    if len(to.occupants) == 1:
+                    if len(to.occupants) == 1 or (
+                        with_tamb and td.famille == FAMILLE_REVE and to.free_places == 2
+                    ):
                         if len(ally_on_tile) == 0:
                             score += 18.0
                     elif len(to.occupants) == 0:
@@ -938,6 +1013,88 @@ class HeuristicParameterizedAgent:
                             score += 48.0
                         else:
                             score -= 35.0
+        elif (
+            to.status == STATUS_EN_REPOUSSE
+            and td.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            and not to.repousse_epuisee
+        ):
+            if (
+                obs.config.disable_triomphe
+                or obs.post_triomphe
+                or obs.tour >= 7
+                or all(obs.col_sombre)
+                or self.objective == ObjectiveMode.CONSERVATION_PURE
+            ):
+                return -70.0
+            quorum = obs.config.n_players // 2 + 1
+            total_sanc = sum(
+                1
+                for tv in obs.tiles
+                if tv.status == STATUS_EN_REPOUSSE
+                and not tv.repousse_epuisee
+                and CATALOG_30_TILES[tv.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            )
+            if total_sanc < quorum:
+                return -65.0
+            w1_vigil_seats = {
+                occ_s
+                for tv in obs.tiles
+                if tv.status == STATUS_EN_REPOUSSE
+                and not tv.repousse_epuisee
+                and CATALOG_30_TILES[tv.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+                for occ_s in tv.occupants
+            }
+            if obs.observer_seat in w1_vigil_seats and total_sanc <= quorum:
+                return -65.0
+            avail_other_seats = {
+                s_i
+                for s_i, h_i in enumerate(obs.hands)
+                if s_i != obs.observer_seat and h_i >= 1 and s_i not in w1_vigil_seats
+            }
+            max_distinct = len(w1_vigil_seats | {obs.observer_seat} | avail_other_seats)
+            if max_distinct < quorum:
+                return -65.0
+            if has_tent:
+                assignments = (
+                    confirm_assignments
+                    if confirm_assignments is not None
+                    else compute_wave2_confirm_assignments(obs)
+                )
+                my_target = assignments.get(obs.observer_seat, "")
+                if my_target == tid:
+                    score = 72.0 if self.sprint_mode else 58.0
+                else:
+                    return -75.0
+            else:
+                # Estimer les percées probables (menaces visibles non couvertes + résiduel léger)
+                uncov_vis = sum(
+                    1 for sv, _rg, gp in ray_threats if sv > 0.0 and gp > 0
+                )
+                n_secret = sum(
+                    1
+                    for sd in obs.seat_draws
+                    if sd.seat != obs.observer_seat
+                    and not sd.is_public
+                    and sd.has_secret_draw
+                )
+                percees_att = uncov_vis + (1 if n_secret >= 3 else 0)
+                max_veilleurs = min(total_sanc, max_distinct)
+                if wave == 1 and not self.sprint_mode:
+                    score = -35.0
+                elif max_veilleurs <= percees_att and not self.sprint_mode:
+                    score = -40.0
+                else:
+                    margin_v = max_veilleurs - percees_att
+                    base_v = 26.0 + 8.0 * float(max(0, margin_v))
+                    if self.sprint_mode or self.objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE:
+                        base_v += 28.0
+                    elif wave == 2:
+                        base_v += 10.0
+                    if obs.observer_peuple == td.gouverneur:
+                        base_v += 3.0
+                    elif obs.observer_peuple == td.voisin:
+                        base_v += 1.5
+                    score = base_v
         elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
             # Mécanique commune de Rêve (veille frontière col..6 + Glissement) même si neutralisé
             occ_n = len(to.occupants) + (1 if to.tambour else 0)
@@ -979,7 +1136,10 @@ class HeuristicParameterizedAgent:
             if self.etouffeur_bonus > 0.0:
                 score += self.etouffeur_bonus
             if self.sprint_mode:
-                score += 14.0
+                on_light = (
+                    1 <= to.reve_col <= 6 and not obs.col_sombre[to.reve_col - 1]
+                )
+                score += 18.0 if (obs.patron_ray is not None and on_light) else 12.0
         elif td.famille == FAMILLE_GARDIEN and to.status == STATUS_ACTIF:
             if to.is_neutralized:
                 # Support neutre : aucun pouvoir spécial en 4.A.3 -> ne pas y gaspiller de Défenseur
@@ -1006,7 +1166,8 @@ class HeuristicParameterizedAgent:
 
             my_prio = _prio(obs.observer_seat)
             higher_prio = sum(1 for a_s, _ in ally_on_tile if _prio(a_s) < my_prio)
-            if len(to.occupants) + higher_prio >= 2:
+            cap_t = 1 if to.status == STATUS_EN_REPOUSSE else 2
+            if len(to.occupants) + higher_prio >= cap_t:
                 score -= 45.0
             if (
                 td.famille == FAMILLE_REVE
@@ -1052,6 +1213,8 @@ class HeuristicParameterizedAgent:
             tid = str(chosen_action[1])
             with_tamb = bool(chosen_action[2])
             to = obs.tile(tid)
+            if to.status == STATUS_EN_REPOUSSE:
+                return False
             td = CATALOG_30_TILES[tid]
             if (
                 to.status == STATUS_A_CONSTRUIRE
@@ -1448,7 +1611,16 @@ class HeuristicParameterizedAgent:
                     # En Tour 7, seul le gain réel de conversion compte (evaluate_state exact)
                     pass
                 elif self.sprint_mode and not obs.config.disable_triomphe:
-                    v += 12.0
+                    quorum_sp = obs.config.n_players // 2 + 1
+                    sanc_sp = sum(
+                        1
+                        for tv in obs.tiles
+                        if tv.status == STATUS_EN_REPOUSSE
+                        and not tv.repousse_epuisee
+                        and CATALOG_30_TILES[tv.tile_id].famille
+                        in (FAMILLE_GARDIEN, FAMILLE_NID)
+                    )
+                    v += 18.0 if sanc_sp < quorum_sp + 1 else 6.0
                 elif to.is_neutralized:
                     # Support neutre : aucun pouvoir actif perdu -> enraciner dès que possible
                     v += 2.5

@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
-from engine.assises import PEUPLES_ANIMAUX, PEUPLES_ONIRIQUES
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.regles import check_triomphe_outcome, compute_final_scoring
 from engine.state import (
@@ -58,6 +57,8 @@ class ValueWeights:
     active_backed_souche_weight: float = 0.65
     early_souche_buffer_weight: float = 0.45
     residual_souche_weight: float = 0.12
+    sanctuary_ready_bonus: float = 0.55
+    reve_ahead_of_night_bonus: float = 0.45
 
 
 DEFAULT_WEIGHTS: ValueWeights = ValueWeights()
@@ -114,6 +115,12 @@ def evaluate_state(
 
     rem_f = max(0.0, (7.0 - float(state.tour)) / 6.0)
     combat_f = 0.0 if (state.tour >= 7 and post_combat) else (0.35 + 0.65 * rem_f)
+    assauts_restants = max(0, (7 - state.tour) if post_combat else (8 - state.tour))
+    reve_cols_occ = {
+        ts.reve_col
+        for ts in state.tiles.values()
+        if ts.status == STATUS_ACTIF and ts.reve_col > 0
+    }
 
     if triomphe_now is not None and objective != ObjectiveMode.CONSERVATION_PURE:
         base_trees = float(final_res.score_final)
@@ -132,11 +139,23 @@ def evaluate_state(
     if rem_f > 0.0:
         rem_souches = max(0, final_res.souches - final_res.conversions_effectives)
         if rem_souches > 0:
-            active_syms = sum(
-                (2 if CATALOG_30_TILES[tid].famille == FAMILLE_NID else 1)
-                for tid in cfg.active_tiles
-                if state.tiles[tid].status == STATUS_ACTIF
-            )
+            active_syms = 0
+            for tid in cfg.active_tiles:
+                ts_a = state.tiles[tid]
+                if ts_a.status != STATUS_ACTIF:
+                    continue
+                fam_a = CATALOG_30_TILES[tid].famille
+                if fam_a == FAMILLE_NID:
+                    active_syms += 2
+                elif fam_a == FAMILLE_REVE and ts_a.reve_col > 0:
+                    dist_s = (
+                        sum(1 for c in range(1, ts_a.reve_col) if c not in reve_cols_occ)
+                        + 1
+                    )
+                    if dist_s <= 2 * assauts_restants:
+                        active_syms += 1
+                else:
+                    active_syms += 1
             backed = min(rem_souches, active_syms)
             early_cap = round(float(cfg.n_players) * rem_f)
             early_unbacked = min(rem_souches - backed, early_cap)
@@ -154,13 +173,11 @@ def evaluate_state(
     # Sécurité des rayons, machines, pièges, insectes et parcelles couvertes
     # Somme dans l'ordre universel des Peuples (invariance IEEE 754 rotation/miroir)
     total_percees = 0
-    all_have_tree = True
     for rs in cfg.universal_seats:
         r = state.rayons[rs]
         ta = r.total_arbres()
         if ta == 0:
             val -= weights.zero_tree_ray_penalty
-            all_have_tree = False
         elif ta == 1:
             val -= weights.single_tree_ray_penalty
         else:
@@ -208,8 +225,11 @@ def evaluate_state(
         if n_inf > 0:
             val += weights.infiltre_in_bag * float(n_inf) * rem_f
 
-    # Tuiles (0 code par carte : uniquement famille, statut, in_bag, is_neutralized, reve_col, vigil/lent_mini)
-    g_rep = r_rep = n_rep = 0
+    # Tuiles (0 code par carte : uniquement famille, statut, in_bag, is_neutralized, reve_col, repousse_epuisee)
+    sanctuaires_dispo = 0
+    veilleurs_seats: list[int] = []
+    reves_devant_nuit = 0
+    clock_open = (not cfg.disable_triomphe) and (state.tour <= 6) and (not all(state.col_sombre))
     for tid in cfg.active_tiles:
         ts = state.tiles[tid]
         td = CATALOG_30_TILES[tid]
@@ -225,7 +245,15 @@ def evaluate_state(
             if (ts.vigil_pawn or ts.lent_mini_in_hand) and rem_f > 0.0:
                 val += weights.vigil_extra_pawn_bonus * (0.45 + 0.55 * rem_f)
             if fam == FAMILLE_REVE and ts.reve_col > 0:
-                val += weights.reve_progress * float(7 - ts.reve_col) * combat_f
+                rc = ts.reve_col
+                dist_s = sum(1 for c in range(1, rc) if c not in reve_cols_occ) + 1
+                if dist_s <= 2 * assauts_restants:
+                    val += weights.reve_progress * float(7 - rc) * combat_f
+                if clock_open and 1 <= rc <= 6 and not state.col_sombre[rc - 1]:
+                    reves_devant_nuit += 1
+                    val += weights.reve_ahead_of_night_bonus * (
+                        1.0 if state.patron_ray is not None else 0.35
+                    )
                 if not is_neut:
                     val += weights.active_reve_bonus * rem_f
             elif fam == FAMILLE_GARDIEN:
@@ -238,16 +266,20 @@ def evaluate_state(
                 )
         elif ts.status == STATUS_EN_REPOUSSE:
             if fam == FAMILLE_GARDIEN:
-                g_rep += 1
                 val += weights.rooted_gardien_bonus
+                if not ts.repousse_epuisee:
+                    sanctuaires_dispo += 1
+                    veilleurs_seats.extend(ts.occupants)
             elif fam == FAMILLE_REVE:
-                r_rep += 1
                 val += weights.rooted_reve_bonus
+                reves_devant_nuit += 1
             elif fam == FAMILLE_NID:
-                n_rep += 1
                 val += weights.rooted_nid_bonus
+                if not ts.repousse_epuisee:
+                    sanctuaires_dispo += 1
+                    veilleurs_seats.extend(ts.occupants)
 
-    # Proximité de Triomphe par famille selon ObjectiveMode (Tours 1 à 6 uniquement)
+    # Proximité des deux fins anticipées (La Veillée des Racines & Le Sommeil du Patron)
     tri_mult = (
         0.0
         if cfg.disable_triomphe
@@ -259,20 +291,37 @@ def evaluate_state(
         }[objective]
     )
 
-    if (
-        tri_mult > 0.0
-        and all_have_tree
-        and state.tour <= 6
-        and not all(state.col_sombre)
-    ):
-        nb_animaux = sum(1 for p in cfg.peuples if p in PEUPLES_ANIMAUX)
-        nb_oniriques = sum(1 for p in cfg.peuples if p in PEUPLES_ONIRIQUES)
-        if nb_animaux >= 1:
-            frac_g = min(1.0, float(g_rep) / float(nb_animaux + 1))
-            val += tri_mult * weights.triomphe_progress_family * (frac_g * frac_g)
-        if nb_oniriques >= 1:
-            frac_r = min(1.0, float(r_rep) / float(nb_oniriques + 1))
-            val += tri_mult * weights.triomphe_progress_family * (frac_r * frac_r)
+    if tri_mult > 0.0 and clock_open:
+        quorum = cfg.n_players // 2 + 1
+        nb_veilleurs = len(veilleurs_seats)
+        nb_distinct_veilleurs = len(set(veilleurs_seats))
+
+        # Éveil : sanctuaires disponibles (cartouche non épuisée) + Veilleurs vs quorum & Percées
+        frac_sanc = min(1.0, float(sanctuaires_dispo) / float(quorum))
+        val += tri_mult * weights.sanctuary_ready_bonus * float(min(sanctuaires_dispo, quorum + 1))
+        if sanctuaires_dispo >= quorum:
+            frac_dist = min(1.0, float(nb_distinct_veilleurs) / float(quorum))
+            val += tri_mult * weights.triomphe_progress_family * (0.45 * frac_sanc + 0.55 * frac_dist * frac_dist)
+            if nb_distinct_veilleurs >= quorum:
+                marge_eveil = nb_veilleurs - total_percees
+                if marge_eveil > 0:
+                    val += tri_mult * (2.6 + 0.6 * float(marge_eveil))
+                else:
+                    val -= tri_mult * 0.45 * float(1 - marge_eveil)
+        else:
+            val += tri_mult * 0.85 * weights.triomphe_progress_family * (frac_sanc * frac_sanc)
+
+        # Sommeil : Rêves devant la Nuit vs Percées (fortement amplifié si Le Patron est sorti)
+        if reves_devant_nuit > 0:
+            if state.patron_ray is not None:
+                marge_sommeil = reves_devant_nuit - total_percees
+                if marge_sommeil > 0:
+                    val += tri_mult * (2.4 + 0.7 * float(marge_sommeil))
+                else:
+                    val += tri_mult * 0.6 * float(reves_devant_nuit)
+            else:
+                val += tri_mult * 0.35 * float(min(reves_devant_nuit, 4))
+
         if total_percees > 0:
             val -= tri_mult * weights.percee_trace_penalty * float(total_percees)
 

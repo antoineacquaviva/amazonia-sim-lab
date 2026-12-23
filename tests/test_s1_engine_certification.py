@@ -331,6 +331,7 @@ def test_defi_02_simultaneite_pure_et_departages() -> None:
     st_p.palets_retires = 11
     for tid in st_p.config.own_frontier_tiles(0):
         st_p.tiles[tid].status = STATUS_EN_REPOUSSE
+        st_p.tiles[tid].repousse_epuisee = True
     assert list_legal_wave_actions(st_p, 0, wave=1) == (("PASSER",),)
 
     # Si siège 0 n'avait qu'1 Défenseur en main au début de l'Étape 2 -> 0 pose en V1 ET 0 pose en V2
@@ -678,12 +679,15 @@ def test_defi_06_choix_sans_effet_tour_7() -> None:
     assert res_inf == res_pass
     assert res_piege == res_pass
 
-    # En revanche ENRACINER modifie le score final (en ajoutant 1 symbole convertissant 1 souche)
+    # En v1.0-rc5, l'enracinement automatique de fin de Tour 7 convertit la souche restante sans pause BGA
     base.rayons[0].parcel(2).arbres_debout = 0
     base.rayons[0].parcel(2).souches = 1
     res_no_enr = _run_with(("PASSER",), ("PASSER",))
     res_enr = _run_with(("PASSER",), ("ENRACINER", "#02", "FORET", 0, 2))
-    assert res_enr.score_final == res_no_enr.score_final + 1
+    assert res_enr == res_no_enr
+    assert res_no_enr.symboles == 1
+    assert res_no_enr.conversions_effectives == 1
+    assert res_no_enr.score_final == res_pass.score_final
 
 
 # =====================================================================
@@ -901,7 +905,13 @@ def test_defi_08_quatre_micro_arbitrages_s1() -> None:
     assert st_b2.clause_counters["bivouac_bloque_autre_nid"] == 1
 
     # (d) Éclosion Nid par Nid : #17 recycle 2 Insectes (réserve=0 -> 2), #16 pond 1 Insecte !
-    st_e = GameState(GameConfig(peuples=("R", "I", "M"), difficulty="NORMAL"))
+    st_e = GameState(
+        GameConfig(
+            peuples=("R", "I", "M"),
+            difficulty="NORMAL",
+            auto_order_same_player=False,
+        )
+    )
     st_e.reserve_insectes = 0
     st_e.rayons[1].parcel(2).insectes = 0
     st_e.tiles["#17"].status = STATUS_ACTIF

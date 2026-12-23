@@ -349,12 +349,12 @@ def test_dossiers_3_reves_triomphe_chamane_et_envol() -> None:
     assert st_r1.metrics.m_fate_etouffe_reve == 0
     assert audit_invariants(st_r1) == []
 
-    # 2) Seuil progressif Famille + 1 : 3 Rêves sur 4 à 2 Oniriques (H, E, M) -> TRIOMPHE_SOMMEIL au Tour 6
+    # 2) Sommeil du Patron (v1.0-rc5) : Patron sorti (non percé) + Rêves devant la Nuit > nb_percees
     st_tr = GameState(GameConfig(peuples=("H", "E", "M"), difficulty="NORMAL"))
     st_tr.tour = 6
     st_tr.col_sombre = [True, True, True, True, True, False]
-    for tid in ("#21", "#24", "#26"):
-        st_tr.tiles[tid].status = STATUS_EN_REPOUSSE
+    st_tr.patron_ray = 0
+    st_tr.tiles["#21"].status = STATUS_EN_REPOUSSE
     assert check_triomphe_outcome(st_tr) == OUTCOME_TRIOMPHE_SOMMEIL
 
     # Interdiction de tout Triomphe au Tour 7 (all(col_sombre))

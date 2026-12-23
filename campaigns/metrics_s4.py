@@ -48,7 +48,13 @@ from engine.core import (
 )
 from engine.regles import compute_final_scoring
 from engine.rng import PIECE_KIND_MACHINE, BagPiece, GameScenario
-from engine.state import GameConfig, GameState, PlayerObservation, RayonObs
+from engine.state import (
+    STATUS_EN_REPOUSSE,
+    GameConfig,
+    GameState,
+    PlayerObservation,
+    RayonObs,
+)
 
 FLAVOR_COSMETIQUE = "CHOIX_COSMETIQUE"
 FLAVOR_TENTATION = "TENTATION_COURTE_VUE"
@@ -91,6 +97,8 @@ MYOPIC_WEIGHTS: ValueWeights = ValueWeights(
     active_backed_souche_weight=0.0,
     early_souche_buffer_weight=0.0,
     residual_souche_weight=0.0,
+    sanctuary_ready_bonus=0.0,
+    reve_ahead_of_night_bonus=0.0,
 )
 
 
@@ -304,7 +312,14 @@ def run_decision_flavor_probe(
                     ts_l = st.tiles[tid_l]
                     if ts_l.lent_mini_to_seat is not None and ts_l.lent_mini_in_hand:
                         h_s = ts_l.lent_mini_to_seat
-                        leg_ex = list_legal_wave_actions(st, h_s, wave=1)
+                        leg_ex = tuple(
+                            a
+                            for a in list_legal_wave_actions(st, h_s, wave=1)
+                            if not (
+                                a[0] == "TUILE"
+                                and st.tiles[str(a[1])].status == STATUS_EN_REPOUSSE
+                            )
+                        )
                         prev_a = w1_subs.get(h_s)
                         if prev_a is not None:
                             if prev_a[0] == "FORET" and bool(prev_a[3]):
@@ -1012,7 +1027,14 @@ def run_silence_anatomy_probe(
             ts_l = st.tiles[tid_l]
             if ts_l.lent_mini_to_seat is not None and ts_l.lent_mini_in_hand:
                 h_s = ts_l.lent_mini_to_seat
-                leg_ex = list_legal_wave_actions(st, h_s, wave=1)
+                leg_ex = tuple(
+                    a
+                    for a in list_legal_wave_actions(st, h_s, wave=1)
+                    if not (
+                        a[0] == "TUILE"
+                        and st.tiles[str(a[1])].status == STATUS_EN_REPOUSSE
+                    )
+                )
                 prev_a = w1_subs.get(h_s)
                 if prev_a is not None:
                     if prev_a[0] == "FORET" and bool(prev_a[3]):

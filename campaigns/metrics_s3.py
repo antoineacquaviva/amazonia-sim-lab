@@ -180,6 +180,8 @@ class GameSample:
     phys_ops_per_turn: float
     tambour_used_count: int
     turn_snapshots: tuple[tuple[float, ...], ...] = ()
+    official_exhausted_sanctuaries: int = 0
+    t7_exhausted_sanctuaries: int = 0
 
 
 def extract_game_sample(
@@ -341,6 +343,8 @@ def extract_game_sample(
         phys_ops_per_turn=float(m_src.phys_ops) / float(off_turns),
         tambour_used_count=tamb_used,
         turn_snapshots=tuple(m_t7.turn_snapshots),
+        official_exhausted_sanctuaries=m_src.exhausted_sanctuaries,
+        t7_exhausted_sanctuaries=m_t7.exhausted_sanctuaries,
     )
 
 
@@ -568,6 +572,30 @@ def aggregate_double_horizon_block(
             "share_triomphe_saves_trees_raw": 0.0,
         }
 
+    triomphe_by_turn_pct: dict[str, dict[str, float]] = {}
+    for t in range(1, 7):
+        te = sum(
+            1
+            for s in samples
+            if s.official_outcome == OUTCOME_TRIOMPHE_EVEIL and s.official_tour_fin == t
+        )
+        ts = sum(
+            1
+            for s in samples
+            if s.official_outcome == OUTCOME_TRIOMPHE_SOMMEIL and s.official_tour_fin == t
+        )
+        td_cnt = sum(
+            1
+            for s in samples
+            if s.official_outcome == OUTCOME_TRIOMPHE_DOUBLE and s.official_tour_fin == t
+        )
+        triomphe_by_turn_pct[f"T{t}"] = {
+            "EVEIL": _r4(te * inv),
+            "SOMMEIL": _r4(ts * inv),
+            "DOUBLE": _r4(td_cnt * inv),
+            "TOTAL": _r4((te + ts + td_cnt) * inv),
+        }
+
     return {
         "n_games": n,
         "triomphe_rate_pct": _round_ci(*tri_stats),
@@ -576,6 +604,13 @@ def aggregate_double_horizon_block(
             "SOMMEIL": _r4(n_som * inv),
             "DOUBLE": _r4(n_dbl * inv),
         },
+        "triomphe_by_turn_pct": triomphe_by_turn_pct,
+        "mean_exhausted_sanctuaries_per_game": _r4(
+            sum(s.official_exhausted_sanctuaries for s in samples) / float(n)
+        ),
+        "mean_exhausted_sanctuaries_t7_per_game": _r4(
+            sum(s.t7_exhausted_sanctuaries for s in samples) / float(n)
+        ),
         "mean_official_tour_fin": _r4(
             sum(s.official_tour_fin for s in samples) / float(n)
         ),
@@ -594,38 +629,10 @@ def aggregate_double_horizon_block(
     }
 
 
-def aggregate_equity_by_strata_and_peuples(
+def aggregate_peuple_equity(
     samples: Sequence[GameSample],
 ) -> dict[str, Any]:
-    """Double équité S3-B : par strate (N, diff) et par Peuple (marginal + survie personnelle)."""
-    by_diff: dict[str, Any] = {}
-    for diff in DIFFICULTIES:
-        sub = [s for s in samples if s.difficulty == diff]
-        if sub:
-            by_diff[diff] = aggregate_double_horizon_block(
-                sub, stratify_by_difficulty=False
-            )
-
-    by_n: dict[str, Any] = {}
-    for n_p in (3, 4, 5, 6):
-        sub = [s for s in samples if s.n_players == n_p]
-        if sub:
-            by_n[str(n_p)] = {
-                "n_games": len(sub),
-                "t7_score_pct": _r4(sum(s.t7_score_pct for s in sub) / float(len(sub))),
-                "triomphe_rate_pct": _r4(
-                    100.0 * sum(1 for s in sub if s.is_triomphe) / float(len(sub))
-                ),
-                "strict_65_pct": _r4(
-                    100.0
-                    * sum(1 for s in sub if s.strict_trees_saved_pct >= 65.0)
-                    / float(len(sub))
-                ),
-                "bga_pauses_per_turn": _r4(
-                    sum(s.bga_pauses_per_turn for s in sub) / float(len(sub))
-                ),
-            }
-
+    """Équité par Peuple : score collectif marginal (3-5J) + survie personnelle du rayon."""
     by_peuple: dict[str, Any] = {}
     for peup in UNIVERSAL_ORDER:
         marg_by_n: dict[str, float] = {}
@@ -674,11 +681,48 @@ def aggregate_equity_by_strata_and_peuples(
             "le_one_tree_ray_pct": _r4(100.0 * le1_cnt / ns) if surv_pcts else 0.0,
             "razed_ray_pct": _r4(100.0 * razed_cnt / ns) if surv_pcts else 0.0,
         }
+    return by_peuple
+
+
+def aggregate_equity_by_strata_and_peuples(
+    samples: Sequence[GameSample],
+    *,
+    b4_samples: Sequence[GameSample] = (),
+) -> dict[str, Any]:
+    """Double équité S3-B : par strate (N, diff) et par Peuple (B3 + B4)."""
+    by_diff: dict[str, Any] = {}
+    for diff in DIFFICULTIES:
+        sub = [s for s in samples if s.difficulty == diff]
+        if sub:
+            by_diff[diff] = aggregate_double_horizon_block(
+                sub, stratify_by_difficulty=False
+            )
+
+    by_n: dict[str, Any] = {}
+    for n_p in (3, 4, 5, 6):
+        sub = [s for s in samples if s.n_players == n_p]
+        if sub:
+            by_n[str(n_p)] = {
+                "n_games": len(sub),
+                "t7_score_pct": _r4(sum(s.t7_score_pct for s in sub) / float(len(sub))),
+                "triomphe_rate_pct": _r4(
+                    100.0 * sum(1 for s in sub if s.is_triomphe) / float(len(sub))
+                ),
+                "strict_65_pct": _r4(
+                    100.0
+                    * sum(1 for s in sub if s.strict_trees_saved_pct >= 65.0)
+                    / float(len(sub))
+                ),
+                "bga_pauses_per_turn": _r4(
+                    sum(s.bga_pauses_per_turn for s in sub) / float(len(sub))
+                ),
+            }
 
     return {
         "by_difficulty": by_diff,
         "by_n_players": by_n,
-        "by_peuple": by_peuple,
+        "by_peuple": aggregate_peuple_equity(samples),
+        "B4_EXPERT_by_peuple": aggregate_peuple_equity(b4_samples),
     }
 
 

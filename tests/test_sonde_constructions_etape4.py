@@ -106,6 +106,7 @@ def test_disable_triomphe_7_tours_et_triomphe_avec_repousse() -> None:
     st_t.col_sombre = [False, False, False, False, True, True]
     for tid in cfg_tri.active_tiles:
         st_t.tiles[tid].status = STATUS_EN_REPOUSSE
+    st_t.patron_ray = 0
     st_t.rayons[0].parcel(2).arbres_debout = 0
     st_t.rayons[0].parcel(2).souches = 1
     out = check_triomphe_outcome(st_t)

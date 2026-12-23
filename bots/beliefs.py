@@ -287,6 +287,7 @@ def _build_fast_world_state(
             lent_mini_to_seat=to.lent_mini_to_seat,
             lent_mini_in_hand=to.lent_mini_in_hand,
             lent_mini_loc=to.lent_mini_loc,
+            repousse_epuisee=to.repousse_epuisee,
         )
         for to in obs.tiles
     }
