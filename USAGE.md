@@ -16,7 +16,19 @@ uv run python scripts/temoins.py
 uv run python scripts/temoins.py --update
 ```
 
-## 3. Campagne pré-v1.0 `v1.0-rc5` — Dossiers S3/S4/S5 (`scripts/run_campagne_v1_0_rc1.py`)
+## 3. Labo de mesure (`scripts/labo.py`)
+Compare une variante au jeu de référence sur les mêmes tables et les mêmes tirages, et rend un constat de quelques lignes : écart en arbres, intervalle à 95 %, verdict. Budget local plafonné à 180 s (`--vm` sur la VM) ; le premier regard de 24 paires par cellule est toujours joué.
+```bash
+uv run python scripts/labo.py options
+uv run python scripts/labo.py comparer --variante forbid_infiltrer=true --question "L'Infiltration sert-elle ?"
+uv run python scripts/labo.py comparer --variante 'repousse_symbols=[1,1,1]' --robuste --budget-s 180
+uv run python scripts/labo.py tuile "#17"
+```
+Sur la VM (PyPy), le plafond se lève avec `--vm` : `pypy3 scripts/labo.py comparer --variante forbid_infiltrer=true --robuste --vm --budget-s 1800 --max-paires 3072 --workers 8`.
+
+`--robuste` rejoue la question avec deux familles de bots et trois valeurs d'une fin anticipée. Méthode complète et lecture des verdicts : `.claude/skills/labo-amazonia/SKILL.md`.
+
+## 4. Campagne pré-v1.0 `v1.0-rc5` — Dossiers S3/S4/S5 (`scripts/run_campagne_v1_0_rc1.py`)
 En Sandbox (fumée rapide `< 5 s`, sortie isolée sous `.tmp_runs/s5_smoke/digest_v1_0_rc5_pre_v1_smoke.json`) :
 ```bash
 uv run python scripts/run_campagne_v1_0_rc1.py --smoke --workers 2

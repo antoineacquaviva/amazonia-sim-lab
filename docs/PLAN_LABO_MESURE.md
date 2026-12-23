@@ -12,7 +12,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | Lot | Contenu | Terminé quand | État |
 | --- | --- | --- | --- |
 | 1. Référence | Fiche de règles tirée du moteur. Parties témoins. Mesures défectueuses corrigées. | L'auteur a validé la fiche | **Terminé** le 23 déc. 2026 (fiche validée, défaut de la décision 15 corrigé) |
-| 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | À faire |
+| 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | À faire |
 | 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | À faire |
 | 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | À faire |
@@ -54,10 +54,59 @@ Le schéma du rapport ne perd aucun champ, mais `delta_text_q_fdr` et `delta_tex
 
 Conséquence : les chiffres de l'échelle, des sondes et de la base B4 d'un tir sur cette branche ne sont pas comparables un à un à ceux des tirs rc1 à rc4, dont les tables étaient biaisées.
 
+## Lot 2 — ce qui a été livré
+
+| Fichier | Rôle |
+| --- | --- |
+| `campaigns/labo.py`, `scripts/labo.py` | Le labo : une commande, un constat de quelques lignes. |
+| `engine/state.py`, `engine/regles.py`, `engine/core.py` | Six réglages chiffrés dans `GameConfig` : piste et paramètres des Tactiques, barème de Repousse, trois dotations de départ. Le jeu par défaut est inchangé (646 parties témoins identiques). |
+| `bots/valuation.py`, `bots/search.py` | Les bots à recherche lisent le barème de Repousse dans la configuration, au lieu d'un chiffre recopié. |
+| `campaigns/stats.py` | Quantile de Student pour tout niveau de confiance. |
+| `tests/test_lot2_labo.py` | 16 tests : zéro exact d'une version contre elle-même, effet connu retrouvé et de signe inversé si on échange les bras, règle d'arrêt, résultat identique quel que soit le nombre de processus, validation des réglages et des valeurs saisies. |
+| `.claude/skills/labo-amazonia/SKILL.md` | La méthode d'usage, pour qu'un agent mesure avant de conseiller. |
+
+### Comment le labo mesure
+
+- **Paires.** Chaque paire joue la même table, la même difficulté, les mêmes tirages et les mêmes dés de bots sous les deux variantes. L'écart se lit sur le score officiel, en arbres.
+- **Tables.** Les tailles de table alternent : les tables à 3, 4, 5 et 6 joueurs pèsent chacune un quart, quel que soit le nombre de paires. Dans chaque taille, l'ordre équilibre les Peuples. Les 20 tables à 3 joueurs reviennent donc plus souvent que les autres, avec d'autres tirages et à l'autre niveau de difficulté. Pour une tuile, seules les tables qui la contiennent sont jouées.
+- **Regards.** 24 paires, puis 48, 96, 192, 384, 768. La mesure s'arrête quand la marge d'erreur (demi-largeur de l'intervalle à 95 %) passe sous la précision visée, quand le plafond de paires est atteint ou quand le temps est épuisé. La précision visée par défaut est la moitié du seuil d'intérêt, soit ± 0,5 arbre : à cette précision, l'intervalle exclut forcément zéro ou tient dans ± 1 arbre. Aucun arrêt sur la précision avant 96 paires. L'arrêt ne dépend jamais du signe de l'écart : regarder plusieurs fois ne fabrique donc pas d'effet.
+- **Temps.** Le premier regard de chaque cellule est toujours joué, même si le budget est trop court. Les bots rapides passent d'abord. Le temps laissé par les cellules qui ont conclu est redonné à celles que le temps a arrêtées.
+- **Verdicts d'une cellule.** `IDENTIQUE` (aucune partie ne diffère sur au moins 96 paires, scores et état final compris ; le constat donne la part maximale de parties qui pourraient changer), `NEGLIGEABLE` (l'intervalle tient dans ± le seuil), `EFFET_POSITIF`, `EFFET_NEGATIF`, `INDETERMINE`, `NON_MESURABLE` (le bot ne bâtit presque jamais la tuile étudiée).
+- **Robustesse.** `ROBUSTE` si toutes les cellules concluent pareil avec deux familles de bots ; `A_CONFIRMER` si une cellule ne conclut pas ou s'il n'y a qu'une famille ; `DEPEND_DU_BOT_OU_DE_L_OBJECTIF` si les cellules ne concluent pas pareil (effet ici, rien là, ou signes opposés) ; `RIEN_D_ETABLI` sinon.
+- **Saisie.** Une valeur de variante mal typée est refusée, jamais devinée. La difficulté se fixe dans les deux bras ou dans aucun.
+
+### Premier constat : l'Infiltration (23 déc. 2026, 5 184 parties, 164 s)
+
+| Bot | Fin anticipée | Écart sans Infiltration | Intervalle à 95 % | Paires |
+| --- | --- | --- | --- | --- |
+| B4 | sans bonus | −2,7 arbres | −4,1 à −1,3 | 96 |
+| B4 | avec bonus | −2,4 | −4,0 à −0,8 | 96 |
+| B4 | prioritaire | −2,0 | −3,4 à −0,5 | 96 |
+| B3 | sans bonus | −4,8 | −5,2 à −4,4 | 768 |
+| B3 | avec bonus | −4,7 | −5,1 à −4,3 | 768 |
+| B3 | prioritaire | −4,6 | −5,0 à −4,2 | 768 |
+
+Les six cellules concluent dans le même sens : sans l'Infiltration, la table perd 2 à 5 arbres. L'ampleur chez B4 reste connue à ± 1,5 arbre près ; l'affiner demande la VM. Ce constat remplace l'exemple donné avant le lot 1, mesuré sur des tables déséquilibrées.
+
+### Relecture indépendante du lot
+
+Un relecteur sans lien avec l'écriture du lot a trouvé cinq défauts importants, tous corrigés avant l'envoi : une difficulté fixée dans un seul bras faussait l'appariement ; la mesure pouvait s'arrêter sans conclure alors qu'il restait du temps ; le Guêpier des Hautes Cimes restait lié au chiffre +1 au lieu de la Tactique Sur place ; `IDENTIQUE` était déclaré sur 24 scores égaux ; une valeur mal saisie (`False`, `oui`, `1.9`) était interprétée en silence. Il a aussi fait corriger le poids des tailles de table, qui dérivait avec le nombre de paires.
+
+### Limites connues du labo
+
+- Le labo dit ce que des bots font d'une règle. B3 joue peu les Gardiens et ne réagit pas au barème de Repousse ; B4 planifie comme si les joueurs se concertaient (lot 3).
+- Sous une piste ou des Tactiques modifiées, les bots gardent une préférence d'ordre entre Tactiques écrite pour le jeu par défaut (lot 3).
+- B4 joue 2,4 parties par seconde et par cœur. En 180 s sur deux cœurs, une cellule B4 seule atteint environ ± 1 arbre (192 paires), et ± 1,5 arbre quand `--robuste` partage le temps entre trois cellules B4. Les écarts plus fins demandent la VM.
+- Les cellules d'une même commande jouent les mêmes tables et les mêmes tirages, et les deux familles de bots partagent une partie de leur évaluation. Six cellules d'accord ne valent pas six preuves indépendantes. Aucune correction n'est appliquée pour le nombre de cellules : sur six cellules sans effet réel, une fausse alerte reste possible jusqu'à une fois sur quatre.
+- L'intervalle de Student couvre un peu moins que 95 % quand peu de parties changent (89 % mesuré à 24 paires sur un cas extrême). Le minimum de 96 paires avant tout arrêt réduit ce défaut sans l'annuler.
+- Un constat n'est reproductible au chiffre près que si le temps ne l'a pas arrêté : le nombre de paires jouées dépend alors de la machine.
+- Le « repère » affiché sous un verdict `INDETERMINE` est le nombre de paires qui détecterait un écart égal au seuil quatre fois sur cinq. C'est une aide pour dimensionner un tir, pas une promesse.
+- Les premières tables jouées sont les mêmes d'une graine à l'autre : seuls les tirages changent.
+
 ## Ce que les décisions de l'auteur changent pour la suite
 
 - **Décision 15 (défaut, corrigé).** Tout Rêve actif est accessible en 1re vague. La correction a touché `list_legal_wave_actions` et la copie de cette règle dans `bots/search.py`. Elle a changé 309 témoins « moteur » sur 591 et 25 témoins « bots » sur 55.
-- **Décision 13.** Le labo du lot 2 rejoue chaque comparaison sous trois valeurs d'une fin anticipée. Un constat qui change de signe d'un réglage à l'autre est signalé comme tel.
+- **Décision 13.** Le labo rejoue chaque comparaison sous trois valeurs d'une fin anticipée (`--objectifs trois` ou `--robuste`). Un constat qui change de signe d'un réglage à l'autre est signalé comme tel.
 - **Décision 14.** Le jeu doit tenir sur BGA sans chat. Au lot 3, les bots n'apprennent aucun code de pose : ils n'émettent que des signaux qu'un inconnu lirait. Point à examiner : en concertation, le bot expert planifie aujourd'hui pour toute la table comme un seul joueur, ce qui suppose une entente parfaite.
 - **Décision 12.** La passe de confirmation est une règle. Elle reste active dans toutes les mesures.
 
@@ -111,7 +160,7 @@ Environ 4 000 parties jouées sous CPython 3.12 sur 2 cœurs, hors dépôt. Ce s
 
 **Clauses jamais déclenchées**, y compris par le bâtisseur aléatoire : `repli_main_rayon_rase`, `nid_non_posable_faute_parcelle`, `piste_reves_pleine_repousse_directe`, `machine_retiree_avec_anneau`, `triomphe_tour_7`. La troisième et la cinquième semblent impossibles par construction.
 
-## Défauts connus, non corrigés au lot 1
+## Défauts connus, non corrigés
 
 - 93 % des parties d'une campagne agile sont jouées par B3 ou un bot plus faible, qui ne joue presque pas les Gardiens (lot 3).
 - `GameSample.tambour_used_count` compte les Tambours évincés, pas les Tambours joués (lot 4).
@@ -119,7 +168,7 @@ Environ 4 000 parties jouées sous CPython 3.12 sur 2 cœurs, hors dépôt. Ce s
 - Le crédit contrefactuel et la saveur des décisions prolongent les parties avec un bot glouton (lot 4).
 - La prime à la prévoyance traite les deux difficultés d'une même table comme deux paires indépendantes (lot 4).
 - `H1` joue avec le budget de calcul de B4. Au budget de B5, son score ne change pas (−0,3 ± 1,9 point).
-- La campagne exclut B5 des sondes, faute de débit (lot 2 : arrêt dès que le résultat est clair).
+- La campagne exclut B5 des sondes, faute de débit. Le labo accepte B5 (`--bots B5_QUASI_OPTIMAL`), mais à 1,2 partie par seconde il relève de la VM.
 
 ## Écarts entre la note et le dépôt
 
@@ -132,5 +181,5 @@ Environ 4 000 parties jouées sous CPython 3.12 sur 2 cœurs, hors dépôt. Ce s
 - Bibliothèque standard seulement, compatible CPython 3.12 et PyPy 3.11.
 - Aucun identifiant de tuile dans `bots/`. Invariance par miroir et rotation.
 - `docs/sources_v9/` ne se modifie jamais.
-- Hors VM, seul le test rapide est autorisé. Le lot 2 proposera une règle de budget pour les sondes courtes.
+- Hors VM : le test rapide de campagne, et le labo jusqu'à 180 s par commande. `--agile` et `--full` restent réservés à la VM.
 - Avant chaque commit : `ruff`, `pyright`, `pytest`, `verify_lot.py`, puis le test rapide si `campaigns/` ou `scripts/` a changé.

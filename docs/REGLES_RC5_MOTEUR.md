@@ -199,7 +199,20 @@ Ces options de `GameConfig` existent déjà. Les valeurs par défaut sont celles
 | `neutralized_tiles` | aucune | Tuiles sans pouvoir (elles se bâtissent et repoussent quand même). |
 | `no_defenders_mode`, `open_paravents_bound` | non | Bornes : forêt sans défense, paravents ouverts. |
 
-Le nombre de tours, la piste des Tactiques, les Seuils, les dotations et le barème de Repousse sont figés dans le code. Le lot 2 les rendra réglables.
+Depuis le lot 2 du labo, six réglages chiffrés s'y ajoutent. Leurs valeurs par défaut sont le jeu décrit ci-dessus : les 646 parties témoins sont inchangées.
+
+| Option | Défaut | Effet |
+| --- | --- | --- |
+| `piste_tactiques` | cases 1-2 Au loin / Sur place, 3-4 Devant / Sur place, 5-6 Sur place / Devant | Face claire et face sombre de chacune des six cases. |
+| `tactiques_params` | Au loin `(2, −1)`, Devant `(1, 0)`, Sur place `(0, +1)` | Avance de la machine et correction du Seuil pour chaque Tactique. Le Seuil reste au minimum à 1. |
+| `repousse_symbols` | `(1, 1, 2)` | Symboles de Repousse d'un Gardien, d'un Rêve et d'un Nid au Décompte. |
+| `dotation_pieges_poses` | 1 (0 à 2) | Pièges des Reptiles posés à la mise en place, devant leur Abatteuse puis un rang plus loin, sans dépasser le rang 5 ni doubler un Piège. Le reste va en réserve. |
+| `dotation_anneaux_poses` | 1 (0 à 3) | Anneaux des Entités posés sur leur Abatteuse. |
+| `dotation_insectes_poses` | 1 (0 à 5) | Insectes posés à la mise en place, sur la parcelle de leur Abatteuse puis les suivantes ; au-delà du rang 5, ils s'empilent au rang 5. |
+
+Le Guêpier des Hautes Cimes (#18) annule la hausse de Seuil de la Tactique Sur place, quelle que soit sa valeur réglée ; il ne fait rien si Sur place n'augmente pas le Seuil.
+
+Le nombre de tours (7) reste figé : la piste des Tactiques et celle des Rêves ont six cases. Les règles qui ne sont pas de simples chiffres (coupe rase, effet d'une percée, retour du Patron, départ des Insectes) n'ont pas d'option : chacune demanderait une variante de règle, donc une décision de l'auteur.
 
 ## 6. Écarts avec le livret scellé (v9)
 

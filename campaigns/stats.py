@@ -125,6 +125,23 @@ def t_crit_975(df: int) -> float:
     return 0.5 * (lo + hi)
 
 
+@lru_cache(maxsize=1024)
+def t_crit_two_sided(df: int, alpha: float) -> float:
+    """Quantile bilatéral de Student : t tel que P(|T| > t) = alpha, par dichotomie."""
+    if df <= 0 or not (0.0 < alpha < 1.0):
+        return 0.0
+    lo, hi = 0.0, 1.0
+    while student_two_sided_p(hi, df) > alpha and hi < 1e6:
+        hi *= 2.0
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        if student_two_sided_p(mid, df) > alpha:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 def cluster_stats(cluster_vals: Sequence[float]) -> tuple[float, float, float, float, float]:
     """Retourne (moyenne, SE, ci95_low, ci95_high, p_value) sur grappes independantes."""
     k = len(cluster_vals)
@@ -251,4 +268,5 @@ __all__ = [
     "percentile",
     "student_two_sided_p",
     "t_crit_975",
+    "t_crit_two_sided",
 ]

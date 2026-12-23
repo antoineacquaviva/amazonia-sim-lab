@@ -180,15 +180,16 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         quorum = obs.config.n_players // 2 + 1
         sanc_dispo = 0
         cur_syms = 0
+        sym_g, sym_r, sym_n = obs.config.repousse_symbols
         for to in obs.tiles:
             fam = CATALOG_30_TILES[to.tile_id].famille
             if to.status == STATUS_EN_REPOUSSE:
                 if fam in (FAMILLE_GARDIEN, FAMILLE_NID):
-                    cur_syms += 1 if fam == FAMILLE_GARDIEN else 2
+                    cur_syms += sym_g if fam == FAMILLE_GARDIEN else sym_n
                     if not to.repousse_epuisee:
                         sanc_dispo += 1
                 elif fam == FAMILLE_REVE:
-                    cur_syms += 1
+                    cur_syms += sym_r
         want_sanctuary = (
             not obs.config.disable_triomphe
             and not obs.post_triomphe
@@ -373,16 +374,17 @@ class SearchReferenceAgent:
         quorum = cfg.n_players // 2 + 1
         sanc_dispo = 0
         cur_syms = 0
+        sym_g, sym_r, sym_n = cfg.repousse_symbols
         for tid in cfg.active_tiles:
             fam = CATALOG_30_TILES[tid].famille
             ts_c = sim.tiles[tid]
             if ts_c.status == STATUS_EN_REPOUSSE:
                 if fam in (FAMILLE_GARDIEN, FAMILLE_NID):
-                    cur_syms += 1 if fam == FAMILLE_GARDIEN else 2
+                    cur_syms += sym_g if fam == FAMILLE_GARDIEN else sym_n
                     if not ts_c.repousse_epuisee:
                         sanc_dispo += 1
                 elif fam == FAMILLE_REVE:
-                    cur_syms += 1
+                    cur_syms += sym_r
         want_sanctuary = (
             not cfg.disable_triomphe
             and sim.triomphe_snapshot is None
@@ -432,10 +434,10 @@ class SearchReferenceAgent:
                     apply_accalmie_action(sim, seat, enr_act)
                     if td.famille == FAMILLE_GARDIEN:
                         sanc_dispo += 1
-                        cur_syms += 1
+                        cur_syms += sym_g
                     elif td.famille == FAMILLE_NID:
                         sanc_dispo += 1
-                        cur_syms += 2
+                        cur_syms += sym_n
                     break
         if (
             cfg.build_end_of_turn

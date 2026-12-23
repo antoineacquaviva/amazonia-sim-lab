@@ -55,3 +55,6 @@ jobs:
 
       - name: Parties témoins identiques à CPython
         run: python scripts/temoins.py
+
+      - name: Labo de mesure sous PyPy (effet connu retrouvé)
+        run: python scripts/labo.py comparer --variante forbid_infiltrer=true --bots B3_ATTENTIF --max-paires 96 --workers 2

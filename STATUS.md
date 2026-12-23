@@ -23,6 +23,10 @@
    - Fiche `docs/REGLES_RC5_MOTEUR.md` (ce que joue le moteur, écarts avec le livret scellé, 17 décisions de l'auteur) — **validée le 23 déc. 2026**. Le défaut qu'elle a révélé est corrigé : tout Rêve actif est accessible en 1re vague.
    - 646 parties témoins (`tests/temoins_rc5.json`), écarts appariés avec intervalle pour l'échelle et les sondes, statut de mesure des tuiles (`measure_status`), échantillons de tables rééquilibrés entre Peuples, schéma de rapport `…-json-v2`.
    - Plan et suite du chantier : `docs/PLAN_LABO_MESURE.md`.
+6. **Labo de mesure, lot 2 (branche `labo-mesure`) :**
+   - `scripts/labo.py` : écart apparié entre deux variantes, intervalle à 95 %, verdict, robustesse sur deux familles de bots et trois valeurs d'une fin anticipée. Une version comparée à elle-même donne exactement zéro ; la relecture indépendante du lot a été intégrée.
+   - Six réglages chiffrés ajoutés à `GameConfig` (piste et paramètres des Tactiques, barème de Repousse, dotations de départ), sans effet sur le jeu par défaut.
+   - Méthode d'usage pour un agent : `.claude/skills/labo-amazonia/SKILL.md`. Budget local plafonné à 180 s.
 
 ## Commande de tir sur `amazonia-vm` (PyPy 3.11)
 ```bash

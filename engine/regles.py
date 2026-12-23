@@ -93,7 +93,8 @@ def compute_final_scoring(state: GameState) -> GameResult:
     """Calcule le Décompte final v1.0-rc1 sans Ménage préalable (fin du Tour 7 sans Triomphe)."""
     cfg = state.config
     g_rep, r_rep, n_rep = state.count_rooted_by_family()
-    symboles = g_rep + r_rep + 2 * n_rep
+    sym_g, sym_r, sym_n = cfg.repousse_symbols
+    symboles = sym_g * g_rep + sym_r * r_rep + sym_n * n_rep
     ts25 = state.tiles.get("#25")
     if (
         ts25 is not None

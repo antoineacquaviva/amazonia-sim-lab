@@ -53,6 +53,7 @@ from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    TAC_SUR_PLACE,
     TRACK_LEN,
     ConcertationCursor,
     GameMetrics,
@@ -1341,7 +1342,12 @@ def run_step4b_assaut(
 
             # Pas 4 — Combat
             mod = tac.mod_seuil
-            if mod == 1 and state.is_tile_power_active("#18") and p.insectes >= 1:
+            if (
+                mod > 0
+                and tac.name == TAC_SUR_PLACE
+                and state.is_tile_power_active("#18")
+                and p.insectes >= 1
+            ):
                 mod = 0
                 state.record_tile_activation("#18")
             seuil = max(1, p.chiffre_grave + mod)

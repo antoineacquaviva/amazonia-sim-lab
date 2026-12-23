@@ -1,0 +1,148 @@
+"""Labo de mesure : compare deux variantes du jeu sur tirages identiques (voir campaigns/labo.py).
+
+Exemples :
+    labo.py comparer --variante forbid_infiltrer=true
+    labo.py comparer --variante 'chiffres_graves=[1,2,2,3,3]' --robuste --budget-s 180
+    labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B4_EXPERT
+    labo.py tuile "#17"
+    labo.py options
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from bots import AGENT_KINDS
+from campaigns.labo import (
+    OBJECTIFS_TROIS,
+    Bras,
+    compare,
+    config_defaults,
+    parse_overrides,
+    render_text,
+)
+from engine.assises import DIFFICULTIES
+
+BUDGET_LOCAL_MAX_S = 180.0
+
+
+def _add_common(sub: argparse.ArgumentParser) -> None:
+    sub.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    sub.add_argument(
+        "--bots", default=None, help="Bots des cellules, séparés par des virgules (défaut : B4_EXPERT)."
+    )
+    sub.add_argument(
+        "--objectifs",
+        default=None,
+        help="Objectifs des bots, séparés par des virgules, ou « trois » (défaut : EQUILIBRE).",
+    )
+    sub.add_argument(
+        "--robuste",
+        action="store_true",
+        help="Deux familles de bots (B4_EXPERT, B3_ATTENTIF) et les trois objectifs (décision 13).",
+    )
+    sub.add_argument("--seuil", type=float, default=1.0, help="Plus petit écart qui compte, en arbres.")
+    sub.add_argument("--precision", type=float, default=None, help="Demi-largeur d'IC à 95 %% visée, en arbres (défaut : la moitié du seuil).")
+    sub.add_argument("--max-paires", type=int, default=768, help="Plafond de paires par cellule.")
+    sub.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (le premier regard de 24 paires est toujours joué).")
+    sub.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    sub.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    sub.add_argument("--workers", type=int, default=2)
+    sub.add_argument("--graine", type=int, default=20261223)
+    sub.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    sub.add_argument("--json", action="store_true", help="Affiche le constat complet en JSON.")
+    sub.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le constat JSON dans ce fichier.")
+
+
+def _run(args: argparse.Namespace, reference: Bras, variante: Bras) -> int:
+    if args.budget_s > BUDGET_LOCAL_MAX_S and not args.vm:
+        print(
+            f"Budget de {args.budget_s:.0f} s refusé hors VM (plafond {BUDGET_LOCAL_MAX_S:.0f} s). "
+            "Sur la VM de campagne, ajoute --vm.",
+            file=sys.stderr,
+        )
+        return 2
+    if args.robuste and (args.bots is not None or args.objectifs is not None):
+        raise ValueError("--robuste fixe déjà les bots et les objectifs : retire --bots et --objectifs")
+    if args.robuste:
+        bots = ["B4_EXPERT", "B3_ATTENTIF"]
+        objectifs = list(OBJECTIFS_TROIS)
+    else:
+        raw_bots = "B4_EXPERT" if args.bots is None else args.bots
+        bots = [b.strip() for b in raw_bots.split(",") if b.strip()]
+        raw_obj = "EQUILIBRE" if args.objectifs is None else args.objectifs
+        objectifs = (
+            list(OBJECTIFS_TROIS)
+            if raw_obj == "trois"
+            else [o.strip() for o in raw_obj.split(",") if o.strip()]
+        )
+    result = compare(
+        reference,
+        variante,
+        bots=bots,
+        objectifs=objectifs,
+        seuil_arbres=args.seuil,
+        precision_arbres=args.precision,
+        max_pairs=args.max_paires,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    text = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    if args.sortie is not None:
+        args.sortie.parent.mkdir(parents=True, exist_ok=True)
+        args.sortie.write_text(text + "\n", encoding="utf-8", newline="\n")
+    print(text if args.json else render_text(result))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Labo de mesure : écart apparié entre deux variantes, avec intervalle et verdict."
+    )
+    subs = parser.add_subparsers(dest="commande", required=True)
+
+    p_cmp = subs.add_parser("comparer", help="Compare une variante à une référence.")
+    p_cmp.add_argument("--reference", nargs="*", default=[], metavar="CLE=VALEUR")
+    p_cmp.add_argument("--variante", nargs="*", default=[], metavar="CLE=VALEUR")
+    p_cmp.add_argument("--reference-bot", default=None, choices=AGENT_KINDS)
+    p_cmp.add_argument("--variante-bot", default=None, choices=AGENT_KINDS)
+    _add_common(p_cmp)
+
+    p_tile = subs.add_parser(
+        "tuile", help="Valeur du pouvoir d'une tuile : jeu normal moins tuile neutralisée."
+    )
+    p_tile.add_argument("tuile", help="Identifiant de la tuile, par exemple \"#17\".")
+    _add_common(p_tile)
+
+    subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
+
+    args = parser.parse_args(argv)
+    if args.commande == "options":
+        for key, default in config_defaults().items():
+            print(f"{key} = {json.dumps(default, ensure_ascii=False)}")
+        return 0
+    try:
+        if args.commande == "tuile":
+            reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
+            return _run(args, reference, Bras())
+        reference = Bras(config=parse_overrides(args.reference), bot=args.reference_bot)
+        variante = Bras(config=parse_overrides(args.variante), bot=args.variante_bot)
+        return _run(args, reference, variante)
+    except ValueError as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
