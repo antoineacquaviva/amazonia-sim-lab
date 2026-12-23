@@ -27,8 +27,10 @@ from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
 from engine.catalog import ALL_TILE_IDS
 
 # v2 : l'épreuve relaie la confirmation de 2e vague et prend autant de positions par taille de
-# table ; l'échelle compte B5. Deux bancs de versions différentes ne se comparent pas.
-SCHEMA = "banc-commun-v2"
+# table ; l'échelle compte B5. v3 : l'épreuve joue toutes ses positions (les versions 1 et 2
+# l'arrêtaient au bout de 120 s, donc plus ou moins tôt selon la machine).
+# Deux bancs de versions différentes ne se comparent pas.
+SCHEMA = "banc-commun-v3"
 ROOT = Path(__file__).resolve().parent.parent
 NIVEAUX: tuple[str, ...] = (
     "B0_UNIFORME",
@@ -223,6 +225,8 @@ def tirer(
             positions=positions,
             mondes=mondes,
             max_essais=max_essais,
+            # Pas de budget de temps : toutes les positions sont jouées, sur toute machine
+            budget_s=float("inf"),
             workers=n_workers,
             base_seed=graine,
         ),
@@ -264,7 +268,10 @@ def rendre(result: dict[str, Any]) -> str:
             f"{e['fins_anticipees_pct']} | {e['tuiles_baties_par_partie']} | {e['parties_par_seconde_et_par_coeur']}"
         )
     ep = result["epreuve"]
-    lines.append(f"Épreuve de la première pose : {ep['cas']} cas, suite jouée par {ep['suite_jouee_par']}")
+    lines.append(
+        f"Épreuve de la première pose : {ep['cas']} cas sur {ep['positions_jouees']} positions, "
+        f"suite jouée par {ep['suite_jouee_par']}"
+    )
     for kind, b in ep["bots"].items():
         lines.append(f"  regret de {kind} : {_fmt(b['regret_arbres'])} arbre par pose")
     tr = result["tracabilite"]

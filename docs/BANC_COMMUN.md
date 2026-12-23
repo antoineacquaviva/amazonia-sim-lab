@@ -13,7 +13,7 @@ Sur les mêmes tables et les mêmes tirages, quelle que soit la branche :
 
 Le banc n'a pas de budget de temps. Ses tailles sont fixes, pour que deux branches jouent exactement les mêmes parties : `essai` (15 s, pour vérifier que tout tourne), `court`, `complet` (394 parties par niveau, 800 positions).
 
-**Version du banc : 2** (23 déc. 2026). Deux résultats ne se comparent que s'ils viennent de la même version ; la commande de comparaison le vérifie. La version 1 avait un défaut dans l'épreuve (la suite des parties n'était pas jouée exactement comme le bot) : ses résultats ne doivent plus servir.
+**Version du banc : 3** (23 déc. 2026). Deux résultats ne se comparent que s'ils viennent de la même version ; la commande de comparaison le vérifie. Les versions 1 et 2 avaient deux défauts dans l'épreuve (la suite des parties n'était pas jouée exactement comme le bot ; l'épreuve s'arrêtait au bout de 120 s, donc plus ou moins tôt selon la machine) : leurs résultats d'épreuve ne doivent plus servir. Leur échelle des niveaux reste valable. À la taille `complet`, le banc dure une vingtaine de minutes sur quatre cœurs.
 
 ## Le lancer sur une branche
 

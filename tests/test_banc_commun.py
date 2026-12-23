@@ -82,6 +82,8 @@ def test_banc_complet_en_petit_puis_comparaison(tmp_path: Path, capsys: pytest.C
     assert a["schema"] == SCHEMA and a["temoins"]["meme_jeu"] is True
     assert a["temoins"]["moteur"] == {"parties": 591, "differentes": 0}
     assert a["echelle"]["B3_ATTENTIF"]["parties"] == TAILLES["essai"][0]
+    # L'épreuve joue toutes ses positions : aucun arrêt au temps, qui dépendrait de la machine
+    assert a["epreuve"]["positions_jouees"] == a["epreuve"]["positions_demandees"] == TAILLES["essai"][1]
     assert "même jeu" in rendre(a) and "regret de B3_ATTENTIF" in rendre(a)
 
     meme = comparer(a, a)
@@ -113,3 +115,20 @@ def test_banc_complet_en_petit_puis_comparaison(tmp_path: Path, capsys: pytest.C
     assert banc_main(["comparer", str(fa), str(fb)]) == 0
     assert "A = A ; B = B" in capsys.readouterr().out
     assert banc_main(["comparer", str(fa), str(tmp_path / "absent.json")]) == 2
+
+
+def test_le_banc_ne_borne_pas_l_epreuve_dans_le_temps(monkeypatch: pytest.MonkeyPatch) -> None:
+    from campaigns import competence
+
+    recu: dict[str, object] = {}
+    origine = competence.epreuve_premiere_pose
+
+    def _espion(**kw: object) -> dict[str, object]:
+        recu.update(kw)
+        return origine(**{**kw, "positions": 1, "mondes": 4, "max_essais": 50})  # type: ignore[arg-type]
+
+    monkeypatch.setattr(competence, "epreuve_premiere_pose", _espion)
+    monkeypatch.setattr("campaigns.banc_commun.temoins", lambda: {"reference_absente": True})
+    tirer(taille="essai", niveaux=("B1_DEBUTANT",), candidats=("B3_ATTENTIF",), workers=1)
+    assert recu["budget_s"] == float("inf")
+    assert (recu["positions"], recu["mondes"], recu["max_essais"]) == TAILLES["essai"][1:]

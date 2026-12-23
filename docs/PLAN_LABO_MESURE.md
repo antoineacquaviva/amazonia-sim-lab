@@ -284,7 +284,7 @@ Cause, pour les pouvoirs : B4 n'examinait que 8 options au plus (l'Activiste en 
 
 **Première correction : le choix d'un pouvoir.** B4 examine toutes les options (24 au plus) et note chacune après avoir joué la fin de l'Engagement et l'Assaut. Sur les 96 parties qui avaient servi à chercher le défaut : +0,73 arbre (de +0,17 à +1,29). Sur d'autres tirages (banc commun, 394 parties) : +0,15 (de −0,08 à +0,38). **Le gain n'est donc pas confirmé** : le premier chiffre était flatté par le fait d'avoir essayé plusieurs pistes sur les mêmes parties. La correction est gardée parce qu'elle répare un défaut de construction (des options écartées sans être essayées) et ne coûte rien de mesurable, mais elle ne compte pas comme un progrès établi.
 
-**Deuxième correction : le premier tri des poses.** Avec 4 tirages possibles en tête, B4 écartait la moitié de ses candidats de pose sur la foi d'un seul. Il les trie maintenant sur 2. Mesuré en une seule fois sur des tirages neufs (768 paires, tir `exp-b4-elagage2`) : +0,45 arbre (de +0,18 à +0,73), pour 20 à 30 % de calcul en plus. B5, qui triait déjà sur 2, ne change pas.
+**Deuxième correction : le premier tri des poses.** Avec 4 tirages possibles en tête, B4 écartait la moitié de ses candidats de pose sur la foi d'un seul. Il les trie maintenant sur 2. Mesuré en une seule fois sur des tirages neufs (768 paires, tir `exp-b4-elagage2`) : +0,45 arbre (de +0,18 à +0,73). Sur les tirages du banc (394 parties) : +0,08 (de −0,29 à +0,45). Les deux mesures réunies donnent environ +0,3 arbre (de +0,1 à +0,5) : un petit gain, établi de justesse. B5, qui triait déjà sur 2, ne change pas.
 
 **Essayé sur 768 paires et abandonné :** ajouter aux candidats de B4 la pose que choisirait le bot attentif recalé (+0,06, de −0,13 à +0,26) ; lui faire choisir le dé des Oiseaux comme le bot attentif (+0,13, de −0,09 à +0,35). Les deux pistes semblaient prometteuses sur 96 parties (+0,4) : même leçon.
 
@@ -293,7 +293,20 @@ Cause, pour les pouvoirs : B4 n'examinait que 8 options au plus (l'Activiste en 
 - Donner à B4 plus de candidats de pose (8 au lieu de 6) : −0,5 (non établi). Grossir les poids des tuiles dans sa note des positions : −0,9 à −1,6.
 - Faire croire à B4 que ses partenaires jouent comme le bot attentif recalé : −4,4 arbres (de −6,5 à −2,2) sur 48 parties, et 2,4 tuiles bâties au lieu de 4,9. Chaque joueur compte alors sur les autres pour jouer les tuiles, et personne ne le fait. Sans échange, un joueur qui suppose ses partenaires habiles se décharge sur eux : c'est un effet du jeu sans entente, pas seulement des bots.
 
-**État du bot expert.** Il fait jeu égal avec le bot attentif recalé, sans le dépasser. Sa recherche n'ajoute presque rien au barème recalé à ce budget de calcul : la limite est la qualité de sa note des positions et de son modèle de partenaires, pas le nombre de coups examinés.
+**État des bots à recherche** (banc commun, 394 parties, mêmes tirages pour tous, tir `banc-v2-labo-mesure`) :
+
+| Niveau | Score | Fins avant le Tour 7 | Tuiles bâties | Parties par seconde et par cœur |
+| --- | --- | --- | --- | --- |
+| B3 recalé | 35,6 arbres | 22 % | 7,3 | 13,0 |
+| B4 | 34,9 | 29 % | 5,4 | 2,1 |
+| B5 | 34,9 | 27 % | 5,1 | 1,4 |
+
+- B3 recalé fait un peu mieux que B4 : +0,72 arbre (de +0,10 à +1,35), partie par partie.
+- B5 ne fait pas mieux que B4 : −0,03 (de −0,62 à +0,56), pour un tiers de calcul en plus.
+
+La recherche n'ajoute donc rien au barème recalé, à ces budgets de calcul. La limite est la qualité de la note des positions et du modèle de partenaires, pas le nombre de coups examinés. Les bots à recherche restent utiles comme seconde famille, qui joue autrement (moins de tuiles, plus de fins anticipées) : deux familles d'accord valent mieux qu'une. Les rendre réellement plus forts demande une note des positions apprise et un modèle de partenaires cohérent : c'est un chantier à part, à décider après le pré-tir.
+
+**Défaut du banc commun corrigé (version 3).** Dans les versions 1 et 2, l'épreuve s'arrêtait au bout de 120 secondes : 80 positions jouées sur 800 dans le dernier tir. Le nombre de cas dépendait donc de la machine, ce qui contredit le principe du banc. L'échelle des niveaux n'était pas touchée.
 
 ## Banc commun et pré-tir (décision de l'auteur, 23 déc. 2026)
 
