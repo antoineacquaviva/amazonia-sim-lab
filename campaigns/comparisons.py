@@ -18,10 +18,13 @@ def _key(row: GameSample) -> PairKey:
 
 def _index(rows: Sequence[GameSample]) -> dict[PairKey, GameSample]:
     out: dict[PairKey, GameSample] = {}
+    scenarios: set[tuple[int, int]] = set()
     for row in rows:
         key = _key(row)
-        if key in out:
+        scenario = (key[0], key[2])
+        if key in out or scenario in scenarios:
             raise ValueError(f"Paire ambiguë {key}")
+        scenarios.add(scenario)
         out[key] = row
     return out
 

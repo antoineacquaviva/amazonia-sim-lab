@@ -11,16 +11,21 @@ from pathlib import Path
 from time import perf_counter
 from typing import Any
 
-from bots import make_agent
+from bots import ObjectiveMode, make_agent
 from campaigns.comparisons import paired_effects
-from campaigns.metrics_s3 import GameSample, simulate_game_sample
-from campaigns.stats import compute_engine_bots_sha256
+from campaigns.metrics_s3 import GameSample, _round_ci, simulate_game_sample
+from campaigns.stats import cluster_stats, compute_engine_bots_sha256
 from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
 
 ROOT = Path(__file__).resolve().parents[1]
 CIRCLES = {c.key: c for c in ALL_197_CIRCLES}
 BOTS = {"B3": "B3_ATTENTIF", "B4": "B4_EXPERT", "B5": "B5_QUASI_OPTIMAL"}
+NEXT_BOT = {"B3": "B4", "B4": "B5"}
 STUDIES = {
+    "progression": "Profil de recherche suivant, B3 vers B4 ou B4 vers B5",
+    "conservation": "Priorité à la conservation avec le même profil",
+    "priorite-triomphe": "Priorité au triomphe avec le même profil",
+    "synergie": "Deux textes neutralisés, interaction calculée sur les quatre combinaisons",
     "information": "Pose 2 préparée avant résolution de V1, sans confirmation dans les deux bras",
     "information-sans-tisseur": "Même comparaison avec Tisseur neutralisé dans les deux bras",
     "de-oiseaux": "Dé choisi avant V1, poses informées sans confirmation dans les deux bras",
@@ -31,7 +36,7 @@ STUDIES = {
     "machines": "Machines indifférenciées",
     "tuile": "Texte neutralisé, support conservé",
 }
-SCHEMA = "sr1"
+SCHEMA = "sr2"
 
 
 def fingerprint(root: Path = ROOT) -> str:
@@ -54,6 +59,7 @@ class Study:
     pairs: int = 4
     seed: int = 100000
     tile: int = 0
+    other_tile: int = 0
 
     def validate(self) -> CircleSpec:
         if self.study not in STUDIES or self.circle not in CIRCLES:
@@ -67,15 +73,30 @@ class Study:
         circle = CIRCLES[self.circle]
         if self.study.startswith("de-oiseaux") and "OISEAUX" not in circle.peuples:
             raise ValueError("Choisir un cercle avec les Oiseaux")
-        if self.study == "information-sans-tisseur" and "#30" not in circle.active_tiles:
+        if (
+            self.study == "information-sans-tisseur"
+            and "#30" not in circle.active_tiles
+        ):
             raise ValueError("Choisir un cercle avec le Tisseur")
-        if self.study == "tuile":
+        if self.study == "progression" and self.bot not in NEXT_BOT:
+            raise ValueError("Choisir B3 ou B4 comme profil initial")
+        if self.study == "synergie":
+            if (
+                self.other_tile == self.tile
+                or f"#{self.other_tile:02}" not in circle.active_tiles
+            ):
+                raise ValueError(
+                    f"Choisir deux tuiles distinctes parmi {circle.active_tiles}"
+                )
+        elif self.other_tile:
+            raise ValueError("--other-tile est réservé aux synergies")
+        if self.study in ("tuile", "synergie"):
             if f"#{self.tile:02}" not in circle.active_tiles:
                 raise ValueError(
                     f"Choisir une tuile du cercle parmi {circle.active_tiles}"
                 )
         elif self.tile:
-            raise ValueError("--tile est réservé à l’étude tuile")
+            raise ValueError("--tile est réservé aux tuiles et synergies")
         return circle
 
     def token(self, version: str) -> str:
@@ -85,7 +106,7 @@ class Study:
     @classmethod
     def parse(cls, token: str, version: str) -> Study:
         fields = token.split(".")
-        if len(fields) != 9 or fields[0] != SCHEMA:
+        if len(fields) != 10 or fields[0] != SCHEMA:
             raise ValueError("Identifiant de rejeu invalide")
         if fields[1] != version:
             raise ValueError(
@@ -99,25 +120,35 @@ class Study:
             int(fields[6]),
             int(fields[7]),
             int(fields[8]),
+            int(fields[9]),
         )
         if token != spec.token(version):
             raise ValueError("Identifiant non canonique")
         return spec
 
 
-def _play(spec: Study, circle: CircleSpec, index: int, variant: bool) -> GameSample:
+def _play(
+    spec: Study, circle: CircleSpec, index: int, variant: bool, *, mute: int = 0
+) -> GameSample:
     change = spec.study if variant else ""
     information = spec.study.startswith("information")
     dice = spec.study.startswith("de-oiseaux")
-    neutral = set()
-    if change == "tuile":
+    neutral = {f"#{mute:02}"} if mute else set()
+    if change in ("tuile", "synergie"):
         neutral.add(f"#{spec.tile:02}")
+    if change == "synergie":
+        neutral.add(f"#{spec.other_tile:02}")
+    objective = {
+        "conservation": ObjectiveMode.CONSERVATION_PURE,
+        "priorite-triomphe": ObjectiveMode.TRIOMPHE_PRIORITAIRE,
+    }.get(change, ObjectiveMode.EQUILIBRE)
+    bot = NEXT_BOT[spec.bot] if change == "progression" else spec.bot
     if spec.study == "information-sans-tisseur":
         neutral.add("#30")
     return simulate_game_sample(
         circle,
         spec.difficulty,
-        lambda seed: make_agent(BOTS[spec.bot], bot_seed=seed),
+        lambda seed: make_agent(BOTS[bot], bot_seed=seed, objective=objective),
         scenario_seed=spec.seed + index,
         bot_seed=spec.seed + 100000 + index,
         rep_idx=index,
@@ -137,6 +168,10 @@ def _summary(rows: list[GameSample]) -> dict[str, Any]:
         "official_score_pct": round(sum(r.strict_trees_saved_pct for r in rows) / n, 4),
         "t7_score_pct": round(sum(r.t7_score_pct for r in rows) / n, 4),
         "triomphes": sum(r.is_triomphe for r in rows),
+        "stops": {
+            key: sum(r.official_outcome == key for r in rows)
+            for key in sorted({r.official_outcome for r in rows})
+        },
         "prepared": sum(r.preplanned_moves for r in rows),
         "fallbacks": sum(r.fallback_moves for r in rows),
         "early_dice": sum(r.early_dice for r in rows),
@@ -160,6 +195,51 @@ def _detail(row: GameSample) -> dict[str, Any]:
         "automatic_roots": row.automatic_roots,
         "activations": dict(row.tile_activations),
         "standing_by_turn_pct": [round(turn[1], 2) for turn in row.turn_snapshots],
+    }
+
+
+def _interactions(
+    both: list[GameSample],
+    only_a: list[GameSample],
+    only_b: list[GameSample],
+    neither: list[GameSample],
+) -> dict[str, Any]:
+    """Interaction à quatre bras, calculée avant agrégation sur chaque scénario."""
+    for rows in (only_a, only_b, neither):
+        if [(s.circle_id, s.difficulty, s.scenario_seed, s.bot_seed) for s in rows] != [
+            (s.circle_id, s.difficulty, s.scenario_seed, s.bot_seed) for s in both
+        ]:
+            raise ValueError("Les quatre bras doivent partager leurs tirages")
+    official = []
+    t7 = []
+    for ab, a, b, none in zip(both, only_a, only_b, neither, strict=True):
+        official.append(
+            ab.strict_trees_saved_pct
+            - a.strict_trees_saved_pct
+            - b.strict_trees_saved_pct
+            + none.strict_trees_saved_pct
+        )
+        t7.append(ab.t7_score_pct - a.t7_score_pct - b.t7_score_pct + none.t7_score_pct)
+    return {
+        "formula": "AB - A - B + 0",
+        "official_score_pt": _round_ci(*cluster_stats(official)),
+        "t7_score_pt": _round_ci(*cluster_stats(t7)),
+        "only_a_official_pct": _summary(only_a)["official_score_pct"],
+        "only_b_official_pct": _summary(only_b)["official_score_pct"],
+        "strongest_case": both[
+            max(range(len(official)), key=lambda i: abs(official[i]))
+        ].rep_idx
+        + 1,
+    }
+
+
+def _exposure(rows: list[GameSample], tid: str) -> dict[str, int]:
+    return {
+        "offered_games": len(rows),
+        "invested_games": sum(tid in dict(r.tile_first_invest_turn) for r in rows),
+        "built_games": sum(tid in dict(r.tile_built_turn) for r in rows),
+        "activated_games": sum(dict(r.tile_activations).get(tid, 0) > 0 for r in rows),
+        "activations": sum(dict(r.tile_activations).get(tid, 0) for r in rows),
     }
 
 
@@ -220,8 +300,18 @@ def run_study(
             "bot_seed": example.bot_seed,
             "official_delta_pt": round(delta[best], 4),
         },
-        "compute_ms": round((perf_counter() - start) * 1000, 2),
     }
+    if spec.tile:
+        data["reference_exposure_t7"] = {
+            f"#{tid:02}": _exposure(left, f"#{tid:02}")
+            for tid in (spec.tile, spec.other_tile)
+            if tid
+        }
+    if spec.study == "synergie":
+        only_a = [_play(spec, circle, i, False, mute=spec.other_tile) for i in indices]
+        only_b = [_play(spec, circle, i, False, mute=spec.tile) for i in indices]
+        data["interaction"] = _interactions(left, only_a, only_b, right)
+    data["compute_ms"] = round((perf_counter() - start) * 1000, 2)
     if case is not None:
         data["detail"] = {"reference": _detail(left[0]), "variant": _detail(right[0])}
     else:
@@ -231,4 +321,8 @@ def run_study(
         ) as f:
             json.dump(data, f, allow_nan=False, ensure_ascii=False)
         Path(f.name).replace(path)
-    return {**data, "cache_hit": False, "games_run": 2 * len(indices)}
+    return {
+        **data,
+        "cache_hit": False,
+        "games_run": (4 if spec.study == "synergie" else 2) * len(indices),
+    }

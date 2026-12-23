@@ -212,6 +212,11 @@ def test_paired_inference_and_seed_guard() -> None:
         paired_effects(left, [*right, right[-1]])
     with pytest.raises(ValueError):
         paired_effects(left, right[:-1])
+    with pytest.raises(ValueError):
+        paired_effects(
+            [*left, replace(left[0], rep_idx=99)],
+            [*right, replace(right[0], rep_idx=99)],
+        )
 
 
 def test_fdr_excludes_unestimable_tiles() -> None:

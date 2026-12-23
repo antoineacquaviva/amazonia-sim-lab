@@ -43,6 +43,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pairs", type=int, help="Nombre de paires, 4 par défaut.")
     parser.add_argument("--seed", type=int)
     parser.add_argument(
+        "--other-tile", type=int, help="Seconde tuile pour --study synergie."
+    )
+    parser.add_argument(
+        "--tables", type=Path, help="CSV anonyme des parties humaines de référence."
+    )
+    parser.add_argument(
         "--tile", type=int, help="Pour --study tuile, numéro sans dièse."
     )
     parser.add_argument(
@@ -59,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     options = {
         key: value
         for key, value in vars(args).items()
-        if key in ("circle", "difficulty", "bot", "pairs", "seed", "tile")
+        if key in ("circle", "difficulty", "bot", "pairs", "seed", "tile", "other_tile")
         and value is not None
     }
     if args.study or args.replay is not None:
@@ -74,7 +80,13 @@ def main(argv: list[str] | None = None) -> int:
                 else Study(args.study, **options)
             )
             report = run_study(spec, case=args.case, fresh=args.replay is not None)
-        except ValueError as exc:
+            if args.tables is not None:
+                from campaigns.calibration import compare_tables
+
+                if args.output and args.tables.resolve() == args.output.resolve():
+                    parser.error("Le rapport ne peut pas écraser le CSV de référence.")
+                report["tables"] = compare_tables(args.tables, report)
+        except (ValueError, OSError) as exc:
             parser.error(str(exc))
         compact = json.dumps(
             report, ensure_ascii=False, allow_nan=False, separators=(",", ":")
@@ -84,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
             args.output.write_text(compact + "\n", encoding="utf-8")
         print(compact)
         return 0
-    if options or args.case is not None:
+    if options or args.case is not None or args.tables is not None:
         parser.error("Préciser --study pour lancer un essai ciblé.")
     mode = "full" if args.full else ("agile" if args.agile else "smoke")
     out_path = args.output

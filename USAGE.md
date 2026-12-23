@@ -90,3 +90,28 @@ historique `BLIND_W2` pour cette méthode.
 Essayer `N4-MOEI` pour croiser Tisseur et Oiseaux. Vérifier `tisseur_turns`,
 `prepared`, `fallbacks`, `w2_revisions` et `early_dice` avant d’interpréter un
 écart. Zéro occasion observée laisse la question ouverte.
+
+### Stratégies, tuiles et comparaison aux tables
+
+- `--study conservation` et `--study priorite-triomphe` changent l’objectif
+  des bots à profil et budget identiques. `--study progression --bot B3` compare B4
+  à B3. Avec `--bot B4`, il compare B5 à B4. Les profils peuvent diverger sur les
+  positions et sur le coût de recherche. Aucun n’est supposé optimal.
+- `--study synergie --circle N4-MROH --tile 21 --other-tile 23` joue quatre
+  parties par tirage. `effects` compare deux textes neutralisés aux deux actifs.
+  `interaction` calcule, pour chaque scénario, le score avec les deux textes
+  moins les deux scores à texte unique plus le score des deux supports neutres.
+  Les deux tuiles peuvent venir de frontières distinctes. Les taux d’exposition
+  décrivent la référence prolongée à sept tours. L’effet englobe l’adaptation
+  des bots, même si une tuile ne s’active pas. Les activations ne comptent pas
+  toutes les occasions légales d’utiliser le pouvoir.
+- Pour la calibration, ajouter `--tables .tmp_runs/tables.csv` à un essai
+  dont la référence est le jeu standard. Fournir un fichier anonyme par cercle
+  et difficulté. En-tête exact `profil,cercle,difficulte,tour,score`. Exemple
+  fictif de ligne `rc5-reves,N4-MROH,NORMAL,7,29`. Utiliser le tour d’arrêt
+  officiel et le nombre d’arbres après Repousse. Le profil suppose la rc5 avec
+  accès universel aux Rêves actifs. Les tours 1 à 6 indiquent un triomphe.
+  Le calcul est descriptif, sans appariement humain-bot. Un écart positif
+  signifie que le bot obtient davantage. Le fichier est relu à chaque appel,
+  sans conserver les observations dans le cache. Un rejeu avec comparaison
+  humaine nécessite le même fichier en plus de l’identifiant.

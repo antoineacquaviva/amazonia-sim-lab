@@ -120,3 +120,69 @@ def test_tisseur_requires_an_eligible_circle(tmp_path: Path) -> None:
     assert report["variant"]["prepared"] > 0
     assert report["reference"]["prepared"] == 0
     assert report["reference"]["w2_revisions"] == report["variant"]["w2_revisions"] == 0
+
+
+def test_interaction_four_arms_and_replay(tmp_path: Path) -> None:
+    spec = Study("synergie", pairs=3, tile=21, other_tile=23)
+    report = run_study(spec, cache_dir=tmp_path)
+    assert report["games_run"] == 12
+    assert len(json.dumps(report, ensure_ascii=False).encode()) < 4096
+    assert Study.parse(report["replay"], fingerprint()) == spec
+    both, neither = report["reference"], report["variant"]
+    synergy = report["interaction"]
+    estimate = (
+        both["official_score_pct"]
+        - synergy["only_a_official_pct"]
+        - synergy["only_b_official_pct"]
+        + neither["official_score_pct"]
+    )
+    assert synergy["official_score_pt"]["mean"] == pytest.approx(estimate, abs=0.0003)
+    assert report["reference_exposure_t7"]["#21"]["offered_games"] == 3
+    example = run_study(spec, case=synergy["strongest_case"], cache_dir=tmp_path)
+    assert example["games_run"] == 4
+    assert example["interaction"]["official_score_pt"]["ci95_low"] is None
+    with pytest.raises(ValueError):
+        replace(spec, other_tile=spec.tile).validate()
+    with pytest.raises(ValueError):
+        Study("progression", bot="B5").validate()
+
+
+def test_table_comparison_never_enters_cache(tmp_path: Path) -> None:
+    from campaigns.calibration import compare_tables
+
+    path = tmp_path / "tables.csv"
+    header = "profil,cercle,difficulte,tour,score\n"
+    path.write_text(
+        header + "rc5-reves,N4-MROH,NORMAL,4,22\nrc5-reves,N4-MROH,NORMAL,7,33\n"
+    )
+    spec = Study("priorite-triomphe", pairs=2)
+    report = run_study(spec, cache_dir=tmp_path)
+    report["tables"] = compare_tables(path, report)
+    assert report["tables"]["human_official_score_pct"] == 62.5
+    assert report["tables"]["human_triomphe_pct"] == 50.0
+    assert "tables" not in run_study(spec, cache_dir=tmp_path)
+    for bad in (
+        "rc5-reves,N4-MROH,DIFFICILE,5,22",
+        "rc5-reves,N4-MROH,NORMAL,7,45",
+        "",
+    ):
+        path.write_text(header + bad)
+        with pytest.raises(ValueError):
+            compare_tables(path, report)
+
+
+def test_cli_summary_and_replay(tmp_path: Path, capsys, monkeypatch) -> None:
+    from scripts import run_campagne_v1_0_rc1 as cli
+
+    execute = cli.run_study
+    monkeypatch.setattr(
+        cli, "run_study", lambda spec, **kw: execute(spec, cache_dir=tmp_path, **kw)
+    )
+    assert cli.main(["--study", "conservation", "--pairs", "1"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["parameters"]["study"] == "conservation"
+    assert cli.main(["--replay", data["replay"], "--case", "1"]) == 0
+    again = json.loads(capsys.readouterr().out)
+    assert again["effects"] == data["effects"]
+    with pytest.raises(SystemExit):
+        cli.main(["--replay", data["replay"], "--pairs", "3"])
