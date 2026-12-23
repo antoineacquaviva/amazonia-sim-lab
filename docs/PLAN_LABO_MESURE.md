@@ -26,7 +26,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | `campaigns/temoins.py`, `scripts/temoins.py`, `tests/temoins_rc5.json` | 646 parties témoins, rejouées en 7 secondes à chaque passage du portique. |
 | `campaigns/stats.py`, `campaigns/metrics_s3.py`, `campaigns/metrics_s4.py`, `campaigns/runner_s5.py` | Mesures corrigées (voir ci-dessous). |
 | `tests/test_lot1_mesures.py` | Tests des mesures corrigées. |
-| `.github/workflows/portique.yml` | Les 7 portes et le test rapide rejoués à chaque envoi. |
+| `.github/workflows/portique.yml` | Les 7 portes et le test rapide rejoués à chaque envoi, plus les parties témoins sous PyPy 3.11. |
 
 ### Les parties témoins
 
@@ -36,7 +36,7 @@ Chaque empreinte chaîne l'état complet du plateau en fin de chaque tour.
 - **Limite connue.** Sur 646 parties, 640 finissent au Décompte et 6 par un Sommeil du Patron. Aucune ne finit par une Veillée des Racines : cette condition est couverte par des tests dédiés, pas par les témoins.
 - **Famille « bots » (55 parties).** Chaque profil du panel sur quelques tables. Elle bouge dès qu'un bot décide autrement.
 
-Si un changement est voulu : `uv run python scripts/temoins.py --update`, puis l'expliquer dans le message de commit. Lancée sous PyPy sur la VM, la commande sans option vérifie aussi que CPython et PyPy jouent les mêmes parties.
+Si un changement est voulu : `uv run python scripts/temoins.py --update`, puis l'expliquer dans le message de commit. Le portique GitHub rejoue aussi ces parties sous PyPy : le 23 déc. 2026, PyPy 3.11.17 a rejoué les 646 parties à l'identique de CPython 3.12.
 
 ### Les mesures corrigées
 
@@ -110,7 +110,6 @@ Environ 4 000 parties jouées sous CPython 3.12 sur 2 cœurs, hors dépôt. Ce s
 - `GameSample.tambour_used_count` compte les Tambours évincés, pas les Tambours joués (lot 4).
 - L'équité par Peuple compare des tables différentes, sans appariement (lot 4).
 - Le crédit contrefactuel et la saveur des décisions prolongent les parties avec un bot glouton (lot 4).
-- Le job PyPy du portique GitHub est informatif : une divergence entre CPython et PyPy ne bloque pas la fusion tant qu'il n'a pas tourné une première fois.
 - La prime à la prévoyance traite les deux difficultés d'une même table comme deux paires indépendantes (lot 4).
 - `H1` joue avec le budget de calcul de B4. Au budget de B5, son score ne change pas (−0,3 ± 1,9 point).
 - La campagne exclut B5 des sondes, faute de débit (lot 2 : arrêt dès que le résultat est clair).

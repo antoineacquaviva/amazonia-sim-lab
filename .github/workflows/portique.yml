@@ -41,10 +41,9 @@ jobs:
         run: uv run python scripts/run_campagne_v1_0_rc1.py --smoke --workers 2
 
   temoins-pypy:
-    name: Parties témoins sous PyPy 3.11 (informatif)
+    name: Parties témoins sous PyPy 3.11
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
