@@ -9,13 +9,13 @@ from typing import Any
 
 from bots import make_agent
 from campaigns.stats import (
+    Estimate,
     benjamini_hochberg,
-    cluster_stats,
     cvar20,
     empirical_bayes_shrink,
+    paired_delta_stats,
     percentile,
-    student_two_sided_p,
-    t_crit_975,
+    stratified_estimate,
 )
 from engine.assises import (
     DIFFICULTIES,
@@ -82,13 +82,23 @@ def _r4(x: float) -> float:
     return round(float(x), 4)
 
 
-def _round_ci(mean: float, se: float, lo: float, hi: float, p_val: float) -> dict[str, float]:
+def _optional(x: float | None) -> float | None:
+    return None if x is None else _r4(x)
+
+
+def _bounds(lo: float | None, hi: float | None) -> list[float] | None:
+    return None if lo is None or hi is None else [_r4(lo), _r4(hi)]
+
+
+def _round_ci(
+    mean: float, se: float | None, lo: float | None, hi: float | None, p_val: float | None
+) -> dict[str, float | None]:
     return {
         "mean": _r4(mean),
-        "se": _r4(se),
-        "ci95_low": _r4(lo),
-        "ci95_high": _r4(hi),
-        "p_value": _r4(p_val),
+        "se": _optional(se),
+        "ci95_low": _optional(lo),
+        "ci95_high": _optional(hi),
+        "p_value": p_val,
     }
 
 
@@ -162,6 +172,91 @@ class GameSample:
     turn_snapshots: tuple[tuple[float, ...], ...] = ()
     official_exhausted_sanctuaries: int = 0
     t7_exhausted_sanctuaries: int = 0
+    automatic_roots: int = 0
+    preplanned_moves: int = 0
+    fallback_moves: int = 0
+    early_dice: int = 0
+    scenario_seed: int = -1
+    bot_seed: int = -1
+
+    @property
+    def pair_key(self) -> tuple[int, int, int]:
+        """Clé d'appariement : même table, mêmes tirages, même graine de bot."""
+        return (self.circle_id, self.scenario_seed, self.bot_seed)
+
+
+MEASURE_NON_JOUEE = "NON_JOUEE"
+MEASURE_PEU_JOUEE = "PEU_JOUEE"
+MEASURE_JOUEE = "JOUEE"
+
+
+def tile_measure_status(built_games: int, paired_games: int) -> str:
+    """Statut de mesurabilité d'une tuile selon la part des parties où le bot la bâtit."""
+    if paired_games <= 0:
+        return MEASURE_NON_JOUEE
+    rate = float(built_games) / float(paired_games)
+    if rate < 0.05:
+        return MEASURE_NON_JOUEE
+    if rate < 0.25:
+        return MEASURE_PEU_JOUEE
+    return MEASURE_JOUEE
+
+
+def paired_score_deltas(
+    variant: Sequence[GameSample], reference: Sequence[GameSample]
+) -> tuple[list[float], list[float]]:
+    """Écarts (variante - référence) en points de % et en arbres, sur les seules paires communes."""
+    ref_by_key: dict[tuple[int, int, int], GameSample] = {}
+    for r_s in reference:
+        if r_s.scenario_seed < 0:
+            continue
+        if r_s.pair_key in ref_by_key:
+            raise ValueError(f"Référence en double pour la paire {r_s.pair_key}")
+        ref_by_key[r_s.pair_key] = r_s
+    d_pct: list[float] = []
+    d_trees: list[float] = []
+    for s in variant:
+        r = ref_by_key.get(s.pair_key)
+        if r is None or s.scenario_seed < 0:
+            continue
+        d_pct.append(s.t7_score_pct - r.t7_score_pct)
+        d_trees.append(float(s.t7_score_final - r.t7_score_final))
+    return (d_pct, d_trees)
+
+
+def alternating_difficulties(
+    circles: Sequence[CircleSpec], difficulties: Sequence[str] = DIFFICULTIES
+) -> list[str]:
+    """Alterne les difficultés au sein de chaque taille de table.
+
+    Alterner sur l'indice brut d'une liste rangée 3J, 4J, 5J, 6J lie la difficulté à la taille de
+    table (3J et 5J toujours dans l'une, 4J et 6J toujours dans l'autre).
+    """
+    seen: dict[int, int] = {}
+    out: list[str] = []
+    for c in circles:
+        k = seen.get(c.n_players, 0)
+        seen[c.n_players] = k + 1
+        out.append(difficulties[k % len(difficulties)])
+    return out
+
+
+def paired_score_block(
+    variant: Sequence[GameSample], reference: Sequence[GameSample]
+) -> dict[str, Any]:
+    """Bloc compact d'écart apparié (score T7) : points de %, arbres, IC 95 %, p, supériorité."""
+    d_pct, d_trees = paired_score_deltas(variant, reference)
+    st_pct = paired_delta_stats(d_pct)
+    st_trees = paired_delta_stats(d_trees)
+    return {
+        "n_pairs": st_pct["n_pairs"],
+        "delta_pt": st_pct["delta"],
+        "ci95_pt": st_pct["ci95"],
+        "delta_arbres": st_trees["delta"],
+        "ci95_arbres": st_trees["ci95"],
+        "p_value": st_pct["p_value"],
+        "prob_superiority_pct": st_pct["prob_superiority_pct"],
+    }
 
 
 def extract_game_sample(
@@ -170,6 +265,8 @@ def extract_game_sample(
     rep_idx: int,
     *,
     use_t7_metrics: bool = False,
+    scenario_seed: int = -1,
+    bot_seed: int = -1,
 ) -> GameSample:
     """Extrait un GameSample compact depuis un GameState terminé."""
     cfg = state.config
@@ -224,7 +321,7 @@ def extract_game_sample(
         for k in KEY_CLAUSES
         if state.clause_counters.get(k, 0) > 0
     )
-    tamb_used = int(state.clause_counters.get("tambour_evince_simultane", 0))
+    tamb_used = m_t7.tambour_placed
     return GameSample(
         circle_id=circle_id,
         n_players=cfg.n_players,
@@ -308,6 +405,10 @@ def extract_game_sample(
         orphan_build_pawns=m_t7.orphan_build_pawns,
         w2_revision_rounds=m_t7.w2_revision_rounds,
         w2_revised_moves=m_t7.w2_revised_moves,
+        automatic_roots=m_t7.automatic_roots,
+        preplanned_moves=m_t7.preplanned_moves,
+        fallback_moves=m_t7.fallback_moves,
+        early_dice=m_t7.early_dice,
         accalmie_counts=(
             int(ac.get("PASSER", 0)),
             int(ac.get("ENRACINER", 0)),
@@ -325,6 +426,8 @@ def extract_game_sample(
         turn_snapshots=tuple(m_t7.turn_snapshots),
         official_exhausted_sanctuaries=m_src.exhausted_sanctuaries,
         t7_exhausted_sanctuaries=m_t7.exhausted_sanctuaries,
+        scenario_seed=scenario_seed,
+        bot_seed=bot_seed,
     )
 
 
@@ -348,6 +451,8 @@ def simulate_game_sample(
     disable_triomphe: bool = False,
     build_wave2_only: bool = True,
     build_end_of_turn: bool = True,
+    preplan_wave2: bool = False,
+    early_oiseaux_die: bool = False,
 ) -> GameSample:
     """Exécute une partie complète et retourne son GameSample compact."""
     cfg = GameConfig(
@@ -365,12 +470,16 @@ def simulate_game_sample(
         disable_triomphe=disable_triomphe,
         build_wave2_only=build_wave2_only,
         build_end_of_turn=build_end_of_turn,
+        preplan_wave2=preplan_wave2,
+        early_oiseaux_die=early_oiseaux_die,
     )
     st = GameState(cfg)
     sc = GameScenario.generate(scenario_seed)
     ag = agent_factory(bot_seed)
     _engine_play_game(st, sc, ag, check_invariants=False)
-    return extract_game_sample(st, circle.circle_id, rep_idx)
+    return extract_game_sample(
+        st, circle.circle_id, rep_idx, scenario_seed=scenario_seed, bot_seed=bot_seed
+    )
 
 
 def stratified_cluster_stats(
@@ -378,62 +487,41 @@ def stratified_cluster_stats(
     value_fn: Callable[[GameSample], float],
     *,
     by_keys: Callable[[GameSample], tuple[Any, ...]],
-) -> tuple[float, float, float, float, float]:
-    """Moyenne équipondérée par strate (ex. 1/12 sur (N, diff) ou 1/4 sur N) avec SE par grappes circle_id."""
+) -> Estimate:
+    """Poids égaux par strate puis par cercle dans la strate."""
     strata: dict[tuple[Any, ...], dict[int, list[float]]] = {}
     for smp in samples:
-        sk = by_keys(smp)
-        strata.setdefault(sk, {}).setdefault(smp.circle_id, []).append(
-            float(value_fn(smp))
-        )
-    if not strata:
-        return (0.0, 0.0, 0.0, 0.0, 1.0)
-    k_strata = float(len(strata))
-    w_s = 1.0 / k_strata
-    mean_tot = 0.0
-    var_tot = 0.0
-    df_eff_num = 0.0
-    df_eff_den = 0.0
-    for c_map in strata.values():
-        c_means = [sum(vs) / float(len(vs)) for vs in c_map.values()]
-        m_s, se_s, _, _, _ = cluster_stats(c_means)
-        mean_tot += w_s * m_s
-        v_s = (w_s * se_s) ** 2
-        var_tot += v_s
-        if len(c_means) >= 2 and v_s > 0.0:
-            df_eff_num += v_s
-            df_eff_den += (v_s * v_s) / float(len(c_means) - 1)
-    se_tot = math.sqrt(max(0.0, var_tot))
-    df_eff = max(1, round((df_eff_num * df_eff_num) / df_eff_den)) if df_eff_den > 0.0 else 1
-    half = t_crit_975(df_eff) * se_tot
-    p_val = (
-        student_two_sided_p(abs(mean_tot) / se_tot, df_eff)
-        if se_tot > 1e-15
-        else (0.0 if abs(mean_tot) > 1e-15 else 1.0)
-    )
-    return (mean_tot, se_tot, mean_tot - half, mean_tot + half, p_val)
+        strata.setdefault(by_keys(smp), {}).setdefault(smp.circle_id, []).append(value_fn(smp))
+    return stratified_estimate([list(group.values()) for group in strata.values()])
 
 
-def success_curve_for_samples(samples: Sequence[GameSample]) -> dict[str, dict[str, float]]:
-    """Courbe commune de réussite X in (50..90) : Triomphe-OU-X% vs strict_trees_saved>=X%."""
-    n = len(samples)
-    if n == 0:
-        return {"rule_triomphe_or_x_pct": {}, "strict_trees_saved_x_pct": {}}
-    inv = 100.0 / float(n)
-    rule_d: dict[str, float] = {}
-    strict_d: dict[str, float] = {}
-    for x in SUCCESS_THRESHOLDS:
-        xf = float(x)
-        r_hits = sum(
-            1 for s in samples if s.is_triomphe or (s.t7_score_pct >= xf)
-        )
-        s_hits = sum(1 for s in samples if s.strict_trees_saved_pct >= xf)
-        rule_d[str(x)] = _r4(r_hits * inv)
-        strict_d[str(x)] = _r4(s_hits * inv)
-    return {
-        "rule_triomphe_or_x_pct": rule_d,
-        "strict_trees_saved_x_pct": strict_d,
-    }
+def sample_weights(
+    samples: Sequence[GameSample], stratify_by_difficulty: bool = True
+) -> list[float]:
+    """Poids normalisés dans l'ordre des parties."""
+    keys = [(s.n_players, s.difficulty if stratify_by_difficulty else "") for s in samples]
+    cells: dict[tuple[int, str], dict[int, int]] = {}
+    for s, key in zip(samples, keys, strict=True):
+        group = cells.setdefault(key, {})
+        group[s.circle_id] = group.get(s.circle_id, 0) + 1
+    return [
+        1.0 / (len(cells) * len(cells[key]) * cells[key][s.circle_id])
+        for s, key in zip(samples, keys, strict=True)
+    ]
+
+
+def success_curve_for_samples(
+    samples: Sequence[GameSample], *, stratify_by_difficulty: bool = True
+) -> dict[str, dict[str, float]]:
+    """Utilise les mêmes poids que le bilan de réussite."""
+    pairs = list(zip(samples, sample_weights(samples, stratify_by_difficulty), strict=True))
+    rule: dict[str, float] = {}
+    strict: dict[str, float] = {}
+    if samples:
+        for x in SUCCESS_THRESHOLDS:
+            rule[str(x)] = _r4(100 * math.fsum(w for s, w in pairs if s.is_triomphe or s.t7_score_pct >= x))
+            strict[str(x)] = _r4(100 * math.fsum(w for s, w in pairs if s.strict_trees_saved_pct >= x))
+    return {"rule_triomphe_or_x_pct": rule, "strict_trees_saved_x_pct": strict}
 
 
 def aggregate_double_horizon_block(
@@ -460,23 +548,37 @@ def aggregate_double_horizon_block(
         by_keys=key_fn,
     )
 
-    n_eveil = sum(1 for s in samples if s.official_outcome == OUTCOME_TRIOMPHE_EVEIL)
-    n_som = sum(1 for s in samples if s.official_outcome == OUTCOME_TRIOMPHE_SOMMEIL)
-    n_dbl = sum(1 for s in samples if s.official_outcome == OUTCOME_TRIOMPHE_DOUBLE)
-    inv = 100.0 / float(n)
+    weighted = list(zip(samples, sample_weights(samples, stratify_by_difficulty), strict=True))
+
+    def avg(fn: Callable[[GameSample], float]) -> float:
+        return _r4(math.fsum(w * fn(s) for s, w in weighted))
+
+    def rates(turn: int | None = None) -> dict[str, float]:
+        return {
+            key: avg(lambda s, outcome=outcome: 100.0 * (
+                s.official_outcome == outcome and (turn is None or s.official_tour_fin == turn)
+            ))
+            for key, outcome in (
+                ("EVEIL", OUTCOME_TRIOMPHE_EVEIL),
+                ("SOMMEIL", OUTCOME_TRIOMPHE_SOMMEIL),
+                ("DOUBLE", OUTCOME_TRIOMPHE_DOUBLE),
+            )
+        }
+
     t7_scores = [s.t7_score_pct for s in samples]
-    bga_pt = [s.bga_pauses_per_turn for s in samples]
-    phys_pt = [s.phys_ops_per_turn for s in samples]
     bga_by_n: dict[str, float] = {}
     bga_6j: list[float] = []
     for n_p in (3, 4, 5, 6):
         sub = [s.bga_pauses_per_turn for s in samples if s.n_players == n_p]
         if sub:
-            bga_by_n[str(n_p)] = _r4(sum(sub) / float(len(sub)))
+            group = [(s, w) for s, w in weighted if s.n_players == n_p]
+            bga_by_n[str(n_p)] = _r4(
+                math.fsum(w * s.bga_pauses_per_turn for s, w in group) / math.fsum(w for _, w in group)
+            )
             if n_p == 6:
                 bga_6j = sub
     bga_steps = [
-        _r4(sum(s.bga_pauses_by_step[i] / float(s.official_turns) for s in samples) / float(n))
+        avg(lambda s, i=i: s.bga_pauses_by_step[i] / s.official_turns)
         for i in range(5)
     ]
 
@@ -550,58 +652,32 @@ def aggregate_double_horizon_block(
 
     triomphe_by_turn_pct: dict[str, dict[str, float]] = {}
     for t in range(1, 7):
-        te = sum(
-            1
-            for s in samples
-            if s.official_outcome == OUTCOME_TRIOMPHE_EVEIL and s.official_tour_fin == t
-        )
-        ts = sum(
-            1
-            for s in samples
-            if s.official_outcome == OUTCOME_TRIOMPHE_SOMMEIL and s.official_tour_fin == t
-        )
-        td_cnt = sum(
-            1
-            for s in samples
-            if s.official_outcome == OUTCOME_TRIOMPHE_DOUBLE and s.official_tour_fin == t
-        )
-        triomphe_by_turn_pct[f"T{t}"] = {
-            "EVEIL": _r4(te * inv),
-            "SOMMEIL": _r4(ts * inv),
-            "DOUBLE": _r4(td_cnt * inv),
-            "TOTAL": _r4((te + ts + td_cnt) * inv),
-        }
+        row = rates(t)
+        row["TOTAL"] = avg(lambda s, t=t: 100.0 * (s.is_triomphe and s.official_tour_fin == t))
+        triomphe_by_turn_pct[f"T{t}"] = row
 
     return {
         "n_games": n,
+        "n_circles": len({s.circle_id for s in samples}),
+        "n_strata": len({key_fn(s) for s in samples}),
         "triomphe_rate_pct": _round_ci(*tri_stats),
-        "triomphe_by_way_pct": {
-            "EVEIL": _r4(n_eveil * inv),
-            "SOMMEIL": _r4(n_som * inv),
-            "DOUBLE": _r4(n_dbl * inv),
-        },
+        "triomphe_by_way_pct": rates(),
         "triomphe_by_turn_pct": triomphe_by_turn_pct,
-        "mean_exhausted_sanctuaries_per_game": _r4(
-            sum(s.official_exhausted_sanctuaries for s in samples) / float(n)
-        ),
-        "mean_exhausted_sanctuaries_t7_per_game": _r4(
-            sum(s.t7_exhausted_sanctuaries for s in samples) / float(n)
-        ),
-        "mean_official_tour_fin": _r4(
-            sum(s.official_tour_fin for s in samples) / float(n)
-        ),
+        "mean_exhausted_sanctuaries_per_game": avg(lambda s: s.official_exhausted_sanctuaries),
+        "mean_exhausted_sanctuaries_t7_per_game": avg(lambda s: s.t7_exhausted_sanctuaries),
+        "mean_official_tour_fin": avg(lambda s: s.official_tour_fin),
         "t7_score_pct": _round_ci(*t7_stats),
         "t7_cvar20_pct": _r4(cvar20(t7_scores)),
         "t7_p50_pct": _r4(percentile(t7_scores, 50.0)),
         "strict_trees_saved_65_pct": _round_ci(*strict65_stats),
-        "bga_pauses_per_turn": _r4(sum(bga_pt) / float(n)),
+        "bga_pauses_per_turn": avg(lambda s: s.bga_pauses_per_turn),
         "bga_pauses_per_turn_by_n": bga_by_n,
         "bga_pauses_per_turn_p95_6j": _r4(percentile(bga_6j, 95.0)) if bga_6j else 0.0,
         "bga_pauses_per_turn_by_step": bga_steps,
         "bga_assaut_pauses_total": sum(s.bga_assaut_pauses for s in samples),
-        "phys_ops_per_turn": _r4(sum(phys_pt) / float(n)),
+        "phys_ops_per_turn": avg(lambda s: s.phys_ops_per_turn),
         "dividend_triomphe_vs_t7": dividend,
-        "success_curve": success_curve_for_samples(samples),
+        "success_curve": success_curve_for_samples(samples, stratify_by_difficulty=stratify_by_difficulty),
     }
 
 
@@ -1265,35 +1341,9 @@ class TilePolicyOverrideAgent:
 
 def _paired_n_stratified_delta(
     by_n_pairs: Mapping[int, Mapping[int, list[float]]],
-) -> tuple[float, float, float, float, float]:
-    """Écart apparié équipondéré 1/K par N in {3,4,5,6} avec SE par grappes circle_id."""
-    valid_ns = [n_p for n_p in (3, 4, 5, 6) if by_n_pairs.get(n_p)]
-    if not valid_ns:
-        return (0.0, 0.0, 0.0, 0.0, 1.0)
-    w = 1.0 / float(len(valid_ns))
-    mean_tot = 0.0
-    var_tot = 0.0
-    df_num = 0.0
-    df_den = 0.0
-    for n_p in valid_ns:
-        c_map = by_n_pairs[n_p]
-        c_vals = [sum(vs) / float(len(vs)) for vs in c_map.values()]
-        m_n, se_n, _, _, _ = cluster_stats(c_vals)
-        mean_tot += w * m_n
-        v_n = (w * se_n) ** 2
-        var_tot += v_n
-        if len(c_vals) >= 2 and v_n > 0.0:
-            df_num += v_n
-            df_den += (v_n * v_n) / float(len(c_vals) - 1)
-    se_tot = math.sqrt(max(0.0, var_tot))
-    df_eff = max(1, round((df_num * df_num) / df_den)) if df_den > 0.0 else 1
-    half = t_crit_975(df_eff) * se_tot
-    p_val = (
-        student_two_sided_p(abs(mean_tot) / se_tot, df_eff)
-        if se_tot > 1e-15
-        else (0.0 if abs(mean_tot) > 1e-15 else 1.0)
-    )
-    return (mean_tot, se_tot, mean_tot - half, mean_tot + half, p_val)
+) -> Estimate:
+    """Normal uniquement pour les portraits, appariement avant agrégation."""
+    return stratified_estimate([list(group.values()) for group in by_n_pairs.values() if group])
 
 
 def aggregate_tile_portraits(
@@ -1311,6 +1361,7 @@ def aggregate_tile_portraits(
     raw_ests: list[float] = []
     raw_vars: list[float] = []
     p_vals: list[float] = []
+    estimable: list[str] = []
 
     for tid in tids:
         d_text_t7: dict[int, dict[int, list[float]]] = {}
@@ -1359,9 +1410,11 @@ def aggregate_tile_portraits(
         m_kp, _, _, _, _ = _paired_n_stratified_delta(d_keep_t7)
         m_bga, _, _, _, _ = _paired_n_stratified_delta(d_bga)
 
-        raw_ests.append(m_t7)
-        raw_vars.append(se_t7 * se_t7)
-        p_vals.append(p_t7)
+        if se_t7 is not None and p_t7 is not None:
+            estimable.append(tid)
+            raw_ests.append(m_t7)
+            raw_vars.append(se_t7 * se_t7)
+            p_vals.append(p_t7)
 
         nm = float(len(matched_norm)) if matched_norm else 1.0
         invested = sum(1 for s in matched_norm if tid in dict(s.tile_first_invest_turn))
@@ -1370,6 +1423,7 @@ def aggregate_tile_portraits(
             for s in matched_norm
             if tid in dict(s.tile_built_turn)
         ]
+        status = tile_measure_status(len(built_turns), len(matched_norm))
         orphan_abandoned = sum(
             1
             for s in matched_norm
@@ -1382,13 +1436,16 @@ def aggregate_tile_portraits(
         row: dict[str, Any] = {
             "famille": CATALOG_30_TILES[tid].famille,
             "n_paired": len(matched_norm),
+            "measure_status": status,
             "delta_text_vs_neutral_pt": _r4(m_t7),
-            "delta_text_vs_neutral_ci95": [_r4(lo_t7), _r4(hi_t7)],
-            "delta_text_p_raw": _r4(p_t7),
+            "delta_text_vs_neutral_ci95": _bounds(lo_t7, hi_t7),
+            "delta_text_p_raw": p_t7,
+            "delta_text_q_fdr": None,
+            "delta_text_eb_pt": None,
             "delta_text_strict65_pt": _r4(m_s65),
             "delta_text_triomphe_pt": _r4(m_tri),
-            "delta_build_decision_pt": _r4(m_bld),
-            "delta_keep_active_vs_root_asap_pt": _r4(m_kp),
+            "delta_build_decision_pt": _r4(m_bld) if d_build_t7 else None,
+            "delta_keep_active_vs_root_asap_pt": _r4(m_kp) if d_keep_t7 else None,
             "delta_bga_pauses_per_turn": _r4(m_bga),
             "invest_rate_pct": _r4(100.0 * invested / nm) if matched_norm else 0.0,
             "built_rate_pct": _r4(100.0 * len(built_turns) / nm) if matched_norm else 0.0,
@@ -1402,28 +1459,37 @@ def aggregate_tile_portraits(
         if b4_normal_map is not None and b4_neutral_map is not None:
             b4_d: dict[int, dict[int, list[float]]] = {}
             b4_cnt = 0
+            b4_built = 0
             for (cid, rep), sn4 in b4_normal_map.items():
                 snt4 = b4_neutral_map.get((tid, cid, rep))
                 if snt4 is None:
                     continue
                 b4_cnt += 1
+                if tid in dict(sn4.tile_built_turn):
+                    b4_built += 1
                 b4_d.setdefault(sn4.n_players, {}).setdefault(cid, []).append(
                     sn4.t7_score_pct - snt4.t7_score_pct
                 )
             if b4_cnt > 0:
-                b4_m, _, _, _, _ = _paired_n_stratified_delta(b4_d)
+                b4_m, _, b4_lo, b4_hi, _ = _paired_n_stratified_delta(b4_d)
                 row["b4_delta_text_vs_neutral_pt"] = _r4(b4_m)
+                row["b4_delta_text_vs_neutral_ci95"] = _bounds(b4_lo, b4_hi)
                 row["b4_n_paired"] = b4_cnt
+                row["b4_built_rate_pct"] = _r4(100.0 * b4_built / float(b4_cnt))
+                row["b4_measure_status"] = tile_measure_status(b4_built, b4_cnt)
             else:
                 row["b4_delta_text_vs_neutral_pt"] = None
+                row["b4_delta_text_vs_neutral_ci95"] = None
                 row["b4_n_paired"] = 0
+                row["b4_built_rate_pct"] = None
+                row["b4_measure_status"] = MEASURE_NON_JOUEE
 
         raw_rows[tid] = row
 
     q_vals = benjamini_hochberg(p_vals)
     eb_vals = empirical_bayes_shrink(raw_ests, raw_vars, prior_mean=0.0)
-    for tid, qv, ebv in zip(tids, q_vals, eb_vals, strict=True):
-        raw_rows[tid]["delta_text_q_fdr"] = _r4(qv)
+    for tid, qv, ebv in zip(estimable, q_vals, eb_vals, strict=True):
+        raw_rows[tid]["delta_text_q_fdr"] = qv
         raw_rows[tid]["delta_text_eb_pt"] = _r4(ebv)
 
     return raw_rows
@@ -1472,7 +1538,7 @@ def aggregate_frontier_matrices(
             "main_b_pt": _r4(mb),
             "both_pt": _r4(mboth),
             "synergy_2x2_pt": _r4(msyn),
-            "synergy_2x2_ci95": [_r4(losyn), _r4(hisyn)],
-            "synergy_p_raw": _r4(psyn),
+            "synergy_2x2_ci95": _bounds(losyn, hisyn),
+            "synergy_p_raw": psyn,
         }
     return out

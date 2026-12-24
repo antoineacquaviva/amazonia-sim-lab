@@ -125,16 +125,35 @@ def t_crit_975(df: int) -> float:
     return 0.5 * (lo + hi)
 
 
+@lru_cache(maxsize=1024)
+def t_crit_two_sided(df: int, alpha: float) -> float:
+    """Quantile bilatéral de Student : t tel que P(|T| > t) = alpha, par dichotomie."""
+    if df <= 0 or not (0.0 < alpha < 1.0):
+        return 0.0
+    lo, hi = 0.0, 1.0
+    while student_two_sided_p(hi, df) > alpha and hi < 1e6:
+        hi *= 2.0
+    for _ in range(100):
+        mid = 0.5 * (lo + hi)
+        if student_two_sided_p(mid, df) > alpha:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
 def cluster_stats(cluster_vals: Sequence[float]) -> tuple[float, float, float, float, float]:
     """Retourne (moyenne, SE, ci95_low, ci95_high, p_value) sur grappes independantes."""
     k = len(cluster_vals)
     if k == 0:
         return (0.0, 0.0, 0.0, 0.0, 1.0)
     vals = [float(v) for v in cluster_vals]
-    mean = sum(vals) / k
+    # math.fsum arrondit la somme exacte : même résultat sous CPython 3.12, dont le sum() est
+    # compensé, et sous PyPy 3.11, dont le sum() ne l'est pas (relecture du lot 4).
+    mean = math.fsum(vals) / k
     if k == 1:
         return (mean, 0.0, mean, mean, 1.0)
-    var = sum((x - mean) ** 2 for x in vals) / (k - 1)
+    var = math.fsum((x - mean) ** 2 for x in vals) / (k - 1)
     se = math.sqrt(max(0.0, var) / k)
     df = k - 1
     half = t_crit_975(df) * se
@@ -143,6 +162,83 @@ def cluster_stats(cluster_vals: Sequence[float]) -> tuple[float, float, float, f
     else:
         p_val = student_two_sided_p(abs(mean) / se, df)
     return (mean, se, mean - half, mean + half, p_val)
+
+
+Estimate = tuple[float, float | None, float | None, float | None, float | None]
+
+
+def _mean(values: Sequence[float]) -> float:
+    return math.fsum(values) / len(values)
+
+
+def stratified_estimate(strata: Sequence[Sequence[Sequence[float]]]) -> Estimate:
+    """Poids égaux par strate puis cercle, intervalle t de Welch approximatif.
+
+    Si chaque cercle est répliqué, le panel est fixe et la variance vient des
+    scénarios indépendants de chaque cellule. Sinon, utiliser les moyennes des
+    cercles indépendants par strate. Une strate isolée sans répétition ne permet
+    aucune inférence. Une variance empirique totale nulle reste indéterminée.
+    """
+    if not strata or any(not group or any(not cell for cell in group) for group in strata):
+        return 0.0, None, None, None, None
+    means = [[_mean(cell) for cell in group] for group in strata]
+    mean = _mean([_mean(group) for group in means])
+    components: list[tuple[Sequence[float], float]] = []
+    if all(len(cell) > 1 for group in strata for cell in group):
+        for group in strata:
+            weight = 1.0 / (len(strata) * len(group))
+            components.extend((cell, weight) for cell in group)
+    else:
+        components = [(group, 1.0 / len(strata)) for group in means]
+    variance = denominator = 0.0
+    for values, weight in components:
+        n = len(values)
+        if n < 2:
+            return mean, None, None, None, None
+        m = _mean(values)
+        v = weight**2 * math.fsum((x - m) ** 2 for x in values) / (n * (n - 1))
+        variance += v
+        denominator += v**2 / (n - 1)
+    if variance <= 1e-30 or denominator == 0:
+        return mean, None, None, None, None
+    se = math.sqrt(variance)
+    df = max(1, math.floor(variance**2 / denominator))
+    half = t_crit_975(df) * se
+    return mean, se, mean - half, mean + half, student_two_sided_p(abs(mean) / se, df)
+
+
+def cluster_estimate(cluster_vals: Sequence[float]) -> Estimate:
+    """Moyenne, erreur-type, bornes à 95 % et p bilatéral (None si non estimable)."""
+    return stratified_estimate([[cluster_vals]])
+
+
+def paired_delta_stats(
+    deltas: Sequence[float],
+) -> dict[str, float | int | list[float] | None]:
+    """Écart apparié (variante - référence) sur tirages identiques : moyenne, IC 95 %, p et supériorité.
+
+    `prob_superiority_pct` est la part des paires où la variante fait mieux (les égalités comptent 1/2).
+    Avec moins de 2 paires, aucun intervalle n'est calculable : `ci95` vaut None.
+    """
+    n = len(deltas)
+    if n == 0:
+        return {
+            "n_pairs": 0,
+            "delta": None,
+            "ci95": None,
+            "p_value": None,
+            "prob_superiority_pct": None,
+        }
+    vals = [float(d) for d in deltas]
+    mean, _se, lo, hi, p_val = cluster_stats(vals)
+    wins = sum(1.0 if d > 0.0 else (0.5 if d == 0.0 else 0.0) for d in vals)
+    return {
+        "n_pairs": n,
+        "delta": mean,
+        "ci95": [lo, hi] if n >= 2 else None,
+        "p_value": p_val if n >= 2 else None,
+        "prob_superiority_pct": 100.0 * wins / float(n),
+    }
 
 
 def benjamini_hochberg(p_values: Sequence[float]) -> list[float]:
@@ -213,12 +309,17 @@ def compute_engine_bots_sha256(root: Path | None = None) -> str:
 
 
 __all__ = [
+    "Estimate",
     "benjamini_hochberg",
+    "cluster_estimate",
     "cluster_stats",
     "compute_engine_bots_sha256",
     "cvar20",
     "empirical_bayes_shrink",
+    "paired_delta_stats",
     "percentile",
+    "stratified_estimate",
     "student_two_sided_p",
     "t_crit_975",
+    "t_crit_two_sided",
 ]
