@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-1732 mesures, 37 calculs. 12 à jour, 1720 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit 9ece71d).
+1834 mesures, 38 calculs. 114 à jour, 1720 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -189,6 +189,45 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Score au banc commun | B3_ATTENTIF | 35.37 arbres [34.46 ; 36.27], descriptif | 394 parties |
 | Score au banc commun | B4_EXPERT | 35.79 arbres [34.77 ; 36.82], descriptif | 394 parties |
 | Score au banc commun | B5_QUASI_OPTIMAL | 35.78 arbres [34.77 ; 36.79], descriptif | 394 parties |
+
+## campagne-full-9ece71d
+
+24 déc. 2026 · à jour · commit `9ece71d`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Sonde P1_DIFFICILE_2_3 : DIFFICILE_2_3 moins NORMAL_1_2, score officiel |  | -9.05 points de forêt [-11.28 ; -6.82], établi | 64 paires |
+| Sonde P1_BARE_FOREST_NORMAL : BARE_FOREST_NORMAL moins NORMAL_1_2, score officiel |  | -14.23 points de forêt [-17.34 ; -11.13], établi | 64 paires |
+| Sonde P1_BARE_FOREST_DIFFICILE : BARE_FOREST_DIFFICILE moins DIFFICILE_2_3, score officiel |  | -14.48 points de forêt [-17.77 ; -11.20], établi | 64 paires |
+| Sonde P2_NO_TRIOMPHE_7T : NO_TRIOMPHE_7T moins BOTH_ENABLED, score officiel |  | -1.04 points de forêt [-2.69 ; +0.62], non établi | 64 paires |
+| Sonde P2_SPRINTEUR_BOTH : SPRINTEUR_BOTH moins BOTH_ENABLED, score officiel |  | -7.95 points de forêt [-11.39 ; -4.50], établi | 64 paires |
+| Sonde P2_B3_CONSERVATION_NORMAL : B3_CONSERVATION_NORMAL moins BOTH_ENABLED, score officiel |  | +0.30 points de forêt [-0.98 ; +1.58], non établi | 64 paires |
+| Sonde P2_B3_PRIORITE_TRIOMPHE_NORMAL : B3_PRIORITE_TRIOMPHE_NORMAL moins BOTH_ENABLED, score officiel |  | -0.54 points de forêt [-2.22 ; +1.15], non établi | 64 paires |
+| Sonde P2_B3_CONSERVATION_DIFFICILE : B3_CONSERVATION_DIFFICILE moins BOTH_ENABLED_DIFFICILE, score officiel |  | -0.28 points de forêt [-1.08 ; +0.53], non établi | 64 paires |
+| Sonde P2_B3_PRIORITE_TRIOMPHE_DIFFICILE : B3_PRIORITE_TRIOMPHE_DIFFICILE moins BOTH_ENABLED_DIFFICILE, score officiel |  | -1.46 points de forêt [-3.28 ; +0.37], non établi | 64 paires |
+| Sonde P3_B3_BLIND_W2 : B3_BLIND_W2 moins B3_DIRECT_ONLY_W2, score officiel |  | -6.28 points de forêt [-8.40 ; -4.16], établi | 64 paires |
+| Sonde P3_B3_SINGLE_CONFIRM_W2 : B3_SINGLE_CONFIRM_W2 moins B3_DIRECT_ONLY_W2, score officiel |  | +2.20 points de forêt [+0.57 ; +3.84], établi | 64 paires |
+| Sonde P3_B4_BLIND_W2 : B4_BLIND_W2 moins B4_DIRECT_ONLY_W2, score officiel |  | -3.44 points de forêt [-5.99 ; -0.88], établi | 64 paires |
+| Sonde P3_B4_SINGLE_CONFIRM_W2 : B4_SINGLE_CONFIRM_W2 moins B4_DIRECT_ONLY_W2, score officiel |  | +5.11 points de forêt [+1.99 ; +8.23], établi | 64 paires |
+| Sonde P4_FORBID_INFILTRER : FORBID_INFILTRER moins ALLOW_INFILTRER, score officiel |  | -3.18 points de forêt [-6.34 ; -0.02], établi | 64 paires |
+| Sonde P5_NO_TAMBOUR : NO_TAMBOUR moins WITH_TAMBOUR, score officiel |  | -12.74 points de forêt [-15.64 ; -9.85], établi | 49 paires |
+| Sonde P5_B4_NO_TAMBOUR : B4_NO_TAMBOUR moins B4_WITH_TAMBOUR, score officiel |  | -6.79 points de forêt [-10.48 ; -3.10], établi | 49 paires |
+| Sonde P6_UNDIFF_MACHINES : UNDIFF_MACHINES moins DIFF_MACHINES, score officiel |  | +3.00 points de forêt [+1.53 ; +4.47], établi | 64 paires |
+| Pouvoir de la tuile #01 Le Caïman noir : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +0.01 points de forêt [-0.11 ; +0.13], non établi | 512 paires |
+| Pouvoir de la tuile #01 Le Caïman noir : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.36 points de forêt [-4.56 ; +5.28], non établi | 128 paires |
+| Pouvoir de la tuile #02 Le Jaguar : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +2.40 points de forêt [+1.32 ; +3.49], établi | 512 paires |
+| Pouvoir de la tuile #02 Le Jaguar : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.11 points de forêt [-0.70 ; +0.92], non établi | 128 paires |
+| Pouvoir de la tuile #03 L'Atèle : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +0.05 points de forêt [-0.05 ; +0.15], non établi | 512 paires |
+| Pouvoir de la tuile #03 L'Atèle : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | -0.24 points de forêt [-1.34 ; +0.85], non établi | 128 paires |
+| Pouvoir de la tuile #04 La Harpie féroce : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +3.52 points de forêt [+2.40 ; +4.64], établi | 512 paires |
+| Pouvoir de la tuile #04 La Harpie féroce : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.18 points de forêt [-1.36 ; +1.71], non établi | 128 paires |
+| Pouvoir de la tuile #05 Le Toucan toco : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +0.16 points de forêt [-0.14 ; +0.46], non établi | 512 paires |
+| Pouvoir de la tuile #05 Le Toucan toco : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.16 points de forêt [-9.45 ; +9.78], non établi | 128 paires |
+| Pouvoir de la tuile #06 L'Iguane vert : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +3.23 points de forêt [+2.14 ; +4.32], établi | 512 paires |
+| Pouvoir de la tuile #06 L'Iguane vert : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.88 points de forêt [-0.68 ; +2.44], non établi | 128 paires |
+| Pouvoir de la tuile #07 Le Tapir : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | -1.40 points de forêt [-2.21 ; -0.60], établi | 512 paires |
+
+… et 72 autres mesures, dans `fiches/campagne-full-9ece71d.jsonl`.
 
 ## tir-usages-b4
 
