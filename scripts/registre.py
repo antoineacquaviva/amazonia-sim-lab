@@ -1,0 +1,436 @@
+"""Registre des mesures : dépôt des fiches sur la branche `registre`, import, sommaire.
+
+    registre.py deposer-tir NOM          (réservé au workflow : verse le tir de la branche courante)
+    registre.py importer-tirs            verse les tirs passés (branches tir/*) qui n'y sont pas encore
+    registre.py importer FICHIER --nom campagne-full-2026-12-24
+    registre.py sommaire                 réécrit SOMMAIRE.md
+    registre.py empreintes [INSTRUMENT]  les trois empreintes de l'arbre de travail
+
+La branche `registre` ne contient que des fichiers ajoutés, jamais réécrits :
+`fiches/<source>.jsonl` (une fiche par ligne), `resultats/<source>.json` (le fichier complet)
+et `resultats/<source>.txt` (le constat). `SOMMAIRE.md` est recalculé à chaque dépôt.
+Pour lire le registre : `scripts/labo.py consulter MOT`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import atexit
+import io
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from campaigns import registre as reg
+from campaigns.stats import compute_engine_bots_sha256
+
+BRANCHE = "registre"
+DISTANT = "origin"
+ATTENTE_S = 3.0  # entre deux essais de dépôt, quand un autre calcul vient de pousser
+_CHEMINS_D_EMPREINTE = ("engine", "bots", "campaigns", "contracts", "tests/temoins_rc5.json")
+_LISEZ_MOI = """# Registre des mesures
+
+Cette branche est le sommaire de toutes les mesures du simulateur. Le code l'écrit ; personne ne la modifie à la main.
+
+- `SOMMAIRE.md` : toutes les mesures, les plus récentes d'abord, avec leur état.
+- `fiches/` : une ligne par mesure (question, résultat, marge, taille, version du jeu).
+- `resultats/` : le fichier complet de chaque calcul, auquel chaque fiche renvoie.
+
+Rien n'est jamais réécrit : une mesure périmée reste, datée. Son état (à jour, à rejouer, historique) se calcule à la lecture.
+
+Pour interroger le registre depuis le dépôt : `uv run python scripts/labo.py consulter Tambour`.
+"""
+
+
+def _git(*args: str, cwd: Path = ROOT, check: bool = True) -> str:
+    fait = subprocess.run(["git", *args], cwd=cwd, check=check, capture_output=True, text=True)
+    return fait.stdout.strip()
+
+
+def _git_octets(*args: str, cwd: Path = ROOT) -> bytes:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True).stdout
+
+
+def _rapatrier(ref: str, depot: Path, distant: str = DISTANT) -> bool:
+    """Met à jour refs/remotes/<distant>/<ref>. Faux si la branche n'existe pas ou si le réseau manque."""
+    cible = f"+refs/heads/{ref}:refs/remotes/{distant}/{ref}"
+    # Dans un clone superficiel (le workflow), ne rapatrier que le dernier commit de la branche
+    superficiel = _git("rev-parse", "--is-shallow-repository", cwd=depot, check=False) == "true"
+    profondeur = ["--depth=1"] if superficiel else []
+    fait = subprocess.run(["git", "fetch", "--quiet", *profondeur, distant, cible], cwd=depot, capture_output=True, text=True, check=False)
+    return fait.returncode == 0
+
+
+def _existe(ref: str, depot: Path) -> bool:
+    fait = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd=depot, capture_output=True, check=False)
+    return fait.returncode == 0
+
+
+# ------------------------------------------------------------ arbres et empreintes
+
+_ARBRES: dict[tuple[str, str], Path | None] = {}
+_TEMPORAIRES: list[str] = []
+
+
+@atexit.register
+def _menage() -> None:
+    for dossier in _TEMPORAIRES:
+        shutil.rmtree(dossier, ignore_errors=True)
+
+
+def _extraire(archive: bytes, dossier: Path) -> None:
+    """Extrait une archive produite par git : fichiers ordinaires, chemins relatifs seulement."""
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        for membre in tar.getmembers():
+            chemin = Path(membre.name)
+            if not membre.isfile() or chemin.is_absolute() or ".." in chemin.parts:
+                continue
+            source = tar.extractfile(membre)
+            if source is None:
+                continue
+            cible = dossier / chemin
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            cible.write_bytes(source.read())
+
+
+def arbre_d_un_commit(commit: str, depot: Path = ROOT) -> Path | None:
+    """Fichiers d'un commit qui servent aux empreintes, dans un dossier jetable. None si le commit manque."""
+    cle = (str(depot), commit)
+    if cle not in _ARBRES:
+        _ARBRES[cle] = None
+        if commit and _existe(commit, depot):
+            presents = _git("ls-tree", "--name-only", commit, "--", *_CHEMINS_D_EMPREINTE, cwd=depot).split()
+            if presents:
+                dossier = tempfile.mkdtemp(prefix="registre-arbre-")
+                _TEMPORAIRES.append(dossier)
+                _extraire(_git_octets("archive", "--format=tar", commit, "--", *presents, cwd=depot), Path(dossier))
+                _ARBRES[cle] = Path(dossier)
+    return _ARBRES[cle]
+
+
+def versions_d_un_resultat(resultat: dict[str, Any], depot: Path = ROOT) -> Callable[[str], dict[str, Any]]:
+    """Rend la fonction qui date une mesure : commit, interpréteur et empreintes, par instrument.
+
+    Les empreintes sont calculées sur le commit que le fichier annonce. Si ce commit est introuvable,
+    ou si le fichier n'en vient pas (moteur et bots différents), elles restent vides : la mesure
+    sera lue comme historique, faute de savoir ce qu'elle a mesuré.
+    """
+    trace = resultat.get("tracabilite") or resultat.get("traceability") or {}
+    commit = str(trace.get("commit") or trace.get("commit_sha") or "")
+    python = trace.get("python") or trace.get("python_runtime")
+    annonce = str(trace.get("engine_bots_sha256") or "")
+    racine = arbre_d_un_commit(commit, depot)
+    probleme: str | None = None
+    if racine is None:
+        probleme = "commit introuvable dans ce dépôt"
+    elif annonce and not compute_engine_bots_sha256(racine).startswith(annonce):
+        probleme = "le fichier ne vient pas du commit qu'il annonce (moteur ou bots différents)"
+
+    def versions(instrument: str) -> dict[str, Any]:
+        base: dict[str, Any] = {"commit": commit or None, "python": python}
+        if racine is None or probleme is not None:
+            return {**base, "jeu": None, "bots": None, "outil": None, "probleme": probleme}
+        return {**base, **reg.empreintes(racine, instrument)}
+
+    return versions
+
+
+def reference_main(depot: Path = ROOT, *, rafraichir: bool = True) -> reg.Reference:
+    """Empreintes de `main`, pour le sommaire ; à défaut, celles de l'arbre de travail."""
+    if rafraichir:
+        _rapatrier("main", depot)
+    ref = f"{DISTANT}/main"
+    racine = arbre_d_un_commit(ref, depot)
+    if racine is None:
+        return reference_locale(depot)
+    return reg.Reference(racine, f"main (commit {_git('rev-parse', '--short', ref, cwd=depot)})")
+
+
+def reference_locale(depot: Path = ROOT) -> reg.Reference:
+    commit = _git("rev-parse", "--short", "HEAD", cwd=depot, check=False) or "inconnu"
+    return reg.Reference(depot, f"l'arbre de travail (commit {commit})")
+
+
+# ------------------------------------------------------------------ lecture du registre
+
+
+def lire_registre(depot: Path = ROOT, *, rafraichir: bool = True, ref: str | None = None) -> list[dict[str, Any]]:
+    """Toutes les fiches de la branche `registre`. Liste vide si la branche n'existe pas encore."""
+    if rafraichir:
+        _rapatrier(BRANCHE, depot)
+    ref = ref or f"{DISTANT}/{BRANCHE}"
+    if not _existe(ref, depot):
+        return []
+    try:
+        archive = _git_octets("archive", "--format=tar", ref, "--", "fiches", cwd=depot)
+    except subprocess.CalledProcessError:
+        return []
+    fiches: list[dict[str, Any]] = []
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        for membre in sorted(tar.getmembers(), key=lambda m: m.name):
+            source = tar.extractfile(membre) if membre.isfile() and membre.name.endswith(".jsonl") else None
+            if source is not None:
+                fiches += reg.lire_fiches(source.read().decode("utf-8"))
+    return fiches
+
+
+def lire_fichier_du_registre(chemin: str, depot: Path = ROOT, *, ref: str | None = None) -> str | None:
+    """Un fichier de la branche `registre` (un résultat complet, par exemple), ou None."""
+    ref = ref or f"{DISTANT}/{BRANCHE}"
+    fait = subprocess.run(["git", "show", f"{ref}:{chemin}"], cwd=depot, capture_output=True, check=False)
+    return fait.stdout.decode("utf-8") if fait.returncode == 0 else None
+
+
+# -------------------------------------------------------------------------------- dépôt
+
+
+def preparer_source(
+    source: str,
+    resultat: dict[str, Any],
+    *,
+    date: str,
+    commande: list[str] | None,
+    constat: str | None = None,
+    depot: Path = ROOT,
+) -> dict[str, bytes]:
+    """Fichiers à verser pour un calcul : ses fiches, son résultat complet, son constat."""
+    fiches = reg.construire_fiches(
+        resultat, source=source, date=date, commande=commande, versions=versions_d_un_resultat(resultat, depot)
+    )
+    brut = json.dumps(resultat, ensure_ascii=False, separators=(",", ":")) + "\n"
+    fichiers = {
+        f"fiches/{source}.jsonl": reg.ecrire_fiches(fiches).encode("utf-8"),
+        f"resultats/{source}.json": brut.encode("utf-8"),
+    }
+    if constat:
+        fichiers[f"resultats/{source}.txt"] = constat.encode("utf-8")
+    return fichiers
+
+
+def _identite() -> list[str]:
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return ["-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com"]
+    return []
+
+
+def deposer(
+    fichiers: dict[str, bytes],
+    message: str,
+    *,
+    depot: Path = ROOT,
+    distant: str = DISTANT,
+    essais: int = 6,
+    pousser: bool = True,
+) -> list[str]:
+    """Ajoute des fichiers à la branche `registre`, recalcule le sommaire et pousse.
+
+    Un fichier déjà présent n'est jamais réécrit. Si un autre dépôt est passé entre-temps,
+    on repart de la branche à jour et on recommence : deux calculs qui finissent ensemble
+    y figurent tous les deux.
+    """
+    ajoutes: list[str] = []
+    dernier = ""
+    for essai in range(essais):
+        _rapatrier(BRANCHE, depot, distant)
+        base = f"{distant}/{BRANCHE}"
+        with tempfile.TemporaryDirectory(prefix="registre-depot-") as tmp:
+            arbre = Path(tmp) / "registre"
+            if _existe(base, depot):
+                _git("worktree", "add", "--detach", str(arbre), base, cwd=depot)
+            else:
+                _git("worktree", "add", "--detach", str(arbre), "HEAD", cwd=depot)
+                _git("checkout", "--orphan", f"registre-{os.getpid()}", cwd=arbre)
+                _git("rm", "-rf", "--quiet", ".", cwd=arbre)
+            try:
+                ajoutes = []
+                for chemin, contenu in sorted(fichiers.items()):
+                    cible = arbre / chemin
+                    if cible.exists():
+                        continue
+                    cible.parent.mkdir(parents=True, exist_ok=True)
+                    cible.write_bytes(contenu)
+                    ajoutes.append(chemin)
+                if not (arbre / "README.md").exists():
+                    (arbre / "README.md").write_text(_LISEZ_MOI, encoding="utf-8", newline="\n")
+                fiches: list[dict[str, Any]] = []
+                for jsonl in sorted((arbre / "fiches").glob("*.jsonl")):
+                    fiches += reg.lire_fiches(jsonl.read_text(encoding="utf-8"))
+                sommaire = reg.rendre_sommaire(fiches, reference_main(depot), date=time.strftime("%Y-%m-%d", time.gmtime()))
+                (arbre / "SOMMAIRE.md").write_text(sommaire, encoding="utf-8", newline="\n")
+                _git("add", "-A", cwd=arbre)
+                if not _git("status", "--porcelain", cwd=arbre):
+                    return ajoutes
+                _git(*_identite(), "commit", "--quiet", "-m", message, cwd=arbre)
+                if not pousser:
+                    _git("update-ref", f"refs/remotes/{distant}/{BRANCHE}", "HEAD", cwd=arbre)
+                    return ajoutes
+                pousse = subprocess.run(
+                    ["git", "push", "--quiet", distant, f"HEAD:refs/heads/{BRANCHE}"],
+                    cwd=arbre,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                if pousse.returncode == 0:
+                    return ajoutes
+                dernier = pousse.stderr.strip()
+            finally:
+                subprocess.run(["git", "worktree", "remove", "--force", str(arbre)], cwd=depot, capture_output=True, check=False)
+                subprocess.run(["git", "branch", "-D", f"registre-{os.getpid()}"], cwd=depot, capture_output=True, check=False)
+        time.sleep(ATTENTE_S * (1 + essai))
+    raise RuntimeError(f"Dépôt au registre refusé après {essais} essais : {dernier}")
+
+
+def deposer_tir(nom: str, racine: Path = ROOT, *, pousser: bool = True) -> int:
+    """Verse au registre le tir que le workflow vient de jouer sur la branche courante."""
+    resultat_json = racine / "tirs" / "resultat.json"
+    if not resultat_json.is_file():
+        print("Registre : pas de résultat à verser (le tir a échoué avant d'écrire).")
+        return 0
+    resultat = json.loads(resultat_json.read_text(encoding="utf-8"))
+    brut = os.environ.get("TIR_COMMANDE", "").strip()
+    demande = racine / "tirs" / "demande.json"
+    if brut:
+        commande: list[str] | None = shlex.split(brut)
+    elif demande.is_file():
+        commande = list(json.loads(demande.read_text(encoding="utf-8"))["commande"])
+    else:
+        commande = None
+    constat = racine / "tirs" / "resultat.txt"
+    source = f"tir-{nom}"
+    fichiers = preparer_source(
+        source,
+        resultat,
+        date=time.strftime("%Y-%m-%d", time.gmtime()),
+        commande=commande,
+        constat=constat.read_text(encoding="utf-8") if constat.is_file() else None,
+        depot=racine,
+    )
+    ajoutes = deposer(fichiers, f"registre: {source}", depot=racine, pousser=pousser)
+    n = len(reg.lire_fiches(fichiers[f"fiches/{source}.jsonl"].decode("utf-8")))
+    print(f"Registre : {n} fiche(s) pour {source}" + ("" if ajoutes else " (déjà versé, rien de réécrit)"))
+    return 0
+
+
+def tirs_distants(depot: Path = ROOT) -> list[str]:
+    subprocess.run(
+        ["git", "fetch", "--quiet", DISTANT, "+refs/heads/tir/*:refs/remotes/origin/tir/*"],
+        cwd=depot,
+        capture_output=True,
+        check=False,
+    )
+    refs = _git("for-each-ref", "--format=%(refname:short)", f"refs/remotes/{DISTANT}/tir/", cwd=depot).split()
+    return sorted(r.split("/tir/", 1)[1] for r in refs)
+
+
+def importer_tirs(depot: Path = ROOT, *, pousser: bool = True) -> int:
+    """Verse les tirs déjà joués (branches tir/*) qui ne sont pas encore au registre."""
+    deja = {f["source"]["nom"] for f in lire_registre(depot)}
+    fichiers: dict[str, bytes] = {}
+    verses = []
+    for nom in tirs_distants(depot):
+        source = f"tir-{nom}"
+        ref = f"{DISTANT}/tir/{nom}"
+        fait = subprocess.run(["git", "show", f"{ref}:tirs/resultat.json"], cwd=depot, capture_output=True, check=False)
+        if source in deja or fait.returncode != 0:
+            continue
+        resultat = json.loads(fait.stdout.decode("utf-8"))
+        demande = subprocess.run(["git", "show", f"{ref}:tirs/demande.json"], cwd=depot, capture_output=True, check=False)
+        constat = subprocess.run(["git", "show", f"{ref}:tirs/resultat.txt"], cwd=depot, capture_output=True, check=False)
+        fichiers.update(
+            preparer_source(
+                source,
+                resultat,
+                date=_git("log", "-1", "--format=%cs", ref, cwd=depot),
+                commande=list(json.loads(demande.stdout.decode("utf-8"))["commande"]) if demande.returncode == 0 else None,
+                constat=constat.stdout.decode("utf-8") if constat.returncode == 0 else None,
+                depot=depot,
+            )
+        )
+        verses.append(source)
+    if not verses:
+        print("Registre : aucun tir nouveau à verser.")
+        return 0
+    deposer(fichiers, f"registre: import de {len(verses)} tir(s) déjà joué(s)", depot=depot, pousser=pousser)
+    print(f"Registre : {len(verses)} tir(s) versé(s) : {', '.join(verses)}")
+    return 0
+
+
+def importer_fichier(
+    chemin: Path, nom: str, *, date: str | None, commande: list[str] | None, depot: Path = ROOT, pousser: bool = True
+) -> int:
+    """Verse un fichier de résultats déjà produit (une campagne jouée sur la VM, par exemple), sans rien rejouer."""
+    if not nom or any(c not in "abcdefghijklmnopqrstuvwxyz0123456789-" for c in nom):
+        raise ValueError("Nom de source : minuscules, chiffres et tirets")
+    resultat = json.loads(chemin.read_text(encoding="utf-8"))
+    versions = versions_d_un_resultat(resultat, depot)
+    exemple = versions(reg.instrument_d_un_resultat(resultat) or "campagne")
+    if exemple.get("probleme"):
+        print(f"Attention : {exemple['probleme']}. Les fiches seront lues comme historiques.", file=sys.stderr)
+    jour = date or time.strftime("%Y-%m-%d", time.gmtime(chemin.stat().st_mtime))
+    fichiers = preparer_source(nom, resultat, date=jour, commande=commande, depot=depot)
+    ajoutes = deposer(fichiers, f"registre: {nom}", depot=depot, pousser=pousser)
+    n = len(reg.lire_fiches(fichiers[f"fiches/{nom}.jsonl"].decode("utf-8")))
+    print(
+        f"Registre : {n} fiche(s) pour {nom}, commit {exemple.get('commit')}"
+        + ("" if ajoutes else " (déjà versé, rien de réécrit)")
+    )
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Registre des mesures (branche « registre »).")
+    subs = parser.add_subparsers(dest="action", required=True)
+    p_tir = subs.add_parser("deposer-tir", help="Réservé au workflow : verse le tir de la branche courante.")
+    p_tir.add_argument("nom")
+    subs.add_parser("importer-tirs", help="Verse les tirs passés qui ne sont pas encore au registre.")
+    p_imp = subs.add_parser("importer", help="Verse un fichier de résultats déjà produit, sans rien rejouer.")
+    p_imp.add_argument("fichier", type=Path)
+    p_imp.add_argument("--nom", required=True, help="Nom de la source : minuscules, chiffres et tirets.")
+    p_imp.add_argument("--date", default=None, help="Jour de la mesure, AAAA-MM-JJ (défaut : date du fichier).")
+    p_imp.add_argument("--commande", default=None, help="Commande qui a produit le fichier, si on la connaît.")
+    subs.add_parser("sommaire", help="Recalcule SOMMAIRE.md sur la branche du registre.")
+    p_emp = subs.add_parser("empreintes", help="Les trois empreintes de l'arbre de travail.")
+    p_emp.add_argument("instrument", nargs="?", default="comparer", choices=sorted(reg.INSTRUMENTS))
+    for p in (p_tir, p_imp, subs.choices["importer-tirs"], subs.choices["sommaire"]):
+        p.add_argument("--sans-pousser", action="store_true", help="Prépare le dépôt sans le pousser (essais).")
+    args = parser.parse_args(argv)
+    try:
+        if args.action == "deposer-tir":
+            return deposer_tir(args.nom, pousser=not args.sans_pousser)
+        if args.action == "importer-tirs":
+            return importer_tirs(pousser=not args.sans_pousser)
+        if args.action == "importer":
+            commande = shlex.split(args.commande) if args.commande else None
+            return importer_fichier(args.fichier, args.nom, date=args.date, commande=commande, pousser=not args.sans_pousser)
+        if args.action == "sommaire":
+            deposer({}, "registre: sommaire recalculé", pousser=not args.sans_pousser)
+            print("Registre : sommaire recalculé.")
+            return 0
+        for nom, valeur in reg.empreintes(ROOT, args.instrument).items():
+            print(f"{nom} = {valeur}")
+        return 0
+    except (ValueError, OSError, RuntimeError) as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        return 2
+    except subprocess.CalledProcessError as exc:
+        erreur = exc.stderr if isinstance(exc.stderr, str) else (exc.stderr or b"").decode("utf-8", "replace")
+        print(f"Erreur git : {erreur.strip()}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -395,6 +395,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_rj.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
+
+    p_co = subs.add_parser(
+        "consulter",
+        help="Cherche dans le registre ce qui a déjà été mesuré, sans rien jouer.",
+    )
+    p_co.add_argument("mots", nargs="*", help="Mots du jeu : Tambour, « Au loin », #23, un bot, une option…")
+    p_co.add_argument("--fiche", default=None, help="Affiche une fiche en entier, par son identifiant.")
+    p_co.add_argument("--tout", action="store_true", help="Toutes les mesures trouvées, sans limite de lignes.")
+    p_co.add_argument("--hors-ligne", action="store_true", help="Lit la copie locale du registre, sans le rapatrier.")
     return parser
 
 
@@ -613,6 +622,33 @@ def _run_banc(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_consulter(args: argparse.Namespace) -> int:
+    from campaigns import registre as reg
+    from scripts.registre import lire_registre, reference_locale
+
+    fiches = lire_registre(rafraichir=not args.hors_ligne)
+    if not fiches:
+        print("Le registre est vide ou hors d'atteinte (branche « registre » du dépôt).", file=sys.stderr)
+        return 3
+    reference = reference_locale()
+    if args.fiche is not None:
+        trouvee = [f for f in fiches if f["id"] == args.fiche]
+        if not trouvee:
+            raise ValueError(f"Fiche inconnue : {args.fiche}")
+        print(reg.rendre_fiche(trouvee[0], reference))
+        return 0
+    if not args.mots:
+        comptes = {e: sum(1 for f in fiches if reg.etat(f, reference) == e) for e in reg.ETATS}
+        print(
+            f"Registre : {len(fiches)} mesures ("
+            + ", ".join(f"{n} {e}" for e, n in comptes.items())
+            + f"). Référence : {reference.nom}.\nDonne un mot du jeu : consulter Tambour, consulter \"#23\" B4_EXPERT."
+        )
+        return 0
+    print(reg.rendre_consultation(fiches, args.mots, reference, limite=len(fiches) if args.tout else 8))
+    return 0
+
+
 def _render_study(report: dict[str, Any]) -> str:
     params = report["parameters"]
     eff = report["effects"]
@@ -672,6 +708,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{key} = {json.dumps(default, ensure_ascii=False)}")
         return 0
     try:
+        if args.commande == "consulter":
+            return _run_consulter(args)
         if args.commande == "etude":
             return _run_etude_or_rejouer(args, replay=False)
         if args.commande == "rejouer":

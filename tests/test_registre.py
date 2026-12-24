@@ -1,0 +1,349 @@
+"""Registre des mesures : empreintes, fiches, états, consultation, dépôt (exigences A1 à A9)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from campaigns import registre as reg
+from campaigns.stats import compute_engine_bots_sha256
+from scripts import registre as depot_registre
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _git(*args: str, cwd: Path) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _ecrire(racine: Path, fichiers: dict[str, str]) -> None:
+    for chemin, contenu in fichiers.items():
+        cible = racine / chemin
+        cible.parent.mkdir(parents=True, exist_ok=True)
+        cible.write_text(contenu, encoding="utf-8", newline="\n")
+
+
+_ARBRE = {
+    "engine/core.py": "REGLE = 1\n",
+    "bots/agents.py": "POIDS = 1\n",
+    "campaigns/__init__.py": "",
+    "campaigns/stats.py": "def moyenne(xs):\n    return sum(xs) / len(xs)\n",
+    "campaigns/labo.py": "from campaigns.stats import moyenne\n",
+    "campaigns/usages.py": "def f():\n    from campaigns import stats\n    return stats\n",
+    "campaigns/chance.py": "import campaigns.stats\n",
+    "campaigns/autre.py": "X = 1\n",
+    "contracts/tiles_v1_0_rc1.json": "{}\n",
+    "tests/temoins_rc5.json": json.dumps({"moteur": {"a": "1 D7 x"}, "bots": {"b": "2 D7 y"}}) + "\n",
+}
+
+
+@pytest.fixture
+def arbre(tmp_path: Path) -> Path:
+    _ecrire(tmp_path, _ARBRE)
+    return tmp_path
+
+
+def test_empreintes_suivent_ce_qu_elles_resument(arbre: Path) -> None:
+    avant = {i: reg.empreintes(arbre, i) for i in ("comparer", "usages", "chance")}
+
+    # Un fichier sans rapport avec les instruments ne périme rien
+    _ecrire(arbre, {"campaigns/autre.py": "X = 2\n", "campaigns/registre.py": "Y = 1\n"})
+    assert {i: reg.empreintes(arbre, i) for i in avant} == avant
+
+    # La moindre retouche d'un bot change l'empreinte des bots, et elle seule (A3)
+    _ecrire(arbre, {"bots/agents.py": "POIDS = 2\n"})
+    apres = reg.empreintes(arbre, "comparer")
+    assert apres["bots"] != avant["comparer"]["bots"]
+    assert (apres["jeu"], apres["outil"]) == (avant["comparer"]["jeu"], avant["comparer"]["outil"])
+
+    # Un module de mesure partagé change l'outil de tous ceux qui l'importent, même en différé
+    _ecrire(arbre, {"campaigns/stats.py": "def moyenne(xs):\n    return 0\n"})
+    for instrument in avant:
+        assert reg.empreinte_outil(arbre, instrument) != avant[instrument]["outil"]
+
+    # Remanier le moteur change l'outil, pas le jeu ; changer les parties témoins change le jeu (A2)
+    reference_jeu = reg.empreinte_jeu(arbre)
+    outil = reg.empreinte_outil(arbre, "comparer")
+    _ecrire(arbre, {"engine/core.py": "REGLE = 1  # remanié\n"})
+    assert reg.empreinte_jeu(arbre) == reference_jeu
+    assert reg.empreinte_outil(arbre, "comparer") != outil
+    _ecrire(arbre, {"tests/temoins_rc5.json": json.dumps({"moteur": {"a": "2 D7 z"}, "bots": {}}) + "\n"})
+    assert reg.empreinte_jeu(arbre) != reference_jeu
+
+
+def test_aucun_instrument_n_importe_le_registre() -> None:
+    """Sinon, retoucher le registre périmerait des mesures."""
+    for commande, entree in reg.INSTRUMENTS.items():
+        modules = reg.modules_de_mesure(ROOT, entree)
+        assert entree in modules, commande
+        assert "registre" not in modules, commande
+    assert reg.modules_de_mesure(ROOT, "runner_s5") == ["comparisons", "metrics_s3", "metrics_s4", "runner_s5", "stats"]
+
+
+def test_toute_commande_du_labo_qui_mesure_a_son_instrument() -> None:
+    from scripts.tir import COMMANDES_PERMISES
+
+    assert set(COMMANDES_PERMISES) <= set(reg.INSTRUMENTS)
+
+
+def _comparaison(ecart: float = -1.9, ic: tuple[float, float] = (-2.2, -1.6), **trace: Any) -> dict[str, Any]:
+    return {
+        "schema": "labo-v1",
+        "question": "L'Infiltration sert-elle ?",
+        "reference": {"jeu": "v1.0-rc5 par défaut"},
+        "variante": {"forbid_infiltrer": True},
+        "cellules": [
+            {
+                "bot": "B3_ATTENTIF",
+                "objectif": "EQUILIBRE",
+                "n_paires": 1536,
+                "verdict": "EFFET_NEGATIF",
+                "score_officiel_arbres": {"reference": 32.6, "ecart": ecart, "ic95": list(ic)},
+            }
+        ],
+        "tracabilite": {"commit": "abc1234", "python": "PyPy 3.11.17", "graine": 20261223, "parties": 3072, **trace},
+    }
+
+
+def _versions(jeu: str | None = "j", bots: str | None = "b", outil: str | None = "o"):
+    return lambda instrument: {"commit": "abc1234", "python": "PyPy 3.11.17", "jeu": jeu, "bots": bots, "outil": outil}
+
+
+def _fiches(resultat: dict[str, Any], source: str = "tir-essai", **empreintes: Any) -> list[dict[str, Any]]:
+    return reg.construire_fiches(
+        resultat,
+        source=source,
+        date="2026-12-24",
+        commande=["comparer", "--variante", "forbid_infiltrer=true"],
+        versions=_versions(**empreintes),
+    )
+
+
+class _Reference(reg.Reference):
+    def __init__(self, jeu: str = "j", bots: str = "b", outil: str = "o") -> None:
+        self.nom = "essai"
+        self.jeu, self.bots, self._o = jeu, bots, outil
+
+    def outil(self, instrument: str) -> str | None:
+        return self._o
+
+
+def test_fiche_d_une_comparaison() -> None:
+    (fiche,) = _fiches(_comparaison())
+    assert fiche["schema"] == reg.SCHEMA_FICHE and fiche["id"] == "tir-essai/001"
+    assert fiche["resultat"] == {"valeur": -1.9, "ic95": [-2.2, -1.6], "unite": "arbres", "nature": "ecart"}
+    assert fiche["verdict"] == "établi" and fiche["bots"] == ["B3_ATTENTIF"]
+    assert fiche["taille"] == {"paires": 1536} and fiche["graine"] == 20261223
+    assert fiche["commande"] == "labo.py comparer --variante forbid_infiltrer=true"
+    assert fiche["source"] == {
+        "nom": "tir-essai",
+        "fichier": "resultats/tir-essai.json",
+        "chemin": "cellules/0/score_officiel_arbres",
+    }
+    assert set(fiche["version"]) >= {"commit", "python", "jeu", "bots", "outil"}
+    assert reg.lire_fiches(reg.ecrire_fiches([fiche])) == [fiche]
+
+
+def test_un_intervalle_qui_contient_zero_n_est_pas_etabli() -> None:
+    resultat = _comparaison(0.2, (-0.5, 0.9))
+    resultat["cellules"][0]["verdict"] = "INDETERMINE"
+    assert _fiches(resultat)[0]["verdict"] == "non établi"
+
+
+def test_un_resultat_inconnu_laisse_une_fiche_qui_renvoie_au_fichier() -> None:
+    (fiche,) = _fiches({"schema": "nouveau-v9", "tracabilite": {"parties": 12}})
+    assert fiche["verdict"] == "détail non extrait" and fiche["resultat"] is None
+
+
+def test_les_trois_etats() -> None:
+    (fiche,) = _fiches(_comparaison())
+    assert reg.etat(fiche, _Reference()) == "à jour"
+    assert reg.etat(fiche, _Reference(bots="autres")) == "à rejouer"
+    assert reg.etat(fiche, _Reference(outil="autre")) == "à rejouer"
+    assert reg.etat(fiche, _Reference(jeu="autre")) == "historique"
+    (inconnue,) = _fiches(_comparaison(), jeu=None)
+    assert reg.etat(inconnue, _Reference()) == "historique"
+    assert "non identifiée" in reg.raison(inconnue, _Reference())
+
+
+def test_consulter_donne_l_etat_avant_le_chiffre_en_dix_lignes_au_plus() -> None:
+    fiches: list[dict[str, Any]] = []
+    for i in range(25):
+        fiches += _fiches(_comparaison(-1.0 - i / 100), source=f"tir-n{i:02d}", bots="b" if i % 2 else "vieux")
+    texte = reg.rendre_consultation(fiches, ["infiltration"], _Reference())
+    lignes = texte.splitlines()
+    assert len(lignes) <= 10
+    assert "25 mesure(s)" in lignes[0] and "à jour" in lignes[0] and "à rejouer" in lignes[0]
+    for ligne in lignes[1:-1]:
+        assert ligne.startswith(("[à jour]", "[à rejouer]", "[historique]"))
+        assert ligne.index("]") < ligne.index("arbres")
+    assert lignes[1].startswith("[à jour]"), "les mesures à jour passent d'abord"
+    assert "autre(s)" in lignes[-1]
+    assert len(reg.rendre_consultation(fiches, ["infiltration"], _Reference(), limite=99).splitlines()) == 26
+
+
+def test_consulter_cherche_par_mot_du_jeu_sans_accent_ni_majuscule() -> None:
+    tuile = _comparaison()
+    tuile["question"] = ""
+    tuile["reference"] = {"neutralized_tiles": ["#21"]}
+    tuile["variante"] = {"jeu": "v1.0-rc5 par défaut"}
+    fiches = _fiches(_comparaison(), source="tir-a") + _fiches(tuile, source="tir-b")
+    assert [f["source"]["nom"] for f in reg.chercher(fiches, ["INFILTRATION"])] == ["tir-a"]
+    assert [f["source"]["nom"] for f in reg.chercher(fiches, ["#21"])] == ["tir-b"]
+    assert [f["source"]["nom"] for f in reg.chercher(fiches, ["guerriere"])] == ["tir-b"]
+    assert [f["source"]["nom"] for f in reg.chercher(fiches, ["b3_attentif", "interdite"])] == ["tir-a"]
+    vide = reg.rendre_consultation(fiches, ["tambour"], _Reference())
+    assert "Aucune mesure" in vide and "pas une absence d'effet" in vide
+
+
+def test_une_demande_identique_a_une_mesure_a_jour_est_retrouvee() -> None:
+    fiches = _fiches(_comparaison())
+    commande = ["comparer", "--variante", "forbid_infiltrer=true"]
+    assert reg.deja_mesure(fiches, commande, _Reference()) == fiches
+    assert reg.deja_mesure(fiches, commande, _Reference(bots="autres")) == []
+    assert reg.deja_mesure(fiches, [*commande, "--joueurs", "3"], _Reference()) == []
+
+
+def test_la_campagne_donne_ses_mesures_principales_en_points_de_foret(tmp_path: Path) -> None:
+    from campaigns.runner_s5 import run_campaign
+
+    digest = run_campaign("smoke", workers=1, output_path=tmp_path / "smoke.json")
+    fiches = reg.construire_fiches(digest, source="campagne-essai", date="2026-12-24", commande=None, versions=_versions())
+    assert len(fiches) >= 50 and {f["instrument"] for f in fiches} == {"campagne"}
+    assert fiches[0]["graine"] == digest["sampling"]["seed"]
+    sondes = [f for f in fiches if f["source"]["chemin"].startswith("paired_contrasts/")]
+    tuiles = [f for f in fiches if f["source"]["chemin"].startswith("portraits_30_tuiles/")]
+    assert len(sondes) == len(digest["paired_contrasts"]) and len(tuiles) >= 30
+    assert {f["resultat"]["unite"] for f in sondes + tuiles} == {"points de forêt"}
+    assert all("Tour 7" in f["libelle"] for f in tuiles), "le portrait d'une tuile se lit au Tour 7, pas au score officiel"
+
+
+# ------------------------------------------------------------------ dépôt sur la branche
+
+
+@pytest.fixture
+def depots(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+    """Un dépôt distant nu et deux clones : deux calculs qui déposent au même registre."""
+    monkeypatch.setattr(depot_registre, "ATTENTE_S", 0.0)
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+    origine = tmp_path / "origine.git"
+    _git("init", "--quiet", "--bare", "-b", "main", str(origine), cwd=tmp_path)
+    premier = tmp_path / "premier"
+    premier.mkdir()
+    _git("init", "--quiet", "-b", "main", cwd=premier)
+    for cle, valeur in (("user.name", "essai"), ("user.email", "essai@exemple.invalid")):
+        _git("config", cle, valeur, cwd=premier)
+    _ecrire(premier, _ARBRE)
+    _git("add", "-A", cwd=premier)
+    _git("commit", "--quiet", "-m", "arbre", cwd=premier)
+    _git("remote", "add", "origin", str(origine), cwd=premier)
+    _git("push", "--quiet", "origin", "main", cwd=premier)
+    second = tmp_path / "second"
+    _git("clone", "--quiet", str(origine), str(second), cwd=tmp_path)
+    for cle, valeur in (("user.name", "essai"), ("user.email", "essai@exemple.invalid")):
+        _git("config", cle, valeur, cwd=second)
+    return premier, second
+
+
+def _resultat_du_depot(depot: Path, ecart: float = -1.9) -> dict[str, Any]:
+    return _comparaison(
+        ecart,
+        commit=_git("rev-parse", "--short", "HEAD", cwd=depot),
+        engine_bots_sha256=compute_engine_bots_sha256(depot)[:16],
+    )
+
+
+def _source(depot: Path, nom: str, ecart: float = -1.9) -> dict[str, bytes]:
+    return depot_registre.preparer_source(
+        nom, _resultat_du_depot(depot, ecart), date="2026-12-24", commande=["comparer"], constat="constat\n", depot=depot
+    )
+
+
+def test_un_depot_cree_le_registre_et_ne_reecrit_jamais(depots: tuple[Path, Path]) -> None:
+    premier, second = depots
+    assert depot_registre.lire_registre(premier) == []
+    ajoutes = depot_registre.deposer(_source(premier, "tir-a"), "registre: tir-a", depot=premier)
+    assert ajoutes == ["fiches/tir-a.jsonl", "resultats/tir-a.json", "resultats/tir-a.txt"]
+
+    (fiche,) = depot_registre.lire_registre(second)
+    assert fiche["id"] == "tir-a/001"
+    # Les empreintes viennent du commit annoncé : la fiche est à jour pour un clone du même commit
+    assert reg.etat(fiche, depot_registre.reference_locale(second)) == "à jour"
+    assert fiche["version"]["jeu"] == reg.empreinte_jeu(second)
+
+    # Le fichier complet est gardé avec ses fiches, et le sommaire est lisible (A9)
+    complet = depot_registre.lire_fichier_du_registre(fiche["source"]["fichier"], second)
+    assert complet is not None and json.loads(complet)["cellules"][0]["n_paires"] == 1536
+    sommaire = depot_registre.lire_fichier_du_registre("SOMMAIRE.md", second)
+    assert sommaire is not None and "## tir-a" in sommaire and "à jour" in sommaire
+
+    # Un second dépôt du même nom ne réécrit rien (A5)
+    assert depot_registre.deposer(_source(second, "tir-a", ecart=9.9), "registre: tir-a", depot=second) == []
+    assert depot_registre.lire_registre(premier)[0]["resultat"]["valeur"] == -1.9
+
+
+def test_deux_calculs_qui_finissent_ensemble_figurent_tous_les_deux(
+    depots: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    premier, second = depots
+    depot_registre.deposer(_source(premier, "tir-a"), "registre: tir-a", depot=premier)
+    vrai_run = subprocess.run
+    etat = {"course": True}
+
+    def run_avec_concurrent(args: list[str], **kw: Any):
+        # Juste avant le premier « push » du premier dépôt, le second dépôt passe devant
+        if etat["course"] and args[:2] == ["git", "push"]:
+            etat["course"] = False
+            depot_registre.deposer(_source(second, "tir-c"), "registre: tir-c", depot=second)
+        return vrai_run(args, **kw)
+
+    monkeypatch.setattr(depot_registre.subprocess, "run", run_avec_concurrent)
+    depot_registre.deposer(_source(premier, "tir-b"), "registre: tir-b", depot=premier)
+    monkeypatch.setattr(depot_registre.subprocess, "run", vrai_run)
+    assert sorted(f["source"]["nom"] for f in depot_registre.lire_registre(second)) == ["tir-a", "tir-b", "tir-c"]
+    sommaire = depot_registre.lire_fichier_du_registre("SOMMAIRE.md", second)
+    assert sommaire is not None and all(f"## tir-{x}" in sommaire for x in "abc")
+
+
+def test_un_fichier_qui_ne_vient_pas_du_commit_annonce_reste_historique(depots: tuple[Path, Path]) -> None:
+    premier, _ = depots
+    resultat = _resultat_du_depot(premier)
+    resultat["tracabilite"]["engine_bots_sha256"] = "0" * 16
+    version = depot_registre.versions_d_un_resultat(resultat, premier)("comparer")
+    assert version["jeu"] is None and "ne vient pas du commit" in version["probleme"]
+    resultat["tracabilite"]["commit"] = "fffffff"
+    version = depot_registre.versions_d_un_resultat(resultat, premier)("comparer")
+    assert version["jeu"] is None and "introuvable" in version["probleme"]
+
+
+def test_un_bot_retouche_fait_passer_la_mesure_a_rejouer(depots: tuple[Path, Path]) -> None:
+    premier, second = depots
+    depot_registre.deposer(_source(premier, "tir-a"), "registre: tir-a", depot=premier)
+    (fiche,) = depot_registre.lire_registre(second)
+    _ecrire(second, {"bots/agents.py": "POIDS = 3\n"})
+    assert reg.etat(fiche, depot_registre.reference_locale(second)) == "à rejouer"
+    _ecrire(second, {"tests/temoins_rc5.json": json.dumps({"moteur": {"a": "9 D7 w"}, "bots": {}}) + "\n"})
+    assert reg.etat(fiche, depot_registre.reference_locale(second)) == "historique"
+
+
+def test_le_tir_verse_sa_fiche_sans_geste_manuel(depots: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    premier, second = depots
+    monkeypatch.delenv("TIR_COMMANDE", raising=False)
+    resultat = _resultat_du_depot(premier)
+    _ecrire(
+        premier,
+        {
+            "tirs/demande.json": json.dumps({"commande": ["comparer", "--variante", "forbid_infiltrer=true"]}),
+            "tirs/resultat.json": json.dumps(resultat),
+            "tirs/resultat.txt": "Tir : labo.py comparer\n",
+        },
+    )
+    assert depot_registre.deposer_tir("essai", premier) == 0
+    (fiche,) = depot_registre.lire_registre(second)
+    assert fiche["id"] == "tir-essai/001"
+    assert fiche["commande"] == "labo.py comparer --variante forbid_infiltrer=true"
+    assert depot_registre.lire_fichier_du_registre("resultats/tir-essai.txt", second) == "Tir : labo.py comparer\n"
