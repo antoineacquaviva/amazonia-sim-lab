@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-1726 mesures, 36 calculs. 6 à jour, 1720 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit 9ece71d).
+1732 mesures, 37 calculs. 12 à jour, 1720 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit 9ece71d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -163,6 +163,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Pouvoir de la tuile #15 Le Colibri : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.53 points de forêt [-1.07 ; +0.02], non établi | 128 paires |
 
 … et 136 autres mesures, dans `fiches/tir-pre-tir-complet-a.jsonl`.
+
+## tir-essai-registre
+
+24 déc. 2026 · à jour · commit `477031a` · `labo.py banc --taille essai --etiquette essai-registre`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.21 arbres [14.03 ; 20.39], descriptif | 24 parties |
+| Score au banc commun | B1_DEBUTANT | 18.25 arbres [15.65 ; 20.85], descriptif | 24 parties |
+| Score au banc commun | B2_FAMILIAL | 21.29 arbres [17.80 ; 24.79], descriptif | 24 parties |
+| Score au banc commun | B3_ATTENTIF | 33.38 arbres [29.34 ; 37.41], descriptif | 24 parties |
+| Score au banc commun | B4_EXPERT | 33.42 arbres [28.42 ; 38.42], descriptif | 24 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 33.17 arbres [28.67 ; 37.67], descriptif | 24 parties |
 
 ## tir-banc-v4-fusion-rc5
 

@@ -1,0 +1,17 @@
+Tir : labo.py banc --taille essai --etiquette essai-registre
+Banc commun « essai-registre », taille essai
+Parties témoins : moteur 0 différente(s) sur 591 (même jeu) ; bots 0 différente(s) sur 58
+niveau | score officiel en arbres [IC95] | % de forêt | fins anticipées % | tuiles bâties | parties/s/cœur
+B0_UNIFORME | 17.21 [14.03 ; 20.39] | 34.3 | 4.2 | 0.71 | 82.41
+B1_DEBUTANT | 18.25 [15.65 ; 20.85] | 36.8 | 0.0 | 0.0 | 25.29
+B2_FAMILIAL | 21.29 [17.80 ; 24.79] | 41.9 | 0.0 | 1.71 | 15.8
+B3_ATTENTIF | 33.38 [29.34 ; 37.41] | 67.7 | 8.3 | 7.12 | 12.41
+B4_EXPERT | 33.42 [28.42 ; 38.42] | 66.8 | 45.8 | 4.5 | 1.89
+B5_QUASI_OPTIMAL | 33.17 [28.67 ; 37.67] | 66.7 | 45.8 | 4.67 | 1.04
+Épreuve de la première pose : 6 cas sur 8 positions, suite jouée par B3_ATTENTIF
+  regret de B0_UNIFORME : entre -0.12 [-0.74 ; +0.49] et +0.21 arbre par pose (plancher et plafond)
+  regret de B3_ATTENTIF : entre +0.12 [-0.65 ; +0.90] et +0.46 arbre par pose (plancher et plafond)
+  regret de B4_EXPERT : entre -0.12 [-0.45 ; +0.20] et +0.21 arbre par pose (plancher et plafond)
+  cas retenus : 6 sur 18 sièges à étudier (3 joueurs 0 sur 0, 4 joueurs 0 sur 6, 5 joueurs 4 sur 7, 6 joueurs 2 sur 5)
+Traçabilité : commit 477031a, code 9cfc7b1485266b11, PyPy 3.11.17, 30.2 s
+Machine : PyPy 3.11.17, 4 cœurs, 30 s, code 0
