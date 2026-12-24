@@ -1119,6 +1119,17 @@ class GameState:
         """Plus de la moitié des joueurs veillent."""
         return len(self.joueurs_qui_veillent()) > self.config.n_players // 2
 
+    def fin_prononcee_ici(self) -> bool:
+        """Une fin anticipée a été prononcée dans cet état, ou dans l'état dont il est la copie.
+
+        Faux pour un état reconstruit depuis une observation d'après fin : il ne porte qu'un
+        rappel de la fin antérieure, sans son décompte.
+        """
+        return (
+            self.triomphe_snapshot is not None
+            and self.potential_repousse_score_at_triomphe is not None
+        )
+
     def is_tile_eligible_for_defender(self, tile_id: str) -> bool:
         return self.tile_free_places(tile_id) >= 1
 

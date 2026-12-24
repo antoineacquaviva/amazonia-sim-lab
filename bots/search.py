@@ -860,6 +860,8 @@ class SearchReferenceAgent:
                     or max_distinct_v < quorum
                     or (seat in w1_vigil_seats and total_sanc <= quorum)
                     or seat in veillee_p.d_office
+                    # Places communes : un seul Veilleur par joueur et par tour
+                    or (veillee_p.places_communes and seat in w1_vigil_seats)
                 ):
                     sc_t = -65.0
                 else:

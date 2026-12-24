@@ -2437,6 +2437,8 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
         cfg.total_initial_palets - st.total_arbres() - st.total_souches()
     )
     st.result = None
+    # Après une fin anticipée, l'état reconstruit ne porte qu'un rappel de cette fin antérieure,
+    # sans son décompte : `fin_prononcee_ici()` le distingue d'une fin prononcée en simulation.
     st.triomphe_snapshot = (
         build_triomphe_result(st, OUTCOME_TRIOMPHE_EVEIL)
         if obs.post_triomphe

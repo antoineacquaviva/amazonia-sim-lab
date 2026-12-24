@@ -102,11 +102,24 @@ def evaluate_state(
     arret: GameResult | None = None
     if not cfg.disable_triomphe and post_combat:
         if cfg.clairiere:
-            # Clairière aux Racines : le Bilan a lieu dans l'Assaut. Une fin prononcée à ce tour
-            # dans la simulation y a laissé son décompte, Dernier Enracinement compris (un état
-            # reconstruit depuis une observation part toujours sans décompte).
+            # Clairière aux Racines : le Bilan a lieu dans l'Assaut. Une fin qu'il vient de
+            # prononcer dans la simulation y a laissé son décompte, Dernier Enracinement compris.
+            # Elle se compte dans les mêmes cas que dans le jeu de base, ni plus ni moins :
+            # - pas une fin antérieure, déjà acquise quand le bot réfléchit ;
+            # - pas une simulation qui a dépassé la fin de l'Accalmie (dans le jeu de base, le
+            #   Bilan y est passé et la position se juge alors comme une position ordinaire).
             snap = state.triomphe_snapshot
-            if compter_la_fin and snap is not None and snap.tour_fin == state.tour:
+            cur = state.concertation_cursor
+            accalmie_passee = state.etape == "5B_MENAGE" or (
+                cur is not None and cur.phase in ("5A_DONE", "5B_BUILD_GOV")
+            )
+            if (
+                compter_la_fin
+                and snap is not None
+                and snap.tour_fin == state.tour
+                and state.fin_prononcee_ici()
+                and not accalmie_passee
+            ):
                 arret, triomphe_now = snap, snap.outcome
         elif state.triomphe_snapshot is None:
             triomphe_now = check_triomphe_outcome(state)

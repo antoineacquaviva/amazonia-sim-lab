@@ -16,12 +16,15 @@ from engine import (
     OUTCOME_TRIOMPHE_EVEIL,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    ConcertationCursor,
     GameConfig,
     GameScenario,
     GameState,
     play_game,
+    reconstruct_open_state,
     run_step4b_assaut,
 )
+from engine.core import finish_accalmie
 
 MRO = ("M", "R", "O")  # quorum : 2 joueurs
 MHIE = ("M", "H", "I", "E")  # le Tapir (Mammifères, Humains) y siège ; quorum : 3 joueurs
@@ -47,6 +50,11 @@ def test_sous_la_clairiere_la_marge_est_celle_des_gardiens_et_nids_enracines() -
     veillee = lire_la_veillee(st.config, st.make_observation(1).tiles)
     assert veillee.places_communes and veillee.marge_acquise == 2
     assert [veillee.marge(pions) for pions in (0, 1, 3)] == [2, 2, 2]
+
+    avec_un_nid = GameState(GameConfig(peuples=("M", "R", "I"), clairiere=True))
+    for tid in ("#01", "#16"):  # un Gardien et un Nid
+        avec_un_nid.tiles[tid].status = STATUS_EN_REPOUSSE
+    assert lire_la_veillee(avec_un_nid.config, avec_un_nid.tiles.values()).marge_acquise == 2
 
     # Témoin « Clairière pure » : la marge se compte en pions, comme dans le jeu de base
     temoin = GameState(GameConfig(peuples=MRO, clairiere=True, eveil_marge_veilleurs=True))
@@ -101,6 +109,18 @@ def test_les_deux_familles_savent_declencher_l_eveil_sous_la_regle(
         assert st.veillee_formee()
 
 
+def _apres_l_assaut(clairiere: bool = False) -> GameState:
+    """Deux Veilleurs sur trois joueurs, aucune Percée : l'Éveil est acquis à la fin de l'Assaut."""
+    st = GameState(GameConfig(peuples=MRO, continue_after_triomphe=True, clairiere=clairiere))
+    for tid, seat in (("#01", 0), ("#05", 1)):
+        st.tiles[tid].status = STATUS_EN_REPOUSSE
+        st.tiles[tid].occupants = [seat]
+        st.hands[seat] -= 1
+    run_step4b_assaut(st)
+    st.etape = "5A_ACCALMIE"
+    return st
+
+
 def test_une_fin_anticipee_simulee_se_juge_comme_dans_le_jeu_de_base() -> None:
     """Garde-fou de la mesure : même barème sous les deux règles, sinon l'écart mesuré vient du bot.
 
@@ -109,17 +129,7 @@ def test_une_fin_anticipee_simulee_se_juge_comme_dans_le_jeu_de_base() -> None:
     de parties finies par cette voie), et cet écart passait pour un effet de la règle.
     """
 
-    def apres_l_assaut(clairiere: bool = False) -> GameState:
-        st = GameState(GameConfig(peuples=MRO, continue_after_triomphe=True, clairiere=clairiere))
-        for tid, seat in (("#01", 0), ("#05", 1)):  # deux Veilleurs sur trois joueurs, aucune Percée
-            st.tiles[tid].status = STATUS_EN_REPOUSSE
-            st.tiles[tid].occupants = [seat]
-            st.hands[seat] -= 1
-        run_step4b_assaut(st)
-        st.etape = "5A_ACCALMIE"
-        return st
-
-    base, clairiere = apres_l_assaut(), apres_l_assaut(clairiere=True)
+    base, clairiere = _apres_l_assaut(), _apres_l_assaut(clairiere=True)
     assert base.triomphe_snapshot is None  # jeu de base : le Bilan attend la fin de l'Accalmie
     arret = clairiere.triomphe_snapshot  # Clairière : le Bilan vient de prononcer l'Éveil
     assert arret is not None and arret.outcome == OUTCOME_TRIOMPHE_EVEIL
@@ -145,3 +155,57 @@ def test_une_fin_anticipee_simulee_se_juge_comme_dans_le_jeu_de_base() -> None:
     assert evaluate_state(clairiere, ObjectiveMode.EQUILIBRE) == pytest.approx(
         evaluate_state(sans_arret, ObjectiveMode.EQUILIBRE)
     )
+
+
+_AVEC_PRIME = (ObjectiveMode.EQUILIBRE, ObjectiveMode.TRIOMPHE_PRIORITAIRE, ObjectiveMode.SEUIL)
+
+
+def test_une_fin_simulee_ne_se_compte_plus_une_fois_l_accalmie_passee() -> None:
+    """Contre-expertise du 24 déc. 2026 : la même fin recevait deux notes selon la règle.
+
+    Dans le jeu de base, une simulation qui va au bout de l'Accalmie a passé le Bilan : la position
+    se juge alors comme une position ordinaire. Sous la Clairière, la note gardait la prime de fin.
+    Le bot attentif perdait ainsi 8 Sommeils sur 1 536 paires, et le perdu passait pour un effet
+    de la règle.
+    """
+    base, clairiere = _apres_l_assaut(), _apres_l_assaut(clairiere=True)
+    prime_en_cours = {o: evaluate_state(clairiere, o) for o in _AVEC_PRIME}
+    assert finish_accalmie(base) is None and base.triomphe_snapshot is not None  # le Bilan du jeu de base
+    for phase in ("5A_DONE", "5B_BUILD_GOV"):
+        base.concertation_cursor = clairiere.concertation_cursor = ConcertationCursor(phase=phase)
+        for objectif in _AVEC_PRIME:
+            passee = evaluate_state(clairiere, objectif)
+            assert passee == pytest.approx(evaluate_state(base, objectif))  # même note sous les deux règles
+            assert passee != pytest.approx(prime_en_cours[objectif])  # et ce n'est plus la note de l'arrêt
+    base.concertation_cursor = clairiere.concertation_cursor = None
+    base.etape = clairiere.etape = "5B_MENAGE"
+    for objectif in _AVEC_PRIME:
+        assert evaluate_state(clairiere, objectif) == pytest.approx(evaluate_state(base, objectif))
+
+
+def test_une_fin_anterieure_ne_redonne_pas_de_prime() -> None:
+    """Contre-expertise du 24 déc. 2026 : après une fin officielle, le bot la re-récompensait.
+
+    Un état reconstruit depuis une observation d'après fin porte un rappel daté du tour courant.
+    Sous la Clairière, la note le prenait pour une fin prononcée dans la simulation : les bots
+    couraient après une fin déjà acquise, et le score projeté au Tour 7 en était faussé.
+    """
+    for clairiere in (False, True):
+        fini = _apres_l_assaut(clairiere=clairiere)
+        if not clairiere:
+            finish_accalmie(fini)
+            fini.etape = "5A_ACCALMIE"
+        assert fini.fin_prononcee_ici()
+        fini.paravents_ouverts = True  # l'Accalmie se joue paravents ouverts
+        rebati = reconstruct_open_state(fini.make_observation(0))
+        assert rebati.triomphe_snapshot is not None and not rebati.fin_prononcee_ici()
+        rebati.etape = "5A_ACCALMIE"
+        rebati.concertation_cursor = None
+        for objectif in _AVEC_PRIME:
+            sans_prime = evaluate_state(rebati, objectif, compter_la_fin=False)
+            assert evaluate_state(rebati, objectif) == pytest.approx(sans_prime)
+        # ... alors que la même position, avec une fin prononcée ici, vaut la note de l'arrêt
+        if clairiere:
+            assert evaluate_state(fini, ObjectiveMode.EQUILIBRE) != pytest.approx(
+                evaluate_state(rebati, ObjectiveMode.EQUILIBRE)
+            )
