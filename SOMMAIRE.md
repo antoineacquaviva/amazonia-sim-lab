@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2367 mesures, 45 calculs. 631 à jour, 1736 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2369 mesures, 46 calculs. 631 à jour, 1738 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -185,6 +185,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Score au banc commun | B3_ATTENTIF | 33.38 arbres [29.34 ; 37.41], descriptif | 24 parties |
 | Score au banc commun | B4_EXPERT | 33.42 arbres [28.42 ; 38.42], descriptif | 24 parties |
 | Score au banc commun | B5_QUASI_OPTIMAL | 33.17 arbres [28.67 ; 37.67], descriptif | 24 parties |
+
+## tir-clairiere-termitiere-sans-appariement
+
+24 déc. 2026 · à rejouer · commit `b1fc816` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) | B4_SANS_APPARIEMENT | +0.06 arbres [-0.03 ; +0.15], négligeable | 96 paires |
+| Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) | B3_SANS_APPARIEMENT | +0.14 arbres [-0.05 ; +0.33], négligeable | 768 paires |
 
 ## tir-clairiere-temoin-marge-veilleurs
 
