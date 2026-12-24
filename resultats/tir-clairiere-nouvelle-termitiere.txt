@@ -1,0 +1,16 @@
+Tir : labo.py comparer --question 'Clairière aux Racines : la nouvelle Termitière contre l'"'"'ancienne, sous le nouveau Cœur' --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200
+Question : Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur
+Référence : {"clairiere": true}
+Variante  : {"clairiere": true, "termitiere_clairiere": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : avec #16 (64 tables)
+- B4_EXPERT / fin anticipée sans bonus : -0.01 arbre(s), IC95 [-0.13 ; +0.11], réf. 29.99 | fins anticipées 14.45 % (+0.7) | 768 paires, 101.9 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.13 -> 0.0 %, Sommeil 14.32 -> 15.1 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -0.07 arbre(s), IC95 [-0.22 ; +0.08], réf. 32.32 | fins anticipées 44.53 % (+0.8) | 384 paires, 42.0 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 15.1 -> 15.89 %, Sommeil 29.17 -> 29.17 %, les deux 0.26 -> 0.26 %
+- B4_EXPERT / fin anticipée prioritaire : -0.06 arbre(s), IC95 [-0.18 ; +0.05], réf. 32.12 | fins anticipées 43.75 % (+0.0) | 96 paires, 10.3 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 8.33 -> 8.33 %, Sommeil 34.38 -> 33.33 %, les deux 1.04 -> 2.08 %
+- B3_ATTENTIF / fin anticipée sans bonus : +0.41 arbre(s), IC95 [+0.23 ; +0.59], réf. 31.3 | fins anticipées 21.48 % (+1.0) | 768 paires, 25.4 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.0 -> 0.0 %, Sommeil 21.48 -> 22.53 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : +0.29 arbre(s), IC95 [+0.10 ; +0.48], réf. 31.21 | fins anticipées 22.01 % (+1.9) | 768 paires, 12.7 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.26 -> 1.69 %, Sommeil 21.74 -> 22.27 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée prioritaire : -0.01 arbre(s), IC95 [-0.20 ; +0.18], réf. 30.75 | fins anticipées 26.69 % (+6.1) | 768 paires, 10.3 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 6.77 -> 12.11 %, Sommeil 19.92 -> 20.57 %, les deux 0.0 -> 0.13 %
+Robustesse : ROBUSTE (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 146e73c, PyPy 3.11.17, 7104 parties, 202.9 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines : la nouvelle Termitière contre l'"'"'ancienne, sous le nouveau Cœur' --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200 --workers 4 (commit 146e73c)
+Machine : PyPy 3.11.17, 4 cœurs, 203 s, code 0
