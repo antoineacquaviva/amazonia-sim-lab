@@ -1,0 +1,16 @@
+Tir : labo.py comparer --question 'Clairière aux Racines : le nouveau Tapir contre l'"'"'ancien, sous le nouveau Cœur' --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200
+Question : Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur
+Référence : {"clairiere": true}
+Variante  : {"clairiere": true, "tapir_clairiere": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : avec #07 (64 tables)
+- B4_EXPERT / fin anticipée sans bonus : -0.01 arbre(s), IC95 [-0.08 ; +0.06], réf. 32.37 | fins anticipées 29.56 % (-0.8) | 1536 paires, 219.6 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.0 -> 0.0 %, Sommeil 29.56 -> 28.71 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -0.08 arbre(s), IC95 [-0.18 ; +0.02], réf. 34.14 | fins anticipées 49.35 % (-0.1) | 1536 paires, 184.7 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 4.43 -> 5.27 %, Sommeil 44.66 -> 43.68 %, les deux 0.26 -> 0.33 %
+- B4_EXPERT / fin anticipée prioritaire : -0.08 arbre(s), IC95 [-0.19 ; +0.03], réf. 34.99 | fins anticipées 57.16 % (-0.7) | 1536 paires, 173.6 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 4.95 -> 5.73 %, Sommeil 51.37 -> 49.54 %, les deux 0.85 -> 1.24 %
+- B3_ATTENTIF / fin anticipée sans bonus : +0.21 arbre(s), IC95 [+0.11 ; +0.30], réf. 33.33 | fins anticipées 37.11 % (+0.3) | 1536 paires, 51.5 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.0 -> 0.0 %, Sommeil 37.11 -> 37.37 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : +0.16 arbre(s), IC95 [+0.05 ; +0.27], réf. 33.0 | fins anticipées 33.2 % (+1.1) | 1536 paires, 28.4 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.07 -> 0.72 %, Sommeil 33.14 -> 33.33 %, les deux 0.0 -> 0.26 %
+- B3_ATTENTIF / fin anticipée prioritaire : +0.17 arbre(s), IC95 [+0.07 ; +0.27], réf. 32.59 | fins anticipées 38.41 % (+2.0) | 1536 paires, 22.1 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 3.52 -> 4.62 %, Sommeil 34.44 -> 34.64 %, les deux 0.46 -> 1.17 %
+Robustesse : ROBUSTE (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 2d48393, PyPy 3.11.17, 18432 parties, 680.1 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines : le nouveau Tapir contre l'"'"'ancien, sous le nouveau Cœur' --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200 --workers 4 (commit 2d48393)
+Machine : PyPy 3.11.17, 4 cœurs, 680 s, code 0
