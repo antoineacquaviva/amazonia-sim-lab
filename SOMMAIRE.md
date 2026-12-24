@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2425 mesures, 60 calculs. 631 à jour, 1794 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2427 mesures, 61 calculs. 631 à jour, 1796 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -216,6 +216,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) | B4_SANS_APPARIEMENT | -0.00 arbres [-0.05 ; +0.04], négligeable | 384 paires |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) | B3_SANS_APPARIEMENT | +0.16 arbres [+0.05 ; +0.26], négligeable | 1536 paires |
+
+## tir-clairiere2-pouvoir-tapir
+
+24 déc. 2026 · à rejouer · commit `3cc0b59` · `labo.py comparer --question Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint --reference clairiere=true tapir_clairiere=true neutralized_tiles=["#07"] --variante clairiere=true tapir_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true, "neutralized_tiles": ["#07"], "tapir_clairiere": true} | B4_EXPERT | -0.19 arbres [-0.32 ; -0.06], négligeable | 1536 paires |
+| Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true, "neutralized_tiles": ["#07"], "tapir_clairiere": true} | B3_ATTENTIF | -0.47 arbres [-0.60 ; -0.33], négligeable | 1536 paires |
 
 ## tir-clairiere2-coeur-sans-appariement
 
