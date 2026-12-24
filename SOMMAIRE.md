@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2551 mesures, 87 calculs. 125 à jour, 2414 à rejouer, 12 historique. État calculé le 24 déc. 2026 par rapport à main (commit 168faf3).
+2737 mesures, 88 calculs. 125 à jour, 2414 à rejouer, 198 historique. État calculé le 24 déc. 2026 par rapport à main (commit 168faf3).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -686,6 +686,45 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.44 arbres [+0.33 ; +0.56], négligeable | 768 paires |
 | Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B3_ATTENTIF | +0.52 arbres [+0.36 ; +0.68], négligeable | 768 paires |
 | Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.09 arbres [-0.05 ; +0.23], négligeable | 768 paires |
+
+## tir-campagne-clairiere-a
+
+24 déc. 2026 · historique · commit `0abc606` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette clairiere`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Sonde P1_DIFFICILE_2_3 : DIFFICILE_2_3 moins NORMAL_1_2, score officiel |  | -9.03 points de forêt [-11.06 ; -7.00], établi | 64 paires |
+| Sonde P1_BARE_FOREST_NORMAL : BARE_FOREST_NORMAL moins NORMAL_1_2, score officiel |  | -14.14 points de forêt [-17.11 ; -11.18], établi | 64 paires |
+| Sonde P1_BARE_FOREST_DIFFICILE : BARE_FOREST_DIFFICILE moins DIFFICILE_2_3, score officiel |  | -14.04 points de forêt [-17.31 ; -10.77], établi | 64 paires |
+| Sonde P2_NO_TRIOMPHE_7T : NO_TRIOMPHE_7T moins BOTH_ENABLED, score officiel |  | -0.42 points de forêt [-2.23 ; +1.40], non établi | 64 paires |
+| Sonde P2_SPRINTEUR_BOTH : SPRINTEUR_BOTH moins BOTH_ENABLED, score officiel |  | -7.89 points de forêt [-11.58 ; -4.20], établi | 64 paires |
+| Sonde P2_B3_CONSERVATION_NORMAL : B3_CONSERVATION_NORMAL moins BOTH_ENABLED, score officiel |  | +1.39 points de forêt [-0.08 ; +2.86], non établi | 64 paires |
+| Sonde P2_B3_PRIORITE_TRIOMPHE_NORMAL : B3_PRIORITE_TRIOMPHE_NORMAL moins BOTH_ENABLED, score officiel |  | -0.76 points de forêt [-2.28 ; +0.75], non établi | 64 paires |
+| Sonde P2_B3_CONSERVATION_DIFFICILE : B3_CONSERVATION_DIFFICILE moins BOTH_ENABLED_DIFFICILE, score officiel |  | +0.57 points de forêt [-0.18 ; +1.32], non établi | 64 paires |
+| Sonde P2_B3_PRIORITE_TRIOMPHE_DIFFICILE : B3_PRIORITE_TRIOMPHE_DIFFICILE moins BOTH_ENABLED_DIFFICILE, score officiel |  | -1.22 points de forêt [-2.64 ; +0.20], non établi | 64 paires |
+| Sonde P3_B3_BLIND_W2 : B3_BLIND_W2 moins B3_DIRECT_ONLY_W2, score officiel |  | -6.04 points de forêt [-8.31 ; -3.77], établi | 64 paires |
+| Sonde P3_B3_SINGLE_CONFIRM_W2 : B3_SINGLE_CONFIRM_W2 moins B3_DIRECT_ONLY_W2, score officiel |  | +2.17 points de forêt [+0.50 ; +3.84], établi | 64 paires |
+| Sonde P3_B4_BLIND_W2 : B4_BLIND_W2 moins B4_DIRECT_ONLY_W2, score officiel |  | -3.23 points de forêt [-5.80 ; -0.65], établi | 64 paires |
+| Sonde P3_B4_SINGLE_CONFIRM_W2 : B4_SINGLE_CONFIRM_W2 moins B4_DIRECT_ONLY_W2, score officiel |  | +4.98 points de forêt [+1.91 ; +8.05], établi | 64 paires |
+| Sonde P4_FORBID_INFILTRER : FORBID_INFILTRER moins ALLOW_INFILTRER, score officiel |  | -2.07 points de forêt [-5.27 ; +1.13], non établi | 64 paires |
+| Sonde P5_NO_TAMBOUR : NO_TAMBOUR moins WITH_TAMBOUR, score officiel |  | -10.96 points de forêt [-13.91 ; -8.02], établi | 49 paires |
+| Sonde P5_B4_NO_TAMBOUR : B4_NO_TAMBOUR moins B4_WITH_TAMBOUR, score officiel |  | -7.17 points de forêt [-11.05 ; -3.29], établi | 49 paires |
+| Sonde P6_UNDIFF_MACHINES : UNDIFF_MACHINES moins DIFF_MACHINES, score officiel |  | +3.77 points de forêt [+2.21 ; +5.33], établi | 64 paires |
+| Pouvoir de la tuile #01 Le Caïman noir : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +0.03 points de forêt [-0.11 ; +0.16], non établi | 512 paires |
+| Pouvoir de la tuile #01 Le Caïman noir : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.80 points de forêt [-3.91 ; +5.50], non établi | 128 paires |
+| Pouvoir de la tuile #02 Le Jaguar : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +2.50 points de forêt [+1.37 ; +3.63], établi | 512 paires |
+| Pouvoir de la tuile #02 Le Jaguar : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | -0.03 points de forêt [-0.83 ; +0.78], non établi | 128 paires |
+| Pouvoir de la tuile #03 L'Atèle : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +0.04 points de forêt [-0.08 ; +0.16], non établi | 512 paires |
+| Pouvoir de la tuile #03 L'Atèle : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.09 points de forêt [-0.94 ; +1.13], non établi | 128 paires |
+| Pouvoir de la tuile #04 La Harpie féroce : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +4.33 points de forêt [+3.18 ; +5.47], établi | 512 paires |
+| Pouvoir de la tuile #04 La Harpie féroce : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.79 points de forêt [-0.14 ; +1.72], non établi | 128 paires |
+| Pouvoir de la tuile #05 Le Toucan toco : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +0.18 points de forêt [-0.11 ; +0.47], non établi | 512 paires |
+| Pouvoir de la tuile #05 Le Toucan toco : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.14 points de forêt [-11.82 ; +12.09], non établi | 128 paires |
+| Pouvoir de la tuile #06 L'Iguane vert : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | +3.37 points de forêt [+2.28 ; +4.46], établi | 512 paires |
+| Pouvoir de la tuile #06 L'Iguane vert : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B4_EXPERT | +0.54 points de forêt [-2.17 ; +3.25], non établi | 128 paires |
+| Pouvoir de la tuile #07 Le Tapir : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL | B3_ATTENTIF | -1.00 points de forêt [-1.85 ; -0.15], établi | 512 paires |
+
+… et 156 autres mesures, dans `fiches/tir-campagne-clairiere-a.jsonl`.
 
 ## tir-banc-v4-fusion-rc5
 
