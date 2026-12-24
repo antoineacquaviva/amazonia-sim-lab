@@ -482,7 +482,8 @@ class _Cell:
         _mean, _lo, _hi, sd = _ci(d_off)
         wins = sum(1.0 if d > 0.0 else (0.5 if d == 0.0 else 0.0) for d in d_off)
         cell: dict[str, Any] = {
-            "bot": self.kind if ref_kind == var_kind else f"{ref_kind} -> {var_kind}",
+            # Le bot qui joue vraiment : celui des bras quand ils le nomment, sinon celui de la cellule
+            "bot": ref_kind if ref_kind == var_kind else f"{ref_kind} -> {var_kind}",
             "famille_bot": "recherche" if var_kind in _SEARCH_KINDS else "heuristique",
             "objectif": self.objective,
             "n_paires": n,
