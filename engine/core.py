@@ -53,6 +53,7 @@ from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    TAC_SUR_PLACE,
     TRACK_LEN,
     ConcertationCursor,
     GameMetrics,
@@ -459,6 +460,23 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
 # --- Étape 2 — Pose des Défenseurs (2 vagues simultanées muettes) & Révélation ---
 
 
+def wave1_tile_allowed(state: GameState, tid: str, on_frontier: bool) -> bool:
+    """Droit de pose hors capacité. Un Rêve actif est commun à toute la table."""
+    ts = state.tiles[tid]
+    td = CATALOG_30_TILES[tid]
+    if td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF:
+        return True
+    return on_frontier and (
+        (not state.config.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE)
+        or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
+        or (
+            ts.status == STATUS_EN_REPOUSSE
+            and not ts.repousse_epuisee
+            and td.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+        )
+    )
+
+
 def list_legal_wave_actions(
     state: GameState, seat: int, *, wave: int
 ) -> tuple[Action, ...]:
@@ -479,21 +497,8 @@ def list_legal_wave_actions(
         # 2) Tuiles autorisées (frontières adjacentes + tout Rêve ACTIF) dans l'ordre canonique
         own_set = set(cfg.own_frontier_tiles(seat))
         for tid in cfg.active_tiles:
-            ts = state.tiles[tid]
             td = CATALOG_30_TILES[tid]
-            if tid in own_set:
-                allowed = (
-                    (not cfg.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE)
-                    or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
-                    or (
-                        ts.status == STATUS_EN_REPOUSSE
-                        and not ts.repousse_epuisee
-                        and td.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
-                    )
-                )
-            else:
-                allowed = td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF
-            if allowed and state.tile_free_places(tid) >= 1:
+            if wave1_tile_allowed(state, tid, tid in own_set) and state.tile_free_places(tid) >= 1:
                 actions.append(("TUILE", tid, False))
                 if (
                     peuple == PEUPLE_HUMAINS
@@ -638,6 +643,8 @@ def resolve_wave_simultaneous(
             ts.occupants.append(ws)
             ts.tambour = True
             state.tambour_en_reserve = False
+            if track_m:
+                state.metrics.tambour_placed += 1
             state.add_phys_op(1, 2)
         else:
             if tambour_req and len(cands) >= 2:
@@ -688,6 +695,8 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
     if so is not None:
         sd_o = state.seat_draws[so]
         if sd_o.drawn_piece is not None and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE:
+            if sd_o.kept_die == 0 or sd_o.kept_die not in sd_o.dice:
+                raise ValueError("Révélation sans dé des Oiseaux valide")
             oiseaux_drew_machine = True
             oiseaux_disc_die = sd_o.discarded_die
 
@@ -845,6 +854,37 @@ def _build_obs_after_own_act1(
     return obs_after, legal_extra
 
 
+def _prepare_wave2(
+    state: GameState,
+    agent: Agent,
+    first: Mapping[int, Action],
+    mini: tuple[str, int, Action] | None,
+) -> dict[int, tuple[Action, ...]]:
+    """P3. Geler choix et replis avant toute résolution collective de V1."""
+    plans: dict[int, tuple[Action, ...]] = {}
+    for seat in state.config.universal_seats:
+        if not state.wave2_available[seat]:
+            continue
+        # Le pilote connaît uniquement ses propres intentions. Le moteur vérifie
+        # ensuite la disponibilité réelle, sans redemander une décision au bot.
+        sim = state.clone_fast()
+        resolve_wave_simultaneous(
+            sim, {seat: first[seat]}, wave=1,
+            extra_mini_submission=mini if mini and mini[1] == seat else None,
+        )
+        sim.wave = 2
+        legal = list_legal_wave_actions(sim, seat, wave=2)
+        choice = agent.choose_wave_action(sim.make_observation(seat), legal, wave=2)
+        if choice not in legal:
+            raise ValueError("Intention anticipée illégale")
+        # Même cible sans Tambour, puis poses canoniques. Inclure les possibilités
+        # d’avant sa pose si une collision restitue son accessoire.
+        same = (("TUILE", choice[1], False),) if choice[0] == "TUILE" and choice[2] else ()
+        initial = list_legal_wave_actions(state, seat, wave=2)
+        plans[seat] = tuple(dict.fromkeys((choice, *same, *legal, *initial, ("PASSER",))))
+    return plans
+
+
 def run_step2_pose_et_revelation(
     state: GameState,
     agent: Agent,
@@ -854,7 +894,6 @@ def run_step2_pose_et_revelation(
     """Exécute l'Étape 2 complète (Vague 1, Vague 2 + choix dé Oiseaux, Révélation)."""
     cfg = state.config
     n = cfg.n_players
-    track_m = not state._fast_sim and cfg.track_metrics
     state.etape = "2_POSE"
 
     # Allocation figée à l'entrée de l'Étape 2 (zéro rattrapage V1 -> V2)
@@ -934,11 +973,39 @@ def run_step2_pose_et_revelation(
     if w1_has_choice:
         state.add_bga_simul_pause(1, 1)
 
+    plans = _prepare_wave2(state, agent, w1_subs, extra_mini_sub) if cfg.preplan_wave2 else None
+    early_die = None
+    if cfg.early_oiseaux_die:
+        so = cfg.seat_of(PEUPLE_OISEAUX)
+        if so is not None:
+            draw = state.seat_draws[so]
+            if draw.drawn_piece is not None and len(draw.dice) == 2:
+                early_die = agent.choose_oiseaux_die(
+                    state.make_observation(so), draw.drawn_piece, (draw.dice[0], draw.dice[1])
+                )
+                if not state._fast_sim and cfg.track_metrics and draw.dice[0] != draw.dice[1]:
+                    state.metrics.early_dice += 1
     resolve_wave_simultaneous(
         state, w1_subs, wave=1, extra_mini_submission=extra_mini_sub
     )
     _assert_invariants(state, invariant_hook, "2.V1")
 
+    run_wave2_and_reveal(
+        state, agent, invariant_hook=invariant_hook, plans=plans, early_die=early_die
+    )
+
+
+def run_wave2_and_reveal(
+    state: GameState,
+    agent: Agent,
+    *,
+    plans: Mapping[int, tuple[Action, ...]] | None = None,
+    early_die: int | None = None,
+    invariant_hook: Callable[[str, GameState], None] | None = None,
+) -> None:
+    """Reprise après la première vague, en conservant les droits initiaux."""
+    cfg = state.config
+    track_m = not state._fast_sim and cfg.track_metrics
     # --- Vague 2 muette simultanée (+ au plus 1 passe de confirmation + choix secret dé Oiseaux) ---
     state.wave = 2
     w2_active_seats = [
@@ -973,7 +1040,14 @@ def run_step2_pose_et_revelation(
         if len(legal) >= 2:
             w2_has_choice = True
         obs_s = w2_obs_by_seat[seat]
-        act = agent.choose_wave_action(obs_s, legal, wave=2)
+        if plans is None:
+            act = agent.choose_wave_action(obs_s, legal, wave=2)
+        else:
+            plan = plans[seat]
+            act = next((candidate for candidate in plan if candidate in legal), ())
+            if track_m:
+                state.metrics.preplanned_moves += 1
+                state.metrics.fallback_moves += int(act != plan[0])
         if act not in legal:
             raise ValueError(f"Action Vague 2 illégale pour siège {seat} : {act!r}")
         w2_subs[seat] = act
@@ -1041,7 +1115,7 @@ def run_step2_pose_et_revelation(
             if final_tent_tup
             else w2_obs_by_seat[so]
         )
-        idx = agent.choose_oiseaux_die(
+        idx = early_die if early_die is not None else agent.choose_oiseaux_die(
             ois_obs, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
         )
         if idx not in (0, 1):
@@ -1049,6 +1123,18 @@ def run_step2_pose_et_revelation(
         sd_o.kept_die = sd_o.dice[idx]
         sd_o.discarded_die = sd_o.dice[1 - idx]
 
+    finish_wave2(state, w2_final_subs, invariant_hook=invariant_hook)
+
+
+def finish_wave2(
+    state: GameState,
+    w2_final_subs: dict[int, Action],
+    *,
+    invariant_hook: Callable[[str, GameState], None] | None = None,
+) -> None:
+    """Résoudre les intentions gelées une fois le dé des Oiseaux choisi."""
+    cfg = state.config
+    track_m = not state._fast_sim and cfg.track_metrics
     resolve_wave_simultaneous(state, w2_final_subs, wave=2)
     if track_m:
         m = state.metrics
@@ -1340,7 +1426,12 @@ def run_step4b_assaut(
 
             # Pas 4 — Combat
             mod = tac.mod_seuil
-            if mod == 1 and state.is_tile_power_active("#18") and p.insectes >= 1:
+            if (
+                mod > 0
+                and tac.name == TAC_SUR_PLACE
+                and state.is_tile_power_active("#18")
+                and p.insectes >= 1
+            ):
                 mod = 0
                 state.record_tile_activation("#18")
             seuil = max(1, p.chiffre_grave + mod)
@@ -1580,7 +1671,9 @@ def list_accalmie_actions(state: GameState, seat: int) -> tuple[Action, ...]:
     return tuple(actions)
 
 
-def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
+def apply_accalmie_action(
+    state: GameState, seat: int, act: Action, *, automatic: bool = False
+) -> None:
     track_m = not state._fast_sim and state.config.track_metrics
     kind = str(act[0])
     if kind == "PASSER":
@@ -1600,7 +1693,9 @@ def apply_accalmie_action(state: GameState, seat: int, act: Action) -> None:
             state.rayons[int(rs)].parcel(int(rang)).defenseurs.remove(seat)
             _return_pawn_from_loc(state, seat, ("FORET", int(rs), int(rang)))
         enraciner_tuile(state, str(tid))
-        if track_m:
+        if track_m and automatic:
+            state.metrics.automatic_roots += 1
+        elif track_m:
             ac = state.metrics.accalmie_counts
             ac["ENRACINER"] = ac.get("ENRACINER", 0) + 1
         return
@@ -1858,13 +1953,25 @@ def _auto_enraciner_end_of_tour7(state: GameState) -> None:
                         if enr_act is not None:
                             break
                 if enr_act is not None:
-                    apply_accalmie_action(state, seat, enr_act)
+                    apply_accalmie_action(state, seat, enr_act, automatic=True)
                     state.add_phys_op(4, 1)
                     did_any = True
                     if state.total_souches() <= compute_final_scoring(state).symboles:
                         return
         if not did_any:
             return
+
+
+def finish_accalmie(
+    state: GameState,
+    *,
+    invariant_hook: Callable[[str, GameState], None] | None = None,
+) -> GameResult | None:
+    """Point de passage commun avant la construction tardive ou le décompte."""
+    if all(state.col_sombre):
+        _auto_enraciner_end_of_tour7(state)
+    _assert_invariants(state, invariant_hook, "5A")
+    return _finalize_5a_triomphe(state)
 
 
 def run_step5a_accalmie(
@@ -1907,11 +2014,8 @@ def run_step5a_accalmie(
 
     if had_choice:
         state.add_bga_simul_pause(4, 1)
-    if all(state.col_sombre):
-        _auto_enraciner_end_of_tour7(state)
     state.concertation_cursor = None
-    _assert_invariants(state, invariant_hook, "5A")
-    tri_res = _finalize_5a_triomphe(state)
+    tri_res = finish_accalmie(state, invariant_hook=invariant_hook)
     if tri_res is not None:
         if track_m:
             state.metrics.turn_snapshots.append(
@@ -3819,6 +3923,10 @@ def _advance_stepper(
         if ph == "5A_SEAT":
             state.etape = "5A_ACCALMIE"
             if cur.idx >= cfg.n_players:
+                # Le parcours segmenté clôt lui-même 5.A après sa dernière pause.
+                if auto_run_4b and finish_accalmie(state) is not None:
+                    state.concertation_cursor = ConcertationCursor(phase="5A_DONE")
+                    return None
                 if cfg.build_end_of_turn and not all(state.col_sombre):
                     state.concertation_cursor = ConcertationCursor(
                         phase="5B_BUILD_GOV", idx=0

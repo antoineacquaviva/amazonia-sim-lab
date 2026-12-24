@@ -11,6 +11,8 @@
 2. **Catalogue canonique (SSOT) :** `contracts/tiles_v1_0_rc1.json` — **30 tuiles** (`#01`..`#30`), **15 frontières** et ordre universel (`MAMMIFERES`, `REPTILES`, `OISEAUX`, `HUMAINS`, `ENTITES`, `INSECTES`).
 3. **Historique synthétique post-v9.0 :** `docs/HISTORIQUE_DEPUIS_V9_0.md` (archives Git : `origin/archive/socle-v9-0`, `origin/archive/etape3-sim-v92`, `origin/archive/etape4-tir-controle`, `archive-pre-v1-menage`).
 4. **État courant & commande VM :** `STATUS.md`.
+5. **Ce que joue réellement le moteur :** `docs/REGLES_RC5_MOTEUR.md` (fiche descriptive tirée du code, validée par l'auteur le 23 déc. 2026 ; écarts avec le livret scellé et 17 décisions de l'auteur) et `docs/REFERENCE_RC5.md` (référence de conception RC5 et résultats de comparaison). Toute modification d'une règle dans `engine/` met cette fiche à jour dans le même commit.
+6. **Chantier « labo de mesure » & fusion RC5 :** `docs/PLAN_LABO_MESURE.md` (lots, état d'avancement, défauts connus), `docs/BANC_COMMUN.md` (mêmes mesures, mêmes parties, sur toute branche), `docs/METHODE_LABO.md` (mode d'emploi IA unifié), `docs/DOSSIER_FUSION_LABO_MESURE.md` et `docs/PRETIR_RECHERCHE_RC5.md` (dossiers des deux branches sources).
 
 ## 2. Architecture en 3 niveaux & État actif du Cœur (`v1.0-rc5`)
 
@@ -23,6 +25,7 @@ Le projet sépare et synchronise trois couches sur l'ensemble du jeu :
 > - Le **Duo de construction** (`build_wave2_only=True`, `build_end_of_turn=True`) et l'**ordre automatique par numéro croissant** (`auto_order_same_player=True`) sont activés par défaut ; en fin de Tour 7, tout Enracinement de formalité utile s'exécute automatiquement à 0 pause BGA.
 > - Les deux fins anticipées actives aux Tours 1 à 6 (`disable_triomphe=False` sur `GameConfig` et dans `campaigns/runner_s5.py` avec `continue_after_triomphe=True`) sont *La Veillée des Racines* (Veilleurs sur sanctuaires `Gardien`/`Nid` `EN_REPOUSSE` à cartouche unique, hors Mini-Tuile du Tapir) et *Le Sommeil du Patron* (`patron_ray is not None` et Rêves devant la Nuit `> nb_percees`). Tout arrêt anticipé applique le **Décompte final avec Repousse** (`build_triomphe_result` délègue à `compute_final_scoring`).
 > - **Points d'entrée CRN (tirages couplés) :** condition d'arrêt dans `check_triomphe_outcome(state)` (`engine/regles.py`), catalogue/effets dans `contracts/tiles_v1_0_rc1.json` + `engine/core.py`, et exécution appariée via `simulate_game_sample` (`campaigns/metrics_s3.py`) — sans jamais introduire d'identifiant `#\d\d` dans `bots/`.
+> - **Panel multi-profils :** `B0_UNIFORME`, `B1_DEBUTANT`, `B2_FAMILIAL`, `B3_PRUDENT` (ancien réglage prudent), `B3_ATTENTIF` (recalé, 29/30 tuiles bâties), `B4_EXPERT`, `B5_QUASI_OPTIMAL`, ainsi que les témoins sans convention d'appariement (`B3_SANS_APPARIEMENT`, `B4_SANS_APPARIEMENT`).
 
 ## 3. Garde-fous techniques & invariants bloquants
 
@@ -40,14 +43,18 @@ Tous les garde-fous ci-dessous sont vérifiés automatiquement par `verify_lot.p
 ## 4. Gouvernance, sobriété de jetons & table de routage
 
 1. **Rôle de l'agent codeur = uniquement le « Comment » :** les décisions de game design (*Quoi & Pourquoi*) sont intégralement tranchées en amont avec l'auteur. Implémente exactement la spécification demandée sans inventer de règles ni de variantes non demandées.
-2. **Zéro campagne massive en local / sandbox :** ne lance **jamais** `--agile` ni `--full` hors de la VM externe `amazonia-vm` (PyPy 3.11). En local, utilise uniquement `--smoke` (`< 5 s`, sortie dans `.tmp_runs/`).
-3. **Interdiction de lecture inutile :** ne lis jamais en entier les gros fichiers JSON de résultats générés sous `data/` ou `.tmp_runs/` dans la fenêtre de contexte ; inspecte uniquement le script Python qui les génère ou les 30 premières lignes.
+2. **Zéro campagne massive en local / sandbox :** ne lance **jamais** `--agile` ni `--full` hors de la VM externe `amazonia-vm` (PyPy 3.11). En local, utilise uniquement `--smoke` (`< 5 s`, sortie dans `.tmp_runs/`). Même règle pour le pré-tir (`scripts/pre_tir.py`, dont le `--smoke` dure une minute), à une exception près : il se joue aussi en tir à la demande (point 3).
+3. **Interface IA unifiée à deux échelles (`scripts/labo.py`) :** c'est l'outil commun à toutes les IA (Gemini, Claude, ChatGPT…) pour tester une hypothèse de conception avec un minimum de jetons :
+   - **La loupe (études rapides, rejouables et cachées)** : `scripts/labo.py etude <nom>` / `scripts/labo.py rejouer <token>` (alias directs de `scripts/run_campagne_v1_0_rc1.py --study` / `--replay`). Cache sous `.tmp_runs/studies/`, détail d'une paire (`--case`), comparaison à un CSV anonyme de parties humaines (`--tables`), et reproduction exacte d'une expérience historique par son jeton `sr2.<empreinte>...`.
+   - **La balance (mesures statistiques et 11 instruments)** : `comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`, `enjeux`, `usages`, `causes` (plus `pretir`). En local, budget plafonné à **180 s** par commande (`--budget-s`, 120 s par défaut ; le premier regard de 24 paires par cellule est toujours joué) ; au-delà, `--vm` sur la VM ou **tir à la demande** gratuit sur GitHub Actions sous PyPy (`scripts/tir.py demander NOM -- <commande>`, puis `scripts/tir.py lire NOM`). Lis son constat texte (quelques lignes), jamais son JSON complet. Méthode : `docs/METHODE_LABO.md`.
+4. **Interdiction de lecture inutile :** ne lis jamais en entier les gros fichiers JSON de résultats générés sous `data/` ou `.tmp_runs/` dans la fenêtre de contexte ; inspecte uniquement le script Python qui les génère ou les 30 premières lignes.
 
 | Mission demandée | Fichiers à lire en priorité | Fichiers à IGNORER systématiquement |
 | :--- | :--- | :--- |
 | **Comprendre l'état actuel du jeu** | `AGENTS.md`, `STATUS.md`, `docs/HISTORIQUE_DEPUIS_V9_0.md`, `docs/sources_v9/` | `data/`, `.tmp_runs/` |
 | **Modifier une règle du Cœur (Niveau 1/2)** | `engine/` (état, résolution d'un tour, invariants), `tests/`, `verify_lot.py` | `data/`, `.tmp_runs/` |
 | **Modifier une ou plusieurs des 30 Tuiles** | `contracts/tiles_v1_0_rc1.json`, handlers d'effets dans `engine/`, réflexes génériques dans `bots/` | `data/`, `.tmp_runs/` |
+| **Tester une hypothèse de conception** | `docs/METHODE_LABO.md`, `docs/REGLES_RC5_MOTEUR.md`, puis `scripts/labo.py` (`etude` / `comparer` / …) | `data/`, `.tmp_runs/`, le code du moteur tant que le labo répond |
 | **Faire évoluer les joueurs simulés / métriques** | `bots/`, capteurs dans `engine/`, modules de campagne actifs dans `campaigns/` | `data/`, `.tmp_runs/` |
 
 ## 5. Protocole de validation obligatoire avant tout commit
@@ -59,10 +66,17 @@ uv run pytest -q
 uv run python verify_lot.py
 ```
 
-Si `campaigns/` ou `scripts/` a été modifié, exécute également le smoke test :
+Si `campaigns/` ou `scripts/` a été modifié, exécute également le smoke test et son validateur structurel :
 
 ```bash
 uv run python scripts/run_campagne_v1_0_rc1.py --smoke --workers 2
+uv run python scripts/valider_pretir.py smoke .tmp_runs/s5_smoke/digest_v1_0_rc5_pre_v1_smoke.json --workers 2
 ```
 
 **Critères de validation :** `verify_lot.py : 7/7 PORTES 100% VERT` et `git diff -- docs/sources_v9/` strictement vide.
+
+**Parties témoins :** `pytest` rejoue 649 parties de référence (`tests/temoins_rc5.json` : 591 `moteur` et 58 `bots`). La famille « moteur » ne doit changer que si une règle change ; la famille « bots » change dès qu'un bot décide autrement. Si l'écart est voulu, régénère la référence et explique-le dans le message de commit :
+
+```bash
+uv run python scripts/temoins.py --update
+```

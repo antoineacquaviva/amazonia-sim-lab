@@ -104,6 +104,7 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
         "TAMANOIR_POS",
         "TEJU_POS",
         "SOURCE_FORET",
+        "SOURCE_PARCELLE",
         "COLIBRI_RESERVE",
     ):
         return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], int(choice[2]))
@@ -115,7 +116,7 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
             UNIVERSAL_RANK[peuples[int(choice[3])]],
             int(choice[4]),
         )
-    if kind in ("ETOUFFER", "IGUANE_RECULER", "BIVOUAC_ETOUFFER", "JARDINS_ALTERER"):
+    if kind in ("ETOUFFER", "ALTERER", "IGUANE_RECULER", "BIVOUAC_ETOUFFER", "JARDINS_ALTERER"):
         return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], str(choice[2]))
     if kind == "ANACONDA_CAPTURER":
         src = choice[1]
@@ -178,8 +179,22 @@ def _tile_build_eff_turns(
 
 def compute_wave2_confirm_assignments(
     obs: PlayerObservation,
+    *,
+    pairing_convention: bool = True,
 ) -> dict[int, str | None]:
-    """Appariement canonique sans chassé-croisé des ouvertures en passe 2 de Vague 2."""
+    """Appariement canonique sans chassé-croisé des ouvertures en passe 2 de Vague 2.
+
+    Désigner le partenaire d'un ouvreur seul est une convention commune aux bots, pas une règle du
+    jeu. Avec `pairing_convention=False`, seules restent les déductions que chacun tire des règles :
+    deux ouvreurs sur la même tuile restent, la priorité des collisions désigne ceux qui restent
+    au-delà de deux, et un ouvreur seul reçoit la consigne de se replier (None) puisque personne
+    n'est désigné pour le rejoindre.
+
+    Ce que les bots font de la consigne. Le bot à recherche la suit toujours. Le bot heuristique
+    la traduit en pénalité sur la note de la tuile : s'il est recalé (`tile_calibration`) et que
+    la tuile garde une note positive, ce qui arrive surtout aux trois premiers tours, il reste sur
+    sa tuile ou en ouvre une autre au dernier moment. Avec ou sans convention, son score est le même.
+    """
     if not obs.tentative_wave2:
         return {}
     peuples = obs.config.peuples
@@ -238,7 +253,7 @@ def compute_wave2_confirm_assignments(
         ),
     )
     for tid, s_open in solo_openers:
-        if s_open in assigned:
+        if s_open in assigned or not pairing_convention:
             continue
         cands = [s_cand for s_cand in free_refl if s_cand != s_open]
         if cands:
@@ -642,6 +657,8 @@ class HeuristicParameterizedAgent:
         control_bonus: float = 0.0,
         etouffeur_bonus: float = 0.0,
         jardinier_bonus: float = 0.0,
+        tile_calibration: float = 0.0,
+        pairing_convention: bool = True,
         _skip_hidden_map: bool = False,
     ) -> None:
         self.rng = BotRng(bot_seed)
@@ -663,8 +680,9 @@ class HeuristicParameterizedAgent:
         self.control_bonus = float(control_bonus)
         self.etouffeur_bonus = float(etouffeur_bonus)
         self.jardinier_bonus = float(jardinier_bonus)
+        self.tile_calibration = float(tile_calibration)
+        self.pairing_convention = bool(pairing_convention)
         self._skip_hidden_map = bool(_skip_hidden_map)
-        self._tile_probe_cache: dict[tuple[int, int, str, str], float] = {}
 
     def _select_scored(
         self,
@@ -706,11 +724,8 @@ class HeuristicParameterizedAgent:
         to = obs.tile(tile_id)
         if to.is_neutralized or self.tile_knowledge <= 0.0:
             return 0.0
-        key = (obs.tour, obs.wave, obs.etape, tile_id)
-        cached = self._tile_probe_cache.get(key)
-        if cached is not None:
-            return cached
-
+        # Une même instance peut jouer tous les sièges. Le calcul dépend de
+        # la pioche privée et du plateau visible au moment de cette décision.
         td = CATALOG_30_TILES[tile_id]
         val = 0.0
         if td.is_voluntary_gardien and to.status == STATUS_ACTIF:
@@ -737,9 +752,7 @@ class HeuristicParameterizedAgent:
                     val = 0.55 if td.bag_piece is not None else 0.45
                 else:
                     val = 0.0
-                scaled = val * self.tile_knowledge
-                self._tile_probe_cache[key] = scaled
-                return scaled
+                return val * self.tile_knowledge
 
             # Construire un état représentatif rapide à partir des seules infos connues
             u_secret, u_bag = deduce_unseen_pieces(obs)
@@ -790,9 +803,7 @@ class HeuristicParameterizedAgent:
         elif td.is_reflex_gardien:
             val = 0.65 if obs.tour <= 5 else 0.25
 
-        scaled = val * self.tile_knowledge
-        self._tile_probe_cache[key] = scaled
-        return scaled
+        return val * self.tile_knowledge
 
     def _weakest_ray_seat(self, obs: PlayerObservation) -> int:
         best_seat = obs.observer_seat
@@ -1001,7 +1012,9 @@ class HeuristicParameterizedAgent:
                         assignments = (
                             confirm_assignments
                             if confirm_assignments is not None
-                            else compute_wave2_confirm_assignments(obs)
+                            else compute_wave2_confirm_assignments(
+                                obs, pairing_convention=self.pairing_convention
+                            )
                         )
                         my_target = assignments.get(obs.observer_seat, "")
                         if my_target == tid:
@@ -1053,7 +1066,9 @@ class HeuristicParameterizedAgent:
                 assignments = (
                     confirm_assignments
                     if confirm_assignments is not None
-                    else compute_wave2_confirm_assignments(obs)
+                    else compute_wave2_confirm_assignments(
+                        obs, pairing_convention=self.pairing_convention
+                    )
                 )
                 my_target = assignments.get(obs.observer_seat, "")
                 if my_target == tid:
@@ -1274,7 +1289,9 @@ class HeuristicParameterizedAgent:
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None
         confirm_assignments: dict[int, str | None] | None = None
         if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
-            confirm_assignments = compute_wave2_confirm_assignments(obs)
+            confirm_assignments = compute_wave2_confirm_assignments(
+                obs, pairing_convention=self.pairing_convention
+            )
             ally_tent_forest = {}
             ally_tent_tiles = {}
             for s_t, t_act in obs.tentative_wave2:
@@ -1308,6 +1325,13 @@ class HeuristicParameterizedAgent:
             )
             for act in legal_actions
         ]
+        if self.tile_calibration != 0.0:
+            # Recalage des poses sur tuile que le barème juge déjà bonnes (note > 0) face aux
+            # poses en forêt ; les poses déconseillées (note <= 0) restent sous la forêt.
+            scored = [
+                (act, sc + self.tile_calibration if (act[0] == "TUILE" and sc > 0.0) else sc)
+                for act, sc in scored
+            ]
         return self._select_scored(obs, scored)
 
     def choose_oiseaux_die(
@@ -1645,6 +1669,13 @@ class HeuristicParameterizedAgent:
         return self._select_scored(obs, scored)
 
 
+# Recalage du profil attentif : son barème notait la forêt trop haut face aux tuiles, au point de
+# ne presque jamais jouer 22 tuiles sur 30. Mesuré sur les 394 départs à tirages appariés : avec
+# un recalage de 90 à 120, le score officiel gagne 9,8 à 10 arbres (IC95 de +9,2 à +10,6), puis
+# plafonne. La valeur retenue est au milieu du plateau. Voir docs/PLAN_LABO_MESURE.md.
+ATTENTIVE_TILE_CALIBRATION = 100.0
+
+
 class AttentiveCoreAgent(HeuristicParameterizedAgent):
     """Profil attentif de référence (B3_ATTENTIF, Famille B)."""
 
@@ -1655,6 +1686,7 @@ class AttentiveCoreAgent(HeuristicParameterizedAgent):
             partner_reasoning=2,
             temperature=0.0,
             tile_knowledge=1.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
 
 

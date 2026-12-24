@@ -40,6 +40,7 @@ from engine.core import (
     _reveal_and_apply_toucan,
     apply_accalmie_action,
     apply_concertation_choice,
+    finish_accalmie,
     init_concertation_stepper,
     query_concertation_decision,
     reconstruct_open_state,
@@ -50,6 +51,7 @@ from engine.core import (
     run_step4b_assaut,
     run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
+    wave1_tile_allowed,
 )
 from engine.regles import check_triomphe_outcome
 from engine.rng import (
@@ -78,6 +80,7 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
         weights: ValueWeights = DEFAULT_WEIGHTS,
         target_ratio: float = 0.65,
+        pairing_convention: bool = True,
     ) -> None:
         super().__init__(
             bot_seed=bot_seed,
@@ -88,6 +91,7 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
             objective=objective,
             weights=weights,
             target_ratio=target_ratio,
+            pairing_convention=pairing_convention,
             _skip_hidden_map=True,
         )
 
@@ -180,15 +184,16 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         quorum = obs.config.n_players // 2 + 1
         sanc_dispo = 0
         cur_syms = 0
+        sym_g, sym_r, sym_n = obs.config.repousse_symbols
         for to in obs.tiles:
             fam = CATALOG_30_TILES[to.tile_id].famille
             if to.status == STATUS_EN_REPOUSSE:
                 if fam in (FAMILLE_GARDIEN, FAMILLE_NID):
-                    cur_syms += 1 if fam == FAMILLE_GARDIEN else 2
+                    cur_syms += sym_g if fam == FAMILLE_GARDIEN else sym_n
                     if not to.repousse_epuisee:
                         sanc_dispo += 1
                 elif fam == FAMILLE_REVE:
-                    cur_syms += 1
+                    cur_syms += sym_r
         want_sanctuary = (
             not obs.config.disable_triomphe
             and not obs.post_triomphe
@@ -316,7 +321,9 @@ class SearchReferenceAgent:
         objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
         weights: ValueWeights = DEFAULT_WEIGHTS,
         target_ratio: float = 0.65,
+        pairing_convention: bool = True,
     ) -> None:
+        self.pairing_convention = bool(pairing_convention)
         self.bot_seed = int(bot_seed)
         self.n_worlds = max(1, int(n_worlds))
         self.max_wave_cands = max(1, int(max_wave_cands))
@@ -331,9 +338,10 @@ class SearchReferenceAgent:
             objective=self.objective,
             weights=self.weights,
             target_ratio=self.target_ratio,
+            pairing_convention=self.pairing_convention,
         )
         self._plan_tour: int = -1
-        self._plan_cache: dict[tuple[Any, ...], Any] = {}
+        self._plans_by_seat: dict[int, dict[tuple[Any, ...], Any]] = {}
 
     def _eval(self, state: GameState) -> float:
         return evaluate_state(state, self.objective, self.weights, self.target_ratio)
@@ -373,16 +381,17 @@ class SearchReferenceAgent:
         quorum = cfg.n_players // 2 + 1
         sanc_dispo = 0
         cur_syms = 0
+        sym_g, sym_r, sym_n = cfg.repousse_symbols
         for tid in cfg.active_tiles:
             fam = CATALOG_30_TILES[tid].famille
             ts_c = sim.tiles[tid]
             if ts_c.status == STATUS_EN_REPOUSSE:
                 if fam in (FAMILLE_GARDIEN, FAMILLE_NID):
-                    cur_syms += 1 if fam == FAMILLE_GARDIEN else 2
+                    cur_syms += sym_g if fam == FAMILLE_GARDIEN else sym_n
                     if not ts_c.repousse_epuisee:
                         sanc_dispo += 1
                 elif fam == FAMILLE_REVE:
-                    cur_syms += 1
+                    cur_syms += sym_r
         want_sanctuary = (
             not cfg.disable_triomphe
             and sim.triomphe_snapshot is None
@@ -432,11 +441,13 @@ class SearchReferenceAgent:
                     apply_accalmie_action(sim, seat, enr_act)
                     if td.famille == FAMILLE_GARDIEN:
                         sanc_dispo += 1
-                        cur_syms += 1
+                        cur_syms += sym_g
                     elif td.famille == FAMILLE_NID:
                         sanc_dispo += 1
-                        cur_syms += 2
+                        cur_syms += sym_n
                     break
+        if finish_accalmie(sim) is not None:
+            return self._eval(sim)
         if (
             cfg.build_end_of_turn
             and not all(sim.col_sombre)
@@ -743,7 +754,6 @@ class SearchReferenceAgent:
 
         # 2) Poses sur tuiles éligibles (exactement les règles de list_legal_wave_actions)
         own_set = set(cfg.own_frontier_tiles(seat)) if not use_full_w2 else set()
-        own_set_w1 = set(cfg.own_frontier_tiles(seat)) if wave == 1 else set()
         n_other_w2 = sum(1 for s_i in range(n) if s_i != seat and sim.hands[s_i] >= 1)
         quorum = n // 2 + 1
         total_sanc = sum(
@@ -773,36 +783,11 @@ class SearchReferenceAgent:
             fam = td.famille
             if is_extra_mini and st_t == STATUS_EN_REPOUSSE:
                 continue
-            if (
-                wave == 1
-                and cfg.build_wave2_only
-                and st_t == STATUS_A_CONSTRUIRE
-            ):
+            if wave == 1 and not wave1_tile_allowed(sim, tid, tid in own_set):
                 continue
-            if wave == 1 and st_t == STATUS_EN_REPOUSSE and tid not in own_set_w1:
+            fp = sim.tile_free_places(tid)
+            if fp < 1:
                 continue
-            if not use_full_w2:
-                if tid in own_set:
-                    allowed = (
-                        st_t == STATUS_A_CONSTRUIRE
-                        or (td.is_voluntary_gardien and st_t == STATUS_ACTIF)
-                        or (
-                            st_t == STATUS_EN_REPOUSSE
-                            and not ts.repousse_epuisee
-                            and fam in (FAMILLE_GARDIEN, FAMILLE_NID)
-                        )
-                    )
-                else:
-                    allowed = fam == FAMILLE_REVE and st_t == STATUS_ACTIF
-                if not allowed:
-                    continue
-                fp = sim.tile_free_places(tid)
-                if fp < 1:
-                    continue
-            else:
-                if not sim.is_tile_eligible_for_defender(tid):
-                    continue
-                fp = sim.tile_free_places(tid)
 
             is_neut = cfg.is_tile_neutralized(tid)
             sc_t = 8.0
@@ -921,7 +906,7 @@ class SearchReferenceAgent:
 
     def _next_turn_projection(self, state_5a: GameState) -> float:
         """Projection rapide d'1 tour après 5.A pour arbitrer maintien actif vs Enracinement."""
-        if self.n_next_scenarios <= 0 or state_5a.tour >= 7:
+        if self.n_next_scenarios <= 0 or state_5a.tour >= 7 or state_5a.result is not None:
             return self._eval(state_5a)
         if (
             state_5a.triomphe_snapshot is None
@@ -1154,14 +1139,17 @@ class SearchReferenceAgent:
     def _query_plan(self, obs: PlayerObservation) -> Any:
         if obs.tour != self._plan_tour:
             self._plan_tour = obs.tour
-            self._plan_cache.clear()
+            self._plans_by_seat.clear()
         if obs.paravents_ouverts and obs.concertation_cursor is not None:
+            # Anticiper les réactions des partenaires ne leur transmet pas
+            # le plan. Chacun recalcule à partir des actions rendues publiques.
+            cache = self._plans_by_seat.setdefault(obs.observer_seat, {})
             sim_check = reconstruct_open_state(obs)
             bk = sim_check.fast_board_key()
-            if bk in self._plan_cache:
-                return self._plan_cache[bk]
+            if bk in cache:
+                return cache[bk]
             chosen, new_cache = self._beam_plan_from_obs(obs)
-            self._plan_cache.update(new_cache)
+            cache.update(new_cache)
             return chosen
         return None
 
@@ -1243,7 +1231,9 @@ class SearchReferenceAgent:
         ally_tent_tile_cnt: dict[str, int] = {}
         confirm_assignments: dict[int, str | None] = {}
         if wave == 2 and obs.tentative_wave2:
-            confirm_assignments = compute_wave2_confirm_assignments(obs)
+            confirm_assignments = compute_wave2_confirm_assignments(
+                obs, pairing_convention=self.pairing_convention
+            )
             for s_t, t_act in obs.tentative_wave2:
                 if s_t != obs.observer_seat and t_act and t_act[0] == "TUILE":
                     tid_t = str(t_act[1])
@@ -1584,7 +1574,8 @@ class SearchReferenceAgent:
         paired_seats: set[int] = set()
         for tid_s in solo_tids:
             s_open = solo_map[tid_s]
-            if s_open in paired_seats:
+            # Sans la convention d'appariement, personne n'est désigné pour rejoindre un ouvreur seul
+            if s_open in paired_seats or not self.pairing_convention:
                 continue
             td_s = CATALOG_30_TILES[tid_s]
             partner_cands: list[int] = []
@@ -1709,7 +1700,7 @@ class SearchReferenceAgent:
                     and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
                     and len(sd_o.dice) == 2
                 )
-            active_w2 = [s for s in cfg.universal_seats if sim.hands[s] >= 1]
+            active_w2 = [s for s in cfg.universal_seats if sim.hands[s] >= 1 and sim.wave2_available[s]]
             if active_w2 or need_o:
                 w2_sig: tuple[Any, ...] | None = None
                 cached_w2: tuple[dict[int, Action], int | None] | None = None
@@ -1781,7 +1772,11 @@ class SearchReferenceAgent:
         )
         is_confirm_pass = bool(wave == 2 and obs.tentative_wave2)
         confirm_assignments = (
-            compute_wave2_confirm_assignments(obs) if is_confirm_pass else {}
+            compute_wave2_confirm_assignments(
+                obs, pairing_convention=self.pairing_convention
+            )
+            if is_confirm_pass
+            else {}
         )
         locked_set = set(obs.wave2_locked_seats) if is_confirm_pass else set()
 
@@ -1799,7 +1794,7 @@ class SearchReferenceAgent:
             cfg = w.config
             so = cfg.seat_of(PEUPLE_OISEAUX) if wave == 2 else None
             need_o = False
-            if so is not None and so != observer_seat:
+            if so is not None:
                 sd_o = w.seat_draws[so]
                 need_o = (
                     sd_o.drawn_piece is not None
@@ -1830,7 +1825,7 @@ class SearchReferenceAgent:
                 base_subs = {
                     s: self._fast_partner_wave_action(w, s, wave=wave)
                     for s in cfg.universal_seats
-                    if s != observer_seat and w.hands[s] >= 1
+                    if s != observer_seat and w.hands[s] >= 1 and (wave == 1 or w.wave2_available[s])
                 }
             o_idx: int | None = None
             if need_o and so is not None:

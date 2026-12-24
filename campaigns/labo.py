@@ -1,0 +1,897 @@
+"""Labo de mesure : comparaison appariée et séquentielle de deux variantes du jeu.
+
+Une « cellule » est un couple (bot, objectif). Dans chaque cellule, la référence et la variante
+jouent les mêmes tables avec les mêmes tirages et la même graine de bot ; on ne mesure que les
+écarts par paire. Chaque taille de table pèse autant, quel que soit le nombre de paires. Le nombre
+de paires double à chaque regard, et la mesure s'arrête dès que l'écart est connu à la précision
+visée (jamais avant 96 paires), que le plafond de paires est atteint ou que le budget de temps est
+épuisé. Le temps laissé par les cellules rapides est redonné aux cellules imprécises.
+
+Le résultat tient en un petit dictionnaire (quelques centaines d'octets par cellule), lisible par
+un humain comme par une IA sans charger de gros rapport.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import multiprocessing as mp
+import platform
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, fields
+from typing import Any
+
+from bots import AGENT_KINDS, ObjectiveMode, make_agent
+from campaigns.metrics_s3 import (
+    MEASURE_JOUEE,
+    MEASURE_NON_JOUEE,
+    extract_game_sample,
+    tile_measure_status,
+)
+from campaigns.runner_s5 import _BALANCED_BY_N, _git_head_sha
+from campaigns.stats import (
+    cluster_stats,
+    compute_engine_bots_sha256,
+    t_crit_two_sided,
+)
+from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
+from engine.catalog import ALL_TILE_IDS, CATALOG_30_TILES
+from engine.core import play_game
+from engine.rng import GameScenario
+from engine.state import GameConfig, GameState
+
+SCHEMA = "labo-v1"
+
+# Options de GameConfig qu'une variante peut modifier
+CONFIG_KEYS: tuple[str, ...] = (
+    "difficulty",
+    "chiffres_graves",
+    "start_bulldozer_override",
+    "start_abatteuse_override",
+    "neutralized_tiles",
+    "no_defenders_mode",
+    "open_paravents_bound",
+    "wave2_confirm_pass",
+    "forbid_infiltrer",
+    "undifferentiated_machines_probe",
+    "disable_triomphe",
+    "build_wave2_only",
+    "build_end_of_turn",
+    "auto_order_same_player",
+    "preplan_wave2",
+    "early_oiseaux_die",
+    "piste_tactiques",
+    "tactiques_params",
+    "repousse_symbols",
+    "dotation_pieges_poses",
+    "dotation_anneaux_poses",
+    "dotation_insectes_poses",
+)
+
+# Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)
+OBJECTIFS_TROIS: tuple[str, ...] = (
+    ObjectiveMode.CONSERVATION_PURE.value,
+    ObjectiveMode.EQUILIBRE.value,
+    ObjectiveMode.TRIOMPHE_PRIORITAIRE.value,
+)
+OBJECTIF_LIBELLES: dict[str, str] = {
+    ObjectiveMode.CONSERVATION_PURE.value: "fin anticipée sans bonus",
+    ObjectiveMode.EQUILIBRE.value: "fin anticipée avec bonus",
+    ObjectiveMode.TRIOMPHE_PRIORITAIRE.value: "fin anticipée prioritaire",
+    ObjectiveMode.SEUIL.value: "seuil de réussite",
+    "FIXE": "objectif propre au bot",
+}
+# Profils dont make_agent transmet réellement l'objectif demandé
+_KINDS_WITH_OBJECTIVE: frozenset[str] = frozenset(
+    (
+        "C1_BULLE_AVEUGLE",
+        "H1_PARAVENTS_OUVERTS",
+        "B3_ATTENTIF",
+        "B3_PRUDENT",
+        "B4_EXPERT",
+        "B5_QUASI_OPTIMAL",
+        "B3_SANS_APPARIEMENT",
+        "B4_SANS_APPARIEMENT",
+        "STYLE_JARDINIER",
+        "STYLE_SABOTEUR",
+        "STYLE_CONTROLEUR",
+        "STYLE_ETOUFFEUR",
+        "STYLE_EGOISTE",
+    )
+)
+_SEARCH_KINDS: frozenset[str] = frozenset(
+    ("B4_EXPERT", "B5_QUASI_OPTIMAL", "H1_PARAVENTS_OUVERTS", "B4_SANS_APPARIEMENT")
+)
+
+LOOKS: tuple[int, ...] = (24, 48, 96, 192, 384, 768, 1536, 3072, 6144)
+# Aucun arrêt sur la précision ou sur l'absence de différence avant ce nombre de paires :
+# à 24 paires, un écart rare passe inaperçu et l'intervalle de Student couvre mal.
+MIN_STOP_PAIRS = 96
+# Ordre de passage des cellules : les bots rapides d'abord, pour qu'ils concluent à coup sûr
+_KIND_COST: dict[str, int] = {
+    "B4_EXPERT": 1,
+    "B4_SANS_APPARIEMENT": 1,
+    "H1_PARAVENTS_OUVERTS": 1,
+    "B5_QUASI_OPTIMAL": 2,
+}
+
+VERDICT_IDENTIQUE = "IDENTIQUE"
+VERDICT_POSITIF = "EFFET_POSITIF"
+VERDICT_NEGATIF = "EFFET_NEGATIF"
+VERDICT_NEGLIGEABLE = "NEGLIGEABLE"
+VERDICT_INDETERMINE = "INDETERMINE"
+VERDICT_NON_MESURABLE = "NON_MESURABLE"
+
+ConfigItems = tuple[tuple[str, Any], ...]
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze(v) for v in value)
+    return value
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _coerce(key: str, value: Any, raw: str) -> Any:
+    """Vérifie le type d'une valeur de variante ; lève ValueError plutôt que de deviner."""
+    default = _DEFAULTS[key]
+    bad = ValueError(f"Valeur invalide pour {key} : {raw!r} (défaut : {json.dumps(_jsonable(default))})")
+    if key == "neutralized_tiles":
+        tiles = (value,) if isinstance(value, str) else value
+        if not isinstance(tiles, (list, tuple)) or not all(isinstance(t, str) for t in tiles):
+            raise bad
+        unknown = [t for t in tiles if t not in ALL_TILE_IDS]
+        if unknown:
+            raise ValueError(f"Tuiles inconnues : {unknown}")
+        return tuple(sorted(tiles))
+    if key == "difficulty":
+        if value not in DIFFICULTIES:
+            raise ValueError(f"Difficulté inconnue : {raw!r}. Niveaux : {', '.join(DIFFICULTIES)}")
+        return value
+    if isinstance(default, bool):
+        if value is not True and value is not False:
+            raise ValueError(f"{key} attend true ou false, pas {raw!r}")
+        return value
+    if default is None or _is_int(default):
+        if not (_is_int(value) or (value is None and default is None)):
+            raise bad
+        return value
+    if key in ("chiffres_graves", "repousse_symbols"):
+        if not isinstance(value, list) or not all(_is_int(v) for v in value):
+            raise bad
+        return tuple(value)
+    if key == "piste_tactiques":
+        ok = isinstance(value, list) and all(
+            isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v) for v in value
+        )
+    else:  # tactiques_params
+        ok = isinstance(value, list) and all(
+            isinstance(v, list)
+            and len(v) == 3
+            and isinstance(v[0], str)
+            and _is_int(v[1])
+            and _is_int(v[2])
+            for v in value
+        )
+    if not ok:
+        raise bad
+    return _freeze(value)
+
+
+def parse_overrides(items: Sequence[str]) -> ConfigItems:
+    """Convertit des « clé=valeur » (valeur au format JSON) en options de GameConfig triées.
+
+    Le texte brut n'est accepté que pour une difficulté ou un identifiant de tuile.
+    """
+    out: dict[str, Any] = {}
+    for item in items:
+        key, sep, raw = item.partition("=")
+        key = key.strip()
+        if not sep or key not in CONFIG_KEYS:
+            raise ValueError(
+                f"Option de variante inconnue : {item!r}. Options : {', '.join(CONFIG_KEYS)}"
+            )
+        try:
+            value = json.loads(raw)
+        except json.JSONDecodeError:
+            if key not in ("difficulty", "neutralized_tiles"):
+                raise ValueError(
+                    f"Valeur illisible pour {key} : {raw!r} (format JSON attendu, par exemple true ou [1,1,2])"
+                ) from None
+            value = raw.strip()
+        out[key] = _coerce(key, value, raw)
+    return tuple(sorted(out.items()))
+
+
+def _jsonable(value: Any) -> Any:
+    return sorted(value) if isinstance(value, frozenset) else value
+
+
+def config_defaults() -> dict[str, Any]:
+    """Valeurs par défaut des options réglables (le jeu v1.0-rc5)."""
+    by_name = {f.name: f.default for f in fields(GameConfig)}
+    return {key: _jsonable(by_name[key]) for key in CONFIG_KEYS}
+
+
+_DEFAULTS: dict[str, Any] = config_defaults()
+
+
+@dataclass(frozen=True, slots=True)
+class Bras:
+    """Un bras de la comparaison : des options de GameConfig et, au besoin, un bot imposé."""
+
+    config: ConfigItems = ()
+    bot: str | None = None
+
+    def describe(self) -> dict[str, Any]:
+        d: dict[str, Any] = {k: v for k, v in self.config}
+        if self.bot is not None:
+            d["bot"] = self.bot
+        return d if d else {"jeu": "v1.0-rc5 par défaut"}
+
+
+def _neutralized(arm: Bras) -> frozenset[str]:
+    return frozenset(dict(arm.config).get("neutralized_tiles", ()))
+
+
+def table_pools(
+    required_tiles: frozenset[str] = frozenset(),
+    n_players: Sequence[int] = (3, 4, 5, 6),
+) -> list[list[CircleSpec]]:
+    """Tables éligibles, une liste par taille, chacune dans un ordre qui équilibre Peuples et tuiles."""
+    sizes = sorted(set(n_players))
+    if not sizes or any(n not in _BALANCED_BY_N for n in sizes):
+        raise ValueError(f"Tailles de table invalides : {tuple(n_players)} (3 à 6 joueurs)")
+    pools = [
+        [c for c in _BALANCED_BY_N[n] if required_tiles <= set(c.active_tiles)] for n in sizes
+    ]
+    pools = [pool for pool in pools if pool]
+    if not pools:
+        raise ValueError(f"Aucune table ne réunit {sorted(required_tiles)} à {tuple(sizes)} joueurs")
+    return pools
+
+
+def pair_table(
+    pools: Sequence[Sequence[CircleSpec]], diffs: Sequence[str], i: int
+) -> tuple[CircleSpec, str]:
+    """Table et difficulté de la paire i.
+
+    Les tailles de table alternent : chacune pèse autant dans tout préfixe, et les petites tailles
+    reviennent avec d'autres tirages quand leurs tables sont épuisées. La difficulté alterne d'une
+    table à la suivante et bascule à chaque nouveau passage sur la même table.
+    """
+    slot = i % len(pools)
+    rnd = i // len(pools)
+    pool = pools[slot]
+    pos, cycle = rnd % len(pool), rnd // len(pool)
+    return (pool[pos], diffs[(pos + slot + cycle) % len(diffs)])
+
+
+# Tâche picklable : (circle_id, difficulté, graine tirages, graine bot, bot, objectif, options, tuiles suivies)
+_Task = tuple[int, str, int, int, str, str, ConfigItems, tuple[str, ...]]
+# Résultat : (score officiel, score T7, palets initiaux, fin anticipée, tuiles suivies bâties,
+# empreinte de l'état final, somme des tours de construction des tuiles suivies, déclenchements
+# de leurs pouvoirs). Les six premiers champs disent si deux parties sont les mêmes.
+_Outcome = tuple[int, int, int, bool, int, str, int, int]
+_N_IDENTITY = 6
+
+_CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
+
+
+def _play(task: _Task) -> _Outcome:
+    cid, difficulty, sc_seed, bot_seed, kind, objective, config_items, watch = task
+    circle = _CIRCLES_BY_ID[cid]
+    kw: dict[str, Any] = dict(config_items)
+    neut = frozenset(kw.pop("neutralized_tiles", ()))
+    diff = str(kw.pop("difficulty", difficulty))  # seulement si les deux bras la fixent
+    if kind == "B0_FORET_SANS_DEFENSE":
+        kw.setdefault("no_defenders_mode", True)
+    if kind == "H1_PARAVENTS_OUVERTS":
+        kw.setdefault("open_paravents_bound", True)
+    cfg = GameConfig(
+        peuples=circle.peuples,
+        difficulty=diff,
+        neutralized_tiles=neut,
+        continue_after_triomphe=True,
+        **kw,
+    )
+    st = GameState(cfg)
+    obj = ObjectiveMode.EQUILIBRE if objective == "FIXE" else ObjectiveMode(objective)
+    ag = make_agent(kind, bot_seed=bot_seed, objective=obj)
+    play_game(st, GameScenario.generate(sc_seed), ag, check_invariants=False)
+    smp = extract_game_sample(st, cid, 0, scenario_seed=sc_seed, bot_seed=bot_seed)
+    built = dict(smp.tile_built_turn)
+    return (
+        smp.official_score_final,
+        smp.t7_score_final,
+        smp.total_palets,
+        smp.is_triomphe,
+        sum(1 for t in watch if t in built),
+        hashlib.sha256(repr(st.canonical_snapshot()[:-1]).encode("utf-8")).hexdigest()[:12],
+        sum(built[t] for t in watch if t in built),
+        sum(dict(smp.tile_activations).get(t, 0) for t in watch),
+    )
+
+
+def _ci(values: Sequence[float], alpha: float = 0.05) -> tuple[float, float, float, float]:
+    """(moyenne, borne basse, borne haute, écart-type) ; bornes = moyenne si moins de 2 valeurs."""
+    n = len(values)
+    mean, se, _lo, _hi, _p = cluster_stats(values)
+    if n < 2:
+        return (mean, mean, mean, 0.0)
+    half = t_crit_two_sided(n - 1, alpha) * se
+    return (mean, mean - half, mean + half, se * math.sqrt(n))
+
+
+def _r(x: float, nd: int = 2) -> float:
+    return round(float(x), nd)
+
+
+def _metric(deltas: Sequence[float], ref_values: Sequence[float]) -> dict[str, Any]:
+    mean, lo, hi, _sd = _ci(deltas)
+    return {
+        "reference": _r(sum(ref_values) / float(len(ref_values))),
+        "ecart": _r(mean),
+        "ic95": [_r(lo), _r(hi)] if len(deltas) >= 2 else None,
+    }
+
+
+def _decide(
+    deltas: Sequence[float], seuil: float, precision: float, *, identical: bool | None = None
+) -> tuple[str, str | None]:
+    """Retourne (verdict, raison d'arrêt ou None s'il faut continuer).
+
+    La règle d'arrêt ne regarde que la précision atteinte (demi-largeur de l'IC à 95 %), jamais le
+    signe de l'écart : multiplier les regards ne fabrique donc pas d'effet. Avec une précision
+    visée égale à la moitié du seuil, l'arrêt sur la précision tranche toujours : l'intervalle
+    exclut zéro ou tient dans ± le seuil.
+    """
+    n = len(deltas)
+    can_stop = n >= MIN_STOP_PAIRS
+    if identical is None:
+        identical = all(d == 0.0 for d in deltas)
+    if identical:
+        return (VERDICT_IDENTIQUE, "AUCUNE_DIFFERENCE" if can_stop else None)
+    if n < 2:
+        return (VERDICT_INDETERMINE, None)
+    _mean, lo95, hi95, _sd = _ci(deltas, 0.05)
+    if -seuil <= lo95 and hi95 <= seuil:
+        verdict = VERDICT_NEGLIGEABLE
+    elif lo95 > 0.0:
+        verdict = VERDICT_POSITIF
+    elif hi95 < 0.0:
+        verdict = VERDICT_NEGATIF
+    else:
+        verdict = VERDICT_INDETERMINE
+    half95 = 0.5 * (hi95 - lo95)
+    return (verdict, "PRECISION_ATTEINTE" if can_stop and half95 <= precision else None)
+
+
+class _Cell:
+    """Une cellule (bot, objectif) : mesure reprenable tant qu'il reste du budget."""
+
+    def __init__(
+        self,
+        kind: str,
+        objective: str,
+        reference: Bras,
+        variante: Bras,
+        pools: Sequence[Sequence[CircleSpec]],
+        diffs: Sequence[str],
+        *,
+        seuil: float,
+        precision: float,
+        max_pairs: int,
+        base_seed: int,
+        watch: tuple[str, ...],
+        watch_in_reference: bool,
+    ) -> None:
+        self.kind = kind
+        self.objective = objective
+        self.reference = reference
+        self.variante = variante
+        self.pools = pools
+        self.diffs = list(diffs)
+        self.seuil = seuil
+        self.precision = precision
+        self.base_seed = base_seed
+        self.watch = watch
+        self.watch_in_reference = watch_in_reference
+        self.looks = [n for n in LOOKS if n < max_pairs] + [max_pairs]
+        self.refs: list[_Outcome] = []
+        self.vars: list[_Outcome] = []
+        self.verdict = VERDICT_INDETERMINE
+        self.stop: str | None = None
+        self.seconds = 0.0
+
+    @property
+    def resumable(self) -> bool:
+        return self.stop == "BUDGET_DE_TEMPS"
+
+    def _tasks(self, start: int, end: int) -> list[_Task]:
+        ref_kind = self.reference.bot or self.kind
+        var_kind = self.variante.bot or self.kind
+        tasks: list[_Task] = []
+        for i in range(start, end):
+            c, diff = pair_table(self.pools, self.diffs, i)
+            sc_seed = self.base_seed * 1_000_003 + i * 7919
+            b_seed = self.base_seed * 1_000_033 + i * 104_729 + 17
+            common = (c.circle_id, diff, sc_seed, b_seed)
+            tasks.append((*common, ref_kind, self.objective, self.reference.config, self.watch))
+            tasks.append((*common, var_kind, self.objective, self.variante.config, self.watch))
+        return tasks
+
+    def advance(
+        self, deadline: float, run_map: Callable[[list[_Task]], list[_Outcome]]
+    ) -> None:
+        """Enchaîne les regards jusqu'à un arrêt (précision, plafond) ou jusqu'à l'échéance."""
+        self.stop = None
+        for target in self.looks:
+            done = len(self.refs)
+            if target <= done:
+                continue
+            if done > 0:
+                per_pair = self.seconds / float(done)
+                if time.perf_counter() + per_pair * (target - done) > deadline:
+                    self.stop = "BUDGET_DE_TEMPS"
+                    return
+            t0 = time.perf_counter()
+            outs = run_map(self._tasks(done, target))
+            self.seconds += time.perf_counter() - t0
+            self.refs.extend(outs[0::2])
+            self.vars.extend(outs[1::2])
+            self.verdict, reason = _decide(
+                self._deltas(0), self.seuil, self.precision, identical=self._n_changed() == 0
+            )
+            if reason is not None:
+                self.stop = reason
+                return
+        self.stop = "PLAFOND_DE_PAIRES"
+
+    @property
+    def cost_rank(self) -> int:
+        kinds = (self.reference.bot or self.kind, self.variante.bot or self.kind)
+        return max(_KIND_COST.get(k, 0) for k in kinds)
+
+    def _n_changed(self) -> int:
+        """Paires dont le score, la fin ou l'état final diffère entre les deux bras."""
+        return sum(
+            1
+            for r, v in zip(self.refs, self.vars, strict=True)
+            if r[:_N_IDENTITY] != v[:_N_IDENTITY]
+        )
+
+    def _deltas(self, idx: int) -> list[float]:
+        return [float(int(v[idx]) - int(r[idx])) for r, v in zip(self.refs, self.vars, strict=True)]
+
+    def report(self) -> dict[str, Any]:
+        refs, vars_ = self.refs, self.vars
+        n = len(refs)
+        ref_kind = self.reference.bot or self.kind
+        var_kind = self.variante.bot or self.kind
+        d_off = self._deltas(0)
+        d_pct = [
+            100.0 * (v[0] / float(v[2]) - r[0] / float(r[2])) for r, v in zip(refs, vars_, strict=True)
+        ]
+        d_tri = [100.0 * (float(v[3]) - float(r[3])) for r, v in zip(refs, vars_, strict=True)]
+        _mean, _lo, _hi, sd = _ci(d_off)
+        wins = sum(1.0 if d > 0.0 else (0.5 if d == 0.0 else 0.0) for d in d_off)
+        cell: dict[str, Any] = {
+            "bot": self.kind if ref_kind == var_kind else f"{ref_kind} -> {var_kind}",
+            "famille_bot": "recherche" if var_kind in _SEARCH_KINDS else "heuristique",
+            "objectif": self.objective,
+            "n_paires": n,
+            "arret": self.stop,
+            "verdict": self.verdict,
+            "score_officiel_arbres": _metric(d_off, [float(r[0]) for r in refs]),
+            "score_officiel_pct_foret": _metric(d_pct, [100.0 * r[0] / float(r[2]) for r in refs]),
+            "score_tour7_arbres": _metric(self._deltas(1), [float(r[1]) for r in refs]),
+            "fins_anticipees_pct": _metric(d_tri, [100.0 * float(r[3]) for r in refs]),
+            "prob_superiorite_pct": _r(100.0 * wins / float(n), 1),
+            "parties_changees_pct": _r(100.0 * self._n_changed() / float(n), 1),
+            "ecart_type_des_ecarts": _r(sd),
+            "secondes": _r(self.seconds, 1),
+        }
+        if self.verdict == VERDICT_IDENTIQUE:
+            # Zéro différence sur n paires : borne haute à 95 % de la part de parties changées
+            cell["parties_changees_borne95_pct"] = _r(100.0 * (1.0 - 0.05 ** (1.0 / float(n))), 1)
+        if self.verdict == VERDICT_INDETERMINE and sd > 0.0:
+            # Repère de planification : paires pour détecter un vrai écart égal au seuil avec 80 %
+            # de puissance et un risque bilatéral de 5 % : n = (1,96 + 0,84)² × sd² / seuil²
+            cell["paires_pour_detecter_le_seuil"] = math.ceil(
+                7.85 * sd * sd / (self.seuil * self.seuil)
+            )
+        if self.watch:
+            src = refs if self.watch_in_reference else vars_
+            n_built = sum(1 for o in src if o[4] == len(self.watch))
+            status = tile_measure_status(n_built, n)
+            cell["tuiles_suivies_baties_pct"] = _r(100.0 * n_built / float(n), 1)
+            cell["measure_status"] = status
+            if len(self.watch) == 1 and n_built > 0:
+                built_games = [o for o in src if o[4] == 1]
+                cell["tour_moyen_de_construction"] = _r(sum(o[6] for o in built_games) / float(n_built), 1)
+                cell["declenchements_par_partie_batie"] = _r(
+                    sum(o[7] for o in built_games) / float(n_built), 2
+                )
+            if status == MEASURE_NON_JOUEE:
+                # Le bot ne bâtit pas la tuile : l'écart mesure le bot, pas la tuile
+                cell["verdict"] = VERDICT_NON_MESURABLE
+        return cell
+
+
+def _robustness(cells: Sequence[dict[str, Any]]) -> dict[str, Any]:
+    verdicts = [str(c["verdict"]) for c in cells]
+    families = {str(c["famille_bot"]) for c in cells}
+    firm = [v for v in verdicts if v not in (VERDICT_INDETERMINE, VERDICT_NON_MESURABLE)]
+    groups = {VERDICT_NEGLIGEABLE if v == VERDICT_IDENTIQUE else v for v in firm}
+    if len(groups) >= 2:
+        label = "DEPEND_DU_BOT_OU_DE_L_OBJECTIF"
+    elif not firm:
+        label = "RIEN_D_ETABLI"
+    elif len(firm) < len(verdicts) or len(cells) < 2 or len(families) < 2:
+        label = "A_CONFIRMER"
+    else:
+        label = "ROBUSTE"
+    return {
+        "verdict": label,
+        "n_cellules": len(cells),
+        "familles_de_bots": sorted(families),
+        "verdicts": verdicts,
+    }
+
+
+def compare(
+    reference: Bras,
+    variante: Bras,
+    *,
+    bots: Sequence[str] = ("B4_EXPERT",),
+    objectifs: Sequence[str] = (ObjectiveMode.EQUILIBRE.value,),
+    seuil_arbres: float = 1.0,
+    precision_arbres: float | None = None,
+    max_pairs: int = 768,
+    budget_s: float = 120.0,
+    difficulties: Sequence[str] = DIFFICULTIES,
+    n_players: Sequence[int] = (3, 4, 5, 6),
+    workers: int = 2,
+    base_seed: int = 20261223,
+    question: str = "",
+) -> dict[str, Any]:
+    """Compare une variante à une référence et retourne un constat compact (schéma labo-v1)."""
+    for kind in (*bots, *(b for b in (reference.bot, variante.bot) if b is not None)):
+        if kind not in AGENT_KINDS:
+            raise ValueError(f"Bot inconnu : {kind!r}. Bots : {', '.join(AGENT_KINDS)}")
+    if seuil_arbres <= 0.0 or max_pairs < 2:
+        raise ValueError("seuil_arbres doit être > 0 et max_pairs >= 2")
+    # Valide les options avant de lancer le moindre calcul
+    for arm in (reference, variante):
+        kw = dict(arm.config)
+        kw.pop("neutralized_tiles", None)
+        GameConfig(peuples=("M", "R", "O"), **kw)
+
+    if seuil_arbres <= 0.0:
+        raise ValueError("seuil_arbres doit être > 0")
+    precision = 0.5 * seuil_arbres if precision_arbres is None else float(precision_arbres)
+    if precision <= 0.0:
+        raise ValueError("precision_arbres doit être > 0")
+    if not bots or not objectifs or not difficulties:
+        raise ValueError("Il faut au moins un bot, un objectif et une difficulté")
+    if max_pairs < 2:
+        raise ValueError("max_pairs doit être >= 2")
+    for obj in objectifs:
+        ObjectiveMode(obj)
+    fixes = ["difficulty" in dict(arm.config) for arm in (reference, variante)]
+    if fixes[0] != fixes[1]:
+        raise ValueError(
+            "difficulty ne peut pas être fixée dans un seul bras : l'autre jouerait les deux "
+            "niveaux. Fixe-la dans les deux bras, ou restreins la mesure avec difficulties "
+            "(--difficulte)."
+        )
+    neut_ref, neut_var = _neutralized(reference), _neutralized(variante)
+    watch = tuple(sorted(neut_ref ^ neut_var))
+    watch_in_reference = bool(watch) and set(watch) <= set(neut_var)
+    pools = table_pools(frozenset(neut_ref | neut_var), n_players)
+    diffs = list(difficulties)
+
+    # Si les deux bras imposent leur bot, la liste de bots ne change plus rien : une seule famille
+    both_fixed = reference.bot is not None and variante.bot is not None
+    cells_plan: list[tuple[str, str]] = []
+    for kind in (bots[0],) if both_fixed else bots:
+        kinds = (reference.bot or kind, variante.bot or kind)
+        uses_objective = any(k in _KINDS_WITH_OBJECTIVE for k in kinds)
+        for obj in objectifs if uses_objective else ("FIXE",):
+            if (kind, obj) not in cells_plan:
+                cells_plan.append((kind, obj))
+
+    t0 = time.perf_counter()
+    n_workers = max(1, int(workers))
+    pool = mp.Pool(processes=n_workers) if n_workers > 1 else None
+    try:
+
+        def _run_map(tasks: list[_Task]) -> list[_Outcome]:
+            if pool is None:
+                return [_play(t) for t in tasks]
+            return pool.map(_play, tasks, chunksize=max(1, len(tasks) // (n_workers * 8)))
+
+        states = [
+            _Cell(
+                kind,
+                obj,
+                reference,
+                variante,
+                pools,
+                diffs,
+                seuil=seuil_arbres,
+                precision=precision,
+                max_pairs=max_pairs,
+                base_seed=base_seed,
+                watch=watch,
+                watch_in_reference=watch_in_reference,
+            )
+            for kind, obj in cells_plan
+        ]
+        # Le premier regard (24 paires) est toujours joué. Ensuite : parts égales, bots rapides
+        # d'abord, puis le temps restant va aux cellules que le temps seul a arrêtées.
+        pending = sorted(states, key=lambda c: c.cost_rank)
+        while pending:
+            progressed = False
+            for idx, cell_state in enumerate(pending):
+                remaining = budget_s - (time.perf_counter() - t0)
+                share = max(0.0, remaining) / float(len(pending) - idx)
+                before = len(cell_state.refs)
+                cell_state.advance(time.perf_counter() + share, _run_map)
+                progressed = progressed or len(cell_state.refs) > before
+            pending = [c for c in pending if c.resumable]
+            if not progressed:
+                break
+        cells = [c.report() for c in states]
+    finally:
+        if pool is not None:
+            pool.close()
+            pool.join()
+
+    return {
+        "schema": SCHEMA,
+        "question": question,
+        "reference": reference.describe(),
+        "variante": variante.describe(),
+        "sens": "ecart = variante - reference, sur tables, tirages et graines de bot identiques",
+        "seuil_arbres": seuil_arbres,
+        "precision_visee_arbres": precision,
+        "tables_eligibles": sum(len(pool) for pool in pools),
+        "tailles_de_table": [pool[0].n_players for pool in pools],
+        "difficultes": diffs,
+        "cellules": cells,
+        "robustesse": _robustness(cells),
+        "tracabilite": {
+            "commit": _git_head_sha(),
+            "engine_bots_sha256": compute_engine_bots_sha256()[:16],
+            "python": f"{platform.python_implementation()} {platform.python_version()}",
+            "workers": n_workers,
+            "graine": base_seed,
+            "parties": 2 * sum(int(c["n_paires"]) for c in cells),
+            "secondes": _r(time.perf_counter() - t0, 1),
+        },
+    }
+
+
+# Diagnostics de l'état des lieux par tuile
+DIAG_JAMAIS_BATIE = "JAMAIS_BATIE"
+DIAG_RAREMENT_BATIE = "RAREMENT_BATIE"
+DIAG_POUVOIR_MUET = "POUVOIR_MUET"
+DIAG_POUVOIR_UTILE = "POUVOIR_UTILE"
+DIAG_POUVOIR_NUISIBLE = "POUVOIR_NUISIBLE"
+DIAG_SANS_EFFET_NET = "SANS_EFFET_NET"
+DIAG_A_PRECISER = "A_PRECISER"
+# Sous cette part de parties changées, une tuile bâtie est dite muette
+SEUIL_POUVOIR_MUET_PCT = 5.0
+
+
+def tile_diagnosis(built_pct: float, changed_pct: float, verdict: str) -> str:
+    """Classe l'usage d'une tuile par un bot : d'abord la pose, puis l'effet de son pouvoir."""
+    status = tile_measure_status(round(built_pct * 10.0), 1000)
+    if status == MEASURE_NON_JOUEE:
+        return DIAG_JAMAIS_BATIE
+    if status != MEASURE_JOUEE:
+        return DIAG_RAREMENT_BATIE
+    if changed_pct < SEUIL_POUVOIR_MUET_PCT:
+        return DIAG_POUVOIR_MUET
+    return {
+        VERDICT_POSITIF: DIAG_POUVOIR_UTILE,
+        VERDICT_NEGATIF: DIAG_POUVOIR_NUISIBLE,
+        VERDICT_NEGLIGEABLE: DIAG_SANS_EFFET_NET,
+        VERDICT_IDENTIQUE: DIAG_POUVOIR_MUET,
+    }.get(verdict, DIAG_A_PRECISER)
+
+
+def examen_tuiles(
+    *,
+    bots: Sequence[str] = ("B3_ATTENTIF",),
+    tiles: Sequence[str] = ALL_TILE_IDS,
+    pairs: int = 96,
+    seuil_arbres: float = 1.0,
+    budget_s: float = 120.0,
+    difficulties: Sequence[str] = DIFFICULTIES,
+    workers: int = 2,
+    base_seed: int = 20261223,
+) -> dict[str, Any]:
+    """État des lieux : pour chaque tuile et chaque bot, la tuile est-elle bâtie, et que vaut son pouvoir ?
+
+    Chaque ligne compare le jeu normal au même jeu où la tuile est neutralisée (elle se bâtit et
+    repousse, mais son pouvoir est éteint), sur les tables qui la contiennent. Le nombre de paires
+    est fixe : il n'y a pas d'arrêt anticipé, donc pas de regard répété sur les données.
+    """
+    for kind in bots:
+        if kind not in AGENT_KINDS:
+            raise ValueError(f"Bot inconnu : {kind!r}. Bots : {', '.join(AGENT_KINDS)}")
+    unknown = [t for t in tiles if t not in ALL_TILE_IDS]
+    if unknown or not tiles or not bots:
+        raise ValueError(f"Tuiles inconnues ou liste vide : {unknown}")
+    if pairs < 24:
+        raise ValueError("Il faut au moins 24 paires par tuile")
+    t0 = time.perf_counter()
+    n_workers = max(1, int(workers))
+    pool = mp.Pool(processes=n_workers) if n_workers > 1 else None
+    rows: list[dict[str, Any]] = []
+    try:
+
+        def _run_map(tasks: list[_Task]) -> list[_Outcome]:
+            if pool is None:
+                return [_play(t) for t in tasks]
+            return pool.map(_play, tasks, chunksize=max(1, len(tasks) // (n_workers * 8)))
+
+        plan = [(kind, tid) for kind in sorted(bots, key=lambda k: _KIND_COST.get(k, 0)) for tid in tiles]
+        for idx, (kind, tid) in enumerate(plan):
+            cell = _Cell(
+                kind,
+                ObjectiveMode.EQUILIBRE.value if kind in _KINDS_WITH_OBJECTIVE else "FIXE",
+                Bras(config=(("neutralized_tiles", (tid,)),)),
+                Bras(),
+                table_pools(frozenset({tid})),
+                list(difficulties),
+                seuil=seuil_arbres,
+                precision=1e-9,
+                max_pairs=pairs,
+                base_seed=base_seed,
+                watch=(tid,),
+                watch_in_reference=False,
+            )
+            remaining = budget_s - (time.perf_counter() - t0)
+            cell.advance(time.perf_counter() + max(0.0, remaining) / float(len(plan) - idx), _run_map)
+            rep = cell.report()
+            verdict = str(rep["verdict"])
+            tdef = CATALOG_30_TILES[tid]
+            rows.append(
+                {
+                    "tuile": tid,
+                    "nom": tdef.name,
+                    "famille": tdef.famille,
+                    "bot": kind,
+                    "n_paires": rep["n_paires"],
+                    "batie_pct": rep["tuiles_suivies_baties_pct"],
+                    "tour_moyen_de_construction": rep.get("tour_moyen_de_construction"),
+                    "declenchements_par_partie_batie": rep.get("declenchements_par_partie_batie"),
+                    "parties_changees_pct": rep["parties_changees_pct"],
+                    "valeur_arbres": rep["score_officiel_arbres"],
+                    "verdict": verdict,
+                    "diagnostic": tile_diagnosis(
+                        float(rep["tuiles_suivies_baties_pct"]),
+                        float(rep["parties_changees_pct"]),
+                        verdict,
+                    ),
+                }
+            )
+    finally:
+        if pool is not None:
+            pool.close()
+            pool.join()
+    counts: dict[str, dict[str, int]] = {}
+    for row in rows:
+        by_bot = counts.setdefault(str(row["bot"]), {})
+        by_bot[str(row["diagnostic"])] = by_bot.get(str(row["diagnostic"]), 0) + 1
+    return {
+        "schema": SCHEMA,
+        "examen": "tuiles",
+        "sens": "valeur = jeu normal - même jeu avec le pouvoir de la tuile éteint, en arbres",
+        "paires_visees": pairs,
+        "seuil_arbres": seuil_arbres,
+        "lignes": rows,
+        "bilan_par_bot": {bot: dict(sorted(c.items())) for bot, c in counts.items()},
+        "tracabilite": {
+            "commit": _git_head_sha(),
+            "engine_bots_sha256": compute_engine_bots_sha256()[:16],
+            "python": f"{platform.python_implementation()} {platform.python_version()}",
+            "workers": n_workers,
+            "graine": base_seed,
+            "parties": 2 * sum(int(r["n_paires"]) for r in rows),
+            "secondes": _r(time.perf_counter() - t0, 1),
+        },
+    }
+
+
+def render_examen(result: dict[str, Any]) -> str:
+    """Une ligne par tuile et par bot."""
+    lines = [
+        f"Valeur = jeu normal - même jeu avec le pouvoir de la tuile éteint, en arbres ({result['paires_visees']} paires visées par tuile)",
+        "tuile | bot | bâtie % | tour | déclench. | parties changées % | valeur [IC95] | diagnostic",
+    ]
+    for r in result["lignes"]:
+        val = r["valeur_arbres"]
+        ic = "" if val["ic95"] is None else f" [{val['ic95'][0]:+.1f} ; {val['ic95'][1]:+.1f}]"
+        tour = "-" if r["tour_moyen_de_construction"] is None else r["tour_moyen_de_construction"]
+        decl = "-" if r["declenchements_par_partie_batie"] is None else r["declenchements_par_partie_batie"]
+        court = "" if r["n_paires"] >= result["paires_visees"] else f" ({r['n_paires']} paires)"
+        lines.append(
+            f"{r['tuile']} {r['nom']} | {r['bot']} | {r['batie_pct']} | {tour} | {decl} | "
+            f"{r['parties_changees_pct']} | {val['ecart']:+.2f}{ic} | {r['diagnostic']}{court}"
+        )
+    for bot, counts in result["bilan_par_bot"].items():
+        lines.append(f"Bilan {bot} : " + ", ".join(f"{k} {v}" for k, v in counts.items()))
+    tr = result["tracabilite"]
+    lines.append(
+        f"Traçabilité : commit {tr['commit']}, {tr['python']}, {tr['parties']} parties, {tr['secondes']} s"
+    )
+    return "\n".join(lines)
+
+
+def render_text(result: dict[str, Any]) -> str:
+    """Résumé lisible d'un constat (une ligne par cellule)."""
+    lines: list[str] = []
+    if result.get("question"):
+        lines.append(f"Question : {result['question']}")
+    lines.append(f"Référence : {json.dumps(result['reference'], ensure_ascii=False)}")
+    lines.append(f"Variante  : {json.dumps(result['variante'], ensure_ascii=False)}")
+    lines.append(
+        f"Écart = variante - référence, en arbres au score officiel "
+        f"(seuil d'intérêt : {result['seuil_arbres']} arbre)"
+    )
+    for c in result["cellules"]:
+        off = c["score_officiel_arbres"]
+        tri = c["fins_anticipees_pct"]
+        ic = "IC95 indisponible" if off["ic95"] is None else f"IC95 [{off['ic95'][0]:+.2f} ; {off['ic95'][1]:+.2f}]"
+        extra = ""
+        if "measure_status" in c:
+            extra = f" | tuile bâtie {c['tuiles_suivies_baties_pct']} % ({c['measure_status']})"
+        if "parties_changees_borne95_pct" in c:
+            extra += f" | moins de {c['parties_changees_borne95_pct']} % de parties changées"
+        if "paires_pour_detecter_le_seuil" in c:
+            extra += (
+                f" | repère : ~{c['paires_pour_detecter_le_seuil']} paires pour détecter "
+                f"{result['seuil_arbres']} arbre"
+            )
+        lines.append(
+            f"- {c['bot']} / {OBJECTIF_LIBELLES.get(c['objectif'], c['objectif'])} : "
+            f"{off['ecart']:+.2f} arbre(s), {ic}, réf. {off['reference']} | "
+            f"fins anticipées {tri['reference']} % ({tri['ecart']:+.1f}) | "
+            f"{c['n_paires']} paires, {c['secondes']} s | {c['verdict']} ({c['arret']}){extra}"
+        )
+    rob = result["robustesse"]
+    tr = result["tracabilite"]
+    lines.append(f"Robustesse : {rob['verdict']} ({rob['n_cellules']} cellule(s), {', '.join(rob['familles_de_bots'])})")
+    lines.append(
+        f"Traçabilité : commit {tr['commit']}, {tr['python']}, {tr['parties']} parties, {tr['secondes']} s"
+    )
+    return "\n".join(lines)
+
+
+__all__ = [
+    "CONFIG_KEYS",
+    "LOOKS",
+    "MIN_STOP_PAIRS",
+    "OBJECTIFS_TROIS",
+    "SCHEMA",
+    "Bras",
+    "compare",
+    "config_defaults",
+    "examen_tuiles",
+    "pair_table",
+    "parse_overrides",
+    "render_examen",
+    "render_text",
+    "table_pools",
+    "tile_diagnosis",
+]

@@ -1,0 +1,67 @@
+name: Portique 7 portes
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: portique-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  portique:
+    name: 7 portes et test rapide (CPython 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv and dev tools
+        run: |
+          python -m pip install --quiet uv
+          uv sync
+
+      - name: Portique (ruff, pyright, pytest, fuzzer)
+        run: uv run python verify_lot.py
+
+      - name: Test rapide de campagne et validation
+        run: |
+          uv run python scripts/run_campagne_v1_0_rc1.py --smoke --workers 2
+          uv run python scripts/valider_pretir.py smoke .tmp_runs/s5_smoke/digest_v1_0_rc5_pre_v1_smoke.json --workers 2
+
+      - name: Loupe locale (etude confirmation)
+        run: uv run python scripts/labo.py etude confirmation --pairs 2
+
+  temoins-pypy:
+    name: Parties témoins sous PyPy 3.11
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PyPy
+        uses: actions/setup-python@v5
+        with:
+          python-version: "pypy3.11"
+
+      - name: Parties témoins identiques à CPython
+        run: python scripts/temoins.py
+
+      - name: Labo de mesure sous PyPy (effet connu retrouvé)
+        run: python scripts/labo.py comparer --variante forbid_infiltrer=true --bots B3_ATTENTIF --max-paires 96 --workers 2
+
+      - name: Programme du pré-tir sous PyPy (onze étapes, plus petite taille)
+        run: python scripts/pre_tir.py --smoke --workers 2

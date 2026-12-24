@@ -124,6 +124,19 @@ PISTE_TACTIQUES_HORLOGE: MappingProxyType[int, tuple[TacticFace, TacticFace]] = 
 )
 
 
+DEFAULT_PISTE_TACTIQUES: tuple[tuple[str, str], ...] = tuple(
+    (PISTE_TACTIQUES_HORLOGE[c][0].name, PISTE_TACTIQUES_HORLOGE[c][1].name)
+    for c in range(1, TRACK_LEN + 1)
+)
+DEFAULT_TACTIQUES_PARAMS: tuple[tuple[str, int, int], ...] = (
+    (TAC_AU_LOIN, 2, -1),
+    (TAC_DEVANT, 1, 0),
+    (TAC_SUR_PLACE, 0, 1),
+)
+# Symboles de Repousse par tuile En Repousse : (Gardien, Rêve, Nid)
+DEFAULT_REPOUSSE_SYMBOLS: tuple[int, int, int] = (1, 1, 2)
+
+
 @dataclass(frozen=True, slots=True)
 class GameConfig:
     """Configuration immuable d'une partie v1.0-rc1 S1/S2."""
@@ -147,7 +160,20 @@ class GameConfig:
     build_wave2_only: bool = True
     build_end_of_turn: bool = True
     auto_order_same_player: bool = True
+    # Sondes P3 uniquement. Les règles de référence restent inchangées.
+    preplan_wave2: bool = False
+    early_oiseaux_die: bool = False
+    # Curseurs de variantes (labo de mesure) : les valeurs par défaut sont le jeu v1.0-rc5
+    piste_tactiques: tuple[tuple[str, str], ...] = DEFAULT_PISTE_TACTIQUES
+    tactiques_params: tuple[tuple[str, int, int], ...] = DEFAULT_TACTIQUES_PARAMS
+    repousse_symbols: tuple[int, int, int] = DEFAULT_REPOUSSE_SYMBOLS
+    dotation_pieges_poses: int = 1
+    dotation_anneaux_poses: int = 1
+    dotation_insectes_poses: int = 1
 
+    _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
+        init=False, repr=False, compare=False
+    )
     _active_tiles: tuple[str, ...] = field(init=False, repr=False, compare=False)
     _active_tiles_set: frozenset[str] = field(init=False, repr=False, compare=False)
     _universal_seats: tuple[int, ...] = field(init=False, repr=False, compare=False)
@@ -171,6 +197,8 @@ class GameConfig:
     _total_initial_palets: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        if self.preplan_wave2 and self.wave2_confirm_pass:
+            raise ValueError("La préparation aveugle exclut la confirmation informée")
         norm = tuple(normalize_peuple(p) for p in self.peuples)
         if not (3 <= len(norm) <= 6) or len(set(norm)) != len(norm):
             raise ValueError(
@@ -192,6 +220,32 @@ class GameConfig:
         if unknown_neut:
             raise ValueError(
                 f"Identifiants de tuiles inconnus dans neutralized_tiles : {sorted(unknown_neut)}"
+            )
+        piste = tuple((str(a), str(b)) for a, b in self.piste_tactiques)
+        params = tuple((str(nm), int(av), int(md)) for nm, av, md in self.tactiques_params)
+        by_name = {nm: TacticFace(nm, av, md) for nm, av, md in params}
+        if set(by_name) != {TAC_AU_LOIN, TAC_DEVANT, TAC_SUR_PLACE} or len(params) != 3:
+            raise ValueError(f"tactiques_params invalide : {self.tactiques_params!r}")
+        if any(not (0 <= f.avance <= 4) for f in by_name.values()):
+            raise ValueError(f"Avance de tactique hors 0..4 : {self.tactiques_params!r}")
+        if len(piste) != TRACK_LEN or any(
+            a not in by_name or b not in by_name for a, b in piste
+        ):
+            raise ValueError(f"piste_tactiques invalide : {self.piste_tactiques!r}")
+        if piste == DEFAULT_PISTE_TACTIQUES and params == DEFAULT_TACTIQUES_PARAMS:
+            faces = tuple(PISTE_TACTIQUES_HORLOGE[c] for c in range(1, TRACK_LEN + 1))
+        else:
+            faces = tuple((by_name[a], by_name[b]) for a, b in piste)
+        rep_sym = tuple(int(x) for x in self.repousse_symbols)
+        if len(rep_sym) != 3 or any(x < 0 for x in rep_sym):
+            raise ValueError(f"repousse_symbols invalide : {self.repousse_symbols!r}")
+        if not (
+            0 <= self.dotation_pieges_poses <= 2
+            and 0 <= self.dotation_anneaux_poses <= 3
+            and 0 <= self.dotation_insectes_poses <= 5
+        ):
+            raise ValueError(
+                "Dotation de départ hors bornes (Pièges 0..2, anneaux 0..3, Insectes 0..5)"
             )
         sb_def, sa_def = DIFFICULTY_POSITIONS[self.difficulty]
         sb = (
@@ -260,6 +314,12 @@ class GameConfig:
         object.__setattr__(
             self, "auto_order_same_player", bool(self.auto_order_same_player)
         )
+        object.__setattr__(self, "preplan_wave2", bool(self.preplan_wave2))
+        object.__setattr__(self, "early_oiseaux_die", bool(self.early_oiseaux_die))
+        object.__setattr__(self, "piste_tactiques", piste)
+        object.__setattr__(self, "tactiques_params", params)
+        object.__setattr__(self, "repousse_symbols", rep_sym)
+        object.__setattr__(self, "_tactic_faces", faces)
         object.__setattr__(self, "_active_tiles", act_tiles)
         object.__setattr__(self, "_active_tiles_set", act_tiles_set)
         object.__setattr__(self, "_universal_seats", univ_seats)
@@ -547,6 +607,11 @@ class GameMetrics:
     orphan_build_pawns: int = 0
     w2_revision_rounds: int = 0
     w2_revised_moves: int = 0
+    automatic_roots: int = 0
+    preplanned_moves: int = 0
+    fallback_moves: int = 0
+    early_dice: int = 0
+    tambour_placed: int = 0
     accalmie_counts: dict[str, int] = field(
         default_factory=lambda: {
             "PASSER": 0,
@@ -624,6 +689,11 @@ class GameMetrics:
             orphan_build_pawns=self.orphan_build_pawns,
             w2_revision_rounds=self.w2_revision_rounds,
             w2_revised_moves=self.w2_revised_moves,
+            automatic_roots=self.automatic_roots,
+            preplanned_moves=self.preplanned_moves,
+            fallback_moves=self.fallback_moves,
+            early_dice=self.early_dice,
+            tambour_placed=self.tambour_placed,
             accalmie_counts=dict(self.accalmie_counts),
             bga_pauses_by_tile=dict(self.bga_pauses_by_tile),
             tile_first_invest_turn=dict(self.tile_first_invest_turn),
@@ -779,6 +849,7 @@ class PlayerObservation:
     tentative_wave2: tuple[tuple[int, Any], ...] = ()
     own_extra_wave1_pawn: bool = False
     wave2_locked_seats: tuple[int, ...] = ()
+    wave2_rights: tuple[bool, ...] = ()
 
     def tile(self, tile_id: str) -> TileObs:
         for t in self.tiles:
@@ -860,16 +931,20 @@ class GameState:
         # Dotations et fondations initiales (§1.6 — zéro Tour 0)
         sr = config.seat_of(PEUPLE_REPTILES)
         if sr is not None:
-            self.rayons[sr].parcel(min(5, config.start_abatteuse + 1)).piege = True
-            self.reserve_pieges -= 1
+            for k in range(config.dotation_pieges_poses):
+                p_trap = self.rayons[sr].parcel(min(5, config.start_abatteuse + 1 + k))
+                if not p_trap.piege:
+                    p_trap.piege = True
+                    self.reserve_pieges -= 1
         se = config.seat_of(PEUPLE_ENTITES)
         if se is not None:
-            self.rayons[se].abatteuse.anneaux = 1
-            self.reserve_anneaux -= 1
+            self.rayons[se].abatteuse.anneaux = config.dotation_anneaux_poses
+            self.reserve_anneaux -= config.dotation_anneaux_poses
         si = config.seat_of(PEUPLE_INSECTES)
         if si is not None:
-            self.rayons[si].parcel(config.start_abatteuse).insectes = 1
-            self.reserve_insectes -= 1
+            for k in range(config.dotation_insectes_poses):
+                self.rayons[si].parcel(min(5, config.start_abatteuse + k)).insectes += 1
+                self.reserve_insectes -= 1
 
         self.seat_draws: list[SeatDrawState] = [SeatDrawState() for _ in range(n)]
         self.palets_retires: int = 0
@@ -957,7 +1032,7 @@ class GameState:
         m.tile_bag_entries[tile_id] = m.tile_bag_entries.get(tile_id, 0) + count
 
     def tactic_at(self, col_1_6: int) -> TacticFace:
-        clair, sombre = PISTE_TACTIQUES_HORLOGE[col_1_6]
+        clair, sombre = self.config._tactic_faces[col_1_6 - 1]
         return sombre if self.col_sombre[col_1_6 - 1] else clair
 
     def tile_free_places(self, tile_id: str) -> int:
@@ -1193,13 +1268,14 @@ class GameState:
 
         col_s = self.col_sombre
         col_sombre_tup = tuple(col_s)
+        faces = cfg._tactic_faces
         tactics_tup = (
-            PISTE_TACTIQUES_HORLOGE[1][1 if col_s[0] else 0],
-            PISTE_TACTIQUES_HORLOGE[2][1 if col_s[1] else 0],
-            PISTE_TACTIQUES_HORLOGE[3][1 if col_s[2] else 0],
-            PISTE_TACTIQUES_HORLOGE[4][1 if col_s[3] else 0],
-            PISTE_TACTIQUES_HORLOGE[5][1 if col_s[4] else 0],
-            PISTE_TACTIQUES_HORLOGE[6][1 if col_s[5] else 0],
+            faces[0][1 if col_s[0] else 0],
+            faces[1][1 if col_s[1] else 0],
+            faces[2][1 if col_s[2] else 0],
+            faces[3][1 if col_s[3] else 0],
+            faces[4][1 if col_s[4] else 0],
+            faces[5][1 if col_s[5] else 0],
         )
         hands_tup = tuple(self.hands)
         infiltre_tup = tuple(self.infiltre_in_bag)
@@ -1259,6 +1335,7 @@ class GameState:
                 own_dice=sd_own.dice,
                 own_wave1_playable=w1_avail[observer_seat],
                 own_wave2_playable=w2_avail[observer_seat],
+                wave2_rights=tuple(w2_avail) if etape == "2_POSE" else (),
                 public_history=history_tup,
                 post_triomphe=post_triomphe,
                 concertation_cursor=cursor,

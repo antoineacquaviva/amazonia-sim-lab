@@ -139,6 +139,7 @@ def evaluate_state(
     if rem_f > 0.0:
         rem_souches = max(0, final_res.souches - final_res.conversions_effectives)
         if rem_souches > 0:
+            sym_g, sym_r, sym_n = cfg.repousse_symbols
             active_syms = 0
             for tid in cfg.active_tiles:
                 ts_a = state.tiles[tid]
@@ -146,16 +147,16 @@ def evaluate_state(
                     continue
                 fam_a = CATALOG_30_TILES[tid].famille
                 if fam_a == FAMILLE_NID:
-                    active_syms += 2
+                    active_syms += sym_n
                 elif fam_a == FAMILLE_REVE and ts_a.reve_col > 0:
                     dist_s = (
                         sum(1 for c in range(1, ts_a.reve_col) if c not in reve_cols_occ)
                         + 1
                     )
                     if dist_s <= 2 * assauts_restants:
-                        active_syms += 1
+                        active_syms += sym_r
                 else:
-                    active_syms += 1
+                    active_syms += sym_g
             backed = min(rem_souches, active_syms)
             early_cap = round(float(cfg.n_players) * rem_f)
             early_unbacked = min(rem_souches - backed, early_cap)

@@ -334,7 +334,7 @@ def _build_fast_world_state(
     st.hands = list(obs.hands)
     st.infiltre_in_bag = list(obs.infiltre_absent_seats)
     st.wave1_available = [h >= 1 for h in obs.hands]
-    st.wave2_available = [h >= 1 for h in obs.hands]
+    st.wave2_available = list(obs.wave2_rights) or [h >= 1 for h in obs.hands]
     st.patron_ray = obs.patron_ray
     st.duel_en_reserve = obs.duel_en_reserve
     st.tambour_en_reserve = obs.tambour_en_reserve
