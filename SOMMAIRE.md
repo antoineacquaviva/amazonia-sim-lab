@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2545 mesures, 86 calculs. 631 à jour, 1908 à rejouer, 6 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2551 mesures, 87 calculs. 125 à jour, 2414 à rejouer, 12 historique. État calculé le 24 déc. 2026 par rapport à main (commit 168faf3).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -10,7 +10,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-tambour-b3-apres-corrections
 
-24 déc. 2026 · à rejouer · commit `b34dc20` · `labo.py usages --usages tambour --bot B3_ATTENTIF --blocs 384 --budget-s 3000`
+24 déc. 2026 · à jour · commit `b34dc20` · `labo.py usages --usages tambour --bot B3_ATTENTIF --blocs 384 --budget-s 3000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -713,9 +713,22 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Score au banc commun | B4_EXPERT | 33.90 arbres [31.56 ; 36.23], descriptif | 96 parties |
 | Score au banc commun | B5_QUASI_OPTIMAL | 33.42 arbres [31.25 ; 35.58], descriptif | 96 parties |
 
+## tir-banc-complet-jeu-adopte
+
+24 déc. 2026 · historique · commit `a0cddfb` · `labo.py banc --taille complet`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.97 arbres [17.35 ; 18.58], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 20.34 arbres [19.69 ; 20.99], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.97 arbres [21.25 ; 22.69], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.77 arbres [34.85 ; 36.70], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 35.76 arbres [34.74 ; 36.77], descriptif | 394 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 35.69 arbres [34.68 ; 36.71], descriptif | 394 parties |
+
 ## pre-tir-full-9ece71d
 
-24 déc. 2026 · à jour · commit `9ece71d` · `labo.py pretir --taille full`
+24 déc. 2026 · à jour / à rejouer · commit `9ece71d` · `labo.py pretir --taille full`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |

@@ -1,0 +1,18 @@
+Tir : labo.py banc --taille complet
+Banc commun « a0cddfb », taille complet
+Parties témoins : moteur 0 différente(s) sur 591 (même jeu) ; bots 0 différente(s) sur 58
+niveau | score officiel en arbres [IC95] | % de forêt | fins anticipées % | tuiles bâties | parties/s/cœur
+B0_UNIFORME | 17.97 [17.35 ; 18.58] | 33.3 | 0.8 | 0.62 | 292.93
+B1_DEBUTANT | 20.34 [19.69 ; 20.99] | 37.6 | 0.0 | 0.0 | 89.4
+B2_FAMILIAL | 21.97 [21.25 ; 22.69] | 40.8 | 1.0 | 1.23 | 42.14
+B3_ATTENTIF | 35.77 [34.85 ; 36.70] | 66.7 | 23.6 | 7.34 | 22.8
+B4_EXPERT | 35.76 [34.74 ; 36.77] | 66.7 | 42.6 | 5.11 | 3.81
+B5_QUASI_OPTIMAL | 35.69 [34.68 ; 36.71] | 66.5 | 40.4 | 4.88 | 2.33
+Épreuve de la première pose : 892 cas sur 800 positions, suite jouée par B3_ATTENTIF
+  regret de B0_UNIFORME : entre +0.18 [+0.15 ; +0.22] et +0.36 arbre par pose (plancher et plafond)
+  regret de B3_ATTENTIF : entre +0.16 [+0.12 ; +0.19] et +0.34 arbre par pose (plancher et plafond)
+  regret de B4_EXPERT : entre +0.10 [+0.07 ; +0.13] et +0.28 arbre par pose (plancher et plafond)
+  cas retenus : 892 sur 2687 sièges à étudier (3 joueurs 247 sur 343, 4 joueurs 282 sur 640, 5 joueurs 208 sur 732, 6 joueurs 155 sur 972)
+Traçabilité : commit a0cddfb, code 34ede3216886c8c1, PyPy 3.11.17, 651.1 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas rien sur le plaisir ni la clarté · Rejeu : labo.py banc --taille complet --workers 4 (commit a0cddfb)
+Machine : PyPy 3.11.17, 4 cœurs, 651 s, code 0
