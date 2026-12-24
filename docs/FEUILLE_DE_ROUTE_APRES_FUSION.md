@@ -1,10 +1,10 @@
 # Feuille de route
 
-La grande campagne est lancée. Pendant qu’elle tourne, on construit le registre qui accueillera ses résultats. L’entretien des bots avance à côté, et tout se rejoint à la première évolution du jeu.
+La grande campagne est jouée : elle a rendu ses résultats le 24 décembre, et le registre, construit pendant qu’elle tournait, les a reçus sans rien rejouer. L’entretien des bots avance à côté, et tout se rejoint à la première évolution du jeu.
 
 ```mermaid
 flowchart TD
-    E0["0. Réception de la fusion"] --> E1["1. Grande campagne<br/>en cours"]
+    E0["0. Réception de la fusion"] --> E1["1. Grande campagne<br/>jouée le 24 déc."]
     E0 --> E2["2. Registre des mesures<br/>pendant ce temps"]
     E0 --> E5["5. Contrôle et journal des bots"]
     E1 --> I["Import dans le registre<br/>sans rien rejouer"]
@@ -27,7 +27,7 @@ Les lettres renvoient aux exigences du [cahier des charges](CAHIER_DES_CHARGES_A
 | Exigences | État |
 | --- | --- |
 | A1 à A7, A9 : registre des mesures | Fait. Branche `registre` : les 36 tirs passés y sont (1 726 mesures), un tir d'essai y a déposé ses fiches tout seul |
-| A8 : import de la campagne | Prêt : `scripts/registre.py importer FICHIER --nom …`, dès que le fichier est dans le dépôt |
+| A8 : import de la campagne | Fait le 24 déc. : 102 mesures de la campagne et 517 des onze mesures du labo jouées avec elle, toutes « à jour ». Le registre compte 2 351 mesures, dont 631 à jour |
 | B1 à B4 : catalogue des questions | Fait : `docs/CATALOGUE_DES_QUESTIONS.md`, `labo.py catalogue` ; un test joue les douze commandes |
 | B5, B6 : lecture des résultats | Fait : `docs/LECTURE_DES_RESULTATS.md`, `labo.py consulter --detail` ; un test refuse une rubrique non expliquée |
 | C1 à C4 : interface commune | Fait : six verbes, constats de vingt lignes au plus, code de rejeu vérifié d'un Python à l'autre |
@@ -36,7 +36,7 @@ Les lettres renvoient aux exigences du [cahier des charges](CAHIER_DES_CHARGES_A
 | D5, D6 : deux familles, deux IA | Règles écrites ; à vérifier au premier recodage d'un bot |
 | E1 à E4 : changement de règle | Au premier changement de règle. Le rapport « ce qui a bougé » (E4) reste à construire |
 
-Deux défauts d'instruments ont été trouvés en chemin. Ils sont notés dans `docs/ANGLES_MORTS_DES_BOTS.md` et seront corrigés après la campagne, pour ne périmer aucune mesure en cours.
+Deux défauts d'instruments ont été trouvés en chemin. Ils sont notés dans `docs/ANGLES_MORTS_DES_BOTS.md` et restent à corriger : la correction périme les mesures de l'instrument touché, c'est donc à faire avant la prochaine série de mesures, pas au milieu.
 
 ## Les étapes
 
@@ -50,13 +50,14 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont notés dans `
 - **Fini quand** les trois IA lisent les mêmes documents et qu’aucun ne renvoie à une ancienne branche.
 - **Auteur :** relit les trois documents et dit ce qui ne convient pas.
 
-### 1. Grande campagne (en cours)
+### 1. Grande campagne (jouée le 24 décembre)
 
-- **État :** lancée par l’auteur le 24 décembre, en version complète (`full`), sur la machine virtuelle. Protocole proposé par Antigravity : `docs/RAPPORT_FUSION_RC5.md`, section 8.
-- **Pendant qu’elle tourne :** ne toucher ni au moteur, ni aux bots, ni aux instruments qu’elle utilise. Ses résultats arriveraient déjà « à rejouer ».
-- **À l’arrivée :** son fichier doit revenir dans le dépôt. L’import vérifie tout seul qu’il vient bien de `main` (commit `9ece71d`).
-- **Fini quand** le rapport sépare ce que les deux familles de bots confirment de ce qui dépend du bot.
-- **Auteur :** fait verser le fichier de résultats dans le dépôt. Les questions de jeu s’ouvrent ensuite, pas avant ; ton intention sur le cœur est notée dans `docs/PLAN_LABO_MESURE.md`.
+- **État :** jouée sur la machine virtuelle le 24 décembre, en version complète (`full`), sur le commit `9ece71d` de `main` : 66 754 parties de campagne et onze mesures du labo, sans échec. Protocole proposé par Antigravity : `docs/RAPPORT_FUSION_RC5.md`, section 8.
+- **Résultats :** dans `main`, dossier `data/digests/pre_tir/` (rapport lisible : `pre_tir_9ece71d_full.md`).
+- **Import :** fait. L’import a vérifié tout seul que les fichiers viennent bien de `main` ; leurs 619 mesures sont « à jour ». `labo.py consulter MOT` les rend en premier.
+- **Contrôle des bots sur le banc de la campagne :** feu vert sur les quatre épreuves (`labo.py controle`).
+- **Fini quand** le rapport sépare ce que les deux familles de bots confirment de ce qui dépend du bot : à vérifier à la lecture du rapport.
+- **Auteur :** les questions de jeu s’ouvrent maintenant, quand tu le décides ; ton intention sur le cœur est notée dans `docs/PLAN_LABO_MESURE.md`.
 
 ### 2. Registre des mesures (A)
 

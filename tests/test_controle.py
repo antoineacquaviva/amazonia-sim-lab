@@ -67,6 +67,19 @@ def test_la_commande_rend_un_code_d_alerte(capsys: pytest.CaptureFixture[str]) -
     assert "4 alerte(s)" in affiche and affiche.count("[ALERTE]") == 4
 
 
+def test_le_banc_d_un_pre_tir_se_controle_aussi(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Le pré-tir range son banc parmi ses étapes : le contrôle va l'y chercher."""
+    banc = json.loads(ACTUEL.read_text(encoding="utf-8"))
+    pre_tir = {"schema": "pre-tir-v1", "taille": "full", "etapes": {"banc": {"etape": "banc", "resultat": banc}}}
+    fichier = tmp_path / "pre_tir.json"
+    fichier.write_text(json.dumps(pre_tir), encoding="utf-8")
+    assert labo_main(["controle", "--fichier", str(fichier)]) == 0
+    assert "feu vert sur les 4 épreuves" in capsys.readouterr().out
+    fichier.write_text(json.dumps({"schema": "pre-tir-v1", "etapes": {}}), encoding="utf-8")
+    assert labo_main(["controle", "--fichier", str(fichier)]) == 2
+    assert "Aucun banc commun" in capsys.readouterr().err
+
+
 def test_le_journal_garde_les_huit_premiers_essais_reussis_ou_non() -> None:
     journal = (ROOT / "docs" / "JOURNAL_DES_BOTS.md").read_text(encoding="utf-8")
     essais = [ligne for ligne in journal.splitlines() if ligne.startswith("### ")]

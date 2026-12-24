@@ -203,7 +203,11 @@ def controle(args: argparse.Namespace) -> int:
         source = max(a_jour, key=lambda f: f["date"])["source"]["nom"]
     banc = resultat_d_une_source(source, hors_ligne=args.hors_ligne)
     if not str(banc.get("schema", "")).startswith("banc-commun"):
-        raise ValueError(f"Ce n'est pas un banc commun : {source}")
+        # Un pré-tir range son banc parmi ses étapes : on le prend là.
+        imbriques = [r for _, instrument, r in reg.resultats_imbriques(banc) if instrument == "banc"]
+        if not imbriques:
+            raise ValueError(f"Aucun banc commun dans : {source}")
+        banc = imbriques[0]
     lignes = ctl.controler(banc)
     print(ctl.rendre_controle(banc, lignes, source=source))
     return 1 if any(ligne["etat"] == "ALERTE" for ligne in lignes) else 0
