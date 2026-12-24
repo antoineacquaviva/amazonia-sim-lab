@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2497 mesures, 78 calculs. 631 à jour, 1866 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2503 mesures, 79 calculs. 631 à jour, 1872 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -256,6 +256,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.27 arbres [+0.22 ; +0.32], négligeable | 768 paires |
 | Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut | B3_ATTENTIF | +0.15 arbres [+0.10 ; +0.20], négligeable | 1536 paires |
 | Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.02 arbres [-0.07 ; +0.03], négligeable | 1536 paires |
+
+## tir-clairiere3-coeur-85-tables
+
+24 déc. 2026 · à rejouer · commit `5b1faba` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent --variante clairiere=true --sans-tuiles 07,16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) (objectif CONSERVATION_PURE) | B4_EXPERT | +0.01 arbres [-0.01 ; +0.03], négligeable | 96 paires |
+| Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) | B4_EXPERT | +0.12 arbres [+0.06 ; +0.17], négligeable | 1536 paires |
+| Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.14 arbres [+0.04 ; +0.23], négligeable | 1536 paires |
+| Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.30 arbres [+0.26 ; +0.33], négligeable | 1536 paires |
+| Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) | B3_ATTENTIF | +0.12 arbres [+0.08 ; +0.16], négligeable | 1536 paires |
+| Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.03 arbres [-0.02 ; +0.07], négligeable | 1536 paires |
 
 ## tir-clairiere3-coeur-85-sans-appariement
 
