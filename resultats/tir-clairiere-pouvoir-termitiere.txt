@@ -1,0 +1,11 @@
+Tir : labo.py comparer --question 'Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint' --reference clairiere=true termitiere_clairiere=true 'neutralized_tiles=["#16"]' --variante clairiere=true termitiere_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.15 --max-paires 768 --budget-s 7200
+Question : Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint
+Référence : {"clairiere": true, "neutralized_tiles": ["#16"], "termitiere_clairiere": true}
+Variante  : {"clairiere": true, "termitiere_clairiere": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -0.23 arbre(s), IC95 [-0.61 ; +0.15], réf. 32.39 | fins anticipées 43.23 % (+1.2) | 768 paires, 127.4 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 11.46 -> 15.62 %, Sommeil 31.38 -> 28.65 %, les deux 0.39 -> 0.13 % | tuile bâtie 92.6 % (JOUEE)
+- B3_ATTENTIF / fin anticipée avec bonus : -1.16 arbre(s), IC95 [-1.48 ; -0.84], réf. 32.65 | fins anticipées 26.17 % (-2.2) | 768 paires, 32.8 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 1.3 -> 1.69 %, Sommeil 24.87 -> 22.27 %, les deux 0.0 -> 0.0 % | tuile bâtie 100.0 % (JOUEE)
+Robustesse : DEPEND_DU_BOT_OU_DE_L_OBJECTIF (2 cellule(s), heuristique, recherche)
+Traçabilité : commit 7261bba, PyPy 3.11.17, 3072 parties, 160.4 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint' --reference clairiere=true termitiere_clairiere=true 'neutralized_tiles=["#16"]' --variante clairiere=true termitiere_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.15 --max-paires 768 --budget-s 7200 --workers 4 (commit 7261bba)
+Machine : PyPy 3.11.17, 4 cœurs, 161 s, code 0
