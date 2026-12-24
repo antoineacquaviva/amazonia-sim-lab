@@ -1,0 +1,67 @@
+Tir : labo.py examen --bots B3_ATTENTIF,B4_EXPERT --paires 96 --budget-s 6000
+Valeur = jeu normal - même jeu avec le pouvoir de la tuile éteint, en arbres (96 paires visées par tuile)
+tuile | bot | bâtie % | tour | déclench. | parties changées % | valeur [IC95] | diagnostic
+#01 Le Caïman noir | B3_ATTENTIF | 2.1 | 6.5 | 0.0 | 1.0 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#02 Le Jaguar | B3_ATTENTIF | 16.7 | 1.9 | 0.12 | 15.6 | -0.26 [-0.7 ; +0.1] | RAREMENT_BATIE
+#03 L'Atèle | B3_ATTENTIF | 3.1 | 5.7 | 1.0 | 2.1 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#04 La Harpie féroce | B3_ATTENTIF | 14.6 | 1.6 | 1.29 | 13.5 | +0.47 [+0.1 ; +0.8] | RAREMENT_BATIE
+#05 Le Toucan toco | B3_ATTENTIF | 3.1 | 5.7 | 0.0 | 1.0 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#06 L'Iguane vert | B3_ATTENTIF | 5.2 | 2.0 | 0.2 | 5.2 | +0.04 [-0.1 ; +0.2] | RAREMENT_BATIE
+#07 Le Tapir | B3_ATTENTIF | 5.2 | 3.4 | 0.6 | 3.1 | +0.01 [-0.0 ; +0.0] | RAREMENT_BATIE
+#08 Le Boto | B3_ATTENTIF | 2.1 | 2.5 | 0.0 | 2.1 | +0.01 [-0.0 ; +0.0] | JAMAIS_BATIE
+#09 L'Anaconda vert | B3_ATTENTIF | 7.3 | 1.6 | 0.71 | 7.3 | -0.03 [-0.2 ; +0.1] | RAREMENT_BATIE
+#10 La Matamata | B3_ATTENTIF | 1.0 | 7.0 | 0.0 | 0.0 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#11 L'Ara rouge | B3_ATTENTIF | 3.1 | 6.7 | 0.0 | 0.0 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#12 L'Ibijau | B3_ATTENTIF | 0.0 | - | - | 0.0 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#13 Le Tamanoir | B3_ATTENTIF | 0.0 | - | - | 0.0 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#14 Le Téju | B3_ATTENTIF | 0.0 | - | - | 0.0 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#15 Le Colibri | B3_ATTENTIF | 0.0 | - | - | 0.0 | +0.00 [+0.0 ; +0.0] | JAMAIS_BATIE
+#16 La Termitière-Cathédrale | B3_ATTENTIF | 34.4 | 1.7 | 1.12 | 34.4 | -0.41 [-0.9 ; +0.1] | SANS_EFFET_NET
+#17 Le Bivouac des Légionnaires | B3_ATTENTIF | 35.4 | 2.1 | 1.35 | 35.4 | +0.34 [-0.1 ; +0.8] | SANS_EFFET_NET
+#18 Le Guêpier des Hautes Cimes | B3_ATTENTIF | 21.9 | 2.6 | 0.29 | 20.8 | -0.18 [-0.5 ; +0.1] | RAREMENT_BATIE
+#19 La Ruche des Mélipones | B3_ATTENTIF | 14.6 | 3.8 | 0.14 | 13.5 | +0.09 [-0.1 ; +0.3] | RAREMENT_BATIE
+#20 Les Jardins des Coupe-Feuilles | B3_ATTENTIF | 8.3 | 4.4 | 0.5 | 8.3 | +0.08 [-0.1 ; +0.2] | RAREMENT_BATIE
+#21 Le Rêve de la Guerrière | B3_ATTENTIF | 97.9 | 1.3 | 0.6 | 96.9 | -0.39 [-1.0 ; +0.2] | SANS_EFFET_NET
+#22 Le Rêve de l'Activiste | B3_ATTENTIF | 93.8 | 1.7 | 1.08 | 90.6 | +0.20 [-0.4 ; +0.8] | SANS_EFFET_NET
+#23 Le Rêve de la Cheffe | B3_ATTENTIF | 75.0 | 2.1 | 0.96 | 71.9 | +1.24 [+0.5 ; +1.9] | POUVOIR_UTILE
+#24 Le Rêve du Chamane | B3_ATTENTIF | 72.9 | 2.6 | 0.34 | 72.9 | -0.55 [-0.9 ; -0.1] | SANS_EFFET_NET
+#25 Le Rêve de la Petite Fille | B3_ATTENTIF | 70.8 | 3.8 | 0.65 | 64.6 | +0.28 [-0.1 ; +0.7] | SANS_EFFET_NET
+#26 L'Esprit aux Pas Inversés | B3_ATTENTIF | 20.8 | 4.7 | 0.35 | 19.8 | -0.20 [-0.4 ; -0.0] | RAREMENT_BATIE
+#27 La Mère des Eaux Noires | B3_ATTENTIF | 22.9 | 4.5 | 0.91 | 21.9 | -0.15 [-0.4 ; +0.1] | RAREMENT_BATIE
+#28 Le Siffleur des Brumes | B3_ATTENTIF | 15.6 | 4.7 | 1.0 | 13.5 | -0.26 [-0.6 ; +0.1] | RAREMENT_BATIE
+#29 L'Aïeule d'Écorce | B3_ATTENTIF | 25.0 | 4.7 | 1.0 | 25.0 | +0.18 [-0.0 ; +0.4] | SANS_EFFET_NET
+#30 Le Tisseur de Lucioles | B3_ATTENTIF | 4.2 | 5.2 | 1.5 | 4.2 | +0.23 [-0.1 ; +0.5] | JAMAIS_BATIE
+#01 Le Caïman noir | B4_EXPERT | 75.0 | 3.6 | 0.49 | 80.2 | -0.57 [-1.2 ; +0.1] | A_PRECISER
+#02 Le Jaguar | B4_EXPERT | 58.3 | 3.7 | 0.04 | 60.4 | -0.61 [-1.2 ; +0.0] | A_PRECISER
+#03 L'Atèle | B4_EXPERT | 45.8 | 3.6 | 0.41 | 59.4 | +0.04 [-0.4 ; +0.5] | SANS_EFFET_NET
+#04 La Harpie féroce | B4_EXPERT | 31.2 | 4.1 | 0.5 | 32.3 | +0.19 [-0.3 ; +0.7] | SANS_EFFET_NET
+#05 Le Toucan toco | B4_EXPERT | 46.9 | 4.0 | 0.2 | 52.1 | +0.06 [-0.5 ; +0.6] | SANS_EFFET_NET
+#06 L'Iguane vert | B4_EXPERT | 54.2 | 3.0 | 1.42 | 64.6 | +0.31 [-0.3 ; +0.9] | SANS_EFFET_NET
+#07 Le Tapir | B4_EXPERT | 35.4 | 4.3 | 0.32 | 49.0 | -0.56 [-1.0 ; -0.1] | POUVOIR_NUISIBLE
+#08 Le Boto | B4_EXPERT | 35.4 | 4.4 | 0.03 | 40.6 | -0.02 [-0.6 ; +0.5] | SANS_EFFET_NET
+#09 L'Anaconda vert | B4_EXPERT | 40.6 | 4.5 | 0.64 | 50.0 | +0.38 [-0.1 ; +0.9] | SANS_EFFET_NET
+#10 La Matamata | B4_EXPERT | 33.3 | 3.5 | 0.38 | 43.8 | -0.29 [-0.8 ; +0.2] | SANS_EFFET_NET
+#11 L'Ara rouge | B4_EXPERT | 44.8 | 4.7 | 0.42 | 45.8 | +0.04 [-0.4 ; +0.5] | SANS_EFFET_NET
+#12 L'Ibijau | B4_EXPERT | 24.0 | 4.5 | 0.43 | 33.3 | -0.03 [-0.4 ; +0.3] | RAREMENT_BATIE
+#13 Le Tamanoir | B4_EXPERT | 12.5 | 5.1 | 0.25 | 16.7 | -0.22 [-0.6 ; +0.2] | RAREMENT_BATIE
+#14 Le Téju | B4_EXPERT | 18.8 | 4.8 | 0.5 | 25.0 | +0.14 [-0.2 ; +0.5] | RAREMENT_BATIE
+#15 Le Colibri | B4_EXPERT | 7.3 | 4.4 | 0.57 | 12.5 | -0.08 [-0.3 ; +0.1] | RAREMENT_BATIE
+#16 La Termitière-Cathédrale | B4_EXPERT | 90.6 | 1.9 | 0.2 | 91.7 | -0.27 [-1.1 ; +0.6] | A_PRECISER
+#17 Le Bivouac des Légionnaires | B4_EXPERT | 96.9 | 1.9 | 0.17 | 93.8 | -0.32 [-1.5 ; +0.8] | A_PRECISER
+#18 Le Guêpier des Hautes Cimes | B4_EXPERT | 90.6 | 2.3 | 0.1 | 88.5 | -0.04 [-1.1 ; +1.0] | A_PRECISER
+#19 La Ruche des Mélipones | B4_EXPERT | 80.2 | 2.8 | 0.03 | 83.3 | -0.81 [-1.7 ; +0.1] | A_PRECISER
+#20 Les Jardins des Coupe-Feuilles | B4_EXPERT | 74.0 | 2.9 | 0.49 | 76.0 | +0.98 [+0.2 ; +1.7] | POUVOIR_UTILE
+#21 Le Rêve de la Guerrière | B4_EXPERT | 95.8 | 1.1 | 1.87 | 95.8 | +2.02 [+0.9 ; +3.2] | POUVOIR_UTILE
+#22 Le Rêve de l'Activiste | B4_EXPERT | 92.7 | 1.4 | 2.8 | 96.9 | +1.99 [+0.8 ; +3.1] | POUVOIR_UTILE
+#23 Le Rêve de la Cheffe | B4_EXPERT | 91.7 | 1.9 | 2.23 | 93.8 | +1.44 [+0.3 ; +2.6] | POUVOIR_UTILE
+#24 Le Rêve du Chamane | B4_EXPERT | 69.8 | 2.7 | 0.39 | 75.0 | +0.07 [-0.6 ; +0.8] | SANS_EFFET_NET
+#25 Le Rêve de la Petite Fille | B4_EXPERT | 94.8 | 2.6 | 0.93 | 96.9 | +0.94 [+0.1 ; +1.8] | POUVOIR_UTILE
+#26 L'Esprit aux Pas Inversés | B4_EXPERT | 57.3 | 1.8 | 1.31 | 59.4 | +1.07 [+0.3 ; +1.9] | POUVOIR_UTILE
+#27 La Mère des Eaux Noires | B4_EXPERT | 67.7 | 1.8 | 0.57 | 72.9 | +0.32 [-0.5 ; +1.1] | A_PRECISER
+#28 Le Siffleur des Brumes | B4_EXPERT | 79.2 | 1.8 | 1.08 | 80.2 | +1.36 [+0.4 ; +2.3] | POUVOIR_UTILE
+#29 L'Aïeule d'Écorce | B4_EXPERT | 89.6 | 2.4 | 1.0 | 91.7 | +1.01 [+0.2 ; +1.8] | POUVOIR_UTILE
+#30 Le Tisseur de Lucioles | B4_EXPERT | 36.5 | 3.5 | 2.86 | 50.0 | +0.67 [+0.0 ; +1.3] | POUVOIR_UTILE
+Bilan B3_ATTENTIF : JAMAIS_BATIE 11, POUVOIR_UTILE 1, RAREMENT_BATIE 11, SANS_EFFET_NET 7
+Bilan B4_EXPERT : A_PRECISER 7, POUVOIR_NUISIBLE 1, POUVOIR_UTILE 9, RAREMENT_BATIE 4, SANS_EFFET_NET 9
+Traçabilité : commit 9786c78, PyPy 3.11.17, 11520 parties, 548.0 s
+Machine : PyPy 3.11.17, 4 cœurs, 548 s, code 0

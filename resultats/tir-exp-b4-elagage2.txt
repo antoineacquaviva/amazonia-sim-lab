@@ -1,0 +1,9 @@
+Tir : labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_ELAGAGE2 --max-paires 768 --precision 0.25 --budget-s 1500 --question 'Variante ELAGAGE2 du bot expert'
+Question : Variante ELAGAGE2 du bot expert
+Référence : {"bot": "B4_EXPERT"}
+Variante  : {"bot": "X_B4_ELAGAGE2"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT -> X_B4_ELAGAGE2 / fin anticipée avec bonus : +0.45 arbre(s), IC95 [+0.18 ; +0.73], réf. 32.23 | fins anticipées 32.94 % (+0.4) | 768 paires, 117.3 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit 9e428b3, PyPy 3.11.17, 1536 parties, 117.4 s
+Machine : PyPy 3.11.17, 4 cœurs, 117 s, code 0

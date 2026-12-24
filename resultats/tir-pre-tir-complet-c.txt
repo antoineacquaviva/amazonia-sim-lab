@@ -1,0 +1,149 @@
+Tir : labo.py pretir --taille full --etapes synergies,usages --etiquette labo-mesure
+# Pré-tir « labo-mesure », taille full
+
+Commit 6848215, code 54891a0a4d347e99, PyPy 3.11.17, 4 processus, 4561.0 s de jeu.
+
+Chaque fiche est le constat d'une mesure du labo. Les écarts sont en arbres au score officiel, avec leur intervalle à 95 %. Mode d'emploi et limites de chaque mesure : `docs/METHODE_LABO.md`.
+
+## Synergies entre tuiles
+
+Durée : 4100.5 s.
+
+```text
+Synergies entre tuiles, bot B3_ATTENTIF. Indice = score avec les deux pouvoirs, moins chacun seul, plus aucun des deux, en arbres (positif : synergie ; négatif : redondance)
+Jeu : v1.0-rc5 par défaut
+Dépistage dans le jeu complet : 1728 blocs (une table, un tirage) ; 435 paires jugées sur 435 vues, précision médiane ±0.38 arbre(s)
+Synergies établies (taux de fausses découvertes 10 %) :
+- #14 Le Téju × #17 Le Bivouac des Légionnaires : +0.52 [+0.31 ; +0.72] (519 blocs)
+- #08 Le Boto × #12 L'Ibijau : +0.91 [+0.41 ; +1.41] (128 blocs)
+- #14 Le Téju × #16 La Termitière-Cathédrale : +0.43 [+0.17 ; +0.68] (131 blocs)
+- #08 Le Boto × #15 Le Colibri : +0.47 [+0.19 ; +0.76] (155 blocs)
+Redondances établies (taux de fausses découvertes 10 %) :
+- #22 Le Rêve de l'Activiste × #23 Le Rêve de la Cheffe : -2.86 [-3.76 ; -1.96] (132 blocs)
+- #06 L'Iguane vert × #17 Le Bivouac des Légionnaires : -2.18 [-3.03 ; -1.33] (128 blocs)
+- #04 La Harpie féroce × #06 L'Iguane vert : -2.22 [-3.17 ; -1.27] (131 blocs)
+- #06 L'Iguane vert × #16 La Termitière-Cathédrale : -1.63 [-2.45 ; -0.81] (156 blocs)
+- #09 L'Anaconda vert × #22 Le Rêve de l'Activiste : -0.58 [-0.90 ; -0.26] (519 blocs)
+- #07 Le Tapir × #08 Le Boto : -1.59 [-2.47 ; -0.70] (131 blocs)
+- #10 La Matamata × #22 Le Rêve de l'Activiste : -0.64 [-1.01 ; -0.27] (128 blocs)
+- #16 La Termitière-Cathédrale × #17 Le Bivouac des Légionnaires : -1.82 [-2.97 ; -0.68] (131 blocs)
+Pistes les plus fortes, non établies :
+- #21 Le Rêve de la Guerrière × #23 Le Rêve de la Cheffe : -1.40 [-2.31 ; -0.48] (129 blocs)
+- #21 Le Rêve de la Guerrière × #24 Le Rêve du Chamane : -1.26 [-2.10 ; -0.43] (129 blocs)
+- #17 Le Bivouac des Légionnaires × #28 Le Siffleur des Brumes : +0.72 [+0.23 ; +1.20] (153 blocs)
+- #18 Le Guêpier des Hautes Cimes × #24 Le Rêve du Chamane : -0.73 [-1.22 ; -0.23] (151 blocs)
+Valeur des pouvoirs dans le jeu complet : les plus utiles #04 La Harpie féroce +1.8, #23 Le Rêve de la Cheffe +1.7, #17 Le Bivouac des Légionnaires +1.6 ; les moins utiles #18 Le Guêpier des Hautes Cimes -0.6, #07 Le Tapir -0.9, #16 La Termitière-Cathédrale -1.1
+Tous les pouvoirs d'une table valent ensemble +6.95 [+6.67 ; +7.23] arbre(s) ; retirés un par un du jeu complet, ils coûtent au total +2.52 [+1.83 ; +3.22] ; écart -4.42 [-5.04 ; -3.81] : redondance d'ensemble (quand un pouvoir manque, les autres le remplacent en partie)
+Plan 2 × 2 dans le jeu complet, sur des tirages neufs :
+- #22 Le Rêve de l'Activiste × #23 Le Rêve de la Cheffe : -2.15 [-2.91 ; -1.39] arbre(s), 192 blocs (16 tables possibles) | REDONDANCE
+- #06 L'Iguane vert × #17 Le Bivouac des Légionnaires : -1.05 [-1.69 ; -0.41] arbre(s), 192 blocs (16 tables possibles) | REDONDANCE
+- #14 Le Téju × #17 Le Bivouac des Légionnaires : +0.17 [-0.15 ; +0.48] arbre(s), 192 blocs (64 tables possibles) | NEGLIGEABLE
+- #04 La Harpie féroce × #06 L'Iguane vert : -1.21 [-1.91 ; -0.51] arbre(s), 192 blocs (16 tables possibles) | REDONDANCE
+- #06 L'Iguane vert × #16 La Termitière-Cathédrale : -1.06 [-1.81 ; -0.30] arbre(s), 192 blocs (22 tables possibles) | REDONDANCE
+- #08 Le Boto × #12 L'Ibijau : +0.44 [-0.07 ; +0.94] arbre(s), 192 blocs (16 tables possibles) | NEGLIGEABLE
+- #09 L'Anaconda vert × #22 Le Rêve de l'Activiste : -0.34 [-0.91 ; +0.22] arbre(s), 192 blocs (64 tables possibles) | NEGLIGEABLE
+- #07 Le Tapir × #08 Le Boto : -0.29 [-0.88 ; +0.30] arbre(s), 192 blocs (16 tables possibles) | NEGLIGEABLE
+- #10 La Matamata × #22 Le Rêve de l'Activiste : +0.04 [-0.35 ; +0.43] arbre(s), 192 blocs (16 tables possibles) | NEGLIGEABLE
+- #14 Le Téju × #16 La Termitière-Cathédrale : +0.29 [+0.05 ; +0.52] arbre(s), 192 blocs (16 tables possibles) | SYNERGIE
+- #08 Le Boto × #15 Le Colibri : +0.14 [-0.14 ; +0.42] arbre(s), 192 blocs (22 tables possibles) | NEGLIGEABLE
+- #16 La Termitière-Cathédrale × #17 Le Bivouac des Légionnaires : -0.93 [-1.70 ; -0.15] arbre(s), 192 blocs (16 tables possibles) | REDONDANCE
+Traçabilité : commit 6848215, PyPy 3.11.17, 94752 parties, 868.0 s
+
+Synergies entre tuiles, bot B4_EXPERT. Indice = score avec les deux pouvoirs, moins chacun seul, plus aucun des deux, en arbres (positif : synergie ; négatif : redondance)
+Jeu : v1.0-rc5 par défaut
+Dépistage dans le jeu complet : 576 blocs (une table, un tirage) ; 435 paires jugées sur 435 vues, précision médiane ±0.81 arbre(s)
+Synergies établies : aucune
+Redondances établies : aucune
+Pistes les plus fortes, non établies :
+- #16 La Termitière-Cathédrale × #26 L'Esprit aux Pas Inversés : -2.81 [-5.14 ; -0.48] (42 blocs)
+- #07 Le Tapir × #28 Le Siffleur des Brumes : +1.13 [+0.19 ; +2.08] (52 blocs)
+- #06 L'Iguane vert × #11 L'Ara rouge : -0.59 [-1.09 ; -0.09] (44 blocs)
+- #02 Le Jaguar × #10 La Matamata : -0.44 [-0.82 ; -0.07] (43 blocs)
+Valeur des pouvoirs dans le jeu complet : les plus utiles #22 Le Rêve de l'Activiste +2.6, #23 Le Rêve de la Cheffe +1.9, #21 Le Rêve de la Guerrière +1.2 ; les moins utiles #02 Le Jaguar -0.3, #18 Le Guêpier des Hautes Cimes -0.5, #17 Le Bivouac des Légionnaires -0.8
+Tous les pouvoirs d'une table valent ensemble +1.82 [+1.31 ; +2.33] arbre(s) ; retirés un par un du jeu complet, ils coûtent au total +2.30 [+0.69 ; +3.90] ; écart +0.48 [-0.91 ; +1.86] : ni complémentarité ni redondance d'ensemble établie
+Plan 2 × 2 dans le jeu complet, sur des tirages neufs :
+- #16 La Termitière-Cathédrale × #26 L'Esprit aux Pas Inversés : -0.03 [-1.08 ; +1.01] arbre(s), 96 blocs (16 tables possibles) | INDETERMINE
+- #07 Le Tapir × #28 Le Siffleur des Brumes : +0.51 [-0.18 ; +1.20] arbre(s), 96 blocs (22 tables possibles) | INDETERMINE
+- #06 L'Iguane vert × #11 L'Ara rouge : +0.04 [-0.27 ; +0.36] arbre(s), 96 blocs (16 tables possibles) | NEGLIGEABLE
+- #02 Le Jaguar × #10 La Matamata : +0.10 [-0.19 ; +0.40] arbre(s), 96 blocs (16 tables possibles) | NEGLIGEABLE
+- #12 L'Ibijau × #15 Le Colibri : +0.03 [-0.14 ; +0.21] arbre(s), 96 blocs (16 tables possibles) | NEGLIGEABLE
+- #21 Le Rêve de la Guerrière × #26 L'Esprit aux Pas Inversés : +0.24 [-0.80 ; +1.28] arbre(s), 96 blocs (16 tables possibles) | INDETERMINE
+Traçabilité : commit 6848215, PyPy 3.11.17, 30816 parties, 3232.5 s
+```
+
+## Usage des pions
+
+Durée : 460.5 s.
+
+```text
+Usage des pions, bot B3_ATTENTIF : 384 blocs (une table, un tirage, 19 parties)
+Jeu : v1.0-rc5 par défaut
+Partie de base : 32.99 arbres, 6.7 tuiles bâties, 20.1 % de fins anticipées
+1re vague (29.4 poses par partie) : un Rêve actif 51 %, son propre rayon 31 %, un Gardien actif 18 % ; avec le Duel 0 %, avec le Tambour 12 %
+2e vague (21.0 poses par partie) : un Gardien à construire 28 %, un Nid à construire 20 %, le rayon d'un autre 15 %, un Rêve actif 12 %, un Rêve à construire 11 %, un Gardien actif 10 %, son propre rayon 4 %, un sanctuaire 0 % ; avec le Duel 1 %, avec le Tambour 13 %
+Accalmie (15.2 choix par partie) : S'infiltrer 37 %, ne rien faire 34 %, Enraciner 18 %, Tendre un Piège 11 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : un Rêve actif 39 %, son propre rayon 30 %, un Gardien actif 30 % / un Gardien à construire 36 %, un Nid à construire 22 %, le rayon d'un autre 17 %
+  REPTILES : un Rêve actif 44 %, son propre rayon 30 %, un Gardien actif 27 % / un Gardien à construire 42 %, un Nid à construire 19 %, le rayon d'un autre 16 %
+  OISEAUX : un Rêve actif 44 %, son propre rayon 31 %, un Gardien actif 26 % / un Gardien à construire 36 %, un Nid à construire 22 %, le rayon d'un autre 15 %
+  HUMAINS : un Rêve actif 73 %, son propre rayon 22 %, un Gardien actif 4 % / un Rêve à construire 56 %, un Rêve actif 22 %, le rayon d'un autre 8 %
+  ENTITES : un Rêve actif 53 %, son propre rayon 34 %, un Gardien actif 13 % / un Gardien à construire 28 %, un Nid à construire 22 %, le rayon d'un autre 16 %
+  INSECTES : un Rêve actif 54 %, son propre rayon 41 %, un Gardien actif 5 % / un Nid à construire 38 %, un Gardien à construire 20 %, le rayon d'un autre 20 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+aucun chantier : plus rien ne se construit | 11.55 [10.91 ; 12.20] | 98.4 | 0.0 | 0.0
+on ne construit que des Nids | 7.58 [6.94 ; 8.21] | 92.7 | 1.5 | 0.0
+on ne construit que des Gardiens | 5.79 [5.16 ; 6.42] | 91.7 | 4.4 | 2.1
+aucun Rêve construit | 4.89 [4.35 ; 5.43] | 77.9 | 4.9 | 0.8
+personne sur un Rêve actif | 4.80 [4.27 ; 5.32] | 76.3 | 6.7 | 1.0
+sans le Tambour | 4.73 [4.20 ; 5.27] | 72.7 | 5.4 | 1.6 | tables avec HUMAINS : 6.31 [5.71 ; 6.92]
+1re pose en forêt seulement | 4.04 [3.49 ; 4.59] | 85.2 | 6.0 | 4.7
+personne sur un Gardien actif | 2.01 [1.60 ; 2.42] | 71.4 | 6.7 | 18.0
+aucune Infiltration | 1.74 [1.12 ; 2.36] | 92.4 | 7.6 | 34.6
+aucun Nid construit | 0.84 [0.40 ; 1.28] | 68.0 | 6.8 | 22.1
+aucun Piège tendu | 0.72 [0.37 ; 1.07] | 60.9 | 6.2 | 20.1 | tables avec REPTILES : 0.96 [0.50 ; 1.43]
+aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | 0.71 [0.49 ; 0.93] | 59.1 | 6.7 | 19.8
+on ne construit que des Rêves | 0.45 [-0.21 ; 1.12] (non établi) | 89.1 | 3.3 | 50.8
+sans le Duel | 0.32 [0.15 ; 0.48] | 24.0 | 6.7 | 19.0 | tables avec MAMMIFERES : 0.42 [0.21 ; 0.64]
+2e pose jamais dans la forêt d'un autre | 0.27 [-0.04 ; 0.58] (non établi) | 52.6 | 6.9 | 22.7
+2e pose jamais sur son propre rayon | 0.17 [0.01 ; 0.34] | 21.9 | 6.7 | 19.8
+aucun Gardien construit | 0.09 [-0.39 ; 0.57] (non établi) | 79.2 | 4.7 | 36.7
+personne sur un sanctuaire | -0.00 [-0.02 ; 0.01] (non établi) | 1.0 | 6.7 | 19.5
+Traçabilité : commit 6848215, PyPy 3.11.17, 7296 parties, 88.3 s
+
+Usage des pions, bot B4_EXPERT : 192 blocs (une table, un tirage, 19 parties)
+Jeu : v1.0-rc5 par défaut
+Partie de base : 32.65 arbres, 5.0 tuiles bâties, 33.3 % de fins anticipées
+1re vague (27.4 poses par partie) : son propre rayon 55 %, un Rêve actif 42 %, un sanctuaire 2 %, un Gardien actif 1 % ; avec le Duel 2 %, avec le Tambour 6 %
+2e vague (17.8 poses par partie) : le rayon d'un autre 32 %, un Gardien à construire 18 %, un Rêve à construire 16 %, un Nid à construire 15 %, un Rêve actif 10 %, son propre rayon 8 %, un Gardien actif 2 %, un sanctuaire 0 % ; avec le Duel 2 %, avec le Tambour 9 %
+Accalmie (14.2 choix par partie) : S'infiltrer 62 %, Enraciner 17 %, Tendre un Piège 14 %, ne rien faire 6 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : son propre rayon 63 %, un Rêve actif 36 %, un Gardien actif 1 % / le rayon d'un autre 27 %, un Gardien à construire 24 %, un Nid à construire 18 %
+  REPTILES : son propre rayon 56 %, un Rêve actif 39 %, un Gardien actif 3 % / le rayon d'un autre 33 %, un Gardien à construire 24 %, un Nid à construire 14 %
+  OISEAUX : son propre rayon 60 %, un Rêve actif 36 %, un Gardien actif 2 % / le rayon d'un autre 34 %, un Gardien à construire 22 %, un Nid à construire 15 %
+  HUMAINS : un Rêve actif 57 %, son propre rayon 42 %, un Gardien actif 1 % / un Rêve à construire 48 %, le rayon d'un autre 18 %, un Rêve actif 16 %
+  ENTITES : son propre rayon 51 %, un Rêve actif 47 %, un sanctuaire 1 % / le rayon d'un autre 39 %, un Rêve à construire 21 %, un Gardien à construire 13 %
+  INSECTES : son propre rayon 59 %, un Rêve actif 37 %, un sanctuaire 3 % / le rayon d'un autre 40 %, un Nid à construire 25 %, un Gardien à construire 14 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+aucun chantier : plus rien ne se construit | 9.51 [8.54 ; 10.48] | 97.4 | 0.0 | 0.0
+on ne construit que des Nids | 7.48 [6.53 ; 8.43] | 94.8 | 1.3 | 3.1
+on ne construit que des Gardiens | 7.14 [6.19 ; 8.08] | 93.8 | 2.9 | 3.6
+aucun Rêve construit | 6.19 [5.29 ; 7.10] | 87.0 | 3.3 | 7.3
+personne sur un Rêve actif | 6.18 [5.25 ; 7.10] | 81.2 | 4.9 | 6.8
+1re pose en forêt seulement | 4.90 [4.02 ; 5.78] | 87.5 | 4.6 | 8.9
+aucune Infiltration | 3.03 [1.91 ; 4.14] | 91.1 | 5.8 | 38.0
+sans le Tambour | 2.52 [1.75 ; 3.28] | 65.1 | 4.2 | 19.3 | tables avec HUMAINS : 3.35 [2.37 ; 4.34]
+aucun Piège tendu | 1.61 [1.00 ; 2.23] | 59.4 | 4.8 | 32.3 | tables avec REPTILES : 2.14 [1.34 ; 2.93]
+2e pose jamais dans la forêt d'un autre | 1.45 [0.72 ; 2.17] | 76.6 | 5.2 | 29.7
+2e pose jamais sur son propre rayon | 0.61 [0.23 ; 0.99] | 38.0 | 5.1 | 33.3
+sans le Duel | 0.53 [0.08 ; 0.97] | 42.2 | 5.0 | 32.8 | tables avec MAMMIFERES : 0.70 [0.11 ; 1.29]
+personne sur un Gardien actif | 0.30 [-0.01 ; 0.61] (non établi) | 26.0 | 5.0 | 31.8
+aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | 0.21 [-0.27 ; 0.70] (non établi) | 57.3 | 5.1 | 27.1
+personne sur un sanctuaire | 0.18 [-0.00 ; 0.37] (non établi) | 12.0 | 5.1 | 28.6
+aucun Nid construit | 0.15 [-0.58 ; 0.87] (non établi) | 60.9 | 4.7 | 37.0
+on ne construit que des Rêves | -0.05 [-0.98 ; 0.88] (non établi) | 91.7 | 3.1 | 43.8
+aucun Gardien construit | -0.22 [-1.06 ; 0.61] (non établi) | 81.8 | 4.1 | 35.9
+Traçabilité : commit 6848215, PyPy 3.11.17, 3648 parties, 372.2 s
+```
+Machine : PyPy 3.11.17, 4 cœurs, 4561 s, code 0

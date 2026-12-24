@@ -1,0 +1,831 @@
+Tir : labo.py pretir --taille full --etapes reglages,appariement --etiquette labo-mesure
+# Pré-tir « labo-mesure », taille full
+
+Commit f3a3699, code 54891a0a4d347e99, PyPy 3.11.17, 4 processus, 2134.3 s de jeu.
+
+Chaque fiche est le constat d'une mesure du labo. Les écarts sont en arbres au score officiel, avec leur intervalle à 95 %. Mode d'emploi et limites de chaque mesure : `docs/METHODE_LABO.md`.
+
+## Avec et sans la convention d'appariement
+
+Durée : 169.6 s.
+
+```text
+Question : Que rapporte la convention d'appariement des bots ?
+Référence : {"bot": "B3_ATTENTIF"}
+Variante  : {"bot": "B3_SANS_APPARIEMENT"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF -> B3_SANS_APPARIEMENT / fin anticipée avec bonus : +0.01 arbre(s), IC95 [-0.23 ; +0.24], réf. 32.05 | fins anticipées 21.35 % (+1.0) | 192 paires, 8.9 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 384 parties, 8.9 s
+Question : Que rapporte la convention d'appariement des bots ?
+Référence : {"bot": "B4_EXPERT"}
+Variante  : {"bot": "B4_SANS_APPARIEMENT"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT -> B4_SANS_APPARIEMENT / fin anticipée avec bonus : -2.46 arbre(s), IC95 [-2.75 ; -2.17], réf. 32.79 | fins anticipées 34.57 % (-12.6) | 1536 paires, 160.5 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 3072 parties, 160.7 s
+```
+
+## Réglages du jeu, un par un
+
+Durée : 1964.7 s.
+
+```text
+— Niveau difficile plutôt que normal —
+Question : Niveau difficile plutôt que normal
+Référence : {"difficulty": "NORMAL"}
+Variante  : {"difficulty": "DIFFICILE"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -4.41 arbre(s), IC95 [-4.66 ; -4.15], réf. 35.03 | fins anticipées 23.44 % (+1.5) | 1536 paires, 33.3 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 3072 parties, 33.4 s
+Question : Niveau difficile plutôt que normal
+Référence : {"difficulty": "NORMAL"}
+Variante  : {"difficulty": "DIFFICILE"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -4.91 arbre(s), IC95 [-5.57 ; -4.26], réf. 35.02 | fins anticipées 33.07 % (-0.8) | 384 paires, 64.2 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 64.2 s
+
+— Sans l'Infiltration —
+Question : Sans l'Infiltration
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"forbid_infiltrer": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -1.86 arbre(s), IC95 [-2.16 ; -1.57], réf. 32.72 | fins anticipées 24.28 % (+8.2) | 1536 paires, 34.1 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 3072 parties, 34.2 s
+Question : Sans l'Infiltration
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"forbid_infiltrer": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -2.82 arbre(s), IC95 [-3.53 ; -2.11], réf. 32.49 | fins anticipées 30.99 % (+5.5) | 384 paires, 70.9 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 71.0 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : forbid_infiltrer=true
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 54.0 debout, 8.4 repoussés au Décompte, 1.6 restés souches, 17.3 retirés par une Percée, 18.6 retirés par une Coupe rase (score 62.5 % ; fins anticipées 30.7 % ; 7.5 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (27.8 par partie) : 13.1 parées, 7.4 piégées, 6.1 altérées, 6.1 étouffées à l'Engagement, 14.5 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 42.1 Percées ordinaires, 9.8 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 15.3, devant Le Patron 3.3, Bulldozer 15.0, Abatteuse 2.4 ; rangs 1 à 5 : 1.5 / 2.8 / 6.3 / 10.1 / 15.3 ; Tours 1 à 7 : 5.9 / 7.0 / 6.6 / 5.4 / 4.2 / 3.8 / 3.0
+B3_ATTENTIF / variante — cœurs tombés : 42.0 % des rayons, dont 16 % sans aucune défense, 32 % à un point de défense près, et 58 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- fins anticipées en % : +6.1 [+2.1 ; +10.1]
+- cœurs tombés, en % des rayons : +6.0 [+4.1 ; +7.9]
+- Infiltrés piochés par partie : -4.9 [-5.1 ; -4.7]
+- debout : -4.7 [-5.8 ; -3.7]
+- score en % de forêt : -4.4 [-5.5 ; -3.4]
+- machines piochées par partie : +4.4 [+3.9 ; +4.9]
+- Percées ordinaires : -2.9 [-3.7 ; -2.2]
+- retirés par une Coupe rase : +2.5 [+1.8 ; +3.3]
+- retirés par une Coupe rase au cœur : +2.2 [+1.5 ; +2.9]
+- retirés au rang 5 : +2.2 [+1.5 ; +2.9]
+- retirés par une Percée : +2.0 [+1.5 ; +2.6]
+- parées : +1.9 [+1.3 ; +2.5]
+- étouffées par un Rêve : +1.9 [+1.3 ; +2.5]
+- retirés au rang 4 : +1.9 [+1.5 ; +2.4]
+- et 14 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 20.4 s
+
+— Machines indifférenciées —
+Question : Machines indifférenciées
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"undifferentiated_machines_probe": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : +1.10 arbre(s), IC95 [+0.88 ; +1.33], réf. 32.57 | fins anticipées 23.05 % (-1.7) | 768 paires, 21.9 s | EFFET_POSITIF (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1536 parties, 21.9 s
+Question : Machines indifférenciées
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"undifferentiated_machines_probe": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +0.92 arbre(s), IC95 [+0.40 ; +1.44], réf. 32.49 | fins anticipées 30.99 % (-3.6) | 384 paires, 64.2 s | EFFET_POSITIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 64.3 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : undifferentiated_machines_probe=true
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 57.4 debout, 12.0 repoussés au Décompte, 6.7 restés souches, 7.9 retirés par une Percée, 15.9 retirés par une Coupe rase (score 69.5 % ; fins anticipées 23.3 % ; 6.8 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.5 par partie) : 11.0 parées, 7.8 piégées, 5.8 altérées, 5.8 étouffées à l'Engagement, 12.7 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 46.1 Percées ordinaires, 9.8 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 12.8, devant Le Patron 3.1, Bulldozer 4.1, Abatteuse 3.8 ; rangs 1 à 5 : 0.4 / 1.2 / 3.5 / 5.9 / 12.8 ; Tours 1 à 7 : 2.8 / 4.0 / 3.9 / 3.6 / 3.6 / 3.2 / 2.8
+B3_ATTENTIF / variante — cœurs tombés : 35.1 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 78 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- arbres couchés en souches par l'Abatteuse : +11.5 [+11.0 ; +12.0]
+- retirés par le Bulldozer : -9.5 [-9.8 ; -9.1]
+- retirés par une Percée : -7.5 [-7.8 ; -7.1]
+- restés souches : +5.1 [+4.7 ; +5.5]
+- repoussés au Décompte : +3.9 [+3.5 ; +4.3]
+- retirés au Tour 1 : -3.1 [-3.2 ; -2.9]
+- score en % de forêt : +2.6 [+2.0 ; +3.1]
+- retirés au rang 3 : -2.4 [-2.6 ; -2.1]
+- retirés au rang 4 : -2.2 [-2.5 ; -2.0]
+- retirés par l'Abatteuse : +2.0 [+1.8 ; +2.2]
+- retirés au rang 2 : -1.6 [-1.7 ; -1.4]
+- retirés au Tour 2 : -1.4 [-1.6 ; -1.3]
+- debout : -1.3 [-1.8 ; -0.8]
+- retirés au rang 1 : -1.2 [-1.3 ; -1.0]
+- et 10 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.9 s
+
+— 2e vague sans passe de confirmation —
+Question : 2e vague sans passe de confirmation
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"wave2_confirm_pass": false}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -0.99 arbre(s), IC95 [-1.20 ; -0.78], réf. 32.72 | fins anticipées 24.28 % (+1.1) | 1536 paires, 28.3 s | EFFET_NEGATIF (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 3072 parties, 28.4 s
+Question : 2e vague sans passe de confirmation
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"wave2_confirm_pass": false}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -2.33 arbre(s), IC95 [-2.88 ; -1.77], réf. 32.49 | fins anticipées 30.99 % (-11.7) | 384 paires, 55.0 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 55.1 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : wave2_confirm_pass=false
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 57.5 debout, 7.3 repoussés au Décompte, 2.3 restés souches, 16.0 retirés par une Percée, 16.9 retirés par une Coupe rase (score 64.8 % ; fins anticipées 25.5 % ; 5.1 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.2 par partie) : 12.1 parées, 9.0 piégées, 5.0 altérées, 4.5 étouffées à l'Engagement, 12.2 étouffées par un Rêve, 0.4 captives de l'Anaconda, 46.4 Percées ordinaires, 10.4 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.9, devant Le Patron 2.9, Bulldozer 14.1, Abatteuse 1.9 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.7 / 13.9 ; Tours 1 à 7 : 5.8 / 5.4 / 5.4 / 4.5 / 4.5 / 4.0 / 3.4
+B3_ATTENTIF / variante — cœurs tombés : 38.3 % des rayons, dont 24 % sans aucune défense, 29 % à un point de défense près, et 59 % sous la Tactique Au loin ; hors du cœur, 73 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : +2.3 [+1.0 ; +3.6]
+- score en % de forêt : -2.1 [-2.8 ; -1.4]
+- tuiles bâties par partie : -1.7 [-1.8 ; -1.5]
+- étouffées à l'Engagement : -1.6 [-1.9 ; -1.2]
+- Percées ordinaires : +1.4 [+0.8 ; +1.9]
+- debout : -1.3 [-2.0 ; -0.6]
+- parées : +1.0 [+0.6 ; +1.4]
+- altérées : -1.0 [-1.3 ; -0.8]
+- piégées : +0.9 [+0.6 ; +1.1]
+- repoussés au Décompte : -0.8 [-1.1 ; -0.5]
+- retirés par une Coupe rase : +0.8 [+0.3 ; +1.3]
+- retirés par une Coupe rase au cœur : +0.8 [+0.3 ; +1.3]
+- retirés au rang 5 : +0.8 [+0.3 ; +1.3]
+- restés souches : +0.7 [+0.4 ; +0.9]
+- et 14 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 16.0 s
+
+— Sans fin anticipée —
+Question : Sans fin anticipée
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"disable_triomphe": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -0.64 arbre(s), IC95 [-0.85 ; -0.42], réf. 32.57 | fins anticipées 23.05 % (-23.1) | 768 paires, 22.0 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1536 parties, 22.1 s
+Question : Sans fin anticipée
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"disable_triomphe": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -2.10 arbre(s), IC95 [-2.69 ; -1.51], réf. 32.49 | fins anticipées 30.99 % (-31.0) | 384 paires, 64.5 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 64.6 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : disable_triomphe=true
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 56.8 debout, 8.6 repoussés au Décompte, 1.2 restés souches, 16.7 retirés par une Percée, 16.7 retirés par une Coupe rase (score 65.4 % ; fins anticipées 0.0 % ; 7.2 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (25.6 par partie) : 10.7 parées, 7.5 piégées, 5.9 altérées, 7.2 étouffées à l'Engagement, 13.8 étouffées par un Rêve, 0.2 étouffées par le Toucan, 0.9 captives de l'Anaconda, 44.3 Percées ordinaires, 9.5 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.6, devant Le Patron 3.1, Bulldozer 14.5, Abatteuse 2.2 ; rangs 1 à 5 : 1.7 / 3.0 / 6.2 / 8.8 / 13.6 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.7 / 4.5 / 4.0 / 3.9
+B3_ATTENTIF / variante — cœurs tombés : 37.4 % des rayons, dont 24 % sans aucune défense, 29 % à un point de défense près, et 59 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- fins anticipées en % : -24.7 [-28.2 ; -21.1]
+- machines piochées par partie : +2.2 [+1.8 ; +2.6]
+- debout : -2.0 [-2.7 ; -1.4]
+- score en % de forêt : -1.5 [-2.1 ; -1.0]
+- cœurs tombés, en % des rayons : +1.4 [+0.4 ; +2.4]
+- retirés par une Percée : +1.3 [+1.0 ; +1.7]
+- étouffées à l'Engagement : +1.1 [+0.8 ; +1.4]
+- étouffées par un Rêve : +1.1 [+0.7 ; +1.6]
+- arbres couchés en souches par l'Abatteuse : +1.0 [+0.7 ; +1.2]
+- retirés par le Bulldozer : +0.9 [+0.6 ; +1.2]
+- retirés au Tour 7 : +0.9 [+0.6 ; +1.2]
+- Percées hors du cœur par partie : +0.8 [+0.6 ; +1.0]
+- Percées ordinaires : -0.7 [-1.2 ; -0.2]
+- retirés au rang 4 : +0.7 [+0.4 ; +0.9]
+- et 17 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 18.8 s
+
+— Tactiques sans modificateur de Seuil —
+Question : Tactiques sans modificateur de Seuil
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"tactiques_params": [["AU_LOIN", 2, 0], ["DEVANT", 1, 0], ["SUR_PLACE", 0, 0]]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -0.10 arbre(s), IC95 [-0.33 ; +0.14], réf. 32.57 | fins anticipées 23.05 % (+1.4) | 768 paires, 21.3 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1536 parties, 21.4 s
+Question : Tactiques sans modificateur de Seuil
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"tactiques_params": [["AU_LOIN", 2, 0], ["DEVANT", 1, 0], ["SUR_PLACE", 0, 0]]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +0.86 arbre(s), IC95 [+0.26 ; +1.47], réf. 32.49 | fins anticipées 30.99 % (+4.2) | 384 paires, 63.4 s | EFFET_POSITIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 63.5 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : tactiques_params=[["AU_LOIN", 2, 0], ["DEVANT", 1, 0], ["SUR_PLACE", 0, 0]]
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 58.4 debout, 7.9 repoussés au Décompte, 1.5 restés souches, 15.1 retirés par une Percée, 17.0 retirés par une Coupe rase (score 66.3 % ; fins anticipées 24.7 % ; 6.8 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.5 par partie) : 12.6 parées, 8.1 piégées, 5.8 altérées, 6.2 étouffées à l'Engagement, 12.8 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 43.4 Percées ordinaires, 10.2 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 14.0, devant Le Patron 3.0, Bulldozer 13.2, Abatteuse 1.8 ; rangs 1 à 5 : 1.1 / 2.3 / 6.0 / 8.6 / 14.0 ; Tours 1 à 7 : 6.3 / 5.7 / 5.4 / 4.5 / 4.3 / 3.5 / 2.4
+B3_ATTENTIF / variante — cœurs tombés : 38.6 % des rayons, dont 24 % sans aucune défense, 12 % à un point de défense près, et 71 % sous la Tactique Au loin ; hors du cœur, 81 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : +2.6 [+1.4 ; +3.8]
+- Percées ordinaires : -1.7 [-2.4 ; -1.0]
+- parées : +1.4 [+0.8 ; +2.0]
+- retirés par une Coupe rase : +1.0 [+0.5 ; +1.5]
+- retirés par une Coupe rase au cœur : +0.9 [+0.5 ; +1.4]
+- retirés au rang 5 : +0.9 [+0.5 ; +1.4]
+- retirés au Tour 7 : -0.6 [-0.8 ; -0.4]
+- retirés au rang 2 : -0.5 [-0.6 ; -0.4]
+- retirés au rang 4 : +0.5 [+0.2 ; +0.8]
+- retirés au rang 1 : -0.4 [-0.5 ; -0.3]
+- retirés au Tour 1 : +0.4 [+0.2 ; +0.6]
+- retirés au Tour 2 : +0.4 [+0.1 ; +0.6]
+- retirés au Tour 3 : +0.4 [+0.2 ; +0.7]
+- Percées hors du cœur par partie : -0.4 [-0.6 ; -0.2]
+- et 3 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.7 s
+
+— Tactique Au loin : avance de 1 au lieu de 2 —
+Question : Tactique Au loin : avance de 1 au lieu de 2
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"tactiques_params": [["AU_LOIN", 1, -1], ["DEVANT", 1, 0], ["SUR_PLACE", 0, 1]]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : +3.72 arbre(s), IC95 [+3.48 ; +3.97], réf. 32.72 | fins anticipées 24.28 % (-0.3) | 1536 paires, 33.0 s | EFFET_POSITIF (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 3072 parties, 33.1 s
+Question : Tactique Au loin : avance de 1 au lieu de 2
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"tactiques_params": [["AU_LOIN", 1, -1], ["DEVANT", 1, 0], ["SUR_PLACE", 0, 1]]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +3.98 arbre(s), IC95 [+3.39 ; +4.58], réf. 32.49 | fins anticipées 30.99 % (+1.6) | 384 paires, 64.3 s | EFFET_POSITIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 64.3 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : tactiques_params=[["AU_LOIN", 1, -1], ["DEVANT", 1, 0], ["SUR_PLACE", 0, 1]]
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 65.7 debout, 8.4 repoussés au Décompte, 1.8 restés souches, 15.5 retirés par une Percée, 8.5 retirés par une Coupe rase (score 74.1 % ; fins anticipées 23.4 % ; 7.0 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.4 par partie) : 13.8 parées, 8.4 piégées, 5.9 altérées, 6.1 étouffées à l'Engagement, 12.7 étouffées par un Rêve, 0.1 étouffées par le Toucan, 1.0 captives de l'Anaconda, 46.1 Percées ordinaires, 5.9 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 5.7, devant Le Patron 2.8, Bulldozer 13.7, Abatteuse 1.9 ; rangs 1 à 5 : 1.8 / 3.5 / 7.1 / 6.0 / 5.7 ; Tours 1 à 7 : 3.8 / 3.1 / 3.3 / 3.6 / 3.4 / 3.4 / 3.5
+B3_ATTENTIF / variante — cœurs tombés : 15.8 % des rayons, dont 29 % sans aucune défense, 14 % à un point de défense près, et 29 % sous la Tactique Au loin ; hors du cœur, 84 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : -20.2 [-22.0 ; -18.4]
+- retirés par une Coupe rase : -7.5 [-8.3 ; -6.8]
+- retirés par une Coupe rase au cœur : -7.4 [-8.0 ; -6.7]
+- retirés au rang 5 : -7.4 [-8.0 ; -6.7]
+- score en % de forêt : +7.2 [+6.4 ; +8.0]
+- debout : +6.9 [+6.0 ; +7.8]
+- Coupes rases : -4.0 [-4.5 ; -3.6]
+- parées : +2.7 [+2.1 ; +3.2]
+- retirés au rang 4 : -2.2 [-2.6 ; -1.7]
+- retirés au Tour 2 : -2.2 [-2.6 ; -1.9]
+- retirés au Tour 1 : -2.1 [-2.4 ; -1.8]
+- retirés au Tour 3 : -1.6 [-2.0 ; -1.2]
+- retirés au rang 3 : +1.2 [+0.9 ; +1.5]
+- Percées ordinaires : +1.0 [+0.3 ; +1.7]
+- et 13 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 18.5 s
+
+— Barème de Repousse 1, 1, 1 —
+Question : Barème de Repousse 1, 1, 1
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"repousse_symbols": [1, 1, 1]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -0.18 arbre(s), IC95 [-0.39 ; +0.04], réf. 32.74 | fins anticipées 21.88 % (+0.0) | 96 paires, 5.7 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 192 parties, 5.7 s
+Question : Barème de Repousse 1, 1, 1
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"repousse_symbols": [1, 1, 1]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -0.04 arbre(s), IC95 [-0.43 ; +0.35], réf. 32.49 | fins anticipées 30.99 % (+1.6) | 384 paires, 63.3 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 63.4 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : repousse_symbols=[1, 1, 1]
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 58.8 debout, 7.5 repoussés au Décompte, 2.3 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.3 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.2 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.0 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.1 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.7 / 2.9
+B3_ATTENTIF / variante — cœurs tombés : 36.1 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- repoussés au Décompte : -0.6 [-0.7 ; -0.5]
+- restés souches : +0.6 [+0.5 ; +0.7]
+- score en % de forêt : -0.6 [-0.7 ; -0.5]
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.8 s
+
+— Barème de Repousse 1, 2, 2 —
+Question : Barème de Repousse 1, 2, 2
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"repousse_symbols": [1, 2, 2]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : +0.12 arbre(s), IC95 [+0.02 ; +0.23], réf. 32.74 | fins anticipées 21.88 % (+0.0) | 96 paires, 5.7 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 192 parties, 5.7 s
+Question : Barème de Repousse 1, 2, 2
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"repousse_symbols": [1, 2, 2]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +0.15 arbre(s), IC95 [-0.27 ; +0.58], réf. 32.49 | fins anticipées 30.99 % (-0.5) | 384 paires, 62.2 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 62.2 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : repousse_symbols=[1, 2, 2]
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 58.8 debout, 8.7 repoussés au Décompte, 1.2 restés souches, 15.2 retirés par une Percée, 16.0 retirés par une Coupe rase (score 67.5 % ; fins anticipées 24.8 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.2 étouffées à l'Engagement, 12.5 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.0 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 2.9, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.1 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.7 / 3.0
+B3_ATTENTIF / variante — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- repoussés au Décompte : +0.6 [+0.5 ; +0.7]
+- score en % de forêt : +0.6 [+0.4 ; +0.8]
+- restés souches : -0.5 [-0.6 ; -0.4]
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.8 s
+
+— Barème de Repousse 2, 2, 2 —
+Question : Barème de Repousse 2, 2, 2
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"repousse_symbols": [2, 2, 2]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : +0.20 arbre(s), IC95 [-0.03 ; +0.43], réf. 32.05 | fins anticipées 21.35 % (+1.0) | 192 paires, 8.7 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 384 parties, 8.8 s
+Question : Barème de Repousse 2, 2, 2
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"repousse_symbols": [2, 2, 2]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +0.30 arbre(s), IC95 [-0.14 ; +0.75], réf. 32.49 | fins anticipées 30.99 % (+0.8) | 384 paires, 62.8 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 62.9 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : repousse_symbols=[2, 2, 2]
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 58.2 debout, 9.3 repoussés au Décompte, 0.7 restés souches, 15.4 retirés par une Percée, 16.3 retirés par une Coupe rase (score 67.5 % ; fins anticipées 24.5 % ; 6.8 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.4 par partie) : 11.1 parées, 8.1 piégées, 6.0 altérées, 5.6 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.5 Percées ordinaires, 10.1 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.3, devant Le Patron 3.0, Bulldozer 13.6, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.3 / 13.3 ; Tours 1 à 7 : 5.9 / 5.3 / 5.0 / 4.4 / 4.2 / 3.9 / 3.1
+B3_ATTENTIF / variante — cœurs tombés : 36.5 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- repoussés au Décompte : +1.2 [+1.0 ; +1.4]
+- restés souches : -0.9 [-1.1 ; -0.8]
+- score en % de forêt : +0.6 [+0.3 ; +0.9]
+- debout : -0.5 [-0.9 ; -0.2]
+- étouffées à l'Engagement : -0.5 [-0.7 ; -0.3]
+- Percées ordinaires : +0.4 [+0.2 ; +0.7]
+- arbres couchés en souches par l'Abatteuse : +0.3 [+0.1 ; +0.4]
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.9 s
+
+— Aucun Piège posé au départ —
+Question : Aucun Piège posé au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_pieges_poses": 0}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -0.65 arbre(s), IC95 [-0.88 ; -0.41], réf. 32.42 | fins anticipées 23.44 % (-0.3) | 384 paires, 14.2 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 14.2 s
+Question : Aucun Piège posé au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_pieges_poses": 0}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -0.72 arbre(s), IC95 [-1.15 ; -0.29], réf. 32.49 | fins anticipées 30.99 % (+1.3) | 384 paires, 61.9 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 62.0 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : dotation_pieges_poses=0
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 57.1 debout, 8.4 repoussés au Décompte, 1.9 restés souches, 16.0 retirés par une Percée, 16.6 retirés par une Coupe rase (score 65.5 % ; fins anticipées 24.7 % ; 6.8 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.5 par partie) : 11.4 parées, 6.0 piégées, 5.9 altérées, 6.0 étouffées à l'Engagement, 12.7 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 46.8 Percées ordinaires, 10.3 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.6, devant Le Patron 3.0, Bulldozer 14.1, Abatteuse 1.9 ; rangs 1 à 5 : 1.6 / 2.8 / 6.1 / 8.6 / 13.6 ; Tours 1 à 7 : 6.1 / 5.6 / 5.3 / 4.4 / 4.2 / 3.9 / 3.1
+B3_ATTENTIF / variante — cœurs tombés : 37.3 % des rayons, dont 24 % sans aucune défense, 29 % à un point de défense près, et 59 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- piégées : -2.2 [-2.5 ; -1.9]
+- Percées ordinaires : +1.8 [+1.4 ; +2.1]
+- debout : -1.7 [-2.1 ; -1.2]
+- score en % de forêt : -1.4 [-1.9 ; -1.0]
+- cœurs tombés, en % des rayons : +1.3 [+0.5 ; +2.1]
+- arbres couchés en souches par l'Abatteuse : +0.9 [+0.6 ; +1.2]
+- retirés par une Percée : +0.7 [+0.5 ; +0.9]
+- retirés par le Bulldozer : +0.6 [+0.4 ; +0.8]
+- retirés par une Coupe rase : +0.5 [+0.2 ; +0.9]
+- retirés par une Coupe rase au cœur : +0.5 [+0.2 ; +0.8]
+- retirés au rang 5 : +0.5 [+0.2 ; +0.8]
+- retirés au rang 4 : +0.4 [+0.2 ; +0.6]
+- Percées hors du cœur par partie : +0.4 [+0.3 ; +0.6]
+- Percées hors du cœur sans aucune défense, par partie : +0.4 [+0.3 ; +0.5]
+- et 7 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 18.0 s
+
+— Deux Pièges posés au départ —
+Question : Deux Pièges posés au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_pieges_poses": 2}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : +0.44 arbre(s), IC95 [+0.19 ; +0.69], réf. 32.57 | fins anticipées 23.05 % (-0.9) | 768 paires, 21.6 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1536 parties, 21.7 s
+Question : Deux Pièges posés au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_pieges_poses": 2}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +0.31 arbre(s), IC95 [-0.09 ; +0.71], réf. 32.49 | fins anticipées 30.99 % (-1.0) | 384 paires, 62.3 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 62.4 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : dotation_pieges_poses=2
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 59.6 debout, 7.8 repoussés au Décompte, 1.6 restés souches, 15.5 retirés par une Percée, 15.5 retirés par une Coupe rase (score 67.4 % ; fins anticipées 23.8 % ; 6.6 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.3 par partie) : 11.2 parées, 8.4 piégées, 5.8 altérées, 6.2 étouffées à l'Engagement, 12.4 étouffées par un Rêve, 0.9 captives de l'Anaconda, 45.4 Percées ordinaires, 9.7 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 12.5, devant Le Patron 3.0, Bulldozer 13.6, Abatteuse 1.9 ; rangs 1 à 5 : 1.6 / 2.9 / 5.9 / 8.1 / 12.5 ; Tours 1 à 7 : 5.6 / 5.1 / 4.8 / 4.3 / 4.2 / 3.8 / 3.2
+B3_ATTENTIF / variante — cœurs tombés : 34.3 % des rayons, dont 27 % sans aucune défense, 27 % à un point de défense près, et 60 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : -1.7 [-2.8 ; -0.6]
+- debout : +0.8 [+0.3 ; +1.4]
+- retirés par une Coupe rase : -0.6 [-1.0 ; -0.2]
+- retirés par une Coupe rase au cœur : -0.6 [-1.0 ; -0.2]
+- retirés au rang 5 : -0.6 [-1.0 ; -0.2]
+- arbres couchés en souches par l'Abatteuse : -0.4 [-0.7 ; -0.1]
+- repoussés au Décompte : -0.3 [-0.6 ; -0.1]
+- Coupes rases : -0.3 [-0.5 ; -0.1]
+- Infiltrés piochés par partie : +0.3 [+0.3 ; +0.4]
+- retirés au Tour 1 : -0.3 [-0.4 ; -0.2]
+- retirés au Tour 2 : -0.3 [-0.5 ; -0.1]
+- tuiles bâties par partie : -0.2 [-0.3 ; -0.1]
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.8 s
+
+— Aucun anneau posé au départ —
+Question : Aucun anneau posé au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_anneaux_poses": 0}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -1.50 arbre(s), IC95 [-1.69 ; -1.31], réf. 32.57 | fins anticipées 23.05 % (-0.5) | 768 paires, 21.5 s | EFFET_NEGATIF (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1536 parties, 21.5 s
+Question : Aucun anneau posé au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_anneaux_poses": 0}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -1.11 arbre(s), IC95 [-1.51 ; -0.71], réf. 32.49 | fins anticipées 30.99 % (+0.8) | 384 paires, 61.2 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 61.3 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : dotation_anneaux_poses=0
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 55.4 debout, 8.6 repoussés au Décompte, 2.0 restés souches, 16.3 retirés par une Percée, 17.8 retirés par une Coupe rase (score 63.9 % ; fins anticipées 22.6 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.7 par partie) : 11.5 parées, 8.0 piégées, 2.8 altérées, 6.1 étouffées à l'Engagement, 12.7 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 47.2 Percées ordinaires, 10.8 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 14.7, devant Le Patron 3.0, Bulldozer 14.1, Abatteuse 2.2 ; rangs 1 à 5 : 1.6 / 2.8 / 6.0 / 8.8 / 14.7 ; Tours 1 à 7 : 6.3 / 6.3 / 5.5 / 4.9 / 4.2 / 3.8 / 3.1
+B3_ATTENTIF / variante — cœurs tombés : 40.5 % des rayons, dont 28 % sans aucune défense, 28 % à un point de défense près, et 61 % sous la Tactique Au loin ; hors du cœur, 78 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : +4.5 [+3.5 ; +5.4]
+- debout : -3.4 [-3.9 ; -2.9]
+- altérées : -3.2 [-3.5 ; -2.9]
+- score en % de forêt : -3.0 [-3.4 ; -2.5]
+- Percées ordinaires : +2.1 [+1.8 ; +2.4]
+- fins anticipées en % : -2.1 [-3.8 ; -0.4]
+- arbres couchés en souches par l'Abatteuse : +1.9 [+1.6 ; +2.1]
+- retirés par une Coupe rase : +1.7 [+1.3 ; +2.0]
+- retirés par une Coupe rase au cœur : +1.6 [+1.3 ; +2.0]
+- retirés au rang 5 : +1.6 [+1.3 ; +2.0]
+- retirés par une Percée : +0.9 [+0.7 ; +1.2]
+- retirés au Tour 2 : +0.9 [+0.7 ; +1.1]
+- Coupes rases : +0.8 [+0.6 ; +1.0]
+- retirés au rang 4 : +0.7 [+0.5 ; +0.9]
+- et 14 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 18.0 s
+
+— Deux anneaux posés au départ —
+Question : Deux anneaux posés au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_anneaux_poses": 2}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : +0.68 arbre(s), IC95 [+0.46 ; +0.90], réf. 32.05 | fins anticipées 21.35 % (+2.6) | 192 paires, 8.9 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 384 parties, 9.0 s
+Question : Deux anneaux posés au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_anneaux_poses": 2}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +0.36 arbre(s), IC95 [+0.02 ; +0.70], réf. 32.49 | fins anticipées 30.99 % (+2.9) | 384 paires, 64.6 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 64.7 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : dotation_anneaux_poses=2
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 60.2 debout, 7.7 repoussés au Décompte, 1.5 restés souches, 15.0 retirés par une Percée, 15.6 retirés par une Coupe rase (score 67.9 % ; fins anticipées 24.5 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.4 par partie) : 11.1 parées, 8.1 piégées, 8.0 altérées, 6.2 étouffées à l'Engagement, 12.4 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 43.5 Percées ordinaires, 9.7 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 12.8, devant Le Patron 2.9, Bulldozer 13.3, Abatteuse 1.7 ; rangs 1 à 5 : 1.5 / 2.7 / 5.6 / 7.9 / 12.8 ; Tours 1 à 7 : 5.9 / 5.3 / 4.7 / 4.2 / 3.9 / 3.7 / 2.9
+B3_ATTENTIF / variante — cœurs tombés : 35.1 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- altérées : +2.0 [+1.7 ; +2.3]
+- Percées ordinaires : -1.5 [-1.8 ; -1.2]
+- debout : +1.4 [+1.1 ; +1.8]
+- arbres couchés en souches par l'Abatteuse : -1.1 [-1.3 ; -1.0]
+- score en % de forêt : +1.0 [+0.7 ; +1.3]
+- cœurs tombés, en % des rayons : -0.9 [-1.6 ; -0.3]
+- repoussés au Décompte : -0.4 [-0.5 ; -0.3]
+- retirés par une Percée : -0.4 [-0.5 ; -0.2]
+- retirés par une Coupe rase : -0.4 [-0.7 ; -0.2]
+- Percées hors du cœur par partie : -0.4 [-0.5 ; -0.3]
+- Coupes rases : -0.3 [-0.4 ; -0.1]
+- retirés par une Coupe rase au cœur : -0.3 [-0.6 ; -0.1]
+- retirés au rang 5 : -0.3 [-0.6 ; -0.1]
+- Percées hors du cœur sans aucune défense, par partie : -0.3 [-0.4 ; -0.2]
+- et 8 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 18.3 s
+
+— Aucun Insecte posé au départ —
+Question : Aucun Insecte posé au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_insectes_poses": 0}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -0.07 arbre(s), IC95 [-0.24 ; +0.09], réf. 32.42 | fins anticipées 23.44 % (-0.5) | 384 paires, 14.0 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 14.0 s
+Question : Aucun Insecte posé au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_insectes_poses": 0}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -0.33 arbre(s), IC95 [-0.69 ; +0.04], réf. 32.49 | fins anticipées 30.99 % (+1.8) | 384 paires, 65.7 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 65.8 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : dotation_insectes_poses=0
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 58.7 debout, 8.1 repoussés au Décompte, 1.6 restés souches, 15.7 retirés par une Percée, 16.0 retirés par une Coupe rase (score 66.8 % ; fins anticipées 25.5 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.4 par partie) : 10.1 parées, 8.2 piégées, 6.1 altérées, 6.1 étouffées à l'Engagement, 12.8 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.8 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.0, devant Le Patron 3.0, Bulldozer 13.8, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 3.0 / 6.0 / 8.1 / 13.0 ; Tours 1 à 7 : 6.0 / 5.5 / 5.0 / 4.4 / 4.1 / 3.7 / 3.0
+B3_ATTENTIF / variante — cœurs tombés : 35.7 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 81 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- parées : -1.1 [-1.3 ; -0.8]
+- Percées ordinaires : +0.8 [+0.5 ; +1.0]
+- Percées hors du cœur sans aucune défense, par partie : +0.4 [+0.3 ; +0.5]
+- retirés par une Percée : +0.3 [+0.2 ; +0.5]
+- retirés par le Bulldozer : +0.3 [+0.1 ; +0.4]
+- retirés au rang 2 : +0.2 [+0.2 ; +0.3]
+- Percées hors du cœur par partie : +0.2 [+0.1 ; +0.2]
+- retirés au Tour 1 : +0.1 [+0.1 ; +0.2]
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 18.2 s
+
+— Deux Insectes posés au départ —
+Question : Deux Insectes posés au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_insectes_poses": 2}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -0.05 arbre(s), IC95 [-0.27 ; +0.16], réf. 32.05 | fins anticipées 21.35 % (-2.1) | 192 paires, 8.9 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 384 parties, 8.9 s
+Question : Deux Insectes posés au départ
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"dotation_insectes_poses": 2}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +0.51 arbre(s), IC95 [+0.17 ; +0.85], réf. 32.49 | fins anticipées 30.99 % (+2.1) | 384 paires, 63.5 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 63.6 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : dotation_insectes_poses=2
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 58.5 debout, 8.2 repoussés au Décompte, 1.8 restés souches, 15.0 retirés par une Percée, 16.5 retirés par une Coupe rase (score 66.7 % ; fins anticipées 25.0 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.3 par partie) : 12.0 parées, 8.0 piégées, 5.8 altérées, 5.8 étouffées à l'Engagement, 12.5 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.8 captives de l'Anaconda, 44.8 Percées ordinaires, 10.2 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.6, devant Le Patron 2.8, Bulldozer 13.2, Abatteuse 1.8 ; rangs 1 à 5 : 1.5 / 2.8 / 5.6 / 8.0 / 13.6 ; Tours 1 à 7 : 5.7 / 5.3 / 5.0 / 4.3 / 4.1 / 3.9 / 3.1
+B3_ATTENTIF / variante — cœurs tombés : 37.5 % des rayons, dont 24 % sans aucune défense, 24 % à un point de défense près, et 59 % sous la Tactique Au loin ; hors du cœur, 75 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : +1.5 [+0.9 ; +2.2]
+- parées : +0.9 [+0.6 ; +1.2]
+- Percées hors du cœur sans aucune défense, par partie : -0.6 [-0.6 ; -0.5]
+- retirés par une Coupe rase au cœur : +0.5 [+0.3 ; +0.8]
+- retirés au rang 5 : +0.5 [+0.3 ; +0.8]
+- retirés par une Coupe rase : +0.4 [+0.1 ; +0.7]
+- retirés par le Bulldozer : -0.4 [-0.5 ; -0.2]
+- retirés par une Percée : -0.3 [-0.5 ; -0.2]
+- retirés au rang 3 : -0.3 [-0.4 ; -0.1]
+- altérées : -0.2 [-0.4 ; -0.1]
+- étouffées à l'Engagement : -0.2 [-0.4 ; -0.1]
+- retirés au Tour 1 : -0.2 [-0.2 ; -0.1]
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.7 s
+
+— Chiffres gravés 1, 1, 2, 3, 3 —
+Question : Chiffres gravés 1, 1, 2, 3, 3
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"chiffres_graves": [1, 1, 2, 3, 3]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -1.55 arbre(s), IC95 [-1.73 ; -1.36], réf. 32.72 | fins anticipées 24.28 % (+0.7) | 1536 paires, 32.3 s | EFFET_NEGATIF (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 3072 parties, 32.4 s
+Question : Chiffres gravés 1, 1, 2, 3, 3
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"chiffres_graves": [1, 1, 2, 3, 3]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -1.60 arbre(s), IC95 [-2.11 ; -1.10], réf. 32.49 | fins anticipées 30.99 % (+1.6) | 384 paires, 63.9 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 64.0 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : chiffres_graves=[1, 1, 2, 3, 3]
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 55.9 debout, 7.6 repoussés au Décompte, 1.8 restés souches, 15.0 retirés par une Percée, 10.5 retirés par une Coupe rase (score 63.6 % ; fins anticipées 25.0 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.3 par partie) : 15.2 parées, 7.8 piégées, 5.8 altérées, 5.9 étouffées à l'Engagement, 11.9 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.8 captives de l'Anaconda, 44.1 Percées ordinaires, 8.3 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 7.7, devant Le Patron 2.9, Bulldozer 13.4, Abatteuse 1.6 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 7.7 / 7.7 ; Tours 1 à 7 : 4.1 / 4.3 / 3.8 / 3.6 / 3.5 / 3.4 / 3.0
+B3_ATTENTIF / variante — cœurs tombés : 28.1 % des rayons, dont 38 % sans aucune défense, 38 % à un point de défense près, et 38 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : -7.9 [-9.3 ; -6.5]
+- retirés par une Coupe rase : -5.5 [-6.1 ; -5.0]
+- retirés par une Coupe rase au cœur : -5.4 [-5.9 ; -4.9]
+- retirés au rang 5 : -5.4 [-5.9 ; -4.9]
+- parées : +4.1 [+3.6 ; +4.6]
+- score en % de forêt : -3.3 [-4.0 ; -2.7]
+- debout : -2.8 [-3.5 ; -2.2]
+- retirés au Tour 1 : -1.8 [-2.1 ; -1.5]
+- Coupes rases : -1.7 [-2.0 ; -1.3]
+- retirés au Tour 3 : -1.2 [-1.5 ; -0.9]
+- retirés au Tour 2 : -1.1 [-1.3 ; -0.8]
+- Percées ordinaires : -1.0 [-1.4 ; -0.5]
+- retirés au Tour 4 : -0.8 [-1.1 ; -0.5]
+- arbres couchés en souches par l'Abatteuse : -0.8 [-1.1 ; -0.5]
+- et 11 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.8 s
+
+— Chiffres gravés 1, 2, 2, 3, 4 —
+Question : Chiffres gravés 1, 2, 2, 3, 4
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"chiffres_graves": [1, 2, 2, 3, 4]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : +3.61 arbre(s), IC95 [+3.37 ; +3.85], réf. 32.42 | fins anticipées 23.44 % (-2.6) | 384 paires, 14.0 s | EFFET_POSITIF (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 14.1 s
+Question : Chiffres gravés 1, 2, 2, 3, 4
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"chiffres_graves": [1, 2, 2, 3, 4]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +3.09 arbre(s), IC95 [+2.59 ; +3.58], réf. 32.49 | fins anticipées 30.99 % (-3.9) | 384 paires, 63.9 s | EFFET_POSITIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 64.0 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : chiffres_graves=[1, 2, 2, 3, 4]
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 65.6 debout, 8.7 repoussés au Décompte, 2.0 restés souches, 16.4 retirés par une Percée, 16.4 retirés par une Coupe rase (score 74.3 % ; fins anticipées 22.9 % ; 6.8 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.6 par partie) : 8.6 parées, 8.3 piégées, 6.0 altérées, 6.0 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 47.3 Percées ordinaires, 10.2 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 12.9, devant Le Patron 3.4, Bulldozer 14.5, Abatteuse 1.9 ; rangs 1 à 5 : 1.4 / 4.6 / 5.8 / 8.0 / 12.9 ; Tours 1 à 7 : 6.4 / 5.6 / 4.9 / 4.4 / 4.3 / 3.9 / 3.3
+B3_ATTENTIF / variante — cœurs tombés : 35.6 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 77 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- score en % de forêt : +7.4 [+7.0 ; +7.8]
+- debout : +6.8 [+6.4 ; +7.2]
+- parées : -2.5 [-2.9 ; -2.1]
+- Percées ordinaires : +2.2 [+1.8 ; +2.7]
+- retirés au rang 2 : +1.8 [+1.6 ; +2.0]
+- fins anticipées en % : -1.7 [-3.2 ; -0.3]
+- arbres couchés en souches par l'Abatteuse : +1.3 [+1.0 ; +1.6]
+- retirés par une Percée : +1.1 [+0.9 ; +1.3]
+- retirés par le Bulldozer : +1.0 [+0.8 ; +1.2]
+- repoussés au Décompte : +0.6 [+0.4 ; +0.8]
+- Percées hors du cœur par partie : +0.6 [+0.5 ; +0.8]
+- retirés au Tour 1 : +0.5 [+0.4 ; +0.6]
+- retirés par une Coupe rase devant Le Patron, hors du cœur : +0.4 [+0.3 ; +0.6]
+- restés souches : +0.3 [+0.1 ; +0.5]
+- et 5 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 18.7 s
+
+— Chiffres gravés 1, 1, 1, 2, 3 —
+Question : Chiffres gravés 1, 1, 1, 2, 3
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"chiffres_graves": [1, 1, 1, 2, 3]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -7.59 arbre(s), IC95 [-7.86 ; -7.33], réf. 32.72 | fins anticipées 24.28 % (+5.7) | 1536 paires, 33.5 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 3072 parties, 33.6 s
+Question : Chiffres gravés 1, 1, 1, 2, 3
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"chiffres_graves": [1, 1, 1, 2, 3]}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -6.79 arbre(s), IC95 [-7.40 ; -6.18], réf. 32.49 | fins anticipées 30.99 % (+12.5) | 384 paires, 63.7 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 768 parties, 63.7 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : chiffres_graves=[1, 1, 1, 2, 3]
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 46.1 debout, 5.4 repoussés au Décompte, 0.6 restés souches, 11.5 retirés par une Percée, 9.3 retirés par une Coupe rase (score 51.4 % ; fins anticipées 29.3 % ; 6.6 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (22.9 par partie) : 21.9 parées, 7.7 piégées, 5.9 altérées, 5.8 étouffées à l'Engagement, 11.7 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.8 captives de l'Anaconda, 38.4 Percées ordinaires, 7.7 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 7.9, devant Le Patron 1.3, Bulldozer 10.2, Abatteuse 1.2 ; rangs 1 à 5 : 1.6 / 2.9 / 3.1 / 5.2 / 7.9 ; Tours 1 à 7 : 3.3 / 3.7 / 3.2 / 3.0 / 2.7 / 2.7 / 2.1
+B3_ATTENTIF / variante — cœurs tombés : 29.1 % des rayons, dont 38 % sans aucune défense, 38 % à un point de défense près, et 38 % sous la Tactique Au loin ; hors du cœur, 85 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- score en % de forêt : -15.5 [-16.2 ; -14.7]
+- debout : -12.7 [-13.5 ; -11.9]
+- parées : +10.8 [+10.0 ; +11.5]
+- cœurs tombés, en % des rayons : -6.9 [-8.5 ; -5.2]
+- retirés par une Coupe rase : -6.8 [-7.5 ; -6.2]
+- arbres couchés en souches par l'Abatteuse : -6.8 [-7.2 ; -6.4]
+- Percées ordinaires : -6.7 [-7.4 ; -6.0]
+- retirés par une Coupe rase au cœur : -5.2 [-5.7 ; -4.6]
+- retirés au rang 5 : -5.2 [-5.7 ; -4.6]
+- fins anticipées en % : +4.7 [+1.9 ; +7.5]
+- retirés par une Percée : -3.9 [-4.3 ; -3.5]
+- retirés par le Bulldozer : -3.3 [-3.6 ; -2.9]
+- retirés au rang 4 : -3.0 [-3.3 ; -2.7]
+- repoussés au Décompte : -2.8 [-3.1 ; -2.5]
+- et 22 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 17.5 s
+
+— Ordre de résolution au choix du joueur —
+Question : Ordre de résolution au choix du joueur
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"auto_order_same_player": false}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : +0.05 arbre(s), IC95 [-0.05 ; +0.15], réf. 32.74 | fins anticipées 21.88 % (+1.0) | 96 paires, 5.7 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 192 parties, 5.7 s
+Question : Ordre de résolution au choix du joueur
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"auto_order_same_player": false}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : +0.02 arbre(s), IC95 [-0.16 ; +0.20], réf. 33.12 | fins anticipées 34.38 % (+1.0) | 96 paires, 24.9 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit f3a3699, PyPy 3.11.17, 192 parties, 25.0 s
+
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : auto_order_same_player=false
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.6 / 2.8 / 5.8 / 8.2 / 13.1 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.4 / 4.1 / 3.8 / 3.0
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 59.0 debout, 8.2 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 15.9 retirés par une Coupe rase (score 67.2 % ; fins anticipées 24.8 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (23.4 par partie) : 11.1 parées, 8.1 piégées, 6.1 altérées, 6.2 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 44.9 Percées ordinaires, 9.9 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.0, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.8 ; rangs 1 à 5 : 1.5 / 2.8 / 5.8 / 8.1 / 13.0 ; Tours 1 à 7 : 5.9 / 5.4 / 5.0 / 4.2 / 4.1 / 3.7 / 3.0
+B3_ATTENTIF / variante — cœurs tombés : 35.6 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : -0.4 [-0.7 ; -0.1]
+- score en % de forêt : +0.3 [+0.1 ; +0.4]
+- debout : +0.2 [+0.1 ; +0.3]
+- retirés par une Coupe rase : -0.2 [-0.3 ; -0.1]
+- altérées : +0.1 [+0.1 ; +0.2]
+Traçabilité : commit f3a3699, PyPy 3.11.17, 1152 parties, 18.2 s
+```
+Machine : PyPy 3.11.17, 4 cœurs, 2134 s, code 0

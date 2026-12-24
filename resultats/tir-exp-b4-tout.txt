@@ -1,0 +1,9 @@
+Tir : labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_TOUT --max-paires 768 --precision 0.25 --budget-s 1500 --question 'Variante TOUT du bot expert'
+Question : Variante TOUT du bot expert
+Référence : {"bot": "B4_EXPERT"}
+Variante  : {"bot": "X_B4_TOUT"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT -> X_B4_TOUT / fin anticipée avec bonus : +0.48 arbre(s), IC95 [+0.15 ; +0.80], réf. 32.23 | fins anticipées 32.94 % (+0.8) | 768 paires, 147.1 s | NEGLIGEABLE (PLAFOND_DE_PAIRES)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit f89bb0d, PyPy 3.11.17, 1536 parties, 147.4 s
+Machine : PyPy 3.11.17, 4 cœurs, 147 s, code 0

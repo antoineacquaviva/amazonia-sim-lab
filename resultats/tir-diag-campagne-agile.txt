@@ -1,0 +1,58 @@
+Tir : labo.py pretir --taille agile --etapes campagne --etiquette diag
+# Pré-tir « diag », taille agile
+
+Commit 4f8123b, code 54891a0a4d347e99, PyPy 3.11.17, 4 processus, 513.2 s de jeu.
+
+Chaque fiche est le constat d'une mesure du labo. Les écarts sont en arbres au score officiel, avec leur intervalle à 95 %. Mode d'emploi et limites de chaque mesure : `docs/METHODE_LABO.md`.
+
+**Étapes en échec, à rejouer avec `--reprendre` : campagne.**
+
+## Campagne d'origine
+
+Durée : 513.2 s.
+
+```text
+Étape en échec : ValueError : Choix invalide pour STEP5A_ACCALMIE : ('ANACONDA_CAPTURER', 'RESERVE', 3, 'ABATTEUSE')
+multiprocessing.pool.RemoteTraceback: 
+"""
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/PyPy/3.11.17/x64/lib/pypy3.11/multiprocessing/pool.py", line 125, in worker
+    result = (True, func(*args, **kwds))
+                    ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/PyPy/3.11.17/x64/lib/pypy3.11/multiprocessing/pool.py", line 48, in mapstar
+    return list(map(*args))
+           ^^^^^^^^^^^^^^^^
+  File "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/campaigns/runner_s5.py", line 859, in _execute_subprobe
+    run_flexibility_probe(
+  File "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/campaigns/metrics_s4.py", line 884, in run_flexibility_probe
+    ag_rig.choose_option(od, dr.context, dr.tile_id, dr.choices)
+           ^^^^^^^^^^^^^
+  File "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/campaigns/metrics_s4.py", line 779, in choose_option
+    return self.inner.choose_option(self._mask_obs(obs), context, tile_id, options)
+                      ^^^^^^^^^^^^^
+  File "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/bots/agents.py", line 1477, in choose_option
+    nxt = apply_concertation_choice(sim, opt)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/engine/core.py", line 3941, in apply_concertation_choice
+    raise ValueError(f"Choix invalide pour {dec.context} : {choice!r}")
+ValueError: Choix invalide pour STEP5A_ACCALMIE : ('ANACONDA_CAPTURER', 'RESERVE', 3, 'ABATTEUSE')
+"""
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/campaigns/programme.py", line 450, in pre_tir
+    resultat, texte = etape.jouer(taille, max(1, int(workers)))
+                            ^^^^^
+  File "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/campaigns/programme.py", line 109, in _campagne
+    payload = run_campaign(taille, workers=workers, output_path=chemin)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/campaigns/runner_s5.py", line 1109, in run_campaign
+    sub_results = sub_async.get()
+                            ^^^
+  File "/opt/hostedtoolcache/PyPy/3.11.17/x64/lib/pypy3.11/multiprocessing/pool.py", line 774, in get
+    raise self._value
+ValueError: Choix invalide pour STEP5A_ACCALMIE : ('ANACONDA_CAPTURER', 'RESERVE', 3, 'ABATTEUSE')
+
+```
+Machine : PyPy 3.11.17, 4 cœurs, 513 s, code 1

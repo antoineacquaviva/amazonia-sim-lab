@@ -1,0 +1,16 @@
+Tir : labo.py enjeux --bot B4_EXPERT --blocs 192 --budget-s 3000 --workers 4 --question 'Ou la partie se joue-t-elle pour le bot expert ?'
+Question : Ou la partie se joue-t-elle pour le bot expert ?
+Enjeu des décisions, bot B4_EXPERT : 192 blocs (une table, un tirage, 15 parties)
+Jeu : v1.0-rc5 par défaut
+Score de base : 32.41 arbres. Perte = arbres perdus quand toute la table joue ce type de décision au hasard, toute la partie
+type de décision | décisions réelles par partie | perte en arbres [IC95] | parties changées % | perte par décision
+2e pose | 17.0 | +11.02 [+10.06 ; +11.99] | 100.0 | +0.649
+1re pose | 26.8 | +2.76 [+1.93 ; +3.58] | 91.1 | +0.103
+Accalmie | 14.0 | +1.79 [+0.98 ; +2.60] | 89.6 | +0.128
+choix d'un pouvoir ou d'une cible | 3.7 | +0.99 [+0.36 ; +1.63] | 68.2 | +0.271
+dé des Oiseaux | 3.1 | +0.78 [+0.39 ; +1.18] | 46.4 | +0.255
+ordre de résolution | 0.0 | +0.00 [+0.00 ; +0.00] | 0.0 | —
+Toutes les décisions d'un seul tour au hasard : T1 +5.9, T2 +2.6, T3 +2.4, T4 +1.4, T5 +0.8, T6 +0.6, T7 +0.3
+Tout au hasard, toute la partie : +15.96 [+14.82 ; +17.11] arbres
+Traçabilité : commit 524b72e, PyPy 3.11.17, 2880 parties, 246.6 s
+Machine : PyPy 3.11.17, 4 cœurs, 247 s, code 0

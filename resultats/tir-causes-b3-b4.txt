@@ -1,0 +1,23 @@
+Tir : labo.py causes --bots B3_ATTENTIF,B4_EXPERT --parties 576 --budget-s 3000 --workers 4 --question 'Par ou les deux familles de bots different-elles ?'
+Question : Par ou les deux familles de bots different-elles ?
+Cause des défaites : 576 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut
+B3_ATTENTIF — sur 100 arbres au départ : 58.8 debout, 8.1 repoussés au Décompte, 1.7 restés souches, 15.3 retirés par une Percée, 16.1 retirés par une Coupe rase (score 66.9 % ; fins anticipées 24.7 % ; 6.7 tuiles bâties)
+B3_ATTENTIF — sur 100 machines piochées (23.4 par partie) : 11.2 parées, 8.1 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.6 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B4_EXPERT — sur 100 arbres au départ : 58.7 debout, 7.8 repoussés au Décompte, 1.6 restés souches, 14.0 retirés par une Percée, 17.8 retirés par une Coupe rase (score 66.5 % ; fins anticipées 33.7 % ; 4.9 tuiles bâties)
+B4_EXPERT — sur 100 machines piochées (21.5 par partie) : 15.9 parées, 9.0 piégées, 6.1 altérées, 0.6 étouffées à l'Engagement, 11.5 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.2 captives de l'Anaconda, 45.0 Percées ordinaires, 11.6 Coupes rases
+Écarts établis, B3_ATTENTIF -> B4_EXPERT :
+- fins anticipées en % : +9.0 [+4.8 ; +13.3]
+- étouffées à l'Engagement : -5.5 [-6.1 ; -4.9]
+- parées : +4.7 [+3.9 ; +5.6]
+- machines piochées par partie : -1.9 [-2.4 ; -1.4]
+- tuiles bâties par partie : -1.8 [-2.0 ; -1.7]
+- retirés par une Coupe rase : +1.7 [+0.8 ; +2.6]
+- Coupes rases : +1.7 [+1.1 ; +2.2]
+- retirés par une Percée : -1.3 [-1.9 ; -0.7]
+- étouffées par un Rêve : -1.2 [-1.8 ; -0.5]
+- piégées : +0.9 [+0.4 ; +1.3]
+- captives de l'Anaconda : -0.7 [-0.9 ; -0.5]
+- Infiltrés piochés par partie : +0.7 [+0.5 ; +0.9]
+Traçabilité : commit 8c2ef36, PyPy 3.11.17, 1152 parties, 65.2 s
+Machine : PyPy 3.11.17, 4 cœurs, 65 s, code 0

@@ -1,0 +1,9 @@
+Tir : labo.py comparer --reference-bot B4_EXPERT --variante-bot B4_SANS_APPARIEMENT --question 'Que rapporte la convention d'"'"'appariement au bot expert ?' --seuil 1 --precision 0.3 --max-paires 3072 --budget-s 2400 --workers 4
+Question : Que rapporte la convention d'appariement au bot expert ?
+Référence : {"bot": "B4_EXPERT"}
+Variante  : {"bot": "B4_SANS_APPARIEMENT"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT -> B4_SANS_APPARIEMENT / fin anticipée avec bonus : -2.46 arbre(s), IC95 [-2.75 ; -2.17], réf. 32.79 | fins anticipées 34.57 % (-12.6) | 1536 paires, 226.5 s | EFFET_NEGATIF (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), recherche)
+Traçabilité : commit a9f58e2, PyPy 3.11.17, 3072 parties, 226.8 s
+Machine : PyPy 3.11.17, 4 cœurs, 227 s, code 0

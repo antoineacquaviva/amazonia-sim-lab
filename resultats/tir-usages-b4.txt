@@ -1,0 +1,33 @@
+Tir : labo.py usages --bot B4_EXPERT --blocs 192 --budget-s 3000
+Usage des pions, bot B4_EXPERT : 192 blocs (une table, un tirage, 16 parties)
+Jeu : v1.0-rc5 par défaut
+Partie de base : 32.65 arbres, 5.0 tuiles bâties, 33.3 % de fins anticipées
+1re vague (27.4 poses par partie) : son propre rayon 55 %, un Rêve actif 42 %, un sanctuaire 2 %, un Gardien actif 1 % ; avec le Duel 2 %, avec le Tambour 6 %
+2e vague (17.8 poses par partie) : le rayon d'un autre 32 %, un Gardien à construire 18 %, un Rêve à construire 16 %, un Nid à construire 15 %, un Rêve actif 10 %, son propre rayon 8 %, un Gardien actif 2 %, un sanctuaire 0 % ; avec le Duel 2 %, avec le Tambour 9 %
+Accalmie (14.2 choix par partie) : S'infiltrer 62 %, Enraciner 17 %, Tendre un Piège 14 %, ne rien faire 6 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : son propre rayon 63 %, un Rêve actif 36 %, un Gardien actif 1 % / le rayon d'un autre 27 %, un Gardien à construire 24 %, un Nid à construire 18 %
+  REPTILES : son propre rayon 56 %, un Rêve actif 39 %, un Gardien actif 3 % / le rayon d'un autre 33 %, un Gardien à construire 24 %, un Nid à construire 14 %
+  OISEAUX : son propre rayon 60 %, un Rêve actif 36 %, un Gardien actif 2 % / le rayon d'un autre 34 %, un Gardien à construire 22 %, un Nid à construire 15 %
+  HUMAINS : un Rêve actif 57 %, son propre rayon 42 %, un Gardien actif 1 % / un Rêve à construire 48 %, le rayon d'un autre 18 %, un Rêve actif 16 %
+  ENTITES : son propre rayon 51 %, un Rêve actif 47 %, un sanctuaire 1 % / le rayon d'un autre 39 %, un Rêve à construire 21 %, un Gardien à construire 13 %
+  INSECTES : son propre rayon 59 %, un Rêve actif 37 %, un sanctuaire 3 % / le rayon d'un autre 40 %, un Nid à construire 25 %, un Gardien à construire 14 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+aucun chantier : plus rien ne se construit | 9.51 [8.54 ; 10.48] | 97.4 | 0.0 | 0.0
+aucun Rêve construit | 6.19 [5.29 ; 7.10] | 87.0 | 3.3 | 7.3
+personne sur un Rêve actif | 6.18 [5.25 ; 7.10] | 81.2 | 4.9 | 6.8
+1re pose en forêt seulement | 4.90 [4.02 ; 5.78] | 87.5 | 4.6 | 8.9
+aucune Infiltration | 3.03 [1.91 ; 4.14] | 91.1 | 5.8 | 38.0
+sans le Tambour | 2.52 [1.75 ; 3.28] | 65.1 | 4.2 | 19.3 | tables avec HUMAINS : 3.35 [2.37 ; 4.34]
+aucun Piège tendu | 1.61 [1.00 ; 2.23] | 59.4 | 4.8 | 32.3 | tables avec REPTILES : 2.14 [1.34 ; 2.93]
+2e pose jamais dans la forêt d'un autre | 1.45 [0.72 ; 2.17] | 76.6 | 5.2 | 29.7
+2e pose jamais sur son propre rayon | 0.61 [0.23 ; 0.99] | 38.0 | 5.1 | 33.3
+sans le Duel | 0.53 [0.08 ; 0.97] | 42.2 | 5.0 | 32.8 | tables avec MAMMIFERES : 0.70 [0.11 ; 1.29]
+personne sur un Gardien actif | 0.30 [-0.01 ; 0.61] (non établi) | 26.0 | 5.0 | 31.8
+aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | 0.21 [-0.27 ; 0.70] (non établi) | 57.3 | 5.1 | 27.1
+personne sur un sanctuaire | 0.18 [-0.00 ; 0.37] (non établi) | 12.0 | 5.1 | 28.6
+aucun Nid construit | 0.15 [-0.58 ; 0.87] (non établi) | 60.9 | 4.7 | 37.0
+aucun Gardien construit | -0.22 [-1.06 ; 0.61] (non établi) | 81.8 | 4.1 | 35.9
+Traçabilité : commit 7dc3fc0, PyPy 3.11.17, 3072 parties, 275.8 s
+Machine : PyPy 3.11.17, 4 cœurs, 276 s, code 0

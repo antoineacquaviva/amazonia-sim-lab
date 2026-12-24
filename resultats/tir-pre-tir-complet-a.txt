@@ -1,0 +1,162 @@
+Tir : labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette labo-mesure
+# Pré-tir « labo-mesure », taille full
+
+Commit 62c1feb, code 54891a0a4d347e99, PyPy 3.11.17, 4 processus, 2172.1 s de jeu.
+
+Chaque fiche est le constat d'une mesure du labo. Les écarts sont en arbres au score officiel, avec leur intervalle à 95 %. Mode d'emploi et limites de chaque mesure : `docs/METHODE_LABO.md`.
+
+## Campagne d'origine
+
+Durée : 1128.9 s.
+
+```text
+Campagne d'origine (full) : 66274 parties, 1128.8 s. Rapport complet : data/digests/digest_v1_0_rc5_pre_v1_full.json
+```
+
+## Part de la chance
+
+Durée : 585.5 s.
+
+```text
+Part de la chance : 160 tables (3, 4, 5, 6 joueurs ; NORMAL, DIFFICILE) × 4 pioches × 4 lancers de dés × 2 répliques
+Jeu : v1.0-rc5 par défaut
+B1_DEBUTANT : 37.9 % de forêt en moyenne (18.82 arbres), fins anticipées 0.0 %
+- Chance, à table fixée : ±5.8 [5.4 ; 6.1] points de forêt d'une partie à l'autre, soit ±2.2 arbres à 3 joueurs, ±2.6 arbres à 4 joueurs, ±2.9 arbres à 5 joueurs, ±3.2 arbres à 6 joueurs
+- D'où elle vient : pioche 45 % [37 ; 54], dés 7 % [3 ; 13], rencontre des deux 47 % [37 ; 58] ; si toute partie allait au Tour 7 : ±5.8 [5.4 ; 6.1] points
+- Bruit propre au bot (même tirage rejoué) : ±6.3 [6.1 ; 6.5] points ; ce n'est pas de la chance
+- Entre tables : 3 j. 37.4 %, 4 j. 37.3 %, 5 j. 38.0 %, 6 j. 38.7 % ; NORMAL 41.3 %, DIFFICILE 34.4 % ; à taille et difficulté égales, les compositions s'écartent de ±2.3 [1.7 ; 2.9] points
+- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : MAMMIFERES +1.9 [+0.4 ; +3.3], REPTILES +0.2 [-1.4 ; +2.0], OISEAUX -1.7 [-3.0 ; +0.0], HUMAINS -2.2 [-3.7 ; -1.0], ENTITES +3.2 [+1.9 ; +4.5], INSECTES -1.7 [-3.1 ; -0.2]
+B2_FAMILIAL : 41.0 % de forêt en moyenne (20.35 arbres), fins anticipées 1.2 %
+- Chance, à table fixée : ±6.3 [5.9 ; 6.7] points de forêt d'une partie à l'autre, soit ±2.4 arbres à 3 joueurs, ±2.9 arbres à 4 joueurs, ±3.2 arbres à 5 joueurs, ±3.5 arbres à 6 joueurs
+- D'où elle vient : pioche 48 % [41 ; 57], dés 11 % [5 ; 17], rencontre des deux 41 % [30 ; 50] ; si toute partie allait au Tour 7 : ±6.2 [5.8 ; 6.6] points
+- Bruit propre au bot (même tirage rejoué) : ±7.4 [7.2 ; 7.7] points ; ce n'est pas de la chance
+- Entre tables : 3 j. 40.0 %, 4 j. 40.8 %, 5 j. 41.2 %, 6 j. 41.8 % ; NORMAL 45.3 %, DIFFICILE 36.6 % ; à taille et difficulté égales, les compositions s'écartent de ±2.4 [1.8 ; 3.1] points
+- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : MAMMIFERES -0.5 [-1.9 ; +1.2], REPTILES -0.4 [-2.3 ; +1.4], OISEAUX -2.7 [-4.2 ; -1.1], HUMAINS +2.1 [+0.6 ; +3.8], ENTITES +3.6 [+2.1 ; +5.1], INSECTES -2.2 [-3.8 ; -0.6]
+B3_ATTENTIF : 65.7 % de forêt en moyenne (32.61 arbres), fins anticipées 22.5 %
+- Chance, à table fixée : ±11.5 [11.0 ; 12.0] points de forêt d'une partie à l'autre, soit ±4.5 arbres à 3 joueurs, ±5.3 arbres à 4 joueurs, ±5.9 arbres à 5 joueurs, ±5.9 arbres à 6 joueurs
+- D'où elle vient : pioche 42 % [36 ; 48], dés 5 % [2 ; 7], rencontre des deux 54 % [47 ; 60] ; si toute partie allait au Tour 7 : ±10.2 [9.8 ; 10.6] points
+- Bruit propre au bot (même tirage rejoué) : ±0.0 [0.0 ; 0.0] points ; ce n'est pas de la chance
+- Entre tables : 3 j. 64.2 %, 4 j. 66.5 %, 5 j. 66.1 %, 6 j. 66.1 % ; NORMAL 70.2 %, DIFFICILE 61.2 % ; à taille et difficulté égales, les compositions s'écartent de ±5.4 [4.4 ; 6.5] points
+- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : MAMMIFERES -4.1 [-6.7 ; -1.4], REPTILES +5.6 [+2.6 ; +9.1], OISEAUX -1.6 [-4.6 ; +1.4], HUMAINS +6.4 [+3.7 ; +9.2], ENTITES +0.1 [-3.0 ; +3.1], INSECTES -6.5 [-9.3 ; -4.0]
+B4_EXPERT : 65.3 % de forêt en moyenne (32.32 arbres), fins anticipées 32.9 %
+- Chance, à table fixée : ±9.0 [8.4 ; 9.5] points de forêt d'une partie à l'autre, soit ±3.6 arbres à 3 joueurs, ±4.0 arbres à 4 joueurs, ±4.2 arbres à 5 joueurs, ±5.0 arbres à 6 joueurs
+- D'où elle vient : pioche 54 % [48 ; 61], dés 8 % [4 ; 12], rencontre des deux 38 % [31 ; 45] ; si toute partie allait au Tour 7 : ±7.7 [7.4 ; 8.0] points
+- Bruit propre au bot (même tirage rejoué) : ±8.2 [7.9 ; 8.6] points ; ce n'est pas de la chance
+- Entre tables : 3 j. 64.6 %, 4 j. 66.2 %, 5 j. 65.1 %, 6 j. 65.2 % ; NORMAL 70.9 %, DIFFICILE 59.7 % ; à taille et difficulté égales, les compositions s'écartent de ±5.8 [4.9 ; 6.8] points
+- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : MAMMIFERES -5.3 [-8.1 ; -2.1], REPTILES +3.2 [+0.2 ; +6.4], OISEAUX -4.4 [-7.5 ; -1.1], HUMAINS +8.9 [+6.5 ; +11.1], ENTITES +3.7 [+0.5 ; +6.9], INSECTES -6.4 [-9.3 ; -3.7]
+Entre niveaux, sur les mêmes tables et les mêmes tirages :
+- B1_DEBUTANT -> B2_FAMILIAL : +3.1 points de forêt [+2.7 ; +3.6] (+1.54 arbres), soit 0.51 fois la chance d'une partie ; B2_FAMILIAL fait mieux dans 59 % [58 ; 60] des parties séparées (61.3 % sur le même tirage) ; 140 partie(s) par équipe pour voir l'écart 4 fois sur 5
+- B2_FAMILIAL -> B3_ATTENTIF : +24.8 points de forêt [+23.9 ; +25.8] (+12.26 arbres), soit 2.67 fois la chance d'une partie ; B3_ATTENTIF fait mieux dans 94 % [94 ; 95] des parties séparées (96.5 % sur le même tirage) ; 3 partie(s) par équipe pour voir l'écart 4 fois sur 5
+- B3_ATTENTIF -> B4_EXPERT : -0.4 points de forêt [-1.3 ; +0.3] (-0.28 arbres), soit -0.04 fois la chance d'une partie ; B4_EXPERT fait mieux dans 48 % [46 ; 50] des parties séparées (47.8 % sur le même tirage) ; 10923 partie(s) par équipe pour voir l'écart 4 fois sur 5
+- Part de chance sur cette échelle : 30 % [28 ; 32] de la variance du score (le reste est le niveau des joueurs) ; 1 palier(s) d'au moins une fois la chance
+Traçabilité : commit 62c1feb, PyPy 3.11.17, 20480 parties, 585.5 s
+```
+
+## Enjeu des décisions
+
+Durée : 323.1 s.
+
+```text
+Enjeu des décisions, bot B3_ATTENTIF : 384 blocs (une table, un tirage, 15 parties)
+Jeu : v1.0-rc5 par défaut
+Score de base : 32.97 arbres. Perte = arbres perdus quand toute la table joue ce type de décision au hasard, toute la partie
+type de décision | décisions réelles par partie | perte en arbres [IC95] | parties changées % | perte par décision
+2e pose | 20.7 | 14.29 [13.55 ; 15.02] | 100.0 | 0.692
+1re pose | 29.1 | 2.59 [2.10 ; 3.07] | 89.3 | 0.089
+choix d'un pouvoir ou d'une cible | 10.1 | 2.50 [2.05 ; 2.95] | 82.3 | 0.248
+Accalmie | 14.7 | 1.74 [1.18 ; 2.31] | 88.5 | 0.118
+dé des Oiseaux | 3.3 | 0.69 [0.44 ; 0.94] | 46.1 | 0.209
+ordre de résolution | 0.0 | 0.00 [0.00 ; 0.00] | 0.0 | —
+Toutes les décisions d'un seul tour au hasard, parmi les parties qui atteignent ce tour (leur part) : T1 5.5 (100 %), T2 3.2 (100 %), T3 3.0 (98 %), T4 2.2 (94 %), T5 1.8 (89 %), T6 1.4 (81 %), T7 1.2 (76 %)
+Tout au hasard, toute la partie : 16.39 [15.63 ; 17.15] arbres
+Traçabilité : commit 62c1feb, PyPy 3.11.17, 5760 parties, 63.9 s
+
+Enjeu des décisions, bot B4_EXPERT : 192 blocs (une table, un tirage, 15 parties)
+Jeu : v1.0-rc5 par défaut
+Score de base : 32.41 arbres. Perte = arbres perdus quand toute la table joue ce type de décision au hasard, toute la partie
+type de décision | décisions réelles par partie | perte en arbres [IC95] | parties changées % | perte par décision
+2e pose | 17.0 | 11.02 [10.06 ; 11.99] | 100.0 | 0.649
+1re pose | 26.8 | 2.76 [1.93 ; 3.58] | 91.1 | 0.103
+Accalmie | 14.0 | 1.79 [0.98 ; 2.60] | 89.6 | 0.128
+choix d'un pouvoir ou d'une cible | 3.7 | 0.99 [0.36 ; 1.63] | 68.2 | 0.271
+dé des Oiseaux | 3.1 | 0.78 [0.39 ; 1.18] | 46.4 | 0.255
+ordre de résolution | 0.0 | 0.00 [0.00 ; 0.00] | 0.0 | —
+Toutes les décisions d'un seul tour au hasard, parmi les parties qui atteignent ce tour (leur part) : T1 5.9 (100 %), T2 2.6 (100 %), T3 2.5 (94 %), T4 1.7 (83 %), T5 1.1 (76 %), T6 0.9 (71 %), T7 0.5 (67 %)
+Tout au hasard, toute la partie : 15.96 [14.82 ; 17.11] arbres
+Traçabilité : commit 62c1feb, PyPy 3.11.17, 2880 parties, 259.2 s
+```
+
+## Cause des défaites
+
+Durée : 134.6 s.
+
+```text
+Cause des défaites : 768 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut
+B1_DEBUTANT — sur 100 arbres au départ : 38.2 debout, 0.0 repoussés au Décompte, 10.1 restés souches, 23.1 retirés par une Percée, 28.5 retirés par une Coupe rase (score 38.2 % ; fins anticipées 0.0 % ; 0.0 tuiles bâties)
+B1_DEBUTANT — sur 100 machines piochées (26.5 par partie) : 20.8 parées, 5.5 piégées, 2.8 altérées, 55.7 Percées ordinaires, 15.2 Coupes rases
+B1_DEBUTANT — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 24.2, devant Le Patron 4.3, Bulldozer 19.2, Abatteuse 3.9 ; rangs 1 à 5 : 1.5 / 2.8 / 8.2 / 14.9 / 24.2 ; Tours 1 à 7 : 4.3 / 6.9 / 9.1 / 9.1 / 8.4 / 7.3 / 6.6
+B1_DEBUTANT — cœurs tombés : 66.6 % des rayons, dont 7 % sans aucune défense, 40 % à un point de défense près, et 47 % sous la Tactique Au loin ; hors du cœur, 66 % des Percées frappent une parcelle sans défense
+B2_FAMILIAL — sur 100 arbres au départ : 39.8 debout, 1.1 repoussés au Décompte, 9.4 restés souches, 23.3 retirés par une Percée, 26.4 retirés par une Coupe rase (score 40.9 % ; fins anticipées 1.0 % ; 1.2 tuiles bâties)
+B2_FAMILIAL — sur 100 machines piochées (26.4 par partie) : 17.7 parées, 6.1 piégées, 3.0 altérées, 2.6 étouffées par un Rêve, 56.4 Percées ordinaires, 14.1 Coupes rases
+B2_FAMILIAL — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 22.4, devant Le Patron 4.0, Bulldozer 19.8, Abatteuse 3.5 ; rangs 1 à 5 : 1.6 / 3.2 / 8.4 / 14.1 / 22.4 ; Tours 1 à 7 : 4.3 / 6.5 / 8.7 / 8.8 / 7.9 / 7.3 / 6.1
+B2_FAMILIAL — cœurs tombés : 61.7 % des rayons, dont 7 % sans aucune défense, 43 % à un point de défense près, et 46 % sous la Tactique Au loin ; hors du cœur, 72 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF — sur 100 arbres au départ : 58.9 debout, 8.1 repoussés au Décompte, 1.6 restés souches, 15.4 retirés par une Percée, 16.0 retirés par une Coupe rase (score 67.0 % ; fins anticipées 24.0 % ; 6.7 tuiles bâties)
+B3_ATTENTIF — sur 100 machines piochées (23.5 par partie) : 11.0 parées, 8.2 piégées, 5.9 altérées, 6.1 étouffées à l'Engagement, 12.7 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.0, devant Le Patron 3.0, Bulldozer 13.5, Abatteuse 1.9 ; rangs 1 à 5 : 1.6 / 2.8 / 5.9 / 8.1 / 13.0 ; Tours 1 à 7 : 5.8 / 5.3 / 5.0 / 4.5 / 4.1 / 3.7 / 3.0
+B3_ATTENTIF — cœurs tombés : 35.9 % des rayons, dont 25 % sans aucune défense, 31 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 80 % des Percées frappent une parcelle sans défense
+B4_EXPERT — sur 100 arbres au départ : 58.5 debout, 7.8 repoussés au Décompte, 1.7 restés souches, 14.2 retirés par une Percée, 17.8 retirés par une Coupe rase (score 66.3 % ; fins anticipées 32.9 % ; 4.9 tuiles bâties)
+B4_EXPERT — sur 100 machines piochées (21.7 par partie) : 15.8 parées, 9.1 piégées, 5.9 altérées, 0.6 étouffées à l'Engagement, 11.4 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.2 captives de l'Anaconda, 45.2 Percées ordinaires, 11.7 Coupes rases
+B4_EXPERT — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 14.9, devant Le Patron 2.9, Bulldozer 12.3, Abatteuse 1.9 ; rangs 1 à 5 : 1.0 / 2.4 / 5.4 / 8.2 / 14.9 ; Tours 1 à 7 : 5.6 / 4.7 / 5.4 / 4.8 / 4.7 / 3.9 / 2.9
+B4_EXPERT — cœurs tombés : 41.1 % des rayons, dont 83 % sans aucune défense, 6 % à un point de défense près, et 67 % sous la Tactique Au loin ; hors du cœur, 77 % des Percées frappent une parcelle sans défense
+Écarts établis, B1_DEBUTANT -> B2_FAMILIAL (au plus 10% de fausses découvertes) :
+- cœurs tombés, en % des rayons : -4.9 [-6.5 ; -3.4]
+- parées : -3.0 [-3.6 ; -2.5]
+- score en % de forêt : +2.7 [+2.0 ; +3.4]
+- étouffées par un Rêve : +2.6 [+2.3 ; +3.0]
+- retirés par une Coupe rase : -2.1 [-2.7 ; -1.5]
+- retirés par une Coupe rase au cœur : -1.8 [-2.3 ; -1.2]
+- retirés au rang 5 : -1.8 [-2.3 ; -1.2]
+- debout : +1.6 [+0.9 ; +2.3]
+- tuiles bâties par partie : +1.2 [+1.1 ; +1.3]
+- repoussés au Décompte : +1.1 [+1.0 ; +1.2]
+- Coupes rases : -1.0 [-1.4 ; -0.7]
+- fins anticipées en % : +1.0 [+0.3 ; +1.8]
+- Percées hors du cœur sans aucune défense, par partie : +0.9 [+0.7 ; +1.0]
+- restés souches : -0.8 [-1.2 ; -0.4]
+- et 12 autres lignes établies, plus petites (JSON complet)
+Écarts établis, B2_FAMILIAL -> B3_ATTENTIF (au plus 10% de fausses découvertes) :
+- score en % de forêt : +26.0 [+25.1 ; +27.0]
+- cœurs tombés, en % des rayons : -25.8 [-27.7 ; -24.0]
+- fins anticipées en % : +22.9 [+19.9 ; +26.0]
+- debout : +19.1 [+18.1 ; +20.0]
+- Percées ordinaires : -11.3 [-12.1 ; -10.4]
+- retirés par une Coupe rase : -10.4 [-11.2 ; -9.7]
+- étouffées par un Rêve : +10.1 [+9.4 ; +10.8]
+- retirés par une Coupe rase au cœur : -9.4 [-10.1 ; -8.7]
+- retirés au rang 5 : -9.4 [-10.1 ; -8.7]
+- retirés par une Percée : -7.9 [-8.5 ; -7.4]
+- restés souches : -7.7 [-8.2 ; -7.3]
+- repoussés au Décompte : +7.0 [+6.6 ; +7.3]
+- parées : -6.7 [-7.4 ; -6.0]
+- retirés par le Bulldozer : -6.3 [-6.8 ; -5.8]
+- et 26 autres lignes établies, plus petites (JSON complet)
+Écarts établis, B3_ATTENTIF -> B4_EXPERT (au plus 10% de fausses découvertes) :
+- fins anticipées en % : +9.0 [+5.3 ; +12.6]
+- étouffées à l'Engagement : -5.5 [-6.0 ; -5.0]
+- cœurs tombés, en % des rayons : +5.2 [+3.4 ; +7.1]
+- parées : +4.7 [+4.0 ; +5.5]
+- retirés par une Coupe rase au cœur : +1.9 [+1.2 ; +2.6]
+- retirés au rang 5 : +1.9 [+1.2 ; +2.6]
+- retirés par une Coupe rase : +1.8 [+1.1 ; +2.6]
+- machines piochées par partie : -1.8 [-2.2 ; -1.3]
+- tuiles bâties par partie : -1.8 [-2.0 ; -1.7]
+- Coupes rases : +1.7 [+1.2 ; +2.1]
+- étouffées par un Rêve : -1.3 [-1.9 ; -0.8]
+- retirés par une Percée : -1.2 [-1.7 ; -0.7]
+- retirés par le Bulldozer : -1.2 [-1.7 ; -0.8]
+- Coupes rases au cœur sans aucune défense, par partie : +1.1 [+1.0 ; +1.2]
+- et 14 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit 62c1feb, PyPy 3.11.17, 3072 parties, 134.6 s
+```
+Machine : PyPy 3.11.17, 4 cœurs, 2172 s, code 0

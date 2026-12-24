@@ -1,0 +1,37 @@
+Tir : labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000
+Épreuve de la première pose. Avantage = arbres gagnés en posant sur la tuile plutôt que sur la meilleure autre pose (suite jouée par B3_ATTENTIF, 16 mondes par cas)
+tuile | cas | avantage [IC95] | meilleure pose % | choisie % par bot | verdict
+#01 Le Caïman noir | 11 | -0.10 [-0.37 ; +0.16] | 9.1 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 9.1 | TROP_PEU_DE_CAS
+#02 Le Jaguar | 76 | +0.76 [+0.50 ; +1.03] | 68.4 | B3_ATTENTIF 1.3, B4_EXPERT 5.3, B0_UNIFORME 21.1 | SOUVENT_LA_MEILLEURE_POSE
+#03 L'Atèle | 22 | -0.38 [-0.60 ; -0.16] | 4.5 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 18.2 | RAREMENT_LA_MEILLEURE_POSE
+#04 La Harpie féroce | 74 | +0.06 [-0.11 ; +0.23] | 43.2 | B3_ATTENTIF 18.9, B4_EXPERT 9.5, B0_UNIFORME 8.1 | PARTAGE
+#05 Le Toucan toco | 6 | -0.60 [-1.84 ; +0.64] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 0.0 | TROP_PEU_DE_CAS
+#06 L'Iguane vert | 49 | +0.10 [-0.09 ; +0.29] | 40.8 | B3_ATTENTIF 6.1, B4_EXPERT 30.6, B0_UNIFORME 14.3 | PARTAGE
+#07 Le Tapir | 79 | -0.44 [-0.61 ; -0.27] | 10.1 | B3_ATTENTIF 2.5, B4_EXPERT 15.2, B0_UNIFORME 11.4 | RAREMENT_LA_MEILLEURE_POSE
+#08 Le Boto | 65 | +0.36 [+0.10 ; +0.61] | 52.3 | B3_ATTENTIF 7.7, B4_EXPERT 4.6, B0_UNIFORME 12.3 | SOUVENT_LA_MEILLEURE_POSE
+#09 L'Anaconda vert | 59 | -0.04 [-0.29 ; +0.20] | 37.3 | B3_ATTENTIF 32.2, B4_EXPERT 13.6, B0_UNIFORME 6.8 | PARTAGE
+#10 La Matamata | 39 | +0.46 [+0.15 ; +0.77] | 53.8 | B3_ATTENTIF 2.6, B4_EXPERT 15.4, B0_UNIFORME 12.8 | SOUVENT_LA_MEILLEURE_POSE
+#11 L'Ara rouge | 64 | -0.26 [-0.40 ; -0.12] | 14.1 | B3_ATTENTIF 1.6, B4_EXPERT 10.9, B0_UNIFORME 21.9 | RAREMENT_LA_MEILLEURE_POSE
+#12 L'Ibijau | 63 | -0.26 [-0.37 ; -0.15] | 4.8 | B3_ATTENTIF 3.2, B4_EXPERT 14.3, B0_UNIFORME 15.9 | RAREMENT_LA_MEILLEURE_POSE
+#13 Le Tamanoir | 51 | +0.11 [-0.04 ; +0.26] | 37.3 | B3_ATTENTIF 9.8, B4_EXPERT 9.8, B0_UNIFORME 13.7 | PARTAGE
+#14 Le Téju | 77 | -0.06 [-0.20 ; +0.08] | 42.9 | B3_ATTENTIF 10.4, B4_EXPERT 20.8, B0_UNIFORME 13.0 | PARTAGE
+#15 Le Colibri | 69 | -0.16 [-0.32 ; +0.01] | 21.7 | B3_ATTENTIF 2.9, B4_EXPERT 11.6, B0_UNIFORME 17.4 | PARTAGE
+#16 La Termitière-Cathédrale | 5 | -0.39 [-0.77 ; -0.01] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 20.0 | TROP_PEU_DE_CAS
+#17 Le Bivouac des Légionnaires | 10 | -0.39 [-0.62 ; -0.15] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 40.0 | TROP_PEU_DE_CAS
+#18 Le Guêpier des Hautes Cimes | 8 | -0.18 [-0.37 ; +0.01] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 12.5 | TROP_PEU_DE_CAS
+#19 La Ruche des Mélipones | 9 | -0.39 [-0.89 ; +0.11] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 11.1, B0_UNIFORME 0.0 | TROP_PEU_DE_CAS
+#21 Le Rêve de la Guerrière | 119 | +0.06 [-0.10 ; +0.21] | 42.9 | B3_ATTENTIF 9.2, B4_EXPERT 39.5, B0_UNIFORME 20.2 | PARTAGE
+#22 Le Rêve de l'Activiste | 97 | +0.38 [+0.21 ; +0.55] | 56.7 | B3_ATTENTIF 8.2, B4_EXPERT 33.0, B0_UNIFORME 18.6 | SOUVENT_LA_MEILLEURE_POSE
+#23 Le Rêve de la Cheffe | 75 | -0.16 [-0.38 ; +0.05] | 28.0 | B3_ATTENTIF 6.7, B4_EXPERT 38.7, B0_UNIFORME 21.3 | PARTAGE
+#24 Le Rêve du Chamane | 153 | -0.15 [-0.28 ; -0.02] | 29.4 | B3_ATTENTIF 7.2, B4_EXPERT 30.1, B0_UNIFORME 15.7 | PARTAGE
+#25 Le Rêve de la Petite Fille | 114 | -0.25 [-0.39 ; -0.12] | 26.3 | B3_ATTENTIF 8.8, B4_EXPERT 28.1, B0_UNIFORME 17.5 | PARTAGE
+#26 L'Esprit aux Pas Inversés | 82 | -0.26 [-0.43 ; -0.09] | 22.0 | B3_ATTENTIF 9.8, B4_EXPERT 15.9, B0_UNIFORME 15.9 | RAREMENT_LA_MEILLEURE_POSE
+#27 La Mère des Eaux Noires | 88 | -0.24 [-0.39 ; -0.10] | 21.6 | B3_ATTENTIF 11.4, B4_EXPERT 27.3, B0_UNIFORME 14.8 | RAREMENT_LA_MEILLEURE_POSE
+#28 Le Siffleur des Brumes | 101 | -0.16 [-0.28 ; -0.03] | 27.7 | B3_ATTENTIF 15.8, B4_EXPERT 16.8, B0_UNIFORME 14.9 | PARTAGE
+#29 L'Aïeule d'Écorce | 98 | -0.08 [-0.20 ; +0.05] | 26.5 | B3_ATTENTIF 7.1, B4_EXPERT 27.6, B0_UNIFORME 17.3 | PARTAGE
+#30 Le Tisseur de Lucioles | 6 | -0.07 [-0.65 ; +0.51] | 50.0 | B3_ATTENTIF 0.0, B4_EXPERT 33.3, B0_UNIFORME 33.3 | TROP_PEU_DE_CAS
+Regret de B3_ATTENTIF : +0.38 arbre par pose [+0.33 ; +0.43], sur 879 cas
+Regret de B4_EXPERT : +0.26 arbre par pose [+0.22 ; +0.30], sur 879 cas
+Regret de B0_UNIFORME : +0.37 arbre par pose [+0.32 ; +0.42], sur 879 cas
+Traçabilité : commit 688d7db, PyPy 3.11.17, 800 positions sur 800, 879 cas, 628.0 s
+Machine : PyPy 3.11.17, 4 cœurs, 628 s, code 0

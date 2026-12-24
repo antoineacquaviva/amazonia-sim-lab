@@ -1,0 +1,17 @@
+Tir : labo.py banc --taille complet --etiquette labo-mesure --workers 4
+Banc commun « labo-mesure », taille complet
+Parties témoins : moteur 0 différente(s) sur 591 (même jeu) ; bots 0 différente(s) sur 57
+niveau | score officiel en arbres [IC95] | % de forêt | fins anticipées % | tuiles bâties | parties/s/cœur
+B0_UNIFORME | 17.95 [17.34 ; 18.57] | 33.2 | 0.8 | 0.63 | 132.83
+B1_DEBUTANT | 20.34 [19.69 ; 20.99] | 37.6 | 0.0 | 0.0 | 63.04
+B2_FAMILIAL | 21.97 [21.25 ; 22.69] | 40.8 | 1.0 | 1.23 | 26.98
+B3_ATTENTIF | 35.37 [34.46 ; 36.28] | 66.0 | 22.6 | 7.35 | 15.22
+B4_EXPERT | 35.71 [34.72 ; 36.71] | 66.6 | 34.3 | 5.18 | 2.12
+B5_QUASI_OPTIMAL | 34.64 [33.67 ; 35.61] | 64.6 | 27.4 | 5.05 | 1.42
+Épreuve de la première pose : 911 cas sur 800 positions, suite jouée par B3_ATTENTIF
+  regret de B0_UNIFORME : entre +0.17 [+0.14 ; +0.21] et +0.37 arbre par pose (plancher et plafond)
+  regret de B3_ATTENTIF : entre +0.16 [+0.12 ; +0.19] et +0.35 arbre par pose (plancher et plafond)
+  regret de B4_EXPERT : entre +0.10 [+0.07 ; +0.13] et +0.29 arbre par pose (plancher et plafond)
+  cas retenus : 911 sur 2716 sièges à étudier (3 joueurs 249 sur 345, 4 joueurs 288 sur 641, 5 joueurs 208 sur 739, 6 joueurs 166 sur 991)
+Traçabilité : commit 160989c, code 97d5f78150a5a128, PyPy 3.11.17, 995.0 s
+Machine : PyPy 3.11.17, 4 cœurs, 995 s, code 0

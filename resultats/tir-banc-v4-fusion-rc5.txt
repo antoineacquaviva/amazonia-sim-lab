@@ -1,0 +1,17 @@
+Tir : labo.py banc --taille complet --etiquette fusion-rc5
+Banc commun « fusion-rc5 », taille complet
+Parties témoins : moteur 0 différente(s) sur 591 (même jeu) ; bots 0 différente(s) sur 58
+niveau | score officiel en arbres [IC95] | % de forêt | fins anticipées % | tuiles bâties | parties/s/cœur
+B0_UNIFORME | 17.95 [17.34 ; 18.57] | 33.2 | 0.8 | 0.63 | 117.83
+B1_DEBUTANT | 20.34 [19.69 ; 20.99] | 37.6 | 0.0 | 0.0 | 59.7
+B2_FAMILIAL | 21.97 [21.25 ; 22.69] | 40.8 | 1.0 | 1.23 | 25.75
+B3_ATTENTIF | 35.37 [34.46 ; 36.27] | 66.0 | 23.1 | 7.34 | 14.26
+B4_EXPERT | 35.79 [34.77 ; 36.82] | 66.8 | 40.1 | 5.06 | 2.61
+B5_QUASI_OPTIMAL | 35.78 [34.77 ; 36.79] | 66.7 | 40.1 | 4.8 | 1.73
+Épreuve de la première pose : 911 cas sur 800 positions, suite jouée par B3_ATTENTIF
+  regret de B0_UNIFORME : entre +0.17 [+0.14 ; +0.21] et +0.37 arbre par pose (plancher et plafond)
+  regret de B3_ATTENTIF : entre +0.16 [+0.12 ; +0.19] et +0.35 arbre par pose (plancher et plafond)
+  regret de B4_EXPERT : entre +0.09 [+0.06 ; +0.12] et +0.29 arbre par pose (plancher et plafond)
+  cas retenus : 911 sur 2716 sièges à étudier (3 joueurs 249 sur 345, 4 joueurs 288 sur 641, 5 joueurs 208 sur 739, 6 joueurs 166 sur 991)
+Traçabilité : commit d6fccb2, code 9cfc7b1485266b11, PyPy 3.11.17, 1056.6 s
+Machine : PyPy 3.11.17, 4 cœurs, 1057 s, code 0

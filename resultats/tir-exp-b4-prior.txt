@@ -1,0 +1,9 @@
+Tir : labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_PRIOR --max-paires 768 --precision 0.25 --budget-s 1500 --question 'Variante PRIOR du bot expert'
+Question : Variante PRIOR du bot expert
+Référence : {"bot": "B4_EXPERT"}
+Variante  : {"bot": "X_B4_PRIOR"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT -> X_B4_PRIOR / fin anticipée avec bonus : +0.06 arbre(s), IC95 [-0.13 ; +0.26], réf. 32.23 | fins anticipées 32.94 % (-1.3) | 768 paires, 174.9 s | NEGLIGEABLE (PRECISION_ATTEINTE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit d1eb2c6, PyPy 3.11.17, 1536 parties, 175.0 s
+Machine : PyPy 3.11.17, 4 cœurs, 175 s, code 0

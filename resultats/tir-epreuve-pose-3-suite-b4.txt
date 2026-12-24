@@ -1,0 +1,36 @@
+Tir : labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B4_EXPERT --positions-par B4_EXPERT --positions 240 --mondes 12 --max-essais 12000 --budget-s 9000
+Épreuve de la première pose. Avantage = arbres gagnés en posant sur la tuile plutôt que sur la meilleure autre pose (positions de B4_EXPERT, suite jouée par B4_EXPERT, 12 mondes par cas)
+tuile | cas | avantage [IC95] | meilleure pose % | choisie % par bot | verdict
+#01 Le Caïman noir | 2 | +0.00 [-1.06 ; +1.06] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 50.0 | TROP_PEU_DE_CAS
+#02 Le Jaguar | 16 | +0.37 [-0.06 ; +0.80] | 50.0 | B3_ATTENTIF 6.2, B4_EXPERT 6.2, B0_UNIFORME 12.5 | PARTAGE
+#03 L'Atèle | 6 | -0.08 [-0.30 ; +0.14] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 0.0 | TROP_PEU_DE_CAS
+#04 La Harpie féroce | 3 | +0.00 [-0.41 ; +0.41] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 33.3, B0_UNIFORME 66.7 | TROP_PEU_DE_CAS
+#05 Le Toucan toco | 4 | -0.54 [-1.64 ; +0.55] | 25.0 | B3_ATTENTIF 0.0, B4_EXPERT 25.0, B0_UNIFORME 0.0 | TROP_PEU_DE_CAS
+#06 L'Iguane vert | 20 | +0.26 [-0.06 ; +0.59] | 50.0 | B3_ATTENTIF 0.0, B4_EXPERT 10.0, B0_UNIFORME 20.0 | PARTAGE
+#07 Le Tapir | 6 | -0.38 [-0.94 ; +0.19] | 16.7 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 16.7 | TROP_PEU_DE_CAS
+#08 Le Boto | 5 | -0.15 [-0.46 ; +0.15] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 20.0, B0_UNIFORME 20.0 | TROP_PEU_DE_CAS
+#09 L'Anaconda vert | 2 | -0.46 [-4.16 ; +3.25] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 50.0 | TROP_PEU_DE_CAS
+#10 La Matamata | 2 | -0.04 [-0.57 ; +0.49] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 0.0 | TROP_PEU_DE_CAS
+#11 L'Ara rouge | 6 | -0.21 [-1.00 ; +0.58] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 33.3, B0_UNIFORME 0.0 | TROP_PEU_DE_CAS
+#12 L'Ibijau | 4 | -0.38 [-1.10 ; +0.35] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 25.0 | TROP_PEU_DE_CAS
+#14 Le Téju | 3 | -0.08 [-0.08 ; -0.08] | 0.0 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 0.0 | TROP_PEU_DE_CAS
+#15 Le Colibri | 2 | +0.21 [-0.32 ; +0.74] | 0.0 | B3_ATTENTIF 50.0, B4_EXPERT 50.0, B0_UNIFORME 0.0 | TROP_PEU_DE_CAS
+#16 La Termitière-Cathédrale | 17 | +0.02 [-0.25 ; +0.29] | 11.8 | B3_ATTENTIF 0.0, B4_EXPERT 5.9, B0_UNIFORME 0.0 | PARTAGE
+#17 Le Bivouac des Légionnaires | 29 | -0.03 [-0.23 ; +0.16] | 27.6 | B3_ATTENTIF 0.0, B4_EXPERT 6.9, B0_UNIFORME 17.2 | PARTAGE
+#18 Le Guêpier des Hautes Cimes | 19 | -0.06 [-0.26 ; +0.15] | 10.5 | B3_ATTENTIF 0.0, B4_EXPERT 0.0, B0_UNIFORME 15.8 | PARTAGE
+#19 La Ruche des Mélipones | 23 | -0.19 [-0.44 ; +0.06] | 17.4 | B3_ATTENTIF 0.0, B4_EXPERT 8.7, B0_UNIFORME 8.7 | PARTAGE
+#20 Les Jardins des Coupe-Feuilles | 14 | -0.05 [-0.30 ; +0.21] | 14.3 | B3_ATTENTIF 0.0, B4_EXPERT 7.1, B0_UNIFORME 14.3 | PARTAGE
+#21 Le Rêve de la Guerrière | 55 | -0.10 [-0.37 ; +0.17] | 27.3 | B3_ATTENTIF 1.8, B4_EXPERT 49.1, B0_UNIFORME 18.2 | PARTAGE
+#22 Le Rêve de l'Activiste | 60 | +0.16 [-0.05 ; +0.38] | 43.3 | B3_ATTENTIF 11.7, B4_EXPERT 36.7, B0_UNIFORME 10.0 | PARTAGE
+#23 Le Rêve de la Cheffe | 33 | -0.03 [-0.39 ; +0.32] | 24.2 | B3_ATTENTIF 6.1, B4_EXPERT 51.5, B0_UNIFORME 3.0 | PARTAGE
+#24 Le Rêve du Chamane | 23 | -0.18 [-0.65 ; +0.29] | 26.1 | B3_ATTENTIF 17.4, B4_EXPERT 30.4, B0_UNIFORME 4.3 | PARTAGE
+#25 Le Rêve de la Petite Fille | 55 | -0.00 [-0.21 ; +0.21] | 25.5 | B3_ATTENTIF 10.9, B4_EXPERT 49.1, B0_UNIFORME 20.0 | PARTAGE
+#26 L'Esprit aux Pas Inversés | 38 | -0.14 [-0.43 ; +0.15] | 21.1 | B3_ATTENTIF 18.4, B4_EXPERT 39.5, B0_UNIFORME 10.5 | PARTAGE
+#27 La Mère des Eaux Noires | 39 | +0.13 [-0.14 ; +0.41] | 28.2 | B3_ATTENTIF 7.7, B4_EXPERT 35.9, B0_UNIFORME 10.3 | PARTAGE
+#28 Le Siffleur des Brumes | 13 | +0.20 [-0.56 ; +0.96] | 30.8 | B3_ATTENTIF 23.1, B4_EXPERT 30.8, B0_UNIFORME 30.8 | PARTAGE
+#29 L'Aïeule d'Écorce | 23 | -0.31 [-0.64 ; +0.03] | 13.0 | B3_ATTENTIF 17.4, B4_EXPERT 30.4, B0_UNIFORME 13.0 | PARTAGE
+Regret de B3_ATTENTIF : +0.10 arbre par pose [+0.02 ; +0.18], sur 283 cas
+Regret de B4_EXPERT : +0.10 arbre par pose [+0.03 ; +0.18], sur 283 cas
+Regret de B0_UNIFORME : +0.14 arbre par pose [+0.06 ; +0.22], sur 283 cas
+Traçabilité : commit de507ae, PyPy 3.11.17, 240 positions sur 240, 283 cas, 661.7 s
+Machine : PyPy 3.11.17, 4 cœurs, 662 s, code 0

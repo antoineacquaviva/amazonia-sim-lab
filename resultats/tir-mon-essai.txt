@@ -1,0 +1,8 @@
+Tir : labo.py tuile '#21' --bots B3_ATTENTIF
+Référence : {"neutralized_tiles": ["#21"]}
+Variante  : {"jeu": "v1.0-rc5 par défaut"}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B3_ATTENTIF / fin anticipée avec bonus : -0.46 arbre(s), IC95 [-0.84 ; -0.08], réf. 23.54 | fins anticipées 1.04 % (+0.5) | 192 paires, 5.2 s | NEGLIGEABLE (PRECISION_ATTEINTE) | tuile bâtie 96.9 % (JOUEE)
+Robustesse : A_CONFIRMER (1 cellule(s), heuristique)
+Traçabilité : commit 7b55d9d, PyPy 3.11.17, 384 parties, 5.3 s
+Machine : PyPy 3.11.17, 4 cœurs, 5 s, code 0

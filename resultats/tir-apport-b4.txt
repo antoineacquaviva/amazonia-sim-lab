@@ -1,0 +1,15 @@
+Tir : labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --blocs 192 --budget-s 3000 --workers 4 --question 'Le poids de chaque Peuple tient-il avec le bot expert ?'
+Question : Le poids de chaque Peuple tient-il avec le bot expert ?
+Apport de chaque Peuple : 192 blocs (une table, un tirage, toutes les équipes mixtes B4_EXPERT / B1_DEBUTANT)
+Jeu : v1.0-rc5 par défaut
+Équipe toute forte : 65.8 % de forêt ; toute neutre : 38.5 % ; gain à partager : +13.42 [+12.45 ; +14.39] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +6.89 [+6.31 ; +7.47] | 2.12 | +3.64 [+3.15 ; +4.12] | +3.73 [+2.67 ; +4.79] | 6.33
+Reptiles | +3.84 [+3.43 ; +4.26] | 1.29 | +0.86 [+0.46 ; +1.27] | -0.17 [-0.75 ; +0.40] | 7.46
+Entites | +2.59 [+2.19 ; +2.99] | 0.84 | -0.48 [-0.83 ; -0.12] | +1.90 [+0.95 ; +2.84] | 7.24
+Insectes | +1.84 [+1.49 ; +2.20] | 0.65 | -0.99 [-1.33 ; -0.65] | -0.90 [-1.97 ; +0.16] | 4.85
+Mammiferes | +1.36 [+0.98 ; +1.73] | 0.47 | -1.55 [-1.91 ; -1.19] | -0.78 [-1.37 ; -0.20] | 7.06
+Oiseaux | +1.36 [+0.94 ; +1.79] | 0.48 | -1.50 [-1.85 ; -1.15] | -0.26 [-0.81 ; +0.28] | 4.55
+Bien jouer à deux, moins la somme des deux : entre voisins +0.25 [+0.01 ; +0.49] arbre(s) ; entre joueurs éloignés +0.07 [-0.13 ; +0.28] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit 4940eea, PyPy 3.11.17, 6624 parties, 490.2 s
+Machine : PyPy 3.11.17, 4 cœurs, 490 s, code 0

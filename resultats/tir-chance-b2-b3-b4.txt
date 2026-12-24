@@ -1,0 +1,25 @@
+Tir : labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF,B4_EXPERT --tables 96 --budget-s 3000 --workers 4 --question 'Quelle est la part de la chance, avec le bot expert en haut de l'"'"'echelle ?'
+Question : Quelle est la part de la chance, avec le bot expert en haut de l'echelle ?
+Part de la chance : 96 tables (3, 4, 5, 6 joueurs ; NORMAL, DIFFICILE) × 4 pioches × 4 lancers de dés × 2 répliques
+Jeu : v1.0-rc5 par défaut
+B2_FAMILIAL : 41.2 % de forêt en moyenne (20.48 arbres), fins anticipées 1.1 %
+- Chance, à table fixée : ±6.6 [6.1 ; 7.1] points de forêt d'une partie à l'autre, soit ±2.5 arbres à 3 joueurs, ±3.1 arbres à 4 joueurs, ±3.4 arbres à 5 joueurs, ±3.5 arbres à 6 joueurs
+- D'où elle vient : pioche 46 % [36 ; 56], dés 14 % [7 ; 20], rencontre des deux 41 % [30 ; 53] ; si toute partie allait au Tour 7 : ±6.4 [5.9 ; 6.9] points
+- Bruit propre au bot (même tirage rejoué) : ±7.4 [7.1 ; 7.8] points ; ce n'est pas de la chance
+- Entre tables : 3 j. 39.6 %, 4 j. 41.2 %, 5 j. 42.1 %, 6 j. 41.8 % ; NORMAL 46.0 %, DIFFICILE 36.3 % ; à taille et difficulté égales, les compositions s'écartent de ±2.2 [1.2 ; 3.2] points
+B3_ATTENTIF : 66.0 % de forêt en moyenne (32.75 arbres), fins anticipées 23.2 %
+- Chance, à table fixée : ±11.4 [10.8 ; 12.0] points de forêt d'une partie à l'autre, soit ±4.4 arbres à 3 joueurs, ±5.3 arbres à 4 joueurs, ±5.9 arbres à 5 joueurs, ±6.1 arbres à 6 joueurs
+- D'où elle vient : pioche 36 % [29 ; 42], dés 6 % [1 ; 9], rencontre des deux 58 % [51 ; 68] ; si toute partie allait au Tour 7 : ±10.1 [9.6 ; 10.7] points
+- Bruit propre au bot (même tirage rejoué) : ±0.0 [0.0 ; 0.0] points ; ce n'est pas de la chance
+- Entre tables : 3 j. 64.4 %, 4 j. 66.6 %, 5 j. 67.0 %, 6 j. 66.0 % ; NORMAL 71.6 %, DIFFICILE 60.5 % ; à taille et difficulté égales, les compositions s'écartent de ±5.8 [4.6 ; 7.3] points
+B4_EXPERT : 65.4 % de forêt en moyenne (32.4 arbres), fins anticipées 33.2 %
+- Chance, à table fixée : ±8.7 [8.1 ; 9.4] points de forêt d'une partie à l'autre, soit ±3.4 arbres à 3 joueurs, ±3.9 arbres à 4 joueurs, ±4.2 arbres à 5 joueurs, ±5.3 arbres à 6 joueurs
+- D'où elle vient : pioche 50 % [42 ; 58], dés 10 % [4 ; 16], rencontre des deux 40 % [32 ; 50] ; si toute partie allait au Tour 7 : ±7.8 [7.3 ; 8.2] points
+- Bruit propre au bot (même tirage rejoué) : ±8.3 [7.9 ; 8.7] points ; ce n'est pas de la chance
+- Entre tables : 3 j. 64.1 %, 4 j. 66.6 %, 5 j. 65.5 %, 6 j. 65.3 % ; NORMAL 72.3 %, DIFFICILE 58.5 % ; à taille et difficulté égales, les compositions s'écartent de ±5.7 [4.6 ; 7.1] points
+Entre niveaux, sur les mêmes tables et les mêmes tirages :
+- B2_FAMILIAL -> B3_ATTENTIF : +24.8 points de forêt [+23.4 ; +26.3] (+12.27 arbres), soit 2.67 fois la chance d'une partie ; B3_ATTENTIF fait mieux dans 94 % [93 ; 95] des parties séparées (96.7 % sur le même tirage) ; 3 partie(s) par équipe pour voir l'écart 4 fois sur 5
+- B3_ATTENTIF -> B4_EXPERT : -0.6 points de forêt [-1.8 ; +0.3] (-0.36 arbres), soit -0.06 fois la chance d'une partie ; B4_EXPERT fait mieux dans 47 % [45 ; 50] des parties séparées (47.1 % sur le même tirage) ; 5147 partie(s) par équipe pour voir l'écart 4 fois sur 5
+- Part de chance sur cette échelle : 38 % [36 ; 41] de la variance du score (le reste est le niveau des joueurs) ; 1 palier(s) d'au moins une fois la chance
+Traçabilité : commit 9929953, PyPy 3.11.17, 9216 parties, 403.4 s
+Machine : PyPy 3.11.17, 4 cœurs, 403 s, code 0

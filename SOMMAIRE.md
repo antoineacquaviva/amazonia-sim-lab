@@ -1,0 +1,660 @@
+# Registre des mesures : sommaire
+
+1726 mesures, 36 calculs. 6 à jour, 1720 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit 9ece71d).
+
+Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
+
+- **À jour** : même jeu, mêmes bots, même outil. On peut la citer.
+- **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
+- **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-pre-tir-complet-d
+
+24 déc. 2026 · à rejouer · commit `0692692` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette labo-mesure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.95 arbres [17.34 ; 18.57], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 20.34 arbres [19.69 ; 20.99], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.97 arbres [21.25 ; 22.69], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.37 arbres [34.46 ; 36.28], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 35.71 arbres [34.72 ; 36.71], descriptif | 394 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 34.64 arbres [33.67 ; 35.61], descriptif | 394 parties |
+| Pouvoir de la tuile #01 Le Caïman noir | B3_ATTENTIF | +0.06 arbres [-0.03 ; +0.15], négligeable | 384 paires |
+| Pouvoir de la tuile #02 Le Jaguar | B3_ATTENTIF | +0.62 arbres [+0.21 ; +1.03], établi | 384 paires |
+| Pouvoir de la tuile #03 L'Atèle | B3_ATTENTIF | -0.04 arbres [-0.10 ; +0.03], négligeable | 384 paires |
+| Pouvoir de la tuile #04 La Harpie féroce | B3_ATTENTIF | +2.08 arbres [+1.64 ; +2.52], établi | 384 paires |
+| Pouvoir de la tuile #05 Le Toucan toco | B3_ATTENTIF | +0.07 arbres [-0.01 ; +0.15], négligeable | 384 paires |
+| Pouvoir de la tuile #06 L'Iguane vert | B3_ATTENTIF | +1.00 arbres [+0.62 ; +1.38], établi | 384 paires |
+| Pouvoir de la tuile #07 Le Tapir | B3_ATTENTIF | -0.44 arbres [-0.75 ; -0.14], négligeable | 384 paires |
+| Pouvoir de la tuile #08 Le Boto | B3_ATTENTIF | +0.61 arbres [+0.28 ; +0.93], négligeable | 384 paires |
+| Pouvoir de la tuile #09 L'Anaconda vert | B3_ATTENTIF | +0.04 arbres [-0.24 ; +0.31], négligeable | 384 paires |
+| Pouvoir de la tuile #10 La Matamata | B3_ATTENTIF | -0.01 arbres [-0.22 ; +0.21], négligeable | 384 paires |
+| Pouvoir de la tuile #11 L'Ara rouge | B3_ATTENTIF | +0.02 arbres [-0.15 ; +0.19], négligeable | 384 paires |
+| Pouvoir de la tuile #12 L'Ibijau | B3_ATTENTIF | -0.03 arbres [-0.23 ; +0.17], négligeable | 384 paires |
+| Pouvoir de la tuile #13 Le Tamanoir | B3_ATTENTIF | +0.14 arbres [+0.01 ; +0.27], négligeable | 384 paires |
+| Pouvoir de la tuile #14 Le Téju | B3_ATTENTIF | -0.01 arbres [-0.11 ; +0.10], négligeable | 384 paires |
+| Pouvoir de la tuile #15 Le Colibri | B3_ATTENTIF | -0.20 arbres [-0.30 ; -0.09], négligeable | 384 paires |
+| Pouvoir de la tuile #16 La Termitière-Cathédrale | B3_ATTENTIF | -1.23 arbres [-1.73 ; -0.73], établi | 384 paires |
+| Pouvoir de la tuile #17 Le Bivouac des Légionnaires | B3_ATTENTIF | +1.11 arbres [+0.68 ; +1.55], établi | 384 paires |
+| Pouvoir de la tuile #18 Le Guêpier des Hautes Cimes | B3_ATTENTIF | -0.38 arbres [-0.79 ; +0.04], négligeable | 384 paires |
+| Pouvoir de la tuile #19 La Ruche des Mélipones | B3_ATTENTIF | -0.54 arbres [-0.93 ; -0.15], négligeable | 384 paires |
+| Pouvoir de la tuile #20 Les Jardins des Coupe-Feuilles | B3_ATTENTIF | +0.41 arbres [-0.02 ; +0.84], négligeable | 384 paires |
+| Pouvoir de la tuile #21 Le Rêve de la Guerrière | B3_ATTENTIF | +0.77 arbres [+0.20 ; +1.34], établi | 384 paires |
+| Pouvoir de la tuile #22 Le Rêve de l'Activiste | B3_ATTENTIF | +1.32 arbres [+0.86 ; +1.77], établi | 384 paires |
+| Pouvoir de la tuile #23 Le Rêve de la Cheffe | B3_ATTENTIF | +1.84 arbres [+1.40 ; +2.28], établi | 384 paires |
+| Pouvoir de la tuile #24 Le Rêve du Chamane | B3_ATTENTIF | +0.02 arbres [-0.27 ; +0.32], négligeable | 384 paires |
+
+… et 67 autres mesures, dans `fiches/tir-pre-tir-complet-d.jsonl`.
+
+## tir-pre-tir-complet-c
+
+24 déc. 2026 · à rejouer · commit `6848215` · `labo.py pretir --taille full --etapes synergies,usages --etiquette labo-mesure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Interaction #22 Le Rêve de l'Activiste × #23 Le Rêve de la Cheffe : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -2.15 arbres [-2.91 ; -1.39], établi | 192 blocs |
+| Interaction #06 L'Iguane vert × #17 Le Bivouac des Légionnaires : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.05 arbres [-1.69 ; -0.41], établi | 192 blocs |
+| Interaction #14 Le Téju × #17 Le Bivouac des Légionnaires : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.17 arbres [-0.15 ; +0.48], négligeable | 192 blocs |
+| Interaction #04 La Harpie féroce × #06 L'Iguane vert : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.21 arbres [-1.91 ; -0.51], établi | 192 blocs |
+| Interaction #06 L'Iguane vert × #16 La Termitière-Cathédrale : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.06 arbres [-1.81 ; -0.30], établi | 192 blocs |
+| Interaction #08 Le Boto × #12 L'Ibijau : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.44 arbres [-0.07 ; +0.94], négligeable | 192 blocs |
+| Interaction #09 L'Anaconda vert × #22 Le Rêve de l'Activiste : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.34 arbres [-0.91 ; +0.22], négligeable | 192 blocs |
+| Interaction #07 Le Tapir × #08 Le Boto : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.29 arbres [-0.88 ; +0.30], négligeable | 192 blocs |
+| Interaction #10 La Matamata × #22 Le Rêve de l'Activiste : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.04 arbres [-0.35 ; +0.43], négligeable | 192 blocs |
+| Interaction #14 Le Téju × #16 La Termitière-Cathédrale : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.29 arbres [+0.05 ; +0.52], établi | 192 blocs |
+| Interaction #08 Le Boto × #15 Le Colibri : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.14 arbres [-0.14 ; +0.42], négligeable | 192 blocs |
+| Interaction #16 La Termitière-Cathédrale × #17 Le Bivouac des Légionnaires : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.93 arbres [-1.70 ; -0.15], établi | 192 blocs |
+| Tous les pouvoirs d'une table : valeur de tous les pouvoirs | B3_ATTENTIF | +6.95 arbres [+6.67 ; +7.23], établi | 1728 blocs |
+| Tous les pouvoirs d'une table : somme des valeurs de chacun | B3_ATTENTIF | +2.52 arbres [+1.83 ; +3.22], établi | 1728 blocs |
+| Tous les pouvoirs d'une table : somme moins ensemble | B3_ATTENTIF | -4.42 arbres [-5.04 ; -3.81], établi | 1728 blocs |
+| Interaction #16 La Termitière-Cathédrale × #26 L'Esprit aux Pas Inversés : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | -0.03 arbres [-1.08 ; +1.01], non établi | 96 blocs |
+| Interaction #07 Le Tapir × #28 Le Siffleur des Brumes : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | +0.51 arbres [-0.18 ; +1.20], non établi | 96 blocs |
+| Interaction #06 L'Iguane vert × #11 L'Ara rouge : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | +0.04 arbres [-0.27 ; +0.36], négligeable | 96 blocs |
+| Interaction #02 Le Jaguar × #10 La Matamata : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | +0.10 arbres [-0.19 ; +0.40], négligeable | 96 blocs |
+| Interaction #12 L'Ibijau × #15 Le Colibri : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | +0.03 arbres [-0.14 ; +0.21], négligeable | 96 blocs |
+| Interaction #21 Le Rêve de la Guerrière × #26 L'Esprit aux Pas Inversés : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | +0.24 arbres [-0.80 ; +1.28], non établi | 96 blocs |
+| Tous les pouvoirs d'une table : valeur de tous les pouvoirs | B4_EXPERT | +1.82 arbres [+1.31 ; +2.33], établi | 576 blocs |
+| Tous les pouvoirs d'une table : somme des valeurs de chacun | B4_EXPERT | +2.30 arbres [+0.69 ; +3.90], établi | 576 blocs |
+| Tous les pouvoirs d'une table : somme moins ensemble | B4_EXPERT | +0.48 arbres [-0.91 ; +1.86], non établi | 576 blocs |
+| Perte de la table privée d'un usage : aucun chantier : plus rien ne se construit | B3_ATTENTIF | +11.55 arbres [+10.91 ; +12.20], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Gardien construit | B3_ATTENTIF | +0.09 arbres [-0.39 ; +0.57], non établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Rêve construit | B3_ATTENTIF | +4.89 arbres [+4.35 ; +5.43], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Nid construit | B3_ATTENTIF | +0.84 arbres [+0.40 ; +1.28], établi | 384 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Gardiens | B3_ATTENTIF | +5.79 arbres [+5.16 ; +6.42], établi | 384 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Rêves | B3_ATTENTIF | +0.45 arbres [-0.21 ; +1.12], non établi | 384 blocs |
+
+… et 36 autres mesures, dans `fiches/tir-pre-tir-complet-c.jsonl`.
+
+## tir-pre-tir-complet-b
+
+24 déc. 2026 · à rejouer · commit `f3a3699` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette labo-mesure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Que rapporte la convention d'appariement des bots ? — B3_SANS_APPARIEMENT moins B3_ATTENTIF | B3_ATTENTIF, B3_SANS_APPARIEMENT | +0.01 arbres [-0.23 ; +0.24], négligeable | 192 paires |
+| Que rapporte la convention d'appariement des bots ? — B4_SANS_APPARIEMENT moins B4_EXPERT | B4_EXPERT, B4_SANS_APPARIEMENT | -2.46 arbres [-2.75 ; -2.17], établi | 1536 paires |
+| Niveau difficile plutôt que normal — {"difficulty": "DIFFICILE"} moins {"difficulty": "NORMAL"} | B3_ATTENTIF | -4.41 arbres [-4.66 ; -4.15], établi | 1536 paires |
+| Niveau difficile plutôt que normal — {"difficulty": "DIFFICILE"} moins {"difficulty": "NORMAL"} | B4_EXPERT | -4.91 arbres [-5.57 ; -4.26], établi | 384 paires |
+| Sans l'Infiltration — {"forbid_infiltrer": true} moins jeu par défaut | B3_ATTENTIF | -1.86 arbres [-2.16 ; -1.57], établi | 1536 paires |
+| Sans l'Infiltration — {"forbid_infiltrer": true} moins jeu par défaut | B4_EXPERT | -2.82 arbres [-3.53 ; -2.11], établi | 384 paires |
+| Sur 100 arbres au départ : arbres debout, jeu de base | B3_ATTENTIF | 58.80 arbres sur 100 [57.70 ; 59.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, jeu de base | B3_ATTENTIF | 8.10 arbres sur 100 [7.80 ; 8.50], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches, jeu de base | B3_ATTENTIF | 1.70 arbres sur 100 [1.40 ; 1.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, jeu de base | B3_ATTENTIF | 15.30 arbres sur 100 [14.80 ; 15.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, jeu de base | B3_ATTENTIF | 16.10 arbres sur 100 [15.30 ; 16.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, jeu de base | B3_ATTENTIF | 13.10 arbres sur 100 [12.40 ; 13.80], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres debout, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 54.00 arbres sur 100 [52.90 ; 55.20], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 8.40 arbres sur 100 [8.00 ; 8.80], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 1.60 arbres sur 100 [1.30 ; 1.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 17.30 arbres sur 100 [16.80 ; 17.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 18.60 arbres sur 100 [17.70 ; 19.50], descriptif | 576 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 15.30 arbres sur 100 [14.50 ; 16.10], descriptif | 576 parties |
+| Machines indifférenciées — {"undifferentiated_machines_probe": true} moins jeu par défaut | B3_ATTENTIF | +1.10 arbres [+0.88 ; +1.33], établi | 768 paires |
+| Machines indifférenciées — {"undifferentiated_machines_probe": true} moins jeu par défaut | B4_EXPERT | +0.92 arbres [+0.40 ; +1.44], établi | 384 paires |
+| Sur 100 arbres au départ : arbres debout, jeu de base | B3_ATTENTIF | 58.80 arbres sur 100 [57.70 ; 59.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, jeu de base | B3_ATTENTIF | 8.10 arbres sur 100 [7.80 ; 8.50], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches, jeu de base | B3_ATTENTIF | 1.70 arbres sur 100 [1.40 ; 1.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, jeu de base | B3_ATTENTIF | 15.30 arbres sur 100 [14.80 ; 15.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, jeu de base | B3_ATTENTIF | 16.10 arbres sur 100 [15.30 ; 16.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, jeu de base | B3_ATTENTIF | 13.10 arbres sur 100 [12.40 ; 13.80], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres debout, avec {"undifferentiated_machines_probe": true} | B3_ATTENTIF | 57.40 arbres sur 100 [56.30 ; 58.50], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, avec {"undifferentiated_machines_probe": true} | B3_ATTENTIF | 12.00 arbres sur 100 [11.60 ; 12.50], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches, avec {"undifferentiated_machines_probe": true} | B3_ATTENTIF | 6.70 arbres sur 100 [6.20 ; 7.30], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, avec {"undifferentiated_machines_probe": true} | B3_ATTENTIF | 7.90 arbres sur 100 [7.50 ; 8.30], descriptif | 576 parties |
+
+… et 240 autres mesures, dans `fiches/tir-pre-tir-complet-b.jsonl`.
+
+## tir-pre-tir-complet-a
+
+24 déc. 2026 · à rejouer · commit `62c1feb` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette labo-mesure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Pouvoir de la tuile #01 Le Caïman noir : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | -0.02 points de forêt [-0.11 ; +0.08], non établi | 512 paires |
+| Pouvoir de la tuile #01 Le Caïman noir : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | +0.28 points de forêt [-1.18 ; +1.73], non établi | 128 paires |
+| Pouvoir de la tuile #02 Le Jaguar : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | +2.39 points de forêt [+1.60 ; +3.18], établi | 512 paires |
+| Pouvoir de la tuile #02 Le Jaguar : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.44 points de forêt [-2.05 ; +1.18], non établi | 128 paires |
+| Pouvoir de la tuile #03 L'Atèle : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | +0.05 points de forêt [-0.08 ; +0.18], non établi | 512 paires |
+| Pouvoir de la tuile #03 L'Atèle : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.46 points de forêt [-1.67 ; +0.74], non établi | 128 paires |
+| Pouvoir de la tuile #04 La Harpie féroce : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | +3.54 points de forêt [+0.99 ; +6.09], établi | 512 paires |
+| Pouvoir de la tuile #04 La Harpie féroce : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | +0.51 points de forêt [-0.86 ; +1.89], non établi | 128 paires |
+| Pouvoir de la tuile #05 Le Toucan toco : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | +0.13 points de forêt [-0.07 ; +0.34], non établi | 512 paires |
+| Pouvoir de la tuile #05 Le Toucan toco : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.10 points de forêt [-0.84 ; +0.63], non établi | 128 paires |
+| Pouvoir de la tuile #06 L'Iguane vert : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | +3.26 points de forêt [+2.07 ; +4.45], établi | 512 paires |
+| Pouvoir de la tuile #06 L'Iguane vert : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | +1.90 points de forêt [-0.73 ; +4.53], non établi | 128 paires |
+| Pouvoir de la tuile #07 Le Tapir : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | -1.40 points de forêt [-2.66 ; -0.15], établi | 512 paires |
+| Pouvoir de la tuile #07 Le Tapir : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.23 points de forêt [-0.83 ; +0.37], non établi | 128 paires |
+| Pouvoir de la tuile #08 Le Boto : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | +1.25 points de forêt [+0.63 ; +1.87], établi | 512 paires |
+| Pouvoir de la tuile #08 Le Boto : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.58 points de forêt [-1.38 ; +0.22], non établi | 128 paires |
+| Pouvoir de la tuile #09 L'Anaconda vert : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | +0.21 points de forêt [-1.03 ; +1.46], non établi | 512 paires |
+| Pouvoir de la tuile #09 L'Anaconda vert : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.01 points de forêt [-0.65 ; +0.63], non établi | 128 paires |
+| Pouvoir de la tuile #10 La Matamata : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | -0.01 points de forêt [-2.04 ; +2.02], non établi | 512 paires |
+| Pouvoir de la tuile #10 La Matamata : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | +0.44 points de forêt [-0.37 ; +1.25], non établi | 128 paires |
+| Pouvoir de la tuile #11 L'Ara rouge : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | +0.63 points de forêt [-0.68 ; +1.94], non établi | 512 paires |
+| Pouvoir de la tuile #11 L'Ara rouge : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | +0.89 points de forêt [-2.40 ; +4.18], non établi | 128 paires |
+| Pouvoir de la tuile #12 L'Ibijau : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | -0.26 points de forêt [-1.65 ; +1.13], non établi | 512 paires |
+| Pouvoir de la tuile #12 L'Ibijau : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.62 points de forêt [-2.02 ; +0.78], non établi | 128 paires |
+| Pouvoir de la tuile #13 Le Tamanoir : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | -0.22 points de forêt [-0.47 ; +0.03], non établi | 512 paires |
+| Pouvoir de la tuile #13 Le Tamanoir : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | +0.39 points de forêt [-0.77 ; +1.56], non établi | 128 paires |
+| Pouvoir de la tuile #14 Le Téju : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | -0.19 points de forêt [-0.51 ; +0.13], non établi | 512 paires |
+| Pouvoir de la tuile #14 Le Téju : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | +0.16 points de forêt [-0.29 ; +0.61], non établi | 128 paires |
+| Pouvoir de la tuile #15 Le Colibri : texte normal moins support neutre, score au Tour 7 | B3_ATTENTIF | -0.37 points de forêt [-0.94 ; +0.20], non établi | 512 paires |
+| Pouvoir de la tuile #15 Le Colibri : texte normal moins support neutre, score au Tour 7 | B4_EXPERT | -0.53 points de forêt [-1.07 ; +0.02], non établi | 128 paires |
+
+… et 136 autres mesures, dans `fiches/tir-pre-tir-complet-a.jsonl`.
+
+## tir-banc-v4-fusion-rc5
+
+24 déc. 2026 · à jour · commit `d6fccb2` · `labo.py banc --taille complet --etiquette fusion-rc5`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.95 arbres [17.34 ; 18.57], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 20.34 arbres [19.69 ; 20.99], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.97 arbres [21.25 ; 22.69], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.37 arbres [34.46 ; 36.27], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 35.79 arbres [34.77 ; 36.82], descriptif | 394 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 35.78 arbres [34.77 ; 36.79], descriptif | 394 parties |
+
+## tir-usages-b4
+
+23 déc. 2026 · à rejouer · commit `7dc3fc0` · `labo.py usages --bot B4_EXPERT --blocs 192 --budget-s 3000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Perte de la table privée d'un usage : aucun chantier : plus rien ne se construit | B4_EXPERT | +9.51 arbres [+8.54 ; +10.48], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Gardien construit | B4_EXPERT | -0.22 arbres [-1.06 ; +0.61], non établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Rêve construit | B4_EXPERT | +6.19 arbres [+5.29 ; +7.10], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Nid construit | B4_EXPERT | +0.15 arbres [-0.58 ; +0.87], non établi | 192 blocs |
+| Perte de la table privée d'un usage : 2e pose jamais dans la forêt d'un autre | B4_EXPERT | +1.45 arbres [+0.72 ; +2.17], établi | 192 blocs |
+| Perte de la table privée d'un usage : 2e pose jamais sur son propre rayon | B4_EXPERT | +0.61 arbres [+0.23 ; +0.99], établi | 192 blocs |
+| Perte de la table privée d'un usage : 1re pose en forêt seulement | B4_EXPERT | +4.90 arbres [+4.02 ; +5.78], établi | 192 blocs |
+| Perte de la table privée d'un usage : personne sur un Rêve actif | B4_EXPERT | +6.18 arbres [+5.25 ; +7.10], établi | 192 blocs |
+| Perte de la table privée d'un usage : personne sur un Gardien actif | B4_EXPERT | +0.30 arbres [-0.01 ; +0.61], non établi | 192 blocs |
+| Perte de la table privée d'un usage : personne sur un sanctuaire | B4_EXPERT | +0.18 arbres [-0.00 ; +0.37], non établi | 192 blocs |
+| Perte de la table privée d'un usage : sans le Tambour | B4_EXPERT | +2.52 arbres [+1.75 ; +3.28], établi | 192 blocs |
+| Perte de la table privée d'un usage : sans le Tambour, sur les seules tables où siègent les HUMAINS | B4_EXPERT | +3.35 arbres [+2.37 ; +4.34], établi | 192 blocs |
+| Perte de la table privée d'un usage : sans le Duel | B4_EXPERT | +0.53 arbres [+0.08 ; +0.97], établi | 192 blocs |
+| Perte de la table privée d'un usage : sans le Duel, sur les seules tables où siègent les MAMMIFERES | B4_EXPERT | +0.70 arbres [+0.11 ; +1.29], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | B4_EXPERT | +0.21 arbres [-0.27 ; +0.70], non établi | 192 blocs |
+| Perte de la table privée d'un usage : aucune Infiltration | B4_EXPERT | +3.03 arbres [+1.91 ; +4.14], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Piège tendu | B4_EXPERT | +1.61 arbres [+1.00 ; +2.23], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Piège tendu, sur les seules tables où siègent les REPTILES | B4_EXPERT | +2.14 arbres [+1.34 ; +2.93], établi | 192 blocs |
+
+## tir-usages-b3
+
+23 déc. 2026 · à rejouer · commit `14b9422` · `labo.py usages --bot B3_ATTENTIF --blocs 960 --budget-s 3000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Perte de la table privée d'un usage : aucun chantier : plus rien ne se construit | B3_ATTENTIF | +11.66 arbres [+11.24 ; +12.09], établi | 960 blocs |
+| Perte de la table privée d'un usage : aucun Gardien construit | B3_ATTENTIF | +0.06 arbres [-0.24 ; +0.36], non établi | 960 blocs |
+| Perte de la table privée d'un usage : aucun Rêve construit | B3_ATTENTIF | +4.54 arbres [+4.19 ; +4.88], établi | 960 blocs |
+| Perte de la table privée d'un usage : aucun Nid construit | B3_ATTENTIF | +0.60 arbres [+0.31 ; +0.89], établi | 960 blocs |
+| Perte de la table privée d'un usage : 2e pose jamais dans la forêt d'un autre | B3_ATTENTIF | +0.34 arbres [+0.15 ; +0.54], établi | 960 blocs |
+| Perte de la table privée d'un usage : 2e pose jamais sur son propre rayon | B3_ATTENTIF | +0.16 arbres [+0.05 ; +0.26], établi | 960 blocs |
+| Perte de la table privée d'un usage : 1re pose en forêt seulement | B3_ATTENTIF | +3.99 arbres [+3.63 ; +4.35], établi | 960 blocs |
+| Perte de la table privée d'un usage : personne sur un Rêve actif | B3_ATTENTIF | +4.54 arbres [+4.21 ; +4.87], établi | 960 blocs |
+| Perte de la table privée d'un usage : personne sur un Gardien actif | B3_ATTENTIF | +1.89 arbres [+1.63 ; +2.15], établi | 960 blocs |
+| Perte de la table privée d'un usage : personne sur un sanctuaire | B3_ATTENTIF | -0.00 arbres [-0.01 ; +0.01], non établi | 960 blocs |
+| Perte de la table privée d'un usage : sans le Tambour | B3_ATTENTIF | +4.37 arbres [+4.03 ; +4.71], établi | 960 blocs |
+| Perte de la table privée d'un usage : sans le Tambour, sur les seules tables où siègent les HUMAINS | B3_ATTENTIF | +5.82 arbres [+5.42 ; +6.22], établi | 960 blocs |
+| Perte de la table privée d'un usage : sans le Duel | B3_ATTENTIF | +0.34 arbres [+0.22 ; +0.45], établi | 960 blocs |
+| Perte de la table privée d'un usage : sans le Duel, sur les seules tables où siègent les MAMMIFERES | B3_ATTENTIF | +0.45 arbres [+0.30 ; +0.60], établi | 960 blocs |
+| Perte de la table privée d'un usage : aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | B3_ATTENTIF | +0.54 arbres [+0.40 ; +0.69], établi | 960 blocs |
+| Perte de la table privée d'un usage : aucune Infiltration | B3_ATTENTIF | +1.99 arbres [+1.60 ; +2.38], établi | 960 blocs |
+| Perte de la table privée d'un usage : aucun Piège tendu | B3_ATTENTIF | +0.86 arbres [+0.63 ; +1.09], établi | 960 blocs |
+| Perte de la table privée d'un usage : aucun Piège tendu, sur les seules tables où siègent les REPTILES | B3_ATTENTIF | +1.14 arbres [+0.84 ; +1.44], établi | 960 blocs |
+
+## tir-synergies-b3
+
+23 déc. 2026 · à rejouer · commit `f880566` · `labo.py synergies --bot B3_ATTENTIF --blocs 1728 --confirmer 8 --blocs-confirmation 192 --budget-s 3300 --workers 4 --question Quelles tuiles font double emploi, lesquelles se renforcent ?`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Interaction #22 Le Rêve de l'Activiste × #23 Le Rêve de la Cheffe : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -2.15 arbres [-2.91 ; -1.39], établi | 192 blocs |
+| Interaction #06 L'Iguane vert × #17 Le Bivouac des Légionnaires : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.05 arbres [-1.69 ; -0.41], établi | 192 blocs |
+| Interaction #14 Le Téju × #17 Le Bivouac des Légionnaires : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.17 arbres [-0.15 ; +0.48], négligeable | 192 blocs |
+| Interaction #04 La Harpie féroce × #06 L'Iguane vert : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.21 arbres [-1.91 ; -0.51], établi | 192 blocs |
+| Interaction #06 L'Iguane vert × #16 La Termitière-Cathédrale : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.06 arbres [-1.81 ; -0.30], établi | 192 blocs |
+| Interaction #08 Le Boto × #12 L'Ibijau : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.44 arbres [-0.07 ; +0.94], négligeable | 192 blocs |
+| Interaction #09 L'Anaconda vert × #22 Le Rêve de l'Activiste : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.34 arbres [-0.91 ; +0.22], négligeable | 192 blocs |
+| Interaction #07 Le Tapir × #08 Le Boto : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.29 arbres [-0.88 ; +0.30], négligeable | 192 blocs |
+| Tous les pouvoirs d'une table : valeur de tous les pouvoirs | B3_ATTENTIF | +6.95 arbres [+6.67 ; +7.23], établi | 1728 blocs |
+| Tous les pouvoirs d'une table : somme des valeurs de chacun | B3_ATTENTIF | +2.52 arbres [+1.83 ; +3.22], établi | 1728 blocs |
+| Tous les pouvoirs d'une table : somme moins ensemble | B3_ATTENTIF | -4.42 arbres [-5.04 ; -3.81], établi | 1728 blocs |
+
+## tir-pre-tir-repetition-2
+
+23 déc. 2026 · à rejouer · commit `da64638` · `labo.py pretir --taille agile --etiquette labo-mesure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.09 arbres [15.68 ; 18.50], descriptif | 96 parties |
+| Score au banc commun | B1_DEBUTANT | 18.64 arbres [17.25 ; 20.02], descriptif | 96 parties |
+| Score au banc commun | B2_FAMILIAL | 20.82 arbres [19.28 ; 22.36], descriptif | 96 parties |
+| Score au banc commun | B3_ATTENTIF | 33.52 arbres [31.65 ; 35.39], descriptif | 96 parties |
+| Score au banc commun | B4_EXPERT | 34.00 arbres [31.78 ; 36.22], descriptif | 96 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 32.62 arbres [30.51 ; 34.74], descriptif | 96 parties |
+| Pouvoir de la tuile #01 Le Caïman noir | B3_ATTENTIF | +0.19 arbres [-0.10 ; +0.47], négligeable | 48 paires |
+| Pouvoir de la tuile #02 Le Jaguar | B3_ATTENTIF | +0.38 arbres [-0.67 ; +1.42], non établi | 48 paires |
+| Pouvoir de la tuile #03 L'Atèle | B3_ATTENTIF | +0.02 arbres [-0.15 ; +0.20], négligeable | 48 paires |
+| Pouvoir de la tuile #04 La Harpie féroce | B3_ATTENTIF | +1.52 arbres [+0.50 ; +2.55], établi | 48 paires |
+| Pouvoir de la tuile #05 Le Toucan toco | B3_ATTENTIF | +0.06 arbres [-0.05 ; +0.17], non mesurable | 48 paires |
+| Pouvoir de la tuile #06 L'Iguane vert | B3_ATTENTIF | +1.33 arbres [+0.48 ; +2.18], établi | 48 paires |
+| Pouvoir de la tuile #07 Le Tapir | B3_ATTENTIF | +0.06 arbres [-0.65 ; +0.77], négligeable | 48 paires |
+| Pouvoir de la tuile #08 Le Boto | B3_ATTENTIF | +0.54 arbres [-0.34 ; +1.42], non établi | 48 paires |
+| Pouvoir de la tuile #09 L'Anaconda vert | B3_ATTENTIF | +0.10 arbres [-0.68 ; +0.89], négligeable | 48 paires |
+| Pouvoir de la tuile #10 La Matamata | B3_ATTENTIF | -0.02 arbres [-0.65 ; +0.61], négligeable | 48 paires |
+| Pouvoir de la tuile #11 L'Ara rouge | B3_ATTENTIF | +0.02 arbres [-0.31 ; +0.35], négligeable | 48 paires |
+| Pouvoir de la tuile #12 L'Ibijau | B3_ATTENTIF | +0.19 arbres [-0.23 ; +0.60], négligeable | 48 paires |
+| Pouvoir de la tuile #13 Le Tamanoir | B3_ATTENTIF | +0.19 arbres [-0.06 ; +0.44], négligeable | 48 paires |
+| Pouvoir de la tuile #14 Le Téju | B3_ATTENTIF | -0.21 arbres [-0.53 ; +0.11], négligeable | 48 paires |
+| Pouvoir de la tuile #15 Le Colibri | B3_ATTENTIF | -0.06 arbres [-0.37 ; +0.25], négligeable | 48 paires |
+| Pouvoir de la tuile #16 La Termitière-Cathédrale | B3_ATTENTIF | -2.44 arbres [-3.81 ; -1.07], établi | 48 paires |
+| Pouvoir de la tuile #17 Le Bivouac des Légionnaires | B3_ATTENTIF | +0.73 arbres [-0.36 ; +1.82], non établi | 48 paires |
+| Pouvoir de la tuile #18 Le Guêpier des Hautes Cimes | B3_ATTENTIF | +0.15 arbres [-1.06 ; +1.35], non établi | 48 paires |
+| Pouvoir de la tuile #19 La Ruche des Mélipones | B3_ATTENTIF | -0.58 arbres [-1.55 ; +0.38], non établi | 48 paires |
+| Pouvoir de la tuile #20 Les Jardins des Coupe-Feuilles | B3_ATTENTIF | +0.50 arbres [-0.88 ; +1.88], non établi | 48 paires |
+| Pouvoir de la tuile #21 Le Rêve de la Guerrière | B3_ATTENTIF | +0.67 arbres [-0.75 ; +2.08], non établi | 48 paires |
+| Pouvoir de la tuile #22 Le Rêve de l'Activiste | B3_ATTENTIF | +0.96 arbres [-0.29 ; +2.21], non établi | 48 paires |
+| Pouvoir de la tuile #23 Le Rêve de la Cheffe | B3_ATTENTIF | +2.27 arbres [+0.96 ; +3.59], établi | 48 paires |
+| Pouvoir de la tuile #24 Le Rêve du Chamane | B3_ATTENTIF | +0.54 arbres [-0.30 ; +1.38], non établi | 48 paires |
+
+… et 470 autres mesures, dans `fiches/tir-pre-tir-repetition-2.jsonl`.
+
+## tir-pre-tir-repetition
+
+23 déc. 2026 · à rejouer · commit `dc01e5a` · `labo.py pretir --taille agile --etiquette labo-mesure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.09 arbres [15.68 ; 18.50], descriptif | 96 parties |
+| Score au banc commun | B1_DEBUTANT | 18.64 arbres [17.25 ; 20.02], descriptif | 96 parties |
+| Score au banc commun | B2_FAMILIAL | 20.82 arbres [19.28 ; 22.36], descriptif | 96 parties |
+| Score au banc commun | B3_ATTENTIF | 33.52 arbres [31.65 ; 35.39], descriptif | 96 parties |
+| Score au banc commun | B4_EXPERT | 34.00 arbres [31.78 ; 36.22], descriptif | 96 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 32.62 arbres [30.51 ; 34.74], descriptif | 96 parties |
+| Pouvoir de la tuile #01 Le Caïman noir | B3_ATTENTIF | +0.19 arbres [-0.10 ; +0.47], négligeable | 48 paires |
+| Pouvoir de la tuile #02 Le Jaguar | B3_ATTENTIF | +0.38 arbres [-0.67 ; +1.42], non établi | 48 paires |
+| Pouvoir de la tuile #03 L'Atèle | B3_ATTENTIF | +0.02 arbres [-0.15 ; +0.20], négligeable | 48 paires |
+| Pouvoir de la tuile #04 La Harpie féroce | B3_ATTENTIF | +1.52 arbres [+0.50 ; +2.55], établi | 48 paires |
+| Pouvoir de la tuile #05 Le Toucan toco | B3_ATTENTIF | +0.06 arbres [-0.05 ; +0.17], non mesurable | 48 paires |
+| Pouvoir de la tuile #06 L'Iguane vert | B3_ATTENTIF | +1.33 arbres [+0.48 ; +2.18], établi | 48 paires |
+| Pouvoir de la tuile #07 Le Tapir | B3_ATTENTIF | +0.06 arbres [-0.65 ; +0.77], négligeable | 48 paires |
+| Pouvoir de la tuile #08 Le Boto | B3_ATTENTIF | +0.54 arbres [-0.34 ; +1.42], non établi | 48 paires |
+| Pouvoir de la tuile #09 L'Anaconda vert | B3_ATTENTIF | +0.10 arbres [-0.68 ; +0.89], négligeable | 48 paires |
+| Pouvoir de la tuile #10 La Matamata | B3_ATTENTIF | -0.02 arbres [-0.65 ; +0.61], négligeable | 48 paires |
+| Pouvoir de la tuile #11 L'Ara rouge | B3_ATTENTIF | +0.02 arbres [-0.31 ; +0.35], négligeable | 48 paires |
+| Pouvoir de la tuile #12 L'Ibijau | B3_ATTENTIF | +0.19 arbres [-0.23 ; +0.60], négligeable | 48 paires |
+| Pouvoir de la tuile #13 Le Tamanoir | B3_ATTENTIF | +0.19 arbres [-0.06 ; +0.44], négligeable | 48 paires |
+| Pouvoir de la tuile #14 Le Téju | B3_ATTENTIF | -0.21 arbres [-0.53 ; +0.11], négligeable | 48 paires |
+| Pouvoir de la tuile #15 Le Colibri | B3_ATTENTIF | -0.06 arbres [-0.37 ; +0.25], négligeable | 48 paires |
+| Pouvoir de la tuile #16 La Termitière-Cathédrale | B3_ATTENTIF | -2.44 arbres [-3.81 ; -1.07], établi | 48 paires |
+| Pouvoir de la tuile #17 Le Bivouac des Légionnaires | B3_ATTENTIF | +0.73 arbres [-0.36 ; +1.82], non établi | 48 paires |
+| Pouvoir de la tuile #18 Le Guêpier des Hautes Cimes | B3_ATTENTIF | +0.15 arbres [-1.06 ; +1.35], non établi | 48 paires |
+| Pouvoir de la tuile #19 La Ruche des Mélipones | B3_ATTENTIF | -0.58 arbres [-1.55 ; +0.38], non établi | 48 paires |
+| Pouvoir de la tuile #20 Les Jardins des Coupe-Feuilles | B3_ATTENTIF | +0.50 arbres [-0.88 ; +1.88], non établi | 48 paires |
+| Pouvoir de la tuile #21 Le Rêve de la Guerrière | B3_ATTENTIF | +0.67 arbres [-0.75 ; +2.08], non établi | 48 paires |
+| Pouvoir de la tuile #22 Le Rêve de l'Activiste | B3_ATTENTIF | +0.96 arbres [-0.29 ; +2.21], non établi | 48 paires |
+| Pouvoir de la tuile #23 Le Rêve de la Cheffe | B3_ATTENTIF | +2.27 arbres [+0.96 ; +3.59], établi | 48 paires |
+| Pouvoir de la tuile #24 Le Rêve du Chamane | B3_ATTENTIF | +0.54 arbres [-0.30 ; +1.38], non établi | 48 paires |
+
+… et 362 autres mesures, dans `fiches/tir-pre-tir-repetition.jsonl`.
+
+## tir-mon-essai
+
+23 déc. 2026 · à rejouer · commit `7b55d9d` · `labo.py tuile #21 --bots B3_ATTENTIF`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Pouvoir de la tuile #21 Le Rêve de la Guerrière | B3_ATTENTIF | -0.46 arbres [-0.84 ; -0.08], négligeable | 192 paires |
+
+## tir-exp-b4-tout
+
+23 déc. 2026 · à rejouer · commit `f89bb0d` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_TOUT --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante TOUT du bot expert`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Variante TOUT du bot expert — X_B4_TOUT moins B4_EXPERT | B4_EXPERT, X_B4_TOUT | +0.48 arbres [+0.15 ; +0.80], négligeable | 768 paires |
+
+## tir-exp-b4-prior
+
+23 déc. 2026 · à rejouer · commit `d1eb2c6` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_PRIOR --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante PRIOR du bot expert`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Variante PRIOR du bot expert — X_B4_PRIOR moins B4_EXPERT | B4_EXPERT, X_B4_PRIOR | +0.06 arbres [-0.13 ; +0.26], négligeable | 768 paires |
+
+## tir-exp-b4-elagage2
+
+23 déc. 2026 · à rejouer · commit `9e428b3` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_ELAGAGE2 --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante ELAGAGE2 du bot expert`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Variante ELAGAGE2 du bot expert — X_B4_ELAGAGE2 moins B4_EXPERT | B4_EXPERT, X_B4_ELAGAGE2 | +0.45 arbres [+0.18 ; +0.73], négligeable | 768 paires |
+
+## tir-exp-b4-de
+
+23 déc. 2026 · à rejouer · commit `6fe3f83` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_DE --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante DE du bot expert`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Variante DE du bot expert — X_B4_DE moins B4_EXPERT | B4_EXPERT, X_B4_DE | +0.13 arbres [-0.09 ; +0.35], négligeable | 192 paires |
+
+## tir-examen-b4-rc5
+
+23 déc. 2026 · à rejouer · commit `9786c78` · `labo.py examen --bots B3_ATTENTIF,B4_EXPERT --paires 96 --budget-s 6000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Pouvoir de la tuile #01 Le Caïman noir | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #02 Le Jaguar | B3_ATTENTIF | -0.26 arbres [-0.67 ; +0.15], non mesurable | 96 paires |
+| Pouvoir de la tuile #03 L'Atèle | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #04 La Harpie féroce | B3_ATTENTIF | +0.47 arbres [+0.11 ; +0.83], non mesurable | 96 paires |
+| Pouvoir de la tuile #05 Le Toucan toco | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #06 L'Iguane vert | B3_ATTENTIF | +0.04 arbres [-0.09 ; +0.17], non mesurable | 96 paires |
+| Pouvoir de la tuile #07 Le Tapir | B3_ATTENTIF | +0.01 arbres [-0.01 ; +0.03], non mesurable | 96 paires |
+| Pouvoir de la tuile #08 Le Boto | B3_ATTENTIF | +0.01 arbres [-0.01 ; +0.03], non mesurable | 96 paires |
+| Pouvoir de la tuile #09 L'Anaconda vert | B3_ATTENTIF | -0.03 arbres [-0.22 ; +0.15], non mesurable | 96 paires |
+| Pouvoir de la tuile #10 La Matamata | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #11 L'Ara rouge | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #12 L'Ibijau | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #13 Le Tamanoir | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #14 Le Téju | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #15 Le Colibri | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], non mesurable | 96 paires |
+| Pouvoir de la tuile #16 La Termitière-Cathédrale | B3_ATTENTIF | -0.41 arbres [-0.86 ; +0.05], négligeable | 96 paires |
+| Pouvoir de la tuile #17 Le Bivouac des Légionnaires | B3_ATTENTIF | +0.34 arbres [-0.11 ; +0.80], négligeable | 96 paires |
+| Pouvoir de la tuile #18 Le Guêpier des Hautes Cimes | B3_ATTENTIF | -0.18 arbres [-0.49 ; +0.13], non mesurable | 96 paires |
+| Pouvoir de la tuile #19 La Ruche des Mélipones | B3_ATTENTIF | +0.09 arbres [-0.12 ; +0.30], non mesurable | 96 paires |
+| Pouvoir de la tuile #20 Les Jardins des Coupe-Feuilles | B3_ATTENTIF | +0.08 arbres [-0.07 ; +0.23], non mesurable | 96 paires |
+| Pouvoir de la tuile #21 Le Rêve de la Guerrière | B3_ATTENTIF | -0.39 arbres [-0.98 ; +0.21], négligeable | 96 paires |
+| Pouvoir de la tuile #22 Le Rêve de l'Activiste | B3_ATTENTIF | +0.20 arbres [-0.43 ; +0.82], négligeable | 96 paires |
+| Pouvoir de la tuile #23 Le Rêve de la Cheffe | B3_ATTENTIF | +1.24 arbres [+0.53 ; +1.95], établi | 96 paires |
+| Pouvoir de la tuile #24 Le Rêve du Chamane | B3_ATTENTIF | -0.55 arbres [-0.95 ; -0.15], négligeable | 96 paires |
+| Pouvoir de la tuile #25 Le Rêve de la Petite Fille | B3_ATTENTIF | +0.28 arbres [-0.09 ; +0.66], négligeable | 96 paires |
+| Pouvoir de la tuile #26 L'Esprit aux Pas Inversés | B3_ATTENTIF | -0.20 arbres [-0.36 ; -0.04], non mesurable | 96 paires |
+| Pouvoir de la tuile #27 La Mère des Eaux Noires | B3_ATTENTIF | -0.15 arbres [-0.37 ; +0.07], non mesurable | 96 paires |
+| Pouvoir de la tuile #28 Le Siffleur des Brumes | B3_ATTENTIF | -0.26 arbres [-0.58 ; +0.06], non mesurable | 96 paires |
+| Pouvoir de la tuile #29 L'Aïeule d'Écorce | B3_ATTENTIF | +0.18 arbres [-0.01 ; +0.36], négligeable | 96 paires |
+| Pouvoir de la tuile #30 Le Tisseur de Lucioles | B3_ATTENTIF | +0.23 arbres [-0.06 ; +0.52], non mesurable | 96 paires |
+
+… et 30 autres mesures, dans `fiches/tir-examen-b4-rc5.jsonl`.
+
+## tir-epreuve-v3-positions-b3
+
+23 déc. 2026 · à rejouer · commit `829e017` · `labo.py epreuve --candidats B0_UNIFORME,B3_ATTENTIF,B4_EXPERT --suite B3_ATTENTIF --positions-par B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000 --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B0_UNIFORME | 0.13 arbres [0.10 ; 0.17], descriptif | 900 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B3_ATTENTIF | 0.13 arbres [0.09 ; 0.16], descriptif | 900 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B4_EXPERT | 0.11 arbres [0.08 ; 0.14], descriptif | 900 cas |
+
+## tir-epreuve-positions-b3
+
+23 déc. 2026 · à rejouer · commit `2d783d1` · `labo.py epreuve --candidats B0_UNIFORME,B3_ATTENTIF,B4_EXPERT --suite B3_ATTENTIF --positions-par B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000 --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B0_UNIFORME | 0.13 arbres [0.10 ; 0.16], descriptif | 1078 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B3_ATTENTIF | 0.12 arbres [0.09 ; 0.15], descriptif | 1078 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B4_EXPERT | 0.10 arbres [0.08 ; 0.13], descriptif | 1078 cas |
+
+## tir-epreuve-pose-3-suite-b4
+
+23 déc. 2026 · à rejouer · commit `de507ae` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B4_EXPERT --positions-par B4_EXPERT --positions 240 --mondes 12 --max-essais 12000 --budget-s 9000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B3_ATTENTIF | 0.10 arbres [0.02 ; 0.18], descriptif | 283 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B4_EXPERT | 0.10 arbres [0.03 ; 0.18], descriptif | 283 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B0_UNIFORME | 0.14 arbres [0.06 ; 0.22], descriptif | 283 cas |
+
+## tir-epreuve-pose-2-positions-b4
+
+23 déc. 2026 · à rejouer · commit `bbe25a4` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B3_ATTENTIF --positions-par B4_EXPERT --positions 800 --mondes 16 --max-essais 12000 --budget-s 4000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B3_ATTENTIF | 0.33 arbres [0.27 ; 0.38], descriptif | 812 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B4_EXPERT | 0.12 arbres [0.08 ; 0.16], descriptif | 812 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B0_UNIFORME | 0.31 arbres [0.26 ; 0.36], descriptif | 812 cas |
+
+## tir-epreuve-pose-1
+
+23 déc. 2026 · à rejouer · commit `688d7db` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B3_ATTENTIF | 0.38 arbres [0.33 ; 0.43], descriptif | 879 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B4_EXPERT | 0.26 arbres [0.22 ; 0.30], descriptif | 879 cas |
+| Regret de la première pose : ce que la meilleure pose aurait rapporté de plus (plancher) | B0_UNIFORME | 0.37 arbres [0.32 ; 0.42], descriptif | 879 cas |
+
+## tir-enjeux-b4
+
+23 déc. 2026 · à rejouer · commit `524b72e` · `labo.py enjeux --bot B4_EXPERT --blocs 192 --budget-s 3000 --workers 4 --question Ou la partie se joue-t-elle pour le bot expert ?`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Perte si cette décision est jouée au hasard : 1re pose | B4_EXPERT | +2.76 arbres [+1.93 ; +3.58], établi | 192 blocs |
+| Perte si cette décision est jouée au hasard : 2e pose | B4_EXPERT | +11.02 arbres [+10.06 ; +11.99], établi | 192 blocs |
+| Perte si cette décision est jouée au hasard : dé des Oiseaux | B4_EXPERT | +0.78 arbres [+0.39 ; +1.18], établi | 192 blocs |
+| Perte si cette décision est jouée au hasard : choix d'un pouvoir ou d'une cible | B4_EXPERT | +0.99 arbres [+0.36 ; +1.63], établi | 192 blocs |
+| Perte si cette décision est jouée au hasard : ordre de résolution | B4_EXPERT | +0.00 arbres [+0.00 ; +0.00], non établi | 192 blocs |
+| Perte si cette décision est jouée au hasard : Accalmie | B4_EXPERT | +1.79 arbres [+0.98 ; +2.60], établi | 192 blocs |
+| Perte si tout le Tour 1 est joué au hasard | B4_EXPERT | +5.93 arbres [+5.00 ; +6.87], établi | 192 blocs |
+| Perte si tout le Tour 2 est joué au hasard | B4_EXPERT | +2.64 arbres [+1.80 ; +3.47], établi | 192 blocs |
+| Perte si tout le Tour 3 est joué au hasard | B4_EXPERT | +2.39 arbres [+1.71 ; +3.06], établi | 192 blocs |
+| Perte si tout le Tour 4 est joué au hasard | B4_EXPERT | +1.43 arbres [+0.93 ; +1.94], établi | 192 blocs |
+| Perte si tout le Tour 5 est joué au hasard | B4_EXPERT | +0.81 arbres [+0.43 ; +1.18], établi | 192 blocs |
+| Perte si tout le Tour 6 est joué au hasard | B4_EXPERT | +0.64 arbres [+0.41 ; +0.86], établi | 192 blocs |
+| Perte si tout le Tour 7 est joué au hasard | B4_EXPERT | +0.33 arbres [+0.22 ; +0.45], établi | 192 blocs |
+| Perte si toute la partie est jouée au hasard | B4_EXPERT | +15.96 arbres [+14.82 ; +17.11], établi | 192 blocs |
+
+## tir-diag-campagne-agile
+
+23 déc. 2026 · à rejouer · commit `4f8123b` · `labo.py pretir --taille agile --etapes campagne --etiquette diag`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait |  |
+
+## tir-chance-presence-b4
+
+23 déc. 2026 · à rejouer · commit `06b1010` · `labo.py chance --bots B4_EXPERT --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B4_EXPERT | 12.10 points de forêt [11.60 ; 12.60], descriptif | 160 tables |
+| Score des tables où siègent les MAMMIFERES, moins les autres tables | B4_EXPERT | -5.40 points de forêt [-8.30 ; -2.20], établi | 160 tables |
+| Score des tables où siègent les REPTILES, moins les autres tables | B4_EXPERT | +3.50 points de forêt [+0.30 ; +6.70], établi | 160 tables |
+| Score des tables où siègent les OISEAUX, moins les autres tables | B4_EXPERT | -4.50 points de forêt [-7.40 ; -1.40], établi | 160 tables |
+| Score des tables où siègent les HUMAINS, moins les autres tables | B4_EXPERT | +9.30 points de forêt [+7.00 ; +11.40], établi | 160 tables |
+| Score des tables où siègent les ENTITES, moins les autres tables | B4_EXPERT | +3.50 points de forêt [+0.40 ; +6.80], établi | 160 tables |
+| Score des tables où siègent les INSECTES, moins les autres tables | B4_EXPERT | -6.60 points de forêt [-9.40 ; -3.80], établi | 160 tables |
+
+## tir-chance-b2-b3-b4
+
+23 déc. 2026 · à rejouer · commit `9929953` · `labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF,B4_EXPERT --tables 96 --budget-s 3000 --workers 4 --question Quelle est la part de la chance, avec le bot expert en haut de l'echelle ?`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B2_FAMILIAL | 6.60 points de forêt [6.10 ; 7.10], descriptif | 96 tables |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B3_ATTENTIF | 11.40 points de forêt [10.80 ; 12.00], descriptif | 96 tables |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B4_EXPERT | 8.70 points de forêt [8.10 ; 9.40], descriptif | 96 tables |
+| B3_ATTENTIF moins B2_FAMILIAL | B3_ATTENTIF, B2_FAMILIAL | +12.27 arbres [+11.66 ; +12.88], établi | 96 tables |
+| B4_EXPERT moins B3_ATTENTIF | B4_EXPERT, B3_ATTENTIF | -0.36 arbres [-0.88 ; +0.14], non établi | 96 tables |
+| Part de la chance dans la variance du score, sur l'échelle B2_FAMILIAL < B3_ATTENTIF < B4_EXPERT | B2_FAMILIAL, B3_ATTENTIF, B4_EXPERT | 38.40 % [35.50 ; 41.20], descriptif | 96 tables |
+
+## tir-causes-geo-b3-b4
+
+23 déc. 2026 · à rejouer · commit `5afa40c` · `labo.py causes --bots B1_DEBUTANT,B3_ATTENTIF,B4_EXPERT --parties 768 --budget-s 3000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Sur 100 arbres au départ : arbres debout | B1_DEBUTANT | 38.20 arbres sur 100 [37.50 ; 38.90], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte | B1_DEBUTANT | 0.00 arbres sur 100 [0.00 ; 0.00], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres restés souches | B1_DEBUTANT | 10.10 arbres sur 100 [9.70 ; 10.50], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée | B1_DEBUTANT | 23.10 arbres sur 100 [22.70 ; 23.50], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase | B1_DEBUTANT | 28.50 arbres sur 100 [27.80 ; 29.20], descriptif | 768 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur | B1_DEBUTANT | 24.20 arbres sur 100 [23.60 ; 24.80], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres debout | B3_ATTENTIF | 58.90 arbres sur 100 [57.90 ; 59.90], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte | B3_ATTENTIF | 8.10 arbres sur 100 [7.80 ; 8.40], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres restés souches | B3_ATTENTIF | 1.60 arbres sur 100 [1.40 ; 1.90], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée | B3_ATTENTIF | 15.40 arbres sur 100 [14.90 ; 15.80], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase | B3_ATTENTIF | 16.00 arbres sur 100 [15.30 ; 16.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur | B3_ATTENTIF | 13.00 arbres sur 100 [12.40 ; 13.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres debout | B4_EXPERT | 58.50 arbres sur 100 [57.40 ; 59.60], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte | B4_EXPERT | 7.80 arbres sur 100 [7.50 ; 8.10], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres restés souches | B4_EXPERT | 1.70 arbres sur 100 [1.40 ; 1.90], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée | B4_EXPERT | 14.20 arbres sur 100 [13.70 ; 14.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase | B4_EXPERT | 17.80 arbres sur 100 [17.10 ; 18.60], descriptif | 768 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur | B4_EXPERT | 14.90 arbres sur 100 [14.30 ; 15.60], descriptif | 768 parties |
+
+## tir-causes-b3-b4
+
+23 déc. 2026 · à rejouer · commit `8c2ef36` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --parties 576 --budget-s 3000 --workers 4 --question Par ou les deux familles de bots different-elles ?`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Sur 100 arbres au départ : arbres debout | B3_ATTENTIF | 58.80 arbres sur 100 [57.70 ; 59.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte | B3_ATTENTIF | 8.10 arbres sur 100 [7.80 ; 8.50], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches | B3_ATTENTIF | 1.70 arbres sur 100 [1.40 ; 1.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée | B3_ATTENTIF | 15.30 arbres sur 100 [14.80 ; 15.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase | B3_ATTENTIF | 16.10 arbres sur 100 [15.30 ; 16.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres debout | B4_EXPERT | 58.70 arbres sur 100 [57.40 ; 60.00], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte | B4_EXPERT | 7.80 arbres sur 100 [7.40 ; 8.20], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches | B4_EXPERT | 1.60 arbres sur 100 [1.40 ; 1.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée | B4_EXPERT | 14.00 arbres sur 100 [13.40 ; 14.60], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase | B4_EXPERT | 17.80 arbres sur 100 [16.90 ; 18.70], descriptif | 576 parties |
+
+## tir-banc-v4-labo-mesure
+
+23 déc. 2026 · à rejouer · commit `160989c` · `labo.py banc --taille complet --etiquette labo-mesure --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.95 arbres [17.34 ; 18.57], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 20.34 arbres [19.69 ; 20.99], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.97 arbres [21.25 ; 22.69], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.37 arbres [34.46 ; 36.28], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 35.71 arbres [34.72 ; 36.71], descriptif | 394 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 34.64 arbres [33.67 ; 35.61], descriptif | 394 parties |
+
+## tir-banc-v3-labo-mesure
+
+23 déc. 2026 · à rejouer · commit `1c5e027` · `labo.py banc --taille complet --etiquette labo-mesure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.88 arbres [17.26 ; 18.50], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 19.86 arbres [19.22 ; 20.50], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.59 arbres [20.86 ; 22.31], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.64 arbres [34.70 ; 36.59], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 34.92 arbres [33.96 ; 35.89], descriptif | 394 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 34.89 arbres [33.97 ; 35.82], descriptif | 394 parties |
+
+## tir-banc-v2-labo-mesure
+
+23 déc. 2026 · à rejouer · commit `b27d1e3` · `labo.py banc --taille complet --etiquette labo-mesure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.88 arbres [17.26 ; 18.50], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 19.86 arbres [19.22 ; 20.50], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.59 arbres [20.86 ; 22.31], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.64 arbres [34.70 ; 36.59], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 34.92 arbres [33.96 ; 35.89], descriptif | 394 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 34.89 arbres [33.97 ; 35.82], descriptif | 394 parties |
+
+## tir-banc-labo-mesure-avant-correction
+
+23 déc. 2026 · à rejouer · commit `175c3c3` · `labo.py banc --taille complet --etiquette labo-mesure-avant-correction`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.88 arbres [17.26 ; 18.50], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 19.86 arbres [19.22 ; 20.50], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.58 arbres [20.86 ; 22.31], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 25.18 arbres [24.39 ; 25.96], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 34.70 arbres [33.71 ; 35.69], descriptif | 394 parties |
+
+## tir-banc-avant-correction-2
+
+23 déc. 2026 · à rejouer · commit `c33c027` · `labo.py banc --taille complet --etiquette labo-mesure-avant-correction`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.88 arbres [17.26 ; 18.50], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 19.86 arbres [19.22 ; 20.50], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.58 arbres [20.86 ; 22.31], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 25.18 arbres [24.39 ; 25.96], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 34.70 arbres [33.71 ; 35.69], descriptif | 394 parties |
+
+## tir-banc-apres-recalage-b3
+
+23 déc. 2026 · à rejouer · commit `00de5f5` · `labo.py banc --taille complet --etiquette labo-mesure-b3-recale`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.88 arbres [17.26 ; 18.50], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 19.86 arbres [19.22 ; 20.50], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.58 arbres [20.86 ; 22.31], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.78 arbres [34.84 ; 36.73], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 34.69 arbres [33.70 ; 35.68], descriptif | 394 parties |
+
+## tir-banc-apres-b4-options
+
+23 déc. 2026 · à rejouer · commit `e5dd75a` · `labo.py banc --taille complet --etiquette labo-mesure-b4-options`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.88 arbres [17.26 ; 18.50], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 19.86 arbres [19.22 ; 20.50], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.59 arbres [20.86 ; 22.31], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.64 arbres [34.70 ; 36.59], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 34.84 arbres [33.86 ; 35.82], descriptif | 394 parties |
+
+## tir-apport-b4
+
+23 déc. 2026 · à rejouer · commit `4940eea` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --blocs 192 --budget-s 3000 --workers 4 --question Le poids de chaque Peuple tient-il avec le bot expert ?`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Équipe toute B4_EXPERT moins équipe toute B1_DEBUTANT | B4_EXPERT, B1_DEBUTANT | +13.42 arbres [+12.45 ; +14.39], établi | 192 blocs |
+| Apport du jeu des MAMMIFERES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +1.36 arbres [+0.98 ; +1.73], établi | 144 blocs |
+| Apport du jeu des REPTILES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +3.84 arbres [+3.43 ; +4.26], établi | 145 blocs |
+| Apport du jeu des OISEAUX (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +1.36 arbres [+0.94 ; +1.79], établi | 144 blocs |
+| Apport du jeu des HUMAINS (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +6.89 arbres [+6.31 ; +7.47], établi | 144 blocs |
+| Apport du jeu des ENTITES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +2.59 arbres [+2.19 ; +2.99], établi | 144 blocs |
+| Apport du jeu des INSECTES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +1.84 arbres [+1.49 ; +2.20], établi | 143 blocs |
+
+## tir-appariement-b4
+
+23 déc. 2026 · à rejouer · commit `a9f58e2` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot B4_SANS_APPARIEMENT --question Que rapporte la convention d'appariement au bot expert ? --seuil 1 --precision 0.3 --max-paires 3072 --budget-s 2400 --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Que rapporte la convention d'appariement au bot expert ? — B4_SANS_APPARIEMENT moins B4_EXPERT | B4_EXPERT, B4_SANS_APPARIEMENT | -2.46 arbres [-2.75 ; -2.17], établi | 1536 paires |

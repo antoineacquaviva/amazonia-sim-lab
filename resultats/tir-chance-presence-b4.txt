@@ -1,0 +1,10 @@
+Tir : labo.py chance --bots B4_EXPERT --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3000
+Part de la chance : 160 tables (3, 4, 5, 6 joueurs ; NORMAL, DIFFICILE) × 4 pioches × 4 lancers de dés × 1 répliques
+Jeu : v1.0-rc5 par défaut
+B4_EXPERT : 65.3 % de forêt en moyenne (32.35 arbres), fins anticipées 32.5 %
+- Chance, à table fixée : ±12.1 [11.6 ; 12.6] points de forêt d'une partie à l'autre, soit ±4.5 arbres à 3 joueurs, ±5.6 arbres à 4 joueurs, ±6.3 arbres à 5 joueurs, ±6.8 arbres à 6 joueurs
+- D'où elle vient : pioche 29 % [24 ; 34], dés 7 % [4 ; 10], rencontre des deux 64 % [59 ; 70] (bruit du bot compris, faute de répliques) ; si toute partie allait au Tour 7 : ±10.0 [9.6 ; 10.3] points
+- Entre tables : 3 j. 64.8 %, 4 j. 66.2 %, 5 j. 65.3 %, 6 j. 65.1 % ; NORMAL 70.9 %, DIFFICILE 59.8 % ; à taille et difficulté égales, les compositions s'écartent de ±5.8 [4.8 ; 6.9] points
+- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : MAMMIFERES -5.4 [-8.3 ; -2.2], REPTILES +3.5 [+0.3 ; +6.7], OISEAUX -4.5 [-7.4 ; -1.4], HUMAINS +9.3 [+7.0 ; +11.4], ENTITES +3.5 [+0.4 ; +6.8], INSECTES -6.6 [-9.4 ; -3.8]
+Traçabilité : commit 06b1010, PyPy 3.11.17, 2560 parties, 185.6 s
+Machine : PyPy 3.11.17, 4 cœurs, 186 s, code 0
