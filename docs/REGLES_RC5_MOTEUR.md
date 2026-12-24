@@ -216,7 +216,7 @@ Le nombre de tours (7) reste figé : la piste des Tactiques et celle des Rêves 
 
 ### Règle à l'essai : La Clairière aux Racines (24 déc. 2026)
 
-Proposée par l'auteur le 24 décembre 2026, à l'essai. Elle est **éteinte par défaut** : tant que `clairiere` vaut `false`, le jeu est celui des sections 1 à 4 et les parties témoins du moteur sont inchangées. Les quatre autres options la complètent et l'exigent.
+Proposée par l'auteur le 24 décembre 2026, à l'essai. Elle est **éteinte par défaut** : tant que `clairiere` vaut `false`, le jeu est celui des sections 1 à 4 et les parties témoins du moteur sont inchangées. Les quatre autres options la complètent et l'exigent. Ses mesures et les lectures du texte à confirmer sont dans [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
 
 | Option | Défaut | Effet |
 | --- | --- | --- |

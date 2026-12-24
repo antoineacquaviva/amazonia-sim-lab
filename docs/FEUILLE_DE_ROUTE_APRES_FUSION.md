@@ -1,6 +1,6 @@
 # Feuille de route
 
-La grande campagne est jouée : elle a rendu ses résultats le 24 décembre, et le registre, construit pendant qu’elle tournait, les a reçus sans rien rejouer. L’analyse de la campagne est terminée (24 décembre) : le gel est levé, les deux défauts d’instruments sont corrigés et le rapport « ce qui a bougé » est construit. La suite attend la règle que l’auteur choisira pour l’étape 6. L’entretien des bots avance à côté, et tout se rejoint à la première évolution du jeu.
+La grande campagne est jouée : elle a rendu ses résultats le 24 décembre, et le registre, construit pendant qu’elle tournait, les a reçus sans rien rejouer. L’analyse de la campagne est terminée (24 décembre) : le gel est levé, les deux défauts d’instruments sont corrigés et le rapport « ce qui a bougé » est construit. L’auteur a choisi la règle de l’étape 6, « La Clairière aux Racines » : elle est codée en option éteinte et mesurée ; la suite attend sa décision d’adoption et une contre-expertise des bots. L’entretien des bots avance à côté, et tout se rejoint à la première évolution du jeu.
 
 ```mermaid
 flowchart TD
@@ -15,7 +15,7 @@ flowchart TD
     G --> DF["Correction des deux défauts d'instruments<br/>faite le 24 déc."]
     E3 --> RL["Relecture par une autre IA<br/>puis fusion dans main"]
     E3 --> E4["4. Essais avec les trois IA"]
-    AN --> E6["6. Première évolution du jeu<br/>l'auteur choisit la règle parmi les propositions de l'analyse"]
+    AN --> E6["6. Première évolution du jeu<br/>La Clairière aux Racines : mesurée le 24 déc.,<br/>adoption à décider"]
     DF --> E6
     RL --> E6
     E4 --> E6
@@ -38,8 +38,8 @@ Les lettres renvoient aux exigences du [cahier des charges](CAHIER_DES_CHARGES_A
 | C1 à C4 : interface commune | Fait : six verbes, constats de vingt lignes au plus, code de rejeu vérifié d'un Python à l'autre |
 | C5 : accès des trois IA | À vérifier par les essais en conversation (étape 4) |
 | D1 à D4 : contrôle des bots, journal, angles morts | Fait : `labo.py controle`, `docs/CONTROLE_DES_BOTS.md`, `docs/JOURNAL_DES_BOTS.md`, `docs/ANGLES_MORTS_DES_BOTS.md` |
-| D5, D6 : deux familles, deux IA | Règles écrites ; à vérifier au premier recodage d'un bot |
-| E1 à E3 : changement de règle | Au premier changement de règle |
+| D5, D6 : deux familles, deux IA | Règles écrites. Pour la règle de l'étape 6, Claude a adapté les deux familles, sur décision de l'auteur : une contre-expertise par une autre IA est due avant l'adoption |
+| E1 à E3 : changement de règle | Reçues sur « La Clairière aux Racines » (branche `regle-clairiere`) : option éteinte et 649 parties témoins identiques (E1), jeu actuel toujours jouable (E2), règle, bots et instrument dans des commits séparés (E3) |
 | E4 : rapport « ce qui a bougé » | Fait : `labo.py bouge`. Vide entre `main` et la branche corrigée (41 mesures identiques) ; non vide entre avant et après la fusion, où les bots ont changé (3 écarts dépassent leur marge sur 403) |
 | Analyse de la campagne (étape 1 bis) | Terminée le 24 décembre. Rien n'a été modifié dans le dépôt, rien n'est entré au registre |
 
@@ -109,7 +109,9 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont corrigés dep
 
 - **Contenu :** la règle que l’auteur choisit parmi les propositions de l’analyse (étape 1 bis) suit la marche du guide, de l’option éteinte au rapport « ce qui a bougé ».
 - **Avant :** l’auteur a levé le gel, et les deux défauts d’instruments sont corrigés. C’est fait.
-- **Attend :** la règle que l’auteur choisit parmi les propositions de l’analyse.
+- **Règle choisie le 24 décembre :** « La Clairière aux Racines » (nouveau Cœur, nouveau Tapir, nouvelle Termitière-Cathédrale). Codée en cinq options éteintes par défaut sur la branche `regle-clairiere`.
+- **Mesurée le 24 décembre :** 15 tirs, 143 808 parties, deux familles de bots, avec et sans appariement. Dossier : [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
+- **Attend :** la décision de l’auteur (quatre lectures du texte à confirmer, puis adoption ou non) et la contre-expertise des bots par une autre IA.
 - **Outil prêt :** `labo.py bouge` donne le rapport « ce qui a bougé » ; la marche est dans le guide, sections 6 et 7.
 - **Fini quand** E1 à E4 sont reçues sur ce cas réel.
 - **Auteur :** choisit la règle, puis l’adopte ou non au vu de la mesure.
@@ -133,9 +135,9 @@ Le recodage des bots reste à répartir au premier changement de règle. L’exi
 | Changement de trajectoire | L’analyse de la campagne commence dès l’import, dans une conversation neuve, sans attendre la relecture, la fusion ni les essais. Avant, les questions de jeu ne s’ouvraient qu’après eux | Décidé le 24 décembre |
 | Gel | Moteur, bots et instruments intouchés jusqu’à ce que l’auteur dise que l’analyse est finie | Levé le 24 décembre : analyse terminée |
 | Nature de l’analyse | Mission de conception : propositions de règles et de tuiles demandées. Rien n’est modifié dans le dépôt, aucune conclusion n’entre au registre | Décidé le 24 décembre |
-| Règle de l’étape 6 | Choisie par l’auteur parmi les propositions de l’analyse | À décider après l’analyse |
+| Règle de l’étape 6 | « La Clairière aux Racines », avec ses arbitrages : pas de verrou avant le Tour 4, Sommeil du Patron inchangé, anciens pouvoirs du Tapir et de la Termitière supprimés | Choisie le 24 décembre ; adoption à décider au vu de la mesure |
 | Qui construit | Claude construit, les autres IA relisent | Décidé le 24 décembre |
 | Liberté des IA | Elles consultent et explorent sans demander, annoncent une confirmation, demandent l’accord pour un calcul long | Règle par défaut, à revoir après les essais |
-| Qui recode les bots | Deux IA différentes pour les deux familles | À décider au premier changement de règle |
+| Qui recode les bots | Pour la règle de l’étape 6 : Claude adapte les deux familles tout de suite, de façon générique ; contre-expertise externe avant l’adoption finale | Décidé le 24 décembre |
 
 Si tu joues de vraies parties d’ici le bilan, note pour chacune les Peuples dans l’ordre de la table, la difficulté, le tour de fin et les arbres sauvés. Le simulateur sait déjà les comparer à ses bots.
