@@ -1,0 +1,16 @@
+Tir : labo.py comparer --question 'Clairière aux Racines : le nouveau Tapir contre l'"'"'ancien, sous le nouveau Cœur' --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200
+Question : Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur
+Référence : {"clairiere": true}
+Variante  : {"clairiere": true, "tapir_clairiere": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : avec #07 (64 tables)
+- B4_EXPERT / fin anticipée sans bonus : -0.01 arbre(s), IC95 [-0.10 ; +0.09], réf. 32.13 | fins anticipées 26.56 % (-0.7) | 768 paires, 148.8 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 26.56 -> 25.91 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : +0.14 arbre(s), IC95 [-0.01 ; +0.28], réf. 34.28 | fins anticipées 47.92 % (+1.6) | 192 paires, 31.5 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 5.73 -> 6.25 %, Sommeil 42.19 -> 43.23 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée prioritaire : -0.01 arbre(s), IC95 [-0.12 ; +0.10], réf. 34.8 | fins anticipées 57.03 % (-0.5) | 384 paires, 59.1 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 5.47 -> 4.95 %, Sommeil 51.04 -> 51.04 %, les deux 0.52 -> 0.52 %
+- B3_ATTENTIF / fin anticipée sans bonus : +0.20 arbre(s), IC95 [+0.06 ; +0.34], réf. 32.88 | fins anticipées 34.51 % (+0.9) | 768 paires, 35.3 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 34.51 -> 35.42 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : +0.25 arbre(s), IC95 [+0.11 ; +0.38], réf. 32.81 | fins anticipées 35.29 % (+1.6) | 768 paires, 19.0 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.13 -> 0.52 %, Sommeil 35.16 -> 36.2 %, les deux 0.0 -> 0.13 %
+- B3_ATTENTIF / fin anticipée prioritaire : +0.24 arbre(s), IC95 [+0.11 ; +0.37], réf. 32.15 | fins anticipées 36.07 % (+2.3) | 768 paires, 14.7 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 4.69 -> 5.6 %, Sommeil 30.86 -> 31.9 %, les deux 0.52 -> 0.91 %
+Robustesse : ROBUSTE (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 058b0ed, PyPy 3.11.17, 7296 parties, 308.6 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines : le nouveau Tapir contre l'"'"'ancien, sous le nouveau Cœur' --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200 --workers 4 (commit 058b0ed)
+Machine : PyPy 3.11.17, 4 cœurs, 309 s, code 0

@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2391 mesures, 51 calculs. 631 à jour, 1760 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2397 mesures, 52 calculs. 631 à jour, 1766 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -247,6 +247,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.41 arbres [+0.23 ; +0.59], négligeable | 768 paires |
 | Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) | B3_ATTENTIF | +0.29 arbres [+0.10 ; +0.48], négligeable | 768 paires |
 | Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.01 arbres [-0.20 ; +0.18], négligeable | 768 paires |
+
+## tir-clairiere-nouveau-tapir
+
+24 déc. 2026 · à rejouer · commit `058b0ed` · `labo.py comparer --question Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) (objectif CONSERVATION_PURE) | B4_EXPERT | -0.01 arbres [-0.10 ; +0.09], négligeable | 768 paires |
+| Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) | B4_EXPERT | +0.14 arbres [-0.01 ; +0.28], négligeable | 192 paires |
+| Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.01 arbres [-0.12 ; +0.10], négligeable | 384 paires |
+| Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.20 arbres [+0.06 ; +0.34], négligeable | 768 paires |
+| Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) | B3_ATTENTIF | +0.25 arbres [+0.11 ; +0.38], négligeable | 768 paires |
+| Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.24 arbres [+0.11 ; +0.37], négligeable | 768 paires |
 
 ## tir-clairiere-coeur-sans-appariement
 
