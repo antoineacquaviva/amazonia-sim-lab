@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2429 mesures, 62 calculs. 631 à jour, 1798 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2435 mesures, 63 calculs. 631 à jour, 1804 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -252,6 +252,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) | B4_SANS_APPARIEMENT | -0.01 arbres [-0.05 ; +0.04], négligeable | 192 paires |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) | B3_SANS_APPARIEMENT | +0.12 arbres [+0.08 ; +0.16], négligeable | 1536 paires |
+
+## tir-clairiere2-coeur
+
+24 déc. 2026 · à rejouer · commit `81da090` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables --variante clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables — {"clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | +0.04 arbres [-0.01 ; +0.09], négligeable | 192 paires |
+| Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables — {"clairiere": true} moins jeu par défaut | B4_EXPERT | -0.06 arbres [-0.14 ; +0.02], négligeable | 1536 paires |
+| Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables — {"clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.13 arbres [+0.05 ; +0.22], négligeable | 1536 paires |
+| Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables — {"clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.25 arbres [+0.20 ; +0.30], négligeable | 768 paires |
+| Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables — {"clairiere": true} moins jeu par défaut | B3_ATTENTIF | +0.12 arbres [+0.07 ; +0.16], négligeable | 1536 paires |
+| Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables — {"clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.01 arbres [-0.03 ; +0.06], négligeable | 1536 paires |
 
 ## tir-clairiere2-bouquet-sans-appariement
 
