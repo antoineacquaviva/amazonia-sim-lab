@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-1834 mesures, 38 calculs. 114 à jour, 1720 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2351 mesures, 39 calculs. 631 à jour, 1720 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -189,6 +189,45 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Score au banc commun | B3_ATTENTIF | 35.37 arbres [34.46 ; 36.27], descriptif | 394 parties |
 | Score au banc commun | B4_EXPERT | 35.79 arbres [34.77 ; 36.82], descriptif | 394 parties |
 | Score au banc commun | B5_QUASI_OPTIMAL | 35.78 arbres [34.77 ; 36.79], descriptif | 394 parties |
+
+## pre-tir-full-9ece71d
+
+24 déc. 2026 · à jour · commit `9ece71d` · `labo.py pretir --taille full`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.95 arbres [17.34 ; 18.57], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 20.34 arbres [19.69 ; 20.99], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 21.97 arbres [21.25 ; 22.69], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.37 arbres [34.46 ; 36.27], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 35.79 arbres [34.77 ; 36.82], descriptif | 394 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 35.78 arbres [34.77 ; 36.79], descriptif | 394 parties |
+| Pouvoir de la tuile #01 Le Caïman noir | B3_ATTENTIF | +0.06 arbres [-0.04 ; +0.15], négligeable | 384 paires |
+| Pouvoir de la tuile #02 Le Jaguar | B3_ATTENTIF | +0.64 arbres [+0.23 ; +1.06], établi | 384 paires |
+| Pouvoir de la tuile #03 L'Atèle | B3_ATTENTIF | -0.04 arbres [-0.11 ; +0.02], négligeable | 384 paires |
+| Pouvoir de la tuile #04 La Harpie féroce | B3_ATTENTIF | +2.08 arbres [+1.64 ; +2.52], établi | 384 paires |
+| Pouvoir de la tuile #05 Le Toucan toco | B3_ATTENTIF | +0.07 arbres [-0.01 ; +0.15], négligeable | 384 paires |
+| Pouvoir de la tuile #06 L'Iguane vert | B3_ATTENTIF | +0.98 arbres [+0.60 ; +1.36], établi | 384 paires |
+| Pouvoir de la tuile #07 Le Tapir | B3_ATTENTIF | -0.45 arbres [-0.76 ; -0.15], négligeable | 384 paires |
+| Pouvoir de la tuile #08 Le Boto | B3_ATTENTIF | +0.60 arbres [+0.28 ; +0.93], négligeable | 384 paires |
+| Pouvoir de la tuile #09 L'Anaconda vert | B3_ATTENTIF | +0.03 arbres [-0.25 ; +0.30], négligeable | 384 paires |
+| Pouvoir de la tuile #10 La Matamata | B3_ATTENTIF | -0.04 arbres [-0.27 ; +0.18], négligeable | 384 paires |
+| Pouvoir de la tuile #11 L'Ara rouge | B3_ATTENTIF | +0.03 arbres [-0.13 ; +0.20], négligeable | 384 paires |
+| Pouvoir de la tuile #12 L'Ibijau | B3_ATTENTIF | -0.04 arbres [-0.24 ; +0.16], négligeable | 384 paires |
+| Pouvoir de la tuile #13 Le Tamanoir | B3_ATTENTIF | +0.14 arbres [+0.01 ; +0.27], négligeable | 384 paires |
+| Pouvoir de la tuile #14 Le Téju | B3_ATTENTIF | -0.01 arbres [-0.11 ; +0.10], négligeable | 384 paires |
+| Pouvoir de la tuile #15 Le Colibri | B3_ATTENTIF | -0.20 arbres [-0.30 ; -0.09], négligeable | 384 paires |
+| Pouvoir de la tuile #16 La Termitière-Cathédrale | B3_ATTENTIF | -1.24 arbres [-1.74 ; -0.74], établi | 384 paires |
+| Pouvoir de la tuile #17 Le Bivouac des Légionnaires | B3_ATTENTIF | +1.11 arbres [+0.67 ; +1.55], établi | 384 paires |
+| Pouvoir de la tuile #18 Le Guêpier des Hautes Cimes | B3_ATTENTIF | -0.39 arbres [-0.80 ; +0.02], négligeable | 384 paires |
+| Pouvoir de la tuile #19 La Ruche des Mélipones | B3_ATTENTIF | -0.53 arbres [-0.93 ; -0.13], négligeable | 384 paires |
+| Pouvoir de la tuile #20 Les Jardins des Coupe-Feuilles | B3_ATTENTIF | +0.40 arbres [-0.02 ; +0.83], négligeable | 384 paires |
+| Pouvoir de la tuile #21 Le Rêve de la Guerrière | B3_ATTENTIF | +0.70 arbres [+0.12 ; +1.28], établi | 384 paires |
+| Pouvoir de la tuile #22 Le Rêve de l'Activiste | B3_ATTENTIF | +1.32 arbres [+0.86 ; +1.77], établi | 384 paires |
+| Pouvoir de la tuile #23 Le Rêve de la Cheffe | B3_ATTENTIF | +1.84 arbres [+1.40 ; +2.28], établi | 384 paires |
+| Pouvoir de la tuile #24 Le Rêve du Chamane | B3_ATTENTIF | +0.00 arbres [-0.29 ; +0.29], négligeable | 384 paires |
+
+… et 487 autres mesures, dans `fiches/pre-tir-full-9ece71d.jsonl`.
 
 ## campagne-full-9ece71d
 
