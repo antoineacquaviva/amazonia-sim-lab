@@ -1,0 +1,15 @@
+Tir : labo.py comparer --question 'Clairière aux Racines, autres tirages (graine 2) : le bouquet complet contre le jeu de base' --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --graine 2 --precision 0.05 --max-paires 1536 --budget-s 7200
+Question : Clairière aux Racines, autres tirages (graine 2) : le bouquet complet contre le jeu de base
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée sans bonus : +0.00 arbre(s), IC95 [-0.07 ; +0.08], réf. 31.47 | fins anticipées 21.88 % (-0.6) | 1536 paires, 239.6 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.07 -> 0.0 %, Sommeil 21.81 -> 21.29 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : +0.07 arbre(s), IC95 [-0.02 ; +0.15], réf. 33.37 | fins anticipées 43.1 % (+1.2) | 1536 paires, 213.1 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 6.9 -> 8.33 %, Sommeil 35.87 -> 35.55 %, les deux 0.33 -> 0.39 %
+- B4_EXPERT / fin anticipée prioritaire : -0.03 arbre(s), IC95 [-0.13 ; +0.07], réf. 34.46 | fins anticipées 49.8 % (+2.5) | 1536 paires, 203.4 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 6.18 -> 9.64 %, Sommeil 43.03 -> 41.93 %, les deux 0.59 -> 0.72 %
+- B3_ATTENTIF / fin anticipée sans bonus : +0.52 arbre(s), IC95 [+0.43 ; +0.61], réf. 33.27 | fins anticipées 30.66 % (+0.3) | 1536 paires, 44.0 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.0 -> 0.0 %, Sommeil 30.66 -> 30.99 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : +0.32 arbre(s), IC95 [+0.22 ; +0.43], réf. 32.99 | fins anticipées 24.74 % (+1.6) | 1536 paires, 26.7 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.39 -> 1.37 %, Sommeil 24.28 -> 24.67 %, les deux 0.07 -> 0.26 %
+- B3_ATTENTIF / fin anticipée prioritaire : -0.02 arbre(s), IC95 [-0.13 ; +0.09], réf. 32.88 | fins anticipées 36.0 % (+1.2) | 1536 paires, 22.8 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 8.14 -> 9.64 %, Sommeil 27.41 -> 27.54 %, les deux 0.46 -> 0.0 %
+Robustesse : ROBUSTE (6 cellule(s), heuristique, recherche)
+Traçabilité : commit b935a2a, PyPy 3.11.17, 18432 parties, 749.8 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines, autres tirages (graine 2) : le bouquet complet contre le jeu de base' --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --graine 2 --precision 0.05 --max-paires 1536 --budget-s 7200 --workers 4 (commit b935a2a)
+Machine : PyPy 3.11.17, 4 cœurs, 750 s, code 0
