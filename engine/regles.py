@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Any
+
+from engine.assises import PEUPLE_MAMMIFERES
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.state import (
     OUTCOME_DECOMPTE_FINAL,
@@ -10,6 +14,7 @@ from engine.state import (
     OUTCOME_TRIOMPHE_SOMMEIL,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    GameConfig,
     GameResult,
     GameState,
     RayonState,
@@ -46,6 +51,35 @@ def compute_advance_dest(ray: RayonState, from_rang: int, steps: int) -> int:
 def compute_recul_dest(ray: RayonState, from_rang: int) -> int:
     nxt = next_wooded_toward_border(ray, from_rang)
     return from_rang if nxt is None else nxt
+
+
+def sieges_veillant_d_office(config: GameConfig, tuiles: Iterable[Any]) -> frozenset[int]:
+    """Joueurs comptés parmi ceux qui veillent dès qu'un vrai pion veille (information publique).
+
+    Aujourd'hui : les Mammifères, tant que le nouveau Tapir est Actif. `tuiles` : états ou
+    observations de tuiles (il suffit de `tile_id` et `status`).
+    """
+    if not config.tapir_clairiere or config.is_tile_neutralized("#07"):
+        return frozenset()
+    seat = config.seat_of(PEUPLE_MAMMIFERES)
+    if seat is None or not any(t.tile_id == "#07" and t.status == STATUS_ACTIF for t in tuiles):
+        return frozenset()
+    return frozenset({seat})
+
+
+def marge_acquise_de_l_eveil(config: GameConfig, tuiles: Iterable[Any]) -> int | None:
+    """Clairière aux Racines : nombre de Gardiens et de Nids Enracinés, à comparer aux Percées.
+
+    None quand la marge de l'Éveil se compte en pions Veilleurs (jeu de base, témoin « Clairière pure »).
+    """
+    if not config.clairiere or config.eveil_marge_veilleurs:
+        return None
+    return sum(
+        1
+        for t in tuiles
+        if t.status == STATUS_EN_REPOUSSE
+        and CATALOG_30_TILES[t.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+    )
 
 
 def check_triomphe_outcome(state: GameState) -> str | None:

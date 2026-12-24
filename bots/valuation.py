@@ -90,7 +90,13 @@ def evaluate_state(
     )
 
     triomphe_now: str | None = None
-    if not cfg.disable_triomphe and post_combat and state.triomphe_snapshot is None:
+    if (
+        not cfg.disable_triomphe
+        and post_combat
+        and state.triomphe_snapshot is None
+        # Clairière aux Racines : le Bilan est prononcé par le moteur dans l'Assaut, pas ici
+        and not cfg.clairiere
+    ):
         triomphe_now = check_triomphe_outcome(state)
 
     # Fin de Tour 7 après combat : valeur exacte de fin de partie (ressources futures = 0)

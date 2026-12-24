@@ -66,3 +66,10 @@ Les règles pour recoder un bot sont dans le [guide méthodologique](GUIDE_METHO
 - **Idée :** le bot expert n'examinait que 8 options au plus et triait ses poses sur un seul tirage.
 - **Résultat :** au banc de la fusion, B4 −0,1 arbre (de −0,6 à +0,5), non établi ; B5 −1,1 (de −1,6 à −0,7).
 - **Décision :** écarté à la fusion : la version d'origine des bots à recherche est gardée.
+
+### 9. Tous les bots : lire la Veillée dans la règle en vigueur (24 déc. 2026)
+
+- **Idée :** pour jouer la règle à l'essai « La Clairière aux Racines », les deux familles ne comptent plus elles-mêmes les joueurs à réunir ni la marge de l'Éveil : elles le demandent au moteur (`bots/veille.py`). Aucun identifiant de carte, aucune information cachée, aucune convention nouvelle.
+- **Ce qui change sous la règle à l'essai :** un joueur qui veille d'office garde son pion ; la marge est celle des Gardiens et Nids Enracinés ; les volontaires en surnombre se retirent dans l'ordre universel ; enraciner pendant l'Accalmie ne finit plus la partie, puisque le Bilan a déjà eu lieu. Une fin anticipée se juge comme dans le jeu de base.
+- **Ligne de base :** sur le jeu de base, les 649 parties témoins sont identiques, les 58 parties « bots » comprises. Les bots y jouent donc comme avant : tout écart mesuré ensuite vient de la règle.
+- **Décision :** gardé pour mesurer la règle. Rien n'a été ajouté pour pousser les bots vers l'Éveil : chasser une fin anticipée coûte cher au jeu de base (bot « sprinteur » : −7,95 points de forêt).
