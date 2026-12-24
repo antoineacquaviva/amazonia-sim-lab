@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2413 mesures, 56 calculs. 631 à jour, 1782 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2415 mesures, 57 calculs. 631 à jour, 1784 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -203,6 +203,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) | B4_SANS_APPARIEMENT | -0.01 arbres [-0.05 ; +0.04], négligeable | 192 paires |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) | B3_SANS_APPARIEMENT | +0.12 arbres [+0.08 ; +0.16], négligeable | 1536 paires |
+
+## tir-clairiere2-bouquet-sans-appariement
+
+24 déc. 2026 · à rejouer · commit `9dccc9d` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +0.03 arbres [-0.01 ; +0.08], négligeable | 96 paires |
+| Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B3_SANS_APPARIEMENT | +0.20 arbres [+0.10 ; +0.30], négligeable | 1536 paires |
 
 ## tir-clairiere-termitiere-sans-appariement
 
