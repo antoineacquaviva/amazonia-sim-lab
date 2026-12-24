@@ -1,7 +1,7 @@
 # État d'avancement — `amazonia-sim-lab`
 
-- **Statut courant :** `V1_0_RC5_PRET_POUR_TIR_VM`
-- **Date :** 23 décembre 2026
+- **Statut courant :** `V1_0_RC5_FUSIONNE_PRET_POUR_CAMPAGNE`
+- **Date :** 24 décembre 2026
 - **Branche :** `main`
 
 ## Jalons actifs
@@ -10,16 +10,34 @@
    - Source unique canonique : `contracts/tiles_v1_0_rc1.json` (30 tuiles, 15 frontières, 197 cercles / 394 départs).
    - Duo de construction (`build_wave2_only=True`, `build_end_of_turn=True`), ordre automatique croissant (`auto_order_same_player=True`), enracinement automatique de fin de Tour 7 à 0 pause BGA.
    - Fins anticipées actives (`disable_triomphe=False`, `continue_after_triomphe=True`) : *Veillée des Racines* à cartouche unique (`repousse_epuisee`, hors Mini-Tuile du Tapir) et *Sommeil du Patron* sur case claire, avec Décompte final avec Repousse.
+   - Six curseurs numériques de `GameConfig` (piste et paramètres des Tactiques, barème de Repousse, dotations de départ) et `wave1_tile_allowed` (décision 15), stepper 5A, `PlayerObservation.wave2_rights`, `preplan_wave2`, `early_oiseaux_die`, compteur `tambour_placed`.
 3. **Panel de bots étanches & Campagne S3-S4-S5 :**
-   - Profils canoniques `B0..B5`, bornes `C1`/`H1` et styles `STYLE_*` (zéro identifiant `#\d\d` dans `bots/`, invariance chirale et rotationnelle stricte).
-   - Orchestrateur déterministe multi-workers `campaigns/runner_s5.py` et sondes `P1..P6`.
+   - Profils canoniques `B0_UNIFORME`, `B1_DEBUTANT`, `B2_FAMILIAL`, `B3_PRUDENT`, `B3_ATTENTIF` (recalé), `B4_EXPERT`, `B5_QUASI_OPTIMAL`, témoins `B3_SANS_APPARIEMENT` / `B4_SANS_APPARIEMENT`, bornes `C1`/`H1` et styles `STYLE_*` (zéro identifiant `#\d\d` dans `bots/`, invariance chirale et rotationnelle stricte, zéro cache `_tile_probe_cache` partagé).
+   - Orchestrateur déterministe multi-workers `campaigns/runner_s5.py` (22 profils en agile/full, 17 contrastes appariés, sondes `P1..P6`).
 4. **Passe de mise au propre pré-tir `v1.0-rc5` :**
-   - Suppression intégrale des reliquats Studio V9, anciens contrats V9 (`tiles_candidates_v9.json`, `catalog_scelle_v9.json`), scripts et rapports/digests obsolètes sous `data/` (Temps 4bis, V9, `rc1` à `rc4`).
-   - Élagage du code mort, des alias de bots hérités et des drapeaux de sondes obsolètes dans `engine/`, `bots/`, `campaigns/`, `tests/` et `verify_lot.py`.
-   - Réalignement de `Dockerfile.worker`, `repomix.config.json`, `.github/scripts/build_ai_context.sh` et de la documentation racine.
-   - Unification multi-agents : source unique `AGENTS.md` (remplace `AI_GUIDE.md`), relais minimaux `CLAUDE.md` / `GEMINI.md` (`@AGENTS.md`) et garde anti-API-LLM multi-fournisseurs dans `verify_lot.py`.
+   - Suppression intégrale des reliquats Studio V9, anciens contrats V9, scripts et rapports/digests obsolètes sous `data/`.
+   - Unification multi-agents : source unique `AGENTS.md`, relais minimaux `CLAUDE.md` / `GEMINI.md` (`@AGENTS.md`) et garde anti-API-LLM multi-fournisseurs dans `verify_lot.py`.
+5. **Labo de mesure & outils fusionnés (lots 1 à 4 + recherche RC5) :**
+   - Fiches `docs/REGLES_RC5_MOTEUR.md` et `docs/REFERENCE_RC5.md`.
+   - **649 parties témoins** (`tests/temoins_rc5.json` : 591 `moteur` + 58 `bots`).
+   - **Interface IA unifiée (`scripts/labo.py`)** à deux échelles : loupe rejouable/cachée (`etude` / `rejouer`, alias de `--study` / `--replay`) et balance statistique (11 instruments : `comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`, `enjeux`, `usages`, `causes`, plus `pretir`).
+   - **Tir à la demande GitHub Actions (PyPy 3.11) :** `scripts/tir.py` + `.github/workflows/tir.yml` et CI `.github/workflows/portique.yml`.
+   - **Banc commun V4 :** `scripts/banc.py` (`docs/BANC_COMMUN.md`) et archives de référence des deux branches sources sous `data/digests/`.
+   - **Pré-tir & validateur :** `scripts/pre_tir.py` et `scripts/valider_pretir.py`.
+6. **Rapport de fusion & validation finale :** `docs/RAPPORT_FUSION_RC5.md` et `data/digests/banc_fusion_rc5.json` (branches sources `feat/simulation-research` et `labo-mesure` ainsi que la PR #1 brouillon préservées intactes).
 
-## Commande de tir sur `amazonia-vm` (PyPy 3.11)
+## Commandes usuelles
 ```bash
+# Loupe rapide (locale, avec cache et jeton de rejeu)
+uv run python scripts/labo.py etude confirmation --pairs 4
+
+# Balance rapide (locale, budget plafonné à 180 s)
+uv run python scripts/labo.py comparer --variante forbid_infiltrer=true --question "L'Infiltration sert-elle ?"
+
+# Tir à la demande (GitHub Actions sous PyPy 3.11)
+uv run python scripts/tir.py demander NOM -- <commande du labo>
+uv run python scripts/tir.py lire NOM
+
+# Campagne sur amazonia-vm (PyPy 3.11)
 git pull --ff-only origin main && ./scripts/run_campagne_v1_0_rc1_vm.sh --agile --workers 8
 ```

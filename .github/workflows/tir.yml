@@ -1,0 +1,69 @@
+name: Tir à la demande
+
+# Joue une commande du labo sous PyPy, pour les mesures trop longues pour une session locale.
+# Déclenchement : pousser une branche tir/NOM qui porte tirs/demande.json
+# (scripts/tir.py demander NOM -- ...), ou lancer ce workflow à la main avec une commande.
+
+on:
+  push:
+    branches:
+      - "tir/**"
+  workflow_dispatch:
+    inputs:
+      commande:
+        description: "Arguments de scripts/labo.py, par exemple : examen --bots B4_EXPERT --budget-s 3000"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tir-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tir:
+    name: Tir du labo sous PyPy 3.11
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PyPy
+        uses: actions/setup-python@v5
+        with:
+          python-version: "pypy3.11"
+
+      - name: Tir
+        env:
+          TIR_COMMANDE: ${{ inputs.commande }}
+        run: python scripts/tir.py executer
+
+      - name: Constat dans le résumé du job
+        if: always()
+        run: |
+          if [ -f tirs/resultat.txt ]; then
+            { echo '```'; cat tirs/resultat.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Conserver le résultat complet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultat-du-tir
+          path: tirs/resultat.*
+          if-no-files-found: ignore
+
+      - name: Verser le résultat sur la branche du tir
+        if: always() && github.event_name == 'push'
+        run: |
+          if [ -f tirs/resultat.txt ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f tirs/resultat.txt
+            if [ -f tirs/resultat.json ]; then git add -f tirs/resultat.json; fi
+            git commit -m "tir: résultat de ${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
