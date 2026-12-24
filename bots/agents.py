@@ -997,7 +997,7 @@ class HeuristicParameterizedAgent:
                         elif obs.config.build_wave2_only:
                             score += 4.5
                 if self.sprint_mode and not obs.config.disable_triomphe:
-                    quorum_sp = obs.config.n_players // 2 + 1
+                    quorum_sp = lire_la_veillee(obs.config, obs.tiles).joueurs_a_reunir()
                     sanc_sp = sum(
                         1
                         for tv in obs.tiles
@@ -1654,7 +1654,7 @@ class HeuristicParameterizedAgent:
                     # En Tour 7, seul le gain réel de conversion compte (evaluate_state exact)
                     pass
                 elif self.sprint_mode and not obs.config.disable_triomphe:
-                    quorum_sp = obs.config.n_players // 2 + 1
+                    quorum_sp = lire_la_veillee(obs.config, obs.tiles).joueurs_a_reunir()
                     sanc_sp = sum(
                         1
                         for tv in obs.tiles

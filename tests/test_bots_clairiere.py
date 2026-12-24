@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from bots import ObjectiveMode, make_agent
+from bots.valuation import DEFAULT_WEIGHTS, evaluate_state
 from bots.veille import lire_la_veillee
 from engine import (
     OUTCOME_TRIOMPHE_EVEIL,
@@ -19,6 +20,7 @@ from engine import (
     GameScenario,
     GameState,
     play_game,
+    run_step4b_assaut,
 )
 
 MRO = ("M", "R", "O")  # quorum : 2 joueurs
@@ -97,3 +99,49 @@ def test_les_deux_familles_savent_declencher_l_eveil_sous_la_regle(
         )
         assert resultat.outcome == OUTCOME_TRIOMPHE_EVEIL and resultat.tour_fin <= 6
         assert st.veillee_formee()
+
+
+def test_une_fin_anticipee_simulee_se_juge_comme_dans_le_jeu_de_base() -> None:
+    """Garde-fou de la mesure : même barème sous les deux règles, sinon l'écart mesuré vient du bot.
+
+    Trouvé le 24 déc. 2026 : la première adaptation jugeait une fin anticipée simulée comme une
+    position ordinaire sous la Clairière. Les bots n'évitaient plus le Sommeil du Patron (+5 points
+    de parties finies par cette voie), et cet écart passait pour un effet de la règle.
+    """
+
+    def apres_l_assaut(clairiere: bool = False) -> GameState:
+        st = GameState(GameConfig(peuples=MRO, continue_after_triomphe=True, clairiere=clairiere))
+        for tid, seat in (("#01", 0), ("#05", 1)):  # deux Veilleurs sur trois joueurs, aucune Percée
+            st.tiles[tid].status = STATUS_EN_REPOUSSE
+            st.tiles[tid].occupants = [seat]
+            st.hands[seat] -= 1
+        run_step4b_assaut(st)
+        st.etape = "5A_ACCALMIE"
+        return st
+
+    base, clairiere = apres_l_assaut(), apres_l_assaut(clairiere=True)
+    assert base.triomphe_snapshot is None  # jeu de base : le Bilan attend la fin de l'Accalmie
+    arret = clairiere.triomphe_snapshot  # Clairière : le Bilan vient de prononcer l'Éveil
+    assert arret is not None and arret.outcome == OUTCOME_TRIOMPHE_EVEIL
+
+    for objectif in (ObjectiveMode.EQUILIBRE, ObjectiveMode.TRIOMPHE_PRIORITAIRE, ObjectiveMode.SEUIL):
+        prime_base = evaluate_state(base, objectif) - base.total_arbres()
+        prime_clairiere = evaluate_state(clairiere, objectif) - arret.score_final
+        assert prime_base == pytest.approx(prime_clairiere) and prime_base > 0.0
+
+    # Le bot qui ne regarde que le score du Tour 7 ignore la fin anticipée sous les deux règles
+    pur = ObjectiveMode.CONSERVATION_PURE
+    assert evaluate_state(base, pur) == pytest.approx(evaluate_state(clairiere, pur))
+    # Les simulations longues jugent la position, pas l'arrêt : c'est ce que demande ce réglage
+    sans_arret = clairiere.clone()
+    sans_arret.triomphe_snapshot = None
+    position = evaluate_state(clairiere, ObjectiveMode.EQUILIBRE, compter_la_fin=False)
+    assert position == pytest.approx(evaluate_state(sans_arret, ObjectiveMode.EQUILIBRE))
+    assert position != pytest.approx(evaluate_state(clairiere, ObjectiveMode.EQUILIBRE))
+    assert DEFAULT_WEIGHTS.triomphe_bonus_base > 0.0
+    # Un décompte d'un tour passé ne se recompte pas
+    clairiere.tour += 1
+    sans_arret.tour += 1
+    assert evaluate_state(clairiere, ObjectiveMode.EQUILIBRE) == pytest.approx(
+        evaluate_state(sans_arret, ObjectiveMode.EQUILIBRE)
+    )

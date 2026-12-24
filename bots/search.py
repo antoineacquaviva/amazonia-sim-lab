@@ -347,6 +347,16 @@ class SearchReferenceAgent:
     def _eval(self, state: GameState) -> float:
         return evaluate_state(state, self.objective, self.weights, self.target_ratio)
 
+    def _eval_apres_bilan(self, state: GameState) -> float:
+        """Valeur au bout d'un tour simulé : une fin anticipée déjà prononcée ne s'y recompte pas.
+
+        Dans le jeu de base, ces simulations passent le Bilan avant d'évaluer : leur valeur est
+        celle de la position. Sous la règle de la Clairière, on le demande explicitement.
+        """
+        return evaluate_state(
+            state, self.objective, self.weights, self.target_ratio, compter_la_fin=False
+        )
+
     def _fast_rollout_concertation_and_5a(self, sim: GameState) -> float:
         """Exécute 3 -> 4.A -> 4.B -> 5.A rapide sur un clone _fast_sim sans créer d'observations 5.A."""
         cfg = sim.config
@@ -381,9 +391,8 @@ class SearchReferenceAgent:
         sim.paravents_ouverts = True
         if cfg.clairiere and (sim.result is not None or all(sim.col_sombre)):
             # Clairière aux Racines : le Bilan a eu lieu dans l'Assaut. Partie finie ou Tour 7 :
-            # le chantier s'arrête là, il n'y a pas d'Accalmie à simuler. La position se juge
-            # comme dans le jeu de base après une fin anticipée.
-            return self._eval(sim)
+            # le chantier s'arrête là, il n'y a pas d'Accalmie à simuler.
+            return self._eval_apres_bilan(sim)
         quorum = lire_la_veillee(
             cfg, [sim.tiles[tid_v] for tid_v in cfg.active_tiles]
         ).joueurs_a_reunir()
@@ -455,7 +464,7 @@ class SearchReferenceAgent:
                         cur_syms += sym_n
                     break
         if finish_accalmie(sim) is not None:
-            return self._eval(sim)
+            return self._eval_apres_bilan(sim)
         if (
             cfg.build_end_of_turn
             and not all(sim.col_sombre)
@@ -466,7 +475,7 @@ class SearchReferenceAgent:
             )
         ):
             run_step5b_end_of_turn_constructions(sim, self._partner)
-        return self._eval(sim)
+        return self._eval_apres_bilan(sim)
 
     def _fast_partner_oiseaux_die(
         self,
