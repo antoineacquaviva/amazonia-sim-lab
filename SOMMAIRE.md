@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2509 mesures, 80 calculs. 631 à jour, 1878 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2515 mesures, 81 calculs. 631 à jour, 1884 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -300,6 +300,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +0.03 arbres [-0.01 ; +0.08], négligeable | 96 paires |
 | Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B3_SANS_APPARIEMENT | +0.23 arbres [+0.13 ; +0.32], négligeable | 1536 paires |
+
+## tir-clairiere3-bouquet
+
+24 déc. 2026 · à rejouer · commit `63000bd` · `labo.py comparer --question Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | +0.06 arbres [-0.01 ; +0.14], négligeable | 1536 paires |
+| Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B4_EXPERT | +0.06 arbres [-0.03 ; +0.14], négligeable | 1536 paires |
+| Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.11 arbres [-0.01 ; +0.23], négligeable | 1536 paires |
+| Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.46 arbres [+0.36 ; +0.55], négligeable | 1536 paires |
+| Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B3_ATTENTIF | +0.29 arbres [+0.19 ; +0.39], négligeable | 1536 paires |
+| Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.07 arbres [-0.03 ; +0.18], négligeable | 1536 paires |
 
 ## tir-clairiere2-termitiere-sans-appariement
 
