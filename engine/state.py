@@ -170,6 +170,15 @@ class GameConfig:
     dotation_pieges_poses: int = 1
     dotation_anneaux_poses: int = 1
     dotation_insectes_poses: int = 1
+    # Règle à l'essai « La Clairière aux Racines » (éteinte par défaut : le jeu reste v1.0-rc5)
+    clairiere: bool = False
+    # Témoin : nombre de cases Tactique sombres exigé pour veiller et pour le Bilan (0 = dès le Tour 1)
+    clairiere_cases_sombres_min: int = 0
+    # Témoin : marge de l'Éveil comptée en pions Veilleurs, et non en Gardiens et Nids Enracinés
+    eveil_marge_veilleurs: bool = False
+    # Nouveaux pouvoirs de deux tuiles, à l'essai avec la Clairière
+    tapir_clairiere: bool = False
+    termitiere_clairiere: bool = False
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -203,6 +212,17 @@ class GameConfig:
         if not (3 <= len(norm) <= 6) or len(set(norm)) != len(norm):
             raise ValueError(
                 f"Attendu 3 à 6 Peuples distincts, reçu {self.peuples!r}"
+            )
+        if not self.clairiere and (
+            self.clairiere_cases_sombres_min
+            or self.eveil_marge_veilleurs
+            or self.tapir_clairiere
+            or self.termitiere_clairiere
+        ):
+            raise ValueError("Ces options complètent la règle de la Clairière : clairiere=true d'abord")
+        if not (0 <= self.clairiere_cases_sombres_min <= 5):
+            raise ValueError(
+                f"clairiere_cases_sombres_min invalide : {self.clairiere_cases_sombres_min!r}"
             )
         if self.difficulty not in DIFFICULTIES:
             raise ValueError(
@@ -1041,6 +1061,8 @@ class GameState:
         if ts.status == STATUS_EN_REPOUSSE:
             if td.famille == FAMILLE_REVE or ts.repousse_epuisee:
                 return 0
+            if self.config.clairiere and not self.clairiere_ouverte():
+                return 0
             return max(0, 1 - len(ts.occupants))
         if ts.status == STATUS_A_CONSTRUIRE:
             cap = 2
@@ -1056,6 +1078,9 @@ class GameState:
                 return 0
             if ts.lent_mini_to_seat is not None:
                 return 0
+            if tile_id == "#07" and self.config.tapir_clairiere:
+                # Nouveau Tapir : effet continu, aucune place de Défenseur tant qu'il est Actif
+                return 0
             if tile_id == "#10" and ts.matamata_pos is not None:
                 return 0
             if tile_id == "#09" and ts.anaconda_captive_piece is not None:
@@ -1063,6 +1088,36 @@ class GameState:
             cap = 2
         used = len(ts.occupants) + (1 if ts.tambour else 0)
         return max(0, cap - used)
+
+    def clairiere_ouverte(self) -> bool:
+        """La Clairière accueille des Veilleurs tant qu'il reste une case Tactique claire (et, pour le
+        témoin, dès que assez de cases sont sombres)."""
+        sombres = sum(1 for c in self.col_sombre if c)
+        return sombres < len(self.col_sombre) and sombres >= self.config.clairiere_cases_sombres_min
+
+    def veilleurs(self) -> list[int]:
+        """Sièges des pions qui veillent, un par pion (sur une Mini-Tuile Enracinée)."""
+        return [
+            s
+            for tid in self.config.active_tiles
+            if self.tiles[tid].status == STATUS_EN_REPOUSSE
+            and CATALOG_30_TILES[tid].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            for s in self.tiles[tid].occupants
+        ]
+
+    def joueurs_qui_veillent(self) -> set[int]:
+        """Joueurs comptés dans la Veillée : ceux qui ont un Veilleur, et les Mammifères quand le
+        nouveau Tapir est Actif et qu'un vrai pion veille déjà."""
+        joueurs = set(self.veilleurs())
+        if joueurs and self.config.tapir_clairiere and self.is_tile_power_active("#07"):
+            mammiferes = self.config.seat_of(PEUPLE_MAMMIFERES)
+            if mammiferes is not None:
+                joueurs.add(mammiferes)
+        return joueurs
+
+    def veillee_formee(self) -> bool:
+        """Plus de la moitié des joueurs veillent."""
+        return len(self.joueurs_qui_veillent()) > self.config.n_players // 2
 
     def is_tile_eligible_for_defender(self, tile_id: str) -> bool:
         return self.tile_free_places(tile_id) >= 1

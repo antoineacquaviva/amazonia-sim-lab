@@ -74,6 +74,11 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "dotation_pieges_poses": "Pièges posés au départ Reptiles",
     "dotation_anneaux_poses": "Anneaux posés au départ Entités",
     "dotation_insectes_poses": "Insectes posés au départ",
+    "clairiere": "Clairière aux Racines Veillée Éveil de la Forêt Bilan Dernier Enracinement",
+    "clairiere_cases_sombres_min": "Clairière ouverte à partir de cases sombres",
+    "eveil_marge_veilleurs": "Éveil marge comptée en Veilleurs Clairière pure",
+    "tapir_clairiere": "nouveau Tapir Mammifères veillent",
+    "termitiere_clairiere": "nouvelle Termitière-Cathédrale s'enracine à deux Insectes",
 }
 
 

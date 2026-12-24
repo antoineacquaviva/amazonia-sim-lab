@@ -466,6 +466,14 @@ def wave1_tile_allowed(state: GameState, tid: str, on_frontier: bool) -> bool:
     td = CATALOG_30_TILES[tid]
     if td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF:
         return True
+    if (
+        state.config.clairiere
+        and ts.status == STATUS_EN_REPOUSSE
+        and not ts.repousse_epuisee
+        and td.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+    ):
+        # La Clairière aux Racines : ses places sont communes, dès la 1re vague
+        return True
     return on_frontier and (
         (not state.config.build_wave2_only and ts.status == STATUS_A_CONSTRUIRE)
         or (td.is_voluntary_gardien and ts.status == STATUS_ACTIF)
@@ -531,9 +539,21 @@ def list_legal_wave_actions(
                 ):
                     actions.append(("TUILE", tid, True))
 
+    if cfg.clairiere and seat in state.veilleurs():
+        # La Clairière aux Racines : au plus un Veilleur par joueur et par tour
+        actions = [a for a in actions if not (a[0] == "TUILE" and _est_place_de_clairiere(state, str(a[1])))]
+
     if not actions:
         return (("PASSER",),)
     return tuple(actions)
+
+
+def _est_place_de_clairiere(state: GameState, tile_id: str) -> bool:
+    """Mini-Tuile de Gardien ou de Nid Enracinée : une place de Veilleur."""
+    return state.tiles[tile_id].status == STATUS_EN_REPOUSSE and CATALOG_30_TILES[tile_id].famille in (
+        FAMILLE_GARDIEN,
+        FAMILLE_NID,
+    )
 
 
 def _tile_priority_key(state: GameState, tile_id: str, seat: int) -> tuple[int, int]:
@@ -614,18 +634,24 @@ def resolve_wave_simultaneous(
 
     track_m = not state._fast_sim and state.config.track_metrics
     w_idx = 0 if wave == 1 else 1
-    for tid in sorted(by_tile.keys()):
+    clairiere = _repartir_la_clairiere(state, by_tile) if state.config.clairiere else {}
+    for tid in sorted({*by_tile, *clairiere}):
         ts = state.tiles[tid]
         free = state.tile_free_places(tid)
-        cands = sorted(
-            by_tile[tid],
-            key=lambda item: (
-                *_tile_priority_key(state, tid, item[0]),
-                1 if item[2] else 0,
-            ),
-        )
-        winners = cands[:free]
-        losers = cands[free:]
+        if tid in clairiere:
+            # Place de la Clairière : gagnants et perdants sont déjà désignés pour toute la table
+            winners, losers = clairiere[tid]
+            cands = [*winners, *losers]
+        else:
+            cands = sorted(
+                by_tile[tid],
+                key=lambda item: (
+                    *_tile_priority_key(state, tid, item[0]),
+                    1 if item[2] else 0,
+                ),
+            )
+            winners = cands[:free]
+            losers = cands[free:]
         if track_m:
             if len(cands) > free:
                 state.metrics.wave_tile_collisions[w_idx] += 1
@@ -680,6 +706,141 @@ def resolve_wave_simultaneous(
                 ray_l.parcel(ab_pos).defenseurs.append(ls)
                 state.inc_clause("repli_abatteuse")
                 state.add_phys_op(1, 1)
+
+
+def _repartir_la_clairiere(
+    state: GameState, by_tile: dict[str, list[tuple[int, bool, bool]]]
+) -> dict[str, tuple[list[tuple[int, bool, bool]], list[tuple[int, bool, bool]]]]:
+    """La Clairière aux Racines : les places de Veilleur sont communes.
+
+    Tous les volontaires de la vague forment une seule file, dans l'ordre universel des Peuples.
+    Chacun prend la Mini-Tuile qu'il visait si elle est encore libre, sinon la première libre.
+    Ceux qui restent sans place sont repliés devant leur Abatteuse, comme tout pion en surnombre.
+    Un joueur n'a jamais deux Veilleurs dans le même tour.
+
+    Rend, pour chaque Mini-Tuile concernée, ses gagnants et ses perdants.
+    """
+    cfg = state.config
+    visees = sorted(tid for tid in by_tile if _est_place_de_clairiere(state, tid))
+    if not visees:
+        return {}
+    file_d_attente = sorted(
+        ((item, tid) for tid in visees for item in by_tile[tid]),
+        key=lambda paire: (UNIVERSAL_RANK[cfg.peuples[paire[0][0]]], 1 if paire[0][2] else 0, paire[1]),
+    )
+    libres = [
+        tid
+        for tid in cfg.active_tiles
+        if _est_place_de_clairiere(state, tid) and state.tile_free_places(tid) >= 1
+    ]
+    deja = set(state.veilleurs())
+    out: dict[str, tuple[list[tuple[int, bool, bool]], list[tuple[int, bool, bool]]]] = {
+        tid: ([], []) for tid in visees
+    }
+    for item, vise in file_d_attente:
+        seat = item[0]
+        if seat not in deja and libres:
+            tid = vise if vise in libres else libres[0]
+            libres.remove(tid)
+            deja.add(seat)
+            out.setdefault(tid, ([], []))[0].append(item)
+        else:
+            out[vise][1].append(item)
+    return out
+
+
+def _dernier_enracinement(state: GameState, *, une_tuile_par_gouverneur: bool) -> None:
+    """La Clairière aux Racines : Dernier Enracinement, juste avant le Décompte final.
+
+    Chaque Gouverneur enracine ses Gardiens et Nids encore Actifs tant qu'il a un Défenseur
+    éligible (sur la tuile, ou sur une parcelle boisée d'un rayon de sa frontière) et qu'il reste
+    des Souches non couvertes par un symbole de Repousse. Un pion ne sert qu'une fois ; ceux qui
+    ne peuvent servir qu'une tuile passent d'abord. Arrêt anticipé : une seule tuile par Gouverneur.
+    """
+    cfg = state.config
+    for seat in cfg.universal_seats:
+        peuple = cfg.peuples[seat]
+        faites = 0
+        while state.total_souches() > compute_final_scoring(state).symboles:
+            if une_tuile_par_gouverneur and faites >= 1:
+                break
+            # Pour chaque tuile encore Active de ce Gouverneur, les pions qui peuvent la servir
+            pions_par_tuile: dict[str, list[Action]] = {}
+            for tid in cfg.active_tiles:
+                td = CATALOG_30_TILES[tid]
+                ts = state.tiles[tid]
+                if td.gouverneur != peuple or td.famille == FAMILLE_REVE:
+                    continue
+                if ts.status != STATUS_ACTIF or ts.in_bag or ts.lent_mini_to_seat is not None:
+                    continue
+                pions: list[Action] = []
+                if seat in ts.occupants:
+                    pions.append(("ENRACINER", tid, "TUILE", 0, 0))
+                f0, f1 = cfg.tile_frontier_seats(tid)
+                for rs in sorted((f0, f1), key=lambda x: UNIVERSAL_RANK[cfg.peuples[x]]):
+                    for parc in state.rayons[rs].parcelles:
+                        if not (parc.est_boisee and seat in parc.defenseurs):
+                            continue
+                        mini_ici = sum(
+                            1
+                            for t in state.tiles.values()
+                            if t.status == STATUS_ACTIF
+                            and t.lent_mini_to_seat == seat
+                            and not t.lent_mini_in_hand
+                            and t.lent_mini_loc == ("FORET", rs, parc.rang)
+                        )
+                        if parc.defenseurs.count(seat) > mini_ici:
+                            pions.append(("ENRACINER", tid, "FORET", rs, parc.rang))
+                if pions:
+                    pions_par_tuile[tid] = pions
+            if not pions_par_tuile:
+                break
+            # Combien de tuiles chaque pion peut-il servir ? Un pion posé sur une tuile n'en sert qu'une.
+            portee: dict[tuple[Any, ...], int] = {}
+            for pions in pions_par_tuile.values():
+                for act in pions:
+                    lieu = (act[1],) if act[2] == "TUILE" else (act[2], act[3], act[4])
+                    portee[lieu] = portee.get(lieu, 0) + 1
+
+            def cle(act: Action, portee: dict[tuple[Any, ...], int] = portee) -> tuple[int, int]:
+                lieu = (act[1],) if act[2] == "TUILE" else (act[2], act[3], act[4])
+                return (portee[lieu], 0 if act[2] == "TUILE" else 1)
+
+            # La tuile qui rapporte le plus de symboles d'abord (un Nid avant un Gardien), puis par numéro
+            sym_g, _sym_r, sym_n = cfg.repousse_symbols
+            tid = min(
+                pions_par_tuile,
+                key=lambda t: (-(sym_n if CATALOG_30_TILES[t].famille == FAMILLE_NID else sym_g), t),
+            )
+            apply_accalmie_action(state, seat, min(pions_par_tuile[tid], key=cle), automatic=True)
+            state.add_phys_op(4, 1)
+            faites += 1
+
+
+def _bilan_apres_assaut(state: GameState) -> None:
+    """La Clairière aux Racines : Bilan juste après l'Assaut, avant toute Accalmie.
+
+    Tour 7 : le chantier s'arrête, Dernier Enracinement sans limite. Tours 1 à 6 : si l'Éveil de
+    la Forêt ou le Sommeil du Patron est atteint, Dernier Enracinement (une tuile par Gouverneur)
+    puis Décompte. En mode « la partie continue après un triomphe », le Décompte de l'arrêt est
+    calculé sur une copie et la partie réelle se poursuit.
+    """
+    if all(state.col_sombre):
+        _dernier_enracinement(state, une_tuile_par_gouverneur=False)
+        return
+    triomphe = check_triomphe_outcome(state)
+    if triomphe is None or state.triomphe_snapshot is not None:
+        return
+    arret = state.clone() if state.config.continue_after_triomphe else state
+    _dernier_enracinement(arret, une_tuile_par_gouverneur=True)
+    tri_res = build_triomphe_result(arret, triomphe)
+    state.triomphe_snapshot = tri_res
+    state.potential_repousse_score_at_triomphe = tri_res.score_final
+    state.ray_trees_at_triomphe = tuple(r.total_arbres() for r in arret.rayons)
+    if state.config.track_metrics and not state._fast_sim:
+        state.metrics_at_triomphe = arret.metrics.clone()
+    if not state.config.continue_after_triomphe:
+        state.result = tri_res
 
 
 def _reveal_and_apply_toucan(state: GameState) -> None:
@@ -1479,7 +1640,9 @@ def run_step4b_assaut(
                         state.duel_en_reserve = True
                         state.add_phys_op(3, 1)
 
-                term_active = state.is_tile_power_active_on_ray("#16", ms)
+                term_active = not state.config.termitiere_clairiere and state.is_tile_power_active_on_ray(
+                    "#16", ms
+                )
                 if p.insectes >= 1:
                     if term_active:
                         if p.insectes > 1:
@@ -1592,6 +1755,10 @@ def run_step4b_assaut(
                 ray.jetons_percee.append(machine_piece(mach.peuple, mt))
                 state.add_phys_op(3, 1)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.percee")
+
+    if cfg.clairiere:
+        _bilan_apres_assaut(state)
+        _assert_invariants(state, invariant_hook, "4B.bilan")
 
 
 # --- Étape 5 — L'Accalmie, Victoires anticipées & Ménage / Décompte final ---
@@ -1968,6 +2135,10 @@ def finish_accalmie(
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> GameResult | None:
     """Point de passage commun avant la construction tardive ou le décompte."""
+    if state.config.clairiere:
+        # La Clairière aux Racines : le Bilan et le Dernier Enracinement ont eu lieu après l'Assaut
+        _assert_invariants(state, invariant_hook, "5A")
+        return state.result
     if all(state.col_sombre):
         _auto_enraciner_end_of_tour7(state)
     _assert_invariants(state, invariant_hook, "5A")
@@ -1994,6 +2165,14 @@ def run_step5a_accalmie(
         )
     state.etape = "5A_ACCALMIE"
     state.paravents_ouverts = True
+    if state.config.clairiere and (state.result is not None or all(state.col_sombre)):
+        # La Clairière aux Racines : le chantier s'est arrêté après l'Assaut (fin anticipée ou
+        # Tour 7). Ni Accalmie, ni Constructions de fin de tour.
+        state.concertation_cursor = None
+        _assert_invariants(state, invariant_hook, "5A")
+        if track_m:
+            state.metrics.turn_snapshots.append(_capture_turn_snapshot(state, defs_before_5a))
+        return state.result
     state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
     had_choice = False
     while True:
@@ -2073,6 +2252,8 @@ def run_step5b_menage_ou_decompte(
                 state.duel_en_reserve = True
                 state.add_phys_op(4, 1)
     # 1bis) Retour des occupants sur les tuiles non en veille, puis prêt de la Mini-Tuile en veille (#07 Le Tapir)
+    # La Clairière aux Racines : une Mini-Tuile occupée n'est rangée que si la Veillée était formée
+    ranger_les_places = not state.config.clairiere or state.veillee_formee()
     vigil_tiles: list[TileState] = []
     for tid, ts in state.tiles.items():
         if ts.status == STATUS_ACTIF and ts.vigil_pawn and len(ts.occupants) == 1:
@@ -2083,9 +2264,10 @@ def run_step5b_menage_ou_decompte(
                 _return_pawn_from_loc(state, owner, ("TUILE", tid))
                 state.add_phys_op(4, 1)
             ts.occupants.clear()
-            ts.repousse_epuisee = True
-            if not state._fast_sim and state.config.track_metrics:
-                state.metrics.exhausted_sanctuaries += 1
+            if ranger_les_places:
+                ts.repousse_epuisee = True
+                if not state._fast_sim and state.config.track_metrics:
+                    state.metrics.exhausted_sanctuaries += 1
         else:
             for owner in ts.occupants:
                 _return_pawn_from_loc(state, owner, ("TUILE", tid))
@@ -3852,6 +4034,23 @@ def _advance_stepper(
                 if recycled:
                     state.inc_clause("eclosion_recyclage_chaine")
                     recycled = False
+            if (
+                tid == "#16"
+                and cfg.termitiere_clairiere
+                and not cfg.is_tile_neutralized(tid)
+                and parcel.insectes >= 2
+            ):
+                # Nouvelle Termitière-Cathédrale : dès 2 Insectes sur sa parcelle après la ponte, elle
+                # s'enracine dans la Clairière ; les Insectes restent sur la parcelle.
+                enraciner_tuile(state, tid)
+                state.record_tile_activation(tid)
+                state.add_phys_op(3, 1)
+                state.concertation_cursor = ConcertationCursor(
+                    phase="4A4_LOOP",
+                    resolved_tiles=cur.resolved_tiles,
+                    recycled_when_zero=recycled,
+                )
+                continue
             if not cfg.is_tile_neutralized(tid):
                 f0, f1 = cfg.tile_frontier_seats(tid)
                 frontier_rays = sorted(
@@ -3917,6 +4116,10 @@ def _advance_stepper(
                 return None
             run_step4b_assaut(state)
             state.etape = "5A_ACCALMIE"
+            if cfg.clairiere and (state.result is not None or all(state.col_sombre)):
+                # La Clairière aux Racines : chantier arrêté après l'Assaut, pas d'Accalmie
+                state.concertation_cursor = ConcertationCursor(phase="5A_DONE")
+                return None
             state.concertation_cursor = ConcertationCursor(phase="5A_SEAT", idx=0)
             continue
 

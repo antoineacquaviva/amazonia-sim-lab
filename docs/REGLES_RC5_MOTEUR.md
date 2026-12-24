@@ -214,6 +214,35 @@ Le Guêpier des Hautes Cimes (#18) annule la hausse de Seuil de la Tactique Sur 
 
 Le nombre de tours (7) reste figé : la piste des Tactiques et celle des Rêves ont six cases. Les règles qui ne sont pas de simples chiffres (coupe rase, effet d'une percée, retour du Patron, départ des Insectes) n'ont pas d'option : chacune demanderait une variante de règle, donc une décision de l'auteur.
 
+### Règle à l'essai : La Clairière aux Racines (24 déc. 2026)
+
+Proposée par l'auteur le 24 décembre 2026, à l'essai. Elle est **éteinte par défaut** : tant que `clairiere` vaut `false`, le jeu est celui des sections 1 à 4 et les parties témoins du moteur sont inchangées. Les quatre autres options la complètent et l'exigent.
+
+| Option | Défaut | Effet |
+| --- | --- | --- |
+| `clairiere` | non | Remplace la Veillée des Racines par la Clairière aux Racines, décrite ci-dessous. |
+| `tapir_clairiere` | non | Nouveau Tapir (#07) : effet continu, **aucune place** de Défenseur tant qu'il est Actif, plus de Mini-Tuile prêtée. Dès qu'un vrai pion veille, les Mammifères comptent aussi parmi les joueurs qui veillent. |
+| `termitiere_clairiere` | non | Nouvelle Termitière-Cathédrale (#16) : à l'Éclosion, elle pond comme tout Nid ; si sa parcelle porte alors au moins 2 Insectes, elle s'enracine aussitôt et les Insectes restent. Elle ne garde plus d'Insecte après une Parade. |
+| `clairiere_cases_sombres_min` | 0 (0 à 5) | Témoin : on ne veille, et le Bilan des deux fins n'a lieu, qu'à partir de ce nombre de cases Tactique sombres. À 3, cela donne les Tours 4 à 6. |
+| `eveil_marge_veilleurs` | non | Témoin « Clairière pure » : la marge de l'Éveil se compte en pions Veilleurs, et non en Gardiens et Nids Enracinés. |
+
+Ce que joue le moteur quand `clairiere` est allumée :
+
+- **Veiller.** Chaque Gardien ou Nid Enraciné, tant qu'il n'est pas rangé, offre 1 place de Veilleur. Ces places sont **communes** : tout joueur peut y poser un Défenseur, en 1re comme en 2e vague, tant qu'il reste une case Tactique claire (Tours 1 à 6). Au Tour 7 la Clairière est fermée. Un joueur pose **au plus un Veilleur par tour**.
+- **Surnombre.** Les volontaires d'une même vague forment une seule file dans l'ordre universel des Peuples. Chacun prend une place libre ; ceux qui restent sans place se replient devant leur Abatteuse, comme tout pion en surnombre.
+- **Veillée formée.** Plus de la moitié des joueurs veillent : 2 à trois joueurs, 3 à quatre ou cinq, 4 à six.
+- **Bilan, juste après l'Assaut**, donc avant toute Accalmie (dans le jeu de base, il a lieu après l'Accalmie). **L'Éveil de la Forêt** : la Veillée est formée et il y a strictement plus de Gardiens et de Nids Enracinés, rangés compris, que de Percées. **Le Sommeil du Patron** garde sa condition du jeu de base.
+- **Arrêt anticipé.** Si l'une des deux conditions est remplie, le chantier s'arrête : pas d'Accalmie, pas de Constructions de fin de tour. Vient le Dernier Enracinement, puis le Décompte.
+- **Tour 7.** Le chantier s'arrête aussi juste après l'Assaut : pas d'Accalmie ni de Constructions de fin de tour au Tour 7 (dans le jeu de base, elles ont lieu).
+- **Dernier Enracinement.** Chaque Gouverneur enracine sans décision ses Gardiens et Nids encore Actifs tant qu'il a un Défenseur à lui sur la tuile ou sur une parcelle boisée d'un rayon de sa frontière, et qu'il reste des Souches non couvertes par un symbole de Repousse. Un pion ne sert qu'une fois ; celui qui ne peut servir qu'une tuile passe d'abord. Lors d'un arrêt anticipé, **une seule tuile par Gouverneur** : le moteur prend celle qui rapporte le plus de symboles, puis le plus petit numéro. Au Tour 7, sans limite.
+- **Ménage.** Les Veilleurs rentrent en main. Une Mini-Tuile qui portait un Veilleur n'est **rangée** (plus de place, mais toujours comptée comme Enracinée) que si la Veillée était formée ce tour-là. Dans le jeu de base, la place est usée dès qu'elle a servi.
+
+Trois choix de mise en œuvre, à connaître pour lire une mesure :
+
+- Un Veilleur vise une Mini-Tuile précise ; s'il n'y est pas seul, il prend la première Mini-Tuile libre. Cela revient à des places communes.
+- Quand la partie continue après une fin anticipée (`continue_after_triomphe`, toutes les campagnes), le Décompte de l'arrêt est calculé sur une copie du plateau, Dernier Enracinement compris, et la partie réelle se poursuit sans lui.
+- La Veillée est jugée « formée » sur les pions présents au moment du Bilan et du Ménage, ce qui revient au même qu'à l'issue de la Pose muette puisqu'un Veilleur reste jusqu'au Ménage.
+
 ## 6. Écarts avec le livret scellé (v9)
 
 | Sujet | Livret scellé | Moteur rc5 |

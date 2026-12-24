@@ -49,7 +49,10 @@ def compute_recul_dest(ray: RayonState, from_rang: int) -> int:
 
 
 def check_triomphe_outcome(state: GameState) -> str | None:
-    """Vérifie les deux fins anticipées en fin de 5.A (Tours 1 à 6) : Veillée & Sommeil."""
+    """Vérifie les deux fins anticipées des Tours 1 à 6 : Veillée (ou Éveil de la Forêt) & Sommeil.
+
+    Jeu v1.0-rc5 : en fin de 5.A, après l'Accalmie. Avec la Clairière : juste après l'Assaut.
+    """
     if state.config.disable_triomphe or all(state.col_sombre):
         return None
     cfg = state.config
@@ -63,7 +66,16 @@ def check_triomphe_outcome(state: GameState) -> str | None:
     ]
     nb_veilleurs = len(veilleurs_pawns)
     nb_joueurs_veilleurs = len(set(veilleurs_pawns))
-    eveil = (nb_joueurs_veilleurs > cfg.n_players // 2) and (nb_veilleurs > nb_percees)
+    if cfg.clairiere:
+        # La Clairière aux Racines : le Bilan n'a lieu que si la Clairière est ouverte ; l'Éveil demande
+        # la Veillée formée et plus de Gardiens et de Nids Enracinés (rangés compris) que de Percées.
+        if not state.clairiere_ouverte():
+            return None
+        g_rep, _r_rep, n_rep = state.count_rooted_by_family()
+        marge = nb_veilleurs if cfg.eveil_marge_veilleurs else g_rep + n_rep
+        eveil = state.veillee_formee() and marge > nb_percees
+    else:
+        eveil = (nb_joueurs_veilleurs > cfg.n_players // 2) and (nb_veilleurs > nb_percees)
 
     nb_reves_devant_nuit = sum(
         1

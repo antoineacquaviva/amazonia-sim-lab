@@ -68,6 +68,12 @@ CONFIG_KEYS: tuple[str, ...] = (
     "dotation_pieges_poses",
     "dotation_anneaux_poses",
     "dotation_insectes_poses",
+    # Règle à l'essai « La Clairière aux Racines »
+    "clairiere",
+    "clairiere_cases_sombres_min",
+    "eveil_marge_veilleurs",
+    "tapir_clairiere",
+    "termitiere_clairiere",
 )
 
 # Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)
