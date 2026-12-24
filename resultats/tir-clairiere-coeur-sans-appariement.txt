@@ -1,0 +1,11 @@
+Tir : labo.py comparer --question 'Clairière aux Racines, sans convention d'"'"'appariement : le nouveau Cœur seul, toutes tables' --variante clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200
+Question : Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"clairiere": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_SANS_APPARIEMENT / fin anticipée avec bonus : +0.15 arbre(s), IC95 [+0.01 ; +0.29], réf. 30.31 | fins anticipées 24.48 % (+1.6) | 192 paires, 39.2 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 1.04 -> 0.52 %, Sommeil 22.92 -> 25.0 %, les deux 0.52 -> 0.52 %
+- B3_SANS_APPARIEMENT / fin anticipée avec bonus : +0.35 arbre(s), IC95 [+0.23 ; +0.46], réf. 32.56 | fins anticipées 23.7 % (+5.3) | 768 paires, 33.3 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 23.7 -> 29.04 %, les deux 0.0 -> 0.0 %
+Robustesse : ROBUSTE (2 cellule(s), heuristique, recherche)
+Traçabilité : commit ecfd88b, PyPy 3.11.17, 1920 parties, 72.6 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines, sans convention d'"'"'appariement : le nouveau Cœur seul, toutes tables' --variante clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200 --workers 4 (commit ecfd88b)
+Machine : PyPy 3.11.17, 4 cœurs, 73 s, code 0
