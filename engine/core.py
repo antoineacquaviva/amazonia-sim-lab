@@ -66,6 +66,7 @@ from engine.state import (
     SeatDrawState,
     TileState,
     audit_invariants,
+    config_de_simulation,
 )
 
 Action = tuple[Any, ...]
@@ -2328,7 +2329,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
         raise ValueError(
             "reconstruct_open_state exige une observation à paravents ouverts"
         )
-    cfg = obs.config
+    cfg = config_de_simulation(obs.config)
     st = GameState(cfg, _empty=True)
     st._fast_sim = True
     st.tour = obs.tour

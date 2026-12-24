@@ -30,6 +30,7 @@ from engine.state import (
     RayonState,
     SeatDrawState,
     TileState,
+    config_de_simulation,
 )
 
 
@@ -210,7 +211,7 @@ def _build_fast_world_state(
     assignment: Mapping[int, tuple[BagPiece, tuple[int, ...]]],
     bag_pieces: list[BagPiece],
 ) -> GameState:
-    cfg = obs.config
+    cfg = config_de_simulation(obs.config)
     st = GameState(cfg, _empty=True)
     st._fast_sim = True
     st.tour = obs.tour

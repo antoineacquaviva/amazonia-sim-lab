@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from dataclasses import replace as dataclass_replace
+from functools import lru_cache
 from types import MappingProxyType
 from typing import Any
 
@@ -880,6 +882,19 @@ class PlayerObservation:
 
     def tactic_at(self, col_1_6: int) -> TacticFace:
         return self.tactics[col_1_6 - 1]
+
+
+@lru_cache(maxsize=256)
+def config_de_simulation(cfg: GameConfig) -> GameConfig:
+    """Configuration des états que les joueurs simulés se construisent pour réfléchir.
+
+    Avec la Clairière, une simulation se poursuit toujours après une fin anticipée, que la vraie
+    partie s'arrête là ou qu'une campagne la prolonge : un bot décide ainsi de la même façon
+    dans les deux cas. Dans le jeu v1.0-rc5, la configuration est rendue telle quelle.
+    """
+    if not cfg.clairiere or cfg.continue_after_triomphe:
+        return cfg
+    return dataclass_replace(cfg, continue_after_triomphe=True)
 
 
 class GameState:

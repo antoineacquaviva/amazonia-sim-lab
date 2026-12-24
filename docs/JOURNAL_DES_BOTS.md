@@ -84,3 +84,8 @@ Les règles pour recoder un bot sont dans le [guide méthodologique](GUIDE_METHO
 - **Corrections :** `bots/valuation.py` et `bots/search.py`. Deux tests verrouillent les défauts 1 et 2 ; ils échouent sur l'ancien code. Jeu de base inchangé : les 649 parties témoins sont identiques.
 - **Mesures :** les 15 tirs `clairiere2-…` (commit `5bdee81`) sont à écarter ; ils sont rejoués sous `clairiere3-…`.
 - **Leçon :** comparer les deux règles dans chaque parcours de simulation, pas seulement à l'entrée de l'Accalmie ; et regarder ce que fait un bot après une fin officielle avant de lire un score « au Tour 7 ».
+
+### 11. Tous les bots : même décision que la partie s'arrête ou se prolonge (24 déc. 2026)
+
+- **Défaut :** sous la Clairière, un bot ne décidait pas tout à fait pareil selon que la vraie partie s'arrête à la fin anticipée ou qu'une campagne la prolonge jusqu'au Tour 7. Ses simulations s'arrêtaient au Bilan dans un cas, et passaient par l'Accalmie dans l'autre ; la note d'une fin n'était pas la même. Trouvé par le test qui compare le score d'une partie ordinaire à celui du labo.
+- **Correction :** un bot se construit toujours ses simulations comme si la partie se prolongeait (`config_de_simulation`). Les mesures, toutes jouées en parties prolongées, ne changent pas ; le jeu v1.0-rc5 non plus (649 parties témoins identiques).
