@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2397 mesures, 52 calculs. 631 à jour, 1766 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2403 mesures, 53 calculs. 631 à jour, 1772 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -194,6 +194,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) | B4_SANS_APPARIEMENT | +0.06 arbres [-0.03 ; +0.15], négligeable | 96 paires |
 | Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) | B3_SANS_APPARIEMENT | +0.14 arbres [-0.05 ; +0.33], négligeable | 768 paires |
+
+## tir-clairiere-temoin-trois-cases
+
+24 déc. 2026 · à rejouer · commit `7ce2938` · `labo.py comparer --question Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 — {"clairiere": true, "clairiere_cases_sombres_min": 3} moins {"clairiere": true} (objectif CONSERVATION_PURE) | B4_EXPERT | -0.35 arbres [-0.48 ; -0.22], négligeable | 768 paires |
+| Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 — {"clairiere": true, "clairiere_cases_sombres_min": 3} moins {"clairiere": true} | B4_EXPERT | -1.17 arbres [-1.41 ; -0.93], établi | 768 paires |
+| Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 — {"clairiere": true, "clairiere_cases_sombres_min": 3} moins {"clairiere": true} (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -1.41 arbres [-1.68 ; -1.14], établi | 768 paires |
+| Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 — {"clairiere": true, "clairiere_cases_sombres_min": 3} moins {"clairiere": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.44 arbres [-0.58 ; -0.30], négligeable | 768 paires |
+| Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 — {"clairiere": true, "clairiere_cases_sombres_min": 3} moins {"clairiere": true} | B3_ATTENTIF | -0.46 arbres [-0.60 ; -0.32], négligeable | 768 paires |
+| Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 — {"clairiere": true, "clairiere_cases_sombres_min": 3} moins {"clairiere": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.48 arbres [-0.63 ; -0.33], négligeable | 768 paires |
 
 ## tir-clairiere-temoin-marge-veilleurs
 
