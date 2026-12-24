@@ -1,0 +1,711 @@
+"""Labo de mesure : compare deux variantes du jeu sur tirages identiques (voir campaigns/labo.py).
+
+Exemples :
+    labo.py comparer --variante forbid_infiltrer=true
+    labo.py comparer --variante 'chiffres_graves=[1,2,2,3,3]' --robuste --budget-s 180
+    labo.py comparer --reference-bot B3_ATTENTIF --variante-bot B4_EXPERT
+    labo.py tuile "#17"
+    labo.py examen --bots B3_ATTENTIF
+    labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT --positions 24
+    labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF
+    labo.py synergies --paire "#02,#06"
+    labo.py apport
+    labo.py enjeux
+    labo.py usages --usages construction,entraide,tambour
+    labo.py causes --bots B1_DEBUTANT,B3_ATTENTIF
+    labo.py options
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from bots import AGENT_KINDS
+from campaigns.labo import (
+    OBJECTIFS_TROIS,
+    Bras,
+    compare,
+    config_defaults,
+    examen_tuiles,
+    parse_overrides,
+    render_examen,
+    render_text,
+)
+from engine.assises import DIFFICULTIES
+
+BUDGET_LOCAL_MAX_S = 180.0
+_CHANCE_PARTIES_PAR_TABLE_MAX = 64  # pioches × dés × répliques, hors VM (32 par défaut)
+_SUITES_LENTES: frozenset[str] = frozenset(
+    ("B4_EXPERT", "B4_SANS_APPARIEMENT", "B5_QUASI_OPTIMAL", "H1_PARAVENTS_OUVERTS")
+)
+
+
+def _add_common(sub: argparse.ArgumentParser) -> None:
+    sub.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    sub.add_argument(
+        "--bots", default=None, help="Bots des cellules, séparés par des virgules (défaut : B4_EXPERT)."
+    )
+    sub.add_argument(
+        "--objectifs",
+        default=None,
+        help="Objectifs des bots, séparés par des virgules, ou « trois » (défaut : EQUILIBRE).",
+    )
+    sub.add_argument(
+        "--robuste",
+        action="store_true",
+        help="Deux familles de bots (B4_EXPERT, B3_ATTENTIF) et les trois objectifs (décision 13).",
+    )
+    sub.add_argument("--seuil", type=float, default=1.0, help="Plus petit écart qui compte, en arbres.")
+    sub.add_argument("--precision", type=float, default=None, help="Demi-largeur d'IC à 95 %% visée, en arbres (défaut : la moitié du seuil).")
+    sub.add_argument("--max-paires", type=int, default=768, help="Plafond de paires par cellule.")
+    sub.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (le premier regard de 24 paires est toujours joué).")
+    sub.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    sub.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    sub.add_argument("--workers", type=int, default=2)
+    sub.add_argument("--graine", type=int, default=20261223)
+    sub.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    sub.add_argument("--json", action="store_true", help="Affiche le constat complet en JSON.")
+    sub.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le constat JSON dans ce fichier.")
+
+
+def _run(args: argparse.Namespace, reference: Bras, variante: Bras) -> int:
+    if _budget_refuse(args):
+        return 2
+    if args.robuste and (args.bots is not None or args.objectifs is not None):
+        raise ValueError("--robuste fixe déjà les bots et les objectifs : retire --bots et --objectifs")
+    if args.robuste:
+        bots = ["B4_EXPERT", "B3_ATTENTIF"]
+        objectifs = list(OBJECTIFS_TROIS)
+    else:
+        raw_bots = "B4_EXPERT" if args.bots is None else args.bots
+        bots = [b.strip() for b in raw_bots.split(",") if b.strip()]
+        raw_obj = "EQUILIBRE" if args.objectifs is None else args.objectifs
+        objectifs = (
+            list(OBJECTIFS_TROIS)
+            if raw_obj == "trois"
+            else [o.strip() for o in raw_obj.split(",") if o.strip()]
+        )
+    result = compare(
+        reference,
+        variante,
+        bots=bots,
+        objectifs=objectifs,
+        seuil_arbres=args.seuil,
+        precision_arbres=args.precision,
+        max_pairs=args.max_paires,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_text(result))
+    return 0
+
+
+def _budget_refuse(args: argparse.Namespace) -> bool:
+    if not math.isfinite(args.budget_s) or args.budget_s < 0.0:
+        print(f"Budget invalide : {args.budget_s}. Donne un nombre de secondes, zéro ou plus.", file=sys.stderr)
+        return True
+    if args.budget_s > BUDGET_LOCAL_MAX_S and not args.vm:
+        print(
+            f"Budget de {args.budget_s:.0f} s refusé hors VM (plafond {BUDGET_LOCAL_MAX_S:.0f} s). "
+            "Sur la VM de campagne, ajoute --vm.",
+            file=sys.stderr,
+        )
+        return True
+    return False
+
+
+def _emit(args: argparse.Namespace, result: dict[str, Any], text: str) -> None:
+    raw = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    if args.sortie is not None:
+        args.sortie.parent.mkdir(parents=True, exist_ok=True)
+        args.sortie.write_text(raw + "\n", encoding="utf-8", newline="\n")
+    print(raw if args.json else text)
+
+
+def _run_examen(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from engine.catalog import ALL_TILE_IDS
+
+    tiles = (
+        list(ALL_TILE_IDS)
+        if args.tuiles == "toutes"
+        else [t.strip() for t in args.tuiles.split(",") if t.strip()]
+    )
+    result = examen_tuiles(
+        bots=[b.strip() for b in args.bots.split(",") if b.strip()],
+        tiles=tiles,
+        pairs=args.paires,
+        seuil_arbres=args.seuil,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        workers=args.workers,
+        base_seed=args.graine,
+    )
+    _emit(args, result, render_examen(result))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Labo de mesure : écart apparié entre deux variantes, avec intervalle et verdict."
+    )
+    subs = parser.add_subparsers(dest="commande", required=True)
+
+    p_cmp = subs.add_parser("comparer", help="Compare une variante à une référence.")
+    p_cmp.add_argument("--reference", nargs="*", default=[], metavar="CLE=VALEUR")
+    p_cmp.add_argument("--variante", nargs="*", default=[], metavar="CLE=VALEUR")
+    p_cmp.add_argument("--reference-bot", default=None, choices=AGENT_KINDS)
+    p_cmp.add_argument("--variante-bot", default=None, choices=AGENT_KINDS)
+    _add_common(p_cmp)
+
+    p_tile = subs.add_parser(
+        "tuile", help="Valeur du pouvoir d'une tuile : jeu normal moins tuile neutralisée."
+    )
+    p_tile.add_argument("tuile", help="Identifiant de la tuile, par exemple \"#17\".")
+    _add_common(p_tile)
+
+    p_exam = subs.add_parser(
+        "examen", help="État des lieux : chaque tuile est-elle bâtie, et que vaut son pouvoir ?"
+    )
+    p_exam.add_argument("--bots", default="B3_ATTENTIF", help="Bots, séparés par des virgules.")
+    p_exam.add_argument("--tuiles", default="toutes", help="« toutes », ou des identifiants séparés par des virgules.")
+    p_exam.add_argument("--paires", type=int, default=96, help="Paires par tuile (fixe, sans arrêt anticipé).")
+    p_exam.add_argument("--seuil", type=float, default=1.0, help="Plus petit écart qui compte, en arbres.")
+    p_exam.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes.")
+    p_exam.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_exam.add_argument("--workers", type=int, default=2)
+    p_exam.add_argument("--graine", type=int, default=20261223)
+    p_exam.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_exam.add_argument("--json", action="store_true", help="Affiche l'état des lieux complet en JSON.")
+    p_exam.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_epr = subs.add_parser(
+        "epreuve", help="Épreuve de la première pose : quelle pose rapporte le plus, et le bot la choisit-il ?"
+    )
+    p_epr.add_argument("--candidats", default="B3_ATTENTIF", help="Bots interrogés, séparés par des virgules.")
+    p_epr.add_argument("--suite", default="B3_ATTENTIF", help="Bot qui joue la suite de la partie.")
+    p_epr.add_argument(
+        "--positions-par",
+        default="TEMOIN_BATISSEUR",
+        help="Qui produit les positions : le bot témoin (identique sur toute branche) ou un bot du panel.",
+    )
+    p_epr.add_argument("--tuiles", default="toutes", help="« toutes », ou des identifiants séparés par des virgules.")
+    p_epr.add_argument("--positions", type=int, default=24, help="Positions de jeu étudiées.")
+    p_epr.add_argument("--mondes", type=int, default=12, help="Tirages cachés rejoués par cas (nombre pair).")
+    p_epr.add_argument("--max-essais", type=int, default=6000, help="Tirages essayés par position pour retrouver la vue du joueur.")
+    p_epr.add_argument("--tours", default="2,3,4,5,6,7", help="Tours étudiés, séparés par des virgules.")
+    p_epr.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes.")
+    p_epr.add_argument("--workers", type=int, default=2)
+    p_epr.add_argument("--graine", type=int, default=20261223)
+    p_epr.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_epr.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_epr.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_banc = subs.add_parser(
+        "banc", help="Banc commun aux branches (voir scripts/banc.py) : échelle, tuiles bâties, épreuve, témoins."
+    )
+    p_banc.add_argument("--taille", default="court", choices=("essai", "court", "complet"))
+    p_banc.add_argument("--etiquette", default="", help="Nom de la version mesurée (défaut : le commit).")
+    p_banc.add_argument("--workers", type=int, default=2)
+    p_banc.add_argument("--graine", type=int, default=20261223)
+    p_banc.add_argument("--vm", action="store_true", help="Autorise les tailles court et complet (VM ou tir à la demande).")
+    p_banc.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_banc.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_ch = subs.add_parser(
+        "chance",
+        help="Part de la chance : d'où vient la variance du score, et ce qu'elle laisse voir du niveau des joueurs.",
+    )
+    p_ch.add_argument(
+        "--bots",
+        default="B2_FAMILIAL,B3_ATTENTIF",
+        help="Niveaux de joueurs, du plus faible au plus fort, séparés par des virgules.",
+    )
+    p_ch.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_ch.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_ch.add_argument("--tables", type=int, default=48, help="Tables jouées (un cercle de Peuples et une difficulté).")
+    p_ch.add_argument("--pioches", type=int, default=4, help="Pioches croisées avec les dés, par table.")
+    p_ch.add_argument("--des", type=int, default=4, help="Lancers de dés croisés avec les pioches, par table.")
+    p_ch.add_argument("--repliques", type=int, default=2, help="Parties par rencontre, graines de bot différentes.")
+    p_ch.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premières tables sont toujours jouées).")
+    p_ch.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_ch.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_ch.add_argument("--workers", type=int, default=2)
+    p_ch.add_argument("--graine", type=int, default=20261223)
+    p_ch.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_ch.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_ch.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_sy = subs.add_parser(
+        "synergies",
+        help="Synergies entre tuiles : deux pouvoirs valent-ils plus, ou moins, ensemble que séparément ?",
+    )
+    p_sy.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot qui joue toutes les parties.")
+    p_sy.add_argument("--paire", default="", help="Deux tuiles, « #02,#06 » : mesure directe en plan 2 × 2, sans dépistage.")
+    p_sy.add_argument(
+        "--tuiles",
+        default="",
+        help="Tuiles imposées, « #17 » : seules les tables qui les contiennent sont jouées, et seules leurs paires sont mesurées.",
+    )
+    p_sy.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_sy.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_sy.add_argument("--blocs", type=int, default=96, help="Blocs du dépistage (une table, un tirage), ou blocs du plan 2 × 2 avec --paire.")
+    p_sy.add_argument("--confirmer", type=int, default=3, help="Paires les plus fortes rejouées en plan 2 × 2 sur des tirages neufs.")
+    p_sy.add_argument("--blocs-confirmation", type=int, default=96, help="Blocs du plan 2 × 2 de chaque paire confirmée.")
+    p_sy.add_argument("--seuil", type=float, default=1.0, help="Plus petit indice qui compte, en arbres.")
+    p_sy.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premiers blocs sont toujours joués).")
+    p_sy.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_sy.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_sy.add_argument("--workers", type=int, default=2)
+    p_sy.add_argument("--graine", type=int, default=20261223)
+    p_sy.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_sy.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_sy.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_ap = subs.add_parser(
+        "apport",
+        help="Apport de chaque Peuple : ce que la table perd quand son siège joue de façon neutre.",
+    )
+    p_ap.add_argument("--fort", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot du jeu fort.")
+    p_ap.add_argument("--neutre", default="B1_DEBUTANT", choices=AGENT_KINDS, help="Bot du jeu neutre.")
+    p_ap.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_ap.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_ap.add_argument("--blocs", type=int, default=96, help="Blocs joués (une table, un tirage, toutes les équipes mixtes).")
+    p_ap.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premiers blocs sont toujours joués).")
+    p_ap.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_ap.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_ap.add_argument("--workers", type=int, default=2)
+    p_ap.add_argument("--graine", type=int, default=20261223)
+    p_ap.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_ap.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_ap.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_en = subs.add_parser(
+        "enjeux",
+        help="Enjeu des décisions : ce que coûte de jouer au hasard chaque type de décision, puis chaque tour.",
+    )
+    p_en.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot qui joue la partie de base.")
+    p_en.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_en.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_en.add_argument("--blocs", type=int, default=96, help="Blocs joués (une table, un tirage, 15 parties).")
+    p_en.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premiers blocs sont toujours joués).")
+    p_en.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_en.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_en.add_argument("--workers", type=int, default=2)
+    p_en.add_argument("--graine", type=int, default=20261223)
+    p_en.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_en.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_en.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_ca = subs.add_parser(
+        "causes",
+        help="Cause des défaites : où passent les arbres, et ce que devient chaque machine piochée.",
+    )
+    p_ca.add_argument(
+        "--bots",
+        default="B1_DEBUTANT,B3_ATTENTIF",
+        help="Bots comparés, séparés par des virgules (écarts entre voisins ; avec --variante, écart variante moins base pour chacun).",
+    )
+    p_ca.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu de base (voir « options »).")
+    p_ca.add_argument("--variante", nargs="*", default=[], metavar="CLE=VALEUR", help="Options ajoutées au jeu de base pour le second bras.")
+    p_ca.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_ca.add_argument("--parties", type=int, default=192, help="Parties par bras.")
+    p_ca.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 24 premières parties sont toujours jouées).")
+    p_ca.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_ca.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_ca.add_argument("--workers", type=int, default=2)
+    p_ca.add_argument("--graine", type=int, default=20261223)
+    p_ca.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_ca.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_ca.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_us = subs.add_parser(
+        "usages",
+        help="Usage des pions : où vont les poses, et ce que perd la table privée de chaque usage.",
+    )
+    p_us.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot qui joue la partie de base.")
+    p_us.add_argument("--usages", default="", help="Privations à jouer, séparées par des virgules (défaut : toutes).")
+    p_us.add_argument("--peuple", default="", help="Ne priver que ce Peuple, sur les tables où il siège.")
+    p_us.add_argument("--jeu", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu mesuré (voir « options »).")
+    p_us.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_us.add_argument("--blocs", type=int, default=96, help="Blocs joués (une table, un tirage, une partie par privation).")
+    p_us.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (les 16 premiers blocs sont toujours joués).")
+    p_us.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_us.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_us.add_argument("--workers", type=int, default=2)
+    p_us.add_argument("--graine", type=int, default=20261223)
+    p_us.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_us.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
+    p_us.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_pt = subs.add_parser(
+        "pretir",
+        help="Pré-tir : la campagne d'origine et toutes les mesures du labo, en un seul rapport (voir scripts/pre_tir.py).",
+    )
+    p_pt.add_argument("--taille", default="smoke", choices=("smoke", "agile", "full"), help="smoke partout ; agile et full sur la VM.")
+    p_pt.add_argument("--etapes", default="", help="Étapes à jouer, séparées par des virgules (défaut : toutes).")
+    p_pt.add_argument("--etiquette", default="", help="Nom de la version mesurée (défaut : le commit).")
+    p_pt.add_argument("--workers", type=int, default=2)
+    p_pt.add_argument("--vm", action="store_true", help="Autorise les tailles agile et full (VM, ou tir à la demande).")
+    p_pt.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
+    p_pt.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
+
+    from campaigns.study import BOTS as STUDY_BOTS
+    from campaigns.study import STUDIES as STUDY_NAMES
+
+    p_et = subs.add_parser(
+        "etude",
+        help="Loupe locale rapide et rejouable (cache, cas détaillé, comparaison aux parties humaines).",
+    )
+    p_et.add_argument("etude", choices=STUDY_NAMES, help="Nom de l'étude ciblée.")
+    p_et.add_argument("--circle", default=None, help="Cercle canonique (défaut : N4-MROH).")
+    p_et.add_argument("--difficulty", default=None, choices=("NORMAL", "DIFFICILE"))
+    p_et.add_argument("--bot", default=None, choices=STUDY_BOTS)
+    p_et.add_argument("--pairs", type=int, default=None, help="Nombre de paires (1 à 32, défaut : 4).")
+    p_et.add_argument("--seed", type=int, default=None, help="Graine de départ.")
+    p_et.add_argument("--tile", type=int, default=None, help="Numéro de tuile sans dièse.")
+    p_et.add_argument("--other-tile", type=int, default=None, help="Seconde tuile pour synergie.")
+    p_et.add_argument("--case", type=int, default=None, help="Détail d'une paire (à partir de 1).")
+    p_et.add_argument("--tables", type=Path, default=None, help="CSV anonyme des parties humaines.")
+    p_et.add_argument("--json", action="store_true", help="Affiche la synthèse compacte en JSON.")
+    p_et.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    p_rj = subs.add_parser(
+        "rejouer",
+        help="Recalcule une étude à partir de son identifiant de rejeu, sans lire le cache.",
+    )
+    p_rj.add_argument("token", help="Identifiant sr2.<empreinte>... produit par etude ou --study.")
+    p_rj.add_argument("--case", type=int, default=None, help="Détail d'une paire (à partir de 1).")
+    p_rj.add_argument("--tables", type=Path, default=None, help="CSV anonyme des parties humaines.")
+    p_rj.add_argument("--json", action="store_true", help="Affiche la synthèse compacte en JSON.")
+    p_rj.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
+    subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
+    return parser
+
+
+def _avancement(ligne: str) -> None:
+    """Écrit sur la vraie sortie d'erreur : l'avancement se lit en direct, hors du constat qu'un tir capture."""
+    flux = sys.__stderr__
+    if flux is not None:
+        print(ligne, file=flux, flush=True)
+
+
+def _run_pretir(args: argparse.Namespace) -> int:
+    if args.taille != "smoke" and not args.vm:
+        print(
+            f"Pré-tir {args.taille} refusé hors VM : il dure de une à plusieurs heures. "
+            "Lance-le en tir à la demande, ou ajoute --vm sur la VM de campagne.",
+            file=sys.stderr,
+        )
+        return 2
+    from campaigns.programme import pre_tir, rendre_rapport
+
+    rapport = pre_tir(
+        taille=args.taille,
+        workers=args.workers,
+        etapes=[e.strip() for e in args.etapes.split(",") if e.strip()],
+        etiquette=args.etiquette,
+        journal=_avancement,
+    )
+    rapport.pop("fichiers", None)
+    _emit(args, rapport, rendre_rapport(rapport))
+    return 1 if rapport["echecs"] else 0
+
+
+def _run_causes(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.causes import causes_des_defaites, render_causes
+
+    result = causes_des_defaites(
+        bots=[b.strip() for b in args.bots.split(",") if b.strip()],
+        options=parse_overrides(args.jeu),
+        variante=parse_overrides(args.variante),
+        parties=args.parties,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_causes(result))
+    return 0
+
+
+def _run_enjeux(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.enjeux import enjeux_des_decisions, render_enjeux
+
+    result = enjeux_des_decisions(
+        bot=args.bot,
+        options=parse_overrides(args.jeu),
+        blocs=args.blocs,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_enjeux(result))
+    return 0
+
+
+def _run_usages(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.usages import render_usages, usages_des_poses
+
+    result = usages_des_poses(
+        bot=args.bot,
+        options=parse_overrides(args.jeu),
+        usages=[u.strip() for u in args.usages.split(",") if u.strip()],
+        peuple=args.peuple.strip().upper(),
+        blocs=args.blocs,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_usages(result))
+    return 0
+
+
+def _run_apport(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.apport import apport_des_peuples, render_apport
+
+    result = apport_des_peuples(
+        fort=args.fort,
+        neutre=args.neutre,
+        options=parse_overrides(args.jeu),
+        blocs=args.blocs,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_apport(result))
+    return 0
+
+
+def _run_synergies(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.synergies import render_synergies, synergies
+
+    result = synergies(
+        bot=args.bot,
+        options=parse_overrides(args.jeu),
+        tuiles=[t.strip() for t in args.tuiles.split(",") if t.strip()],
+        paire=[t.strip() for t in args.paire.split(",") if t.strip()],
+        blocs=args.blocs,
+        confirmer=args.confirmer,
+        blocs_confirmation=args.blocs_confirmation,
+        seuil_arbres=args.seuil,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_synergies(result))
+    return 0
+
+
+def _run_chance(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    par_table = args.pioches * args.des * args.repliques
+    if not args.vm and par_table > _CHANCE_PARTIES_PAR_TABLE_MAX:
+        # Le premier regard joue 16 tables quel que soit le budget : il faut borner la taille d'une table
+        print(
+            f"{par_table} parties par table et par bot refusées hors VM (plafond {_CHANCE_PARTIES_PAR_TABLE_MAX} : "
+            "le premier regard de 16 tables est joué quel que soit le budget). Sur la VM de campagne, ajoute --vm.",
+            file=sys.stderr,
+        )
+        return 2
+    from campaigns.chance import part_de_chance, render_chance
+
+    result = part_de_chance(
+        bots=[b.strip() for b in args.bots.split(",") if b.strip()],
+        options=parse_overrides(args.jeu),
+        tables=args.tables,
+        pioches=args.pioches,
+        des=args.des,
+        repliques=args.repliques,
+        budget_s=args.budget_s,
+        difficulties=DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,),
+        n_players=tuple(int(x) for x in args.joueurs.split(",")),
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_chance(result))
+    return 0
+
+
+def _run_epreuve(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    if not args.vm and args.suite in _SUITES_LENTES:
+        # Une seule position, suite jouée par un bot à recherche, dépasse déjà le plafond local
+        print(
+            f"Épreuve refusée hors VM avec la suite {args.suite} : une position dure plusieurs minutes. "
+            "Lance-la en tir à la demande, ou ajoute --vm sur la VM de campagne.",
+            file=sys.stderr,
+        )
+        return 2
+    from campaigns.competence import epreuve_premiere_pose, render_epreuve
+
+    result = epreuve_premiere_pose(
+        candidats=[b.strip() for b in args.candidats.split(",") if b.strip()],
+        suite=args.suite,
+        positions_par=args.positions_par,
+        tuiles=[] if args.tuiles == "toutes" else [t.strip() for t in args.tuiles.split(",") if t.strip()],
+        positions=args.positions,
+        mondes=args.mondes,
+        max_essais=args.max_essais,
+        tours=[int(t) for t in args.tours.split(",") if t.strip()],
+        budget_s=args.budget_s,
+        workers=args.workers,
+        base_seed=args.graine,
+    )
+    _emit(args, result, render_epreuve(result))
+    return 0
+
+
+def _run_banc(args: argparse.Namespace) -> int:
+    if args.taille != "essai" and not args.vm:
+        print(
+            f"Banc de taille {args.taille} refusé hors VM : il dépasse {BUDGET_LOCAL_MAX_S:.0f} s. "
+            "Lance-le en tir à la demande, ou ajoute --vm sur la VM de campagne.",
+            file=sys.stderr,
+        )
+        return 2
+    from campaigns.banc_commun import rendre, tirer
+
+    result = tirer(taille=args.taille, workers=args.workers, graine=args.graine, etiquette=args.etiquette)
+    _emit(args, result, rendre(result))
+    return 0
+
+
+def _render_study(report: dict[str, Any]) -> str:
+    params = report["parameters"]
+    eff = report["effects"]
+    off = eff["official_score_pt"]
+    t7 = eff["t7_score_pt"]
+    tri = eff["triomphe_pt"]
+
+    def _ic(entry: dict[str, Any]) -> str:
+        lo, hi = entry.get("ci95_low"), entry.get("ci95_high")
+        if lo is None or hi is None:
+            return "IC95 n.d."
+        return f"IC95 [{lo:+.2f} ; {hi:+.2f}]"
+
+    lines = [
+        f"Étude « {params['study']} » ({report['variant_name']}) — {params['circle']} {params['difficulty']}, {params['bot']}, {eff['n_pairs']} paire(s)",
+        f"Écarts (variante - référence) : score officiel {off['mean']:+.2f} pt ({_ic(off)}) | T7 {t7['mean']:+.2f} pt ({_ic(t7)}) | triomphes {tri['mean']:+.2f} pt",
+        f"Référence : officiel {report['reference']['official_score_pct']:.2f} %, T7 {report['reference']['t7_score_pct']:.2f} % | Variante : officiel {report['variant']['official_score_pct']:.2f} %, T7 {report['variant']['t7_score_pct']:.2f} %",
+        f"Paires (officiel) : {report['official_score_pairs']['better']} mieux, {report['official_score_pairs']['equal']} égal, {report['official_score_pairs']['worse']} moins bien | cache={'oui' if report.get('cache_hit') else 'non'}",
+        f"Rejeu : {report['replay']} (cas marquant : #{report['example']['case']})",
+    ]
+    if "interaction" in report:
+        inter = report["interaction"]["official_score_pt"]
+        lines.append(f"Interaction 2x2 (officiel) : {inter['mean']:+.2f} pt ({_ic(inter)})")
+    if "tables" in report:
+        tb = report["tables"]
+        lines.append(f"Tables humaines ({tb['n_human']}) : officiel {tb['human_official_score_pct']:.2f} % (écart bot-table {tb['score_gap_pt']:+.2f} pt)")
+    return "\n".join(lines)
+
+
+def _run_etude_or_rejouer(args: argparse.Namespace, *, replay: bool) -> int:
+    from campaigns.study import Study, fingerprint, run_study
+
+    if replay:
+        spec = Study.parse(args.token, fingerprint())
+    else:
+        options = {
+            key: getattr(args, key)
+            for key in ("circle", "difficulty", "bot", "pairs", "seed", "tile", "other_tile")
+            if getattr(args, key) is not None
+        }
+        spec = Study(args.etude, **options)
+    report = run_study(spec, case=args.case, fresh=replay)
+    if args.tables is not None:
+        from campaigns.calibration import compare_tables
+
+        if args.sortie is not None and args.tables.resolve() == args.sortie.resolve():
+            raise ValueError("Le rapport ne peut pas écraser le CSV de référence.")
+        report["tables"] = compare_tables(args.tables, report)
+    _emit(args, report, _render_study(report))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.commande == "options":
+        for key, default in config_defaults().items():
+            print(f"{key} = {json.dumps(default, ensure_ascii=False)}")
+        return 0
+    try:
+        if args.commande == "etude":
+            return _run_etude_or_rejouer(args, replay=False)
+        if args.commande == "rejouer":
+            return _run_etude_or_rejouer(args, replay=True)
+        if args.commande == "examen":
+            return _run_examen(args)
+        if args.commande == "epreuve":
+            return _run_epreuve(args)
+        if args.commande == "banc":
+            return _run_banc(args)
+        if args.commande == "chance":
+            return _run_chance(args)
+        if args.commande == "synergies":
+            return _run_synergies(args)
+        if args.commande == "apport":
+            return _run_apport(args)
+        if args.commande == "enjeux":
+            return _run_enjeux(args)
+        if args.commande == "usages":
+            return _run_usages(args)
+        if args.commande == "causes":
+            return _run_causes(args)
+        if args.commande == "pretir":
+            return _run_pretir(args)
+        if args.commande == "tuile":
+            reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
+            return _run(args, reference, Bras())
+        reference = Bras(config=parse_overrides(args.reference), bot=args.reference_bot)
+        variante = Bras(config=parse_overrides(args.variante), bot=args.variante_bot)
+        return _run(args, reference, variante)
+    except (ValueError, OSError) as exc:
+        print(f"Erreur : {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

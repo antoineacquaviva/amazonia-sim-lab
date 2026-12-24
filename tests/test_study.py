@@ -186,3 +186,21 @@ def test_cli_summary_and_replay(tmp_path: Path, capsys, monkeypatch) -> None:
     assert again["effects"] == data["effects"]
     with pytest.raises(SystemExit):
         cli.main(["--replay", data["replay"], "--pairs", "3"])
+
+
+def test_labo_etude_et_rejouer(tmp_path: Path, capsys, monkeypatch) -> None:
+    from campaigns import study as study_mod
+    from scripts import labo as labo_cli
+
+    execute = study_mod.run_study
+    monkeypatch.setattr(
+        study_mod, "run_study", lambda spec, **kw: execute(spec, cache_dir=tmp_path, **kw)
+    )
+    assert labo_cli.main(["etude", "conservation", "--bot", "B3_PRUDENT", "--pairs", "1", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["parameters"]["study"] == "conservation"
+    assert data["parameters"]["bot"] == "B3_PRUDENT"
+    assert labo_cli.main(["rejouer", data["replay"], "--case", "1"]) == 0
+    text = capsys.readouterr().out
+    assert "Étude « conservation »" in text and data["replay"] in text
+
