@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2485 mesures, 76 calculs. 631 à jour, 1854 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2491 mesures, 77 calculs. 631 à jour, 1860 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -230,6 +230,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables — {"clairiere": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +0.04 arbres [-0.00 ; +0.07], négligeable | 192 paires |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables — {"clairiere": true} moins jeu par défaut | B3_SANS_APPARIEMENT | +0.05 arbres [+0.01 ; +0.08], négligeable | 192 paires |
+
+## tir-clairiere3-coeur-graine-2
+
+24 déc. 2026 · à rejouer · commit `28c8e55` · `labo.py comparer --question Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base --variante clairiere=true --robuste --graine 2 --precision 0.05 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | +0.06 arbres [+0.02 ; +0.10], négligeable | 384 paires |
+| Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut | B4_EXPERT | +0.09 arbres [+0.03 ; +0.15], négligeable | 1536 paires |
+| Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.06 arbres [-0.01 ; +0.14], négligeable | 1536 paires |
+| Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.27 arbres [+0.22 ; +0.32], négligeable | 768 paires |
+| Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut | B3_ATTENTIF | +0.15 arbres [+0.10 ; +0.20], négligeable | 1536 paires |
+| Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base — {"clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.02 arbres [-0.07 ; +0.03], négligeable | 1536 paires |
 
 ## tir-clairiere3-coeur-85-sans-appariement
 
