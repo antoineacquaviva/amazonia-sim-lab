@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2491 mesures, 77 calculs. 631 à jour, 1860 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2497 mesures, 78 calculs. 631 à jour, 1866 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -221,6 +221,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true, "neutralized_tiles": ["#07"], "tapir_clairiere": true} | B4_EXPERT | -0.18 arbres [-0.31 ; -0.05], négligeable | 1536 paires |
 | Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true, "neutralized_tiles": ["#07"], "tapir_clairiere": true} | B3_ATTENTIF | -0.46 arbres [-0.59 ; -0.32], négligeable | 1536 paires |
+
+## tir-clairiere3-nouvelle-termitiere
+
+24 déc. 2026 · à rejouer · commit `3a0dbb6` · `labo.py comparer --question Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) (objectif CONSERVATION_PURE) | B4_EXPERT | -0.02 arbres [-0.12 ; +0.07], négligeable | 1536 paires |
+| Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) | B4_EXPERT | -0.01 arbres [-0.08 ; +0.06], négligeable | 1536 paires |
+| Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.00 arbres [-0.06 ; +0.05], négligeable | 1536 paires |
+| Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.45 arbres [+0.33 ; +0.58], négligeable | 1536 paires |
+| Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) | B3_ATTENTIF | +0.26 arbres [+0.13 ; +0.39], négligeable | 1536 paires |
+| Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true} (tables avec #16 La Termitière-Cathédrale) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.06 arbres [-0.19 ; +0.08], négligeable | 1536 paires |
 
 ## tir-clairiere3-coeur-sans-appariement
 
