@@ -825,6 +825,9 @@ def _bilan_apres_assaut(state: GameState) -> None:
     puis Décompte. En mode « la partie continue après un triomphe », le Décompte de l'arrêt est
     calculé sur une copie et la partie réelle se poursuit.
     """
+    # Le verdict du Bilan fait foi pour ranger les Mini-Tuiles au Ménage (décision de l'auteur) :
+    # ce qui change ensuite, comme un Tapir enraciné pendant l'Accalmie, n'y touche plus.
+    state.veillee_au_bilan = state.veillee_formee()
     if all(state.col_sombre):
         _dernier_enracinement(state, une_tuile_par_gouverneur=False)
         return
@@ -2253,7 +2256,9 @@ def run_step5b_menage_ou_decompte(
                 state.add_phys_op(4, 1)
     # 1bis) Retour des occupants sur les tuiles non en veille, puis prêt de la Mini-Tuile en veille (#07 Le Tapir)
     # La Clairière aux Racines : une Mini-Tuile occupée n'est rangée que si la Veillée était formée
-    ranger_les_places = not state.config.clairiere or state.veillee_formee()
+    # au Bilan de ce tour
+    ranger_les_places = not state.config.clairiere or state.veillee_au_bilan
+    state.veillee_au_bilan = False
     vigil_tiles: list[TileState] = []
     for tid, ts in state.tiles.items():
         if ts.status == STATUS_ACTIF and ts.vigil_pawn and len(ts.occupants) == 1:
@@ -2445,6 +2450,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
         else None
     )
     st.potential_repousse_score_at_triomphe = None
+    st.veillee_au_bilan = obs.veillee_au_bilan
     st.ray_trees_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
     st.metrics = GameMetrics()

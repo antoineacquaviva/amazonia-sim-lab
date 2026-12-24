@@ -865,6 +865,7 @@ class PlayerObservation:
     own_wave2_playable: bool
     public_history: tuple[str, ...]
     post_triomphe: bool = False
+    veillee_au_bilan: bool = False  # Clairière : verdict public du Bilan de ce tour
     concertation_cursor: ConcertationCursor | None = None
     tentative_wave2: tuple[tuple[int, Any], ...] = ()
     own_extra_wave1_pawn: bool = False
@@ -886,6 +887,9 @@ class GameState:
 
     def __init__(self, config: GameConfig, *, _empty: bool = False) -> None:
         self.config = config
+        # La Clairière aux Racines : la Veillée était-elle formée au Bilan de ce tour ? C'est ce
+        # verdict, et non l'état du plateau au Ménage, qui range les Mini-Tuiles occupées.
+        self.veillee_au_bilan: bool = False
         if _empty:
             return
 
@@ -1404,6 +1408,7 @@ class GameState:
                 wave2_rights=tuple(w2_avail) if etape == "2_POSE" else (),
                 public_history=history_tup,
                 post_triomphe=post_triomphe,
+                veillee_au_bilan=self.veillee_au_bilan,
                 concertation_cursor=cursor,
                 own_extra_wave1_pawn=any(
                     ts.lent_mini_to_seat == observer_seat and ts.lent_mini_in_hand
@@ -1441,6 +1446,7 @@ class GameState:
         st.seat_draws = [sd.clone() for sd in self.seat_draws]
         st.palets_retires = self.palets_retires
         st.result = self.result
+        st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
         st.potential_repousse_score_at_triomphe = (
             self.potential_repousse_score_at_triomphe
@@ -1491,6 +1497,7 @@ class GameState:
         st.seat_draws = [sd.clone() for sd in self.seat_draws]
         st.palets_retires = self.palets_retires
         st.result = self.result
+        st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
         st.potential_repousse_score_at_triomphe = (
             self.potential_repousse_score_at_triomphe

@@ -235,15 +235,15 @@ Ce que joue le moteur quand `clairiere` est allumée :
 - **Arrêt anticipé.** Si l'une des deux conditions est remplie, le chantier s'arrête : pas d'Accalmie, pas de Constructions de fin de tour. Vient le Dernier Enracinement, puis le Décompte.
 - **Tour 7.** Le chantier s'arrête aussi juste après l'Assaut : pas d'Accalmie au Tour 7. Dans le jeu de base, elle est jouée (décision 10 de l'auteur) ; les Constructions de fin de tour, elles, n'existent déjà pas au Tour 7.
 - **Dernier Enracinement.** Chaque Gouverneur enracine sans décision ses Gardiens et Nids encore Actifs tant qu'il a un Défenseur à lui sur la tuile ou sur une parcelle boisée d'un rayon de sa frontière, et qu'il reste des Souches non couvertes par un symbole de Repousse. Un Veilleur de la Clairière ne compte pas. Un pion ne sert qu'une fois ; celui qui ne peut servir qu'une tuile passe d'abord. Lors d'un arrêt anticipé, **une seule tuile par Gouverneur** : le moteur prend celle qui rapporte le plus de symboles, puis le plus petit numéro. Au Tour 7, sans limite.
-- **Ménage.** Les Veilleurs rentrent en main. Une Mini-Tuile qui portait un Veilleur n'est **rangée** (plus de place, mais toujours comptée comme Enracinée) que si la Veillée était formée ce tour-là. Dans le jeu de base, la place est usée dès qu'elle a servi.
+- **Ménage.** Les Veilleurs rentrent en main. Une Mini-Tuile qui portait un Veilleur n'est **rangée** (plus de place, mais toujours comptée comme Enracinée) que si la Veillée était formée **au Bilan** de ce tour. C'est ce verdict qui fait foi : un Tapir enraciné pendant l'Accalmie, ou bâti en fin de tour, n'y change plus rien. Dans le jeu de base, la place est usée dès qu'elle a servi.
 
-**Confirmé par l'auteur le 24 décembre 2026 :** le Bilan avant l'Accalmie ; la fin de l'Accalmie au Tour 7, qui revient sur la décision 10 pour cette règle à l'essai ; un Dernier Enracinement qui n'est pas gratuit, joué sans décision ; un témoin « trois cases sombres » qui ferme aussi le Sommeil du Patron.
+**Confirmé par l'auteur le 24 décembre 2026 :** le Bilan avant l'Accalmie ; la fin de l'Accalmie au Tour 7, qui revient sur la décision 10 pour cette règle à l'essai ; un Dernier Enracinement qui n'est pas gratuit, joué sans décision ; un témoin « trois cases sombres » qui ferme aussi le Sommeil du Patron ; le Bilan qui fait foi pour ranger les Mini-Tuiles (cas trouvé par la contre-expertise : avec le nouveau Tapir, la Veillée peut ne plus être la même au Ménage).
 
 Trois choix de mise en œuvre, à connaître pour lire une mesure :
 
 - Un Veilleur vise une Mini-Tuile précise ; s'il n'y est pas seul, il prend la première Mini-Tuile libre. Cela revient à des places communes.
 - Quand la partie continue après une fin anticipée (`continue_after_triomphe`, toutes les campagnes), le Décompte de l'arrêt est calculé sur une copie du plateau, Dernier Enracinement compris, et la partie réelle se poursuit sans lui.
-- La Veillée est jugée « formée » sur les pions présents au moment du Bilan et du Ménage, ce qui revient au même qu'à l'issue de la Pose muette puisqu'un Veilleur reste jusqu'au Ménage.
+- La Veillée est jugée « formée » une seule fois par tour, au Bilan, sur les pions alors présents. Le moteur garde ce verdict jusqu'au Ménage et le montre aux joueurs simulés : c'est une information publique.
 
 ## 6. Écarts avec le livret scellé (v9)
 

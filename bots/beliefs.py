@@ -346,6 +346,7 @@ def _build_fast_world_state(
     )
     st.result = None
     st.triomphe_snapshot = None
+    st.veillee_au_bilan = obs.veillee_au_bilan
     st.potential_repousse_score_at_triomphe = None
     st.ray_trees_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
