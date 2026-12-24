@@ -14,6 +14,7 @@
 5. **Ce que joue réellement le moteur :** `docs/REGLES_RC5_MOTEUR.md` (fiche descriptive tirée du code, validée par l'auteur le 23 déc. 2026 ; elle liste les écarts avec le livret scellé et les 17 décisions de l'auteur). Toute modification d'une règle dans `engine/` met cette fiche à jour dans le même commit.
 6. **Chantier « labo de mesure » :** `docs/PLAN_LABO_MESURE.md` (lots, état d'avancement, défauts connus).
 7. **Comparer deux branches du simulateur :** `docs/BANC_COMMUN.md` (mêmes mesures, mêmes parties, sur toute branche).
+8. **Dossier pour la fusion (branche `labo-mesure`) :** `docs/DOSSIER_FUSION_LABO_MESURE.md` (ce que le pré-tir complet révèle du jeu, forces et limites du simulateur, quoi garder) ; rapport du tir dans `data/digests/pre_tir/`.
 
 ## 2. Architecture en 3 niveaux & État actif du Cœur (`v1.0-rc5`)
 

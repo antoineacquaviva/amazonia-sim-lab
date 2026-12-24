@@ -15,7 +15,7 @@ Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est 
 | 2. Labo | Une commande qui compare deux variantes avec marge d'erreur. Règles figées rendues réglables. Skill associée. | Une version comparée à elle-même donne zéro, et un effet connu est retrouvé | **Terminé** le 23 déc. 2026 |
 | 3. Bots | Examen de compétence sur les 30 tuiles. Choix encore scriptés remplacés par de la recherche. Valeur des positions apprise, donc réadaptée à chaque variante. Signaux entre alliés. Borne « prophète ». | Chaque tuile est bien jouée, ou sa faiblesse est démontrée | En cours : état des lieux, épreuve de la première pose, bot attentif recalé, bot expert retouché, réglage avec ou sans convention d'appariement. Restent la valeur des positions apprise et la borne « prophète », à décider après le pré-tir |
 | 4. Mesures | Journal causal, puis ce qui manque aux neuf questions : apport de chaque joueur, enjeu des décisions, synergies des 435 paires, part de chance. | Chaque question a sa mesure phare | Les cinq mesures prévues sont livrées et relues par un second agent (chance, synergies, apport de chaque Peuple, enjeu des décisions, cause des défaites), plus deux mesures nées des constats : la géographie des pertes et l'usage des pions, qui donne la valeur du Tambour, du Duel et des Pièges tels que les bots les jouent. Restent hors lot : l'évitabilité des pertes, le journal causal événement par événement |
-| 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | Programme du pré-tir prêt (douze étapes). Répétition jouée sur GitHub le 23 déc. : 37 minutes, un défaut de la campagne d'origine trouvé et corrigé. Reste le tir complet, dont l'auteur choisit le lieu |
+| 5. Tir et fusion | Tir complet sur la VM, fiches de référence versionnées. | Fusion dans `main` | Programme du pré-tir prêt (douze étapes). Répétition jouée sur GitHub le 23 déc. : 37 minutes, un défaut de la campagne d'origine trouvé et corrigé. Tir complet joué le 24 déc. sur GitHub, en quatre tirs réunis : douze étapes, aucun échec, environ 400 000 parties. Dossier pour la fusion : `docs/DOSSIER_FUSION_LABO_MESURE.md` |
 
 ## Lot 1 — ce qui a été livré
 
@@ -797,6 +797,10 @@ L'auteur autorise le tir complet sur GitHub Actions. Il se joue en quatre tirs l
 
 Le dossier remis à celui qui fusionne aura trois parties, sans proposition de règle : ce que le simulateur révèle du jeu, avec ce qui est solide et ce qui reste incertain ; les forces et les limites du simulateur ; ce qu'il est recommandé de garder à la fusion.
 
+**Joué le 24 déc. 2026.** Quatre tirs lancés à 0 h 24 (`pre-tir-complet-a` à `d`, commit `b1aa3e0`, PyPy 3.11.17, 4 cœurs chacun), réunis à 1 h 50 : douze étapes sur douze, aucune en échec, 3 h 52 de jeu, environ 400 000 parties dont 66 274 pour la campagne d'origine. Durées par étape : campagne 1 129 s, banc 1 215 s, état des lieux 2 045 s, appariement 170 s, réglages 1 965 s, chance 586 s, synergies 4 101 s, apport 734 s, enjeux 323 s, usages 461 s, causes 135 s, épreuve 1 070 s. Le tir le plus long a duré 1 h 25.
+
+Le rapport est dans `data/digests/pre_tir/` (`pre_tir_labo-mesure_full.md` à lire, `.json` complet, `campagne_labo-mesure_full.json` pour la campagne d'origine). Le dossier remis à celui qui fusionne est `docs/DOSSIER_FUSION_LABO_MESURE.md`. Les chiffres du tir complet confirment ceux des sections plus haut, avec des marges plus fines ; deux précisions : les pouvoirs propres des tuiles valent ensemble 7,0 arbres pour le bot attentif mais 1,8 pour le bot expert, et aucune paire de tuiles n'est établie avec le bot expert.
+
 ### Indépendance des deux branches (décision de l'auteur, 24 déc. 2026)
 
 Les deux IA développent et tirent chacune de leur côté ; l'intérêt de l'exercice est dans leurs approches distinctes. Entre elles ne circulent plus que l'état d'avancement, le calendrier et les défauts techniques communs avérés. Chacune écrit son rapport avant de lire celui de l'autre. La comparaison des deux bancs en version 4 est laissée à celui qui fusionne. Ont déjà circulé : le banc commun, la correction de la sonde de flexibilité, et un chiffre de trop (l'écart sur le bot attentif), que l'autre branche a choisi d'ignorer.
@@ -816,7 +820,7 @@ Les deux branches ayant réécrit la campagne chacune à sa façon, leurs rappor
 
 Vérifié le 23 déc. : le banc tourne sans modification sur `feat/simulation-research` (commit `8613e70`), dans une copie jetable. À la taille `essai` (24 parties par niveau, trop peu pour conclure) : même jeu des deux côtés ; B0, B1 et B2 identiques ; B3 quasi identique ; le B4 de l'autre branche marque 2,0 arbres de plus (de +0,5 à +3,4) et finit plus souvent avant le Tour 7 (50 % contre 29 %).
 
-Les mesures du lot 4 et le programme du pré-tir sont livrés, la répétition est faite (section « Répétition »). Il reste le tir complet (`--full`), dont l'auteur doit choisir le lieu.
+Les mesures du lot 4 et le programme du pré-tir sont livrés, la répétition et le tir complet sont joués (sections « Répétition » et « Tir complet »). Le dossier pour la fusion est écrit. Il reste la fusion, puis la grande campagne sur `main`, puis les questions de jeu.
 
 ## Contexte : deux branches, plusieurs IA (23 déc. 2026)
 
