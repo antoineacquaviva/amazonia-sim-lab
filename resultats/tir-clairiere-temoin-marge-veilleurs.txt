@@ -1,0 +1,15 @@
+Tir : labo.py comparer --question 'Clairière aux Racines, témoin : marge de l'"'"'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés' --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.15 --max-paires 768 --budget-s 7200
+Question : Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés
+Référence : {"clairiere": true}
+Variante  : {"clairiere": true, "eveil_marge_veilleurs": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée sans bonus : +0.01 arbre(s), IC95 [-0.01 ; +0.03], réf. 32.16 | fins anticipées 19.79 % (+0.0) | 96 paires, 21.7 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 19.79 -> 19.79 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : +0.00 arbre(s), IC95 [+0.00 ; +0.00], réf. 33.95 | fins anticipées 53.12 % (+0.0) | 96 paires, 14.1 s | IDENTIQUE (AUCUNE_DIFFERENCE) | Éveil 14.58 -> 14.58 %, Sommeil 38.54 -> 38.54 %, les deux 0.0 -> 0.0 % | moins de 3.1 % de parties changées
+- B4_EXPERT / fin anticipée prioritaire : +0.00 arbre(s), IC95 [+0.00 ; +0.00], réf. 34.62 | fins anticipées 53.12 % (+0.0) | 96 paires, 12.5 s | IDENTIQUE (AUCUNE_DIFFERENCE) | Éveil 11.46 -> 11.46 %, Sommeil 41.67 -> 41.67 %, les deux 0.0 -> 0.0 % | moins de 3.1 % de parties changées
+- B3_ATTENTIF / fin anticipée sans bonus : +0.00 arbre(s), IC95 [+0.00 ; +0.00], réf. 33.55 | fins anticipées 25.0 % (+0.0) | 96 paires, 6.6 s | IDENTIQUE (AUCUNE_DIFFERENCE) | Éveil 0.0 -> 0.0 %, Sommeil 25.0 -> 25.0 %, les deux 0.0 -> 0.0 % | moins de 3.1 % de parties changées
+- B3_ATTENTIF / fin anticipée avec bonus : +0.00 arbre(s), IC95 [+0.00 ; +0.00], réf. 33.07 | fins anticipées 26.04 % (+0.0) | 96 paires, 3.5 s | IDENTIQUE (AUCUNE_DIFFERENCE) | Éveil 0.0 -> 0.0 %, Sommeil 26.04 -> 26.04 %, les deux 0.0 -> 0.0 % | moins de 3.1 % de parties changées
+- B3_ATTENTIF / fin anticipée prioritaire : +0.00 arbre(s), IC95 [+0.00 ; +0.00], réf. 32.02 | fins anticipées 31.25 % (+0.0) | 96 paires, 2.6 s | IDENTIQUE (AUCUNE_DIFFERENCE) | Éveil 6.25 -> 6.25 %, Sommeil 22.92 -> 22.92 %, les deux 2.08 -> 2.08 % | moins de 3.1 % de parties changées
+Robustesse : ROBUSTE (6 cellule(s), heuristique, recherche)
+Traçabilité : commit ab9e0f9, PyPy 3.11.17, 1152 parties, 61.1 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines, témoin : marge de l'"'"'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés' --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.15 --max-paires 768 --budget-s 7200 --workers 4 (commit ab9e0f9)
+Machine : PyPy 3.11.17, 4 cœurs, 61 s, code 0
