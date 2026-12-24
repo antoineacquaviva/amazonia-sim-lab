@@ -1,7 +1,7 @@
-"""Règle à l'essai « La Clairière aux Racines » : chaque phrase de la règle, vérifiée sur le moteur.
+"""« La Clairière aux Racines » : chaque phrase de la règle, vérifiée sur le moteur.
 
-La règle est éteinte par défaut : sans `clairiere=True`, le jeu reste v1.0-rc5 (les parties témoins
-le vérifient). Ces tests comparent, partout où c'est utile, le jeu de base et la règle à l'essai.
+La règle est le jeu par défaut depuis son adoption par l'auteur (24 déc. 2026). Le jeu v1.0-rc5
+reste une option (`JEU_RC5`) : ces tests comparent les deux partout où c'est utile.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from engine.core import (
     _repartir_la_clairiere,
     finish_accalmie,
 )
+from engine.state import JEU_RC5
 
 MRO = ("M", "R", "O")  # #01 et #02 (M-R), #05 et #06 (R-O), #03 et #04 (O-M) ; quorum : 2 joueurs
 VEILLER_01 = ("TUILE", "#01", False)
@@ -51,7 +52,9 @@ class _AgentInterdit:
 
 
 def _etat(peuples: tuple[str, ...] = MRO, *, clairiere: bool = True, **options: Any) -> GameState:
-    return GameState(GameConfig(peuples=peuples, clairiere=clairiere, **options))
+    """Le Cœur de la Clairière avec les anciennes cartes, sauf demande ; `clairiere=False` : le jeu v1.0-rc5."""
+    cartes = {"tapir_clairiere": False, "termitiere_clairiere": False}
+    return GameState(GameConfig(peuples=peuples, clairiere=clairiere, **{**cartes, **options}))
 
 
 def _enraciner(st: GameState, *tuiles: str) -> None:
@@ -84,10 +87,14 @@ def _sombres(st: GameState, n: int) -> None:
 # --------------------------------------------------------------------------- options
 
 
-def test_la_regle_est_eteinte_par_defaut_et_ses_complements_l_exigent() -> None:
-    base = GameConfig(peuples=MRO)
-    assert not (base.clairiere or base.tapir_clairiere or base.termitiere_clairiere or base.eveil_marge_veilleurs)
-    assert base.clairiere_cases_sombres_min == 0
+def test_la_regle_est_le_jeu_par_defaut_et_l_ancien_jeu_reste_une_option() -> None:
+    """Adoptée par l'auteur le 24 déc. 2026 : Cœur, nouveau Tapir et nouvelle Termitière par défaut."""
+    jeu = GameConfig(peuples=MRO)
+    assert jeu.clairiere and jeu.tapir_clairiere and jeu.termitiere_clairiere
+    assert not jeu.eveil_marge_veilleurs and jeu.clairiere_cases_sombres_min == 0  # les deux témoins
+    ancien = GameConfig(peuples=MRO, **JEU_RC5)
+    assert not (ancien.clairiere or ancien.tapir_clairiere or ancien.termitiere_clairiere)
+    # Les compléments n'ont de sens qu'avec le Cœur de la Clairière
     complements: tuple[dict[str, Any], ...] = (
         {"tapir_clairiere": True},
         {"termitiere_clairiere": True},
@@ -96,8 +103,8 @@ def test_la_regle_est_eteinte_par_defaut_et_ses_complements_l_exigent() -> None:
     )
     for complement in complements:
         with pytest.raises(ValueError, match="clairiere=true"):
-            GameConfig(peuples=MRO, **complement)
-        GameConfig(peuples=MRO, clairiere=True, **complement)
+            GameConfig(peuples=MRO, **{**JEU_RC5, **complement})
+        GameConfig(peuples=MRO, **complement)
 
 
 # --------------------------------------------------------------------------- veiller

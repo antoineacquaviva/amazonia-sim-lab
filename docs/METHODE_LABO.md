@@ -96,7 +96,7 @@ uv run python scripts/labo.py causes --bots B3_ATTENTIF --difficulte DIFFICILE
 uv run python scripts/labo.py chance --bots B3_ATTENTIF --tables 160 --repliques 1
 ```
 
-Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur visée, par défaut la moitié du seuil), `--bots`, `--objectifs trois`, `--difficulte NORMAL`, `--joueurs 3,4`, `--max-paires`, `--avec-tuiles 07` et `--sans-tuiles 07,16` (ne garder que les tables où ces tuiles siègent, ou ne siègent pas : c'est ce qui isole une règle des cartes qui l'accompagnent). Le constat donne aussi la part des parties finies par chaque voie (Éveil, Sommeil, les deux), dans la référence puis dans la variante. Les valeurs sont au format JSON (`true`, `2`, `[1,1,2]`) ; une valeur mal typée est refusée. `--robuste` ne se combine pas avec `--bots` ni `--objectifs`.
+Réglages utiles : `--seuil` (écart qui compte), `--precision` (marge d'erreur visée, par défaut la moitié du seuil), `--bots`, `--objectifs trois`, `--difficulte NORMAL`, `--joueurs 3,4`, `--max-paires`, `--reference clairiere=false tapir_clairiere=false termitiere_clairiere=false` (comparer au jeu v1.0-rc5, d'avant la Clairière : les trois ensemble), `--avec-tuiles 07` et `--sans-tuiles 07,16` (ne garder que les tables où ces tuiles siègent, ou ne siègent pas : c'est ce qui isole une règle des cartes qui l'accompagnent). Le constat donne aussi la part des parties finies par chaque voie (Éveil, Sommeil, les deux), dans la référence puis dans la variante. Les valeurs sont au format JSON (`true`, `2`, `[1,1,2]`) ; une valeur mal typée est refusée. `--robuste` ne se combine pas avec `--bots` ni `--objectifs`.
 
 ## Budget de calcul et de jetons
 

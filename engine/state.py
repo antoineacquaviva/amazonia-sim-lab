@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from dataclasses import replace as dataclass_replace
 from functools import lru_cache
 from types import MappingProxyType
-from typing import Any
+from typing import Any, TypedDict
 
 from engine.assises import (
     DIFFICULTIES,
@@ -172,15 +172,15 @@ class GameConfig:
     dotation_pieges_poses: int = 1
     dotation_anneaux_poses: int = 1
     dotation_insectes_poses: int = 1
-    # Règle à l'essai « La Clairière aux Racines » (éteinte par défaut : le jeu reste v1.0-rc5)
-    clairiere: bool = False
+    # « La Clairière aux Racines », adoptée par l'auteur le 24 déc. 2026 (le jeu v1.0-rc5 : `JEU_RC5`)
+    clairiere: bool = True
     # Témoin : nombre de cases Tactique sombres exigé pour veiller et pour le Bilan (0 = dès le Tour 1)
     clairiere_cases_sombres_min: int = 0
     # Témoin : marge de l'Éveil comptée en pions Veilleurs, et non en Gardiens et Nids Enracinés
     eveil_marge_veilleurs: bool = False
-    # Nouveaux pouvoirs de deux tuiles, à l'essai avec la Clairière
-    tapir_clairiere: bool = False
-    termitiere_clairiere: bool = False
+    # Nouveaux pouvoirs de deux tuiles, adoptés avec la Clairière
+    tapir_clairiere: bool = True
+    termitiere_clairiere: bool = True
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -882,6 +882,16 @@ class PlayerObservation:
 
     def tactic_at(self, col_1_6: int) -> TacticFace:
         return self.tactics[col_1_6 - 1]
+
+
+# Le jeu v1.0-rc5, d'avant « La Clairière aux Racines » : il reste jouable, pour comparer.
+class OptionsDuJeuRc5(TypedDict):
+    clairiere: bool
+    tapir_clairiere: bool
+    termitiere_clairiere: bool
+
+
+JEU_RC5: OptionsDuJeuRc5 = {"clairiere": False, "tapir_clairiere": False, "termitiere_clairiere": False}
 
 
 @lru_cache(maxsize=256)

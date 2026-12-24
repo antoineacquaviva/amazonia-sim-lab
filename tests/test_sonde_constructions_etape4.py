@@ -34,6 +34,9 @@ from engine import (
     run_step5a_accalmie,
     run_step5b_menage_ou_decompte,
 )
+from engine.state import (
+    JEU_RC5,  # ces tests portent sur le jeu v1.0-rc5, d'avant la Clairière
+)
 
 
 class _PassAgent:
@@ -122,6 +125,7 @@ def test_disable_triomphe_7_tours_et_triomphe_avec_repousse() -> None:
 
 def test_piste3_build_wave2_only_vague1_tapir_et_vague2() -> None:
     cfg = GameConfig(
+        **JEU_RC5,
         peuples=("M", "H", "O"),
         difficulty="NORMAL",
         build_wave2_only=True,
@@ -178,6 +182,7 @@ def test_piste3_build_wave2_only_vague1_tapir_et_vague2() -> None:
 def test_piste1_build_end_of_turn_immobilisation_cheffe_et_tour7() -> None:
     # 1) Deux bâtisseurs sur un Nid (#16, M<->I) restent immobilisés pendant 4.A, 4.B et 5.A
     cfg = GameConfig(
+        **JEU_RC5,
         peuples=("M", "I", "R"),
         difficulty="NORMAL",
         build_end_of_turn=True,
@@ -242,6 +247,7 @@ def test_piste1_build_end_of_turn_immobilisation_cheffe_et_tour7() -> None:
 
     # 2) Exception à chaud de #23 Le Rêve de la Cheffe en 4.A.2 sous build_end_of_turn=True
     cfg_ch = GameConfig(
+        **JEU_RC5,
         peuples=("H", "O", "I"),
         difficulty="NORMAL",
         build_end_of_turn=True,
@@ -279,6 +285,7 @@ def test_piste1_build_end_of_turn_immobilisation_cheffe_et_tour7() -> None:
     # B3_ATTENTIF et B4_EXPERT refusent de poser sur une tuile A_CONSTRUIRE au Tour 7 sous build_end_of_turn=True
     st_bot7 = GameState(
         GameConfig(
+            **JEU_RC5,
             peuples=("M", "I", "R"),
             difficulty="NORMAL",
             build_end_of_turn=True,

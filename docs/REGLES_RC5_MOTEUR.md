@@ -1,5 +1,7 @@
 # Amazonia : Dernier Rempart — ce que joue le moteur `v1.0-rc5`
 
+**Depuis le 24 déc. 2026, le jeu par défaut est celui de la section 5 bis, « La Clairière aux Racines »,** adoptée par l'auteur. Les sections 1 à 4 décrivent le jeu v1.0-rc5, qui reste jouable en option ; la Clairière y remplace la Veillée des Racines, le moment du Bilan, la fin du Tour 7 et le pouvoir de deux tuiles.
+
 **Statut : validée par l'auteur le 23 déc. 2026.** Cette fiche décrit le jeu tel que le moteur le simule (`engine/`, branche `main`, après correction du défaut de la décision 15). Elle est tirée du code, pas du livret. Elle ne remplace pas les documents scellés de `docs/sources_v9/` : elle sert à vérifier que le simulateur mesure bien le jeu voulu.
 
 Trois usages :
@@ -214,15 +216,15 @@ Le Guêpier des Hautes Cimes (#18) annule la hausse de Seuil de la Tactique Sur 
 
 Le nombre de tours (7) reste figé : la piste des Tactiques et celle des Rêves ont six cases. Les règles qui ne sont pas de simples chiffres (coupe rase, effet d'une percée, retour du Patron, départ des Insectes) n'ont pas d'option : chacune demanderait une variante de règle, donc une décision de l'auteur.
 
-### Règle à l'essai : La Clairière aux Racines (24 déc. 2026)
+### 5 bis. La Clairière aux Racines, adoptée le 24 déc. 2026
 
-Proposée par l'auteur le 24 décembre 2026, à l'essai. Elle est **éteinte par défaut** : tant que `clairiere` vaut `false`, le jeu est celui des sections 1 à 4 et les parties témoins du moteur sont inchangées. Les quatre autres options la complètent et l'exigent. Ses mesures et les lectures du texte à confirmer sont dans [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
+Proposée par l'auteur le 24 décembre 2026, mesurée, relue par une autre IA, puis **adoptée par l'auteur le même jour**. Le Cœur, le nouveau Tapir et la nouvelle Termitière sont **actifs par défaut** ; les parties témoins ont été régénérées (594 des 649 ont changé). Pour rejouer le jeu v1.0-rc5, éteindre les trois ensemble : `clairiere=false tapir_clairiere=false termitiere_clairiere=false`. Les compléments exigent `clairiere`. Ses mesures et les lectures du texte confirmées sont dans [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
 
 | Option | Défaut | Effet |
 | --- | --- | --- |
-| `clairiere` | non | Remplace la Veillée des Racines par la Clairière aux Racines, décrite ci-dessous. |
-| `tapir_clairiere` | non | Nouveau Tapir (#07) : effet continu, **aucune place** de Défenseur tant qu'il est Actif, plus de Mini-Tuile prêtée. Dès qu'un vrai pion veille, les Mammifères comptent aussi parmi les joueurs qui veillent. |
-| `termitiere_clairiere` | non | Nouvelle Termitière-Cathédrale (#16) : à l'Éclosion, elle pond comme tout Nid ; si sa parcelle porte alors au moins 2 Insectes, elle s'enracine aussitôt et les Insectes restent. Elle ne garde plus d'Insecte après une Parade. |
+| `clairiere` | **oui** | Remplace la Veillée des Racines par la Clairière aux Racines, décrite ci-dessous. |
+| `tapir_clairiere` | **oui** | Nouveau Tapir (#07) : effet continu, **aucune place** de Défenseur tant qu'il est Actif, plus de Mini-Tuile prêtée. Dès qu'un vrai pion veille, les Mammifères comptent aussi parmi les joueurs qui veillent. |
+| `termitiere_clairiere` | **oui** | Nouvelle Termitière-Cathédrale (#16) : à l'Éclosion, elle pond comme tout Nid ; si sa parcelle porte alors au moins 2 Insectes, elle s'enracine aussitôt et les Insectes restent. Elle ne garde plus d'Insecte après une Parade. |
 | `clairiere_cases_sombres_min` | 0 (0 à 5) | Témoin : on ne veille, et le Bilan des deux fins n'a lieu, qu'à partir de ce nombre de cases Tactique sombres. À 3, cela donne les Tours 4 à 6. |
 | `eveil_marge_veilleurs` | non | Témoin « Clairière pure » : la marge de l'Éveil se compte en pions Veilleurs, et non en Gardiens et Nids Enracinés. |
 
@@ -237,7 +239,7 @@ Ce que joue le moteur quand `clairiere` est allumée :
 - **Dernier Enracinement.** Chaque Gouverneur enracine sans décision ses Gardiens et Nids encore Actifs tant qu'il a un Défenseur à lui sur la tuile ou sur une parcelle boisée d'un rayon de sa frontière, et qu'il reste des Souches non couvertes par un symbole de Repousse. Un Veilleur de la Clairière ne compte pas. Un pion ne sert qu'une fois ; celui qui ne peut servir qu'une tuile passe d'abord. Lors d'un arrêt anticipé, **une seule tuile par Gouverneur** : le moteur prend celle qui rapporte le plus de symboles, puis le plus petit numéro. Au Tour 7, sans limite.
 - **Ménage.** Les Veilleurs rentrent en main. Une Mini-Tuile qui portait un Veilleur n'est **rangée** (plus de place, mais toujours comptée comme Enracinée) que si la Veillée était formée **au Bilan** de ce tour. C'est ce verdict qui fait foi : un Tapir enraciné pendant l'Accalmie, ou bâti en fin de tour, n'y change plus rien. Dans le jeu de base, la place est usée dès qu'elle a servi.
 
-**Confirmé par l'auteur le 24 décembre 2026 :** le Bilan avant l'Accalmie ; la fin de l'Accalmie au Tour 7, qui revient sur la décision 10 pour cette règle à l'essai ; un Dernier Enracinement qui n'est pas gratuit, joué sans décision ; un témoin « trois cases sombres » qui ferme aussi le Sommeil du Patron ; le Bilan qui fait foi pour ranger les Mini-Tuiles (cas trouvé par la contre-expertise : avec le nouveau Tapir, la Veillée peut ne plus être la même au Ménage).
+**Confirmé par l'auteur le 24 décembre 2026 :** le Bilan avant l'Accalmie ; la fin de l'Accalmie au Tour 7, qui revient sur la décision 10 ; un Dernier Enracinement qui n'est pas gratuit, joué sans décision ; un témoin « trois cases sombres » qui ferme aussi le Sommeil du Patron ; le Bilan qui fait foi pour ranger les Mini-Tuiles (cas trouvé par la contre-expertise : avec le nouveau Tapir, la Veillée peut ne plus être la même au Ménage).
 
 Trois choix de mise en œuvre, à connaître pour lire une mesure :
 

@@ -74,7 +74,7 @@ CONFIG_KEYS: tuple[str, ...] = (
     "dotation_pieges_poses",
     "dotation_anneaux_poses",
     "dotation_insectes_poses",
-    # Règle à l'essai « La Clairière aux Racines »
+    # « La Clairière aux Racines » (active par défaut) et ses deux témoins
     "clairiere",
     "clairiere_cases_sombres_min",
     "eveil_marge_veilleurs",

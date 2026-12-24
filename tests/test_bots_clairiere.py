@@ -2,7 +2,7 @@
 
 Dans le jeu de base, cette lecture donne les nombres d'avant : les parties témoins « bots » le
 vérifient partie par partie. Ces tests vérifient la lecture elle-même, et que les bots savent
-déclencher l'Éveil de la Forêt sous la règle à l'essai.
+déclencher l'Éveil de la Forêt sous la Clairière.
 """
 
 from __future__ import annotations
@@ -25,14 +25,16 @@ from engine import (
     run_step4b_assaut,
 )
 from engine.core import finish_accalmie
+from engine.state import JEU_RC5, OptionsDuJeuRc5
 
 MRO = ("M", "R", "O")  # quorum : 2 joueurs
+_COEUR_SEUL: OptionsDuJeuRc5 = {"clairiere": True, "tapir_clairiere": False, "termitiere_clairiere": False}
 MHIE = ("M", "H", "I", "E")  # le Tapir (Mammifères, Humains) y siège ; quorum : 3 joueurs
 
 
 def test_dans_le_jeu_de_base_la_lecture_donne_les_nombres_d_avant() -> None:
     for table in (MRO, MHIE, ("M", "R", "O", "H", "E", "I")):
-        st = GameState(GameConfig(peuples=table))
+        st = GameState(GameConfig(peuples=table, **JEU_RC5))
         veillee = lire_la_veillee(st.config, st.make_observation(0).tiles)
         assert veillee.quorum == len(table) // 2 + 1
         assert veillee.joueurs_a_reunir() == veillee.quorum
@@ -82,7 +84,7 @@ def test_celui_qui_veille_d_office_n_a_pas_de_pion_a_poser() -> None:
         assert veillee.hors_d_office({mammiferes, *autres[:2]}) == set(autres[:2])
 
     # Sans la nouvelle carte, les Mammifères veillent comme tout le monde
-    ancien = GameState(GameConfig(peuples=MHIE, clairiere=True))
+    ancien = GameState(GameConfig(peuples=MHIE, tapir_clairiere=False))
     ancien.tiles[tapir].status = STATUS_ACTIF
     assert lire_la_veillee(ancien.config, ancien.tiles.values()).d_office == frozenset()
 
@@ -111,7 +113,8 @@ def test_les_deux_familles_savent_declencher_l_eveil_sous_la_regle(
 
 def _apres_l_assaut(clairiere: bool = False) -> GameState:
     """Deux Veilleurs sur trois joueurs, aucune Percée : l'Éveil est acquis à la fin de l'Assaut."""
-    st = GameState(GameConfig(peuples=MRO, continue_after_triomphe=True, clairiere=clairiere))
+    regle = _COEUR_SEUL if clairiere else JEU_RC5
+    st = GameState(GameConfig(peuples=MRO, continue_after_triomphe=True, **regle))
     for tid, seat in (("#01", 0), ("#05", 1)):
         st.tiles[tid].status = STATUS_EN_REPOUSSE
         st.tiles[tid].occupants = [seat]

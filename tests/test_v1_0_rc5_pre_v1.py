@@ -41,6 +41,7 @@ from engine.rng import (
     machine_piece,
 )
 from engine.state import (
+    JEU_RC5,  # ces tests portent sur le jeu v1.0-rc5, d'avant la Clairière
     OUTCOME_TRIOMPHE_DOUBLE,
     OUTCOME_TRIOMPHE_EVEIL,
     OUTCOME_TRIOMPHE_SOMMEIL,
@@ -116,7 +117,7 @@ class _ScriptedAgent(UniformRandomAgent):
 def test_rc5_veillee_cartouche_unique_et_invariants() -> None:
     # Cercle 3J : M(0), R(1), H(2).
     # Tuiles actives : #01 (R->M), #02 (M->R), #07 (M->H), #09 (R->H), #21 (H->M Rêve), #22 (H->R Rêve).
-    st = GameState(GameConfig(peuples=("M", "R", "H"), difficulty="NORMAL"))
+    st = GameState(GameConfig(**JEU_RC5, peuples=("M", "R", "H"), difficulty="NORMAL"))
     st.tour = 3
     st.tiles["#02"].status = STATUS_EN_REPOUSSE  # Gardien M(0)->R(1)
     st.tiles["#09"].status = STATUS_EN_REPOUSSE  # Gardien R(1)->H(2) (hors frontière de M)
@@ -129,7 +130,7 @@ def test_rc5_veillee_cartouche_unique_et_invariants() -> None:
     assert st.tile_free_places("#21") == 0
 
     # Vérifier aussi qu'un Nid (#16) en Repousse offre 1 place puis 0 une fois épuisé
-    st_nid = GameState(GameConfig(peuples=("M", "R", "I"), difficulty="NORMAL"))
+    st_nid = GameState(GameConfig(**JEU_RC5, peuples=("M", "R", "I"), difficulty="NORMAL"))
     st_nid.tiles["#16"].status = STATUS_EN_REPOUSSE
     assert st_nid.tile_free_places("#16") == 1
     st_nid.tiles["#16"].repousse_epuisee = True
@@ -482,7 +483,7 @@ def test_rc5_auto_order_same_player_zero_clic_bga() -> None:
 
 def test_rc5_auto_enraciner_fin_tour7_zero_pause_bga() -> None:
     # Sur ("M", "H", "O"), #03 est un Gardien gouverné par M(0).
-    st = GameState(GameConfig(peuples=("M", "H", "O"), difficulty="NORMAL"))
+    st = GameState(GameConfig(**JEU_RC5, peuples=("M", "H", "O"), difficulty="NORMAL"))
     st.tour = 7
     st.col_sombre = [True] * 6
     st.tiles["#03"].status = STATUS_ACTIF

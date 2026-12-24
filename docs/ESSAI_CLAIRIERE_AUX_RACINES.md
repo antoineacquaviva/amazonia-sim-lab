@@ -1,6 +1,6 @@
 # Essai de règle : « La Clairière aux Racines »
 
-État au 24 décembre 2026, après contre-expertise. La règle est **à l'essai et éteinte par défaut** : le jeu joué reste v1.0-rc5. Elle vit sur la branche `regle-clairiere` ; les mesures ci-dessous sont jouées sur le code du commit `02f136d`. L'auteur décide de l'adopter ou non.
+**Règle adoptée par l'auteur le 24 décembre 2026,** au vu de ce dossier. Depuis, elle est le jeu par défaut sur la branche `regle-clairiere`. Les mesures ci-dessous ont été jouées avant l'adoption, sur le code du commit `02f136d`, quand la règle était une option éteinte : « jeu actuel » y désigne le jeu v1.0-rc5.
 
 ## En bref
 
@@ -265,9 +265,11 @@ Les conclusions sont les mêmes sans la convention. Un fait à part : sans elle,
 
 ## 7. Rejouer ces mesures
 
+Depuis l'adoption, la règle est le jeu par défaut : c'est l'ancien jeu qui se demande, en référence.
+
 ```bash
 uv run python scripts/labo.py consulter Clairière          # ce qui est au registre, l'état avant le chiffre
-uv run python scripts/labo.py comparer --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste
+uv run python scripts/labo.py comparer --reference clairiere=false tapir_clairiere=false termitiere_clairiere=false --robuste   # l'ancien jeu contre le jeu adopté
 uv run python scripts/labo.py comparer --variante clairiere=true --sans-tuiles 07,16 --bots B3_ATTENTIF
 uv run python scripts/labo.py comparer --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07
 uv run python scripts/labo.py comparer --variante clairiere=true --robuste --graine 2      # d'autres tirages
@@ -277,7 +279,6 @@ Les options se donnent derrière un seul `--variante`. `--avec-tuiles` et `--san
 
 ## 8. Suite
 
-1. **Si l'auteur le souhaite,** l'IA qui a fait la contre-expertise vérifie les corrections.
-2. **L'auteur** adopte la règle ou non. Les cinq lectures de la section 2 sont confirmées.
-3. **Si la règle est adoptée :** elle devient active par défaut, les parties témoins sont régénérées, le catalogue est rejoué et le rapport « ce qui a bougé » est lu (`labo.py bouge`). La marche est dans [`GUIDE_METHODOLOGIQUE.md`](GUIDE_METHODOLOGIQUE.md), section 7.
-4. **Si elle ne l'est pas :** les options sont retirées, les mesures restent au registre.
+1. **Adoption (24 décembre) :** l'auteur adopte la règle, sans seconde vérification des corrections.
+2. **Fait dans la foulée :** la règle est active par défaut, les parties témoins sont régénérées (594 sur 649 ont changé), le catalogue est rejoué. Rapport « ce qui a bougé » : sur 41 mesures d'essai, aucune ne dépasse sa marge, 38 changent sans la dépasser.
+3. **Reste :** rejouer en grand les mesures du registre faites sur l'ancien jeu, puis fusionner la branche.
