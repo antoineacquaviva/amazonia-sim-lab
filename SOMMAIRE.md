@@ -1,12 +1,21 @@
 # Registre des mesures : sommaire
 
-2351 mesures, 39 calculs. 631 à jour, 1720 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2353 mesures, 40 calculs. 631 à jour, 1722 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
 - **À jour** : même jeu, mêmes bots, même outil. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-tambour-b3-apres-corrections
+
+24 déc. 2026 · à rejouer · commit `b34dc20` · `labo.py usages --usages tambour --bot B3_ATTENTIF --blocs 384 --budget-s 3000`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Perte de la table privée d'un usage : sans le Tambour | B3_ATTENTIF | +4.73 arbres [+4.20 ; +5.27], établi | 384 blocs |
+| Perte de la table privée d'un usage : sans le Tambour, sur les seules tables où siègent les HUMAINS | B3_ATTENTIF | +6.31 arbres [+5.71 ; +6.92], établi | 384 blocs |
 
 ## tir-pre-tir-complet-d
 

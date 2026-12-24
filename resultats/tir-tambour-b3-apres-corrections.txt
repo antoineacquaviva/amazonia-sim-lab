@@ -1,0 +1,20 @@
+Tir : labo.py usages --usages tambour --bot B3_ATTENTIF --blocs 384 --budget-s 3000
+Usage des pions, bot B3_ATTENTIF : 384 blocs (une table, un tirage, 2 parties)
+Jeu : v1.0-rc5 par défaut
+Partie de base : 32.99 arbres, 6.7 tuiles bâties, 20.1 % de fins anticipées
+1re vague (29.4 poses par partie) : un Rêve actif 51 %, son propre rayon 31 %, un Gardien actif 18 % ; avec le Duel 0 %, avec le Tambour 12 %
+2e vague (21.0 poses par partie) : un Gardien à construire 28 %, un Nid à construire 20 %, le rayon d'un autre 15 %, un Rêve actif 12 %, un Rêve à construire 11 %, un Gardien actif 10 %, son propre rayon 4 %, un sanctuaire 0 % ; avec le Duel 1 %, avec le Tambour 13 %
+Accalmie (15.2 choix par partie) : S'infiltrer 37 %, ne rien faire 34 %, Enraciner 18 %, Tendre un Piège 11 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : un Rêve actif 39 %, son propre rayon 30 %, un Gardien actif 30 % / un Gardien à construire 36 %, un Nid à construire 22 %, le rayon d'un autre 17 %
+  REPTILES : un Rêve actif 44 %, son propre rayon 30 %, un Gardien actif 27 % / un Gardien à construire 42 %, un Nid à construire 19 %, le rayon d'un autre 16 %
+  OISEAUX : un Rêve actif 44 %, son propre rayon 31 %, un Gardien actif 26 % / un Gardien à construire 36 %, un Nid à construire 22 %, le rayon d'un autre 15 %
+  HUMAINS : un Rêve actif 73 %, son propre rayon 22 %, un Gardien actif 4 % / un Rêve à construire 56 %, un Rêve actif 22 %, le rayon d'un autre 8 %
+  ENTITES : un Rêve actif 53 %, son propre rayon 34 %, un Gardien actif 13 % / un Gardien à construire 28 %, un Nid à construire 22 %, le rayon d'un autre 16 %
+  INSECTES : un Rêve actif 54 %, son propre rayon 41 %, un Gardien actif 5 % / un Nid à construire 38 %, un Gardien à construire 20 %, le rayon d'un autre 20 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+sans le Tambour | 4.73 [4.20 ; 5.27] | 72.7 | 5.4 | 1.6 | tables avec HUMAINS : 6.31 [5.71 ; 6.92]
+Traçabilité : commit b34dc20, PyPy 3.11.17, 768 parties, 16.5 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas la valeur d'un usage que le bot joue mal : elle est sous-estimée · Rejeu : labo.py usages --usages tambour --bot B3_ATTENTIF --blocs 384 --budget-s 3000 --workers 4 (commit b34dc20)
+Machine : PyPy 3.11.17, 4 cœurs, 17 s, code 0
