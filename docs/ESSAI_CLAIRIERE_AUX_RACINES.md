@@ -29,12 +29,12 @@ Le « bouquet » réunit les trois premières. Le Sommeil du Patron garde sa con
 
 ## 2. Quatre lectures du texte, appliquées telles qu'écrites
 
-L'auteur ne les a pas commentées. Elles sont à confirmer.
+L'auteur ne les a pas encore confirmées.
 
-1. **Le Bilan a lieu avant l'Accalmie.** Aujourd'hui, il a lieu après. Regard local sur le jeu actuel : l'Accalmie n'a changé l'issue d'aucune fin anticipée, sur 2 304 parties du bot attentif et 192 du bot expert. Avancer le Bilan ne change donc pas qui finit tôt.
-2. **Au Tour 7, il n'y a plus d'Accalmie ni de constructions de fin de tour.** Le chantier s'arrête après l'Assaut ; le Dernier Enracinement est automatique et sans limite.
-3. **Le témoin « trois cases sombres » ferme tout le Bilan avant le Tour 4,** Sommeil du Patron compris, comme dans le texte d'origine.
-4. **À un arrêt anticipé, le moteur choisit la tuile enracinée :** pour chaque Gouverneur, celle qui porte le plus de symboles de Repousse ; à égalité, le plus petit numéro.
+1. **Le Bilan a lieu avant l'Accalmie.** Aujourd'hui : Assaut, Accalmie, Bilan. Avec la règle : Assaut, Bilan, Accalmie. Conséquence : un Gardien ou un Nid enraciné pendant l'Accalmie ne compte pour l'Éveil qu'au tour suivant ; une table ne peut pas voir les Percées puis enraciner pour gagner le tour même. Pour le Sommeil du Patron, rien ne change. Regard local sur le jeu actuel : l'Accalmie n'a changé l'issue d'aucune fin anticipée, sur 2 304 parties du bot attentif et 192 du bot expert.
+2. **Au Tour 7, il n'y a plus d'Accalmie.** Le chantier s'arrête après l'Assaut ; le Dernier Enracinement est automatique et sans limite. Aujourd'hui, l'Accalmie se joue au Tour 7 (décision 10 de l'auteur, 23 décembre), puis le moteur enracine tout seul ce qui convertit encore une Souche. La règle à l'essai revient donc sur cette décision. Les constructions de fin de tour n'existent déjà pas au Tour 7. Effet sur le score : environ +0,1 arbre sur les parties qui vont au bout (regard local, 552 paires du bot attentif).
+3. **Le témoin « trois cases sombres » ferme tout le Bilan avant le Tour 4,** Sommeil du Patron compris, alors qu'aujourd'hui le Sommeil finit des parties dès le Tour 2 (regard local, 768 parties du bot attentif : 51 des 181 parties finies par le Sommeil s'arrêtent aux Tours 2 et 3, aucune au Tour 1). Si le verrou ne devait fermer que la Clairière, ce témoin est à rejouer avec le Sommeil ouvert.
+4. **Le Dernier Enracinement d'un arrêt anticipé se joue sans décision.** Sur table, le Gouverneur choisirait sa tuile. Le moteur prend celle qui porte le plus de symboles de Repousse ; à égalité, le plus petit numéro. Il garde les deux conditions d'un Enracinement normal : seuls les Gardiens et les Nids, et un pion du Gouverneur sur la tuile ou sur une parcelle boisée d'un rayon de sa frontière. Il n'enracine rien s'il ne reste aucune Souche à couvrir. À confirmer : ce dernier geste demande-t-il bien un pion en place ?
 
 ## 3. Comment c'est mesuré
 
