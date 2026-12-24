@@ -1,0 +1,12 @@
+Tir : labo.py comparer --question 'Clairière aux Racines, sans convention d'"'"'appariement : la nouvelle Termitière contre l'"'"'ancienne' --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200
+Question : Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne
+Référence : {"clairiere": true}
+Variante  : {"clairiere": true, "termitiere_clairiere": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : avec #16 (64 tables)
+- B4_SANS_APPARIEMENT / fin anticipée avec bonus : +0.03 arbre(s), IC95 [-0.02 ; +0.08], réf. 28.4 | fins anticipées 16.28 % (+0.0) | 768 paires, 99.7 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.26 -> 0.13 %, Sommeil 16.02 -> 16.15 %, les deux 0.0 -> 0.0 %
+- B3_SANS_APPARIEMENT / fin anticipée avec bonus : +0.10 arbre(s), IC95 [-0.04 ; +0.23], réf. 31.19 | fins anticipées 18.68 % (+0.6) | 1536 paires, 47.3 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.07 -> 1.17 %, Sommeil 18.62 -> 18.1 %, les deux 0.0 -> 0.0 %
+Robustesse : ROBUSTE (2 cellule(s), heuristique, recherche)
+Traçabilité : commit d1f4d5e, PyPy 3.11.17, 4608 parties, 147.3 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines, sans convention d'"'"'appariement : la nouvelle Termitière contre l'"'"'ancienne' --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200 --workers 4 (commit d1f4d5e)
+Machine : PyPy 3.11.17, 4 cœurs, 147 s, code 0
