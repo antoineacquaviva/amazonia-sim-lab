@@ -27,14 +27,14 @@ Texte de l'auteur du 24 décembre 2026, avec ses arbitrages du même jour.
 
 Le « bouquet » réunit les trois premières. Le Sommeil du Patron garde sa condition actuelle. Ce que joue exactement le moteur est décrit dans [`REGLES_RC5_MOTEUR.md`](REGLES_RC5_MOTEUR.md), section « Règle à l'essai ».
 
-## 2. Quatre lectures du texte, appliquées telles qu'écrites
+## 2. Quatre lectures du texte, confirmées par l'auteur
 
-L'auteur ne les a pas encore confirmées.
+L'auteur les a confirmées le 24 décembre 2026 : le moteur joue bien ce qu'il voulait tester.
 
-1. **Le Bilan a lieu avant l'Accalmie.** Aujourd'hui : Assaut, Accalmie, Bilan. Avec la règle : Assaut, Bilan, Accalmie. Conséquence : un Gardien ou un Nid enraciné pendant l'Accalmie ne compte pour l'Éveil qu'au tour suivant ; une table ne peut pas voir les Percées puis enraciner pour gagner le tour même. Pour le Sommeil du Patron, rien ne change. Regard local sur le jeu actuel : l'Accalmie n'a changé l'issue d'aucune fin anticipée, sur 2 304 parties du bot attentif et 192 du bot expert.
-2. **Au Tour 7, il n'y a plus d'Accalmie.** Le chantier s'arrête après l'Assaut ; le Dernier Enracinement est automatique et sans limite. Aujourd'hui, l'Accalmie se joue au Tour 7 (décision 10 de l'auteur, 23 décembre), puis le moteur enracine tout seul ce qui convertit encore une Souche. La règle à l'essai revient donc sur cette décision. Les constructions de fin de tour n'existent déjà pas au Tour 7. Effet sur le score : environ +0,1 arbre sur les parties qui vont au bout (regard local, 552 paires du bot attentif).
-3. **Le témoin « trois cases sombres » ferme tout le Bilan avant le Tour 4,** Sommeil du Patron compris, alors qu'aujourd'hui le Sommeil finit des parties dès le Tour 2 (regard local, 768 parties du bot attentif : 51 des 181 parties finies par le Sommeil s'arrêtent aux Tours 2 et 3, aucune au Tour 1). Si le verrou ne devait fermer que la Clairière, ce témoin est à rejouer avec le Sommeil ouvert.
-4. **Le Dernier Enracinement d'un arrêt anticipé se joue sans décision.** Sur table, le Gouverneur choisirait sa tuile. Le moteur prend celle qui porte le plus de symboles de Repousse ; à égalité, le plus petit numéro. Il garde les deux conditions d'un Enracinement normal : seuls les Gardiens et les Nids, et un pion du Gouverneur sur la tuile ou sur une parcelle boisée d'un rayon de sa frontière. Il n'enracine rien s'il ne reste aucune Souche à couvrir. À confirmer : ce dernier geste demande-t-il bien un pion en place ?
+1. **Le Bilan a lieu avant l'Accalmie.** Aujourd'hui : Assaut, Accalmie, Bilan. Avec la règle : Assaut, Bilan, Accalmie. C'est l'effet voulu : la marge de l'Éveil repose sur les Gardiens et Nids Enracinés, et le Bilan passe avant l'Accalmie pour préserver le pari pris sous paravent. Une tuile enracinée pendant l'Accalmie ne compte qu'au Bilan du tour suivant. Pour le Sommeil du Patron, rien ne change. Regard local sur le jeu actuel : l'Accalmie n'a changé l'issue d'aucune fin anticipée, sur 2 304 parties du bot attentif et 192 du bot expert.
+2. **Au Tour 7, il n'y a plus d'Accalmie.** Sitôt l'Assaut achevé, le chantier s'arrête : Dernier Enracinement automatique, sans limite, puis Décompte final. Aujourd'hui, l'Accalmie se joue au Tour 7 (décision 10 de l'auteur, 23 décembre) : l'auteur revient sur cette décision pour la règle à l'essai. Toutes les fins de partie se déroulent ainsi de la même façon, et un arrêt sans enjeu disparaît sur BGA. Les constructions de fin de tour n'existent déjà pas au Tour 7. Effet sur le score : environ +0,1 arbre sur les parties qui vont au bout (regard local, 552 paires du bot attentif).
+3. **Le témoin « trois cases sombres » ferme tout le Bilan avant le Tour 4,** Sommeil du Patron compris : c'était sa raison d'être. Aujourd'hui, le Sommeil finit des parties dès le Tour 2 (regard local, 768 parties du bot attentif : 51 des 181 parties finies par le Sommeil s'arrêtent aux Tours 2 et 3, aucune au Tour 1). Le témoin n'est pas à rejouer : son coût confirme le choix d'une règle de base ouverte dès le Tour 1.
+4. **Le Dernier Enracinement n'est pas gratuit, et il se joue sans décision.** Conditions d'un Enracinement normal : seuls les Gardiens et les Nids encore Actifs, avec un Défenseur du Gouverneur sur la tuile ou sur une parcelle boisée d'un des deux rayons de sa frontière. Un Veilleur de la Clairière ne compte pas ; un même pion ne sert qu'une fois ; les pions qui ne peuvent servir qu'une tuile passent d'abord. Une tuile par Gouverneur lors d'un arrêt anticipé, sans plafond au Tour 7, tant qu'il reste des Souches non couvertes. Le moteur choisit la tuile qui porte le plus de symboles de Repousse ; à égalité, le plus petit numéro.
 
 ## 3. Comment c'est mesuré
 
@@ -237,7 +237,7 @@ Les options se donnent derrière un seul `--variante`. `--avec-tuiles` et `--san
 
 ## 8. Suite
 
-1. **L'auteur** confirme ou corrige les quatre lectures de la section 2, puis adopte la règle ou non.
-2. **Une autre IA** relit l'adaptation des bots avant l'adoption.
+1. **Une autre IA** relit l'adaptation des bots (contre-expertise).
+2. **L'auteur** adopte la règle ou non. Les quatre lectures de la section 2 sont confirmées.
 3. **Si la règle est adoptée :** elle devient active par défaut, les parties témoins sont régénérées, le catalogue est rejoué et le rapport « ce qui a bougé » est lu (`labo.py bouge`). La marche est dans [`GUIDE_METHODOLOGIQUE.md`](GUIDE_METHODOLOGIQUE.md), section 7.
 4. **Si elle ne l'est pas :** les options sont retirées, les mesures restent au registre.

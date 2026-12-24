@@ -111,7 +111,8 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont corrigés dep
 - **Avant :** l’auteur a levé le gel, et les deux défauts d’instruments sont corrigés. C’est fait.
 - **Règle choisie le 24 décembre :** « La Clairière aux Racines » (nouveau Cœur, nouveau Tapir, nouvelle Termitière-Cathédrale). Codée en cinq options éteintes par défaut sur la branche `regle-clairiere`.
 - **Mesurée le 24 décembre :** 15 tirs, 143 808 parties, deux familles de bots, avec et sans appariement. Dossier : [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
-- **Attend :** la décision de l’auteur (quatre lectures du texte à confirmer, puis adoption ou non) et la contre-expertise des bots par une autre IA.
+- **Lectures du texte :** les quatre points où la règle s’écarte du jeu actuel sont confirmés par l’auteur (24 décembre), dont la fin de l’Accalmie au Tour 7.
+- **Attend :** la contre-expertise des bots par une autre IA, puis la décision d’adoption de l’auteur.
 - **Outil prêt :** `labo.py bouge` donne le rapport « ce qui a bougé » ; la marche est dans le guide, sections 6 et 7.
 - **Fini quand** E1 à E4 sont reçues sur ce cas réel.
 - **Auteur :** choisit la règle, puis l’adopte ou non au vu de la mesure.

@@ -236,6 +236,31 @@ def test_dernier_enracinement_s_arrete_quand_toutes_les_souches_sont_couvertes()
     assert [st.tiles[t].status for t in ("#02", "#03")].count(STATUS_EN_REPOUSSE) == 1
 
 
+def test_dernier_enracinement_un_meme_pion_ne_sert_qu_une_fois() -> None:
+    """Confirmé par l'auteur le 24 déc. 2026 : le geste n'est pas gratuit, il faut un pion par tuile."""
+    st = _etat()
+    _sombres(st, 6)
+    st.tiles["#02"].status = st.tiles["#03"].status = STATUS_ACTIF  # deux Gardiens des Mammifères
+    st.rayons[0].parcel(1).defenseurs += [0]  # un seul pion, sur un rayon commun aux deux frontières
+    st.hands[0] -= 1
+    _souches(st, 5)
+    run_step4b_assaut(st)
+    assert (st.tiles["#02"].status, st.tiles["#03"].status) == (STATUS_EN_REPOUSSE, STATUS_ACTIF)
+
+
+def test_dernier_enracinement_un_veilleur_de_la_clairiere_ne_compte_pas() -> None:
+    """Confirmé par l'auteur le 24 déc. 2026 : seul un Défenseur sur la tuile ou en forêt enracine."""
+    st = _etat()
+    _enraciner(st, "#01", "#05")
+    _veiller(st, "#01", 0)  # le seul pion posé des Mammifères veille dans la Clairière
+    _veiller(st, "#05", 1)
+    st.tiles["#02"].status = STATUS_ACTIF  # leur Gardien reste Actif, sans Défenseur éligible
+    _souches(st, 5)
+    run_step4b_assaut(st)
+    assert st.result is not None and st.result.outcome == OUTCOME_TRIOMPHE_EVEIL
+    assert st.tiles["#02"].status == STATUS_ACTIF and st.result.symboles == 2
+
+
 def test_la_partie_qui_continue_garde_le_decompte_de_l_arret_sans_toucher_au_plateau() -> None:
     st = _etat(continue_after_triomphe=True)
     _enraciner(st, "#01", "#05")
