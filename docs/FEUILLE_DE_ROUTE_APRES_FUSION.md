@@ -1,6 +1,6 @@
 # Feuille de route
 
-La grande campagne est jouée : elle a rendu ses résultats le 24 décembre, et le registre, construit pendant qu’elle tournait, les a reçus sans rien rejouer. L’analyse de la campagne est terminée (24 décembre) : le gel est levé, les deux défauts d’instruments sont corrigés et le rapport « ce qui a bougé » est construit. L’auteur a choisi la règle de l’étape 6, « La Clairière aux Racines » : elle est codée en option éteinte et mesurée ; la suite attend sa décision d’adoption et une contre-expertise des bots. L’entretien des bots avance à côté, et tout se rejoint à la première évolution du jeu.
+La grande campagne est jouée : elle a rendu ses résultats le 24 décembre, et le registre, construit pendant qu’elle tournait, les a reçus sans rien rejouer. L’analyse de la campagne est terminée (24 décembre) : le gel est levé, les deux défauts d’instruments sont corrigés et le rapport « ce qui a bougé » est construit. L’auteur a choisi la règle de l’étape 6, « La Clairière aux Racines » : elle est codée en option éteinte, mesurée, puis relue par une autre IA dont les constats sont corrigés ; la suite attend sa décision d’adoption. L’entretien des bots avance à côté, et tout se rejoint à la première évolution du jeu.
 
 ```mermaid
 flowchart TD
@@ -38,7 +38,7 @@ Les lettres renvoient aux exigences du [cahier des charges](CAHIER_DES_CHARGES_A
 | C1 à C4 : interface commune | Fait : six verbes, constats de vingt lignes au plus, code de rejeu vérifié d'un Python à l'autre |
 | C5 : accès des trois IA | À vérifier par les essais en conversation (étape 4) |
 | D1 à D4 : contrôle des bots, journal, angles morts | Fait : `labo.py controle`, `docs/CONTROLE_DES_BOTS.md`, `docs/JOURNAL_DES_BOTS.md`, `docs/ANGLES_MORTS_DES_BOTS.md` |
-| D5, D6 : deux familles, deux IA | Règles écrites. Pour la règle de l'étape 6, Claude a adapté les deux familles, sur décision de l'auteur : une contre-expertise par une autre IA est due avant l'adoption |
+| D5, D6 : deux familles, deux IA | Règles écrites. Pour la règle de l'étape 6, Claude a adapté les deux familles, sur décision de l'auteur. La contre-expertise par une autre IA est faite (24 décembre) : verdict « à corriger », trois défauts des bots corrigés |
 | E1 à E3 : changement de règle | Reçues sur « La Clairière aux Racines » (branche `regle-clairiere`) : option éteinte et 649 parties témoins identiques (E1), jeu actuel toujours jouable (E2), règle, bots et instrument dans des commits séparés (E3) |
 | E4 : rapport « ce qui a bougé » | Fait : `labo.py bouge`. Vide entre `main` et la branche corrigée (41 mesures identiques) ; non vide entre avant et après la fusion, où les bots ont changé (3 écarts dépassent leur marge sur 403) |
 | Analyse de la campagne (étape 1 bis) | Terminée le 24 décembre. Rien n'a été modifié dans le dépôt, rien n'est entré au registre |
@@ -110,9 +110,10 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont corrigés dep
 - **Contenu :** la règle que l’auteur choisit parmi les propositions de l’analyse (étape 1 bis) suit la marche du guide, de l’option éteinte au rapport « ce qui a bougé ».
 - **Avant :** l’auteur a levé le gel, et les deux défauts d’instruments sont corrigés. C’est fait.
 - **Règle choisie le 24 décembre :** « La Clairière aux Racines » (nouveau Cœur, nouveau Tapir, nouvelle Termitière-Cathédrale). Codée en cinq options éteintes par défaut sur la branche `regle-clairiere`.
-- **Mesurée le 24 décembre :** 15 tirs, 143 808 parties, deux familles de bots, avec et sans appariement. Dossier : [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
-- **Lectures du texte :** les quatre points où la règle s’écarte du jeu actuel sont confirmés par l’auteur (24 décembre), dont la fin de l’Accalmie au Tour 7.
-- **Attend :** la contre-expertise des bots par une autre IA, puis la décision d’adoption de l’auteur.
+- **Mesurée le 24 décembre :** 16 tirs, 173 184 parties, deux familles de bots, avec et sans appariement, sur deux séries de tirages. Dossier : [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
+- **Lectures du texte :** les cinq points où la règle s’écarte du jeu actuel sont confirmés par l’auteur (24 décembre), dont la fin de l’Accalmie au Tour 7 et le Bilan qui fait foi pour ranger les Mini-Tuiles.
+- **Contre-expertise (24 décembre) :** une autre IA a relu le moteur, les bots et les mesures. Verdict : « à corriger ». Trois défauts des bots sont corrigés, sept tests ajoutés, et toutes les mesures sont rejouées ; les séries précédentes sont écartées.
+- **Attend :** la décision d’adoption de l’auteur. S’il le souhaite, l’IA qui a relu vérifie d’abord les corrections.
 - **Outil prêt :** `labo.py bouge` donne le rapport « ce qui a bougé » ; la marche est dans le guide, sections 6 et 7.
 - **Fini quand** E1 à E4 sont reçues sur ce cas réel.
 - **Auteur :** choisit la règle, puis l’adopte ou non au vu de la mesure.
