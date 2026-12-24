@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2383 mesures, 49 calculs. 631 à jour, 1752 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2385 mesures, 50 calculs. 631 à jour, 1754 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -225,6 +225,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true, "neutralized_tiles": ["#16"], "termitiere_clairiere": true} | B4_EXPERT | -0.23 arbres [-0.61 ; +0.15], négligeable | 768 paires |
 | Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint — {"clairiere": true, "termitiere_clairiere": true} moins {"clairiere": true, "neutralized_tiles": ["#16"], "termitiere_clairiere": true} | B3_ATTENTIF | -1.16 arbres [-1.48 ; -0.84], établi | 768 paires |
+
+## tir-clairiere-pouvoir-tapir
+
+24 déc. 2026 · à rejouer · commit `b2b65f7` · `labo.py comparer --question Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint --reference clairiere=true tapir_clairiere=true neutralized_tiles=["#07"] --variante clairiere=true tapir_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.15 --max-paires 768 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true, "neutralized_tiles": ["#07"], "tapir_clairiere": true} | B4_EXPERT | -0.07 arbres [-0.23 ; +0.09], négligeable | 768 paires |
+| Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true, "neutralized_tiles": ["#07"], "tapir_clairiere": true} | B3_ATTENTIF | -0.45 arbres [-0.64 ; -0.26], négligeable | 768 paires |
 
 ## tir-clairiere-nouvelle-termitiere
 
