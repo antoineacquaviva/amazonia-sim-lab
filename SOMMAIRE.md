@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2465 mesures, 68 calculs. 631 à jour, 1834 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2471 mesures, 69 calculs. 631 à jour, 1840 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -220,6 +220,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], identique | 96 paires |
 | Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], identique | 96 paires |
 | Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], identique | 96 paires |
+
+## tir-clairiere2-temoin-marge-grand
+
+24 déc. 2026 · à rejouer · commit `440a7c0` · `labo.py comparer --question Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.002 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} (objectif CONSERVATION_PURE) | B4_EXPERT | +0.00 arbres [-0.00 ; +0.00], négligeable | 1536 paires |
+| Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} | B4_EXPERT | +0.00 arbres [-0.02 ; +0.03], négligeable | 1536 paires |
+| Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.02 arbres [-0.01 ; +0.04], négligeable | 1536 paires |
+| Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], identique | 96 paires |
+| Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], identique | 96 paires |
+| Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés — {"clairiere": true, "eveil_marge_veilleurs": true} moins {"clairiere": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.00 arbres [+0.00 ; +0.00], identique | 96 paires |
 
 ## tir-clairiere2-tapir-sans-appariement
 
