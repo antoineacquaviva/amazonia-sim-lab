@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from bots.agents import (
+    ATTENTIVE_TILE_CALIBRATION,
     AttentiveCoreAgent,
     FamilyRandomAgent,
     HeuristicParameterizedAgent,
@@ -41,6 +42,11 @@ AGENT_KINDS: tuple[str, ...] = (
     "STYLE_ETOUFFEUR",
     "STYLE_EGOISTE",
     "STYLE_SACRIFICATEUR",
+    # Sondes de comportement : le même bot, sans la convention d'appariement pour bâtir à deux
+    "B3_SANS_APPARIEMENT",
+    "B4_SANS_APPARIEMENT",
+    # Profil attentif non recalé orienté défense de forêt (référence feat/simulation-research)
+    "B3_PRUDENT",
 )
 
 
@@ -233,7 +239,7 @@ def make_agent(
         return MyopicCoreAgent(bot_seed=bot_seed)
     if kind == "B2_FAMILIAL":
         return OccasionalCoreAgent(bot_seed=bot_seed)
-    if kind == "B3_ATTENTIF":
+    if kind in ("B3_ATTENTIF", "B3_SANS_APPARIEMENT", "B3_PRUDENT"):
         return HeuristicParameterizedAgent(
             bot_seed=bot_seed,
             horizon=5,
@@ -243,8 +249,10 @@ def make_agent(
             objective=objective,
             weights=weights,
             target_ratio=target_ratio,
+            tile_calibration=0.0 if kind == "B3_PRUDENT" else ATTENTIVE_TILE_CALIBRATION,
+            pairing_convention=kind != "B3_SANS_APPARIEMENT",
         )
-    if kind == "B4_EXPERT":
+    if kind in ("B4_EXPERT", "B4_SANS_APPARIEMENT"):
         return SearchReferenceAgent(
             bot_seed=bot_seed,
             n_worlds=4,
@@ -255,6 +263,7 @@ def make_agent(
             objective=objective,
             weights=weights,
             target_ratio=target_ratio,
+            pairing_convention=kind == "B4_EXPERT",
         )
     if kind == "B5_QUASI_OPTIMAL":
         return SearchReferenceAgent(
@@ -307,6 +316,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             jardinier_bonus=20.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "STYLE_SABOTEUR":
         return HeuristicParameterizedAgent(
@@ -319,6 +329,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             sabotage_bonus=20.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "STYLE_CONTROLEUR":
         return HeuristicParameterizedAgent(
@@ -331,6 +342,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             control_bonus=20.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "STYLE_ETOUFFEUR":
         return HeuristicParameterizedAgent(
@@ -343,6 +355,7 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             etouffeur_bonus=22.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
     if kind == "STYLE_EGOISTE":
         return HeuristicParameterizedAgent(

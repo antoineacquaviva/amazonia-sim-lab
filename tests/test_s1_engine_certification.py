@@ -8,7 +8,7 @@ import math
 from collections import Counter
 from typing import Any
 
-from bots import AttentiveCoreAgent, UniformRandomAgent
+from bots import AttentiveCoreAgent, HeuristicParameterizedAgent, UniformRandomAgent
 from engine import (
     ALL_197_CIRCLES,
     ALL_394_STARTS,
@@ -221,14 +221,22 @@ def test_defi_01_etancheite_information_jumeaux_et_tisseur() -> None:
     assert obs_m_on.seat_draws[2].is_public is True
     assert obs_m_on.seat_draws[2].dice == (6,)
 
-    # Un bot lisant les menaces visibles réagit différemment sous Tisseur actif vs inactif
+    # Un bot lisant les menaces visibles réagit différemment sous Tisseur actif vs inactif.
+    # Le barème est pris sans le recalage des tuiles du profil attentif (lot 3 du labo) : ce
+    # test porte sur la lecture des menaces, pas sur l'arbitrage entre forêt et tuiles.
     st_on.wave = 2
     st_off.wave = 2
     leg_t = list_legal_wave_actions(st_on, 0, wave=2)
-    act_off = AttentiveCoreAgent(bot_seed=1).choose_wave_action(
+
+    def _lecteur_de_menaces() -> HeuristicParameterizedAgent:
+        return HeuristicParameterizedAgent(
+            bot_seed=1, horizon=5, partner_reasoning=2, temperature=0.0, tile_knowledge=1.0
+        )
+
+    act_off = _lecteur_de_menaces().choose_wave_action(
         st_off.make_observation(0), leg_t, wave=2
     )
-    act_on = AttentiveCoreAgent(bot_seed=1).choose_wave_action(
+    act_on = _lecteur_de_menaces().choose_wave_action(
         st_on.make_observation(0), leg_t, wave=2
     )
     assert act_on[0] == "FORET" and act_on[1] in (
