@@ -40,7 +40,13 @@ from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
 from engine.catalog import ALL_TILE_IDS, CATALOG_30_TILES
 from engine.core import play_game
 from engine.rng import GameScenario
-from engine.state import GameConfig, GameState
+from engine.state import (
+    OUTCOME_TRIOMPHE_DOUBLE,
+    OUTCOME_TRIOMPHE_EVEIL,
+    OUTCOME_TRIOMPHE_SOMMEIL,
+    GameConfig,
+    GameState,
+)
 
 SCHEMA = "labo-v1"
 
@@ -248,17 +254,29 @@ def _neutralized(arm: Bras) -> frozenset[str]:
 def table_pools(
     required_tiles: frozenset[str] = frozenset(),
     n_players: Sequence[int] = (3, 4, 5, 6),
+    excluded_tiles: frozenset[str] = frozenset(),
 ) -> list[list[CircleSpec]]:
-    """Tables éligibles, une liste par taille, chacune dans un ordre qui équilibre Peuples et tuiles."""
+    """Tables éligibles, une liste par taille, chacune dans un ordre qui équilibre Peuples et tuiles.
+
+    Une table est éligible si toutes les tuiles requises y siègent et aucune des tuiles exclues.
+    """
     sizes = sorted(set(n_players))
     if not sizes or any(n not in _BALANCED_BY_N for n in sizes):
         raise ValueError(f"Tailles de table invalides : {tuple(n_players)} (3 à 6 joueurs)")
     pools = [
-        [c for c in _BALANCED_BY_N[n] if required_tiles <= set(c.active_tiles)] for n in sizes
+        [
+            c
+            for c in _BALANCED_BY_N[n]
+            if required_tiles <= set(c.active_tiles) and not (excluded_tiles & set(c.active_tiles))
+        ]
+        for n in sizes
     ]
     pools = [pool for pool in pools if pool]
     if not pools:
-        raise ValueError(f"Aucune table ne réunit {sorted(required_tiles)} à {tuple(sizes)} joueurs")
+        sans = f" sans {sorted(excluded_tiles)}" if excluded_tiles else ""
+        raise ValueError(
+            f"Aucune table ne réunit {sorted(required_tiles)}{sans} à {tuple(sizes)} joueurs"
+        )
     return pools
 
 
@@ -282,9 +300,16 @@ def pair_table(
 _Task = tuple[int, str, int, int, str, str, ConfigItems, tuple[str, ...]]
 # Résultat : (score officiel, score T7, palets initiaux, fin anticipée, tuiles suivies bâties,
 # empreinte de l'état final, somme des tours de construction des tuiles suivies, déclenchements
-# de leurs pouvoirs). Les six premiers champs disent si deux parties sont les mêmes.
-_Outcome = tuple[int, int, int, bool, int, str, int, int]
+# de leurs pouvoirs, voie de la fin anticipée). Les six premiers champs disent si deux parties
+# sont les mêmes.
+_Outcome = tuple[int, int, int, bool, int, str, int, int, str]
 _N_IDENTITY = 6
+# Voies d'une fin anticipée, dans l'ordre du constat
+VOIES_DE_FIN: tuple[tuple[str, str], ...] = (
+    ("eveil", OUTCOME_TRIOMPHE_EVEIL),
+    ("sommeil", OUTCOME_TRIOMPHE_SOMMEIL),
+    ("double", OUTCOME_TRIOMPHE_DOUBLE),
+)
 
 _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
 
@@ -321,6 +346,7 @@ def _play(task: _Task) -> _Outcome:
         hashlib.sha256(repr(st.canonical_snapshot()[:-1]).encode("utf-8")).hexdigest()[:12],
         sum(built[t] for t in watch if t in built),
         sum(dict(smp.tile_activations).get(t, 0) for t in watch),
+        smp.official_outcome if smp.is_triomphe else "",
     )
 
 
@@ -499,6 +525,14 @@ class _Cell:
             "score_officiel_pct_foret": _metric(d_pct, [100.0 * r[0] / float(r[2]) for r in refs]),
             "score_tour7_arbres": _metric(self._deltas(1), [float(r[1]) for r in refs]),
             "fins_anticipees_pct": _metric(d_tri, [100.0 * float(r[3]) for r in refs]),
+            # Part des parties finies par chaque voie, dans chaque bras
+            "fins_par_voie_pct": {
+                nom: {
+                    "reference": _r(100.0 * sum(1 for o in refs if o[8] == code) / float(n)),
+                    "variante": _r(100.0 * sum(1 for o in vars_ if o[8] == code) / float(n)),
+                }
+                for nom, code in VOIES_DE_FIN
+            },
             "prob_superiorite_pct": _r(100.0 * wins / float(n), 1),
             "parties_changees_pct": _r(100.0 * self._n_changed() / float(n), 1),
             "ecart_type_des_ecarts": _r(sd),
@@ -567,8 +601,19 @@ def compare(
     workers: int = 2,
     base_seed: int = 20261223,
     question: str = "",
+    avec_tuiles: Sequence[str] = (),
+    sans_tuiles: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Compare une variante à une référence et retourne un constat compact (schéma labo-v1)."""
+    """Compare une variante à une référence et retourne un constat compact (schéma labo-v1).
+
+    `avec_tuiles` et `sans_tuiles` restreignent la mesure aux tables où ces tuiles siègent, ou
+    ne siègent pas : c'est ce qui isole une règle des cartes qui l'accompagnent.
+    """
+    for t in (*avec_tuiles, *sans_tuiles):
+        if t not in ALL_TILE_IDS:
+            raise ValueError(f"Tuile inconnue : {t!r}")
+    if set(avec_tuiles) & set(sans_tuiles):
+        raise ValueError("Une même tuile ne peut pas être demandée et exclue")
     for kind in (*bots, *(b for b in (reference.bot, variante.bot) if b is not None)):
         if kind not in AGENT_KINDS:
             raise ValueError(f"Bot inconnu : {kind!r}. Bots : {', '.join(AGENT_KINDS)}")
@@ -601,7 +646,11 @@ def compare(
     neut_ref, neut_var = _neutralized(reference), _neutralized(variante)
     watch = tuple(sorted(neut_ref ^ neut_var))
     watch_in_reference = bool(watch) and set(watch) <= set(neut_var)
-    pools = table_pools(frozenset(neut_ref | neut_var), n_players)
+    pools = table_pools(
+        frozenset(neut_ref | neut_var) | frozenset(avec_tuiles),
+        n_players,
+        frozenset(sans_tuiles),
+    )
     diffs = list(difficulties)
 
     # Si les deux bras imposent leur bot, la liste de bots ne change plus rien : une seule famille
@@ -670,6 +719,11 @@ def compare(
         "seuil_arbres": seuil_arbres,
         "precision_visee_arbres": precision,
         "tables_eligibles": sum(len(pool) for pool in pools),
+        **(
+            {"tables": {"avec": sorted(avec_tuiles), "sans": sorted(sans_tuiles)}}
+            if avec_tuiles or sans_tuiles
+            else {}
+        ),
         "tailles_de_table": [pool[0].n_players for pool in pools],
         "difficultes": diffs,
         "cellules": cells,
@@ -856,13 +910,25 @@ def render_text(result: dict[str, Any]) -> str:
         f"Écart = variante - référence, en arbres au score officiel "
         f"(seuil d'intérêt : {result['seuil_arbres']} arbre)"
     )
+    tables = result.get("tables")
+    if tables:
+        morceaux = [
+            f"{mot} {', '.join(ids)}" for mot, ids in (("avec", tables["avec"]), ("sans", tables["sans"])) if ids
+        ]
+        lines.append(f"Tables : {' ; '.join(morceaux)} ({result['tables_eligibles']} tables)")
     for c in result["cellules"]:
         off = c["score_officiel_arbres"]
         tri = c["fins_anticipees_pct"]
         ic = "IC95 indisponible" if off["ic95"] is None else f"IC95 [{off['ic95'][0]:+.2f} ; {off['ic95'][1]:+.2f}]"
         extra = ""
+        voies = c.get("fins_par_voie_pct")
+        if voies:
+            extra = " | " + ", ".join(
+                f"{nom} {voies[cle]['reference']} -> {voies[cle]['variante']} %"
+                for nom, cle in (("Éveil", "eveil"), ("Sommeil", "sommeil"), ("les deux", "double"))
+            )
         if "measure_status" in c:
-            extra = f" | tuile bâtie {c['tuiles_suivies_baties_pct']} % ({c['measure_status']})"
+            extra += f" | tuile bâtie {c['tuiles_suivies_baties_pct']} % ({c['measure_status']})"
         if "parties_changees_borne95_pct" in c:
             extra += f" | moins de {c['parties_changees_borne95_pct']} % de parties changées"
         if "paires_pour_detecter_le_seuil" in c:

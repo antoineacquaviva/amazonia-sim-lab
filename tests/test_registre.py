@@ -369,3 +369,28 @@ def test_consulter_dit_pourquoi_rejouer_et_montre_d_abord_ce_qui_a_le_moins_chan
     assert lignes[1].startswith("[à jour] ") and lignes[1].endswith("apres-correction/001")
     assert lignes[2].startswith("[à rejouer : outil modifié] ") and lignes[2].endswith("campagne/001")
     assert lignes[3].startswith("[à rejouer : bots modifiés, outil modifié] ") and lignes[3].endswith("avant-fusion/001")
+
+
+def test_une_comparaison_restreinte_a_des_tables_le_dit_dans_son_libelle() -> None:
+    constat = {
+        "schema": "labo-v1",
+        "reference": {"jeu": "par défaut"},
+        "variante": {"clairiere": True},
+        "tables": {"avec": [], "sans": ["#07", "#16"]},
+        "cellules": [
+            {
+                "bot": "B3_ATTENTIF",
+                "objectif": "EQUILIBRE",
+                "n_paires": 96,
+                "verdict": "NEGLIGEABLE",
+                "score_officiel_arbres": {"ecart": 0.1, "ic95": [-0.1, 0.3], "reference": 33.0},
+                "fins_par_voie_pct": {"eveil": {"reference": 0.0, "variante": 1.0}},
+            }
+        ],
+    }
+    (m,) = [x for x in reg._de_comparaison(constat) if x is not None]
+    assert "(tables sans #07" in m["libelle"] and "#16" in m["libelle"]
+    assert m["extra"]["fins_par_voie_pct"] == {"eveil": {"reference": 0.0, "variante": 1.0}}
+    del constat["tables"]
+    (m,) = [x for x in reg._de_comparaison(constat) if x is not None]
+    assert "tables" not in m["libelle"]

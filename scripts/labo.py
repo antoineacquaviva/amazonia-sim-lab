@@ -70,6 +70,16 @@ def _add_common(sub: argparse.ArgumentParser) -> None:
     sub.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes (le premier regard de 24 paires est toujours joué).")
     sub.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
     sub.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    sub.add_argument(
+        "--avec-tuiles",
+        default="",
+        help="Ne garder que les tables où ces tuiles siègent (numéros séparés par des virgules, ex. 07).",
+    )
+    sub.add_argument(
+        "--sans-tuiles",
+        default="",
+        help="Ne garder que les tables où aucune de ces tuiles ne siège (ex. 07,16).",
+    )
     sub.add_argument("--workers", type=int, default=2)
     sub.add_argument("--graine", type=int, default=20261223)
     sub.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
@@ -108,9 +118,16 @@ def _run(args: argparse.Namespace, reference: Bras, variante: Bras) -> int:
         workers=args.workers,
         base_seed=args.graine,
         question=args.question,
+        avec_tuiles=_tuiles(args.avec_tuiles),
+        sans_tuiles=_tuiles(args.sans_tuiles),
     )
     _emit(args, result, render_text(result))
     return 0
+
+
+def _tuiles(texte: str) -> list[str]:
+    """« 07,16 » ou « #07,#16 » -> identifiants du catalogue."""
+    return ["#" + m.strip().lstrip("#").zfill(2) for m in texte.split(",") if m.strip()]
 
 
 def _budget_refuse(args: argparse.Namespace) -> bool:

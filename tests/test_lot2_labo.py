@@ -414,3 +414,34 @@ def test_la_cellule_porte_le_bot_qui_joue_vraiment() -> None:
     assert cell["bot"] == "B3_ATTENTIF"
     (cell,) = compare(Bras(bot="B1_DEBUTANT"), Bras(bot="B2_FAMILIAL"), max_pairs=24, workers=1)["cellules"]
     assert cell["bot"] == "B1_DEBUTANT -> B2_FAMILIAL"
+
+
+def test_comparer_se_restreint_aux_tables_avec_ou_sans_une_tuile() -> None:
+    """Isoler une règle des cartes qui l'accompagnent : tables où une tuile siège, ou ne siège pas."""
+    kw: dict[str, Any] = {"bots": ("B2_FAMILIAL",), "max_pairs": 24, "workers": 1}
+    partout = compare(Bras(), Bras(), **kw)
+    assert partout["tables_eligibles"] == 197 and "tables" not in partout
+    sans = compare(Bras(), Bras(), sans_tuiles=("#16", "#07"), **kw)
+    assert sans["tables_eligibles"] == 85
+    assert sans["tables"] == {"avec": [], "sans": ["#07", "#16"]}
+    assert "Tables : sans #07, #16 (85 tables)" in render_text(sans)
+    avec = compare(Bras(), Bras(), avec_tuiles=("#07",), **kw)
+    assert avec["tables_eligibles"] == 64 and avec["tables"] == {"avec": ["#07"], "sans": []}
+    les_deux = compare(Bras(), Bras(), avec_tuiles=("#07",), sans_tuiles=("#16",), **kw)
+    assert les_deux["tables_eligibles"] == 48
+    with pytest.raises(ValueError, match="demandée et exclue"):
+        compare(Bras(), Bras(), avec_tuiles=("#07",), sans_tuiles=("#07",), **kw)
+    with pytest.raises(ValueError, match="Tuile inconnue"):
+        compare(Bras(), Bras(), sans_tuiles=("#31",), **kw)
+
+
+def test_le_constat_dit_par_quelle_voie_les_parties_finissent() -> None:
+    (cell,) = compare(Bras(), Bras(), bots=("B3_ATTENTIF",), max_pairs=48, workers=1)["cellules"]
+    voies = cell["fins_par_voie_pct"]
+    assert set(voies) == {"eveil", "sommeil", "double"}
+    for bras in ("reference", "variante"):
+        total = sum(voies[v][bras] for v in voies)
+        assert total == pytest.approx(cell["fins_anticipees_pct"]["reference"], abs=0.02)
+    assert voies["sommeil"]["reference"] > 0.0  # le Sommeil du Patron arrive dans ce petit plan
+    res = compare(Bras(), Bras(), bots=("B3_ATTENTIF",), max_pairs=24, workers=1)
+    assert "Éveil" in render_text(res) and "Sommeil" in render_text(res)
