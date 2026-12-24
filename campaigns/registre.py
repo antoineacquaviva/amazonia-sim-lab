@@ -905,14 +905,27 @@ def ligne_de_fiche(fiche: dict[str, Any], reference: Reference) -> str:
     bots = " · " + ", ".join(fiche["bots"]) if fiche.get("bots") else ""
     taille = taille_en_clair(fiche)
     return (
-        f"[{etat(fiche, reference)}] {fiche['libelle']}{bots} : {resultat_en_clair(fiche)}"
+        f"[{etat_en_clair(fiche, reference)}] {fiche['libelle']}{bots} : {resultat_en_clair(fiche)}"
         f" · {taille + ' · ' if taille else ''}{date_courte(fiche['date'])} · {fiche['id']}"
     )
 
 
-def _ordre(fiche: dict[str, Any], reference: Reference) -> tuple[int, str, int]:
+def etat_en_clair(fiche: dict[str, Any], reference: Reference) -> str:
+    """L'état, et pour une mesure à rejouer ce qui a changé depuis : « à rejouer : outil modifié »."""
+    nom = etat(fiche, reference)
+    return f"{nom} : {raison(fiche, reference)}" if nom == "à rejouer" else nom
+
+
+def _ordre(fiche: dict[str, Any], reference: Reference) -> tuple[int, int, str, int]:
+    """À jour d'abord ; puis ce qui s'en écarte le moins (l'outil seul avant les bots), le plus récent, le plus gros."""
     taille = max([v for v in (fiche.get("taille") or {}).values() if isinstance(v, (int, float))] or [0])
-    return (ETATS.index(etat(fiche, reference)), "".join(chr(255 - ord(c)) for c in fiche["date"]), -int(taille))
+    ecarts = 0 if etat(fiche, reference) == "à jour" else raison(fiche, reference).count(",") + 1
+    return (
+        ETATS.index(etat(fiche, reference)),
+        ecarts,
+        "".join(chr(255 - ord(c)) for c in fiche["date"]),
+        -int(taille),
+    )
 
 
 def sans_repetitions(fiches: list[dict[str, Any]]) -> list[dict[str, Any]]:

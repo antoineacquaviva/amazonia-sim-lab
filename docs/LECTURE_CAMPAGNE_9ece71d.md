@@ -1,6 +1,8 @@
 # Lire la campagne du 24 décembre 2026 (commit `9ece71d`)
 
-Note pour l'IA qui analysera cette campagne. Elle ne contient que des faits vérifiés dans les fichiers et dans le code : aucune interprétation du jeu, aucune piste de règle.
+Note pour l'IA qui analyse cette campagne. Elle ne contient que des faits vérifiés dans les fichiers et dans le code : aucune interprétation du jeu, aucune piste de règle.
+
+> **Depuis la fin de l'analyse (24 décembre 2026).** Les deux défauts d'instruments de la section 5 sont corrigés. Aucun chiffre de cette note n'a changé. Mais la correction change l'empreinte de l'outil : sur le code corrigé, 508 des 517 mesures du pré-tir s'affichent « à rejouer » (raison : outil modifié) ; les 102 de la campagne, le banc et l'épreuve restent « à jour ». Les sections 1 et 5 décrivent l'état au moment de l'analyse.
 
 ## 1. État de l'import
 
@@ -123,7 +125,7 @@ La campagne parle en points de forêt, le labo en arbres. Les barreaux de l'éch
 
 ## 5. Les deux défauts d'instruments connus
 
-Ils ne sont pas corrigés : le moteur, les bots et les instruments restent gelés jusqu'à la fin de l'analyse.
+Pendant l'analyse, ils n'étaient pas corrigés : le moteur, les bots et les instruments étaient gelés. Ils le sont depuis (encadré en tête).
 
 | | Défaut 1 : étiquette de `comparer` | Défaut 2 : arrêt de `chance` |
 | --- | --- | --- |

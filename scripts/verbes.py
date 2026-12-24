@@ -34,6 +34,13 @@ def ajouter_parseurs(subs: Any) -> None:
     p_ctl.add_argument("--fichier", type=Path, default=None, help="Fichier de banc local.")
     p_ctl.add_argument("--hors-ligne", action="store_true", help="Lit la copie locale du registre, sans le rapatrier.")
 
+    p_bou = subs.add_parser("bouge", help="Ce qui a bougé entre deux versions : les écarts qui dépassent leur marge.")
+    p_bou.add_argument("--avant", nargs="+", default=None, help="Calculs du registre de l'ancienne version.")
+    p_bou.add_argument("--apres", nargs="+", default=None, help="Calculs du registre de la nouvelle version.")
+    p_bou.add_argument("--depuis", default=None, help="Commit : rejoue les essais du catalogue sur ce commit et ici.")
+    p_bou.add_argument("--tout", action="store_true", help="Tous les écarts, sans limite de lignes.")
+    p_bou.add_argument("--hors-ligne", action="store_true", help="Lit la copie locale du registre, sans le rapatrier.")
+
     p_app = subs.add_parser("approfondir", help="Lance un calcul long sur GitHub : NOM -- commande du labo.")
     p_app.add_argument("--rejouer", action="store_true", help="Même si le registre a déjà cette mesure, à jour.")
     p_app.add_argument("nom", help="Nom du tir : minuscules, chiffres et tirets.")
@@ -213,6 +220,92 @@ def controle(args: argparse.Namespace) -> int:
     return 1 if any(ligne["etat"] == "ALERTE" for ligne in lignes) else 0
 
 
+def jouer_les_essais(racine: Path, dossier: Path, nom: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Joue chaque essai du catalogue avec le code de `racine` ; rend ses fiches et les essais manqués.
+
+    Les explorations n'y sont pas : une exploration donne une piste, pas une mesure.
+    """
+    import subprocess
+
+    from campaigns import catalogue
+    from campaigns import registre as reg
+
+    fiches: list[dict[str, Any]] = []
+    manques: list[str] = []
+    for rang, entree in enumerate(catalogue.entrees()):
+        if entree.essai[0] not in reg.INSTRUMENTS:
+            continue
+        sortie = dossier / f"{nom}-{rang:02d}.json"
+        fin = subprocess.run(
+            [sys.executable, "scripts/labo.py", *entree.essai, "--sortie", str(sortie)],
+            cwd=racine,
+            capture_output=True,
+            text=True,
+            timeout=900,
+            check=False,
+        )
+        if fin.returncode != 0 or not sortie.is_file():
+            manques.append(shlex.join(entree.essai))
+            continue
+        resultat = json.loads(sortie.read_text(encoding="utf-8"))
+        nouvelles = reg.construire_fiches(
+            resultat, source=nom, date="", commande=list(entree.essai), versions=lambda _instrument: {}
+        )
+        for fiche in nouvelles:
+            fiche["essai"] = shlex.join(entree.essai)
+        fiches += nouvelles
+    return fiches, manques
+
+
+def bouge(args: argparse.Namespace) -> int:
+    """Rapport « ce qui a bougé » : deux calculs du registre, ou le catalogue rejoué sur deux versions."""
+    import subprocess
+    import tempfile
+
+    from campaigns import mouvements
+    from scripts.registre import lire_registre
+
+    limite = None if args.tout else LIGNES_MAX - 6
+    if args.depuis is not None:
+        if args.avant or args.apres:
+            raise ValueError("--depuis rejoue le catalogue : il ne se combine pas avec --avant et --apres.")
+        with tempfile.TemporaryDirectory() as tmp:
+            ancien = Path(tmp) / "avant"
+            pose = subprocess.run(
+                ["git", "worktree", "add", "--detach", str(ancien), args.depuis],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if pose.returncode != 0:
+                raise ValueError(f"Commit introuvable dans ce dépôt : {args.depuis} (essaie « git fetch »).")
+            try:
+                avant, manques_avant = jouer_les_essais(ancien, Path(tmp), "avant")
+                apres, manques_apres = jouer_les_essais(ROOT, Path(tmp), "apres")
+            finally:
+                subprocess.run(
+                    ["git", "worktree", "remove", "--force", str(ancien)], cwd=ROOT, capture_output=True, check=False
+                )
+        print(mouvements.rendre(mouvements.comparer(avant, apres), args.depuis, "cet arbre de travail", limite=limite))
+        for version, manques in ((args.depuis, manques_avant), ("cet arbre de travail", manques_apres)):
+            for commande in manques:
+                print(f"Essai non joué sur {version} : labo.py {commande}")
+        print("Essais du catalogue, à leur plus petite taille : un écart sous sa marge demande un calcul plus long.")
+        return 0
+    if not args.avant or not args.apres:
+        raise ValueError("Donne --avant et --apres (calculs du registre), ou --depuis COMMIT.")
+    fiches = lire_registre(rafraichir=not args.hors_ligne)
+    connues = {f["source"]["nom"] for f in fiches}
+    for nom in (*args.avant, *args.apres):
+        if nom not in connues:
+            raise ValueError(f"Calcul inconnu du registre : {nom}")
+    avant = [f for f in fiches if f["source"]["nom"] in args.avant]
+    apres = [f for f in fiches if f["source"]["nom"] in args.apres]
+    print(mouvements.rendre(mouvements.comparer(avant, apres), " + ".join(args.avant), " + ".join(args.apres), limite=limite))
+    return 0
+
+
 def approfondir(args: argparse.Namespace) -> int:
     from scripts import tir
 
@@ -235,4 +328,4 @@ def suivre(args: argparse.Namespace) -> int:
     return 0
 
 
-VERBES = {"catalogue": catalogue, "controle": controle, "approfondir": approfondir, "suivre": suivre, "consulter": consulter}
+VERBES = {"bouge": bouge, "catalogue": catalogue, "controle": controle, "approfondir": approfondir, "suivre": suivre, "consulter": consulter}

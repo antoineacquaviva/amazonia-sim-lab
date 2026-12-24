@@ -25,7 +25,7 @@
    - **Banc commun V4 :** `scripts/banc.py` (`docs/BANC_COMMUN.md`) et archives de référence des deux branches sources sous `data/digests/`.
    - **Pré-tir & validateur :** `scripts/pre_tir.py` et `scripts/valider_pretir.py`.
 6. **Rapport de fusion & validation finale :** `docs/RAPPORT_FUSION_RC5.md` et `data/digests/banc_fusion_rc5.json` (branches sources `feat/simulation-research` et `labo-mesure` ainsi que la PR #1 brouillon préservées intactes).
-7. **Chantiers d'après fusion (branche `apres-fusion`, en relecture) :** registre des mesures (branche `registre`, `scripts/labo.py consulter`), catalogue des questions, lecture des résultats, contrôle des bots et journal des essais. Ordre et avancement : `docs/FEUILLE_DE_ROUTE_APRES_FUSION.md`. La campagne complète du 24 déc. 2026 (commit `9ece71d`, 66 754 parties et onze mesures du labo) est versée au registre ; son analyse part de `docs/LECTURE_CAMPAGNE_9ece71d.md`. Le moteur, les bots et les instruments sont gelés jusqu'à la fin de cette analyse.
+7. **Chantiers d'après fusion (branche `apres-fusion`, en relecture) :** registre des mesures (branche `registre`, `scripts/labo.py consulter`), catalogue des questions, lecture des résultats, contrôle des bots et journal des essais. Ordre et avancement : `docs/FEUILLE_DE_ROUTE_APRES_FUSION.md`. La campagne complète du 24 déc. 2026 (commit `9ece71d`, 66 754 parties et onze mesures du labo) est versée au registre ; son analyse part de `docs/LECTURE_CAMPAGNE_9ece71d.md`. L'analyse est terminée (24 déc. 2026) : le gel est levé, les deux défauts d'instruments sont corrigés, et `scripts/labo.py bouge` donne le rapport « ce qui a bougé » entre deux versions.
 
 ## Commandes usuelles
 ```bash

@@ -165,7 +165,7 @@ Privations : `construction` (plus aucun chantier), `chantier_gardien`, `chantier
 | `entre_tables` | groupe | Ce qui change d'une table à l'autre |
 | `score_pct_par_taille`, `score_pct_par_difficulte` | étiquettes, % de forêt | Score en % de forêt, par taille de table et par difficulté |
 | `ecart_type_entre_compositions_pct` | points de forêt | Écart entre cercles de Peuples, à taille et difficulté égales, une fois le tirage retiré |
-| `presence_d_un_peuple_pct` | étiquettes | Par Peuple : score des tables où il siège moins les autres, en points de forêt |
+| `presence_d_un_peuple_pct` | étiquettes | Par Peuple : score des tables où il siège moins les autres, en points de forêt. Vide quand le plan a moins de trois tables par taille et difficulté : sans marge, pas de mesure |
 | `entre_niveaux` | étiquettes | Une entrée par couple de bots, du plus faible au plus fort |
 | `ecart_pct_foret` | points de forêt | Bot fort moins bot faible |
 | `ecart_arbres` | arbres | Le même écart en arbres |

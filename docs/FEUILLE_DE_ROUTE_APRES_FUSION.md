@@ -1,6 +1,6 @@
 # Feuille de route
 
-La grande campagne est jouée : elle a rendu ses résultats le 24 décembre, et le registre, construit pendant qu’elle tournait, les a reçus sans rien rejouer. L’analyse de la campagne commence maintenant : elle n’attend ni la relecture de la branche, ni la fusion, ni les essais. L’entretien des bots avance à côté, et tout se rejoint à la première évolution du jeu.
+La grande campagne est jouée : elle a rendu ses résultats le 24 décembre, et le registre, construit pendant qu’elle tournait, les a reçus sans rien rejouer. L’analyse de la campagne est terminée (24 décembre) : le gel est levé, les deux défauts d’instruments sont corrigés et le rapport « ce qui a bougé » est construit. La suite attend la règle que l’auteur choisira pour l’étape 6. L’entretien des bots avance à côté, et tout se rejoint à la première évolution du jeu.
 
 ```mermaid
 flowchart TD
@@ -10,9 +10,9 @@ flowchart TD
     E1 --> I["Import dans le registre<br/>sans rien rejouer"]
     E2 --> I
     E2 --> E3["3. Catalogue et six verbes"]
-    I --> AN["1 bis. Analyse de la campagne<br/>conversation neuve, sur la branche apres-fusion"]
-    AN --> G["Fin du gel<br/>quand l'auteur dit que l'analyse est finie"]
-    G --> DF["Correction des deux défauts d'instruments"]
+    I --> AN["1 bis. Analyse de la campagne<br/>terminée le 24 déc."]
+    AN --> G["Fin du gel<br/>levé le 24 déc."]
+    G --> DF["Correction des deux défauts d'instruments<br/>faite le 24 déc."]
     E3 --> RL["Relecture par une autre IA<br/>puis fusion dans main"]
     E3 --> E4["4. Essais avec les trois IA"]
     AN --> E6["6. Première évolution du jeu<br/>l'auteur choisit la règle parmi les propositions de l'analyse"]
@@ -39,10 +39,13 @@ Les lettres renvoient aux exigences du [cahier des charges](CAHIER_DES_CHARGES_A
 | C5 : accès des trois IA | À vérifier par les essais en conversation (étape 4) |
 | D1 à D4 : contrôle des bots, journal, angles morts | Fait : `labo.py controle`, `docs/CONTROLE_DES_BOTS.md`, `docs/JOURNAL_DES_BOTS.md`, `docs/ANGLES_MORTS_DES_BOTS.md` |
 | D5, D6 : deux familles, deux IA | Règles écrites ; à vérifier au premier recodage d'un bot |
-| E1 à E4 : changement de règle | Au premier changement de règle. Le rapport « ce qui a bougé » (E4) reste à construire |
-| Analyse de la campagne (étape 1 bis) | Peut commencer. Point de départ : `docs/LECTURE_CAMPAGNE_9ece71d.md` |
+| E1 à E3 : changement de règle | Au premier changement de règle |
+| E4 : rapport « ce qui a bougé » | Fait : `labo.py bouge`. Vide entre `main` et la branche corrigée (41 mesures identiques) ; non vide entre avant et après la fusion, où les bots ont changé (3 écarts dépassent leur marge sur 403) |
+| Analyse de la campagne (étape 1 bis) | Terminée le 24 décembre. Rien n'a été modifié dans le dépôt, rien n'est entré au registre |
 
-Deux défauts d'instruments ont été trouvés en chemin. Ils sont notés dans `docs/ANGLES_MORTS_DES_BOTS.md` et seront corrigés à la fin du gel (étape 1). Aucun des deux ne touche un chiffre de la campagne.
+Deux défauts d'instruments ont été trouvés en chemin. Ils sont corrigés depuis la fin du gel, chacun avec son test. Aucun chiffre n'a bougé : le catalogue rejoué avant et après la correction donne 41 mesures identiques.
+
+**Conséquence au registre.** La correction change deux instruments, donc l'empreinte de l'outil. Sur le code corrigé, 508 mesures du labo de la campagne passent « à rejouer » (raison : outil modifié) ; les 102 de la campagne, le banc et l'épreuve restent « à jour ». Le rejeu complet attendra l'étape 6, où une règle changera de toute façon le moteur : on ne rejoue qu'une fois.
 
 ## Les étapes
 
@@ -61,8 +64,8 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont notés dans `
 - **Import :** fait. L’import a vérifié tout seul que les fichiers viennent bien de `main` ; leurs 619 mesures sont « à jour ». `labo.py consulter MOT` les rend en premier.
 - **Contrôle des bots sur le banc de la campagne :** feu vert sur les quatre épreuves (`labo.py controle`).
 - **Fini quand** le rapport sépare ce que les deux familles de bots confirment de ce qui dépend du bot : à vérifier à la lecture du rapport.
-- **Gel prolongé :** le moteur, les bots et les instruments restent intouchés jusqu’à ce que l’auteur dise que l’analyse (étape 1 bis) est finie, et non plus jusqu’à la fin de la campagne. Les deux défauts d’instruments seront corrigés après. La relecture par une autre IA peut avancer ; ses corrections qui touchent aux instruments attendent aussi.
-- **Auteur :** dit quand l’analyse est finie. Ton intention sur le cœur est notée dans `docs/PLAN_LABO_MESURE.md`.
+- **Gel :** le moteur, les bots et les instruments sont restés intouchés pendant toute l’analyse (étape 1 bis). L’auteur a levé le gel le 24 décembre, en disant l’analyse terminée. Les deux défauts d’instruments ont été corrigés aussitôt ; les corrections d’une relecture qui touchent aux instruments peuvent entrer.
+- **Auteur :** rien à faire. Ton intention sur le cœur est notée dans `docs/PLAN_LABO_MESURE.md`.
 
 ### 1 bis. Analyse de la campagne
 
@@ -74,7 +77,7 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont notés dans `
 - **Nature :** une mission de conception. L’auteur y demande explicitement des propositions de règles et de tuiles. Le principe 4 du cahier des charges (« l’IA répond à la question posée, elle n’ouvre pas de chantier de règle ») reste valable pour toutes les autres conversations.
 - **Limites :** l’analyse ne modifie rien dans le dépôt, et aucune de ses conclusions n’entre au registre.
 - **Point de départ :** `docs/LECTURE_CAMPAGNE_9ece71d.md`, une note de faits.
-- **Finie quand** l’auteur le dit. Le gel de l’étape 1 est alors levé.
+- **Finie :** le 24 décembre, sur parole de l’auteur. Le gel de l’étape 1 est levé.
 - **Suite :** l’auteur choisit parmi ses propositions la règle de l’étape 6. C’est le premier usage réel du registre ; il ne remplace pas les essais de l’étape 4.
 
 ### 2. Registre des mesures (A)
@@ -105,7 +108,9 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont notés dans `
 ### 6. Première évolution du jeu (E)
 
 - **Contenu :** la règle que l’auteur choisit parmi les propositions de l’analyse (étape 1 bis) suit la marche du guide, de l’option éteinte au rapport « ce qui a bougé ».
-- **Avant :** l’auteur a levé le gel, et les deux défauts d’instruments sont corrigés.
+- **Avant :** l’auteur a levé le gel, et les deux défauts d’instruments sont corrigés. C’est fait.
+- **Attend :** la règle que l’auteur choisit parmi les propositions de l’analyse.
+- **Outil prêt :** `labo.py bouge` donne le rapport « ce qui a bougé » ; la marche est dans le guide, sections 6 et 7.
 - **Fini quand** E1 à E4 sont reçues sur ce cas réel.
 - **Auteur :** choisit la règle, puis l’adopte ou non au vu de la mesure.
 
@@ -126,7 +131,7 @@ Le recodage des bots reste à répartir au premier changement de règle. L’exi
 | --- | --- | --- |
 | Ordre des travaux | La campagne d’abord, le registre pendant qu’elle tourne | Décidé le 24 décembre |
 | Changement de trajectoire | L’analyse de la campagne commence dès l’import, dans une conversation neuve, sans attendre la relecture, la fusion ni les essais. Avant, les questions de jeu ne s’ouvraient qu’après eux | Décidé le 24 décembre |
-| Gel | Moteur, bots et instruments intouchés jusqu’à ce que l’auteur dise que l’analyse est finie | Décidé le 24 décembre |
+| Gel | Moteur, bots et instruments intouchés jusqu’à ce que l’auteur dise que l’analyse est finie | Levé le 24 décembre : analyse terminée |
 | Nature de l’analyse | Mission de conception : propositions de règles et de tuiles demandées. Rien n’est modifié dans le dépôt, aucune conclusion n’entre au registre | Décidé le 24 décembre |
 | Règle de l’étape 6 | Choisie par l’auteur parmi les propositions de l’analyse | À décider après l’analyse |
 | Qui construit | Claude construit, les autres IA relisent | Décidé le 24 décembre |

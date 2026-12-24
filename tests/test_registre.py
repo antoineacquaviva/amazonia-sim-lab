@@ -357,3 +357,15 @@ def test_le_tir_verse_sa_fiche_sans_geste_manuel(depots: tuple[Path, Path], monk
     assert fiche["id"] == "tir-essai/001"
     assert fiche["commande"] == "labo.py comparer --variante forbid_infiltrer=true"
     assert depot_registre.lire_fichier_du_registre("resultats/tir-essai.txt", second) == "Tir : labo.py comparer\n"
+
+
+def test_consulter_dit_pourquoi_rejouer_et_montre_d_abord_ce_qui_a_le_moins_change() -> None:
+    """Après la correction d'un instrument, la mesure du même jeu et des mêmes bots passe avant les plus anciennes."""
+    bots_et_outil = _fiches(_comparaison(), source="avant-fusion", bots="vieux", outil="vieux")
+    outil_seul = _fiches(_comparaison(), source="campagne", outil="vieux")
+    a_jour = _fiches(_comparaison(), source="apres-correction")
+    lignes = reg.rendre_consultation(bots_et_outil + outil_seul + a_jour, ["infiltration"], _Reference()).splitlines()
+    assert "1 à jour, 2 à rejouer" in lignes[0]
+    assert lignes[1].startswith("[à jour] ") and lignes[1].endswith("apres-correction/001")
+    assert lignes[2].startswith("[à rejouer : outil modifié] ") and lignes[2].endswith("campagne/001")
+    assert lignes[3].startswith("[à rejouer : bots modifiés, outil modifié] ") and lignes[3].endswith("avant-fusion/001")

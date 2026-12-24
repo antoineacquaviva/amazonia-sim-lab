@@ -14,9 +14,9 @@ Chaque ligne donne la mesure qui montre l'angle mort et la commande pour la refa
 | appariement, bâtir à deux, entente, convention | Pour bâtir à deux, les bots suivent une convention commune qui n'est pas une règle du jeu. | Sans elle, le bot expert perd 2,86 arbres (de 2,55 à 3,16), 1 536 paires ; le bot attentif ne perd rien d'établi (+0,02, de −0,23 à +0,27, 192 paires) (campagne du 24 déc. 2026, commit `9ece71d`). | `comparer --reference-bot B4_EXPERT --variante-bot B4_SANS_APPARIEMENT` |
 | deux familles, accord des bots, indépendance | Les deux familles de bots jugent les positions avec le même barème (`bots/valuation.py`). Leur accord n'est pas une double preuve. | Fait de construction : 1 seul barème pour les 2 familles. Le bot expert simule la suite avec le vrai moteur, puis note la position comme le bot attentif. | `examen --bots B3_ATTENTIF,B4_EXPERT` |
 
-## Défauts connus des instruments
+## Défauts des instruments
 
-À corriger quand l'auteur aura clos l'analyse de la campagne : le moteur, les bots et les instruments restent gelés jusque-là. Aucun des deux ne touche un chiffre de la campagne `9ece71d` (détail : `docs/LECTURE_CAMPAGNE_9ece71d.md`).
+Aucun défaut ouvert. Deux défauts, trouvés le 24 décembre 2026, sont restés en place pendant l'analyse de la campagne, puis ont été corrigés le même jour, chacun avec son test. Aucun ne touchait un chiffre de la campagne `9ece71d`, et le catalogue rejoué avant et après la correction donne les mêmes mesures (`labo.py bouge --depuis f33ab7b`).
 
-- `comparer` avec le même bot des deux côtés (`--reference-bot X --variante-bot X`) étiquette la cellule du bot de `--bots` (`B4_EXPERT` par défaut), quel que soit X. Les chiffres sont ceux du bot X, l'étiquette est fausse. Pour l'éviter : `--bots X`, sans nommer de bot sur les bras.
-- `chance` sur un petit plan qui garde les quatre tailles de table (16 ou 32 tables) s'arrête sur une erreur, en calculant la présence des Peuples. Le plan par défaut passe, et un petit plan limité à `--joueurs 3,4` aussi.
+- `comparer` avec le même bot des deux côtés (`--reference-bot X --variante-bot X`) étiquetait la cellule du bot de `--bots` (`B4_EXPERT` par défaut). Les chiffres étaient ceux du bot X. La cellule porte maintenant le bot qui joue vraiment. Un résultat produit avant le commit de correction peut garder la mauvaise étiquette.
+- `chance` sur un petit plan qui garde les quatre tailles de table (16 ou 32 tables) s'arrêtait sur une erreur, en cherchant la marge de la présence d'un Peuple. La commande va maintenant au bout et dit que la présence n'est pas donnée : il faut au moins trois tables par taille et difficulté.

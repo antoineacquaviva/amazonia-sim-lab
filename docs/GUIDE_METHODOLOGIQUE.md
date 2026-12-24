@@ -116,7 +116,14 @@ comparer --variante REGLE=true --reference-bot ANCIEN --variante-bot NOUVEAU
 5. **Si oui, la rendre active par défaut,** régénérer les témoins et expliquer l’écart. Des témoins qui ne bougent pas sont un signal : la règle n’est pas appliquée, ou aucune partie témoin ne la rencontre.
 6. **Mettre à jour ce que les bots savent des règles :** la valeur des positions (`bots/valuation.py`), les réflexes (`bots/agents.py`), ce qu’un joueur peut déduire (`bots/beliefs.py`).
 7. **Lancer le contrôle des bots** et recoder ce qui a décroché.
-8. **Rejouer le catalogue** et lire le rapport « ce qui a bougé ».
+8. **Rejouer le catalogue** et lire le rapport « ce qui a bougé » : seuls les écarts qui dépassent leur marge y sont listés.
+
+```bash
+uv run python scripts/labo.py bouge --depuis COMMIT                 # en une minute : les essais du catalogue, sur COMMIT et ici
+uv run python scripts/labo.py bouge --avant CALCUL --apres CALCUL   # en grand : deux calculs du registre
+```
+
+Le premier sert de garde-fou : option éteinte, il doit répondre « Rien n’a bougé ». Le second compare la campagne d’avant (`campagne-full-9ece71d`, `pre-tir-full-9ece71d`) au même calcul rejoué après la règle.
 
 Le bot expert sert d’alerte, pas d’arbitre. Il simule la suite avec le vrai moteur, donc il suit la mécanique d’une nouvelle règle. Mais il juge les positions avec `bots/valuation.py`, comme le bot attentif : si la règle change la valeur des choses, les deux peuvent se tromper ensemble.
 
