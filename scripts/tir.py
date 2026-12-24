@@ -110,13 +110,34 @@ def demander(nom: str, argv: list[str], depot: Path = ROOT) -> str:
     return branche
 
 
+_OPTIONS_TECHNIQUES: frozenset[str] = frozenset(("workers", "vm", "json", "sortie", "tout"))
+
+
+def normaliser_commande(argv: list[str]) -> str | None:
+    """Forme canonique d'une commande du labo : ordre des options et options techniques ignorés."""
+    if not argv or argv[0] not in COMMANDES_PERMISES:
+        return None
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            ns = vars(build_parser().parse_args(argv))
+    except (SystemExit, ValueError):
+        return None
+    canon = {k: str(v) if isinstance(v, Path) else v for k, v in ns.items() if k not in _OPTIONS_TECHNIQUES}
+    return json.dumps(canon, sort_keys=True, ensure_ascii=False)
+
+
 def deja_au_registre(argv: list[str], depot: Path = ROOT) -> str | None:
     """Si le registre a déjà cette mesure, à jour, rend ses fiches au lieu de la rejouer."""
     from campaigns import registre as reg
     from scripts.registre import lire_registre, reference_locale
 
     reference = reference_locale(depot)
-    fiches = reg.deja_mesure(lire_registre(depot), valider_commande(argv), reference)
+    fiches = reg.deja_mesure(
+        lire_registre(depot),
+        valider_commande(argv),
+        reference,
+        normaliser=normaliser_commande,
+    )
     if not fiches:
         return None
     lignes = [f"Déjà mesuré et à jour ({len(fiches)} fiche(s) au registre) : aucun tir lancé."]

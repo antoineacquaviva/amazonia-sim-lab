@@ -122,6 +122,22 @@ def resultat_d_une_source(source: str, *, hors_ligne: bool) -> dict[str, Any]:
     return json.loads(texte)
 
 
+def _suggestions_catalogue(mots: list[str], limite: int = 3) -> list[str]:
+    """Commandes du catalogue qui répondent aux mots demandés (B6)."""
+    from campaigns import catalogue as cat
+
+    if not mots:
+        return []
+    trouvees = cat.chercher(mots)
+    if not trouvees:
+        vues: dict[str, cat.Entree] = {}
+        for mot in mots:
+            for e in cat.chercher([mot]):
+                vues.setdefault(e.question, e)
+        trouvees = list(vues.values())
+    return [f"Pour le mesurer : labo.py {e.commande} ({e.duree})" for e in trouvees[:limite]]
+
+
 def consulter(args: argparse.Namespace) -> int:
     from campaigns import catalogue
     from campaigns import registre as reg
@@ -149,20 +165,46 @@ def consulter(args: argparse.Namespace) -> int:
             + f"). Référence : {reference.nom}.\nDonne un mot du jeu : consulter Tambour, consulter \"#23\" B4_EXPERT."
         )
         return 0
-    limite = len(fiches) if args.tout else max(3, 8 - len(avertissements))
-    print("\n".join((*avertissements, reg.rendre_consultation(fiches, args.mots, reference, limite=limite))))
+    avertissements_affiches = avertissements if args.tout else avertissements[:6]
+    limite = len(fiches) if args.tout else max(1, 8 - len(avertissements_affiches))
+    rendu = reg.rendre_consultation(fiches, args.mots, reference, limite=limite)
+    sortie = [*avertissements_affiches, rendu]
+    if rendu.startswith("Aucune mesure au registre") and not any(
+        a.startswith("Non mesurable") for a in avertissements
+    ):
+        lignes_prises = len(avertissements_affiches) + len(rendu.splitlines())
+        place = 10 - lignes_prises if not args.tout else 3
+        if place > 0:
+            sortie += _suggestions_catalogue(args.mots, limite=min(2, place))
+    print("\n".join(sortie))
     return 0
 
 
 def detail(args: argparse.Namespace) -> int:
-    from campaigns import lecture
+    from campaigns import catalogue, lecture
 
     resultat = resultat_d_une_source(args.detail, hors_ligne=args.hors_ligne)
     inconnues = lecture.rubriques_inconnues(resultat)
-    print(lecture.detail(resultat, args.mots, limite=10**6 if args.tout else LIGNES_MAX - 2))
+    texte = lecture.detail(resultat, args.mots, limite=10**6 if args.tout else LIGNES_MAX - 2)
+    lignes = [texte]
+    if texte.startswith("Aucun chiffre") and args.mots:
+        avertissements = catalogue.avertissements(args.mots)
+        lignes = [*avertissements, texte]
+        suggestions = _suggestions_catalogue(args.mots, limite=3)
+        if suggestions:
+            lignes += suggestions
+        elif not any(a.startswith("Non mesurable") for a in avertissements):
+            lignes.append("Commandes disponibles : labo.py catalogue")
     if inconnues:
-        print(f"Attention : rubriques absentes de docs/LECTURE_DES_RESULTATS.md : {', '.join(inconnues[:8])}")
-    print("Unités et sens : docs/LECTURE_DES_RESULTATS.md")
+        lignes.append(f"Attention : rubriques absentes de docs/LECTURE_DES_RESULTATS.md : {', '.join(inconnues[:8])}")
+    lignes.append("Unités et sens : docs/LECTURE_DES_RESULTATS.md")
+    if not args.tout:
+        corps = "\n".join(lignes).splitlines()
+        if len(corps) > LIGNES_MAX:
+            corps = [*corps[: LIGNES_MAX - 1], corps[-1]]
+        print("\n".join(corps))
+    else:
+        print("\n".join(lignes))
     return 0
 
 

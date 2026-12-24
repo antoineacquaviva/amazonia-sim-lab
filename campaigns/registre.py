@@ -22,6 +22,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import shlex
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
@@ -480,7 +481,12 @@ def _de_causes(r: dict[str, Any]) -> Iterator[Mesure | None]:
                 "niveau",
                 chemin=f"bras/{bras}/{cle}",
                 bots=[bot],
-                mots=["cause des défaites", "pertes", "cœur", *(mots_jeu if quel_jeu != "jeu de base" else [])],
+                mots=[
+                    "cause des défaites",
+                    "pertes",
+                    *(("cœur",) if cle == "cr_coeur" else ()),
+                    *(mots_jeu if quel_jeu != "jeu de base" else []),
+                ],
                 taille={"parties": parties},
             )
 
@@ -842,10 +848,31 @@ def raison(fiche: dict[str, Any], reference: Reference) -> str:
     return ", ".join(causes)
 
 
-def deja_mesure(fiches: list[dict[str, Any]], commande: list[str], reference: Reference) -> list[dict[str, Any]]:
-    """Fiches à jour produites par exactement cette commande : inutile de la rejouer."""
+def deja_mesure(
+    fiches: list[dict[str, Any]],
+    commande: list[str],
+    reference: Reference,
+    *,
+    normaliser: Callable[[list[str]], str | None] | None = None,
+) -> list[dict[str, Any]]:
+    """Fiches à jour produites par cette commande (même réglage, même si l'ordre des options diffère)."""
     texte = "labo.py " + " ".join(commande)
-    return [f for f in fiches if f.get("commande") == texte and etat(f, reference) == "à jour"]
+    cible = normaliser(commande) if normaliser is not None else None
+
+    def meme_commande(fiche_cmd: Any) -> bool:
+        if not isinstance(fiche_cmd, str):
+            return False
+        if fiche_cmd == texte:
+            return True
+        if cible is None or normaliser is None or not fiche_cmd.startswith("labo.py "):
+            return False
+        try:
+            mots = shlex.split(fiche_cmd[len("labo.py ") :])
+        except ValueError:
+            return False
+        return normaliser(mots) == cible
+
+    return [f for f in fiches if etat(f, reference) == "à jour" and meme_commande(f.get("commande"))]
 
 
 # ------------------------------------------------------------------------ consultation
@@ -861,7 +888,10 @@ def _index(fiche: dict[str, Any]) -> str:
     morceaux = [fiche["libelle"], fiche["instrument"], fiche["source"]["nom"], fiche.get("commande") or ""]
     morceaux.append(fiche.get("question") or "")
     morceaux += fiche.get("bots") or []
-    morceaux += fiche.get("mots") or []
+    mots = fiche.get("mots") or []
+    if fiche.get("instrument") == "causes" and "cœur" not in fiche["libelle"]:
+        mots = [m for m in mots if m != "cœur"]
+    morceaux += mots
     return sans_accents(" ".join(str(m) for m in morceaux))
 
 
