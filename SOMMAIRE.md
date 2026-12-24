@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2353 mesures, 40 calculs. 631 à jour, 1722 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2355 mesures, 41 calculs. 631 à jour, 1724 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -185,6 +185,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Score au banc commun | B3_ATTENTIF | 33.38 arbres [29.34 ; 37.41], descriptif | 24 parties |
 | Score au banc commun | B4_EXPERT | 33.42 arbres [28.42 ; 38.42], descriptif | 24 parties |
 | Score au banc commun | B5_QUASI_OPTIMAL | 33.17 arbres [28.67 ; 37.67], descriptif | 24 parties |
+
+## tir-clairiere-tapir-sans-appariement
+
+24 déc. 2026 · à rejouer · commit `80515a0` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) | B4_SANS_APPARIEMENT | +0.03 arbres [-0.05 ; +0.12], négligeable | 96 paires |
+| Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) | B3_SANS_APPARIEMENT | +0.27 arbres [+0.15 ; +0.38], négligeable | 768 paires |
 
 ## tir-banc-v4-fusion-rc5
 
