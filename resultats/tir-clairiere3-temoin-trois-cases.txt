@@ -1,0 +1,15 @@
+Tir : labo.py comparer --question 'Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1' --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.05 --max-paires 1536 --budget-s 7200
+Question : Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1
+Référence : {"clairiere": true}
+Variante  : {"clairiere": true, "clairiere_cases_sombres_min": 3}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée sans bonus : -0.36 arbre(s), IC95 [-0.45 ; -0.26], réf. 31.29 | fins anticipées 21.09 % (-3.9) | 1536 paires, 230.9 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.13 -> 0.13 %, Sommeil 20.96 -> 17.06 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -0.97 arbre(s), IC95 [-1.14 ; -0.80], réf. 33.06 | fins anticipées 45.83 % (-8.0) | 1536 paires, 193.0 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.38 -> 10.35 %, Sommeil 35.87 -> 26.56 %, les deux 0.59 -> 0.91 %
+- B4_EXPERT / fin anticipée prioritaire : -1.41 arbre(s), IC95 [-1.61 ; -1.22], réf. 34.19 | fins anticipées 52.8 % (-10.5) | 1536 paires, 180.1 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.11 -> 11.07 %, Sommeil 42.45 -> 29.82 %, les deux 1.24 -> 1.43 %
+- B3_ATTENTIF / fin anticipée sans bonus : -0.41 arbre(s), IC95 [-0.51 ; -0.31], réf. 33.27 | fins anticipées 30.14 % (-4.3) | 1536 paires, 50.7 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.0 -> 0.0 %, Sommeil 30.14 -> 25.85 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -0.34 arbre(s), IC95 [-0.44 ; -0.25], réf. 32.89 | fins anticipées 25.98 % (-4.2) | 1536 paires, 29.6 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.13 -> 0.13 %, Sommeil 25.85 -> 21.68 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée prioritaire : -0.49 arbre(s), IC95 [-0.59 ; -0.38], réf. 32.4 | fins anticipées 33.53 % (-4.1) | 1536 paires, 23.9 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 6.84 -> 7.36 %, Sommeil 26.43 -> 21.74 %, les deux 0.26 -> 0.33 %
+Robustesse : DEPEND_DU_BOT_OU_DE_L_OBJECTIF (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 38f79d4, PyPy 3.11.17, 18432 parties, 708.5 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --question 'Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1' --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.05 --max-paires 1536 --budget-s 7200 --workers 4 (commit 38f79d4)
+Machine : PyPy 3.11.17, 4 cœurs, 709 s, code 0
