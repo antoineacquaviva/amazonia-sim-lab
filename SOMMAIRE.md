@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2737 mesures, 88 calculs. 125 à jour, 2414 à rejouer, 198 historique. État calculé le 24 déc. 2026 par rapport à main (commit 168faf3).
+2803 mesures, 89 calculs. 125 à jour, 2414 à rejouer, 264 historique. État calculé le 24 déc. 2026 par rapport à main (commit 168faf3).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -686,6 +686,45 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.44 arbres [+0.33 ; +0.56], négligeable | 768 paires |
 | Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B3_ATTENTIF | +0.52 arbres [+0.36 ; +0.68], négligeable | 768 paires |
 | Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.09 arbres [-0.05 ; +0.23], négligeable | 768 paires |
+
+## tir-campagne-clairiere-c
+
+24 déc. 2026 · historique · commit `396044c` · `labo.py pretir --taille full --etapes synergies,usages --etiquette clairiere`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Interaction #22 Le Rêve de l'Activiste × #23 Le Rêve de la Cheffe : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -2.23 arbres [-3.01 ; -1.45], établi | 192 blocs |
+| Interaction #14 Le Téju × #17 Le Bivouac des Légionnaires : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.31 arbres [-0.01 ; +0.63], négligeable | 192 blocs |
+| Interaction #06 L'Iguane vert × #18 Le Guêpier des Hautes Cimes : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.08 arbres [-1.71 ; -0.45], établi | 192 blocs |
+| Interaction #06 L'Iguane vert × #17 Le Bivouac des Légionnaires : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.18 arbres [-1.85 ; -0.52], établi | 192 blocs |
+| Interaction #04 La Harpie féroce × #06 L'Iguane vert : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.05 arbres [-1.76 ; -0.34], établi | 192 blocs |
+| Interaction #09 L'Anaconda vert × #21 Le Rêve de la Guerrière : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.22 arbres [-0.68 ; +0.24], négligeable | 192 blocs |
+| Interaction #09 L'Anaconda vert × #22 Le Rêve de l'Activiste : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.60 arbres [-1.15 ; -0.04], établi | 192 blocs |
+| Interaction #04 La Harpie féroce × #21 Le Rêve de la Guerrière : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.69 arbres [-1.48 ; +0.10], non établi | 192 blocs |
+| Interaction #06 L'Iguane vert × #16 La Termitière-Cathédrale : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -1.12 arbres [-1.83 ; -0.42], établi | 192 blocs |
+| Interaction #07 Le Tapir × #08 Le Boto : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.66 arbres [-1.29 ; -0.02], établi | 192 blocs |
+| Interaction #02 Le Jaguar × #16 La Termitière-Cathédrale : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | -0.31 arbres [-1.07 ; +0.45], non établi | 192 blocs |
+| Interaction #09 L'Anaconda vert × #19 La Ruche des Mélipones : les deux pouvoirs ensemble, moins chacun seul | B3_ATTENTIF | +0.15 arbres [-0.51 ; +0.81], négligeable | 192 blocs |
+| Tous les pouvoirs d'une table : valeur de tous les pouvoirs | B3_ATTENTIF | +7.16 arbres [+6.88 ; +7.44], établi | 1728 blocs |
+| Tous les pouvoirs d'une table : somme des valeurs de chacun | B3_ATTENTIF | +2.78 arbres [+2.07 ; +3.49], établi | 1728 blocs |
+| Tous les pouvoirs d'une table : somme moins ensemble | B3_ATTENTIF | -4.38 arbres [-5.00 ; -3.76], établi | 1728 blocs |
+| Interaction #06 L'Iguane vert × #23 Le Rêve de la Cheffe : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | -0.05 arbres [-0.55 ; +0.45], négligeable | 96 blocs |
+| Interaction #22 Le Rêve de l'Activiste × #30 Le Tisseur de Lucioles : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | -0.11 arbres [-0.99 ; +0.76], négligeable | 96 blocs |
+| Interaction #04 La Harpie féroce × #22 Le Rêve de l'Activiste : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | +0.02 arbres [-0.63 ; +0.67], négligeable | 96 blocs |
+| Interaction #18 Le Guêpier des Hautes Cimes × #30 Le Tisseur de Lucioles : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | +0.04 arbres [-0.55 ; +0.63], négligeable | 96 blocs |
+| Interaction #05 Le Toucan toco × #18 Le Guêpier des Hautes Cimes : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | +0.15 arbres [-0.48 ; +0.78], négligeable | 96 blocs |
+| Interaction #18 Le Guêpier des Hautes Cimes × #28 Le Siffleur des Brumes : les deux pouvoirs ensemble, moins chacun seul | B4_EXPERT | -0.44 arbres [-1.65 ; +0.78], non établi | 96 blocs |
+| Tous les pouvoirs d'une table : valeur de tous les pouvoirs | B4_EXPERT | +2.34 arbres [+1.82 ; +2.86], établi | 576 blocs |
+| Tous les pouvoirs d'une table : somme des valeurs de chacun | B4_EXPERT | +3.77 arbres [+2.08 ; +5.46], établi | 576 blocs |
+| Tous les pouvoirs d'une table : somme moins ensemble | B4_EXPERT | +1.43 arbres [-0.02 ; +2.88], non établi | 576 blocs |
+| Perte de la table privée d'un usage : aucun chantier : plus rien ne se construit | B3_ATTENTIF | +11.64 arbres [+10.99 ; +12.29], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Gardien construit | B3_ATTENTIF | +0.09 arbres [-0.41 ; +0.59], non établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Rêve construit | B3_ATTENTIF | +4.66 arbres [+4.11 ; +5.20], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Nid construit | B3_ATTENTIF | +0.63 arbres [+0.18 ; +1.08], établi | 384 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Gardiens | B3_ATTENTIF | +5.79 arbres [+5.15 ; +6.43], établi | 384 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Rêves | B3_ATTENTIF | +0.57 arbres [-0.11 ; +1.25], non établi | 384 blocs |
+
+… et 36 autres mesures, dans `fiches/tir-campagne-clairiere-c.jsonl`.
 
 ## tir-campagne-clairiere-a
 
