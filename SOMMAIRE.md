@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2361 mesures, 42 calculs. 631 à jour, 1730 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2363 mesures, 43 calculs. 631 à jour, 1732 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -207,6 +207,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) | B4_SANS_APPARIEMENT | +0.03 arbres [-0.05 ; +0.12], négligeable | 96 paires |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien — {"clairiere": true, "tapir_clairiere": true} moins {"clairiere": true} (tables avec #07 Le Tapir) | B3_SANS_APPARIEMENT | +0.27 arbres [+0.15 ; +0.38], négligeable | 768 paires |
+
+## tir-clairiere-bouquet-sans-appariement
+
+24 déc. 2026 · à rejouer · commit `a53e0da` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +0.18 arbres [+0.03 ; +0.32], négligeable | 192 paires |
+| Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base — {"clairiere": true, "tapir_clairiere": true, "termitiere_clairiere": true} moins jeu par défaut | B3_SANS_APPARIEMENT | +0.48 arbres [+0.32 ; +0.64], négligeable | 768 paires |
 
 ## tir-banc-v4-fusion-rc5
 
