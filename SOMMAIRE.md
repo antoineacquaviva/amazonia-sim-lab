@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2475 mesures, 71 calculs. 631 à jour, 1844 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2477 mesures, 72 calculs. 631 à jour, 1846 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -194,6 +194,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables — {"clairiere": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +0.04 arbres [-0.00 ; +0.07], négligeable | 192 paires |
 | Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables — {"clairiere": true} moins jeu par défaut | B3_SANS_APPARIEMENT | +0.05 arbres [+0.01 ; +0.08], négligeable | 192 paires |
+
+## tir-clairiere3-coeur-85-sans-appariement
+
+24 déc. 2026 · à rejouer · commit `2e97642` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière --variante clairiere=true --sans-tuiles 07,16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) | B4_SANS_APPARIEMENT | +0.02 arbres [-0.01 ; +0.05], négligeable | 96 paires |
+| Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière — {"clairiere": true} moins jeu par défaut (tables sans #07 Le Tapir, #16 La Termitière-Cathédrale) | B3_SANS_APPARIEMENT | +0.13 arbres [+0.08 ; +0.17], négligeable | 1536 paires |
 
 ## tir-clairiere3-bouquet-sans-appariement
 
