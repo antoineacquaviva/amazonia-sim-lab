@@ -402,3 +402,15 @@ def test_etat_des_lieux_par_tuile(capsys: pytest.CaptureFixture[str]) -> None:
     assert "Bilan B1_DEBUTANT : JAMAIS_BATIE 1" in capsys.readouterr().out
     assert labo_main(["examen", "--budget-s", "999"]) == 2
     assert labo_main(["examen", "--tuiles", "#99"]) == 2
+
+
+def test_la_cellule_porte_le_bot_qui_joue_vraiment() -> None:
+    """Défaut corrigé le 24 déc. 2026 : deux bras qui nomment le même bot donnaient l'étiquette de `--bots`."""
+    meme = Bras(bot="B2_FAMILIAL")
+    (cell,) = compare(meme, meme, max_pairs=24, workers=1)["cellules"]
+    assert cell["bot"] == "B2_FAMILIAL" and cell["famille_bot"] == "heuristique"
+    # Sans bot sur les bras, la cellule garde celui de `bots` ; avec deux bots différents, elle nomme les deux
+    (cell,) = compare(Bras(), Bras(), bots=("B3_ATTENTIF",), max_pairs=24, workers=1)["cellules"]
+    assert cell["bot"] == "B3_ATTENTIF"
+    (cell,) = compare(Bras(bot="B1_DEBUTANT"), Bras(bot="B2_FAMILIAL"), max_pairs=24, workers=1)["cellules"]
+    assert cell["bot"] == "B1_DEBUTANT -> B2_FAMILIAL"

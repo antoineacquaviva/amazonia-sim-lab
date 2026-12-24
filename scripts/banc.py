@@ -1,10 +1,10 @@
 r"""Banc commun : mêmes mesures, mêmes parties, sur n'importe quelle branche du dépôt.
 
-    banc.py tirer --taille complet --etiquette labo-mesure --sortie banc_labo-mesure.json
-    banc.py comparer banc_labo-mesure.json banc_autre-branche.json
+    banc.py tirer --taille complet --etiquette ma-branche --sortie banc_ma-branche.json
+    banc.py comparer banc_ma-branche.json banc_autre-branche.json
 
-Pour le lancer sur une autre branche, y copier d'abord les fichiers du banc :
-    git checkout labo-mesure -- campaigns/banc_commun.py campaigns/competence.py \
+Pour le lancer sur une branche qui ne l'a pas, y copier d'abord les fichiers du banc :
+    git checkout origin/main -- campaigns/banc_commun.py campaigns/competence.py \
         campaigns/temoins.py scripts/banc.py tests/temoins_rc5.json
 """
 

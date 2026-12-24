@@ -67,3 +67,15 @@ jobs:
             git commit -m "tir: résultat de ${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+
+      - name: Verser au registre des mesures
+        if: always()
+        env:
+          TIR_COMMANDE: ${{ inputs.commande }}
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            nom="${GITHUB_REF_NAME#tir/}"
+          else
+            nom="manuel-${GITHUB_RUN_ID}"
+          fi
+          python scripts/registre.py deposer-tir "$nom"

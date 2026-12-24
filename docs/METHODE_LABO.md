@@ -10,6 +10,17 @@ Le dépôt `antoineacquaviva/amazonia-sim-lab` contient un labo qui compare deux
 2. Lis `docs/REGLES_RC5_MOTEUR.md` : c'est ce que joue réellement le moteur, avec ses écarts au livret et les décisions de l'auteur. N'ouvre `engine/` que si la fiche ne suffit pas.
 3. `uv run python scripts/labo.py options` liste ce qui est réglable sans toucher au code.
 
+## Avant de mesurer : consulter
+
+Le registre garde toutes les mesures déjà faites, par toutes les IA, avec leur version du jeu. Commence par lui :
+
+```bash
+uv run python scripts/labo.py consulter Tambour      # ce qui est déjà mesuré, l'état d'abord
+uv run python scripts/labo.py catalogue              # les questions que l'on sait poser, et leur commande
+```
+
+Une mesure « à jour » se cite. « À rejouer » : les bots ou l'outil ont changé, rejoue-la. « Historique » : le jeu a changé. La marche complète, le choix du niveau et le modèle de réponse sont dans `docs/GUIDE_METHODOLOGIQUE.md` ; le sens et l'unité de chaque rubrique d'un fichier, dans `docs/LECTURE_DES_RESULTATS.md`.
+
 ## La méthode en cinq temps
 
 1. **Formuler.** Une question fermée, une référence, une variante, et le plus petit écart qui compterait pour l'auteur (par défaut 1 arbre sur 33 à 66).

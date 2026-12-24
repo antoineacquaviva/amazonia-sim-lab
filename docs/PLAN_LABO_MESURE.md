@@ -2,7 +2,7 @@
 
 Ce document permet de reprendre le chantier depuis n'importe quel outil. Il est mis à jour à chaque lot.
 
-- **Branche :** `labo-mesure`, destinée à être fusionnée dans `main`, lot par lot.
+- **Branche :** ce chantier a été mené sur `labo-mesure`, fusionnée dans `main` le 24 déc. 2026. La suite est dans `docs/FEUILLE_DE_ROUTE_APRES_FUSION.md` ; ce plan reste comme historique des lots 1 à 4.
 - **But :** obtenir des mesures plus justes et plus complètes du jeu, sans refondre le simulateur ni changer une règle.
 - **Référentiel :** la note « Théorie d'un bon simulateur » (20 déc. 2026) et sa grille de 18 questions.
 - **Règle de conduite :** l'outil de mesure passe avant les bots, car c'est lui qui dira s'ils progressent.

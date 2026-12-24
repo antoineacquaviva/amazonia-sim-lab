@@ -127,12 +127,20 @@ def _budget_refuse(args: argparse.Namespace) -> bool:
     return False
 
 
+_ARGV: list[str] = []
+
+
 def _emit(args: argparse.Namespace, result: dict[str, Any], text: str) -> None:
     raw = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
     if args.sortie is not None:
         args.sortie.parent.mkdir(parents=True, exist_ok=True)
         args.sortie.write_text(raw + "\n", encoding="utf-8", newline="\n")
-    print(raw if args.json else text)
+    if args.json:
+        print(raw)
+    else:
+        from scripts import verbes
+
+        print(verbes.constat(args, result, text, _ARGV))
 
 
 def _run_examen(args: argparse.Namespace) -> int:
@@ -367,22 +375,23 @@ def build_parser() -> argparse.ArgumentParser:
     from campaigns.study import BOTS as STUDY_BOTS
     from campaigns.study import STUDIES as STUDY_NAMES
 
-    p_et = subs.add_parser(
-        "etude",
-        help="Loupe locale rapide et rejouable (cache, cas détaillé, comparaison aux parties humaines).",
-    )
-    p_et.add_argument("etude", choices=STUDY_NAMES, help="Nom de l'étude ciblée.")
-    p_et.add_argument("--circle", default=None, help="Cercle canonique (défaut : N4-MROH).")
-    p_et.add_argument("--difficulty", default=None, choices=("NORMAL", "DIFFICILE"))
-    p_et.add_argument("--bot", default=None, choices=STUDY_BOTS)
-    p_et.add_argument("--pairs", type=int, default=None, help="Nombre de paires (1 à 32, défaut : 4).")
-    p_et.add_argument("--seed", type=int, default=None, help="Graine de départ.")
-    p_et.add_argument("--tile", type=int, default=None, help="Numéro de tuile sans dièse.")
-    p_et.add_argument("--other-tile", type=int, default=None, help="Seconde tuile pour synergie.")
-    p_et.add_argument("--case", type=int, default=None, help="Détail d'une paire (à partir de 1).")
-    p_et.add_argument("--tables", type=Path, default=None, help="CSV anonyme des parties humaines.")
-    p_et.add_argument("--json", action="store_true", help="Affiche la synthèse compacte en JSON.")
-    p_et.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+    for verbe, aide in (
+        ("explorer", "Explore une idée sur une table : rapide, rejouable, jamais une conclusion."),
+        ("etude", "Ancien nom de « explorer » : même commande."),
+    ):
+        p_et = subs.add_parser(verbe, help=aide)
+        p_et.add_argument("etude", choices=STUDY_NAMES, help="Nom de l'étude ciblée.")
+        p_et.add_argument("--circle", "--cercle", dest="circle", default=None, help="Cercle canonique (défaut : N4-MROH).")
+        p_et.add_argument("--difficulty", "--difficulte", dest="difficulty", default=None, choices=("NORMAL", "DIFFICILE"))
+        p_et.add_argument("--bot", "--bots", dest="bot", default=None, choices=(*STUDY_BOTS, *STUDY_BOTS.values()))
+        p_et.add_argument("--pairs", "--paires", "--max-paires", dest="pairs", type=int, default=None, help="Nombre de paires (1 à 32, défaut : 4).")
+        p_et.add_argument("--seed", "--graine", dest="seed", type=int, default=None, help="Graine de départ.")
+        p_et.add_argument("--tile", "--tuile", dest="tile", type=str, default=None, help="Numéro de tuile (avec ou sans #).")
+        p_et.add_argument("--other-tile", "--autre-tuile", dest="other_tile", type=str, default=None, help="Seconde tuile pour synergie (avec ou sans #).")
+        p_et.add_argument("--case", "--cas", dest="case", type=int, default=None, help="Détail d'une paire (à partir de 1).")
+        p_et.add_argument("--tables", type=Path, default=None, help="CSV anonyme des parties humaines.")
+        p_et.add_argument("--json", action="store_true", help="Affiche la synthèse compacte en JSON.")
+        p_et.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
     p_rj = subs.add_parser(
         "rejouer",
@@ -395,6 +404,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_rj.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
     subs.add_parser("options", help="Liste les options réglables et leur valeur par défaut.")
+
+    p_co = subs.add_parser(
+        "consulter",
+        help="Cherche dans le registre ce qui a déjà été mesuré, sans rien jouer.",
+    )
+    p_co.add_argument("mots", nargs="*", help="Mots du jeu : Tambour, « Au loin », #23, un bot, une option…")
+    p_co.add_argument("--fiche", default=None, help="Affiche une fiche en entier, par son identifiant.")
+    p_co.add_argument("--tout", action="store_true", help="Toutes les mesures trouvées, sans limite de lignes.")
+    p_co.add_argument("--hors-ligne", action="store_true", help="Lit la copie locale du registre, sans le rapatrier.")
+    p_co.add_argument(
+        "--detail",
+        default=None,
+        metavar="SOURCE",
+        help="Chiffres d'un fichier complet (source du registre, ou fichier local) qui contiennent les mots.",
+    )
+    from scripts import verbes
+
+    verbes.ajouter_parseurs(subs)
     return parser
 
 
@@ -643,16 +670,23 @@ def _render_study(report: dict[str, Any]) -> str:
 
 
 def _run_etude_or_rejouer(args: argparse.Namespace, *, replay: bool) -> int:
+    from campaigns.study import BOTS as STUDY_BOTS
     from campaigns.study import Study, fingerprint, run_study
 
     if replay:
         spec = Study.parse(args.token, fingerprint())
     else:
-        options = {
-            key: getattr(args, key)
-            for key in ("circle", "difficulty", "bot", "pairs", "seed", "tile", "other_tile")
-            if getattr(args, key) is not None
-        }
+        inverses = {long_nom: court for court, long_nom in STUDY_BOTS.items()}
+        options: dict[str, Any] = {}
+        for key in ("circle", "difficulty", "bot", "pairs", "seed", "tile", "other_tile"):
+            val = getattr(args, key)
+            if val is None:
+                continue
+            if key == "bot":
+                val = inverses.get(val, val)
+            elif key in ("tile", "other_tile"):
+                val = int(str(val).lstrip("#"))
+            options[key] = val
         spec = Study(args.etude, **options)
     report = run_study(spec, case=args.case, fresh=replay)
     if args.tables is not None:
@@ -666,13 +700,18 @@ def _run_etude_or_rejouer(args: argparse.Namespace, *, replay: bool) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from scripts import verbes
+
+    _ARGV[:] = list(sys.argv[1:] if argv is None else argv)
     args = build_parser().parse_args(argv)
     if args.commande == "options":
         for key, default in config_defaults().items():
             print(f"{key} = {json.dumps(default, ensure_ascii=False)}")
         return 0
     try:
-        if args.commande == "etude":
+        if args.commande in verbes.VERBES:
+            return verbes.VERBES[args.commande](args)
+        if args.commande in ("etude", "explorer"):
             return _run_etude_or_rejouer(args, replay=False)
         if args.commande == "rejouer":
             return _run_etude_or_rejouer(args, replay=True)

@@ -46,14 +46,20 @@ STUDIES = {
 SCHEMA = "sr2"
 
 
+# Modules de campaigns/ dont dépend le résultat d'une étude (un test vérifie que la liste suit les imports)
+MODULES_DE_L_ETUDE = ("comparisons", "metrics_s3", "stats", "study")
+
+
 def fingerprint(root: Path = ROOT) -> str:
+    """Empreinte du code qui joue une étude : moteur, bots et modules de mesure de l'étude.
+
+    Ni la version de Python ni les autres fichiers de campaigns/ n'y entrent : les parties sont
+    identiques d'un interpréteur à l'autre, et un code de rejeu passe ainsi d'une IA à l'autre.
+    """
     h = hashlib.sha256(compute_engine_bots_sha256(root).encode())
-    for path in [
-        *sorted((root / "campaigns").glob("*.py")),
-        root / "scripts/run_campagne_v1_0_rc1.py",
-    ]:
+    for nom in MODULES_DE_L_ETUDE:
+        path = root / "campaigns" / f"{nom}.py"
         h.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
-    h.update(f"{platform.python_implementation()} {platform.python_version()}".encode())
     return h.hexdigest()[:24]
 
 
@@ -117,7 +123,7 @@ class Study:
             raise ValueError("Identifiant de rejeu invalide")
         if fields[1] != version:
             raise ValueError(
-                "Version différente, retrouver la révision et le Python de l’essai"
+                "Version différente du moteur, des bots ou de l’étude : retrouver la révision de l’essai"
             )
         spec = cls(
             fields[2],

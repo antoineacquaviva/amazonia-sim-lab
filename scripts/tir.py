@@ -110,6 +110,44 @@ def demander(nom: str, argv: list[str], depot: Path = ROOT) -> str:
     return branche
 
 
+_OPTIONS_TECHNIQUES: frozenset[str] = frozenset(("workers", "vm", "json", "sortie", "tout"))
+
+
+def normaliser_commande(argv: list[str]) -> str | None:
+    """Forme canonique d'une commande du labo : ordre des options et options techniques ignorés."""
+    if not argv or argv[0] not in COMMANDES_PERMISES:
+        return None
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            ns = vars(build_parser().parse_args(argv))
+    except (SystemExit, ValueError):
+        return None
+    canon = {k: str(v) if isinstance(v, Path) else v for k, v in ns.items() if k not in _OPTIONS_TECHNIQUES}
+    return json.dumps(canon, sort_keys=True, ensure_ascii=False)
+
+
+def deja_au_registre(argv: list[str], depot: Path = ROOT) -> str | None:
+    """Si le registre a déjà cette mesure, à jour, rend ses fiches au lieu de la rejouer."""
+    from campaigns import registre as reg
+    from scripts.registre import lire_registre, reference_locale
+
+    reference = reference_locale(depot)
+    fiches = reg.deja_mesure(
+        lire_registre(depot),
+        valider_commande(argv),
+        reference,
+        normaliser=normaliser_commande,
+    )
+    if not fiches:
+        return None
+    lignes = [f"Déjà mesuré et à jour ({len(fiches)} fiche(s) au registre) : aucun tir lancé."]
+    lignes += [reg.ligne_de_fiche(f, reference) for f in fiches[:8]]
+    if len(fiches) > 8:
+        lignes.append(f"… {len(fiches) - 8} autre(s) : labo.py consulter {fiches[0]['source']['nom']} --tout")
+    lignes.append("Pour le rejouer quand même : tir.py demander --rejouer NOM -- …")
+    return "\n".join(lignes)
+
+
 def lire(nom: str, depot: Path = ROOT, fichier: str = RESULTAT_TXT) -> str | None:
     """Retourne le constat d'un tir (ou son résultat complet, avec `fichier`), ou None s'il n'est pas encore versé."""
     branche = f"tir/{valider_nom(nom)}"
@@ -156,6 +194,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Tir à la demande sur GitHub Actions (PyPy).")
     subs = parser.add_subparsers(dest="action", required=True)
     p_dem = subs.add_parser("demander", help="Pousse une demande de tir : NOM -- commande du labo.")
+    p_dem.add_argument(
+        "--rejouer",
+        action="store_true",
+        help="Lance le tir même si le registre a déjà cette mesure, à jour (à placer avant NOM).",
+    )
     p_dem.add_argument("nom")
     p_dem.add_argument("commande", nargs=argparse.REMAINDER, help="Après « -- » : arguments de labo.py.")
     p_lire = subs.add_parser("lire", help="Affiche le constat d'un tir terminé.")
@@ -173,6 +216,11 @@ def main(argv: list[str] | None = None) -> int:
             print(texte)
             return 0
         commande = args.commande[1:] if args.commande[:1] == ["--"] else args.commande
+        if not args.rejouer:
+            deja = deja_au_registre(commande)
+            if deja:
+                print(deja)
+                return 0
         branche = demander(args.nom, commande)
         print(f"Tir demandé sur la branche {branche}. Résultat : tir.py lire {args.nom}")
         return 0

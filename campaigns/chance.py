@@ -570,8 +570,10 @@ def part_de_chance(
                 "score_pct_par_taille": {str(n): mesure(f"{k}|moyenne_pct_N{n}") for n in tailles},
                 "score_pct_par_difficulte": {d: mesure(f"{k}|moyenne_pct_{d}") for d in diffs},
                 "ecart_type_entre_compositions_pct": compositions(k),
+                # Sans marge, pas de mesure : avec deux tables par taille et difficulté, le
+                # rééchantillonnage n'en garde qu'une et ne peut plus opposer « avec » et « sans » le Peuple.
                 "presence_d_un_peuple_pct": {
-                    p: mesure(f"{k}|presence_{p}_pct") for p in UNIVERSAL_ORDER if f"{k}|presence_{p}_pct" in points
+                    p: mesure(f"{k}|presence_{p}_pct") for p in UNIVERSAL_ORDER if f"{k}|presence_{p}_pct" in ic
                 },
             },
         }
@@ -683,6 +685,11 @@ def render_chance(result: dict[str, Any]) -> str:
             lines.append(
                 "- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : "
                 + ", ".join(f"{p} {_txt_signe(m)}" for p, m in et["presence_d_un_peuple_pct"].items())
+            )
+        else:
+            lines.append(
+                "- Présence d'un Peuple : non donnée, ce plan ne permet pas de lui calculer une marge"
+                " (il faut au moins trois tables par taille et difficulté, et des tables sans ce Peuple)"
             )
     if result["entre_niveaux"]:
         lines.append("Entre niveaux, sur les mêmes tables et les mêmes tirages :")

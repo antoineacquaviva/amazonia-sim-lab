@@ -324,3 +324,17 @@ def test_presence_d_un_peuple_a_taille_et_difficulte_egales() -> None:
     # Sans la composition des tables (anciens résultats), la grandeur est simplement absente
     sans = [{k: v for k, v in t.items() if k != "peuples"} for t in tables]
     assert not any("presence" in cle for cle in resumer(sans, ["X"]))
+
+
+def test_un_petit_plan_a_quatre_tailles_va_au_bout() -> None:
+    """Défaut corrigé le 24 déc. 2026 : avec deux tables par taille et difficulté, la commande s'arrêtait
+    sur une erreur en cherchant la marge de la présence d'un Peuple."""
+    res = _petit(bots=("B2_FAMILIAL",), tables=16, repliques=1, difficulties=("NORMAL", "DIFFICILE"), n_players=(3, 4, 5, 6))
+    et = res["niveaux"]["B2_FAMILIAL"]["entre_tables"]
+    assert et["presence_d_un_peuple_pct"] == {}, "sans marge possible, la présence n'est pas donnée"
+    assert set(et["score_pct_par_taille"]) == {"3", "4", "5", "6"}
+    assert "Présence d'un Peuple : non donnée" in render_chance(res)
+    # Dès trois tables par taille et difficulté, la présence revient avec sa marge
+    res = _petit(bots=("B2_FAMILIAL",), tables=12, repliques=1, difficulties=("NORMAL",), n_players=(3, 4))
+    presence = res["niveaux"]["B2_FAMILIAL"]["entre_tables"]["presence_d_un_peuple_pct"]
+    assert presence and all(len(m["ic95"]) == 2 for m in presence.values())
