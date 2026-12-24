@@ -7,7 +7,7 @@ Chaque rubrique d'un fichier de résultats est expliquée ici, avec son unité. 
 1. **L'unité.** Un *point de forêt* n'est pas un arbre : c'est 1 % des arbres du départ, soit 0,33 arbre à 3 joueurs, 0,44 à 4, 0,55 à 5 et 0,66 à 6. Le labo parle en arbres ; la campagne parle en points de forêt.
 2. **L'horizon.** Le *score officiel* est celui de la fin de partie réelle : fin anticipée avec Repousse, ou Tour 7. Le *score au Tour 7* est celui de la même partie poursuivie jusqu'au bout. Les portraits de tuiles, les frontières et l'échelle des bots de la campagne sont au Tour 7 ; les sondes donnent les deux.
 3. **Les joueurs.** Un chiffre vaut pour le bot qui l'a produit. `b4_` devant une rubrique de la campagne veut dire « joué par `B4_EXPERT` » ; sans préfixe, un portrait de tuile ou une frontière est joué par `B3_ATTENTIF`. Portraits et frontières sont joués en difficulté NORMAL seulement.
-4. **Les parties.** Le labo donne le même poids aux tables de 3, 4, 5 et 6 joueurs. La campagne pondère par strate : chaque couple (taille de table, difficulté) pèse autant, et dans une strate chaque cercle de Peuples pèse autant.
+4. **Les parties.** Le labo donne le même poids aux tables de 3, 4, 5 et 6 joueurs : 49,5 arbres au départ en moyenne. Le banc commun fait exception : il joue les 197 tables une fois par difficulté, chaque table pèse autant, soit 53,6 arbres au départ en moyenne. La campagne pondère par strate : chaque couple (taille de table, difficulté) pèse autant, et dans une strate chaque cercle de Peuples pèse autant.
 5. **Le sens et la marge.** Un écart est toujours « variante moins référence ». Un intervalle qui contient zéro ne permet pas de conclure : ce n'est pas une absence d'effet.
 
 ## Aller chercher un détail
@@ -33,6 +33,7 @@ uv run python scripts/labo.py consulter --detail data/digests/digest_v1_0_rc5_pr
 | nombre | Effectif ou compte brut |
 | groupe | Ensemble de rubriques, toutes décrites ici |
 | étiquettes | Ensemble dont les clés sont des données : bots, tuiles, Peuples, tours, bras |
+| étiquettes, *unité* ; liste, *unité* | Le même ensemble, quand toutes ses valeurs sont dans cette unité |
 | liste, texte, booléen | Valeurs sans unité |
 
 ## Rubriques communes
@@ -106,7 +107,7 @@ uv run python scripts/labo.py consulter --detail data/digests/digest_v1_0_rc5_pr
 | `tuile`, `famille` | texte | Identifiant de la tuile et sa famille (Gardien, Rêve, Nid) |
 | `valeur_arbres` | arbres | Jeu normal moins jeu où le pouvoir de la tuile est éteint |
 | `diagnostic` | texte | Lecture de la ligne : pouvoir utile, nuisible, sans effet net, rarement ou jamais bâtie, à préciser |
-| `bilan_par_bot` | étiquettes | Nombre de tuiles par diagnostic, pour chaque bot |
+| `bilan_par_bot` | étiquettes, nombre | Nombre de tuiles par diagnostic, pour chaque bot |
 
 ## `usages` : à quoi servent les pions
 
@@ -145,7 +146,7 @@ Privations : `construction` (plus aucun chantier), `chantier_gardien`, `chantier
 | `arbres_debout_sur_son_rayon` | arbres | Arbres debout sur son rayon en fin de partie, sur 11 |
 | `interaction_de_jeu` | groupe | Bien jouer à deux, moins la somme des deux |
 | `entre_voisins_arbres`, `entre_eloignes_arbres`, `entre_voisins_tables_de_4_a_6_arbres` | arbres | Interaction entre voisins, entre joueurs éloignés, et entre voisins sur les tables qui ont des éloignés |
-| `par_frontiere` | étiquettes | Interaction par paire de Peuples voisins |
+| `par_frontiere` | étiquettes, arbres | Interaction par paire de Peuples voisins |
 
 ## `chance` : la part du hasard
 
@@ -158,11 +159,11 @@ Privations : `construction` (plus aucun chantier), `chantier_gardien`, `chantier
 | `chance_a_table_fixee_pct` | points de forêt | Écart-type du score d'une partie à l'autre, sur la même table |
 | `chance_sans_fin_anticipee_pct` | points de forêt | Le même écart-type sur le score au Tour 7 |
 | `chance_a_table_fixee_arbres` | étiquettes | Le même écart-type en arbres, par taille de table |
-| `origine_de_la_chance_pct` | groupe | Partage de la variance de chance, en % |
+| `origine_de_la_chance_pct` | étiquettes, % | Partage de la variance de chance entre la pioche, les dés et leur rencontre |
 | `pioche`, `rencontre_pioche_des` | % | Part due à la pioche seule ; part due à la rencontre de la pioche et des dés (la part des dés seuls est sous l'étiquette `des`) |
 | `bruit_propre_au_bot_pct` | points de forêt | Écart-type entre deux parties au tirage identique ; nul pour un bot déterministe |
 | `entre_tables` | groupe | Ce qui change d'une table à l'autre |
-| `score_pct_par_taille`, `score_pct_par_difficulte` | étiquettes | Score en % de forêt, par taille de table et par difficulté |
+| `score_pct_par_taille`, `score_pct_par_difficulte` | étiquettes, % de forêt | Score en % de forêt, par taille de table et par difficulté |
 | `ecart_type_entre_compositions_pct` | points de forêt | Écart entre cercles de Peuples, à taille et difficulté égales, une fois le tirage retiré |
 | `presence_d_un_peuple_pct` | étiquettes | Par Peuple : score des tables où il siège moins les autres, en points de forêt |
 | `entre_niveaux` | étiquettes | Une entrée par couple de bots, du plus faible au plus fort |
@@ -187,7 +188,7 @@ Privations : `construction` (plus aucun chantier), `chantier_gardien`, `chantier
 | `tuiles` | liste | Les deux tuiles d'une paire |
 | `interaction_arbres` | arbres | Les deux pouvoirs ensemble, moins chacun seul, plus aucun des deux ; négatif = redondance |
 | `toutes_les_paires` | liste | Toutes les paires : tuiles, indice, demi-largeur, blocs, valeur q |
-| `pouvoirs` | étiquettes | Valeur du pouvoir de chaque tuile dans le dépistage |
+| `pouvoirs` | étiquettes, arbres | Valeur du pouvoir de chaque tuile dans le dépistage |
 | `ensemble` | groupe | Tous les pouvoirs d'une table |
 | `valeur_de_tous_les_pouvoirs_arbres` | arbres | Jeu complet moins jeu où tous les pouvoirs sont éteints |
 | `somme_des_valeurs_de_chacun_arbres` | arbres | Somme des valeurs des pouvoirs éteints un par un |
@@ -229,12 +230,11 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `par_type` | étiquettes | Une entrée par type de décision : 1re pose, 2e pose, dé des Oiseaux, choix d'un pouvoir, Accalmie, confirmation |
 | `par_tour` | étiquettes | Une entrée par tour |
 | `decisions_par_partie` | par partie | Décisions de ce type |
+| `perte_arbres` | arbres | Ce que perd la table quand cette décision, ou tout ce tour, est jouée par un coup légal tiré au hasard |
 | `perte_par_decision_arbres` | arbres | Perte rapportée à une décision |
 | `parties_qui_atteignent_ce_tour_pct` | % | Part des parties encore en cours à ce tour |
 | `perte_si_atteint_arbres` | arbres | Perte, parmi les seules parties qui atteignent ce tour |
 | `tout_au_hasard` | groupe | Toutes les décisions de la partie jouées au hasard |
-
-`perte_arbres` est ici ce que perd la table quand la décision est remplacée par un coup légal tiré au hasard.
 
 ## `epreuve` et `banc` : la qualité des bots
 
@@ -262,7 +262,8 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `tuiles_baties_par_partie` | par partie | Tuiles bâties |
 | `parties_par_seconde_et_par_coeur` | nombre | Débit ; dépend de la machine |
 | `tuile_batie_pct` | étiquettes | Par tuile : part des parties où elle est bâtie |
-| `scores` | liste | Score de chaque partie du banc, dans l'ordre |
+| `scores` | liste, arbres | Score de chaque partie du banc, dans l'ordre |
+| `tuiles` | liste | Une entrée par tuile mise à l'épreuve de la première pose |
 | `epreuve` | groupe | Épreuve de la première pose jouée par le banc |
 
 ## Pré-tir (`pretir`)
@@ -326,9 +327,9 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `t7_p50_pct` | % de forêt | Médiane du score au Tour 7 |
 | `strict_trees_saved_65_pct`, `strict_65_pct` | % | Part des parties à 65 % de forêt ou plus, au score officiel |
 | `bga_pauses_per_turn`, `mean_bga_pauses_per_turn` | par tour | Arrêts de synchronisation BGA par tour officiel |
-| `bga_pauses_per_turn_by_n` | étiquettes | Les mêmes arrêts par taille de table |
+| `bga_pauses_per_turn_by_n` | étiquettes, par tour | Les mêmes arrêts par taille de table |
 | `bga_pauses_per_turn_p95_6j` | par tour | 95e centile des arrêts à 6 joueurs |
-| `bga_pauses_per_turn_by_step` | liste | Les mêmes arrêts par étape du tour, dans l'ordre |
+| `bga_pauses_per_turn_by_step` | liste, par tour | Les mêmes arrêts par étape du tour, dans l'ordre |
 | `bga_assaut_pauses_total` | nombre | Arrêts pendant l'Assaut ; doit rester à zéro |
 | `phys_ops_per_turn`, `mean_phys_ops_per_turn` | par tour | Manipulations physiques |
 | `dividend_triomphe_vs_t7` | groupe | Ce que rapporte l'arrêt anticipé, parmi les parties qui finissent tôt |
@@ -347,7 +348,8 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `share_available_tiles_built_pct` | % | Part des tuiles de la table qui sont bâties |
 | `mean_rooted_tiles_t7` | par partie | Tuiles enracinées au Tour 7 |
 | `mean_build_turn_all`, `mean_build_turn` | tour | Tour moyen de construction |
-| `builds_per_game_by_turn`, `builds_share_by_turn_pct` | étiquettes | Constructions par tour : par partie, puis en part du total |
+| `builds_per_game_by_turn` | étiquettes, par partie | Constructions à chaque tour, par partie |
+| `builds_share_by_turn_pct` | étiquettes, % | Les mêmes constructions, en part du total de la partie |
 
 ## Campagne : plateau, équité, échelle
 
@@ -401,7 +403,8 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `draws_per_game` | groupe | Jetons piochés par partie, par nature |
 | `patron`, `infiltre`, `mini_tuile`, `machine` | par partie | Jetons Patron, Infiltré, Mini-Tuile et Machine piochés |
 | `anaconda_captive_turns` | par partie | Tours de captivité chez l'Anaconda |
-| `machine_fates_per_game`, `machine_fates_share_pct` | groupe | Devenir des machines piochées : par partie, puis en part |
+| `machine_fates_per_game` | étiquettes, par partie | Devenir des machines piochées, en machines par partie ; une entrée par devenir |
+| `machine_fates_share_pct` | étiquettes, % | Les mêmes devenirs, en part des machines piochées |
 | `etouffe_toucan`, `captif_anaconda`, `etouffe_engagement`, `etouffe_reve`, `parade`, `percee_ordinaire`, `percee_coupe_rase` | par partie | Machines étouffées par le Toucan, captives, étouffées à l'Engagement ou par un Rêve, parées, Percées ordinaires, Coupes rases (en % sous `machine_fates_share_pct`) |
 | `conservation_check_machines_ok`, `conservation_check_palets_ok` | booléen | Vrai si les comptes retombent juste |
 | `palet_ledger_per_game` | groupe | Compte des palets d'arbre par partie |
@@ -472,7 +475,9 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `invest_rate_pct`, `built_rate_pct`, `rooted_rate_pct` | % | Part des parties où le bot y pose un pion, la bâtit, l'enracine |
 | `orphan_abandon_rate_pct` | % | Part des chantiers investis puis abandonnés |
 | `b4_delta_text_vs_neutral_pt`, `b4_delta_text_vs_neutral_ci95` | points de forêt | Le même écart, joué par `B4_EXPERT` |
-| `b4_n_paired`, `b4_built_rate_pct`, `b4_measure_status` | selon la rubrique | Les mêmes rubriques pour `B4_EXPERT` |
+| `b4_n_paired` | nombre | Paires appariées jouées par `B4_EXPERT` |
+| `b4_built_rate_pct` | % | Part des parties où `B4_EXPERT` bâtit la tuile |
+| `b4_measure_status` | texte | Qualité de mesure de la tuile chez `B4_EXPERT` : `JOUEE`, `PEU_JOUEE` ou `NON_JOUEE` |
 | `peuples`, `tiles` | liste | Les deux Peuples voisins et leurs deux tuiles |
 | `main_a_pt`, `main_b_pt` | points de forêt | Effet de chaque tuile seule, score au Tour 7 |
 | `both_pt` | points de forêt | Effet des deux tuiles ensemble |
@@ -491,4 +496,4 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `humains_survival_pct` | % | Arbres debout sur le rayon des Humains, sur 11 |
 | `P6_machine_differentiation_and_parade_conservation` | groupe | Sonde 6 : machines différenciées ou non |
 | `machines_duel` | étiquettes | Bulldozer et Abatteuse distincts, ou identiques |
-| `parade_conservation_ablation_refs` | étiquettes | Rappel de l'effet de deux tuiles de parade, en points de forêt |
+| `parade_conservation_ablation_refs` | étiquettes, points de forêt | Rappel de l'effet de deux tuiles de parade, en points de forêt |

@@ -12,7 +12,7 @@ Le détail de chaque commande et la façon de lire chaque constat sont dans `doc
 4. **Choisir le niveau le plus bas qui suffit** (tableau suivant).
 5. **Lancer une commande et lire le constat texte,** jamais le JSON complet.
 6. **Confirmer** sur des tirages neufs (une autre `--graine`) et avec les deux familles de bots avant toute conclusion qui compte.
-7. **Répondre, puis s’arrêter.** Ce qu’on a remarqué en plus tient en une ligne, sans mesure ni proposition de règle.
+7. **Répondre, puis s’arrêter.** Ce qu’on a remarqué en plus tient en une ligne, sans mesure ni proposition de règle. Seule exception : une mission de conception que l’auteur demande explicitement, comme l’analyse de la campagne (feuille de route, étape 1 bis).
 
 Trois mesures au plus par question. Au-delà, dire où l’on en est et demander.
 

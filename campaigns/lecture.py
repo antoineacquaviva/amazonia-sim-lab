@@ -89,7 +89,7 @@ def rubriques_inconnues(resultat: Any, page: Path = PAGE) -> list[str]:
                 if connue is None and not libre and not est_une_etiquette(cle):
                     inconnues.add(cle)
                 # Sous un ensemble d'étiquettes, les clés sont des données : elles ne sont pas contrôlées
-                visiter(valeur, connue is not None and connue[0] == "étiquettes", instrument)
+                visiter(valeur, connue is not None and _genre_et_unite(connue[0])[0] == "étiquettes", instrument)
         elif isinstance(o, list):
             for valeur in o:
                 visiter(valeur, False, instrument)
@@ -160,27 +160,50 @@ def chiffres(resultat: Any) -> Iterator[Chiffre]:
 _UNITE_PAR_SUFFIXE = (("_pct_foret", "% de forêt"), ("_pct", "%"), ("_arbres", "arbres"), ("_pt", "points de forêt"))
 
 
+_NIVEAU_D_UN_ECART = {"points de forêt": "% de forêt", "points de %": "%"}
+
+
+def _genre_et_unite(colonne: str) -> tuple[str, str]:
+    """« étiquettes, par tour » : un ensemble dont chaque valeur est dans cette unité."""
+    genre, _, unite = colonne.partition(",")
+    return genre.strip(), unite.strip()
+
+
 def _rubrique_du_chemin(resultat: Any, chemin: tuple[str, ...], page: Path) -> tuple[str, str]:
     """(unité, sens) de la rubrique la plus proche du chiffre, en remontant le chemin."""
     instrument: str | None = None
     trouvee = ("", "")
+    membre: tuple[int, tuple[str, str]] | None = None
     noeud = resultat
-    for cle in chemin:
+    for rang, cle in enumerate(chemin):
         if isinstance(noeud, dict):
             instrument = instrument_d_un_resultat(noeud) or instrument
             noeud = noeud.get(cle)
         elif isinstance(noeud, list):
             noeud = noeud[int(cle)]
             continue
+        if membre is not None and rang == membre[0]:
+            # Clé d'un ensemble qui nomme son unité : c'est une donnée, même si elle porte le nom
+            # d'une rubrique décrite ailleurs. L'unité de l'ensemble prévaut.
+            trouvee = membre[1]
+            continue
         connue = rubrique(cle, instrument, page)
         if connue is None:
             continue
-        if connue[0] not in _SANS_CHIFFRE:
+        genre, unite = _genre_et_unite(connue[0])
+        if genre not in _SANS_CHIFFRE:
             trouvee = connue
-        elif connue[0] == "étiquettes":
-            # Un ensemble d'étiquettes porte l'unité dans son nom : « lieux_pct », « tuile_batie_pct »
-            unite = next((u for suffixe, u in _UNITE_PAR_SUFFIXE if cle.endswith(suffixe)), "")
-            trouvee = (unite, connue[1])
+        elif genre in ("étiquettes", "liste"):
+            # L'unité d'un ensemble est écrite dans la page (« étiquettes, par tour ») ou dans son nom (« lieux_pct »)
+            unite = unite or next((u for suffixe, u in _UNITE_PAR_SUFFIXE if cle.endswith(suffixe)), "")
+            if unite or isinstance(noeud, (dict, list)):
+                trouvee = (unite, connue[1])
+            else:
+                # Un chiffre seul sous une étiquette (« reference » dans une estimation) est un niveau,
+                # dans l'unité de l'écart qui l'entoure
+                trouvee = (_NIVEAU_D_UN_ECART.get(trouvee[0], trouvee[0]), connue[1])
+            if unite and genre == "étiquettes":
+                membre = (rang + 1, trouvee)
     return trouvee
 
 

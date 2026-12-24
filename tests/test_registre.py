@@ -186,6 +186,16 @@ def test_consulter_donne_l_etat_avant_le_chiffre_en_dix_lignes_au_plus() -> None
     assert len(reg.rendre_consultation(fiches, ["infiltration"], _Reference(), limite=99).splitlines()) == 26
 
 
+def test_consulter_ne_compte_qu_une_fois_une_mesure_recopiee_dans_le_meme_calcul() -> None:
+    """Un pré-tir recopie le même bras de base sous chacun de ses réglages : une ligne suffit."""
+    une = _fiches(_comparaison(), source="pre-tir")
+    copies = [dict(f, id=f"pre-tir/{i:03d}") for i in range(1, 4) for f in une]
+    ailleurs = _fiches(_comparaison(), source="autre-tir")
+    texte = reg.rendre_consultation(copies + ailleurs, ["infiltration"], _Reference())
+    assert "2 mesure(s)" in texte.splitlines()[0], "la même mesure dans un autre calcul reste une mesure à part"
+    assert len(reg.sans_repetitions(copies)) == len(une)
+
+
 def test_consulter_cherche_par_mot_du_jeu_sans_accent_ni_majuscule() -> None:
     tuile = _comparaison()
     tuile["question"] = ""

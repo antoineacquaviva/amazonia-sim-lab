@@ -74,6 +74,45 @@ def test_le_detail_rend_chaque_chiffre_avec_son_unite_son_sens_et_sa_marge() -> 
     assert lecture.detail(fichier, ["tambour"]).startswith("Aucun chiffre")
 
 
+def test_l_unite_d_un_ensemble_l_emporte_sur_le_nom_de_ses_cles() -> None:
+    """« alteree » est décrite en % chez `causes` : sous un compte par partie, elle reste un compte par partie."""
+    fichier = {
+        "schema_version": "1.0-rc5-pre-v1-validation-json-v2",
+        "paired_contrasts": {},
+        "portraits_30_tuiles": {"#21": {"b4_n_paired": 128, "b4_built_rate_pct": 99.2}},
+        "baseline_double_horizon": {"B3_ATTENTIF": {"bga_pauses_per_turn_by_n": {"3": 4.3}}},
+        "s3_entonnoir_et_credit_contrefactuel": {
+            "funnel_and_ledger": {
+                "machine_fates_per_game": {"alteree": 1.7, "etouffe_toucan": 0.2},
+                "machine_fates_share_pct": {"alteree": 6.0, "etouffe_toucan": 0.9},
+            }
+        },
+    }
+    assert lecture.rubriques_inconnues(fichier) == []
+    par_partie, part = lecture.detail(fichier, ["alteree"]).splitlines()
+    assert "machine_fates_per_game/alteree = 1.7 par partie — " in par_partie
+    assert "machine_fates_share_pct/alteree = 6 % — " in part
+    assert "machine_fates_share_pct/etouffe_toucan = 0.9 % — " in lecture.detail(fichier, ["share", "toucan"])
+    assert "bga_pauses_per_turn_by_n/3 = 4.3 par tour — " in lecture.detail(fichier, ["pauses"])
+    nombre, taux = lecture.detail(fichier, ["b4_"]).splitlines()
+    assert "b4_n_paired = 128 nombre — " in nombre and "b4_built_rate_pct = 99.2 % — " in taux
+
+
+def test_la_reference_d_un_ecart_est_un_niveau_dans_l_unite_de_l_ecart() -> None:
+    comparaison = {
+        "schema": "labo-comparaison-v1",
+        "cellules": [
+            {
+                "score_officiel_arbres": {"ecart": 0.5, "ic95": [0.1, 0.9], "reference": 32.0},
+                "score_officiel_pct_foret": {"ecart": 1.0, "ic95": [0.2, 1.8], "reference": 62.0},
+            }
+        ],
+    }
+    lignes = lecture.detail(comparaison, ["reference"]).splitlines()
+    assert any("score_officiel_arbres/reference = 32 arbres" in ligne for ligne in lignes), lignes
+    assert any("score_officiel_pct_foret/reference = 62 % de forêt" in ligne for ligne in lignes), lignes
+
+
 def test_une_rubrique_decrite_deux_fois_dans_la_meme_section_est_une_erreur(tmp_path: Path) -> None:
     page = tmp_path / "page.md"
     page.write_text(

@@ -915,11 +915,29 @@ def _ordre(fiche: dict[str, Any], reference: Reference) -> tuple[int, str, int]:
     return (ETATS.index(etat(fiche, reference)), "".join(chr(255 - ord(c)) for c in fiche["date"]), -int(taille))
 
 
+def sans_repetitions(fiches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Une mesure recopiée à l'identique dans un même calcul ne compte qu'une fois.
+
+    Un pré-tir recopie par exemple le bras « jeu de base » de `causes` sous chacun de ses réglages.
+    """
+    vues: dict[tuple[str, ...], dict[str, Any]] = {}
+    for fiche in fiches:
+        cle = (
+            str(fiche["source"]["nom"]),
+            str(fiche["libelle"]),
+            " ".join(fiche.get("bots") or ()),
+            json.dumps(fiche.get("resultat"), sort_keys=True),
+            json.dumps(fiche.get("taille"), sort_keys=True),
+        )
+        vues.setdefault(cle, fiche)
+    return list(vues.values())
+
+
 def rendre_consultation(
     fiches: list[dict[str, Any]], mots: list[str], reference: Reference, *, limite: int = 8
 ) -> str:
     """Réponse de `consulter` : dix lignes au plus, sauf demande contraire."""
-    trouvees = sorted(chercher(fiches, mots), key=lambda f: _ordre(f, reference))
+    trouvees = sorted(sans_repetitions(chercher(fiches, mots)), key=lambda f: _ordre(f, reference))
     demande = " ".join(mots)
     if not trouvees:
         return (
