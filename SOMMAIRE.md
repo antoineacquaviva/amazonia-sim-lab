@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-2539 mesures, 85 calculs. 631 à jour, 1908 à rejouer, 0 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
+2545 mesures, 86 calculs. 631 à jour, 1908 à rejouer, 6 historique. État calculé le 24 déc. 2026 par rapport à main (commit f33ab7b).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -699,6 +699,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Score au banc commun | B3_ATTENTIF | 35.37 arbres [34.46 ; 36.27], descriptif | 394 parties |
 | Score au banc commun | B4_EXPERT | 35.79 arbres [34.77 ; 36.82], descriptif | 394 parties |
 | Score au banc commun | B5_QUASI_OPTIMAL | 35.78 arbres [34.77 ; 36.79], descriptif | 394 parties |
+
+## tir-banc-jeu-adopte
+
+24 déc. 2026 · historique · commit `3045024` · `labo.py banc --taille court`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.11 arbres [15.70 ; 18.53], descriptif | 96 parties |
+| Score au banc commun | B1_DEBUTANT | 18.64 arbres [17.25 ; 20.02], descriptif | 96 parties |
+| Score au banc commun | B2_FAMILIAL | 20.82 arbres [19.28 ; 22.36], descriptif | 96 parties |
+| Score au banc commun | B3_ATTENTIF | 34.16 arbres [32.21 ; 36.11], descriptif | 96 parties |
+| Score au banc commun | B4_EXPERT | 33.90 arbres [31.56 ; 36.23], descriptif | 96 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 33.42 arbres [31.25 ; 35.58], descriptif | 96 parties |
 
 ## pre-tir-full-9ece71d
 
