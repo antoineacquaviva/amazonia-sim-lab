@@ -144,6 +144,7 @@ def verify_v1_catalog_and_docs() -> None:
         "docs/COMPARAISON_OUTILS_MESURE.md",
         "docs/DOSSIER_FUSION_LABO_MESURE.md",
         "docs/PRETIR_RECHERCHE_RC5.md",
+        "docs/RAPPORT_FUSION_RC5.md",
         ".claude/skills/labo-amazonia/SKILL.md",
         ".github/workflows/portique.yml",
         ".github/workflows/tir.yml",
