@@ -127,12 +127,20 @@ def _budget_refuse(args: argparse.Namespace) -> bool:
     return False
 
 
+_ARGV: list[str] = []
+
+
 def _emit(args: argparse.Namespace, result: dict[str, Any], text: str) -> None:
     raw = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
     if args.sortie is not None:
         args.sortie.parent.mkdir(parents=True, exist_ok=True)
         args.sortie.write_text(raw + "\n", encoding="utf-8", newline="\n")
-    print(raw if args.json else text)
+    if args.json:
+        print(raw)
+    else:
+        from scripts import verbes
+
+        print(verbes.constat(args, result, text, _ARGV))
 
 
 def _run_examen(args: argparse.Namespace) -> int:
@@ -367,22 +375,23 @@ def build_parser() -> argparse.ArgumentParser:
     from campaigns.study import BOTS as STUDY_BOTS
     from campaigns.study import STUDIES as STUDY_NAMES
 
-    p_et = subs.add_parser(
-        "etude",
-        help="Loupe locale rapide et rejouable (cache, cas détaillé, comparaison aux parties humaines).",
-    )
-    p_et.add_argument("etude", choices=STUDY_NAMES, help="Nom de l'étude ciblée.")
-    p_et.add_argument("--circle", default=None, help="Cercle canonique (défaut : N4-MROH).")
-    p_et.add_argument("--difficulty", default=None, choices=("NORMAL", "DIFFICILE"))
-    p_et.add_argument("--bot", default=None, choices=STUDY_BOTS)
-    p_et.add_argument("--pairs", type=int, default=None, help="Nombre de paires (1 à 32, défaut : 4).")
-    p_et.add_argument("--seed", type=int, default=None, help="Graine de départ.")
-    p_et.add_argument("--tile", type=int, default=None, help="Numéro de tuile sans dièse.")
-    p_et.add_argument("--other-tile", type=int, default=None, help="Seconde tuile pour synergie.")
-    p_et.add_argument("--case", type=int, default=None, help="Détail d'une paire (à partir de 1).")
-    p_et.add_argument("--tables", type=Path, default=None, help="CSV anonyme des parties humaines.")
-    p_et.add_argument("--json", action="store_true", help="Affiche la synthèse compacte en JSON.")
-    p_et.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+    for verbe, aide in (
+        ("explorer", "Explore une idée sur une table : rapide, rejouable, jamais une conclusion."),
+        ("etude", "Ancien nom de « explorer » : même commande."),
+    ):
+        p_et = subs.add_parser(verbe, help=aide)
+        p_et.add_argument("etude", choices=STUDY_NAMES, help="Nom de l'étude ciblée.")
+        p_et.add_argument("--circle", default=None, help="Cercle canonique (défaut : N4-MROH).")
+        p_et.add_argument("--difficulty", default=None, choices=("NORMAL", "DIFFICILE"))
+        p_et.add_argument("--bot", default=None, choices=STUDY_BOTS)
+        p_et.add_argument("--pairs", type=int, default=None, help="Nombre de paires (1 à 32, défaut : 4).")
+        p_et.add_argument("--seed", type=int, default=None, help="Graine de départ.")
+        p_et.add_argument("--tile", type=int, default=None, help="Numéro de tuile sans dièse.")
+        p_et.add_argument("--other-tile", type=int, default=None, help="Seconde tuile pour synergie.")
+        p_et.add_argument("--case", type=int, default=None, help="Détail d'une paire (à partir de 1).")
+        p_et.add_argument("--tables", type=Path, default=None, help="CSV anonyme des parties humaines.")
+        p_et.add_argument("--json", action="store_true", help="Affiche la synthèse compacte en JSON.")
+        p_et.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
     p_rj = subs.add_parser(
         "rejouer",
@@ -404,6 +413,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_co.add_argument("--fiche", default=None, help="Affiche une fiche en entier, par son identifiant.")
     p_co.add_argument("--tout", action="store_true", help="Toutes les mesures trouvées, sans limite de lignes.")
     p_co.add_argument("--hors-ligne", action="store_true", help="Lit la copie locale du registre, sans le rapatrier.")
+    p_co.add_argument(
+        "--detail",
+        default=None,
+        metavar="SOURCE",
+        help="Chiffres d'un fichier complet (source du registre, ou fichier local) qui contiennent les mots.",
+    )
+    from scripts import verbes
+
+    verbes.ajouter_parseurs(subs)
     return parser
 
 
@@ -622,33 +640,6 @@ def _run_banc(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_consulter(args: argparse.Namespace) -> int:
-    from campaigns import registre as reg
-    from scripts.registre import lire_registre, reference_locale
-
-    fiches = lire_registre(rafraichir=not args.hors_ligne)
-    if not fiches:
-        print("Le registre est vide ou hors d'atteinte (branche « registre » du dépôt).", file=sys.stderr)
-        return 3
-    reference = reference_locale()
-    if args.fiche is not None:
-        trouvee = [f for f in fiches if f["id"] == args.fiche]
-        if not trouvee:
-            raise ValueError(f"Fiche inconnue : {args.fiche}")
-        print(reg.rendre_fiche(trouvee[0], reference))
-        return 0
-    if not args.mots:
-        comptes = {e: sum(1 for f in fiches if reg.etat(f, reference) == e) for e in reg.ETATS}
-        print(
-            f"Registre : {len(fiches)} mesures ("
-            + ", ".join(f"{n} {e}" for e, n in comptes.items())
-            + f"). Référence : {reference.nom}.\nDonne un mot du jeu : consulter Tambour, consulter \"#23\" B4_EXPERT."
-        )
-        return 0
-    print(reg.rendre_consultation(fiches, args.mots, reference, limite=len(fiches) if args.tout else 8))
-    return 0
-
-
 def _render_study(report: dict[str, Any]) -> str:
     params = report["parameters"]
     eff = report["effects"]
@@ -702,15 +693,18 @@ def _run_etude_or_rejouer(args: argparse.Namespace, *, replay: bool) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    from scripts import verbes
+
+    _ARGV[:] = list(sys.argv[1:] if argv is None else argv)
     args = build_parser().parse_args(argv)
     if args.commande == "options":
         for key, default in config_defaults().items():
             print(f"{key} = {json.dumps(default, ensure_ascii=False)}")
         return 0
     try:
-        if args.commande == "consulter":
-            return _run_consulter(args)
-        if args.commande == "etude":
+        if args.commande in verbes.VERBES:
+            return verbes.VERBES[args.commande](args)
+        if args.commande in ("etude", "explorer"):
             return _run_etude_or_rejouer(args, replay=False)
         if args.commande == "rejouer":
             return _run_etude_or_rejouer(args, replay=True)

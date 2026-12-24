@@ -564,13 +564,28 @@ def _de_campagne(r: dict[str, Any]) -> Iterator[Mesure | None]:
             mots=["campagne", "sonde", nom],
             taille={"paires": c.get("n_pairs")},
         )
+    anciens = (r.get("sondes_arbitrage_p1_p6") or {}).get("ecarts_apparies") or {}
+    for sonde, ecarts in anciens.items():
+        for nom, e in (ecarts or {}).items():
+            if not isinstance(e, dict) or e.get("delta_pt") is None:
+                continue
+            bras, _, reference = nom.partition("__moins__")
+            yield _mesure(
+                f"Sonde {sonde} : {bras} moins {reference}, score au Tour 7",
+                (float(e["delta_pt"]), _ic(e.get("ci95_pt"))),
+                "points de forêt",
+                "ecart",
+                chemin=f"sondes_arbitrage_p1_p6/ecarts_apparies/{sonde}/{nom}/delta_pt",
+                mots=["campagne", "sonde", sonde, bras, reference],
+                taille={"paires": e.get("n_pairs")},
+            )
     for tuile, p in (r.get("portraits_30_tuiles") or {}).items():
         for prefixe, bot, n_cle in (("", "B3_ATTENTIF", "n_paired"), ("b4_", "B4_EXPERT", "b4_n_paired")):
             valeur = p.get(f"{prefixe}delta_text_vs_neutral_pt")
             if valeur is None:
                 continue
             yield _mesure(
-                f"Pouvoir de la tuile {_tuile(tuile)} : texte normal moins support neutre, score au Tour 7",
+                f"Pouvoir de la tuile {_tuile(tuile)} : tuile normale moins pouvoir éteint, score au Tour 7, difficulté NORMAL",
                 (float(valeur), _ic(p.get(f"{prefixe}delta_text_vs_neutral_ci95"))),
                 "points de forêt",
                 "ecart",
@@ -587,11 +602,12 @@ def _de_campagne(r: dict[str, Any]) -> Iterator[Mesure | None]:
             continue
         a, b = (list(f.get("tiles") or []) + ["?", "?"])[:2]
         yield _mesure(
-            f"Interaction {_tuile(a)} × {_tuile(b)} (frontière) : les deux ensemble, moins chacune seule, score au Tour 7",
+            f"Interaction {_tuile(a)} × {_tuile(b)} (frontière) : les deux ensemble, moins chacune seule, score au Tour 7, difficulté NORMAL",
             (float(valeur), _ic(f.get("synergy_2x2_ci95"))),
             "points de forêt",
             "ecart",
             chemin=f"matrices_15_frontieres_2x2/{nom}/synergy_2x2_pt",
+            bots=["B3_ATTENTIF"],
             mots=["campagne", "frontière", "synergie", _tuile(a), _tuile(b), *(f.get("peuples") or [])],
             taille={"paires": f.get("n_paired")},
         )
@@ -614,7 +630,7 @@ def _de_campagne(r: dict[str, Any]) -> Iterator[Mesure | None]:
 def instrument_d_un_resultat(r: dict[str, Any]) -> str | None:
     """Reconnaît l'instrument qui a produit un fichier de résultats."""
     schema = r.get("schema")
-    if "portraits_30_tuiles" in r or "paired_contrasts" in r:
+    if isinstance(r.get("portraits_30_tuiles"), dict) or isinstance(r.get("paired_contrasts"), dict):
         return "campagne"
     if not isinstance(schema, str):
         return None
@@ -837,7 +853,8 @@ def deja_mesure(fiches: list[dict[str, Any]], commande: list[str], reference: Re
 
 def sans_accents(texte: str) -> str:
     plat = unicodedata.normalize("NFD", texte.lower())
-    return "".join(c for c in plat if unicodedata.category(c) != "Mn").replace("’", "'")
+    sans = "".join(c for c in plat if unicodedata.category(c) != "Mn")
+    return sans.replace("’", "'").replace("œ", "oe").replace("æ", "ae")
 
 
 def _index(fiche: dict[str, Any]) -> str:

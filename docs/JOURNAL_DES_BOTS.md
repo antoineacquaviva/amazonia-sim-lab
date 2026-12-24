@@ -1,0 +1,68 @@
+# Journal des bots
+
+Chaque essai de modification d'un bot, réussi ou non. Un essai abandonné évite à la prochaine IA de le refaire.
+
+Les écarts sont en arbres, au score officiel, avec leur intervalle à 95 %. « Non établi » veut dire que l'intervalle contient zéro.
+
+## Fiche d'essai
+
+```
+Idée        : le défaut visé et la mesure qui le montre
+Changement  : une phrase, et le commit
+Mesure      : commande, bots, nombre de paires, tirages neufs ou non
+Résultat    : écart, intervalle, tuiles bâties, usages
+Décision    : gardé, abandonné ou à revoir, et pourquoi
+```
+
+Les règles pour recoder un bot sont dans le [guide méthodologique](GUIDE_METHODOLOGIQUE.md), section 8.
+
+## Essais
+
+### 1. Bot attentif : donner plus de valeur aux tuiles (23 déc. 2026)
+
+- **Idée :** le bot attentif ne bâtissait presque rien : 14 tuiles sur 30 dans moins de 5 % des parties, et 3,4 arbres seulement de mieux que le joueur familial.
+- **Changement :** valeur des tuiles multipliée dans son barème (`ATTENTIVE_TILE_CALIBRATION`).
+- **Mesure :** banc commun, 394 parties, mêmes tirages.
+- **Résultat :** +10,0 arbres (de +9,3 à +10,6) ; 29 tuiles sur 30 bâties dans plus d'un quart des parties, contre 9.
+- **Décision :** gardé. L'ancien réglage reste jouable sous le nom `B3_PRUDENT`.
+
+### 2. Bot attentif : autre valeur des tuiles en 1re vague (23 déc. 2026)
+
+- **Idée :** séparer le réglage de la 1re vague de celui de la 2e.
+- **Résultat :** +0,04 à +0,10 arbre, non établi ; à zéro, −3,0.
+- **Décision :** abandonné.
+
+### 3. Bot attentif : mémoire interne pour calculer plus vite (24 déc. 2026)
+
+- **Idée :** garder en mémoire la valeur d'une tuile d'un appel à l'autre.
+- **Résultat :** la valeur dépend du tirage secret du joueur : la mémoire en faisait passer une part d'un joueur à l'autre. 0,8 % des parties du banc changeaient. Aucune de ses 12 parties témoins ne le voyait.
+- **Décision :** retiré à la fusion. Leçon : les parties témoins d'un bot ne voient pas tout.
+
+### 4. Tous les bots : ne plus rejoindre un bâtisseur seul (23 déc. 2026)
+
+- **Idée :** la convention d'appariement n'est pas une règle du jeu ; que vaut le jeu sans elle ?
+- **Mesure :** `comparer --reference-bot X --variante-bot X_SANS_APPARIEMENT`, 768 et 1 536 paires.
+- **Résultat :** bot attentif −0,03 (de −0,17 à +0,11), non établi ; bot expert −2,46 (de −2,75 à −2,17).
+- **Décision :** convention gardée par décision de l'auteur, et mesurable sans elle (`B3_SANS_APPARIEMENT`, `B4_SANS_APPARIEMENT`).
+
+### 5. Bot expert : croire ses partenaires aussi bâtisseurs que le bot attentif (23 déc. 2026)
+
+- **Résultat :** −4,4 arbres (de −6,5 à −2,2) sur 48 parties ; 2,4 tuiles bâties au lieu de 4,9. Chacun compte sur les autres, et personne ne bâtit.
+- **Décision :** abandonné.
+
+### 6. Bot expert : examiner 8 poses au lieu de 6, ou peser plus lourd les tuiles (23 déc. 2026)
+
+- **Résultat :** 8 poses : −0,5, non établi. Tuiles plus lourdes : de −0,9 à −1,6.
+- **Décision :** abandonné.
+
+### 7. Bot expert : imiter la pose ou le choix de dé du bot attentif (23 déc. 2026)
+
+- **Mesure :** 768 paires sur des tirages neufs.
+- **Résultat :** +0,06 (de −0,13 à +0,26) et +0,13 (de −0,09 à +0,35), non établis. Les deux pistes donnaient +0,4 sur les 96 parties qui avaient servi à les chercher.
+- **Décision :** abandonné. Leçon : confirmer sur d'autres tirages que ceux de la recherche.
+
+### 8. Bots à recherche : retouches du choix des options et du tri des poses (23 et 24 déc. 2026)
+
+- **Idée :** le bot expert n'examinait que 8 options au plus et triait ses poses sur un seul tirage.
+- **Résultat :** au banc de la fusion, B4 −0,1 arbre (de −0,6 à +0,5), non établi ; B5 −1,1 (de −1,6 à −0,7).
+- **Décision :** écarté à la fusion : la version d'origine des bots à recherche est gardée.

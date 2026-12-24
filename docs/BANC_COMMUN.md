@@ -30,14 +30,14 @@ Les versions 1 à 3 ne doivent plus servir pour l'épreuve. L'échelle des nivea
 Le banc tient en cinq fichiers qui ne dépendent que du moteur et des bots. Sur une branche qui ne les a pas, on les copie d'abord, sans rien modifier d'autre :
 
 ```bash
-git fetch origin labo-mesure
-git checkout origin/labo-mesure -- campaigns/banc_commun.py campaigns/competence.py \
+git fetch origin main
+git checkout origin/main -- campaigns/banc_commun.py campaigns/competence.py \
     campaigns/temoins.py scripts/banc.py tests/temoins_rc5.json
 python3 scripts/banc.py tirer
 python3 scripts/banc.py tirer --taille complet --etiquette NOM-DE-LA-BRANCHE --workers 8 --sortie banc_NOM-DE-LA-BRANCHE.json
 ```
 
-Garde le fichier `banc_….json` : c'est lui qu'on compare. La taille `complet` demande une machine de calcul (VM, ou tir à la demande sur `labo-mesure`).
+Garde le fichier `banc_….json` : c'est lui qu'on compare. La taille `complet` demande une machine de calcul (VM, ou tir à la demande : `scripts/labo.py approfondir banc-NOM -- banc --taille complet`).
 
 ## Comparer deux résultats
 
@@ -50,7 +50,7 @@ La sortie donne, niveau par niveau, le score de A, celui de B et l'écart B moin
 ## Lire le résultat avec prudence
 
 - Le banc compare des bots, pas des règles : si la ligne « parties témoins » annonce un jeu différent, la comparaison des scores ne veut plus rien dire.
-- Un score plus haut n'est pas toujours un bot meilleur au sens voulu. Les niveaux du banc jouent avec la convention d'appariement commune aux bots (le joueur libre le mieux placé rejoint celui qui a ouvert seul une tuile), qui n'est pas une règle du jeu. Sur `labo-mesure`, les profils `B3_SANS_APPARIEMENT` et `B4_SANS_APPARIEMENT` jouent sans elle.
+- Un score plus haut n'est pas toujours un bot meilleur au sens voulu. Les niveaux du banc jouent avec la convention d'appariement commune aux bots (le joueur libre le mieux placé rejoint celui qui a ouvert seul une tuile), qui n'est pas une règle du jeu. Les profils `B3_SANS_APPARIEMENT` et `B4_SANS_APPARIEMENT` jouent sans elle.
 - L'épreuve fait jouer la suite des parties par le B3 de la branche mesurée. Deux branches dont le B3 diffère n'ont donc pas tout à fait le même barème.
 - L'épreuve ne retient qu'une partie des sièges : ceux dont la vue se retrouve assez souvent parmi les tirages rejoués. Les grandes tables et les tours chargés d'événements publics sont sous-représentés. Ses chiffres décrivent surtout des situations calmes.
 - Le regret affiché en premier est un plancher : la « meilleure pose » est estimée, et celle qu'on retient est en moyenne un peu moins bonne que la vraie. L'écart de regret entre deux bots, lui, est sans biais.

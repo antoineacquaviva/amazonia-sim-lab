@@ -1,6 +1,6 @@
 # Amazonia : Dernier Rempart — ce que joue le moteur `v1.0-rc5`
 
-**Statut : validée par l'auteur le 23 déc. 2026.** Cette fiche décrit le jeu tel que le moteur le simule (`engine/`, branche `labo-mesure`, après correction du défaut de la décision 15). Elle est tirée du code, pas du livret. Elle ne remplace pas les documents scellés de `docs/sources_v9/` : elle sert à vérifier que le simulateur mesure bien le jeu voulu.
+**Statut : validée par l'auteur le 23 déc. 2026.** Cette fiche décrit le jeu tel que le moteur le simule (`engine/`, branche `main`, après correction du défaut de la décision 15). Elle est tirée du code, pas du livret. Elle ne remplace pas les documents scellés de `docs/sources_v9/` : elle sert à vérifier que le simulateur mesure bien le jeu voulu.
 
 Trois usages :
 
