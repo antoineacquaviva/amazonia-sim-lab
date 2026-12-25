@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3289 mesures, 113 calculs. 0 à jour, 750 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3313 mesures, 114 calculs. 0 à jour, 774 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -253,6 +253,37 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.42 arbres [+0.28 ; +0.55], négligeable | 1536 paires |
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) | B3_ATTENTIF | +0.50 arbres [+0.36 ; +0.64], négligeable | 1536 paires |
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.49 arbres [+0.34 ; +0.64], négligeable | 1536 paires |
+
+## tir-d2-causes
+
+25 déc. 2026 · à rejouer · commit `1ff2550` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question Causes et devenir des machines sous Dossier 2`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Sur 100 arbres au départ : arbres debout, jeu de base | B3_ATTENTIF | 59.00 arbres sur 100 [58.00 ; 59.90], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, jeu de base | B3_ATTENTIF | 8.40 arbres sur 100 [8.10 ; 8.80], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres restés souches, jeu de base | B3_ATTENTIF | 1.40 arbres sur 100 [1.20 ; 1.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, jeu de base | B3_ATTENTIF | 15.20 arbres sur 100 [14.70 ; 15.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, jeu de base | B3_ATTENTIF | 16.00 arbres sur 100 [15.30 ; 16.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, jeu de base | B3_ATTENTIF | 13.10 arbres sur 100 [12.40 ; 13.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres debout, jeu de base | B4_EXPERT | 59.00 arbres sur 100 [57.90 ; 60.20], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, jeu de base | B4_EXPERT | 7.70 arbres sur 100 [7.30 ; 8.00], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres restés souches, jeu de base | B4_EXPERT | 2.00 arbres sur 100 [1.80 ; 2.30], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, jeu de base | B4_EXPERT | 13.40 arbres sur 100 [12.90 ; 13.90], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, jeu de base | B4_EXPERT | 17.90 arbres sur 100 [17.10 ; 18.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, jeu de base | B4_EXPERT | 15.10 arbres sur 100 [14.40 ; 15.80], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres debout, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B3_ATTENTIF | 56.10 arbres sur 100 [55.10 ; 57.00], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B3_ATTENTIF | 8.40 arbres sur 100 [8.00 ; 8.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres restés souches, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B3_ATTENTIF | 1.40 arbres sur 100 [1.20 ; 1.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B3_ATTENTIF | 16.80 arbres sur 100 [16.30 ; 17.20], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B3_ATTENTIF | 17.40 arbres sur 100 [16.60 ; 18.10], descriptif | 768 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B3_ATTENTIF | 14.20 arbres sur 100 [13.60 ; 14.90], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres debout, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B4_EXPERT | 59.00 arbres sur 100 [57.90 ; 60.10], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B4_EXPERT | 7.40 arbres sur 100 [7.10 ; 7.80], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres restés souches, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B4_EXPERT | 2.10 arbres sur 100 [1.80 ; 2.40], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B4_EXPERT | 13.50 arbres sur 100 [13.00 ; 14.00], descriptif | 768 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B4_EXPERT | 18.00 arbres sur 100 [17.20 ; 18.70], descriptif | 768 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, avec {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} | B4_EXPERT | 15.10 arbres sur 100 [14.40 ; 15.80], descriptif | 768 parties |
 
 ## tir-d2-bouquet
 
