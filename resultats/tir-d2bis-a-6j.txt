@@ -1,0 +1,11 @@
+Tir : labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question 'Variante 2bis-A contre jeu actuel a 6 joueurs'
+Question : Variante 2bis-A contre jeu actuel a 6 joueurs
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -1.84 arbre(s), IC95 [-2.37 ; -1.31], réf. 44.01 | fins anticipées 39.32 % (-15.0) | 768 paires, 246.9 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 2.99 -> 0.26 %, Sommeil 36.2 -> 24.09 %, les deux 0.13 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -5.25 arbre(s), IC95 [-5.65 ; -4.84], réf. 43.96 | fins anticipées 17.97 % (-15.4) | 768 paires, 44.0 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.13 -> 0.0 %, Sommeil 17.84 -> 2.6 %, les deux 0.0 -> 0.0 %
+Robustesse : ROBUSTE (2 cellule(s), heuristique, recherche)
+Traçabilité : commit 206a384, PyPy 3.11.17, 3072 parties, 291.0 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question 'Variante 2bis-A contre jeu actuel a 6 joueurs' --workers 4 (commit 206a384)
+Machine : PyPy 3.11.17, 4 cœurs, 291 s, code 0
