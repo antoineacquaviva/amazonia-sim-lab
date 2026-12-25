@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3240 mesures, 110 calculs. 0 à jour, 701 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3261 mesures, 111 calculs. 0 à jour, 722 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -136,6 +136,34 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Variante 2bis-A contre jeu actuel a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B4_EXPERT | -2.49 arbres [-2.95 ; -2.04], établi | 384 paires |
 | Variante 2bis-A contre jeu actuel a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B3_ATTENTIF | -2.92 arbres [-3.39 ; -2.45], établi | 384 paires |
+
+## tir-d2-usages-b3
+
+25 déc. 2026 · à rejouer · commit `ff41651` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Usages des pions (B3) sous Dossier 2`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Perte de la table privée d'un usage : aucun chantier : plus rien ne se construit | B3_ATTENTIF | +10.64 arbres [+10.01 ; +11.26], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Gardien construit | B3_ATTENTIF | -0.35 arbres [-0.84 ; +0.14], non établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Rêve construit | B3_ATTENTIF | +3.72 arbres [+3.22 ; +4.23], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Nid construit | B3_ATTENTIF | +1.53 arbres [+1.02 ; +2.04], établi | 384 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Gardiens | B3_ATTENTIF | +5.04 arbres [+4.42 ; +5.66], établi | 384 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Rêves | B3_ATTENTIF | +0.80 arbres [+0.14 ; +1.47], établi | 384 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Nids | B3_ATTENTIF | +6.49 arbres [+5.90 ; +7.09], établi | 384 blocs |
+| Perte de la table privée d'un usage : 2e pose jamais dans la forêt d'un autre | B3_ATTENTIF | +0.17 arbres [-0.11 ; +0.45], non établi | 384 blocs |
+| Perte de la table privée d'un usage : 2e pose jamais sur son propre rayon | B3_ATTENTIF | +0.27 arbres [+0.08 ; +0.46], établi | 384 blocs |
+| Perte de la table privée d'un usage : 1re pose en forêt seulement | B3_ATTENTIF | +4.18 arbres [+3.65 ; +4.72], établi | 384 blocs |
+| Perte de la table privée d'un usage : personne sur un Rêve actif | B3_ATTENTIF | +3.77 arbres [+3.27 ; +4.26], établi | 384 blocs |
+| Perte de la table privée d'un usage : personne sur un Gardien actif | B3_ATTENTIF | +1.83 arbres [+1.39 ; +2.26], établi | 384 blocs |
+| Perte de la table privée d'un usage : personne sur un sanctuaire | B3_ATTENTIF | +0.01 arbres [-0.02 ; +0.03], non établi | 384 blocs |
+| Perte de la table privée d'un usage : sans le Tambour | B3_ATTENTIF | +3.64 arbres [+3.13 ; +4.14], établi | 384 blocs |
+| Perte de la table privée d'un usage : sans le Tambour, sur les seules tables où siègent les HUMAINS | B3_ATTENTIF | +4.85 arbres [+4.24 ; +5.47], établi | 384 blocs |
+| Perte de la table privée d'un usage : sans le Duel | B3_ATTENTIF | +0.36 arbres [+0.21 ; +0.52], établi | 384 blocs |
+| Perte de la table privée d'un usage : sans le Duel, sur les seules tables où siègent les MAMMIFERES | B3_ATTENTIF | +0.48 arbres [+0.28 ; +0.69], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | B3_ATTENTIF | +0.17 arbres [-0.06 ; +0.39], non établi | 384 blocs |
+| Perte de la table privée d'un usage : aucune Infiltration | B3_ATTENTIF | +2.39 arbres [+1.77 ; +3.00], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Piège tendu | B3_ATTENTIF | +0.73 arbres [+0.36 ; +1.10], établi | 384 blocs |
+| Perte de la table privée d'un usage : aucun Piège tendu, sur les seules tables où siègent les REPTILES | B3_ATTENTIF | +0.97 arbres [+0.48 ; +1.46], établi | 384 blocs |
 
 ## tir-d2-tambour-seul
 
