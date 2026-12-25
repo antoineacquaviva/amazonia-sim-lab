@@ -658,3 +658,280 @@ def test_parties_completes_aleatoires_invariants_3_a_6_joueurs(opts: dict[str, b
             )
             assert 1 <= res.tour_fin <= 7
             assert st.piste_defenseurs == [[], [], [], [], [], []]
+
+
+# ========================================================================
+# LOT 2 — SYMÉTRIE CHIRALE / ROTATIONNELLE (0.000) & TESTS COMPORTEMENTAUX BOTS
+# ========================================================================
+
+
+def _universal_board_snap(st: GameState) -> tuple[object, ...]:
+    from engine.assises import UNIVERSAL_RANK
+
+    cfg = st.config
+    peuples = cfg.peuples
+
+    def rk(s: int) -> int:
+        return UNIVERSAL_RANK[peuples[s]]
+
+    return (
+        st.tour,
+        st.etape,
+        tuple(st.col_sombre),
+        st.duel_en_reserve,
+        st.tambour_en_reserve,
+        st.reserve_anneaux,
+        st.reserve_pieges,
+        st.reserve_insectes,
+        rk(st.patron_ray) if st.patron_ray is not None else None,
+        tuple(
+            (
+                r.peuple,
+                r.est_rase,
+                tuple(r.jetons_percee),
+                (r.abatteuse.pos, r.abatteuse.retiree, r.abatteuse.anneaux, r.abatteuse.track_col),
+                (r.bulldozer.pos, r.bulldozer.retiree, r.bulldozer.anneaux, r.bulldozer.track_col),
+                tuple(
+                    (
+                        p.arbres_debout,
+                        p.souches,
+                        tuple(sorted(rk(s) for s in p.defenseurs)),
+                        p.duel,
+                        p.piege,
+                        p.insectes,
+                        p.nid_id,
+                        p.matamata_couvre,
+                    )
+                    for p in r.parcelles
+                ),
+            )
+            for rs in cfg.universal_seats
+            for r in (st.rayons[rs],)
+        ),
+        tuple(
+            (
+                tid,
+                st.tiles[tid].status,
+                tuple(sorted(rk(s) for s in st.tiles[tid].occupants)),
+                st.tiles[tid].tambour,
+                st.tiles[tid].reve_col,
+                st.tiles[tid].repousse_epuisee,
+            )
+            for tid in sorted(cfg.active_tiles)
+        ),
+        tuple(tuple(sorted(rk(s) for s in c)) for c in st.piste_defenseurs),
+    )
+
+
+@pytest.mark.parametrize(
+    "opts",
+    [
+        {"gardiens_vague1": True, "tambour_appel": True, "cheffe_chantier_entame": True},
+        {"gardiens_vague1": True, "oubli_chaine": True, "cheffe_chantier_entame": True},
+        {
+            "gardiens_vague1": True,
+            "oubli_chaine": True,
+            "oubli_empilement": True,
+            "cheffe_chantier_entame": True,
+        },
+    ],
+)
+@pytest.mark.parametrize("bot_kind", ["B3_ATTENTIF", "B4_EXPERT"])
+def test_bots_invariance_chirale_et_rotationnelle_d2_2bis(
+    opts: dict[str, bool], bot_kind: str
+) -> None:
+    base = ("M", "H", "O", "E")
+    mir = (base[0], *reversed(base[1:]))
+    variants = [base, mir] + [base[i:] + base[:i] for i in range(1, len(base))]
+    sc = GameScenario.generate(4242)
+    ref_snap = None
+    ref_res = None
+    for idx, peuples in enumerate(variants):
+        st = GameState(GameConfig(peuples=peuples, **opts))  # type: ignore[arg-type]
+        res = play_game(
+            st,
+            sc,
+            make_agent(bot_kind, bot_seed=101),
+            check_invariants=True,
+        )
+        snap = _universal_board_snap(st)
+        if idx == 0:
+            ref_snap = snap
+            ref_res = res
+        else:
+            assert res == ref_res, f"{bot_kind} result divergence on {peuples} with {opts}"
+            assert snap == ref_snap, f"{bot_kind} board divergence on {peuples} with {opts}"
+
+
+def test_bot_oubli_chaine_refuse_maillon_mort() -> None:
+    for emp in (False, True):
+        cfg = GameConfig(peuples=("M", "H", "O", "E"), oubli_chaine=True, oubli_empilement=emp)
+        st = GameState(cfg)
+        st.tiles["#21"].status = STATUS_ACTIF
+        st.tiles["#21"].reve_col = 3  # max_reve_col == 3 -> cols 4, 5, 6 sont des maillons morts
+        st.etape = "2_POSE"
+        st.wave = 1
+        agent = make_agent("B3_ATTENTIF", bot_seed=11)
+        for s in range(4):
+            obs = st.make_observation(s)
+            legal = list_legal_wave_actions(st, s, wave=1)
+            act = agent.choose_wave_action(obs, legal, wave=1)
+            assert not (act[0] == "PISTE" and int(act[1]) > 3)
+
+
+def test_bot_oubli_chaine_oiseaux_die_2bis_a_et_2bis_b() -> None:
+    from engine.state import SeatDrawState
+
+    # 2bis-A : préfère le dé d=2 oublié par la chaîne 1..2 au dé d=5 menaçant
+    cfg_a = GameConfig(peuples=("M", "H", "O", "E"), oubli_chaine=True, oubli_empilement=False)
+    st_a = GameState(cfg_a)
+    st_a.tiles["#21"].status = STATUS_ACTIF
+    st_a.tiles["#21"].reve_col = 2
+    st_a.piste_defenseurs[0] = [0]
+    st_a.piste_defenseurs[1] = [1]
+    st_a.hands[0] -= 1
+    st_a.hands[1] -= 1
+    st_a.col_sombre[1] = True   # col 2 -> SUR_PLACE (0, +1)
+    st_a.col_sombre[4] = False  # col 5 -> SUR_PLACE (0, +1)
+    piece_o = machine_piece("M", MACHINE_ABATTEUSE)
+    st_a.seat_draws[2] = SeatDrawState(drawn_piece=piece_o, dice=(5, 2))
+    agent_a = make_agent("B3_ATTENTIF", bot_seed=12)
+    idx_a = agent_a.choose_oiseaux_die(st_a.make_observation(2), piece_o, (5, 2))
+    assert idx_a == 1  # choisit d=2 (oublié)
+
+    # 2bis-B : pile == 1 en case 2 avec 1 machine alliée non altérée déjà sur col 2 -> ajouter
+    # la machine des Oiseaux ferait passer targets=2 > pile=1 (casserait l'Oubli !) -> évite d=2
+    cfg_b = GameConfig(peuples=("M", "H", "O", "E"), oubli_chaine=True, oubli_empilement=True)
+    st_b = GameState(cfg_b)
+    st_b.tiles["#21"].status = STATUS_ACTIF
+    st_b.tiles["#21"].reve_col = 2
+    st_b.piste_defenseurs[0] = [0]
+    st_b.piste_defenseurs[1] = [1]
+    st_b.hands[0] -= 1
+    st_b.hands[1] -= 1
+    st_b.rayons[3].abatteuse.anneaux = 0
+    st_b.rayons[3].abatteuse.track_col = 2
+    st_b.bag.remove(machine_piece("E", MACHINE_ABATTEUSE))
+    st_b.col_sombre[1] = True   # col 2 -> SUR_PLACE (0, +1)
+    st_b.col_sombre[4] = False  # col 5 -> SUR_PLACE (0, +1)
+    st_b.seat_draws[2] = SeatDrawState(drawn_piece=piece_o, dice=(2, 5))
+    agent_b = make_agent("B3_ATTENTIF", bot_seed=12)
+    idx_b = agent_b.choose_oiseaux_die(st_b.make_observation(2), piece_o, (2, 5))
+    assert idx_b == 1  # évite d=2 pour ne pas surcharger la pile alliée
+
+
+def test_bot_2bis_b_empile_sur_reve_menace_et_jamais_sur_maillon() -> None:
+    from bots.agents import _score_piste_action
+
+    active_reves = {2: ("#21", False, False)}
+    # Sur case 2 (Rêve relié, pile=1, 2 machines connues) -> positif fort
+    sc_stack_reve = _score_piste_action(
+        2,
+        False,
+        oubli_empilement=True,
+        observer_peuple="E",
+        tour=2,
+        reserve_anneaux=2,
+        patron_ray_set=False,
+        active_reve_cols=active_reves,
+        piste_counts=[1, 1, 0, 0, 0, 0],
+        ally_tent_counts=[0, 0, 0, 0, 0, 0],
+        visible_mach_cols={2: 2},
+        own_secret_mach_cols={2: 1},
+        hands_remaining=3,
+        ally_has_pawn_on_col=True,
+        n_secret_draws=0,
+        col_sombre=[False] * 6,
+    )
+    assert sc_stack_reve > 40.0
+
+    # Sur case 1 (maillon sans Rêve, déjà 1 pion) -> fortement pénalisé
+    sc_stack_link = _score_piste_action(
+        1,
+        False,
+        oubli_empilement=True,
+        observer_peuple="E",
+        tour=2,
+        reserve_anneaux=2,
+        patron_ray_set=False,
+        active_reve_cols=active_reves,
+        piste_counts=[1, 1, 0, 0, 0, 0],
+        ally_tent_counts=[0, 0, 0, 0, 0, 0],
+        visible_mach_cols={1: 2, 2: 2},
+        own_secret_mach_cols={},
+        hands_remaining=3,
+        ally_has_pawn_on_col=True,
+        n_secret_draws=0,
+        col_sombre=[False] * 6,
+    )
+    assert sc_stack_link <= -40.0
+
+
+def test_bot_tambour_appel_releve_selon_menace() -> None:
+    from bots.agents import AttentiveCoreAgent, _visible_threat_for_ray
+    from engine.state import SeatDrawState
+
+    cfg = GameConfig(peuples=("M", "H", "O", "E"), tambour_appel=True)
+    # Cas 1 : aucune menace sur frontière M-H sur 3..6 -> score négatif (évite la relève inutile)
+    st_calm = GameState(cfg)
+    st_calm.tiles["#21"].status = STATUS_ACTIF
+    st_calm.tiles["#21"].reve_col = 3
+    st_calm.tiles["#21"].occupants = [1]
+    st_calm.tiles["#21"].tambour = True
+    st_calm.tambour_en_reserve = False
+    st_calm.hands[1] -= 1
+    st_calm.etape = "2_POSE"
+    st_calm.wave = 2
+    obs_c = st_calm.make_observation(3)
+    ag = AttentiveCoreAgent(bot_seed=7)
+    sc_calm = ag._score_wave_action(
+        obs_c,
+        ("TUILE", "#21", False),
+        wave=2,
+        ray_threats=tuple(_visible_threat_for_ray(obs_c, r) for r in obs_c.rayons),
+        hidden_threats={},
+        tile_map={t.tile_id: t for t in obs_c.tiles},
+        humains_seat=1,
+        weakest_seat=None,
+    )
+    assert sc_calm < 0.0
+
+    # Cas 2 : menace visible d'E(3) sur M(0) en case 4 >= 3 -> relève fortement valorisée (+ bonus Entités)
+    st_thr = st_calm.clone()
+    piece_m = machine_piece("M", MACHINE_ABATTEUSE)
+    st_thr.seat_draws[3] = SeatDrawState(drawn_piece=piece_m, dice=(4,))
+    obs_t = st_thr.make_observation(3)
+    sc_thr = ag._score_wave_action(
+        obs_t,
+        ("TUILE", "#21", False),
+        wave=2,
+        ray_threats=tuple(_visible_threat_for_ray(obs_t, r) for r in obs_t.rayons),
+        hidden_threats={},
+        tile_map={t.tile_id: t for t in obs_t.tiles},
+        humains_seat=1,
+        weakest_seat=None,
+    )
+    assert sc_thr > 50.0
+
+
+def test_bot_cheffe_chantier_entame_preserve_ouvreur_sans_appariement() -> None:
+    from dataclasses import replace
+
+    from bots.agents import compute_wave2_confirm_assignments
+
+    cfg = GameConfig(peuples=("M", "H", "O", "E"), cheffe_chantier_entame=True)
+    st = GameState(cfg)
+    st.tiles["#23"].status = STATUS_ACTIF
+    st.tiles["#23"].reve_col = 3
+    st.tiles["#23"].occupants = [0, 1]
+    st.hands[0] -= 1
+    st.hands[1] -= 1
+    st.etape = "2_POSE"
+    st.wave = 2
+    obs = replace(
+        st.make_observation(2),
+        tentative_wave2=((2, ("TUILE", "#11", False)), (3, ("FORET", 3, 2, False))),
+    )
+    assigns = compute_wave2_confirm_assignments(obs, pairing_convention=False)
+    assert assigns.get(2) == "#11"
+

@@ -15,6 +15,7 @@ from bots.valuation import (
 )
 from bots.veille import lire_la_veillee
 from engine.assises import (
+    PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
     UNIVERSAL_RANK,
 )
@@ -27,7 +28,10 @@ from engine.core import (
     run_step4a_engagement,
     run_step4b_assaut,
 )
-from engine.regles import check_triomphe_outcome
+from engine.regles import (
+    check_triomphe_outcome,
+    pouvoir_achevement_chantier_entame,
+)
 from engine.rng import (
     MACHINE_ABATTEUSE,
     PIECE_KIND_MACHINE,
@@ -38,6 +42,7 @@ from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    TRACK_LEN,
     PlayerObservation,
     RayonObs,
     TileObs,
@@ -63,6 +68,46 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
         )
     if kind == "TUILE":
         return ("TUILE", str(choice[1]), 1 if choice[2] else 0)
+    if kind == "PISTE":
+        return ("PISTE", int(choice[1]), 1 if choice[2] else 0)
+    if kind == "ARA_PISTE":
+        return ("ARA_PISTE", int(choice[1]))
+    if kind == "SIFFLEUR_PISTE_GARDIEN":
+        return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], str(choice[2]))
+    if kind == "SIFFLEUR_PISTE_PISTE":
+        return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], int(choice[2]))
+    if kind == "SIFFLEUR_PISTE_FORET":
+        return (
+            kind,
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            UNIVERSAL_RANK[peuples[int(choice[2])]],
+            int(choice[3]),
+        )
+    if kind == "SIFFLEUR_FORET_GARDIEN":
+        return (
+            kind,
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            UNIVERSAL_RANK[peuples[int(choice[2])]],
+            int(choice[3]),
+            str(choice[4]),
+        )
+    if kind == "SIFFLEUR_FORET_PISTE":
+        return (
+            kind,
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            UNIVERSAL_RANK[peuples[int(choice[2])]],
+            int(choice[3]),
+            int(choice[4]),
+        )
+    if kind == "SIFFLEUR_FORET_FORET":
+        return (
+            kind,
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            UNIVERSAL_RANK[peuples[int(choice[2])]],
+            int(choice[3]),
+            UNIVERSAL_RANK[peuples[int(choice[4])]],
+            int(choice[5]),
+        )
     if kind == "ENRACINER":
         return (
             "ENRACINER",
@@ -137,6 +182,183 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
 
 def _action_tie_key(obs: PlayerObservation, act: Action) -> tuple[Any, ...]:
     return _canonical_choice_key(obs.config.peuples, act)
+
+
+def _score_piste_action(
+    col: int,
+    with_tamb: bool,
+    *,
+    oubli_empilement: bool,
+    observer_peuple: str,
+    tour: int,
+    reserve_anneaux: int,
+    patron_ray_set: bool,
+    active_reve_cols: dict[int, tuple[str, bool, bool]],
+    piste_counts: Sequence[int],
+    ally_tent_counts: Sequence[int],
+    visible_mach_cols: dict[int, int],
+    own_secret_mach_cols: dict[int, int],
+    hands_remaining: int,
+    ally_has_pawn_on_col: bool,
+    n_secret_draws: int,
+    col_sombre: Sequence[bool],
+    sprint_mode: bool = False,
+    etouffeur_bonus: float = 0.0,
+    tile_knowledge: float = 1.0,
+    cheffe_cible_col: int | None = None,
+) -> float:
+    """Évaluation générique partagée d'une pose ``("PISTE", col, with_tamb)`` (2bis-A et 2bis-B)."""
+    if not (1 <= col <= TRACK_LEN):
+        return -60.0
+    max_reve_col = max(active_reve_cols.keys(), default=0)
+    if max_reve_col == 0 or col > max_reve_col:
+        return -60.0
+
+    cur_cnt = piste_counts[col - 1]
+    ally_t = ally_tent_counts[col - 1]
+    eff_cnt = cur_cnt + ally_t
+    reve_info = active_reve_cols.get(col)
+
+    if not oubli_empilement and eff_cnt >= 1:
+        return -50.0
+
+    if reve_info is None:
+        # Maillon intermédiaire 1 <= col < max_reve_col : jamais besoin d'un 2e pion
+        if eff_cnt >= 1:
+            return -55.0
+        best_link = -15.0
+        has_prev_covered = any(
+            (piste_counts[c - 1] + ally_tent_counts[c - 1]) >= 1
+            for c in range(1, col)
+        )
+        for n_col in active_reve_cols:
+            if n_col <= col:
+                continue
+            gaps_before = sum(
+                1
+                for c in range(1, n_col)
+                if (piste_counts[c - 1] + ally_tent_counts[c - 1]) == 0
+            )
+            n_already = (piste_counts[n_col - 1] + ally_tent_counts[n_col - 1]) >= 1
+            n_need = 0 if n_already else 1
+            feasible = (gaps_before + n_need) <= hands_remaining
+            n_threat = visible_mach_cols.get(n_col, 0)
+            if not feasible and not n_already and not has_prev_covered:
+                continue
+            sc = 16.0
+            if n_col <= 3:
+                sc += 14.0
+            elif n_col == 4:
+                sc += 8.0
+            else:
+                sc += 3.0
+            if n_threat >= 1:
+                sc += 26.0 * float(min(2, n_threat))
+                if observer_peuple == PEUPLE_ENTITES and reserve_anneaux >= 1:
+                    sc += 6.0
+            if n_already:
+                sc += 18.0
+            if has_prev_covered:
+                sc += 10.0
+            sc -= 6.0 * float(max(0, gaps_before - 1))
+            if not feasible:
+                sc -= 18.0
+            best_link = max(best_link, sc)
+        return best_link
+
+    # Case portant un Rêve actif
+    r_tid, is_neut, has_tamb = reve_info
+    gaps_before = sum(
+        1
+        for c in range(1, col)
+        if (piste_counts[c - 1] + ally_tent_counts[c - 1]) == 0
+    )
+    chain_complete = gaps_before == 0
+    chain_feasible = gaps_before <= max(0, hands_remaining - 1)
+    vis_m = visible_mach_cols.get(col, 0)
+    own_m = own_secret_mach_cols.get(col, 0)
+    prob_m = min(1.0, float(n_secret_draws) / 6.0) if n_secret_draws > 0 else 0.0
+
+    if oubli_empilement and eff_cnt >= 1:
+        # 2bis-B : empiler uniquement si les machines connues dépassent la hauteur actuelle
+        if chain_feasible and vis_m > eff_cnt:
+            sc = 42.0 + 22.0 * float(vis_m - eff_cnt)
+            if own_m >= 1 and ally_has_pawn_on_col:
+                sc += 18.0
+            if chain_complete:
+                sc += 16.0
+            else:
+                sc -= 6.0 * float(gaps_before)
+            if observer_peuple == PEUPLE_ENTITES and reserve_anneaux >= 1:
+                sc += 12.0 * float(min(reserve_anneaux, vis_m))
+            if with_tamb and not has_tamb:
+                sc += 9.0 if tour <= 5 else 3.0
+            sc += etouffeur_bonus
+            return sc
+        return -25.0
+
+    td = CATALOG_30_TILES[r_tid]
+    span_f = float(max(0, 7 - col)) / 6.0
+    score = 24.0 + 10.0 * span_f
+    if not is_neut:
+        if td.mode == "ENGAGEMENT":
+            score += 12.0 * tile_knowledge
+            if cheffe_cible_col == col:
+                score += 10.0
+        else:
+            score += 5.0 * tile_knowledge
+    if with_tamb and not has_tamb:
+        tb_base = 11.0 if (col >= 2 or (not is_neut and td.mode == "ENGAGEMENT")) else 5.0
+        score += tb_base * (1.0 if tour <= 5 else 0.4)
+
+    can_cover_vis = (not oubli_empilement) or (vis_m <= max(1, hands_remaining))
+    if vis_m >= 1 and chain_feasible and can_cover_vis:
+        oubli_b = 34.0 + 14.0 * float(min(3, vis_m) - 1)
+        if chain_complete:
+            oubli_b += 18.0
+        else:
+            oubli_b -= 6.0 * float(gaps_before)
+        if observer_peuple == PEUPLE_ENTITES and reserve_anneaux >= 1:
+            oubli_b += 14.0 * float(min(reserve_anneaux, vis_m))
+        score += oubli_b
+    elif prob_m > 0.0 and chain_feasible:
+        score += 12.0 * prob_m * (1.2 if chain_complete else 0.7)
+
+    if any(n_c > col for n_c in active_reve_cols):
+        score += 10.0
+    score += etouffeur_bonus
+    if sprint_mode:
+        on_light = 1 <= col <= 6 and not col_sombre[col - 1]
+        score += 18.0 if (patron_ray_set and on_light) else 12.0
+    return score
+
+
+def _piste_die_adjustment(
+    d: int,
+    *,
+    oubli_empilement: bool,
+    active_reve_cols: set[int],
+    piste_counts: Sequence[int],
+    other_mach_cols: dict[int, int],
+) -> tuple[float, float]:
+    """Retourne ``(override_cost, add_cost)`` pour le dé ``d`` sous ``oubli_chaine``.
+
+    - Si ``override_cost`` est non-NaN (ici ``-25.0``), la machine sera oubliée : coût très favorable.
+    - Sinon ``add_cost`` s'ajoute au coût normal (ex. surcharge 2bis-B d'une pile alliée suffisante).
+    """
+    if not (1 <= d <= TRACK_LEN) or d not in active_reve_cols:
+        return (math.nan, 0.0)
+    if not all(piste_counts[c - 1] >= 1 for c in range(1, d + 1)):
+        return (math.nan, 0.0)
+    pile = piste_counts[d - 1]
+    if not oubli_empilement:
+        return (-25.0, 0.0)
+    other_m = other_mach_cols.get(d, 0)
+    if pile >= other_m + 1:
+        return (-25.0, 0.0)
+    if other_m >= 1 and pile == other_m:
+        return (math.nan, 55.0 * float(pile))
+    return (math.nan, 0.0)
 
 
 def _advance_obs_pos(ray: RayonObs, start_pos: int, avance: int) -> int:
@@ -245,6 +467,24 @@ def compute_wave2_confirm_assignments(
         for s_t, _ in obs.tentative_wave2
         if s_t not in locked_set and s_t not in assigned
     }
+    cheffe_etat = 0
+    cheffe_excl: int | None = None
+    cheffe_cible: str | int | None = None
+    if obs.config.cheffe_chantier_entame:
+        cheffe_etat, cheffe_excl, cheffe_cible = pouvoir_achevement_chantier_entame(
+            obs.config,
+            obs.tiles,
+            obs.piste_defenseurs,
+            obs.tentative_wave2,
+            obs.hands,
+            obs.tambour_en_reserve,
+        )
+        if cheffe_etat == 2 and cheffe_cible is not None:
+            for s_t, t_act in obs.tentative_wave2:
+                if not t_act or s_t not in free_refl:
+                    continue
+                if isinstance(cheffe_cible, int) and t_act[0] == "PISTE" and int(t_act[1]) == cheffe_cible or isinstance(cheffe_cible, str) and t_act[0] == "TUILE" and str(t_act[1]) == cheffe_cible:
+                    free_refl.discard(s_t)
     solo_openers = sorted(
         solo_raw,
         key=lambda item: (
@@ -253,6 +493,18 @@ def compute_wave2_confirm_assignments(
             item[0],
         ),
     )
+    if cheffe_etat == 2:
+        has_entame_on_board = any(
+            to_c.status == STATUS_A_CONSTRUIRE
+            and any(s_occ != cheffe_excl for s_occ in to_c.occupants)
+            for to_c in obs.tiles
+        )
+        if not has_entame_on_board:
+            for tid_c, s_open_c in solo_openers:
+                if s_open_c != cheffe_excl and s_open_c not in assigned:
+                    assigned[s_open_c] = tid_c
+                    free_refl.discard(s_open_c)
+                    break
     for tid, s_open in solo_openers:
         if s_open in assigned or not pairing_convention:
             continue
@@ -847,6 +1099,8 @@ class HeuristicParameterizedAgent:
         weakest_seat: int | None,
         ally_tent_forest: dict[tuple[int, int], int] | None = None,
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None,
+        ally_tent_piste: Sequence[int] | None = None,
+        cheffe_info: tuple[int, int | None, str | int | None] = (0, None, None),
         confirm_assignments: dict[int, str | None] | None = None,
     ) -> float:
         if act[0] == "PASSER":
@@ -858,6 +1112,83 @@ class HeuristicParameterizedAgent:
             and self.partner_reasoning >= 1
             and bool(obs.tentative_wave2)
         )
+
+        if act[0] == "PISTE":
+            col = int(act[1])
+            with_tamb_p = bool(act[2])
+            active_reve_cols: dict[int, tuple[str, bool, bool]] = {}
+            for to_r in obs.tiles:
+                if (
+                    to_r.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[to_r.tile_id].famille == FAMILLE_REVE
+                    and 1 <= to_r.reve_col <= TRACK_LEN
+                ):
+                    active_reve_cols[to_r.reve_col] = (
+                        to_r.tile_id,
+                        to_r.is_neutralized,
+                        to_r.tambour,
+                    )
+            piste_counts = [len(c) for c in obs.piste_defenseurs]
+            ally_t_counts = list(ally_tent_piste) if (has_tent and ally_tent_piste is not None) else [0] * TRACK_LEN
+            vis_mach_cols: dict[int, int] = {}
+            own_sec_cols: dict[int, int] = {}
+            for sd_obs in obs.seat_draws:
+                if self.blind_own_draw and sd_obs.seat == obs.observer_seat and not sd_obs.is_public:
+                    continue
+                dp_obs = sd_obs.revealed_piece
+                if dp_obs is None or dp_obs.kind != PIECE_KIND_MACHINE or not sd_obs.dice:
+                    continue
+                ms_obs = obs.config.seat_of(dp_obs.peuple or "")
+                if ms_obs is None:
+                    continue
+                ray_obs = obs.rayons[ms_obs]
+                mach_obs = (
+                    ray_obs.abatteuse
+                    if dp_obs.subtype == MACHINE_ABATTEUSE
+                    else ray_obs.bulldozer
+                )
+                if mach_obs.retiree or mach_obs.anneaux >= 1:
+                    continue
+                d_col = sd_obs.dice[0]
+                vis_mach_cols[d_col] = vis_mach_cols.get(d_col, 0) + 1
+                if sd_obs.seat == obs.observer_seat and not sd_obs.is_public:
+                    own_sec_cols[d_col] = own_sec_cols.get(d_col, 0) + 1
+            for r_obs in obs.rayons:
+                for m_obs in (r_obs.abatteuse, r_obs.bulldozer):
+                    if not m_obs.retiree and m_obs.anneaux == 0 and m_obs.track_col > 0:
+                        vis_mach_cols[m_obs.track_col] = vis_mach_cols.get(m_obs.track_col, 0) + 1
+            n_secret_p = sum(
+                1
+                for sd_obs in obs.seat_draws
+                if sd_obs.seat != obs.observer_seat and not sd_obs.is_public and sd_obs.has_secret_draw
+            )
+            ally_on_col = (
+                any(s_o != obs.observer_seat for s_o in obs.piste_defenseurs[col - 1])
+                or (ally_t_counts[col - 1] >= 1)
+            )
+            cheffe_c_col = cheffe_info[2] if isinstance(cheffe_info[2], int) else None
+            return _score_piste_action(
+                col,
+                with_tamb_p,
+                oubli_empilement=obs.config.oubli_empilement,
+                observer_peuple=obs.observer_peuple,
+                tour=obs.tour,
+                reserve_anneaux=obs.reserve_anneaux,
+                patron_ray_set=obs.patron_ray is not None,
+                active_reve_cols=active_reve_cols,
+                piste_counts=piste_counts,
+                ally_tent_counts=ally_t_counts,
+                visible_mach_cols=vis_mach_cols,
+                own_secret_mach_cols=own_sec_cols,
+                hands_remaining=sum(obs.hands),
+                ally_has_pawn_on_col=ally_on_col,
+                n_secret_draws=n_secret_p,
+                col_sombre=obs.col_sombre,
+                sprint_mode=self.sprint_mode,
+                etouffeur_bonus=self.etouffeur_bonus,
+                tile_knowledge=self.tile_knowledge,
+                cheffe_cible_col=cheffe_c_col,
+            )
 
         if act[0] == "FORET":
             _, r_seat_raw, rang_raw, with_duel_raw = act
@@ -970,6 +1301,18 @@ class HeuristicParameterizedAgent:
             else:
                 life_f = min(1.0, float(eff_turns) / 5.0)
                 spec = 0.0 if to.is_neutralized else self._probe_tile_special_value(obs, tid)
+                cheffe_etat, cheffe_excl, _cheffe_cib = cheffe_info
+                cheffe_open_ok = (
+                    obs.config.cheffe_chantier_entame
+                    and cheffe_etat >= 1
+                    and obs.observer_seat != cheffe_excl
+                    and len(to.occupants) == 0
+                    and not any(
+                        t_c.status == STATUS_A_CONSTRUIRE
+                        and any(s_occ != cheffe_excl for s_occ in t_c.occupants)
+                        for t_c in obs.tiles
+                    )
+                )
                 if len(to.occupants) == 1 or (
                     with_tamb and td.famille == FAMILLE_REVE and to.free_places == 2
                 ):
@@ -986,13 +1329,17 @@ class HeuristicParameterizedAgent:
                         + spec * 5.0
                         + self.tile_build_bonus
                     )
+                    if cheffe_open_ok:
+                        score += 26.0 if cheffe_etat == 2 else 14.0
                     if wave == 2 and not has_tent:
                         n_other_w2 = sum(
                             1
                             for s_i, h_i in enumerate(obs.hands)
                             if s_i != obs.observer_seat and h_i >= 1
                         )
-                        if not obs.config.wave2_confirm_pass or n_other_w2 == 0:
+                        if not obs.config.wave2_confirm_pass or (
+                            n_other_w2 == 0 and not (cheffe_open_ok and cheffe_etat == 2)
+                        ):
                             score -= 25.0
                         elif obs.config.build_wave2_only:
                             score += 4.5
@@ -1129,7 +1476,6 @@ class HeuristicParameterizedAgent:
                     score = base_v
         elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
             # Mécanique commune de Rêve (veille frontière col..6 + Glissement) même si neutralisé
-            occ_n = len(to.occupants) + (1 if to.tambour else 0)
             span_f = float(max(0, 7 - to.reve_col)) / 6.0 if to.reve_col > 0 else 0.0
             f0, f1 = obs.config.tile_frontier_seats(tid)
             frontier_mach_in_range = False
@@ -1144,34 +1490,67 @@ class HeuristicParameterizedAgent:
                         continue
                     ms_obs = obs.config.seat_of(dp_obs.peuple or "")
                     if ms_obs in (f0, f1) and sd_obs.dice[0] >= to.reve_col:
+                        if obs.config.tambour_appel:
+                            r_chk = obs.rayons[ms_obs]
+                            m_chk = (
+                                r_chk.abatteuse
+                                if dp_obs.subtype == MACHINE_ABATTEUSE
+                                else r_chk.bulldozer
+                            )
+                            if m_chk.retiree or m_chk.anneaux >= 1:
+                                continue
                         frontier_mach_in_range = True
                         break
                 if not frontier_mach_in_range:
                     for ms_obs in (f0, f1):
                         r_obs = obs.rayons[ms_obs]
-                        if (
+                        if obs.config.tambour_appel:
+                            if (
+                                (not r_obs.abatteuse.retiree and r_obs.abatteuse.anneaux == 0 and r_obs.abatteuse.track_col >= to.reve_col)
+                                or (not r_obs.bulldozer.retiree and r_obs.bulldozer.anneaux == 0 and r_obs.bulldozer.track_col >= to.reve_col)
+                            ):
+                                frontier_mach_in_range = True
+                                break
+                        elif (
                             r_obs.abatteuse.track_col >= to.reve_col
                             or r_obs.bulldozer.track_col >= to.reve_col
                         ):
                             frontier_mach_in_range = True
                             break
-            score = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
-            if frontier_mach_in_range:
-                if occ_n == 1:
-                    score += 18.0
-                elif occ_n == 0 and with_tamb:
-                    score += 22.0
-                elif occ_n == 0:
-                    score += 8.0
-            if not to.is_neutralized:
-                score += self._probe_tile_special_value(obs, tid) * 3.0
-            if self.etouffeur_bonus > 0.0:
-                score += self.etouffeur_bonus
-            if self.sprint_mode:
-                on_light = (
-                    1 <= to.reve_col <= 6 and not obs.col_sombre[to.reve_col - 1]
-                )
-                score += 18.0 if (obs.patron_ray is not None and on_light) else 12.0
+            if obs.config.tambour_appel and len(to.occupants) == 1 and to.tambour:
+                # Dossier 2 : relève du Tambour par un 2e vrai Défenseur
+                if frontier_mach_in_range:
+                    score = 26.0 + 10.0 * span_f + 30.0
+                    if obs.observer_peuple == PEUPLE_ENTITES and obs.reserve_anneaux >= 1:
+                        score += 16.0
+                    if self.etouffeur_bonus > 0.0:
+                        score += self.etouffeur_bonus
+                    if self.sprint_mode:
+                        on_light = (
+                            1 <= to.reve_col <= 6 and not obs.col_sombre[to.reve_col - 1]
+                        )
+                        score += 18.0 if (obs.patron_ray is not None and on_light) else 12.0
+                else:
+                    score = -12.0
+            else:
+                occ_n = len(to.occupants) if obs.config.tambour_appel else (len(to.occupants) + (1 if to.tambour else 0))
+                score = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
+                if frontier_mach_in_range:
+                    if occ_n == 1:
+                        score += 18.0
+                    elif occ_n == 0 and with_tamb:
+                        score += 22.0 if not obs.config.tambour_appel else 10.0
+                    elif occ_n == 0:
+                        score += 8.0
+                if not to.is_neutralized:
+                    score += self._probe_tile_special_value(obs, tid) * 3.0
+                if self.etouffeur_bonus > 0.0:
+                    score += self.etouffeur_bonus
+                if self.sprint_mode:
+                    on_light = (
+                        1 <= to.reve_col <= 6 and not obs.col_sombre[to.reve_col - 1]
+                    )
+                    score += 18.0 if (obs.patron_ray is not None and on_light) else 12.0
         elif td.famille == FAMILLE_GARDIEN and to.status == STATUS_ACTIF:
             if to.is_neutralized:
                 # Support neutre : aucun pouvoir spécial en 4.A.3 -> ne pas y gaspiller de Défenseur
@@ -1257,6 +1636,8 @@ class HeuristicParameterizedAgent:
             return bool(
                 td.famille == FAMILLE_REVE and to.free_places == 2 and with_tamb
             )
+        if chosen_action[0] == "PISTE":
+            return bool(chosen_action[2])
         # Action FORET
         r_seat, rang, with_duel = (
             int(chosen_action[1]),
@@ -1309,13 +1690,26 @@ class HeuristicParameterizedAgent:
         )
         ally_tent_forest: dict[tuple[int, int], int] | None = None
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None
+        ally_tent_piste: list[int] | None = None
         confirm_assignments: dict[int, str | None] | None = None
+        cheffe_info: tuple[int, int | None, str | int | None] = (0, None, None)
+        if obs.config.cheffe_chantier_entame:
+            cheffe_info = pouvoir_achevement_chantier_entame(
+                obs.config,
+                obs.tiles,
+                obs.piste_defenseurs,
+                obs.tentative_wave2,
+                obs.hands,
+                obs.tambour_en_reserve,
+            )
         if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
             confirm_assignments = compute_wave2_confirm_assignments(
                 obs, pairing_convention=self.pairing_convention
             )
             ally_tent_forest = {}
             ally_tent_tiles = {}
+            if obs.config.oubli_chaine:
+                ally_tent_piste = [0] * TRACK_LEN
             for s_t, t_act in obs.tentative_wave2:
                 if s_t == obs.observer_seat or not t_act:
                     continue
@@ -1328,6 +1722,10 @@ class HeuristicParameterizedAgent:
                     ally_tent_tiles.setdefault(str(t_act[1]), []).append(
                         (s_t, bool(t_act[2]))
                     )
+                elif t_act[0] == "PISTE" and ally_tent_piste is not None:
+                    c_idx = int(t_act[1]) - 1
+                    if 0 <= c_idx < TRACK_LEN:
+                        ally_tent_piste[c_idx] += 1
         scored = [
             (
                 act,
@@ -1342,6 +1740,8 @@ class HeuristicParameterizedAgent:
                     weakest_seat=weakest_seat,
                     ally_tent_forest=ally_tent_forest,
                     ally_tent_tiles=ally_tent_tiles,
+                    ally_tent_piste=ally_tent_piste,
+                    cheffe_info=cheffe_info,
                     confirm_assignments=confirm_assignments,
                 ),
             )
@@ -1350,10 +1750,21 @@ class HeuristicParameterizedAgent:
         if self.tile_calibration != 0.0:
             # Recalage des poses sur tuile que le barème juge déjà bonnes (note > 0) face aux
             # poses en forêt ; les poses déconseillées (note <= 0) restent sous la forêt.
-            scored = [
-                (act, sc + self.tile_calibration if (act[0] == "TUILE" and sc > 0.0) else sc)
-                for act, sc in scored
-            ]
+            if obs.config.oubli_chaine:
+                scored = [
+                    (
+                        act,
+                        sc + self.tile_calibration
+                        if (act[0] in ("TUILE", "PISTE") and sc > 0.0)
+                        else sc,
+                    )
+                    for act, sc in scored
+                ]
+            else:
+                scored = [
+                    (act, sc + self.tile_calibration if (act[0] == "TUILE" and sc > 0.0) else sc)
+                    for act, sc in scored
+                ]
         return self._select_scored(obs, scored)
 
     def choose_oiseaux_die(
@@ -1388,15 +1799,61 @@ class HeuristicParameterizedAgent:
                         tent_bonus[rg_t] = tent_bonus.get(rg_t, 0) + (
                             2 if bool(t_act[3]) else 1
                         )
+            active_reve_cols_o: set[int] = set()
+            piste_counts_o: list[int] = []
+            other_mach_cols_o: dict[int, int] = {}
+            if obs.config.oubli_chaine:
+                active_reve_cols_o = {
+                    to_o.reve_col
+                    for to_o in obs.tiles
+                    if to_o.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[to_o.tile_id].famille == FAMILLE_REVE
+                    and 1 <= to_o.reve_col <= TRACK_LEN
+                }
+                piste_counts_o = [len(c) for c in obs.piste_defenseurs]
+                if obs.tentative_wave2:
+                    for _st, t_act in obs.tentative_wave2:
+                        if t_act and t_act[0] == "PISTE":
+                            ci = int(t_act[1]) - 1
+                            if 0 <= ci < TRACK_LEN:
+                                piste_counts_o[ci] += 1
+                for sd_o in obs.seat_draws:
+                    if sd_o.seat == obs.observer_seat:
+                        continue
+                    dp_o = sd_o.revealed_piece
+                    if dp_o is None or dp_o.kind != PIECE_KIND_MACHINE or not sd_o.dice:
+                        continue
+                    ms_o = obs.config.seat_of(dp_o.peuple or "")
+                    if ms_o is None:
+                        continue
+                    r_o = obs.rayons[ms_o]
+                    m_o = r_o.abatteuse if dp_o.subtype == MACHINE_ABATTEUSE else r_o.bulldozer
+                    if not m_o.retiree and m_o.anneaux == 0:
+                        other_mach_cols_o[sd_o.dice[0]] = other_mach_cols_o.get(sd_o.dice[0], 0) + 1
+                for r_o in obs.rayons:
+                    for m_o in (r_o.abatteuse, r_o.bulldozer):
+                        if not m_o.retiree and m_o.anneaux == 0 and m_o.track_col > 0:
+                            other_mach_cols_o[m_o.track_col] = other_mach_cols_o.get(m_o.track_col, 0) + 1
 
             def _die_cost(d: int) -> tuple[float, int]:
                 if mach.retiree or mach.anneaux >= 1:
                     return (0.0, -d)
+                add_c = 0.0
+                if obs.config.oubli_chaine:
+                    ov_c, add_c = _piste_die_adjustment(
+                        d,
+                        oubli_empilement=obs.config.oubli_empilement,
+                        active_reve_cols=active_reve_cols_o,
+                        piste_counts=piste_counts_o,
+                        other_mach_cols=other_mach_cols_o,
+                    )
+                    if not math.isnan(ov_c):
+                        return (ov_c, -d)
                 tac = obs.tactic_at(d)
                 pos = _advance_obs_pos(ray, mach.pos, tac.avance)
                 p = ray.parcelles[pos - 1]
                 if p.piege:
-                    return (-10.0, -d)
+                    return (-10.0 + add_c, -d)
                 seuil = max(1, p.chiffre_grave + tac.mod_seuil)
                 cur_def = (
                     len(p.defenseurs)
@@ -1405,7 +1862,7 @@ class HeuristicParameterizedAgent:
                     + tent_bonus.get(pos, 0)
                 )
                 if cur_def >= seuil:
-                    return (-5.0, -d)
+                    return (-5.0 + add_c, -d)
                 is_crit = (obs.patron_ray == t_seat) or (pos == 5)
                 is_last = ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout
                 cost = (
@@ -1415,7 +1872,7 @@ class HeuristicParameterizedAgent:
                 )
                 if pos == 5:
                     cost += 20.0
-                return (cost, -d)
+                return (cost + add_c, -d)
 
             c0 = _die_cost(dice[0])
             c1 = _die_cost(dice[1])
@@ -1467,10 +1924,65 @@ class HeuristicParameterizedAgent:
     ) -> Action:
         if len(options) == 1:
             return options[0]
+        eval_options: Sequence[Action] = options
+        if (
+            obs.config.oubli_chaine
+            and context == "STEP4A2_SIFFLEUR"
+            and obs.paravents_ouverts
+            and self.horizon >= 1
+            and len(options) > 24
+        ):
+            max_reve_col_s = max(
+                (
+                    to_s.reve_col
+                    for to_s in obs.tiles
+                    if to_s.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[to_s.tile_id].famille == FAMILLE_REVE
+                    and 1 <= to_s.reve_col <= TRACK_LEN
+                ),
+                default=0,
+            )
+            pass_opts = [o for o in options if o[0] == "PASSER"]
+            gard_opts = sorted(
+                (o for o in options if o[0] in ("SIFFLEUR_PISTE_GARDIEN", "SIFFLEUR_FORET_GARDIEN")),
+                key=lambda o: _action_tie_key(obs, o),
+            )
+            piste_opts = sorted(
+                (
+                    o
+                    for o in options
+                    if (o[0] == "SIFFLEUR_PISTE_PISTE" and int(o[2]) <= max_reve_col_s)
+                    or (o[0] == "SIFFLEUR_FORET_PISTE" and int(o[4]) <= max_reve_col_s)
+                ),
+                key=lambda o: _action_tie_key(obs, o),
+            )
+            def _siff_foret_rank(opt: Action) -> tuple[int, int, tuple[Any, ...]]:
+                if opt[0] == "SIFFLEUR_PISTE_FORET":
+                    rs, rg = int(opt[2]), int(opt[3])
+                else:
+                    rs, rg = int(opt[4]), int(opt[5])
+                p = obs.rayons[rs].parcelles[rg - 1]
+                return (-p.arbres_debout, -rg, _action_tie_key(obs, opt))
+            foret_opts = sorted(
+                (o for o in options if o[0] in ("SIFFLEUR_PISTE_FORET", "SIFFLEUR_FORET_FORET")),
+                key=_siff_foret_rank,
+            )
+            pre: list[Action] = []
+            seen_pre: set[Action] = set()
+            for bucket in (pass_opts, gard_opts, piste_opts, foret_opts):
+                for o in bucket:
+                    if len(pre) >= 16:
+                        break
+                    if o not in seen_pre:
+                        seen_pre.add(o)
+                        pre.append(o)
+                if len(pre) >= 16:
+                    break
+            eval_options = pre if pre else options[:16]
         if (
             obs.paravents_ouverts
             and self.horizon >= 1
-            and len(options) <= 24
+            and len(eval_options) <= 24
             and context
             not in (
                 "STEP3_NID_PARCEL",
@@ -1480,7 +1992,7 @@ class HeuristicParameterizedAgent:
             )
         ):
             scored: list[tuple[Action, float]] = []
-            for opt in options:
+            for opt in eval_options:
                 sim = reconstruct_open_state(obs)
                 nxt = apply_concertation_choice(sim, opt)
                 # Compléter rapidement jusqu'à fin 4.B pour mesurer le gain marginal à 1 coup

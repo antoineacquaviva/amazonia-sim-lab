@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import Any
 
-from engine.assises import PEUPLE_MAMMIFERES
+from engine.assises import PEUPLE_HUMAINS, PEUPLE_MAMMIFERES
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.state import (
     OUTCOME_DECOMPTE_FINAL,
@@ -14,6 +14,7 @@ from engine.state import (
     OUTCOME_TRIOMPHE_SOMMEIL,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    TRACK_LEN,
     GameConfig,
     GameResult,
     GameState,
@@ -80,6 +81,71 @@ def marge_acquise_de_l_eveil(config: GameConfig, tuiles: Iterable[Any]) -> int |
         if t.status == STATUS_EN_REPOUSSE
         and CATALOG_30_TILES[t.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
     )
+
+
+def pouvoir_achevement_chantier_entame(
+    config: GameConfig,
+    tuiles: Iterable[Any],
+    piste_defenseurs: Sequence[Sequence[int]] = (),
+    tentatives_v2: Sequence[tuple[int, Any]] = (),
+    hands: Sequence[int] = (),
+    tambour_en_reserve: bool = False,
+) -> tuple[int, int | None, str | int | None]:
+    """État d'un pouvoir d'Engagement achevant un chantier déjà entamé (information publique).
+
+    Retourne ``(etat, siege_exclu, cible_reve)`` :
+    - ``etat == 0`` : inactif, neutralisé ou inatteignable ;
+    - ``etat == 1`` : atteignable en Vague 2 avec les mains restantes ;
+    - ``etat == 2`` : prêt (en tenant compte des poses déjà présentes et de ``tentatives_v2``).
+    - ``siege_exclu`` : siège ne comptant pas pour entamer un chantier (``cheffe_chantier_allie``).
+    - ``cible_reve`` : ``reve_col`` (``int``) sous ``oubli_chaine``, sinon ``tile_id`` (``str``).
+    """
+    if not config.cheffe_chantier_entame or config.is_tile_neutralized("#23"):
+        return (0, None, None)
+    t23 = next((t for t in tuiles if t.tile_id == "#23" and t.status == STATUS_ACTIF), None)
+    if t23 is None:
+        return (0, None, None)
+    sh = config.seat_of(PEUPLE_HUMAINS)
+    siege_exclu = sh if config.cheffe_chantier_allie else None
+    if config.oubli_chaine:
+        rc = int(t23.reve_col)
+        if not (1 <= rc <= TRACK_LEN):
+            return (0, siege_exclu, None)
+        base_cnt = len(piste_defenseurs[rc - 1]) if len(piste_defenseurs) >= rc else 0
+        tent_cnt = sum(
+            1
+            for _s, act in tentatives_v2
+            if act and act[0] == "PISTE" and int(act[1]) == rc
+        )
+        if base_cnt + tent_cnt >= 1:
+            return (2, siege_exclu, rc)
+        if any(h >= 1 for h in hands):
+            return (1, siege_exclu, rc)
+        return (0, siege_exclu, rc)
+    base_occ = len(t23.occupants) + (1 if t23.tambour else 0)
+    tent_occ = 0
+    tent_tamb = False
+    for s_t, act in tentatives_v2:
+        if act and act[0] == "TUILE" and str(act[1]) == "#23":
+            tent_occ += 1
+            if bool(act[2]) and config.peuples[s_t] == PEUPLE_HUMAINS:
+                tent_tamb = True
+    eff_occ = base_occ + tent_occ + (
+        1 if (tent_tamb and not t23.tambour and base_occ + tent_occ == 1) else 0
+    )
+    if eff_occ >= 2:
+        return (2, siege_exclu, "#23")
+    avail = sum(1 for h in hands if h >= 1)
+    can_tamb = (
+        tambour_en_reserve
+        and sh is not None
+        and len(hands) > sh
+        and hands[sh] >= 1
+        and base_occ == 0
+    )
+    if base_occ + avail >= 2 or (base_occ == 0 and can_tamb):
+        return (1, siege_exclu, "#23")
+    return (0, siege_exclu, "#23")
 
 
 def check_triomphe_outcome(state: GameState) -> str | None:

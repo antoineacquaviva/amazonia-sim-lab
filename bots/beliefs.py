@@ -132,6 +132,8 @@ def _compute_world_likelihood_w2(
     # Recenser toutes les défenses actuellement sur le plateau par propriétaire
     parcel_defs_by_seat: dict[int, set[tuple[int, int]]] = {}
     reve_defs_by_seat: dict[int, set[int]] = {}
+    piste_cols_by_seat: dict[int, set[int]] = {}
+    active_reve_cols: set[int] = set()
     for r in obs.rayons:
         for p in r.parcelles:
             for owner in p.defenseurs:
@@ -142,8 +144,13 @@ def _compute_world_likelihood_w2(
             and CATALOG_30_TILES[to.tile_id].famille == FAMILLE_REVE
             and to.reve_col > 0
         ):
+            active_reve_cols.add(to.reve_col)
             for owner in to.occupants:
                 reve_defs_by_seat.setdefault(owner, set()).add(to.reve_col)
+    if cfg.oubli_chaine:
+        for col_idx, p_defs in enumerate(obs.piste_defenseurs):
+            for owner in p_defs:
+                piste_cols_by_seat.setdefault(owner, set()).add(col_idx + 1)
     if obs.tentative_wave2:
         tile_by_id = {t.tile_id: t for t in obs.tiles}
         for s_t, t_act in obs.tentative_wave2:
@@ -163,6 +170,8 @@ def _compute_world_likelihood_w2(
                     and to_t.reve_col > 0
                 ):
                     reve_defs_by_seat.setdefault(s_t, set()).add(to_t.reve_col)
+            elif cfg.oubli_chaine and t_act[0] == "PISTE":
+                piste_cols_by_seat.setdefault(s_t, set()).add(int(t_act[1]))
 
     log_w = 0.0
     for s, (piece, dice) in assignment.items():
@@ -173,14 +182,25 @@ def _compute_world_likelihood_w2(
             continue
         own_pdefs = parcel_defs_by_seat.get(s, set())
         own_rdefs = reve_defs_by_seat.get(s, set())
-        if not own_pdefs and not own_rdefs:
+        own_piste = piste_cols_by_seat.get(s, set())
+        if not own_pdefs and not own_rdefs and not own_piste:
             continue
         matched_threat = False
         matched_crit = False
         matched_reve = False
+        piste_bonus = 0.0
         for d in dice:
             if d in own_rdefs:
                 matched_reve = True
+            if own_piste:
+                if d in own_piste:
+                    matched_reve = True
+                    piste_bonus = max(piste_bonus, 0.85)
+                elif 1 in own_piste and d > 1:
+                    matched_reve = True
+                    piste_bonus = max(
+                        piste_bonus, 0.55 if d in active_reve_cols else 0.30
+                    )
             t_pos, is_crit = _threatened_parcel_for_machine(
                 obs, m_seat, piece.subtype or "", d
             )
@@ -192,7 +212,9 @@ def _compute_world_likelihood_w2(
             log_w += 1.45
         elif matched_threat:
             log_w += 0.95
-        if matched_reve:
+        if piste_bonus > 0.0:
+            log_w += piste_bonus
+        elif matched_reve:
             log_w += 0.65
         if (
             m_seat == s
@@ -220,6 +242,7 @@ def _build_fast_world_state(
     st.paravents_ouverts = obs.paravents_ouverts
     st.tisseur_actif_debut_tour = obs.tisseur_actif_debut_tour
     st.col_sombre = list(obs.col_sombre)
+    st.piste_defenseurs = [list(c) for c in obs.piste_defenseurs]
 
     rayons: list[RayonState] = []
     for ro in obs.rayons:

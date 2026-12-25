@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from typing import Any
 
@@ -9,6 +10,8 @@ from bots.agents import (
     HeuristicParameterizedAgent,
     _action_tie_key,
     _canonical_choice_key,
+    _piste_die_adjustment,
+    _score_piste_action,
     _tile_build_eff_turns,
     _visible_threat_for_ray,
     compute_wave2_confirm_assignments,
@@ -54,7 +57,10 @@ from engine.core import (
     run_step5b_menage_ou_decompte,
     wave1_tile_allowed,
 )
-from engine.regles import check_triomphe_outcome
+from engine.regles import (
+    check_triomphe_outcome,
+    pouvoir_achevement_chantier_entame,
+)
 from engine.rng import (
     MACHINE_ABATTEUSE,
     PIECE_KIND_MACHINE,
@@ -66,6 +72,7 @@ from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    TRACK_LEN,
     GameState,
     PlayerObservation,
 )
@@ -161,6 +168,43 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
                     ),
                 )
             return options[0]
+        if obs.config.oubli_chaine and context == "STEP4A2_SIFFLEUR":
+            active_reves_s = {
+                to_s.reve_col
+                for to_s in obs.tiles
+                if to_s.status == STATUS_ACTIF
+                and CATALOG_30_TILES[to_s.tile_id].famille == FAMILLE_REVE
+                and 1 <= to_s.reve_col <= TRACK_LEN
+            }
+            max_rc_s = max(active_reves_s, default=0)
+            best_sf_p = sorted(
+                (
+                    o
+                    for o in pool
+                    if o[0] == "SIFFLEUR_FORET_PISTE"
+                    and int(o[4]) <= max_rc_s
+                    and int(o[4]) in active_reves_s
+                    and len(obs.piste_defenseurs[int(o[4]) - 1]) == 0
+                ),
+                key=lambda o: _action_tie_key(obs, o),
+            )
+            if best_sf_p:
+                return best_sf_p[0]
+            best_sf_g = sorted(
+                (
+                    o
+                    for o in pool
+                    if o[0] == "SIFFLEUR_FORET_GARDIEN"
+                    and CATALOG_30_TILES[str(o[4])].is_voluntary_gardien
+                    and not obs.tile(str(o[4])).is_neutralized
+                ),
+                key=lambda o: _action_tie_key(obs, o),
+            )
+            if best_sf_g:
+                return best_sf_g[0]
+            for o in options:
+                if o[0] == "PASSER":
+                    return o
         return pool[0]
 
     def choose_order(
@@ -299,6 +343,30 @@ def _dedup_decision_choices(
             rg = int(opt[5])
             p = state.rayons[rs].parcelles[rg - 1]
             return (0, -p.arbres_debout, -rg, UNIVERSAL_RANK[peuples[rs]], _canonical_choice_key(peuples, opt))
+        if kind in ("ARA_PISTE", "SIFFLEUR_PISTE_PISTE", "SIFFLEUR_FORET_PISTE"):
+            c_dst = int(opt[1]) if kind == "ARA_PISTE" else (int(opt[2]) if kind == "SIFFLEUR_PISTE_PISTE" else int(opt[4]))
+            has_reve = state.reve_at(c_dst) is not None
+            max_rc = max(
+                (
+                    ts_r.reve_col
+                    for tid_r, ts_r in state.tiles.items()
+                    if ts_r.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[tid_r].famille == FAMILLE_REVE
+                    and 1 <= ts_r.reve_col <= TRACK_LEN
+                ),
+                default=0,
+            )
+            empty_link = (not has_reve) and (1 <= c_dst <= max_rc) and (len(state.piste_defenseurs[c_dst - 1]) == 0)
+            tier = 0 if (has_reve or empty_link) else 2
+            pref = 0 if has_reve else (1 if empty_link else 2)
+            return (tier, pref, c_dst, 0, _canonical_choice_key(peuples, opt))
+        if kind in ("SIFFLEUR_PISTE_GARDIEN", "SIFFLEUR_FORET_GARDIEN"):
+            return (0, 0, 0, 0, _canonical_choice_key(peuples, opt))
+        if kind in ("SIFFLEUR_PISTE_FORET", "SIFFLEUR_FORET_FORET"):
+            rs = int(opt[2]) if kind == "SIFFLEUR_PISTE_FORET" else int(opt[4])
+            rg = int(opt[3]) if kind == "SIFFLEUR_PISTE_FORET" else int(opt[5])
+            p = state.rayons[rs].parcelles[rg - 1]
+            return (0, -p.arbres_debout, -rg, UNIVERSAL_RANK[peuples[rs]], _canonical_choice_key(peuples, opt))
         return (1, 0, 0, 0, _canonical_choice_key(peuples, opt))
 
     res_pref.sort(key=_fast_opt_rank)
@@ -368,7 +436,7 @@ class SearchReferenceAgent:
             sim.etape = "3_CONSTRUCTIONS"
             init_concertation_stepper(sim, "3_CONSTRUCTIONS")
             run_step3_constructions(sim, self._partner)
-        has_4a = any(
+        has_4a = (cfg.oubli_chaine and any(sim.piste_defenseurs)) or any(
             (
                 ts.status == STATUS_ACTIF
                 and (
@@ -485,7 +553,6 @@ class SearchReferenceAgent:
         dice: tuple[int, int],
     ) -> int:
         """Choix analytique direct du dé Oiseaux sans allouer PlayerObservation."""
-        _ = seat
         if dice[0] == dice[1]:
             return 0
         target_peuple = piece.peuple
@@ -506,10 +573,59 @@ class SearchReferenceAgent:
             parcelles = ray.parcelles
             tot_a = ray.total_arbres()
             patron_here = sim.patron_ray == t_seat
+            active_reve_cols_f: set[int] = set()
+            piste_counts_f: list[int] = []
+            other_mach_cols_f: dict[int, int] = {}
+            if cfg.oubli_chaine:
+                active_reve_cols_f = {
+                    ts_r.reve_col
+                    for tid_r, ts_r in sim.tiles.items()
+                    if ts_r.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[tid_r].famille == FAMILLE_REVE
+                    and 1 <= ts_r.reve_col <= TRACK_LEN
+                }
+                piste_counts_f = [len(c) for c in sim.piste_defenseurs]
+                parav_open = sim.paravents_ouverts or cfg.open_paravents_bound
+                tisseur = sim.tisseur_actif_debut_tour
+                for sd_s in cfg.universal_seats:
+                    if sd_s == seat:
+                        continue
+                    sd_o = sim.seat_draws[sd_s]
+                    dp_o = sd_o.drawn_piece
+                    if dp_o is None or dp_o.kind != PIECE_KIND_MACHINE or not sd_o.dice:
+                        continue
+                    can_see = parav_open or (
+                        tisseur
+                        and cfg.peuples[sd_s] in (PEUPLE_ENTITES, PEUPLE_INSECTES)
+                    )
+                    if not can_see:
+                        continue
+                    ms_o = cfg.seat_of(dp_o.peuple or "")
+                    if ms_o is None:
+                        continue
+                    r_o = sim.rayons[ms_o]
+                    m_o = r_o.abatteuse if dp_o.subtype == MACHINE_ABATTEUSE else r_o.bulldozer
+                    if not m_o.retiree and m_o.anneaux == 0:
+                        other_mach_cols_f[sd_o.dice[0]] = other_mach_cols_f.get(sd_o.dice[0], 0) + 1
+                for r_o in sim.rayons:
+                    for m_o in (r_o.abatteuse, r_o.bulldozer):
+                        if not m_o.retiree and m_o.anneaux == 0 and m_o.track_col > 0:
+                            other_mach_cols_f[m_o.track_col] = other_mach_cols_f.get(m_o.track_col, 0) + 1
 
             def _die_cost(d: int) -> tuple[float, int]:
                 if mach.retiree or mach.anneaux >= 1:
                     return (0.0, -d)
+                add_c = 0.0
+                if cfg.oubli_chaine:
+                    ov_c, add_c = _piste_die_adjustment(
+                        d,
+                        oubli_empilement=cfg.oubli_empilement,
+                        active_reve_cols=active_reve_cols_f,
+                        piste_counts=piste_counts_f,
+                        other_mach_cols=other_mach_cols_f,
+                    )
+                    if not math.isnan(ov_c):
+                        return (ov_c, -d)
                 tac = sim.tactic_at(d)
                 pos = mach.pos
                 for _ in range(max(0, tac.avance)):
@@ -524,11 +640,11 @@ class SearchReferenceAgent:
                     pos = nxt
                 p = parcelles[pos - 1]
                 if p.piege:
-                    return (-10.0, -d)
+                    return (-10.0 + add_c, -d)
                 seuil = max(1, p.chiffre_grave + tac.mod_seuil)
                 cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
                 if cur_def >= seuil:
-                    return (-5.0, -d)
+                    return (-5.0 + add_c, -d)
                 is_crit = patron_here or (pos == 5)
                 is_last = tot_a > 0 and tot_a == p.arbres_debout
                 cost = (
@@ -538,7 +654,7 @@ class SearchReferenceAgent:
                 )
                 if pos == 5:
                     cost += 20.0
-                return (cost, -d)
+                return (cost + add_c, -d)
 
             c0 = _die_cost(dice[0])
             c1 = _die_cost(dice[1])
@@ -794,6 +910,24 @@ class SearchReferenceAgent:
         }
         max_distinct_v = len(veillee_p.hors_d_office(w1_vigil_seats | {seat} | avail_other_v))
         uncov_vis_v = sum(1 for sv, _rg, gp, _cr in ray_threats if sv > 0.0 and gp > 0)
+        cheffe_etat = 0
+        cheffe_excl: int | None = None
+        cheffe_cible: str | int | None = None
+        has_entame_board = False
+        if cfg.cheffe_chantier_entame:
+            cheffe_etat, cheffe_excl, cheffe_cible = pouvoir_achevement_chantier_entame(
+                cfg,
+                [sim.tiles[t_c] for t_c in cfg.active_tiles],
+                sim.piste_defenseurs,
+                (),
+                sim.hands,
+                sim.tambour_en_reserve,
+            )
+            has_entame_board = any(
+                sim.tiles[t_c].status == STATUS_A_CONSTRUIRE
+                and any(s_occ != cheffe_excl for s_occ in sim.tiles[t_c].occupants)
+                for t_c in cfg.active_tiles
+            )
         for tid in cfg.active_tiles:
             ts = sim.tiles[tid]
             td = CATALOG_30_TILES[tid]
@@ -836,13 +970,24 @@ class SearchReferenceAgent:
                         if wave == 2:
                             sc_t += 6.0
                     else:
+                        cheffe_open_ok = (
+                            cfg.cheffe_chantier_entame
+                            and cheffe_etat >= 1
+                            and seat != cheffe_excl
+                            and len(ts.occupants) == 0
+                            and not has_entame_board
+                        )
                         sc_t = (
                             16.0
                             + 20.0 * hor_f_p * (0.30 + 0.70 * life_f)
                             + spec * 5.0
                         )
+                        if cheffe_open_ok:
+                            sc_t += 26.0 if cheffe_etat == 2 else 14.0
                         if wave == 2:
-                            if not cfg.wave2_confirm_pass or n_other_w2 == 0:
+                            if not cfg.wave2_confirm_pass or (
+                                n_other_w2 == 0 and not (cheffe_open_ok and cheffe_etat == 2)
+                            ):
                                 sc_t -= 25.0
                             elif cfg.build_wave2_only:
                                 sc_t += 4.5
@@ -876,11 +1021,39 @@ class SearchReferenceAgent:
                         elif peuple_s == td.voisin:
                             sc_t += 1.5
             elif fam == FAMILLE_REVE and st_t == STATUS_ACTIF:
-                occ_n = len(ts.occupants) + (1 if ts.tambour else 0)
                 span_f = float(max(0, 7 - ts.reve_col)) / 6.0 if ts.reve_col > 0 else 0.0
-                sc_t = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
-                if not is_neut:
-                    sc_t += 0.65 * 3.0
+                if cfg.tambour_appel and len(ts.occupants) == 1 and ts.tambour:
+                    f0, f1 = cfg.tile_frontier_seats(tid)
+                    f_mach = False
+                    if ts.reve_col > 0:
+                        for dp_v, col_v in visible_draws:
+                            ms_v = cfg.seat_of(dp_v.peuple or "")
+                            if ms_v in (f0, f1) and col_v >= ts.reve_col:
+                                r_chk = sim.rayons[ms_v]
+                                m_chk = r_chk.abatteuse if dp_v.subtype == MACHINE_ABATTEUSE else r_chk.bulldozer
+                                if not m_chk.retiree and m_chk.anneaux == 0:
+                                    f_mach = True
+                                    break
+                        if not f_mach:
+                            for ms_v in (f0, f1):
+                                r_chk = sim.rayons[ms_v]
+                                if (
+                                    (not r_chk.abatteuse.retiree and r_chk.abatteuse.anneaux == 0 and r_chk.abatteuse.track_col >= ts.reve_col)
+                                    or (not r_chk.bulldozer.retiree and r_chk.bulldozer.anneaux == 0 and r_chk.bulldozer.track_col >= ts.reve_col)
+                                ):
+                                    f_mach = True
+                                    break
+                    if f_mach:
+                        sc_t = 26.0 + 10.0 * span_f + 30.0
+                        if peuple_s == PEUPLE_ENTITES and sim.reserve_anneaux >= 1:
+                            sc_t += 16.0
+                    else:
+                        sc_t = -12.0
+                else:
+                    occ_n = len(ts.occupants) if cfg.tambour_appel else (len(ts.occupants) + (1 if ts.tambour else 0))
+                    sc_t = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
+                    if not is_neut:
+                        sc_t += 0.65 * 3.0
             elif fam == FAMILLE_GARDIEN and st_t == STATUS_ACTIF:
                 sc_t = -15.0 if is_neut else (14.0 + 0.9 * 32.0)
 
@@ -923,6 +1096,124 @@ class SearchReferenceAgent:
                     if tk < best_tk:
                         best_act = cand_tb
                         best_tk = tk
+
+        # 3) Poses sur la Piste des Tactiques sous oubli_chaine=True (2bis-A et 2bis-B)
+        if cfg.oubli_chaine and not forest_only:
+            active_reve_cols_p: dict[int, tuple[str, bool, bool]] = {}
+            for tid_r in cfg.active_tiles:
+                ts_r = sim.tiles[tid_r]
+                if (
+                    ts_r.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[tid_r].famille == FAMILLE_REVE
+                    and 1 <= ts_r.reve_col <= TRACK_LEN
+                ):
+                    active_reve_cols_p[ts_r.reve_col] = (
+                        tid_r,
+                        cfg.is_tile_neutralized(tid_r),
+                        ts_r.tambour,
+                    )
+            piste_counts_p = [len(c) for c in sim.piste_defenseurs]
+            ally_t_zero = [0] * TRACK_LEN
+            vis_mach_cols_p: dict[int, int] = {}
+            own_sec_cols_p: dict[int, int] = {}
+            for sd_s in cfg.universal_seats:
+                sd_v = seat_draws[sd_s]
+                dp_v = sd_v.drawn_piece
+                if dp_v is None or dp_v.kind != PIECE_KIND_MACHINE or not sd_v.dice:
+                    continue
+                can_see = (
+                    sd_s == seat
+                    or parav_open
+                    or (tisseur and peuples[sd_s] in (PEUPLE_ENTITES, PEUPLE_INSECTES))
+                )
+                if not can_see:
+                    continue
+                ms_v = cfg.seat_of(dp_v.peuple or "")
+                if ms_v is None:
+                    continue
+                r_v = sim.rayons[ms_v]
+                m_v = r_v.abatteuse if dp_v.subtype == MACHINE_ABATTEUSE else r_v.bulldozer
+                if not m_v.retiree and m_v.anneaux == 0:
+                    d_col = sd_v.dice[0]
+                    vis_mach_cols_p[d_col] = vis_mach_cols_p.get(d_col, 0) + 1
+                    if sd_s == seat and not parav_open:
+                        own_sec_cols_p[d_col] = own_sec_cols_p.get(d_col, 0) + 1
+            for r_v in sim.rayons:
+                for m_v in (r_v.abatteuse, r_v.bulldozer):
+                    if not m_v.retiree and m_v.anneaux == 0 and m_v.track_col > 0:
+                        vis_mach_cols_p[m_v.track_col] = vis_mach_cols_p.get(m_v.track_col, 0) + 1
+            n_secret_p = sum(
+                1
+                for sd_s in cfg.universal_seats
+                if sd_s != seat
+                and seat_draws[sd_s].drawn_piece is not None
+                and not (parav_open or (tisseur and peuples[sd_s] in (PEUPLE_ENTITES, PEUPLE_INSECTES)))
+            )
+            cheffe_c_col = cheffe_cible if isinstance(cheffe_cible, int) else None
+            hands_rem = sum(sim.hands)
+            for col in range(1, TRACK_LEN + 1):
+                if not cfg.oubli_empilement and piste_counts_p[col - 1] >= 1:
+                    continue
+                ally_on_col = any(s_o != seat for s_o in sim.piste_defenseurs[col - 1])
+                sc_p = _score_piste_action(
+                    col,
+                    False,
+                    oubli_empilement=cfg.oubli_empilement,
+                    observer_peuple=peuple_s,
+                    tour=sim.tour,
+                    reserve_anneaux=sim.reserve_anneaux,
+                    patron_ray_set=patron_ray is not None,
+                    active_reve_cols=active_reve_cols_p,
+                    piste_counts=piste_counts_p,
+                    ally_tent_counts=ally_t_zero,
+                    visible_mach_cols=vis_mach_cols_p,
+                    own_secret_mach_cols=own_sec_cols_p,
+                    hands_remaining=hands_rem,
+                    ally_has_pawn_on_col=ally_on_col,
+                    n_secret_draws=n_secret_p,
+                    col_sombre=sim.col_sombre,
+                    cheffe_cible_col=cheffe_c_col,
+                )
+                if sc_p > best_sc + 1e-12:
+                    best_sc = sc_p
+                    best_act = ("PISTE", col, False)
+                    best_tk = _canonical_choice_key(peuples, best_act)
+                elif abs(sc_p - best_sc) <= 1e-12:
+                    cand_p: Action = ("PISTE", col, False)
+                    tk = _canonical_choice_key(peuples, cand_p)
+                    if tk < best_tk:
+                        best_act = cand_p
+                        best_tk = tk
+                if can_tamb and col in active_reve_cols_p and not active_reve_cols_p[col][2]:
+                    sc_pt = _score_piste_action(
+                        col,
+                        True,
+                        oubli_empilement=cfg.oubli_empilement,
+                        observer_peuple=peuple_s,
+                        tour=sim.tour,
+                        reserve_anneaux=sim.reserve_anneaux,
+                        patron_ray_set=patron_ray is not None,
+                        active_reve_cols=active_reve_cols_p,
+                        piste_counts=piste_counts_p,
+                        ally_tent_counts=ally_t_zero,
+                        visible_mach_cols=vis_mach_cols_p,
+                        own_secret_mach_cols=own_sec_cols_p,
+                        hands_remaining=hands_rem,
+                        ally_has_pawn_on_col=ally_on_col,
+                        n_secret_draws=n_secret_p,
+                        col_sombre=sim.col_sombre,
+                        cheffe_cible_col=cheffe_c_col,
+                    )
+                    if sc_pt > best_sc + 1e-12:
+                        best_sc = sc_pt
+                        best_act = ("PISTE", col, True)
+                        best_tk = _canonical_choice_key(peuples, best_act)
+                    elif abs(sc_pt - best_sc) <= 1e-12:
+                        cand_pt: Action = ("PISTE", col, True)
+                        tk = _canonical_choice_key(peuples, cand_pt)
+                        if tk < best_tk:
+                            best_act = cand_pt
+                            best_tk = tk
 
         return best_act
 
@@ -978,6 +1269,12 @@ class SearchReferenceAgent:
                             ts_t.occupants.append(l_seat)
                             if bool(act1[2]):
                                 ts_t.tambour = True
+                                sim_tmp.tambour_en_reserve = False
+                        elif act1[0] == "PISTE":
+                            c_p = int(act1[1])
+                            sim_tmp.piste_defenseurs[c_p - 1].append(l_seat)
+                            if bool(act1[2]) and (r_tid_p := sim_tmp.reve_at(c_p)) is not None:
+                                sim_tmp.tiles[r_tid_p].tambour = True
                                 sim_tmp.tambour_en_reserve = False
                     act_e = self._fast_partner_wave_action(
                         sim_tmp, l_seat, wave=1, is_extra_mini=True
@@ -1252,23 +1549,30 @@ class SearchReferenceAgent:
 
         ray_threats = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
         ally_tent_tile_cnt: dict[str, int] = {}
+        cfg = obs.config
+        ally_tent_piste = [0] * TRACK_LEN if cfg.oubli_chaine else []
         confirm_assignments: dict[int, str | None] = {}
         if wave == 2 and obs.tentative_wave2:
             confirm_assignments = compute_wave2_confirm_assignments(
                 obs, pairing_convention=self.pairing_convention
             )
             for s_t, t_act in obs.tentative_wave2:
-                if s_t != obs.observer_seat and t_act and t_act[0] == "TUILE":
-                    tid_t = str(t_act[1])
-                    ally_tent_tile_cnt[tid_t] = ally_tent_tile_cnt.get(tid_t, 0) + 1
+                if s_t != obs.observer_seat and t_act:
+                    if t_act[0] == "TUILE":
+                        tid_t = str(t_act[1])
+                        ally_tent_tile_cnt[tid_t] = ally_tent_tile_cnt.get(tid_t, 0) + 1
+                    elif cfg.oubli_chaine and t_act[0] == "PISTE":
+                        ci = int(t_act[1]) - 1
+                        if 0 <= ci < TRACK_LEN:
+                            ally_tent_piste[ci] += 1
         scored: list[tuple[float, tuple[Any, ...], Action]] = []
         forest_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         build_cands: list[tuple[float, int, str, tuple[Any, ...], Action]] = []
         active_reve_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         active_gard_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         vigil_cands: list[tuple[float, tuple[Any, ...], Action]] = []
+        piste_cands: list[tuple[float, tuple[Any, ...], Action]] = []
 
-        cfg = obs.config
         veillee_o = lire_la_veillee(cfg, obs.tiles)
         quorum = veillee_o.joueurs_a_reunir()
         total_sanc = sum(
@@ -1295,10 +1599,101 @@ class SearchReferenceAgent:
             veillee_o.hors_d_office(w1_vigil_seats | {obs.observer_seat} | avail_other_v)
         )
         uncov_vis_v = sum(1 for sv, _rg, gp in ray_threats if sv > 0.0 and gp > 0)
+        cheffe_etat = 0
+        cheffe_excl: int | None = None
+        cheffe_cible: str | int | None = None
+        has_entame_board = False
+        if cfg.cheffe_chantier_entame:
+            cheffe_etat, cheffe_excl, cheffe_cible = pouvoir_achevement_chantier_entame(
+                cfg,
+                obs.tiles,
+                obs.piste_defenseurs,
+                obs.tentative_wave2,
+                obs.hands,
+                obs.tambour_en_reserve,
+            )
+            has_entame_board = any(
+                t_c.status == STATUS_A_CONSTRUIRE
+                and any(s_occ != cheffe_excl for s_occ in t_c.occupants)
+                for t_c in obs.tiles
+            )
+
+        active_reve_cols_p: dict[int, tuple[str, bool, bool]] = {}
+        piste_counts_p: list[int] = []
+        vis_mach_cols_p: dict[int, int] = {}
+        own_sec_cols_p: dict[int, int] = {}
+        n_secret_p = 0
+        if cfg.oubli_chaine:
+            for to_r in obs.tiles:
+                if (
+                    to_r.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[to_r.tile_id].famille == FAMILLE_REVE
+                    and 1 <= to_r.reve_col <= TRACK_LEN
+                ):
+                    active_reve_cols_p[to_r.reve_col] = (
+                        to_r.tile_id,
+                        to_r.is_neutralized,
+                        to_r.tambour,
+                    )
+            piste_counts_p = [len(c) for c in obs.piste_defenseurs]
+            for sd_obs in obs.seat_draws:
+                dp_obs = sd_obs.revealed_piece
+                if dp_obs is None or dp_obs.kind != PIECE_KIND_MACHINE or not sd_obs.dice:
+                    continue
+                ms_obs = cfg.seat_of(dp_obs.peuple or "")
+                if ms_obs is None:
+                    continue
+                r_obs = obs.rayons[ms_obs]
+                m_obs = r_obs.abatteuse if dp_obs.subtype == MACHINE_ABATTEUSE else r_obs.bulldozer
+                if not m_obs.retiree and m_obs.anneaux == 0:
+                    d_col = sd_obs.dice[0]
+                    vis_mach_cols_p[d_col] = vis_mach_cols_p.get(d_col, 0) + 1
+                    if sd_obs.seat == obs.observer_seat and not sd_obs.is_public:
+                        own_sec_cols_p[d_col] = own_sec_cols_p.get(d_col, 0) + 1
+            for r_obs in obs.rayons:
+                for m_obs in (r_obs.abatteuse, r_obs.bulldozer):
+                    if not m_obs.retiree and m_obs.anneaux == 0 and m_obs.track_col > 0:
+                        vis_mach_cols_p[m_obs.track_col] = vis_mach_cols_p.get(m_obs.track_col, 0) + 1
+            n_secret_p = sum(
+                1
+                for sd_obs in obs.seat_draws
+                if sd_obs.seat != obs.observer_seat and not sd_obs.is_public and sd_obs.has_secret_draw
+            )
+        cheffe_c_col = cheffe_cible if isinstance(cheffe_cible, int) else None
 
         for act in pool_actions:
             tk = _action_tie_key(obs, act)
-            if act[0] == "FORET":
+            if act[0] == "PISTE":
+                col_p = int(act[1])
+                wt_p = bool(act[2])
+                ally_on_col = (
+                    any(s_o != obs.observer_seat for s_o in obs.piste_defenseurs[col_p - 1])
+                    or ally_tent_piste[col_p - 1] >= 1
+                )
+                sc_p = _score_piste_action(
+                    col_p,
+                    wt_p,
+                    oubli_empilement=cfg.oubli_empilement,
+                    observer_peuple=obs.observer_peuple,
+                    tour=obs.tour,
+                    reserve_anneaux=obs.reserve_anneaux,
+                    patron_ray_set=obs.patron_ray is not None,
+                    active_reve_cols=active_reve_cols_p,
+                    piste_counts=piste_counts_p,
+                    ally_tent_counts=ally_tent_piste,
+                    visible_mach_cols=vis_mach_cols_p,
+                    own_secret_mach_cols=own_sec_cols_p,
+                    hands_remaining=sum(obs.hands),
+                    ally_has_pawn_on_col=ally_on_col,
+                    n_secret_draws=n_secret_p,
+                    col_sombre=obs.col_sombre,
+                    cheffe_cible_col=cheffe_c_col,
+                )
+                entry_p = (sc_p, tk, act)
+                if sc_p > 0.0:
+                    piste_cands.append(entry_p)
+                scored.append(entry_p)
+            elif act[0] == "FORET":
                 rs, rg, wd = int(act[1]), int(act[2]), bool(act[3])
                 ray = obs.rayons[rs]
                 p = ray.parcelles[rg - 1]
@@ -1336,6 +1731,13 @@ class SearchReferenceAgent:
                     is_tamb_combo = (
                         wt and td.famille == FAMILLE_REVE and to.free_places == 2
                     )
+                    cheffe_open_ok = (
+                        cfg.cheffe_chantier_entame
+                        and cheffe_etat >= 1
+                        and obs.observer_seat != cheffe_excl
+                        and len(to.occupants) == 0
+                        and not has_entame_board
+                    )
                     if wave == 2 and obs.tentative_wave2:
                         if len(to.occupants) == 1 or is_tamb_combo:
                             sc = (
@@ -1358,6 +1760,8 @@ class SearchReferenceAgent:
                             if (len(to.occupants) == 1 or is_tamb_combo)
                             else (14.0 + 6.0 * life_f)
                         )
+                        if cheffe_open_ok:
+                            sc += 26.0 if cheffe_etat == 2 else 14.0
                     prox_rank = (
                         0
                         if td.gouverneur == obs.observer_peuple
@@ -1405,9 +1809,35 @@ class SearchReferenceAgent:
                         vigil_cands.append(entry)
                     scored.append(entry)
                 elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
-                    occ = len(to.occupants) + (1 if to.tambour else 0)
                     span_f = float(max(0, 7 - to.reve_col)) / 6.0 if to.reve_col > 0 else 0.0
-                    sc = 26.0 + 6.0 * span_f + (12.0 if occ == 1 else 6.0) + (8.0 if wt else 0.0)
+                    if cfg.tambour_appel and len(to.occupants) == 1 and to.tambour:
+                        f0, f1 = cfg.tile_frontier_seats(tid)
+                        f_mach = False
+                        if to.reve_col > 0:
+                            for sd_obs in obs.seat_draws:
+                                dp_obs = sd_obs.revealed_piece
+                                if dp_obs is None or dp_obs.kind != PIECE_KIND_MACHINE or not sd_obs.dice:
+                                    continue
+                                ms_obs = cfg.seat_of(dp_obs.peuple or "")
+                                if ms_obs in (f0, f1) and sd_obs.dice[0] >= to.reve_col:
+                                    r_chk = obs.rayons[ms_obs]
+                                    m_chk = r_chk.abatteuse if dp_obs.subtype == MACHINE_ABATTEUSE else r_chk.bulldozer
+                                    if not m_chk.retiree and m_chk.anneaux == 0:
+                                        f_mach = True
+                                        break
+                            if not f_mach:
+                                for ms_obs in (f0, f1):
+                                    r_chk = obs.rayons[ms_obs]
+                                    if (
+                                        (not r_chk.abatteuse.retiree and r_chk.abatteuse.anneaux == 0 and r_chk.abatteuse.track_col >= to.reve_col)
+                                        or (not r_chk.bulldozer.retiree and r_chk.bulldozer.anneaux == 0 and r_chk.bulldozer.track_col >= to.reve_col)
+                                    ):
+                                        f_mach = True
+                                        break
+                        sc = (56.0 + 10.0 * span_f + (16.0 if obs.observer_peuple == PEUPLE_ENTITES and obs.reserve_anneaux >= 1 else 0.0)) if f_mach else -12.0
+                    else:
+                        occ = len(to.occupants) if cfg.tambour_appel else (len(to.occupants) + (1 if to.tambour else 0))
+                        sc = 26.0 + 6.0 * span_f + (12.0 if occ == 1 else 6.0) + (8.0 if wt else 0.0)
                     entry = (sc, tk, act)
                     active_reve_cands.append(entry)
                     scored.append(entry)
@@ -1422,6 +1852,7 @@ class SearchReferenceAgent:
         active_reve_cands.sort(key=lambda x: (-x[0], x[1]))
         active_gard_cands.sort(key=lambda x: (-x[0], x[1]))
         vigil_cands.sort(key=lambda x: (-x[0], x[1]))
+        piste_cands.sort(key=lambda x: (-x[0], x[1]))
         scored.sort(key=lambda x: (-x[0], x[1]))
 
         picked: list[Action] = []
@@ -1436,6 +1867,8 @@ class SearchReferenceAgent:
                     picked.append(a)
 
         _take(forest_cands, 2)
+        if cfg.oubli_chaine and piste_cands:
+            _take(piste_cands, 2)
         # Constructions : meilleur représentant de chaque famille présente puis budget 3-4
         build_budget = 3 if self.max_wave_cands <= 6 else 4
         build_taken = 0
@@ -1613,6 +2046,34 @@ class SearchReferenceAgent:
             return False
 
         paired_seats: set[int] = set()
+        protected_seats: set[int] = set()
+        if cfg.cheffe_chantier_entame:
+            ch_etat, ch_excl, ch_cible = pouvoir_achevement_chantier_entame(
+                cfg,
+                [sim.tiles[t_c] for t_c in cfg.active_tiles],
+                sim.piste_defenseurs,
+                list(subs.items()),
+                sim.hands,
+                sim.tambour_en_reserve,
+            )
+            if ch_etat == 2:
+                if ch_cible is not None:
+                    for s_p, act_p in subs.items():
+                        if not act_p:
+                            continue
+                        if isinstance(ch_cible, int) and act_p[0] == "PISTE" and int(act_p[1]) == ch_cible or isinstance(ch_cible, str) and act_p[0] == "TUILE" and str(act_p[1]) == ch_cible:
+                            protected_seats.add(s_p)
+                has_entame_v1 = any(
+                    sim.tiles[t_c].status == STATUS_A_CONSTRUIRE
+                    and any(s_occ != ch_excl for s_occ in sim.tiles[t_c].occupants)
+                    for t_c in cfg.active_tiles
+                )
+                if not has_entame_v1:
+                    for tid_s in solo_tids:
+                        s_open_c = solo_map[tid_s]
+                        if s_open_c != ch_excl:
+                            paired_seats.add(s_open_c)
+                            break
         for tid_s in solo_tids:
             s_open = solo_map[tid_s]
             # Sans la convention d'appariement, personne n'est désigné pour rejoindre un ouvreur seul
@@ -1621,7 +2082,7 @@ class SearchReferenceAgent:
             td_s = CATALOG_30_TILES[tid_s]
             partner_cands: list[int] = []
             for s_c, act_c in subs.items():
-                if s_c == s_open or s_c in paired_seats:
+                if s_c == s_open or s_c in paired_seats or s_c in protected_seats:
                     continue
                 if s_c in solo_seats:
                     partner_cands.append(s_c)
@@ -1711,8 +2172,8 @@ class SearchReferenceAgent:
             prev_act = subs.get(holder_l)
             if prev_act is not None and e_act[0] == "FORET" and prev_act[0] == "FORET" and bool(e_act[3]) and bool(prev_act[3]):
                 e_act = ("FORET", e_act[1], e_act[2], False)
-            if prev_act is not None and e_act[0] == "TUILE" and prev_act[0] == "TUILE" and bool(e_act[2]) and bool(prev_act[2]):
-                e_act = ("TUILE", e_act[1], False)
+            if prev_act is not None and e_act[0] in ("TUILE", "PISTE") and prev_act[0] in ("TUILE", "PISTE") and bool(e_act[2]) and bool(prev_act[2]):
+                e_act = (e_act[0], e_act[1], False)
             extra_sub = (tid_l, holder_l, e_act)
 
         if wave == 2 and oiseaux_idx is not None:
@@ -1759,6 +2220,8 @@ class SearchReferenceAgent:
                             for tid in cfg.active_tiles
                         ),
                     )
+                    if cfg.oubli_chaine:
+                        w2_sig = (*w2_sig, tuple(tuple(c) for c in sim.piste_defenseurs))
                     cached_w2 = w2_cache.get(w2_sig)
                 if cached_w2 is not None:
                     w2_subs, o_idx_w2 = cached_w2
