@@ -1,0 +1,38 @@
+Tir : labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question 'Usages des pions (B4) sous Variante 2bis-B'
+Question : Usages des pions (B4) sous Variante 2bis-B
+Usage des pions, bot B4_EXPERT : 192 blocs (une table, un tirage, 19 parties)
+Jeu : cheffe_chantier_entame=true, gardiens_vague1=true, oubli_chaine=true, oubli_empilement=true
+Partie de base : 29.91 arbres, 4.2 tuiles bâties, 31.8 % de fins anticipées
+1re vague (28.0 poses par partie) : son propre rayon 64 %, un Rêve actif 33 %, un Gardien actif 2 %, un sanctuaire 1 % ; avec le Duel 2 %, avec le Tambour 6 %
+2e vague (18.4 poses par partie) : le rayon d'un autre 30 %, un Rêve actif 19 %, un Rêve à construire 16 %, un Gardien à construire 13 %, un Nid à construire 13 %, son propre rayon 8 %, un Gardien actif 1 %, un sanctuaire 0 % ; avec le Duel 3 %, avec le Tambour 7 %
+Accalmie (11.0 choix par partie) : S'infiltrer 66 %, Tendre un Piège 18 %, Enraciner 13 %, ne rien faire 4 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : son propre rayon 69 %, un Rêve actif 29 %, un Gardien actif 2 % / le rayon d'un autre 29 %, son propre rayon 17 %, un Nid à construire 16 %
+  REPTILES : son propre rayon 66 %, un Rêve actif 30 %, un Gardien actif 2 % / le rayon d'un autre 28 %, un Rêve actif 20 %, un Gardien à construire 18 %
+  OISEAUX : son propre rayon 69 %, un Rêve actif 28 %, un Gardien actif 2 % / le rayon d'un autre 33 %, un Rêve actif 18 %, un Gardien à construire 17 %
+  HUMAINS : son propre rayon 51 %, un Rêve actif 47 %, un Gardien actif 1 % / un Rêve à construire 48 %, un Rêve actif 20 %, le rayon d'un autre 19 %
+  ENTITES : son propre rayon 58 %, un Rêve actif 39 %, un Gardien actif 2 % / le rayon d'un autre 34 %, un Rêve actif 22 %, un Rêve à construire 20 %
+  INSECTES : son propre rayon 69 %, un Rêve actif 26 %, un sanctuaire 2 % / le rayon d'un autre 37 %, un Nid à construire 24 %, un Rêve actif 17 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+aucun chantier : plus rien ne se construit | 6.64 [5.80 ; 7.47] | 94.3 | 0.0 | 0.0
+on ne construit que des Nids | 4.72 [3.93 ; 5.52] | 91.1 | 1.4 | 4.2
+aucune Infiltration | 4.15 [3.04 ; 5.26] | 94.8 | 5.1 | 20.8
+personne sur un Rêve actif | 3.91 [3.06 ; 4.76] | 79.7 | 4.1 | 14.6
+on ne construit que des Gardiens | 3.77 [2.88 ; 4.65] | 93.8 | 2.8 | 16.7
+1re pose en forêt seulement | 3.21 [2.40 ; 4.01] | 82.3 | 3.7 | 10.9
+aucun Rêve construit | 2.83 [1.99 ; 3.67] | 85.4 | 3.2 | 22.4
+on ne construit que des Rêves | 2.24 [1.35 ; 3.13] | 92.7 | 2.6 | 25.5
+sans le Tambour | 2.16 [1.49 ; 2.82] | 65.6 | 3.6 | 19.3 | tables avec HUMAINS : 2.88 [2.02 ; 3.73]
+2e pose jamais dans la forêt d'un autre | 1.84 [1.11 ; 2.57] | 78.1 | 4.6 | 21.9
+aucun Piège tendu | 1.83 [1.22 ; 2.45] | 59.4 | 4.2 | 21.9 | tables avec REPTILES : 2.43 [1.63 ; 3.22]
+sans le Duel | 1.24 [0.77 ; 1.71] | 47.9 | 4.4 | 25.0 | tables avec MAMMIFERES : 1.65 [1.04 ; 2.26]
+2e pose jamais sur son propre rayon | 0.98 [0.55 ; 1.42] | 49.5 | 4.3 | 27.6
+aucun Gardien construit | 0.84 [0.04 ; 1.64] | 80.7 | 3.5 | 24.0
+aucun Nid construit | 0.80 [-0.00 ; 1.61] (non établi) | 65.1 | 3.8 | 29.7
+personne sur un Gardien actif | 0.45 [0.08 ; 0.82] | 21.9 | 4.2 | 28.6
+personne sur un sanctuaire | 0.25 [0.08 ; 0.42] | 9.9 | 4.3 | 24.5
+aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | -0.49 [-0.90 ; -0.08] | 47.9 | 4.3 | 25.5
+Traçabilité : commit 73b33b8, PyPy 3.11.17, 3648 parties, 318.8 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas la valeur d'un usage que le bot joue mal : elle est sous-estimée · Rejeu : labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question 'Usages des pions (B4) sous Variante 2bis-B' --workers 4 (commit 73b33b8)
+Machine : PyPy 3.11.17, 4 cœurs, 319 s, code 0

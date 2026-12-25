@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3456 mesures, 123 calculs. 0 à jour, 917 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3477 mesures, 124 calculs. 0 à jour, 938 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -43,6 +43,34 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Duel 2bis-B moins 2bis-A a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B4_EXPERT | -0.31 arbres [-0.73 ; +0.10], négligeable | 192 paires |
 | Duel 2bis-B moins 2bis-A a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B3_ATTENTIF | -1.04 arbres [-1.44 ; -0.64], établi | 96 paires |
+
+## tir-d2bis-b-usages-b4
+
+25 déc. 2026 · à rejouer · commit `73b33b8` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Usages des pions (B4) sous Variante 2bis-B`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Perte de la table privée d'un usage : aucun chantier : plus rien ne se construit | B4_EXPERT | +6.64 arbres [+5.80 ; +7.47], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Gardien construit | B4_EXPERT | +0.84 arbres [+0.04 ; +1.64], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Rêve construit | B4_EXPERT | +2.83 arbres [+1.99 ; +3.67], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Nid construit | B4_EXPERT | +0.80 arbres [-0.00 ; +1.61], non établi | 192 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Gardiens | B4_EXPERT | +3.77 arbres [+2.88 ; +4.65], établi | 192 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Rêves | B4_EXPERT | +2.24 arbres [+1.35 ; +3.13], établi | 192 blocs |
+| Perte de la table privée d'un usage : on ne construit que des Nids | B4_EXPERT | +4.72 arbres [+3.93 ; +5.52], établi | 192 blocs |
+| Perte de la table privée d'un usage : 2e pose jamais dans la forêt d'un autre | B4_EXPERT | +1.84 arbres [+1.11 ; +2.57], établi | 192 blocs |
+| Perte de la table privée d'un usage : 2e pose jamais sur son propre rayon | B4_EXPERT | +0.98 arbres [+0.55 ; +1.42], établi | 192 blocs |
+| Perte de la table privée d'un usage : 1re pose en forêt seulement | B4_EXPERT | +3.21 arbres [+2.40 ; +4.01], établi | 192 blocs |
+| Perte de la table privée d'un usage : personne sur un Rêve actif | B4_EXPERT | +3.91 arbres [+3.06 ; +4.76], établi | 192 blocs |
+| Perte de la table privée d'un usage : personne sur un Gardien actif | B4_EXPERT | +0.45 arbres [+0.08 ; +0.82], établi | 192 blocs |
+| Perte de la table privée d'un usage : personne sur un sanctuaire | B4_EXPERT | +0.25 arbres [+0.08 ; +0.42], établi | 192 blocs |
+| Perte de la table privée d'un usage : sans le Tambour | B4_EXPERT | +2.16 arbres [+1.49 ; +2.82], établi | 192 blocs |
+| Perte de la table privée d'un usage : sans le Tambour, sur les seules tables où siègent les HUMAINS | B4_EXPERT | +2.88 arbres [+2.02 ; +3.73], établi | 192 blocs |
+| Perte de la table privée d'un usage : sans le Duel | B4_EXPERT | +1.24 arbres [+0.77 ; +1.71], établi | 192 blocs |
+| Perte de la table privée d'un usage : sans le Duel, sur les seules tables où siègent les MAMMIFERES | B4_EXPERT | +1.65 arbres [+1.04 ; +2.26], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | B4_EXPERT | -0.49 arbres [-0.90 ; -0.08], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucune Infiltration | B4_EXPERT | +4.15 arbres [+3.04 ; +5.26], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Piège tendu | B4_EXPERT | +1.83 arbres [+1.22 ; +2.45], établi | 192 blocs |
+| Perte de la table privée d'un usage : aucun Piège tendu, sur les seules tables où siègent les REPTILES | B4_EXPERT | +2.43 arbres [+1.63 ; +3.22], établi | 192 blocs |
 
 ## tir-d2bis-b-usages-b3
 
