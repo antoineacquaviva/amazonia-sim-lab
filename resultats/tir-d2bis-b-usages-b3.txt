@@ -1,0 +1,38 @@
+Tir : labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question 'Usages des pions (B3) sous Variante 2bis-B'
+Question : Usages des pions (B3) sous Variante 2bis-B
+Usage des pions, bot B3_ATTENTIF : 384 blocs (une table, un tirage, 19 parties)
+Jeu : cheffe_chantier_entame=true, gardiens_vague1=true, oubli_chaine=true, oubli_empilement=true
+Partie de base : 26.21 arbres, 6.1 tuiles bâties, 5.5 % de fins anticipées
+1re vague (30.9 poses par partie) : un Rêve actif 51 %, son propre rayon 27 %, un Gardien actif 22 % ; avec le Duel 0 %, avec le Tambour 11 %
+2e vague (24.3 poses par partie) : un Gardien à construire 26 %, un Nid à construire 17 %, un Rêve actif 16 %, le rayon d'un autre 15 %, un Gardien actif 13 %, un Rêve à construire 8 %, son propre rayon 4 %, un sanctuaire 0 % ; avec le Duel 1 %, avec le Tambour 6 %
+Accalmie (10.5 choix par partie) : S'infiltrer 44 %, ne rien faire 31 %, Tendre un Piège 15 %, Enraciner 11 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : un Rêve actif 48 %, son propre rayon 28 %, un Gardien actif 24 % / un Gardien à construire 31 %, un Nid à construire 18 %, le rayon d'un autre 17 %
+  REPTILES : un Rêve actif 49 %, son propre rayon 27 %, un Gardien actif 24 % / un Gardien à construire 36 %, un Nid à construire 16 %, le rayon d'un autre 14 %
+  OISEAUX : un Rêve actif 47 %, son propre rayon 27 %, un Gardien actif 26 % / un Gardien à construire 31 %, un Nid à construire 18 %, un Rêve actif 16 %
+  HUMAINS : un Rêve actif 66 %, son propre rayon 21 %, un Gardien actif 13 % / un Rêve à construire 37 %, un Rêve actif 20 %, un Gardien à construire 15 %
+  ENTITES : un Rêve actif 50 %, son propre rayon 28 %, un Gardien actif 22 % / un Gardien à construire 23 %, un Nid à construire 18 %, le rayon d'un autre 18 %
+  INSECTES : un Rêve actif 48 %, son propre rayon 32 %, un Gardien actif 20 % / un Nid à construire 31 %, un Rêve actif 19 %, le rayon d'un autre 19 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+on ne construit que des Rêves | 5.28 [4.54 ; 6.01] | 92.2 | 2.8 | 7.8
+aucun chantier : plus rien ne se construit | 4.77 [4.13 ; 5.40] | 95.1 | 0.0 | 0.0
+aucune Infiltration | 4.15 [3.58 ; 4.71] | 92.7 | 6.6 | 3.1
+personne sur un Gardien actif | 3.38 [2.90 ; 3.87] | 79.4 | 6.3 | 2.3
+aucun Gardien construit | 2.87 [2.26 ; 3.49] | 84.1 | 4.0 | 6.5
+aucun Nid construit | 1.67 [1.17 ; 2.17] | 68.8 | 5.9 | 5.7
+on ne construit que des Nids | 0.62 [0.01 ; 1.24] | 90.6 | 1.5 | 0.3
+aucun Piège tendu | 0.52 [0.18 ; 0.86] | 58.9 | 5.7 | 6.0 | tables avec REPTILES : 0.69 [0.24 ; 1.14]
+aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | 0.50 [0.28 ; 0.72] | 62.8 | 6.1 | 4.2
+sans le Duel | 0.33 [0.14 ; 0.52] | 24.2 | 6.1 | 4.4 | tables avec MAMMIFERES : 0.43 [0.18 ; 0.68]
+2e pose jamais sur son propre rayon | 0.32 [0.15 ; 0.49] | 23.4 | 6.1 | 4.9
+2e pose jamais dans la forêt d'un autre | 0.27 [0.00 ; 0.54] (non établi) | 53.9 | 6.2 | 4.7
+personne sur un sanctuaire | 0.01 [-0.01 ; 0.04] (non établi) | 1.8 | 6.1 | 4.2
+on ne construit que des Gardiens | -0.82 [-1.44 ; -0.20] | 90.9 | 4.4 | 2.6
+1re pose en forêt seulement | -1.04 [-1.60 ; -0.48] | 83.6 | 4.4 | 4.9
+sans le Tambour | -1.34 [-1.85 ; -0.84] | 69.8 | 5.4 | 1.8 | tables avec HUMAINS : -1.79 [-2.46 ; -1.12]
+personne sur un Rêve actif | -1.89 [-2.43 ; -1.36] | 74.2 | 6.8 | 1.8
+aucun Rêve construit | -2.15 [-2.68 ; -1.62] | 76.6 | 5.0 | 2.3
+Traçabilité : commit 29baa27, PyPy 3.11.17, 7296 parties, 70.5 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas la valeur d'un usage que le bot joue mal : elle est sous-estimée · Rejeu : labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question 'Usages des pions (B3) sous Variante 2bis-B' --workers 4 (commit 29baa27)
+Machine : PyPy 3.11.17, 4 cœurs, 71 s, code 0
