@@ -1,0 +1,38 @@
+Tir : labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question 'Usages des pions (B3) sous Variante 2bis-A'
+Question : Usages des pions (B3) sous Variante 2bis-A
+Usage des pions, bot B3_ATTENTIF : 384 blocs (une table, un tirage, 19 parties)
+Jeu : cheffe_chantier_entame=true, gardiens_vague1=true, oubli_chaine=true
+Partie de base : 29.36 arbres, 5.8 tuiles bâties, 10.4 % de fins anticipées
+1re vague (30.3 poses par partie) : un Rêve actif 51 %, son propre rayon 28 %, un Gardien actif 21 % ; avec le Duel 0 %, avec le Tambour 11 %
+2e vague (20.6 poses par partie) : un Gardien à construire 29 %, un Nid à construire 20 %, un Rêve actif 15 %, le rayon d'un autre 14 %, un Gardien actif 10 %, un Rêve à construire 9 %, son propre rayon 4 %, un sanctuaire 0 % ; avec le Duel 1 %, avec le Tambour 7 %
+Accalmie (15.3 choix par partie) : S'infiltrer 42 %, ne rien faire 31 %, Tendre un Piège 15 %, Enraciner 12 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : un Rêve actif 47 %, son propre rayon 29 %, un Gardien actif 23 % / un Gardien à construire 34 %, un Nid à construire 22 %, le rayon d'un autre 15 %
+  REPTILES : un Rêve actif 49 %, son propre rayon 28 %, un Gardien actif 24 % / un Gardien à construire 40 %, un Nid à construire 18 %, le rayon d'un autre 13 %
+  OISEAUX : un Rêve actif 48 %, son propre rayon 28 %, un Gardien actif 25 % / un Gardien à construire 34 %, un Nid à construire 22 %, un Rêve actif 14 %
+  HUMAINS : un Rêve actif 65 %, son propre rayon 23 %, un Gardien actif 12 % / un Rêve à construire 38 %, un Rêve actif 19 %, un Gardien à construire 18 %
+  ENTITES : un Rêve actif 50 %, son propre rayon 29 %, un Gardien actif 21 % / un Gardien à construire 28 %, un Nid à construire 21 %, un Rêve actif 16 %
+  INSECTES : un Rêve actif 47 %, son propre rayon 34 %, un Gardien actif 19 % / un Nid à construire 36 %, le rayon d'un autre 18 %, un Gardien à construire 17 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+aucun chantier : plus rien ne se construit | 7.92 [7.28 ; 8.56] | 96.6 | 0.0 | 0.0
+aucune Infiltration | 4.97 [4.35 ; 5.59] | 93.2 | 6.6 | 3.9
+on ne construit que des Rêves | 4.26 [3.55 ; 4.97] | 93.8 | 2.8 | 17.4
+on ne construit que des Nids | 3.78 [3.18 ; 4.37] | 91.1 | 1.5 | 0.3
+personne sur un Gardien actif | 2.39 [1.95 ; 2.82] | 70.6 | 5.9 | 7.0
+on ne construit que des Gardiens | 2.33 [1.73 ; 2.93] | 88.8 | 4.4 | 2.6
+aucun Nid construit | 2.09 [1.60 ; 2.59] | 68.8 | 5.8 | 8.6
+1re pose en forêt seulement | 1.78 [1.29 ; 2.27] | 85.9 | 4.4 | 5.5
+aucun Gardien construit | 1.62 [1.06 ; 2.17] | 81.8 | 4.0 | 13.3
+sans le Tambour | 1.27 [0.83 ; 1.71] | 68.8 | 5.4 | 1.8 | tables avec HUMAINS : 1.69 [1.12 ; 2.27]
+aucun Piège tendu | 1.27 [0.88 ; 1.67] | 62.2 | 5.4 | 7.6 | tables avec REPTILES : 1.70 [1.18 ; 2.21]
+personne sur un Rêve actif | 1.23 [0.77 ; 1.70] | 70.1 | 6.8 | 1.8
+aucun Rêve construit | 1.00 [0.54 ; 1.46] | 75.3 | 5.0 | 2.3
+2e pose jamais dans la forêt d'un autre | 0.52 [0.24 ; 0.80] | 43.8 | 6.0 | 9.1
+sans le Duel | 0.40 [0.24 ; 0.56] | 22.9 | 5.8 | 9.4 | tables avec MAMMIFERES : 0.53 [0.32 ; 0.75]
+2e pose jamais sur son propre rayon | 0.25 [0.08 ; 0.43] | 18.2 | 5.9 | 10.2
+aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | 0.11 [-0.13 ; 0.36] (non établi) | 61.7 | 5.9 | 8.9
+personne sur un sanctuaire | 0.03 [-0.03 ; 0.09] (non établi) | 2.9 | 5.8 | 8.9
+Traçabilité : commit 9470397, PyPy 3.11.17, 7296 parties, 67.3 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas la valeur d'un usage que le bot joue mal : elle est sous-estimée · Rejeu : labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question 'Usages des pions (B3) sous Variante 2bis-A' --workers 4 (commit 9470397)
+Machine : PyPy 3.11.17, 4 cœurs, 67 s, code 0
