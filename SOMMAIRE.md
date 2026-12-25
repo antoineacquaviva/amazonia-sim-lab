@@ -1,12 +1,51 @@
 # Registre des mesures : sommaire
 
-2803 mesures, 89 calculs. 125 à jour, 2414 à rejouer, 264 historique. État calculé le 24 déc. 2026 par rapport à main (commit 168faf3).
+3073 mesures, 90 calculs. 125 à jour, 2414 à rejouer, 534 historique. État calculé le 25 déc. 2026 par rapport à main (commit 168faf3).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
 - **À jour** : même jeu, mêmes bots, même outil. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-campagne-clairiere-b
+
+25 déc. 2026 · historique · commit `e0b3bbe` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette clairiere`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Que rapporte la convention d'appariement des bots ? — B3_SANS_APPARIEMENT moins B3_ATTENTIF | B3_ATTENTIF, B3_SANS_APPARIEMENT | -0.16 arbres [-0.37 ; +0.04], négligeable | 384 paires |
+| Que rapporte la convention d'appariement des bots ? — B4_SANS_APPARIEMENT moins B4_EXPERT | B4_EXPERT, B4_SANS_APPARIEMENT | -2.85 arbres [-3.16 ; -2.55], établi | 1536 paires |
+| Niveau difficile plutôt que normal — {"difficulty": "DIFFICILE"} moins {"difficulty": "NORMAL"} | B3_ATTENTIF | -4.42 arbres [-4.67 ; -4.16], établi | 1536 paires |
+| Niveau difficile plutôt que normal — {"difficulty": "DIFFICILE"} moins {"difficulty": "NORMAL"} | B4_EXPERT | -5.75 arbres [-6.45 ; -5.04], établi | 384 paires |
+| Sans l'Infiltration — {"forbid_infiltrer": true} moins jeu par défaut | B3_ATTENTIF | -1.89 arbres [-2.20 ; -1.58], établi | 1536 paires |
+| Sans l'Infiltration — {"forbid_infiltrer": true} moins jeu par défaut | B4_EXPERT | -2.36 arbres [-3.12 ; -1.61], établi | 384 paires |
+| Sur 100 arbres au départ : arbres debout, jeu de base | B3_ATTENTIF | 58.80 arbres sur 100 [57.70 ; 60.00], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, jeu de base | B3_ATTENTIF | 8.50 arbres sur 100 [8.10 ; 8.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches, jeu de base | B3_ATTENTIF | 1.50 arbres sur 100 [1.20 ; 1.70], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, jeu de base | B3_ATTENTIF | 15.10 arbres sur 100 [14.60 ; 15.70], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, jeu de base | B3_ATTENTIF | 16.00 arbres sur 100 [15.20 ; 16.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, jeu de base | B3_ATTENTIF | 13.20 arbres sur 100 [12.40 ; 13.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres debout, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 54.30 arbres sur 100 [53.20 ; 55.50], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 8.70 arbres sur 100 [8.30 ; 9.10], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 1.40 arbres sur 100 [1.20 ; 1.70], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 17.10 arbres sur 100 [16.50 ; 17.70], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 18.40 arbres sur 100 [17.60 ; 19.30], descriptif | 576 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, avec {"forbid_infiltrer": true} | B3_ATTENTIF | 15.20 arbres sur 100 [14.40 ; 15.90], descriptif | 576 parties |
+| Machines indifférenciées — {"undifferentiated_machines_probe": true} moins jeu par défaut | B3_ATTENTIF | +1.35 arbres [+1.11 ; +1.58], établi | 768 paires |
+| Machines indifférenciées — {"undifferentiated_machines_probe": true} moins jeu par défaut | B4_EXPERT | +0.95 arbres [+0.41 ; +1.48], établi | 384 paires |
+| Sur 100 arbres au départ : arbres debout, jeu de base | B3_ATTENTIF | 58.80 arbres sur 100 [57.70 ; 60.00], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, jeu de base | B3_ATTENTIF | 8.50 arbres sur 100 [8.10 ; 8.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches, jeu de base | B3_ATTENTIF | 1.50 arbres sur 100 [1.20 ; 1.70], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, jeu de base | B3_ATTENTIF | 15.10 arbres sur 100 [14.60 ; 15.70], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Coupe rase, jeu de base | B3_ATTENTIF | 16.00 arbres sur 100 [15.20 ; 16.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, jeu de base | B3_ATTENTIF | 13.20 arbres sur 100 [12.40 ; 13.90], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres debout, avec {"undifferentiated_machines_probe": true} | B3_ATTENTIF | 57.60 arbres sur 100 [56.50 ; 58.80], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres repoussés au Décompte, avec {"undifferentiated_machines_probe": true} | B3_ATTENTIF | 12.70 arbres sur 100 [12.20 ; 13.10], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres restés souches, avec {"undifferentiated_machines_probe": true} | B3_ATTENTIF | 6.10 arbres sur 100 [5.60 ; 6.60], descriptif | 576 parties |
+| Sur 100 arbres au départ : arbres retirés par une Percée, avec {"undifferentiated_machines_probe": true} | B3_ATTENTIF | 7.90 arbres sur 100 [7.50 ; 8.30], descriptif | 576 parties |
+
+… et 240 autres mesures, dans `fiches/tir-campagne-clairiere-b.jsonl`.
 
 ## tir-tambour-b3-apres-corrections
 
