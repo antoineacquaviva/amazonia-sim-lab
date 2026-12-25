@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3228 mesures, 108 calculs. 0 à jour, 689 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3234 mesures, 109 calculs. 0 à jour, 695 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -92,6 +92,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Variante 2bis-A sans convention d'appariement — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B4_SANS_APPARIEMENT | -2.76 arbres [-3.02 ; -2.49], établi | 1536 paires |
 | Variante 2bis-A sans convention d'appariement — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -3.97 arbres [-4.24 ; -3.70], établi | 1536 paires |
+
+## tir-d2bis-a-bouquet
+
+25 déc. 2026 · à rejouer · commit `67a5a7d` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | -1.50 arbres [-1.74 ; -1.25], établi | 1536 paires |
+| Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B4_EXPERT | -2.39 arbres [-2.68 ; -2.10], établi | 1536 paires |
+| Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -2.56 arbres [-2.88 ; -2.24], établi | 1536 paires |
+| Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -3.98 arbres [-4.24 ; -3.71], établi | 1536 paires |
+| Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B3_ATTENTIF | -3.90 arbres [-4.16 ; -3.63], établi | 1536 paires |
+| Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -4.55 arbres [-4.84 ; -4.26], établi | 1536 paires |
 
 ## tir-d2bis-a-6j
 
