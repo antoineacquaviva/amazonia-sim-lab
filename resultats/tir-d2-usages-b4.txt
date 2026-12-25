@@ -1,0 +1,38 @@
+Tir : labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question 'Usages des pions (B4) sous Dossier 2'
+Question : Usages des pions (B4) sous Dossier 2
+Usage des pions, bot B4_EXPERT : 192 blocs (une table, un tirage, 19 parties)
+Jeu : cheffe_chantier_entame=true, gardiens_vague1=true, tambour_appel=true
+Partie de base : 32.73 arbres, 4.5 tuiles bâties, 40.6 % de fins anticipées
+1re vague (26.5 poses par partie) : son propre rayon 52 %, un Rêve actif 46 %, un sanctuaire 2 %, un Gardien actif 0 % ; avec le Duel 2 %, avec le Tambour 5 %
+2e vague (17.1 poses par partie) : le rayon d'un autre 31 %, un Rêve à construire 18 %, un Gardien à construire 17 %, un Nid à construire 15 %, un Rêve actif 8 %, son propre rayon 8 %, un Gardien actif 2 %, un sanctuaire 1 % ; avec le Duel 2 %, avec le Tambour 9 %
+Accalmie (11.1 choix par partie) : S'infiltrer 65 %, Tendre un Piège 17 %, Enraciner 14 %, ne rien faire 4 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : son propre rayon 58 %, un Rêve actif 41 %, un Gardien actif 0 % / le rayon d'un autre 26 %, son propre rayon 21 %, un Gardien à construire 20 %
+  REPTILES : son propre rayon 54 %, un Rêve actif 42 %, un sanctuaire 2 % / le rayon d'un autre 31 %, un Gardien à construire 23 %, un Nid à construire 15 %
+  OISEAUX : son propre rayon 56 %, un Rêve actif 42 %, un sanctuaire 2 % / le rayon d'un autre 35 %, un Gardien à construire 23 %, un Nid à construire 15 %
+  HUMAINS : un Rêve actif 58 %, son propre rayon 40 %, un Gardien actif 1 % / un Rêve à construire 54 %, le rayon d'un autre 18 %, un Gardien à construire 9 %
+  ENTITES : son propre rayon 50 %, un Rêve actif 48 %, un sanctuaire 1 % / le rayon d'un autre 40 %, un Rêve à construire 21 %, un Gardien à construire 12 %
+  INSECTES : son propre rayon 55 %, un Rêve actif 42 %, un sanctuaire 3 % / le rayon d'un autre 40 %, un Nid à construire 25 %, un Gardien à construire 11 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+aucun chantier : plus rien ne se construit | 9.45 [8.50 ; 10.41] | 97.4 | 0.0 | 0.0
+on ne construit que des Nids | 7.54 [6.62 ; 8.46] | 93.8 | 1.4 | 4.2
+on ne construit que des Gardiens | 6.59 [5.63 ; 7.55] | 93.2 | 2.8 | 16.7
+personne sur un Rêve actif | 6.38 [5.41 ; 7.35] | 81.8 | 4.8 | 12.5
+1re pose en forêt seulement | 6.17 [5.25 ; 7.09] | 87.0 | 4.5 | 10.4
+aucun Rêve construit | 5.65 [4.73 ; 6.56] | 85.4 | 3.3 | 21.9
+aucune Infiltration | 2.73 [1.63 ; 3.83] | 94.3 | 5.2 | 41.7
+sans le Tambour | 2.34 [1.57 ; 3.12] | 62.0 | 4.1 | 29.7 | tables avec HUMAINS : 3.12 [2.12 ; 4.13]
+aucun Piège tendu | 1.61 [0.98 ; 2.25] | 53.6 | 4.5 | 36.5 | tables avec REPTILES : 2.14 [1.31 ; 2.96]
+2e pose jamais dans la forêt d'un autre | 1.43 [0.73 ; 2.13] | 75.5 | 4.8 | 33.9
+on ne construit que des Rêves | 0.98 [0.06 ; 1.90] | 87.0 | 2.6 | 44.8
+sans le Duel | 0.62 [0.09 ; 1.15] | 44.3 | 4.6 | 39.6 | tables avec MAMMIFERES : 0.83 [0.12 ; 1.53]
+personne sur un sanctuaire | 0.45 [0.23 ; 0.66] | 14.6 | 4.6 | 30.7
+2e pose jamais sur son propre rayon | 0.39 [0.06 ; 0.72] | 37.0 | 4.7 | 41.7
+personne sur un Gardien actif | 0.06 [-0.14 ; 0.26] (non établi) | 15.1 | 4.5 | 40.1
+aucun Gardien construit | -0.05 [-0.82 ; 0.73] (non établi) | 77.6 | 3.6 | 39.1
+aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | -0.31 [-0.64 ; 0.02] (non établi) | 45.8 | 4.6 | 34.4
+aucun Nid construit | -0.33 [-1.12 ; 0.45] (non établi) | 67.2 | 4.2 | 45.3
+Traçabilité : commit 3db507a, PyPy 3.11.17, 3648 parties, 373.8 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas la valeur d'un usage que le bot joue mal : elle est sous-estimée · Rejeu : labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question 'Usages des pions (B4) sous Dossier 2' --workers 4 (commit 3db507a)
+Machine : PyPy 3.11.17, 4 cœurs, 374 s, code 0
