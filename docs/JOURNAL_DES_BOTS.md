@@ -89,3 +89,11 @@ Les règles pour recoder un bot sont dans le [guide méthodologique](GUIDE_METHO
 
 - **Défaut :** sous la Clairière, un bot ne décidait pas tout à fait pareil selon que la vraie partie s'arrête à la fin anticipée ou qu'une campagne la prolonge jusqu'au Tour 7. Ses simulations s'arrêtaient au Bilan dans un cas, et passaient par l'Accalmie dans l'autre ; la note d'une fin n'était pas la même. Trouvé par le test qui compare le score d'une partie ordinaire à celui du labo.
 - **Correction :** un bot se construit toujours ses simulations comme si la partie se prolongeait (`config_de_simulation`). Les mesures, toutes jouées en parties prolongées, ne changent pas ; le jeu v1.0-rc5 non plus (649 parties témoins identiques).
+
+### 12. Relecture d'Antigravity avant la fusion : deux remarques laissées en l'état (25 déc. 2026)
+
+- **Qui :** Antigravity a relu puis fusionné la règle dans `main` (demande de fusion nº 4). Aucun point bloquant ; trois remarques.
+- **Remarque corrigée (moteur, pas les bots) :** le compteur d'usage du nouveau Tapir restait à zéro. Il compte désormais les Bilans où le Tapir fait compter les Mammifères sans leur pion. Aucun score n'en dépend ; les 649 parties témoins sont identiques.
+- **Remarque laissée, le partenaire simulé du bot expert :** un second Veilleur du même joueur reçoit une forte pénalité (−65) au lieu d'être écarté. C'est le traitement de tous les Veilleurs exclus dans ce modèle ; l'écart ne joue que si aucune autre pose n'est possible.
+- **Remarque laissée, le bot attentif et le nouveau Tapir :** quand il pèse l'Enracinement d'un Gardien Actif, le bot attentif estime encore le Tapir comme un Gardien à places, alors qu'il n'en offre plus. Sa pénalité pour enraciner le Tapir est donc mal pesée.
+- **Pourquoi laissées :** toute retouche d'un fichier de `bots/` classe « à rejouer » les mesures du registre, dont la campagne rejouée le 25 décembre. Ces deux retouches se feront avec la prochaine révision des bots, mesurées avant et après.

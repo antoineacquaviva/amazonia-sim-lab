@@ -829,6 +829,9 @@ def _bilan_apres_assaut(state: GameState) -> None:
     # Le verdict du Bilan fait foi pour ranger les Mini-Tuiles au Ménage (décision de l'auteur) :
     # ce qui change ensuite, comme un Tapir enraciné pendant l'Accalmie, n'y touche plus.
     state.veillee_au_bilan = state.veillee_formee()
+    # Compteur d'usage du nouveau Tapir : un Bilan où il fait compter les Mammifères sans leur pion.
+    if len(state.joueurs_qui_veillent()) > len(set(state.veilleurs())):
+        state.record_tile_activation("#07")
     if all(state.col_sombre):
         _dernier_enracinement(state, une_tuile_par_gouverneur=False)
         return

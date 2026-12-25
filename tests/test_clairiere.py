@@ -351,6 +351,26 @@ def test_le_bilan_fait_foi_pour_ranger_les_places() -> None:
     assert not st.tiles["#11"].repousse_epuisee and st.tile_free_places("#11") == 1  # la place reste
 
 
+def test_le_compteur_d_usage_du_nouveau_tapir_suit_les_bilans_ou_il_compte() -> None:
+    """Relecture d'Antigravity (25 déc. 2026) : le compteur restait à zéro pour le nouveau Tapir."""
+    table = ("M", "H", "O")  # #07 Le Tapir (M-H), #11 (O-H)
+
+    def usages(tapir: str, siege_du_veilleur: int | None) -> int:
+        st = _etat(table, tapir_clairiere=True, track_metrics=True)
+        st.tiles["#07"].status = tapir
+        _enraciner(st, "#11")
+        if siege_du_veilleur is not None:
+            _veiller(st, "#11", siege_du_veilleur)
+        _percees(st, 1)
+        run_step4b_assaut(st)
+        return st.metrics.tile_activations.get("#07", 0)
+
+    assert usages(STATUS_ACTIF, 1) == 1  # il fait compter les Mammifères
+    assert usages(STATUS_ACTIF, None) == 0  # personne ne veille : il ne compte personne
+    assert usages(STATUS_ACTIF, 0) == 0  # les Mammifères veillent déjà avec leur pion
+    assert usages("A_CONSTRUIRE", 1) == 0  # pas encore bâti
+
+
 # --------------------------------------------------------------------------- les deux tuiles
 
 
