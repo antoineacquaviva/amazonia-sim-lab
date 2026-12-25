@@ -1,0 +1,55 @@
+Tir : labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question 'Causes et devenir des machines sous Variante 2bis-A'
+Question : Causes et devenir des machines sous Variante 2bis-A
+Cause des défaites : 768 parties par bras, mêmes tables et mêmes tirages
+Jeu : v1.0-rc5 par défaut ; variante : cheffe_chantier_entame=true, gardiens_vague1=true, oubli_chaine=true
+B3_ATTENTIF / jeu de base — sur 100 arbres au départ : 59.0 debout, 8.4 repoussés au Décompte, 1.4 restés souches, 15.2 retirés par une Percée, 16.0 retirés par une Coupe rase (score 67.4 % ; fins anticipées 24.6 % ; 6.7 tuiles bâties)
+B3_ATTENTIF / jeu de base — sur 100 machines piochées (23.3 par partie) : 10.8 parées, 8.2 piégées, 6.0 altérées, 6.1 étouffées à l'Engagement, 12.7 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.9 captives de l'Anaconda, 45.1 Percées ordinaires, 10.0 Coupes rases
+B3_ATTENTIF / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 13.1, devant Le Patron 2.9, Bulldozer 13.4, Abatteuse 1.8 ; rangs 1 à 5 : 1.5 / 2.8 / 5.8 / 7.9 / 13.1 ; Tours 1 à 7 : 5.8 / 5.3 / 4.9 / 4.4 / 4.1 / 3.8 / 2.9
+B3_ATTENTIF / jeu de base — cœurs tombés : 36.0 % des rayons, dont 25 % sans aucune défense, 25 % à un point de défense près, et 62 % sous la Tactique Au loin ; hors du cœur, 79 % des Percées frappent une parcelle sans défense
+B4_EXPERT / jeu de base — sur 100 arbres au départ : 59.0 debout, 7.7 repoussés au Décompte, 2.0 restés souches, 13.4 retirés par une Percée, 17.9 retirés par une Coupe rase (score 66.7 % ; fins anticipées 42.8 % ; 4.6 tuiles bâties)
+B4_EXPERT / jeu de base — sur 100 machines piochées (20.8 par partie) : 16.7 parées, 8.8 piégées, 5.9 altérées, 0.5 étouffées à l'Engagement, 11.1 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.2 captives de l'Anaconda, 44.5 Percées ordinaires, 12.1 Coupes rases
+B4_EXPERT / jeu de base — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 15.1, devant Le Patron 2.8, Bulldozer 11.5, Abatteuse 1.8 ; rangs 1 à 5 : 0.9 / 2.2 / 5.1 / 7.9 / 15.1 ; Tours 1 à 7 : 5.5 / 4.8 / 5.3 / 4.8 / 4.6 / 3.5 / 2.7
+B4_EXPERT / jeu de base — cœurs tombés : 41.6 % des rayons, dont 84 % sans aucune défense, 5 % à un point de défense près, et 68 % sous la Tactique Au loin ; hors du cœur, 78 % des Percées frappent une parcelle sans défense
+B3_ATTENTIF / variante — sur 100 arbres au départ : 50.5 debout, 8.2 repoussés au Décompte, 1.7 restés souches, 19.7 retirés par une Percée, 19.9 retirés par une Coupe rase (score 58.7 % ; fins anticipées 8.2 % ; 5.8 tuiles bâties)
+B3_ATTENTIF / variante — sur 100 machines piochées (24.4 par partie) : 11.2 parées, 10.0 piégées, 5.4 altérées, 6.2 étouffées à l'Engagement, 1.0 étouffées par un Rêve, 0.8 captives de l'Anaconda, 53.6 Percées ordinaires, 11.8 Coupes rases
+B3_ATTENTIF / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 16.4, devant Le Patron 3.5, Bulldozer 16.8, Abatteuse 2.8 ; rangs 1 à 5 : 1.8 / 3.2 / 7.5 / 10.6 / 16.4 ; Tours 1 à 7 : 5.8 / 5.9 / 6.0 / 5.6 / 5.2 / 6.0 / 5.0
+B3_ATTENTIF / variante — cœurs tombés : 45.1 % des rayons, dont 30 % sans aucune défense, 25 % à un point de défense près, et 55 % sous la Tactique Au loin ; hors du cœur, 69 % des Percées frappent une parcelle sans défense
+B4_EXPERT / variante — sur 100 arbres au départ : 55.5 debout, 6.9 repoussés au Décompte, 3.1 restés souches, 15.2 retirés par une Percée, 19.3 retirés par une Coupe rase (score 62.4 % ; fins anticipées 31.5 % ; 3.9 tuiles bâties)
+B4_EXPERT / variante — sur 100 machines piochées (21.5 par partie) : 16.6 parées, 10.0 piégées, 5.2 altérées, 0.3 étouffées à l'Engagement, 6.7 étouffées par un Rêve, 0.1 étouffées par le Toucan, 0.2 captives de l'Anaconda, 48.3 Percées ordinaires, 12.6 Coupes rases
+B4_EXPERT / variante — bois retiré, sur 100 arbres au départ : Coupe rase au cœur 16.2, devant Le Patron 3.1, Bulldozer 12.9, Abatteuse 2.3 ; rangs 1 à 5 : 1.0 / 2.5 / 5.9 / 9.0 / 16.2 ; Tours 1 à 7 : 5.5 / 5.5 / 6.4 / 5.4 / 4.6 / 4.1 / 3.1
+B4_EXPERT / variante — cœurs tombés : 44.6 % des rayons, dont 80 % sans aucune défense, 0 % à un point de défense près, et 60 % sous la Tactique Au loin ; hors du cœur, 75 % des Percées frappent une parcelle sans défense
+Écarts établis, B3_ATTENTIF / jeu de base -> B3_ATTENTIF / variante (au plus 10% de fausses découvertes) :
+- fins anticipées en % : -16.4 [-19.4 ; -13.4]
+- étouffées par un Rêve : -11.7 [-12.4 ; -11.0]
+- cœurs tombés, en % des rayons : +9.2 [+7.8 ; +10.5]
+- score en % de forêt : -8.7 [-9.5 ; -7.8]
+- Percées ordinaires : +8.5 [+7.8 ; +9.3]
+- debout : -8.4 [-9.3 ; -7.5]
+- retirés par une Percée : +4.5 [+4.0 ; +4.9]
+- retirés par une Coupe rase : +3.9 [+3.3 ; +4.5]
+- retirés par le Bulldozer : +3.4 [+3.0 ; +3.9]
+- retirés par une Coupe rase au cœur : +3.3 [+2.8 ; +3.8]
+- retirés au rang 5 : +3.3 [+2.8 ; +3.8]
+- arbres couchés en souches par l'Abatteuse : +3.0 [+2.6 ; +3.4]
+- Percées hors du cœur par partie : +2.8 [+2.6 ; +3.1]
+- retirés au rang 4 : +2.7 [+2.3 ; +3.1]
+- et 22 autres lignes établies, plus petites (JSON complet)
+Écarts établis, B4_EXPERT / jeu de base -> B4_EXPERT / variante (au plus 10% de fausses découvertes) :
+- fins anticipées en % : -11.3 [-14.9 ; -7.7]
+- étouffées par un Rêve : -4.4 [-5.1 ; -3.8]
+- score en % de forêt : -4.3 [-5.2 ; -3.5]
+- Percées ordinaires : +3.8 [+3.1 ; +4.5]
+- debout : -3.5 [-4.5 ; -2.6]
+- cœurs tombés, en % des rayons : +3.0 [+1.5 ; +4.5]
+- retirés par une Percée : +1.9 [+1.5 ; +2.3]
+- retirés par une Coupe rase : +1.4 [+0.8 ; +2.0]
+- retirés par le Bulldozer : +1.4 [+1.0 ; +1.8]
+- arbres couchés en souches par l'Abatteuse : +1.4 [+1.0 ; +1.9]
+- piégées : +1.2 [+0.8 ; +1.5]
+- Percées hors du cœur par partie : +1.2 [+0.9 ; +1.4]
+- retirés par une Coupe rase au cœur : +1.1 [+0.6 ; +1.6]
+- retirés au rang 4 : +1.1 [+0.7 ; +1.4]
+- et 19 autres lignes établies, plus petites (JSON complet)
+Traçabilité : commit 8808e79, PyPy 3.11.17, 3072 parties, 240.7 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas si une Percée était évitable · Rejeu : labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question 'Causes et devenir des machines sous Variante 2bis-A' --workers 4 (commit 8808e79)
+Machine : PyPy 3.11.17, 4 cœurs, 241 s, code 0
