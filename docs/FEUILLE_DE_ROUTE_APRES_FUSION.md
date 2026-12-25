@@ -114,7 +114,8 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont corrigés dep
 - **Lectures du texte :** les cinq points où la règle s’écarte du jeu actuel sont confirmés par l’auteur (24 décembre), dont la fin de l’Accalmie au Tour 7 et le Bilan qui fait foi pour ranger les Mini-Tuiles.
 - **Contre-expertise (24 décembre) :** une autre IA a relu le moteur, les bots et les mesures. Verdict : « à corriger ». Trois défauts des bots sont corrigés, sept tests ajoutés, et toutes les mesures sont rejouées ; les séries précédentes sont écartées.
 - **Adoptée par l’auteur le 24 décembre,** sans seconde vérification. Elle est active par défaut sur la branche `regle-clairiere` ; les parties témoins sont régénérées (594 sur 649 ont changé) et le jeu v1.0-rc5 reste jouable en option. Catalogue rejoué : aucune des 41 mesures d’essai ne dépasse sa marge.
-- **Reste :** rejouer en grand les mesures du registre faites sur l’ancien jeu, puis fusionner la branche.
+- **Campagne rejouée sur le jeu adopté (25 décembre) :** quatre tirs, douze étapes, résultats au registre. Contrôle des bots : feu vert sur les quatre épreuves. Sur 403 mesures comparées à l’ancien jeu, 3 dépassent leur marge. Note : [`LECTURE_CAMPAGNE_CLAIRIERE.md`](LECTURE_CAMPAGNE_CLAIRIERE.md).
+- **Reste :** fusionner la branche `regle-clairiere`, après la demande de fusion nº 3.
 - **Outil prêt :** `labo.py bouge` donne le rapport « ce qui a bougé » ; la marche est dans le guide, sections 6 et 7.
 - **Fini quand** E1 à E4 sont reçues sur ce cas réel.
 - **Auteur :** choisit la règle, puis l’adopte ou non au vu de la mesure.
