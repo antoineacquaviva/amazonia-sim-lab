@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3190 mesures, 101 calculs. 0 à jour, 651 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3192 mesures, 102 calculs. 0 à jour, 653 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -52,6 +52,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Variante 2bis-B sans convention d'appariement — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut | B4_SANS_APPARIEMENT | -3.19 arbres [-3.47 ; -2.91], établi | 1536 paires |
 | Variante 2bis-B sans convention d'appariement — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -6.88 arbres [-7.22 ; -6.54], établi | 1536 paires |
+
+## tir-d2bis-b-6j
+
+25 déc. 2026 · à rejouer · commit `3beffe7` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-B contre jeu actuel a 6 joueurs`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Variante 2bis-B contre jeu actuel a 6 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut | B4_EXPERT | -3.96 arbres [-4.50 ; -3.43], établi | 768 paires |
+| Variante 2bis-B contre jeu actuel a 6 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut | B3_ATTENTIF | -10.24 arbres [-10.70 ; -9.79], établi | 768 paires |
 
 ## tir-d2bis-b-3j
 
