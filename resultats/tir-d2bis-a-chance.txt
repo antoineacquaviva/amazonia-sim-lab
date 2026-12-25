@@ -1,0 +1,20 @@
+Tir : labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question 'Presence des Peuples et taille de table sous Variante 2bis-A'
+Question : Presence des Peuples et taille de table sous Variante 2bis-A
+Part de la chance : 160 tables (3, 4, 5, 6 joueurs ; NORMAL, DIFFICILE) × 4 pioches × 4 lancers de dés × 1 répliques
+Jeu : cheffe_chantier_entame=true, gardiens_vague1=true, oubli_chaine=true
+B3_ATTENTIF : 58.7 % de forêt en moyenne (29.16 arbres), fins anticipées 8.5 %
+- Chance, à table fixée : ±11.6 [11.0 ; 12.1] points de forêt d'une partie à l'autre, soit ±4.6 arbres à 3 joueurs, ±5.2 arbres à 4 joueurs, ±6.0 arbres à 5 joueurs, ±5.9 arbres à 6 joueurs
+- D'où elle vient : pioche 42 % [36 ; 47], dés 8 % [5 ; 10], rencontre des deux 50 % [45 ; 56] (bruit du bot compris, faute de répliques) ; si toute partie allait au Tour 7 : ±10.3 [9.9 ; 10.7] points
+- Entre tables : 3 j. 57.1 %, 4 j. 58.7 %, 5 j. 59.6 %, 6 j. 59.3 % ; NORMAL 63.5 %, DIFFICILE 53.9 % ; à taille et difficulté égales, les compositions s'écartent de ±6.3 [5.3 ; 7.5] points
+- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : MAMMIFERES -1.1 [-4.5 ; +1.8], REPTILES +10.2 [+7.5 ; +13.3], OISEAUX -1.1 [-4.2 ; +2.3], HUMAINS -4.5 [-7.6 ; -1.4], ENTITES +0.4 [-3.1 ; +4.6], INSECTES -4.0 [-7.7 ; -0.8]
+B4_EXPERT : 61.6 % de forêt en moyenne (30.71 arbres), fins anticipées 30.8 %
+- Chance, à table fixée : ±12.6 [12.0 ; 13.2] points de forêt d'une partie à l'autre, soit ±4.9 arbres à 3 joueurs, ±5.7 arbres à 4 joueurs, ±6.5 arbres à 5 joueurs, ±6.9 arbres à 6 joueurs
+- D'où elle vient : pioche 34 % [27 ; 40], dés 5 % [2 ; 8], rencontre des deux 62 % [55 ; 69] (bruit du bot compris, faute de répliques) ; si toute partie allait au Tour 7 : ±10.2 [9.8 ; 10.5] points
+- Entre tables : 3 j. 58.9 %, 4 j. 61.5 %, 5 j. 62.6 %, 6 j. 63.4 % ; NORMAL 67.0 %, DIFFICILE 56.3 % ; à taille et difficulté égales, les compositions s'écartent de ±4.2 [3.2 ; 5.3] points
+- Présence d'un Peuple (tables où il siège moins les autres, à taille et difficulté égales, en points) : MAMMIFERES -4.4 [-6.9 ; -1.9], REPTILES +6.5 [+4.6 ; +9.1], OISEAUX -2.8 [-5.5 ; -0.3], HUMAINS +4.0 [+1.7 ; +6.2], ENTITES +2.4 [-0.2 ; +5.3], INSECTES -5.7 [-8.2 ; -3.4]
+Entre niveaux, sur les mêmes tables et les mêmes tirages :
+- B3_ATTENTIF -> B4_EXPERT : +2.9 points de forêt [+2.0 ; +4.1] (+1.55 arbres), soit 0.24 fois la chance d'une partie ; B4_EXPERT fait mieux dans 56 % [54 ; 59] des parties séparées (57.6 % sur le même tirage) ; 267 partie(s) par équipe pour voir l'écart 4 fois sur 5
+- Part de chance sur cette échelle : 99 % [97 ; 99] de la variance du score (le reste est le niveau des joueurs) ; 0 palier(s) d'au moins une fois la chance
+Traçabilité : commit e1e9479, PyPy 3.11.17, 5120 parties, 359.1 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas la part de chance « du jeu » en général : elle dépend des bots comparés · Rejeu : labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question 'Presence des Peuples et taille de table sous Variante 2bis-A' --workers 4 (commit e1e9479)
+Machine : PyPy 3.11.17, 4 cœurs, 359 s, code 0
