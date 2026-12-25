@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3198 mesures, 103 calculs. 0 à jour, 659 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3204 mesures, 104 calculs. 0 à jour, 665 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -97,6 +97,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Variante 2bis-A contre jeu actuel a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B4_EXPERT | -2.49 arbres [-2.95 ; -2.04], établi | 384 paires |
 | Variante 2bis-A contre jeu actuel a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B3_ATTENTIF | -2.92 arbres [-3.39 ; -2.45], établi | 384 paires |
+
+## tir-d2-tambour-seul
+
+25 déc. 2026 · à rejouer · commit `bfa9380` · `labo.py comparer --variante tambour_appel=true --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs — {"tambour_appel": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | -0.24 arbres [-0.38 ; -0.09], négligeable | 1536 paires |
+| Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs — {"tambour_appel": true} moins jeu par défaut | B4_EXPERT | +0.02 arbres [-0.17 ; +0.20], négligeable | 1536 paires |
+| Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs — {"tambour_appel": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.20 arbres [-0.40 ; -0.01], négligeable | 1536 paires |
+| Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs — {"tambour_appel": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.25 arbres [-0.35 ; -0.16], négligeable | 768 paires |
+| Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs — {"tambour_appel": true} moins jeu par défaut | B3_ATTENTIF | -0.18 arbres [-0.28 ; -0.08], négligeable | 384 paires |
+| Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs — {"tambour_appel": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.24 arbres [-0.33 ; -0.15], négligeable | 768 paires |
 
 ## tir-d2-sans-appariement
 
