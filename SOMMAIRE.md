@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3222 mesures, 107 calculs. 0 à jour, 683 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3228 mesures, 108 calculs. 0 à jour, 689 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -145,6 +145,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.20 arbres [-0.32 ; -0.08], négligeable | 1536 paires |
 | Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut | B3_ATTENTIF | -0.13 arbres [-0.26 ; -0.00], négligeable | 1536 paires |
 | Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.06 arbres [-0.19 ; +0.08], négligeable | 1536 paires |
+
+## tir-d2-cheffe-seule
+
+25 déc. 2026 · à rejouer · commit `8effa23` · `labo.py comparer --variante cheffe_chantier_entame=true --avec-tuiles 23 --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 3 seule : La Cheffe sur chantier deja entame`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Brique 3 seule : La Cheffe sur chantier deja entame — {"cheffe_chantier_entame": true} moins jeu par défaut (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B4_EXPERT | -0.72 arbres [-0.90 ; -0.53], négligeable | 1536 paires |
+| Brique 3 seule : La Cheffe sur chantier deja entame — {"cheffe_chantier_entame": true} moins jeu par défaut (tables avec #23 Le Rêve de la Cheffe) | B4_EXPERT | -0.76 arbres [-0.99 ; -0.53], négligeable | 1536 paires |
+| Brique 3 seule : La Cheffe sur chantier deja entame — {"cheffe_chantier_entame": true} moins jeu par défaut (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -1.41 arbres [-1.66 ; -1.16], établi | 1536 paires |
+| Brique 3 seule : La Cheffe sur chantier deja entame — {"cheffe_chantier_entame": true} moins jeu par défaut (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -2.06 arbres [-2.26 ; -1.85], établi | 1536 paires |
+| Brique 3 seule : La Cheffe sur chantier deja entame — {"cheffe_chantier_entame": true} moins jeu par défaut (tables avec #23 Le Rêve de la Cheffe) | B3_ATTENTIF | -2.06 arbres [-2.27 ; -1.85], établi | 1536 paires |
+| Brique 3 seule : La Cheffe sur chantier deja entame — {"cheffe_chantier_entame": true} moins jeu par défaut (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -2.53 arbres [-2.76 ; -2.31], établi | 1536 paires |
 
 ## tir-d2-cheffe-allie
 
