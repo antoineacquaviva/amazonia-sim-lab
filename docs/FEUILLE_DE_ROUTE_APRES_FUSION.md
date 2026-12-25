@@ -115,15 +115,15 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont corrigés dep
 - **Contre-expertise (24 décembre) :** une autre IA a relu le moteur, les bots et les mesures. Verdict : « à corriger ». Trois défauts des bots sont corrigés, sept tests ajoutés, et toutes les mesures sont rejouées ; les séries précédentes sont écartées.
 - **Adoptée par l’auteur le 24 décembre,** sans seconde vérification. Elle est active par défaut sur la branche `regle-clairiere` ; les parties témoins sont régénérées (594 sur 649 ont changé) et le jeu v1.0-rc5 reste jouable en option. Catalogue rejoué : aucune des 41 mesures d’essai ne dépasse sa marge.
 - **Campagne rejouée sur le jeu adopté (25 décembre) :** quatre tirs, douze étapes, résultats au registre. Contrôle des bots : feu vert sur les quatre épreuves. Sur 403 mesures comparées à l’ancien jeu, 3 dépassent leur marge. Note : [`LECTURE_CAMPAGNE_CLAIRIERE.md`](LECTURE_CAMPAGNE_CLAIRIERE.md).
-- **Reste :** fusionner la branche `regle-clairiere`, après la demande de fusion nº 3.
+- **Fusionnée dans `main` le 25 décembre** par Antigravity, après relecture sans point bloquant (demandes de fusion nº 4 et nº 5).
 - **Outil prêt :** `labo.py bouge` donne le rapport « ce qui a bougé » ; la marche est dans le guide, sections 6 et 7.
 - **Fini quand** E1 à E4 sont reçues sur ce cas réel.
 - **Auteur :** choisit la règle, puis l’adopte ou non au vu de la mesure.
 
 ### 7. Bilan
 
-- **Contenu :** les délais constatés, ce que chaque IA a mal fait, les seuils à corriger. Si de vraies parties ont été notées d’ici là, voir à quel bot elles ressemblent.
-- **À trancher :** un service distant, seulement si l’attente d’un tir a vraiment gêné.
+- **Fait le 25 décembre :** [`BILAN_APRES_FUSION.md`](BILAN_APRES_FUSION.md). Délais constatés, erreurs de chaque IA, seuils inchangés. Un service distant n’est pas nécessaire : l’attente d’un tir n’a jamais gêné.
+- **À compléter** après les essais de l’étape 4, et si de vraies parties sont notées.
 
 ## Qui fait quoi
 
@@ -140,6 +140,10 @@ Le recodage des bots reste à répartir au premier changement de règle. L’exi
 | Gel | Moteur, bots et instruments intouchés jusqu’à ce que l’auteur dise que l’analyse est finie | Levé le 24 décembre : analyse terminée |
 | Nature de l’analyse | Mission de conception : propositions de règles et de tuiles demandées. Rien n’est modifié dans le dépôt, aucune conclusion n’entre au registre | Décidé le 24 décembre |
 | Règle de l’étape 6 | « La Clairière aux Racines », avec ses arbitrages : pas de verrou avant le Tour 4, Sommeil du Patron inchangé, anciens pouvoirs du Tapir et de la Termitière supprimés | Choisie puis adoptée le 24 décembre |
+| Essais de l’étape 4 | L’auteur les fait après la fusion, sur le jeu adopté | Décidé le 25 décembre |
+| Retouches des bots relevées à la relecture | Avec la prochaine révision des bots ou des règles, pas avant | Décidé le 25 décembre |
+| Demande de fusion nº 1 | Fermée, son contenu étant déjà dans `main` | Fait le 25 décembre |
+| Nom de version | Le jeu garde le nom « v1.0-rc5 » | Décidé le 25 décembre |
 | Qui construit | Claude construit, les autres IA relisent | Décidé le 24 décembre |
 | Liberté des IA | Elles consultent et explorent sans demander, annoncent une confirmation, demandent l’accord pour un calcul long | Règle par défaut, à revoir après les essais |
 | Qui recode les bots | Pour la règle de l’étape 6 : Claude adapte les deux familles tout de suite, de façon générique ; contre-expertise externe avant l’adoption finale | Décidé le 24 décembre |
