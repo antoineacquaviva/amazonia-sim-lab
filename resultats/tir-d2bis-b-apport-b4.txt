@@ -1,0 +1,16 @@
+Tir : labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question 'Apport des Peuples (B4/B1) sous Variante 2bis-B'
+Question : Apport des Peuples (B4/B1) sous Variante 2bis-B
+Apport de chaque Peuple : 192 blocs (une table, un tirage, toutes les équipes mixtes B4_EXPERT / B1_DEBUTANT)
+Jeu : cheffe_chantier_entame=true, gardiens_vague1=true, oubli_chaine=true, oubli_empilement=true
+Équipe toute forte : 59.7 % de forêt ; toute neutre : 38.5 % ; gain à partager : +10.48 [+9.50 ; +11.46] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +5.07 [+4.44 ; +5.70] | 2.16 | +2.72 [+2.20 ; +3.24] | +2.34 [+1.29 ; +3.39] | 5.03
+Reptiles | +3.62 [+3.15 ; +4.08] | 1.45 | +1.13 [+0.72 ; +1.55] | +0.34 [-0.13 ; +0.82] | 7.02
+Entites | +2.00 [+1.61 ; +2.38] | 0.85 | -0.36 [-0.71 ; -0.02] | +0.59 [-0.29 ; +1.47] | 6.67
+Insectes | +1.35 [+0.96 ; +1.73] | 0.59 | -0.95 [-1.29 ; -0.60] | +0.48 [-0.42 ; +1.38] | 4.69
+Oiseaux | +1.08 [+0.72 ; +1.43] | 0.48 | -1.18 [-1.51 ; -0.85] | +0.22 [-0.23 ; +0.66] | 4.23
+Mammiferes | +0.85 [+0.43 ; +1.27] | 0.38 | -1.37 [-1.71 ; -1.03] | -0.22 [-0.66 ; +0.22] | 6.51
+Bien jouer à deux, moins la somme des deux : entre voisins +0.28 [+0.06 ; +0.50] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins +0.18 [-0.04 ; +0.41], entre éloignés -0.20 [-0.40 ; +0.01] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit 214cdbf, PyPy 3.11.17, 6624 parties, 315.6 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas l'apport dépend des deux bots comparés : rejoue avec `--neutre B2_FAMILIAL` et `--neutre B0_UNIFORME`, et ne garde que ce qui tient dans les trois cas · Rejeu : labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question 'Apport des Peuples (B4/B1) sous Variante 2bis-B' --workers 4 (commit 214cdbf)
+Machine : PyPy 3.11.17, 4 cœurs, 316 s, code 0
