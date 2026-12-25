@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3210 mesures, 105 calculs. 0 à jour, 671 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3216 mesures, 106 calculs. 0 à jour, 677 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -145,6 +145,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.42 arbres [+0.28 ; +0.55], négligeable | 1536 paires |
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) | B3_ATTENTIF | +0.50 arbres [+0.36 ; +0.64], négligeable | 1536 paires |
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.49 arbres [+0.34 ; +0.64], négligeable | 1536 paires |
+
+## tir-d2-bouquet
+
+25 déc. 2026 · à rejouer · commit `cea5852` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Dossier 2 complet (Tambour d'appel) contre jeu actuel`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | -0.51 arbres [-0.69 ; -0.34], négligeable | 1536 paires |
+| Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut | B4_EXPERT | -0.44 arbres [-0.65 ; -0.23], négligeable | 1536 paires |
+| Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.65 arbres [-0.87 ; -0.43], négligeable | 1536 paires |
+| Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -1.17 arbres [-1.33 ; -1.00], établi | 1536 paires |
+| Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut | B3_ATTENTIF | -1.11 arbres [-1.28 ; -0.94], établi | 1536 paires |
+| Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -1.05 arbres [-1.24 ; -0.87], établi | 1536 paires |
 
 ## tir-campagne-clairiere-d
 
