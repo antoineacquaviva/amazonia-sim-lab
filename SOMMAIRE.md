@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3521 mesures, 127 calculs. 0 à jour, 982 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3528 mesures, 128 calculs. 0 à jour, 989 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -366,6 +366,20 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -3.98 arbres [-4.24 ; -3.71], établi | 1536 paires |
 | Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B3_ATTENTIF | -3.90 arbres [-4.16 ; -3.63], établi | 1536 paires |
 | Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -4.55 arbres [-4.84 ; -4.26], établi | 1536 paires |
+
+## tir-d2bis-a-apport-b4
+
+25 déc. 2026 · à rejouer · commit `0576528` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Apport des Peuples (B4/B1) sous Variante 2bis-A`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Équipe toute B4_EXPERT moins équipe toute B1_DEBUTANT | B4_EXPERT, B1_DEBUTANT | +11.99 arbres [+10.88 ; +13.10], établi | 192 blocs |
+| Apport du jeu des MAMMIFERES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +0.93 arbres [+0.53 ; +1.33], établi | 144 blocs |
+| Apport du jeu des REPTILES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +4.08 arbres [+3.60 ; +4.56], établi | 145 blocs |
+| Apport du jeu des OISEAUX (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +1.44 arbres [+1.05 ; +1.83], établi | 144 blocs |
+| Apport du jeu des HUMAINS (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +5.81 arbres [+5.18 ; +6.44], établi | 144 blocs |
+| Apport du jeu des ENTITES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +2.32 arbres [+1.90 ; +2.73], établi | 144 blocs |
+| Apport du jeu des INSECTES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +1.40 arbres [+1.03 ; +1.76], établi | 143 blocs |
 
 ## tir-d2bis-a-apport-b3
 
