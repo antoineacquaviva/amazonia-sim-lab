@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3372 mesures, 118 calculs. 0 à jour, 833 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3388 mesures, 119 calculs. 0 à jour, 849 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -340,6 +340,29 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.42 arbres [+0.28 ; +0.55], négligeable | 1536 paires |
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) | B3_ATTENTIF | +0.50 arbres [+0.36 ; +0.64], négligeable | 1536 paires |
 | Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.49 arbres [+0.34 ; +0.64], négligeable | 1536 paires |
+
+## tir-d2-chance
+
+25 déc. 2026 · à rejouer · commit `c07e8c5` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question Presence des Peuples et taille de table sous Dossier 2`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B3_ATTENTIF | 11.60 points de forêt [11.10 ; 12.10], descriptif | 160 tables |
+| Score des tables où siègent les MAMMIFERES, moins les autres tables | B3_ATTENTIF | -3.00 points de forêt [-5.50 ; -0.50], établi | 160 tables |
+| Score des tables où siègent les REPTILES, moins les autres tables | B3_ATTENTIF | +7.20 points de forêt [+4.50 ; +9.80], établi | 160 tables |
+| Score des tables où siègent les OISEAUX, moins les autres tables | B3_ATTENTIF | -3.20 points de forêt [-6.00 ; -0.30], établi | 160 tables |
+| Score des tables où siègent les HUMAINS, moins les autres tables | B3_ATTENTIF | +3.40 points de forêt [+0.80 ; +6.20], établi | 160 tables |
+| Score des tables où siègent les ENTITES, moins les autres tables | B3_ATTENTIF | +0.30 points de forêt [-2.70 ; +3.60], non établi | 160 tables |
+| Score des tables où siègent les INSECTES, moins les autres tables | B3_ATTENTIF | -4.90 points de forêt [-7.80 ; -2.10], établi | 160 tables |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B4_EXPERT | 12.70 points de forêt [12.20 ; 13.10], descriptif | 160 tables |
+| Score des tables où siègent les MAMMIFERES, moins les autres tables | B4_EXPERT | -5.30 points de forêt [-8.10 ; -2.60], établi | 160 tables |
+| Score des tables où siègent les REPTILES, moins les autres tables | B4_EXPERT | +4.00 points de forêt [+1.00 ; +7.20], établi | 160 tables |
+| Score des tables où siègent les OISEAUX, moins les autres tables | B4_EXPERT | -4.90 points de forêt [-7.90 ; -1.90], établi | 160 tables |
+| Score des tables où siègent les HUMAINS, moins les autres tables | B4_EXPERT | +7.70 points de forêt [+5.20 ; +10.10], établi | 160 tables |
+| Score des tables où siègent les ENTITES, moins les autres tables | B4_EXPERT | +4.40 points de forêt [+1.50 ; +7.40], établi | 160 tables |
+| Score des tables où siègent les INSECTES, moins les autres tables | B4_EXPERT | -6.00 points de forêt [-9.20 ; -3.40], établi | 160 tables |
+| B4_EXPERT moins B3_ATTENTIF | B4_EXPERT, B3_ATTENTIF | +0.50 arbres [+0.01 ; +0.95], établi | 160 tables |
+| Part de la chance dans la variance du score, sur l'échelle B3_ATTENTIF < B4_EXPERT | B3_ATTENTIF, B4_EXPERT | 99.80 % [99.40 ; 100.00], descriptif | 160 tables |
 
 ## tir-d2-causes
 
