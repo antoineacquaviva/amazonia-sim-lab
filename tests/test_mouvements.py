@@ -132,6 +132,7 @@ def test_la_commande_bouge_lit_deux_calculs_du_registre(
 
 
 def test_aucun_instrument_n_importe_le_rapport() -> None:
-    """Le rapport ne doit changer l'empreinte d'aucune mesure."""
+    """Les modules d'après fusion ne doivent changer l'empreinte d'aucune mesure."""
+    hors_mesure = {"registre", "catalogue", "lecture", "controle", "mouvements"}
     for commande, entree in reg.INSTRUMENTS.items():
-        assert "campaigns.mouvements" not in reg.modules_de_mesure(ROOT, entree), commande
+        assert not (hors_mesure & set(reg.modules_de_mesure(ROOT, entree))), commande

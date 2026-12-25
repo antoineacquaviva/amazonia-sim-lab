@@ -50,11 +50,13 @@ def test_chaque_entree_se_joue_et_son_resultat_se_lit(
 
 
 def test_ce_que_le_simulateur_ne_sait_pas_mesurer_est_dit_avec_sa_raison() -> None:
-    for mot in ("plaisir", "clarté", "frustration", "durée ressentie"):
+    for mot in ("plaisir", "clarté", "frustration", "durée ressentie", "durée"):
         (avertissement,) = catalogue.avertissements([mot])
         assert avertissement.startswith("Non mesurable : "), mot
     assert catalogue.avertissements(["passe", "de", "confirmation", "agréable"])[0].startswith("Non mesurable")
-    assert catalogue.avertissements(["Tambour"]) == []
+    for mot in ("Tambour", "plonger", "prolonger", "allonger", "éclaircie"):
+        assert catalogue.avertissements([mot]) == [], mot
+    assert not any(a.startswith("Non mesurable") for a in catalogue.avertissements(["clairière"]))
 
 
 def test_un_angle_mort_des_bots_est_rappele_avant_tout_chiffre() -> None:
@@ -67,6 +69,9 @@ def test_un_angle_mort_des_bots_est_rappele_avant_tout_chiffre() -> None:
     (veillee,) = catalogue.avertissements(["Veillée", "des", "Racines"])
     assert veillee.startswith("Angle mort des bots : ") and "sanctuaire" in veillee
     assert catalogue.avertissements(["coeur"])[0].startswith("Angle mort des bots")
+    assert catalogue.avertissements(["cœurs"])[0].startswith("Angle mort des bots")
+    assert catalogue.avertissements(["sanctuaires"])[0].startswith("Angle mort des bots")
+    assert catalogue.avertissements(["clairière"])[0].startswith("Angle mort des bots")
 
 
 def test_le_catalogue_n_existe_qu_une_fois() -> None:
@@ -90,6 +95,23 @@ def test_six_verbes_un_seul_point_d_entree() -> None:
         assert ancienne in commandes, ancienne
     args = parser.parse_args(["approfondir", "mon-tir", "--", "comparer", "--variante", "forbid_infiltrer=true"])
     assert args.nom == "mon-tir" and args.reste[-3:] == ["comparer", "--variante", "forbid_infiltrer=true"]
+
+
+def test_explorer_accepte_les_alias_francais_de_comparer(tmp_path: Path) -> None:
+    sortie_en = tmp_path / "en.json"
+    sortie_fr = tmp_path / "fr.json"
+    assert labo_main(["explorer", "infiltration", "--bot", "B3", "--pairs", "2", "--seed", "100000", "--difficulty", "NORMAL", "--json", "--sortie", str(sortie_en)]) == 0
+    assert labo_main(["explorer", "infiltration", "--bots", "B3_ATTENTIF", "--paires", "2", "--graine", "100000", "--difficulte", "NORMAL", "--json", "--sortie", str(sortie_fr)]) == 0
+    assert json.loads(sortie_en.read_text(encoding="utf-8"))["replay"] == json.loads(sortie_fr.read_text(encoding="utf-8"))["replay"]
+
+
+def test_consulter_detail_absent_propose_la_commande(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    fichier = tmp_path / "vide.json"
+    fichier.write_text(json.dumps({"schema": "labo-v1", "cellules": []}), encoding="utf-8")
+    assert labo_main(["consulter", "--detail", str(fichier), "--hors-ligne", "chance"]) == 0
+    sortie = capsys.readouterr().out
+    assert "Aucun chiffre pour « chance »" in sortie
+    assert "Pour le mesurer : labo.py chance" in sortie
 
 
 def test_un_constat_long_est_ramene_a_vingt_lignes() -> None:

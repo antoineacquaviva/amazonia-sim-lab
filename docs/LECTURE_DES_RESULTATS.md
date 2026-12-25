@@ -442,8 +442,8 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `n_games_present` | nombre | Parties où la tuile est sur la table |
 | `open_rate_pct` | % | Part des parties où son chantier est ouvert |
 | `built_same_turn_pct`, `built_later_pct`, `abandoned_never_built_pct` | % | Parmi les chantiers ouverts : bâtis le tour même, plus tard, jamais |
-| `mean_invest_pawns` | nombre | Pions posés sur le chantier |
-| `mean_active_turns` | nombre | Tours passés active, une fois bâtie |
+| `mean_invest_pawns` | pions | Pions posés sur le chantier |
+| `mean_active_turns` | tours | Tours passés active, une fois bâtie |
 | `demount_rate_pct` | % | Part des tuiles bâties qui sont démontées |
 | `mean_activations_when_built` | par partie | Déclenchements, dans les parties où elle est bâtie |
 | `flexibility_probe` | groupe | Sonde de souplesse : changer de plan en 2e vague |

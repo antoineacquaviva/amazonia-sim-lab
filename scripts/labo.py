@@ -398,14 +398,14 @@ def build_parser() -> argparse.ArgumentParser:
     ):
         p_et = subs.add_parser(verbe, help=aide)
         p_et.add_argument("etude", choices=STUDY_NAMES, help="Nom de l'étude ciblée.")
-        p_et.add_argument("--circle", default=None, help="Cercle canonique (défaut : N4-MROH).")
-        p_et.add_argument("--difficulty", default=None, choices=("NORMAL", "DIFFICILE"))
-        p_et.add_argument("--bot", default=None, choices=STUDY_BOTS)
-        p_et.add_argument("--pairs", type=int, default=None, help="Nombre de paires (1 à 32, défaut : 4).")
-        p_et.add_argument("--seed", type=int, default=None, help="Graine de départ.")
-        p_et.add_argument("--tile", type=int, default=None, help="Numéro de tuile sans dièse.")
-        p_et.add_argument("--other-tile", type=int, default=None, help="Seconde tuile pour synergie.")
-        p_et.add_argument("--case", type=int, default=None, help="Détail d'une paire (à partir de 1).")
+        p_et.add_argument("--circle", "--cercle", dest="circle", default=None, help="Cercle canonique (défaut : N4-MROH).")
+        p_et.add_argument("--difficulty", "--difficulte", dest="difficulty", default=None, choices=("NORMAL", "DIFFICILE"))
+        p_et.add_argument("--bot", "--bots", dest="bot", default=None, choices=(*STUDY_BOTS, *STUDY_BOTS.values()))
+        p_et.add_argument("--pairs", "--paires", "--max-paires", dest="pairs", type=int, default=None, help="Nombre de paires (1 à 32, défaut : 4).")
+        p_et.add_argument("--seed", "--graine", dest="seed", type=int, default=None, help="Graine de départ.")
+        p_et.add_argument("--tile", "--tuile", dest="tile", type=str, default=None, help="Numéro de tuile (avec ou sans #).")
+        p_et.add_argument("--other-tile", "--autre-tuile", dest="other_tile", type=str, default=None, help="Seconde tuile pour synergie (avec ou sans #).")
+        p_et.add_argument("--case", "--cas", dest="case", type=int, default=None, help="Détail d'une paire (à partir de 1).")
         p_et.add_argument("--tables", type=Path, default=None, help="CSV anonyme des parties humaines.")
         p_et.add_argument("--json", action="store_true", help="Affiche la synthèse compacte en JSON.")
         p_et.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
@@ -687,16 +687,23 @@ def _render_study(report: dict[str, Any]) -> str:
 
 
 def _run_etude_or_rejouer(args: argparse.Namespace, *, replay: bool) -> int:
+    from campaigns.study import BOTS as STUDY_BOTS
     from campaigns.study import Study, fingerprint, run_study
 
     if replay:
         spec = Study.parse(args.token, fingerprint())
     else:
-        options = {
-            key: getattr(args, key)
-            for key in ("circle", "difficulty", "bot", "pairs", "seed", "tile", "other_tile")
-            if getattr(args, key) is not None
-        }
+        inverses = {long_nom: court for court, long_nom in STUDY_BOTS.items()}
+        options: dict[str, Any] = {}
+        for key in ("circle", "difficulty", "bot", "pairs", "seed", "tile", "other_tile"):
+            val = getattr(args, key)
+            if val is None:
+                continue
+            if key == "bot":
+                val = inverses.get(val, val)
+            elif key in ("tile", "other_tile"):
+                val = int(str(val).lstrip("#"))
+            options[key] = val
         spec = Study(args.etude, **options)
     report = run_study(spec, case=args.case, fresh=replay)
     if args.tables is not None:

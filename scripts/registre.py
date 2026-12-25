@@ -391,6 +391,94 @@ def importer_fichier(
     return 0
 
 
+def _commande_d_une_source(arbre: Path, source: str, resultat: dict[str, Any], depot: Path) -> list[str] | None:
+    """Retrouve la commande d'un calcul déjà versé, depuis son constat, sa demande de tir ou son schéma."""
+    txt = arbre / "resultats" / f"{source}.txt"
+    if txt.is_file():
+        lignes = txt.read_text(encoding="utf-8").splitlines()
+        if lignes and lignes[0].startswith("Tir : labo.py "):
+            return shlex.split(lignes[0][len("Tir : labo.py ") :])
+    if source.startswith("tir-"):
+        ref = f"{DISTANT}/tir/{source[4:]}"
+        demande = subprocess.run(["git", "show", f"{ref}:tirs/demande.json"], cwd=depot, capture_output=True, check=False)
+        if demande.returncode == 0:
+            return list(json.loads(demande.stdout.decode("utf-8"))["commande"])
+    if str(resultat.get("schema", "")).startswith("pre-tir") and resultat.get("taille"):
+        return ["pretir", "--taille", str(resultat["taille"])]
+    return None
+
+
+def _date_d_une_source(source: str, base: str, depot: Path) -> str:
+    """Retrouve la date d'un calcul : dernier commit de tir/*, sinon premier commit qui a versé le JSON."""
+    if source.startswith("tir-"):
+        ref = f"{DISTANT}/tir/{source[4:]}"
+        if _existe(ref, depot):
+            return _git("log", "-1", "--format=%cs", ref, cwd=depot)
+    historique = _git("log", "--reverse", "--format=%cs", base, "--", f"resultats/{source}.json", cwd=depot, check=False)
+    lignes = [ligne for ligne in historique.splitlines() if ligne.strip()]
+    return lignes[0] if lignes else time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def refaire(depot: Path = ROOT, *, distant: str = DISTANT, pousser: bool = True) -> int:
+    """Reconstruit toutes les fiches et SOMMAIRE.md à partir des fichiers complets de `resultats/` (A9)."""
+    _rapatrier(BRANCHE, depot, distant)
+    base = f"{distant}/{BRANCHE}"
+    if not _existe(base, depot):
+        raise ValueError(f"Branche {BRANCHE!r} introuvable sur {distant}")
+    subprocess.run(
+        ["git", "fetch", "--quiet", distant, f"+refs/heads/tir/*:refs/remotes/{distant}/tir/*"],
+        cwd=depot,
+        capture_output=True,
+        check=False,
+    )
+    with tempfile.TemporaryDirectory(prefix="registre-refaire-") as tmp:
+        arbre = Path(tmp) / "registre"
+        _git("worktree", "add", "--detach", str(arbre), base, cwd=depot)
+        try:
+            dossier_res = arbre / "resultats"
+            dossier_fiches = arbre / "fiches"
+            dossier_fiches.mkdir(parents=True, exist_ok=True)
+            json_files = sorted(dossier_res.glob("*.json")) if dossier_res.is_dir() else []
+            sources = {p.stem for p in json_files}
+            for existant in list(dossier_fiches.glob("*.jsonl")):
+                if existant.stem not in sources:
+                    existant.unlink()
+            toutes: list[dict[str, Any]] = []
+            for p_json in json_files:
+                source = p_json.stem
+                resultat = json.loads(p_json.read_text(encoding="utf-8"))
+                commande = _commande_d_une_source(arbre, source, resultat, depot)
+                date = _date_d_une_source(source, base, depot)
+                fiches = reg.construire_fiches(
+                    resultat,
+                    source=source,
+                    date=date,
+                    commande=commande,
+                    versions=versions_d_un_resultat(resultat, depot),
+                )
+                (dossier_fiches / f"{source}.jsonl").write_text(
+                    reg.ecrire_fiches(fiches), encoding="utf-8", newline="\n"
+                )
+                toutes += fiches
+            if not (arbre / "README.md").exists():
+                (arbre / "README.md").write_text(_LISEZ_MOI, encoding="utf-8", newline="\n")
+            sommaire = reg.rendre_sommaire(
+                toutes, reference_main(depot), date=time.strftime("%Y-%m-%d", time.gmtime())
+            )
+            (arbre / "SOMMAIRE.md").write_text(sommaire, encoding="utf-8", newline="\n")
+            _git("add", "-A", cwd=arbre)
+            if _git("status", "--porcelain", cwd=arbre):
+                _git(*_identite(), "commit", "--quiet", "-m", f"registre: refait depuis resultats/ ({len(json_files)} calculs)", cwd=arbre)
+                if not pousser:
+                    _git("update-ref", f"refs/remotes/{distant}/{BRANCHE}", "HEAD", cwd=arbre)
+                else:
+                    _git("push", "--quiet", distant, f"HEAD:refs/heads/{BRANCHE}", cwd=arbre)
+            print(f"Registre : {len(toutes)} fiche(s) refaites depuis {len(json_files)} fichier(s) complet(s).")
+            return 0
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", str(arbre)], cwd=depot, capture_output=True, check=False)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Registre des mesures (branche « registre »).")
     subs = parser.add_subparsers(dest="action", required=True)
@@ -403,9 +491,10 @@ def main(argv: list[str] | None = None) -> int:
     p_imp.add_argument("--date", default=None, help="Jour de la mesure, AAAA-MM-JJ (défaut : date du fichier).")
     p_imp.add_argument("--commande", default=None, help="Commande qui a produit le fichier, si on la connaît.")
     subs.add_parser("sommaire", help="Recalcule SOMMAIRE.md sur la branche du registre.")
+    subs.add_parser("refaire", help="Reconstruit fiches/ et SOMMAIRE.md depuis les fichiers complets de resultats/.")
     p_emp = subs.add_parser("empreintes", help="Les trois empreintes de l'arbre de travail.")
     p_emp.add_argument("instrument", nargs="?", default="comparer", choices=sorted(reg.INSTRUMENTS))
-    for p in (p_tir, p_imp, subs.choices["importer-tirs"], subs.choices["sommaire"]):
+    for p in (p_tir, p_imp, subs.choices["importer-tirs"], subs.choices["sommaire"], subs.choices["refaire"]):
         p.add_argument("--sans-pousser", action="store_true", help="Prépare le dépôt sans le pousser (essais).")
     args = parser.parse_args(argv)
     try:
@@ -420,6 +509,8 @@ def main(argv: list[str] | None = None) -> int:
             deposer({}, "registre: sommaire recalculé", pousser=not args.sans_pousser)
             print("Registre : sommaire recalculé.")
             return 0
+        if args.action == "refaire":
+            return refaire(pousser=not args.sans_pousser)
         for nom, valeur in reg.empreintes(ROOT, args.instrument).items():
             print(f"{nom} = {valeur}")
         return 0

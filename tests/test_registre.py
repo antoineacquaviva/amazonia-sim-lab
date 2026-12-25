@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -369,6 +370,76 @@ def test_consulter_dit_pourquoi_rejouer_et_montre_d_abord_ce_qui_a_le_moins_chan
     assert lignes[1].startswith("[à jour] ") and lignes[1].endswith("apres-correction/001")
     assert lignes[2].startswith("[à rejouer : outil modifié] ") and lignes[2].endswith("campagne/001")
     assert lignes[3].startswith("[à rejouer : bots modifiés, outil modifié] ") and lignes[3].endswith("avant-fusion/001")
+
+
+def test_deja_mesure_ignore_l_ordre_des_options_et_les_options_techniques() -> None:
+    from scripts.tir import normaliser_commande
+
+    fiches = _fiches(_comparaison())
+    autre_ordre = ["--max-paires", "768", "--graine", "20261223", "--variante", "forbid_infiltrer=true", "--workers", "8"]
+    assert reg.deja_mesure(fiches, ["comparer", *autre_ordre], _Reference(), normaliser=normaliser_commande) == fiches
+    assert reg.deja_mesure(fiches, ["comparer", "--variante", "forbid_infiltrer=true", "--joueurs", "3"], _Reference(), normaliser=normaliser_commande) == []
+
+
+def test_consulter_coeur_ne_remonte_pas_les_autres_compteurs_causes() -> None:
+    resultat = {
+        "schema": "causes-v1",
+        "bras": {
+            "B3_ATTENTIF / jeu de base": {
+                "debout": {"moyenne": 58.0, "ic95": [57.0, 59.0]},
+                "restes_souches": {"moyenne": 2.0, "ic95": [1.5, 2.5]},
+                "cr_coeur": {"moyenne": 13.0, "ic95": [12.0, 14.0]},
+            }
+        },
+        "plan": {"parties_par_bras": 64},
+        "tracabilite": {"commit": "abc1234", "python": "CPython 3.12"},
+    }
+    fiches = reg.construire_fiches(resultat, source="causes-test", date="2026-12-24", commande=None, versions=_versions())
+    trouvees = reg.chercher(fiches, ["cœur"])
+    assert len(trouvees) == 1 and "Coupe rase au cœur" in trouvees[0]["libelle"]
+    # Même sur d'anciennes fiches déjà archivées qui portent « cœur » sur tous les compteurs
+    anciennes = [dict(f, mots=[*(f.get("mots") or []), "cœur"]) for f in fiches]
+    assert len(reg.chercher(anciennes, ["cœur"])) == 1
+
+
+def test_un_registre_efface_puis_refait_redonne_les_memes_fiches(depots: tuple[Path, Path], tmp_path: Path) -> None:
+    premier, second = depots
+    aujourdhui = time.strftime("%Y-%m-%d")
+    tir_cmd = ["comparer", "--variante", "forbid_infiltrer=true"]
+    res_tir = _resultat_du_depot(premier)
+    fichiers_tir = depot_registre.preparer_source(
+        "tir-a",
+        res_tir,
+        date=aujourdhui,
+        commande=tir_cmd,
+        constat="Tir : labo.py comparer --variante forbid_infiltrer=true\n",
+        depot=premier,
+    )
+    fichiers_cmp = depot_registre.preparer_source(
+        "campagne-a",
+        _resultat_du_depot(premier, ecart=-0.5),
+        date=aujourdhui,
+        commande=None,
+        constat=None,
+        depot=premier,
+    )
+    depot_registre.deposer({**fichiers_tir, **fichiers_cmp}, "registre: initial", depot=premier)
+    attendues = depot_registre.lire_registre(second)
+    assert len(attendues) == 2
+
+    # Efface fiches/ et SOMMAIRE.md sur la branche registre, sans toucher resultats/
+    arbre = tmp_path / "effacer"
+    _git("worktree", "add", "--detach", str(arbre), "origin/registre", cwd=premier)
+    try:
+        _git("rm", "-rf", "--quiet", "fiches", "SOMMAIRE.md", cwd=arbre)
+        _git("commit", "--quiet", "-m", "effacer fiches", cwd=arbre)
+        _git("push", "--quiet", "origin", "HEAD:refs/heads/registre", cwd=arbre)
+    finally:
+        subprocess.run(["git", "worktree", "remove", "--force", str(arbre)], cwd=premier, capture_output=True, check=False)
+
+    assert depot_registre.lire_registre(second) == []
+    assert depot_registre.refaire(premier) == 0
+    assert depot_registre.lire_registre(second) == attendues
 
 
 def test_une_comparaison_restreinte_a_des_tables_le_dit_dans_son_libelle() -> None:

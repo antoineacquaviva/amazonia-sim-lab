@@ -115,13 +115,23 @@ def angles_morts(page: Path = PAGE_ANGLES_MORTS) -> list[tuple[tuple[str, ...], 
     ]
 
 
+def _singulier(mot: str) -> str:
+    return mot[:-1] if len(mot) >= 5 and mot.endswith("s") else mot
+
+
+def _mot_entier(mot: str, texte: str) -> bool:
+    fin = "s?" if len(mot) >= 4 and not mot.endswith("s") else ""
+    return re.search(rf"(?<!\w){re.escape(mot)}{fin}(?!\w)", texte) is not None
+
+
 def _touche(mots_de_la_ligne: tuple[str, ...], demande: list[str]) -> bool:
     """Vrai si la demande parle de ce sujet : un de ses mots y figure, ou l'inverse."""
     phrase = sans_accents(" ".join(demande))
-    cles = [sans_accents(m) for m in demande if len(m) >= 4]
+    cles = [_singulier(m) for m in re.findall(r"\w+", phrase) if len(m) >= 4]
     for mot in mots_de_la_ligne:
         norme = sans_accents(mot)
-        if norme in phrase or any(cle in norme.split() for cle in cles):
+        mots_norme = [_singulier(w) for w in re.findall(r"\w+", norme)]
+        if _mot_entier(norme, phrase) or any(cle in mots_norme for cle in cles):
             return True
     return False
 
