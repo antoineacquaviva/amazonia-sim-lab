@@ -1,0 +1,201 @@
+Tir : labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette clairiere
+# Pré-tir « clairiere », taille full
+
+Commit fc7bbfe, code 5f8547ce852f7adc, PyPy 3.11.17, 4 processus, 3320.2 s de jeu.
+
+Chaque fiche est le constat d'une mesure du labo. Les écarts sont en arbres au score officiel, avec leur intervalle à 95 %. Mode d'emploi et limites de chaque mesure : `docs/METHODE_LABO.md`.
+
+## Banc commun aux branches
+
+Durée : 793.5 s.
+
+```text
+Banc commun « fc7bbfe », taille complet
+Parties témoins : moteur 0 différente(s) sur 591 (même jeu) ; bots 0 différente(s) sur 58
+niveau | score officiel en arbres [IC95] | % de forêt | fins anticipées % | tuiles bâties | parties/s/cœur
+B0_UNIFORME | 17.97 [17.35 ; 18.58] | 33.3 | 0.8 | 0.62 | 153.06
+B1_DEBUTANT | 20.34 [19.69 ; 20.99] | 37.6 | 0.0 | 0.0 | 76.82
+B2_FAMILIAL | 21.97 [21.25 ; 22.69] | 40.8 | 1.0 | 1.23 | 32.68
+B3_ATTENTIF | 35.77 [34.85 ; 36.70] | 66.7 | 23.6 | 7.34 | 18.34
+B4_EXPERT | 35.76 [34.74 ; 36.77] | 66.7 | 42.6 | 5.11 | 3.01
+B5_QUASI_OPTIMAL | 35.69 [34.68 ; 36.71] | 66.5 | 40.4 | 4.88 | 1.88
+Épreuve de la première pose : 892 cas sur 800 positions, suite jouée par B3_ATTENTIF
+  regret de B0_UNIFORME : entre +0.18 [+0.15 ; +0.22] et +0.36 arbre par pose (plancher et plafond)
+  regret de B3_ATTENTIF : entre +0.16 [+0.12 ; +0.19] et +0.34 arbre par pose (plancher et plafond)
+  regret de B4_EXPERT : entre +0.10 [+0.07 ; +0.13] et +0.28 arbre par pose (plancher et plafond)
+  cas retenus : 892 sur 2687 sièges à étudier (3 joueurs 247 sur 343, 4 joueurs 282 sur 640, 5 joueurs 208 sur 732, 6 joueurs 155 sur 972)
+Traçabilité : commit fc7bbfe, code 34ede3216886c8c1, PyPy 3.11.17, 793.5 s
+```
+
+## État des lieux des 30 tuiles
+
+Durée : 1372.3 s.
+
+```text
+Valeur = jeu normal - même jeu avec le pouvoir de la tuile éteint, en arbres (384 paires visées par tuile)
+tuile | bot | bâtie % | tour | déclench. | parties changées % | valeur [IC95] | diagnostic
+#01 Le Caïman noir | B3_ATTENTIF | 44.0 | 4.7 | 0.33 | 31.0 | +0.06 [-0.0 ; +0.1] | SANS_EFFET_NET
+#02 Le Jaguar | B3_ATTENTIF | 99.0 | 2.0 | 1.2 | 99.0 | +0.61 [+0.2 ; +1.0] | POUVOIR_UTILE
+#03 L'Atèle | B3_ATTENTIF | 30.5 | 4.8 | 0.38 | 22.7 | -0.05 [-0.1 ; +0.0] | SANS_EFFET_NET
+#04 La Harpie féroce | B3_ATTENTIF | 94.8 | 2.4 | 2.33 | 94.8 | +1.78 [+1.3 ; +2.2] | POUVOIR_UTILE
+#05 Le Toucan toco | B3_ATTENTIF | 28.4 | 5.0 | 0.37 | 18.2 | +0.06 [-0.0 ; +0.1] | SANS_EFFET_NET
+#06 L'Iguane vert | B3_ATTENTIF | 97.7 | 2.6 | 5.05 | 97.7 | +0.86 [+0.5 ; +1.2] | POUVOIR_UTILE
+#07 Le Tapir | B3_ATTENTIF | 91.7 | 3.2 | 0.0 | 88.3 | -0.45 [-0.7 ; -0.2] | SANS_EFFET_NET
+#08 Le Boto | B3_ATTENTIF | 87.2 | 3.4 | 0.78 | 87.0 | +0.68 [+0.4 ; +1.0] | POUVOIR_UTILE
+#09 L'Anaconda vert | B3_ATTENTIF | 90.6 | 3.6 | 0.95 | 90.4 | +0.11 [-0.2 ; +0.4] | SANS_EFFET_NET
+#10 La Matamata | B3_ATTENTIF | 86.5 | 3.7 | 0.94 | 85.9 | +0.01 [-0.2 ; +0.2] | SANS_EFFET_NET
+#11 L'Ara rouge | B3_ATTENTIF | 85.9 | 4.3 | 2.39 | 82.6 | +0.04 [-0.1 ; +0.2] | SANS_EFFET_NET
+#12 L'Ibijau | B3_ATTENTIF | 77.9 | 4.4 | 1.36 | 75.8 | -0.13 [-0.3 ; +0.1] | SANS_EFFET_NET
+#13 Le Tamanoir | B3_ATTENTIF | 52.3 | 5.4 | 2.38 | 49.7 | +0.10 [-0.0 ; +0.2] | SANS_EFFET_NET
+#14 Le Téju | B3_ATTENTIF | 53.6 | 5.2 | 2.15 | 50.5 | -0.07 [-0.2 ; +0.0] | SANS_EFFET_NET
+#15 Le Colibri | B3_ATTENTIF | 36.5 | 5.5 | 0.96 | 33.6 | -0.18 [-0.3 ; -0.1] | SANS_EFFET_NET
+#16 La Termitière-Cathédrale | B3_ATTENTIF | 100.0 | 1.0 | 0.95 | 99.7 | -1.14 [-1.6 ; -0.7] | POUVOIR_NUISIBLE
+#17 Le Bivouac des Légionnaires | B3_ATTENTIF | 100.0 | 1.2 | 1.75 | 100.0 | +1.28 [+0.8 ; +1.7] | POUVOIR_UTILE
+#18 Le Guêpier des Hautes Cimes | B3_ATTENTIF | 99.7 | 1.4 | 0.47 | 99.7 | -0.31 [-0.7 ; +0.1] | SANS_EFFET_NET
+#19 La Ruche des Mélipones | B3_ATTENTIF | 99.2 | 1.9 | 0.11 | 98.2 | -0.62 [-1.0 ; -0.2] | POUVOIR_NUISIBLE
+#20 Les Jardins des Coupe-Feuilles | B3_ATTENTIF | 95.8 | 1.9 | 1.27 | 94.5 | +0.72 [+0.3 ; +1.1] | POUVOIR_UTILE
+#21 Le Rêve de la Guerrière | B3_ATTENTIF | 100.0 | 1.0 | 1.9 | 100.0 | +0.65 [+0.1 ; +1.2] | POUVOIR_UTILE
+#22 Le Rêve de l'Activiste | B3_ATTENTIF | 99.2 | 1.5 | 2.97 | 99.0 | +1.51 [+1.1 ; +1.9] | POUVOIR_UTILE
+#23 Le Rêve de la Cheffe | B3_ATTENTIF | 96.6 | 2.1 | 2.43 | 93.2 | +1.98 [+1.6 ; +2.4] | POUVOIR_UTILE
+#24 Le Rêve du Chamane | B3_ATTENTIF | 98.4 | 2.5 | 0.3 | 96.4 | +0.16 [-0.1 ; +0.5] | SANS_EFFET_NET
+#25 Le Rêve de la Petite Fille | B3_ATTENTIF | 94.8 | 2.8 | 0.97 | 94.5 | +0.82 [+0.5 ; +1.1] | POUVOIR_UTILE
+#26 L'Esprit aux Pas Inversés | B3_ATTENTIF | 71.4 | 4.2 | 1.16 | 69.3 | -0.15 [-0.3 ; -0.0] | SANS_EFFET_NET
+#27 La Mère des Eaux Noires | B3_ATTENTIF | 71.9 | 4.3 | 0.59 | 67.7 | +0.13 [-0.1 ; +0.3] | SANS_EFFET_NET
+#28 Le Siffleur des Brumes | B3_ATTENTIF | 64.8 | 4.2 | 1.17 | 53.6 | +0.05 [-0.1 ; +0.2] | SANS_EFFET_NET
+#29 L'Aïeule d'Écorce | B3_ATTENTIF | 83.6 | 3.9 | 1.0 | 83.6 | +0.31 [+0.1 ; +0.5] | SANS_EFFET_NET
+#30 Le Tisseur de Lucioles | B3_ATTENTIF | 51.8 | 4.7 | 1.98 | 51.0 | +0.04 [-0.1 ; +0.2] | SANS_EFFET_NET
+#01 Le Caïman noir | B4_EXPERT | 74.5 | 3.6 | 0.5 | 80.7 | -0.41 [-0.7 ; -0.1] | SANS_EFFET_NET
+#02 Le Jaguar | B4_EXPERT | 60.4 | 3.8 | 0.05 | 62.8 | -0.10 [-0.3 ; +0.1] | SANS_EFFET_NET
+#03 L'Atèle | B4_EXPERT | 55.7 | 3.6 | 0.39 | 62.0 | +0.18 [-0.1 ; +0.5] | SANS_EFFET_NET
+#04 La Harpie féroce | B4_EXPERT | 35.2 | 4.4 | 0.46 | 39.6 | +0.27 [+0.1 ; +0.5] | SANS_EFFET_NET
+#05 Le Toucan toco | B4_EXPERT | 50.8 | 4.1 | 0.18 | 55.7 | -0.22 [-0.5 ; +0.1] | SANS_EFFET_NET
+#06 L'Iguane vert | B4_EXPERT | 53.1 | 3.0 | 1.39 | 61.2 | +0.09 [-0.2 ; +0.4] | SANS_EFFET_NET
+#07 Le Tapir | B4_EXPERT | 52.9 | 4.2 | 0.0 | 60.7 | -0.28 [-0.5 ; -0.1] | SANS_EFFET_NET
+#08 Le Boto | B4_EXPERT | 28.6 | 4.3 | 0.05 | 34.4 | -0.15 [-0.4 ; +0.1] | SANS_EFFET_NET
+#09 L'Anaconda vert | B4_EXPERT | 39.3 | 3.9 | 0.64 | 52.6 | +0.10 [-0.2 ; +0.3] | SANS_EFFET_NET
+#10 La Matamata | B4_EXPERT | 35.7 | 4.2 | 0.31 | 41.1 | +0.08 [-0.1 ; +0.3] | SANS_EFFET_NET
+#11 L'Ara rouge | B4_EXPERT | 52.1 | 4.4 | 0.46 | 53.9 | -0.16 [-0.4 ; +0.1] | SANS_EFFET_NET
+#12 L'Ibijau | B4_EXPERT | 21.6 | 4.3 | 0.43 | 28.9 | -0.11 [-0.3 ; +0.1] | RAREMENT_BATIE
+#13 Le Tamanoir | B4_EXPERT | 10.2 | 4.9 | 0.62 | 16.7 | +0.02 [-0.0 ; +0.1] | RAREMENT_BATIE
+#14 Le Téju | B4_EXPERT | 18.2 | 4.8 | 0.8 | 28.1 | -0.04 [-0.2 ; +0.1] | RAREMENT_BATIE
+#15 Le Colibri | B4_EXPERT | 9.4 | 4.7 | 0.56 | 14.8 | +0.03 [-0.1 ; +0.1] | RAREMENT_BATIE
+#16 La Termitière-Cathédrale | B4_EXPERT | 90.4 | 1.9 | 0.24 | 92.2 | -0.21 [-0.8 ; +0.3] | SANS_EFFET_NET
+#17 Le Bivouac des Légionnaires | B4_EXPERT | 95.3 | 1.9 | 0.24 | 95.1 | +0.15 [-0.4 ; +0.7] | SANS_EFFET_NET
+#18 Le Guêpier des Hautes Cimes | B4_EXPERT | 92.2 | 2.1 | 0.07 | 88.8 | -0.19 [-0.8 ; +0.4] | SANS_EFFET_NET
+#19 La Ruche des Mélipones | B4_EXPERT | 80.7 | 2.9 | 0.03 | 84.9 | -1.00 [-1.5 ; -0.5] | POUVOIR_NUISIBLE
+#20 Les Jardins des Coupe-Feuilles | B4_EXPERT | 78.6 | 2.8 | 0.4 | 81.0 | +0.05 [-0.4 ; +0.5] | SANS_EFFET_NET
+#21 Le Rêve de la Guerrière | B4_EXPERT | 97.4 | 1.2 | 1.79 | 97.1 | +2.35 [+1.7 ; +3.0] | POUVOIR_UTILE
+#22 Le Rêve de l'Activiste | B4_EXPERT | 93.5 | 1.4 | 2.73 | 95.6 | +1.52 [+0.9 ; +2.1] | POUVOIR_UTILE
+#23 Le Rêve de la Cheffe | B4_EXPERT | 85.9 | 1.9 | 2.38 | 89.3 | +2.26 [+1.7 ; +2.8] | POUVOIR_UTILE
+#24 Le Rêve du Chamane | B4_EXPERT | 73.2 | 3.2 | 0.35 | 77.9 | +0.16 [-0.2 ; +0.6] | SANS_EFFET_NET
+#25 Le Rêve de la Petite Fille | B4_EXPERT | 93.8 | 2.6 | 0.94 | 95.6 | +1.04 [+0.5 ; +1.5] | POUVOIR_UTILE
+#26 L'Esprit aux Pas Inversés | B4_EXPERT | 57.6 | 1.9 | 1.34 | 59.9 | +0.54 [+0.1 ; +1.0] | SANS_EFFET_NET
+#27 La Mère des Eaux Noires | B4_EXPERT | 70.3 | 1.8 | 0.57 | 74.5 | +1.46 [+1.0 ; +1.9] | POUVOIR_UTILE
+#28 Le Siffleur des Brumes | B4_EXPERT | 69.0 | 2.0 | 1.07 | 72.1 | +1.50 [+1.0 ; +2.0] | POUVOIR_UTILE
+#29 L'Aïeule d'Écorce | B4_EXPERT | 89.3 | 2.7 | 1.0 | 91.1 | +0.74 [+0.3 ; +1.1] | POUVOIR_UTILE
+#30 Le Tisseur de Lucioles | B4_EXPERT | 31.2 | 3.7 | 2.62 | 44.5 | +0.45 [+0.1 ; +0.8] | SANS_EFFET_NET
+Bilan B3_ATTENTIF : POUVOIR_NUISIBLE 2, POUVOIR_UTILE 10, SANS_EFFET_NET 18
+Bilan B4_EXPERT : POUVOIR_NUISIBLE 1, POUVOIR_UTILE 7, RAREMENT_BATIE 4, SANS_EFFET_NET 18
+Traçabilité : commit fc7bbfe, PyPy 3.11.17, 46080 parties, 1372.3 s
+```
+
+## Apport de chaque Peuple
+
+Durée : 465.2 s.
+
+```text
+Apport de chaque Peuple : 384 blocs (une table, un tirage, toutes les équipes mixtes B3_ATTENTIF / B1_DEBUTANT)
+Jeu : v1.0-rc5 par défaut
+Équipe toute forte : 65.9 % de forêt ; toute neutre : 37.9 % ; gain à partager : +13.89 [+13.15 ; +14.63] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +7.76 [+7.34 ; +8.17] | 2.33 | +4.43 [+4.08 ; +4.78] | +2.04 [+1.44 ; +2.64] | 6.82
+Reptiles | +3.33 [+3.05 ; +3.61] | 1.03 | +0.09 [-0.16 ; +0.34] | +0.43 [+0.09 ; +0.78] | 7.44
+Insectes | +2.55 [+2.26 ; +2.85] | 0.87 | -0.40 [-0.64 ; -0.15] | +0.37 [-0.26 ; +1.00] | 5.23
+Entites | +1.96 [+1.71 ; +2.20] | 0.64 | -1.08 [-1.31 ; -0.86] | +0.32 [+0.03 ; +0.60] | 6.74
+Oiseaux | +1.83 [+1.58 ; +2.07] | 0.61 | -1.18 [-1.41 ; -0.95] | +0.39 [-0.01 ; +0.78] | 5.11
+Mammiferes | +1.11 [+0.88 ; +1.34] | 0.38 | -1.84 [-2.05 ; -1.63] | +0.19 [-0.28 ; +0.67] | 6.42
+Bien jouer à deux, moins la somme des deux : entre voisins +0.46 [+0.32 ; +0.60] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins +0.37 [+0.23 ; +0.52], entre éloignés +0.22 [+0.09 ; +0.35] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit fc7bbfe, PyPy 3.11.17, 13248 parties, 62.1 s
+
+Apport de chaque Peuple : 384 blocs (une table, un tirage, toutes les équipes mixtes B3_ATTENTIF / B2_FAMILIAL)
+Jeu : v1.0-rc5 par défaut
+Équipe toute forte : 65.9 % de forêt ; toute neutre : 39.9 % ; gain à partager : +12.85 [+12.12 ; +13.58] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +4.53 [+4.10 ; +4.96] | 1.52 | +1.54 [+1.18 ; +1.91] | +2.04 [+1.44 ; +2.64] | 6.82
+Reptiles | +3.27 [+2.99 ; +3.55] | 1.1 | +0.29 [+0.04 ; +0.54] | +0.43 [+0.09 ; +0.78] | 7.44
+Insectes | +2.74 [+2.45 ; +3.03] | 0.99 | -0.02 [-0.26 ; +0.22] | +0.37 [-0.26 ; +1.00] | 5.23
+Entites | +2.59 [+2.28 ; +2.89] | 0.92 | -0.24 [-0.50 ; +0.02] | +0.32 [+0.03 ; +0.60] | 6.74
+Oiseaux | +2.13 [+1.86 ; +2.41] | 0.75 | -0.70 [-0.94 ; -0.47] | +0.39 [-0.01 ; +0.78] | 5.11
+Mammiferes | +1.88 [+1.58 ; +2.18] | 0.69 | -0.86 [-1.12 ; -0.60] | +0.19 [-0.28 ; +0.67] | 6.42
+Bien jouer à deux, moins la somme des deux : entre voisins -1.05 [-1.21 ; -0.90] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins -0.97 [-1.13 ; -0.82], entre éloignés -0.87 [-1.02 ; -0.73] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit fc7bbfe, PyPy 3.11.17, 13248 parties, 84.7 s
+
+Apport de chaque Peuple : 384 blocs (une table, un tirage, toutes les équipes mixtes B3_ATTENTIF / B0_UNIFORME)
+Jeu : v1.0-rc5 par défaut
+Équipe toute forte : 65.9 % de forêt ; toute neutre : 33.0 % ; gain à partager : +16.29 [+15.53 ; +17.05] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +7.04 [+6.66 ; +7.43] | 1.83 | +3.20 [+2.88 ; +3.52] | +2.04 [+1.44 ; +2.64] | 6.82
+Reptiles | +4.17 [+3.89 ; +4.45] | 1.11 | +0.41 [+0.17 ; +0.66] | +0.43 [+0.09 ; +0.78] | 7.44
+Oiseaux | +2.81 [+2.53 ; +3.09] | 0.78 | -0.80 [-1.06 ; -0.55] | +0.39 [-0.01 ; +0.78] | 5.11
+Mammiferes | +2.73 [+2.44 ; +3.02] | 0.78 | -0.78 [-1.01 ; -0.54] | +0.19 [-0.28 ; +0.67] | 6.42
+Insectes | +2.65 [+2.36 ; +2.94] | 0.77 | -0.81 [-1.06 ; -0.57] | +0.37 [-0.26 ; +1.00] | 5.23
+Entites | +2.32 [+2.07 ; +2.57] | 0.66 | -1.22 [-1.45 ; -0.99] | +0.32 [+0.03 ; +0.60] | 6.74
+Bien jouer à deux, moins la somme des deux : entre voisins -0.49 [-0.64 ; -0.33] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins -0.49 [-0.64 ; -0.33], entre éloignés -0.48 [-0.62 ; -0.33] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit fc7bbfe, PyPy 3.11.17, 13248 parties, 62.8 s
+
+Apport de chaque Peuple : 192 blocs (une table, un tirage, toutes les équipes mixtes B4_EXPERT / B1_DEBUTANT)
+Jeu : v1.0-rc5 par défaut
+Équipe toute forte : 67.4 % de forêt ; toute neutre : 38.5 % ; gain à partager : +14.34 [+13.23 ; +15.45] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +6.89 [+6.31 ; +7.48] | 2.03 | +3.50 [+3.03 ; +3.97] | +4.78 [+3.66 ; +5.90] | 6.55
+Reptiles | +4.17 [+3.69 ; +4.65] | 1.28 | +0.92 [+0.49 ; +1.34] | +0.34 [-0.24 ; +0.92] | 7.6
+Entites | +2.86 [+2.46 ; +3.27] | 0.88 | -0.41 [-0.76 ; -0.05] | +2.31 [+1.39 ; +3.23] | 7.67
+Insectes | +2.09 [+1.72 ; +2.46] | 0.69 | -0.94 [-1.29 ; -0.59] | -0.66 [-1.75 ; +0.42] | 5.27
+Mammiferes | +1.58 [+1.17 ; +1.98] | 0.51 | -1.53 [-1.91 ; -1.16] | -0.10 [-0.64 ; +0.43] | 7.2
+Oiseaux | +1.51 [+1.11 ; +1.91] | 0.49 | -1.54 [-1.87 ; -1.21] | +0.06 [-0.40 ; +0.52] | 4.77
+Bien jouer à deux, moins la somme des deux : entre voisins +0.55 [+0.33 ; +0.78] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins +0.43 [+0.20 ; +0.67], entre éloignés +0.42 [+0.20 ; +0.63] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit fc7bbfe, PyPy 3.11.17, 6624 parties, 255.5 s
+```
+
+## Épreuve de la première pose
+
+Durée : 689.2 s.
+
+```text
+Épreuve de la première pose. Avantage = arbres gagnés en posant sur la tuile plutôt que sur la meilleure autre pose (positions de B3_ATTENTIF, suite jouée par B3_ATTENTIF, 16 mondes par cas)
+tuile | cas | avantage, du plancher au plafond [IC95 du plafond] | parmi les meilleures poses % | choisie % par bot | verdict
+#02 Le Jaguar | 63 | de -0.41 à -0.25 [-0.41 ; -0.09] | 27.0 | B0_UNIFORME 20.6, B3_ATTENTIF 77.8, B4_EXPERT 3.2 | PARTAGE
+#04 La Harpie féroce | 117 | de -0.31 à -0.14 [-0.24 ; -0.04] | 31.6 | B0_UNIFORME 15.4, B3_ATTENTIF 37.6, B4_EXPERT 7.7 | PARTAGE
+#06 L'Iguane vert | 86 | de -0.07 à +0.11 [-0.01 ; +0.23] | 50.0 | B0_UNIFORME 15.1, B3_ATTENTIF 45.3, B4_EXPERT 15.1 | PARTAGE
+#07 Le Tapir | 2 | de -0.34 à -0.34 [-1.53 ; +0.85] | 0.0 | B0_UNIFORME 0.0, B3_ATTENTIF 0.0, B4_EXPERT 0.0 | TROP_PEU_DE_CAS
+#08 Le Boto | 38 | de -0.11 à +0.09 [-0.04 ; +0.22] | 31.6 | B0_UNIFORME 7.9, B3_ATTENTIF 73.7, B4_EXPERT 5.3 | PARTAGE
+#09 L'Anaconda vert | 20 | de -0.78 à -0.57 [-0.94 ; -0.19] | 15.0 | B0_UNIFORME 10.0, B3_ATTENTIF 40.0, B4_EXPERT 10.0 | RAREMENT_LA_MEILLEURE_POSE
+#10 La Matamata | 31 | de -0.02 à +0.15 [-0.11 ; +0.42] | 45.2 | B0_UNIFORME 9.7, B3_ATTENTIF 51.6, B4_EXPERT 6.5 | PARTAGE
+#11 L'Ara rouge | 33 | de -0.19 à +0.06 [-0.15 ; +0.28] | 30.3 | B0_UNIFORME 6.1, B3_ATTENTIF 18.2, B4_EXPERT 18.2 | PARTAGE
+#12 L'Ibijau | 42 | de -0.21 à +0.01 [-0.20 ; +0.22] | 54.8 | B0_UNIFORME 23.8, B3_ATTENTIF 28.6, B4_EXPERT 9.5 | PARTAGE
+#13 Le Tamanoir | 26 | de -0.25 à -0.13 [-0.27 ; +0.01] | 19.2 | B0_UNIFORME 19.2, B3_ATTENTIF 57.7, B4_EXPERT 7.7 | PARTAGE
+#14 Le Téju | 19 | de -0.14 à -0.09 [-0.20 ; +0.03] | 31.6 | B0_UNIFORME 21.1, B3_ATTENTIF 52.6, B4_EXPERT 5.3 | PARTAGE
+#15 Le Colibri | 9 | de -0.13 à +0.00 [-0.33 ; +0.33] | 44.4 | B0_UNIFORME 33.3, B3_ATTENTIF 44.4, B4_EXPERT 0.0 | TROP_PEU_DE_CAS
+#16 La Termitière-Cathédrale | 144 | de -0.37 à -0.16 [-0.24 ; -0.07] | 20.8 | B0_UNIFORME 16.0, B3_ATTENTIF 0.0, B4_EXPERT 0.0 | RAREMENT_LA_MEILLEURE_POSE
+#17 Le Bivouac des Légionnaires | 3 | de -0.17 à +0.02 [-0.30 ; +0.34] | 0.0 | B0_UNIFORME 0.0, B3_ATTENTIF 0.0, B4_EXPERT 0.0 | TROP_PEU_DE_CAS
+#18 Le Guêpier des Hautes Cimes | 2 | de -0.91 à -0.91 [-1.30 ; -0.51] | 0.0 | B0_UNIFORME 0.0, B3_ATTENTIF 0.0, B4_EXPERT 0.0 | TROP_PEU_DE_CAS
+#20 Les Jardins des Coupe-Feuilles | 5 | de -0.28 à -0.15 [-0.49 ; +0.19] | 0.0 | B0_UNIFORME 20.0, B3_ATTENTIF 0.0, B4_EXPERT 0.0 | TROP_PEU_DE_CAS
+#21 Le Rêve de la Guerrière | 131 | de -0.36 à -0.12 [-0.24 ; +0.00] | 33.6 | B0_UNIFORME 12.2, B3_ATTENTIF 77.1, B4_EXPERT 46.6 | PARTAGE
+#22 Le Rêve de l'Activiste | 173 | de -0.23 à -0.08 [-0.16 ; +0.01] | 42.2 | B0_UNIFORME 18.5, B3_ATTENTIF 72.3, B4_EXPERT 49.1 | PARTAGE
+#23 Le Rêve de la Cheffe | 162 | de -0.40 à -0.20 [-0.29 ; -0.10] | 25.3 | B0_UNIFORME 15.4, B3_ATTENTIF 63.0, B4_EXPERT 44.4 | PARTAGE
+#24 Le Rêve du Chamane | 131 | de -0.23 à -0.01 [-0.13 ; +0.12] | 41.2 | B0_UNIFORME 17.6, B3_ATTENTIF 36.6, B4_EXPERT 26.7 | PARTAGE
+#25 Le Rêve de la Petite Fille | 206 | de -0.21 à -0.07 [-0.16 ; +0.01] | 41.7 | B0_UNIFORME 18.9, B3_ATTENTIF 40.8, B4_EXPERT 34.5 | PARTAGE
+#26 L'Esprit aux Pas Inversés | 125 | de -0.25 à -0.10 [-0.17 ; -0.01] | 29.6 | B0_UNIFORME 14.4, B3_ATTENTIF 37.6, B4_EXPERT 24.8 | PARTAGE
+#27 La Mère des Eaux Noires | 103 | de -0.17 à -0.04 [-0.14 ; +0.07] | 41.7 | B0_UNIFORME 12.6, B3_ATTENTIF 38.8, B4_EXPERT 20.4 | PARTAGE
+#28 Le Siffleur des Brumes | 78 | de -0.31 à -0.16 [-0.28 ; -0.04] | 30.8 | B0_UNIFORME 14.1, B3_ATTENTIF 9.0, B4_EXPERT 17.9 | PARTAGE
+#29 L'Aïeule d'Écorce | 86 | de -0.19 à -0.02 [-0.13 ; +0.09] | 40.7 | B0_UNIFORME 9.3, B3_ATTENTIF 27.9, B4_EXPERT 26.7 | PARTAGE
+#30 Le Tisseur de Lucioles | 8 | de -0.30 à -0.27 [-0.66 ; +0.11] | 50.0 | B0_UNIFORME 25.0, B3_ATTENTIF 50.0, B4_EXPERT 12.5 | TROP_PEU_DE_CAS
+Regret de B0_UNIFORME : entre +0.12 [+0.09 ; +0.15] et +0.32 arbre par pose (plancher et plafond), sur 887 cas
+Regret de B3_ATTENTIF : entre +0.10 [+0.07 ; +0.13] et +0.30 arbre par pose (plancher et plafond), sur 887 cas
+Regret de B4_EXPERT : entre +0.09 [+0.06 ; +0.12] et +0.29 arbre par pose (plancher et plafond), sur 887 cas
+Cas retenus : 887 sur 2854 sièges à étudier (3 joueurs 271 sur 381, 4 joueurs 258 sur 573, 5 joueurs 201 sur 812, 6 joueurs 157 sur 1088) ; les vues rares sont écartées
+Traçabilité : commit fc7bbfe, PyPy 3.11.17, 800 positions sur 800, 887 cas, 689.2 s
+```
+
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas rien sur le plaisir ni la clarté · Rejeu : labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette clairiere --workers 4 (commit fc7bbfe)
+Machine : PyPy 3.11.17, 4 cœurs, 3320 s, code 0
