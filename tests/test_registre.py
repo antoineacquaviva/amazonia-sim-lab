@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -403,12 +404,13 @@ def test_consulter_coeur_ne_remonte_pas_les_autres_compteurs_causes() -> None:
 
 def test_un_registre_efface_puis_refait_redonne_les_memes_fiches(depots: tuple[Path, Path], tmp_path: Path) -> None:
     premier, second = depots
+    aujourdhui = time.strftime("%Y-%m-%d")
     tir_cmd = ["comparer", "--variante", "forbid_infiltrer=true"]
     res_tir = _resultat_du_depot(premier)
     fichiers_tir = depot_registre.preparer_source(
         "tir-a",
         res_tir,
-        date="2026-12-24",
+        date=aujourdhui,
         commande=tir_cmd,
         constat="Tir : labo.py comparer --variante forbid_infiltrer=true\n",
         depot=premier,
@@ -416,7 +418,7 @@ def test_un_registre_efface_puis_refait_redonne_les_memes_fiches(depots: tuple[P
     fichiers_cmp = depot_registre.preparer_source(
         "campagne-a",
         _resultat_du_depot(premier, ecart=-0.5),
-        date="2026-12-24",
+        date=aujourdhui,
         commande=None,
         constat=None,
         depot=premier,
@@ -438,3 +440,28 @@ def test_un_registre_efface_puis_refait_redonne_les_memes_fiches(depots: tuple[P
     assert depot_registre.lire_registre(second) == []
     assert depot_registre.refaire(premier) == 0
     assert depot_registre.lire_registre(second) == attendues
+
+
+def test_une_comparaison_restreinte_a_des_tables_le_dit_dans_son_libelle() -> None:
+    constat = {
+        "schema": "labo-v1",
+        "reference": {"jeu": "par défaut"},
+        "variante": {"clairiere": True},
+        "tables": {"avec": [], "sans": ["#07", "#16"]},
+        "cellules": [
+            {
+                "bot": "B3_ATTENTIF",
+                "objectif": "EQUILIBRE",
+                "n_paires": 96,
+                "verdict": "NEGLIGEABLE",
+                "score_officiel_arbres": {"ecart": 0.1, "ic95": [-0.1, 0.3], "reference": 33.0},
+                "fins_par_voie_pct": {"eveil": {"reference": 0.0, "variante": 1.0}},
+            }
+        ],
+    }
+    (m,) = [x for x in reg._de_comparaison(constat) if x is not None]
+    assert "(tables sans #07" in m["libelle"] and "#16" in m["libelle"]
+    assert m["extra"]["fins_par_voie_pct"] == {"eveil": {"reference": 0.0, "variante": 1.0}}
+    del constat["tables"]
+    (m,) = [x for x in reg._de_comparaison(constat) if x is not None]
+    assert "tables" not in m["libelle"]

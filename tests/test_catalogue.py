@@ -54,8 +54,9 @@ def test_ce_que_le_simulateur_ne_sait_pas_mesurer_est_dit_avec_sa_raison() -> No
         (avertissement,) = catalogue.avertissements([mot])
         assert avertissement.startswith("Non mesurable : "), mot
     assert catalogue.avertissements(["passe", "de", "confirmation", "agréable"])[0].startswith("Non mesurable")
-    for mot in ("Tambour", "clairière", "plonger", "prolonger", "allonger", "éclaircie"):
+    for mot in ("Tambour", "plonger", "prolonger", "allonger", "éclaircie"):
         assert catalogue.avertissements([mot]) == [], mot
+    assert not any(a.startswith("Non mesurable") for a in catalogue.avertissements(["clairière"]))
 
 
 def test_un_angle_mort_des_bots_est_rappele_avant_tout_chiffre() -> None:
@@ -70,6 +71,7 @@ def test_un_angle_mort_des_bots_est_rappele_avant_tout_chiffre() -> None:
     assert catalogue.avertissements(["coeur"])[0].startswith("Angle mort des bots")
     assert catalogue.avertissements(["cœurs"])[0].startswith("Angle mort des bots")
     assert catalogue.avertissements(["sanctuaires"])[0].startswith("Angle mort des bots")
+    assert catalogue.avertissements(["clairière"])[0].startswith("Angle mort des bots")
 
 
 def test_le_catalogue_n_existe_qu_une_fois() -> None:

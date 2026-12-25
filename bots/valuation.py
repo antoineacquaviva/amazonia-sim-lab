@@ -5,11 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from bots.veille import lire_la_veillee
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.regles import check_triomphe_outcome, compute_final_scoring
 from engine.state import (
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    GameResult,
     GameState,
     ParcelState,
 )
@@ -80,8 +82,15 @@ def evaluate_state(
     objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
     weights: ValueWeights = DEFAULT_WEIGHTS,
     target_ratio: float = 0.65,
+    *,
+    compter_la_fin: bool = True,
 ) -> float:
-    """Évalue un état moteur en équivalent-arbres sans aucune règle spécifique de tuile."""
+    """Évalue un état moteur en équivalent-arbres sans aucune règle spécifique de tuile.
+
+    `compter_la_fin=False` (règle de la Clairière seulement) : juge la position comme si la partie
+    continuait, même si le Bilan de ce tour vient de prononcer une fin anticipée. C'est ce que font
+    déjà, dans le jeu de base, les simulations qui vont jusqu'au bout de l'Accalmie.
+    """
     cfg = state.config
     final_res = compute_final_scoring(state)
     total_p = float(cfg.total_initial_palets)
@@ -90,13 +99,36 @@ def evaluate_state(
     )
 
     triomphe_now: str | None = None
-    if not cfg.disable_triomphe and post_combat and state.triomphe_snapshot is None:
-        triomphe_now = check_triomphe_outcome(state)
+    arret: GameResult | None = None
+    if not cfg.disable_triomphe and post_combat:
+        if cfg.clairiere:
+            # Clairière aux Racines : le Bilan a lieu dans l'Assaut. Une fin qu'il vient de
+            # prononcer dans la simulation y a laissé son décompte, Dernier Enracinement compris.
+            # Elle se compte dans les mêmes cas que dans le jeu de base, ni plus ni moins :
+            # - pas une fin antérieure, déjà acquise quand le bot réfléchit ;
+            # - pas une simulation qui a dépassé la fin de l'Accalmie (dans le jeu de base, le
+            #   Bilan y est passé et la position se juge alors comme une position ordinaire).
+            snap = state.triomphe_snapshot
+            cur = state.concertation_cursor
+            accalmie_passee = state.etape == "5B_MENAGE" or (
+                cur is not None and cur.phase in ("5A_DONE", "5B_BUILD_GOV")
+            )
+            if (
+                compter_la_fin
+                and snap is not None
+                and snap.tour_fin == state.tour
+                and state.fin_prononcee_ici()
+                and not accalmie_passee
+            ):
+                arret, triomphe_now = snap, snap.outcome
+        elif state.triomphe_snapshot is None:
+            triomphe_now = check_triomphe_outcome(state)
+    score_d_arret = float(final_res.score_final if arret is None else arret.score_final)
 
     # Fin de Tour 7 après combat : valeur exacte de fin de partie (ressources futures = 0)
     if state.tour >= 7 and post_combat:
         if triomphe_now is not None and objective != ObjectiveMode.CONSERVATION_PURE:
-            base_trees = float(final_res.score_final)
+            base_trees = score_d_arret
             if objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE:
                 return base_trees + weights.triomphe_bonus_base * 3.0
             if objective == ObjectiveMode.SEUIL:
@@ -123,7 +155,7 @@ def evaluate_state(
     }
 
     if triomphe_now is not None and objective != ObjectiveMode.CONSERVATION_PURE:
-        base_trees = float(final_res.score_final)
+        base_trees = score_d_arret
         if objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE:
             return base_trees + weights.triomphe_bonus_base * 3.0 + 8.0 * rem_f
         if objective == ObjectiveMode.SEUIL:
@@ -293,9 +325,11 @@ def evaluate_state(
     )
 
     if tri_mult > 0.0 and clock_open:
-        quorum = cfg.n_players // 2 + 1
+        # La règle en vigueur dit qui veille d'office et comment se compte la marge de l'Éveil
+        veillee = lire_la_veillee(cfg, [state.tiles[tid] for tid in cfg.active_tiles])
+        quorum = veillee.joueurs_a_reunir()
         nb_veilleurs = len(veilleurs_seats)
-        nb_distinct_veilleurs = len(set(veilleurs_seats))
+        nb_distinct_veilleurs = len(veillee.hors_d_office(veilleurs_seats))
 
         # Éveil : sanctuaires disponibles (cartouche non épuisée) + Veilleurs vs quorum & Percées
         frac_sanc = min(1.0, float(sanctuaires_dispo) / float(quorum))
@@ -304,7 +338,7 @@ def evaluate_state(
             frac_dist = min(1.0, float(nb_distinct_veilleurs) / float(quorum))
             val += tri_mult * weights.triomphe_progress_family * (0.45 * frac_sanc + 0.55 * frac_dist * frac_dist)
             if nb_distinct_veilleurs >= quorum:
-                marge_eveil = nb_veilleurs - total_percees
+                marge_eveil = veillee.marge(nb_veilleurs) - total_percees
                 if marge_eveil > 0:
                     val += tri_mult * (2.6 + 0.6 * float(marge_eveil))
                 else:

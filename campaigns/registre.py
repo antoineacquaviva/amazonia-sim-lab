@@ -75,6 +75,11 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "dotation_pieges_poses": "Pièges posés au départ Reptiles",
     "dotation_anneaux_poses": "Anneaux posés au départ Entités",
     "dotation_insectes_poses": "Insectes posés au départ",
+    "clairiere": "Clairière aux Racines Veillée Éveil de la Forêt Bilan Dernier Enracinement",
+    "clairiere_cases_sombres_min": "Clairière ouverte à partir de cases sombres",
+    "eveil_marge_veilleurs": "Éveil marge comptée en Veilleurs Clairière pure",
+    "tapir_clairiere": "nouveau Tapir Mammifères veillent",
+    "termitiere_clairiere": "nouvelle Termitière-Cathédrale s'enracine à deux Insectes",
 }
 
 
@@ -279,6 +284,14 @@ def _de_comparaison(r: dict[str, Any]) -> Iterator[Mesure | None]:
     question = str(r.get("question") or "").strip()
     libelle = f"{question} — {quoi}" if question and question != quoi else quoi
     mots = _mots_d_un_jeu(_jeu_modifie(ref), _jeu_modifie(var))
+    tables = r.get("tables") or {}
+    if tables:
+        # Une mesure restreinte à certaines tables n'est pas la même mesure : son libellé le dit
+        avec = [_tuile(str(t)) for t in tables.get("avec") or []]
+        sans = [_tuile(str(t)) for t in tables.get("sans") or []]
+        morceaux = [f"{mot} {', '.join(ids)}" for mot, ids in (("avec", avec), ("sans", sans)) if ids]
+        libelle += f" (tables {' ; '.join(morceaux)})"
+        mots += avec + sans
     for i, c in enumerate(r.get("cellules") or []):
         objectif = c.get("objectif")
         suffixe = "" if objectif in (None, "EQUILIBRE") else f" (objectif {objectif})"
@@ -293,7 +306,11 @@ def _de_comparaison(r: dict[str, Any]) -> Iterator[Mesure | None]:
             mots=mots,
             taille={"paires": c.get("n_paires")},
             verdict=c.get("verdict"),
-            extra={"reference": score.get("reference"), "tuile_batie_pct": c.get("tuiles_suivies_baties_pct")},
+            extra={
+                "reference": score.get("reference"),
+                "tuile_batie_pct": c.get("tuiles_suivies_baties_pct"),
+                "fins_par_voie_pct": c.get("fins_par_voie_pct"),
+            },
         )
 
 

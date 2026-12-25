@@ -48,6 +48,9 @@ from engine import (
     run_step5a_accalmie,
 )
 from engine.core import apply_accalmie_action
+from engine.state import (
+    JEU_RC5,  # ces tests portent sur le jeu v1.0-rc5, d'avant la Clairière
+)
 
 
 def _assert_immutable_recursive(val: Any, path: str = "root") -> None:
@@ -246,6 +249,7 @@ def test_s5_revisable_wave2_etancheite_symetrie_et_coordination() -> None:
 def test_s3_double_horizon_courbe_et_drapeaux_sondes_p2_p4_p6() -> None:
     # 1) potential_repousse_score_at_triomphe >= triomphe_snapshot.arbres_debout & courbe monotone
     cfg = GameConfig(
+        **JEU_RC5,
         peuples=("M", "R", "O"),
         difficulty="NORMAL",
         continue_after_triomphe=True,
@@ -279,7 +283,7 @@ def test_s3_double_horizon_courbe_et_drapeaux_sondes_p2_p4_p6() -> None:
     assert "mean_exhausted_sanctuaries_per_game" in dh
 
     # 2) Nouvelle règle canonique v1.0-rc5 : Veilleurs vs Percées (0 clause d'arbres par rayon)
-    st_p2 = GameState(GameConfig(peuples=("M", "R", "H"), difficulty="NORMAL"))
+    st_p2 = GameState(GameConfig(**JEU_RC5, peuples=("M", "R", "H"), difficulty="NORMAL"))
     st_p2.tiles["#01"].status = STATUS_EN_REPOUSSE
     st_p2.tiles["#02"].status = STATUS_EN_REPOUSSE
     st_p2.tiles["#01"].occupants = [0]
@@ -292,7 +296,7 @@ def test_s3_double_horizon_courbe_et_drapeaux_sondes_p2_p4_p6() -> None:
     assert check_triomphe_outcome(st_p2) is None
 
     # 3) Drapeau P4 : forbid_infiltrer
-    st_p4 = GameState(GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL", forbid_infiltrer=True))
+    st_p4 = GameState(GameConfig(**JEU_RC5, peuples=("M", "R", "O"), difficulty="NORMAL", forbid_infiltrer=True))
     st_p4.rayons[0].parcel(2).defenseurs = [0]
     st_p4.hands[0] = 1
     leg_p4 = list_accalmie_actions(st_p4, 0)
@@ -301,6 +305,7 @@ def test_s3_double_horizon_courbe_et_drapeaux_sondes_p2_p4_p6() -> None:
     # 4) Drapeau P6 : undifferentiated_machines_probe (Bulldozer couche les arbres en souches)
     st_p6 = GameState(
         GameConfig(
+            **JEU_RC5,
             peuples=("M", "R", "O"),
             difficulty="NORMAL",
             undifferentiated_machines_probe=True,

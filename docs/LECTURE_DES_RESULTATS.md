@@ -73,6 +73,7 @@ uv run python scripts/labo.py consulter --detail data/digests/digest_v1_0_rc5_pr
 | `libelle`, `titre`, `nom`, `etiquette` | texte | Nom en clair |
 | `taille` | texte | Taille d'un banc ou d'un pré-tir |
 | `fins_anticipees_pct` | % | Part des parties finies avant le Tour 7 ; dans une comparaison, la référence et l'écart en points de % |
+| `fins_par_voie_pct` | étiquettes, % | Part des parties finies par chaque voie (Éveil, Sommeil, les deux à la fois), dans la référence puis dans la variante |
 | `parties_changees_pct` | % | Part des paires dont le résultat diffère entre les deux bras |
 | `tuiles_baties` | par partie | Tuiles bâties |
 
@@ -83,6 +84,7 @@ uv run python scripts/labo.py consulter --detail data/digests/digest_v1_0_rc5_pr
 | `seuil_arbres` | arbres | Plus petit écart qui compte |
 | `precision_visee_arbres` | arbres | Demi-largeur d'intervalle visée |
 | `tables_eligibles` | nombre | Tables (cercle de Peuples) où la mesure est possible |
+| `tables` | étiquettes | Restriction demandée : tuiles qui doivent siéger (`avec`) ou ne pas siéger (`sans`) aux tables de la mesure |
 | `cellules` | liste | Une cellule par bot et par objectif |
 | `famille_bot` | texte | `heuristique` (B3) ou `recherche` (B4, B5) |
 | `objectif` | texte | Valeur donnée à une fin anticipée par le bot : équilibre, conservation, priorité |

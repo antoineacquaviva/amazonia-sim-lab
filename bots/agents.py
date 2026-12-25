@@ -13,6 +13,7 @@ from bots.valuation import (
     ValueWeights,
     evaluate_state,
 )
+from bots.veille import lire_la_veillee
 from engine.assises import (
     PEUPLE_HUMAINS,
     UNIVERSAL_RANK,
@@ -275,7 +276,7 @@ def compute_wave2_confirm_assignments(
             assigned[s_open] = None
 
     # Veillée des Racines (v1.0-rc5) : vérifier le quorum de joueurs distincts en passe 1 de V2
-    quorum = obs.config.n_players // 2 + 1
+    veillee = lire_la_veillee(obs.config, obs.tiles)
     w1_vigil_seats: set[int] = {
         occ_s
         for to_v in obs.tiles
@@ -314,8 +315,24 @@ def compute_wave2_confirm_assignments(
             )
             vigil_winners.append((tid_v, ordered_v[0]))
             vigil_losers.extend(ordered_v[1:])
+        if veillee.places_communes:
+            # Places communes : une seule file dans l'ordre universel, un pion par joueur
+            file_v = sorted(
+                {s for sieges in by_vigil_tid.values() for s in sieges if s not in w1_vigil_seats},
+                key=lambda s: UNIVERSAL_RANK[peuples[s]],
+            )
+            libres_v = sorted(
+                to_l.tile_id
+                for to_l in obs.tiles
+                if to_l.status == STATUS_EN_REPOUSSE
+                and not to_l.repousse_epuisee
+                and to_l.free_places >= 1
+                and CATALOG_30_TILES[to_l.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            )
+            vigil_winners = list(zip(libres_v, file_v, strict=False))
+            vigil_losers = file_v[len(libres_v) :]
         distinct_after = w1_vigil_seats | {sw for _, sw in vigil_winners}
-        if len(distinct_after) < quorum:
+        if not veillee.formee_avec(distinct_after):
             for _tid_v, sw in vigil_winners:
                 if sw not in locked_set:
                     assigned[sw] = None
@@ -980,7 +997,7 @@ class HeuristicParameterizedAgent:
                         elif obs.config.build_wave2_only:
                             score += 4.5
                 if self.sprint_mode and not obs.config.disable_triomphe:
-                    quorum_sp = obs.config.n_players // 2 + 1
+                    quorum_sp = lire_la_veillee(obs.config, obs.tiles).joueurs_a_reunir()
                     sanc_sp = sum(
                         1
                         for tv in obs.tiles
@@ -1034,7 +1051,10 @@ class HeuristicParameterizedAgent:
                 or self.objective == ObjectiveMode.CONSERVATION_PURE
             ):
                 return -70.0
-            quorum = obs.config.n_players // 2 + 1
+            veillee = lire_la_veillee(obs.config, obs.tiles)
+            if obs.observer_seat in veillee.d_office:
+                return -65.0  # il veille déjà d'office : son pion sert mieux ailleurs
+            quorum = veillee.joueurs_a_reunir()
             total_sanc = sum(
                 1
                 for tv in obs.tiles
@@ -1059,7 +1079,9 @@ class HeuristicParameterizedAgent:
                 for s_i, h_i in enumerate(obs.hands)
                 if s_i != obs.observer_seat and h_i >= 1 and s_i not in w1_vigil_seats
             }
-            max_distinct = len(w1_vigil_seats | {obs.observer_seat} | avail_other_seats)
+            max_distinct = len(
+                veillee.hors_d_office(w1_vigil_seats | {obs.observer_seat} | avail_other_seats)
+            )
             if max_distinct < quorum:
                 return -65.0
             if has_tent:
@@ -1091,10 +1113,10 @@ class HeuristicParameterizedAgent:
                 max_veilleurs = min(total_sanc, max_distinct)
                 if wave == 1 and not self.sprint_mode:
                     score = -35.0
-                elif max_veilleurs <= percees_att and not self.sprint_mode:
+                elif veillee.marge(max_veilleurs) <= percees_att and not self.sprint_mode:
                     score = -40.0
                 else:
-                    margin_v = max_veilleurs - percees_att
+                    margin_v = veillee.marge(max_veilleurs) - percees_att
                     base_v = 26.0 + 8.0 * float(max(0, margin_v))
                     if self.sprint_mode or self.objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE:
                         base_v += 28.0
@@ -1622,6 +1644,8 @@ class HeuristicParameterizedAgent:
                     not obs.config.disable_triomphe
                     and not obs.post_triomphe
                     and self.objective != ObjectiveMode.CONSERVATION_PURE
+                    # Clairière aux Racines : le Bilan a déjà eu lieu, enraciner ne finit pas la partie
+                    and not obs.config.clairiere
                     and check_triomphe_outcome(sim) is not None
                 )
                 if triggers_tri:
@@ -1630,7 +1654,7 @@ class HeuristicParameterizedAgent:
                     # En Tour 7, seul le gain réel de conversion compte (evaluate_state exact)
                     pass
                 elif self.sprint_mode and not obs.config.disable_triomphe:
-                    quorum_sp = obs.config.n_players // 2 + 1
+                    quorum_sp = lire_la_veillee(obs.config, obs.tiles).joueurs_a_reunir()
                     sanc_sp = sum(
                         1
                         for tv in obs.tiles

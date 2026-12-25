@@ -5,8 +5,10 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from dataclasses import replace as dataclass_replace
+from functools import lru_cache
 from types import MappingProxyType
-from typing import Any
+from typing import Any, TypedDict
 
 from engine.assises import (
     DIFFICULTIES,
@@ -170,6 +172,15 @@ class GameConfig:
     dotation_pieges_poses: int = 1
     dotation_anneaux_poses: int = 1
     dotation_insectes_poses: int = 1
+    # « La Clairière aux Racines », adoptée par l'auteur le 24 déc. 2026 (le jeu v1.0-rc5 : `JEU_RC5`)
+    clairiere: bool = True
+    # Témoin : nombre de cases Tactique sombres exigé pour veiller et pour le Bilan (0 = dès le Tour 1)
+    clairiere_cases_sombres_min: int = 0
+    # Témoin : marge de l'Éveil comptée en pions Veilleurs, et non en Gardiens et Nids Enracinés
+    eveil_marge_veilleurs: bool = False
+    # Nouveaux pouvoirs de deux tuiles, adoptés avec la Clairière
+    tapir_clairiere: bool = True
+    termitiere_clairiere: bool = True
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -203,6 +214,17 @@ class GameConfig:
         if not (3 <= len(norm) <= 6) or len(set(norm)) != len(norm):
             raise ValueError(
                 f"Attendu 3 à 6 Peuples distincts, reçu {self.peuples!r}"
+            )
+        if not self.clairiere and (
+            self.clairiere_cases_sombres_min
+            or self.eveil_marge_veilleurs
+            or self.tapir_clairiere
+            or self.termitiere_clairiere
+        ):
+            raise ValueError("Ces options complètent la règle de la Clairière : clairiere=true d'abord")
+        if not (0 <= self.clairiere_cases_sombres_min <= 5):
+            raise ValueError(
+                f"clairiere_cases_sombres_min invalide : {self.clairiere_cases_sombres_min!r}"
             )
         if self.difficulty not in DIFFICULTIES:
             raise ValueError(
@@ -845,6 +867,7 @@ class PlayerObservation:
     own_wave2_playable: bool
     public_history: tuple[str, ...]
     post_triomphe: bool = False
+    veillee_au_bilan: bool = False  # Clairière : verdict public du Bilan de ce tour
     concertation_cursor: ConcertationCursor | None = None
     tentative_wave2: tuple[tuple[int, Any], ...] = ()
     own_extra_wave1_pawn: bool = False
@@ -861,11 +884,37 @@ class PlayerObservation:
         return self.tactics[col_1_6 - 1]
 
 
+# Le jeu v1.0-rc5, d'avant « La Clairière aux Racines » : il reste jouable, pour comparer.
+class OptionsDuJeuRc5(TypedDict):
+    clairiere: bool
+    tapir_clairiere: bool
+    termitiere_clairiere: bool
+
+
+JEU_RC5: OptionsDuJeuRc5 = {"clairiere": False, "tapir_clairiere": False, "termitiere_clairiere": False}
+
+
+@lru_cache(maxsize=256)
+def config_de_simulation(cfg: GameConfig) -> GameConfig:
+    """Configuration des états que les joueurs simulés se construisent pour réfléchir.
+
+    Avec la Clairière, une simulation se poursuit toujours après une fin anticipée, que la vraie
+    partie s'arrête là ou qu'une campagne la prolonge : un bot décide ainsi de la même façon
+    dans les deux cas. Dans le jeu v1.0-rc5, la configuration est rendue telle quelle.
+    """
+    if not cfg.clairiere or cfg.continue_after_triomphe:
+        return cfg
+    return dataclass_replace(cfg, continue_after_triomphe=True)
+
+
 class GameState:
     """État mutable complet du moteur v1.0-rc1 S1."""
 
     def __init__(self, config: GameConfig, *, _empty: bool = False) -> None:
         self.config = config
+        # La Clairière aux Racines : la Veillée était-elle formée au Bilan de ce tour ? C'est ce
+        # verdict, et non l'état du plateau au Ménage, qui range les Mini-Tuiles occupées.
+        self.veillee_au_bilan: bool = False
         if _empty:
             return
 
@@ -1041,6 +1090,8 @@ class GameState:
         if ts.status == STATUS_EN_REPOUSSE:
             if td.famille == FAMILLE_REVE or ts.repousse_epuisee:
                 return 0
+            if self.config.clairiere and not self.clairiere_ouverte():
+                return 0
             return max(0, 1 - len(ts.occupants))
         if ts.status == STATUS_A_CONSTRUIRE:
             cap = 2
@@ -1056,6 +1107,9 @@ class GameState:
                 return 0
             if ts.lent_mini_to_seat is not None:
                 return 0
+            if tile_id == "#07" and self.config.tapir_clairiere:
+                # Nouveau Tapir : effet continu, aucune place de Défenseur tant qu'il est Actif
+                return 0
             if tile_id == "#10" and ts.matamata_pos is not None:
                 return 0
             if tile_id == "#09" and ts.anaconda_captive_piece is not None:
@@ -1063,6 +1117,47 @@ class GameState:
             cap = 2
         used = len(ts.occupants) + (1 if ts.tambour else 0)
         return max(0, cap - used)
+
+    def clairiere_ouverte(self) -> bool:
+        """La Clairière accueille des Veilleurs tant qu'il reste une case Tactique claire (et, pour le
+        témoin, dès que assez de cases sont sombres)."""
+        sombres = sum(1 for c in self.col_sombre if c)
+        return sombres < len(self.col_sombre) and sombres >= self.config.clairiere_cases_sombres_min
+
+    def veilleurs(self) -> list[int]:
+        """Sièges des pions qui veillent, un par pion (sur une Mini-Tuile Enracinée)."""
+        return [
+            s
+            for tid in self.config.active_tiles
+            if self.tiles[tid].status == STATUS_EN_REPOUSSE
+            and CATALOG_30_TILES[tid].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            for s in self.tiles[tid].occupants
+        ]
+
+    def joueurs_qui_veillent(self) -> set[int]:
+        """Joueurs comptés dans la Veillée : ceux qui ont un Veilleur, et les Mammifères quand le
+        nouveau Tapir est Actif et qu'un vrai pion veille déjà."""
+        joueurs = set(self.veilleurs())
+        if joueurs and self.config.tapir_clairiere and self.is_tile_power_active("#07"):
+            mammiferes = self.config.seat_of(PEUPLE_MAMMIFERES)
+            if mammiferes is not None:
+                joueurs.add(mammiferes)
+        return joueurs
+
+    def veillee_formee(self) -> bool:
+        """Plus de la moitié des joueurs veillent."""
+        return len(self.joueurs_qui_veillent()) > self.config.n_players // 2
+
+    def fin_prononcee_ici(self) -> bool:
+        """Une fin anticipée a été prononcée dans cet état, ou dans l'état dont il est la copie.
+
+        Faux pour un état reconstruit depuis une observation d'après fin : il ne porte qu'un
+        rappel de la fin antérieure, sans son décompte.
+        """
+        return (
+            self.triomphe_snapshot is not None
+            and self.potential_repousse_score_at_triomphe is not None
+        )
 
     def is_tile_eligible_for_defender(self, tile_id: str) -> bool:
         return self.tile_free_places(tile_id) >= 1
@@ -1338,6 +1433,7 @@ class GameState:
                 wave2_rights=tuple(w2_avail) if etape == "2_POSE" else (),
                 public_history=history_tup,
                 post_triomphe=post_triomphe,
+                veillee_au_bilan=self.veillee_au_bilan,
                 concertation_cursor=cursor,
                 own_extra_wave1_pawn=any(
                     ts.lent_mini_to_seat == observer_seat and ts.lent_mini_in_hand
@@ -1375,6 +1471,7 @@ class GameState:
         st.seat_draws = [sd.clone() for sd in self.seat_draws]
         st.palets_retires = self.palets_retires
         st.result = self.result
+        st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
         st.potential_repousse_score_at_triomphe = (
             self.potential_repousse_score_at_triomphe
@@ -1425,6 +1522,7 @@ class GameState:
         st.seat_draws = [sd.clone() for sd in self.seat_draws]
         st.palets_retires = self.palets_retires
         st.result = self.result
+        st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
         st.potential_repousse_score_at_triomphe = (
             self.potential_repousse_score_at_triomphe

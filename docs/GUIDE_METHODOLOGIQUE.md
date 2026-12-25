@@ -53,7 +53,7 @@ Les questions que l’on sait poser, et la commande qui répond à chacune, sont
 ```bash
 uv run python scripts/labo.py catalogue            # toutes les questions
 uv run python scripts/labo.py catalogue tuile      # une question : commande, niveau, durée, unité, limites
-uv run python scripts/labo.py options              # les 22 réglages modifiables sans toucher au code
+uv run python scripts/labo.py options              # les réglages modifiables sans toucher au code
 ```
 
 Une question de plaisir, de clarté ou de frustration n’a pas de commande : `consulter` et `catalogue` le disent, avec la raison. Sur un angle mort des bots, ils le rappellent avant tout chiffre ([`docs/ANGLES_MORTS_DES_BOTS.md`](ANGLES_MORTS_DES_BOTS.md)).

@@ -66,3 +66,26 @@ Les règles pour recoder un bot sont dans le [guide méthodologique](GUIDE_METHO
 - **Idée :** le bot expert n'examinait que 8 options au plus et triait ses poses sur un seul tirage.
 - **Résultat :** au banc de la fusion, B4 −0,1 arbre (de −0,6 à +0,5), non établi ; B5 −1,1 (de −1,6 à −0,7).
 - **Décision :** écarté à la fusion : la version d'origine des bots à recherche est gardée.
+
+### 9. Tous les bots : lire la Veillée dans la règle en vigueur (24 déc. 2026)
+
+- **Idée :** pour jouer la règle à l'essai « La Clairière aux Racines », les deux familles ne comptent plus elles-mêmes les joueurs à réunir ni la marge de l'Éveil : elles le demandent au moteur (`bots/veille.py`). Aucun identifiant de carte, aucune information cachée, aucune convention nouvelle.
+- **Ce qui change sous la règle à l'essai :** un joueur qui veille d'office garde son pion ; la marge est celle des Gardiens et Nids Enracinés ; les volontaires en surnombre se retirent dans l'ordre universel ; enraciner pendant l'Accalmie ne finit plus la partie, puisque le Bilan a déjà eu lieu. Une fin anticipée simulée se juge avec le même barème que dans le jeu de base (`tests/test_bots_clairiere.py` le verrouille).
+- **Ligne de base :** sur le jeu de base, les 649 parties témoins sont identiques, les 58 parties « bots » comprises. Les bots y jouent donc comme avant : tout écart mesuré ensuite vient de la règle.
+- **Défaut trouvé en chemin, corrigé :** la première version jugeait une fin anticipée simulée comme une position ordinaire sous la règle à l'essai, alors que le jeu de base lui applique un barème. Le bot attentif n'évitait plus le Sommeil du Patron : 29,0 % de parties finies par cette voie au lieu de 23,6 %, sur 768 paires. Cet écart venait du bot et passait pour un effet de la règle. Indice qui l'a trahi : le bot qui ignore les fins anticipées ne montrait aucun écart. Depuis la correction, la part de Sommeil est la même sous les deux règles. Les 14 premiers tirs de la règle (commit `3aa80ab`) sont donc à écarter ; ils sont rejoués.
+- **Décision :** gardé pour mesurer la règle. Rien n'a été ajouté pour pousser les bots vers l'Éveil : chasser une fin anticipée coûte cher au jeu de base (bot « sprinteur » : −7,95 points de forêt). Leçon : après avoir adapté un bot à une règle, comparer d'abord la part de chaque fin anticipée sous les deux règles, objectif par objectif.
+
+### 10. Tous les bots : trois défauts trouvés par la contre-expertise (24 déc. 2026)
+
+- **Qui :** une autre IA a relu l'essai 9, comme le demande l'exigence D5. Verdict : « à corriger ». Les trois défauts ont été reproduits avant d'être corrigés.
+- **Défaut 1, la note d'une fin une fois l'Accalmie passée.** Dans le jeu de base, une simulation qui va au bout de l'Accalmie a passé le Bilan : elle juge la position comme une position ordinaire. Sous la règle à l'essai, elle gardait la note de l'arrêt. La même fin recevait donc deux notes selon la règle (74,86 et 61,20 dans le cas signalé). Sur les 1 536 paires du Cœur seul, le bot attentif finissait 389 parties par le Sommeil du Patron au lieu de 397.
+- **Défaut 2, la fin déjà acquise.** Quand une partie se prolonge après une fin officielle, l'état que le bot reconstruit porte un rappel de cette fin, daté du tour courant. Sous la règle à l'essai, la note le prenait pour une fin nouvelle et la récompensait à chaque tour. Aucun score officiel n'en dépend, mais le score projeté au Tour 7 en était faussé.
+- **Défaut 3, le partenaire simulé du bot expert** envisageait un second Veilleur pour un même joueur, ce que la règle interdit.
+- **Corrections :** `bots/valuation.py` et `bots/search.py`. Deux tests verrouillent les défauts 1 et 2 ; ils échouent sur l'ancien code. Jeu de base inchangé : les 649 parties témoins sont identiques.
+- **Mesures :** les 15 tirs `clairiere2-…` (commit `5bdee81`) sont à écarter ; ils sont rejoués sous `clairiere3-…`.
+- **Leçon :** comparer les deux règles dans chaque parcours de simulation, pas seulement à l'entrée de l'Accalmie ; et regarder ce que fait un bot après une fin officielle avant de lire un score « au Tour 7 ».
+
+### 11. Tous les bots : même décision que la partie s'arrête ou se prolonge (24 déc. 2026)
+
+- **Défaut :** sous la Clairière, un bot ne décidait pas tout à fait pareil selon que la vraie partie s'arrête à la fin anticipée ou qu'une campagne la prolonge jusqu'au Tour 7. Ses simulations s'arrêtaient au Bilan dans un cas, et passaient par l'Accalmie dans l'autre ; la note d'une fin n'était pas la même. Trouvé par le test qui compare le score d'une partie ordinaire à celui du labo.
+- **Correction :** un bot se construit toujours ses simulations comme si la partie se prolongeait (`config_de_simulation`). Les mesures, toutes jouées en parties prolongées, ne changent pas ; le jeu v1.0-rc5 non plus (649 parties témoins identiques).

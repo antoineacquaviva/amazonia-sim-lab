@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import Any
+
+from engine.assises import PEUPLE_MAMMIFERES
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.state import (
     OUTCOME_DECOMPTE_FINAL,
@@ -10,6 +14,7 @@ from engine.state import (
     OUTCOME_TRIOMPHE_SOMMEIL,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    GameConfig,
     GameResult,
     GameState,
     RayonState,
@@ -48,8 +53,40 @@ def compute_recul_dest(ray: RayonState, from_rang: int) -> int:
     return from_rang if nxt is None else nxt
 
 
+def sieges_veillant_d_office(config: GameConfig, tuiles: Iterable[Any]) -> frozenset[int]:
+    """Joueurs comptés parmi ceux qui veillent dès qu'un vrai pion veille (information publique).
+
+    Aujourd'hui : les Mammifères, tant que le nouveau Tapir est Actif. `tuiles` : états ou
+    observations de tuiles (il suffit de `tile_id` et `status`).
+    """
+    if not config.tapir_clairiere or config.is_tile_neutralized("#07"):
+        return frozenset()
+    seat = config.seat_of(PEUPLE_MAMMIFERES)
+    if seat is None or not any(t.tile_id == "#07" and t.status == STATUS_ACTIF for t in tuiles):
+        return frozenset()
+    return frozenset({seat})
+
+
+def marge_acquise_de_l_eveil(config: GameConfig, tuiles: Iterable[Any]) -> int | None:
+    """Clairière aux Racines : nombre de Gardiens et de Nids Enracinés, à comparer aux Percées.
+
+    None quand la marge de l'Éveil se compte en pions Veilleurs (jeu de base, témoin « Clairière pure »).
+    """
+    if not config.clairiere or config.eveil_marge_veilleurs:
+        return None
+    return sum(
+        1
+        for t in tuiles
+        if t.status == STATUS_EN_REPOUSSE
+        and CATALOG_30_TILES[t.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+    )
+
+
 def check_triomphe_outcome(state: GameState) -> str | None:
-    """Vérifie les deux fins anticipées en fin de 5.A (Tours 1 à 6) : Veillée & Sommeil."""
+    """Vérifie les deux fins anticipées des Tours 1 à 6 : Veillée (ou Éveil de la Forêt) & Sommeil.
+
+    Jeu v1.0-rc5 : en fin de 5.A, après l'Accalmie. Avec la Clairière : juste après l'Assaut.
+    """
     if state.config.disable_triomphe or all(state.col_sombre):
         return None
     cfg = state.config
@@ -63,7 +100,16 @@ def check_triomphe_outcome(state: GameState) -> str | None:
     ]
     nb_veilleurs = len(veilleurs_pawns)
     nb_joueurs_veilleurs = len(set(veilleurs_pawns))
-    eveil = (nb_joueurs_veilleurs > cfg.n_players // 2) and (nb_veilleurs > nb_percees)
+    if cfg.clairiere:
+        # La Clairière aux Racines : le Bilan n'a lieu que si la Clairière est ouverte ; l'Éveil demande
+        # la Veillée formée et plus de Gardiens et de Nids Enracinés (rangés compris) que de Percées.
+        if not state.clairiere_ouverte():
+            return None
+        g_rep, _r_rep, n_rep = state.count_rooted_by_family()
+        marge = nb_veilleurs if cfg.eveil_marge_veilleurs else g_rep + n_rep
+        eveil = state.veillee_formee() and marge > nb_percees
+    else:
+        eveil = (nb_joueurs_veilleurs > cfg.n_players // 2) and (nb_veilleurs > nb_percees)
 
     nb_reves_devant_nuit = sum(
         1

@@ -13,11 +13,14 @@ from campaigns import metrics_s4 as s4
 from campaigns import runner_s5 as s5
 from campaigns.comparisons import paired_effects
 from engine import ALL_197_CIRCLES, GameConfig, GameScenario, GameState, core
+from engine.state import (
+    JEU_RC5,  # ces tests portent sur le jeu v1.0-rc5, d'avant la Clairière
+)
 
 
 def _last_accalmie() -> GameState:
     circle = next(c for c in ALL_197_CIRCLES if c.key == "N5-MROEI")
-    st = GameState(GameConfig(peuples=circle.peuples))
+    st = GameState(GameConfig(**JEU_RC5, peuples=circle.peuples))
     ag = make_agent("B3_PRUDENT", bot_seed=81)
     scenario = GameScenario.generate(108)
     for turn in range(1, 8):
@@ -144,7 +147,7 @@ def test_weighted_totals_agree_with_breakdowns() -> None:
 @pytest.mark.parametrize("continue_game", [False, True])
 def test_cursor_records_official_victory_before_building(continue_game: bool) -> None:
     st = GameState(
-        GameConfig(peuples=("M", "R", "H"), continue_after_triomphe=continue_game)
+        GameConfig(**JEU_RC5, peuples=("M", "R", "H"), continue_after_triomphe=continue_game)
     )
     for seat, tid in enumerate(("#01", "#02")):
         st.tiles[tid].status = core.STATUS_EN_REPOUSSE

@@ -49,6 +49,9 @@ from engine import (
     run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
 )
+from engine.state import (
+    JEU_RC5,  # ces tests portent sur le jeu v1.0-rc5, d'avant la Clairière
+)
 
 
 class _ScriptedAgent(UniformRandomAgent):
@@ -652,7 +655,7 @@ def test_defi_05_etalons_mathematiques_sac_isole_et_couple() -> None:
 
 
 def test_defi_06_choix_sans_effet_tour_7() -> None:
-    cfg = GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL")
+    cfg = GameConfig(**JEU_RC5, peuples=("M", "R", "O"), difficulty="NORMAL")
     base = GameState(cfg)
     base.tour = 7
     base.col_sombre = [True] * 6
@@ -1123,7 +1126,7 @@ def test_defi_12_reproductibilite_deterministe_stricte() -> None:
 
 def test_additional_tiles_spot_checks() -> None:
     # #01 Caïman (R->M), #03 Atèle (M->O), #18 Guêpier (I->O) sur cercle (R, M, O, I, E, H)
-    st = GameState(GameConfig(peuples=("R", "M", "O", "I", "E", "H"), difficulty="NORMAL"))
+    st = GameState(GameConfig(**JEU_RC5, peuples=("R", "M", "O", "I", "E", "H"), difficulty="NORMAL"))
     st.tiles["#01"].status = STATUS_ACTIF
     st.tiles["#03"].status = STATUS_ACTIF
     st.tiles["#18"].status = STATUS_ACTIF
@@ -1151,7 +1154,7 @@ def test_additional_tiles_spot_checks() -> None:
     assert st.rayons[1].parcel(2).insectes == 0  # Sans #16 Termitière, Insectes rendus
 
     # #16 Termitière-Cathédrale (I->M) sur cercle (M, I, O)
-    st16 = GameState(GameConfig(peuples=("M", "I", "O"), difficulty="NORMAL"))
+    st16 = GameState(GameConfig(**JEU_RC5, peuples=("M", "I", "O"), difficulty="NORMAL"))
     st16.tiles["#16"].status = STATUS_ACTIF
     st16.tiles["#16"].nid_pos = (1, 1)
     st16.rayons[1].parcel(1).nid_id = "#16"
@@ -1168,7 +1171,7 @@ def test_additional_tiles_spot_checks() -> None:
     assert st16.rayons[0].parcel(3).insectes == 1  # #16 conserve 1 Insecte
 
     # #25 Petite Fille & #29 Aïeule d'Écorce au Décompte final
-    st_sc = GameState(GameConfig(peuples=("H", "E", "I"), difficulty="NORMAL"))
+    st_sc = GameState(GameConfig(**JEU_RC5, peuples=("H", "E", "I"), difficulty="NORMAL"))
     st_sc.tour = 7
     st_sc.col_sombre = [True] * 6
     st_sc.tiles["#25"].status = STATUS_EN_REPOUSSE
@@ -1188,7 +1191,7 @@ def test_additional_tiles_spot_checks() -> None:
     assert res_sc.symboles_excedentaires == 3
 
     # #02 Jaguar (M->R) & #08 Boto (M->E) en 4.A.1 et Enracinement libérant #09 Anaconda
-    st_jb = GameState(GameConfig(peuples=("M", "E", "H", "R"), difficulty="NORMAL"))
+    st_jb = GameState(GameConfig(**JEU_RC5, peuples=("M", "E", "H", "R"), difficulty="NORMAL"))
     st_jb.tiles["#02"].status = STATUS_ACTIF
     st_jb.tiles["#02"].in_bag = True
     st_jb.tiles["#02"].drawn_by_seat = 0
@@ -1207,7 +1210,7 @@ def test_additional_tiles_spot_checks() -> None:
     assert st_jb.reserve_anneaux == alt_before - 1
 
     # #09 Anaconda capture puis libération à l'Enracinement
-    st_an = GameState(GameConfig(peuples=("M", "R", "H"), difficulty="NORMAL"))
+    st_an = GameState(GameConfig(**JEU_RC5, peuples=("M", "R", "H"), difficulty="NORMAL"))
     st_an.tiles["#09"].status = STATUS_ACTIF
     st_an.tiles["#09"].occupants = [1]
     st_an.hands[1] -= 1

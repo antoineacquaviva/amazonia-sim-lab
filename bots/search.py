@@ -20,6 +20,7 @@ from bots.valuation import (
     ValueWeights,
     evaluate_state,
 )
+from bots.veille import lire_la_veillee
 from engine.assises import (
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
@@ -181,7 +182,7 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         enr_acts = [a for a in legal_actions if a[0] == "ENRACINER"]
         if not enr_acts:
             return ("PASSER",)
-        quorum = obs.config.n_players // 2 + 1
+        quorum = lire_la_veillee(obs.config, obs.tiles).joueurs_a_reunir()
         sanc_dispo = 0
         cur_syms = 0
         sym_g, sym_r, sym_n = obs.config.repousse_symbols
@@ -346,6 +347,16 @@ class SearchReferenceAgent:
     def _eval(self, state: GameState) -> float:
         return evaluate_state(state, self.objective, self.weights, self.target_ratio)
 
+    def _eval_apres_bilan(self, state: GameState) -> float:
+        """Valeur au bout d'un tour simulé : une fin anticipée déjà prononcée ne s'y recompte pas.
+
+        Dans le jeu de base, ces simulations passent le Bilan avant d'évaluer : leur valeur est
+        celle de la position. Sous la règle de la Clairière, on le demande explicitement.
+        """
+        return evaluate_state(
+            state, self.objective, self.weights, self.target_ratio, compter_la_fin=False
+        )
+
     def _fast_rollout_concertation_and_5a(self, sim: GameState) -> float:
         """Exécute 3 -> 4.A -> 4.B -> 5.A rapide sur un clone _fast_sim sans créer d'observations 5.A."""
         cfg = sim.config
@@ -378,7 +389,13 @@ class SearchReferenceAgent:
         # 5.A rapide fidèle à _RolloutPartnerPolicy (n'effectue que ENRACINER ou PASSER)
         sim.etape = "5A_ACCALMIE"
         sim.paravents_ouverts = True
-        quorum = cfg.n_players // 2 + 1
+        if cfg.clairiere and (sim.result is not None or all(sim.col_sombre)):
+            # Clairière aux Racines : le Bilan a eu lieu dans l'Assaut. Partie finie ou Tour 7 :
+            # le chantier s'arrête là, il n'y a pas d'Accalmie à simuler.
+            return self._eval_apres_bilan(sim)
+        quorum = lire_la_veillee(
+            cfg, [sim.tiles[tid_v] for tid_v in cfg.active_tiles]
+        ).joueurs_a_reunir()
         sanc_dispo = 0
         cur_syms = 0
         sym_g, sym_r, sym_n = cfg.repousse_symbols
@@ -447,7 +464,7 @@ class SearchReferenceAgent:
                         cur_syms += sym_n
                     break
         if finish_accalmie(sim) is not None:
-            return self._eval(sim)
+            return self._eval_apres_bilan(sim)
         if (
             cfg.build_end_of_turn
             and not all(sim.col_sombre)
@@ -458,7 +475,7 @@ class SearchReferenceAgent:
             )
         ):
             run_step5b_end_of_turn_constructions(sim, self._partner)
-        return self._eval(sim)
+        return self._eval_apres_bilan(sim)
 
     def _fast_partner_oiseaux_die(
         self,
@@ -755,7 +772,8 @@ class SearchReferenceAgent:
         # 2) Poses sur tuiles éligibles (exactement les règles de list_legal_wave_actions)
         own_set = set(cfg.own_frontier_tiles(seat)) if not use_full_w2 else set()
         n_other_w2 = sum(1 for s_i in range(n) if s_i != seat and sim.hands[s_i] >= 1)
-        quorum = n // 2 + 1
+        veillee_p = lire_la_veillee(cfg, [sim.tiles[tid_v] for tid_v in cfg.active_tiles])
+        quorum = veillee_p.joueurs_a_reunir()
         total_sanc = sum(
             1
             for tid_s in cfg.active_tiles
@@ -774,7 +792,7 @@ class SearchReferenceAgent:
         avail_other_v = {
             s_i for s_i in range(n) if s_i != seat and sim.hands[s_i] >= 1 and s_i not in w1_vigil_seats
         }
-        max_distinct_v = len(w1_vigil_seats | {seat} | avail_other_v)
+        max_distinct_v = len(veillee_p.hors_d_office(w1_vigil_seats | {seat} | avail_other_v))
         uncov_vis_v = sum(1 for sv, _rg, gp, _cr in ray_threats if sv > 0.0 and gp > 0)
         for tid in cfg.active_tiles:
             ts = sim.tiles[tid]
@@ -841,14 +859,18 @@ class SearchReferenceAgent:
                     or total_sanc < quorum
                     or max_distinct_v < quorum
                     or (seat in w1_vigil_seats and total_sanc <= quorum)
+                    or seat in veillee_p.d_office
+                    # Places communes : un seul Veilleur par joueur et par tour
+                    or (veillee_p.places_communes and seat in w1_vigil_seats)
                 ):
                     sc_t = -65.0
                 else:
                     max_veilleurs = min(total_sanc, max_distinct_v)
-                    if wave == 1 or max_veilleurs <= uncov_vis_v:
+                    marge_p = veillee_p.marge(max_veilleurs)
+                    if wave == 1 or marge_p <= uncov_vis_v:
                         sc_t = -35.0
                     else:
-                        sc_t = 32.0 + 8.0 * float(max(0, max_veilleurs - uncov_vis_v))
+                        sc_t = 32.0 + 8.0 * float(max(0, marge_p - uncov_vis_v))
                         if peuple_s == td.gouverneur:
                             sc_t += 3.0
                         elif peuple_s == td.voisin:
@@ -911,6 +933,7 @@ class SearchReferenceAgent:
         if (
             state_5a.triomphe_snapshot is None
             and self.objective != ObjectiveMode.CONSERVATION_PURE
+            and not state_5a.config.clairiere
             and check_triomphe_outcome(state_5a) is not None
         ):
             return self._eval(state_5a)
@@ -1246,7 +1269,8 @@ class SearchReferenceAgent:
         vigil_cands: list[tuple[float, tuple[Any, ...], Action]] = []
 
         cfg = obs.config
-        quorum = cfg.n_players // 2 + 1
+        veillee_o = lire_la_veillee(cfg, obs.tiles)
+        quorum = veillee_o.joueurs_a_reunir()
         total_sanc = sum(
             1
             for tv in obs.tiles
@@ -1267,7 +1291,9 @@ class SearchReferenceAgent:
             for s_i, h_i in enumerate(obs.hands)
             if s_i != obs.observer_seat and h_i >= 1 and s_i not in w1_vigil_seats
         }
-        max_distinct_v = len(w1_vigil_seats | {obs.observer_seat} | avail_other_v)
+        max_distinct_v = len(
+            veillee_o.hors_d_office(w1_vigil_seats | {obs.observer_seat} | avail_other_v)
+        )
         uncov_vis_v = sum(1 for sv, _rg, gp in ray_threats if sv > 0.0 and gp > 0)
 
         for act in pool_actions:
@@ -1353,6 +1379,7 @@ class SearchReferenceAgent:
                         or total_sanc < quorum
                         or max_distinct_v < quorum
                         or (obs.observer_seat in w1_vigil_seats and total_sanc <= quorum)
+                        or obs.observer_seat in veillee_o.d_office
                     ):
                         sc = -65.0
                     elif wave == 2 and obs.tentative_wave2:
@@ -1362,13 +1389,13 @@ class SearchReferenceAgent:
                             else -75.0
                         )
                     else:
-                        max_veilleurs = min(total_sanc, max_distinct_v)
+                        marge_o = veillee_o.marge(min(total_sanc, max_distinct_v))
                         if wave == 1 and self.objective != ObjectiveMode.TRIOMPHE_PRIORITAIRE:
                             sc = -35.0
-                        elif max_veilleurs <= uncov_vis_v and self.objective != ObjectiveMode.TRIOMPHE_PRIORITAIRE:
+                        elif marge_o <= uncov_vis_v and self.objective != ObjectiveMode.TRIOMPHE_PRIORITAIRE:
                             sc = -40.0
                         else:
-                            sc = 30.0 + 8.0 * float(max(0, max_veilleurs - uncov_vis_v))
+                            sc = 30.0 + 8.0 * float(max(0, marge_o - uncov_vis_v))
                             if obs.observer_peuple == td.gouverneur:
                                 sc += 3.0
                             elif obs.observer_peuple == td.voisin:
@@ -1463,7 +1490,7 @@ class SearchReferenceAgent:
 
         # Veillée des Racines (v1.0-rc5) : repli en forêt si quorum non atteint ou collision
         if by_vigil:
-            quorum = cfg.n_players // 2 + 1
+            veillee_s = lire_la_veillee(cfg, [sim.tiles[tid_v] for tid_v in cfg.active_tiles])
             w1_vigil_seats = {
                 occ_s
                 for ts_v in sim.tiles.values()
@@ -1487,9 +1514,23 @@ class SearchReferenceAgent:
                 )
                 v_winners.append(ordered_v[0])
                 v_losers.extend(ordered_v[1:])
+            if veillee_s.places_communes:
+                # Places communes : une seule file dans l'ordre universel, un pion par joueur
+                file_s = sorted(
+                    {s for sieges in by_vigil.values() for s in sieges if s not in w1_vigil_seats},
+                    key=lambda s: UNIVERSAL_RANK[peuples[s]],
+                )
+                n_libres = sum(
+                    1
+                    for tid_l in cfg.active_tiles
+                    if sim.tiles[tid_l].status == STATUS_EN_REPOUSSE
+                    and CATALOG_30_TILES[tid_l].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+                    and sim.tile_free_places(tid_l) >= 1
+                )
+                v_winners, v_losers = file_s[:n_libres], file_s[n_libres:]
             distinct_v = w1_vigil_seats | set(v_winners)
             retreat_seats = (
-                (v_winners + v_losers) if len(distinct_v) < quorum else v_losers
+                (v_winners + v_losers) if not veillee_s.formee_avec(distinct_v) else v_losers
             )
             for s_ret in retreat_seats:
                 ray_ret = sim.rayons[s_ret]
