@@ -1,0 +1,16 @@
+Tir : labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question 'Apport des Peuples (B3/B2) sous Dossier 2'
+Question : Apport des Peuples (B3/B2) sous Dossier 2
+Apport de chaque Peuple : 384 blocs (une table, un tirage, toutes les équipes mixtes B3_ATTENTIF / B2_FAMILIAL)
+Jeu : cheffe_chantier_entame=true, gardiens_vague1=true, tambour_appel=true
+Équipe toute forte : 63.9 % de forêt ; toute neutre : 38.7 % ; gain à partager : +12.47 [+11.79 ; +13.15] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Reptiles | +3.33 [+3.03 ; +3.62] | 1.15 | +0.42 [+0.17 ; +0.68] | +0.16 [-0.22 ; +0.54] | 7.37
+Humains | +3.30 [+2.93 ; +3.67] | 1.15 | +0.42 [+0.10 ; +0.75] | +1.22 [+0.64 ; +1.79] | 6.3
+Insectes | +2.93 [+2.64 ; +3.22] | 1.09 | +0.25 [+0.02 ; +0.49] | +1.05 [+0.38 ; +1.72] | 5.07
+Entites | +2.77 [+2.48 ; +3.07] | 1.02 | +0.05 [-0.20 ; +0.31] | +0.32 [+0.12 ; +0.52] | 6.22
+Oiseaux | +2.27 [+2.00 ; +2.54] | 0.83 | -0.45 [-0.67 ; -0.24] | +0.39 [-0.05 ; +0.84] | 5.01
+Mammiferes | +2.03 [+1.74 ; +2.33] | 0.75 | -0.69 [-0.94 ; -0.44] | +0.52 [+0.05 ; +0.98] | 6.4
+Bien jouer à deux, moins la somme des deux : entre voisins -1.00 [-1.15 ; -0.84] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins -0.92 [-1.07 ; -0.76], entre éloignés -0.96 [-1.10 ; -0.82] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit 01ade05, PyPy 3.11.17, 13248 parties, 104.2 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas l'apport dépend des deux bots comparés : rejoue avec `--neutre B2_FAMILIAL` et `--neutre B0_UNIFORME`, et ne garde que ce qui tient dans les trois cas · Rejeu : labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question 'Apport des Peuples (B3/B2) sous Dossier 2' --workers 4 (commit 01ade05)
+Machine : PyPy 3.11.17, 4 cœurs, 104 s, code 0

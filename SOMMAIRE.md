@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3282 mesures, 112 calculs. 0 à jour, 743 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3289 mesures, 113 calculs. 0 à jour, 750 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -266,6 +266,20 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -1.17 arbres [-1.33 ; -1.00], établi | 1536 paires |
 | Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut | B3_ATTENTIF | -1.11 arbres [-1.28 ; -0.94], établi | 1536 paires |
 | Dossier 2 complet (Tambour d'appel) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -1.05 arbres [-1.24 ; -0.87], établi | 1536 paires |
+
+## tir-d2-apport-b3
+
+25 déc. 2026 · à rejouer · commit `01ade05` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Dossier 2`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Équipe toute B3_ATTENTIF moins équipe toute B2_FAMILIAL | B3_ATTENTIF, B2_FAMILIAL | +12.47 arbres [+11.79 ; +13.15], établi | 384 blocs |
+| Apport du jeu des MAMMIFERES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.03 arbres [+1.74 ; +2.33], établi | 290 blocs |
+| Apport du jeu des REPTILES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +3.33 arbres [+3.03 ; +3.62], établi | 288 blocs |
+| Apport du jeu des OISEAUX (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.27 arbres [+2.00 ; +2.54], établi | 288 blocs |
+| Apport du jeu des HUMAINS (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +3.30 arbres [+2.93 ; +3.67], établi | 288 blocs |
+| Apport du jeu des ENTITES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.77 arbres [+2.48 ; +3.07], établi | 288 blocs |
+| Apport du jeu des INSECTES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.93 arbres [+2.64 ; +3.22], établi | 286 blocs |
 
 ## tir-campagne-clairiere-d
 
