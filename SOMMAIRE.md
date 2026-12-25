@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3419 mesures, 121 calculs. 0 à jour, 880 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3435 mesures, 122 calculs. 0 à jour, 896 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -93,6 +93,29 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Duel direct Variante 2bis-B moins Variante 2bis-A — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | -3.08 arbres [-3.31 ; -2.85], établi | 1536 paires |
 | Duel direct Variante 2bis-B moins Variante 2bis-A — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B3_ATTENTIF | -2.94 arbres [-3.17 ; -2.71], établi | 1536 paires |
 | Duel direct Variante 2bis-B moins Variante 2bis-A — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -2.25 arbres [-2.48 ; -2.01], établi | 1536 paires |
+
+## tir-d2bis-b-chance
+
+25 déc. 2026 · à rejouer · commit `bb0501b` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question Presence des Peuples et taille de table sous Variante 2bis-B`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B3_ATTENTIF | 11.30 points de forêt [10.70 ; 12.00], descriptif | 160 tables |
+| Score des tables où siègent les MAMMIFERES, moins les autres tables | B3_ATTENTIF | +0.60 points de forêt [-3.10 ; +3.60], non établi | 160 tables |
+| Score des tables où siègent les REPTILES, moins les autres tables | B3_ATTENTIF | +9.60 points de forêt [+6.50 ; +12.60], établi | 160 tables |
+| Score des tables où siègent les OISEAUX, moins les autres tables | B3_ATTENTIF | +1.60 points de forêt [-1.60 ; +5.10], non établi | 160 tables |
+| Score des tables où siègent les HUMAINS, moins les autres tables | B3_ATTENTIF | -10.20 points de forêt [-12.90 ; -7.00], établi | 160 tables |
+| Score des tables où siègent les ENTITES, moins les autres tables | B3_ATTENTIF | +0.40 points de forêt [-2.80 ; +4.20], non établi | 160 tables |
+| Score des tables où siègent les INSECTES, moins les autres tables | B3_ATTENTIF | -2.20 points de forêt [-6.00 ; +1.30], non établi | 160 tables |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B4_EXPERT | 12.50 points de forêt [11.90 ; 13.00], descriptif | 160 tables |
+| Score des tables où siègent les MAMMIFERES, moins les autres tables | B4_EXPERT | -4.60 points de forêt [-7.00 ; -2.20], établi | 160 tables |
+| Score des tables où siègent les REPTILES, moins les autres tables | B4_EXPERT | +6.70 points de forêt [+4.40 ; +9.20], établi | 160 tables |
+| Score des tables où siègent les OISEAUX, moins les autres tables | B4_EXPERT | -3.80 points de forêt [-6.50 ; -0.80], établi | 160 tables |
+| Score des tables où siègent les HUMAINS, moins les autres tables | B4_EXPERT | +3.10 points de forêt [+0.80 ; +5.40], établi | 160 tables |
+| Score des tables où siègent les ENTITES, moins les autres tables | B4_EXPERT | +2.30 points de forêt [-0.30 ; +5.10], non établi | 160 tables |
+| Score des tables où siègent les INSECTES, moins les autres tables | B4_EXPERT | -4.00 points de forêt [-6.90 ; -1.40], établi | 160 tables |
+| B4_EXPERT moins B3_ATTENTIF | B4_EXPERT, B3_ATTENTIF | +3.33 arbres [+2.74 ; +3.95], établi | 160 tables |
+| Part de la chance dans la variance du score, sur l'échelle B3_ATTENTIF < B4_EXPERT | B3_ATTENTIF, B4_EXPERT | 93.60 % [90.80 ; 95.80], descriptif | 160 tables |
 
 ## tir-d2bis-b-causes
 
