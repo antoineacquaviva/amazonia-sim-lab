@@ -1,0 +1,11 @@
+Tir : labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question 'Variante 2bis-B sans convention d'"'"'appariement'
+Question : Variante 2bis-B sans convention d'appariement
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_SANS_APPARIEMENT / fin anticipée avec bonus : -3.19 arbre(s), IC95 [-3.47 ; -2.91], réf. 30.2 | fins anticipées 25.72 % (-13.9) | 1536 paires, 220.0 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 1.37 -> 0.07 %, Sommeil 24.09 -> 11.78 %, les deux 0.26 -> 0.0 %
+- B3_SANS_APPARIEMENT / fin anticipée avec bonus : -6.88 arbre(s), IC95 [-7.22 ; -6.54], réf. 32.94 | fins anticipées 25.65 % (-19.7) | 1536 paires, 56.9 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 0.46 -> 0.33 %, Sommeil 25.07 -> 5.66 %, les deux 0.13 -> 0.0 %
+Robustesse : ROBUSTE (2 cellule(s), heuristique, recherche)
+Traçabilité : commit 3a9baf5, PyPy 3.11.17, 6144 parties, 277.1 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question 'Variante 2bis-B sans convention d'"'"'appariement' --workers 4 (commit 3a9baf5)
+Machine : PyPy 3.11.17, 4 cœurs, 277 s, code 0
