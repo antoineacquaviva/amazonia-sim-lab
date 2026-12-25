@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3180 mesures, 96 calculs. 0 à jour, 641 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3182 mesures, 97 calculs. 0 à jour, 643 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -52,6 +52,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Variante 2bis-A contre jeu actuel a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B4_EXPERT | -2.49 arbres [-2.95 ; -2.04], établi | 384 paires |
 | Variante 2bis-A contre jeu actuel a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} moins jeu par défaut | B3_ATTENTIF | -2.92 arbres [-3.39 ; -2.45], établi | 384 paires |
+
+## tir-d2-sans-appariement
+
+25 déc. 2026 · à rejouer · commit `ea16254` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question Dossier 2 sans convention d'appariement`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Dossier 2 sans convention d'appariement — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut | B4_SANS_APPARIEMENT | -0.42 arbres [-0.60 ; -0.25], négligeable | 1536 paires |
+| Dossier 2 sans convention d'appariement — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -1.05 arbres [-1.21 ; -0.88], établi | 1536 paires |
 
 ## tir-campagne-clairiere-d
 
