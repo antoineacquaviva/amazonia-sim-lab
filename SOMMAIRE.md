@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3170 mesures, 91 calculs. 125 à jour, 2414 à rejouer, 631 historique. État calculé le 25 déc. 2026 par rapport à main (commit 168faf3).
+3172 mesures, 92 calculs. 0 à jour, 633 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,9 +8,18 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
 
+## tir-d2bis-duel-3j
+
+25 déc. 2026 · à rejouer · commit `9239db2` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 3 joueurs`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Duel 2bis-B moins 2bis-A a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B4_EXPERT | -0.31 arbres [-0.73 ; +0.10], négligeable | 192 paires |
+| Duel 2bis-B moins 2bis-A a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B3_ATTENTIF | -1.04 arbres [-1.44 ; -0.64], établi | 96 paires |
+
 ## tir-campagne-clairiere-d
 
-25 déc. 2026 · historique · commit `fc7bbfe` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette clairiere`
+25 déc. 2026 · à rejouer · commit `fc7bbfe` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -49,7 +58,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-b
 
-25 déc. 2026 · historique · commit `e0b3bbe` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette clairiere`
+25 déc. 2026 · à rejouer · commit `e0b3bbe` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -88,7 +97,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-tambour-b3-apres-corrections
 
-24 déc. 2026 · à jour · commit `b34dc20` · `labo.py usages --usages tambour --bot B3_ATTENTIF --blocs 384 --budget-s 3000`
+24 déc. 2026 · historique · commit `b34dc20` · `labo.py usages --usages tambour --bot B3_ATTENTIF --blocs 384 --budget-s 3000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -97,7 +106,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-pre-tir-complet-d
 
-24 déc. 2026 · à rejouer · commit `0692692` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette labo-mesure`
+24 déc. 2026 · historique · commit `0692692` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette labo-mesure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -136,7 +145,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-pre-tir-complet-c
 
-24 déc. 2026 · à rejouer · commit `6848215` · `labo.py pretir --taille full --etapes synergies,usages --etiquette labo-mesure`
+24 déc. 2026 · historique · commit `6848215` · `labo.py pretir --taille full --etapes synergies,usages --etiquette labo-mesure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -175,7 +184,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-pre-tir-complet-b
 
-24 déc. 2026 · à rejouer · commit `f3a3699` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette labo-mesure`
+24 déc. 2026 · historique · commit `f3a3699` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette labo-mesure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -214,7 +223,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-pre-tir-complet-a
 
-24 déc. 2026 · à rejouer · commit `62c1feb` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette labo-mesure`
+24 déc. 2026 · historique · commit `62c1feb` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette labo-mesure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -253,7 +262,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-essai-registre
 
-24 déc. 2026 · à jour · commit `477031a` · `labo.py banc --taille essai --etiquette essai-registre`
+24 déc. 2026 · historique · commit `477031a` · `labo.py banc --taille essai --etiquette essai-registre`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -266,7 +275,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-termitiere-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `332f245` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `332f245` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -275,7 +284,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-temoin-trois-cases
 
-24 déc. 2026 · à rejouer · commit `38f79d4` · `labo.py comparer --question Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `38f79d4` · `labo.py comparer --question Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -288,7 +297,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-temoin-marge-veilleurs
 
-24 déc. 2026 · à rejouer · commit `c756594` · `labo.py comparer --question Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.002 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `c756594` · `labo.py comparer --question Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.002 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -301,7 +310,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-tapir-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `881c7b4` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `881c7b4` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -310,7 +319,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-pouvoir-termitiere
 
-24 déc. 2026 · à rejouer · commit `0889570` · `labo.py comparer --question Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint --reference clairiere=true termitiere_clairiere=true neutralized_tiles=["#16"] --variante clairiere=true termitiere_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `0889570` · `labo.py comparer --question Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint --reference clairiere=true termitiere_clairiere=true neutralized_tiles=["#16"] --variante clairiere=true termitiere_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -319,7 +328,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-pouvoir-tapir
 
-24 déc. 2026 · à rejouer · commit `2aa6538` · `labo.py comparer --question Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint --reference clairiere=true tapir_clairiere=true neutralized_tiles=["#07"] --variante clairiere=true tapir_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `2aa6538` · `labo.py comparer --question Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint --reference clairiere=true tapir_clairiere=true neutralized_tiles=["#07"] --variante clairiere=true tapir_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -328,7 +337,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-nouvelle-termitiere
 
-24 déc. 2026 · à rejouer · commit `3a0dbb6` · `labo.py comparer --question Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `3a0dbb6` · `labo.py comparer --question Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -341,7 +350,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-nouveau-tapir
 
-24 déc. 2026 · à rejouer · commit `2d48393` · `labo.py comparer --question Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `2d48393` · `labo.py comparer --question Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -354,7 +363,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-coeur-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `cc9416f` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables --variante clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `cc9416f` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables --variante clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -363,7 +372,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-coeur-graine-2
 
-24 déc. 2026 · à rejouer · commit `28c8e55` · `labo.py comparer --question Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base --variante clairiere=true --robuste --graine 2 --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `28c8e55` · `labo.py comparer --question Clairière aux Racines, autres tirages (graine 2) : le nouveau Cœur seul contre le jeu de base --variante clairiere=true --robuste --graine 2 --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -376,7 +385,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-coeur-85-tables
 
-24 déc. 2026 · à rejouer · commit `5b1faba` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent --variante clairiere=true --sans-tuiles 07,16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `5b1faba` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent --variante clairiere=true --sans-tuiles 07,16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -389,7 +398,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-coeur-85-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `2e97642` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière --variante clairiere=true --sans-tuiles 07,16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `2e97642` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière --variante clairiere=true --sans-tuiles 07,16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -398,7 +407,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-coeur
 
-24 déc. 2026 · à rejouer · commit `c3dc26c` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables --variante clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `c3dc26c` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables --variante clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -411,7 +420,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-bouquet-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `e0754c5` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `e0754c5` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -420,7 +429,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-bouquet-graine-2
 
-24 déc. 2026 · à rejouer · commit `b935a2a` · `labo.py comparer --question Clairière aux Racines, autres tirages (graine 2) : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --graine 2 --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `b935a2a` · `labo.py comparer --question Clairière aux Racines, autres tirages (graine 2) : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --graine 2 --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -433,7 +442,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere3-bouquet
 
-24 déc. 2026 · à rejouer · commit `63000bd` · `labo.py comparer --question Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `63000bd` · `labo.py comparer --question Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -446,7 +455,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-termitiere-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `d1f4d5e` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `d1f4d5e` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -455,7 +464,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-temoin-trois-cases
 
-24 déc. 2026 · à rejouer · commit `55ae7ad` · `labo.py comparer --question Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `55ae7ad` · `labo.py comparer --question Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -468,7 +477,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-temoin-marge-veilleurs
 
-24 déc. 2026 · à rejouer · commit `b7967a8` · `labo.py comparer --question Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `b7967a8` · `labo.py comparer --question Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -481,7 +490,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-temoin-marge-grand
 
-24 déc. 2026 · à rejouer · commit `440a7c0` · `labo.py comparer --question Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.002 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `440a7c0` · `labo.py comparer --question Clairière aux Racines, témoin sur un grand nombre de parties : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.002 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -494,7 +503,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-tapir-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `8b86d21` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `8b86d21` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -503,7 +512,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-pouvoir-termitiere
 
-24 déc. 2026 · à rejouer · commit `cf42097` · `labo.py comparer --question Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint --reference clairiere=true termitiere_clairiere=true neutralized_tiles=["#16"] --variante clairiere=true termitiere_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `cf42097` · `labo.py comparer --question Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint --reference clairiere=true termitiere_clairiere=true neutralized_tiles=["#16"] --variante clairiere=true termitiere_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -512,7 +521,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-pouvoir-tapir
 
-24 déc. 2026 · à rejouer · commit `3cc0b59` · `labo.py comparer --question Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint --reference clairiere=true tapir_clairiere=true neutralized_tiles=["#07"] --variante clairiere=true tapir_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `3cc0b59` · `labo.py comparer --question Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint --reference clairiere=true tapir_clairiere=true neutralized_tiles=["#07"] --variante clairiere=true tapir_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -521,7 +530,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-nouvelle-termitiere
 
-24 déc. 2026 · à rejouer · commit `9c86c6b` · `labo.py comparer --question Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `9c86c6b` · `labo.py comparer --question Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -534,7 +543,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-nouveau-tapir
 
-24 déc. 2026 · à rejouer · commit `8d9f3aa` · `labo.py comparer --question Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `8d9f3aa` · `labo.py comparer --question Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -547,7 +556,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-coeur-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `f9f66b0` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables --variante clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `f9f66b0` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables --variante clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -556,7 +565,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-coeur-85-tables
 
-24 déc. 2026 · à rejouer · commit `e713b0a` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent --variante clairiere=true --sans-tuiles 07,16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `e713b0a` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent --variante clairiere=true --sans-tuiles 07,16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -569,7 +578,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-coeur-85-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `412169e` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière --variante clairiere=true --sans-tuiles 07,16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `412169e` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière --variante clairiere=true --sans-tuiles 07,16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -578,7 +587,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-coeur
 
-24 déc. 2026 · à rejouer · commit `81da090` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables --variante clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `81da090` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables --variante clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -591,7 +600,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-bouquet-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `9dccc9d` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `9dccc9d` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -600,7 +609,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere2-bouquet
 
-24 déc. 2026 · à rejouer · commit `36f1fe8` · `labo.py comparer --question Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
+24 déc. 2026 · historique · commit `36f1fe8` · `labo.py comparer --question Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --precision 0.05 --max-paires 1536 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -613,7 +622,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-termitiere-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `b1fc816` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `b1fc816` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : la nouvelle Termitière contre l'ancienne --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -622,7 +631,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-temoin-trois-cases
 
-24 déc. 2026 · à rejouer · commit `7ce2938` · `labo.py comparer --question Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `7ce2938` · `labo.py comparer --question Clairière aux Racines, témoin : ouverture à partir de trois cases sombres, contre ouverture dès le Tour 1 --reference clairiere=true --variante clairiere=true clairiere_cases_sombres_min=3 --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -635,7 +644,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-temoin-marge-veilleurs
 
-24 déc. 2026 · à rejouer · commit `ab9e0f9` · `labo.py comparer --question Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `ab9e0f9` · `labo.py comparer --question Clairière aux Racines, témoin : marge de l'Éveil comptée en pions Veilleurs, contre Gardiens et Nids Enracinés --reference clairiere=true --variante clairiere=true eveil_marge_veilleurs=true --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -648,7 +657,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-tapir-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `80515a0` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `80515a0` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Tapir contre l'ancien --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -657,7 +666,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-pouvoir-termitiere
 
-24 déc. 2026 · à rejouer · commit `7261bba` · `labo.py comparer --question Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint --reference clairiere=true termitiere_clairiere=true neutralized_tiles=["#16"] --variante clairiere=true termitiere_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `7261bba` · `labo.py comparer --question Clairière aux Racines : ce que vaut la nouvelle Termitière, pouvoir allumé contre pouvoir éteint --reference clairiere=true termitiere_clairiere=true neutralized_tiles=["#16"] --variante clairiere=true termitiere_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -666,7 +675,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-pouvoir-tapir
 
-24 déc. 2026 · à rejouer · commit `b2b65f7` · `labo.py comparer --question Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint --reference clairiere=true tapir_clairiere=true neutralized_tiles=["#07"] --variante clairiere=true tapir_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `b2b65f7` · `labo.py comparer --question Clairière aux Racines : ce que vaut le nouveau Tapir, pouvoir allumé contre pouvoir éteint --reference clairiere=true tapir_clairiere=true neutralized_tiles=["#07"] --variante clairiere=true tapir_clairiere=true --bots B4_EXPERT,B3_ATTENTIF --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -675,7 +684,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-nouvelle-termitiere
 
-24 déc. 2026 · à rejouer · commit `146e73c` · `labo.py comparer --question Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `146e73c` · `labo.py comparer --question Clairière aux Racines : la nouvelle Termitière contre l'ancienne, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true termitiere_clairiere=true --avec-tuiles 16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -688,7 +697,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-nouveau-tapir
 
-24 déc. 2026 · à rejouer · commit `058b0ed` · `labo.py comparer --question Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `058b0ed` · `labo.py comparer --question Clairière aux Racines : le nouveau Tapir contre l'ancien, sous le nouveau Cœur --reference clairiere=true --variante clairiere=true tapir_clairiere=true --avec-tuiles 07 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -701,7 +710,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-coeur-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `ecfd88b` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables --variante clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `ecfd88b` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, toutes tables --variante clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -710,7 +719,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-coeur-85-tables
 
-24 déc. 2026 · à rejouer · commit `996505e` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent --variante clairiere=true --sans-tuiles 07,16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `996505e` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul, sur les tables où ni le Tapir ni la Termitière ne siègent --variante clairiere=true --sans-tuiles 07,16 --bots B4_EXPERT,B3_ATTENTIF --objectifs trois --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -723,7 +732,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-coeur-85-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `b9bd1a8` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière --variante clairiere=true --sans-tuiles 07,16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `b9bd1a8` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le nouveau Cœur seul, tables sans Tapir ni Termitière --variante clairiere=true --sans-tuiles 07,16 --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -732,7 +741,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-coeur
 
-24 déc. 2026 · à rejouer · commit `c3657af` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables --variante clairiere=true --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `c3657af` · `labo.py comparer --question Clairière aux Racines : le nouveau Cœur seul contre le jeu de base, toutes tables --variante clairiere=true --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -745,7 +754,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-bouquet-sans-appariement
 
-24 déc. 2026 · à rejouer · commit `a53e0da` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `a53e0da` · `labo.py comparer --question Clairière aux Racines, sans convention d'appariement : le bouquet complet contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -754,7 +763,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-clairiere-bouquet
 
-24 déc. 2026 · à rejouer · commit `f5a624c` · `labo.py comparer --question Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
+24 déc. 2026 · historique · commit `f5a624c` · `labo.py comparer --question Clairière aux Racines : le bouquet complet (Cœur, nouveau Tapir, nouvelle Termitière) contre le jeu de base --variante clairiere=true tapir_clairiere=true termitiere_clairiere=true --robuste --precision 0.15 --max-paires 768 --budget-s 7200`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -767,7 +776,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-c
 
-24 déc. 2026 · historique · commit `396044c` · `labo.py pretir --taille full --etapes synergies,usages --etiquette clairiere`
+24 déc. 2026 · à rejouer · commit `396044c` · `labo.py pretir --taille full --etapes synergies,usages --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -806,7 +815,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-a
 
-24 déc. 2026 · historique · commit `0abc606` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette clairiere`
+24 déc. 2026 · à rejouer · commit `0abc606` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -845,7 +854,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-v4-fusion-rc5
 
-24 déc. 2026 · à jour · commit `d6fccb2` · `labo.py banc --taille complet --etiquette fusion-rc5`
+24 déc. 2026 · historique · commit `d6fccb2` · `labo.py banc --taille complet --etiquette fusion-rc5`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -858,7 +867,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-jeu-adopte
 
-24 déc. 2026 · historique · commit `3045024` · `labo.py banc --taille court`
+24 déc. 2026 · à rejouer · commit `3045024` · `labo.py banc --taille court`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -871,7 +880,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-complet-jeu-adopte
 
-24 déc. 2026 · historique · commit `a0cddfb` · `labo.py banc --taille complet`
+24 déc. 2026 · à rejouer · commit `a0cddfb` · `labo.py banc --taille complet`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -884,7 +893,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## pre-tir-full-9ece71d
 
-24 déc. 2026 · à jour / à rejouer · commit `9ece71d` · `labo.py pretir --taille full`
+24 déc. 2026 · historique · commit `9ece71d` · `labo.py pretir --taille full`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -923,7 +932,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## campagne-full-9ece71d
 
-24 déc. 2026 · à jour · commit `9ece71d`
+24 déc. 2026 · historique · commit `9ece71d`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -962,7 +971,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-usages-b4
 
-23 déc. 2026 · à rejouer · commit `7dc3fc0` · `labo.py usages --bot B4_EXPERT --blocs 192 --budget-s 3000`
+23 déc. 2026 · historique · commit `7dc3fc0` · `labo.py usages --bot B4_EXPERT --blocs 192 --budget-s 3000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -987,7 +996,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-usages-b3
 
-23 déc. 2026 · à rejouer · commit `14b9422` · `labo.py usages --bot B3_ATTENTIF --blocs 960 --budget-s 3000`
+23 déc. 2026 · historique · commit `14b9422` · `labo.py usages --bot B3_ATTENTIF --blocs 960 --budget-s 3000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1012,7 +1021,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-synergies-b3
 
-23 déc. 2026 · à rejouer · commit `f880566` · `labo.py synergies --bot B3_ATTENTIF --blocs 1728 --confirmer 8 --blocs-confirmation 192 --budget-s 3300 --workers 4 --question Quelles tuiles font double emploi, lesquelles se renforcent ?`
+23 déc. 2026 · historique · commit `f880566` · `labo.py synergies --bot B3_ATTENTIF --blocs 1728 --confirmer 8 --blocs-confirmation 192 --budget-s 3300 --workers 4 --question Quelles tuiles font double emploi, lesquelles se renforcent ?`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1030,7 +1039,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-pre-tir-repetition-2
 
-23 déc. 2026 · à rejouer · commit `da64638` · `labo.py pretir --taille agile --etiquette labo-mesure`
+23 déc. 2026 · historique · commit `da64638` · `labo.py pretir --taille agile --etiquette labo-mesure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1069,7 +1078,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-pre-tir-repetition
 
-23 déc. 2026 · à rejouer · commit `dc01e5a` · `labo.py pretir --taille agile --etiquette labo-mesure`
+23 déc. 2026 · historique · commit `dc01e5a` · `labo.py pretir --taille agile --etiquette labo-mesure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1108,7 +1117,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-mon-essai
 
-23 déc. 2026 · à rejouer · commit `7b55d9d` · `labo.py tuile #21 --bots B3_ATTENTIF`
+23 déc. 2026 · historique · commit `7b55d9d` · `labo.py tuile #21 --bots B3_ATTENTIF`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1116,7 +1125,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-exp-b4-tout
 
-23 déc. 2026 · à rejouer · commit `f89bb0d` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_TOUT --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante TOUT du bot expert`
+23 déc. 2026 · historique · commit `f89bb0d` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_TOUT --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante TOUT du bot expert`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1124,7 +1133,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-exp-b4-prior
 
-23 déc. 2026 · à rejouer · commit `d1eb2c6` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_PRIOR --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante PRIOR du bot expert`
+23 déc. 2026 · historique · commit `d1eb2c6` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_PRIOR --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante PRIOR du bot expert`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1132,7 +1141,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-exp-b4-elagage2
 
-23 déc. 2026 · à rejouer · commit `9e428b3` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_ELAGAGE2 --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante ELAGAGE2 du bot expert`
+23 déc. 2026 · historique · commit `9e428b3` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_ELAGAGE2 --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante ELAGAGE2 du bot expert`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1140,7 +1149,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-exp-b4-de
 
-23 déc. 2026 · à rejouer · commit `6fe3f83` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_DE --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante DE du bot expert`
+23 déc. 2026 · historique · commit `6fe3f83` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot X_B4_DE --max-paires 768 --precision 0.25 --budget-s 1500 --question Variante DE du bot expert`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1148,7 +1157,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-examen-b4-rc5
 
-23 déc. 2026 · à rejouer · commit `9786c78` · `labo.py examen --bots B3_ATTENTIF,B4_EXPERT --paires 96 --budget-s 6000`
+23 déc. 2026 · historique · commit `9786c78` · `labo.py examen --bots B3_ATTENTIF,B4_EXPERT --paires 96 --budget-s 6000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1187,7 +1196,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-epreuve-v3-positions-b3
 
-23 déc. 2026 · à rejouer · commit `829e017` · `labo.py epreuve --candidats B0_UNIFORME,B3_ATTENTIF,B4_EXPERT --suite B3_ATTENTIF --positions-par B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000 --workers 4`
+23 déc. 2026 · historique · commit `829e017` · `labo.py epreuve --candidats B0_UNIFORME,B3_ATTENTIF,B4_EXPERT --suite B3_ATTENTIF --positions-par B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000 --workers 4`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1197,7 +1206,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-epreuve-positions-b3
 
-23 déc. 2026 · à rejouer · commit `2d783d1` · `labo.py epreuve --candidats B0_UNIFORME,B3_ATTENTIF,B4_EXPERT --suite B3_ATTENTIF --positions-par B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000 --workers 4`
+23 déc. 2026 · historique · commit `2d783d1` · `labo.py epreuve --candidats B0_UNIFORME,B3_ATTENTIF,B4_EXPERT --suite B3_ATTENTIF --positions-par B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000 --workers 4`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1207,7 +1216,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-epreuve-pose-3-suite-b4
 
-23 déc. 2026 · à rejouer · commit `de507ae` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B4_EXPERT --positions-par B4_EXPERT --positions 240 --mondes 12 --max-essais 12000 --budget-s 9000`
+23 déc. 2026 · historique · commit `de507ae` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B4_EXPERT --positions-par B4_EXPERT --positions 240 --mondes 12 --max-essais 12000 --budget-s 9000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1217,7 +1226,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-epreuve-pose-2-positions-b4
 
-23 déc. 2026 · à rejouer · commit `bbe25a4` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B3_ATTENTIF --positions-par B4_EXPERT --positions 800 --mondes 16 --max-essais 12000 --budget-s 4000`
+23 déc. 2026 · historique · commit `bbe25a4` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B3_ATTENTIF --positions-par B4_EXPERT --positions 800 --mondes 16 --max-essais 12000 --budget-s 4000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1227,7 +1236,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-epreuve-pose-1
 
-23 déc. 2026 · à rejouer · commit `688d7db` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000`
+23 déc. 2026 · historique · commit `688d7db` · `labo.py epreuve --candidats B3_ATTENTIF,B4_EXPERT,B0_UNIFORME --suite B3_ATTENTIF --positions 800 --mondes 16 --max-essais 12000 --budget-s 3000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1237,7 +1246,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-enjeux-b4
 
-23 déc. 2026 · à rejouer · commit `524b72e` · `labo.py enjeux --bot B4_EXPERT --blocs 192 --budget-s 3000 --workers 4 --question Ou la partie se joue-t-elle pour le bot expert ?`
+23 déc. 2026 · historique · commit `524b72e` · `labo.py enjeux --bot B4_EXPERT --blocs 192 --budget-s 3000 --workers 4 --question Ou la partie se joue-t-elle pour le bot expert ?`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1258,7 +1267,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-diag-campagne-agile
 
-23 déc. 2026 · à rejouer · commit `4f8123b` · `labo.py pretir --taille agile --etapes campagne --etiquette diag`
+23 déc. 2026 · historique · commit `4f8123b` · `labo.py pretir --taille agile --etapes campagne --etiquette diag`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1266,7 +1275,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-chance-presence-b4
 
-23 déc. 2026 · à rejouer · commit `06b1010` · `labo.py chance --bots B4_EXPERT --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3000`
+23 déc. 2026 · historique · commit `06b1010` · `labo.py chance --bots B4_EXPERT --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1280,7 +1289,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-chance-b2-b3-b4
 
-23 déc. 2026 · à rejouer · commit `9929953` · `labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF,B4_EXPERT --tables 96 --budget-s 3000 --workers 4 --question Quelle est la part de la chance, avec le bot expert en haut de l'echelle ?`
+23 déc. 2026 · historique · commit `9929953` · `labo.py chance --bots B2_FAMILIAL,B3_ATTENTIF,B4_EXPERT --tables 96 --budget-s 3000 --workers 4 --question Quelle est la part de la chance, avec le bot expert en haut de l'echelle ?`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1293,7 +1302,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-causes-geo-b3-b4
 
-23 déc. 2026 · à rejouer · commit `5afa40c` · `labo.py causes --bots B1_DEBUTANT,B3_ATTENTIF,B4_EXPERT --parties 768 --budget-s 3000`
+23 déc. 2026 · historique · commit `5afa40c` · `labo.py causes --bots B1_DEBUTANT,B3_ATTENTIF,B4_EXPERT --parties 768 --budget-s 3000`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1318,7 +1327,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-causes-b3-b4
 
-23 déc. 2026 · à rejouer · commit `8c2ef36` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --parties 576 --budget-s 3000 --workers 4 --question Par ou les deux familles de bots different-elles ?`
+23 déc. 2026 · historique · commit `8c2ef36` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --parties 576 --budget-s 3000 --workers 4 --question Par ou les deux familles de bots different-elles ?`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1335,7 +1344,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-v4-labo-mesure
 
-23 déc. 2026 · à rejouer · commit `160989c` · `labo.py banc --taille complet --etiquette labo-mesure --workers 4`
+23 déc. 2026 · historique · commit `160989c` · `labo.py banc --taille complet --etiquette labo-mesure --workers 4`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1348,7 +1357,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-v3-labo-mesure
 
-23 déc. 2026 · à rejouer · commit `1c5e027` · `labo.py banc --taille complet --etiquette labo-mesure`
+23 déc. 2026 · historique · commit `1c5e027` · `labo.py banc --taille complet --etiquette labo-mesure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1361,7 +1370,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-v2-labo-mesure
 
-23 déc. 2026 · à rejouer · commit `b27d1e3` · `labo.py banc --taille complet --etiquette labo-mesure`
+23 déc. 2026 · historique · commit `b27d1e3` · `labo.py banc --taille complet --etiquette labo-mesure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1374,7 +1383,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-labo-mesure-avant-correction
 
-23 déc. 2026 · à rejouer · commit `175c3c3` · `labo.py banc --taille complet --etiquette labo-mesure-avant-correction`
+23 déc. 2026 · historique · commit `175c3c3` · `labo.py banc --taille complet --etiquette labo-mesure-avant-correction`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1386,7 +1395,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-avant-correction-2
 
-23 déc. 2026 · à rejouer · commit `c33c027` · `labo.py banc --taille complet --etiquette labo-mesure-avant-correction`
+23 déc. 2026 · historique · commit `c33c027` · `labo.py banc --taille complet --etiquette labo-mesure-avant-correction`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1398,7 +1407,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-apres-recalage-b3
 
-23 déc. 2026 · à rejouer · commit `00de5f5` · `labo.py banc --taille complet --etiquette labo-mesure-b3-recale`
+23 déc. 2026 · historique · commit `00de5f5` · `labo.py banc --taille complet --etiquette labo-mesure-b3-recale`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1410,7 +1419,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-apres-b4-options
 
-23 déc. 2026 · à rejouer · commit `e5dd75a` · `labo.py banc --taille complet --etiquette labo-mesure-b4-options`
+23 déc. 2026 · historique · commit `e5dd75a` · `labo.py banc --taille complet --etiquette labo-mesure-b4-options`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1422,7 +1431,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-apport-b4
 
-23 déc. 2026 · à rejouer · commit `4940eea` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --blocs 192 --budget-s 3000 --workers 4 --question Le poids de chaque Peuple tient-il avec le bot expert ?`
+23 déc. 2026 · historique · commit `4940eea` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --blocs 192 --budget-s 3000 --workers 4 --question Le poids de chaque Peuple tient-il avec le bot expert ?`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1436,7 +1445,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-appariement-b4
 
-23 déc. 2026 · à rejouer · commit `a9f58e2` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot B4_SANS_APPARIEMENT --question Que rapporte la convention d'appariement au bot expert ? --seuil 1 --precision 0.3 --max-paires 3072 --budget-s 2400 --workers 4`
+23 déc. 2026 · historique · commit `a9f58e2` · `labo.py comparer --reference-bot B4_EXPERT --variante-bot B4_SANS_APPARIEMENT --question Que rapporte la convention d'appariement au bot expert ? --seuil 1 --precision 0.3 --max-paires 3072 --budget-s 2400 --workers 4`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
