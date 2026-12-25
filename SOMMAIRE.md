@@ -1,12 +1,21 @@
 # Registre des mesures : sommaire
 
-3182 mesures, 97 calculs. 0 à jour, 643 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3184 mesures, 98 calculs. 0 à jour, 645 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
 - **À jour** : même jeu, mêmes bots, même outil. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-d2bis-duel-6j
+
+25 déc. 2026 · à rejouer · commit `3d26a8e` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 6 joueurs`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Duel 2bis-B moins 2bis-A a 6 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B4_EXPERT | -2.12 arbres [-2.57 ; -1.68], établi | 768 paires |
+| Duel 2bis-B moins 2bis-A a 6 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B3_ATTENTIF | -5.00 arbres [-5.38 ; -4.62], établi | 768 paires |
 
 ## tir-d2bis-duel-5j
 
