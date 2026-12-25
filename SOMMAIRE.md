@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3176 mesures, 94 calculs. 0 à jour, 637 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3178 mesures, 95 calculs. 0 à jour, 639 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -25,6 +25,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Duel 2bis-B moins 2bis-A a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B4_EXPERT | -0.31 arbres [-0.73 ; +0.10], négligeable | 192 paires |
 | Duel 2bis-B moins 2bis-A a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B3_ATTENTIF | -1.04 arbres [-1.44 ; -0.64], établi | 96 paires |
+
+## tir-d2bis-b-3j
+
+25 déc. 2026 · à rejouer · commit `af7453d` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-B contre jeu actuel a 3 joueurs`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Variante 2bis-B contre jeu actuel a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut | B4_EXPERT | -2.76 arbres [-3.22 ; -2.30], établi | 384 paires |
+| Variante 2bis-B contre jeu actuel a 3 joueurs — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut | B3_ATTENTIF | -3.62 arbres [-3.98 ; -3.26], établi | 768 paires |
 
 ## tir-d2bis-a-3j
 

@@ -1,0 +1,11 @@
+Tir : labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question 'Variante 2bis-B contre jeu actuel a 3 joueurs'
+Question : Variante 2bis-B contre jeu actuel a 3 joueurs
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -2.76 arbre(s), IC95 [-3.22 ; -2.30], réf. 21.74 | fins anticipées 48.7 % (-14.8) | 384 paires, 61.0 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 16.41 -> 12.5 %, Sommeil 31.51 -> 21.09 %, les deux 0.78 -> 0.26 %
+- B3_ATTENTIF / fin anticipée avec bonus : -3.62 arbre(s), IC95 [-3.98 ; -3.26], réf. 21.61 | fins anticipées 29.82 % (-18.5) | 768 paires, 28.7 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 2.21 -> 1.56 %, Sommeil 27.47 -> 9.64 %, les deux 0.13 -> 0.13 %
+Robustesse : ROBUSTE (2 cellule(s), heuristique, recherche)
+Traçabilité : commit af7453d, PyPy 3.11.17, 2304 parties, 89.9 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question 'Variante 2bis-B contre jeu actuel a 3 joueurs' --workers 4 (commit af7453d)
+Machine : PyPy 3.11.17, 4 cœurs, 90 s, code 0
