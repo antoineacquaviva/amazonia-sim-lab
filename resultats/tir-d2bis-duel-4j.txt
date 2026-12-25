@@ -1,0 +1,11 @@
+Tir : labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 4 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question 'Duel 2bis-B moins 2bis-A a 4 joueurs'
+Question : Duel 2bis-B moins 2bis-A a 4 joueurs
+Référence : {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true}
+Variante  : {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée avec bonus : -0.96 arbre(s), IC95 [-1.35 ; -0.57], réf. 26.85 | fins anticipées 30.47 % (-3.9) | 384 paires, 54.2 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 3.91 -> 3.12 %, Sommeil 26.56 -> 23.44 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -1.96 arbre(s), IC95 [-2.35 ; -1.57], réf. 26.0 | fins anticipées 10.42 % (-3.6) | 384 paires, 13.5 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 10.42 -> 6.77 %, les deux 0.0 -> 0.0 %
+Robustesse : ROBUSTE (2 cellule(s), heuristique, recherche)
+Traçabilité : commit b951f54, PyPy 3.11.17, 1536 parties, 67.9 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 4 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question 'Duel 2bis-B moins 2bis-A a 4 joueurs' --workers 4 (commit b951f54)
+Machine : PyPy 3.11.17, 4 cœurs, 68 s, code 0
