@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3204 mesures, 104 calculs. 0 à jour, 665 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3210 mesures, 105 calculs. 0 à jour, 671 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -132,6 +132,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.20 arbres [-0.32 ; -0.08], négligeable | 1536 paires |
 | Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut | B3_ATTENTIF | -0.13 arbres [-0.26 ; -0.00], négligeable | 1536 paires |
 | Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.06 arbres [-0.19 ; +0.08], négligeable | 1536 paires |
+
+## tir-d2-cheffe-allie
+
+25 déc. 2026 · à rejouer · commit `f1069ce` · `labo.py comparer --reference cheffe_chantier_entame=true --variante cheffe_chantier_entame=true cheffe_chantier_allie=true --avec-tuiles 23 --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Temoin La Cheffe : pion allie exige contre tout chantier entame`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B4_EXPERT | +0.03 arbres [-0.11 ; +0.17], négligeable | 1536 paires |
+| Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) | B4_EXPERT | -0.09 arbres [-0.28 ; +0.09], négligeable | 1536 paires |
+| Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.14 arbres [-0.05 ; +0.33], négligeable | 1536 paires |
+| Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.42 arbres [+0.28 ; +0.55], négligeable | 1536 paires |
+| Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) | B3_ATTENTIF | +0.50 arbres [+0.36 ; +0.64], négligeable | 1536 paires |
+| Temoin La Cheffe : pion allie exige contre tout chantier entame — {"cheffe_chantier_allie": true, "cheffe_chantier_entame": true} moins {"cheffe_chantier_entame": true} (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.49 arbres [+0.34 ; +0.64], négligeable | 1536 paires |
 
 ## tir-campagne-clairiere-d
 
