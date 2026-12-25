@@ -181,6 +181,13 @@ class GameConfig:
     # Nouveaux pouvoirs de deux tuiles, adoptés avec la Clairière
     tapir_clairiere: bool = True
     termitiere_clairiere: bool = True
+    # Banc d'essai des Rêves : Dossier 2 et Dossier 2bis (toutes éteintes par défaut)
+    gardiens_vague1: bool = False
+    tambour_appel: bool = False
+    cheffe_chantier_entame: bool = False
+    cheffe_chantier_allie: bool = False
+    oubli_chaine: bool = False
+    oubli_empilement: bool = False
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -226,6 +233,12 @@ class GameConfig:
             raise ValueError(
                 f"clairiere_cases_sombres_min invalide : {self.clairiere_cases_sombres_min!r}"
             )
+        if self.cheffe_chantier_allie and not self.cheffe_chantier_entame:
+            raise ValueError("cheffe_chantier_allie exige cheffe_chantier_entame=True")
+        if self.oubli_chaine and self.tambour_appel:
+            raise ValueError("oubli_chaine et tambour_appel sont mutuellement exclusifs")
+        if self.oubli_empilement and not self.oubli_chaine:
+            raise ValueError("oubli_empilement exige oubli_chaine=True")
         if self.difficulty not in DIFFICULTIES:
             raise ValueError(
                 f"Difficulté invalide ({self.difficulty!r}) ; autorisées : {DIFFICULTIES}"
@@ -338,6 +351,12 @@ class GameConfig:
         )
         object.__setattr__(self, "preplan_wave2", bool(self.preplan_wave2))
         object.__setattr__(self, "early_oiseaux_die", bool(self.early_oiseaux_die))
+        object.__setattr__(self, "gardiens_vague1", bool(self.gardiens_vague1))
+        object.__setattr__(self, "tambour_appel", bool(self.tambour_appel))
+        object.__setattr__(self, "cheffe_chantier_entame", bool(self.cheffe_chantier_entame))
+        object.__setattr__(self, "cheffe_chantier_allie", bool(self.cheffe_chantier_allie))
+        object.__setattr__(self, "oubli_chaine", bool(self.oubli_chaine))
+        object.__setattr__(self, "oubli_empilement", bool(self.oubli_empilement))
         object.__setattr__(self, "piste_tactiques", piste)
         object.__setattr__(self, "tactiques_params", params)
         object.__setattr__(self, "repousse_symbols", rep_sym)
@@ -873,6 +892,7 @@ class PlayerObservation:
     own_extra_wave1_pawn: bool = False
     wave2_locked_seats: tuple[int, ...] = ()
     wave2_rights: tuple[bool, ...] = ()
+    piste_defenseurs: tuple[tuple[int, ...], ...] = ((), (), (), (), (), ())
 
     def tile(self, tile_id: str) -> TileObs:
         for t in self.tiles:
@@ -915,6 +935,7 @@ class GameState:
         # La Clairière aux Racines : la Veillée était-elle formée au Bilan de ce tour ? C'est ce
         # verdict, et non l'état du plateau au Ménage, qui range les Mini-Tuiles occupées.
         self.veillee_au_bilan: bool = False
+        self.piste_defenseurs: list[list[int]] = [[] for _ in range(TRACK_LEN)]
         if _empty:
             return
 
@@ -1098,6 +1119,8 @@ class GameState:
         elif td.famille == FAMILLE_NID:
             return 0
         elif td.famille == FAMILLE_REVE:
+            if self.config.oubli_chaine:
+                return 0
             cap = 2
         else:
             # Gardien ACTIF
@@ -1115,7 +1138,13 @@ class GameState:
             if tile_id == "#09" and ts.anaconda_captive_piece is not None:
                 return 0
             cap = 2
-        used = len(ts.occupants) + (1 if ts.tambour else 0)
+        if td.famille == FAMILLE_REVE and (
+            self.config.tambour_appel
+            or (self.config.oubli_chaine and ts.status == STATUS_A_CONSTRUIRE)
+        ):
+            used = max(len(ts.occupants), 1 if ts.tambour else 0)
+        else:
+            used = len(ts.occupants) + (1 if ts.tambour else 0)
         return max(0, cap - used)
 
     def clairiere_ouverte(self) -> bool:
@@ -1390,6 +1419,7 @@ class GameState:
         post_triomphe = self.triomphe_snapshot is not None
         cursor = self.concertation_cursor
 
+        piste_tup = tuple(tuple(c) for c in self.piste_defenseurs)
         out: dict[int, PlayerObservation] = {}
         shared_public_tup = tuple(public_draw_obs)
         for observer_seat in seats:
@@ -1439,6 +1469,7 @@ class GameState:
                     ts.lent_mini_to_seat == observer_seat and ts.lent_mini_in_hand
                     for ts in tiles_dict.values()
                 ),
+                piste_defenseurs=piste_tup,
             )
         return out
 
@@ -1472,6 +1503,7 @@ class GameState:
         st.palets_retires = self.palets_retires
         st.result = self.result
         st.veillee_au_bilan = self.veillee_au_bilan
+        st.piste_defenseurs = [list(c) for c in self.piste_defenseurs]
         st.triomphe_snapshot = self.triomphe_snapshot
         st.potential_repousse_score_at_triomphe = (
             self.potential_repousse_score_at_triomphe
@@ -1523,6 +1555,7 @@ class GameState:
         st.palets_retires = self.palets_retires
         st.result = self.result
         st.veillee_au_bilan = self.veillee_au_bilan
+        st.piste_defenseurs = [list(c) for c in self.piste_defenseurs]
         st.triomphe_snapshot = self.triomphe_snapshot
         st.potential_repousse_score_at_triomphe = (
             self.potential_repousse_score_at_triomphe
@@ -1606,6 +1639,11 @@ class GameState:
                     tiles[tid].repousse_epuisee,
                 )
                 for tid in self.config._active_tiles
+            ),
+            *(
+                (tuple(tuple(sorted(c)) for c in self.piste_defenseurs),)
+                if self.config.oubli_chaine
+                else ()
             ),
         )
 
@@ -1697,6 +1735,11 @@ class GameState:
                 for sd in self.seat_draws
             ),
             self.result,
+            *(
+                (tuple(tuple(sorted(c)) for c in self.piste_defenseurs),)
+                if self.config.oubli_chaine
+                else ()
+            ),
             tuple(sorted(self.clause_counters.items())),
         )
 
@@ -1732,6 +1775,21 @@ def audit_invariants(state: GameState) -> list[str]:
         if h < 0:
             errs.append(f"Main négative pour siège {s}")
         def_counts[s] = h + (1 if infiltre_in_bag[s] else 0)
+
+    if len(state.piste_defenseurs) != TRACK_LEN:
+        errs.append(f"Longueur piste_defenseurs invalide : {len(state.piste_defenseurs)}")
+    else:
+        for col_idx, p_defs in enumerate(state.piste_defenseurs):
+            if not cfg.oubli_chaine and p_defs:
+                errs.append(
+                    f"piste_defenseurs[{col_idx}] non vide hors oubli_chaine : {p_defs}"
+                )
+            elif cfg.oubli_chaine and not cfg.oubli_empilement and len(p_defs) > 1:
+                errs.append(
+                    f"Capacité piste case {col_idx + 1} dépassée sous 2bis-A : {p_defs}"
+                )
+            for owner in p_defs:
+                def_counts[owner] += 1
 
     bag_set_counts = [0] * 21
     bag_only_counts = [0] * 21
@@ -1959,6 +2017,20 @@ def audit_invariants(state: GameState) -> list[str]:
                         errs.append(
                             f"Mini-Tuile {tid} absente de sa tuile {lloc}"
                         )
+                elif (
+                    len(lloc) == 2
+                    and lloc[0] == "PISTE"
+                    and isinstance(lloc[1], int)
+                    and 1 <= lloc[1] <= TRACK_LEN
+                ):
+                    if not cfg.oubli_chaine:
+                        errs.append(
+                            f"Mini-Tuile {tid} interdite sur PISTE hors oubli_chaine"
+                        )
+                    elif l_seat not in state.piste_defenseurs[lloc[1] - 1]:
+                        errs.append(
+                            f"Mini-Tuile {tid} absente de sa case piste {lloc}"
+                        )
                 else:
                     errs.append(f"lent_mini_loc invalide sur {tid}: {lloc!r}")
             else:
@@ -1975,6 +2047,15 @@ def audit_invariants(state: GameState) -> list[str]:
 
         if fam == FAMILLE_REVE:
             if st_tile == STATUS_ACTIF:
+                if cfg.oubli_chaine:
+                    if occ:
+                        errs.append(
+                            f"Occupants interdits sur Rêve actif {tid} sous oubli_chaine : {occ}"
+                        )
+                    if state.tile_free_places(tid) != 0:
+                        errs.append(
+                            f"tile_free_places != 0 sur Rêve actif {tid} sous oubli_chaine"
+                        )
                 rc = ts.reve_col
                 if not (1 <= rc <= TRACK_LEN):
                     errs.append(f"Rêve actif {tid} hors piste : {rc}")

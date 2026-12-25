@@ -115,6 +115,8 @@ def usages_d_une_pose(obs: PlayerObservation, action: Action) -> tuple[str, ...]
         else:
             lieu = "REVE" if famille == "REVE" else "GARDIEN"
         return (lieu, "TAMBOUR") if action[2] else (lieu,)
+    if action[0] == "PISTE":
+        return ("REVE", "TAMBOUR") if action[2] else ("REVE",)
     return ("PASSER",)
 
 

@@ -467,6 +467,8 @@ def wave1_tile_allowed(state: GameState, tid: str, on_frontier: bool) -> bool:
     td = CATALOG_30_TILES[tid]
     if td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF:
         return True
+    if state.config.gardiens_vague1 and td.is_voluntary_gardien and ts.status == STATUS_ACTIF:
+        return True
     if (
         state.config.clairiere
         and ts.status == STATUS_EN_REPOUSSE
@@ -540,6 +542,18 @@ def list_legal_wave_actions(
                 ):
                     actions.append(("TUILE", tid, True))
 
+    if cfg.oubli_chaine:
+        for col in range(1, TRACK_LEN + 1):
+            if cfg.oubli_empilement or len(state.piste_defenseurs[col - 1]) == 0:
+                actions.append(("PISTE", col, False))
+                if (
+                    peuple == PEUPLE_HUMAINS
+                    and state.tambour_en_reserve
+                    and (r_tid := state.reve_at(col)) is not None
+                    and not state.tiles[r_tid].tambour
+                ):
+                    actions.append(("PISTE", col, True))
+
     if cfg.clairiere and seat in state.veilleurs():
         # La Clairière aux Racines : au plus un Veilleur par joueur et par tour
         actions = [a for a in actions if not (a[0] == "TUILE" and _est_place_de_clairiere(state, str(a[1])))]
@@ -596,6 +610,7 @@ def resolve_wave_simultaneous(
 
     # 1bis) Mini-Tuile supplémentaire (#07 Le Tapir) si posée en forêt ou PASSER
     extra_tile_entry: tuple[str, int, bool] | None = None
+    extra_piste_entry: tuple[int, int, bool] | None = None
     extra_tid_lent: str | None = None
     if extra_mini_submission is not None:
         tid_lent, lent_seat, act_extra = extra_mini_submission
@@ -621,17 +636,27 @@ def resolve_wave_simultaneous(
         elif act_extra[0] == "TUILE":
             _, tid_e, with_tamb_e = act_extra
             extra_tile_entry = (str(tid_e), lent_seat, bool(with_tamb_e))
+        elif act_extra[0] == "PISTE":
+            _, col_e, with_tamb_e = act_extra
+            extra_piste_entry = (int(col_e), lent_seat, bool(with_tamb_e))
 
     # 2) Collisions sur tuiles : groupement canonique indépendant de l'ordre d'itération
     # Tuple (seat, with_tambour, is_mini)
     by_tile: dict[str, list[tuple[int, bool, bool]]] = {}
+    by_piste: dict[int, list[tuple[int, bool, bool]]] = {}
     for seat, act in submissions.items():
         if act[0] == "TUILE":
             _, tid, with_tambour = act
             by_tile.setdefault(str(tid), []).append((seat, bool(with_tambour), False))
+        elif act[0] == "PISTE":
+            _, col, with_tambour = act
+            by_piste.setdefault(int(col), []).append((seat, bool(with_tambour), False))
     if extra_tile_entry is not None:
         e_tid, e_seat, e_tamb = extra_tile_entry
         by_tile.setdefault(e_tid, []).append((e_seat, e_tamb, True))
+    if extra_piste_entry is not None:
+        e_col, e_seat, e_tamb = extra_piste_entry
+        by_piste.setdefault(e_col, []).append((e_seat, e_tamb, True))
 
     track_m = not state._fast_sim and state.config.track_metrics
     w_idx = 0 if wave == 1 else 1
@@ -686,6 +711,18 @@ def resolve_wave_simultaneous(
                     state.hands[ws] -= 1
                 ts.occupants.append(ws)
                 state.add_phys_op(1, 1)
+            if (
+                ts.tambour
+                and len(ts.occupants) >= 2
+                and (
+                    state.config.tambour_appel
+                    or (state.config.oubli_chaine and ts.status == STATUS_A_CONSTRUIRE)
+                )
+            ):
+                # Loi « Tout Défenseur prime sur le Tambour » : relève immédiate du Tambour
+                ts.tambour = False
+                state.tambour_en_reserve = True
+                state.add_phys_op(1, 1)
         for ls, _, is_mini in losers:
             ray_l = state.rayons[ls]
             if ray_l.est_rase:
@@ -707,6 +744,91 @@ def resolve_wave_simultaneous(
                 ray_l.parcel(ab_pos).defenseurs.append(ls)
                 state.inc_clause("repli_abatteuse")
                 state.add_phys_op(1, 1)
+
+    # 3) Poses sur la Piste des Tactiques (Dossier 2bis : oubli_chaine=True)
+    if by_piste:
+        cfg_p = state.config
+        for col in sorted(by_piste.keys()):
+            r_tid = state.reve_at(col)
+            if not cfg_p.oubli_empilement:
+                free_p = 1 if len(state.piste_defenseurs[col - 1]) == 0 else 0
+                if r_tid is not None:
+                    r_tid_s = r_tid
+                    cands_p = sorted(
+                        by_piste[col],
+                        key=lambda item, _rt=r_tid_s: (
+                            *_tile_priority_key(state, _rt, item[0]),
+                            1 if item[2] else 0,
+                        ),
+                    )
+                else:
+                    cands_p = sorted(
+                        by_piste[col],
+                        key=lambda item: (
+                            UNIVERSAL_RANK[cfg_p.peuples[item[0]]],
+                            1 if item[2] else 0,
+                        ),
+                    )
+                winners_p = cands_p[:free_p]
+                losers_p = cands_p[free_p:]
+                if track_m:
+                    if len(cands_p) > free_p:
+                        state.metrics.wave_tile_collisions[w_idx] += 1
+                    if losers_p:
+                        state.metrics.wave_evicted_pawns[w_idx] += len(losers_p)
+                if any(wt for _, wt, _ in losers_p):
+                    state.inc_clause("tambour_evince_simultane")
+                    if track_m:
+                        state.metrics.wave_tambour_evictions[w_idx] += 1
+            else:
+                winners_p = sorted(
+                    by_piste[col],
+                    key=lambda item: (
+                        UNIVERSAL_RANK[cfg_p.peuples[item[0]]],
+                        1 if item[2] else 0,
+                    ),
+                )
+                losers_p = []
+            for ws, wt, is_mini in winners_p:
+                if is_mini:
+                    assert extra_tid_lent is not None
+                    state.tiles[extra_tid_lent].lent_mini_loc = ("PISTE", col)
+                else:
+                    state.hands[ws] -= 1
+                state.piste_defenseurs[col - 1].append(ws)
+                state.add_phys_op(1, 1)
+                if (
+                    wt
+                    and cfg_p.peuples[ws] == PEUPLE_HUMAINS
+                    and state.tambour_en_reserve
+                    and r_tid is not None
+                    and not state.tiles[r_tid].tambour
+                ):
+                    state.tiles[r_tid].tambour = True
+                    state.tambour_en_reserve = False
+                    if track_m:
+                        state.metrics.tambour_placed += 1
+                    state.add_phys_op(1, 1)
+            for ls, _, is_mini in losers_p:
+                ray_l = state.rayons[ls]
+                if ray_l.est_rase:
+                    if is_mini:
+                        assert extra_tid_lent is not None
+                        ts_lent = state.tiles[extra_tid_lent]
+                        ts_lent.lent_mini_to_seat = None
+                        ts_lent.lent_mini_in_hand = False
+                        ts_lent.lent_mini_loc = None
+                    state.inc_clause("repli_main_rayon_rase")
+                else:
+                    ab_pos = ray_l.abatteuse.pos
+                    if is_mini:
+                        assert extra_tid_lent is not None
+                        state.tiles[extra_tid_lent].lent_mini_loc = ("FORET", ls, ab_pos)
+                    else:
+                        state.hands[ls] -= 1
+                    ray_l.parcel(ab_pos).defenseurs.append(ls)
+                    state.inc_clause("repli_abatteuse")
+                    state.add_phys_op(1, 1)
 
 
 def _repartir_la_clairiere(
@@ -933,6 +1055,7 @@ def _build_obs_after_own_act1(
         new_hands[me] -= 1
     new_rayons = obs.rayons
     new_tiles = obs.tiles
+    new_piste = obs.piste_defenseurs
     new_duel = obs.duel_en_reserve
     new_tamb = obs.tambour_en_reserve
 
@@ -940,6 +1063,7 @@ def _build_obs_after_own_act1(
     used_tamb = False
     used_tid: str | None = None
     rem_fp_used_tid: int | None = None
+    used_piste_col: int | None = None
 
     if act_1[0] == "FORET":
         r_seat, rang, with_duel = int(act_1[1]), int(act_1[2]), bool(act_1[3])
@@ -964,10 +1088,14 @@ def _build_obs_after_own_act1(
         tid_1 = str(act_1[1])
         with_tamb_1 = bool(act_1[2])
         used_tid = tid_1
+        keep_tamb_slot = obs.config.tambour_appel or (
+            obs.config.oubli_chaine
+            and any(t.tile_id == tid_1 and t.status == STATUS_A_CONSTRUIRE for t in obs.tiles)
+        )
         tiles_l = []
         for to in obs.tiles:
             if to.tile_id == tid_1:
-                used_spaces = 2 if with_tamb_1 else 1
+                used_spaces = 2 if (with_tamb_1 and not keep_tamb_slot) else 1
                 new_fp = max(0, to.free_places - used_spaces)
                 rem_fp_used_tid = new_fp
                 tiles_l.append(
@@ -985,6 +1113,24 @@ def _build_obs_after_own_act1(
         if with_tamb_1:
             new_tamb = False
             used_tamb = True
+    elif act_1[0] == "PISTE":
+        col_1 = int(act_1[1])
+        with_tamb_1 = bool(act_1[2])
+        used_piste_col = col_1
+        new_piste = tuple(
+            (*c, me) if idx == col_1 - 1 else c
+            for idx, c in enumerate(obs.piste_defenseurs)
+        )
+        if with_tamb_1:
+            new_tamb = False
+            used_tamb = True
+            tiles_l = []
+            for to in obs.tiles:
+                if to.status == STATUS_ACTIF and to.reve_col == col_1:
+                    tiles_l.append(dataclass_replace(to, tambour=True))
+                else:
+                    tiles_l.append(to)
+            new_tiles = tuple(tiles_l)
 
     tile_by_id = {to.tile_id: to for to in obs.tiles}
     filtered: list[Action] = []
@@ -1007,6 +1153,18 @@ def _build_obs_after_own_act1(
                 if rem_fp_used_tid < (2 if with_tamb_a else 1):
                     continue
             filtered.append(a)
+        elif a[0] == "PISTE":
+            col_a = int(a[1])
+            with_tamb_a = bool(a[2])
+            if used_tamb and with_tamb_a:
+                continue
+            if (
+                used_piste_col is not None
+                and col_a == used_piste_col
+                and not obs.config.oubli_empilement
+            ):
+                continue
+            filtered.append(a)
 
     legal_extra: tuple[Action, ...] = tuple(filtered) if filtered else (("PASSER",),)
     obs_after = dataclass_replace(
@@ -1018,6 +1176,7 @@ def _build_obs_after_own_act1(
         tambour_en_reserve=new_tamb,
         own_wave1_playable=False,
         own_extra_wave1_pawn=True,
+        piste_defenseurs=new_piste,
     )
     return obs_after, legal_extra
 
@@ -1047,7 +1206,11 @@ def _prepare_wave2(
             raise ValueError("Intention anticipée illégale")
         # Même cible sans Tambour, puis poses canoniques. Inclure les possibilités
         # d’avant sa pose si une collision restitue son accessoire.
-        same = (("TUILE", choice[1], False),) if choice[0] == "TUILE" and choice[2] else ()
+        same = (
+            ((choice[0], choice[1], False),)
+            if choice[0] in ("TUILE", "PISTE") and choice[2]
+            else ()
+        )
         initial = list_legal_wave_actions(state, seat, wave=2)
         plans[seat] = tuple(dict.fromkeys((choice, *same, *legal, *initial, ("PASSER",))))
     return plans
@@ -1390,16 +1553,49 @@ def run_step3_constructions(
 # --- Étape 4.A — L'Engagement ---
 
 
+def _cheffe_eligible_targets(state: GameState) -> list[str]:
+    """Tuiles À construire éligibles pour #23 Le Rêve de la Cheffe."""
+    cfg = state.config
+    if not cfg.cheffe_chantier_entame:
+        return sorted(
+            t_id
+            for t_id, t_st in state.tiles.items()
+            if t_st.status == STATUS_A_CONSTRUIRE
+        )
+    sh = cfg.seat_of(PEUPLE_HUMAINS)
+    out: list[str] = []
+    for t_id in sorted(state.tiles.keys()):
+        t_st = state.tiles[t_id]
+        if t_st.status != STATUS_A_CONSTRUIRE or len(t_st.occupants) < 1:
+            continue
+        if cfg.cheffe_chantier_allie and not any(s != sh for s in t_st.occupants):
+            continue
+        out.append(t_id)
+    return out
+
+
+def _is_reve_activated_on_piste(state: GameState, ts: TileState) -> bool:
+    return (
+        1 <= ts.reve_col <= TRACK_LEN
+        and len(state.piste_defenseurs[ts.reve_col - 1]) >= 1
+    )
+
+
 def _is_reve_4a2_ready(state: GameState, tid: str) -> bool:
     if not state.is_tile_power_active(tid):
         return False
+    cfg = state.config
     ts = state.tiles[tid]
-    occ = len(ts.occupants) + (1 if ts.tambour else 0)
+    if cfg.oubli_chaine:
+        activated = _is_reve_activated_on_piste(state, ts)
+    else:
+        occ = len(ts.occupants) + (1 if ts.tambour else 0)
+        activated = (len(ts.occupants) >= 1) if cfg.tambour_appel else (occ >= 1)
     if tid == "#22":
-        if occ < 1:
+        if not activated:
             return False
         has_src = state.reserve_pieges >= 1 or state.total_pieges_en_foret() >= 1
-        f0, f1 = state.config.tile_frontier_seats("#22")
+        f0, f1 = cfg.tile_frontier_seats("#22")
         has_dst = any(
             p.est_boisee_non_couverte and not p.piege
             for rs in (f0, f1)
@@ -1407,11 +1603,10 @@ def _is_reve_4a2_ready(state: GameState, tid: str) -> bool:
         )
         return has_src and has_dst
     if tid == "#23":
-        return occ == 2 and any(
-            t.status == STATUS_A_CONSTRUIRE for t in state.tiles.values()
-        )
+        ready_23 = activated if cfg.oubli_chaine else (len(ts.occupants) + (1 if ts.tambour else 0) == 2)
+        return ready_23 and bool(_cheffe_eligible_targets(state))
     if tid == "#24":
-        return ts.tambour
+        return (activated and ts.tambour) if cfg.oubli_chaine else ts.tambour
     return False
 
 
@@ -1453,11 +1648,63 @@ def run_step4b_assaut(
     for col in range(1, TRACK_LEN + 1):
         # Temps 1 — Rêve actif présent sur `col`
         r_tid = state.reve_at(col)
-        if r_tid is not None:
+        if cfg.oubli_chaine:
+            if r_tid is not None and all(
+                len(state.piste_defenseurs[c - 1]) >= 1 for c in range(1, col + 1)
+            ):
+                # Nettoyage préalable sur col des jetons dont le rayon est déjà rasé
+                for ms in cfg.universal_seats:
+                    ray_m = state.rayons[ms]
+                    for mt in MACHINE_TYPES:
+                        mach = ray_m.machine(mt)
+                        if mach.track_col == col and ray_m.est_rase:
+                            mach.track_col = 0
+                            mach.jeton_boite = True
+                            state.inc_clause("jeton_rayon_rase_remis_sac")
+                            if track_m:
+                                state.metrics.m_fate_rayon_rase += 1
+                            state.add_phys_op(3, 1)
+
+                targets = [
+                    (ms, mt)
+                    for ms in cfg.universal_seats
+                    for mt in MACHINE_TYPES
+                    if state.machine_of(ms, mt).track_col == col
+                ]
+                oubli_ok = len(targets) >= 1 and (
+                    not cfg.oubli_empilement
+                    or len(state.piste_defenseurs[col - 1]) >= len(targets)
+                )
+                if oubli_ok:
+                    for tm_s, tm_t in targets:
+                        t_mach = state.machine_of(tm_s, tm_t)
+                        t_mach.track_col = 0
+                        state.bag.append(machine_piece(t_mach.peuple, tm_t))
+                        if track_m:
+                            state.metrics.m_fate_etouffe_reve += 1
+                        state.add_phys_op(3, 1)
+                    if se is not None and se in state.piste_defenseurs[col - 1]:
+                        for tm_s, tm_t in targets:
+                            if state.reserve_anneaux < 1:
+                                break
+                            t_mach = state.machine_of(tm_s, tm_t)
+                            if not t_mach.retiree:
+                                t_mach.anneaux += 1
+                                state.reserve_anneaux -= 1
+                                state.add_phys_op(3, 1)
+                    if r_tid == "#26" and not cfg.is_tile_neutralized("#26"):
+                        for tm_s, tm_t in targets:
+                            t_mach = state.machine_of(tm_s, tm_t)
+                            if not t_mach.retiree and reculer_machine(state, tm_s, tm_t):
+                                state.add_phys_op(3, 1)
+                        state.record_tile_activation("#26")
+                _assert_invariants(state, invariant_hook, f"4B.c{col}.T1")
+        elif r_tid is not None:
             ts = state.tiles[r_tid]
             occ = len(ts.occupants) + (1 if ts.tambour else 0)
             if occ >= 1:
-                if occ == 2:
+                peut_oublier = (len(ts.occupants) == 2) if cfg.tambour_appel else (occ == 2)
+                if peut_oublier:
                     # Nettoyage préalable sur col..6 des jetons dont le rayon est déjà rasé
                     for c in range(col, TRACK_LEN + 1):
                         for ms in cfg.universal_seats:
@@ -1607,7 +1854,12 @@ def run_step4b_assaut(
             bonus_guerriere = 0
             if state.is_tile_power_active_on_ray("#21", ms):
                 ts21 = state.tiles["#21"]
-                bonus_guerriere = len(ts21.occupants) + (1 if ts21.tambour else 0)
+                if cfg.oubli_chaine:
+                    bonus_guerriere = 1 if _is_reve_activated_on_piste(state, ts21) else 0
+                elif cfg.tambour_appel:
+                    bonus_guerriere = len(ts21.occupants)
+                else:
+                    bonus_guerriere = len(ts21.occupants) + (1 if ts21.tambour else 0)
                 if bonus_guerriere > 0:
                     state.record_tile_activation("#21")
 
@@ -1762,6 +2014,35 @@ def run_step4b_assaut(
                 ray.jetons_percee.append(machine_piece(mach.peuple, mt))
                 state.add_phys_op(3, 1)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.percee")
+
+    if cfg.oubli_chaine:
+        # Reflux de fin d'Assaut (après case 6 et avant _bilan_apres_assaut)
+        activated_reves = [
+            (col_r, r_tid_r)
+            for col_r in range(1, TRACK_LEN + 1)
+            if (r_tid_r := state.reve_at(col_r)) is not None
+            and len(state.piste_defenseurs[col_r - 1]) >= 1
+        ]
+        for _col_r, r_tid_r in activated_reves:
+            ts_r = state.tiles[r_tid_r]
+            pas = 2 if ts_r.tambour else 1
+            for _ in range(pas):
+                if ts_r.status == STATUS_ACTIF:
+                    glisser_reve(state, r_tid_r)
+                    state.add_phys_op(3, 1)
+        for col_p in range(1, TRACK_LEN + 1):
+            p_list = state.piste_defenseurs[col_p - 1]
+            if p_list:
+                for owner in p_list:
+                    _return_pawn_from_loc(state, owner, ("PISTE", col_p))
+                    state.add_phys_op(3, 1)
+                p_list.clear()
+        for ts_t in state.tiles.values():
+            if ts_t.status == STATUS_ACTIF and ts_t.tambour:
+                ts_t.tambour = False
+                state.tambour_en_reserve = True
+                state.add_phys_op(3, 1)
+        _assert_invariants(state, invariant_hook, "4B.reflux")
 
     if cfg.clairiere:
         _bilan_apres_assaut(state)
@@ -2248,6 +2529,13 @@ def run_step5b_menage_ou_decompte(
         return res
 
     # 1) Retour de tous les Défenseurs en forêt (toute Mini-Tuile encore déployée revient Active sur sa frontière)
+    for col_p in range(1, TRACK_LEN + 1):
+        p_list = state.piste_defenseurs[col_p - 1]
+        if p_list:
+            for owner in p_list:
+                _return_pawn_from_loc(state, owner, ("PISTE", col_p))
+                state.add_phys_op(4, 1)
+            p_list.clear()
     for r in state.rayons:
         for p in r.parcelles:
             for owner in p.defenseurs:
@@ -2341,6 +2629,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
     st.paravents_ouverts = True
     st.tisseur_actif_debut_tour = obs.tisseur_actif_debut_tour
     st.col_sombre = list(obs.col_sombre)
+    st.piste_defenseurs = [list(c) for c in obs.piste_defenseurs]
 
     rayons: list[RayonState] = []
     for ro in obs.rayons:
@@ -2793,8 +3082,9 @@ def _apply_stepper_choice_raw(
         return
 
     if ctx == "STEP4A2_SIFFLEUR":
-        if choice[0] == "TRANSFERER":
-            ts28 = state.tiles["#28"]
+        ch_kind = str(choice[0])
+        ts28 = state.tiles["#28"]
+        if ch_kind == "TRANSFERER":
             _, os_i, g_tid = choice
             os_seat = int(os_i)
             ts28.occupants.remove(os_seat)
@@ -2810,6 +3100,58 @@ def _apply_stepper_choice_raw(
             state.add_phys_op(3, 1)
             if not ts28.occupants and ts28.tambour:
                 state.inc_clause("siffleur_transfert_tambour_seul")
+        elif ch_kind != "PASSER":
+            col_28 = ts28.reve_col
+            if ch_kind.startswith("SIFFLEUR_PISTE_"):
+                os_seat = int(choice[1])
+                src_list = state.piste_defenseurs[col_28 - 1]
+                src_list.remove(os_seat)
+                src_loc: tuple[Any, ...] = ("PISTE", col_28)
+                rem_src = src_list.count(os_seat)
+                if ch_kind == "SIFFLEUR_PISTE_GARDIEN":
+                    g_tid = str(choice[2])
+                    state.tiles[g_tid].occupants.append(os_seat)
+                    dst_loc: tuple[Any, ...] = ("TUILE", g_tid)
+                elif ch_kind == "SIFFLEUR_PISTE_PISTE":
+                    dst_col = int(choice[2])
+                    state.piste_defenseurs[dst_col - 1].append(os_seat)
+                    dst_loc = ("PISTE", dst_col)
+                else:
+                    dst_r, dst_p = int(choice[2]), int(choice[3])
+                    state.rayons[dst_r].parcel(dst_p).defenseurs.append(os_seat)
+                    dst_loc = ("FORET", dst_r, dst_p)
+                if not src_list and ts28.tambour:
+                    ts28.tambour = False
+                    state.tambour_en_reserve = True
+                    state.add_phys_op(3, 1)
+                    state.inc_clause("siffleur_transfert_tambour_seul")
+            else:
+                os_seat, sr, sp = int(choice[1]), int(choice[2]), int(choice[3])
+                src_p = state.rayons[sr].parcel(sp).defenseurs
+                src_p.remove(os_seat)
+                src_loc = ("FORET", sr, sp)
+                rem_src = src_p.count(os_seat)
+                if ch_kind == "SIFFLEUR_FORET_GARDIEN":
+                    g_tid = str(choice[4])
+                    state.tiles[g_tid].occupants.append(os_seat)
+                    dst_loc = ("TUILE", g_tid)
+                elif ch_kind == "SIFFLEUR_FORET_PISTE":
+                    dst_col = int(choice[4])
+                    state.piste_defenseurs[dst_col - 1].append(os_seat)
+                    dst_loc = ("PISTE", dst_col)
+                else:
+                    dst_r, dst_p = int(choice[4]), int(choice[5])
+                    state.rayons[dst_r].parcel(dst_p).defenseurs.append(os_seat)
+                    dst_loc = ("FORET", dst_r, dst_p)
+            _transfer_pawn_loc(
+                state,
+                os_seat,
+                src_loc,
+                dst_loc,
+                remaining_same_owner_at_src=rem_src,
+            )
+            state.record_tile_activation("#28")
+            state.add_phys_op(3, 1)
         state.concertation_cursor = ConcertationCursor(
             phase="4A2_HUM_LOOP", resolved_tiles=()
         )
@@ -2979,8 +3321,21 @@ def _apply_stepper_choice_raw(
         state.tiles["#11"].occupants.remove(def_owner)
         if choice[0] == "ARA_REVE":
             dst_tid = str(choice[1])
-            state.tiles[dst_tid].occupants.append(def_owner)
+            dst_ts = state.tiles[dst_tid]
+            dst_ts.occupants.append(def_owner)
+            if (
+                state.config.tambour_appel
+                and dst_ts.tambour
+                and len(dst_ts.occupants) >= 2
+            ):
+                dst_ts.tambour = False
+                state.tambour_en_reserve = True
+                state.add_phys_op(3, 1)
             dst_loc: tuple[Any, ...] = ("TUILE", dst_tid)
+        elif choice[0] == "ARA_PISTE":
+            dst_col = int(choice[1])
+            state.piste_defenseurs[dst_col - 1].append(def_owner)
+            dst_loc = ("PISTE", dst_col)
         else:
             dst_r, dst_p = int(choice[1]), int(choice[2])
             state.rayons[dst_r].parcel(dst_p).defenseurs.append(def_owner)
@@ -3431,36 +3786,97 @@ def _advance_stepper(
             continue
 
         if ph == "4A2_SIFFLEUR":
-            if (
-                state.is_tile_power_active("#28")
-                and len(state.tiles["#28"].occupants) >= 1
-            ):
+            if state.is_tile_power_active("#28"):
                 ts28 = state.tiles["#28"]
                 se = cfg.seat_of(PEUPLE_ENTITES)
-                assert se is not None
-                elig_g = [
-                    tid
-                    for tid in cfg.active_tiles
-                    if CATALOG_30_TILES[tid].is_voluntary_gardien
-                    and state.tiles[tid].status == STATUS_ACTIF
-                    and state.tile_free_places(tid) >= 1
-                ]
-                if elig_g:
-                    distinct_owners = sorted(
-                        set(ts28.occupants),
+                if cfg.oubli_chaine and _is_reve_activated_on_piste(state, ts28):
+                    assert se is not None
+                    col_28 = ts28.reve_col
+                    elig_g = [
+                        tid
+                        for tid in cfg.active_tiles
+                        if CATALOG_30_TILES[tid].is_voluntary_gardien
+                        and state.tiles[tid].status == STATUS_ACTIF
+                        and state.tile_free_places(tid) >= 1
+                    ]
+                    elig_cols = [
+                        c
+                        for c in range(1, TRACK_LEN + 1)
+                        if c != col_28
+                        and (
+                            cfg.oubli_empilement
+                            or len(state.piste_defenseurs[c - 1]) == 0
+                        )
+                    ]
+                    all_foret = [
+                        (dr, dp.rang)
+                        for dr in cfg.universal_seats
+                        for dp in state.rayons[dr].parcelles
+                        if dp.est_boisee_non_couverte
+                    ]
+                    opts_s: list[Action] = [("PASSER",)]
+                    distinct_piste_owners = sorted(
+                        set(state.piste_defenseurs[col_28 - 1]),
                         key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]],
                     )
-                    opts_s: list[Action] = [("PASSER",)]
-                    for os_i in distinct_owners:
+                    for os_i in distinct_piste_owners:
                         for g_tid in elig_g:
-                            opts_s.append(("TRANSFERER", os_i, g_tid))
-                    return ConcertationDecision(
-                        seat=se,
-                        callback_kind="OPTION",
-                        context="STEP4A2_SIFFLEUR",
-                        tile_id="#28",
-                        choices=tuple(opts_s),
-                    )
+                            opts_s.append(("SIFFLEUR_PISTE_GARDIEN", os_i, g_tid))
+                        for c_dst in elig_cols:
+                            opts_s.append(("SIFFLEUR_PISTE_PISTE", os_i, c_dst))
+                        for dr, dp in all_foret:
+                            opts_s.append(("SIFFLEUR_PISTE_FORET", os_i, dr, dp))
+                    f0, f1 = cfg.tile_frontier_seats("#28")
+                    for sr in sorted((f0, f1), key=lambda rs: UNIVERSAL_RANK[cfg.peuples[rs]]):
+                        for sp_obj in state.rayons[sr].parcelles:
+                            if not sp_obj.est_boisee_non_couverte or not sp_obj.defenseurs:
+                                continue
+                            sp = sp_obj.rang
+                            distinct_f_owners = sorted(
+                                set(sp_obj.defenseurs),
+                                key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]],
+                            )
+                            for os_i in distinct_f_owners:
+                                for g_tid in elig_g:
+                                    opts_s.append(("SIFFLEUR_FORET_GARDIEN", os_i, sr, sp, g_tid))
+                                for c_dst in elig_cols:
+                                    opts_s.append(("SIFFLEUR_FORET_PISTE", os_i, sr, sp, c_dst))
+                                for dr, dp in all_foret:
+                                    if (dr, dp) != (sr, sp):
+                                        opts_s.append(("SIFFLEUR_FORET_FORET", os_i, sr, sp, dr, dp))
+                    if len(opts_s) > 1:
+                        return ConcertationDecision(
+                            seat=se,
+                            callback_kind="OPTION",
+                            context="STEP4A2_SIFFLEUR",
+                            tile_id="#28",
+                            choices=tuple(opts_s),
+                        )
+                elif not cfg.oubli_chaine and len(ts28.occupants) >= 1:
+                    assert se is not None
+                    elig_g = [
+                        tid
+                        for tid in cfg.active_tiles
+                        if CATALOG_30_TILES[tid].is_voluntary_gardien
+                        and state.tiles[tid].status == STATUS_ACTIF
+                        and state.tile_free_places(tid) >= 1
+                    ]
+                    if elig_g:
+                        distinct_owners = sorted(
+                            set(ts28.occupants),
+                            key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]],
+                        )
+                        opts_s = [("PASSER",)]
+                        for os_i in distinct_owners:
+                            for g_tid in elig_g:
+                                opts_s.append(("TRANSFERER", os_i, g_tid))
+                        return ConcertationDecision(
+                            seat=se,
+                            callback_kind="OPTION",
+                            context="STEP4A2_SIFFLEUR",
+                            tile_id="#28",
+                            choices=tuple(opts_s),
+                        )
             state.concertation_cursor = ConcertationCursor(
                 phase="4A2_HUM_LOOP", resolved_tiles=()
             )
@@ -3528,11 +3944,7 @@ def _advance_stepper(
                 )
                 continue
             if tid == "#23":
-                to_build = sorted(
-                    t_id
-                    for t_id, t_st in state.tiles.items()
-                    if t_st.status == STATUS_A_CONSTRUIRE
-                )
+                to_build = _cheffe_eligible_targets(state)
                 if not to_build:
                     state.concertation_cursor = ConcertationCursor(
                         phase="4A2_HUM_LOOP", resolved_tiles=cur.resolved_tiles
@@ -3830,13 +4242,21 @@ def _advance_stepper(
                     _finish_4a3_tile(state, cur.idx, cur.pending_tiles)
                     continue
                 opts11_l: list[Action] = []
-                for r_tid in cfg.active_tiles:
-                    if (
-                        CATALOG_30_TILES[r_tid].famille == FAMILLE_REVE
-                        and state.tiles[r_tid].status == STATUS_ACTIF
-                        and state.tile_free_places(r_tid) >= 1
-                    ):
-                        opts11_l.append(("ARA_REVE", r_tid))
+                if cfg.oubli_chaine:
+                    for c_dst in range(1, TRACK_LEN + 1):
+                        if (
+                            cfg.oubli_empilement
+                            or len(state.piste_defenseurs[c_dst - 1]) == 0
+                        ):
+                            opts11_l.append(("ARA_PISTE", c_dst))
+                else:
+                    for r_tid in cfg.active_tiles:
+                        if (
+                            CATALOG_30_TILES[r_tid].famille == FAMILLE_REVE
+                            and state.tiles[r_tid].status == STATUS_ACTIF
+                            and state.tile_free_places(r_tid) >= 1
+                        ):
+                            opts11_l.append(("ARA_REVE", r_tid))
                 for ms in frontier_rays:
                     for p in state.rayons[ms].parcelles:
                         if p.est_boisee_non_couverte:

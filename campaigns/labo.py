@@ -80,6 +80,13 @@ CONFIG_KEYS: tuple[str, ...] = (
     "eveil_marge_veilleurs",
     "tapir_clairiere",
     "termitiere_clairiere",
+    # Banc d'essai des Rêves (Dossier 2 et Dossier 2bis — éteintes par défaut)
+    "gardiens_vague1",
+    "tambour_appel",
+    "cheffe_chantier_entame",
+    "cheffe_chantier_allie",
+    "oubli_chaine",
+    "oubli_empilement",
 )
 
 # Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)
