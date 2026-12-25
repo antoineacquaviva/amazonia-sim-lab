@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3192 mesures, 102 calculs. 0 à jour, 653 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3198 mesures, 103 calculs. 0 à jour, 659 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -106,6 +106,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Dossier 2 sans convention d'appariement — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut | B4_SANS_APPARIEMENT | -0.42 arbres [-0.60 ; -0.25], négligeable | 1536 paires |
 | Dossier 2 sans convention d'appariement — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "tambour_appel": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -1.05 arbres [-1.21 ; -0.88], établi | 1536 paires |
+
+## tir-d2-gardiens-v1
+
+25 déc. 2026 · à rejouer · commit `e0a550b` · `labo.py comparer --variante gardiens_vague1=true --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 1 seule : Gardiens en jeu ouverts en 1re vague`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | -0.07 arbres [-0.16 ; +0.03], négligeable | 1536 paires |
+| Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut | B4_EXPERT | -0.06 arbres [-0.15 ; +0.03], négligeable | 1536 paires |
+| Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.04 arbres [-0.04 ; +0.12], négligeable | 768 paires |
+| Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.20 arbres [-0.32 ; -0.08], négligeable | 1536 paires |
+| Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut | B3_ATTENTIF | -0.13 arbres [-0.26 ; -0.00], négligeable | 1536 paires |
+| Brique 1 seule : Gardiens en jeu ouverts en 1re vague — {"gardiens_vague1": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.06 arbres [-0.19 ; +0.08], négligeable | 1536 paires |
 
 ## tir-campagne-clairiere-d
 
