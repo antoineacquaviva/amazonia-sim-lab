@@ -1,0 +1,38 @@
+Tir : labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question 'Usages des pions (B4) sous Variante 2bis-A'
+Question : Usages des pions (B4) sous Variante 2bis-A
+Usage des pions, bot B4_EXPERT : 192 blocs (une table, un tirage, 19 parties)
+Jeu : cheffe_chantier_entame=true, gardiens_vague1=true, oubli_chaine=true
+Partie de base : 30.88 arbres, 4.0 tuiles bâties, 31.2 % de fins anticipées
+1re vague (27.8 poses par partie) : son propre rayon 65 %, un Rêve actif 32 %, un Gardien actif 1 %, un sanctuaire 1 % ; avec le Duel 2 %, avec le Tambour 6 %
+2e vague (17.1 poses par partie) : le rayon d'un autre 27 %, un Rêve actif 21 %, un Rêve à construire 17 %, un Nid à construire 14 %, un Gardien à construire 12 %, son propre rayon 8 %, un Gardien actif 1 %, un sanctuaire 0 % ; avec le Duel 2 %, avec le Tambour 8 %
+Accalmie (12.4 choix par partie) : S'infiltrer 64 %, Tendre un Piège 18 %, Enraciner 12 %, ne rien faire 6 %
+Par Peuple, les trois premiers lieux de la 1re vague / de la 2e vague :
+  MAMMIFERES : son propre rayon 73 %, un Rêve actif 26 %, un Gardien actif 2 % / le rayon d'un autre 24 %, un Rêve actif 20 %, un Nid à construire 17 %
+  REPTILES : son propre rayon 68 %, un Rêve actif 29 %, un Gardien actif 2 % / le rayon d'un autre 26 %, un Rêve actif 24 %, un Gardien à construire 17 %
+  OISEAUX : son propre rayon 69 %, un Rêve actif 28 %, un Gardien actif 2 % / le rayon d'un autre 30 %, un Rêve actif 20 %, un Gardien à construire 16 %
+  HUMAINS : un Rêve actif 50 %, son propre rayon 49 %, un Gardien actif 1 % / un Rêve à construire 49 %, un Rêve actif 21 %, le rayon d'un autre 16 %
+  ENTITES : son propre rayon 62 %, un Rêve actif 36 %, un Gardien actif 1 % / le rayon d'un autre 32 %, un Rêve à construire 22 %, un Rêve actif 21 %
+  INSECTES : son propre rayon 70 %, un Rêve actif 26 %, un sanctuaire 2 % / le rayon d'un autre 34 %, un Nid à construire 26 %, un Rêve actif 20 %
+Privation (toute la table joue sans cet usage ; perte en arbres, positive si l'usage sert) :
+usage retiré | perte [IC95] | parties changées % | tuiles bâties | fins anticipées %
+aucun chantier : plus rien ne se construit | 7.60 [6.70 ; 8.50] | 95.3 | 0.0 | 0.0
+on ne construit que des Nids | 5.69 [4.80 ; 6.59] | 90.6 | 1.4 | 4.2
+personne sur un Rêve actif | 4.86 [3.98 ; 5.74] | 78.1 | 4.1 | 14.1
+on ne construit que des Gardiens | 4.73 [3.83 ; 5.64] | 91.1 | 2.8 | 16.7
+aucun Rêve construit | 3.80 [2.89 ; 4.70] | 85.9 | 3.2 | 22.4
+1re pose en forêt seulement | 3.72 [2.94 ; 4.51] | 80.2 | 3.7 | 13.0
+aucune Infiltration | 3.51 [2.39 ; 4.63] | 95.8 | 5.1 | 27.6
+sans le Tambour | 2.52 [1.79 ; 3.25] | 64.1 | 3.5 | 20.8 | tables avec HUMAINS : 3.36 [2.42 ; 4.30]
+aucun Piège tendu | 2.00 [1.35 ; 2.65] | 62.0 | 4.1 | 25.0 | tables avec REPTILES : 2.65 [1.81 ; 3.48]
+2e pose jamais dans la forêt d'un autre | 1.44 [0.72 ; 2.16] | 77.6 | 4.3 | 26.0
+on ne construit que des Rêves | 0.79 [-0.08 ; 1.66] (non établi) | 91.1 | 2.5 | 34.9
+sans le Duel | 0.79 [0.35 ; 1.22] | 40.1 | 4.1 | 28.6 | tables avec MAMMIFERES : 1.05 [0.47 ; 1.62]
+aucun Gardien construit | 0.51 [-0.29 ; 1.30] (non établi) | 81.2 | 3.4 | 26.0
+2e pose jamais sur son propre rayon | 0.50 [0.05 ; 0.95] | 38.0 | 4.0 | 31.8
+personne sur un Gardien actif | 0.27 [-0.06 ; 0.59] (non établi) | 15.6 | 4.0 | 30.2
+aucun Nid construit | 0.26 [-0.54 ; 1.06] (non établi) | 61.5 | 3.6 | 36.5
+personne sur un sanctuaire | 0.25 [0.08 ; 0.42] | 9.9 | 4.1 | 24.5
+aucun Enracinement choisi (celui de fin de Tour 7 reste automatique) | -0.52 [-0.95 ; -0.08] | 50.0 | 4.1 | 25.5
+Traçabilité : commit f05aa86, PyPy 3.11.17, 3648 parties, 335.9 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas la valeur d'un usage que le bot joue mal : elle est sous-estimée · Rejeu : labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question 'Usages des pions (B4) sous Variante 2bis-A' --workers 4 (commit f05aa86)
+Machine : PyPy 3.11.17, 4 cœurs, 336 s, code 0
