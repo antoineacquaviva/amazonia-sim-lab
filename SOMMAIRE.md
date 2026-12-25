@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3234 mesures, 109 calculs. 0 à jour, 695 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3240 mesures, 110 calculs. 0 à jour, 701 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -65,6 +65,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Duel direct Variante 2bis-B moins Variante 2bis-A — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | -3.08 arbres [-3.31 ; -2.85], établi | 1536 paires |
 | Duel direct Variante 2bis-B moins Variante 2bis-A — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} | B3_ATTENTIF | -2.94 arbres [-3.17 ; -2.71], établi | 1536 paires |
 | Duel direct Variante 2bis-B moins Variante 2bis-A — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -2.25 arbres [-2.48 ; -2.01], établi | 1536 paires |
+
+## tir-d2bis-b-bouquet
+
+25 déc. 2026 · à rejouer · commit `167b36f` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | -2.29 arbres [-2.54 ; -2.04], établi | 1536 paires |
+| Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut | B4_EXPERT | -3.54 arbres [-3.84 ; -3.23], établi | 1536 paires |
+| Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -4.50 arbres [-4.83 ; -4.18], établi | 1536 paires |
+| Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -7.06 arbres [-7.39 ; -6.72], établi | 1536 paires |
+| Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut | B3_ATTENTIF | -6.84 arbres [-7.16 ; -6.51], établi | 1536 paires |
+| Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -6.80 arbres [-7.14 ; -6.46], établi | 1536 paires |
 
 ## tir-d2bis-b-6j
 

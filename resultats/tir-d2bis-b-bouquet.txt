@@ -1,0 +1,15 @@
+Tir : labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question 'Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel'
+Question : Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_chaine": true, "oubli_empilement": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée sans bonus : -2.29 arbre(s), IC95 [-2.54 ; -2.04], réf. 31.28 | fins anticipées 21.29 % (-9.8) | 1536 paires, 331.6 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 0.13 -> 0.0 %, Sommeil 21.16 -> 11.46 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -3.54 arbre(s), IC95 [-3.84 ; -3.23], réf. 33.05 | fins anticipées 46.09 % (-19.0) | 1536 paires, 288.6 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.96 -> 5.34 %, Sommeil 35.42 -> 21.61 %, les deux 0.72 -> 0.13 %
+- B4_EXPERT / fin anticipée prioritaire : -4.50 arbre(s), IC95 [-4.83 ; -4.18], réf. 34.17 | fins anticipées 52.93 % (-20.8) | 1536 paires, 277.7 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.83 -> 4.75 %, Sommeil 41.73 -> 26.95 %, les deux 1.37 -> 0.39 %
+- B3_ATTENTIF / fin anticipée sans bonus : -7.06 arbre(s), IC95 [-7.39 ; -6.72], réf. 33.45 | fins anticipées 30.08 % (-24.4) | 1536 paires, 67.7 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 0.0 -> 0.0 %, Sommeil 30.08 -> 5.66 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -6.84 arbre(s), IC95 [-7.16 ; -6.51], réf. 33.04 | fins anticipées 26.43 % (-20.4) | 1536 paires, 38.4 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 0.46 -> 0.33 %, Sommeil 25.78 -> 5.66 %, les deux 0.2 -> 0.0 %
+- B3_ATTENTIF / fin anticipée prioritaire : -6.80 arbre(s), IC95 [-7.14 ; -6.46], réf. 32.47 | fins anticipées 35.29 % (-24.3) | 1536 paires, 32.5 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 8.53 -> 5.4 %, Sommeil 26.43 -> 5.6 %, les deux 0.33 -> 0.0 %
+Robustesse : ROBUSTE (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 167b36f, PyPy 3.11.17, 18432 parties, 1036.6 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question 'Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel' --workers 4 (commit 167b36f)
+Machine : PyPy 3.11.17, 4 cœurs, 1037 s, code 0
