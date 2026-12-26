@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3617 mesures, 138 calculs. 631 à jour, 447 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3633 mesures, 139 calculs. 631 à jour, 463 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -95,6 +95,29 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Dossier 2ter sans convention d'appariement — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B4_SANS_APPARIEMENT | -0.88 arbres [-1.11 ; -0.65], établi | 1536 paires |
 | Dossier 2ter sans convention d'appariement — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -0.88 arbres [-1.11 ; -0.66], établi | 1536 paires |
+
+## tir-d2ter-chance
+
+26 déc. 2026 · à rejouer · commit `3530e44` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --tables 160 --repliques 1 --budget-s 3000 --question Presence des Peuples et taille de table sous Dossier 2ter`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B3_ATTENTIF | 12.10 points de forêt [11.50 ; 12.60], descriptif | 160 tables |
+| Score des tables où siègent les MAMMIFERES, moins les autres tables | B3_ATTENTIF | -3.60 points de forêt [-6.40 ; -1.00], établi | 160 tables |
+| Score des tables où siègent les REPTILES, moins les autres tables | B3_ATTENTIF | +8.10 points de forêt [+5.30 ; +11.40], établi | 160 tables |
+| Score des tables où siègent les OISEAUX, moins les autres tables | B3_ATTENTIF | -1.10 points de forêt [-4.00 ; +2.00], non établi | 160 tables |
+| Score des tables où siègent les HUMAINS, moins les autres tables | B3_ATTENTIF | +2.60 points de forêt [-0.20 ; +5.50], non établi | 160 tables |
+| Score des tables où siègent les ENTITES, moins les autres tables | B3_ATTENTIF | -0.60 points de forêt [-3.80 ; +3.20], non établi | 160 tables |
+| Score des tables où siègent les INSECTES, moins les autres tables | B3_ATTENTIF | -5.40 points de forêt [-8.50 ; -2.60], établi | 160 tables |
+| Chance à table fixée : écart-type du score d'une partie à l'autre | B4_EXPERT | 12.80 points de forêt [12.40 ; 13.30], descriptif | 160 tables |
+| Score des tables où siègent les MAMMIFERES, moins les autres tables | B4_EXPERT | -6.40 points de forêt [-9.20 ; -3.50], établi | 160 tables |
+| Score des tables où siègent les REPTILES, moins les autres tables | B4_EXPERT | +5.30 points de forêt [+2.80 ; +8.20], établi | 160 tables |
+| Score des tables où siègent les OISEAUX, moins les autres tables | B4_EXPERT | -3.10 points de forêt [-6.30 ; +0.00], non établi | 160 tables |
+| Score des tables où siègent les HUMAINS, moins les autres tables | B4_EXPERT | +6.70 points de forêt [+3.80 ; +9.10], établi | 160 tables |
+| Score des tables où siègent les ENTITES, moins les autres tables | B4_EXPERT | +3.50 points de forêt [+0.50 ; +6.90], établi | 160 tables |
+| Score des tables où siègent les INSECTES, moins les autres tables | B4_EXPERT | -6.10 points de forêt [-9.20 ; -3.50], établi | 160 tables |
+| B4_EXPERT moins B3_ATTENTIF | B4_EXPERT, B3_ATTENTIF | +0.10 arbres [-0.40 ; +0.58], non établi | 160 tables |
+| Part de la chance dans la variance du score, sur l'échelle B3_ATTENTIF < B4_EXPERT | B3_ATTENTIF, B4_EXPERT | 100.00 % [99.80 ; 100.00], descriptif | 160 tables |
 
 ## tir-d2ter-causes
 
