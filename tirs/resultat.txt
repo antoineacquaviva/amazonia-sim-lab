@@ -1,0 +1,15 @@
+Tir : labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true insectes_depart_2=true --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question 'Apport propre du depart a 2 Insectes par-dessus le noyau'
+Question : Apport propre du depart a 2 Insectes par-dessus le noyau
+Référence : {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true}
+Variante  : {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée sans bonus : +0.19 arbre(s), IC95 [-0.01 ; +0.40], réf. 31.07 | fins anticipées 19.4 % (-0.1) | 768 paires, 151.4 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 19.4 -> 19.27 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : +0.39 arbre(s), IC95 [+0.15 ; +0.62], réf. 31.05 | fins anticipées 22.66 % (+1.6) | 768 paires, 113.9 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 4.56 -> 3.78 %, Sommeil 17.84 -> 20.18 %, les deux 0.26 -> 0.26 %
+- B4_EXPERT / fin anticipée prioritaire : +0.43 arbre(s), IC95 [+0.20 ; +0.66], réf. 32.08 | fins anticipées 35.42 % (+2.5) | 768 paires, 106.7 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 10.68 -> 11.85 %, Sommeil 24.09 -> 25.13 %, les deux 0.65 -> 0.91 %
+- B3_ATTENTIF / fin anticipée sans bonus : +0.27 arbre(s), IC95 [+0.06 ; +0.49], réf. 31.95 | fins anticipées 19.79 % (+0.5) | 192 paires, 17.5 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 19.79 -> 20.31 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : +0.29 arbre(s), IC95 [+0.05 ; +0.54], réf. 31.72 | fins anticipées 16.15 % (+0.5) | 192 paires, 10.2 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 1.56 -> 1.04 %, Sommeil 14.58 -> 15.62 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée prioritaire : +0.21 arbre(s), IC95 [+0.00 ; +0.42], réf. 31.56 | fins anticipées 20.83 % (+0.0) | 192 paires, 8.2 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 3.12 -> 2.08 %, Sommeil 17.71 -> 18.75 %, les deux 0.0 -> 0.0 %
+Robustesse : ROBUSTE (6 cellule(s), heuristique, recherche)
+Traçabilité : commit f513d6c, PyPy 3.11.17, 5760 parties, 408.3 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true insectes_depart_2=true --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question 'Apport propre du depart a 2 Insectes par-dessus le noyau' --workers 4 (commit f513d6c)
+Machine : PyPy 3.11.17, 4 cœurs, 408 s, code 0
