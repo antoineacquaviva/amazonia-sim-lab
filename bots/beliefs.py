@@ -7,6 +7,7 @@ from collections.abc import Mapping
 
 from engine.assises import PEUPLE_OISEAUX, UNIVERSAL_RANK
 from engine.catalog import CATALOG_30_TILES, FAMILLE_REVE
+from engine.regles import max_col_oubli_reve
 from engine.rng import (
     CANONICAL_21_BAG_PIECES,
     MACHINE_ABATTEUSE,
@@ -129,6 +130,7 @@ def _compute_world_likelihood_w2(
     if obs.wave != 2 or partner_reasoning < 1:
         return 1.0
     cfg = obs.config
+    zone_max = max_col_oubli_reve(cfg) if cfg.oubli_case_entiere else 0
     # Recenser toutes les défenses actuellement sur le plateau par propriétaire
     parcel_defs_by_seat: dict[int, set[tuple[int, int]]] = {}
     reve_defs_by_seat: dict[int, set[int]] = {}
@@ -140,7 +142,11 @@ def _compute_world_likelihood_w2(
         if (
             to.status == STATUS_ACTIF
             and CATALOG_30_TILES[to.tile_id].famille == FAMILLE_REVE
-            and to.reve_col > 0
+            and (
+                (1 <= to.reve_col <= zone_max)
+                if cfg.oubli_case_entiere
+                else (to.reve_col > 0)
+            )
         ):
             for owner in to.occupants:
                 reve_defs_by_seat.setdefault(owner, set()).add(to.reve_col)
@@ -160,7 +166,11 @@ def _compute_world_likelihood_w2(
                     to_t is not None
                     and to_t.status == STATUS_ACTIF
                     and CATALOG_30_TILES[tid_t].famille == FAMILLE_REVE
-                    and to_t.reve_col > 0
+                    and (
+                        (1 <= to_t.reve_col <= zone_max)
+                        if cfg.oubli_case_entiere
+                        else (to_t.reve_col > 0)
+                    )
                 ):
                     reve_defs_by_seat.setdefault(s_t, set()).add(to_t.reve_col)
 

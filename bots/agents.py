@@ -15,6 +15,7 @@ from bots.valuation import (
 )
 from bots.veille import lire_la_veillee
 from engine.assises import (
+    PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
     UNIVERSAL_RANK,
 )
@@ -27,7 +28,7 @@ from engine.core import (
     run_step4a_engagement,
     run_step4b_assaut,
 )
-from engine.regles import check_triomphe_outcome
+from engine.regles import check_triomphe_outcome, max_col_oubli_reve
 from engine.rng import (
     MACHINE_ABATTEUSE,
     PIECE_KIND_MACHINE,
@@ -38,6 +39,7 @@ from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    GameConfig,
     PlayerObservation,
     RayonObs,
     TileObs,
@@ -178,6 +180,255 @@ def _tile_build_eff_turns(
     return 7 - tour
 
 
+def _humains_engagement_reve_ready_2places(
+    cfg: GameConfig,
+    tiles: Sequence[Any],
+    tentative_wave2: Sequence[tuple[int, Action]] = (),
+    hands: Sequence[int] = (),
+    tambour_en_reserve: bool = False,
+) -> tuple[int, set[str]]:
+    """Détecte génériquement un Rêve actif gouverné par les Humains de mode ENGAGEMENT.
+
+    Retourne ``(etat, ids_prets)`` :
+    - ``0`` : inactif, neutralisé ou inatteignable ;
+    - ``1`` : atteignable à 2 places en Vague 2 avec les mains restantes ;
+    - ``2`` : au moins un tel Rêve atteint déjà 2 places prises (avec ``tentative_wave2``).
+    """
+    if not cfg.cheffe_chantier_entame:
+        return (0, set())
+    sh = cfg.seat_of(PEUPLE_HUMAINS)
+    ids_ready: set[str] = set()
+    reachable = False
+    for t in tiles:
+        tid = t.tile_id
+        is_neut = cfg.is_tile_neutralized(tid)
+        if t.status != STATUS_ACTIF or is_neut:
+            continue
+        td = CATALOG_30_TILES[tid]
+        if (
+            td.famille != FAMILLE_REVE
+            or td.gouverneur != PEUPLE_HUMAINS
+            or td.mode != "ENGAGEMENT"
+        ):
+            continue
+        base_p = len(t.occupants) + (1 if t.tambour else 0)
+        subs_on_t = [
+            (s_t, bool(act[2]))
+            for s_t, act in tentative_wave2
+            if act and act[0] == "TUILE" and str(act[1]) == tid
+        ]
+        add_p = len(subs_on_t)
+        if (
+            base_p == 0
+            and tambour_en_reserve
+            and any(
+                cfg.peuples[s_t] == PEUPLE_HUMAINS and wt_t for s_t, wt_t in subs_on_t
+            )
+        ):
+            add_p = max(add_p, 2)
+        if min(2, base_p + add_p) >= 2:
+            ids_ready.add(tid)
+            continue
+        avail = sum(1 for h in hands if h >= 1)
+        can_tamb = (
+            base_p == 0
+            and tambour_en_reserve
+            and sh is not None
+            and len(hands) > sh
+            and hands[sh] >= 1
+        )
+        if base_p + avail >= 2 or can_tamb:
+            reachable = True
+    if ids_ready:
+        return (2, ids_ready)
+    return (1, set()) if reachable else (0, set())
+
+
+def _d2ter_active_reve_score(
+    *,
+    cfg: GameConfig,
+    tid: str,
+    reve_col: int,
+    occupants: Sequence[int],
+    has_tamb: bool,
+    is_neutralized: bool,
+    with_tamb: bool,
+    ally_humains_with_tamb: bool,
+    observer_peuple: str,
+    reserve_anneaux: int,
+    n_vis_on_reve: int,
+    exp_hidden_on_reve: float,
+    n_secret: int,
+    frontier_threat: bool,
+    has_build_target: bool,
+    probe_val: float,
+    etouffeur_bonus: float,
+    tile_knowledge: float,
+    sprint_mode: bool,
+    patron_ray_set: bool,
+    col_sombre: Sequence[bool],
+    wave: int,
+    for_preselect: bool = False,
+) -> float:
+    """Barème générique partagé d'un Rêve ACTIF sous oubli_case_entiere et/ou tambour_appel."""
+    td = CATALOG_30_TILES[tid]
+    zone_max = max_col_oubli_reve(cfg)
+    in_zone = 1 <= reve_col <= zone_max
+    occ_real = len(occupants)
+    span_f = float(max(0, 7 - reve_col)) / 6.0 if reve_col > 0 else 0.0
+    entites_involved = (observer_peuple == PEUPLE_ENTITES) or any(
+        cfg.peuples[s_o] == PEUPLE_ENTITES for s_o in occupants
+    )
+    has_ring_bonus = entites_involved and (reserve_anneaux >= 1)
+    on_light = 1 <= reve_col <= 6 and not col_sombre[reve_col - 1]
+    sprint_b = (18.0 if (patron_ray_set and on_light) else 12.0) if sprint_mode else 0.0
+
+    # Cas A — Rêve portant déjà 1 Défenseur + Tambour (ou annonce Humains avec Tambour sur vide)
+    is_tamb_relief = cfg.tambour_appel and (
+        (occ_real == 1 and has_tamb) or (occ_real == 0 and ally_humains_with_tamb)
+    )
+    if is_tamb_relief:
+        continu_useful = (not is_neutralized) and td.mode == "CONTINU" and frontier_threat
+        if not in_zone:
+            return 22.0 if continu_useful else -25.0
+        if n_vis_on_reve >= 1:
+            sc = 44.0 + 18.0 * float(min(3, n_vis_on_reve) - 1) + 8.0 * span_f
+            if has_ring_bonus:
+                sc += 14.0 * float(min(reserve_anneaux, n_vis_on_reve))
+            if (not is_neutralized) and td.mode == "ETOUFFEMENT":
+                sc += 6.0 * tile_knowledge
+            return sc + etouffeur_bonus + sprint_b
+        if n_secret == 0:
+            return 22.0 if continu_useful else -25.0
+        if continu_useful:
+            return 22.0 + 10.0 * exp_hidden_on_reve
+        if for_preselect:
+            return 10.0 + 14.0 * exp_hidden_on_reve
+        return -18.0 + 28.0 * exp_hidden_on_reve
+
+    # Cas B — Rêve dans le sas (hors zone d'Oubli)
+    if cfg.oubli_case_entiere and not in_zone:
+        if occ_real == 0:
+            sc = 18.0 + 8.0 * span_f + 10.0
+            if not is_neutralized:
+                sc += probe_val * 3.0
+                if td.mode == "CONTINU" and frontier_threat:
+                    sc += 10.0
+            return sc + etouffeur_bonus + sprint_b
+        # 2e Défenseur sans Tambour dans le sas
+        needs_2_for_power = (
+            (not is_neutralized)
+            and td.mode == "ENGAGEMENT"
+            and td.gouverneur == PEUPLE_HUMAINS
+            and has_build_target
+        ) or ((not is_neutralized) and td.mode == "CONTINU" and frontier_threat)
+        if needs_2_for_power:
+            return 22.0 + 6.0 * span_f
+        if sprint_mode:
+            return 22.0
+        if reve_col - 1 > zone_max:
+            return 16.0 if for_preselect else 12.0
+        return 10.0 if for_preselect else -6.0
+
+    # Cas C — Rêve en zone d'Oubli (hors Cas A)
+    if cfg.oubli_case_entiere:
+        if for_preselect:
+            sc = 26.0 + 6.0 * span_f + (12.0 if occ_real == 1 else 6.0)
+        else:
+            sc = 18.0 + 8.0 * span_f + (18.0 if occ_real == 1 else 10.0)
+        if n_vis_on_reve >= 1:
+            vis_b = 22.0 + 16.0 * float(min(3, n_vis_on_reve) - 1)
+            if occ_real == 1:
+                sc += vis_b
+            elif with_tamb and not cfg.tambour_appel:
+                sc += vis_b + 6.0
+            elif with_tamb and cfg.tambour_appel:
+                sc += (0.65 if wave == 1 else 0.35) * vis_b
+            else:
+                sc += 0.55 * vis_b
+            if has_ring_bonus:
+                ring_b = 12.0 * float(min(reserve_anneaux, n_vis_on_reve))
+                if occ_real == 1 or (with_tamb and not cfg.tambour_appel):
+                    sc += ring_b
+                else:
+                    sc += 0.6 * ring_b
+        else:
+            sc += 12.0 * exp_hidden_on_reve * (1.25 if has_ring_bonus else 1.0)
+        if not for_preselect and not is_neutralized:
+            sc += probe_val * 3.0
+        return sc + etouffeur_bonus + sprint_b
+
+    # Test isolé de tambour_appel (sans oubli_case_entiere)
+    if for_preselect:
+        sc = 26.0 + 6.0 * span_f + (12.0 if occ_real == 1 else 6.0)
+        if n_vis_on_reve >= 1:
+            sc += 14.0 if occ_real == 1 else 6.0
+        return sc
+    sc = 18.0 + 8.0 * span_f + (18.0 if occ_real == 1 else 10.0)
+    if n_vis_on_reve >= 1:
+        if occ_real == 1:
+            sc += 18.0
+        elif occ_real == 0 and with_tamb:
+            sc += 12.0 if wave == 1 else 6.0
+        elif occ_real == 0:
+            sc += 8.0
+    if not is_neutralized:
+        sc += probe_val * 3.0
+    return sc + etouffeur_bonus + sprint_b
+
+
+def _d2ter_reve_die_cost(
+    d: int,
+    *,
+    cfg: GameConfig,
+    t_seat: int,
+    tiles: Sequence[Any],
+    reserve_anneaux: int,
+    tent_subs: Sequence[tuple[int, Action]] = (),
+    other_frontier_cols: Sequence[tuple[int, int]] = (),
+) -> float | None:
+    """Retourne un coût négatif si le dé ``d`` tombe sous un Rêve armé en zone d'Oubli, sinon None."""
+    zone_max = max_col_oubli_reve(cfg)
+    if cfg.oubli_case_entiere and not (1 <= d <= zone_max):
+        return None
+    for t in tiles:
+        tid = t.tile_id
+        if (
+            t.status != STATUS_ACTIF
+            or CATALOG_30_TILES[tid].famille != FAMILLE_REVE
+            or not (1 <= t.reve_col <= zone_max)
+        ):
+            continue
+        rc = t.reve_col
+        if cfg.oubli_case_entiere:
+            if rc != d:
+                continue
+        else:
+            f0, f1 = cfg.tile_frontier_seats(tid)
+            if t_seat not in (f0, f1) or rc > d:
+                continue
+            if any(
+                ms in (f0, f1) and rc <= col_m < d for ms, col_m in other_frontier_cols
+            ):
+                continue
+        eff_occ = list(t.occupants)
+        eff_tamb = bool(t.tambour)
+        for s_t, act_t in tent_subs:
+            if act_t and act_t[0] == "TUILE" and str(act_t[1]) == tid:
+                eff_occ.append(s_t)
+                if bool(act_t[2]) and cfg.peuples[s_t] == PEUPLE_HUMAINS:
+                    eff_tamb = True
+        armed = (
+            (len(eff_occ) >= 2)
+            if cfg.tambour_appel
+            else (len(eff_occ) + (1 if eff_tamb else 0) >= 2)
+        )
+        if armed:
+            ent_part = any(cfg.peuples[s_o] == PEUPLE_ENTITES for s_o in eff_occ)
+            return -24.0 if (ent_part and reserve_anneaux >= 1) else -18.0
+    return None
+
+
 def compute_wave2_confirm_assignments(
     obs: PlayerObservation,
     *,
@@ -245,6 +496,24 @@ def compute_wave2_confirm_assignments(
         for s_t, _ in obs.tentative_wave2
         if s_t not in locked_set and s_t not in assigned
     }
+    cheffe_etat = 0
+    cheffe_ready_ids: set[str] = set()
+    if obs.config.cheffe_chantier_entame:
+        cheffe_etat, cheffe_ready_ids = _humains_engagement_reve_ready_2places(
+            obs.config,
+            obs.tiles,
+            obs.tentative_wave2,
+            obs.hands,
+            obs.tambour_en_reserve,
+        )
+        if cheffe_etat == 2 and cheffe_ready_ids:
+            for s_t, t_act in obs.tentative_wave2:
+                if (
+                    t_act
+                    and t_act[0] == "TUILE"
+                    and str(t_act[1]) in cheffe_ready_ids
+                ):
+                    free_refl.discard(s_t)
     solo_openers = sorted(
         solo_raw,
         key=lambda item: (
@@ -253,6 +522,15 @@ def compute_wave2_confirm_assignments(
             item[0],
         ),
     )
+    if cheffe_etat == 2 and not any(
+        to_c.status == STATUS_A_CONSTRUIRE and len(to_c.occupants) >= 1
+        for to_c in obs.tiles
+    ):
+        for tid_c, s_open_c in solo_openers:
+            if s_open_c not in assigned:
+                assigned[s_open_c] = tid_c
+                free_refl.discard(s_open_c)
+                break
     for tid, s_open in solo_openers:
         if s_open in assigned or not pairing_convention:
             continue
@@ -848,6 +1126,7 @@ class HeuristicParameterizedAgent:
         ally_tent_forest: dict[tuple[int, int], int] | None = None,
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None,
         confirm_assignments: dict[int, str | None] | None = None,
+        cheffe_etat: int = 0,
     ) -> float:
         if act[0] == "PASSER":
             return -1e9
@@ -954,12 +1233,26 @@ class HeuristicParameterizedAgent:
             if (has_tent and ally_tent_tiles is not None)
             else []
         )
+        ally_humains_with_tamb = any(
+            obs.config.peuples[a_s] == PEUPLE_HUMAINS and a_wt
+            for a_s, a_wt in ally_on_tile
+        )
 
         if self.forbid_build and to.status == STATUS_A_CONSTRUIRE:
             return -50.0
 
         score = 8.0 + self.tile_build_bonus * 0.4
+        coop_tamb_relief = False
         if to.status == STATUS_A_CONSTRUIRE:
+            if (
+                obs.config.tambour_appel
+                and td.famille == FAMILLE_REVE
+                and (
+                    (len(to.occupants) == 1 and to.tambour)
+                    or (len(to.occupants) == 0 and ally_humains_with_tamb)
+                )
+            ):
+                return -30.0
             eff_turns = _tile_build_eff_turns(
                 obs.tour, obs.col_sombre, obs.config.build_end_of_turn, td
             )
@@ -986,16 +1279,28 @@ class HeuristicParameterizedAgent:
                         + spec * 5.0
                         + self.tile_build_bonus
                     )
+                    cheffe_open_ok = (
+                        obs.config.cheffe_chantier_entame
+                        and cheffe_etat >= 1
+                        and len(to.occupants) == 0
+                        and not to.tambour
+                        and not any(
+                            t_c.status == STATUS_A_CONSTRUIRE and len(t_c.occupants) >= 1
+                            for t_c in obs.tiles
+                        )
+                    )
                     if wave == 2 and not has_tent:
                         n_other_w2 = sum(
                             1
                             for s_i, h_i in enumerate(obs.hands)
                             if s_i != obs.observer_seat and h_i >= 1
                         )
-                        if not obs.config.wave2_confirm_pass or n_other_w2 == 0:
+                        if (not obs.config.wave2_confirm_pass or n_other_w2 == 0) and not cheffe_open_ok:
                             score -= 25.0
                         elif obs.config.build_wave2_only:
                             score += 4.5
+                        if cheffe_open_ok:
+                            score += 22.0 if cheffe_etat == 2 else 12.0
                 if self.sprint_mode and not obs.config.disable_triomphe:
                     quorum_sp = lire_la_veillee(obs.config, obs.tiles).joueurs_a_reunir()
                     sanc_sp = sum(
@@ -1129,50 +1434,223 @@ class HeuristicParameterizedAgent:
                     score = base_v
         elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
             # Mécanique commune de Rêve (veille frontière col..6 + Glissement) même si neutralisé
-            occ_n = len(to.occupants) + (1 if to.tambour else 0)
-            span_f = float(max(0, 7 - to.reve_col)) / 6.0 if to.reve_col > 0 else 0.0
             f0, f1 = obs.config.tile_frontier_seats(tid)
-            frontier_mach_in_range = False
-            if to.reve_col > 0:
-                for sd_obs in obs.seat_draws:
-                    dp_obs = sd_obs.revealed_piece
-                    if (
-                        dp_obs is None
-                        or dp_obs.kind != PIECE_KIND_MACHINE
-                        or not sd_obs.dice
-                    ):
-                        continue
-                    ms_obs = obs.config.seat_of(dp_obs.peuple or "")
-                    if ms_obs in (f0, f1) and sd_obs.dice[0] >= to.reve_col:
-                        frontier_mach_in_range = True
-                        break
-                if not frontier_mach_in_range:
-                    for ms_obs in (f0, f1):
-                        r_obs = obs.rayons[ms_obs]
+            if obs.config.oubli_case_entiere or obs.config.tambour_appel:
+                zone_max = max_col_oubli_reve(obs.config)
+                in_zone = 1 <= to.reve_col <= zone_max
+                n_secret = sum(
+                    1
+                    for sd_s in obs.seat_draws
+                    if sd_s.seat != obs.observer_seat
+                    and not sd_s.is_public
+                    and sd_s.has_secret_draw
+                )
+                n_vis_on_reve = 0
+                exp_hidden_on_reve = 0.0
+                if obs.config.oubli_case_entiere:
+                    if in_zone:
+                        vis_targets: set[tuple[int, str]] = set()
+                        for r_obs in obs.rayons:
+                            if r_obs.est_rase:
+                                continue
+                            if (
+                                not r_obs.abatteuse.retiree
+                                and r_obs.abatteuse.anneaux == 0
+                                and r_obs.abatteuse.track_col == to.reve_col
+                            ):
+                                vis_targets.add((r_obs.seat, MACHINE_ABATTEUSE))
+                            if (
+                                not r_obs.bulldozer.retiree
+                                and r_obs.bulldozer.anneaux == 0
+                                and r_obs.bulldozer.track_col == to.reve_col
+                            ):
+                                vis_targets.add((r_obs.seat, "BULLDOZER"))
+                        for sd_obs in obs.seat_draws:
+                            if (
+                                self.blind_own_draw
+                                and sd_obs.seat == obs.observer_seat
+                                and not sd_obs.is_public
+                            ):
+                                continue
+                            dp_obs = sd_obs.revealed_piece
+                            if (
+                                dp_obs is None
+                                or dp_obs.kind != PIECE_KIND_MACHINE
+                                or not sd_obs.dice
+                                or sd_obs.dice[0] != to.reve_col
+                            ):
+                                continue
+                            ms_obs = obs.config.seat_of(dp_obs.peuple or "")
+                            if ms_obs is None or obs.rayons[ms_obs].est_rase:
+                                continue
+                            r_chk = obs.rayons[ms_obs]
+                            m_chk = (
+                                r_chk.abatteuse
+                                if dp_obs.subtype == MACHINE_ABATTEUSE
+                                else r_chk.bulldozer
+                            )
+                            if not m_chk.retiree and m_chk.anneaux == 0:
+                                vis_targets.add((ms_obs, dp_obs.subtype or ""))
+                        n_vis_on_reve = len(vis_targets)
+                        if n_secret > 0:
+                            u_sec, _ = deduce_unseen_pieces(obs)
+                            n_sec_mach = sum(
+                                1 for bp in u_sec if bp.kind == PIECE_KIND_MACHINE
+                            )
+                            est_m = (
+                                float(n_secret) * float(n_sec_mach) / float(len(u_sec))
+                                if u_sec
+                                else 0.0
+                            )
+                            exp_hidden_on_reve = est_m / 6.0
+                else:
+                    frontier_mach = False
+                    if to.reve_col > 0:
+                        for sd_obs in obs.seat_draws:
+                            if (
+                                self.blind_own_draw
+                                and sd_obs.seat == obs.observer_seat
+                                and not sd_obs.is_public
+                            ):
+                                continue
+                            dp_obs = sd_obs.revealed_piece
+                            if (
+                                dp_obs is None
+                                or dp_obs.kind != PIECE_KIND_MACHINE
+                                or not sd_obs.dice
+                            ):
+                                continue
+                            ms_obs = obs.config.seat_of(dp_obs.peuple or "")
+                            if ms_obs in (f0, f1) and sd_obs.dice[0] >= to.reve_col:
+                                r_chk = obs.rayons[ms_obs]
+                                m_chk = (
+                                    r_chk.abatteuse
+                                    if dp_obs.subtype == MACHINE_ABATTEUSE
+                                    else r_chk.bulldozer
+                                )
+                                if not r_chk.est_rase and not m_chk.retiree and m_chk.anneaux == 0:
+                                    frontier_mach = True
+                                    break
+                        if not frontier_mach:
+                            for ms_obs in (f0, f1):
+                                r_obs = obs.rayons[ms_obs]
+                                if r_obs.est_rase:
+                                    continue
+                                if (
+                                    (
+                                        not r_obs.abatteuse.retiree
+                                        and r_obs.abatteuse.anneaux == 0
+                                        and r_obs.abatteuse.track_col >= to.reve_col
+                                    )
+                                    or (
+                                        not r_obs.bulldozer.retiree
+                                        and r_obs.bulldozer.anneaux == 0
+                                        and r_obs.bulldozer.track_col >= to.reve_col
+                                    )
+                                ):
+                                    frontier_mach = True
+                                    break
+                    n_vis_on_reve = 1 if frontier_mach else 0
+                    exp_hidden_on_reve = (
+                        (float(n_secret) / 6.0)
+                        * float(max(0, 7 - to.reve_col))
+                        * (2.0 / float(obs.config.n_players))
+                        if n_secret > 0 and to.reve_col > 0
+                        else 0.0
+                    )
+                frontier_threat = ray_threats[f0][0] > 0.0 or ray_threats[f1][0] > 0.0
+                has_build_target = any(
+                    t_c.status == STATUS_A_CONSTRUIRE
+                    and (not obs.config.cheffe_chantier_entame or len(t_c.occupants) >= 1)
+                    for t_c in obs.tiles
+                )
+                probe_v = 0.0 if to.is_neutralized else self._probe_tile_special_value(obs, tid)
+                score = _d2ter_active_reve_score(
+                    cfg=obs.config,
+                    tid=tid,
+                    reve_col=to.reve_col,
+                    occupants=to.occupants,
+                    has_tamb=to.tambour,
+                    is_neutralized=to.is_neutralized,
+                    with_tamb=with_tamb,
+                    ally_humains_with_tamb=ally_humains_with_tamb,
+                    observer_peuple=obs.observer_peuple,
+                    reserve_anneaux=obs.reserve_anneaux,
+                    n_vis_on_reve=n_vis_on_reve,
+                    exp_hidden_on_reve=exp_hidden_on_reve,
+                    n_secret=n_secret,
+                    frontier_threat=frontier_threat,
+                    has_build_target=has_build_target,
+                    probe_val=probe_v,
+                    etouffeur_bonus=self.etouffeur_bonus,
+                    tile_knowledge=self.tile_knowledge,
+                    sprint_mode=self.sprint_mode,
+                    patron_ray_set=obs.patron_ray is not None,
+                    col_sombre=obs.col_sombre,
+                    wave=wave,
+                )
+                if (
+                    obs.config.tambour_appel
+                    and (
+                        (len(to.occupants) == 1 and to.tambour)
+                        or (len(to.occupants) == 0 and ally_humains_with_tamb)
+                    )
+                    and score <= -20.0
+                ):
+                    return score
+                coop_tamb_relief = (
+                    obs.config.tambour_appel
+                    and len(to.occupants) == 0
+                    and ally_humains_with_tamb
+                    and in_zone
+                    and n_vis_on_reve >= 1
+                )
+            else:
+                coop_tamb_relief = False
+                occ_n = len(to.occupants) + (1 if to.tambour else 0)
+                span_f = float(max(0, 7 - to.reve_col)) / 6.0 if to.reve_col > 0 else 0.0
+                frontier_mach_in_range = False
+                if to.reve_col > 0:
+                    for sd_obs in obs.seat_draws:
+                        dp_obs = sd_obs.revealed_piece
                         if (
-                            r_obs.abatteuse.track_col >= to.reve_col
-                            or r_obs.bulldozer.track_col >= to.reve_col
+                            dp_obs is None
+                            or dp_obs.kind != PIECE_KIND_MACHINE
+                            or not sd_obs.dice
                         ):
+                            continue
+                        ms_obs = obs.config.seat_of(dp_obs.peuple or "")
+                        if ms_obs in (f0, f1) and sd_obs.dice[0] >= to.reve_col:
                             frontier_mach_in_range = True
                             break
-            score = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
-            if frontier_mach_in_range:
-                if occ_n == 1:
-                    score += 18.0
-                elif occ_n == 0 and with_tamb:
-                    score += 22.0
-                elif occ_n == 0:
-                    score += 8.0
-            if not to.is_neutralized:
-                score += self._probe_tile_special_value(obs, tid) * 3.0
-            if self.etouffeur_bonus > 0.0:
-                score += self.etouffeur_bonus
-            if self.sprint_mode:
-                on_light = (
-                    1 <= to.reve_col <= 6 and not obs.col_sombre[to.reve_col - 1]
-                )
-                score += 18.0 if (obs.patron_ray is not None and on_light) else 12.0
+                    if not frontier_mach_in_range:
+                        for ms_obs in (f0, f1):
+                            r_obs = obs.rayons[ms_obs]
+                            if (
+                                r_obs.abatteuse.track_col >= to.reve_col
+                                or r_obs.bulldozer.track_col >= to.reve_col
+                            ):
+                                frontier_mach_in_range = True
+                                break
+                score = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
+                if frontier_mach_in_range:
+                    if occ_n == 1:
+                        score += 18.0
+                    elif occ_n == 0 and with_tamb:
+                        score += 22.0
+                    elif occ_n == 0:
+                        score += 8.0
+                if not to.is_neutralized:
+                    score += self._probe_tile_special_value(obs, tid) * 3.0
+                if self.etouffeur_bonus > 0.0:
+                    score += self.etouffeur_bonus
+                if self.sprint_mode:
+                    on_light = (
+                        1 <= to.reve_col <= 6 and not obs.col_sombre[to.reve_col - 1]
+                    )
+                    score += 18.0 if (obs.patron_ray is not None and on_light) else 12.0
         elif td.famille == FAMILLE_GARDIEN and to.status == STATUS_ACTIF:
+            coop_tamb_relief = False
             if to.is_neutralized:
                 # Support neutre : aucun pouvoir spécial en 4.A.3 -> ne pas y gaspiller de Défenseur
                 score = -15.0
@@ -1183,6 +1661,8 @@ class HeuristicParameterizedAgent:
                     score += self.sabotage_bonus
                 if self.control_bonus > 0.0:
                     score += self.control_bonus * 0.6
+        else:
+            coop_tamb_relief = False
 
         if with_tamb:
             score += 9.0 if (to.status == STATUS_ACTIF and obs.tour <= 5) else 2.5
@@ -1202,12 +1682,10 @@ class HeuristicParameterizedAgent:
             if len(to.occupants) + higher_prio >= cap_t:
                 score -= 45.0
             if (
-                td.famille == FAMILLE_REVE
+                not coop_tamb_relief
+                and td.famille == FAMILLE_REVE
                 and to.free_places == 2
-                and any(
-                    obs.config.peuples[a_s] == PEUPLE_HUMAINS and a_wt
-                    for a_s, a_wt in ally_on_tile
-                )
+                and ally_humains_with_tamb
             ):
                 score -= 30.0
 
@@ -1310,6 +1788,15 @@ class HeuristicParameterizedAgent:
         ally_tent_forest: dict[tuple[int, int], int] | None = None
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None = None
         confirm_assignments: dict[int, str | None] | None = None
+        cheffe_etat = 0
+        if obs.config.cheffe_chantier_entame and wave == 2:
+            cheffe_etat, _ = _humains_engagement_reve_ready_2places(
+                obs.config,
+                obs.tiles,
+                obs.tentative_wave2,
+                obs.hands,
+                obs.tambour_en_reserve,
+            )
         if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
             confirm_assignments = compute_wave2_confirm_assignments(
                 obs, pairing_convention=self.pairing_convention
@@ -1343,6 +1830,7 @@ class HeuristicParameterizedAgent:
                     ally_tent_forest=ally_tent_forest,
                     ally_tent_tiles=ally_tent_tiles,
                     confirm_assignments=confirm_assignments,
+                    cheffe_etat=cheffe_etat,
                 ),
             )
             for act in legal_actions
@@ -1388,10 +1876,38 @@ class HeuristicParameterizedAgent:
                         tent_bonus[rg_t] = tent_bonus.get(rg_t, 0) + (
                             2 if bool(t_act[3]) else 1
                         )
+            use_d2ter_die = obs.config.oubli_case_entiere or obs.config.tambour_appel
+            other_frontier_cols: list[tuple[int, int]] = []
+            if use_d2ter_die and not obs.config.oubli_case_entiere:
+                for r_o in obs.rayons:
+                    if r_o.est_rase:
+                        continue
+                    for m_o, mt_o in ((r_o.abatteuse, MACHINE_ABATTEUSE), (r_o.bulldozer, "BULLDOZER")):
+                        if not m_o.retiree and m_o.track_col > 0 and (r_o.seat, mt_o) != (t_seat, piece.subtype):
+                            other_frontier_cols.append((r_o.seat, m_o.track_col))
+                for sd_o in obs.seat_draws:
+                    dp_o = sd_o.revealed_piece
+                    if dp_o is None or dp_o.kind != PIECE_KIND_MACHINE or not sd_o.dice:
+                        continue
+                    ms_o = obs.config.seat_of(dp_o.peuple or "")
+                    if ms_o is not None and (ms_o, dp_o.subtype) != (t_seat, piece.subtype):
+                        other_frontier_cols.append((ms_o, sd_o.dice[0]))
 
             def _die_cost(d: int) -> tuple[float, int]:
                 if mach.retiree or mach.anneaux >= 1:
                     return (0.0, -d)
+                if use_d2ter_die:
+                    ov_cost = _d2ter_reve_die_cost(
+                        d,
+                        cfg=obs.config,
+                        t_seat=t_seat,
+                        tiles=obs.tiles,
+                        reserve_anneaux=obs.reserve_anneaux,
+                        tent_subs=obs.tentative_wave2,
+                        other_frontier_cols=other_frontier_cols,
+                    )
+                    if ov_cost is not None:
+                        return (ov_cost, -d)
                 tac = obs.tactic_at(d)
                 pos = _advance_obs_pos(ray, mach.pos, tac.avance)
                 p = ray.parcelles[pos - 1]
