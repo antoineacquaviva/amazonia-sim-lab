@@ -15,6 +15,7 @@ from scripts.tir import (
     demander,
     executer,
     lire,
+    menage,
     valider_commande,
     valider_nom,
 )
@@ -103,6 +104,29 @@ def test_aller_retour_par_une_branche_de_tir(tmp_path: Path, capsys: pytest.Capt
     _git(robot, "push", "--quiet", "origin", "HEAD:tir/essai")
     constat = lire("essai", depot)
     assert constat is not None and "IDENTIQUE" in constat
+
+    # Le ménage : rien tant que le résultat n'est pas au registre, ni tant que la branche est récente
+    assert "0 branche(s) supprimée(s)" in menage(0, depot) and "sans résultat au registre : tir/essai" in menage(0, depot)
+    registre = tmp_path / "registre"
+    _git(tmp_path, "clone", "--quiet", str(distant), str(registre))
+    for cle, valeur in (("user.name", "Robot"), ("user.email", "robot@example.invalid")):
+        _git(registre, "config", cle, valeur)
+    _git(registre, "checkout", "--quiet", "--orphan", "registre")
+    (registre / "resultats").mkdir()
+    (registre / "resultats" / "tir-essai.txt").write_text(constat + "\n", encoding="utf-8")
+    _git(registre, "add", "resultats")
+    _git(registre, "commit", "--quiet", "-m", "registre")
+    _git(registre, "push", "--quiet", "origin", "registre")
+    assert "1 gardée(s) (moins de 7 jour(s))" in menage(7, depot)
+    assert _git(distant, "branch", "--list", "tir/essai") != ""
+    # Ancienne et déjà au registre : supprimée, et le constat se lit toujours
+    assert "- supprimée : tir/essai" in menage(0, depot)
+    assert _git(distant, "branch", "--list", "tir/essai") == ""
+    assert _git(distant, "branch", "--list", "registre") != ""
+    assert lire("essai", depot) == constat
+    assert lire("jamais-demande", depot) is None
+    with pytest.raises(ValueError):
+        menage(-1, depot)
 
     assert tir_main(["demander", "Mauvais Nom", "--", "examen"]) == 2
     assert tir_main(["demander", "ok", "--", "options"]) == 2

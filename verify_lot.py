@@ -148,6 +148,7 @@ def verify_v1_catalog_and_docs() -> None:
         ".claude/skills/labo-amazonia/SKILL.md",
         ".github/workflows/portique.yml",
         ".github/workflows/tir.yml",
+        ".github/workflows/menage.yml",
         "tests/temoins_rc5.json",
         ".github/scripts/build_ai_context.sh",
     ):
