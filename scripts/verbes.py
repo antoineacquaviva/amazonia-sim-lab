@@ -141,15 +141,26 @@ def _suggestions_catalogue(mots: list[str], limite: int = 3) -> list[str]:
 def consulter(args: argparse.Namespace) -> int:
     from campaigns import catalogue
     from campaigns import registre as reg
-    from scripts.registre import lire_registre, reference_locale
+    from scripts.registre import (
+        MARCHE_SANS_CLONE,
+        lire_registre_et_provenance,
+        reference_locale,
+    )
 
     if args.detail is not None:
         return detail(args)
     avertissements = catalogue.avertissements(args.mots)
-    fiches = lire_registre(rafraichir=not args.hors_ligne)
+    fiches, provenance = lire_registre_et_provenance(rafraichir=not args.hors_ligne)
     if not fiches:
-        print("Le registre est vide ou hors d'atteinte (branche « registre » du dépôt).", file=sys.stderr)
+        print(
+            "Le registre est vide ou hors d'atteinte (branche « registre » du dépôt). "
+            f"Ne rejoue rien pour autant : signale-le, puis suis `{MARCHE_SANS_CLONE}`.",
+            file=sys.stderr,
+        )
         return 3
+    if provenance.alerte:
+        # En tête : une copie ancienne ou incomplète ne doit pas passer pour le registre
+        print(provenance.en_clair())
     reference = reference_locale()
     if args.fiche is not None:
         trouvee = [f for f in fiches if f["id"] == args.fiche]
@@ -164,9 +175,12 @@ def consulter(args: argparse.Namespace) -> int:
             + ", ".join(f"{n} {e}" for e, n in comptes.items())
             + f"). Référence : {reference.nom}.\nDonne un mot du jeu : consulter Tambour, consulter \"#23\" B4_EXPERT."
         )
+        if not provenance.alerte:
+            print(provenance.en_clair())
         return 0
     avertissements_affiches = avertissements if args.tout else avertissements[:6]
-    limite = len(fiches) if args.tout else max(1, 8 - len(avertissements_affiches))
+    # Une ligne est gardée pour la provenance du registre : dix lignes au plus en tout
+    limite = len(fiches) if args.tout else max(1, 7 - len(avertissements_affiches))
     rendu = reg.rendre_consultation(fiches, args.mots, reference, limite=limite)
     sortie = [*avertissements_affiches, rendu]
     if rendu.startswith("Aucune mesure au registre") and not any(
@@ -176,6 +190,8 @@ def consulter(args: argparse.Namespace) -> int:
         place = 10 - lignes_prises if not args.tout else 3
         if place > 0:
             sortie += _suggestions_catalogue(args.mots, limite=min(2, place))
+    if not provenance.alerte:
+        sortie.append(provenance.en_clair())
     print("\n".join(sortie))
     return 0
 
@@ -230,7 +246,7 @@ def catalogue(args: argparse.Namespace) -> int:
 def controle(args: argparse.Namespace) -> int:
     from campaigns import controle as ctl
     from campaigns import registre as reg
-    from scripts.registre import lire_registre, reference_locale
+    from scripts.registre import lire_registre_et_provenance, reference_locale
 
     if args.fichier is not None:
         source = str(args.fichier)
@@ -238,9 +254,12 @@ def controle(args: argparse.Namespace) -> int:
         source = args.source
     else:
         reference = reference_locale()
+        fiches, provenance = lire_registre_et_provenance(rafraichir=not args.hors_ligne)
+        if provenance.alerte:
+            print(provenance.en_clair())
         a_jour = [
             f
-            for f in lire_registre(rafraichir=not args.hors_ligne)
+            for f in fiches
             if f["instrument"] == "banc" and reg.etat(f, reference) == "à jour" and f["taille"].get("parties", 0) >= 300
         ]
         if not a_jour:
@@ -305,7 +324,7 @@ def bouge(args: argparse.Namespace) -> int:
     import tempfile
 
     from campaigns import mouvements
-    from scripts.registre import lire_registre
+    from scripts.registre import lire_registre_et_provenance
 
     limite = None if args.tout else LIGNES_MAX - 6
     if args.depuis is not None:
@@ -337,7 +356,9 @@ def bouge(args: argparse.Namespace) -> int:
         return 0
     if not args.avant or not args.apres:
         raise ValueError("Donne --avant et --apres (calculs du registre), ou --depuis COMMIT.")
-    fiches = lire_registre(rafraichir=not args.hors_ligne)
+    fiches, provenance = lire_registre_et_provenance(rafraichir=not args.hors_ligne)
+    if provenance.alerte:
+        print(provenance.en_clair())
     connues = {f["source"]["nom"] for f in fiches}
     for nom in (*args.avant, *args.apres):
         if nom not in connues:

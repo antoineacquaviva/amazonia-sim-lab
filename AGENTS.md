@@ -2,8 +2,6 @@
 
 > **Source d'autorité unique pour tous les agents IA** (OpenAI Codex, Claude Code, Antigravity, Gemini CLI, Cursor, GitHub Copilot, Windsurf, Cline, Aider…). Ce fichier remplace `AI_GUIDE.md` et `GEMINI.md` (conservé avec `CLAUDE.md` comme simple relais `@AGENTS.md`). Il évite toute exploration coûteuse du dépôt et fixe les invariants vers la **v1.0** d'*Amazonia : Dernier Rempart*.
 
-**Avant toute mesure de conception**, vérifie que le registre est complet et actuel ([procédure et secours sans clone](docs/GUIDE_METHODOLOGIQUE.md#registre)). `consulter` peut lire une ancienne copie si le réseau échoue. Ne sélectionne jamais les fichiers par nom de sujet. Si le contrôle échoue, signale la limite avant tout recalcul et ne rejoue rien sur la seule foi d'une recherche incomplète.
-
 ## 1. Sources d'autorité & intangibilité
 
 1. **Documents normatifs scellés (Étape 4 — intangibles) :**
@@ -86,6 +84,8 @@ uv run python scripts/valider_pretir.py smoke .tmp_runs/s5_smoke/digest_v1_0_rc5
 ```bash
 uv run python scripts/temoins.py --update
 ```
+
+**Registre avant de rejouer :** `scripts/labo.py consulter` dit sur sa dernière ligne si le registre vient d'être rafraîchi. S'il annonce « ATTENTION — registre NON rafraîchi », ou si tu travailles sans clone Git, signale cette limite avant tout recalcul et suis `docs/REGISTRE_SANS_CLONE.md` : ne rejoue rien sur la seule foi d'une recherche incomplète.
 
 **Mesures du registre :** toute retouche d'un fichier de `engine/`, de `bots/` ou d'un instrument de `campaigns/` classe « à rejouer » les mesures déjà faites. Si la retouche du moteur ou d'un instrument ne change aucune mesure (un compteur, un commentaire, un nom), ne rejoue pas tout : rejoue quelques mesures avant et après, vérifie qu'elles sont identiques, puis déclare-le avec sa preuve. Une autre IA relit la preuve avant la fusion. Jamais pour une retouche des bots ou d'une règle.
 
