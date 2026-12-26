@@ -1,0 +1,15 @@
+Tir : labo.py comparer --variante oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question 'Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel'
+Question : Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"oubli_case_entiere": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée sans bonus : -0.47 arbre(s), IC95 [-0.69 ; -0.25], réf. 31.28 | fins anticipées 21.29 % (-2.2) | 1536 paires, 346.4 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.13 -> 0.13 %, Sommeil 21.16 -> 18.95 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -0.75 arbre(s), IC95 [-1.02 ; -0.47], réf. 33.05 | fins anticipées 46.09 % (-3.6) | 1536 paires, 313.9 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.96 -> 8.85 %, Sommeil 35.42 -> 33.14 %, les deux 0.72 -> 0.46 %
+- B4_EXPERT / fin anticipée prioritaire : -0.73 arbre(s), IC95 [-1.03 ; -0.44], réf. 34.17 | fins anticipées 52.93 % (-2.9) | 1536 paires, 300.0 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.83 -> 9.51 %, Sommeil 41.73 -> 39.19 %, les deux 1.37 -> 1.3 %
+- B3_ATTENTIF / fin anticipée sans bonus : -0.96 arbre(s), IC95 [-1.17 ; -0.76], réf. 33.45 | fins anticipées 30.08 % (-5.9) | 1536 paires, 64.3 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 30.08 -> 24.15 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -0.90 arbre(s), IC95 [-1.11 ; -0.68], réf. 33.04 | fins anticipées 26.43 % (-5.7) | 1536 paires, 41.1 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.46 -> 0.26 %, Sommeil 25.78 -> 20.38 %, les deux 0.2 -> 0.13 %
+- B3_ATTENTIF / fin anticipée prioritaire : -0.94 arbre(s), IC95 [-1.17 ; -0.71], réf. 32.47 | fins anticipées 35.29 % (-2.9) | 1536 paires, 34.0 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 8.53 -> 8.66 %, Sommeil 26.43 -> 23.31 %, les deux 0.33 -> 0.46 %
+Robustesse : DEPEND_DU_BOT_OU_DE_L_OBJECTIF (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 3b93123, PyPy 3.11.17, 18432 parties, 1099.9 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question 'Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel' --workers 4 (commit 3b93123)
+Machine : PyPy 3.11.17, 4 cœurs, 1100 s, code 0
