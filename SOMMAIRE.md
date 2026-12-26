@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3855 mesures, 172 calculs. 0 à jour, 99 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3861 mesures, 173 calculs. 0 à jour, 105 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -104,6 +104,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.50 arbres [-0.71 ; -0.29], négligeable | 1536 paires |
 | Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) | B3_ATTENTIF | -0.48 arbres [-0.69 ; -0.26], négligeable | 1536 paires |
 | Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.20 arbres [-0.44 ; +0.04], négligeable | 1536 paires |
+
+## tir-d3b-carte-01-caiman
+
+26 déc. 2026 · à rejouer · commit `00f0d95` · `labo.py comparer --variante caiman_recul=true --avec-tuiles 1 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables — {"caiman_recul": true} moins jeu par défaut (tables avec #01 Le Caïman noir) (objectif CONSERVATION_PURE) | B4_EXPERT | -0.37 arbres [-0.65 ; -0.08], négligeable | 1536 paires |
+| Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables — {"caiman_recul": true} moins jeu par défaut (tables avec #01 Le Caïman noir) | B4_EXPERT | -2.16 arbres [-2.47 ; -1.84], établi | 1536 paires |
+| Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables — {"caiman_recul": true} moins jeu par défaut (tables avec #01 Le Caïman noir) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -1.26 arbres [-1.57 ; -0.95], établi | 1536 paires |
+| Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables — {"caiman_recul": true} moins jeu par défaut (tables avec #01 Le Caïman noir) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.87 arbres [-1.08 ; -0.65], établi | 1536 paires |
+| Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables — {"caiman_recul": true} moins jeu par défaut (tables avec #01 Le Caïman noir) | B3_ATTENTIF | -0.78 arbres [-1.01 ; -0.56], établi | 1536 paires |
+| Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables — {"caiman_recul": true} moins jeu par défaut (tables avec #01 Le Caïman noir) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.65 arbres [-0.88 ; -0.41], négligeable | 1536 paires |
 
 ## tir-d3b-banc-options
 
