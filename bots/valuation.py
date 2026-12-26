@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any
 
 from bots.veille import lire_la_veillee
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.regles import check_triomphe_outcome, compute_final_scoring
+from engine.rng import MACHINE_ABATTEUSE
 from engine.state import (
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    GameConfig,
     GameResult,
     GameState,
     ParcelState,
@@ -75,6 +79,86 @@ def _wooded_distance_to_dr(ray_parcelles: list[ParcelState], pos: int, dr: int) 
         if (p.arbres_debout + p.souches) >= 1 and not p.matamata_couvre:
             dist += 1
     return dist
+
+
+_MAX_TOURS = 7
+
+
+def facteur_infiltration_machines_debout(
+    cfg: GameConfig, rayons: Sequence[Any]
+) -> float:
+    """Proportion des machines actives encore debout (1.0 si aucune machine couchée ou option inactive)."""
+    if cfg.parade_couche == "aucun":
+        return 1.0
+    n_actives = 0
+    n_couchees = 0
+    for r in rayons:
+        if r.est_rase:
+            continue
+        for m in (r.abatteuse, r.bulldozer):
+            if m.retiree:
+                continue
+            n_actives += 1
+            if m.couchee:
+                n_couchees += 1
+    if n_actives <= 0 or n_couchees <= 0:
+        return 1.0
+    return float(n_actives - n_couchees) / float(n_actives)
+
+
+def prime_couche_machine(
+    cfg: GameConfig,
+    tour: int,
+    rayons: Sequence[Any],
+    r_seat: int,
+    mtype: str,
+    *,
+    deja_couchee_ok: bool = False,
+) -> float:
+    """Valeur en équivalent-arbres d'une machine couchée (0.0 au Tour 7 ou option inactive)."""
+    if cfg.parade_couche == "aucun" or tour >= _MAX_TOURS:
+        return 0.0
+    ray = rayons[r_seat]
+    if ray.est_rase:
+        return 0.0
+    mach = ray.abatteuse if mtype == MACHINE_ABATTEUSE else ray.bulldozer
+    if mach.retiree:
+        return 0.0
+    if not deja_couchee_ok and mach.couchee:
+        return 0.0
+    tours_restants = _MAX_TOURS - tour
+    n_mach_sac = sum(
+        1
+        for r in rayons
+        if not r.est_rase
+        for m in (r.abatteuse, r.bulldozer)
+        if not m.retiree and not m.captive_anaconda and not m.jeton_boite
+    )
+    b_est = max(cfg.n_players, n_mach_sac + 2)
+    p_1 = min(0.92, float(cfg.n_players) / float(b_est))
+    p_repiocher = 1.0 - (1.0 - p_1) ** tours_restants
+
+    pos_cible = max(1, int(mach.pos))
+    for r_idx in range(pos_cible, 6):
+        if ray.parcelles[r_idx - 1].est_boisee_non_couverte:
+            pos_cible = r_idx
+            break
+    p_cible = ray.parcelles[pos_cible - 1]
+    if pos_cible == 5:
+        perte_esp = 1.35 + 0.45 * float(max(1, p_cible.arbres_debout + p_cible.souches))
+    else:
+        raw_loss = (
+            1.0
+            if mtype == MACHINE_ABATTEUSE
+            else float(min(2, max(1, p_cible.arbres_debout)))
+        )
+        perte_esp = 0.95 + 0.35 * raw_loss + 0.12 * float(pos_cible)
+    ta_ray = sum(px.arbres_debout for px in ray.parcelles)
+    if ta_ray <= 2:
+        perte_esp += 0.45
+    if mach.anneaux > 0:
+        perte_esp *= 0.55
+    return p_repiocher * perte_esp
 
 
 def evaluate_state(
@@ -222,6 +306,15 @@ def evaluate_state(
         for m in (r.abatteuse, r.bulldozer):
             if m.retiree:
                 continue
+            if cfg.parade_couche != "aucun" and state.tour < _MAX_TOURS and m.couchee:
+                val += prime_couche_machine(
+                    cfg,
+                    state.tour,
+                    state.rayons,
+                    rs,
+                    m.mtype,
+                    deja_couchee_ok=True,
+                )
             active_mach_positions.append(m.pos)
             if m.anneaux > 0:
                 val += weights.anneau_on_active_machine * float(m.anneaux) * combat_f
@@ -256,7 +349,16 @@ def evaluate_state(
     if rem_f > 0.0:
         n_inf = sum(1 for x in state.infiltre_in_bag if x)
         if n_inf > 0:
-            val += weights.infiltre_in_bag * float(n_inf) * rem_f
+            if cfg.parade_couche != "aucun":
+                st_ratio = facteur_infiltration_machines_debout(cfg, state.rayons)
+                if st_ratio < 1.0:
+                    val += (
+                        weights.infiltre_in_bag * st_ratio - 0.30 * (1.0 - st_ratio)
+                    ) * float(n_inf) * rem_f
+                else:
+                    val += weights.infiltre_in_bag * float(n_inf) * rem_f
+            else:
+                val += weights.infiltre_in_bag * float(n_inf) * rem_f
 
     # Tuiles (0 code par carte : uniquement famille, statut, in_bag, is_neutralized, reve_col, repousse_epuisee)
     sanctuaires_dispo = 0

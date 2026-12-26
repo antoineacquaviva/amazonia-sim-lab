@@ -377,6 +377,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_us.add_argument("--json", action="store_true", help="Affiche le résultat complet en JSON.")
     p_us.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_d3a = subs.add_parser(
+        "banc-d3a",
+        help="Banc Volet 3A : maintien après Parade, machine couchée et profils de piste.",
+    )
+    p_d3a.add_argument("--pistes", default="toutes", help="Profils de piste CSV, ou « toutes ».")
+    p_d3a.add_argument("--maintien", default="tous", help="true, false, CSV, ou « tous ».")
+    p_d3a.add_argument("--couche", default="tous", help="aucun, super, toute, CSV, ou « tous ».")
+    p_d3a.add_argument(
+        "--bots",
+        default="B1_DEBUTANT,B3_ATTENTIF,B4_EXPERT",
+        help="Bots évalués, séparés par des virgules.",
+    )
+    p_d3a.add_argument("--paires", type=int, default=192, help="Paires CRN stratifiées (8 strates égales).")
+    p_d3a.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes.")
+    p_d3a.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_d3a.add_argument("--workers", type=int, default=2)
+    p_d3a.add_argument("--graine", type=int, default=20261223)
+    p_d3a.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_d3a.add_argument("--json", action="store_true", help="Affiche le constat complet en JSON.")
+    p_d3a.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     p_pt = subs.add_parser(
         "pretir",
         help="Pré-tir : la campagne d'origine et toutes les mesures du labo, en un seul rapport (voir scripts/pre_tir.py).",
@@ -447,6 +468,59 @@ def _avancement(ligne: str) -> None:
     flux = sys.__stderr__
     if flux is not None:
         print(ligne, file=flux, flush=True)
+
+
+def _parse_bool_csv(raw: str) -> list[bool]:
+    val = raw.strip().lower()
+    if val in ("tous", "toutes"):
+        return [False, True]
+    out: list[bool] = []
+    for tok in val.split(","):
+        t = tok.strip()
+        if not t:
+            continue
+        if t == "true":
+            out.append(True)
+        elif t == "false":
+            out.append(False)
+        else:
+            raise ValueError(f"Valeur booléenne invalide pour --maintien : {t!r} (attendu true, false ou tous)")
+    return out
+
+
+def _run_banc_d3a(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.labo import banc_d3a, render_banc_d3a
+    from engine.regles import PARADE_COUCHE_MODES, PROFILS_PISTE
+
+    raw_pistes = args.pistes.strip()
+    pistes = (
+        list(PROFILS_PISTE)
+        if raw_pistes in ("toutes", "tous")
+        else [p.strip() for p in raw_pistes.split(",") if p.strip()]
+    )
+    maintiens = _parse_bool_csv(args.maintien)
+    raw_couches = args.couche.strip()
+    couches = (
+        list(PARADE_COUCHE_MODES)
+        if raw_couches in ("tous", "toutes")
+        else [c.strip() for c in raw_couches.split(",") if c.strip()]
+    )
+    bots = [b.strip() for b in args.bots.split(",") if b.strip()]
+    result = banc_d3a(
+        pistes=pistes,
+        maintiens=maintiens,
+        couches=couches,
+        bots=bots,
+        paires=args.paires,
+        budget_s=args.budget_s,
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_banc_d3a(result))
+    return 0
 
 
 def _run_pretir(args: argparse.Namespace) -> int:
@@ -750,6 +824,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_usages(args)
         if args.commande == "causes":
             return _run_causes(args)
+        if args.commande == "banc-d3a":
+            return _run_banc_d3a(args)
         if args.commande == "pretir":
             return _run_pretir(args)
         if args.commande == "tuile":

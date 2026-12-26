@@ -92,7 +92,7 @@ def _threatened_parcel_for_machine(
     if ray.est_rase:
         return (0, False)
     mach = ray.abatteuse if mtype == MACHINE_ABATTEUSE else ray.bulldozer
-    if mach.retiree or mach.anneaux >= 1:
+    if mach.retiree or mach.couchee or mach.anneaux >= 1:
         return (0, False)
     dr = ray.dernier_rempart or 0
     tac = obs.tactic_at(col)
@@ -141,6 +141,7 @@ def _compute_world_likelihood_w2(
             for m_obs in (r.abatteuse, r.bulldozer):
                 if (
                     not m_obs.retiree
+                    and not m_obs.couchee
                     and m_obs.anneaux == 0
                     and 1 <= m_obs.track_col <= zone_max
                 ):
@@ -168,7 +169,7 @@ def _compute_world_likelihood_w2(
                 if dp_obs.subtype == MACHINE_ABATTEUSE
                 else r_chk.bulldozer
             )
-            if not m_chk.retiree and m_chk.anneaux == 0:
+            if not m_chk.retiree and not m_chk.couchee and m_chk.anneaux == 0:
                 for d_pub in sd_obs.dice:
                     if 1 <= d_pub <= zone_max:
                         public_mach_cols.add(d_pub)
@@ -318,6 +319,7 @@ def _build_fast_world_state(
                     track_col=ab.track_col,
                     captive_anaconda=ab.captive_anaconda,
                     jeton_boite=ab.jeton_boite,
+                    couchee=ab.couchee,
                 ),
                 bulldozer=MachineState(
                     peuple=bu.peuple,
@@ -328,6 +330,7 @@ def _build_fast_world_state(
                     track_col=bu.track_col,
                     captive_anaconda=bu.captive_anaconda,
                     jeton_boite=bu.jeton_boite,
+                    couchee=bu.couchee,
                 ),
                 est_rase=ro.est_rase,
                 jetons_percee=list(ro.jetons_percee),
@@ -484,30 +487,43 @@ def sample_belief_worlds(
             piece = pool[assigned_cnt]
             assigned_cnt += 1
             if piece.kind == PIECE_KIND_MACHINE:
-                n_dice = 2 if cfg.peuples[s] == PEUPLE_OISEAUX else 1
-                cols_s = w1_sig_cols.get(s)
-                if cols_s:
-                    k_sig = len(cols_s)
-                    corr_hit = 2.0 / (6.0 / float(k_sig) + 1.0)
-                    drawn_dice: list[int] = []
-                    for _ in range(n_dice):
-                        if 6 % k_sig == 0:
-                            u = prng.randbelow(12)
-                            d = cols_s[u % k_sig] if u < 6 else (u - 6) + 1
-                        elif prng.randbelow(2) == 0:
-                            d = cols_s[prng.randbelow(k_sig)]
-                        else:
-                            d = prng.randbelow(6) + 1
-                        proposal_corr *= corr_hit if d in cols_s else 2.0
-                        drawn_dice.append(d)
-                    dice: tuple[int, ...] = tuple(drawn_dice)
-                elif n_dice == 2:
-                    dice = (
-                        prng.randbelow(6) + 1,
-                        prng.randbelow(6) + 1,
+                ms_c = cfg.seat_of(piece.peuple or "")
+                is_couchee = False
+                if ms_c is not None and not obs.rayons[ms_c].est_rase:
+                    r_c = obs.rayons[ms_c]
+                    m_c = (
+                        r_c.abatteuse
+                        if piece.subtype == MACHINE_ABATTEUSE
+                        else r_c.bulldozer
                     )
+                    is_couchee = bool(m_c.couchee)
+                if is_couchee:
+                    dice = ()
                 else:
-                    dice = (prng.randbelow(6) + 1,)
+                    n_dice = 2 if cfg.peuples[s] == PEUPLE_OISEAUX else 1
+                    cols_s = w1_sig_cols.get(s)
+                    if cols_s:
+                        k_sig = len(cols_s)
+                        corr_hit = 2.0 / (6.0 / float(k_sig) + 1.0)
+                        drawn_dice: list[int] = []
+                        for _ in range(n_dice):
+                            if 6 % k_sig == 0:
+                                u = prng.randbelow(12)
+                                d = cols_s[u % k_sig] if u < 6 else (u - 6) + 1
+                            elif prng.randbelow(2) == 0:
+                                d = cols_s[prng.randbelow(k_sig)]
+                            else:
+                                d = prng.randbelow(6) + 1
+                            proposal_corr *= corr_hit if d in cols_s else 2.0
+                            drawn_dice.append(d)
+                        dice: tuple[int, ...] = tuple(drawn_dice)
+                    elif n_dice == 2:
+                        dice = (
+                            prng.randbelow(6) + 1,
+                            prng.randbelow(6) + 1,
+                        )
+                    else:
+                        dice = (prng.randbelow(6) + 1,)
             else:
                 dice = ()
             assignment[s] = (piece, dice)

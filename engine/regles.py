@@ -12,6 +12,8 @@ from engine.state import (
     OUTCOME_TRIOMPHE_DOUBLE,
     OUTCOME_TRIOMPHE_EVEIL,
     OUTCOME_TRIOMPHE_SOMMEIL,
+    PARADE_COUCHE_MODES,
+    PROFILS_PISTE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
     TRACK_LEN,
@@ -19,6 +21,21 @@ from engine.state import (
     GameResult,
     GameState,
     RayonState,
+)
+
+__all__ = (
+    "PARADE_COUCHE_MODES",
+    "PROFILS_PISTE",
+    "build_triomphe_result",
+    "check_triomphe_outcome",
+    "compute_advance_dest",
+    "compute_final_scoring",
+    "compute_recul_dest",
+    "marge_acquise_de_l_eveil",
+    "max_col_oubli_reve",
+    "next_wooded_toward_border",
+    "next_wooded_toward_heart",
+    "sieges_veillant_d_office",
 )
 
 
