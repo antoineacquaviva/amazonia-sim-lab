@@ -1,0 +1,21 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "--bots",
+    "B4_EXPERT,B3_ATTENTIF",
+    "--joueurs",
+    "6",
+    "--max-paires",
+    "768",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Dossier 2ter contre jeu actuel a 6 joueurs"
+  ]
+}
