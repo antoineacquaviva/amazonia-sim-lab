@@ -1,0 +1,13 @@
+Tir : labo.py banc-d3b --presets complet_epure,complet_recul --paires 1024 --budget-s 3000 --question 'Banc D3B bouquets complets (epure vs avec recul sur Parade > Seuil)'
+Question : Banc D3B bouquets complets (epure vs avec recul sur Parade > Seuil)
+Banc Volet 3B — 1024/1024 paire(s) CRN (PLAFOND_DE_PAIRES), réf. preset=socle (socle main : maintien=True, piste=1-1-2-3-4)
+preset | bot | %forêt (N/D) | arbres | Δ vs réf. [IC95] | %T7/%Év/%So | %Par/RecPar | ops/t | bga/t
+complet_epure | B1_DEBUTANT | 40.1 (44.0/36.1) | 19.86 | +0.22 [+0.16;+0.27] | 100.0/0.0/0.0 | 23.1/0.00 | 40.9 | 3.35
+complet_epure | B3_ATTENTIF | 63.2 (68.0/58.3) | 31.45 | -1.37 [-1.66;-1.07] | 78.5/0.3/21.2 | 12.2/0.00 | 46.7 | 4.46
+complet_epure | B4_EXPERT | 63.5 (69.1/57.8) | 31.51 | -1.57 [-1.96;-1.19] | 73.4/5.1/21.5 | 19.8/0.00 | 43.7 | 4.06
+complet_recul | B1_DEBUTANT | 40.5 (44.5/36.4) | 20.05 | +0.41 [+0.29;+0.52] | 100.0/0.0/0.0 | 23.6/1.02 | 41.1 | 3.35
+complet_recul | B3_ATTENTIF | 63.5 (68.4/58.6) | 31.60 | -1.22 [-1.51;-0.92] | 78.1/0.3/21.6 | 12.3/0.63 | 46.8 | 4.45
+complet_recul | B4_EXPERT | 64.2 (70.5/58.0) | 31.90 | -1.19 [-1.57;-0.80] | 76.0/3.9/20.1 | 21.0/1.27 | 43.8 | 4.06
+Traçabilité : commit cec8594, PyPy 3.11.17, 9216 parties, 480.84 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas rien sur le plaisir ni la clarté · Rejeu : labo.py banc-d3b --presets complet_epure,complet_recul --paires 1024 --budget-s 3000 --question 'Banc D3B bouquets complets (epure vs avec recul sur Parade > Seuil)' --workers 4 (commit cec8594)
+Machine : PyPy 3.11.17, 4 cœurs, 481 s, code 0

@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3819 mesures, 166 calculs. 0 à jour, 63 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3825 mesures, 167 calculs. 0 à jour, 69 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -71,6 +71,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Volet 3B (preset=noyau_recul) moins réf. socle | B1_DEBUTANT | +0.22 arbres [+0.12 ; +0.32], établi | 1024 paires |
 | Volet 3B (preset=noyau_recul) moins réf. socle | B3_ATTENTIF | -0.86 arbres [-1.12 ; -0.59], établi | 1024 paires |
 | Volet 3B (preset=noyau_recul) moins réf. socle | B4_EXPERT | -1.49 arbres [-1.89 ; -1.10], établi | 1024 paires |
+
+## tir-d3b-banc-complets
+
+26 déc. 2026 · à rejouer · commit `cec8594` · `labo.py banc-d3b --presets complet_epure,complet_recul --paires 1024 --budget-s 3000 --question Banc D3B bouquets complets (epure vs avec recul sur Parade > Seuil)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Volet 3B (preset=complet_epure) moins réf. socle | B1_DEBUTANT | +0.22 arbres [+0.16 ; +0.27], établi | 1024 paires |
+| Volet 3B (preset=complet_epure) moins réf. socle | B3_ATTENTIF | -1.37 arbres [-1.66 ; -1.07], établi | 1024 paires |
+| Volet 3B (preset=complet_epure) moins réf. socle | B4_EXPERT | -1.57 arbres [-1.96 ; -1.19], établi | 1024 paires |
+| Volet 3B (preset=complet_recul) moins réf. socle | B1_DEBUTANT | +0.41 arbres [+0.29 ; +0.52], établi | 1024 paires |
+| Volet 3B (preset=complet_recul) moins réf. socle | B3_ATTENTIF | -1.22 arbres [-1.51 ; -0.92], établi | 1024 paires |
+| Volet 3B (preset=complet_recul) moins réf. socle | B4_EXPERT | -1.19 arbres [-1.57 ; -0.80], établi | 1024 paires |
 
 ## tir-d3b-apport-recul-b4
 
