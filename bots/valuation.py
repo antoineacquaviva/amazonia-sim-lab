@@ -175,20 +175,6 @@ def prime_couche_machine(
     return p_repiocher * perte_esp
 
 
-def has_v3b_options(cfg: GameConfig) -> bool:
-    """Retourne True ssi au moins une des 8 options du Volet 3B est active."""
-    return (
-        cfg.parade_super_recul
-        or cfg.caiman_recul
-        or cfg.atele_coeur
-        or cfg.toucan_frein
-        or cfg.permutation_16_19
-        or cfg.guepier_sur_place
-        or cfg.ibijau_double_glisse
-        or cfg.insectes_depart_2
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class RayFrontierAuras:
     """Effets continus actifs sur les 2 frontières d'un rayon (0 identifiant de tuile)."""
@@ -202,17 +188,12 @@ class RayFrontierAuras:
     protects_souches_with_insect: bool = False
 
 
-_EMPTY_AURAS = RayFrontierAuras()
-
-
 def ray_frontier_auras(
     cfg: GameConfig,
     tiles_by_id: Mapping[str, Any],
     r_seat: int,
 ) -> RayFrontierAuras:
-    """Lit les auras continues actives couvrant `r_seat` (neutre si aucune option 3B)."""
-    if not has_v3b_options(cfg):
-        return _EMPTY_AURAS
+    """Lit les auras continues actives couvrant `r_seat` sur la table courante."""
     caps_av = False
     canc_sp = False
     coeur_b = 0
@@ -234,16 +215,15 @@ def ray_frontier_auras(
         if tile_protects_souches_on_percee(cfg, tid):
             prot_souches = True
     tbl_sp_ins = False
-    if not cfg.guepier_sur_place:
-        for tid in cfg.active_tiles:
-            t = tiles_by_id.get(tid)
-            if (
-                t is not None
-                and t.status == STATUS_ACTIF
-                and tile_cancels_sur_place_with_insect(cfg, tid)
-            ):
-                tbl_sp_ins = True
-                break
+    for tid in cfg.active_tiles:
+        t = tiles_by_id.get(tid)
+        if (
+            t is not None
+            and t.status == STATUS_ACTIF
+            and tile_cancels_sur_place_with_insect(cfg, tid)
+        ):
+            tbl_sp_ins = True
+            break
     return RayFrontierAuras(
         caps_avance_1=caps_av,
         cancels_sur_place=canc_sp,
@@ -709,6 +689,11 @@ def evaluate_state(
         total_percees += len(r.jetons_percee)
 
         dr = r.dernier_rempart()
+        ray_has_recoil = cfg.parade_super_recul or any(
+            state.tiles[tid_f].status == STATUS_ACTIF
+            and tile_recoils_after_combat(cfg, tid_f)
+            for tid_f in cfg.own_frontier_tiles(rs)
+        )
         active_mach_positions: list[int] = []
         for m in (r.abatteuse, r.bulldozer):
             if m.retiree:
@@ -731,16 +716,12 @@ def evaluate_state(
                     ta > 0 and ta <= p_here.arbres_debout
                 ):
                     val -= weights.machine_on_dr_penalty * combat_f
-                    if (cfg.parade_super_recul or cfg.caiman_recul) and m.anneaux == 0:
+                    if ray_has_recoil and m.anneaux == 0:
                         val -= 0.35 * combat_f
                 else:
                     dist = _wooded_distance_to_dr(r.parcelles, m.pos, dr)
                     val += weights.machine_dist_weight * float(dist) * combat_f
-                    if (
-                        (cfg.parade_super_recul or cfg.caiman_recul)
-                        and dist >= 1
-                        and m.anneaux == 0
-                    ):
+                    if ray_has_recoil and dist >= 1 and m.anneaux == 0:
                         val += (0.55 if dist >= 2 else 0.35) * combat_f
 
         for p in r.parcelles:
@@ -776,7 +757,6 @@ def evaluate_state(
                 val += weights.infiltre_in_bag * float(n_inf) * rem_f
 
     # Tuiles (0 code par carte : uniquement famille, statut, in_bag, is_neutralized, reve_col, repousse_epuisee et helpers regles)
-    v3b_on = has_v3b_options(cfg)
     sanctuaires_dispo = 0
     veilleurs_seats: list[int] = []
     reves_devant_nuit = 0
@@ -810,7 +790,7 @@ def evaluate_state(
             elif fam == FAMILLE_GARDIEN:
                 if not is_neut and not ts.in_bag:
                     val += weights.active_gardien_bonus * rem_f
-                    if v3b_on and rem_f > 0.0:
+                    if rem_f > 0.0:
                         val += frontier_aura_pressure_score(
                             cfg, tid, state.rayons, state.tour
                         )
@@ -819,7 +799,7 @@ def evaluate_state(
                 val += (
                     weights.active_nid_bonus * (0.45 if is_neut else 1.0) * rem_f
                 )
-                if v3b_on and not is_neut and rem_f > 0.0:
+                if not is_neut and rem_f > 0.0:
                     val += frontier_aura_pressure_score(
                         cfg, tid, state.rayons, state.tour
                     )

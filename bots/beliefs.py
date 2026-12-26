@@ -97,7 +97,7 @@ def _threatened_parcel_for_machine(
     dr = ray.dernier_rempart or 0
     tac = obs.tactic_at(col)
     av_steps = max(0, tac.avance)
-    if obs.config.toucan_frein and av_steps > 1:
+    if av_steps > 1:
         f_tids = set(obs.config.own_frontier_tiles(seat))
         if any(
             t.tile_id in f_tids

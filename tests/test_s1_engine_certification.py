@@ -367,8 +367,10 @@ def test_defi_02_simultaneite_pure_et_departages() -> None:
 
 
 def test_defi_03_chronologie_fine_des_etapes() -> None:
-    # 1) #05 Toucan toco bâti en Étape 3 n'étouffe PAS sur le dé déjà écarté en Étape 2
-    cfg = GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL")
+    # 1) #05 Toucan toco historique (toucan_frein=False) bâti en Étape 3 n'étouffe PAS sur le dé déjà écarté en Étape 2
+    cfg = GameConfig(
+        peuples=("M", "R", "O"), difficulty="NORMAL", toucan_frein=False
+    )
     st = GameState(cfg)
     st.tiles["#05"].occupants = [1, 2]
     st.hands[1] -= 1
@@ -762,8 +764,15 @@ def test_defi_07_credit_contrefactuel_elementaire() -> None:
         defend=False, n_symbols=2, is_dr=True
     ) == 2
 
-    # Cas témoin 2 : #19 La Ruche des Mélipones (0 palet retiré, trace de Percée bloque TRIOMPHE_EVEIL)
-    st_ruche = GameState(GameConfig(peuples=("M", "H", "I"), difficulty="NORMAL"))
+    # Cas témoin 2 : #19 La Ruche des Mélipones historique (0 palet retiré, trace de Percée bloque TRIOMPHE_EVEIL)
+    st_ruche = GameState(
+        GameConfig(
+            peuples=("M", "H", "I"),
+            difficulty="NORMAL",
+            permutation_16_19=False,
+            insectes_depart_2=False,
+        )
+    )
     st_ruche.tour = 3
     for tid in ("#07", "#13"):  # Tous les Gardiens de la table en Repousse
         st_ruche.tiles[tid].status = STATUS_EN_REPOUSSE
@@ -812,7 +821,13 @@ def test_defi_08_quatre_micro_arbitrages_s1() -> None:
     assert st_c.clause_counters["chamane_glissement_cascade"] == 1
 
     # (b) #10 Matamata (Mat-A) : nettoie Défenseurs/Duel/Insectes et démonte si dernière parcelle
-    st_m = GameState(GameConfig(peuples=("M", "R", "E", "I"), difficulty="NORMAL"))
+    st_m = GameState(
+        GameConfig(
+            peuples=("M", "R", "E", "I"),
+            difficulty="NORMAL",
+            insectes_depart_2=False,
+        )
+    )
     st_m.tiles["#10"].status = STATUS_ACTIF
     st_m.tiles["#10"].occupants = [1]
     st_m.hands[1] -= 1
@@ -1133,13 +1148,18 @@ def test_defi_12_reproductibilite_deterministe_stricte() -> None:
 
 
 def test_additional_tiles_spot_checks() -> None:
-    # #01 Caïman (R->M), #03 Atèle (M->O), #18 Guêpier (I->O) sur cercle (R, M, O, I, E, H)
+    # #01 Caïman (R->M), #03 Atèle (M->O), #18 Guêpier (I->O) historiques (v1.0-rc5) sur cercle (R, M, O, I, E, H)
     st = GameState(
         GameConfig(
             **JEU_RC5,
             peuples=("R", "M", "O", "I", "E", "H"),
             difficulty="NORMAL",
             parade_maintien=False,
+            caiman_recul=False,
+            atele_coeur=False,
+            guepier_sur_place=False,
+            permutation_16_19=False,
+            insectes_depart_2=False,
         )
     )
     st.tiles["#01"].status = STATUS_ACTIF
@@ -1168,8 +1188,16 @@ def test_additional_tiles_spot_checks() -> None:
     assert st.rayons[1].parcel(2).duel is True  # Gardé car Défenseur conservé = M
     assert st.rayons[1].parcel(2).insectes == 0  # Sans #16 Termitière, Insectes rendus
 
-    # #16 Termitière-Cathédrale (I->M) sur cercle (M, I, O)
-    st16 = GameState(GameConfig(**JEU_RC5, peuples=("M", "I", "O"), difficulty="NORMAL"))
+    # #16 Termitière-Cathédrale historique (v1.0-rc5) (I->M) sur cercle (M, I, O)
+    st16 = GameState(
+        GameConfig(
+            **JEU_RC5,
+            peuples=("M", "I", "O"),
+            difficulty="NORMAL",
+            permutation_16_19=False,
+            insectes_depart_2=False,
+        )
+    )
     st16.tiles["#16"].status = STATUS_ACTIF
     st16.tiles["#16"].nid_pos = (1, 1)
     st16.rayons[1].parcel(1).nid_id = "#16"
@@ -1186,7 +1214,14 @@ def test_additional_tiles_spot_checks() -> None:
     assert st16.rayons[0].parcel(3).insectes == 1  # #16 conserve 1 Insecte
 
     # #25 Petite Fille & #29 Aïeule d'Écorce au Décompte final
-    st_sc = GameState(GameConfig(**JEU_RC5, peuples=("H", "E", "I"), difficulty="NORMAL"))
+    st_sc = GameState(
+        GameConfig(
+            **JEU_RC5,
+            peuples=("H", "E", "I"),
+            difficulty="NORMAL",
+            insectes_depart_2=False,
+        )
+    )
     st_sc.tour = 7
     st_sc.col_sombre = [True] * 6
     st_sc.tiles["#25"].status = STATUS_EN_REPOUSSE

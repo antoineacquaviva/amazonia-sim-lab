@@ -424,14 +424,18 @@ def test_eclosion_permutee_19_cible_parcelle_avec_insecte_et_double_glissement_i
 ) -> None:
     """Vérifie le placement de #19 sur une parcelle déjà munie d'1 Insecte sous permutation_16_19, et le ciblage à 2 glissements sous ibijau_double_glisse."""
     # 1) Éclosion permutée : #19 (I ▸ H) devient ECLOSION et cible la parcelle portant déjà 1 Insecte pour essaimer dans la Clairière
-    cfg_nid = GameConfig(peuples=("M", "E", "I", "H"), permutation_16_19=True)
+    cfg_nid = GameConfig(
+        peuples=("M", "E", "I", "H"),
+        permutation_16_19=True,
+        insectes_depart_2=False,
+    )
     st_nid = GameState(cfg_nid)
     st_nid.tour = 2
     st_nid.paravents_ouverts = True
     s_ins = cfg_nid.seat_of("I")
     s_hum = cfg_nid.seat_of("H")
     assert s_ins is not None and s_hum is not None
-    # En NORMAL, la parcelle index 1 (rang 2) du rayon I porte déjà l'Insecte initial, et reserve_insectes == 4
+    # Avec 1 seul Insecte initial en NORMAL, la parcelle index 1 (rang 2) du rayon I porte l'Insecte initial
     assert st_nid.rayons[s_ins].parcelles[1].insectes == 1
     assert st_nid.reserve_insectes >= 1
     st_nid.tiles["#19"].occupants = [s_ins, s_hum]
@@ -605,3 +609,129 @@ def test_pose_muette_double_glissement_et_nid_bastion_16_et_maintien_rempart() -
         st_acc.make_observation(1), legal_acc
     )
     assert not (ch_acc[0] == "ENRACINER" and ch_acc[1] == "#01")
+
+
+def test_zero_placebo_options_absentes() -> None:
+    """Contrôle anti-placebo strict : 0.00 écart tour par tour quand la tuile d'une option est absente."""
+    import ast
+    import re
+    from pathlib import Path
+    from typing import Any
+
+    # 1) Garde AST : zéro identifiant #\d\d dans bots/*.py
+    bots_dir = Path(__file__).resolve().parent.parent / "bots"
+    tile_re = re.compile(r"#\d\d")
+    for py_f in sorted(bots_dir.glob("*.py")):
+        tree = ast.parse(py_f.read_text(encoding="utf-8"), filename=py_f.as_posix())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                assert tile_re.search(node.value) is None, f"ID tuile interdit dans {py_f}"
+
+    class _DecisionLogger:
+        def __init__(self, inner: Any) -> None:
+            self.inner = inner
+            self.decisions: list[tuple[Any, ...]] = []
+
+        def choose_wave_action(self, obs: Any, legal_actions: Any, *, wave: int) -> Any:
+            res = self.inner.choose_wave_action(obs, legal_actions, wave=wave)
+            self.decisions.append(("WAVE", obs.tour, wave, obs.observer_peuple, res))
+            return res
+
+        def choose_wave2_lock(self, obs: Any, chosen_action: Any, legal_actions: Any) -> bool:
+            lock_fn = getattr(self.inner, "choose_wave2_lock", None)
+            res = True if lock_fn is None else bool(lock_fn(obs, chosen_action, legal_actions))
+            self.decisions.append(("LOCK", obs.tour, obs.observer_peuple, res))
+            return res
+
+        def choose_oiseaux_die(self, obs: Any, piece: Any, dice: Any) -> int:
+            res = int(self.inner.choose_oiseaux_die(obs, piece, dice))
+            self.decisions.append(("DIE", obs.tour, bool(obs.tentative_wave2), res))
+            return res
+
+        def choose_order(self, obs: Any, context: str, items: Any) -> Any:
+            res = self.inner.choose_order(obs, context, items)
+            self.decisions.append(("ORDER", obs.tour, context, res))
+            return res
+
+        def choose_option(self, obs: Any, context: str, tile_id: str, options: Any) -> Any:
+            res = self.inner.choose_option(obs, context, tile_id, options)
+            self.decisions.append(("OPTION", obs.tour, context, tile_id, res))
+            return res
+
+        def choose_accalmie_action(self, obs: Any, legal_actions: Any) -> Any:
+            res = self.inner.choose_accalmie_action(obs, legal_actions)
+            self.decisions.append(("ACCALMIE", obs.tour, obs.observer_peuple, res))
+            return res
+
+    # 2) Non-placebo strict (décisions tour par tour, empreintes pas-à-pas et état final)
+    placebo_cases: tuple[tuple[tuple[str, ...], str, str], ...] = (
+        (("M", "R", "O", "H"), "#12", "ibijau_double_glisse"),  # frontière O-E absente
+        (("M", "O", "H", "E"), "#01", "caiman_recul"),          # frontière R-M absente
+        (("M", "R", "H", "E"), "#03", "atele_coeur"),           # frontière M-O absente
+    )
+    sc = GameScenario.generate(20261226)
+    for peuples, absent_tid, flag_name in placebo_cases:
+        cfg_base = GameConfig(peuples=peuples, continue_after_triomphe=True)
+        assert absent_tid not in cfg_base.active_tiles
+        cfg_off = GameConfig(
+            peuples=peuples,
+            continue_after_triomphe=True,
+            **{flag_name: False},  # type: ignore[arg-type]
+        )
+        cfg_on = GameConfig(
+            peuples=peuples,
+            continue_after_triomphe=True,
+            **{flag_name: True},  # type: ignore[arg-type]
+        )
+        for bot_kind in ("B3_ATTENTIF", "B4_EXPERT"):
+            fps_off: list[str] = []
+            fps_on: list[str] = []
+            log_off = _DecisionLogger(make_agent(bot_kind, bot_seed=701))
+            log_on = _DecisionLogger(make_agent(bot_kind, bot_seed=701))
+
+            st_off = GameState(cfg_off)
+            res_off = play_game(
+                st_off,
+                sc,
+                log_off,
+                check_invariants=True,
+                invariant_hook=lambda _l, s, acc=fps_off: acc.append(s.fingerprint()),
+            )
+
+            st_on = GameState(cfg_on)
+            res_on = play_game(
+                st_on,
+                sc,
+                log_on,
+                check_invariants=True,
+                invariant_hook=lambda _l, s, acc=fps_on: acc.append(s.fingerprint()),
+            )
+
+            assert log_off.decisions == log_on.decisions, (
+                f"Écart placebo sur décisions ({bot_kind}, {flag_name}, table {peuples})"
+            )
+            assert fps_off == fps_on, (
+                f"Écart placebo sur empreintes tour par tour ({bot_kind}, {flag_name}, table {peuples})"
+            )
+            assert res_off == res_on
+            assert st_off.fingerprint() == st_on.fingerprint()
+
+    # 3) Invariance chirale et rotationnelle stricte (0.000) sur GameConfig() par défaut
+    base_p = ("M", "R", "O", "I")
+    variants = [
+        base_p,
+        (base_p[0], *reversed(base_p[1:])),
+        base_p[1:] + base_p[:1],
+    ]
+    for bot_kind in ("B3_ATTENTIF", "B4_EXPERT"):
+        snaps: list[tuple[object, ...]] = []
+        for p_v in variants:
+            st_v = GameState(GameConfig(peuples=p_v))
+            res_v = play_game(
+                st_v,
+                sc,
+                make_agent(bot_kind, bot_seed=701),
+                check_invariants=True,
+            )
+            snaps.append((res_v, _universal_board_snap(st_v)))
+        assert snaps[0] == snaps[1] == snaps[2]

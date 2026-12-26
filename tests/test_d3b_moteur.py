@@ -64,15 +64,33 @@ def _engage(st: GameState, seat: int, mtype: str, col: int) -> None:
 
 
 def test_options_3b_defauts_helpers_purs_et_expositions() -> None:
-    cfg = GameConfig(peuples=("M", "R", "O", "H", "E", "I"))
-    # Socle main intact : parade_maintien=True sur 1-1-2-3-4, toutes options 3B à False
-    assert cfg.parade_maintien is True
-    assert cfg.parade_couche == "aucun"
-    assert cfg.profil_piste == "1-1-2-3-4"
+    cfg_def = GameConfig(peuples=("M", "R", "O", "H", "E", "I"))
+    # Socle candidat v1.0-rc : profil 6 noyau_ins2 + oiseaux_prechoix_vague2 activés par défaut
+    assert cfg_def.parade_maintien is True
+    assert cfg_def.parade_couche == "aucun"
+    assert cfg_def.profil_piste == "1-1-2-3-4"
+    assert cfg_def.oiseaux_prechoix_vague2 is True
+    assert "oiseaux_prechoix_vague2" in CONFIG_KEYS
+    assert "oiseaux_prechoix_vague2" in MOTS_DES_OPTIONS
+    expected_3b_defaults = {
+        "parade_super_recul": False,
+        "caiman_recul": True,
+        "atele_coeur": True,
+        "toucan_frein": True,
+        "permutation_16_19": True,
+        "guepier_sur_place": True,
+        "ibijau_double_glisse": False,
+        "insectes_depart_2": True,
+    }
     for k in D3B_OPTION_KEYS:
-        assert getattr(cfg, k) is False
+        assert getattr(cfg_def, k) is expected_3b_defaults[k]
         assert k in CONFIG_KEYS
         assert k in MOTS_DES_OPTIONS
+
+    cfg = GameConfig(
+        peuples=("M", "R", "O", "H", "E", "I"),
+        **dict.fromkeys(D3B_OPTION_KEYS, False),  # type: ignore[arg-type]
+    )
 
     # Normalisation booléenne dans __post_init__
     cfg_on = GameConfig(
@@ -99,7 +117,7 @@ def test_options_3b_defauts_helpers_purs_et_expositions() -> None:
     assert effective_tile_mode(cfg, CATALOG_30_TILES["#19"]) == MODE_PASSIF
     assert effective_tile_mode(cfg_on, CATALOG_30_TILES["#16"]) == MODE_PASSIF
     assert effective_tile_mode(cfg_on, CATALOG_30_TILES["#19"]) == MODE_ECLOSION
-    cfg_rc5 = GameConfig(**JEU_RC5, peuples=("M", "I", "H"))
+    cfg_rc5 = GameConfig(**JEU_RC5, peuples=("M", "I", "H"), permutation_16_19=False)
     assert effective_tile_mode(cfg_rc5, CATALOG_30_TILES["#16"]) == MODE_PASSIF
     assert effective_tile_mode(cfg_rc5, CATALOG_30_TILES["#19"]) == MODE_PASSIF
     assert tile_keeps_one_insect_on_parade(cfg_rc5, "#16") is True

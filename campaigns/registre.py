@@ -104,6 +104,7 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "guepier_sur_place": "Volet 3B #18 Le Guêpier des Hautes Cimes Sur place sans hausse de Seuil sur sa frontière",
     "ibijau_double_glisse": "Volet 3B #12 L'Ibijau double Glissement par Défenseur à l'Engagement",
     "insectes_depart_2": "Volet 3B dotation initiale Insectes 2 pions posés et 3 en réserve",
+    "oiseaux_prechoix_vague2": "Dossier 4 Volet 4A pré-choix direct du dé des Oiseaux dès la 2e vague simultanée",
 }
 
 

@@ -59,8 +59,15 @@ def test_setup_difficulties_and_initial_endowments() -> None:
         assert st.tambour_en_reserve is True
         assert st.rayons[1].parcel(min(5, sa + 1)).piege is True and st.reserve_pieges == 1
         assert st.rayons[4].abatteuse.anneaux == 1 and st.reserve_anneaux == 2
-        assert st.rayons[5].parcel(sa).insectes == 1 and st.reserve_insectes == 4
+        assert (
+            st.rayons[5].parcel(sa).insectes == 1
+            and st.rayons[5].parcel(min(5, sa + 1)).insectes == 1
+            and st.reserve_insectes == 3
+        )
         assert audit_invariants(st) == []
+        st_legacy = GameState(GameConfig(peuples=all_6, difficulty=diff, insectes_depart_2=False))
+        assert st_legacy.rayons[5].parcel(sa).insectes == 1 and st_legacy.reserve_insectes == 4
+        assert audit_invariants(st_legacy) == []
 
     # Patron présent dès 3 joueurs (exception 3J supprimée)
     cfg3 = GameConfig(peuples=("M", "R", "O"), difficulty="NORMAL")

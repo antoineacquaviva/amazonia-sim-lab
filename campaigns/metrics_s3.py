@@ -454,6 +454,7 @@ def simulate_game_sample(
     build_end_of_turn: bool = True,
     preplan_wave2: bool = False,
     early_oiseaux_die: bool = False,
+    oiseaux_prechoix_vague2: bool = True,
 ) -> GameSample:
     """Exécute une partie complète et retourne son GameSample compact."""
     cfg = GameConfig(
@@ -473,6 +474,7 @@ def simulate_game_sample(
         build_end_of_turn=build_end_of_turn,
         preplan_wave2=preplan_wave2,
         early_oiseaux_die=early_oiseaux_die,
+        oiseaux_prechoix_vague2=oiseaux_prechoix_vague2,
     )
     st = GameState(cfg)
     sc = GameScenario.generate(scenario_seed)

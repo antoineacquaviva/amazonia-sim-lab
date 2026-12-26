@@ -200,15 +200,17 @@ class GameConfig:
     parade_maintien: bool = True
     parade_couche: str = "aucun"
     profil_piste: str = "1-1-2-3-4"
-    # Volet 3B (options à l'essai : remparts des 3 peuples et recul sur Parade)
+    # Socle Volet 3B (profil 6 noyau_ins2 adopté par défaut ; options écartées conservées éteintes)
     parade_super_recul: bool = False
-    caiman_recul: bool = False
-    atele_coeur: bool = False
-    toucan_frein: bool = False
-    permutation_16_19: bool = False
-    guepier_sur_place: bool = False
+    caiman_recul: bool = True
+    atele_coeur: bool = True
+    toucan_frein: bool = True
+    permutation_16_19: bool = True
+    guepier_sur_place: bool = True
     ibijau_double_glisse: bool = False
-    insectes_depart_2: bool = False
+    insectes_depart_2: bool = True
+    # Socle Dossier 4 — Volet 4A (pré-choix direct du dé des Oiseaux dès la 2e vague)
+    oiseaux_prechoix_vague2: bool = True
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -410,6 +412,9 @@ class GameConfig:
             self, "ibijau_double_glisse", bool(self.ibijau_double_glisse)
         )
         object.__setattr__(self, "insectes_depart_2", bool(self.insectes_depart_2))
+        object.__setattr__(
+            self, "oiseaux_prechoix_vague2", bool(self.oiseaux_prechoix_vague2)
+        )
         object.__setattr__(self, "piste_tactiques", piste)
         object.__setattr__(self, "tactiques_params", params)
         object.__setattr__(self, "repousse_symbols", rep_sym)

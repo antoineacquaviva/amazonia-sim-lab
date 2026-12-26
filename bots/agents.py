@@ -17,7 +17,6 @@ from bots.valuation import (
     evaluate_state,
     facteur_infiltration_machines_debout,
     frontier_aura_pressure_score,
-    has_v3b_options,
     pawns_needed_for_parade,
     prime_couche_machine,
     prime_recul_super_parade,
@@ -29,6 +28,7 @@ from bots.veille import lire_la_veillee
 from engine.assises import (
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
+    PEUPLE_OISEAUX,
     PEUPLE_REPTILES,
     UNIVERSAL_RANK,
 )
@@ -765,18 +765,11 @@ def _volet3a_forest_parade_bonus(
     if p.piege:
         return (0.0, False)
 
-    v3b_on = has_v3b_options(cfg)
-    if v3b_on:
-        auras = ray_frontier_auras(cfg, {t.tile_id: t for t in obs.tiles}, r_seat)
-        cur_def = effective_parcel_defense(p, auras, extra_pawns=ally_def)
-        new_def = effective_parcel_defense(
-            p, auras, extra_pawns=ally_def + 1, with_duel=with_duel
-        )
-    else:
-        auras = ray_frontier_auras(cfg, {}, r_seat)
-        cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0) + ally_def
-        add_def = 2 if with_duel else 1
-        new_def = cur_def + add_def
+    auras = ray_frontier_auras(cfg, {t.tile_id: t for t in obs.tiles}, r_seat)
+    cur_def = effective_parcel_defense(p, auras, extra_pawns=ally_def)
+    new_def = effective_parcel_defense(
+        p, auras, extra_pawns=ally_def + 1, with_duel=with_duel
+    )
 
     threats_here: list[tuple[str, int, float]] = []
     visible_mtypes: set[str] = set()
@@ -786,13 +779,9 @@ def _volet3a_forest_parade_bonus(
         if m_obs.track_col > 0:
             visible_mtypes.add(m_obs.mtype)
             tac = obs.tactic_at(m_obs.track_col)
-            av_m = effective_avance_steps(tac, auras) if v3b_on else tac.avance
+            av_m = effective_avance_steps(tac, auras)
             if _advance_obs_pos(ray, m_obs.pos, av_m) == rang:
-                seuil = (
-                    effective_combat_seuil(p, tac, auras)
-                    if v3b_on
-                    else max(1, p.chiffre_grave + tac.mod_seuil)
-                )
+                seuil = effective_combat_seuil(p, tac, auras)
                 threats_here.append((m_obs.mtype, seuil, 1.0))
 
     for s_d in cfg.universal_seats:
@@ -814,13 +803,9 @@ def _volet3a_forest_parade_bonus(
         w_die = 1.0 / float(len(dice))
         for col in dice:
             tac = obs.tactic_at(col)
-            av_m = effective_avance_steps(tac, auras) if v3b_on else tac.avance
+            av_m = effective_avance_steps(tac, auras)
             if _advance_obs_pos(ray, mach.pos, av_m) == rang:
-                seuil = (
-                    effective_combat_seuil(p, tac, auras)
-                    if v3b_on
-                    else max(1, p.chiffre_grave + tac.mod_seuil)
-                )
+                seuil = effective_combat_seuil(p, tac, auras)
                 threats_here.append((mtype, seuil, w_die))
 
     if include_hidden:
@@ -848,15 +833,9 @@ def _volet3a_forest_parade_bonus(
                     ):
                         continue
                     for tac in obs.tactics:
-                        av_m = (
-                            effective_avance_steps(tac, auras) if v3b_on else tac.avance
-                        )
+                        av_m = effective_avance_steps(tac, auras)
                         if _advance_obs_pos(ray, mach.pos, av_m) == rang:
-                            seuil = (
-                                effective_combat_seuil(p, tac, auras)
-                                if v3b_on
-                                else max(1, p.chiffre_grave + tac.mod_seuil)
-                            )
+                            seuil = effective_combat_seuil(p, tac, auras)
                             threats_here.append((mach.mtype, seuil, per_col))
 
     if not threats_here:
@@ -966,11 +945,8 @@ def _visible_threat_for_ray(
     best_sev = 0.0
     best_rang = dr
     best_def_gap = 0
-    v3b_on = has_v3b_options(obs.config)
-    auras = (
-        ray_frontier_auras(obs.config, {t.tile_id: t for t in obs.tiles}, ray.seat)
-        if v3b_on
-        else ray_frontier_auras(obs.config, {}, ray.seat)
+    auras = ray_frontier_auras(
+        obs.config, {t.tile_id: t for t in obs.tiles}, ray.seat
     )
 
     for s_d in obs.config.universal_seats:
@@ -991,18 +967,13 @@ def _visible_threat_for_ray(
         pos = _advance_obs_pos(
             ray,
             mach.pos,
-            effective_avance_steps(tac, auras) if v3b_on else tac.avance,
+            effective_avance_steps(tac, auras),
         )
         p = ray.parcelles[pos - 1]
         if p.piege:
             continue
-        if v3b_on:
-            seuil = effective_combat_seuil(p, tac, auras)
-            gap = pawns_needed_for_parade(p, seuil, auras)
-        else:
-            seuil = max(1, p.chiffre_grave + tac.mod_seuil)
-            cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
-            gap = max(0, seuil - cur_def)
+        seuil = effective_combat_seuil(p, tac, auras)
+        gap = pawns_needed_for_parade(p, seuil, auras)
         if patron_here or (pos == 5):
             sev = float(
                 108.0 + p.arbres_debout * 8.0 + p.souches * 5.0
@@ -1028,8 +999,7 @@ def _visible_threat_for_ray(
                     14.0 if p.nid_id is not None and p.arbres_debout == 1 else 0.0
                 )
         if (
-            v3b_on
-            and auras.protects_souches_with_insect
+            auras.protects_souches_with_insect
             and p.insectes >= 1
             and pos < 5
             and not patron_here
@@ -1068,72 +1038,7 @@ def _expected_hidden_threat_map(
     p_drawn = min(1.0, float(n_secret) / float(len(u_secret)))
     per_col_w = p_drawn / 6.0
     rem_f = max(0.0, (7.0 - float(obs.tour)) / 6.0)
-    v3b_on = has_v3b_options(cfg)
-    if v3b_on:
-        t_map = {t.tile_id: t for t in obs.tiles}
-        for bp in u_secret:
-            if bp.kind != PIECE_KIND_MACHINE or bp.peuple is None or bp.subtype is None:
-                continue
-            rs = cfg.seat_of(bp.peuple)
-            if rs is None:
-                continue
-            ray = obs.rayons[rs]
-            if ray.est_rase:
-                continue
-            mach = ray.abatteuse if bp.subtype == MACHINE_ABATTEUSE else ray.bulldozer
-            if mach.retiree or mach.couchee or mach.anneaux >= 1:
-                continue
-            auras = ray_frontier_auras(cfg, t_map, rs)
-            patron_here = obs.patron_ray == rs
-            ab_bonus = 5.0 if bp.subtype == MACHINE_ABATTEUSE else 0.0
-            for tac in obs.tactics:
-                pos = _advance_obs_pos(
-                    ray, mach.pos, effective_avance_steps(tac, auras)
-                )
-                p = ray.parcelles[pos - 1]
-                if p.piege:
-                    continue
-                seuil = effective_combat_seuil(p, tac, auras)
-                cur_def = effective_parcel_defense(p, auras)
-                gap = pawns_needed_for_parade(p, seuil, auras)
-                if gap == 0:
-                    continue
-                is_crit = patron_here or (pos == 5)
-                is_last_tree_alert = (
-                    ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout
-                )
-                if is_crit:
-                    base_sev = 48.0 + p.arbres_debout * 4.0 + p.souches * 1.5 + ab_bonus
-                elif is_last_tree_alert:
-                    base_sev = 34.0 + p.arbres_debout * 4.0 + p.souches * 1.5 + ab_bonus
-                else:
-                    base_sev = (
-                        8.0
-                        + float(p.arbres_debout) * (3.0 - 1.3 * rem_f)
-                        + float(p.souches) * 2.0
-                        + (2.5 if bp.subtype == MACHINE_ABATTEUSE else 3.5)
-                    )
-                    if (
-                        auras.protects_souches_with_insect
-                        and p.insectes >= 1
-                        and p.arbres_debout == 0
-                    ):
-                        base_sev *= 0.20
-                mult = 1.0
-                if wave == 2 and partner_reasoning >= 1 and p.defenseurs:
-                    mult = 1.35 if gap == 1 else 1.15
-                elif wave == 2 and partner_reasoning >= 2 and cur_def >= seuil:
-                    mult = 0.0
-                out[(rs, pos)] = out.get((rs, pos), 0.0) + per_col_w * base_sev * mult
-        return out
-
-    tac_counts: dict[tuple[int, int], int] = {}
-    for tac in obs.tactics:
-        tk = (tac.avance, tac.mod_seuil)
-        tac_counts[tk] = tac_counts.get(tk, 0) + 1
-    tac_items = tuple(tac_counts.items())
-
-    # En Vague 2 (partner_reasoning >= 1), réduire le poids sur les cibles déjà défendues en Vague 1
+    t_map = {t.tile_id: t for t in obs.tiles}
     for bp in u_secret:
         if bp.kind != PIECE_KIND_MACHINE or bp.peuple is None or bp.subtype is None:
             continue
@@ -1146,16 +1051,19 @@ def _expected_hidden_threat_map(
         mach = ray.abatteuse if bp.subtype == MACHINE_ABATTEUSE else ray.bulldozer
         if mach.retiree or mach.couchee or mach.anneaux >= 1:
             continue
+        auras = ray_frontier_auras(cfg, t_map, rs)
         patron_here = obs.patron_ray == rs
         ab_bonus = 5.0 if bp.subtype == MACHINE_ABATTEUSE else 0.0
-        for (avance, mod_seuil), cnt in tac_items:
-            pos = _advance_obs_pos(ray, mach.pos, avance)
+        for tac in obs.tactics:
+            pos = _advance_obs_pos(
+                ray, mach.pos, effective_avance_steps(tac, auras)
+            )
             p = ray.parcelles[pos - 1]
             if p.piege:
                 continue
-            seuil = max(1, p.chiffre_grave + mod_seuil)
-            cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
-            gap = max(0, seuil - cur_def)
+            seuil = effective_combat_seuil(p, tac, auras)
+            cur_def = effective_parcel_defense(p, auras)
+            gap = pawns_needed_for_parade(p, seuil, auras)
             if gap == 0:
                 continue
             is_crit = patron_here or (pos == 5)
@@ -1173,13 +1081,18 @@ def _expected_hidden_threat_map(
                     + float(p.souches) * 2.0
                     + (2.5 if bp.subtype == MACHINE_ABATTEUSE else 3.5)
                 )
+                if (
+                    auras.protects_souches_with_insect
+                    and p.insectes >= 1
+                    and p.arbres_debout == 0
+                ):
+                    base_sev *= 0.20
             mult = 1.0
             if wave == 2 and partner_reasoning >= 1 and p.defenseurs:
-                # Signal implicite de Vague 1 : un partenaire s'est déjà placé ici
                 mult = 1.35 if gap == 1 else 1.15
             elif wave == 2 and partner_reasoning >= 2 and cur_def >= seuil:
                 mult = 0.0
-            out[(rs, pos)] = out.get((rs, pos), 0.0) + (per_col_w * cnt) * base_sev * mult
+            out[(rs, pos)] = out.get((rs, pos), 0.0) + per_col_w * base_sev * mult
     return out
 
 
@@ -1215,46 +1128,45 @@ class _FastGreedyConcertation:
             return options[0]
         non_pass = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
         pool = non_pass if non_pass else list(options)
-        if has_v3b_options(obs.config):
-            if context == "STEP3_NID_PARCEL":
+        if context == "STEP3_NID_PARCEL":
+            return max(
+                pool,
+                key=lambda o: (
+                    score_nid_parcel_choice(
+                        obs.config,
+                        tile_id,
+                        obs.rayons,
+                        obs.reserve_insectes,
+                        int(o[1]),
+                        int(o[2]),
+                        obs.tour,
+                    ),
+                    int(o[2]),
+                    -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
+                ),
+            )
+        if pool and pool[0][0] == "GLISSER":
+            k_g = tile_glides_per_defender(obs.config, tile_id)
+            if k_g >= 1:
+                t_map = {t.tile_id: t for t in obs.tiles}
+                v_cols = _visible_machine_col_counts(obs)
                 return max(
                     pool,
                     key=lambda o: (
-                        score_nid_parcel_choice(
+                        score_reve_glide_target(
                             obs.config,
-                            tile_id,
-                            obs.rayons,
-                            obs.reserve_insectes,
-                            int(o[1]),
-                            int(o[2]),
                             obs.tour,
+                            obs.col_sombre,
+                            obs.patron_ray is not None,
+                            obs.rayons,
+                            t_map,
+                            str(o[1]),
+                            k_g,
+                            visible_machine_cols=v_cols,
                         ),
-                        int(o[2]),
-                        -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
+                        -CATALOG_30_TILES[str(o[1])].num,
                     ),
                 )
-            if pool and pool[0][0] == "GLISSER":
-                k_g = tile_glides_per_defender(obs.config, tile_id)
-                if k_g >= 1:
-                    t_map = {t.tile_id: t for t in obs.tiles}
-                    v_cols = _visible_machine_col_counts(obs)
-                    return max(
-                        pool,
-                        key=lambda o: (
-                            score_reve_glide_target(
-                                obs.config,
-                                obs.tour,
-                                obs.col_sombre,
-                                obs.patron_ray is not None,
-                                obs.rayons,
-                                t_map,
-                                str(o[1]),
-                                k_g,
-                                visible_machine_cols=v_cols,
-                            ),
-                            -CATALOG_30_TILES[str(o[1])].num,
-                        ),
-                    )
         return pool[0]
 
     def choose_accalmie_action(
@@ -1469,11 +1381,10 @@ class HeuristicParameterizedAgent:
         # Une même instance peut jouer tous les sièges. Le calcul dépend de
         # la pioche privée et du plateau visible au moment de cette décision.
         cfg = obs.config
-        v3b_on = has_v3b_options(cfg)
         td = CATALOG_30_TILES[tile_id]
         val = 0.0
         if td.is_voluntary_gardien and to.status == STATUS_ACTIF:
-            k_glides = tile_glides_per_defender(cfg, tile_id) if v3b_on else 0
+            k_glides = tile_glides_per_defender(cfg, tile_id)
             glide_probe_val = 0.0
             has_active_reve_on_track = False
             if k_glides >= 1:
@@ -1582,8 +1493,7 @@ class HeuristicParameterizedAgent:
         elif td.is_voluntary_gardien and to.status == STATUS_A_CONSTRUIRE:
             val = 0.8 if obs.tour <= 5 else (0.3 if obs.tour == 6 else 0.0)
             if (
-                v3b_on
-                and obs.tour <= 5
+                obs.tour <= 5
                 and tile_glides_per_defender(cfg, tile_id) >= 2
                 and any(
                     CATALOG_30_TILES[t_r.tile_id].famille == FAMILLE_REVE
@@ -1595,7 +1505,7 @@ class HeuristicParameterizedAgent:
         elif td.famille == FAMILLE_NID:
             # Sonde générique : valeur de pouvoir spécial si non neutralisé
             val = 0.9 if obs.tour <= 5 else 0.35
-            if v3b_on and to.status == STATUS_A_CONSTRUIRE and obs.tour <= 5:
+            if to.status == STATUS_A_CONSTRUIRE and obs.tour <= 5:
                 aura_p = frontier_aura_pressure_score(cfg, tile_id, obs.rayons, obs.tour)
                 if aura_p > 0.0:
                     val = max(val, 0.80 + 0.95 * aura_p)
@@ -1612,7 +1522,7 @@ class HeuristicParameterizedAgent:
             val = 0.7 if obs.tour <= 5 else 0.3
         elif td.is_reflex_gardien:
             val = 0.65 if obs.tour <= 5 else 0.25
-            if v3b_on and to.status == STATUS_A_CONSTRUIRE and obs.tour <= 5:
+            if to.status == STATUS_A_CONSTRUIRE and obs.tour <= 5:
                 aura_p = frontier_aura_pressure_score(cfg, tile_id, obs.rayons, obs.tour)
                 if aura_p > 0.0:
                     val = max(val, 0.70 + 0.95 * aura_p)
@@ -1744,19 +1654,10 @@ class HeuristicParameterizedAgent:
                 if p.insectes > 0 and self.jardinier_bonus > 0.0:
                     score += self.jardinier_bonus * 0.5
                 if has_tent and ally_def > 0 and not v3a_cancel_overdef:
-                    cur_d_tot = (
-                        effective_parcel_defense(
-                            p,
-                            ray_frontier_auras(obs.config, tile_map, r_seat),
-                            extra_pawns=ally_def,
-                        )
-                        if has_v3b_options(obs.config)
-                        else (
-                            len(p.defenseurs)
-                            + p.insectes
-                            + (1 if p.duel else 0)
-                            + ally_def
-                        )
+                    cur_d_tot = effective_parcel_defense(
+                        p,
+                        ray_frontier_auras(obs.config, tile_map, r_seat),
+                        extra_pawns=ally_def,
                     )
                     if cur_d_tot >= p.chiffre_grave + 1:
                         score -= 18.0
@@ -2297,6 +2198,103 @@ class HeuristicParameterizedAgent:
 
         return score
 
+    def _oiseaux_die_costs(
+        self,
+        obs: PlayerObservation,
+        piece: BagPiece,
+        dice: tuple[int, int],
+    ) -> tuple[tuple[float, int], tuple[float, int]] | None:
+        target_peuple = piece.peuple
+        if target_peuple is None:
+            return None
+        t_seat = obs.config.seat_of(target_peuple)
+        if t_seat is None or obs.rayons[t_seat].est_rase:
+            return None
+        ray = obs.rayons[t_seat]
+        mach = (
+            ray.abatteuse
+            if piece.subtype == MACHINE_ABATTEUSE
+            else ray.bulldozer
+        )
+        tent_bonus: dict[int, int] = {}
+        if obs.tentative_wave2:
+            for _st, t_act in obs.tentative_wave2:
+                if t_act and t_act[0] == "FORET" and int(t_act[1]) == t_seat:
+                    rg_t = int(t_act[2])
+                    tent_bonus[rg_t] = tent_bonus.get(rg_t, 0) + (
+                        2 if bool(t_act[3]) else 1
+                    )
+        auras_die = ray_frontier_auras(
+            obs.config, {t.tile_id: t for t in obs.tiles}, t_seat
+        )
+        use_d2ter_die = obs.config.oubli_case_entiere or obs.config.tambour_appel
+        other_frontier_cols: list[tuple[int, int]] = []
+        if use_d2ter_die and not obs.config.oubli_case_entiere:
+            for r_o in obs.rayons:
+                if r_o.est_rase:
+                    continue
+                for m_o, mt_o in (
+                    (r_o.abatteuse, MACHINE_ABATTEUSE),
+                    (r_o.bulldozer, "BULLDOZER"),
+                ):
+                    if (
+                        not m_o.retiree
+                        and not m_o.couchee
+                        and m_o.track_col > 0
+                        and (r_o.seat, mt_o) != (t_seat, piece.subtype)
+                    ):
+                        other_frontier_cols.append((r_o.seat, m_o.track_col))
+            for sd_o in obs.seat_draws:
+                dp_o = sd_o.revealed_piece
+                if dp_o is None or dp_o.kind != PIECE_KIND_MACHINE or not sd_o.dice:
+                    continue
+                ms_o = obs.config.seat_of(dp_o.peuple or "")
+                if ms_o is not None and (ms_o, dp_o.subtype) != (t_seat, piece.subtype):
+                    other_frontier_cols.append((ms_o, sd_o.dice[0]))
+
+        def _die_cost(d: int) -> tuple[float, int]:
+            if mach.retiree or mach.couchee or mach.anneaux >= 1:
+                return (0.0, -d)
+            if use_d2ter_die:
+                ov_cost = _d2ter_reve_die_cost(
+                    d,
+                    cfg=obs.config,
+                    t_seat=t_seat,
+                    tiles=obs.tiles,
+                    reserve_anneaux=obs.reserve_anneaux,
+                    tent_subs=obs.tentative_wave2,
+                    other_frontier_cols=other_frontier_cols,
+                )
+                if ov_cost is not None:
+                    return (ov_cost, -d)
+            tac = obs.tactic_at(d)
+            pos = _advance_obs_pos(
+                ray,
+                mach.pos,
+                effective_avance_steps(tac, auras_die),
+            )
+            p = ray.parcelles[pos - 1]
+            if p.piege:
+                return (-10.0, -d)
+            seuil = effective_combat_seuil(p, tac, auras_die)
+            cur_def = effective_parcel_defense(
+                p, auras_die, extra_pawns=tent_bonus.get(pos, 0)
+            )
+            if cur_def >= seuil:
+                return (-5.0, -d)
+            is_crit = (obs.patron_ray == t_seat) or (pos == 5)
+            is_last = ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout
+            cost = (
+                (100.0 if is_crit else (70.0 if is_last else 20.0))
+                + p.arbres_debout * 4.0
+                + p.souches
+            )
+            if pos == 5:
+                cost += 20.0
+            return (cost, -d)
+
+        return (_die_cost(dice[0]), _die_cost(dice[1]))
+
     def choose_wave2_lock(
         self,
         obs: PlayerObservation,
@@ -2312,6 +2310,31 @@ class HeuristicParameterizedAgent:
             return True
         if chosen_action[0] == "PASSER":
             return True
+        if (
+            obs.config.oiseaux_prechoix_vague2
+            and obs.observer_peuple == PEUPLE_OISEAUX
+            and not self.blind_own_draw
+        ):
+            dp = obs.own_drawn_piece
+            if (
+                dp is not None
+                and dp.kind == PIECE_KIND_MACHINE
+                and len(obs.own_dice) == 2
+                and obs.own_dice[0] != obs.own_dice[1]
+            ):
+                d1, d2 = obs.own_dice[0], obs.own_dice[1]
+                if any(
+                    t_r.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[t_r.tile_id].famille == FAMILLE_REVE
+                    and t_r.reve_col in (d1, d2)
+                    for t_r in obs.tiles
+                ):
+                    return False
+                costs = self._oiseaux_die_costs(obs, dp, (d1, d2))
+                if costs is not None:
+                    c0_val, c1_val = costs[0][0], costs[1][0]
+                    if max(c0_val, c1_val) > 0.0 and abs(c0_val - c1_val) <= 25.0:
+                        return False
         if chosen_action[0] == "TUILE":
             tid = str(chosen_action[1])
             with_tamb = bool(chosen_action[2])
@@ -2468,99 +2491,9 @@ class HeuristicParameterizedAgent:
         if self.blind_own_draw:
             return 0
         # Évaluation analytique directe de la dangerosité de chaque dé
-        if t_seat is not None:
-            ray = obs.rayons[t_seat]
-            mach = (
-                ray.abatteuse
-                if piece.subtype == MACHINE_ABATTEUSE
-                else ray.bulldozer
-            )
-            tent_bonus: dict[int, int] = {}
-            if obs.tentative_wave2:
-                for _st, t_act in obs.tentative_wave2:
-                    if t_act and t_act[0] == "FORET" and int(t_act[1]) == t_seat:
-                        rg_t = int(t_act[2])
-                        tent_bonus[rg_t] = tent_bonus.get(rg_t, 0) + (
-                            2 if bool(t_act[3]) else 1
-                        )
-            v3b_die = has_v3b_options(obs.config)
-            auras_die = (
-                ray_frontier_auras(
-                    obs.config, {t.tile_id: t for t in obs.tiles}, t_seat
-                )
-                if v3b_die
-                else ray_frontier_auras(obs.config, {}, t_seat)
-            )
-            use_d2ter_die = obs.config.oubli_case_entiere or obs.config.tambour_appel
-            other_frontier_cols: list[tuple[int, int]] = []
-            if use_d2ter_die and not obs.config.oubli_case_entiere:
-                for r_o in obs.rayons:
-                    if r_o.est_rase:
-                        continue
-                    for m_o, mt_o in ((r_o.abatteuse, MACHINE_ABATTEUSE), (r_o.bulldozer, "BULLDOZER")):
-                        if not m_o.retiree and not m_o.couchee and m_o.track_col > 0 and (r_o.seat, mt_o) != (t_seat, piece.subtype):
-                            other_frontier_cols.append((r_o.seat, m_o.track_col))
-                for sd_o in obs.seat_draws:
-                    dp_o = sd_o.revealed_piece
-                    if dp_o is None or dp_o.kind != PIECE_KIND_MACHINE or not sd_o.dice:
-                        continue
-                    ms_o = obs.config.seat_of(dp_o.peuple or "")
-                    if ms_o is not None and (ms_o, dp_o.subtype) != (t_seat, piece.subtype):
-                        other_frontier_cols.append((ms_o, sd_o.dice[0]))
-
-            def _die_cost(d: int) -> tuple[float, int]:
-                if mach.retiree or mach.couchee or mach.anneaux >= 1:
-                    return (0.0, -d)
-                if use_d2ter_die:
-                    ov_cost = _d2ter_reve_die_cost(
-                        d,
-                        cfg=obs.config,
-                        t_seat=t_seat,
-                        tiles=obs.tiles,
-                        reserve_anneaux=obs.reserve_anneaux,
-                        tent_subs=obs.tentative_wave2,
-                        other_frontier_cols=other_frontier_cols,
-                    )
-                    if ov_cost is not None:
-                        return (ov_cost, -d)
-                tac = obs.tactic_at(d)
-                pos = _advance_obs_pos(
-                    ray,
-                    mach.pos,
-                    effective_avance_steps(tac, auras_die) if v3b_die else tac.avance,
-                )
-                p = ray.parcelles[pos - 1]
-                if p.piege:
-                    return (-10.0, -d)
-                if v3b_die:
-                    seuil = effective_combat_seuil(p, tac, auras_die)
-                    cur_def = effective_parcel_defense(
-                        p, auras_die, extra_pawns=tent_bonus.get(pos, 0)
-                    )
-                else:
-                    seuil = max(1, p.chiffre_grave + tac.mod_seuil)
-                    cur_def = (
-                        len(p.defenseurs)
-                        + p.insectes
-                        + (1 if p.duel else 0)
-                        + tent_bonus.get(pos, 0)
-                    )
-                if cur_def >= seuil:
-                    return (-5.0, -d)
-                is_crit = (obs.patron_ray == t_seat) or (pos == 5)
-                is_last = ray.total_arbres > 0 and ray.total_arbres == p.arbres_debout
-                cost = (
-                    (100.0 if is_crit else (70.0 if is_last else 20.0))
-                    + p.arbres_debout * 4.0
-                    + p.souches
-                )
-                if pos == 5:
-                    cost += 20.0
-                return (cost, -d)
-
-            c0 = _die_cost(dice[0])
-            c1 = _die_cost(dice[1])
-            return 0 if c0 <= c1 else 1
+        costs = self._oiseaux_die_costs(obs, piece, dice)
+        if costs is not None:
+            return 0 if costs[0] <= costs[1] else 1
 
         order_pref = {"SUR_PLACE": 3, "DEVANT": 2, "AU_LOIN": 1}
         s0 = (order_pref.get(obs.tactic_at(dice[0]).name, 0), dice[0])
@@ -2608,8 +2541,7 @@ class HeuristicParameterizedAgent:
     ) -> Action:
         if len(options) == 1:
             return options[0]
-        v3b_opt = has_v3b_options(obs.config)
-        k_glide_opt = tile_glides_per_defender(obs.config, tile_id) if v3b_opt else 0
+        k_glide_opt = tile_glides_per_defender(obs.config, tile_id)
         if (
             obs.paravents_ouverts
             and self.horizon >= 1
@@ -2639,12 +2571,7 @@ class HeuristicParameterizedAgent:
                             c for c in nxt.choices if c[0] not in ("PASSER", "ARRETER")
                         ]
                         ch_next = non_p[0] if non_p else nxt.choices[0]
-                        if (
-                            v3b_opt
-                            and non_p
-                            and non_p[0][0] == "GLISSER"
-                            and nxt.tile_id
-                        ):
+                        if non_p and non_p[0][0] == "GLISSER" and nxt.tile_id:
                             k_sub = tile_glides_per_defender(sim.config, nxt.tile_id)
                             if k_sub >= 1:
                                 ch_next = max(
@@ -2685,31 +2612,23 @@ class HeuristicParameterizedAgent:
         non_pass = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
         pool = non_pass if non_pass else list(options)
         if context == "STEP3_NID_PARCEL":
-            if v3b_opt:
-                return max(
-                    pool,
-                    key=lambda o: (
-                        score_nid_parcel_choice(
-                            obs.config,
-                            tile_id,
-                            obs.rayons,
-                            obs.reserve_insectes,
-                            int(o[1]),
-                            int(o[2]),
-                            obs.tour,
-                        ),
-                        int(o[2]),
-                        -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
-                    ),
-                )
             return max(
                 pool,
                 key=lambda o: (
+                    score_nid_parcel_choice(
+                        obs.config,
+                        tile_id,
+                        obs.rayons,
+                        obs.reserve_insectes,
+                        int(o[1]),
+                        int(o[2]),
+                        obs.tour,
+                    ),
                     int(o[2]),
                     -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
                 ),
             )
-        if v3b_opt and k_glide_opt >= 1 and pool and pool[0][0] == "GLISSER":
+        if k_glide_opt >= 1 and pool and pool[0][0] == "GLISSER":
             t_map_g = {t.tile_id: t for t in obs.tiles}
             v_cols_g = _visible_machine_col_counts(obs, blind_own_draw=self.blind_own_draw)
             return max(
@@ -2915,12 +2834,11 @@ class HeuristicParameterizedAgent:
                     if td_act.is_voluntary_gardien:
                         probe_v = self._probe_tile_special_value(obs, tid)
                         keep_pen *= 0.30 + 0.85 * min(1.2, probe_v)
-                    if has_v3b_options(obs.config):
-                        aura_p = frontier_aura_pressure_score(
-                            obs.config, tid, obs.rayons, obs.tour
-                        )
-                        if aura_p > 0.0:
-                            keep_pen *= 1.0 + 0.95 * aura_p
+                    aura_p = frontier_aura_pressure_score(
+                        obs.config, tid, obs.rayons, obs.tour
+                    )
+                    if aura_p > 0.0:
+                        keep_pen *= 1.0 + 0.95 * aura_p
                     v -= keep_pen
             elif act[0] == "INFILTRER" and obs.tour == 7:
                 v -= 0.01

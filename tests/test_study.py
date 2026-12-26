@@ -95,6 +95,7 @@ def test_die_timing_independent_of_preplanning() -> None:
                 preplan_wave2=prepare,
                 wave2_confirm_pass=False,
                 early_oiseaux_die=early,
+                oiseaux_prechoix_vague2=False,
             )
             st = GameState(cfg)
             core.run_step1_ecoute(st, GameScenario.generate(410000))

@@ -405,7 +405,7 @@ def test_nouvelle_termitiere_s_enracine_des_deux_insectes_apres_la_ponte() -> No
     table = ("M", "I", "O")  # #16 La Termitière-Cathédrale (I-M)
 
     def eclosion(insectes: int, **options: Any) -> GameState:
-        st = _etat(table, **options)
+        st = _etat(table, permutation_16_19=False, **options)
         ts = st.tiles["#16"]
         ts.status, ts.nid_pos = STATUS_ACTIF, (0, 2)
         parcelle = st.rayons[0].parcel(2)
@@ -532,7 +532,7 @@ def test_nouvelle_termitiere_perd_son_ancien_pouvoir_et_s_eteint_avec_le_reste()
 
     def parade(**options: Any) -> int:
         """Trois Insectes repoussent l'Abatteuse des Insectes : combien en reste-t-il sur la parcelle ?"""
-        st = _etat(table, **options)
+        st = _etat(table, permutation_16_19=False, **options)
         st.tiles["#16"].status = STATUS_ACTIF
         parcelle = st.rayons[1].parcel(2)
         parcelle.insectes = 3
@@ -548,7 +548,7 @@ def test_nouvelle_termitiere_perd_son_ancien_pouvoir_et_s_eteint_avec_le_reste()
     assert parade(termitiere_clairiere=True) == 0  # la nouvelle n'a plus ce pouvoir
 
     # Pouvoir éteint (mesure « allumé contre éteint ») : elle pond, mais ne s'enracine pas d'elle-même
-    st = _etat(table, termitiere_clairiere=True, neutralized_tiles=("#16",))
+    st = _etat(table, permutation_16_19=False, termitiere_clairiere=True, neutralized_tiles=("#16",))
     ts = st.tiles["#16"]
     ts.status, ts.nid_pos = STATUS_ACTIF, (0, 2)
     parcelle = st.rayons[0].parcel(2)

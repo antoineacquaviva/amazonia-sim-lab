@@ -272,11 +272,15 @@ def _score_wave_options(
         for world, weight in worlds:
             sim = world.clone_fast()
             if die:
-                # Les Oiseaux voient les intentions finales, avant leur résolution.
-                draw = sim.seat_draws[obs.observer_seat]
-                draw.kept_die = draw.dice[action]
-                draw.discarded_die = draw.dice[1 - action]
-                finish_wave2(sim, dict(obs.tentative_wave2))
+                if obs.tentative_wave2:
+                    # Les Oiseaux voient les intentions de Vague 2 (Cas B ou historique).
+                    draw = sim.seat_draws[obs.observer_seat]
+                    draw.kept_die = draw.dice[action]
+                    draw.discarded_die = draw.dice[1 - action]
+                    finish_wave2(sim, dict(obs.tentative_wave2))
+                else:
+                    # Pré-choix simultané de Vague 2 (Cas A : pas de poses alliées révélées).
+                    run_wave2_and_reveal(sim, partner, early_die=action)
             else:
                 trial = _WaveTrace(partner, (obs.wave, obs.observer_seat, action))
                 if obs.wave == 1:

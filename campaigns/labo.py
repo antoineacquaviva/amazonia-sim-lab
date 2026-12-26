@@ -102,6 +102,8 @@ CONFIG_KEYS: tuple[str, ...] = (
     "guepier_sur_place",
     "ibijau_double_glisse",
     "insectes_depart_2",
+    # Dossier 4 — Volet 4A (pré-choix direct du dé des Oiseaux dès la 2e vague)
+    "oiseaux_prechoix_vague2",
 )
 
 # Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)
@@ -1391,7 +1393,10 @@ D3B_OPTION_KEYS: tuple[str, ...] = (
 )
 D3B_TILES_WATCH: tuple[str, ...] = ("#01", "#03", "#05", "#12", "#16", "#18", "#19")
 
+_D3B_SOCLE: dict[str, bool] = {k: False for k in D3B_OPTION_KEYS}
+
 _D3B_NOYAU: dict[str, bool] = {
+    **_D3B_SOCLE,
     "caiman_recul": True,
     "atele_coeur": True,
     "toucan_frein": True,
@@ -1400,8 +1405,8 @@ _D3B_NOYAU: dict[str, bool] = {
 }
 
 BANC_D3B_PRESETS: dict[str, dict[str, bool]] = {
-    "socle": {},
-    "recul_seul": {"parade_super_recul": True},
+    "socle": dict(_D3B_SOCLE),
+    "recul_seul": {**_D3B_SOCLE, "parade_super_recul": True},
     "noyau": dict(_D3B_NOYAU),
     "noyau_recul": {**_D3B_NOYAU, "parade_super_recul": True},
     "noyau_ibijau": {**_D3B_NOYAU, "ibijau_double_glisse": True},

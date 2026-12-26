@@ -1259,9 +1259,15 @@ def run_wave2_and_reveal(
             and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
             and len(sd_o.dice) == 2
         ):
-            need_ois_obs = True
-            if so not in w2_obs_seats:
-                w2_obs_seats.append(so)
+            m_seat_o = cfg.seat_of(sd_o.drawn_piece.peuple or "")
+            is_inactive_o = m_seat_o is not None and (
+                state.rayons[m_seat_o].est_rase
+                or state.rayons[m_seat_o].machine(sd_o.drawn_piece.subtype or "").couchee
+            )
+            if not is_inactive_o:
+                need_ois_obs = True
+                if so not in w2_obs_seats:
+                    w2_obs_seats.append(so)
     # Snapshot d'observations gelées APRÈS résolution de la Vague 1
     w2_obs_by_seat = (
         state.make_observations_for_seats(w2_obs_seats) if w2_obs_seats else {}
@@ -1303,63 +1309,144 @@ def run_wave2_and_reveal(
             ois_has_choice = True
 
     refl_seats = [s for s in w2_active_seats if not w2_locked[s]]
-    if w2_has_choice:
-        state.add_bga_simul_pause(1, 1)
-
     w2_final_subs = dict(w2_subs)
     locked_tup = tuple(s for s in cfg.universal_seats if w2_locked.get(s, False))
 
-    if cfg.wave2_confirm_pass and refl_seats:
-        # Une seule passe simultanée de confirmation sur les observations gelées de fin de passe 1
-        tent_tup = tuple((s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs)
-        changed = 0
-        for seat in refl_seats:
-            obs_rev = dataclass_replace(
-                w2_obs_by_seat[seat],
-                tentative_wave2=tent_tup,
-                wave2_locked_seats=locked_tup,
-            )
-            final_act = agent.choose_wave_action(obs_rev, w2_legal[seat], wave=2)
-            if final_act not in w2_legal[seat]:
-                raise ValueError(
-                    f"Action confirmée Vague 2 illégale pour siège {seat} : {final_act!r}"
+    if cfg.oiseaux_prechoix_vague2:
+        # Volet 4A : pré-choix simultané du dé des Oiseaux dès la Vague 2 (sans fuite Vague 2)
+        if need_ois_obs and so is not None:
+            sd_o = state.seat_draws[so]
+            assert sd_o.drawn_piece is not None
+            if not ois_has_choice:
+                sd_o.kept_die = sd_o.dice[0]
+                sd_o.discarded_die = sd_o.dice[1]
+            else:
+                pre_idx = (
+                    early_die
+                    if early_die is not None
+                    else agent.choose_oiseaux_die(
+                        w2_obs_by_seat[so],
+                        sd_o.drawn_piece,
+                        (sd_o.dice[0], sd_o.dice[1]),
+                    )
                 )
-            w2_final_subs[seat] = final_act
-            if final_act != w2_subs[seat]:
-                changed += 1
-        if track_m:
-            state.metrics.w2_revision_rounds += 1
-            state.metrics.w2_revised_moves += changed
-        state.add_phys_op(1, len(refl_seats))
-        state.add_bga_simul_pause(1, 1)
-    elif (not w2_has_choice and ois_has_choice) or (
-        w2_has_choice and ois_has_choice and any(s != so for s in w2_subs)
-    ):
-        state.add_bga_simul_pause(1, 1)
+                if pre_idx not in (0, 1):
+                    raise ValueError(f"Index de dé Oiseaux invalide : {pre_idx!r}")
+                sd_o.kept_die = sd_o.dice[pre_idx]
+                sd_o.discarded_die = sd_o.dice[1 - pre_idx]
 
-    # Choix secret du dé Oiseaux même si Oiseaux n'a pas de 2e Défenseur
-    if need_ois_obs and so is not None:
-        sd_o = state.seat_draws[so]
-        assert sd_o.drawn_piece is not None
-        final_tent_tup = tuple(
-            (s, w2_final_subs[s]) for s in cfg.universal_seats if s in w2_final_subs
-        )
-        ois_obs = (
-            dataclass_replace(
-                w2_obs_by_seat[so],
-                tentative_wave2=final_tent_tup,
-                wave2_locked_seats=locked_tup,
+        if w2_has_choice or (ois_has_choice and early_die is None):
+            state.add_bga_simul_pause(1, 1)
+
+        if cfg.wave2_confirm_pass and refl_seats:
+            # Cas B : passe simultanée unique (1 seul arrêt simultané BGA) combinant
+            # confirmation des pions En réflexion et ajustement éventuel du dé des Oiseaux
+            tent_tup = tuple(
+                (s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs
             )
-            if final_tent_tup
-            else w2_obs_by_seat[so]
-        )
-        idx = early_die if early_die is not None else agent.choose_oiseaux_die(
-            ois_obs, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
-        )
-        if idx not in (0, 1):
-            raise ValueError(f"Index de dé Oiseaux invalide : {idx!r}")
-        sd_o.kept_die = sd_o.dice[idx]
-        sd_o.discarded_die = sd_o.dice[1 - idx]
+            changed = 0
+            for seat in refl_seats:
+                obs_rev = dataclass_replace(
+                    w2_obs_by_seat[seat],
+                    tentative_wave2=tent_tup,
+                    wave2_locked_seats=locked_tup,
+                )
+                final_act = agent.choose_wave_action(obs_rev, w2_legal[seat], wave=2)
+                if final_act not in w2_legal[seat]:
+                    raise ValueError(
+                        f"Action confirmée Vague 2 illégale pour siège {seat} : {final_act!r}"
+                    )
+                w2_final_subs[seat] = final_act
+                if final_act != w2_subs[seat]:
+                    changed += 1
+            if ois_has_choice and so is not None and early_die is None:
+                sd_o = state.seat_draws[so]
+                assert sd_o.drawn_piece is not None
+                ois_tent_tup = tuple(
+                    (s, w2_final_subs[so] if s == so else w2_subs[s])
+                    for s in cfg.universal_seats
+                    if s in w2_subs
+                )
+                ois_confirm_obs = (
+                    dataclass_replace(
+                        w2_obs_by_seat[so],
+                        tentative_wave2=ois_tent_tup,
+                        wave2_locked_seats=locked_tup,
+                    )
+                    if ois_tent_tup
+                    else w2_obs_by_seat[so]
+                )
+                adj_idx = agent.choose_oiseaux_die(
+                    ois_confirm_obs,
+                    sd_o.drawn_piece,
+                    (sd_o.dice[0], sd_o.dice[1]),
+                )
+                if adj_idx not in (0, 1):
+                    raise ValueError(f"Index de dé Oiseaux invalide : {adj_idx!r}")
+                sd_o.kept_die = sd_o.dice[adj_idx]
+                sd_o.discarded_die = sd_o.dice[1 - adj_idx]
+            if track_m:
+                state.metrics.w2_revision_rounds += 1
+                state.metrics.w2_revised_moves += changed
+            state.add_phys_op(1, len(refl_seats))
+            state.add_bga_simul_pause(1, 1)
+    else:
+        if w2_has_choice:
+            state.add_bga_simul_pause(1, 1)
+
+        if cfg.wave2_confirm_pass and refl_seats:
+            # Une seule passe simultanée de confirmation sur les observations gelées de fin de passe 1
+            tent_tup = tuple(
+                (s, w2_subs[s]) for s in cfg.universal_seats if s in w2_subs
+            )
+            changed = 0
+            for seat in refl_seats:
+                obs_rev = dataclass_replace(
+                    w2_obs_by_seat[seat],
+                    tentative_wave2=tent_tup,
+                    wave2_locked_seats=locked_tup,
+                )
+                final_act = agent.choose_wave_action(obs_rev, w2_legal[seat], wave=2)
+                if final_act not in w2_legal[seat]:
+                    raise ValueError(
+                        f"Action confirmée Vague 2 illégale pour siège {seat} : {final_act!r}"
+                    )
+                w2_final_subs[seat] = final_act
+                if final_act != w2_subs[seat]:
+                    changed += 1
+            if track_m:
+                state.metrics.w2_revision_rounds += 1
+                state.metrics.w2_revised_moves += changed
+            state.add_phys_op(1, len(refl_seats))
+            state.add_bga_simul_pause(1, 1)
+        elif (not w2_has_choice and ois_has_choice) or (
+            w2_has_choice and ois_has_choice and any(s != so for s in w2_subs)
+        ):
+            state.add_bga_simul_pause(1, 1)
+
+        # Choix secret historique séquentiel du dé Oiseaux après Vague 2
+        if need_ois_obs and so is not None:
+            sd_o = state.seat_draws[so]
+            assert sd_o.drawn_piece is not None
+            final_tent_tup = tuple(
+                (s, w2_final_subs[s]) for s in cfg.universal_seats if s in w2_final_subs
+            )
+            ois_obs = (
+                dataclass_replace(
+                    w2_obs_by_seat[so],
+                    tentative_wave2=final_tent_tup,
+                    wave2_locked_seats=locked_tup,
+                )
+                if final_tent_tup
+                else w2_obs_by_seat[so]
+            )
+            idx = early_die if early_die is not None else agent.choose_oiseaux_die(
+                ois_obs, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
+            )
+            if idx not in (0, 1):
+                raise ValueError(f"Index de dé Oiseaux invalide : {idx!r}")
+            sd_o.kept_die = sd_o.dice[idx]
+            sd_o.discarded_die = sd_o.dice[1 - idx]
 
     finish_wave2(state, w2_final_subs, invariant_hook=invariant_hook)
 
