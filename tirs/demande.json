@@ -1,0 +1,17 @@
+{
+  "commande": [
+    "banc-d3a",
+    "--pistes",
+    "2-2-2-2-3",
+    "--maintien",
+    "true",
+    "--couche",
+    "aucun,super,toute",
+    "--paires",
+    "1024",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Banc D3A piste 2-2-2-2-3 avec maintien des Defenseurs (3 cas)"
+  ]
+}
