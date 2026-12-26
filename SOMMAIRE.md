@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3594 mesures, 136 calculs. 631 à jour, 424 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3596 mesures, 137 calculs. 631 à jour, 426 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -130,6 +130,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Dossier 2ter contre jeu actuel a 3 joueurs — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B4_EXPERT | -1.25 arbres [-1.51 ; -0.99], établi | 768 paires |
 | Dossier 2ter contre jeu actuel a 3 joueurs — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B3_ATTENTIF | -1.47 arbres [-1.71 ; -1.22], établi | 768 paires |
+
+## tir-d2ter-2oniriques-voisins
+
+26 déc. 2026 · à rejouer · commit `51a9d72` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --avec-tuiles 24 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (tables avec #24 Le Rêve du Chamane) | B4_EXPERT | -1.72 arbres [-2.14 ; -1.31], établi | 768 paires |
+| Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (tables avec #24 Le Rêve du Chamane) | B3_ATTENTIF | -1.97 arbres [-2.33 ; -1.61], établi | 768 paires |
 
 ## tir-d2bis-duel-6j
 
