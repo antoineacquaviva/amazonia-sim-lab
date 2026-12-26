@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3861 mesures, 173 calculs. 0 à jour, 105 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3867 mesures, 174 calculs. 0 à jour, 111 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -17,6 +17,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Bouquet complet epure sans convention d'appariement — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +0.71 arbres [+0.52 ; +0.90], négligeable | 1536 paires |
 | Bouquet complet epure sans convention d'appariement — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -1.43 arbres [-1.68 ; -1.18], établi | 1536 paires |
+
+## tir-d3b-recul-seul
+
+26 déc. 2026 · à rejouer · commit `570e698` · `labo.py comparer --variante parade_super_recul=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de Parade > Seuil -> Recul seul sur le socle`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Effet propre de Parade > Seuil -> Recul seul sur le socle — {"parade_super_recul": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | +0.22 arbres [-0.02 ; +0.46], négligeable | 1536 paires |
+| Effet propre de Parade > Seuil -> Recul seul sur le socle — {"parade_super_recul": true} moins jeu par défaut | B4_EXPERT | -0.65 arbres [-0.94 ; -0.36], négligeable | 1536 paires |
+| Effet propre de Parade > Seuil -> Recul seul sur le socle — {"parade_super_recul": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.17 arbres [-0.41 ; +0.08], négligeable | 1536 paires |
+| Effet propre de Parade > Seuil -> Recul seul sur le socle — {"parade_super_recul": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.17 arbres [-0.04 ; +0.38], négligeable | 192 paires |
+| Effet propre de Parade > Seuil -> Recul seul sur le socle — {"parade_super_recul": true} moins jeu par défaut | B3_ATTENTIF | -0.02 arbres [-0.23 ; +0.19], négligeable | 384 paires |
+| Effet propre de Parade > Seuil -> Recul seul sur le socle — {"parade_super_recul": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.05 arbres [-0.29 ; +0.18], négligeable | 384 paires |
 
 ## tir-d3b-opt-ins2
 

@@ -1,0 +1,15 @@
+Tir : labo.py comparer --variante parade_super_recul=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question 'Effet propre de Parade > Seuil -> Recul seul sur le socle'
+Question : Effet propre de Parade > Seuil -> Recul seul sur le socle
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"parade_super_recul": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée sans bonus : +0.22 arbre(s), IC95 [-0.02 ; +0.46], réf. 31.28 | fins anticipées 20.12 % (-2.4) | 1536 paires, 284.5 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.2 -> 0.13 %, Sommeil 19.92 -> 17.58 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -0.65 arbre(s), IC95 [-0.94 ; -0.36], réf. 33.12 | fins anticipées 43.1 % (-8.3) | 1536 paires, 253.1 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 9.51 -> 7.81 %, Sommeil 33.27 -> 26.63 %, les deux 0.33 -> 0.33 %
+- B4_EXPERT / fin anticipée prioritaire : -0.17 arbre(s), IC95 [-0.41 ; +0.08], réf. 34.29 | fins anticipées 50.72 % (-4.1) | 1536 paires, 245.1 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 9.31 -> 7.55 %, Sommeil 40.62 -> 37.83 %, les deux 0.78 -> 1.24 %
+- B3_ATTENTIF / fin anticipée sans bonus : +0.17 arbre(s), IC95 [-0.04 ; +0.38], réf. 32.52 | fins anticipées 20.31 % (+1.6) | 192 paires, 15.6 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 20.31 -> 21.88 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -0.02 arbre(s), IC95 [-0.23 ; +0.19], réf. 32.53 | fins anticipées 21.35 % (-0.5) | 384 paires, 17.0 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 1.04 -> 0.78 %, Sommeil 20.31 -> 20.05 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée prioritaire : -0.05 arbre(s), IC95 [-0.29 ; +0.18], réf. 32.26 | fins anticipées 34.38 % (-0.8) | 384 paires, 13.5 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 9.9 -> 9.11 %, Sommeil 24.48 -> 24.48 %, les deux 0.0 -> 0.0 %
+Robustesse : ROBUSTE (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 570e698, PyPy 3.11.17, 11136 parties, 828.9 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante parade_super_recul=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question 'Effet propre de Parade > Seuil -> Recul seul sur le socle' --workers 4 (commit 570e698)
+Machine : PyPy 3.11.17, 4 cœurs, 829 s, code 0
