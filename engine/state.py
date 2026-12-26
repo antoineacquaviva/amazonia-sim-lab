@@ -181,11 +181,12 @@ class GameConfig:
     # Nouveaux pouvoirs de deux tuiles, adoptés avec la Clairière
     tapir_clairiere: bool = True
     termitiere_clairiere: bool = True
-    # Dossier 2ter (options à l'essai, éteintes par défaut)
-    gardiens_vague1: bool = False
-    tambour_appel: bool = False
-    oubli_case_entiere: bool = False
+    # Socle Dossier 2ter simplifié (adopté par défaut : zone d'Oubli fixe 1..5)
+    gardiens_vague1: bool = True
+    tambour_appel: bool = True
+    oubli_case_entiere: bool = True
     oubli_zone_fixe: int | None = None
+    oubli_zone_modulee: bool = False
     cheffe_chantier_entame: bool = False
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
@@ -358,6 +359,7 @@ class GameConfig:
         object.__setattr__(self, "gardiens_vague1", bool(self.gardiens_vague1))
         object.__setattr__(self, "tambour_appel", bool(self.tambour_appel))
         object.__setattr__(self, "oubli_case_entiere", bool(self.oubli_case_entiere))
+        object.__setattr__(self, "oubli_zone_modulee", bool(self.oubli_zone_modulee))
         object.__setattr__(self, "cheffe_chantier_entame", bool(self.cheffe_chantier_entame))
         object.__setattr__(self, "piste_tactiques", piste)
         object.__setattr__(self, "tactiques_params", params)

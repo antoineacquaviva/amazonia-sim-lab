@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import pytest
 
-from bots import make_agent
+from bots import make_agent, predict_machine_column_probs
 from engine import (
     MACHINE_ABATTEUSE,
+    MACHINE_BULLDOZER,
+    PEUPLE_MAMMIFERES,
     STATUS_ACTIF,
     UNIVERSAL_RANK,
     GameConfig,
     GameScenario,
     GameState,
+    audit_invariants,
     list_legal_wave_actions,
     machine_piece,
     play_game,
@@ -87,13 +90,9 @@ def _universal_board_snap(st: GameState) -> tuple[object, ...]:
 @pytest.mark.parametrize(
     "opts",
     [
-        {"gardiens_vague1": True, "tambour_appel": True, "oubli_case_entiere": True},
-        {
-            "gardiens_vague1": True,
-            "tambour_appel": True,
-            "oubli_case_entiere": True,
-            "cheffe_chantier_entame": True,
-        },
+        {},
+        {"oubli_zone_modulee": True},
+        {"cheffe_chantier_entame": True},
     ],
 )
 @pytest.mark.parametrize("bot_kind", ["B3_ATTENTIF", "B4_EXPERT"])
@@ -125,22 +124,21 @@ def test_bots_invariance_chirale_et_rotationnelle_d2ter(
 
 @pytest.mark.parametrize("bot_kind", ["B3_ATTENTIF", "B4_EXPERT"])
 @pytest.mark.parametrize(
-    ("peuples", "sas_col"),
+    ("peuples", "sas_col", "extra_opts"),
     [
-        (("M", "R", "O", "H"), 6),  # 1 Onirique -> zone 1..5, sas = 6
-        (("M", "H", "O", "E"), 5),  # 2 Oniriques -> zone 1..4, sas = 5
+        (("M", "R", "O", "H"), 6, {}),  # Défaut fixe 1..5 -> sas = 6
+        (("M", "H", "O", "E"), 6, {}),  # Défaut fixe 1..5 même à 2 Oniriques -> sas = 6
+        (("M", "H", "O", "E"), 5, {"oubli_zone_modulee": True}),  # Modulé 1..4 -> sas = 5
     ],
 )
 def test_non_eviction_tambour_dans_le_sas_et_chantier(
-    bot_kind: str, peuples: tuple[str, ...], sas_col: int
+    bot_kind: str,
+    peuples: tuple[str, ...],
+    sas_col: int,
+    extra_opts: dict[str, bool],
 ) -> None:
     # 1) Rêve ACTIF dans le sas portant 1 Défenseur + Tambour (non CONTINU)
-    cfg = GameConfig(
-        peuples=peuples,
-        gardiens_vague1=True,
-        tambour_appel=True,
-        oubli_case_entiere=True,
-    )
+    cfg = GameConfig(peuples=peuples, **extra_opts)  # type: ignore[arg-type]
     st = GameState(cfg)
     s_h = cfg.seat_of("H")
     s_o = cfg.seat_of("O")
@@ -252,3 +250,56 @@ def test_oiseaux_choisit_de_sous_reve_arme_en_zone_oubli(bot_kind: str) -> None:
     obs = st.make_observation(s_o)
     idx = make_agent(bot_kind, bot_seed=29).choose_oiseaux_die(obs, piece_o, (5, 3))
     assert idx == 1, f"{bot_kind} devrait choisir le dé 3 (oublié par #21), pas le dé 5"
+
+
+@pytest.mark.parametrize("bot_kind", ["B3_ATTENTIF", "B4_EXPERT"])
+@pytest.mark.parametrize("reve_col", [4, 5])
+def test_ralliement_cooperatif_vague2_signal_vague1_reve(
+    bot_kind: str, reve_col: int
+) -> None:
+    # Nouveau socle par défaut (zone d'Oubli fixe 1..5 même à 2 Peuples Oniriques)
+    cfg = GameConfig(peuples=("M", "H", "O", "E"))
+    st = GameState(cfg)
+    s_m, s_h, s_o, s_e = 0, 1, 2, 3
+
+    # Rêve ACTIF en zone d'Oubli portant 1 vrai Défenseur posé en Vague 1 par M
+    ts = st.tiles["#21"]
+    ts.status = STATUS_ACTIF
+    ts.reve_col = reve_col
+    ts.occupants = [s_m]
+    st.rayons[s_m].parcel(2).defenseurs = [s_m]
+    st.hands[s_m] = 0  # M n'a plus de pion en main pour compléter en Vague 2
+    st.hands[s_h] = 0
+    st.hands[s_o] = 0
+    st.hands[s_e] = 1
+    st.rayons[s_h].parcel(1).defenseurs = [s_h, s_h]
+    st.rayons[s_o].parcel(1).defenseurs = [s_o, s_o]
+    st.rayons[s_e].parcel(1).defenseurs = [s_e]
+
+    # Tirage secret de M : Bulldozer sur reve_col (aucune machine publiquement visible)
+    p_m_bull = machine_piece("M", MACHINE_BULLDOZER)
+    p_e_abat = machine_piece("E", MACHINE_ABATTEUSE)
+    st.bag.remove(p_m_bull)
+    st.bag.remove(p_e_abat)
+    st.seat_draws[s_m] = SeatDrawState(drawn_piece=p_m_bull, dice=(reve_col,))
+    st.seat_draws[s_e] = SeatDrawState(drawn_piece=p_e_abat, dice=(2,))  # déjà annelée
+    st.etape = "2_POSE"
+    st.wave = 2
+    st.wave2_available = [False, False, False, True]
+    st.paravents_ouverts = False
+    assert audit_invariants(st) == []
+
+    obs_e = st.make_observation(s_e)
+    p0 = predict_machine_column_probs(obs_e, partner_reasoning=0, n_worlds=32, seed=13)
+    p1 = predict_machine_column_probs(obs_e, partner_reasoning=1, n_worlds=32, seed=13)
+    assert (
+        p1[(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER, reve_col)]
+        > p0[(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER, reve_col)]
+    )
+
+    legal = list_legal_wave_actions(st, s_e, wave=2)
+    assert ("TUILE", "#21", False) in legal
+    act = make_agent(bot_kind, bot_seed=17).choose_wave_action(obs_e, legal, wave=2)
+    assert act == ("TUILE", "#21", False), (
+        f"{bot_kind} (E) devrait rallier #21 en Vague 2 (col={reve_col}) sur le signal V1 de M, reçu {act}"
+    )

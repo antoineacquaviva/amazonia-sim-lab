@@ -496,6 +496,34 @@ def compute_wave2_confirm_assignments(
         for s_t, _ in obs.tentative_wave2
         if s_t not in locked_set and s_t not in assigned
     }
+    if obs.config.oubli_case_entiere:
+        zone_max_c = max_col_oubli_reve(obs.config)
+        by_active_reve_1: dict[str, list[int]] = {}
+        for s_t, t_act in obs.tentative_wave2:
+            if t_act and t_act[0] == "TUILE":
+                tid_t = str(t_act[1])
+                to_t = tile_map.get(tid_t)
+                if (
+                    to_t is not None
+                    and to_t.status == STATUS_ACTIF
+                    and CATALOG_30_TILES[tid_t].famille == FAMILLE_REVE
+                    and 1 <= to_t.reve_col <= zone_max_c
+                    and len(to_t.occupants) == 1
+                    and not to_t.tambour
+                ):
+                    by_active_reve_1.setdefault(tid_t, []).append(s_t)
+        for tid_r, cands_r in by_active_reve_1.items():
+            td_r = CATALOG_30_TILES[tid_r]
+            s_win = min(
+                cands_r,
+                key=lambda s: (
+                    0
+                    if peuples[s] == td_r.gouverneur
+                    else (1 if peuples[s] == td_r.voisin else 2),
+                    UNIVERSAL_RANK[peuples[s]],
+                ),
+            )
+            free_refl.discard(s_win)
     cheffe_etat = 0
     cheffe_ready_ids: set[str] = set()
     if obs.config.cheffe_chantier_entame:
@@ -1497,12 +1525,34 @@ class HeuristicParameterizedAgent:
                             n_sec_mach = sum(
                                 1 for bp in u_sec if bp.kind == PIECE_KIND_MACHINE
                             )
-                            est_m = (
-                                float(n_secret) * float(n_sec_mach) / float(len(u_sec))
+                            p_mach = (
+                                float(n_sec_mach) / float(len(u_sec))
                                 if u_sec
                                 else 0.0
                             )
-                            exp_hidden_on_reve = est_m / 6.0
+                            s_open = (
+                                to.occupants[0]
+                                if (len(to.occupants) == 1 and not to.tambour)
+                                else None
+                            )
+                            if (
+                                s_open is not None
+                                and n_sec_mach > 0
+                                and s_open != obs.observer_seat
+                                and not obs.seat_draws[s_open].is_public
+                                and obs.seat_draws[s_open].has_secret_draw
+                            ):
+                                sig_p = p_mach * (
+                                    1.10 if obs.hands[s_open] < 1 else 0.75
+                                )
+                                exp_hidden_on_reve = (
+                                    float(max(0, n_secret - 1)) * (p_mach / 6.0)
+                                    + sig_p
+                                )
+                            else:
+                                exp_hidden_on_reve = (
+                                    float(n_secret) * p_mach
+                                ) / 6.0
                 else:
                     frontier_mach = False
                     if to.reve_col > 0:

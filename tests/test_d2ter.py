@@ -39,23 +39,36 @@ def _engage(st: GameState, seat: int, mtype: str, col: int) -> None:
 
 def test_options_defaut_et_validation_config() -> None:
     cfg = GameConfig(peuples=("M", "R", "O", "H"))
-    assert cfg.gardiens_vague1 is False
-    assert cfg.tambour_appel is False
-    assert cfg.oubli_case_entiere is False
+    assert cfg.gardiens_vague1 is True
+    assert cfg.tambour_appel is True
+    assert cfg.oubli_case_entiere is True
     assert cfg.oubli_zone_fixe is None
+    assert cfg.oubli_zone_modulee is False
     assert cfg.cheffe_chantier_entame is False
+
+    # L'ancien jeu d'avant Dossier 2ter reste instanciable sans erreur
+    legacy = GameConfig(
+        peuples=("M", "R", "O", "H"),
+        gardiens_vague1=False,
+        tambour_appel=False,
+        oubli_case_entiere=False,
+    )
+    assert legacy.gardiens_vague1 is False
+    assert legacy.tambour_appel is False
+    assert legacy.oubli_case_entiere is False
 
     for k in (
         "gardiens_vague1",
         "tambour_appel",
         "oubli_case_entiere",
         "oubli_zone_fixe",
+        "oubli_zone_modulee",
         "cheffe_chantier_entame",
     ):
         assert k in CONFIG_KEYS
 
     with pytest.raises(ValueError, match="oubli_zone_fixe exige oubli_case_entiere"):
-        GameConfig(peuples=("M", "R", "O"), oubli_zone_fixe=4)
+        GameConfig(peuples=("M", "R", "O"), oubli_case_entiere=False, oubli_zone_fixe=4)
     with pytest.raises(ValueError, match="oubli_zone_fixe invalide"):
         GameConfig(peuples=("M", "R", "O"), oubli_case_entiere=True, oubli_zone_fixe=0)
     with pytest.raises(ValueError, match="oubli_zone_fixe invalide"):
@@ -79,31 +92,48 @@ def test_options_defaut_et_validation_config() -> None:
         "oubli_case_entiere": True,
         "oubli_zone_fixe": None,
     }
+    assert dict(parse_overrides(["oubli_zone_modulee=true"])) == {
+        "oubli_zone_modulee": True,
+    }
 
 
 def test_max_col_oubli_reve_selon_oniriques_et_borne_fixe() -> None:
-    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O"))) == 6
-    assert max_col_oubli_reve(GameConfig(peuples=("M", "H", "O", "E"))) == 6
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O"), oubli_case_entiere=False)) == 6
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "H", "O", "E"), oubli_case_entiere=False)) == 6
 
-    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O"), oubli_case_entiere=True)) == 5
-    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O", "H"), oubli_case_entiere=True)) == 5
-    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O", "E"), oubli_case_entiere=True)) == 5
-    assert max_col_oubli_reve(GameConfig(peuples=("M", "H", "O", "E"), oubli_case_entiere=True)) == 4
+    # Nouveau socle par défaut : zone d'Oubli fixe 1..5 sur les 197 tables (0, 1 ou 2 Oniriques)
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O"))) == 5
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O", "H"))) == 5
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O", "E"))) == 5
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "H", "O", "E"))) == 5
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O", "H", "E", "I"))) == 5
+    assert all(
+        max_col_oubli_reve(GameConfig(peuples=c.peuples)) == 5
+        for c in ALL_197_CIRCLES
+    )
+
+    # Ancienne modulation 1..5 / 1..4 préservée sous oubli_zone_modulee=True
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O"), oubli_zone_modulee=True)) == 5
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O", "H"), oubli_zone_modulee=True)) == 5
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "R", "O", "E"), oubli_zone_modulee=True)) == 5
+    assert max_col_oubli_reve(GameConfig(peuples=("M", "H", "O", "E"), oubli_zone_modulee=True)) == 4
     assert (
         max_col_oubli_reve(
-            GameConfig(peuples=("M", "R", "O", "H", "E", "I"), oubli_case_entiere=True)
+            GameConfig(peuples=("M", "R", "O", "H", "E", "I"), oubli_zone_modulee=True)
+        )
+        == 4
+    )
+
+    # oubli_zone_fixe prime sur le défaut et sur oubli_zone_modulee
+    assert (
+        max_col_oubli_reve(
+            GameConfig(peuples=("M", "R", "O", "H"), oubli_zone_fixe=4)
         )
         == 4
     )
     assert (
         max_col_oubli_reve(
-            GameConfig(peuples=("M", "R", "O", "H"), oubli_case_entiere=True, oubli_zone_fixe=4)
-        )
-        == 4
-    )
-    assert (
-        max_col_oubli_reve(
-            GameConfig(peuples=("M", "H", "O", "E"), oubli_case_entiere=True, oubli_zone_fixe=5)
+            GameConfig(peuples=("M", "H", "O", "E"), oubli_zone_modulee=True, oubli_zone_fixe=5)
         )
         == 5
     )
@@ -138,12 +168,13 @@ def test_sas_haut_sans_oubli_mais_glissement_et_pouvoirs_actifs() -> None:
     assert ts21.occupants == []
     assert audit_invariants(st1) == []
 
-    # 2 Oniriques (H, E) -> zone 1..4, sas = cases 5 et 6 (#22 et #23 sur R-H-O-E)
+    # 2 Oniriques (H, E) avec oubli_zone_modulee=True -> zone 1..4, sas = cases 5 et 6 (#22 et #23 sur R-H-O-E)
     st2 = GameState(
         GameConfig(
             peuples=("R", "H", "O", "E"),
             tambour_appel=True,
             oubli_case_entiere=True,
+            oubli_zone_modulee=True,
         )
     )
     for tid, col in (("#22", 5), ("#23", 6)):
@@ -164,12 +195,13 @@ def test_sas_haut_sans_oubli_mais_glissement_et_pouvoirs_actifs() -> None:
     assert st2.tiles["#23"].reve_col == 3  # 6 -> 5 puis 3 (saute #22 en 4)
     assert audit_invariants(st2) == []
 
-    # #24 (Tambour) et #28 (Siffleur) actifs depuis le sas (H-E-O)
+    # #24 (Tambour) et #28 (Siffleur) actifs depuis le sas (H-E-O) avec oubli_zone_modulee=True
     st3 = GameState(
         GameConfig(
             peuples=("H", "E", "O"),
             tambour_appel=True,
             oubli_case_entiere=True,
+            oubli_zone_modulee=True,
         )
     )
     st3.tiles["#24"].status = STATUS_ACTIF
@@ -518,7 +550,13 @@ def test_cheffe_chantier_entame() -> None:
 
 def test_fuzzer_d2ter_3_a_6_joueurs_invariants() -> None:
     combos = (
-        {"gardiens_vague1": True, "tambour_appel": True, "oubli_case_entiere": True},
+        {},
+        {"oubli_zone_modulee": True},
+        {
+            "gardiens_vague1": False,
+            "tambour_appel": False,
+            "oubli_case_entiere": False,
+        },
         {
             "gardiens_vague1": True,
             "tambour_appel": True,

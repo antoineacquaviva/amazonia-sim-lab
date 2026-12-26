@@ -133,11 +133,45 @@ def _compute_world_likelihood_w2(
     zone_max = max_col_oubli_reve(cfg) if cfg.oubli_case_entiere else 0
     # Recenser toutes les défenses actuellement sur le plateau par propriétaire
     parcel_defs_by_seat: dict[int, set[tuple[int, int]]] = {}
-    reve_defs_by_seat: dict[int, set[int]] = {}
+    w1_reve_defs_by_seat: dict[int, set[int]] = {}
+    tent_reve_defs_by_seat: dict[int, set[int]] = {}
+    public_mach_cols: set[int] = set()
     for r in obs.rayons:
+        if cfg.oubli_case_entiere and not r.est_rase:
+            for m_obs in (r.abatteuse, r.bulldozer):
+                if (
+                    not m_obs.retiree
+                    and m_obs.anneaux == 0
+                    and 1 <= m_obs.track_col <= zone_max
+                ):
+                    public_mach_cols.add(m_obs.track_col)
         for p in r.parcelles:
             for owner in p.defenseurs:
                 parcel_defs_by_seat.setdefault(owner, set()).add((r.seat, p.rang))
+    if cfg.oubli_case_entiere:
+        for sd_obs in obs.seat_draws:
+            if not sd_obs.is_public:
+                continue
+            dp_obs = sd_obs.revealed_piece
+            if (
+                dp_obs is None
+                or dp_obs.kind != PIECE_KIND_MACHINE
+                or not sd_obs.dice
+            ):
+                continue
+            ms_obs = cfg.seat_of(dp_obs.peuple or "")
+            if ms_obs is None or obs.rayons[ms_obs].est_rase:
+                continue
+            r_chk = obs.rayons[ms_obs]
+            m_chk = (
+                r_chk.abatteuse
+                if dp_obs.subtype == MACHINE_ABATTEUSE
+                else r_chk.bulldozer
+            )
+            if not m_chk.retiree and m_chk.anneaux == 0:
+                for d_pub in sd_obs.dice:
+                    if 1 <= d_pub <= zone_max:
+                        public_mach_cols.add(d_pub)
     for to in obs.tiles:
         if (
             to.status == STATUS_ACTIF
@@ -149,7 +183,7 @@ def _compute_world_likelihood_w2(
             )
         ):
             for owner in to.occupants:
-                reve_defs_by_seat.setdefault(owner, set()).add(to.reve_col)
+                w1_reve_defs_by_seat.setdefault(owner, set()).add(to.reve_col)
     if obs.tentative_wave2:
         tile_by_id = {t.tile_id: t for t in obs.tiles}
         for s_t, t_act in obs.tentative_wave2:
@@ -172,17 +206,36 @@ def _compute_world_likelihood_w2(
                         else (to_t.reve_col > 0)
                     )
                 ):
-                    reve_defs_by_seat.setdefault(s_t, set()).add(to_t.reve_col)
+                    tent_reve_defs_by_seat.setdefault(s_t, set()).add(to_t.reve_col)
 
     log_w = 0.0
     for s, (piece, dice) in assignment.items():
+        w1_rcols = w1_reve_defs_by_seat.get(s, set()) if cfg.oubli_case_entiere else set()
+        if w1_rcols:
+            has_hidden_w1_col = any(c not in public_mach_cols for c in w1_rcols)
+            if piece.kind != PIECE_KIND_MACHINE or not dice:
+                if has_hidden_w1_col:
+                    log_w -= 0.35
+                continue
+            if any(d in w1_rcols for d in dice):
+                if any(d in w1_rcols and d not in public_mach_cols for d in dice):
+                    log_w += 1.75
+                else:
+                    log_w += 0.85
+            elif has_hidden_w1_col:
+                log_w -= 0.35
+
         if piece.kind != PIECE_KIND_MACHINE or not dice:
             continue
         m_seat = cfg.seat_of(piece.peuple or "")
         if m_seat is None:
             continue
         own_pdefs = parcel_defs_by_seat.get(s, set())
-        own_rdefs = reve_defs_by_seat.get(s, set())
+        own_rdefs = (
+            tent_reve_defs_by_seat.get(s, set())
+            if cfg.oubli_case_entiere
+            else (w1_reve_defs_by_seat.get(s, set()) | tent_reve_defs_by_seat.get(s, set()))
+        )
         if not own_pdefs and not own_rdefs:
             continue
         matched_threat = False
@@ -208,6 +261,7 @@ def _compute_world_likelihood_w2(
             m_seat == s
             and not matched_threat
             and not matched_reve
+            and not (w1_rcols and any(d in w1_rcols for d in dice))
             and any(rs == s for rs, _ in own_pdefs)
         ):
             # Si le partenaire n'a pas défendu la cible de sa propre machine alors qu'il a posé sur son rayon
@@ -401,19 +455,54 @@ def sample_belief_worlds(
     )
     prng = _SplitMix64(stream_seed)
 
+    w1_sig_cols: dict[int, tuple[int, ...]] = {}
+    if obs.wave == 2 and partner_reasoning >= 1 and cfg.oubli_case_entiere:
+        zone_max = max_col_oubli_reve(cfg)
+        secret_set = set(secret_seats)
+        sig_sets: dict[int, set[int]] = {}
+        for to in obs.tiles:
+            if (
+                to.status == STATUS_ACTIF
+                and CATALOG_30_TILES[to.tile_id].famille == FAMILLE_REVE
+                and 1 <= to.reve_col <= zone_max
+            ):
+                for owner in to.occupants:
+                    if owner in secret_set:
+                        sig_sets.setdefault(owner, set()).add(to.reve_col)
+        for s_sig, cols_set in sig_sets.items():
+            w1_sig_cols[s_sig] = tuple(sorted(cols_set))
+
     raw_worlds: list[tuple[GameState, float]] = []
     for _ in range(n_w):
         pool = prng.shuffle(u_secret)
         assignment: dict[int, tuple[BagPiece, tuple[int, ...]]] = {}
         assigned_cnt = 0
+        proposal_corr = 1.0
         for s in secret_seats:
             if assigned_cnt >= len(pool):
                 break
             piece = pool[assigned_cnt]
             assigned_cnt += 1
             if piece.kind == PIECE_KIND_MACHINE:
-                if cfg.peuples[s] == PEUPLE_OISEAUX:
-                    dice: tuple[int, ...] = (
+                n_dice = 2 if cfg.peuples[s] == PEUPLE_OISEAUX else 1
+                cols_s = w1_sig_cols.get(s)
+                if cols_s:
+                    k_sig = len(cols_s)
+                    corr_hit = 2.0 / (6.0 / float(k_sig) + 1.0)
+                    drawn_dice: list[int] = []
+                    for _ in range(n_dice):
+                        if 6 % k_sig == 0:
+                            u = prng.randbelow(12)
+                            d = cols_s[u % k_sig] if u < 6 else (u - 6) + 1
+                        elif prng.randbelow(2) == 0:
+                            d = cols_s[prng.randbelow(k_sig)]
+                        else:
+                            d = prng.randbelow(6) + 1
+                        proposal_corr *= corr_hit if d in cols_s else 2.0
+                        drawn_dice.append(d)
+                    dice: tuple[int, ...] = tuple(drawn_dice)
+                elif n_dice == 2:
+                    dice = (
                         prng.randbelow(6) + 1,
                         prng.randbelow(6) + 1,
                     )
@@ -424,8 +513,11 @@ def sample_belief_worlds(
             assignment[s] = (piece, dice)
 
         bag_rem = pool[assigned_cnt:] + list(u_bag_only)
-        weight = _compute_world_likelihood_w2(
-            obs, assignment, partner_reasoning=partner_reasoning
+        weight = (
+            _compute_world_likelihood_w2(
+                obs, assignment, partner_reasoning=partner_reasoning
+            )
+            * proposal_corr
         )
         raw_worlds.append((_build_fast_world_state(obs, assignment, bag_rem), weight))
 

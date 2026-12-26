@@ -1011,7 +1011,32 @@ class SearchReferenceAgent:
                                     vis_t.add((ms_v, dp_v.subtype or ""))
                             n_vis_r = len(vis_t)
                             if n_secret_r > 0:
-                                exp_hid_r = (float(n_secret_r) * 0.85) / 6.0
+                                s_op_r = (
+                                    ts.occupants[0]
+                                    if (len(ts.occupants) == 1 and not ts.tambour)
+                                    else None
+                                )
+                                if (
+                                    s_op_r is not None
+                                    and s_op_r != seat
+                                    and not (
+                                        parav_open
+                                        or (
+                                            tisseur
+                                            and peuples[s_op_r]
+                                            in (PEUPLE_ENTITES, PEUPLE_INSECTES)
+                                        )
+                                    )
+                                    and seat_draws[s_op_r].drawn_piece is not None
+                                ):
+                                    sig_r = 0.85 * (
+                                        1.10 if sim.hands[s_op_r] < 1 else 0.75
+                                    )
+                                    exp_hid_r = (
+                                        float(max(0, n_secret_r - 1)) * 0.85
+                                    ) / 6.0 + sig_r
+                                else:
+                                    exp_hid_r = (float(n_secret_r) * 0.85) / 6.0
                     else:
                         f_mach = False
                         if ts.reve_col > 0:
@@ -1713,7 +1738,25 @@ class SearchReferenceAgent:
                                         vis_tp.add((ms_obs, dp_obs.subtype or ""))
                                 n_vis_p = len(vis_tp)
                                 if n_secret_p > 0:
-                                    exp_hid_p = (float(n_secret_p) * 0.85) / 6.0
+                                    s_op_p = (
+                                        to.occupants[0]
+                                        if (len(to.occupants) == 1 and not to.tambour)
+                                        else None
+                                    )
+                                    if (
+                                        s_op_p is not None
+                                        and s_op_p != obs.observer_seat
+                                        and not obs.seat_draws[s_op_p].is_public
+                                        and obs.seat_draws[s_op_p].has_secret_draw
+                                    ):
+                                        sig_p = 0.85 * (
+                                            1.10 if obs.hands[s_op_p] < 1 else 0.75
+                                        )
+                                        exp_hid_p = (
+                                            float(max(0, n_secret_p - 1)) * 0.85
+                                        ) / 6.0 + sig_p
+                                    else:
+                                        exp_hid_p = (float(n_secret_p) * 0.85) / 6.0
                         else:
                             f_mach_p = False
                             if to.reve_col > 0:

@@ -89,8 +89,10 @@ def max_col_oubli_reve(config: GameConfig) -> int:
         return TRACK_LEN
     if config.oubli_zone_fixe is not None:
         return config.oubli_zone_fixe
-    nb_oniriques = sum(1 for p in config.peuples if p in PEUPLES_ONIRIQUES)
-    return 5 if nb_oniriques <= 1 else 4
+    if config.oubli_zone_modulee:
+        nb_oniriques = sum(1 for p in config.peuples if p in PEUPLES_ONIRIQUES)
+        return 5 if nb_oniriques <= 1 else 4
+    return 5
 
 
 def check_triomphe_outcome(state: GameState) -> str | None:
