@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3765 mesures, 158 calculs. 0 à jour, 9 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3772 mesures, 159 calculs. 0 à jour, 16 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -31,6 +31,20 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Apport du jeu des HUMAINS (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +3.75 arbres [+3.30 ; +4.20], établi | 288 blocs |
 | Apport du jeu des ENTITES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.23 arbres [+1.95 ; +2.51], établi | 288 blocs |
 | Apport du jeu des INSECTES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.29 arbres [+2.01 ; +2.58], établi | 286 blocs |
+
+## tir-d3b-apport-complet-b3
+
+26 déc. 2026 · à rejouer · commit `873bdf3` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 384 --budget-s 1800 --question Apport Shapley des 6 Peuples (B3/B2) sous le bouquet complet epure`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Équipe toute B3_ATTENTIF moins équipe toute B2_FAMILIAL | B3_ATTENTIF, B2_FAMILIAL | +10.00 arbres [+9.27 ; +10.73], établi | 384 blocs |
+| Apport du jeu des MAMMIFERES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +1.31 arbres [+0.99 ; +1.63], établi | 290 blocs |
+| Apport du jeu des REPTILES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.51 arbres [+2.19 ; +2.83], établi | 288 blocs |
+| Apport du jeu des OISEAUX (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +1.66 arbres [+1.38 ; +1.93], établi | 288 blocs |
+| Apport du jeu des HUMAINS (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +3.70 arbres [+3.26 ; +4.15], établi | 288 blocs |
+| Apport du jeu des ENTITES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.15 arbres [+1.87 ; +2.42], établi | 288 blocs |
+| Apport du jeu des INSECTES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.01 arbres [+1.73 ; +2.29], établi | 286 blocs |
 
 ## tir-d3a-sans-appariement
 
