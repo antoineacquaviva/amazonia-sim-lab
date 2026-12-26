@@ -1,0 +1,18 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel"
+  ]
+}
