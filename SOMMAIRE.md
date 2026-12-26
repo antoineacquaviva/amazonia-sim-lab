@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3756 mesures, 156 calculs. 0 à jour, 92 à rejouer, 3664 historique. État calculé le 26 déc. 2026 par rapport à main (commit df0c872).
+3763 mesures, 157 calculs. 0 à jour, 7 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -9,9 +9,23 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
 
+## tir-d3b-apport-noyau-b3
+
+26 déc. 2026 · à rejouer · commit `9754f4c` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --blocs 384 --budget-s 1800 --question Apport Shapley des 6 Peuples (B3/B2) sous le noyau des remparts`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Équipe toute B3_ATTENTIF moins équipe toute B2_FAMILIAL | B3_ATTENTIF, B2_FAMILIAL | +10.80 arbres [+10.05 ; +11.56], établi | 384 blocs |
+| Apport du jeu des MAMMIFERES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +1.52 arbres [+1.22 ; +1.83], établi | 290 blocs |
+| Apport du jeu des REPTILES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.78 arbres [+2.45 ; +3.11], établi | 288 blocs |
+| Apport du jeu des OISEAUX (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +1.84 arbres [+1.57 ; +2.11], établi | 288 blocs |
+| Apport du jeu des HUMAINS (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +3.75 arbres [+3.30 ; +4.20], établi | 288 blocs |
+| Apport du jeu des ENTITES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.23 arbres [+1.95 ; +2.51], établi | 288 blocs |
+| Apport du jeu des INSECTES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.29 arbres [+2.01 ; +2.58], établi | 286 blocs |
+
 ## tir-d3a-sans-appariement
 
-26 déc. 2026 · à rejouer · commit `737827d` · `labo.py comparer --variante parade_maintien=true parade_couche=super --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Controle sans convention d'appariement sur maintien + super`
+26 déc. 2026 · historique · commit `737827d` · `labo.py comparer --variante parade_maintien=true parade_couche=super --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Controle sans convention d'appariement sur maintien + super`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -20,7 +34,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-p4-retour
 
-26 déc. 2026 · à rejouer · commit `3492b3a` · `labo.py banc-d3a --pistes 1-1-3-3-3 --maintien false --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-3-3-3 avec retour des Defenseurs (3 cas)`
+26 déc. 2026 · historique · commit `3492b3a` · `labo.py banc-d3a --pistes 1-1-3-3-3 --maintien false --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-3-3-3 avec retour des Defenseurs (3 cas)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -36,7 +50,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-p4-maintien
 
-26 déc. 2026 · à rejouer · commit `6fddf6b` · `labo.py banc-d3a --pistes 1-1-3-3-3 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-3-3-3 avec maintien des Defenseurs (3 cas)`
+26 déc. 2026 · historique · commit `6fddf6b` · `labo.py banc-d3a --pistes 1-1-3-3-3 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-3-3-3 avec maintien des Defenseurs (3 cas)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -52,7 +66,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-p3-retour
 
-26 déc. 2026 · à rejouer · commit `145b40c` · `labo.py banc-d3a --pistes 2-2-2-2-3 --maintien false --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 2-2-2-2-3 avec retour des Defenseurs (3 cas)`
+26 déc. 2026 · historique · commit `145b40c` · `labo.py banc-d3a --pistes 2-2-2-2-3 --maintien false --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 2-2-2-2-3 avec retour des Defenseurs (3 cas)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -68,7 +82,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-p3-maintien
 
-26 déc. 2026 · à rejouer · commit `bb15ac1` · `labo.py banc-d3a --pistes 2-2-2-2-3 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 2-2-2-2-3 avec maintien des Defenseurs (3 cas)`
+26 déc. 2026 · historique · commit `bb15ac1` · `labo.py banc-d3a --pistes 2-2-2-2-3 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 2-2-2-2-3 avec maintien des Defenseurs (3 cas)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -84,7 +98,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-p2-retour
 
-26 déc. 2026 · à rejouer · commit `0b3e2db` · `labo.py banc-d3a --pistes 1-2-2-3-3 --maintien false --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-2-2-3-3 avec retour des Defenseurs (3 cas)`
+26 déc. 2026 · historique · commit `0b3e2db` · `labo.py banc-d3a --pistes 1-2-2-3-3 --maintien false --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-2-2-3-3 avec retour des Defenseurs (3 cas)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -100,7 +114,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-p2-maintien
 
-26 déc. 2026 · à rejouer · commit `6df6090` · `labo.py banc-d3a --pistes 1-2-2-3-3 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-2-2-3-3 avec maintien des Defenseurs (3 cas)`
+26 déc. 2026 · historique · commit `6df6090` · `labo.py banc-d3a --pistes 1-2-2-3-3 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-2-2-3-3 avec maintien des Defenseurs (3 cas)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -116,7 +130,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-p1-retour
 
-26 déc. 2026 · à rejouer · commit `7e0a12a` · `labo.py banc-d3a --pistes 1-1-2-3-4 --maintien false --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-2-3-4 avec retour des Defenseurs (3 cas)`
+26 déc. 2026 · historique · commit `7e0a12a` · `labo.py banc-d3a --pistes 1-1-2-3-4 --maintien false --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-2-3-4 avec retour des Defenseurs (3 cas)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -132,7 +146,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-p1-maintien
 
-26 déc. 2026 · à rejouer · commit `035535c` · `labo.py banc-d3a --pistes 1-1-2-3-4 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-2-3-4 avec maintien des Defenseurs (3 cas)`
+26 déc. 2026 · historique · commit `035535c` · `labo.py banc-d3a --pistes 1-1-2-3-4 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-2-3-4 avec maintien des Defenseurs (3 cas)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -148,7 +162,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-axe-toute
 
-26 déc. 2026 · à rejouer · commit `d1e965e` · `labo.py comparer --variante parade_couche=toute --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs)`
+26 déc. 2026 · historique · commit `d1e965e` · `labo.py comparer --variante parade_couche=toute --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -161,7 +175,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-axe-super
 
-26 déc. 2026 · à rejouer · commit `224eed2` · `labo.py comparer --variante parade_couche=super --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de parade_couche=super (6 cellules B4/B3 x 3 objectifs)`
+26 déc. 2026 · historique · commit `224eed2` · `labo.py comparer --variante parade_couche=super --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de parade_couche=super (6 cellules B4/B3 x 3 objectifs)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -174,7 +188,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3a-axe-maintien
 
-26 déc. 2026 · à rejouer · commit `034280b` · `labo.py comparer --variante parade_maintien=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de parade_maintien=true (6 cellules B4/B3 x 3 objectifs)`
+26 déc. 2026 · historique · commit `034280b` · `labo.py comparer --variante parade_maintien=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de parade_maintien=true (6 cellules B4/B3 x 3 objectifs)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
