@@ -212,10 +212,14 @@ def declarer_equivalence(de: str, a: str, raison: str, preuve: str, depot: Path 
 def ecrire_sommaire(fichier: Path, depot: Path = ROOT) -> int:
     """Écrit le sommaire dans un fichier, état calculé sur l'arbre de travail. Ne touche pas au registre.
 
-    Sert au contexte donné aux IA qui ne peuvent pas lancer `consulter`. Retourne le nombre de mesures.
+    Sert au contexte donné aux IA qui ne peuvent pas lancer `consulter` : les mesures à jour et à
+    rejouer y sont toutes, sans la limite de 30 par calcul de la page du registre. Retourne le nombre
+    de mesures du registre.
     """
     fiches = lire_registre(depot)
-    texte = reg.rendre_sommaire(fiches, reference_locale(depot), date=time.strftime("%Y-%m-%d", time.gmtime()))
+    texte = reg.rendre_sommaire(
+        fiches, reference_locale(depot), date=time.strftime("%Y-%m-%d", time.gmtime()), complet=("à jour", "à rejouer")
+    )
     fichier.write_text(texte, encoding="utf-8", newline="\n")
     return len(fiches)
 

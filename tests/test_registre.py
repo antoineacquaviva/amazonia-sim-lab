@@ -349,6 +349,20 @@ def test_un_bot_retouche_fait_passer_la_mesure_a_rejouer(depots: tuple[Path, Pat
     assert reg.etat(fiche, depot_registre.reference_locale(second)) == "historique"
 
 
+def test_le_sommaire_pour_lecteur_liste_toutes_les_mesures_a_jour() -> None:
+    """Défaut trouvé le 26 déc. 2026 : une IA sans outil ne recevait que 30 mesures par calcul."""
+    nombreuses = [dict(f, id=f"gros/{i:03d}", libelle=f"Mesure numéro {i}") for i in range(40) for f in _fiches(_comparaison(), source="gros")]
+    anciennes = [dict(f, id=f"vieux/{i:03d}", libelle=f"Ancienne numéro {i}") for i in range(40) for f in _fiches(_comparaison(), source="vieux", jeu="autre")]
+    page = reg.rendre_sommaire(anciennes + nombreuses, _Reference(), date="2026-12-26")
+    assert "Mesure numéro 29" in page and "Mesure numéro 30" not in page and "et 10 autres mesures" in page
+    lecteur = reg.rendre_sommaire(anciennes + nombreuses, _Reference(), date="2026-12-26", complet=("à jour", "à rejouer"))
+    assert all(f"Mesure numéro {i} " in lecteur for i in range(40))
+    # L'historique reste limité, vient après, et la page le dit
+    assert "Ancienne numéro 29" in lecteur and "Ancienne numéro 30" not in lecteur
+    assert lecteur.index("## gros") < lecteur.index("## vieux")
+    assert "toutes leurs mesures listées" in lecteur and "limités à 30 mesures" in lecteur
+
+
 def test_une_equivalence_declaree_garde_la_mesure_a_jour_et_le_dit() -> None:
     """Une retouche de l'outil sans effet sur les mesures se déclare : on ne rejoue pas tout pour un compteur."""
     (fiche,) = _fiches(_comparaison(), outil="vieux")

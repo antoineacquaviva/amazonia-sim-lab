@@ -28,17 +28,17 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Generate repo-context parts with Repomix and prepend traceability header
+      - name: Generate the single repo-context file (documents, tile catalogue, registry of measures)
         run: .github/scripts/build_ai_context.sh .
 
-      - name: Publish repo-context parts to fixed GitHub Release (ai-context)
+      - name: Publish repo-context.txt to fixed GitHub Release (ai-context)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mapfile -t FILES < ai-context-files.txt
           TIMESTAMP_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
           NOTES="Automated AI context snapshot for \`${GITHUB_REPOSITORY}\` (branch \`${GITHUB_REF_NAME}\`, commit \`${GITHUB_SHA}\`, generated at \`${TIMESTAMP_UTC}\`)."
-          NOTES="${NOTES}"$'\n\n'"Parts (each < 1.2 MB / < 300k tokens; start with repo-context.txt; part 5 is the registry of measures):"
+          NOTES="${NOTES}"$'\n\n'"One file to attach to a conversation: documents, tile catalogue and registry of measures. The code is in the repository."
           for f in "${FILES[@]}"; do NOTES="${NOTES}"$'\n'"- ${f}"; done
           if ! gh release view ai-context >/dev/null 2>&1; then
             gh release create ai-context "${FILES[@]}" \
@@ -48,7 +48,7 @@ jobs:
           else
             gh release upload ai-context "${FILES[@]}" --clobber
             gh release edit ai-context --notes "${NOTES}"
-            # Supprime les assets d'anciennes parties qui n'existent plus.
+            # Supprime les anciens fichiers qui ne sont plus produits.
             gh release view ai-context --json assets -q '.assets[].name' | while read -r asset; do
               if ! printf '%s\n' "${FILES[@]}" | grep -qxF "${asset}"; then
                 gh release delete-asset ai-context "${asset}" --yes

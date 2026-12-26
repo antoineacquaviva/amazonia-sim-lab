@@ -1083,8 +1083,15 @@ def rendre_fiche(fiche: dict[str, Any], reference: Reference) -> str:
 # ---------------------------------------------------------------------------- sommaire
 
 
-def rendre_sommaire(fiches: list[dict[str, Any]], reference: Reference, *, date: str) -> str:
-    """Page lisible sur GitHub : toutes les mesures, les plus récentes d'abord."""
+def rendre_sommaire(
+    fiches: list[dict[str, Any]], reference: Reference, *, date: str, complet: tuple[str, ...] = ()
+) -> str:
+    """Page lisible sur GitHub : les calculs, les plus récents d'abord, 30 mesures au plus chacun.
+
+    `complet` : états dont les calculs sont listés en entier. Le fichier donné aux IA qui ne lancent
+    aucune commande liste ainsi toutes les mesures à jour et à rejouer ; pour elles, ce qui n'est pas
+    écrit n'existe pas.
+    """
     par_source: dict[str, list[dict[str, Any]]] = {}
     for f in fiches:
         par_source.setdefault(f["source"]["nom"], []).append(f)
@@ -1097,7 +1104,10 @@ def rendre_sommaire(fiches: list[dict[str, Any]], reference: Reference, *, date:
         + f". État calculé le {date_courte(date)} par rapport à {reference.nom}.",
         "",
         (
-            "Page écrite par le code à chaque dépôt : ne pas la modifier à la main. "
+            f"Les calculs {' et '.join(complet)} viennent d'abord, toutes leurs mesures listées. "
+            f"Les autres sont limités à {LIGNES_PAR_CALCUL} mesures chacun ; le reste est sur la branche `registre` du dépôt."
+            if complet
+            else "Page écrite par le code à chaque dépôt : ne pas la modifier à la main. "
             "`scripts/labo.py consulter MOT` recalcule l'état à la lecture."
         ),
         "",
@@ -1111,6 +1121,9 @@ def rendre_sommaire(fiches: list[dict[str, Any]], reference: Reference, *, date:
         "",
     ]
     sources = sorted(par_source.items(), key=lambda kv: (kv[1][0]["date"], kv[0]), reverse=True)
+    if complet:
+        # Pour un lecteur sans outil : ce qu'on peut citer d'abord, l'historique à la fin
+        sources.sort(key=lambda kv: min(ETATS.index(etat(f, reference)) for f in kv[1]))
     for nom, groupe in sources:
         premier = groupe[0]
         etats = sorted({etat(f, reference) for f in groupe}, key=ETATS.index)
@@ -1123,12 +1136,13 @@ def rendre_sommaire(fiches: list[dict[str, Any]], reference: Reference, *, date:
             "| Mesure | Bots | Résultat | Taille |",
             "| --- | --- | --- | --- |",
         ]
-        for f in groupe[:LIGNES_PAR_CALCUL]:
+        limite = len(groupe) if set(etats) & set(complet) else LIGNES_PAR_CALCUL
+        for f in groupe[:limite]:
             libelle = f["libelle"].replace("|", "/")
             lignes.append(
                 f"| {libelle} | {', '.join(f.get('bots') or [])} | {resultat_en_clair(f)} | {taille_en_clair(f)} |"
             )
-        if len(groupe) > LIGNES_PAR_CALCUL:
-            lignes += ["", f"… et {len(groupe) - LIGNES_PAR_CALCUL} autres mesures, dans `fiches/{nom}.jsonl`."]
+        if len(groupe) > limite:
+            lignes += ["", f"… et {len(groupe) - limite} autres mesures, dans `fiches/{nom}.jsonl`."]
         lignes.append("")
     return "\n".join(lignes)
