@@ -291,6 +291,11 @@ def test_un_depot_cree_le_registre_et_ne_reecrit_jamais(depots: tuple[Path, Path
     assert complet is not None and json.loads(complet)["cellules"][0]["n_paires"] == 1536
     sommaire = depot_registre.lire_fichier_du_registre("SOMMAIRE.md", second)
     assert sommaire is not None and "## tir-a" in sommaire and "à jour" in sommaire
+    # Le même sommaire s'écrit dans un fichier pour le contexte des IA, sans toucher au registre
+    avant = _git("rev-parse", "origin/registre", cwd=second)
+    assert depot_registre.ecrire_sommaire(second / "sommaire.txt", second) == 1
+    assert "## tir-a" in (second / "sommaire.txt").read_text(encoding="utf-8")
+    assert _git("ls-remote", "origin", "refs/heads/registre", cwd=second).split()[0] == avant
 
     # Un second dépôt du même nom ne réécrit rien (A5)
     assert depot_registre.deposer(_source(second, "tir-a", ecart=9.9), "registre: tir-a", depot=second) == []

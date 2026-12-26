@@ -499,3 +499,7 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `P6_machine_differentiation_and_parade_conservation` | groupe | Sonde 6 : machines différenciées ou non |
 | `machines_duel` | étiquettes | Bulldozer et Abatteuse distincts, ou identiques |
 | `parade_conservation_ablation_refs` | étiquettes, points de forêt | Rappel de l'effet de deux tuiles de parade, en points de forêt |
+
+## Pour une IA qui ne peut pas lancer de commande
+
+Certaines IA lisent des fichiers mais ne lancent rien (Gemini en conversation, par exemple). Pour elles, la page « Releases » du dépôt, étiquette `ai-context`, offre cinq fichiers à joindre à un prompt : les quatre premiers portent le code et les documents, le cinquième (`repo-context-5-registre.txt`) porte toutes les mesures du registre avec leur état. Ils sont refaits à chaque fusion dans `main` et chaque nuit (`.github/workflows/ai-context.yml`).
