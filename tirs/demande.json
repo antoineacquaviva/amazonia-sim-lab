@@ -1,0 +1,16 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "parade_super_recul=true",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Effet propre de Parade > Seuil -> Recul seul sur le socle"
+  ]
+}
