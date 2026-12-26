@@ -1,0 +1,17 @@
+{
+  "commande": [
+    "causes",
+    "--bots",
+    "B3_ATTENTIF,B4_EXPERT",
+    "--variante",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "--parties",
+    "768",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Causes et devenir des machines sous Dossier 2ter"
+  ]
+}
