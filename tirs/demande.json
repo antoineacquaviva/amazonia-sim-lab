@@ -1,0 +1,18 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "parade_maintien=true",
+    "parade_couche=super",
+    "--bots",
+    "B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Controle sans convention d'appariement sur maintien + super"
+  ]
+}
