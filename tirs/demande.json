@@ -1,0 +1,23 @@
+{
+  "commande": [
+    "apport",
+    "--fort",
+    "B4_EXPERT",
+    "--neutre",
+    "B1_DEBUTANT",
+    "--jeu",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "ibijau_double_glisse=true",
+    "insectes_depart_2=true",
+    "--blocs",
+    "192",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet epure"
+  ]
+}
