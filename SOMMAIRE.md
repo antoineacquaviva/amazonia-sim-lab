@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3652 mesures, 142 calculs. 631 à jour, 482 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3658 mesures, 143 calculs. 631 à jour, 488 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -108,6 +108,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Dossier 2ter sans convention d'appariement — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B4_SANS_APPARIEMENT | -0.88 arbres [-1.11 ; -0.65], établi | 1536 paires |
 | Dossier 2ter sans convention d'appariement — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -0.88 arbres [-1.11 ; -0.66], établi | 1536 paires |
+
+## tir-d2ter-plus-cheffe
+
+26 déc. 2026 · à rejouer · commit `5082395` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true cheffe_chantier_entame=true --avec-tuiles 23 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B4_EXPERT | -0.71 arbres [-0.93 ; -0.50], négligeable | 1536 paires |
+| Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) | B4_EXPERT | -0.89 arbres [-1.16 ; -0.62], établi | 1536 paires |
+| Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -1.67 arbres [-1.97 ; -1.37], établi | 1536 paires |
+| Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -1.72 arbres [-1.95 ; -1.49], établi | 1536 paires |
+| Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) | B3_ATTENTIF | -1.66 arbres [-1.89 ; -1.43], établi | 1536 paires |
+| Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -2.17 arbres [-2.42 ; -1.92], établi | 1536 paires |
 
 ## tir-d2ter-chance
 
