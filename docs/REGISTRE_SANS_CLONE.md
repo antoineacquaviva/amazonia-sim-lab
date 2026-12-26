@@ -1,6 +1,6 @@
 # Lire le registre sans clone Git, ou quand le réseau échoue
 
-Le guide méthodologique demande de consulter le registre avant de rejouer. Encore faut-il lire le bon : une copie ancienne ou incomplète affiche « à rejouer » là où une mesure à jour existe, et fait recalculer pour rien. Cette page dit comment s'en assurer. La procédure sans clone vient de ChatGPT (26 décembre 2026), qui s'y est heurté ; Claude l'a rejouée pas à pas.
+Le guide méthodologique demande de consulter le registre avant de rejouer. Encore faut-il lire le bon : une copie ancienne ou incomplète affiche « à rejouer » là où une mesure à jour existe, et fait recalculer pour rien. Cette page dit comment s'en assurer. La procédure sans clone vient de ChatGPT (26 décembre 2026), qui s'y est heurté ; Claude l'a rejouée pas à pas, puis ChatGPT a retesté la page dans son environnement : une vingtaine de secondes et cinq appels réseau par la voie des archives.
 
 ## Dans un clone du dépôt : rien à faire
 
@@ -10,7 +10,7 @@ Le guide méthodologique demande de consulter le registre avant de rejouer. Enco
 Registre : révision 3426e23 du 26 déc. 2026, rafraîchi à l'instant.
 ```
 
-Si la réponse commence par « ATTENTION — registre NON rafraîchi », le rapatriement a échoué : la copie locale peut être ancienne. Signale-le, puis passe à la suite. Avec `--hors-ligne`, rien n'est rapatrié : compare la révision affichée à celle de la branche `registre` sur GitHub.
+Si la réponse commence par « ATTENTION — registre NON rafraîchi », le rapatriement a échoué : la copie locale peut être ancienne. Signale-le, puis passe à la suite. Avec `--hors-ligne`, rien n'est rapatrié : dans un clone, compare la révision affichée à celle de la branche `registre` sur GitHub.
 
 ## Sans clone, ou si Git échoue
 
@@ -53,7 +53,7 @@ python3 scripts/labo.py consulter --hors-ligne MOT
 
 Si l'un des deux `test` échoue, la copie est incomplète : ne lis aucun chiffre, dis ce qui manque.
 
-**Variante légère, quand la copie se fait fichier par fichier.** `consulter` ne lit que le dossier `fiches/` du registre (environ 150 fichiers), pas `resultats/` (deux fois plus de fichiers, utiles seulement à `consulter --detail`). Copier `fiches/` seul dans `mesures/`, relever dans `ARBRE_FICHES` le `sha` de l'entrée `fiches` de l'arbre de `registre`, puis remplacer dans le bloc ci-dessus les lignes de `mesures` par :
+**Variante légère, quand la copie se fait fichier par fichier.** `consulter` ne lit que le dossier `fiches/` du registre (environ 150 fichiers), pas `resultats/` (deux fois plus de fichiers, utiles seulement à `consulter --detail`). Copier `fiches/` seul dans `mesures/` et relever dans `ARBRE_FICHES` le `sha` de l'entrée `fiches` de l'arbre de `registre`. Dans le bloc ci-dessus, deux lignes seulement changent : le second `test` et la ligne `local_reg=`. Tout le reste est gardé tel quel, `update-ref` et `fetch` compris.
 
 ```bash
 test "$(git -C mesures write-tree --prefix=fiches/)" = "$ARBRE_FICHES"
@@ -63,6 +63,7 @@ local_reg=$(git -C mesures -c user.name=Lecture -c user.email=lecture@localhost 
 ## Ce qu'on dit à l'auteur
 
 - Dans une archive, « commit inconnu » est normal. Citer les révisions GitHub vérifiées, jamais le commit local.
+- Sans clone, la révision que `consulter` affiche sur sa ligne « Registre : … » est celle du commit local créé par le bloc ci-dessus, pas celle de GitHub. Seules les empreintes vérifiées par les deux `test` font foi : la révision à citer est `$REG`.
 - Avant de rejouer, vérifier que les deux branches n'ont pas avancé, et chercher aussi les synonymes du sujet.
 - Ne jamais attendre un nombre fixe de mesures : le registre grossit à chaque tir.
 - Si la vérification reste impossible, le dire, préciser ce qui manque, et distinguer un résultat daté d'une mesure vérifiée à jour.

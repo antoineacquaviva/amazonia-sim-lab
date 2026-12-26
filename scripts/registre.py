@@ -262,7 +262,10 @@ class Provenance(NamedTuple):
         if self.rafraichi:
             return f"Registre : {copie}, rafraîchi à l'instant."
         if self.rafraichi is None:
-            return f"Registre : copie locale non rafraîchie (hors ligne demandé), {copie}. À comparer à la branche `registre` sur GitHub."
+            return (
+                f"Registre : copie locale non rafraîchie (hors ligne demandé), {copie}. Dans un clone, compare cette "
+                "révision à la branche `registre` sur GitHub ; sans clone, elle est locale : seules les empreintes vérifiées font foi."
+            )
         return (
             f"ATTENTION — registre NON rafraîchi : le dépôt distant est hors d'atteinte. Copie locale : {copie}. "
             "Des mesures peuvent manquer : ne rejoue rien sur la foi de cette seule recherche. "
