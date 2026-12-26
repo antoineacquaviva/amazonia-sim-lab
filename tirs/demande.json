@@ -1,0 +1,16 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "parade_couche=super",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Effet propre de parade_couche=super (6 cellules B4/B3 x 3 objectifs)"
+  ]
+}
