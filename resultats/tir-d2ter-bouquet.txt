@@ -1,0 +1,15 @@
+Tir : labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question 'Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'"'"'appel, Cheffe actuelle) contre jeu actuel'
+Question : Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_EXPERT / fin anticipée sans bonus : -0.52 arbre(s), IC95 [-0.74 ; -0.29], réf. 31.28 | fins anticipées 21.29 % (-2.1) | 1536 paires, 271.3 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.13 -> 0.07 %, Sommeil 21.16 -> 19.14 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -0.77 arbre(s), IC95 [-1.05 ; -0.49], réf. 33.05 | fins anticipées 46.09 % (-4.6) | 1536 paires, 248.1 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.96 -> 7.81 %, Sommeil 35.42 -> 33.27 %, les deux 0.72 -> 0.39 %
+- B4_EXPERT / fin anticipée prioritaire : -0.89 arbre(s), IC95 [-1.18 ; -0.61], réf. 34.17 | fins anticipées 52.93 % (-4.1) | 1536 paires, 239.3 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.83 -> 8.2 %, Sommeil 41.73 -> 39.58 %, les deux 1.37 -> 1.04 %
+- B3_ATTENTIF / fin anticipée sans bonus : -1.00 arbre(s), IC95 [-1.21 ; -0.78], réf. 33.45 | fins anticipées 30.08 % (-5.8) | 1536 paires, 51.4 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 30.08 -> 24.28 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -0.93 arbre(s), IC95 [-1.16 ; -0.71], réf. 33.04 | fins anticipées 26.43 % (-5.6) | 1536 paires, 32.7 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.46 -> 0.26 %, Sommeil 25.78 -> 20.57 %, les deux 0.2 -> 0.0 %
+- B3_ATTENTIF / fin anticipée prioritaire : -0.92 arbre(s), IC95 [-1.16 ; -0.69], réf. 32.47 | fins anticipées 35.29 % (-4.1) | 1536 paires, 28.5 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 8.53 -> 8.07 %, Sommeil 26.43 -> 22.79 %, les deux 0.33 -> 0.33 %
+Robustesse : DEPEND_DU_BOT_OU_DE_L_OBJECTIF (6 cellule(s), heuristique, recherche)
+Traçabilité : commit acc6c87, PyPy 3.11.17, 18432 parties, 871.6 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question 'Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'"'"'appel, Cheffe actuelle) contre jeu actuel' --workers 4 (commit acc6c87)
+Machine : PyPy 3.11.17, 4 cœurs, 872 s, code 0

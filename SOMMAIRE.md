@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3646 mesures, 141 calculs. 631 à jour, 476 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3652 mesures, 142 calculs. 631 à jour, 482 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -162,6 +162,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Sur 100 arbres au départ : arbres retirés par une Percée, avec {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} | B4_EXPERT | 14.10 arbres sur 100 [13.60 ; 14.60], descriptif | 768 parties |
 | Sur 100 arbres au départ : arbres retirés par une Coupe rase, avec {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} | B4_EXPERT | 18.20 arbres sur 100 [17.40 ; 19.00], descriptif | 768 parties |
 | Sur 100 arbres au départ : bois retiré par la Coupe rase au cœur, avec {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} | B4_EXPERT | 15.30 arbres sur 100 [14.60 ; 16.00], descriptif | 768 parties |
+
+## tir-d2ter-bouquet
+
+26 déc. 2026 · à rejouer · commit `acc6c87` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | -0.52 arbres [-0.74 ; -0.29], négligeable | 1536 paires |
+| Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B4_EXPERT | -0.77 arbres [-1.05 ; -0.49], établi | 1536 paires |
+| Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.89 arbres [-1.18 ; -0.61], établi | 1536 paires |
+| Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -1.00 arbres [-1.21 ; -0.78], établi | 1536 paires |
+| Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B3_ATTENTIF | -0.93 arbres [-1.16 ; -0.71], établi | 1536 paires |
+| Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.92 arbres [-1.16 ; -0.69], établi | 1536 paires |
 
 ## tir-d2ter-apport-b4
 
