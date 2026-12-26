@@ -1,0 +1,20 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Noyau des remparts (voie epuree) contre socle"
+  ]
+}
