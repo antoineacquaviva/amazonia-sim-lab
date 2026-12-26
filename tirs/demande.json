@@ -1,0 +1,21 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "--avec-tuiles",
+    "24",
+    "--bots",
+    "B4_EXPERT,B3_ATTENTIF",
+    "--max-paires",
+    "768",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4)"
+  ]
+}
