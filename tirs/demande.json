@@ -1,0 +1,29 @@
+{
+  "commande": [
+    "comparer",
+    "--reference",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "--variante",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "ibijau_double_glisse=true",
+    "--avec-tuiles",
+    "12",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables"
+  ]
+}
