@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3799 mesures, 163 calculs. 0 à jour, 43 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3806 mesures, 164 calculs. 0 à jour, 50 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -58,6 +58,20 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Volet 3B (preset=noyau_recul) moins réf. socle | B1_DEBUTANT | +0.22 arbres [+0.12 ; +0.32], établi | 1024 paires |
 | Volet 3B (preset=noyau_recul) moins réf. socle | B3_ATTENTIF | -0.86 arbres [-1.12 ; -0.59], établi | 1024 paires |
 | Volet 3B (preset=noyau_recul) moins réf. socle | B4_EXPERT | -1.49 arbres [-1.89 ; -1.10], établi | 1024 paires |
+
+## tir-d3b-apport-noyau-b4
+
+26 déc. 2026 · à rejouer · commit `2720366` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --blocs 192 --budget-s 3000 --question Apport Shapley des 6 Peuples (B4/B1) sous le noyau des remparts`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Équipe toute B4_EXPERT moins équipe toute B1_DEBUTANT | B4_EXPERT, B1_DEBUTANT | +11.28 arbres [+10.23 ; +12.33], établi | 192 blocs |
+| Apport du jeu des MAMMIFERES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +1.08 arbres [+0.73 ; +1.42], établi | 144 blocs |
+| Apport du jeu des REPTILES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +3.78 arbres [+3.36 ; +4.21], établi | 145 blocs |
+| Apport du jeu des OISEAUX (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +0.91 arbres [+0.58 ; +1.24], établi | 144 blocs |
+| Apport du jeu des HUMAINS (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +5.96 arbres [+5.28 ; +6.65], établi | 144 blocs |
+| Apport du jeu des ENTITES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +1.83 arbres [+1.43 ; +2.23], établi | 144 blocs |
+| Apport du jeu des INSECTES (siège tenu par B4_EXPERT au lieu de B1_DEBUTANT) | B4_EXPERT, B1_DEBUTANT | +1.46 arbres [+1.09 ; +1.82], établi | 143 blocs |
 
 ## tir-d3b-apport-noyau-b3
 
