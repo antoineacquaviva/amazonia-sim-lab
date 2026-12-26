@@ -1,12 +1,26 @@
 # Registre des mesures : sommaire
 
-3528 mesures, 128 calculs. 0 à jour, 989 à rejouer, 2539 historique. État calculé le 25 déc. 2026 par rapport à main (commit 22f411f).
+3534 mesures, 129 calculs. 631 à jour, 364 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
 - **À jour** : même jeu, mêmes bots, même outil. On peut la citer.
+- **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-d2ter-vs-fixe4
+
+26 déc. 2026 · à rejouer · commit `1938472` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true oubli_zone_fixe=4 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 4, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (objectif CONSERVATION_PURE) | B4_EXPERT | +0.00 arbres [-0.15 ; +0.15], négligeable | 96 paires |
+| Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 4, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} | B4_EXPERT | +0.10 arbres [-0.02 ; +0.23], négligeable | 96 paires |
+| Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 4, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.10 arbres [-0.30 ; +0.09], négligeable | 96 paires |
+| Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 4, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.12 arbres [-0.32 ; +0.07], négligeable | 96 paires |
+| Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 4, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} | B3_ATTENTIF | -0.09 arbres [-0.28 ; +0.09], négligeable | 96 paires |
+| Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 4, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.09 arbres [-0.28 ; +0.09], négligeable | 96 paires |
 
 ## tir-d2bis-duel-6j
 
@@ -627,7 +641,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-d
 
-25 déc. 2026 · à rejouer · commit `fc7bbfe` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette clairiere`
+25 déc. 2026 · à jour · commit `fc7bbfe` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -666,7 +680,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-b
 
-25 déc. 2026 · à rejouer · commit `e0b3bbe` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette clairiere`
+25 déc. 2026 · à jour · commit `e0b3bbe` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1384,7 +1398,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-c
 
-24 déc. 2026 · à rejouer · commit `396044c` · `labo.py pretir --taille full --etapes synergies,usages --etiquette clairiere`
+24 déc. 2026 · à jour · commit `396044c` · `labo.py pretir --taille full --etapes synergies,usages --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1423,7 +1437,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-a
 
-24 déc. 2026 · à rejouer · commit `0abc606` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette clairiere`
+24 déc. 2026 · à jour · commit `0abc606` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1475,7 +1489,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-jeu-adopte
 
-24 déc. 2026 · à rejouer · commit `3045024` · `labo.py banc --taille court`
+24 déc. 2026 · à jour · commit `3045024` · `labo.py banc --taille court`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1488,7 +1502,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-complet-jeu-adopte
 
-24 déc. 2026 · à rejouer · commit `a0cddfb` · `labo.py banc --taille complet`
+24 déc. 2026 · à jour · commit `a0cddfb` · `labo.py banc --taille complet`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
