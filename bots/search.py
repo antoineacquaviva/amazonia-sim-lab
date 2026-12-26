@@ -12,8 +12,10 @@ from bots.agents import (
     _d2ter_active_reve_score,
     _d2ter_reve_die_cost,
     _humains_engagement_reve_ready_2places,
+    _is_couchee_machine_piece,
     _tile_build_eff_turns,
     _visible_threat_for_ray,
+    _volet3a_forest_parade_bonus,
     compute_wave2_confirm_assignments,
 )
 from bots.beliefs import sample_belief_worlds
@@ -22,6 +24,8 @@ from bots.valuation import (
     ObjectiveMode,
     ValueWeights,
     evaluate_state,
+    facteur_infiltration_machines_debout,
+    prime_couche_machine,
 )
 from bots.veille import lire_la_veillee
 from engine.assises import (
@@ -549,7 +553,7 @@ class SearchReferenceAgent:
                         other_frontier_cols.append((ms_o, sd_o.dice[0]))
 
             def _die_cost(d: int) -> tuple[float, int]:
-                if mach.retiree or mach.anneaux >= 1:
+                if mach.retiree or mach.couchee or mach.anneaux >= 1:
                     return (0.0, -d)
                 if use_d2ter_die:
                     ov_cost = _d2ter_reve_die_cost(
@@ -669,7 +673,7 @@ class SearchReferenceAgent:
                     if dp.subtype == MACHINE_ABATTEUSE
                     else ray.bulldozer
                 )
-                if mach.retiree or mach.anneaux >= 1:
+                if mach.retiree or mach.couchee or mach.anneaux >= 1:
                     continue
                 tac = sim.tactic_at(col)
                 pos = mach.pos
@@ -743,6 +747,12 @@ class SearchReferenceAgent:
         wave1_own = wave == 1
 
         use_full_w2 = wave != 1
+        v3a_active = cfg.parade_maintien or cfg.parade_couche != "aucun"
+        v3a_inf_ratio = (
+            facteur_infiltration_machines_debout(cfg, sim.rayons)
+            if v3a_active
+            else 1.0
+        )
 
         best_act: Action = ("PASSER",)
         best_sc = -1e18
@@ -764,6 +774,62 @@ class SearchReferenceAgent:
                 if (p.arbres_debout + p.souches) < 1 or p.matamata_couvre:
                     continue
                 rg = p.rang
+                v3a_b = 0.0
+                v3a_cancel = False
+                v3a_duel_b = 0.0
+                if v3a_active and sev > 0.0 and rg == t_rang and not p.piege:
+                    cur_d = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                    for dp_v, col_v in visible_draws:
+                        if dp_v.peuple != ray.peuple:
+                            continue
+                        m_v = (
+                            ray.abatteuse
+                            if dp_v.subtype == MACHINE_ABATTEUSE
+                            else ray.bulldozer
+                        )
+                        if m_v.retiree or m_v.couchee or m_v.anneaux >= 1:
+                            continue
+                        tac_v = sim.tactic_at(col_v)
+                        pos_v = m_v.pos
+                        for _ in range(max(0, tac_v.avance)):
+                            nxt_v = 0
+                            for r_i in range(pos_v + 1, 6):
+                                pp_v = ray.parcelles[r_i - 1]
+                                if (pp_v.arbres_debout + pp_v.souches) >= 1 and not pp_v.matamata_couvre:
+                                    nxt_v = r_i
+                                    break
+                            if nxt_v == 0 or (dr and nxt_v > dr):
+                                break
+                            pos_v = nxt_v
+                        if pos_v != rg:
+                            continue
+                        seuil_v = max(1, p.chiffre_grave + tac_v.mod_seuil)
+                        if cfg.parade_couche != "aucun" and sim.tour < 7:
+                            p_c = prime_couche_machine(
+                                cfg, sim.tour, sim.rayons, rs, m_v.mtype
+                            )
+                            if cfg.parade_couche == "super":
+                                if cur_d == seuil_v:
+                                    v3a_b += p_c * 34.0
+                                    v3a_cancel = True
+                                elif cur_d == seuil_v - 1:
+                                    v3a_b += p_c * 6.0
+                                    v3a_duel_b += p_c * 34.0
+                            elif cfg.parade_couche == "toute" and cur_d < seuil_v <= cur_d + 1:
+                                v3a_b += p_c * 22.0
+                        if cfg.parade_maintien and cur_d + 1 >= seuil_v and (
+                            cur_d < seuil_v + 1
+                            if cfg.parade_couche == "super"
+                            else cur_d <= seuil_v
+                        ):
+                            keep_5a = 0.0
+                            if (
+                                sim.tour < 7
+                                and not cfg.forbid_infiltrer
+                                and not sim.infiltre_in_bag[seat]
+                            ):
+                                keep_5a += 4.5 * v3a_inf_ratio
+                            v3a_b += keep_5a
                 if sev > 0.0 and rg == t_rang:
                     if gap > max_team_add:
                         base_s = 4.0
@@ -777,7 +843,7 @@ class SearchReferenceAgent:
                         else:
                             hit_b = 0.0
                         base_s = sev + hit_b
-                    if wave == 2 and gap == 0:
+                    if wave == 2 and gap == 0 and not v3a_cancel:
                         base_s -= 18.0
                 else:
                     base_s = p.arbres_debout * 2.5 + p.souches * 0.5
@@ -789,7 +855,7 @@ class SearchReferenceAgent:
                         base_s += 16.0
                     if ab_pos == rg:
                         base_s += 10.0
-                base_s += own_b
+                base_s += own_b + v3a_b
                 # Variante sans Duel
                 if base_s > best_sc + 1e-12:
                     best_sc = base_s
@@ -804,9 +870,9 @@ class SearchReferenceAgent:
                 # Variante avec Duel (MAMMIFERES)
                 if can_duel:
                     d_sc = (
-                        base_s + (32.0 if is_crit_hit else 20.0) + 6.0
+                        base_s + (32.0 if is_crit_hit else 20.0) + 6.0 + v3a_duel_b
                         if (sev > 0.0 and rg == t_rang and gap == 2 and gap <= max_team_add)
-                        else base_s - 10.0
+                        else base_s - 10.0 + v3a_duel_b
                     )
                     if d_sc > best_sc + 1e-12:
                         best_sc = d_sc
@@ -868,7 +934,13 @@ class SearchReferenceAgent:
                 can_see = parav_open or (
                     tisseur and peuples[sd_s] in (PEUPLE_ENTITES, PEUPLE_INSECTES)
                 )
-                if not can_see and sd_chk.drawn_piece is not None:
+                if (
+                    not can_see
+                    and sd_chk.drawn_piece is not None
+                    and not _is_couchee_machine_piece(
+                        cfg, sim.rayons, sd_chk.drawn_piece
+                    )
+                ):
                     n_secret_r += 1
         for tid in cfg.active_tiles:
             ts = sim.tiles[tid]
@@ -985,12 +1057,14 @@ class SearchReferenceAgent:
                                     continue
                                 if (
                                     not r_v.abatteuse.retiree
+                                    and not r_v.abatteuse.couchee
                                     and r_v.abatteuse.anneaux == 0
                                     and r_v.abatteuse.track_col == ts.reve_col
                                 ):
                                     vis_t.add((rs_v, MACHINE_ABATTEUSE))
                                 if (
                                     not r_v.bulldozer.retiree
+                                    and not r_v.bulldozer.couchee
                                     and r_v.bulldozer.anneaux == 0
                                     and r_v.bulldozer.track_col == ts.reve_col
                                 ):
@@ -1007,13 +1081,18 @@ class SearchReferenceAgent:
                                     if dp_v.subtype == MACHINE_ABATTEUSE
                                     else r_chk.bulldozer
                                 )
-                                if not m_chk.retiree and m_chk.anneaux == 0:
+                                if not m_chk.retiree and not m_chk.couchee and m_chk.anneaux == 0:
                                     vis_t.add((ms_v, dp_v.subtype or ""))
                             n_vis_r = len(vis_t)
                             if n_secret_r > 0:
                                 s_op_r = (
                                     ts.occupants[0]
                                     if (len(ts.occupants) == 1 and not ts.tambour)
+                                    else None
+                                )
+                                dp_op_r = (
+                                    seat_draws[s_op_r].drawn_piece
+                                    if s_op_r is not None
                                     else None
                                 )
                                 if (
@@ -1027,7 +1106,10 @@ class SearchReferenceAgent:
                                             in (PEUPLE_ENTITES, PEUPLE_INSECTES)
                                         )
                                     )
-                                    and seat_draws[s_op_r].drawn_piece is not None
+                                    and dp_op_r is not None
+                                    and not _is_couchee_machine_piece(
+                                        cfg, sim.rayons, dp_op_r
+                                    )
                                 ):
                                     sig_r = 0.85 * (
                                         1.10 if sim.hands[s_op_r] < 1 else 0.75
@@ -1049,7 +1131,12 @@ class SearchReferenceAgent:
                                         if dp_v.subtype == MACHINE_ABATTEUSE
                                         else r_chk.bulldozer
                                     )
-                                    if not r_chk.est_rase and not m_chk.retiree and m_chk.anneaux == 0:
+                                    if (
+                                        not r_chk.est_rase
+                                        and not m_chk.retiree
+                                        and not m_chk.couchee
+                                        and m_chk.anneaux == 0
+                                    ):
                                         f_mach = True
                                         break
                             if not f_mach:
@@ -1060,11 +1147,13 @@ class SearchReferenceAgent:
                                     if (
                                         (
                                             not r_v.abatteuse.retiree
+                                            and not r_v.abatteuse.couchee
                                             and r_v.abatteuse.anneaux == 0
                                             and r_v.abatteuse.track_col >= ts.reve_col
                                         )
                                         or (
                                             not r_v.bulldozer.retiree
+                                            and not r_v.bulldozer.couchee
                                             and r_v.bulldozer.anneaux == 0
                                             and r_v.bulldozer.track_col >= ts.reve_col
                                         )
@@ -1585,6 +1674,10 @@ class SearchReferenceAgent:
                     sc += 5.0 if (sev > 0.0 and rg == t_rg and gap >= 2) else -10.0
                 if wave == 1 and rs == obs.observer_seat:
                     sc += 3.0
+                if cfg.parade_maintien or cfg.parade_couche != "aucun":
+                    sc += _volet3a_forest_parade_bonus(
+                        obs, rs, rg, wd, include_hidden=True
+                    )[0]
                 entry = (sc, tk, act)
                 forest_cands.append(entry)
                 scored.append(entry)
@@ -1706,12 +1799,14 @@ class SearchReferenceAgent:
                                         continue
                                     if (
                                         not r_obs.abatteuse.retiree
+                                        and not r_obs.abatteuse.couchee
                                         and r_obs.abatteuse.anneaux == 0
                                         and r_obs.abatteuse.track_col == to.reve_col
                                     ):
                                         vis_tp.add((r_obs.seat, MACHINE_ABATTEUSE))
                                     if (
                                         not r_obs.bulldozer.retiree
+                                        and not r_obs.bulldozer.couchee
                                         and r_obs.bulldozer.anneaux == 0
                                         and r_obs.bulldozer.track_col == to.reve_col
                                     ):
@@ -1734,7 +1829,7 @@ class SearchReferenceAgent:
                                         if dp_obs.subtype == MACHINE_ABATTEUSE
                                         else r_chk.bulldozer
                                     )
-                                    if not m_chk.retiree and m_chk.anneaux == 0:
+                                    if not m_chk.retiree and not m_chk.couchee and m_chk.anneaux == 0:
                                         vis_tp.add((ms_obs, dp_obs.subtype or ""))
                                 n_vis_p = len(vis_tp)
                                 if n_secret_p > 0:
@@ -1776,7 +1871,12 @@ class SearchReferenceAgent:
                                             if dp_obs.subtype == MACHINE_ABATTEUSE
                                             else r_chk.bulldozer
                                         )
-                                        if not r_chk.est_rase and not m_chk.retiree and m_chk.anneaux == 0:
+                                        if (
+                                            not r_chk.est_rase
+                                            and not m_chk.retiree
+                                            and not m_chk.couchee
+                                            and m_chk.anneaux == 0
+                                        ):
                                             f_mach_p = True
                                             break
                                 if not f_mach_p:
@@ -1787,11 +1887,13 @@ class SearchReferenceAgent:
                                         if (
                                             (
                                                 not r_obs.abatteuse.retiree
+                                                and not r_obs.abatteuse.couchee
                                                 and r_obs.abatteuse.anneaux == 0
                                                 and r_obs.abatteuse.track_col >= to.reve_col
                                             )
                                             or (
                                                 not r_obs.bulldozer.retiree
+                                                and not r_obs.bulldozer.couchee
                                                 and r_obs.bulldozer.anneaux == 0
                                                 and r_obs.bulldozer.track_col >= to.reve_col
                                             )
@@ -2029,7 +2131,7 @@ class SearchReferenceAgent:
                     if dp.subtype == MACHINE_ABATTEUSE
                     else ray_v.bulldozer
                 )
-                if mach.retiree or mach.anneaux >= 1:
+                if mach.retiree or mach.couchee or mach.anneaux >= 1:
                     continue
                 tac = sim.tactic_at(sd.dice[0])
                 pos = mach.pos

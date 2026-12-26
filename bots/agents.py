@@ -12,11 +12,14 @@ from bots.valuation import (
     ObjectiveMode,
     ValueWeights,
     evaluate_state,
+    facteur_infiltration_machines_debout,
+    prime_couche_machine,
 )
 from bots.veille import lire_la_veillee
 from engine.assises import (
     PEUPLE_ENTITES,
     PEUPLE_HUMAINS,
+    PEUPLE_REPTILES,
     UNIVERSAL_RANK,
 )
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
@@ -654,6 +657,188 @@ def compute_wave2_confirm_assignments(
     return assigned
 
 
+def _is_couchee_machine_piece(
+    cfg: GameConfig, rayons: Sequence[Any], piece: BagPiece
+) -> bool:
+    """True si le jeton appartient à une figurine Machine actuellement couchée."""
+    if piece.kind != PIECE_KIND_MACHINE or piece.peuple is None or piece.subtype is None:
+        return False
+    ms = cfg.seat_of(piece.peuple)
+    if ms is None:
+        return False
+    ray = rayons[ms]
+    if ray.est_rase:
+        return False
+    mach = ray.abatteuse if piece.subtype == MACHINE_ABATTEUSE else ray.bulldozer
+    return bool(mach.couchee)
+
+
+def _volet3a_forest_parade_bonus(
+    obs: PlayerObservation,
+    r_seat: int,
+    rang: int,
+    with_duel: bool,
+    *,
+    ally_def: int = 0,
+    blind_own_draw: bool = False,
+    include_hidden: bool = True,
+) -> tuple[float, bool]:
+    """Bonus Volet 3A (couchage et maintien après Parade) pour une pose FORET.
+
+    Retourne (bonus_score, annuler_penalite_surdefense).
+    Strictement (0.0, False) lorsque parade_maintien est Faux et parade_couche == "aucun".
+    """
+    cfg = obs.config
+    if not cfg.parade_maintien and cfg.parade_couche == "aucun":
+        return (0.0, False)
+    ray = obs.rayons[r_seat]
+    if ray.est_rase:
+        return (0.0, False)
+    p = ray.parcelles[rang - 1]
+    if p.piege:
+        return (0.0, False)
+
+    cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0) + ally_def
+    add_def = 2 if with_duel else 1
+    new_def = cur_def + add_def
+
+    threats_here: list[tuple[str, int, float]] = []
+    visible_mtypes: set[str] = set()
+    for m_obs in (ray.abatteuse, ray.bulldozer):
+        if m_obs.retiree or m_obs.couchee or m_obs.anneaux >= 1:
+            continue
+        if m_obs.track_col > 0:
+            visible_mtypes.add(m_obs.mtype)
+            tac = obs.tactic_at(m_obs.track_col)
+            if _advance_obs_pos(ray, m_obs.pos, tac.avance) == rang:
+                seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                threats_here.append((m_obs.mtype, seuil, 1.0))
+
+    for s_d in cfg.universal_seats:
+        sd = obs.seat_draws[s_d]
+        if blind_own_draw and sd.seat == obs.observer_seat and not sd.is_public:
+            continue
+        piece = sd.revealed_piece
+        dice = sd.dice
+        if s_d == obs.observer_seat and piece is None and obs.own_drawn_piece is not None:
+            piece = obs.own_drawn_piece
+            dice = obs.own_dice
+        if piece is None or piece.kind != PIECE_KIND_MACHINE or piece.peuple != ray.peuple or not dice:
+            continue
+        mtype = piece.subtype or MACHINE_ABATTEUSE
+        mach = ray.abatteuse if mtype == MACHINE_ABATTEUSE else ray.bulldozer
+        if mach.retiree or mach.couchee or mach.anneaux >= 1:
+            continue
+        visible_mtypes.add(mtype)
+        w_die = 1.0 / float(len(dice))
+        for col in dice:
+            tac = obs.tactic_at(col)
+            if _advance_obs_pos(ray, mach.pos, tac.avance) == rang:
+                seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                threats_here.append((mtype, seuil, w_die))
+
+    if include_hidden:
+        n_secret = sum(
+            1
+            for sd_s in obs.seat_draws
+            if sd_s.seat != obs.observer_seat
+            and not sd_s.is_public
+            and sd_s.has_secret_draw
+        )
+        if n_secret > 0:
+            u_secret, _ = deduce_unseen_pieces(obs)
+            if u_secret:
+                p_drawn = min(1.0, float(n_secret) / float(len(u_secret)))
+                per_col = p_drawn / 6.0
+                for mach in (ray.abatteuse, ray.bulldozer):
+                    if (
+                        mach.retiree
+                        or mach.couchee
+                        or mach.anneaux >= 1
+                        or mach.track_col > 0
+                        or mach.captive_anaconda
+                        or mach.jeton_boite
+                        or mach.mtype in visible_mtypes
+                    ):
+                        continue
+                    for tac in obs.tactics:
+                        if _advance_obs_pos(ray, mach.pos, tac.avance) == rang:
+                            seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                            threats_here.append((mach.mtype, seuil, per_col))
+
+    if not threats_here:
+        return (0.0, False)
+
+    bonus = 0.0
+    cancel_overdef_pen = False
+    if cfg.parade_couche != "aucun" and obs.tour < 7:
+        prime_cache: dict[str, float] = {}
+        for mtype, seuil, prob in threats_here:
+            p_c = prime_cache.get(mtype)
+            if p_c is None:
+                p_c = prime_couche_machine(cfg, obs.tour, obs.rayons, r_seat, mtype)
+                prime_cache[mtype] = p_c
+            if p_c <= 0.0:
+                continue
+            if cfg.parade_couche == "super":
+                if (cur_def == seuil and new_def >= seuil + 1) or (
+                    cur_def == seuil - 1 and with_duel and new_def >= seuil + 1
+                ):
+                    bonus += prob * (p_c * 34.0)
+                    if prob >= 0.45:
+                        cancel_overdef_pen = True
+                elif cur_def < seuil and new_def == seuil:
+                    bonus += prob * (p_c * 6.0)
+            elif cfg.parade_couche == "toute" and cur_def < seuil <= new_def:
+                bonus += prob * (p_c * 22.0)
+
+    if cfg.parade_maintien:
+        p_parade = max(
+            (
+                prob
+                for _, seuil, prob in threats_here
+                if new_def >= seuil
+                and (
+                    cur_def < seuil + 1
+                    if cfg.parade_couche == "super"
+                    else cur_def <= seuil
+                )
+            ),
+            default=0.0,
+        )
+        if p_parade > 0.0:
+            p_ab = sum(pr for mt, _, pr in threats_here if mt == MACHINE_ABATTEUSE)
+            p_bu = sum(pr for mt, _, pr in threats_here if mt != MACHINE_ABATTEUSE)
+            if p_ab > 0.0 and p_bu > 0.0:
+                bonus += min(p_ab, p_bu) * 26.0
+            keep_5a = 0.0
+            me = obs.observer_seat
+            if (
+                obs.tour < 7
+                and not cfg.forbid_infiltrer
+                and not obs.infiltre_absent_seats[me]
+            ):
+                keep_5a += 4.5 * facteur_infiltration_machines_debout(cfg, obs.rayons)
+            if obs.observer_peuple == PEUPLE_REPTILES and obs.tour < 7 and not p.piege:
+                keep_5a += 4.0
+            has_rootable_frontier_tile = any(
+                t_o.status == STATUS_ACTIF
+                and CATALOG_30_TILES[t_o.tile_id].gouverneur == obs.observer_peuple
+                and CATALOG_30_TILES[t_o.tile_id].famille != FAMILLE_REVE
+                and ray.peuple
+                in (
+                    CATALOG_30_TILES[t_o.tile_id].gouverneur,
+                    CATALOG_30_TILES[t_o.tile_id].voisin,
+                )
+                for t_o in obs.tiles
+            )
+            if has_rootable_frontier_tile:
+                keep_5a += 6.5
+            bonus += p_parade * keep_5a
+
+    return (bonus, cancel_overdef_pen)
+
+
 def _visible_threat_for_ray(
     obs: PlayerObservation,
     ray: RayonObs,
@@ -680,7 +865,7 @@ def _visible_threat_for_ray(
         if piece.peuple != ray.peuple or not sd.dice:
             continue
         mach = ray.abatteuse if piece.subtype == MACHINE_ABATTEUSE else ray.bulldozer
-        if mach.retiree or mach.anneaux >= 1:
+        if mach.retiree or mach.couchee or mach.anneaux >= 1:
             continue
         # Prendre le dé conservé si connu, ou le plus menaçant sous visibilité publique
         col = sd.dice[0]
@@ -765,7 +950,7 @@ def _expected_hidden_threat_map(
         if ray.est_rase:
             continue
         mach = ray.abatteuse if bp.subtype == MACHINE_ABATTEUSE else ray.bulldozer
-        if mach.retiree or mach.anneaux >= 1:
+        if mach.retiree or mach.couchee or mach.anneaux >= 1:
             continue
         patron_here = obs.patron_ray == rs
         ab_bonus = 5.0 if bp.subtype == MACHINE_ABATTEUSE else 0.0
@@ -1190,10 +1375,24 @@ class HeuristicParameterizedAgent:
             if self.sacrifice_weakest_ray and r_seat == weakest_seat:
                 score -= 60.0
 
+            v3a_bonus, v3a_cancel_overdef = (
+                _volet3a_forest_parade_bonus(
+                    obs,
+                    r_seat,
+                    rang,
+                    with_duel,
+                    ally_def=ally_def,
+                    blind_own_draw=self.blind_own_draw,
+                    include_hidden=self.horizon >= 1,
+                )
+                if (obs.config.parade_maintien or obs.config.parade_couche != "aucun")
+                else (0.0, False)
+            )
             if sev > 0.0 and rang == t_rang:
                 max_team_add = sum(obs.hands) + (1 if obs.duel_en_reserve else 0)
                 if eff_gap == 0 and ally_def > 0:
-                    score += (sev * 0.18 if gap > 0 else sev) - 18.0
+                    pen_ov = 0.0 if v3a_cancel_overdef else 18.0
+                    score += (sev * 0.18 if gap > 0 else sev) - pen_ov
                 elif eff_gap > max_team_add:
                     score += 4.0
                 else:
@@ -1214,7 +1413,12 @@ class HeuristicParameterizedAgent:
                         score += 10.0 if is_crit_hit else 6.0
                     elif eff_gap >= 3:
                         score += 4.0
-                    if self.partner_reasoning >= 2 and wave == 2 and gap == 0:
+                    if (
+                        self.partner_reasoning >= 2
+                        and wave == 2
+                        and gap == 0
+                        and not v3a_cancel_overdef
+                    ):
                         score -= 18.0
             else:
                 score += h_sev
@@ -1229,10 +1433,12 @@ class HeuristicParameterizedAgent:
                 score += p.arbres_debout * 2.5 + p.souches * 0.5
                 if p.insectes > 0 and self.jardinier_bonus > 0.0:
                     score += self.jardinier_bonus * 0.5
-                if has_tent and ally_def > 0:
+                if has_tent and ally_def > 0 and not v3a_cancel_overdef:
                     cur_d = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
                     if cur_d + ally_def >= p.chiffre_grave + 1:
                         score -= 18.0
+            if v3a_bonus != 0.0:
+                score += v3a_bonus
 
             if with_duel:
                 max_team_add = sum(obs.hands) + (1 if obs.duel_en_reserve else 0)
@@ -1483,12 +1689,14 @@ class HeuristicParameterizedAgent:
                                 continue
                             if (
                                 not r_obs.abatteuse.retiree
+                                and not r_obs.abatteuse.couchee
                                 and r_obs.abatteuse.anneaux == 0
                                 and r_obs.abatteuse.track_col == to.reve_col
                             ):
                                 vis_targets.add((r_obs.seat, MACHINE_ABATTEUSE))
                             if (
                                 not r_obs.bulldozer.retiree
+                                and not r_obs.bulldozer.couchee
                                 and r_obs.bulldozer.anneaux == 0
                                 and r_obs.bulldozer.track_col == to.reve_col
                             ):
@@ -1517,13 +1725,18 @@ class HeuristicParameterizedAgent:
                                 if dp_obs.subtype == MACHINE_ABATTEUSE
                                 else r_chk.bulldozer
                             )
-                            if not m_chk.retiree and m_chk.anneaux == 0:
+                            if not m_chk.retiree and not m_chk.couchee and m_chk.anneaux == 0:
                                 vis_targets.add((ms_obs, dp_obs.subtype or ""))
                         n_vis_on_reve = len(vis_targets)
                         if n_secret > 0:
                             u_sec, _ = deduce_unseen_pieces(obs)
                             n_sec_mach = sum(
-                                1 for bp in u_sec if bp.kind == PIECE_KIND_MACHINE
+                                1
+                                for bp in u_sec
+                                if bp.kind == PIECE_KIND_MACHINE
+                                and not _is_couchee_machine_piece(
+                                    obs.config, obs.rayons, bp
+                                )
                             )
                             p_mach = (
                                 float(n_sec_mach) / float(len(u_sec))
@@ -1578,7 +1791,12 @@ class HeuristicParameterizedAgent:
                                     if dp_obs.subtype == MACHINE_ABATTEUSE
                                     else r_chk.bulldozer
                                 )
-                                if not r_chk.est_rase and not m_chk.retiree and m_chk.anneaux == 0:
+                                if (
+                                    not r_chk.est_rase
+                                    and not m_chk.retiree
+                                    and not m_chk.couchee
+                                    and m_chk.anneaux == 0
+                                ):
                                     frontier_mach = True
                                     break
                         if not frontier_mach:
@@ -1589,11 +1807,13 @@ class HeuristicParameterizedAgent:
                                 if (
                                     (
                                         not r_obs.abatteuse.retiree
+                                        and not r_obs.abatteuse.couchee
                                         and r_obs.abatteuse.anneaux == 0
                                         and r_obs.abatteuse.track_col >= to.reve_col
                                     )
                                     or (
                                         not r_obs.bulldozer.retiree
+                                        and not r_obs.bulldozer.couchee
                                         and r_obs.bulldozer.anneaux == 0
                                         and r_obs.bulldozer.track_col >= to.reve_col
                                     )
@@ -1803,6 +2023,20 @@ class HeuristicParameterizedAgent:
                 and ray.total_arbres == ray.parcelles[rang - 1].arbres_debout
             )
         )
+        if (
+            obs.config.parade_couche == "super"
+            and obs.tour < 7
+            and is_crit
+            and _volet3a_forest_parade_bonus(
+                obs,
+                r_seat,
+                rang,
+                with_duel,
+                blind_own_draw=self.blind_own_draw,
+                include_hidden=False,
+            )[1]
+        ):
+            return True
         return bool(
             sev > 0.0
             and rang == t_rang
@@ -1933,7 +2167,7 @@ class HeuristicParameterizedAgent:
                     if r_o.est_rase:
                         continue
                     for m_o, mt_o in ((r_o.abatteuse, MACHINE_ABATTEUSE), (r_o.bulldozer, "BULLDOZER")):
-                        if not m_o.retiree and m_o.track_col > 0 and (r_o.seat, mt_o) != (t_seat, piece.subtype):
+                        if not m_o.retiree and not m_o.couchee and m_o.track_col > 0 and (r_o.seat, mt_o) != (t_seat, piece.subtype):
                             other_frontier_cols.append((r_o.seat, m_o.track_col))
                 for sd_o in obs.seat_draws:
                     dp_o = sd_o.revealed_piece
@@ -1944,7 +2178,7 @@ class HeuristicParameterizedAgent:
                         other_frontier_cols.append((ms_o, sd_o.dice[0]))
 
             def _die_cost(d: int) -> tuple[float, int]:
-                if mach.retiree or mach.anneaux >= 1:
+                if mach.retiree or mach.couchee or mach.anneaux >= 1:
                     return (0.0, -d)
                 if use_d2ter_die:
                     ov_cost = _d2ter_reve_die_cost(
@@ -2110,16 +2344,14 @@ class HeuristicParameterizedAgent:
             return options[0]
         return pool[0]
 
-    def choose_accalmie_action(
+    def score_accalmie_actions(
         self,
         obs: PlayerObservation,
         legal_actions: tuple[Action, ...],
-    ) -> Action:
-        if len(legal_actions) == 1:
-            return legal_actions[0]
-
+    ) -> list[tuple[Action, float]]:
+        """Score les actions d'Accalmie dédupliquées de façon canonique."""
         if not obs.paravents_ouverts:
-            return ("PASSER",)
+            return [(("PASSER",), 0.0)]
 
         # Déduplication canonique des variantes de pion équivalentes après Ménage
         seen_keys: set[tuple[Any, ...]] = set()
@@ -2150,6 +2382,27 @@ class HeuristicParameterizedAgent:
                 elif kind == "INFILTRER":
                     if obs.tour >= 7 or self.horizon == 0:
                         v = -0.1
+                    elif obs.config.parade_couche != "aucun":
+                        st_ratio = facteur_infiltration_machines_debout(
+                            obs.config, obs.rayons
+                        )
+                        if st_ratio < 1.0:
+                            v = (
+                                (
+                                    self.weights.infiltre_in_bag * st_ratio
+                                    - 0.30 * (1.0 - st_ratio)
+                                )
+                                * rem_f
+                                * hor_f
+                                - 0.35
+                                + self.sabotage_bonus * 0.4
+                            )
+                        else:
+                            v = (
+                                self.weights.infiltre_in_bag * rem_f * hor_f
+                                - 0.35
+                                + self.sabotage_bonus * 0.4
+                            )
                     else:
                         v = (
                             self.weights.infiltre_in_bag * rem_f * hor_f
@@ -2193,7 +2446,7 @@ class HeuristicParameterizedAgent:
                 else:
                     v = -0.05
                 scored_fast.append((act, v))
-            return self._select_scored(obs, scored_fast)
+            return scored_fast
 
         base_st = reconstruct_open_state(obs)
         rem_turns = max(0, 7 - obs.tour)
@@ -2256,7 +2509,20 @@ class HeuristicParameterizedAgent:
 
             scored.append((act, v))
 
-        return self._select_scored(obs, scored)
+        return scored
+
+    def choose_accalmie_action(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+    ) -> Action:
+        if len(legal_actions) == 1:
+            return legal_actions[0]
+
+        if not obs.paravents_ouverts:
+            return ("PASSER",)
+
+        return self._select_scored(obs, self.score_accalmie_actions(obs, legal_actions))
 
 
 # Recalage du profil attentif : son barème notait la forêt trop haut face aux tuiles, au point de
