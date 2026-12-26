@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3867 mesures, 174 calculs. 0 à jour, 111 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3873 mesures, 175 calculs. 0 à jour, 117 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -117,6 +117,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.50 arbres [-0.71 ; -0.29], négligeable | 1536 paires |
 | Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) | B3_ATTENTIF | -0.48 arbres [-0.69 ; -0.26], négligeable | 1536 paires |
 | Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.20 arbres [-0.44 ; +0.04], négligeable | 1536 paires |
+
+## tir-d3b-carte-03-atele
+
+26 déc. 2026 · à rejouer · commit `1e14ce6` · `labo.py comparer --variante atele_coeur=true --avec-tuiles 3 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables — {"atele_coeur": true} moins jeu par défaut (tables avec #03 L'Atèle) (objectif CONSERVATION_PURE) | B4_EXPERT | -0.57 arbres [-0.87 ; -0.27], négligeable | 1536 paires |
+| Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables — {"atele_coeur": true} moins jeu par défaut (tables avec #03 L'Atèle) | B4_EXPERT | -2.10 arbres [-2.42 ; -1.77], établi | 1536 paires |
+| Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables — {"atele_coeur": true} moins jeu par défaut (tables avec #03 L'Atèle) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -1.39 arbres [-1.70 ; -1.07], établi | 1536 paires |
+| Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables — {"atele_coeur": true} moins jeu par défaut (tables avec #03 L'Atèle) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -1.92 arbres [-2.15 ; -1.68], établi | 1536 paires |
+| Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables — {"atele_coeur": true} moins jeu par défaut (tables avec #03 L'Atèle) | B3_ATTENTIF | -1.69 arbres [-1.93 ; -1.45], établi | 1536 paires |
+| Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables — {"atele_coeur": true} moins jeu par défaut (tables avec #03 L'Atèle) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.91 arbres [-1.17 ; -0.65], établi | 1536 paires |
 
 ## tir-d3b-carte-01-caiman
 
