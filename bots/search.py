@@ -14,6 +14,7 @@ from bots.agents import (
     _humains_engagement_reve_ready_2places,
     _is_couchee_machine_piece,
     _tile_build_eff_turns,
+    _visible_machine_col_counts,
     _visible_threat_for_ray,
     _volet3a_forest_parade_bonus,
     compute_wave2_confirm_assignments,
@@ -23,9 +24,19 @@ from bots.valuation import (
     DEFAULT_WEIGHTS,
     ObjectiveMode,
     ValueWeights,
+    effective_avance_steps,
+    effective_combat_seuil,
+    effective_parcel_defense,
     evaluate_state,
     facteur_infiltration_machines_debout,
+    frontier_aura_pressure_score,
+    has_v3b_options,
+    pawns_needed_for_parade,
     prime_couche_machine,
+    prime_recul_super_parade,
+    ray_frontier_auras,
+    score_nid_parcel_choice,
+    score_reve_glide_target,
 )
 from bots.veille import lire_la_veillee
 from engine.assises import (
@@ -61,7 +72,12 @@ from engine.core import (
     run_step5b_menage_ou_decompte,
     wave1_tile_allowed,
 )
-from engine.regles import check_triomphe_outcome, max_col_oubli_reve
+from engine.regles import (
+    check_triomphe_outcome,
+    max_col_oubli_reve,
+    tile_auto_roots_clairiere_on_eclosion,
+    tile_glides_per_defender,
+)
 from engine.rng import (
     MACHINE_ABATTEUSE,
     PIECE_KIND_MACHINE,
@@ -110,13 +126,57 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         to = obs.tile(tile_id)
         if to.is_neutralized:
             return 0.0
+        cfg = obs.config
+        v3b_on = has_v3b_options(cfg)
         td = CATALOG_30_TILES[tile_id]
         if td.is_voluntary_gardien and to.status == STATUS_ACTIF:
+            if v3b_on:
+                k_g = tile_glides_per_defender(cfg, tile_id)
+                if k_g >= 1:
+                    t_map = {t.tile_id: t for t in obs.tiles}
+                    act_reves = [
+                        t_r
+                        for t_r in obs.tiles
+                        if t_r.status == STATUS_ACTIF
+                        and CATALOG_30_TILES[t_r.tile_id].famille == FAMILLE_REVE
+                        and t_r.reve_col > 0
+                    ]
+                    if not act_reves:
+                        return 0.0
+                    v_cols = _visible_machine_col_counts(obs)
+                    best_g = max(
+                        score_reve_glide_target(
+                            cfg,
+                            obs.tour,
+                            obs.col_sombre,
+                            obs.patron_ray is not None,
+                            obs.rayons,
+                            t_map,
+                            t_r.tile_id,
+                            k_g,
+                            visible_machine_cols=v_cols,
+                        )
+                        for t_r in act_reves
+                    )
+                    return max(0.35, best_g / 20.0)
             return 0.9
         if td.is_voluntary_gardien and to.status == STATUS_A_CONSTRUIRE:
-            return 0.8 if obs.tour <= 5 else (0.3 if obs.tour == 6 else 0.0)
+            base_v = 0.8 if obs.tour <= 5 else (0.3 if obs.tour == 6 else 0.0)
+            if (
+                v3b_on
+                and obs.tour <= 5
+                and tile_glides_per_defender(cfg, tile_id) >= 2
+            ):
+                base_v += 0.45
+            return base_v
         if td.famille == FAMILLE_REVE:
             return 0.65
+        if v3b_on and to.status == STATUS_A_CONSTRUIRE and obs.tour <= 5:
+            aura_p = frontier_aura_pressure_score(cfg, tile_id, obs.rayons, obs.tour)
+            if aura_p > 0.0:
+                return max(0.65, 0.70 + 0.95 * aura_p)
+            if tile_auto_roots_clairiere_on_eclosion(cfg, tile_id):
+                return 1.10
         return 0.5
 
     def choose_option(
@@ -128,10 +188,27 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
     ) -> Action:
         if len(options) == 1:
             return options[0]
-        _ = tile_id
         non_pass = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
         pool = non_pass if non_pass else list(options)
+        v3b_opt = has_v3b_options(obs.config)
         if context == "STEP3_NID_PARCEL":
+            if v3b_opt:
+                return max(
+                    pool,
+                    key=lambda o: (
+                        score_nid_parcel_choice(
+                            obs.config,
+                            tile_id,
+                            obs.rayons,
+                            obs.reserve_insectes,
+                            int(o[1]),
+                            int(o[2]),
+                            obs.tour,
+                        ),
+                        int(o[2]),
+                        -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
+                    ),
+                )
             return max(
                 pool,
                 key=lambda o: (
@@ -139,6 +216,28 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
                     -UNIVERSAL_RANK[obs.config.peuples[int(o[1])]],
                 ),
             )
+        if v3b_opt and pool and pool[0][0] == "GLISSER":
+            k_g = tile_glides_per_defender(obs.config, tile_id)
+            if k_g >= 1:
+                t_map = {t.tile_id: t for t in obs.tiles}
+                v_cols = _visible_machine_col_counts(obs)
+                return max(
+                    pool,
+                    key=lambda o: (
+                        score_reve_glide_target(
+                            obs.config,
+                            obs.tour,
+                            obs.col_sombre,
+                            obs.patron_ray is not None,
+                            obs.rayons,
+                            t_map,
+                            str(o[1]),
+                            k_g,
+                            visible_machine_cols=v_cols,
+                        ),
+                        -CATALOG_30_TILES[str(o[1])].num,
+                    ),
+                )
         if context == "STEP3_SIFFLEUR_COL":
             return max(pool, key=lambda o: int(o[1]))
         if context in ("STEP4A3_INSECTE_1", "STEP4A3_INSECTE_2"):
@@ -293,8 +392,29 @@ def _dedup_decision_choices(
         if c not in keep_first and c not in res_pref
     ]
 
+    v3b_dedup = has_v3b_options(state.config)
+
     def _fast_opt_rank(opt: Any) -> tuple[int, int, int, int, tuple[Any, ...]]:
         kind = str(opt[0])
+        if v3b_dedup and kind == "PARCELLE" and dec.tile_id:
+            rs = int(opt[1])
+            rg = int(opt[2])
+            n_sc = score_nid_parcel_choice(
+                state.config,
+                dec.tile_id,
+                state.rayons,
+                state.reserve_insectes,
+                rs,
+                rg,
+                state.tour,
+            )
+            return (
+                0,
+                -round(n_sc * 100.0),
+                -rg,
+                UNIVERSAL_RANK[peuples[rs]],
+                _canonical_choice_key(peuples, opt),
+            )
         # Favoriser les parcelles avec arbres debout / rangs élevés / ordre universel
         if kind in ("COLIBRI_RESERVE", "ACTIVISTE_RESERVE", "IGUANE_DEPLOYER", "ARA_FORET", "TAMANOIR_POS", "TEJU_POS"):
             rs = int(opt[1])
@@ -552,6 +672,19 @@ class SearchReferenceAgent:
                     if ms_o is not None and (ms_o, dp_o.subtype) != (t_seat, piece.subtype):
                         other_frontier_cols.append((ms_o, sd_o.dice[0]))
 
+            v3b_die = has_v3b_options(cfg)
+            auras_die = (
+                ray_frontier_auras(cfg, sim.tiles, t_seat)
+                if v3b_die
+                else ray_frontier_auras(cfg, {}, t_seat)
+            )
+            tent_pawns_die: dict[int, int] = {}
+            if v3b_die and tent_subs:
+                for _st, t_act in tent_subs:
+                    if t_act and t_act[0] == "FORET" and int(t_act[1]) == t_seat:
+                        rg_t = int(t_act[2])
+                        tent_pawns_die[rg_t] = tent_pawns_die.get(rg_t, 0) + 1
+
             def _die_cost(d: int) -> tuple[float, int]:
                 if mach.retiree or mach.couchee or mach.anneaux >= 1:
                     return (0.0, -d)
@@ -569,7 +702,12 @@ class SearchReferenceAgent:
                         return (ov_cost, -d)
                 tac = sim.tactic_at(d)
                 pos = mach.pos
-                for _ in range(max(0, tac.avance)):
+                av_steps = (
+                    effective_avance_steps(tac, auras_die)
+                    if v3b_die
+                    else max(0, tac.avance)
+                )
+                for _ in range(av_steps):
                     nxt = 0
                     for r in range(pos + 1, 6):
                         pp = parcelles[r - 1]
@@ -582,8 +720,14 @@ class SearchReferenceAgent:
                 p = parcelles[pos - 1]
                 if p.piege:
                     return (-10.0, -d)
-                seuil = max(1, p.chiffre_grave + tac.mod_seuil)
-                cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                if v3b_die:
+                    seuil = effective_combat_seuil(p, tac, auras_die)
+                    cur_def = effective_parcel_defense(
+                        p, auras_die, extra_pawns=tent_pawns_die.get(pos, 0)
+                    )
+                else:
+                    seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                    cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
                 if cur_def >= seuil:
                     return (-5.0, -d)
                 is_crit = patron_here or (pos == 5)
@@ -626,6 +770,12 @@ class SearchReferenceAgent:
         patron_ray = sim.patron_ray
         max_team_add = sum(sim.hands) + (1 if sim.duel_en_reserve else 0)
         rem_f = max(0.0, (7.0 - float(sim.tour)) / 6.0)
+        v3b_on = has_v3b_options(cfg)
+        ray_auras = (
+            [ray_frontier_auras(cfg, sim.tiles, rs) for rs in range(n)]
+            if v3b_on
+            else [ray_frontier_auras(cfg, {}, 0)] * n
+        )
 
         # Menaces visibles uniquement par `seat` (exactement le même filtre que make_observations_for_seats)
         visible_draws: list[tuple[BagPiece, int]] = []
@@ -657,6 +807,7 @@ class SearchReferenceAgent:
             if ray.est_rase:
                 ray_threats.append((0.0, 0, 0, False))
                 continue
+            auras_rs = ray_auras[rs]
             patron_here = patron_ray == rs
             best_sev = 0.0
             best_rang = dr
@@ -677,7 +828,12 @@ class SearchReferenceAgent:
                     continue
                 tac = sim.tactic_at(col)
                 pos = mach.pos
-                for _ in range(max(0, tac.avance)):
+                av_steps = (
+                    effective_avance_steps(tac, auras_rs)
+                    if v3b_on
+                    else max(0, tac.avance)
+                )
+                for _ in range(av_steps):
                     nxt = 0
                     for r_idx in range(pos + 1, 6):
                         pp = parcelles[r_idx - 1]
@@ -690,9 +846,13 @@ class SearchReferenceAgent:
                 p = parcelles[pos - 1]
                 if p.piege:
                     continue
-                seuil = max(1, p.chiffre_grave + tac.mod_seuil)
-                cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
-                gap = max(0, seuil - cur_def)
+                if v3b_on:
+                    seuil = effective_combat_seuil(p, tac, auras_rs)
+                    gap = pawns_needed_for_parade(p, seuil, auras_rs)
+                else:
+                    seuil = max(1, p.chiffre_grave + tac.mod_seuil)
+                    cur_def = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                    gap = max(0, seuil - cur_def)
                 is_crit = patron_here or (pos == 5)
                 is_last = tot_a > 0 and tot_a == p.arbres_debout
                 is_crit_hit = is_crit or is_last
@@ -726,6 +886,15 @@ class SearchReferenceAgent:
                             if p.nid_id is not None and p.arbres_debout == 1
                             else 0.0
                         )
+                if (
+                    v3b_on
+                    and auras_rs.protects_souches_with_insect
+                    and p.insectes >= 1
+                    and pos < 5
+                    and not patron_here
+                    and p.arbres_debout == 0
+                ):
+                    sev *= 0.20
                 if gap == 0:
                     sev *= 0.18
                 if sev > best_sev:
@@ -747,7 +916,11 @@ class SearchReferenceAgent:
         wave1_own = wave == 1
 
         use_full_w2 = wave != 1
-        v3a_active = cfg.parade_maintien or cfg.parade_couche != "aucun"
+        v3a_active = (
+            cfg.parade_maintien
+            or cfg.parade_couche != "aucun"
+            or cfg.parade_super_recul
+        )
         v3a_inf_ratio = (
             facteur_infiltration_machines_debout(cfg, sim.rayons)
             if v3a_active
@@ -764,6 +937,7 @@ class SearchReferenceAgent:
             ray = sim.rayons[rs]
             if ray.est_rase:
                 continue
+            auras_rs = ray_auras[rs]
             sev, t_rang, gap, is_crit_hit = ray_threats[rs]
             dr = ray_drs[rs]
             is_pat = patron_ray == rs
@@ -778,7 +952,16 @@ class SearchReferenceAgent:
                 v3a_cancel = False
                 v3a_duel_b = 0.0
                 if v3a_active and sev > 0.0 and rg == t_rang and not p.piege:
-                    cur_d = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                    if v3b_on:
+                        cur_d = effective_parcel_defense(p, auras_rs)
+                        new_d1 = effective_parcel_defense(p, auras_rs, extra_pawns=1)
+                        new_d_duel = effective_parcel_defense(
+                            p, auras_rs, extra_pawns=1, with_duel=True
+                        )
+                    else:
+                        cur_d = len(p.defenseurs) + p.insectes + (1 if p.duel else 0)
+                        new_d1 = cur_d + 1
+                        new_d_duel = cur_d + 2
                     for dp_v, col_v in visible_draws:
                         if dp_v.peuple != ray.peuple:
                             continue
@@ -791,7 +974,12 @@ class SearchReferenceAgent:
                             continue
                         tac_v = sim.tactic_at(col_v)
                         pos_v = m_v.pos
-                        for _ in range(max(0, tac_v.avance)):
+                        av_v = (
+                            effective_avance_steps(tac_v, auras_rs)
+                            if v3b_on
+                            else max(0, tac_v.avance)
+                        )
+                        for _ in range(av_v):
                             nxt_v = 0
                             for r_i in range(pos_v + 1, 6):
                                 pp_v = ray.parcelles[r_i - 1]
@@ -803,21 +991,46 @@ class SearchReferenceAgent:
                             pos_v = nxt_v
                         if pos_v != rg:
                             continue
-                        seuil_v = max(1, p.chiffre_grave + tac_v.mod_seuil)
+                        seuil_v = (
+                            effective_combat_seuil(p, tac_v, auras_rs)
+                            if v3b_on
+                            else max(1, p.chiffre_grave + tac_v.mod_seuil)
+                        )
                         if cfg.parade_couche != "aucun" and sim.tour < 7:
                             p_c = prime_couche_machine(
                                 cfg, sim.tour, sim.rayons, rs, m_v.mtype
                             )
                             if cfg.parade_couche == "super":
-                                if cur_d == seuil_v:
+                                if cur_d == seuil_v and new_d1 >= seuil_v + 1:
                                     v3a_b += p_c * 34.0
                                     v3a_cancel = True
-                                elif cur_d == seuil_v - 1:
-                                    v3a_b += p_c * 6.0
-                                    v3a_duel_b += p_c * 34.0
-                            elif cfg.parade_couche == "toute" and cur_d < seuil_v <= cur_d + 1:
+                                elif cur_d < seuil_v:
+                                    if new_d1 == seuil_v:
+                                        v3a_b += p_c * 6.0
+                                    if new_d_duel >= seuil_v + 1:
+                                        v3a_duel_b += p_c * 34.0
+                            elif cfg.parade_couche == "toute" and cur_d < seuil_v <= new_d1:
                                 v3a_b += p_c * 22.0
-                        if cfg.parade_maintien and cur_d + 1 >= seuil_v and (
+                        if cfg.parade_super_recul and sim.tour < 7:
+                            p_rec = prime_recul_super_parade(
+                                cfg,
+                                sim.tour,
+                                ray,
+                                rg,
+                                recoils_after_combat=auras_rs.recoils_after_combat,
+                            )
+                            if p_rec > 0.0:
+                                if cur_d == seuil_v and new_d1 >= seuil_v + 1:
+                                    v3a_b += p_rec * 28.0
+                                    v3a_cancel = True
+                                elif cur_d < seuil_v:
+                                    if new_d1 >= seuil_v + 1:
+                                        v3a_b += p_rec * 28.0
+                                    elif new_d1 == seuil_v:
+                                        v3a_b += p_rec * 4.5
+                                    if new_d_duel >= seuil_v + 1:
+                                        v3a_duel_b += p_rec * 28.0
+                        if cfg.parade_maintien and new_d1 >= seuil_v and (
                             cur_d < seuil_v + 1
                             if cfg.parade_couche == "super"
                             else cur_d <= seuil_v
@@ -942,6 +1155,26 @@ class SearchReferenceAgent:
                     )
                 ):
                     n_secret_r += 1
+        vis_col_counts_p: dict[int, int] = {}
+        if v3b_on:
+            for rs_vc in cfg.universal_seats:
+                r_vc = sim.rayons[rs_vc]
+                if r_vc.est_rase:
+                    continue
+                for m_vc in (r_vc.abatteuse, r_vc.bulldozer):
+                    if not m_vc.retiree and not m_vc.couchee and m_vc.anneaux == 0 and m_vc.track_col > 0:
+                        vis_col_counts_p[m_vc.track_col] = vis_col_counts_p.get(m_vc.track_col, 0) + 1
+            for dp_vc, col_vc in visible_draws:
+                ms_vc = cfg.seat_of(dp_vc.peuple or "")
+                if ms_vc is None or sim.rayons[ms_vc].est_rase:
+                    continue
+                m_vc = (
+                    sim.rayons[ms_vc].abatteuse
+                    if dp_vc.subtype == MACHINE_ABATTEUSE
+                    else sim.rayons[ms_vc].bulldozer
+                )
+                if not m_vc.retiree and not m_vc.couchee and m_vc.anneaux == 0 and m_vc.track_col == 0:
+                    vis_col_counts_p[col_vc] = vis_col_counts_p.get(col_vc, 0) + 1
         for tid in cfg.active_tiles:
             ts = sim.tiles[tid]
             td = CATALOG_30_TILES[tid]
@@ -979,10 +1212,24 @@ class SearchReferenceAgent:
                             spec = 0.0
                         elif td.is_voluntary_gardien:
                             spec = 0.8 if sim.tour <= 5 else (0.3 if sim.tour == 6 else 0.0)
+                            if (
+                                v3b_on
+                                and sim.tour <= 5
+                                and tile_glides_per_defender(cfg, tid) >= 2
+                            ):
+                                spec += 0.45
                         elif fam == FAMILLE_REVE:
                             spec = 0.65
                         else:
                             spec = 0.5
+                            if v3b_on and sim.tour <= 5:
+                                aura_p = frontier_aura_pressure_score(
+                                    cfg, tid, sim.rayons, sim.tour
+                                )
+                                if aura_p > 0.0:
+                                    spec = max(spec, 0.70 + 0.95 * aura_p)
+                                elif tile_auto_roots_clairiere_on_eclosion(cfg, tid):
+                                    spec = 1.10
                         if len(ts.occupants) == 1:
                             sc_t = (
                                 20.0
@@ -1205,7 +1452,37 @@ class SearchReferenceAgent:
                     if not is_neut:
                         sc_t += 0.65 * 3.0
             elif fam == FAMILLE_GARDIEN and st_t == STATUS_ACTIF:
-                sc_t = -15.0 if is_neut else (14.0 + 0.9 * 32.0)
+                if is_neut:
+                    sc_t = -15.0
+                elif v3b_on and tile_glides_per_defender(cfg, tid) >= 1:
+                    k_gp = tile_glides_per_defender(cfg, tid)
+                    act_r_p = [
+                        r_id
+                        for r_id in cfg.active_tiles
+                        if CATALOG_30_TILES[r_id].famille == FAMILLE_REVE
+                        and sim.tiles[r_id].status == STATUS_ACTIF
+                        and sim.tiles[r_id].reve_col > 0
+                    ]
+                    if not act_r_p:
+                        sc_t = -10.0
+                    else:
+                        best_gp = max(
+                            score_reve_glide_target(
+                                cfg,
+                                sim.tour,
+                                sim.col_sombre,
+                                patron_ray is not None,
+                                sim.rayons,
+                                sim.tiles,
+                                r_id,
+                                k_gp,
+                                visible_machine_cols=vis_col_counts_p,
+                            )
+                            for r_id in act_r_p
+                        )
+                        sc_t = 14.0 + max(0.35, best_gp / 20.0) * 32.0
+                else:
+                    sc_t = 14.0 + 0.9 * 32.0
 
             if humains_has_pawn and fam == FAMILLE_REVE and fp == 2:
                 sc_t -= 6.0
@@ -1386,12 +1663,37 @@ class SearchReferenceAgent:
                         sc = self._eval(nxt_st)
                         if nxt_st.etape in ("3_CONSTRUCTIONS", "4A_ENGAGEMENT"):
                             # Bonus O(1) favorisant l'étouffement / la capture avant 4.B sans cloner 4.B
+                            cfg_nx = nxt_st.config
+                            armed_oubli_cols: set[int] = set()
+                            if (
+                                has_v3b_options(cfg_nx)
+                                and nxt_st.etape == "4A_ENGAGEMENT"
+                                and cfg_nx.oubli_case_entiere
+                            ):
+                                z_max = max_col_oubli_reve(cfg_nx)
+                                for tid_r in cfg_nx.active_tiles:
+                                    if CATALOG_30_TILES[tid_r].famille != FAMILLE_REVE:
+                                        continue
+                                    ts_r = nxt_st.tiles[tid_r]
+                                    if (
+                                        ts_r.status != STATUS_ACTIF
+                                        or not (1 <= ts_r.reve_col <= z_max)
+                                    ):
+                                        continue
+                                    n_occ = len(ts_r.occupants) + (
+                                        0 if cfg_nx.tambour_appel else (1 if ts_r.tambour else 0)
+                                    )
+                                    if n_occ >= 2:
+                                        armed_oubli_cols.add(ts_r.reve_col)
                             track_pen = 0.0
-                            for rs in nxt_st.config.universal_seats:
+                            for rs in cfg_nx.universal_seats:
                                 r = nxt_st.rayons[rs]
                                 for m in (r.abatteuse, r.bulldozer):
                                     if m.track_col > 0:
-                                        track_pen += 2.5 if m.anneaux == 0 else 0.2
+                                        if m.anneaux == 0 and m.track_col in armed_oubli_cols:
+                                            track_pen += 0.1
+                                        else:
+                                            track_pen += 2.5 if m.anneaux == 0 else 0.2
                             sc -= track_pen
                         next_candidates.append((round(sc, 9), nxt_st, nxt_dec, new_hist))
 
@@ -1652,6 +1954,9 @@ class SearchReferenceAgent:
         )
         uncov_vis_v = sum(1 for sv, _rg, gp in ray_threats if sv > 0.0 and gp > 0)
 
+        v3b_pre = has_v3b_options(cfg)
+        vis_cols_pre = _visible_machine_col_counts(obs) if v3b_pre else None
+
         for act in pool_actions:
             tk = _action_tie_key(obs, act)
             if act[0] == "FORET":
@@ -1674,7 +1979,11 @@ class SearchReferenceAgent:
                     sc += 5.0 if (sev > 0.0 and rg == t_rg and gap >= 2) else -10.0
                 if wave == 1 and rs == obs.observer_seat:
                     sc += 3.0
-                if cfg.parade_maintien or cfg.parade_couche != "aucun":
+                if (
+                    cfg.parade_maintien
+                    or cfg.parade_couche != "aucun"
+                    or cfg.parade_super_recul
+                ):
                     sc += _volet3a_forest_parade_bonus(
                         obs, rs, rg, wd, include_hidden=True
                     )[0]
@@ -1738,6 +2047,23 @@ class SearchReferenceAgent:
                             and not has_entame_board
                         ):
                             sc += 24.0 if cheffe_etat == 2 else 12.0
+                    if v3b_pre and not to.is_neutralized and obs.tour <= 5:
+                        aura_p = frontier_aura_pressure_score(
+                            cfg, tid, obs.rayons, obs.tour
+                        )
+                        if aura_p > 0.0:
+                            sc += 5.0 * aura_p
+                        elif tile_auto_roots_clairiere_on_eclosion(cfg, tid):
+                            f0_e, f1_e = cfg.tile_frontier_seats(tid)
+                            ready_e = obs.reserve_insectes >= 1 and any(
+                                px.insectes >= 1
+                                for fs_e in (f0_e, f1_e)
+                                for px in obs.rayons[fs_e].parcelles
+                                if px.est_boisee_non_couverte
+                            )
+                            sc += 4.5 if ready_e else 2.0
+                        elif tile_glides_per_defender(cfg, tid) >= 2:
+                            sc += 3.0
                     prox_rank = (
                         0
                         if td.gouverneur == obs.observer_peuple
@@ -1953,7 +2279,37 @@ class SearchReferenceAgent:
                         active_reve_cands.append(entry)
                         scored.append(entry)
                 elif td.famille == FAMILLE_GARDIEN and to.status == STATUS_ACTIF:
-                    sc = -5.0 if to.is_neutralized else 24.0
+                    if to.is_neutralized:
+                        sc = -5.0
+                    elif v3b_pre and tile_glides_per_defender(cfg, tid) >= 1:
+                        k_gp = tile_glides_per_defender(cfg, tid)
+                        act_reves_p = [
+                            t_r
+                            for t_r in obs.tiles
+                            if t_r.status == STATUS_ACTIF
+                            and CATALOG_30_TILES[t_r.tile_id].famille == FAMILLE_REVE
+                            and t_r.reve_col > 0
+                        ]
+                        if not act_reves_p:
+                            sc = -10.0
+                        else:
+                            best_gp = max(
+                                score_reve_glide_target(
+                                    cfg,
+                                    obs.tour,
+                                    obs.col_sombre,
+                                    obs.patron_ray is not None,
+                                    obs.rayons,
+                                    tile_map,
+                                    t_r.tile_id,
+                                    k_gp,
+                                    visible_machine_cols=vis_cols_pre,
+                                )
+                                for t_r in act_reves_p
+                            )
+                            sc = 18.0 + max(0.25, best_gp / 20.0) * 24.0
+                    else:
+                        sc = 24.0
                     entry = (sc, tk, act)
                     active_gard_cands.append(entry)
                     scored.append(entry)
@@ -2106,6 +2462,12 @@ class SearchReferenceAgent:
             if p_v.piege:
                 return False
             dr_v = ray_v.dernier_rempart() or 0
+            v3b_c = has_v3b_options(cfg)
+            auras_c = (
+                ray_frontier_auras(cfg, sim.tiles, r_seat)
+                if v3b_c
+                else ray_frontier_auras(cfg, {}, r_seat)
+            )
             for sd_s in cfg.universal_seats:
                 sd = sim.seat_draws[sd_s]
                 dp = sd.drawn_piece
@@ -2135,7 +2497,12 @@ class SearchReferenceAgent:
                     continue
                 tac = sim.tactic_at(sd.dice[0])
                 pos = mach.pos
-                for _ in range(max(0, tac.avance)):
+                av_c = (
+                    effective_avance_steps(tac, auras_c)
+                    if v3b_c
+                    else max(0, tac.avance)
+                )
+                for _ in range(av_c):
                     nxt = 0
                     for r_idx in range(pos + 1, 6):
                         pp = ray_v.parcelles[r_idx - 1]
@@ -2147,8 +2514,12 @@ class SearchReferenceAgent:
                     pos = nxt
                 if pos != rang:
                     continue
-                seuil = max(1, p_v.chiffre_grave + tac.mod_seuil)
-                cur_def = len(p_v.defenseurs) + p_v.insectes + (1 if p_v.duel else 0)
+                if v3b_c:
+                    seuil = effective_combat_seuil(p_v, tac, auras_c)
+                    cur_def = effective_parcel_defense(p_v, auras_c)
+                else:
+                    seuil = max(1, p_v.chiffre_grave + tac.mod_seuil)
+                    cur_def = len(p_v.defenseurs) + p_v.insectes + (1 if p_v.duel else 0)
                 if cur_def < seuil:
                     return True
             return False

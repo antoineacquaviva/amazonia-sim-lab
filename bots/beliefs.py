@@ -7,7 +7,7 @@ from collections.abc import Mapping
 
 from engine.assises import PEUPLE_OISEAUX, UNIVERSAL_RANK
 from engine.catalog import CATALOG_30_TILES, FAMILLE_REVE
-from engine.regles import max_col_oubli_reve
+from engine.regles import max_col_oubli_reve, tile_caps_avance_to_one
 from engine.rng import (
     CANONICAL_21_BAG_PIECES,
     MACHINE_ABATTEUSE,
@@ -96,8 +96,18 @@ def _threatened_parcel_for_machine(
         return (0, False)
     dr = ray.dernier_rempart or 0
     tac = obs.tactic_at(col)
+    av_steps = max(0, tac.avance)
+    if obs.config.toucan_frein and av_steps > 1:
+        f_tids = set(obs.config.own_frontier_tiles(seat))
+        if any(
+            t.tile_id in f_tids
+            and t.status == STATUS_ACTIF
+            and tile_caps_avance_to_one(obs.config, t.tile_id)
+            for t in obs.tiles
+        ):
+            av_steps = 1
     pos = mach.pos
-    for _ in range(max(0, tac.avance)):
+    for _ in range(av_steps):
         nxt = next(
             (
                 r

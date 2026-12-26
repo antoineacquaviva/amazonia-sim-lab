@@ -2,22 +2,36 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
 from bots.veille import lire_la_veillee
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
-from engine.regles import check_triomphe_outcome, compute_final_scoring
+from engine.regles import (
+    check_triomphe_outcome,
+    compute_final_scoring,
+    max_col_oubli_reve,
+    tile_auto_roots_clairiere_on_eclosion,
+    tile_cancels_sur_place_seuil,
+    tile_cancels_sur_place_with_insect,
+    tile_caps_avance_to_one,
+    tile_coeur_defense_bonus,
+    tile_def_insect_defense_bonus,
+    tile_protects_souches_on_percee,
+    tile_recoils_after_combat,
+)
 from engine.rng import MACHINE_ABATTEUSE
 from engine.state import (
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    TAC_SUR_PLACE,
     GameConfig,
     GameResult,
     GameState,
     ParcelState,
+    TacticFace,
 )
 
 
@@ -159,6 +173,399 @@ def prime_couche_machine(
     if mach.anneaux > 0:
         perte_esp *= 0.55
     return p_repiocher * perte_esp
+
+
+def has_v3b_options(cfg: GameConfig) -> bool:
+    """Retourne True ssi au moins une des 8 options du Volet 3B est active."""
+    return (
+        cfg.parade_super_recul
+        or cfg.caiman_recul
+        or cfg.atele_coeur
+        or cfg.toucan_frein
+        or cfg.permutation_16_19
+        or cfg.guepier_sur_place
+        or cfg.ibijau_double_glisse
+        or cfg.insectes_depart_2
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class RayFrontierAuras:
+    """Effets continus actifs sur les 2 frontières d'un rayon (0 identifiant de tuile)."""
+
+    caps_avance_1: bool = False
+    cancels_sur_place: bool = False
+    table_cancels_sur_place_insect: bool = False
+    coeur_bonus: int = 0
+    def_ins_bonus: int = 0
+    recoils_after_combat: bool = False
+    protects_souches_with_insect: bool = False
+
+
+_EMPTY_AURAS = RayFrontierAuras()
+
+
+def ray_frontier_auras(
+    cfg: GameConfig,
+    tiles_by_id: Mapping[str, Any],
+    r_seat: int,
+) -> RayFrontierAuras:
+    """Lit les auras continues actives couvrant `r_seat` (neutre si aucune option 3B)."""
+    if not has_v3b_options(cfg):
+        return _EMPTY_AURAS
+    caps_av = False
+    canc_sp = False
+    coeur_b = 0
+    def_ins_b = 0
+    rec_after = False
+    prot_souches = False
+    for tid in cfg.own_frontier_tiles(r_seat):
+        t = tiles_by_id.get(tid)
+        if t is None or t.status != STATUS_ACTIF:
+            continue
+        if tile_caps_avance_to_one(cfg, tid):
+            caps_av = True
+        if tile_cancels_sur_place_seuil(cfg, tid):
+            canc_sp = True
+        coeur_b += tile_coeur_defense_bonus(cfg, tid)
+        def_ins_b += tile_def_insect_defense_bonus(cfg, tid)
+        if tile_recoils_after_combat(cfg, tid):
+            rec_after = True
+        if tile_protects_souches_on_percee(cfg, tid):
+            prot_souches = True
+    tbl_sp_ins = False
+    if not cfg.guepier_sur_place:
+        for tid in cfg.active_tiles:
+            t = tiles_by_id.get(tid)
+            if (
+                t is not None
+                and t.status == STATUS_ACTIF
+                and tile_cancels_sur_place_with_insect(cfg, tid)
+            ):
+                tbl_sp_ins = True
+                break
+    return RayFrontierAuras(
+        caps_avance_1=caps_av,
+        cancels_sur_place=canc_sp,
+        table_cancels_sur_place_insect=tbl_sp_ins,
+        coeur_bonus=coeur_b,
+        def_ins_bonus=def_ins_b,
+        recoils_after_combat=rec_after,
+        protects_souches_with_insect=prot_souches,
+    )
+
+
+def effective_avance_steps(tac: TacticFace, auras: RayFrontierAuras) -> int:
+    """Nombre de pas d'Avance effectifs sous les auras actives du rayon."""
+    av = max(0, tac.avance)
+    if auras.caps_avance_1 and av > 1:
+        return 1
+    return av
+
+
+def effective_combat_seuil(
+    p: Any,
+    tac: TacticFace,
+    auras: RayFrontierAuras,
+) -> int:
+    """Seuil de combat effectif sur la parcelle `p` sous la tactique `tac` et les auras du rayon."""
+    mod = tac.mod_seuil
+    if mod > 0 and tac.name == TAC_SUR_PLACE and (
+        auras.cancels_sur_place
+        or (auras.table_cancels_sur_place_insect and p.insectes >= 1)
+    ):
+        mod = 0
+    return max(1, int(p.chiffre_grave) + mod)
+
+
+def effective_parcel_defense(
+    p: Any,
+    auras: RayFrontierAuras,
+    *,
+    extra_pawns: int = 0,
+    with_duel: bool = False,
+) -> int:
+    """Défense effective sur `p` (incluant bonus de Cœur défendu et Défenseur+Insecte)."""
+    n_defs = len(p.defenseurs) + extra_pawns
+    total = n_defs + int(p.insectes) + (1 if (p.duel or with_duel) else 0)
+    if n_defs >= 1:
+        if int(p.rang) == 5 and auras.coeur_bonus > 0:
+            total += auras.coeur_bonus
+        if int(p.insectes) >= 1 and auras.def_ins_bonus > 0:
+            total += auras.def_ins_bonus
+    return total
+
+
+def pawns_needed_for_parade(
+    p: Any,
+    seuil: int,
+    auras: RayFrontierAuras,
+    *,
+    ally_def: int = 0,
+) -> int:
+    """Nombre minimal de vrais Défenseurs supplémentaires requis pour atteindre `seuil` sur `p`."""
+    d0 = effective_parcel_defense(p, auras, extra_pawns=ally_def)
+    if d0 >= seuil:
+        return 0
+    d1 = effective_parcel_defense(p, auras, extra_pawns=ally_def + 1)
+    if d1 >= seuil:
+        return 1
+    return 1 + (seuil - d1)
+
+
+def _prev_uncovered_wooded_rang(ray: Any, from_rang: int) -> int:
+    for r_i in range(from_rang - 1, 0, -1):
+        pp = ray.parcelles[r_i - 1]
+        if (pp.arbres_debout + pp.souches) >= 1 and not pp.matamata_couvre:
+            return r_i
+    return 0
+
+
+def _single_recoil_step_value(
+    tour: int,
+    ray: Any,
+    from_rang: int,
+    dst_rang: int,
+) -> float:
+    if tour >= _MAX_TOURS or dst_rang <= 0 or dst_rang >= from_rang:
+        return 0.0
+    rem_f = max(0.0, float(_MAX_TOURS - tour) / 6.0)
+    time_f = 0.55 + 0.45 * rem_f
+    p_src = ray.parcelles[from_rang - 1]
+    if from_rang == 5:
+        # Quitter le Cœur retire la menace directe de Coupe rase au tour suivant
+        base = 1.45 + 0.25 * float(max(1, p_src.arbres_debout + p_src.souches))
+    elif from_rang == 4:
+        p5 = ray.parcelles[4]
+        coeur_alive = (p5.arbres_debout + p5.souches) >= 1 and not p5.matamata_couvre
+        base = 1.15 if coeur_alive else 0.85
+    elif from_rang == 3:
+        base = 0.50
+    else:
+        base = 0.30
+    # Si le recul replace la machine derrière un Piège actif, gain tactique additionnel
+    trap_between = any(
+        ray.parcelles[r_i - 1].piege for r_i in range(dst_rang + 1, from_rang + 1)
+    )
+    if trap_between:
+        base += 0.50
+    return base * time_f
+
+
+def prime_recul_super_parade(
+    cfg: GameConfig,
+    tour: int,
+    ray: Any,
+    combat_rang: int,
+    *,
+    recoils_after_combat: bool = False,
+) -> float:
+    """Gain marginal en équivalent-arbres du passage à `defense > seuil` sous `parade_super_recul`."""
+    if not cfg.parade_super_recul or tour >= _MAX_TOURS or ray.est_rase:
+        return 0.0
+    dst1 = _prev_uncovered_wooded_rang(ray, combat_rang)
+    if dst1 <= 0:
+        return 0.0
+    v1 = _single_recoil_step_value(tour, ray, combat_rang, dst1)
+    if not recoils_after_combat:
+        return v1
+    # Cumul franc avec une tuile active faisant déjà reculer après tout Combat :
+    # le recul supplémentaire de Super-Parade exige au moins 2 parcelles boisées derrière `combat_rang`.
+    dst2 = _prev_uncovered_wooded_rang(ray, dst1)
+    if dst2 <= 0:
+        return 0.0
+    v2 = _single_recoil_step_value(tour, ray, dst1, dst2)
+    return v2 + 0.35 * v1
+
+
+def frontier_aura_pressure_score(
+    cfg: GameConfig,
+    tid: str,
+    rayons: Sequence[Any],
+    tour: int,
+) -> float:
+    """Valeur de moteur actif (en arbres) d'une tuile à effet continu de frontière Volet 3B."""
+    if tour >= _MAX_TOURS or cfg.is_tile_neutralized(tid):
+        return 0.0
+    is_rec = tile_recoils_after_combat(cfg, tid)
+    c_bon = tile_coeur_defense_bonus(cfg, tid)
+    di_bon = tile_def_insect_defense_bonus(cfg, tid)
+    sp_canc = tile_cancels_sur_place_seuil(cfg, tid)
+    av_cap = tile_caps_avance_to_one(cfg, tid)
+    if not (is_rec or c_bon > 0 or di_bon > 0 or sp_canc or av_cap):
+        return 0.0
+    f0, f1 = cfg.tile_frontier_seats(tid)
+    pressure = 0.0
+    has_insects_on_frontier = False
+    for fs in (f0, f1):
+        r = rayons[fs]
+        if r.est_rase:
+            continue
+        if any(p.insectes >= 1 for p in r.parcelles):
+            has_insects_on_frontier = True
+        for m in (r.abatteuse, r.bulldozer):
+            if m.retiree:
+                continue
+            depth = float(max(1, m.pos)) / 5.0
+            m_w = 0.32 + 0.48 * depth
+            if m.anneaux > 0:
+                m_w *= 0.65
+            if c_bon > 0 and m.pos >= 3:
+                m_w += 0.22 * float(m.pos - 2)
+            if is_rec and m.pos >= 2:
+                m_w += 0.25 if m.pos >= 4 else 0.14
+            if av_cap and m.pos <= 3:
+                m_w += 0.22
+            if sp_canc:
+                m_w += 0.18
+            pressure += m_w
+    if di_bon > 0:
+        pressure *= 1.25 if has_insects_on_frontier else 0.90
+    rem_f = max(0.0, float(_MAX_TOURS - tour) / 6.0)
+    return min(1.65, pressure * 0.55) * (0.35 + 0.65 * rem_f)
+
+
+def score_nid_parcel_choice(
+    cfg: GameConfig,
+    tid: str,
+    rayons: Sequence[Any],
+    reserve_insectes: int,
+    r_seat: int,
+    rang: int,
+    tour: int,
+) -> float:
+    """Score générique de placement d'un Nid à la construction / Éclosion (invariance canonique)."""
+    ray = rayons[r_seat]
+    p = ray.parcelles[rang - 1]
+    if tile_auto_roots_clairiere_on_eclosion(cfg, tid):
+        # Priorité absolue à une parcelle portant déjà >= 1 Insecte pour essaimer dans la Clairière
+        # (+2 symboles de Repousse + 1 place Clairière dès 4.A.4 tout en laissant les >= 2 Insectes)
+        sc = 0.0
+        if p.insectes >= 1 and reserve_insectes >= 1:
+            sc += 18.0 + 1.5 * float(min(2, p.insectes))
+        elif p.insectes >= 2:
+            sc += 16.0
+        # Préférer une parcelle solide (arbres + rang profond) afin que le Nid ne soit pas démonté avant 4.A.4
+        sc += float(p.arbres_debout) * 1.2 + float(p.souches) * 0.5 + float(rang) * 0.4
+        return sc
+
+    if tile_def_insect_defense_bonus(cfg, tid) > 0:
+        # Nid continu bastion Défenseur + Insecte : ensemencer une parcelle menacée / défendue sans Insecte
+        sc = float(rang) * 0.9 + float(p.arbres_debout) * 0.8 + float(p.souches) * 0.3
+        if p.insectes == 0:
+            sc += 6.0
+        else:
+            sc -= 2.5 * float(p.insectes)
+        if len(p.defenseurs) >= 1:
+            sc += 4.5
+        for m in (ray.abatteuse, ray.bulldozer):
+            if m.retiree:
+                continue
+            if rang == m.pos or rang == m.pos + 1:
+                sc += 5.0 if m.anneaux == 0 else 2.0
+            elif rang > m.pos:
+                sc += 2.0
+        return sc
+
+    # Autres Nids : comportement canonique proportionnel à la profondeur
+    return float(rang)
+
+
+def project_reve_after_glides(
+    reve_col: int,
+    occupied_cols: set[int] | frozenset[int],
+    k: int,
+) -> int:
+    """Case finale (1..6, ou 0 si EN_REPOUSSE) après `k` appels successifs à `glisser_reve`."""
+    cur = reve_col
+    if cur <= 0 or k <= 0:
+        return max(0, cur)
+    for _ in range(k):
+        dst = 0
+        for c in range(cur - 1, 0, -1):
+            # `reve_col` initial est libéré dès que `cur` l'a quitté
+            if c != cur and (c not in occupied_cols or c == reve_col):
+                dst = c
+                break
+        if dst == 0:
+            return 0
+        cur = dst
+    return cur
+
+
+def score_reve_glide_target(
+    cfg: GameConfig,
+    tour: int,
+    col_sombre: Sequence[bool],
+    patron_ray_set: bool,
+    rayons: Sequence[Any],
+    tiles_by_id: Mapping[str, Any],
+    r_tid: str,
+    k: int,
+    *,
+    visible_machine_cols: Mapping[int, int] | None = None,
+) -> float:
+    """Gain tactique d'un Glissement de `k` pas sur le Rêve actif `r_tid` avant l'Assaut."""
+    tr = tiles_by_id.get(r_tid)
+    if tr is None or tr.status != STATUS_ACTIF or tr.reve_col <= 0 or k <= 0:
+        return -1e6
+    c0 = int(tr.reve_col)
+    occ_cols = {
+        int(t.reve_col)
+        for t in tiles_by_id.values()
+        if CATALOG_30_TILES[t.tile_id].famille == FAMILLE_REVE
+        and t.status == STATUS_ACTIF
+        and int(t.reve_col) > 0
+    }
+    c1 = project_reve_after_glides(c0, occ_cols, k)
+    td_r = CATALOG_30_TILES[r_tid]
+
+    # Compter les machines visibles menaçantes par colonne (piste ouverte ou tirages révélés fournis)
+    col_machs: dict[int, int] = dict(visible_machine_cols) if visible_machine_cols else {}
+    if visible_machine_cols is None:
+        for r in rayons:
+            if r.est_rase:
+                continue
+            for m in (r.abatteuse, r.bulldozer):
+                if not m.retiree and not m.couchee and m.anneaux == 0 and m.track_col > 0:
+                    col_machs[m.track_col] = col_machs.get(m.track_col, 0) + 1
+
+    zone_max = max_col_oubli_reve(cfg)
+    n_true = len(tr.occupants)
+    n_tot = n_true + (1 if tr.tambour else 0)
+    armed_oubli = (n_true >= 2) if cfg.tambour_appel else (n_tot >= 2)
+
+    m_c0 = col_machs.get(c0, 0) if (1 <= c0 <= zone_max) else 0
+    m_c1 = col_machs.get(c1, 0) if (1 <= c1 <= zone_max) else 0
+
+    gain = 0.0
+    if armed_oubli and cfg.oubli_case_entiere:
+        # Amener un Rêve armé (notamment depuis le sas case 6 !) sur une colonne menacée de 1..5
+        gain += 22.0 * float(m_c1 - m_c0)
+    elif n_true == 1 and cfg.oubli_case_entiere and c1 > 0:
+        gain += 5.0 * float(m_c1 - m_c0)
+
+    # Ne pas rétrécir inutilement la portée gauche (< reve_col) d'un Rêve CONTINU occupé sauf enracinement
+    if td_r.mode == "CONTINU" and n_true >= 1 and c1 > 0:
+        gain -= 3.5 * float(c0 - c1)
+
+    was_dark = 1 <= c0 <= len(col_sombre) and bool(col_sombre[c0 - 1])
+    now_light = (c1 == 0) or (1 <= c1 <= len(col_sombre) and not bool(col_sombre[c1 - 1]))
+    if was_dark and now_light and not cfg.disable_triomphe and tour <= 6:
+        gain += 9.0 if patron_ray_set else 3.0
+
+    if c1 == 0:
+        # Enracinement immédiat : +1 Repousse et Rêve définitivement devant la Nuit
+        if not (armed_oubli and m_c0 > 0):
+            gain += 6.5 + (3.5 if patron_ray_set and not cfg.disable_triomphe else 0.0)
+    else:
+        steps_moved = max(0, c0 - c1)
+        gain += 1.8 * float(steps_moved)
+        # Sortir un Rêve du sas (case 6) vers la zone d'Oubli (1..5) pour ce tour ou les suivants
+        if c0 > zone_max >= c1:
+            gain += 4.5 if m_c1 > 0 else 2.2
+
+    return gain
 
 
 def evaluate_state(
@@ -324,9 +731,17 @@ def evaluate_state(
                     ta > 0 and ta <= p_here.arbres_debout
                 ):
                     val -= weights.machine_on_dr_penalty * combat_f
+                    if (cfg.parade_super_recul or cfg.caiman_recul) and m.anneaux == 0:
+                        val -= 0.35 * combat_f
                 else:
                     dist = _wooded_distance_to_dr(r.parcelles, m.pos, dr)
                     val += weights.machine_dist_weight * float(dist) * combat_f
+                    if (
+                        (cfg.parade_super_recul or cfg.caiman_recul)
+                        and dist >= 1
+                        and m.anneaux == 0
+                    ):
+                        val += (0.55 if dist >= 2 else 0.35) * combat_f
 
         for p in r.parcelles:
             if p.matamata_couvre:
@@ -360,7 +775,8 @@ def evaluate_state(
             else:
                 val += weights.infiltre_in_bag * float(n_inf) * rem_f
 
-    # Tuiles (0 code par carte : uniquement famille, statut, in_bag, is_neutralized, reve_col, repousse_epuisee)
+    # Tuiles (0 code par carte : uniquement famille, statut, in_bag, is_neutralized, reve_col, repousse_epuisee et helpers regles)
+    v3b_on = has_v3b_options(cfg)
     sanctuaires_dispo = 0
     veilleurs_seats: list[int] = []
     reves_devant_nuit = 0
@@ -394,11 +810,30 @@ def evaluate_state(
             elif fam == FAMILLE_GARDIEN:
                 if not is_neut and not ts.in_bag:
                     val += weights.active_gardien_bonus * rem_f
+                    if v3b_on and rem_f > 0.0:
+                        val += frontier_aura_pressure_score(
+                            cfg, tid, state.rayons, state.tour
+                        )
             elif fam == FAMILLE_NID:
                 # Même neutralisé, un Nid conserve sa ponte automatique de base
                 val += (
                     weights.active_nid_bonus * (0.45 if is_neut else 1.0) * rem_f
                 )
+                if v3b_on and not is_neut and rem_f > 0.0:
+                    val += frontier_aura_pressure_score(
+                        cfg, tid, state.rayons, state.tour
+                    )
+                    if ts.nid_pos is not None:
+                        nr, np = ts.nid_pos
+                        val += 0.04 * score_nid_parcel_choice(
+                            cfg,
+                            tid,
+                            state.rayons,
+                            state.reserve_insectes,
+                            nr,
+                            np,
+                            state.tour,
+                        ) * rem_f
         elif ts.status == STATUS_EN_REPOUSSE:
             if fam == FAMILLE_GARDIEN:
                 val += weights.rooted_gardien_bonus
