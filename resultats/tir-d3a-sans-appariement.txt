@@ -1,0 +1,11 @@
+Tir : labo.py comparer --variante parade_maintien=true parade_couche=super --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question 'Controle sans convention d'"'"'appariement sur maintien + super'
+Question : Controle sans convention d'appariement sur maintien + super
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"parade_couche": "super", "parade_maintien": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+- B4_SANS_APPARIEMENT / fin anticipée avec bonus : +1.25 arbre(s), IC95 [+1.00 ; +1.51], réf. 29.65 | fins anticipées 22.59 % (-1.5) | 1536 paires, 159.4 s | EFFET_POSITIF (PLAFOND_DE_PAIRES) | Éveil 1.11 -> 0.91 %, Sommeil 21.35 -> 19.99 %, les deux 0.13 -> 0.2 %
+- B3_SANS_APPARIEMENT / fin anticipée avec bonus : +0.64 arbre(s), IC95 [+0.42 ; +0.85], réf. 32.34 | fins anticipées 22.79 % (+0.3) | 768 paires, 28.9 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.39 -> 0.65 %, Sommeil 22.4 -> 22.4 %, les deux 0.0 -> 0.0 %
+Robustesse : DEPEND_DU_BOT_OU_DE_L_OBJECTIF (2 cellule(s), heuristique, recherche)
+Traçabilité : commit 737827d, PyPy 3.11.17, 4608 parties, 188.5 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante parade_maintien=true parade_couche=super --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question 'Controle sans convention d'"'"'appariement sur maintien + super' --workers 4 (commit 737827d)
+Machine : PyPy 3.11.17, 4 cœurs, 189 s, code 0

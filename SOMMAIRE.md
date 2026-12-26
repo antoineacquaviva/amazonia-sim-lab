@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3664 mesures, 144 calculs. 631 à jour, 494 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3666 mesures, 145 calculs. 0 à jour, 2 à rejouer, 3664 historique. État calculé le 26 déc. 2026 par rapport à main (commit df0c872).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -9,9 +9,18 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
 
+## tir-d3a-sans-appariement
+
+26 déc. 2026 · à rejouer · commit `737827d` · `labo.py comparer --variante parade_maintien=true parade_couche=super --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Controle sans convention d'appariement sur maintien + super`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Controle sans convention d'appariement sur maintien + super — {"parade_couche": "super", "parade_maintien": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +1.25 arbres [+1.00 ; +1.51], établi | 1536 paires |
+| Controle sans convention d'appariement sur maintien + super — {"parade_couche": "super", "parade_maintien": true} moins jeu par défaut | B3_SANS_APPARIEMENT | +0.64 arbres [+0.42 ; +0.85], négligeable | 768 paires |
+
 ## tir-d2ter-vs-fixe5
 
-26 déc. 2026 · à rejouer · commit `577f462` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true oubli_zone_fixe=5 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4)`
+26 déc. 2026 · historique · commit `577f462` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true oubli_zone_fixe=5 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -24,7 +33,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-vs-fixe4
 
-26 déc. 2026 · à rejouer · commit `1938472` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true oubli_zone_fixe=4 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4)`
+26 déc. 2026 · historique · commit `1938472` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true oubli_zone_fixe=4 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Temoin borne fixe 1..4 partout moins Dossier 2ter module (1..5 / 1..4)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -37,7 +46,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-usages-b4
 
-26 déc. 2026 · à rejouer · commit `0c01987` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --blocs 192 --budget-s 3000 --question Usages des pions (B4) sous Dossier 2ter`
+26 déc. 2026 · historique · commit `0c01987` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --blocs 192 --budget-s 3000 --question Usages des pions (B4) sous Dossier 2ter`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -65,7 +74,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-usages-b3
 
-26 déc. 2026 · à rejouer · commit `9be83e1` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --blocs 384 --budget-s 600 --question Usages des pions (B3) sous Dossier 2ter`
+26 déc. 2026 · historique · commit `9be83e1` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --blocs 384 --budget-s 600 --question Usages des pions (B3) sous Dossier 2ter`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -93,7 +102,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-sans-humains
 
-26 déc. 2026 · à rejouer · commit `cf938d0` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --sans-tuiles 21,22,23,24,25 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter sur les tables sans les Humains (Entites seules ou 0 Onirique)`
+26 déc. 2026 · historique · commit `cf938d0` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --sans-tuiles 21,22,23,24,25 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter sur les tables sans les Humains (Entites seules ou 0 Onirique)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -102,7 +111,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-sans-appariement
 
-26 déc. 2026 · à rejouer · commit `543e80b` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Dossier 2ter sans convention d'appariement`
+26 déc. 2026 · historique · commit `543e80b` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Dossier 2ter sans convention d'appariement`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -111,7 +120,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-plus-cheffe
 
-26 déc. 2026 · à rejouer · commit `5082395` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true cheffe_chantier_entame=true --avec-tuiles 23 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23)`
+26 déc. 2026 · historique · commit `5082395` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true cheffe_chantier_entame=true --avec-tuiles 23 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -124,7 +133,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-oubli-seul
 
-26 déc. 2026 · à rejouer · commit `3b93123` · `labo.py comparer --variante oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel`
+26 déc. 2026 · historique · commit `3b93123` · `labo.py comparer --variante oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -137,7 +146,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-chance
 
-26 déc. 2026 · à rejouer · commit `3530e44` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --tables 160 --repliques 1 --budget-s 3000 --question Presence des Peuples et taille de table sous Dossier 2ter`
+26 déc. 2026 · historique · commit `3530e44` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --tables 160 --repliques 1 --budget-s 3000 --question Presence des Peuples et taille de table sous Dossier 2ter`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -160,7 +169,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-causes
 
-26 déc. 2026 · à rejouer · commit `f344178` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --parties 768 --budget-s 2400 --question Causes et devenir des machines sous Dossier 2ter`
+26 déc. 2026 · historique · commit `f344178` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --parties 768 --budget-s 2400 --question Causes et devenir des machines sous Dossier 2ter`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -191,7 +200,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-bouquet
 
-26 déc. 2026 · à rejouer · commit `acc6c87` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel`
+26 déc. 2026 · historique · commit `acc6c87` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Dossier 2ter (Oubli de case 1-5/1-4 + Tambour d'appel, Cheffe actuelle) contre jeu actuel`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -204,7 +213,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-apport-b4
 
-26 déc. 2026 · à rejouer · commit `7242352` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --blocs 192 --budget-s 3000 --question Apport des Peuples (B4/B1) sous Dossier 2ter`
+26 déc. 2026 · historique · commit `7242352` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --blocs 192 --budget-s 3000 --question Apport des Peuples (B4/B1) sous Dossier 2ter`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -218,7 +227,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-apport-b3
 
-26 déc. 2026 · à rejouer · commit `1cc973e` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Dossier 2ter`
+26 déc. 2026 · historique · commit `1cc973e` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Dossier 2ter`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -232,7 +241,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-6j
 
-26 déc. 2026 · à rejouer · commit `fef7475` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_EXPERT,B3_ATTENTIF --joueurs 6 --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter contre jeu actuel a 6 joueurs`
+26 déc. 2026 · historique · commit `fef7475` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_EXPERT,B3_ATTENTIF --joueurs 6 --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter contre jeu actuel a 6 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -241,7 +250,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-3j
 
-26 déc. 2026 · à rejouer · commit `c7c7c99` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_EXPERT,B3_ATTENTIF --joueurs 3 --max-paires 768 --precision 0.25 --budget-s 1800 --question Dossier 2ter contre jeu actuel a 3 joueurs`
+26 déc. 2026 · historique · commit `c7c7c99` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_EXPERT,B3_ATTENTIF --joueurs 3 --max-paires 768 --precision 0.25 --budget-s 1800 --question Dossier 2ter contre jeu actuel a 3 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -250,7 +259,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2ter-2oniriques-voisins
 
-26 déc. 2026 · à rejouer · commit `51a9d72` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --avec-tuiles 24 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4)`
+26 déc. 2026 · historique · commit `51a9d72` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --avec-tuiles 24 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -259,7 +268,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-duel-6j
 
-25 déc. 2026 · à rejouer · commit `3d26a8e` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 6 joueurs`
+25 déc. 2026 · historique · commit `3d26a8e` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 6 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -268,7 +277,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-duel-5j
 
-25 déc. 2026 · à rejouer · commit `d4c4f15` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 5 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 5 joueurs`
+25 déc. 2026 · historique · commit `d4c4f15` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 5 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 5 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -277,7 +286,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-duel-4j
 
-25 déc. 2026 · à rejouer · commit `b951f54` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 4 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 4 joueurs`
+25 déc. 2026 · historique · commit `b951f54` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 4 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 4 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -286,7 +295,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-duel-3j
 
-25 déc. 2026 · à rejouer · commit `9239db2` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 3 joueurs`
+25 déc. 2026 · historique · commit `9239db2` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Duel 2bis-B moins 2bis-A a 3 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -295,7 +304,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-usages-b4
 
-25 déc. 2026 · à rejouer · commit `73b33b8` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Usages des pions (B4) sous Variante 2bis-B`
+25 déc. 2026 · historique · commit `73b33b8` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Usages des pions (B4) sous Variante 2bis-B`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -323,7 +332,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-usages-b3
 
-25 déc. 2026 · à rejouer · commit `29baa27` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Usages des pions (B3) sous Variante 2bis-B`
+25 déc. 2026 · historique · commit `29baa27` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Usages des pions (B3) sous Variante 2bis-B`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -351,7 +360,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-sans-appariement
 
-25 déc. 2026 · à rejouer · commit `3a9baf5` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question Variante 2bis-B sans convention d'appariement`
+25 déc. 2026 · historique · commit `3a9baf5` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question Variante 2bis-B sans convention d'appariement`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -360,7 +369,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-contre-a
 
-25 déc. 2026 · à rejouer · commit `ea343d1` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Duel direct Variante 2bis-B moins Variante 2bis-A`
+25 déc. 2026 · historique · commit `ea343d1` · `labo.py comparer --reference gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Duel direct Variante 2bis-B moins Variante 2bis-A`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -373,7 +382,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-chance
 
-25 déc. 2026 · à rejouer · commit `bb0501b` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question Presence des Peuples et taille de table sous Variante 2bis-B`
+25 déc. 2026 · historique · commit `bb0501b` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question Presence des Peuples et taille de table sous Variante 2bis-B`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -396,7 +405,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-causes
 
-25 déc. 2026 · à rejouer · commit `6f43108` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question Causes et devenir des machines sous Variante 2bis-B`
+25 déc. 2026 · historique · commit `6f43108` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question Causes et devenir des machines sous Variante 2bis-B`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -427,7 +436,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-bouquet
 
-25 déc. 2026 · à rejouer · commit `167b36f` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel`
+25 déc. 2026 · historique · commit `167b36f` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Variante 2bis-B (Oubli en chaine 1 a N, empilement au seuil) contre jeu actuel`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -440,7 +449,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-apport-b4
 
-25 déc. 2026 · à rejouer · commit `214cdbf` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Apport des Peuples (B4/B1) sous Variante 2bis-B`
+25 déc. 2026 · historique · commit `214cdbf` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Apport des Peuples (B4/B1) sous Variante 2bis-B`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -454,7 +463,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-apport-b3
 
-25 déc. 2026 · à rejouer · commit `72ea32c` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Variante 2bis-B`
+25 déc. 2026 · historique · commit `72ea32c` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Variante 2bis-B`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -468,7 +477,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-6j
 
-25 déc. 2026 · à rejouer · commit `3beffe7` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-B contre jeu actuel a 6 joueurs`
+25 déc. 2026 · historique · commit `3beffe7` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-B contre jeu actuel a 6 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -477,7 +486,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-b-3j
 
-25 déc. 2026 · à rejouer · commit `af7453d` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-B contre jeu actuel a 3 joueurs`
+25 déc. 2026 · historique · commit `af7453d` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true oubli_empilement=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-B contre jeu actuel a 3 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -486,7 +495,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-usages-b4
 
-25 déc. 2026 · à rejouer · commit `f05aa86` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Usages des pions (B4) sous Variante 2bis-A`
+25 déc. 2026 · historique · commit `f05aa86` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Usages des pions (B4) sous Variante 2bis-A`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -514,7 +523,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-usages-b3
 
-25 déc. 2026 · à rejouer · commit `9470397` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Usages des pions (B3) sous Variante 2bis-A`
+25 déc. 2026 · historique · commit `9470397` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Usages des pions (B3) sous Variante 2bis-A`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -542,7 +551,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-sans-appariement
 
-25 déc. 2026 · à rejouer · commit `37158cb` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question Variante 2bis-A sans convention d'appariement`
+25 déc. 2026 · historique · commit `37158cb` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question Variante 2bis-A sans convention d'appariement`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -551,7 +560,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-chance
 
-25 déc. 2026 · à rejouer · commit `e1e9479` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question Presence des Peuples et taille de table sous Variante 2bis-A`
+25 déc. 2026 · historique · commit `e1e9479` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question Presence des Peuples et taille de table sous Variante 2bis-A`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -574,7 +583,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-causes
 
-25 déc. 2026 · à rejouer · commit `8808e79` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question Causes et devenir des machines sous Variante 2bis-A`
+25 déc. 2026 · historique · commit `8808e79` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question Causes et devenir des machines sous Variante 2bis-A`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -605,7 +614,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-bouquet
 
-25 déc. 2026 · à rejouer · commit `67a5a7d` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel`
+25 déc. 2026 · historique · commit `67a5a7d` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Variante 2bis-A (Oubli en chaine 1 a N, 1 pion max par case) contre jeu actuel`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -618,7 +627,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-apport-b4
 
-25 déc. 2026 · à rejouer · commit `0576528` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Apport des Peuples (B4/B1) sous Variante 2bis-A`
+25 déc. 2026 · historique · commit `0576528` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Apport des Peuples (B4/B1) sous Variante 2bis-A`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -632,7 +641,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-apport-b3
 
-25 déc. 2026 · à rejouer · commit `55a6f2b` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Variante 2bis-A`
+25 déc. 2026 · historique · commit `55a6f2b` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Variante 2bis-A`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -646,7 +655,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-6j
 
-25 déc. 2026 · à rejouer · commit `206a384` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-A contre jeu actuel a 6 joueurs`
+25 déc. 2026 · historique · commit `206a384` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --joueurs 6 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-A contre jeu actuel a 6 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -655,7 +664,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2bis-a-3j
 
-25 déc. 2026 · à rejouer · commit `724ed0e` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-A contre jeu actuel a 3 joueurs`
+25 déc. 2026 · historique · commit `724ed0e` · `labo.py comparer --variante gardiens_vague1=true oubli_chaine=true cheffe_chantier_entame=true --joueurs 3 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --budget-s 5400 --question Variante 2bis-A contre jeu actuel a 3 joueurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -664,7 +673,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-usages-b4
 
-25 déc. 2026 · à rejouer · commit `3db507a` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Usages des pions (B4) sous Dossier 2`
+25 déc. 2026 · historique · commit `3db507a` · `labo.py usages --bot B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Usages des pions (B4) sous Dossier 2`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -692,7 +701,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-usages-b3
 
-25 déc. 2026 · à rejouer · commit `ff41651` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Usages des pions (B3) sous Dossier 2`
+25 déc. 2026 · historique · commit `ff41651` · `labo.py usages --bot B3_ATTENTIF --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Usages des pions (B3) sous Dossier 2`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -720,7 +729,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-tambour-seul
 
-25 déc. 2026 · à rejouer · commit `bfa9380` · `labo.py comparer --variante tambour_appel=true --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs`
+25 déc. 2026 · historique · commit `bfa9380` · `labo.py comparer --variante tambour_appel=true --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 2 seule : Tambour d'appel et Oubli a 2 Defenseurs`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -733,7 +742,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-sans-appariement
 
-25 déc. 2026 · à rejouer · commit `ea16254` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question Dossier 2 sans convention d'appariement`
+25 déc. 2026 · historique · commit `ea16254` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --precision 0.15 --max-paires 1536 --budget-s 5400 --question Dossier 2 sans convention d'appariement`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -742,7 +751,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-gardiens-v1
 
-25 déc. 2026 · à rejouer · commit `e0a550b` · `labo.py comparer --variante gardiens_vague1=true --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 1 seule : Gardiens en jeu ouverts en 1re vague`
+25 déc. 2026 · historique · commit `e0a550b` · `labo.py comparer --variante gardiens_vague1=true --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 1 seule : Gardiens en jeu ouverts en 1re vague`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -755,7 +764,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-cheffe-seule
 
-25 déc. 2026 · à rejouer · commit `8effa23` · `labo.py comparer --variante cheffe_chantier_entame=true --avec-tuiles 23 --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 3 seule : La Cheffe sur chantier deja entame`
+25 déc. 2026 · historique · commit `8effa23` · `labo.py comparer --variante cheffe_chantier_entame=true --avec-tuiles 23 --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Brique 3 seule : La Cheffe sur chantier deja entame`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -768,7 +777,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-cheffe-allie
 
-25 déc. 2026 · à rejouer · commit `f1069ce` · `labo.py comparer --reference cheffe_chantier_entame=true --variante cheffe_chantier_entame=true cheffe_chantier_allie=true --avec-tuiles 23 --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Temoin La Cheffe : pion allie exige contre tout chantier entame`
+25 déc. 2026 · historique · commit `f1069ce` · `labo.py comparer --reference cheffe_chantier_entame=true --variante cheffe_chantier_entame=true cheffe_chantier_allie=true --avec-tuiles 23 --robuste --precision 0.10 --max-paires 1536 --budget-s 5400 --question Temoin La Cheffe : pion allie exige contre tout chantier entame`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -781,7 +790,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-chance
 
-25 déc. 2026 · à rejouer · commit `c07e8c5` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question Presence des Peuples et taille de table sous Dossier 2`
+25 déc. 2026 · historique · commit `c07e8c5` · `labo.py chance --bots B3_ATTENTIF,B4_EXPERT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --tables 160 --pioches 4 --des 4 --repliques 1 --budget-s 3600 --question Presence des Peuples et taille de table sous Dossier 2`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -804,7 +813,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-causes
 
-25 déc. 2026 · à rejouer · commit `1ff2550` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question Causes et devenir des machines sous Dossier 2`
+25 déc. 2026 · historique · commit `1ff2550` · `labo.py causes --bots B3_ATTENTIF,B4_EXPERT --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --parties 768 --budget-s 3600 --question Causes et devenir des machines sous Dossier 2`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -835,7 +844,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-bouquet
 
-25 déc. 2026 · à rejouer · commit `cea5852` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Dossier 2 complet (Tambour d'appel) contre jeu actuel`
+25 déc. 2026 · historique · commit `cea5852` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --robuste --precision 0.10 --max-paires 1536 --budget-s 7200 --question Dossier 2 complet (Tambour d'appel) contre jeu actuel`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -848,7 +857,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-apport-b4
 
-25 déc. 2026 · à rejouer · commit `d831339` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Apport des Peuples (B4/B1) sous Dossier 2`
+25 déc. 2026 · historique · commit `d831339` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 192 --budget-s 3600 --question Apport des Peuples (B4/B1) sous Dossier 2`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -862,7 +871,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d2-apport-b3
 
-25 déc. 2026 · à rejouer · commit `01ade05` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Dossier 2`
+25 déc. 2026 · historique · commit `01ade05` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu gardiens_vague1=true tambour_appel=true cheffe_chantier_entame=true --blocs 384 --budget-s 1800 --question Apport des Peuples (B3/B2) sous Dossier 2`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -876,7 +885,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-d
 
-25 déc. 2026 · à jour · commit `fc7bbfe` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette clairiere`
+25 déc. 2026 · historique · commit `fc7bbfe` · `labo.py pretir --taille full --etapes banc,examen,apport,epreuve --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -915,7 +924,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-b
 
-25 déc. 2026 · à jour · commit `e0b3bbe` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette clairiere`
+25 déc. 2026 · historique · commit `e0b3bbe` · `labo.py pretir --taille full --etapes reglages,appariement --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1633,7 +1642,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-c
 
-24 déc. 2026 · à jour · commit `396044c` · `labo.py pretir --taille full --etapes synergies,usages --etiquette clairiere`
+24 déc. 2026 · historique · commit `396044c` · `labo.py pretir --taille full --etapes synergies,usages --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1672,7 +1681,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-campagne-clairiere-a
 
-24 déc. 2026 · à jour · commit `0abc606` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette clairiere`
+24 déc. 2026 · historique · commit `0abc606` · `labo.py pretir --taille full --etapes campagne,chance,enjeux,causes --etiquette clairiere`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1724,7 +1733,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-jeu-adopte
 
-24 déc. 2026 · à jour · commit `3045024` · `labo.py banc --taille court`
+24 déc. 2026 · historique · commit `3045024` · `labo.py banc --taille court`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -1737,7 +1746,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-banc-complet-jeu-adopte
 
-24 déc. 2026 · à jour · commit `a0cddfb` · `labo.py banc --taille complet`
+24 déc. 2026 · historique · commit `a0cddfb` · `labo.py banc --taille complet`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
