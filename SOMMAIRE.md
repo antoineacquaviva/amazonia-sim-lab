@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3640 mesures, 140 calculs. 631 à jour, 470 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3646 mesures, 141 calculs. 631 à jour, 476 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-d2ter-vs-fixe5
+
+26 déc. 2026 · à rejouer · commit `577f462` · `labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true oubli_zone_fixe=5 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 5, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (objectif CONSERVATION_PURE) | B4_EXPERT | +0.24 arbres [-0.00 ; +0.49], négligeable | 384 paires |
+| Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 5, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} | B4_EXPERT | +0.36 arbres [+0.12 ; +0.60], négligeable | 768 paires |
+| Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 5, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.50 arbres [+0.30 ; +0.69], négligeable | 1536 paires |
+| Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 5, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.70 arbres [+0.47 ; +0.92], négligeable | 384 paires |
+| Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 5, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} | B3_ATTENTIF | +0.59 arbres [+0.36 ; +0.82], négligeable | 384 paires |
+| Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4) — {"gardiens_vague1": true, "oubli_case_entiere": true, "oubli_zone_fixe": 5, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.71 arbres [+0.47 ; +0.95], négligeable | 384 paires |
 
 ## tir-d2ter-vs-fixe4
 
