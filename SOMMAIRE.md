@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3763 mesures, 157 calculs. 0 à jour, 7 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3765 mesures, 158 calculs. 0 à jour, 9 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-d3b-ibijau-sans-humains
+
+26 déc. 2026 · à rejouer · commit `19499ae` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --sans-tuiles 21,22,23,24,25 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B4_EXPERT | -0.12 arbres [-0.29 ; +0.04], négligeable | 96 paires |
+| Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B3_ATTENTIF | -0.58 arbres [-0.79 ; -0.37], négligeable | 384 paires |
 
 ## tir-d3b-apport-noyau-b3
 
