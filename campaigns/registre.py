@@ -49,6 +49,7 @@ INSTRUMENTS: dict[str, str] = {
     "usages": "usages",
     "causes": "causes",
     "banc-d3a": "labo",
+    "banc-d3b": "labo",
     "pretir": "programme",
     "campagne": "runner_s5",
 }
@@ -95,6 +96,14 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "parade_maintien": "Volet 3A maintien des Défenseurs après Parade Combat",
     "parade_couche": "Volet 3A machine couchée après Parade ou Super-Parade redressement",
     "profil_piste": "Volet 3A profil de piste arbres parcelles 1-1-2-3-4 1-2-2-3-3 2-2-2-2-3 1-1-3-3-3",
+    "parade_super_recul": "Volet 3B recul de la machine sur Super-Parade défense supérieure au Seuil",
+    "caiman_recul": "Volet 3B #01 Le Caïman noir recul après tout Combat sur sa frontière",
+    "atele_coeur": "Volet 3B #03 L'Atèle +1 défense passive sur Cœur défendu de sa frontière",
+    "toucan_frein": "Volet 3B #05 Le Toucan toco avance plafonnée à 1 parcelle boisée sur sa frontière",
+    "permutation_16_19": "Volet 3B permutation #16 Termitière-Cathédrale +1 défense Défenseur+Insecte et #19 Ruche des Mélipones auto-enracinement Clairière",
+    "guepier_sur_place": "Volet 3B #18 Le Guêpier des Hautes Cimes Sur place sans hausse de Seuil sur sa frontière",
+    "ibijau_double_glisse": "Volet 3B #12 L'Ibijau double Glissement par Défenseur à l'Engagement",
+    "insectes_depart_2": "Volet 3B dotation initiale Insectes 2 pions posés et 3 en réserve",
 }
 
 
@@ -713,6 +722,34 @@ def _de_banc_d3a(r: dict[str, Any]) -> Iterator[Mesure | None]:
         )
 
 
+def _de_banc_d3b(r: dict[str, Any]) -> Iterator[Mesure | None]:
+    for i, c in enumerate(r.get("cellules") or []):
+        val = c.get("delta_arbres_vs_ref")
+        if not isinstance(val, (int, float)):
+            continue
+        preset = c.get("preset")
+        opts = c.get("options") or {}
+        mots = ["Volet 3B", str(preset)]
+        for k, enabled in opts.items():
+            if enabled and k in MOTS_DES_OPTIONS:
+                mots.append(MOTS_DES_OPTIONS[k])
+        yield _mesure(
+            f"Volet 3B (preset={preset}) moins réf. socle",
+            (float(val), _ic(c.get("ic95_delta_vs_ref"))),
+            "arbres",
+            "ecart",
+            chemin=f"cellules/{i}/delta_arbres_vs_ref",
+            bots=[c.get("bot")],
+            mots=mots,
+            taille={"paires": c.get("n_paires")},
+            extra={
+                "pct_foret": c.get("pct_foret"),
+                "arbres_moy": c.get("arbres_moy"),
+                "parade_reculs_par_partie": c.get("parade_reculs_par_partie"),
+            },
+        )
+
+
 _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "comparer": _de_comparaison,
     "examen": _d_examen,
@@ -725,6 +762,7 @@ _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "epreuve": _d_epreuve,
     "banc": _de_banc,
     "banc-d3a": _de_banc_d3a,
+    "banc-d3b": _de_banc_d3b,
     "campagne": _de_campagne,
 }
 

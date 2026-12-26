@@ -33,6 +33,19 @@ from engine.regles import (
     max_col_oubli_reve,
     next_wooded_toward_border,
     next_wooded_toward_heart,
+    tile_auto_roots_clairiere_on_eclosion,
+    tile_cancels_sur_place_seuil,
+    tile_cancels_sur_place_with_insect,
+    tile_caps_avance_to_one,
+    tile_coeur_defense_bonus,
+    tile_def_insect_defense_bonus,
+    tile_etouffes_oiseaux_discarded_die,
+    tile_glides_per_defender,
+    tile_keeps_one_defender_on_parade,
+    tile_keeps_one_insect_on_parade,
+    tile_protects_souches_on_percee,
+    tile_recoils_after_combat,
+    tile_recoils_on_parade_only,
 )
 from engine.rng import (
     BOTO_BAG_PIECE,
@@ -930,8 +943,13 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
                 state.add_phys_op(1, 1)
             sd.drawn_piece = None
 
-    # Vérification #05 Le Toucan toco (doit déjà être ACTIF avant l'Étape 3 et non neutralisé)
-    if so is not None and state.is_tile_power_active("#05") and oiseaux_drew_machine:
+    # Vérification #05 Le Toucan toco historique (éteinte sous toucan_frein=True)
+    if (
+        so is not None
+        and state.is_tile_active("#05")
+        and tile_etouffes_oiseaux_discarded_die(cfg, "#05")
+        and oiseaux_drew_machine
+    ):
         disc = oiseaux_disc_die
         if 1 <= disc <= TRACK_LEN:
             # Ordre universel : REPTILES avant OISEAUX, ABATTEUSE avant BULLDOZER
@@ -1500,6 +1518,25 @@ def run_step4a_engagement(
 # --- Étape 4.B — L'Assaut (100 % automatique et déterministe, ZÉRO agent) ---
 
 
+def _nb_vrais_defenseurs_parcelle(
+    state: GameState, seat_ray: int, p: ParcelState
+) -> int:
+    """Nombre de vrais Défenseurs présents sur la parcelle (hors Mini-Tuile prêtée éventuelle)."""
+    n_defs = len(p.defenseurs)
+    if n_defs == 0 or state.config.tapir_clairiere:
+        return n_defs
+    ts07 = state.tiles.get("#07")
+    if (
+        ts07 is not None
+        and ts07.status == STATUS_ACTIF
+        and ts07.lent_mini_to_seat is not None
+        and not ts07.lent_mini_in_hand
+        and ts07.lent_mini_loc == ("FORET", seat_ray, p.rang)
+    ):
+        return max(0, n_defs - 1)
+    return n_defs
+
+
 def run_step4b_assaut(
     state: GameState,
     *,
@@ -1690,7 +1727,15 @@ def run_step4b_assaut(
 
             # Pas 2 — Déplacement
             prev_pos = mach.pos
-            avancer_machine(state, ms, mt, tac.avance)
+            avance_steps = tac.avance
+            if (
+                avance_steps > 1
+                and state.is_tile_active_on_ray("#05", ms)
+                and tile_caps_avance_to_one(cfg, "#05")
+            ):
+                avance_steps = 1
+                state.record_tile_activation("#05")
+            avancer_machine(state, ms, mt, avance_steps)
             if mach.pos != prev_pos:
                 state.add_phys_op(3, 1)
             p = ray.parcel(mach.pos)
@@ -1711,11 +1756,16 @@ def run_step4b_assaut(
 
             # Pas 4 — Combat
             mod = tac.mod_seuil
-            if (
-                mod > 0
-                and tac.name == TAC_SUR_PLACE
-                and state.is_tile_power_active("#18")
-                and p.insectes >= 1
+            if mod > 0 and tac.name == TAC_SUR_PLACE and (
+                (
+                    state.is_tile_active_on_ray("#18", ms)
+                    and tile_cancels_sur_place_seuil(cfg, "#18")
+                )
+                or (
+                    state.is_tile_active("#18")
+                    and tile_cancels_sur_place_with_insect(cfg, "#18")
+                    and p.insectes >= 1
+                )
             ):
                 mod = 0
                 state.record_tile_activation("#18")
@@ -1732,8 +1782,34 @@ def run_step4b_assaut(
                 if bonus_guerriere > 0:
                     state.record_tile_activation("#21")
 
+            nb_vrais_defs = _nb_vrais_defenseurs_parcelle(state, ms, p)
+            bonus_coeur = 0
+            if (
+                p.rang == 5
+                and nb_vrais_defs >= 1
+                and state.is_tile_active_on_ray("#03", ms)
+            ):
+                bonus_coeur = tile_coeur_defense_bonus(cfg, "#03")
+                if bonus_coeur > 0:
+                    state.record_tile_activation("#03")
+
+            bonus_def_insecte = 0
+            if (
+                p.insectes >= 1
+                and nb_vrais_defs >= 1
+                and state.is_tile_active_on_ray("#16", ms)
+            ):
+                bonus_def_insecte = tile_def_insect_defense_bonus(cfg, "#16")
+                if bonus_def_insecte > 0:
+                    state.record_tile_activation("#16")
+
             defense = (
-                len(p.defenseurs) + p.insectes + (1 if p.duel else 0) + bonus_guerriere
+                len(p.defenseurs)
+                + p.insectes
+                + (1 if p.duel else 0)
+                + bonus_guerriere
+                + bonus_coeur
+                + bonus_def_insecte
             )
 
             if defense >= seuil:
@@ -1741,7 +1817,9 @@ def run_step4b_assaut(
                 if track_m:
                     state.metrics.m_fate_parade += 1
                 if not cfg.parade_maintien:
-                    atele_active = state.is_tile_power_active_on_ray("#03", ms)
+                    atele_active = state.is_tile_active_on_ray(
+                        "#03", ms
+                    ) and tile_keeps_one_defender_on_parade(cfg, "#03")
                     if atele_active and p.defenseurs:
                         kept_owner = min(
                             p.defenseurs, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
@@ -1769,9 +1847,9 @@ def run_step4b_assaut(
                             state.duel_en_reserve = True
                             state.add_phys_op(3, 1)
 
-                term_active = not state.config.termitiere_clairiere and state.is_tile_power_active_on_ray(
+                term_active = state.is_tile_active_on_ray(
                     "#16", ms
-                )
+                ) and tile_keeps_one_insect_on_parade(cfg, "#16")
                 if p.insectes >= 1:
                     if term_active:
                         if p.insectes > 1:
@@ -1784,7 +1862,9 @@ def run_step4b_assaut(
                         p.insectes = 0
                         state.add_phys_op(3, 1)
 
-                if state.is_tile_power_active_on_ray("#01", ms):
+                if state.is_tile_active_on_ray(
+                    "#01", ms
+                ) and tile_recoils_on_parade_only(cfg, "#01"):
                     if reculer_machine(state, ms, mt):
                         state.add_phys_op(3, 1)
                     state.record_tile_activation("#01")
@@ -1800,12 +1880,23 @@ def run_step4b_assaut(
                     state.add_phys_op(3, 1)
                     if track_m:
                         state.metrics.m_parade_couche += 1
+                if (
+                    cfg.parade_super_recul
+                    and defense > seuil
+                    and not mach.retiree
+                    and reculer_machine(state, ms, mt)
+                ):
+                    state.add_phys_op(3, 1)
+                    if track_m:
+                        state.metrics.m_parade_recul += 1
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.parade")
             else:
                 # PERCÉE
                 mach.track_col = 0
-                prot_ruche = state.is_tile_power_active_on_ray("#19", ms) and (
-                    p.insectes >= 1
+                prot_ruche = (
+                    state.is_tile_active_on_ray("#19", ms)
+                    and tile_protects_souches_on_percee(cfg, "#19")
+                    and (p.insectes >= 1)
                 )
                 is_coeur = p.rang == 5
                 has_patron = state.patron_ray == ms
@@ -1892,6 +1983,18 @@ def run_step4b_assaut(
                 ray.jetons_percee.append(machine_piece(mach.peuple, mt))
                 state.add_phys_op(3, 1)
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.percee")
+
+            # #01 Le Caïman noir (Volet 3B : Recul après tout Combat sur sa frontière)
+            if (
+                not ray.est_rase
+                and not mach.retiree
+                and state.is_tile_active_on_ray("#01", ms)
+                and tile_recoils_after_combat(cfg, "#01")
+            ):
+                if reculer_machine(state, ms, mt):
+                    state.add_phys_op(3, 1)
+                    state.record_tile_activation("#01")
+                _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.caiman")
 
     if cfg.clairiere:
         _bilan_apres_assaut(state)
@@ -3146,9 +3249,12 @@ def _apply_stepper_choice_raw(
         return
 
     if ctx == "STEP4A3_IBIJAU":
-        glisser_reve(state, str(choice[1]))
+        r_tid = str(choice[1])
+        for _ in range(tile_glides_per_defender(state.config, "#12")):
+            if state.tiles[r_tid].status == STATUS_ACTIF:
+                glisser_reve(state, r_tid)
+                state.add_phys_op(3, 1)
         state.record_tile_activation("#12")
-        state.add_phys_op(3, 1)
         state.concertation_cursor = ConcertationCursor(
             phase="4A3_TILE",
             idx=cur.idx,
@@ -4184,13 +4290,11 @@ def _advance_stepper(
                     state.inc_clause("eclosion_recyclage_chaine")
                     recycled = False
             if (
-                tid == "#16"
-                and cfg.termitiere_clairiere
-                and not cfg.is_tile_neutralized(tid)
+                tile_auto_roots_clairiere_on_eclosion(cfg, tid)
                 and parcel.insectes >= 2
             ):
-                # Nouvelle Termitière-Cathédrale : dès 2 Insectes sur sa parcelle après la ponte, elle
-                # s'enracine dans la Clairière ; les Insectes restent sur la parcelle.
+                # Auto-enracinement Clairière (#16 sous D1 par défaut, ou #19 sous permutation_16_19) :
+                # dès 2 Insectes sur sa parcelle après la ponte, s'enracine en laissant les Insectes.
                 enraciner_tuile(state, tid)
                 state.record_tile_activation(tid)
                 state.add_phys_op(3, 1)

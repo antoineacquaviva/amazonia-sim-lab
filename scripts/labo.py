@@ -398,6 +398,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_d3a.add_argument("--json", action="store_true", help="Affiche le constat complet en JSON.")
     p_d3a.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_d3b = subs.add_parser(
+        "banc-d3b",
+        help="Banc Volet 3B : remparts des trois peuples, permutation #16/#19 et recul sur Parade.",
+    )
+    p_d3b.add_argument(
+        "--presets",
+        default="tous",
+        help="Profils CSV parmi socle,recul_seul,noyau,noyau_recul,noyau_ibijau,noyau_ins2,complet_epure,complet_recul ou « tous ».",
+    )
+    p_d3b.add_argument(
+        "--bots",
+        default="B1_DEBUTANT,B3_ATTENTIF,B4_EXPERT",
+        help="Bots évalués, séparés par des virgules.",
+    )
+    p_d3b.add_argument("--paires", type=int, default=192, help="Paires CRN stratifiées (8 strates égales).")
+    p_d3b.add_argument("--budget-s", type=float, default=120.0, help="Budget de temps, en secondes.")
+    p_d3b.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_d3b.add_argument("--workers", type=int, default=2)
+    p_d3b.add_argument("--graine", type=int, default=20261223)
+    p_d3b.add_argument("--vm", action="store_true", help="Lève le plafond de budget local (VM de campagne).")
+    p_d3b.add_argument("--json", action="store_true", help="Affiche le constat complet en JSON.")
+    p_d3b.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
+
     p_pt = subs.add_parser(
         "pretir",
         help="Pré-tir : la campagne d'origine et toutes les mesures du labo, en un seul rapport (voir scripts/pre_tir.py).",
@@ -520,6 +543,31 @@ def _run_banc_d3a(args: argparse.Namespace) -> int:
         question=args.question,
     )
     _emit(args, result, render_banc_d3a(result))
+    return 0
+
+
+def _run_banc_d3b(args: argparse.Namespace) -> int:
+    if _budget_refuse(args):
+        return 2
+    from campaigns.labo import BANC_D3B_PRESETS, banc_d3b, render_banc_d3b
+
+    raw_presets = args.presets.strip()
+    presets = (
+        list(BANC_D3B_PRESETS)
+        if raw_presets in ("tous", "toutes")
+        else [p.strip() for p in raw_presets.split(",") if p.strip()]
+    )
+    bots = [b.strip() for b in args.bots.split(",") if b.strip()]
+    result = banc_d3b(
+        presets=presets,
+        bots=bots,
+        paires=args.paires,
+        budget_s=args.budget_s,
+        workers=args.workers,
+        base_seed=args.graine,
+        question=args.question,
+    )
+    _emit(args, result, render_banc_d3b(result))
     return 0
 
 
@@ -826,6 +874,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_causes(args)
         if args.commande == "banc-d3a":
             return _run_banc_d3a(args)
+        if args.commande == "banc-d3b":
+            return _run_banc_d3b(args)
         if args.commande == "pretir":
             return _run_pretir(args)
         if args.commande == "tuile":

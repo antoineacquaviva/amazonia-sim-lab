@@ -7,8 +7,8 @@
 Trois usages :
 
 - **Référence de mesure.** Tout chiffre produit par le simulateur porte sur ces règles, pas sur celles du livret v9. Une précision : les campagnes prolongent chaque partie jusqu'au Tour 7 même après une fin anticipée, et mesurent le score de cette partie prolongée (voir section 5).
-- **Liste des écarts.** La section 7 compare le moteur au livret scellé, point par point.
-- **Décisions de l'auteur.** La section 8 consigne ses réponses aux 17 points où le code ne disait pas si le moteur traduisait une décision ou une simplification.
+- **Liste des écarts.** La section 8 compare le moteur au livret scellé, point par point.
+- **Décisions de l'auteur.** La section 9 consigne ses réponses aux 17 points où le code ne disait pas si le moteur traduisait une décision ou une simplification.
 
 Les règles propres à chacune des 30 tuiles restent dans `contracts/tiles_v1_0_rc1.json` (champ `summary`). Cette fiche ne décrit que leurs règles communes.
 
@@ -272,7 +272,24 @@ Suite au rapport complet des 24 combinaisons consigné dans [`ESSAI_PARADE_PISTE
 
 La sous-commande `scripts/labo.py banc-d3a --pistes <csv|toutes> --maintien <csv|tous> --couche <csv|tous> --paires <int> --budget-s <int> --question "..."` évalue `B1_DEBUTANT`, `B3_ATTENTIF` et `B4_EXPERT` (objectif `EQUILIBRE` avec bonus) sur un plan CRN stratifié sur les 8 couples `{NORMAL, DIFFICILE} × {3, 4, 5, 6}`, avec écart apparié `delta_arbres_vs_ref` et `ic95_delta_vs_ref` face au témoin historique `(False, "aucun", "1-1-2-3-4")`.
 
-## 7. Écarts avec le livret scellé (v9)
+## 7. Dossier 3 — Volet 3B (options à l'essai)
+
+Huit options booléennes de `GameConfig` (toutes éteintes par défaut afin de laisser le comportement de `main` et les 649 parties témoins strictement inchangés) permettent d'évaluer le Volet 3B (remparts des trois peuples, permutation `#16` ↔ `#19`, double Glissement de `#12`, dotation initiale Insectes à 2 pions et recul sur Super-Parade). Les fonctions pures correspondantes sont exposées dans `engine/regles.py`.
+
+| Option | Défaut | Effet |
+| --- | --- | --- |
+| `parade_super_recul` | non | Lors d'une Parade (`4.B` Temps 2 Pas 4), après le retour du jeton Machine au sac (et maintien des Défenseurs selon `parade_maintien`), si `defense > seuil` et `not mach.retiree`, la machine Recule d'`1` parcelle boisée (`+1` geste physique et `m_parade_recul += 1` si déplacement effectif). |
+| `caiman_recul` | non | **`#01 Le Caïman noir` (Reptiles ▸ Mammifères).** Désactive l'ancien recul sur Parade seule. Tant que `#01` est Actif et non neutralisé, à la fin de **chaque Combat** (Parade ou Percée, Coupe rase incluse tant que le rayon n'est pas rasé et `not mach.retiree`) sur un rayon de sa frontière, la machine Recule d'`1` parcelle boisée (`+1` geste physique et activation de `#01` si déplacement effectif). **Cumul franc sans exception** avec `parade_super_recul` : sur une Parade à `defense > seuil` sur sa frontière, le recul de Parade s'exécute d'abord, puis le recul de `#01` s'exécute ensuite (jusqu'à 2 parcelles boisées reculées). |
+| `atele_coeur` | non | **`#03 L'Atèle` (Mammifères ▸ Oiseaux).** Désactive l'ancien maintien d'`1` Défenseur sur Parade (même si `parade_maintien=false`). Tant que `#03` est Actif et non neutralisé, lors d'un Combat sur la **5e parcelle (le Cœur)** d'un rayon de sa frontière portant **au moins 1 vrai Défenseur**, ajoute **`+1`** à `defense` (et enregistre l'activation de `#03`). |
+| `toucan_frein` | non | **`#05 Le Toucan toco` (Oiseaux ▸ Reptiles).** Désactive l'ancien Étouffement sur le dé écarté des Oiseaux à l'ouverture des paravents. Tant que `#05` est Actif et non neutralisé, en `4.B` Temps 2 Pas 2 (Avance) sur un rayon de sa frontière, plafonne l'avance à **au plus `1` parcelle boisée** (sous *Au loin*, avance d'`1` parcelle max au lieu de `2` et enregistre l'activation de `#05`, sans modifier la réduction `−1` du Seuil d'*Au loin*). |
+| `permutation_16_19` | non | **Permutation `#16` ↔ `#19`.** `#16 La Termitière-Cathédrale` (`INSECTES ▸ MAMMIFERES`) ne s'enracine plus à l'Éclosion (elle pond `1` Insecte comme tout Nid Actif) et ajoute **`+1`** à `defense` lors d'un Combat sur sa frontière si la parcelle porte **au moins 1 vrai Défenseur et au moins 1 Insecte**. `#19 La Ruche des Mélipones` (`INSECTES ▸ HUMAINS`) perd son ancien passif de protection des Souches et reprend l'auto-enracinement Clairière à l'Éclosion (`4.A.4` : dès `2` Insectes sur sa parcelle après la ponte, s'enracine dans la Clairière en laissant les Insectes sur place). |
+| `guepier_sur_place` | non | **`#18 Le Guêpier des Hautes Cimes` (Insectes ▸ Oiseaux).** Remplace l'ancien pouvoir conditionné à un Insecte sur toute la table : tant que `#18` est Actif et non neutralisé, lors d'un Combat sur un rayon de sa frontière, la tactique *Sur place* n'augmente pas le Seuil (`+0` au lieu de `+1`, **sans aucune condition d'Insecte**). |
+| `ibijau_double_glisse` | non | **`#12 L'Ibijau` (Oiseaux ▸ Entités).** À l'Engagement (`4.A.3`), pour chaque Défenseur sur `#12`, le Rêve Actif choisi par le Gouverneur **Glisse jusqu'à 2 fois** de suite vers la gauche tant qu'il reste Actif (`0` arrêt BGA supplémentaire). |
+| `insectes_depart_2` | non | **Dotation initiale Insectes à 2 pions.** À la mise en place (quand les Insectes siègent à la table), pose `1` Insecte sous l'Abatteuse (rang 2 en `NORMAL`, rang 3 en `DIFFICILE`) et `1` second Insecte juste devant vers le Cœur (rang 3 en `NORMAL`, rang 4 en `DIFFICILE`), avec `3` Insectes en réserve (total invariant de `5`). |
+
+La sous-commande `scripts/labo.py banc-d3b --presets <csv|tous> --paires <int> --budget-s <int> --question "..."` évalue `B1_DEBUTANT`, `B3_ATTENTIF` et `B4_EXPERT` (objectif `EQUILIBRE`) sur le même plan CRN stratifié `{NORMAL, DIFFICILE} × {3, 4, 5, 6}` que `banc-d3a` (avec en plus `parade_reculs_par_partie`), sur 8 profils prédéfinis : `socle` (référence), `recul_seul`, `noyau`, `noyau_recul`, `noyau_ibijau`, `noyau_ins2`, `complet_epure` et `complet_recul`.
+
+## 8. Écarts avec le livret scellé (v9)
 
 | Sujet | Livret scellé | Moteur rc5 |
 | --- | --- | --- |
@@ -318,7 +335,7 @@ La sous-commande `scripts/labo.py banc-d3a --pistes <csv|toutes> --maintien <csv
 - le retrait du Patron à 3 joueurs (le moteur le met toujours dans le sac) ;
 - six socles de Gardiens et un Témoin d'Éveil (absents du moteur).
 
-## 8. Décisions de l'auteur (23 déc. 2026)
+## 9. Décisions de l'auteur (23 déc. 2026)
 
 Les 17 points soumis à l'auteur ont été tranchés. Quatorze confirment le moteur, un a révélé un défaut, corrigé depuis, deux fixent un cadre pour la suite du chantier.
 
@@ -342,4 +359,4 @@ Les 17 points soumis à l'auteur ont été tranchés. Quatorze confirment le mot
 | 16 | Tambour bâtisseur | Un Défenseur des Humains et le Tambour suffisent à construire un Rêve. | Moteur conforme. |
 | 17 | Nom des niveaux | `NORMAL` et `DIFFICILE` sont conservés. | Moteur conforme. Ne pas les confondre avec les niveaux du livret v9. |
 
-Chaque écart de la section 7 qui n'est pas un défaut est désormais une règle voulue : le livret scellé de `docs/sources_v9/` ne décrit plus le jeu simulé.
+Chaque écart de la section 8 qui n'est pas un défaut est désormais une règle voulue : le livret scellé de `docs/sources_v9/` ne décrit plus le jeu simulé.

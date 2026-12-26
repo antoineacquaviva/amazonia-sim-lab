@@ -6,7 +6,13 @@ from collections.abc import Iterable
 from typing import Any
 
 from engine.assises import PEUPLE_MAMMIFERES, PEUPLES_ONIRIQUES
-from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
+from engine.catalog import (
+    CATALOG_30_TILES,
+    FAMILLE_GARDIEN,
+    FAMILLE_NID,
+    FAMILLE_REVE,
+    TileDef,
+)
 from engine.state import (
     OUTCOME_DECOMPTE_FINAL,
     OUTCOME_TRIOMPHE_DOUBLE,
@@ -23,7 +29,12 @@ from engine.state import (
     RayonState,
 )
 
+MODE_ECLOSION: str = "ECLOSION"
+MODE_PASSIF: str = "PASSIF"
+
 __all__ = (
+    "MODE_ECLOSION",
+    "MODE_PASSIF",
     "PARADE_COUCHE_MODES",
     "PROFILS_PISTE",
     "build_triomphe_result",
@@ -31,11 +42,25 @@ __all__ = (
     "compute_advance_dest",
     "compute_final_scoring",
     "compute_recul_dest",
+    "effective_tile_mode",
     "marge_acquise_de_l_eveil",
     "max_col_oubli_reve",
     "next_wooded_toward_border",
     "next_wooded_toward_heart",
     "sieges_veillant_d_office",
+    "tile_auto_roots_clairiere_on_eclosion",
+    "tile_cancels_sur_place_seuil",
+    "tile_cancels_sur_place_with_insect",
+    "tile_caps_avance_to_one",
+    "tile_coeur_defense_bonus",
+    "tile_def_insect_defense_bonus",
+    "tile_etouffes_oiseaux_discarded_die",
+    "tile_glides_per_defender",
+    "tile_keeps_one_defender_on_parade",
+    "tile_keeps_one_insect_on_parade",
+    "tile_protects_souches_on_percee",
+    "tile_recoils_after_combat",
+    "tile_recoils_on_parade_only",
 )
 
 
@@ -110,6 +135,106 @@ def max_col_oubli_reve(config: GameConfig) -> int:
         nb_oniriques = sum(1 for p in config.peuples if p in PEUPLES_ONIRIQUES)
         return 5 if nb_oniriques <= 1 else 4
     return 5
+
+
+def effective_tile_mode(cfg: GameConfig, td: TileDef) -> str:
+    """Mode effectif d'une tuile selon GameConfig (permutation #16 <-> #19 et D1 #16)."""
+    if cfg.permutation_16_19:
+        if td.tile_id == "#16":
+            return MODE_PASSIF
+        if td.tile_id == "#19":
+            return MODE_ECLOSION
+    elif cfg.termitiere_clairiere and td.tile_id == "#16":
+        return MODE_ECLOSION
+    return td.mode
+
+
+def tile_auto_roots_clairiere_on_eclosion(cfg: GameConfig, tid: str) -> bool:
+    """Indique si ce Nid s'enracine automatiquement à l'Éclosion dès 2 Insectes sur sa parcelle."""
+    if cfg.is_tile_neutralized(tid):
+        return False
+    if cfg.permutation_16_19:
+        return tid == "#19"
+    return cfg.termitiere_clairiere and tid == "#16"
+
+
+def tile_glides_per_defender(cfg: GameConfig, tid: str) -> int:
+    """Nombre de Glissements sur le Rêve choisi par Défenseur engagé sur cette tuile (#12 L'Ibijau)."""
+    if tid != "#12" or cfg.is_tile_neutralized(tid):
+        return 0
+    return 2 if cfg.ibijau_double_glisse else 1
+
+
+def tile_coeur_defense_bonus(cfg: GameConfig, tid: str) -> int:
+    """Bonus passif de défense (+1) sur tout Cœur défendu de la frontière (#03 sous atele_coeur)."""
+    if tid == "#03" and cfg.atele_coeur and not cfg.is_tile_neutralized(tid):
+        return 1
+    return 0
+
+
+def tile_def_insect_defense_bonus(cfg: GameConfig, tid: str) -> int:
+    """Bonus passif de défense (+1) pour Défenseur + Insecte sur la frontière (#16 sous permutation_16_19)."""
+    if tid == "#16" and cfg.permutation_16_19 and not cfg.is_tile_neutralized(tid):
+        return 1
+    return 0
+
+
+def tile_cancels_sur_place_seuil(cfg: GameConfig, tid: str) -> bool:
+    """Annule la hausse de Seuil de Sur place sur la frontière sans condition d'Insecte (#18 sous guepier_sur_place)."""
+    return tid == "#18" and cfg.guepier_sur_place and not cfg.is_tile_neutralized(tid)
+
+
+def tile_caps_avance_to_one(cfg: GameConfig, tid: str) -> bool:
+    """Plafonne l'avance d'une machine à 1 parcelle boisée sur la frontière (#05 sous toucan_frein)."""
+    return tid == "#05" and cfg.toucan_frein and not cfg.is_tile_neutralized(tid)
+
+
+def tile_recoils_after_combat(cfg: GameConfig, tid: str) -> bool:
+    """Fait Reculer la machine après tout Combat sur la frontière (#01 sous caiman_recul)."""
+    return tid == "#01" and cfg.caiman_recul and not cfg.is_tile_neutralized(tid)
+
+
+def tile_recoils_on_parade_only(cfg: GameConfig, tid: str) -> bool:
+    """Ancien pouvoir réflexe de #01 (Recul sur Parade uniquement), éteint sous caiman_recul."""
+    return tid == "#01" and not cfg.caiman_recul and not cfg.is_tile_neutralized(tid)
+
+
+def tile_keeps_one_defender_on_parade(cfg: GameConfig, tid: str) -> bool:
+    """Ancien pouvoir réflexe de #03 (garde 1 Défenseur après Parade), éteint sous atele_coeur."""
+    return tid == "#03" and not cfg.atele_coeur and not cfg.is_tile_neutralized(tid)
+
+
+def tile_etouffes_oiseaux_discarded_die(cfg: GameConfig, tid: str) -> bool:
+    """Ancien pouvoir réflexe de #05 (Étouffe sur le dé écarté des Oiseaux), éteint sous toucan_frein."""
+    return tid == "#05" and not cfg.toucan_frein and not cfg.is_tile_neutralized(tid)
+
+
+def tile_keeps_one_insect_on_parade(cfg: GameConfig, tid: str) -> bool:
+    """Ancien pouvoir RC5 de #16 (conserve 1 Insecte après Parade), éteint sous termitiere_clairiere ou permutation_16_19."""
+    return (
+        tid == "#16"
+        and not cfg.termitiere_clairiere
+        and not cfg.permutation_16_19
+        and not cfg.is_tile_neutralized(tid)
+    )
+
+
+def tile_cancels_sur_place_with_insect(cfg: GameConfig, tid: str) -> bool:
+    """Ancien pouvoir de #18 (annule Sur place sur toute parcelle portant >= 1 Insecte), éteint sous guepier_sur_place."""
+    return (
+        tid == "#18"
+        and not cfg.guepier_sur_place
+        and not cfg.is_tile_neutralized(tid)
+    )
+
+
+def tile_protects_souches_on_percee(cfg: GameConfig, tid: str) -> bool:
+    """Ancien pouvoir passif de #19 (protège les Souches sur Percée ordinaire avec >= 1 Insecte), éteint sous permutation_16_19."""
+    return (
+        tid == "#19"
+        and not cfg.permutation_16_19
+        and not cfg.is_tile_neutralized(tid)
+    )
 
 
 def check_triomphe_outcome(state: GameState) -> str | None:

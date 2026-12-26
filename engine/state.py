@@ -200,6 +200,15 @@ class GameConfig:
     parade_maintien: bool = True
     parade_couche: str = "aucun"
     profil_piste: str = "1-1-2-3-4"
+    # Volet 3B (options à l'essai : remparts des 3 peuples et recul sur Parade)
+    parade_super_recul: bool = False
+    caiman_recul: bool = False
+    atele_coeur: bool = False
+    toucan_frein: bool = False
+    permutation_16_19: bool = False
+    guepier_sur_place: bool = False
+    ibijau_double_glisse: bool = False
+    insectes_depart_2: bool = False
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -391,6 +400,16 @@ class GameConfig:
         object.__setattr__(self, "oubli_zone_modulee", bool(self.oubli_zone_modulee))
         object.__setattr__(self, "cheffe_chantier_entame", bool(self.cheffe_chantier_entame))
         object.__setattr__(self, "parade_maintien", bool(self.parade_maintien))
+        object.__setattr__(self, "parade_super_recul", bool(self.parade_super_recul))
+        object.__setattr__(self, "caiman_recul", bool(self.caiman_recul))
+        object.__setattr__(self, "atele_coeur", bool(self.atele_coeur))
+        object.__setattr__(self, "toucan_frein", bool(self.toucan_frein))
+        object.__setattr__(self, "permutation_16_19", bool(self.permutation_16_19))
+        object.__setattr__(self, "guepier_sur_place", bool(self.guepier_sur_place))
+        object.__setattr__(
+            self, "ibijau_double_glisse", bool(self.ibijau_double_glisse)
+        )
+        object.__setattr__(self, "insectes_depart_2", bool(self.insectes_depart_2))
         object.__setattr__(self, "piste_tactiques", piste)
         object.__setattr__(self, "tactiques_params", params)
         object.__setattr__(self, "repousse_symbols", rep_sym)
@@ -678,6 +697,7 @@ class GameMetrics:
     m_fate_percee_ordinaire: int = 0
     m_fate_percee_coupe_rase: int = 0
     m_parade_couche: int = 0
+    m_parade_recul: int = 0
     m_redressement_ouverture: int = 0
     arbres_couches_en_souches: int = 0
     souches_retirees_ordinaire: int = 0
@@ -762,6 +782,7 @@ class GameMetrics:
             m_fate_percee_ordinaire=self.m_fate_percee_ordinaire,
             m_fate_percee_coupe_rase=self.m_fate_percee_coupe_rase,
             m_parade_couche=self.m_parade_couche,
+            m_parade_recul=self.m_parade_recul,
             m_redressement_ouverture=self.m_redressement_ouverture,
             arbres_couches_en_souches=self.arbres_couches_en_souches,
             souches_retirees_ordinaire=self.souches_retirees_ordinaire,
@@ -1063,7 +1084,10 @@ class GameState:
             self.reserve_anneaux -= config.dotation_anneaux_poses
         si = config.seat_of(PEUPLE_INSECTES)
         if si is not None:
-            for k in range(config.dotation_insectes_poses):
+            nb_ins_poses = (
+                2 if config.insectes_depart_2 else config.dotation_insectes_poses
+            )
+            for k in range(nb_ins_poses):
                 self.rayons[si].parcel(min(5, config.start_abatteuse + k)).insectes += 1
                 self.reserve_insectes -= 1
 
