@@ -1,0 +1,18 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "guepier_sur_place=true",
+    "--avec-tuiles",
+    "18",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables"
+  ]
+}
