@@ -1,0 +1,16 @@
+Tir : labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true cheffe_chantier_entame=true --avec-tuiles 23 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question 'Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23)'
+Question : Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23)
+Référence : {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true}
+Variante  : {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : avec #23 (64 tables)
+- B4_EXPERT / fin anticipée sans bonus : -0.71 arbre(s), IC95 [-0.93 ; -0.50], réf. 31.37 | fins anticipées 29.49 % (-3.1) | 1536 paires, 298.0 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.07 %, Sommeil 29.49 -> 26.37 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -0.89 arbre(s), IC95 [-1.16 ; -0.62], réf. 33.42 | fins anticipées 51.5 % (-5.3) | 1536 paires, 263.4 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 8.79 -> 3.58 %, Sommeil 41.73 -> 42.38 %, les deux 0.98 -> 0.26 %
+- B4_EXPERT / fin anticipée prioritaire : -1.67 arbre(s), IC95 [-1.97 ; -1.37], réf. 34.62 | fins anticipées 64.0 % (-12.8) | 1536 paires, 256.8 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 17.06 -> 8.2 %, Sommeil 44.86 -> 42.32 %, les deux 2.08 -> 0.72 %
+- B3_ATTENTIF / fin anticipée sans bonus : -1.72 arbre(s), IC95 [-1.95 ; -1.49], réf. 33.31 | fins anticipées 41.21 % (-15.8) | 1536 paires, 68.3 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 41.21 -> 25.39 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -1.66 arbre(s), IC95 [-1.89 ; -1.43], réf. 32.84 | fins anticipées 36.39 % (-15.6) | 1536 paires, 38.9 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.33 -> 0.2 %, Sommeil 35.94 -> 20.57 %, les deux 0.13 -> 0.07 %
+- B3_ATTENTIF / fin anticipée prioritaire : -2.17 arbre(s), IC95 [-2.42 ; -1.92], réf. 32.48 | fins anticipées 43.88 % (-17.4) | 1536 paires, 32.5 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 5.66 -> 5.79 %, Sommeil 36.98 -> 19.86 %, les deux 1.24 -> 0.78 %
+Robustesse : DEPEND_DU_BOT_OU_DE_L_OBJECTIF (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 5082395, PyPy 3.11.17, 18432 parties, 958.2 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --reference gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true cheffe_chantier_entame=true --avec-tuiles 23 --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question 'Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23)' --workers 4 (commit 5082395)
+Machine : PyPy 3.11.17, 4 cœurs, 958 s, code 0
