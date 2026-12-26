@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3873 mesures, 175 calculs. 0 à jour, 117 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3879 mesures, 176 calculs. 0 à jour, 123 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -56,6 +56,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -2.34 arbres [-2.58 ; -2.10], établi | 1536 paires |
 | Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) | B3_ATTENTIF | -2.20 arbres [-2.44 ; -1.97], établi | 1536 paires |
 | Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -1.62 arbres [-1.86 ; -1.39], établi | 1536 paires |
+
+## tir-d3b-noyau-vs-recul
+
+26 déc. 2026 · à rejouer · commit `d92e197` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante parade_super_recul=true caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "parade_super_recul": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif CONSERVATION_PURE) | B4_EXPERT | +0.62 arbres [+0.38 ; +0.86], négligeable | 768 paires |
+| Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "parade_super_recul": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} | B4_EXPERT | +0.61 arbres [+0.41 ; +0.81], négligeable | 1536 paires |
+| Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "parade_super_recul": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.32 arbres [+0.11 ; +0.53], négligeable | 1536 paires |
+| Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "parade_super_recul": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.02 arbres [-0.17 ; +0.20], négligeable | 192 paires |
+| Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "parade_super_recul": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} | B3_ATTENTIF | -0.07 arbres [-0.22 ; +0.07], négligeable | 96 paires |
+| Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "parade_super_recul": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.08 arbres [-0.11 ; +0.27], négligeable | 192 paires |
 
 ## tir-d3b-noyau-epure
 
