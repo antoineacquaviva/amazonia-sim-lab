@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3806 mesures, 164 calculs. 0 à jour, 50 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3812 mesures, 165 calculs. 0 à jour, 56 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -17,6 +17,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Bouquet complet epure sans convention d'appariement — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +0.71 arbres [+0.52 ; +0.90], négligeable | 1536 paires |
 | Bouquet complet epure sans convention d'appariement — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -1.43 arbres [-1.68 ; -1.18], établi | 1536 paires |
+
+## tir-d3b-opt-ins2
+
+26 déc. 2026 · à rejouer · commit `f513d6c` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true insectes_depart_2=true --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Apport propre du depart a 2 Insectes par-dessus le noyau`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif CONSERVATION_PURE) | B4_EXPERT | +0.19 arbres [-0.01 ; +0.40], négligeable | 768 paires |
+| Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} | B4_EXPERT | +0.39 arbres [+0.15 ; +0.62], négligeable | 768 paires |
+| Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.43 arbres [+0.20 ; +0.66], négligeable | 768 paires |
+| Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.27 arbres [+0.06 ; +0.49], négligeable | 192 paires |
+| Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} | B3_ATTENTIF | +0.29 arbres [+0.05 ; +0.54], négligeable | 192 paires |
+| Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.21 arbres [+0.00 ; +0.42], négligeable | 192 paires |
 
 ## tir-d3b-ibijau-sans-humains
 
