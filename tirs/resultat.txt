@@ -1,0 +1,16 @@
+Tir : labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --avec-tuiles 12 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question 'Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables'
+Question : Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables
+Référence : {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true}
+Variante  : {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : avec #12 (64 tables)
+- B4_EXPERT / fin anticipée sans bonus : -0.19 arbre(s), IC95 [-0.39 ; +0.01], réf. 30.49 | fins anticipées 14.06 % (+0.0) | 768 paires, 156.8 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 14.06 -> 14.06 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -0.07 arbre(s), IC95 [-0.24 ; +0.11], réf. 30.71 | fins anticipées 19.79 % (-1.2) | 768 paires, 136.7 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 3.39 -> 2.47 %, Sommeil 16.15 -> 16.02 %, les deux 0.26 -> 0.13 %
+- B4_EXPERT / fin anticipée prioritaire : +0.04 arbre(s), IC95 [-0.21 ; +0.28], réf. 31.86 | fins anticipées 32.03 % (+0.8) | 384 paires, 67.8 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 8.85 -> 9.11 %, Sommeil 22.92 -> 22.4 %, les deux 0.26 -> 1.3 %
+- B3_ATTENTIF / fin anticipée sans bonus : -2.34 arbre(s), IC95 [-2.58 ; -2.10], réf. 32.11 | fins anticipées 22.59 % (-1.9) | 1536 paires, 70.4 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 22.59 -> 20.7 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -2.20 arbre(s), IC95 [-2.44 ; -1.97], réf. 31.59 | fins anticipées 17.84 % (-3.0) | 1536 paires, 46.8 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.07 -> 0.65 %, Sommeil 17.77 -> 14.19 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée prioritaire : -1.62 arbre(s), IC95 [-1.86 ; -1.39], réf. 31.35 | fins anticipées 23.76 % (-0.6) | 1536 paires, 42.7 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 2.8 -> 4.1 %, Sommeil 20.83 -> 18.82 %, les deux 0.13 -> 0.26 %
+Robustesse : DEPEND_DU_BOT_OU_DE_L_OBJECTIF (6 cellule(s), heuristique, recherche)
+Traçabilité : commit dae943d, PyPy 3.11.17, 13056 parties, 521.3 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --avec-tuiles 12 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question 'Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables' --workers 4 (commit dae943d)
+Machine : PyPy 3.11.17, 4 cœurs, 521 s, code 0
