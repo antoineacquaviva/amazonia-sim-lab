@@ -1,0 +1,23 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "ibijau_double_glisse=true",
+    "insectes_depart_2=true",
+    "--bots",
+    "B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Bouquet complet epure sans convention d'appariement"
+  ]
+}
