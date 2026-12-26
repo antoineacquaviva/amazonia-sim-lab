@@ -1,0 +1,16 @@
+Tir : labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --blocs 384 --budget-s 1800 --question 'Apport Shapley des 6 Peuples (B3/B2) sous le noyau des remparts'
+Question : Apport Shapley des 6 Peuples (B3/B2) sous le noyau des remparts
+Apport de chaque Peuple : 384 blocs (une table, un tirage, toutes les équipes mixtes B3_ATTENTIF / B2_FAMILIAL)
+Jeu : atele_coeur=true, caiman_recul=true, guepier_sur_place=true, permutation_16_19=true, toucan_frein=true
+Équipe toute forte : 62.9 % de forêt ; toute neutre : 41.6 % ; gain à partager : +10.80 [+10.05 ; +11.56] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +3.75 [+3.30 ; +4.20] | 1.48 | +1.22 [+0.83 ; +1.60] | +2.58 [+2.03 ; +3.13] | 5.53
+Reptiles | +2.78 [+2.45 ; +3.11] | 1.12 | +0.30 [+0.03 ; +0.56] | -0.11 [-0.51 ; +0.30] | 7.33
+Insectes | +2.29 [+2.01 ; +2.58] | 0.96 | -0.10 [-0.34 ; +0.14] | +0.81 [+0.25 ; +1.37] | 5.29
+Entites | +2.23 [+1.95 ; +2.51] | 0.95 | -0.11 [-0.35 ; +0.12] | +0.52 [+0.26 ; +0.77] | 6.15
+Oiseaux | +1.84 [+1.57 ; +2.11] | 0.77 | -0.55 [-0.79 ; -0.31] | -0.08 [-0.44 ; +0.29] | 5.05
+Mammiferes | +1.52 [+1.22 ; +1.83] | 0.67 | -0.75 [-1.02 ; -0.48] | -0.36 [-0.81 ; +0.09] | 6.6
+Bien jouer à deux, moins la somme des deux : entre voisins -1.15 [-1.31 ; -0.99] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins -1.02 [-1.18 ; -0.87], entre éloignés -1.05 [-1.20 ; -0.90] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit 9754f4c, PyPy 3.11.17, 13248 parties, 160.5 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas l'apport dépend des deux bots comparés : rejoue avec `--neutre B2_FAMILIAL` et `--neutre B0_UNIFORME`, et ne garde que ce qui tient dans les trois cas · Rejeu : labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --blocs 384 --budget-s 1800 --question 'Apport Shapley des 6 Peuples (B3/B2) sous le noyau des remparts' --workers 4 (commit 9754f4c)
+Machine : PyPy 3.11.17, 4 cœurs, 161 s, code 0
