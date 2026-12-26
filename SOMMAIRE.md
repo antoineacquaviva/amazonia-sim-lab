@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3568 mesures, 134 calculs. 631 à jour, 398 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3570 mesures, 135 calculs. 631 à jour, 400 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -81,6 +81,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Apport du jeu des HUMAINS (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +4.21 arbres [+3.79 ; +4.63], établi | 288 blocs |
 | Apport du jeu des ENTITES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.49 arbres [+2.22 ; +2.76], établi | 288 blocs |
 | Apport du jeu des INSECTES (siège tenu par B3_ATTENTIF au lieu de B2_FAMILIAL) | B3_ATTENTIF, B2_FAMILIAL | +2.89 arbres [+2.60 ; +3.19], établi | 286 blocs |
+
+## tir-d2ter-6j
+
+26 déc. 2026 · à rejouer · commit `fef7475` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_EXPERT,B3_ATTENTIF --joueurs 6 --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter contre jeu actuel a 6 joueurs`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Dossier 2ter contre jeu actuel a 6 joueurs — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B4_EXPERT | +0.48 arbres [-0.04 ; +1.00], non établi | 768 paires |
+| Dossier 2ter contre jeu actuel a 6 joueurs — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B3_ATTENTIF | -0.66 arbres [-1.04 ; -0.28], établi | 768 paires |
 
 ## tir-d2ter-3j
 
