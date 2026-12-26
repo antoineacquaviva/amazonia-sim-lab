@@ -1,0 +1,16 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "oubli_case_entiere=true",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel"
+  ]
+}
