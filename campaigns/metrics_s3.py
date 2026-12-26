@@ -40,6 +40,7 @@ from engine.core import (
     run_step5b_menage_ou_decompte,
 )
 from engine.core import play_game as _engine_play_game
+from engine.regles import max_col_oubli_reve
 from engine.rng import (
     MACHINE_TYPES,
     BagPiece,
@@ -1034,25 +1035,39 @@ def _strip_one_piege(st: GameState) -> bool:
 
 
 def _strip_one_reve_watch(st: GameState) -> bool:
-    """Retire 1 occupant ou le Tambour d'un Rêve actif à 2 occupants surveillant sa frontière."""
+    """Retire 1 occupant ou le Tambour d'un Rêve actif armé pour l'Oubli."""
     cfg = st.config
+    zone_max = max_col_oubli_reve(cfg)
     for col in range(1, TRACK_LEN + 1):
+        if cfg.oubli_case_entiere and col > zone_max:
+            continue
         r_tid = st.reve_at(col)
         if r_tid is None:
             continue
         ts = st.tiles[r_tid]
-        occ = len(ts.occupants) + (1 if ts.tambour else 0)
-        if occ < 2:
-            continue
-        f0, f1 = cfg.tile_frontier_seats(r_tid)
-        has_target = any(
-            st.machine_of(ms, mt).track_col >= col
-            for ms in (f0, f1)
-            for mt in MACHINE_TYPES
-        )
+        if cfg.tambour_appel:
+            if len(ts.occupants) != 2:
+                continue
+        else:
+            occ = len(ts.occupants) + (1 if ts.tambour else 0)
+            if occ < 2:
+                continue
+        if cfg.oubli_case_entiere:
+            has_target = any(
+                st.machine_of(ms, mt).track_col == col
+                for ms in cfg.universal_seats
+                for mt in MACHINE_TYPES
+            )
+        else:
+            f0, f1 = cfg.tile_frontier_seats(r_tid)
+            has_target = any(
+                st.machine_of(ms, mt).track_col >= col
+                for ms in (f0, f1)
+                for mt in MACHINE_TYPES
+            )
         if not has_target:
             continue
-        if ts.tambour:
+        if not cfg.tambour_appel and ts.tambour:
             ts.tambour = False
             st.tambour_en_reserve = True
             return True

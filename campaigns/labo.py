@@ -80,6 +80,12 @@ CONFIG_KEYS: tuple[str, ...] = (
     "eveil_marge_veilleurs",
     "tapir_clairiere",
     "termitiere_clairiere",
+    # Dossier 2ter (options à l'essai, éteintes par défaut)
+    "gardiens_vague1",
+    "tambour_appel",
+    "oubli_case_entiere",
+    "oubli_zone_fixe",
+    "cheffe_chantier_entame",
 )
 
 # Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)

@@ -85,6 +85,11 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "eveil_marge_veilleurs": "Éveil marge comptée en Veilleurs Clairière pure",
     "tapir_clairiere": "nouveau Tapir Mammifères veillent",
     "termitiere_clairiere": "nouvelle Termitière-Cathédrale s'enracine à deux Insectes",
+    "gardiens_vague1": "Gardiens volontaires actifs ouverts en 1re vague à toute la table",
+    "tambour_appel": "Dossier 2ter Tambour d'appel Tout Défenseur prime sur le Tambour Oubli à deux Défenseurs",
+    "oubli_case_entiere": "Dossier 2ter Oubli de case entière zone 1..5 ou 1..4 sas haut",
+    "oubli_zone_fixe": "témoin borne fixe zone d'Oubli des Rêves 1..4 ou 1..5",
+    "cheffe_chantier_entame": "La Cheffe sur chantier déjà entamé",
 }
 
 

@@ -181,6 +181,12 @@ class GameConfig:
     # Nouveaux pouvoirs de deux tuiles, adoptés avec la Clairière
     tapir_clairiere: bool = True
     termitiere_clairiere: bool = True
+    # Dossier 2ter (options à l'essai, éteintes par défaut)
+    gardiens_vague1: bool = False
+    tambour_appel: bool = False
+    oubli_case_entiere: bool = False
+    oubli_zone_fixe: int | None = None
+    cheffe_chantier_entame: bool = False
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -226,6 +232,17 @@ class GameConfig:
             raise ValueError(
                 f"clairiere_cases_sombres_min invalide : {self.clairiere_cases_sombres_min!r}"
             )
+        if self.oubli_zone_fixe is not None:
+            if not bool(self.oubli_case_entiere):
+                raise ValueError("oubli_zone_fixe exige oubli_case_entiere=true")
+            if (
+                not isinstance(self.oubli_zone_fixe, int)
+                or isinstance(self.oubli_zone_fixe, bool)
+                or not (1 <= self.oubli_zone_fixe <= TRACK_LEN)
+            ):
+                raise ValueError(
+                    f"oubli_zone_fixe invalide : {self.oubli_zone_fixe!r} (attendu 1..{TRACK_LEN})"
+                )
         if self.difficulty not in DIFFICULTIES:
             raise ValueError(
                 f"Difficulté invalide ({self.difficulty!r}) ; autorisées : {DIFFICULTIES}"
@@ -338,6 +355,10 @@ class GameConfig:
         )
         object.__setattr__(self, "preplan_wave2", bool(self.preplan_wave2))
         object.__setattr__(self, "early_oiseaux_die", bool(self.early_oiseaux_die))
+        object.__setattr__(self, "gardiens_vague1", bool(self.gardiens_vague1))
+        object.__setattr__(self, "tambour_appel", bool(self.tambour_appel))
+        object.__setattr__(self, "oubli_case_entiere", bool(self.oubli_case_entiere))
+        object.__setattr__(self, "cheffe_chantier_entame", bool(self.cheffe_chantier_entame))
         object.__setattr__(self, "piste_tactiques", piste)
         object.__setattr__(self, "tactiques_params", params)
         object.__setattr__(self, "repousse_symbols", rep_sym)
@@ -1115,7 +1136,10 @@ class GameState:
             if tile_id == "#09" and ts.anaconda_captive_piece is not None:
                 return 0
             cap = 2
-        used = len(ts.occupants) + (1 if ts.tambour else 0)
+        if td.famille == FAMILLE_REVE and self.config.tambour_appel:
+            used = len(ts.occupants)
+        else:
+            used = len(ts.occupants) + (1 if ts.tambour else 0)
         return max(0, cap - used)
 
     def clairiere_ouverte(self) -> bool:

@@ -247,6 +247,18 @@ Trois choix de mise en œuvre, à connaître pour lire une mesure :
 - Quand la partie continue après une fin anticipée (`continue_after_triomphe`, toutes les campagnes), le Décompte de l'arrêt est calculé sur une copie du plateau, Dernier Enracinement compris, et la partie réelle se poursuit sans lui.
 - La Veillée est jugée « formée » une seule fois par tour, au Bilan, sur les pions alors présents. Le moteur garde ce verdict jusqu'au Ménage et le montre aux joueurs simulés : c'est une information publique.
 
+### 5 ter. Dossier 2ter (options à l'essai)
+
+Cinq options de `GameConfig` (toutes éteintes par défaut) permettent d'évaluer le Dossier 2ter (« Oubli de case entière par zone » et « Tambour d'appel ») sans modifier le jeu par défaut :
+
+| Option | Défaut | Effet |
+| --- | --- | --- |
+| `gardiens_vague1` | non | En 1re vague, tout Gardien volontaire Actif ayant au moins 1 place libre est accessible à tous les sièges, même hors de leurs 2 frontières. |
+| `tambour_appel` | non | Loi « Tout Défenseur prime sur le Tambour ». Sur un Rêve (`A_CONSTRUIRE` ou `ACTIF`), le Tambour ne bloque pas l'arrivée d'un 2e vrai Défenseur (`free_places` compte uniquement `occupants`). La pose avec Tambour exige toujours 2 places totalement libres (`occupants == 0` et sans Tambour). L'arrivée d'un 2e vrai Défenseur (Vague 1/2 ou `#11` L'Ara rouge) renvoie aussitôt le Tambour en réserve. La construction en fin de tour et `#23` restent acquis à `occupants + tambour == 2`. À l'Assaut, l'Oubli exige `len(occupants) == 2` (le Glissement reste égal à `occupants + tambour`). `#21` La Guerrière n'ajoute que `len(occupants)` ; `#22` L'Activiste exige `len(occupants) >= 1`. |
+| `oubli_case_entiere` | non | En `4.B` Temps 1, un Rêve Actif armé en zone d'Oubli (`1..5` si la table compte 0 ou 1 Peuple Onirique, `1..4` si elle en compte 2 : Humains et Entités) nettoie d'abord sur sa case `col` tout jeton Machine de rayon rasé, puis Oublie **toutes** les machines présentes sur `col` sur toute la table dans l'ordre canonique (Ordre universel des Peuples, Abatteuse avant Bulldozer). Le bonus anneau des Entités (si un pion Entités participe et qu'il reste des anneaux en réserve) et le recul collectif de `#26` L'Esprit aux Pas Inversés s'appliquent à chaque machine oubliée (une seule activation comptée pour `#26`). Au-delà de `zone_max` (sas haut : case 6 à 0/1 Onirique, cases 5 et 6 à 2 Oniriques), aucun Oubli n'a lieu mais le Glissement et tous les pouvoirs (`#21`, `#22`, `#23`, `#24`, `#28`) restent pleinement actifs. |
+| `oubli_zone_fixe` | `None` | Témoin (exige `oubli_case_entiere=true`, entier `1..6`) : remplace la borne modulée `5 / 4` par une borne fixe sur toutes les tables (utilisé à `4` et `5`). |
+| `cheffe_chantier_entame` | non | `#23` Le Rêve de la Cheffe ne cible que les tuiles `A_CONSTRUIRE` portant déjà au moins 1 vrai Défenseur (0 cible : sans effet ; 1 cible : construction automatique à 0 pause BGA). |
+
 ## 6. Écarts avec le livret scellé (v9)
 
 | Sujet | Livret scellé | Moteur rc5 |
