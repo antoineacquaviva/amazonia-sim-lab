@@ -1,0 +1,27 @@
+{
+  "commande": [
+    "comparer",
+    "--reference",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "--variante",
+    "parade_super_recul=true",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts"
+  ]
+}
