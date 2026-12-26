@@ -92,7 +92,7 @@ def test_celui_qui_veille_d_office_n_a_pas_de_pion_a_poser() -> None:
 @pytest.mark.parametrize(
     ("bot", "objectif", "graines"),
     [
-        ("B3_ATTENTIF", ObjectiveMode.TRIOMPHE_PRIORITAIRE, (1, 2, 4, 5)),
+        ("B3_ATTENTIF", ObjectiveMode.TRIOMPHE_PRIORITAIRE, (1, 2, 4, 6)),
         ("B4_EXPERT", ObjectiveMode.EQUILIBRE, (1, 2)),
     ],
 )

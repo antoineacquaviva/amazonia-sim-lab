@@ -448,7 +448,15 @@ def test_defi_03_chronologie_fine_des_etapes() -> None:
     assert st_ap.clause_counters["piege_declenche"] == 0
 
     # 4) #21 Le Rêve de la Guerrière : bonus sur cases < col(#21), mais +0 sur sa propre case
-    st_g = GameState(GameConfig(peuples=("M", "H", "O"), difficulty="NORMAL"))
+    st_g = GameState(
+        GameConfig(
+            peuples=("M", "H", "O"),
+            difficulty="NORMAL",
+            gardiens_vague1=False,
+            tambour_appel=False,
+            oubli_case_entiere=False,
+        )
+    )
     st_g.tiles["#21"].status = STATUS_ACTIF
     st_g.tiles["#21"].reve_col = 4
     st_g.tiles["#21"].occupants = [0, 1]  # 2 occupants -> +2 défense

@@ -72,6 +72,7 @@ from engine.regles import (
     compute_advance_dest,
     compute_final_scoring,
     compute_recul_dest,
+    max_col_oubli_reve,
     next_wooded_toward_border,
     next_wooded_toward_heart,
 )
@@ -240,6 +241,7 @@ __all__ = (
     "list_legal_wave_actions",
     "load_tiles_catalog_v1",
     "machine_piece",
+    "max_col_oubli_reve",
     "next_wooded_toward_border",
     "next_wooded_toward_heart",
     "normalize_peuple",

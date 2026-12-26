@@ -30,6 +30,7 @@ from engine.regles import (
     compute_advance_dest,
     compute_final_scoring,
     compute_recul_dest,
+    max_col_oubli_reve,
     next_wooded_toward_border,
     next_wooded_toward_heart,
 )
@@ -468,6 +469,12 @@ def wave1_tile_allowed(state: GameState, tid: str, on_frontier: bool) -> bool:
     if td.famille == FAMILLE_REVE and ts.status == STATUS_ACTIF:
         return True
     if (
+        state.config.gardiens_vague1
+        and td.is_voluntary_gardien
+        and ts.status == STATUS_ACTIF
+    ):
+        return True
+    if (
         state.config.clairiere
         and ts.status == STATUS_EN_REPOUSSE
         and not ts.repousse_epuisee
@@ -514,6 +521,7 @@ def list_legal_wave_actions(
                     and state.tambour_en_reserve
                     and td.famille == FAMILLE_REVE
                     and state.tile_free_places(tid) == 2
+                    and not state.tiles[tid].tambour
                 ):
                     actions.append(("TUILE", tid, True))
     else:
@@ -537,6 +545,7 @@ def list_legal_wave_actions(
                     and state.tambour_en_reserve
                     and td.famille == FAMILLE_REVE
                     and state.tile_free_places(tid) == 2
+                    and not state.tiles[tid].tambour
                 ):
                     actions.append(("TUILE", tid, True))
 
@@ -685,6 +694,10 @@ def resolve_wave_simultaneous(
                 else:
                     state.hands[ws] -= 1
                 ts.occupants.append(ws)
+                state.add_phys_op(1, 1)
+            if state.config.tambour_appel and ts.tambour and len(ts.occupants) >= 2:
+                ts.tambour = False
+                state.tambour_en_reserve = True
                 state.add_phys_op(1, 1)
         for ls, _, is_mini in losers:
             ray_l = state.rayons[ls]
@@ -964,10 +977,16 @@ def _build_obs_after_own_act1(
         tid_1 = str(act_1[1])
         with_tamb_1 = bool(act_1[2])
         used_tid = tid_1
+        keep_tamb_slot = (
+            obs.config.tambour_appel
+            and CATALOG_30_TILES[tid_1].famille == FAMILLE_REVE
+        )
         tiles_l = []
         for to in obs.tiles:
             if to.tile_id == tid_1:
-                used_spaces = 2 if with_tamb_1 else 1
+                used_spaces = (
+                    1 if (with_tamb_1 and keep_tamb_slot) else (2 if with_tamb_1 else 1)
+                )
                 new_fp = max(0, to.free_places - used_spaces)
                 rem_fp_used_tid = new_fp
                 tiles_l.append(
@@ -1002,9 +1021,15 @@ def _build_obs_after_own_act1(
                 continue
             if used_tamb and with_tamb_a:
                 continue
+            if with_tamb_a and (
+                len(tile_by_id[tid_a].occupants) > 0 or tile_by_id[tid_a].tambour
+            ):
+                continue
             if used_tid is not None and tid_a == used_tid:
+                if with_tamb_a:
+                    continue
                 assert rem_fp_used_tid is not None
-                if rem_fp_used_tid < (2 if with_tamb_a else 1):
+                if rem_fp_used_tid < 1:
                     continue
             filtered.append(a)
 
@@ -1390,13 +1415,24 @@ def run_step3_constructions(
 # --- Étape 4.A — L'Engagement ---
 
 
+def _cheffe_eligible_targets(state: GameState) -> list[str]:
+    entame = state.config.cheffe_chantier_entame
+    return sorted(
+        t_id
+        for t_id, t_st in state.tiles.items()
+        if t_st.status == STATUS_A_CONSTRUIRE
+        and (not entame or len(t_st.occupants) >= 1)
+    )
+
+
 def _is_reve_4a2_ready(state: GameState, tid: str) -> bool:
     if not state.is_tile_power_active(tid):
         return False
     ts = state.tiles[tid]
     occ = len(ts.occupants) + (1 if ts.tambour else 0)
     if tid == "#22":
-        if occ < 1:
+        eff_occ22 = len(ts.occupants) if state.config.tambour_appel else occ
+        if eff_occ22 < 1:
             return False
         has_src = state.reserve_pieges >= 1 or state.total_pieges_en_foret() >= 1
         f0, f1 = state.config.tile_frontier_seats("#22")
@@ -1407,9 +1443,7 @@ def _is_reve_4a2_ready(state: GameState, tid: str) -> bool:
         )
         return has_src and has_dst
     if tid == "#23":
-        return occ == 2 and any(
-            t.status == STATUS_A_CONSTRUIRE for t in state.tiles.values()
-        )
+        return occ == 2 and bool(_cheffe_eligible_targets(state))
     if tid == "#24":
         return ts.tambour
     return False
@@ -1455,9 +1489,65 @@ def run_step4b_assaut(
         r_tid = state.reve_at(col)
         if r_tid is not None:
             ts = state.tiles[r_tid]
-            occ = len(ts.occupants) + (1 if ts.tambour else 0)
-            if occ >= 1:
-                if occ == 2:
+            places_prises = len(ts.occupants) + (1 if ts.tambour else 0)
+            peut_oublier = (
+                (len(ts.occupants) == 2)
+                if cfg.tambour_appel
+                else (places_prises == 2)
+            )
+            if places_prises >= 1:
+                if cfg.oubli_case_entiere:
+                    zone_max = max_col_oubli_reve(cfg)
+                    if peut_oublier and col <= zone_max:
+                        # 1) Nettoyage préalable sur `col` des jetons dont le rayon est déjà rasé
+                        for ms in cfg.universal_seats:
+                            ray_m = state.rayons[ms]
+                            for mt in MACHINE_TYPES:
+                                mach = ray_m.machine(mt)
+                                if mach.track_col == col and ray_m.est_rase:
+                                    mach.track_col = 0
+                                    mach.jeton_boite = True
+                                    state.inc_clause("jeton_rayon_rase_remis_sac")
+                                    if track_m:
+                                        state.metrics.m_fate_rayon_rase += 1
+                                    state.add_phys_op(3, 1)
+
+                        # 2) Oubli collectif : toutes les machines présentes sur `col` (toute la table)
+                        targets = [
+                            (ms, mt)
+                            for ms in cfg.universal_seats
+                            for mt in MACHINE_TYPES
+                            if state.machine_of(ms, mt).track_col == col
+                        ]
+                        if targets:
+                            entites_participent = se is not None and se in ts.occupants
+                            esprit_actif = r_tid == "#26" and not cfg.is_tile_neutralized("#26")
+                            for tm_s, tm_t in targets:
+                                t_mach = state.machine_of(tm_s, tm_t)
+                                t_mach.track_col = 0
+                                state.bag.append(machine_piece(t_mach.peuple, tm_t))
+                                if track_m:
+                                    state.metrics.m_fate_etouffe_reve += 1
+                                state.add_phys_op(3, 1)
+                                # Bonus Entités
+                                if (
+                                    entites_participent
+                                    and state.reserve_anneaux >= 1
+                                    and not t_mach.retiree
+                                ):
+                                    t_mach.anneaux += 1
+                                    state.reserve_anneaux -= 1
+                                    state.add_phys_op(3, 1)
+                                # #26 L'Esprit aux Pas Inversés
+                                if (
+                                    esprit_actif
+                                    and not t_mach.retiree
+                                    and reculer_machine(state, tm_s, tm_t)
+                                ):
+                                    state.add_phys_op(3, 1)
+                            if esprit_actif:
+                                state.record_tile_activation("#26")
+                elif peut_oublier:
                     # Nettoyage préalable sur col..6 des jetons dont le rayon est déjà rasé
                     for c in range(col, TRACK_LEN + 1):
                         for ms in cfg.universal_seats:
@@ -1516,8 +1606,8 @@ def run_step4b_assaut(
                                 state.add_phys_op(3, 1)
                             state.record_tile_activation("#26")
 
-                # Glissement systématique : `occ` fois (1 si 1 occupant, 2 si 2 occupants)
-                for _ in range(occ):
+                # Glissement systématique : `places_prises` fois (1 si 1 place prise, 2 si 2 places prises)
+                for _ in range(places_prises):
                     if ts.status == STATUS_ACTIF:
                         glisser_reve(state, r_tid)
                         state.add_phys_op(3, 1)
@@ -1607,7 +1697,11 @@ def run_step4b_assaut(
             bonus_guerriere = 0
             if state.is_tile_power_active_on_ray("#21", ms):
                 ts21 = state.tiles["#21"]
-                bonus_guerriere = len(ts21.occupants) + (1 if ts21.tambour else 0)
+                bonus_guerriere = (
+                    len(ts21.occupants)
+                    if cfg.tambour_appel
+                    else (len(ts21.occupants) + (1 if ts21.tambour else 0))
+                )
                 if bonus_guerriere > 0:
                     state.record_tile_activation("#21")
 
@@ -2979,7 +3073,16 @@ def _apply_stepper_choice_raw(
         state.tiles["#11"].occupants.remove(def_owner)
         if choice[0] == "ARA_REVE":
             dst_tid = str(choice[1])
-            state.tiles[dst_tid].occupants.append(def_owner)
+            dst_ts = state.tiles[dst_tid]
+            dst_ts.occupants.append(def_owner)
+            if (
+                state.config.tambour_appel
+                and dst_ts.tambour
+                and len(dst_ts.occupants) >= 2
+            ):
+                dst_ts.tambour = False
+                state.tambour_en_reserve = True
+                state.add_phys_op(3, 1)
             dst_loc: tuple[Any, ...] = ("TUILE", dst_tid)
         else:
             dst_r, dst_p = int(choice[1]), int(choice[2])
@@ -3528,11 +3631,7 @@ def _advance_stepper(
                 )
                 continue
             if tid == "#23":
-                to_build = sorted(
-                    t_id
-                    for t_id, t_st in state.tiles.items()
-                    if t_st.status == STATUS_A_CONSTRUIRE
-                )
+                to_build = _cheffe_eligible_targets(state)
                 if not to_build:
                     state.concertation_cursor = ConcertationCursor(
                         phase="4A2_HUM_LOOP", resolved_tiles=cur.resolved_tiles

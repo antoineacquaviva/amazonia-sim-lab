@@ -190,7 +190,13 @@ def test_fiche_patron_retourne_au_sac_a_chaque_menage() -> None:
 def test_fiche_reve_veille_sa_frontiere_et_glisse_par_occupant() -> None:
     reve = "#21"  # Humains -> Mammifères, neutralisé : seule la mécanique commune des Rêves joue
     st = GameState(
-        GameConfig(peuples=("M", "H", "O"), neutralized_tiles=frozenset({reve}))
+        GameConfig(
+            peuples=("M", "H", "O"),
+            neutralized_tiles=frozenset({reve}),
+            gardiens_vague1=False,
+            tambour_appel=False,
+            oubli_case_entiere=False,
+        )
     )
     ts = st.tiles[reve]
     ts.status = STATUS_ACTIF

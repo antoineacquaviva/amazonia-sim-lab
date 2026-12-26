@@ -9,6 +9,9 @@ from bots.agents import (
     HeuristicParameterizedAgent,
     _action_tie_key,
     _canonical_choice_key,
+    _d2ter_active_reve_score,
+    _d2ter_reve_die_cost,
+    _humains_engagement_reve_ready_2places,
     _tile_build_eff_turns,
     _visible_threat_for_ray,
     compute_wave2_confirm_assignments,
@@ -54,7 +57,7 @@ from engine.core import (
     run_step5b_menage_ou_decompte,
     wave1_tile_allowed,
 )
-from engine.regles import check_triomphe_outcome
+from engine.regles import check_triomphe_outcome, max_col_oubli_reve
 from engine.rng import (
     MACHINE_ABATTEUSE,
     PIECE_KIND_MACHINE,
@@ -483,9 +486,10 @@ class SearchReferenceAgent:
         seat: int,
         piece: BagPiece,
         dice: tuple[int, int],
+        *,
+        tent_subs: Sequence[tuple[int, Action]] = (),
     ) -> int:
         """Choix analytique direct du dé Oiseaux sans allouer PlayerObservation."""
-        _ = seat
         if dice[0] == dice[1]:
             return 0
         target_peuple = piece.peuple
@@ -506,10 +510,59 @@ class SearchReferenceAgent:
             parcelles = ray.parcelles
             tot_a = ray.total_arbres()
             patron_here = sim.patron_ray == t_seat
+            use_d2ter_die = cfg.oubli_case_entiere or cfg.tambour_appel
+            other_frontier_cols: list[tuple[int, int]] = []
+            if use_d2ter_die and not cfg.oubli_case_entiere:
+                parav_open = sim.paravents_ouverts or cfg.open_paravents_bound
+                tisseur = sim.tisseur_actif_debut_tour
+                for rs_o in cfg.universal_seats:
+                    r_o = sim.rayons[rs_o]
+                    if r_o.est_rase:
+                        continue
+                    for m_o, mt_o in (
+                        (r_o.abatteuse, MACHINE_ABATTEUSE),
+                        (r_o.bulldozer, "BULLDOZER"),
+                    ):
+                        if (
+                            not m_o.retiree
+                            and m_o.track_col > 0
+                            and (rs_o, mt_o) != (t_seat, piece.subtype)
+                        ):
+                            other_frontier_cols.append((rs_o, m_o.track_col))
+                for sd_s in cfg.universal_seats:
+                    sd_o = sim.seat_draws[sd_s]
+                    dp_o = sd_o.drawn_piece
+                    if dp_o is None or dp_o.kind != PIECE_KIND_MACHINE or not sd_o.dice:
+                        continue
+                    can_see = (
+                        sd_s == seat
+                        or parav_open
+                        or (
+                            tisseur
+                            and cfg.peuples[sd_s] in (PEUPLE_ENTITES, PEUPLE_INSECTES)
+                        )
+                    )
+                    if not can_see:
+                        continue
+                    ms_o = cfg.seat_of(dp_o.peuple or "")
+                    if ms_o is not None and (ms_o, dp_o.subtype) != (t_seat, piece.subtype):
+                        other_frontier_cols.append((ms_o, sd_o.dice[0]))
 
             def _die_cost(d: int) -> tuple[float, int]:
                 if mach.retiree or mach.anneaux >= 1:
                     return (0.0, -d)
+                if use_d2ter_die:
+                    ov_cost = _d2ter_reve_die_cost(
+                        d,
+                        cfg=cfg,
+                        t_seat=t_seat,
+                        tiles=[sim.tiles[tid_r] for tid_r in cfg.active_tiles],
+                        reserve_anneaux=sim.reserve_anneaux,
+                        tent_subs=tent_subs,
+                        other_frontier_cols=other_frontier_cols,
+                    )
+                    if ov_cost is not None:
+                        return (ov_cost, -d)
                 tac = sim.tactic_at(d)
                 pos = mach.pos
                 for _ in range(max(0, tac.avance)):
@@ -794,6 +847,29 @@ class SearchReferenceAgent:
         }
         max_distinct_v = len(veillee_p.hors_d_office(w1_vigil_seats | {seat} | avail_other_v))
         uncov_vis_v = sum(1 for sv, _rg, gp, _cr in ray_threats if sv > 0.0 and gp > 0)
+        cheffe_etat = 0
+        has_entame_board = False
+        if cfg.cheffe_chantier_entame and wave == 2:
+            active_tile_objs = [sim.tiles[t_c] for t_c in cfg.active_tiles]
+            cheffe_etat, _ = _humains_engagement_reve_ready_2places(
+                cfg, active_tile_objs, (), sim.hands, sim.tambour_en_reserve
+            )
+            has_entame_board = any(
+                t_c.status == STATUS_A_CONSTRUIRE and len(t_c.occupants) >= 1
+                for t_c in active_tile_objs
+            )
+        use_d2ter_r = cfg.oubli_case_entiere or cfg.tambour_appel
+        n_secret_r = 0
+        if use_d2ter_r:
+            for sd_s in cfg.universal_seats:
+                if sd_s == seat:
+                    continue
+                sd_chk = seat_draws[sd_s]
+                can_see = parav_open or (
+                    tisseur and peuples[sd_s] in (PEUPLE_ENTITES, PEUPLE_INSECTES)
+                )
+                if not can_see and sd_chk.drawn_piece is not None:
+                    n_secret_r += 1
         for tid in cfg.active_tiles:
             ts = sim.tiles[tid]
             td = CATALOG_30_TILES[tid]
@@ -811,41 +887,59 @@ class SearchReferenceAgent:
             sc_t = 8.0
             eff_turns = 1
             if st_t == STATUS_A_CONSTRUIRE:
-                eff_turns = _tile_build_eff_turns(
-                    sim.tour, sim.col_sombre, cfg.build_end_of_turn, td
-                )
-                if eff_turns <= 0:
-                    sc_t = -60.0
+                if (
+                    cfg.tambour_appel
+                    and fam == FAMILLE_REVE
+                    and len(ts.occupants) == 1
+                    and ts.tambour
+                ):
+                    sc_t = -30.0
                 else:
-                    life_f = min(1.0, float(eff_turns) / 5.0)
-                    hor_f_p = 0.6
-                    if is_neut:
-                        spec = 0.0
-                    elif td.is_voluntary_gardien:
-                        spec = 0.8 if sim.tour <= 5 else (0.3 if sim.tour == 6 else 0.0)
-                    elif fam == FAMILLE_REVE:
-                        spec = 0.65
+                    eff_turns = _tile_build_eff_turns(
+                        sim.tour, sim.col_sombre, cfg.build_end_of_turn, td
+                    )
+                    if eff_turns <= 0:
+                        sc_t = -60.0
                     else:
-                        spec = 0.5
-                    if len(ts.occupants) == 1:
-                        sc_t = (
-                            20.0
-                            + 30.0 * hor_f_p * (0.35 + 0.65 * life_f)
-                            + spec * 5.0
-                        )
-                        if wave == 2:
-                            sc_t += 6.0
-                    else:
-                        sc_t = (
-                            16.0
-                            + 20.0 * hor_f_p * (0.30 + 0.70 * life_f)
-                            + spec * 5.0
-                        )
-                        if wave == 2:
-                            if not cfg.wave2_confirm_pass or n_other_w2 == 0:
-                                sc_t -= 25.0
-                            elif cfg.build_wave2_only:
-                                sc_t += 4.5
+                        life_f = min(1.0, float(eff_turns) / 5.0)
+                        hor_f_p = 0.6
+                        if is_neut:
+                            spec = 0.0
+                        elif td.is_voluntary_gardien:
+                            spec = 0.8 if sim.tour <= 5 else (0.3 if sim.tour == 6 else 0.0)
+                        elif fam == FAMILLE_REVE:
+                            spec = 0.65
+                        else:
+                            spec = 0.5
+                        if len(ts.occupants) == 1:
+                            sc_t = (
+                                20.0
+                                + 30.0 * hor_f_p * (0.35 + 0.65 * life_f)
+                                + spec * 5.0
+                            )
+                            if wave == 2:
+                                sc_t += 6.0
+                        else:
+                            sc_t = (
+                                16.0
+                                + 20.0 * hor_f_p * (0.30 + 0.70 * life_f)
+                                + spec * 5.0
+                            )
+                            cheffe_open_ok = (
+                                cfg.cheffe_chantier_entame
+                                and wave == 2
+                                and cheffe_etat >= 1
+                                and len(ts.occupants) == 0
+                                and not ts.tambour
+                                and not has_entame_board
+                            )
+                            if wave == 2:
+                                if (not cfg.wave2_confirm_pass or n_other_w2 == 0) and not cheffe_open_ok:
+                                    sc_t -= 25.0
+                                elif cfg.build_wave2_only:
+                                    sc_t += 4.5
+                                if cheffe_open_ok:
+                                    sc_t += 22.0 if cheffe_etat == 2 else 12.0
             elif (
                 st_t == STATUS_EN_REPOUSSE
                 and fam in (FAMILLE_GARDIEN, FAMILLE_NID)
@@ -876,11 +970,151 @@ class SearchReferenceAgent:
                         elif peuple_s == td.voisin:
                             sc_t += 1.5
             elif fam == FAMILLE_REVE and st_t == STATUS_ACTIF:
-                occ_n = len(ts.occupants) + (1 if ts.tambour else 0)
-                span_f = float(max(0, 7 - ts.reve_col)) / 6.0 if ts.reve_col > 0 else 0.0
-                sc_t = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
-                if not is_neut:
-                    sc_t += 0.65 * 3.0
+                if use_d2ter_r:
+                    f0_r, f1_r = cfg.tile_frontier_seats(tid)
+                    zone_max_r = max_col_oubli_reve(cfg)
+                    in_zone_r = 1 <= ts.reve_col <= zone_max_r
+                    n_vis_r = 0
+                    exp_hid_r = 0.0
+                    if cfg.oubli_case_entiere:
+                        if in_zone_r:
+                            vis_t: set[tuple[int, str]] = set()
+                            for rs_v in cfg.universal_seats:
+                                r_v = sim.rayons[rs_v]
+                                if r_v.est_rase:
+                                    continue
+                                if (
+                                    not r_v.abatteuse.retiree
+                                    and r_v.abatteuse.anneaux == 0
+                                    and r_v.abatteuse.track_col == ts.reve_col
+                                ):
+                                    vis_t.add((rs_v, MACHINE_ABATTEUSE))
+                                if (
+                                    not r_v.bulldozer.retiree
+                                    and r_v.bulldozer.anneaux == 0
+                                    and r_v.bulldozer.track_col == ts.reve_col
+                                ):
+                                    vis_t.add((rs_v, "BULLDOZER"))
+                            for dp_v, col_v in visible_draws:
+                                if col_v != ts.reve_col:
+                                    continue
+                                ms_v = cfg.seat_of(dp_v.peuple or "")
+                                if ms_v is None or sim.rayons[ms_v].est_rase:
+                                    continue
+                                r_chk = sim.rayons[ms_v]
+                                m_chk = (
+                                    r_chk.abatteuse
+                                    if dp_v.subtype == MACHINE_ABATTEUSE
+                                    else r_chk.bulldozer
+                                )
+                                if not m_chk.retiree and m_chk.anneaux == 0:
+                                    vis_t.add((ms_v, dp_v.subtype or ""))
+                            n_vis_r = len(vis_t)
+                            if n_secret_r > 0:
+                                s_op_r = (
+                                    ts.occupants[0]
+                                    if (len(ts.occupants) == 1 and not ts.tambour)
+                                    else None
+                                )
+                                if (
+                                    s_op_r is not None
+                                    and s_op_r != seat
+                                    and not (
+                                        parav_open
+                                        or (
+                                            tisseur
+                                            and peuples[s_op_r]
+                                            in (PEUPLE_ENTITES, PEUPLE_INSECTES)
+                                        )
+                                    )
+                                    and seat_draws[s_op_r].drawn_piece is not None
+                                ):
+                                    sig_r = 0.85 * (
+                                        1.10 if sim.hands[s_op_r] < 1 else 0.75
+                                    )
+                                    exp_hid_r = (
+                                        float(max(0, n_secret_r - 1)) * 0.85
+                                    ) / 6.0 + sig_r
+                                else:
+                                    exp_hid_r = (float(n_secret_r) * 0.85) / 6.0
+                    else:
+                        f_mach = False
+                        if ts.reve_col > 0:
+                            for dp_v, col_v in visible_draws:
+                                ms_v = cfg.seat_of(dp_v.peuple or "")
+                                if ms_v in (f0_r, f1_r) and col_v >= ts.reve_col:
+                                    r_chk = sim.rayons[ms_v]
+                                    m_chk = (
+                                        r_chk.abatteuse
+                                        if dp_v.subtype == MACHINE_ABATTEUSE
+                                        else r_chk.bulldozer
+                                    )
+                                    if not r_chk.est_rase and not m_chk.retiree and m_chk.anneaux == 0:
+                                        f_mach = True
+                                        break
+                            if not f_mach:
+                                for ms_v in (f0_r, f1_r):
+                                    r_v = sim.rayons[ms_v]
+                                    if r_v.est_rase:
+                                        continue
+                                    if (
+                                        (
+                                            not r_v.abatteuse.retiree
+                                            and r_v.abatteuse.anneaux == 0
+                                            and r_v.abatteuse.track_col >= ts.reve_col
+                                        )
+                                        or (
+                                            not r_v.bulldozer.retiree
+                                            and r_v.bulldozer.anneaux == 0
+                                            and r_v.bulldozer.track_col >= ts.reve_col
+                                        )
+                                    ):
+                                        f_mach = True
+                                        break
+                        n_vis_r = 1 if f_mach else 0
+                        exp_hid_r = (
+                            (float(n_secret_r) / 6.0)
+                            * float(max(0, 7 - ts.reve_col))
+                            * (2.0 / float(n))
+                            if n_secret_r > 0 and ts.reve_col > 0
+                            else 0.0
+                        )
+                    f_threat_r = ray_threats[f0_r][0] > 0.0 or ray_threats[f1_r][0] > 0.0
+                    has_bt_r = any(
+                        sim.tiles[t_c].status == STATUS_A_CONSTRUIRE
+                        and (not cfg.cheffe_chantier_entame or len(sim.tiles[t_c].occupants) >= 1)
+                        for t_c in cfg.active_tiles
+                    )
+                    sc_t = _d2ter_active_reve_score(
+                        cfg=cfg,
+                        tid=tid,
+                        reve_col=ts.reve_col,
+                        occupants=ts.occupants,
+                        has_tamb=ts.tambour,
+                        is_neutralized=is_neut,
+                        with_tamb=False,
+                        ally_humains_with_tamb=False,
+                        observer_peuple=peuple_s,
+                        reserve_anneaux=sim.reserve_anneaux,
+                        n_vis_on_reve=n_vis_r,
+                        exp_hidden_on_reve=exp_hid_r,
+                        n_secret=n_secret_r,
+                        frontier_threat=f_threat_r,
+                        has_build_target=has_bt_r,
+                        probe_val=0.0 if is_neut else 0.65,
+                        etouffeur_bonus=0.0,
+                        tile_knowledge=1.0,
+                        sprint_mode=False,
+                        patron_ray_set=patron_ray is not None,
+                        col_sombre=sim.col_sombre,
+                        wave=wave,
+                    )
+                else:
+                    occ_n = len(ts.occupants) + (1 if ts.tambour else 0)
+                    span_f = float(max(0, 7 - ts.reve_col)) / 6.0 if ts.reve_col > 0 else 0.0
+                    sc_t = 18.0 + 8.0 * span_f + (18.0 if occ_n == 1 else 10.0)
+                    if not is_neut:
+                        sc_t += 0.65 * 3.0
             elif fam == FAMILLE_GARDIEN and st_t == STATUS_ACTIF:
                 sc_t = -15.0 if is_neut else (14.0 + 0.9 * 32.0)
 
@@ -898,7 +1132,7 @@ class SearchReferenceAgent:
                     best_act = cand_t
                     best_tk = tk
 
-            if can_tamb and fam == FAMILLE_REVE and fp == 2:
+            if can_tamb and fam == FAMILLE_REVE and fp == 2 and not ts.tambour:
                 if st_t == STATUS_A_CONSTRUIRE and eff_turns <= 0:
                     t_sc = -60.0
                 elif st_t == STATUS_A_CONSTRUIRE:
@@ -1002,7 +1236,15 @@ class SearchReferenceAgent:
                     and len(sd_o.dice) == 2
                 ):
                     o_i = self._fast_partner_oiseaux_die(
-                        sim, so, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
+                        sim,
+                        so,
+                        sd_o.drawn_piece,
+                        (sd_o.dice[0], sd_o.dice[1]),
+                        tent_subs=(
+                            tuple(w2_subs.items())
+                            if (cfg.oubli_case_entiere or cfg.tambour_appel)
+                            else ()
+                        ),
                     )
                     sd_o.kept_die = sd_o.dice[o_i]
                     sd_o.discarded_die = sd_o.dice[1 - o_i]
@@ -1252,6 +1494,7 @@ class SearchReferenceAgent:
 
         ray_threats = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
         ally_tent_tile_cnt: dict[str, int] = {}
+        ally_tamb_tiles: set[str] = set()
         confirm_assignments: dict[int, str | None] = {}
         if wave == 2 and obs.tentative_wave2:
             confirm_assignments = compute_wave2_confirm_assignments(
@@ -1261,6 +1504,8 @@ class SearchReferenceAgent:
                 if s_t != obs.observer_seat and t_act and t_act[0] == "TUILE":
                     tid_t = str(t_act[1])
                     ally_tent_tile_cnt[tid_t] = ally_tent_tile_cnt.get(tid_t, 0) + 1
+                    if obs.config.peuples[s_t] == PEUPLE_HUMAINS and bool(t_act[2]):
+                        ally_tamb_tiles.add(tid_t)
         scored: list[tuple[float, tuple[Any, ...], Action]] = []
         forest_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         build_cands: list[tuple[float, int, str, tuple[Any, ...], Action]] = []
@@ -1269,6 +1514,28 @@ class SearchReferenceAgent:
         vigil_cands: list[tuple[float, tuple[Any, ...], Action]] = []
 
         cfg = obs.config
+        cheffe_etat = 0
+        has_entame_board = False
+        if cfg.cheffe_chantier_entame and wave == 2:
+            cheffe_etat, _ = _humains_engagement_reve_ready_2places(
+                cfg, obs.tiles, obs.tentative_wave2, obs.hands, obs.tambour_en_reserve
+            )
+            has_entame_board = any(
+                t_c.status == STATUS_A_CONSTRUIRE and len(t_c.occupants) >= 1
+                for t_c in obs.tiles
+            )
+        use_d2ter_p = cfg.oubli_case_entiere or cfg.tambour_appel
+        n_secret_p = (
+            sum(
+                1
+                for sd_s in obs.seat_draws
+                if sd_s.seat != obs.observer_seat
+                and not sd_s.is_public
+                and sd_s.has_secret_draw
+            )
+            if use_d2ter_p
+            else 0
+        )
         veillee_o = lire_la_veillee(cfg, obs.tiles)
         quorum = veillee_o.joueurs_a_reunir()
         total_sanc = sum(
@@ -1327,6 +1594,16 @@ class SearchReferenceAgent:
                 to = tile_map[tid]
                 td = CATALOG_30_TILES[tid]
                 if to.status == STATUS_A_CONSTRUIRE:
+                    if (
+                        cfg.tambour_appel
+                        and td.famille == FAMILLE_REVE
+                        and (
+                            (len(to.occupants) == 1 and to.tambour)
+                            or (len(to.occupants) == 0 and tid in ally_tamb_tiles)
+                        )
+                    ):
+                        scored.append((-30.0, tk, act))
+                        continue
                     eff_turns = _tile_build_eff_turns(
                         obs.tour, obs.col_sombre, cfg.build_end_of_turn, td
                     )
@@ -1358,6 +1635,16 @@ class SearchReferenceAgent:
                             if (len(to.occupants) == 1 or is_tamb_combo)
                             else (14.0 + 6.0 * life_f)
                         )
+                        if (
+                            wave == 2
+                            and not obs.tentative_wave2
+                            and cfg.cheffe_chantier_entame
+                            and cheffe_etat >= 1
+                            and len(to.occupants) == 0
+                            and not to.tambour
+                            and not has_entame_board
+                        ):
+                            sc += 24.0 if cheffe_etat == 2 else 12.0
                     prox_rank = (
                         0
                         if td.gouverneur == obs.observer_peuple
@@ -1405,12 +1692,164 @@ class SearchReferenceAgent:
                         vigil_cands.append(entry)
                     scored.append(entry)
                 elif td.famille == FAMILLE_REVE and to.status == STATUS_ACTIF:
-                    occ = len(to.occupants) + (1 if to.tambour else 0)
-                    span_f = float(max(0, 7 - to.reve_col)) / 6.0 if to.reve_col > 0 else 0.0
-                    sc = 26.0 + 6.0 * span_f + (12.0 if occ == 1 else 6.0) + (8.0 if wt else 0.0)
-                    entry = (sc, tk, act)
-                    active_reve_cands.append(entry)
-                    scored.append(entry)
+                    if use_d2ter_p:
+                        f0_p, f1_p = cfg.tile_frontier_seats(tid)
+                        zone_max_p = max_col_oubli_reve(cfg)
+                        in_zone_p = 1 <= to.reve_col <= zone_max_p
+                        n_vis_p = 0
+                        exp_hid_p = 0.0
+                        if cfg.oubli_case_entiere:
+                            if in_zone_p:
+                                vis_tp: set[tuple[int, str]] = set()
+                                for r_obs in obs.rayons:
+                                    if r_obs.est_rase:
+                                        continue
+                                    if (
+                                        not r_obs.abatteuse.retiree
+                                        and r_obs.abatteuse.anneaux == 0
+                                        and r_obs.abatteuse.track_col == to.reve_col
+                                    ):
+                                        vis_tp.add((r_obs.seat, MACHINE_ABATTEUSE))
+                                    if (
+                                        not r_obs.bulldozer.retiree
+                                        and r_obs.bulldozer.anneaux == 0
+                                        and r_obs.bulldozer.track_col == to.reve_col
+                                    ):
+                                        vis_tp.add((r_obs.seat, "BULLDOZER"))
+                                for sd_obs in obs.seat_draws:
+                                    dp_obs = sd_obs.revealed_piece
+                                    if (
+                                        dp_obs is None
+                                        or dp_obs.kind != PIECE_KIND_MACHINE
+                                        or not sd_obs.dice
+                                        or sd_obs.dice[0] != to.reve_col
+                                    ):
+                                        continue
+                                    ms_obs = cfg.seat_of(dp_obs.peuple or "")
+                                    if ms_obs is None or obs.rayons[ms_obs].est_rase:
+                                        continue
+                                    r_chk = obs.rayons[ms_obs]
+                                    m_chk = (
+                                        r_chk.abatteuse
+                                        if dp_obs.subtype == MACHINE_ABATTEUSE
+                                        else r_chk.bulldozer
+                                    )
+                                    if not m_chk.retiree and m_chk.anneaux == 0:
+                                        vis_tp.add((ms_obs, dp_obs.subtype or ""))
+                                n_vis_p = len(vis_tp)
+                                if n_secret_p > 0:
+                                    s_op_p = (
+                                        to.occupants[0]
+                                        if (len(to.occupants) == 1 and not to.tambour)
+                                        else None
+                                    )
+                                    if (
+                                        s_op_p is not None
+                                        and s_op_p != obs.observer_seat
+                                        and not obs.seat_draws[s_op_p].is_public
+                                        and obs.seat_draws[s_op_p].has_secret_draw
+                                    ):
+                                        sig_p = 0.85 * (
+                                            1.10 if obs.hands[s_op_p] < 1 else 0.75
+                                        )
+                                        exp_hid_p = (
+                                            float(max(0, n_secret_p - 1)) * 0.85
+                                        ) / 6.0 + sig_p
+                                    else:
+                                        exp_hid_p = (float(n_secret_p) * 0.85) / 6.0
+                        else:
+                            f_mach_p = False
+                            if to.reve_col > 0:
+                                for sd_obs in obs.seat_draws:
+                                    dp_obs = sd_obs.revealed_piece
+                                    if (
+                                        dp_obs is None
+                                        or dp_obs.kind != PIECE_KIND_MACHINE
+                                        or not sd_obs.dice
+                                    ):
+                                        continue
+                                    ms_obs = cfg.seat_of(dp_obs.peuple or "")
+                                    if ms_obs in (f0_p, f1_p) and sd_obs.dice[0] >= to.reve_col:
+                                        r_chk = obs.rayons[ms_obs]
+                                        m_chk = (
+                                            r_chk.abatteuse
+                                            if dp_obs.subtype == MACHINE_ABATTEUSE
+                                            else r_chk.bulldozer
+                                        )
+                                        if not r_chk.est_rase and not m_chk.retiree and m_chk.anneaux == 0:
+                                            f_mach_p = True
+                                            break
+                                if not f_mach_p:
+                                    for ms_obs in (f0_p, f1_p):
+                                        r_obs = obs.rayons[ms_obs]
+                                        if r_obs.est_rase:
+                                            continue
+                                        if (
+                                            (
+                                                not r_obs.abatteuse.retiree
+                                                and r_obs.abatteuse.anneaux == 0
+                                                and r_obs.abatteuse.track_col >= to.reve_col
+                                            )
+                                            or (
+                                                not r_obs.bulldozer.retiree
+                                                and r_obs.bulldozer.anneaux == 0
+                                                and r_obs.bulldozer.track_col >= to.reve_col
+                                            )
+                                        ):
+                                            f_mach_p = True
+                                            break
+                            n_vis_p = 1 if f_mach_p else 0
+                            exp_hid_p = (
+                                (float(n_secret_p) / 6.0)
+                                * float(max(0, 7 - to.reve_col))
+                                * (2.0 / float(cfg.n_players))
+                                if n_secret_p > 0 and to.reve_col > 0
+                                else 0.0
+                            )
+                        f_threat_p = ray_threats[f0_p][0] > 0.0 or ray_threats[f1_p][0] > 0.0
+                        has_bt_p = any(
+                            t_c.status == STATUS_A_CONSTRUIRE
+                            and (not cfg.cheffe_chantier_entame or len(t_c.occupants) >= 1)
+                            for t_c in obs.tiles
+                        )
+                        sc = _d2ter_active_reve_score(
+                            cfg=cfg,
+                            tid=tid,
+                            reve_col=to.reve_col,
+                            occupants=to.occupants,
+                            has_tamb=to.tambour,
+                            is_neutralized=to.is_neutralized,
+                            with_tamb=wt,
+                            ally_humains_with_tamb=(tid in ally_tamb_tiles),
+                            observer_peuple=obs.observer_peuple,
+                            reserve_anneaux=obs.reserve_anneaux,
+                            n_vis_on_reve=n_vis_p,
+                            exp_hidden_on_reve=exp_hid_p,
+                            n_secret=n_secret_p,
+                            frontier_threat=f_threat_p,
+                            has_build_target=has_bt_p,
+                            probe_val=0.0 if to.is_neutralized else 0.65,
+                            etouffeur_bonus=0.0,
+                            tile_knowledge=1.0,
+                            sprint_mode=(self.objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE),
+                            patron_ray_set=obs.patron_ray is not None,
+                            col_sombre=obs.col_sombre,
+                            wave=wave,
+                            for_preselect=True,
+                        )
+                        if wt and sc > -20.0:
+                            sc += 8.0
+                        entry = (sc, tk, act)
+                        if sc > -20.0:
+                            active_reve_cands.append(entry)
+                        scored.append(entry)
+                    else:
+                        occ = len(to.occupants) + (1 if to.tambour else 0)
+                        span_f = float(max(0, 7 - to.reve_col)) / 6.0 if to.reve_col > 0 else 0.0
+                        sc = 26.0 + 6.0 * span_f + (12.0 if occ == 1 else 6.0) + (8.0 if wt else 0.0)
+                        entry = (sc, tk, act)
+                        active_reve_cands.append(entry)
+                        scored.append(entry)
                 elif td.famille == FAMILLE_GARDIEN and to.status == STATUS_ACTIF:
                     sc = -5.0 if to.is_neutralized else 24.0
                     entry = (sc, tk, act)
@@ -1613,6 +2052,28 @@ class SearchReferenceAgent:
             return False
 
         paired_seats: set[int] = set()
+        if cfg.cheffe_chantier_entame:
+            active_tile_objs = [sim.tiles[t_c] for t_c in cfg.active_tiles]
+            cheffe_etat, cheffe_ready_ids = _humains_engagement_reve_ready_2places(
+                cfg,
+                active_tile_objs,
+                list(subs.items()),
+                sim.hands,
+                sim.tambour_en_reserve,
+            )
+            if cheffe_etat == 2 and not any(
+                t_c.status == STATUS_A_CONSTRUIRE and len(t_c.occupants) >= 1
+                for t_c in active_tile_objs
+            ):
+                for s_t, t_act in subs.items():
+                    if (
+                        t_act
+                        and t_act[0] == "TUILE"
+                        and str(t_act[1]) in cheffe_ready_ids
+                    ):
+                        paired_seats.add(s_t)
+                if solo_tids:
+                    paired_seats.add(solo_map[solo_tids[0]])
         for tid_s in solo_tids:
             s_open = solo_map[tid_s]
             # Sans la convention d'appariement, personne n'est désigné pour rejoindre un ouvreur seul
@@ -1700,7 +2161,15 @@ class SearchReferenceAgent:
                         and len(sd_o.dice) == 2
                     ):
                         oiseaux_idx = self._fast_partner_oiseaux_die(
-                            sim, so, sd_o.drawn_piece, (sd_o.dice[0], sd_o.dice[1])
+                            sim,
+                            so,
+                            sd_o.drawn_piece,
+                            (sd_o.dice[0], sd_o.dice[1]),
+                            tent_subs=(
+                                tuple(subs.items())
+                                if (cfg.oubli_case_entiere or cfg.tambour_appel)
+                                else ()
+                            ),
                         )
 
         if wave == 1 and extra_sub is None and lent_info is not None:
@@ -1780,6 +2249,11 @@ class SearchReferenceAgent:
                             so,
                             sd_o.drawn_piece,
                             (sd_o.dice[0], sd_o.dice[1]),
+                            tent_subs=(
+                                tuple(w2_subs.items())
+                                if (cfg.oubli_case_entiere or cfg.tambour_appel)
+                                else ()
+                            ),
                         )
                         sd_o.kept_die = sd_o.dice[o_idx_w2]
                         sd_o.discarded_die = sd_o.dice[1 - o_idx_w2]
@@ -1877,6 +2351,11 @@ class SearchReferenceAgent:
                     so,
                     sd_o.drawn_piece,
                     (sd_o.dice[0], sd_o.dice[1]),
+                    tent_subs=(
+                        tuple(base_subs.items())
+                        if (cfg.oubli_case_entiere or cfg.tambour_appel)
+                        else ()
+                    ),
                 )
             world_prep.append((w, alpha / tot_alpha, base_subs, o_idx, {}))
 
@@ -2016,4 +2495,8 @@ class SearchReferenceAgent:
                 sim.wave = 0
                 _reveal_and_apply_toucan(sim)
                 scores[idx] += (alpha / tot_alpha) * self._fast_rollout_concertation_and_5a(sim)
+        if (
+            obs.config.oubli_case_entiere or obs.config.tambour_appel
+        ) and abs(scores[0] - scores[1]) <= 1e-9:
+            return self._partner.choose_oiseaux_die(obs, piece, dice)
         return 0 if scores[0] >= scores[1] else 1

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from engine.assises import PEUPLE_MAMMIFERES
+from engine.assises import PEUPLE_MAMMIFERES, PEUPLES_ONIRIQUES
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.state import (
     OUTCOME_DECOMPTE_FINAL,
@@ -14,6 +14,7 @@ from engine.state import (
     OUTCOME_TRIOMPHE_SOMMEIL,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    TRACK_LEN,
     GameConfig,
     GameResult,
     GameState,
@@ -80,6 +81,18 @@ def marge_acquise_de_l_eveil(config: GameConfig, tuiles: Iterable[Any]) -> int |
         if t.status == STATUS_EN_REPOUSSE
         and CATALOG_30_TILES[t.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
     )
+
+
+def max_col_oubli_reve(config: GameConfig) -> int:
+    """Plus haute case (1..6) où un Rêve Actif peut déclencher l'Oubli."""
+    if not config.oubli_case_entiere:
+        return TRACK_LEN
+    if config.oubli_zone_fixe is not None:
+        return config.oubli_zone_fixe
+    if config.oubli_zone_modulee:
+        nb_oniriques = sum(1 for p in config.peuples if p in PEUPLES_ONIRIQUES)
+        return 5 if nb_oniriques <= 1 else 4
+    return 5
 
 
 def check_triomphe_outcome(state: GameState) -> str | None:

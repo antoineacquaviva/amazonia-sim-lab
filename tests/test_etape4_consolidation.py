@@ -317,7 +317,15 @@ def test_dossier_2b_vague2_confirmation_unique_et_anti_oscillation() -> None:
 
 def test_dossiers_3_reves_triomphe_chamane_et_envol() -> None:
     # 1) Rêve à 2 occupants : ignore machine hors frontière en col, Étouffe machine de sa frontière sur col..6, glisse de 2
-    st_r2 = GameState(GameConfig(peuples=("M", "H", "O"), difficulty="NORMAL"))
+    st_r2 = GameState(
+        GameConfig(
+            peuples=("M", "H", "O"),
+            difficulty="NORMAL",
+            gardiens_vague1=False,
+            tambour_appel=False,
+            oubli_case_entiere=False,
+        )
+    )
     # #21 est sur frontière (M=0, H=1) ; O=2 est hors frontière
     st_r2.tiles["#21"].status = STATUS_ACTIF
     st_r2.tiles["#21"].reve_col = 4
