@@ -1,0 +1,16 @@
+Tir : labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 192 --budget-s 3000 --question 'Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet epure'
+Question : Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet epure
+Apport de chaque Peuple : 192 blocs (une table, un tirage, toutes les équipes mixtes B4_EXPERT / B1_DEBUTANT)
+Jeu : atele_coeur=true, caiman_recul=true, guepier_sur_place=true, ibijau_double_glisse=true, insectes_depart_2=true, permutation_16_19=true, toucan_frein=true
+Équipe toute forte : 63.8 % de forêt ; toute neutre : 40.3 % ; gain à partager : +11.63 [+10.55 ; +12.71] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +6.17 [+5.47 ; +6.87] | 2.22 | +3.39 [+2.83 ; +3.96] | +3.11 [+2.20 ; +4.02] | 5.51
+Reptiles | +3.76 [+3.32 ; +4.19] | 1.47 | +1.20 [+0.84 ; +1.57] | -0.24 [-0.80 ; +0.31] | 7.55
+Entites | +1.89 [+1.50 ; +2.29] | 0.7 | -0.82 [-1.17 ; -0.47] | +0.84 [+0.31 ; +1.37] | 6.85
+Insectes | +1.58 [+1.20 ; +1.96] | 0.64 | -0.88 [-1.19 ; -0.56] | -1.62 [-2.74 ; -0.51] | 5.47
+Mammiferes | +1.10 [+0.75 ; +1.45] | 0.43 | -1.45 [-1.76 ; -1.13] | -0.20 [-0.87 ; +0.46] | 7.38
+Oiseaux | +0.99 [+0.63 ; +1.34] | 0.4 | -1.47 [-1.78 ; -1.15] | -0.06 [-0.66 ; +0.54] | 4.76
+Bien jouer à deux, moins la somme des deux : entre voisins +0.27 [+0.07 ; +0.48] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins +0.16 [-0.05 ; +0.37], entre éloignés +0.05 [-0.15 ; +0.25] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit aedd5e5, PyPy 3.11.17, 6624 parties, 302.6 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas l'apport dépend des deux bots comparés : rejoue avec `--neutre B2_FAMILIAL` et `--neutre B0_UNIFORME`, et ne garde que ce qui tient dans les trois cas · Rejeu : labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 192 --budget-s 3000 --question 'Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet epure' --workers 4 (commit aedd5e5)
+Machine : PyPy 3.11.17, 4 cœurs, 303 s, code 0
