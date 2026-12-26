@@ -1,0 +1,18 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "toucan_frein=true",
+    "--avec-tuiles",
+    "5",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables"
+  ]
+}
