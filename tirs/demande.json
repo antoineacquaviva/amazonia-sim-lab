@@ -1,0 +1,30 @@
+{
+  "commande": [
+    "comparer",
+    "--reference",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "--variante",
+    "caiman_recul=true",
+    "atele_coeur=true",
+    "toucan_frein=true",
+    "permutation_16_19=true",
+    "guepier_sur_place=true",
+    "ibijau_double_glisse=true",
+    "--sans-tuiles",
+    "21,22,23,24,25",
+    "--bots",
+    "B4_EXPERT,B3_ATTENTIF",
+    "--max-paires",
+    "768",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains"
+  ]
+}
