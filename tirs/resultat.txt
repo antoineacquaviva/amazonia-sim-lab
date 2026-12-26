@@ -1,0 +1,12 @@
+Tir : labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --sans-tuiles 21,22,23,24,25 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question 'Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains'
+Question : Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains
+Référence : {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true}
+Variante  : {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : sans #21, #22, #23, #24, #25 (37 tables)
+- B4_EXPERT / fin anticipée avec bonus : -0.12 arbre(s), IC95 [-0.29 ; +0.04], réf. 24.68 | fins anticipées 9.38 % (-1.0) | 96 paires, 18.8 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 8.33 -> 7.29 %, Sommeil 1.04 -> 1.04 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -0.58 arbre(s), IC95 [-0.79 ; -0.37], réf. 25.86 | fins anticipées 0.26 % (+0.3) | 384 paires, 15.6 s | NEGLIGEABLE (PRECISION_ATTEINTE) | Éveil 0.26 -> 0.52 %, Sommeil 0.0 -> 0.0 %, les deux 0.0 -> 0.0 %
+Robustesse : ROBUSTE (2 cellule(s), heuristique, recherche)
+Traçabilité : commit 19499ae, PyPy 3.11.17, 960 parties, 34.4 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --sans-tuiles 21,22,23,24,25 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question 'Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains' --workers 4 (commit 19499ae)
+Machine : PyPy 3.11.17, 4 cœurs, 34 s, code 0
