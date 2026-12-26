@@ -1,0 +1,13 @@
+{
+  "commande": [
+    "banc-d3b",
+    "--presets",
+    "socle,recul_seul,noyau,noyau_recul",
+    "--paires",
+    "1024",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Banc D3B socle vs recul seul vs noyau remparts (epure et avec recul)"
+  ]
+}
