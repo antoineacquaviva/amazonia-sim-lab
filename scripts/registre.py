@@ -4,6 +4,7 @@
     registre.py importer-tirs            verse les tirs passés (branches tir/*) qui n'y sont pas encore
     registre.py importer FICHIER --nom campagne-full-2026-12-24
     registre.py sommaire                 réécrit SOMMAIRE.md
+    registre.py sommaire --vers FICHIER  écrit le sommaire dans un fichier, sans toucher au registre
     registre.py empreintes [INSTRUMENT]  les trois empreintes de l'arbre de travail
 
 La branche `registre` ne contient que des fichiers ajoutés, jamais réécrits :
@@ -165,6 +166,17 @@ def reference_locale(depot: Path = ROOT) -> reg.Reference:
 
 
 # ------------------------------------------------------------------ lecture du registre
+
+
+def ecrire_sommaire(fichier: Path, depot: Path = ROOT) -> int:
+    """Écrit le sommaire dans un fichier, état calculé sur l'arbre de travail. Ne touche pas au registre.
+
+    Sert au contexte donné aux IA qui ne peuvent pas lancer `consulter`. Retourne le nombre de mesures.
+    """
+    fiches = lire_registre(depot)
+    texte = reg.rendre_sommaire(fiches, reference_locale(depot), date=time.strftime("%Y-%m-%d", time.gmtime()))
+    fichier.write_text(texte, encoding="utf-8", newline="\n")
+    return len(fiches)
 
 
 def lire_registre(depot: Path = ROOT, *, rafraichir: bool = True, ref: str | None = None) -> list[dict[str, Any]]:
@@ -492,6 +504,12 @@ def main(argv: list[str] | None = None) -> int:
     p_imp.add_argument("--commande", default=None, help="Commande qui a produit le fichier, si on la connaît.")
     subs.add_parser("sommaire", help="Recalcule SOMMAIRE.md sur la branche du registre.")
     subs.add_parser("refaire", help="Reconstruit fiches/ et SOMMAIRE.md depuis les fichiers complets de resultats/.")
+    subs.choices["sommaire"].add_argument(
+        "--vers",
+        type=Path,
+        default=None,
+        help="Écrit le sommaire dans ce fichier, état calculé sur l'arbre de travail, sans toucher au registre.",
+    )
     p_emp = subs.add_parser("empreintes", help="Les trois empreintes de l'arbre de travail.")
     p_emp.add_argument("instrument", nargs="?", default="comparer", choices=sorted(reg.INSTRUMENTS))
     for p in (p_tir, p_imp, subs.choices["importer-tirs"], subs.choices["sommaire"], subs.choices["refaire"]):
@@ -505,6 +523,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "importer":
             commande = shlex.split(args.commande) if args.commande else None
             return importer_fichier(args.fichier, args.nom, date=args.date, commande=commande, pousser=not args.sans_pousser)
+        if args.action == "sommaire" and args.vers is not None:
+            print(f"Sommaire écrit dans {args.vers} : {ecrire_sommaire(args.vers)} mesure(s).")
+            return 0
         if args.action == "sommaire":
             deposer({}, "registre: sommaire recalculé", pousser=not args.sans_pousser)
             print("Registre : sommaire recalculé.")

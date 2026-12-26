@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  # Chaque nuit aussi : les mesures arrivent au registre sans toucher à main
+  schedule:
+    - cron: "47 3 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -35,7 +38,7 @@ jobs:
           mapfile -t FILES < ai-context-files.txt
           TIMESTAMP_UTC="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
           NOTES="Automated AI context snapshot for \`${GITHUB_REPOSITORY}\` (branch \`${GITHUB_REF_NAME}\`, commit \`${GITHUB_SHA}\`, generated at \`${TIMESTAMP_UTC}\`)."
-          NOTES="${NOTES}"$'\n\n'"Parts (each < 1.2 MB / < 300k tokens; start with repo-context.txt):"
+          NOTES="${NOTES}"$'\n\n'"Parts (each < 1.2 MB / < 300k tokens; start with repo-context.txt; part 5 is the registry of measures):"
           for f in "${FILES[@]}"; do NOTES="${NOTES}"$'\n'"- ${f}"; done
           if ! gh release view ai-context >/dev/null 2>&1; then
             gh release create ai-context "${FILES[@]}" \
