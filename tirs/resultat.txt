@@ -1,0 +1,12 @@
+Tir : labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --avec-tuiles 24 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question 'Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4)'
+Question : Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4)
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : avec #24 (64 tables)
+- B4_EXPERT / fin anticipée avec bonus : -1.72 arbre(s), IC95 [-2.14 ; -1.31], réf. 34.43 | fins anticipées 49.61 % (-6.4) | 768 paires, 198.1 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 3.12 -> 1.43 %, Sommeil 46.09 -> 41.8 %, les deux 0.39 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -1.97 arbre(s), IC95 [-2.33 ; -1.61], réf. 33.93 | fins anticipées 38.02 % (-10.7) | 768 paires, 46.3 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 0.13 -> 0.13 %, Sommeil 37.89 -> 27.21 %, les deux 0.0 -> 0.0 %
+Robustesse : ROBUSTE (2 cellule(s), heuristique, recherche)
+Traçabilité : commit 51a9d72, PyPy 3.11.17, 3072 parties, 244.5 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --avec-tuiles 24 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question 'Dossier 2ter sur les 64 tables ou Humains et Entites sont voisins (zone 1..4)' --workers 4 (commit 51a9d72)
+Machine : PyPy 3.11.17, 4 cœurs, 245 s, code 0
