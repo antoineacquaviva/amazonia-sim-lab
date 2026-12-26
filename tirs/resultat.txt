@@ -1,0 +1,16 @@
+Tir : labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu parade_super_recul=true caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 192 --budget-s 3000 --question 'Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet + Recul Parade'
+Question : Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet + Recul Parade
+Apport de chaque Peuple : 192 blocs (une table, un tirage, toutes les équipes mixtes B4_EXPERT / B1_DEBUTANT)
+Jeu : atele_coeur=true, caiman_recul=true, guepier_sur_place=true, ibijau_double_glisse=true, insectes_depart_2=true, parade_super_recul=true, permutation_16_19=true, toucan_frein=true
+Équipe toute forte : 65.2 % de forêt ; toute neutre : 41.1 % ; gain à partager : +12.00 [+10.86 ; +13.14] arbres par table
+Peuple | apport de son jeu, en arbres [IC95] | poids (1 = part équitable) | écart à la part équitable | pouvoirs de ses tuiles | arbres debout sur son rayon (sur 11)
+Humains | +6.15 [+5.47 ; +6.84] | 2.16 | +3.30 [+2.76 ; +3.84] | +3.49 [+2.58 ; +4.39] | 5.64
+Reptiles | +3.84 [+3.41 ; +4.27] | 1.45 | +1.19 [+0.84 ; +1.54] | -0.31 [-0.90 ; +0.28] | 7.59
+Entites | +1.85 [+1.44 ; +2.26] | 0.66 | -0.94 [-1.29 ; -0.58] | +0.83 [+0.29 ; +1.36] | 6.92
+Insectes | +1.83 [+1.45 ; +2.20] | 0.72 | -0.70 [-1.03 ; -0.38] | -1.41 [-2.48 ; -0.34] | 5.62
+Oiseaux | +1.16 [+0.81 ; +1.52] | 0.45 | -1.41 [-1.71 ; -1.10] | -0.03 [-0.63 ; +0.58] | 4.98
+Mammiferes | +1.15 [+0.79 ; +1.52] | 0.44 | -1.46 [-1.77 ; -1.14] | +0.09 [-0.55 ; +0.74] | 7.65
+Bien jouer à deux, moins la somme des deux : entre voisins +0.35 [+0.14 ; +0.56] arbre(s) ; sur les tables de 4 à 6 joueurs, seules à avoir des joueurs éloignés : entre voisins +0.29 [+0.07 ; +0.51], entre éloignés +0.18 [-0.03 ; +0.40] (positif : les deux se renforcent ; négatif : l'un compense l'autre)
+Traçabilité : commit c07ea8d, PyPy 3.11.17, 6624 parties, 389.0 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas l'apport dépend des deux bots comparés : rejoue avec `--neutre B2_FAMILIAL` et `--neutre B0_UNIFORME`, et ne garde que ce qui tient dans les trois cas · Rejeu : labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu parade_super_recul=true caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 192 --budget-s 3000 --question 'Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet + Recul Parade' --workers 4 (commit c07ea8d)
+Machine : PyPy 3.11.17, 4 cœurs, 389 s, code 0
