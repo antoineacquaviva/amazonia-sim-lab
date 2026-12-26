@@ -125,9 +125,12 @@ def _fiches(resultat: dict[str, Any], source: str = "tir-essai", **empreintes: A
 
 
 class _Reference(reg.Reference):
-    def __init__(self, jeu: str = "j", bots: str = "b", outil: str = "o") -> None:
+    def __init__(
+        self, jeu: str = "j", bots: str = "b", outil: str = "o", equivalences: dict[str, tuple[str, str]] | None = None
+    ) -> None:
         self.nom = "essai"
         self.jeu, self.bots, self._o = jeu, bots, outil
+        self.equivalences = equivalences or {}
 
     def outil(self, instrument: str) -> str | None:
         return self._o
@@ -344,6 +347,78 @@ def test_un_bot_retouche_fait_passer_la_mesure_a_rejouer(depots: tuple[Path, Pat
     assert reg.etat(fiche, depot_registre.reference_locale(second)) == "à rejouer"
     _ecrire(second, {"tests/temoins_rc5.json": json.dumps({"moteur": {"a": "9 D7 w"}, "bots": {}}) + "\n"})
     assert reg.etat(fiche, depot_registre.reference_locale(second)) == "historique"
+
+
+def test_une_equivalence_declaree_garde_la_mesure_a_jour_et_le_dit() -> None:
+    """Une retouche de l'outil sans effet sur les mesures se déclare : on ne rejoue pas tout pour un compteur."""
+    (fiche,) = _fiches(_comparaison(), outil="vieux")
+    assert reg.etat(fiche, _Reference()) == "à rejouer"
+    suites = {"vieux": ("milieu", "2026-12-25"), "milieu": ("o", "2026-12-26")}
+    declaree = _Reference(equivalences=suites)
+    assert reg.etat(fiche, declaree) == "à jour"
+    assert reg.ligne_de_fiche(fiche, declaree).startswith("[à jour, par équivalence déclarée le 26 déc. 2026] ")
+    assert "par équivalence déclarée le 26 déc. 2026" in reg.rendre_fiche(fiche, declaree)
+    assert "par équivalence déclarée" in reg.rendre_sommaire([fiche], declaree, date="2026-12-26")
+    # Une mesure faite avec l'outil d'aujourd'hui n'a pas besoin de la mention
+    (neuve,) = _fiches(_comparaison())
+    assert reg.ligne_de_fiche(neuve, declaree).startswith("[à jour] ")
+    # L'équivalence ne couvre que l'outil : des bots retouchés demandent toujours un rejeu
+    assert reg.etat_en_clair(fiche, _Reference(bots="autres", equivalences=suites)) == "à rejouer : bots modifiés"
+    # Une chaîne qui ne mène pas à l'outil d'aujourd'hui, ou qui tourne en rond, ne vaut rien
+    assert reg.etat(fiche, _Reference(equivalences={"vieux": ("ailleurs", "2026-12-25")})) == "à rejouer"
+    boucle = {"vieux": ("milieu", "2026-12-25"), "milieu": ("vieux", "2026-12-26")}
+    assert reg.etat_en_clair(fiche, _Reference(equivalences=boucle)) == "à rejouer : outil modifié"
+
+
+def test_declarer_une_equivalence_demande_une_preuve_et_refuse_si_le_jeu_ou_les_bots_changent(
+    depots: tuple[Path, Path],
+) -> None:
+    premier, second = depots
+    depot_registre.deposer(_source(premier, "tir-a"), "registre: tir-a", depot=premier)
+    (fiche,) = depot_registre.lire_registre(second)
+
+    def commit(fichiers: dict[str, str], message: str) -> str:
+        _ecrire(second, fichiers)
+        _git("add", "-A", cwd=second)
+        _git("commit", "--quiet", "-m", message, cwd=second)
+        return _git("rev-parse", "HEAD", cwd=second)
+
+    for cle, valeur in (("user.name", "essai"), ("user.email", "essai@exemple.invalid")):
+        _git("config", cle, valeur, cwd=second)
+    depart = _git("rev-parse", "HEAD", cwd=second)
+    compteur = commit({"engine/core.py": "REGLE = 1\nCOMPTEUR = 0\n"}, "un compteur")
+    assert reg.etat_en_clair(fiche, depot_registre.reference_locale(second)) == "à rejouer : outil modifié"
+
+    with pytest.raises(ValueError, match="raison et sa preuve"):
+        depot_registre.declarer_equivalence(depart, compteur, "un compteur", " ", second)
+    with pytest.raises(ValueError, match="rien à déclarer"):
+        depot_registre.declarer_equivalence(compteur, compteur, "rien", "rien", second)
+    assert depot_registre.declarer_equivalence(depart, compteur, "un compteur", "rejoué à l'identique", second, date="2026-12-26") >= 1
+    declaration = json.loads((second / reg.EQUIVALENCES).read_text(encoding="utf-8"))["equivalences"][0]
+    assert declaration["raison"] == "un compteur" and declaration["preuve"] == "rejoué à l'identique"
+    apres = depot_registre.reference_locale(second)
+    assert reg.etat_en_clair(fiche, apres) == "à jour, par équivalence déclarée le 26 déc. 2026"
+
+    # Une vraie retouche de l'outil après la déclaration : de nouveau à rejouer
+    regle = commit({"engine/core.py": "REGLE = 2\nCOMPTEUR = 0\n"}, "une règle")
+    assert reg.etat(fiche, depot_registre.reference_locale(second)) == "à rejouer"
+    # Les bots ou le jeu ont changé entre les deux commits : refus, il faut rejouer
+    bots = commit({"bots/agents.py": "POIDS = 3\n"}, "un bot")
+    with pytest.raises(ValueError, match="bots diffèrent"):
+        depot_registre.declarer_equivalence(regle, bots, "x", "y", second)
+    jeu = commit({"tests/temoins_rc5.json": json.dumps({"moteur": {"a": "9 D7 w"}, "bots": {}}) + "\n"}, "un jeu")
+    with pytest.raises(ValueError, match="jeu diffère"):
+        depot_registre.declarer_equivalence(bots, jeu, "x", "y", second)
+    with pytest.raises(ValueError, match="introuvable"):
+        depot_registre.declarer_equivalence("fffffff", jeu, "x", "y", second)
+
+
+def test_la_declaration_du_depot_relie_des_empreintes_et_porte_sa_preuve() -> None:
+    declarations = json.loads((reg.RACINE / reg.EQUIVALENCES).read_text(encoding="utf-8"))["equivalences"]
+    assert declarations
+    for d in declarations:
+        assert d["raison"].strip() and d["preuve"].strip() and d["de"] != d["a"] and d["outils"]
+        assert all(avant != apres for avant, apres in d["outils"].items())
 
 
 def test_le_tir_verse_sa_fiche_sans_geste_manuel(depots: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch) -> None:

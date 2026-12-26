@@ -14,6 +14,10 @@ Trois empreintes datent une mesure :
 L'état d'une fiche se calcule à la lecture, en comparant ses empreintes à celles d'une
 référence (l'arbre de travail, ou `main`) : à jour, à rejouer, historique.
 
+Une retouche du moteur qui ne change aucune mesure (un compteur, un commentaire) change quand
+même l'empreinte de l'outil. Plutôt que de tout rejouer, on la déclare, preuve à l'appui, dans
+`contracts/equivalences_outil.json` : les mesures d'avant restent à jour, et l'affichage le dit.
+
 Aucun instrument de mesure n'importe ce module : le modifier ne périme aucune mesure.
 """
 
@@ -49,6 +53,7 @@ INSTRUMENTS: dict[str, str] = {
 }
 
 ETATS = ("à jour", "à rejouer", "historique")
+EQUIVALENCES = "contracts/equivalences_outil.json"
 LIGNES_PAR_CALCUL = 30  # dans le sommaire ; les fiches, elles, sont toutes gardées
 
 # Mots du jeu attachés aux options réglables, pour retrouver une mesure par son sujet
@@ -824,6 +829,19 @@ def lire_fiches(texte: str) -> list[dict[str, Any]]:
 # ------------------------------------------------------------------------------- états
 
 
+def charger_equivalences(racine: Path) -> dict[str, tuple[str, str]]:
+    """Empreinte d'outil d'avant -> (empreinte d'après, jour de la déclaration). Vide si rien n'est déclaré."""
+    chemin = racine / EQUIVALENCES
+    if not chemin.is_file():
+        return {}
+    suites: dict[str, tuple[str, str]] = {}
+    for entree in json.loads(chemin.read_text(encoding="utf-8")).get("equivalences", []):
+        for avant, apres in entree["outils"].items():
+            if avant != apres:
+                suites[avant] = (apres, entree["date"])
+    return suites
+
+
 class Reference:
     """Empreintes auxquelles on compare les fiches : celles d'un arbre de fichiers."""
 
@@ -833,6 +851,20 @@ class Reference:
         self.jeu = empreinte_jeu(racine)
         self.bots = empreinte_bots(racine)
         self._outils: dict[str, str | None] = {}
+        self.equivalences = charger_equivalences(racine)
+
+    def equivalence(self, outil: str | None, instrument: str) -> str | None:
+        """Jour de la dernière déclaration qui relie cette empreinte à l'outil de la référence, ou None."""
+        cible = self.outil(instrument)
+        jour: str | None = None
+        vues: set[str] = set()
+        while outil and outil != cible and outil in self.equivalences and outil not in vues:
+            vues.add(outil)
+            outil, jour = self.equivalences[outil]
+        return jour if outil and outil == cible else None
+
+    def meme_outil(self, outil: str | None, instrument: str) -> bool:
+        return outil == self.outil(instrument) or self.equivalence(outil, instrument) is not None
 
     def outil(self, instrument: str) -> str | None:
         if instrument not in self._outils:
@@ -845,7 +877,7 @@ def etat(fiche: dict[str, Any], reference: Reference) -> str:
     version = fiche.get("version") or {}
     if not version.get("jeu") or version["jeu"] != reference.jeu:
         return "historique"
-    if version.get("bots") != reference.bots or version.get("outil") != reference.outil(fiche["instrument"]):
+    if version.get("bots") != reference.bots or not reference.meme_outil(version.get("outil"), fiche["instrument"]):
         return "à rejouer"
     return "à jour"
 
@@ -860,7 +892,7 @@ def raison(fiche: dict[str, Any], reference: Reference) -> str:
     causes = []
     if version.get("bots") != reference.bots:
         causes.append("bots modifiés")
-    if version.get("outil") != reference.outil(fiche["instrument"]):
+    if not reference.meme_outil(version.get("outil"), fiche["instrument"]):
         causes.append("outil modifié")
     return ", ".join(causes)
 
@@ -960,7 +992,13 @@ def ligne_de_fiche(fiche: dict[str, Any], reference: Reference) -> str:
 def etat_en_clair(fiche: dict[str, Any], reference: Reference) -> str:
     """L'état, et pour une mesure à rejouer ce qui a changé depuis : « à rejouer : outil modifié »."""
     nom = etat(fiche, reference)
-    return f"{nom} : {raison(fiche, reference)}" if nom == "à rejouer" else nom
+    if nom == "à rejouer":
+        return f"{nom} : {raison(fiche, reference)}"
+    if nom == "à jour":
+        jour = reference.equivalence((fiche.get("version") or {}).get("outil"), fiche["instrument"])
+        if jour:
+            return f"{nom}, par équivalence déclarée le {date_courte(jour)}"
+    return nom
 
 
 def _ordre(fiche: dict[str, Any], reference: Reference) -> tuple[int, int, str, int]:
@@ -1016,8 +1054,11 @@ def rendre_consultation(
 def rendre_fiche(fiche: dict[str, Any], reference: Reference) -> str:
     """Une fiche en entier, avec la raison de son état et l'adresse du fichier complet."""
     e = etat(fiche, reference)
-    pourquoi = "" if e == "à jour" else f" ({raison(fiche, reference)})"
     version = fiche.get("version") or {}
+    pourquoi = "" if e == "à jour" else f" ({raison(fiche, reference)})"
+    jour = reference.equivalence(version.get("outil"), fiche["instrument"]) if e == "à jour" else None
+    if jour:
+        pourquoi = f", par équivalence déclarée le {date_courte(jour)} (`{EQUIVALENCES}`)"
     lignes = [
         f"{fiche['id']} — {fiche['libelle']}",
         f"État : {e}{pourquoi}. Référence : {reference.nom}.",
@@ -1061,6 +1102,10 @@ def rendre_sommaire(fiches: list[dict[str, Any]], reference: Reference, *, date:
         ),
         "",
         "- **À jour** : même jeu, mêmes bots, même outil. On peut la citer.",
+        (
+            "- **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, "
+            f"preuve consignée dans `{EQUIVALENCES}`. On peut la citer."
+        ),
         "- **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.",
         "- **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.",
         "",
