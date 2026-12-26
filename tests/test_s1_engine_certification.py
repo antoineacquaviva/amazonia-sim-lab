@@ -1134,7 +1134,14 @@ def test_defi_12_reproductibilite_deterministe_stricte() -> None:
 
 def test_additional_tiles_spot_checks() -> None:
     # #01 Caïman (R->M), #03 Atèle (M->O), #18 Guêpier (I->O) sur cercle (R, M, O, I, E, H)
-    st = GameState(GameConfig(**JEU_RC5, peuples=("R", "M", "O", "I", "E", "H"), difficulty="NORMAL"))
+    st = GameState(
+        GameConfig(
+            **JEU_RC5,
+            peuples=("R", "M", "O", "I", "E", "H"),
+            difficulty="NORMAL",
+            parade_maintien=False,
+        )
+    )
     st.tiles["#01"].status = STATUS_ACTIF
     st.tiles["#03"].status = STATUS_ACTIF
     st.tiles["#18"].status = STATUS_ACTIF

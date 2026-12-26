@@ -56,10 +56,13 @@ def test_options_defauts_validations_et_expositions() -> None:
     assert all(sum(v) == 11 for v in PROFILS_PISTE.values())
 
     cfg = GameConfig(peuples=("M", "R", "O"))
-    assert cfg.parade_maintien is False
+    assert cfg.parade_maintien is True
     assert cfg.parade_couche == "aucun"
     assert cfg.profil_piste == "1-1-2-3-4"
     assert cfg.parcel_trees == (1, 1, 2, 3, 4)
+
+    legacy = GameConfig(peuples=("M", "R", "O"), parade_maintien=False)
+    assert legacy.parade_maintien is False
 
     for key in ("parade_maintien", "parade_couche", "profil_piste"):
         assert key in CONFIG_KEYS
@@ -393,17 +396,27 @@ def test_profils_piste_et_invariants_couchee() -> None:
 
 
 def test_parties_completes_bots_avec_invariants_volet_3a() -> None:
-    cfg = GameConfig(
+    cfg_socle = GameConfig(peuples=("M", "R", "O", "H", "E", "I"))
+    assert cfg_socle.parade_maintien is True
+    assert cfg_socle.parade_couche == "aucun"
+    assert cfg_socle.profil_piste == "1-1-2-3-4"
+    cfg_complet = GameConfig(
         peuples=("M", "R", "O", "H", "E", "I"),
         difficulty="NORMAL",
         parade_maintien=True,
         parade_couche="toute",
         profil_piste="2-2-2-2-3",
     )
-    for idx, kind in enumerate(("B1_DEBUTANT", "B3_ATTENTIF", "B4_EXPERT")):
-        st = GameState(cfg)
-        play_game(st, GameScenario.generate(5000 + idx), make_agent(kind, bot_seed=6000 + idx), check_invariants=True)
-        assert st.metrics.total_machine_fates() == st.metrics.draws_machine
+    for cfg in (cfg_socle, cfg_complet):
+        for idx, kind in enumerate(("B1_DEBUTANT", "B3_ATTENTIF", "B4_EXPERT")):
+            st = GameState(cfg)
+            play_game(
+                st,
+                GameScenario.generate(5000 + idx),
+                make_agent(kind, bot_seed=6000 + idx),
+                check_invariants=True,
+            )
+            assert st.metrics.total_machine_fates() == st.metrics.draws_machine
 
 
 def test_smoke_banc_d3a(tmp_path: Path) -> None:

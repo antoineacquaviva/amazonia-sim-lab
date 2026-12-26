@@ -20,7 +20,7 @@ from engine.state import (
 
 def _last_accalmie() -> GameState:
     circle = next(c for c in ALL_197_CIRCLES if c.key == "N5-MROEI")
-    st = GameState(GameConfig(**JEU_RC5, peuples=circle.peuples))
+    st = GameState(GameConfig(**JEU_RC5, peuples=circle.peuples, parade_maintien=False))
     ag = make_agent("B3_PRUDENT", bot_seed=81)
     scenario = GameScenario.generate(108)
     for turn in range(1, 8):

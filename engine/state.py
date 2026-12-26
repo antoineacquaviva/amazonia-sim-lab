@@ -196,8 +196,8 @@ class GameConfig:
     oubli_zone_fixe: int | None = None
     oubli_zone_modulee: bool = False
     cheffe_chantier_entame: bool = False
-    # Volet 3A (options à l'essai : maintien après Parade, machine couchée, profils de piste)
-    parade_maintien: bool = False
+    # Socle Volet 3A (adopté par défaut : maintien après tout Combat sur 1-1-2-3-4 ; options d'essai conservées)
+    parade_maintien: bool = True
     parade_couche: str = "aucun"
     profil_piste: str = "1-1-2-3-4"
 

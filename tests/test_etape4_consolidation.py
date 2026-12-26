@@ -487,8 +487,10 @@ def test_dossiers_4bc_jaguar_aieule_et_cycle_complet_tapir() -> None:
     assert st_t.tiles["#07"].lent_mini_loc is None
     assert audit_invariants(st_t) == []
 
-    # Test retour immédiat via Accalmie (TENDRE_PIEGE) et Parade #03 L'Atèle conservant le vrai pion
-    st_at = GameState(GameConfig(peuples=("M", "O", "H"), difficulty="NORMAL"))
+    # Test retour immédiat via Accalmie (TENDRE_PIEGE) et Parade #03 L'Atèle conservant le vrai pion (branche historique parade_maintien=False)
+    st_at = GameState(
+        GameConfig(peuples=("M", "O", "H"), difficulty="NORMAL", parade_maintien=False)
+    )
     st_at.tiles["#07"].status = STATUS_ACTIF
     st_at.tiles["#07"].lent_mini_to_seat = 0
     st_at.tiles["#07"].lent_mini_in_hand = False

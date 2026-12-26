@@ -91,9 +91,17 @@ def _universal_board_snap(st: GameState) -> tuple[object, ...]:
     )
 
 
+def test_socle_par_defaut_volet_3a_gameconfig() -> None:
+    cfg = GameConfig(peuples=("M", "H", "O", "E"))
+    assert cfg.parade_maintien is True
+    assert cfg.parade_couche == "aucun"
+    assert cfg.profil_piste == "1-1-2-3-4"
+
+
 @pytest.mark.parametrize(
     "opts",
     [
+        {},
         {
             "parade_maintien": True,
             "parade_couche": "super",
@@ -117,7 +125,12 @@ def test_bots_invariance_chirale_et_rotationnelle_d3a(
     ref_snap = None
     ref_res = None
     for idx, peuples in enumerate(variants):
-        st = GameState(GameConfig(peuples=peuples, **opts))  # type: ignore[arg-type]
+        cfg = GameConfig(peuples=peuples, **opts)  # type: ignore[arg-type]
+        if not opts:
+            assert cfg.parade_maintien is True
+            assert cfg.parade_couche == "aucun"
+            assert cfg.profil_piste == "1-1-2-3-4"
+        st = GameState(cfg)
         res = play_game(
             st,
             sc,
