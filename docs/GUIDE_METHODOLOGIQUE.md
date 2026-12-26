@@ -8,13 +8,67 @@ Le détail de chaque commande et la façon de lire chaque constat sont dans `doc
 
 1. **Reformuler** en question fermée : une référence, une variante, le plus petit écart qui compterait (1 arbre par défaut).
 2. **Vérifier que le moteur sait la poser.** Sinon le dire : ajouter une règle est une décision de l’auteur, à prendre avant tout code.
-3. **Consulter le registre.** Mesure à jour (y compris « par équivalence déclarée ») : répondre. À rejouer : la rejouer. Historique : ne s’en servir que pour comparer deux versions. Pour creuser un point, demander le détail à `consulter`, sans écrire de script.
+3. **[Vérifier puis consulter le registre](#registre).** Mesure à jour (y compris « par équivalence déclarée ») : répondre. À rejouer : la rejouer. Historique : ne s’en servir que pour comparer deux versions. Pour creuser un point, demander le détail à `consulter`, sans écrire de script.
 4. **Choisir le niveau le plus bas qui suffit** (tableau suivant).
 5. **Lancer une commande et lire le constat texte,** jamais le JSON complet.
 6. **Confirmer** sur des tirages neufs (une autre `--graine`) et avec les deux familles de bots avant toute conclusion qui compte.
 7. **Répondre, puis s’arrêter.** Ce qu’on a remarqué en plus tient en une ligne, sans mesure ni proposition de règle. Seule exception : une mission de conception que l’auteur demande explicitement, comme l’analyse de la campagne (feuille de route, étape 1 bis).
 
 Trois mesures au plus par question. Au-delà, dire où l’on en est et demander.
+
+<a id="registre"></a>
+
+### Vérifier le registre avant de conclure
+
+À chaque nouvelle conversation, relève les derniers commits de `main` et de `registre` sur GitHub. Vérifie la version du jeu demandée (par défaut `main`). L'historique complet est inutile. C'est l'intégralité des fichiers à ces deux révisions qui compte.
+
+Dans un clone du dépôt, depuis sa racine, remplace `MOT` par le sujet et exécute ce bloc dans un sous-shell. Vérifie que les deux identifiants affichés correspondent aux révisions attendues. Un échec de récupération, même si une ancienne copie existe, impose de passer au secours ci-dessous.
+
+```bash
+(
+  set -e
+  git fetch origin +refs/heads/registre:refs/remotes/origin/registre
+  git rev-parse HEAD origin/registre
+  uv run python scripts/labo.py consulter --hors-ligne MOT
+)
+```
+
+**Sans clone ou si Git échoue.** L'IA fait la récupération elle-même. Par le connecteur GitHub, lire pour chaque branche `GET /repos/antoineacquaviva/amazonia-sim-lab/commits/BRANCHE`. Retenir `sha` (commit) et `commit.tree.sha` (arbre). Renseigner respectivement `MAIN`, `REG` et `ARBRE_MAIN`, `ARBRE_REG` dans le shell. Dans un répertoire temporaire **vide**, avec Bash, Git et Python 3.12, utiliser les archives à révisions fixes.
+
+```bash
+set -eu
+url=https://github.com/antoineacquaviva/amazonia-sim-lab/archive
+for dossier in jeu mesures; do
+  revision=$MAIN
+  if [ "$dossier" = mesures ]; then revision=$REG; fi
+  mkdir "$dossier"
+  curl -fsSL "$url/$revision.tar.gz" -o "$dossier.tar.gz"
+  tar -xzf "$dossier.tar.gz" --strip-components=1 -C "$dossier"
+done
+```
+
+Si les archives sont bloquées, remplir à la place les deux dossiers par le connecteur. Lister les arbres Git récursifs aux mêmes révisions (vérifier `truncated=false`, sinon parcourir les sous-arbres). Copier tous les fichiers à leur chemin, en conservant les modes exécutables. Inclure **tous** les fichiers de `fiches/` et `resultats/`, y compris les campagnes générales. Ne pas injecter les gros résultats dans la conversation.
+
+Vérifier ensuite les deux arbres Git avant de lire les chiffres. Ce bloc crée une référence locale temporaire pour le lecteur du labo, uniquement dans la copie neuve. Ne rien pousser.
+
+```bash
+set -eu
+for dossier in jeu mesures; do
+  git -C "$dossier" init -q
+  git -C "$dossier" add -f .
+done
+test "$(git -C jeu write-tree)" = "$ARBRE_MAIN"
+test "$(git -C mesures write-tree)" = "$ARBRE_REG"
+local_reg=$(git -C mesures -c user.name=Lecture -c user.email=lecture@localhost commit-tree "$ARBRE_REG" -m "Copie locale de $REG")
+git -C mesures update-ref refs/heads/registre "$local_reg"
+git -C jeu fetch -q ../mesures refs/heads/registre:refs/remotes/origin/registre
+cd jeu
+python3 scripts/labo.py consulter --hors-ligne MOT
+```
+
+Dans une archive, « commit inconnu » est normal. Citer les révisions GitHub vérifiées, jamais le commit local. Avant de rejouer, vérifier que les deux branches n'ont pas avancé et chercher aussi les synonymes du sujet. Ne jamais fixer de nombre attendu de mesures dans le temps.
+
+**Dernier recours.** Le [sommaire publié](https://github.com/antoineacquaviva/amazonia-sim-lab/releases/download/ai-context/repo-context-5-registre.txt) indique la version du jeu et la date de génération. Il abrège les longues campagnes et peut manquer les derniers tirs. Une ligne absente ne justifie aucun recalcul. Si la vérification reste impossible, préciser ce qui manque et distinguer un résultat daté d'une mesure vérifiée à jour.
 
 ## 2. Choisir le niveau
 
