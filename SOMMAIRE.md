@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3666 mesures, 145 calculs. 0 à jour, 2 à rejouer, 3664 historique. État calculé le 26 déc. 2026 par rapport à main (commit df0c872).
+3675 mesures, 146 calculs. 0 à jour, 11 à rejouer, 3664 historique. État calculé le 26 déc. 2026 par rapport à main (commit df0c872).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -17,6 +17,22 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Controle sans convention d'appariement sur maintien + super — {"parade_couche": "super", "parade_maintien": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +1.25 arbres [+1.00 ; +1.51], établi | 1536 paires |
 | Controle sans convention d'appariement sur maintien + super — {"parade_couche": "super", "parade_maintien": true} moins jeu par défaut | B3_SANS_APPARIEMENT | +0.64 arbres [+0.42 ; +0.85], négligeable | 768 paires |
+
+## tir-d3a-p4-maintien
+
+26 déc. 2026 · à rejouer · commit `6fddf6b` · `labo.py banc-d3a --pistes 1-1-3-3-3 --maintien true --couche aucun,super,toute --paires 1024 --budget-s 3000 --question Banc D3A piste 1-1-3-3-3 avec maintien des Defenseurs (3 cas)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=aucun) moins réf. | B1_DEBUTANT | +3.47 arbres [+3.20 ; +3.73], établi | 1024 paires |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=aucun) moins réf. | B3_ATTENTIF | +1.38 arbres [+1.11 ; +1.65], établi | 1024 paires |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=aucun) moins réf. | B4_EXPERT | +0.65 arbres [+0.25 ; +1.04], établi | 1024 paires |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=super) moins réf. | B1_DEBUTANT | +5.13 arbres [+4.85 ; +5.42], établi | 1024 paires |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=super) moins réf. | B3_ATTENTIF | +1.93 arbres [+1.64 ; +2.23], établi | 1024 paires |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=super) moins réf. | B4_EXPERT | +1.30 arbres [+0.90 ; +1.69], établi | 1024 paires |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=toute) moins réf. | B1_DEBUTANT | +7.73 arbres [+7.41 ; +8.04], établi | 1024 paires |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=toute) moins réf. | B3_ATTENTIF | +3.29 arbres [+2.99 ; +3.60], établi | 1024 paires |
+| Volet 3A (piste=1-1-3-3-3, maintien=True, couche=toute) moins réf. | B4_EXPERT | +2.17 arbres [+1.75 ; +2.59], établi | 1024 paires |
 
 ## tir-d2ter-vs-fixe5
 
