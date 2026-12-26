@@ -21,7 +21,7 @@ PISTE = (
     "Piste, pas une mesure : une seule table et peu de paires. "
     "Pour conclure, passe par comparer, sur toutes les tables et avec les deux familles de bots."
 )
-MESURES = ("comparer", "tuile", "examen", "epreuve", "banc", "chance", "synergies", "apport", "enjeux", "usages", "causes", "pretir")
+MESURES = ("comparer", "tuile", "examen", "epreuve", "banc", "chance", "synergies", "apport", "enjeux", "usages", "causes", "banc-d3a", "pretir")
 
 
 def ajouter_parseurs(subs: Any) -> None:

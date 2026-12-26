@@ -341,6 +341,7 @@ def _vider_parcelle(state: GameState, seat: int, rang: int) -> None:
         for mach in (ray.abatteuse, ray.bulldozer):
             if not mach.retiree:
                 mach.retiree = True
+                mach.couchee = False
                 mach.pos = 0
                 if mach.anneaux > 0:
                     state.inc_clause("machine_retiree_avec_anneau")
@@ -450,6 +451,13 @@ def run_step1_ecoute(state: GameState, scenario: GameScenario) -> None:
                 state.inc_clause("jeton_rayon_rase_remis_sac")
                 state.add_phys_op(0, 1)
                 continue
+            if (
+                m_seat is not None
+                and state.rayons[m_seat].machine(piece.subtype or "").couchee
+            ):
+                sd.drawn_piece = piece
+                sd.dice = ()
+                break
             if track_m:
                 state.metrics.draws_machine += 1
             sd.drawn_piece = piece
@@ -875,31 +883,50 @@ def _reveal_and_apply_toucan(state: GameState) -> None:
     oiseaux_disc_die = 0
     if so is not None:
         sd_o = state.seat_draws[so]
-        if sd_o.drawn_piece is not None and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE:
-            if sd_o.kept_die == 0 or sd_o.kept_die not in sd_o.dice:
-                raise ValueError("Révélation sans dé des Oiseaux valide")
-            oiseaux_drew_machine = True
-            oiseaux_disc_die = sd_o.discarded_die
+        if (
+            sd_o.drawn_piece is not None
+            and sd_o.drawn_piece.kind == PIECE_KIND_MACHINE
+            and sd_o.dice
+        ):
+            m_seat_o = cfg.seat_of(sd_o.drawn_piece.peuple or "")
+            is_couchee_o = (
+                m_seat_o is not None
+                and not state.rayons[m_seat_o].est_rase
+                and state.rayons[m_seat_o].machine(sd_o.drawn_piece.subtype or "").couchee
+            )
+            if not is_couchee_o:
+                if sd_o.kept_die == 0 or sd_o.kept_die not in sd_o.dice:
+                    raise ValueError("Révélation sans dé des Oiseaux valide")
+                oiseaux_drew_machine = True
+                oiseaux_disc_die = sd_o.discarded_die
 
     # Pose des jetons Machine révélés sur la Piste des Tactiques
     for seat in cfg.universal_seats:
         sd = state.seat_draws[seat]
         piece = sd.drawn_piece
         if piece is not None and piece.kind == PIECE_KIND_MACHINE:
-            kept = sd.kept_die if cfg.peuples[seat] == PEUPLE_OISEAUX else sd.dice[0]
             m_seat = cfg.seat_of(piece.peuple or "")
             assert m_seat is not None
             ray_m = state.rayons[m_seat]
+            mach_m = ray_m.machine(piece.subtype or "")
             if ray_m.est_rase:
-                mach_m = ray_m.machine(piece.subtype or "")
                 mach_m.track_col = 0
+                mach_m.couchee = False
                 mach_m.jeton_boite = True
                 state.inc_clause("jeton_rayon_rase_remis_sac")
-                if track_m:
+                if track_m and sd.dice:
                     state.metrics.m_fate_rayon_rase += 1
                 state.add_phys_op(1, 1)
+            elif mach_m.couchee or not sd.dice:
+                mach_m.couchee = False
+                mach_m.track_col = 0
+                state.bag.append(piece)
+                state.add_phys_op(2, 2)
+                if track_m:
+                    state.metrics.m_redressement_ouverture += 1
             else:
-                ray_m.machine(piece.subtype or "").track_col = kept
+                kept = sd.kept_die if cfg.peuples[seat] == PEUPLE_OISEAUX else sd.dice[0]
+                mach_m.track_col = kept
                 state.add_phys_op(1, 1)
             sd.drawn_piece = None
 
@@ -1713,33 +1740,34 @@ def run_step4b_assaut(
                 # PARADE
                 if track_m:
                     state.metrics.m_fate_parade += 1
-                atele_active = state.is_tile_power_active_on_ray("#03", ms)
-                if atele_active and p.defenseurs:
-                    kept_owner = min(
-                        p.defenseurs, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
-                    )
-                    kept_one = False
-                    for owner in p.defenseurs:
-                        if owner == kept_owner and not kept_one:
-                            kept_one = True
-                        else:
+                if not cfg.parade_maintien:
+                    atele_active = state.is_tile_power_active_on_ray("#03", ms)
+                    if atele_active and p.defenseurs:
+                        kept_owner = min(
+                            p.defenseurs, key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]
+                        )
+                        kept_one = False
+                        for owner in p.defenseurs:
+                            if owner == kept_owner and not kept_one:
+                                kept_one = True
+                            else:
+                                _return_pawn_from_loc(state, owner, ("FORET", ms, p.rang))
+                                state.add_phys_op(3, 1)
+                        p.defenseurs = [kept_owner]
+                        if p.duel and cfg.peuples[kept_owner] != PEUPLE_MAMMIFERES:
+                            p.duel = False
+                            state.duel_en_reserve = True
+                            state.add_phys_op(3, 1)
+                        state.record_tile_activation("#03")
+                    else:
+                        for owner in p.defenseurs:
                             _return_pawn_from_loc(state, owner, ("FORET", ms, p.rang))
                             state.add_phys_op(3, 1)
-                    p.defenseurs = [kept_owner]
-                    if p.duel and cfg.peuples[kept_owner] != PEUPLE_MAMMIFERES:
-                        p.duel = False
-                        state.duel_en_reserve = True
-                        state.add_phys_op(3, 1)
-                    state.record_tile_activation("#03")
-                else:
-                    for owner in p.defenseurs:
-                        _return_pawn_from_loc(state, owner, ("FORET", ms, p.rang))
-                        state.add_phys_op(3, 1)
-                    p.defenseurs.clear()
-                    if p.duel:
-                        p.duel = False
-                        state.duel_en_reserve = True
-                        state.add_phys_op(3, 1)
+                        p.defenseurs.clear()
+                        if p.duel:
+                            p.duel = False
+                            state.duel_en_reserve = True
+                            state.add_phys_op(3, 1)
 
                 term_active = not state.config.termitiere_clairiere and state.is_tile_power_active_on_ray(
                     "#16", ms
@@ -1764,6 +1792,14 @@ def run_step4b_assaut(
                 mach.track_col = 0
                 state.bag.append(machine_piece(mach.peuple, mt))
                 state.add_phys_op(3, 1)
+                doit_coucher = (cfg.parade_couche == "toute") or (
+                    cfg.parade_couche == "super" and defense > seuil
+                )
+                if doit_coucher and not mach.retiree and not mach.couchee:
+                    mach.couchee = True
+                    state.add_phys_op(3, 1)
+                    if track_m:
+                        state.metrics.m_parade_couche += 1
                 _assert_invariants(state, invariant_hook, f"4B.c{col}.{ms}.{mt}.parade")
             else:
                 # PERCÉE
@@ -2469,6 +2505,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
                     track_col=ab.track_col,
                     captive_anaconda=ab.captive_anaconda,
                     jeton_boite=ab.jeton_boite,
+                    couchee=ab.couchee,
                 ),
                 bulldozer=MachineState(
                     peuple=bu.peuple,
@@ -2479,6 +2516,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
                     track_col=bu.track_col,
                     captive_anaconda=bu.captive_anaconda,
                     jeton_boite=bu.jeton_boite,
+                    couchee=bu.couchee,
                 ),
                 est_rase=ro.est_rase,
                 jetons_percee=list(ro.jetons_percee),

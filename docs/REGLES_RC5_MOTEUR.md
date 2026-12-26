@@ -7,8 +7,8 @@
 Trois usages :
 
 - **Référence de mesure.** Tout chiffre produit par le simulateur porte sur ces règles, pas sur celles du livret v9. Une précision : les campagnes prolongent chaque partie jusqu'au Tour 7 même après une fin anticipée, et mesurent le score de cette partie prolongée (voir section 5).
-- **Liste des écarts.** La section 6 compare le moteur au livret scellé, point par point.
-- **Décisions de l'auteur.** La section 7 consigne ses réponses aux 17 points où le code ne disait pas si le moteur traduisait une décision ou une simplification.
+- **Liste des écarts.** La section 7 compare le moteur au livret scellé, point par point.
+- **Décisions de l'auteur.** La section 8 consigne ses réponses aux 17 points où le code ne disait pas si le moteur traduisait une décision ou une simplification.
 
 Les règles propres à chacune des 30 tuiles restent dans `contracts/tiles_v1_0_rc1.json` (champ `summary`). Cette fiche ne décrit que leurs règles communes.
 
@@ -260,7 +260,19 @@ La version simplifiée du Dossier 2ter (« Oubli de case entière en zone fixe `
 | `oubli_zone_modulee` | non | Témoin : réactive l'ancienne modulation de la zone d'Oubli selon le nombre de Peuples Oniriques (`1..5` à 0 ou 1 Onirique, `1..4` à 2 Oniriques). |
 | `cheffe_chantier_entame` | non | `#23` Le Rêve de la Cheffe ne cible que les tuiles `A_CONSTRUIRE` portant déjà au moins 1 vrai Défenseur (0 cible : sans effet ; 1 cible : construction automatique à 0 pause BGA). |
 
-## 6. Écarts avec le livret scellé (v9)
+## 6. Dossier 3 — Volet 3A (options à l'essai)
+
+Les trois options ci-dessous permettent d'évaluer le Volet 3A sans modifier le comportement par défaut de `main` (toutes les parties témoins restent inchangées). Le catalogue des 30 tuiles demeure inchangé.
+
+| Option | Défaut | Effet |
+| --- | --- | --- |
+| `parade_maintien` | non | **Axe 1 — Maintien unifié après Combat.** Lors d'une Parade (`4.B` Temps 2 Pas 4), tous les Défenseurs (et le Duel éventuel) restent sur la parcelle (`0` geste de relève au Combat ; les Insectes retournent en réserve comme d'habitude). Ils continuent de défendre contre une éventuelle 2e machine durant le même Assaut et restent disponibles à l'Accalmie (`5.A` : *S'infiltrer*, *Enraciner*, *Tendre un Piège*), avant de rentrer en main au Ménage (`5.B`) — ou plus tôt uniquement si une Percée ultérieure vide la parcelle. Le code de `#03 L'Atèle` est conservé tel quel (simplement redondant sur Parade sous `parade_maintien=true`). |
+| `parade_couche` | `"aucun"` | **Axe 2 — Machine couchée (`"aucun"` \| `"super"` \| `"toute"`).** Lors d'une Parade, le jeton Machine retourne au sac et la figurine se couche sur place si `parade_couche == "toute"` ou (`parade_couche == "super"` et `defense > seuil`) : `mach.couchee = True`, `+1` geste physique (`m_parade_couche`). Cet état persiste au Ménage tant que le jeton n'a pas été repioché. La machine conserve ses anneaux, reste éligible en forêt à `#08 Le Boto` et au recul (`#06 L'Iguane vert`, en restant couchée), et est redressée définitivement (`couchee = False`) si son rayon est rasé (`mach.retiree = True`). À l'Écoute, un joueur qui pioche une machine couchée garde le jeton secret sous paravent sans repiocher ni lancer de dé (`0` arrêt BGA de choix de dé des Oiseaux et `0` déclenchement de `#05 Le Toucan toco`). À l'Ouverture des paravents, le jeton ne va pas sur la Piste des Tactiques : la figurine se redresse sur place (`couchee = False`), le jeton retourne directement au sac (`+2` gestes physiques, `m_redressement_ouverture`). |
+| `profil_piste` | `"1-1-2-3-4"` | **Axe 3 — Profils de piste à 11 Arbres debout.** Choix parmi `"1-1-2-3-4"`, `"1-2-2-3-3"`, `"2-2-2-2-3"` et `"1-1-3-3-3"` (`GameConfig.parcel_trees`). Initialise les 5 parcelles avec `0` Souche et conserve à l'identique les positions initiales `NORMAL` (`1`, `2`) et `DIFFICILE` (`2`, `3`). |
+
+La sous-commande `scripts/labo.py banc-d3a --pistes <csv|toutes> --maintien <csv|tous> --couche <csv|tous> --paires <int> --budget-s <int> --question "..."` évalue `B1_DEBUTANT`, `B3_ATTENTIF` et `B4_EXPERT` (objectif `EQUILIBRE` avec bonus) sur un plan CRN stratifié sur les 8 couples `{NORMAL, DIFFICILE} × {3, 4, 5, 6}`, avec écart apparié `delta_arbres_vs_ref` et `ic95_delta_vs_ref` face à `(False, "aucun", "1-1-2-3-4")`.
+
+## 7. Écarts avec le livret scellé (v9)
 
 | Sujet | Livret scellé | Moteur rc5 |
 | --- | --- | --- |
@@ -306,7 +318,7 @@ La version simplifiée du Dossier 2ter (« Oubli de case entière en zone fixe `
 - le retrait du Patron à 3 joueurs (le moteur le met toujours dans le sac) ;
 - six socles de Gardiens et un Témoin d'Éveil (absents du moteur).
 
-## 7. Décisions de l'auteur (23 déc. 2026)
+## 8. Décisions de l'auteur (23 déc. 2026)
 
 Les 17 points soumis à l'auteur ont été tranchés. Quatorze confirment le moteur, un a révélé un défaut, corrigé depuis, deux fixent un cadre pour la suite du chantier.
 
@@ -330,4 +342,4 @@ Les 17 points soumis à l'auteur ont été tranchés. Quatorze confirment le mot
 | 16 | Tambour bâtisseur | Un Défenseur des Humains et le Tambour suffisent à construire un Rêve. | Moteur conforme. |
 | 17 | Nom des niveaux | `NORMAL` et `DIFFICILE` sont conservés. | Moteur conforme. Ne pas les confondre avec les niveaux du livret v9. |
 
-Chaque écart de la section 6 qui n'est pas un défaut est désormais une règle voulue : le livret scellé de `docs/sources_v9/` ne décrit plus le jeu simulé.
+Chaque écart de la section 7 qui n'est pas un défaut est désormais une règle voulue : le livret scellé de `docs/sources_v9/` ne décrit plus le jeu simulé.

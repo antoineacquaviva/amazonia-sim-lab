@@ -36,11 +36,13 @@ from campaigns.stats import (
     compute_engine_bots_sha256,
     t_crit_two_sided,
 )
-from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, CircleSpec
+from engine.assises import ALL_197_CIRCLES, DIFFICULTIES, UNIVERSAL_ORDER, CircleSpec
 from engine.catalog import ALL_TILE_IDS, CATALOG_30_TILES
 from engine.core import play_game
+from engine.regles import PARADE_COUCHE_MODES, PROFILS_PISTE
 from engine.rng import GameScenario
 from engine.state import (
+    OUTCOME_DECOMPTE_FINAL,
     OUTCOME_TRIOMPHE_DOUBLE,
     OUTCOME_TRIOMPHE_EVEIL,
     OUTCOME_TRIOMPHE_SOMMEIL,
@@ -87,6 +89,10 @@ CONFIG_KEYS: tuple[str, ...] = (
     "oubli_zone_fixe",
     "oubli_zone_modulee",
     "cheffe_chantier_entame",
+    # Volet 3A (options à l'essai : maintien après Parade, machine couchée, profils de piste)
+    "parade_maintien",
+    "parade_couche",
+    "profil_piste",
 )
 
 # Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)
@@ -172,6 +178,18 @@ def _coerce(key: str, value: Any, raw: str) -> Any:
         if value not in DIFFICULTIES:
             raise ValueError(f"Difficulté inconnue : {raw!r}. Niveaux : {', '.join(DIFFICULTIES)}")
         return value
+    if key == "parade_couche":
+        if not isinstance(value, str) or value not in PARADE_COUCHE_MODES:
+            raise ValueError(
+                f"parade_couche invalide : {raw!r}. Valeurs : {', '.join(PARADE_COUCHE_MODES)}"
+            )
+        return value
+    if key == "profil_piste":
+        if not isinstance(value, str) or value not in PROFILS_PISTE:
+            raise ValueError(
+                f"profil_piste invalide : {raw!r}. Valeurs : {', '.join(PROFILS_PISTE)}"
+            )
+        return value
     if isinstance(default, bool):
         if value is not True and value is not False:
             raise ValueError(f"{key} attend true ou false, pas {raw!r}")
@@ -205,7 +223,8 @@ def _coerce(key: str, value: Any, raw: str) -> Any:
 def parse_overrides(items: Sequence[str]) -> ConfigItems:
     """Convertit des « clé=valeur » (valeur au format JSON) en options de GameConfig triées.
 
-    Le texte brut n'est accepté que pour une difficulté ou un identifiant de tuile.
+    Le texte brut n'est accepté que pour une difficulté, un identifiant de tuile ou les options
+    chaînes de Volet 3A (`parade_couche`, `profil_piste`).
     """
     out: dict[str, Any] = {}
     for item in items:
@@ -218,7 +237,7 @@ def parse_overrides(items: Sequence[str]) -> ConfigItems:
         try:
             value = json.loads(raw)
         except json.JSONDecodeError:
-            if key not in ("difficulty", "neutralized_tiles"):
+            if key not in ("difficulty", "neutralized_tiles", "parade_couche", "profil_piste"):
                 raise ValueError(
                     f"Valeur illisible pour {key} : {raw!r} (format JSON attendu, par exemple true ou [1,1,2])"
                 ) from None
@@ -958,18 +977,415 @@ def render_text(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+BANC_D3A_BOTS: tuple[str, ...] = ("B1_DEBUTANT", "B3_ATTENTIF", "B4_EXPERT")
+REF_D3A_TRIPLET: tuple[bool, str, str] = (False, "aucun", "1-1-2-3-4")
+_D3A_STRATES_8: tuple[tuple[int, str], ...] = (
+    (0, "NORMAL"),
+    (1, "DIFFICILE"),
+    (2, "NORMAL"),
+    (3, "DIFFICILE"),
+    (0, "DIFFICILE"),
+    (1, "NORMAL"),
+    (2, "DIFFICILE"),
+    (3, "NORMAL"),
+)
+
+# Tâche picklable : (circle_id, difficulté, graine tirages, graine bot, bot, maintien, couche, piste)
+_D3ATask = tuple[int, str, int, int, str, bool, str, str]
+# Issue compacte picklable d'une partie Volet 3A
+_D3AOutcome = tuple[
+    int,  # 0: n_players
+    bool,  # 1: diff_is_hard
+    int,  # 2: total_palets
+    int,  # 3: score_final
+    str,  # 4: outcome
+    int,  # 5: tour_fin
+    int,  # 6: machines_piste
+    int,  # 7: m_parade
+    int,  # 8: m_parade_couche
+    int,  # 9: m_redressements
+    int,  # 10: m_oubliees_reve
+    int,  # 11: m_oubliees_hors_reve
+    int,  # 12: m_alterees
+    int,  # 13: m_rayon_rase
+    int,  # 14: m_piegees
+    int,  # 15: m_percees_ord
+    int,  # 16: m_coupes_rases
+    int,  # 17: coeurs_tombes
+    int,  # 18: tuiles_baties
+    int,  # 19: ac_infiltrer
+    int,  # 20: ac_enraciner
+    int,  # 21: ac_piege
+    int,  # 22: ac_passer
+    tuple[tuple[str, int], ...],  # 23: (peuple, arbres_debout_final)
+    int,  # 24: phys_ops
+    int,  # 25: bga_pauses
+]
+
+
+def _play_d3a(task: _D3ATask) -> _D3AOutcome:
+    cid, diff, sc_seed, bot_seed, kind, maintien, couche, piste = task
+    circle = _CIRCLES_BY_ID[cid]
+    cfg = GameConfig(
+        peuples=circle.peuples,
+        difficulty=diff,
+        parade_maintien=maintien,
+        parade_couche=couche,
+        profil_piste=piste,
+    )
+    st = GameState(cfg)
+    ag = make_agent(kind, bot_seed=bot_seed, objective=ObjectiveMode.EQUILIBRE)
+    res = play_game(st, GameScenario.generate(sc_seed), ag, check_invariants=False)
+    m = st.metrics
+    ac = m.accalmie_counts
+    return (
+        cfg.n_players,
+        diff == "DIFFICILE",
+        cfg.total_initial_palets,
+        res.score_final,
+        res.outcome,
+        res.tour_fin,
+        m.total_machine_fates(),
+        m.m_fate_parade,
+        m.m_parade_couche,
+        m.m_redressement_ouverture,
+        m.m_fate_etouffe_reve,
+        m.m_fate_etouffe_toucan + m.m_fate_captif_anaconda + m.m_fate_etouffe_engagement,
+        m.m_fate_alteree,
+        m.m_fate_rayon_rase,
+        m.m_fate_piegee,
+        m.m_fate_percee_ordinaire,
+        m.m_fate_percee_coupe_rase,
+        sum(1 for r in st.rayons if not r.parcel(5).est_boisee),
+        len(m.tile_built_turn),
+        int(ac.get("INFILTRER", 0)),
+        int(ac.get("ENRACINER", 0)),
+        int(ac.get("TENDRE_PIEGE", 0)),
+        int(ac.get("PASSER", 0)),
+        tuple((r.peuple, r.total_arbres()) for r in st.rayons),
+        m.phys_ops,
+        m.bga_pauses,
+    )
+
+
+def _summarize_d3a_cell(
+    triplet: tuple[bool, str, str],
+    bot: str,
+    outs: Sequence[_D3AOutcome],
+    refs: Sequence[_D3AOutcome],
+) -> dict[str, Any]:
+    maintien, couche, piste = triplet
+    n = len(outs)
+    inv = 1.0 / float(n)
+    pct_all = [100.0 * o[3] / float(o[2]) for o in outs]
+    pct_norm = [100.0 * o[3] / float(o[2]) for o in outs if not o[1]]
+    pct_hard = [100.0 * o[3] / float(o[2]) for o in outs if o[1]]
+    pct_by_n: dict[str, float | None] = {}
+    for nj in (3, 4, 5, 6):
+        vals = [100.0 * o[3] / float(o[2]) for o in outs if o[0] == nj]
+        pct_by_n[f"{nj}J"] = _r(sum(vals) / float(len(vals)), 2) if vals else None
+
+    deltas = [float(o[3] - r[3]) for o, r in zip(outs, refs, strict=True)]
+    mean_d, lo_d, hi_d, _sd_d = _ci(deltas)
+
+    tot_machines = sum(o[6] for o in outs)
+    tot_parades = sum(o[7] for o in outs)
+
+    def _mpct(val: int) -> float:
+        return _r(100.0 * val / float(tot_machines), 2) if tot_machines > 0 else 0.0
+
+    inf_s = sum(o[19] for o in outs)
+    enr_s = sum(o[20] for o in outs)
+    pie_s = sum(o[21] for o in outs)
+    pas_s = sum(o[22] for o in outs)
+    ac_tot = inf_s + enr_s + pie_s + pas_s
+
+    def _ac_pct(val: int) -> float:
+        return _r(100.0 * val / float(ac_tot), 1) if ac_tot > 0 else 0.0
+
+    peuple_sums: dict[str, int] = dict.fromkeys(UNIVERSAL_ORDER, 0)
+    peuple_cnts: dict[str, int] = dict.fromkeys(UNIVERSAL_ORDER, 0)
+    for o in outs:
+        for peuple, arb in o[23]:
+            peuple_sums[peuple] += arb
+            peuple_cnts[peuple] += 1
+    arbres_par_peuple = {
+        p: _r(peuple_sums[p] / float(peuple_cnts[p]), 2) if peuple_cnts[p] > 0 else None
+        for p in UNIVERSAL_ORDER
+    }
+
+    tot_tours = sum(max(1, o[5]) for o in outs)
+    tot_ops = sum(o[24] for o in outs)
+    tot_bga = sum(o[25] for o in outs)
+    outs_6j = [o for o in outs if o[0] == 6]
+    tot_tours_6j = sum(max(1, o[5]) for o in outs_6j)
+    tot_bga_6j = sum(o[25] for o in outs_6j)
+
+    ops_par_tour = _r(tot_ops / float(tot_tours), 2)
+    ops_par_partie = _r(tot_ops * inv, 2)
+    bga_par_tour = _r(tot_bga / float(tot_tours), 2)
+    bga_par_tour_6j = _r(tot_bga_6j / float(tot_tours_6j), 2) if tot_tours_6j > 0 else None
+
+    inf_moy = _r(inf_s * inv, 3)
+    enr_moy = _r(enr_s * inv, 3)
+    pie_moy = _r(pie_s * inv, 3)
+    pas_moy = _r(pas_s * inv, 3)
+
+    return {
+        "parade_maintien": maintien,
+        "parade_couche": couche,
+        "profil_piste": piste,
+        "bot": bot,
+        "objectif": ObjectiveMode.EQUILIBRE.value,
+        "n_paires": n,
+        "pct_foret": _r(sum(pct_all) * inv, 2),
+        "pct_foret_normal": _r(sum(pct_norm) / float(len(pct_norm)), 2) if pct_norm else None,
+        "pct_foret_difficile": _r(sum(pct_hard) / float(len(pct_hard)), 2) if pct_hard else None,
+        "pct_foret_par_joueurs": pct_by_n,
+        "pct_foret_3j": pct_by_n["3J"],
+        "pct_foret_4j": pct_by_n["4J"],
+        "pct_foret_5j": pct_by_n["5J"],
+        "pct_foret_6j": pct_by_n["6J"],
+        "arbres_moy": _r(sum(o[3] for o in outs) * inv, 2),
+        "delta_arbres_vs_ref": _r(mean_d, 3),
+        "ic95_delta_vs_ref": [_r(lo_d, 3), _r(hi_d, 3)] if n >= 2 else None,
+        "pct_tour7": _r(100.0 * sum(1 for o in outs if o[4] == OUTCOME_DECOMPTE_FINAL) * inv, 1),
+        "pct_eveil": _r(100.0 * sum(1 for o in outs if o[4] == OUTCOME_TRIOMPHE_EVEIL) * inv, 1),
+        "pct_sommeil": _r(100.0 * sum(1 for o in outs if o[4] == OUTCOME_TRIOMPHE_SOMMEIL) * inv, 1),
+        "pct_double": _r(100.0 * sum(1 for o in outs if o[4] == OUTCOME_TRIOMPHE_DOUBLE) * inv, 1),
+        "tours_moy": _r(sum(o[5] for o in outs) * inv, 2),
+        "machines_piste_par_partie": _r(tot_machines * inv, 2),
+        "pct_parades": _mpct(tot_parades),
+        "pct_parades_couchant": _mpct(sum(o[8] for o in outs)),
+        "pct_parades_couchant_sur_parades": (
+            _r(100.0 * sum(o[8] for o in outs) / float(tot_parades), 2) if tot_parades > 0 else 0.0
+        ),
+        "redressements_par_partie": _r(sum(o[9] for o in outs) * inv, 3),
+        "pct_oubliees_reve": _mpct(sum(o[10] for o in outs)),
+        "pct_oubliees_hors_reve": _mpct(sum(o[11] for o in outs)),
+        "pct_alterees": _mpct(sum(o[12] for o in outs)),
+        "pct_rayon_rase": _mpct(sum(o[13] for o in outs)),
+        "pct_piegees": _mpct(sum(o[14] for o in outs)),
+        "pct_percees_ord": _mpct(sum(o[15] for o in outs)),
+        "pct_coupes_rases": _mpct(sum(o[16] for o in outs)),
+        "pct_coeurs_tombes": _r(sum(100.0 * o[17] / float(o[0]) for o in outs) * inv, 2),
+        "tuiles_baties_moy": _r(sum(o[18] for o in outs) * inv, 2),
+        "infiltrations_moy": inf_moy,
+        "enracinements_moy": enr_moy,
+        "pieges_moy": pie_moy,
+        "passer_moy": pas_moy,
+        "accalmie": {
+            "infiltrations_moy": inf_moy,
+            "enracinements_moy": enr_moy,
+            "pieges_moy": pie_moy,
+            "passer_moy": pas_moy,
+            "choix_pct": {
+                "INFILTRER": _ac_pct(inf_s),
+                "ENRACINER": _ac_pct(enr_s),
+                "TENDRE_PIEGE": _ac_pct(pie_s),
+                "PASSER": _ac_pct(pas_s),
+            },
+        },
+        "arbres_debout_par_peuple": arbres_par_peuple,
+        "phys_ops_par_tour": ops_par_tour,
+        "phys_ops_par_partie": ops_par_partie,
+        "arrets_bga_par_tour": bga_par_tour,
+        "arrets_bga_par_tour_6j": bga_par_tour_6j,
+        "charge": {
+            "phys_ops_par_tour": ops_par_tour,
+            "phys_ops_par_partie": ops_par_partie,
+            "arrets_bga_par_tour": bga_par_tour,
+            "arrets_bga_par_tour_6j": bga_par_tour_6j,
+        },
+    }
+
+
+def banc_d3a(
+    *,
+    pistes: Sequence[str] = tuple(PROFILS_PISTE),
+    maintiens: Sequence[bool] = (False, True),
+    couches: Sequence[str] = PARADE_COUCHE_MODES,
+    bots: Sequence[str] = BANC_D3A_BOTS,
+    paires: int = 192,
+    budget_s: float = 120.0,
+    workers: int = 2,
+    base_seed: int = 20261223,
+    question: str = "",
+) -> dict[str, Any]:
+    """Banc de mesure Volet 3A (maintien après Parade, machine couchée, profils de piste)."""
+    if paires < 1:
+        raise ValueError(f"paires doit être >= 1, reçu {paires}")
+    pistes_l = list(dict.fromkeys(str(p) for p in pistes))
+    if not pistes_l or any(p not in PROFILS_PISTE for p in pistes_l):
+        raise ValueError(f"pistes invalides : {pistes_l!r} (autorisées : {tuple(PROFILS_PISTE)})")
+    maintiens_l = list(dict.fromkeys(bool(m) for m in maintiens))
+    if not maintiens_l:
+        raise ValueError("maintiens ne peut pas être vide")
+    couches_l = list(dict.fromkeys(str(c) for c in couches))
+    if not couches_l or any(c not in PARADE_COUCHE_MODES for c in couches_l):
+        raise ValueError(f"couches invalides : {couches_l!r} (autorisées : {PARADE_COUCHE_MODES})")
+    bots_l = list(dict.fromkeys(str(b) for b in bots))
+    if not bots_l or any(b not in AGENT_KINDS for b in bots_l):
+        raise ValueError(f"bots invalides : {bots_l!r}")
+
+    requested_triplets: list[tuple[bool, str, str]] = [
+        (m, c, p) for p in pistes_l for m in maintiens_l for c in couches_l
+    ]
+    eval_triplets: list[tuple[bool, str, str]] = list(requested_triplets)
+    if REF_D3A_TRIPLET not in eval_triplets:
+        eval_triplets.insert(0, REF_D3A_TRIPLET)
+
+    pools = table_pools(n_players=(3, 4, 5, 6))
+    pair_specs: list[tuple[int, str, int, int]] = []
+    for i in range(paires):
+        slot, diff = _D3A_STRATES_8[i % 8]
+        k = i // 8
+        circle = pools[slot][k % len(pools[slot])]
+        sc_seed = base_seed * 1_000_003 + i * 7919
+        b_seed = base_seed * 1_000_033 + i * 104_729 + 17
+        pair_specs.append((circle.circle_id, diff, sc_seed, b_seed))
+
+    arms: list[tuple[tuple[bool, str, str], str]] = [
+        (triplet, bot) for triplet in eval_triplets for bot in bots_l
+    ]
+    outcomes: dict[tuple[tuple[bool, str, str], str], list[_D3AOutcome]] = {
+        arm: [] for arm in arms
+    }
+
+    t0 = time.perf_counter()
+    deadline = t0 + max(0.0, float(budget_s))
+    n_done = 0
+    arret = "PLAFOND_DE_PAIRES"
+    first_batch = min(paires, 24)
+    batch_ends: list[int] = [first_batch]
+    pos = first_batch
+    while pos < paires:
+        pos = min(paires, pos + 64)
+        batch_ends.append(pos)
+
+    pool = mp.Pool(processes=workers) if workers > 1 else None
+    try:
+        for target in batch_ends:
+            if n_done > 0:
+                per_pair = (time.perf_counter() - t0) / float(n_done)
+                if time.perf_counter() + per_pair * (target - n_done) > deadline:
+                    arret = "BUDGET_DE_TEMPS"
+                    break
+            batch_specs = pair_specs[n_done:target]
+            tasks: list[_D3ATask] = [
+                (cid, diff, sc_seed, b_seed, bot, triplet[0], triplet[1], triplet[2])
+                for triplet, bot in arms
+                for cid, diff, sc_seed, b_seed in batch_specs
+            ]
+            res_list = (
+                [_play_d3a(t) for t in tasks]
+                if pool is None
+                else pool.map(_play_d3a, tasks, chunksize=4)
+            )
+            step = len(batch_specs)
+            for idx_arm, arm in enumerate(arms):
+                outcomes[arm].extend(res_list[idx_arm * step : (idx_arm + 1) * step])
+            n_done = target
+    finally:
+        if pool is not None:
+            pool.close()
+            pool.join()
+
+    cellules: list[dict[str, Any]] = []
+    for p in pistes_l:
+        for m in maintiens_l:
+            for c in couches_l:
+                triplet = (m, c, p)
+                for bot in bots_l:
+                    cellules.append(
+                        _summarize_d3a_cell(
+                            triplet,
+                            bot,
+                            outcomes[(triplet, bot)],
+                            outcomes[(REF_D3A_TRIPLET, bot)],
+                        )
+                    )
+
+    elapsed = time.perf_counter() - t0
+    return {
+        "schema": "banc-d3a-v1",
+        "question": question,
+        "reference": {
+            "parade_maintien": REF_D3A_TRIPLET[0],
+            "parade_couche": REF_D3A_TRIPLET[1],
+            "profil_piste": REF_D3A_TRIPLET[2],
+        },
+        "plan": {
+            "paires_demandees": paires,
+            "paires_jouees": n_done,
+            "arret": arret,
+            "pistes": pistes_l,
+            "maintiens": maintiens_l,
+            "couches": couches_l,
+            "bots": bots_l,
+            "strates": "8 strates égales {NORMAL, DIFFICILE} x {3, 4, 5, 6}",
+        },
+        "cellules": cellules,
+        "tracabilite": {
+            "commit": _git_head_sha(),
+            "empreinte_moteur_bots": compute_engine_bots_sha256(),
+            "python": f"{platform.python_implementation()} {platform.python_version()}",
+            "graine": base_seed,
+            "parties": n_done * len(arms),
+            "secondes": _r(elapsed, 2),
+        },
+    }
+
+
+def render_banc_d3a(report: dict[str, Any]) -> str:
+    """Résumé lisible d'un banc Volet 3A (une ligne par cellule)."""
+    plan = report["plan"]
+    tr = report["tracabilite"]
+    lines: list[str] = []
+    if report.get("question"):
+        lines.append(f"Question : {report['question']}")
+    lines.append(
+        f"Banc Volet 3A — {plan['paires_jouees']}/{plan['paires_demandees']} paire(s) CRN ({plan['arret']}), "
+        f"réf. (maintien=False, couche=aucun, piste=1-1-2-3-4)"
+    )
+    lines.append(
+        "piste | maint | couche | bot | %forêt (N/D) | arbres | Δ vs réf. [IC95] | %T7/%Év/%So | %Par/%Couch/Redr | ops/t | bga/t"
+    )
+    for c in report["cellules"]:
+        ic = c["ic95_delta_vs_ref"]
+        ic_s = "n.d." if ic is None else f"[{ic[0]:+.2f};{ic[1]:+.2f}]"
+        pn = "-" if c["pct_foret_normal"] is None else f"{c['pct_foret_normal']:.1f}"
+        pd = "-" if c["pct_foret_difficile"] is None else f"{c['pct_foret_difficile']:.1f}"
+        lines.append(
+            f"{c['profil_piste']} | {int(c['parade_maintien'])} | {c['parade_couche']} | {c['bot']} | "
+            f"{c['pct_foret']:.1f} ({pn}/{pd}) | {c['arbres_moy']:.2f} | "
+            f"{c['delta_arbres_vs_ref']:+.2f} {ic_s} | "
+            f"{c['pct_tour7']:.1f}/{c['pct_eveil']:.1f}/{c['pct_sommeil']:.1f} | "
+            f"{c['pct_parades']:.1f}/{c['pct_parades_couchant']:.1f}/{c['redressements_par_partie']:.2f} | "
+            f"{c['phys_ops_par_tour']:.1f} | {c['arrets_bga_par_tour']:.2f}"
+        )
+    lines.append(
+        f"Traçabilité : commit {tr['commit']}, {tr['python']}, {tr['parties']} parties, {tr['secondes']} s"
+    )
+    return "\n".join(lines)
+
+
 __all__ = [
+    "BANC_D3A_BOTS",
     "CONFIG_KEYS",
     "LOOKS",
     "MIN_STOP_PAIRS",
     "OBJECTIFS_TROIS",
+    "REF_D3A_TRIPLET",
     "SCHEMA",
     "Bras",
+    "banc_d3a",
     "compare",
     "config_defaults",
     "examen_tuiles",
     "pair_table",
     "parse_overrides",
+    "render_banc_d3a",
     "render_examen",
     "render_text",
     "table_pools",

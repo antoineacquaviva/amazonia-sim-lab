@@ -46,6 +46,14 @@ from engine.rng import (
 TRACK_LEN: int = 6
 DEFAULT_CHIFFRES_GRAVES: tuple[int, int, int, int, int] = (1, 1, 2, 3, 4)
 
+PARADE_COUCHE_MODES: tuple[str, ...] = ("aucun", "super", "toute")
+PROFILS_PISTE: dict[str, tuple[int, int, int, int, int]] = {
+    "1-1-2-3-4": (1, 1, 2, 3, 4),
+    "1-2-2-3-3": (1, 2, 2, 3, 3),
+    "2-2-2-2-3": (2, 2, 2, 2, 3),
+    "1-1-3-3-3": (1, 1, 3, 3, 3),
+}
+
 DIFFICULTY_POSITIONS: MappingProxyType[str, tuple[int, int]] = MappingProxyType(
     {
         "NORMAL": (1, 2),
@@ -188,6 +196,10 @@ class GameConfig:
     oubli_zone_fixe: int | None = None
     oubli_zone_modulee: bool = False
     cheffe_chantier_entame: bool = False
+    # Volet 3A (options à l'essai : maintien après Parade, machine couchée, profils de piste)
+    parade_maintien: bool = False
+    parade_couche: str = "aucun"
+    profil_piste: str = "1-1-2-3-4"
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -244,6 +256,14 @@ class GameConfig:
                 raise ValueError(
                     f"oubli_zone_fixe invalide : {self.oubli_zone_fixe!r} (attendu 1..{TRACK_LEN})"
                 )
+        if self.parade_couche not in PARADE_COUCHE_MODES:
+            raise ValueError(
+                f"parade_couche invalide : {self.parade_couche!r} (autorisés : {PARADE_COUCHE_MODES})"
+            )
+        if self.profil_piste not in PROFILS_PISTE:
+            raise ValueError(
+                f"profil_piste invalide : {self.profil_piste!r} (autorisés : {tuple(PROFILS_PISTE)})"
+            )
         if self.difficulty not in DIFFICULTIES:
             raise ValueError(
                 f"Difficulté invalide ({self.difficulty!r}) ; autorisées : {DIFFICULTIES}"
@@ -300,7 +320,16 @@ class GameConfig:
         )
         if not (1 <= sb <= 5 and 1 <= sa <= 5):
             raise ValueError(f"Positions initiales hors 1..5 : ({sb}, {sa})")
-        grav = tuple(int(x) for x in self.chiffres_graves)
+        piste_trees = PROFILS_PISTE[self.profil_piste]
+        raw_grav = tuple(int(x) for x in self.chiffres_graves)
+        if self.profil_piste != "1-1-2-3-4":
+            if raw_grav not in (DEFAULT_CHIFFRES_GRAVES, piste_trees):
+                raise ValueError(
+                    f"Conflit entre profil_piste={self.profil_piste!r} et chiffres_graves={self.chiffres_graves!r}"
+                )
+            grav: tuple[int, ...] = piste_trees
+        else:
+            grav = raw_grav
         n = len(norm)
         act_tiles = active_tiles_for_circle(norm)
         act_tiles_set = frozenset(act_tiles)
@@ -361,6 +390,7 @@ class GameConfig:
         object.__setattr__(self, "oubli_case_entiere", bool(self.oubli_case_entiere))
         object.__setattr__(self, "oubli_zone_modulee", bool(self.oubli_zone_modulee))
         object.__setattr__(self, "cheffe_chantier_entame", bool(self.cheffe_chantier_entame))
+        object.__setattr__(self, "parade_maintien", bool(self.parade_maintien))
         object.__setattr__(self, "piste_tactiques", piste)
         object.__setattr__(self, "tactiques_params", params)
         object.__setattr__(self, "repousse_symbols", rep_sym)
@@ -397,6 +427,10 @@ class GameConfig:
     def start_abatteuse(self) -> int:
         assert self.start_abatteuse_override is not None
         return self.start_abatteuse_override
+
+    @property
+    def parcel_trees(self) -> tuple[int, int, int, int, int]:
+        return PROFILS_PISTE[self.profil_piste]
 
     @property
     def palets_per_ray(self) -> int:
@@ -473,6 +507,7 @@ class MachineState:
     track_col: int = 0  # 1..6 si posé sur la Piste des Tactiques
     captive_anaconda: bool = False
     jeton_boite: bool = False
+    couchee: bool = False
 
     def clone(self) -> MachineState:
         return MachineState(
@@ -484,6 +519,7 @@ class MachineState:
             track_col=self.track_col,
             captive_anaconda=self.captive_anaconda,
             jeton_boite=self.jeton_boite,
+            couchee=self.couchee,
         )
 
 
@@ -641,6 +677,8 @@ class GameMetrics:
     m_fate_parade: int = 0
     m_fate_percee_ordinaire: int = 0
     m_fate_percee_coupe_rase: int = 0
+    m_parade_couche: int = 0
+    m_redressement_ouverture: int = 0
     arbres_couches_en_souches: int = 0
     souches_retirees_ordinaire: int = 0
     arbres_retires_ordinaire: int = 0
@@ -723,6 +761,8 @@ class GameMetrics:
             m_fate_parade=self.m_fate_parade,
             m_fate_percee_ordinaire=self.m_fate_percee_ordinaire,
             m_fate_percee_coupe_rase=self.m_fate_percee_coupe_rase,
+            m_parade_couche=self.m_parade_couche,
+            m_redressement_ouverture=self.m_redressement_ouverture,
             arbres_couches_en_souches=self.arbres_couches_en_souches,
             souches_retirees_ordinaire=self.souches_retirees_ordinaire,
             arbres_retires_ordinaire=self.arbres_retires_ordinaire,
@@ -807,6 +847,7 @@ class MachineObs:
     track_col: int
     captive_anaconda: bool
     jeton_boite: bool = False
+    couchee: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -949,13 +990,21 @@ class GameState:
         self.tisseur_actif_debut_tour: bool = False
         self.col_sombre: list[bool] = [False] * TRACK_LEN
 
+        init_trees: tuple[int, ...] = (
+            config.chiffres_graves
+            if (
+                config.profil_piste == "1-1-2-3-4"
+                and config.chiffres_graves != DEFAULT_CHIFFRES_GRAVES
+            )
+            else config.parcel_trees
+        )
         self.rayons: list[RayonState] = []
         for seat, peuple in enumerate(config.peuples):
             parcelles = [
                 ParcelState(
                     rang=r,
-                    chiffre_grave=config.chiffres_graves[r - 1],
-                    arbres_debout=config.chiffres_graves[r - 1],
+                    chiffre_grave=init_trees[r - 1],
+                    arbres_debout=init_trees[r - 1],
                     souches=0,
                     defenseurs=[],
                 )
@@ -1293,6 +1342,7 @@ class GameState:
                         track_col=ab.track_col,
                         captive_anaconda=ab.captive_anaconda,
                         jeton_boite=ab.jeton_boite,
+                        couchee=ab.couchee,
                     ),
                     bulldozer=MachineObs(
                         peuple=bu.peuple,
@@ -1303,6 +1353,7 @@ class GameState:
                         track_col=bu.track_col,
                         captive_anaconda=bu.captive_anaconda,
                         jeton_boite=bu.jeton_boite,
+                        couchee=bu.couchee,
                     ),
                     est_rase=r.est_rase,
                     jetons_percee=tuple(r.jetons_percee),
@@ -1586,12 +1637,14 @@ class GameState:
                     r.abatteuse.track_col,
                     r.abatteuse.captive_anaconda,
                     r.abatteuse.jeton_boite,
+                    r.abatteuse.couchee,
                     r.bulldozer.pos,
                     r.bulldozer.retiree,
                     r.bulldozer.anneaux,
                     r.bulldozer.track_col,
                     r.bulldozer.captive_anaconda,
                     r.bulldozer.jeton_boite,
+                    r.bulldozer.couchee,
                     len(r.jetons_percee),
                     tuple(
                         (
@@ -1655,6 +1708,7 @@ class GameState:
                         r.abatteuse.track_col,
                         r.abatteuse.captive_anaconda,
                         r.abatteuse.jeton_boite,
+                        *((True,) if r.abatteuse.couchee else ()),
                     ),
                     (
                         r.bulldozer.pos,
@@ -1663,6 +1717,7 @@ class GameState:
                         r.bulldozer.track_col,
                         r.bulldozer.captive_anaconda,
                         r.bulldozer.jeton_boite,
+                        *((True,) if r.bulldozer.couchee else ()),
                     ),
                     tuple(
                         (
@@ -1789,6 +1844,14 @@ def audit_invariants(state: GameState) -> list[str]:
     mat_active = ts_mat is not None and ts_mat.status == STATUS_ACTIF
     mat_pos = ts_mat.matamata_pos if ts_mat is not None else None
     palets_per_ray = cfg.palets_per_ray
+    expected_trees: tuple[int, ...] = (
+        cfg.chiffres_graves
+        if (
+            cfg.profil_piste == "1-1-2-3-4"
+            and cfg.chiffres_graves != DEFAULT_CHIFFRES_GRAVES
+        )
+        else cfg.parcel_trees
+    )
 
     for r in rayons:
         r_seat = r.seat
@@ -1803,9 +1866,14 @@ def audit_invariants(state: GameState) -> list[str]:
             if pa < 0 or ps < 0:
                 errs.append(f"Palets négatifs en ({r_peuple}, {p.rang})")
             pal = pa + ps
-            if pal > p.chiffre_grave:
+            expected_p_max = expected_trees[p.rang - 1]
+            if p.chiffre_grave != expected_p_max:
                 errs.append(
-                    f"Palets > chiffre gravé en ({r_peuple}, {p.rang}): {pal} > {p.chiffre_grave}"
+                    f"chiffre_grave incohérent en ({r_peuple}, {p.rang}): {p.chiffre_grave} != {expected_p_max}"
+                )
+            if pal > expected_p_max:
+                errs.append(
+                    f"Palets > chiffre gravé en ({r_peuple}, {p.rang}): {pal} > {expected_p_max}"
                 )
             ray_palets += pal
             tot_a += pa
@@ -1856,6 +1924,13 @@ def audit_invariants(state: GameState) -> list[str]:
         ab = r.abatteuse
         bu = r.bulldozer
         anneaux_machines += ab.anneaux + bu.anneaux
+        for m in (ab, bu):
+            if m.retiree and m.couchee:
+                errs.append(f"Machine retirée et couchée {m.peuple}/{m.mtype}")
+            if m.couchee and m.track_col != 0:
+                errs.append(
+                    f"Machine couchée sur piste {m.peuple}/{m.mtype} col={m.track_col}"
+                )
         if r.est_rase:
             if not ab.retiree or not bu.retiree:
                 errs.append(f"Machine non retirée sur rayon rasé {r_peuple}")

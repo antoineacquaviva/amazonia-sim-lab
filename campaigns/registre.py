@@ -48,6 +48,7 @@ INSTRUMENTS: dict[str, str] = {
     "enjeux": "enjeux",
     "usages": "usages",
     "causes": "causes",
+    "banc-d3a": "labo",
     "pretir": "programme",
     "campagne": "runner_s5",
 }
@@ -91,6 +92,9 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "oubli_zone_fixe": "témoin borne fixe zone d'Oubli des Rêves 1..4 ou 1..5",
     "oubli_zone_modulee": "témoin ancienne modulation zone d'Oubli 1..5 ou 1..4 selon Peuples Oniriques",
     "cheffe_chantier_entame": "La Cheffe sur chantier déjà entamé",
+    "parade_maintien": "Volet 3A maintien des Défenseurs après Parade Combat",
+    "parade_couche": "Volet 3A machine couchée après Parade ou Super-Parade redressement",
+    "profil_piste": "Volet 3A profil de piste arbres parcelles 1-1-2-3-4 1-2-2-3-3 2-2-2-2-3 1-1-3-3-3",
 }
 
 
@@ -678,6 +682,37 @@ def instrument_d_un_resultat(r: dict[str, Any]) -> str | None:
     }.get(famille, famille if famille in INSTRUMENTS else None)
 
 
+def _de_banc_d3a(r: dict[str, Any]) -> Iterator[Mesure | None]:
+    for i, c in enumerate(r.get("cellules") or []):
+        val = c.get("delta_arbres_vs_ref")
+        if not isinstance(val, (int, float)):
+            continue
+        piste = c.get("profil_piste")
+        maint = c.get("parade_maintien")
+        couche = c.get("parade_couche")
+        yield _mesure(
+            f"Volet 3A (piste={piste}, maintien={maint}, couche={couche}) moins réf.",
+            (float(val), _ic(c.get("ic95_delta_vs_ref"))),
+            "arbres",
+            "ecart",
+            chemin=f"cellules/{i}/delta_arbres_vs_ref",
+            bots=[c.get("bot")],
+            mots=[
+                "Volet 3A",
+                str(piste),
+                str(couche),
+                MOTS_DES_OPTIONS["parade_maintien"],
+                MOTS_DES_OPTIONS["parade_couche"],
+                MOTS_DES_OPTIONS["profil_piste"],
+            ],
+            taille={"paires": c.get("n_paires")},
+            extra={
+                "pct_foret": c.get("pct_foret"),
+                "arbres_moy": c.get("arbres_moy"),
+            },
+        )
+
+
 _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "comparer": _de_comparaison,
     "examen": _d_examen,
@@ -689,6 +724,7 @@ _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "enjeux": _d_enjeux,
     "epreuve": _d_epreuve,
     "banc": _de_banc,
+    "banc-d3a": _de_banc_d3a,
     "campagne": _de_campagne,
 }
 
