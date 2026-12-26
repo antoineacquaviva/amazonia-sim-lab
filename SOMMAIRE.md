@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3797 mesures, 162 calculs. 0 à jour, 41 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3799 mesures, 163 calculs. 0 à jour, 43 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-d3b-sans-appariement
+
+26 déc. 2026 · à rejouer · commit `bb2c472` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Bouquet complet epure sans convention d'appariement`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Bouquet complet epure sans convention d'appariement — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B4_SANS_APPARIEMENT | +0.71 arbres [+0.52 ; +0.90], négligeable | 1536 paires |
+| Bouquet complet epure sans convention d'appariement — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -1.43 arbres [-1.68 ; -1.18], établi | 1536 paires |
 
 ## tir-d3b-ibijau-sans-humains
 
