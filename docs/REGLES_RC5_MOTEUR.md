@@ -218,7 +218,7 @@ Le nombre de tours (7) reste figé : la piste des Tactiques et celle des Rêves 
 
 ### 5 bis. La Clairière aux Racines, adoptée le 24 déc. 2026
 
-Proposée par l'auteur le 24 décembre 2026, mesurée, relue par une autre IA, puis **adoptée par l'auteur le même jour**. Le Cœur, le nouveau Tapir et la nouvelle Termitière sont **actifs par défaut** ; les parties témoins ont été régénérées (594 des 649 ont changé). Pour rejouer le jeu v1.0-rc5, éteindre les trois ensemble : `clairiere=false tapir_clairiere=false termitiere_clairiere=false`. Les compléments exigent `clairiere`. Ses mesures et les lectures du texte confirmées sont dans [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
+Proposée par l'auteur le 24 décembre 2026, mesurée, relue par une autre IA, puis **adoptée par l'auteur le même jour**. Le Cœur, le nouveau Tapir et la nouvelle Termitière sont **actifs par défaut** ; les parties témoins ont été régénérées (594 des 649 ont changé). Depuis les deux adoptions du 26 décembre (sections 5 ter et 6), rejouer le jeu v1.0-rc5 demande d'éteindre **sept** options : `clairiere=false tapir_clairiere=false termitiere_clairiere=false gardiens_vague1=false tambour_appel=false oubli_case_entiere=false parade_maintien=false`. Vérifié : les 649 parties témoins de v1.0-rc5 sont alors identiques. Avec les trois premières seulement (`JEU_RC5`), on joue un jeu mixte. Pour le jeu du 25 décembre (Clairière seule), éteindre les quatre dernières ; vérifié de même. Les compléments exigent `clairiere`. Ses mesures et les lectures du texte confirmées sont dans [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
 
 | Option | Défaut | Effet |
 | --- | --- | --- |

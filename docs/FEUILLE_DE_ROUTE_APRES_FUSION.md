@@ -25,9 +25,17 @@ flowchart TD
 
 Les étapes sont ordonnées, pas datées : on passe à la suivante quand le critère est rempli.
 
+## Où l'on en est le 26 décembre 2026
+
+- **Les étapes 0 à 3 et 5 à 7 sont faites** et fusionnées dans `main`. Le tableau du 24 décembre, plus bas, est gardé comme trace.
+- **Étape 4 :** Claude et ChatGPT ont passé les six questions le 26 décembre. Claude les réussit ; ChatGPT rejouait au lieu de consulter, faute d'un registre complet. Cause trouvée et corrigée : `consulter` dit d'où vient son registre, et [`REGISTRE_SANS_CLONE.md`](REGISTRE_SANS_CLONE.md) donne la marche, essayée avec succès par ChatGPT. Gemini ne peut rien lancer : il lit le fichier unique de la page « Releases ».
+- **Le jeu a encore évolué :** le Dossier 2ter simplifié et le Volet 3A (maintien des Défenseurs après tout Combat) sont adoptés le 26 décembre et actifs par défaut.
+- **En attente de l'auteur :** le Volet 3B, mesuré sur la branche `essai-remparts-d3b` ([rapport](https://github.com/antoineacquaviva/amazonia-sim-lab/blob/essai-remparts-d3b/docs/ESSAI_REMPARTS_D3B.md)), non fusionné.
+- **Reste à faire, une fois les règles arrêtées :** rejouer la campagne et le contrôle des bots. Aucune mesure du registre ne décrit le jeu actuel. Une seule campagne, après la dernière décision.
+
 ## Avancement au 24 décembre 2026
 
-Les lettres renvoient aux exigences du [cahier des charges](CAHIER_DES_CHARGES_APRES_FUSION.md). Tout ce qui est « fait » est sur la branche `apres-fusion`, en attente de relecture.
+Les lettres renvoient aux exigences du [cahier des charges](CAHIER_DES_CHARGES_APRES_FUSION.md). Tout ce qui est « fait » est dans `main`.
 
 | Exigences | État |
 | --- | --- |
@@ -36,7 +44,7 @@ Les lettres renvoient aux exigences du [cahier des charges](CAHIER_DES_CHARGES_A
 | B1 à B4 : catalogue des questions | Fait : `docs/CATALOGUE_DES_QUESTIONS.md`, `labo.py catalogue` ; un test joue les douze commandes |
 | B5, B6 : lecture des résultats | Fait : `docs/LECTURE_DES_RESULTATS.md`, `labo.py consulter --detail` ; un test refuse une rubrique non expliquée. Vérifiée sur les fichiers de la campagne : toutes les rubriques sont expliquées, 14 unités mal affichées ont été corrigées |
 | C1 à C4 : interface commune | Fait : six verbes, constats de vingt lignes au plus, code de rejeu vérifié d'un Python à l'autre |
-| C5 : accès des trois IA | À vérifier par les essais en conversation (étape 4) |
+| C5 : accès des trois IA | Vérifié le 26 déc. : Claude et ChatGPT consultent et mesurent ; Gemini lit seulement |
 | D1 à D4 : contrôle des bots, journal, angles morts | Fait : `labo.py controle`, `docs/CONTROLE_DES_BOTS.md`, `docs/JOURNAL_DES_BOTS.md`, `docs/ANGLES_MORTS_DES_BOTS.md` |
 | D5, D6 : deux familles, deux IA | Règles écrites. Pour la règle de l'étape 6, Claude a adapté les deux familles, sur décision de l'auteur. La contre-expertise par une autre IA est faite (24 décembre) : verdict « à corriger », trois défauts des bots corrigés |
 | E1 à E3 : changement de règle | Reçues sur « La Clairière aux Racines » (branche `regle-clairiere`) : option éteinte et 649 parties témoins identiques (E1), jeu actuel toujours jouable (E2), règle, bots et instrument dans des commits séparés (E3) |
@@ -53,7 +61,7 @@ Deux défauts d'instruments ont été trouvés en chemin. Ils sont corrigés dep
 
 - **Fait le 24 décembre :** contrôles au vert, 649 parties témoins identiques, commandes `comparer`, `etude`, `rejouer` et `usages` essayées sur `main`.
 - **Fait aussi :** ces trois documents sont rangés dans `docs/` (les questions d’essai n’y sont pas) ; les renvois à l’ancienne branche sont corrigés.
-- **Reste :** fermer la demande de fusion nº 1, devenue sans objet.
+- **Fait le 25 décembre :** la demande de fusion nº 1, devenue sans objet, est fermée.
 - **Fini quand** les trois IA lisent les mêmes documents et qu’aucun ne renvoie à une ancienne branche.
 - **Auteur :** relit les trois documents et dit ce qui ne convient pas.
 
@@ -143,6 +151,8 @@ Le recodage des bots reste à répartir au premier changement de règle. L’exi
 | Essais de l’étape 4 | L’auteur les fait après la fusion, sur le jeu adopté | Décidé le 25 décembre |
 | Retouches des bots relevées à la relecture | Avec la prochaine révision des bots ou des règles, pas avant | Décidé le 25 décembre |
 | Demande de fusion nº 1 | Fermée, son contenu étant déjà dans `main` | Fait le 25 décembre |
+| Dossier 2ter simplifié | Adopté, actif par défaut | Décidé le 26 décembre |
+| Volet 3A : maintien des Défenseurs après tout Combat | Adopté, actif par défaut ; machine couchée abandonnée, piste 1-1-2-3-4 gardée | Décidé le 26 décembre |
 | Nom de version | Le jeu garde le nom « v1.0-rc5 » | Décidé le 25 décembre |
 | Qui construit | Claude construit, les autres IA relisent | Décidé le 24 décembre |
 | Liberté des IA | Elles consultent et explorent sans demander, annoncent une confirmation, demandent l’accord pour un calcul long | Règle par défaut, à revoir après les essais |

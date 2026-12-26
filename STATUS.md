@@ -1,7 +1,7 @@
 # État d'avancement — `amazonia-sim-lab`
 
 - **Statut courant :** `V1_0_RC5_FUSIONNE_PRET_POUR_CAMPAGNE`
-- **Date :** 24 décembre 2026
+- **Date :** 26 décembre 2026
 - **Branche :** `main`
 
 ## Jalons actifs
@@ -26,7 +26,8 @@
    - **Pré-tir & validateur :** `scripts/pre_tir.py` et `scripts/valider_pretir.py`.
 6. **Rapport de fusion & validation finale :** `docs/RAPPORT_FUSION_RC5.md` et `data/digests/banc_fusion_rc5.json` (branches sources `feat/simulation-research` et `labo-mesure` ainsi que la PR #1 brouillon préservées intactes).
 7. **Chantiers d'après fusion (fusionnés dans `main` le 24 déc. 2026) :** registre des mesures (branche `registre`, `scripts/labo.py consulter`), catalogue des questions, lecture des résultats, contrôle des bots et journal des essais. Ordre et avancement : `docs/FEUILLE_DE_ROUTE_APRES_FUSION.md`. La campagne complète du 24 déc. 2026 (commit `9ece71d`, 66 754 parties et onze mesures du labo) est versée au registre ; son analyse part de `docs/LECTURE_CAMPAGNE_9ece71d.md`. L'analyse est terminée (24 déc. 2026) : le gel est levé, les deux défauts d'instruments sont corrigés, et `scripts/labo.py bouge` donne le rapport « ce qui a bougé » entre deux versions.
-8. **« La Clairière aux Racines » est adoptée (auteur, 24 déc. 2026) et active par défaut** dans `main` (fusion du 25 déc. 2026) : nouveau Cœur, nouveau Tapir, nouvelle Termitière. Mesurée après contre-expertise par une autre IA (16 tirs, 173 184 parties) : `docs/ESSAI_CLAIRIERE_AUX_RACINES.md`. Parties témoins régénérées (594 sur 649 ont changé). Le jeu v1.0-rc5 reste jouable en option. La campagne complète est rejouée sur le jeu adopté (25 déc. 2026, `docs/LECTURE_CAMPAGNE_CLAIRIERE.md`) ; les mesures de l'ancien jeu restent au registre comme historique. Bilan des chantiers : `docs/BILAN_APRES_FUSION.md`.
+8. **« La Clairière aux Racines » est adoptée (auteur, 24 déc. 2026) et active par défaut** dans `main` (fusion du 25 déc. 2026) : nouveau Cœur, nouveau Tapir, nouvelle Termitière. Mesurée après contre-expertise par une autre IA (16 tirs, 173 184 parties) : `docs/ESSAI_CLAIRIERE_AUX_RACINES.md`. Parties témoins régénérées (594 sur 649 ont changé). Le jeu v1.0-rc5 reste jouable en option. À cette étape, la campagne complète est rejouée sur le jeu adopté (25 déc. 2026, avant les deux adoptions du point 9 ; `docs/LECTURE_CAMPAGNE_CLAIRIERE.md`) ; les mesures de l'ancien jeu restent au registre comme historique. Bilan des chantiers : `docs/BILAN_APRES_FUSION.md`.
+9. **Deux règles de plus adoptées par l'auteur le 26 déc. 2026, actives par défaut :** le Dossier 2ter simplifié (`docs/ESSAI_REVES_D2TER.md`) et le maintien des Défenseurs après tout Combat, Volet 3A (`docs/ESSAI_PARADE_PISTES_D3A.md`). Rejouer v1.0-rc5 demande maintenant d'éteindre sept options : `AGENTS.md`, section 1, point 9. **La campagne n'est pas rejouée sur ce jeu :** aucune mesure du registre n'est à jour, le contrôle des bots attend un banc. Le Volet 3B est mesuré sur `essai-remparts-d3b`, en attente de la décision de l'auteur.
 
 ## Commandes usuelles
 ```bash
