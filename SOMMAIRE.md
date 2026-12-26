@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3837 mesures, 169 calculs. 0 à jour, 81 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3843 mesures, 170 calculs. 0 à jour, 87 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -43,6 +43,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -2.34 arbres [-2.58 ; -2.10], établi | 1536 paires |
 | Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) | B3_ATTENTIF | -2.20 arbres [-2.44 ; -1.97], établi | 1536 paires |
 | Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -1.62 arbres [-1.86 ; -1.39], établi | 1536 paires |
+
+## tir-d3b-noyau-epure
+
+26 déc. 2026 · à rejouer · commit `2d0d77e` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Noyau des remparts (voie epuree) contre socle`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Noyau des remparts (voie epuree) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | -0.07 arbres [-0.35 ; +0.22], négligeable | 1536 paires |
+| Noyau des remparts (voie epuree) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B4_EXPERT | -1.93 arbres [-2.26 ; -1.61], établi | 1536 paires |
+| Noyau des remparts (voie epuree) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -2.03 arbres [-2.36 ; -1.71], établi | 1536 paires |
+| Noyau des remparts (voie epuree) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -1.16 arbres [-1.38 ; -0.94], établi | 1536 paires |
+| Noyau des remparts (voie epuree) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B3_ATTENTIF | -0.99 arbres [-1.21 ; -0.76], établi | 1536 paires |
+| Noyau des remparts (voie epuree) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.68 arbres [-0.91 ; -0.46], négligeable | 1536 paires |
 
 ## tir-d3b-ibijau-sans-humains
 
