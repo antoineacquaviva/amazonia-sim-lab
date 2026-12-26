@@ -1,0 +1,18 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "caiman_recul=true",
+    "--avec-tuiles",
+    "1",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables"
+  ]
+}
