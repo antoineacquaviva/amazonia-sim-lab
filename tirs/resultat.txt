@@ -1,0 +1,13 @@
+Tir : labo.py banc-d3b --presets noyau_ibijau,noyau_ins2 --paires 1024 --budget-s 3000 --question 'Banc D3B noyau + Ibijau x2 et noyau + 2 Insectes au depart'
+Question : Banc D3B noyau + Ibijau x2 et noyau + 2 Insectes au depart
+Banc Volet 3B — 1024/1024 paire(s) CRN (PLAFOND_DE_PAIRES), réf. preset=socle (socle main : maintien=True, piste=1-1-2-3-4)
+preset | bot | %forêt (N/D) | arbres | Δ vs réf. [IC95] | %T7/%Év/%So | %Par/RecPar | ops/t | bga/t
+noyau_ibijau | B1_DEBUTANT | 39.6 (43.6/35.6) | 19.64 | +0.00 [+0.00;+0.00] | 100.0/0.0/0.0 | 22.2/0.00 | 40.9 | 3.35
+noyau_ibijau | B3_ATTENTIF | 62.8 (67.6/57.9) | 31.23 | -1.59 [-1.88;-1.30] | 79.9/0.2/19.9 | 11.2/0.00 | 46.8 | 4.46
+noyau_ibijau | B4_EXPERT | 62.8 (68.5/57.1) | 31.19 | -1.90 [-2.28;-1.52] | 75.3/5.7/19.0 | 18.8/0.00 | 43.7 | 4.07
+noyau_ins2 | B1_DEBUTANT | 40.1 (44.0/36.1) | 19.86 | +0.22 [+0.16;+0.27] | 100.0/0.0/0.0 | 23.1/0.00 | 40.9 | 3.35
+noyau_ins2 | B3_ATTENTIF | 64.3 (69.2/59.3) | 32.02 | -0.79 [-1.06;-0.53] | 79.0/0.3/20.7 | 12.3/0.00 | 46.6 | 4.48
+noyau_ins2 | B4_EXPERT | 63.6 (69.2/58.0) | 31.56 | -1.52 [-1.91;-1.14] | 72.9/5.4/21.8 | 19.7/0.00 | 43.7 | 4.06
+Traçabilité : commit 847831d, PyPy 3.11.17, 9216 parties, 330.22 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas rien sur le plaisir ni la clarté · Rejeu : labo.py banc-d3b --presets noyau_ibijau,noyau_ins2 --paires 1024 --budget-s 3000 --question 'Banc D3B noyau + Ibijau x2 et noyau + 2 Insectes au depart' --workers 4 (commit 847831d)
+Machine : PyPy 3.11.17, 4 cœurs, 330 s, code 0
