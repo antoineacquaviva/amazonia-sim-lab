@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3825 mesures, 167 calculs. 0 à jour, 69 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3831 mesures, 168 calculs. 0 à jour, 75 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -30,6 +30,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.27 arbres [+0.06 ; +0.49], négligeable | 192 paires |
 | Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} | B3_ATTENTIF | +0.29 arbres [+0.05 ; +0.54], négligeable | 192 paires |
 | Apport propre du depart a 2 Insectes par-dessus le noyau — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.21 arbres [+0.00 ; +0.42], négligeable | 192 paires |
+
+## tir-d3b-opt-12-ibijau
+
+26 déc. 2026 · à rejouer · commit `dae943d` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --avec-tuiles 12 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) (objectif CONSERVATION_PURE) | B4_EXPERT | -0.19 arbres [-0.39 ; +0.01], négligeable | 768 paires |
+| Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) | B4_EXPERT | -0.07 arbres [-0.24 ; +0.11], négligeable | 768 paires |
+| Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +0.04 arbres [-0.21 ; +0.28], négligeable | 384 paires |
+| Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -2.34 arbres [-2.58 ; -2.10], établi | 1536 paires |
+| Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) | B3_ATTENTIF | -2.20 arbres [-2.44 ; -1.97], établi | 1536 paires |
+| Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables avec #12 L'Ibijau) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -1.62 arbres [-1.86 ; -1.39], établi | 1536 paires |
 
 ## tir-d3b-ibijau-sans-humains
 
