@@ -1,0 +1,16 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "permutation_16_19=true",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere)"
+  ]
+}
