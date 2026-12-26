@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3791 mesures, 161 calculs. 0 à jour, 35 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3797 mesures, 162 calculs. 0 à jour, 41 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -17,6 +17,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B4_EXPERT | -0.12 arbres [-0.29 ; +0.04], négligeable | 96 paires |
 | Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B3_ATTENTIF | -0.58 arbres [-0.79 ; -0.37], négligeable | 384 paires |
+
+## tir-d3b-banc-options
+
+26 déc. 2026 · à rejouer · commit `847831d` · `labo.py banc-d3b --presets noyau_ibijau,noyau_ins2 --paires 1024 --budget-s 3000 --question Banc D3B noyau + Ibijau x2 et noyau + 2 Insectes au depart`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Volet 3B (preset=noyau_ibijau) moins réf. socle | B1_DEBUTANT | +0.00 arbres [+0.00 ; +0.00], non établi | 1024 paires |
+| Volet 3B (preset=noyau_ibijau) moins réf. socle | B3_ATTENTIF | -1.59 arbres [-1.88 ; -1.30], établi | 1024 paires |
+| Volet 3B (preset=noyau_ibijau) moins réf. socle | B4_EXPERT | -1.90 arbres [-2.28 ; -1.52], établi | 1024 paires |
+| Volet 3B (preset=noyau_ins2) moins réf. socle | B1_DEBUTANT | +0.22 arbres [+0.16 ; +0.27], établi | 1024 paires |
+| Volet 3B (preset=noyau_ins2) moins réf. socle | B3_ATTENTIF | -0.79 arbres [-1.06 ; -0.53], établi | 1024 paires |
+| Volet 3B (preset=noyau_ins2) moins réf. socle | B4_EXPERT | -1.52 arbres [-1.91 ; -1.14], établi | 1024 paires |
 
 ## tir-d3b-banc-noyau
 
