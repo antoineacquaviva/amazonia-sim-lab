@@ -1,0 +1,16 @@
+Tir : labo.py comparer --variante atele_coeur=true --avec-tuiles 3 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question 'Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables'
+Question : Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables
+Référence : {"jeu": "v1.0-rc5 par défaut"}
+Variante  : {"atele_coeur": true}
+Écart = variante - référence, en arbres au score officiel (seuil d'intérêt : 1.0 arbre)
+Tables : avec #03 (64 tables)
+- B4_EXPERT / fin anticipée sans bonus : -0.57 arbre(s), IC95 [-0.87 ; -0.27], réf. 30.74 | fins anticipées 15.76 % (+0.8) | 1536 paires, 260.6 s | NEGLIGEABLE (PLAFOND_DE_PAIRES) | Éveil 0.0 -> 0.0 %, Sommeil 15.76 -> 16.54 %, les deux 0.0 -> 0.0 %
+- B4_EXPERT / fin anticipée avec bonus : -2.10 arbre(s), IC95 [-2.42 ; -1.77], réf. 32.46 | fins anticipées 38.8 % (-15.3) | 1536 paires, 211.8 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 9.51 -> 6.51 %, Sommeil 29.1 -> 16.67 %, les deux 0.2 -> 0.33 %
+- B4_EXPERT / fin anticipée prioritaire : -1.39 arbre(s), IC95 [-1.70 ; -1.07], réf. 33.35 | fins anticipées 46.42 % (-9.5) | 1536 paires, 204.2 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 10.68 -> 11.07 %, Sommeil 35.03 -> 25.33 %, les deux 0.72 -> 0.52 %
+- B3_ATTENTIF / fin anticipée sans bonus : -1.92 arbre(s), IC95 [-2.15 ; -1.68], réf. 33.89 | fins anticipées 24.28 % (-3.1) | 1536 paires, 72.6 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 0.0 -> 0.0 %, Sommeil 24.28 -> 21.16 %, les deux 0.0 -> 0.0 %
+- B3_ATTENTIF / fin anticipée avec bonus : -1.69 arbre(s), IC95 [-1.93 ; -1.45], réf. 33.18 | fins anticipées 22.2 % (-3.4) | 1536 paires, 41.4 s | EFFET_NEGATIF (PRECISION_ATTEINTE) | Éveil 1.89 -> 0.52 %, Sommeil 20.18 -> 18.16 %, les deux 0.13 -> 0.13 %
+- B3_ATTENTIF / fin anticipée prioritaire : -0.91 arbre(s), IC95 [-1.17 ; -0.65], réf. 31.9 | fins anticipées 33.79 % (-10.0) | 1536 paires, 34.4 s | EFFET_NEGATIF (PLAFOND_DE_PAIRES) | Éveil 11.91 -> 4.23 %, Sommeil 21.09 -> 19.21 %, les deux 0.78 -> 0.39 %
+Robustesse : DEPEND_DU_BOT_OU_DE_L_OBJECTIF (6 cellule(s), heuristique, recherche)
+Traçabilité : commit 1e14ce6, PyPy 3.11.17, 18432 parties, 825.3 s
+Niveau 3 (approfondir) · Réserve : joueurs simulés ; ne dit pas ce que vaudrait une règle que le moteur ne connaît pas · Rejeu : labo.py comparer --variante atele_coeur=true --avec-tuiles 3 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question 'Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables' --workers 4 (commit 1e14ce6)
+Machine : PyPy 3.11.17, 4 cœurs, 825 s, code 0
