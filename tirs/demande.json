@@ -1,0 +1,17 @@
+{
+  "commande": [
+    "banc-d3a",
+    "--pistes",
+    "1-1-3-3-3",
+    "--maintien",
+    "false",
+    "--couche",
+    "aucun,super,toute",
+    "--paires",
+    "1024",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Banc D3A piste 1-1-3-3-3 avec retour des Defenseurs (3 cas)"
+  ]
+}
