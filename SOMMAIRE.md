@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3566 mesures, 133 calculs. 631 à jour, 396 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3568 mesures, 134 calculs. 631 à jour, 398 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -58,6 +58,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Dossier 2ter sur les tables sans les Humains (Entites seules ou 0 Onirique) — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B4_EXPERT | -0.61 arbres [-0.87 ; -0.35], négligeable | 768 paires |
 | Dossier 2ter sur les tables sans les Humains (Entites seules ou 0 Onirique) — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B3_ATTENTIF | -0.34 arbres [-0.54 ; -0.15], négligeable | 384 paires |
+
+## tir-d2ter-sans-appariement
+
+26 déc. 2026 · à rejouer · commit `543e80b` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Dossier 2ter sans convention d'appariement`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Dossier 2ter sans convention d'appariement — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B4_SANS_APPARIEMENT | -0.88 arbres [-1.11 ; -0.65], établi | 1536 paires |
+| Dossier 2ter sans convention d'appariement — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B3_SANS_APPARIEMENT | -0.88 arbres [-1.11 ; -0.66], établi | 1536 paires |
 
 ## tir-d2ter-apport-b3
 
