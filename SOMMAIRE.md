@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3750 mesures, 155 calculs. 0 à jour, 86 à rejouer, 3664 historique. État calculé le 26 déc. 2026 par rapport à main (commit df0c872).
+3756 mesures, 156 calculs. 0 à jour, 92 à rejouer, 3664 historique. État calculé le 26 déc. 2026 par rapport à main (commit df0c872).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -145,6 +145,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Volet 3A (piste=1-1-2-3-4, maintien=True, couche=toute) moins réf. | B1_DEBUTANT | +5.34 arbres [+5.06 ; +5.62], établi | 1024 paires |
 | Volet 3A (piste=1-1-2-3-4, maintien=True, couche=toute) moins réf. | B3_ATTENTIF | +1.70 arbres [+1.46 ; +1.94], établi | 1024 paires |
 | Volet 3A (piste=1-1-2-3-4, maintien=True, couche=toute) moins réf. | B4_EXPERT | +2.70 arbres [+2.28 ; +3.12], établi | 1024 paires |
+
+## tir-d3a-axe-toute
+
+26 déc. 2026 · à rejouer · commit `d1e965e` · `labo.py comparer --variante parade_couche=toute --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs) — {"parade_couche": "toute"} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | +3.91 arbres [+3.59 ; +4.23], établi | 1536 paires |
+| Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs) — {"parade_couche": "toute"} moins jeu par défaut | B4_EXPERT | +2.55 arbres [+2.21 ; +2.89], établi | 1536 paires |
+| Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs) — {"parade_couche": "toute"} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | +2.11 arbres [+1.77 ; +2.46], établi | 1536 paires |
+| Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs) — {"parade_couche": "toute"} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +1.62 arbres [+1.40 ; +1.85], établi | 768 paires |
+| Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs) — {"parade_couche": "toute"} moins jeu par défaut | B3_ATTENTIF | +1.60 arbres [+1.36 ; +1.84], établi | 768 paires |
+| Effet propre de parade_couche=toute (6 cellules B4/B3 x 3 objectifs) — {"parade_couche": "toute"} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +1.76 arbres [+1.52 ; +2.00], établi | 768 paires |
 
 ## tir-d3a-axe-super
 
