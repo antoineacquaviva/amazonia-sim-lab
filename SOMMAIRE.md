@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3557 mesures, 131 calculs. 631 à jour, 387 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3559 mesures, 132 calculs. 631 à jour, 389 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -49,6 +49,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Perte de la table privée d'un usage : aucune Infiltration | B3_ATTENTIF | +1.98 arbres [+1.38 ; +2.59], établi | 384 blocs |
 | Perte de la table privée d'un usage : aucun Piège tendu | B3_ATTENTIF | +1.04 arbres [+0.67 ; +1.40], établi | 384 blocs |
 | Perte de la table privée d'un usage : aucun Piège tendu, sur les seules tables où siègent les REPTILES | B3_ATTENTIF | +1.38 arbres [+0.90 ; +1.87], établi | 384 blocs |
+
+## tir-d2ter-sans-humains
+
+26 déc. 2026 · à rejouer · commit `cf938d0` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --sans-tuiles 21,22,23,24,25 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Dossier 2ter sur les tables sans les Humains (Entites seules ou 0 Onirique)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Dossier 2ter sur les tables sans les Humains (Entites seules ou 0 Onirique) — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B4_EXPERT | -0.61 arbres [-0.87 ; -0.35], négligeable | 768 paires |
+| Dossier 2ter sur les tables sans les Humains (Entites seules ou 0 Onirique) — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B3_ATTENTIF | -0.34 arbres [-0.54 ; -0.15], négligeable | 384 paires |
 
 ## tir-d2ter-3j
 
