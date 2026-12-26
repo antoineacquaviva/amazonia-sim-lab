@@ -1,0 +1,13 @@
+{
+  "commande": [
+    "banc-d3b",
+    "--presets",
+    "noyau_ibijau,noyau_ins2",
+    "--paires",
+    "1024",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Banc D3B noyau + Ibijau x2 et noyau + 2 Insectes au depart"
+  ]
+}
