@@ -1,0 +1,13 @@
+{
+  "commande": [
+    "banc-d3b",
+    "--presets",
+    "complet_epure,complet_recul",
+    "--paires",
+    "1024",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Banc D3B bouquets complets (epure vs avec recul sur Parade > Seuil)"
+  ]
+}
