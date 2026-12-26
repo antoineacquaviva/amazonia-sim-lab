@@ -1,0 +1,19 @@
+{
+  "commande": [
+    "comparer",
+    "--variante",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "--bots",
+    "B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "2400",
+    "--question",
+    "Dossier 2ter sans convention d'appariement"
+  ]
+}
