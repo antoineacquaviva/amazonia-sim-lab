@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3658 mesures, 143 calculs. 631 à jour, 488 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3664 mesures, 144 calculs. 631 à jour, 494 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -121,6 +121,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -1.72 arbres [-1.95 ; -1.49], établi | 1536 paires |
 | Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) | B3_ATTENTIF | -1.66 arbres [-1.89 ; -1.43], établi | 1536 paires |
 | Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23) — {"cheffe_chantier_entame": true, "gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} (tables avec #23 Le Rêve de la Cheffe) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -2.17 arbres [-2.42 ; -1.92], établi | 1536 paires |
+
+## tir-d2ter-oubli-seul
+
+26 déc. 2026 · à rejouer · commit `3b93123` · `labo.py comparer --variante oubli_case_entiere=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel — {"oubli_case_entiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | -0.47 arbres [-0.69 ; -0.25], négligeable | 1536 paires |
+| Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel — {"oubli_case_entiere": true} moins jeu par défaut | B4_EXPERT | -0.75 arbres [-1.02 ; -0.47], établi | 1536 paires |
+| Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel — {"oubli_case_entiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.73 arbres [-1.03 ; -0.44], établi | 1536 paires |
+| Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel — {"oubli_case_entiere": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.96 arbres [-1.17 ; -0.76], établi | 1536 paires |
+| Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel — {"oubli_case_entiere": true} moins jeu par défaut | B3_ATTENTIF | -0.90 arbres [-1.11 ; -0.68], établi | 1536 paires |
+| Brique Oubli de case entiere (1-5 / 1-4) seule contre jeu actuel — {"oubli_case_entiere": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.94 arbres [-1.17 ; -0.71], établi | 1536 paires |
 
 ## tir-d2ter-chance
 
