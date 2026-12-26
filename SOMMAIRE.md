@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3831 mesures, 168 calculs. 0 à jour, 75 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3837 mesures, 169 calculs. 0 à jour, 81 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -52,6 +52,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B4_EXPERT | -0.12 arbres [-0.29 ; +0.04], négligeable | 96 paires |
 | Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B3_ATTENTIF | -0.58 arbres [-0.79 ; -0.37], négligeable | 384 paires |
+
+## tir-d3b-carte-16-19-perm
+
+26 déc. 2026 · à rejouer · commit `e7ed7dc` · `labo.py comparer --variante permutation_16_19=true --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere)`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | +0.15 arbres [-0.10 ; +0.41], négligeable | 1536 paires |
+| Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut | B4_EXPERT | -1.09 arbres [-1.38 ; -0.81], établi | 1536 paires |
+| Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -0.60 arbres [-0.86 ; -0.33], négligeable | 1536 paires |
+| Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.07 arbres [-0.15 ; +0.29], négligeable | 384 paires |
+| Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut | B3_ATTENTIF | +0.05 arbres [-0.15 ; +0.26], négligeable | 384 paires |
+| Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.19 arbres [-0.44 ; +0.05], négligeable | 384 paires |
 
 ## tir-d3b-banc-options
 
