@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3849 mesures, 171 calculs. 0 à jour, 93 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3855 mesures, 172 calculs. 0 à jour, 99 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -65,6 +65,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B4_EXPERT | -0.12 arbres [-0.29 ; +0.04], négligeable | 96 paires |
 | Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B3_ATTENTIF | -0.58 arbres [-0.79 ; -0.37], négligeable | 384 paires |
+
+## tir-d3b-carte-18-guepier
+
+26 déc. 2026 · à rejouer · commit `ddcf218` · `labo.py comparer --variante guepier_sur_place=true --avec-tuiles 18 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables — {"guepier_sur_place": true} moins jeu par défaut (tables avec #18 Le Guêpier des Hautes Cimes) (objectif CONSERVATION_PURE) | B4_EXPERT | +0.95 arbres [+0.66 ; +1.25], établi | 1536 paires |
+| Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables — {"guepier_sur_place": true} moins jeu par défaut (tables avec #18 Le Guêpier des Hautes Cimes) | B4_EXPERT | -0.73 arbres [-1.05 ; -0.40], établi | 1536 paires |
+| Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables — {"guepier_sur_place": true} moins jeu par défaut (tables avec #18 Le Guêpier des Hautes Cimes) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -2.07 arbres [-2.40 ; -1.74], établi | 1536 paires |
+| Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables — {"guepier_sur_place": true} moins jeu par défaut (tables avec #18 Le Guêpier des Hautes Cimes) (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.21 arbres [-0.02 ; +0.43], négligeable | 384 paires |
+| Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables — {"guepier_sur_place": true} moins jeu par défaut (tables avec #18 Le Guêpier des Hautes Cimes) | B3_ATTENTIF | +0.22 arbres [-0.02 ; +0.45], négligeable | 384 paires |
+| Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables — {"guepier_sur_place": true} moins jeu par défaut (tables avec #18 Le Guêpier des Hautes Cimes) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | +0.06 arbres [-0.16 ; +0.27], négligeable | 768 paires |
 
 ## tir-d3b-carte-16-19-perm
 
