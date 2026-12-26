@@ -1,0 +1,19 @@
+{
+  "commande": [
+    "apport",
+    "--fort",
+    "B3_ATTENTIF",
+    "--neutre",
+    "B2_FAMILIAL",
+    "--jeu",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "--blocs",
+    "384",
+    "--budget-s",
+    "1800",
+    "--question",
+    "Apport des Peuples (B3/B2) sous Dossier 2ter"
+  ]
+}
