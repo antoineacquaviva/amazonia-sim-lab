@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3879 mesures, 176 calculs. 0 à jour, 123 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3885 mesures, 177 calculs. 0 à jour, 129 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -91,6 +91,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B4_EXPERT | -0.12 arbres [-0.29 ; +0.04], négligeable | 96 paires |
 | Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "permutation_16_19": true, "toucan_frein": true} moins {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "permutation_16_19": true, "toucan_frein": true} (tables sans #21 Le Rêve de la Guerrière, #22 Le Rêve de l'Activiste, #23 Le Rêve de la Cheffe, #24 Le Rêve du Chamane, #25 Le Rêve de la Petite Fille) | B3_ATTENTIF | -0.58 arbres [-0.79 ; -0.37], négligeable | 384 paires |
+
+## tir-d3b-complet-epure
+
+26 déc. 2026 · à rejouer · commit `72ada4b` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B4_EXPERT | +0.26 arbres [-0.04 ; +0.55], négligeable | 1536 paires |
+| Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B4_EXPERT | -1.52 arbres [-1.85 ; -1.18], établi | 1536 paires |
+| Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -1.64 arbres [-1.98 ; -1.30], établi | 1536 paires |
+| Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | -1.56 arbres [-1.82 ; -1.30], établi | 1536 paires |
+| Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut | B3_ATTENTIF | -1.37 arbres [-1.62 ; -1.12], établi | 1536 paires |
+| Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle — {"atele_coeur": true, "caiman_recul": true, "guepier_sur_place": true, "ibijau_double_glisse": true, "insectes_depart_2": true, "permutation_16_19": true, "toucan_frein": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.93 arbres [-1.18 ; -0.69], établi | 1536 paires |
 
 ## tir-d3b-carte-18-guepier
 
