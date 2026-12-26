@@ -1,0 +1,42 @@
+name: Ménage des tirs
+
+# Supprime les branches tir/NOM anciennes dont le résultat est déjà au registre.
+# Une branche sans résultat au registre n'est jamais supprimée.
+# Chaque nuit, ou à la main (Actions → Ménage des tirs → Run workflow).
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      jours:
+        description: "Âge minimal des branches à supprimer, en jours (0 : toutes celles déjà au registre)"
+        required: true
+        default: "7"
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: menage-des-tirs
+  cancel-in-progress: false
+
+jobs:
+  menage:
+    name: Ménage des branches de tir
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ménage
+        env:
+          JOURS: ${{ inputs.jours || '7' }}
+        run: python scripts/tir.py menage --jours "$JOURS" | tee -a "$GITHUB_STEP_SUMMARY"

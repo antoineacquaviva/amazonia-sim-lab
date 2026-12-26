@@ -2,10 +2,12 @@
 
 Un tir est une branche `tir/NOM` qui porte un fichier `tirs/demande.json`. La pousser déclenche
 `.github/workflows/tir.yml`, qui joue la commande sous PyPy et verse `tirs/resultat.txt` et
-`tirs/resultat.json` sur cette même branche. Rien n'est écrit ailleurs.
+`tirs/resultat.json` sur cette même branche. Le résultat est aussi recopié au registre : une fois
+la branche rangée par le ménage, `lire` le retrouve là.
 
     tir.py demander examen-b4 -- examen --bots B4_EXPERT --paires 96 --budget-s 3000
     tir.py lire examen-b4
+    tir.py menage --jours 7    (supprime les branches de tir anciennes déjà au registre)
     tir.py executer        (réservé au workflow)
 """
 
@@ -52,6 +54,8 @@ DEMANDE = "tirs/demande.json"
 RESULTAT_TXT = "tirs/resultat.txt"
 RESULTAT_JSON = "tirs/resultat.json"
 _NOM = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
+REGISTRE = "registre"
+JOURS_DE_GARDE = 7
 
 
 def valider_nom(nom: str) -> str:
@@ -150,12 +154,60 @@ def deja_au_registre(argv: list[str], depot: Path = ROOT) -> str | None:
 
 def lire(nom: str, depot: Path = ROOT, fichier: str = RESULTAT_TXT) -> str | None:
     """Retourne le constat d'un tir (ou son résultat complet, avec `fichier`), ou None s'il n'est pas encore versé."""
-    branche = f"tir/{valider_nom(nom)}"
-    _git("fetch", "--quiet", "origin", f"+refs/heads/{branche}:refs/remotes/origin/{branche}", cwd=depot)
+    nom = valider_nom(nom)
+    branche = f"tir/{nom}"
     try:
+        _git("fetch", "--quiet", "origin", f"+refs/heads/{branche}:refs/remotes/origin/{branche}", cwd=depot)
         return _git("show", f"origin/{branche}:{fichier}", cwd=depot)
     except subprocess.CalledProcessError:
+        pass
+    # Branche rangée par le ménage, ou tir en cours : le registre garde les résultats versés
+    try:
+        _git("fetch", "--quiet", "origin", f"+refs/heads/{REGISTRE}:refs/remotes/origin/{REGISTRE}", cwd=depot)
+        return _git("show", f"origin/{REGISTRE}:resultats/tir-{nom}{Path(fichier).suffix}", cwd=depot)
+    except subprocess.CalledProcessError:
         return None
+
+
+def menage(jours: int = JOURS_DE_GARDE, depot: Path = ROOT, maintenant: float | None = None) -> str:
+    """Supprime du dépôt distant les branches de tir anciennes dont le résultat est au registre.
+
+    Une branche sans résultat au registre n'est jamais supprimée : elle porte peut-être la seule
+    copie d'une mesure. Retourne le compte rendu.
+    """
+    if jours < 0:
+        raise ValueError("--jours ne peut pas être négatif")
+    maintenant = time.time() if maintenant is None else maintenant
+    tetes = _git("ls-remote", "--heads", "origin", "refs/heads/tir/*", cwd=depot).splitlines()
+    branches = sorted(ligne.split("refs/heads/", 1)[1] for ligne in tetes if "refs/heads/" in ligne)
+    try:
+        _git("fetch", "--quiet", "origin", f"+refs/heads/{REGISTRE}:refs/remotes/origin/{REGISTRE}", cwd=depot)
+        verses = set(_git("ls-tree", "--name-only", f"origin/{REGISTRE}", "resultats/", cwd=depot).splitlines())
+    except subprocess.CalledProcessError:
+        verses = set()
+    supprimees: list[str] = []
+    recentes: list[str] = []
+    sans_fiche: list[str] = []
+    for branche in branches:
+        source = "tir-" + branche.removeprefix("tir/")
+        if not {f"resultats/{source}.txt", f"resultats/{source}.json"} & verses:
+            sans_fiche.append(branche)
+            continue
+        _git("fetch", "--quiet", "--depth", "1", "origin", f"+refs/heads/{branche}:refs/remotes/origin/{branche}", cwd=depot)
+        age = maintenant - float(_git("log", "-1", "--format=%ct", f"origin/{branche}", cwd=depot))
+        if age < jours * 86400:
+            recentes.append(branche)
+            continue
+        _git("push", "--quiet", "origin", "--delete", branche, cwd=depot)
+        supprimees.append(branche)
+    bilan = (
+        f"Ménage des tirs : {len(supprimees)} branche(s) supprimée(s), {len(recentes)} gardée(s) "
+        f"(moins de {jours} jour(s)), {len(sans_fiche)} gardée(s) faute de résultat au registre."
+    )
+    lignes = [bilan]
+    lignes += [f"- supprimée : {b}" for b in supprimees]
+    lignes += [f"- sans résultat au registre : {b}" for b in sans_fiche]
+    return "\n".join(lignes)
 
 
 def executer(racine: Path = ROOT, commande_env: str | None = None) -> int:
@@ -203,11 +255,16 @@ def main(argv: list[str] | None = None) -> int:
     p_dem.add_argument("commande", nargs=argparse.REMAINDER, help="Après « -- » : arguments de labo.py.")
     p_lire = subs.add_parser("lire", help="Affiche le constat d'un tir terminé.")
     p_lire.add_argument("nom")
+    p_men = subs.add_parser("menage", help="Supprime les branches de tir anciennes déjà au registre.")
+    p_men.add_argument("--jours", type=int, default=JOURS_DE_GARDE, help="Âge minimal, en jours (7 par défaut).")
     subs.add_parser("executer", help="Réservé au workflow : joue la demande de la branche courante.")
     args = parser.parse_args(argv)
     try:
         if args.action == "executer":
             return executer()
+        if args.action == "menage":
+            print(menage(args.jours))
+            return 0
         if args.action == "lire":
             texte = lire(args.nom)
             if texte is None:

@@ -120,7 +120,7 @@ uv run python scripts/tir.py lire examen-b4
 - Donne au tir un `--budget-s` à la mesure de la question : c'est lui qui borne la durée.
 - Le tir part du commit courant : valide et pousse ton travail d'abord si la mesure en dépend.
 - N'attends pas en boucle serrée : relis après quelques minutes, ou dis à l'auteur que le tir est parti et donne-lui le nom.
-- Un tir par question. Les branches `tir/*` peuvent être supprimées une fois le constat consigné.
+- Un tir par question. Chaque nuit, un ménage automatique (`.github/workflows/menage.yml`) supprime les branches `tir/*` de plus de 7 jours dont le résultat est au registre ; `tir.py lire NOM` retrouve alors le constat dans le registre. Une branche sans résultat au registre n'est jamais supprimée.
 
 ### Lancer un tir sans terminal, depuis le site de GitHub
 
