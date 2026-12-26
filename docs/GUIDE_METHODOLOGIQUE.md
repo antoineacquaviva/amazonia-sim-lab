@@ -8,7 +8,7 @@ Le détail de chaque commande et la façon de lire chaque constat sont dans `doc
 
 1. **Reformuler** en question fermée : une référence, une variante, le plus petit écart qui compterait (1 arbre par défaut).
 2. **Vérifier que le moteur sait la poser.** Sinon le dire : ajouter une règle est une décision de l’auteur, à prendre avant tout code.
-3. **Consulter le registre.** Mesure à jour : répondre. À rejouer : la rejouer. Historique : ne s’en servir que pour comparer deux versions. Pour creuser un point, demander le détail à `consulter`, sans écrire de script.
+3. **Consulter le registre.** Mesure à jour (y compris « par équivalence déclarée ») : répondre. À rejouer : la rejouer. Historique : ne s’en servir que pour comparer deux versions. Pour creuser un point, demander le détail à `consulter`, sans écrire de script.
 4. **Choisir le niveau le plus bas qui suffit** (tableau suivant).
 5. **Lancer une commande et lire le constat texte,** jamais le JSON complet.
 6. **Confirmer** sur des tirages neufs (une autre `--graine`) et avec les deux familles de bots avant toute conclusion qui compte.

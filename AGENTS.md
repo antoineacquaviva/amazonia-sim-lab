@@ -84,3 +84,9 @@ uv run python scripts/valider_pretir.py smoke .tmp_runs/s5_smoke/digest_v1_0_rc5
 ```bash
 uv run python scripts/temoins.py --update
 ```
+
+**Mesures du registre :** toute retouche d'un fichier de `engine/`, de `bots/` ou d'un instrument de `campaigns/` classe « à rejouer » les mesures déjà faites. Si la retouche du moteur ou d'un instrument ne change aucune mesure (un compteur, un commentaire, un nom), ne rejoue pas tout : rejoue quelques mesures avant et après, vérifie qu'elles sont identiques, puis déclare-le avec sa preuve. Une autre IA relit la preuve avant la fusion. Jamais pour une retouche des bots ou d'une règle.
+
+```bash
+uv run python scripts/registre.py equivalence --de COMMIT_AVANT --a COMMIT_APRES --raison "…" --preuve "…"
+```

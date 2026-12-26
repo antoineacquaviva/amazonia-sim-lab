@@ -1,0 +1,24 @@
+{
+  "schema": "equivalences-v1",
+  "equivalences": [
+    {
+      "date": "2026-12-26",
+      "de": "ade75e3",
+      "a": "28a2195",
+      "raison": "Compteur d'usage du nouveau Tapir : trois lignes dans engine/core.py (_bilan_apres_assaut) appellent record_tile_activation. Aucune règle, aucune décision de bot, aucun score ne change.",
+      "preuve": "649 parties témoins identiques. Rejoués avant et après, résultats identiques valeur pour valeur (hors durées) : campagne smoke (98 parties) ; comparer tapir_clairiere=false sur les tables avec la tuile 07, bots attentif et expert (96 parties) ; comparer jeu adopté contre jeu v1.0-rc5, bot attentif (192 parties) ; usages sanctuaire (96 parties) ; causes (56 parties). Seule lecture qui change : le nombre d'activations du Tapir dans les fichiers complets, qui valait toujours 0.",
+      "outils": {
+        "268f821e0e22": "c2e009dd3273",
+        "26e2a4d1f95f": "73ae6d408abb",
+        "e51350ca0c23": "06976522fede",
+        "7dd89b243637": "a4181c0c4247",
+        "1c136b18f106": "33478e4b5fac",
+        "7303a4b1c0d3": "4cd0bbead3e6",
+        "fbdaa3811b35": "b9b59f44f4e2",
+        "9329e94e0ccf": "0b633586f8b7",
+        "8261fc68961e": "cb5987c91217",
+        "ff1730e60c9f": "a47e57d09626"
+      }
+    }
+  ]
+}

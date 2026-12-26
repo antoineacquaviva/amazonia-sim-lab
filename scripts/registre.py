@@ -5,6 +5,7 @@
     registre.py importer FICHIER --nom campagne-full-2026-12-24
     registre.py sommaire                 réécrit SOMMAIRE.md
     registre.py sommaire --vers FICHIER  écrit le sommaire dans un fichier, sans toucher au registre
+    registre.py equivalence --de A --a B --raison … --preuve …   déclare qu'une retouche ne change aucune mesure
     registre.py empreintes [INSTRUMENT]  les trois empreintes de l'arbre de travail
 
 La branche `registre` ne contient que des fichiers ajoutés, jamais réécrits :
@@ -163,6 +164,46 @@ def reference_main(depot: Path = ROOT, *, rafraichir: bool = True) -> reg.Refere
 def reference_locale(depot: Path = ROOT) -> reg.Reference:
     commit = _git("rev-parse", "--short", "HEAD", cwd=depot, check=False) or "inconnu"
     return reg.Reference(depot, f"l'arbre de travail (commit {commit})")
+
+
+def declarer_equivalence(de: str, a: str, raison: str, preuve: str, depot: Path = ROOT, *, date: str | None = None) -> int:
+    """Consigne que l'outil du commit `a` mesure comme celui du commit `de` (retouche sans effet sur les mesures).
+
+    Refuse si le jeu ou les bots diffèrent entre les deux commits : là, il faut rejouer. La preuve
+    (ce qui a été rejoué à l'identique) est obligatoire ; ce code ne la vérifie pas, un relecteur si.
+    Retourne le nombre d'empreintes d'outil reliées.
+    """
+    if not raison.strip() or not preuve.strip():
+        raise ValueError("Une équivalence se déclare avec sa raison et sa preuve")
+    avant, apres = arbre_d_un_commit(de, depot), arbre_d_un_commit(a, depot)
+    if avant is None or apres is None:
+        raise ValueError(f"Commit introuvable : {de if avant is None else a}")
+    if reg.empreinte_jeu(avant) != reg.empreinte_jeu(apres):
+        raise ValueError("Le jeu diffère entre ces deux commits (parties témoins) : il faut rejouer")
+    if reg.empreinte_bots(avant) != reg.empreinte_bots(apres):
+        raise ValueError("Les bots diffèrent entre ces deux commits : il faut rejouer")
+    outils: dict[str, str] = {}
+    for instrument in sorted(reg.INSTRUMENTS):
+        x, y = reg.empreinte_outil(avant, instrument), reg.empreinte_outil(apres, instrument)
+        if x and y and x != y:
+            outils[x] = y
+    if not outils:
+        raise ValueError("L'outil est le même à ces deux commits : rien à déclarer")
+    chemin = depot / reg.EQUIVALENCES
+    contenu = json.loads(chemin.read_text(encoding="utf-8")) if chemin.is_file() else {"schema": "equivalences-v1", "equivalences": []}
+    contenu["equivalences"].append(
+        {
+            "date": date or time.strftime("%Y-%m-%d", time.gmtime()),
+            "de": _git("rev-parse", "--short", de, cwd=depot),
+            "a": _git("rev-parse", "--short", a, cwd=depot),
+            "raison": raison.strip(),
+            "preuve": preuve.strip(),
+            "outils": outils,
+        }
+    )
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_text(json.dumps(contenu, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return len(outils)
 
 
 # ------------------------------------------------------------------ lecture du registre
@@ -510,6 +551,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Écrit le sommaire dans ce fichier, état calculé sur l'arbre de travail, sans toucher au registre.",
     )
+    p_equ = subs.add_parser("equivalence", help="Déclare qu'une retouche du moteur ne change aucune mesure.")
+    p_equ.add_argument("--de", required=True, help="Commit d'avant la retouche.")
+    p_equ.add_argument("--a", required=True, help="Commit d'après la retouche.")
+    p_equ.add_argument("--raison", required=True, help="Ce que la retouche change, en une phrase.")
+    p_equ.add_argument("--preuve", required=True, help="Ce qui a été rejoué à l'identique avant et après.")
     p_emp = subs.add_parser("empreintes", help="Les trois empreintes de l'arbre de travail.")
     p_emp.add_argument("instrument", nargs="?", default="comparer", choices=sorted(reg.INSTRUMENTS))
     for p in (p_tir, p_imp, subs.choices["importer-tirs"], subs.choices["sommaire"], subs.choices["refaire"]):
@@ -523,6 +569,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.action == "importer":
             commande = shlex.split(args.commande) if args.commande else None
             return importer_fichier(args.fichier, args.nom, date=args.date, commande=commande, pousser=not args.sans_pousser)
+        if args.action == "equivalence":
+            n = declarer_equivalence(args.de, args.a, args.raison, args.preuve)
+            print(f"Équivalence déclarée dans {reg.EQUIVALENCES} : {n} empreinte(s) d'outil reliée(s).")
+            return 0
         if args.action == "sommaire" and args.vers is not None:
             print(f"Sommaire écrit dans {args.vers} : {ecrire_sommaire(args.vers)} mesure(s).")
             return 0
