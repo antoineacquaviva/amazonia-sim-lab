@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3843 mesures, 170 calculs. 0 à jour, 87 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3849 mesures, 171 calculs. 0 à jour, 93 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -78,6 +78,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut (objectif CONSERVATION_PURE) | B3_ATTENTIF | +0.07 arbres [-0.15 ; +0.29], négligeable | 384 paires |
 | Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut | B3_ATTENTIF | +0.05 arbres [-0.15 ; +0.26], négligeable | 384 paires |
 | Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere) — {"permutation_16_19": true} moins jeu par défaut (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.19 arbres [-0.44 ; +0.05], négligeable | 384 paires |
+
+## tir-d3b-carte-05-toucan
+
+26 déc. 2026 · à rejouer · commit `f07c09b` · `labo.py comparer --variante toucan_frein=true --avec-tuiles 5 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) (objectif CONSERVATION_PURE) | B4_EXPERT | -0.30 arbres [-0.59 ; -0.02], négligeable | 1536 paires |
+| Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) | B4_EXPERT | -1.80 arbres [-2.11 ; -1.49], établi | 1536 paires |
+| Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) (objectif TRIOMPHE_PRIORITAIRE) | B4_EXPERT | -1.70 arbres [-2.03 ; -1.37], établi | 1536 paires |
+| Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) (objectif CONSERVATION_PURE) | B3_ATTENTIF | -0.50 arbres [-0.71 ; -0.29], négligeable | 1536 paires |
+| Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) | B3_ATTENTIF | -0.48 arbres [-0.69 ; -0.26], négligeable | 1536 paires |
+| Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables — {"toucan_frein": true} moins jeu par défaut (tables avec #05 Le Toucan toco) (objectif TRIOMPHE_PRIORITAIRE) | B3_ATTENTIF | -0.20 arbres [-0.44 ; +0.04], négligeable | 1536 paires |
 
 ## tir-d3b-banc-options
 
