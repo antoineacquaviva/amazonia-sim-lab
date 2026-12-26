@@ -1,0 +1,25 @@
+{
+  "commande": [
+    "comparer",
+    "--reference",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "--variante",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "cheffe_chantier_entame=true",
+    "--avec-tuiles",
+    "23",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Effet propre de La Cheffe sur chantier entame par-dessus Dossier 2ter (64 tables #23)"
+  ]
+}
