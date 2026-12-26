@@ -1,0 +1,23 @@
+{
+  "commande": [
+    "comparer",
+    "--reference",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "--variante",
+    "gardiens_vague1=true",
+    "tambour_appel=true",
+    "oubli_case_entiere=true",
+    "oubli_zone_fixe=5",
+    "--robuste",
+    "--max-paires",
+    "1536",
+    "--precision",
+    "0.25",
+    "--budget-s",
+    "3000",
+    "--question",
+    "Temoin borne fixe 1..5 partout moins Dossier 2ter module (1..5 / 1..4)"
+  ]
+}
