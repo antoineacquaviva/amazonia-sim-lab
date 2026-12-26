@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3555 mesures, 130 calculs. 631 à jour, 385 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
+3557 mesures, 131 calculs. 631 à jour, 387 à rejouer, 2539 historique. État calculé le 26 déc. 2026 par rapport à main (commit b4ad48c).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -49,6 +49,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Perte de la table privée d'un usage : aucune Infiltration | B3_ATTENTIF | +1.98 arbres [+1.38 ; +2.59], établi | 384 blocs |
 | Perte de la table privée d'un usage : aucun Piège tendu | B3_ATTENTIF | +1.04 arbres [+0.67 ; +1.40], établi | 384 blocs |
 | Perte de la table privée d'un usage : aucun Piège tendu, sur les seules tables où siègent les REPTILES | B3_ATTENTIF | +1.38 arbres [+0.90 ; +1.87], établi | 384 blocs |
+
+## tir-d2ter-3j
+
+26 déc. 2026 · à rejouer · commit `c7c7c99` · `labo.py comparer --variante gardiens_vague1=true tambour_appel=true oubli_case_entiere=true --bots B4_EXPERT,B3_ATTENTIF --joueurs 3 --max-paires 768 --precision 0.25 --budget-s 1800 --question Dossier 2ter contre jeu actuel a 3 joueurs`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Dossier 2ter contre jeu actuel a 3 joueurs — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B4_EXPERT | -1.25 arbres [-1.51 ; -0.99], établi | 768 paires |
+| Dossier 2ter contre jeu actuel a 3 joueurs — {"gardiens_vague1": true, "oubli_case_entiere": true, "tambour_appel": true} moins jeu par défaut | B3_ATTENTIF | -1.47 arbres [-1.71 ; -1.22], établi | 768 paires |
 
 ## tir-d2bis-duel-6j
 
