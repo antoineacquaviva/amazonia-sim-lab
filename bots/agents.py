@@ -451,6 +451,7 @@ def compute_wave2_confirm_assignments(
     obs: PlayerObservation,
     *,
     pairing_convention: bool = True,
+    cap_vigil_to_quorum: bool = False,
 ) -> dict[int, str | None]:
     """Appariement canonique sans chassé-croisé des ouvertures en passe 2 de Vague 2.
 
@@ -623,7 +624,7 @@ def compute_wave2_confirm_assignments(
             ):
                 by_vigil_tid.setdefault(tid_t, []).append(s_t)
 
-    if by_vigil_tid:
+    if by_vigil_tid or (cap_vigil_to_quorum and veillee.places_communes and w1_vigil_seats):
         vigil_winners: list[tuple[str, int]] = []
         vigil_losers: list[int] = []
         for tid_v in sorted(by_vigil_tid.keys()):
@@ -655,7 +656,7 @@ def compute_wave2_confirm_assignments(
                 and to_l.free_places >= 1
                 and CATALOG_30_TILES[to_l.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
             )
-            if veillee.d_office:
+            if veillee.d_office or cap_vigil_to_quorum:
                 excluded_office = sorted(
                     cand_v & veillee.d_office,
                     key=lambda s: UNIVERSAL_RANK[peuples[s]],
@@ -669,9 +670,109 @@ def compute_wave2_confirm_assignments(
                     veillee.joueurs_a_reunir()
                     - len(veillee.hors_d_office(w1_vigil_seats)),
                 )
-                cap_v = min(len(libres_v), needed_v)
-                vigil_winners = list(zip(libres_v[:cap_v], file_v[:cap_v], strict=False))
-                vigil_losers = file_v[cap_v:] + excluded_office
+                recruited_v: list[int] = []
+                if (
+                    cap_vigil_to_quorum
+                    and pairing_convention
+                    and len(file_v) < needed_v
+                    and not obs.config.disable_triomphe
+                    and not obs.post_triomphe
+                    and obs.tour <= 6
+                    and not all(obs.col_sombre)
+                ):
+                    voix_manquantes = needed_v - len(file_v)
+                    if len(libres_v) >= len(file_v) + voix_manquantes:
+                        tent_map = {s_t: t_act for s_t, t_act in obs.tentative_wave2}
+                        ray_threats_c = tuple(
+                            _visible_threat_for_ray(obs, r) for r in obs.rayons
+                        )
+                        tent_f_cnt: dict[tuple[int, int], int] = {}
+                        for _st, t_act in obs.tentative_wave2:
+                            if t_act and t_act[0] == "FORET":
+                                kf = (int(t_act[1]), int(t_act[2]))
+                                tent_f_cnt[kf] = tent_f_cnt.get(kf, 0) + (
+                                    2 if bool(t_act[3]) else 1
+                                )
+                        percees_base = sum(
+                            len(r.jetons_percee) for r in obs.rayons
+                        ) + sum(
+                            1
+                            for rs_i, (sv, rg, gp) in enumerate(ray_threats_c)
+                            if sv > 0.0 and gp > tent_f_cnt.get((rs_i, rg), 0)
+                        )
+                        n_sec_c = sum(
+                            1
+                            for sd in obs.seat_draws
+                            if sd.seat != obs.observer_seat
+                            and not sd.is_public
+                            and sd.has_secret_draw
+                        )
+                        if n_sec_c >= 3:
+                            percees_base += 1
+                        eligible_v: list[tuple[int, int, int, int]] = []
+                        file_v_set = set(file_v)
+                        for s_c in sorted(
+                            free_refl, key=lambda s: UNIVERSAL_RANK[peuples[s]]
+                        ):
+                            if (
+                                s_c in w1_vigil_seats
+                                or s_c in file_v_set
+                                or s_c in veillee.d_office
+                                or obs.hands[s_c] < 1
+                            ):
+                                continue
+                            act_c = tent_map.get(s_c)
+                            breaks_parade = 0
+                            is_tile_act = 0
+                            if act_c and act_c[0] == "FORET":
+                                r_c, rg_c, wd_c = (
+                                    int(act_c[1]),
+                                    int(act_c[2]),
+                                    bool(act_c[3]),
+                                )
+                                sv_c, t_rg_c, gp_c = ray_threats_c[r_c]
+                                ray_c = obs.rayons[r_c]
+                                is_last_c = (
+                                    ray_c.total_arbres > 0
+                                    and ray_c.total_arbres
+                                    == ray_c.parcelles[rg_c - 1].arbres_debout
+                                )
+                                if sv_c > 0.0 and rg_c == t_rg_c and gp_c > 0:
+                                    if (
+                                        rg_c == 5
+                                        or obs.patron_ray == r_c
+                                        or is_last_c
+                                    ):
+                                        continue
+                                    tot_here = tent_f_cnt.get((r_c, rg_c), 0)
+                                    drop = 2 if wd_c else 1
+                                    if tot_here >= gp_c > tot_here - drop:
+                                        breaks_parade = 1
+                            elif act_c and act_c[0] == "TUILE":
+                                is_tile_act = 1
+                            eligible_v.append(
+                                (breaks_parade, is_tile_act, UNIVERSAL_RANK[peuples[s_c]], s_c)
+                            )
+                        eligible_v.sort()
+                        if len(eligible_v) >= voix_manquantes:
+                            picked_v = eligible_v[:voix_manquantes]
+                            percees_proj = percees_base + sum(x[0] for x in picked_v)
+                            marge_eveil = veillee.marge(len(w1_vigil_seats) + needed_v)
+                            if marge_eveil > percees_proj:
+                                recruited_v = [x[3] for x in picked_v]
+                if recruited_v:
+                    all_v = file_v + recruited_v
+                    cap_v = min(len(libres_v), needed_v)
+                    vigil_winners = list(
+                        zip(libres_v[:cap_v], all_v[:cap_v], strict=False)
+                    )
+                    vigil_losers = all_v[cap_v:] + excluded_office
+                else:
+                    cap_v = min(len(libres_v), needed_v)
+                    vigil_winners = list(
+                        zip(libres_v[:cap_v], file_v[:cap_v], strict=False)
+                    )
+                    vigil_losers = file_v[cap_v:] + excluded_office
             else:
                 file_v = sorted(
                     cand_v,

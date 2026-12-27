@@ -246,3 +246,179 @@ def test_c1_b3_still_builds_and_plays_valid_moves_with_tapir() -> None:
     act = b3.choose_wave_action(st.make_observation(0), legal, wave=2)
     assert act in legal
     assert "B3_ATTENTIF" in AGENT_KINDS
+
+
+def test_c2_b4_multi_partner_vigil_projection_4j_and_6j() -> None:
+    from bots.search import SearchReferenceAgent
+
+    b4 = make_agent("B4_EXPERT", bot_seed=3)
+    assert isinstance(b4, SearchReferenceAgent)
+
+    # 4J sans #07 (seuil = 3 vrais pions), 4 Gardiens/Nids enracinés libres, 0 Percée
+    p4 = _find_circle_without_tapir(4)
+    st4 = GameState(GameConfig(peuples=p4))
+    st4.tour = 3
+    st4.etape = "2_POSE"
+    st4.wave = 2
+    st4.paravents_ouverts = True
+    gn4 = [tid for tid in st4.config.active_tiles if int(tid[1:]) <= 20][:4]
+    for tid in gn4:
+        st4.tiles[tid].status = STATUS_EN_REPOUSSE
+    subs4 = {
+        0: ("TUILE", gn4[0], False),
+        1: ("FORET", 1, 2, False),
+        2: ("FORET", 2, 2, False),
+        3: ("FORET", 3, 2, False),
+    }
+    b4._simulate_w2_confirm_on_subs(st4, subs4, protected_seat=0)
+    vigil_seats_4 = [
+        s for s, a in subs4.items() if a[0] == "TUILE" and a[1] in gn4
+    ]
+    assert len(vigil_seats_4) == 3  # 1 initiateur + 2 partenaires
+    assert len({subs4[s][1] for s in vigil_seats_4}) == 3  # places distinctes
+
+    # 6J sans #07 (seuil = 4 vrais pions), 4 Gardiens/Nids enracinés libres
+    p6 = _find_circle_without_tapir(6)
+    st6 = GameState(GameConfig(peuples=p6))
+    st6.tour = 3
+    st6.etape = "2_POSE"
+    st6.wave = 2
+    st6.paravents_ouverts = True
+    gn6 = [tid for tid in st6.config.active_tiles if int(tid[1:]) <= 20][:4]
+    for tid in gn6:
+        st6.tiles[tid].status = STATUS_EN_REPOUSSE
+    subs6 = {
+        0: ("TUILE", gn6[0], False),
+        1: ("FORET", 1, 2, False),
+        2: ("FORET", 2, 2, False),
+        3: ("FORET", 3, 2, False),
+        4: ("FORET", 4, 2, False),
+        5: ("FORET", 5, 2, False),
+    }
+    b4._simulate_w2_confirm_on_subs(st6, subs6, protected_seat=0)
+    vigil_seats_6 = [
+        s for s, a in subs6.items() if a[0] == "TUILE" and a[1] in gn6
+    ]
+    assert len(vigil_seats_6) == 4  # 1 initiateur + 3 partenaires
+    assert len({subs6[s][1] for s in vigil_seats_6}) == 4
+
+
+def test_c2_b4_refuses_vigil_when_materially_or_defensively_unfeasible() -> None:
+    from bots.search import SearchReferenceAgent
+    from engine.rng import MACHINE_ABATTEUSE, machine_piece
+
+    b4 = make_agent("B4_EXPERT", bot_seed=3)
+    assert isinstance(b4, SearchReferenceAgent)
+
+    # (a) Pas assez de Mini-Tuiles libres (2 au lieu de 3 sur 4J sans Tapir)
+    p4 = _find_circle_without_tapir(4)
+    st_few = GameState(GameConfig(peuples=p4))
+    st_few.tour = 3
+    st_few.etape = "2_POSE"
+    st_few.wave = 2
+    st_few.paravents_ouverts = True
+    gn4 = [tid for tid in st_few.config.active_tiles if int(tid[1:]) <= 20][:3]
+    for tid in gn4:
+        st_few.tiles[tid].status = STATUS_EN_REPOUSSE
+    st_few.tiles[gn4[2]].repousse_epuisee = True
+    subs_few = {
+        0: ("TUILE", gn4[0], False),
+        1: ("FORET", 1, 2, False),
+        2: ("FORET", 2, 2, False),
+        3: ("FORET", 3, 2, False),
+    }
+    b4._simulate_w2_confirm_on_subs(st_few, subs_few, protected_seat=0)
+    assert subs_few[0][0] == "FORET"
+
+    # (b) Défense du Cœur exposée par les partenaires -> refusé
+    st_crit = GameState(GameConfig(peuples=p4))
+    st_crit.tour = 3
+    st_crit.etape = "2_POSE"
+    st_crit.wave = 2
+    st_crit.paravents_ouverts = True
+    for tid in gn4:
+        st_crit.tiles[tid].status = STATUS_EN_REPOUSSE
+    # Deux machines menacent directement le Cœur (rang 5) sur les rayons 1 et 2
+    for rs in (1, 2):
+        st_crit.rayons[rs].abatteuse.pos = 5
+        st_crit.seat_draws[rs].drawn_piece = machine_piece(
+            st_crit.config.peuples[rs], MACHINE_ABATTEUSE
+        )
+        st_crit.seat_draws[rs].dice = (5,)
+    subs_crit = {
+        0: ("TUILE", gn4[0], False),
+        1: ("FORET", 1, 5, False),
+        2: ("FORET", 2, 5, False),
+        3: ("FORET", 3, 2, False),
+    }
+    b4._simulate_w2_confirm_on_subs(st_crit, subs_crit, protected_seat=0)
+    assert subs_crit[0][0] == "FORET"
+    assert subs_crit[1] == ("FORET", 1, 5, False)
+    assert subs_crit[2] == ("FORET", 2, 5, False)
+
+    # (c) Percées déjà accumulées >= Gardiens+Nids enracinés -> refusé
+    st_acc = GameState(GameConfig(peuples=p4))
+    st_acc.tour = 4
+    st_acc.etape = "2_POSE"
+    st_acc.wave = 2
+    st_acc.paravents_ouverts = True
+    for tid in gn4:
+        st_acc.tiles[tid].status = STATUS_EN_REPOUSSE
+    for _ in range(3):
+        st_acc.rayons[0].jetons_percee.append(machine_piece(p4[0], MACHINE_ABATTEUSE))
+    subs_acc = {
+        0: ("TUILE", gn4[0], False),
+        1: ("FORET", 1, 2, False),
+        2: ("FORET", 2, 2, False),
+        3: ("FORET", 3, 2, False),
+    }
+    b4._simulate_w2_confirm_on_subs(st_acc, subs_acc, protected_seat=0)
+    assert subs_acc[0][0] == "FORET"
+
+
+def test_c2_b4_anti_waste_above_quorum() -> None:
+    from bots.search import SearchReferenceAgent
+
+    b4 = make_agent("B4_EXPERT", bot_seed=3)
+    assert isinstance(b4, SearchReferenceAgent)
+
+    p4 = _find_circle_without_tapir(4)
+    st = GameState(GameConfig(peuples=p4))
+    st.tour = 3
+    st.etape = "2_POSE"
+    st.wave = 2
+    st.paravents_ouverts = True
+    gn4 = [tid for tid in st.config.active_tiles if int(tid[1:]) <= 20][:4]
+    for tid in gn4:
+        st.tiles[tid].status = STATUS_EN_REPOUSSE
+    # 3 joueurs déjà en Clairière -> seuil déjà atteint (needed=0)
+    for s_i in range(3):
+        st.tiles[gn4[s_i]].occupants = [s_i]
+        st.hands[s_i] -= 1
+    obs3 = st.make_observation(3)
+    legal3 = list_legal_wave_actions(st, 3, wave=2)
+    cands3 = b4._preselect_wave_candidates(obs3, legal3, wave=2)
+    assert not any(a[0] == "TUILE" and a[1] == gn4[3] for a in cands3)
+
+
+def test_c2_b4_chirality_and_rotation_symmetry() -> None:
+    by_cid: dict[int, list[tuple[str, ...]]] = {}
+    for oc in ALL_394_ORIENTED_CIRCLES:
+        by_cid.setdefault(oc.circle_id, []).append(oc.peuples)
+    sample_cids = [
+        next(c.circle_id for c in ALL_197_CIRCLES if c.n_players == n)
+        for n in (4, 5, 6)
+    ]
+    for idx, cid in enumerate(sample_cids):
+        p_dir, p_mir = by_cid[cid][0], by_cid[cid][1]
+        p_rot = p_dir[1:] + p_dir[:1]
+        results = [
+            play_game(
+                GameState(GameConfig(peuples=p, difficulty="NORMAL")),
+                GameScenario.generate(8200 + idx),
+                make_agent("B4_EXPERT", bot_seed=8200 + idx),
+                check_invariants=False,
+            )
+            for p in (p_dir, p_mir, p_rot)
+        ]
+        assert results[0] == results[1] == results[2], cid

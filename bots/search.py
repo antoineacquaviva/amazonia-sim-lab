@@ -1065,9 +1065,30 @@ class SearchReferenceAgent:
             for occ_s in sim.tiles[tid_s].occupants
         }
         avail_other_v = {
-            s_i for s_i in range(n) if s_i != seat and sim.hands[s_i] >= 1 and s_i not in w1_vigil_seats
+            s_i
+            for s_i in range(n)
+            if s_i != seat
+            and sim.hands[s_i] >= 1
+            and s_i not in w1_vigil_seats
+            and s_i not in veillee_p.d_office
         }
-        max_distinct_v = len(veillee_p.hors_d_office(w1_vigil_seats | {seat} | avail_other_v))
+        free_sanc_v = sum(
+            1
+            for tid_s in cfg.active_tiles
+            if sim.tiles[tid_s].status == STATUS_EN_REPOUSSE
+            and not sim.tiles[tid_s].repousse_epuisee
+            and CATALOG_30_TILES[tid_s].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            and sim.tile_free_places(tid_s) >= 1
+        )
+        max_distinct_v = len(
+            veillee_p.hors_d_office(w1_vigil_seats | {seat} | avail_other_v)
+        )
+        already_formed_v = veillee_p.formee_avec(w1_vigil_seats)
+        voix_manquantes_after_me_v = max(
+            0,
+            veillee_p.quorum
+            - len((w1_vigil_seats | {seat}) | veillee_p.d_office),
+        )
         uncov_vis_v = sum(1 for sv, _rg, gp, _cr in ray_threats if sv > 0.0 and gp > 0)
         cheffe_etat = 0
         has_entame_board = False
@@ -1213,15 +1234,33 @@ class SearchReferenceAgent:
                     or seat in veillee_p.d_office
                     # Places communes : un seul Veilleur par joueur et par tour
                     or (veillee_p.places_communes and seat in w1_vigil_seats)
+                    or (veillee_p.places_communes and already_formed_v)
+                    or (
+                        veillee_p.places_communes
+                        and (
+                            free_sanc_v < 1 + voix_manquantes_after_me_v
+                            or len(avail_other_v) < voix_manquantes_after_me_v
+                        )
+                    )
                 ):
                     sc_t = -65.0
                 else:
                     max_veilleurs = min(total_sanc, max_distinct_v)
                     marge_p = veillee_p.marge(max_veilleurs)
-                    if wave == 1 or marge_p <= uncov_vis_v:
+                    cur_percees_v = sum(len(r.jetons_percee) for r in sim.rayons)
+                    percees_p = (
+                        cur_percees_v + uncov_vis_v
+                        if veillee_p.places_communes
+                        else uncov_vis_v
+                    )
+                    if wave == 1 or marge_p <= percees_p:
                         sc_t = -35.0
                     else:
-                        sc_t = 32.0 + 8.0 * float(max(0, marge_p - uncov_vis_v))
+                        sc_t = 32.0 + 8.0 * float(max(0, marge_p - percees_p))
+                        if wave == 2 and veillee_p.places_communes and w1_vigil_seats:
+                            sc_t += (
+                                14.0 if voix_manquantes_after_me_v == 0 else 8.0
+                            )
                         if peuple_s == td.gouverneur:
                             sc_t += 3.0
                         elif peuple_s == td.voisin:
@@ -1829,7 +1868,9 @@ class SearchReferenceAgent:
         confirm_assignments: dict[int, str | None] = {}
         if wave == 2 and obs.tentative_wave2:
             confirm_assignments = compute_wave2_confirm_assignments(
-                obs, pairing_convention=self.pairing_convention
+                obs,
+                pairing_convention=self.pairing_convention,
+                cap_vigil_to_quorum=True,
             )
             for s_t, t_act in obs.tentative_wave2:
                 if s_t != obs.observer_seat and t_act and t_act[0] == "TUILE":
@@ -1867,6 +1908,13 @@ class SearchReferenceAgent:
             if use_d2ter_p
             else 0
         )
+        n_secret_v = sum(
+            1
+            for sd_s in obs.seat_draws
+            if sd_s.seat != obs.observer_seat
+            and not sd_s.is_public
+            and sd_s.has_secret_draw
+        )
         veillee_o = lire_la_veillee(cfg, obs.tiles)
         quorum = veillee_o.joueurs_a_reunir()
         total_sanc = sum(
@@ -1875,6 +1923,14 @@ class SearchReferenceAgent:
             if tv.status == STATUS_EN_REPOUSSE
             and not tv.repousse_epuisee
             and CATALOG_30_TILES[tv.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+        )
+        free_sanc_o = sum(
+            1
+            for tv in obs.tiles
+            if tv.status == STATUS_EN_REPOUSSE
+            and not tv.repousse_epuisee
+            and CATALOG_30_TILES[tv.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            and tv.free_places >= 1
         )
         w1_vigil_seats = {
             occ_s
@@ -1887,12 +1943,23 @@ class SearchReferenceAgent:
         avail_other_v = {
             s_i
             for s_i, h_i in enumerate(obs.hands)
-            if s_i != obs.observer_seat and h_i >= 1 and s_i not in w1_vigil_seats
+            if s_i != obs.observer_seat
+            and h_i >= 1
+            and s_i not in w1_vigil_seats
+            and s_i not in veillee_o.d_office
         }
         max_distinct_v = len(
             veillee_o.hors_d_office(w1_vigil_seats | {obs.observer_seat} | avail_other_v)
         )
+        already_formed_o = veillee_o.formee_avec(w1_vigil_seats)
+        voix_manquantes_after_me_o = max(
+            0,
+            veillee_o.quorum
+            - len((w1_vigil_seats | {obs.observer_seat}) | veillee_o.d_office),
+        )
+        cur_percees_o = sum(len(r.jetons_percee) for r in obs.rayons)
         uncov_vis_v = sum(1 for sv, _rg, gp in ray_threats if sv > 0.0 and gp > 0)
+        percees_att_o = cur_percees_o + uncov_vis_v + (1 if n_secret_v >= 3 else 0)
 
         vis_cols_pre = _visible_machine_col_counts(obs)
 
@@ -2025,8 +2092,16 @@ class SearchReferenceAgent:
                         or max_distinct_v < quorum
                         or (obs.observer_seat in w1_vigil_seats and total_sanc <= quorum)
                         or obs.observer_seat in veillee_o.d_office
+                        or (veillee_o.places_communes and already_formed_o)
+                        or (
+                            veillee_o.places_communes
+                            and (
+                                free_sanc_o < 1 + voix_manquantes_after_me_o
+                                or len(avail_other_v) < voix_manquantes_after_me_o
+                            )
+                        )
                     ):
-                        sc = -65.0
+                        sc = -75.0 if (veillee_o.places_communes and already_formed_o) else -65.0
                     elif wave == 2 and obs.tentative_wave2:
                         sc = (
                             64.0
@@ -2035,12 +2110,25 @@ class SearchReferenceAgent:
                         )
                     else:
                         marge_o = veillee_o.marge(min(total_sanc, max_distinct_v))
-                        if wave == 1 and self.objective != ObjectiveMode.TRIOMPHE_PRIORITAIRE:
+                        allow_w1_call = (
+                            wave == 1
+                            and veillee_o.places_communes
+                            and marge_o > percees_att_o
+                        )
+                        if (
+                            wave == 1
+                            and self.objective != ObjectiveMode.TRIOMPHE_PRIORITAIRE
+                            and not allow_w1_call
+                        ):
                             sc = -35.0
-                        elif marge_o <= uncov_vis_v and self.objective != ObjectiveMode.TRIOMPHE_PRIORITAIRE:
+                        elif (
+                            marge_o <= (percees_att_o if veillee_o.places_communes else uncov_vis_v)
+                            and self.objective != ObjectiveMode.TRIOMPHE_PRIORITAIRE
+                        ):
                             sc = -40.0
                         else:
-                            sc = 30.0 + 8.0 * float(max(0, marge_o - uncov_vis_v))
+                            ref_p = percees_att_o if veillee_o.places_communes else uncov_vis_v
+                            sc = 30.0 + 8.0 * float(max(0, marge_o - ref_p))
                             if obs.observer_peuple == td.gouverneur:
                                 sc += 3.0
                             elif obs.observer_peuple == td.voisin:
@@ -2300,12 +2388,86 @@ class SearchReferenceAgent:
         return tuple(picked)
 
     def _simulate_w2_confirm_on_subs(
-        self, sim: GameState, subs: dict[int, Action]
+        self,
+        sim: GameState,
+        subs: dict[int, Action],
+        *,
+        protected_seat: int | None = None,
     ) -> None:
         cfg = sim.config
         peuples = cfg.peuples
         parav_open = sim.paravents_ouverts or cfg.open_paravents_bound
         tisseur = sim.tisseur_actif_debut_tour
+
+        def _visible_machine_threats_for_seat(seat_v: int) -> dict[tuple[int, int], int]:
+            """Plus grand déficit de défense visible par (r_seat, rang) pour `seat_v`."""
+            gaps: dict[tuple[int, int], int] = {}
+            for rs_v in cfg.universal_seats:
+                ray_v = sim.rayons[rs_v]
+                if ray_v.est_rase:
+                    continue
+                dr_v = ray_v.dernier_rempart() or 0
+                auras_c = ray_frontier_auras(cfg, sim.tiles, rs_v)
+                for sd_s in cfg.universal_seats:
+                    sd = sim.seat_draws[sd_s]
+                    dp = sd.drawn_piece
+                    if dp is None or dp.kind != PIECE_KIND_MACHINE or not sd.dice:
+                        continue
+                    if dp.peuple != ray_v.peuple:
+                        continue
+                    can_see = (
+                        sd_s == seat_v
+                        or parav_open
+                        or (
+                            tisseur
+                            and (
+                                peuples[sd_s] == PEUPLE_ENTITES
+                                or peuples[sd_s] == PEUPLE_INSECTES
+                            )
+                        )
+                    )
+                    if not can_see:
+                        continue
+                    mach = (
+                        ray_v.abatteuse
+                        if dp.subtype == MACHINE_ABATTEUSE
+                        else ray_v.bulldozer
+                    )
+                    if mach.retiree or mach.couchee or mach.anneaux >= 1:
+                        continue
+                    tac = sim.tactic_at(sd.dice[0])
+                    pos = mach.pos
+                    av_c = effective_avance_steps(tac, auras_c)
+                    for _ in range(av_c):
+                        nxt = 0
+                        for r_idx in range(pos + 1, 6):
+                            pp = ray_v.parcelles[r_idx - 1]
+                            if (pp.arbres_debout + pp.souches) >= 1 and not pp.matamata_couvre:
+                                nxt = r_idx
+                                break
+                        if nxt == 0 or (dr_v and nxt > dr_v):
+                            break
+                        pos = nxt
+                    p_v = ray_v.parcelles[pos - 1]
+                    if p_v.piege:
+                        continue
+                    seuil = effective_combat_seuil(p_v, tac, auras_c)
+                    cur_def = effective_parcel_defense(p_v, auras_c)
+                    if cur_def < seuil:
+                        key_g = (rs_v, pos)
+                        need_g = seuil - cur_def
+                        if need_g > gaps.get(key_g, 0):
+                            gaps[key_g] = need_g
+            return gaps
+
+        def _has_visible_crit_at(seat_v: int, r_seat: int, rang: int) -> bool:
+            if not (rang == 5 or sim.patron_ray == r_seat):
+                return False
+            ray_v = sim.rayons[r_seat]
+            if ray_v.est_rase:
+                return False
+            return (r_seat, rang) in _visible_machine_threats_for_seat(seat_v)
+
         by_zero: dict[str, list[tuple[int, bool]]] = {}
         by_vigil: dict[str, list[int]] = {}
         for s_t, act_t in subs.items():
@@ -2324,17 +2486,21 @@ class SearchReferenceAgent:
                 ):
                     by_vigil.setdefault(tid_t, []).append(s_t)
 
-        # Veillée des Racines (v1.0-rc5) : repli en forêt si quorum non atteint ou collision
-        if by_vigil:
+        # Diagnostic C1 : auparavant, _simulate_w2_confirm_on_subs ne recrutait aucun partenaire
+        # manquant sur la Clairière et repliait tout le monde dès qu'un seul Veilleur manquait.
+        # Cela bridait structurellement les tables à 4J/5J (seuil 3) et 6J (seuil 4), alors
+        # que la Clairière ouvre des places communes pouvant accueillir un 2nd/3e Veilleur.
+        vigil_locked_seats: set[int] = set()
+        w1_vigil_seats = {
+            occ_s
+            for ts_v in sim.tiles.values()
+            if ts_v.status == STATUS_EN_REPOUSSE
+            and not ts_v.repousse_epuisee
+            and CATALOG_30_TILES[ts_v.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            for occ_s in ts_v.occupants
+        }
+        if by_vigil or (cfg.clairiere and w1_vigil_seats):
             veillee_s = lire_la_veillee(cfg, [sim.tiles[tid_v] for tid_v in cfg.active_tiles])
-            w1_vigil_seats = {
-                occ_s
-                for ts_v in sim.tiles.values()
-                if ts_v.status == STATUS_EN_REPOUSSE
-                and not ts_v.repousse_epuisee
-                and CATALOG_30_TILES[ts_v.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
-                for occ_s in ts_v.occupants
-            }
             v_winners: list[int] = []
             v_losers: list[int] = []
             for tid_v in sorted(by_vigil.keys()):
@@ -2352,22 +2518,154 @@ class SearchReferenceAgent:
                 v_losers.extend(ordered_v[1:])
             if veillee_s.places_communes:
                 # Places communes : une seule file dans l'ordre universel, un pion par joueur
-                file_s = sorted(
-                    {s for sieges in by_vigil.values() for s in sieges if s not in w1_vigil_seats},
+                cand_s = {
+                    s
+                    for sieges in by_vigil.values()
+                    for s in sieges
+                    if s not in w1_vigil_seats
+                }
+                excluded_office = sorted(
+                    cand_s & veillee_s.d_office,
                     key=lambda s: UNIVERSAL_RANK[peuples[s]],
                 )
-                n_libres = sum(
-                    1
+                file_s = sorted(
+                    cand_s - veillee_s.d_office,
+                    key=lambda s: UNIVERSAL_RANK[peuples[s]],
+                )
+                libres_tids = sorted(
+                    tid_l
                     for tid_l in cfg.active_tiles
                     if sim.tiles[tid_l].status == STATUS_EN_REPOUSSE
+                    and not sim.tiles[tid_l].repousse_epuisee
                     and CATALOG_30_TILES[tid_l].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
                     and sim.tile_free_places(tid_l) >= 1
                 )
-                v_winners, v_losers = file_s[:n_libres], file_s[n_libres:]
+                needed = max(
+                    0,
+                    veillee_s.joueurs_a_reunir()
+                    - len(veillee_s.hors_d_office(w1_vigil_seats)),
+                )
+                recruited: list[int] = []
+                if needed == 0 or len(file_s) >= needed:
+                    cap_s = min(len(libres_tids), needed)
+                    v_winners = file_s[:cap_s]
+                    surplus = file_s[cap_s:] + excluded_office
+                    # Conserver un Veilleur surnuméraire de l'observateur pour mesurer son coût réel
+                    if needed == 0 and protected_seat in surplus:
+                        surplus.remove(protected_seat)
+                    v_losers = surplus
+                elif (
+                    cfg.clairiere
+                    and self.pairing_convention
+                    and not cfg.disable_triomphe
+                    and sim.triomphe_snapshot is None
+                    and sim.tour <= 6
+                    and not all(sim.col_sombre)
+                    and sim.clairiere_ouverte()
+                    and self.objective != ObjectiveMode.CONSERVATION_PURE
+                ):
+                    voix_manquantes = needed - len(file_s)
+                    if len(libres_tids) >= len(file_s) + voix_manquantes:
+                        ref_seat = protected_seat if protected_seat is not None else -1
+                        threat_gaps = _visible_machine_threats_for_seat(ref_seat)
+                        tent_f_cnt: dict[tuple[int, int], int] = {}
+                        for act_f in subs.values():
+                            if act_f and act_f[0] == "FORET":
+                                kf = (int(act_f[1]), int(act_f[2]))
+                                tent_f_cnt[kf] = tent_f_cnt.get(kf, 0) + (
+                                    2 if bool(act_f[3]) else 1
+                                )
+                        percees_base = sum(
+                            len(r.jetons_percee) for r in sim.rayons
+                        ) + sum(
+                            1
+                            for key_g, need_g in threat_gaps.items()
+                            if need_g > tent_f_cnt.get(key_g, 0)
+                        )
+                        if not parav_open:
+                            n_hid = sum(
+                                1
+                                for sd_h in cfg.universal_seats
+                                if sd_h != ref_seat
+                                and sim.seat_draws[sd_h].drawn_piece is not None
+                                and not (
+                                    tisseur
+                                    and peuples[sd_h] in (PEUPLE_ENTITES, PEUPLE_INSECTES)
+                                )
+                            )
+                            if n_hid >= 3:
+                                percees_base += 1
+                        file_s_set = set(file_s)
+                        eligible: list[tuple[int, int, int, int]] = []
+                        for s_c in sorted(
+                            subs.keys(), key=lambda s: UNIVERSAL_RANK[peuples[s]]
+                        ):
+                            if (
+                                s_c == protected_seat
+                                or s_c in w1_vigil_seats
+                                or s_c in file_s_set
+                                or s_c in veillee_s.d_office
+                            ):
+                                continue
+                            act_c = subs[s_c]
+                            breaks_parade = 0
+                            is_tile_act = 0
+                            if act_c and act_c[0] == "FORET":
+                                r_c, rg_c, wd_c = (
+                                    int(act_c[1]),
+                                    int(act_c[2]),
+                                    bool(act_c[3]),
+                                )
+                                ray_c = sim.rayons[r_c]
+                                if not ray_c.est_rase:
+                                    p_c = ray_c.parcelles[rg_c - 1]
+                                    is_last_c = (
+                                        ray_c.total_arbres() > 0
+                                        and ray_c.total_arbres() == p_c.arbres_debout
+                                    )
+                                    need_g = threat_gaps.get((r_c, rg_c), 0)
+                                    if need_g > 0:
+                                        if (
+                                            rg_c == 5
+                                            or sim.patron_ray == r_c
+                                            or is_last_c
+                                        ):
+                                            continue
+                                        tot_here = tent_f_cnt.get((r_c, rg_c), 0)
+                                        drop = 2 if wd_c else 1
+                                        if tot_here >= need_g > tot_here - drop:
+                                            breaks_parade = 1
+                            elif act_c and act_c[0] == "TUILE":
+                                is_tile_act = 1
+                            eligible.append(
+                                (breaks_parade, is_tile_act, UNIVERSAL_RANK[peuples[s_c]], s_c)
+                            )
+                        eligible.sort()
+                        if len(eligible) >= voix_manquantes:
+                            picked = eligible[:voix_manquantes]
+                            percees_proj = percees_base + sum(x[0] for x in picked)
+                            marge_eveil = veillee_s.marge(len(w1_vigil_seats) + needed)
+                            if marge_eveil > percees_proj:
+                                recruited = [x[3] for x in picked]
+                    if recruited:
+                        v_winners = list(file_s)
+                        for idx_r, s_rec in enumerate(recruited):
+                            tid_free = libres_tids[len(file_s) + idx_r]
+                            subs[s_rec] = ("TUILE", tid_free, False)
+                            v_winners.append(s_rec)
+                        v_losers = list(excluded_office)
+                    else:
+                        v_winners = list(file_s)
+                        v_losers = list(excluded_office)
+                else:
+                    v_winners = list(file_s)
+                    v_losers = list(excluded_office)
             distinct_v = w1_vigil_seats | set(v_winners)
-            retreat_seats = (
-                (v_winners + v_losers) if not veillee_s.formee_avec(distinct_v) else v_losers
-            )
+            if not veillee_s.formee_avec(distinct_v):
+                retreat_seats = v_winners + v_losers
+            else:
+                retreat_seats = v_losers
+                vigil_locked_seats = set(v_winners)
             for s_ret in retreat_seats:
                 ray_ret = sim.rayons[s_ret]
                 if not ray_ret.est_rase:
@@ -2376,8 +2674,9 @@ class SearchReferenceAgent:
         solo_map: dict[str, int] = {}
         for tid_t, entries in by_zero.items():
             td_t = CATALOG_30_TILES[tid_t]
-            if len(entries) == 1:
-                s_e, wt_e = entries[0]
+            kept_entries = [e for e in entries if e[0] not in vigil_locked_seats]
+            if len(kept_entries) == 1:
+                s_e, wt_e = kept_entries[0]
                 if td_t.famille == FAMILLE_REVE and peuples[s_e] == PEUPLE_HUMAINS and wt_e:
                     continue
                 solo_map[tid_t] = s_e
@@ -2391,66 +2690,7 @@ class SearchReferenceAgent:
         )
         solo_seats = set(solo_map.values())
 
-        def _has_visible_crit_at(seat_v: int, r_seat: int, rang: int) -> bool:
-            if not (rang == 5 or sim.patron_ray == r_seat):
-                return False
-            ray_v = sim.rayons[r_seat]
-            if ray_v.est_rase:
-                return False
-            p_v = ray_v.parcelles[rang - 1]
-            if p_v.piege:
-                return False
-            dr_v = ray_v.dernier_rempart() or 0
-            auras_c = ray_frontier_auras(cfg, sim.tiles, r_seat)
-            for sd_s in cfg.universal_seats:
-                sd = sim.seat_draws[sd_s]
-                dp = sd.drawn_piece
-                if dp is None or dp.kind != PIECE_KIND_MACHINE or not sd.dice:
-                    continue
-                if dp.peuple != ray_v.peuple:
-                    continue
-                can_see = (
-                    sd_s == seat_v
-                    or parav_open
-                    or (
-                        tisseur
-                        and (
-                            peuples[sd_s] == PEUPLE_ENTITES
-                            or peuples[sd_s] == PEUPLE_INSECTES
-                        )
-                    )
-                )
-                if not can_see:
-                    continue
-                mach = (
-                    ray_v.abatteuse
-                    if dp.subtype == MACHINE_ABATTEUSE
-                    else ray_v.bulldozer
-                )
-                if mach.retiree or mach.couchee or mach.anneaux >= 1:
-                    continue
-                tac = sim.tactic_at(sd.dice[0])
-                pos = mach.pos
-                av_c = effective_avance_steps(tac, auras_c)
-                for _ in range(av_c):
-                    nxt = 0
-                    for r_idx in range(pos + 1, 6):
-                        pp = ray_v.parcelles[r_idx - 1]
-                        if (pp.arbres_debout + pp.souches) >= 1 and not pp.matamata_couvre:
-                            nxt = r_idx
-                            break
-                    if nxt == 0 or (dr_v and nxt > dr_v):
-                        break
-                    pos = nxt
-                if pos != rang:
-                    continue
-                seuil = effective_combat_seuil(p_v, tac, auras_c)
-                cur_def = effective_parcel_defense(p_v, auras_c)
-                if cur_def < seuil:
-                    return True
-            return False
-
-        paired_seats: set[int] = set()
+        paired_seats: set[int] = set(vigil_locked_seats)
         if cfg.cheffe_chantier_entame:
             active_tile_objs = [sim.tiles[t_c] for t_c in cfg.active_tiles]
             cheffe_etat, cheffe_ready_ids = _humains_engagement_reve_ready_2places(
@@ -2595,7 +2835,9 @@ class SearchReferenceAgent:
                     sd_o.discarded_die = sd_o.dice[1 - oiseaux_idx]
 
         if wave == 2 and not is_confirm_pass and cfg.wave2_confirm_pass:
-            self._simulate_w2_confirm_on_subs(sim, subs)
+            self._simulate_w2_confirm_on_subs(
+                sim, subs, protected_seat=observer_seat
+            )
 
         resolve_wave_simultaneous(
             sim, subs, wave=wave, extra_mini_submission=extra_sub
@@ -2666,7 +2908,9 @@ class SearchReferenceAgent:
                         w2_cache[w2_sig] = (w2_subs, o_idx_w2)
                 w2_run = dict(w2_subs)
                 if cfg.wave2_confirm_pass:
-                    self._simulate_w2_confirm_on_subs(sim, w2_run)
+                    self._simulate_w2_confirm_on_subs(
+                        sim, w2_run, protected_seat=observer_seat
+                    )
                 resolve_wave_simultaneous(sim, w2_run, wave=2)
 
         sim.wave = 0
@@ -2693,7 +2937,9 @@ class SearchReferenceAgent:
         is_confirm_pass = bool(wave == 2 and obs.tentative_wave2)
         confirm_assignments = (
             compute_wave2_confirm_assignments(
-                obs, pairing_convention=self.pairing_convention
+                obs,
+                pairing_convention=self.pairing_convention,
+                cap_vigil_to_quorum=True,
             )
             if is_confirm_pass
             else {}
@@ -2887,7 +3133,9 @@ class SearchReferenceAgent:
         tot_alpha = sum(wt for _, wt in worlds) or 1.0
         confirm_assignments = (
             compute_wave2_confirm_assignments(
-                obs, pairing_convention=self.pairing_convention
+                obs,
+                pairing_convention=self.pairing_convention,
+                cap_vigil_to_quorum=True,
             )
             if (
                 obs.tentative_wave2
