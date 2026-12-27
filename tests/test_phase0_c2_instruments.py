@@ -1,0 +1,336 @@
+"""Tests unitaires et contrôles de Phase 0 C2 (instruments externes agnostiques aux bots)."""
+
+from __future__ import annotations
+
+import ast
+import json
+from pathlib import Path
+from typing import Any
+
+from bots import make_agent
+from campaigns.metrics_s3 import GameSample, extract_game_sample
+from engine.assises import ALL_197_CIRCLES
+from engine.core import Action, play_game
+from engine.rng import BagPiece, GameScenario
+from engine.state import GameConfig, GameState, PlayerObservation
+from instruments.common import (
+    canonical_game_fingerprint,
+    make_game_config,
+    select_starts,
+)
+from instruments.poids_interet import (
+    STOP_FAMILIES,
+    compute_ablation_report,
+    probe_game_decision_stakes,
+    render_ablation_markdown,
+    render_decision_stakes_markdown,
+    run_ablation_registry,
+    run_decision_stakes_probe,
+)
+from scripts.labo import main as labo_main
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class _MinimalCustomAgent:
+    """Bot minimal hors bots/ vérifiant l'agnostisme complet (aucun attribut privé requis)."""
+
+    def __init__(self, seed: int) -> None:
+        self._seed = seed
+
+    def choose_wave_action(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+        *,
+        wave: int,
+    ) -> Action:
+        return legal_actions[0]
+
+    def choose_oiseaux_die(
+        self,
+        obs: PlayerObservation,
+        piece: BagPiece,
+        dice: tuple[int, int],
+    ) -> int:
+        return 0 if dice[0] >= dice[1] else 1
+
+    def choose_order(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        items: tuple[str, ...],
+    ) -> tuple[str, ...]:
+        return items
+
+    def choose_option(
+        self,
+        obs: PlayerObservation,
+        context: str,
+        tile_id: str,
+        options: tuple[Action, ...],
+    ) -> Action:
+        return options[0]
+
+    def choose_accalmie_action(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+    ) -> Action:
+        return legal_actions[0]
+
+
+def _make_synthetic_sample(
+    circle_id: int,
+    *,
+    n_players: int,
+    difficulty: str = "NORMAL",
+    scenario_seed: int = 1,
+    bot_seed: int = 1,
+    score_off: int = 30,
+    score_t7: int = 30,
+    bga_per_turn: float = 2.0,
+    phys_ops: int = 40,
+    turns: int = 7,
+    outcome: str = "DECOMPTE_FINAL",
+    ray_trees: tuple[int, ...] | None = None,
+) -> GameSample:
+    peuples = ("M", "R", "O", "H", "E", "I")[:n_players]
+    tot = 11 * n_players
+    rays = ray_trees if ray_trees is not None else tuple([score_off // n_players] * n_players)
+    return GameSample(
+        circle_id=circle_id,
+        n_players=n_players,
+        peuples=peuples,
+        difficulty=difficulty,
+        rep_idx=0,
+        total_palets=tot,
+        official_outcome=outcome,
+        official_tour_fin=turns,
+        official_score_final=score_off,
+        official_arbres_debout=score_off,
+        official_souches=0,
+        official_ratio_score=score_off / float(tot),
+        potential_repousse_score_at_triomphe=None,
+        t7_score_final=score_t7,
+        t7_arbres_debout=score_t7,
+        t7_souches=0,
+        t7_palets_retires=tot - score_t7,
+        t7_symboles=0,
+        t7_conversions_effectives=0,
+        t7_symboles_excedentaires=0,
+        t7_ratio_score=score_t7 / float(tot),
+        t7_min_arbres_par_rayon=min(rays),
+        ray_trees_official=rays,
+        ray_trees_t7=rays,
+        ray_razed_t7=tuple(r == 0 for r in rays),
+        bga_pauses=round(bga_per_turn * turns),
+        bga_pauses_by_step=(1, 1, 1, 1, 1),
+        bga_assaut_pauses=0,
+        phys_ops=phys_ops,
+        phys_ops_by_step=(8, 8, 8, 8, 8),
+        tiles_built=2,
+        builds_by_turn=(1, 1, 0, 0, 0, 0, 0),
+        tile_built_turn=(),
+        tile_rooted_turn=(),
+        tile_activations=(),
+        tile_bag_entries=(),
+        tile_demount_count=(),
+        tile_first_invest_turn=(),
+        tile_invest_pawns_total=(),
+        bga_pauses_by_tile=(),
+        draws_patron=0,
+        draws_infiltre=0,
+        draws_mini_tuile=0,
+        draws_machine=10,
+        anaconda_captive_turns=0,
+        machine_fates=(0,) * 10,
+        palet_ledger=(0, 0, 0, 0, 0),
+        wave_tile_collisions=(0, 0),
+        wave_evicted_pawns=(0, 0),
+        wave_tambour_evictions=(0, 0),
+        orphan_build_pawns=0,
+        w2_revision_rounds=0,
+        w2_revised_moves=0,
+        accalmie_counts=(0, 0, 0, 0),
+        clauses=(),
+        is_triomphe=outcome != "DECOMPTE_FINAL",
+        strict_trees_saved_pct=100.0 * score_t7 / float(tot),
+        t7_score_pct=100.0 * score_t7 / float(tot),
+        official_turns=turns,
+        bga_pauses_per_turn=bga_per_turn,
+        phys_ops_per_turn=float(phys_ops) / float(turns),
+        tambour_used_count=0,
+        scenario_seed=scenario_seed,
+        bot_seed=bot_seed,
+    )
+
+
+def test_instruments_ne_importent_aucun_module_interne_bots() -> None:
+    forbidden = ("bots.valuation", "bots.agents", "bots.search", "bots.beliefs")
+    for py_file in sorted((ROOT / "instruments").glob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module:
+                assert not any(
+                    node.module == f or node.module.startswith(f + ".") for f in forbidden
+                ), f"Import interdit {node.module} dans {py_file}"
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    assert not any(
+                        alias.name == f or alias.name.startswith(f + ".") for f in forbidden
+                    ), f"Import interdit {alias.name} dans {py_file}"
+
+
+def test_ablation_alerte_poids_mort_et_calculs() -> None:
+    # Cas 1 : coût BGA > 0.02/tour et impact < 0.50 arbre -> ALERTE_POIDS_MORT=True
+    refs = [
+        _make_synthetic_sample(1, n_players=3, scenario_seed=1, score_off=25, bga_per_turn=2.10, phys_ops=42),
+        _make_synthetic_sample(2, n_players=6, scenario_seed=2, score_off=45, bga_per_turn=2.20, phys_ops=50),
+    ]
+    abls = [
+        _make_synthetic_sample(1, n_players=3, scenario_seed=1, score_off=25, bga_per_turn=2.00, phys_ops=40),
+        _make_synthetic_sample(2, n_players=6, scenario_seed=2, score_off=45, bga_per_turn=2.10, phys_ops=48),
+    ]
+    rep = compute_ablation_report(refs, abls, brick_name="brique_lourde")
+    assert rep["ALERTE_POIDS_MORT"] is True
+    assert abs(rep["cout_procedural"]["delta_arrets_bga_par_tour"] - 0.10) < 1e-6
+    assert abs(rep["cout_procedural"]["delta_arrets_bga_par_tour_6j"] - 0.10) < 1e-6
+    assert abs(rep["cout_procedural"]["delta_manipulations_par_partie"] - 2.0) < 1e-6
+    assert rep["interet_ludique"]["delta_score_officiel_arbres"] == 0.0
+    md = render_ablation_markdown(rep)
+    assert "ALERTE_POIDS_MORT=True" in md
+
+    # Cas 2 : même coût, mais impact >= 0.50 arbre -> ALERTE_POIDS_MORT=False
+    refs_fort = [
+        _make_synthetic_sample(1, n_players=3, scenario_seed=1, score_off=26, bga_per_turn=2.10, phys_ops=42),
+        _make_synthetic_sample(2, n_players=6, scenario_seed=2, score_off=46, bga_per_turn=2.20, phys_ops=50),
+    ]
+    rep_fort = compute_ablation_report(refs_fort, abls, brick_name="brique_utile")
+    assert rep_fort["ALERTE_POIDS_MORT"] is False
+    assert abs(rep_fort["interet_ludique"]["delta_score_officiel_arbres"] - 1.0) < 1e-6
+
+    # Cas 3 : aucun surcoût procédural et pas de règle dédiée -> False
+    rep_neutre = compute_ablation_report(abls, abls, brick_name="neutre")
+    assert rep_neutre["ALERTE_POIDS_MORT"] is False
+
+    # Cas 4 : règle dédiée sans gain -> True
+    rep_dediee = compute_ablation_report(abls, abls, brick_name="regle", dedicated_rule=True)
+    assert rep_dediee["ALERTE_POIDS_MORT"] is True
+
+
+def test_sonde_enjeux_non_contamination_et_agent_custom() -> None:
+    circle = ALL_197_CIRCLES[0]
+    cfg = make_game_config(circle, "NORMAL", continue_after_triomphe=True)
+    sc = GameScenario.generate(20261227)
+
+    # Avec B3_ATTENTIF : empreinte bit-à-bit identique entre sonde OFF et sonde ON
+    st_off = GameState(cfg)
+    play_game(st_off, sc, make_agent("B3_ATTENTIF", bot_seed=42), check_invariants=False)
+    fp_off = canonical_game_fingerprint(st_off)
+
+    st_on = GameState(cfg)
+    _, data = probe_game_decision_stakes(
+        st_on,
+        sc,
+        lambda s: make_agent("B3_ATTENTIF", bot_seed=s),
+        bot_seed=42,
+        sampling_rate=0.5,
+        probe_seed=99,
+    )
+    fp_on = canonical_game_fingerprint(st_on)
+    assert fp_on == fp_off
+    assert len(data["decisions"]) > 0
+    assert len(data["sampled_evals"]) > 0
+
+    # Avec un bot custom minimal hors bots/ (zéro couplage interne)
+    st_custom = GameState(cfg)
+    _, data_custom = probe_game_decision_stakes(
+        st_custom,
+        sc,
+        _MinimalCustomAgent,
+        bot_seed=7,
+        sampling_rate=0.25,
+        probe_seed=11,
+    )
+    assert len(data_custom["decisions"]) > 0
+
+
+def test_smoke_cli_ablation_et_sonde_enjeux(tmp_path: Path, capsys: Any) -> None:
+    out_ab = tmp_path / "ablation.json"
+    rc = labo_main(
+        [
+            "ablation",
+            "--tuile",
+            "#07",
+            "--tables",
+            "4",
+            "--difficulte",
+            "NORMAL",
+            "--bot",
+            "B3_ATTENTIF",
+            "--sortie",
+            str(out_ab),
+        ]
+    )
+    assert rc == 0
+    rep_ab = json.loads(out_ab.read_text(encoding="utf-8"))
+    assert rep_ab["schema"] == "c2-ablation-v1"
+    assert rep_ab["n_pairs"] == 4
+    assert isinstance(rep_ab["ALERTE_POIDS_MORT"], bool)
+    assert "Registre d'ablation" in capsys.readouterr().out
+
+    out_se = tmp_path / "sonde_enjeux.json"
+    rc2 = labo_main(
+        [
+            "sonde-enjeux",
+            "--tables",
+            "4",
+            "--difficulte",
+            "NORMAL",
+            "--bot",
+            "B3_ATTENTIF",
+            "--taux-echantillonnage",
+            "0.2",
+            "--sortie",
+            str(out_se),
+        ]
+    )
+    assert rc2 == 0
+    rep_se = json.loads(out_se.read_text(encoding="utf-8"))
+    assert rep_se["schema"] == "c2-sonde-enjeux-v1"
+    assert tuple(rep_se["par_famille"].keys()) == STOP_FAMILIES
+    md = render_decision_stakes_markdown(rep_se)
+    assert "Vrai choix vs Hasard" in md
+    assert "Sonde d'enjeu décisionnel" in capsys.readouterr().out
+
+
+def test_direct_api_ablation_et_sonde_enjeux() -> None:
+    rep_ab = run_ablation_registry(
+        ref_overrides={},
+        ablation_overrides={"forbid_infiltrer": True},
+        bot="B3_ATTENTIF",
+        n_tables=2,
+        difficulties=("NORMAL",),
+        base_seed=123,
+    )
+    assert rep_ab["n_pairs"] == 2
+    rep_se = run_decision_stakes_probe(
+        bot=_MinimalCustomAgent,
+        n_tables=2,
+        difficulties=("NORMAL",),
+        sampling_rate=0.2,
+        base_seed=123,
+    )
+    assert rep_se["n_games"] == 2
+    assert rep_se["bot"] == "custom_agent"
+    # Vérifie que select_starts produit des tailles variées
+    starts = select_starts(n_tables=8, difficulties=("NORMAL",))
+    assert {c.n_players for c, _ in starts} == {3, 4, 5, 6}
+    assert isinstance(extract_game_sample(play_game_helper(), 0, 0), GameSample)
+
+
+def play_game_helper() -> GameState:
+    st = GameState(GameConfig(peuples=ALL_197_CIRCLES[0].peuples, continue_after_triomphe=True))
+    play_game(st, GameScenario.generate(55), make_agent("B3_ATTENTIF", bot_seed=55), check_invariants=False)
+    return st

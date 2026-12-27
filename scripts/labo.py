@@ -480,6 +480,38 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SOURCE",
         help="Chiffres d'un fichier complet (source du registre, ou fichier local) qui contiennent les mots.",
     )
+    p_ab = subs.add_parser(
+        "ablation",
+        help="Registre comparatif d'ablation « Poids / Intérêt » (Phase 0 C2, inactif par défaut).",
+    )
+    p_ab.add_argument("--reference", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu de référence.")
+    p_ab.add_argument("--ablation", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du jeu ablaté.")
+    p_ab.add_argument("--tuile", default=None, help="Tuile neutralisée dans le bras ablaté (ex. \"#07\").")
+    p_ab.add_argument("--nom", default=None, help="Nom court de la brique évaluée.")
+    p_ab.add_argument("--regle-dediee", action="store_true", help="Signale que la brique repose sur une règle dédiée.")
+    p_ab.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot utilisé pour les paires.")
+    p_ab.add_argument("--tables", type=int, default=12, help="Nombre de tables équilibrées (défaut : 12).")
+    p_ab.add_argument("--graines", type=int, default=1, help="Graines appariées par départ.")
+    p_ab.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_ab.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_ab.add_argument("--graine", type=int, default=20261227)
+    p_ab.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
+    p_ab.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
+
+    p_se = subs.add_parser(
+        "sonde-enjeux",
+        help="Sonde d'enjeu décisionnel « Vrai choix vs Hasard » (< 0.25 arbre, Phase 0 C2).",
+    )
+    p_se.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot sondé.")
+    p_se.add_argument("--tables", type=int, default=8, help="Nombre de tables équilibrées (défaut : 8).")
+    p_se.add_argument("--graines", type=int, default=1, help="Graines par départ.")
+    p_se.add_argument("--taux-echantillonnage", type=float, default=0.25, help="Fraction de décisions sondées dans ]0, 1].")
+    p_se.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_se.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_se.add_argument("--graine", type=int, default=20261227)
+    p_se.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
+    p_se.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
+
     from scripts import verbes
 
     verbes.ajouter_parseurs(subs)
@@ -838,6 +870,65 @@ def _run_etude_or_rejouer(args: argparse.Namespace, *, replay: bool) -> int:
     return 0
 
 
+def _emit_instrument(args: argparse.Namespace, result: dict[str, Any], markdown: str) -> None:
+    raw = json.dumps(result, ensure_ascii=False, separators=(",", ":"))
+    if args.sortie is not None:
+        args.sortie.parent.mkdir(parents=True, exist_ok=True)
+        args.sortie.write_text(raw + "\n", encoding="utf-8", newline="\n")
+    if args.json:
+        print(raw)
+    else:
+        print(markdown)
+
+
+def _run_ablation(args: argparse.Namespace) -> int:
+    from instruments.poids_interet import (
+        render_ablation_markdown,
+        run_ablation_registry,
+    )
+
+    ref_ov = dict(parse_overrides(args.reference))
+    abl_ov = dict(parse_overrides(args.ablation))
+    diffs = DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,)
+    n_players = tuple(int(x) for x in args.joueurs.split(",") if x.strip())
+    report = run_ablation_registry(
+        ref_overrides=ref_ov,
+        ablation_overrides=abl_ov,
+        tile_id=args.tuile,
+        bot=args.bot,
+        n_tables=args.tables,
+        difficulties=diffs,
+        n_players=n_players,
+        seeds_per_start=args.graines,
+        base_seed=args.graine,
+        brick_name=args.nom,
+        dedicated_rule=bool(args.regle_dediee),
+    )
+    _emit_instrument(args, report, render_ablation_markdown(report))
+    return 0
+
+
+def _run_sonde_enjeux(args: argparse.Namespace) -> int:
+    from instruments.poids_interet import (
+        render_decision_stakes_markdown,
+        run_decision_stakes_probe,
+    )
+
+    diffs = DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,)
+    n_players = tuple(int(x) for x in args.joueurs.split(",") if x.strip())
+    report = run_decision_stakes_probe(
+        bot=args.bot,
+        n_tables=args.tables,
+        difficulties=diffs,
+        n_players=n_players,
+        seeds_per_start=args.graines,
+        sampling_rate=args.taux_echantillonnage,
+        base_seed=args.graine,
+    )
+    _emit_instrument(args, report, render_decision_stakes_markdown(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     from scripts import verbes
 
@@ -878,6 +969,10 @@ def main(argv: list[str] | None = None) -> int:
             return _run_banc_d3b(args)
         if args.commande == "pretir":
             return _run_pretir(args)
+        if args.commande == "ablation":
+            return _run_ablation(args)
+        if args.commande == "sonde-enjeux":
+            return _run_sonde_enjeux(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())
