@@ -5,7 +5,7 @@
 ## Où l'on en est
 
 - Les outils de mesure sont dans `main` : registre, catalogue des questions, page de lecture, six verbes, contrôle des bots, rapport « ce qui a bougé » (demande de fusion nº 3).
-- « La Clairière aux Racines » est le jeu par défaut de `main` (demandes nº 4 et nº 5). Le jeu d'avant reste jouable en option (depuis les adoptions du 26 décembre, sept options à éteindre : `AGENTS.md`, section 1, point 9).
+- « La Clairière aux Racines » est le jeu par défaut de `main` (demandes nº 4 et nº 5). Le jeu d'avant reste jouable en option (depuis le gel du 26 décembre, quatorze options à éteindre : `AGENTS.md`, section 1, point 10).
 - La campagne complète est rejouée sur le jeu adopté ; le contrôle des bots est au vert.
 - La demande de fusion nº 1 est fermée : son contenu était déjà dans `main`.
 - Le jeu garde le nom « v1.0-rc5 » (décision de l'auteur du 25 décembre).
