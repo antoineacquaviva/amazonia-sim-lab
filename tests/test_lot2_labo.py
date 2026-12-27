@@ -266,6 +266,27 @@ def test_etiquettes_de_robustesse() -> None:
     )
     assert label(cell("IDENTIQUE", "recherche"), cell("NEGLIGEABLE", "heuristique")) == "ROBUSTE"
     assert label(cell("INDETERMINE", "recherche"), cell("NON_MESURABLE", "heuristique")) == "RIEN_D_ETABLI"
+    # Arbitrage 2A Porte 0 : 3e famille "deroulement" distincte, et "aleatoire" ne suffit pas à ROBUSTE
+    assert label(cell("EFFET_NEGATIF", "deroulement"), cell("EFFET_NEGATIF", "heuristique")) == "ROBUSTE"
+    assert label(cell("EFFET_NEGATIF", "deroulement"), cell("EFFET_NEGATIF", "recherche")) == "ROBUSTE"
+    assert label(cell("EFFET_NEGATIF", "deroulement"), cell("EFFET_NEGATIF", "aleatoire")) == "A_CONFIRMER"
+    assert label(cell("EFFET_NEGATIF", "heuristique"), cell("EFFET_NEGATIF", "aleatoire")) == "A_CONFIRMER"
+    assert _robustness((cell("EFFET_NEGATIF", "deroulement"), cell("EFFET_NEGATIF", "aleatoire")))["familles_de_bots"] == [
+        "aleatoire",
+        "deroulement",
+    ]
+
+    from campaigns.labo import _bot_family
+
+    assert _bot_family("B0_UNIFORME") == "aleatoire"
+    assert _bot_family("B0_FAMILLES") == "aleatoire"
+    assert _bot_family("B0_FORET_SANS_DEFENSE") == "aleatoire"
+    assert _bot_family("B3_ATTENTIF") == "heuristique"
+    assert _bot_family("STYLE_CLAIRIERE") == "heuristique"
+    assert _bot_family("B4_EXPERT") == "recherche"
+    assert _bot_family("B6_ROLLOUT") == "deroulement"
+    assert _bot_family("B6_ROLLOUT_X2") == "deroulement"
+    assert _bot_family("B6_ROLLOUT_X4") == "deroulement"
 
 
 def test_a_contre_a_donne_exactement_zero() -> None:

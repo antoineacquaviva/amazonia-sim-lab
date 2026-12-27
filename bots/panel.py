@@ -13,6 +13,7 @@ from bots.agents import (
     OccasionalCoreAgent,
     UniformRandomAgent,
 )
+from bots.famille3 import FAMILLE3_KINDS, make_famille3_agent
 from bots.search import SearchReferenceAgent
 from bots.valuation import DEFAULT_WEIGHTS, ObjectiveMode, ValueWeights
 from engine.assises import UNIVERSAL_RANK, normalize_peuple
@@ -49,6 +50,8 @@ AGENT_KINDS: tuple[str, ...] = (
     "B3_PRUDENT",
     # 6e style stratégique : Clairière / Éveil de la Forêt
     "STYLE_CLAIRIERE",
+    # 3e famille indépendante (déroulement moteur sans barème)
+    *FAMILLE3_KINDS,
 )
 
 
@@ -404,6 +407,14 @@ def make_agent(
             target_ratio=target_ratio,
             clairiere_bonus=20.0,
             tile_calibration=ATTENTIVE_TILE_CALIBRATION,
+        )
+
+    if kind in FAMILLE3_KINDS:
+        return make_famille3_agent(
+            kind,
+            bot_seed=bot_seed,
+            objective=objective,
+            target_ratio=target_ratio,
         )
 
     raise ValueError(f"Profil d'agent inconnu : {kind!r}")

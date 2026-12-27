@@ -17,6 +17,7 @@ from bots.beliefs import (
     predict_machine_column_probs,
     sample_belief_worlds,
 )
+from bots.famille3 import FAMILLE3_KINDS, RolloutAgent, make_famille3_agent
 from bots.panel import (
     AGENT_KINDS,
     MixedTeamAgent,
@@ -39,6 +40,7 @@ from bots.valuation import (
 __all__ = (
     "AGENT_KINDS",
     "DEFAULT_WEIGHTS",
+    "FAMILLE3_KINDS",
     "AttentiveCoreAgent",
     "FamilyRandomAgent",
     "HeuristicParameterizedAgent",
@@ -47,6 +49,7 @@ __all__ = (
     "ObjectiveMode",
     "OccasionalCoreAgent",
     "PhaseSplitAgent",
+    "RolloutAgent",
     "SearchReferenceAgent",
     "UniformRandomAgent",
     "ValueWeights",
@@ -56,6 +59,7 @@ __all__ = (
     "evaluate_state",
     "make_agent",
     "make_cross_play_team",
+    "make_famille3_agent",
     "make_game_setup",
     "make_leader_team",
     "make_shapley_coalition_team",

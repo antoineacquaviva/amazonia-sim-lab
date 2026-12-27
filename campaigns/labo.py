@@ -136,11 +136,33 @@ _KINDS_WITH_OBJECTIVE: frozenset[str] = frozenset(
         "STYLE_ETOUFFEUR",
         "STYLE_EGOISTE",
         "STYLE_CLAIRIERE",
+        # 3e famille (déroulement par le moteur, sans barème)
+        "B6_ROLLOUT",
+        "B6_ROLLOUT_X2",
+        "B6_ROLLOUT_X4",
     )
 )
 _SEARCH_KINDS: frozenset[str] = frozenset(
     ("B4_EXPERT", "B5_QUASI_OPTIMAL", "H1_PARAVENTS_OUVERTS", "B4_SANS_APPARIEMENT")
 )
+_ROLLOUT_KINDS: frozenset[str] = frozenset(
+    ("B6_ROLLOUT", "B6_ROLLOUT_X2", "B6_ROLLOUT_X4")
+)
+_RANDOM_KINDS: frozenset[str] = frozenset(
+    ("B0_UNIFORME", "B0_FAMILLES", "B0_FORET_SANS_DEFENSE")
+)
+
+
+def _bot_family(kind: str) -> str:
+    """Famille méthodologique d'un profil de bot (Arbitrage 2A Porte 0)."""
+    if kind in _ROLLOUT_KINDS:
+        return "deroulement"
+    if kind in _SEARCH_KINDS:
+        return "recherche"
+    if kind in _RANDOM_KINDS:
+        return "aleatoire"
+    return "heuristique"
+
 
 LOOKS: tuple[int, ...] = (24, 48, 96, 192, 384, 768, 1536, 3072, 6144)
 # Aucun arrêt sur la précision ou sur l'absence de différence avant ce nombre de paires :
@@ -152,6 +174,9 @@ _KIND_COST: dict[str, int] = {
     "B4_SANS_APPARIEMENT": 1,
     "H1_PARAVENTS_OUVERTS": 1,
     "B5_QUASI_OPTIMAL": 2,
+    "B6_ROLLOUT": 2,
+    "B6_ROLLOUT_X2": 3,
+    "B6_ROLLOUT_X4": 4,
 }
 
 VERDICT_IDENTIQUE = "IDENTIQUE"
@@ -554,7 +579,7 @@ class _Cell:
         cell: dict[str, Any] = {
             # Le bot qui joue vraiment : celui des bras quand ils le nomment, sinon celui de la cellule
             "bot": ref_kind if ref_kind == var_kind else f"{ref_kind} -> {var_kind}",
-            "famille_bot": "recherche" if var_kind in _SEARCH_KINDS else "heuristique",
+            "famille_bot": _bot_family(var_kind),
             "objectif": self.objective,
             "n_paires": n,
             "arret": self.stop,
@@ -606,13 +631,14 @@ class _Cell:
 def _robustness(cells: Sequence[dict[str, Any]]) -> dict[str, Any]:
     verdicts = [str(c["verdict"]) for c in cells]
     families = {str(c["famille_bot"]) for c in cells}
+    non_random_families = families - {"aleatoire"}
     firm = [v for v in verdicts if v not in (VERDICT_INDETERMINE, VERDICT_NON_MESURABLE)]
     groups = {VERDICT_NEGLIGEABLE if v == VERDICT_IDENTIQUE else v for v in firm}
     if len(groups) >= 2:
         label = "DEPEND_DU_BOT_OU_DE_L_OBJECTIF"
     elif not firm:
         label = "RIEN_D_ETABLI"
-    elif len(firm) < len(verdicts) or len(cells) < 2 or len(families) < 2:
+    elif len(firm) < len(verdicts) or len(cells) < 2 or len(non_random_families) < 2:
         label = "A_CONFIRMER"
     else:
         label = "ROBUSTE"

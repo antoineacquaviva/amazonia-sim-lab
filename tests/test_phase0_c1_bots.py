@@ -60,42 +60,47 @@ def test_c1_b3_tapir_build_valuation_scales_with_size_and_sanctuaries() -> None:
     b3 = make_agent("B3_ATTENTIF", bot_seed=1)
     assert isinstance(b3, HeuristicParameterizedAgent)
 
-    # 3J avec un Gardien/Nid déjà enraciné vs aucun sanctuaire enraciné
+    # Sans sanctuaire enraciné, B3_ATTENTIF ne sur-valorise plus #07 (garde-fou C3 6c8f734)
     p3 = _find_circle_with_tapir(3)
     st3_none = GameState(GameConfig(peuples=p3))
     st3_none.tour = 2
-    v_none = b3._probe_tile_special_value(st3_none.make_observation(0), "#07")
+    assert b3._probe_tile_special_value(st3_none.make_observation(0), "#07") == 0.0
 
+    def _root_n_sanctuaries(st: GameState, count: int) -> None:
+        gns = [
+            tid
+            for tid in st.config.active_tiles
+            if tid != "#07" and tid != "#21" and int(tid[1:]) <= 20
+        ]
+        for tid in gns[:count]:
+            st.tiles[tid].status = STATUS_EN_REPOUSSE
+
+    # Dès max(2, quorum_with_auto) sanctuaires disponibles enracinés (2 en 3J/4J, 3 en 6J)
     st3_rooted = st3_none.clone()
-    other_gn = next(
-        tid
-        for tid in st3_rooted.config.active_tiles
-        if tid != "#07" and tid != "#21" and int(tid[1:]) <= 20
-    )
-    st3_rooted.tiles[other_gn].status = STATUS_EN_REPOUSSE
-    v_rooted = b3._probe_tile_special_value(st3_rooted.make_observation(0), "#07")
-
-    assert v_none > 0.8
-    assert v_rooted > v_none
+    _root_n_sanctuaries(st3_rooted, 2)
+    v3_rooted = b3._probe_tile_special_value(st3_rooted.make_observation(0), "#07")
+    assert v3_rooted > 0.8
 
     # 3J > 4J > 6J pour la même économie de voix
     p4 = _find_circle_with_tapir(4)
     p6 = _find_circle_with_tapir(6)
     st4 = GameState(GameConfig(peuples=p4))
     st4.tour = 2
+    _root_n_sanctuaries(st4, 2)
     st6 = GameState(GameConfig(peuples=p6))
     st6.tour = 2
+    _root_n_sanctuaries(st6, 3)
     v4 = b3._probe_tile_special_value(st4.make_observation(0), "#07")
     v6 = b3._probe_tile_special_value(st6.make_observation(0), "#07")
-    assert v_none > v4 > v6
+    assert v3_rooted > v4 > v6 > 0.0
 
     # Actif : 0 place, ne pas simuler comme un Gardien volontaire
-    st3_act = st3_none.clone()
+    st3_act = st3_rooted.clone()
     st3_act.tiles["#07"].status = STATUS_ACTIF
     assert b3._probe_tile_special_value(st3_act.make_observation(0), "#07") == 0.0
 
     # Tour 6 : plus de Clairière active au Tour 7 -> 0.0
-    st3_t6 = st3_none.clone()
+    st3_t6 = st3_rooted.clone()
     st3_t6.tour = 6
     assert b3._probe_tile_special_value(st3_t6.make_observation(0), "#07") == 0.0
 
@@ -195,11 +200,13 @@ def test_c1_b3_retains_tapir_active_in_accalmie_while_eveil_credible() -> None:
     assert m_seat is not None
     # Un Défenseur des Mammifères sur le rayon pour rendre ENRACINER #07 légal
     st.rayons[m_seat].parcelles[4].defenseurs.append(m_seat)
-    # Mettre un autre Gardien enraciné pour crédibiliser l'Éveil
-    other_g = next(
+    # À 4J avec #07 actif (quorum = 2), enraciner 2 autres Gardiens/Nids pour crédibiliser l'Éveil (C3 6c8f734)
+    other_gs = [
         tid for tid in st.config.active_tiles if tid != "#07" and int(tid[1:]) <= 20
-    )
-    st.tiles[other_g].status = STATUS_EN_REPOUSSE
+    ][:2]
+    assert len(other_gs) == 2
+    for tid in other_gs:
+        st.tiles[tid].status = STATUS_EN_REPOUSSE
     obs = st.make_observation(m_seat)
     legal = list_accalmie_actions(st, m_seat)
     assert any(a[0] == "ENRACINER" and a[1] == "#07" for a in legal)
@@ -426,7 +433,6 @@ def test_c2_b4_chirality_and_rotation_symmetry() -> None:
 
 def test_c3_style_clairiere_registration_and_symmetry() -> None:
     assert "STYLE_CLAIRIERE" in AGENT_KINDS
-    assert AGENT_KINDS[-1] == "STYLE_CLAIRIERE"
     ag = make_agent("STYLE_CLAIRIERE", bot_seed=7)
     assert isinstance(ag, HeuristicParameterizedAgent)
     assert ag.clairiere_bonus == 20.0

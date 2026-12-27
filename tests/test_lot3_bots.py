@@ -169,7 +169,8 @@ def _decision_a_plus_de_huit_options() -> tuple[PlayerObservation, tuple[Action,
 def test_b3_prudent_profil_et_symetrie() -> None:
     """B3_PRUDENT conserve le profil non recalé (tile_calibration=0.0) avec symétrie stricte."""
     assert "B3_PRUDENT" in AGENT_KINDS
-    assert AGENT_KINDS[-1] == "STYLE_CLAIRIERE"
+    assert {"STYLE_CLAIRIERE", "B6_ROLLOUT", "B6_ROLLOUT_X2", "B6_ROLLOUT_X4"} <= set(AGENT_KINDS)
+    assert AGENT_KINDS[-1] == "B6_ROLLOUT_X4"
     prudent = make_agent("B3_PRUDENT", bot_seed=7)
     assert isinstance(prudent, HeuristicParameterizedAgent)
     assert prudent.tile_calibration == 0.0
