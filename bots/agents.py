@@ -45,6 +45,7 @@ from engine.regles import (
     check_triomphe_outcome,
     max_col_oubli_reve,
     tile_auto_roots_clairiere_on_eclosion,
+    tile_coeur_defense_bonus,
     tile_glides_per_defender,
 )
 from engine.rng import (
@@ -1147,6 +1148,7 @@ def _expected_hidden_threat_map(
     *,
     partner_reasoning: int,
     wave: int,
+    sonde_coeur_atele: bool = False,
 ) -> dict[tuple[int, int], float]:
     """Espérance analytique des menaces adverses cachées sur (seat, rang)."""
     out: dict[tuple[int, int], float] = {}
@@ -1198,6 +1200,8 @@ def _expected_hidden_threat_map(
             )
             if is_crit:
                 base_sev = 48.0 + p.arbres_debout * 4.0 + p.souches * 1.5 + ab_bonus
+                if sonde_coeur_atele and pos == 5 and (p.arbres_debout + p.souches) >= 1:
+                    base_sev *= 1.35
             elif is_last_tree_alert:
                 base_sev = 34.0 + p.arbres_debout * 4.0 + p.souches * 1.5 + ab_bonus
             else:
@@ -1440,6 +1444,9 @@ class HeuristicParameterizedAgent:
         clairiere_bonus: float = 0.0,
         tile_calibration: float = 0.0,
         pairing_convention: bool = True,
+        sonde_coeur_atele: bool = False,
+        sonde_gardiens_v1: bool = False,
+        sonde_clairiere_audace: bool = False,
         _skip_hidden_map: bool = False,
     ) -> None:
         self.rng = BotRng(bot_seed)
@@ -1464,6 +1471,9 @@ class HeuristicParameterizedAgent:
         self.clairiere_bonus = float(clairiere_bonus)
         self.tile_calibration = float(tile_calibration)
         self.pairing_convention = bool(pairing_convention)
+        self.sonde_coeur_atele = bool(sonde_coeur_atele)
+        self.sonde_gardiens_v1 = bool(sonde_gardiens_v1)
+        self.sonde_clairiere_audace = bool(sonde_clairiere_audace)
         self._skip_hidden_map = bool(_skip_hidden_map)
 
     def _select_scored(
@@ -1722,6 +1732,16 @@ class HeuristicParameterizedAgent:
                 aura_p = frontier_aura_pressure_score(cfg, tile_id, obs.rayons, obs.tour)
                 if aura_p > 0.0:
                     val = max(val, 0.70 + 0.95 * aura_p)
+                if self.sonde_coeur_atele and tile_coeur_defense_bonus(cfg, tile_id) > 0:
+                    f0_c, f1_c = cfg.tile_frontier_seats(tile_id)
+                    coeur_trees = sum(
+                        obs.rayons[fs].parcelles[4].arbres_debout
+                        + obs.rayons[fs].parcelles[4].souches
+                        for fs in (f0_c, f1_c)
+                        if not obs.rayons[fs].est_rase
+                    )
+                    if coeur_trees >= 1:
+                        val = val * 1.35 + 0.12 * float(coeur_trees)
 
         return val * self.tile_knowledge
 
@@ -1821,14 +1841,28 @@ class HeuristicParameterizedAgent:
                         )
                     )
                     score += sev
+                    hit_b = 0.0
                     if eff_gap == 1:
-                        score += 36.0 if is_crit_hit else 20.0
+                        hit_b = 36.0 if is_crit_hit else 20.0
                     elif eff_gap == 2 and with_duel:
-                        score += 42.0 if is_crit_hit else 26.0
+                        hit_b = 42.0 if is_crit_hit else 26.0
                     elif eff_gap == 2:
-                        score += 10.0 if is_crit_hit else 6.0
+                        if self.sonde_coeur_atele and rang == 5:
+                            hit_b = 16.0
+                        else:
+                            hit_b = 10.0 if is_crit_hit else 6.0
                     elif eff_gap >= 3:
-                        score += 4.0
+                        hit_b = 4.0
+                    score += hit_b
+                    if (
+                        self.sonde_coeur_atele
+                        and rang == 5
+                        and (p.arbres_debout + p.souches) >= 1
+                    ):
+                        score += 0.35 * (sev + hit_b)
+                        auras_c = ray_frontier_auras(obs.config, tile_map, r_seat)
+                        if auras_c.coeur_bonus > 0 and len(p.defenseurs) == 0:
+                            score += 10.0 * float(auras_c.coeur_bonus)
                     if (
                         self.partner_reasoning >= 2
                         and wave == 2
@@ -1844,6 +1878,10 @@ class HeuristicParameterizedAgent:
                     score += 12.0
                 if rang == 5:
                     score += 16.0
+                    if self.sonde_coeur_atele and (p.arbres_debout + p.souches) >= 1:
+                        auras_c2 = ray_frontier_auras(obs.config, tile_map, r_seat)
+                        if auras_c2.coeur_bonus > 0 and len(p.defenseurs) == 0:
+                            score += 8.0 * float(auras_c2.coeur_bonus)
                 if ray.abatteuse.pos == rang and not ray.abatteuse.retiree:
                     score += 10.0
                 score += p.arbres_debout * 2.5 + p.souches * 0.5
@@ -2060,8 +2098,12 @@ class HeuristicParameterizedAgent:
                             else compute_wave2_confirm_assignments(
                                 obs,
                                 pairing_convention=self.pairing_convention,
-                                cap_vigil_to_quorum=self.clairiere_bonus > 0.0,
-                                clairiere_audace=self.clairiere_bonus > 0.0,
+                                cap_vigil_to_quorum=(
+                                    self.clairiere_bonus > 0.0 or self.sonde_clairiere_audace
+                                ),
+                                clairiere_audace=(
+                                    self.clairiere_bonus > 0.0 or self.sonde_clairiere_audace
+                                ),
                             )
                         )
                         my_target = assignments.get(obs.observer_seat, "")
@@ -2108,9 +2150,11 @@ class HeuristicParameterizedAgent:
                 and self.tile_knowledge >= 1.0
                 and bool(veillee.d_office)
             )
-            if (use_auto_vigil_b3 or self.clairiere_bonus > 0.0) and veillee.formee_avec(
-                w1_vigil_seats
-            ):
+            if (
+                use_auto_vigil_b3
+                or self.clairiere_bonus > 0.0
+                or self.sonde_clairiere_audace
+            ) and veillee.formee_avec(w1_vigil_seats):
                 return -65.0
             if obs.observer_seat in w1_vigil_seats and total_sanc <= quorum:
                 return -65.0
@@ -2131,8 +2175,12 @@ class HeuristicParameterizedAgent:
                     else compute_wave2_confirm_assignments(
                         obs,
                         pairing_convention=self.pairing_convention,
-                        cap_vigil_to_quorum=self.clairiere_bonus > 0.0,
-                        clairiere_audace=self.clairiere_bonus > 0.0,
+                        cap_vigil_to_quorum=(
+                            self.clairiere_bonus > 0.0 or self.sonde_clairiere_audace
+                        ),
+                        clairiere_audace=(
+                            self.clairiere_bonus > 0.0 or self.sonde_clairiere_audace
+                        ),
                     )
                 )
                 my_target = assignments.get(obs.observer_seat, "")
@@ -2141,6 +2189,8 @@ class HeuristicParameterizedAgent:
                         score = 78.0
                     elif self.sprint_mode:
                         score = 72.0
+                    elif self.sonde_clairiere_audace:
+                        score = 74.0
                     else:
                         score = 58.0
                 else:
@@ -2208,6 +2258,33 @@ class HeuristicParameterizedAgent:
                             score += 3.0
                         elif obs.observer_peuple == td.voisin:
                             score += 1.5
+                elif self.sonde_clairiere_audace:
+                    cur_percees_aud = sum(len(r.jetons_percee) for r in obs.rayons)
+                    percees_aud = (
+                        max(0, (cur_percees_aud + uncov_vis) - 1)
+                        if (wave == 1 or bool(w1_vigil_seats))
+                        else (cur_percees_aud + uncov_vis)
+                    )
+                    margin_v = veillee.marge(max_veilleurs) - percees_aud
+                    own_sv, own_rg, own_gp = ray_threats[obs.observer_seat]
+                    own_crit_uncov = (
+                        own_sv > 0.0
+                        and own_gp > 0
+                        and (own_rg == 5 or obs.patron_ray == obs.observer_seat)
+                    )
+                    if margin_v <= 0 or (wave == 1 and own_crit_uncov):
+                        score = -40.0
+                    else:
+                        base_v = (
+                            58.0
+                            if wave == 1
+                            else (68.0 if w1_vigil_seats else 54.0)
+                        ) + 7.5 * float(min(4, margin_v))
+                        if obs.observer_peuple == td.gouverneur:
+                            base_v += 3.0
+                        elif obs.observer_peuple == td.voisin:
+                            base_v += 1.5
+                        score = base_v
                 else:
                     allow_w1_auto_vigil = False
                     if use_auto_vigil_b3 and quorum == 1 and wave == 1:
@@ -2503,6 +2580,13 @@ class HeuristicParameterizedAgent:
             else:
                 probe_v = self._probe_tile_special_value(obs, tid)
                 score = 14.0 + probe_v * 32.0
+                if (
+                    self.sonde_gardiens_v1
+                    and wave == 1
+                    and td.is_voluntary_gardien
+                    and probe_v > 0.0
+                ):
+                    score = score * 1.30 + (6.0 if probe_v >= 0.45 else 2.5)
                 if td.bag_piece is not None and self.sabotage_bonus > 0.0:
                     score += self.sabotage_bonus
                 if self.control_bonus > 0.0:
@@ -2757,7 +2841,10 @@ class HeuristicParameterizedAgent:
         )
         hidden_threats = (
             _expected_hidden_threat_map(
-                obs, partner_reasoning=self.partner_reasoning, wave=wave
+                obs,
+                partner_reasoning=self.partner_reasoning,
+                wave=wave,
+                sonde_coeur_atele=self.sonde_coeur_atele,
             )
             if (self.horizon >= 1 and not self._skip_hidden_map)
             else {}
@@ -2783,8 +2870,12 @@ class HeuristicParameterizedAgent:
             confirm_assignments = compute_wave2_confirm_assignments(
                 obs,
                 pairing_convention=self.pairing_convention,
-                cap_vigil_to_quorum=self.clairiere_bonus > 0.0,
-                clairiere_audace=self.clairiere_bonus > 0.0,
+                cap_vigil_to_quorum=(
+                    self.clairiere_bonus > 0.0 or self.sonde_clairiere_audace
+                ),
+                clairiere_audace=(
+                    self.clairiere_bonus > 0.0 or self.sonde_clairiere_audace
+                ),
             )
             ally_tent_forest = {}
             ally_tent_tiles = {}
@@ -3256,7 +3347,26 @@ class HeuristicParameterizedAgent:
                         )
                         if aura_p > 0.0:
                             keep_pen *= 1.0 + 0.95 * aura_p
+                        if self.sonde_coeur_atele and tile_coeur_defense_bonus(obs.config, tid) > 0:
+                            f0_ck, f1_ck = obs.config.tile_frontier_seats(tid)
+                            if any(
+                                (not obs.rayons[fs].est_rase)
+                                and (
+                                    obs.rayons[fs].parcelles[4].arbres_debout
+                                    + obs.rayons[fs].parcelles[4].souches
+                                )
+                                >= 1
+                                for fs in (f0_ck, f1_ck)
+                            ):
+                                keep_pen *= 1.35
                         v -= keep_pen
+                        if (
+                            self.sonde_gardiens_v1
+                            and obs.tour <= 3
+                            and td_act.is_voluntary_gardien
+                            and not to.is_neutralized
+                        ):
+                            v -= 2.5 + 0.6 * float(rem_turns)
                         if (
                             self.clairiere_bonus > 0.0
                             and obs.config.clairiere
@@ -3312,6 +3422,53 @@ class HeuristicParameterizedAgent:
                                     v += 13.5 + 0.15 * self.clairiere_bonus
                                 elif sanc_cl < quorum_cl + 1 and gn_enracines < 5:
                                     v += 8.5 + 0.10 * self.clairiere_bonus
+                        if (
+                            self.sonde_clairiere_audace
+                            and self.clairiere_bonus == 0.0
+                            and obs.config.clairiere
+                            and not obs.config.disable_triomphe
+                            and not obs.post_triomphe
+                            and obs.tour <= 5
+                            and not all(obs.col_sombre)
+                            and self.objective != ObjectiveMode.CONSERVATION_PURE
+                            and td_act.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+                            and not tile_grants_auto_vigil(obs.config, tid)
+                            and to.anaconda_captive_piece is None
+                            and not (td_act.bag_piece is not None and obs.tour <= 2)
+                        ):
+                            f0_au, f1_au = obs.config.tile_frontier_seats(tid)
+                            crit_rempart_au = aura_p >= 0.90 and any(
+                                obs.rayons[fs].total_arbres <= 3
+                                or (obs.patron_ray == fs and obs.tour <= 4)
+                                or (
+                                    obs.rayons[fs].total_arbres <= 5
+                                    and (
+                                        (
+                                            not obs.rayons[fs].abatteuse.retiree
+                                            and obs.rayons[fs].abatteuse.pos >= 4
+                                        )
+                                        or (
+                                            not obs.rayons[fs].bulldozer.retiree
+                                            and obs.rayons[fs].bulldozer.pos >= 4
+                                        )
+                                    )
+                                )
+                                for fs in (f0_au, f1_au)
+                            )
+                            if not crit_rempart_au:
+                                quorum_au = lire_la_veillee(
+                                    obs.config, obs.tiles
+                                ).joueurs_a_reunir()
+                                sanc_au = sum(
+                                    1
+                                    for tv in obs.tiles
+                                    if tv.status == STATUS_EN_REPOUSSE
+                                    and not tv.repousse_epuisee
+                                    and CATALOG_30_TILES[tv.tile_id].famille
+                                    in (FAMILLE_GARDIEN, FAMILLE_NID)
+                                )
+                                if sanc_au < quorum_au + 1:
+                                    v += 2.8
             elif act[0] == "INFILTRER" and obs.tour == 7:
                 v -= 0.01
             elif act[0] == "INFILTRER" and self.sabotage_bonus > 0.0 and obs.tour <= 6:

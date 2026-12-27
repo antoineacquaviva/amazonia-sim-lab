@@ -204,6 +204,9 @@ def make_agent(
     objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
     target_ratio: float = 0.65,
     weights: ValueWeights = DEFAULT_WEIGHTS,
+    sonde_coeur_atele: bool = False,
+    sonde_gardiens_v1: bool = False,
+    sonde_clairiere_audace: bool = False,
 ) -> Agent:
     """Instancie un agent du panel par son nom canonique."""
     # Bornes & aléatoires
@@ -253,6 +256,9 @@ def make_agent(
             target_ratio=target_ratio,
             tile_calibration=0.0 if kind == "B3_PRUDENT" else ATTENTIVE_TILE_CALIBRATION,
             pairing_convention=kind != "B3_SANS_APPARIEMENT",
+            sonde_coeur_atele=sonde_coeur_atele if kind == "B3_ATTENTIF" else False,
+            sonde_gardiens_v1=sonde_gardiens_v1 if kind == "B3_ATTENTIF" else False,
+            sonde_clairiere_audace=sonde_clairiere_audace if kind == "B3_ATTENTIF" else False,
         )
     if kind in ("B4_EXPERT", "B4_SANS_APPARIEMENT"):
         return SearchReferenceAgent(
@@ -266,6 +272,9 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             pairing_convention=kind == "B4_EXPERT",
+            sonde_coeur_atele=sonde_coeur_atele if kind == "B4_EXPERT" else False,
+            sonde_gardiens_v1=sonde_gardiens_v1 if kind == "B4_EXPERT" else False,
+            sonde_clairiere_audace=sonde_clairiere_audace if kind == "B4_EXPERT" else False,
         )
     if kind == "B5_QUASI_OPTIMAL":
         return SearchReferenceAgent(

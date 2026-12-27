@@ -79,6 +79,9 @@ class ValueWeights:
     residual_souche_weight: float = 0.12
     sanctuary_ready_bonus: float = 0.55
     reve_ahead_of_night_bonus: float = 0.45
+    coeur_coupe_rase_penalty: float = 0.0
+    machine_near_coeur_penalty: float = 0.0
+    voluntary_gardien_early_keep_bonus: float = 0.0
 
 
 DEFAULT_WEIGHTS: ValueWeights = ValueWeights()
@@ -686,6 +689,21 @@ def evaluate_state(
             val -= weights.single_tree_ray_penalty
         else:
             val += weights.last_tree_ray_bonus
+        if not r.est_rase and (
+            weights.coeur_coupe_rase_penalty > 0.0
+            or weights.machine_near_coeur_penalty > 0.0
+        ):
+            p5 = r.parcelles[4]
+            if (p5.arbres_debout + p5.souches) == 0:
+                val -= weights.coeur_coupe_rase_penalty
+            elif weights.machine_near_coeur_penalty > 0.0 and rem_f > 0.0:
+                for m_c in (r.abatteuse, r.bulldozer):
+                    if m_c.retiree:
+                        continue
+                    if m_c.pos >= 4:
+                        val -= weights.machine_near_coeur_penalty * combat_f
+                    elif m_c.pos == 3:
+                        val -= (weights.machine_near_coeur_penalty * 0.45) * combat_f
         total_percees += len(r.jetons_percee)
 
         dr = r.dernier_rempart()
@@ -790,6 +808,12 @@ def evaluate_state(
             elif fam == FAMILLE_GARDIEN:
                 if not is_neut and not ts.in_bag:
                     val += weights.active_gardien_bonus * rem_f
+                    if (
+                        weights.voluntary_gardien_early_keep_bonus > 0.0
+                        and state.tour <= 3
+                        and td.is_voluntary_gardien
+                    ):
+                        val += weights.voluntary_gardien_early_keep_bonus
                     if rem_f > 0.0:
                         val += frontier_aura_pressure_score(
                             cfg, tid, state.rayons, state.tour

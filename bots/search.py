@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace as dataclass_replace
 from typing import Any
 
 from bots.agents import (
@@ -75,6 +76,7 @@ from engine.regles import (
     check_triomphe_outcome,
     max_col_oubli_reve,
     tile_auto_roots_clairiere_on_eclosion,
+    tile_coeur_defense_bonus,
     tile_glides_per_defender,
 )
 from engine.rng import (
@@ -104,6 +106,9 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         weights: ValueWeights = DEFAULT_WEIGHTS,
         target_ratio: float = 0.65,
         pairing_convention: bool = True,
+        sonde_coeur_atele: bool = False,
+        sonde_gardiens_v1: bool = False,
+        sonde_clairiere_audace: bool = False,
     ) -> None:
         super().__init__(
             bot_seed=bot_seed,
@@ -115,6 +120,9 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
             weights=weights,
             target_ratio=target_ratio,
             pairing_convention=pairing_convention,
+            sonde_coeur_atele=sonde_coeur_atele,
+            sonde_gardiens_v1=sonde_gardiens_v1,
+            sonde_clairiere_audace=sonde_clairiere_audace,
             _skip_hidden_map=True,
         )
 
@@ -432,8 +440,14 @@ class SearchReferenceAgent:
         weights: ValueWeights = DEFAULT_WEIGHTS,
         target_ratio: float = 0.65,
         pairing_convention: bool = True,
+        sonde_coeur_atele: bool = False,
+        sonde_gardiens_v1: bool = False,
+        sonde_clairiere_audace: bool = False,
     ) -> None:
         self.pairing_convention = bool(pairing_convention)
+        self.sonde_coeur_atele = bool(sonde_coeur_atele)
+        self.sonde_gardiens_v1 = bool(sonde_gardiens_v1)
+        self.sonde_clairiere_audace = bool(sonde_clairiere_audace)
         self.bot_seed = int(bot_seed)
         self.n_worlds = max(1, int(n_worlds))
         self.max_wave_cands = max(1, int(max_wave_cands))
@@ -441,7 +455,25 @@ class SearchReferenceAgent:
         self.n_next_scenarios = max(0, int(n_next_scenarios))
         self.partner_reasoning = max(0, min(2, int(partner_reasoning)))
         self.objective = objective
-        self.weights = weights
+        eff_weights = weights
+        if self.sonde_coeur_atele:
+            eff_weights = dataclass_replace(
+                eff_weights,
+                coeur_coupe_rase_penalty=1.40,
+                machine_near_coeur_penalty=0.55,
+            )
+        if self.sonde_gardiens_v1:
+            eff_weights = dataclass_replace(
+                eff_weights,
+                active_gardien_bonus=eff_weights.active_gardien_bonus * 1.35,
+                voluntary_gardien_early_keep_bonus=2.2,
+            )
+        if self.sonde_clairiere_audace:
+            eff_weights = dataclass_replace(
+                eff_weights,
+                triomphe_bonus_base=24.0,
+            )
+        self.weights = eff_weights
         self.target_ratio = float(target_ratio)
         self._partner = _RolloutPartnerPolicy(
             bot_seed=self.bot_seed,
@@ -449,6 +481,9 @@ class SearchReferenceAgent:
             weights=self.weights,
             target_ratio=self.target_ratio,
             pairing_convention=self.pairing_convention,
+            sonde_coeur_atele=self.sonde_coeur_atele,
+            sonde_gardiens_v1=self.sonde_gardiens_v1,
+            sonde_clairiere_audace=self.sonde_clairiere_audace,
         )
         self._plan_tour: int = -1
         self._plans_by_seat: dict[int, dict[tuple[Any, ...], Any]] = {}
@@ -999,6 +1034,10 @@ class SearchReferenceAgent:
                         else:
                             hit_b = 0.0
                         base_s = sev + hit_b
+                        if self.sonde_coeur_atele and rg == 5 and (p.arbres_debout + p.souches) >= 1:
+                            base_s *= 1.35
+                            if auras_rs.coeur_bonus > 0 and len(p.defenseurs) == 0:
+                                base_s += 10.0 * float(auras_rs.coeur_bonus)
                     if wave == 2 and gap == 0 and not v3a_cancel:
                         base_s -= 18.0
                 else:
@@ -1009,6 +1048,19 @@ class SearchReferenceAgent:
                         base_s += 12.0
                     if rg == 5:
                         base_s += 16.0
+                        if self.sonde_coeur_atele and (p.arbres_debout + p.souches) >= 1:
+                            if auras_rs.coeur_bonus > 0 and len(p.defenseurs) == 0:
+                                base_s += 8.0 * float(auras_rs.coeur_bonus)
+                            max_mpos = max(
+                                (
+                                    m_c.pos
+                                    for m_c in (ray.abatteuse, ray.bulldozer)
+                                    if not m_c.retiree and not m_c.couchee and m_c.anneaux == 0
+                                ),
+                                default=0,
+                            )
+                            if max_mpos >= 3:
+                                base_s += 28.0 if max_mpos >= 4 else 14.0
                     if ab_pos == rg:
                         base_s += 10.0
                 base_s += own_b + v3a_b
@@ -1189,6 +1241,20 @@ class SearchReferenceAgent:
                                     spec = max(spec, 0.70 + 0.95 * aura_p)
                                 elif tile_auto_roots_clairiere_on_eclosion(cfg, tid):
                                     spec = 1.10
+                            if (
+                                self.sonde_coeur_atele
+                                and sim.tour <= 5
+                                and tile_coeur_defense_bonus(cfg, tid) > 0
+                            ):
+                                f0_ck, f1_ck = cfg.tile_frontier_seats(tid)
+                                ct = sum(
+                                    sim.rayons[fs].parcelles[4].arbres_debout
+                                    + sim.rayons[fs].parcelles[4].souches
+                                    for fs in (f0_ck, f1_ck)
+                                    if not sim.rayons[fs].est_rase
+                                )
+                                if ct >= 1:
+                                    spec = spec * 1.35 + 0.12 * float(ct)
                         if len(ts.occupants) == 1:
                             sc_t = (
                                 20.0
@@ -1248,23 +1314,49 @@ class SearchReferenceAgent:
                     max_veilleurs = min(total_sanc, max_distinct_v)
                     marge_p = veillee_p.marge(max_veilleurs)
                     cur_percees_v = sum(len(r.jetons_percee) for r in sim.rayons)
-                    percees_p = (
-                        cur_percees_v + uncov_vis_v
-                        if veillee_p.places_communes
-                        else uncov_vis_v
-                    )
-                    if wave == 1 or marge_p <= percees_p:
-                        sc_t = -35.0
-                    else:
-                        sc_t = 32.0 + 8.0 * float(max(0, marge_p - percees_p))
-                        if wave == 2 and veillee_p.places_communes and w1_vigil_seats:
-                            sc_t += (
-                                14.0 if voix_manquantes_after_me_v == 0 else 8.0
+                    if self.sonde_clairiere_audace:
+                        percees_p_base = (
+                            cur_percees_v + uncov_vis_v
+                            if veillee_p.places_communes
+                            else uncov_vis_v
+                        )
+                        percees_p = (
+                            max(0, percees_p_base - 1)
+                            if (wave == 2 and w1_vigil_seats)
+                            else percees_p_base
+                        )
+                        if wave == 1 or marge_p <= percees_p:
+                            sc_t = -35.0
+                        else:
+                            sc_t = (62.0 if w1_vigil_seats else 46.0) + 8.0 * float(
+                                max(0, marge_p - percees_p)
                             )
-                        if peuple_s == td.gouverneur:
-                            sc_t += 3.0
-                        elif peuple_s == td.voisin:
-                            sc_t += 1.5
+                            if wave == 2 and veillee_p.places_communes and w1_vigil_seats:
+                                sc_t += (
+                                    16.0 if voix_manquantes_after_me_v == 0 else 10.0
+                                )
+                            if peuple_s == td.gouverneur:
+                                sc_t += 3.0
+                            elif peuple_s == td.voisin:
+                                sc_t += 1.5
+                    else:
+                        percees_p = (
+                            cur_percees_v + uncov_vis_v
+                            if veillee_p.places_communes
+                            else uncov_vis_v
+                        )
+                        if wave == 1 or marge_p <= percees_p:
+                            sc_t = -35.0
+                        else:
+                            sc_t = 32.0 + 8.0 * float(max(0, marge_p - percees_p))
+                            if wave == 2 and veillee_p.places_communes and w1_vigil_seats:
+                                sc_t += (
+                                    14.0 if voix_manquantes_after_me_v == 0 else 8.0
+                                )
+                            if peuple_s == td.gouverneur:
+                                sc_t += 3.0
+                            elif peuple_s == td.voisin:
+                                sc_t += 1.5
             elif fam == FAMILLE_REVE and st_t == STATUS_ACTIF:
                 if use_d2ter_r:
                     f0_r, f1_r = cfg.tile_frontier_seats(tid)
@@ -1460,6 +1552,13 @@ class SearchReferenceAgent:
                         sc_t = 14.0 + max(0.35, best_gp / 20.0) * 32.0
                 else:
                     sc_t = 14.0 + 0.9 * 32.0
+                if (
+                    self.sonde_gardiens_v1
+                    and wave == 1
+                    and td.is_voluntary_gardien
+                    and sc_t > 0.0
+                ):
+                    sc_t *= 1.30
 
             if humains_has_pawn and fam == FAMILLE_REVE and fp == 2:
                 sc_t -= 6.0
@@ -1871,6 +1970,7 @@ class SearchReferenceAgent:
                 obs,
                 pairing_convention=self.pairing_convention,
                 cap_vigil_to_quorum=True,
+                clairiere_audace=self.sonde_clairiere_audace,
             )
             for s_t, t_act in obs.tentative_wave2:
                 if s_t != obs.observer_seat and t_act and t_act[0] == "TUILE":
@@ -1880,6 +1980,7 @@ class SearchReferenceAgent:
                         ally_tamb_tiles.add(tid_t)
         scored: list[tuple[float, tuple[Any, ...], Action]] = []
         forest_cands: list[tuple[float, tuple[Any, ...], Action]] = []
+        coeur_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         build_cands: list[tuple[float, int, str, tuple[Any, ...], Action]] = []
         active_reve_cands: list[tuple[float, tuple[Any, ...], Action]] = []
         active_gard_cands: list[tuple[float, tuple[Any, ...], Action]] = []
@@ -1959,7 +2060,15 @@ class SearchReferenceAgent:
         )
         cur_percees_o = sum(len(r.jetons_percee) for r in obs.rayons)
         uncov_vis_v = sum(1 for sv, _rg, gp in ray_threats if sv > 0.0 and gp > 0)
-        percees_att_o = cur_percees_o + uncov_vis_v + (1 if n_secret_v >= 3 else 0)
+        if self.sonde_clairiere_audace:
+            percees_att_raw = cur_percees_o + uncov_vis_v
+            percees_att_o = (
+                max(0, percees_att_raw - 1)
+                if (wave == 1 or bool(w1_vigil_seats))
+                else percees_att_raw
+            )
+        else:
+            percees_att_o = cur_percees_o + uncov_vis_v + (1 if n_secret_v >= 3 else 0)
 
         vis_cols_pre = _visible_machine_col_counts(obs)
 
@@ -1972,11 +2081,28 @@ class SearchReferenceAgent:
                 sev, t_rg, gap = ray_threats[rs]
                 sc = p.arbres_debout * 2.5 + p.souches * 0.5
                 if sev > 0.0 and rg == t_rg:
-                    sc += sev + (36.0 if gap == 1 else (42.0 if gap == 2 and wd else 15.0))
+                    add_s = sev + (36.0 if gap == 1 else (42.0 if gap == 2 and wd else 15.0))
+                    if self.sonde_coeur_atele and rg == 5 and (p.arbres_debout + p.souches) >= 1:
+                        add_s *= 1.35
+                    sc += add_s
                 if obs.patron_ray == rs:
                     sc += 22.0
                 if rg == 5:
                     sc += 16.0
+                    if self.sonde_coeur_atele and (p.arbres_debout + p.souches) >= 1:
+                        auras_ck = ray_frontier_auras(cfg, tile_map, rs)
+                        if auras_ck.coeur_bonus > 0 and len(p.defenseurs) == 0:
+                            sc += 10.0 * float(auras_ck.coeur_bonus)
+                        max_mpos = max(
+                            (
+                                m_c.pos
+                                for m_c in (ray.abatteuse, ray.bulldozer)
+                                if not m_c.retiree and not m_c.couchee and m_c.anneaux == 0
+                            ),
+                            default=0,
+                        )
+                        if max_mpos >= 3:
+                            sc += 28.0 if max_mpos >= 4 else 14.0
                 if ray.dernier_rempart == rg:
                     sc += 12.0
                 if ray.abatteuse.pos == rg and not ray.abatteuse.retiree:
@@ -1995,6 +2121,24 @@ class SearchReferenceAgent:
                     )[0]
                 entry = (sc, tk, act)
                 forest_cands.append(entry)
+                if (
+                    self.sonde_coeur_atele
+                    and rg == 5
+                    and (p.arbres_debout + p.souches) >= 1
+                    and (
+                        (sev > 0.0 and t_rg == 5)
+                        or max(
+                            (
+                                m_c.pos
+                                for m_c in (ray.abatteuse, ray.bulldozer)
+                                if not m_c.retiree and not m_c.couchee and m_c.anneaux == 0
+                            ),
+                            default=0,
+                        )
+                        >= 3
+                    )
+                ):
+                    coeur_cands.append(entry)
                 scored.append(entry)
             elif act[0] == "TUILE":
                 tid = str(act[1])
@@ -2058,7 +2202,18 @@ class SearchReferenceAgent:
                             cfg, tid, obs.rayons, obs.tour
                         )
                         if aura_p > 0.0:
-                            sc += 5.0 * aura_p
+                            add_a = 5.0 * aura_p
+                            if self.sonde_coeur_atele and tile_coeur_defense_bonus(cfg, tid) > 0:
+                                f0_ck, f1_ck = cfg.tile_frontier_seats(tid)
+                                ct = sum(
+                                    obs.rayons[fs].parcelles[4].arbres_debout
+                                    + obs.rayons[fs].parcelles[4].souches
+                                    for fs in (f0_ck, f1_ck)
+                                    if not obs.rayons[fs].est_rase
+                                )
+                                if ct >= 1:
+                                    add_a = add_a * 1.35 + 0.6 * float(ct)
+                            sc += add_a
                         elif tile_auto_roots_clairiere_on_eclosion(cfg, tid):
                             f0_e, f1_e = cfg.tile_frontier_seats(tid)
                             ready_e = obs.reserve_insectes >= 1 and any(
@@ -2337,11 +2492,26 @@ class SearchReferenceAgent:
                             sc = 18.0 + max(0.25, best_gp / 20.0) * 24.0
                     else:
                         sc = 24.0
+                    if (
+                        self.sonde_gardiens_v1
+                        and wave == 1
+                        and td.is_voluntary_gardien
+                        and not to.is_neutralized
+                        and sc > 0.0
+                    ):
+                        f0_g, f1_g = cfg.tile_frontier_seats(tid)
+                        sc = sc * 1.30 + (
+                            8.0
+                            if (ray_threats[f0_g][0] > 0.0 or ray_threats[f1_g][0] > 0.0)
+                            else 0.0
+                        )
                     entry = (sc, tk, act)
                     active_gard_cands.append(entry)
                     scored.append(entry)
 
         forest_cands.sort(key=lambda x: (-x[0], x[1]))
+        if coeur_cands:
+            coeur_cands.sort(key=lambda x: (-x[0], x[1]))
         build_cands.sort(key=lambda x: (-x[0], x[1], x[3]))
         active_reve_cands.sort(key=lambda x: (-x[0], x[1]))
         active_gard_cands.sort(key=lambda x: (-x[0], x[1]))
@@ -2360,6 +2530,12 @@ class SearchReferenceAgent:
                     picked.append(a)
 
         _take(forest_cands, 2)
+        if self.sonde_coeur_atele and coeur_cands:
+            _take(coeur_cands, 1)
+        if self.sonde_gardiens_v1 and wave == 1:
+            _take(active_gard_cands, 2)
+        if self.sonde_clairiere_audace:
+            _take(vigil_cands, 1)
         # Constructions : meilleur représentant de chaque famille présente puis budget 3-4
         build_budget = 3 if self.max_wave_cands <= 6 else 4
         build_taken = 0
@@ -2593,7 +2769,7 @@ class SearchReferenceAgent:
                                     and peuples[sd_h] in (PEUPLE_ENTITES, PEUPLE_INSECTES)
                                 )
                             )
-                            if n_hid >= 3:
+                            if n_hid >= (5 if self.sonde_clairiere_audace else 3):
                                 percees_base += 1
                         file_s_set = set(file_s)
                         eligible: list[tuple[int, int, int, int]] = []
@@ -2940,6 +3116,7 @@ class SearchReferenceAgent:
                 obs,
                 pairing_convention=self.pairing_convention,
                 cap_vigil_to_quorum=True,
+                clairiere_audace=self.sonde_clairiere_audace,
             )
             if is_confirm_pass
             else {}
@@ -3017,6 +3194,92 @@ class SearchReferenceAgent:
         best_q = -1e18
         best_tk = _action_tie_key(obs, best_act)
 
+        def _w1_gard_q_bonus(a_cand: Action) -> float:
+            if not (self.sonde_gardiens_v1 and wave == 1 and a_cand[0] == "TUILE"):
+                return 0.0
+            tid_q = str(a_cand[1])
+            to_q = obs.tile(tid_q)
+            if (
+                to_q.status == STATUS_ACTIF
+                and not to_q.is_neutralized
+                and CATALOG_30_TILES[tid_q].is_voluntary_gardien
+            ):
+                return 0.45
+            return 0.0
+
+        audace_q_val = 0.0
+        if self.sonde_clairiere_audace and obs.config.clairiere and not obs.config.disable_triomphe and not obs.post_triomphe and obs.tour <= 6 and not all(obs.col_sombre):
+            veillee_q = lire_la_veillee(obs.config, obs.tiles)
+            w1_vigil_q = {
+                occ_s
+                for tv in obs.tiles
+                if tv.status == STATUS_EN_REPOUSSE
+                and not tv.repousse_epuisee
+                and CATALOG_30_TILES[tv.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+                for occ_s in tv.occupants
+            }
+            if (
+                not veillee_q.formee_avec(w1_vigil_q)
+                and obs.observer_seat not in veillee_q.d_office
+                and obs.observer_seat not in w1_vigil_q
+            ):
+                total_sanc_q = sum(
+                    1
+                    for tv in obs.tiles
+                    if tv.status == STATUS_EN_REPOUSSE
+                    and not tv.repousse_epuisee
+                    and CATALOG_30_TILES[tv.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+                )
+                free_sanc_q = sum(
+                    1
+                    for tv in obs.tiles
+                    if tv.status == STATUS_EN_REPOUSSE
+                    and not tv.repousse_epuisee
+                    and CATALOG_30_TILES[tv.tile_id].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+                    and tv.free_places >= 1
+                )
+                avail_other_q = {
+                    s_i
+                    for s_i, h_i in enumerate(obs.hands)
+                    if s_i != obs.observer_seat
+                    and h_i >= 1
+                    and s_i not in w1_vigil_q
+                    and s_i not in veillee_q.d_office
+                }
+                voix_manq_q = max(
+                    0,
+                    veillee_q.quorum
+                    - len((w1_vigil_q | {obs.observer_seat}) | veillee_q.d_office),
+                )
+                max_dist_q = len(
+                    veillee_q.hors_d_office(w1_vigil_q | {obs.observer_seat} | avail_other_q)
+                )
+                ray_t_q = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
+                cur_p_q = sum(len(r.jetons_percee) for r in obs.rayons)
+                uncov_q = sum(1 for sv, _rg, gp in ray_t_q if sv > 0.0 and gp > 0)
+                percees_att_q = max(0, (cur_p_q + uncov_q) - 1) if (wave == 1 or bool(w1_vigil_q)) else (cur_p_q + uncov_q)
+                marge_q = veillee_q.marge(min(total_sanc_q, max_dist_q))
+                if (
+                    marge_q > percees_att_q
+                    and free_sanc_q >= 1 + voix_manq_q
+                    and len(avail_other_q) >= voix_manq_q
+                ):
+                    audace_q_val = 2.0 if (wave == 2 and w1_vigil_q) else 1.4
+
+        def _clairiere_audace_q_bonus(a_cand: Action) -> float:
+            if audace_q_val <= 0.0 or a_cand[0] != "TUILE":
+                return 0.0
+            tid_q = str(a_cand[1])
+            to_q = obs.tile(tid_q)
+            if (
+                to_q.status == STATUS_EN_REPOUSSE
+                and not to_q.repousse_epuisee
+                and not to_q.is_neutralized
+                and CATALOG_30_TILES[tid_q].famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+            ):
+                return audace_q_val
+            return 0.0
+
         if len(world_prep) >= 4 and len(cands) > 3:
             first_k = max(1, len(world_prep) // 3)
             first_slice = world_prep[:first_k]
@@ -3036,7 +3299,13 @@ class SearchReferenceAgent:
                         is_confirm_pass=is_confirm_pass,
                         w2_cache=w2_c,
                     )
-                partial_entries.append((round(pq, 9), _action_tie_key(obs, act), act))
+                partial_entries.append(
+                    (
+                        round(pq + _w1_gard_q_bonus(act) + _clairiere_audace_q_bonus(act), 9),
+                        _action_tie_key(obs, act),
+                        act,
+                    )
+                )
             partial_entries.sort(key=lambda x: (-x[0], x[1]))
             keep_k = (
                 2
@@ -3079,6 +3348,7 @@ class SearchReferenceAgent:
                     is_confirm_pass=is_confirm_pass,
                     w2_cache=w2_c,
                 )
+            q_val += _w1_gard_q_bonus(act) + _clairiere_audace_q_bonus(act)
             q_r = round(q_val, 9)
             tk = _action_tie_key(obs, act)
             if q_r > best_q or (q_r == best_q and tk < best_tk):
@@ -3136,6 +3406,7 @@ class SearchReferenceAgent:
                 obs,
                 pairing_convention=self.pairing_convention,
                 cap_vigil_to_quorum=True,
+                clairiere_audace=self.sonde_clairiere_audace,
             )
             if (
                 obs.tentative_wave2
