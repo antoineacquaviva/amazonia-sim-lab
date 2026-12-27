@@ -142,6 +142,11 @@ def _circles_one_per_size(offset: int) -> list[CircleSpec]:
     return out
 
 
+_COMPACT_TEMOIN_KINDS: frozenset[str] = frozenset(
+    ("B6_ROLLOUT_X2", "B6_ROLLOUT_X4")
+)
+
+
 def compute_temoins() -> dict[str, dict[str, str]]:
     """Rejoue toutes les parties témoins (moins de dix secondes sous CPython)."""
     moteur: dict[str, str] = {}
@@ -176,7 +181,8 @@ def compute_temoins() -> dict[str, dict[str, str]]:
         for c in _circles_one_per_size(11 + k_idx):
             plan.append((kind, c, DIFFICULTIES[c.n_players % 2]))
     for k_idx, kind in enumerate(_OTHER_KINDS):
-        c = _circles_one_per_size(20 + k_idx)[k_idx % 2]
+        slot_idx = 0 if kind in _COMPACT_TEMOIN_KINDS else (k_idx % 2)
+        c = _circles_one_per_size(20 + k_idx)[slot_idx]
         plan.append((kind, c, DIFFICULTIES[k_idx % 2]))
     for idx, (kind, c, diff) in enumerate(plan):
         bots[f"{kind}|{c.key}|{diff}"] = play_temoin(
