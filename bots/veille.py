@@ -12,7 +12,22 @@ from dataclasses import dataclass
 from typing import Any
 
 from engine.regles import marge_acquise_de_l_eveil, sieges_veillant_d_office
-from engine.state import GameConfig
+from engine.state import STATUS_ACTIF, GameConfig
+
+
+@dataclass(frozen=True, slots=True)
+class _TileStatusProbe:
+    tile_id: str
+    status: str
+
+
+def tile_grants_auto_vigil(config: GameConfig, tile_id: str) -> bool:
+    """Vrai si cette tuile, une fois Active, fait veiller un joueur d'office."""
+    return bool(
+        sieges_veillant_d_office(
+            config, (_TileStatusProbe(tile_id=tile_id, status=STATUS_ACTIF),)
+        )
+    )
 
 
 @dataclass(frozen=True, slots=True)
