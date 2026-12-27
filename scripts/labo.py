@@ -550,6 +550,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_dr.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
     p_dr.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
 
+    p_ct = subs.add_parser(
+        "charge-table",
+        help="Capteur cognitif B1–B4 & B6 en lecture seule et relevé des 30 CLAUSE_KEYS (inactif par défaut).",
+    )
+    p_ct.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot mesuré.")
+    p_ct.add_argument("--tables", type=int, default=8, help="Nombre de tables équilibrées (défaut : 8).")
+    p_ct.add_argument("--graines", type=int, default=1, help="Graines par départ.")
+    p_ct.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_ct.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_ct.add_argument("--graine", type=int, default=20261227)
+    p_ct.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
+    p_ct.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
+
     from scripts import verbes
 
     verbes.ajouter_parseurs(subs)
@@ -1025,6 +1038,26 @@ def _run_dramaturgie(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_charge_table(args: argparse.Namespace) -> int:
+    from instruments.charge_table import (
+        render_charge_table_markdown,
+        run_charge_table_analysis,
+    )
+
+    diffs = DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,)
+    n_players = tuple(int(x) for x in args.joueurs.split(",") if x.strip())
+    report = run_charge_table_analysis(
+        bot=args.bot,
+        n_tables=args.tables,
+        difficulties=diffs,
+        n_players=n_players,
+        seeds_per_start=args.graines,
+        base_seed=args.graine,
+    )
+    _emit_instrument(args, report, render_charge_table_markdown(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     from scripts import verbes
 
@@ -1073,6 +1106,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_equilibre_recale(args)
         if args.commande == "dramaturgie":
             return _run_dramaturgie(args)
+        if args.commande == "charge-table":
+            return _run_charge_table(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())
