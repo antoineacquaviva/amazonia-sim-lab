@@ -531,6 +531,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_eq.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
     p_eq.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
 
+    p_dr = subs.add_parser(
+        "dramaturgie",
+        help="Sonde de tension par étape et rejeu contrefactuel du Tour 3 (Phase 0 C2, inactifs par défaut).",
+    )
+    p_dr.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot principal.")
+    p_dr.add_argument("--bot-alternatif", default="B4_EXPERT", choices=AGENT_KINDS, help="Bot de référence pour le Rejeu B du Tour 3.")
+    p_dr.add_argument("--tables", type=int, default=8, help="Nombre de tables équilibrées (défaut : 8).")
+    p_dr.add_argument("--graines", type=int, default=1, help="Graines par départ.")
+    p_dr.add_argument("--difficulte", default="deux", choices=("deux", *DIFFICULTIES))
+    p_dr.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_dr.add_argument("--graine", type=int, default=20261227)
+    p_dr.add_argument("--sonde-tension", action="store_true", help="Active la sonde de tension tour par tour et étape par étape.")
+    p_dr.add_argument("--rollouts-tension", type=int, default=0, help="Nombre K de rollouts rapides par jalon (défaut : 0).")
+    p_dr.add_argument("--rejeu-tour3", action="store_true", help="Active le rejeu contrefactuel du Tour 3 (Coupes rases de Cœur).")
+    p_dr.add_argument("--rejeu-a-graines", type=int, default=8, help="Nombre R de graines futures rebrassées pour le Rejeu A (défaut : 8).")
+    p_dr.add_argument("--filtre-score-max", type=float, default=None, help="Déclenche aussi le Rejeu Tour 3 si ratio de score <= seuil.")
+    p_dr.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
+    p_dr.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
+
     from scripts import verbes
 
     verbes.ajouter_parseurs(subs)
@@ -980,6 +999,32 @@ def _run_equilibre_recale(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_dramaturgie(args: argparse.Namespace) -> int:
+    from instruments.dramaturgie import (
+        render_dramaturgie_markdown,
+        run_dramaturgie_analysis,
+    )
+
+    diffs = DIFFICULTIES if args.difficulte == "deux" else (args.difficulte,)
+    n_players = tuple(int(x) for x in args.joueurs.split(",") if x.strip())
+    report = run_dramaturgie_analysis(
+        bot=args.bot,
+        alt_bot=args.bot_alternatif,
+        n_tables=args.tables,
+        difficulties=diffs,
+        n_players=n_players,
+        seeds_per_start=args.graines,
+        base_seed=args.graine,
+        enable_tension=bool(args.sonde_tension),
+        rollouts_tension=int(args.rollouts_tension),
+        enable_turn3_replay=bool(args.rejeu_tour3),
+        rejeu_a_seeds=int(args.rejeu_a_graines),
+        max_score_ratio=args.filtre_score_max,
+    )
+    _emit_instrument(args, report, render_dramaturgie_markdown(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     from scripts import verbes
 
@@ -1026,6 +1071,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_sonde_enjeux(args)
         if args.commande == "equilibre-recale":
             return _run_equilibre_recale(args)
+        if args.commande == "dramaturgie":
+            return _run_dramaturgie(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())

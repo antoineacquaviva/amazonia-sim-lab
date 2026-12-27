@@ -437,3 +437,190 @@ def test_smoke_cli_equilibre_recale(tmp_path: Path, capsys: Any) -> None:
     assert rep["n_pairs_normal"] == 4
     assert rep["n_pairs_difficile"] == 4
     assert "Comparateur recalé à difficulté égale" in capsys.readouterr().out
+
+
+def test_dramaturgie_tension_rollouts_et_rejeu_tour3(tmp_path: Path, capsys: Any) -> None:
+    from instruments.dramaturgie import (
+        TENSION_MILESTONES,
+        instrument_single_game,
+        render_dramaturgie_markdown,
+    )
+
+    # Inactif par défaut : dramaturgie sans --sonde-tension ni --rejeu-tour3 -> erreur (code 2)
+    assert labo_main(["dramaturgie"]) == 2
+    capsys.readouterr()
+
+    # Sonde de tension (6 jalons) + rollouts K=2 + Rejeu Tour 3 (forçé via max_score_ratio=1.0)
+    circle = ALL_197_CIRCLES[10]
+    cfg = make_game_config(circle, "DIFFICILE", continue_after_triomphe=True)
+    sc = GameScenario.generate(20261229)
+    st = GameState(cfg)
+    _, data = instrument_single_game(
+        st,
+        sc,
+        lambda s: make_agent("B1_DEBUTANT", bot_seed=s),
+        bot_seed=19,
+        enable_tension=True,
+        rollouts_tension=2,
+        enable_turn3_replay=True,
+        rejeu_a_seeds=4,
+        alt_agent_factory=_MinimalCustomAgent,
+        max_score_ratio=1.0,
+        probe_seed=77,
+    )
+    seen_jalons = {pt["jalon"] for pt in data["tension"]}
+    assert seen_jalons == set(TENSION_MILESTONES)
+    assert all("rollout_score_moyen" in pt and "rollout_score_ecart_type" in pt for pt in data["tension"])
+    rt3 = data["turn3_replay"]
+    assert rt3 is not None
+    assert rt3["rejeu_a"]["r_graines"] == 4
+    assert rt3["rejeu_a"]["diagnostic"] in (
+        "PLATEAU_CONDAMNE_AVANT_T3",
+        "ACCIDENT_ASSAUT_T3_T7",
+        "ZONE_CRITIQUE_MIXTE",
+    )
+    assert isinstance(rt3["rejeu_b"]["coeur_sauve"], bool)
+
+    # Smoke CLI sur 4 tables en DIFFICILE
+    out_dr = tmp_path / "dramaturgie.json"
+    rc = labo_main(
+        [
+            "dramaturgie",
+            "--sonde-tension",
+            "--rejeu-tour3",
+            "--rejeu-a-graines",
+            "4",
+            "--bot",
+            "B1_DEBUTANT",
+            "--bot-alternatif",
+            "B4_EXPERT",
+            "--tables",
+            "4",
+            "--difficulte",
+            "DIFFICILE",
+            "--sortie",
+            str(out_dr),
+        ]
+    )
+    assert rc == 0
+    rep = json.loads(out_dr.read_text(encoding="utf-8"))
+    assert rep["schema"] == "c2-dramaturgie-v1"
+    assert len(rep["tension_par_etape"]) > 0
+    assert rep["rejeu_tour3"] is not None
+    md = render_dramaturgie_markdown(rep)
+    assert "Sonde de dramaturgie" in md
+    assert "Sonde de dramaturgie" in capsys.readouterr().out
+
+
+def test_controle2_inertie_stricte_50_parties() -> None:
+    from instruments.common import run_game_with_hooks
+    from instruments.dramaturgie import instrument_single_game
+
+    starts = select_starts(n_tables=25, difficulties=("NORMAL", "DIFFICILE"))
+    assert len(starts) == 50
+    for idx, (circle, diff) in enumerate(starts):
+        cfg = make_game_config(circle, diff, continue_after_triomphe=True)
+        sc = GameScenario.generate(3000 + idx)
+        b_seed = 4000 + idx
+
+        st_ref = GameState(cfg)
+        play_game(st_ref, sc, make_agent("B3_ATTENTIF", bot_seed=b_seed), check_invariants=False)
+        fp_ref = canonical_game_fingerprint(st_ref)
+
+        st_hook = GameState(cfg)
+        run_game_with_hooks(
+            st_hook, sc, make_agent("B3_ATTENTIF", bot_seed=b_seed), check_invariants=False
+        )
+        assert canonical_game_fingerprint(st_hook) == fp_ref
+
+        st_off = GameState(cfg)
+        instrument_single_game(
+            st_off,
+            sc,
+            lambda s: make_agent("B3_ATTENTIF", bot_seed=s),
+            bot_seed=b_seed,
+            enable_tension=False,
+            rollouts_tension=0,
+            enable_turn3_replay=False,
+        )
+        assert canonical_game_fingerprint(st_off) == fp_ref
+
+
+def test_controle3_non_contamination_rng_20_parties_simultane() -> None:
+    from instruments.common import run_game_with_hooks
+    from instruments.dramaturgie import _capture_tension_point, instrument_single_game
+    from instruments.poids_interet import _RecordingAgent
+
+    starts = select_starts(n_tables=10, difficulties=("NORMAL", "DIFFICILE"))
+    assert len(starts) == 20
+    for idx, (circle, diff) in enumerate(starts):
+        bot_name = "B1_DEBUTANT" if idx % 2 == 0 else "B3_ATTENTIF"
+        cfg = make_game_config(circle, diff, continue_after_triomphe=True)
+        sc = GameScenario.generate(5000 + idx)
+        b_seed = 6000 + idx
+
+        def _factory(seed: int, name: str = bot_name) -> Any:
+            return make_agent(name, bot_seed=seed)
+
+        # 1) Exécution nue (référence)
+        st_nu = GameState(cfg)
+        play_game(st_nu, sc, _factory(b_seed), check_invariants=False)
+        fp_nu = canonical_game_fingerprint(st_nu)
+
+        # 2) Sonde d'enjeu décisionnel active
+        st_enjeu = GameState(cfg)
+        probe_game_decision_stakes(
+            st_enjeu,
+            sc,
+            _factory,
+            bot_seed=b_seed,
+            sampling_rate=0.25 if idx < 6 else 0.05,
+            probe_seed=88,
+        )
+        assert canonical_game_fingerprint(st_enjeu) == fp_nu
+
+        # 3) Sonde de tension (K=2 sur 4 parties représentatives, K=0 sur les autres) + rejeu Tour 3
+        st_dram = GameState(cfg)
+        instrument_single_game(
+            st_dram,
+            sc,
+            _factory,
+            bot_seed=b_seed,
+            enable_tension=True,
+            rollouts_tension=2 if idx < 4 else 0,
+            enable_turn3_replay=True,
+            rejeu_a_seeds=4,
+            alt_agent_factory=lambda s: make_agent("B4_EXPERT", bot_seed=s),
+            max_score_ratio=1.0 if idx < 4 else None,
+            probe_seed=88,
+        )
+        assert canonical_game_fingerprint(st_dram) == fp_nu
+
+        # 4) Les 3 sondes actives simultanément dans la même exécution
+        st_all = GameState(cfg)
+        rec = _RecordingAgent(_factory(b_seed))
+        tension_pts: list[dict[str, Any]] = []
+        t3_clones: list[GameState] = []
+
+        def _on_start(st: GameState, _rec: Any = rec, _pts: list[dict[str, Any]] = tension_pts, _t3: list[GameState] = t3_clones) -> None:
+            if st.tour == 3:
+                _t3.append(st.clone())
+            _rec.start_turn(st.tour, record_decisions=st.triomphe_snapshot is None)
+            if st.triomphe_snapshot is None:
+                _pts.append(_capture_tension_point(st, st.tour, "DEBUT_TOUR"))
+
+        def _on_4b(st: GameState, tour: int, _pts: list[dict[str, Any]] = tension_pts) -> None:
+            if st.triomphe_snapshot is None or st.triomphe_snapshot.tour_fin == tour:
+                _pts.append(_capture_tension_point(st, tour, "APRES_ASSAUT_BILAN"))
+
+        run_game_with_hooks(
+            st_all,
+            sc,
+            rec,  # type: ignore[arg-type]
+            on_turn_start=_on_start,
+            on_after_step4b=_on_4b,
+            check_invariants=False,
+        )
+        assert canonical_game_fingerprint(st_all) == fp_nu
+        assert len(tension_pts) > 0
+        assert len(rec.decisions) > 0
