@@ -452,6 +452,7 @@ def compute_wave2_confirm_assignments(
     *,
     pairing_convention: bool = True,
     cap_vigil_to_quorum: bool = False,
+    clairiere_audace: bool = False,
 ) -> dict[int, str | None]:
     """Appariement canonique sans chassé-croisé des ouvertures en passe 2 de Vague 2.
 
@@ -707,7 +708,7 @@ def compute_wave2_confirm_assignments(
                             and not sd.is_public
                             and sd.has_secret_draw
                         )
-                        if n_sec_c >= 3:
+                        if n_sec_c >= (5 if clairiere_audace else 3):
                             percees_base += 1
                         eligible_v: list[tuple[int, int, int, int]] = []
                         file_v_set = set(file_v)
@@ -1528,9 +1529,21 @@ class HeuristicParameterizedAgent:
                     or self.objective == ObjectiveMode.CONSERVATION_PURE
                 ):
                     return 0.0
+                clairiere_intent = (
+                    self.clairiere_bonus > 0.0
+                    or self.sprint_mode
+                    or self.objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE
+                )
+                other_style = (
+                    self.jardinier_bonus > 0.0
+                    or self.sabotage_bonus > 0.0
+                    or self.control_bonus > 0.0
+                    or self.etouffeur_bonus > 0.0
+                )
                 size_f_map = {3: 1.35, 4: 1.20, 5: 1.10, 6: 0.85}
                 size_f = size_f_map.get(cfg.n_players, 1.0)
                 gn_rooted = 0
+                avail_sanc = 0
                 gn_active = 0
                 gn_easy = 0
                 for t_o in obs.tiles:
@@ -1541,6 +1554,8 @@ class HeuristicParameterizedAgent:
                         continue
                     if t_o.status == STATUS_EN_REPOUSSE:
                         gn_rooted += 1
+                        if not t_o.repousse_epuisee:
+                            avail_sanc += 1
                     elif t_o.status == STATUS_ACTIF:
                         gn_active += 1
                     elif t_o.status == STATUS_A_CONSTRUIRE and (
@@ -1548,6 +1563,13 @@ class HeuristicParameterizedAgent:
                         or tile_auto_roots_clairiere_on_eclosion(cfg, t_o.tile_id)
                     ):
                         gn_easy += 1
+                if not clairiere_intent and not other_style:
+                    quorum_with_auto = max(1, (cfg.n_players // 2 + 1) - 1)
+                    if not (
+                        avail_sanc >= quorum_with_auto
+                        and gn_rooted >= max(2, quorum_with_auto)
+                    ):
+                        return 0.0
                 if gn_rooted >= 1:
                     sanc_f = 1.35
                 elif gn_active >= 1 or gn_easy >= 1:
@@ -1988,15 +2010,25 @@ class HeuristicParameterizedAgent:
                         and CATALOG_30_TILES[tv.tile_id].famille
                         in (FAMILLE_GARDIEN, FAMILLE_NID)
                     )
-                    if td.famille in (FAMILLE_GARDIEN, FAMILLE_NID) and gn_enracines < 5:
-                        score += self.clairiere_bonus * (
-                            0.75 if gn_enracines < 3 else 0.45
-                        )
-                        if not to.is_neutralized:
+                    quorum_cl = lire_la_veillee(obs.config, obs.tiles).joueurs_a_reunir()
+                    sanc_cl = sum(
+                        1
+                        for tv in obs.tiles
+                        if tv.status == STATUS_EN_REPOUSSE
+                        and not tv.repousse_epuisee
+                        and CATALOG_30_TILES[tv.tile_id].famille
+                        in (FAMILLE_GARDIEN, FAMILLE_NID)
+                    )
+                    if td.famille in (FAMILLE_GARDIEN, FAMILLE_NID):
+                        if sanc_cl < quorum_cl + 1 and gn_enracines < 5:
+                            score += self.clairiere_bonus * (
+                                0.55 if sanc_cl < quorum_cl else 0.30
+                            )
+                        if not to.is_neutralized and gn_enracines < 5:
                             if tile_grants_auto_vigil(obs.config, tid):
-                                score += self.clairiere_bonus * 0.90
+                                score += self.clairiere_bonus * 0.70
                             elif tile_auto_roots_clairiere_on_eclosion(obs.config, tid):
-                                score += self.clairiere_bonus * 0.85
+                                score += self.clairiere_bonus * 0.65
                     if len(to.occupants) == 0:
                         veillee_b = lire_la_veillee(obs.config, obs.tiles)
                         w1_vb = {
@@ -2029,6 +2061,7 @@ class HeuristicParameterizedAgent:
                                 obs,
                                 pairing_convention=self.pairing_convention,
                                 cap_vigil_to_quorum=self.clairiere_bonus > 0.0,
+                                clairiere_audace=self.clairiere_bonus > 0.0,
                             )
                         )
                         my_target = assignments.get(obs.observer_seat, "")
@@ -2099,11 +2132,17 @@ class HeuristicParameterizedAgent:
                         obs,
                         pairing_convention=self.pairing_convention,
                         cap_vigil_to_quorum=self.clairiere_bonus > 0.0,
+                        clairiere_audace=self.clairiere_bonus > 0.0,
                     )
                 )
                 my_target = assignments.get(obs.observer_seat, "")
                 if my_target == tid:
-                    score = 72.0 if self.sprint_mode else 58.0
+                    if self.clairiere_bonus > 0.0:
+                        score = 78.0
+                    elif self.sprint_mode:
+                        score = 72.0
+                    else:
+                        score = 58.0
                 else:
                     return -75.0
             else:
@@ -2122,15 +2161,39 @@ class HeuristicParameterizedAgent:
                 max_veilleurs = min(total_sanc, max_distinct)
                 if self.clairiere_bonus > 0.0:
                     cur_percees = sum(len(r.jetons_percee) for r in obs.rayons)
-                    margin_v = veillee.marge(max_veilleurs) - (cur_percees + percees_att)
-                    if margin_v <= 0:
+                    voix_manq = max(
+                        0,
+                        quorum - len(veillee.hors_d_office(w1_vigil_seats | {obs.observer_seat})),
+                    )
+                    surplus_defs = max(0, len(avail_other_seats) - voix_manq)
+                    if wave == 1:
+                        percees_cl = max(0, uncov_vis - max(1, surplus_defs)) + (
+                            1 if n_secret >= 4 else 0
+                        )
+                    else:
+                        percees_cl = max(0, uncov_vis - surplus_defs) + (
+                            1 if n_secret >= 4 else 0
+                        )
+                    own_sv, own_rg, own_gp = ray_threats[obs.observer_seat]
+                    own_crit_uncov = (
+                        own_sv > 0.0
+                        and own_gp > 0
+                        and (own_rg == 5 or obs.patron_ray == obs.observer_seat)
+                    )
+                    margin_cl = veillee.marge(max_veilleurs) - (cur_percees + percees_cl)
+                    if margin_cl <= 0:
                         score = -40.0
                     elif wave == 1:
-                        if margin_v >= 2 or (
-                            margin_v >= 1
-                            and (quorum <= 2 or obs.tour >= 4 or bool(w1_vigil_seats))
+                        if (
+                            margin_cl >= 1
+                            and not own_crit_uncov
+                            and (
+                                veillee.marge(max_veilleurs) >= 2
+                                or obs.tour >= 4
+                                or bool(w1_vigil_seats)
+                            )
                         ):
-                            score = 22.0 + 7.0 * float(min(4, margin_v))
+                            score = 56.0 + 7.0 * float(min(4, margin_cl))
                             if obs.observer_peuple == td.gouverneur:
                                 score += 3.0
                             elif obs.observer_peuple == td.voisin:
@@ -2138,8 +2201,8 @@ class HeuristicParameterizedAgent:
                         else:
                             score = -35.0
                     else:
-                        score = (38.0 if w1_vigil_seats else 30.0) + 8.0 * float(
-                            min(4, margin_v)
+                        score = (64.0 if w1_vigil_seats else 52.0) + 7.5 * float(
+                            min(4, margin_cl)
                         )
                         if obs.observer_peuple == td.gouverneur:
                             score += 3.0
@@ -2721,6 +2784,7 @@ class HeuristicParameterizedAgent:
                 obs,
                 pairing_convention=self.pairing_convention,
                 cap_vigil_to_quorum=self.clairiere_bonus > 0.0,
+                clairiere_audace=self.clairiere_bonus > 0.0,
             )
             ally_tent_forest = {}
             ally_tent_tiles = {}
@@ -3112,97 +3176,142 @@ class HeuristicParameterizedAgent:
                 elif to.is_neutralized:
                     # Support neutre : aucun pouvoir actif perdu -> enraciner dès que possible
                     v += 2.5
-                elif (
-                    self.horizon >= 5
-                    and self.tile_knowledge >= 1.0
-                    and tile_grants_auto_vigil(obs.config, tid)
-                ):
-                    rem_clairiere = max(0, 6 - obs.tour)
-                    cur_percees = sum(len(r.jetons_percee) for r in obs.rayons)
-                    other_gn_rooted = 0
-                    other_gn_pot = 0
-                    for t_o in obs.tiles:
-                        if t_o.tile_id == tid:
-                            continue
-                        if CATALOG_30_TILES[t_o.tile_id].famille not in (
-                            FAMILLE_GARDIEN,
-                            FAMILLE_NID,
-                        ):
-                            continue
-                        if t_o.status == STATUS_EN_REPOUSSE:
-                            other_gn_rooted += 1
-                        else:
-                            other_gn_pot += 1
-                    eveil_credible = (
-                        not obs.config.disable_triomphe
-                        and not obs.post_triomphe
-                        and obs.config.clairiere
-                        and self.objective != ObjectiveMode.CONSERVATION_PURE
-                        and rem_clairiere >= 1
-                        and not all(obs.col_sombre)
-                        and (other_gn_rooted + min(other_gn_pot, rem_clairiere))
-                        > cur_percees
-                    )
-                    if eveil_credible:
-                        v -= 8.0 + 2.0 * float(rem_clairiere)
-                elif self.horizon >= 1 and rem_turns >= 2:
-                    # Préserver les tuiles actives productives au lieu d'enraciner aveuglément
-                    keep_pen = (0.75 + 0.35 * min(4, rem_turns)) * (
-                        float(self.horizon) / 5.0
-                    )
-                    td_act = CATALOG_30_TILES[tid]
-                    if td_act.famille == FAMILLE_NID:
-                        keep_pen *= 1.4
-                    elif td_act.bag_piece is not None:
-                        keep_pen *= 1.5
-                    if td_act.is_voluntary_gardien:
-                        probe_v = self._probe_tile_special_value(obs, tid)
-                        keep_pen *= 0.30 + 0.85 * min(1.2, probe_v)
-                    aura_p = frontier_aura_pressure_score(
-                        obs.config, tid, obs.rayons, obs.tour
-                    )
-                    if aura_p > 0.0:
-                        keep_pen *= 1.0 + 0.95 * aura_p
-                    v -= keep_pen
+                else:
+                    handled_auto_vigil_keep = False
                     if (
-                        self.clairiere_bonus > 0.0
-                        and obs.config.clairiere
-                        and not obs.config.disable_triomphe
-                        and not obs.post_triomphe
-                        and obs.tour <= 5
-                        and not all(obs.col_sombre)
-                        and self.objective != ObjectiveMode.CONSERVATION_PURE
-                        and td_act.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
-                        and not tile_grants_auto_vigil(obs.config, tid)
-                        and to.anaconda_captive_piece is None
-                        and not (td_act.bag_piece is not None and obs.tour <= 2)
+                        self.horizon >= 5
+                        and self.tile_knowledge >= 1.0
+                        and tile_grants_auto_vigil(obs.config, tid)
                     ):
-                        f0_a, f1_a = obs.config.tile_frontier_seats(tid)
-                        crit_rempart = aura_p >= 0.75 and any(
-                            obs.rayons[fs].total_arbres <= 5
-                            or obs.patron_ray == fs
-                            or (
-                                not obs.rayons[fs].abatteuse.retiree
-                                and obs.rayons[fs].abatteuse.pos >= 3
-                            )
-                            or (
-                                not obs.rayons[fs].bulldozer.retiree
-                                and obs.rayons[fs].bulldozer.pos >= 3
-                            )
-                            for fs in (f0_a, f1_a)
+                        rem_clairiere = max(0, 6 - obs.tour)
+                        cur_percees = sum(len(r.jetons_percee) for r in obs.rayons)
+                        other_gn_rooted = 0
+                        other_avail_sanc = 0
+                        other_gn_pot = 0
+                        for t_o in obs.tiles:
+                            if t_o.tile_id == tid:
+                                continue
+                            if CATALOG_30_TILES[t_o.tile_id].famille not in (
+                                FAMILLE_GARDIEN,
+                                FAMILLE_NID,
+                            ):
+                                continue
+                            if t_o.status == STATUS_EN_REPOUSSE:
+                                other_gn_rooted += 1
+                                if not t_o.repousse_epuisee:
+                                    other_avail_sanc += 1
+                            else:
+                                other_gn_pot += 1
+                        clairiere_intent = (
+                            self.clairiere_bonus > 0.0
+                            or self.sprint_mode
+                            or self.objective == ObjectiveMode.TRIOMPHE_PRIORITAIRE
                         )
-                        if not crit_rempart:
-                            gn_enracines = sum(
-                                1
-                                for tv in obs.tiles
-                                if tv.status == STATUS_EN_REPOUSSE
-                                and CATALOG_30_TILES[tv.tile_id].famille
-                                in (FAMILLE_GARDIEN, FAMILLE_NID)
+                        other_style = (
+                            self.jardinier_bonus > 0.0
+                            or self.sabotage_bonus > 0.0
+                            or self.control_bonus > 0.0
+                            or self.etouffeur_bonus > 0.0
+                        )
+                        quorum_now = lire_la_veillee(obs.config, obs.tiles).joueurs_a_reunir()
+                        base_ok = (
+                            not obs.config.disable_triomphe
+                            and not obs.post_triomphe
+                            and obs.config.clairiere
+                            and self.objective != ObjectiveMode.CONSERVATION_PURE
+                            and rem_clairiere >= 1
+                            and not all(obs.col_sombre)
+                        )
+                        if clairiere_intent or other_style:
+                            eveil_credible = base_ok and (
+                                (other_gn_rooted + min(other_gn_pot, rem_clairiere))
+                                > cur_percees
                             )
-                            if gn_enracines < 3:
-                                v += 3.8 + 0.10 * self.clairiere_bonus
-                            elif gn_enracines < 5:
-                                v += 2.2 + 0.06 * self.clairiere_bonus
+                        else:
+                            eveil_credible = (
+                                base_ok
+                                and other_avail_sanc >= quorum_now
+                                and other_gn_rooted > cur_percees
+                            )
+                        if eveil_credible:
+                            v -= 8.0 + 2.0 * float(rem_clairiere)
+                            handled_auto_vigil_keep = True
+                        elif other_style:
+                            handled_auto_vigil_keep = True
+                    if not handled_auto_vigil_keep and self.horizon >= 1 and rem_turns >= 2:
+                        # Préserver les tuiles actives productives au lieu d'enraciner aveuglément
+                        keep_pen = (0.75 + 0.35 * min(4, rem_turns)) * (
+                            float(self.horizon) / 5.0
+                        )
+                        td_act = CATALOG_30_TILES[tid]
+                        if td_act.famille == FAMILLE_NID:
+                            keep_pen *= 1.4
+                        elif td_act.bag_piece is not None:
+                            keep_pen *= 1.5
+                        if td_act.is_voluntary_gardien:
+                            probe_v = self._probe_tile_special_value(obs, tid)
+                            keep_pen *= 0.30 + 0.85 * min(1.2, probe_v)
+                        aura_p = frontier_aura_pressure_score(
+                            obs.config, tid, obs.rayons, obs.tour
+                        )
+                        if aura_p > 0.0:
+                            keep_pen *= 1.0 + 0.95 * aura_p
+                        v -= keep_pen
+                        if (
+                            self.clairiere_bonus > 0.0
+                            and obs.config.clairiere
+                            and not obs.config.disable_triomphe
+                            and not obs.post_triomphe
+                            and obs.tour <= 5
+                            and not all(obs.col_sombre)
+                            and self.objective != ObjectiveMode.CONSERVATION_PURE
+                            and td_act.famille in (FAMILLE_GARDIEN, FAMILLE_NID)
+                            and not tile_grants_auto_vigil(obs.config, tid)
+                            and to.anaconda_captive_piece is None
+                            and not (td_act.bag_piece is not None and obs.tour <= 2)
+                        ):
+                            f0_a, f1_a = obs.config.tile_frontier_seats(tid)
+                            crit_rempart = aura_p >= 0.90 and any(
+                                obs.rayons[fs].total_arbres <= 3
+                                or (obs.patron_ray == fs and obs.tour <= 4)
+                                or (
+                                    obs.rayons[fs].total_arbres <= 5
+                                    and (
+                                        (
+                                            not obs.rayons[fs].abatteuse.retiree
+                                            and obs.rayons[fs].abatteuse.pos >= 4
+                                        )
+                                        or (
+                                            not obs.rayons[fs].bulldozer.retiree
+                                            and obs.rayons[fs].bulldozer.pos >= 4
+                                        )
+                                    )
+                                )
+                                for fs in (f0_a, f1_a)
+                            )
+                            if not crit_rempart:
+                                quorum_cl = lire_la_veillee(
+                                    obs.config, obs.tiles
+                                ).joueurs_a_reunir()
+                                sanc_cl = sum(
+                                    1
+                                    for tv in obs.tiles
+                                    if tv.status == STATUS_EN_REPOUSSE
+                                    and not tv.repousse_epuisee
+                                    and CATALOG_30_TILES[tv.tile_id].famille
+                                    in (FAMILLE_GARDIEN, FAMILLE_NID)
+                                )
+                                gn_enracines = sum(
+                                    1
+                                    for tv in obs.tiles
+                                    if tv.status == STATUS_EN_REPOUSSE
+                                    and CATALOG_30_TILES[tv.tile_id].famille
+                                    in (FAMILLE_GARDIEN, FAMILLE_NID)
+                                )
+                                if sanc_cl < quorum_cl and gn_enracines < 5:
+                                    v += 13.5 + 0.15 * self.clairiere_bonus
+                                elif sanc_cl < quorum_cl + 1 and gn_enracines < 5:
+                                    v += 8.5 + 0.10 * self.clairiere_bonus
             elif act[0] == "INFILTRER" and obs.tour == 7:
                 v -= 0.01
             elif act[0] == "INFILTRER" and self.sabotage_bonus > 0.0 and obs.tour <= 6:
