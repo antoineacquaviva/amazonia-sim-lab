@@ -47,6 +47,8 @@ AGENT_KINDS: tuple[str, ...] = (
     "B4_SANS_APPARIEMENT",
     # Profil attentif non recalé orienté défense de forêt (référence feat/simulation-research)
     "B3_PRUDENT",
+    # 6e style stratégique : Clairière / Éveil de la Forêt
+    "STYLE_CLAIRIERE",
 )
 
 
@@ -380,6 +382,19 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             sacrifice_weakest_ray=True,
+        )
+    if kind == "STYLE_CLAIRIERE":
+        return HeuristicParameterizedAgent(
+            bot_seed=bot_seed,
+            horizon=5,
+            partner_reasoning=2,
+            temperature=0.0,
+            tile_knowledge=1.0,
+            objective=objective,
+            weights=weights,
+            target_ratio=target_ratio,
+            clairiere_bonus=20.0,
+            tile_calibration=ATTENTIVE_TILE_CALIBRATION,
         )
 
     raise ValueError(f"Profil d'agent inconnu : {kind!r}")

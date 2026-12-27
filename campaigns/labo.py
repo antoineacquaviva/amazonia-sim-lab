@@ -135,6 +135,7 @@ _KINDS_WITH_OBJECTIVE: frozenset[str] = frozenset(
         "STYLE_CONTROLEUR",
         "STYLE_ETOUFFEUR",
         "STYLE_EGOISTE",
+        "STYLE_CLAIRIERE",
     )
 )
 _SEARCH_KINDS: frozenset[str] = frozenset(

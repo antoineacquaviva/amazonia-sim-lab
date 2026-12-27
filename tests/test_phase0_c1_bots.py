@@ -422,3 +422,163 @@ def test_c2_b4_chirality_and_rotation_symmetry() -> None:
             for p in (p_dir, p_mir, p_rot)
         ]
         assert results[0] == results[1] == results[2], cid
+
+
+def test_c3_style_clairiere_registration_and_symmetry() -> None:
+    assert "STYLE_CLAIRIERE" in AGENT_KINDS
+    assert AGENT_KINDS[-1] == "STYLE_CLAIRIERE"
+    ag = make_agent("STYLE_CLAIRIERE", bot_seed=7)
+    assert isinstance(ag, HeuristicParameterizedAgent)
+    assert ag.clairiere_bonus == 20.0
+
+    by_cid: dict[int, list[tuple[str, ...]]] = {}
+    for oc in ALL_394_ORIENTED_CIRCLES:
+        by_cid.setdefault(oc.circle_id, []).append(oc.peuples)
+    sample_cids = [
+        next(c.circle_id for c in ALL_197_CIRCLES if c.n_players == n and "#07" in c.active_tiles)
+        for n in (3, 4, 5)
+    ]
+    for idx, cid in enumerate(sample_cids):
+        p_dir, p_mir = by_cid[cid][0], by_cid[cid][1]
+        p_rot = p_dir[1:] + p_dir[:1]
+        results = [
+            play_game(
+                GameState(GameConfig(peuples=p, difficulty="NORMAL")),
+                GameScenario.generate(9300 + idx),
+                make_agent("STYLE_CLAIRIERE", bot_seed=9300 + idx),
+                check_invariants=False,
+            )
+            for p in (p_dir, p_mir, p_rot)
+        ]
+        assert results[0] == results[1] == results[2], cid
+
+
+def test_c3_style_clairiere_prioritizes_gardiens_nids_and_keeps_tapir_active() -> None:
+    p4 = _find_circle_with_tapir(4)
+    st = GameState(GameConfig(peuples=p4))
+    st.tour = 1
+    st.etape = "2_POSE"
+    st.wave = 2
+    obs = st.make_observation(0)
+    threats = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
+    tmap = {t.tile_id: t for t in obs.tiles}
+    cl = make_agent("STYLE_CLAIRIERE", bot_seed=1)
+    assert isinstance(cl, HeuristicParameterizedAgent)
+
+    # #07 Le Tapir est fortement valorisé à la construction face à un Rêve (#21)
+    sc_07 = cl._score_wave_action(
+        obs,
+        ("TUILE", "#07", False),
+        wave=2,
+        ray_threats=threats,
+        hidden_threats={},
+        tile_map=tmap,
+        humains_seat=st.config.seat_of("HUMAINS"),
+        weakest_seat=None,
+    )
+    sc_21 = cl._score_wave_action(
+        obs,
+        ("TUILE", "#21", False),
+        wave=2,
+        ray_threats=threats,
+        hidden_threats={},
+        tile_map=tmap,
+        humains_seat=st.config.seat_of("HUMAINS"),
+        weakest_seat=None,
+    )
+    assert sc_07 > sc_21 + 15.0
+
+    # #19 La Ruche des Mélipones est prioritaire sur un Rêve quand présente
+    p_19 = next(c.peuples for c in ALL_197_CIRCLES if "#19" in c.active_tiles and "#25" in c.active_tiles)
+    st19 = GameState(GameConfig(peuples=p_19))
+    st19.tour = 1
+    st19.etape = "2_POSE"
+    st19.wave = 2
+    obs19 = st19.make_observation(0)
+    threats19 = tuple(_visible_threat_for_ray(obs19, r) for r in obs19.rayons)
+    tmap19 = {t.tile_id: t for t in obs19.tiles}
+    sc_19 = cl._score_wave_action(
+        obs19,
+        ("TUILE", "#19", False),
+        wave=2,
+        ray_threats=threats19,
+        hidden_threats={},
+        tile_map=tmap19,
+        humains_seat=st19.config.seat_of("HUMAINS"),
+        weakest_seat=None,
+    )
+    sc_25 = cl._score_wave_action(
+        obs19,
+        ("TUILE", "#25", False),
+        wave=2,
+        ray_threats=threats19,
+        hidden_threats={},
+        tile_map=tmap19,
+        humains_seat=st19.config.seat_of("HUMAINS"),
+        weakest_seat=None,
+    )
+    assert sc_19 > sc_25 + 15.0
+
+    # En Accalmie 5.A : conserve #07 En jeu tant que l'Éveil est crédible
+    st_acc = GameState(GameConfig(peuples=p4))
+    st_acc.tour = 2
+    st_acc.etape = "5A_ACCALMIE"
+    st_acc.paravents_ouverts = True
+    st_acc.tiles["#07"].status = STATUS_ACTIF
+    m_seat = st_acc.config.seat_of("MAMMIFERES")
+    assert m_seat is not None
+    st_acc.rayons[m_seat].parcelles[4].defenseurs.append(m_seat)
+    other_g = next(tid for tid in st_acc.config.active_tiles if tid != "#07" and int(tid[1:]) <= 20)
+    st_acc.tiles[other_g].status = STATUS_EN_REPOUSSE
+    legal_acc = list_accalmie_actions(st_acc, m_seat)
+    scored_acc = dict(cl.score_accalmie_actions(st_acc.make_observation(m_seat), legal_acc))
+    enr_07 = next(a for a in legal_acc if a[0] == "ENRACINER" and a[1] == "#07")
+    assert scored_acc[enr_07] < scored_acc[("PASSER",)] - 5.0
+
+
+def test_c3_style_clairiere_wave1_signal_and_no_suicidal_rush() -> None:
+    p3 = _find_circle_without_tapir(3)
+    st = GameState(GameConfig(peuples=p3))
+    st.tour = 3
+    st.etape = "2_POSE"
+    st.wave = 1
+    gn3 = [tid for tid in st.config.active_tiles if int(tid[1:]) <= 20][:3]
+    for tid in gn3:
+        st.tiles[tid].status = STATUS_EN_REPOUSSE
+    obs = st.make_observation(0)
+    threats = tuple(_visible_threat_for_ray(obs, r) for r in obs.rayons)
+    tmap = {t.tile_id: t for t in obs.tiles}
+    cl = make_agent("STYLE_CLAIRIERE", bot_seed=1)
+    assert isinstance(cl, HeuristicParameterizedAgent)
+
+    # Marge positive (3 enracinés > 0 percée) -> signal muet dès V1 autorisé (> 0)
+    sc_ok = cl._score_wave_action(
+        obs,
+        ("TUILE", gn3[0], False),
+        wave=1,
+        ray_threats=threats,
+        hidden_threats={},
+        tile_map=tmap,
+        humains_seat=st.config.seat_of("HUMAINS"),
+        weakest_seat=None,
+    )
+    assert sc_ok > 20.0
+
+    # Si Percées >= enracinés -> jamais de rush suicidaire (< 0)
+    from engine.rng import MACHINE_ABATTEUSE, machine_piece
+
+    for _ in range(3):
+        st.rayons[0].jetons_percee.append(machine_piece(p3[0], MACHINE_ABATTEUSE))
+    obs_bad = st.make_observation(0)
+    threats_bad = tuple(_visible_threat_for_ray(obs_bad, r) for r in obs_bad.rayons)
+    sc_bad = cl._score_wave_action(
+        obs_bad,
+        ("TUILE", gn3[0], False),
+        wave=1,
+        ray_threats=threats_bad,
+        hidden_threats={},
+        tile_map={t.tile_id: t for t in obs_bad.tiles},
+        humains_seat=st.config.seat_of("HUMAINS"),
+        weakest_seat=None,
+    )
+    assert sc_bad <= -35.0
