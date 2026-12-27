@@ -2561,6 +2561,58 @@ class SearchReferenceAgent:
         _take(active_reve_cands, 1)
         _take(active_gard_cands, 1)
         _take(scored, self.max_wave_cands)
+        if active_gard_cands:
+            has_vol_gard = any(
+                a[0] == "TUILE"
+                and tile_map[str(a[1])].status == STATUS_ACTIF
+                and CATALOG_30_TILES[str(a[1])].is_voluntary_gardien
+                for a in picked
+            )
+            if not has_vol_gard:
+                best_vol_gard = next(
+                    (
+                        a
+                        for _, _, a in active_gard_cands
+                        if a[0] == "TUILE"
+                        and CATALOG_30_TILES[str(a[1])].is_voluntary_gardien
+                        and not tile_map[str(a[1])].is_neutralized
+                        and a not in seen
+                    ),
+                    None,
+                )
+                if best_vol_gard is not None:
+                    if len(picked) < self.max_wave_cands:
+                        seen.add(best_vol_gard)
+                        picked.append(best_vol_gard)
+                    elif len(picked) >= 2:
+                        forest_indices = [
+                            i for i, a in enumerate(picked) if a[0] == "FORET"
+                        ]
+                        crit_forest_indices = [
+                            i
+                            for i in forest_indices
+                            if (
+                                (
+                                    ray_threats[int(picked[i][1])][0] > 0.0
+                                    and int(picked[i][2])
+                                    == ray_threats[int(picked[i][1])][1]
+                                )
+                                or int(picked[i][2]) == 5
+                            )
+                        ]
+                        sole_forest = (
+                            forest_indices[0] if len(forest_indices) == 1 else -1
+                        )
+                        sole_crit_forest = (
+                            crit_forest_indices[0]
+                            if len(crit_forest_indices) == 1
+                            else -1
+                        )
+                        for idx in range(len(picked) - 1, -1, -1):
+                            if idx == sole_forest or idx == sole_crit_forest:
+                                continue
+                            picked[idx] = best_vol_gard
+                            break
         return tuple(picked)
 
     def _simulate_w2_confirm_on_subs(

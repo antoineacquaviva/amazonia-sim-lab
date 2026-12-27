@@ -150,3 +150,68 @@ def test_commit2_3_sondes_actives_invariants_et_symetrie() -> None:
             assert r_dir.outcome == r_alt.outcome
             assert r_dir.tour_fin == r_alt.tour_fin
 
+
+def test_c4_commit1_b4_place_neutre_gardien_volontaire() -> None:
+    """B4 réserve 1 slot neutre au meilleur Gardien volontaire actif sans dépasser max_wave_cands."""
+    from bots.search import SearchReferenceAgent
+    from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN
+    from engine.core import list_legal_wave_actions, run_step1_ecoute
+    from engine.state import STATUS_A_CONSTRUIRE, STATUS_ACTIF
+
+    # Trouve un cercle 5J avec au moins 2 Gardiens volontaires et plusieurs tuiles à construire
+    circle = next(
+        c
+        for c in ALL_197_CIRCLES
+        if c.n_players == 5
+        and sum(1 for tid in c.active_tiles if CATALOG_30_TILES[tid].is_voluntary_gardien) >= 1
+    )
+    st = GameState(GameConfig(peuples=circle.peuples, difficulty="NORMAL"))
+    run_step1_ecoute(st, GameScenario.generate(42))
+    st.etape = "2_POSE"
+    st.wave = 1
+    st.wave1_available = [True] * st.config.n_players
+    st.wave2_available = [True] * st.config.n_players
+    # Active le premier Gardien volontaire, laisse les autres tuiles à construire pour saturer le budget
+    gard_tid = next(
+        tid for tid in circle.active_tiles if CATALOG_30_TILES[tid].is_voluntary_gardien
+    )
+    assert CATALOG_30_TILES[gard_tid].famille == FAMILLE_GARDIEN
+    st.tiles[gard_tid].status = STATUS_ACTIF
+    for tid in circle.active_tiles:
+        if tid != gard_tid:
+            st.tiles[tid].status = STATUS_A_CONSTRUIRE
+    # Place un défenseur/menace sur un Cœur et rend les coups légaux riches
+    seat = st.config.universal_seats[0]
+    st.rayons[seat].abatteuse.pos = 4
+    st.rayons[seat].abatteuse.retiree = False
+    st.rayons[seat].abatteuse.couchee = False
+    obs = st.make_observation(seat)
+    legal = list_legal_wave_actions(st, seat, wave=1)
+    assert any(a[0] == "TUILE" and a[1] == gard_tid for a in legal)
+    b4 = make_agent("B4_EXPERT", bot_seed=7)
+    assert isinstance(b4, SearchReferenceAgent)
+    assert not b4.sonde_gardiens_v1
+    picked = b4._preselect_wave_candidates(obs, legal, wave=1)
+    assert len(picked) <= b4.max_wave_cands
+    assert any(
+        a[0] == "TUILE"
+        and st.tiles[str(a[1])].status == STATUS_ACTIF
+        and CATALOG_30_TILES[str(a[1])].is_voluntary_gardien
+        for a in picked
+    )
+    # Conserve au moins une défense forestière critique (Cœur ou menace)
+    assert any(a[0] == "FORET" for a in picked)
+
+    # Symétrie chirale et rotationnelle exacte sur B4_EXPERT
+    for idx, c in enumerate(ALL_197_CIRCLES[:3]):
+        sc = GameScenario.generate(9900 + idx)
+        scores = []
+        for peuples in (c.peuples, tuple(reversed(c.peuples)), _rotate(c.peuples, 1)):
+            st_s = GameState(GameConfig(peuples=peuples, difficulty="NORMAL", continue_after_triomphe=True))
+            play_game(st_s, sc, make_agent("B4_EXPERT", bot_seed=9950 + idx), check_invariants=False)
+            res = st_s.triomphe_snapshot if st_s.triomphe_snapshot is not None else st_s.result
+            assert res is not None
+            scores.append((res.score_final, res.outcome, res.tour_fin))
+        assert scores[0] == scores[1] == scores[2], (c.key, scores)
+
+
