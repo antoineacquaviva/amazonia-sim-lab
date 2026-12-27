@@ -95,7 +95,9 @@ def _make_synthetic_sample(
     outcome: str = "DECOMPTE_FINAL",
     ray_trees: tuple[int, ...] | None = None,
 ) -> GameSample:
-    peuples = ("M", "R", "O", "H", "E", "I")[:n_players]
+    from engine.assises import UNIVERSAL_ORDER
+
+    peuples = UNIVERSAL_ORDER[:n_players]
     tot = 11 * n_players
     rays = ray_trees if ray_trees is not None else tuple([score_off // n_players] * n_players)
     return GameSample(
@@ -334,3 +336,104 @@ def play_game_helper() -> GameState:
     st = GameState(GameConfig(peuples=ALL_197_CIRCLES[0].peuples, continue_after_triomphe=True))
     play_game(st, GameScenario.generate(55), make_agent("B3_ATTENTIF", bot_seed=55), check_invariants=False)
     return st
+
+
+def test_equilibre_recale_identite_interpolation_extrapolation_et_methode_b() -> None:
+    from instruments.equilibre import (
+        compare_rescaled_difficulty,
+        render_equilibre_markdown,
+    )
+
+    # Échantillons synthétiques couvrant 3J et 6J (tous les 6 Peuples présents)
+    tn = [
+        _make_synthetic_sample(1, n_players=3, difficulty="NORMAL", scenario_seed=1, score_off=25, ray_trees=(9, 8, 8)),
+        _make_synthetic_sample(2, n_players=6, difficulty="NORMAL", scenario_seed=2, score_off=48, ray_trees=(8, 8, 8, 8, 8, 8)),
+    ]
+    td = [
+        _make_synthetic_sample(1, n_players=3, difficulty="DIFFICILE", scenario_seed=1, score_off=19, ray_trees=(7, 6, 6)),
+        _make_synthetic_sample(2, n_players=6, difficulty="DIFFICILE", scenario_seed=2, score_off=36, ray_trees=(6, 6, 6, 6, 6, 6)),
+    ]
+
+    # 1) Identité V == T -> alpha_N=0, alpha_D=1, tous écarts = 0
+    rep_id = compare_rescaled_difficulty(tn, td, tn, td)
+    assert "note_unique" not in rep_id
+    ma_n = rep_id["methode_a_recalage"]["aligne_sur_T_NORMAL"]
+    ma_d = rep_id["methode_a_recalage"]["aligne_sur_T_DIFFICILE"]
+    assert abs(ma_n["alpha_exact"] - 0.0) < 1e-9
+    assert abs(ma_d["alpha_exact"] - 1.0) < 1e-9
+    assert ma_n["EXTRAPOLATION_HORS_PLAGE"] is False
+    assert ma_d["EXTRAPOLATION_HORS_PLAGE"] is False
+    assert ma_n["comparaison"]["score_officiel_arbres"]["ecart_recale"] == 0.0
+    assert ma_d["comparaison"]["score_officiel_arbres"]["ecart_recale"] == 0.0
+
+    # 2) Interpolation exacte : V_N = 28/50 (moy=39), V_D = 16/34 (moy=25), T_N moy=36.5 -> alpha in (0, 1)
+    vn_interp = [
+        _make_synthetic_sample(1, n_players=3, difficulty="NORMAL", scenario_seed=1, score_off=28, ray_trees=(10, 9, 9)),
+        _make_synthetic_sample(2, n_players=6, difficulty="NORMAL", scenario_seed=2, score_off=50, ray_trees=(9, 9, 8, 8, 8, 8)),
+    ]
+    vd_interp = [
+        _make_synthetic_sample(1, n_players=3, difficulty="DIFFICILE", scenario_seed=1, score_off=16, ray_trees=(6, 5, 5)),
+        _make_synthetic_sample(2, n_players=6, difficulty="DIFFICILE", scenario_seed=2, score_off=34, ray_trees=(6, 6, 6, 6, 5, 5)),
+    ]
+    rep_int = compare_rescaled_difficulty(tn, td, vn_interp, vd_interp)
+    blk_n = rep_int["methode_a_recalage"]["aligne_sur_T_NORMAL"]
+    assert 0.0 < blk_n["alpha_exact"] < 1.0
+    assert blk_n["EXTRAPOLATION_HORS_PLAGE"] is False
+    assert abs(blk_n["comparaison"]["score_officiel_arbres"]["ecart_recale"]) < 1e-4
+
+    # Méthode B : la somme des déformations centrées des Peuples présents est nulle
+    mb_n = rep_int["methode_b_differentiel_centre"]["NORMAL"]
+    peuple_vals = [v for v in mb_n["deformation_centree_peuples_sur_11"].values() if v is not None]
+    assert abs(sum(peuple_vals)) < 1e-3
+
+    # 3) Extrapolation hors plage : V plus faible que T même en NORMAL -> alpha < 0
+    vn_ext = [
+        _make_synthetic_sample(1, n_players=3, difficulty="NORMAL", scenario_seed=1, score_off=20, ray_trees=(7, 7, 6)),
+        _make_synthetic_sample(2, n_players=6, difficulty="NORMAL", scenario_seed=2, score_off=40, ray_trees=(7, 7, 7, 7, 6, 6)),
+    ]
+    vd_ext = [
+        _make_synthetic_sample(1, n_players=3, difficulty="DIFFICILE", scenario_seed=1, score_off=14, ray_trees=(5, 5, 4)),
+        _make_synthetic_sample(2, n_players=6, difficulty="DIFFICILE", scenario_seed=2, score_off=30, ray_trees=(5, 5, 5, 5, 5, 5)),
+    ]
+    extra_prog = {
+        "T_NORMAL_DEBUTANT": tn,
+        "T_NORMAL_EXPERT": vn_interp,
+        "T_DIFFICILE_DEBUTANT": td,
+        "T_DIFFICILE_EXPERT": vd_interp,
+        "V_NORMAL_DEBUTANT": vn_ext,
+        "V_NORMAL_EXPERT": vn_interp,
+        "V_DIFFICILE_DEBUTANT": vd_ext,
+        "V_DIFFICILE_EXPERT": vd_interp,
+    }
+    rep_ext = compare_rescaled_difficulty(tn, td, vn_ext, vd_ext, extra_bots_progression=extra_prog)
+    blk_ext = rep_ext["methode_a_recalage"]["aligne_sur_T_NORMAL"]
+    assert blk_ext["alpha_exact"] < 0.0
+    assert blk_ext["EXTRAPOLATION_HORS_PLAGE"] is True
+    assert "EXTRAPOLATION_HORS_PLAGE" in blk_ext["avertissement"]
+    assert "progression_debutant_expert_arbres" in blk_ext["comparaison"]
+    md = render_equilibre_markdown(rep_ext)
+    assert "EXTRAPOLATION_HORS_PLAGE" in md
+    assert "Progression Déb→Exp" in md
+
+
+def test_smoke_cli_equilibre_recale(tmp_path: Path, capsys: Any) -> None:
+    out_eq = tmp_path / "equilibre.json"
+    rc = labo_main(
+        [
+            "equilibre-recale",
+            "--variante",
+            "forbid_infiltrer=true",
+            "--tables",
+            "4",
+            "--bot",
+            "B3_ATTENTIF",
+            "--sortie",
+            str(out_eq),
+        ]
+    )
+    assert rc == 0
+    rep = json.loads(out_eq.read_text(encoding="utf-8"))
+    assert rep["schema"] == "c2-equilibre-recale-v1"
+    assert rep["n_pairs_normal"] == 4
+    assert rep["n_pairs_difficile"] == 4
+    assert "Comparateur recalé à difficulté égale" in capsys.readouterr().out

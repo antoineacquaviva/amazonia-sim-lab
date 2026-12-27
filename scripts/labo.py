@@ -512,6 +512,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_se.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
     p_se.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
 
+    p_eq = subs.add_parser(
+        "equilibre-recale",
+        help="Comparateur recalé à difficulté égale (Brut vs Recalé, sans note unique, Phase 0 C2).",
+    )
+    p_eq.add_argument("--temoin", nargs="*", default=[], metavar="CLE=VALEUR", help="Options du témoin T.")
+    p_eq.add_argument("--variante", nargs="*", default=[], metavar="CLE=VALEUR", help="Options de la variante V.")
+    p_eq.add_argument("--bot", default="B3_ATTENTIF", choices=AGENT_KINDS, help="Bot principal comparé.")
+    p_eq.add_argument(
+        "--bots-progression",
+        default="",
+        help="Couple Débutant,Expert pour projeter la progression (ex. B1_DEBUTANT,B4_EXPERT).",
+    )
+    p_eq.add_argument("--tables", type=int, default=12, help="Nombre de tables équilibrées (défaut : 12).")
+    p_eq.add_argument("--graines", type=int, default=1, help="Graines appariées par départ.")
+    p_eq.add_argument("--joueurs", default="3,4,5,6", help="Tailles de table, séparées par des virgules.")
+    p_eq.add_argument("--graine", type=int, default=20261227)
+    p_eq.add_argument("--json", action="store_true", help="Affiche le rapport complet en JSON.")
+    p_eq.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le rapport JSON dans ce fichier.")
+
     from scripts import verbes
 
     verbes.ajouter_parseurs(subs)
@@ -929,6 +948,38 @@ def _run_sonde_enjeux(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_equilibre_recale(args: argparse.Namespace) -> int:
+    from instruments.equilibre import (
+        render_equilibre_markdown,
+        run_equilibre_rescaled,
+    )
+
+    t_ov = dict(parse_overrides(args.temoin))
+    v_ov = dict(parse_overrides(args.variante))
+    n_players = tuple(int(x) for x in args.joueurs.split(",") if x.strip())
+    prog_bots: tuple[str, str] | None = None
+    if args.bots_progression.strip():
+        parts = [p.strip() for p in args.bots_progression.split(",") if p.strip()]
+        if len(parts) != 2:
+            raise ValueError("--bots-progression attend exactement deux bots séparés par une virgule.")
+        for p in parts:
+            if p not in AGENT_KINDS:
+                raise ValueError(f"Bot inconnu dans --bots-progression : {p!r}")
+        prog_bots = (parts[0], parts[1])
+    report = run_equilibre_rescaled(
+        t_overrides=t_ov,
+        v_overrides=v_ov,
+        bot=args.bot,
+        progression_bots=prog_bots,
+        n_tables=args.tables,
+        n_players=n_players,
+        seeds_per_start=args.graines,
+        base_seed=args.graine,
+    )
+    _emit_instrument(args, report, render_equilibre_markdown(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     from scripts import verbes
 
@@ -973,6 +1024,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_ablation(args)
         if args.commande == "sonde-enjeux":
             return _run_sonde_enjeux(args)
+        if args.commande == "equilibre-recale":
+            return _run_equilibre_recale(args)
         if args.commande == "tuile":
             reference = Bras(config=parse_overrides([f"neutralized_tiles={json.dumps([args.tuile])}"]))
             return _run(args, reference, Bras())
