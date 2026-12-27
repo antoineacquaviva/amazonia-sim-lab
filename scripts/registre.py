@@ -30,7 +30,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -40,6 +40,7 @@ from campaigns import registre as reg
 from campaigns.stats import compute_engine_bots_sha256
 
 BRANCHE = "registre"
+MARCHE_SANS_CLONE = "docs/REGISTRE_SANS_CLONE.md"
 DISTANT = "origin"
 ATTENTE_S = 3.0  # entre deux essais de dépôt, quand un autre calcul vient de pousser
 _CHEMINS_D_EMPREINTE = ("engine", "bots", "campaigns", "contracts", "tests/temoins_rc5.json")
@@ -212,10 +213,14 @@ def declarer_equivalence(de: str, a: str, raison: str, preuve: str, depot: Path 
 def ecrire_sommaire(fichier: Path, depot: Path = ROOT) -> int:
     """Écrit le sommaire dans un fichier, état calculé sur l'arbre de travail. Ne touche pas au registre.
 
-    Sert au contexte donné aux IA qui ne peuvent pas lancer `consulter`. Retourne le nombre de mesures.
+    Sert au contexte donné aux IA qui ne peuvent pas lancer `consulter` : les mesures à jour et à
+    rejouer y sont toutes, sans la limite de 30 par calcul de la page du registre. Retourne le nombre
+    de mesures du registre.
     """
     fiches = lire_registre(depot)
-    texte = reg.rendre_sommaire(fiches, reference_locale(depot), date=time.strftime("%Y-%m-%d", time.gmtime()))
+    texte = reg.rendre_sommaire(
+        fiches, reference_locale(depot), date=time.strftime("%Y-%m-%d", time.gmtime()), complet=("à jour", "à rejouer")
+    )
     fichier.write_text(texte, encoding="utf-8", newline="\n")
     return len(fiches)
 
@@ -238,6 +243,44 @@ def lire_registre(depot: Path = ROOT, *, rafraichir: bool = True, ref: str | Non
             if source is not None:
                 fiches += reg.lire_fiches(source.read().decode("utf-8"))
     return fiches
+
+
+class Provenance(NamedTuple):
+    """D'où vient le registre qu'on vient de lire. Sert à ne pas prendre une vieille copie pour le registre."""
+
+    rafraichi: bool | None  # None : pas tenté (hors ligne demandé)
+    revision: str | None  # commit court de la copie locale de la branche `registre`
+    jour: str | None  # jour de ce commit
+
+    @property
+    def alerte(self) -> bool:
+        """Vrai si le rapatriement a échoué : la copie locale peut être ancienne ou incomplète."""
+        return self.rafraichi is False
+
+    def en_clair(self) -> str:
+        copie = f"révision {self.revision} du {reg.date_courte(self.jour)}" if self.revision and self.jour else "aucune copie locale"
+        if self.rafraichi:
+            return f"Registre : {copie}, rafraîchi à l'instant."
+        if self.rafraichi is None:
+            return (
+                f"Registre : copie locale non rafraîchie (hors ligne demandé), {copie}. Dans un clone, compare cette "
+                "révision à la branche `registre` sur GitHub ; sans clone, elle est locale : seules les empreintes vérifiées font foi."
+            )
+        return (
+            f"ATTENTION — registre NON rafraîchi : le dépôt distant est hors d'atteinte. Copie locale : {copie}. "
+            "Des mesures peuvent manquer : ne rejoue rien sur la foi de cette seule recherche. "
+            f"Signale cette limite, puis suis `{MARCHE_SANS_CLONE}`."
+        )
+
+
+def lire_registre_et_provenance(depot: Path = ROOT, *, rafraichir: bool = True) -> tuple[list[dict[str, Any]], Provenance]:
+    """Les fiches, et ce qu'il faut savoir de leur fraîcheur. `consulter` l'affiche : un échec de réseau ne passe plus inaperçu."""
+    rafraichi = _rapatrier(BRANCHE, depot) if rafraichir else None
+    fiches = lire_registre(depot=depot, rafraichir=False)
+    ref = f"{DISTANT}/{BRANCHE}"
+    trace = _git("log", "-1", "--format=%h %cs", ref, cwd=depot, check=False) if _existe(ref, depot) else ""
+    revision, _, jour = trace.partition(" ")
+    return fiches, Provenance(rafraichi, revision or None, jour or None)
 
 
 def lire_fichier_du_registre(chemin: str, depot: Path = ROOT, *, ref: str | None = None) -> str | None:

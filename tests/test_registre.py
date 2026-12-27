@@ -349,6 +349,54 @@ def test_un_bot_retouche_fait_passer_la_mesure_a_rejouer(depots: tuple[Path, Pat
     assert reg.etat(fiche, depot_registre.reference_locale(second)) == "historique"
 
 
+def test_la_provenance_du_registre_se_dit_et_un_echec_de_reseau_ne_passe_pas_inapercu(
+    depots: tuple[Path, Path],
+) -> None:
+    """Défaut trouvé par ChatGPT le 26 déc. 2026 : sans réseau, `consulter` lisait une vieille copie sans rien dire."""
+    premier, second = depots
+    depot_registre.deposer(_source(premier, "tir-a"), "registre: tir-a", depot=premier)
+    fiches, provenance = depot_registre.lire_registre_et_provenance(second)
+    assert len(fiches) == 1 and provenance.rafraichi is True and not provenance.alerte
+    assert provenance.revision == _git("rev-parse", "--short", "origin/registre", cwd=second)
+    assert provenance.en_clair().startswith("Registre : révision ") and "rafraîchi à l'instant" in provenance.en_clair()
+
+    # Hors ligne demandé : rien n'est rapatrié, on le dit, sans alerte
+    fiches, hors_ligne = depot_registre.lire_registre_et_provenance(second, rafraichir=False)
+    assert len(fiches) == 1 and hors_ligne.rafraichi is None and not hors_ligne.alerte
+    assert "hors ligne demandé" in hors_ligne.en_clair() and hors_ligne.revision == provenance.revision
+
+    # Le distant devient injoignable alors qu'un tir vient d'arriver : la vieille copie est lue, avec l'alerte
+    depot_registre.deposer(_source(premier, "tir-b"), "registre: tir-b", depot=premier)
+    _git("remote", "set-url", "origin", str(second / "nulle-part.git"), cwd=second)
+    fiches, coupe = depot_registre.lire_registre_et_provenance(second)
+    assert len(fiches) == 1, "la copie locale ne connaît pas le tir arrivé entre-temps"
+    assert coupe.rafraichi is False and coupe.alerte and coupe.revision == provenance.revision
+    texte = coupe.en_clair()
+    assert texte.startswith("ATTENTION — registre NON rafraîchi") and "ne rejoue rien" in texte
+    assert depot_registre.MARCHE_SANS_CLONE in texte and (reg.RACINE / depot_registre.MARCHE_SANS_CLONE).is_file()
+
+    # Aucune copie locale et pas de réseau : on le dit aussi
+    vide = second.parent / "vide"
+    _git("init", "--quiet", str(vide), cwd=second.parent)
+    _git("remote", "add", "origin", str(second / "nulle-part.git"), cwd=vide)
+    fiches, rien = depot_registre.lire_registre_et_provenance(vide)
+    assert fiches == [] and rien.alerte and "aucune copie locale" in rien.en_clair()
+
+
+def test_le_sommaire_pour_lecteur_liste_toutes_les_mesures_a_jour() -> None:
+    """Défaut trouvé le 26 déc. 2026 : une IA sans outil ne recevait que 30 mesures par calcul."""
+    nombreuses = [dict(f, id=f"gros/{i:03d}", libelle=f"Mesure numéro {i}") for i in range(40) for f in _fiches(_comparaison(), source="gros")]
+    anciennes = [dict(f, id=f"vieux/{i:03d}", libelle=f"Ancienne numéro {i}") for i in range(40) for f in _fiches(_comparaison(), source="vieux", jeu="autre")]
+    page = reg.rendre_sommaire(anciennes + nombreuses, _Reference(), date="2026-12-26")
+    assert "Mesure numéro 29" in page and "Mesure numéro 30" not in page and "et 10 autres mesures" in page
+    lecteur = reg.rendre_sommaire(anciennes + nombreuses, _Reference(), date="2026-12-26", complet=("à jour", "à rejouer"))
+    assert all(f"Mesure numéro {i} " in lecteur for i in range(40))
+    # L'historique reste limité, vient après, et la page le dit
+    assert "Ancienne numéro 29" in lecteur and "Ancienne numéro 30" not in lecteur
+    assert lecteur.index("## gros") < lecteur.index("## vieux")
+    assert "toutes leurs mesures listées" in lecteur and "limités à 30 mesures" in lecteur
+
+
 def test_une_equivalence_declaree_garde_la_mesure_a_jour_et_le_dit() -> None:
     """Une retouche de l'outil sans effet sur les mesures se déclare : on ne rejoue pas tout pour un compteur."""
     (fiche,) = _fiches(_comparaison(), outil="vieux")

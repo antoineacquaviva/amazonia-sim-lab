@@ -97,3 +97,15 @@ Les règles pour recoder un bot sont dans le [guide méthodologique](GUIDE_METHO
 - **Remarque laissée, le partenaire simulé du bot expert :** un second Veilleur du même joueur reçoit une forte pénalité (−65) au lieu d'être écarté. C'est le traitement de tous les Veilleurs exclus dans ce modèle ; l'écart ne joue que si aucune autre pose n'est possible.
 - **Remarque laissée, le bot attentif et le nouveau Tapir :** quand il pèse l'Enracinement d'un Gardien Actif, le bot attentif estime encore le Tapir comme un Gardien à places, alors qu'il n'en offre plus. Sa pénalité pour enraciner le Tapir est donc mal pesée.
 - **Pourquoi laissées :** toute retouche d'un fichier de `bots/` classe « à rejouer » les mesures du registre, dont la campagne rejouée le 25 décembre. Ces deux retouches se feront avec la prochaine révision des bots, mesurées avant et après.
+
+### 13. Quatre adaptations en un jour, puis un barème unifié au gel (26 déc. 2026)
+
+Entrée écrite le 27 décembre par Claude à partir du dépôt, pour que le journal ne s'arrête pas à la Clairière. Les quatre premières lignes sont des adaptations faites par Antigravity ; chacune a son dossier.
+
+- **Dossier 2ter** (`2cb9e01`, puis retouches dans le commit d'adoption `df0c872`) : `docs/ESSAI_REVES_D2TER.md`.
+- **Volet 3A** (`e16ce25`) : `docs/ESSAI_PARADE_PISTES_D3A.md`.
+- **Volet 3B** (`1cacb1b`) : `docs/ESSAI_REMPARTS_D3B.md`. Défaut trouvé ensuite par deux contre-analyses externes, avec un contrôle placebo : une garde (`has_v3b_options`) changeait le barème des bots dès qu'une option du Volet était allumée, même sans effet à la table. Le bot expert y perdait de 1,1 à 1,2 arbre. Les écarts « avec bonus » de ce dossier sont à lire avec cette réserve.
+- **Gel du socle `v1.0-rc`** (`71a3dcf`) : la garde est retirée, le barème générique s'applique toujours. Un test vérifie qu'une option sans effet à la table ne change aucune décision (`test_zero_placebo_options_absentes`).
+- **Ce que le gel change, mesuré le 27 décembre :** options éteintes, le moteur rejoue les jeux d'avant à l'identique (591 parties témoins « moteur » sur 591, pour v1.0-rc5, la Clairière seule et le jeu du 26 au soir). Les bots, non : 11 à 16 des 58 parties témoins « bots » de ces jeux changent, surtout chez le bot attentif.
+- **Ce qui manque :** le gel a retouché règles et bots dans le même commit, sans mesure avant et après de la seule retouche des bots. Aucun banc à jour pour `labo.py controle`.
+- **Suite :** les deux remarques laissées à l'essai 12 (le Tapir pesé par le bot attentif, le second Veilleur du partenaire simulé) sont reprises par la branche `phase0-c1-bots-clairiere`, non fusionnée au 27 décembre.

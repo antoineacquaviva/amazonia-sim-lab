@@ -8,13 +8,17 @@ Le détail de chaque commande et la façon de lire chaque constat sont dans `doc
 
 1. **Reformuler** en question fermée : une référence, une variante, le plus petit écart qui compterait (1 arbre par défaut).
 2. **Vérifier que le moteur sait la poser.** Sinon le dire : ajouter une règle est une décision de l’auteur, à prendre avant tout code.
-3. **Consulter le registre.** Mesure à jour (y compris « par équivalence déclarée ») : répondre. À rejouer : la rejouer. Historique : ne s’en servir que pour comparer deux versions. Pour creuser un point, demander le détail à `consulter`, sans écrire de script.
+3. **Consulter le registre**, [en vérifiant qu’il est complet](#registre). Mesure à jour (y compris « par équivalence déclarée ») : répondre. À rejouer : la rejouer. Historique : ne s’en servir que pour comparer deux versions. Pour creuser un point, demander le détail à `consulter`, sans écrire de script.
 4. **Choisir le niveau le plus bas qui suffit** (tableau suivant).
 5. **Lancer une commande et lire le constat texte,** jamais le JSON complet.
 6. **Confirmer** sur des tirages neufs (une autre `--graine`) et avec les deux familles de bots avant toute conclusion qui compte.
 7. **Répondre, puis s’arrêter.** Ce qu’on a remarqué en plus tient en une ligne, sans mesure ni proposition de règle. Seule exception : une mission de conception que l’auteur demande explicitement, comme l’analyse de la campagne (feuille de route, étape 1 bis).
 
 Trois mesures au plus par question. Au-delà, dire où l’on en est et demander.
+
+<a id="registre"></a>
+
+**Le registre lu est-il le bon ?** `consulter` le dit sur sa dernière ligne : « Registre : révision …, rafraîchi à l’instant. » Si la réponse commence par « ATTENTION — registre NON rafraîchi », ou si tu travailles sans clone Git du dépôt, ta copie peut être ancienne ou incomplète : signale-le avant tout recalcul et suis [`REGISTRE_SANS_CLONE.md`](REGISTRE_SANS_CLONE.md). Une mesure absente d’une copie incomplète ne justifie aucun rejeu.
 
 ## 2. Choisir le niveau
 
