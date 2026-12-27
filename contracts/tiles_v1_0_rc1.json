@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0-rc1-s1",
   "sealed_at": "2026-12-20",
-  "label": "Amazonia : Dernier Rempart — v1.0-rc2 Étape 4 consolidée (Cœur & 30 Tuiles)",
+  "label": "Amazonia : Dernier Rempart — v1.0-rc (Cœur & 30 Grandes Cartes, Lexique v1.0)",
   "universal_order": [
     "MAMMIFERES",
     "REPTILES",
@@ -39,7 +39,7 @@
       "places": 0,
       "bag_piece": null,
       "window": "4.B_PARADE",
-      "summary": "Parade sur sa frontière : Reculer(machine)."
+      "summary": "En jeu : après chaque Combat sur sa frontière, la machine Recule d'1 parcelle boisée."
     },
     {
       "tile_id": "#02",
@@ -52,7 +52,7 @@
       "places": 2,
       "bag_piece": "TUILES_SAC_JAGUAR",
       "window": "4.A.3_ET_4.A.1",
-      "summary": "Entre au sac ; pioché, Étouffe 1 jeton Machine au choix puis revient Actif."
+      "summary": "Activé : entre au sac ; pioché, Oublie 1 jeton Machine au choix puis revient En jeu."
     },
     {
       "tile_id": "#03",
@@ -65,7 +65,7 @@
       "places": 0,
       "bag_piece": null,
       "window": "4.B_PARADE",
-      "summary": "Parade sur sa frontière : garde le Défenseur minimal (et Duel si Mammifères)."
+      "summary": "En jeu : lors d'un Combat sur le Cœur d'un rayon de sa frontière portant au moins 1 Défenseur, +1 à la défense."
     },
     {
       "tile_id": "#04",
@@ -78,7 +78,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "k fois : Étouffe 1 jeton de sa frontière seul sur sa case."
+      "summary": "Activée : par Défenseur, Oublie 1 jeton Machine de sa frontière seul sur sa case."
     },
     {
       "tile_id": "#05",
@@ -91,7 +91,7 @@
       "places": 0,
       "bag_piece": null,
       "window": "2.D_REVELATION",
-      "summary": "Actif avant Étape 3 : Étouffe 1 jeton frontière sur le dé écarté des Oiseaux."
+      "summary": "En jeu : sur sa frontière, plafonne l'avance d'une machine à 1 parcelle boisée."
     },
     {
       "tile_id": "#06",
@@ -104,7 +104,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "Par Défenseur : Reculer 1 machine frontière, puis déployer ce Défenseur sur ce rayon."
+      "summary": "Activé : par Défenseur, fait Reculer 1 machine de sa frontière puis déploie ce Défenseur sur une parcelle boisée de ce rayon."
     },
     {
       "tile_id": "#07",
@@ -117,7 +117,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3_ET_5.B_ET_2.V1",
-      "summary": "1 Défenseur reste en veille (un 2e rentre en main) ; au Ménage son propriétaire prend aussi la Mini-Tuile pour la poser en 1re vague au tour suivant comme Défenseur supplémentaire (hors sac), qui revient Actif dès qu'il devrait rentrer en main."
+      "summary": "En jeu : aucune place de Défenseur ; dès qu'au moins 1 Défenseur veille dans la Clairière, les Mammifères veillent aussi."
     },
     {
       "tile_id": "#08",
@@ -130,7 +130,7 @@
       "places": 2,
       "bag_piece": "TUILES_SAC_BOTO",
       "window": "4.A.3_ET_4.A.1",
-      "summary": "Entre au sac ; pioché, Altère 1 machine en forêt puis revient Actif."
+      "summary": "Activé : entre au sac ; pioché, Altère 1 machine en forêt puis revient En jeu."
     },
     {
       "tile_id": "#09",
@@ -143,7 +143,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "1 fois : capture 1 Piège disponible et 1 jeton piste visant sa frontière."
+      "summary": "Activé : 1 fois, capture 1 Piège disponible et 1 jeton Machine en piste visant sa frontière."
     },
     {
       "tile_id": "#10",
@@ -156,7 +156,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "1 fois (Mat-A) : couvre 1 parcelle vide de pion/Nid/Piège/machine ; démontée si dernière boisée."
+      "summary": "Activée : 1 fois, couvre 1 parcelle boisée vide de Défenseur, Nid, Piège et machine ; démontée si dernière parcelle boisée du rayon."
     },
     {
       "tile_id": "#11",
@@ -169,7 +169,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "Par Défenseur : transfère vers un Rêve Actif libre ou une parcelle de sa frontière."
+      "summary": "Activé : par Défenseur, transfère ce Défenseur vers un Rêve En jeu ayant une place libre ou une parcelle boisée de sa frontière."
     },
     {
       "tile_id": "#12",
@@ -182,7 +182,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "k fois : Glisse d'1 case vers la gauche 1 Rêve Actif."
+      "summary": "Activé : par Défenseur, fait Glisser d'1 case vers la gauche 1 Rêve En jeu."
     },
     {
       "tile_id": "#13",
@@ -195,7 +195,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "Par Défenseur : déploie sur sa frontière et y rassemble 0, 1 ou 2 Insectes."
+      "summary": "Activé : par Défenseur, déploie ce Défenseur sur une parcelle boisée de sa frontière et y rassemble 0, 1 ou 2 Insectes."
     },
     {
       "tile_id": "#14",
@@ -208,7 +208,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "k fois : choisit 1 parcelle de sa frontière et y pose 0, 1 ou 2 Insectes."
+      "summary": "Activé : par Défenseur, choisit 1 parcelle boisée de sa frontière et y pose 0, 1 ou 2 Insectes."
     },
     {
       "tile_id": "#15",
@@ -221,7 +221,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.3",
-      "summary": "k fois : pose 0, 1 ou 2 Insectes n'importe où sur des parcelles boisées non couvertes."
+      "summary": "Activé : par Défenseur, pose 0, 1 ou 2 Insectes sur des parcelles boisées non couvertes."
     },
     {
       "tile_id": "#16",
@@ -234,7 +234,7 @@
       "places": 0,
       "bag_piece": null,
       "window": "4.B_PARADE",
-      "summary": "Parade sur sa frontière : conserve 1 Insecte sur la parcelle."
+      "summary": "En jeu : lors d'un Combat sur une parcelle boisée de sa frontière portant au moins 1 Défenseur et 1 Insecte, +1 à la défense."
     },
     {
       "tile_id": "#17",
@@ -247,7 +247,7 @@
       "places": 0,
       "bag_piece": null,
       "window": "4.A.4",
-      "summary": "Éclosion (Biv-A) : rend 2 Insectes de sa parcelle pour Étouffer 1 jeton frontière et se déplacer sous sa machine si sans Nid."
+      "summary": "Éclosion : peut rendre 2 Insectes de sa parcelle boisée pour Oublier 1 jeton Machine de sa frontière et se déplacer sous cette machine si la parcelle boisée est sans Nid."
     },
     {
       "tile_id": "#18",
@@ -260,7 +260,7 @@
       "places": 0,
       "bag_piece": null,
       "window": "4.B_COMBAT",
-      "summary": "Actif : annule le mod +1 de Sur place sur toute parcelle portant >= 1 Insecte."
+      "summary": "En jeu : lors d'un Combat sur sa frontière, la tactique Sur place n'augmente pas le Seuil."
     },
     {
       "tile_id": "#19",
@@ -273,7 +273,7 @@
       "places": 0,
       "bag_piece": null,
       "window": "4.B_PERCEE",
-      "summary": "Percée ordinaire sur sa frontière avec >= 1 Insecte : protège les Souches du retrait."
+      "summary": "Éclosion : après la ponte, si sa parcelle boisée porte au moins 2 Insectes, devient aussitôt Enracinée dans la Clairière en laissant les Insectes sur place."
     },
     {
       "tile_id": "#20",
@@ -286,7 +286,7 @@
       "places": 0,
       "bag_piece": null,
       "window": "4.A.4",
-      "summary": "Éclosion : rend 2 Insectes de sa parcelle pour Altérer 1 machine en forêt de sa frontière."
+      "summary": "Éclosion : peut rendre 2 Insectes de sa parcelle boisée pour Altérer 1 machine en forêt de sa frontière."
     },
     {
       "tile_id": "#21",
@@ -299,7 +299,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.B_COMBAT",
-      "summary": "Ajoute son nombre d'occupants à la défense lors des Combats sur sa frontière avant la résolution de sa case."
+      "summary": "En jeu : ajoute son nombre de Défenseurs à la défense lors des Combats sur sa frontière avant la résolution de sa case."
     },
     {
       "tile_id": "#22",
@@ -312,7 +312,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.2",
-      "summary": "Si >= 1 occupant : peut poser 1 Piège (réserve ou forêt hors Anaconda) sur sa frontière."
+      "summary": "Activé : avec au moins 1 Défenseur, peut poser 1 Piège (réserve ou forêt hors Anaconda) sur une parcelle boisée sans Piège de sa frontière."
     },
     {
       "tile_id": "#23",
@@ -325,7 +325,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.2",
-      "summary": "Si 2 occupants : bâtit obligatoirement 1 tuile À construire au choix sur la table."
+      "summary": "Activé : avec 2 places prises, met obligatoirement En jeu 1 tuile À construire au choix sur la table."
     },
     {
       "tile_id": "#24",
@@ -338,7 +338,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.A.2",
-      "summary": "Si Tambour : fait Glisser d'1 case vers la gauche l'autre Rêve actif le plus à droite."
+      "summary": "Activé : avec le Tambour, fait Glisser d'1 case vers la gauche l'autre Rêve En jeu le plus à droite."
     },
     {
       "tile_id": "#25",
@@ -351,7 +351,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "5.B_DECOMPTE",
-      "summary": "Actif ou en Repousse au Décompte final : +1 symbole par Insecte encore en forêt."
+      "summary": "En jeu ou enracinée : au Décompte final, +1 symbole de Repousse par Insecte encore en forêt."
     },
     {
       "tile_id": "#26",
@@ -364,7 +364,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.B_TEMPS1",
-      "summary": "Lorsqu'il Étouffe à 2 occupants : fait aussi Reculer la machine correspondante."
+      "summary": "En jeu : lorsqu'il Oublie avec 2 Défenseurs, fait aussi Reculer d'1 parcelle boisée chaque machine oubliée."
     },
     {
       "tile_id": "#27",
@@ -377,7 +377,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "4.B_PERCEE",
-      "summary": "Percée ordinaire sur sa frontière laissant >= 1 Souche (rayon non rasé) : Altère la machine."
+      "summary": "En jeu : lors d'une Percée ordinaire sur sa frontière laissant au moins 1 Souche (rayon non rasé), Altère la machine."
     },
     {
       "tile_id": "#28",
@@ -390,7 +390,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "3_ET_4.A.2",
-      "summary": "Bâti sur toute case libre 1..6 ; en 4.A.2 peut transférer 1 Défenseur vers 1 Gardien volontaire Actif."
+      "summary": "Activé : mis En jeu sur toute case libre 1..6 ; à l'Engagement, peut transférer 1 Défenseur vers 1 Gardien volontaire En jeu."
     },
     {
       "tile_id": "#29",
@@ -403,7 +403,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "5.B_DECOMPTE",
-      "summary": "Actif ou en Repousse au Décompte final : +2 symboles de Repousse."
+      "summary": "En jeu ou enracinée : au Décompte final, +2 symboles de Repousse."
     },
     {
       "tile_id": "#30",
@@ -416,7 +416,7 @@
       "places": 2,
       "bag_piece": null,
       "window": "1_ECOUTE",
-      "summary": "Actif au début du tour : les tirages et dés d'Entités et d'Insectes sont publics dès l'Étape 1."
+      "summary": "En jeu : au début du tour, les tirages et dés des Entités et des Insectes sont publics dès l'Écoute."
     }
   ]
 }

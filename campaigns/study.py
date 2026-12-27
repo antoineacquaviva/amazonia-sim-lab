@@ -168,6 +168,7 @@ def _play(
         wave2_confirm_pass=not (information or dice or change == "confirmation"),
         preplan_wave2=(information and variant) or spec.study == "de-oiseaux-prepare",
         early_oiseaux_die=dice and variant,
+        oiseaux_prechoix_vague2=not dice,
         forbid_infiltrer=change == "infiltration",
         disable_triomphe=change == "triomphe",
         undifferentiated_machines_probe=change == "machines",

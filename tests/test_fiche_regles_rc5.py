@@ -60,10 +60,16 @@ def test_fiche_mise_en_place_et_dotations() -> None:
         assert st.reserve_pieges == 1
         assert st.rayons[s_e].abatteuse.anneaux == 1 and st.reserve_anneaux == 2
         assert [(p.rang, p.insectes) for p in st.rayons[s_i].parcelles if p.insectes] == [
+            (abat, 1),
+            (abat + 1, 1),
+        ]
+        assert st.reserve_insectes == 3
+        assert st.duel_en_reserve and st.tambour_en_reserve
+        st_ins1 = GameState(GameConfig(peuples=TABLE_6, difficulty=diff, insectes_depart_2=False))
+        assert [(p.rang, p.insectes) for p in st_ins1.rayons[s_i].parcelles if p.insectes] == [
             (abat, 1)
         ]
-        assert st.reserve_insectes == 4
-        assert st.duel_en_reserve and st.tambour_en_reserve
+        assert st_ins1.reserve_insectes == 4
 
 
 def test_fiche_piste_des_tactiques_et_horloge_de_droite_a_gauche() -> None:

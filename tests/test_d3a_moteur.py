@@ -105,7 +105,12 @@ def test_options_defauts_validations_et_expositions() -> None:
 
 def test_parade_maintien_deuxieme_machine_accalmie_menage_et_atele() -> None:
     # 1) Maintien de 2 Défenseurs (+ Duel + #03 L'Atèle actif), retour des Insectes, 0 phys_op relève
-    cfg = GameConfig(peuples=("M", "O", "I", "R"), difficulty="NORMAL", parade_maintien=True)
+    cfg = GameConfig(
+        peuples=("M", "O", "I", "R"),
+        difficulty="NORMAL",
+        parade_maintien=True,
+        insectes_depart_2=False,
+    )
     st = GameState(cfg)
     s_m, s_r, s_o, s_i = (cfg.seat_of(p) for p in ("M", "R", "O", "I"))
     assert s_m is not None and s_r is not None and s_o is not None and s_i is not None

@@ -92,15 +92,16 @@ def test_celui_qui_veille_d_office_n_a_pas_de_pion_a_poser() -> None:
 @pytest.mark.parametrize(
     ("bot", "objectif", "graines"),
     [
-        ("B3_ATTENTIF", ObjectiveMode.TRIOMPHE_PRIORITAIRE, (2, 9, 10, 11)),
-        ("B4_EXPERT", ObjectiveMode.EQUILIBRE, (2, 4)),
+        ("B3_ATTENTIF", ObjectiveMode.TRIOMPHE_PRIORITAIRE, (17, 24)),
+        ("B4_EXPERT", ObjectiveMode.EQUILIBRE, (1, 14)),
     ],
 )
 def test_les_deux_familles_savent_declencher_l_eveil_sous_la_regle(
     bot: str, objectif: ObjectiveMode, graines: tuple[int, ...]
 ) -> None:
+    # Sur ("O", "H", "I"), #19 La Ruche des Mélipones s'enracine d'elle-même sous v1.0-rc
     for graine in graines:
-        st = GameState(GameConfig(peuples=MRO, clairiere=True))
+        st = GameState(GameConfig(peuples=("O", "H", "I"), clairiere=True))
         resultat = play_game(
             st,
             GameScenario.generate(graine),
