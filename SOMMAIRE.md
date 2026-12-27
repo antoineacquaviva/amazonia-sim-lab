@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3885 mesures, 177 calculs. 0 à jour, 129 à rejouer, 3756 historique. État calculé le 26 déc. 2026 par rapport à main (commit f24c87d).
+3891 mesures, 178 calculs. 6 à jour, 0 à rejouer, 3885 historique. État calculé le 27 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -9,9 +9,22 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
 
+## tir-manuel-52104243231
+
+27 déc. 2026 · à jour · commit `6faf3d1` · `labo.py banc --taille complet --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Score au banc commun | B0_UNIFORME | 17.97 arbres [17.35 ; 18.58], descriptif | 394 parties |
+| Score au banc commun | B1_DEBUTANT | 21.16 arbres [20.49 ; 21.84], descriptif | 394 parties |
+| Score au banc commun | B2_FAMILIAL | 23.04 arbres [22.24 ; 23.84], descriptif | 394 parties |
+| Score au banc commun | B3_ATTENTIF | 35.56 arbres [34.57 ; 36.55], descriptif | 394 parties |
+| Score au banc commun | B4_EXPERT | 34.00 arbres [33.01 ; 35.00], descriptif | 394 parties |
+| Score au banc commun | B5_QUASI_OPTIMAL | 34.34 arbres [33.34 ; 35.35], descriptif | 394 parties |
+
 ## tir-d3b-sans-appariement
 
-26 déc. 2026 · à rejouer · commit `bb2c472` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Bouquet complet epure sans convention d'appariement`
+26 déc. 2026 · historique · commit `bb2c472` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --bots B4_SANS_APPARIEMENT,B3_SANS_APPARIEMENT --max-paires 1536 --precision 0.25 --budget-s 2400 --question Bouquet complet epure sans convention d'appariement`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -20,7 +33,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-recul-seul
 
-26 déc. 2026 · à rejouer · commit `570e698` · `labo.py comparer --variante parade_super_recul=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de Parade > Seuil -> Recul seul sur le socle`
+26 déc. 2026 · historique · commit `570e698` · `labo.py comparer --variante parade_super_recul=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Effet propre de Parade > Seuil -> Recul seul sur le socle`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -33,7 +46,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-opt-ins2
 
-26 déc. 2026 · à rejouer · commit `f513d6c` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true insectes_depart_2=true --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Apport propre du depart a 2 Insectes par-dessus le noyau`
+26 déc. 2026 · historique · commit `f513d6c` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true insectes_depart_2=true --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Apport propre du depart a 2 Insectes par-dessus le noyau`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -46,7 +59,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-opt-12-ibijau
 
-26 déc. 2026 · à rejouer · commit `dae943d` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --avec-tuiles 12 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables`
+26 déc. 2026 · historique · commit `dae943d` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --avec-tuiles 12 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Apport propre de #12 Ibijau (2 Glissements) par-dessus le noyau sur ses 64 tables`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -59,7 +72,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-noyau-vs-recul
 
-26 déc. 2026 · à rejouer · commit `d92e197` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante parade_super_recul=true caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts`
+26 déc. 2026 · historique · commit `d92e197` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante parade_super_recul=true caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Duel direct : ajout de Parade > Seuil -> Recul par-dessus le noyau des remparts`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -72,7 +85,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-noyau-epure
 
-26 déc. 2026 · à rejouer · commit `2d0d77e` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Noyau des remparts (voie epuree) contre socle`
+26 déc. 2026 · historique · commit `2d0d77e` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Noyau des remparts (voie epuree) contre socle`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -85,7 +98,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-ibijau-sans-humains
 
-26 déc. 2026 · à rejouer · commit `19499ae` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --sans-tuiles 21,22,23,24,25 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains`
+26 déc. 2026 · historique · commit `19499ae` · `labo.py comparer --reference caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true --sans-tuiles 21,22,23,24,25 --bots B4_EXPERT,B3_ATTENTIF --max-paires 768 --precision 0.25 --budget-s 2400 --question Effet de #12 Ibijau (2 Glissements) sur les 37 tables sans les Humains`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -94,7 +107,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-complet-epure
 
-26 déc. 2026 · à rejouer · commit `72ada4b` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle`
+26 déc. 2026 · historique · commit `72ada4b` · `labo.py comparer --variante caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --robuste --max-paires 1536 --precision 0.25 --budget-s 3000 --question Bouquet complet epure (noyau + Ibijau x2 + 2 Insectes) contre socle`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -107,7 +120,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-carte-18-guepier
 
-26 déc. 2026 · à rejouer · commit `ddcf218` · `labo.py comparer --variante guepier_sur_place=true --avec-tuiles 18 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables`
+26 déc. 2026 · historique · commit `ddcf218` · `labo.py comparer --variante guepier_sur_place=true --avec-tuiles 18 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #18 Guepier (Sur place +0 Seuil sans condition) sur ses 64 tables`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -120,7 +133,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-carte-16-19-perm
 
-26 déc. 2026 · à rejouer · commit `e7ed7dc` · `labo.py comparer --variante permutation_16_19=true --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere)`
+26 déc. 2026 · historique · commit `e7ed7dc` · `labo.py comparer --variante permutation_16_19=true --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation permutation #16 Termitiere (+1 Def+Ins) / #19 Ruche (Clairiere)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -133,7 +146,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-carte-05-toucan
 
-26 déc. 2026 · à rejouer · commit `f07c09b` · `labo.py comparer --variante toucan_frein=true --avec-tuiles 5 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables`
+26 déc. 2026 · historique · commit `f07c09b` · `labo.py comparer --variante toucan_frein=true --avec-tuiles 5 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #05 Toucan toco (Avance max 1 parcelle) sur ses 64 tables`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -146,7 +159,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-carte-03-atele
 
-26 déc. 2026 · à rejouer · commit `1e14ce6` · `labo.py comparer --variante atele_coeur=true --avec-tuiles 3 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables`
+26 déc. 2026 · historique · commit `1e14ce6` · `labo.py comparer --variante atele_coeur=true --avec-tuiles 3 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #03 Atele (+1 defense Coeur frontiere) sur ses 64 tables`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -159,7 +172,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-carte-01-caiman
 
-26 déc. 2026 · à rejouer · commit `00f0d95` · `labo.py comparer --variante caiman_recul=true --avec-tuiles 1 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables`
+26 déc. 2026 · historique · commit `00f0d95` · `labo.py comparer --variante caiman_recul=true --avec-tuiles 1 --robuste --max-paires 1536 --precision 0.25 --budget-s 2400 --question Isolation #01 Caiman noir (Recul apres Combat) sur ses 64 tables`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -172,7 +185,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-banc-options
 
-26 déc. 2026 · à rejouer · commit `847831d` · `labo.py banc-d3b --presets noyau_ibijau,noyau_ins2 --paires 1024 --budget-s 3000 --question Banc D3B noyau + Ibijau x2 et noyau + 2 Insectes au depart`
+26 déc. 2026 · historique · commit `847831d` · `labo.py banc-d3b --presets noyau_ibijau,noyau_ins2 --paires 1024 --budget-s 3000 --question Banc D3B noyau + Ibijau x2 et noyau + 2 Insectes au depart`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -185,7 +198,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-banc-noyau
 
-26 déc. 2026 · à rejouer · commit `46d62c7` · `labo.py banc-d3b --presets socle,recul_seul,noyau,noyau_recul --paires 1024 --budget-s 3000 --question Banc D3B socle vs recul seul vs noyau remparts (epure et avec recul)`
+26 déc. 2026 · historique · commit `46d62c7` · `labo.py banc-d3b --presets socle,recul_seul,noyau,noyau_recul --paires 1024 --budget-s 3000 --question Banc D3B socle vs recul seul vs noyau remparts (epure et avec recul)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -204,7 +217,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-banc-complets
 
-26 déc. 2026 · à rejouer · commit `cec8594` · `labo.py banc-d3b --presets complet_epure,complet_recul --paires 1024 --budget-s 3000 --question Banc D3B bouquets complets (epure vs avec recul sur Parade > Seuil)`
+26 déc. 2026 · historique · commit `cec8594` · `labo.py banc-d3b --presets complet_epure,complet_recul --paires 1024 --budget-s 3000 --question Banc D3B bouquets complets (epure vs avec recul sur Parade > Seuil)`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -217,7 +230,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-apport-recul-b4
 
-26 déc. 2026 · à rejouer · commit `c07ea8d` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu parade_super_recul=true caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 192 --budget-s 3000 --question Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet + Recul Parade`
+26 déc. 2026 · historique · commit `c07ea8d` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu parade_super_recul=true caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 192 --budget-s 3000 --question Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet + Recul Parade`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -231,7 +244,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-apport-noyau-b4
 
-26 déc. 2026 · à rejouer · commit `2720366` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --blocs 192 --budget-s 3000 --question Apport Shapley des 6 Peuples (B4/B1) sous le noyau des remparts`
+26 déc. 2026 · historique · commit `2720366` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --blocs 192 --budget-s 3000 --question Apport Shapley des 6 Peuples (B4/B1) sous le noyau des remparts`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -245,7 +258,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-apport-noyau-b3
 
-26 déc. 2026 · à rejouer · commit `9754f4c` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --blocs 384 --budget-s 1800 --question Apport Shapley des 6 Peuples (B3/B2) sous le noyau des remparts`
+26 déc. 2026 · historique · commit `9754f4c` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true --blocs 384 --budget-s 1800 --question Apport Shapley des 6 Peuples (B3/B2) sous le noyau des remparts`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -259,7 +272,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-apport-complet-b4
 
-26 déc. 2026 · à rejouer · commit `aedd5e5` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 192 --budget-s 3000 --question Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet epure`
+26 déc. 2026 · historique · commit `aedd5e5` · `labo.py apport --fort B4_EXPERT --neutre B1_DEBUTANT --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 192 --budget-s 3000 --question Apport Shapley des 6 Peuples (B4/B1) sous le bouquet complet epure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
@@ -273,7 +286,7 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 
 ## tir-d3b-apport-complet-b3
 
-26 déc. 2026 · à rejouer · commit `873bdf3` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 384 --budget-s 1800 --question Apport Shapley des 6 Peuples (B3/B2) sous le bouquet complet epure`
+26 déc. 2026 · historique · commit `873bdf3` · `labo.py apport --fort B3_ATTENTIF --neutre B2_FAMILIAL --jeu caiman_recul=true atele_coeur=true toucan_frein=true permutation_16_19=true guepier_sur_place=true ibijau_double_glisse=true insectes_depart_2=true --blocs 384 --budget-s 1800 --question Apport Shapley des 6 Peuples (B3/B2) sous le bouquet complet epure`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
