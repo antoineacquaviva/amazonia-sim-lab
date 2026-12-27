@@ -135,6 +135,10 @@ _KINDS_WITH_OBJECTIVE: frozenset[str] = frozenset(
         "STYLE_CONTROLEUR",
         "STYLE_ETOUFFEUR",
         "STYLE_EGOISTE",
+        # 3e famille (déroulement par le moteur, sans barème)
+        "B6_ROLLOUT",
+        "B6_ROLLOUT_X2",
+        "B6_ROLLOUT_X4",
     )
 )
 _SEARCH_KINDS: frozenset[str] = frozenset(
