@@ -51,12 +51,14 @@ L'attente d'un tir n'a jamais bloqué le travail : les tirs partent ensemble et 
 - **Le rapport « ce qui a bougé »** ne compare que les mesures qui portent le même libellé. Entre deux jeux, beaucoup restent « non comparées ». À améliorer si l'on change de nouveau une règle.
 - **Deux retouches des bots attendent** (`JOURNAL_DES_BOTS.md`, essai 12). L'auteur a décidé le 25 décembre de les faire avec la prochaine révision des bots ou des règles, pour ne pas rejouer la campagne deux fois.
 
-## Depuis ce bilan (26 décembre)
+## Depuis ce bilan (27 décembre)
 
-- **Deux règles de plus sont adoptées** par l'auteur et actives par défaut : le Dossier 2ter simplifié et le maintien des Défenseurs après tout Combat (Volet 3A). Une troisième, le Volet 3B, est mesurée sur la branche `essai-remparts-d3b` et attend sa décision.
-- **Conséquence : aucune mesure du registre ne décrit plus le jeu actuel.** Il n'y a pas non plus de banc à jour pour le contrôle des bots. La campagne est à rejouer une fois les règles arrêtées.
-- **Relecture :** le dépôt ne garde pas trace d'une contre-expertise de ces deux règles par une autre IA.
-- **Outils :** `consulter` dit d'où vient son registre ; une IA sans clone a sa marche (`REGISTRE_SANS_CLONE.md`, essayée par ChatGPT) ; l'export pour les IA sans outil tient en un fichier ; une retouche sans effet sur les mesures se déclare au lieu de tout rejouer.
+- **Le jeu n'est plus celui de ce bilan.** Le 26 décembre, l'auteur a adopté le Dossier 2ter simplifié, le Volet 3A, le Volet 3B profil 6 et le Dossier 4, puis gelé un socle candidat `v1.0-rc` sur `main` (`71a3dcf`).
+- **Aucune mesure du registre ne décrit le jeu actuel,** et le contrôle des bots n'a pas de banc à jour. La campagne est à rejouer.
+- **Le moteur sait toujours rejouer les jeux d'avant,** à l'identique, en éteignant quatorze options (`AGENTS.md`, section 1, point 10). Les bots, non : leur barème a changé au gel.
+- **Leçon confirmée.** L'essai du Volet 3B portait un biais des bots d'environ un arbre chez le bot expert (une garde qui changeait leur barème dès qu'une option était allumée). Ce sont deux contre-analyses externes qui l'ont trouvé, pas l'IA qui avait codé l'essai.
+- **Point de méthode.** Le gel a mis dans un seul commit des règles, des textes et une retouche du barème des bots. L'exigence E3 demandait de les séparer ; l'effet de la retouche des bots n'est donc pas mesuré à part.
+- **Outils ajoutés depuis :** `consulter` dit d'où vient son registre ; une IA sans clone a sa marche (`REGISTRE_SANS_CLONE.md`, essayée par ChatGPT) ; l'export pour les IA sans outil tient en un fichier ; une retouche sans effet sur les mesures se déclare au lieu de tout rejouer.
 
 ## Les vraies parties
 

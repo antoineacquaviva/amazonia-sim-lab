@@ -25,13 +25,13 @@ flowchart TD
 
 Les étapes sont ordonnées, pas datées : on passe à la suivante quand le critère est rempli.
 
-## Où l'on en est le 26 décembre 2026
+## Où l'on en est le 27 décembre 2026
 
-- **Les étapes 0 à 3 et 5 à 7 sont faites** et fusionnées dans `main`. Le tableau du 24 décembre, plus bas, est gardé comme trace.
-- **Étape 4 :** Claude et ChatGPT ont passé les six questions le 26 décembre. Claude les réussit ; ChatGPT rejouait au lieu de consulter, faute d'un registre complet. Cause trouvée et corrigée : `consulter` dit d'où vient son registre, et [`REGISTRE_SANS_CLONE.md`](REGISTRE_SANS_CLONE.md) donne la marche, essayée avec succès par ChatGPT. Gemini ne peut rien lancer : il lit le fichier unique de la page « Releases ».
-- **Le jeu a encore évolué :** le Dossier 2ter simplifié et le Volet 3A (maintien des Défenseurs après tout Combat) sont adoptés le 26 décembre et actifs par défaut.
-- **En attente de l'auteur :** le Volet 3B, mesuré sur la branche `essai-remparts-d3b` ([rapport](https://github.com/antoineacquaviva/amazonia-sim-lab/blob/essai-remparts-d3b/docs/ESSAI_REMPARTS_D3B.md)), non fusionné.
-- **Reste à faire, une fois les règles arrêtées :** rejouer la campagne et le contrôle des bots. Aucune mesure du registre ne décrit le jeu actuel. Une seule campagne, après la dernière décision.
+- **Les chantiers d'après fusion sont terminés.** Les étapes 0 à 7 sont faites et dans `main`. Le tableau du 24 décembre, plus bas, est gardé comme trace.
+- **Étape 4, faite le 26 décembre :** Claude réussit les six questions ; ChatGPT rejouait au lieu de consulter, faute d'un registre complet. Cause corrigée : `consulter` dit d'où vient son registre, et [`REGISTRE_SANS_CLONE.md`](REGISTRE_SANS_CLONE.md) donne la marche, essayée avec succès par ChatGPT. Gemini ne peut rien lancer : il lit le fichier unique de la page « Releases ».
+- **Le jeu a continué d'évoluer.** Le 26 décembre, l'auteur a gelé sur `main` un socle candidat `v1.0-rc` (commit `71a3dcf`) : la Clairière, le Dossier 2ter simplifié, le Volet 3A, le Volet 3B profil 6, le pré-choix du dé des Oiseaux (Volet 4A) et le Lexique v1.0 (Volet 4B). Détail : `AGENTS.md`, section 1, points 8 à 10.
+- **Un nouveau programme, la « Phase 0 », prépare la grande campagne pré-v1.0.** Il se mène hors de cette feuille de route, sur quatre branches non fusionnées au 27 décembre : `phase0-c1-bots-clairiere`, `phase0-c2-instruments`, `phase0-c3-angles-morts` (bots retouchés, nouveaux instruments, sondes d'angles morts ; bilans dans `rapports/`) et `phase0-famille3-bots` (une troisième famille de bots).
+- **Ce que le socle gelé laisse à faire avant de citer un chiffre :** aucune mesure du registre ne décrit le jeu actuel, et le contrôle des bots n'a pas de banc à jour. Le gel a changé les règles et le barème des bots dans le même commit : l'effet du second n'est pas isolé. Une seule campagne, une fois les bots de la Phase 0 arrêtés.
 
 ## Avancement au 24 décembre 2026
 
@@ -153,6 +153,9 @@ Le recodage des bots reste à répartir au premier changement de règle. L’exi
 | Demande de fusion nº 1 | Fermée, son contenu étant déjà dans `main` | Fait le 25 décembre |
 | Dossier 2ter simplifié | Adopté, actif par défaut | Décidé le 26 décembre |
 | Volet 3A : maintien des Défenseurs après tout Combat | Adopté, actif par défaut ; machine couchée abandonnée, piste 1-1-2-3-4 gardée | Décidé le 26 décembre |
+| Volet 3B : remparts des trois Peuples | Profil 6 (`noyau_ins2`) adopté, actif par défaut ; recul sur Parade et double glissement écartés | Décidé le 26 décembre |
+| Dossier 4 : dé des Oiseaux et Lexique v1.0 | Pré-choix du dé dès la 2e vague adopté ; un seul verbe « Oublier », états « À construire, En jeu, Enraciné » | Décidé le 26 décembre |
+| Socle candidat `v1.0-rc` | Gelé sur `main` avant la grande campagne pré-v1.0 | Décidé le 26 décembre |
 | Nom de version | Le jeu garde le nom « v1.0-rc5 » | Décidé le 25 décembre |
 | Qui construit | Claude construit, les autres IA relisent | Décidé le 24 décembre |
 | Liberté des IA | Elles consultent et explorent sans demander, annoncent une confirmation, demandent l’accord pour un calcul long | Règle par défaut, à revoir après les essais |

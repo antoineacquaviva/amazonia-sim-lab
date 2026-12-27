@@ -210,7 +210,7 @@ Dans le **Lexique v1.0**, le nom **la Repousse** désigne exclusivement les symb
 
 ### 5 bis. La Clairière aux Racines (active par défaut, adoptée le 24 déc. 2026)
 
-Pour rejouer l'ancien socle `v1.0-rc5`, utiliser `engine.state.JEU_RC5` (`clairiere=False, tapir_clairiere=False, termitiere_clairiere=False`) en désactivant également les ajouts postérieurs. Mesures détaillées : [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
+Pour rejouer l'ancien socle `v1.0-rc5`, utiliser `engine.state.JEU_RC5` (`clairiere=False, tapir_clairiere=False, termitiere_clairiere=False`) en désactivant également les ajouts postérieurs : onze autres options, quatorze en tout (liste exacte et vérification dans `AGENTS.md`, section 1, point 10). Mesures détaillées : [`ESSAI_CLAIRIERE_AUX_RACINES.md`](ESSAI_CLAIRIERE_AUX_RACINES.md).
 
 | Option | Défaut | Effet |
 | --- | --- | --- |
