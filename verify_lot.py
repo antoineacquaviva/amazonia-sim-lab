@@ -185,6 +185,7 @@ def run_fuzzer(n_games: int = 300) -> None:
         GameConfig,
         GameScenario,
         GameState,
+        assert_assaut_pauses_valid,
         play_game,
     )
 
@@ -230,7 +231,7 @@ def run_fuzzer(n_games: int = 300) -> None:
             else:
                 ag = FamilyRandomAgent(bot_seed=300 + idx)
         res = play_game(st, sc, ag, check_invariants=True)
-        assert st.metrics.bga_assaut_pauses == 0
+        assert_assaut_pauses_valid(st)
         assert 1 <= res.tour_fin <= 7 and 0.0 <= res.ratio_score <= 1.0
     print(
         f"[7/7] Fuzzer d'invariants v1.0-rc5 pas-à-pas ({n_games} parties, 3..6J, 4 archis construction, supports neutres, B3/B4) : OK"

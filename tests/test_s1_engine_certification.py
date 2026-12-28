@@ -24,6 +24,7 @@ from engine import (
     PEUPLE_MAMMIFERES,
     PEUPLE_OISEAUX,
     PEUPLE_REPTILES,
+    RULESET_PROFILE_CANDIDAT,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
@@ -33,6 +34,7 @@ from engine import (
     GameScenario,
     GameState,
     PlayerObservation,
+    assert_assaut_pauses_valid,
     audit_invariants,
     enraciner_tuile,
     infiltre_piece,
@@ -1108,6 +1110,32 @@ def test_defi_11_zero_arret_pendant_assaut_4b() -> None:
         c = ALL_197_CIRCLES[idx * 9]
         st = GameState(GameConfig(peuples=c.peuples, difficulty="NORMAL"))
         play_game(st, GameScenario.generate(888 + idx), _PoisonAgent(st))
+        assert_assaut_pauses_valid(st)
+
+    # Sous v1_0_candidat : une pause légale à décideur unique passe ; une pause invalide échoue.
+    st_cand = GameState(
+        GameConfig(
+            peuples=("M", "R", "O"),
+            difficulty="NORMAL",
+            ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        )
+    )
+    st_cand.record_assaut_pause(1, 0, "ASSAUT_TEST_CHOICE", 2)
+    assert_assaut_pauses_valid(st_cand)
+    st_cand_bad = GameState(
+        GameConfig(
+            peuples=("M", "R", "O"),
+            difficulty="NORMAL",
+            ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        )
+    )
+    st_cand_bad.record_assaut_pause(1, 0, "ASSAUT_BAD", 1)
+    try:
+        assert_assaut_pauses_valid(st_cand_bad)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("Une pause invalide en 4.B doit être rejetée")
 
 
 # =====================================================================

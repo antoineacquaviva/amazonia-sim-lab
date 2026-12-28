@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from dataclasses import replace as dataclass_replace
 from functools import lru_cache
 from types import MappingProxyType
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
 
 from engine.assises import (
     DIFFICULTIES,
@@ -53,6 +53,14 @@ PROFILS_PISTE: dict[str, tuple[int, int, int, int, int]] = {
     "2-2-2-2-3": (2, 2, 2, 2, 3),
     "1-1-3-3-3": (1, 1, 3, 3, 3),
 }
+
+RulesetProfile = Literal["v1_0_rc", "v1_0_candidat"]
+RULESET_PROFILE_RC: RulesetProfile = "v1_0_rc"
+RULESET_PROFILE_CANDIDAT: RulesetProfile = "v1_0_candidat"
+RULESET_PROFILES: tuple[RulesetProfile, ...] = (
+    RULESET_PROFILE_RC,
+    RULESET_PROFILE_CANDIDAT,
+)
 
 DIFFICULTY_POSITIONS: MappingProxyType[str, tuple[int, int]] = MappingProxyType(
     {
@@ -211,6 +219,8 @@ class GameConfig:
     insectes_depart_2: bool = True
     # Socle Dossier 4 — Volet 4A (pré-choix direct du dé des Oiseaux dès la 2e vague)
     oiseaux_prechoix_vague2: bool = True
+    # Profil de règles explicite (v1_0_rc par défaut sur la Mission 1)
+    ruleset_profile: RulesetProfile = RULESET_PROFILE_RC
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -274,6 +284,10 @@ class GameConfig:
         if self.profil_piste not in PROFILS_PISTE:
             raise ValueError(
                 f"profil_piste invalide : {self.profil_piste!r} (autorisés : {tuple(PROFILS_PISTE)})"
+            )
+        if self.ruleset_profile not in RULESET_PROFILES:
+            raise ValueError(
+                f"ruleset_profile invalide : {self.ruleset_profile!r} (autorisés : {RULESET_PROFILES})"
             )
         if self.difficulty not in DIFFICULTIES:
             raise ValueError(
@@ -677,12 +691,17 @@ class GameMetrics:
     bga_pauses: int = 0
     bga_pauses_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
     bga_assaut_pauses: int = 0
+    bga_assaut_pause_requests: list[tuple[int, int, str, int]] = field(
+        default_factory=list
+    )
+    bga_assaut_invalid_pauses: int = 0
     phys_ops: int = 0
     phys_ops_by_step: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0])
     tiles_built: int = 0
     builds_by_turn: list[int] = field(default_factory=lambda: [0, 0, 0, 0, 0, 0, 0])
     tile_built_turn: dict[str, int] = field(default_factory=dict)
     tile_rooted_turn: dict[str, int] = field(default_factory=dict)
+    tile_rooted_reason: dict[str, str] = field(default_factory=dict)
     tile_activations: dict[str, int] = field(default_factory=dict)
     tile_bag_entries: dict[str, int] = field(default_factory=dict)
     tile_demount_count: dict[str, int] = field(default_factory=dict)
@@ -762,12 +781,15 @@ class GameMetrics:
             bga_pauses=self.bga_pauses,
             bga_pauses_by_step=list(self.bga_pauses_by_step),
             bga_assaut_pauses=self.bga_assaut_pauses,
+            bga_assaut_pause_requests=list(self.bga_assaut_pause_requests),
+            bga_assaut_invalid_pauses=self.bga_assaut_invalid_pauses,
             phys_ops=self.phys_ops,
             phys_ops_by_step=list(self.phys_ops_by_step),
             tiles_built=self.tiles_built,
             builds_by_turn=list(self.builds_by_turn),
             tile_built_turn=dict(self.tile_built_turn),
             tile_rooted_turn=dict(self.tile_rooted_turn),
+            tile_rooted_reason=dict(self.tile_rooted_reason),
             tile_activations=dict(self.tile_activations),
             tile_bag_entries=dict(self.tile_bag_entries),
             tile_demount_count=dict(self.tile_demount_count),
@@ -1102,8 +1124,10 @@ class GameState:
         self.triomphe_snapshot: GameResult | None = None
         self.potential_repousse_score_at_triomphe: int | None = None
         self.ray_trees_at_triomphe: tuple[int, ...] | None = None
+        self.ray_razed_at_triomphe: tuple[bool, ...] | None = None
         self.metrics: GameMetrics = GameMetrics()
         self.metrics_at_triomphe: GameMetrics | None = None
+        self.clause_counters_at_triomphe: dict[str, int] | None = None
         self.concertation_cursor: ConcertationCursor | None = None
         self.clause_counters: dict[str, int] = {k: 0 for k in CLAUSE_KEYS}
         self.public_history: list[str] = []
@@ -1162,12 +1186,35 @@ class GameState:
         if 1 <= self.tour <= 7:
             m.builds_by_turn[self.tour - 1] += 1
 
-    def record_tile_rooted(self, tile_id: str) -> None:
+    def record_assaut_pause(
+        self, request_id: int, seat: int, context: str, n_options: int
+    ) -> None:
+        if self._fast_sim or not self.config.track_metrics:
+            return
+        m = self.metrics
+        valid = (
+            isinstance(request_id, int)
+            and request_id >= 1
+            and isinstance(seat, int)
+            and 0 <= seat < self.config.n_players
+            and bool(context)
+            and isinstance(n_options, int)
+            and n_options >= 2
+        )
+        m.bga_assaut_pauses += 1
+        if valid:
+            m.bga_assaut_pause_requests.append((request_id, seat, context, n_options))
+        else:
+            m.bga_assaut_invalid_pauses += 1
+
+    def record_tile_rooted(self, tile_id: str, reason: str = "") -> None:
         if self._fast_sim or not self.config.track_metrics:
             return
         m = self.metrics
         if tile_id not in m.tile_rooted_turn:
             m.tile_rooted_turn[tile_id] = self.tour
+        if reason and tile_id not in m.tile_rooted_reason:
+            m.tile_rooted_reason[tile_id] = reason
 
     def record_tile_activation(self, tile_id: str, count: int = 1) -> None:
         if self._fast_sim or not self.config.track_metrics or count == 0:
@@ -1583,10 +1630,12 @@ class GameState:
             self.potential_repousse_score_at_triomphe
         )
         st.ray_trees_at_triomphe = self.ray_trees_at_triomphe
+        st.ray_razed_at_triomphe = self.ray_razed_at_triomphe
         st.concertation_cursor = self.concertation_cursor
         if self._fast_sim:
             st.metrics = _INERT_METRICS
             st.metrics_at_triomphe = None
+            st.clause_counters_at_triomphe = None
             st.clause_counters = _EMPTY_DICT_STR_INT
             st.public_history = _EMPTY_LIST_STR
             st.log = _EMPTY_LIST_STR
@@ -1595,6 +1644,11 @@ class GameState:
             st.metrics_at_triomphe = (
                 self.metrics_at_triomphe.clone()
                 if self.metrics_at_triomphe is not None
+                else None
+            )
+            st.clause_counters_at_triomphe = (
+                dict(self.clause_counters_at_triomphe)
+                if self.clause_counters_at_triomphe is not None
                 else None
             )
             st.clause_counters = dict(self.clause_counters)
@@ -1634,9 +1688,11 @@ class GameState:
             self.potential_repousse_score_at_triomphe
         )
         st.ray_trees_at_triomphe = self.ray_trees_at_triomphe
+        st.ray_razed_at_triomphe = self.ray_razed_at_triomphe
         st.concertation_cursor = self.concertation_cursor
         st.metrics = _INERT_METRICS
         st.metrics_at_triomphe = None
+        st.clause_counters_at_triomphe = None
         st.clause_counters = _EMPTY_DICT_STR_INT
         st.public_history = _EMPTY_LIST_STR
         st.log = _EMPTY_LIST_STR
@@ -2220,3 +2276,34 @@ def audit_invariants(state: GameState) -> list[str]:
         )
 
     return errs
+
+
+def assert_assaut_pauses_valid(state: GameState) -> None:
+    """Vérifie le contrat d'arrêts pendant l'Assaut (4.B) selon `ruleset_profile`.
+
+    - `v1_0_rc` : zéro arrêt (`bga_assaut_pauses == 0`).
+    - `v1_0_candidat` : chaque arrêt enregistré doit correspondre à une demande légale
+      à décideur individuel unique (`request_id >= 1`, siège valide, `>= 2` options).
+    """
+    m = state.metrics
+    profile = state.config.ruleset_profile
+    if profile == RULESET_PROFILE_RC:
+        assert m.bga_assaut_pauses == 0, (
+            f"Arrêts interdits en 4.B sous v1_0_rc : {m.bga_assaut_pauses}"
+        )
+        return
+    if profile == RULESET_PROFILE_CANDIDAT:
+        assert m.bga_assaut_invalid_pauses == 0, (
+            f"Arrêts invalides enregistrés en 4.B : {m.bga_assaut_invalid_pauses}"
+        )
+        assert len(m.bga_assaut_pause_requests) == m.bga_assaut_pauses, (
+            "Désalignement entre bga_assaut_pauses et bga_assaut_pause_requests : "
+            f"{m.bga_assaut_pauses} != {len(m.bga_assaut_pause_requests)}"
+        )
+        n = state.config.n_players
+        for req_id, seat, ctx, n_opts in m.bga_assaut_pause_requests:
+            assert req_id >= 1 and 0 <= seat < n and bool(ctx) and n_opts >= 2, (
+                f"Demande d'arrêt 4.B invalide : {(req_id, seat, ctx, n_opts)!r}"
+            )
+        return
+    raise ValueError(f"ruleset_profile inconnu : {profile!r}")

@@ -17,6 +17,7 @@ from engine import (
     GameConfig,
     GameScenario,
     GameState,
+    assert_assaut_pauses_valid,
     audit_invariants,
     init_concertation_stepper,
     list_legal_wave_actions,
@@ -583,7 +584,7 @@ def test_fuzzer_d2ter_3_a_6_joueurs_invariants() -> None:
             check_invariants=True,
         )
         assert 1 <= res.tour_fin <= 7
-        assert st.metrics.bga_assaut_pauses == 0
+        assert_assaut_pauses_valid(st)
         # Vérifie que STATUS_EN_REPOUSSE n'est pas cassé
         assert all(
             ts.status in (STATUS_A_CONSTRUIRE, STATUS_ACTIF, STATUS_EN_REPOUSSE)

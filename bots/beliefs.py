@@ -427,9 +427,11 @@ def _build_fast_world_state(
     st.veillee_au_bilan = obs.veillee_au_bilan
     st.potential_repousse_score_at_triomphe = None
     st.ray_trees_at_triomphe = None
+    st.ray_razed_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
     st.metrics = GameMetrics()
     st.metrics_at_triomphe = None
+    st.clause_counters_at_triomphe = None
     st.clause_counters = {}
     st.public_history = []
     st.log = []

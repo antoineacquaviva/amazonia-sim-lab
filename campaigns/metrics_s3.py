@@ -104,6 +104,32 @@ def _round_ci(
 
 
 @dataclass(frozen=True, slots=True)
+class T7Projection:
+    """Projection complète au Tour 7 (None lorsqu'une fin anticipée n'est pas prolongée)."""
+
+    score_final: int
+    arbres_debout: int
+    souches: int
+    palets_retires: int
+    symboles: int
+    conversions_effectives: int
+    symboles_excedentaires: int
+    ratio_score: float
+    score_pct: float
+    min_arbres_par_rayon: int
+    ray_trees: tuple[int, ...]
+    ray_razed: tuple[bool, ...]
+    phys_ops: int
+    bga_pauses: int
+    tiles_built: int
+    tile_built_turn: tuple[tuple[str, int], ...]
+    tile_rooted_turn: tuple[tuple[str, int], ...]
+    tile_rooted_reason: tuple[tuple[str, str], ...]
+    tile_activations: tuple[tuple[str, int], ...]
+    exhausted_sanctuaries: int
+
+
+@dataclass(frozen=True, slots=True)
 class GameSample:
     """Résumé immuable compact d'une partie (compatible pickling multiprocessing)."""
 
@@ -179,6 +205,9 @@ class GameSample:
     early_dice: int = 0
     scenario_seed: int = -1
     bot_seed: int = -1
+    tile_rooted_reason: tuple[tuple[str, str], ...] = ()
+    t7_projection: T7Projection | None = None
+    bga_assaut_invalid_pauses: int = 0
 
     @property
     def pair_key(self) -> tuple[int, int, int]:
@@ -281,6 +310,11 @@ def extract_game_sample(
         else state.metrics_at_triomphe
     )
     m_t7 = state.metrics
+    clause_src = (
+        state.clause_counters
+        if (use_t7_metrics or state.clause_counters_at_triomphe is None)
+        else state.clause_counters_at_triomphe
+    )
     tot_p = cfg.total_initial_palets
     is_tri = off.outcome in TRIOMPHE_OUTCOMES
     pot_rep = state.potential_repousse_score_at_triomphe
@@ -295,34 +329,60 @@ def extract_game_sample(
         if (is_tri and state.ray_trees_at_triomphe is not None)
         else ray_t7
     )
-    ray_razed = tuple(r.est_rase for r in state.rayons)
+    ray_razed_t7 = tuple(r.est_rase for r in state.rayons)
     off_turns = max(1, off.tour_fin)
-    ac = m_t7.accalmie_counts
+    ac = m_src.accalmie_counts
     fates = (
-        m_t7.m_fate_rayon_rase,
-        m_t7.m_fate_etouffe_toucan,
-        m_t7.m_fate_captif_anaconda,
-        m_t7.m_fate_etouffe_engagement,
-        m_t7.m_fate_etouffe_reve,
-        m_t7.m_fate_alteree,
-        m_t7.m_fate_piegee,
-        m_t7.m_fate_parade,
-        m_t7.m_fate_percee_ordinaire,
-        m_t7.m_fate_percee_coupe_rase,
+        m_src.m_fate_rayon_rase,
+        m_src.m_fate_etouffe_toucan,
+        m_src.m_fate_captif_anaconda,
+        m_src.m_fate_etouffe_engagement,
+        m_src.m_fate_etouffe_reve,
+        m_src.m_fate_alteree,
+        m_src.m_fate_piegee,
+        m_src.m_fate_parade,
+        m_src.m_fate_percee_ordinaire,
+        m_src.m_fate_percee_coupe_rase,
     )
     ledger = (
-        m_t7.arbres_couches_en_souches,
-        m_t7.souches_retirees_ordinaire,
-        m_t7.arbres_retires_ordinaire,
-        m_t7.arbres_retires_coupe_rase,
-        m_t7.souches_retirees_coupe_rase,
+        m_src.arbres_couches_en_souches,
+        m_src.souches_retirees_ordinaire,
+        m_src.arbres_retires_ordinaire,
+        m_src.arbres_retires_coupe_rase,
+        m_src.souches_retirees_coupe_rase,
     )
     clauses_t = tuple(
-        (k, int(state.clause_counters.get(k, 0)))
+        (k, int(clause_src.get(k, 0)))
         for k in KEY_CLAUSES
-        if state.clause_counters.get(k, 0) > 0
+        if clause_src.get(k, 0) > 0
     )
-    tamb_used = m_t7.tambour_placed
+    tamb_used = m_src.tambour_placed
+    t7_proj: T7Projection | None
+    if is_tri and not cfg.continue_after_triomphe:
+        t7_proj = None
+    else:
+        t7_proj = T7Projection(
+            score_final=res_t7.score_final,
+            arbres_debout=res_t7.arbres_debout,
+            souches=res_t7.souches,
+            palets_retires=res_t7.palets_retires,
+            symboles=res_t7.symboles,
+            conversions_effectives=res_t7.conversions_effectives,
+            symboles_excedentaires=res_t7.symboles_excedentaires,
+            ratio_score=res_t7.ratio_score,
+            score_pct=100.0 * res_t7.ratio_score,
+            min_arbres_par_rayon=res_t7.min_arbres_par_rayon,
+            ray_trees=ray_t7,
+            ray_razed=ray_razed_t7,
+            phys_ops=m_t7.phys_ops,
+            bga_pauses=m_t7.bga_pauses,
+            tiles_built=m_t7.tiles_built,
+            tile_built_turn=tuple(sorted(m_t7.tile_built_turn.items())),
+            tile_rooted_turn=tuple(sorted(m_t7.tile_rooted_turn.items())),
+            tile_rooted_reason=tuple(sorted(m_t7.tile_rooted_reason.items())),
+            tile_activations=tuple(sorted(m_t7.tile_activations.items())),
+            exhausted_sanctuaries=m_t7.exhausted_sanctuaries,
+        )
     return GameSample(
         circle_id=circle_id,
         n_players=cfg.n_players,
@@ -348,7 +408,7 @@ def extract_game_sample(
         t7_min_arbres_par_rayon=res_t7.min_arbres_par_rayon,
         ray_trees_official=ray_off,
         ray_trees_t7=ray_t7,
-        ray_razed_t7=ray_razed,
+        ray_razed_t7=ray_razed_t7,
         bga_pauses=m_src.bga_pauses,
         bga_pauses_by_step=(
             m_src.bga_pauses_by_step[0],
@@ -366,50 +426,50 @@ def extract_game_sample(
             m_src.phys_ops_by_step[3],
             m_src.phys_ops_by_step[4],
         ),
-        tiles_built=m_t7.tiles_built,
+        tiles_built=m_src.tiles_built,
         builds_by_turn=(
-            m_t7.builds_by_turn[0],
-            m_t7.builds_by_turn[1],
-            m_t7.builds_by_turn[2],
-            m_t7.builds_by_turn[3],
-            m_t7.builds_by_turn[4],
-            m_t7.builds_by_turn[5],
-            m_t7.builds_by_turn[6],
+            m_src.builds_by_turn[0],
+            m_src.builds_by_turn[1],
+            m_src.builds_by_turn[2],
+            m_src.builds_by_turn[3],
+            m_src.builds_by_turn[4],
+            m_src.builds_by_turn[5],
+            m_src.builds_by_turn[6],
         ),
-        tile_built_turn=tuple(sorted(m_t7.tile_built_turn.items())),
-        tile_rooted_turn=tuple(sorted(m_t7.tile_rooted_turn.items())),
-        tile_activations=tuple(sorted(m_t7.tile_activations.items())),
-        tile_bag_entries=tuple(sorted(m_t7.tile_bag_entries.items())),
-        tile_demount_count=tuple(sorted(m_t7.tile_demount_count.items())),
-        tile_first_invest_turn=tuple(sorted(m_t7.tile_first_invest_turn.items())),
-        tile_invest_pawns_total=tuple(sorted(m_t7.tile_invest_pawns_total.items())),
-        bga_pauses_by_tile=tuple(sorted(m_t7.bga_pauses_by_tile.items())),
-        draws_patron=m_t7.draws_patron,
-        draws_infiltre=m_t7.draws_infiltre,
-        draws_mini_tuile=m_t7.draws_mini_tuile,
-        draws_machine=m_t7.draws_machine,
-        anaconda_captive_turns=m_t7.anaconda_captive_turns,
+        tile_built_turn=tuple(sorted(m_src.tile_built_turn.items())),
+        tile_rooted_turn=tuple(sorted(m_src.tile_rooted_turn.items())),
+        tile_activations=tuple(sorted(m_src.tile_activations.items())),
+        tile_bag_entries=tuple(sorted(m_src.tile_bag_entries.items())),
+        tile_demount_count=tuple(sorted(m_src.tile_demount_count.items())),
+        tile_first_invest_turn=tuple(sorted(m_src.tile_first_invest_turn.items())),
+        tile_invest_pawns_total=tuple(sorted(m_src.tile_invest_pawns_total.items())),
+        bga_pauses_by_tile=tuple(sorted(m_src.bga_pauses_by_tile.items())),
+        draws_patron=m_src.draws_patron,
+        draws_infiltre=m_src.draws_infiltre,
+        draws_mini_tuile=m_src.draws_mini_tuile,
+        draws_machine=m_src.draws_machine,
+        anaconda_captive_turns=m_src.anaconda_captive_turns,
         machine_fates=fates,
         palet_ledger=ledger,
         wave_tile_collisions=(
-            m_t7.wave_tile_collisions[0],
-            m_t7.wave_tile_collisions[1],
+            m_src.wave_tile_collisions[0],
+            m_src.wave_tile_collisions[1],
         ),
         wave_evicted_pawns=(
-            m_t7.wave_evicted_pawns[0],
-            m_t7.wave_evicted_pawns[1],
+            m_src.wave_evicted_pawns[0],
+            m_src.wave_evicted_pawns[1],
         ),
         wave_tambour_evictions=(
-            m_t7.wave_tambour_evictions[0],
-            m_t7.wave_tambour_evictions[1],
+            m_src.wave_tambour_evictions[0],
+            m_src.wave_tambour_evictions[1],
         ),
-        orphan_build_pawns=m_t7.orphan_build_pawns,
-        w2_revision_rounds=m_t7.w2_revision_rounds,
-        w2_revised_moves=m_t7.w2_revised_moves,
-        automatic_roots=m_t7.automatic_roots,
-        preplanned_moves=m_t7.preplanned_moves,
-        fallback_moves=m_t7.fallback_moves,
-        early_dice=m_t7.early_dice,
+        orphan_build_pawns=m_src.orphan_build_pawns,
+        w2_revision_rounds=m_src.w2_revision_rounds,
+        w2_revised_moves=m_src.w2_revised_moves,
+        automatic_roots=m_src.automatic_roots,
+        preplanned_moves=m_src.preplanned_moves,
+        fallback_moves=m_src.fallback_moves,
+        early_dice=m_src.early_dice,
         accalmie_counts=(
             int(ac.get("PASSER", 0)),
             int(ac.get("ENRACINER", 0)),
@@ -424,11 +484,14 @@ def extract_game_sample(
         bga_pauses_per_turn=float(m_src.bga_pauses) / float(off_turns),
         phys_ops_per_turn=float(m_src.phys_ops) / float(off_turns),
         tambour_used_count=tamb_used,
-        turn_snapshots=tuple(m_t7.turn_snapshots),
+        turn_snapshots=tuple(m_src.turn_snapshots),
         official_exhausted_sanctuaries=m_src.exhausted_sanctuaries,
         t7_exhausted_sanctuaries=m_t7.exhausted_sanctuaries,
         scenario_seed=scenario_seed,
         bot_seed=bot_seed,
+        tile_rooted_reason=tuple(sorted(m_src.tile_rooted_reason.items())),
+        t7_projection=t7_proj,
+        bga_assaut_invalid_pauses=m_src.bga_assaut_invalid_pauses,
     )
 
 
@@ -678,6 +741,9 @@ def aggregate_double_horizon_block(
         "bga_pauses_per_turn_p95_6j": _r4(percentile(bga_6j, 95.0)) if bga_6j else 0.0,
         "bga_pauses_per_turn_by_step": bga_steps,
         "bga_assaut_pauses_total": sum(s.bga_assaut_pauses for s in samples),
+        "bga_assaut_invalid_pauses_total": sum(
+            s.bga_assaut_invalid_pauses for s in samples
+        ),
         "phys_ops_per_turn": avg(lambda s: s.phys_ops_per_turn),
         "dividend_triomphe_vs_t7": dividend,
         "success_curve": success_curve_for_samples(samples, stratify_by_difficulty=stratify_by_difficulty),

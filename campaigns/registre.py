@@ -105,6 +105,7 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "ibijau_double_glisse": "Volet 3B #12 L'Ibijau double Glissement par Défenseur à l'Engagement",
     "insectes_depart_2": "Volet 3B dotation initiale Insectes 2 pions posés et 3 en réserve",
     "oiseaux_prechoix_vague2": "Dossier 4 Volet 4A pré-choix direct du dé des Oiseaux dès la 2e vague simultanée",
+    "ruleset_profile": "profil de règles v1_0_rc ou v1_0_candidat",
 }
 
 
@@ -945,7 +946,10 @@ class Reference:
         return jour if outil and outil == cible else None
 
     def meme_outil(self, outil: str | None, instrument: str) -> bool:
-        return outil == self.outil(instrument) or self.equivalence(outil, instrument) is not None
+        cible = self.outil(instrument)
+        if not outil or not cible:
+            return False
+        return outil == cible or self.equivalence(outil, instrument) is not None
 
     def outil(self, instrument: str) -> str | None:
         if instrument not in self._outils:
@@ -953,12 +957,24 @@ class Reference:
         return self._outils[instrument]
 
 
+def _a_valeur_extraite(fiche: dict[str, Any]) -> bool:
+    """Vrai uniquement si la fiche porte une mesure chiffrée extraite (jamais None)."""
+    res = fiche.get("resultat")
+    return isinstance(res, dict) and res.get("valeur") is not None
+
+
 def etat(fiche: dict[str, Any], reference: Reference) -> str:
-    """À jour : même jeu, mêmes bots, même outil. À rejouer : même jeu seulement. Sinon historique."""
+    """À jour : même jeu, mêmes bots, même outil, mesure extraite. À rejouer : même jeu seulement. Sinon historique."""
     version = fiche.get("version") or {}
     if not version.get("jeu") or version["jeu"] != reference.jeu:
         return "historique"
-    if version.get("bots") != reference.bots or not reference.meme_outil(version.get("outil"), fiche["instrument"]):
+    if (
+        not _a_valeur_extraite(fiche)
+        or not version.get("bots")
+        or version.get("bots") != reference.bots
+        or not version.get("outil")
+        or not reference.meme_outil(version.get("outil"), fiche["instrument"])
+    ):
         return "à rejouer"
     return "à jour"
 
@@ -971,9 +987,13 @@ def raison(fiche: dict[str, Any], reference: Reference) -> str:
     if version["jeu"] != reference.jeu:
         return "le jeu a changé"
     causes = []
-    if version.get("bots") != reference.bots:
+    if not _a_valeur_extraite(fiche):
+        causes.append("mesure non extraite")
+    if not version.get("bots") or version.get("bots") != reference.bots:
         causes.append("bots modifiés")
-    if not reference.meme_outil(version.get("outil"), fiche["instrument"]):
+    if not version.get("outil"):
+        causes.append("empreinte d'outil absente")
+    elif not reference.meme_outil(version.get("outil"), fiche["instrument"]):
         causes.append("outil modifié")
     return ", ".join(causes)
 

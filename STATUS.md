@@ -19,7 +19,7 @@
    - Unification multi-agents : source unique `AGENTS.md`, relais minimaux `CLAUDE.md` / `GEMINI.md` (`@AGENTS.md`) et garde anti-API-LLM multi-fournisseurs dans `verify_lot.py`.
 5. **Labo de mesure & outils fusionnés (lots 1 à 4 + recherche RC5) :**
    - Fiches `docs/REGLES_RC5_MOTEUR.md` et `docs/REFERENCE_RC5.md`.
-   - **649 parties témoins** (`tests/temoins_rc5.json` : 591 `moteur` + 58 `bots`).
+   - **653 parties témoins** (`tests/temoins_rc5.json` : 591 `moteur` + 62 `bots`).
    - **Interface IA unifiée (`scripts/labo.py`)** à deux échelles : loupe rejouable/cachée (`etude` / `rejouer`, alias de `--study` / `--replay`) et balance statistique (11 instruments : `comparer`, `tuile`, `examen`, `epreuve`, `banc`, `chance`, `synergies`, `apport`, `enjeux`, `usages`, `causes`, plus `pretir`).
    - **Tir à la demande GitHub Actions (PyPy 3.11) :** `scripts/tir.py` + `.github/workflows/tir.yml` et CI `.github/workflows/portique.yml`.
    - **Banc commun V4 :** `scripts/banc.py` (`docs/BANC_COMMUN.md`) et archives de référence des deux branches sources sous `data/digests/`.

@@ -50,6 +50,7 @@ from engine import (
     GameState,
     PlayerObservation,
     apply_concertation_choice,
+    assert_assaut_pauses_valid,
     audit_invariants,
     check_triomphe_outcome,
     infiltre_piece,
@@ -161,6 +162,7 @@ def test_s2_02_double_horizon_compteurs_bga_gestes_et_supports_neutres() -> None
     run_step2_pose_et_revelation(st_m, AttentiveCoreAgent(bot_seed=1))
     # Vague 1 a des choix -> 1 pause ; Vague 2 n'a aucun 2e Défenseur ET double (4, 4) -> 0 pause !
     assert st_m.metrics.bga_pauses_by_step[1] == 1
+    assert_assaut_pauses_valid(st_m)
     assert st_m.metrics.bga_assaut_pauses == 0
     assert st_m.metrics.phys_ops > 0
 

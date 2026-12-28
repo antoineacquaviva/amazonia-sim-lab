@@ -270,14 +270,14 @@ def demonter_tuile(
         d[tile_id] = d.get(tile_id, 0) + 1
 
 
-def enraciner_tuile(state: GameState, tile_id: str) -> None:
+def enraciner_tuile(state: GameState, tile_id: str, *, reason: str = "") -> None:
     """Passe définitivement une tuile active (hors sac) à l'état EN_REPOUSSE."""
     ts = state.tiles[tile_id]
     if tile_id == "#09" and ts.anaconda_captive_piece is not None:
         state.inc_clause("anaconda_liberation_enracinement")
     demonter_tuile(state, tile_id, for_rooting=True)
     ts.status = STATUS_EN_REPOUSSE
-    state.record_tile_rooted(tile_id)
+    state.record_tile_rooted(tile_id, reason=reason)
 
 
 def glisser_reve(state: GameState, tile_id: str) -> bool:
@@ -291,7 +291,7 @@ def glisser_reve(state: GameState, tile_id: str) -> bool:
         None,
     )
     if dst_col is None:
-        enraciner_tuile(state, tile_id)
+        enraciner_tuile(state, tile_id, reason="glissement")
         return True
     ts.reve_col = dst_col
     return True
@@ -878,8 +878,10 @@ def _bilan_apres_assaut(state: GameState) -> None:
     state.triomphe_snapshot = tri_res
     state.potential_repousse_score_at_triomphe = tri_res.score_final
     state.ray_trees_at_triomphe = tuple(r.total_arbres() for r in arret.rayons)
+    state.ray_razed_at_triomphe = tuple(r.est_rase for r in arret.rayons)
     if state.config.track_metrics and not state._fast_sim:
         state.metrics_at_triomphe = arret.metrics.clone()
+        state.clause_counters_at_triomphe = dict(arret.clause_counters)
     if not state.config.continue_after_triomphe:
         state.result = tri_res
 
@@ -2186,7 +2188,7 @@ def apply_accalmie_action(
         else:
             state.rayons[int(rs)].parcel(int(rang)).defenseurs.remove(seat)
             _return_pawn_from_loc(state, seat, ("FORET", int(rs), int(rang)))
-        enraciner_tuile(state, str(tid))
+        enraciner_tuile(state, str(tid), reason="dernier" if automatic else "accalmie")
         if track_m and automatic:
             state.metrics.automatic_roots += 1
         elif track_m:
@@ -2230,8 +2232,10 @@ def _finalize_5a_triomphe(state: GameState) -> GameResult | None:
             state
         ).score_final
         state.ray_trees_at_triomphe = tuple(r.total_arbres() for r in state.rayons)
+        state.ray_razed_at_triomphe = tuple(r.est_rase for r in state.rayons)
         if state.config.track_metrics and not state._fast_sim:
             state.metrics_at_triomphe = state.metrics.clone()
+            state.clause_counters_at_triomphe = dict(state.clause_counters)
         if not state.config.continue_after_triomphe:
             state.result = tri_res
             return tri_res
@@ -2778,9 +2782,11 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
     st.potential_repousse_score_at_triomphe = None
     st.veillee_au_bilan = obs.veillee_au_bilan
     st.ray_trees_at_triomphe = None
+    st.ray_razed_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
     st.metrics = GameMetrics()
     st.metrics_at_triomphe = None
+    st.clause_counters_at_triomphe = None
     st.clause_counters = {}
     st.public_history = []
     st.log = []
@@ -2869,7 +2875,7 @@ def _build_init_or_auto(
             ts.reve_col = 0
             state.inc_clause("piste_reves_pleine_repousse_directe")
             state.record_tile_built(tile_id)
-            state.record_tile_rooted(tile_id)
+            state.record_tile_rooted(tile_id, reason="piste_pleine")
             state.add_phys_op(2, 1)
             return _finish_build_tile(state, pending, return_phase, idx, did_build=True)
         if (
@@ -4382,7 +4388,7 @@ def _advance_stepper(
             ):
                 # Auto-enracinement Clairière (#16 sous D1 par défaut, ou #19 sous permutation_16_19) :
                 # dès 2 Insectes sur sa parcelle après la ponte, s'enracine en laissant les Insectes.
-                enraciner_tuile(state, tid)
+                enraciner_tuile(state, tid, reason="pouvoir")
                 state.record_tile_activation(tid)
                 state.add_phys_op(3, 1)
                 state.concertation_cursor = ConcertationCursor(

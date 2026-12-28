@@ -46,6 +46,7 @@ from engine.state import (
     OUTCOME_TRIOMPHE_DOUBLE,
     OUTCOME_TRIOMPHE_EVEIL,
     OUTCOME_TRIOMPHE_SOMMEIL,
+    RULESET_PROFILES,
     GameConfig,
     GameState,
 )
@@ -104,6 +105,8 @@ CONFIG_KEYS: tuple[str, ...] = (
     "insectes_depart_2",
     # Dossier 4 — Volet 4A (pré-choix direct du dé des Oiseaux dès la 2e vague)
     "oiseaux_prechoix_vague2",
+    # Profil de règles explicite (v1_0_rc ou v1_0_candidat)
+    "ruleset_profile",
 )
 
 # Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)
@@ -227,6 +230,12 @@ def _coerce(key: str, value: Any, raw: str) -> Any:
                 f"profil_piste invalide : {raw!r}. Valeurs : {', '.join(PROFILS_PISTE)}"
             )
         return value
+    if key == "ruleset_profile":
+        if not isinstance(value, str) or value not in RULESET_PROFILES:
+            raise ValueError(
+                f"ruleset_profile invalide : {raw!r}. Valeurs : {', '.join(RULESET_PROFILES)}"
+            )
+        return value
     if isinstance(default, bool):
         if value is not True and value is not False:
             raise ValueError(f"{key} attend true ou false, pas {raw!r}")
@@ -261,7 +270,7 @@ def parse_overrides(items: Sequence[str]) -> ConfigItems:
     """Convertit des « clé=valeur » (valeur au format JSON) en options de GameConfig triées.
 
     Le texte brut n'est accepté que pour une difficulté, un identifiant de tuile ou les options
-    chaînes de Volet 3A (`parade_couche`, `profil_piste`).
+    chaînes (`parade_couche`, `profil_piste`, `ruleset_profile`).
     """
     out: dict[str, Any] = {}
     for item in items:
@@ -274,7 +283,13 @@ def parse_overrides(items: Sequence[str]) -> ConfigItems:
         try:
             value = json.loads(raw)
         except json.JSONDecodeError:
-            if key not in ("difficulty", "neutralized_tiles", "parade_couche", "profil_piste"):
+            if key not in (
+                "difficulty",
+                "neutralized_tiles",
+                "parade_couche",
+                "profil_piste",
+                "ruleset_profile",
+            ):
                 raise ValueError(
                     f"Valeur illisible pour {key} : {raw!r} (format JSON attendu, par exemple true ou [1,1,2])"
                 ) from None

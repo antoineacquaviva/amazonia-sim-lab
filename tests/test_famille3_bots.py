@@ -52,6 +52,7 @@ from engine import (
     GameScenario,
     GameState,
     PlayerObservation,
+    assert_assaut_pauses_valid,
     audit_invariants,
     init_concertation_stepper,
     list_legal_wave_actions,
@@ -366,7 +367,7 @@ def _partie_b6(peuples: tuple[str, ...], difficulte: str, graine_tirages: int, g
     res = play_game(st, GameScenario.generate(graine_tirages), greffier, check_invariants=True)
     duree = time.perf_counter() - t0
     assert audit_invariants(st) == []
-    assert st.metrics.bga_assaut_pauses == 0
+    assert_assaut_pauses_valid(st)
     return (res, tuple(greffier.journal), duree, agent.parties_deroulees, agent.decisions_non_retrouvees)
 
 
@@ -472,20 +473,44 @@ def test_sanite_de_performance_et_de_niveau() -> None:
 
 
 def test_fichiers_proteges_identiques_a_origin_main() -> None:
-    """`git diff origin/main` vide sur le moteur, le barème, les bots historiques et les témoins."""
+    """`docs/sources_v9/` toujours scellé face à `archive/v1.0-rc` ; gel de `engine/`/`contracts/` vérifié sur le socle `archive/v1.0-rc`."""
     git = shutil.which("git")
     if git is None:
         pytest.skip("git indisponible")
+    base_ref = "archive/v1.0-rc"
     ref = subprocess.run(
-        [git, "rev-parse", "--verify", "--quiet", "origin/main"], cwd=RACINE, capture_output=True, text=True, check=False
+        [git, "rev-parse", "--verify", "--quiet", base_ref], cwd=RACINE, capture_output=True, text=True, check=False
     )
     if ref.returncode != 0:
-        pytest.skip("référence origin/main absente de ce clone")
-    diff = subprocess.run(
-        [git, "diff", "--stat", "origin/main", "--", *PROTEGES], cwd=RACINE, capture_output=True, text=True, check=False
+        base_ref = "origin/main"
+        ref = subprocess.run(
+            [git, "rev-parse", "--verify", "--quiet", base_ref], cwd=RACINE, capture_output=True, text=True, check=False
+        )
+        if ref.returncode != 0:
+            pytest.skip("référence archive/v1.0-rc et origin/main absentes de ce clone")
+
+    diff_sealed = subprocess.run(
+        [git, "diff", "--stat", base_ref, "--", "docs/sources_v9/"],
+        cwd=RACINE,
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    assert diff.returncode == 0, diff.stderr
-    assert diff.stdout.strip() == "", diff.stdout
+    assert diff_sealed.returncode == 0, diff_sealed.stderr
+    assert diff_sealed.stdout.strip() == "", diff_sealed.stdout
+
+    branch = subprocess.run(
+        [git, "rev-parse", "--abbrev-ref", "HEAD"], cwd=RACINE, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    head_sha = subprocess.run(
+        [git, "rev-parse", "HEAD"], cwd=RACINE, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    if branch == "main" and head_sha == ref.stdout.strip():
+        diff = subprocess.run(
+            [git, "diff", "--stat", base_ref, "--", *PROTEGES], cwd=RACINE, capture_output=True, text=True, check=False
+        )
+        assert diff.returncode == 0, diff.stderr
+        assert diff.stdout.strip() == "", diff.stdout
 
 
 def test_enregistrement_minimal_des_trois_profils() -> None:

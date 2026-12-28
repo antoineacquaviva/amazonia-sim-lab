@@ -9,8 +9,8 @@ from engine import ALL_197_CIRCLES, GameConfig, GameState
 def test_temoins_moteur_et_bots_identiques_a_la_reference() -> None:
     expected = load_temoins()
     actual = compute_temoins()
-    assert len(actual["moteur"]) == 394 + 197
-    assert len(actual["bots"]) >= 50
+    assert len(actual["moteur"]) == 591
+    assert len(actual["bots"]) == 62
     diffs = diff_temoins(expected, actual)
     resume = "\n".join(
         f"[{fam}] {len(lines)} écart(s), dont : " + " ; ".join(lines[:3])

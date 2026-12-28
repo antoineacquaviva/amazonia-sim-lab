@@ -126,7 +126,7 @@ def _fiches(resultat: dict[str, Any], source: str = "tir-essai", **empreintes: A
 
 class _Reference(reg.Reference):
     def __init__(
-        self, jeu: str = "j", bots: str = "b", outil: str = "o", equivalences: dict[str, tuple[str, str]] | None = None
+        self, jeu: str = "j", bots: str = "b", outil: str | None = "o", equivalences: dict[str, tuple[str, str]] | None = None
     ) -> None:
         self.nom = "essai"
         self.jeu, self.bots, self._o = jeu, bots, outil
@@ -593,3 +593,26 @@ def test_une_comparaison_restreinte_a_des_tables_le_dit_dans_son_libelle() -> No
     del constat["tables"]
     (m,) = [x for x in reg._de_comparaison(constat) if x is not None]
     assert "tables" not in m["libelle"]
+
+
+def test_fiches_sans_valeur_ou_sans_empreinte_outil_jamais_a_jour() -> None:
+    ref = _Reference(jeu="jeu0", bots="bots0", outil="outil0")
+    for schema in ("charge-table-v1", "c2-ablation-v1", "c2-sonde-enjeux-v1"):
+        (fiche,) = _fiches({"schema": schema, "tracabilite": {"parties": 8}}, jeu="jeu0", bots="bots0", outil=None)
+        assert fiche["resultat"] is None
+        assert reg.etat(fiche, ref) != "à jour"
+        assert "non extraite" in reg.raison(fiche, ref)
+        assert "outil" in reg.raison(fiche, ref)
+
+    # Valeur absente malgré des empreintes valides -> jamais "à jour"
+    (sans_val,) = _fiches(_comparaison(), jeu="jeu0", bots="bots0", outil="outil0")
+    sans_val["resultat"] = {"valeur": None, "ic95": None, "unite": "arbres", "nature": "ecart"}
+    assert reg.etat(sans_val, ref) == "à rejouer"
+    assert "mesure non extraite" in reg.raison(sans_val, ref)
+
+    # Empreinte d'outil absente malgré une valeur valide et une référence à None -> jamais "à jour"
+    ref_outil_none = _Reference(jeu="jeu0", bots="bots0", outil=None)
+    (sans_outil,) = _fiches(_comparaison(), jeu="jeu0", bots="bots0", outil=None)
+    assert reg.etat(sans_outil, ref_outil_none) == "à rejouer"
+    assert "empreinte d'outil absente" in reg.raison(sans_outil, ref_outil_none)
+

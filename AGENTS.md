@@ -41,7 +41,7 @@ Tous les garde-fous ci-dessous sont vérifiés automatiquement par `verify_lot.p
 1. **100 % bibliothèque standard Python :** `dependencies = []` dans `pyproject.toml`. Le code de simulation (`engine/`, `bots/`, `campaigns/`) doit rester compatible **CPython 3.12+** (dev/tests) et **PyPy 3.11** (VM de campagne). Zéro dépendance externe C/NumPy.
 2. **Zéro SDK / API LLM payante :** aucun import, SDK ou variable d'environnement d'API LLM (Google/Gemini, OpenAI, Anthropic, Mistral, Cohere, LiteLLM, LangChain…) dans le code, et zéro commentaire `# AUDIT` résiduel.
 3. **Étanchéité stricte `bots/` vs `engine/` :**
-   - Un `Agent` ne reçoit **jamais** `GameState` ni `GameScenario` — uniquement `PlayerObservation` immuable et le tuple d'actions légales. L'Étape `4.B` (Assaut) est 100 % automatique (`bga_assaut_pauses == 0`, sans paramètre `agent`).
+   - Un `Agent` ne reçoit **jamais** `GameState` ni `GameScenario` — uniquement `PlayerObservation` immuable et le tuple d'actions légales. Lorsque `ruleset_profile == "v1_0_rc"`, l'Étape `4.B` (Assaut) est 100 % automatique (`bga_assaut_pauses == 0`, sans paramètre `agent`). Lorsque `ruleset_profile == "v1_0_candidat"`, tout arrêt pendant `4.B` doit correspondre à une demande de décision légale (`DecisionRequest`) à décideur individuel unique.
    - **Zéro identifiant de tuile dans `bots/` :** un contrôle AST bloque toute constante chaîne contenant `#\d\d` dans `bots/*.py`. Les bots raisonnent exclusivement sur les propriétés génériques du catalogue et de `PlayerObservation`.
    - **Invariance chirale et rotationnelle stricte (`0.000`) :** résultats identiques sur cercle direct, cercle miroir et toute rotation à graines appariées (`BotRng` à flux indépendants par Peuple, clés de départage canoniques via `UNIVERSAL_RANK`, jamais par indice de siège brut `seat`).
 4. **Déterminisme CRN & multiprocessing :** aléa moteur `GameScenario` (SplitMix64 64 bits pur Python, identique bit-à-bit entre CPython et PyPy) séparé de `BotRng` ; réduction de campagne déterministe quel que soit `--workers`.
@@ -83,7 +83,7 @@ uv run python scripts/valider_pretir.py smoke .tmp_runs/s5_smoke/digest_v1_0_rc5
 
 **Critères de validation :** `verify_lot.py : 7/7 PORTES 100% VERT` et `git diff -- docs/sources_v9/` strictement vide.
 
-**Parties témoins :** `pytest` rejoue 649 parties de référence (`tests/temoins_rc5.json` : 591 `moteur` et 58 `bots`). La famille « moteur » ne doit changer que si une règle change ; la famille « bots » change dès qu'un bot décide autrement. Si l'écart est voulu, régénère la référence et explique-le dans le message de commit :
+**Parties témoins :** `pytest` rejoue 653 parties de référence (`tests/temoins_rc5.json` : 591 `moteur` et 62 `bots`). La famille « moteur » ne doit changer que si une règle change ; la famille « bots » change dès qu'un bot décide autrement. Si l'écart est voulu, régénère la référence et explique-le dans le message de commit :
 
 ```bash
 uv run python scripts/temoins.py --update

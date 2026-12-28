@@ -332,7 +332,7 @@ Chaque bras donne trois comptabilités. Sauf mention, les valeurs sont des moyen
 | `bga_pauses_per_turn_by_n` | étiquettes, par tour | Les mêmes arrêts par taille de table |
 | `bga_pauses_per_turn_p95_6j` | par tour | 95e centile des arrêts à 6 joueurs |
 | `bga_pauses_per_turn_by_step` | liste, par tour | Les mêmes arrêts par étape du tour, dans l'ordre |
-| `bga_assaut_pauses_total` | nombre | Arrêts pendant l'Assaut ; doit rester à zéro |
+| `bga_assaut_pauses_total` | nombre | Arrêts pendant l'Assaut (zéro sous `v1_0_rc` ; uniquement des demandes légales à décideur unique sous `v1_0_candidat`) |
 | `phys_ops_per_turn`, `mean_phys_ops_per_turn` | par tour | Manipulations physiques |
 | `dividend_triomphe_vs_t7` | groupe | Ce que rapporte l'arrêt anticipé, parmi les parties qui finissent tôt |
 | `n_triomphes` | nombre | Parties finies avant le Tour 7 |

@@ -43,10 +43,18 @@ def validate(report: dict[str, Any], mode: str, commit: str, workers: int) -> No
     check(report["sampling"]["seed"], 20261223, "graine du panel")
     check(len(report["sampling"]["ladder"]), ladder, "départs de l'échelle")
     check(len(report["sampling"]["probe_seeds"]), probes, "cercles des sondes")
+    profile = tr.get("ruleset_profile", "v1_0_rc")
     for bot, count in (("B3_ATTENTIF", b3), ("B4_EXPERT", b4)):
         base = report["baseline_double_horizon"][bot]
         check(base["n_games"], count, bot)
-        check(base["bga_assaut_pauses_total"], 0, "pauses pendant l'assaut")
+        if profile == "v1_0_rc":
+            check(base["bga_assaut_pauses_total"], 0, "pauses pendant l'assaut")
+        else:
+            check(
+                base.get("bga_assaut_invalid_pauses_total", 0),
+                0,
+                "pauses invalides pendant l'assaut",
+            )
         if mode != "smoke":
             check(base["n_strata"], 8, f"strates {bot}")
         for key in ("triomphe_rate_pct", "t7_score_pct"):
