@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3979 mesures, 186 calculs. 6 à jour, 0 à rejouer, 3973 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
+3982 mesures, 187 calculs. 6 à jour, 0 à rejouer, 3976 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -71,6 +71,16 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 P3 (ablation_1b1:B4_EXPERT) : écart moyen de ratio | B4_EXPERT | -0.01 ratio, sans marge | 960 paires |
 | Marche 2 P3 (heros_1expert:B3_ATTENTIF) : écart moyen de ratio | B3_ATTENTIF | -0.05 ratio, sans marge | 960 paires |
 | Marche 2 P3 (heros_1expert:B4_EXPERT) : écart moyen de ratio | B4_EXPERT | -0.06 ratio, sans marge | 960 paires |
+
+## tir-m2-p2-normal
+
+29 déc. 2026 · historique · commit `a519632` · `labo.py marche2-candidat --volet p2-rejeux --profils B6_ROLLOUT,B4_EXPERT,B3_ATTENTIF --decisions-par-profil 36 --k-avenirs 6 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 P2 (B3_ATTENTIF) : impact moyen en arbres | B3_ATTENTIF | 2.62 arbres, descriptif | 36 rejeux |
+| Marche 2 P2 (B4_EXPERT) : impact moyen en arbres | B4_EXPERT | 2.56 arbres, descriptif | 36 rejeux |
+| Marche 2 P2 (B6_ROLLOUT) : impact moyen en arbres | B6_ROLLOUT | 3.19 arbres, descriptif | 36 rejeux |
 
 ## tir-m2-p1-b4-b
 
