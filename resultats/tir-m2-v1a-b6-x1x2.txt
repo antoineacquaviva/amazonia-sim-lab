@@ -1,0 +1,7 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel,force --profils B6_ROLLOUT,B6_ROLLOUT_X2 --graine 20261229
+Marche 2 [v1a-socle] : 1552 partie(s) en 2556.55 s | dnr=0 | holdout_violations=0
+  B6_ROLLOUT_X2|force (n=579, NORMAL) : score=79.02% | T1-T4=8.46% | T5-T6=29.24% | T7=62.30%
+  B6_ROLLOUT_X2|naturel (n=197, NORMAL) : score=79.60% | T1-T4=10.66% | T5-T6=23.35% | T7=65.99%
+  B6_ROLLOUT|force (n=579, NORMAL) : score=75.48% | T1-T4=6.09% | T5-T6=25.57% | T7=68.34%
+  B6_ROLLOUT|naturel (n=197, NORMAL) : score=76.12% | T1-T4=6.60% | T5-T6=28.43% | T7=64.97%
+Machine : PyPy 3.11.17, 4 cœurs, 2557 s, code 0
