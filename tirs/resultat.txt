@@ -1,0 +1,7 @@
+Tir : labo.py marche2-candidat --volet p3-cooperation --profils B6_ROLLOUT --graine 20261229
+Marche 2 [p3-cooperation] : 2511 partie(s) en 1814.54 s | dnr=0 | holdout_violations=0
+  P3 : refs=591, mixtes=1920
+  ablation_1b1:B6_ROLLOUT (n=960) : delta_ratio=-0.0259
+  convention_vs_muet:B6_ROLLOUT (n=197) : delta_ratio=+0.1045
+  heros_1expert:B6_ROLLOUT (n=960) : delta_ratio=-0.1351
+Machine : PyPy 3.11.17, 4 cœurs, 1815 s, code 0
