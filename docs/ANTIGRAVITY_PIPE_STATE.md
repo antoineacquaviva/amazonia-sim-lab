@@ -26,9 +26,18 @@
 
 ## MISSION_2
 
-- **Statut :** `A_FAIRE`
-- **Commits créés :** *aucun*
-- **Résumé des preuves :** *à compléter*
+- **Statut :** `VERT`
+- **Périmètre :** Châssis des 3 Porteurs (`v1_0_candidat`, Dossiers 1–3 & Volet 0), 9 cartes centrales « Fin alternative » (`4A.2D` S-Qualitatif, `3J–6J -> ★`) & Journal factuel brut (`fact-journal-v1`).
+- **Commits créés :**
+  - Commit 1 (Lot 2.A) : `d3c3a53` (`feat(candidat): châssis 4 étapes, Volet 0, 6 Fiches-Paravents et Tenir coûte que coûte`)
+  - Commit 2 (Lot 2.B) : *ce commit (`HEAD` — `feat(candidat): 9 cartes Fin alternative S-Qualitatif et journal factuel brut`)*
+- **Résumé des preuves :**
+  - `uv run python scripts/temoins.py` (sans `--update`) : `653 parties identiques à la référence : OK` (`591` moteur + `62` bots).
+  - `uv run ruff check .` : `All checks passed!`.
+  - `uv run pyright` : `0 errors, 0 warnings, 0 informations`.
+  - `uv run pytest` : `499/499` tests verts sur `51/51` fichiers de test (`0` échec, `0` ignoré), exécutés en 10 lots disjoints sous le plafond VM de 600 s (`test_fin_alternative_journal` + `test_candidat_chassis` 19, `test_famille3_bots` solo 16, A1 `test_pre_tir` 9, A2 `test_lot2_labo` 21, B1a 111, B1b 55, B2a 62, B2b 75, C1 85, C2 46 ; total = `499`).
+  - `verify_lot.py` portes `[1/7]..[3/7]` (`verify_zero_paid_llm_api`, `verify_sealed_etape4_docs`, `verify_v1_catalog_and_docs`) + encodage UTF-8 sans BOM / LF sur les 7 nouveaux fichiers : OK.
+  - `git diff --exit-code archive/v1.0-rc -- docs/sources_v9/` : vide (code 0).
 
 ## MISSION_3
 
@@ -57,6 +66,11 @@
 | 2026-12-28 | Dispatch direct `DecisionRequest` dans `bots/famille3.py` | Ajout de `_Politique.choix_req(sim, req)` appelé directement sur la boucle `advance_until_decision` / `current_decision_request` / `apply_decision` sans allouer `PlayerObservation` dans les déroulements rapides. | `bots/famille3.py`, `tests/test_famille3_bots.py` | Maintient `decisions_non_retrouvees == 0`, le cloisonnement AST et le budget temps 4J (`< 4.5s`). |
 | 2026-12-28 | Documentation de `bga_assaut_invalid_pauses_total` | Ajout de la ligne `bga_assaut_invalid_pauses_total` dans `docs/LECTURE_DES_RESULTATS.md` détectée par `tests/test_lecture.py`. | `docs/LECTURE_DES_RESULTATS.md` | Satisfait l'invariant « toute rubrique émise par la campagne est expliquée ». |
 | 2026-12-28 | Exécution fractionnée des 49 fichiers `pytest` | Validation exhaustive de `480/480` tests sur `49/49` fichiers en 12 lots disjoints (max 2 concurrents) + exécution directe des portes `[1/7]..[5/7]` et `[7/7] run_fuzzer(300)` de `verify_lot.py` sans modifier `verify_lot.py` ni `pyproject.toml`. | *procédure de validation* | La suite complète séquentielle sous CPython (incluant `test_pre_tir.py` ~9 min) dépasse le plafond de 600 s par commande de la VM. |
+| 2026-12-28 | Isolation du châssis candidat (`v1_0_candidat`) | Routage explicite de `init_turn_cursor`, `advance_until_decision` et `apply_decision` vers `engine/candidat.py` lorsque `ruleset_profile == "v1_0_candidat"` ; zéro drapeau mort hérité ; dotation Reptiles portée à 3 Pièges (1 posé + 2 en réserve) sous candidat uniquement. | `engine/candidat.py`, `engine/core.py`, `engine/state.py`, `engine/catalog.py`, `engine/regles.py` | Sépare proprement le nouveau châssis 4 étapes du jeu gelé `v1.0-rc` tout en gardant les 653 témoins strictement inchangés. |
+| 2026-12-28 | Harmonisation des tuples d'action & garde `HeuristicAgent.choose_option` | Alignement sur les formats canoniques `("ENRACINER", tid, "TUILE", 0, 0)`, `("TENDRE_PIEGE", sr_s, sr_p, (fr_s, fr_p), dr_s, dr_p)` et `("PARCELLE", r_s, p.rang)` ; ajout du garde `obs.config.ruleset_profile != RULESET_PROFILE_CANDIDAT` et du support de `CAND_PLACEMENT_NID` dans `bots/agents.py`. | `engine/candidat.py`, `bots/agents.py`, `tests/test_candidat_chassis.py` | Garantit la compatibilité chirale/rotationnelle avec le tie-breaking existant des bots sans aucun effet sur `v1_0_rc`. |
+| 2026-12-28 | Registre d'effets par étiquette & auto-résolution | Ajout de `register_effect_applier`, `group_consecutive_protector_effects` et `_handle_effect_request` (auto-résolution à 0 arrêt lorsqu'une demande obligatoire `CONCERTATION_OPTION` n'a qu'1 seule cible légale) sur les étiquettes `ECOUTE`, `OUVERTURE`, `ASSAUT`, `CLOTURE`, `DECOMPTE`. | `engine/candidat.py`, `engine/__init__.py` | Prépare le branchement propre des 30 Grandes Cartes en Mission 3 avec ordre strict `01 -> 30` et regroupement par Protecteur. |
+| 2026-12-29 | 9 cartes « Fin alternative » (`4A.2D`) & garde Tour 7 | Contrat déclaratif `contracts/fin_alternative_v1.json` + module `engine/fin_alternative.py` ; réutilisation de `OUTCOME_TRIOMPHE_EVEIL` / `OUTCOME_TRIOMPHE_SOMMEIL` ; RNG indépendant `derived_seed` (SHA-256 + SplitMix64) ; ajout du garde `not all(state.col_sombre)` sur le clonage de prolongation Tour 7. | `contracts/fin_alternative_v1.json`, `engine/fin_alternative.py`, `engine/candidat.py`, `engine/__init__.py` | Compatibilité avec les consommateurs existants, indépendance stricte vis-à-vis du sac/dés, et prévention d'un Tour 8 si la centrale s'active en fin de Tour 7. |
+| 2026-12-29 | Journal factuel brut neutre (`fact-journal-v1`) | Création de `engine/fact_journal.py` et `docs/SCHEMA_JOURNAL_BRUT_V1.md` (export JSON/JSONL, 4 porteurs, 4 catégories de geste, aucun barème `3/5/7`) ; désactivé pendant `_fast_sim` et remis à `None` dans `clone()` / `clone_fast()`. | `engine/fact_journal.py`, `engine/state.py`, `engine/candidat.py`, `docs/SCHEMA_JOURNAL_BRUT_V1.md` | Fournit aux lecteurs post-simulation une trace brute neutre sans ralentir ni polluer la recherche rapide ou la branche de prolongation Tour 7. |
 
 ## INCIDENTS_OU_RELIQUATS
 

@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0",
+  "regle": "4A.2D S-Qualitatif",
+  "note": "Valeurs provisoires de piste 3J/4J/5J/6J avant étalonnage Marche 1, surchargeables via GameConfig.central_track_overrides.",
+  "cartes": [
+    {
+      "card_id": "#01",
+      "jumelle_id": "#01",
+      "famille": "EVEIL",
+      "nom": "Éveil — Sur place",
+      "motif_qualitatif": "TACTIQUE_SUR_PLACE",
+      "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases si la Tactique de la case est Sur place.",
+      "piste_initiale": [7, 7, 7, 8]
+    },
+    {
+      "card_id": "#03",
+      "jumelle_id": "#03",
+      "famille": "EVEIL",
+      "nom": "Éveil — Profondeur (rangs 4 et Cœur)",
+      "motif_qualitatif": "PARCELLE_RANG_4_OU_5",
+      "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases si le Combat a lieu sur la parcelle de rang 4 ou 5 (Cœur).",
+      "piste_initiale": [8, 8, 8, 9]
+    },
+    {
+      "card_id": "#05",
+      "jumelle_id": "#05",
+      "famille": "EVEIL",
+      "nom": "Éveil — Au loin",
+      "motif_qualitatif": "TACTIQUE_AU_LOIN",
+      "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases si la Tactique de la case est Au loin.",
+      "piste_initiale": [6, 7, 9, 9]
+    },
+    {
+      "card_id": "#13",
+      "jumelle_id": "#13",
+      "famille": "EVEIL",
+      "nom": "Éveil — Abatteuse",
+      "motif_qualitatif": "CONTRE_ABATTEUSE",
+      "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases contre une Abatteuse.",
+      "piste_initiale": [8, 8, 9, 10]
+    },
+    {
+      "card_id": "#14",
+      "jumelle_id": "#14",
+      "famille": "EVEIL",
+      "nom": "Éveil — Bulldozer",
+      "motif_qualitatif": "CONTRE_BULLDOZER",
+      "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases contre un Bulldozer.",
+      "piste_initiale": [5, 7, 8, 10]
+    },
+    {
+      "card_id": "#15",
+      "jumelle_id": "#15",
+      "famille": "EVEIL",
+      "nom": "Éveil — Devant",
+      "motif_qualitatif": "TACTIQUE_DEVANT",
+      "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases si la Tactique de la case est Devant.",
+      "piste_initiale": [6, 7, 8, 10]
+    },
+    {
+      "card_id": "#19",
+      "jumelle_id": "#19",
+      "famille": "SOMMEIL",
+      "nom": "Sommeil — Jeton seul sur sa case",
+      "motif_qualitatif": "SEUL_SUR_SA_CASE",
+      "description": "Chaque jeton Machine Oublié vaut 1 case, ou 2 cases s'il était seul sur sa case au moment où il a été Oublié.",
+      "piste_initiale": [9, 10, 11, 13]
+    },
+    {
+      "card_id": "#20",
+      "jumelle_id": "#20",
+      "famille": "SOMMEIL",
+      "nom": "Sommeil — Bulldozer",
+      "motif_qualitatif": "JETON_BULLDOZER",
+      "description": "Chaque jeton Machine Oublié vaut 1 case, ou 2 cases si c'est un Bulldozer.",
+      "piste_initiale": [5, 8, 9, 11]
+    },
+    {
+      "card_id": "#29",
+      "jumelle_id": "#29",
+      "famille": "SOMMEIL",
+      "nom": "Sommeil — Abatteuse",
+      "motif_qualitatif": "JETON_ABATTEUSE",
+      "description": "Chaque jeton Machine Oublié vaut 1 case, ou 2 cases si c'est une Abatteuse.",
+      "piste_initiale": [7, 7, 9, 10]
+    }
+  ]
+}

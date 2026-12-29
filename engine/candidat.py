@@ -25,6 +25,12 @@ from engine.catalog import (
     FAMILLE_NID,
     FAMILLE_REVE,
 )
+from engine.fin_alternative import (
+    check_central_stop,
+    init_central_track,
+    record_central_oubli,
+    record_central_parade,
+)
 from engine.regles import (
     compute_advance_dest,
     compute_combat_values,
@@ -269,25 +275,13 @@ def _install_baseline_effects() -> None:
 _install_baseline_effects()
 
 
-# --- Helpers d'accès aux modules Lot 2.B (fin_alternative) ---
-
-
-def _get_fin_alt_mod() -> Any | None:
-    import importlib
-
-    try:
-        return importlib.import_module("engine.fin_alternative")
-    except ModuleNotFoundError:
-        return None
+# --- Helpers d'accès aux cartes « Fin alternative » (4A.2D) ---
 
 
 def _init_central_track_if_available(state: GameState, scenario_seed: int) -> None:
     if state.tour != 1 or state.central_track is not None:
         return
-    mod = _get_fin_alt_mod()
-    if mod is None:
-        return
-    state.central_track = mod.init_central_track(state.config, scenario_seed)
+    state.central_track = init_central_track(state.config, scenario_seed)
     if state.central_track is not None:
         _j_op(
             state,
@@ -305,10 +299,7 @@ def _central_record_parade(
     ct = state.central_track
     if ct is None or state.candidat_suppress_central_stop:
         return
-    mod = _get_fin_alt_mod()
-    if mod is None:
-        return
-    delta = mod.record_central_parade(
+    delta = record_central_parade(
         state, tactic_name=tactic_name, parcel_rang=parcel_rang, mtype=mtype
     )
     if delta > 0:
@@ -328,10 +319,7 @@ def _central_record_oubli(
     ct = state.central_track
     if ct is None or state.candidat_suppress_central_stop:
         return
-    mod = _get_fin_alt_mod()
-    if mod is None:
-        return
-    delta = mod.record_central_oubli(
+    delta = record_central_oubli(
         state, mtype=mtype, was_alone_on_col=was_alone_on_col
     )
     if delta > 0:
@@ -348,10 +336,7 @@ def _central_record_oubli(
 def _central_check_stop(state: GameState) -> tuple[bool, str, str]:
     if state.candidat_suppress_central_stop or state.central_track is None:
         return (False, "", "")
-    mod = _get_fin_alt_mod()
-    if mod is None:
-        return (False, "", "")
-    return mod.check_central_stop(state)
+    return check_central_stop(state)
 
 
 # --- Helpers de secteurs, tuiles et collisions (1.4A) ---

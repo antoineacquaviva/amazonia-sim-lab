@@ -1419,17 +1419,13 @@ class GameState:
     def _init_fact_journal_if_enabled(self) -> None:
         if self._fast_sim:
             return
-        import importlib
+        from engine.fact_journal import FactJournal
 
-        try:
-            mod = importlib.import_module("engine.fact_journal")
-            self.fact_journal = mod.FactJournal(
-                ruleset_profile=self.config.ruleset_profile,
-                peuples=self.config.peuples,
-                difficulty=self.config.difficulty,
-            )
-        except ModuleNotFoundError:
-            self.fact_journal = None
+        self.fact_journal = FactJournal(
+            ruleset_profile=self.config.ruleset_profile,
+            peuples=self.config.peuples,
+            difficulty=self.config.difficulty,
+        )
 
     def inc_clause(self, key: str, delta: int = 1) -> None:
         if not self._fast_sim and self.config.track_clauses:
