@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4011 mesures, 192 calculs. 6 à jour, 0 à rejouer, 4005 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
+4026 mesures, 193 calculs. 6 à jour, 0 à rejouer, 4020 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -123,6 +123,28 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 P2 (B3_ATTENTIF) : impact moyen en arbres | B3_ATTENTIF | 2.62 arbres, descriptif | 36 rejeux |
 | Marche 2 P2 (B4_EXPERT) : impact moyen en arbres | B4_EXPERT | 2.56 arbres, descriptif | 36 rejeux |
 | Marche 2 P2 (B6_ROLLOUT) : impact moyen en arbres | B6_ROLLOUT | 3.19 arbres, descriptif | 36 rejeux |
+
+## tir-m2-p1-b6-b
+
+29 déc. 2026 · historique · commit `21a9fba` · `labo.py marche2-candidat --volet p1-ablation --profils B6_ROLLOUT --tuiles 16-30 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 P1 #16 : V = active - muette connue | B6_ROLLOUT | +0.92 arbres, sans marge | 64 trios |
+| Marche 2 P1 #17 : V = active - muette connue | B6_ROLLOUT | +2.17 arbres, sans marge | 64 trios |
+| Marche 2 P1 #18 : V = active - muette connue | B6_ROLLOUT | -0.91 arbres, sans marge | 64 trios |
+| Marche 2 P1 #19 : V = active - muette connue | B6_ROLLOUT | +2.28 arbres, sans marge | 64 trios |
+| Marche 2 P1 #20 : V = active - muette connue | B6_ROLLOUT | +0.27 arbres, sans marge | 64 trios |
+| Marche 2 P1 #21 : V = active - muette connue | B6_ROLLOUT | -1.34 arbres, sans marge | 64 trios |
+| Marche 2 P1 #22 : V = active - muette connue | B6_ROLLOUT | -0.55 arbres, sans marge | 64 trios |
+| Marche 2 P1 #23 : V = active - muette connue | B6_ROLLOUT | +1.44 arbres, sans marge | 64 trios |
+| Marche 2 P1 #24 : V = active - muette connue | B6_ROLLOUT | +3.06 arbres, sans marge | 64 trios |
+| Marche 2 P1 #25 : V = active - muette connue | B6_ROLLOUT | -0.25 arbres, sans marge | 64 trios |
+| Marche 2 P1 #26 : V = active - muette connue | B6_ROLLOUT | +0.05 arbres, sans marge | 64 trios |
+| Marche 2 P1 #27 : V = active - muette connue | B6_ROLLOUT | +0.00 arbres, sans marge | 64 trios |
+| Marche 2 P1 #28 : V = active - muette connue | B6_ROLLOUT | -0.67 arbres, sans marge | 64 trios |
+| Marche 2 P1 #29 : V = active - muette connue | B6_ROLLOUT | -0.75 arbres, sans marge | 64 trios |
+| Marche 2 P1 #30 : V = active - muette connue | B6_ROLLOUT | +0.48 arbres, sans marge | 64 trios |
 
 ## tir-m2-p1-b6-a
 
