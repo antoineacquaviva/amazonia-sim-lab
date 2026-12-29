@@ -1,0 +1,13 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--plans",
+    "naturel,force",
+    "--profils",
+    "B6_ROLLOUT,B6_ROLLOUT_X2",
+    "--graine",
+    "20261229"
+  ]
+}
