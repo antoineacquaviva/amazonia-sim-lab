@@ -334,7 +334,7 @@ def test_cursor_mid_step4b_assaut_interrupt_clone_and_profile_guard() -> None:
         req = advance_until_decision(st, sc, assaut_hook=synth_hook)
         if req is None:
             break
-        if req.kind == "ASSAUT_CHOICE":
+        if req.kind == "ASSAUT_CHOICE" and req.context.startswith("SYNTH_ASSAUT:"):
             req_hit = req
             break
         ch = dispatch_agent_decision(st, req, ag)
@@ -343,7 +343,7 @@ def test_cursor_mid_step4b_assaut_interrupt_clone_and_profile_guard() -> None:
     assert req_hit is not None
     assert req_hit.etape == "4B_ASSAUT"
     assert req_hit.seat in range(cfg_cand.n_players)
-    assert st.metrics.bga_assaut_pauses == 1
+    assert st.metrics.bga_assaut_pauses >= 1
     assert_assaut_pauses_valid(st)
 
     # Clonage au milieu de STEP4B et reprise identique

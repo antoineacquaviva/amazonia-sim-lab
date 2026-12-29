@@ -106,6 +106,8 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "insectes_depart_2": "Volet 3B dotation initiale Insectes 2 pions posés et 3 en réserve",
     "oiseaux_prechoix_vague2": "Dossier 4 Volet 4A pré-choix direct du dé des Oiseaux dès la 2e vague simultanée",
     "ruleset_profile": "profil de règles v1_0_rc ou v1_0_candidat",
+    "central_card_override": "carte centrale Fin alternative forcée (AUTO, NONE ou identifiant #01..#29)",
+    "central_track_overrides": "longueurs de pistes centrales surchargées par carte et taille de table 3J..6J",
 }
 
 

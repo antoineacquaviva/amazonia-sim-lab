@@ -83,6 +83,10 @@ class CombatEvaluation:
     bonus_coeur: int
     bonus_def_insecte: int
 
+    @property
+    def force(self) -> int:
+        return self.seuil
+
 
 def compute_combat_values(
     chiffre_grave: int,

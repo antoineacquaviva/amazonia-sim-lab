@@ -55,6 +55,7 @@ from engine.rng import (
     BotRng,
 )
 from engine.state import (
+    RULESET_PROFILE_CANDIDAT,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
@@ -2990,11 +2991,13 @@ class HeuristicParameterizedAgent:
         k_glide_opt = tile_glides_per_defender(obs.config, tile_id)
         if (
             obs.paravents_ouverts
+            and obs.config.ruleset_profile != RULESET_PROFILE_CANDIDAT
             and self.horizon >= 1
             and len(options) <= 24
             and context
             not in (
                 "STEP3_NID_PARCEL",
+                "CAND_PLACEMENT_NID",
                 "STEP3_SIFFLEUR_COL",
                 "STEP4A3_INSECTE_1",
                 "STEP4A3_INSECTE_2",
@@ -3057,7 +3060,7 @@ class HeuristicParameterizedAgent:
             raise ValueError(f"Aucune option légale pour {context}")
         non_pass = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
         pool = non_pass if non_pass else list(options)
-        if context == "STEP3_NID_PARCEL":
+        if context in ("STEP3_NID_PARCEL", "CAND_PLACEMENT_NID"):
             return max(
                 pool,
                 key=lambda o: (

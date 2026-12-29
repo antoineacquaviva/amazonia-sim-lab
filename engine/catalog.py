@@ -42,6 +42,10 @@ class TileDef:
     def is_voluntary_gardien(self) -> bool:
         return self.famille == FAMILLE_GARDIEN and self.mode == MODE_VOLONTAIRE
 
+    @property
+    def protecteur(self) -> str:
+        return self.gouverneur
+
 
 @dataclass(frozen=True, slots=True)
 class FrontierDef:

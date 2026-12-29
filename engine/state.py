@@ -221,6 +221,9 @@ class GameConfig:
     oiseaux_prechoix_vague2: bool = True
     # Profil de règles explicite (v1_0_rc par défaut sur la Mission 1)
     ruleset_profile: RulesetProfile = RULESET_PROFILE_RC
+    # Paramètres des cartes centrales « Fin alternative » (v1_0_candidat)
+    central_card_override: str | None = "AUTO"
+    central_track_overrides: tuple[tuple[str, tuple[int, int, int, int]], ...] = ()
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -390,15 +393,62 @@ class GameConfig:
         )
         inf_ids = tuple(infiltre_piece(p).piece_id for p in norm)
         exp_duel = 1 if PEUPLE_MAMMIFERES in norm else 0
-        exp_piege = 2 if PEUPLE_REPTILES in norm else 0
+        exp_piege = (
+            (3 if self.ruleset_profile == RULESET_PROFILE_CANDIDAT else 2)
+            if PEUPLE_REPTILES in norm
+            else 0
+        )
         exp_tamb = 1 if PEUPLE_HUMAINS in norm else 0
         exp_ann = 3 if PEUPLE_ENTITES in norm else 0
         exp_ins = 5 if PEUPLE_INSECTES in norm else 0
         pal_per_ray = sum(grav)
 
+        # Normalisation & validation des options de cartes centrales « Fin alternative »
+        valid_central = frozenset(
+            ("#01", "#03", "#05", "#13", "#14", "#15", "#19", "#20", "#29")
+        )
+        cc_raw = self.central_card_override
+        if cc_raw is None or (isinstance(cc_raw, str) and cc_raw.upper() == "NONE"):
+            cc_norm: str | None = None
+        elif isinstance(cc_raw, str) and cc_raw.upper() == "AUTO":
+            cc_norm = "AUTO"
+        elif isinstance(cc_raw, str) and cc_raw in valid_central:
+            if (
+                self.ruleset_profile == RULESET_PROFILE_CANDIDAT
+                and cc_raw not in act_tiles_set
+            ):
+                raise ValueError(
+                    f"Carte centrale {cc_raw!r} non éligible sur la table {norm}"
+                )
+            cc_norm = cc_raw
+        else:
+            raise ValueError(
+                f"central_card_override invalide : {cc_raw!r} "
+                f"(attendu AUTO, NONE/None ou {sorted(valid_central)})"
+            )
+        cto_raw = self.central_track_overrides
+        if isinstance(cto_raw, dict):
+            cto_items = list(cto_raw.items())
+        else:
+            cto_items = list(cto_raw)
+        cto_norm_list: list[tuple[str, tuple[int, int, int, int]]] = []
+        for k, vals in cto_items:
+            cid = str(k)
+            if cid not in valid_central:
+                raise ValueError(f"Carte centrale inconnue dans central_track_overrides : {cid!r}")
+            vtup = tuple(int(x) for x in vals)
+            if len(vtup) != 4 or any(x < 1 for x in vtup):
+                raise ValueError(
+                    f"Piste centrale invalide pour {cid} : {vals!r} (attendu 4 entiers >= 1)"
+                )
+            cto_norm_list.append((cid, (vtup[0], vtup[1], vtup[2], vtup[3])))
+        cto_norm = tuple(sorted(cto_norm_list))
+
         object.__setattr__(self, "peuples", norm)
         object.__setattr__(self, "chiffres_graves", grav)
         object.__setattr__(self, "neutralized_tiles", neut)
+        object.__setattr__(self, "central_card_override", cc_norm)
+        object.__setattr__(self, "central_track_overrides", cto_norm)
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
@@ -497,6 +547,18 @@ class GameConfig:
 
     def own_frontier_tiles(self, seat: int) -> tuple[str, ...]:
         return self._own_frontier_tiles[seat]
+
+    def lien_tiles(self, seat: int) -> tuple[str, ...]:
+        return self._own_frontier_tiles[seat]
+
+    def tile_lien_seats(self, tile_id: str) -> tuple[int, int]:
+        return self.tile_frontier_seats(tile_id)
+
+    def protecteur_seat(self, tile_id: str) -> int:
+        return self.tile_frontier_seats(tile_id)[0]
+
+    def voisin_seat(self, tile_id: str) -> int:
+        return self.tile_frontier_seats(tile_id)[1]
 
 
 @dataclass(slots=True)
@@ -926,6 +988,17 @@ class TurnCursor:
     assaut_machine_idx: int = 0
     assaut_pending_handled: bool = False
     assaut_pending_choice: Any = None
+    # Châssis candidat v1_0_candidat
+    cand_effect_queue: tuple[str, ...] = ()
+    cand_effect_idx: int = 0
+    cand_build_queue: tuple[str, ...] = ()
+    cand_build_idx: int = 0
+    cand_acc_seats: tuple[int, ...] = ()
+    cand_acc_idx: int = 0
+    cand_acc_subs: tuple[tuple[int, Any], ...] = ()
+    cand_last_acc_seats: tuple[int, ...] = ()
+    cand_last_acc_idx: int = 0
+    cand_stop_outcome: str = ""
 
     def clone(self) -> TurnCursor:
         return TurnCursor(
@@ -968,6 +1041,16 @@ class TurnCursor:
             self.assaut_machine_idx,
             self.assaut_pending_handled,
             self.assaut_pending_choice,
+            self.cand_effect_queue,
+            self.cand_effect_idx,
+            self.cand_build_queue,
+            self.cand_build_idx,
+            self.cand_acc_seats,
+            self.cand_acc_idx,
+            self.cand_acc_subs,
+            self.cand_last_acc_seats,
+            self.cand_last_acc_idx,
+            self.cand_stop_outcome,
         )
 
     def as_key(self) -> tuple[Any, ...]:
@@ -1011,6 +1094,16 @@ class TurnCursor:
             self.assaut_machine_idx,
             self.assaut_pending_handled,
             self.assaut_pending_choice,
+            self.cand_effect_queue,
+            self.cand_effect_idx,
+            self.cand_build_queue,
+            self.cand_build_idx,
+            self.cand_acc_seats,
+            self.cand_acc_idx,
+            self.cand_acc_subs,
+            self.cand_last_acc_seats,
+            self.cand_last_acc_idx,
+            self.cand_stop_outcome,
         )
 
 
@@ -1069,6 +1162,7 @@ class RayonObs:
     dernier_rempart: int | None
     total_arbres: int
     total_souches: int
+    couches: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1144,6 +1238,14 @@ class PlayerObservation:
     own_extra_wave1_pawn: bool = False
     wave2_locked_seats: tuple[int, ...] = ()
     wave2_rights: tuple[bool, ...] = ()
+    couches_par_secteur: tuple[int, ...] = ()
+    central_card_id: str | None = None
+    central_remaining: int | None = None
+    central_initial_steps: int | None = None
+
+    @property
+    def secteurs(self) -> tuple[RayonObs, ...]:
+        return self.rayons
 
     def tile(self, tile_id: str) -> TileObs:
         for t in self.tiles:
@@ -1181,7 +1283,13 @@ def config_de_simulation(cfg: GameConfig) -> GameConfig:
 class GameState:
     """État mutable complet du moteur v1.0-rc1 S1."""
 
-    def __init__(self, config: GameConfig, *, _empty: bool = False) -> None:
+    def __init__(
+        self,
+        config: GameConfig,
+        *,
+        _empty: bool = False,
+        record_journal: bool = False,
+    ) -> None:
         self.config = config
         # La Clairière aux Racines : la Veillée était-elle formée au Bilan de ce tour ? C'est ce
         # verdict, et non l'état du plateau au Ménage, qui range les Mini-Tuiles occupées.
@@ -1252,7 +1360,7 @@ class GameState:
         self.patron_ray: int | None = None
         self.duel_en_reserve: bool = PEUPLE_MAMMIFERES in config.peuples
         self.tambour_en_reserve: bool = PEUPLE_HUMAINS in config.peuples
-        self.reserve_pieges: int = 2 if PEUPLE_REPTILES in config.peuples else 0
+        self.reserve_pieges: int = config._expected_piege
         self.reserve_anneaux: int = 3 if PEUPLE_ENTITES in config.peuples else 0
         self.reserve_insectes: int = 5 if PEUPLE_INSECTES in config.peuples else 0
 
@@ -1289,9 +1397,39 @@ class GameState:
         self.clause_counters_at_triomphe: dict[str, int] | None = None
         self.concertation_cursor: ConcertationCursor | None = None
         self.turn_cursor: TurnCursor | None = None
+        # État spécifique au châssis candidat v1_0_candidat
+        self.couches: list[int] = [0] * n
+        self.central_track: Any = None
+        self.fact_journal: Any = None
+        self.candidat_machine_flags: dict[tuple[int, str], set[str]] = {}
+        self.candidat_parcel_bonus: dict[tuple[int, int], int] = {}
+        self.candidat_coupes_rases: int = 0
+        self.candidat_suppress_central_stop: bool = False
+        self.candidat_pending_projection: GameState | None = None
+        self.projected_t7_result: GameResult | None = None
+        self.projected_t7_metrics: GameMetrics | None = None
+        self.projected_t7_ray_trees: tuple[int, ...] | None = None
+        self.projected_t7_ray_razed: tuple[bool, ...] | None = None
+        if record_journal and config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            self._init_fact_journal_if_enabled()
         self.clause_counters: dict[str, int] = {k: 0 for k in CLAUSE_KEYS}
         self.public_history: list[str] = []
         self.log: list[str] = []
+
+    def _init_fact_journal_if_enabled(self) -> None:
+        if self._fast_sim:
+            return
+        import importlib
+
+        try:
+            mod = importlib.import_module("engine.fact_journal")
+            self.fact_journal = mod.FactJournal(
+                ruleset_profile=self.config.ruleset_profile,
+                peuples=self.config.peuples,
+                difficulty=self.config.difficulty,
+            )
+        except ModuleNotFoundError:
+            self.fact_journal = None
 
     def inc_clause(self, key: str, delta: int = 1) -> None:
         if not self._fast_sim and self.config.track_clauses:
@@ -1596,6 +1734,7 @@ class GameState:
                     dernier_rempart=dr,
                     total_arbres=tot_a,
                     total_souches=tot_s,
+                    couches=self.couches[r.seat],
                 )
             )
         rayons_tup = tuple(rayons_list)
@@ -1752,6 +1891,22 @@ class GameState:
                     ts.lent_mini_to_seat == observer_seat and ts.lent_mini_in_hand
                     for ts in tiles_dict.values()
                 ),
+                couches_par_secteur=tuple(self.couches),
+                central_card_id=(
+                    self.central_track.card_id
+                    if self.central_track is not None
+                    else None
+                ),
+                central_remaining=(
+                    self.central_track.remaining
+                    if self.central_track is not None
+                    else None
+                ),
+                central_initial_steps=(
+                    self.central_track.initial_steps
+                    if self.central_track is not None
+                    else None
+                ),
             )
         return out
 
@@ -1793,6 +1948,26 @@ class GameState:
         st.ray_razed_at_triomphe = self.ray_razed_at_triomphe
         st.concertation_cursor = self.concertation_cursor
         st.turn_cursor = None if self.turn_cursor is None else self.turn_cursor.clone()
+        st.couches = list(self.couches)
+        st.central_track = (
+            None if self.central_track is None else self.central_track.clone()
+        )
+        st.fact_journal = None
+        st.candidat_machine_flags = {
+            k: set(v) for k, v in self.candidat_machine_flags.items()
+        }
+        st.candidat_parcel_bonus = dict(self.candidat_parcel_bonus)
+        st.candidat_coupes_rases = self.candidat_coupes_rases
+        st.candidat_suppress_central_stop = self.candidat_suppress_central_stop
+        st.candidat_pending_projection = None
+        st.projected_t7_result = self.projected_t7_result
+        st.projected_t7_metrics = (
+            self.projected_t7_metrics.clone()
+            if (not self._fast_sim and self.projected_t7_metrics is not None)
+            else None
+        )
+        st.projected_t7_ray_trees = self.projected_t7_ray_trees
+        st.projected_t7_ray_razed = self.projected_t7_ray_razed
         if self._fast_sim:
             st.metrics = _INERT_METRICS
             st.metrics_at_triomphe = None
@@ -1852,6 +2027,22 @@ class GameState:
         st.ray_razed_at_triomphe = self.ray_razed_at_triomphe
         st.concertation_cursor = self.concertation_cursor
         st.turn_cursor = None if self.turn_cursor is None else self.turn_cursor.clone()
+        st.couches = list(self.couches)
+        st.central_track = (
+            None if self.central_track is None else self.central_track.clone()
+        )
+        st.fact_journal = None
+        st.candidat_machine_flags = {
+            k: set(v) for k, v in self.candidat_machine_flags.items()
+        }
+        st.candidat_parcel_bonus = dict(self.candidat_parcel_bonus)
+        st.candidat_coupes_rases = self.candidat_coupes_rases
+        st.candidat_suppress_central_stop = self.candidat_suppress_central_stop
+        st.candidat_pending_projection = None
+        st.projected_t7_result = self.projected_t7_result
+        st.projected_t7_metrics = None
+        st.projected_t7_ray_trees = self.projected_t7_ray_trees
+        st.projected_t7_ray_razed = self.projected_t7_ray_razed
         st.metrics = _INERT_METRICS
         st.metrics_at_triomphe = None
         st.clause_counters_at_triomphe = None
@@ -1868,6 +2059,22 @@ class GameState:
             self.etape,
             self.concertation_cursor,
             None if self.turn_cursor is None else self.turn_cursor.as_key(),
+            *(
+                (
+                    tuple(self.couches),
+                    None if self.central_track is None else self.central_track.as_key(),
+                    tuple(
+                        sorted(
+                            (k, tuple(sorted(v)))
+                            for k, v in self.candidat_machine_flags.items()
+                            if v
+                        )
+                    ),
+                    tuple(sorted(self.candidat_parcel_bonus.items())),
+                )
+                if self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+                else ()
+            ),
             tuple(self.hands),
             tuple(self.infiltre_in_bag),
             self.patron_ray,
@@ -2044,6 +2251,22 @@ class GameState:
                 )
                 else ()
             ),
+            *(
+                (
+                    tuple(self.couches),
+                    None if self.central_track is None else self.central_track.as_key(),
+                    tuple(
+                        sorted(
+                            (k, tuple(sorted(v)))
+                            for k, v in self.candidat_machine_flags.items()
+                            if v
+                        )
+                    ),
+                    tuple(sorted(self.candidat_parcel_bonus.items())),
+                )
+                if self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+                else ()
+            ),
             tuple(sorted(self.clause_counters.items())),
         )
 
@@ -2197,6 +2420,10 @@ def audit_invariants(state: GameState) -> list[str]:
                 errs.append(
                     f"Machine couchée sur piste {m.peuple}/{m.mtype} col={m.track_col}"
                 )
+            if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT and m.couchee:
+                errs.append(f"Machine couchée interdite sous v1_0_candidat {m.peuple}/{m.mtype}")
+        if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT and r.jetons_percee:
+            errs.append(f"Jeton de Percée interdit sous v1_0_candidat sur {r_peuple}")
         if r.est_rase:
             if not ab.retiree or not bu.retiree:
                 errs.append(f"Machine non retirée sur rayon rasé {r_peuple}")
@@ -2389,8 +2616,20 @@ def audit_invariants(state: GameState) -> list[str]:
                     errs.append(f"Capacité de veille dépassée sur Gardien {tid}")
 
     # 3) Vérifications de conservation des Défenseurs, machines, PATRON, infiltrés et Jaguar/Boto
+    if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+        for tid_c, ts_c in tiles.items():
+            if ts_c.vigil_pawn:
+                errs.append(f"vigil_pawn interdit sous v1_0_candidat sur {tid_c}")
+            if ts_c.lent_mini_to_seat is not None:
+                errs.append(f"Prêt de Mini-Tuile interdit sous v1_0_candidat sur {tid_c}")
     exp_defs = 0 if cfg.no_defenders_mode else 2
     for s in range(n):
+        c_s = state.couches[s]
+        if cfg.ruleset_profile == RULESET_PROFILE_RC and c_s != 0:
+            errs.append(f"Défenseurs couchés interdits sous v1_0_rc siège {s} : {c_s}")
+        if c_s < 0:
+            errs.append(f"Nombre négatif de Défenseurs couchés siège {s} : {c_s}")
+        def_counts[s] += c_s
         expected_s = exp_defs + extra_board_defs[s]
         if def_counts[s] != expected_s:
             errs.append(

@@ -107,6 +107,8 @@ CONFIG_KEYS: tuple[str, ...] = (
     "oiseaux_prechoix_vague2",
     # Profil de règles explicite (v1_0_rc ou v1_0_candidat)
     "ruleset_profile",
+    "central_card_override",
+    "central_track_overrides",
 )
 
 # Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)
@@ -236,6 +238,31 @@ def _coerce(key: str, value: Any, raw: str) -> Any:
                 f"ruleset_profile invalide : {raw!r}. Valeurs : {', '.join(RULESET_PROFILES)}"
             )
         return value
+    if key == "central_card_override":
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError(f"central_card_override invalide : {raw!r}")
+        return value
+    if key == "central_track_overrides":
+        if not isinstance(value, (list, tuple, dict)):
+            raise ValueError(f"central_track_overrides invalide : {raw!r}")
+        if isinstance(value, dict):
+            return tuple(
+                sorted(
+                    (
+                        str(k),
+                        tuple(int(x) for x in v),
+                    )
+                    for k, v in value.items()
+                )
+            )
+        return tuple(
+            sorted(
+                (str(item[0]), tuple(int(x) for x in item[1]))
+                for item in value
+            )
+        )
     if isinstance(default, bool):
         if value is not True and value is not False:
             raise ValueError(f"{key} attend true ou false, pas {raw!r}")
@@ -289,6 +316,7 @@ def parse_overrides(items: Sequence[str]) -> ConfigItems:
                 "parade_couche",
                 "profil_piste",
                 "ruleset_profile",
+                "central_card_override",
             ):
                 raise ValueError(
                     f"Valeur illisible pour {key} : {raw!r} (format JSON attendu, par exemple true ou [1,1,2])"

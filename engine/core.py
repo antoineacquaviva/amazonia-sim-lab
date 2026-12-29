@@ -61,6 +61,7 @@ from engine.rng import (
 )
 from engine.state import (
     OUTCOME_TRIOMPHE_EVEIL,
+    RULESET_PROFILE_CANDIDAT,
     RULESET_PROFILE_RC,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
@@ -2754,6 +2755,22 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
     st.ray_razed_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
     st.turn_cursor = None
+    st.couches = (
+        list(obs.couches_par_secteur)
+        if obs.couches_par_secteur
+        else [0] * len(cfg.peuples)
+    )
+    st.central_track = None
+    st.fact_journal = None
+    st.candidat_machine_flags = {}
+    st.candidat_parcel_bonus = {}
+    st.candidat_coupes_rases = 0
+    st.candidat_suppress_central_stop = False
+    st.candidat_pending_projection = None
+    st.projected_t7_result = None
+    st.projected_t7_metrics = None
+    st.projected_t7_ray_trees = None
+    st.projected_t7_ray_razed = None
     st.metrics = GameMetrics()
     st.metrics_at_triomphe = None
     st.clause_counters_at_triomphe = None
@@ -4620,6 +4637,11 @@ def _infer_turn_cursor_from_concertation(state: GameState) -> TurnCursor:
 
 def init_turn_cursor(state: GameState, stage: str = "TURN_START") -> None:
     """Initialise le curseur clonable de tour sur l'étape demandée."""
+    if state.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+        from engine.candidat import candidat_init_turn_cursor
+
+        candidat_init_turn_cursor(state, stage)
+        return
     if stage == "STEP3_INIT" or stage == "STEP3":
         state.etape = "3_CONSTRUCTIONS"
         state.paravents_ouverts = True
@@ -4789,6 +4811,17 @@ def advance_until_decision(
 ) -> DecisionRequest | None:
     """Avance tous les automatismes jusqu'au prochain choix légal requis ou à la fin de partie."""
     cfg = state.config
+    if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+        from engine.candidat import candidat_advance_until_decision
+
+        return candidat_advance_until_decision(
+            state,
+            scenario,
+            invariant_hook=invariant_hook,
+            stop_at_stage=stop_at_stage,
+            stop_after_turn=stop_after_turn,
+            assaut_hook=assaut_hook,
+        )
     if state.result is not None and not (
         cfg.clairiere
         and state.turn_cursor is not None
@@ -5581,6 +5614,16 @@ def apply_decision(
 ) -> None:
     """Valide et applique exactement une fois la décision active, puis efface `pending_decision`."""
     del scenario
+    if state.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+        from engine.candidat import candidat_apply_decision
+
+        candidat_apply_decision(
+            state,
+            choice,
+            actor_seat=actor_seat,
+            request_id=request_id,
+        )
+        return
     cur = state.turn_cursor
     if cur is None or cur.pending_decision is None:
         raise RuntimeError("Aucune demande de décision active sur state.turn_cursor.")
@@ -5760,7 +5803,7 @@ def dispatch_agent_decision(
         return agent.choose_oiseaux_die(obs, req.piece, (req.dice[0], req.dice[1]))
     if kind == "CONCERTATION_ORDER":
         return agent.choose_order(obs, req.context, req.order_items)
-    if kind == "CONCERTATION_OPTION":
+    if kind == "CONCERTATION_OPTION" or kind == "ASSAUT_CHOICE":
         return agent.choose_option(obs, req.context, req.tile_id, req.options)
     if kind == "CONCERTATION_ACCALMIE":
         return agent.choose_accalmie_action(obs, req.options)
@@ -5801,6 +5844,30 @@ def play_from_cursor(
             assaut_hook=assaut_hook,
         )
         if req is None:
+            if (
+                state.result is not None
+                and state.candidat_pending_projection is not None
+                and scenario is not None
+            ):
+                proj = state.candidat_pending_projection
+                state.candidat_pending_projection = None
+                proj_res = play_from_cursor(
+                    proj,
+                    agent,
+                    scenario,
+                    check_invariants=check_invariants,
+                )
+                if proj_res is not None:
+                    state.projected_t7_result = proj_res
+                    state.projected_t7_metrics = (
+                        proj.metrics.clone() if not proj._fast_sim else None
+                    )
+                    state.projected_t7_ray_trees = tuple(
+                        r.total_arbres() for r in proj.rayons
+                    )
+                    state.projected_t7_ray_razed = tuple(
+                        r.est_rase for r in proj.rayons
+                    )
             return state.result
         choice = dispatch_agent_decision(state, req, agent)
         apply_decision(
