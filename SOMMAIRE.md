@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3941 mesures, 182 calculs. 6 à jour, 0 à rejouer, 3935 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
+3945 mesures, 183 calculs. 6 à jour, 0 à rejouer, 3939 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -49,6 +49,17 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 69.14 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B3_SANS_APPARIEMENT | 72.22 %, descriptif | 579 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_SANS_APPARIEMENT | 70.35 %, descriptif | 197 parties |
+
+## tir-m2-v1a-b4
+
+29 déc. 2026 · historique · commit `03c7036` · `labo.py marche2-candidat --volet v1a-socle --plans naturel,force --profils B4_EXPERT,B4_SANS_APPARIEMENT --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B4_EXPERT | 69.79 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_EXPERT | 70.42 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B4_SANS_APPARIEMENT | 73.50 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_SANS_APPARIEMENT | 72.66 %, descriptif | 197 parties |
 
 ## tir-m2-p1-b3
 
