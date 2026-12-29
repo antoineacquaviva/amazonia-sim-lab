@@ -310,8 +310,17 @@ def suivre_secrets_2_13(tj: TypedJournal) -> dict[str, Any]:
             pioches += 1
         elif act in CAR4_ACTIONS_CASCADE_INTRA_SECTEUR:
             cascades += 1
-        elif col == 0 and op.get("source_kind") == "P3_CARTE":
-            if "col_avant" in det and "col_apres" in det:
+        elif col == 0 and (op.get("porteur") or op.get("source_kind")) == "P3_CARTE":
+            if "col_avant_1" in det or "col_avant_2" in det:
+                for suffix in ("_1", "_2"):
+                    ca = det.get(f"col_avant{suffix}")
+                    cp = det.get(f"col_apres{suffix}")
+                    if ca is not None and cp is not None:
+                        if ca != cp:
+                            ouv_changes += 1
+                        else:
+                            ouv_stables += 1
+            elif "col_avant" in det and "col_apres" in det:
                 if det["col_avant"] != det["col_apres"]:
                     ouv_changes += 1
                 else:
@@ -336,16 +345,18 @@ def suivre_secrets_2_13(tj: TypedJournal) -> dict[str, Any]:
     }
 
 
-def _extract_menu_future(tj: TypedJournal) -> frozenset[tuple[Any, ...]]:
+def _extract_menu_future(
+    tj: TypedJournal, *, start_idx: int = 0
+) -> frozenset[tuple[Any, ...]]:
     return frozenset(
         (
             d.get("tour"),
             d.get("seat"),
-            d.get("context") or d.get("phase"),
-            d.get("source_id"),
+            d.get("moment") or d.get("context") or d.get("etape") or d.get("phase"),
+            d.get("source") or d.get("source_id"),
             d.get("nb_options_legales"),
         )
-        for d in tj.decisions
+        for d in tj.decisions[start_idx:]
     )
 
 
@@ -605,7 +616,9 @@ def lire(
         suites_opt: dict[str, list[tuple[Any, ...]]] = {}
         for ok, seq in rj.branches.items():
             scores_opt[ok] = [int(y) if (y := _score_of(jb)) is not None else 0 for jb in seq]
-            menus_opt[ok] = [_extract_menu_future(jb) for jb in seq]
+            menus_opt[ok] = [
+                _extract_menu_future(jb, start_idx=rj.decision_idx + 1) for jb in seq
+            ]
             suites_opt[ok] = [_extract_suite(jb) for jb in seq]
         rejeux_eval.append(
             {

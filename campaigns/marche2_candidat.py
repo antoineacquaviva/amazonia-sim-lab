@@ -1,0 +1,985 @@
+"""Instrument Marche 2 : campagnes `v1_0_candidat` sous `FactJournal` (Mode Normal + Sonde 1-2 vs 2-3).
+
+Volets supportés :
+- `v1a-socle` : Mode `NORMAL` (`197` naturels et/ou `579` forcés) sur profils choisis.
+- `p1-ablation` : Mode `NORMAL`, sonde à 3 bras (`active`, `muette_connue`, `muette_a_l_insu`)
+  sur les 30 Grandes Cartes (`64` tables chacune).
+- `p2-rejeux` : Mode `NORMAL`, rejeux contrefactuels stratifiés sur `K` avenirs communs +
+  choix témoin `B1_DEBUTANT` sur chaque état cloné.
+- `p3-cooperation` : Mode `NORMAL`, paires avec/sans convention (dont `B6_ROLLOUT` sans
+  convention) et équipes mixtes (`1 B1 + (N-1) Expert`, `1 Expert + (N-1) B1`).
+- `v2-difficile` : Mode `DIFFICILE` (Départ `2-3`), uniquement sur les `197` tables naturelles
+  avec les mêmes graines d'exploration que le Mode `NORMAL`.
+
+100 % bibliothèque standard Python, compatible CPython 3.12+ et PyPy 3.11.
+N'importe jamais `campaigns.registre`, `catalogue`, `lecture`, `controle` ni `mouvements`.
+"""
+
+from __future__ import annotations
+
+import copy
+import gzip
+import hashlib
+import json
+import platform
+import subprocess
+import time
+from collections.abc import Iterator, Sequence
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from bots import AGENT_KINDS, MixedTeamAgent, ObjectiveMode, make_agent
+from campaigns.sonde_candidat import (
+    NID_MODE_TEXTE_ENTIER,
+    SeatAgentConfig,
+    build_candidat_team,
+    compute_first_divergence_tour,
+    enumerate_394_natural_starts,
+    enumerate_1158_forced_starts,
+)
+from campaigns.stats import compute_engine_bots_sha256
+from engine.assises import ALL_197_CIRCLES, CircleSpec
+from engine.catalog import ALL_TILE_IDS, CATALOG_30_TILES, FAMILLE_NID
+from engine.core import (
+    Agent,
+    advance_until_decision,
+    apply_decision,
+    dispatch_agent_decision,
+    play_from_cursor,
+    play_game,
+)
+from engine.fin_alternative import derived_seed
+from engine.rng import GameScenario
+from engine.state import (
+    RULESET_PROFILE_CANDIDAT,
+    GameConfig,
+    GameState,
+)
+
+SCHEMA_MARCHE2: str = "marche2-candidat-v1"
+VOLETS_MARCHE2: tuple[str, ...] = (
+    "v1a-socle",
+    "p1-ablation",
+    "p2-rejeux",
+    "p3-cooperation",
+    "v2-difficile",
+)
+BOT_ALIASES: dict[str, str] = {"B0_ALEATOIRE": "B0_UNIFORME"}
+P2_ETAPES_CIBLES: tuple[str, ...] = ("2_POSE", "3_OUVERTURE_ASSAUT", "4_CLOTURE")
+_SIZES: tuple[int, ...] = (3, 4, 5, 6)
+_CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
+
+
+def resolve_marche2_bot(name: str) -> str:
+    """Normalise un nom de profil (ex. `B0_ALEATOIRE` -> `B0_UNIFORME`) et vérifie sa présence."""
+    raw = str(name).strip()
+    resolved = BOT_ALIASES.get(raw, raw)
+    if resolved not in AGENT_KINDS:
+        raise ValueError(f"Profil bot inconnu : {name!r}")
+    return resolved
+
+
+def is_holdout_seed_m4(scenario_seed: int) -> bool:
+    """Identique à `analysis.lecteurs_v1.seed_holdout.is_holdout_seed` (tiers scellé Marche 4)."""
+    digest = hashlib.sha256(f"holdout_v1:{int(scenario_seed)}".encode()).digest()
+    return (int.from_bytes(digest, "big") % 3) == 0
+
+
+def derive_exploration_seeds(
+    base_seed: int,
+    circle_id: int,
+    slot_tag: str,
+    rep_idx: int = 0,
+) -> tuple[int, int]:
+    """Dérive `(scenario_seed, bot_seed)` déterministes garantis hors réserve Marche 4."""
+    attempt = 0
+    while True:
+        cand = (
+            derived_seed(
+                f"m2_sc:{base_seed}:{circle_id}:{slot_tag}:{rep_idx}:{attempt}",
+                base_seed,
+            )
+            & 0x7FFFFFFFFFFFFFFF
+        )
+        if not is_holdout_seed_m4(cand):
+            sc_seed = int(cand)
+            break
+        attempt += 1
+        if attempt > 1000:
+            raise RuntimeError("Impossible de dériver une graine hors réserve M4.")
+    bot_seed = int(
+        derived_seed(
+            f"m2_bot:{base_seed}:{circle_id}:{slot_tag}:{rep_idx}",
+            base_seed,
+        )
+        & 0x7FFFFFFFFFFFFFFF
+    )
+    return (sc_seed, bot_seed)
+
+
+def count_agent_dnr(ag: Agent) -> int:
+    """Compte les `decisions_non_retrouvees` sur un agent simple ou une équipe mixte."""
+    if isinstance(ag, MixedTeamAgent):
+        seen: set[int] = set()
+        total = 0
+        for member in (
+            *ag._by_seat.values(),
+            *ag._by_peuple.values(),
+            ag._default,
+        ):
+            oid = id(member)
+            if oid not in seen:
+                seen.add(oid)
+                total += int(getattr(member, "decisions_non_retrouvees", 0))
+        return total
+    return int(getattr(ag, "decisions_non_retrouvees", 0))
+
+
+def _parse_tiles_arg(spec: str) -> tuple[str, ...]:
+    s = spec.strip().lower()
+    if not s or s == "toutes":
+        return ALL_TILE_IDS
+    if "-" in s and "," not in s and not s.startswith("#"):
+        a_s, b_s = s.split("-", 1)
+        lo, hi = int(a_s), int(b_s)
+        return tuple(f"#{i:02d}" for i in range(lo, hi + 1) if f"#{i:02d}" in CATALOG_30_TILES)
+    out: list[str] = []
+    for tok in spec.split(","):
+        t = tok.strip()
+        if not t:
+            continue
+        tid = "#" + t.lstrip("#").zfill(2)
+        if tid not in CATALOG_30_TILES:
+            raise ValueError(f"Tuile inconnue : {tok!r}")
+        if tid not in out:
+            out.append(tid)
+    return tuple(out)
+
+
+def _select_circle_ids(limite_cercles: int | None) -> set[int] | None:
+    if limite_cercles is None or limite_cercles <= 0:
+        return None
+    by_size: dict[int, list[int]] = {sz: [] for sz in _SIZES}
+    for c in ALL_197_CIRCLES:
+        by_size[c.n_players].append(c.circle_id)
+    chosen: set[int] = set()
+    rem = int(limite_cercles)
+    idx = 0
+    while rem > 0:
+        added = False
+        for sz in _SIZES:
+            if idx < len(by_size[sz]) and rem > 0:
+                chosen.add(by_size[sz][idx])
+                rem -= 1
+                added = True
+        if not added:
+            break
+        idx += 1
+    return chosen
+
+
+def _play_journal_with_dnr(
+    peuples: tuple[str, ...],
+    difficulty: str,
+    *,
+    kind: str,
+    centrale_id: str | None,
+    scenario_seed: int,
+    bot_seed: int,
+    convention_entraide: bool | None = None,
+    seat_configs: Sequence[SeatAgentConfig] | None = None,
+    neutralized_tiles: frozenset[str] = frozenset(),
+    hidden_neutralized_tiles: frozenset[str] = frozenset(),
+    neutralize_nid_ponte: bool = True,
+    continue_after_triomphe: bool = True,
+) -> tuple[dict[str, Any], int]:
+    if is_holdout_seed_m4(scenario_seed):
+        raise ValueError(f"Graine scellée M4 interdite : {scenario_seed}")
+    ag, agents_par_siege, conventions_par_siege = build_candidat_team(
+        peuples,
+        kind=kind,
+        bot_seed=bot_seed,
+        objective=ObjectiveMode.EQUILIBRE,
+        convention_entraide=convention_entraide,
+        seat_configs=seat_configs,
+    )
+    cfg = GameConfig(
+        peuples=peuples,
+        difficulty=difficulty,
+        neutralized_tiles=neutralized_tiles,
+        hidden_neutralized_tiles=hidden_neutralized_tiles,
+        neutralize_nid_ponte=neutralize_nid_ponte,
+        continue_after_triomphe=continue_after_triomphe,
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=centrale_id,
+    )
+    st = GameState(cfg, record_journal=True)
+    assert st.fact_journal is not None
+    st.fact_journal.configure_team(
+        agents_par_siege=agents_par_siege,
+        conventions_par_siege=conventions_par_siege,
+        bot_seed=bot_seed,
+        scenario_seed=scenario_seed,
+    )
+    play_game(st, GameScenario.generate(scenario_seed), ag, check_invariants=False)
+    dnr = count_agent_dnr(ag)
+    return (st.fact_journal.to_dict(), dnr)
+
+
+class _JsonlGzSink:
+    def __init__(self, fh: Any) -> None:
+        self._fh = fh
+
+    def write(self, obj: dict[str, Any]) -> None:
+        if self._fh is not None:
+            self._fh.write(json.dumps(obj, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+
+@contextmanager
+def _open_jsonl_gz_writer(path: Path | None) -> Iterator[_JsonlGzSink]:
+    if path is None:
+        yield _JsonlGzSink(None)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(path, mode="wt", encoding="utf-8", compresslevel=6, newline="\n") as fh:
+        yield _JsonlGzSink(fh)
+
+
+def _run_pool(worker_fn: Any, tasks: Sequence[tuple[Any, ...]], workers: int) -> list[Any]:
+    if not tasks:
+        return []
+    eff_w = max(1, min(int(workers), len(tasks)))
+    if eff_w == 1:
+        return [worker_fn(t) for t in tasks]
+    chunk = max(1, len(tasks) // (eff_w * 4))
+    with ProcessPoolExecutor(max_workers=eff_w) as pool:
+        return list(pool.map(worker_fn, tasks, chunksize=chunk))
+
+
+# --- Workers picklables top-level ---
+
+
+def _worker_standard_game(task: tuple[Any, ...]) -> dict[str, Any]:
+    (
+        volet,
+        plan_name,
+        profil_label,
+        bot_kind,
+        conv_override,
+        circle_id,
+        peuples,
+        difficulty,
+        centrale_id,
+        weight,
+        sc_seed,
+        bot_seed,
+    ) = task
+    j, dnr = _play_journal_with_dnr(
+        peuples,
+        difficulty,
+        kind=bot_kind,
+        centrale_id=centrale_id,
+        scenario_seed=sc_seed,
+        bot_seed=bot_seed,
+        convention_entraide=conv_override,
+    )
+    return {
+        "volet": volet,
+        "plan": plan_name,
+        "profil": profil_label,
+        "circle_id": int(circle_id),
+        "weight": float(weight),
+        "dnr": dnr,
+        "holdout": is_holdout_seed_m4(sc_seed),
+        "journal": j,
+    }
+
+
+def _worker_p1_active(task: tuple[Any, ...]) -> dict[str, Any]:
+    profil_label, bot_kind, circle_id, peuples, sc_seed, bot_seed = task
+    j, dnr = _play_journal_with_dnr(
+        peuples,
+        "NORMAL",
+        kind=bot_kind,
+        centrale_id="AUTO",
+        scenario_seed=sc_seed,
+        bot_seed=bot_seed,
+    )
+    return {
+        "profil": profil_label,
+        "circle_id": int(circle_id),
+        "dnr": dnr,
+        "holdout": is_holdout_seed_m4(sc_seed),
+        "journal": j,
+    }
+
+
+def _worker_p1_pair_muted(task: tuple[Any, ...]) -> dict[str, Any]:
+    profil_label, bot_kind, tile_id, circle_id, peuples, sc_seed, bot_seed = task
+    nid_mode = NID_MODE_TEXTE_ENTIER
+    neut_ponte = True
+    j_mc, dnr_mc = _play_journal_with_dnr(
+        peuples,
+        "NORMAL",
+        kind=bot_kind,
+        centrale_id="AUTO",
+        scenario_seed=sc_seed,
+        bot_seed=bot_seed,
+        neutralized_tiles=frozenset({tile_id}),
+        neutralize_nid_ponte=neut_ponte,
+    )
+    j_mi, dnr_mi = _play_journal_with_dnr(
+        peuples,
+        "NORMAL",
+        kind=bot_kind,
+        centrale_id="AUTO",
+        scenario_seed=sc_seed,
+        bot_seed=bot_seed,
+        hidden_neutralized_tiles=frozenset({tile_id}),
+        neutralize_nid_ponte=neut_ponte,
+    )
+    return {
+        "profil": profil_label,
+        "tile_id": tile_id,
+        "circle_id": int(circle_id),
+        "nid_mode": nid_mode if CATALOG_30_TILES[tile_id].famille == FAMILLE_NID else "non_applicable",
+        "dnr": dnr_mc + dnr_mi,
+        "holdout": is_holdout_seed_m4(sc_seed),
+        "muette_connue": j_mc,
+        "muette_a_l_insu": j_mi,
+    }
+
+
+def _worker_p2_decision(task: tuple[Any, ...]) -> dict[str, Any]:
+    (
+        profil_label,
+        bot_kind,
+        circle_id,
+        peuples,
+        sc_seed,
+        bot_seed,
+        target_etape,
+        slot_ordinal,
+        future_seeds,
+        max_opts,
+    ) = task
+    cfg = GameConfig(
+        peuples=peuples,
+        difficulty="NORMAL",
+        continue_after_triomphe=True,
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override="AUTO",
+    )
+    st = GameState(cfg, record_journal=True)
+    assert st.fact_journal is not None
+    st.fact_journal.configure_team(
+        agents_par_siege=[bot_kind] * len(peuples),
+        conventions_par_siege=[True] * len(peuples),
+        bot_seed=bot_seed,
+        scenario_seed=sc_seed,
+    )
+    ag = make_agent(bot_kind, bot_seed=bot_seed, objective=ObjectiveMode.EQUILIBRE)
+    b1_ag = make_agent("B1_DEBUTANT", bot_seed=bot_seed, objective=ObjectiveMode.EQUILIBRE)
+    sc = GameScenario.generate(sc_seed)
+
+    picked: tuple[int, Any, GameState, Any] | None = None
+    fallback: tuple[int, Any, GameState, Any] | None = None
+    seen_target = 0
+    seen_any = 0
+
+    while True:
+        req = advance_until_decision(st, sc)
+        if req is None:
+            break
+        assert st.fact_journal is not None
+        d_idx = len(st.fact_journal.decisions)
+        opts_len = 2 if req.kind in ("WAVE2_LOCK", "OISEAUX_DIE") else len(req.options)
+        if 2 <= opts_len <= max_opts:
+            if st.tour <= 6 and (fallback is None or seen_any == slot_ordinal):
+                fallback = (d_idx, req, st.clone(), copy.deepcopy(st.fact_journal))
+            seen_any += 1
+            if req.etape == target_etape and st.tour <= 6:
+                if seen_target == slot_ordinal or picked is None:
+                    picked = (d_idx, req, st.clone(), copy.deepcopy(st.fact_journal))
+                seen_target += 1
+        ch = dispatch_agent_decision(st, req, ag)
+        apply_decision(st, ch, sc, actor_seat=req.seat, request_id=req.request_id)
+
+    # Synchronise meta & finit la partie d'origine (déjà terminée si boucle sortie)
+    assert st.fact_journal is not None
+    st.fact_journal.sync_state_meta(st, scenario_seed=sc_seed)
+    j_orig = st.fact_journal.to_dict()
+    total_dnr = count_agent_dnr(ag)
+    chosen = picked if picked is not None else fallback
+    if chosen is None:
+        return {
+            "ok": False,
+            "profil": profil_label,
+            "circle_id": int(circle_id),
+            "target_etape": target_etape,
+            "dnr": total_dnr,
+            "holdout": is_holdout_seed_m4(sc_seed),
+            "n_games": 1,
+        }
+
+    d_idx, req_s, st_snap, fj_pref = chosen
+    if req_s.kind == "WAVE2_LOCK":
+        opts: tuple[Any, ...] = (True, False)
+    elif req_s.kind == "OISEAUX_DIE":
+        opts = (0, 1)
+    else:
+        opts = req_s.options
+
+    b1_choice_idx: str | None = None
+    try:
+        b1_opt = dispatch_agent_decision(st_snap.clone(), req_s, b1_ag)
+        b1_choice_idx = str(list(opts).index(b1_opt))
+    except ValueError:
+        b1_choice_idx = None
+    total_dnr += count_agent_dnr(b1_ag)
+
+    branches: dict[str, list[dict[str, Any]]] = {}
+    n_games = 1
+    holdout_hit = is_holdout_seed_m4(sc_seed)
+    for oi, opt in enumerate(opts):
+        seq: list[dict[str, Any]] = []
+        for fseed in future_seeds:
+            if is_holdout_seed_m4(fseed):
+                holdout_hit = True
+            bst = st_snap.clone()
+            bst.fact_journal = copy.deepcopy(fj_pref)
+            fsc = GameScenario.generate(fseed)
+            ag_b = make_agent(bot_kind, bot_seed=bot_seed, objective=ObjectiveMode.EQUILIBRE)
+            apply_decision(bst, opt, fsc, actor_seat=req_s.seat, request_id=req_s.request_id)
+            play_from_cursor(bst, ag_b, fsc)
+            total_dnr += count_agent_dnr(ag_b)
+            assert bst.fact_journal is not None
+            bst.fact_journal.sync_state_meta(bst, scenario_seed=fseed)
+            seq.append(bst.fact_journal.to_dict())
+            n_games += 1
+        branches[str(oi)] = seq
+
+    return {
+        "ok": True,
+        "profil": profil_label,
+        "circle_id": int(circle_id),
+        "target_etape": target_etape,
+        "decision_idx": int(d_idx),
+        "nb_options": len(opts),
+        "b1_choice": b1_choice_idx,
+        "dnr": total_dnr,
+        "holdout": holdout_hit,
+        "n_games": n_games,
+        "journal": j_orig,
+        "branches": branches,
+    }
+
+
+def _worker_p3_mixte(task: tuple[Any, ...]) -> dict[str, Any]:
+    (
+        contraste_name,
+        profil_label,
+        seat_configs,
+        circle_id,
+        peuples,
+        sc_seed,
+        bot_seed,
+    ) = task
+    j, dnr = _play_journal_with_dnr(
+        peuples,
+        "NORMAL",
+        kind="MIXTE",
+        centrale_id="AUTO",
+        scenario_seed=sc_seed,
+        bot_seed=bot_seed,
+        seat_configs=seat_configs,
+    )
+    return {
+        "contraste": contraste_name,
+        "profil": profil_label,
+        "circle_id": int(circle_id),
+        "dnr": dnr,
+        "holdout": is_holdout_seed_m4(sc_seed),
+        "journal": j,
+    }
+
+
+# --- Synthèse compacte par volet ---
+
+
+def _ratio_of_journal(j: dict[str, Any]) -> float:
+    r = j.get("result") or {}
+    return float(r.get("ratio_score") or 0.0)
+
+
+def _score_of_journal(j: dict[str, Any]) -> int:
+    r = j.get("result") or {}
+    return int(r.get("score_final") or 0)
+
+
+def _git_short_sha() -> str:
+    try:
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+            cwd=Path(__file__).resolve().parent.parent,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "inconnu"
+
+
+def executer_marche2(
+    *,
+    volet: str,
+    profils: Sequence[str],
+    plans: Sequence[str] = ("naturel", "force"),
+    tuiles: str = "toutes",
+    graines: int = 1,
+    decisions_par_profil: int = 36,
+    k_avenirs: int = 6,
+    max_options_p2: int = 24,
+    limite_cercles: int | None = None,
+    journals_gz: Path | None = None,
+    workers: int = 2,
+    graine: int = 20261229,
+    question: str = "",
+) -> dict[str, Any]:
+    """Exécute un volet de la Marche 2 en exportant les `FactJournal` en streaming gzip."""
+    if volet not in VOLETS_MARCHE2:
+        raise ValueError(f"Volet inconnu : {volet!r} (attendu dans {VOLETS_MARCHE2!r})")
+    t0 = time.monotonic()
+    resolved_profils: list[tuple[str, str]] = [
+        (p.strip(), resolve_marche2_bot(p)) for p in profils if p.strip()
+    ]
+    if not resolved_profils:
+        raise ValueError("Aucun profil fourni.")
+    circle_filter = _select_circle_ids(limite_cercles)
+    nat_all = enumerate_394_natural_starts()
+    nat_normal = [ns for ns in nat_all if ns.difficulty == "NORMAL"]
+    nat_difficile = [ns for ns in nat_all if ns.difficulty == "DIFFICILE"]
+    forced_normal = [fs for fs in enumerate_1158_forced_starts() if fs.difficulty == "NORMAL"]
+    if circle_filter is not None:
+        nat_normal = [ns for ns in nat_normal if ns.circle_id in circle_filter]
+        nat_difficile = [ns for ns in nat_difficile if ns.circle_id in circle_filter]
+        forced_normal = [fs for fs in forced_normal if fs.circle_id in circle_filter]
+
+    total_dnr = 0
+    holdout_violations = 0
+    n_games = 0
+    synthese: dict[str, Any] = {}
+
+    with _open_jsonl_gz_writer(journals_gz) as writer:
+        if volet in ("v1a-socle", "v2-difficile"):
+            is_v2 = volet == "v2-difficile"
+            eff_plans = ("naturel",) if is_v2 else tuple(p.strip() for p in plans if p.strip())
+            tasks: list[tuple[Any, ...]] = []
+            for label, bot_kind in resolved_profils:
+                for rep_idx in range(max(1, int(graines))):
+                    if "naturel" in eff_plans:
+                        src_nat = nat_difficile if is_v2 else nat_normal
+                        for ns in src_nat:
+                            sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", rep_idx)
+                            tasks.append(
+                                (
+                                    "v2" if is_v2 else "v1a",
+                                    "naturel",
+                                    label,
+                                    bot_kind,
+                                    None,
+                                    ns.circle_id,
+                                    ns.peuples,
+                                    ns.difficulty,
+                                    ns.central_card_override,
+                                    1.0,
+                                    sc_s,
+                                    bt_s,
+                                )
+                            )
+                    if "force" in eff_plans and not is_v2:
+                        for fs in forced_normal:
+                            tag = f"FRC:{fs.centrale_id or 'PURE'}"
+                            sc_s, bt_s = derive_exploration_seeds(graine, fs.circle_id, tag, rep_idx)
+                            tasks.append(
+                                (
+                                    "v1a",
+                                    "force",
+                                    label,
+                                    bot_kind,
+                                    None,
+                                    fs.circle_id,
+                                    fs.peuples,
+                                    fs.difficulty,
+                                    fs.centrale_id,
+                                    fs.weight,
+                                    sc_s,
+                                    bt_s,
+                                )
+                            )
+            rows = _run_pool(_worker_standard_game, tasks, workers)
+            stats_acc: dict[tuple[str, str], list[tuple[float, float, int, str]]] = {}
+            for row in rows:
+                n_games += 1
+                total_dnr += int(row["dnr"])
+                if row["holdout"]:
+                    holdout_violations += 1
+                j = row["journal"]
+                writer.write(
+                    {
+                        "record_type": "journal",
+                        "volet": row["volet"],
+                        "plan": row["plan"],
+                        "profil": row["profil"],
+                        "weight": row["weight"],
+                        "journal": j,
+                    }
+                )
+                r = j["result"]
+                stats_acc.setdefault((row["profil"], row["plan"]), []).append(
+                    (float(r["ratio_score"]), float(row["weight"]), int(r["tour_fin"]), str(r["outcome"]))
+                )
+            par_cellule: dict[str, dict[str, Any]] = {}
+            for (prof, plan_n), vals in sorted(stats_acc.items()):
+                w_tot = sum(w for _, w, _, _ in vals)
+                moy_r = sum(x * w for x, w, _, _ in vals) / w_tot if w_tot > 0 else 0.0
+                t7_w = sum(w for _, w, tf, _ in vals if tf == 7)
+                t14_w = sum(w for _, w, tf, _ in vals if tf <= 4)
+                t56_w = sum(w for _, w, tf, _ in vals if 5 <= tf <= 6)
+                par_cellule[f"{prof}|{plan_n}"] = {
+                    "profil": prof,
+                    "plan": plan_n,
+                    "difficulty": "DIFFICILE" if is_v2 else "NORMAL",
+                    "n": len(vals),
+                    "score_pct_moy": round(moy_r * 100.0, 3),
+                    "t1_t4_pct": round((t14_w / w_tot) * 100.0, 2) if w_tot > 0 else 0.0,
+                    "t5_t6_pct": round((t56_w / w_tot) * 100.0, 2) if w_tot > 0 else 0.0,
+                    "t7_pct": round((t7_w / w_tot) * 100.0, 2) if w_tot > 0 else 0.0,
+                }
+            synthese = {"cellules": par_cellule}
+
+        elif volet == "p1-ablation":
+            tile_list = _parse_tiles_arg(tuiles)
+            # 1) Joue le bras active une fois par (profil, circle_id)
+            act_tasks: list[tuple[Any, ...]] = []
+            for label, bot_kind in resolved_profils:
+                for ns in nat_normal:
+                    sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
+                    act_tasks.append((label, bot_kind, ns.circle_id, ns.peuples, sc_s, bt_s))
+            act_rows = _run_pool(_worker_p1_active, act_tasks, workers)
+            act_map: dict[tuple[str, int], dict[str, Any]] = {}
+            for row in act_rows:
+                n_games += 1
+                total_dnr += int(row["dnr"])
+                if row["holdout"]:
+                    holdout_violations += 1
+                act_map[(row["profil"], int(row["circle_id"]))] = row["journal"]
+                writer.write(
+                    {
+                        "record_type": "p1_active",
+                        "profil": row["profil"],
+                        "circle_id": int(row["circle_id"]),
+                        "journal": row["journal"],
+                    }
+                )
+            # 2) Joue les paires (muette_connue, muette_a_l_insu) par (profil, tile_id, circle_id)
+            pair_tasks: list[tuple[Any, ...]] = []
+            for label, bot_kind in resolved_profils:
+                for tid in tile_list:
+                    for ns in nat_normal:
+                        c = _CIRCLES_BY_ID[ns.circle_id]
+                        if tid not in c.active_tiles:
+                            continue
+                        sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
+                        pair_tasks.append((label, bot_kind, tid, ns.circle_id, ns.peuples, sc_s, bt_s))
+            pair_rows = _run_pool(_worker_p1_pair_muted, pair_tasks, workers)
+            by_prof_tile: dict[tuple[str, str], list[tuple[int, int, int]]] = {}
+            for row in pair_rows:
+                n_games += 2
+                total_dnr += int(row["dnr"])
+                if row["holdout"]:
+                    holdout_violations += 1
+                j_act = act_map[(row["profil"], int(row["circle_id"]))]
+                j_mc = row["muette_connue"]
+                j_mi = row["muette_a_l_insu"]
+                first_div = compute_first_divergence_tour(j_act, j_mi)
+                j_mi["meta"]["first_divergence_tour"] = first_div
+                writer.write(
+                    {
+                        "record_type": "p1_trio_arms",
+                        "profil": row["profil"],
+                        "tile_id": row["tile_id"],
+                        "circle_id": int(row["circle_id"]),
+                        "nid_mode": row["nid_mode"],
+                        "first_divergence_tour": first_div,
+                        "muette_connue": j_mc,
+                        "muette_a_l_insu": j_mi,
+                    }
+                )
+                ya = _score_of_journal(j_act)
+                yk = _score_of_journal(j_mc)
+                yi = _score_of_journal(j_mi)
+                by_prof_tile.setdefault((row["profil"], row["tile_id"]), []).append(
+                    (ya - yk, ya - yi, yi - yk)
+                )
+            p1_sum: dict[str, dict[str, Any]] = {}
+            for (prof, tid), diffs in sorted(by_prof_tile.items()):
+                n_t = len(diffs)
+                p1_sum[f"{prof}|{tid}"] = {
+                    "profil": prof,
+                    "tile_id": tid,
+                    "n_trios": n_t,
+                    "v_moy_arbres": round(sum(x[0] for x in diffs) / n_t, 4),
+                    "f_moy_arbres": round(sum(x[1] for x in diffs) / n_t, 4),
+                    "r_moy_arbres": round(sum(x[2] for x in diffs) / n_t, 4),
+                }
+            synthese = {"tuiles": list(tile_list), "n_trios_total": len(pair_rows), "par_tuile": p1_sum}
+
+        elif volet == "p2-rejeux":
+            by_size: dict[int, list[int]] = {sz: [ns.circle_id for ns in nat_normal if len(ns.peuples) == sz] for sz in _SIZES}
+            active_sizes = [sz for sz in _SIZES if by_size[sz]]
+            p2_tasks: list[tuple[Any, ...]] = []
+            for label, bot_kind in resolved_profils:
+                n_dec = max(1, int(decisions_par_profil))
+                for idx in range(n_dec):
+                    sz = active_sizes[idx % len(active_sizes)]
+                    c_list = by_size[sz]
+                    cid = c_list[(idx // len(active_sizes)) % len(c_list)]
+                    etape = P2_ETAPES_CIBLES[idx % len(P2_ETAPES_CIBLES)]
+                    slot_ord = idx // (len(active_sizes) * len(P2_ETAPES_CIBLES))
+                    sc_s, bt_s = derive_exploration_seeds(graine, cid, f"P2S:{idx}", 0)
+                    fseeds = [
+                        derive_exploration_seeds(graine, cid, f"P2F:{idx}", k)[0]
+                        for k in range(max(1, int(k_avenirs)))
+                    ]
+                    p2_tasks.append(
+                        (
+                            label,
+                            bot_kind,
+                            cid,
+                            _CIRCLES_BY_ID[cid].peuples,
+                            sc_s,
+                            bt_s,
+                            etape,
+                            slot_ord,
+                            fseeds,
+                            max(2, int(max_options_p2)),
+                        )
+                    )
+            rows = _run_pool(_worker_p2_decision, p2_tasks, workers)
+            ok_count = 0
+            evid_naif = 0
+            par_prof: dict[str, dict[str, Any]] = {}
+            for row in rows:
+                n_games += int(row["n_games"])
+                total_dnr += int(row["dnr"])
+                if row["holdout"]:
+                    holdout_violations += 1
+                ps = par_prof.setdefault(
+                    row["profil"],
+                    {"n_rejeux": 0, "n_b1_top": 0, "impact_arbres_sum": 0.0},
+                )
+                if not row["ok"]:
+                    continue
+                ok_count += 1
+                ps["n_rejeux"] += 1
+                opt_means: dict[str, float] = {}
+                for ok_k, seq in row["branches"].items():
+                    opt_means[ok_k] = sum(_score_of_journal(jb) for jb in seq) / len(seq)
+                best_opt = max(opt_means.items(), key=lambda kv: (kv[1], kv[0]))[0]
+                impact = max(opt_means.values()) - min(opt_means.values())
+                ps["impact_arbres_sum"] += impact
+                if row["b1_choice"] is not None and row["b1_choice"] == best_opt:
+                    evid_naif += 1
+                    ps["n_b1_top"] += 1
+                writer.write(
+                    {
+                        "record_type": "p2_rejeu",
+                        "profil": row["profil"],
+                        "circle_id": row["circle_id"],
+                        "target_etape": row["target_etape"],
+                        "decision_idx": row["decision_idx"],
+                        "b1_choice": row["b1_choice"],
+                        "journal": row["journal"],
+                        "branches": row["branches"],
+                    }
+                )
+            for ps in par_prof.values():
+                nr = ps["n_rejeux"]
+                ps["impact_arbres_moy"] = round(ps["impact_arbres_sum"] / nr, 4) if nr > 0 else 0.0
+                del ps["impact_arbres_sum"]
+            synthese = {
+                "n_rejeux_ok": ok_count,
+                "n_rejeux_demandes": len(p2_tasks),
+                "k_avenirs": max(1, int(k_avenirs)),
+                "n_b1_top": evid_naif,
+                "par_profil": par_prof,
+            }
+
+        elif volet == "p3-cooperation":
+            ref_tasks: list[tuple[Any, ...]] = []
+            # Référence B1_DEBUTANT sur tous les cercles couverts
+            for ns in nat_normal:
+                sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
+                ref_tasks.append(
+                    ("p3_ref", "naturel", "B1_DEBUTANT", "B1_DEBUTANT", None, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s)
+                )
+            for label, bot_kind in resolved_profils:
+                for ns in nat_normal:
+                    sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
+                    ref_tasks.append(
+                        ("p3_ref", "naturel", label, bot_kind, True, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s)
+                    )
+                    if bot_kind == "B6_ROLLOUT":
+                        ref_tasks.append(
+                            ("p3_ref", "naturel", "B6_SANS_CONVENTION", bot_kind, False, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s)
+                        )
+            ref_rows = _run_pool(_worker_standard_game, ref_tasks, workers)
+            ref_map: dict[tuple[str, int], float] = {}
+            for row in ref_rows:
+                n_games += 1
+                total_dnr += int(row["dnr"])
+                if row["holdout"]:
+                    holdout_violations += 1
+                writer.write(
+                    {
+                        "record_type": "p3_ref",
+                        "profil": row["profil"],
+                        "circle_id": row["circle_id"],
+                        "journal": row["journal"],
+                    }
+                )
+                ref_map[(row["profil"], int(row["circle_id"]))] = _ratio_of_journal(row["journal"])
+
+            mix_tasks: list[tuple[Any, ...]] = []
+            for label, bot_kind in resolved_profils:
+                for ns in nat_normal:
+                    n = len(ns.peuples)
+                    sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
+                    for seat_s in range(n):
+                        cfgs_1b1 = tuple(
+                            ("B1_DEBUTANT", None) if i == seat_s else (bot_kind, True)
+                            for i in range(n)
+                        )
+                        cfgs_1exp = tuple(
+                            (bot_kind, True) if i == seat_s else ("B1_DEBUTANT", None)
+                            for i in range(n)
+                        )
+                        mix_tasks.append((f"ablation_1b1:{label}:s{seat_s}", label, cfgs_1b1, ns.circle_id, ns.peuples, sc_s, bt_s))
+                        mix_tasks.append((f"heros_1expert:{label}:s{seat_s}", label, cfgs_1exp, ns.circle_id, ns.peuples, sc_s, bt_s))
+            mix_rows = _run_pool(_worker_p3_mixte, mix_tasks, workers)
+            deltas_acc: dict[str, list[float]] = {}
+            for row in mix_rows:
+                n_games += 1
+                total_dnr += int(row["dnr"])
+                if row["holdout"]:
+                    holdout_violations += 1
+                cname = str(row["contraste"])
+                fam_tag = cname.split(":", 1)[0]
+                prof = str(row["profil"])
+                cid = int(row["circle_id"])
+                writer.write(
+                    {
+                        "record_type": "p3_mixte",
+                        "contraste": cname,
+                        "profil": prof,
+                        "circle_id": cid,
+                        "journal": row["journal"],
+                    }
+                )
+                r_mix = _ratio_of_journal(row["journal"])
+                r_ref = ref_map.get((prof, cid))
+                if r_ref is not None:
+                    deltas_acc.setdefault(f"{fam_tag}:{prof}", []).append(r_mix - r_ref)
+            # Écart convention B6 - muet B6 si exécuté
+            b6_conv_deltas: list[float] = []
+            for ns in nat_normal:
+                c_val = ref_map.get(("B6_ROLLOUT", ns.circle_id))
+                m_val = ref_map.get(("B6_SANS_CONVENTION", ns.circle_id))
+                if c_val is not None and m_val is not None:
+                    b6_conv_deltas.append(c_val - m_val)
+            if b6_conv_deltas:
+                deltas_acc["convention_vs_muet:B6_ROLLOUT"] = b6_conv_deltas
+            synthese = {
+                "n_refs": len(ref_rows),
+                "n_mixtes": len(mix_rows),
+                "contrastes": {
+                    k: {"n": len(vs), "delta_ratio_moy": round(sum(vs) / len(vs), 5)}
+                    for k, vs in sorted(deltas_acc.items())
+                },
+            }
+
+    duree_s = round(time.monotonic() - t0, 2)
+    return {
+        "schema": SCHEMA_MARCHE2,
+        "instrument": "marche2-candidat",
+        "volet": volet,
+        "question": question,
+        "duree_s": duree_s,
+        "parametres": {
+            "profils": [p for p, _ in resolved_profils],
+            "plans": list(plans),
+            "tuiles": tuiles,
+            "graines": int(graines),
+            "decisions_par_profil": int(decisions_par_profil),
+            "k_avenirs": int(k_avenirs),
+            "max_options_p2": int(max_options_p2),
+            "limite_cercles": limite_cercles,
+            "graine": int(graine),
+            "journals_gz": str(journals_gz) if journals_gz is not None else None,
+        },
+        "synthese": synthese,
+        "decisions_non_retrouvees_total": total_dnr,
+        "holdout_violations": holdout_violations,
+        "tracabilite": {
+            "commit": _git_short_sha(),
+            "engine_bots_sha256": compute_engine_bots_sha256()[:16],
+            "python": f"{platform.python_implementation()} {platform.python_version()}",
+            "workers": int(workers),
+            "graine": int(graine),
+            "parties": n_games,
+            "secondes": duree_s,
+        },
+    }
+
+
+def formater_constat_marche2(res: dict[str, Any]) -> str:
+    """Constat texte compact pour `scripts/tir.py lire` et le résumé GitHub Actions."""
+    tr = res["tracabilite"]
+    lines = [
+        f"Marche 2 [{res['volet']}] : {tr['parties']} partie(s) en {res['duree_s']} s | dnr={res['decisions_non_retrouvees_total']} | holdout_violations={res['holdout_violations']}",
+    ]
+    syn = res.get("synthese") or {}
+    if "cellules" in syn:
+        for k, c in sorted(syn["cellules"].items()):
+            lines.append(
+                f"  {k} (n={c['n']}, {c['difficulty']}) : score={c['score_pct_moy']:.2f}% | T1-T4={c['t1_t4_pct']:.2f}% | T5-T6={c['t5_t6_pct']:.2f}% | T7={c['t7_pct']:.2f}%"
+            )
+    elif "par_tuile" in syn:
+        lines.append(f"  Trios P1 : {syn.get('n_trios_total', 0)} sur tuiles={len(syn.get('tuiles', []))}")
+    elif "par_profil" in syn:
+        lines.append(f"  Rejeux P2 OK : {syn.get('n_rejeux_ok', 0)} / {syn.get('n_rejeux_demandes', 0)} (K={syn.get('k_avenirs', 0)})")
+        for prof, ps in sorted(syn["par_profil"].items()):
+            lines.append(
+                f"  {prof} : rejeux={ps['n_rejeux']} | impact_moy={ps['impact_arbres_moy']:.3f} arbres | B1_top={ps['n_b1_top']}"
+            )
+    elif "contrastes" in syn:
+        lines.append(f"  P3 : refs={syn.get('n_refs', 0)}, mixtes={syn.get('n_mixtes', 0)}")
+        for k, c in sorted(syn["contrastes"].items()):
+            lines.append(f"  {k} (n={c['n']}) : delta_ratio={c['delta_ratio_moy']:+.4f}")
+    return "\n".join(lines)
+
+
+__all__ = (
+    "BOT_ALIASES",
+    "SCHEMA_MARCHE2",
+    "VOLETS_MARCHE2",
+    "count_agent_dnr",
+    "derive_exploration_seeds",
+    "executer_marche2",
+    "formater_constat_marche2",
+    "is_holdout_seed_m4",
+    "resolve_marche2_bot",
+)

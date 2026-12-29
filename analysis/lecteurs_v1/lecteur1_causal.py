@@ -150,18 +150,29 @@ def _passivite_par_siege(tj: TypedJournal) -> dict[str, Any]:
 
     active_dec: set[tuple[int, int]] = set()
     active_opt_non_triviale: set[tuple[int, int]] = set()
+    pose_v1_seats: set[int] = set()
     for d in tj.decisions:
         seat = d.get("seat")
         tour = d.get("tour")
         nb_opt = d.get("nb_options_legales")
+        etape = str(d.get("etape") or d.get("phase") or "")
+        moment = str(d.get("moment") or "")
         if isinstance(seat, int) and isinstance(tour, int):
             active_dec.add((seat, tour))
             if isinstance(nb_opt, int) and nb_opt >= 2:
                 active_opt_non_triviale.add((seat, tour))
+            if tour == 1 and (moment == "VAGUE1" or etape == "2_POSE"):
+                pose_v1_seats.add(seat)
 
-    pose_v1_seats: set[int] = set()
+    for op, det in zip(tj.operations, tj.parsed_details, strict=False):
+        if op.get("tour") == 1 and op.get("action") in ("POSE_VAGUE1_FORET", "POSE_VAGUE1_TUILE"):
+            s_raw = det.get("seat")
+            if s_raw is not None and s_raw.isdigit():
+                pose_v1_seats.add(int(s_raw))
+
     for s in tj.summaries:
-        if s.get("phase") == "2_POSE" and s.get("tour") == 1:
+        etape_s = str(s.get("etape") or s.get("phase") or "")
+        if etape_s == "2_POSE" and s.get("tour") == 1:
             sc = s.get("seat")
             if isinstance(sc, int):
                 pose_v1_seats.add(sc)
@@ -206,19 +217,27 @@ def _suivre_jetons_secrets(tj: TypedJournal) -> dict[str, Any]:
     manoeuvres_ouverture: list[dict[str, Any]] = []
     total_ops_carte = 0
     total_ops_auto_coeur = 0
-    total_arrets_differe = 0
+    total_ops_auto_m33 = 0
+    has_categorie_geste = False
+    total_arrets_differe_ops = 0
 
     for op, det in zip(tj.operations, tj.parsed_details, strict=False):
         act = str(op.get("action") or "")
-        phase = str(op.get("phase") or "")
+        etape = str(op.get("etape") or op.get("phase") or "")
         col = int(op.get("col") or 0) if isinstance(op.get("col"), int) else -1
-        source_kind = str(op.get("source_kind") or "")
-        if source_kind == "P3_CARTE":
+        porteur = str(op.get("porteur") or op.get("source_kind") or "")
+        source_id = op.get("source") or op.get("source_id")
+        cat_geste = op.get("categorie_geste")
+        if cat_geste is not None:
+            has_categorie_geste = True
+            if porteur in ("P1_COEUR", "P2_PARAVENT") and str(cat_geste) != "rituel_joueur":
+                total_ops_auto_m33 += 1
+        if porteur == "P3_CARTE":
             total_ops_carte += 1
-        elif source_kind == "P1_COEUR":
+        elif porteur == "P1_COEUR":
             total_ops_auto_coeur += 1
         if op.get("fenetre_simultanee") is False:
-            total_arrets_differe += 1
+            total_arrets_differe_ops += 1
 
         if act == "PIOCHE_MACHINE_SECRETE":
             jid = det.get("jeton")
@@ -260,29 +279,54 @@ def _suivre_jetons_secrets(tj: TypedJournal) -> dict[str, Any]:
                     "descriptif_sans_alerte_car4": True,
                 }
             )
-        elif col == 0 and source_kind == "P3_CARTE":
-            jid = det.get("jeton")
-            if jid or "col_avant" in det or "pos_avant" in det:
-                mv = {
-                    "tour": op.get("tour"),
-                    "source_id": op.get("source_id"),
-                    "action": act,
-                    "jeton": jid,
-                    "col_avant": det.get("col_avant"),
-                    "col_apres": det.get("col_apres"),
-                    "pos_avant": det.get("pos_avant"),
-                    "pos_apres": det.get("pos_apres"),
-                    "descriptif_sans_alerte_car4": True,
-                }
-                manoeuvres_ouverture.append(mv)
-                if jid and jid in par_jeton:
-                    par_jeton[jid]["mouvements_ouverture"].append(mv)
-        elif col >= 1 and phase == "4_ASSAUT":
+        elif col == 0 and porteur == "P3_CARTE":
+            if "jeton_1" in det or "jeton_2" in det:
+                for suffix in ("_1", "_2"):
+                    jid_s = det.get(f"jeton{suffix}")
+                    if jid_s:
+                        mv_s = {
+                            "tour": op.get("tour"),
+                            "source_id": source_id,
+                            "action": act,
+                            "jeton": jid_s,
+                            "col_avant": det.get(f"col_avant{suffix}"),
+                            "col_apres": det.get(f"col_apres{suffix}"),
+                            "pos_avant": None,
+                            "pos_apres": None,
+                            "descriptif_sans_alerte_car4": True,
+                        }
+                        manoeuvres_ouverture.append(mv_s)
+                        if jid_s in par_jeton:
+                            par_jeton[jid_s]["mouvements_ouverture"].append(mv_s)
+            else:
+                jid = det.get("jeton")
+                if jid or "col_avant" in det or "pos_avant" in det:
+                    mv = {
+                        "tour": op.get("tour"),
+                        "source_id": source_id,
+                        "action": act,
+                        "jeton": jid,
+                        "col_avant": det.get("col_avant"),
+                        "col_apres": det.get("col_apres"),
+                        "pos_avant": det.get("pos_avant"),
+                        "pos_apres": det.get("pos_apres"),
+                        "descriptif_sans_alerte_car4": True,
+                    }
+                    manoeuvres_ouverture.append(mv)
+                    if jid and jid in par_jeton:
+                        par_jeton[jid]["mouvements_ouverture"].append(mv)
+        elif col >= 1 and etape in ("3_OUVERTURE_ASSAUT", "4_ASSAUT", ""):
             jid = det.get("jeton")
             if jid and jid in par_jeton:
                 par_jeton[jid]["effets_assaut"].append(
                     {"tour": op.get("tour"), "col": col, "action": act, "detail": det}
                 )
+
+    has_dec_fenetre = any("fenetre_simultanee" in d for d in tj.decisions)
+    if has_dec_fenetre:
+        total_arrets_differe = sum(1 for d in tj.decisions if d.get("fenetre_simultanee") is False)
+    else:
+        total_arrets_differe = total_arrets_differe_ops
 
     regimes: Counter[str] = Counter()
     for rec in par_jeton.values():
@@ -296,8 +340,12 @@ def _suivre_jetons_secrets(tj: TypedJournal) -> dict[str, Any]:
             rec["regime"] = "C"
         regimes[rec["regime"]] += 1
 
-    denom = total_ops_auto_coeur + total_ops_carte
-    ratio_auto = (total_ops_auto_coeur / denom) if denom > 0 else None
+    if has_categorie_geste:
+        nb_dec_non_passees = sum(1 for d in tj.decisions if not d.get("est_passe"))
+        ratio_auto: float | None = total_ops_auto_m33 / max(1, nb_dec_non_passees)
+    else:
+        denom = total_ops_auto_coeur + total_ops_carte
+        ratio_auto = (total_ops_auto_coeur / denom) if denom > 0 else None
     return {
         "jetons": par_jeton,
         "regimes": dict(regimes),
@@ -320,7 +368,7 @@ def _extract_constructions(tj: TypedJournal) -> dict[str, list[dict[str, Any]]]:
         mode = det.get("mode", "")
         entry = {
             "tour": op.get("tour"),
-            "tile_id": det.get("tile") or op.get("source_id"),
+            "tile_id": det.get("tile") or op.get("source") or op.get("source_id"),
             "mode": mode or "ND",
             "batisseurs_seats": det.get("batisseurs_seats", ""),
             "nb_batisseurs": int(det["nb_batisseurs"]) if det.get("nb_batisseurs", "").isdigit() else None,
@@ -358,8 +406,9 @@ def _preparer_m0(journaux: Sequence[TypedJournal]) -> dict[str, Any]:
         # M0.2 : co-interventions P3_CARTE au même (tour, col)
         by_tc: dict[tuple[Any, Any], set[str]] = defaultdict(set)
         for op in tj.operations:
-            if op.get("source_kind") == "P3_CARTE":
-                sid = str(op.get("source_id") or "")
+            porteur = op.get("porteur") or op.get("source_kind")
+            if porteur == "P3_CARTE":
+                sid = str(op.get("source") or op.get("source_id") or "")
                 if sid.startswith("#"):
                     by_tc[(op.get("tour"), op.get("col"))].add(sid)
         for cards in by_tc.values():
@@ -701,6 +750,7 @@ def _calculer_m3(
 def _calculer_m4(
     ctx: _ContexteModules,
     paires_p3: Sequence[PaireP3],
+    rejeux_p2: Sequence[RejeuP2] = (),
 ) -> dict[str, Any]:
     deltas: list[float] = []
     par_contraste: dict[str, list[float]] = defaultdict(list)
@@ -727,19 +777,43 @@ def _calculer_m4(
                 co_constructions += 1
             if c["surplus"] is not None and c["surplus"] > 0:
                 surplus_debout += c["surplus"]
+        non_passe_tot = 0
+        non_passe_2pose = 0
         for d in tj.decisions:
-            if str(d.get("phase") or "") == "2_POSE":
+            moment_d = str(d.get("moment") or "")
+            etape_d = str(d.get("etape") or d.get("phase") or "")
+            if moment_d in ("VAGUE2_CONFIRM", "WAVE2_CONFIRM") or (
+                not moment_d and etape_d == "2_POSE"
+            ):
                 wave2_confirm += 1
-        # PartSousParavent verrouillée en 2_POSE
-        ops_2pose = [op for op in tj.operations if str(op.get("phase") or "") == "2_POSE"]
-        if ops_2pose:
-            secr = sum(1 for op in ops_2pose if op.get("action") == "PIOCHE_MACHINE_SECRETE")
-            part_sous_paravent_vals.append(secr / len(ops_2pose))
+            if not d.get("est_passe"):
+                non_passe_tot += 1
+                if etape_d == "2_POSE":
+                    non_passe_2pose += 1
+        # PartSousParavent verrouillée en 2_POSE (part des décisions non passées)
+        if non_passe_tot > 0:
+            part_sous_paravent_vals.append(non_passe_2pose / non_passe_tot)
         if tj.result and tj.validation.score_certifiable:
             a_av = tj.result.get("arbres_avant_repousse_par_secteur") or ()
             for seat, val in enumerate(a_av):
                 if isinstance(val, int):
                     siege_scores[seat].append(float(val))
+
+    # Part d'ImpactScore P2 verrouillée en 2_POSE si des rejeux P2 sont fournis
+    imp_tot = 0.0
+    imp_2pose = 0.0
+    for rj in rejeux_p2:
+        means: list[float] = []
+        for seq in rj.branches.values():
+            rs = [r for jb in seq if (r := _ratio_score(jb)) is not None]
+            if rs:
+                means.append(sum(rs) / len(rs))
+        if len(means) >= 2:
+            imp = max(means) - min(means)
+            imp_tot += imp
+            if str(rj.decision.get("etape") or rj.decision.get("phase") or "") == "2_POSE":
+                imp_2pose += imp
+    part_sous_paravent_p2: float | None = (imp_2pose / imp_tot) if imp_tot > 0.0 else None
 
     return {
         "p3_nb_paires": len(paires_p3),
@@ -758,6 +832,7 @@ def _calculer_m4(
             if part_sous_paravent_vals
             else None
         ),
+        "part_sous_paravent_p2_impact": part_sous_paravent_p2,
         "parite_sieges_arbres_moy": {
             str(s): sum(vs) / len(vs) for s, vs in sorted(siege_scores.items()) if vs
         },
@@ -787,8 +862,8 @@ def _calculer_m5(
             if c["tile_id"]:
                 cheffe_23_par_tuile[str(c["tile_id"])] += 1
         for op in tj.operations:
-            if op.get("source_kind") == "P3_CARTE":
-                sid = str(op.get("source_id") or "")
+            if (op.get("porteur") or op.get("source_kind")) == "P3_CARTE":
+                sid = str(op.get("source") or op.get("source_id") or "")
                 if sid.startswith("#"):
                     op_par_tuile[sid] += 1
 
@@ -1025,7 +1100,7 @@ def analyser_lecteur1(
     m1 = _calculer_m1(ctx)
     m2 = _calculer_m2(ctx)
     m3 = _calculer_m3(ctx, rejeux_p2)
-    m4 = _calculer_m4(ctx, paires_p3)
+    m4 = _calculer_m4(ctx, paires_p3, rejeux_p2=rejeux_p2)
     m5 = _calculer_m5(ctx, trios_p1)
     m6 = _calculer_m6(ctx)
     markdown = _rendre_markdown_l1(m0, m1, m2, m3, m4, m5, m6)

@@ -449,6 +449,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_ep.add_argument("--json", action="store_true")
     p_ep.add_argument("--sortie", type=Path, default=None)
 
+    p_m2 = subs.add_parser(
+        "marche2-candidat",
+        help="Marche 2 : exécution des volets v1a/p1/p2/p3/v2 sous FactJournal (hors réserve M4).",
+    )
+    p_m2.add_argument(
+        "--volet",
+        required=True,
+        choices=("v1a-socle", "p1-ablation", "p2-rejeux", "p3-cooperation", "v2-difficile"),
+    )
+    p_m2.add_argument("--profils", default="B3_ATTENTIF", help="Profils bots séparés par des virgules.")
+    p_m2.add_argument("--plans", default="naturel,force", help="Plans pour v1a-socle (naturel,force).")
+    p_m2.add_argument("--tuiles", default="toutes", help="Tuiles pour p1-ablation (toutes, 01-15, #01,#02).")
+    p_m2.add_argument("--graines", type=int, default=1, help="Répétitions par départ.")
+    p_m2.add_argument("--decisions-par-profil", type=int, default=36, help="Décisions P2 par profil.")
+    p_m2.add_argument("--k-avenirs", type=int, default=6, help="Avenirs communs P2.")
+    p_m2.add_argument("--max-options-p2", type=int, default=24, help="Plafond d'options légales pour P2.")
+    p_m2.add_argument("--limite-cercles", type=int, default=0, help="Sous-ensemble stratifié pour essai local.")
+    p_m2.add_argument("--journals-gz", type=Path, default=None, help="Chemin du fichier .journals.jsonl.gz.")
+    p_m2.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_m2.add_argument("--workers", type=int, default=2)
+    p_m2.add_argument("--graine", type=int, default=20261229)
+    p_m2.add_argument("--budget-s", type=float, default=120.0)
+    p_m2.add_argument("--vm", action="store_true")
+    p_m2.add_argument("--json", action="store_true")
+    p_m2.add_argument("--sortie", type=Path, default=None)
+
     p_pt = subs.add_parser(
         "pretir",
         help="Pré-tir : la campagne d'origine et toutes les mesures du labo, en un seul rapport (voir scripts/pre_tir.py).",
@@ -1117,6 +1143,37 @@ def _run_etalonnage_presages(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_marche2_candidat(args: argparse.Namespace) -> int:
+    from campaigns.marche2_candidat import (
+        executer_marche2,
+        formater_constat_marche2,
+    )
+
+    profils = tuple(p.strip() for p in args.profils.split(",") if p.strip())
+    plans = tuple(p.strip() for p in args.plans.split(",") if p.strip())
+    limite = int(args.limite_cercles) if int(args.limite_cercles) > 0 else None
+    journals_gz = args.journals_gz
+    if journals_gz is None and args.sortie is not None:
+        journals_gz = args.sortie.with_suffix(".journals.jsonl.gz")
+    report = executer_marche2(
+        volet=str(args.volet),
+        profils=profils,
+        plans=plans,
+        tuiles=str(args.tuiles),
+        graines=max(1, int(args.graines)),
+        decisions_par_profil=max(1, int(args.decisions_par_profil)),
+        k_avenirs=max(1, int(args.k_avenirs)),
+        max_options_p2=max(2, int(args.max_options_p2)),
+        limite_cercles=limite,
+        journals_gz=journals_gz,
+        workers=max(1, int(args.workers)),
+        graine=int(args.graine),
+        question=str(args.question),
+    )
+    _emit_instrument(args, report, formater_constat_marche2(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     from scripts import verbes
 
@@ -1157,6 +1214,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_banc_d3b(args)
         if args.commande == "etalonnage-presages":
             return _run_etalonnage_presages(args)
+        if args.commande == "marche2-candidat":
+            return _run_marche2_candidat(args)
         if args.commande == "pretir":
             return _run_pretir(args)
         if args.commande == "ablation":

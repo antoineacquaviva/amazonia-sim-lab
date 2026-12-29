@@ -51,6 +51,7 @@ INSTRUMENTS: dict[str, str] = {
     "banc-d3a": "labo",
     "banc-d3b": "labo",
     "etalonnage-presages": "etalonnage_presages",
+    "marche2-candidat": "marche2_candidat",
     "sonde-3-bras": "sonde_candidat",
     "pretir": "programme",
     "campagne": "runner_s5",
@@ -827,6 +828,74 @@ def _de_sonde_3_bras(r: dict[str, Any]) -> Iterator[Mesure | None]:
             )
 
 
+def _de_marche2_candidat(r: dict[str, Any]) -> Iterator[Mesure | None]:
+    volet = str(r.get("volet") or "")
+    syn = r.get("synthese") or {}
+    mots_base = ["marche2-candidat", "Marche 2", volet, "v1_0_candidat"]
+    dnr = r.get("decisions_non_retrouvees_total")
+    for cle, c in sorted((syn.get("cellules") or {}).items()):
+        val = c.get("score_pct_moy")
+        if isinstance(val, (int, float)):
+            yield _mesure(
+                f"Marche 2 ({c.get('difficulty')}, {c.get('plan')}) : score moyen pondéré",
+                (float(val), None),
+                "%",
+                "niveau",
+                chemin=f"synthese/cellules/{cle}/score_pct_moy",
+                bots=[c.get("profil")],
+                mots=[*mots_base, str(c.get("difficulty")), str(c.get("plan"))],
+                taille={"parties": c.get("n")},
+                extra={
+                    "t1_t4_pct": c.get("t1_t4_pct"),
+                    "t5_t6_pct": c.get("t5_t6_pct"),
+                    "t7_pct": c.get("t7_pct"),
+                    "dnr": dnr,
+                },
+            )
+    for cle, t in sorted((syn.get("par_tuile") or {}).items()):
+        val = t.get("v_moy_arbres")
+        if isinstance(val, (int, float)):
+            yield _mesure(
+                f"Marche 2 P1 {t.get('tile_id')} : V = active - muette connue",
+                (float(val), None),
+                "arbres",
+                "ecart",
+                chemin=f"synthese/par_tuile/{cle}/v_moy_arbres",
+                bots=[t.get("profil")],
+                mots=[*mots_base, "P1", str(t.get("tile_id"))],
+                taille={"trios": t.get("n_trios")},
+                extra={"f_moy_arbres": t.get("f_moy_arbres"), "r_moy_arbres": t.get("r_moy_arbres"), "dnr": dnr},
+            )
+    for prof, ps in sorted((syn.get("par_profil") or {}).items()):
+        val = ps.get("impact_arbres_moy")
+        if isinstance(val, (int, float)):
+            yield _mesure(
+                f"Marche 2 P2 ({prof}) : impact moyen en arbres",
+                (float(val), None),
+                "arbres",
+                "niveau",
+                chemin=f"synthese/par_profil/{prof}/impact_arbres_moy",
+                bots=[prof],
+                mots=[*mots_base, "P2"],
+                taille={"rejeux": ps.get("n_rejeux")},
+                extra={"n_b1_top": ps.get("n_b1_top"), "k_avenirs": syn.get("k_avenirs"), "dnr": dnr},
+            )
+    for cle, c in sorted((syn.get("contrastes") or {}).items()):
+        val = c.get("delta_ratio_moy")
+        if isinstance(val, (int, float)):
+            yield _mesure(
+                f"Marche 2 P3 ({cle}) : écart moyen de ratio",
+                (float(val), None),
+                "ratio",
+                "ecart",
+                chemin=f"synthese/contrastes/{cle}/delta_ratio_moy",
+                bots=[cle.split(":", 1)[-1]],
+                mots=[*mots_base, "P3", cle.split(":", 1)[0]],
+                taille={"paires": c.get("n")},
+                extra={"dnr": dnr},
+            )
+
+
 _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "comparer": _de_comparaison,
     "examen": _d_examen,
@@ -841,6 +910,7 @@ _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "banc-d3a": _de_banc_d3a,
     "banc-d3b": _de_banc_d3b,
     "etalonnage-presages": _d_etalonnage_presages,
+    "marche2-candidat": _de_marche2_candidat,
     "sonde-3-bras": _de_sonde_3_bras,
     "campagne": _de_campagne,
 }

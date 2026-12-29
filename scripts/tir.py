@@ -49,6 +49,7 @@ COMMANDES_PERMISES: tuple[str, ...] = (
     "banc-d3a",
     "banc-d3b",
     "etalonnage-presages",
+    "marche2-candidat",
     "pretir",
 )
 # Ajoutées par le tir lui-même : la demande ne doit pas les fixer

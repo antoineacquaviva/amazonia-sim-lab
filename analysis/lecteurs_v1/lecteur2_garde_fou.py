@@ -524,7 +524,7 @@ def _analyser_familles_capteurs(
             act = str(op.get("action") or "")
             if act in CAR4_ACTIONS_CASCADE_INTRA_SECTEUR:
                 cascades_desc += 1
-            elif op.get("col") == 0 and op.get("source_kind") == "P3_CARTE":
+            elif op.get("col") == 0 and (op.get("porteur") or op.get("source_kind")) == "P3_CARTE":
                 ouvertures_desc += 1
 
     # 4. PRS : C.5-Presages par Présage individuel

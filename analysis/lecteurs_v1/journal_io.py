@@ -741,7 +741,7 @@ def two_stage_weighted_mean(
         v = value_fn(tj)
         if v is None:
             continue
-        dk = depart_key(tj.raw)
+        dk = (tj.plan, *depart_key(tj.raw))
         if dk not in grouped:
             grouped[dk] = (tj.weight, {})
         w_dep, by_seed = grouped[dk]
