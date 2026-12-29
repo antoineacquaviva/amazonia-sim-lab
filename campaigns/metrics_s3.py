@@ -31,13 +31,8 @@ from engine.core import (
     Action,
     Agent,
     _return_pawn_from_loc,
-    run_step1_ecoute,
-    run_step2_pose_et_revelation,
-    run_step3_constructions,
-    run_step4a_engagement,
-    run_step4b_assaut,
-    run_step5a_accalmie,
-    run_step5b_menage_ou_decompte,
+    init_turn_cursor,
+    play_from_cursor,
 )
 from engine.core import play_game as _engine_play_game
 from engine.regles import max_col_oubli_reve
@@ -996,16 +991,8 @@ def _complete_from_etape(
     *,
     skip_4a: bool = False,
 ) -> None:
-    if not skip_4a:
-        run_step4a_engagement(st, ag)
-    run_step4b_assaut(st)
-    res_5a = run_step5a_accalmie(st, ag)
-    if res_5a is not None:
-        return
-    res_5b = run_step5b_menage_ou_decompte(st)
-    if res_5b is not None:
-        return
-    _engine_play_game(st, sc, ag, check_invariants=False)
+    init_turn_cursor(st, "STEP4B_INIT" if skip_4a else "STEP4A_INIT")
+    play_from_cursor(st, ag, sc)
 
 
 def _strip_one_parade(st: GameState) -> bool:
@@ -1180,9 +1167,8 @@ def run_counterfactual_credit_probe(
             while st.result is None:
                 if all(len(tree_gains[f]) >= max_events_per_family for f in families):
                     break
-                run_step1_ecoute(st, sc)
-                run_step2_pose_et_revelation(st, ag)
-                run_step3_constructions(st, ag)
+                init_turn_cursor(st, "TURN_START")
+                play_from_cursor(st, ag, sc, stop_at_stage="STEP4A_INIT")
 
                 # Capturer les machines sur la piste avant 4.A pour tester ETOUFFEMENT
                 pre_4a_on_track = [
@@ -1192,17 +1178,16 @@ def run_counterfactual_credit_probe(
                     if st.machine_of(ms, mt).track_col > 0
                 ]
                 etouffe_4a_before = st.metrics.m_fate_etouffe_engagement
-                run_step4a_engagement(st, ag)
+                play_from_cursor(st, ag, sc, stop_at_stage="STEP4B_INIT")
                 etouffe_4a_after = st.metrics.m_fate_etouffe_engagement
 
                 # Capturer l'état juste avant 4.B pour tester PARADE / ALTERATION / PIEGE / ETOUFFEMENT (4.A et Rêve 4.B)
                 st_pre_4b = st.clone()
                 etouffe_reve_before = st.metrics.m_fate_etouffe_reve
-                run_step4b_assaut(st)
+                play_from_cursor(st, ag, sc, stop_at_stage="STEP5A_INIT")
                 etouffe_reve_after = st.metrics.m_fate_etouffe_reve
 
-                res_5a = run_step5a_accalmie(st, ag)
-                res_5b = None if res_5a is not None else run_step5b_menage_ou_decompte(st)
+                play_from_cursor(st, ag, sc, stop_after_turn=True)
 
                 # Déterminer quelles familles peuvent être testées sur ce tour
                 need_etouffe_4a = (
@@ -1301,7 +1286,7 @@ def run_counterfactual_credit_probe(
                                         )
                                     )
 
-                if res_5a is not None or res_5b is not None:
+                if st.result is not None:
                     break
 
     out: dict[str, Any] = {}

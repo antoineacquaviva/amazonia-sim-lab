@@ -10,13 +10,8 @@ from engine.assises import DIFFICULTIES
 from engine.catalog import CATALOG_30_TILES, FAMILLE_REVE
 from engine.core import (
     Agent,
-    _reveal_and_apply_toucan,
+    init_turn_cursor,
     play_game,
-    run_step3_constructions,
-    run_step4a_engagement,
-    run_step4b_assaut,
-    run_step5a_accalmie,
-    run_step5b_menage_ou_decompte,
 )
 from engine.rng import GameScenario
 from engine.state import STATUS_ACTIF, STATUS_EN_REPOUSSE, GameState
@@ -137,38 +132,17 @@ def _complete_from_milestone(
     if clone.result is not None or clone.triomphe_snapshot is not None:
         return official_result_of(clone).score_final
 
-    if jalon == "DEBUT_TOUR" or jalon == "FIN_MENAGE":
-        play_game(clone, scenario, agent, check_invariants=False)
-        return official_result_of(clone).score_final
-
-    if jalon == "FIN_POSE_MUETTE_AVANT_OUVERTURE":
-        clone.wave = 0
-        _reveal_and_apply_toucan(clone)
-        run_step3_constructions(clone, agent)
-        run_step4a_engagement(clone, agent)
-        run_step4b_assaut(clone)
-        res_5a = run_step5a_accalmie(clone, agent)
-        if res_5a is None:
-            run_step5b_menage_ou_decompte(clone)
-    elif jalon == "APRES_OUVERTURE_PARAVENTS":
-        run_step3_constructions(clone, agent)
-        run_step4a_engagement(clone, agent)
-        run_step4b_assaut(clone)
-        res_5a = run_step5a_accalmie(clone, agent)
-        if res_5a is None:
-            run_step5b_menage_ou_decompte(clone)
-    elif jalon == "APRES_ENGAGEMENT":
-        run_step4b_assaut(clone)
-        res_5a = run_step5a_accalmie(clone, agent)
-        if res_5a is None:
-            run_step5b_menage_ou_decompte(clone)
-    elif jalon == "APRES_ASSAUT_BILAN":
-        res_5a = run_step5a_accalmie(clone, agent)
-        if res_5a is None:
-            run_step5b_menage_ou_decompte(clone)
-
-    if clone.result is None and clone.triomphe_snapshot is None:
-        play_game(clone, scenario, agent, check_invariants=False)
+    stage_by_jalon = {
+        "DEBUT_TOUR": "TURN_START",
+        "FIN_MENAGE": "TURN_START",
+        "FIN_POSE_MUETTE_AVANT_OUVERTURE": "STEP2_REVEAL",
+        "APRES_OUVERTURE_PARAVENTS": "STEP3_INIT",
+        "APRES_ENGAGEMENT": "STEP4B_INIT",
+        "APRES_ASSAUT_BILAN": "STEP5A_INIT",
+    }
+    stage = stage_by_jalon.get(jalon, "TURN_START")
+    init_turn_cursor(clone, stage)
+    play_game(clone, scenario, agent, check_invariants=False)
     return official_result_of(clone).score_final
 
 

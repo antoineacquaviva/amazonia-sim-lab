@@ -11,13 +11,8 @@ from bots import make_agent
 from engine.assises import DIFFICULTIES, CircleSpec
 from engine.core import (
     Agent,
-    run_step1_ecoute,
-    run_step2_pose_et_revelation,
-    run_step3_constructions,
-    run_step4a_engagement,
-    run_step4b_assaut,
-    run_step5a_accalmie,
-    run_step5b_menage_ou_decompte,
+    init_turn_cursor,
+    play_from_cursor,
 )
 from engine.rng import GameScenario
 from engine.state import (
@@ -177,28 +172,28 @@ def run_game_with_hooks(
         if on_turn_start is not None:
             on_turn_start(state)
 
-        run_step1_ecoute(state, scenario)
-        if hook is not None:
-            hook("1", state)
-
-        run_step2_pose_et_revelation(state, agent, invariant_hook=hook)
-        run_step3_constructions(state, agent, invariant_hook=hook)
-        run_step4a_engagement(state, agent, invariant_hook=hook)
-        run_step4b_assaut(state, invariant_hook=hook)
+        init_turn_cursor(state, "TURN_START")
+        play_from_cursor(
+            state,
+            agent,
+            scenario,
+            invariant_hook=hook,
+            stop_at_stage="STEP5A_INIT",
+        )
         if on_after_step4b is not None:
             on_after_step4b(state, current_tour)
 
-        res_5a = run_step5a_accalmie(state, agent, invariant_hook=hook)
-        if res_5a is not None:
-            if on_turn_end is not None:
-                on_turn_end(state, current_tour)
-            return res_5a
-
-        res_5b = run_step5b_menage_ou_decompte(state, invariant_hook=hook)
+        res = play_from_cursor(
+            state,
+            agent,
+            scenario,
+            invariant_hook=hook,
+            stop_after_turn=True,
+        )
         if on_turn_end is not None:
             on_turn_end(state, current_tour)
-        if res_5b is not None:
-            return res_5b
+        if res is not None:
+            return res
 
     return state.result
 

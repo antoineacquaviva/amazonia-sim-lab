@@ -46,7 +46,7 @@ from engine import (
     Action,
     Agent,
     BagPiece,
-    ConcertationDecision,
+    DecisionRequest,
     GameConfig,
     GameResult,
     GameScenario,
@@ -54,7 +54,7 @@ from engine import (
     PlayerObservation,
     assert_assaut_pauses_valid,
     audit_invariants,
-    init_concertation_stepper,
+    init_turn_cursor,
     list_legal_wave_actions,
     play_game,
     resolve_wave_simultaneous,
@@ -673,7 +673,18 @@ class _PolitiqueSeule:
         return self.pol.de(self.st, obs.observer_seat)
 
     def _choix(self, obs: PlayerObservation, genre: str, contexte: str, tuile: str, options: tuple[Any, ...]) -> Any:
-        return self.pol.choix(self.st, ConcertationDecision(obs.observer_seat, genre, contexte, tuile, options))
+        return self.pol.choix_req(
+            self.st,
+            DecisionRequest(
+                0,
+                obs.observer_seat,
+                f"CONCERTATION_{genre}",
+                self.st.etape,
+                contexte,
+                tile_id=tuile,
+                options=options,
+            ),
+        )
 
     def choose_order(self, obs: PlayerObservation, context: str, items: tuple[str, ...]) -> tuple[str, ...]:
         return self._choix(obs, "ORDER", context, "", (items, (items[1], items[0])))
@@ -710,7 +721,7 @@ def test_deroulement_fidele_au_moteur_officiel() -> None:
             famille3._vague1(interne, pol_a, {})
             famille3._vague2(interne, pol_a, {}, None, convenir=False)
             run_step2_pose_et_revelation(moteur, famille3._Adaptateur(moteur, pol_b, {}, {}, None))
-            init_concertation_stepper(moteur, "3_CONSTRUCTIONS")
+            init_turn_cursor(moteur, "STEP3_INIT")
             assert interne.canonical_snapshot() == moteur.canonical_snapshot()
             famille3._fin_de_tour(interne, pol_a)
             famille3._fin_de_tour(moteur, pol_b)

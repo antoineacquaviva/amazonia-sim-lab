@@ -40,14 +40,12 @@ from engine.core import (
     apply_concertation_choice,
     finish_wave2,
     init_concertation_stepper,
+    init_turn_cursor,
+    play_from_cursor,
     play_game,
     query_concertation_decision,
     run_step1_ecoute,
     run_step2_pose_et_revelation,
-    run_step3_constructions,
-    run_step4a_engagement,
-    run_step4b_assaut,
-    run_step5a_accalmie,
     run_step5b_menage_ou_decompte,
     run_wave2_and_reveal,
 )
@@ -289,10 +287,8 @@ def _score_wave_options(
                     run_wave2_and_reveal(sim, trial)
                 if trial.force is not None:
                     raise RuntimeError("Intention alternative non appliquée")
-            run_step3_constructions(sim, partner)
-            run_step4a_engagement(sim, partner)
-            run_step4b_assaut(sim)
-            run_step5a_accalmie(sim, partner)
+            init_turn_cursor(sim, "STEP3_INIT")
+            play_from_cursor(sim, partner, stop_at_stage="STEP5B_MENAGE")
             ef, em = _eval_open_state_pair(sim)
             vf += weight * ef
             vm += weight * em
@@ -834,31 +830,23 @@ def run_flexibility_probe(
 
                     # Comparer le score de fin de partie (à suite identique)
                     for sim_t, ag_t in ((st_flex, ag_flex), (st_rig, ag_rig)):
-                        run_step3_constructions(sim_t, ag_t)
-                        run_step4a_engagement(sim_t, ag_t)
-                        run_step4b_assaut(sim_t)
-                        r5a = run_step5a_accalmie(sim_t, ag_t)
-                        if r5a is None:
-                            r5b = run_step5b_menage_ou_decompte(sim_t)
-                            if r5b is None:
-                                play_game(
-                                    sim_t,
-                                    sc,
-                                    make_agent("B3_ATTENTIF", bot_seed=b_seed + 700),
-                                    check_invariants=False,
-                                )
+                        init_turn_cursor(sim_t, "STEP3_INIT")
+                        res_t = play_from_cursor(sim_t, ag_t, stop_after_turn=True)
+                        if res_t is None:
+                            play_game(
+                                sim_t,
+                                sc,
+                                make_agent("B3_ATTENTIF", bot_seed=b_seed + 700),
+                                check_invariants=False,
+                            )
                     rigid_fallback_decisions += ag_rig.fallback_count
                     if st_flex.result is not None and st_rig.result is not None:
                         tree_deltas.append(
                             float(st_flex.result.score_final - st_rig.result.score_final)
                         )
                     break
-                run_step3_constructions(st, ag_norm)
-                run_step4a_engagement(st, ag_norm)
-                run_step4b_assaut(st)
-                if run_step5a_accalmie(st, ag_norm) is not None:
-                    break
-                if run_step5b_menage_ou_decompte(st) is not None:
+                init_turn_cursor(st, "STEP3_INIT")
+                if play_from_cursor(st, ag_norm, stop_after_turn=True) is not None:
                     break
 
     return {
@@ -949,14 +937,8 @@ def run_silence_anatomy_probe(
             )
         )
         # Tour 2 après avoir construit quelques tuiles en Tour 1
-        run_step1_ecoute(st, sc)
-        run_step2_pose_et_revelation(st, ag_b3)
-        run_step3_constructions(st, ag_b3)
-        run_step4a_engagement(st, ag_b3)
-        run_step4b_assaut(st)
-        if run_step5a_accalmie(st, ag_b3) is not None:
-            continue
-        if run_step5b_menage_ou_decompte(st) is not None:
+        init_turn_cursor(st, "TURN_START")
+        if play_from_cursor(st, ag_b3, sc, stop_after_turn=True) is not None:
             continue
         run_step1_ecoute(st, sc)
         trace = _WaveTrace(ag_b3)

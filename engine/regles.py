@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from engine.assises import PEUPLE_MAMMIFERES, PEUPLES_ONIRIQUES
@@ -22,11 +23,13 @@ from engine.state import (
     PROFILS_PISTE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    TAC_SUR_PLACE,
     TRACK_LEN,
     GameConfig,
     GameResult,
     GameState,
     RayonState,
+    TacticFace,
 )
 
 MODE_ECLOSION: str = "ECLOSION"
@@ -37,12 +40,15 @@ __all__ = (
     "MODE_PASSIF",
     "PARADE_COUCHE_MODES",
     "PROFILS_PISTE",
+    "CombatEvaluation",
     "build_triomphe_result",
     "check_triomphe_outcome",
     "compute_advance_dest",
+    "compute_combat_values",
     "compute_final_scoring",
     "compute_recul_dest",
     "effective_tile_mode",
+    "evaluate_combat",
     "marge_acquise_de_l_eveil",
     "max_col_oubli_reve",
     "next_wooded_toward_border",
@@ -62,6 +68,130 @@ __all__ = (
     "tile_recoils_after_combat",
     "tile_recoils_on_parade_only",
 )
+
+
+@dataclass(frozen=True, slots=True)
+class CombatEvaluation:
+    """Résultat pur et unifié du calcul d'un Combat (Seuil, Défense et Écart)."""
+
+    seuil: int
+    defense_base: int
+    defense_totale: int
+    ecart: int
+    mod_seuil_annule: bool
+    bonus_guerriere: int
+    bonus_coeur: int
+    bonus_def_insecte: int
+
+
+def compute_combat_values(
+    chiffre_grave: int,
+    rang: int,
+    tactic: TacticFace,
+    nb_defenseurs: int,
+    insectes: int,
+    duel: bool,
+    *,
+    nb_vrais_defenseurs: int | None = None,
+    cancels_sur_place: bool = False,
+    table_cancels_sur_place_insect: bool = False,
+    bonus_guerriere: int = 0,
+    bonus_coeur: int = 0,
+    bonus_def_insecte: int = 0,
+) -> CombatEvaluation:
+    """Formule unique pure d'un Combat, partagée entre moteur et bots (aucun état caché)."""
+    mod = tactic.mod_seuil
+    mod_annule = False
+    if mod > 0 and tactic.name == TAC_SUR_PLACE and (
+        cancels_sur_place or (table_cancels_sur_place_insect and insectes >= 1)
+    ):
+        mod = 0
+        mod_annule = True
+    seuil = max(1, int(chiffre_grave) + mod)
+    vrais = nb_defenseurs if nb_vrais_defenseurs is None else nb_vrais_defenseurs
+    b_coeur = bonus_coeur if (rang == 5 and vrais >= 1 and bonus_coeur > 0) else 0
+    b_def_ins = (
+        bonus_def_insecte
+        if (insectes >= 1 and vrais >= 1 and bonus_def_insecte > 0)
+        else 0
+    )
+    b_guer = max(0, bonus_guerriere)
+    defense_base = int(nb_defenseurs) + int(insectes) + (1 if duel else 0)
+    defense_totale = defense_base + b_guer + b_coeur + b_def_ins
+    return CombatEvaluation(
+        seuil=seuil,
+        defense_base=defense_base,
+        defense_totale=defense_totale,
+        ecart=defense_totale - seuil,
+        mod_seuil_annule=mod_annule,
+        bonus_guerriere=b_guer,
+        bonus_coeur=b_coeur,
+        bonus_def_insecte=b_def_ins,
+    )
+
+
+def evaluate_combat(
+    state: GameState,
+    ray_seat: int,
+    parcel_rang: int,
+    tactic: TacticFace,
+    *,
+    include_guerriere: bool = True,
+    exclude_mini_for_vrais: bool = True,
+) -> CombatEvaluation:
+    """Calcule le Combat effectif sur `(ray_seat, parcel_rang)` à partir de l'état de jeu."""
+    cfg = state.config
+    p = state.rayons[ray_seat].parcel(parcel_rang)
+    n_defs = len(p.defenseurs)
+    vrais = n_defs
+    if exclude_mini_for_vrais and n_defs > 0 and not cfg.tapir_clairiere:
+        ts07 = state.tiles.get("#07")
+        if (
+            ts07 is not None
+            and ts07.status == STATUS_ACTIF
+            and ts07.lent_mini_to_seat is not None
+            and not ts07.lent_mini_in_hand
+            and ts07.lent_mini_loc == ("FORET", ray_seat, p.rang)
+        ):
+            vrais = max(0, n_defs - 1)
+    canc_sp = state.is_tile_active_on_ray("#18", ray_seat) and tile_cancels_sur_place_seuil(
+        cfg, "#18"
+    )
+    tbl_sp_ins = state.is_tile_active("#18") and tile_cancels_sur_place_with_insect(
+        cfg, "#18"
+    )
+    b_guer = 0
+    if include_guerriere and state.is_tile_power_active_on_ray("#21", ray_seat):
+        ts21 = state.tiles["#21"]
+        b_guer = (
+            len(ts21.occupants)
+            if cfg.tambour_appel
+            else (len(ts21.occupants) + (1 if ts21.tambour else 0))
+        )
+    b_coeur = (
+        tile_coeur_defense_bonus(cfg, "#03")
+        if state.is_tile_active_on_ray("#03", ray_seat)
+        else 0
+    )
+    b_def_ins = (
+        tile_def_insect_defense_bonus(cfg, "#16")
+        if state.is_tile_active_on_ray("#16", ray_seat)
+        else 0
+    )
+    return compute_combat_values(
+        p.chiffre_grave,
+        p.rang,
+        tactic,
+        n_defs,
+        p.insectes,
+        p.duel,
+        nb_vrais_defenseurs=vrais,
+        cancels_sur_place=canc_sp,
+        table_cancels_sur_place_insect=tbl_sp_ins,
+        bonus_guerriere=b_guer,
+        bonus_coeur=b_coeur,
+        bonus_def_insecte=b_def_ins,
+    )
 
 
 def next_wooded_toward_border(ray: RayonState, from_rang: int) -> int | None:

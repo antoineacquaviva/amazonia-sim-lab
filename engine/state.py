@@ -855,6 +855,165 @@ class ConcertationCursor:
     recycled_when_zero: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class DecisionRequest:
+    """Demande de décision active, immuable, clonable et à décideur individuel unique."""
+
+    request_id: int
+    seat: int
+    kind: str
+    etape: str
+    context: str
+    tile_id: str = ""
+    col: int = 0
+    moment: str = ""
+    options: tuple[Any, ...] = ()
+    wave: int = 0
+    tentative_wave2: tuple[tuple[int, Any], ...] = ()
+    wave2_locked_seats: tuple[int, ...] = ()
+    own_wave1_action: Any = None
+    own_wave1_legal: tuple[Any, ...] = ()
+    own_wave2_chosen: Any = None
+    order_items: tuple[str, ...] = ()
+    piece: BagPiece | None = None
+    dice: tuple[int, ...] = ()
+
+
+@dataclass(slots=True)
+class TurnCursor:
+    """Curseur complet d'exécution d'un tour en pure structure de données (clonable, interruptible)."""
+
+    stage: str = "TURN_START"
+    next_request_id: int = 1
+    pending_decision: DecisionRequest | None = None
+    # Étape 2 — Vague 1
+    w1_seats: tuple[int, ...] = ()
+    w1_idx: int = 0
+    w1_subs: tuple[tuple[int, Any], ...] = ()
+    w1_has_choice: bool = False
+    lent_info: tuple[str, int] | None = None
+    extra_mini_sub: tuple[str, int, Any] | None = None
+    w1_awaiting_extra_mini: bool = False
+    w1_last_action: Any = None
+    w1_last_legal: tuple[Any, ...] = ()
+    preplan_seats: tuple[int, ...] = ()
+    preplan_idx: int = 0
+    preplan_plans: tuple[tuple[int, tuple[Any, ...]], ...] = ()
+    early_die: int | None = None
+    # Étape 2 — Vague 2 & dé des Oiseaux
+    w2_active_seats: tuple[int, ...] = ()
+    w2_idx: int = 0
+    w2_awaiting_lock: bool = False
+    w2_subs: tuple[tuple[int, Any], ...] = ()
+    w2_locked: tuple[tuple[int, bool], ...] = ()
+    w2_legal: tuple[tuple[int, tuple[Any, ...]], ...] = ()
+    w2_has_choice: bool = False
+    need_ois_obs: bool = False
+    ois_has_choice: bool = False
+    refl_seats: tuple[int, ...] = ()
+    refl_idx: int = 0
+    w2_final_subs: tuple[tuple[int, Any], ...] = ()
+    w2_changed: int = 0
+    ois_confirm_pending: bool = False
+    # Étapes 3 / 4.A / 5.A
+    step4a_sub_idx: int = 0
+    accalmie_had_choice: bool = False
+    defs_before_5a: int = 0
+    # Étape 4.B (Assaut) interruptible
+    assaut_col: int = 1
+    assaut_sub: str = "T1"  # "T1" | "T2_INIT" | "T2_MACHINE" | "BILAN"
+    assaut_remaining: tuple[tuple[int, str], ...] = ()
+    assaut_machine_idx: int = 0
+    assaut_pending_handled: bool = False
+    assaut_pending_choice: Any = None
+
+    def clone(self) -> TurnCursor:
+        return TurnCursor(
+            self.stage,
+            self.next_request_id,
+            self.pending_decision,
+            self.w1_seats,
+            self.w1_idx,
+            self.w1_subs,
+            self.w1_has_choice,
+            self.lent_info,
+            self.extra_mini_sub,
+            self.w1_awaiting_extra_mini,
+            self.w1_last_action,
+            self.w1_last_legal,
+            self.preplan_seats,
+            self.preplan_idx,
+            self.preplan_plans,
+            self.early_die,
+            self.w2_active_seats,
+            self.w2_idx,
+            self.w2_awaiting_lock,
+            self.w2_subs,
+            self.w2_locked,
+            self.w2_legal,
+            self.w2_has_choice,
+            self.need_ois_obs,
+            self.ois_has_choice,
+            self.refl_seats,
+            self.refl_idx,
+            self.w2_final_subs,
+            self.w2_changed,
+            self.ois_confirm_pending,
+            self.step4a_sub_idx,
+            self.accalmie_had_choice,
+            self.defs_before_5a,
+            self.assaut_col,
+            self.assaut_sub,
+            self.assaut_remaining,
+            self.assaut_machine_idx,
+            self.assaut_pending_handled,
+            self.assaut_pending_choice,
+        )
+
+    def as_key(self) -> tuple[Any, ...]:
+        return (
+            self.stage,
+            self.next_request_id,
+            self.pending_decision,
+            self.w1_seats,
+            self.w1_idx,
+            self.w1_subs,
+            self.w1_has_choice,
+            self.lent_info,
+            self.extra_mini_sub,
+            self.w1_awaiting_extra_mini,
+            self.w1_last_action,
+            self.w1_last_legal,
+            self.preplan_seats,
+            self.preplan_idx,
+            self.preplan_plans,
+            self.early_die,
+            self.w2_active_seats,
+            self.w2_idx,
+            self.w2_awaiting_lock,
+            self.w2_subs,
+            self.w2_locked,
+            self.w2_legal,
+            self.w2_has_choice,
+            self.need_ois_obs,
+            self.ois_has_choice,
+            self.refl_seats,
+            self.refl_idx,
+            self.w2_final_subs,
+            self.w2_changed,
+            self.ois_confirm_pending,
+            self.step4a_sub_idx,
+            self.accalmie_had_choice,
+            self.defs_before_5a,
+            self.assaut_col,
+            self.assaut_sub,
+            self.assaut_remaining,
+            self.assaut_machine_idx,
+            self.assaut_pending_handled,
+            self.assaut_pending_choice,
+        )
+
+
 _EMPTY_DICT_STR_INT: dict[str, int] = {}
 _EMPTY_LIST_STR: list[str] = []
 _INERT_METRICS: GameMetrics = GameMetrics()
@@ -1129,6 +1288,7 @@ class GameState:
         self.metrics_at_triomphe: GameMetrics | None = None
         self.clause_counters_at_triomphe: dict[str, int] | None = None
         self.concertation_cursor: ConcertationCursor | None = None
+        self.turn_cursor: TurnCursor | None = None
         self.clause_counters: dict[str, int] = {k: 0 for k in CLAUSE_KEYS}
         self.public_history: list[str] = []
         self.log: list[str] = []
@@ -1632,6 +1792,7 @@ class GameState:
         st.ray_trees_at_triomphe = self.ray_trees_at_triomphe
         st.ray_razed_at_triomphe = self.ray_razed_at_triomphe
         st.concertation_cursor = self.concertation_cursor
+        st.turn_cursor = None if self.turn_cursor is None else self.turn_cursor.clone()
         if self._fast_sim:
             st.metrics = _INERT_METRICS
             st.metrics_at_triomphe = None
@@ -1690,6 +1851,7 @@ class GameState:
         st.ray_trees_at_triomphe = self.ray_trees_at_triomphe
         st.ray_razed_at_triomphe = self.ray_razed_at_triomphe
         st.concertation_cursor = self.concertation_cursor
+        st.turn_cursor = None if self.turn_cursor is None else self.turn_cursor.clone()
         st.metrics = _INERT_METRICS
         st.metrics_at_triomphe = None
         st.clause_counters_at_triomphe = None
@@ -1705,6 +1867,7 @@ class GameState:
             self.tour,
             self.etape,
             self.concertation_cursor,
+            None if self.turn_cursor is None else self.turn_cursor.as_key(),
             tuple(self.hands),
             tuple(self.infiltre_in_bag),
             self.patron_ray,
@@ -1863,6 +2026,24 @@ class GameState:
                 for sd in self.seat_draws
             ),
             self.result,
+            *(
+                (self.turn_cursor.as_key(),)
+                if (
+                    self.turn_cursor is not None
+                    and (
+                        self.turn_cursor.pending_decision is not None
+                        or self.turn_cursor.stage
+                        not in (
+                            "TURN_START",
+                            "GAME_OVER",
+                            "STEP5A_INIT",
+                            "STEP5A_FINISH",
+                            "STEP5B_MENAGE",
+                        )
+                    )
+                )
+                else ()
+            ),
             tuple(sorted(self.clause_counters.items())),
         )
 

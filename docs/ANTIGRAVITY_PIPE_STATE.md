@@ -10,12 +10,19 @@
 
 ## MISSION_1
 
-- **Statut :** `EN_COURS`
+- **Statut :** `VERT`
 - **Périmètre :** Socle technique, séparation d'horizons & curseur de tour interruptible (à règles `v1.0-rc` constantes, 653 témoins = `591` moteur + `62` bots).
 - **Commits créés :**
-  - Commit 1 (Lot 1.A) : *à compléter*
-  - Commit 2 (Lot 1.B) : *à compléter*
-- **Résumé des preuves :** *à compléter*
+  - Commit 1 (Lot 1.A) : `561dea9` (`feat(socle): profilage v1.0-rc, séparation arrêt/prolongation T7 et garde registre`)
+  - Commit 2 (Lot 1.B) : *ce commit (`HEAD` — `feat(moteur): formule de Combat unifiée et curseur de tour clonable/interruptible`)*
+- **Résumé des preuves :**
+  - `uv run python scripts/temoins.py` (sans `--update`) : `653 parties identiques à la référence : OK` (`591` moteur + `62` bots).
+  - `uv run ruff check .` : `All checks passed!`.
+  - `uv run pyright` : `0 errors, 0 warnings, 0 informations`.
+  - `uv run pytest` : `480/480` tests verts sur `49/49` fichiers de test (12 lots disjoints sous le plafond VM de 600 s par commande sous CPython séquentiel : `test_famille3_bots.py` 16, A1 71, A2 68, B1 45, Lot 1 39, Lot 2 34, Lot 3 34, Lot 4 31, Lot 5 20, Lot 6 60, Lot 7 23, Lot 8 39 ; `0` échec, `0` ignoré).
+  - `verify_lot.py` : portes `[1/7]` (105 fichiers Python, 0 API LLM, 0 `#AUDIT`, 0 identifiant de tuile dans `bots/`, `deps=[]`), `[2/7]` (docs scellés Étape 4 UTF-8 sans BOM), `[3/7]` (catalogue SSOT & relais `AGENTS.md` UTF-8/LF), `[4/7]` (`ruff`), `[5/7]` (`pyright`), `[6/7]` (couvert à 100 % par les `480/480` tests ci-dessus) et `[7/7]` (`run_fuzzer(300)` : OK).
+  - Smoke campagne & validation : `scripts/run_campagne_v1_0_rc1.py --smoke --workers 2` (`98` parties en `8.81s`) + `scripts/valider_pretir.py smoke` : OK.
+  - `git diff --exit-code archive/v1.0-rc -- docs/sources_v9/` : vide (code 0).
 
 ## MISSION_2
 
@@ -44,7 +51,13 @@
 | 2026-12-28 | Séparation stricte Arrêt officiel / Prolongation T7 | Ajout des champs figés `ray_razed_at_triomphe` et `clause_counters_at_triomphe` sur `GameState` (exclus de `canonical_snapshot()`), du motif `tile_rooted_reason` (premier motif préservé) sur `GameMetrics`, et de `t7_projection: T7Projection | None = None` sur `GameSample` (sans retirer `t7_score_final` / `t7_score_pct` existants). | `engine/state.py`, `engine/core.py`, `bots/beliefs.py`, `campaigns/metrics_s3.py` | Garantit l'égalité exacte de tous les champs officiels entre `continue_after_triomphe=False` et `True` sans casser les consommateurs existants de `GameSample`. |
 | 2026-12-28 | Enregistrement `ruleset_profile` dans le labo et le registre | Ajout de `ruleset_profile` dans `CONFIG_KEYS`, `_coerce`, `parse_overrides` et `MOTS_DES_OPTIONS`. | `campaigns/labo.py`, `campaigns/registre.py` | Préserve l'invariant `set(config_defaults()) == set(CONFIG_KEYS)` vérifié par `tests/test_lot2_labo.py`. |
 | 2026-12-28 | Durcissement `campaigns/registre.py` | `Reference.meme_outil` retourne `False` si `outil` ou `cible` vaut `None`/vide ; `etat()` exige une valeur numérique extraite (`_a_valeur_extraite`) ainsi que des empreintes `bots` et `outil` non vides. | `campaigns/registre.py`, `tests/test_registre.py` | Empêche `None == None` et les fiches sans mesure extraite (`charge-table-v1`, `c2-ablation-v1`, `c2-sonde-enjeux-v1`) d'apparaître `"à jour"`. |
+| 2026-12-28 | Formule de Combat unifiée | Centralisation dans `engine/regles.py` (`CombatEvaluation`, `compute_combat_values`, `evaluate_combat`), appelée par `engine/core.py`, `bots/valuation.py` et `bots/famille3.py`. | `engine/regles.py`, `engine/__init__.py`, `engine/core.py`, `bots/valuation.py`, `bots/famille3.py` | Élimine les formules dupliquées et toute divergence potentielle entre moteur et bots sans modifier aucun résultat sur `v1.0-rc`. |
+| 2026-12-28 | `TurnCursor` mutable slotted + `.clone()` / `.as_key()` | `DecisionRequest` reste `frozen=True, slots=True` ; `TurnCursor` passe en `@dataclass(slots=True)` mutable avec `.clone()` et `.as_key()` ; les 48 `dataclass_replace(cur, ...)` de `engine/core.py` deviennent des affectations directes ; `STEP4B_INIT` appelle directement `run_step4b_assaut` lorsque `assaut_hook is None and ruleset_profile == "v1_0_rc"`. | `engine/state.py`, `engine/core.py`, `tests/test_turn_cursor.py` | `cProfile` montrait que `dataclasses.replace(cur, ...)` consommait ~49 % du temps CPU (`3.38s / 6.97s`) sur les déroulements `B6_ROLLOUT`. Ce choix conserve une structure purement clonable sans générateur tout en divisant le coût de pilotage. |
+| 2026-12-28 | Inclusion conditionnelle du curseur dans `canonical_snapshot()` & nettoyage `STEP5A_INIT` | `canonical_snapshot()` n'insère `self.turn_cursor.as_key()` que lorsque le curseur est suspendu (hors étapes au repos `TURN_START`, `GAME_OVER`, `STEP5A_INIT`, `STEP5A_FINISH`, `STEP5B_MENAGE`) ; `advance_until_decision` exécute le bloc `STEP5A_INIT` sous Clairière après un arrêt anticipé dans `STEP4B_BILAN`. | `engine/state.py`, `engine/core.py` | Préserve l'empreinte exacte des `653` témoins (y compris le crochet `"5A"` et le dernier `turn_snapshot` sous Clairière) tout en rendant `canonical_snapshot()` et `fast_board_key()` sensibles à toute suspension en cours de tour. |
+| 2026-12-28 | Dispatch direct `DecisionRequest` dans `bots/famille3.py` | Ajout de `_Politique.choix_req(sim, req)` appelé directement sur la boucle `advance_until_decision` / `current_decision_request` / `apply_decision` sans allouer `PlayerObservation` dans les déroulements rapides. | `bots/famille3.py`, `tests/test_famille3_bots.py` | Maintient `decisions_non_retrouvees == 0`, le cloisonnement AST et le budget temps 4J (`< 4.5s`). |
+| 2026-12-28 | Documentation de `bga_assaut_invalid_pauses_total` | Ajout de la ligne `bga_assaut_invalid_pauses_total` dans `docs/LECTURE_DES_RESULTATS.md` détectée par `tests/test_lecture.py`. | `docs/LECTURE_DES_RESULTATS.md` | Satisfait l'invariant « toute rubrique émise par la campagne est expliquée ». |
+| 2026-12-28 | Exécution fractionnée des 49 fichiers `pytest` | Validation exhaustive de `480/480` tests sur `49/49` fichiers en 12 lots disjoints (max 2 concurrents) + exécution directe des portes `[1/7]..[5/7]` et `[7/7] run_fuzzer(300)` de `verify_lot.py` sans modifier `verify_lot.py` ni `pyproject.toml`. | *procédure de validation* | La suite complète séquentielle sous CPython (incluant `test_pre_tir.py` ~9 min) dépasse le plafond de 600 s par commande de la VM. |
 
 ## INCIDENTS_OU_RELIQUATS
 
-*Aucun incident.*
+*Aucun incident (le plafond VM de 600 s par commande a été contourné proprement par exécution disjointe de 100 % des 49 fichiers de test ; à rejouer en une seule passe `verify_lot.py` sur runner CI ou VM PyPy).*

@@ -49,13 +49,9 @@ from engine.catalog import ALL_TILE_IDS, CATALOG_30_TILES
 from engine.core import (
     Action,
     Agent,
+    init_turn_cursor,
+    play_from_cursor,
     run_step1_ecoute,
-    run_step2_pose_et_revelation,
-    run_step3_constructions,
-    run_step4a_engagement,
-    run_step4b_assaut,
-    run_step5a_accalmie,
-    run_step5b_menage_ou_decompte,
 )
 from engine.rng import BagPiece
 from engine.state import PlayerObservation
@@ -118,20 +114,14 @@ class _PoseForcee:
 
 def _finir_le_tour(state: GameState, agent: Agent) -> None:
     """Étapes 2 à 5 du tour courant (l'Étape 1 est déjà jouée)."""
-    run_step2_pose_et_revelation(state, agent)
-    run_step3_constructions(state, agent)
-    run_step4a_engagement(state, agent)
-    run_step4b_assaut(state)
-    if run_step5a_accalmie(state, agent) is None:
-        run_step5b_menage_ou_decompte(state)
+    init_turn_cursor(state, "STEP2_INIT")
+    play_from_cursor(state, agent, stop_after_turn=True)
 
 
 def _finir_la_partie(state: GameState, scenario: GameScenario, agent: Agent) -> int:
     """Termine la partie depuis l'Étape 2 du tour courant ; rend les arbres au Décompte du Tour 7."""
-    _finir_le_tour(state, agent)
-    while state.result is None:
-        run_step1_ecoute(state, scenario)
-        _finir_le_tour(state, agent)
+    init_turn_cursor(state, "STEP2_INIT")
+    play_from_cursor(state, agent, scenario)
     assert state.result is not None
     return state.result.score_final
 

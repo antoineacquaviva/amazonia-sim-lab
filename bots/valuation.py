@@ -11,6 +11,7 @@ from bots.veille import lire_la_veillee
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.regles import (
     check_triomphe_outcome,
+    compute_combat_values,
     compute_final_scoring,
     max_col_oubli_reve,
     tile_auto_roots_clairiere_on_eclosion,
@@ -26,7 +27,6 @@ from engine.rng import MACHINE_ABATTEUSE
 from engine.state import (
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
-    TAC_SUR_PLACE,
     GameConfig,
     GameResult,
     GameState,
@@ -252,13 +252,16 @@ def effective_combat_seuil(
     auras: RayFrontierAuras,
 ) -> int:
     """Seuil de combat effectif sur la parcelle `p` sous la tactique `tac` et les auras du rayon."""
-    mod = tac.mod_seuil
-    if mod > 0 and tac.name == TAC_SUR_PLACE and (
-        auras.cancels_sur_place
-        or (auras.table_cancels_sur_place_insect and p.insectes >= 1)
-    ):
-        mod = 0
-    return max(1, int(p.chiffre_grave) + mod)
+    return compute_combat_values(
+        int(p.chiffre_grave),
+        int(p.rang),
+        tac,
+        0,
+        int(p.insectes),
+        False,
+        cancels_sur_place=auras.cancels_sur_place,
+        table_cancels_sur_place_insect=auras.table_cancels_sur_place_insect,
+    ).seuil
 
 
 def effective_parcel_defense(
@@ -269,14 +272,16 @@ def effective_parcel_defense(
     with_duel: bool = False,
 ) -> int:
     """Défense effective sur `p` (incluant bonus de Cœur défendu et Défenseur+Insecte)."""
-    n_defs = len(p.defenseurs) + extra_pawns
-    total = n_defs + int(p.insectes) + (1 if (p.duel or with_duel) else 0)
-    if n_defs >= 1:
-        if int(p.rang) == 5 and auras.coeur_bonus > 0:
-            total += auras.coeur_bonus
-        if int(p.insectes) >= 1 and auras.def_ins_bonus > 0:
-            total += auras.def_ins_bonus
-    return total
+    return compute_combat_values(
+        int(p.chiffre_grave),
+        int(p.rang),
+        TacticFace("", 0, 0),
+        len(p.defenseurs) + extra_pawns,
+        int(p.insectes),
+        bool(p.duel or with_duel),
+        bonus_coeur=auras.coeur_bonus,
+        bonus_def_insecte=auras.def_ins_bonus,
+    ).defense_totale
 
 
 def pawns_needed_for_parade(

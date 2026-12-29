@@ -429,6 +429,7 @@ def _build_fast_world_state(
     st.ray_trees_at_triomphe = None
     st.ray_razed_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
+    st.turn_cursor = None
     st.metrics = GameMetrics()
     st.metrics_at_triomphe = None
     st.clause_counters_at_triomphe = None

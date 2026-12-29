@@ -60,15 +60,12 @@ from engine.core import (
     apply_accalmie_action,
     apply_concertation_choice,
     finish_accalmie,
-    init_concertation_stepper,
+    init_turn_cursor,
+    play_from_cursor,
     query_concertation_decision,
     reconstruct_open_state,
     resolve_wave_simultaneous,
     run_step1_ecoute,
-    run_step3_constructions,
-    run_step4a_engagement,
-    run_step4b_assaut,
-    run_step5b_end_of_turn_constructions,
     run_step5b_menage_ou_decompte,
     wave1_tile_allowed,
 )
@@ -504,14 +501,11 @@ class SearchReferenceAgent:
     def _fast_rollout_concertation_and_5a(self, sim: GameState) -> float:
         """Exécute 3 -> 4.A -> 4.B -> 5.A rapide sur un clone _fast_sim sans créer d'observations 5.A."""
         cfg = sim.config
-        if not cfg.build_end_of_turn and any(
+        has_3 = not cfg.build_end_of_turn and any(
             ts.status == STATUS_A_CONSTRUIRE
             and (len(ts.occupants) + (1 if ts.tambour else 0)) == 2
             for ts in sim.tiles.values()
-        ):
-            sim.etape = "3_CONSTRUCTIONS"
-            init_concertation_stepper(sim, "3_CONSTRUCTIONS")
-            run_step3_constructions(sim, self._partner)
+        )
         has_4a = any(
             (
                 ts.status == STATUS_ACTIF
@@ -524,11 +518,10 @@ class SearchReferenceAgent:
             or (ts.in_bag and ts.drawn_by_seat is not None)
             for tid, ts in sim.tiles.items()
         )
-        if has_4a:
-            sim.etape = "4A_ENGAGEMENT"
-            init_concertation_stepper(sim, "4A_ENGAGEMENT")
-            run_step4a_engagement(sim, self._partner)
-        run_step4b_assaut(sim)
+        init_turn_cursor(
+            sim, "STEP3_INIT" if has_3 else ("STEP4A_INIT" if has_4a else "STEP4B_INIT")
+        )
+        play_from_cursor(sim, self._partner, stop_at_stage="STEP5A_INIT")
 
         # 5.A rapide fidèle à _RolloutPartnerPolicy (n'effectue que ENRACINER ou PASSER)
         sim.etape = "5A_ACCALMIE"
@@ -618,7 +611,8 @@ class SearchReferenceAgent:
                 for ts in sim.tiles.values()
             )
         ):
-            run_step5b_end_of_turn_constructions(sim, self._partner)
+            init_turn_cursor(sim, "STEP5B_BUILD_INIT")
+            play_from_cursor(sim, self._partner, stop_at_stage="STEP5B_MENAGE")
         return self._eval_apres_bilan(sim)
 
     def _fast_partner_oiseaux_die(

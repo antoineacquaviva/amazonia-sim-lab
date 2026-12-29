@@ -48,21 +48,22 @@ from engine.catalog import CATALOG_30_TILES, FAMILLE_NID, FAMILLE_REVE
 from engine.core import (
     Action,
     Agent,
-    ConcertationDecision,
-    apply_concertation_choice,
+    advance_until_decision,
+    apply_decision,
+    current_decision_request,
     finish_wave2,
-    init_concertation_stepper,
+    init_turn_cursor,
     list_legal_wave_actions,
-    query_concertation_decision,
+    play_from_cursor,
     reconstruct_open_state,
     resolve_wave_simultaneous,
     run_step1_ecoute,
     run_step2_pose_et_revelation,
-    run_step5b_menage_ou_decompte,
     run_wave2_and_reveal,
 )
 from engine.regles import (
     compute_advance_dest,
+    compute_combat_values,
     max_col_oubli_reve,
     tile_cancels_sur_place_seuil,
     tile_cancels_sur_place_with_insect,
@@ -85,6 +86,7 @@ from engine.state import (
     TAC_SUR_PLACE,
     TRACK_LEN,
     TRIOMPHE_OUTCOMES,
+    DecisionRequest,
     GameConfig,
     GameResult,
     GameState,
@@ -265,7 +267,6 @@ class _Table:
                     return None  # le Rêve de cette case oubliera le jeton
         tac = sim.tactic_at(col)
         pas = tac.avance
-        mod = tac.mod_seuil
         if pas > 1:
             for t in self.freins[ms]:
                 if tuiles[t].status == STATUS_ACTIF:
@@ -276,32 +277,55 @@ class _Table:
         p = ray.parcelles[dest - 1]
         if p.piege:
             return None
-        if mod > 0 and tac.name == TAC_SUR_PLACE:
+        canc_sp = False
+        tbl_sp_ins = False
+        if tac.mod_seuil > 0 and tac.name == TAC_SUR_PLACE:
             for t in self.sans_hausse[ms]:
                 if tuiles[t].status == STATUS_ACTIF:
-                    mod = 0
-            if mod and p.insectes >= 1:
+                    canc_sp = True
+                    break
+            if not canc_sp and p.insectes >= 1:
                 for t in self.sans_hausse_insecte:
                     if tuiles[t].status == STATUS_ACTIF:
-                        mod = 0
-        seuil = p.chiffre_grave + mod
-        return (dest, max(1, seuil))
+                        tbl_sp_ins = True
+                        break
+        seuil = compute_combat_values(
+            p.chiffre_grave,
+            dest,
+            tac,
+            0,
+            p.insectes,
+            False,
+            cancels_sur_place=canc_sp,
+            table_cancels_sur_place_insect=tbl_sp_ins,
+        ).seuil
+        return (dest, seuil)
 
     def defense(self, sim: GameState, ms: int, rang: int) -> int:
         p = sim.rayons[ms].parcelles[rang - 1]
         nb = len(p.defenseurs)
-        d = nb + p.insectes + (1 if p.duel else 0)
+        b_coeur = 0
+        b_ins = 0
         if nb:
             tuiles = sim.tiles
             if rang == 5:
                 for t, bonus in self.bonus_coeur[ms]:
                     if tuiles[t].status == STATUS_ACTIF:
-                        d += bonus
+                        b_coeur += bonus
             if p.insectes:
                 for t, bonus in self.bonus_insecte[ms]:
                     if tuiles[t].status == STATUS_ACTIF:
-                        d += bonus
-        return d
+                        b_ins += bonus
+        return compute_combat_values(
+            p.chiffre_grave,
+            rang,
+            sim.tactic_at(1),
+            nb,
+            p.insectes,
+            p.duel,
+            bonus_coeur=b_coeur,
+            bonus_def_insecte=b_ins,
+        ).defense_totale
 
     def degat(self, sim: GameState, ms: int, mt: str, rang: int) -> int:
         """Ce que coûterait une Percée, en demi-arbres (ordre de grandeur pour départager deux cibles)."""
@@ -549,12 +573,16 @@ class _Politique:
 
     # --- Concertation (pouvoirs, Accalmie, mises En jeu) ---
 
-    def choix(self, sim: GameState, dec: ConcertationDecision) -> Any:
-        options = dec.choices
-        if len(options) == 1 or dec.callback_kind == "ORDER":
+    def choix_req(self, sim: GameState, req: DecisionRequest) -> Any:
+        options = req.options
+        if len(options) == 1 or req.kind == "CONCERTATION_ORDER":
             return options[0]
-        u = self.alea(sim.tour, self.t.rang[dec.seat], 8 + ((len(dec.context) * 7 + len(options)) & 31))
-        if dec.callback_kind == "ACCALMIE":
+        u = self.alea(
+            sim.tour,
+            self.t.rang[req.seat],
+            8 + ((len(req.context) * 7 + len(options)) & 31),
+        )
+        if req.kind == "CONCERTATION_ACCALMIE":
             return self._accalmie(sim, options, u)
         return self._pouvoir(sim, options, u)
 
@@ -748,28 +776,26 @@ def _vague2(
             sd.kept_die = sd.dice[k]
             sd.discarded_die = sd.dice[1 - k]
     finish_wave2(sim, poses)
-    init_concertation_stepper(sim, "3_CONSTRUCTIONS")
+    init_turn_cursor(sim, "STEP3_INIT")
 
 
 def _fin_de_tour(sim: GameState, pol: _Politique) -> None:
     """Du curseur courant jusqu'au Ménage (ou au Décompte) : Engagement, Assaut, Bilan, Accalmie."""
-    dec = query_concertation_decision(sim)
-    while dec is not None:
-        dec = apply_concertation_choice(sim, pol.choix(sim, dec))
-    sim.concertation_cursor = None
-    if sim.result is None:
-        run_step5b_menage_ou_decompte(sim)
+    req = advance_until_decision(sim, stop_after_turn=True)
+    while req is not None:
+        apply_decision(sim, pol.choix_req(sim, req), actor_seat=req.seat, request_id=req.request_id)
+        req = advance_until_decision(sim, stop_after_turn=True)
 
 
 def _tours_suivants(sim: GameState, avenir: GameScenario, pol: _Politique) -> GameResult:
     """Joue les tours restants jusqu'à la fin officielle de la partie."""
     exotique = pol.t.exotique
     while sim.result is None:
-        run_step1_ecoute(sim, avenir)
         if exotique:
-            run_step2_pose_et_revelation(sim, _Adaptateur(sim, pol, {}, {}, None))
-            init_concertation_stepper(sim, "3_CONSTRUCTIONS")
+            init_turn_cursor(sim, "TURN_START")
+            play_from_cursor(sim, _Adaptateur(sim, pol, {}, {}, None), avenir, stop_at_stage="STEP3_INIT")
         else:
+            run_step1_ecoute(sim, avenir)
             _vague1(sim, pol, {})
             _vague2(sim, pol, {}, None, convenir=True)
         _fin_de_tour(sim, pol)
@@ -1255,7 +1281,7 @@ class RolloutAgent:
                     run_step2_pose_et_revelation(sim, ad)
                 else:
                     run_wave2_and_reveal(sim, ad)
-                init_concertation_stepper(sim, "3_CONSTRUCTIONS")
+                init_turn_cursor(sim, "STEP3_INIT")
             elif wave == 1:
                 _vague1(sim, pol, {moi: candidats[i]})
                 _vague2(sim, pol, {}, None, convenir=True)
@@ -1319,7 +1345,7 @@ class RolloutAgent:
                     run_step2_pose_et_revelation(sim, ad)
                 else:
                     run_wave2_and_reveal(sim, ad)
-                init_concertation_stepper(sim, "3_CONSTRUCTIONS")
+                init_turn_cursor(sim, "STEP3_INIT")
             else:
                 if avant_pose:
                     _vague1(sim, pol, {})
@@ -1338,11 +1364,17 @@ class RolloutAgent:
         pol = self._politique(table)
         h = self._hasard(obs, 6)
         pol.semer(h.suivant())
-        dec = query_concertation_decision(base.clone_fast())
-        if dec is None or dec.seat != obs.observer_seat or dec.choices != options:
+        probe = base.clone_fast()
+        req = advance_until_decision(probe, stop_after_turn=True)
+        if (
+            req is None
+            or current_decision_request(probe) != req
+            or req.seat != obs.observer_seat
+            or req.options != options
+        ):
             self.decisions_non_retrouvees += 1
             return options[0]
-        defaut = pol.choix(base, dec)
+        defaut = pol.choix_req(probe, req)
         if self.budget <= 0:
             return defaut
         nb_max = 4 + 2 * self.budget
@@ -1365,11 +1397,9 @@ class RolloutAgent:
         def valeur(i: int, k: int) -> int:
             while len(graines) <= k:
                 graines.append(h.suivant())
-            sim = base.clone_fast()
+            sim = probe.clone_fast()
             pol.semer(graines[k])
-            suite = apply_concertation_choice(sim, candidats[i])
-            while suite is not None:
-                suite = apply_concertation_choice(sim, pol.choix(sim, suite))
+            apply_decision(sim, candidats[i], actor_seat=req.seat, request_id=req.request_id)
             return self._valeur(table, sim, self._avenir(peuple, tour, k), pol)
 
         return candidats[self._departager(len(candidats), valeur, BUDGET_OUVERT * self.budget, defaut=True)]
