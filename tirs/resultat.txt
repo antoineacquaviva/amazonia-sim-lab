@@ -1,0 +1,4 @@
+Tir : labo.py marche2-candidat --volet p1-ablation --profils B4_EXPERT --tuiles 16-30 --graine 20261229
+Marche 2 [p1-ablation] : 2117 partie(s) en 782.33 s | dnr=0 | holdout_violations=0
+  Trios P1 : 960 sur tuiles=15
+Machine : PyPy 3.11.17, 4 cœurs, 783 s, code 0
