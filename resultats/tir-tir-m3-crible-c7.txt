@@ -1,0 +1,8 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel --reglage C7 --sans-arret-presage --profils-graines B1_DEBUTANT:2,B3_ATTENTIF:2,B4_EXPERT:2,B6_ROLLOUT:2,B6_ROLLOUT_X4:1 --workers 4
+Marche 2/3 [v1a-socle, reglage=C7_FORET_12234_D22, 7T_pleins] : 1773 partie(s) en 1868.19 s | dnr=0 | holdout_violations=0
+  B1_DEBUTANT|naturel (n=394, NORMAL) : score=52.55% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B3_ATTENTIF|naturel (n=394, NORMAL) : score=63.52% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B4_EXPERT|naturel (n=394, NORMAL) : score=64.14% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B6_ROLLOUT_X4|naturel (n=197, NORMAL) : score=78.59% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B6_ROLLOUT|naturel (n=394, NORMAL) : score=71.05% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+Machine : PyPy 3.11.17, 4 cœurs, 1868 s, code 0
