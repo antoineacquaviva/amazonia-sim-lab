@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3949 mesures, 184 calculs. 6 à jour, 0 à rejouer, 3943 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
+3964 mesures, 185 calculs. 6 à jour, 0 à rejouer, 3958 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -71,6 +71,28 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 P3 (ablation_1b1:B4_EXPERT) : écart moyen de ratio | B4_EXPERT | -0.01 ratio, sans marge | 960 paires |
 | Marche 2 P3 (heros_1expert:B3_ATTENTIF) : écart moyen de ratio | B3_ATTENTIF | -0.05 ratio, sans marge | 960 paires |
 | Marche 2 P3 (heros_1expert:B4_EXPERT) : écart moyen de ratio | B4_EXPERT | -0.06 ratio, sans marge | 960 paires |
+
+## tir-m2-p1-b4-b
+
+29 déc. 2026 · historique · commit `f517307` · `labo.py marche2-candidat --volet p1-ablation --profils B4_EXPERT --tuiles 16-30 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 P1 #16 : V = active - muette connue | B4_EXPERT | +0.20 arbres, sans marge | 64 trios |
+| Marche 2 P1 #17 : V = active - muette connue | B4_EXPERT | +0.27 arbres, sans marge | 64 trios |
+| Marche 2 P1 #18 : V = active - muette connue | B4_EXPERT | +0.14 arbres, sans marge | 64 trios |
+| Marche 2 P1 #19 : V = active - muette connue | B4_EXPERT | +0.31 arbres, sans marge | 64 trios |
+| Marche 2 P1 #20 : V = active - muette connue | B4_EXPERT | -0.58 arbres, sans marge | 64 trios |
+| Marche 2 P1 #21 : V = active - muette connue | B4_EXPERT | -0.33 arbres, sans marge | 64 trios |
+| Marche 2 P1 #22 : V = active - muette connue | B4_EXPERT | -0.02 arbres, sans marge | 64 trios |
+| Marche 2 P1 #23 : V = active - muette connue | B4_EXPERT | +1.53 arbres, sans marge | 64 trios |
+| Marche 2 P1 #24 : V = active - muette connue | B4_EXPERT | +2.27 arbres, sans marge | 64 trios |
+| Marche 2 P1 #25 : V = active - muette connue | B4_EXPERT | +0.02 arbres, sans marge | 64 trios |
+| Marche 2 P1 #26 : V = active - muette connue | B4_EXPERT | +0.23 arbres, sans marge | 64 trios |
+| Marche 2 P1 #27 : V = active - muette connue | B4_EXPERT | +1.03 arbres, sans marge | 64 trios |
+| Marche 2 P1 #28 : V = active - muette connue | B4_EXPERT | +0.48 arbres, sans marge | 64 trios |
+| Marche 2 P1 #29 : V = active - muette connue | B4_EXPERT | -0.62 arbres, sans marge | 64 trios |
+| Marche 2 P1 #30 : V = active - muette connue | B4_EXPERT | -0.69 arbres, sans marge | 64 trios |
 
 ## tir-m2-p1-b3
 
