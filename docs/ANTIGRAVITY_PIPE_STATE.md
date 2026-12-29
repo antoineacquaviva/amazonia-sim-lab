@@ -41,9 +41,18 @@
 
 ## MISSION_3
 
-- **Statut :** `A_FAIRE`
-- **Commits créés :** *aucun*
-- **Résumé des preuves :** *à compléter*
+- **Statut :** `VERT`
+- **Périmètre :** Catalogue complet des 30 Grandes Cartes (`#01`..`#30`) sur les 5 étiquettes (`ECOUTE`, `OUVERTURE`, `ASSAUT`, `CLOTURE`, `DECOMPTE`), batterie de tests positif/négatif + interactions ordonnées `01 -> 30`, et fiche `docs/REGLES_V1_CANDIDAT_MOTEUR.md`.
+- **Commits créés :**
+  - Commit 1 (Lot 3.A) : `802fac1` (`feat(candidat): catalogue déclaratif et effets complets des 30 Grandes Cartes`)
+  - Commit 2 (Lot 3.B) : *ce commit (`HEAD` — `feat(candidat): tests complets des 30 cartes et fiche REGLES_V1_CANDIDAT_MOTEUR`)*
+- **Résumé des preuves :**
+  - `uv run python scripts/temoins.py` (sans `--update`) : `653 parties identiques à la référence : OK` (`591` moteur + `62` bots).
+  - `uv run ruff check .` : `All checks passed!`.
+  - `uv run pyright` : `0 errors, 0 warnings, 0 informations`.
+  - `uv run pytest` : `534/534` tests verts sur `52/52` fichiers de test (`0` échec, `0` ignoré), exécutés en 12 lots disjoints sous le plafond VM de 600 s (`test_catalogue_v1_candidat` 35, `test_candidat_chassis`+`test_fin_alternative_journal`+`test_turn_cursor` 25, `test_famille3_bots` solo 16, `test_pre_tir` 9, `test_lot2_labo` 21, B1a 111, B1b 55, B2a 62, B2b1 42, B2b2 33, C1 85, C2 40 ; total = `534`).
+  - `verify_lot.py` portes `[1/7]..[3/7]` (`verify_zero_paid_llm_api`, `verify_sealed_etape4_docs`, `verify_v1_catalog_and_docs`) + encodage UTF-8 sans BOM / LF sur les 5 nouveaux fichiers : OK (113 fichiers Python).
+  - `git diff --exit-code archive/v1.0-rc -- docs/sources_v9/` : vide (code 0).
 
 ## MISSION_4
 
@@ -71,6 +80,11 @@
 | 2026-12-28 | Registre d'effets par étiquette & auto-résolution | Ajout de `register_effect_applier`, `group_consecutive_protector_effects` et `_handle_effect_request` (auto-résolution à 0 arrêt lorsqu'une demande obligatoire `CONCERTATION_OPTION` n'a qu'1 seule cible légale) sur les étiquettes `ECOUTE`, `OUVERTURE`, `ASSAUT`, `CLOTURE`, `DECOMPTE`. | `engine/candidat.py`, `engine/__init__.py` | Prépare le branchement propre des 30 Grandes Cartes en Mission 3 avec ordre strict `01 -> 30` et regroupement par Protecteur. |
 | 2026-12-29 | 9 cartes « Fin alternative » (`4A.2D`) & garde Tour 7 | Contrat déclaratif `contracts/fin_alternative_v1.json` + module `engine/fin_alternative.py` ; réutilisation de `OUTCOME_TRIOMPHE_EVEIL` / `OUTCOME_TRIOMPHE_SOMMEIL` ; RNG indépendant `derived_seed` (SHA-256 + SplitMix64) ; ajout du garde `not all(state.col_sombre)` sur le clonage de prolongation Tour 7. | `contracts/fin_alternative_v1.json`, `engine/fin_alternative.py`, `engine/candidat.py`, `engine/__init__.py` | Compatibilité avec les consommateurs existants, indépendance stricte vis-à-vis du sac/dés, et prévention d'un Tour 8 si la centrale s'active en fin de Tour 7. |
 | 2026-12-29 | Journal factuel brut neutre (`fact-journal-v1`) | Création de `engine/fact_journal.py` et `docs/SCHEMA_JOURNAL_BRUT_V1.md` (export JSON/JSONL, 4 porteurs, 4 catégories de geste, aucun barème `3/5/7`) ; désactivé pendant `_fast_sim` et remis à `None` dans `clone()` / `clone_fast()`. | `engine/fact_journal.py`, `engine/state.py`, `engine/candidat.py`, `docs/SCHEMA_JOURNAL_BRUT_V1.md` | Fournit aux lecteurs post-simulation une trace brute neutre sans ralentir ni polluer la recherche rapide ou la branche de prolongation Tour 7. |
+| 2026-12-29 | Catalogue déclaratif séparé `tiles_v1_0_candidat.json` | Création de `contracts/tiles_v1_0_candidat.json` et `engine/catalog_candidat.py` (`candidat_places_en_jeu`) sans toucher au SSOT `contracts/tiles_v1_0_rc1.json`. | `contracts/tiles_v1_0_candidat.json`, `engine/catalog_candidat.py`, `engine/__init__.py` | Préserve intégralement les 653 témoins `v1.0-rc` tout en décrivant explicitement les places *En jeu* (`0` ou `2`) et les 5 étiquettes du candidat. |
+| 2026-12-29 | Sous-étapes multi-coups `TurnCursor.cand_effect_sub` & `_run_effect_step` | Ajout de `cand_effect_sub: tuple[Any, ...]` (cloné et clé dans `as_key()`) et progression sûre par `prev_idx` dans `_run_effect_step`, `_handle_effect_request` et `candidat_apply_decision` (neutralisées sautées). | `engine/state.py`, `engine/candidat.py`, `engine/candidat_cards.py` | Permet de suspendre, cloner et reprendre proprement les effets séquentiels (`#02`, `#03`, `#04`, `#05`, `#06`, `#11..#15`, `#23`, `#26`) sans sauter de carte ni utiliser de générateur. |
+| 2026-12-29 | Pièces de cartes candidat isolées dans `GameState` | Ajout de `caiman_pos`, `candidat_matamata_pos`, `candidat_anaconda_machine` et `candidat_decompte_bonus`, inclus dans `fast_board_key()` et `canonical_snapshot()` uniquement sous `RULESET_PROFILE_CANDIDAT` et audités par `audit_invariants`. | `engine/state.py`, `engine/core.py`, `bots/beliefs.py` | Modélise proprement `#01`, `#07`, `#09`, `#10`, `#25` sans polluer `matamata_couvre` ni l'empreinte des témoins `v1_0_rc`. |
+| 2026-12-29 | Flux RNG indépendant pour `#02 Le Jaguar` | Clé de pioche calculée par `derived_seed(f"jaguar_bag_key:{tour}", scenario.scenario_seed) / float(1 << 64)` dans `candidat_run_ecoute` sans décaler les 21 clés fixes du sac ; Enracinement interdit tant que `ts.in_bag` est vrai. | `engine/candidat.py`, `engine/candidat_cards.py` | Garantit la stabilité CRN des tirages du sac lorsque le Jaguar entre ou sort du sac. |
+| 2026-12-29 | Spécificités `#16` Termitière, `#23` Cheffe & `#26` Pas Inversés | `#16` conserve **tous** ses Insectes après Parade sur sa parcelle ; `#23` filtre les Rêves si les 6 cases sont occupées et termine proprement `VIA_23` si aucune cible légale ; `#26` Recule de `max(0, tac.avance)` parcelles boisées et efface son drapeau après son Combat. | `engine/candidat.py`, `engine/candidat_cards.py`, `docs/REGLES_V1_CANDIDAT_MOTEUR.md` | Respecte strictement la spécification des 30 Grandes Cartes et maintient la terminaison sûre du curseur. |
 
 ## INCIDENTS_OU_RELIQUATS
 
