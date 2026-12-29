@@ -1,0 +1,7 @@
+Tir : labo.py marche2-candidat --volet p2-rejeux --profils B6_ROLLOUT,B4_EXPERT,B3_ATTENTIF --decisions-par-profil 36 --k-avenirs 6 --graine 20261229
+Marche 2 [p2-rejeux] : 3222 partie(s) en 1198.61 s | dnr=0 | holdout_violations=0
+  Rejeux P2 OK : 108 / 108 (K=6)
+  B3_ATTENTIF : rejeux=36 | impact_moy=2.620 arbres | B1_top=13
+  B4_EXPERT : rejeux=36 | impact_moy=2.556 arbres | B1_top=12
+  B6_ROLLOUT : rejeux=36 | impact_moy=3.194 arbres | B1_top=14
+Machine : PyPy 3.11.17, 4 cœurs, 1199 s, code 0
