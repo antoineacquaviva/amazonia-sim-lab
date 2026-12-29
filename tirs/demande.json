@@ -1,0 +1,7 @@
+{
+  "commande": [
+    "etalonnage-presages",
+    "--workers",
+    "4"
+  ]
+}
