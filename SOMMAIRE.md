@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3911 mesures, 181 calculs. 6 à jour, 0 à rejouer, 3905 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
+3941 mesures, 182 calculs. 6 à jour, 0 à rejouer, 3935 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -49,6 +49,43 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 69.14 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B3_SANS_APPARIEMENT | 72.22 %, descriptif | 579 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_SANS_APPARIEMENT | 70.35 %, descriptif | 197 parties |
+
+## tir-m2-p1-b3
+
+29 déc. 2026 · historique · commit `fd9689e` · `labo.py marche2-candidat --volet p1-ablation --profils B3_ATTENTIF --tuiles toutes --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 P1 #01 : V = active - muette connue | B3_ATTENTIF | +0.19 arbres, sans marge | 64 trios |
+| Marche 2 P1 #02 : V = active - muette connue | B3_ATTENTIF | +0.05 arbres, sans marge | 64 trios |
+| Marche 2 P1 #03 : V = active - muette connue | B3_ATTENTIF | -0.75 arbres, sans marge | 64 trios |
+| Marche 2 P1 #04 : V = active - muette connue | B3_ATTENTIF | +0.02 arbres, sans marge | 64 trios |
+| Marche 2 P1 #05 : V = active - muette connue | B3_ATTENTIF | -0.62 arbres, sans marge | 64 trios |
+| Marche 2 P1 #06 : V = active - muette connue | B3_ATTENTIF | -0.03 arbres, sans marge | 64 trios |
+| Marche 2 P1 #07 : V = active - muette connue | B3_ATTENTIF | +0.02 arbres, sans marge | 64 trios |
+| Marche 2 P1 #08 : V = active - muette connue | B3_ATTENTIF | +0.33 arbres, sans marge | 64 trios |
+| Marche 2 P1 #09 : V = active - muette connue | B3_ATTENTIF | -0.02 arbres, sans marge | 64 trios |
+| Marche 2 P1 #10 : V = active - muette connue | B3_ATTENTIF | +0.02 arbres, sans marge | 64 trios |
+| Marche 2 P1 #11 : V = active - muette connue | B3_ATTENTIF | -0.06 arbres, sans marge | 64 trios |
+| Marche 2 P1 #12 : V = active - muette connue | B3_ATTENTIF | -0.06 arbres, sans marge | 64 trios |
+| Marche 2 P1 #13 : V = active - muette connue | B3_ATTENTIF | -0.86 arbres, sans marge | 64 trios |
+| Marche 2 P1 #14 : V = active - muette connue | B3_ATTENTIF | -1.30 arbres, sans marge | 64 trios |
+| Marche 2 P1 #15 : V = active - muette connue | B3_ATTENTIF | -0.30 arbres, sans marge | 64 trios |
+| Marche 2 P1 #16 : V = active - muette connue | B3_ATTENTIF | +0.22 arbres, sans marge | 64 trios |
+| Marche 2 P1 #17 : V = active - muette connue | B3_ATTENTIF | +0.47 arbres, sans marge | 64 trios |
+| Marche 2 P1 #18 : V = active - muette connue | B3_ATTENTIF | +0.16 arbres, sans marge | 64 trios |
+| Marche 2 P1 #19 : V = active - muette connue | B3_ATTENTIF | +1.00 arbres, sans marge | 64 trios |
+| Marche 2 P1 #20 : V = active - muette connue | B3_ATTENTIF | +0.41 arbres, sans marge | 64 trios |
+| Marche 2 P1 #21 : V = active - muette connue | B3_ATTENTIF | -0.14 arbres, sans marge | 64 trios |
+| Marche 2 P1 #22 : V = active - muette connue | B3_ATTENTIF | -0.17 arbres, sans marge | 64 trios |
+| Marche 2 P1 #23 : V = active - muette connue | B3_ATTENTIF | -0.08 arbres, sans marge | 64 trios |
+| Marche 2 P1 #24 : V = active - muette connue | B3_ATTENTIF | +0.83 arbres, sans marge | 64 trios |
+| Marche 2 P1 #25 : V = active - muette connue | B3_ATTENTIF | -0.97 arbres, sans marge | 64 trios |
+| Marche 2 P1 #26 : V = active - muette connue | B3_ATTENTIF | -0.20 arbres, sans marge | 64 trios |
+| Marche 2 P1 #27 : V = active - muette connue | B3_ATTENTIF | -0.23 arbres, sans marge | 64 trios |
+| Marche 2 P1 #28 : V = active - muette connue | B3_ATTENTIF | -0.52 arbres, sans marge | 64 trios |
+| Marche 2 P1 #29 : V = active - muette connue | B3_ATTENTIF | -1.00 arbres, sans marge | 64 trios |
+| Marche 2 P1 #30 : V = active - muette connue | B3_ATTENTIF | -0.19 arbres, sans marge | 64 trios |
 
 ## tir-manuel-52104243231
 
