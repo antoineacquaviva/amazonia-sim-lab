@@ -1,0 +1,30 @@
+Tir : labo.py etalonnage-presages --workers 4
+Étalonnage Marche 1 — 9 Présages (durée=2116.62s, source_grille=calibree_debit, dnr=0)
+Grille actuelle vs proposée (3J / 4J / 5J / 6J) :
+  #01 : actuel=[7, 7, 7, 8] -> proposé=[3, 3, 3, 8]
+  #03 : actuel=[8, 8, 8, 9] -> proposé=[6, 8, 9, 14]
+  #05 : actuel=[6, 7, 9, 9] -> proposé=[1, 5, 9, 9]
+  #13 : actuel=[8, 8, 9, 10] -> proposé=[10, 10, 12, 12]
+  #14 : actuel=[5, 7, 8, 10] -> proposé=[1, 1, 1, 11]
+  #15 : actuel=[6, 7, 8, 10] -> proposé=[1, 15, 15, 15]
+  #19 : actuel=[9, 10, 11, 13] -> proposé=[1, 3, 5, 9]
+  #20 : actuel=[5, 8, 9, 11] -> proposé=[1, 6, 6, 6]
+  #29 : actuel=[7, 7, 9, 10] -> proposé=[1, 1, 1, 1]
+Débit moyen cumulé T4 / T6 (B6_ROLLOUT) :
+  #01 : 3J:3.8/5.4  4J:4.1/5.5  5J:4.9/7.0  6J:4.9/7.4
+  #03 : 3J:4.9/6.2  4J:4.1/5.6  5J:5.2/7.0  6J:6.0/8.1
+  #05 : 3J:4.1/6.0  4J:3.5/5.3  5J:4.7/7.2  6J:5.5/8.1
+  #13 : 3J:4.1/6.0  4J:4.9/7.2  5J:6.1/8.8  6J:6.5/9.1
+  #14 : 3J:3.8/5.8  4J:4.8/6.5  5J:6.1/8.7  6J:6.9/9.7
+  #15 : 3J:3.6/5.8  4J:4.9/7.0  5J:6.1/8.0  6J:6.3/8.8
+  #19 : 3J:3.0/5.0  4J:4.2/7.5  5J:4.3/9.0  6J:4.7/9.5
+  #20 : 3J:1.8/2.5  4J:1.4/4.0  5J:2.9/6.1  6J:4.6/9.4
+  #29 : 3J:2.4/4.5  4J:3.6/7.0  5J:4.0/8.1  6J:5.2/11.0
+Vérification active (T1-T4 / T5-T6 / T7 / Présage %) :
+  B6_ROLLOUT [naturel_394, n=394] : T1-T4=45.94% | T5-T6=21.07% | T7=32.99% | Présage=74.87% | score=76.7% | dnr=0
+  B6_ROLLOUT [force_1158, n=1158] : T1-T4=48.20% | T5-T6=18.82% | T7=32.98% | Présage=73.94% | score=77.1% | dnr=0
+  B4_EXPERT [naturel_394, n=394] : T1-T4=45.94% | T5-T6=16.75% | T7=37.31% | Présage=67.51% | score=71.8% | dnr=0
+  B4_EXPERT [force_1158, n=1158] : T1-T4=43.32% | T5-T6=17.75% | T7=38.93% | Présage=67.12% | score=71.4% | dnr=0
+  B3_ATTENTIF [naturel_394, n=394] : T1-T4=47.21% | T5-T6=15.74% | T7=37.06% | Présage=67.51% | score=72.1% | dnr=0
+  B3_ATTENTIF [force_1158, n=1158] : T1-T4=47.35% | T5-T6=18.55% | T7=34.10% | Présage=70.41% | score=72.5% | dnr=0
+Machine : PyPy 3.11.17, 4 cœurs, 2117 s, code 0
