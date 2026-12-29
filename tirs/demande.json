@@ -1,0 +1,16 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--plans",
+    "naturel",
+    "--reglage",
+    "C0",
+    "--sans-arret-presage",
+    "--profils-graines",
+    "B1_DEBUTANT:2,B3_ATTENTIF:2,B4_EXPERT:2,B6_ROLLOUT:2,B6_ROLLOUT_X4:1",
+    "--workers",
+    "4"
+  ]
+}
