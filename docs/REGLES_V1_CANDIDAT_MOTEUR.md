@@ -80,18 +80,18 @@ Toutes les cartes ont **2 places de chantier**.
 
 ## 4. Les 9 *Présages* (`contracts/fin_alternative_v1.json`)
 
-Tirage uniforme indépendant (`derived_seed("fin_alternative", scenario_seed)`) parmi les cartes dont la Tuile jumelle siège sur la table (`0` carte sur les 3 tables pures `N4-MHRE`, `N4-MHOE`, `N4-RHOE`, soit `1 158` départs forcés). Les valeurs `piste_initiale` ci-dessous restent provisoires jusqu'à validation auteur après le rapport Marche 1.
+Tirage uniforme indépendant (`derived_seed("fin_alternative", scenario_seed)`) parmi les cartes dont la Tuile jumelle siège sur la table (`0` carte sur les 3 tables pures `N4-MHRE`, `N4-MHOE`, `N4-RHOE`, soit `1 158` départs forcés). Grille unique **`v2-Normal`** sans décalage de difficulté :
 
-| Présage | Famille | Piste provisoire `3J/4J/5J/6J` | Motif `S-Qualitatif` (`-2` au lieu de `-1`) |
+| Présage | Famille | Piste `v2-Normal` `3J/4J/5J/6J` | Motif `S-Qualitatif` (`-2` au lieu de `-1`) |
 | --- | --- | --- | --- |
-| `#01` | Éveil | `7 / 7 / 7 / 8` | Parade sous Tactique *Sur place* |
-| `#03` | Éveil | `8 / 8 / 8 / 9` | Parade sur parcelle de rang 4 ou 5 (Cœur) |
-| `#05` | Éveil | `6 / 7 / 9 / 9` | Parade sous Tactique *Au loin* |
-| `#13` | Éveil | `8 / 8 / 9 / 10` | Parade contre une *Abatteuse* |
-| `#14` | Éveil | `5 / 7 / 8 / 10` | Parade contre un *Bulldozer* |
-| `#15` | Éveil | `6 / 7 / 8 / 10` | Parade sous Tactique *Devant* |
-| `#19` | Sommeil | `9 / 10 / 11 / 13` | Jeton Oublié seul sur sa case |
-| `#20` | Sommeil | `5 / 8 / 9 / 11` | Jeton *Bulldozer* Oublié |
-| `#29` | Sommeil | `7 / 7 / 9 / 10` | Jeton *Abatteuse* Oublié |
+| `#01` | Éveil | `9 / 10 / 11 / 12` | Parade sous Tactique *Sur place* |
+| `#03` | Éveil | `10 / 11 / 12 / 13` | Parade sur parcelle de rang 4 ou 5 (Cœur) |
+| `#05` | Éveil | `8 / 10 / 12 / 13` | Parade sous Tactique *Au loin* |
+| `#13` | Éveil | `11 / 13 / 14 / 15` | Parade contre une *Abatteuse* |
+| `#14` | Éveil | `10 / 12 / 15 / 17` | Parade contre un *Bulldozer* |
+| `#15` | Éveil | `9 / 12 / 15 / 17` | Parade sous Tactique *Devant* |
+| `#19` | Sommeil | `8 / 10 / 11 / 13` | Jeton Oublié seul sur sa case |
+| `#20` | Sommeil | `5 / 7 / 10 / 12` | Jeton *Bulldozer* Oublié |
+| `#29` | Sommeil | `7 / 9 / 11 / 13` | Jeton *Abatteuse* Oublié |
 
-Condition d'arrêt en fin d'Assaut (après la case 6) : `remaining <= 0`, OU `remaining == 1` avec la Tuile jumelle **Enracinée**.
+Condition d'arrêt en fin d'Assaut (après la case 6) : `remaining <= 0`, OU `remaining == 1` avec la Tuile jumelle **Enracinée**. Aux Tours 1 à 6, l'issue est `TRIOMPHE_EVEIL` ou `TRIOMPHE_SOMMEIL` (`presage_atteint_tour7 = False`, prolongation clonée dans `projected_t7`). Au Tour 7, l'issue est toujours `DECOMPTE_FINAL` (`projected_t7 = None`), et `presage_atteint_tour7` vaut `True` si la condition du Présage est atteinte en fin d'Assaut T7.

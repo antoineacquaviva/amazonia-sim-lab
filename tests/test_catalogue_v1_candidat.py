@@ -203,7 +203,7 @@ def test_card_01_caiman_noir() -> None:
     _put_on_track(st, sm, MACHINE_ABATTEUSE, 5)
     _run_assaut_col(st, 5)
     assert st.rayons[sm].abatteuse.pos == 2
-    assert _has_card_op(st, "#01", "CAIMAN_RECUL_PARADE")
+    assert _has_card_op(st, "#01", "RECUL_CAIMAN")
     assert audit_invariants(st) == []
 
 
@@ -472,7 +472,7 @@ def test_card_10_matamata() -> None:
     assert st.patron_ray == sr
     assert st.tiles["#10"].status == STATUS_A_CONSTRUIRE
     assert st.candidat_matamata_pos is None
-    assert _has_card_op(st, "#10", "MATAMATA_ABSORBE_PERCEE")
+    assert _has_card_op(st, "#10", "BOUCLIER_MATAMATA")
     assert audit_invariants(st) == []
 
 

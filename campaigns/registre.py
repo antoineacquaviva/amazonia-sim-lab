@@ -51,6 +51,7 @@ INSTRUMENTS: dict[str, str] = {
     "banc-d3a": "labo",
     "banc-d3b": "labo",
     "etalonnage-presages": "etalonnage_presages",
+    "sonde-3-bras": "sonde_candidat",
     "pretir": "programme",
     "campagne": "runner_s5",
 }
@@ -191,6 +192,7 @@ def empreinte_outil(racine: Path, instrument: str) -> str | None:
         "contracts/tiles_v1_0_rc1.json",
         "contracts/tiles_v1_0_candidat.json",
         "contracts/fin_alternative_v1.json",
+        "docs/lecteurs_v1/amazonia_intentions_reponses_2026-12-29_1106.md",
     ):
         cp = racine / rel
         if cp.is_file():
@@ -800,6 +802,31 @@ def _d_etalonnage_presages(r: dict[str, Any]) -> Iterator[Mesure | None]:
             )
 
 
+def _de_sonde_3_bras(r: dict[str, Any]) -> Iterator[Mesure | None]:
+    ecarts = r.get("ecarts_ponderes") or {}
+    tile_id = r.get("tile_id")
+    bot = r.get("bot")
+    nid_mode = r.get("nid_mode")
+    n_starts = r.get("n_starts")
+    mots = ["sonde-3-bras", str(tile_id), str(nid_mode), "ablation", "5.3A"]
+    for cle, libelle in (
+        ("active_moins_muette_connue", f"Sonde 3 bras {tile_id} ({nid_mode}) : active - muette connue"),
+        ("active_moins_muette_a_l_insu", f"Sonde 3 bras {tile_id} ({nid_mode}) : active - muette à l'insu"),
+    ):
+        val = ecarts.get(cle)
+        if isinstance(val, (int, float)):
+            yield _mesure(
+                libelle,
+                (float(val), None),
+                "arbres",
+                "ecart",
+                chemin=f"ecarts_ponderes/{cle}",
+                bots=[bot],
+                mots=mots,
+                taille={"departs": n_starts},
+            )
+
+
 _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "comparer": _de_comparaison,
     "examen": _d_examen,
@@ -814,6 +841,7 @@ _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "banc-d3a": _de_banc_d3a,
     "banc-d3b": _de_banc_d3b,
     "etalonnage-presages": _d_etalonnage_presages,
+    "sonde-3-bras": _de_sonde_3_bras,
     "campagne": _de_campagne,
 }
 

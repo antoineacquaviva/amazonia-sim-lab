@@ -5905,6 +5905,14 @@ def play_from_cursor(
         )
         if req is None:
             if (
+                state.fact_journal is not None
+                and not state._fast_sim
+                and scenario is not None
+            ):
+                state.fact_journal.sync_state_meta(
+                    state, scenario_seed=scenario.scenario_seed
+                )
+            if (
                 state.result is not None
                 and state.candidat_pending_projection is not None
                 and scenario is not None
@@ -5928,6 +5936,8 @@ def play_from_cursor(
                     state.projected_t7_ray_razed = tuple(
                         r.est_rase for r in proj.rayons
                     )
+                    if state.fact_journal is not None and not state._fast_sim:
+                        state.fact_journal.record_projected_t7(proj, proj_res)
             return state.result
         choice = dispatch_agent_decision(state, req, agent)
         apply_decision(

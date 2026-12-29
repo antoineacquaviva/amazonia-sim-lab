@@ -75,6 +75,22 @@ def _lien_seats_sorted(state: GameState, tile_id: str) -> tuple[int, int]:
     return (vois, prot)
 
 
+def _decideur_seat(state: GameState, tile_id: str) -> int:
+    return state.config.tile_lien_seats(tile_id)[0]
+
+
+def _jeton_id(state: GameState, ms: int, mt: str) -> str:
+    from engine.candidat import candidat_jeton_id
+
+    return candidat_jeton_id(state, ms, mt)
+
+
+def _col_str(mach: Any) -> str:
+    from engine.candidat import candidat_col_str
+
+    return candidat_col_str(mach)
+
+
 def _lien_wooded_parcels(
     state: GameState,
     tile_id: str,
@@ -254,6 +270,8 @@ def _forget_machine_by_card(state: GameState, tile_id: str, ms: int, mt: str) ->
     col = mach.track_col
     if col <= 0:
         return
+    jid = _jeton_id(state, ms, mt)
+    s_p = _decideur_seat(state, tile_id)
     was_alone = _is_alone_on_col(state, col, ms, mt)
     mach.track_col = 0
     bp = machine_piece(state.config.peuples[ms], mt)
@@ -262,8 +280,11 @@ def _forget_machine_by_card(state: GameState, tile_id: str, ms: int, mt: str) ->
         state,
         tile_id,
         "OUBLI_MACHINE",
-        col=col,
-        detail=f"{bp.label()},seul={was_alone}",
+        col=0,
+        detail=(
+            f"jeton={jid};cause=CARTE;decideur_seat={s_p};"
+            f"col_avant={col};col_apres=SAC;seul={1 if was_alone else 0}"
+        ),
     )
     if state.central_track is not None and not state.candidat_suppress_central_stop:
         delta = record_central_oubli(state, mtype=mt, was_alone_on_col=was_alone)
@@ -273,12 +294,12 @@ def _forget_machine_by_card(state: GameState, tile_id: str, ms: int, mt: str) ->
                 fj.record_operation(
                     tour=state.tour,
                     etape=state.etape,
-                    col=col,
+                    col=0,
                     porteur="P3_PRESAGE",
                     source=state.central_track.card_id,
                     categorie_geste="rangement_arbitre",
                     action="AVANCE_PISTE_SOMMEIL",
-                    detail=f"delta={delta},reste={state.central_track.remaining}",
+                    detail=f"delta={delta};reste={state.central_track.remaining};jeton={jid}",
                 )
 
 
@@ -345,6 +366,7 @@ def _glide_reve_step(
 ) -> None:
     """Glisse `reve_tid` d'1 case sans Rêve dans `direction` (-1 gauche, +1 droite)."""
     ts = state.tiles[reve_tid]
+    old_col = ts.reve_col
     occ_cols = _occupied_reve_cols(state) - {ts.reve_col}
     if direction < 0:
         dest = ts.reve_col - 1
@@ -361,15 +383,21 @@ def _glide_reve_step(
                 state.tambour_en_reserve = True
             if not state._fast_sim and state.config.track_metrics:
                 state.record_tile_rooted(reve_tid, reason="glissement")
-            _j_card(state, tile_id, "GLISSE_ENRACINEMENT", detail=f"reve={reve_tid}")
+            _j_card(
+                state,
+                tile_id,
+                "GLISSE_ENRACINEMENT",
+                col=0,
+                detail=f"reve={reve_tid};col_avant={old_col};col_apres=ENRACINEE",
+            )
         else:
             ts.reve_col = dest
             _j_card(
                 state,
                 tile_id,
                 "GLISSE_REVE",
-                col=dest,
-                detail=f"reve={reve_tid},dir=-1",
+                col=0,
+                detail=f"reve={reve_tid};col_avant={old_col};col_apres={dest};dir=-1",
             )
     else:
         dest = ts.reve_col + 1
@@ -381,8 +409,8 @@ def _glide_reve_step(
                 state,
                 tile_id,
                 "GLISSE_REVE",
-                col=dest,
-                detail=f"reve={reve_tid},dir=+1",
+                col=0,
+                detail=f"reve={reve_tid};col_avant={old_col};col_apres={dest};dir=+1",
             )
 
 
@@ -416,7 +444,7 @@ def _return_builders_local(state: GameState, tid: str) -> None:
                 source="CONSTRUCTION",
                 categorie_geste="rangement_arbitre",
                 action="RETOUR_BATISSEURS",
-                detail=f"tile={tid},nb_batisseurs={nb_b},surplus={surplus}",
+                detail=f"tile={tid};nb_batisseurs={nb_b};surplus={surplus}",
             )
 
 
@@ -440,7 +468,7 @@ def _eff_ecoute_30(state: GameState, tile_id: str) -> DecisionRequest | None:
             tile_id,
             "REVELATION_ENTITES_INSECTES",
             categorie="verification_pure",
-            detail="actif_debut_ecoute=True",
+            detail="actif_debut_ecoute=1",
         )
     return None
 
@@ -468,7 +496,7 @@ def _apply_01_poser(state: GameState, req: DecisionRequest, choice: Any) -> None
         rs, pr = int(choice[1]), int(choice[2])
         state.caiman_pos = (rs, pr)
         state.record_tile_activation("#01")
-        _j_card(state, "#01", "CAIMAN_POS", detail=f"secteur={rs},parcelle={pr}")
+        _j_card(state, "#01", "CAIMAN_POS", col=0, detail=f"secteur={rs};parcelle={pr}")
     if _cur(state).cand_effect_sub and _cur(state).cand_effect_sub[0] == "VIA_23":
         _finish_effect(state)
 
@@ -561,7 +589,7 @@ def _apply_03_deploy(state: GameState, req: DecisionRequest, choice: Any) -> Non
     rs, pr = int(choice[1]), int(choice[2])
     n = _deploy_all_defenders_to_parcel(state, "#03", rs, pr)
     state.record_tile_activation("#03")
-    _j_card(state, "#03", "DEPLOY_RANG_4_5", detail=f"secteur={rs},parcelle={pr},nb={n}")
+    _j_card(state, "#03", "DEPLOY_RANG_4_5", col=0, detail=f"secteur={rs};parcelle={pr};nb={n}")
     # Sous-bonus facultatif : peut amener le Duel si en réserve ou sur ce lien
     if not state.rayons[rs].parcel(pr).duel and (
         state.duel_en_reserve or _lien_duel_pos(state, "#03") is not None
@@ -579,7 +607,7 @@ def _apply_03_duel(state: GameState, req: DecisionRequest, choice: Any) -> None:
             if dpos is not None:
                 state.rayons[dpos[0]].parcel(dpos[1]).duel = False
         state.rayons[rs].parcel(pr).duel = True
-        _j_card(state, "#03", "AMENER_DUEL", detail=f"secteur={rs},parcelle={pr}")
+        _j_card(state, "#03", "AMENER_DUEL", col=0, detail=f"secteur={rs};parcelle={pr}")
     _finish_effect(state)
 
 
@@ -677,9 +705,22 @@ def _apply_05_shift(state: GameState, req: DecisionRequest, choice: Any) -> None
         return
     ms, mt, delta = int(choice[1]), str(choice[2]), int(choice[3])
     mach = state.rayons[ms].machine(mt)
+    c0 = mach.track_col
     mach.track_col = max(1, min(TRACK_LEN, mach.track_col + delta))
+    c1 = mach.track_col
+    jid = _jeton_id(state, ms, mt)
+    s_p = _decideur_seat(state, "#05")
     state.record_tile_activation("#05")
-    _j_card(state, "#05", "DECALAGE_MACHINE", col=mach.track_col, detail=f"seat={ms},mt={mt},delta={delta}")
+    _j_card(
+        state,
+        "#05",
+        "DECALAGE_MACHINE",
+        col=0,
+        detail=(
+            f"jeton={jid};decideur_seat={s_p};col_avant={c0};col_apres={c1};"
+            f"pos_avant={mach.pos};pos_apres={mach.pos};delta={delta}"
+        ),
+    )
     rem = int(cur.cand_effect_sub[1])
     cur.cand_effect_sub = ("DEPLOY", rem, ms)
 
@@ -695,7 +736,7 @@ def _apply_05_deploy(state: GameState, req: DecisionRequest, choice: Any) -> Non
         p = state.rayons[rs].parcel(pr)
         p.defenseurs.append(owner)
         p.defenseurs.sort(key=lambda s: _ur(state, s))
-        _j_card(state, "#05", "DEPLOY_DEF", detail=f"owner={owner},secteur={rs},parcelle={pr}")
+        _j_card(state, "#05", "DEPLOY_DEF", col=0, detail=f"owner={owner};secteur={rs};parcelle={pr}")
     cur = _cur(state)
     rem = int(cur.cand_effect_sub[1]) - 1
     if rem <= 0 or not state.tiles["#05"].occupants:
@@ -759,8 +800,20 @@ def _apply_06_recul(state: GameState, req: DecisionRequest, choice: Any) -> None
     mach = ray.machine(mt)
     old_pos = mach.pos
     mach.pos = compute_recul_dest(ray, mach.pos)
+    c_str = _col_str(mach)
+    jid = _jeton_id(state, ms, mt)
+    s_p = _decideur_seat(state, "#06")
     state.record_tile_activation("#06")
-    _j_card(state, "#06", "RECUL_MACHINE", detail=f"seat={ms},mt={mt},{old_pos}->{mach.pos}")
+    _j_card(
+        state,
+        "#06",
+        "RECUL_MACHINE",
+        col=0,
+        detail=(
+            f"jeton={jid};decideur_seat={s_p};col_avant={c_str};col_apres={c_str};"
+            f"pos_avant={old_pos};pos_apres={mach.pos}"
+        ),
+    )
     rem = int(cur.cand_effect_sub[1])
     cur.cand_effect_sub = ("DEPLOY", rem, ms)
 
@@ -776,7 +829,7 @@ def _apply_06_deploy(state: GameState, req: DecisionRequest, choice: Any) -> Non
         p = state.rayons[rs].parcel(pr)
         p.defenseurs.append(owner)
         p.defenseurs.sort(key=lambda s: _ur(state, s))
-        _j_card(state, "#06", "DEPLOY_DEF", detail=f"owner={owner},secteur={rs},parcelle={pr}")
+        _j_card(state, "#06", "DEPLOY_DEF", col=0, detail=f"owner={owner};secteur={rs};parcelle={pr}")
     cur = _cur(state)
     rem = int(cur.cand_effect_sub[1]) - 1
     if rem <= 0 or not state.tiles["#06"].occupants:
@@ -844,11 +897,24 @@ def _apply_08_anneau(state: GameState, req: DecisionRequest, choice: Any) -> Non
         ts = state.tiles["#08"]
         ts.in_bag = True
         state.bag.append(BOTO_BAG_PIECE)
-        state.rayons[ms].machine(mt).anneaux += 1
+        mach = state.rayons[ms].machine(mt)
+        mach.anneaux += 1
         state.reserve_anneaux -= 1
+        c_str = _col_str(mach)
+        jid = _jeton_id(state, ms, mt)
+        s_p = _decideur_seat(state, "#08")
         state.record_tile_bag_entry("#08")
         state.record_tile_activation("#08")
-        _j_card(state, "#08", "POSE_ANNEAU", detail=f"seat={ms},mt={mt},in_bag=True")
+        _j_card(
+            state,
+            "#08",
+            "POSE_ANNEAU",
+            col=0,
+            detail=(
+                f"jeton={jid};decideur_seat={s_p};col_avant={c_str};col_apres={c_str};"
+                f"pos_avant={mach.pos};pos_apres={mach.pos};in_bag=1"
+            ),
+        )
 
 
 def _eff_ouverture_09(state: GameState, tile_id: str) -> DecisionRequest | None:
@@ -873,12 +939,19 @@ def _apply_09_anaconda(state: GameState, req: DecisionRequest, choice: Any) -> N
         state.candidat_anaconda_machine = (ms, mt)
         state.candidat_machine_flags.setdefault((ms, mt), set()).add("NO_AVANCE")
         n = _deploy_all_defenders_to_parcel(state, "#09", ms, mach.pos)
+        c_str = _col_str(mach)
+        jid = _jeton_id(state, ms, mt)
+        s_p = _decideur_seat(state, "#09")
         state.record_tile_activation("#09")
         _j_card(
             state,
             "#09",
             "ANACONDA_BLOQUE",
-            detail=f"seat={ms},mt={mt},parcelle={mach.pos},nb={n}",
+            col=0,
+            detail=(
+                f"jeton={jid};decideur_seat={s_p};col_avant={c_str};col_apres={c_str};"
+                f"pos_avant={mach.pos};pos_apres={mach.pos};secteur={ms};parcelle={mach.pos};nb={n}"
+            ),
         )
 
 
@@ -901,7 +974,7 @@ def _apply_10_poser(state: GameState, req: DecisionRequest, choice: Any) -> None
     rs, pr = int(choice[1]), int(choice[2])
     state.candidat_matamata_pos = (rs, pr)
     state.record_tile_activation("#10")
-    _j_card(state, "#10", "MATAMATA_POS", detail=f"secteur={rs},parcelle={pr}")
+    _j_card(state, "#10", "MATAMATA_POS", col=0, detail=f"secteur={rs};parcelle={pr}")
     if _cur(state).cand_effect_sub and _cur(state).cand_effect_sub[0] == "VIA_23":
         _finish_effect(state)
 
@@ -920,7 +993,13 @@ def _eff_ouverture_11(state: GameState, tile_id: str) -> DecisionRequest | None:
         if (
             rts is not None
             and rts.status == STATUS_ACTIF
-            and (len(rts.occupants) < 2 or candidat_ralliement_sans_plafond(rid))
+            and (
+                len(rts.occupants) < 2
+                or (
+                    candidat_ralliement_sans_plafond(rid)
+                    and not state.config.is_tile_power_disabled(rid, etiquette="OUVERTURE")
+                )
+            )
         ):
             dests.append(("REVE_HUMAINS", rid))
     if not dests:
@@ -961,7 +1040,7 @@ def _apply_11_deploy(state: GameState, req: DecisionRequest, choice: Any) -> Non
             p = state.rayons[rs].parcel(pr)
             p.defenseurs.append(owner)
             p.defenseurs.sort(key=lambda s: _ur(state, s))
-            _j_card(state, "#11", "ARA_DEPLOY_FORET", detail=f"owner={owner},secteur={rs},parcelle={pr}")
+            _j_card(state, "#11", "ARA_DEPLOY_FORET", col=0, detail=f"owner={owner};secteur={rs};parcelle={pr}")
         else:
             rid = str(payload[0])
             rts = state.tiles[rid]
@@ -970,8 +1049,8 @@ def _apply_11_deploy(state: GameState, req: DecisionRequest, choice: Any) -> Non
             if rts.tambour and len(rts.occupants) >= 2:
                 rts.tambour = False
                 state.tambour_en_reserve = True
-                _j_card(state, "#11", "RETOUR_TAMBOUR_RESERVE", detail=f"reve={rid}")
-            _j_card(state, "#11", "ARA_DEPLOY_REVE", detail=f"owner={owner},reve={rid}")
+                _j_card(state, "#11", "RETOUR_TAMBOUR_RESERVE", col=0, detail=f"reve={rid}")
+            _j_card(state, "#11", "ARA_DEPLOY_REVE", col=0, detail=f"owner={owner};reve={rid}")
     if not state.tiles["#11"].occupants:
         _finish_effect(state)
 
@@ -1016,12 +1095,19 @@ def _apply_12_echanger(state: GameState, req: DecisionRequest, choice: Any) -> N
     m2 = state.rayons[ms2].machine(mt2)
     c1, c2 = m1.track_col, m2.track_col
     m1.track_col, m2.track_col = c2, c1
+    jid1 = _jeton_id(state, ms1, mt1)
+    jid2 = _jeton_id(state, ms2, mt2)
+    s_p = _decideur_seat(state, "#12")
     state.record_tile_activation("#12")
     _j_card(
         state,
         "#12",
         "IBIJAU_ECHANGE_JETONS",
-        detail=f"m1=({ms1},{mt1}:{c1}->{c2}),m2=({ms2},{mt2}:{c2}->{c1})",
+        col=0,
+        detail=(
+            f"decideur_seat={s_p};jeton_1={jid1};col_avant_1={c1};col_apres_1={c2};"
+            f"jeton_2={jid2};col_avant_2={c2};col_apres_2={c1}"
+        ),
     )
 
 
@@ -1067,12 +1153,19 @@ def _do_tamanoir_recul(state: GameState, sr: int, sp: int, ms: int, mt: str) -> 
     mach = ray.machine(mt)
     old_pos = mach.pos
     mach.pos = compute_recul_dest(ray, mach.pos)
+    c_str = _col_str(mach)
+    jid = _jeton_id(state, ms, mt)
+    s_p = _decideur_seat(state, "#13")
     state.record_tile_activation("#13")
     _j_card(
         state,
         "#13",
         "TAMANOIR_RECUL",
-        detail=f"ins=({sr},{sp}),seat={ms},mt={mt},{old_pos}->{mach.pos}",
+        col=0,
+        detail=(
+            f"jeton={jid};decideur_seat={s_p};col_avant={c_str};col_apres={c_str};"
+            f"pos_avant={old_pos};pos_apres={mach.pos};ins_secteur={sr};ins_parcelle={sp}"
+        ),
     )
 
 
@@ -1130,7 +1223,7 @@ def _apply_14_deploy(state: GameState, req: DecisionRequest, choice: Any) -> Non
     rs, pr = int(choice[1]), int(choice[2])
     n = _deploy_all_defenders_to_parcel(state, "#14", rs, pr)
     state.record_tile_activation("#14")
-    _j_card(state, "#14", "TEJU_DEPLOY", detail=f"secteur={rs},parcelle={pr},nb={n}")
+    _j_card(state, "#14", "TEJU_DEPLOY", col=0, detail=f"secteur={rs};parcelle={pr};nb={n}")
     if state.reserve_insectes > 0 and _lien_wooded_parcels(state, "#14", with_piege=True):
         _cur(state).cand_effect_sub = ("PIEGE", rs, pr)
     else:
@@ -1155,7 +1248,11 @@ def _apply_14_piege(state: GameState, req: DecisionRequest, choice: Any) -> None
             state,
             "#14",
             "TEJU_PIEGE_INSECTES",
-            detail=f"piege=({sr},{sp}),dst=({dr},{dp}),nb={actual}",
+            col=0,
+            detail=(
+                f"piege_secteur={sr};piege_parcelle={sp};"
+                f"dst_secteur={dr};dst_parcelle={dp};nb={actual}"
+            ),
         )
     _finish_effect(state)
 
@@ -1224,7 +1321,13 @@ def _apply_15_srcs(state: GameState, req: DecisionRequest, choice: Any) -> None:
         state.rayons[sr].parcel(sp).insectes -= 1
         state.rayons[dr].parcel(dp).insectes += 1
         state.record_tile_activation("#15")
-        _j_card(state, "#15", "COLIBRI_RASSEMBLE", detail=f"src=({sr},{sp}),dst=({dr},{dp}),nb=1")
+        _j_card(
+            state,
+            "#15",
+            "COLIBRI_RASSEMBLE",
+            col=0,
+            detail=f"src_secteur={sr};src_parcelle={sp};dst_secteur={dr};dst_parcelle={dp};nb=1",
+        )
     elif choice[0] == "SRC_2":
         sr1, sp1, sr2, sp2 = int(choice[1]), int(choice[2]), int(choice[3]), int(choice[4])
         state.rayons[sr1].parcel(sp1).insectes -= 1
@@ -1235,7 +1338,12 @@ def _apply_15_srcs(state: GameState, req: DecisionRequest, choice: Any) -> None:
             state,
             "#15",
             "COLIBRI_RASSEMBLE",
-            detail=f"src1=({sr1},{sp1}),src2=({sr2},{sp2}),dst=({dr},{dp}),nb=2",
+            col=0,
+            detail=(
+                f"src1_secteur={sr1};src1_parcelle={sp1};"
+                f"src2_secteur={sr2};src2_parcelle={sp2};"
+                f"dst_secteur={dr};dst_parcelle={dp};nb=2"
+            ),
         )
     _finish_effect(state)
 
@@ -1258,7 +1366,7 @@ def _eff_cloture_ponte_nid_card(state: GameState, tile_id: str) -> DecisionReque
     p.insectes += 1
     state.reserve_insectes -= 1
     state.record_tile_activation(tile_id)
-    _j_card(state, tile_id, "PONTE_NID", detail=f"secteur={nr},parcelle={np}")
+    _j_card(state, tile_id, "PONTE_NID", col=0, detail=f"secteur={nr};parcelle={np}")
     return None
 
 
@@ -1283,7 +1391,7 @@ def _apply_18_ponte(state: GameState, req: DecisionRequest, choice: Any) -> None
         state.rayons[rs].parcel(pr).insectes += 1
         state.reserve_insectes -= 1
         state.record_tile_activation("#18")
-        _j_card(state, "#18", "GUEPIER_PONTE_LIBRE", detail=f"secteur={rs},parcelle={pr}")
+        _j_card(state, "#18", "GUEPIER_PONTE_LIBRE", col=0, detail=f"secteur={rs};parcelle={pr}")
 
 
 def _eff_ouverture_17(state: GameState, tile_id: str) -> DecisionRequest | None:
@@ -1325,7 +1433,19 @@ def _apply_17_bivouac(state: GameState, req: DecisionRequest, choice: Any) -> No
             old_parcel.nids.remove("#17")
         _add_nid_to_parcel(state, ms, mach.pos, "#17")
         ts.nid_pos = (ms, mach.pos)
-        _j_card(state, "#17", "BIVOUAC_DEPLACE_NID", detail=f"dst=({ms},{mach.pos})")
+        jid = _jeton_id(state, ms, mt)
+        s_p = _decideur_seat(state, "#17")
+        _j_card(
+            state,
+            "#17",
+            "BIVOUAC_DEPLACE_NID",
+            col=0,
+            detail=(
+                f"jeton={jid};decideur_seat={s_p};"
+                f"secteur_avant={old_r};parcelle_avant={old_p};"
+                f"secteur_apres={ms};parcelle_apres={mach.pos}"
+            ),
+        )
 
 
 def _eff_ouverture_19(state: GameState, tile_id: str) -> DecisionRequest | None:
@@ -1395,10 +1515,23 @@ def _apply_20_jardins(state: GameState, req: DecisionRequest, choice: Any) -> No
         ms, mt = int(choice[1]), str(choice[2])
         state.rayons[nr].parcel(np).insectes -= 2
         state.reserve_insectes += 2
-        state.rayons[ms].machine(mt).anneaux += 1
+        mach = state.rayons[ms].machine(mt)
+        mach.anneaux += 1
         state.reserve_anneaux -= 1
+        c_str = _col_str(mach)
+        jid = _jeton_id(state, ms, mt)
+        s_p = _decideur_seat(state, "#20")
         state.record_tile_activation("#20")
-        _j_card(state, "#20", "JARDINS_POSE_ANNEAU", detail=f"seat={ms},mt={mt}")
+        _j_card(
+            state,
+            "#20",
+            "JARDINS_POSE_ANNEAU",
+            col=0,
+            detail=(
+                f"jeton={jid};decideur_seat={s_p};col_avant={c_str};col_apres={c_str};"
+                f"pos_avant={mach.pos};pos_apres={mach.pos}"
+            ),
+        )
 
 
 # =====================================================================
@@ -1446,7 +1579,7 @@ def _apply_21_guerriere(state: GameState, req: DecisionRequest, choice: Any) -> 
         rs, pr = int(choice[1]), int(choice[2])
         n = _deploy_all_defenders_to_parcel(state, "#21", rs, pr)
         state.record_tile_activation("#21")
-        _j_card(state, "#21", "GUERRIERE_DEPLOY", detail=f"secteur={rs},parcelle={pr},nb={n}")
+        _j_card(state, "#21", "GUERRIERE_DEPLOY", col=0, detail=f"secteur={rs};parcelle={pr};nb={n}")
         return
     if choice[0] == "PASSER" and len(state.tiles["#21"].occupants) > 2:
         _cur(state).cand_effect_sub = ("SURPLUS_21",)
@@ -1479,13 +1612,19 @@ def _apply_22_activiste(state: GameState, req: DecisionRequest, choice: Any) -> 
         state.reserve_pieges -= 1
         state.rayons[dr].parcel(dp).piege = True
         state.record_tile_activation("#22")
-        _j_card(state, "#22", "ACTIVISTE_PIEGE_RESERVE", detail=f"dst=({dr},{dp})")
+        _j_card(state, "#22", "ACTIVISTE_PIEGE_RESERVE", col=0, detail=f"dst_secteur={dr};dst_parcelle={dp}")
     elif choice[0] == "DEPLACER":
         sr, sp, dr, dp = int(choice[1]), int(choice[2]), int(choice[3]), int(choice[4])
         state.rayons[sr].parcel(sp).piege = False
         state.rayons[dr].parcel(dp).piege = True
         state.record_tile_activation("#22")
-        _j_card(state, "#22", "ACTIVISTE_PIEGE_DEPLACER", detail=f"from=({sr},{sp}),dst=({dr},{dp})")
+        _j_card(
+            state,
+            "#22",
+            "ACTIVISTE_PIEGE_DEPLACER",
+            col=0,
+            detail=f"src_secteur={sr};src_parcelle={sp};dst_secteur={dr};dst_parcelle={dp}",
+        )
 
 
 def _eff_ouverture_23(state: GameState, tile_id: str) -> DecisionRequest | None:
@@ -1557,6 +1696,12 @@ def _apply_23_cheffe(state: GameState, req: DecisionRequest, choice: Any) -> Non
     btid = str(choice[1])
     bts = state.tiles[btid]
     fam = CATALOG_30_TILES[btid].famille
+    rendus = sorted(bts.occupants, key=lambda s: _ur(state, s))
+    rendus_str = ",".join(str(s) for s in rendus)
+    cheffe_detail = (
+        f"tile={btid};mode=CHEFFE_23;decideur_seat={req.seat};"
+        f"batisseurs_rendus_seats={rendus_str}"
+    )
     if fam == FAMILLE_REVE:
         occ_cols = _occupied_reve_cols(state)
         col_r = next((c for c in range(TRACK_LEN, 0, -1) if c not in occ_cols), None)
@@ -1567,8 +1712,9 @@ def _apply_23_cheffe(state: GameState, req: DecisionRequest, choice: Any) -> Non
             if not state._fast_sim and state.config.track_metrics:
                 state.record_tile_built(btid)
             state.record_tile_activation("#23")
-            _j_card(state, "#23", "CHEFFE_BATIT_REVE", col=col_r, detail=f"tile={btid}")
+            _j_card(state, "#23", "CHEFFE_BATIT_REVE", col=0, detail=f"tile={btid};reve_col={col_r}")
             if state.fact_journal is not None and not state._fast_sim:
+                state.fact_journal.record_construction(btid, tour=state.tour, mode="CHEFFE_23")
                 state.fact_journal.record_operation(
                     tour=state.tour,
                     etape=state.etape,
@@ -1577,7 +1723,7 @@ def _apply_23_cheffe(state: GameState, req: DecisionRequest, choice: Any) -> Non
                     source="CONSTRUCTION",
                     categorie_geste="rangement_arbitre",
                     action="ENTREE_EN_JEU_CONSTRUCTION",
-                    detail=f"tile={btid}",
+                    detail=cheffe_detail,
                 )
         return
     if fam == FAMILLE_NID:
@@ -1589,8 +1735,9 @@ def _apply_23_cheffe(state: GameState, req: DecisionRequest, choice: Any) -> Non
         if not state._fast_sim and state.config.track_metrics:
             state.record_tile_built(btid)
         state.record_tile_activation("#23")
-        _j_card(state, "#23", "CHEFFE_BATIT_NID", detail=f"tile={btid}")
+        _j_card(state, "#23", "CHEFFE_BATIT_NID", col=0, detail=f"tile={btid}")
         if state.fact_journal is not None and not state._fast_sim:
+            state.fact_journal.record_construction(btid, tour=state.tour, mode="CHEFFE_23")
             state.fact_journal.record_operation(
                 tour=state.tour,
                 etape=state.etape,
@@ -1599,7 +1746,7 @@ def _apply_23_cheffe(state: GameState, req: DecisionRequest, choice: Any) -> Non
                 source="CONSTRUCTION",
                 categorie_geste="rangement_arbitre",
                 action="ENTREE_EN_JEU_CONSTRUCTION",
-                detail=f"tile={btid}",
+                detail=cheffe_detail,
             )
         _cur(state).cand_effect_sub = ("VIA_23", btid)
         return
@@ -1609,8 +1756,9 @@ def _apply_23_cheffe(state: GameState, req: DecisionRequest, choice: Any) -> Non
     if not state._fast_sim and state.config.track_metrics:
         state.record_tile_built(btid)
     state.record_tile_activation("#23")
-    _j_card(state, "#23", "CHEFFE_BATIT_GARDIEN", detail=f"tile={btid}")
+    _j_card(state, "#23", "CHEFFE_BATIT_GARDIEN", col=0, detail=f"tile={btid}")
     if state.fact_journal is not None and not state._fast_sim:
+        state.fact_journal.record_construction(btid, tour=state.tour, mode="CHEFFE_23")
         state.fact_journal.record_operation(
             tour=state.tour,
             etape=state.etape,
@@ -1619,9 +1767,11 @@ def _apply_23_cheffe(state: GameState, req: DecisionRequest, choice: Any) -> Non
             source="CONSTRUCTION",
             categorie_geste="rangement_arbitre",
             action="ENTREE_EN_JEU_CONSTRUCTION",
-            detail=f"tile={btid}",
+            detail=cheffe_detail,
         )
-    if btid in ("#01", "#10"):
+    if btid in ("#01", "#10") and not state.config.is_tile_power_disabled(
+        btid, etiquette="CLOTURE"
+    ):
         _cur(state).cand_effect_sub = ("VIA_23", btid)
 
 
@@ -1631,7 +1781,7 @@ def _apply_23_nid(state: GameState, req: DecisionRequest, choice: Any) -> None:
     bts = state.tiles[btid]
     bts.nid_pos = (rs, pr)
     _add_nid_to_parcel(state, rs, pr, btid)
-    _j_card(state, btid, "CHEFFE_PLACE_NID", detail=f"secteur={rs},parcelle={pr}")
+    _j_card(state, btid, "CHEFFE_PLACE_NID", col=0, detail=f"secteur={rs};parcelle={pr}")
     _finish_effect(state)
 
 
@@ -1658,13 +1808,18 @@ def _apply_24_chamane(state: GameState, req: DecisionRequest, choice: Any) -> No
         mach = state.rayons[ms].machine(mt)
         old_col = mach.track_col
         mach.track_col = ts.reve_col
+        jid = _jeton_id(state, ms, mt)
+        s_p = _decideur_seat(state, "#24")
         state.record_tile_activation("#24")
         _j_card(
             state,
             "#24",
             "CHAMANE_DEPLACE_JETON",
-            col=ts.reve_col,
-            detail=f"seat={ms},mt={mt},{old_col}->{ts.reve_col}",
+            col=0,
+            detail=(
+                f"jeton={jid};decideur_seat={s_p};col_avant={old_col};col_apres={ts.reve_col};"
+                f"pos_avant={mach.pos};pos_apres={mach.pos}"
+            ),
         )
 
 
@@ -1728,9 +1883,22 @@ def _apply_26_inverser(state: GameState, req: DecisionRequest, choice: Any) -> N
         _finish_effect(state)
         return
     ms, mt = int(choice[1]), str(choice[2])
+    mach = state.rayons[ms].machine(mt)
+    c_str = _col_str(mach)
+    jid = _jeton_id(state, ms, mt)
+    s_p = _decideur_seat(state, "#26")
     state.candidat_machine_flags.setdefault((ms, mt), set()).add("PAS_INVERSES")
     state.record_tile_activation("#26")
-    _j_card(state, "#26", "PAS_INVERSES_MARQUE", detail=f"seat={ms},mt={mt}")
+    _j_card(
+        state,
+        "#26",
+        "PAS_INVERSES_MARQUE",
+        col=0,
+        detail=(
+            f"jeton={jid};decideur_seat={s_p};col_avant={c_str};col_apres={c_str};"
+            f"pos_avant={mach.pos};pos_apres={mach.pos}"
+        ),
+    )
     cur = _cur(state)
     rem = int(cur.cand_effect_sub[1]) - 1
     excl = set(cur.cand_effect_sub[2]) | {(ms, mt)}
@@ -1767,22 +1935,47 @@ def _eff_ouverture_27(state: GameState, tile_id: str) -> DecisionRequest | None:
 
 
 def _apply_27_mere(state: GameState, req: DecisionRequest, choice: Any) -> None:
+    s_p = _decideur_seat(state, "#27")
     if choice[0] == "PIEGE_VERS_ANNEAU":
         sr, sp, ms, mt = int(choice[1]), int(choice[2]), int(choice[3]), str(choice[4])
         state.rayons[sr].parcel(sp).piege = False
         state.reserve_pieges += 1
         state.reserve_anneaux -= 1
-        state.rayons[ms].machine(mt).anneaux += 1
+        mach = state.rayons[ms].machine(mt)
+        mach.anneaux += 1
+        c_str = _col_str(mach)
+        jid = _jeton_id(state, ms, mt)
         state.record_tile_activation("#27")
-        _j_card(state, "#27", "ECHANGE_PIEGE_VERS_ANNEAU", detail=f"piege=({sr},{sp}),m=({ms},{mt})")
+        _j_card(
+            state,
+            "#27",
+            "ECHANGE_PIEGE_VERS_ANNEAU",
+            col=0,
+            detail=(
+                f"jeton={jid};decideur_seat={s_p};col_avant={c_str};col_apres={c_str};"
+                f"pos_avant={mach.pos};pos_apres={mach.pos};piege_secteur={sr};piege_parcelle={sp}"
+            ),
+        )
     elif choice[0] == "ANNEAU_VERS_PIEGE":
         ms, mt, dr, dp = int(choice[1]), str(choice[2]), int(choice[3]), int(choice[4])
-        state.rayons[ms].machine(mt).anneaux -= 1
+        mach = state.rayons[ms].machine(mt)
+        mach.anneaux -= 1
         state.reserve_anneaux += 1
         state.reserve_pieges -= 1
         state.rayons[dr].parcel(dp).piege = True
+        c_str = _col_str(mach)
+        jid = _jeton_id(state, ms, mt)
         state.record_tile_activation("#27")
-        _j_card(state, "#27", "ECHANGE_ANNEAU_VERS_PIEGE", detail=f"m=({ms},{mt}),piege=({dr},{dp})")
+        _j_card(
+            state,
+            "#27",
+            "ECHANGE_ANNEAU_VERS_PIEGE",
+            col=0,
+            detail=(
+                f"jeton={jid};decideur_seat={s_p};col_avant={c_str};col_apres={c_str};"
+                f"pos_avant={mach.pos};pos_apres={mach.pos};piege_secteur={dr};piege_parcelle={dp}"
+            ),
+        )
 
 
 def _eff_ouverture_28(state: GameState, tile_id: str) -> DecisionRequest | None:
@@ -1806,8 +1999,15 @@ def _apply_28_siffleur(state: GameState, req: DecisionRequest, choice: Any) -> N
         dest = int(choice[1])
         old = state.tiles["#28"].reve_col
         state.tiles["#28"].reve_col = dest
+        s_p = _decideur_seat(state, "#28")
         state.record_tile_activation("#28")
-        _j_card(state, "#28", "SIFFLEUR_GLISSE", col=dest, detail=f"{old}->{dest}")
+        _j_card(
+            state,
+            "#28",
+            "SIFFLEUR_GLISSE",
+            col=0,
+            detail=f"decideur_seat={s_p};col_avant={old};col_apres={dest}",
+        )
 
 
 # --- Installation globale ---

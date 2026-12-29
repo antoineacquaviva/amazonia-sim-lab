@@ -94,7 +94,7 @@ def _overrides_debit() -> tuple[tuple[str, tuple[int, int, int, int]], ...]:
 
 
 def _parse_delta(detail: str) -> int:
-    for part in detail.split(","):
+    for part in detail.replace(";", ",").split(","):
         if part.startswith("delta="):
             try:
                 return int(part.split("=", 1)[1])

@@ -102,6 +102,19 @@
 | 2026-12-29 | Barème loyal `5.3A`, évaluation générique & RNG sémantique | Ajout de `evaluate_state_candidat` (coût des pions couchés nul au T7, défense explicite du Cœur, prime centrale par pertes attendues évitées, 0 si pur) ; `tile_pose_bonus=0.0` par défaut ; `couches`/`central_track` dans `_intertemp_sig` ; `convention_entraide` et `prime_equilibre_pct` exposés dans `make_agent` ; tri canonique `_action_tie_key` avant indexation sémantique RNG (`B0`). | `bots/valuation.py`, `bots/agents.py`, `bots/search.py`, `bots/famille3.py`, `bots/panel.py` | Supprime les biais historiques (`+100`, primes 6–18 arbres, angle mort Cœur), joue toute carte fantôme sans code par carte, et verrouille la symétrie `0.000`. |
 | 2026-12-29 | Énumérateurs `394`/`1 158`, sonde 3 bras & témoins candidats | Création de `campaigns/sonde_candidat.py`, `campaigns/temoins_candidat.py`, `scripts/temoins_candidat.py` et `tests/temoins_v1_candidat.json` (21 parties séparées de `tests/temoins_rc5.json`). | `campaigns/sonde_candidat.py`, `campaigns/temoins_candidat.py`, `scripts/temoins_candidat.py`, `tests/temoins_v1_candidat.json`, `tests/test_mission4_loyaute_sonde.py` | Préserve les 653 témoins historiques tout en outillant le Lot 2 (repondération `1/k`, clé d'appariement complète, sonde 3 bras). |
 
+## MISSION_2B_1
+
+- **Statut :** `VERT`
+- **Périmètre :** Archivage verbatim des 4 documents de référence dans `docs/lecteurs_v1/`, grille unique `v2-Normal` (`contracts/fin_alternative_v1.json`), correctif CI `fetch-depth: 0` (`.github/workflows/portique.yml`), et 6 raccords factuels du `FactJournal` (sans changement des règles de jeu, `bots/` et `docs/sources_v9/` intacts).
+- **Commit :** *Commit 1 (`feat/4quater-v1-candidat` — `feat(candidat): Sous-Lot 2B-1 — archivage lecteurs_v1, grille v2-Normal, CI & 6 raccords FactJournal`)*
+- **Contenu principal :**
+  - `docs/lecteurs_v1/` : 4 pièces jointes archivées à l'octet près (SHA-256 vérifiés).
+  - `contracts/fin_alternative_v1.json` & `docs/REGLES_V1_CANDIDAT_MOTEUR.md` : grille unique `v2-Normal` `[3J, 4J, 5J, 6J]` sans décalage de difficulté.
+  - `.github/workflows/portique.yml` : `fetch-depth: 0` sur `actions/checkout@v4` (jobs `portique` et `temoins-pypy`).
+  - Raccords 1 à 6 : `engine/fact_journal.py`, `engine/state.py`, `engine/core.py`, `engine/candidat.py`, `engine/candidat_cards.py`, `campaigns/sonde_candidat.py`, `campaigns/etalonnage_presages.py`, `docs/SCHEMA_JOURNAL_BRUT_V1.md`.
+  - Registre & témoins : `campaigns/registre.py` (`sonde-3-bras`, `_de_sonde_3_bras`, empreinte `docs/lecteurs_v1/`), `scripts/registre.py` (`_CHEMINS_D_EMPREINTE`), `tests/temoins_v1_candidat.json`, `tests/test_raccords_2b1_journal.py`.
+- **Résumé des preuves :** `653/653` témoins `v1.0-rc` OK (`0` écart), `21/21` témoins candidats OK, `ruff` + `pyright` `0` erreur, `132/132` tests ciblés + raccords verts (`123` + `9`), portes `verify_lot` `[1..3, 7]` (`run_fuzzer(300)`) OK, `bots/`, `docs/sources_v9/`, `tests/temoins_rc5.json` et `contracts/tiles_v1_0_rc1.json` intacts.
+
 ## INCIDENTS_OU_RELIQUATS
 
 *Aucun incident (le plafond VM de 600 s par commande a été contourné proprement par exécution disjointe de 100 % des 53 fichiers de test = `550/550` tests verts ; à rejouer en une seule passe `verify_lot.py` sur runner CI ou VM PyPy).*

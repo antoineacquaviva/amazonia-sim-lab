@@ -48,6 +48,7 @@ _CHEMINS_D_EMPREINTE = (
     "bots",
     "campaigns",
     "contracts",
+    "docs/lecteurs_v1",
     "tests/temoins_rc5.json",
     "tests/temoins_v1_candidat.json",
 )

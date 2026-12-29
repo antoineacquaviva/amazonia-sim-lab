@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from typing import Any
+
+from engine.assises import ALL_197_CIRCLES, _canon_dihedral, active_tiles_for_circle
 
 SCHEMA_VERSION: str = "fact-journal-v1"
 
@@ -21,6 +24,8 @@ CATEGORIES_GESTE: tuple[str, ...] = (
     "verification_pure",
 )
 
+_CIRCLE_ID_BY_KEY: dict[str, int] = {c.key: c.circle_id for c in ALL_197_CIRCLES}
+
 
 def _json_safe(value: Any) -> Any:
     """Convertit récursivement tuples et primitives en structure JSON sûre."""
@@ -31,6 +36,23 @@ def _json_safe(value: Any) -> Any:
     if isinstance(value, dict):
         return {str(k): _json_safe(v) for k, v in value.items()}
     return str(value)
+
+
+def _tile_journal_status(ts: Any) -> str:
+    """Convertit le statut moteur d'une tuile vers le Lexique v1.0 du journal."""
+    st = str(ts.status)
+    if st == "EN_REPOUSSE":
+        return "ENRACINEE"
+    if st == "ACTIF":
+        return "AU_SAC" if getattr(ts, "in_bag", False) else "EN_JEU"
+    return "A_CONSTRUIRE"
+
+
+def _sorted_tile_dict(mapping: dict[str, int]) -> dict[str, int]:
+    return {
+        str(tid): int(turn)
+        for tid, turn in sorted(mapping.items(), key=lambda kv: int(kv[0][1:]))
+    }
 
 
 class FactJournal:
@@ -51,10 +73,93 @@ class FactJournal:
         self.ruleset_profile: str = ruleset_profile
         self.peuples: tuple[str, ...] = tuple(peuples)
         self.difficulty: str = difficulty
+        canon_key, _ = _canon_dihedral(self.peuples)
+        circle_id = _CIRCLE_ID_BY_KEY.get(canon_key)
+        circle_key = canon_key if circle_id is not None else None
+        self.meta: dict[str, Any] = {
+            "circle_id": circle_id,
+            "circle_key": circle_key,
+            "n_players": len(self.peuples),
+            "peuples": list(self.peuples),
+            "difficulty": self.difficulty,
+            "active_tiles": list(active_tiles_for_circle(self.peuples)),
+            "presage_id": None,
+            "presage_famille": None,
+            "presage_seuil_initial": None,
+            "scenario_seed": None,
+            "bot_seed": None,
+            "agent_kind": None,
+            "convention_entraide": None,
+            "agents_par_siege": [],
+            "conventions_par_siege": [],
+        }
+        self._built_all: dict[str, int] = {}
+        self._built_ordinaire: dict[str, int] = {}
+        self._built_cheffe: dict[str, int] = {}
         self.operations: list[dict[str, Any]] = []
         self.decisions: list[dict[str, Any]] = []
         self.summaries: list[dict[str, Any]] = []
         self.turns: list[dict[str, Any]] = []
+        self.result: dict[str, Any] | None = None
+        self.projected_t7: dict[str, Any] | None = None
+
+    def sync_state_meta(
+        self, state: Any, *, scenario_seed: int | None = None
+    ) -> None:
+        """Synchronise les métadonnées de Présage et la graine scénario depuis l'état moteur."""
+        ct = getattr(state, "central_track", None)
+        if ct is not None:
+            self.meta["presage_id"] = str(ct.card_id)
+            self.meta["presage_famille"] = str(ct.famille)
+            self.meta["presage_seuil_initial"] = int(ct.initial_steps)
+        if scenario_seed is not None:
+            self.meta["scenario_seed"] = int(scenario_seed)
+
+    def configure_team(
+        self,
+        *,
+        agents_par_siege: Sequence[str],
+        conventions_par_siege: Sequence[bool],
+        agent_kind: str | None = None,
+        convention_entraide: bool | None = None,
+        bot_seed: int | None = None,
+        scenario_seed: int | None = None,
+    ) -> None:
+        """Renseigne la composition de table (homogène ou mixte P3) dans `meta`."""
+        agents_list = [str(a) for a in agents_par_siege]
+        convs_list = [bool(c) for c in conventions_par_siege]
+        self.meta["agents_par_siege"] = agents_list
+        self.meta["conventions_par_siege"] = convs_list
+        if agent_kind is not None:
+            self.meta["agent_kind"] = str(agent_kind)
+        elif agents_list and len(set(agents_list)) == 1:
+            self.meta["agent_kind"] = agents_list[0]
+        elif agents_list:
+            self.meta["agent_kind"] = "MIXTE"
+        else:
+            self.meta["agent_kind"] = None
+        if convention_entraide is not None:
+            self.meta["convention_entraide"] = bool(convention_entraide)
+        elif convs_list and len(set(convs_list)) == 1:
+            self.meta["convention_entraide"] = convs_list[0]
+        else:
+            self.meta["convention_entraide"] = None
+        if bot_seed is not None:
+            self.meta["bot_seed"] = int(bot_seed)
+        if scenario_seed is not None:
+            self.meta["scenario_seed"] = int(scenario_seed)
+
+    def record_construction(self, tile_id: str, *, tour: int, mode: str) -> None:
+        """Consigne la première mise en jeu d'une tuile selon son origine."""
+        tid = str(tile_id)
+        t_val = int(tour)
+        self._built_all.setdefault(tid, t_val)
+        if mode == "ORDINAIRE":
+            self._built_ordinaire.setdefault(tid, t_val)
+        elif mode == "CHEFFE_23":
+            self._built_cheffe.setdefault(tid, t_val)
+        else:
+            raise ValueError(f"Mode de construction inconnu : {mode!r}")
 
     def record_operation(
         self,
@@ -100,18 +205,31 @@ class FactJournal:
         nb_options_legales: int,
         option_choisie: Any,
         fenetre_simultanee: bool,
+        context: str = "",
+        porteur: str = "P1_COEUR",
     ) -> None:
+        if porteur not in PORTEURS:
+            raise ValueError(f"Porteur inconnu : {porteur!r} (attendu dans {PORTEURS!r})")
+        est_passe = bool(
+            isinstance(option_choisie, (tuple, list))
+            and len(option_choisie) >= 1
+            and option_choisie[0] == "PASSER"
+        )
         self.decisions.append(
             {
                 "type": "decision",
                 "tour": int(tour),
                 "etape": str(etape),
                 "moment": str(moment),
+                "context": str(context),
+                "porteur": porteur,
                 "acteur": str(acteur),
+                "peuple": str(acteur),
                 "seat": int(seat),
                 "source": str(source),
                 "nb_options_legales": int(nb_options_legales),
                 "option_choisie": _json_safe(option_choisie),
+                "est_passe": est_passe,
                 "fenetre_simultanee": bool(fenetre_simultanee),
             }
         )
@@ -122,7 +240,7 @@ class FactJournal:
             int(sum(p.souches for p in r.parcelles)) for r in state.rayons
         ]
         etats_tuiles = {
-            str(tid): str(ts.status)
+            str(tid): _tile_journal_status(ts)
             for tid, ts in sorted(state.tiles.items(), key=lambda kv: int(kv[0][1:]))
         }
         pions_couches = [int(c) for c in state.couches]
@@ -157,7 +275,7 @@ class FactJournal:
             int(sum(p.souches for p in r.parcelles)) for r in state.rayons
         ]
         tuiles_etat = {
-            str(tid): str(ts.status)
+            str(tid): _tile_journal_status(ts)
             for tid, ts in sorted(state.tiles.items(), key=lambda kv: int(kv[0][1:]))
         }
         ct = state.central_track
@@ -175,16 +293,86 @@ class FactJournal:
             }
         )
 
+    def record_result(
+        self,
+        state: Any,
+        res: Any,
+        *,
+        arbres_avant_repousse: Sequence[int],
+        souches_avant_repousse: Sequence[int],
+        presage_atteint_tour7: bool,
+    ) -> None:
+        """Enregistre le bilan final officiel (avant/après Repousse et état final post-Dernière Accalmie)."""
+        tuiles_etat_final = {
+            str(tid): _tile_journal_status(ts)
+            for tid, ts in sorted(state.tiles.items(), key=lambda kv: int(kv[0][1:]))
+        }
+        self.result = {
+            "tour_fin": int(res.tour_fin),
+            "outcome": str(res.outcome),
+            "presage_atteint_tour7": bool(presage_atteint_tour7),
+            "score_final": int(res.score_final),
+            "ratio_score": float(res.ratio_score),
+            "arbres_avant_repousse_par_secteur": [int(x) for x in arbres_avant_repousse],
+            "souches_avant_repousse_par_secteur": [
+                int(x) for x in souches_avant_repousse
+            ],
+            "arbres_apres_repousse_par_secteur": [
+                int(r.total_arbres()) for r in state.rayons
+            ],
+            "souches_apres_repousse_par_secteur": [
+                int(sum(p.souches for p in r.parcelles)) for r in state.rayons
+            ],
+            "symboles_repousse": int(res.symboles),
+            "conversions_effectives": int(res.conversions_effectives),
+            "tuiles_construites_tour": _sorted_tile_dict(self._built_all),
+            "tuiles_construites_ordinaire_tour": _sorted_tile_dict(
+                self._built_ordinaire
+            ),
+            "tuiles_mises_en_jeu_cheffe_tour": _sorted_tile_dict(self._built_cheffe),
+            "tuiles_etat_final": tuiles_etat_final,
+            "secteurs_rases": [bool(r.est_rase) for r in state.rayons],
+        }
+
+    def record_projected_t7(self, proj_state: Any, proj_res: Any) -> None:
+        """Enregistre la prolongation au Tour 7 d'un arrêt anticipé (Présage neutralisé)."""
+        arbres_avant = getattr(proj_state, "candidat_arbres_avant_repousse", None)
+        souches_avant = getattr(proj_state, "candidat_souches_avant_repousse", None)
+        self.projected_t7 = {
+            "tour_fin_t7": int(proj_res.tour_fin),
+            "outcome_t7": str(proj_res.outcome),
+            "score_final_t7": int(proj_res.score_final),
+            "ratio_score_t7": float(proj_res.ratio_score),
+            "arbres_t7_par_secteur": [int(r.total_arbres()) for r in proj_state.rayons],
+            "arbres_avant_repousse_t7_par_secteur": (
+                [int(x) for x in arbres_avant]
+                if arbres_avant is not None
+                else [int(r.total_arbres()) for r in proj_state.rayons]
+            ),
+            "souches_avant_repousse_t7_par_secteur": (
+                [int(x) for x in souches_avant]
+                if souches_avant is not None
+                else [int(sum(p.souches for p in r.parcelles)) for r in proj_state.rayons]
+            ),
+            "symboles_repousse_t7": int(proj_res.symboles),
+            "conversions_effectives_t7": int(proj_res.conversions_effectives),
+        }
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
             "ruleset_profile": self.ruleset_profile,
             "peuples": list(self.peuples),
             "difficulty": self.difficulty,
+            "meta": dict(self.meta),
             "operations": list(self.operations),
             "decisions": list(self.decisions),
             "summaries": list(self.summaries),
             "turns": list(self.turns),
+            "result": None if self.result is None else dict(self.result),
+            "projected_t7": (
+                None if self.projected_t7 is None else dict(self.projected_t7)
+            ),
         }
 
     def to_json(self) -> str:
@@ -199,6 +387,11 @@ class FactJournal:
                     "ruleset_profile": self.ruleset_profile,
                     "peuples": list(self.peuples),
                     "difficulty": self.difficulty,
+                    "meta": dict(self.meta),
+                    "result": None if self.result is None else dict(self.result),
+                    "projected_t7": (
+                        None if self.projected_t7 is None else dict(self.projected_t7)
+                    ),
                 },
                 ensure_ascii=False,
             )

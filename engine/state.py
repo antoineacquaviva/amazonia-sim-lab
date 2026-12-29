@@ -1384,6 +1384,9 @@ class GameState:
         # verdict, et non l'état du plateau au Ménage, qui range les Mini-Tuiles occupées.
         self.veillee_au_bilan: bool = False
         self.surplus_debout: list[int] = [0] * config.n_players
+        self.candidat_presage_atteint_tour7: bool = False
+        self.candidat_arbres_avant_repousse: tuple[int, ...] | None = None
+        self.candidat_souches_avant_repousse: tuple[int, ...] | None = None
         if _empty:
             return
 
@@ -2008,10 +2011,15 @@ class GameState:
                     )
                     cand_cur_obs.cand_last_acc_idx = 0
                     cand_cur_obs.cand_acc_subs = ()
+            obs_cfg = (
+                dataclass_replace(cfg, hidden_neutralized_tiles=frozenset())
+                if cfg.hidden_neutralized_tiles
+                else cfg
+            )
             out[observer_seat] = PlayerObservation(
                 observer_seat=observer_seat,
                 observer_peuple=peuples[observer_seat],
-                config=cfg,
+                config=obs_cfg,
                 tour=tour,
                 etape=etape,
                 wave=wave,
@@ -2133,6 +2141,9 @@ class GameState:
         )
         st.projected_t7_ray_trees = self.projected_t7_ray_trees
         st.projected_t7_ray_razed = self.projected_t7_ray_razed
+        st.candidat_presage_atteint_tour7 = self.candidat_presage_atteint_tour7
+        st.candidat_arbres_avant_repousse = self.candidat_arbres_avant_repousse
+        st.candidat_souches_avant_repousse = self.candidat_souches_avant_repousse
         if self._fast_sim:
             st.metrics = _INERT_METRICS
             st.metrics_at_triomphe = None
@@ -2218,6 +2229,9 @@ class GameState:
         st.projected_t7_metrics = None
         st.projected_t7_ray_trees = self.projected_t7_ray_trees
         st.projected_t7_ray_razed = self.projected_t7_ray_razed
+        st.candidat_presage_atteint_tour7 = self.candidat_presage_atteint_tour7
+        st.candidat_arbres_avant_repousse = self.candidat_arbres_avant_repousse
+        st.candidat_souches_avant_repousse = self.candidat_souches_avant_repousse
         st.metrics = _INERT_METRICS
         st.metrics_at_triomphe = None
         st.clause_counters_at_triomphe = None
