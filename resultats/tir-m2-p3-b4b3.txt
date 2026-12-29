@@ -1,0 +1,8 @@
+Tir : labo.py marche2-candidat --volet p3-cooperation --profils B4_EXPERT,B3_ATTENTIF --graine 20261229
+Marche 2 [p3-cooperation] : 4431 partie(s) en 581.2 s | dnr=0 | holdout_violations=0
+  P3 : refs=591, mixtes=3840
+  ablation_1b1:B3_ATTENTIF (n=960) : delta_ratio=-0.0018
+  ablation_1b1:B4_EXPERT (n=960) : delta_ratio=-0.0103
+  heros_1expert:B3_ATTENTIF (n=960) : delta_ratio=-0.0521
+  heros_1expert:B4_EXPERT (n=960) : delta_ratio=-0.0625
+Machine : PyPy 3.11.17, 4 cœurs, 581 s, code 0
