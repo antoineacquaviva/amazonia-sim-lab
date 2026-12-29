@@ -607,3 +607,41 @@ def test_flux_complet_reel_v1_0_candidat() -> None:
     verifier_sans_nan(res)
     payload = json.dumps(res, ensure_ascii=False, allow_nan=False)
     assert len(payload) > 1000
+
+
+def test_adapt_p3_auto_pairing_canonical_names() -> None:
+    circle = next(c for c in ALL_197_CIRCLES if c.n_players == 3 and "#01" in c.active_tiles)
+    seed = _non_holdout_seed(42)
+
+    j_b3 = run_candidat_journal_game(
+        circle.peuples, "NORMAL", kind="B3_ATTENTIF", centrale_id="#01", scenario_seed=seed, bot_seed=0
+    )
+    j_b3_nc = run_candidat_journal_game(
+        circle.peuples, "NORMAL", kind="B3_SANS_APPARIEMENT", centrale_id="#01", scenario_seed=seed, bot_seed=0
+    )
+    j_b4 = run_candidat_journal_game(
+        circle.peuples, "NORMAL", kind="B4_EXPERT", centrale_id="#01", scenario_seed=seed, bot_seed=0
+    )
+    j_b4_nc = run_candidat_journal_game(
+        circle.peuples, "NORMAL", kind="B4_SANS_APPARIEMENT", centrale_id="#01", scenario_seed=seed, bot_seed=0
+    )
+
+    from analysis.lecteurs_v1.journal_io import load_typed_journal
+
+    tjs = [
+        load_typed_journal(j_b3, plan="naturel"),
+        load_typed_journal(j_b3_nc, plan="naturel"),
+        load_typed_journal(j_b4, plan="naturel"),
+        load_typed_journal(j_b4_nc, plan="naturel"),
+    ]
+    # Also ensure a different plan does not cross-pair
+    tj_b4_force = load_typed_journal(j_b4_nc, plan="force")
+    tjs.append(tj_b4_force)
+
+    paires, inc = adapt_p3_equipes((), auto_pair_journals=tjs)
+    assert inc == []
+    assert len(paires) == 2
+    noms = sorted(p.nom_contraste for p in paires)
+    assert noms == ["convention_vs_muet:B3", "convention_vs_muet:B4"]
+    assert all(p.variante.plan == p.reference.plan == "naturel" for p in paires)
+

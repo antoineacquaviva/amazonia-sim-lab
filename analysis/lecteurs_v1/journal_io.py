@@ -1038,8 +1038,18 @@ def adapt_p3_equipes(
             conv = tj.meta.get("convention_entraide")
             if not isinstance(conv, bool):
                 continue
-            base_kind = tj.agent_kind.replace("_SANS_APPARIEMENT", "")
-            key = (*_p3_cell_key(tj), tj.famille, base_kind)
+            _p3_base_kind_map = {
+                "B3_SANS_APPARIEMENT": "B3_ATTENTIF",
+                "B4_SANS_APPARIEMENT": "B4_EXPERT",
+                "B6_SANS_CONVENTION": "B6_ROLLOUT",
+            }
+            base_kind = _p3_base_kind_map.get(
+                tj.agent_kind,
+                tj.agent_kind.replace("_SANS_APPARIEMENT", "").replace(
+                    "_SANS_CONVENTION", ""
+                ),
+            )
+            key = (tj.plan, *_p3_cell_key(tj), tj.famille, base_kind)
             if conv:
                 with_conv.setdefault(key, tj)
             else:

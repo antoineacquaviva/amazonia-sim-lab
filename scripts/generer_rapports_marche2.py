@@ -158,11 +158,120 @@ def assemble_and_read(
             )
         )
 
+    def _compute_paired_sonde_12_vs_23() -> dict[str, Any] | None:
+        dif_nat: list[dict[str, Any]] = []
+        for (plan, prof), jlist in lots.items():
+            if plan == "naturel" and prof.endswith("_DIFFICILE"):
+                base_prof = prof[: -len("_DIFFICILE")]
+                for j in jlist:
+                    dif_nat.append({"prof": base_prof, "journal": j})
+        if not dif_nat:
+            return None
+
+        def _j_key(j: dict[str, Any]) -> tuple[Any, ...]:
+            m = j.get("meta") or {}
+            return (
+                tuple(m.get("peuples") or ()),
+                m.get("presage_id"),
+                m.get("scenario_seed"),
+            )
+
+        def _j_ratio(j: dict[str, Any]) -> float | None:
+            r = j.get("result") or {}
+            v = r.get("ratio_score")
+            return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+        norm_by_prof: dict[str, dict[tuple[Any, ...], dict[str, Any]]] = defaultdict(dict)
+        for (plan, prof), jlist in lots.items():
+            if plan == "naturel" and not prof.endswith("_DIFFICILE"):
+                for j in jlist:
+                    norm_by_prof[prof][_j_key(j)] = j
+
+        comp_profiles = {"B4_EXPERT", "B6_ROLLOUT", "B6_ROLLOUT_X4"}
+        order_profiles = (
+            "B1_DEBUTANT",
+            "B4_EXPERT",
+            "B4_SANS_APPARIEMENT",
+            "B6_ROLLOUT",
+            "B6_ROLLOUT_X4",
+        )
+        by_prof_pairs: dict[str, list[tuple[int, float, float]]] = defaultdict(list)
+        for rec in dif_nat:
+            bp = rec["prof"]
+            jd = rec["journal"]
+            jn = norm_by_prof.get(bp, {}).get(_j_key(jd))
+            if jn is None:
+                continue
+            rn = _j_ratio(jn)
+            rd = _j_ratio(jd)
+            n_p = len((jd.get("meta") or {}).get("peuples") or ())
+            if rn is None or rd is None or n_p not in (3, 4, 5, 6):
+                continue
+            by_prof_pairs[bp].append((n_p, rn, rd))
+
+        if not by_prof_pairs:
+            return None
+
+        par_profil: dict[str, Any] = {}
+        d12_by_sz: dict[str, list[float]] = {f"{n}J": [] for n in (3, 4, 5, 6)}
+        d23_by_sz: dict[str, list[float]] = {f"{n}J": [] for n in (3, 4, 5, 6)}
+        parts_txt: list[str] = []
+        for bp in order_profiles:
+            pts = by_prof_pairs.get(bp)
+            if not pts:
+                continue
+            mn = sum(x[1] for x in pts) / len(pts)
+            md = sum(x[2] for x in pts) / len(pts)
+            par_profil[bp] = {
+                "n_paires": len(pts),
+                "depart_12_normal": round(mn, 6),
+                "depart_23_difficile": round(md, 6),
+                "ecart_pct_pts": round((md - mn) * 100.0, 2),
+                "par_taille": {
+                    f"{n}J": {
+                        "n": len(sub),
+                        "normal": round(sum(x[1] for x in sub) / len(sub), 6) if sub else None,
+                        "difficile": round(sum(x[2] for x in sub) / len(sub), 6) if sub else None,
+                    }
+                    for n in (3, 4, 5, 6)
+                    for sub in ([x for x in pts if x[0] == n],)
+                },
+            }
+            parts_txt.append(
+                f"{bp} ({len(pts)} paires) {mn * 100:.1f} % -> {md * 100:.1f} % ({(md - mn) * 100:+.1f} pts)"
+            )
+            if bp in comp_profiles:
+                for n_p, rn, rd in pts:
+                    d12_by_sz[f"{n_p}J"].append(rn)
+                    d23_by_sz[f"{n_p}J"].append(rd)
+
+        d12_out = {
+            sz: (round(sum(vals) / len(vals), 6) if vals else None)
+            for sz, vals in d12_by_sz.items()
+        }
+        d23_out = {
+            sz: (round(sum(vals) / len(vals), 6) if vals else None)
+            for sz, vals in d23_by_sz.items()
+        }
+        return {
+            "depart_12_normal": d12_out,
+            "depart_23_difficile": d23_out,
+            "par_profil": par_profil,
+            "commentaire": (
+                "Étalon = Départ 1-2 (Normal, 197 tables) apparié par graine avec Départ 2-3 (Difficile) ; "
+                + " ; ".join(parts_txt)
+                + "."
+            ),
+        }
+
+    sonde_12_23 = _compute_paired_sonde_12_vs_23()
+
     out = executer_convergence_complete(
         dict(lots),
         ablations=ablations,
         rejeux=rejeux,
         equipes=equipes,
+        sonde_depart_12_vs_23=sonde_12_23,
         holdout_mode=MODE_EXPLORATION_M2_M3,
         holdout_policy="block",
         strict_details=True,
