@@ -1,0 +1,11 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel,force --profils B3_ATTENTIF,B3_SANS_APPARIEMENT,B1_DEBUTANT,B0_ALEATOIRE --graine 20261229
+Marche 2 [v1a-socle] : 3104 partie(s) en 56.51 s | dnr=0 | holdout_violations=0
+  B0_ALEATOIRE|force (n=579, NORMAL) : score=34.85% | T1-T4=0.00% | T5-T6=0.57% | T7=99.43%
+  B0_ALEATOIRE|naturel (n=197, NORMAL) : score=34.58% | T1-T4=0.00% | T5-T6=0.51% | T7=99.49%
+  B1_DEBUTANT|force (n=579, NORMAL) : score=62.64% | T1-T4=17.83% | T5-T6=24.59% | T7=57.58%
+  B1_DEBUTANT|naturel (n=197, NORMAL) : score=62.89% | T1-T4=18.27% | T5-T6=24.87% | T7=56.85%
+  B3_ATTENTIF|force (n=579, NORMAL) : score=70.44% | T1-T4=12.88% | T5-T6=26.37% | T7=60.74%
+  B3_ATTENTIF|naturel (n=197, NORMAL) : score=69.14% | T1-T4=12.18% | T5-T6=21.83% | T7=65.99%
+  B3_SANS_APPARIEMENT|force (n=579, NORMAL) : score=72.22% | T1-T4=16.00% | T5-T6=26.99% | T7=57.01%
+  B3_SANS_APPARIEMENT|naturel (n=197, NORMAL) : score=70.35% | T1-T4=13.71% | T5-T6=22.34% | T7=63.96%
+Machine : PyPy 3.11.17, 4 cœurs, 57 s, code 0
