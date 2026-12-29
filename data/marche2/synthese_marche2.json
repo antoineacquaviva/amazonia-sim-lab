@@ -1,0 +1,141 @@
+{
+  "schema": "marche2-synthese-v1",
+  "holdout_mode": "EXPLORATION_M2_M3",
+  "nb_tirs": 13,
+  "tirs": [
+    "m2-p1-b3",
+    "m2-p1-b4-a",
+    "m2-p1-b4-b",
+    "m2-p1-b6-a",
+    "m2-p1-b6-b",
+    "m2-p2-normal",
+    "m2-p3-b4b3",
+    "m2-p3-b6",
+    "m2-v1a-b4",
+    "m2-v1a-b6-x1x2",
+    "m2-v1a-b6-x4",
+    "m2-v1a-rapides",
+    "m2-v2-difficile"
+  ],
+  "parties_totales": 30638,
+  "decisions_non_retrouvees_total": 0,
+  "holdout_violations": 0,
+  "nb_journaux_lots": 7969,
+  "nb_trios_p1": 5760,
+  "nb_rejeux_p2": 108,
+  "nb_paires_p3": 5957,
+  "convergence_nb_lignes": 66,
+  "diagnostic_arbre_5_tests": {
+    "diagnostic": "tient probablement au joueur simulé",
+    "tests": [
+      {
+        "nom": "Test 1 — Concordance entre familles compétentes",
+        "resultat": false
+      },
+      {
+        "nom": "Test 2 — Stabilité selon le budget de calcul B6",
+        "resultat": true
+      },
+      {
+        "nom": "Test 3 — Écart net aux témoins B0/B1",
+        "resultat": true
+      },
+      {
+        "nom": "Test 4 — Regret en rejeu P2",
+        "resultat": false
+      },
+      {
+        "nom": "Test 5 — Ablation P1 et variété VAR-3",
+        "resultat": true
+      }
+    ]
+  },
+  "couple_scenes": {
+    "temoin": {
+      "ref": {
+        "circle_id": 29,
+        "circle_key": "N4-MORI",
+        "n_players": 4,
+        "peuples": [
+          "MAMMIFERES",
+          "OISEAUX",
+          "REPTILES",
+          "INSECTES"
+        ],
+        "difficulty": "NORMAL",
+        "presage_id": "#05",
+        "scenario_seed": 4508911694780596183,
+        "bot_seed": 939285737286297851,
+        "agent_kind": "B6_ROLLOUT_X4",
+        "convention_entraide": true
+      },
+      "score": 44,
+      "ratio": 1.0,
+      "tour_fin": 3,
+      "outcome": "TRIOMPHE_EVEIL",
+      "rejouable": true
+    },
+    "contre_scene": {
+      "ref": {
+        "circle_id": 45,
+        "circle_key": "N4-MOEI",
+        "n_players": 4,
+        "peuples": [
+          "MAMMIFERES",
+          "OISEAUX",
+          "ENTITES",
+          "INSECTES"
+        ],
+        "difficulty": "NORMAL",
+        "presage_id": "#20",
+        "scenario_seed": 6765317063820443926,
+        "bot_seed": 1528941194277044399,
+        "agent_kind": "B6_ROLLOUT_X2",
+        "convention_entraide": true
+      },
+      "score": 13,
+      "ratio": 0.29545454545454547,
+      "tour_fin": 7,
+      "outcome": "DECOMPTE_FINAL",
+      "rejouable": true
+    }
+  },
+  "sonde_depart_12_vs_23": {
+    "source": "fournie",
+    "depart_12_normal": {
+      "3J": 0.756566,
+      "4J": 0.777441,
+      "5J": 0.766751,
+      "6J": 0.759848
+    },
+    "depart_23_difficile": {
+      "3J": 0.643939,
+      "4J": 0.667508,
+      "5J": 0.643013,
+      "6J": 0.645455
+    },
+    "commentaire": "Appariement exact par graine sur 197 tables naturelles : B1_DEBUTANT (197) 62.9 % -> 47.7 % (-15.2 pts) ; B4_EXPERT (197) 70.4 % -> 58.0 % (-12.4 pts) ; B4_SANS_APPARIEMENT (197) 72.7 % -> 59.4 % (-13.2 pts) ; B6_ROLLOUT (197) 76.1 % -> 64.2 % (-11.9 pts) ; B6_ROLLOUT_X4 (197) 83.3 % -> 72.6 % (-10.7 pts)."
+  },
+  "m0_integrite": {
+    "contrat": 0,
+    "comptables": 0,
+    "details": 0
+  },
+  "incomplets": {
+    "l1": {
+      "p1": [],
+      "p2": [],
+      "p3": []
+    },
+    "l2": {
+      "p1": [],
+      "p2": [],
+      "p3": []
+    },
+    "l3": {
+      "p1": [],
+      "p2": [],
+      "p3": []
+    }
+  }
+}

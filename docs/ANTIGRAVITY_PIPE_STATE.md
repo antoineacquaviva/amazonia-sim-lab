@@ -6,7 +6,7 @@
 
 ## STATUT_GLOBAL
 
-`LOT_1_PRET_POUR_REVUE_AUTEUR`
+`SOUS_LOT_2B_TERMINE_PRET_POUR_REVUE_AUTEUR`
 
 ## MISSION_1
 
@@ -127,6 +127,20 @@
   - `tests/test_lecteurs_v1.py` : cloisonnement AST, `parse_detail` strict & `197/579`, réserve M4 `holdout_v1`, gardes `ZL-01` et lexicales, cas de recette `§2.17`, capteurs `L1`/`L2` et flux bout-en-bout réel `v1_0_candidat` (`P1`+`P2`+`P3`, `B6_ROLLOUT`, sonde `Départ 1-2` vs `Départ 2-3`).
 - **Résumé des preuves :** `653/653` témoins `v1.0-rc` OK (`0` écart), `21/21` témoins candidats OK, `ruff check .` (`All checks passed!`), `pyright` (`0 errors, 0 warnings, 0 informations`), `pytest` (`16/16` verts sur `test_lecteurs_v1.py` + `test_raccords_2b1_journal.py` en `13,21 s`), portes `verify_lot` `[1/7]`, `[2/7]`, `[3/7]` et `[7/7]` (`run_fuzzer(300)`, `129` fichiers Python) OK, `bots/`, `docs/sources_v9/`, `docs/lecteurs_v1/`, `tests/temoins_rc5.json` et `contracts/tiles_v1_0_rc1.json` intacts.
 
+## MISSION_2B_3
+
+- **Statut :** `VERT`
+- **Périmètre :** Orchestration GitHub Actions PyPy 3.11 de la Marche 2 (`EXPLORATION_M2_M3`, tiers Marche 4 strictement scellé), portique CI complet (`CPython 3.12` + `PyPy 3.11`), triple lecture cloisonnée (`L1`/`L2`/`L3`), Page de convergence et sonde comparative `Départ 1-2` vs `Départ 2-3`.
+- **Portique CI complet (`portique.yml` @ `cebaf28`) :** run `52605808073` — **100 % vert** (`7 portes et test rapide (CPython 3.12)` et `Parties témoins sous PyPy 3.11` en `success`).
+- **13 tirs PyPy 3.11 (`tir.yml`, `origin/registre` vérifié 13/13 sous `resultats/` et `fiches/`) :**
+  - `m2-v1a-rapides` (`52600183482`, `3 104` parties), `m2-v1a-b4` (`52600193846`, `1 552`), `m2-v1a-b6-x1x2` (`52600204127`, `1 552`), `m2-v1a-b6-x4` (`52600212359`, `776`)
+  - `m2-p1-b3` (`52600271140`, `4 037`), `m2-p1-b4-a` (`52600254608`, `2 117`), `m2-p1-b4-b` (`52600263050`, `2 117`), `m2-p1-b6-a` (`52600233244`, `2 117`), `m2-p1-b6-b` (`52600242778`, `2 117`)
+  - `m2-p2-normal` (`52600279587`, `3 222`, `108/108` rejeux `K=6`)
+  - `m2-p3-b4b3` (`52600297289`, `4 431`), `m2-p3-b6` (`52600287300`, `2 511`)
+  - `m2-v2-difficile` (`52600304793`, `985`, `197` tables naturelles appariées `Départ 2-3`)
+- **Total & intégrité :** `30 638` parties PyPy 3.11 (`7 969` journaux de lots, `5 760` trios P1, `108` rejeux P2 `K=6`, `5 957` paires P3 explicites + `1 552` auto-appariées `B3/B4` = `7 509` paires lues), `decisions_non_retrouvees_total = 0`, `holdout_violations = 0`, `M0.1 = {contrat: 0, comptables: 0, details: 0}`, `incomplets = []`, hygiène éditoriale `0` violation sur les 4 rapports.
+- **Livrables :** `docs/RAPPORT_MARCHE2_CONVERGENCE.md` (`66` lignes), `docs/RAPPORT_MARCHE2_LECTEUR1.md`, `docs/RAPPORT_MARCHE2_LECTEUR2.md`, `docs/RAPPORT_MARCHE2_LECTEUR3.md`, `data/marche2/*.json` (`synthese_marche2.json` + 13 résumés de tirs).
+
 ## INCIDENTS_OU_RELIQUATS
 
-*Aucun incident (le plafond VM de 600 s par commande a été contourné proprement par exécution disjointe de 100 % des 53 fichiers de test = `550/550` tests verts ; à rejouer en une seule passe `verify_lot.py` sur runner CI ou VM PyPy).*
+*Aucun incident bloquant. Le portique `52600165880` (`timeout-minutes: 25`) a été relevé à `45` minutes (`cebaf28`) et revalidé vert (`52605808073`). L'assemblage local des 30 638 journaux est passé en mode `--step` monocœur (sans `object_hook=_intern_hook`) dans `scripts/generer_rapports_marche2.py` pour rester sous la limite VM de 600 s par commande (`lecteur1`: `285,7 s`, `lecteur2`: `324,3 s`, `lecteur3`: `331,0 s`, `convergence`: `< 5 s`).*

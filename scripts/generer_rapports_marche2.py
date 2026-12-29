@@ -10,9 +10,13 @@ l'hygiène éditoriale (`0` violation) et écrit les 4 rapports Markdown + résu
 from __future__ import annotations
 
 import argparse
+import gc
 import gzip
 import json
+import os
 import sys
+import tempfile
+import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -23,19 +27,14 @@ if str(ROOT) not in sys.path:
 
 from analysis.lecteurs_v1 import (
     MODE_EXPLORATION_M2_M3,
+    analyser_lecteur1,
+    analyser_lecteur2,
+    analyser_lecteur3,
     executer_convergence_complete,
+    generer_page_convergence,
     valider_hygiene_markdown,
     verifier_sans_nan,
 )
-
-
-def _intern_hook(d: dict[Any, Any]) -> dict[Any, Any]:
-    return {
-        (sys.intern(k) if isinstance(k, str) else k): (
-            sys.intern(v) if isinstance(v, str) and len(v) <= 48 else v
-        )
-        for k, v in d.items()
-    }
 
 
 def _iter_jsonl_gz(path: Path) -> Any:
@@ -43,7 +42,7 @@ def _iter_jsonl_gz(path: Path) -> Any:
         for line in fh:
             s = line.strip()
             if s:
-                yield json.loads(s, object_hook=_intern_hook)
+                yield json.loads(s)
 
 
 def assemble_and_read(
@@ -52,8 +51,12 @@ def assemble_and_read(
     docs_dir: Path,
     data_dir: Path,
     titre_lot: str = "Marche 2 — Mode Normal (197/579) & Sonde 1-2 vs 2-3",
+    parallel: bool = False,
+    step: str = "all",
+    work_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Assemble tous les tirs d'un dossier, vérifie les invariants et produit les 4 rapports."""
+    t_start = time.perf_counter()
     tir_dirs = sorted(
         p for p in artifacts_dir.iterdir() if p.is_dir() and (p / "resultat.json").is_file()
     )
@@ -74,6 +77,7 @@ def assemble_and_read(
 
     for td in tir_dirs:
         name = td.name
+        t_sh = time.perf_counter()
         res_json = json.loads((td / "resultat.json").read_text(encoding="utf-8"))
         resumes[name] = res_json
         dnr = int(res_json.get("decisions_non_retrouvees_total", 0))
@@ -89,7 +93,9 @@ def assemble_and_read(
         gz_path = td / "resultat.journals.jsonl.gz"
         if not gz_path.is_file():
             continue
+        rec_cnt = 0
         for rec in _iter_jsonl_gz(gz_path):
+            rec_cnt += 1
             rtype = rec.get("record_type")
             if rtype == "journal":
                 plan = str(rec.get("plan") or "naturel")
@@ -112,6 +118,9 @@ def assemble_and_read(
                 p3_refs[(str(rec["profil"]), int(rec["circle_id"]))] = rec["journal"]
             elif rtype == "p3_mixte":
                 p3_mixtes.append(rec)
+        print(f"[load] {name}: {rec_cnt} records in {time.perf_counter() - t_sh:.1f}s", flush=True)
+
+    print(f"[load] done in {time.perf_counter() - t_start:.1f}s", flush=True)
 
     # Reconstitution des trios P1 complets
     ablations: list[dict[str, Any]] = []
@@ -160,13 +169,7 @@ def assemble_and_read(
 
     def _compute_paired_sonde_12_vs_23() -> dict[str, Any] | None:
         dif_nat: list[dict[str, Any]] = []
-        for (plan, prof), jlist in lots.items():
-            if plan == "naturel" and prof.endswith("_DIFFICILE"):
-                base_prof = prof[: -len("_DIFFICILE")]
-                for j in jlist:
-                    dif_nat.append({"prof": base_prof, "journal": j})
-        if not dif_nat:
-            return None
+        norm_by_prof: dict[str, dict[tuple[Any, ...], dict[str, Any]]] = defaultdict(dict)
 
         def _j_key(j: dict[str, Any]) -> tuple[Any, ...]:
             m = j.get("meta") or {}
@@ -181,11 +184,18 @@ def assemble_and_read(
             v = r.get("ratio_score")
             return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
-        norm_by_prof: dict[str, dict[tuple[Any, ...], dict[str, Any]]] = defaultdict(dict)
         for (plan, prof), jlist in lots.items():
-            if plan == "naturel" and not prof.endswith("_DIFFICILE"):
-                for j in jlist:
-                    norm_by_prof[prof][_j_key(j)] = j
+            if plan != "naturel":
+                continue
+            base_prof = prof.removesuffix("_DIFFICILE")
+            for j in jlist:
+                diff = str((j.get("meta") or {}).get("difficulty") or "NORMAL").upper()
+                if diff == "DIFFICILE":
+                    dif_nat.append({"prof": base_prof, "journal": j})
+                elif diff == "NORMAL":
+                    norm_by_prof[base_prof][_j_key(j)] = j
+        if not dif_nat:
+            return None
 
         comp_profiles = {"B4_EXPERT", "B6_ROLLOUT", "B6_ROLLOUT_X4"}
         order_profiles = (
@@ -265,19 +275,157 @@ def assemble_and_read(
         }
 
     sonde_12_23 = _compute_paired_sonde_12_vs_23()
-
-    out = executer_convergence_complete(
-        dict(lots),
-        ablations=ablations,
-        rejeux=rejeux,
-        equipes=equipes,
-        sonde_depart_12_vs_23=sonde_12_23,
-        holdout_mode=MODE_EXPLORATION_M2_M3,
-        holdout_policy="block",
-        strict_details=True,
-        titre_lot=titre_lot,
+    lots_dict = dict(lots)
+    lots.clear()
+    p1_active.clear()
+    p1_arms_raw.clear()
+    p3_refs.clear()
+    p3_mixtes.clear()
+    gc.collect()
+    nb_journaux_lots = sum(len(v) for v in lots_dict.values())
+    print(
+        f"[prep] ready in {time.perf_counter() - t_start:.1f}s "
+        f"(lots={nb_journaux_lots}, P1={len(ablations)}, P2={len(rejeux)}, P3={len(equipes)})",
+        flush=True,
     )
 
+    meta_bundle: dict[str, Any] = {
+        "resumes": resumes,
+        "total_games": total_games,
+        "total_dnr": total_dnr,
+        "total_holdout_viol": total_holdout_viol,
+        "nb_journaux_lots": nb_journaux_lots,
+        "nb_trios_p1": len(ablations),
+        "nb_rejeux_p2": len(rejeux),
+        "nb_paires_p3": len(equipes),
+        "sonde_12_23": sonde_12_23,
+    }
+
+    if step in ("lecteur1", "lecteur2", "lecteur3"):
+        assert work_dir is not None
+        work_dir.mkdir(parents=True, exist_ok=True)
+        r_map = {
+            "lecteur1": analyser_lecteur1,
+            "lecteur2": analyser_lecteur2,
+            "lecteur3": analyser_lecteur3,
+        }
+        t_r = time.perf_counter()
+        res_r = r_map[step](
+            lots_dict,
+            ablations=ablations,
+            rejeux=rejeux,
+            equipes=equipes,
+            holdout_mode=MODE_EXPLORATION_M2_M3,
+            holdout_policy="block",
+            strict_details=True,
+        )
+        (work_dir / f"{step}.json").write_text(
+            json.dumps(res_r, ensure_ascii=False, allow_nan=False),
+            encoding="utf-8",
+            newline="\n",
+        )
+        if step == "lecteur1":
+            (work_dir / "meta.json").write_text(
+                json.dumps(meta_bundle, ensure_ascii=False, allow_nan=False),
+                encoding="utf-8",
+                newline="\n",
+            )
+        print(
+            f"[{step}] done in {time.perf_counter() - t_r:.1f}s (total {time.perf_counter() - t_start:.1f}s)",
+            flush=True,
+        )
+        return {"step": step, "total_s": round(time.perf_counter() - t_start, 2)}
+
+    if parallel and hasattr(os, "fork"):
+        gc.freeze()
+        readers = (
+            ("lecteur1", analyser_lecteur1),
+            ("lecteur2", analyser_lecteur2),
+            ("lecteur3", analyser_lecteur3),
+        )
+        with tempfile.TemporaryDirectory(prefix="m2_readers_") as tmp_dir:
+            tmp_path = Path(tmp_dir)
+            pids: dict[int, tuple[str, Path]] = {}
+            for rname, rfn in readers:
+                out_file = tmp_path / f"{rname}.json"
+                pid = os.fork()
+                if pid == 0:
+                    exit_code = 1
+                    try:
+                        t_r = time.perf_counter()
+                        res_r = rfn(
+                            lots_dict,
+                            ablations=ablations,
+                            rejeux=rejeux,
+                            equipes=equipes,
+                            holdout_mode=MODE_EXPLORATION_M2_M3,
+                            holdout_policy="block",
+                            strict_details=True,
+                        )
+                        out_file.write_text(
+                            json.dumps(res_r, ensure_ascii=False, allow_nan=False),
+                            encoding="utf-8",
+                        )
+                        print(f"[{rname}] done in {time.perf_counter() - t_r:.1f}s", flush=True)
+                        exit_code = 0
+                    except Exception:  # noqa: BLE001
+                        import traceback
+
+                        traceback.print_exc()
+                    finally:
+                        os._exit(exit_code)
+                pids[pid] = (rname, out_file)
+
+            results_by_name: dict[str, dict[str, Any]] = {}
+            failed_readers: list[str] = []
+            while pids:
+                pid, status = os.wait()
+                rname, out_file = pids.pop(pid)
+                if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
+                    failed_readers.append(f"{rname}(status={status})")
+                else:
+                    results_by_name[rname] = json.loads(out_file.read_text(encoding="utf-8"))
+            if failed_readers:
+                raise RuntimeError(f"Échec lecteur(s) parallèle(s) : {', '.join(failed_readers)}")
+            page = generer_page_convergence(
+                results_by_name["lecteur1"],
+                results_by_name["lecteur2"],
+                results_by_name["lecteur3"],
+                sonde_depart_12_vs_23=sonde_12_23,
+                titre_lot=titre_lot,
+            )
+            out: dict[str, Any] = {
+                "lecteur1": results_by_name["lecteur1"],
+                "lecteur2": results_by_name["lecteur2"],
+                "lecteur3": results_by_name["lecteur3"],
+                "convergence": page,
+            }
+            verifier_sans_nan(out)
+    else:
+        out = executer_convergence_complete(
+            lots_dict,
+            ablations=ablations,
+            rejeux=rejeux,
+            equipes=equipes,
+            sonde_depart_12_vs_23=sonde_12_23,
+            holdout_mode=MODE_EXPLORATION_M2_M3,
+            holdout_policy="block",
+            strict_details=True,
+            titre_lot=titre_lot,
+        )
+
+    syn = _finalize_outputs(out, meta_bundle, docs_dir=docs_dir, data_dir=data_dir)
+    print(f"[total] finished in {time.perf_counter() - t_start:.1f}s", flush=True)
+    return syn
+
+
+def _finalize_outputs(
+    out: dict[str, Any],
+    meta_bundle: dict[str, Any],
+    *,
+    docs_dir: Path,
+    data_dir: Path,
+) -> dict[str, Any]:
     m0 = out["lecteur1"]["modules"]["M0"]
     if (
         m0["m0_1_nb_anomalies_contrat"] != 0
@@ -302,6 +450,7 @@ def assemble_and_read(
         valider_hygiene_markdown(content, exiger_colonnes_tailles=True, contexte=fname)
         (docs_dir / fname).write_text(content, encoding="utf-8", newline="\n")
 
+    resumes: dict[str, dict[str, Any]] = meta_bundle["resumes"]
     data_dir.mkdir(parents=True, exist_ok=True)
     for tir_name, res_json in sorted(resumes.items()):
         verifier_sans_nan(res_json)
@@ -316,13 +465,13 @@ def assemble_and_read(
         "holdout_mode": MODE_EXPLORATION_M2_M3,
         "nb_tirs": len(resumes),
         "tirs": sorted(resumes.keys()),
-        "parties_totales": total_games,
-        "decisions_non_retrouvees_total": total_dnr,
-        "holdout_violations": total_holdout_viol,
-        "nb_journaux_lots": sum(len(v) for v in lots.values()),
-        "nb_trios_p1": len(ablations),
-        "nb_rejeux_p2": len(rejeux),
-        "nb_paires_p3": len(equipes),
+        "parties_totales": meta_bundle["total_games"],
+        "decisions_non_retrouvees_total": meta_bundle["total_dnr"],
+        "holdout_violations": meta_bundle["total_holdout_viol"],
+        "nb_journaux_lots": meta_bundle["nb_journaux_lots"],
+        "nb_trios_p1": meta_bundle["nb_trios_p1"],
+        "nb_rejeux_p2": meta_bundle["nb_rejeux_p2"],
+        "nb_paires_p3": meta_bundle["nb_paires_p3"],
         "convergence_nb_lignes": out["convergence"]["nb_lignes"],
         "diagnostic_arbre_5_tests": out["convergence"]["diagnostic_arbre_5_tests"],
         "couple_scenes": out["convergence"]["couple_scenes"],
@@ -347,6 +496,29 @@ def assemble_and_read(
     return synthese_globale
 
 
+def _run_convergence_from_cache(
+    work_dir: Path,
+    *,
+    docs_dir: Path,
+    data_dir: Path,
+    titre_lot: str,
+) -> dict[str, Any]:
+    meta_bundle: dict[str, Any] = json.loads((work_dir / "meta.json").read_text(encoding="utf-8"))
+    r1: dict[str, Any] = json.loads((work_dir / "lecteur1.json").read_text(encoding="utf-8"))
+    r2: dict[str, Any] = json.loads((work_dir / "lecteur2.json").read_text(encoding="utf-8"))
+    r3: dict[str, Any] = json.loads((work_dir / "lecteur3.json").read_text(encoding="utf-8"))
+    page = generer_page_convergence(
+        r1,
+        r2,
+        r3,
+        sonde_depart_12_vs_23=meta_bundle.get("sonde_12_23"),
+        titre_lot=titre_lot,
+    )
+    out = {"lecteur1": r1, "lecteur2": r2, "lecteur3": r3, "convergence": page}
+    verifier_sans_nan(out)
+    return _finalize_outputs(out, meta_bundle, docs_dir=docs_dir, data_dir=data_dir)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Assemble les artefacts Marche 2 et génère les 4 rapports Markdown."
@@ -355,21 +527,50 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--docs-dir", type=Path, default=ROOT / "docs")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data" / "marche2")
     parser.add_argument(
+        "--work-dir",
+        type=Path,
+        default=ROOT / ".tmp_runs" / "marche2_readers",
+    )
+    parser.add_argument(
+        "--step",
+        choices=("all", "lecteur1", "lecteur2", "lecteur3", "convergence"),
+        default="all",
+    )
+    parser.add_argument(
         "--titre",
         default="Marche 2 — Mode Normal (197/579) & Sonde 1-2 vs 2-3",
     )
+    parser.add_argument(
+        "--parallel",
+        action="store_true",
+        help="Exécute les 3 Lecteurs cloisonnés en parallèle via os.fork (POSIX).",
+    )
     args = parser.parse_args(argv)
-    syn = assemble_and_read(
-        args.artifacts_dir,
-        docs_dir=args.docs_dir,
-        data_dir=args.data_dir,
-        titre_lot=str(args.titre),
-    )
-    print(
-        f"Rapports Marche 2 générés : {syn['nb_tirs']} tir(s), {syn['parties_totales']} partie(s), "
-        f"P1={syn['nb_trios_p1']}, P2={syn['nb_rejeux_p2']}, P3={syn['nb_paires_p3']}, "
-        f"convergence={syn['convergence_nb_lignes']} lignes, dnr={syn['decisions_non_retrouvees_total']}"
-    )
+    if args.step == "convergence":
+        syn = _run_convergence_from_cache(
+            args.work_dir,
+            docs_dir=args.docs_dir,
+            data_dir=args.data_dir,
+            titre_lot=str(args.titre),
+        )
+    else:
+        syn = assemble_and_read(
+            args.artifacts_dir,
+            docs_dir=args.docs_dir,
+            data_dir=args.data_dir,
+            titre_lot=str(args.titre),
+            parallel=bool(args.parallel),
+            step=str(args.step),
+            work_dir=args.work_dir,
+        )
+    if args.step in ("lecteur1", "lecteur2", "lecteur3"):
+        print(f"Étape {args.step} terminée en {syn['total_s']} s -> {args.work_dir / (args.step + '.json')}")
+    else:
+        print(
+            f"Rapports Marche 2 générés : {syn['nb_tirs']} tir(s), {syn['parties_totales']} partie(s), "
+            f"P1={syn['nb_trios_p1']}, P2={syn['nb_rejeux_p2']}, P3={syn['nb_paires_p3']}, "
+            f"convergence={syn['convergence_nb_lignes']} lignes, dnr={syn['decisions_non_retrouvees_total']}"
+        )
     return 0
 
 

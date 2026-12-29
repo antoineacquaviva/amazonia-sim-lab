@@ -1,0 +1,60 @@
+{
+  "schema": "marche2-candidat-v1",
+  "instrument": "marche2-candidat",
+  "volet": "p2-rejeux",
+  "question": "",
+  "duree_s": 1198.61,
+  "parametres": {
+    "profils": [
+      "B6_ROLLOUT",
+      "B4_EXPERT",
+      "B3_ATTENTIF"
+    ],
+    "plans": [
+      "naturel",
+      "force"
+    ],
+    "tuiles": "toutes",
+    "graines": 1,
+    "decisions_par_profil": 36,
+    "k_avenirs": 6,
+    "max_options_p2": 24,
+    "limite_cercles": null,
+    "graine": 20261229,
+    "journals_gz": "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/tirs/resultat.journals.jsonl.gz"
+  },
+  "synthese": {
+    "n_rejeux_ok": 108,
+    "n_rejeux_demandes": 108,
+    "k_avenirs": 6,
+    "n_b1_top": 39,
+    "par_profil": {
+      "B6_ROLLOUT": {
+        "n_rejeux": 36,
+        "n_b1_top": 14,
+        "impact_arbres_moy": 3.1944
+      },
+      "B4_EXPERT": {
+        "n_rejeux": 36,
+        "n_b1_top": 12,
+        "impact_arbres_moy": 2.5556
+      },
+      "B3_ATTENTIF": {
+        "n_rejeux": 36,
+        "n_b1_top": 13,
+        "impact_arbres_moy": 2.6204
+      }
+    }
+  },
+  "decisions_non_retrouvees_total": 0,
+  "holdout_violations": 0,
+  "tracabilite": {
+    "commit": "a519632",
+    "engine_bots_sha256": "d0b32036c13a387a",
+    "python": "PyPy 3.11.17",
+    "workers": 4,
+    "graine": 20261229,
+    "parties": 3222,
+    "secondes": 1198.61
+  }
+}
