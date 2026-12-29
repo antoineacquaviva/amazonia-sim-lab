@@ -1,0 +1,11 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v2-difficile",
+    "--profils",
+    "B1_DEBUTANT,B4_EXPERT,B4_SANS_APPARIEMENT,B6_ROLLOUT,B6_ROLLOUT_X4",
+    "--graine",
+    "20261229"
+  ]
+}
