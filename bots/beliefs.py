@@ -22,6 +22,7 @@ from engine.rng import (
     machine_piece,
 )
 from engine.state import (
+    RULESET_PROFILE_CANDIDAT,
     STATUS_ACTIF,
     GameMetrics,
     GameState,
@@ -70,7 +71,15 @@ def deduce_unseen_pieces(
             continue
         if bp.kind == PIECE_KIND_MACHINE:
             if bp.peuple in present_set:
-                u_secret.append(bp)
+                ms_chk = cfg.seat_of(bp.peuple or "")
+                if (
+                    cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT
+                    and ms_chk is not None
+                    and obs.rayons[ms_chk].est_rase
+                ):
+                    u_bag_only.append(bp)
+                else:
+                    u_secret.append(bp)
         elif bp.kind == PIECE_KIND_MINI_TUILE:
             if bp.subtype in active_bag_subtypes:
                 u_secret.append(bp)
@@ -308,8 +317,8 @@ def _build_fast_world_state(
                 duel=po.duel,
                 piege=po.piege,
                 insectes=po.insectes,
-                nid_id=po.nid_id,
                 matamata_couvre=po.matamata_couvre,
+                nids=list(po.nids),
             )
             for po in ro.parcelles
         ]
@@ -433,6 +442,11 @@ def _build_fast_world_state(
     st.couches = (
         list(obs.couches_par_secteur)
         if obs.couches_par_secteur
+        else [0] * len(obs.config.peuples)
+    )
+    st.surplus_debout = (
+        list(obs.surplus_debout)
+        if obs.surplus_debout
         else [0] * len(obs.config.peuples)
     )
     if (

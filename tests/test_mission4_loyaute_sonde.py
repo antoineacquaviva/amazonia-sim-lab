@@ -548,3 +548,235 @@ def test_temoins_v1_candidat_valides() -> None:
     assert TEMOINS_CANDIDAT_PATH.is_file()
     ok, diffs = verify_temoins_candidat(TEMOINS_CANDIDAT_PATH)
     assert ok, f"Écarts témoins candidats : {diffs}"
+
+
+# =====================================================================================
+# 5. Sous-Lot 2A Commit 2 : neutralité chantiers, C.1B & zéro décision non retrouvée
+# =====================================================================================
+
+
+@pytest.mark.parametrize("kind", ["B3_ATTENTIF", "B4_EXPERT", "B6_ROLLOUT"])
+def test_neutralite_geometrique_ouverture_chantiers(kind: str) -> None:
+    """Sur plusieurs graines, les bots n'ouvrent pas systématiquement le plus petit numéro."""
+    circle = (PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX)
+    cfg = GameConfig(
+        peuples=circle,
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+    )
+    # En V2, toutes les tuiles À construire sont vides et de même statut
+    picked_tids: set[str] = set()
+    for seed in range(1, 31):
+        st = GameState(cfg)
+        st.tour = 1
+        st.etape = "2_POSE"
+        st.wave = 2
+        st.hands = [1, 1, 1]
+        st.wave1_available = [False, False, False]
+        st.wave2_available = [True, True, True]
+        st.rayons[0].parcel(1).defenseurs.append(0)
+        st.rayons[1].parcel(1).defenseurs.append(1)
+        st.rayons[2].parcel(1).defenseurs.append(2)
+        obs = st.make_observation(0)
+        from engine.candidat import candidat_list_legal_wave_actions
+
+        legal = candidat_list_legal_wave_actions(st, 0, wave=2)
+        ag = make_agent(kind, bot_seed=seed)
+        if isinstance(ag, HeuristicParameterizedAgent):
+            ag.tile_pose_bonus = 50.0
+        ch = ag.choose_wave_action(obs, legal, wave=2)
+        if ch[0] == "TUILE":
+            picked_tids.add(str(ch[1]))
+    # Doit varier entre plusieurs chantiers (pas toujours la plus basse #01/#02)
+    if kind in ("B3_ATTENTIF", "B4_EXPERT"):
+        assert len(picked_tids) >= 2, f"{kind} biaisé vers {picked_tids}"
+
+    # Vérification directe de _action_tie_key : ordre neutre différent du tri numérique
+    from bots.agents import _action_tie_key
+
+    st0 = GameState(cfg)
+    obs0 = st0.make_observation(0)
+    tids = sorted(cfg.active_tiles)
+    orders = {
+        tuple(sorted(tids, key=lambda t: _action_tie_key(obs0, ("TUILE", t, False), bot_seed=s)))
+        for s in range(1, 12)
+    }
+    assert len(orders) >= 3
+
+
+@pytest.mark.parametrize("kind", ["B3_ATTENTIF", "B4_EXPERT", "B6_ROLLOUT"])
+def test_c1b_evite_3e_pion_et_repli_confirmation_1_sur_2(kind: str) -> None:
+    """C.1B : pas de 3e pion sur un chantier 2/2 ou tuile active 2/2 hors #21, repli 1/2 en confirm."""
+    from engine.candidat import candidat_list_legal_wave_actions
+    from engine.state import STATUS_A_CONSTRUIRE
+
+    circle = (PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX)
+    cfg = GameConfig(
+        peuples=circle,
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+    )
+    # 1) Chantier déjà garni à 2/2 + tuile active (hors #21) garnie à 2/2
+    st = GameState(cfg)
+    st.tour = 2
+    st.col_sombre = [False, False, False, False, False, True]
+    st.etape = "2_POSE"
+    st.wave = 2
+    st.hands = [1, 0, 0]
+    st.wave1_available = [False, False, False]
+    st.wave2_available = [True, False, False]
+    st.tiles["#02"].status = STATUS_A_CONSTRUIRE
+    st.tiles["#02"].occupants = [1, 2]
+    st.tiles["#03"].status = STATUS_ACTIF
+    st.tiles["#03"].occupants = [1, 2]
+    st.rayons[0].parcel(1).defenseurs.append(0)
+    obs = st.make_observation(0)
+    legal = candidat_list_legal_wave_actions(st, 0, wave=2)
+    assert ("TUILE", "#02", False) in legal
+    assert ("TUILE", "#03", False) in legal
+    ag = make_agent(kind, bot_seed=19)
+    ch = ag.choose_wave_action(obs, legal, wave=2)
+    assert ch not in (("TUILE", "#02", False), ("TUILE", "#03", False)), f"{kind} a posé un 3e pion : {ch}"
+
+    # 2) Passe de confirmation : ouvreur solitaire 1/2 sans allié libre doit se replier (B3/B4)
+    if kind in ("B3_ATTENTIF", "B4_EXPERT"):
+        st_c = GameState(cfg)
+        st_c.tour = 2
+        st_c.col_sombre = [False, False, False, False, False, True]
+        st_c.etape = "2_POSE"
+        st_c.wave = 2
+        st_c.hands = [1, 1, 0]
+        st_c.wave1_available = [False, False, False]
+        st_c.wave2_available = [True, True, False]
+        st_c.rayons[0].parcel(1).defenseurs.append(0)
+        st_c.rayons[1].parcel(1).defenseurs.append(1)
+        st_c.rayons[2].parcel(1).defenseurs.extend([2, 2])
+        from dataclasses import replace as dc_replace
+
+        obs_c = dc_replace(
+            st_c.make_observation(0),
+            tentative_wave2=((0, ("TUILE", "#02", False)), (1, ("FORET", 1, 5, False))),
+            wave2_locked_seats=(1,),
+        )
+        legal_c = candidat_list_legal_wave_actions(st_c, 0, wave=2)
+        ag_c = make_agent(kind, bot_seed=23)
+        ch_c = ag_c.choose_wave_action(obs_c, legal_c, wave=2)
+        assert ch_c != ("TUILE", "#02", False), f"{kind} n'a pas replié son 1/2 solitaire : {ch_c}"
+
+
+def test_b6_decisions_non_retrouvees_zero_nouvelles_requetes() -> None:
+    """B6_ROLLOUT retrouve toutes les nouvelles requêtes (SURPLUS, ANNEAU_PENURIE, #05/#21/#23, 0-place)."""
+    from engine.assises import PEUPLE_ENTITES, PEUPLE_HUMAINS, PEUPLE_INSECTES
+    from engine.rng import MACHINE_ABATTEUSE, MACHINE_BULLDOZER, machine_piece
+
+    # Scénario A : SURPLUS_OUVERTURE (#05), #08/#12 (0-place), #21 (3 occ), ENTITES_ANNEAU_PENURIE
+    circle_a = next(
+        c.peuples
+        for c in ALL_197_CIRCLES
+        if c.n_players == 6 and {"#05", "#08", "#12", "#21", "#26"} <= set(c.active_tiles)
+    )
+    cfg_a = GameConfig(
+        peuples=circle_a,
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+    )
+    st = GameState(cfg_a, record_journal=False)
+    st.tour = 3
+    st.col_sombre = [False, False, False, False, True, True]
+    st.paravents_ouverts = True
+    st.etape = "3_OUVERTURE_ASSAUT"
+    sm = cfg_a.seat_of(PEUPLE_MAMMIFERES)
+    sr = cfg_a.seat_of(PEUPLE_REPTILES)
+    so = cfg_a.seat_of(PEUPLE_OISEAUX)
+    sh = cfg_a.seat_of(PEUPLE_HUMAINS)
+    se = cfg_a.seat_of(PEUPLE_ENTITES)
+    si = cfg_a.seat_of(PEUPLE_INSECTES)
+    assert sm is not None and sr is not None and so is not None and sh is not None and se is not None and si is not None
+
+    st.tiles["#05"].status = STATUS_ACTIF
+    st.tiles["#05"].occupants = [sr, so, sm]
+    st.hands[sr] -= 1
+    st.hands[so] -= 1
+    st.hands[sm] -= 1
+    st.tiles["#08"].status = STATUS_ACTIF
+    st.tiles["#12"].status = STATUS_ACTIF
+    st.tiles["#21"].status = STATUS_ACTIF
+    st.tiles["#21"].reve_col = 4
+    st.tiles["#21"].occupants = [sh, se, si]
+    st.hands[sh] -= 1
+    st.hands[se] -= 1
+    st.hands[si] -= 1
+    st.tiles["#26"].status = STATUS_ACTIF
+    st.tiles["#26"].reve_col = 3
+    st.tiles["#26"].occupants = [se, so]
+    st.hands[se] -= 1
+    st.hands[so] -= 1
+    st.rayons[se].abatteuse.anneaux = 1
+    st.rayons[se].bulldozer.anneaux = 1
+    st.reserve_anneaux = 1
+    st.rayons[sm].abatteuse.track_col = 3
+    st.rayons[sm].bulldozer.track_col = 3
+    st.bag.remove(machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE))
+    st.bag.remove(machine_piece(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER))
+    st.rayons[so].abatteuse.track_col = 4
+    st.bag.remove(machine_piece(PEUPLE_OISEAUX, MACHINE_ABATTEUSE))
+    assert audit_invariants(st) == []
+
+    st.turn_cursor = TurnCursor(stage="CAND_STEP3_OUVERTURE_SURPLUS")
+    ag = make_agent("B6_ROLLOUT", bot_seed=91)
+    assert isinstance(ag, RolloutAgent)
+    req = advance_until_decision(st, stop_after_turn=True)
+    steps = 0
+    while req is not None and steps < 40:
+        ch = dispatch_agent_decision(st, req, ag)
+        apply_decision(st, ch, actor_seat=req.seat, request_id=req.request_id)
+        req = advance_until_decision(st, stop_after_turn=True)
+        steps += 1
+    assert ag.decisions_non_retrouvees == 0
+    assert audit_invariants(st) == []
+
+    # Scénario B : #13/#15 (0-place) et #23 (relais construction)
+    circle_b = next(
+        c.peuples
+        for c in ALL_197_CIRCLES
+        if c.n_players == 6 and {"#13", "#15", "#23"} <= set(c.active_tiles)
+    )
+    cfg_b = GameConfig(
+        peuples=circle_b,
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+    )
+    st_b = GameState(cfg_b, record_journal=False)
+    st_b.tour = 3
+    st_b.col_sombre = [False, False, False, False, True, True]
+    st_b.paravents_ouverts = True
+    st_b.etape = "3_OUVERTURE_ASSAUT"
+    sm_b = cfg_b.seat_of(PEUPLE_MAMMIFERES)
+    si_b = cfg_b.seat_of(PEUPLE_INSECTES)
+    assert sm_b is not None and si_b is not None
+    st_b.tiles["#13"].status = STATUS_ACTIF
+    st_b.tiles["#15"].status = STATUS_ACTIF
+    st_b.tiles["#23"].status = STATUS_ACTIF
+    st_b.tiles["#23"].reve_col = 5
+    st_b.tiles["#23"].occupants = [sm_b, si_b]
+    st_b.hands[sm_b] -= 1
+    st_b.hands[si_b] -= 1
+    assert audit_invariants(st_b) == []
+
+    st_b.turn_cursor = TurnCursor(stage="CAND_STEP3_OUVERTURE_SURPLUS")
+    ag_b = make_agent("B6_ROLLOUT", bot_seed=92)
+    assert isinstance(ag_b, RolloutAgent)
+    req_b = advance_until_decision(st_b, stop_after_turn=True)
+    steps_b = 0
+    while req_b is not None and steps_b < 40:
+        ch_b = dispatch_agent_decision(st_b, req_b, ag_b)
+        apply_decision(st_b, ch_b, actor_seat=req_b.seat, request_id=req_b.request_id)
+        req_b = advance_until_decision(st_b, stop_after_turn=True)
+        steps_b += 1
+    assert ag_b.decisions_non_retrouvees == 0
+    assert audit_invariants(st_b) == []
+

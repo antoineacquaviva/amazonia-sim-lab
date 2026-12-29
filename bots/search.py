@@ -9,6 +9,7 @@ from typing import Any
 from bots.agents import (
     HeuristicParameterizedAgent,
     _action_tie_key,
+    _candidat_confirm_assignments,
     _canonical_choice_key,
     _d2ter_active_reve_score,
     _d2ter_reve_die_cost,
@@ -1926,7 +1927,13 @@ class SearchReferenceAgent:
                         obs_r, req.options, wave=req.wave
                     )
                 elif req.kind == "WAVE2_LOCK":
-                    ch = True
+                    if req.own_wave2_chosen is not None:
+                        obs_r = sim.make_observation(req.seat)
+                        ch = self._partner.choose_wave2_lock(
+                            obs_r, req.own_wave2_chosen, req.options
+                        )
+                    else:
+                        ch = True
                 elif req.kind == "OISEAUX_DIE":
                     assert req.piece is not None
                     obs_r = sim.make_observation(req.seat)
@@ -3673,7 +3680,13 @@ class SearchReferenceAgent:
                 obs_r = sim.make_observation(req.seat)
                 ch = self._partner.choose_wave_action(obs_r, req.options, wave=req.wave)
             elif req.kind == "WAVE2_LOCK":
-                ch = True
+                if req.own_wave2_chosen is not None:
+                    obs_r = sim.make_observation(req.seat)
+                    ch = self._partner.choose_wave2_lock(
+                        obs_r, req.own_wave2_chosen, req.options
+                    )
+                else:
+                    ch = True
             elif req.kind == "OISEAUX_DIE":
                 assert req.piece is not None
                 obs_r = sim.make_observation(req.seat)
@@ -3709,7 +3722,13 @@ class SearchReferenceAgent:
             )
             ally_tent_f: dict[tuple[int, int], int] | None = None
             ally_tent_t: dict[str, list[tuple[int, bool]]] | None = None
+            confirm_assign_c: dict[int, str | None] | None = None
             if wave == 2 and self.partner_reasoning >= 1 and clean_obs.tentative_wave2:
+                confirm_assign_c = _candidat_confirm_assignments(
+                    clean_obs,
+                    bot_seed=self.bot_seed,
+                    pairing_convention=self.pairing_convention,
+                )
                 ally_tent_f = {}
                 ally_tent_t = {}
                 for s_t, t_act in clean_obs.tentative_wave2:
@@ -3737,8 +3756,9 @@ class SearchReferenceAgent:
                         ally_tent_tiles=ally_tent_t,
                         tile_map=tile_map,
                         pose_bonus=pose_b,
+                        confirm_assignments=confirm_assign_c,
                     ),
-                    _action_tie_key(clean_obs, act),
+                    _action_tie_key(clean_obs, act, bot_seed=self.bot_seed),
                 ),
             )
             cands = ranked[: self.max_wave_cands]
@@ -3749,7 +3769,7 @@ class SearchReferenceAgent:
             t_kind = "WAVE2_CONFIRM" if is_confirm else ("WAVE1" if wave == 1 else "WAVE2")
             best_act = cands[0]
             best_q = -1e18
-            best_tk = _action_tie_key(clean_obs, best_act)
+            best_tk = _action_tie_key(clean_obs, best_act, bot_seed=self.bot_seed)
             for act in cands:
                 q = 0.0
                 for w, alpha in worlds:
@@ -3763,7 +3783,7 @@ class SearchReferenceAgent:
                         legal_actions=legal_actions,
                     )
                 q_r = round(q, 9)
-                tk = _action_tie_key(clean_obs, act)
+                tk = _action_tie_key(clean_obs, act, bot_seed=self.bot_seed)
                 if q_r > best_q or (q_r == best_q and tk < best_tk):
                     best_q = q_r
                     best_act = act

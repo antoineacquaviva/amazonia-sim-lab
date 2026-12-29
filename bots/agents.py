@@ -36,7 +36,10 @@ from engine.assises import (
     UNIVERSAL_RANK,
 )
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
-from engine.catalog_candidat import candidat_places_en_jeu
+from engine.catalog_candidat import (
+    candidat_places_en_jeu,
+    candidat_ralliement_sans_plafond,
+)
 from engine.core import (
     Action,
     advance_until_decision,
@@ -47,6 +50,7 @@ from engine.core import (
     run_step4a_engagement,
     run_step4b_assaut,
 )
+from engine.fin_alternative import derived_seed
 from engine.regles import (
     check_triomphe_outcome,
     compute_combat_values,
@@ -119,12 +123,23 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
             UNIVERSAL_RANK[peuples[int(choice[4])]],
             int(choice[5]),
         )
-    if kind in ("PASSER", "ARRETER", "SOURCE_RESERVE"):
+    if kind in ("PASSER", "ARRETER", "SOURCE_RESERVE", "ENTRER_SAC", "TENIR", "LAISSER_PERCER"):
         return (kind,)
     if kind == "COL":
         return ("COL", int(choice[1]))
-    if kind in ("CHOISIR", "BATIR", "ARA_REVE", "GLISSER"):
+    if kind in ("CHOISIR", "BATIR", "ARA_REVE", "GLISSER", "METTRE_EN_JEU", "REVE_HUMAINS"):
         return (kind, str(choice[1]))
+    if kind == "GARDER_PAIRE":
+        return ("GARDER_PAIRE", UNIVERSAL_RANK[str(choice[1])], UNIVERSAL_RANK[str(choice[2])])
+    if kind == "PARCELLE_COULEUR":
+        return (
+            "PARCELLE_COULEUR",
+            UNIVERSAL_RANK[str(choice[1])],
+            UNIVERSAL_RANK[peuples[int(choice[2])]],
+            int(choice[3]),
+        )
+    if kind == "REVE_HUMAINS_COULEUR":
+        return ("REVE_HUMAINS_COULEUR", UNIVERSAL_RANK[str(choice[1])], str(choice[2]))
     if kind == "TRANSFERER":
         return ("TRANSFERER", UNIVERSAL_RANK[peuples[int(choice[1])]], str(choice[2]))
     if kind in (
@@ -138,9 +153,17 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
         "SOURCE_FORET",
         "SOURCE_PARCELLE",
         "COLIBRI_RESERVE",
+        "DEPLOYER_GROUPE",
+        "AMENER_DUEL",
+        "DUEL",
+        "PIEGE",
+        "RESERVE",
+        "RETIRER_INSECTE",
+        "RASSEMBLER_SUR",
+        "SRC_1",
     ):
         return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], int(choice[2]))
-    if kind in ("ACTIVISTE_DEPLACER", "COLIBRI_DEPLACER"):
+    if kind in ("ACTIVISTE_DEPLACER", "COLIBRI_DEPLACER", "DEPLACER", "SRC_2"):
         return (
             kind,
             UNIVERSAL_RANK[peuples[int(choice[1])]],
@@ -148,8 +171,66 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
             UNIVERSAL_RANK[peuples[int(choice[3])]],
             int(choice[4]),
         )
-    if kind in ("ETOUFFER", "ALTERER", "IGUANE_RECULER", "BIVOUAC_ETOUFFER", "JARDINS_ALTERER"):
+    if kind in (
+        "ETOUFFER",
+        "ALTERER",
+        "IGUANE_RECULER",
+        "BIVOUAC_ETOUFFER",
+        "JARDINS_ALTERER",
+        "ANACONDA",
+        "ATTIRER",
+        "INVERSER",
+        "OUBLIER",
+        "OUBLI_ANNEAU",
+        "POSER_ANNEAU",
+        "RECULER",
+    ):
         return (kind, UNIVERSAL_RANK[peuples[int(choice[1])]], str(choice[2]))
+    if kind == "DECALER":
+        return (
+            "DECALER",
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            str(choice[2]),
+            int(choice[3]),
+        )
+    if kind == "ECHANGER_JETONS":
+        return (
+            "ECHANGER_JETONS",
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            str(choice[2]),
+            UNIVERSAL_RANK[peuples[int(choice[3])]],
+            str(choice[4]),
+        )
+    if kind == "PIEGE_VERS_ANNEAU":
+        return (
+            "PIEGE_VERS_ANNEAU",
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            int(choice[2]),
+            UNIVERSAL_RANK[peuples[int(choice[3])]],
+            str(choice[4]),
+        )
+    if kind == "ANNEAU_VERS_PIEGE":
+        return (
+            "ANNEAU_VERS_PIEGE",
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            str(choice[2]),
+            UNIVERSAL_RANK[peuples[int(choice[3])]],
+            int(choice[4]),
+        )
+    if kind == "ECHANGE":
+        return (
+            "ECHANGE",
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            int(choice[2]),
+            int(choice[3]),
+            UNIVERSAL_RANK[peuples[int(choice[4])]],
+            int(choice[5]),
+        )
+    if kind == "ANNEAUX_OUBLI":
+        return (
+            "ANNEAUX_OUBLI",
+            tuple((UNIVERSAL_RANK[peuples[int(it[0])]], str(it[1])) for it in choice[1:]),
+        )
     if kind == "ANACONDA_CAPTURER":
         src = choice[1]
         src_k = (
@@ -166,7 +247,23 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
     return (kind, tuple(str(x) for x in choice[1:]))
 
 
-def _action_tie_key(obs: PlayerObservation, act: Action) -> tuple[Any, ...]:
+def _action_tie_key(
+    obs: PlayerObservation, act: Action, *, bot_seed: int = 0
+) -> tuple[Any, ...]:
+    if (
+        obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+        and isinstance(act, tuple)
+        and len(act) >= 3
+        and act[0] == "TUILE"
+    ):
+        tid = str(act[1])
+        if obs.tile(tid).status == STATUS_A_CONSTRUIRE:
+            return (
+                "TUILE_CHANTIER",
+                derived_seed(f"tie:{bot_seed}:{obs.tour}:{obs.observer_peuple}:{tid}"),
+                1 if act[2] else 0,
+                tid,
+            )
     return _canonical_choice_key(obs.config.peuples, act)
 
 
@@ -1346,6 +1443,102 @@ def _strip_hidden_ablation(obs: PlayerObservation) -> PlayerObservation:
     )
 
 
+def _candidat_confirm_assignments(
+    obs: PlayerObservation,
+    *,
+    bot_seed: int,
+    pairing_convention: bool,
+) -> dict[int, str | None]:
+    """Appariement neutre en passe de confirmation `v1_0_candidat` (C.1B + bris d'égalité neutre)."""
+    if not obs.tentative_wave2:
+        return {}
+    peuples = obs.config.peuples
+    locked_set = set(obs.wave2_locked_seats)
+    tile_map = {t.tile_id: t for t in obs.tiles}
+    assigned: dict[int, str | None] = {}
+    by_zero_tid: dict[str, list[tuple[int, bool]]] = {}
+    for s_t, t_act in obs.tentative_wave2:
+        if t_act and t_act[0] == "TUILE":
+            tid_t = str(t_act[1])
+            to_t = tile_map.get(tid_t)
+            if (
+                to_t is not None
+                and to_t.status == STATUS_A_CONSTRUIRE
+                and (len(to_t.occupants) + (1 if to_t.tambour else 0)) == 0
+            ):
+                by_zero_tid.setdefault(tid_t, []).append((s_t, bool(t_act[2])))
+
+    solo_raw: list[tuple[str, int]] = []
+    # Bris d'égalité neutre (sans biais #01 -> #30 ni numéro de siège brut)
+    for tid in sorted(
+        by_zero_tid.keys(),
+        key=lambda t: (derived_seed(f"tie:{bot_seed}:pair:{obs.tour}:{t}"), t),
+    ):
+        subs_t = by_zero_tid[tid]
+        td_t = CATALOG_30_TILES[tid]
+        tot_places = sum(2 if wt else 1 for _, wt in subs_t)
+        if tot_places >= 2:
+            ordered_s = sorted(
+                (s for s, _ in subs_t),
+                key=lambda s: (
+                    0 if peuples[s] in (td_t.gouverneur, td_t.voisin) else 1,
+                    UNIVERSAL_RANK[peuples[s]],
+                ),
+            )
+            kept: list[int] = []
+            used_p = 0
+            subs_map = dict(subs_t)
+            for s in ordered_s:
+                cost = 2 if subs_map[s] else 1
+                if used_p + cost <= 2 or not kept:
+                    kept.append(s)
+                    used_p += cost
+            for s in kept:
+                assigned[s] = tid
+            for s in ordered_s:
+                if s not in kept and s not in locked_set:
+                    assigned[s] = None
+        elif len(subs_t) == 1:
+            solo_raw.append((tid, subs_t[0][0]))
+
+    free_refl: list[int] = [
+        s_t
+        for s_t, _ in obs.tentative_wave2
+        if s_t not in locked_set and s_t not in assigned
+    ]
+    solo_openers = sorted(
+        solo_raw,
+        key=lambda item: (
+            0 if item[1] in locked_set else 1,
+            derived_seed(f"tie:{bot_seed}:pair:{obs.tour}:{item[0]}"),
+            UNIVERSAL_RANK[peuples[item[1]]],
+        ),
+    )
+    if pairing_convention:
+        for tid, s_open in solo_openers:
+            if s_open in assigned:
+                continue
+            cands = [s_cand for s_cand in free_refl if s_cand != s_open]
+            if cands:
+                td_t = CATALOG_30_TILES[tid]
+                s_partner = min(
+                    cands,
+                    key=lambda s: (
+                        0 if peuples[s] in (td_t.gouverneur, td_t.voisin) else 1,
+                        UNIVERSAL_RANK[peuples[s]],
+                    ),
+                )
+                assigned[s_open] = tid
+                assigned[s_partner] = tid
+                free_refl.remove(s_open) if s_open in free_refl else None
+                free_refl.remove(s_partner)
+
+    for _tid, s_open in solo_openers:
+        if s_open not in assigned and s_open not in locked_set:
+            assigned[s_open] = None
+    return assigned
+
+
 def candidat_tenir_fast_policy(state: GameState, req: DecisionRequest) -> Action:
     """Politique légère non-branchante pour `Tenir coûte que coûte` dans les déroulés internes."""
     if ("TENIR",) not in req.options:
@@ -1372,7 +1565,7 @@ def candidat_tenir_fast_policy(state: GameState, req: DecisionRequest) -> Action
         tot_a = ray.total_arbres()
         if tot_a > 0 and tot_a <= p.arbres_debout:
             return ("TENIR",)
-        if p.arbres_debout + p.souches <= 2 and p.nid_id is not None:
+        if p.arbres_debout + p.souches <= 2 and bool(p.nids):
             return ("TENIR",)
     ct = state.central_track
     if ct is not None and ct.famille == "EVEIL" and ct.remaining <= 2:
@@ -1427,7 +1620,16 @@ def candidat_fast_default_choice(state: GameState, req: DecisionRequest) -> Any:
         return candidat_tenir_fast_policy(state, req)
     if req.context == "CAND_DERNIERE_ACCALMIE":
         return candidat_derniere_accalmie_choice(state, options)
-    if req.context == "CAND_PLACEMENT_NID":
+    is_nid_placement = req.context == "CAND_PLACEMENT_NID" or (
+        req.kind == "CONCERTATION_OPTION"
+        and req.tile_id in CATALOG_30_TILES
+        and CATALOG_30_TILES[req.tile_id].famille == FAMILLE_NID
+        and all(
+            isinstance(o, tuple) and len(o) == 3 and o[0] == "PARCELLE"
+            for o in options
+        )
+    )
+    if is_nid_placement:
         peuples = state.config.peuples
         return max(
             options,
@@ -1744,11 +1946,13 @@ class HeuristicParameterizedAgent:
             ties = [act for act, sc in scored if abs(sc - max_sc) <= 1e-12]
             if len(ties) == 1:
                 return ties[0]
-            return min(ties, key=lambda act: _action_tie_key(obs, act))
+            return min(
+                ties, key=lambda act: _action_tie_key(obs, act, bot_seed=self.bot_seed)
+            )
         # Tri canonique indépendant du numéro de siège (garantit symétrie 0.000)
         ordered = sorted(
             scored,
-            key=lambda item: _action_tie_key(obs, item[0]),
+            key=lambda item: _action_tie_key(obs, item[0], bot_seed=self.bot_seed),
         )
 
         max_s = max(sc for _, sc in ordered)
@@ -3116,12 +3320,13 @@ class HeuristicParameterizedAgent:
         ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None,
         tile_map: dict[str, TileObs],
         pose_bonus: float,
+        confirm_assignments: dict[int, str | None] | None = None,
     ) -> float:
-        _ = wave
         if act[0] == "PASSER":
             return -50.0
         cfg = obs.config
         is_last_turn = obs.tour >= 7 or all(obs.col_sombre)
+        is_confirm = wave == 2 and bool(obs.tentative_wave2)
         rem_f = 0.0 if is_last_turn else max(0.0, (7.0 - float(obs.tour)) / 6.0)
         if act[0] == "FORET":
             rs = int(act[1])
@@ -3184,6 +3389,14 @@ class HeuristicParameterizedAgent:
                     return -25.0
                 if self.tile_knowledge <= 0.0:
                     return -5.0
+                visible_before = len(to.occupants) + (1 if to.tambour else 0)
+                ally_subs = ally_tent_tiles.get(tid, []) if ally_tent_tiles else []
+                ally_places = sum(2 if wt else 1 for _s, wt in ally_subs)
+                occ = visible_before + (ally_places if self.pairing_convention else 0)
+                if visible_before >= 2 or occ >= 2:
+                    return -25.0
+                if (visible_before >= 1 or ally_places >= 1) and with_tamb:
+                    return -25.0
                 base_v = 2.0 + 2.5 * rem_f
                 if td.famille == FAMILLE_NID:
                     base_v += 2.6 * rem_f if not is_neut else (1.1 * rem_f if not cfg.neutralize_nid_ponte else 0.0)
@@ -3193,20 +3406,38 @@ class HeuristicParameterizedAgent:
                     base_v += 1.6 * rem_f if not is_neut else 0.4
                 if obs.central_card_id == tid:
                     base_v += 1.5
-                ally_subs = ally_tent_tiles.get(tid, []) if ally_tent_tiles else []
-                occ = len(to.occupants) + (1 if to.tambour else 0) + (len(ally_subs) if self.pairing_convention else 0)
+                if is_confirm and not with_tamb:
+                    c_target = (
+                        confirm_assignments.get(obs.observer_seat)
+                        if confirm_assignments is not None
+                        else None
+                    )
+                    if c_target == tid:
+                        return base_v + 8.0 + self.tile_build_bonus + pose_bonus
+                    if occ == 0:
+                        return -12.0
                 if occ == 1 and self.pairing_convention:
                     base_v += 4.5 + self.tile_build_bonus
                 elif occ == 1:
                     base_v += 1.0 + self.tile_build_bonus
                 elif occ == 0 and with_tamb:
                     base_v += 3.0 + self.tile_build_bonus
-                elif occ >= 2:
-                    return -15.0
                 else:
                     base_v += self.tile_build_bonus
                 return base_v + pose_bonus
             if to.status == STATUS_ACTIF:
+                ally_act = (
+                    len(ally_tent_tiles.get(tid, []))
+                    if (ally_tent_tiles and self.pairing_convention)
+                    else 0
+                )
+                vis_act = len(to.occupants) + (1 if to.tambour else 0) + ally_act
+                if not candidat_ralliement_sans_plafond(tid) and (
+                    len(to.occupants) >= 2
+                    or vis_act >= 2
+                    or (len(to.occupants) >= 1 and with_tamb)
+                ):
+                    return -20.0
                 if td.famille == FAMILLE_REVE:
                     rc = to.reve_col
                     sc_r = 2.2 + 0.6 * float(max(0, 7 - rc))
@@ -3371,7 +3602,13 @@ class HeuristicParameterizedAgent:
             )
             ally_tent_forest_c: dict[tuple[int, int], int] | None = None
             ally_tent_tiles_c: dict[str, list[tuple[int, bool]]] | None = None
+            confirm_assign_c: dict[int, str | None] | None = None
             if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
+                confirm_assign_c = _candidat_confirm_assignments(
+                    obs,
+                    bot_seed=self.bot_seed,
+                    pairing_convention=self.pairing_convention,
+                )
                 ally_tent_forest_c = {}
                 ally_tent_tiles_c = {}
                 for s_t, t_act in obs.tentative_wave2:
@@ -3399,6 +3636,7 @@ class HeuristicParameterizedAgent:
                         ally_tent_tiles=ally_tent_tiles_c,
                         tile_map=tile_map,
                         pose_bonus=pose_bonus,
+                        confirm_assignments=confirm_assign_c,
                     ),
                 )
                 for act in legal_actions

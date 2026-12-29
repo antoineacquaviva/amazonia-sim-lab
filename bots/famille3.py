@@ -45,7 +45,10 @@ from typing import Any
 
 from engine.assises import PEUPLE_OISEAUX, UNIVERSAL_ORDER, UNIVERSAL_RANK
 from engine.catalog import CATALOG_30_TILES, FAMILLE_NID, FAMILLE_REVE
-from engine.catalog_candidat import candidat_places_en_jeu
+from engine.catalog_candidat import (
+    candidat_places_en_jeu,
+    candidat_ralliement_sans_plafond,
+)
 from engine.core import (
     Action,
     Agent,
@@ -62,6 +65,7 @@ from engine.core import (
     run_step2_pose_et_revelation,
     run_wave2_and_reveal,
 )
+from engine.fin_alternative import derived_seed
 from engine.regles import (
     compute_advance_dest,
     compute_combat_values,
@@ -424,11 +428,14 @@ class _Politique:
     comparés dans le même monde voient donc leurs suites rester alignées tant que le plateau le permet.
     """
 
-    __slots__ = ("_garde", "_garde_cle", "convention_entraide", "famille", "g", "t")
+    __slots__ = ("_garde", "_garde_cle", "convention_entraide", "famille", "g", "t", "tie_seed")
 
-    def __init__(self, table: _Table, *, convention_entraide: bool = True) -> None:
+    def __init__(
+        self, table: _Table, *, convention_entraide: bool = True, tie_seed: int = 0
+    ) -> None:
         self.t: _Table = table
         self.convention_entraide: bool = bool(convention_entraide)
+        self.tie_seed: int = int(tie_seed)
         self.g: int = 1
         self._garde: frozenset[int] = frozenset()
         self._garde_cle: int = -1
@@ -500,7 +507,14 @@ class _Politique:
 
     # --- Pose muette ---
 
-    def classer(self, sim: GameState, s: int, legal: tuple[Action, ...]) -> list[list[Action]]:
+    def classer(
+        self,
+        sim: GameState,
+        s: int,
+        legal: tuple[Action, ...],
+        *,
+        confirmation: bool = False,
+    ) -> list[list[Action]]:
         """Range les poses légales du siège par famille de coups."""
         seaux: list[list[Action]] = [[] for _ in range(NB_FAMILLES)]
         t = self.t
@@ -553,15 +567,22 @@ class _Politique:
                 etat = ts.status
                 if etat == STATUS_A_CONSTRUIRE:
                     prises = len(ts.occupants) + (1 if ts.tambour else 0)
-                    if dernier_tour or prises >= 2:
+                    if dernier_tour or prises >= 2 or (t.candidat and prises >= 1 and a[2]):
                         seaux[M_RESTE].append(a)
                     elif a[2]:
                         seaux[M_BATIR_SEUL].append(a)
                     elif prises == 1:
                         seaux[M_BATIR_FINIR].append(a)
+                    elif t.candidat and confirmation:
+                        seaux[M_RESTE].append(a)
                     else:
                         seaux[M_BATIR_OUVRIR].append(a)
                 elif etat == STATUS_ACTIF:
+                    if t.candidat and not candidat_ralliement_sans_plafond(tid):
+                        prises_a = len(ts.occupants) + (1 if ts.tambour else 0)
+                        if prises_a >= 2 or (len(ts.occupants) >= 1 and a[2]):
+                            seaux[M_RESTE].append(a)
+                            continue
                     if famille[tid] == FAMILLE_REVE:
                         if a[2]:
                             seaux[M_REVE_TAMBOUR].append(a)
@@ -585,9 +606,18 @@ class _Politique:
                 seaux[M_RESTE].append(a)
         ouvrir = seaux[M_BATIR_OUVRIR]
         if len(ouvrir) > 1:
-            # Ouvrir d'abord une tuile que l'on gouverne, puis une tuile voisine (tri stable)
             priorite = t.priorite
-            ouvrir.sort(key=lambda a: priorite[a[1]][s])
+            if t.candidat:
+                peuple_s = sim.config.peuples[s]
+                ouvrir.sort(
+                    key=lambda a: (
+                        priorite[a[1]][s],
+                        derived_seed(f"tie:{self.tie_seed}:{sim.tour}:{peuple_s}:{a[1]}"),
+                    )
+                )
+            else:
+                # Ouvrir d'abord une tuile que l'on gouverne, puis une tuile voisine (tri stable)
+                ouvrir.sort(key=lambda a: priorite[a[1]][s])
         return seaux
 
     def pose(self, sim: GameState, s: int, vague: int, legal: tuple[Action, ...]) -> Action:
@@ -653,7 +683,9 @@ class _Politique:
         if req.kind == "WAVE2_CONFIRM":
             if self.convention_entraide and req.tentative_wave2:
                 connues = dict(req.tentative_wave2)
-                attendues = _convention(sim, self.t, connues, frozenset(req.wave2_locked_seats))
+                attendues = _convention(
+                    sim, self.t, connues, frozenset(req.wave2_locked_seats), tie_seed=self.tie_seed
+                )
                 voulue = attendues.get(req.seat)
                 if voulue is not None and voulue in options:
                     return voulue
@@ -672,7 +704,16 @@ class _Politique:
             return self._tenir(sim, req)
         if req.context == "CAND_DERNIERE_ACCALMIE":
             return self._derniere_accalmie(sim, options)
-        if req.context == "CAND_PLACEMENT_NID":
+        if req.context == "CAND_PLACEMENT_NID" or (
+            self.t.candidat
+            and req.kind == "CONCERTATION_OPTION"
+            and req.tile_id in self.t.famille
+            and self.t.famille[req.tile_id] == FAMILLE_NID
+            and all(
+                isinstance(o, tuple) and len(o) == 3 and o[0] == "PARCELLE"
+                for o in options
+            )
+        ):
             return self._placement_nid(sim, options)
         u = self.alea(
             sim.tour,
@@ -708,7 +749,7 @@ class _Politique:
             tot_a = ray.total_arbres()
             if tot_a > 0 and tot_a <= p.arbres_debout:
                 return ("TENIR",)
-            if p.arbres_debout + p.souches <= 2 and p.nid_id is not None:
+            if p.arbres_debout + p.souches <= 2 and bool(p.nids):
                 return ("TENIR",)
         ct = sim.central_track
         if ct is not None and ct.famille == "EVEIL" and ct.remaining <= 2:
@@ -803,8 +844,13 @@ class _Politique:
         u >>= 4
         if len(actifs) == 1:
             return actifs[0]
-        tete = actifs[0]
-        if len(tete) >= 3 and tete[-1] in MACHINE_TYPES:
+        if all(
+            len(o) >= 3
+            and isinstance(o[-2], int)
+            and 0 <= o[-2] < len(sim.rayons)
+            and o[-1] in MACHINE_TYPES
+            for o in actifs
+        ):
             # Pouvoir qui vise une machine : celle dont le Combat perdu coûterait le plus
             t = self.t
             meilleurs: list[Action] = []
@@ -879,13 +925,20 @@ def _vague1(sim: GameState, pol: _Politique, imposees: dict[int, Action]) -> Non
     resolve_wave_simultaneous(sim, poses, wave=1)
 
 
-def _apparier(sim: GameState, poses: dict[int, Action], libres: list[int], fixes: frozenset[int]) -> None:
+def _apparier(
+    sim: GameState,
+    poses: dict[int, Action],
+    libres: list[int],
+    fixes: frozenset[int],
+    *,
+    tie_seed: int = 0,
+) -> None:
     """Convention de table pour bâtir à deux, appliquée aux poses de 2e vague (modifiées sur place).
 
     Lisible par tous dans les poses provisoires : qui a ouvert seul une tuile À construire y reste ;
     les pions sans engagement (`libres`, dans l'ordre universel des Peuples) viennent prendre la 2e
-    place, tuile après tuile dans l'ordre canonique ; les ouvreurs encore seuls se regroupent deux
-    par deux. Un siège de `fixes` (choix définitif) ne bouge pas.
+    place, tuile après tuile dans l'ordre canonique (neutre sur `v1_0_candidat`) ; les ouvreurs
+    encore seuls se regroupent deux par deux. Un siège de `fixes` (choix définitif) ne bouge pas.
     """
     ouvertures: dict[str, list[int]] = {}
     for s, a in poses.items():
@@ -893,11 +946,32 @@ def _apparier(sim: GameState, poses: dict[int, Action], libres: list[int], fixes
             ouvertures.setdefault(a[1], []).append(s)
     if not ouvertures:
         return
+    is_cand = sim.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+    tids_ord = (
+        sorted(
+            ouvertures,
+            key=lambda t: (derived_seed(f"tie:{tie_seed}:pair:{sim.tour}:{t}"), t),
+        )
+        if is_cand
+        else sorted(ouvertures)
+    )
     seules: list[str] = []
-    for tid in sorted(ouvertures):
+    for tid in tids_ord:
         ts = sim.tiles[tid]
-        if len(ts.occupants) + (1 if ts.tambour else 0) + len(ouvertures[tid]) == 1:
+        places = len(ts.occupants) + (1 if ts.tambour else 0)
+        if places + len(ouvertures[tid]) == 1:
             seules.append(tid)
+        elif is_cand and places + len(ouvertures[tid]) > 2:
+            # Libérer les propositions excédentaires non verrouillées
+            max_keep = max(0, 2 - places)
+            cands = ouvertures[tid]
+            kept = [s for s in cands if s in fixes][:max_keep]
+            for s in cands:
+                if s not in kept and len(kept) < max_keep:
+                    kept.append(s)
+            for s in cands:
+                if s not in kept and s not in fixes and s not in libres:
+                    libres.append(s)
     while seules and libres:
         poses[libres.pop(0)] = ("TUILE", seules.pop(0), False)
     while len(seules) >= 2:
@@ -1188,13 +1262,18 @@ def _est_ouverture(sim: GameState, a: Action) -> bool:
 
 
 def _convention(
-    base: GameState, table: _Table, provisoires: dict[int, Action], verrous: frozenset[int]
+    base: GameState,
+    table: _Table,
+    provisoires: dict[int, Action],
+    verrous: frozenset[int],
+    *,
+    tie_seed: int = 0,
 ) -> dict[int, Action]:
     """Poses attendues à l'issue de la passe de confirmation, d'après les poses provisoires publiques."""
     attendues = {s: provisoires[s] for s in table.sieges if s in provisoires}
     ouvreurs = {s for s, a in attendues.items() if _est_ouverture(base, a)}
     libres = [s for s in attendues if s not in verrous and s not in ouvreurs]
-    _apparier(base, attendues, libres, verrous)
+    _apparier(base, attendues, libres, verrous, tie_seed=tie_seed)
     return attendues
 
 
@@ -1248,10 +1327,15 @@ class RolloutAgent:
     def _politique(self, table: _Table) -> _Politique:
         pol = self._politiques.get(id(table))
         if pol is None:
-            pol = _Politique(table, convention_entraide=self.convention_entraide)
+            pol = _Politique(
+                table,
+                convention_entraide=self.convention_entraide,
+                tie_seed=self.bot_seed,
+            )
             self._politiques[id(table)] = pol
         else:
             pol.convention_entraide = self.convention_entraide
+            pol.tie_seed = self.bot_seed
         return pol
 
     def _hasard(self, obs: PlayerObservation, phase: int) -> _Hasard:
@@ -1420,7 +1504,9 @@ class RolloutAgent:
         if confirmation:
             connues = dict(obs.tentative_wave2)
             if self.convention_entraide:
-                attendues = _convention(base, table, connues, frozenset(obs.wave2_locked_seats))
+                attendues = _convention(
+                    base, table, connues, frozenset(obs.wave2_locked_seats), tie_seed=self.bot_seed
+                )
                 provisoires = {s: a for s, a in attendues.items() if s != moi}
             else:
                 attendues = dict(connues)
@@ -1428,7 +1514,22 @@ class RolloutAgent:
             la_mienne = connues.get(moi)
             if la_mienne is not None and la_mienne in legal_actions:
                 defaut = la_mienne
-                if self.convention_entraide and _est_ouverture(base, la_mienne):
+                if table.candidat and la_mienne[0] == "TUILE":
+                    tid_m = str(la_mienne[1])
+                    ts_m = base.tiles[tid_m]
+                    if (
+                        ts_m.status == STATUS_A_CONSTRUIRE
+                        or not candidat_ralliement_sans_plafond(tid_m)
+                    ):
+                        deja_m = len(ts_m.occupants) + (1 if ts_m.tambour else 0)
+                        allies_m = sum(
+                            (2 if a[2] else 1)
+                            for a in provisoires.values()
+                            if a[0] == "TUILE" and str(a[1]) == tid_m
+                        )
+                        if deja_m + allies_m >= 2:
+                            defaut = None
+                if defaut is not None and self.convention_entraide and _est_ouverture(base, la_mienne):
                     # J'ai ouvert une tuile : j'y reste si la convention m'y donne une place
                     rivaux = sorted(
                         [s for s, a in provisoires.items() if a[0] == "TUILE" and a[1] == la_mienne[1]] + [moi],
@@ -1443,7 +1544,7 @@ class RolloutAgent:
             vue = base.clone_fast()
             resolve_wave_simultaneous(vue, provisoires, wave=2)
             vue.wave = 2
-        seaux = pol.classer(vue, moi, legal_actions)
+        seaux = pol.classer(vue, moi, legal_actions, confirmation=(table.candidat and confirmation))
         self._ordonner(vue, seaux)
         if defaut is None:
             defaut = pol.tirer(seaux, legal_actions, poids, obs.tour, moi, wave, premier=True)
