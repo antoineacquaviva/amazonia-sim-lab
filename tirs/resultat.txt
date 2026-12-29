@@ -1,0 +1,8 @@
+Tir : labo.py marche2-candidat --volet v2-difficile --profils B1_DEBUTANT,B4_EXPERT,B4_SANS_APPARIEMENT,B6_ROLLOUT,B6_ROLLOUT_X4 --graine 20261229
+Marche 2 [v2-difficile] : 985 partie(s) en 1581.12 s | dnr=0 | holdout_violations=0
+  B1_DEBUTANT|naturel (n=197, DIFFICILE) : score=47.70% | T1-T4=4.06% | T5-T6=11.17% | T7=84.77%
+  B4_EXPERT|naturel (n=197, DIFFICILE) : score=58.01% | T1-T4=5.08% | T5-T6=12.18% | T7=82.74%
+  B4_SANS_APPARIEMENT|naturel (n=197, DIFFICILE) : score=59.45% | T1-T4=5.08% | T5-T6=15.74% | T7=79.19%
+  B6_ROLLOUT_X4|naturel (n=197, DIFFICILE) : score=72.62% | T1-T4=6.09% | T5-T6=19.29% | T7=74.62%
+  B6_ROLLOUT|naturel (n=197, DIFFICILE) : score=64.21% | T1-T4=2.03% | T5-T6=12.69% | T7=85.28%
+Machine : PyPy 3.11.17, 4 cœurs, 1581 s, code 0
