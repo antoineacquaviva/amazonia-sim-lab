@@ -1,0 +1,7 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel,force --profils B4_EXPERT,B4_SANS_APPARIEMENT --graine 20261229
+Marche 2 [v1a-socle] : 1552 partie(s) en 538.04 s | dnr=0 | holdout_violations=0
+  B4_EXPERT|force (n=579, NORMAL) : score=69.79% | T1-T4=12.95% | T5-T6=21.77% | T7=65.28%
+  B4_EXPERT|naturel (n=197, NORMAL) : score=70.42% | T1-T4=10.15% | T5-T6=24.87% | T7=64.97%
+  B4_SANS_APPARIEMENT|force (n=579, NORMAL) : score=73.50% | T1-T4=17.81% | T5-T6=25.51% | T7=56.68%
+  B4_SANS_APPARIEMENT|naturel (n=197, NORMAL) : score=72.66% | T1-T4=15.74% | T5-T6=24.37% | T7=59.90%
+Machine : PyPy 3.11.17, 4 cœurs, 538 s, code 0
