@@ -9,6 +9,8 @@ from typing import Any
 
 from bots.veille import lire_la_veillee
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
+from engine.catalog_candidat import candidat_places_en_jeu
+from engine.fin_alternative import check_central_stop
 from engine.regles import (
     check_triomphe_outcome,
     compute_combat_values,
@@ -25,6 +27,8 @@ from engine.regles import (
 )
 from engine.rng import MACHINE_ABATTEUSE
 from engine.state import (
+    OUTCOME_DECOMPTE_FINAL,
+    RULESET_PROFILE_CANDIDAT,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
     GameConfig,
@@ -556,6 +560,245 @@ def score_reve_glide_target(
     return gain
 
 
+def evaluate_state_candidat(
+    state: GameState,
+    objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
+    weights: ValueWeights = DEFAULT_WEIGHTS,
+    target_ratio: float = 0.65,
+) -> float:
+    """Évaluation loyale et générique pour `v1_0_candidat` (zéro Clairière, zéro code par carte).
+
+    Intègre explicitement :
+    - le coût d'un Défenseur couché (`0.0` au Tour 7 ou en fin de partie) ;
+    - la défense d'un Cœur menacé (angle mort historique corrigé) ;
+    - une estimation générique des pertes attendues évitées selon la proximité de `★`
+      sur la piste centrale (`0.0` sur les cercles purs sans carte centrale).
+    """
+    cfg = state.config
+    total_p = float(cfg.total_initial_palets)
+    post_combat = state.etape in ("4_CLOTURE", "4_DERNIERE_ACCALMIE") or (
+        state.result is not None
+    )
+    sym_g, sym_r, sym_n = cfg.repousse_symbols
+    rooted_syms = 0
+    for tid in cfg.active_tiles:
+        ts = state.tiles[tid]
+        if ts.status == STATUS_EN_REPOUSSE:
+            fam = CATALOG_30_TILES[tid].famille
+            rooted_syms += sym_n if fam == FAMILLE_NID else (sym_r if fam == FAMILLE_REVE else sym_g)
+    total_syms = rooted_syms + max(0, state.candidat_decompte_bonus)
+
+    if state.result is not None:
+        score = float(state.result.score_final)
+        if objective == ObjectiveMode.SEUIL and state.result.ratio_score >= target_ratio:
+            score += weights.seuil_hit_bonus
+        if state.result.outcome != OUTCOME_DECOMPTE_FINAL and state.central_track is not None:
+            rem_t = max(0, 7 - state.result.tour_fin)
+            n_act = sum(1 for r in state.rayons if not r.est_rase)
+            avoided = float(rem_t) * 0.55 * float(n_act)
+            obj_m = {
+                ObjectiveMode.CONSERVATION_PURE: 0.6,
+                ObjectiveMode.SEUIL: 0.8,
+                ObjectiveMode.EQUILIBRE: 1.0,
+                ObjectiveMode.TRIOMPHE_PRIORITAIRE: 1.8,
+            }[objective]
+            score += avoided * obj_m
+        return round(score, 10)
+
+    arbres = state.total_arbres()
+    souches = state.total_souches()
+    conversions = min(souches, total_syms)
+    base_score = float(arbres + conversions)
+
+    is_last_turn = state.tour >= 7 or all(state.col_sombre)
+    if is_last_turn and post_combat:
+        if objective == ObjectiveMode.SEUIL and (base_score / max(1.0, total_p)) >= target_ratio:
+            base_score += weights.seuil_hit_bonus
+        return round(base_score, 10)
+
+    rem_f = 0.0 if is_last_turn else max(0.0, (7.0 - float(state.tour)) / 6.0)
+    combat_f = 0.0 if (is_last_turn and post_combat) else (0.35 + 0.65 * rem_f)
+    rem_turns = max(0, (7 - state.tour) if post_combat else (8 - state.tour))
+    assauts_restants = rem_turns
+    reve_cols_occ = {
+        ts.reve_col
+        for ts in state.tiles.values()
+        if ts.status == STATUS_ACTIF and ts.reve_col > 0
+    }
+
+    val = base_score
+    rem_souches = max(0, souches - conversions)
+    if rem_souches > 0 and rem_f > 0.0:
+        active_syms = 0
+        for tid in cfg.active_tiles:
+            ts_a = state.tiles[tid]
+            if ts_a.status != STATUS_ACTIF:
+                continue
+            fam_a = CATALOG_30_TILES[tid].famille
+            if fam_a == FAMILLE_NID:
+                active_syms += sym_n
+            elif fam_a == FAMILLE_REVE and ts_a.reve_col > 0:
+                dist_s = sum(1 for c in range(1, ts_a.reve_col) if c not in reve_cols_occ) + 1
+                if dist_s <= 2 * assauts_restants:
+                    active_syms += sym_r
+            else:
+                active_syms += sym_g
+        backed = min(rem_souches, active_syms)
+        early_cap = round(float(cfg.n_players) * rem_f)
+        early_unbacked = min(rem_souches - backed, early_cap)
+        residual = max(0, rem_souches - backed - early_unbacked)
+        val += (
+            weights.active_backed_souche_weight * float(backed) * (0.4 + 0.6 * rem_f)
+            + weights.early_souche_buffer_weight * float(early_unbacked) * rem_f
+            + weights.residual_souche_weight * float(residual) * combat_f
+        )
+    if total_syms > souches and rem_f > 0.0:
+        val += weights.excess_symbol_bonus * float(total_syms - souches) * rem_f
+
+    # Coût explicite d'un Défenseur couché (strictement nul au Tour 7)
+    if not is_last_turn:
+        n_couches = sum(state.couches)
+        if n_couches > 0:
+            unit_cost = 1.35 if state.tour >= 6 else 1.65
+            val -= unit_cost * float(n_couches)
+
+    # Secteurs, défense explicite du Cœur menacé, machines, pièges, insectes
+    n_active_sectors = 0
+    for rs in cfg.universal_seats:
+        r = state.rayons[rs]
+        if not r.est_rase:
+            n_active_sectors += 1
+        ta = r.total_arbres()
+        if ta == 0:
+            val -= weights.zero_tree_ray_penalty
+        elif ta == 1:
+            val -= weights.single_tree_ray_penalty
+        else:
+            val += weights.last_tree_ray_bonus
+
+        p5 = r.parcelles[4]
+        coeur_palets = p5.arbres_debout + p5.souches
+        if not r.est_rase:
+            if coeur_palets == 0:
+                val -= 3.5
+            if state.patron_ray == rs:
+                val -= 1.2 * combat_f
+
+        dr = r.dernier_rempart()
+        active_mach_positions: list[int] = []
+        for m in (r.abatteuse, r.bulldozer):
+            if m.retiree:
+                continue
+            active_mach_positions.append(m.pos)
+            ann_mult = 0.55 if m.anneaux > 0 else 1.0
+            if m.anneaux > 0:
+                val += weights.anneau_on_active_machine * float(m.anneaux) * combat_f
+            # Terme explicite de menace sur le Cœur
+            if coeur_palets > 0 and combat_f > 0.0:
+                coeur_frac = float(coeur_palets) / 4.0
+                if m.pos == 5:
+                    val -= 2.6 * coeur_frac * ann_mult * combat_f
+                elif m.pos == 4:
+                    val -= 1.4 * coeur_frac * ann_mult * combat_f
+                elif m.pos == 3:
+                    val -= 0.55 * coeur_frac * ann_mult * combat_f
+            if dr is not None:
+                p_here = r.parcelles[m.pos - 1]
+                if (m.pos == 5 and p_here.est_boisee) or (ta > 0 and ta <= p_here.arbres_debout):
+                    val -= weights.machine_on_dr_penalty * combat_f
+                else:
+                    dist = _wooded_distance_to_dr(r.parcelles, m.pos, dr)
+                    val += weights.machine_dist_weight * float(dist) * combat_f
+
+        for p in r.parcelles:
+            if p.insectes > 0:
+                val += weights.insecte_en_foret * float(p.insectes) * combat_f
+            if p.piege:
+                ahead = any(mp < p.rang for mp in active_mach_positions)
+                val += (
+                    weights.piege_ahead_machine if ahead else weights.piege_behind_machine
+                ) * combat_f
+
+    # Pièces de Gardiens posées en forêt (états publics génériques)
+    if combat_f > 0.0:
+        if state.caiman_pos is not None:
+            val += 0.55 * combat_f
+        if state.candidat_matamata_pos is not None:
+            val += 0.90 * combat_f
+        if state.candidat_anaconda_machine is not None:
+            val += 0.80 * combat_f
+
+    if rem_f > 0.0:
+        n_inf = sum(1 for x in state.infiltre_in_bag if x)
+        if n_inf > 0:
+            val += weights.infiltre_in_bag * float(n_inf) * rem_f
+
+    # Tuiles (0 identifiant de carte : uniquement famille, statut, in_bag, reve_col, is_neutralized)
+    for tid in cfg.active_tiles:
+        ts = state.tiles[tid]
+        fam = CATALOG_30_TILES[tid].famille
+        if ts.in_bag:
+            val += weights.mini_tuile_in_bag * rem_f
+        is_neut = cfg.is_tile_neutralized(tid)
+        if ts.status == STATUS_ACTIF:
+            if fam == FAMILLE_REVE and ts.reve_col > 0:
+                rc = ts.reve_col
+                dist_s = sum(1 for c in range(1, rc) if c not in reve_cols_occ) + 1
+                if dist_s <= 2 * assauts_restants:
+                    val += weights.reve_progress * float(7 - rc) * combat_f
+                if not is_neut:
+                    val += weights.active_reve_bonus * rem_f
+            elif fam == FAMILLE_GARDIEN:
+                if not is_neut and not ts.in_bag:
+                    places_ej = candidat_places_en_jeu(tid)
+                    val += weights.active_gardien_bonus * (1.0 if places_ej == 2 else 0.9) * rem_f
+            elif fam == FAMILLE_NID:
+                if not is_neut:
+                    val += weights.active_nid_bonus * rem_f
+                elif not cfg.neutralize_nid_ponte:
+                    val += weights.active_nid_bonus * 0.45 * rem_f
+        elif ts.status == STATUS_EN_REPOUSSE:
+            if fam == FAMILLE_GARDIEN:
+                val += weights.rooted_gardien_bonus
+            elif fam == FAMILLE_REVE:
+                val += weights.rooted_reve_bonus
+            elif fam == FAMILLE_NID:
+                val += weights.rooted_nid_bonus
+
+    # Estimation générique des pertes attendues évitées selon la proximité de ★ (0 si cercle pur)
+    ct = state.central_track
+    if ct is not None and not state.candidat_suppress_central_stop:
+        obj_mult = {
+            ObjectiveMode.CONSERVATION_PURE: 0.6,
+            ObjectiveMode.SEUIL: 0.8,
+            ObjectiveMode.EQUILIBRE: 1.0,
+            ObjectiveMode.TRIOMPHE_PRIORITAIRE: 1.8,
+        }[objective]
+        avoided_loss = float(rem_turns) * 0.55 * float(max(1, n_active_sectors))
+        stopped, _out, _motif = check_central_stop(state)
+        if stopped:
+            val += avoided_loss * obj_mult
+        else:
+            init_s = max(1, ct.initial_steps)
+            prog = max(0.0, min(1.0, float(init_s - ct.remaining) / float(init_s)))
+            val += avoided_loss * (prog ** 1.5) * obj_mult
+            if (
+                ct.remaining <= 3
+                and (j_ts := state.tiles.get(ct.jumelle_id)) is not None
+                and j_ts.status == STATUS_EN_REPOUSSE
+            ):
+                val += 0.45 * obj_mult
+
+    if objective == ObjectiveMode.SEUIL:
+        margin = (base_score / max(1.0, total_p)) - target_ratio
+        if margin >= 0.0:
+            val += weights.seuil_hit_bonus * 0.25
+        else:
+            val += 6.0 * margin
+
+    return round(val, 10)
+
+
 def evaluate_state(
     state: GameState,
     objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
@@ -571,6 +814,8 @@ def evaluate_state(
     déjà, dans le jeu de base, les simulations qui vont jusqu'au bout de l'Accalmie.
     """
     cfg = state.config
+    if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+        return evaluate_state_candidat(state, objective, weights, target_ratio)
     final_res = compute_final_scoring(state)
     total_p = float(cfg.total_initial_palets)
     post_combat = state.etape in ("5A_ACCALMIE", "5B_MENAGE") or (

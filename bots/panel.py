@@ -13,13 +13,19 @@ from bots.agents import (
     OccasionalCoreAgent,
     UniformRandomAgent,
 )
-from bots.famille3 import FAMILLE3_KINDS, make_famille3_agent
+from bots.famille3 import FAMILLE3_KINDS, PRIME_EQUILIBRE_PCT, make_famille3_agent
 from bots.search import SearchReferenceAgent
 from bots.valuation import DEFAULT_WEIGHTS, ObjectiveMode, ValueWeights
 from engine.assises import UNIVERSAL_RANK, normalize_peuple
 from engine.core import Action, Agent
 from engine.rng import BagPiece
-from engine.state import GameConfig, GameState, PlayerObservation
+from engine.state import (
+    RULESET_PROFILE_RC,
+    GameConfig,
+    GameState,
+    PlayerObservation,
+    RulesetProfile,
+)
 
 AGENT_KINDS: tuple[str, ...] = (
     # Bornes & aléatoires
@@ -210,6 +216,9 @@ def make_agent(
     sonde_coeur_atele: bool = False,
     sonde_gardiens_v1: bool = False,
     sonde_clairiere_audace: bool = False,
+    convention_entraide: bool | None = None,
+    tile_pose_bonus: float | None = None,
+    prime_equilibre_pct: int | None = None,
 ) -> Agent:
     """Instancie un agent du panel par son nom canonique."""
     # Bornes & aléatoires
@@ -228,6 +237,8 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             blind_own_draw=True,
+            convention_entraide=convention_entraide,
+            tile_pose_bonus=tile_pose_bonus,
         )
     if kind == "H1_PARAVENTS_OUVERTS":
         return SearchReferenceAgent(
@@ -240,6 +251,8 @@ def make_agent(
             objective=objective,
             weights=weights,
             target_ratio=target_ratio,
+            convention_entraide=convention_entraide,
+            tile_pose_bonus=tile_pose_bonus,
         )
 
     # Échelle réaliste
@@ -258,7 +271,9 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             tile_calibration=0.0 if kind == "B3_PRUDENT" else ATTENTIVE_TILE_CALIBRATION,
+            tile_pose_bonus=tile_pose_bonus,
             pairing_convention=kind != "B3_SANS_APPARIEMENT",
+            convention_entraide=convention_entraide,
             sonde_coeur_atele=sonde_coeur_atele if kind == "B3_ATTENTIF" else False,
             sonde_gardiens_v1=sonde_gardiens_v1 if kind == "B3_ATTENTIF" else False,
             sonde_clairiere_audace=sonde_clairiere_audace if kind == "B3_ATTENTIF" else False,
@@ -275,6 +290,8 @@ def make_agent(
             weights=weights,
             target_ratio=target_ratio,
             pairing_convention=kind == "B4_EXPERT",
+            convention_entraide=convention_entraide,
+            tile_pose_bonus=tile_pose_bonus,
             sonde_coeur_atele=sonde_coeur_atele if kind == "B4_EXPERT" else False,
             sonde_gardiens_v1=sonde_gardiens_v1 if kind == "B4_EXPERT" else False,
             sonde_clairiere_audace=sonde_clairiere_audace if kind == "B4_EXPERT" else False,
@@ -290,6 +307,8 @@ def make_agent(
             objective=objective,
             weights=weights,
             target_ratio=target_ratio,
+            convention_entraide=convention_entraide,
+            tile_pose_bonus=tile_pose_bonus,
         )
 
     # Styles stratégiques & chercheurs de failles
@@ -415,6 +434,12 @@ def make_agent(
             bot_seed=bot_seed,
             objective=objective,
             target_ratio=target_ratio,
+            convention_entraide=True if convention_entraide is None else bool(convention_entraide),
+            prime_equilibre_pct=(
+                PRIME_EQUILIBRE_PCT
+                if prime_equilibre_pct is None
+                else int(prime_equilibre_pct)
+            ),
         )
 
     raise ValueError(f"Profil d'agent inconnu : {kind!r}")
@@ -427,9 +452,17 @@ def make_game_setup(
     *,
     bot_seed: int = 0,
     neutralized_tiles: frozenset[str] = frozenset(),
+    hidden_neutralized_tiles: frozenset[str] = frozenset(),
+    neutralize_nid_ponte: bool = True,
     continue_after_triomphe: bool = False,
     objective: ObjectiveMode = ObjectiveMode.EQUILIBRE,
     target_ratio: float = 0.65,
+    ruleset_profile: RulesetProfile = RULESET_PROFILE_RC,
+    central_card_override: str | None = "AUTO",
+    convention_entraide: bool | None = None,
+    tile_pose_bonus: float | None = None,
+    prime_equilibre_pct: int | None = None,
+    record_journal: bool = False,
 ) -> tuple[GameState, Agent]:
     """Crée (GameState, Agent) en activant automatiquement les drapeaux des bornes spéciales."""
     no_def = kind == "B0_FORET_SANS_DEFENSE"
@@ -438,16 +471,23 @@ def make_game_setup(
         peuples=circle_peuples,
         difficulty=difficulty,
         neutralized_tiles=neutralized_tiles,
+        hidden_neutralized_tiles=hidden_neutralized_tiles,
+        neutralize_nid_ponte=neutralize_nid_ponte,
         continue_after_triomphe=continue_after_triomphe,
         no_defenders_mode=no_def,
         open_paravents_bound=open_parav,
+        ruleset_profile=ruleset_profile,
+        central_card_override=central_card_override,
     )
-    st = GameState(cfg)
+    st = GameState(cfg, record_journal=record_journal)
     ag = make_agent(
         kind,
         bot_seed=bot_seed,
         objective=objective,
         target_ratio=target_ratio,
+        convention_entraide=convention_entraide,
+        tile_pose_bonus=tile_pose_bonus,
+        prime_equilibre_pct=prime_equilibre_pct,
     )
     return (st, ag)
 

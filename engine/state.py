@@ -167,6 +167,8 @@ class GameConfig:
     track_clauses: bool = True
     record_log: bool = False
     neutralized_tiles: frozenset[str] = frozenset()
+    hidden_neutralized_tiles: frozenset[str] = frozenset()
+    neutralize_nid_ponte: bool = True
     continue_after_triomphe: bool = False
     no_defenders_mode: bool = False
     open_paravents_bound: bool = False
@@ -309,6 +311,16 @@ class GameConfig:
             raise ValueError(
                 f"Identifiants de tuiles inconnus dans neutralized_tiles : {sorted(unknown_neut)}"
             )
+        if isinstance(self.hidden_neutralized_tiles, (str, bytes)):
+            raise TypeError(
+                f"hidden_neutralized_tiles doit être une collection d'IDs, reçu {self.hidden_neutralized_tiles!r}"
+            )
+        h_neut = frozenset(str(x) for x in self.hidden_neutralized_tiles)
+        unknown_h_neut = h_neut - valid_ids
+        if unknown_h_neut:
+            raise ValueError(
+                f"Identifiants de tuiles inconnus dans hidden_neutralized_tiles : {sorted(unknown_h_neut)}"
+            )
         piste = tuple((str(a), str(b)) for a, b in self.piste_tactiques)
         params = tuple((str(nm), int(av), int(md)) for nm, av, md in self.tactiques_params)
         by_name = {nm: TacticFace(nm, av, md) for nm, av, md in params}
@@ -447,6 +459,8 @@ class GameConfig:
         object.__setattr__(self, "peuples", norm)
         object.__setattr__(self, "chiffres_graves", grav)
         object.__setattr__(self, "neutralized_tiles", neut)
+        object.__setattr__(self, "hidden_neutralized_tiles", h_neut)
+        object.__setattr__(self, "neutralize_nid_ponte", bool(self.neutralize_nid_ponte))
         object.__setattr__(self, "central_card_override", cc_norm)
         object.__setattr__(self, "central_track_overrides", cto_norm)
         object.__setattr__(self, "start_bulldozer_override", sb)
@@ -501,6 +515,16 @@ class GameConfig:
 
     def is_tile_neutralized(self, tile_id: str) -> bool:
         return tile_id in self.neutralized_tiles
+
+    def is_tile_power_disabled(self, tile_id: str, *, etiquette: str = "") -> bool:
+        """Indique si le pouvoir d'une carte est neutralisé à la résolution (visible ou à l'insu)."""
+        if tile_id not in self.neutralized_tiles and tile_id not in self.hidden_neutralized_tiles:
+            return False
+        if etiquette == "CLOTURE" and not self.neutralize_nid_ponte:
+            td = CATALOG_30_TILES.get(tile_id)
+            if td is not None and td.famille == FAMILLE_NID:
+                return False
+        return True
 
     @property
     def n_players(self) -> int:
@@ -1248,6 +1272,9 @@ class PlayerObservation:
     caiman_pos: tuple[int, int] | None = None
     candidat_matamata_pos: tuple[int, int] | None = None
     candidat_anaconda_machine: tuple[int, str] | None = None
+    candidat_turn_cursor: TurnCursor | None = None
+    candidat_machine_flags: tuple[tuple[tuple[int, str], tuple[str, ...]], ...] = ()
+    candidat_parcel_bonus: tuple[tuple[tuple[int, int], int], ...] = ()
 
     @property
     def secteurs(self) -> tuple[RayonObs, ...]:
@@ -1864,6 +1891,19 @@ class GameState:
         post_triomphe = self.triomphe_snapshot is not None
         cursor = self.concertation_cursor
 
+        cand_flags_tup: tuple[tuple[tuple[int, str], tuple[str, ...]], ...] = ()
+        cand_bonus_tup: tuple[tuple[tuple[int, int], int], ...] = ()
+        is_cand_open = parav_open and cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT
+        if is_cand_open:
+            cand_flags_tup = tuple(
+                sorted(
+                    (k, tuple(sorted(v)))
+                    for k, v in self.candidat_machine_flags.items()
+                    if v
+                )
+            )
+            cand_bonus_tup = tuple(sorted(self.candidat_parcel_bonus.items()))
+
         out: dict[int, PlayerObservation] = {}
         shared_public_tup = tuple(public_draw_obs)
         for observer_seat in seats:
@@ -1877,6 +1917,22 @@ class GameState:
                     full_draw_obs[s] if s == observer_seat else public_draw_obs[s]
                     for s in range(n)
                 )
+            cand_cur_obs: TurnCursor | None = None
+            if is_cand_open and self.turn_cursor is not None:
+                cand_cur_obs = self.turn_cursor.clone()
+                cand_cur_obs.w1_seats = ()
+                cand_cur_obs.w1_subs = ()
+                cand_cur_obs.w2_active_seats = ()
+                cand_cur_obs.w2_subs = ()
+                cand_cur_obs.w2_locked = ()
+                cand_cur_obs.w2_final_subs = ()
+                cand_cur_obs.refl_seats = ()
+                if cand_cur_obs.stage == "CAND_STEP4_ACCALMIE":
+                    cand_cur_obs.cand_acc_seats = (observer_seat,) + tuple(
+                        s for s in cand_cur_obs.cand_acc_seats if s != observer_seat
+                    )
+                    cand_cur_obs.cand_acc_idx = 0
+                    cand_cur_obs.cand_acc_subs = ()
             out[observer_seat] = PlayerObservation(
                 observer_seat=observer_seat,
                 observer_peuple=peuples[observer_seat],
@@ -1932,6 +1988,9 @@ class GameState:
                 caiman_pos=self.caiman_pos,
                 candidat_matamata_pos=self.candidat_matamata_pos,
                 candidat_anaconda_machine=self.candidat_anaconda_machine,
+                candidat_turn_cursor=cand_cur_obs,
+                candidat_machine_flags=cand_flags_tup,
+                candidat_parcel_bonus=cand_bonus_tup,
             )
         return out
 

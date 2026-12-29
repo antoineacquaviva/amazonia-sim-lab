@@ -430,11 +430,37 @@ def _build_fast_world_state(
     st.ray_razed_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
     st.turn_cursor = None
-    st.couches = [0] * len(obs.config.peuples)
-    st.central_track = None
+    st.couches = (
+        list(obs.couches_par_secteur)
+        if obs.couches_par_secteur
+        else [0] * len(obs.config.peuples)
+    )
+    if (
+        obs.central_card_id is not None
+        and obs.central_remaining is not None
+        and obs.central_initial_steps is not None
+    ):
+        from engine.fin_alternative import FIN_ALTERNATIVE_CARDS, CentralTrackState
+
+        _cdef = FIN_ALTERNATIVE_CARDS[obs.central_card_id]
+        st.central_track = CentralTrackState(
+            card_id=_cdef.card_id,
+            famille=_cdef.famille,
+            jumelle_id=_cdef.jumelle_id,
+            initial_steps=int(obs.central_initial_steps),
+            remaining=int(obs.central_remaining),
+        )
+    else:
+        st.central_track = None
     st.fact_journal = None
-    st.candidat_machine_flags = {}
-    st.candidat_parcel_bonus = {}
+    st.candidat_machine_flags = (
+        {k: set(v) for k, v in obs.candidat_machine_flags}
+        if obs.candidat_machine_flags
+        else {}
+    )
+    st.candidat_parcel_bonus = (
+        dict(obs.candidat_parcel_bonus) if obs.candidat_parcel_bonus else {}
+    )
     st.candidat_coupes_rases = 0
     st.caiman_pos = obs.caiman_pos
     st.candidat_matamata_pos = obs.candidat_matamata_pos

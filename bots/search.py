@@ -12,12 +12,16 @@ from bots.agents import (
     _canonical_choice_key,
     _d2ter_active_reve_score,
     _d2ter_reve_die_cost,
+    _derniere_accalmie_dispute_counts,
     _humains_engagement_reve_ready_2places,
     _is_couchee_machine_piece,
+    _strip_hidden_ablation,
     _tile_build_eff_turns,
     _visible_machine_col_counts,
     _visible_threat_for_ray,
     _volet3a_forest_parade_bonus,
+    candidat_fast_default_choice,
+    candidat_fast_finish_turn,
     compute_wave2_confirm_assignments,
 )
 from bots.beliefs import sample_belief_worlds
@@ -57,10 +61,13 @@ from engine.core import (
     Action,
     ConcertationDecision,
     _reveal_and_apply_toucan,
+    advance_until_decision,
     apply_accalmie_action,
     apply_concertation_choice,
+    apply_decision,
     finish_accalmie,
     init_turn_cursor,
+    list_legal_wave_actions,
     play_from_cursor,
     query_concertation_decision,
     reconstruct_open_state,
@@ -84,11 +91,13 @@ from engine.rng import (
     _derive_seed,
 )
 from engine.state import (
+    RULESET_PROFILE_CANDIDAT,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
     GameState,
     PlayerObservation,
+    TurnCursor,
 )
 
 
@@ -103,6 +112,8 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
         weights: ValueWeights = DEFAULT_WEIGHTS,
         target_ratio: float = 0.65,
         pairing_convention: bool = True,
+        convention_entraide: bool | None = None,
+        tile_pose_bonus: float | None = None,
         sonde_coeur_atele: bool = False,
         sonde_gardiens_v1: bool = False,
         sonde_clairiere_audace: bool = False,
@@ -117,6 +128,8 @@ class _RolloutPartnerPolicy(HeuristicParameterizedAgent):
             weights=weights,
             target_ratio=target_ratio,
             pairing_convention=pairing_convention,
+            convention_entraide=convention_entraide,
+            tile_pose_bonus=tile_pose_bonus,
             sonde_coeur_atele=sonde_coeur_atele,
             sonde_gardiens_v1=sonde_gardiens_v1,
             sonde_clairiere_audace=sonde_clairiere_audace,
@@ -437,11 +450,20 @@ class SearchReferenceAgent:
         weights: ValueWeights = DEFAULT_WEIGHTS,
         target_ratio: float = 0.65,
         pairing_convention: bool = True,
+        convention_entraide: bool | None = None,
+        tile_pose_bonus: float | None = None,
         sonde_coeur_atele: bool = False,
         sonde_gardiens_v1: bool = False,
         sonde_clairiere_audace: bool = False,
     ) -> None:
-        self.pairing_convention = bool(pairing_convention)
+        self.pairing_convention = (
+            bool(pairing_convention)
+            if convention_entraide is None
+            else bool(convention_entraide)
+        )
+        self.tile_pose_bonus: float | None = (
+            None if tile_pose_bonus is None else float(tile_pose_bonus)
+        )
         self.sonde_coeur_atele = bool(sonde_coeur_atele)
         self.sonde_gardiens_v1 = bool(sonde_gardiens_v1)
         self.sonde_clairiere_audace = bool(sonde_clairiere_audace)
@@ -478,6 +500,8 @@ class SearchReferenceAgent:
             weights=self.weights,
             target_ratio=self.target_ratio,
             pairing_convention=self.pairing_convention,
+            convention_entraide=self.pairing_convention,
+            tile_pose_bonus=self.tile_pose_bonus,
             sonde_coeur_atele=self.sonde_coeur_atele,
             sonde_gardiens_v1=self.sonde_gardiens_v1,
             sonde_clairiere_audace=self.sonde_clairiere_audace,
@@ -1831,6 +1855,16 @@ class SearchReferenceAgent:
                     for p in s_ref.rayons[rs].parcelles
                     if p.piege
                 ),
+                (
+                    (
+                        tuple(s_ref.couches[rs] for rs in cfg_r.universal_seats),
+                        None
+                        if s_ref.central_track is None
+                        else s_ref.central_track.as_key(),
+                    )
+                    if cfg_r.ruleset_profile == RULESET_PROFILE_CANDIDAT
+                    else ()
+                ),
             )
 
         need_proj = (
@@ -1864,10 +1898,170 @@ class SearchReferenceAgent:
             )
         return (chosen, cache)
 
+    def _next_turn_projection_candidat(self, state_end: GameState) -> float:
+        """Projection rapide d'1 tour sur `v1_0_candidat` (avec Tenir léger non-branchant)."""
+        if (
+            self.n_next_scenarios <= 0
+            or state_end.tour >= 7
+            or state_end.result is not None
+            or all(state_end.col_sombre)
+        ):
+            return self._eval(state_end)
+        total = 0.0
+        for idx in range(self.n_next_scenarios):
+            sc_seed = _derive_seed(self.bot_seed, state_end.tour + 1, 777, idx)
+            sc = GameScenario.generate(sc_seed, _max_tour=state_end.tour + 1)
+            sim = state_end.clone_fast()
+            if sim.turn_cursor is None:
+                sim.turn_cursor = TurnCursor(stage="TURN_START")
+            for _ in range(96):
+                if sim.result is not None:
+                    break
+                req = advance_until_decision(sim, sc, stop_after_turn=True)
+                if req is None:
+                    break
+                if req.kind in ("WAVE1", "WAVE2", "WAVE2_CONFIRM"):
+                    obs_r = sim.make_observation(req.seat)
+                    ch: Any = self._partner.choose_wave_action(
+                        obs_r, req.options, wave=req.wave
+                    )
+                elif req.kind == "WAVE2_LOCK":
+                    ch = True
+                elif req.kind == "OISEAUX_DIE":
+                    assert req.piece is not None
+                    obs_r = sim.make_observation(req.seat)
+                    ch = self._partner.choose_oiseaux_die(
+                        obs_r, req.piece, (req.dice[0], req.dice[1])
+                    )
+                else:
+                    ch = candidat_fast_default_choice(sim, req)
+                apply_decision(
+                    sim, ch, sc, actor_seat=req.seat, request_id=req.request_id
+                )
+            total += self._eval(sim)
+        return total / float(self.n_next_scenarios)
+
+    def _beam_plan_candidat(self, obs: PlayerObservation) -> Any:
+        """Évaluation générique TurnCursor sous `v1_0_candidat` (zéro code par carte).
+
+        - À la racine d'un `ASSAUT_CHOICE` (`Tenir coûte que coûte`), compare explicitement
+          `("TENIR",)` et `("LAISSER_PERCER",)` avec projection du tour suivant.
+        - En `CAND_DERNIERE_ACCALMIE`, préserve les pions sources distincts et départage vers
+          le pion le moins disputé.
+        """
+        clean_obs = _strip_hidden_ablation(obs)
+        sim0 = reconstruct_open_state(clean_obs)
+        req0 = advance_until_decision(sim0, stop_after_turn=True)
+        if req0 is None or req0.seat != obs.observer_seat:
+            return None
+        opts = (
+            (req0.order_items, tuple(reversed(req0.order_items)))
+            if req0.kind == "CONCERTATION_ORDER"
+            else req0.options
+        )
+        if len(opts) <= 1:
+            return opts[0] if opts else None
+
+        peuples = sim0.config.peuples
+        max_opts = 24 if req0.kind == "ASSAUT_CHOICE" else max(12, self.beam_width * 3)
+        pool = list(opts)
+        if len(pool) > max_opts:
+            if req0.context == "CAND_DERNIERE_ACCALMIE":
+                disputes = _derniere_accalmie_dispute_counts(pool)
+                sym_g, sym_r, sym_n = sim0.config.repousse_symbols
+                enr = [a for a in pool if a[0] == "ENRACINER"]
+                enr.sort(
+                    key=lambda a: (
+                        -(
+                            sym_n
+                            if CATALOG_30_TILES[str(a[1])].famille == FAMILLE_NID
+                            else (
+                                sym_r
+                                if CATALOG_30_TILES[str(a[1])].famille == FAMILLE_REVE
+                                else sym_g
+                            )
+                        ),
+                        disputes[(str(a[2]), int(a[3]), int(a[4]))],
+                        _canonical_choice_key(peuples, a),
+                    )
+                )
+                keep = enr[: max_opts - 1]
+                if ("PASSER",) in pool and ("PASSER",) not in keep:
+                    keep.append(("PASSER",))
+                pool = keep
+            else:
+                keep = [o for o in pool if o[0] in ("PASSER", "ARRETER")][:1]
+                rest = sorted(
+                    (o for o in pool if o not in keep),
+                    key=lambda o: _canonical_choice_key(peuples, o),
+                )
+                step = max(1, len(rest) // max(1, max_opts - len(keep)))
+                pool = keep + rest[::step][: max_opts - len(keep)]
+
+        disputes_all = (
+            _derniere_accalmie_dispute_counts(opts)
+            if req0.context == "CAND_DERNIERE_ACCALMIE"
+            else {}
+        )
+        prelim: list[tuple[float, tuple[Any, ...], GameState, Any]] = []
+        for opt in pool:
+            sim = sim0.clone_fast()
+            apply_decision(sim, opt, actor_seat=req0.seat, request_id=req0.request_id)
+            candidat_fast_finish_turn(sim)
+            sc = self._eval(sim)
+            if req0.context == "CAND_DERNIERE_ACCALMIE" and opt[0] == "ENRACINER":
+                sk = (str(opt[2]), int(opt[3]), int(opt[4]))
+                sc -= 0.01 * float(disputes_all.get(sk, 1))
+            prelim.append((round(sc, 9), _canonical_choice_key(peuples, opt), sim, opt))
+
+        prelim.sort(key=lambda x: (-x[0], x[1]))
+        proj_k = min(len(prelim), 2 if self.beam_width <= 6 else 4)
+
+        def _sig_cand(s_ref: GameState) -> tuple[Any, ...]:
+            cfg_r = s_ref.config
+            return (
+                tuple(s_ref.tiles[tid].status for tid in cfg_r.active_tiles),
+                tuple(s_ref.infiltre_in_bag[rs] for rs in cfg_r.universal_seats),
+                tuple(s_ref.couches[rs] for rs in cfg_r.universal_seats),
+                None if s_ref.central_track is None else s_ref.central_track.as_key(),
+                tuple(
+                    (UNIVERSAL_RANK[cfg_r.peuples[rs]], p.rang)
+                    for rs in cfg_r.universal_seats
+                    for p in s_ref.rayons[rs].parcelles
+                    if p.piege
+                ),
+            )
+
+        need_proj = (
+            obs.tour <= 6
+            and not all(obs.col_sombre)
+            and self.n_next_scenarios > 0
+            and proj_k >= 2
+            and (
+                req0.kind == "ASSAUT_CHOICE"
+                or len({_sig_cand(st) for _, _, st, _ in prelim[:proj_k]}) >= 2
+            )
+        )
+        if not need_proj:
+            return prelim[0][3]
+        best_opt = prelim[0][3]
+        best_tot = -1e18
+        best_key = prelim[0][1]
+        for p_sc, ckey, st, opt in prelim[:proj_k]:
+            proj = self._next_turn_projection_candidat(st)
+            tot_sc = round(0.55 * p_sc + 0.45 * proj, 9)
+            if tot_sc > best_tot or (tot_sc == best_tot and ckey < best_key):
+                best_tot = tot_sc
+                best_key = ckey
+                best_opt = opt
+        return best_opt
+
     def _query_plan(self, obs: PlayerObservation) -> Any:
         if obs.tour != self._plan_tour:
             self._plan_tour = obs.tour
             self._plans_by_seat.clear()
+        if obs.paravents_ouverts and obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            return self._beam_plan_candidat(obs)
         if obs.paravents_ouverts and obs.concertation_cursor is not None:
             # Anticiper les réactions des partenaires ne leur transmet pas
             # le plan. Chacun recalcule à partir des actions rendues publiques.
@@ -3413,6 +3607,84 @@ class SearchReferenceAgent:
             return True
         return self._partner.choose_wave2_lock(obs, chosen_action, legal_actions)
 
+    def _rollout_candidat_turn(
+        self,
+        world: GameState,
+        moi: int,
+        *,
+        target_kind: str,
+        chosen_action: Any,
+        die_idx: int | None = None,
+        tentative_wave2: tuple[tuple[int, Any], ...] = (),
+        locked_seats: tuple[int, ...] = (),
+        legal_actions: tuple[Action, ...] = (),
+    ) -> float:
+        """Déroule le tour courant via `TurnCursor` avec politique rapide (Tenir léger)."""
+        sim = world.clone_fast()
+        sim.config = dataclass_replace(sim.config, hidden_neutralized_tiles=frozenset())
+        if die_idx is not None:
+            sd_o = sim.seat_draws[moi]
+            if len(sd_o.dice) == 2:
+                sd_o.kept_die = sd_o.dice[die_idx]
+                sd_o.discarded_die = sd_o.dice[1 - die_idx]
+        if tentative_wave2:
+            connues = dict(tentative_wave2)
+            locked_set = frozenset(locked_seats)
+            w2_act = tuple(sorted(connues))
+            refl = tuple(s for s in w2_act if s not in locked_set)
+            sim.turn_cursor = TurnCursor(
+                stage="CAND_STEP2_CONFIRM" if refl else "CAND_STEP2_FINISH",
+                w2_active_seats=w2_act,
+                w2_subs=tuple(sorted(connues.items())),
+                w2_locked=tuple((s, s in locked_set) for s in w2_act),
+                w2_legal=tuple(
+                    (
+                        s,
+                        legal_actions
+                        if (s == moi and legal_actions)
+                        else list_legal_wave_actions(sim, s, wave=2),
+                    )
+                    for s in refl
+                ),
+                w2_final_subs=tuple(sorted(connues.items())),
+                refl_seats=refl,
+                refl_idx=0,
+            )
+        elif target_kind == "WAVE1":
+            sim.turn_cursor = TurnCursor(stage="CAND_STEP2_INIT")
+        else:
+            sim.turn_cursor = TurnCursor(stage="CAND_STEP2_V2_INIT")
+        injected = target_kind == "OISEAUX_DIE"
+        for _ in range(96):
+            if sim.result is not None:
+                break
+            req = advance_until_decision(sim, stop_after_turn=True)
+            if req is None:
+                break
+            if (
+                not injected
+                and req.seat == moi
+                and req.kind == target_kind
+                and chosen_action in req.options
+            ):
+                ch: Any = chosen_action
+                injected = True
+            elif req.kind in ("WAVE1", "WAVE2", "WAVE2_CONFIRM"):
+                obs_r = sim.make_observation(req.seat)
+                ch = self._partner.choose_wave_action(obs_r, req.options, wave=req.wave)
+            elif req.kind == "WAVE2_LOCK":
+                ch = True
+            elif req.kind == "OISEAUX_DIE":
+                assert req.piece is not None
+                obs_r = sim.make_observation(req.seat)
+                ch = self._partner.choose_oiseaux_die(
+                    obs_r, req.piece, (req.dice[0], req.dice[1])
+                )
+            else:
+                ch = candidat_fast_default_choice(sim, req)
+            apply_decision(sim, ch, actor_seat=req.seat, request_id=req.request_id)
+        return self._eval(sim)
+
     def choose_wave_action(
         self,
         obs: PlayerObservation,
@@ -3422,6 +3694,81 @@ class SearchReferenceAgent:
     ) -> Action:
         if len(legal_actions) == 1:
             return legal_actions[0]
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            clean_obs = _strip_hidden_ablation(obs)
+            worlds = sample_belief_worlds(
+                clean_obs,
+                n_worlds=self.n_worlds,
+                bot_seed=self.bot_seed,
+                partner_reasoning=self.partner_reasoning,
+            )
+            tile_map = {t.tile_id: t for t in clean_obs.tiles}
+            threats_by_ray = tuple(
+                self._partner._visible_threat_candidat(clean_obs, r.seat)
+                for r in clean_obs.rayons
+            )
+            ally_tent_f: dict[tuple[int, int], int] | None = None
+            ally_tent_t: dict[str, list[tuple[int, bool]]] | None = None
+            if wave == 2 and self.partner_reasoning >= 1 and clean_obs.tentative_wave2:
+                ally_tent_f = {}
+                ally_tent_t = {}
+                for s_t, t_act in clean_obs.tentative_wave2:
+                    if s_t == clean_obs.observer_seat or not t_act:
+                        continue
+                    if t_act[0] == "FORET":
+                        kf = (int(t_act[1]), int(t_act[2]))
+                        ally_tent_f[kf] = ally_tent_f.get(kf, 0) + (
+                            2 if bool(t_act[3]) else 1
+                        )
+                    elif t_act[0] == "TUILE":
+                        ally_tent_t.setdefault(str(t_act[1]), []).append(
+                            (s_t, bool(t_act[2]))
+                        )
+            pose_b = 0.0 if self.tile_pose_bonus is None else self.tile_pose_bonus
+            ranked = sorted(
+                legal_actions,
+                key=lambda act: (
+                    -self._partner._score_wave_action_candidat(
+                        clean_obs,
+                        act,
+                        wave=wave,
+                        threats_by_ray=threats_by_ray,
+                        ally_tent_forest=ally_tent_f,
+                        ally_tent_tiles=ally_tent_t,
+                        tile_map=tile_map,
+                        pose_bonus=pose_b,
+                    ),
+                    _action_tie_key(clean_obs, act),
+                ),
+            )
+            cands = ranked[: self.max_wave_cands]
+            if len(cands) == 1:
+                return cands[0]
+            tot_alpha = sum(wt for _, wt in worlds) or 1.0
+            is_confirm = wave == 2 and bool(clean_obs.tentative_wave2)
+            t_kind = "WAVE2_CONFIRM" if is_confirm else ("WAVE1" if wave == 1 else "WAVE2")
+            best_act = cands[0]
+            best_q = -1e18
+            best_tk = _action_tie_key(clean_obs, best_act)
+            for act in cands:
+                q = 0.0
+                for w, alpha in worlds:
+                    q += (alpha / tot_alpha) * self._rollout_candidat_turn(
+                        w,
+                        clean_obs.observer_seat,
+                        target_kind=t_kind,
+                        chosen_action=act,
+                        tentative_wave2=clean_obs.tentative_wave2 if is_confirm else (),
+                        locked_seats=clean_obs.wave2_locked_seats if is_confirm else (),
+                        legal_actions=legal_actions,
+                    )
+                q_r = round(q, 9)
+                tk = _action_tie_key(clean_obs, act)
+                if q_r > best_q or (q_r == best_q and tk < best_tk):
+                    best_q = q_r
+                    best_act = act
+                    best_tk = tk
+            return best_act
         worlds = sample_belief_worlds(
             obs,
             n_worlds=self.n_worlds,
@@ -3440,6 +3787,30 @@ class SearchReferenceAgent:
     ) -> int:
         if dice[0] == dice[1]:
             return 0
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            clean_obs = _strip_hidden_ablation(obs)
+            worlds_c = sample_belief_worlds(
+                clean_obs,
+                n_worlds=min(4, self.n_worlds),
+                bot_seed=self.bot_seed,
+                partner_reasoning=self.partner_reasoning,
+            )
+            tot_a = sum(wt for _, wt in worlds_c) or 1.0
+            sc_c = [0.0, 0.0]
+            for idx in (0, 1):
+                for w, alpha in worlds_c:
+                    sc_c[idx] += (alpha / tot_a) * self._rollout_candidat_turn(
+                        w,
+                        clean_obs.observer_seat,
+                        target_kind="OISEAUX_DIE",
+                        chosen_action=idx,
+                        die_idx=idx,
+                        tentative_wave2=clean_obs.tentative_wave2,
+                        locked_seats=clean_obs.wave2_locked_seats,
+                    )
+            if abs(sc_c[0] - sc_c[1]) <= 1e-9:
+                return self._partner.choose_oiseaux_die(clean_obs, piece, dice)
+            return 0 if sc_c[0] >= sc_c[1] else 1
         worlds = sample_belief_worlds(
             obs,
             n_worlds=min(4, self.n_worlds),

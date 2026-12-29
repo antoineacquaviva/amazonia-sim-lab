@@ -519,6 +519,10 @@ def list_legal_wave_actions(
 ) -> tuple[Action, ...]:
     """Liste exacte des poses légales (obligation S1-4 : PASSER uniquement si aucune pose légale)."""
     cfg = state.config
+    if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+        from engine.candidat import candidat_list_legal_wave_actions
+
+        return candidat_list_legal_wave_actions(state, seat, wave=wave)
     peuple = cfg.peuples[seat]
     actions: list[Action] = []
 
@@ -605,6 +609,11 @@ def resolve_wave_simultaneous(
     extra_mini_submission: tuple[str, int, Action] | None = None,
 ) -> None:
     """Résout simultanément une vague de poses indépendamment de l'ordre des soumissions."""
+    if state.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+        from engine.candidat import _apply_wave_submissions_candidat
+
+        _apply_wave_submissions_candidat(state, dict(submissions), wave=wave)
+        return
     # 1) Poses directes sur parcelles boisées (vrais Défenseurs)
     for seat in sorted(submissions.keys()):
         act = submissions[seat]
@@ -2754,16 +2763,54 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
     st.ray_trees_at_triomphe = None
     st.ray_razed_at_triomphe = None
     st.concertation_cursor = obs.concertation_cursor
-    st.turn_cursor = None
+    st.turn_cursor = (
+        obs.candidat_turn_cursor.clone()
+        if (
+            cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT
+            and obs.candidat_turn_cursor is not None
+        )
+        else None
+    )
     st.couches = (
         list(obs.couches_par_secteur)
         if obs.couches_par_secteur
         else [0] * len(cfg.peuples)
     )
-    st.central_track = None
+    if (
+        cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT
+        and obs.central_card_id is not None
+        and obs.central_remaining is not None
+        and obs.central_initial_steps is not None
+    ):
+        from engine.fin_alternative import FIN_ALTERNATIVE_CARDS, CentralTrackState
+
+        _cdef = FIN_ALTERNATIVE_CARDS[obs.central_card_id]
+        st.central_track = CentralTrackState(
+            card_id=_cdef.card_id,
+            famille=_cdef.famille,
+            jumelle_id=_cdef.jumelle_id,
+            initial_steps=int(obs.central_initial_steps),
+            remaining=int(obs.central_remaining),
+        )
+    else:
+        st.central_track = None
     st.fact_journal = None
-    st.candidat_machine_flags = {}
-    st.candidat_parcel_bonus = {}
+    st.candidat_machine_flags = (
+        {k: set(v) for k, v in obs.candidat_machine_flags}
+        if (
+            cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT
+            and obs.candidat_machine_flags
+        )
+        else {}
+    )
+    st.candidat_parcel_bonus = (
+        dict(obs.candidat_parcel_bonus)
+        if (
+            cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT
+            and obs.candidat_parcel_bonus
+        )
+        else {}
+    )
     st.candidat_coupes_rases = 0
     st.caiman_pos = obs.caiman_pos
     st.candidat_matamata_pos = obs.candidat_matamata_pos

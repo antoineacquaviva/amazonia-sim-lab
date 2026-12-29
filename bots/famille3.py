@@ -45,6 +45,7 @@ from typing import Any
 
 from engine.assises import PEUPLE_OISEAUX, UNIVERSAL_ORDER, UNIVERSAL_RANK
 from engine.catalog import CATALOG_30_TILES, FAMILLE_NID, FAMILLE_REVE
+from engine.catalog_candidat import candidat_places_en_jeu
 from engine.core import (
     Action,
     Agent,
@@ -64,6 +65,7 @@ from engine.core import (
 from engine.regles import (
     compute_advance_dest,
     compute_combat_values,
+    compute_recul_dest,
     max_col_oubli_reve,
     tile_cancels_sur_place_seuil,
     tile_cancels_sur_place_with_insect,
@@ -81,6 +83,7 @@ from engine.rng import (
     GameScenario,
 )
 from engine.state import (
+    RULESET_PROFILE_CANDIDAT,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     TAC_SUR_PLACE,
@@ -91,6 +94,7 @@ from engine.state import (
     GameResult,
     GameState,
     PlayerObservation,
+    TurnCursor,
 )
 
 FAMILLE3_KINDS: tuple[str, ...] = ("B6_ROLLOUT", "B6_ROLLOUT_X2", "B6_ROLLOUT_X4")
@@ -175,6 +179,7 @@ class _Table:
     __slots__ = (
         "bonus_coeur",
         "bonus_insecte",
+        "candidat",
         "cfg",
         "exotique",
         "famille",
@@ -201,34 +206,43 @@ class _Table:
             track_metrics=False,
             track_clauses=False,
             record_log=False,
+            hidden_neutralized_tiles=frozenset(),
         )
         self.cfg: GameConfig = cfg
+        self.candidat: bool = cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT
         n = cfg.n_players
         self.n: int = n
         self.sieges: tuple[int, ...] = cfg.universal_seats
         self.rang: tuple[int, ...] = tuple(UNIVERSAL_RANK[p] for p in cfg.peuples)
         self.oiseaux: int | None = cfg.seat_of(PEUPLE_OISEAUX)
-        freins: list[tuple[str, ...]] = []
-        sans_hausse: list[tuple[str, ...]] = []
-        coeur: list[tuple[tuple[str, int], ...]] = []
-        insecte: list[tuple[tuple[str, int], ...]] = []
-        for s in range(n):
-            bord = cfg.own_frontier_tiles(s)
-            freins.append(tuple(t for t in bord if tile_caps_avance_to_one(cfg, t)))
-            sans_hausse.append(tuple(t for t in bord if tile_cancels_sur_place_seuil(cfg, t)))
-            coeur.append(
-                tuple((t, tile_coeur_defense_bonus(cfg, t)) for t in bord if tile_coeur_defense_bonus(cfg, t))
+        if self.candidat:
+            self.freins: tuple[tuple[str, ...], ...] = tuple(() for _ in range(n))
+            self.sans_hausse: tuple[tuple[str, ...], ...] = tuple(() for _ in range(n))
+            self.bonus_coeur: tuple[tuple[tuple[str, int], ...], ...] = tuple(() for _ in range(n))
+            self.bonus_insecte: tuple[tuple[tuple[str, int], ...], ...] = tuple(() for _ in range(n))
+            self.sans_hausse_insecte: tuple[str, ...] = ()
+        else:
+            freins: list[tuple[str, ...]] = []
+            sans_hausse: list[tuple[str, ...]] = []
+            coeur: list[tuple[tuple[str, int], ...]] = []
+            insecte: list[tuple[tuple[str, int], ...]] = []
+            for s in range(n):
+                bord = cfg.own_frontier_tiles(s)
+                freins.append(tuple(t for t in bord if tile_caps_avance_to_one(cfg, t)))
+                sans_hausse.append(tuple(t for t in bord if tile_cancels_sur_place_seuil(cfg, t)))
+                coeur.append(
+                    tuple((t, tile_coeur_defense_bonus(cfg, t)) for t in bord if tile_coeur_defense_bonus(cfg, t))
+                )
+                insecte.append(
+                    tuple((t, tile_def_insect_defense_bonus(cfg, t)) for t in bord if tile_def_insect_defense_bonus(cfg, t))
+                )
+            self.freins = tuple(freins)
+            self.sans_hausse = tuple(sans_hausse)
+            self.bonus_coeur = tuple(coeur)
+            self.bonus_insecte = tuple(insecte)
+            self.sans_hausse_insecte = tuple(
+                t for t in cfg.active_tiles if tile_cancels_sur_place_with_insect(cfg, t)
             )
-            insecte.append(
-                tuple((t, tile_def_insect_defense_bonus(cfg, t)) for t in bord if tile_def_insect_defense_bonus(cfg, t))
-            )
-        self.freins: tuple[tuple[str, ...], ...] = tuple(freins)
-        self.sans_hausse: tuple[tuple[str, ...], ...] = tuple(sans_hausse)
-        self.bonus_coeur: tuple[tuple[tuple[str, int], ...], ...] = tuple(coeur)
-        self.bonus_insecte: tuple[tuple[tuple[str, int], ...], ...] = tuple(insecte)
-        self.sans_hausse_insecte: tuple[str, ...] = tuple(
-            t for t in cfg.active_tiles if tile_cancels_sur_place_with_insect(cfg, t)
-        )
         self.famille: dict[str, str] = {t: CATALOG_30_TILES[t].famille for t in cfg.active_tiles}
         sym_g, sym_r, sym_n = cfg.repousse_symbols
         self.symboles: dict[str, int] = {
@@ -240,8 +254,11 @@ class _Table:
         self.prime: int = PRIME_EQUILIBRE_PCT * cfg.total_initial_palets
         self.reves: tuple[str, ...] = tuple(t for t in cfg.active_tiles if self.famille[t] == FAMILLE_REVE)
         # Oubli de case entière : dernière case où un Rêve à 2 Défenseurs oublie les machines (0 : règle éteinte)
-        self.oubli_max: int = max_col_oubli_reve(cfg) if cfg.oubli_case_entiere and cfg.tambour_appel else 0
-        # Ordre de priorité sur une tuile disputée : Gouverneur, Voisin, puis ordre universel
+        if self.candidat:
+            self.oubli_max: int = 5
+        else:
+            self.oubli_max = max_col_oubli_reve(cfg) if cfg.oubli_case_entiere and cfg.tambour_appel else 0
+        # Ordre de priorité sur une tuile disputée : Protecteur/Gouverneur, Voisin, puis ordre universel
         self.priorite: dict[str, tuple[int, ...]] = {}
         for t in cfg.active_tiles:
             td = CATALOG_30_TILES[t]
@@ -249,15 +266,15 @@ class _Table:
                 (0 if p == td.gouverneur else 1 if p == td.voisin else 2) * 8 + UNIVERSAL_RANK[p] for p in cfg.peuples
             )
         # Variantes où l'Étape 2 ne suit pas le fil ordinaire : le moteur la joue lui-même.
-        self.exotique: bool = bool(cfg.preplan_wave2 or cfg.early_oiseaux_die or not cfg.tapir_clairiere)
+        self.exotique: bool = False if self.candidat else bool(cfg.preplan_wave2 or cfg.early_oiseaux_die or not cfg.tapir_clairiere)
 
     def combat(self, sim: GameState, ms: int, mt: str, col: int) -> tuple[int, int] | None:
-        """Parcelle et Seuil du Combat que livrerait cette machine depuis la case `col` (None : aucun)."""
+        """Parcelle et Force/Seuil du Combat que livrerait cette machine depuis la case `col` (None : aucun)."""
         ray = sim.rayons[ms]
         if ray.est_rase:
             return None
         mach = ray.abatteuse if mt == MACHINE_ABATTEUSE else ray.bulldozer
-        if mach.retiree or mach.couchee or mach.anneaux >= 1:
+        if mach.retiree or mach.anneaux >= 1 or (not self.candidat and mach.couchee):
             return None
         tuiles = sim.tiles
         if col <= self.oubli_max:
@@ -266,6 +283,32 @@ class _Table:
                 if ts.reve_col == col and ts.status == STATUS_ACTIF and len(ts.occupants) >= 2:
                     return None  # le Rêve de cette case oubliera le jeton
         tac = sim.tactic_at(col)
+        if self.candidat:
+            flags = sim.candidat_machine_flags.get((ms, mt), set())
+            if "PAS_INVERSES" in flags:
+                dest = mach.pos
+                for _ in range(max(0, tac.avance)):
+                    dest = compute_recul_dest(ray, dest)
+            elif "SUB_RECUL" in flags:
+                dest = compute_recul_dest(ray, mach.pos)
+            elif "NO_AVANCE" in flags:
+                dest = mach.pos
+            else:
+                dest = compute_advance_dest(ray, mach.pos, max(0, tac.avance))
+            if dest <= 0:
+                return None
+            p = ray.parcelles[dest - 1]
+            if p.piege:
+                return None
+            force = compute_combat_values(
+                p.chiffre_grave,
+                dest,
+                tac,
+                0,
+                p.insectes,
+                False,
+            ).force
+            return (dest, force)
         pas = tac.avance
         if pas > 1:
             for t in self.freins[ms]:
@@ -304,6 +347,19 @@ class _Table:
     def defense(self, sim: GameState, ms: int, rang: int) -> int:
         p = sim.rayons[ms].parcelles[rang - 1]
         nb = len(p.defenseurs)
+        if self.candidat:
+            bonus_g = sim.candidat_parcel_bonus.get((ms, rang), 0)
+            if sim.caiman_pos == (ms, rang):
+                bonus_g += 1
+            return compute_combat_values(
+                p.chiffre_grave,
+                rang,
+                sim.tactic_at(1),
+                nb,
+                p.insectes,
+                p.duel and nb >= 1,
+                bonus_guerriere=bonus_g,
+            ).defense_totale
         b_coeur = 0
         b_ins = 0
         if nb:
@@ -336,13 +392,20 @@ class _Table:
             return p.arbres_debout if p.arbres_debout else 1
         return p.souches if p.souches else 2
 
-    def utilite(self, res: GameResult, objectif: str, ratio_cible: float) -> int:
+    def utilite(
+        self,
+        res: GameResult,
+        objectif: str,
+        ratio_cible: float,
+        prime_equilibre_pct: int | None = None,
+    ) -> int:
         u = res.score_final * _CENT
         if objectif == OBJECTIF_SEUIL:
             return u + (_CENT * self.cfg.total_initial_palets if res.ratio_score >= ratio_cible else 0)
         if res.outcome in TRIOMPHE_OUTCOMES:
             if objectif == OBJECTIF_EQUILIBRE:
-                u += self.prime
+                p_val = self.prime if prime_equilibre_pct is None else int(prime_equilibre_pct) * self.cfg.total_initial_palets
+                u += p_val
             elif objectif == OBJECTIF_TRIOMPHE:
                 u += _CENT * self.cfg.total_initial_palets
         return u
@@ -361,10 +424,11 @@ class _Politique:
     comparés dans le même monde voient donc leurs suites rester alignées tant que le plateau le permet.
     """
 
-    __slots__ = ("_garde", "_garde_cle", "famille", "g", "t")
+    __slots__ = ("_garde", "_garde_cle", "convention_entraide", "famille", "g", "t")
 
-    def __init__(self, table: _Table) -> None:
+    def __init__(self, table: _Table, *, convention_entraide: bool = True) -> None:
         self.t: _Table = table
+        self.convention_entraide: bool = bool(convention_entraide)
         self.g: int = 1
         self._garde: frozenset[int] = frozenset()
         self._garde_cle: int = -1
@@ -508,10 +572,15 @@ class _Politique:
                             seaux[M_REVE_DUO].append(a)
                         else:
                             seaux[M_REVE_SOLO].append(a)
+                    elif t.candidat:
+                        if candidat_places_en_jeu(tid) == 2 and not sim.config.is_tile_neutralized(tid) and not ts.in_bag:
+                            seaux[M_GARDIEN].append(a)
+                        else:
+                            seaux[M_RESTE].append(a)
                     else:
                         seaux[M_GARDIEN].append(a)
                 else:
-                    seaux[M_VEILLE].append(a)
+                    seaux[M_RESTE if t.candidat else M_VEILLE].append(a)
             else:
                 seaux[M_RESTE].append(a)
         ouvrir = seaux[M_BATIR_OUVRIR]
@@ -577,6 +646,34 @@ class _Politique:
         options = req.options
         if len(options) == 1 or req.kind == "CONCERTATION_ORDER":
             return options[0]
+        if req.kind == "WAVE1":
+            return self.pose(sim, req.seat, 1, options)
+        if req.kind == "WAVE2":
+            return self.pose(sim, req.seat, 2, options)
+        if req.kind == "WAVE2_CONFIRM":
+            if self.convention_entraide and req.tentative_wave2:
+                connues = dict(req.tentative_wave2)
+                attendues = _convention(sim, self.t, connues, frozenset(req.wave2_locked_seats))
+                voulue = attendues.get(req.seat)
+                if voulue is not None and voulue in options:
+                    return voulue
+            return self.pose(sim, req.seat, 2, options)
+        if req.kind == "WAVE2_LOCK":
+            if not self.convention_entraide:
+                return True
+            seaux = self.classer(sim, req.seat, options)
+            for f in _FAMILLES_REVISABLES:
+                if req.own_wave2_chosen in seaux[f]:
+                    return False
+            return True
+        if req.kind == "OISEAUX_DIE":
+            return self.de(sim, req.seat)
+        if req.kind == "ASSAUT_CHOICE":
+            return self._tenir(sim, req)
+        if req.context == "CAND_DERNIERE_ACCALMIE":
+            return self._derniere_accalmie(sim, options)
+        if req.context == "CAND_PLACEMENT_NID":
+            return self._placement_nid(sim, options)
         u = self.alea(
             sim.tour,
             self.t.rang[req.seat],
@@ -585,6 +682,72 @@ class _Politique:
         if req.kind == "CONCERTATION_ACCALMIE":
             return self._accalmie(sim, options, u)
         return self._pouvoir(sim, options, u)
+
+    def _tenir(self, sim: GameState, req: DecisionRequest) -> Any:
+        """Politique rapide non récursive pour répondre à la question binaire Tenir / Laisser percer."""
+        if ("TENIR",) not in req.options:
+            return req.options[0]
+        if ("LAISSER_PERCER",) not in req.options:
+            return ("TENIR",)
+        seat = req.seat
+        ray = sim.rayons[seat]
+        p_rang = 0
+        for part in req.context.split(":"):
+            if part.startswith("p") and part[1:].isdigit():
+                p_rang = int(part[1:])
+                break
+        if all(sim.col_sombre):
+            return ("TENIR",)
+        if p_rang == 5 or sim.patron_ray == seat:
+            return ("TENIR",)
+        if 1 <= p_rang <= 5:
+            p = ray.parcelles[p_rang - 1]
+            # Si l'attaque vient d'une Abatteuse (plusieurs arbres debout) ou menace de raser le secteur
+            if ":ABATTEUSE:" in req.context and p.arbres_debout >= 2:
+                return ("TENIR",)
+            tot_a = ray.total_arbres()
+            if tot_a > 0 and tot_a <= p.arbres_debout:
+                return ("TENIR",)
+            if p.arbres_debout + p.souches <= 2 and p.nid_id is not None:
+                return ("TENIR",)
+        ct = sim.central_track
+        if ct is not None and ct.famille == "EVEIL" and ct.remaining <= 2:
+            return ("TENIR",)
+        return ("LAISSER_PERCER",)
+
+    def _derniere_accalmie(self, sim: GameState, options: tuple[Action, ...]) -> Action:
+        """Enracine systématiquement en privilégiant la Repousse puis le pion source le moins disputé."""
+        enr = [a for a in options if a[0] == "ENRACINER"]
+        if not enr:
+            return options[0]
+        # Compte combien d'autres tuiles distinctes convoitent exactement la même source
+        src_tiles: dict[tuple[Any, ...], set[str]] = {}
+        for a in enr:
+            sk = (str(a[2]), int(a[3]), int(a[4]))
+            src_tiles.setdefault(sk, set()).add(str(a[1]))
+        sym = self.t.symboles
+        return max(
+            enr,
+            key=lambda a: (
+                sym.get(str(a[1]), 1),
+                -len(src_tiles[(str(a[2]), int(a[3]), int(a[4]))]),
+                -int(a[1][1:]) if str(a[1])[1:].isdigit() else 0,
+            ),
+        )
+
+    def _placement_nid(self, sim: GameState, options: tuple[Action, ...]) -> Action:
+        """Choisit la parcelle boisée la plus solide et la plus profonde pour poser un Nid."""
+        if not options:
+            return ("PASSER",)
+        peuples = sim.config.peuples
+        return max(
+            options,
+            key=lambda o: (
+                sim.rayons[int(o[1])].parcelles[int(o[2]) - 1].arbres_debout,
+                int(o[2]),
+                -UNIVERSAL_RANK[peuples[int(o[1])]],
+            ),
+        )
 
     def _accalmie(self, sim: GameState, options: tuple[Action, ...], u: int) -> Action:
         enraciner: list[Action] = []
@@ -766,7 +929,7 @@ def _vague2(
                 if pol.famille in _FAMILLES_LIBRES:
                     libres.append(s)
             poses[s] = a
-    if convenir:
+    if convenir and pol.convention_entraide:
         _apparier(sim, poses, libres, frozenset(imposees))
     so = table.oiseaux
     if so is not None:
@@ -787,8 +950,24 @@ def _fin_de_tour(sim: GameState, pol: _Politique) -> None:
         req = advance_until_decision(sim, stop_after_turn=True)
 
 
+def _derouler_candidat(sim: GameState, avenir: GameScenario, pol: _Politique) -> GameResult:
+    """Pilote une simulation `v1_0_candidat` jusqu'au Décompte officiel via le curseur commun."""
+    req = advance_until_decision(sim, avenir)
+    while req is not None:
+        apply_decision(sim, pol.choix_req(sim, req), avenir, actor_seat=req.seat, request_id=req.request_id)
+        req = advance_until_decision(sim, avenir)
+    assert sim.result is not None
+    return sim.result
+
+
 def _tours_suivants(sim: GameState, avenir: GameScenario, pol: _Politique) -> GameResult:
     """Joue les tours restants jusqu'à la fin officielle de la partie."""
+    if pol.t.candidat:
+        if sim.result is not None:
+            return sim.result
+        if sim.turn_cursor is None:
+            init_turn_cursor(sim, "TURN_START")
+        return _derouler_candidat(sim, avenir, pol)
     exotique = pol.t.exotique
     while sim.result is None:
         if exotique:
@@ -1046,11 +1225,15 @@ class RolloutAgent:
         budget: int = 1,
         objective: object = None,
         target_ratio: float = 0.65,
+        convention_entraide: bool = True,
+        prime_equilibre_pct: int = PRIME_EQUILIBRE_PCT,
     ) -> None:
         self.bot_seed: int = int(bot_seed)
         self.budget: int = max(0, int(budget))
         self.objectif: str = _nom_objectif(objective)
         self.target_ratio: float = float(target_ratio)
+        self.convention_entraide: bool = bool(convention_entraide)
+        self.prime_equilibre_pct: int = int(prime_equilibre_pct)
         racine = BotRng(self.bot_seed)
         # Un flux indépendant par Peuple : la table peut tourner ou se retourner sans rien changer
         self._graines: dict[str, int] = {p: racine.randbelow(p, 1 << 62) for p in UNIVERSAL_ORDER}
@@ -1065,8 +1248,10 @@ class RolloutAgent:
     def _politique(self, table: _Table) -> _Politique:
         pol = self._politiques.get(id(table))
         if pol is None:
-            pol = _Politique(table)
+            pol = _Politique(table, convention_entraide=self.convention_entraide)
             self._politiques[id(table)] = pol
+        else:
+            pol.convention_entraide = self.convention_entraide
         return pol
 
     def _hasard(self, obs: PlayerObservation, phase: int) -> _Hasard:
@@ -1087,8 +1272,11 @@ class RolloutAgent:
     def _valeur(self, table: _Table, sim: GameState, avenir: GameScenario, pol: _Politique) -> int:
         """Finit le tour en cours, joue les suivants, et rend l'utilité du score final."""
         self.parties_deroulees += 1
+        if table.candidat:
+            res = sim.result if sim.result is not None else _derouler_candidat(sim, avenir, pol)
+            return table.utilite(res, self.objectif, self.target_ratio, self.prime_equilibre_pct)
         _fin_de_tour(sim, pol)
-        return table.utilite(_tours_suivants(sim, avenir, pol), self.objectif, self.target_ratio)
+        return table.utilite(_tours_suivants(sim, avenir, pol), self.objectif, self.target_ratio, self.prime_equilibre_pct)
 
     def _departager(
         self,
@@ -1231,12 +1419,16 @@ class RolloutAgent:
         vue = base
         if confirmation:
             connues = dict(obs.tentative_wave2)
-            attendues = _convention(base, table, connues, frozenset(obs.wave2_locked_seats))
-            provisoires = {s: a for s, a in attendues.items() if s != moi}
+            if self.convention_entraide:
+                attendues = _convention(base, table, connues, frozenset(obs.wave2_locked_seats))
+                provisoires = {s: a for s, a in attendues.items() if s != moi}
+            else:
+                attendues = dict(connues)
+                provisoires = {s: a for s, a in connues.items() if s != moi}
             la_mienne = connues.get(moi)
             if la_mienne is not None and la_mienne in legal_actions:
                 defaut = la_mienne
-                if _est_ouverture(base, la_mienne):
+                if self.convention_entraide and _est_ouverture(base, la_mienne):
                     # J'ai ouvert une tuile : j'y reste si la convention m'y donne une place
                     rivaux = sorted(
                         [s for s, a in provisoires.items() if a[0] == "TUILE" and a[1] == la_mienne[1]] + [moi],
@@ -1246,7 +1438,7 @@ class RolloutAgent:
                         return la_mienne
                     defaut = None
             voulue = attendues.get(moi)
-            if voulue is not None and voulue != la_mienne and voulue in legal_actions:
+            if self.convention_entraide and voulue is not None and voulue != la_mienne and voulue in legal_actions:
                 defaut = voulue  # la convention m'envoie compléter une tuile ouverte
             vue = base.clone_fast()
             resolve_wave_simultaneous(vue, provisoires, wave=2)
@@ -1269,6 +1461,46 @@ class RolloutAgent:
             sim = base.clone_fast()
             _cacher(sim, table, caches)
             pol.semer(graine)
+            if table.candidat:
+                cand_i = candidats[i]
+                self.parties_deroulees += 1
+                if confirmation:
+                    connues_c = dict(obs.tentative_wave2)
+                    locked_set = frozenset(obs.wave2_locked_seats)
+                    w2_act = tuple(sorted(connues_c))
+                    refl = tuple(s for s in w2_act if s not in locked_set)
+                    sim.turn_cursor = TurnCursor(
+                        stage="CAND_STEP2_CONFIRM",
+                        w2_active_seats=w2_act,
+                        w2_subs=tuple(sorted(connues_c.items())),
+                        w2_locked=tuple((s, s in locked_set) for s in w2_act),
+                        w2_legal=tuple(
+                            (s, legal_actions if s == moi else list_legal_wave_actions(sim, s, wave=2))
+                            for s in refl
+                        ),
+                        w2_final_subs=tuple(sorted(connues_c.items())),
+                        refl_seats=refl,
+                        refl_idx=0,
+                    )
+                    target_kind = "WAVE2_CONFIRM"
+                elif wave == 1:
+                    sim.turn_cursor = TurnCursor(stage="CAND_STEP2_INIT")
+                    target_kind = "WAVE1"
+                else:
+                    sim.turn_cursor = TurnCursor(stage="CAND_STEP2_V2_INIT")
+                    target_kind = "WAVE2"
+                injected = False
+                req_c = advance_until_decision(sim, avenir)
+                while req_c is not None:
+                    if not injected and req_c.seat == moi and req_c.kind == target_kind and cand_i in req_c.options:
+                        ch_c: Any = cand_i
+                        injected = True
+                    else:
+                        ch_c = pol.choix_req(sim, req_c)
+                    apply_decision(sim, ch_c, avenir, actor_seat=req_c.seat, request_id=req_c.request_id)
+                    req_c = advance_until_decision(sim, avenir)
+                assert sim.result is not None
+                return table.utilite(sim.result, self.objectif, self.target_ratio, self.prime_equilibre_pct)
             if table.exotique:
                 ad = _Adaptateur(
                     sim,
@@ -1298,6 +1530,8 @@ class RolloutAgent:
         legal_actions: tuple[Action, ...],
     ) -> bool:
         """Choix définitif, sauf pour une pose sans engagement ou une tuile ouverte seul : En réflexion."""
+        if not self.convention_entraide:
+            return True
         table = _table(obs.config)
         base = _etat_de_base(obs, table)
         pol = self._politique(table)
@@ -1339,6 +1573,33 @@ class RolloutAgent:
             sim = base.clone_fast()
             _cacher(sim, table, caches)
             pol.semer(graine)
+            if table.candidat:
+                die_idx = ordre[i]
+                self.parties_deroulees += 1
+                sd_o = sim.seat_draws[moi]
+                if len(sd_o.dice) == 2:
+                    sd_o.kept_die = sd_o.dice[die_idx]
+                    sd_o.discarded_die = sd_o.dice[1 - die_idx]
+                if provisoires:
+                    locked_set = frozenset(obs.wave2_locked_seats)
+                    w2_act = tuple(sorted(provisoires))
+                    refl = tuple(s for s in w2_act if s not in locked_set)
+                    sim.turn_cursor = TurnCursor(
+                        stage="CAND_STEP2_CONFIRM" if refl else "CAND_STEP2_FINISH",
+                        w2_active_seats=w2_act,
+                        w2_subs=tuple(sorted(provisoires.items())),
+                        w2_locked=tuple((s, s in locked_set) for s in w2_act),
+                        w2_legal=tuple((s, list_legal_wave_actions(sim, s, wave=2)) for s in refl),
+                        w2_final_subs=tuple(sorted(provisoires.items())),
+                        refl_seats=refl,
+                        refl_idx=0,
+                    )
+                elif avant_pose:
+                    sim.turn_cursor = TurnCursor(stage="CAND_STEP2_INIT")
+                else:
+                    sim.turn_cursor = TurnCursor(stage="CAND_STEP2_V2_INIT")
+                res_c = _derouler_candidat(sim, avenir, pol)
+                return table.utilite(res_c, self.objectif, self.target_ratio, self.prime_equilibre_pct)
             if table.exotique:
                 ad = _Adaptateur(sim, pol, {}, provisoires, ordre[i])
                 if avant_pose:
@@ -1438,6 +1699,8 @@ def make_famille3_agent(
     bot_seed: int = 0,
     objective: object = None,
     target_ratio: float = 0.65,
+    convention_entraide: bool = True,
+    prime_equilibre_pct: int = PRIME_EQUILIBRE_PCT,
 ) -> Agent:
     """Instancie un profil de la 3e famille par son nom canonique."""
     if kind not in FAMILLE3_BUDGETS:
@@ -1447,6 +1710,8 @@ def make_famille3_agent(
         budget=FAMILLE3_BUDGETS[kind],
         objective=objective,
         target_ratio=target_ratio,
+        convention_entraide=convention_entraide,
+        prime_equilibre_pct=prime_equilibre_pct,
     )
 
 

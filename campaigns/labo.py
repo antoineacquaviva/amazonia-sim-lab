@@ -60,6 +60,8 @@ CONFIG_KEYS: tuple[str, ...] = (
     "start_bulldozer_override",
     "start_abatteuse_override",
     "neutralized_tiles",
+    "hidden_neutralized_tiles",
+    "neutralize_nid_ponte",
     "no_defenders_mode",
     "open_paravents_bound",
     "wave2_confirm_pass",
@@ -208,7 +210,7 @@ def _coerce(key: str, value: Any, raw: str) -> Any:
     """Vérifie le type d'une valeur de variante ; lève ValueError plutôt que de deviner."""
     default = _DEFAULTS[key]
     bad = ValueError(f"Valeur invalide pour {key} : {raw!r} (défaut : {json.dumps(_jsonable(default))})")
-    if key == "neutralized_tiles":
+    if key in ("neutralized_tiles", "hidden_neutralized_tiles"):
         tiles = (value,) if isinstance(value, str) else value
         if not isinstance(tiles, (list, tuple)) or not all(isinstance(t, str) for t in tiles):
             raise bad
@@ -313,6 +315,7 @@ def parse_overrides(items: Sequence[str]) -> ConfigItems:
             if key not in (
                 "difficulty",
                 "neutralized_tiles",
+                "hidden_neutralized_tiles",
                 "parade_couche",
                 "profil_piste",
                 "ruleset_profile",
@@ -425,6 +428,7 @@ def _play(task: _Task) -> _Outcome:
     circle = _CIRCLES_BY_ID[cid]
     kw: dict[str, Any] = dict(config_items)
     neut = frozenset(kw.pop("neutralized_tiles", ()))
+    h_neut = frozenset(kw.pop("hidden_neutralized_tiles", ()))
     diff = str(kw.pop("difficulty", difficulty))  # seulement si les deux bras la fixent
     if kind == "B0_FORET_SANS_DEFENSE":
         kw.setdefault("no_defenders_mode", True)
@@ -434,6 +438,7 @@ def _play(task: _Task) -> _Outcome:
         peuples=circle.peuples,
         difficulty=diff,
         neutralized_tiles=neut,
+        hidden_neutralized_tiles=h_neut,
         continue_after_triomphe=True,
         **kw,
     )

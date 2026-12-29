@@ -108,6 +108,8 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "ruleset_profile": "profil de règles v1_0_rc ou v1_0_candidat",
     "central_card_override": "carte centrale Fin alternative forcée (AUTO, NONE ou identifiant #01..#29)",
     "central_track_overrides": "longueurs de pistes centrales surchargées par carte et taille de table 3J..6J",
+    "hidden_neutralized_tiles": "tuile neutralisée à l'insu des bots (bras muette_a_l_insu sonde 3 bras)",
+    "neutralize_nid_ponte": "couper la ponte de base d'un Nid neutralisé (true=texte_entier_coupe, false=ponte_seule_conservee)",
 }
 
 

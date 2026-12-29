@@ -147,9 +147,40 @@ def _run_effect_step(
 ) -> DecisionRequest | None:
     """Exécute le gestionnaire courant de `cur.cand_effect_queue` sans jamais sauter de carte."""
     tid = cur.cand_effect_queue[cur.cand_effect_idx]
-    if state.config.is_tile_neutralized(tid) and not cur.cand_effect_sub:
+    cfg = state.config
+    if not cur.cand_effect_sub and cfg.is_tile_power_disabled(tid, etiquette=etiquette):
         cur.cand_effect_idx += 1
         return None
+    if (
+        not cur.cand_effect_sub
+        and etiquette == ETIQ_CLOTURE
+        and not cfg.neutralize_nid_ponte
+        and (tid in cfg.neutralized_tiles or tid in cfg.hidden_neutralized_tiles)
+    ):
+        td = CATALOG_30_TILES.get(tid)
+        if td is not None and td.famille == FAMILLE_NID:
+            ts = state.tiles.get(tid)
+            if (
+                ts is not None
+                and ts.status == STATUS_ACTIF
+                and ts.nid_pos is not None
+                and state.reserve_insectes >= 1
+            ):
+                nr, np = ts.nid_pos
+                parcel = state.rayons[nr].parcel(np)
+                if parcel.est_boisee:
+                    parcel.insectes += 1
+                    state.reserve_insectes -= 1
+                    _j_op(
+                        state,
+                        "P3_CARTE",
+                        tid,
+                        "rangement_arbitre",
+                        "PONTE_NID_BASE",
+                        detail=f"ray={nr},parcelle={np}",
+                    )
+            cur.cand_effect_idx += 1
+            return None
     prev_idx = cur.cand_effect_idx
     req = _EFFECT_REGISTRY[etiquette][tid](state, tid)
     if req is None:
@@ -578,7 +609,9 @@ def candidat_run_ecoute(
     # Vérification #30 (Le Tisseur de Lucioles) si actif au début du tour
     ts30 = state.tiles.get("#30")
     state.tisseur_actif_debut_tour = bool(
-        ts30 is not None and ts30.status == STATUS_ACTIF
+        ts30 is not None
+        and ts30.status == STATUS_ACTIF
+        and not cfg.is_tile_power_disabled("#30", etiquette=ETIQ_ECOUTE)
     )
 
     prio = scenario.bag_priorities[tour]
@@ -777,7 +810,10 @@ def _step3_reve_col(
 
     # (a) Oubli si 2 vrais Défenseurs sur cases 1..5 (jamais en case 6) ;
     # #29 L'Aïeule d'Écorce : le Tambour compte comme un vrai Défenseur.
-    oubli_power = len(ts.occupants) + (1 if (reve_tid == "#29" and ts.tambour) else 0)
+    aieule_active = reve_tid == "#29" and not cfg.is_tile_power_disabled(
+        "#29", etiquette=ETIQ_ASSAUT
+    )
+    oubli_power = len(ts.occupants) + (1 if (aieule_active and ts.tambour) else 0)
     if oubli_power == 2 and 1 <= col <= 5:
         machines_here: list[tuple[int, str]] = []
         for ms in cfg.universal_seats:
@@ -819,7 +855,7 @@ def _step3_reve_col(
             _central_record_oubli(state, mtype=mt, was_alone_on_col=was_alone)
 
     # (b) Glissement vers la gauche d'1 case sans Rêve par place occupée (ou 1 seule pour #29)
-    n_steps = 1 if reve_tid == "#29" else (len(ts.occupants) + (1 if ts.tambour else 0))
+    n_steps = 1 if aieule_active else (len(ts.occupants) + (1 if ts.tambour else 0))
     occupied_cols = {
         other.reve_col
         for oid, other in state.tiles.items()
@@ -1090,6 +1126,7 @@ def _step3_process_machine_until_pause(
         state.caiman_pos == (ms, p.rang)
         and "#01" in state.tiles
         and state.tiles["#01"].status == STATUS_ACTIF
+        and not cfg.is_tile_power_disabled("#01", etiquette=ETIQ_ASSAUT)
     )
     bonus = state.candidat_parcel_bonus.get((ms, p.rang), 0) + (1 if caiman_here else 0)
     ev = compute_combat_values(
@@ -1164,6 +1201,7 @@ def _step3_process_machine_until_pause(
             ts16 is not None
             and ts16.status == STATUS_ACTIF
             and ts16.nid_pos == (ms, p.rang)
+            and not cfg.is_tile_power_disabled("#16", etiquette=ETIQ_ASSAUT)
         )
         if keep_all_16 and p.insectes >= 1:
             _j_op(
@@ -1207,6 +1245,7 @@ def _step3_process_machine_until_pause(
             state.candidat_matamata_pos == (ms, p.rang)
             and "#10" in state.tiles
             and state.tiles["#10"].status == STATUS_ACTIF
+            and not cfg.is_tile_power_disabled("#10", etiquette=ETIQ_ASSAUT)
         )
         if matamata_here:
             # #10 La Matamata : 0 dégât, pas une Parade, Patron conservé, retourne À construire

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Sequence
+from dataclasses import replace as dataclass_replace
 from typing import Any
 
 from bots.beliefs import _build_fast_world_state, deduce_unseen_pieces
@@ -15,6 +17,7 @@ from bots.valuation import (
     effective_combat_seuil,
     effective_parcel_defense,
     evaluate_state,
+    evaluate_state_candidat,
     facteur_infiltration_machines_debout,
     frontier_aura_pressure_score,
     pawns_needed_for_parade,
@@ -33,16 +36,20 @@ from engine.assises import (
     UNIVERSAL_RANK,
 )
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
+from engine.catalog_candidat import candidat_places_en_jeu
 from engine.core import (
     Action,
+    advance_until_decision,
     apply_accalmie_action,
     apply_concertation_choice,
+    apply_decision,
     reconstruct_open_state,
     run_step4a_engagement,
     run_step4b_assaut,
 )
 from engine.regles import (
     check_triomphe_outcome,
+    compute_combat_values,
     max_col_oubli_reve,
     tile_auto_roots_clairiere_on_eclosion,
     tile_coeur_defense_bonus,
@@ -59,7 +66,9 @@ from engine.state import (
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
+    DecisionRequest,
     GameConfig,
+    GameState,
     PlayerObservation,
     RayonObs,
     TileObs,
@@ -1313,13 +1322,232 @@ _PROBE_AGENT = _FastGreedyConcertation()
 # --- Bots aléatoires de référence ---
 
 
+def _semantic_rand_u64(seed: int, obs: PlayerObservation, tag: str) -> int:
+    """Aléa déterministe indexé par (seed, tour, peuple, étape, vague, tag) — invariant par siège."""
+    payload = f"{seed}:{obs.tour}:{obs.observer_peuple}:{obs.etape}:{obs.wave}:{tag}".encode()
+    raw = int.from_bytes(hashlib.sha256(payload).digest()[:8], "big", signed=False)
+    z = (raw + 0x9E3779B97F4A7C15) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & 0xFFFFFFFFFFFFFFFF
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & 0xFFFFFFFFFFFFFFFF
+    return (z ^ (z >> 31)) & 0xFFFFFFFFFFFFFFFF
+
+
+def _semantic_rand_01(seed: int, obs: PlayerObservation, tag: str) -> float:
+    return float(_semantic_rand_u64(seed, obs, tag) >> 11) / float(1 << 53)
+
+
+def _strip_hidden_ablation(obs: PlayerObservation) -> PlayerObservation:
+    """Retire `hidden_neutralized_tiles` de la vue de planification des bots (`muette_a_l_insu`)."""
+    if not obs.config.hidden_neutralized_tiles:
+        return obs
+    return dataclass_replace(
+        obs,
+        config=dataclass_replace(obs.config, hidden_neutralized_tiles=frozenset()),
+    )
+
+
+def candidat_tenir_fast_policy(state: GameState, req: DecisionRequest) -> Action:
+    """Politique légère non-branchante pour `Tenir coûte que coûte` dans les déroulés internes."""
+    if ("TENIR",) not in req.options:
+        return req.options[0]
+    if ("LAISSER_PERCER",) not in req.options:
+        return ("TENIR",)
+    if all(state.col_sombre):
+        return ("TENIR",)
+    seat = req.seat
+    if state.patron_ray == seat:
+        return ("TENIR",)
+    p_rang = 0
+    for part in req.context.split(":"):
+        if part.startswith("p") and part[1:].isdigit():
+            p_rang = int(part[1:])
+            break
+    if p_rang == 5:
+        return ("TENIR",)
+    if 1 <= p_rang <= 5:
+        ray = state.rayons[seat]
+        p = ray.parcelles[p_rang - 1]
+        if ":ABATTEUSE:" in req.context and p.arbres_debout >= 2:
+            return ("TENIR",)
+        tot_a = ray.total_arbres()
+        if tot_a > 0 and tot_a <= p.arbres_debout:
+            return ("TENIR",)
+        if p.arbres_debout + p.souches <= 2 and p.nid_id is not None:
+            return ("TENIR",)
+    ct = state.central_track
+    if ct is not None and ct.famille == "EVEIL" and ct.remaining <= 2:
+        return ("TENIR",)
+    return ("LAISSER_PERCER",)
+
+
+def _derniere_accalmie_dispute_counts(options: Sequence[Action]) -> dict[tuple[Any, ...], int]:
+    src_tiles: dict[tuple[Any, ...], set[str]] = {}
+    for a in options:
+        if a and a[0] == "ENRACINER":
+            sk = (str(a[2]), int(a[3]), int(a[4]))
+            src_tiles.setdefault(sk, set()).add(str(a[1]))
+    return {sk: len(tids) for sk, tids in src_tiles.items()}
+
+
+def candidat_derniere_accalmie_choice(
+    state: GameState, options: tuple[Action, ...]
+) -> Action:
+    """Enracine systématiquement en privilégiant la Repousse puis le pion source le moins disputé."""
+    enr = [a for a in options if a[0] == "ENRACINER"]
+    if not enr:
+        return options[0]
+    sym_g, sym_r, sym_n = state.config.repousse_symbols
+    disputes = _derniere_accalmie_dispute_counts(enr)
+    return max(
+        enr,
+        key=lambda a: (
+            (
+                sym_n
+                if CATALOG_30_TILES[str(a[1])].famille == FAMILLE_NID
+                else (
+                    sym_r
+                    if CATALOG_30_TILES[str(a[1])].famille == FAMILLE_REVE
+                    else sym_g
+                )
+            ),
+            -disputes[(str(a[2]), int(a[3]), int(a[4]))],
+            -CATALOG_30_TILES[str(a[1])].num,
+        ),
+    )
+
+
+def candidat_fast_default_choice(state: GameState, req: DecisionRequest) -> Any:
+    """Réponse rapide générique et déterministe à une `DecisionRequest` dans un clone candidat."""
+    options = req.options
+    if len(options) == 1:
+        return options[0]
+    if req.kind == "CONCERTATION_ORDER":
+        return req.order_items
+    if req.kind == "ASSAUT_CHOICE":
+        return candidat_tenir_fast_policy(state, req)
+    if req.context == "CAND_DERNIERE_ACCALMIE":
+        return candidat_derniere_accalmie_choice(state, options)
+    if req.context == "CAND_PLACEMENT_NID":
+        peuples = state.config.peuples
+        return max(
+            options,
+            key=lambda o: (
+                state.rayons[int(o[1])].parcelles[int(o[2]) - 1].arbres_debout,
+                int(o[2]),
+                -UNIVERSAL_RANK[peuples[int(o[1])]],
+            ),
+        )
+    if req.kind == "CONCERTATION_ACCALMIE":
+        enr = [a for a in options if a[0] == "ENRACINER"]
+        if enr and all(state.col_sombre):
+            return candidat_derniere_accalmie_choice(state, tuple(enr))
+        return ("PASSER",) if ("PASSER",) in options else options[0]
+    actifs = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
+    if not actifs:
+        return options[0]
+    return min(actifs, key=lambda o: _canonical_choice_key(state.config.peuples, o))
+
+
+def candidat_fast_finish_turn(state: GameState, *, max_steps: int = 48) -> None:
+    """Termine le tour courant (ou atteint le Décompte) sur un clone rapide `v1_0_candidat`."""
+    for _ in range(max_steps):
+        if state.result is not None:
+            return
+        req = advance_until_decision(state, stop_after_turn=True)
+        if req is None:
+            return
+        ch = candidat_fast_default_choice(state, req)
+        apply_decision(state, ch, actor_seat=req.seat, request_id=req.request_id)
+
+
+def evaluate_candidat_open_options(
+    obs: PlayerObservation,
+    options: tuple[Any, ...],
+    *,
+    objective: ObjectiveMode,
+    weights: ValueWeights,
+    target_ratio: float,
+    max_options: int = 24,
+) -> list[tuple[Any, float]] | None:
+    """Évalue génériquement toutes les options légales via `clone_fast()` + `TurnCursor`.
+
+    Zéro code spécifique par carte : toute carte réelle ou carte fantôme ajoutée dynamiquement
+    au catalogue/registre est jouée automatiquement par cette fonction.
+    """
+    clean_obs = _strip_hidden_ablation(obs)
+    probe = reconstruct_open_state(clean_obs)
+    req = advance_until_decision(probe, stop_after_turn=True)
+    if req is None or req.seat != obs.observer_seat or req.options != options:
+        return None
+    pool = list(options)
+    if len(pool) > max_options:
+        peuples = obs.config.peuples
+        if req.context == "CAND_DERNIERE_ACCALMIE":
+            # Préserver prioritairement les Enracinements de plus forte Repousse et pions les moins disputés
+            disputes = _derniere_accalmie_dispute_counts(pool)
+            sym_g, sym_r, sym_n = obs.config.repousse_symbols
+            enr = [a for a in pool if a[0] == "ENRACINER"]
+            enr.sort(
+                key=lambda a: (
+                    -(
+                        sym_n
+                        if CATALOG_30_TILES[str(a[1])].famille == FAMILLE_NID
+                        else (
+                            sym_r
+                            if CATALOG_30_TILES[str(a[1])].famille == FAMILLE_REVE
+                            else sym_g
+                        )
+                    ),
+                    disputes[(str(a[2]), int(a[3]), int(a[4]))],
+                    _canonical_choice_key(peuples, a),
+                )
+            )
+            keep = enr[: max_options - 1]
+            if ("PASSER",) in pool and ("PASSER",) not in keep:
+                keep.append(("PASSER",))
+            pool = keep
+        else:
+            keep = [o for o in pool if o[0] in ("PASSER", "ARRETER")][:1]
+            rest = sorted(
+                (o for o in pool if o not in keep),
+                key=lambda o: _canonical_choice_key(peuples, o),
+            )
+            step = max(1, len(rest) // max(1, max_options - len(keep)))
+            pool = keep + rest[::step][: max_options - len(keep)]
+
+    disputes_all = (
+        _derniere_accalmie_dispute_counts(options)
+        if req.context == "CAND_DERNIERE_ACCALMIE"
+        else {}
+    )
+    scored: list[tuple[Any, float]] = []
+    for opt in pool:
+        sim = probe.clone_fast()
+        apply_decision(sim, opt, actor_seat=req.seat, request_id=req.request_id)
+        candidat_fast_finish_turn(sim)
+        val = evaluate_state_candidat(sim, objective, weights, target_ratio)
+        if req.context == "CAND_DERNIERE_ACCALMIE" and opt[0] == "ENRACINER":
+            sk = (str(opt[2]), int(opt[3]), int(opt[4]))
+            # Bris d'égalité en faveur du pion source le moins disputé
+            val -= 0.01 * float(disputes_all.get(sk, 1))
+        scored.append((opt, val))
+    return scored
+
+
 class UniformRandomAgent:
     """Bot aléatoire légal uniforme (flux BotRng indépendant par Peuple)."""
 
     def __init__(self, bot_seed: int = 0) -> None:
+        self.bot_seed = int(bot_seed)
         self.rng = BotRng(bot_seed)
 
     def _pick(self, obs: PlayerObservation, seq: Sequence[Action]) -> Action:
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT and len(seq) > 1:
+            ordered = sorted(seq, key=lambda act: _action_tie_key(obs, act))
+            idx = _semantic_rand_u64(
+                self.bot_seed, obs, f"pick:{len(ordered)}:{obs.etape}"
+            ) % len(ordered)
+            return ordered[idx]
         return self.rng.choice(obs.observer_peuple, seq)
 
     def choose_wave_action(
@@ -1339,6 +1567,8 @@ class UniformRandomAgent:
         dice: tuple[int, int],
     ) -> int:
         _ = (piece, dice)
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            return int(_semantic_rand_u64(self.bot_seed, obs, "die") & 1)
         return self.rng.randbelow(obs.observer_peuple, 2)
 
     def choose_order(
@@ -1350,7 +1580,12 @@ class UniformRandomAgent:
         _ = context
         if len(items) <= 1:
             return items
-        if self.rng.randbelow(obs.observer_peuple, 2) == 0:
+        coin = (
+            int(_semantic_rand_u64(self.bot_seed, obs, f"ord:{len(items)}") & 1)
+            if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+            else self.rng.randbelow(obs.observer_peuple, 2)
+        )
+        if coin == 0:
             return items
         return tuple(reversed(items))
 
@@ -1383,6 +1618,16 @@ class FamilyRandomAgent(UniformRandomAgent):
             fam = str(act[0])
             groups.setdefault(fam, []).append(act)
         fam_keys = tuple(sorted(groups.keys()))
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            f_idx = _semantic_rand_u64(
+                self.bot_seed, obs, f"fam:{len(fam_keys)}"
+            ) % len(fam_keys)
+            chosen_fam = fam_keys[f_idx]
+            bucket = sorted(groups[chosen_fam], key=lambda act: _action_tie_key(obs, act))
+            b_idx = _semantic_rand_u64(
+                self.bot_seed, obs, f"fam_item:{chosen_fam}:{len(bucket)}"
+            ) % len(bucket)
+            return bucket[b_idx]
         chosen_fam = self.rng.choice(obs.observer_peuple, fam_keys)
         return self.rng.choice(obs.observer_peuple, groups[chosen_fam])
 
@@ -1444,12 +1689,15 @@ class HeuristicParameterizedAgent:
         jardinier_bonus: float = 0.0,
         clairiere_bonus: float = 0.0,
         tile_calibration: float = 0.0,
+        tile_pose_bonus: float | None = None,
         pairing_convention: bool = True,
+        convention_entraide: bool | None = None,
         sonde_coeur_atele: bool = False,
         sonde_gardiens_v1: bool = False,
         sonde_clairiere_audace: bool = False,
         _skip_hidden_map: bool = False,
     ) -> None:
+        self.bot_seed = int(bot_seed)
         self.rng = BotRng(bot_seed)
         self.horizon = max(0, min(7, int(horizon)))
         self.partner_reasoning = max(0, min(2, int(partner_reasoning)))
@@ -1471,7 +1719,14 @@ class HeuristicParameterizedAgent:
         self.jardinier_bonus = float(jardinier_bonus)
         self.clairiere_bonus = float(clairiere_bonus)
         self.tile_calibration = float(tile_calibration)
-        self.pairing_convention = bool(pairing_convention)
+        self.tile_pose_bonus: float | None = (
+            None if tile_pose_bonus is None else float(tile_pose_bonus)
+        )
+        self.pairing_convention = (
+            bool(pairing_convention)
+            if convention_entraide is None
+            else bool(convention_entraide)
+        )
         self.sonde_coeur_atele = bool(sonde_coeur_atele)
         self.sonde_gardiens_v1 = bool(sonde_gardiens_v1)
         self.sonde_clairiere_audace = bool(sonde_clairiere_audace)
@@ -1502,7 +1757,10 @@ class HeuristicParameterizedAgent:
         tot = sum(exps)
         if tot <= 0.0:
             return ordered[0][0]
-        u = self.rng.random(obs.observer_peuple) * tot
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            u = _semantic_rand_01(self.bot_seed, obs, f"sel:{len(ordered)}") * tot
+        else:
+            u = self.rng.random(obs.observer_peuple) * tot
         acc = 0.0
         for (act, _), e in zip(ordered, exps, strict=True):
             acc += e
@@ -2732,6 +2990,239 @@ class HeuristicParameterizedAgent:
 
         return (_die_cost(dice[0]), _die_cost(dice[1]))
 
+    def _defense_candidat(
+        self, obs: PlayerObservation, rs: int, rang: int, *, extra_pawns: int = 0, with_duel: bool = False
+    ) -> int:
+        p = obs.rayons[rs].parcelles[rang - 1]
+        bonus_map = dict(obs.candidat_parcel_bonus) if obs.candidat_parcel_bonus else {}
+        bonus = bonus_map.get((rs, rang), 0) + (1 if obs.caiman_pos == (rs, rang) else 0)
+        nb = len(p.defenseurs) + extra_pawns
+        return compute_combat_values(
+            p.chiffre_grave,
+            rang,
+            obs.tactic_at(1),
+            nb,
+            p.insectes,
+            bool((p.duel or with_duel) and nb >= 1),
+            bonus_guerriere=bonus,
+        ).defense_totale
+
+    def _visible_threat_candidat(self, obs: PlayerObservation, rs: int) -> dict[int, tuple[int, int, str]]:
+        """Menace visible connue (propre tirage ou tirages publics Tisseur) sur le secteur `rs`."""
+        out: dict[int, tuple[int, int, str]] = {}
+        ray = obs.rayons[rs]
+        if ray.est_rase:
+            return out
+        flags_map = dict(obs.candidat_machine_flags) if obs.candidat_machine_flags else {}
+        for s_d, sd in enumerate(obs.seat_draws):
+            if s_d == obs.observer_seat and self.blind_own_draw:
+                continue
+            piece = obs.own_drawn_piece if s_d == obs.observer_seat else sd.revealed_piece
+            dice = obs.own_dice if s_d == obs.observer_seat else sd.dice
+            if piece is None or piece.kind != PIECE_KIND_MACHINE or not dice:
+                continue
+            if obs.config.seat_of(piece.peuple or "") != rs:
+                continue
+            mt = piece.subtype or ""
+            mach = ray.abatteuse if mt == MACHINE_ABATTEUSE else ray.bulldozer
+            if mach.retiree or mach.anneaux >= 1:
+                continue
+            col = dice[0]
+            if len(dice) == 2 and not obs.paravents_ouverts:
+                costs = self._oiseaux_die_costs_candidat(obs, piece, (dice[0], dice[1]))
+                if costs is not None:
+                    col = dice[0] if costs[0] <= costs[1] else dice[1]
+            tac = obs.tactic_at(col)
+            flags = set(flags_map.get((rs, mt), ()))
+            dest = mach.pos
+            if "PAS_INVERSES" in flags:
+                for _ in range(max(0, tac.avance)):
+                    dest = max(1, dest - 1)
+            elif "SUB_RECUL" in flags:
+                dest = max(1, dest - 1)
+            elif "NO_AVANCE" not in flags:
+                for _ in range(max(0, tac.avance)):
+                    nxt = _advance_obs_pos(ray, dest, 1)
+                    if nxt == dest:
+                        break
+                    dest = nxt
+            p = ray.parcelles[dest - 1]
+            if p.piege or not p.est_boisee:
+                continue
+            force = compute_combat_values(p.chiffre_grave, dest, tac, 0, p.insectes, False).force
+            if dest == 5 or obs.patron_ray == rs:
+                dmg = 2 * p.arbres_debout + p.souches
+            elif mt == MACHINE_ABATTEUSE:
+                dmg = p.arbres_debout if p.arbres_debout else 1
+            else:
+                dmg = p.souches if p.souches else 2
+            prev = out.get(dest)
+            if prev is None or force > prev[0] or (force == prev[0] and dmg > prev[1]):
+                out[dest] = (force, dmg, mt)
+        return out
+
+    def _oiseaux_die_costs_candidat(
+        self, obs: PlayerObservation, piece: BagPiece, dice: tuple[int, int]
+    ) -> tuple[float, float] | None:
+        t_seat = obs.config.seat_of(piece.peuple or "")
+        if t_seat is None:
+            return None
+        ray = obs.rayons[t_seat]
+        if ray.est_rase:
+            return (0.0, 0.0)
+        mt = piece.subtype or ""
+        mach = ray.abatteuse if mt == MACHINE_ABATTEUSE else ray.bulldozer
+        if mach.retiree or mach.anneaux >= 1:
+            return (0.0, 0.0)
+        armed_cols = {
+            t.reve_col
+            for t in obs.tiles
+            if t.status == STATUS_ACTIF
+            and CATALOG_30_TILES[t.tile_id].famille == FAMILLE_REVE
+            and 1 <= t.reve_col <= 5
+            and len(t.occupants) >= 2
+        }
+
+        def _cost(d: int) -> float:
+            if d in armed_cols:
+                return -20.0
+            tac = obs.tactic_at(d)
+            dest = _advance_obs_pos(ray, mach.pos, max(0, tac.avance))
+            p = ray.parcelles[dest - 1]
+            if p.piege or not p.est_boisee:
+                return 0.0
+            force = compute_combat_values(p.chiffre_grave, dest, tac, 0, p.insectes, False).force
+            cur_def = self._defense_candidat(obs, t_seat, dest)
+            if cur_def >= force:
+                return 0.0
+            if dest == 5 or obs.patron_ray == t_seat:
+                dmg = 2.0 * float(p.arbres_debout) + float(p.souches) + 4.0
+            elif mt == MACHINE_ABATTEUSE:
+                dmg = float(max(1, p.arbres_debout))
+            else:
+                dmg = float(max(1, p.souches))
+            return dmg + 0.25 * float(dest)
+
+        return (_cost(dice[0]), _cost(dice[1]))
+
+    def _score_wave_action_candidat(
+        self,
+        obs: PlayerObservation,
+        act: Action,
+        *,
+        wave: int,
+        threats_by_ray: Sequence[dict[int, tuple[int, int, str]]],
+        ally_tent_forest: dict[tuple[int, int], int] | None,
+        ally_tent_tiles: dict[str, list[tuple[int, bool]]] | None,
+        tile_map: dict[str, TileObs],
+        pose_bonus: float,
+    ) -> float:
+        _ = wave
+        if act[0] == "PASSER":
+            return -50.0
+        cfg = obs.config
+        is_last_turn = obs.tour >= 7 or all(obs.col_sombre)
+        rem_f = 0.0 if is_last_turn else max(0.0, (7.0 - float(obs.tour)) / 6.0)
+        if act[0] == "FORET":
+            rs = int(act[1])
+            rg = int(act[2])
+            with_duel = bool(act[3])
+            ray = obs.rayons[rs]
+            p = ray.parcelles[rg - 1]
+            if self.egoiste_only_local and rs != obs.observer_seat:
+                return -20.0
+            if self.sacrifice_weakest_ray and rs == self._weakest_ray_seat(obs):
+                return -15.0
+            ally_def = ally_tent_forest.get((rs, rg), 0) if ally_tent_forest else 0
+            sc = self.forest_bonus
+            t_info = threats_by_ray[rs].get(rg)
+            if t_info is not None:
+                force, dmg, _mt = t_info
+                cur_d = self._defense_candidat(obs, rs, rg, extra_pawns=ally_def)
+                new_d = self._defense_candidat(obs, rs, rg, extra_pawns=ally_def + 1, with_duel=with_duel)
+                if cur_d < force <= new_d:
+                    sc += 10.0 + 1.8 * float(dmg) + (4.5 if rg == 5 else 0.0) + (3.0 if obs.patron_ray == rs else 0.0)
+                    if obs.central_card_id is not None and (obs.central_remaining or 0) <= 3:
+                        sc += 2.0
+                elif cur_d == force - 1 and new_d == force:
+                    sc += 9.0 + 1.5 * float(dmg)
+                elif new_d < force:
+                    gap = force - new_d
+                    if gap == 1 and rs == obs.observer_seat:
+                        sc += 4.5 + 1.2 * float(dmg) + (3.0 if rg == 5 else 0.0)
+                    else:
+                        sc += 2.0 + 0.5 * float(dmg)
+                else:
+                    sc += 0.3
+            else:
+                has_mach_here = any(
+                    not m.retiree and (m.pos == rg or m.pos == rg - 1)
+                    for m in (ray.abatteuse, ray.bulldozer)
+                )
+                if has_mach_here and p.est_boisee:
+                    sc += 3.2 + 0.4 * float(p.arbres_debout) + (2.0 if rg == 5 else 0.0)
+                elif rg == 5 and p.est_boisee:
+                    sc += 1.6 + 0.3 * float(p.arbres_debout)
+                else:
+                    sc += 0.4 + 0.25 * float(p.arbres_debout) + 0.1 * float(rg)
+            if with_duel and t_info is None:
+                sc -= 1.2
+            if rs == obs.observer_seat:
+                sc += 0.35
+            return sc + 0.001 * float(p.arbres_debout)
+
+        if act[0] == "TUILE":
+            tid = str(act[1])
+            with_tamb = bool(act[2])
+            to = tile_map[tid]
+            td = CATALOG_30_TILES[tid]
+            is_neut = to.is_neutralized
+            if self.forbid_build and to.status == STATUS_A_CONSTRUIRE:
+                return -30.0
+            if to.status == STATUS_A_CONSTRUIRE:
+                if is_last_turn:
+                    return -25.0
+                if self.tile_knowledge <= 0.0:
+                    return -5.0
+                base_v = 2.0 + 2.5 * rem_f
+                if td.famille == FAMILLE_NID:
+                    base_v += 2.6 * rem_f if not is_neut else (1.1 * rem_f if not cfg.neutralize_nid_ponte else 0.0)
+                elif td.famille == FAMILLE_GARDIEN:
+                    base_v += 2.2 * rem_f if not is_neut else 0.4
+                else:
+                    base_v += 1.6 * rem_f if not is_neut else 0.4
+                if obs.central_card_id == tid:
+                    base_v += 1.5
+                ally_subs = ally_tent_tiles.get(tid, []) if ally_tent_tiles else []
+                occ = len(to.occupants) + (1 if to.tambour else 0) + (len(ally_subs) if self.pairing_convention else 0)
+                if occ == 1 and self.pairing_convention:
+                    base_v += 4.5 + self.tile_build_bonus
+                elif occ == 1:
+                    base_v += 1.0 + self.tile_build_bonus
+                elif occ == 0 and with_tamb:
+                    base_v += 3.0 + self.tile_build_bonus
+                elif occ >= 2:
+                    return -15.0
+                else:
+                    base_v += self.tile_build_bonus
+                return base_v + pose_bonus
+            if to.status == STATUS_ACTIF:
+                if td.famille == FAMILLE_REVE:
+                    rc = to.reve_col
+                    sc_r = 2.2 + 0.6 * float(max(0, 7 - rc))
+                    occ_r = len(to.occupants)
+                    if 1 <= rc <= 5:
+                        sc_r += 2.5 if occ_r == 1 else 1.0
+                    if with_tamb:
+                        sc_r += 1.2 if occ_r == 0 else -1.5
+                    if obs.central_card_id is not None and (obs.central_remaining or 0) <= 4:
+                        sc_r += 1.2
+                    return sc_r + pose_bonus
+                if td.famille == FAMILLE_GARDIEN and not is_neut and not to.in_bag and candidat_places_en_jeu(tid) == 2:
+                    return (2.8 + 1.8 * rem_f) * self.tile_knowledge + pose_bonus
+            return -20.0
+        return -10.0
+
     def choose_wave2_lock(
         self,
         obs: PlayerObservation,
@@ -2739,6 +3230,43 @@ class HeuristicParameterizedAgent:
         legal_actions: tuple[Action, ...],
     ) -> bool:
         """Choix définitif (True) vs En réflexion (False) lors de la pose initiale de Vague 2."""
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            if not self.pairing_convention or self.partner_reasoning == 0 or len(legal_actions) <= 1:
+                return True
+            if not any(s != obs.observer_seat and h >= 1 for s, h in enumerate(obs.hands)):
+                return True
+            if chosen_action[0] == "PASSER":
+                return True
+            if chosen_action[0] == "TUILE":
+                to_c = obs.tile(str(chosen_action[1]))
+                if to_c.status == STATUS_A_CONSTRUIRE:
+                    if bool(chosen_action[2]):
+                        return True
+                    return (len(to_c.occupants) + (1 if to_c.tambour else 0)) >= 1
+                return True
+            # Pose en forêt sur le candidat : définitive seulement si elle pare une menace critique connue
+            r_c = int(chosen_action[1])
+            rg_c = int(chosen_action[2])
+            if self.blind_own_draw:
+                return False
+            t_map = self._visible_threat_candidat(obs, r_c)
+            t_info = t_map.get(rg_c)
+            if t_info is None:
+                return False
+            force, _dmg, _mt = t_info
+            ray_c = obs.rayons[r_c]
+            is_crit_c = (
+                obs.patron_ray == r_c
+                or rg_c == 5
+                or (
+                    ray_c.total_arbres > 0
+                    and ray_c.total_arbres == ray_c.parcelles[rg_c - 1].arbres_debout
+                )
+            )
+            new_d = self._defense_candidat(
+                obs, r_c, rg_c, extra_pawns=1, with_duel=bool(chosen_action[3])
+            )
+            return bool(is_crit_c and new_d >= force)
         if self.partner_reasoning == 0 or len(legal_actions) <= 1:
             return True
         if not any(
@@ -2836,6 +3364,46 @@ class HeuristicParameterizedAgent:
     ) -> Action:
         if len(legal_actions) == 1:
             return legal_actions[0]
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            tile_map = {t.tile_id: t for t in obs.tiles}
+            threats_by_ray = tuple(
+                self._visible_threat_candidat(obs, r.seat) for r in obs.rayons
+            )
+            ally_tent_forest_c: dict[tuple[int, int], int] | None = None
+            ally_tent_tiles_c: dict[str, list[tuple[int, bool]]] | None = None
+            if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
+                ally_tent_forest_c = {}
+                ally_tent_tiles_c = {}
+                for s_t, t_act in obs.tentative_wave2:
+                    if s_t == obs.observer_seat or not t_act:
+                        continue
+                    if t_act[0] == "FORET":
+                        key_f = (int(t_act[1]), int(t_act[2]))
+                        ally_tent_forest_c[key_f] = ally_tent_forest_c.get(key_f, 0) + (
+                            2 if bool(t_act[3]) else 1
+                        )
+                    elif t_act[0] == "TUILE":
+                        ally_tent_tiles_c.setdefault(str(t_act[1]), []).append(
+                            (s_t, bool(t_act[2]))
+                        )
+            pose_bonus = 0.0 if self.tile_pose_bonus is None else self.tile_pose_bonus
+            scored_c = [
+                (
+                    act,
+                    self._score_wave_action_candidat(
+                        obs,
+                        act,
+                        wave=wave,
+                        threats_by_ray=threats_by_ray,
+                        ally_tent_forest=ally_tent_forest_c,
+                        ally_tent_tiles=ally_tent_tiles_c,
+                        tile_map=tile_map,
+                        pose_bonus=pose_bonus,
+                    ),
+                )
+                for act in legal_actions
+            ]
+            return self._select_scored(obs, scored_c)
         ray_threats = tuple(
             _visible_threat_for_ray(obs, r, blind_own_draw=self.blind_own_draw)
             for r in obs.rayons
@@ -2937,6 +3505,10 @@ class HeuristicParameterizedAgent:
             return 0
         if self.blind_own_draw:
             return 0
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            costs_c = self._oiseaux_die_costs_candidat(obs, piece, dice)
+            if costs_c is not None:
+                return 0 if costs_c[0] <= costs_c[1] else 1
         # Évaluation analytique directe de la dangerosité de chaque dé
         costs = self._oiseaux_die_costs(obs, piece, dice)
         if costs is not None:
@@ -2956,6 +3528,19 @@ class HeuristicParameterizedAgent:
         if len(items) <= 1:
             return items
         if obs.paravents_ouverts and self.horizon >= 1:
+            if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+                orders_c = (tuple(items), tuple(reversed(items)))
+                scored_c = evaluate_candidat_open_options(
+                    obs,
+                    orders_c,
+                    objective=self.objective,
+                    weights=self.weights,
+                    target_ratio=self.target_ratio,
+                )
+                if scored_c is not None:
+                    best = max(scored_c, key=lambda it: (it[1], it[0]))[0]
+                    return tuple(str(x) for x in best)
+                return tuple(sorted(items))
             orders = (tuple(items), tuple(reversed(items)))
             best_ord = orders[0]
             best_val = -1e9
@@ -2988,6 +3573,20 @@ class HeuristicParameterizedAgent:
     ) -> Action:
         if len(options) == 1:
             return options[0]
+        if (
+            obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+            and obs.paravents_ouverts
+            and self.horizon >= 1
+        ):
+            scored_c = evaluate_candidat_open_options(
+                obs,
+                options,
+                objective=self.objective,
+                weights=self.weights,
+                target_ratio=self.target_ratio,
+            )
+            if scored_c is not None:
+                return self._select_scored(obs, scored_c)
         k_glide_opt = tile_glides_per_defender(obs.config, tile_id)
         if (
             obs.paravents_ouverts
@@ -3493,6 +4092,17 @@ class HeuristicParameterizedAgent:
 
         if not obs.paravents_ouverts:
             return ("PASSER",)
+
+        if obs.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            scored_c = evaluate_candidat_open_options(
+                obs,
+                legal_actions,
+                objective=self.objective,
+                weights=self.weights,
+                target_ratio=self.target_ratio,
+            )
+            if scored_c is not None:
+                return self._select_scored(obs, scored_c)
 
         return self._select_scored(obs, self.score_accalmie_actions(obs, legal_actions))
 
