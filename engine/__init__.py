@@ -52,6 +52,13 @@ from engine.catalog import (
     TileDef,
     load_tiles_catalog_v1,
 )
+from engine.catalog_candidat import (
+    CATALOG_CANDIDAT_30_TILES,
+    CandidatEffectDef,
+    CandidatTileDef,
+    candidat_places_en_jeu,
+    load_tiles_catalog_candidat,
+)
 from engine.core import (
     Action,
     Agent,
@@ -217,6 +224,7 @@ __all__ = (
     "BOTO_BAG_PIECE",
     "CANONICAL_21_BAG_PIECES",
     "CATALOG_30_TILES",
+    "CATALOG_CANDIDAT_30_TILES",
     "CATEGORIES_GESTE",
     "CLAUSE_KEYS",
     "DEFAULT_CHIFFRES_GRAVES",
@@ -290,7 +298,9 @@ __all__ = (
     "AssautHook",
     "BagPiece",
     "BotRng",
+    "CandidatEffectDef",
     "CandidatStartSpec",
+    "CandidatTileDef",
     "CentralTrackState",
     "CircleSpec",
     "CombatEvaluation",
@@ -330,6 +340,7 @@ __all__ = (
     "audit_invariants",
     "avancer_machine",
     "build_triomphe_result",
+    "candidat_places_en_jeu",
     "check_central_stop",
     "check_triomphe_outcome",
     "compute_advance_dest",
@@ -358,6 +369,7 @@ __all__ = (
     "init_turn_cursor",
     "list_accalmie_actions",
     "list_legal_wave_actions",
+    "load_tiles_catalog_candidat",
     "load_tiles_catalog_v1",
     "machine_piece",
     "make_decision_observation",

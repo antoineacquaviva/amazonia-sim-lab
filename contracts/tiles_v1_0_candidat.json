@@ -1,0 +1,593 @@
+{
+  "schema_version": "1.0-candidat",
+  "label": "Amazonia : Dernier Rempart — Catalogue v1.0 candidat (30 Grandes Cartes sur 5 étiquettes)",
+  "etiquettes": [
+    "ECOUTE",
+    "OUVERTURE",
+    "ASSAUT",
+    "CLOTURE",
+    "DECOMPTE"
+  ],
+  "tiles": [
+    {
+      "tile_id": "#01",
+      "num": 1,
+      "name": "Le Caïman noir",
+      "famille": "GARDIEN",
+      "protecteur": "REPTILES",
+      "voisin": "MAMMIFERES",
+      "places_chantier": 2,
+      "places_en_jeu": 0,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "CLOTURE",
+          "code": "CAIMAN_POSER_DEPLACER",
+          "description": "Pose ou déplace la pièce du Caïman sur une parcelle boisée de ce lien (aussi à son entrée En jeu via #23)."
+        },
+        {
+          "etiquette": "ASSAUT",
+          "code": "CAIMAN_DEF_ET_RECUL_PARADE",
+          "description": "+1 Défense sur sa parcelle ; après Parade réussie sur sa parcelle, la machine Parée Recule de jusqu'à 2 parcelles boisées."
+        }
+      ]
+    },
+    {
+      "tile_id": "#02",
+      "num": 2,
+      "name": "Le Jaguar",
+      "famille": "GARDIEN",
+      "protecteur": "MAMMIFERES",
+      "voisin": "REPTILES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "JAGUAR_SAC_OU_RETOUR",
+          "description": "Si >= 1 Défenseur présent : peut rendre les Défenseurs en main et mettre la Mini-Tuile au sac (flux RNG séparé). Si piochée à l'Écoute : revient En jeu et Oublie 1 jeton Machine de ce lien."
+        },
+        {
+          "etiquette": "ECOUTE",
+          "code": "JAGUAR_PIOCHE_SECRETE",
+          "description": "Qui la pioche la garde secrète sans dé et sans repiocher (publique seulement si #30 actif)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#03",
+      "num": 3,
+      "name": "L'Atèle",
+      "famille": "GARDIEN",
+      "protecteur": "MAMMIFERES",
+      "voisin": "OISEAUX",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "ATELE_DEPLOY_RANG_4_5_DUEL",
+          "description": "Avec >= 1 Défenseur présent : peut déployer ensemble tous ses Défenseurs sur une parcelle boisée de rang 4 ou 5 de ce lien, puis y amener le Duel (réserve ou ce lien)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#04",
+      "num": 4,
+      "name": "La Harpie féroce",
+      "famille": "GARDIEN",
+      "protecteur": "OISEAUX",
+      "voisin": "MAMMIFERES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "HARPIE_OUBLI_SEUL",
+          "description": "Par Défenseur présent : Oublie 1 jeton Machine de ce lien seul sur sa case (résolu séquentiellement si possible)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#05",
+      "num": 5,
+      "name": "Le Toucan toco",
+      "famille": "GARDIEN",
+      "protecteur": "OISEAUX",
+      "voisin": "REPTILES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "TOUCAN_DECALAGE_ET_DEPLOY",
+          "description": "Par Défenseur présent : peut décaler d'1 case (gauche ou droite dans 1..6) 1 jeton Machine de ce lien, puis déployer ce Défenseur dans son secteur."
+        }
+      ]
+    },
+    {
+      "tile_id": "#06",
+      "num": 6,
+      "name": "L'Iguane vert",
+      "famille": "GARDIEN",
+      "protecteur": "REPTILES",
+      "voisin": "OISEAUX",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "IGUANE_RECUL_ET_DEPLOY",
+          "description": "Par Défenseur présent : peut faire Reculer d'1 parcelle boisée 1 machine de ce lien, puis déployer ce Défenseur dans son secteur."
+        }
+      ]
+    },
+    {
+      "tile_id": "#07",
+      "num": 7,
+      "name": "Le Tapir",
+      "famille": "GARDIEN",
+      "protecteur": "MAMMIFERES",
+      "voisin": "HUMAINS",
+      "places_chantier": 2,
+      "places_en_jeu": 0,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "DECOMPTE",
+          "code": "TAPIR_REPOUSSE_SOUCHES",
+          "description": "En jeu ou Enraciné : +1 Repousse par parcelle de ce lien ne portant plus que des Souches (0 arbre debout et >= 1 souche)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#08",
+      "num": 8,
+      "name": "Le Boto",
+      "famille": "GARDIEN",
+      "protecteur": "MAMMIFERES",
+      "voisin": "ENTITES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "BOTO_POSER_ANNEAU",
+          "description": "Avec >= 1 Défenseur présent : peut poser 1 Anneau de la réserve sur 1 machine de ce lien sans Anneau."
+        }
+      ]
+    },
+    {
+      "tile_id": "#09",
+      "num": 9,
+      "name": "L'Anaconda vert",
+      "famille": "GARDIEN",
+      "protecteur": "REPTILES",
+      "voisin": "HUMAINS",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "ANACONDA_BLOQUER_AVANCE",
+          "description": "Avec >= 1 Défenseur présent : peut glisser l'Anaconda sous 1 machine de ce lien (0 pas d'Avance ce tour-ci) et y déployer tous ses Défenseurs."
+        }
+      ]
+    },
+    {
+      "tile_id": "#10",
+      "num": 10,
+      "name": "La Matamata",
+      "famille": "GARDIEN",
+      "protecteur": "REPTILES",
+      "voisin": "ENTITES",
+      "places_chantier": 2,
+      "places_en_jeu": 0,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "CLOTURE",
+          "code": "MATAMATA_POSER_ENTREE",
+          "description": "Uniquement lors de son entrée En jeu (y compris via #23) : pose la Matamata sur une parcelle boisée de ce lien."
+        },
+        {
+          "etiquette": "ASSAUT",
+          "code": "MATAMATA_ABSORBE_PERCEE",
+          "description": "Sur sa parcelle, annule les dégâts d'une Percée (ni Parade, ni retrait du Patron), renvoie le jeton au sac et retourne À construire."
+        }
+      ]
+    },
+    {
+      "tile_id": "#11",
+      "num": 11,
+      "name": "L'Ara rouge",
+      "famille": "GARDIEN",
+      "protecteur": "OISEAUX",
+      "voisin": "HUMAINS",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "ARA_DEPLOY_FORET_OU_REVE_HUMAINS",
+          "description": "Par Défenseur présent : déploie sur une parcelle boisée de ce lien OU sur une place sans vrai Défenseur d'un Rêve En jeu des Humains (#21..#25)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#12",
+      "num": 12,
+      "name": "L'Ibijau",
+      "famille": "GARDIEN",
+      "protecteur": "OISEAUX",
+      "voisin": "ENTITES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "IBIJAU_GLISSER_REVE_ENTITES",
+          "description": "Par Défenseur présent : peut Glisser d'1 case sans Rêve (gauche ou droite dans 1..6 ; au-delà de 1 -> Enracinement) un Rêve En jeu des Entités (#26..#30)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#13",
+      "num": 13,
+      "name": "Le Tamanoir",
+      "famille": "GARDIEN",
+      "protecteur": "MAMMIFERES",
+      "voisin": "INSECTES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "TAMANOIR_DEPLOY_ET_INSECTES",
+          "description": "Avec >= 1 Défenseur présent : déploie ensemble tous ses Défenseurs sur une parcelle boisée de ce lien et peut y rassembler jusqu'à 2 Insectes en forêt sur ce lien."
+        }
+      ]
+    },
+    {
+      "tile_id": "#14",
+      "num": 14,
+      "name": "Le Téju",
+      "famille": "GARDIEN",
+      "protecteur": "REPTILES",
+      "voisin": "INSECTES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "TEJU_DEPLOY_ET_PIEGE_INSECTES",
+          "description": "Avec >= 1 Défenseur présent : déploie ensemble tous ses Défenseurs sur une parcelle boisée de ce lien ; peut renvoyer 1 Piège de ce lien pour y ajouter 1 ou 2 Insectes de la réserve."
+        }
+      ]
+    },
+    {
+      "tile_id": "#15",
+      "num": 15,
+      "name": "Le Colibri",
+      "famille": "GARDIEN",
+      "protecteur": "OISEAUX",
+      "voisin": "INSECTES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "COLIBRI_DEPLOY_SECTEURS_ET_INSECTE",
+          "description": "Par Défenseur présent (au plus 1 par secteur de ce lien) : déploie sur une parcelle boisée et peut y déplacer 1 Insecte en forêt sur ce lien."
+        }
+      ]
+    },
+    {
+      "tile_id": "#16",
+      "num": 16,
+      "name": "La Termitière-Cathédrale",
+      "famille": "NID",
+      "protecteur": "INSECTES",
+      "voisin": "MAMMIFERES",
+      "places_chantier": 2,
+      "places_en_jeu": 0,
+      "repousse_enracinee": 2,
+      "etiquettes": [
+        {
+          "etiquette": "CLOTURE",
+          "code": "NID_PONTE",
+          "description": "Ponte : pose 1 Insecte de la réserve sur sa parcelle (si possible)."
+        },
+        {
+          "etiquette": "ASSAUT",
+          "code": "TERMITIERE_MAINTIEN_INSECTES",
+          "description": "Après une Parade sur la parcelle de la Termitière, tous ses Insectes y restent au lieu de rentrer en réserve."
+        }
+      ]
+    },
+    {
+      "tile_id": "#17",
+      "num": 17,
+      "name": "Le Bivouac des Légionnaires",
+      "famille": "NID",
+      "protecteur": "INSECTES",
+      "voisin": "REPTILES",
+      "places_chantier": 2,
+      "places_en_jeu": 0,
+      "repousse_enracinee": 2,
+      "etiquettes": [
+        {
+          "etiquette": "CLOTURE",
+          "code": "NID_PONTE",
+          "description": "Ponte : pose 1 Insecte de la réserve sur sa parcelle (si possible)."
+        },
+        {
+          "etiquette": "OUVERTURE",
+          "code": "BIVOUAC_SACRIFICE_OUBLI_DEPLACE",
+          "description": "Peut renvoyer en réserve 2 Insectes de sa parcelle pour Oublier 1 jeton Machine de ce lien et déplacer ce Nid sous cette machine si sa parcelle est sans autre Nid."
+        }
+      ]
+    },
+    {
+      "tile_id": "#18",
+      "num": 18,
+      "name": "Le Guêpier des Hautes Cimes",
+      "famille": "NID",
+      "protecteur": "INSECTES",
+      "voisin": "OISEAUX",
+      "places_chantier": 2,
+      "places_en_jeu": 0,
+      "repousse_enracinee": 2,
+      "etiquettes": [
+        {
+          "etiquette": "CLOTURE",
+          "code": "GUEPIER_PONTE_LIBRE",
+          "description": "Ponte libre : pose 1 Insecte de la réserve sur n'importe quelle parcelle boisée de ce lien."
+        }
+      ]
+    },
+    {
+      "tile_id": "#19",
+      "num": 19,
+      "name": "La Ruche des Mélipones",
+      "famille": "NID",
+      "protecteur": "INSECTES",
+      "voisin": "HUMAINS",
+      "places_chantier": 2,
+      "places_en_jeu": 0,
+      "repousse_enracinee": 2,
+      "etiquettes": [
+        {
+          "etiquette": "CLOTURE",
+          "code": "NID_PONTE",
+          "description": "Ponte : pose 1 Insecte de la réserve sur sa parcelle (si possible)."
+        },
+        {
+          "etiquette": "OUVERTURE",
+          "code": "RUCHE_SACRIFICE_OUBLI_SEUL",
+          "description": "Peut renvoyer en réserve 1 Insecte de sa parcelle pour Oublier 1 jeton Machine de ce lien seul sur sa case."
+        }
+      ]
+    },
+    {
+      "tile_id": "#20",
+      "num": 20,
+      "name": "Les Jardins des Coupe-Feuilles",
+      "famille": "NID",
+      "protecteur": "INSECTES",
+      "voisin": "ENTITES",
+      "places_chantier": 2,
+      "places_en_jeu": 0,
+      "repousse_enracinee": 2,
+      "etiquettes": [
+        {
+          "etiquette": "CLOTURE",
+          "code": "NID_PONTE",
+          "description": "Ponte : pose 1 Insecte de la réserve sur sa parcelle (si possible)."
+        },
+        {
+          "etiquette": "OUVERTURE",
+          "code": "JARDINS_OUBLI_ANNEAU_OU_POSER_ANNEAU",
+          "description": "Au plus 1 action : renvoyer 1 Insecte d'ici pour Oublier 1 jeton Machine du lien portant un Anneau (Anneau laissé), OU 2 Insectes pour poser 1 Anneau sur 1 machine du lien sans Anneau."
+        }
+      ]
+    },
+    {
+      "tile_id": "#21",
+      "num": 21,
+      "name": "Le Rêve de la Guerrière",
+      "famille": "REVE",
+      "protecteur": "HUMAINS",
+      "voisin": "MAMMIFERES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "GUERRIERE_DEPLOY_ENSEMBLE",
+          "description": "Avec >= 1 vrai Défenseur présent : peut déployer ensemble tous ses Défenseurs sur une parcelle boisée de ce lien (Tambour éventuel en réserve)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#22",
+      "num": 22,
+      "name": "Le Rêve de l'Activiste",
+      "famille": "REVE",
+      "protecteur": "HUMAINS",
+      "voisin": "REPTILES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "ACTIVISTE_POSER_PIEGE",
+          "description": "Avec >= 1 vrai Défenseur présent : peut poser 1 Piège (réserve ou déplacé depuis ce lien) sur une parcelle boisée sans Piège de ce lien."
+        }
+      ]
+    },
+    {
+      "tile_id": "#23",
+      "num": 23,
+      "name": "Le Rêve de la Cheffe",
+      "famille": "REVE",
+      "protecteur": "HUMAINS",
+      "voisin": "OISEAUX",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "CHEFFE_BATIR_TUILES_H_O",
+          "description": "Si ses 2 places sont prises (Tambour admis) : peut mettre En jeu 1 tuile À construire protégée par les Humains ou les Oiseaux (sans retour en arrière dans 01..30)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#24",
+      "num": 24,
+      "name": "Le Rêve du Chamane",
+      "famille": "REVE",
+      "protecteur": "HUMAINS",
+      "voisin": "ENTITES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "CHAMANE_ATTIRER_MACHINE",
+          "description": "Avec >= 1 vrai Défenseur présent : peut déplacer sur la case de ce Rêve 1 jeton Machine de ce lien situé sur une autre case."
+        }
+      ]
+    },
+    {
+      "tile_id": "#25",
+      "num": 25,
+      "name": "Le Rêve de la Petite Fille",
+      "famille": "REVE",
+      "protecteur": "HUMAINS",
+      "voisin": "INSECTES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "DECOMPTE",
+          "code": "PETITE_FILLE_REPOUSSE_INSECTES",
+          "description": "En jeu ou Enraciné : +1 Repousse par Insecte encore en forêt sur ce lien."
+        }
+      ]
+    },
+    {
+      "tile_id": "#26",
+      "num": 26,
+      "name": "L'Esprit aux Pas Inversés",
+      "famille": "REVE",
+      "protecteur": "ENTITES",
+      "voisin": "MAMMIFERES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "PAS_INVERSES_MARQUER",
+          "description": "Par vrai Défenseur présent : peut retourner vers la lisière 1 machine de ce lien (son Avance devient un Recul d'autant de parcelles boisées ce tour-ci)."
+        },
+        {
+          "etiquette": "ASSAUT",
+          "code": "PAS_INVERSES_RECUL_AVANCE",
+          "description": "Pendant l'Assaut, remplace l'Avance de la machine marquée par un Recul d'autant de pas, puis remet la machine droite après son Combat."
+        }
+      ]
+    },
+    {
+      "tile_id": "#27",
+      "num": 27,
+      "name": "La Mère des Eaux Noires",
+      "famille": "REVE",
+      "protecteur": "ENTITES",
+      "voisin": "REPTILES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "MERE_ECHANGER_PIEGE_ANNEAU",
+          "description": "Avec >= 1 vrai Défenseur présent : peut échanger sur ce lien 1 Piège posé contre 1 Anneau de la réserve, OU 1 Anneau posé contre 1 Piège de la réserve."
+        }
+      ]
+    },
+    {
+      "tile_id": "#28",
+      "num": 28,
+      "name": "Le Siffleur des Brumes",
+      "famille": "REVE",
+      "protecteur": "ENTITES",
+      "voisin": "OISEAUX",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "OUVERTURE",
+          "code": "SIFFLEUR_GLISSER_GAUCHE",
+          "description": "Avec >= 1 vrai Défenseur présent : peut Glisser ce Rêve vers la gauche jusqu'à la case sans Rêve de son choix (1..5)."
+        }
+      ]
+    },
+    {
+      "tile_id": "#29",
+      "num": 29,
+      "name": "L'Aïeule d'Écorce",
+      "famille": "REVE",
+      "protecteur": "ENTITES",
+      "voisin": "HUMAINS",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "ASSAUT",
+          "code": "AIEULE_TAMBOUR_VRAI_ET_GLISSE_1",
+          "description": "Le Tambour y compte comme un vrai Défenseur (1 vrai + Tambour en 1..5 suffisent à l'Oubli) ; ne Glisse jamais de plus d'1 case libre à la fois."
+        }
+      ]
+    },
+    {
+      "tile_id": "#30",
+      "num": 30,
+      "name": "Le Tisseur de Lucioles",
+      "famille": "REVE",
+      "protecteur": "ENTITES",
+      "voisin": "INSECTES",
+      "places_chantier": 2,
+      "places_en_jeu": 2,
+      "repousse_enracinee": 1,
+      "etiquettes": [
+        {
+          "etiquette": "ECOUTE",
+          "code": "TISSEUR_REVELER_ENTITES_INSECTES",
+          "description": "En jeu au début de l'Écoute : les Entités et les Insectes piochent et lancent leurs dés à découvert jusqu'à l'Ouverture."
+        }
+      ]
+    }
+  ]
+}

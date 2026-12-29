@@ -25,8 +25,10 @@ from engine.catalog import (
     FAMILLE_NID,
     FAMILLE_REVE,
 )
+from engine.catalog_candidat import candidat_places_en_jeu
 from engine.fin_alternative import (
     check_central_stop,
+    derived_seed,
     init_central_track,
     record_central_oubli,
     record_central_parade,
@@ -132,9 +134,29 @@ def _handle_effect_request(
         and len(req.options) == 1
         and req.context in _EFFECT_APPLY_REGISTRY
     ):
+        prev_idx = cur.cand_effect_idx
         _EFFECT_APPLY_REGISTRY[req.context](state, req, req.options[0])
+        if cur.cand_effect_idx == prev_idx and not cur.cand_effect_sub:
+            cur.cand_effect_idx += 1
         return None
     return _issue_cand_req(state, cur, req)
+
+
+def _run_effect_step(
+    state: GameState, cur: TurnCursor, etiquette: str
+) -> DecisionRequest | None:
+    """Exécute le gestionnaire courant de `cur.cand_effect_queue` sans jamais sauter de carte."""
+    tid = cur.cand_effect_queue[cur.cand_effect_idx]
+    if state.config.is_tile_neutralized(tid) and not cur.cand_effect_sub:
+        cur.cand_effect_idx += 1
+        return None
+    prev_idx = cur.cand_effect_idx
+    req = _EFFECT_REGISTRY[etiquette][tid](state, tid)
+    if req is None:
+        if cur.cand_effect_idx == prev_idx and not cur.cand_effect_sub:
+            cur.cand_effect_idx += 1
+        return None
+    return _handle_effect_request(state, cur, req)
 
 
 # --- Helpers de journalisation factuelle (no-op si fact_journal is None ou _fast_sim) ---
@@ -222,54 +244,13 @@ def _issue_cand_req(
     return stamped
 
 
-# --- Effets par défaut enregistrés (socle Mission 2) ---
-
-
-def _eff_ouverture_02(state: GameState, tile_id: str) -> DecisionRequest | None:
-    """#02 Le Jaguar (sac) : rend la mini-tuile au cycle si elle vient d'être piochée."""
-    ts = state.tiles.get(tile_id)
-    if ts is None or not ts.in_bag:
-        return None
-    if ts.drawn_by_seat is not None:
-        d_seat = ts.drawn_by_seat
-        ts.drawn_by_seat = None
-        if 0 <= d_seat < len(state.seat_draws):
-            state.seat_draws[d_seat].drawn_piece = None
-        state.bag.append(JAGUAR_BAG_PIECE)
-        _j_op(state, "P3_CARTE", tile_id, "rangement_arbitre", "RETOUR_SAC_MINI_TUILE")
-    return None
-
-
-def _eff_cloture_ponte_nid(state: GameState, tile_id: str) -> DecisionRequest | None:
-    """4A.1A — Ponte des Nids en Clôture (après les Constructions du tour)."""
-    ts = state.tiles.get(tile_id)
-    if ts is None or ts.status != STATUS_ACTIF or ts.nid_pos is None:
-        return None
-    if state.reserve_insectes <= 0:
-        return None
-    nr, np = ts.nid_pos
-    p = state.rayons[nr].parcel(np)
-    if not p.est_boisee:
-        return None
-    p.insectes += 1
-    state.reserve_insectes -= 1
-    _j_op(
-        state,
-        "P3_CARTE",
-        tile_id,
-        "rangement_arbitre",
-        "PONTE_NID",
-        detail=f"secteur={nr},parcelle={np}",
-    )
-    return None
+# --- Installation des 30 Grandes Cartes (engine/candidat_cards.py) ---
 
 
 def _install_baseline_effects() -> None:
-    if "#02" not in _EFFECT_REGISTRY[ETIQ_OUVERTURE]:
-        register_card_effect(ETIQ_OUVERTURE, "#02", _eff_ouverture_02)
-    for nid_id in ("#16", "#17", "#18", "#19", "#20"):
-        if nid_id not in _EFFECT_REGISTRY[ETIQ_CLOTURE]:
-            register_card_effect(ETIQ_CLOTURE, nid_id, _eff_cloture_ponte_nid)
+    from engine.candidat_cards import install_all_candidat_card_effects
+
+    install_all_candidat_card_effects()
 
 
 _install_baseline_effects()
@@ -346,9 +327,8 @@ def _can_place_defender_on_tile(state: GameState, tile_id: str, wave: int) -> bo
     ts = state.tiles[tile_id]
     if ts.in_bag:
         return False
-    td = CATALOG_30_TILES[tile_id]
     if ts.status == STATUS_ACTIF:
-        if td.places != 2:
+        if candidat_places_en_jeu(tile_id) != 2:
             return False
         return len(ts.occupants) < 2
     if ts.status == STATUS_A_CONSTRUIRE and wave == 2:
@@ -602,6 +582,9 @@ def candidat_run_ecoute(
     )
 
     prio = scenario.bag_priorities[tour]
+    jaguar_key = derived_seed(f"jaguar_bag_key:{tour}", scenario.scenario_seed) / float(
+        1 << 64
+    )
     seat_order_peuples = scenario.draw_seat_order[tour]
     dice_map = scenario.dice_rolls[tour]
     draw_seats = [
@@ -613,7 +596,10 @@ def candidat_run_ecoute(
         while True:
             if not state.bag:
                 break
-            bp = min(state.bag, key=lambda x: prio[x])
+            bp = min(
+                state.bag,
+                key=lambda x: jaguar_key if x == JAGUAR_BAG_PIECE else prio[x],
+            )
             state.bag.remove(bp)
             if bp.kind == PIECE_KIND_MACHINE:
                 assert bp.peuple is not None and bp.subtype is not None
@@ -789,8 +775,10 @@ def _step3_reve_col(
     if not ts.occupants and not ts.tambour:
         return
 
-    # (a) Oubli si 2 vrais Défenseurs sur cases 1..5 (jamais en case 6)
-    if len(ts.occupants) == 2 and 1 <= col <= 5:
+    # (a) Oubli si 2 vrais Défenseurs sur cases 1..5 (jamais en case 6) ;
+    # #29 L'Aïeule d'Écorce : le Tambour compte comme un vrai Défenseur.
+    oubli_power = len(ts.occupants) + (1 if (reve_tid == "#29" and ts.tambour) else 0)
+    if oubli_power == 2 and 1 <= col <= 5:
         machines_here: list[tuple[int, str]] = []
         for ms in cfg.universal_seats:
             ray = state.rayons[ms]
@@ -920,12 +908,23 @@ def _return_accessories_on_parcel_clear(state: GameState, ms: int, rang: int) ->
             "DEMONTAGE_NID",
             detail=ts_n.tile_id,
         )
+    if state.caiman_pos == (ms, rang):
+        state.caiman_pos = None
+        _j_op(state, "P3_CARTE", "#01", "rangement_arbitre", "RETOUR_CAIMAN_CARTE")
+    if state.candidat_matamata_pos == (ms, rang):
+        state.candidat_matamata_pos = None
+        if "#10" in state.tiles:
+            state.tiles["#10"].status = STATUS_A_CONSTRUIRE
+        _j_op(state, "P3_CARTE", "#10", "rangement_arbitre", "MATAMATA_A_CONSTRUIRE")
 
 
 def _box_razed_sector(state: GameState, ms: int) -> None:
     cfg = state.config
     ray = state.rayons[ms]
     ray.est_rase = True
+    if state.candidat_anaconda_machine is not None and state.candidat_anaconda_machine[0] == ms:
+        state.candidat_anaconda_machine = None
+        _j_op(state, "P3_CARTE", "#09", "rangement_arbitre", "ANACONDA_RETOUR_SECTEUR_RASE")
     for mt in MACHINE_TYPES:
         mach = ray.machine(mt)
         mach.retiree = True
@@ -1045,7 +1044,20 @@ def _step3_process_machine_until_pause(
     # (b) Avance (0.2B) — ne s'exécute qu'une fois (pas au retour de Tenir coûte que coûte)
     tac = state.tactic_at(col)
     if not cur.assaut_pending_handled:
-        if "SUB_RECUL" in flags:
+        if "PAS_INVERSES" in flags:
+            # #26 L'Esprit aux Pas Inversés : l'Avance devient un Recul d'autant de pas
+            for _ in range(max(0, tac.avance)):
+                mach.pos = compute_recul_dest(ray, mach.pos)
+            _j_op(
+                state,
+                "P3_CARTE",
+                "#26",
+                "rangement_arbitre",
+                "PAS_INVERSES_RECUL",
+                col=col,
+                detail=f"{bp.label()},dest={mach.pos}",
+            )
+        elif "SUB_RECUL" in flags:
             mach.pos = compute_recul_dest(ray, mach.pos)
         elif "NO_AVANCE" in flags:
             pass
@@ -1059,6 +1071,8 @@ def _step3_process_machine_until_pause(
             mach.pos = compute_recul_dest(ray, mach.pos)
             mach.track_col = 0
             state.bag.append(bp)
+            if "PAS_INVERSES" in flags:
+                flags.discard("PAS_INVERSES")
             _j_op(
                 state,
                 "P2_FICHE",
@@ -1072,7 +1086,12 @@ def _step3_process_machine_until_pause(
             return None
 
     p = ray.parcel(mach.pos)
-    bonus = state.candidat_parcel_bonus.get((ms, p.rang), 0)
+    caiman_here = (
+        state.caiman_pos == (ms, p.rang)
+        and "#01" in state.tiles
+        and state.tiles["#01"].status == STATUS_ACTIF
+    )
+    bonus = state.candidat_parcel_bonus.get((ms, p.rang), 0) + (1 if caiman_here else 0)
     ev = compute_combat_values(
         p.chiffre_grave,
         p.rang,
@@ -1139,12 +1158,26 @@ def _step3_process_machine_until_pause(
 
     # (e) Résolution de l'issue & suppression du jeton de Percée (0.1A)
     if defense >= force:
-        # Parade : les Insectes retournent en réserve (sauf maintien de 1 si #16 actif sur ms)
-        keep_ins = 1 if (p.insectes >= 1 and state.is_tile_active_on_ray("#16", ms)) else 0
-        if p.insectes > keep_ins:
-            ret_ins = p.insectes - keep_ins
-            p.insectes = keep_ins
-            state.reserve_insectes += ret_ins
+        # Parade : les Insectes retournent en réserve (sauf TOUS maintenus si #16 sur sa parcelle)
+        ts16 = state.tiles.get("#16")
+        keep_all_16 = (
+            ts16 is not None
+            and ts16.status == STATUS_ACTIF
+            and ts16.nid_pos == (ms, p.rang)
+        )
+        if keep_all_16 and p.insectes >= 1:
+            _j_op(
+                state,
+                "P3_CARTE",
+                "#16",
+                "verification_pure",
+                "TERMITIERE_MAINTIEN_INSECTES",
+                col=col,
+                detail=f"nb={p.insectes}",
+            )
+        elif p.insectes > 0:
+            state.reserve_insectes += p.insectes
+            p.insectes = 0
         _j_op(
             state,
             "P1_COEUR",
@@ -1157,18 +1190,57 @@ def _step3_process_machine_until_pause(
         _central_record_parade(
             state, tactic_name=tac.name, parcel_rang=p.rang, mtype=mt
         )
+        if caiman_here:
+            old_pos = mach.pos
+            mach.pos = compute_recul_dest(ray, compute_recul_dest(ray, mach.pos))
+            _j_op(
+                state,
+                "P3_CARTE",
+                "#01",
+                "rangement_arbitre",
+                "CAIMAN_RECUL_PARADE",
+                col=col,
+                detail=f"{bp.label()},{old_pos}->{mach.pos}",
+            )
     else:
-        if "NO_DAMAGE" not in flags:
-            _apply_percee_damage(state, ms, mt, p.rang, col=col)
-        _j_op(
-            state,
-            "P1_COEUR",
-            "COMBAT_0_2B",
-            "rangement_arbitre",
-            "PERCEE",
-            col=col,
-            detail=f"{bp.label()},parcelle={p.rang},force={force},defense={defense}",
+        matamata_here = (
+            state.candidat_matamata_pos == (ms, p.rang)
+            and "#10" in state.tiles
+            and state.tiles["#10"].status == STATUS_ACTIF
         )
+        if matamata_here:
+            # #10 La Matamata : 0 dégât, pas une Parade, Patron conservé, retourne À construire
+            state.candidat_matamata_pos = None
+            state.tiles["#10"].status = STATUS_A_CONSTRUIRE
+            if not state._fast_sim and cfg.track_metrics:
+                state.metrics.tile_demount_count["#10"] = (
+                    state.metrics.tile_demount_count.get("#10", 0) + 1
+                )
+            _j_op(
+                state,
+                "P3_CARTE",
+                "#10",
+                "rangement_arbitre",
+                "MATAMATA_ABSORBE_PERCEE",
+                col=col,
+                detail=f"{bp.label()},parcelle={p.rang}",
+            )
+        else:
+            if "NO_DAMAGE" not in flags:
+                _apply_percee_damage(state, ms, mt, p.rang, col=col)
+            _j_op(
+                state,
+                "P1_COEUR",
+                "COMBAT_0_2B",
+                "rangement_arbitre",
+                "PERCEE",
+                col=col,
+                detail=f"{bp.label()},parcelle={p.rang},force={force},defense={defense}",
+            )
+
+    # #26 : la machine est remise droite après son Combat
+    if "PAS_INVERSES" in flags:
+        flags.discard("PAS_INVERSES")
 
     # Retour immédiat (0.1A) : si le secteur n'est pas rasé, le jeton retourne au sac
     if not ray.est_rase:
@@ -1206,7 +1278,7 @@ def candidat_list_accalmie_actions(
     for tid in cfg.active_tiles:
         td = CATALOG_30_TILES[tid]
         ts = state.tiles[tid]
-        if ts.status != STATUS_ACTIF:
+        if ts.status != STATUS_ACTIF or ts.in_bag:
             continue
         if td.famille not in (FAMILLE_GARDIEN, FAMILLE_NID):
             continue
@@ -1259,7 +1331,7 @@ def candidat_list_last_accalmie_enraciner(
     for tid in cfg.active_tiles:
         td = CATALOG_30_TILES[tid]
         ts = state.tiles[tid]
-        if ts.status != STATUS_ACTIF:
+        if ts.status != STATUS_ACTIF or ts.in_bag:
             continue
         if td.famille not in (FAMILLE_GARDIEN, FAMILLE_NID):
             continue
@@ -1306,6 +1378,14 @@ def _apply_accalmie_action_candidat(
         state.hands[seat] += 1
         ts = state.tiles[tid]
         ts.status = STATUS_EN_REPOUSSE
+        if tid == "#01":
+            state.caiman_pos = None
+        elif tid == "#09" and state.candidat_anaconda_machine is not None:
+            am = state.candidat_anaconda_machine
+            state.candidat_anaconda_machine = None
+            state.candidat_machine_flags.get(am, set()).discard("NO_AVANCE")
+        elif tid == "#10":
+            state.candidat_matamata_pos = None
         if ts.occupants:
             for owner in ts.occupants:
                 state.hands[owner] += 1
@@ -1387,10 +1467,10 @@ def _compute_and_apply_final_decompte(
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> GameResult:
     cfg = state.config
-    # Symboles de Repousse : +1 Gardien/Rêve Enraciné, +2 Nid Enraciné
+    # Symboles de Repousse : +1 Gardien/Rêve Enraciné, +2 Nid Enraciné + bonus de cartes (#07, #25)
     sym_g, sym_r, sym_n = cfg.repousse_symbols
     n_rooted = 0
-    total_syms = 0
+    total_syms = state.candidat_decompte_bonus
     for tid in cfg.active_tiles:
         ts = state.tiles[tid]
         if ts.status == STATUS_EN_REPOUSSE:
@@ -1472,6 +1552,9 @@ def _candidat_menage(state: GameState) -> None:
     if state.patron_ray is not None:
         state.patron_ray = None
         state.bag.append(PATRON_PIECE)
+    if state.candidat_anaconda_machine is not None:
+        state.candidat_anaconda_machine = None
+        _j_op(state, "P3_CARTE", "#09", "rangement_arbitre", "ANACONDA_RETOUR_MENAGE")
     state.candidat_machine_flags.clear()
     state.candidat_parcel_bonus.clear()
     # Retourne sur sa face sombre la case Tactique claire la plus à droite
@@ -1530,19 +1613,16 @@ def candidat_advance_until_decision(
             cur.stage = "CAND_STEP1_EFFECTS"
             cur.cand_effect_queue = get_registered_effects(ETIQ_ECOUTE)
             cur.cand_effect_idx = 0
+            cur.cand_effect_sub = ()
             continue
 
         if st == "CAND_STEP1_EFFECTS":
             if cur.cand_effect_idx >= len(cur.cand_effect_queue):
                 cur.stage = "CAND_STEP2_INIT"
                 continue
-            tid = cur.cand_effect_queue[cur.cand_effect_idx]
-            cur.cand_effect_idx += 1
-            req = _EFFECT_REGISTRY[ETIQ_ECOUTE][tid](state, tid)
-            if req is not None:
-                issued = _handle_effect_request(state, cur, req)
-                if issued is not None:
-                    return issued
+            issued = _run_effect_step(state, cur, ETIQ_ECOUTE)
+            if issued is not None:
+                return issued
             continue
 
         if st == "CAND_STEP2_INIT":
@@ -1764,6 +1844,7 @@ def candidat_advance_until_decision(
             cur.stage = "CAND_STEP3_OUVERTURE_EFFECTS"
             cur.cand_effect_queue = get_registered_effects(ETIQ_OUVERTURE)
             cur.cand_effect_idx = 0
+            cur.cand_effect_sub = ()
             continue
 
         if st == "CAND_STEP3_OUVERTURE_EFFECTS":
@@ -1776,13 +1857,9 @@ def candidat_advance_until_decision(
                 cur.assaut_pending_handled = False
                 cur.assaut_pending_choice = None
                 continue
-            tid = cur.cand_effect_queue[cur.cand_effect_idx]
-            cur.cand_effect_idx += 1
-            req = _EFFECT_REGISTRY[ETIQ_OUVERTURE][tid](state, tid)
-            if req is not None:
-                issued = _handle_effect_request(state, cur, req)
-                if issued is not None:
-                    return issued
+            issued = _run_effect_step(state, cur, ETIQ_OUVERTURE)
+            if issued is not None:
+                return issued
             continue
 
         if st == "CAND_STEP3_ASSAUT":
@@ -1993,6 +2070,7 @@ def candidat_advance_until_decision(
         if st == "CAND_STEP4_EFFETS_CLOTURE_INIT":
             cur.cand_effect_queue = get_registered_effects(ETIQ_CLOTURE)
             cur.cand_effect_idx = 0
+            cur.cand_effect_sub = ()
             cur.stage = "CAND_STEP4_EFFETS_CLOTURE"
             continue
 
@@ -2000,13 +2078,9 @@ def candidat_advance_until_decision(
             if cur.cand_effect_idx >= len(cur.cand_effect_queue):
                 cur.stage = "CAND_STEP4_MENAGE"
                 continue
-            tid = cur.cand_effect_queue[cur.cand_effect_idx]
-            cur.cand_effect_idx += 1
-            req = _EFFECT_REGISTRY[ETIQ_CLOTURE][tid](state, tid)
-            if req is not None:
-                issued = _handle_effect_request(state, cur, req)
-                if issued is not None:
-                    return issued
+            issued = _run_effect_step(state, cur, ETIQ_CLOTURE)
+            if issued is not None:
+                return issued
             continue
 
         if st == "CAND_STEP4_MENAGE":
@@ -2046,8 +2120,10 @@ def candidat_advance_until_decision(
                         options=legal,
                     ),
                 )
+            state.candidat_decompte_bonus = 0
             cur.cand_effect_queue = get_registered_effects(ETIQ_DECOMPTE)
             cur.cand_effect_idx = 0
+            cur.cand_effect_sub = ()
             cur.stage = "CAND_STEP4_DECOMPTE_EFFECTS"
             continue
 
@@ -2057,13 +2133,9 @@ def candidat_advance_until_decision(
                     state, cur, invariant_hook=invariant_hook
                 )
                 return None
-            tid = cur.cand_effect_queue[cur.cand_effect_idx]
-            cur.cand_effect_idx += 1
-            req = _EFFECT_REGISTRY[ETIQ_DECOMPTE][tid](state, tid)
-            if req is not None:
-                issued = _handle_effect_request(state, cur, req)
-                if issued is not None:
-                    return issued
+            issued = _run_effect_step(state, cur, ETIQ_DECOMPTE)
+            if issued is not None:
+                return issued
             continue
 
         raise RuntimeError(f"Étape TurnCursor candidat inconnue : {st!r}")
@@ -2181,7 +2253,10 @@ def candidat_apply_decision(
                 state.record_tile_built(tid)
             cur.cand_build_idx += 1
         elif req.context in _EFFECT_APPLY_REGISTRY:
+            prev_idx = cur.cand_effect_idx
             _EFFECT_APPLY_REGISTRY[req.context](state, req, choice)
+            if cur.cand_effect_idx == prev_idx and not cur.cand_effect_sub:
+                cur.cand_effect_idx += 1
         cur.pending_decision = None
         return
     raise ValueError(f"Type de décision candidat inconnu : {kind!r}")

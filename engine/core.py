@@ -2765,6 +2765,10 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
     st.candidat_machine_flags = {}
     st.candidat_parcel_bonus = {}
     st.candidat_coupes_rases = 0
+    st.caiman_pos = obs.caiman_pos
+    st.candidat_matamata_pos = obs.candidat_matamata_pos
+    st.candidat_anaconda_machine = obs.candidat_anaconda_machine
+    st.candidat_decompte_bonus = 0
     st.candidat_suppress_central_stop = False
     st.candidat_pending_projection = None
     st.projected_t7_result = None

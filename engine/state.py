@@ -991,6 +991,7 @@ class TurnCursor:
     # Châssis candidat v1_0_candidat
     cand_effect_queue: tuple[str, ...] = ()
     cand_effect_idx: int = 0
+    cand_effect_sub: tuple[Any, ...] = ()
     cand_build_queue: tuple[str, ...] = ()
     cand_build_idx: int = 0
     cand_acc_seats: tuple[int, ...] = ()
@@ -1043,6 +1044,7 @@ class TurnCursor:
             self.assaut_pending_choice,
             self.cand_effect_queue,
             self.cand_effect_idx,
+            self.cand_effect_sub,
             self.cand_build_queue,
             self.cand_build_idx,
             self.cand_acc_seats,
@@ -1096,6 +1098,7 @@ class TurnCursor:
             self.assaut_pending_choice,
             self.cand_effect_queue,
             self.cand_effect_idx,
+            self.cand_effect_sub,
             self.cand_build_queue,
             self.cand_build_idx,
             self.cand_acc_seats,
@@ -1242,6 +1245,9 @@ class PlayerObservation:
     central_card_id: str | None = None
     central_remaining: int | None = None
     central_initial_steps: int | None = None
+    caiman_pos: tuple[int, int] | None = None
+    candidat_matamata_pos: tuple[int, int] | None = None
+    candidat_anaconda_machine: tuple[int, str] | None = None
 
     @property
     def secteurs(self) -> tuple[RayonObs, ...]:
@@ -1404,6 +1410,10 @@ class GameState:
         self.candidat_machine_flags: dict[tuple[int, str], set[str]] = {}
         self.candidat_parcel_bonus: dict[tuple[int, int], int] = {}
         self.candidat_coupes_rases: int = 0
+        self.caiman_pos: tuple[int, int] | None = None
+        self.candidat_matamata_pos: tuple[int, int] | None = None
+        self.candidat_anaconda_machine: tuple[int, str] | None = None
+        self.candidat_decompte_bonus: int = 0
         self.candidat_suppress_central_stop: bool = False
         self.candidat_pending_projection: GameState | None = None
         self.projected_t7_result: GameResult | None = None
@@ -1535,6 +1545,22 @@ class GameState:
             if self.config.clairiere and not self.clairiere_ouverte():
                 return 0
             return max(0, 1 - len(ts.occupants))
+        if self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            if ts.status == STATUS_EN_REPOUSSE or ts.in_bag:
+                return 0
+            if ts.status == STATUS_A_CONSTRUIRE:
+                cap = 2
+            else:
+                from engine.catalog_candidat import candidat_places_en_jeu
+
+                cap = candidat_places_en_jeu(tile_id)
+                if cap == 0:
+                    return 0
+            if td.famille == FAMILLE_REVE:
+                used = len(ts.occupants)
+            else:
+                used = len(ts.occupants) + (1 if ts.tambour else 0)
+            return max(0, cap - used)
         if ts.status == STATUS_A_CONSTRUIRE:
             cap = 2
         elif td.famille == FAMILLE_NID:
@@ -1903,6 +1929,9 @@ class GameState:
                     if self.central_track is not None
                     else None
                 ),
+                caiman_pos=self.caiman_pos,
+                candidat_matamata_pos=self.candidat_matamata_pos,
+                candidat_anaconda_machine=self.candidat_anaconda_machine,
             )
         return out
 
@@ -1954,6 +1983,10 @@ class GameState:
         }
         st.candidat_parcel_bonus = dict(self.candidat_parcel_bonus)
         st.candidat_coupes_rases = self.candidat_coupes_rases
+        st.caiman_pos = self.caiman_pos
+        st.candidat_matamata_pos = self.candidat_matamata_pos
+        st.candidat_anaconda_machine = self.candidat_anaconda_machine
+        st.candidat_decompte_bonus = self.candidat_decompte_bonus
         st.candidat_suppress_central_stop = self.candidat_suppress_central_stop
         st.candidat_pending_projection = None
         st.projected_t7_result = self.projected_t7_result
@@ -2033,6 +2066,10 @@ class GameState:
         }
         st.candidat_parcel_bonus = dict(self.candidat_parcel_bonus)
         st.candidat_coupes_rases = self.candidat_coupes_rases
+        st.caiman_pos = self.caiman_pos
+        st.candidat_matamata_pos = self.candidat_matamata_pos
+        st.candidat_anaconda_machine = self.candidat_anaconda_machine
+        st.candidat_decompte_bonus = self.candidat_decompte_bonus
         st.candidat_suppress_central_stop = self.candidat_suppress_central_stop
         st.candidat_pending_projection = None
         st.projected_t7_result = self.projected_t7_result
@@ -2067,6 +2104,9 @@ class GameState:
                         )
                     ),
                     tuple(sorted(self.candidat_parcel_bonus.items())),
+                    self.caiman_pos,
+                    self.candidat_matamata_pos,
+                    self.candidat_anaconda_machine,
                 )
                 if self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
                 else ()
@@ -2259,6 +2299,9 @@ class GameState:
                         )
                     ),
                     tuple(sorted(self.candidat_parcel_bonus.items())),
+                    self.caiman_pos,
+                    self.candidat_matamata_pos,
+                    self.candidat_anaconda_machine,
                 )
                 if self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
                 else ()
@@ -2601,15 +2644,23 @@ def audit_invariants(state: GameState) -> list[str]:
         else:
             if ts_tamb:
                 errs.append(f"Tambour interdit sur Gardien {tid}")
-            if st_tile == STATUS_ACTIF and td.is_reflex_gardien and occ:
-                errs.append(f"Occupants interdits sur Gardien réflexe actif {tid}")
-            if st_tile == STATUS_EN_REPOUSSE:
-                if ts.repousse_epuisee and occ:
-                    errs.append(
-                        f"Occupants interdits sur Gardien en Repousse épuisé {tid}"
-                    )
-                elif len(occ) > 1:
-                    errs.append(f"Capacité de veille dépassée sur Gardien {tid}")
+            if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+                from engine.catalog_candidat import candidat_places_en_jeu
+
+                if st_tile == STATUS_ACTIF and candidat_places_en_jeu(tid) == 0 and occ:
+                    errs.append(f"Occupants interdits sur Gardien à 0 place En jeu actif {tid}")
+                if st_tile == STATUS_EN_REPOUSSE and occ:
+                    errs.append(f"Occupants interdits sur Gardien en Repousse {tid} sous v1_0_candidat")
+            else:
+                if st_tile == STATUS_ACTIF and td.is_reflex_gardien and occ:
+                    errs.append(f"Occupants interdits sur Gardien réflexe actif {tid}")
+                if st_tile == STATUS_EN_REPOUSSE:
+                    if ts.repousse_epuisee and occ:
+                        errs.append(
+                            f"Occupants interdits sur Gardien en Repousse épuisé {tid}"
+                        )
+                    elif len(occ) > 1:
+                        errs.append(f"Capacité de veille dépassée sur Gardien {tid}")
 
     # 3) Vérifications de conservation des Défenseurs, machines, PATRON, infiltrés et Jaguar/Boto
     if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
@@ -2618,6 +2669,44 @@ def audit_invariants(state: GameState) -> list[str]:
                 errs.append(f"vigil_pawn interdit sous v1_0_candidat sur {tid_c}")
             if ts_c.lent_mini_to_seat is not None:
                 errs.append(f"Prêt de Mini-Tuile interdit sous v1_0_candidat sur {tid_c}")
+        if state.caiman_pos is not None:
+            ts01 = tiles.get("#01")
+            cr, cp = state.caiman_pos
+            if (
+                ts01 is None
+                or ts01.status != STATUS_ACTIF
+                or cr not in cfg.tile_lien_seats("#01")
+                or not (1 <= cp <= 5)
+                or not rayons[cr].parcelles[cp - 1].est_boisee
+            ):
+                errs.append(f"caiman_pos incohérent : {state.caiman_pos!r}")
+        if state.candidat_matamata_pos is not None:
+            ts10 = tiles.get("#10")
+            mr, mp = state.candidat_matamata_pos
+            if (
+                ts10 is None
+                or ts10.status != STATUS_ACTIF
+                or mr not in cfg.tile_lien_seats("#10")
+                or not (1 <= mp <= 5)
+                or not rayons[mr].parcelles[mp - 1].est_boisee
+                or rayons[mr].parcelles[mp - 1].matamata_couvre
+            ):
+                errs.append(
+                    f"candidat_matamata_pos incohérent : {state.candidat_matamata_pos!r}"
+                )
+        if state.candidat_anaconda_machine is not None:
+            ts09 = tiles.get("#09")
+            ar, amt = state.candidat_anaconda_machine
+            if (
+                ts09 is None
+                or ts09.status != STATUS_ACTIF
+                or ar not in cfg.tile_lien_seats("#09")
+                or amt not in (MACHINE_ABATTEUSE, MACHINE_BULLDOZER)
+                or rayons[ar].machine(amt).retiree
+            ):
+                errs.append(
+                    f"candidat_anaconda_machine incohérent : {state.candidat_anaconda_machine!r}"
+                )
     exp_defs = 0 if cfg.no_defenders_mode else 2
     for s in range(n):
         c_s = state.couches[s]
