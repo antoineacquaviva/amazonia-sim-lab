@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3903 mesures, 180 calculs. 6 à jour, 0 à rejouer, 3897 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
+3911 mesures, 181 calculs. 6 à jour, 0 à rejouer, 3905 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -34,6 +34,21 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Étalonnage Présages (B4_EXPERT, force_1158) — T5-T6 | B4_EXPERT | 17.75 %, descriptif | 1158 parties |
 | Étalonnage Présages (B3_ATTENTIF, naturel_394) — T5-T6 | B3_ATTENTIF | 15.74 %, descriptif | 394 parties |
 | Étalonnage Présages (B3_ATTENTIF, force_1158) — T5-T6 | B3_ATTENTIF | 18.55 %, descriptif | 1158 parties |
+
+## tir-m2-v1a-rapides
+
+29 déc. 2026 · historique · commit `07d0842` · `labo.py marche2-candidat --volet v1a-socle --plans naturel,force --profils B3_ATTENTIF,B3_SANS_APPARIEMENT,B1_DEBUTANT,B0_ALEATOIRE --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B0_ALEATOIRE | 34.85 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B0_ALEATOIRE | 34.58 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B1_DEBUTANT | 62.64 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B1_DEBUTANT | 62.89 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B3_ATTENTIF | 70.44 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 69.14 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B3_SANS_APPARIEMENT | 72.22 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_SANS_APPARIEMENT | 70.35 %, descriptif | 197 parties |
 
 ## tir-manuel-52104243231
 
