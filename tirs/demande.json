@@ -1,0 +1,15 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "p2-rejeux",
+    "--profils",
+    "B6_ROLLOUT,B4_EXPERT,B3_ATTENTIF",
+    "--decisions-par-profil",
+    "36",
+    "--k-avenirs",
+    "6",
+    "--graine",
+    "20261229"
+  ]
+}
