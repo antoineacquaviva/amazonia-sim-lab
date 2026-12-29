@@ -115,6 +115,18 @@
   - Registre & témoins : `campaigns/registre.py` (`sonde-3-bras`, `_de_sonde_3_bras`, empreinte `docs/lecteurs_v1/`), `scripts/registre.py` (`_CHEMINS_D_EMPREINTE`), `tests/temoins_v1_candidat.json`, `tests/test_raccords_2b1_journal.py`.
 - **Résumé des preuves :** `653/653` témoins `v1.0-rc` OK (`0` écart), `21/21` témoins candidats OK, `ruff` + `pyright` `0` erreur, `132/132` tests ciblés + raccords verts (`123` + `9`), portes `verify_lot` `[1..3, 7]` (`run_fuzzer(300)`) OK, `bots/`, `docs/sources_v9/`, `tests/temoins_rc5.json` et `contracts/tiles_v1_0_rc1.json` intacts.
 
+## MISSION_2B_2
+
+- **Statut :** `VERT`
+- **Périmètre :** Paquet cloisonné `analysis/lecteurs_v1/` (3 Lecteurs indépendants, réserve déterministe de graines Marche 4, hygiène éditoriale automatique, pondération canonique `197`/`579`, adaptateurs `P1`/`P2`/`P3` et Page de convergence 60–90 lignes), normalisation des 2 `detail=` bruts restants dans `engine/candidat.py` et suite `tests/test_lecteurs_v1.py`.
+- **Commit :** *Commit 2 (`feat/4quater-v1-candidat` — `feat(lecteurs): Sous-Lot 2B-2 — 3 lecteurs cloisonnés v1, réserve de graines M4 & page de convergence`)*
+- **Contenu principal :**
+  - `engine/candidat.py` : normalisation clé=valeur de `ENRACINEMENT_GLISSEMENT` (`reve=...`) et `DEMONTAGE_NID` (`tile=...`).
+  - `analysis/__init__.py` & `analysis/lecteurs_v1/` (`__init__.py`, `seed_holdout.py`, `common_hygiene.py`, `journal_io.py`, `lecteur1_causal.py`, `lecteur2_garde_fou.py`, `lecteur3_scenes.py`, `convergence.py`) : 100 % stdlib, zéro import croisé entre les 3 Lecteurs, zéro import de `engine/`, `bots/` ou `campaigns/`.
+  - Paramétrage auteur appliqué : étalon `NORMAL` (`197` tables / `579` départs Présage), `C.5-Presages` (bande `15 %–35 %` sur `T1–T6` par Présage individuel au centre, `presage_atteint_tour7` séparé en `T7`), `C.5-Hygiene-CAR4` (`col == 0` et cascades intra-secteur descriptifs sans alerte `CAR-4`, passivité en classes `1 / 2 / 3 / >=4`), `ZL-01`, hygiène lexicale automatique et colonnes `3J / 4J / 5J / 6J` séparées.
+  - `tests/test_lecteurs_v1.py` : cloisonnement AST, `parse_detail` strict & `197/579`, réserve M4 `holdout_v1`, gardes `ZL-01` et lexicales, cas de recette `§2.17`, capteurs `L1`/`L2` et flux bout-en-bout réel `v1_0_candidat` (`P1`+`P2`+`P3`, `B6_ROLLOUT`, sonde `Départ 1-2` vs `Départ 2-3`).
+- **Résumé des preuves :** `653/653` témoins `v1.0-rc` OK (`0` écart), `21/21` témoins candidats OK, `ruff check .` (`All checks passed!`), `pyright` (`0 errors, 0 warnings, 0 informations`), `pytest` (`16/16` verts sur `test_lecteurs_v1.py` + `test_raccords_2b1_journal.py` en `13,21 s`), portes `verify_lot` `[1/7]`, `[2/7]`, `[3/7]` et `[7/7]` (`run_fuzzer(300)`, `129` fichiers Python) OK, `bots/`, `docs/sources_v9/`, `docs/lecteurs_v1/`, `tests/temoins_rc5.json` et `contracts/tiles_v1_0_rc1.json` intacts.
+
 ## INCIDENTS_OU_RELIQUATS
 
 *Aucun incident (le plafond VM de 600 s par commande a été contourné proprement par exécution disjointe de 100 % des 53 fichiers de test = `550/550` tests verts ; à rejouer en une seule passe `verify_lot.py` sur runner CI ou VM PyPy).*

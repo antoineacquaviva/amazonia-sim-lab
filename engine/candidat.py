@@ -908,7 +908,7 @@ def _finish_reve_glide_and_return(
             "rangement_arbitre",
             "ENRACINEMENT_GLISSEMENT",
             col=col,
-            detail=reve_tid,
+            detail=f"reve={reve_tid}",
         )
     else:
         ts.reve_col = dest
@@ -1088,7 +1088,7 @@ def _return_accessories_on_parcel_clear(state: GameState, ms: int, rang: int) ->
                 "VIDAGE_PARCELLE",
                 "rangement_arbitre",
                 "DEMONTAGE_NID",
-                detail=ts_n.tile_id,
+                detail=f"tile={ts_n.tile_id}",
             )
         p.nids.clear()
     if state.caiman_pos == (ms, rang):
