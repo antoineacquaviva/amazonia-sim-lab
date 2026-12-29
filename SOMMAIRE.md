@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3987 mesures, 188 calculs. 6 à jour, 0 à rejouer, 3981 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
+3990 mesures, 189 calculs. 6 à jour, 0 à rejouer, 3984 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -72,6 +72,16 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_EXPERT | 70.42 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B4_SANS_APPARIEMENT | 73.50 %, descriptif | 579 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_SANS_APPARIEMENT | 72.66 %, descriptif | 197 parties |
+
+## tir-m2-p3-b6
+
+29 déc. 2026 · historique · commit `bf7722e` · `labo.py marche2-candidat --volet p3-cooperation --profils B6_ROLLOUT --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 P3 (ablation_1b1:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | -0.03 ratio, sans marge | 960 paires |
+| Marche 2 P3 (convention_vs_muet:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | +0.10 ratio, sans marge | 197 paires |
+| Marche 2 P3 (heros_1expert:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | -0.14 ratio, sans marge | 960 paires |
 
 ## tir-m2-p3-b4b3
 
