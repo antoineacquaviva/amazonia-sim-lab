@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-3891 mesures, 178 calculs. 6 à jour, 0 à rejouer, 3885 historique. État calculé le 27 déc. 2026 par rapport à main (commit 6faf3d1).
+3897 mesures, 179 calculs. 6 à jour, 0 à rejouer, 3891 historique. État calculé le 29 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-marche1-presages-2a
+
+29 déc. 2026 · historique · commit `1542474` · `labo.py etalonnage-presages --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Étalonnage Présages (B6_ROLLOUT, naturel_394) — T5-T6 | B6_ROLLOUT | 21.07 %, descriptif | 394 parties |
+| Étalonnage Présages (B6_ROLLOUT, force_1158) — T5-T6 | B6_ROLLOUT | 18.82 %, descriptif | 1158 parties |
+| Étalonnage Présages (B4_EXPERT, naturel_394) — T5-T6 | B4_EXPERT | 16.75 %, descriptif | 394 parties |
+| Étalonnage Présages (B4_EXPERT, force_1158) — T5-T6 | B4_EXPERT | 17.75 %, descriptif | 1158 parties |
+| Étalonnage Présages (B3_ATTENTIF, naturel_394) — T5-T6 | B3_ATTENTIF | 15.74 %, descriptif | 394 parties |
+| Étalonnage Présages (B3_ATTENTIF, force_1158) — T5-T6 | B3_ATTENTIF | 18.55 %, descriptif | 1158 parties |
 
 ## tir-manuel-52104243231
 
